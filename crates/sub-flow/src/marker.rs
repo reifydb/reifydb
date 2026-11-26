@@ -36,6 +36,7 @@ use reifydb_value::{
 	util::hex::display as hex_display,
 	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
 };
+use tracing::trace_span;
 
 use crate::commit::committer::FlowSlice;
 
@@ -273,7 +274,25 @@ impl MarkerPlane {
 		};
 		for written in &slice.written_views {
 			let lags = input.t0s().map(|t0| committed_at.duration_since(t0));
-			self.collector.record(written.view, lags, input.hop(written, &committed_at));
+			let hop = input.hop(written, &committed_at);
+			if let (Some(flow), Some(read_at)) = (slice.flow_id, &slice.read_at) {
+				let hop_us = u64::try_from(hop.as_micros()).unwrap_or(u64::MAX);
+				let elapsed_us = u64::try_from(committed_at.duration_since(read_at).as_micros())
+					.unwrap_or(u64::MAX);
+				drop(trace_span!(
+					"flow::marker::hop",
+					flow_id = flow.0,
+					view_id = written.view.0,
+					hop_us
+				));
+				drop(trace_span!(
+					"flow::marker::read_to_commit",
+					flow_id = flow.0,
+					view_id = written.view.0,
+					elapsed_us
+				));
+			}
+			self.collector.record(written.view, lags, hop);
 		}
 	}
 }

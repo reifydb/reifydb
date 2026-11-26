@@ -123,6 +123,38 @@ static SPECS: &[SpanSpec] = &[
 		render: None,
 	},
 	SpanSpec {
+		name: "flow::marker::hop",
+		duration_override: Some("hop_us"),
+		dims: &[
+			DimSource::Number {
+				field: "flow_id",
+				prefix: "flow",
+			},
+			DimSource::Number {
+				field: "view_id",
+				prefix: "view",
+			},
+		],
+		extras: &[],
+		render: None,
+	},
+	SpanSpec {
+		name: "flow::marker::read_to_commit",
+		duration_override: Some("elapsed_us"),
+		dims: &[
+			DimSource::Number {
+				field: "flow_id",
+				prefix: "flow",
+			},
+			DimSource::Number {
+				field: "view_id",
+				prefix: "view",
+			},
+		],
+		extras: &[],
+		render: None,
+	},
+	SpanSpec {
 		name: "flow::slice::input_age",
 		duration_override: Some("age_us"),
 		dims: &[DimSource::Number {
@@ -259,6 +291,8 @@ mod tests {
 				"flow::engine::apply",
 				"actor::mailbox::wait",
 				"transaction::commit::queue::parked",
+				"flow::marker::hop",
+				"flow::marker::read_to_commit",
 				"flow::slice::input_age"
 			],
 			"a new duration override needs an explicit decision, not a default"

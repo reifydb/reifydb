@@ -294,6 +294,8 @@ pub(crate) fn compute_unit_backfill(
 		source: Some(SourceVersion(version.0)),
 		written_views: Vec::new(),
 		input_markers: None,
+		flow_id: None,
+		read_at: None,
 		layers: Vec::new(),
 		owned_queues: Arc::default(),
 	};

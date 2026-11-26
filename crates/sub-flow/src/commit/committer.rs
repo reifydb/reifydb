@@ -21,10 +21,13 @@ use reifydb_core::{
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::transaction::{ViewLayers, substrate::operator_section};
-use reifydb_runtime::actor::{
-	context::Context,
-	system::{ActorConfig, ActorHandle},
-	traits::{Actor, Directive},
+use reifydb_runtime::{
+	actor::{
+		context::Context,
+		system::{ActorConfig, ActorHandle},
+		traits::{Actor, Directive},
+	},
+	context::clock::Instant,
 };
 use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
 use reifydb_transaction::{
@@ -232,6 +235,10 @@ pub struct FlowSlice {
 
 	pub input_markers: Option<InputMarkers>,
 
+	pub flow_id: Option<FlowId>,
+
+	pub read_at: Option<Instant>,
+
 	pub layers: Vec<(SourceVersion, Pending)>,
 
 	pub owned_queues: Arc<BTreeSet<QueueId>>,
@@ -247,6 +254,8 @@ impl FlowSlice {
 			source: None,
 			written_views: Vec::new(),
 			input_markers: None,
+			flow_id: None,
+			read_at: None,
 			layers: Vec::new(),
 			owned_queues: Arc::default(),
 		}

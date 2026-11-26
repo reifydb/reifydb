@@ -248,9 +248,9 @@ impl SliceComputer {
 		*hold_cache = None;
 
 		let input_markers = self.markers.as_ref().and_then(|markers| markers.input_markers(&changes));
-		if let Some(input) = &input_markers {
-			let age_us = u64::try_from(input.age(&self.engine.clock().instant()).as_micros())
-				.unwrap_or(u64::MAX);
+		let read_at = input_markers.as_ref().map(|_| self.engine.clock().instant());
+		if let (Some(input), Some(read_at)) = (&input_markers, &read_at) {
+			let age_us = u64::try_from(input.age(read_at).as_micros()).unwrap_or(u64::MAX);
 			drop(trace_span!("flow::slice::input_age", flow_id = cursor.flow_id.0, age_us));
 		}
 		let mut groups: BTreeMap<SourceVersion, Vec<Change>> = BTreeMap::new();
@@ -328,6 +328,8 @@ impl SliceComputer {
 				source,
 				written_views,
 				input_markers,
+				flow_id: Some(cursor.flow_id),
+				read_at,
 				layers,
 				owned_queues: Arc::default(),
 			},
@@ -891,7 +893,8 @@ mod integration {
 			commit::FlowWal,
 		},
 		key::tag::KeyTag,
-		marker::{Marker, MarkerEntry, MarkerSink},
+		marker::{LatencyReader, Marker, MarkerEntry, MarkerSink},
+		util::ioc::IocContainer,
 	};
 	use reifydb_flow::txn::FlowGet;
 	use reifydb_flow_async::{
@@ -929,6 +932,7 @@ mod integration {
 			quiescence::FlowMaterialization,
 		},
 		discovery::routing,
+		marker::MarkerPlane,
 		progress::tracker::FlowPositionTracker,
 	};
 
@@ -2238,9 +2242,34 @@ mod integration {
 
 	type AgesByThread = Vec<(ThreadId, Option<u64>, Option<u64>)>;
 
+	#[derive(Default)]
+	struct MarkerSpan {
+		flow_id: Option<u64>,
+		view_id: Option<u64>,
+		micros: Option<u64>,
+	}
+
+	impl Visit for MarkerSpan {
+		fn record_u64(&mut self, field: &Field, value: u64) {
+			match field.name() {
+				"flow_id" => self.flow_id = Some(value),
+				"view_id" => self.view_id = Some(value),
+				"hop_us" | "elapsed_us" => self.micros = Some(value),
+				_ => {}
+			}
+		}
+
+		fn record_debug(&mut self, _field: &Field, _value: &dyn Debug) {}
+	}
+
+	type MarkerSpanSeen = (&'static str, Option<u64>, Option<u64>, Option<u64>);
+
+	type MarkerSpansByThread = Vec<(ThreadId, MarkerSpanSeen)>;
+
 	#[derive(Clone, Default)]
 	struct InputAges {
 		seen: Arc<Mutex<AgesByThread>>,
+		marker_spans: Arc<Mutex<MarkerSpansByThread>>,
 	}
 
 	impl InputAges {
@@ -2253,6 +2282,18 @@ mod integration {
 				.iter()
 				.filter(|(by, ..)| *by == thread)
 				.map(|(_, flow, age)| (*flow, *age))
+				.collect()
+		}
+
+		fn marker_spans(&self) -> Vec<MarkerSpanSeen> {
+			// The recorder is shared too for these spans, so only this thread's records may be read.
+			let thread = current().id();
+			self.marker_spans
+				.lock()
+				.unwrap()
+				.iter()
+				.filter(|(by, _)| *by == thread)
+				.map(|(_, seen)| *seen)
 				.collect()
 		}
 	}
@@ -2268,6 +2309,15 @@ mod integration {
 				let mut age = InputAge::default();
 				attrs.record(&mut age);
 				self.seen.lock().unwrap().push((current().id(), age.flow_id, age.age_us));
+			}
+			let name = attrs.metadata().name();
+			if name.starts_with("flow::marker::") {
+				let mut span = MarkerSpan::default();
+				attrs.record(&mut span);
+				self.marker_spans
+					.lock()
+					.unwrap()
+					.push((current().id(), (name, span.flow_id, span.view_id, span.micros)));
 			}
 			Id::from_u64(1)
 		}
@@ -2376,5 +2426,126 @@ mod integration {
 		step_with_markers(&te, MarkerMap::new());
 
 		assert!(ages.seen().is_empty(), "a slice without input markers must not report an age");
+	}
+
+	fn marked_slice(te: &TestEngine, markers: MarkerMap) -> (FlowId, FlowSlice) {
+		let engine = te.inner().clone();
+		let (flow_id, mut flow_engine, source_objects) = one_view_flow(te);
+		let computer = SliceComputer::new(engine.clone()).with_markers(Some(markers));
+		let step = pull_step(
+			&engine,
+			&computer,
+			&mut flow_engine,
+			SliceCursor {
+				flow_id,
+				source_objects: &source_objects,
+				completeness_objects: None,
+				cursor: CommitVersion(0),
+				lsn: Lsn::new(0),
+				released: (CommitVersion(0), Lsn::new(0)),
+				durable_cursor: CommitVersion(0),
+				fold_shape: FoldShape::PerSource,
+			},
+			&SliceConfig {
+				checkpoint_lag: 10_000,
+			},
+		)
+		.expect("the inserts are visible, so the flow must step");
+		match step {
+			SliceStep::Commit {
+				slice,
+				..
+			} => (flow_id, slice),
+			SliceStep::Skip {
+				advance_to,
+				..
+			} => panic!("the inserts must produce view rows, not a skip to {advance_to:?}"),
+		}
+	}
+
+	fn read_250ms_after_the_parent_then_stamped_80ms_later(
+		te: &TestEngine,
+		plane: &MarkerPlane,
+	) -> (FlowId, FlowSlice, CommitVersion) {
+		let inserted = three_separate_inserts(te);
+		marked_at(plane.map(), inserted, te.inner().clock().instant());
+		te.mock_clock().advance_millis(250);
+		let (flow_id, slice) = marked_slice(te, plane.map().clone());
+		te.mock_clock().advance_millis(80);
+		let view_commit = CommitVersion(inserted.0 + 1_000);
+		plane.map().insert(
+			view_commit,
+			MarkerEntry {
+				committed_at: te.inner().clock().instant(),
+				writer: None,
+				by_view: BTreeMap::new(),
+			},
+		);
+		(flow_id, slice, view_commit)
+	}
+
+	#[test]
+	fn a_recorded_sample_reports_its_hop_and_its_read_to_commit_time_under_flow_and_view() {
+		// Both spans must come from the stamps the sample used, otherwise they cannot explain a slow hop.
+		let ages = input_ages();
+		let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
+		let ioc = IocContainer::new();
+		let plane = MarkerPlane::register(&ioc);
+		let (flow_id, slice, view_commit) = read_250ms_after_the_parent_then_stamped_80ms_later(&te, &plane);
+		let view = slice.written_views.first().expect("the slice must have written its view").view;
+
+		plane.record(view_commit, &slice);
+
+		assert_eq!(
+			ages.marker_spans(),
+			vec![
+				("flow::marker::hop", Some(flow_id.0), Some(view.0), Some(330_000)),
+				("flow::marker::read_to_commit", Some(flow_id.0), Some(view.0), Some(80_000)),
+			]
+		);
+		let recorded = ioc.resolve::<Arc<dyn LatencyReader>>().expect("the plane registers its reader").take();
+		assert_eq!(recorded.len(), 1, "exactly the written view must have a sample");
+		assert_eq!(
+			recorded[0].hop_p100.to_std().as_micros(),
+			330_000,
+			"the hop span must carry the very value the latency view records"
+		);
+	}
+
+	#[test]
+	fn a_fused_member_reports_a_zero_hop_and_still_its_read_to_commit_time() {
+		// A fused member has no hop of its own, so a span that invents one would contradict the latency view.
+		let ages = input_ages();
+		let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
+		let plane = MarkerPlane::register(&IocContainer::new());
+		let (flow_id, mut slice, view_commit) =
+			read_250ms_after_the_parent_then_stamped_80ms_later(&te, &plane);
+		let written = slice.written_views.first_mut().expect("the slice must have written its view");
+		written.fused_member = true;
+		let view = written.view;
+
+		plane.record(view_commit, &slice);
+
+		assert_eq!(
+			ages.marker_spans(),
+			vec![
+				("flow::marker::hop", Some(flow_id.0), Some(view.0), Some(0)),
+				("flow::marker::read_to_commit", Some(flow_id.0), Some(view.0), Some(80_000)),
+			]
+		);
+	}
+
+	#[test]
+	fn a_slice_that_wrote_no_view_reports_no_marker_span() {
+		// No sample is recorded for such a slice, so a span for it would count a hop that never existed.
+		let ages = input_ages();
+		let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
+		let plane = MarkerPlane::register(&IocContainer::new());
+		let (_, mut slice, view_commit) = read_250ms_after_the_parent_then_stamped_80ms_later(&te, &plane);
+		slice.written_views.clear();
+
+		plane.record(view_commit, &slice);
+
+		assert!(ages.marker_spans().is_empty(), "a slice without a written view must report no marker span");
 	}
 }
