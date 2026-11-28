@@ -775,7 +775,8 @@ fn widen(&self, slot: u32) -> u64 {
 }
 ```
 
-**Exception.** An integer converted to a float: `hits as f64`.
+**Exception.** An integer converted to a float: `hits as f64`. A cast in a `const`
+item or a `const fn`, where `from` and `try_from` cannot be called.
 
 **Enforced by.** `tidy`.
 

@@ -6,10 +6,13 @@ mod c3;
 mod comment;
 mod d2;
 mod d3;
+mod d4;
+mod e4;
 mod f2;
 mod f3;
 mod f4;
 mod f5;
+mod f6;
 mod f7;
 mod g1;
 mod g4;
@@ -19,6 +22,7 @@ mod m3;
 mod m4;
 mod t2;
 mod t3;
+mod v1;
 mod v3;
 
 use std::path::Path;
@@ -40,7 +44,7 @@ const RULES: [(&str, Rule); 6] = [
 	("G4", g4::breaks),
 ];
 
-const FILE_RULES: [(&str, FileRule); 12] = [
+const FILE_RULES: [(&str, FileRule); 16] = [
 	("M1", m1::breaches),
 	("M2", m2::breaches),
 	("M3", m3::breaches),
@@ -53,6 +57,10 @@ const FILE_RULES: [(&str, FileRule); 12] = [
 	("T2", t2::breaches),
 	("T3", t3::breaches),
 	("V3", v3::breaches),
+	("D4", d4::breaches),
+	("E4", e4::breaches),
+	("V1", v1::breaches),
+	("F6", f6::breaches),
 ];
 
 pub(crate) struct Function<'ast> {

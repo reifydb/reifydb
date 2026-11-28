@@ -92,10 +92,11 @@ fn scan_gaps(tokens: &[Token], end: usize) -> Vec<Gap> {
 				next_line: Some(token.line),
 			});
 		}
-		if token.end > cursor {
-			cursor = token.end;
-			previous_line = Some(token.last_line);
+		if token.end <= cursor {
+			continue;
 		}
+		cursor = token.end;
+		previous_line = Some(token.last_line);
 	}
 	if end > cursor {
 		gaps.push(Gap {
