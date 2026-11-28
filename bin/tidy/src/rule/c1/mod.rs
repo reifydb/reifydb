@@ -50,6 +50,19 @@ fn is_safety_heading(attribute: &Attribute) -> bool {
 	text.value().trim() == SAFETY_HEADING
 }
 
+fn is_heading_missing(attributes: &[Attribute]) -> bool {
+	let mut docs = attributes.iter().filter(|attribute| is_doc(attribute));
+	!docs.next().is_some_and(is_safety_heading)
+}
+
+fn is_plain_attribute(attribute: &Attribute) -> bool {
+	!is_doc(attribute)
+}
+
+fn is_adjacent(last_line: usize, line: usize) -> bool {
+	line <= last_line + 1
+}
+
 fn find_unsafe(safety: &Safety) -> Option<&Unsafe> {
 	match safety {
 		Safety::Unsafe(token) => Some(token),
@@ -62,8 +75,7 @@ impl Finder {
 		if unsafety.is_none() {
 			return;
 		}
-		let mut docs = attributes.iter().filter(|attribute| is_doc(attribute));
-		if !docs.next().is_some_and(is_safety_heading) {
+		if is_heading_missing(attributes) {
 			return;
 		}
 		let docs = attributes.iter().filter(|attribute| is_doc(attribute));
@@ -98,13 +110,14 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_attribute(&mut self, attribute: &'ast Attribute) {
-		if !is_doc(attribute) {
+		if is_plain_attribute(attribute) {
 			return;
 		}
 		let line = attribute.pound_token.span.start().line;
-		let continues = self.last_line.is_some_and(|last_line| line <= last_line + 1);
+		let continues = self.last_line.is_some_and(|last_line| is_adjacent(last_line, line));
 		self.last_line = Some(attribute.bracket_token.span.close().end().line);
-		if continues || self.safety_lines.contains(&line) {
+		let is_allowed = continues || self.safety_lines.contains(&line);
+		if is_allowed {
 			return;
 		}
 		self.lines.push(line);

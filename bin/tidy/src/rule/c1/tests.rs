@@ -3,14 +3,16 @@
 
 use std::path::Path;
 
-use crate::rule::{check, tests::rules};
+use crate::rule::{
+	check,
+	tests::{lines_of, rules},
+};
 
 const HEADER: &str = "// SPDX-License-Identifier: Apache-2.0\n// Copyright (c) 2026 ReifyDB\n";
 
 fn lines(text: &str) -> Vec<usize> {
 	// Only C1 lines are kept, otherwise a fixture that also breaks another rule hides what C1 reported.
-	let found = check(Path::new("source.rs"), text).unwrap();
-	found.iter().filter(|breach| breach.rule == "C1").map(|breach| breach.line).collect()
+	lines_of("source.rs", text, "C1")
 }
 
 #[test]

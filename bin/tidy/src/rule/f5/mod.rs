@@ -6,10 +6,10 @@ use syn::{
 	Type::Path,
 };
 
-use crate::rule::{Function, SignatureOwner};
+use crate::rule::Function;
 
 pub(crate) fn breaks(function: &Function) -> bool {
-	if function.signature_owner == SignatureOwner::Trait {
+	if function.signature_owner.is_trait() {
 		return false;
 	}
 	function.signature.inputs.iter().any(breaks_is_bool)

@@ -32,9 +32,15 @@ fn is_integer(target: &Type) -> bool {
 	INTEGER_TYPES.iter().any(|name| target.path.is_ident(name))
 }
 
+impl Finder {
+	fn is_runtime_cast(&self, cast: &ExprCast) -> bool {
+		!self.in_const && is_integer(&cast.ty)
+	}
+}
+
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_expr_cast(&mut self, cast: &'ast ExprCast) {
-		if !self.in_const && is_integer(&cast.ty) {
+		if self.is_runtime_cast(cast) {
 			self.lines.push(cast.as_token.span.start().line);
 		}
 		visit::visit_expr_cast(self, cast);

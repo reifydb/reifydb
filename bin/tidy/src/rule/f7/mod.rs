@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	ExprLet, Item, Local, Pat, PatIdent,
+	ExprLet, Ident, Item, Local, Pat, PatIdent,
 	visit::{self, Visit},
 };
 
@@ -49,13 +49,21 @@ fn names(pattern: &Pat) -> usize {
 	names.count
 }
 
+fn is_local_name(ident: &Ident) -> bool {
+	ident.to_string().starts_with(is_lower_start)
+}
+
+fn is_lower_start(first: char) -> bool {
+	first.is_lowercase() || first == '_'
+}
+
 struct Names {
 	count: usize,
 }
 
 impl<'ast> Visit<'ast> for Names {
 	fn visit_pat_ident(&mut self, node: &'ast PatIdent) {
-		if node.ident.to_string().starts_with(|first: char| first.is_lowercase() || first == '_') {
+		if is_local_name(&node.ident) {
 			self.count += 1;
 		}
 		visit::visit_pat_ident(self, node);

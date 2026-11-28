@@ -15,19 +15,25 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 }
 
 fn breaks(name: &Name) -> bool {
-	if name.kind != Kind::Function {
+	let is_skipped = name.kind != Kind::Function;
+	if is_skipped {
 		return false;
 	}
 	let Some(verb) = name.words.first() else {
 		return false;
 	};
-	if UNUSED_VERBS.contains(&verb.as_str()) {
+	if is_unused_verb(verb) {
 		return true;
 	}
-	if verb == FIND {
+	let is_find = verb == FIND;
+	if is_find {
 		return name.shape != Shape::Option;
 	}
 	verb == GET && name.words.len() > 1 && name.shape == Shape::Option
+}
+
+fn is_unused_verb(verb: &str) -> bool {
+	UNUSED_VERBS.contains(&verb)
 }
 
 #[cfg(test)]

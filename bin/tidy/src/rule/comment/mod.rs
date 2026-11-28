@@ -94,7 +94,7 @@ fn scan_gaps(tokens: &[Token], end: usize) -> Vec<Gap> {
 	let mut cursor = 0;
 	let mut previous_line = None;
 	for token in tokens {
-		if token.start > cursor {
+		if token.starts_after(cursor) {
 			gaps.push(Gap {
 				start: cursor,
 				end: token.start,
@@ -102,13 +102,14 @@ fn scan_gaps(tokens: &[Token], end: usize) -> Vec<Gap> {
 				next_line: Some(token.line),
 			});
 		}
-		if token.end <= cursor {
+		if token.ends_by(cursor) {
 			continue;
 		}
 		cursor = token.end;
 		previous_line = Some(token.last_line);
 	}
-	if end > cursor {
+	let has_tail = end > cursor;
+	if has_tail {
 		gaps.push(Gap {
 			start: cursor,
 			end,
@@ -122,24 +123,68 @@ fn scan_gaps(tokens: &[Token], end: usize) -> Vec<Gap> {
 fn piece_block_length(text: &str) -> usize {
 	let mut depth: usize = 0;
 	let mut cursor = 0;
-	while cursor < text.len() {
+	while is_inside(text, cursor) {
 		let rest = &text[cursor..];
 		if rest.starts_with(BLOCK_OPENER) {
 			depth += 1;
 			cursor += BLOCK_OPENER.len();
 			continue;
 		}
-		if !rest.starts_with(BLOCK_CLOSER) {
+		if is_plain_text(rest) {
 			cursor += rest.chars().next().map_or(1, char::len_utf8);
 			continue;
 		}
 		depth -= 1;
 		cursor += BLOCK_CLOSER.len();
-		if depth == 0 {
+		let is_closed = depth == 0;
+		if is_closed {
 			return cursor;
 		}
 	}
 	text.len()
+}
+
+fn is_inside(text: &str, cursor: usize) -> bool {
+	cursor < text.len()
+}
+
+fn is_plain_text(rest: &str) -> bool {
+	!rest.starts_with(BLOCK_CLOSER)
+}
+
+fn is_unmarked(body: &str) -> bool {
+	!body.starts_with(SAFETY_MARKER)
+}
+
+fn starts_by(start: usize, offset: usize) -> bool {
+	start <= offset
+}
+
+impl Comment {
+	fn is_joined_by(&self, gap: &Gap, line: usize) -> bool {
+		let trailing = gap.previous_line == Some(line);
+		!trailing && !self.trailing && line <= self.last_line + 1
+	}
+
+	fn is_standalone(&self) -> bool {
+		!self.trailing
+	}
+}
+
+impl Run {
+	pub(crate) fn is_multiline(&self) -> bool {
+		self.last_line > self.line
+	}
+}
+
+impl Token {
+	fn starts_after(&self, cursor: usize) -> bool {
+		self.start > cursor
+	}
+
+	fn ends_by(&self, cursor: usize) -> bool {
+		self.end <= cursor
+	}
 }
 
 impl Scan {
@@ -151,8 +196,9 @@ impl Scan {
 				open = false;
 				continue;
 			}
+			let extends = open && comment.joins_previous;
 			match runs.last_mut() {
-				Some(run) if open && comment.joins_previous => run.last_line = comment.last_line,
+				Some(run) if extends => run.last_line = comment.last_line,
 				_ => runs.push(Run {
 					line: comment.line,
 					last_line: comment.last_line,
@@ -173,7 +219,7 @@ impl Scan {
 
 	fn is_safety(&self, comment: &Comment) -> bool {
 		let body = comment.text.trim_start_matches('/').trim_start();
-		if !body.starts_with(SAFETY_MARKER) {
+		if is_unmarked(body) {
 			return false;
 		}
 		let last = comment.next_line.unwrap_or(comment.last_line) + SAFETY_REACH;
@@ -200,7 +246,7 @@ impl<'text> Lines<'text> {
 	}
 
 	fn line_of(&self, offset: usize) -> usize {
-		self.starts.partition_point(|start| *start <= offset)
+		self.starts.partition_point(|start| starts_by(*start, offset))
 	}
 
 	fn comments(&self, gap: &Gap) -> Vec<Comment> {
@@ -212,9 +258,7 @@ impl<'text> Lines<'text> {
 			let last_line = self.line_of(piece.end - 1);
 			let trailing = gap.previous_line == Some(line);
 			let text = &self.text[piece.start..piece.end];
-			let open = comments
-				.last_mut()
-				.filter(|open| !trailing && !open.trailing && line <= open.last_line + 1);
+			let open = comments.last_mut().filter(|open| open.is_joined_by(gap, line));
 			if let Some(open) = open {
 				open.last_line = last_line;
 				open.text.push('\n');
@@ -228,7 +272,7 @@ impl<'text> Lines<'text> {
 				next_line: gap.next_line,
 				leading: gap.previous_line.is_none(),
 				trailing,
-				joins_previous: !trailing && comments.last().is_some_and(|previous| !previous.trailing),
+				joins_previous: !trailing && comments.last().is_some_and(Comment::is_standalone),
 			});
 		}
 		comments
@@ -260,7 +304,8 @@ impl Leaves<'_> {
 					self.push(group.span_close());
 				}
 				TokenTree::Ident(ident) => {
-					if ident == "unsafe" {
+					let is_unsafe = ident == "unsafe";
+					if is_unsafe {
 						self.unsafe_lines.push(ident.span().start().line);
 					}
 					self.push(ident.span());

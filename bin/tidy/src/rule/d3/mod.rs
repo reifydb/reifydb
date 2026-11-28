@@ -49,9 +49,21 @@ fn is_c_abi(abi: &Abi) -> bool {
 	}
 }
 
+fn is_c_signature(signature: &Signature) -> bool {
+	signature.abi.as_ref().is_some_and(is_c_abi)
+}
+
+fn is_raw_identifier(name: &Ident, kind: &Type) -> bool {
+	is_identifier(name) && is_raw(kind)
+}
+
+fn is_bare_integer(path: &TypePath) -> bool {
+	path.qself.is_none() && INTEGERS.iter().any(|integer| path.path.is_ident(integer))
+}
+
 impl Finder {
 	fn check_signature(&mut self, signature: &Signature) {
-		if signature.abi.as_ref().is_some_and(is_c_abi) {
+		if is_c_signature(signature) {
 			return;
 		}
 		for argument in &signature.inputs {
@@ -66,7 +78,7 @@ impl Finder {
 	}
 
 	fn check_name(&mut self, name: &Ident, kind: &Type) {
-		if is_identifier(name) && is_raw(kind) {
+		if is_raw_identifier(name, kind) {
 			self.lines.push(name.span().start().line);
 		}
 	}
@@ -94,7 +106,7 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
-		if self.signature_owner == SignatureOwner::Function {
+		if self.signature_owner.is_function() {
 			self.check_signature(&item.sig);
 		}
 		visit::visit_impl_item_fn(self, item);
@@ -121,7 +133,7 @@ impl<'ast> Visit<'ast> for Finder {
 
 impl<'ast> Visit<'ast> for IntegerFinder {
 	fn visit_type_path(&mut self, path: &'ast TypePath) {
-		if path.qself.is_none() && INTEGERS.iter().any(|integer| path.path.is_ident(integer)) {
+		if is_bare_integer(path) {
 			self.found = true;
 			return;
 		}

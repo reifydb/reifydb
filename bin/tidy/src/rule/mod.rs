@@ -14,6 +14,7 @@ mod f4;
 mod f5;
 mod f6;
 mod f7;
+mod f9;
 mod g1;
 mod g4;
 mod m1;
@@ -35,7 +36,7 @@ mod v1;
 mod v2;
 mod v3;
 
-use std::path::Path;
+use std::path::{Component, Path};
 
 use syn::{
 	Abi, Block, Error, File, ForeignItemFn, ImplItemFn, ItemFn, ItemForeignMod, ItemImpl, Signature, TraitItemFn,
@@ -54,7 +55,7 @@ const RULES: [(&str, Rule); 6] = [
 	("G4", g4::breaks),
 ];
 
-const FILE_RULES: [(&str, FileRule); 25] = [
+const FILE_RULES: [(&str, FileRule); 26] = [
 	("M1", m1::breaches),
 	("M2", m2::breaches),
 	("M3", m3::breaches),
@@ -80,6 +81,7 @@ const FILE_RULES: [(&str, FileRule); 25] = [
 	("V2", v2::breaches),
 	("P1", p1::breaches),
 	("P2", p2::breaches),
+	("F9", f9::breaches),
 ];
 
 pub(crate) struct Function<'ast> {
@@ -139,15 +141,21 @@ fn has_word(words: &[String], banned: &[&str]) -> bool {
 	words.iter().any(|word| banned.contains(&word.as_str()))
 }
 
+fn is_test_directory(component: Component) -> bool {
+	let name = component.as_os_str();
+	name == "tests" || name == "benches"
+}
+
 impl SourceFile<'_> {
 	fn is_test_file(&self) -> bool {
-		if self.path.file_name().is_some_and(|name| name == "tests.rs") {
+		if self.path.ends_with("tests.rs") {
 			return true;
 		}
-		self.path.components().any(|component| {
-			let name = component.as_os_str();
-			name == "tests" || name == "benches"
-		})
+		self.path.components().any(is_test_directory)
+	}
+
+	fn is_source_file(&self) -> bool {
+		!self.is_test_file()
 	}
 
 	fn has_path_part(&self, part: &str) -> bool {
@@ -171,6 +179,16 @@ impl SourceFile<'_> {
 enum SignatureOwner {
 	Function,
 	Trait,
+}
+
+impl SignatureOwner {
+	fn is_function(self) -> bool {
+		self == SignatureOwner::Function
+	}
+
+	fn is_trait(self) -> bool {
+		self == SignatureOwner::Trait
+	}
 }
 
 struct Checker<'ast> {
@@ -241,14 +259,13 @@ impl<'ast> Visit<'ast> for Checker<'ast> {
 impl<'ast> Checker<'ast> {
 	fn check_function(&mut self, function: Function<'ast>) {
 		for (rule, breaks) in RULES {
-			if !breaks(&function) {
-				continue;
+			if breaks(&function) {
+				self.breaches.push(Breach {
+					rule,
+					line: function.signature.ident.span().start().line,
+					function: Some(function.signature.ident.to_string()),
+				});
 			}
-			self.breaches.push(Breach {
-				rule,
-				line: function.signature.ident.span().start().line,
-				function: Some(function.signature.ident.to_string()),
-			});
 		}
 	}
 }

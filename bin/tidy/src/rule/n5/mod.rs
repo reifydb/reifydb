@@ -14,7 +14,8 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 }
 
 fn breaks(name: &Name) -> bool {
-	if name.kind != Kind::Function {
+	let is_skipped = name.kind != Kind::Function;
+	if is_skipped {
 		return false;
 	}
 	let Some(verb) = name.words.first() else {

@@ -29,7 +29,11 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 }
 
 fn is_bare_integer(number: &LitInt) -> bool {
-	number.base10_parse::<u128>().is_ok_and(|value| value <= BARE_MAX)
+	number.base10_parse::<u128>().is_ok_and(is_small)
+}
+
+fn is_small(value: u128) -> bool {
+	value <= BARE_MAX
 }
 
 fn is_bare_float(number: &LitFloat) -> bool {
@@ -43,7 +47,8 @@ impl<'ast> Visit<'ast> for Finder {
 			Lit::Float(number) => is_bare_float(number),
 			_ => true,
 		};
-		if !bare && !self.named {
+		let is_magic = !bare && !self.named;
+		if is_magic {
 			self.lines.push(literal.span().start().line);
 		}
 	}

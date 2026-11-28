@@ -3,6 +3,7 @@
 
 use std::{
 	error::Error,
+	ffi::OsStr,
 	fs,
 	path::{Component, Path, PathBuf},
 	process::Command,
@@ -26,7 +27,8 @@ fn all_visit(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), Box<dyn E
 	for entry in entries {
 		let entry = entry?;
 		let path = entry.path();
-		if entry.file_type()?.is_dir() {
+		let kind = entry.file_type()?;
+		if kind.is_dir() {
 			all_visit_directory(&path, found)?;
 			continue;
 		}
@@ -38,7 +40,7 @@ fn all_visit(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), Box<dyn E
 }
 
 fn all_visit_directory(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), Box<dyn Error>> {
-	if directory.components().next_back().is_some_and(is_skipped) {
+	if directory.is_skipped() {
 		return Ok(());
 	}
 	all_visit(directory, found)
@@ -56,7 +58,8 @@ pub(crate) fn changed(root: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
 
 fn changed_git(root: &Path, arguments: &[&str]) -> Result<String, Box<dyn Error>> {
 	let output = Command::new("git").current_dir(root).args(arguments).output()?;
-	if !output.status.success() {
+	let is_failed = !output.status.success();
+	if is_failed {
 		return Err(format!("git {arguments:?}: {}", String::from_utf8_lossy(&output.stderr)).into());
 	}
 	Ok(String::from_utf8(output.stdout)?)
@@ -69,12 +72,22 @@ fn changed_is_source(name: &str) -> bool {
 }
 
 fn is_rust(path: &Path) -> bool {
-	path.extension().is_some_and(|extension| extension == "rs")
+	path.extension() == Some(OsStr::new("rs"))
 }
 
 fn is_skipped(component: Component) -> bool {
 	let name = component.as_os_str().to_string_lossy();
 	name.starts_with('.') || SKIPPED.contains(&name.as_ref())
+}
+
+trait Directory {
+	fn is_skipped(&self) -> bool;
+}
+
+impl Directory for Path {
+	fn is_skipped(&self) -> bool {
+		self.components().next_back().is_some_and(is_skipped)
+	}
 }
 
 #[cfg(test)]

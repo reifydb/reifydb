@@ -60,17 +60,38 @@ pub(crate) fn collect(tree: &File) -> Vec<Name> {
 }
 
 pub(crate) fn split_text(text: &str) -> Vec<String> {
-	text.split(|letter: char| !letter.is_alphanumeric()).flat_map(split_words).collect()
+	text.split(is_separator).flat_map(split_words).collect()
+}
+
+fn is_separator(letter: char) -> bool {
+	!letter.is_alphanumeric()
+}
+
+fn is_word_start(letters: &[char], index: usize) -> bool {
+	letters[index] == '_' || split_words_starts(letters, index)
+}
+
+fn is_filled(word: &str) -> bool {
+	!word.is_empty()
+}
+
+fn ends_word(previous: char) -> bool {
+	previous.is_lowercase() || previous.is_ascii_digit()
+}
+
+fn is_ident(ident: &Ident, name: &str) -> bool {
+	ident == name
 }
 
 fn split_words(text: &str) -> Vec<String> {
 	let letters: Vec<char> = text.chars().collect();
 	let mut words = vec![String::new()];
 	for (index, letter) in letters.iter().enumerate() {
-		if *letter == '_' || split_words_starts(&letters, index) {
+		if is_word_start(&letters, index) {
 			words.push(String::new());
 		}
-		if *letter == '_' {
+		let is_underscore = *letter == '_';
+		if is_underscore {
 			continue;
 		}
 		if let Some(word) = words.last_mut() {
@@ -78,18 +99,19 @@ fn split_words(text: &str) -> Vec<String> {
 		}
 	}
 	let trimmed = words.iter().map(|word| word.trim_end_matches(|letter: char| letter.is_ascii_digit()));
-	trimmed.filter(|word| !word.is_empty()).map(str::to_string).collect()
+	trimmed.filter(|word| is_filled(word)).map(str::to_string).collect()
 }
 
 fn split_words_starts(letters: &[char], index: usize) -> bool {
-	if index == 0 || !letters[index].is_uppercase() {
+	let is_continuation = index == 0 || !letters[index].is_uppercase();
+	if is_continuation {
 		return false;
 	}
 	let previous = letters[index - 1];
-	if previous.is_lowercase() || previous.is_ascii_digit() {
+	if ends_word(previous) {
 		return true;
 	}
-	previous.is_uppercase() && letters.get(index + 1).is_some_and(|next| next.is_lowercase())
+	previous.is_uppercase() && letters.get(index + 1).copied().is_some_and(char::is_lowercase)
 }
 
 fn shape_of(written: &Type) -> Shape {
@@ -99,10 +121,10 @@ fn shape_of(written: &Type) -> Shape {
 	let Some(last) = written.path.segments.last() else {
 		return Shape::Other;
 	};
-	if last.ident == BOOL {
+	if is_ident(&last.ident, BOOL) {
 		return Shape::Bool;
 	}
-	if last.ident == OPTION {
+	if is_ident(&last.ident, OPTION) {
 		return Shape::Option;
 	}
 	Shape::Other
@@ -120,7 +142,7 @@ fn is_range(source: &Expr) -> bool {
 		Expr::Range(_) => true,
 		Expr::Paren(inner) => is_range(&inner.expr),
 		Expr::MethodCall(call) => {
-			RANGE_ADAPTERS.iter().any(|name| call.method == name) && is_range(&call.receiver)
+			RANGE_ADAPTERS.iter().any(|name| is_ident(&call.method, name)) && is_range(&call.receiver)
 		}
 		_ => false,
 	}
@@ -265,7 +287,8 @@ impl<'ast> Visit<'ast> for Walk {
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
-		if !self.trait_impl {
+		let is_inherent = !self.trait_impl;
+		if is_inherent {
 			self.push(&item.sig.ident, Kind::Function, shape_of_return(&item.sig.output));
 		}
 		visit::visit_impl_item_fn(self, item);

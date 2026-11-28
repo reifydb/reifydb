@@ -13,10 +13,14 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 }
 
 fn breaks(name: &Name) -> bool {
-	if !matches!(name.kind, Kind::Function | Kind::Value) || name.words.len() == 1 {
+	if is_exempt(name) {
 		return false;
 	}
 	name.words.first().is_some_and(|qualifier| QUALIFIERS.contains(&qualifier.as_str()))
+}
+
+fn is_exempt(name: &Name) -> bool {
+	!matches!(name.kind, Kind::Function | Kind::Value) || name.words.len() == 1
 }
 
 #[cfg(test)]

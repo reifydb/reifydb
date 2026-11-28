@@ -30,9 +30,13 @@ fn has_reason(attribute: &Attribute) -> bool {
 	!reason.value().trim().is_empty()
 }
 
+fn is_bare_ignore(attribute: &Attribute) -> bool {
+	attribute.path().is_ident("ignore") && !has_reason(attribute)
+}
+
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_attribute(&mut self, attribute: &'ast Attribute) {
-		if attribute.path().is_ident("ignore") && !has_reason(attribute) {
+		if is_bare_ignore(attribute) {
 			self.lines.push(attribute.pound_token.span.start().line);
 		}
 	}

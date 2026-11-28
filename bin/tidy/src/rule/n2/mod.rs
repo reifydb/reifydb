@@ -11,7 +11,7 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 }
 
 fn is_single_letter(name: &Name) -> bool {
-	if name.index || name.kind == Kind::Generic {
+	if is_exempt(name) {
 		return false;
 	}
 	let core = match name.kind {
@@ -19,6 +19,10 @@ fn is_single_letter(name: &Name) -> bool {
 		_ => name.text.trim_end_matches(|letter: char| letter.is_ascii_digit()),
 	};
 	core.trim_matches('_').chars().count() == 1
+}
+
+fn is_exempt(name: &Name) -> bool {
+	name.index || name.kind == Kind::Generic
 }
 
 #[cfg(test)]

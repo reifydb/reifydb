@@ -11,7 +11,11 @@ const IS: &str = "is";
 const NOT: &str = "not";
 
 pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
-	file.names.iter().filter(|name| is_boolean(name) && is_negated(&name.words)).map(|name| name.line).collect()
+	file.names.iter().filter(|name| breaks(name)).map(|name| name.line).collect()
+}
+
+fn breaks(name: &Name) -> bool {
+	is_boolean(name) && is_negated(&name.words)
 }
 
 fn is_boolean(name: &Name) -> bool {

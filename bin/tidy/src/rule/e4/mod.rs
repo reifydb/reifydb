@@ -25,10 +25,14 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
+fn is_bare_unwrap(call: &ExprMethodCall) -> bool {
+	call.method == UNWRAP && call.args.is_empty()
+}
+
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
 		visit::visit_expr_method_call(self, call);
-		if call.method == UNWRAP && call.args.is_empty() {
+		if is_bare_unwrap(call) {
 			self.lines.push(call.method.span().start().line);
 		}
 	}

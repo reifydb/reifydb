@@ -75,7 +75,9 @@ fn run_check_worker(root: &Root, paths: &[PathBuf], next: &AtomicUsize, sender: 
 		let Some(path) = paths.get(index) else {
 			return;
 		};
-		if sender.send((index, run_check_worker_file(root, path))).is_err() {
+		let checked = run_check_worker_file(root, path);
+		let is_closed = sender.send((index, checked)).is_err();
+		if is_closed {
 			return;
 		}
 	}
@@ -124,6 +126,12 @@ fn run_check_print_file(shown: &str, lines: &[String], totals: &mut Totals) {
 	totals.files += 1;
 }
 
+impl Totals {
+	fn is_clean(&self) -> bool {
+		self.violations == 0
+	}
+}
+
 impl Root {
 	fn relative(&self, path: &Path) -> String {
 		path.strip_prefix(&self.0).unwrap_or(path).display().to_string()
@@ -131,7 +139,7 @@ impl Root {
 }
 
 fn run_summary(totals: &Totals) -> ExitCode {
-	if totals.violations == 0 {
+	if totals.is_clean() {
 		println!("tidy: ok");
 		return ExitCode::SUCCESS;
 	}

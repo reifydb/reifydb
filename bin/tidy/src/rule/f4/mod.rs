@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::rule::{Function, SignatureOwner};
+use crate::rule::Function;
 
 const LIMIT: usize = 4;
 
@@ -13,7 +13,7 @@ pub(crate) fn breaks(function: &Function) -> bool {
 }
 
 fn breaks_is_exempt(function: &Function) -> bool {
-	if function.signature_owner == SignatureOwner::Trait {
+	if function.signature_owner.is_trait() {
 		return true;
 	}
 	let Some(abi) = function.abi else {

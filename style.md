@@ -104,7 +104,7 @@ fn expire(&mut self, rows: &[Row]) {
 ```rust
 fn expire(&mut self, rows: &[Row]) {
 	for row in rows {
-		if row.due >= self.now {
+		if row.is_live(self.now) {
 			continue;
 		}
 		self.expire_row(row);
@@ -191,7 +191,7 @@ fn expire_row(&mut self, row: &Row) {
 	let Some(timer) = self.timers.get(&row.key) else {
 		return;
 	};
-	if timer.due >= self.now {
+	if timer.is_pending(self.now) {
 		return;
 	}
 	self.index.remove(&row.key);
@@ -257,13 +257,16 @@ The receiver and the arguments of the call are plain values: a name, a field pat
 literal, with `&` or `*` in front. `?` and `.await` may follow the call. An index by a
 plain value is a plain value.
 
-The question is a method or a function that returns `bool`, and the comparison lives in
-its body. Where a method is unreasonable, the name is a local `let`.
+The question is a method or a function that returns `bool` or `Result<bool, E>`, and the
+comparison is its result. A condition or a closure inside a question follows this rule
+like any other. Where a method is unreasonable, the name is a local `let`.
 
 A question is never negated with `!`. The opposite case has its own name: `is_early`,
 not `!is_due`.
 
 A closure never ends in a comparison, a `&&`, a `||` or a `!`. It calls the question.
+Where the question takes only the item, it is passed by its path: `Row::is_live`, not
+`|row| row.is_live()`.
 
 **Why.** A comparison in a condition has to be worked out at every branch. A named
 question is read. The comparison is then written once, in the function that owns it,
@@ -1525,7 +1528,7 @@ impl<'rows> Iterator for LiveRows<'rows> {
 	type Item = &'rows Row;
 
 	fn next(&mut self) -> Option<&'rows Row> {
-		self.rows.find(|row| row.is_live())
+		self.rows.find(Row::is_live)
 	}
 }
 

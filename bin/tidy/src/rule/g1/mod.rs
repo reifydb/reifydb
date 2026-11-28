@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	FnArg, GenericParam, Generics, ImplItemFn, ItemFn, ItemImpl, Signature, TraitItemFn, TypeImplTrait,
+	FnArg, GenericParam, Generics, ImplItemFn, ItemFn, ItemImpl, Signature, TraitItemFn, TypeImplTrait, TypeParam,
 	visit::{self, Visit},
 };
 
@@ -26,6 +26,10 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
+fn is_bounded(parameter: &TypeParam) -> bool {
+	!parameter.bounds.is_empty()
+}
+
 impl Finder {
 	fn check_arguments(&mut self, signature: &Signature) {
 		for argument in &signature.inputs {
@@ -47,7 +51,7 @@ impl<'ast> Visit<'ast> for Finder {
 			let GenericParam::Type(parameter) = parameter else {
 				continue;
 			};
-			if !parameter.bounds.is_empty() {
+			if is_bounded(parameter) {
 				self.lines.push(parameter.ident.span().start().line);
 			}
 		}
@@ -75,7 +79,7 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
-		if self.signature_owner == SignatureOwner::Function {
+		if self.signature_owner.is_function() {
 			self.check_arguments(&item.sig);
 		}
 		visit::visit_impl_item_fn(self, item);

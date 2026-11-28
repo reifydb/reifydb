@@ -3,7 +3,7 @@
 
 use std::{fs, path::Path};
 
-use super::{FILE_RULES, RULES, check};
+use super::{Breach, FILE_RULES, RULES, check};
 
 const GUIDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../style.md");
 
@@ -29,7 +29,10 @@ fn every_bad_block_is_flagged_by_its_own_rule() {
 	let entries = entries();
 	let rules = RULES.iter().map(|(rule, _)| *rule).chain(FILE_RULES.iter().map(|(rule, _)| *rule));
 	for rule in rules {
-		let entry = entries.iter().find(|entry| entry.id == rule).unwrap_or_else(|| panic!("{rule}: no entry"));
+		let entry = entries
+			.iter()
+			.find(|entry| is_entry(entry, rule))
+			.unwrap_or_else(|| panic!("{rule}: no entry"));
 		let Some(bad) = entry.bad.as_ref() else {
 			continue;
 		};
@@ -126,6 +129,20 @@ fn entries_entry_block(section: &str, label: &str) -> Option<String> {
 
 pub(crate) fn rules(text: &str) -> Vec<&'static str> {
 	check(Path::new("source.rs"), text).unwrap().iter().map(|breach| breach.rule).collect()
+}
+
+pub(crate) fn lines_of(path: &str, text: &str, rule: &str) -> Vec<usize> {
+	// Only the named rule's lines are kept, otherwise another rule firing on a snippet would hide a miss.
+	let found = check(Path::new(path), text).unwrap();
+	found.iter().filter(|breach| is_rule(breach, rule)).map(|breach| breach.line).collect()
+}
+
+fn is_rule(breach: &Breach, rule: &str) -> bool {
+	breach.rule == rule
+}
+
+fn is_entry(entry: &Entry, rule: &str) -> bool {
+	entry.id == rule
 }
 
 pub(crate) fn binding(count: usize) -> String {

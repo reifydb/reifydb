@@ -21,11 +21,16 @@ fn is_private(field: &Field) -> bool {
 	matches!(field.vis, Visibility::Inherited)
 }
 
+fn is_open(field: &Field) -> bool {
+	!is_private(field)
+}
+
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_item_struct(&mut self, item: &'ast ItemStruct) {
 		let has_private = item.fields.iter().any(is_private);
-		let has_open = item.fields.iter().any(|field| !is_private(field));
-		if has_private && has_open {
+		let has_open = item.fields.iter().any(is_open);
+		let is_mixed = has_private && has_open;
+		if is_mixed {
 			self.lines.push(item.ident.span().start().line);
 		}
 	}

@@ -4,10 +4,14 @@
 use crate::rule::SourceFile;
 
 pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
-	if file.path.with_extension("").is_dir() {
+	if has_directory(file) {
 		return vec![1];
 	}
 	Vec::new()
+}
+
+fn has_directory(file: &SourceFile) -> bool {
+	file.path.with_extension("").is_dir()
 }
 
 #[cfg(test)]

@@ -27,12 +27,16 @@ fn leaves(block: &Block) -> bool {
 	matches!(block.stmts.last(), Some(Stmt::Expr(Expr::Return(_) | Expr::Continue(_) | Expr::Break(_), _)))
 }
 
+fn is_exempt(last: &ExprIf) -> bool {
+	last.else_branch.is_some() || last.then_branch.stmts.len() < WRAPPED_STATEMENTS_MIN
+}
+
 impl Finder {
 	fn check_body(&mut self, body: &Block) {
 		let Some(Stmt::Expr(Expr::If(last), _)) = body.stmts.last() else {
 			return;
 		};
-		if last.else_branch.is_some() || last.then_branch.stmts.len() < WRAPPED_STATEMENTS_MIN {
+		if is_exempt(last) {
 			return;
 		}
 		self.lines.push(last.if_token.span.start().line);

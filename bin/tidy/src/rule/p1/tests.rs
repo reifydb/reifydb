@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::path::Path;
-
-use crate::rule::check;
+use crate::rule::tests::lines_of;
 
 fn lines_at(path: &str, text: &str) -> Vec<usize> {
 	// Only this rule's breaches are kept, otherwise another rule firing on a snippet would hide a miss here.
-	let found = check(Path::new(path), text).unwrap();
-	found.iter().filter(|breach| breach.rule == "P1").map(|breach| breach.line).collect()
+	lines_of(path, text, "P1")
 }
 
 fn lines(text: &str) -> Vec<usize> {

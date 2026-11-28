@@ -26,7 +26,8 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 
 fn breaches_find_misplaced(tree: &File) -> Option<usize> {
 	let position = tree.items.iter().position(is_tests_item)?;
-	if position + 1 == tree.items.len() {
+	let is_last = position + 1 == tree.items.len();
+	if is_last {
 		return None;
 	}
 	let Item::Mod(module) = &tree.items[position] else {
@@ -54,9 +55,13 @@ fn find_marker_line(attributes: &[Attribute]) -> Option<usize> {
 fn is_test_marker(attribute: &Attribute) -> bool {
 	let path = attribute.path();
 	if path.is_ident("cfg") {
-		return attribute.parse_args::<Ident>().is_ok_and(|ident| ident == "test");
+		return attribute.parse_args::<Ident>().is_ok_and(|ident| is_ident(&ident, "test"));
 	}
-	path.segments.last().is_some_and(|segment| segment.ident == "test")
+	path.segments.last().is_some_and(|segment| is_ident(&segment.ident, "test"))
+}
+
+fn is_ident(ident: &Ident, name: &str) -> bool {
+	ident == name
 }
 
 impl<'ast> Visit<'ast> for Finder {

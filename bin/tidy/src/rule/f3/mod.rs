@@ -23,6 +23,10 @@ pub(crate) fn breaks(function: &Function) -> bool {
 	depth.deepest > LIMIT
 }
 
+fn is_expression_closure(node: &ExprClosure) -> bool {
+	!matches!(node.body.as_ref(), Block(_))
+}
+
 struct Depth {
 	current: usize,
 	deepest: usize,
@@ -78,7 +82,7 @@ impl<'ast> Visit<'ast> for Depth {
 	}
 
 	fn visit_expr_closure(&mut self, node: &'ast ExprClosure) {
-		if !matches!(node.body.as_ref(), Block(_)) {
+		if is_expression_closure(node) {
 			self.visit_expr(&node.body);
 			return;
 		}
