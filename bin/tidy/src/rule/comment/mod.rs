@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use proc_macro2::{LexError, LineColumn, Span, TokenStream, TokenTree};
+use proc_macro2::{LexError, LineColumn, Literal, Span, TokenStream, TokenTree};
+use syn::Lit;
 
 const LICENSE_MARKERS: &[&str] = &["SPDX-License-Identifier", "Copyright"];
 const SAFETY_MARKER: &str = "SAFETY:";
@@ -25,8 +26,14 @@ pub(crate) struct Run {
 	pub(crate) last_line: usize,
 }
 
+pub(crate) struct Text {
+	pub(crate) line: usize,
+	pub(crate) text: String,
+}
+
 pub(crate) struct Scan {
 	pub(crate) comments: Vec<Comment>,
+	pub(crate) strings: Vec<Text>,
 	pub(crate) unsafe_lines: Vec<usize>,
 }
 
@@ -38,6 +45,7 @@ struct Lines<'text> {
 struct Leaves<'text> {
 	lines: &'text Lines<'text>,
 	tokens: Vec<Token>,
+	strings: Vec<Text>,
 	unsafe_lines: Vec<usize>,
 }
 
@@ -66,6 +74,7 @@ pub(crate) fn scan(text: &str) -> Result<Scan, LexError> {
 	let mut leaves = Leaves {
 		lines: &lines,
 		tokens: Vec::new(),
+		strings: Vec::new(),
 		unsafe_lines: Vec::new(),
 	};
 	leaves.collect(stream);
@@ -75,6 +84,7 @@ pub(crate) fn scan(text: &str) -> Result<Scan, LexError> {
 	}
 	Ok(Scan {
 		comments,
+		strings: leaves.strings,
 		unsafe_lines: leaves.unsafe_lines,
 	})
 }
@@ -255,9 +265,25 @@ impl Leaves<'_> {
 					}
 					self.push(ident.span());
 				}
+				TokenTree::Literal(literal) => {
+					self.push_string(&literal);
+					self.push(literal.span());
+				}
 				other => self.push(other.span()),
 			}
 		}
+	}
+
+	fn push_string(&mut self, literal: &Literal) {
+		let text = match Lit::new(literal.clone()) {
+			Lit::Str(string) => string.value(),
+			Lit::ByteStr(string) => String::from_utf8_lossy(&string.value()).into_owned(),
+			_ => return,
+		};
+		self.strings.push(Text {
+			line: literal.span().start().line,
+			text,
+		});
 	}
 
 	fn push(&mut self, span: Span) {

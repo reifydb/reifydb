@@ -3,7 +3,7 @@
 
 use syn::parse_file;
 
-use super::{Kind, Name, Shape, collect, split_words};
+use super::{Kind, Name, Shape, collect, split_text, split_words};
 
 fn names(text: &str) -> Vec<Name> {
 	// The text must parse, otherwise an empty list would pass every "is not collected" assertion for nothing.
@@ -251,4 +251,12 @@ fn a_binding_inside_a_typed_pattern_does_not_take_the_type_of_the_whole() {
 	// The written type belongs to the whole pattern, so a field bound out of an Option is not an Option.
 	let expected = [pair("run", Shape::Other), pair("inner", Shape::Other), pair("flag", Shape::Other)];
 	assert_eq!(shapes("fn run(Wrap(inner): Option<Wrap>, Wrap(flag): bool) {}"), expected);
+}
+
+#[test]
+fn text_is_cut_into_the_same_words_as_a_name() {
+	// Names and text must share one cutter, otherwise a word banned in a name passes in a message.
+	assert_eq!(split_text("IS NOT SET, non-set"), ["is", "not", "set", "non", "set"]);
+	assert_eq!(split_text("call parse_row or ParseRow2"), ["call", "parse", "row", "or", "parse", "row"]);
+	assert!(split_text(" -- ... ").is_empty());
 }

@@ -101,3 +101,41 @@ fn a_comment_after_a_wide_character_keeps_its_place() {
 	assert_eq!(found.comments.len(), 1);
 	assert_eq!(found.comments[0].text, "// note");
 }
+
+fn strings(text: &str) -> Vec<(usize, String)> {
+	// Each string is reported with its line, otherwise a breach would point at the wrong literal.
+	scan(text).unwrap().strings.iter().map(|string| (string.line, string.text.clone())).collect()
+}
+
+#[test]
+fn string_literals_are_listed_with_their_value_and_line() {
+	// The value is kept, never the source spelling, otherwise an escape would glue two words into one.
+	assert_eq!(strings("fn first() {\n\tlet text = \"one\\ntwo\";\n}"), [(2, "one\ntwo".to_string())]);
+	assert_eq!(strings("fn first() { let text = r#\"raw \"text\"\"#; }"), [(1, "raw \"text\"".to_string())]);
+	assert_eq!(strings("fn first() { let text = b\"bytes\"; }"), [(1, "bytes".to_string())]);
+}
+
+#[test]
+fn a_string_inside_a_macro_call_is_listed() {
+	// Messages are built by macros, so a list that stops at a macro would miss nearly all of them.
+	assert_eq!(strings("fn first() {\n\tpanic!(\"failed: {}\", reason);\n}"), [(2, "failed: {}".to_string())]);
+}
+
+#[test]
+fn chars_and_numbers_are_not_strings() {
+	// Only text can hold a word, so listing other literals would feed the word rules noise.
+	assert!(strings("fn first() { let letter = 'a'; let byte = b'a'; let count = 12; let ratio = 1.5; }")
+		.is_empty());
+}
+
+#[test]
+fn a_doc_comment_is_listed_as_a_string() {
+	// A doc comment reaches the rules only as a token, so dropping it here would hide its words from them.
+	assert_eq!(strings("/// Doc.\nfn first() {}"), [(1, " Doc.".to_string())]);
+}
+
+#[test]
+fn a_string_over_several_lines_is_listed_at_its_first_line() {
+	// A breach must point where the literal opens, otherwise it lands on a line that may hold no quote at all.
+	assert_eq!(strings("fn first() {\n\tlet text = \"one\ntwo\";\n}"), [(2, "one\ntwo".to_string())]);
+}

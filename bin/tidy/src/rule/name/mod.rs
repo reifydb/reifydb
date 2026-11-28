@@ -59,6 +59,10 @@ pub(crate) fn collect(tree: &File) -> Vec<Name> {
 	walk.names
 }
 
+pub(crate) fn split_text(text: &str) -> Vec<String> {
+	text.split(|letter: char| !letter.is_alphanumeric()).flat_map(split_words).collect()
+}
+
 fn split_words(text: &str) -> Vec<String> {
 	let letters: Vec<char> = text.chars().collect();
 	let mut words = vec![String::new()];

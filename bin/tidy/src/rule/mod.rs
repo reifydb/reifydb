@@ -25,10 +25,14 @@ mod n2;
 mod n4;
 mod n5;
 mod n6;
+mod n7;
 mod name;
+mod p1;
+mod p2;
 mod t2;
 mod t3;
 mod v1;
+mod v2;
 mod v3;
 
 use std::path::Path;
@@ -50,7 +54,7 @@ const RULES: [(&str, Rule); 6] = [
 	("G4", g4::breaks),
 ];
 
-const FILE_RULES: [(&str, FileRule); 21] = [
+const FILE_RULES: [(&str, FileRule); 25] = [
 	("M1", m1::breaches),
 	("M2", m2::breaches),
 	("M3", m3::breaches),
@@ -72,6 +76,10 @@ const FILE_RULES: [(&str, FileRule); 21] = [
 	("N4", n4::breaches),
 	("N5", n5::breaches),
 	("N6", n6::breaches),
+	("N7", n7::breaches),
+	("V2", v2::breaches),
+	("P1", p1::breaches),
+	("P2", p2::breaches),
 ];
 
 pub(crate) struct Function<'ast> {
@@ -127,6 +135,10 @@ pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 	Ok(breaches)
 }
 
+fn has_word(words: &[String], banned: &[&str]) -> bool {
+	words.iter().any(|word| banned.contains(&word.as_str()))
+}
+
 impl SourceFile<'_> {
 	fn is_test_file(&self) -> bool {
 		if self.path.file_name().is_some_and(|name| name == "tests.rs") {
@@ -136,6 +148,22 @@ impl SourceFile<'_> {
 			let name = component.as_os_str();
 			name == "tests" || name == "benches"
 		})
+	}
+
+	fn has_path_part(&self, part: &str) -> bool {
+		self.path.to_string_lossy().contains(part)
+	}
+
+	fn name_lines(&self, banned: &[&str]) -> Vec<usize> {
+		let names = self.names.iter().filter(|name| has_word(&name.words, banned));
+		names.map(|name| name.line).collect()
+	}
+
+	fn text_lines(&self, banned: &[&str]) -> Vec<usize> {
+		let strings = self.scan.strings.iter().map(|string| (string.line, string.text.as_str()));
+		let comments = self.scan.comments.iter().map(|comment| (comment.line, comment.text.as_str()));
+		let texts = strings.chain(comments).filter(|(_, text)| has_word(&name::split_text(text), banned));
+		texts.map(|(line, _)| line).collect()
 	}
 }
 
