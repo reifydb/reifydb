@@ -309,4 +309,3 @@ impl Keyspace for GuestAccumulator {
 		}
 	}
 }
-

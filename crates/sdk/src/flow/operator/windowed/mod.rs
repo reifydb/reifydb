@@ -10,16 +10,11 @@ pub mod publish;
 pub mod rows;
 pub mod top_k;
 
-use std::{
-	collections::{BTreeMap, btree_map::Entry},
-};
+use std::collections::{BTreeMap, btree_map::Entry};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
 use reifydb_flow_async::{
-	operator::state::seal::{
-		coord::Coord,
-		ledger::FiredAt,
-	},
+	operator::state::seal::{coord::Coord, ledger::FiredAt},
 	timer::Timer as FlowTimer,
 	window::{
 		accumulator::{AccumulatorEvents, AccumulatorOp, Contributions, CountedAccumulator, WindowAccumulator},

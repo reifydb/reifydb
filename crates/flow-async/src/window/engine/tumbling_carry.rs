@@ -1882,7 +1882,10 @@ mod tests {
 		let mut meta: CarryMeta<ByDateTime, i64, i64> = CarryMeta::default();
 		let empty_bytes = meta.encode_state().unwrap();
 		assert_eq!(
-			decode::<CarryMeta<ByDateTime, i64, i64>>(&empty_bytes).unwrap().high_water.map(|hw| hw.to_order()),
+			decode::<CarryMeta<ByDateTime, i64, i64>>(&empty_bytes)
+				.unwrap()
+				.high_water
+				.map(|hw| hw.to_order()),
 			None,
 			"a default CarryMeta has no high water"
 		);
@@ -1899,7 +1902,8 @@ mod tests {
 			},
 		);
 		let bytes = meta.encode_state().unwrap();
-		let projected = decode::<CarryMeta<ByDateTime, i64, i64>>(&bytes).unwrap().high_water.map(|hw| hw.to_order());
+		let projected =
+			decode::<CarryMeta<ByDateTime, i64, i64>>(&bytes).unwrap().high_water.map(|hw| hw.to_order());
 		assert_eq!(projected, Some(order(99)), "the populated window map must not disturb the high water");
 	}
 }

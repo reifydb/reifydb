@@ -38,10 +38,7 @@ use reifydb_value::{
 };
 use tracing::debug;
 
-use crate::{
-	operator::state_access::remove,
-	window::span::WindowSpan,
-};
+use crate::{operator::state_access::remove, window::span::WindowSpan};
 
 pub trait SealOrder {
 	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError>;
@@ -346,7 +343,8 @@ mod meta_sweep_tests {
 	}
 
 	fn sweep_stale(sweep: &mut MetaSweep, store: &mut MockStore, threshold: u64) -> usize {
-		// The fate must come from the stored high water alone, otherwise the sweep under test differs from a real one.
+		// The fate must come from the stored high water alone, otherwise the sweep under test differs from a
+		// real one.
 		sweep.sweep_with(store, threshold, |_, _, bytes| {
 			let high_water = decode::<GroupMeta<ByDateTime>>(bytes)?.high_water;
 			Ok(match high_water.map(|hw| hw.order_key().to_order()) {
@@ -418,10 +416,7 @@ mod meta_sweep_tests {
 		assert_eq!(sweep_stale(&mut sweep, &mut store, early), 0);
 
 		let walked = store.rows_visited();
-		assert_eq!(
-			sweep_stale(&mut sweep, &mut store, event_coord_at_millis(90).to_order()),
-			0
-		);
+		assert_eq!(sweep_stale(&mut sweep, &mut store, event_coord_at_millis(90).to_order()), 0);
 		assert_eq!(
 			store.rows_visited(),
 			walked,

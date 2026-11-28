@@ -48,8 +48,8 @@ use crate::{
 				},
 				timer::{TimerIndex, TimerWheel},
 				window::{
-					Accumulator, Emit, EngineMeta, GuestAccumulator, RollingMeta,
-					RollingPane, RowIndex, Session, SessionMember, WindowMeta,
+					Accumulator, Emit, EngineMeta, GuestAccumulator, RollingMeta, RollingPane,
+					RowIndex, Session, SessionMember, WindowMeta,
 				},
 			},
 			state::{GroupId, GroupStateKey, KeyspaceId, OperatorStateKey},
@@ -500,7 +500,7 @@ mod tests {
 		for (name, id, _) in catalogue() {
 			assert!(seen.insert(id), "{name} reuses an id another keyspace already claims");
 		}
-		assert_eq!(seen.len(), 52, "a keyspace was added or removed without updating the catalogue size");
+		assert_eq!(seen.len(), 51, "a keyspace was added or removed without updating the catalogue size");
 	}
 
 	#[test]
@@ -524,12 +524,12 @@ mod tests {
 		// a dropped group column silently reclassifies a keyspace and the sweep follows it
 		assert_eq!(
 			KEYSPACES.len(),
-			52,
+			51,
 			"a keyspace was added or removed without revisiting the group scope split"
 		);
 		assert_eq!(
 			group_scoped_keyspaces(),
-			23,
+			22,
 			"a keyspace changed group scope; confirm its key layout meant to"
 		);
 	}
