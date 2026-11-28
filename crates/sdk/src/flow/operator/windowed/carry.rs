@@ -10,16 +10,14 @@ use reifydb_codec::{
 use reifydb_core::{
 	common::WindowRequirements,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	metrics::heap::{DropCounts, HeapSize, OperatorSample},
+	metrics::heap::{HeapSize, OperatorSample},
 	operator_with::ApplyWith,
 };
 use reifydb_flow_async::{
-	operator::{
-		drops::DropCounter,
-		state::seal::{coord::Coord, domain::SealDomain, rule::is_sealed},
-	},
+	operator::state::seal::domain::SealDomain,
 	window::{
 		accumulator::AccumulatorOp,
+		driver::carry::CarryRunner,
 		engine::{
 			EmitKind, WindowResult, config::TumblingCarryConfig, tumbling::TumblingBuckets,
 			tumbling_carry::TumblingCarryEngine,
@@ -43,16 +41,14 @@ use crate::{
 		timer::Timer,
 		view::{ChangeView, ColumnsView, DiffView},
 		windowed::{
-			Routing, all_rows,
+			Routing, all_rows, fired_at,
 			guest_as_host::GuestAsHost,
-			observe_batch,
 			operator::{CarryEmit, Contribution, Contributions, Extracted, WindowedOperator, extract_rows},
-			operator_watermark, timer_operator_watermark, window_engine_config,
+			window_engine_config,
 		},
 	},
 };
 
-type SealSpan<A> = <<A as WindowedOperator>::Coord as SealDomain>::SealSpan;
 type CarryEngine<A> = TumblingCarryEngine<
 	<A as WindowedOperator>::GroupKey,
 	<A as WindowedOperator>::Coord,
@@ -62,7 +58,6 @@ type CarryEngine<A> = TumblingCarryEngine<
 >;
 type Buckets<A> = TumblingBuckets<<A as WindowedOperator>::GroupKey, <A as WindowedOperator>::Coord, Contributions<A>>;
 type Routed<A> = Routing<<A as WindowedOperator>::GroupKey, <A as WindowedOperator>::Coord, Contributions<A>>;
-type WindowOrder<A> = [(<A as WindowedOperator>::GroupKey, WindowSpan<<A as WindowedOperator>::Coord>)];
 type WindowResults<A> = Vec<
 	WindowResult<
 		<A as WindowedOperator>::GroupKey,
@@ -79,10 +74,8 @@ where
 {
 	aggregator: A,
 	engine: CarryEngine<A>,
-	seal_span: Option<SealSpan<A>>,
-	idle_forget: Option<<A::Coord as Coord>::Span>,
+	runner: CarryRunner<A::Coord>,
 	settings: WindowSettings<A::Coord>,
-	sealed_drops: DropCounter,
 }
 
 impl<A> CarryDriver<A>
@@ -196,66 +189,22 @@ where
 	Contribution<A>: Send + Sync,
 	for<'a> &'a A::GroupKey: IntoEncodedKey,
 {
-	fn seal_through<C: GuestContext>(
-		engine: &mut CarryEngine<A>,
-		store: &mut GuestAsHost<'_, C>,
-		first_admitted: A::Coord,
-	) -> Result<(), SdkError> {
-		if first_admitted > <A::Coord as Coord>::from_order(0) {
-			engine.seal_due(store, first_admitted, |group, window_start| {
-				Self::row_key(group, window_start)
-			})?;
-		}
-		Ok(())
-	}
-
-	#[instrument(name = "flow::operator::tumbling::seal", level = "trace", skip_all, fields(operator = A::NAME))]
-	fn seal(
-		&mut self,
-		ctx: &mut impl GuestContext,
-		buckets: &mut Buckets<A>,
-		seal_span: SealSpan<A>,
-	) -> Result<(), SdkError> {
-		let mut store = GuestAsHost(ctx);
-		let newest = buckets.keys().map(|(_, span)| span.start).max();
-		if let Some(newest) = newest {
-			observe_batch(&mut store, newest, seal_span)?;
-			if let Some(idle_forget) = self.idle_forget {
-				observe_batch(&mut store, newest.add_span(idle_forget), seal_span)?;
-			}
-		}
-		let operator_watermark = operator_watermark::<A::Coord>(&mut store)?;
-		let first_admitted = <A::Coord as SealDomain>::first_admitted(operator_watermark, seal_span);
-		Self::seal_through(&mut self.engine, &mut store, first_admitted)?;
-		let mut dropped = 0u64;
-		buckets.retain(|(_, span), events| {
-			if is_sealed(span.start, first_admitted) {
-				dropped += events.len() as u64;
-				false
-			} else {
-				true
-			}
-		});
-		self.sealed_drops.note(dropped);
-		Ok(())
-	}
-
 	#[instrument(name = "flow::operator::tumbling::accumulate", level = "trace", skip_all, fields(operator = A::NAME))]
 	fn accumulate(
 		&mut self,
 		ctx: &mut impl GuestContext,
 		buckets: Buckets<A>,
-		order: &WindowOrder<A>,
+		order: Vec<(A::GroupKey, WindowSpan<A::Coord>)>,
 	) -> Result<WindowResults<A>, SdkError> {
 		let Self {
 			aggregator,
 			engine,
+			runner,
 			settings,
-			..
 		} = &mut *self;
-		let mut store = GuestAsHost(ctx);
-		Ok(engine.apply(
-			&mut store,
+		Ok(runner.apply(
+			engine,
+			&mut GuestAsHost(ctx),
 			buckets,
 			order,
 			|group, window_start| Self::row_key(group, window_start),
@@ -303,10 +252,7 @@ where
 	const UNMANAGED_BECAUSE: Option<&'static str> = None;
 
 	fn sample(&self) -> Option<OperatorSample> {
-		Some(OperatorSample::default().with_drops(DropCounts {
-			rows_in_sealed_windows: Some(self.sealed_drops.total()),
-			..DropCounts::default()
-		}))
+		Some(OperatorSample::default().with_drops(self.runner.drops()))
 	}
 
 	fn create(operator_id: OperatorId, params: &ExtensionParams, with: &ApplyWith) -> Result<Self, SdkError> {
@@ -328,23 +274,13 @@ where
 					.idle_forget(idle_forget)
 					.build(),
 			),
-			seal_span,
-			idle_forget,
+			runner: CarryRunner::new(operator_id, seal_span, idle_forget),
 			settings,
-			sealed_drops: DropCounter::new(operator_id, "mutations targeting sealed windows"),
 		})
 	}
 
 	fn on_timer(&mut self, ctx: &mut impl GuestContext, timer: Timer<'_>) -> Result<(), SdkError> {
-		let Some(seal_span) = self.seal_span else {
-			return Ok(());
-		};
-		let mut store = GuestAsHost(ctx);
-		let Some(operator_watermark) = timer_operator_watermark::<A::Coord>(&mut store, timer)? else {
-			return Ok(());
-		};
-		let first_admitted = <A::Coord as SealDomain>::first_admitted(operator_watermark, seal_span);
-		Self::seal_through(&mut self.engine, &mut store, first_admitted)
+		Ok(self.runner.on_timer(&mut self.engine, &mut GuestAsHost(ctx), fired_at(&timer), Self::row_key)?)
 	}
 
 	fn apply(&mut self, ctx: &mut impl GuestContext, change: impl ChangeView) -> Result<(), SdkError> {
@@ -352,18 +288,9 @@ where
 		if routing.is_empty() {
 			return Ok(());
 		}
-		let (mut buckets, mut order) = routing.finish();
+		let (buckets, order) = routing.finish();
 
-		let seal_span = self.seal_span;
-		if let Some(seal_span) = seal_span {
-			self.seal(ctx, &mut buckets, seal_span)?;
-			order.retain(|key| buckets.contains_key(key));
-			if buckets.is_empty() {
-				return Ok(());
-			}
-		}
-
-		let results = self.accumulate(ctx, buckets, &order)?;
+		let results = self.accumulate(ctx, buckets, order)?;
 
 		let mut inserts: Vec<(RowNumber, DateTime, A::Output)> = Vec::new();
 		let mut updates: Vec<(RowNumber, DateTime, Option<A::Output>, A::Output)> = Vec::new();

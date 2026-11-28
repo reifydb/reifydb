@@ -17,19 +17,27 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	internal_err,
-	key::operator::state::{GroupId, GroupStateKey, IntoGroupStateKey},
+	key::operator::{
+		keyspace::due::{TumblingSeal, TumblingSealSuffix},
+		state::{GroupId, GroupStateKey, IntoGroupStateKey, OperatorStateKey},
+	},
 	metrics::heap::HeapSize,
-	state::timer::StateStore,
+	state::{timer::StateStore, typed::SuffixBytes},
 };
 use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
+	util::hash::Hash128,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
 use crate::{
 	operator::{
-		state::{forget_pass::enqueue_forgotten, seal::rule::is_sealed},
+		state::{
+			due::{DueIndex, tumbling_seal_key},
+			forget_pass::enqueue_forgotten,
+			seal::rule::is_sealed,
+		},
 		state_access::{batch, set},
 	},
 	window::{
@@ -100,6 +108,59 @@ where
 	}
 }
 
+#[operator_state]
+#[derive(Debug, Clone, Default)]
+struct CarryDue {}
+
+fn carry_due_key<S: WindowAnchor>(owner: Hash128, oldest: S) -> GroupStateKey {
+	let order = oldest.to_order();
+	tumbling_seal_key(order, owner, order)
+}
+
+fn carry_due_owner(key: &GroupStateKey) -> Result<Hash128, ValueError> {
+	let Some((_, _, suffix)) = OperatorStateKey::decode_inner(key.as_bytes()) else {
+		return internal_err!("a carry due key must decode");
+	};
+	let Some(due) = TumblingSealSuffix::from_suffix_bytes(suffix) else {
+		return internal_err!("a carry due key must carry its owner");
+	};
+	Ok(due.owner.0)
+}
+
+fn move_carry_due<S: WindowAnchor>(
+	store: &mut dyn StateStore,
+	seal: &mut DueIndex<TumblingSeal>,
+	earliest: &mut Option<Option<u64>>,
+	moves: Vec<(Hash128, Option<S>, Option<S>)>,
+) -> Result<(), ValueError> {
+	let mut drops: Vec<GroupStateKey> = Vec::new();
+	let mut sets: Vec<(GroupStateKey, CarryDue)> = Vec::new();
+	for (owner, before, after) in moves {
+		if before == after {
+			continue;
+		}
+		if let Some(before) = before {
+			drops.push(carry_due_key(owner, before));
+			let old = before.to_order();
+			if earliest.is_some_and(|known| known.is_none_or(|known| old <= known)) {
+				*earliest = None;
+			}
+		}
+		if let Some(after) = after {
+			sets.push((carry_due_key(owner, after), CarryDue::default()));
+			let new = after.to_order();
+			*earliest = earliest.map(|known| Some(known.map_or(new, |known| known.min(new))));
+		}
+	}
+	if !drops.is_empty() {
+		store.state_remove(&drops)?;
+	}
+	if !sets.is_empty() {
+		seal.set(store, sets)?;
+	}
+	Ok(())
+}
+
 type MetaLoaded<G, S, Carry, Output> = HashMap<G, CarryMeta<S, Carry, Output>>;
 type SlotResolved = Vec<Option<(GroupId, EncodedKey)>>;
 
@@ -116,6 +177,9 @@ struct PendingCarry<S, Output> {
 pub struct TumblingCarryEngine<G, S: WindowAnchor, Accumulator, Carry, Output> {
 	family: KeyspaceFamily,
 	meta_sweep: MetaSweep,
+	seal: DueIndex<TumblingSeal>,
+	earliest: Option<Option<u64>>,
+	due_batch: usize,
 	immutable: Option<SlotSpan<S>>,
 	idle_forget: Option<SlotSpan<S>>,
 	_pd: PhantomData<(G, Accumulator, Carry, Output)>,
@@ -138,6 +202,9 @@ where
 		Self {
 			family: config.base().family(),
 			meta_sweep: MetaSweep::default(),
+			seal: DueIndex::default(),
+			earliest: None,
+			due_batch: config.base().due_batch(),
 			immutable: config.immutable(),
 			idle_forget: config.idle_forget(),
 			_pd: PhantomData,
@@ -158,8 +225,92 @@ where
 		let threshold = first_admitted.to_order();
 		let mut doomed: Vec<GroupStateKey> = Vec::new();
 		let mut groups: Vec<GroupId> = Vec::new();
-		let dropped = self.meta_sweep.sweep_with(store, threshold, |store, key, bytes| {
+		if let Some(below) = threshold.checked_sub(1) {
+			let due: Vec<(GroupStateKey, CarryDue)> = self.seal.due(store, below, self.due_batch)?;
+			let mut owners: Vec<Hash128> = Vec::with_capacity(due.len());
+			for (key, _) in &due {
+				owners.push(carry_due_owner(key)?);
+			}
+			let meta_keys: Vec<MetaKey> = owners.iter().map(|owner| meta_key_for(*owner)).collect();
+			let mut metas = batch::<_, CarryMeta<S, Carry, Output>>(store, &meta_keys)?;
+			let mut moves: Vec<(Hash128, Option<S>, Option<S>)> = Vec::with_capacity(owners.len());
+			for (slot, owner) in owners.iter().enumerate() {
+				let Some(mut meta) = metas.value(slot)? else {
+					return internal_err!(
+						"a carry due row names a group with no meta; its windows can never seal"
+					);
+				};
+				let before = meta.windows.keys().next().copied();
+				let sealed: Vec<S> = meta
+					.windows
+					.keys()
+					.copied()
+					.take_while(|first| is_sealed(*first, first_admitted))
+					.collect();
+				if !sealed.is_empty() {
+					let recorded = meta
+						.group
+						.clone()
+						.expect("a carry meta with live windows records its group");
+					let group: G = decode_body(&EncodedPodRow::new(&recorded))?;
+					Self::fold_windows(&mut meta, &sealed);
+					for first in sealed {
+						let slot_key = row_key(&group, first);
+						let id = GroupId::of(&slot_key);
+						doomed.push((&WindowStateKey::new(family, id, slot_key))
+							.into_group_state_key());
+						groups.push(id);
+					}
+					metas.set(slot, &meta)?;
+				}
+				moves.push((*owner, before, meta.windows.keys().next().copied()));
+			}
+			metas.commit(store)?;
+			move_carry_due(store, &mut self.seal, &mut self.earliest, moves)?;
+			self.seal.settle(store)?;
+		}
+		let mut dropped = 0;
+		if idle_forget.is_some() {
+			dropped = self.sweep_idle(store, first_admitted, &row_key, &mut doomed, &mut groups)?;
+		}
+		if store.state_forgets_groups() {
+			enqueue_forgotten(store, &groups)?;
+		} else {
+			if !doomed.is_empty() {
+				store.state_remove(&doomed)?;
+			}
+		}
+		Ok(dropped)
+	}
+
+	pub fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
+		if let Some(known) = self.earliest {
+			return Ok(known);
+		}
+		let earliest = self.seal.earliest(store)?;
+		self.earliest = Some(earliest);
+		Ok(earliest)
+	}
+
+	fn sweep_idle<K>(
+		&mut self,
+		store: &mut dyn StateStore,
+		first_admitted: S,
+		row_key: &K,
+		doomed: &mut Vec<GroupStateKey>,
+		groups: &mut Vec<GroupId>,
+	) -> Result<usize, ValueError>
+	where
+		K: Fn(&G, S) -> EncodedKey,
+	{
+		let family = self.family;
+		let idle_forget = self.idle_forget;
+		let threshold = first_admitted.to_order();
+		let seal = &mut self.seal;
+		let earliest = &mut self.earliest;
+		self.meta_sweep.sweep_with(store, threshold, |store, key, bytes| {
 			let mut meta = decode::<CarryMeta<S, Carry, Output>>(bytes)?;
+			let before = meta.windows.keys().next().copied();
 			let sealed: Vec<S> = meta
 				.windows
 				.keys()
@@ -172,6 +323,8 @@ where
 					meta.group.clone().expect("a carry meta with live windows records its group");
 				let group: G = decode_body(&EncodedPodRow::new(&recorded))?;
 				Self::fold_windows(&mut meta, &sealed);
+				let after = meta.windows.keys().next().copied();
+				move_carry_due(store, seal, earliest, vec![(group_hash(&group)?, before, after)])?;
 				for first in sealed {
 					let slot = row_key(&group, first);
 					let id = GroupId::of(&slot);
@@ -199,15 +352,7 @@ where
 				set(store, vec![(key, meta)])?;
 			}
 			Ok(MetaFate::Survives(earliest))
-		})?;
-		if store.state_forgets_groups() {
-			enqueue_forgotten(store, &groups)?;
-		} else {
-			if !doomed.is_empty() {
-				store.state_remove(&doomed)?;
-			}
-		}
-		Ok(dropped)
+		})
 	}
 
 	fn fold_windows(meta: &mut CarryMeta<S, Carry, Output>, sealed: &[S]) {
@@ -242,15 +387,20 @@ where
 		let batch_time = store.batch_time();
 		let mut groups: Vec<G> = buckets.keys().map(|(group, _)| group.clone()).collect();
 		groups.dedup();
-		let mut meta_keys: Vec<MetaKey> = Vec::with_capacity(groups.len());
+		let mut owners: Vec<Hash128> = Vec::with_capacity(groups.len());
 		for group in &groups {
-			meta_keys.push(meta_key_for(group_hash(group)?));
+			owners.push(group_hash(group)?);
 		}
+		let meta_keys: Vec<MetaKey> = owners.iter().map(|owner| meta_key_for(*owner)).collect();
 		let mut metas = batch::<_, CarryMeta<S, Carry, Output>>(store, &meta_keys)?;
 		let mut meta_loaded: MetaLoaded<G, S, Carry, Output> = HashMap::with_capacity(groups.len());
 		for (slot, group) in groups.iter().enumerate() {
 			meta_loaded.insert(group.clone(), metas.value(slot)?.unwrap_or_default());
 		}
+		let oldest_before: Vec<Option<S>> = groups
+			.iter()
+			.map(|group| meta_loaded.get(group).and_then(|meta| meta.windows.keys().next().copied()))
+			.collect();
 		let slot_resolved = self.resolve_survivor_rows(&buckets, &meta_loaded, &row_key)?;
 		let (keys, slot_of) = self.session_keys(&buckets, &slot_resolved, &meta_loaded, &row_key);
 		let mut windows = batch::<_, CountedAccumulator<Accumulator>>(store, &keys)?;
@@ -450,10 +600,14 @@ where
 		}
 
 		windows.commit(store)?;
+		let mut moves: Vec<(Hash128, Option<S>, Option<S>)> = Vec::with_capacity(groups.len());
 		for (slot, group) in groups.iter().enumerate() {
-			metas.set(slot, meta_loaded.get(group).expect("every bucket group has meta"))?;
+			let meta = meta_loaded.get(group).expect("every bucket group has meta");
+			metas.set(slot, meta)?;
+			moves.push((owners[slot], oldest_before[slot], meta.windows.keys().next().copied()));
 		}
 		metas.commit(store)?;
+		move_carry_due(store, &mut self.seal, &mut self.earliest, moves)?;
 		Ok(results)
 	}
 
@@ -581,6 +735,8 @@ mod tests {
 		rows: HashMap<(GroupId, Vec<u8>), RowNumber>,
 		next_row: u64,
 		forgets: bool,
+		meta_rows_read: usize,
+		range_reads: usize,
 	}
 
 	impl CountingStore {
@@ -600,6 +756,11 @@ mod tests {
 
 		fn meta_entry_count(&self) -> usize {
 			self.keyspace_count(KeyspaceId::WINDOW_META)
+		}
+
+		fn is_meta(key: &[u8]) -> bool {
+			OperatorStateKey::decode_inner(key)
+				.is_some_and(|(_, found, _)| found == KeyspaceId::WINDOW_META)
 		}
 
 		fn row_mapping_count(&self) -> usize {
@@ -665,6 +826,10 @@ mod tests {
 		}
 
 		fn state_get(&mut self, keys: &[GroupStateKey]) -> Result<Vec<Option<EncodedPodRow>>, ValueError> {
+			self.meta_rows_read += keys
+				.iter()
+				.filter(|key| Self::is_meta(key.as_slice()) && self.data.contains_key(key.as_slice()))
+				.count();
 			Ok(keys.iter().map(|key| self.data.get(key.as_slice()).cloned()).collect())
 		}
 		fn state_page_inner(
@@ -672,6 +837,7 @@ mod tests {
 			range: GroupStateRange,
 			limit: Option<usize>,
 		) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, ValueError> {
+			self.range_reads += 1;
 			let range = inner_bytes(range);
 			let after_start = |k: &[u8]| match &range.start {
 				Bound::Included(s) => k >= s.as_bytes(),
@@ -693,6 +859,7 @@ mod tests {
 			if let Some(limit) = limit {
 				matched.truncate(limit);
 			}
+			self.meta_rows_read += matched.iter().filter(|(k, _)| Self::is_meta(k)).count();
 			Ok(matched
 				.into_iter()
 				.map(|(k, b)| {
@@ -974,6 +1141,303 @@ mod tests {
 			|v: &BTreeMap<u64, f64>, _p: Option<&f64>| v.last_key_value().map(|(_, val)| *val),
 		)
 		.expect("apply")
+	}
+
+	const KNOWN_PAIRS: u64 = 3_000;
+
+	fn seal_until_drained(engine: &mut Engine, store: &mut CountingStore, first_admitted: ByDateTime) {
+		// One call may stop at its page or budget, so the helper must call past the largest backlog or a window
+		// stays open.
+		for _ in 0..(KNOWN_PAIRS / 256 + 2) {
+			engine.seal_due(store, first_admitted, seal_key).unwrap();
+		}
+	}
+
+	fn known_pairs_with_every_window_sealed() -> (Engine, CountingStore) {
+		// Every pair must have traded once and sealed, otherwise the store holds no idle pairs for a later seal
+		// to skip.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		for pair in 0..KNOWN_PAIRS {
+			feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(0), 1.0);
+		}
+		seal_until_drained(&mut engine, &mut store, window_at(WINDOW));
+		assert_eq!(store.accumulator_count(), 0, "precondition: every first window must be sealed");
+		(engine, store)
+	}
+
+	#[test]
+	fn a_seal_reads_only_the_metas_of_pairs_with_a_window_to_seal() {
+		// A seal must read one meta per pair that seals a window, otherwise every minute costs a pass over
+		// every pair ever seen.
+		let (mut engine, mut store) = known_pairs_with_every_window_sealed();
+		for pair in 0..10u64 {
+			feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(WINDOW), 2.0);
+		}
+		store.meta_rows_read = 0;
+
+		seal_until_drained(&mut engine, &mut store, window_at(2 * WINDOW));
+
+		assert_eq!(store.accumulator_count(), 0, "the ten traded windows must be sealed");
+		assert_eq!(store.meta_rows_read, 10, "ten pairs sealed a window among {KNOWN_PAIRS} known pairs");
+	}
+
+	#[test]
+	fn a_seal_with_no_window_below_the_watermark_reads_no_meta() {
+		// A pair whose only open window is still admitted must not wake the seal, otherwise live trading alone
+		// triggers the pass.
+		let (mut engine, mut store) = known_pairs_with_every_window_sealed();
+		feed_group(&mut engine, &mut store, "P0", window_at(5 * WINDOW), 2.0);
+		store.meta_rows_read = 0;
+
+		seal_until_drained(&mut engine, &mut store, window_at(2 * WINDOW));
+
+		assert_eq!(store.accumulator_count(), 1, "the admitted window must stay open");
+		assert_eq!(store.meta_rows_read, 0);
+	}
+
+	#[test]
+	fn a_pair_that_trades_again_after_all_its_windows_sealed_is_sealed_again() {
+		// A returning pair must be found by the next seal, otherwise its windows stay open forever and never
+		// free their state.
+		let (mut engine, mut store) = known_pairs_with_every_window_sealed();
+		feed_group(&mut engine, &mut store, "P7", window_at(3 * WINDOW), 2.0);
+		assert_eq!(store.accumulator_count(), 1, "precondition: the returning pair must hold one open window");
+
+		seal_until_drained(&mut engine, &mut store, window_at(4 * WINDOW));
+
+		assert_eq!(store.accumulator_count(), 0);
+		assert_eq!(store.meta_entry_count() as u64, KNOWN_PAIRS, "a seal must keep every pair's carry");
+	}
+
+	#[test]
+	fn a_pair_with_open_windows_owns_exactly_one_due_row_at_its_oldest_window() {
+		// A pair must own one due row at its oldest open window, otherwise a seal either misses the pair or
+		// reads it twice.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		for i in 0..3u64 {
+			feed_group(&mut engine, &mut store, "P", window_at(i * WINDOW), 1.0);
+		}
+		feed_group(&mut engine, &mut store, "Q", window_at(0), 1.0);
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2, "one row per pair, not per window");
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+
+		engine.seal_due(&mut store, window_at(2 * WINDOW), seal_key).unwrap();
+
+		assert_eq!(
+			store.keyspace_count(KeyspaceId::TUMBLING_SEAL),
+			1,
+			"a pair with no open window owns no row"
+		);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(2 * WINDOW)));
+
+		feed_group(&mut engine, &mut store, "Q", window_at(3 * WINDOW), 1.0);
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 2, "a returning pair must be listed again");
+
+		engine.seal_due(&mut store, window_at(10 * WINDOW), seal_key).unwrap();
+
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), None);
+		assert_eq!(store.accumulator_count(), 0);
+	}
+
+	#[test]
+	fn a_seal_backlog_drains_one_batch_per_call_and_reports_what_is_still_due() {
+		// One call must stop at the batch size and leave the rest listed, otherwise a backlog lands in one call
+		// or is lost.
+		let mut store = CountingStore::default();
+		let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().due_batch(2).build()).build();
+		let mut engine = Engine::new(config);
+		for pair in 0..5u64 {
+			feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(0), 1.0);
+		}
+
+		let mut open_after_each_call = Vec::new();
+		for _ in 0..3 {
+			engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap();
+			open_after_each_call
+				.push((store.accumulator_count(), engine.earliest_seal(&mut store).unwrap()));
+		}
+
+		assert_eq!(open_after_each_call, vec![(3, Some(order(0))), (1, Some(order(0))), (0, None)]);
+	}
+
+	#[test]
+	fn the_earliest_seal_is_answered_from_memory_until_the_oldest_due_row_moves() {
+		// The oldest due row must be held in memory between moves, otherwise every apply pays a store read to
+		// re-arm the seal timer.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+		feed_group(&mut engine, &mut store, "Q", window_at(WINDOW), 1.0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+		assert!(store.range_reads > 0, "precondition: the first answer must come from the store");
+
+		feed_group(&mut engine, &mut store, "P", window_at(0), 2.0);
+		feed_group(&mut engine, &mut store, "R", window_at(2 * WINDOW), 1.0);
+		store.range_reads = 0;
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+		assert_eq!(store.range_reads, 0, "a later pair must not send the engine back to the store");
+
+		engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap();
+
+		assert_eq!(
+			engine.earliest_seal(&mut store).unwrap(),
+			Some(order(WINDOW)),
+			"once the oldest row is sealed away the answer must move to the next pair"
+		);
+	}
+
+	fn retract_group(engine: &mut Engine, store: &mut CountingStore, group: &str, ws: ByDateTime, price: f64) {
+		// The retraction must name the same entry the feed added, otherwise the window never empties.
+		let mut buckets: TumblingBuckets<String, ByDateTime, Vec<(u64, f64)>> = BTreeMap::new();
+		let span = WindowSpan::for_coord(ws, millis(WINDOW));
+		buckets.insert((group.to_string(), span), events([(AccumulatorOp::Remove, (ws.to_order(), price))]));
+		let order: Vec<(String, WindowSpan<ByDateTime>)> = buckets.keys().cloned().collect();
+		engine.apply(
+			store,
+			buckets,
+			&order,
+			|g: &String, w: ByDateTime| EncodedKey::builder().str(g).u64(w.to_order()).build(),
+			EntryMapAccumulator::<u64, f64>::default,
+			|_g: &String, _s: WindowSpan<ByDateTime>, v: &BTreeMap<u64, f64>, _p: Option<&f64>| {
+				(!v.is_empty()).then(|| v.values().sum::<f64>())
+			},
+			|v: &BTreeMap<u64, f64>, _p: Option<&f64>| v.last_key_value().map(|(_, val)| *val),
+		)
+		.expect("apply");
+	}
+
+	#[test]
+	fn a_late_row_that_opens_an_older_window_moves_the_due_row_back_to_it() {
+		// The due row must move back to the older window, otherwise that window waits for the newer one to
+		// seal.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		feed_group(&mut engine, &mut store, "P", window_at(2 * WINDOW), 1.0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(2 * WINDOW)));
+
+		feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "the pair must still own one row");
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+		assert_eq!(
+			Engine::new(carry_config(None)).earliest_seal(&mut store).unwrap(),
+			Some(order(0)),
+			"the stored row must agree with the engine's memory"
+		);
+	}
+
+	#[test]
+	fn a_retraction_that_empties_the_oldest_window_moves_the_due_row_to_the_next_one() {
+		// The due row must follow the oldest open window, otherwise it names a window that no longer exists.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+		feed_group(&mut engine, &mut store, "P", window_at(WINDOW), 2.0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+
+		retract_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "the pair must still own one row");
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(WINDOW)));
+		assert_eq!(
+			Engine::new(carry_config(None)).earliest_seal(&mut store).unwrap(),
+			Some(order(WINDOW)),
+			"the stored row must agree with the engine's memory"
+		);
+	}
+
+	#[test]
+	fn a_retraction_that_empties_the_only_window_leaves_no_due_row() {
+		// A pair with no open window must own no due row, otherwise every seal loads a meta with nothing to
+		// fold.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+
+		retract_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), None);
+	}
+
+	#[test]
+	fn an_immutable_fold_inside_an_apply_moves_the_due_row_past_the_folded_windows() {
+		// A fold inside an apply must move the due row, otherwise the seal later loads a pair for windows
+		// already folded.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(Some(millis(2 * WINDOW))));
+		for i in 0..6u64 {
+			feed(&mut engine, &mut store, window_at(i * WINDOW), i as f64);
+		}
+
+		assert_eq!(store.accumulator_count(), 3, "precondition: windows 0 to 2 must be folded");
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 1, "the pair must still own one row");
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(3 * WINDOW)));
+		assert_eq!(
+			Engine::new(carry_config(None)).earliest_seal(&mut store).unwrap(),
+			Some(order(3 * WINDOW)),
+			"the stored row must agree with the engine's memory"
+		);
+	}
+
+	#[test]
+	fn a_fresh_engine_seals_the_due_rows_an_earlier_engine_left_in_the_store() {
+		// After a restart the seal must work from the stored rows alone, otherwise windows open at shutdown
+		// never seal.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+		feed_group(&mut engine, &mut store, "Q", window_at(0), 1.0);
+
+		let mut engine = Engine::new(carry_config(None));
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(order(0)));
+		engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap();
+
+		assert_eq!(store.accumulator_count(), 0);
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), None);
+	}
+
+	#[test]
+	fn a_due_row_whose_meta_is_missing_fails_the_seal() {
+		// A due row with no meta must fail loud, otherwise its windows stay open silently forever.
+		let mut store = CountingStore::default();
+		let mut engine = Engine::new(carry_config(None));
+		feed_group(&mut engine, &mut store, "P", window_at(0), 1.0);
+		store.data.retain(|key, _| !CountingStore::is_meta(key));
+
+		let err = engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap_err();
+
+		assert!(format!("{err:?}").contains("names a group with no meta"), "unexpected error: {err:?}");
+	}
+
+	#[test]
+	fn a_backlog_with_a_forget_set_drains_both_without_sealing_a_window_twice() {
+		// The due list and the idle sweep must not both act on one pair, otherwise a window is freed or dropped
+		// twice.
+		let mut store = CountingStore::default();
+		let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().due_batch(2).build())
+			.idle_forget(Some(millis(10 * WINDOW)))
+			.build();
+		let mut engine = Engine::new(config);
+		for pair in 0..5u64 {
+			feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(0), 1.0);
+		}
+
+		let mut dropped = 0;
+		for _ in 0..4 {
+			dropped += engine.seal_due(&mut store, window_at(20 * WINDOW), seal_key).unwrap();
+		}
+
+		assert_eq!(dropped, 5, "every idle pair must be dropped exactly once");
+		assert_eq!(store.accumulator_count(), 0);
+		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
+		assert_eq!(store.meta_entry_count(), 0);
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), None);
 	}
 
 	#[test]

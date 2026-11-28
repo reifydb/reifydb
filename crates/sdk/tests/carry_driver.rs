@@ -325,6 +325,33 @@ fn a_forget_frees_an_idle_group_only_once_it_is_idle_past_the_first_admitted_ins
 }
 
 #[test]
+fn a_seal_backlog_larger_than_one_batch_is_drained_by_the_seal_timer_alone() {
+	// The driver must re-arm the seal timer while windows are still due, otherwise a backlog past one batch waits
+	// for the next row.
+	let sealed_by_timers = |pairs: u64| {
+		let mut h = idle_harness(None);
+		for pair in 0..pairs {
+			h.apply(insert_group(pair + 1, &format!("P{pair}"), 0, 10.0)).expect("apply");
+		}
+		let open = h.snapshot_state().len();
+		h.advance_flow_watermark(DateTime::from_millis(200_000)).expect("advance flow watermark");
+		(open, h.snapshot_state().len())
+	};
+
+	let (within_open, within_left) = sealed_by_timers(200);
+	let (past_open, past_left) = sealed_by_timers(300);
+
+	assert!(within_left < within_open, "precondition: a backlog within one batch must seal and free rows");
+	assert!(past_open > within_open, "precondition: more pairs must hold more open rows");
+	assert_eq!(
+		past_left - within_left,
+		100,
+		"a sealed pair keeps one row, so 100 more pairs must leave 100 more rows: 200 left {within_left}, \
+		 300 left {past_left}"
+	);
+}
+
+#[test]
 fn a_forget_bounds_the_state_left_by_groups_that_went_idle() {
 	// Without the forget every idle group keeps a meta forever, so state grows with groups seen.
 	let feed = |groups: u64, forget: Option<u64>| {
