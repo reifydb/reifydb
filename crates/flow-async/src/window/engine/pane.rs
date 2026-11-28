@@ -41,9 +41,8 @@ use crate::{
 		},
 		engine::{
 			EmitKind, PaneKey,
-			config::WindowEngineConfig,
 			daba::{DabaPanes, DabaQueue, Merge},
-			group_hash, note_when_due_capped,
+			group_hash,
 		},
 		meta::{RollingMetaKey, RollingPublished},
 	},
@@ -521,7 +520,6 @@ pub struct PaneEngine<G, C: Coord, A> {
 	unmerge: Option<fn(&mut CountedAccumulator<A>, &CountedAccumulator<A>)>,
 	spans: PaneSpans<C::Span>,
 	age_out: DueIndex<RollingAgeOut>,
-	due_batch: usize,
 	_pd: PhantomData<G>,
 }
 
@@ -537,8 +535,8 @@ where
 	RollingPane<CountedAccumulator<A>>: OperatorState,
 	RollingIndexEntry<G>: OperatorState,
 {
-	pub fn running(config: WindowEngineConfig, spans: PaneSpans<C::Span>) -> Self {
-		let mut engine = Self::queue(config, spans, Merge::of());
+	pub fn running(spans: PaneSpans<C::Span>) -> Self {
+		let mut engine = Self::queue(spans, Merge::of());
 		engine.fold = PaneFold::Running;
 		engine.unmerge = Some(unmerge_of::<CountedAccumulator<A>>);
 		engine
@@ -553,29 +551,23 @@ where
 	RollingPane<CountedAccumulator<A>>: OperatorState,
 	RollingIndexEntry<G>: OperatorState,
 {
-	pub fn queue(
-		config: WindowEngineConfig,
-		spans: PaneSpans<C::Span>,
-		merge: Merge<CountedAccumulator<A>>,
-	) -> Self {
+	pub fn queue(spans: PaneSpans<C::Span>, merge: Merge<CountedAccumulator<A>>) -> Self {
 		Self {
 			fold: PaneFold::Queue,
 			merge,
 			unmerge: None,
 			spans,
 			age_out: DueIndex::default(),
-			due_batch: config.due_batch(),
 			_pd: PhantomData,
 		}
 	}
 
 	pub fn running_by(
-		config: WindowEngineConfig,
 		spans: PaneSpans<C::Span>,
 		merge: Merge<CountedAccumulator<A>>,
 		unmerge: fn(&mut CountedAccumulator<A>, &CountedAccumulator<A>),
 	) -> Self {
-		let mut engine = Self::queue(config, spans, merge);
+		let mut engine = Self::queue(spans, merge);
 		engine.fold = PaneFold::Running;
 		engine.unmerge = Some(unmerge);
 		engine
@@ -698,7 +690,7 @@ where
 		RollingGroup<CountedAccumulator<A>, P::Published, Contribution<A>>: OperatorState + HeapSize,
 	{
 		let due: Vec<(GroupStateKey, RollingIndexEntry<G>)> =
-			self.age_out.due(store, cutoff.to_order(), self.due_batch)?;
+			self.age_out.due(store, cutoff.to_order(), usize::MAX)?;
 		let mut applied = PaneApplied::default();
 		for (index_key, entry) in due {
 			due_drop(store, &index_key)?;
@@ -726,7 +718,6 @@ where
 			store.remove_row_number_for_group(&applied.withdrawn)?;
 		}
 		self.age_out.settle(store)?;
-		note_when_due_capped(applied.emits.len(), self.due_batch);
 		Ok(applied.emits)
 	}
 
@@ -1214,7 +1205,7 @@ mod tests {
 		window::{
 			accumulator::{CountedAccumulator, MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
 			coord::ByDateTime,
-			engine::{config::WindowEngineConfig, daba::Merge, publish::RowPublisher},
+			engine::{daba::Merge, publish::RowPublisher},
 			meta::NoKey,
 		},
 	};
@@ -1301,11 +1292,10 @@ mod tests {
 			drop: span(shape.drop),
 			retract: span(shape.immutable.unwrap_or(shape.drop)),
 		};
-		let config = WindowEngineConfig::builder().build();
 		if shape.running {
-			Engine::running(config, spans)
+			Engine::running(spans)
 		} else {
-			Engine::queue(config, spans, Merge::of())
+			Engine::queue(spans, Merge::of())
 		}
 	}
 
@@ -1635,8 +1625,7 @@ mod tests {
 			drop: span(4),
 			retract: span(4),
 		};
-		let mut engine: PaneEngine<u32, ByDateTime, Tally> =
-			PaneEngine::queue(WindowEngineConfig::builder().build(), spans, Merge::of());
+		let mut engine: PaneEngine<u32, ByDateTime, Tally> = PaneEngine::queue(spans, Merge::of());
 		let mut store = MockStore::default();
 		let group = GroupId::hashed(Hash128(7));
 		let mut rng = Lcg(5);
@@ -1696,7 +1685,7 @@ mod tests {
 			drop: span(0),
 			retract: span(0),
 		};
-		PaneEngine::queue(WindowEngineConfig::builder().build(), spans, Merge::of())
+		PaneEngine::queue(spans, Merge::of())
 	}
 
 	fn no_empty(_: &i64) -> Result<Option<i64>, ValueError> {

@@ -8,6 +8,7 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		flow::{OperatorCapability, from_bitmask},
 	},
+	key::operator::state::{KeyspaceId, OperatorStateKey},
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, WithSpan},
 };
@@ -41,7 +42,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder},
-	in_process::harness::InProcessOperatorHarnessBuilder,
+	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -802,4 +803,31 @@ fn create_with_the_wrong_window_kind_reports_flow_066() {
 		panic!("create must refuse an unsupported window kind");
 	};
 	assert!(err.to_string().contains("FLOW_066"), "expected FLOW_066, got: {err}");
+}
+
+#[test]
+fn windows_past_the_old_batch_size_are_all_sealed_by_one_seal_fire() {
+	// One fire must seal every due window, otherwise each extra round re-reads the backlog it already sealed.
+	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SealedVolume>>::new()
+		.with(sealed_with())
+		.build()
+		.expect("harness");
+	for group in 0..300u64 {
+		h.apply(TestChangeBuilder::new().insert(input_row(group + 1, &format!("G{group}"), 0, 1.0)).build())
+			.expect("apply");
+	}
+	let seal_rows = |h: &InProcessOperatorHarness<PlainDriver<SealedVolume>>| {
+		h.snapshot_state()
+			.keys()
+			.filter(|key| {
+				OperatorStateKey::decode(key)
+					.is_some_and(|key| key.keyspace == KeyspaceId::TUMBLING_SEAL)
+			})
+			.count()
+	};
+	assert_eq!(seal_rows(&h), 300, "precondition: one due row per window");
+
+	let fired = h.advance_flow_watermark(DateTime::from_millis(121)).expect("advance flow watermark");
+
+	assert_eq!((fired, seal_rows(&h)), (1, 0), "300 due windows must be sealed by a single fired timer");
 }

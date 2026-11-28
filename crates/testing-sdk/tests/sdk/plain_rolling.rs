@@ -577,3 +577,25 @@ fn dead_groups_past_one_batch_at_one_instant_are_all_freed_by_the_decay_timer_al
 	assert_eq!(freed_by_timers(200), (200, 0), "precondition: dead groups within one batch must all be freed");
 	assert_eq!(freed_by_timers(300), (300, 0), "dead groups past one batch must all be freed with no timer left");
 }
+
+#[test]
+fn dead_groups_past_the_old_batch_size_are_all_freed_by_one_decay_fire() {
+	// One fire must free every dead group, otherwise each extra round re-reads the backlog it already freed.
+	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+		.with(rolling(3, Some(1), 10))
+		.build()
+		.expect("harness");
+	for group in 0..300u64 {
+		h.apply(TestChangeBuilder::new().insert(input_row(group + 1, &format!("G{group}"), 100, 1.0)).build())
+			.expect("apply");
+	}
+	let applied = h.history_len();
+
+	let fired = h.advance_flow_watermark(DateTime::from_millis(1_000)).expect("flow watermark");
+
+	let removed = (applied..h.history_len())
+		.flat_map(|index| render(&h[index]))
+		.filter(|(kind, _, _, _)| *kind == DiffType::Remove)
+		.count();
+	assert_eq!((fired, removed), (1, 300), "300 dead groups must be freed by a single fired timer");
+}

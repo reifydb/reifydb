@@ -996,7 +996,7 @@ mod tests {
 	}
 
 	#[test]
-	fn the_store_rows_read_per_sealed_window_do_not_grow_with_the_backlog() {
+	fn a_budgeted_seal_round_visits_one_index_row_per_window_on_the_mock_store() {
 		// Budgeted reads must stay at one index row per sealed window and one page per round, otherwise a large
 		// backlog re-scans itself every round.
 		for windows in [256u32, 4_096, 16_384] {

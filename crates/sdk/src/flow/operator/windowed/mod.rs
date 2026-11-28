@@ -92,7 +92,6 @@ pub(crate) fn window_engine_config(_params: &ExtensionParams) -> WindowEngineCon
 }
 
 pub(crate) fn rolling_engine<A>(
-	config: WindowEngineConfig,
 	spans: PaneSpans<<A::Coord as Coord>::Span>,
 ) -> PaneEngine<A::GroupKey, A::Coord, A::Accumulator>
 where
@@ -101,8 +100,8 @@ where
 	RollingIndexEntry<A::GroupKey>: OperatorState,
 {
 	match <A::Kinds as KindSet<A>>::RUNNING {
-		true => PaneEngine::running_by(config, spans, counted_merge::<A>(), unmerge_counted::<A>),
-		false => PaneEngine::queue(config, spans, counted_merge::<A>()),
+		true => PaneEngine::running_by(spans, counted_merge::<A>(), unmerge_counted::<A>),
+		false => PaneEngine::queue(spans, counted_merge::<A>()),
 	}
 }
 

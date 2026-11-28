@@ -199,6 +199,7 @@ mod tests {
 			provider::EmptyOperatorProvider,
 			window::operator::{WindowConfig, WindowOperator},
 		},
+		timer::TimerDue,
 		transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
 	};
 
@@ -418,7 +419,7 @@ mod tests {
 		fn armed(mut self, id: u64, due: i64) -> Self {
 			self.inner.timers.fold(
 				FLOW,
-				vec![crate::timer::TimerDue {
+				vec![TimerDue {
 					operator_id: OperatorId(id),
 					due: at_millis(due),
 				}],

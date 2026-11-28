@@ -344,7 +344,7 @@ where
 				.into());
 			}
 			Some(RollingMode {
-				engine: rolling_engine::<A>(window_engine_config(params), spans),
+				engine: rolling_engine::<A>(spans),
 				runner: RollingRunner::new(operator_id, spans.size, spans.lag, Some(pane)),
 				pane,
 				on_empty: if carries {

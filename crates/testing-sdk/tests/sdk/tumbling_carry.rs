@@ -7,6 +7,7 @@ use reifydb_codec::row::shape::RowShapeField;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
+	key::operator::state::{KeyspaceId, OperatorStateKey},
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, WithSpan},
 };
@@ -34,7 +35,7 @@ use reifydb_sdk::{
 use reifydb_testing_chaos::operator::event::Row as CoreRow;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder},
-	in_process::harness::InProcessOperatorHarnessBuilder,
+	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
 };
 use reifydb_value::{
 	config::ExtensionParams,
@@ -589,4 +590,31 @@ fn an_emptied_carry_window_carries_nothing_into_the_next_window() {
 	assert_eq!(read::<u64>(r, "window_start"), Some(window_order(60)));
 	assert_eq!(read::<bool>(r, "has_carry"), Some(false), "the only prior window was withdrawn");
 	assert_eq!(read::<f64>(r, "carry_in"), Some(0.0));
+}
+
+#[test]
+fn pairs_past_the_old_batch_size_are_all_sealed_by_one_seal_fire() {
+	// One fire must seal every due pair, otherwise each extra round re-reads the backlog it already sealed.
+	let mut h = InProcessOperatorHarnessBuilder::<CarryDriver<SealedCarry>>::new()
+		.with(sealed_with())
+		.build()
+		.expect("harness");
+	for group in 0..300u64 {
+		h.apply(TestChangeBuilder::new().insert(input_row(group + 1, &format!("G{group}"), 0, 1.0)).build())
+			.expect("apply");
+	}
+	let seal_rows = |h: &InProcessOperatorHarness<CarryDriver<SealedCarry>>| {
+		h.snapshot_state()
+			.keys()
+			.filter(|key| {
+				OperatorStateKey::decode(key)
+					.is_some_and(|key| key.keyspace == KeyspaceId::TUMBLING_SEAL)
+			})
+			.count()
+	};
+	assert_eq!(seal_rows(&h), 300, "precondition: one due row per pair");
+
+	let fired = h.advance_flow_watermark(DateTime::from_millis(10_000)).expect("advance flow watermark");
+
+	assert_eq!((fired, seal_rows(&h)), (1, 0), "300 due pairs must be sealed by a single fired timer");
 }

@@ -46,7 +46,6 @@ use crate::{
 			operator::{Contribution, Emit, KindSet, WindowedOperator},
 			rolling_engine, rolling_output,
 			rows::SdkRows,
-			window_engine_config,
 		},
 	},
 };
@@ -330,7 +329,7 @@ where
 		};
 		Ok(Self {
 			aggregator,
-			engine: rolling_engine::<A>(window_engine_config(params), spans),
+			engine: rolling_engine::<A>(spans),
 			runner: RollingRunner::new(operator_id, spans.size, spans.lag, Some(pane)),
 			pane,
 			seal_span,

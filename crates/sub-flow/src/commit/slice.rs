@@ -869,10 +869,15 @@ mod integration {
 		collections::HashSet,
 		fmt::Debug,
 		slice::from_ref,
-		sync::{Arc, Mutex, OnceLock, mpsc},
+		sync::{
+			Arc, Mutex, OnceLock,
+			atomic::{AtomicUsize, Ordering},
+			mpsc,
+		},
 		thread::{ThreadId, current, sleep},
 	};
 
+	use reifydb_codec::key::encoded::EncodedKey;
 	use reifydb_core::{
 		actors::pending::PendingWrite,
 		commit::{
@@ -880,7 +885,7 @@ mod integration {
 			queue::{CommitPull, CommitQueue},
 			tracker::WriteTracker,
 		},
-		common::TimeDomain,
+		common::{ChangeVersion, TimeDomain},
 		flow::{
 			dag::FlowDag,
 			operator::{FlowNode, OperatorDef},
@@ -890,17 +895,24 @@ mod integration {
 				flow::{FlowEdge, OperatorId},
 				id::{SeriesId, TableId, ViewId},
 			},
-			change::Diff,
+			change::{Change, Diff},
 			commit::FlowWal,
+			flow::OperatorCapability,
 		},
 		key::tag::KeyTag,
 		marker::{LatencyReader, Marker, MarkerEntry, MarkerSink},
+		state::timer::TimerKind,
 		util::ioc::IocContainer,
+		value::batch::empty_batch,
 	};
 	use reifydb_flow::txn::FlowGet;
 	use reifydb_flow_async::{
 		engine::output_watermark_hold::OutputWatermarkHold,
-		operator::{metrics::OperatorSampleRegistry, provider::EmptyOperatorProvider},
+		operator::{
+			HostOperator, TimedOutput, host::HostContext, metrics::OperatorSampleRegistry,
+			provider::EmptyOperatorProvider,
+		},
+		timer::Timer,
 		transaction::{
 			read::{ReadFrom, read_from},
 			source_watermark::SourceWatermarks,
@@ -914,6 +926,7 @@ mod integration {
 	use reifydb_transaction::transaction::Transaction;
 	use reifydb_value::{
 		byte_size::ByteSize,
+		error::ValueError,
 		factory::time::at_millis,
 		value::{duration::Duration, identity::IdentityId},
 	};
@@ -2076,21 +2089,6 @@ mod integration {
 
 	fn owed_seal_after_skip() -> (OwedSeal, OutputWatermarkHolds) {
 		// The watermark must pass the armed seal timer through an empty pull, otherwise nothing is owed.
-		use std::sync::atomic::{AtomicUsize, Ordering};
-
-		use reifydb_codec::key::encoded::EncodedKey;
-		use reifydb_core::{
-			common::ChangeVersion,
-			interface::{change::Change, flow::OperatorCapability},
-			state::timer::TimerKind,
-			value::batch::empty_batch,
-		};
-		use reifydb_flow_async::{
-			operator::{HostOperator, TimedOutput, host::HostContext},
-			timer::Timer,
-		};
-		use reifydb_value::error::ValueError;
-
 		struct SealsLater {
 			fired: Arc<AtomicUsize>,
 		}
@@ -2185,8 +2183,6 @@ mod integration {
 	#[test]
 	fn a_skip_step_never_publishes_a_hold_past_a_row_it_still_owes() {
 		// A hold past an unfired seal timer lets the reader seal first, so the owed row is dropped as late.
-		use std::sync::atomic::Ordering;
-
 		let ((_te, _computer, _flow_engine, _flow, fired), holds) = owed_seal_after_skip();
 		assert_eq!(holds.len(), 1, "precondition: the flow has one sink, so the step must hold one watermark");
 
@@ -2202,8 +2198,6 @@ mod integration {
 	#[test]
 	fn a_tick_that_fires_the_owed_seal_timer_hands_back_the_lifted_hold() {
 		// A cap that the firing tick does not lift pins every reader of an idle flow at the owed row.
-		use std::sync::atomic::Ordering;
-
 		let ((_te, computer, mut flow_engine, flow, fired), _) = owed_seal_after_skip();
 		flow_engine.accept_source_watermarks(false);
 
@@ -2223,21 +2217,6 @@ mod integration {
 	#[test]
 	fn a_tick_fires_the_timer_a_skip_step_left_due() {
 		// A skip step fires no timer, so the next tick must, otherwise an idle flow never fires it.
-		use std::sync::atomic::{AtomicUsize, Ordering};
-
-		use reifydb_codec::key::encoded::EncodedKey;
-		use reifydb_core::{
-			common::ChangeVersion,
-			interface::{change::Change, flow::OperatorCapability},
-			state::timer::{TimerKind, TimerStore},
-			value::batch::empty_batch,
-		};
-		use reifydb_flow_async::{
-			operator::{HostOperator, TimedOutput, host::HostContext},
-			timer::Timer,
-		};
-		use reifydb_value::error::ValueError;
-
 		struct ArmsThenCounts {
 			fired: Arc<AtomicUsize>,
 		}

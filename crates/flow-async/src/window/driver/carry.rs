@@ -215,11 +215,8 @@ mod tests {
 		CarryRunner::new(OperatorId(1), Some(millis(SEAL_SPAN)), None)
 	}
 
-	fn engine(due_batch: usize) -> Engine {
-		Engine::new(
-			TumblingCarryConfig::builder(WindowEngineConfig::builder().due_batch(due_batch).build())
-				.build(),
-		)
+	fn engine() -> Engine {
+		Engine::new(TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).build())
 	}
 
 	fn seal_timer(window_start: u64) -> Timer {
@@ -263,7 +260,7 @@ mod tests {
 	fn a_pairs_first_row_arms_the_seal_timer_at_its_window() {
 		// The first open window must arm its seal timer, otherwise nothing ever seals it.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 
 		feed(&mut runner, &mut engine, &mut store, "P", WINDOW);
 
@@ -275,7 +272,7 @@ mod tests {
 		// An apply that does not move the oldest due row must touch no timer, otherwise every batch pays a
 		// timer call.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 		feed(&mut runner, &mut engine, &mut store, "P", 0);
 
 		feed(&mut runner, &mut engine, &mut store, "P", WINDOW);
@@ -289,7 +286,7 @@ mod tests {
 		// The timer must follow the oldest due row back, otherwise the older window seals late and a stale
 		// timer stays.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 		feed(&mut runner, &mut engine, &mut store, "P", 2 * WINDOW);
 
 		feed(&mut runner, &mut engine, &mut store, "P", 0);
@@ -305,10 +302,11 @@ mod tests {
 	}
 
 	#[test]
-	fn a_fired_seal_timer_that_leaves_a_backlog_arms_the_timer_again() {
-		// A fired timer is gone, so a backlog must arm it again even though the oldest due row did not move.
+	fn a_fired_seal_timer_seals_every_due_pair_and_arms_nothing_at_its_instant() {
+		// A fire must take the whole due list, otherwise the leftover arms the same instant and every round
+		// re-reads the backlog.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(2));
+		let (mut runner, mut engine) = (runner(), engine());
 		for pair in 0..5 {
 			feed(&mut runner, &mut engine, &mut store, &format!("P{pair}"), 0);
 		}
@@ -322,16 +320,17 @@ mod tests {
 
 		assert_eq!(
 			store.timers(),
-			&[RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(0))],
-			"two of five pairs sealed, so the same instant must be armed again"
+			&[RecordedTimer::Armed(seal_timer(0))],
+			"all five pairs sealed in one fire, so nothing may be armed again"
 		);
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), None, "no pair may be left due");
 	}
 
 	#[test]
 	fn an_apply_on_a_time_window_seals_nothing_itself() {
 		// A time window must seal on its timer alone, otherwise every apply pays a read of the due list.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 		feed(&mut runner, &mut engine, &mut store, "P", 0);
 		let mut store = store.with_flow_watermark(at_millis(10_000));
 
@@ -349,7 +348,7 @@ mod tests {
 		// A row for a window below the watermark must be dropped, otherwise a late row changes a window about
 		// to seal.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 		feed(&mut runner, &mut engine, &mut store, "P", 0);
 		let mut store = store.with_flow_watermark(at_millis(10_000));
 
@@ -365,7 +364,7 @@ mod tests {
 		// The timer must seal what the apply left open, otherwise a window below the watermark never frees its
 		// state.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 		feed(&mut runner, &mut engine, &mut store, "P", 0);
 		let mut store = store.with_flow_watermark(at_millis(10_000));
 		feed(&mut runner, &mut engine, &mut store, "P", 9_960);
@@ -385,7 +384,7 @@ mod tests {
 		// A fire must seal through its own instant only, otherwise what it seals depends on when the host is
 		// asked.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 		feed(&mut runner, &mut engine, &mut store, "P", 0);
 		feed(&mut runner, &mut engine, &mut store, "P", WINDOW);
 		let mut store = store.with_flow_watermark(at_millis(10_000));
@@ -403,7 +402,7 @@ mod tests {
 	fn a_window_left_by_a_fired_timer_has_the_timer_armed_at_its_instant() {
 		// A window a fire leaves open must get the timer, otherwise it never seals.
 		let mut store = MockStore::recording_timers();
-		let (mut runner, mut engine) = (runner(), engine(256));
+		let (mut runner, mut engine) = (runner(), engine());
 		feed(&mut runner, &mut engine, &mut store, "P", 0);
 		feed(&mut runner, &mut engine, &mut store, "P", WINDOW);
 		let mut store = store.with_flow_watermark(at_millis(10_000));

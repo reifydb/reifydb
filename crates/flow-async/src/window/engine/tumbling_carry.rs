@@ -170,7 +170,6 @@ pub struct TumblingCarryEngine<G, S: WindowAnchor, Accumulator, Carry, Output> {
 	meta_sweep: MetaSweep,
 	seal: DueIndex<TumblingSeal>,
 	earliest: Option<Option<u64>>,
-	due_batch: usize,
 	immutable: Option<SlotSpan<S>>,
 	idle_forget: Option<SlotSpan<S>>,
 	_pd: PhantomData<(G, Accumulator, Carry, Output)>,
@@ -213,7 +212,6 @@ where
 			meta_sweep: MetaSweep::default(),
 			seal: DueIndex::default(),
 			earliest: None,
-			due_batch: config.base().due_batch(),
 			immutable: config.immutable(),
 			idle_forget: config.idle_forget(),
 			_pd: PhantomData,
@@ -235,7 +233,7 @@ where
 		let mut doomed: Vec<GroupStateKey> = Vec::new();
 		let mut groups: Vec<GroupId> = Vec::new();
 		if let Some(below) = threshold.checked_sub(1) {
-			let due: Vec<(GroupStateKey, CarryDue)> = self.seal.due(store, below, self.due_batch)?;
+			let due: Vec<(GroupStateKey, CarryDue)> = self.seal.due(store, below, usize::MAX)?;
 			let mut owners: Vec<Hash128> = Vec::with_capacity(due.len());
 			for (key, _) in &due {
 				owners.push(carry_due_owner(key)?);
@@ -1252,24 +1250,24 @@ mod tests {
 	}
 
 	#[test]
-	fn a_seal_backlog_drains_one_batch_per_call_and_reports_what_is_still_due() {
-		// One call must stop at the batch size and leave the rest listed, otherwise a backlog lands in one call
-		// or is lost.
+	fn a_seal_backlog_drains_in_one_call_and_leaves_nothing_due() {
+		// One call must take every due pair, otherwise the leftover needs another round that re-reads the
+		// backlog.
 		let mut store = CountingStore::default();
-		let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().due_batch(2).build()).build();
+		let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().build()).build();
 		let mut engine = Engine::new(config);
-		for pair in 0..5u64 {
+		for pair in 0..300u64 {
 			feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(0), 1.0);
 		}
 
 		let mut open_after_each_call = Vec::new();
-		for _ in 0..3 {
+		for _ in 0..2 {
 			engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap();
 			open_after_each_call
 				.push((store.accumulator_count(), engine.earliest_seal(&mut store).unwrap()));
 		}
 
-		assert_eq!(open_after_each_call, vec![(3, Some(order(0))), (1, Some(order(0))), (0, None)]);
+		assert_eq!(open_after_each_call, vec![(0, None), (0, None)]);
 	}
 
 	#[test]

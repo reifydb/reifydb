@@ -686,3 +686,28 @@ fn dead_top_k_groups_past_one_batch_at_one_instant_are_all_removed_by_the_decay_
 		"dead groups past one batch must all be removed with no timer left"
 	);
 }
+
+#[test]
+fn dead_top_k_groups_past_the_old_batch_size_are_all_removed_by_one_decay_fire() {
+	// One fire must remove every dead ranking, otherwise each extra round re-reads the backlog it already removed.
+	let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+		.with(dead_with())
+		.build()
+		.expect("harness");
+	for group in 0..300u64 {
+		h.apply(TestChangeBuilder::new()
+			.insert(input_row(group + 1, &format!("G{group}"), 100, 7, 10.0))
+			.build())
+			.expect("apply");
+	}
+	let applied = h.history_len();
+
+	let fired = h.advance_flow_watermark(DateTime::from_millis(1_000)).expect("flow watermark");
+
+	let removed: usize = (applied..h.history_len())
+		.flat_map(|index| h[index].diffs.iter())
+		.filter(|diff| diff.kind() == DiffType::Remove)
+		.map(|diff| diff.pre().expect("pre").num_rows())
+		.sum();
+	assert_eq!((fired, removed), (1, 300), "300 dead rankings must be removed by a single fired timer");
+}

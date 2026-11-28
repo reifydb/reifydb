@@ -68,16 +68,15 @@ fn rolling_spans(operator: &WindowOperator) -> PaneSpans<Duration> {
 }
 
 fn rolling_parts<'o>(operator: &'o mut WindowOperator, kinds: &[SlotKind]) -> &'o mut BuiltinRolling {
-	let config = operator.engine_config();
 	let spans = rolling_spans(operator);
 	let runner = RollingRunner::new(operator.core.operator, spans.size, spans.lag, operator.rolling_pane());
 	operator.rolling_slot().get_or_insert_with(|| {
 		Box::new(BuiltinRolling {
 			runner,
 			engine: if rolling_runs_on_running_total(kinds) {
-				NativePaneEngine::running(config, spans)
+				NativePaneEngine::running(spans)
 			} else {
-				NativePaneEngine::queue(config, spans, Merge::of())
+				NativePaneEngine::queue(spans, Merge::of())
 			},
 		})
 	})
@@ -269,7 +268,6 @@ mod tests {
 			},
 		},
 		window::engine::{
-			config::WindowEngineConfig,
 			pane::{PaneEvents, PaneGroups},
 			publish::RowPublisher,
 		},
@@ -611,11 +609,10 @@ mod tests {
 			drop: drop_span,
 			retract,
 		};
-		let config = WindowEngineConfig::builder().build();
 		let mut engine = if rolling_runs_on_running_total(kinds) {
-			NativePaneEngine::running(config, spans)
+			NativePaneEngine::running(spans)
 		} else {
-			NativePaneEngine::queue(config, spans, Merge::of())
+			NativePaneEngine::queue(spans, Merge::of())
 		};
 		let mut store = MockStore::default();
 		let new_accumulator = || RowAccumulator::new(kinds, None);

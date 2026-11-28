@@ -190,7 +190,7 @@ where
 			return Ok(());
 		};
 		match kind {
-			TimerKind::Seal => seal(engine, store, fired, seal_span, self.due_batch, true),
+			TimerKind::Seal => seal(engine, store, fired, seal_span, usize::MAX, true),
 			TimerKind::ForgetPass | TimerKind::Tick => {
 				forget_pass(engine, store, fired, self.due_batch).map(|_| ())
 			}
@@ -412,7 +412,11 @@ mod timer_tests {
 	use std::collections::{BTreeMap, HashMap};
 
 	use reifydb_codec::key::encoded::EncodedKey;
-	use reifydb_core::{interface::catalog::flow::OperatorId, state::timer::TimerKind};
+	use reifydb_core::{
+		interface::catalog::flow::OperatorId, key::operator::state::GroupId, metrics::scan::PageRequests,
+		state::timer::TimerKind,
+	};
+	use reifydb_test_harness::engine::TestEngine;
 	use reifydb_value::{
 		error::ValueError,
 		factory::time::{at_millis, millis},
@@ -422,11 +426,15 @@ mod timer_tests {
 	use super::WindowRunner;
 	use crate::{
 		factory::coord::event_coord_at_millis,
-		operator::state::{
-			mock::{MockStore, RecordedTimer},
-			seal::ledger::FiredAt,
+		operator::{
+			host::TxnHostContext,
+			state::{
+				mock::{MockStore, RecordedTimer},
+				seal::ledger::FiredAt,
+			},
 		},
 		timer::Timer,
+		transaction::{FlowTransaction, mock::FlowTxn, substrate::persist},
 		window::{
 			accumulator::{AccumulatorOp, mock::SumAccumulator, testkit::events},
 			coord::ByDateTime,
@@ -435,6 +443,7 @@ mod timer_tests {
 				route::Routed,
 			},
 			engine::{
+				WindowReindex,
 				config::WindowEngineConfig,
 				tumbling::{TumblingBuckets, TumblingEngine},
 			},
@@ -566,8 +575,9 @@ mod timer_tests {
 	}
 
 	#[test]
-	fn a_fired_seal_timer_that_leaves_a_backlog_arms_the_timer_again() {
-		// A fired timer is gone, so a backlog must arm it again even though the oldest due row did not move.
+	fn a_fired_seal_timer_seals_every_due_window_and_arms_nothing_at_its_instant() {
+		// A fire must take the whole due set, otherwise the leftover arms the same instant and every round
+		// re-reads the backlog.
 		let mut store = MockStore::recording_timers();
 		let (mut runner, mut engine) = pair(2);
 		for group in 0..5 {
@@ -579,8 +589,57 @@ mod timer_tests {
 
 		assert_eq!(
 			seal_timers(&store),
-			vec![RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(0))],
-			"two of five windows sealed, so the same instant must be armed again"
+			vec![RecordedTimer::Armed(seal_timer(0))],
+			"all five windows sealed in one fire, so nothing may be armed again"
 		);
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), None, "no window may be left due");
+	}
+
+	fn pages_for_a_seal_burst(windows: u32) -> u64 {
+		// The fire must repeat while a window is still due at its instant, otherwise a capped fire hides its
+		// rounds.
+		let test_engine = TestEngine::new();
+		let (mut runner, mut engine) = pair(256);
+		let slot = EncodedKey::new(Vec::new());
+		let groups: Vec<u32> = (0..windows).collect();
+		let entries: Vec<WindowReindex<'_, u32, ByDateTime>> = groups
+			.iter()
+			.map(|group| WindowReindex {
+				group,
+				window_start: event_coord_at_millis(0),
+				id: GroupId::window(Hash128(u128::from(*group)), 0),
+				slot_key: &slot,
+				prior: None,
+				new: Some(0),
+			})
+			.collect();
+		let mut seed = test_engine.flow_txn().deferred();
+		engine.reindex_windows(&mut TxnHostContext::new(&mut seed, OperatorId(1)), &entries).expect("reindex");
+		persist(&test_engine.inner().operator_state(), &seed.take_pending());
+
+		let mut txn = test_engine.flow_txn().deferred();
+		let mut host = TxnHostContext::new(&mut txn, OperatorId(1));
+		let before = PageRequests::sample();
+		let mut fires = 0u32;
+		loop {
+			runner.on_timer(&mut engine, &mut host, TimerKind::Seal, FiredAt::of(&seal_timer(0)))
+				.expect("timer");
+			fires += 1;
+			assert!(fires <= windows, "a fire must seal at least one window");
+			if engine.earliest_seal(&mut host).expect("earliest").is_none() {
+				break;
+			}
+		}
+		before.since()
+	}
+
+	#[test]
+	fn a_seal_burst_on_the_real_store_asks_for_pages_in_line_with_its_windows() {
+		// Four times the windows must cost at most four times the pages, otherwise each round reads the backlog
+		// again.
+		let small = pages_for_a_seal_burst(4_096);
+		let large = pages_for_a_seal_burst(16_384);
+
+		assert!(large <= small * 4, "4,096 windows asked for {small} pages, 16,384 for {large}");
 	}
 }
