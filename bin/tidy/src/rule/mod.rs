@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod d2;
+mod d3;
 mod f2;
 mod f3;
 mod f4;
 mod f5;
 mod f7;
+mod g1;
+mod g4;
 mod m1;
 mod m2;
 mod m3;
@@ -42,11 +46,24 @@ type Rule = fn(&Function) -> bool;
 
 type FileRule = fn(&SourceFile) -> Vec<usize>;
 
-const RULES: [(&str, Rule); 5] =
-	[("F2", f2::breaks), ("F3", f3::breaks), ("F4", f4::breaks), ("F5", f5::breaks), ("F7", f7::breaks)];
+const RULES: [(&str, Rule); 6] = [
+	("F2", f2::breaks),
+	("F3", f3::breaks),
+	("F4", f4::breaks),
+	("F5", f5::breaks),
+	("F7", f7::breaks),
+	("G4", g4::breaks),
+];
 
-const FILE_RULES: [(&str, FileRule); 4] =
-	[("M1", m1::breaches), ("M2", m2::breaches), ("M3", m3::breaches), ("M4", m4::breaches)];
+const FILE_RULES: [(&str, FileRule); 7] = [
+	("M1", m1::breaches),
+	("M2", m2::breaches),
+	("M3", m3::breaches),
+	("M4", m4::breaches),
+	("G1", g1::breaches),
+	("D2", d2::breaches),
+	("D3", d3::breaches),
+];
 
 pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 	let tree = parse_file(text)?;
