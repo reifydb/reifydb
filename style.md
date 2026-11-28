@@ -7,40 +7,62 @@ benches alike. A rule that differs for tests says so itself.
 
 ## F1 - a function steers or works, never both
 
-**Rule.** A steering function calls helpers. A working function loops, branches and computes.
-No function does both.
+**Rule.** A function that calls a helper of its own is a steering function. A helper of
+its own is a function declared in the same file that does not return `bool`. Every
+other function is a working function: it loops, branches and computes.
 
-A steering function may hold flow that only picks which helper runs:
+The body of a steering function is a list of steps. A step is one call. Its receiver
+and arguments are plain values (F9), and `?` and `.await` may follow. A step may bind
+its result: `let rows = self.drain_live_rows(now);`.
+
+Besides steps, a steering function holds only:
 - a guard with an early return
-- a `match` that dispatches to helpers
-- a loop whose body is one call
+- a `match` or an `if` with `else` whose arms are each one step
+- a loop whose body is one step
+- an assignment of a plain value: `self.flushed_at = now;`
+- its result: a plain value, one call, or a struct, a tuple or a variant built from
+  plain values
+
+It holds no arithmetic, no chain of calls and no closure.
 
 **Why.** A steering function reads as a list of steps. A reader learns what happens
 without reading how.
 
 **Bad.**
 ```rust
-fn apply(&mut self, change: Change) -> Result<()> {
-	let rows = apply_decode(&change)?;
+fn flush(&mut self, now: Instant) -> Result<(), StoreError> {
+	if self.is_flush_early(now) {
+		return Ok(());
+	}
+	let rows = self.drain_live_rows(now);
+	self.store.write(&self.encode(&rows)?)?;
+	self.metrics.flushed += rows.len();
 	for row in &rows {
-		if row.due < self.now {
+		if row.is_indexed() {
 			self.index.remove(&row.key);
 		}
 	}
-	self.store.write(rows)
+	Ok(())
 }
 ```
 
 **Good.**
 ```rust
-fn apply(&mut self, change: Change) -> Result<()> {
-	let rows = apply_decode(&change)?;
-	self.apply_drop_expired(&rows);
-	self.store.write(rows)
+fn flush(&mut self, now: Instant) -> Result<(), StoreError> {
+	if self.is_flush_early(now) {
+		return Ok(());
+	}
+	let rows = self.drain_live_rows(now);
+	let encoded = self.encode(&rows)?;
+	self.store.write(&encoded)?;
+	self.count_flushed(&rows);
+	self.unindex(&rows);
+	self.flushed_at = now;
+	Ok(())
 }
 ```
 
-**Enforced by.** Review. F2, F3, F4, F5 and F7 are the machine alarms for it.
+**Enforced by.** `tidy`. F2, F3, F4, F5 and F7 stay the alarms for size.
 
 ## F2 - a function is at most 60 lines
 
@@ -225,6 +247,63 @@ fn apply_decode(change: &Change) -> Result<Vec<Row>> { .. }
 
 **Enforced by.** `tidy`.
 
+## F9 - a condition is one named question
+
+**Rule.** A condition is a name, a field, or one call. It holds no comparison, no `&&`,
+no `||` and no `!`. This holds for `if`, `else if`, `while`, a match guard and the
+condition that follows an `if let`.
+
+The receiver and the arguments of the call are plain values: a name, a field path or a
+literal, with `&` or `*` in front. `?` and `.await` may follow the call. An index by a
+plain value is a plain value.
+
+The question is a method or a function that returns `bool`, and the comparison lives in
+its body. Where a method is unreasonable, the name is a local `let`.
+
+A question is never negated with `!`. The opposite case has its own name: `is_early`,
+not `!is_due`.
+
+A closure never ends in a comparison, a `&&`, a `||` or a `!`. It calls the question.
+
+**Why.** A comparison in a condition has to be worked out at every branch. A named
+question is read. The comparison is then written once, in the function that owns it,
+and every branch that asks it says the same words.
+
+**Bad.**
+```rust
+fn flush(&mut self, now: Instant) -> Result<(), StoreError> {
+	if self.batch.len() < self.rows_min && now - self.flushed_at < self.wait {
+		return Ok(());
+	}
+	let rows: Vec<Row> = self.batch.drain(..).filter(|row| row.expires_at > now).collect();
+	self.store.write(&rows)
+}
+```
+
+**Good.**
+```rust
+fn flush(&mut self, now: Instant) -> Result<(), StoreError> {
+	if self.is_flush_early(now) {
+		return Ok(());
+	}
+	let rows = self.drain_live_rows(now);
+	self.store.write(&rows)
+}
+
+fn is_flush_early(&self, now: Instant) -> bool {
+	self.batch.len() < self.rows_min && now - self.flushed_at < self.wait
+}
+
+fn drain_live_rows(&mut self, now: Instant) -> Vec<Row> {
+	self.batch.drain(..).filter(|row| row.is_live(now)).collect()
+}
+```
+
+**Exception.** A pattern is not a condition: `if let`, `while let` and a `match` arm
+without a guard. An assertion states a fact and does not branch.
+
+**Enforced by.** `tidy`.
+
 ## N1 - names are not abbreviated
 
 **Rule.** A name is spelled out in full. This holds for variables, arguments, fields,
@@ -311,46 +390,6 @@ fn run<T>(row: T)
 where
 	T: Row,
 { .. }
-```
-
-**Enforced by.** `tidy`.
-
-## N3 - a helper is named after its caller
-
-**Rule.** A private function called by exactly one function in the same `impl` block or
-module starts with that caller's name.
-
-A private function with several callers carries no caller prefix.
-
-A helper chain deeper than two levels moves into its own module.
-
-**Why.** The name shows where a helper belongs. With F8, a file reads as groups: a
-function, then the helpers that carry its name.
-
-**Bad.**
-```rust
-fn apply(&mut self, change: Change) -> Result<()> {
-	let rows = decode(&change)?;
-	self.drop_expired(&rows);
-	self.store.write(rows)
-}
-
-fn decode(change: &Change) -> Result<Vec<Row>> { .. }
-
-fn drop_expired(&mut self, rows: &[Row]) { .. }
-```
-
-**Good.**
-```rust
-fn apply(&mut self, change: Change) -> Result<()> {
-	let rows = apply_decode(&change)?;
-	self.apply_drop_expired(&rows);
-	self.store.write(rows)
-}
-
-fn apply_decode(change: &Change) -> Result<Vec<Row>> { .. }
-
-fn apply_drop_expired(&mut self, rows: &[Row]) { .. }
 ```
 
 **Enforced by.** `tidy`.
@@ -444,9 +483,13 @@ fn create_table(&mut self, table: TableDef) -> Result<TableId, CatalogError> { .
 - A field or a local is an adjective or a past participle: `nullable`, `exhausted`,
   `enabled`. A noun, a verb or an adverb is not a boolean name.
 
-A boolean always names the positive case. It is never negated: no `not_`, `no_`, `non_`
-or `is_not_`, and no word that means the absence of the good case when its opposite
-exists (`valid`, not `invalid`; `enabled`, not `disabled`).
+A field or a local always names the positive case: `valid`, not `invalid`; `enabled`,
+not `disabled`.
+
+A function that returns `bool` may ask for the opposite case with a word of its own,
+because a condition is never negated (F9): `is_invalid`, `is_early`.
+
+No boolean name is negated with a prefix: no `not_`, `no_`, `non_` or `is_not_`.
 
 **Why.** `if page.more` needs a second look; `if page.has_more` does not. A negated name
 makes every use a double negative: `if !not_found` has to be worked out, `if found` is
