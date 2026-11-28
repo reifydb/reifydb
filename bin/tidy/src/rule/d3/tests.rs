@@ -8,10 +8,10 @@ use crate::rule::{check, tests::rules};
 #[test]
 fn a_raw_integer_identifier_argument_breaks_d3() {
 	// Two raw ids of one type can be swapped and still compile, so each must be flagged.
-	assert_eq!(rules("fn find(table_id: u64) {}"), ["D3"]);
-	assert_eq!(rules("fn find(id: i32) {}"), ["D3"]);
-	assert_eq!(rules("fn find(mut column_id: usize) {}"), ["D3"]);
-	assert!(rules("fn find(table: TableId) {}").is_empty());
+	assert_eq!(rules("fn scan(table_id: u64) {}"), ["D3"]);
+	assert_eq!(rules("fn scan(id: i32) {}"), ["D3"]);
+	assert_eq!(rules("fn scan(mut column_id: usize) {}"), ["D3"]);
+	assert!(rules("fn scan(table: TableId) {}").is_empty());
 }
 
 #[test]
@@ -24,16 +24,16 @@ fn only_the_word_id_is_matched() {
 #[test]
 fn an_integer_inside_a_wrapper_still_breaks_d3() {
 	// Without looking inside the type, Option or a reference becomes the way around the rule.
-	assert_eq!(rules("fn find(parent_id: Option<u64>) {}"), ["D3"]);
-	assert_eq!(rules("fn find(table_id: &u32) {}"), ["D3"]);
-	assert_eq!(rules("fn find(owner_id: Vec<usize>) {}"), ["D3"]);
-	assert!(rules("fn find(parent_id: Option<TableId>) {}").is_empty());
+	assert_eq!(rules("fn scan(parent_id: Option<u64>) {}"), ["D3"]);
+	assert_eq!(rules("fn scan(table_id: &u32) {}"), ["D3"]);
+	assert_eq!(rules("fn scan(owner_id: Vec<usize>) {}"), ["D3"]);
+	assert!(rules("fn scan(parent_id: Option<TableId>) {}").is_empty());
 }
 
 #[test]
 fn a_type_that_is_not_an_integer_passes_d3() {
 	// The rule names raw integers only; a float or a string id must never be flagged.
-	assert!(rules("fn find(table_id: f64, column_id: String, row_id: &str) {}").is_empty());
+	assert!(rules("fn scan(table_id: f64, column_id: String, row_id: &str) {}").is_empty());
 }
 
 #[test]
@@ -59,16 +59,16 @@ fn extern_c_functions_are_exempt_from_d3() {
 #[test]
 fn a_trait_owns_its_arguments_and_its_impls_are_not_flagged_again() {
 	// Flagging the impl copies would report a breach no implementor can fix.
-	assert_eq!(rules("trait Find { fn find(&self, table_id: u64); }"), ["D3"]);
-	assert!(rules("impl Find for Store { fn find(&self, table_id: u64) {} }").is_empty());
+	assert_eq!(rules("trait Find { fn scan(&self, table_id: u64); }"), ["D3"]);
+	assert!(rules("impl Find for Store { fn scan(&self, table_id: u64) {} }").is_empty());
 }
 
 #[test]
 fn the_trait_exemption_ends_at_the_method_signature_and_at_the_impl_block() {
 	// Otherwise a trait impl becomes a hiding place for every function written inside or after it.
-	assert_eq!(rules("impl Find for Store { fn find(&self) { fn inner(table_id: u64) {} } }"), ["D3"]);
+	assert_eq!(rules("impl Find for Store { fn scan(&self) { fn inner(table_id: u64) {} } }"), ["D3"]);
 	assert_eq!(
-		rules("impl Find for Store { fn find(&self) {} } impl Store { fn get(&self, table_id: u64) {} }"),
+		rules("impl Find for Store { fn scan(&self) {} } impl Store { fn get(&self, table_id: u64) {} }"),
 		["D3"]
 	);
 }

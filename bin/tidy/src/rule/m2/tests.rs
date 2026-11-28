@@ -35,7 +35,7 @@ fn every_other_test_only_item_breaks_m2() {
 }
 
 #[test]
-fn a_cfg_that_is_not_test_passes_m2() {
+fn a_gate_that_is_not_test_passes_m2() {
 	// Only test code is banned, so a feature gate or a production-only item must never be flagged.
 	assert!(rules("#[cfg(feature = \"wasm\")]\nfn scan() {}").is_empty());
 	assert!(rules("#[cfg(not(test))]\nfn scan() {}").is_empty());

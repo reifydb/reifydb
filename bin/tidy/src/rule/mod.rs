@@ -20,6 +20,12 @@ mod m1;
 mod m2;
 mod m3;
 mod m4;
+mod n1;
+mod n2;
+mod n4;
+mod n5;
+mod n6;
+mod name;
 mod t2;
 mod t3;
 mod v1;
@@ -33,7 +39,7 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::comment::Scan;
+use crate::rule::{comment::Scan, name::Name};
 
 const RULES: [(&str, Rule); 6] = [
 	("F2", f2::breaks),
@@ -44,7 +50,7 @@ const RULES: [(&str, Rule); 6] = [
 	("G4", g4::breaks),
 ];
 
-const FILE_RULES: [(&str, FileRule); 16] = [
+const FILE_RULES: [(&str, FileRule); 21] = [
 	("M1", m1::breaches),
 	("M2", m2::breaches),
 	("M3", m3::breaches),
@@ -61,6 +67,11 @@ const FILE_RULES: [(&str, FileRule); 16] = [
 	("E4", e4::breaches),
 	("V1", v1::breaches),
 	("F6", f6::breaches),
+	("N1", n1::breaches),
+	("N2", n2::breaches),
+	("N4", n4::breaches),
+	("N5", n5::breaches),
+	("N6", n6::breaches),
 ];
 
 pub(crate) struct Function<'ast> {
@@ -75,6 +86,7 @@ pub(crate) struct SourceFile<'file> {
 	text: &'file str,
 	tree: &'file File,
 	scan: &'file Scan,
+	names: &'file [Name],
 }
 
 pub(crate) struct Breach {
@@ -90,6 +102,7 @@ type FileRule = fn(&SourceFile) -> Vec<usize>;
 pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 	let tree = parse_file(text)?;
 	let scan = comment::scan(text)?;
+	let names = name::collect(&tree);
 	let mut checker = Checker {
 		breaches: Vec::new(),
 		signature_owner: SignatureOwner::Function,
@@ -102,6 +115,7 @@ pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 		text,
 		tree: &tree,
 		scan: &scan,
+		names: &names,
 	};
 	for (rule, breaches_of) in FILE_RULES {
 		breaches.extend(breaches_of(&file).into_iter().map(|line| Breach {
