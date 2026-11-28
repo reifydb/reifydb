@@ -549,3 +549,31 @@ fn a_rolling_update_carries_the_last_emitted_value_as_its_pre() {
 
 	assert_eq!(updates, vec![(1.0, 3.0), (3.0, 7.0)], "each pre must be the sum emitted just before it");
 }
+
+#[test]
+fn dead_groups_past_one_batch_at_one_instant_are_all_freed_by_the_decay_timer_alone() {
+	// A fired decay timer must arm again while dead groups are left, otherwise a batch cap strands the rest.
+	let freed_by_timers = |groups: u64| {
+		let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<SumAnyKind>>::new()
+			.with(rolling(3, Some(1), 10))
+			.build()
+			.expect("harness");
+		for group in 0..groups {
+			h.apply(TestChangeBuilder::new()
+				.insert(input_row(group + 1, &format!("G{group}"), 100, 1.0))
+				.build())
+				.expect("apply");
+		}
+		let applied = h.history_len();
+		h.advance_flow_watermark(DateTime::from_millis(1_000)).expect("flow watermark");
+		let removed = (applied..h.history_len())
+			.flat_map(|index| render(&h[index]))
+			.filter(|(kind, _, _, _)| *kind == DiffType::Remove)
+			.count() as u64;
+		let armed = h.armed_timers().iter().filter(|t| t.key == b"rolling-decay").count();
+		(removed, armed)
+	};
+
+	assert_eq!(freed_by_timers(200), (200, 0), "precondition: dead groups within one batch must all be freed");
+	assert_eq!(freed_by_timers(300), (300, 0), "dead groups past one batch must all be freed with no timer left");
+}

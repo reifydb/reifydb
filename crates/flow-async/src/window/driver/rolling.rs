@@ -345,13 +345,12 @@ impl<C: SealDomain> RollingRunner<C> {
 			return internal_err!("a rolling window fired a {:?} timer it never arms", kind);
 		}
 		SealLedger::advance(store, fired)?;
-		let before = engine.earliest_age_out(store)?;
 		let emits = match self.cutoff(C::from_order(fired.at().to_order())) {
 			Some(cutoff) => engine.age_out_due(store, cutoff, &hooks.publisher())?,
 			None => Vec::new(),
 		};
 		let after = engine.earliest_age_out(store)?;
-		C::rearm_decay(store, self.size, Some(self.lag), before, after)?;
+		C::rearm_decay(store, self.size, Some(self.lag), None, after)?;
 		hooks.emit(emits)
 	}
 }

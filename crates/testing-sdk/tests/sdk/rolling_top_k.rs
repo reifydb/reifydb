@@ -653,3 +653,36 @@ fn a_group_row_lost_while_its_row_mapping_survives_updates_the_same_ranked_row()
 	assert_eq!(row_numbers(post).unwrap()[0], first_number);
 	assert_eq!(read::<f64>((post, 0), "volume").unwrap(), 15.0);
 }
+
+#[test]
+fn dead_top_k_groups_past_one_batch_at_one_instant_are_all_removed_by_the_decay_timer_alone() {
+	// A fired decay timer must arm again while dead groups are left, otherwise a batch cap strands their rankings.
+	let removed_by_timers = |groups: u64| {
+		let mut h = InProcessOperatorHarnessBuilder::<TopKDriver<TestTopVolume>>::new()
+			.with(dead_with())
+			.build()
+			.expect("harness");
+		for group in 0..groups {
+			h.apply(TestChangeBuilder::new()
+				.insert(input_row(group + 1, &format!("G{group}"), 100, 7, 10.0))
+				.build())
+				.expect("apply");
+		}
+		let applied = h.history_len();
+		h.advance_flow_watermark(DateTime::from_millis(1_000)).expect("flow watermark");
+		let removed: usize = (applied..h.history_len())
+			.flat_map(|index| h[index].diffs.iter())
+			.filter(|diff| diff.kind() == DiffType::Remove)
+			.map(|diff| diff.pre().expect("pre").num_rows())
+			.sum();
+		let armed = h.armed_timers().iter().filter(|t| t.key == b"rolling-decay").count();
+		(removed, armed)
+	};
+
+	assert_eq!(removed_by_timers(200), (200, 0), "precondition: dead groups within one batch must all be removed");
+	assert_eq!(
+		removed_by_timers(300),
+		(300, 0),
+		"dead groups past one batch must all be removed with no timer left"
+	);
+}
