@@ -3010,6 +3010,46 @@ mod pull_protocol {
 		);
 	}
 
+	#[test]
+	fn a_tick_evicts_an_expired_row_of_a_ttl_view_sink() {
+		// The sink timer is a view's only ttl cutter, so a flow that never ticks leaves due rows forever.
+		let h = harness_with(
+			"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",
+			"CREATE DEFERRED VIEW app::v { id: int4, v: int4 } \
+			 WITH { row: { ttl: 1s } } \
+			 AS { FROM app::t map { id, v } }",
+		);
+		let substrate = h.substrate.clone();
+		let v0 = h.engine.current_version().expect("current version");
+		h.control.store(CommitVersion(u64::MAX));
+		let actor = h.spawn_actor_with_substrate(v0, substrate.clone());
+
+		h.te.command(r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
+		let target = h.engine.current_version().expect("current version");
+		h.await_readable_through(target);
+		h.wake(&actor);
+		assert_eq!(
+			h.await_view_rows(1, seconds(10)),
+			1,
+			"precondition: the row must land in the view before its ttl can have anything to evict"
+		);
+		assert_eq!(
+			h.await_position(target, seconds(5)),
+			Some(target),
+			"precondition: the wake must settle before the tick, so the eviction is the tick's doing"
+		);
+
+		h.advance_source_watermarks(&substrate, DateTime::from_millis(120_000));
+		assert!(actor.actor_ref().send(FlowActorMessage::Tick).is_ok(), "send tick");
+
+		assert_eq!(
+			h.poll_until(seconds(10), || (h.view_rows() == 0).then_some(())),
+			Some(()),
+			"a tick must fire the due ttl timer of a view sink, otherwise the expired row stays until \
+			 the next input row arrives"
+		);
+	}
+
 	fn capacity_ring_harness() -> Harness {
 		harness_with(
 			"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",

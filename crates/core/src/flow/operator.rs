@@ -165,6 +165,8 @@ impl OperatorDef {
 				| OperatorDef::Join { .. } | OperatorDef::Lookup { .. }
 				| OperatorDef::Aggregate { .. }
 				| OperatorDef::SinkRingBufferView { .. }
+				| OperatorDef::SinkTableView { .. }
+				| OperatorDef::SinkSeriesView { .. }
 		)
 	}
 

@@ -2069,6 +2069,132 @@ mod integration {
 	}
 
 	#[test]
+	fn a_tick_fires_the_timer_a_skip_step_left_due() {
+		// A skip step fires no timer, so the next tick must, otherwise an idle flow never fires it.
+		use std::sync::atomic::{AtomicUsize, Ordering};
+
+		use reifydb_codec::key::encoded::EncodedKey;
+		use reifydb_core::{
+			common::ChangeVersion,
+			interface::{change::Change, flow::OperatorCapability},
+			state::timer::{TimerKind, TimerStore},
+			value::batch::empty_batch,
+		};
+		use reifydb_flow_async::{
+			operator::{HostOperator, TimedOutput, host::HostContext},
+			timer::Timer,
+		};
+		use reifydb_value::error::ValueError;
+
+		struct ArmsThenCounts {
+			fired: Arc<AtomicUsize>,
+		}
+
+		impl HostOperator for ArmsThenCounts {
+			fn id(&self) -> OperatorId {
+				OperatorId(1)
+			}
+
+			fn capabilities(&self) -> &[OperatorCapability] {
+				OperatorCapability::STANDARD
+			}
+
+			fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+				host.arm_timer(at_millis(10_000), TimerKind::Seal, &EncodedKey::new([1u8]))?;
+				Ok(Change::from_flow(
+					OperatorId(1),
+					change.version,
+					Vec::<Diff>::new(),
+					change.changed_at,
+				))
+			}
+
+			fn on_timer(
+				&mut self,
+				_host: &mut dyn HostContext,
+				_timer: Timer,
+			) -> Result<Option<TimedOutput>, ValueError> {
+				self.fired.fetch_add(1, Ordering::SeqCst);
+				Ok(None)
+			}
+		}
+
+		let te = TestEngine::builder().with_commit_queue().build();
+		let engine = te.inner().clone();
+		let (flow, mut flow_engine) = producer_fed_flow(&engine);
+		let fired = Arc::new(AtomicUsize::new(0));
+		flow_engine.insert_operator(
+			flow,
+			OperatorId(1),
+			Box::new(ArmsThenCounts {
+				fired: Arc::clone(&fired),
+			}),
+		);
+
+		let mut arming = seeding_txn(&engine, &flow_engine, CommitVersion(5));
+		let input = Change::from_object(
+			PRODUCER,
+			ChangeVersion::from(CommitVersion(5)),
+			vec![Diff::insert(empty_batch())],
+			at_millis(0),
+		);
+		flow_engine.process(&mut arming, vec![input], flow).unwrap();
+		persist(&engine.operator_state(), &arming.take_pending());
+		assert_eq!(
+			fired.load(Ordering::SeqCst),
+			0,
+			"precondition: the timer must stay armed while the flow watermark is below its due time"
+		);
+
+		let computer = SliceComputer::new(engine.clone());
+		let config = SliceConfig {
+			checkpoint_lag: 10_000,
+		};
+		let mut hold_cache = None;
+		flow_engine.substrate().output_watermarks.publish(PRODUCER, at_millis(40_000), CommitVersion(6));
+		let step = empty_pull(
+			&computer,
+			&mut flow_engine,
+			flow,
+			CommitVersion(6),
+			CommitVersion(7),
+			&config,
+			&mut hold_cache,
+		);
+		match step {
+			SliceStep::Skip {
+				holds,
+				..
+			} => assert_eq!(
+				holds,
+				vec![OutputWatermarkHold {
+					object: ObjectId::View(ViewId(3)),
+					output_watermark: at_millis(40_000)
+				}],
+				"precondition: the skip step must fold the producer watermark past the timer's due time"
+			),
+			SliceStep::Commit {
+				..
+			} => panic!("precondition: an empty pull below the checkpoint lag must skip"),
+		}
+
+		assert_eq!(
+			fired.load(Ordering::SeqCst),
+			0,
+			"precondition: the skip step itself must leave the due timer armed, so the firing is the tick's doing"
+		);
+		flow_engine.accept_source_watermarks(false);
+
+		computer.tick(&mut flow_engine, flow, CommitVersion(7)).unwrap();
+
+		assert_eq!(
+			fired.load(Ordering::SeqCst),
+			1,
+			"a tick must fire the timer a skip step left due, otherwise it waits for the next input row"
+		);
+	}
+
+	#[test]
 	fn a_output_watermark_that_turns_visible_only_because_the_pull_passed_it_still_reaches_the_fold() {
 		// An output watermark that only moves in memory must still reach storage with the next checkpoint,
 		// never on its own commit.
