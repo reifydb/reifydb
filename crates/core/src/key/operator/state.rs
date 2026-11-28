@@ -283,8 +283,6 @@ impl KeyspaceId {
 
 	pub const CUSTOM_MANAGED_LATEST: Self = Self(0x20);
 
-	pub const GUEST_MAP_ENTRY: Self = Self(0x21);
-
 	pub const LOOKUP_READ: Self = Self(0x22);
 
 	pub const SESSION_MEMBER: Self = Self(0x23);
@@ -349,7 +347,6 @@ impl KeyspaceId {
 			Self::CUSTOM_MANAGED => "CUSTOM_MANAGED",
 			Self::CUSTOM_MANAGED_DUE => "CUSTOM_MANAGED_DUE",
 			Self::CUSTOM_MANAGED_LATEST => "CUSTOM_MANAGED_LATEST",
-			Self::GUEST_MAP_ENTRY => "GUEST_MAP_ENTRY",
 			Self::LOOKUP_READ => "LOOKUP_READ",
 			Self::SESSION_MEMBER => "SESSION_MEMBER",
 			Self::ROLLING_PANE => "ROLLING_PANE",
@@ -383,7 +380,7 @@ pub fn is_framed_inner(inner: &[u8]) -> bool {
 	inner.is_empty() || OperatorStateKey::decode_inner(inner).is_some_and(|(_, keyspace, _)| keyspace.is_known())
 }
 
-const WINDOWED_KEYSPACES: [KeyspaceId; 15] = [
+const WINDOWED_KEYSPACES: [KeyspaceId; 14] = [
 	KeyspaceId::GUEST_ACCUMULATOR,
 	KeyspaceId::EMIT,
 	KeyspaceId::WINDOW_META,
@@ -391,7 +388,6 @@ const WINDOWED_KEYSPACES: [KeyspaceId; 15] = [
 	KeyspaceId::ROLLING_AGE_OUT,
 	KeyspaceId::TUMBLING_SEAL,
 	KeyspaceId::FORGET_PASS_QUEUE,
-	KeyspaceId::GUEST_MAP_ENTRY,
 	KeyspaceId::GUEST_ROW_MAPPING,
 	KeyspaceId::ROLLING_META,
 	KeyspaceId::ROLLING_PANE,
@@ -1039,7 +1035,6 @@ mod tests {
 		("CUSTOM_MANAGED", KeyspaceId::CUSTOM_MANAGED, Phase::Data, false),
 		("CUSTOM_MANAGED_DUE", KeyspaceId::CUSTOM_MANAGED_DUE, Phase::Data, true),
 		("CUSTOM_MANAGED_LATEST", KeyspaceId::CUSTOM_MANAGED_LATEST, Phase::Data, true),
-		("GUEST_MAP_ENTRY", KeyspaceId::GUEST_MAP_ENTRY, Phase::Data, true),
 		("LOOKUP_READ", KeyspaceId::LOOKUP_READ, Phase::Data, true),
 		("SESSION_MEMBER", KeyspaceId::SESSION_MEMBER, Phase::Data, true),
 		("ROLLING_PANE", KeyspaceId::ROLLING_PANE, Phase::Data, true),
@@ -1643,7 +1638,6 @@ mod tests {
 				KeyspaceId::FORGET_PASS_QUEUE,
 				KeyspaceId::GUEST_ACCUMULATOR,
 				KeyspaceId::TUMBLING_SEAL,
-				KeyspaceId::GUEST_MAP_ENTRY,
 				KeyspaceId::SESSION_MEMBER,
 				KeyspaceId::ROLLING_PANE,
 				KeyspaceId::GUEST_ROW_MAPPING,

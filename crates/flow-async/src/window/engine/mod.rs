@@ -7,14 +7,13 @@ pub mod pane;
 pub mod publish;
 pub mod tumbling;
 pub mod tumbling_carry;
-pub mod tumbling_entry_map;
 
 use std::{ops::Bound, slice::from_ref};
 
 use reifydb_codec::{
 	key::{decode_u64_asc, encode_u64_asc, encoded::EncodedKey},
 	row::{
-		operator::state::{OperatorState, StateCodec, decode, encode},
+		operator::state::{StateCodec, encode},
 		pod::EncodedPodRow,
 	},
 };
@@ -32,17 +31,16 @@ use reifydb_core::{
 		typed::{TypedStateStore, typed_key},
 	},
 };
-use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::{Hash128, xxh3_128},
 	value::{datetime::DateTime, row_number::RowNumber},
 };
-use tracing::{debug, instrument};
+use tracing::debug;
 
 use crate::{
-	operator::{state::seal::coord::Coord, state_access::remove},
-	window::span::{Slot, WindowSpan},
+	operator::state_access::remove,
+	window::span::WindowSpan,
 };
 
 pub trait SealOrder {
@@ -81,64 +79,6 @@ pub struct WindowResult<G, Coord, Output> {
 	pub first_time: Option<DateTime>,
 }
 
-#[operator_state]
-#[derive(Debug, Clone)]
-pub struct GroupMeta<S> {
-	pub high_water: Option<S>,
-}
-
-impl<S> Default for GroupMeta<S> {
-	fn default() -> Self {
-		Self {
-			high_water: None,
-		}
-	}
-}
-
-impl<S> HeapSize for GroupMeta<S> {
-	fn heap_size(&self) -> usize {
-		0
-	}
-}
-
-pub(crate) trait MetaHighWater: OperatorState {
-	fn high_water_order(&self) -> Option<u64>;
-}
-
-impl<S: Slot> MetaHighWater for GroupMeta<S> {
-	fn high_water_order(&self) -> Option<u64> {
-		self.high_water.map(|hw| hw.order_key().to_order())
-	}
-}
-
-pub(crate) struct BatchMeta<S> {
-	pub(crate) initial: Option<S>,
-	pub(crate) bumped: Option<S>,
-}
-
-impl<S> Default for BatchMeta<S> {
-	fn default() -> Self {
-		Self {
-			initial: None,
-			bumped: None,
-		}
-	}
-}
-
-impl<S: Slot> BatchMeta<S> {
-	pub(crate) fn observe(&mut self, slot: S) {
-		match self.high_water() {
-			Some(hw) if slot > hw => self.bumped = Some(slot),
-			None => self.bumped = Some(slot),
-			_ => {}
-		}
-	}
-
-	pub(crate) fn high_water(&self) -> Option<S> {
-		self.bumped.or(self.initial)
-	}
-}
-
 const META_SWEEP_PAGE: usize = 1024;
 
 #[derive(Default)]
@@ -162,20 +102,6 @@ impl MetaSweep {
 		}
 	}
 
-	pub(crate) fn sweep<M>(&mut self, store: &mut dyn StateStore, threshold: u64) -> Result<usize, ValueError>
-	where
-		M: MetaHighWater + Clone + OperatorState + HeapSize,
-	{
-		self.sweep_with(store, threshold, |_, _, bytes| {
-			Ok(match decode::<M>(bytes)?.high_water_order() {
-				Some(hw) if hw < threshold => MetaFate::Stale,
-				Some(hw) => MetaFate::Survives(hw),
-				None => MetaFate::Ignored,
-			})
-		})
-	}
-
-	#[instrument(name = "flow::window::sweep_stale_meta", level = "debug", skip_all)]
 	pub(crate) fn sweep_with<V>(
 		&mut self,
 		store: &mut dyn StateStore,
@@ -328,37 +254,6 @@ impl IntoGroupStateKey for &WindowStateKey {
 	}
 }
 
-#[derive(Clone, Hash, PartialEq, Eq)]
-pub struct MapEntryKey {
-	pub group: GroupId,
-	pub slot: EncodedKey,
-}
-
-impl MapEntryKey {
-	pub fn new(group: GroupId, slot: EncodedKey) -> Self {
-		Self {
-			group,
-			slot,
-		}
-	}
-}
-
-impl HeapSize for MapEntryKey {
-	fn heap_size(&self) -> usize {
-		self.slot.heap_size()
-	}
-}
-
-impl IntoGroupStateKey for &MapEntryKey {
-	fn into_group_state_key(self) -> GroupStateKey {
-		OperatorStateKey::inner_encoded(
-			self.group,
-			KeyspaceId::GUEST_MAP_ENTRY,
-			KeyspaceFamily::Guest.suffix(&self.slot),
-		)
-	}
-}
-
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub struct EmitKey {
 	pub group: GroupId,
@@ -418,62 +313,49 @@ impl SealAnchor {
 }
 
 #[cfg(test)]
-mod archived_projection_tests {
-	use reifydb_value::value::datetime::DateTime;
-
-	use super::*;
-	use crate::window::coord::ByDateTime;
-
-	/// Projects the high water the way `sweep_stale_meta` does: encode, decode, then read it.
-	fn via_storage<M: MetaHighWater>(meta: &M) -> Option<u64> {
-		let bytes = meta.encode_state().unwrap();
-		decode::<M>(&bytes).unwrap().high_water_order()
-	}
-
-	#[test]
-	fn stored_high_water_yields_the_slot_order_key() {
-		// A wrong order key silently drops a live group's meta or keeps dead meta forever.
-		let instant = ByDateTime(DateTime::from_epoch_millis(1_700_000_000_123).unwrap());
-		let datetime_meta = GroupMeta {
-			high_water: Some(instant),
-		};
-		assert_eq!(
-			via_storage(&datetime_meta),
-			Some(instant.to_order()),
-			"the order key is the stored layout, so the projection must round-trip exactly"
-		);
-
-		// Adjacent representable instants must keep distinct order keys, or a live group is swept with a dead
-		// one.
-		let next_instant = GroupMeta {
-			high_water: Some(<ByDateTime as Coord>::from_order(instant.to_order() + 1)),
-		};
-		assert!(via_storage(&next_instant) > via_storage(&datetime_meta));
-	}
-
-	#[test]
-	fn a_group_that_never_advanced_projects_to_none_through_storage() {
-		// An accidental Some(0) compares below every threshold and forgets meta for live groups.
-		let empty: GroupMeta<ByDateTime> = GroupMeta {
-			high_water: None,
-		};
-		assert_eq!(via_storage(&empty), None);
-	}
-}
-
-#[cfg(test)]
 mod meta_sweep_tests {
+	use reifydb_codec::row::operator::state::decode;
+	use reifydb_macro::operator_state;
+
 	use super::*;
 	use crate::{
 		factory::coord::event_coord_at_millis,
-		operator::{state::mock::MockStore, state_access::set},
-		window::coord::ByDateTime,
+		operator::{
+			state::{mock::MockStore, seal::coord::Coord},
+			state_access::set,
+		},
+		window::{coord::ByDateTime, span::Slot},
 	};
 
 	fn meta_key(index: u32) -> MetaKey {
 		// Built through the production constructor so the fixture can never seed a key shape the
 		// typed sweep would refuse to read back.
 		meta_key_for(Hash128::from(index as u128))
+	}
+
+	#[operator_state]
+	#[derive(Debug, Clone)]
+	struct GroupMeta<S> {
+		high_water: Option<S>,
+	}
+
+	impl<S> HeapSize for GroupMeta<S> {
+		fn heap_size(&self) -> usize {
+			0
+		}
+	}
+
+	fn sweep_stale(sweep: &mut MetaSweep, store: &mut MockStore, threshold: u64) -> usize {
+		// The fate must come from the stored high water alone, otherwise the sweep under test differs from a real one.
+		sweep.sweep_with(store, threshold, |_, _, bytes| {
+			let high_water = decode::<GroupMeta<ByDateTime>>(bytes)?.high_water;
+			Ok(match high_water.map(|hw| hw.order_key().to_order()) {
+				Some(hw) if hw < threshold => MetaFate::Stale,
+				Some(hw) => MetaFate::Survives(hw),
+				None => MetaFate::Ignored,
+			})
+		})
+		.unwrap()
 	}
 
 	fn seed(store: &mut MockStore, count: u32, high_water: impl Fn(u32) -> ByDateTime) {
@@ -503,10 +385,10 @@ mod meta_sweep_tests {
 		let mut sweep = MetaSweep::default();
 		let threshold = event_coord_at_millis(50).to_order();
 
-		assert_eq!(sweep.sweep::<GroupMeta<ByDateTime>>(&mut store, threshold).unwrap(), 0);
+		assert_eq!(sweep_stale(&mut sweep, &mut store, threshold), 0);
 		assert_eq!(store.rows_visited(), META_SWEEP_PAGE, "one call must visit at most one page");
 
-		assert_eq!(sweep.sweep::<GroupMeta<ByDateTime>>(&mut store, threshold).unwrap(), 0);
+		assert_eq!(sweep_stale(&mut sweep, &mut store, threshold), 0);
 		assert_eq!(
 			store.rows_visited(),
 			total as usize,
@@ -532,12 +414,12 @@ mod meta_sweep_tests {
 
 		let mut sweep = MetaSweep::default();
 		let early = event_coord_at_millis(50).to_order();
-		assert_eq!(sweep.sweep::<GroupMeta<ByDateTime>>(&mut store, early).unwrap(), 0);
-		assert_eq!(sweep.sweep::<GroupMeta<ByDateTime>>(&mut store, early).unwrap(), 0);
+		assert_eq!(sweep_stale(&mut sweep, &mut store, early), 0);
+		assert_eq!(sweep_stale(&mut sweep, &mut store, early), 0);
 
 		let walked = store.rows_visited();
 		assert_eq!(
-			sweep.sweep::<GroupMeta<ByDateTime>>(&mut store, event_coord_at_millis(90).to_order()).unwrap(),
+			sweep_stale(&mut sweep, &mut store, event_coord_at_millis(90).to_order()),
 			0
 		);
 		assert_eq!(
@@ -550,9 +432,7 @@ mod meta_sweep_tests {
 		// is a property of the key order, and the guarantee under test is that a revolution reaches it.
 		let mut forgotten = 0;
 		for _ in 0..2 {
-			forgotten += sweep
-				.sweep::<GroupMeta<ByDateTime>>(&mut store, event_coord_at_millis(150).to_order())
-				.unwrap();
+			forgotten += sweep_stale(&mut sweep, &mut store, event_coord_at_millis(150).to_order());
 		}
 		assert_eq!(
 			forgotten, 1,

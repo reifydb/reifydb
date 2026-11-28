@@ -79,12 +79,6 @@ pub struct GuestAccumulatorKey {
 	pub slot: Asc<[u8; 16]>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
-pub struct GuestMapEntryKey {
-	pub group: Desc<GroupId>,
-	pub slot: Asc<[u8; 16]>,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Accumulator;
 
@@ -316,25 +310,3 @@ impl Keyspace for GuestAccumulator {
 	}
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GuestMapEntry;
-
-impl Keyspace for GuestMapEntry {
-	const ID: KeyspaceId = KeyspaceId::GUEST_MAP_ENTRY;
-	const NAME: &'static str = "GUEST_MAP_ENTRY";
-	const RANGE_CACHED: bool = true;
-
-	type GroupedKey = GuestMapEntryKey;
-	type Suffix = Asc<[u8; 16]>;
-
-	fn split(key: &Self::GroupedKey) -> (GroupId, Self::Suffix) {
-		(key.group.0, key.slot)
-	}
-
-	fn join(group: GroupId, suffix: Self::Suffix) -> Self::GroupedKey {
-		GuestMapEntryKey {
-			group: Desc(group),
-			slot: suffix,
-		}
-	}
-}

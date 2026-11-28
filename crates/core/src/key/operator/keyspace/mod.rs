@@ -48,7 +48,7 @@ use crate::{
 				},
 				timer::{TimerIndex, TimerWheel},
 				window::{
-					Accumulator, Emit, EngineMeta, GuestAccumulator, GuestMapEntry, RollingMeta,
+					Accumulator, Emit, EngineMeta, GuestAccumulator, RollingMeta,
 					RollingPane, RowIndex, Session, SessionMember, WindowMeta,
 				},
 			},
@@ -176,7 +176,6 @@ catalogue!(
 	SessionMember,
 	WindowMeta,
 	GuestAccumulator,
-	GuestMapEntry,
 	JoinLeft,
 	JoinRight,
 	JoinPublished,
@@ -242,7 +241,6 @@ pub fn root_sibling(group: GroupId, keyspace: KeyspaceId, suffix: &[u8], row: &E
 		| KeyspaceId::ROW_INDEX
 		| KeyspaceId::WINDOW_META
 		| KeyspaceId::GUEST_ACCUMULATOR
-		| KeyspaceId::GUEST_MAP_ENTRY
 		| KeyspaceId::JOIN_LEFT
 		| KeyspaceId::JOIN_RIGHT => RootSibling::OwnerCleared,
 

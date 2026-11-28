@@ -43,7 +43,7 @@ use crate::{
 	window::{
 		accumulator::{CountedAccumulator, WindowAccumulator},
 		engine::{
-			EmitKind, KeyspaceFamily, MetaFate, MetaHighWater, MetaKey, MetaSweep, SealOrder, WindowResult,
+			EmitKind, KeyspaceFamily, MetaFate, MetaKey, MetaSweep, SealOrder, WindowResult,
 			WindowStateKey, config::TumblingCarryConfig, group_hash, meta_key_for,
 			tumbling::TumblingBuckets,
 		},
@@ -96,15 +96,6 @@ impl<S, Carry, Output> Default for CarryMeta<S, Carry, Output> {
 			immutable_carry: None,
 			windows: BTreeMap::new(),
 		}
-	}
-}
-
-impl<S: WindowAnchor, Carry, Output> MetaHighWater for CarryMeta<S, Carry, Output>
-where
-	Self: OperatorState,
-{
-	fn high_water_order(&self) -> Option<u64> {
-		self.high_water.map(|hw| hw.order_key().to_order())
 	}
 }
 
@@ -1891,7 +1882,7 @@ mod tests {
 		let mut meta: CarryMeta<ByDateTime, i64, i64> = CarryMeta::default();
 		let empty_bytes = meta.encode_state().unwrap();
 		assert_eq!(
-			decode::<CarryMeta<ByDateTime, i64, i64>>(&empty_bytes).unwrap().high_water_order(),
+			decode::<CarryMeta<ByDateTime, i64, i64>>(&empty_bytes).unwrap().high_water.map(|hw| hw.to_order()),
 			None,
 			"a default CarryMeta has no high water"
 		);
@@ -1908,7 +1899,7 @@ mod tests {
 			},
 		);
 		let bytes = meta.encode_state().unwrap();
-		let projected = decode::<CarryMeta<ByDateTime, i64, i64>>(&bytes).unwrap().high_water_order();
+		let projected = decode::<CarryMeta<ByDateTime, i64, i64>>(&bytes).unwrap().high_water.map(|hw| hw.to_order());
 		assert_eq!(projected, Some(order(99)), "the populated window map must not disturb the high water");
 	}
 }

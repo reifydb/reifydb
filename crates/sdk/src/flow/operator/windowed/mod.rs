@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod carry;
-pub mod entry_map;
 pub mod guest_as_host;
 pub mod hooks;
 pub mod operator;
@@ -12,22 +11,18 @@ pub mod rows;
 pub mod top_k;
 
 use std::{
-	collections::{BTreeMap, HashMap, btree_map::Entry},
-	hash::Hash,
+	collections::{BTreeMap, btree_map::Entry},
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::OperatorState};
-use reifydb_core::key::operator::state::GroupId;
 use reifydb_flow_async::{
 	operator::state::seal::{
 		coord::Coord,
-		domain::SealDomain,
-		ledger::{FiredAt, SealLedger},
+		ledger::FiredAt,
 	},
 	timer::Timer as FlowTimer,
 	window::{
 		accumulator::{AccumulatorEvents, AccumulatorOp, Contributions, CountedAccumulator, WindowAccumulator},
-		driver::store::WindowStore,
 		engine::{
 			KeyspaceFamily,
 			config::WindowEngineConfig,
@@ -38,7 +33,7 @@ use reifydb_flow_async::{
 		span::WindowSpan,
 	},
 };
-use reifydb_value::{config::ExtensionParams, error::ValueError};
+use reifydb_value::config::ExtensionParams;
 
 use crate::flow::operator::{
 	timer::Timer,
@@ -46,31 +41,8 @@ use crate::flow::operator::{
 	windowed::operator::{Emit, KindSet, counted_merge, unmerge_counted},
 };
 
-pub(crate) fn operator_watermark<C: SealDomain>(store: &mut impl WindowStore) -> Result<C, ValueError> {
-	C::operator_watermark(store)
-}
-
-pub(crate) fn observe_batch<C: SealDomain>(
-	store: &mut impl WindowStore,
-	newest: C,
-	seal_span: C::SealSpan,
-) -> Result<(), ValueError> {
-	C::observe(store, newest, seal_span)
-}
-
 pub(crate) fn all_rows(cols: &impl ColumnsView) -> Vec<usize> {
 	(0..cols.row_count()).collect()
-}
-
-pub(crate) fn timer_operator_watermark<C: SealDomain>(
-	store: &mut impl WindowStore,
-	timer: Timer<'_>,
-) -> Result<Option<C>, ValueError> {
-	if !C::arms_timer() {
-		return Ok(None);
-	}
-	SealLedger::advance(store, fired_at(&timer))?;
-	C::operator_watermark(store).map(Some)
 }
 
 pub(crate) fn fired_at(timer: &Timer<'_>) -> FiredAt {
@@ -118,24 +90,6 @@ where
 	pub(crate) fn finish(self) -> (TumblingBuckets<G, C, X>, Vec<(G, WindowSpan<C>)>) {
 		(self.buckets, self.order)
 	}
-}
-
-pub(crate) type WindowGroups<G, C> = HashMap<(G, C), (GroupId, EncodedKey)>;
-
-pub(crate) fn intern_window_groups<G, C>(windows: impl IntoIterator<Item = ((G, C), EncodedKey)>) -> WindowGroups<G, C>
-where
-	G: Clone + Eq + Hash,
-	C: Copy + Eq + Hash,
-{
-	windows.into_iter().map(|(window, key)| (window, (GroupId::of(&key), key))).collect()
-}
-
-pub(crate) fn group_of<G, C>(groups: &WindowGroups<G, C>, group: &G, coord: C) -> (GroupId, EncodedKey)
-where
-	G: Clone + Eq + Hash,
-	C: Copy + Eq + Hash,
-{
-	groups.get(&(group.clone(), coord)).cloned().expect("every routed window is interned before the engine runs")
 }
 
 pub(crate) fn window_engine_config(_params: &ExtensionParams) -> WindowEngineConfig {
