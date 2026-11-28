@@ -7,6 +7,8 @@ use super::{FILE_RULES, RULES, check};
 
 const GUIDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../style.md");
 
+const TEST_ONLY_RULES: [&str; 2] = ["C3", "T3"];
+
 struct Entry {
 	id: String,
 	bad: Option<String>,
@@ -31,7 +33,12 @@ fn every_bad_block_is_flagged_by_its_own_rule() {
 		let Some(bad) = entry.bad.as_ref() else {
 			continue;
 		};
-		let found = check(Path::new("source.rs"), bad)
+		let path = if TEST_ONLY_RULES.contains(&rule) {
+			"tests.rs"
+		} else {
+			"source.rs"
+		};
+		let found = check(Path::new(path), bad)
 			.unwrap_or_else(|error| panic!("{rule}: Bad block does not parse: {error}"));
 		assert!(found.iter().any(|breach| breach.rule == rule), "{rule}: its Bad block is not flagged");
 	}

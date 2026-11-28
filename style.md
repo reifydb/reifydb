@@ -1341,7 +1341,8 @@ fn flush_due(batch: &Batch) -> bool {
 }
 ```
 
-**Enforced by.** `tidy`.
+**Enforced by.** `tidy` for where a constant sits in its file. Review for a constant shared
+by two files.
 
 ## G1 - a generic has a name and its bounds sit in `where`
 

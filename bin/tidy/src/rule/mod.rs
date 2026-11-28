@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod c1;
+mod c3;
+mod comment;
 mod d2;
 mod d3;
 mod f2;
@@ -14,6 +17,9 @@ mod m1;
 mod m2;
 mod m3;
 mod m4;
+mod t2;
+mod t3;
+mod v3;
 
 use std::path::Path;
 
@@ -22,6 +28,32 @@ use syn::{
 	parse_file,
 	visit::{self, Visit},
 };
+
+use crate::rule::comment::Scan;
+
+const RULES: [(&str, Rule); 6] = [
+	("F2", f2::breaks),
+	("F3", f3::breaks),
+	("F4", f4::breaks),
+	("F5", f5::breaks),
+	("F7", f7::breaks),
+	("G4", g4::breaks),
+];
+
+const FILE_RULES: [(&str, FileRule); 12] = [
+	("M1", m1::breaches),
+	("M2", m2::breaches),
+	("M3", m3::breaches),
+	("M4", m4::breaches),
+	("G1", g1::breaches),
+	("D2", d2::breaches),
+	("D3", d3::breaches),
+	("C1", c1::breaches),
+	("C3", c3::breaches),
+	("T2", t2::breaches),
+	("T3", t3::breaches),
+	("V3", v3::breaches),
+];
 
 pub(crate) struct Function<'ast> {
 	signature: &'ast Signature,
@@ -34,6 +66,7 @@ pub(crate) struct SourceFile<'file> {
 	path: &'file Path,
 	text: &'file str,
 	tree: &'file File,
+	scan: &'file Scan,
 }
 
 pub(crate) struct Breach {
@@ -46,27 +79,9 @@ type Rule = fn(&Function) -> bool;
 
 type FileRule = fn(&SourceFile) -> Vec<usize>;
 
-const RULES: [(&str, Rule); 6] = [
-	("F2", f2::breaks),
-	("F3", f3::breaks),
-	("F4", f4::breaks),
-	("F5", f5::breaks),
-	("F7", f7::breaks),
-	("G4", g4::breaks),
-];
-
-const FILE_RULES: [(&str, FileRule); 7] = [
-	("M1", m1::breaches),
-	("M2", m2::breaches),
-	("M3", m3::breaches),
-	("M4", m4::breaches),
-	("G1", g1::breaches),
-	("D2", d2::breaches),
-	("D3", d3::breaches),
-];
-
 pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 	let tree = parse_file(text)?;
+	let scan = comment::scan(text)?;
 	let mut checker = Checker {
 		breaches: Vec::new(),
 		signature_owner: SignatureOwner::Function,
@@ -78,6 +93,7 @@ pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 		path,
 		text,
 		tree: &tree,
+		scan: &scan,
 	};
 	for (rule, breaches_of) in FILE_RULES {
 		breaches.extend(breaches_of(&file).into_iter().map(|line| Breach {

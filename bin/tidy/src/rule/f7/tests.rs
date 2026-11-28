@@ -12,8 +12,7 @@ fn ten_names_pass_and_eleven_break_f7() {
 
 #[test]
 fn f7_counts_names_and_never_arguments_loop_variables_or_arm_names() {
-	// A tuple or an if let must cost what it binds, otherwise locals hide in patterns and F7 rewards
-	// nesting.
+	// A tuple or an if let must cost what it binds, otherwise locals hide in patterns.
 	let nine = binding(9);
 	let tuple = format!("fn scan() {{ {nine} let (start, end) = bounds(); }}");
 	let guard = format!(
