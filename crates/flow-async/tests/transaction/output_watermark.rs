@@ -96,8 +96,8 @@ fn a_hydrated_entry_is_readable_but_never_needs_persisting() {
 }
 
 #[test]
-fn a_second_publish_at_the_same_output_watermark_still_needs_persisting() {
-	// The generation counts publishes, not values; a no-op publish must not mask a real one behind it.
+fn a_publish_that_changes_nothing_needs_no_persisting() {
+	// A rejected publish must not count as unpersisted, otherwise an idle flow rewrites every entry each sweep.
 	let output_watermarks = OutputWatermarks::default();
 
 	output_watermarks.publish(OUTPUT, at_millis(5_000), CommitVersion(10));
@@ -107,8 +107,15 @@ fn a_second_publish_at_the_same_output_watermark_still_needs_persisting() {
 	output_watermarks.publish(OUTPUT, at_millis(3_000), CommitVersion(20));
 
 	assert!(
+		output_watermarks.unpersisted().is_none(),
+		"a rejected lower publish changed no entry, so the next sweep must have nothing to write"
+	);
+
+	output_watermarks.publish(OUTPUT, at_millis(6_000), CommitVersion(30));
+
+	assert!(
 		output_watermarks.unpersisted().is_some(),
-		"a rejected lower publish still bumps the generation, so the next sweep is a cheap no-op write"
+		"a publish that raises the entry must still be swept, or a restart resumes at a stale watermark"
 	);
 }
 

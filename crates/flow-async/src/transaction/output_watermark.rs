@@ -51,6 +51,7 @@ impl OutputWatermarks {
 			);
 		}
 		let output_watermark_ms = output_watermark.to_millis();
+		let mut changed = true;
 		self.inner
 			.entry(output)
 			.and_modify(|current| {
@@ -61,6 +62,8 @@ impl OutputWatermarks {
 				} else if output_watermark_ms > current.output_watermark_ms {
 					current.output_watermark_ms = output_watermark_ms;
 					current.at = at;
+				} else {
+					changed = false;
 				}
 			})
 			.or_insert(Published {
@@ -68,7 +71,9 @@ impl OutputWatermarks {
 				at,
 				clamped: true,
 			});
-		self.generation.fetch_add(1, Ordering::AcqRel);
+		if changed {
+			self.generation.fetch_add(1, Ordering::AcqRel);
+		}
 	}
 
 	pub fn resolve(&self, output: ObjectId, version: CommitVersion) -> PublishedWatermark {
