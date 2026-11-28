@@ -2,32 +2,32 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::ExtensionParams;
-use crate::value::datetime::DateTime;
+use crate::{error::ValueError, value::datetime::DateTime};
 
 impl ExtensionParams {
-	pub fn datetime(&self, key: &str) -> Option<DateTime> {
-		self.opt_coerce(key)
+	pub fn datetime(&self, key: &str) -> Result<Option<DateTime>, ValueError> {
+		self.opt_coerce(key, "a datetime")
 	}
 
-	pub fn require_datetime(&self, key: &str) -> DateTime {
-		self.opt_coerce(key).unwrap_or_else(|| self.missing(key, "a datetime"))
+	pub fn require_datetime(&self, key: &str) -> Result<DateTime, ValueError> {
+		self.opt_coerce(key, "a datetime")?.ok_or_else(|| self.missing(key, "a datetime"))
 	}
 
-	pub fn datetime_or(&self, key: &str, default: DateTime) -> DateTime {
-		self.opt_coerce(key).unwrap_or(default)
+	pub fn datetime_or(&self, key: &str, default: DateTime) -> Result<DateTime, ValueError> {
+		Ok(self.opt_coerce(key, "a datetime")?.unwrap_or(default))
 	}
 }
 
 #[cfg(test)]
 mod tests {
-	use super::super::testutil::config;
+	use super::super::testutil::{config, rejected};
 	use crate::value::{Value, date::Date, datetime::DateTime, time::Time};
 
 	#[test]
 	fn casts_datetime_values() {
 		let dt = DateTime::from_nanos(1_700_000_000_000_000_000);
 		let cfg = config(vec![("dt", Value::DateTime(dt))]);
-		assert_eq!(cfg.datetime("dt"), Some(dt));
+		assert_eq!(cfg.datetime("dt").unwrap(), Some(dt));
 	}
 
 	#[test]
@@ -36,8 +36,8 @@ mod tests {
 			("d", Value::Date(Date::new(2024, 1, 1).unwrap())),
 			("t", Value::Time(Time::midnight())),
 		]);
-		assert_eq!(cfg.datetime("d"), None, "a date does not coerce to a datetime");
-		assert_eq!(cfg.datetime("t"), None, "a time does not coerce to a datetime");
+		assert_eq!(rejected(cfg.datetime("d"), "d"), "CONV_006", "a date does not coerce to a datetime");
+		assert_eq!(rejected(cfg.datetime("t"), "t"), "CONV_006", "a time does not coerce to a datetime");
 	}
 
 	#[test]
@@ -45,15 +45,14 @@ mod tests {
 		let dt = DateTime::from_nanos(1_700_000_000_000_000_000);
 		let default = DateTime::from_nanos(0);
 		let cfg = config(vec![("present", Value::DateTime(dt))]);
-		assert_eq!(cfg.datetime_or("present", default), dt);
-		assert_eq!(cfg.datetime_or("absent", default), default);
-		assert_eq!(cfg.require_datetime("present"), dt);
+		assert_eq!(cfg.datetime_or("present", default).unwrap(), dt);
+		assert_eq!(cfg.datetime_or("absent", default).unwrap(), default);
+		assert_eq!(cfg.require_datetime("present").unwrap(), dt);
 	}
 
 	#[test]
-	#[should_panic(expected = "is missing or not a datetime")]
-	fn require_panics_when_missing() {
+	fn require_errors_when_missing() {
 		let cfg = config(vec![]);
-		cfg.require_datetime("k");
+		assert_eq!(rejected(cfg.require_datetime("k"), "k"), "CONV_005");
 	}
 }

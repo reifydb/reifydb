@@ -529,6 +529,29 @@ pub enum TypeError {
 		reason: ColumnReadReason,
 	},
 
+	#[error("{operator}: required param '{key}' is missing, expected {expected}")]
+	ParamMissing {
+		operator: String,
+		key: String,
+		expected: &'static str,
+	},
+
+	#[error("{operator}: param '{key}' is {found}, expected {expected}")]
+	ParamTypeMismatch {
+		operator: String,
+		key: String,
+		expected: &'static str,
+		found: ValueType,
+	},
+
+	#[error("{operator}: param '{key}' value {value} is out of range for {target}")]
+	ParamOutOfRange {
+		operator: String,
+		key: String,
+		value: String,
+		target: &'static str,
+	},
+
 	#[error("dictionary entry ID {value} exceeds maximum {max_value} for type {id_type}")]
 	DictionaryCapacityExceeded {
 		id_type: ValueType,

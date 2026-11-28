@@ -1012,6 +1012,59 @@ impl IntoDiagnostic for TypeError {
 				operator_chain: None,
 			},
 
+			TypeError::ParamMissing {
+				operator,
+				key,
+				expected,
+			} => Diagnostic {
+				code: "CONV_005".to_string(),
+				rql: None,
+				message: format!("{}: required param '{}' is missing, expected {}", operator, key, expected),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("Add the param to the operator's apply block".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			TypeError::ParamTypeMismatch {
+				operator,
+				key,
+				expected,
+				found,
+			} => Diagnostic {
+				code: "CONV_006".to_string(),
+				rql: None,
+				message: format!("{}: param '{}' is {}, expected {}", operator, key, found, expected),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("Check the param's value in the operator's apply block".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			TypeError::ParamOutOfRange {
+				operator,
+				key,
+				value,
+				target,
+			} => Diagnostic {
+				code: "CONV_007".to_string(),
+				rql: None,
+				message: format!("{}: param '{}' value {} is out of range for {}", operator, key, value, target),
+				column: None,
+				fragment: Fragment::None,
+				label: None,
+				help: Some("Check the param's value in the operator's apply block".to_string()),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
 
 
 			TypeError::DictionaryCapacityExceeded {

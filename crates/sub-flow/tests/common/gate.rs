@@ -96,7 +96,7 @@ impl UnmanagedOperator for GatedPassThrough {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(GatedPassThrough {
-			gate: params.require_str("gate"),
+			gate: params.require_str("gate")?,
 		})
 	}
 
@@ -195,7 +195,7 @@ impl UnmanagedOperator for GatedPassThroughTimed {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(GatedPassThroughTimed {
-			gate: params.require_str("gate"),
+			gate: params.require_str("gate")?,
 		})
 	}
 

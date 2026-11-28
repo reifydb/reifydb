@@ -466,6 +466,7 @@ impl TryFromValueCoerce for f32 {
 		match value {
 			Value::Float4(v) => Ok(v.value()),
 			Value::Float8(v) => Ok(v.value() as f32),
+			Value::Decimal(v) => Ok(v.to_f32()),
 
 			Value::Int1(v) => Ok(*v as f32),
 			Value::Int2(v) => Ok(*v as f32),
@@ -490,6 +491,7 @@ impl TryFromValueCoerce for f64 {
 		match value {
 			Value::Float4(v) => Ok(v.value() as f64),
 			Value::Float8(v) => Ok(v.value()),
+			Value::Decimal(v) => Ok(v.to_f64()),
 
 			Value::Int1(v) => Ok(*v as f64),
 			Value::Int2(v) => Ok(*v as f64),

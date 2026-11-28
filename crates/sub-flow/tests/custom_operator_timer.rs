@@ -288,7 +288,7 @@ impl UnmanagedOperator for Snooze {
 	const UNMANAGED_BECAUSE: &'static str = "test operator";
 	fn create(_operator_id: OperatorId, params: &ExtensionParams, _with: &ApplyWith) -> Result<Self, SdkError> {
 		Ok(Snooze {
-			disarm_offset_ms: params.i64_or("disarm_offset", 0),
+			disarm_offset_ms: params.i64_or("disarm_offset", 0)?,
 		})
 	}
 
