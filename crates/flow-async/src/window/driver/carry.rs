@@ -104,7 +104,7 @@ where
 		let before = engine.earliest_seal(store)?;
 		let operator_watermark = C::operator_watermark(store)?;
 		let first_admitted = C::first_admitted(operator_watermark, seal_span);
-		if first_admitted > C::from_order(0) {
+		if !C::arms_timer() && first_admitted > C::from_order(0) {
 			engine.seal_due(store, first_admitted, &row_key)?;
 		}
 		let mut dropped = 0u64;
@@ -238,7 +238,7 @@ mod tests {
 		store: &mut MockStore,
 		group: &str,
 		start: u64,
-	) {
+	) -> Vec<WindowResult<String, ByDateTime, f64>> {
 		// One row per apply, so each call shows the timers that single row caused.
 		let ws = window_at(start);
 		let mut buckets: TumblingBuckets<String, ByDateTime, Vec<(u64, f64)>> = BTreeMap::new();
@@ -257,7 +257,7 @@ mod tests {
 			},
 			|v: &BTreeMap<u64, f64>, _p: Option<&f64>| v.last_key_value().map(|(_, val)| *val),
 		)
-		.expect("apply");
+		.expect("apply")
 	}
 
 	#[test]
@@ -325,6 +325,59 @@ mod tests {
 			store.timers(),
 			&[RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(0))],
 			"two of five pairs sealed, so the same instant must be armed again"
+		);
+	}
+
+	#[test]
+	fn an_apply_on_a_time_window_seals_nothing_itself() {
+		// A time window must seal on its timer alone, otherwise every apply pays a read of the due list.
+		let mut store = MockStore::recording_timers();
+		let (mut runner, mut engine) = (runner(), engine(256));
+		feed(&mut runner, &mut engine, &mut store, "P", 0);
+		let mut store = store.with_flow_watermark(at_millis(10_000));
+
+		feed(&mut runner, &mut engine, &mut store, "P", 9_960);
+
+		assert_eq!(
+			engine.earliest_seal(&mut store).unwrap(),
+			Some(window_at(0).to_order()),
+			"the window below the watermark must stay open until its timer fires"
+		);
+	}
+
+	#[test]
+	fn a_row_for_a_window_below_the_watermark_is_still_dropped_on_apply() {
+		// A row for a window below the watermark must be dropped, otherwise a late row changes a window about
+		// to seal.
+		let mut store = MockStore::recording_timers();
+		let (mut runner, mut engine) = (runner(), engine(256));
+		feed(&mut runner, &mut engine, &mut store, "P", 0);
+		let mut store = store.with_flow_watermark(at_millis(10_000));
+
+		let results = feed(&mut runner, &mut engine, &mut store, "P", WINDOW);
+
+		assert!(results.is_empty(), "a dropped row must publish nothing");
+		assert_eq!(runner.drops().rows_in_sealed_windows, Some(1));
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(window_at(0).to_order()));
+	}
+
+	#[test]
+	fn the_seal_timer_seals_the_windows_an_apply_left_open() {
+		// The timer must seal what the apply left open, otherwise a window below the watermark never frees its
+		// state.
+		let mut store = MockStore::recording_timers();
+		let (mut runner, mut engine) = (runner(), engine(256));
+		feed(&mut runner, &mut engine, &mut store, "P", 0);
+		let mut store = store.with_flow_watermark(at_millis(10_000));
+		feed(&mut runner, &mut engine, &mut store, "P", 9_960);
+
+		runner.on_timer(&mut engine, &mut store, FiredAt::of(&seal_timer(0)), seal_key).expect("timer");
+
+		assert_eq!(engine.earliest_seal(&mut store).unwrap(), Some(window_at(9_960).to_order()));
+		assert_eq!(
+			store.timers(),
+			&[RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(9_960))],
+			"the timer must move on to the next open window"
 		);
 	}
 }
