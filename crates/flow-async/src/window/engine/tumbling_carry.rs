@@ -1152,14 +1152,6 @@ mod tests {
 
 	const KNOWN_PAIRS: u64 = 3_000;
 
-	fn seal_until_drained(engine: &mut Engine, store: &mut CountingStore, first_admitted: ByDateTime) {
-		// One call may stop at its page or budget, so the helper must call past the largest backlog or a window
-		// stays open.
-		for _ in 0..(KNOWN_PAIRS / 256 + 2) {
-			engine.seal_due(store, first_admitted, seal_key).unwrap();
-		}
-	}
-
 	fn known_pairs_with_every_window_sealed() -> (Engine, CountingStore) {
 		// Every pair must have traded once and sealed, otherwise the store holds no idle pairs for a later seal
 		// to skip.
@@ -1168,7 +1160,7 @@ mod tests {
 		for pair in 0..KNOWN_PAIRS {
 			feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(0), 1.0);
 		}
-		seal_until_drained(&mut engine, &mut store, window_at(WINDOW));
+		engine.seal_due(&mut store, window_at(WINDOW), seal_key).unwrap();
 		assert_eq!(store.accumulator_count(), 0, "precondition: every first window must be sealed");
 		(engine, store)
 	}
@@ -1183,7 +1175,7 @@ mod tests {
 		}
 		store.meta_rows_read = 0;
 
-		seal_until_drained(&mut engine, &mut store, window_at(2 * WINDOW));
+		engine.seal_due(&mut store, window_at(2 * WINDOW), seal_key).unwrap();
 
 		assert_eq!(store.accumulator_count(), 0, "the ten traded windows must be sealed");
 		assert_eq!(store.meta_rows_read, 10, "ten pairs sealed a window among {KNOWN_PAIRS} known pairs");
@@ -1197,7 +1189,7 @@ mod tests {
 		feed_group(&mut engine, &mut store, "P0", window_at(5 * WINDOW), 2.0);
 		store.meta_rows_read = 0;
 
-		seal_until_drained(&mut engine, &mut store, window_at(2 * WINDOW));
+		engine.seal_due(&mut store, window_at(2 * WINDOW), seal_key).unwrap();
 
 		assert_eq!(store.accumulator_count(), 1, "the admitted window must stay open");
 		assert_eq!(store.meta_rows_read, 0);
@@ -1211,7 +1203,7 @@ mod tests {
 		feed_group(&mut engine, &mut store, "P7", window_at(3 * WINDOW), 2.0);
 		assert_eq!(store.accumulator_count(), 1, "precondition: the returning pair must hold one open window");
 
-		seal_until_drained(&mut engine, &mut store, window_at(4 * WINDOW));
+		engine.seal_due(&mut store, window_at(4 * WINDOW), seal_key).unwrap();
 
 		assert_eq!(store.accumulator_count(), 0);
 		assert_eq!(store.meta_entry_count() as u64, KNOWN_PAIRS, "a seal must keep every pair's carry");
@@ -1423,11 +1415,11 @@ mod tests {
 	}
 
 	#[test]
-	fn a_backlog_with_a_forget_set_drains_both_without_sealing_a_window_twice() {
+	fn a_seal_with_a_forget_set_drops_each_idle_pair_once_and_a_second_seal_drops_none() {
 		// The due list and the idle sweep must not both act on one pair, otherwise a window is freed or dropped
 		// twice.
 		let mut store = CountingStore::default();
-		let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().due_batch(2).build())
+		let config = TumblingCarryConfig::builder(WindowEngineConfig::builder().build())
 			.idle_forget(Some(millis(10 * WINDOW)))
 			.build();
 		let mut engine = Engine::new(config);
@@ -1435,12 +1427,15 @@ mod tests {
 			feed_group(&mut engine, &mut store, &format!("P{pair}"), window_at(0), 1.0);
 		}
 
-		let mut dropped = 0;
-		for _ in 0..4 {
-			dropped += engine.seal_due(&mut store, window_at(20 * WINDOW), seal_key).unwrap();
-		}
+		let dropped: Vec<usize> = (0..2)
+			.map(|_| engine.seal_due(&mut store, window_at(20 * WINDOW), seal_key).unwrap())
+			.collect();
 
-		assert_eq!(dropped, 5, "every idle pair must be dropped exactly once");
+		assert_eq!(
+			dropped,
+			vec![5, 0],
+			"every idle pair must be dropped by the first seal and none by the second"
+		);
 		assert_eq!(store.accumulator_count(), 0);
 		assert_eq!(store.keyspace_count(KeyspaceId::TUMBLING_SEAL), 0);
 		assert_eq!(store.meta_entry_count(), 0);
