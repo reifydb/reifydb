@@ -60,6 +60,8 @@ pub(crate) struct MockStore {
 	batch_time: Option<DateTime>,
 	rows_visited: usize,
 	range_reads: usize,
+	limited_rows_visited: usize,
+	limited_range_reads: usize,
 }
 
 impl MockStore {
@@ -112,6 +114,14 @@ impl MockStore {
 
 	pub(crate) fn range_reads(&self) -> usize {
 		self.range_reads
+	}
+
+	pub(crate) fn limited_rows_visited(&self) -> usize {
+		self.limited_rows_visited
+	}
+
+	pub(crate) fn limited_range_reads(&self) -> usize {
+		self.limited_range_reads
 	}
 }
 
@@ -252,6 +262,8 @@ impl StateStore for MockStore {
 		matched.sort_by(|a, b| a.0.cmp(&b.0));
 		if let Some(limit) = limit {
 			matched.truncate(limit);
+			self.limited_range_reads += 1;
+			self.limited_rows_visited += matched.len();
 		}
 		Ok(matched
 			.into_iter()

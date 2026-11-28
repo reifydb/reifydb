@@ -24,7 +24,10 @@ use crate::{
 	},
 	window::{
 		accumulator::WindowAccumulator,
-		driver::store::WindowStore,
+		driver::{
+			seal::{rearm_fired, rearming},
+			store::WindowStore,
+		},
 		engine::{
 			WindowResult,
 			tumbling::TumblingBuckets,
@@ -101,28 +104,26 @@ where
 				C::observe(store, newest.add_span(idle_forget), seal_span)?;
 			}
 		}
-		let before = engine.earliest_seal(store)?;
-		let operator_watermark = C::operator_watermark(store)?;
-		let first_admitted = C::first_admitted(operator_watermark, seal_span);
-		if !C::arms_timer() && first_admitted > C::from_order(0) {
-			engine.seal_due(store, first_admitted, &row_key)?;
-		}
-		let mut dropped = 0u64;
-		buckets.retain(|(_, span), events| {
-			if is_sealed(span.start, first_admitted) {
-				dropped += events.len() as u64;
-				false
-			} else {
-				true
+		let sealed_drops = &self.sealed_drops;
+		rearming::<_, C, _>(engine, store, seal_span, |engine, store| {
+			let operator_watermark = C::operator_watermark(store)?;
+			let first_admitted = C::first_admitted(operator_watermark, seal_span);
+			if !C::arms_timer() && first_admitted > C::from_order(0) {
+				engine.seal_due(store, first_admitted, &row_key)?;
 			}
-		});
-		self.sealed_drops.note(dropped);
-		order.retain(|key| buckets.contains_key(key));
-		let results =
-			engine.apply(store, buckets, &order, row_key, new_accumulator, build_output, carry_forward)?;
-		let after = engine.earliest_seal(store)?;
-		C::rearm_seal(store, seal_span, before, after)?;
-		Ok(results)
+			let mut dropped = 0u64;
+			buckets.retain(|(_, span), events| {
+				if is_sealed(span.start, first_admitted) {
+					dropped += events.len() as u64;
+					false
+				} else {
+					true
+				}
+			});
+			sealed_drops.note(dropped);
+			order.retain(|key| buckets.contains_key(key));
+			engine.apply(store, buckets, &order, row_key, new_accumulator, build_output, carry_forward)
+		})
 	}
 
 	pub fn on_timer<G, A, Carry, Output, K>(
@@ -147,8 +148,8 @@ where
 			return Ok(());
 		}
 		SealLedger::advance(store, fired)?;
-		let operator_watermark = C::operator_watermark(store)?;
-		let first_admitted = C::first_admitted(operator_watermark, seal_span);
+		let fired_at = C::from_order(fired.at().to_order());
+		let first_admitted = C::first_admitted(fired_at, seal_span);
 		seal_through(engine, store, first_admitted, seal_span, row_key)
 	}
 }
@@ -172,9 +173,7 @@ where
 	if first_admitted > C::from_order(0) {
 		engine.seal_due(store, first_admitted, row_key)?;
 	}
-	let earliest = engine.earliest_seal(store)?;
-	C::rearm_seal(store, seal_span, None, earliest)?;
-	Ok(())
+	rearm_fired::<_, C>(engine, store, seal_span)
 }
 
 #[cfg(test)]
@@ -378,6 +377,42 @@ mod tests {
 			store.timers(),
 			&[RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(9_960))],
 			"the timer must move on to the next open window"
+		);
+	}
+
+	#[test]
+	fn a_fired_seal_timer_seals_through_its_own_instant_not_the_flow_watermark() {
+		// A fire must seal through its own instant only, otherwise what it seals depends on when the host is
+		// asked.
+		let mut store = MockStore::recording_timers();
+		let (mut runner, mut engine) = (runner(), engine(256));
+		feed(&mut runner, &mut engine, &mut store, "P", 0);
+		feed(&mut runner, &mut engine, &mut store, "P", WINDOW);
+		let mut store = store.with_flow_watermark(at_millis(10_000));
+
+		runner.on_timer(&mut engine, &mut store, FiredAt::of(&seal_timer(0)), seal_key).expect("timer");
+
+		assert_eq!(
+			engine.earliest_seal(&mut store).unwrap(),
+			Some(window_at(WINDOW).to_order()),
+			"the window due later must stay open for its own timer"
+		);
+	}
+
+	#[test]
+	fn a_window_left_by_a_fired_timer_has_the_timer_armed_at_its_instant() {
+		// A window a fire leaves open must get the timer, otherwise it never seals.
+		let mut store = MockStore::recording_timers();
+		let (mut runner, mut engine) = (runner(), engine(256));
+		feed(&mut runner, &mut engine, &mut store, "P", 0);
+		feed(&mut runner, &mut engine, &mut store, "P", WINDOW);
+		let mut store = store.with_flow_watermark(at_millis(10_000));
+
+		runner.on_timer(&mut engine, &mut store, FiredAt::of(&seal_timer(0)), seal_key).expect("timer");
+
+		assert_eq!(
+			store.timers(),
+			&[RecordedTimer::Armed(seal_timer(0)), RecordedTimer::Armed(seal_timer(WINDOW))]
 		);
 	}
 }

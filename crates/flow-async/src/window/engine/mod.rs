@@ -45,6 +45,10 @@ use crate::{
 	window::span::{Slot, WindowSpan},
 };
 
+pub trait SealOrder {
+	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError>;
+}
+
 pub struct WindowReindex<'a, G, S> {
 	pub group: &'a G,
 	pub window_start: S,

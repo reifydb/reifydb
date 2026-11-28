@@ -43,7 +43,7 @@ use crate::{
 	window::{
 		accumulator::{CountedAccumulator, WindowAccumulator},
 		engine::{
-			EmitKind, KeyspaceFamily, MetaFate, MetaHighWater, MetaKey, MetaSweep, WindowResult,
+			EmitKind, KeyspaceFamily, MetaFate, MetaHighWater, MetaKey, MetaSweep, SealOrder, WindowResult,
 			WindowStateKey, config::TumblingCarryConfig, group_hash, meta_key_for,
 			tumbling::TumblingBuckets,
 		},
@@ -183,6 +183,24 @@ pub struct TumblingCarryEngine<G, S: WindowAnchor, Accumulator, Carry, Output> {
 	immutable: Option<SlotSpan<S>>,
 	idle_forget: Option<SlotSpan<S>>,
 	_pd: PhantomData<(G, Accumulator, Carry, Output)>,
+}
+
+impl<G, S, Accumulator, Carry, Output> SealOrder for TumblingCarryEngine<G, S, Accumulator, Carry, Output>
+where
+	G: Clone + Eq + Ord + Hash + Debug,
+	S: WindowAnchor + Hash,
+	Accumulator: WindowAccumulator,
+	Carry: Clone + Debug,
+	Output: Clone + Debug,
+	G: StateCodec,
+	S: HeapSize,
+	Carry: HeapSize,
+	Output: HeapSize,
+	CarryMeta<S, Carry, Output>: OperatorState,
+{
+	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
+		TumblingCarryEngine::earliest_seal(self, store)
+	}
 }
 
 impl<G, S, Accumulator, Carry, Output> TumblingCarryEngine<G, S, Accumulator, Carry, Output>

@@ -42,7 +42,7 @@ use crate::{
 	window::{
 		accumulator::{AccumulatorEvents, CountedAccumulator, WindowAccumulator},
 		engine::{
-			EmitKind, KeyspaceFamily, WindowReindex, WindowResult, WindowStateKey,
+			EmitKind, KeyspaceFamily, SealOrder, WindowReindex, WindowResult, WindowStateKey,
 			config::WindowEngineConfig, group_hash, note_when_due_capped,
 		},
 		span::{WindowAnchor, WindowSpan},
@@ -133,6 +133,19 @@ pub struct TumblingEngine<G, S, Accumulator> {
 	seal: DueIndex<TumblingSeal>,
 	earliest: Option<Option<u64>>,
 	_pd: PhantomData<(G, S, Accumulator)>,
+}
+
+impl<G, S, Accumulator> SealOrder for TumblingEngine<G, S, Accumulator>
+where
+	G: Clone + Eq + Ord + Hash + Debug,
+	S: WindowAnchor + Hash,
+	Accumulator: WindowAccumulator,
+	G: StateCodec,
+	TumblingIndexEntry<G, S>: OperatorState,
+{
+	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError> {
+		TumblingEngine::earliest_seal(self, store)
+	}
 }
 
 impl<G, S, Accumulator> TumblingEngine<G, S, Accumulator>
@@ -519,7 +532,10 @@ mod tests {
 
 	use reifydb_codec::key::encoded::EncodedKey;
 	use reifydb_core::{
-		key::operator::state::{GroupId, KeyspaceMask},
+		key::operator::{
+			keyspace::due::TumblingSeal,
+			state::{GroupId, KeyspaceMask},
+		},
 		state::timer::StateStore,
 	};
 	use reifydb_value::{error::ValueError, util::hash::Hash128, value::datetime::DateTime};
@@ -527,6 +543,7 @@ mod tests {
 	use crate::{
 		factory::coord::event_coord_at_millis,
 		operator::state::{
+			due::due_all,
 			forget_pass::{Forgetter, drain_group, enqueue},
 			mock::MockStore,
 			seal::coord::Coord,
@@ -535,9 +552,9 @@ mod tests {
 			accumulator::{AccumulatorOp, mock::SumAccumulator, testkit::events},
 			coord::{ByDateTime, ByU8},
 			engine::{
-				EmitKind, WindowResult,
+				EmitKind, WindowReindex, WindowResult,
 				config::WindowEngineConfig,
-				tumbling::{TumblingBuckets, TumblingEngine},
+				tumbling::{TumblingBuckets, TumblingEngine, TumblingIndexEntry},
 			},
 			span::{WindowAnchor, WindowSpan},
 		},
@@ -915,5 +932,222 @@ mod tests {
 			withdrawn[0].row_number, published_group_1[0].row_number,
 			"the withdrawal targets the same row that was published for group 1"
 		);
+	}
+
+	const SEAL_BUDGET: usize = 256;
+
+	fn seed_due_windows(
+		engine: &mut TumblingEngine<u32, ByDateTime, SumAccumulator>,
+		store: &mut MockStore,
+		windows: u32,
+		due: u64,
+	) {
+		// Every window must be its own group, otherwise the backlog collapses into one index row.
+		let slot = EncodedKey::new(Vec::new());
+		let groups: Vec<u32> = (0..windows).collect();
+		let entries: Vec<WindowReindex<'_, u32, ByDateTime>> = groups
+			.iter()
+			.map(|group| WindowReindex {
+				group,
+				window_start: event_coord_at_millis(0),
+				id: GroupId::window(Hash128(u128::from(*group)), 0),
+				slot_key: &slot,
+				prior: None,
+				new: Some(due),
+			})
+			.collect();
+		engine.reindex_windows(store, &entries).expect("reindex");
+	}
+
+	fn seal_backlog(
+		engine: &mut TumblingEngine<u32, ByDateTime, SumAccumulator>,
+		store: &mut MockStore,
+		threshold: u64,
+	) -> Vec<usize> {
+		// Each round must mirror one seal timer (take a batch, then look up the next seal), otherwise the count
+		// misses the re-arm cost.
+		let mut rounds = Vec::new();
+		loop {
+			let sealed = engine.seal_due_within(store, threshold, SEAL_BUDGET).expect("seal").len();
+			engine.earliest_seal(store).expect("earliest");
+			if sealed == 0 {
+				return rounds;
+			}
+			rounds.push(sealed);
+		}
+	}
+
+	#[test]
+	fn a_seal_backlog_drains_in_budgeted_batches_and_leaves_nothing_due() {
+		// One call must never take more than its budget, otherwise a full hour of windows seals inside a single
+		// slice.
+		let mut store = MockStore::default();
+		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+		seed_due_windows(&mut engine, &mut store, 1_000, 500);
+
+		let rounds = seal_backlog(&mut engine, &mut store, 500);
+
+		assert_eq!(rounds, vec![256, 256, 256, 232]);
+		assert_eq!(
+			engine.earliest_seal(&mut store).expect("earliest"),
+			None,
+			"a drained backlog must leave no seal armed"
+		);
+	}
+
+	#[test]
+	fn the_store_rows_read_per_sealed_window_do_not_grow_with_the_backlog() {
+		// Budgeted reads must stay at one index row per sealed window and one page per round, otherwise a large
+		// backlog re-scans itself every round.
+		for windows in [256u32, 4_096, 16_384] {
+			let mut store = MockStore::default();
+			let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+			seed_due_windows(&mut engine, &mut store, windows, 500);
+			let visited_before = store.limited_rows_visited();
+			let reads_before = store.limited_range_reads();
+
+			let rounds = seal_backlog(&mut engine, &mut store, 500).len();
+
+			let visited = store.limited_rows_visited() - visited_before;
+			let reads = store.limited_range_reads() - reads_before;
+			assert_eq!(visited, windows as usize, "{windows} windows sealed in {rounds} rounds");
+			assert!(
+				reads <= rounds + 1,
+				"{windows} windows sealed in {rounds} rounds made {reads} budgeted reads"
+			);
+		}
+	}
+
+	#[test]
+	fn a_window_due_later_is_not_read_while_an_earlier_backlog_seals() {
+		// The scan must stop at the threshold, otherwise every seal walks all open windows of the longer time
+		// frames.
+		let mut store = MockStore::default();
+		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+		seed_due_windows(&mut engine, &mut store, 100, 500);
+		let later: Vec<u32> = (10_000..14_096).collect();
+		let slot = EncodedKey::new(Vec::new());
+		let entries: Vec<WindowReindex<'_, u32, ByDateTime>> = later
+			.iter()
+			.map(|group| WindowReindex {
+				group,
+				window_start: event_coord_at_millis(0),
+				id: GroupId::window(Hash128(u128::from(*group)), 0),
+				slot_key: &slot,
+				prior: None,
+				new: Some(9_000),
+			})
+			.collect();
+		engine.reindex_windows(&mut store, &entries).expect("reindex");
+		let visited_before = store.limited_rows_visited();
+
+		let rounds = seal_backlog(&mut engine, &mut store, 500);
+
+		assert_eq!(rounds, vec![100]);
+		let visited = store.limited_rows_visited() - visited_before;
+		assert_eq!(visited, 100, "sealing 100 due windows beside 4096 later ones");
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(9_000));
+	}
+
+	#[test]
+	fn a_window_whose_due_instant_moves_owns_one_due_row_at_the_new_instant() {
+		// A moved window must drop its old due row, otherwise it seals at the old instant and again at the new
+		// one.
+		let mut store = MockStore::default();
+		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+		seed_due_windows(&mut engine, &mut store, 1, 500);
+		let slot = EncodedKey::new(Vec::new());
+
+		engine.reindex_windows(
+			&mut store,
+			&[WindowReindex {
+				group: &0u32,
+				window_start: event_coord_at_millis(0),
+				id: GroupId::window(Hash128(0), 0),
+				slot_key: &slot,
+				prior: Some(500),
+				new: Some(900),
+			}],
+		)
+		.expect("reindex");
+
+		let rows = due_all::<TumblingSeal, TumblingIndexEntry<u32, ByDateTime>>(&mut store).expect("due rows");
+		assert_eq!(rows.len(), 1, "the window must own exactly one due row");
+		assert!(engine.seal_due_within(&mut store, 500, SEAL_BUDGET).expect("seal").is_empty());
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(900));
+		assert_eq!(engine.seal_due_within(&mut store, 900, SEAL_BUDGET).expect("seal").len(), 1);
+	}
+
+	#[test]
+	fn a_withdrawn_window_leaves_no_due_row_and_is_never_sealed() {
+		// A window with no due instant left must lose its due row, otherwise a seal hands out a window that is
+		// gone.
+		let mut store = MockStore::default();
+		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+		seed_due_windows(&mut engine, &mut store, 1, 500);
+		let slot = EncodedKey::new(Vec::new());
+
+		engine.reindex_windows(
+			&mut store,
+			&[WindowReindex {
+				group: &0u32,
+				window_start: event_coord_at_millis(0),
+				id: GroupId::window(Hash128(0), 0),
+				slot_key: &slot,
+				prior: Some(500),
+				new: None,
+			}],
+		)
+		.expect("reindex");
+
+		let rows = due_all::<TumblingSeal, TumblingIndexEntry<u32, ByDateTime>>(&mut store).expect("due rows");
+		assert!(rows.is_empty(), "the withdrawn window must leave no due row");
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), None);
+		assert!(engine.seal_due_within(&mut store, 10_000, SEAL_BUDGET).expect("seal").is_empty());
+	}
+
+	#[test]
+	fn a_seal_takes_the_window_due_exactly_at_the_threshold_and_leaves_the_next_one() {
+		// The threshold must be inclusive and no wider, otherwise a window seals one step late or one step
+		// early.
+		let mut store = MockStore::default();
+		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+		seed_due_windows(&mut engine, &mut store, 1, 500);
+		let slot = EncodedKey::new(Vec::new());
+		engine.reindex_windows(
+			&mut store,
+			&[WindowReindex {
+				group: &1u32,
+				window_start: event_coord_at_millis(0),
+				id: GroupId::window(Hash128(1), 0),
+				slot_key: &slot,
+				prior: None,
+				new: Some(501),
+			}],
+		)
+		.expect("reindex");
+
+		let sealed = engine.seal_due_within(&mut store, 500, SEAL_BUDGET).expect("seal");
+
+		assert_eq!(sealed.iter().map(|window| window.group).collect::<Vec<_>>(), vec![0u32]);
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(501));
+	}
+
+	#[test]
+	fn a_fresh_engine_seals_the_due_rows_an_earlier_engine_left_in_the_store() {
+		// After a restart the seal must work from the stored rows alone, otherwise windows open at shutdown
+		// never seal.
+		let mut store = MockStore::default();
+		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+		seed_due_windows(&mut engine, &mut store, 2, 500);
+
+		let mut engine = TumblingEngine::<u32, ByDateTime, SumAccumulator>::new(test_config());
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), Some(500));
+		let sealed = engine.seal_due_within(&mut store, 500, SEAL_BUDGET).expect("seal");
+
+		assert_eq!(sealed.len(), 2);
+		let rows = due_all::<TumblingSeal, TumblingIndexEntry<u32, ByDateTime>>(&mut store).expect("due rows");
+		assert!(rows.is_empty(), "a sealed window must leave no due row");
+		assert_eq!(engine.earliest_seal(&mut store).expect("earliest"), None);
 	}
 }

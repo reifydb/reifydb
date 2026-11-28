@@ -16,10 +16,38 @@ use crate::{
 		},
 	},
 	window::{
-		accumulator::WindowAccumulator, driver::store::WindowStore, engine::tumbling::TumblingEngine,
+		accumulator::WindowAccumulator,
+		driver::store::WindowStore,
+		engine::{SealOrder, tumbling::TumblingEngine},
 		span::WindowAnchor,
 	},
 };
+
+pub fn rearming<E, C, T>(
+	engine: &mut E,
+	store: &mut dyn WindowStore,
+	seal_span: C::SealSpan,
+	work: impl FnOnce(&mut E, &mut dyn WindowStore) -> Result<T, ValueError>,
+) -> Result<T, ValueError>
+where
+	E: SealOrder,
+	C: SealDomain,
+{
+	let before = engine.earliest_seal(store)?;
+	let out = work(engine, store)?;
+	let after = engine.earliest_seal(store)?;
+	C::rearm_seal(store, seal_span, before, after)?;
+	Ok(out)
+}
+
+pub fn rearm_fired<E, C>(engine: &mut E, store: &mut dyn WindowStore, seal_span: C::SealSpan) -> Result<(), ValueError>
+where
+	E: SealOrder,
+	C: SealDomain,
+{
+	let earliest = engine.earliest_seal(store)?;
+	C::rearm_seal(store, seal_span, None, earliest)
+}
 
 pub fn close_through<G, C, A>(
 	engine: &mut TumblingEngine<G, C, A>,
@@ -69,8 +97,7 @@ where
 	if close_through(engine, store, operator_watermark, seal_span, budget, may_forget)? {
 		C::arm_forget_pass(store, ledger, fired.at(), seal_span)?;
 	}
-	let earliest = engine.earliest_seal(store)?;
-	C::rearm_seal(store, seal_span, None, earliest)
+	rearm_fired::<_, C>(engine, store, seal_span)
 }
 
 pub fn forget_pass<G, C, A>(
