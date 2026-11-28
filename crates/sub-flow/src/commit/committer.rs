@@ -50,7 +50,7 @@ pub type CommitterHandle = ActorHandle<CommitterMessage>;
 const COMMITTER_BATCH_SIZE: usize = 1024;
 
 pub(crate) type SliceCommitReply = Box<dyn FnOnce(Result<CommitVersion, ValueError>) + Send>;
-pub(crate) type TickCommitReply = Box<dyn FnOnce(Result<(), ValueError>) + Send>;
+pub(crate) type TickCommitReply = Box<dyn FnOnce(Result<CommitVersion, ValueError>) + Send>;
 
 pub enum CommitterMessage {
 	Slice {
@@ -161,7 +161,7 @@ impl CommitterActor {
 				for member in &members {
 					self.committer.flow_tracker.record_commit(*member, version);
 				}
-				(reply)(Ok(()));
+				(reply)(Ok(version));
 			}
 			Err(e) => (reply)(Err(e)),
 		}
@@ -822,7 +822,7 @@ mod commit_integration {
 		hook
 	}
 
-	fn send_tick(handle: &CommitterHandle, pending: Pending) -> Result<(), ValueError> {
+	fn send_tick(handle: &CommitterHandle, pending: Pending) -> Result<CommitVersion, ValueError> {
 		let (done, finished) = mpsc::channel();
 		let reply: TickCommitReply =
 			Box::new(move |result| done.send(result).expect("the test waits for the tick"));

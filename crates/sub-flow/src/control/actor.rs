@@ -1355,12 +1355,13 @@ impl FlowActor {
 			let ticked =
 				self.lookup_computer(state).tick(&mut state.flow_engine, self.flow_id, state.cursor);
 			match ticked {
-				Ok((pending, emitted)) => {
+				Ok((pending, emitted, holds)) => {
 					state.retry_count = 0;
 					if produced_output(&pending, emitted) {
-						self.dispatch_tick_commit(state, ctx, pending);
+						self.dispatch_tick_commit(state, ctx, pending, holds);
 					} else {
 						state.flow_engine.accept_source_watermarks(false);
+						self.publish_tick_holds(state.cursor, holds);
 						self.flow_tracker.record_tick(self.flow_id);
 					}
 				}
@@ -1388,7 +1389,27 @@ impl FlowActor {
 		ctx.schedule_once(interval, || FlowActorMessage::Sample);
 	}
 
-	fn dispatch_tick_commit(&self, state: &mut FlowActorState, ctx: &Context<FlowActorMessage>, pending: Pending) {
+	fn publish_tick_holds(&self, cursor: CommitVersion, holds: OutputWatermarkHolds) {
+		if holds.is_empty() {
+			return;
+		}
+		assert!(
+			cursor > CommitVersion(0),
+			"flow {} ticked with an output watermark to publish before its first step moved the cursor off zero",
+			self.flow_id.0
+		);
+		for hold in holds {
+			self.substrate.output_watermarks.publish(hold.object, hold.output_watermark, cursor);
+		}
+	}
+
+	fn dispatch_tick_commit(
+		&self,
+		state: &mut FlowActorState,
+		ctx: &Context<FlowActorMessage>,
+		pending: Pending,
+		holds: OutputWatermarkHolds,
+	) {
 		reifydb_assertions! {
 			for (key, _) in pending.iter_sorted() {
 				assert!(
@@ -1405,9 +1426,15 @@ impl FlowActor {
 		state.waits.begin_commit(CommitWait::Tick);
 		state.drain_after_commit = true;
 		let self_ref = ctx.self_ref().clone();
+		let output_watermarks = self.substrate.output_watermarks.clone();
 		let reply: TickCommitReply = Box::new(move |result| {
+			if let Ok(version) = result {
+				for hold in holds {
+					output_watermarks.publish(hold.object, hold.output_watermark, version);
+				}
+			}
 			let _ = self_ref.send(FlowActorMessage::TickCommitted {
-				result,
+				result: result.map(|_| ()),
 			});
 		});
 		if self.commit_target()
@@ -1494,7 +1521,7 @@ impl FlowActor {
 		let self_ref = ctx.self_ref().clone();
 		let reply: TickCommitReply = Box::new(move |result| {
 			let _ = self_ref.send(FlowActorMessage::ExpireCommitted {
-				result,
+				result: result.map(|_| ()),
 			});
 		});
 		if self.commit_target()
@@ -3048,6 +3075,53 @@ mod pull_protocol {
 			"a tick must fire the due ttl timer of a view sink, otherwise the expired row stays until \
 			 the next input row arrives"
 		);
+	}
+
+	#[test]
+	fn a_tick_that_evicts_the_owed_row_lifts_the_view_output_watermark() {
+		// A hold capped by the owed eviction must lift once the tick commits it, otherwise readers stall there.
+		let h = harness_with(
+			"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",
+			"CREATE DEFERRED VIEW app::v { id: int4, v: int4 } \
+			 WITH { row: { ttl: 1s } } \
+			 AS { FROM app::t map { id, v } }",
+		);
+		let substrate = h.substrate.clone();
+		let published = || {
+			substrate
+				.output_watermarks
+				.entries()
+				.into_iter()
+				.filter(|entry| matches!(entry.output, ObjectId::View(_)))
+				.map(|entry| entry.output_watermark.to_millis())
+				.max()
+		};
+		let v0 = h.engine.current_version().expect("current version");
+		h.control.store(CommitVersion(u64::MAX));
+		let actor = h.spawn_actor_with_substrate(v0, substrate.clone());
+
+		h.te.command(r#"INSERT app::t [{ id: 1, v: 10, ts: "1970-01-01T00:01:00Z" }]"#);
+		let target = h.engine.current_version().expect("current version");
+		h.await_readable_through(target);
+		h.wake(&actor);
+		assert_eq!(h.await_view_rows(1, seconds(10)), 1, "precondition: the row must land in the view");
+		assert_eq!(h.await_position(target, seconds(5)), Some(target), "precondition: the wake must settle");
+
+		h.advance_source_watermarks(&substrate, DateTime::from_millis(120_000));
+		assert!(
+			published().is_none_or(|at| at < 120_000),
+			"precondition: nothing may publish the full watermark before the tick evicts the owed row"
+		);
+		assert!(actor.actor_ref().send(FlowActorMessage::Tick).is_ok(), "send tick");
+
+		assert_eq!(
+			h.poll_until(seconds(10), || (published() == Some(120_000)).then_some(())),
+			Some(()),
+			"the tick evicted the owed row, so the view must be published complete through the watermark; \
+			 last published {:?}",
+			published()
+		);
+		assert_eq!(h.view_rows(), 0, "the eviction must be committed by the time the hold is lifted");
 	}
 
 	fn capacity_ring_harness() -> Harness {

@@ -87,6 +87,10 @@ impl TimerRegistry {
 		}
 	}
 
+	pub fn earliest(&self, flow: FlowId, operator: OperatorId) -> Option<DateTime> {
+		self.flows.get(&flow).and_then(|operators| operators.get(&operator)).copied()
+	}
+
 	pub fn rebuild(&mut self, flow: FlowId, armed: Vec<TimerDue>) {
 		self.flows.remove(&flow);
 		self.fold(flow, armed);

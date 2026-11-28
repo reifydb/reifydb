@@ -14,7 +14,11 @@ use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 use crate::{
 	engine::FlowEngineInner,
-	operator::{BoxedHostOperator, state::seal::rule::output_watermark},
+	operator::{
+		BoxedHostOperator,
+		state::seal::rule::{SEAL_GATE_STEP, output_watermark},
+	},
+	timer::registry::TimerRegistry,
 	transaction::{FlowTransaction, source_watermark::SourceWatermarks},
 	window::coord::ByDateTime,
 };
@@ -53,7 +57,17 @@ impl FlowEngineInner {
 			.filter(|(registered, _)| *registered == flow_id)
 			.map(|(_, operator)| *operator)
 			.collect();
-		let output_watermarks = output_watermarks(txn, flow, &self.operators, topo, &lookups)?;
+		let sources = self.flow_watermark_sources(flow);
+		let flow_watermark = if sources.is_empty() {
+			None
+		} else {
+			Some(SourceWatermarks::flow_watermark(&sources, txn)?)
+		};
+		let owed = OwedTimers {
+			timers: &self.timers,
+			flow_watermark,
+		};
+		let output_watermarks = output_watermarks(txn, flow, &self.operators, topo, &lookups, &owed)?;
 
 		let mut held: OutputWatermarkHolds = Vec::with_capacity(sinks.len());
 		for (object, operator_id) in sinks.iter().copied() {
@@ -72,12 +86,29 @@ impl FlowEngineInner {
 	}
 }
 
+struct OwedTimers<'a> {
+	timers: &'a TimerRegistry,
+	flow_watermark: Option<DateTime>,
+}
+
+impl OwedTimers<'_> {
+	fn cap(&self, flow: FlowId, operator: OperatorId, input: DateTime) -> DateTime {
+		match (self.flow_watermark, self.timers.earliest(flow, operator)) {
+			(Some(flow_watermark), Some(due)) if due <= flow_watermark => {
+				input.min(due.checked_sub(SEAL_GATE_STEP).unwrap_or(due))
+			}
+			_ => input,
+		}
+	}
+}
+
 fn output_watermarks<T: FlowTransaction>(
 	txn: &mut T,
 	flow: &FlowDag,
 	operators: &BTreeMap<(FlowId, OperatorId), BoxedHostOperator>,
 	topo: &[OperatorId],
 	lookups: &[OperatorId],
+	owed: &OwedTimers,
 ) -> Result<BTreeMap<OperatorId, DateTime>, ValueError> {
 	let mut computed: BTreeMap<OperatorId, DateTime> = BTreeMap::new();
 
@@ -107,6 +138,7 @@ fn output_watermarks<T: FlowTransaction>(
 		let Some(input) = input else {
 			continue;
 		};
+		let input = owed.cap(flow.id, *operator_id, input);
 
 		let output_watermark = operators
 			.get(&(flow.id, *operator_id))
@@ -383,6 +415,17 @@ mod tests {
 			self
 		}
 
+		fn armed(mut self, id: u64, due: i64) -> Self {
+			self.inner.timers.fold(
+				FLOW,
+				vec![crate::timer::TimerDue {
+					operator_id: OperatorId(id),
+					due: at_millis(due),
+				}],
+			);
+			self
+		}
+
 		fn registered_sink(mut self, id: u64, flow: FlowId) -> Self {
 			self.inner.add_sink(flow, OperatorId(id), ObjectId::View(ViewId(id)));
 			self
@@ -615,6 +658,54 @@ mod tests {
 			.holds(vec![advance(1, 3_000)]);
 
 		assert_eq!(held, vec![hold(3, -2_000)]);
+	}
+
+	#[test]
+	fn a_due_unfired_seal_timer_caps_the_hold_at_the_row_it_still_owes() {
+		// A hold past an unfired seal timer lets a reader seal first, so the owed row is dropped as late.
+		let held = Harness::new()
+			.node(source(1))
+			.node(stage(2))
+			.node(sink(3))
+			.edge(1, 2)
+			.edge(2, 3)
+			.sealing(2, seconds(1))
+			.armed(2, 11_001)
+			.registered_sink(3, FLOW)
+			.holds(vec![advance(1, 40_000)]);
+
+		assert_eq!(held, vec![hold(3, 10_000)]);
+	}
+
+	#[test]
+	fn a_due_unfired_sink_timer_caps_the_hold_below_its_due_instant() {
+		// An eviction still owed is output too, so the hold must stay below the instant it is due at.
+		let held = Harness::new()
+			.node(source(1))
+			.node(sink(2))
+			.edge(1, 2)
+			.armed(2, 10_000)
+			.registered_sink(2, FLOW)
+			.holds(vec![advance(1, 40_000)]);
+
+		assert_eq!(held, vec![hold(2, 9_999)]);
+	}
+
+	#[test]
+	fn a_timer_the_watermark_has_not_reached_never_caps_the_hold() {
+		// A cap from a timer that is not due could never lift, since no tick fires it, and would pin readers.
+		let held = Harness::new()
+			.node(source(1))
+			.node(stage(2))
+			.node(sink(3))
+			.edge(1, 2)
+			.edge(2, 3)
+			.sealing(2, seconds(1))
+			.armed(2, 40_001)
+			.registered_sink(3, FLOW)
+			.holds(vec![advance(1, 40_000)]);
+
+		assert_eq!(held, vec![hold(3, 39_000)]);
 	}
 
 	#[test]

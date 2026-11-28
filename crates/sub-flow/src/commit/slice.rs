@@ -464,7 +464,7 @@ impl SliceComputer {
 		flow_engine: &mut FlowEngineInner,
 		flow_id: FlowId,
 		cursor: CommitVersion,
-	) -> Result<(Pending, bool), ValueError> {
+	) -> Result<(Pending, bool, OutputWatermarkHolds), ValueError> {
 		let (state_version, lease) = self.engine.acquire_current_snapshot_lease()?;
 		let query = self
 			.engine
@@ -500,9 +500,10 @@ impl SliceComputer {
 			flow_engine.process_tick(&mut txn, *member, cursor)?;
 		}
 
+		let holds = self.unit_holds(flow_engine, &mut txn, flow_id)?;
 		flow_engine.stage_source_watermarks(&txn);
 		let emitted = txn.emitted;
-		Ok((txn.take_pending(), emitted))
+		Ok((txn.take_pending(), emitted, holds))
 	}
 }
 
@@ -2068,6 +2069,157 @@ mod integration {
 		.expect("empty pull")
 	}
 
+	const OWED_SEAL_SPAN_MS: i64 = 1_000;
+	const OWED_ROW_MS: i64 = 10_000;
+
+	type OwedSeal = (TestEngine, SliceComputer, FlowEngineInner, FlowId, Arc<std::sync::atomic::AtomicUsize>);
+
+	fn owed_seal_after_skip() -> (OwedSeal, OutputWatermarkHolds) {
+		// The watermark must pass the armed seal timer through an empty pull, otherwise nothing is owed.
+		use std::sync::atomic::{AtomicUsize, Ordering};
+
+		use reifydb_codec::key::encoded::EncodedKey;
+		use reifydb_core::{
+			common::ChangeVersion,
+			interface::{change::Change, flow::OperatorCapability},
+			state::timer::TimerKind,
+			value::batch::empty_batch,
+		};
+		use reifydb_flow_async::{
+			operator::{HostOperator, TimedOutput, host::HostContext},
+			timer::Timer,
+		};
+		use reifydb_value::error::ValueError;
+
+		struct SealsLater {
+			fired: Arc<AtomicUsize>,
+		}
+
+		impl HostOperator for SealsLater {
+			fn id(&self) -> OperatorId {
+				OperatorId(1)
+			}
+
+			fn capabilities(&self) -> &[OperatorCapability] {
+				OperatorCapability::STANDARD
+			}
+
+			fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+				host.arm_timer(
+					at_millis(OWED_ROW_MS + OWED_SEAL_SPAN_MS + 1),
+					TimerKind::Seal,
+					&EncodedKey::new([1u8]),
+				)?;
+				Ok(Change::from_flow(
+					OperatorId(1),
+					change.version,
+					Vec::<Diff>::new(),
+					change.changed_at,
+				))
+			}
+
+			fn on_timer(
+				&mut self,
+				_host: &mut dyn HostContext,
+				_timer: Timer,
+			) -> Result<Option<TimedOutput>, ValueError> {
+				self.fired.fetch_add(1, Ordering::SeqCst);
+				Ok(None)
+			}
+
+			fn seal_span(&self) -> Option<Duration> {
+				Some(Duration::from_milliseconds_const(OWED_SEAL_SPAN_MS))
+			}
+		}
+
+		let te = TestEngine::builder().with_commit_queue().build();
+		let engine = te.inner().clone();
+		let (flow, mut flow_engine) = producer_fed_flow(&engine);
+		let fired = Arc::new(AtomicUsize::new(0));
+		flow_engine.insert_operator(
+			flow,
+			OperatorId(1),
+			Box::new(SealsLater {
+				fired: Arc::clone(&fired),
+			}),
+		);
+
+		let mut arming = seeding_txn(&engine, &flow_engine, CommitVersion(5));
+		let input = Change::from_object(
+			PRODUCER,
+			ChangeVersion::from(CommitVersion(5)),
+			vec![Diff::insert(empty_batch())],
+			at_millis(0),
+		);
+		flow_engine.process(&mut arming, vec![input], flow).unwrap();
+		persist(&engine.operator_state(), &arming.take_pending());
+
+		let computer = SliceComputer::new(engine.clone());
+		let config = SliceConfig {
+			checkpoint_lag: 10_000,
+		};
+		let mut hold_cache = None;
+		flow_engine.substrate().output_watermarks.publish(PRODUCER, at_millis(40_000), CommitVersion(6));
+		let step = empty_pull(
+			&computer,
+			&mut flow_engine,
+			flow,
+			CommitVersion(6),
+			CommitVersion(7),
+			&config,
+			&mut hold_cache,
+		);
+		let holds = match step {
+			SliceStep::Skip {
+				holds,
+				..
+			} => holds,
+			SliceStep::Commit {
+				holds,
+				..
+			} => holds,
+		};
+		((te, computer, flow_engine, flow, fired), holds)
+	}
+
+	#[test]
+	fn a_skip_step_never_publishes_a_hold_past_a_row_it_still_owes() {
+		// A hold past an unfired seal timer lets the reader seal first, so the owed row is dropped as late.
+		use std::sync::atomic::Ordering;
+
+		let ((_te, _computer, _flow_engine, _flow, fired), holds) = owed_seal_after_skip();
+		assert_eq!(holds.len(), 1, "precondition: the flow has one sink, so the step must hold one watermark");
+
+		let owed = fired.load(Ordering::SeqCst) == 0;
+		assert!(
+			!owed || holds[0].output_watermark <= at_millis(OWED_ROW_MS),
+			"the step published complete through {} ms while the seal timer of the row at {OWED_ROW_MS} ms \
+			 has not fired, so a reader may seal past a row this flow still owes",
+			holds[0].output_watermark.to_millis()
+		);
+	}
+
+	#[test]
+	fn a_tick_that_fires_the_owed_seal_timer_hands_back_the_lifted_hold() {
+		// A cap that the firing tick does not lift pins every reader of an idle flow at the owed row.
+		use std::sync::atomic::Ordering;
+
+		let ((_te, computer, mut flow_engine, flow, fired), _) = owed_seal_after_skip();
+		flow_engine.accept_source_watermarks(false);
+
+		let (_, _, lifted) = computer.tick(&mut flow_engine, flow, CommitVersion(7)).unwrap();
+
+		assert_eq!(fired.load(Ordering::SeqCst), 1, "precondition: the tick must fire the owed seal timer");
+		assert_eq!(
+			lifted,
+			vec![OutputWatermarkHold {
+				object: ObjectId::View(ViewId(3)),
+				output_watermark: at_millis(40_000 - OWED_SEAL_SPAN_MS),
+			}],
+			"once the owed timer fired, the tick must hand back the full hold, otherwise it stays capped"
+		);
+	}
+
 	#[test]
 	fn a_tick_fires_the_timer_a_skip_step_left_due() {
 		// A skip step fires no timer, so the next tick must, otherwise an idle flow never fires it.
@@ -2169,9 +2321,10 @@ mod integration {
 				holds,
 				vec![OutputWatermarkHold {
 					object: ObjectId::View(ViewId(3)),
-					output_watermark: at_millis(40_000)
+					output_watermark: at_millis(9_999)
 				}],
-				"precondition: the skip step must fold the producer watermark past the timer's due time"
+				"precondition: the skip step must fold the producer watermark past the timer's due time, and \
+				 hold its output below that still unfired timer"
 			),
 			SliceStep::Commit {
 				..
