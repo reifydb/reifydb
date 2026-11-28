@@ -156,6 +156,12 @@ struct Split {
 }
 
 #[derive(Clone, Copy)]
+enum Strike {
+	Tick,
+	Step,
+}
+
+#[derive(Clone, Copy)]
 enum DrainBound {
 	Safe(CommitVersion),
 	Capped(CommitVersion),
@@ -307,6 +313,7 @@ pub struct FlowActorState {
 	awaiting_load: bool,
 	poisoned: bool,
 	retry_count: u32,
+	step_retry_count: u32,
 	pending_holds: OutputWatermarkHolds,
 	drain_after_commit: bool,
 	last_checkpoint_at: DateTime,
@@ -533,7 +540,13 @@ impl FlowActor {
 		self.members.iter().any(|(member, _)| self.engine.catalog().cache().find_flow(member.id).is_none())
 	}
 
-	fn retry_or_poison(&self, state: &mut FlowActorState, ctx: &Context<FlowActorMessage>, reason: String) {
+	fn retry_or_poison(
+		&self,
+		state: &mut FlowActorState,
+		ctx: &Context<FlowActorMessage>,
+		strike: Strike,
+		reason: String,
+	) {
 		match self.rebuild_flow_engine(state, &reason) {
 			Ok(true) => {}
 			Ok(false) => return,
@@ -546,12 +559,20 @@ impl FlowActor {
 				return;
 			}
 		}
-		if state.retry_count >= self.retry_limit {
+		let strikes = match strike {
+			Strike::Tick => state.retry_count,
+			Strike::Step => state.step_retry_count,
+		};
+		if strikes >= self.retry_limit {
 			self.poison(state, ctx, reason);
 			return;
 		}
-		state.retry_count += 1;
-		let backoff = match self.retry_backoff.try_mul(1i64 << state.retry_count.min(16)) {
+		let attempt = strikes + 1;
+		match strike {
+			Strike::Tick => state.retry_count = attempt,
+			Strike::Step => state.step_retry_count = attempt,
+		}
+		let backoff = match self.retry_backoff.try_mul(1i64 << attempt.min(16)) {
 			Ok(backoff) => backoff,
 			Err(e) => {
 				self.poison(state, ctx, format!("retry backoff overflowed: {e} (original: {reason})"));
@@ -560,7 +581,7 @@ impl FlowActor {
 		};
 		warn!(
 			flow_id = self.flow_id.0,
-			attempt = state.retry_count,
+			attempt,
 			reason = %reason,
 			"flow error, rebuilt operators and retrying after backoff"
 		);
@@ -617,7 +638,7 @@ impl FlowActor {
 		match self.computer.resolved_holds(&mut state.flow_engine, self.flow_id, advance_to) {
 			Ok((_, pending)) => slice.combined = pending,
 			Err(e) => {
-				self.retry_or_poison(state, ctx, format!("flow checkpoint failed: {e}"));
+				self.retry_or_poison(state, ctx, Strike::Step, format!("flow checkpoint failed: {e}"));
 				return;
 			}
 		}
@@ -716,7 +737,12 @@ impl FlowActor {
 		state.flow_engine.remove_flow(self.flow_id);
 		let mut flow_engine = self.build_flow_engine();
 		if let Err(e) = self.register_flow(&mut flow_engine) {
-			self.retry_or_poison(state, ctx, format!("flow engine reset before backfill failed: {e}"));
+			self.retry_or_poison(
+				state,
+				ctx,
+				Strike::Step,
+				format!("flow engine reset before backfill failed: {e}"),
+			);
 			return;
 		}
 		state.flow_engine = flow_engine;
@@ -739,7 +765,7 @@ impl FlowActor {
 		match computed {
 			Ok((slice, holds)) => self.dispatch_commit(state, ctx, slice, version, lsn, true, holds),
 			Err(e) => {
-				self.retry_or_poison(state, ctx, format!("flow backfill failed: {e}"));
+				self.retry_or_poison(state, ctx, Strike::Step, format!("flow backfill failed: {e}"));
 			}
 		}
 	}
@@ -1027,7 +1053,7 @@ impl FlowActor {
 				more,
 				holds,
 			}) => {
-				state.retry_count = 0;
+				state.step_retry_count = 0;
 				state.flow_engine.accept_source_watermarks(false);
 				if let Some(reads) = reads {
 					self.advance_view_cursors(state, reads, advance_to);
@@ -1061,7 +1087,7 @@ impl FlowActor {
 				self.dispatch_commit(state, ctx, slice, advance_to, lsn, more, holds);
 			}
 			Err(e) => {
-				self.retry_or_poison(state, ctx, format!("flow step failed: {e}"));
+				self.retry_or_poison(state, ctx, Strike::Step, format!("flow step failed: {e}"));
 			}
 		}
 	}
@@ -1123,7 +1149,12 @@ impl FlowActor {
 				state.drain_after_commit = true;
 			}
 			Err(e) => {
-				self.retry_or_poison(state, ctx, format!("flow catch-up load failed: {e}"));
+				self.retry_or_poison(
+					state,
+					ctx,
+					Strike::Step,
+					format!("flow catch-up load failed: {e}"),
+				);
 			}
 		}
 	}
@@ -1216,7 +1247,7 @@ impl FlowActor {
 		}
 		match result {
 			Ok(()) => {
-				state.retry_count = 0;
+				state.step_retry_count = 0;
 				state.flow_engine.accept_source_watermarks(true);
 				state.backfilling = false;
 				*self.create_snapshot.lock() = None;
@@ -1290,7 +1321,7 @@ impl FlowActor {
 					let _ = ctx.self_ref().send(FlowActorMessage::Drain);
 					return;
 				}
-				self.retry_or_poison(state, ctx, format!("slice commit failed: {e}"));
+				self.retry_or_poison(state, ctx, Strike::Step, format!("slice commit failed: {e}"));
 			}
 		}
 	}
@@ -1312,7 +1343,7 @@ impl FlowActor {
 				self.resume_after_commit(state, ctx, false);
 			}
 			Err(e) => {
-				self.retry_or_poison(state, ctx, format!("tick commit failed: {e}"));
+				self.retry_or_poison(state, ctx, Strike::Tick, format!("tick commit failed: {e}"));
 			}
 		}
 	}
@@ -1366,7 +1397,12 @@ impl FlowActor {
 					}
 				}
 				Err(e) => {
-					self.retry_or_poison(state, ctx, format!("flow tick failed: {e}"));
+					self.retry_or_poison(
+						state,
+						ctx,
+						Strike::Tick,
+						format!("flow tick failed: {e}"),
+					);
 					retrying = true;
 				}
 			}
@@ -1557,7 +1593,7 @@ impl FlowActor {
 					let _ = ctx.self_ref().send(FlowActorMessage::Drain);
 				}
 			}
-			Err(e) => self.retry_or_poison(state, ctx, format!("expire commit failed: {e}")),
+			Err(e) => self.retry_or_poison(state, ctx, Strike::Step, format!("expire commit failed: {e}")),
 		}
 	}
 
@@ -1683,6 +1719,7 @@ impl Actor for FlowActor {
 			awaiting_load: false,
 			poisoned,
 			retry_count: 0,
+			step_retry_count: 0,
 			pending_holds: OutputWatermarkHolds::new(),
 			drain_after_commit: false,
 			last_checkpoint_at: self.clock.now(),
@@ -4770,6 +4807,93 @@ mod tick_failures {
 	}
 
 	#[test]
+	fn a_clean_tick_never_buys_a_flow_with_failing_slice_commits_more_retries() {
+		// A clean tick proves nothing about a failing slice commit, so it must not keep that flow from poison.
+		let (_te, _health, actor) = quiet_actor();
+		let mut harness = TestHarness::new(actor);
+		let fail_slice_commit = |harness: &mut TestHarness<FlowActor>| {
+			harness.state_mut().committing = true;
+			harness.send(FlowActorMessage::SliceCommitted {
+				advance_to: CommitVersion(7),
+				more: false,
+				result: Err(internal_error!("commit rejected")),
+				committed: None,
+			});
+			assert_eq!(harness.process_one(), Some(Directive::Continue), "the reply must be handled");
+		};
+
+		for attempt in 1..=RETRY_LIMIT {
+			fail_slice_commit(&mut harness);
+			assert_eq!(
+				harness.state().step_retry_count,
+				attempt,
+				"precondition: each failed commit is a strike"
+			);
+		}
+		assert!(!harness.state().poisoned, "precondition: the flow is at the limit, not past it");
+
+		tick(&mut harness);
+		fail_slice_commit(&mut harness);
+
+		assert!(
+			harness.state().poisoned,
+			"the slice commit failed {} times in a row with only a clean tick between, so the flow must be \
+			 poisoned; it holds {} strikes and will retry forever while ticks keep landing",
+			RETRY_LIMIT + 1,
+			harness.state().step_retry_count
+		);
+	}
+
+	#[test]
+	fn a_landed_slice_commit_never_buys_a_flow_with_failing_ticks_more_retries() {
+		// A landed slice commit proves nothing about a failing tick, so it must not keep that flow from poison.
+		let (_te, _health, actor) = ticking_actor();
+		let mut harness = TestHarness::new(actor);
+
+		for attempt in 1..=RETRY_LIMIT {
+			tick(&mut harness);
+			assert_eq!(harness.state().retry_count, attempt, "precondition: each failed tick is a strike");
+		}
+		assert!(!harness.state().poisoned, "precondition: the flow is at the limit, not past it");
+
+		harness.state_mut().committing = true;
+		harness.send(FlowActorMessage::SliceCommitted {
+			advance_to: CommitVersion(7),
+			more: false,
+			result: Ok(()),
+			committed: Some(CommitVersion(8)),
+		});
+		assert_eq!(harness.process_one(), Some(Directive::Continue), "the reply must be handled");
+		tick(&mut harness);
+
+		assert!(
+			harness.state().poisoned,
+			"the tick failed {} times in a row with only a landed slice commit between, so the flow must be \
+			 poisoned; it holds {} strikes and will retry forever while commits keep landing",
+			RETRY_LIMIT + 1,
+			harness.state().retry_count
+		);
+	}
+
+	#[test]
+	fn a_clean_tick_clears_tick_strikes_and_leaves_step_strikes_alone() {
+		// Evidence must clear only its own kind, otherwise one working path hides the other failing forever.
+		let (_te, _health, actor) = quiet_actor();
+		let mut harness = TestHarness::new(actor);
+		harness.state_mut().retry_count = RETRY_LIMIT;
+		harness.state_mut().step_retry_count = RETRY_LIMIT - 1;
+
+		tick(&mut harness);
+
+		assert_eq!(harness.state().retry_count, 0, "a clean tick is evidence the tick path recovered");
+		assert_eq!(
+			harness.state().step_retry_count,
+			RETRY_LIMIT - 1,
+			"a clean tick ran no step and landed no slice commit, so it is no evidence for the step path"
+		);
+	}
+
+	#[test]
 	fn a_tick_commit_is_stamped_one_past_the_cursor_it_ticked_from() {
 		let (sent, sources) = mpsc::channel();
 		let (_te, _health, actor) = actor_with(true, "silent", |engine| recorder(engine, sent));
@@ -5117,7 +5241,7 @@ mod tick_failures {
 		harness.state_mut().backfilling = true;
 		hand_off(&mut harness, vec![RowKey::encoded(sink, RowNumber(1))]);
 		assert!(harness.state().expired.is_some(), "precondition: the hand-off must park during backfill");
-		harness.state_mut().retry_count = RETRY_LIMIT;
+		harness.state_mut().step_retry_count = RETRY_LIMIT;
 
 		harness.send(FlowActorMessage::Loaded {
 			outcome: Err(internal_error!("load failed")),
@@ -5237,7 +5361,7 @@ mod tick_failures {
 		});
 		harness.process_one();
 
-		assert_eq!(harness.state().retry_count, 1, "a failed expire commit must count a strike");
+		assert_eq!(harness.state().step_retry_count, 1, "a failed expire commit must count a strike");
 		assert!(!harness.state().committing, "the latch must clear, otherwise the flow never drains again");
 	}
 
