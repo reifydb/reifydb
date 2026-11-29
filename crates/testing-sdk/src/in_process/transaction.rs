@@ -15,7 +15,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{dictionary::Dictionary, flow::OperatorId},
 		change::Change,
-		store::MultiVersionRow,
+		store::{MultiVersionRow, RangePage},
 	},
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, operator::state::GroupStateKey},
 };
@@ -169,7 +169,7 @@ impl FlowTransaction for TestFlowTransaction {
 		&mut self,
 		_range: TaggedKeyBoundRange,
 		_scope: RangeScope,
-		_batch_size: usize,
+		_page: RangePage,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
 		Box::new(iter::empty())
 	}

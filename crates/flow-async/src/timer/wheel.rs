@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{ops::Bound, slice::from_ref};
+use std::{num::NonZeroU64, ops::Bound, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
-	interface::catalog::flow::OperatorId,
+	interface::{
+		catalog::flow::OperatorId,
+		store::{RangePage, RowLimit, WalkStep},
+	},
 	key::{
 		any::TaggedKey,
 		operator::{
@@ -184,7 +187,8 @@ impl TimerWheel {
 				start,
 				end: Bound::Unbounded,
 			};
-			let batch = store.range_batch(wheel.for_operator(operator), 1)?;
+			let one = RangePage::new(WalkStep::new(NonZeroU64::MIN), RowLimit::new(NonZeroU64::MIN));
+			let batch = store.range_batch(wheel.for_operator(operator), one)?;
 			if let Some((key, _)) = batch.items.first() {
 				let unframed = || FlowAsyncError::StateKeyUnframed {
 					operator,

@@ -7,6 +7,7 @@ use std::{
 	cmp::{Ordering, Reverse},
 	collections::HashMap,
 	mem::{Discriminant, discriminant},
+	num::NonZeroU64,
 	ops::Bound,
 };
 
@@ -20,6 +21,7 @@ use reifydb_core::{
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
+		store::{RangePage, RowLimit, WalkStep},
 	},
 	key::{
 		bound::TaggedKeyBoundRange,
@@ -31,7 +33,7 @@ use reifydb_core::{
 			},
 		},
 	},
-	metrics::scan::{record_page, record_page_request},
+	metrics::scan::{record_page, record_page_request, record_rows_read},
 };
 use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions};
@@ -296,22 +298,24 @@ impl StandardOperatorStore {
 		Ok(self.persistent.get(operator, &[GroupStateKey::bound_unchecked(key.clone())])?.pop().flatten())
 	}
 
-	#[instrument(name = "store::operator::range_batch", level = "trace", skip(self, range), fields(operator = Empty, batch_size = batch_size))]
+	#[instrument(name = "store::operator::range_batch", level = "trace", skip(self, range), fields(operator = Empty, step = page.step().entries(), rows = page.rows().rows()))]
 	pub fn range_batch(
 		&self,
 		range: TaggedKeyBoundRange,
-		batch_size: u64,
+		page: RangePage,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		let (operator, range) =
 			inner_range(&range).expect("an operator store range must address operator state");
 		Span::current().record("operator", operator.0);
-		let limit = batch_size.max(1);
+		let limit = page.rows().rows();
 		let target = (limit as usize).saturating_add(1);
+		let walk = (page.step().entries() as usize).saturating_add(1);
 		let mut buffer_lower = range.start.clone();
 		record_page_request();
 		let snapshot =
 			self.resident.state_page_shadowed(operator, buffer_lower.as_ref(), range.end.as_ref(), target);
 		let mut buffered = snapshot.items;
+		record_rows_read(buffered_rows(&buffered) as u64);
 		let mut buffer_exhausted = buffered_rows(&buffered) < target;
 		if let Some((key, _)) = buffered.last() {
 			buffer_lower = Bound::Excluded(key.as_encoded().clone());
@@ -319,9 +323,9 @@ impl StandardOperatorStore {
 		let mut source = self.page_source(operator, &range, snapshot.dropped)?;
 		let mut items: Vec<(GroupStateKey, EncodedPodRow)> = Vec::new();
 		let mut buffer_index = 0usize;
-		let mut page: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();
+		let mut stored: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();
 		let mut page_index = 0usize;
-		let scan_budget = target.saturating_mul(SCAN_BUDGET_FACTOR);
+		let scan_budget = target.saturating_mul(SCAN_BUDGET_FACTOR).max(walk);
 		let mut consumed = 0usize;
 		let mut skipped = 0u64;
 		let mut spent = 0usize;
@@ -330,7 +334,7 @@ impl StandardOperatorStore {
 
 		while items.len() < target {
 			let scanning = buffer_index < buffered.len()
-				|| !buffer_exhausted || page_index < page.len()
+				|| !buffer_exhausted || page_index < stored.len()
 				|| !source.is_exhausted();
 			if consumed >= scan_budget
 				&& scanning && !items.is_empty()
@@ -347,6 +351,7 @@ impl StandardOperatorStore {
 					range.end.as_ref(),
 					target,
 				);
+				record_rows_read(buffered_rows(&next.items) as u64);
 				buffer_exhausted = buffered_rows(&next.items) < target;
 				if let Some((key, _)) = next.items.last() {
 					buffer_lower = Bound::Excluded(key.as_encoded().clone());
@@ -355,15 +360,15 @@ impl StandardOperatorStore {
 				buffer_index = 0;
 				continue;
 			}
-			if page_index == page.len() && !source.is_exhausted() {
+			if page_index == stored.len() && !source.is_exhausted() {
 				record_page_request();
-				page = source.next_page(target.saturating_add(spent).min(scan_budget) as u64)?;
+				stored = source.next_page(target.saturating_add(spent).min(scan_budget) as u64)?;
+				record_rows_read(stored.len() as u64);
 				page_index = 0;
-				spent = 0;
 				continue;
 			}
 
-			match (buffered.get(buffer_index), page.get(page_index)) {
+			match (buffered.get(buffer_index), stored.get(page_index)) {
 				(None, None) => break,
 				(Some((key, entry)), None) => {
 					buffer_index += 1;
@@ -593,7 +598,8 @@ impl StandardOperatorStore {
 		range: TaggedKeyBoundRange,
 		limit: Option<usize>,
 	) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, StoreOperatorError> {
-		Ok(self.range_batch(range, limit.unwrap_or(usize::MAX) as u64)?.items)
+		let rows = NonZeroU64::new(limit.unwrap_or(usize::MAX) as u64).unwrap_or(NonZeroU64::MIN);
+		Ok(self.range_batch(range, RangePage::new(WalkStep::new(rows), RowLimit::new(rows)))?.items)
 	}
 
 	#[instrument(name = "store::operator::state_range", level = "trace", skip(self), fields(operator = operator.0, limit = limit))]
@@ -703,10 +709,10 @@ impl OperatorStore {
 	pub fn range_batch(
 		&self,
 		range: TaggedKeyBoundRange,
-		batch_size: u64,
+		page: RangePage,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.range_batch(range, batch_size),
+			Self::Standard(store) => store.range_batch(range, page),
 		}
 	}
 

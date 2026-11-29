@@ -13,6 +13,7 @@ use reifydb_core::{
 		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
 		state::{GroupId, KeyspaceId, OperatorStateKey},
 	},
+	metrics::scan::RowsRead,
 };
 use reifydb_flow_async::transaction::{
 	DeferredParams, FlowTransaction,
@@ -356,6 +357,32 @@ fn an_operator_with_more_pending_removes_than_one_page_still_finds_the_true_mini
 		Some(at_millis(6_000)),
 		"five removes must be stepped over to reach the sixth join forget entry"
 	);
+}
+
+fn rows_read_by_a_join_forget_minimum(entries: u64) -> u64 {
+	// The entries must sit in the store, otherwise the minimum is answered from pending writes alone.
+	let engine = TestEngine::new();
+	let mut txn = deferred(&engine);
+	let armed: Vec<(GroupId, RowNumber, DateTime)> = (1..=entries)
+		.map(|row_number| (group(), RowNumber(row_number), at_millis(row_number as i64 * 1_000)))
+		.collect();
+	txn.join_forget_arm(NODE, LEFT, &armed).unwrap();
+	commit(&engine, &mut txn);
+
+	let before = RowsRead::sample();
+	let minimum = txn.join_forget_min(NODE).unwrap();
+	let read = before.since();
+	assert_eq!(minimum, Some(at_millis(1_000)), "the minimum must be the earliest armed entry");
+	read
+}
+
+#[test]
+fn a_join_forget_minimum_reads_no_more_rows_as_the_due_index_fills() {
+	// A minimum that reads a page of due entries makes every join batch pay for the whole index.
+	let small = rows_read_by_a_join_forget_minimum(64);
+	let large = rows_read_by_a_join_forget_minimum(4_096);
+
+	assert!(large <= small, "64 entries read {small} rows, 4,096 entries read {large}");
 }
 
 #[test]

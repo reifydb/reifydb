@@ -10,9 +10,12 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{
-		id::{IndexId, TableId},
-		object::ObjectId,
+	interface::{
+		catalog::{
+			id::{IndexId, TableId},
+			object::ObjectId,
+		},
+		store::RangePage,
 	},
 	key::{
 		any::TaggedKey,
@@ -279,7 +282,7 @@ fn test_scan_empty() {
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
 
-	let mut iter = txn.range(TaggedKeyBoundRange::all(), RangeScope::All, 1024);
+	let mut iter = txn.range(TaggedKeyBoundRange::all(), RangeScope::All, RangePage::uniform(1024));
 	assert!(iter.next().is_none());
 }
 
@@ -300,7 +303,7 @@ fn test_scan_only_pending() {
 	txn.set(vec![make_key("c")], vec![make_value("3")]).unwrap();
 
 	let items: Vec<_> = txn
-		.range(TaggedKeyBoundRange::all(), RangeScope::All, 1024)
+		.range(TaggedKeyBoundRange::all(), RangeScope::All, RangePage::uniform(1024))
 		.collect::<Result<Vec<_>, ValueError>>()
 		.unwrap();
 
@@ -327,7 +330,7 @@ fn test_scan_filters_removes() {
 	txn.set(vec![make_key("c")], vec![make_value("3")]).unwrap();
 
 	let items: Vec<_> = txn
-		.range(TaggedKeyBoundRange::all(), RangeScope::All, 1024)
+		.range(TaggedKeyBoundRange::all(), RangeScope::All, RangePage::uniform(1024))
 		.collect::<Result<Vec<_>, ValueError>>()
 		.unwrap();
 
@@ -352,7 +355,7 @@ fn test_range_empty() {
 		start: Included(key_bound("a")),
 		end: Included(key_bound("z")),
 	};
-	let mut iter = txn.range(range, RangeScope::All, 1024);
+	let mut iter = txn.range(range, RangeScope::All, RangePage::uniform(1024));
 	assert!(iter.next().is_none());
 }
 
@@ -377,7 +380,10 @@ fn test_range_only_pending() {
 		start: Included(key_bound("b")),
 		end: Excluded(key_bound("d")),
 	};
-	let items: Vec<_> = txn.range(range, RangeScope::All, 1024).collect::<Result<Vec<_>, ValueError>>().unwrap();
+	let items: Vec<_> = txn
+		.range(range, RangeScope::All, RangePage::uniform(1024))
+		.collect::<Result<Vec<_>, ValueError>>()
+		.unwrap();
 
 	assert_eq!(items.len(), 2);
 	assert_eq!(items[0].key, make_typed_key("b").into());
@@ -396,7 +402,7 @@ fn test_prefix_empty() {
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
 
-	let mut items = txn.range(prefix_range("test_"), RangeScope::All, 1024);
+	let mut items = txn.range(prefix_range("test_"), RangeScope::All, RangePage::uniform(1024));
 	assert!(items.next().is_none());
 }
 
@@ -417,7 +423,7 @@ fn test_prefix_only_pending() {
 	txn.set(vec![make_key("other_c")], vec![make_value("3")]).unwrap();
 
 	let items: Vec<_> = txn
-		.range(prefix_range("test_"), RangeScope::All, 1024)
+		.range(prefix_range("test_"), RangeScope::All, RangePage::uniform(1024))
 		.collect::<Result<Vec<_>, ValueError>>()
 		.unwrap();
 

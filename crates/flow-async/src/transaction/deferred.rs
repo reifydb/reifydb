@@ -17,7 +17,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{dictionary::Dictionary, flow::OperatorId, id::ViewId},
 		change::{Change, Diff},
-		store::MultiVersionRow,
+		store::{MultiVersionRow, RangePage},
 	},
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, operator::state::GroupStateKey},
 	return_internal_error,
@@ -254,21 +254,21 @@ pub(crate) fn deferred_storage_range<'a>(
 	version: CommitVersion,
 	range: TaggedKeyBoundRange,
 	scope: RangeScope,
-	batch_size: usize,
+	page: RangePage,
 ) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + 'a> {
 	let target = match range_read_from(&range) {
 		ReadFrom::OperatorState => {
 			return Box::new(OperatorStateRangeIter::new(
 				operators.expect(NO_OPERATOR_STORE).clone(),
 				range,
-				batch_size,
+				page,
 				version,
 			));
 		}
 		ReadFrom::StateQuery | ReadFrom::OwnedRow => state_query,
 		ReadFrom::Query => query,
 	};
-	Box::new(target.expect(NO_READ_TRANSACTION).range(ctx, range, scope, batch_size))
+	Box::new(target.expect(NO_READ_TRANSACTION).range(ctx, range, scope, page.step().entries() as usize))
 }
 
 pub(crate) fn deferred_fetch_state(
@@ -398,7 +398,7 @@ impl FlowTransaction for DeferredTransaction {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		batch_size: usize,
+		page: RangePage,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
 		#[cfg(test)]
 		{
@@ -412,7 +412,7 @@ impl FlowTransaction for DeferredTransaction {
 			self.version,
 			range,
 			scope,
-			batch_size,
+			page,
 		)
 	}
 
@@ -453,7 +453,7 @@ impl Range for DeferredTransaction {
 		range: TaggedKeyBoundRange,
 		batch_size: usize,
 	) -> Result<Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_>, ValueError> {
-		Ok(FlowTransaction::range(self, range, RangeScope::All, batch_size))
+		Ok(FlowTransaction::range(self, range, RangeScope::All, RangePage::uniform(batch_size as u64)))
 	}
 
 	fn range_rev_untracked(

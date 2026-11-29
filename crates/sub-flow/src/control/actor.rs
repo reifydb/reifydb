@@ -1871,6 +1871,7 @@ impl Actor for FlowActor {
 mod pull_protocol {
 	use std::{
 		collections::HashMap,
+		num::NonZeroU64,
 		sync::{Arc, mpsc},
 		thread::sleep,
 	};
@@ -1893,6 +1894,7 @@ mod pull_protocol {
 			},
 			change::{Change, ChangeOrigin, Diff},
 			commit::{CommitEntry, FlowWal},
+			store::{RangePage, RowLimit, WalkStep},
 		},
 		key::{
 			any::TaggedKey,
@@ -3512,7 +3514,13 @@ mod pull_protocol {
 					.operators
 					.as_ref()
 					.expect("the harness substrate carries an operator store")
-					.range_batch(OperatorStateKey::node_range(operator), u64::MAX)
+					.range_batch(
+						OperatorStateKey::node_range(operator),
+						RangePage::new(
+							WalkStep::new(NonZeroU64::MAX),
+							RowLimit::new(NonZeroU64::MAX),
+						),
+					)
 					.unwrap()
 					.items
 					.into_iter()

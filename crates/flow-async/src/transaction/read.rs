@@ -8,7 +8,10 @@ use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::CommitVersion,
-	interface::{catalog::flow::OperatorId, store::MultiVersionRow},
+	interface::{
+		catalog::flow::OperatorId,
+		store::{MultiVersionRow, RangePage},
+	},
 	key::{
 		any::TaggedKey,
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
@@ -148,7 +151,7 @@ pub(crate) struct OperatorStateRangeIter {
 	operator: OperatorId,
 	range: TaggedKeyBoundRange,
 	cursor: Option<EncodedKey>,
-	batch_size: u64,
+	page: RangePage,
 	buffered: IntoIter<(EncodedKey, EncodedBytes)>,
 	exhausted: bool,
 	version: CommitVersion,
@@ -158,7 +161,7 @@ impl OperatorStateRangeIter {
 	pub(crate) fn new(
 		store: OperatorStore,
 		range: TaggedKeyBoundRange,
-		batch_size: usize,
+		page: RangePage,
 		version: CommitVersion,
 	) -> Self {
 		let (operator, _) = inner_range(&range).expect("an operator-state range must carry an operator id");
@@ -167,7 +170,7 @@ impl OperatorStateRangeIter {
 			operator,
 			range,
 			cursor: None,
-			batch_size: batch_size.max(1) as u64,
+			page,
 			buffered: Vec::new().into_iter(),
 			exhausted: false,
 			version,
@@ -201,7 +204,7 @@ impl Iterator for OperatorStateRangeIter {
 			if let Some(cursor) = self.cursor.take() {
 				self.range.start = Bound::Excluded(TaggedKeyBound::Key(self.state_key(&cursor).into()));
 			}
-			let batch = match self.store.range_batch(self.range.clone(), self.batch_size) {
+			let batch = match self.store.range_batch(self.range.clone(), self.page) {
 				Ok(batch) => batch,
 				Err(e) => {
 					self.exhausted = true;

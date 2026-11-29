@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::num::NonZeroU64;
+
 use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::bytes::EncodedBytes,
@@ -307,6 +309,62 @@ impl<K> MultiVersionBatch<K> {
 
 	pub fn is_empty(&self) -> bool {
 		self.items.is_empty()
+	}
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WalkStep(NonZeroU64);
+
+impl WalkStep {
+	pub const fn new(entries: NonZeroU64) -> Self {
+		Self(entries)
+	}
+
+	pub const fn entries(self) -> u64 {
+		self.0.get()
+	}
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RowLimit(NonZeroU64);
+
+impl RowLimit {
+	pub const fn new(rows: NonZeroU64) -> Self {
+		Self(rows)
+	}
+
+	pub const fn rows(self) -> u64 {
+		self.0.get()
+	}
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct RangePage {
+	step: WalkStep,
+	rows: RowLimit,
+}
+
+impl RangePage {
+	pub const fn new(step: WalkStep, rows: RowLimit) -> Self {
+		Self {
+			step,
+			rows,
+		}
+	}
+
+	pub const fn uniform(size: u64) -> Self {
+		match NonZeroU64::new(size) {
+			Some(size) => Self::new(WalkStep::new(size), RowLimit::new(size)),
+			None => panic!("a range page must hold at least one row"),
+		}
+	}
+
+	pub const fn step(self) -> WalkStep {
+		self.step
+	}
+
+	pub const fn rows(self) -> RowLimit {
+		self.rows
 	}
 }
 

@@ -14,7 +14,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{dictionary::Dictionary, flow::OperatorId},
 		change::Change,
-		store::MultiVersionRow,
+		store::{MultiVersionRow, RangePage},
 	},
 	key::{
 		any::TaggedKey,
@@ -176,7 +176,7 @@ fn ephemeral_storage_range<'a>(
 	version: CommitVersion,
 	range: TaggedKeyBoundRange,
 	scope: RangeScope,
-	batch_size: usize,
+	page: RangePage,
 ) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + 'a> {
 	if is_state_range(&range) {
 		let mut items = state_items(state, &range, version);
@@ -186,7 +186,7 @@ fn ephemeral_storage_range<'a>(
 		});
 		return Box::new(items.into_iter());
 	}
-	Box::new(query.range(ctx, range, scope, batch_size))
+	Box::new(query.range(ctx, range, scope, page.step().entries() as usize))
 }
 
 fn ephemeral_fetch_state(
@@ -357,9 +357,9 @@ impl FlowTransaction for EphemeralTransaction {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		batch_size: usize,
+		page: RangePage,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		ephemeral_storage_range(&self.ctx, &self.state, &self.query, self.version, range, scope, batch_size)
+		ephemeral_storage_range(&self.ctx, &self.state, &self.query, self.version, range, scope, page)
 	}
 
 	fn fetch_state(

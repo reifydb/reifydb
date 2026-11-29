@@ -26,6 +26,7 @@ use reifydb_core::{
 		},
 		change::{Change, Diff},
 		operator::FlowCheckpoint,
+		store::RangePage,
 	},
 	internal_err,
 	key::{
@@ -381,7 +382,7 @@ fn clear_views(
 			RingBufferMetadataKey::full_scan_for_storage(storage),
 		];
 		for range in ranges {
-			for row in txn.range(range, RangeScope::All, batch_size.get() as usize) {
+			for row in txn.range(range, RangeScope::All, RangePage::uniform(batch_size.get())) {
 				keys.push(row?.key.encode());
 			}
 		}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Ordering, collections::BTreeMap, ops::Bound};
+use std::{cmp::Ordering, collections::BTreeMap, num::NonZeroU64, ops::Bound};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
@@ -16,7 +16,7 @@ use reifydb_core::{
 	delta::RemoveVisibility,
 	interface::{
 		catalog::flow::OperatorId,
-		store::{MultiVersionBatch, MultiVersionRow},
+		store::{MultiVersionBatch, MultiVersionRow, RangePage, RowLimit, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
@@ -201,11 +201,14 @@ pub trait StateExtension: FlowTransaction {
 	) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
 		let before = ScanCounters::sample();
 		let operator_range = query.range.for_operator(id);
-		let batch_size = match query.page {
-			Some(page) => page.clamp(1, MAX_STATE_PAGE),
-			None => query.limit.map_or(MAX_STATE_PAGE, |limit| limit.saturating_add(1).min(MAX_STATE_PAGE)),
-		};
-		let iter = self.range(operator_range, RangeScope::All, batch_size);
+		let wanted = query.limit.map(|limit| limit.saturating_add(1));
+		let step = query.page.or(wanted).unwrap_or(MAX_STATE_PAGE).clamp(1, MAX_STATE_PAGE);
+		let rows = wanted.map_or(step, |wanted| wanted.min(step));
+		let page = RangePage::new(
+			WalkStep::new(NonZeroU64::new(step as u64).expect("a walk step is clamped to at least one")),
+			RowLimit::new(NonZeroU64::new(rows as u64).expect("a row limit is at least one")),
+		);
+		let iter = self.range(operator_range, RangeScope::All, page);
 		let mut items = Vec::new();
 		let mut has_more = false;
 		for result in iter {

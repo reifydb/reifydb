@@ -20,7 +20,7 @@ use reifydb_core::{
 		catalog::{flow::OperatorId, id::ViewId},
 		change::Change,
 		commit::CommitEntry,
-		store::MultiVersionRow,
+		store::{MultiVersionRow, RangePage},
 	},
 	key::{
 		any::TaggedKey,
@@ -242,7 +242,7 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		batch_size: usize,
+		page: RangePage,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_>;
 
 	fn fetch_state(
@@ -283,14 +283,14 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		batch_size: usize,
+		page: RangePage,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
 		let encoded = range.encode();
 		let mut merged = BTreeMap::new();
 		self.pending().collect_range((encoded.start.as_ref(), encoded.end.as_ref()), &mut merged);
 		let pending_vec: Vec<(EncodedKey, PendingWrite)> = merged.into_iter().collect();
 		let version = self.version();
-		let storage_iter = self.storage_range(range, scope, batch_size);
+		let storage_iter = self.storage_range(range, scope, page);
 		Box::new(flow_merge_pending_iterator(pending_vec, storage_iter, version, false))
 	}
 

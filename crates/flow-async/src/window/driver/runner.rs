@@ -416,6 +416,7 @@ mod timer_tests {
 		interface::catalog::flow::OperatorId, key::operator::state::GroupId, metrics::scan::PageRequests,
 		state::timer::TimerKind,
 	};
+	use reifydb_store_operator::actor::resident_flush::flush_now;
 	use reifydb_test_harness::engine::TestEngine;
 	use reifydb_value::{
 		error::ValueError,
@@ -616,6 +617,7 @@ mod timer_tests {
 		let mut seed = test_engine.flow_txn().deferred();
 		engine.reindex_windows(&mut TxnHostContext::new(&mut seed, OperatorId(1)), &entries).expect("reindex");
 		persist(&test_engine.inner().operator_state(), &seed.take_pending());
+		flush_now(test_engine.inner().operator_state().resident());
 
 		let mut txn = test_engine.flow_txn().deferred();
 		let mut host = TxnHostContext::new(&mut txn, OperatorId(1));

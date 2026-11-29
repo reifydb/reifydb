@@ -5,6 +5,7 @@ mod pin;
 
 use std::{
 	cmp::Reverse,
+	num::NonZeroU64,
 	slice::from_ref,
 	sync::{
 		Arc, OnceLock,
@@ -18,6 +19,7 @@ use reifydb_core::{
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
+		store::{RangePage, RowLimit, WalkStep},
 	},
 	key::{
 		bound::TaggedKeyBoundRange,
@@ -27,7 +29,7 @@ use reifydb_core::{
 		},
 		typed::direction::Desc,
 	},
-	metrics::scan::PageRequests,
+	metrics::scan::{PageRequests, RowsRead},
 	state::typed::typed_key,
 };
 use reifydb_filter::source::KeyFilterSource;
@@ -180,7 +182,13 @@ fn per_group_pages(store: &StandardOperatorStore, groups: &[GroupId]) -> Vec<(Gr
 	let mut out = Vec::new();
 	for group in encoded_order(groups) {
 		out.extend(store
-			.range_batch(group_range(OP, group), SWEEP_BUDGET)
+			.range_batch(
+				group_range(OP, group),
+				RangePage::new(
+					WalkStep::new(NonZeroU64::new(SWEEP_BUDGET).unwrap()),
+					RowLimit::new(NonZeroU64::new(SWEEP_BUDGET).unwrap()),
+				),
+			)
 			.unwrap()
 			.items
 			.into_iter()
@@ -507,7 +515,9 @@ fn tombstone_wall(store: &StandardOperatorStore, dead: u64) {
 
 fn probe(store: &StandardOperatorStore, batch_size: u64) -> (u64, usize) {
 	let before = PageRequests::sample();
-	let batch = store.range_batch(forget_range(), batch_size).unwrap();
+	let size = NonZeroU64::new(batch_size).unwrap();
+	let batch =
+		store.range_batch(forget_range(), RangePage::new(WalkStep::new(size), RowLimit::new(size))).unwrap();
 	(before.since(), batch.items.len())
 }
 
@@ -539,6 +549,50 @@ fn an_emptiness_probe_crosses_a_tombstone_wall_in_pages_not_in_handfuls() {
 	assert!(pages_at_max < 32, "a full page must cross the wall in a handful of requests, not {pages_at_max}");
 }
 
+fn lookup(store: &StandardOperatorStore, step: u64) -> (u64, u64, usize) {
+	let page = RangePage::new(WalkStep::new(NonZeroU64::new(step).unwrap()), RowLimit::new(NonZeroU64::MIN));
+	let pages = PageRequests::sample();
+	let rows = RowsRead::sample();
+	let batch = store.range_batch(forget_range(), page).unwrap();
+	(pages.since(), rows.since(), batch.items.len())
+}
+
+#[test]
+fn a_lookup_for_one_row_never_reads_a_page_of_live_stored_rows() {
+	let (store, _guard) = store_fixture();
+	let live: Vec<OperatorWrite> =
+		(0..4096).map(|suffix| sweep_insert(forget_group(), FORGET_KEYSPACE, suffix, "armed")).collect();
+	store.apply_batch_with_checkpoints(&live, &[], &[], Some(next_lsn())).unwrap();
+	flush(&store);
+
+	let (_, rows, items) = lookup(&store, 1024);
+
+	assert_eq!(items, 1, "the lookup must return the first live row");
+	assert!(rows <= 4, "a lookup for one row over a live head must read a handful of rows, not {rows}");
+}
+
+#[test]
+fn a_wider_walk_step_crosses_a_tombstone_wall_in_fewer_requests_for_the_same_lookup() {
+	let dead = 4096;
+	let (store, _guard) = store_fixture_with(ResidentConfig {
+		storage: Resident::with_limits(ResidentLimits {
+			budget: ByteSize::from_mib(16),
+			entries: dead * 2,
+			tombstones: dead * 2,
+			dirty_budget: ByteSize::from_mib(16),
+			..ResidentLimits::default()
+		}),
+		..ResidentConfig::default()
+	});
+	tombstone_wall(&store, dead);
+
+	let (narrow, _, narrow_items) = lookup(&store, 1);
+	let (wide, _, wide_items) = lookup(&store, 1024);
+
+	assert_eq!((narrow_items, wide_items), (0, 0), "the walk step must not change the answer");
+	assert!(wide * 4 <= narrow, "a step of 1,024 asked {wide} times, a step of 1 asked {narrow} times");
+}
+
 #[test]
 fn a_range_read_that_drains_the_stored_layer_never_asks_it_again() {
 	let (store, _guard) = store_fixture();
@@ -546,7 +600,15 @@ fn a_range_read_that_drains_the_stored_layer_never_asks_it_again() {
 	flush(&store);
 
 	let before = PageRequests::sample();
-	let batch = store.range_batch(all(), 8).unwrap();
+	let batch = store
+		.range_batch(
+			all(),
+			RangePage::new(
+				WalkStep::new(NonZeroU64::new(8).unwrap()),
+				RowLimit::new(NonZeroU64::new(8).unwrap()),
+			),
+		)
+		.unwrap();
 
 	assert_eq!(batch.items.len(), 1, "the one stored row must be read");
 	assert_eq!(before.since(), 2, "one resident page and one stored page must answer a range holding one row");
@@ -568,7 +630,15 @@ fn a_range_read_keeps_asking_the_stored_layer_while_it_holds_more() {
 	let hidden: Vec<OperatorWrite> = (1..=3).map(|suffix| remove(&store, suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
 
-	let batch = store.range_batch(all(), 2).unwrap();
+	let batch = store
+		.range_batch(
+			all(),
+			RangePage::new(
+				WalkStep::new(NonZeroU64::new(2).unwrap()),
+				RowLimit::new(NonZeroU64::new(2).unwrap()),
+			),
+		)
+		.unwrap();
 
 	let first = batch.items.first().expect("the rows behind the hidden page must be read");
 	assert_eq!(first.0.as_encoded(), &key(4), "the first live row must follow the three hidden ones");
@@ -651,7 +721,13 @@ fn a_failed_keyspace_enumeration_fails_a_group_range_batch() {
 	let store = faulted_store(fault.clone());
 	fault.armed.store(true, Ordering::SeqCst);
 
-	let batch = store.range_batch(group_range(OP, group()), 16);
+	let batch = store.range_batch(
+		group_range(OP, group()),
+		RangePage::new(
+			WalkStep::new(NonZeroU64::new(16).unwrap()),
+			RowLimit::new(NonZeroU64::new(16).unwrap()),
+		),
+	);
 
 	assert!(batch.is_err(), "a group range over a failed enumeration must fail, got {batch:?}");
 }

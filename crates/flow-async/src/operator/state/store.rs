@@ -16,7 +16,7 @@ pub mod tests {
 
 	use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 	use reifydb_core::{
-		interface::catalog::flow::OperatorId,
+		interface::{catalog::flow::OperatorId, store::RangePage},
 		key::{
 			any::TaggedKey,
 			operator::state::{GroupStateRange, OperatorStateKey},
@@ -54,7 +54,7 @@ pub mod tests {
 
 	fn scan_all(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<(EncodedKey, EncodedBytes)> {
 		// production reads are all keyspace-scoped; an unscoped sweep must exist only in tests
-		txn.range(OperatorStateKey::node_range(operator), RangeScope::All, 1024)
+		txn.range(OperatorStateKey::node_range(operator), RangeScope::All, RangePage::uniform(1024))
 			.map(|row| {
 				row.map(|multi| match &multi.key {
 					TaggedKey::OperatorState(state_key) => (state_key.inner(), multi.bytes),
@@ -154,7 +154,8 @@ pub mod tests {
 
 		let entries = {
 			let range = test_key_range(Unbounded, Excluded("range_3"));
-			let stream = txn.range(range.for_operator(operator_id), RangeScope::All, 1024);
+			let stream =
+				txn.range(range.for_operator(operator_id), RangeScope::All, RangePage::uniform(1024));
 			let mut entries = Vec::new();
 			for result in stream {
 				entries.push(result.unwrap());
@@ -165,7 +166,8 @@ pub mod tests {
 
 		let entries = {
 			let range = test_key_range(Included("range_3"), Unbounded);
-			let stream = txn.range(range.for_operator(operator_id), RangeScope::All, 1024);
+			let stream =
+				txn.range(range.for_operator(operator_id), RangeScope::All, RangePage::uniform(1024));
 			let mut entries = Vec::new();
 			for result in stream {
 				entries.push(result.unwrap());

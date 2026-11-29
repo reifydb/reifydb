@@ -15,7 +15,7 @@ use reifydb_core::{
 			id::{QueueId, TableId},
 			storage::StorageId,
 		},
-		store::MultiVersionRow,
+		store::{MultiVersionRow, RangePage},
 	},
 	key::{
 		any::TaggedKey,
@@ -133,7 +133,9 @@ fn key_range(start: Bound<&str>, end: Bound<&str>) -> GroupStateRange {
 }
 
 fn scan_operator(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<MultiVersionRow<TaggedKey>> {
-	txn.range(OperatorStateKey::node_range(operator), RangeScope::All, 1024).collect::<Result<Vec<_>, _>>().unwrap()
+	txn.range(OperatorStateKey::node_range(operator), RangeScope::All, RangePage::uniform(1024))
+		.collect::<Result<Vec<_>, _>>()
+		.unwrap()
 }
 
 fn make_key(s: &str) -> GroupStateKey {
