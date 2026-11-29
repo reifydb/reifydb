@@ -72,17 +72,12 @@ pub(crate) fn collect(tree: &File) -> Vec<Name> {
 }
 
 pub(crate) fn split_text(text: &str) -> Words {
-	let parts = text.split(|letter| Letter(letter).is_separator());
-	Words(parts.flat_map(|part| Words::split(part).0).collect())
+	Words::split(text)
 }
 
 impl Letter {
 	fn is_separator(&self) -> bool {
 		!self.0.is_alphanumeric()
-	}
-
-	fn is_underscore(&self) -> bool {
-		self.0 == '_'
 	}
 
 	fn is_uppercase(&self) -> bool {
@@ -100,7 +95,7 @@ impl Letter {
 
 impl Letters {
 	fn is_word_start(&self, index: usize) -> bool {
-		self.0[index].is_underscore() || self.starts_capital_word(index)
+		self.0[index].is_separator() || self.starts_capital_word(index)
 	}
 
 	fn starts_capital_word(&self, index: usize) -> bool {
@@ -138,7 +133,7 @@ impl Words {
 			if letters.is_word_start(index) {
 				words.push(String::new());
 			}
-			if letter.is_underscore() {
+			if letter.is_separator() {
 				continue;
 			}
 			if let Some(word) = words.last_mut() {
@@ -191,6 +186,13 @@ impl Shape {
 		match output {
 			ReturnType::Type(_, written) => Shape::of(written),
 			ReturnType::Default => Shape::Other,
+		}
+	}
+
+	fn of_pattern(typed: &PatType) -> Shape {
+		match &*typed.pat {
+			Pat::Ident(_) => Shape::of(&typed.ty),
+			_ => Shape::Other,
 		}
 	}
 }
@@ -255,15 +257,21 @@ impl Walk {
 	fn push(&mut self, ident: &Ident, kind: Kind, shape: Shape) {
 		let raw = ident.to_string();
 		let text = raw.trim_start_matches(RAW_PREFIX);
-		let start = ident.span().start();
-		self.names.push(Name {
-			text: text.to_string(),
-			line: Line::from(start),
-			words: Words::split(text),
+		let span = ident.span();
+		let start = span.start();
+		let line = Line::from(start);
+		let words = Words::split(text);
+		let index = self.indexes.contains(&start);
+		let owned = text.to_string();
+		let name = Name {
+			text: owned,
+			line,
+			words,
 			kind,
 			shape,
-			index: self.indexes.contains(&start),
-		});
+			index,
+		};
+		self.names.push(name);
 	}
 
 	fn mark_index(&mut self, pattern: &Pat) {
@@ -308,10 +316,8 @@ impl<'ast> Visit<'ast> for Walk {
 
 	fn visit_pat_type(&mut self, typed: &'ast PatType) {
 		let outer = self.shape;
-		self.shape = match &*typed.pat {
-			Pat::Ident(_) => Shape::of(&typed.ty),
-			_ => Shape::Other,
-		};
+		let shape = Shape::of_pattern(typed);
+		self.shape = shape;
 		self.visit_pat(&typed.pat);
 		self.shape = outer;
 		self.visit_type(&typed.ty);

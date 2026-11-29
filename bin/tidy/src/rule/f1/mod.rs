@@ -4,7 +4,8 @@
 use std::collections::HashSet;
 
 use syn::{
-	Block, Expr, ExprCall, ExprIf, ExprMethodCall, ImplItemFn, Item, ItemFn, Local, Signature, Stmt, TraitItemFn,
+	Block, Expr, ExprCall, ExprIf, ExprMethodCall, ImplItemFn, Item, ItemEnum, ItemFn, ItemStruct, Local,
+	Signature, Stmt, TraitItemFn,
 	spanned::Spanned,
 	visit::{self, Visit},
 };
@@ -20,15 +21,16 @@ const SELF_TYPE: &str = "Self";
 
 struct Helpers {
 	names: HashSet<String>,
+	types: HashSet<String>,
 }
 
 struct Caller<'file> {
-	helpers: &'file HashSet<String>,
+	helpers: &'file Helpers,
 	found: bool,
 }
 
 struct Judge<'file> {
-	helpers: &'file HashSet<String>,
+	helpers: &'file Helpers,
 	lines: Vec<Line>,
 }
 
@@ -38,10 +40,11 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	}
 	let mut helpers = Helpers {
 		names: HashSet::new(),
+		types: HashSet::new(),
 	};
 	helpers.visit_file(file.tree);
 	let mut judge = Judge {
-		helpers: &helpers.names,
+		helpers: &helpers,
 		lines: Vec::new(),
 	};
 	judge.visit_file(file.tree);
@@ -55,9 +58,23 @@ impl Helpers {
 		}
 		self.names.insert(signature.ident.to_string());
 	}
+
+	fn is_owner(&self, owner: &str) -> bool {
+		owner == SELF_TYPE || self.types.contains(owner)
+	}
 }
 
 impl<'ast> Visit<'ast> for Helpers {
+	fn visit_item_struct(&mut self, item: &'ast ItemStruct) {
+		self.types.insert(item.ident.to_string());
+		visit::visit_item_struct(self, item);
+	}
+
+	fn visit_item_enum(&mut self, item: &'ast ItemEnum) {
+		self.types.insert(item.ident.to_string());
+		visit::visit_item_enum(self, item);
+	}
+
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
 		self.add(&item.sig);
 		visit::visit_item_fn(self, item);
@@ -76,7 +93,7 @@ impl<'ast> Visit<'ast> for Helpers {
 
 impl<'ast> Visit<'ast> for Caller<'_> {
 	fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-		let is_helper_call = call.receiver.is_self() && self.helpers.contains(&call.method.to_string());
+		let is_helper_call = call.receiver.is_self() && self.helpers.names.contains(&call.method.to_string());
 		if is_helper_call {
 			self.found = true;
 		}
@@ -129,7 +146,7 @@ impl<'ast> Visit<'ast> for Judge<'_> {
 
 trait Body {
 	fn judged(&self, signature: &Signature) -> &[Stmt];
-	fn is_working(&self, helpers: &HashSet<String>) -> bool;
+	fn is_working(&self, helpers: &Helpers) -> bool;
 	fn is_return(&self) -> bool;
 	fn is_one_step(&self) -> bool;
 }
@@ -142,7 +159,7 @@ impl Body for Block {
 		}
 	}
 
-	fn is_working(&self, helpers: &HashSet<String>) -> bool {
+	fn is_working(&self, helpers: &Helpers) -> bool {
 		let mut caller = Caller {
 			helpers,
 			found: false,
@@ -172,7 +189,7 @@ impl Body for Block {
 
 trait Callee {
 	fn is_self(&self) -> bool;
-	fn is_helper(&self, helpers: &HashSet<String>) -> bool;
+	fn is_helper(&self, helpers: &Helpers) -> bool;
 }
 
 impl Callee for Expr {
@@ -183,15 +200,15 @@ impl Callee for Expr {
 		value.path.is_ident(SELF_VALUE)
 	}
 
-	fn is_helper(&self, helpers: &HashSet<String>) -> bool {
+	fn is_helper(&self, helpers: &Helpers) -> bool {
 		let Expr::Path(called) = self else {
 			return false;
 		};
 		let segments: Vec<String> =
 			called.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
 		match segments.as_slice() {
-			[name] => helpers.contains(name),
-			[owner, name] => owner == SELF_TYPE && helpers.contains(name),
+			[name] => helpers.names.contains(name),
+			[owner, name] => helpers.is_owner(owner) && helpers.names.contains(name),
 			_ => false,
 		}
 	}

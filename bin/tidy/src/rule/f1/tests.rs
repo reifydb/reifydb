@@ -60,7 +60,7 @@ fn a_question_never_makes_a_function_steering() {
 
 #[test]
 fn a_helper_is_called_through_self_or_by_its_bare_name() {
-	// Only these three call forms reach a function of the same file; any other receiver is foreign.
+	// Only these call forms reach a function of the same file; any other receiver is foreign.
 	assert_eq!(steering("self.count += 1;\nself.store_rows();"), [3]);
 	assert_eq!(steering("self.count += 1;\nSelf::store_rows(self);"), [3]);
 	assert_eq!(steering("self.count += 1;\nstore_rows(self);"), [3]);
@@ -73,6 +73,26 @@ fn a_helper_is_called_through_self_or_by_its_bare_name() {
 		),
 		[7]
 	);
+}
+
+#[test]
+fn a_helper_is_called_through_a_type_of_the_same_file() {
+	// A path through a local type reaches a local function, otherwise renaming self to the type dodges F1.
+	let declared = "struct Other;\nenum Kind {}\n";
+	assert_eq!(
+		lines(&format!(
+			"{declared}impl Batch {{\n\tfn flush(&mut self) {{\n\t\tself.count += 1;\n\t\tOther::store_rows(self);\n\t}}\n\tfn store_rows(&self) {{}}\n}}"
+		)),
+		[5]
+	);
+	assert_eq!(
+		lines(&format!(
+			"{declared}impl Batch {{\n\tfn flush(&mut self) {{\n\t\tself.count += 1;\n\t\tKind::store_rows(self);\n\t}}\n\tfn store_rows(&self) {{}}\n}}"
+		)),
+		[5]
+	);
+	assert!(lines("impl Batch {\n\tfn flush(&mut self) {\n\t\tself.count += 1;\n\t\tVec::store_rows(self);\n\t}\n\tfn store_rows(&self) {}\n}").is_empty());
+	assert!(lines(&format!("{declared}impl Batch {{\n\tfn flush(&mut self) {{\n\t\tself.count += 1;\n\t\tOther::default();\n\t\tSelf::default();\n\t}}\n\tfn store_rows(&self) {{}}\n}}")).is_empty());
 }
 
 #[test]
