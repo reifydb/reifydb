@@ -157,7 +157,6 @@ impl StandardOperatorStore {
 		let mut stored: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();
 		let mut page_index = 0usize;
 		let mut skipped = 0u64;
-		let mut dead: Option<EncodedKey> = None;
 		let mut drained = false;
 
 		while items.len() < rows {
@@ -205,10 +204,7 @@ impl StandardOperatorStore {
 				let (key, entry) = &buffered[buffer_index];
 				match entry {
 					Some(row) => items.push((key.clone(), row.clone())),
-					None => {
-						skipped += 1;
-						dead = Some(key.as_encoded().clone());
-					}
+					None => skipped += 1,
 				}
 				buffer_index += 1;
 			} else {
@@ -221,11 +217,7 @@ impl StandardOperatorStore {
 		}
 
 		record_dead_entries(skipped);
-		let live = items.last().map(|(key, _)| key.as_encoded().clone());
-		let last = match (dead, live) {
-			(Some(dead), Some(live)) => Some(dead.max(live)),
-			(dead, live) => dead.or(live),
-		};
+		let last = items.last().map(|(key, _)| key.as_encoded().clone());
 		Ok(Merged {
 			items,
 			last,

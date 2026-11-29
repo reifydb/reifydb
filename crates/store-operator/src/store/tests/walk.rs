@@ -5,14 +5,17 @@ use std::{
 	num::NonZeroU64,
 	sync::{
 		Arc, OnceLock,
-		atomic::{AtomicBool, Ordering},
+		atomic::{AtomicBool, AtomicU64, Ordering},
 	},
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
-	interface::store::{RowLimit, WalkStep},
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceMask},
+	interface::{
+		catalog::flow::OperatorId,
+		store::{RowLimit, WalkStep},
+	},
+	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask},
 	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
@@ -25,7 +28,11 @@ use super::{
 };
 use crate::{
 	config::{OperatorPersistentConfig, OperatorStoreConfig, ResidentConfig},
-	persistent::PersistentTier,
+	error::StoreOperatorError,
+	persistent::{
+		PersistentTier,
+		testing::{PersistentHooks, ReadOutcome},
+	},
 	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
 	store::{StandardOperatorStore, next_lsn},
@@ -287,10 +294,8 @@ fn hide(store: &StandardOperatorStore, doomed: &[GroupStateKey]) {
 #[test]
 fn a_group_page_read_answers_with_the_first_rows_of_the_group_union_at_any_limit() {
 	// A stored cursor that drops the group part of its key skips or repeats rows at a group boundary.
-	let (store, _guard) = store_fixture();
+	let (store, _guard) = stored_groups_fixture();
 	let groups = [sweep_group(11), sweep_group(22), sweep_group(33)];
-	seed_groups(&store, &groups);
-	flush(&store);
 	let all_rows: Vec<GroupStateKey> = group_page(&store, &groups).into_iter().map(|(key, _)| key).collect();
 	hide(&store, &[all_rows[1].clone(), all_rows[4].clone(), all_rows[5].clone()]);
 	let expected: Vec<EncodedKey> =
@@ -308,10 +313,8 @@ fn a_group_page_read_answers_with_the_first_rows_of_the_group_union_at_any_limit
 #[test]
 fn a_group_page_read_never_reads_a_stored_row_again_behind_a_dead_run() {
 	// A stored fetch that restarts from the bottom reads every row before the dead run again on each trip.
-	let (store, _guard) = store_fixture();
+	let (store, _guard) = stored_groups_fixture();
 	let groups = [sweep_group(11), sweep_group(22), sweep_group(33)];
-	seed_groups(&store, &groups);
-	flush(&store);
 	let all_rows: Vec<GroupStateKey> = group_page(&store, &groups).into_iter().map(|(key, _)| key).collect();
 	hide(&store, &all_rows[..6]);
 
@@ -322,4 +325,205 @@ fn a_group_page_read_never_reads_a_stored_row_again_behind_a_dead_run() {
 	assert_eq!(got, expected, "the read must return the first two rows behind the dead run");
 	assert!(more, "four rows survive behind the page");
 	assert!(stored.since() <= 12, "twelve stored rows exist, so the read must not fetch {}", stored.since());
+}
+
+fn evicting_store(hooks: Arc<dyn PersistentHooks>) -> StandardOperatorStore {
+	StandardOperatorStore::new(OperatorStoreConfig {
+		resident: ResidentConfig {
+			storage: Resident::with_limits(ResidentLimits {
+				budget: ByteSize::from_bytes(1),
+				..ResidentLimits::default()
+			}),
+			..ResidentConfig::default()
+		},
+		persistent: Some(OperatorPersistentConfig::opened(PersistentTier::testing(hooks))),
+		range: Some(OperatorRangeConfig::testing()),
+		spawner: ActorSystem::testing(Clock::testing()).spawner(),
+	})
+}
+
+fn stored_only(store: &StandardOperatorStore, suffixes: impl IntoIterator<Item = u8>) {
+	let stored: Vec<OperatorWrite> = suffixes.into_iter().map(|suffix| insert(suffix, "stored")).collect();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	flush(store);
+	while store.resident.evict_to_capacity().0 > 0 {}
+}
+
+fn stored_groups_fixture() -> (StandardOperatorStore, reifydb_sqlite::SqliteTempPathGuard) {
+	let fixture = store_fixture_with(ResidentConfig {
+		storage: Resident::with_limits(ResidentLimits {
+			budget: ByteSize::from_bytes(1),
+			..ResidentLimits::default()
+		}),
+		..ResidentConfig::default()
+	});
+	seed_groups(&fixture.0, &[sweep_group(11), sweep_group(22), sweep_group(33)]);
+	flush(&fixture.0);
+	while fixture.0.resident.evict_to_capacity().0 > 0 {}
+	fixture
+}
+
+struct FailAfterFirstPage {
+	pages: AtomicU64,
+}
+
+impl PersistentHooks for FailAfterFirstPage {
+	fn on_page(&self, _operator: OperatorId, _len: usize) -> ReadOutcome {
+		match self.pages.fetch_add(1, Ordering::SeqCst) {
+			0 => ReadOutcome::Clean,
+			_ => ReadOutcome::Err(StoreOperatorError::Backend {
+				message: "the device failed".to_string(),
+			}),
+		}
+	}
+}
+
+#[test]
+fn a_walk_hands_out_a_stored_read_error_once_and_then_ends() {
+	// A walk that goes on after an error continues from a cursor the failed refill never moved, or loops on it.
+	let hook = Arc::new(FailAfterFirstPage {
+		pages: AtomicU64::new(0),
+	});
+	let store = evicting_store(hook.clone());
+	stored_only(&store, 1..=8);
+	hook.pages.store(0, Ordering::SeqCst);
+
+	let mut walk = store.walk(all(), step(2));
+	let before: Vec<EncodedKey> = walk.by_ref().take(2).map(|item| item.unwrap().0.into_encoded()).collect();
+	let failed = walk.next();
+	let after = walk.take(8).count();
+
+	assert_eq!(before, keys(1..=2), "the rows of the refill that worked must still come out");
+	assert!(matches!(failed, Some(Err(StoreOperatorError::Backend { .. }))), "the failed refill must surface");
+	assert_eq!(after, 0, "a walk must end at its first error, it handed out {after} more items");
+}
+
+#[test]
+fn a_walk_sees_writes_ahead_of_its_place_and_never_goes_back_for_one_behind_it() {
+	// A walk that reads from a snapshot misses the write ahead; one that restarts hands out the row behind.
+	let (store, _guard) = store_fixture();
+	stored_only(&store, 1..=8);
+
+	let mut walk = store.walk(all(), step(2));
+	let mut rows: Vec<EncodedKey> = walk.by_ref().take(2).map(|item| item.unwrap().0.into_encoded()).collect();
+	let behind = insert(0, "behind");
+	let ahead = insert(20, "ahead");
+	let gone = remove(&store, 5);
+	store.apply_batch_with_checkpoints(&[behind, ahead, gone], &[], &[], Some(next_lsn())).unwrap();
+	rows.extend(walk.map(|item| item.unwrap().0.into_encoded()));
+
+	assert_eq!(rows, keys([1, 2, 3, 4, 6, 7, 8, 20]), "each refill must read the store as it is then");
+}
+
+#[test]
+fn a_walk_over_a_range_read_before_hides_a_row_deleted_and_flushed_since() {
+	// A stored source that answers from what an earlier read kept brings a deleted row back.
+	let (store, _guard) = store_fixture();
+	stored_only(&store, 1..=9);
+	assert_eq!(walked(&store, 1024), keys(1..=9), "the first walk must see every stored row");
+	let gone = remove(&store, 4);
+	store.apply_batch_with_checkpoints(&[gone, insert(10, "fresh")], &[], &[], Some(next_lsn())).unwrap();
+	flush(&store);
+	while store.resident.evict_to_capacity().0 > 0 {}
+
+	for entries in [1, 2, 3, 1024] {
+		assert_eq!(
+			walked(&store, entries),
+			keys([1, 2, 3, 5, 6, 7, 8, 9, 10]),
+			"a walk step of {entries} over a range read before must match the store"
+		);
+	}
+}
+
+#[test]
+fn a_dropped_operator_hides_its_stored_rows_from_every_read_and_shows_rows_written_since() {
+	// A read that loses the drop mark on a refill brings back rows of the operator that was dropped.
+	let (store, _guard) = store_fixture();
+	let groups = [super::group()];
+	stored_only(&store, 1..=9);
+	store.drop_operator(OP).unwrap();
+	store.apply_batch_with_checkpoints(&[insert(20, "reborn")], &[], &[], Some(next_lsn())).unwrap();
+
+	for entries in [1, 2, 1024] {
+		assert_eq!(walked(&store, entries), keys([20]), "a walk step of {entries} must skip the dropped rows");
+	}
+	let page = store.pages(all(), limit(4)).unwrap();
+	let paged: Vec<EncodedKey> = page.items.into_iter().map(|(key, _)| key.into_encoded()).collect();
+	assert_eq!(paged, keys([20]), "a page must skip the dropped rows");
+	assert!(!page.has_more, "a dropped stored row must never count as more");
+	assert_eq!(group_rows(&store, &groups, 4), (keys([20]), false), "a group read must skip the dropped rows");
+}
+
+#[test]
+fn a_page_wider_than_one_stored_fetch_answers_with_the_first_rows_of_the_walk() {
+	// A page that stops merging at its first stored fetch returns a short page and still says more.
+	let (store, _guard) = store_fixture();
+	let group = sweep_group(77);
+	let range = reifydb_core::key::operator::state::keyspace_range(OP, group, KeyspaceId::JOIN_LEFT);
+	let stored: Vec<OperatorWrite> =
+		(0..1400u64).map(|suffix| sweep_insert(group, KeyspaceId::JOIN_LEFT, suffix, "stored")).collect();
+	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();
+	flush(&store);
+	let doomed: Vec<GroupStateKey> = [3u64, 700, 1023, 1024, 1300]
+		.into_iter()
+		.map(|suffix| GroupStateKey::bound_unchecked(super::sweep_key(group, KeyspaceId::JOIN_LEFT, suffix)))
+		.collect();
+	hide(&store, &doomed);
+	let fresh: Vec<OperatorWrite> =
+		(1400..1500u64).map(|suffix| sweep_insert(group, KeyspaceId::JOIN_LEFT, suffix, "fresh")).collect();
+	store.apply_batch_with_checkpoints(&fresh, &[], &[], Some(next_lsn())).unwrap();
+	let expected: Vec<EncodedKey> =
+		store.walk(range.clone(), step(7)).map(|item| item.unwrap().0.into_encoded()).collect();
+	assert_eq!(expected.len(), 1495, "1500 rows less the five hidden ones");
+
+	for rows in [1023u64, 1024, 1025, 1200, 1494, 1495, 1496, 4000] {
+		let page = store.pages(range.clone(), limit(rows)).unwrap();
+		let cut = (rows as usize).min(expected.len());
+		let got: Vec<EncodedKey> = page.items.into_iter().map(|(key, _)| key.into_encoded()).collect();
+		assert_eq!(got.len(), cut, "a page of {rows} must hold {cut} rows");
+		assert_eq!(got, expected[..cut], "a page of {rows} must be the first {cut} rows of the walk");
+		assert_eq!(
+			page.has_more,
+			expected.len() > rows as usize,
+			"a page of {rows} must say whether rows remain"
+		);
+	}
+}
+
+#[test]
+fn a_group_page_read_behind_a_dead_run_keeps_to_the_keyspaces_its_mask_selects() {
+	// A stored cursor read that forgets the mask hands out rows of a keyspace the caller did not ask for.
+	let (store, _guard) = stored_groups_fixture();
+	let groups = [sweep_group(11), sweep_group(22), sweep_group(33)];
+	let right: Vec<GroupStateKey> = group_page(&store, &groups)
+		.into_iter()
+		.map(|(key, _)| key)
+		.filter(|key| key.keyspace() == Some(KeyspaceId::JOIN_RIGHT))
+		.collect();
+	assert_eq!(right.len(), 6, "three groups of two rows in the masked keyspace");
+	hide(&store, &right[..3]);
+
+	let page = store.group_pages(OP, &groups, limit(2), KeyspaceMask::of([KeyspaceId::JOIN_RIGHT])).unwrap();
+
+	let got: Vec<EncodedKey> = page.items.into_iter().map(|(key, _)| key.into_encoded()).collect();
+	let expected: Vec<EncodedKey> = right[3..5].iter().map(|key| key.as_encoded().clone()).collect();
+	assert_eq!(got, expected, "the read must return the first two masked rows behind the dead run");
+	assert!(page.has_more, "one masked row survives behind the page");
+}
+
+#[test]
+fn a_group_page_read_steps_into_the_next_group_when_its_cursor_is_a_groups_last_row() {
+	// A stored cursor on the last row of a group that reads only the rest of that group ends the read early.
+	let (store, _guard) = stored_groups_fixture();
+	let groups = [sweep_group(11), sweep_group(22), sweep_group(33)];
+	let all_rows: Vec<GroupStateKey> = group_page(&store, &groups).into_iter().map(|(key, _)| key).collect();
+	hide(&store, &all_rows[..4]);
+
+	for rows in [1u64, 3] {
+		let (got, more) = group_rows(&store, &groups, rows);
+		let expected: Vec<EncodedKey> =
+			all_rows[4..4 + rows as usize].iter().map(|key| key.as_encoded().clone()).collect();
+		assert_eq!(got, expected, "a group read of {rows} must start at the first row of the second group");
+		assert!(more, "rows of the second and third group survive behind the page");
+	}
 }
