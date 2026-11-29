@@ -33,7 +33,7 @@ use reifydb_core::{
 			},
 		},
 	},
-	metrics::scan::{record_dead_entries, record_page_request, record_rows_read},
+	metrics::scan::{record_dead_entries, record_memory_rows_read, record_page_request},
 };
 use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions};
@@ -316,7 +316,7 @@ impl StandardOperatorStore {
 		let snapshot =
 			self.resident.state_page_shadowed(operator, buffer_lower.as_ref(), range.end.as_ref(), target);
 		let mut buffered = snapshot.items;
-		record_rows_read(buffered_rows(&buffered) as u64);
+		record_memory_rows_read(buffered_rows(&buffered) as u64);
 		let mut buffer_exhausted = buffered_rows(&buffered) < target;
 		if let Some((key, _)) = buffered.last() {
 			buffer_lower = Bound::Excluded(key.as_encoded().clone());
@@ -352,7 +352,7 @@ impl StandardOperatorStore {
 					range.end.as_ref(),
 					target,
 				);
-				record_rows_read(buffered_rows(&next.items) as u64);
+				record_memory_rows_read(buffered_rows(&next.items) as u64);
 				buffer_exhausted = buffered_rows(&next.items) < target;
 				if let Some((key, _)) = next.items.last() {
 					buffer_lower = Bound::Excluded(key.as_encoded().clone());
@@ -865,7 +865,7 @@ impl<'a> GroupBuffer<'a> {
 			self.target,
 		);
 		self.dropped |= page.dropped;
-		record_rows_read(buffered_rows(&page.items) as u64);
+		record_memory_rows_read(buffered_rows(&page.items) as u64);
 		self.drained = buffered_rows(&page.items) < self.target;
 		if let Some((key, _)) = page.items.last() {
 			self.lower = Bound::Excluded(key.as_encoded().clone());

@@ -17,6 +17,7 @@ use reifydb_core::{
 		},
 		typed::{BoundedKey, Edge, range::KeyRange},
 	},
+	metrics::scan::record_memory_rows_read,
 	state::typed::SuffixBytes,
 };
 use reifydb_store::{
@@ -306,6 +307,7 @@ impl<K: Keyspace> PageSource for TierPager<'_, K> {
 					let interval = interval.clone();
 					match self.tier.serve(&self.scan, &interval, &mut self.cursor, limit as usize) {
 						ServedChunk::Served(rows) => {
+							record_memory_rows_read(rows.len() as u64);
 							let done = self.cursor.is_exhausted();
 							assert!(
 								done || !rows.is_empty(),

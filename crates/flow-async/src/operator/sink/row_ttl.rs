@@ -523,7 +523,7 @@ mod tests {
 		delta::RemoveVisibility,
 		interface::catalog::{id::ViewId, storage::StorageId},
 		key::row::RowKey,
-		metrics::scan::{DeadEntries, PageRequests, RowsRead},
+		metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 	};
 	use reifydb_flow::operator::sink::RowWrite;
 	use reifydb_store_operator::actor::resident_flush::flush_now;
@@ -1172,7 +1172,7 @@ mod tests {
 		persist(&engine.inner().operator_state(), &seed.take_pending());
 
 		let mut txn = engine.flow_txn().clock_millis(0).deferred();
-		let before = RowsRead::sample();
+		let before = StoredRowsRead::sample();
 		assert!(fire(&ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");
 		let read = before.since();
 		assert_eq!(row_removes(&txn).len(), 1, "only the first row must be cut");
@@ -1207,7 +1207,7 @@ mod tests {
 			kind: TimerKind::RowTtl,
 			key: ttl.timer_key(Some(P1)),
 		};
-		let before = RowsRead::sample();
+		let before = StoredRowsRead::sample();
 		assert!(ttl.on_timer(&mut txn, &timer).unwrap().is_some(), "the fire must cut the partition's row");
 		let read = before.since();
 		assert_eq!(row_removes(&txn).len(), 1, "only the fired partition's row must be cut");
@@ -1246,7 +1246,7 @@ mod tests {
 		flush_now(engine.inner().operator_state().resident());
 
 		let mut txn = engine.flow_txn().clock_millis(0).deferred();
-		let rows = RowsRead::sample();
+		let rows = StoredRowsRead::sample();
 		let dead = DeadEntries::sample();
 		assert!(fire(&ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");
 		let walked = rows.since() + dead.since();
@@ -1284,7 +1284,7 @@ mod tests {
 		persist(&engine.inner().operator_state(), &seed.take_pending());
 
 		let mut txn = engine.flow_txn().clock_millis(0).deferred();
-		let before = RowsRead::sample();
+		let before = StoredRowsRead::sample();
 		assert!(fire(&ttl, &mut txn, T0 + 3 + HOUR).is_some(), "the fire must cut the three due rows");
 		let read = before.since();
 		assert_eq!(row_removes(&txn).len(), 3, "only the rows due by the timer must be cut");

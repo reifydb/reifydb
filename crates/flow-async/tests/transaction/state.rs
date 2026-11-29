@@ -686,7 +686,8 @@ fn a_range_read_is_billed_to_the_operator_that_made_it() {
 	let totals = txn.take_read_totals();
 	assert_eq!(totals.keys().copied().collect::<Vec<_>>(), vec![OperatorId(7)]);
 	let read = totals[&OperatorId(7)];
-	assert!(read.rows_read >= 3, "the three stored rows must be counted, got {}", read.rows_read);
+	assert!(read.memory_rows_read >= 3, "the three memory rows must be counted, got {}", read.memory_rows_read);
+	assert_eq!(read.stored_rows_read, 0, "rows never flushed must never count as stored");
 	assert!(read.page_requests >= 1, "the walk must count at least one page request");
 	assert!(txn.take_read_totals().is_empty(), "taking the totals must leave none behind");
 }
@@ -709,7 +710,8 @@ fn a_group_read_is_billed_to_the_operator_that_made_it() {
 	let totals = txn.take_read_totals();
 	assert_eq!(totals.keys().copied().collect::<Vec<_>>(), vec![OperatorId(7)]);
 	let read = totals[&OperatorId(7)];
-	assert!(read.rows_read >= 4, "the four stored rows must be counted, got {}", read.rows_read);
+	assert!(read.memory_rows_read >= 4, "the four memory rows must be counted, got {}", read.memory_rows_read);
+	assert_eq!(read.stored_rows_read, 0, "rows never flushed must never count as stored");
 	assert!(read.page_requests >= 1, "the group read must count at least one page request");
 }
 
@@ -726,6 +728,6 @@ fn two_reads_by_one_operator_add_up_in_the_transaction() {
 	txn.state_range(OperatorId(7), range()).unwrap();
 	let twice = txn.read_totals[&OperatorId(7)];
 
-	assert_eq!(twice.rows_read, once.rows_read * 2);
+	assert_eq!(twice.stored_rows_read, once.stored_rows_read * 2);
 	assert_eq!(twice.page_requests, once.page_requests * 2);
 }

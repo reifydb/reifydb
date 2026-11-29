@@ -16,7 +16,7 @@ use reifydb_codec::{
 	row::bytes::{SHAPE_HEADER_SIZE, read_updated_at},
 };
 #[cfg(test)]
-use reifydb_core::metrics::scan::{DeadEntries, RowsRead};
+use reifydb_core::metrics::scan::{DeadEntries, StoredRowsRead};
 use reifydb_core::{
 	common::CommitVersion,
 	error::diagnostic::internal::internal,
@@ -27,7 +27,7 @@ use reifydb_core::{
 			PartitionedSeriesKeyColumns, SeriesKeyColumns, StoragePartitionedSeriesKey, StorageSeriesKey,
 		},
 	},
-	metrics::scan::{record_dead_entries, record_rows_read},
+	metrics::scan::{record_dead_entries, record_stored_rows_read},
 };
 use reifydb_runtime::{
 	context::transaction::TransactionContext,
@@ -849,7 +849,7 @@ impl SqlitePersistentStorage {
 			}
 		};
 
-		record_rows_read(raw.len() as u64);
+		record_stored_rows_read(raw.len() as u64);
 		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
@@ -958,7 +958,7 @@ impl SqlitePersistentStorage {
 			}
 		};
 
-		record_rows_read(raw.len() as u64);
+		record_stored_rows_read(raw.len() as u64);
 		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
@@ -1061,7 +1061,7 @@ impl SqlitePersistentStorage {
 			}
 		};
 
-		record_rows_read(raw.len() as u64);
+		record_stored_rows_read(raw.len() as u64);
 		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
@@ -1177,7 +1177,7 @@ impl SqlitePersistentStorage {
 				}
 			};
 
-		record_rows_read(raw.len() as u64);
+		record_stored_rows_read(raw.len() as u64);
 		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
@@ -1638,7 +1638,7 @@ impl SqlitePersistentStorage {
 		};
 		let page_was_full = raw.len() >= req.batch_size;
 		let last_scanned = raw.last().map(|e| e.key.clone());
-		record_rows_read(raw.len() as u64);
+		record_stored_rows_read(raw.len() as u64);
 		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let entries: Vec<RawEntry> = raw.into_iter().filter(|e| req.scope.contains(e.version)).collect();
 
@@ -2400,7 +2400,7 @@ mod tests {
 			 leaves 50 dead rows for every later scan to page through and discard"
 		);
 
-		let rows = RowsRead::sample();
+		let rows = StoredRowsRead::sample();
 		let dead = DeadEntries::sample();
 		let mut cursor = RangeCursor::default();
 		let batch = s

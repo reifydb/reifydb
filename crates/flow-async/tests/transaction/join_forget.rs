@@ -13,7 +13,7 @@ use reifydb_core::{
 		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
 		state::{GroupId, KeyspaceId, OperatorStateKey},
 	},
-	metrics::scan::RowsRead,
+	metrics::scan::StoredRowsRead,
 };
 use reifydb_flow_async::transaction::{
 	DeferredParams, FlowTransaction,
@@ -369,7 +369,7 @@ fn rows_read_by_a_join_forget_minimum(entries: u64) -> u64 {
 	txn.join_forget_arm(NODE, LEFT, &armed).unwrap();
 	commit(&engine, &mut txn);
 
-	let before = RowsRead::sample();
+	let before = StoredRowsRead::sample();
 	let minimum = txn.join_forget_min(NODE).unwrap();
 	let read = before.since();
 	assert_eq!(minimum, Some(at_millis(1_000)), "the minimum must be the earliest armed entry");

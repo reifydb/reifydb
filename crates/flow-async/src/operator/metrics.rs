@@ -12,7 +12,8 @@ use reifydb_core::{
 			DROPPED_CHANGES_PAST_IMMUTABLE, DROPPED_INSERTS_PAST_SEAL, DROPPED_REFUSED_SESSION_ROWS,
 			DROPPED_REMOVES_OF_FORGOTTEN_DISTINCT, DROPPED_REMOVES_PAST_SEAL,
 			DROPPED_ROWS_IN_SEALED_WINDOWS, DROPPED_UPDATES_PAST_SEAL, ROW_NUMBER_CACHE_BYTES,
-			STATE_DEAD_ENTRIES_WALKED, STATE_PAGE_REQUESTS, STATE_RESIDENT_BYTES, STATE_ROWS_READ,
+			STATE_DEAD_ENTRIES_WALKED, STATE_MEMORY_ROWS_READ, STATE_PAGE_REQUESTS, STATE_RESIDENT_BYTES,
+			STATE_STORED_ROWS_READ,
 		},
 		sample::MetricsSample,
 	},
@@ -21,14 +22,16 @@ use reifydb_runtime::sync::mutex::Mutex;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ReadTotals {
-	pub rows_read: u64,
+	pub stored_rows_read: u64,
+	pub memory_rows_read: u64,
 	pub dead_entries_walked: u64,
 	pub page_requests: u64,
 }
 
 impl ReadTotals {
 	pub fn add(&mut self, other: ReadTotals) {
-		self.rows_read = self.rows_read.saturating_add(other.rows_read);
+		self.stored_rows_read = self.stored_rows_read.saturating_add(other.stored_rows_read);
+		self.memory_rows_read = self.memory_rows_read.saturating_add(other.memory_rows_read);
 		self.dead_entries_walked = self.dead_entries_walked.saturating_add(other.dead_entries_walked);
 		self.page_requests = self.page_requests.saturating_add(other.page_requests);
 	}
@@ -121,7 +124,16 @@ pub(crate) fn push_operator_samples(out: &mut Vec<MetricsSample>, operator: Oper
 }
 
 fn push_read_totals(out: &mut Vec<MetricsSample>, operator: OperatorId, totals: &ReadTotals) {
-	out.push(MetricsSample::counter(format!("flow_node::{operator}"), STATE_ROWS_READ, totals.rows_read));
+	out.push(MetricsSample::counter(
+		format!("flow_node::{operator}"),
+		STATE_STORED_ROWS_READ,
+		totals.stored_rows_read,
+	));
+	out.push(MetricsSample::counter(
+		format!("flow_node::{operator}"),
+		STATE_MEMORY_ROWS_READ,
+		totals.memory_rows_read,
+	));
 	out.push(MetricsSample::counter(
 		format!("flow_node::{operator}"),
 		STATE_DEAD_ENTRIES_WALKED,
@@ -173,9 +185,10 @@ mod tests {
 
 	use super::{OperatorMetricsCollector, OperatorMetricsRegistry, ReadTotals};
 
-	fn reads(rows_read: u64, dead_entries_walked: u64, page_requests: u64) -> ReadTotals {
+	fn reads(stored_rows_read: u64, dead_entries_walked: u64, page_requests: u64) -> ReadTotals {
 		ReadTotals {
-			rows_read,
+			stored_rows_read,
+			memory_rows_read: 0,
 			dead_entries_walked,
 			page_requests,
 		}
@@ -204,10 +217,16 @@ mod tests {
 	}
 
 	#[test]
-	fn collector_emits_the_three_read_counters_per_flow_node() {
+	fn collector_emits_the_four_read_counters_per_flow_node() {
 		// Each total must land under its own name, otherwise a dashboard blames dead entries for live reads.
 		let registry = OperatorMetricsRegistry::new();
-		registry.add_reads(HashMap::from([(OperatorId(7), reads(40, 30, 2))]));
+		registry.add_reads(HashMap::from([(
+			OperatorId(7),
+			ReadTotals {
+				memory_rows_read: 20,
+				..reads(40, 30, 2)
+			},
+		)]));
 
 		let mut out = Vec::new();
 		OperatorMetricsCollector::new(registry).collect(&mut out);
@@ -217,7 +236,8 @@ mod tests {
 		assert_eq!(
 			emitted,
 			vec![
-				("flow_node::7", "state_rows_read", 40.0),
+				("flow_node::7", "state_stored_rows_read", 40.0),
+				("flow_node::7", "state_memory_rows_read", 20.0),
 				("flow_node::7", "state_dead_entries_walked", 30.0),
 				("flow_node::7", "state_page_requests", 2.0),
 			]

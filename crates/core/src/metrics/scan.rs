@@ -6,7 +6,8 @@ use std::cell::Cell;
 thread_local! {
 	static DEAD_ENTRIES: Cell<u64> = const { Cell::new(0) };
 	static PAGE_REQUESTS: Cell<u64> = const { Cell::new(0) };
-	static ROWS_READ: Cell<u64> = const { Cell::new(0) };
+	static STORED_ROWS_READ: Cell<u64> = const { Cell::new(0) };
+	static MEMORY_ROWS_READ: Cell<u64> = const { Cell::new(0) };
 }
 
 pub fn record_page_request() {
@@ -26,16 +27,33 @@ impl PageRequests {
 	}
 }
 
-pub fn record_rows_read(rows: u64) {
-	ROWS_READ.with(|c| c.set(c.get().wrapping_add(rows)));
+pub fn record_stored_rows_read(rows: u64) {
+	STORED_ROWS_READ.with(|c| c.set(c.get().wrapping_add(rows)));
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RowsRead(u64);
+pub struct StoredRowsRead(u64);
 
-impl RowsRead {
+impl StoredRowsRead {
 	pub fn sample() -> Self {
-		Self(ROWS_READ.with(|c| c.get()))
+		Self(STORED_ROWS_READ.with(|c| c.get()))
+	}
+
+	pub fn since(self) -> u64 {
+		Self::sample().0.wrapping_sub(self.0)
+	}
+}
+
+pub fn record_memory_rows_read(rows: u64) {
+	MEMORY_ROWS_READ.with(|c| c.set(c.get().wrapping_add(rows)));
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemoryRowsRead(u64);
+
+impl MemoryRowsRead {
+	pub fn sample() -> Self {
+		Self(MEMORY_ROWS_READ.with(|c| c.get()))
 	}
 
 	pub fn since(self) -> u64 {
@@ -69,11 +87,11 @@ mod tests {
 		// The counter is process-lifetime and shared by every scan on this thread, so a call site
 		// can only attribute the delta across its own execution. Reading the absolute value would
 		// bill each site for every scan that ran before it.
-		record_rows_read(100);
+		record_stored_rows_read(100);
 		record_dead_entries(90);
-		let rows = RowsRead::sample();
+		let rows = StoredRowsRead::sample();
 		let dead = DeadEntries::sample();
-		record_rows_read(7);
+		record_stored_rows_read(7);
 		record_dead_entries(3);
 
 		assert_eq!(rows.since(), 7, "rows read before the bracket must not be attributed to it");
@@ -82,9 +100,9 @@ mod tests {
 
 	#[test]
 	fn a_bracket_with_no_scan_reports_nothing() {
-		record_rows_read(5);
+		record_stored_rows_read(5);
 		record_dead_entries(5);
-		let rows = RowsRead::sample();
+		let rows = StoredRowsRead::sample();
 		let dead = DeadEntries::sample();
 
 		assert_eq!((rows.since(), dead.since()), (0, 0));

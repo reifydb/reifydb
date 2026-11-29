@@ -24,7 +24,7 @@ use reifydb_core::{
 			GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, OperatorStateKey, node_prefix,
 		},
 	},
-	metrics::scan::{DeadEntries, PageRequests, RowsRead},
+	metrics::scan::{DeadEntries, MemoryRowsRead, PageRequests, StoredRowsRead},
 	state::{
 		batch::{StateBatch, check_batch_key, check_batch_keys},
 		timer::sweep_order,
@@ -200,7 +200,8 @@ pub trait StateExtension: FlowTransaction {
 		id: OperatorId,
 		query: StateRange,
 	) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
-		let read = RowsRead::sample();
+		let read = StoredRowsRead::sample();
+		let memory = MemoryRowsRead::sample();
 		let dead = DeadEntries::sample();
 		let pages = PageRequests::sample();
 		let operator_range = query.range.for_operator(id);
@@ -222,12 +223,13 @@ pub trait StateExtension: FlowTransaction {
 			items.push(result?);
 		}
 		let totals = ReadTotals {
-			rows_read: read.since(),
+			stored_rows_read: read.since(),
+			memory_rows_read: memory.since(),
 			dead_entries_walked: dead.since(),
 			page_requests: pages.since(),
 		};
 		let span = Span::current();
-		span.record("rows_read", totals.rows_read);
+		span.record("rows_read", totals.stored_rows_read);
 		span.record("rows_tombstoned", totals.dead_entries_walked);
 		if let Some(reads) = self.read_totals_mut() {
 			reads.entry(id).or_default().add(totals);
@@ -249,7 +251,8 @@ pub trait StateExtension: FlowTransaction {
 		limit: usize,
 		keyspaces: KeyspaceMask,
 	) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
-		let read = RowsRead::sample();
+		let read = StoredRowsRead::sample();
+		let memory = MemoryRowsRead::sample();
 		let dead = DeadEntries::sample();
 		let pages = PageRequests::sample();
 		let ordered = sweep_order(groups);
@@ -307,7 +310,8 @@ pub trait StateExtension: FlowTransaction {
 			items.push(result?);
 		}
 		let totals = ReadTotals {
-			rows_read: read.since(),
+			stored_rows_read: read.since(),
+			memory_rows_read: memory.since(),
 			dead_entries_walked: dead.since(),
 			page_requests: pages.since(),
 		};

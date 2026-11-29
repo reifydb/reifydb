@@ -8,7 +8,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask},
-	metrics::scan::record_rows_read,
+	metrics::scan::record_stored_rows_read,
 };
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
 use tracing::instrument;
@@ -102,7 +102,7 @@ impl SqlitePersistent {
 			false,
 			mask.intersect(tables.keyspaces()),
 		);
-		record_rows_read(rows.len() as u64);
+		record_stored_rows_read(rows.len() as u64);
 		let items: Vec<(GroupStateKey, EncodedPodRow)> = rows
 			.into_iter()
 			.map(|(key, bytes)| (GroupStateKey::bound_unchecked(key), decode_row(bytes)))
@@ -126,7 +126,7 @@ impl SqlitePersistent {
 			return Err(StoreOperatorError::Closed);
 		};
 		let rows = route::bounded(conn, operator, tables, &range, batch_size.saturating_add(1), reverse);
-		record_rows_read(rows.len() as u64);
+		record_stored_rows_read(rows.len() as u64);
 		let items: Vec<(GroupStateKey, EncodedPodRow)> = rows
 			.into_iter()
 			.map(|(key, bytes)| (GroupStateKey::bound_unchecked(key), decode_row(bytes)))

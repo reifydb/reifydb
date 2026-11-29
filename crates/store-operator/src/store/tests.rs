@@ -29,7 +29,7 @@ use reifydb_core::{
 		},
 		typed::direction::Desc,
 	},
-	metrics::scan::{PageRequests, RowsRead},
+	metrics::scan::{PageRequests, StoredRowsRead},
 	state::typed::typed_key,
 };
 use reifydb_filter::source::KeyFilterSource;
@@ -552,7 +552,7 @@ fn an_emptiness_probe_crosses_a_tombstone_wall_in_pages_not_in_handfuls() {
 fn lookup(store: &StandardOperatorStore, step: u64) -> (u64, u64, usize) {
 	let page = RangePage::new(WalkStep::new(NonZeroU64::new(step).unwrap()), RowLimit::new(NonZeroU64::MIN));
 	let pages = PageRequests::sample();
-	let rows = RowsRead::sample();
+	let rows = StoredRowsRead::sample();
 	let batch = store.range_batch(forget_range(), page).unwrap();
 	(pages.since(), rows.since(), batch.items.len())
 }
