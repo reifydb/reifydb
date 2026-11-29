@@ -798,3 +798,39 @@ fn a_limited_state_range_answers_more_only_when_a_visible_row_follows_the_limit(
 	assert_eq!(fresh.items.iter().map(|row| row.key.clone()).collect::<Vec<_>>(), keys(&["r0", "r3", "r4"]));
 	assert!(fresh.has_more, "a pending row ahead of the page pushes a stored row past the limit");
 }
+
+#[test]
+fn a_limited_state_range_counts_a_pending_row_past_the_stored_ones_and_a_replaced_row_once() {
+	// A merge that trusts the store's answer for more misses a pending row behind the last stored one.
+	let engine = TestEngine::new();
+	let operator = OperatorId(1);
+	for name in ["r1", "r2", "r3"] {
+		seed_state_row(&engine, operator, &make_key(name), make_value("stored"));
+	}
+
+	let mut txn = deferred_shared(&engine);
+	txn.state_set(operator, vec![(make_key("r2"), make_value("pending")), (make_key("r9"), make_value("pending"))])
+		.unwrap();
+	let range = key_range(Bound::Included("r1"), Bound::Included("r9"));
+	let keys = |names: &[&str]| names.iter().map(|name| full_key(operator, &make_key(name))).collect::<Vec<_>>();
+	let all = ["r1", "r2", "r3", "r9"];
+
+	for limit in 1..=5usize {
+		let page = txn.state_range(operator, StateRange::forward(range.clone(), "test").limit(limit)).unwrap();
+		let cut = limit.min(all.len());
+
+		assert_eq!(
+			page.items.iter().map(|row| row.key.clone()).collect::<Vec<_>>(),
+			keys(&all[..cut]),
+			"a limit of {limit} must hold the first {cut} visible rows, each once"
+		);
+		assert_eq!(
+			page.has_more,
+			all.len() > limit,
+			"a limit of {limit} must say whether a visible row follows"
+		);
+		if let Some(replaced) = page.items.iter().find(|row| row.key == full_key(operator, &make_key("r2"))) {
+			assert_eq!(replaced.bytes, make_value("pending").into_bytes(), "the pending value must win");
+		}
+	}
+}
