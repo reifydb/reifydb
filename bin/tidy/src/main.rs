@@ -29,6 +29,21 @@ struct Totals {
 	files: usize,
 }
 
+#[derive(Clone, Copy)]
+struct Pool<'run> {
+	root: &'run Root,
+	paths: &'run [PathBuf],
+	next: &'run AtomicUsize,
+}
+
+struct Printer<'run> {
+	root: &'run Root,
+	paths: &'run [PathBuf],
+	waiting: BTreeMap<usize, Vec<String>>,
+	due: usize,
+	totals: Totals,
+}
+
 fn main() -> ExitCode {
 	match run() {
 		Ok(code) => code,
@@ -37,13 +52,19 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode, Box<dyn Error>> {
-	let root = Root(env::current_dir()?);
+	let directory = env::current_dir()?;
+	let root = Root(directory);
 	let Some(paths) = run_paths(&root.0)? else {
-		eprintln!("usage: reifydb-tidy [changed]");
-		return Ok(ExitCode::from(2));
+		return run_usage();
 	};
 	let totals = run_check(&root, &paths)?;
-	Ok(run_summary(&totals))
+	let code = run_summary(&totals);
+	Ok(code)
+}
+
+fn run_usage() -> Result<ExitCode, Box<dyn Error>> {
+	eprintln!("usage: reifydb-tidy [changed]");
+	Ok(ExitCode::from(2))
 }
 
 fn run_paths(root: &Path) -> Result<Option<Vec<PathBuf>>, Box<dyn Error>> {
@@ -57,29 +78,54 @@ fn run_paths(root: &Path) -> Result<Option<Vec<PathBuf>>, Box<dyn Error>> {
 fn run_check(root: &Root, paths: &[PathBuf]) -> Result<Totals, Box<dyn Error>> {
 	let workers = thread::available_parallelism()?.get();
 	let next = AtomicUsize::new(0);
+	let pool = Pool {
+		root,
+		paths,
+		next: &next,
+	};
 	let (sender, receiver) = mpsc::channel();
 	thread::scope(|scope| {
 		for _ in 0..workers {
 			let sender = sender.clone();
-			let next = &next;
-			scope.spawn(move || run_check_worker(root, paths, next, sender));
+			scope.spawn(move || pool.work(sender));
 		}
 		drop(sender);
-		run_check_print(root, paths, receiver)
+		pool.print(receiver)
 	})
 }
 
-fn run_check_worker(root: &Root, paths: &[PathBuf], next: &AtomicUsize, sender: Sender<Checked>) {
-	loop {
-		let index = next.fetch_add(1, Ordering::Relaxed);
-		let Some(path) = paths.get(index) else {
-			return;
-		};
-		let checked = run_check_worker_file(root, path);
-		let is_closed = sender.send((index, checked)).is_err();
-		if is_closed {
-			return;
+impl Pool<'_> {
+	fn work(self, sender: Sender<Checked>) -> Option<()> {
+		loop {
+			self.claim(&sender)?;
 		}
+	}
+
+	fn claim(self, sender: &Sender<Checked>) -> Option<()> {
+		let index = self.next.fetch_add(1, Ordering::Relaxed);
+		let path = self.paths.get(index)?;
+		let checked = run_check_worker_file(self.root, path);
+		let sent = sender.send((index, checked));
+		sent.ok()
+	}
+
+	fn print(self, receiver: Receiver<Checked>) -> Result<Totals, Box<dyn Error>> {
+		let waiting = BTreeMap::new();
+		let totals = Totals {
+			violations: 0,
+			files: 0,
+		};
+		let mut printer = Printer {
+			root: self.root,
+			paths: self.paths,
+			waiting,
+			due: 0,
+			totals,
+		};
+		for (index, checked) in receiver {
+			printer.take(index, checked)?;
+		}
+		Ok(printer.totals)
 	}
 }
 
@@ -97,21 +143,28 @@ fn run_check_worker_file_line(breach: &Breach) -> String {
 	}
 }
 
-fn run_check_print(root: &Root, paths: &[PathBuf], receiver: Receiver<Checked>) -> Result<Totals, Box<dyn Error>> {
-	let mut totals = Totals {
-		violations: 0,
-		files: 0,
-	};
-	let mut waiting = BTreeMap::new();
-	let mut due = 0;
-	for (index, lines) in receiver {
-		waiting.insert(index, lines?);
-		while let Some(lines) = waiting.remove(&due) {
-			run_check_print_file(&root.relative(&paths[due]), &lines, &mut totals);
-			due += 1;
+impl Printer<'_> {
+	fn take(&mut self, index: usize, checked: Result<Vec<String>, String>) -> Result<(), String> {
+		let lines = checked?;
+		self.waiting.insert(index, lines);
+		while let Some((due, lines)) = self.take_due() {
+			self.print(due, &lines);
 		}
+		Ok(())
 	}
-	Ok(totals)
+
+	fn take_due(&mut self) -> Option<(usize, Vec<String>)> {
+		let due = self.due;
+		let lines = self.waiting.remove(&due)?;
+		self.due += 1;
+		Some((due, lines))
+	}
+
+	fn print(&mut self, due: usize, lines: &[String]) {
+		let path = &self.paths[due];
+		let shown = self.root.relative(path);
+		run_check_print_file(&shown, lines, &mut self.totals);
+	}
 }
 
 fn run_check_print_file(shown: &str, lines: &[String], totals: &mut Totals) {

@@ -20,20 +20,27 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 		lines: Vec::new(),
 	};
 	finder.visit_file(file.tree);
-	finder.lines.extend(breaches_find_misplaced(file.tree));
+	let misplaced = file.tree.find_misplaced();
+	finder.lines.extend(misplaced);
 	finder.lines
 }
 
-fn breaches_find_misplaced(tree: &File) -> Option<Line> {
-	let position = tree.items.iter().position(TestsDeclaration::is_tests_declaration)?;
-	let is_last = position + 1 == tree.items.len();
-	if is_last {
-		return None;
+trait Misplaced {
+	fn find_misplaced(&self) -> Option<Line>;
+}
+
+impl Misplaced for File {
+	fn find_misplaced(&self) -> Option<Line> {
+		let position = self.items.iter().position(TestsDeclaration::is_tests_declaration)?;
+		let is_last = position + 1 == self.items.len();
+		if is_last {
+			return None;
+		}
+		let Item::Mod(module) = &self.items[position] else {
+			return None;
+		};
+		Some(Line::from(module.mod_token.span.start()))
 	}
-	let Item::Mod(module) = &tree.items[position] else {
-		return None;
-	};
-	Some(Line::from(module.mod_token.span.start()))
 }
 
 trait TestsDeclaration {
@@ -51,13 +58,19 @@ impl TestsDeclaration for Item {
 
 impl TestsDeclaration for ItemMod {
 	fn is_tests_declaration(&self) -> bool {
-		self.content.is_none() && self.ident == "tests" && find_marker_line(&self.attrs).is_some()
+		self.content.is_none() && self.ident == "tests" && self.attrs.find_marker_line().is_some()
 	}
 }
 
-fn find_marker_line(attributes: &[Attribute]) -> Option<Line> {
-	let marker = attributes.iter().find(TestGate::is_test_gate)?;
-	Some(Line::from(marker.pound_token.span.start()))
+trait Marker {
+	fn find_marker_line(&self) -> Option<Line>;
+}
+
+impl Marker for [Attribute] {
+	fn find_marker_line(&self) -> Option<Line> {
+		let marker = self.iter().find(TestGate::is_test_gate)?;
+		Some(Line::from(marker.pound_token.span.start()))
+	}
 }
 
 trait TestGate {
@@ -88,7 +101,7 @@ impl<'ast> Visit<'ast> for Finder {
 		if item.is_tests_declaration() {
 			return;
 		}
-		if let Some(line) = find_marker_line(&item.attrs) {
+		if let Some(line) = item.attrs.find_marker_line() {
 			self.lines.push(line);
 			return;
 		}
@@ -96,7 +109,7 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
-		if let Some(line) = find_marker_line(&item.attrs) {
+		if let Some(line) = item.attrs.find_marker_line() {
 			self.lines.push(line);
 			return;
 		}
@@ -104,7 +117,7 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
-		if let Some(line) = find_marker_line(&item.attrs) {
+		if let Some(line) = item.attrs.find_marker_line() {
 			self.lines.push(line);
 			return;
 		}
@@ -112,7 +125,7 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
-		if let Some(line) = find_marker_line(&item.attrs) {
+		if let Some(line) = item.attrs.find_marker_line() {
 			self.lines.push(line);
 			return;
 		}

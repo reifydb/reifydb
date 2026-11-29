@@ -8,7 +8,9 @@ mod d2;
 mod d3;
 mod d4;
 mod e4;
+mod f1;
 mod f10;
+mod f11;
 mod f2;
 mod f3;
 mod f4;
@@ -59,7 +61,7 @@ const RULES: [(&str, Rule); 7] = [
 	("F10", f10::breaches),
 ];
 
-const FILE_RULES: [(&str, FileRule); 26] = [
+const FILE_RULES: [(&str, FileRule); 28] = [
 	("M1", m1::breaches),
 	("M2", m2::breaches),
 	("M3", m3::breaches),
@@ -86,6 +88,8 @@ const FILE_RULES: [(&str, FileRule); 26] = [
 	("P1", p1::breaches),
 	("P2", p2::breaches),
 	("F9", f9::breaches),
+	("F1", f1::breaches),
+	("F11", f11::breaches),
 ];
 
 pub(crate) struct Function<'ast> {
@@ -226,22 +230,28 @@ struct Checker<'ast> {
 
 impl<'ast> Visit<'ast> for Checker<'ast> {
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
-		self.check_function(Function {
+		let abi = item.sig.abi.as_ref();
+		let body: Option<&Block> = Some(&item.block);
+		let function = Function {
 			signature: &item.sig,
-			abi: item.sig.abi.as_ref(),
-			body: Some(&item.block),
+			abi,
+			body,
 			signature_owner: SignatureOwner::Function,
-		});
+		};
+		self.check_function(function);
 		visit::visit_item_fn(self, item);
 	}
 
 	fn visit_trait_item_fn(&mut self, item: &'ast TraitItemFn) {
-		self.check_function(Function {
+		let abi = item.sig.abi.as_ref();
+		let body = item.default.as_ref();
+		let function = Function {
 			signature: &item.sig,
-			abi: item.sig.abi.as_ref(),
-			body: item.default.as_ref(),
+			abi,
+			body,
 			signature_owner: SignatureOwner::Function,
-		});
+		};
+		self.check_function(function);
 		visit::visit_trait_item_fn(self, item);
 	}
 
@@ -256,12 +266,15 @@ impl<'ast> Visit<'ast> for Checker<'ast> {
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
-		self.check_function(Function {
+		let abi = item.sig.abi.as_ref();
+		let body = Some(&item.block);
+		let function = Function {
 			signature: &item.sig,
-			abi: item.sig.abi.as_ref(),
-			body: Some(&item.block),
+			abi,
+			body,
 			signature_owner: self.signature_owner,
-		});
+		};
+		self.check_function(function);
 		visit::visit_impl_item_fn(self, item);
 	}
 
@@ -273,12 +286,13 @@ impl<'ast> Visit<'ast> for Checker<'ast> {
 	}
 
 	fn visit_foreign_item_fn(&mut self, item: &'ast ForeignItemFn) {
-		self.check_function(Function {
+		let function = Function {
 			signature: &item.sig,
 			abi: self.foreign_abi,
 			body: None,
 			signature_owner: SignatureOwner::Function,
-		});
+		};
+		self.check_function(function);
 		visit::visit_foreign_item_fn(self, item);
 	}
 }

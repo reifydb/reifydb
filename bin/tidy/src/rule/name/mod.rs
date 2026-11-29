@@ -73,25 +73,7 @@ pub(crate) fn collect(tree: &File) -> Vec<Name> {
 
 pub(crate) fn split_text(text: &str) -> Words {
 	let parts = text.split(|letter| Letter(letter).is_separator());
-	Words(parts.flat_map(|part| split_words(part).0).collect())
-}
-
-fn split_words(text: &str) -> Words {
-	let letters = Letters(text.chars().map(Letter).collect());
-	let mut words = vec![String::new()];
-	for (index, letter) in letters.0.iter().enumerate() {
-		if letters.is_word_start(index) {
-			words.push(String::new());
-		}
-		if letter.is_underscore() {
-			continue;
-		}
-		if let Some(word) = words.last_mut() {
-			word.extend(letter.0.to_lowercase());
-		}
-	}
-	let trimmed = words.iter().map(|word| word.trim_end_matches(|letter: char| letter.is_ascii_digit()));
-	Words(trimmed.map(Word::new).filter(Word::is_filled).collect())
+	Words(parts.flat_map(|part| Words::split(part).0).collect())
 }
 
 impl Letter {
@@ -149,6 +131,24 @@ impl Word {
 }
 
 impl Words {
+	fn split(text: &str) -> Words {
+		let letters = Letters(text.chars().map(Letter).collect());
+		let mut words = vec![String::new()];
+		for (index, letter) in letters.0.iter().enumerate() {
+			if letters.is_word_start(index) {
+				words.push(String::new());
+			}
+			if letter.is_underscore() {
+				continue;
+			}
+			if let Some(word) = words.last_mut() {
+				word.extend(letter.0.to_lowercase());
+			}
+		}
+		let trimmed = words.iter().map(|word| word.trim_end_matches(|letter: char| letter.is_ascii_digit()));
+		Words(trimmed.map(Word::new).filter(Word::is_filled).collect())
+	}
+
 	pub(crate) fn first(&self) -> Option<&Word> {
 		self.0.first()
 	}
@@ -170,26 +170,28 @@ impl Words {
 	}
 }
 
-fn shape_of(written: &Type) -> Shape {
-	let Type::Path(written) = written else {
-		return Shape::Other;
-	};
-	let Some(last) = written.path.segments.last() else {
-		return Shape::Other;
-	};
-	if last.ident.is_named(BOOL) {
-		return Shape::Bool;
+impl Shape {
+	fn of(written: &Type) -> Shape {
+		let Type::Path(written) = written else {
+			return Shape::Other;
+		};
+		let Some(last) = written.path.segments.last() else {
+			return Shape::Other;
+		};
+		if last.ident.is_named(BOOL) {
+			return Shape::Bool;
+		}
+		if last.ident.is_named(OPTION) {
+			return Shape::Option;
+		}
+		Shape::Other
 	}
-	if last.ident.is_named(OPTION) {
-		return Shape::Option;
-	}
-	Shape::Other
-}
 
-fn shape_of_return(output: &ReturnType) -> Shape {
-	match output {
-		ReturnType::Type(_, written) => shape_of(written),
-		ReturnType::Default => Shape::Other,
+	fn of_return(output: &ReturnType) -> Shape {
+		match output {
+			ReturnType::Type(_, written) => Shape::of(written),
+			ReturnType::Default => Shape::Other,
+		}
 	}
 }
 
@@ -246,6 +248,10 @@ impl Name {
 }
 
 impl Walk {
+	fn is_inherent(&self) -> bool {
+		!self.trait_impl
+	}
+
 	fn push(&mut self, ident: &Ident, kind: Kind, shape: Shape) {
 		let raw = ident.to_string();
 		let text = raw.trim_start_matches(RAW_PREFIX);
@@ -253,7 +259,7 @@ impl Walk {
 		self.names.push(Name {
 			text: text.to_string(),
 			line: Line::from(start),
-			words: split_words(text),
+			words: Words::split(text),
 			kind,
 			shape,
 			index: self.indexes.contains(&start),
@@ -278,12 +284,16 @@ impl Walk {
 
 	fn mark_closures(&mut self, call: &ExprMethodCall) {
 		for argument in &call.args {
-			let Expr::Closure(closure) = argument else {
-				continue;
-			};
-			for input in &closure.inputs {
-				self.mark_enumerate_index(input);
-			}
+			self.mark_closure(argument);
+		}
+	}
+
+	fn mark_closure(&mut self, argument: &Expr) {
+		let Expr::Closure(closure) = argument else {
+			return;
+		};
+		for input in &closure.inputs {
+			self.mark_enumerate_index(input);
 		}
 	}
 }
@@ -299,7 +309,7 @@ impl<'ast> Visit<'ast> for Walk {
 	fn visit_pat_type(&mut self, typed: &'ast PatType) {
 		let outer = self.shape;
 		self.shape = match &*typed.pat {
-			Pat::Ident(_) => shape_of(&typed.ty),
+			Pat::Ident(_) => Shape::of(&typed.ty),
 			_ => Shape::Other,
 		};
 		self.visit_pat(&typed.pat);
@@ -325,46 +335,53 @@ impl<'ast> Visit<'ast> for Walk {
 	}
 
 	fn visit_field(&mut self, field: &'ast Field) {
+		let shape = Shape::of(&field.ty);
 		if let Some(ident) = &field.ident {
-			self.push(ident, Kind::Value, shape_of(&field.ty));
+			self.push(ident, Kind::Value, shape);
 		}
 		visit::visit_field(self, field);
 	}
 
 	fn visit_item_const(&mut self, item: &'ast ItemConst) {
-		self.push(&item.ident, Kind::Value, shape_of(&item.ty));
+		let shape = Shape::of(&item.ty);
+		self.push(&item.ident, Kind::Value, shape);
 		visit::visit_item_const(self, item);
 	}
 
 	fn visit_item_static(&mut self, item: &'ast ItemStatic) {
-		self.push(&item.ident, Kind::Value, shape_of(&item.ty));
+		let shape = Shape::of(&item.ty);
+		self.push(&item.ident, Kind::Value, shape);
 		visit::visit_item_static(self, item);
 	}
 
 	fn visit_impl_item_const(&mut self, item: &'ast ImplItemConst) {
-		self.push(&item.ident, Kind::Value, shape_of(&item.ty));
+		let shape = Shape::of(&item.ty);
+		self.push(&item.ident, Kind::Value, shape);
 		visit::visit_impl_item_const(self, item);
 	}
 
 	fn visit_trait_item_const(&mut self, item: &'ast TraitItemConst) {
-		self.push(&item.ident, Kind::Value, shape_of(&item.ty));
+		let shape = Shape::of(&item.ty);
+		self.push(&item.ident, Kind::Value, shape);
 		visit::visit_trait_item_const(self, item);
 	}
 
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
-		self.push(&item.sig.ident, Kind::Function, shape_of_return(&item.sig.output));
+		let shape = Shape::of_return(&item.sig.output);
+		self.push(&item.sig.ident, Kind::Function, shape);
 		visit::visit_item_fn(self, item);
 	}
 
 	fn visit_trait_item_fn(&mut self, item: &'ast TraitItemFn) {
-		self.push(&item.sig.ident, Kind::Function, shape_of_return(&item.sig.output));
+		let shape = Shape::of_return(&item.sig.output);
+		self.push(&item.sig.ident, Kind::Function, shape);
 		visit::visit_trait_item_fn(self, item);
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
-		let is_inherent = !self.trait_impl;
-		if is_inherent {
-			self.push(&item.sig.ident, Kind::Function, shape_of_return(&item.sig.output));
+		let shape = Shape::of_return(&item.sig.output);
+		if self.is_inherent() {
+			self.push(&item.sig.ident, Kind::Function, shape);
 		}
 		visit::visit_impl_item_fn(self, item);
 	}

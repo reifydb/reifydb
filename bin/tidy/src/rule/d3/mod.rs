@@ -85,14 +85,18 @@ impl Finder {
 			return;
 		}
 		for argument in &signature.inputs {
-			let FnArg::Typed(typed) = argument else {
-				continue;
-			};
-			let Pat::Ident(pattern) = typed.pat.as_ref() else {
-				continue;
-			};
-			self.check_name(&pattern.ident, &typed.ty);
+			self.check_argument(argument);
 		}
+	}
+
+	fn check_argument(&mut self, argument: &FnArg) {
+		let FnArg::Typed(typed) = argument else {
+			return;
+		};
+		let Pat::Ident(pattern) = typed.pat.as_ref() else {
+			return;
+		};
+		self.check_name(&pattern.ident, &typed.ty);
 	}
 
 	fn check_name(&mut self, name: &Ident, kind: &Type) {

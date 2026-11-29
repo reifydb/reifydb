@@ -3,7 +3,7 @@
 
 use syn::parse_file;
 
-use super::{Kind, Name, Shape, Words, collect, split_text, split_words};
+use super::{Kind, Name, Shape, Words, collect, split_text};
 
 fn names(text: &str) -> Vec<Name> {
 	// The text must parse, otherwise an empty list would pass every "is not collected" assertion for nothing.
@@ -38,21 +38,21 @@ fn pair(text: &str, shape: Shape) -> (String, Shape) {
 #[test]
 fn a_name_is_cut_at_underscores_and_capitals() {
 	// Every rule matches whole words, so a wrong cut either hides a banned word or invents one.
-	assert_eq!(spellings(split_words("row_count")), ["row", "count"]);
-	assert_eq!(spellings(split_words("RowCount")), ["row", "count"]);
-	assert_eq!(spellings(split_words("ROWS_MAX")), ["rows", "max"]);
-	assert_eq!(spellings(split_words("HTTPServer")), ["http", "server"]);
-	assert_eq!(spellings(split_words("_unused")), ["unused"]);
-	assert_eq!(spellings(split_words("column")), ["column"]);
+	assert_eq!(spellings(Words::split("row_count")), ["row", "count"]);
+	assert_eq!(spellings(Words::split("RowCount")), ["row", "count"]);
+	assert_eq!(spellings(Words::split("ROWS_MAX")), ["rows", "max"]);
+	assert_eq!(spellings(Words::split("HTTPServer")), ["http", "server"]);
+	assert_eq!(spellings(Words::split("_unused")), ["unused"]);
+	assert_eq!(spellings(Words::split("column")), ["column"]);
 }
 
 #[test]
 fn digits_at_the_end_of_a_word_are_dropped() {
 	// A digit must never hide an abbreviation, while a word made of digits alone is no word at all.
-	assert_eq!(spellings(split_words("txn1")), ["txn"]);
-	assert_eq!(spellings(split_words("in_txn22_scope")), ["in", "txn", "scope"]);
-	assert_eq!(spellings(split_words("x86_64")), ["x"]);
-	assert_eq!(spellings(split_words("Utf8Text")), ["utf", "text"]);
+	assert_eq!(spellings(Words::split("txn1")), ["txn"]);
+	assert_eq!(spellings(Words::split("in_txn22_scope")), ["in", "txn", "scope"]);
+	assert_eq!(spellings(Words::split("x86_64")), ["x"]);
+	assert_eq!(spellings(Words::split("Utf8Text")), ["utf", "text"]);
 }
 
 #[test]

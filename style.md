@@ -11,19 +11,22 @@ benches alike. A rule that differs for tests says so itself.
 its own is a function declared in the same file that does not return `bool`. Every
 other function is a working function: it loops, branches and computes.
 
-The body of a steering function is a list of steps. A step is one call. Its receiver
-and arguments are plain values (F9), and `?` and `.await` may follow. A step may bind
-its result: `let rows = self.drain_live_rows(now);`.
+The body of a steering function is a list of steps. A step is one call or one macro
+call. Its receiver and arguments are plain values (F9), and `?` and `.await` may
+follow. A step may bind its result: `let rows = self.drain_live_rows(now);`.
 
 Besides steps, a steering function holds only:
-- a guard with an early return
-- a `match` or an `if` with `else` whose arms are each one step
+- a guard: `if` with one question, or `let` with `else`, whose body is only a
+  `return` or a macro call
+- a `match` or an `if`, with or without `else`, whose arms are each one step
 - a loop whose body is one step
-- an assignment of a plain value: `self.flushed_at = now;`
+- an assignment or a `let` of a plain value: `self.flushed_at = now;`. A `let` may
+  also bind a struct, a tuple or a variant built from plain values
 - its result: a plain value, one call, or a struct, a tuple or a variant built from
   plain values
 
-It holds no arithmetic, no chain of calls and no closure.
+It holds no arithmetic, no chain of calls and no closure. A call to a helper of its
+own inside a closure still makes the function a steering function.
 
 **Why.** A steering function reads as a list of steps. A reader learns what happens
 without reading how.
@@ -44,6 +47,10 @@ fn flush(&mut self, now: Instant) -> Result<(), StoreError> {
 	}
 	Ok(())
 }
+
+fn drain_live_rows(&mut self, now: Instant) -> Vec<Row> {
+	self.rows.drain(..).filter(|row| row.is_live(now)).collect()
+}
 ```
 
 **Good.**
@@ -60,7 +67,22 @@ fn flush(&mut self, now: Instant) -> Result<(), StoreError> {
 	self.flushed_at = now;
 	Ok(())
 }
+
+fn count_flushed(&mut self, rows: &[Row]) {
+	self.metrics.flushed += rows.len();
+}
+
+fn unindex(&mut self, rows: &[Row]) {
+	for row in rows {
+		if row.is_indexed() {
+			self.index.remove(&row.key);
+		}
+	}
+}
 ```
+
+**Exception.** A test file is not checked. In a function that returns `bool`, the result
+is not checked: it is the answer (F9).
 
 **Enforced by.** `tidy`. F2, F3, F4, F5 and F7 stay the alarms for size.
 
@@ -250,8 +272,8 @@ fn apply_decode(change: &Change) -> Result<Vec<Row>> { .. }
 ## F9 - a condition is one named question
 
 **Rule.** A condition is a name, a field, or one call. It holds no comparison, no `&&`,
-no `||` and no `!`. This holds for `if`, `else if`, `while`, a match guard and the
-condition that follows an `if let`.
+no `||` and no `!`. This holds for `if`, `while`, a match guard and the condition that
+follows an `if let`.
 
 The receiver and the arguments of the call are plain values: a name, a field path or a
 literal, with `&` or `*` in front. `?` and `.await` may follow the call. An index by a
@@ -356,6 +378,42 @@ impl Directory for Path {
 
 **Exception.** A question that takes no argument asks about no value and stays a function.
 A function with a foreign calling convention keeps the signature the other side fixed.
+
+**Enforced by.** `tidy`.
+
+## F11 - no `else if`
+
+**Rule.** An `if` is never followed by `else if`. Write one guard per case, or a
+`match`.
+
+**Why.** A case in a chain holds only when every case above it failed. The reader
+carries all of them. A guard or a `match` arm stands alone.
+
+**Bad.**
+```rust
+fn tier(size: Size) -> Tier {
+	if size.is_small() {
+		Tier::Small
+	} else if size.is_medium() {
+		Tier::Medium
+	} else {
+		Tier::Large
+	}
+}
+```
+
+**Good.**
+```rust
+fn tier(size: Size) -> Tier {
+	if size.is_small() {
+		return Tier::Small;
+	}
+	if size.is_medium() {
+		return Tier::Medium;
+	}
+	Tier::Large
+}
+```
 
 **Enforced by.** `tidy`.
 

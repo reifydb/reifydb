@@ -18,7 +18,7 @@ fn an_else_if_chain_does_not_deepen_and_a_block_closure_does() {
 	let chain = "fn scan() { for row in rows { while due { if first {} else if second {} else if third {} else {} } } }";
 	let closure = "fn scan() { for row in rows { if due { rows.for_each(|row| { if armed { step(); } }); } } }";
 	let inline = "fn scan() { for row in rows { if due { while armed { rows.map(|row| row.key); } } } }";
-	assert!(rules(chain).is_empty());
+	assert_eq!(rules(chain), ["F11", "F11"]);
 	assert_eq!(rules(closure), ["F3"]);
 	assert!(rules(inline).is_empty());
 }

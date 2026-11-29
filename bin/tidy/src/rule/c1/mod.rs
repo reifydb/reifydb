@@ -85,27 +85,32 @@ impl Finder {
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
-		self.allow_safety_doc(find_unsafe(&item.sig.safety), &item.attrs);
+		let unsafety = find_unsafe(&item.sig.safety);
+		self.allow_safety_doc(unsafety, &item.attrs);
 		visit::visit_item_fn(self, item);
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
-		self.allow_safety_doc(find_unsafe(&item.sig.safety), &item.attrs);
+		let unsafety = find_unsafe(&item.sig.safety);
+		self.allow_safety_doc(unsafety, &item.attrs);
 		visit::visit_impl_item_fn(self, item);
 	}
 
 	fn visit_trait_item_fn(&mut self, item: &'ast TraitItemFn) {
-		self.allow_safety_doc(find_unsafe(&item.sig.safety), &item.attrs);
+		let unsafety = find_unsafe(&item.sig.safety);
+		self.allow_safety_doc(unsafety, &item.attrs);
 		visit::visit_trait_item_fn(self, item);
 	}
 
 	fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
-		self.allow_safety_doc(item.unsafety.as_ref(), &item.attrs);
+		let unsafety = item.unsafety.as_ref();
+		self.allow_safety_doc(unsafety, &item.attrs);
 		visit::visit_item_impl(self, item);
 	}
 
 	fn visit_item_trait(&mut self, item: &'ast ItemTrait) {
-		self.allow_safety_doc(item.unsafety.as_ref(), &item.attrs);
+		let unsafety = item.unsafety.as_ref();
+		self.allow_safety_doc(unsafety, &item.attrs);
 		visit::visit_item_trait(self, item);
 	}
 

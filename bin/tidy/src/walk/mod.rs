@@ -4,7 +4,8 @@
 use std::{
 	error::Error,
 	ffi::OsStr,
-	fs,
+	fs::{self, DirEntry, ReadDir},
+	io,
 	path::{Component, Path, PathBuf},
 	process::Command,
 };
@@ -13,28 +14,41 @@ const ROOTS: [&str; 3] = ["crates", "bin", "pkg"];
 
 const SKIPPED: [&str; 2] = ["target", "node_modules"];
 
+const GIT_CHANGED: [&str; 4] = ["diff", "--name-only", "--diff-filter=d", "@{upstream}"];
+
+const GIT_UNTRACKED: [&str; 3] = ["ls-files", "--others", "--exclude-standard"];
+
 pub(crate) fn all(root: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
 	let mut found = Vec::new();
 	for name in ROOTS {
-		all_visit(&root.join(name), &mut found)?;
+		all_root(root, name, &mut found)?;
 	}
 	found.sort();
 	Ok(found)
 }
 
+fn all_root(root: &Path, name: &str, found: &mut Vec<PathBuf>) -> Result<(), Box<dyn Error>> {
+	let directory = root.join(name);
+	all_visit(&directory, found)
+}
+
 fn all_visit(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), Box<dyn Error>> {
-	let entries = fs::read_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
+	let entries = directory.read_entries()?;
 	for entry in entries {
-		let entry = entry?;
-		let path = entry.path();
-		let kind = entry.file_type()?;
-		if kind.is_dir() {
-			all_visit_directory(&path, found)?;
-			continue;
-		}
-		if path.is_rust() {
-			found.push(path);
-		}
+		all_visit_entry(entry, found)?;
+	}
+	Ok(())
+}
+
+fn all_visit_entry(entry: io::Result<DirEntry>, found: &mut Vec<PathBuf>) -> Result<(), Box<dyn Error>> {
+	let entry = entry?;
+	let path = entry.path();
+	let kind = entry.file_type()?;
+	if kind.is_dir() {
+		return all_visit_directory(&path, found);
+	}
+	if path.is_rust() {
+		found.push(path);
 	}
 	Ok(())
 }
@@ -47,10 +61,10 @@ fn all_visit_directory(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(),
 }
 
 pub(crate) fn changed(root: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-	let mut names = changed_git(root, &["diff", "--name-only", "--diff-filter=d", "@{upstream}"])?;
-	names.push_str(&changed_git(root, &["ls-files", "--others", "--exclude-standard"])?);
-	let mut found: Vec<PathBuf> =
-		names.lines().map(Path::new).filter(RustFile::is_tracked_source).map(|path| root.join(path)).collect();
+	let mut names = changed_git(root, &GIT_CHANGED)?;
+	let untracked = changed_git(root, &GIT_UNTRACKED)?;
+	names.push_str(&untracked);
+	let mut found = names.tracked_sources(root);
 	found.sort();
 	found.dedup();
 	Ok(found)
@@ -107,11 +121,26 @@ impl DirectoryName for Component<'_> {
 
 trait Directory {
 	fn is_skipped(&self) -> bool;
+	fn read_entries(&self) -> Result<ReadDir, String>;
 }
 
 impl Directory for Path {
 	fn is_skipped(&self) -> bool {
 		self.components().next_back().is_some_and(DirectoryName::is_skipped)
+	}
+
+	fn read_entries(&self) -> Result<ReadDir, String> {
+		fs::read_dir(self).map_err(|error| format!("{}: {error}", self.display()))
+	}
+}
+
+trait ChangedNames {
+	fn tracked_sources(&self, root: &Path) -> Vec<PathBuf>;
+}
+
+impl ChangedNames for str {
+	fn tracked_sources(&self, root: &Path) -> Vec<PathBuf> {
+		self.lines().map(Path::new).filter(RustFile::is_tracked_source).map(|path| root.join(path)).collect()
 	}
 }
 

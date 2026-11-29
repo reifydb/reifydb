@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use proc_macro2::{LexError, LineColumn, Literal, Span, TokenStream, TokenTree};
+use proc_macro2::{Group, Ident, LexError, LineColumn, Literal, Span, TokenStream, TokenTree};
 use syn::Lit;
 
 use crate::rule::position::{Line, Offset};
@@ -70,6 +70,12 @@ struct Piece {
 	end: Offset,
 }
 
+struct Pieces<'lines, 'text> {
+	lines: &'lines Lines<'text>,
+	cursor: Offset,
+	end: Offset,
+}
+
 struct Cursor<'text> {
 	text: &'text str,
 	offset: Offset,
@@ -78,22 +84,21 @@ struct Cursor<'text> {
 pub(crate) fn scan(text: &str) -> Result<Scan, LexError> {
 	let stream: TokenStream = text.parse()?;
 	let lines = Lines::new(text);
-	let mut leaves = Leaves {
-		lines: &lines,
-		tokens: Vec::new(),
-		strings: Vec::new(),
-		unsafe_lines: Vec::new(),
-	};
+	let mut leaves = Leaves::new(&lines);
 	leaves.collect(stream);
+	let length = text.len();
+	let end = Offset::new(length);
+	let gaps = scan_gaps(&leaves.tokens, end);
 	let mut comments = Vec::new();
-	for gap in scan_gaps(&leaves.tokens, Offset::new(text.len())) {
-		comments.extend(lines.comments(&gap));
+	for gap in &gaps {
+		lines.extend_comments(gap, &mut comments);
 	}
-	Ok(Scan {
+	let scan = Scan {
 		comments,
 		strings: leaves.strings,
 		unsafe_lines: leaves.unsafe_lines,
-	})
+	};
+	Ok(scan)
 }
 
 fn scan_gaps(tokens: &[Token], end: Offset) -> Vec<Gap> {
@@ -127,31 +132,37 @@ fn scan_gaps(tokens: &[Token], end: Offset) -> Vec<Gap> {
 	gaps
 }
 
-fn piece_block_length(text: &str) -> usize {
-	let mut depth: usize = 0;
-	let mut cursor = Cursor {
-		text,
-		offset: Offset::START,
-	};
-	while cursor.is_inside() {
-		let rest = cursor.rest();
-		if rest.starts_with(BLOCK_OPENER) {
-			depth += 1;
-			cursor.advance(BLOCK_OPENER.len());
-			continue;
+trait BlockComment {
+	fn block_length(&self) -> usize;
+}
+
+impl BlockComment for str {
+	fn block_length(&self) -> usize {
+		let mut depth: usize = 0;
+		let mut cursor = Cursor {
+			text: self,
+			offset: Offset::START,
+		};
+		while cursor.is_inside() {
+			let rest = cursor.rest();
+			if rest.starts_with(BLOCK_OPENER) {
+				depth += 1;
+				cursor.advance(BLOCK_OPENER.len());
+				continue;
+			}
+			if cursor.is_plain_text() {
+				cursor.advance(rest.chars().next().map_or(1, char::len_utf8));
+				continue;
+			}
+			depth -= 1;
+			cursor.advance(BLOCK_CLOSER.len());
+			let is_closed = depth == 0;
+			if is_closed {
+				return cursor.offset.bytes();
+			}
 		}
-		if cursor.is_plain_text() {
-			cursor.advance(rest.chars().next().map_or(1, char::len_utf8));
-			continue;
-		}
-		depth -= 1;
-		cursor.advance(BLOCK_CLOSER.len());
-		let is_closed = depth == 0;
-		if is_closed {
-			return cursor.offset.bytes();
-		}
+		self.len()
 	}
-	text.len()
 }
 
 impl<'text> Cursor<'text> {
@@ -185,6 +196,76 @@ impl Comment {
 	fn is_unmarked(&self) -> bool {
 		let body = self.text.trim_start_matches('/').trim_start();
 		!body.starts_with(SAFETY_MARKER)
+	}
+
+	fn join(&mut self, last_line: Line, text: &str) {
+		self.last_line = last_line;
+		self.text.push('\n');
+		self.text.push_str(text);
+	}
+}
+
+trait Comments {
+	fn find_open(&mut self, gap: &Gap, line: Line) -> Option<&mut Comment>;
+	fn push_new(&mut self, gap: &Gap, run: Run, text: &str);
+}
+
+impl Comments for Vec<Comment> {
+	fn find_open(&mut self, gap: &Gap, line: Line) -> Option<&mut Comment> {
+		self.last_mut().filter(|open| open.is_joined_by(gap, line))
+	}
+
+	fn push_new(&mut self, gap: &Gap, run: Run, text: &str) {
+		let trailing = gap.is_trailing(run.line);
+		let leading = gap.previous_line.is_none();
+		let joins_previous = gap.is_joining(run.line, self);
+		let owned = text.to_string();
+		let comment = Comment {
+			line: run.line,
+			last_line: run.last_line,
+			text: owned,
+			next_line: gap.next_line,
+			leading,
+			trailing,
+			joins_previous,
+		};
+		self.push(comment);
+	}
+}
+
+trait Keyword {
+	fn is_unsafe(&self) -> bool;
+}
+
+impl Keyword for Ident {
+	fn is_unsafe(&self) -> bool {
+		self == "unsafe"
+	}
+}
+
+impl Piece {
+	fn last_byte(&self) -> Offset {
+		Offset::new(self.end.bytes() - 1)
+	}
+}
+
+impl Iterator for Pieces<'_, '_> {
+	type Item = Piece;
+
+	fn next(&mut self) -> Option<Piece> {
+		let piece = self.lines.piece(self.cursor, self.end)?;
+		self.cursor = piece.end;
+		Some(piece)
+	}
+}
+
+impl Gap {
+	fn is_trailing(&self, line: Line) -> bool {
+		self.previous_line == Some(line)
+	}
+
+	fn is_joining(&self, line: Line, comments: &[Comment]) -> bool {
+		!self.is_trailing(line) && comments.last().is_some_and(Comment::is_standalone)
 	}
 }
 
@@ -265,33 +346,42 @@ impl<'text> Lines<'text> {
 		Line::new(self.starts.partition_point(|start| start.is_at_or_before(offset)))
 	}
 
+	fn extend_comments(&self, gap: &Gap, comments: &mut Vec<Comment>) {
+		let found = self.comments(gap);
+		comments.extend(found);
+	}
+
 	fn comments(&self, gap: &Gap) -> Vec<Comment> {
-		let mut comments: Vec<Comment> = Vec::new();
-		let mut cursor = gap.start;
-		while let Some(piece) = self.piece(cursor, gap.end) {
-			cursor = piece.end;
-			let line = self.line_of(piece.start);
-			let last_line = self.line_of(Offset::new(piece.end.bytes() - 1));
-			let trailing = gap.previous_line == Some(line);
-			let text = &self.text[piece.start.bytes()..piece.end.bytes()];
-			let open = comments.last_mut().filter(|open| open.is_joined_by(gap, line));
-			if let Some(open) = open {
-				open.last_line = last_line;
-				open.text.push('\n');
-				open.text.push_str(text);
-				continue;
-			}
-			comments.push(Comment {
-				line,
-				last_line,
-				text: text.to_string(),
-				next_line: gap.next_line,
-				leading: gap.previous_line.is_none(),
-				trailing,
-				joins_previous: !trailing && comments.last().is_some_and(Comment::is_standalone),
-			});
+		let pieces = Pieces {
+			lines: self,
+			cursor: gap.start,
+			end: gap.end,
+		};
+		let mut comments = Vec::new();
+		for piece in pieces {
+			self.add_comment(gap, &piece, &mut comments);
 		}
 		comments
+	}
+
+	fn add_comment(&self, gap: &Gap, piece: &Piece, comments: &mut Vec<Comment>) {
+		let line = self.line_of(piece.start);
+		let last = piece.last_byte();
+		let last_line = self.line_of(last);
+		let run = Run {
+			line,
+			last_line,
+		};
+		let text = self.text_of(piece);
+		let open = comments.find_open(gap, line);
+		match open {
+			Some(open) => open.join(last_line, text),
+			None => comments.push_new(gap, run, text),
+		}
+	}
+
+	fn text_of(&self, piece: &Piece) -> &'text str {
+		&self.text[piece.start.bytes()..piece.end.bytes()]
 	}
 
 	fn piece(&self, start: Offset, end: Offset) -> Option<Piece> {
@@ -300,7 +390,7 @@ impl<'text> Lines<'text> {
 		let opener = gap.find(LINE_OPENER).into_iter().chain(block).min()?;
 		let rest = &gap[opener..];
 		let length = match block == Some(opener) {
-			true => piece_block_length(rest),
+			true => rest.block_length(),
 			false => rest.find('\n').unwrap_or(rest.len()),
 		};
 		Some(Piece {
@@ -310,29 +400,61 @@ impl<'text> Lines<'text> {
 	}
 }
 
-impl Leaves<'_> {
+impl<'text> Leaves<'text> {
+	fn new(lines: &'text Lines<'text>) -> Leaves<'text> {
+		Leaves {
+			lines,
+			tokens: Vec::new(),
+			strings: Vec::new(),
+			unsafe_lines: Vec::new(),
+		}
+	}
+
 	fn collect(&mut self, stream: TokenStream) {
 		for tree in stream {
-			match tree {
-				TokenTree::Group(group) => {
-					self.push(group.span_open());
-					self.collect(group.stream());
-					self.push(group.span_close());
-				}
-				TokenTree::Ident(ident) => {
-					let is_unsafe = ident == "unsafe";
-					if is_unsafe {
-						self.unsafe_lines.push(Line::from(ident.span().start()));
-					}
-					self.push(ident.span());
-				}
-				TokenTree::Literal(literal) => {
-					self.push_string(&literal);
-					self.push(literal.span());
-				}
-				other => self.push(other.span()),
-			}
+			self.collect_tree(tree);
 		}
+	}
+
+	fn collect_tree(&mut self, tree: TokenTree) {
+		match tree {
+			TokenTree::Group(group) => self.collect_group(&group),
+			TokenTree::Ident(ident) => self.push_ident(&ident),
+			TokenTree::Literal(literal) => self.push_literal(&literal),
+			other => self.push_tree(&other),
+		}
+	}
+
+	fn collect_group(&mut self, group: &Group) {
+		let open = group.span_open();
+		self.push(open);
+		let stream = group.stream();
+		self.collect(stream);
+		let close = group.span_close();
+		self.push(close);
+	}
+
+	fn push_ident(&mut self, ident: &Ident) {
+		let span = ident.span();
+		if ident.is_unsafe() {
+			self.mark_unsafe(span);
+		}
+		self.push(span);
+	}
+
+	fn mark_unsafe(&mut self, span: Span) {
+		self.unsafe_lines.push(Line::from(span.start()));
+	}
+
+	fn push_literal(&mut self, literal: &Literal) {
+		self.push_string(literal);
+		let span = literal.span();
+		self.push(span);
+	}
+
+	fn push_tree(&mut self, tree: &TokenTree) {
+		let span = tree.span();
+		self.push(span);
 	}
 
 	fn push_string(&mut self, literal: &Literal) {

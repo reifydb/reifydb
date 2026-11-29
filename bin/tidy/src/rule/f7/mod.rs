@@ -33,24 +33,30 @@ impl<'ast> Visit<'ast> for Locals {
 	fn visit_item(&mut self, _item: &'ast Item) {}
 
 	fn visit_local(&mut self, node: &'ast Local) {
-		self.count += names(&node.pat);
+		self.count += node.pat.count_names();
 		if let Some(init) = &node.init {
 			self.visit_local_init(init);
 		}
 	}
 
 	fn visit_expr_let(&mut self, node: &'ast ExprLet) {
-		self.count += names(&node.pat);
+		self.count += node.pat.count_names();
 		self.visit_expr(&node.expr);
 	}
 }
 
-fn names(pattern: &Pat) -> usize {
-	let mut names = Names {
-		count: 0,
-	};
-	names.visit_pat(pattern);
-	names.count
+trait NameCount {
+	fn count_names(&self) -> usize;
+}
+
+impl NameCount for Pat {
+	fn count_names(&self) -> usize {
+		let mut names = Names {
+			count: 0,
+		};
+		names.visit_pat(self);
+		names.count
+	}
 }
 
 trait LocalName {

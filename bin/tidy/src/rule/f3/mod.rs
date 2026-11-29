@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Expr::{Block, If},
+	Expr::{self, Block, If},
 	ExprClosure, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprWhile, Item,
 	visit::Visit,
 };
@@ -53,13 +53,10 @@ impl<'ast> Visit<'ast> for Depth {
 		let Some((_, otherwise)) = &node.else_branch else {
 			return;
 		};
-		if let If(chained) = otherwise.as_ref() {
-			self.visit_expr_if(chained);
-			return;
+		match otherwise.as_ref() {
+			If(chained) => self.visit_expr_if(chained),
+			other => self.visit_nested(other),
 		}
-		self.enter();
-		self.visit_expr(otherwise);
-		self.leave();
 	}
 
 	fn visit_expr_match(&mut self, node: &'ast ExprMatch) {
@@ -92,17 +89,20 @@ impl<'ast> Visit<'ast> for Depth {
 	}
 
 	fn visit_expr_closure(&mut self, node: &'ast ExprClosure) {
-		if node.is_expression_closure() {
-			self.visit_expr(&node.body);
-			return;
+		match node.is_expression_closure() {
+			true => self.visit_expr(&node.body),
+			false => self.visit_nested(&node.body),
 		}
-		self.enter();
-		self.visit_expr(&node.body);
-		self.leave();
 	}
 }
 
 impl Depth {
+	fn visit_nested(&mut self, node: &Expr) {
+		self.enter();
+		self.visit_expr(node);
+		self.leave();
+	}
+
 	fn enter(&mut self) {
 		self.current += 1;
 		self.deepest = self.deepest.max(self.current);
