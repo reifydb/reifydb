@@ -56,7 +56,7 @@ pub mod substrate;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	operator::{TimedOutput, sink::DurableSink},
+	operator::{TimedOutput, metrics::ReadTotals, sink::DurableSink},
 	timer::{Timer, TimerDue},
 	transaction::{read::flow_merge_pending_iterator, substrate::FlowSubstrate},
 };
@@ -215,6 +215,10 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 	fn pending_mut(&mut self) -> &mut Pending;
 
 	fn armed_mut(&mut self) -> &mut Vec<TimerDue>;
+
+	fn read_totals_mut(&mut self) -> Option<&mut HashMap<OperatorId, ReadTotals>> {
+		None
+	}
 
 	fn batch_time_if_set(&self) -> Option<DateTime>;
 

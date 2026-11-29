@@ -35,7 +35,7 @@ use crate::{
 		sink::BoxedDurableSink,
 	},
 	timer::registry::TimerRegistry,
-	transaction::substrate::FlowSubstrate,
+	transaction::{deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
 
 pub const COMPLETENESS_OBJECT: ObjectId = ObjectId::Table(TableId::SOURCE_COMPLETENESS);
@@ -107,6 +107,10 @@ impl FlowEngineInner {
 				self.operator_metrics.record_sample(*operator_id, sample);
 			}
 		}
+	}
+
+	pub fn record_reads(&self, txn: &mut DeferredTransaction) {
+		self.operator_metrics.add_reads(txn.take_read_totals());
 	}
 
 	pub fn unregister_operator_metrics(&self) {

@@ -275,6 +275,7 @@ pub(crate) fn compute_unit_backfill(
 		holds.extend(flow_engine.holds(&mut txn, *member)?);
 	}
 	let emitted = txn.emitted;
+	flow_engine.record_reads(&mut txn);
 
 	let slice = FlowSlice {
 		combined: txn.take_pending(),

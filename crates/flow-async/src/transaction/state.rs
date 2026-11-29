@@ -24,7 +24,7 @@ use reifydb_core::{
 			GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, OperatorStateKey, node_prefix,
 		},
 	},
-	metrics::scan::{DeadEntries, RowsRead},
+	metrics::scan::{DeadEntries, PageRequests, RowsRead},
 	state::{
 		batch::{StateBatch, check_batch_key, check_batch_keys},
 		timer::sweep_order,
@@ -37,6 +37,7 @@ use tracing::{Span, field, instrument};
 
 use crate::{
 	error::FlowAsyncError,
+	operator::metrics::ReadTotals,
 	transaction::{FlowTransaction, read::flow_merge_pending_iterator, scope::scoped_key},
 };
 
@@ -201,6 +202,7 @@ pub trait StateExtension: FlowTransaction {
 	) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
 		let read = RowsRead::sample();
 		let dead = DeadEntries::sample();
+		let pages = PageRequests::sample();
 		let operator_range = query.range.for_operator(id);
 		let wanted = query.limit.map(|limit| limit.saturating_add(1));
 		let step = query.page.or(wanted).unwrap_or(MAX_STATE_PAGE).clamp(1, MAX_STATE_PAGE);
@@ -219,9 +221,17 @@ pub trait StateExtension: FlowTransaction {
 			}
 			items.push(result?);
 		}
+		let totals = ReadTotals {
+			rows_read: read.since(),
+			dead_entries_walked: dead.since(),
+			page_requests: pages.since(),
+		};
 		let span = Span::current();
-		span.record("rows_read", read.since());
-		span.record("rows_tombstoned", dead.since());
+		span.record("rows_read", totals.rows_read);
+		span.record("rows_tombstoned", totals.dead_entries_walked);
+		if let Some(reads) = self.read_totals_mut() {
+			reads.entry(id).or_default().add(totals);
+		}
 		Ok(MultiVersionBatch {
 			items,
 			has_more,
@@ -239,6 +249,9 @@ pub trait StateExtension: FlowTransaction {
 		limit: usize,
 		keyspaces: KeyspaceMask,
 	) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
+		let read = RowsRead::sample();
+		let dead = DeadEntries::sample();
+		let pages = PageRequests::sample();
 		let ordered = sweep_order(groups);
 		let prefix = EncodedKey::new(node_prefix(id));
 		let mut merged = BTreeMap::new();
@@ -292,6 +305,14 @@ pub trait StateExtension: FlowTransaction {
 				break;
 			}
 			items.push(result?);
+		}
+		let totals = ReadTotals {
+			rows_read: read.since(),
+			dead_entries_walked: dead.since(),
+			page_requests: pages.since(),
+		};
+		if let Some(reads) = self.read_totals_mut() {
+			reads.entry(id).or_default().add(totals);
 		}
 		Ok(MultiVersionBatch {
 			items,

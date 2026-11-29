@@ -401,6 +401,7 @@ impl SliceComputer {
 		}
 		let holds = self.unit_holds(flow_engine, &mut txn, flow_id)?;
 		flow_engine.stage_source_watermarks(&txn);
+		flow_engine.record_reads(&mut txn);
 		Ok((holds, txn.take_pending()))
 	}
 
@@ -454,6 +455,7 @@ impl SliceComputer {
 		}
 		let holds = self.unit_holds(flow_engine, &mut txn, flow_id)?;
 		flow_engine.stage_source_watermarks(&txn);
+		flow_engine.record_reads(&mut txn);
 
 		let layers = txn.take_pending().into_layers();
 		Ok((layers.into_iter().zip(emitted).collect(), holds))
@@ -502,6 +504,7 @@ impl SliceComputer {
 
 		let holds = self.unit_holds(flow_engine, &mut txn, flow_id)?;
 		flow_engine.stage_source_watermarks(&txn);
+		flow_engine.record_reads(&mut txn);
 		let emitted = txn.emitted;
 		Ok((txn.take_pending(), emitted, holds))
 	}

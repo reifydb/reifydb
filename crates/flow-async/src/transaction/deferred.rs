@@ -3,6 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, HashMap, HashSet},
+	mem::take,
 	sync::Arc,
 };
 
@@ -96,7 +97,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::{
-	operator::{TimedOutput, sink::DurableSink},
+	operator::{TimedOutput, metrics::ReadTotals, sink::DurableSink},
 	timer::{Timer, TimerDue},
 	transaction::{
 		DeferredParams, FlowTransaction, LookupAt, LookupContext, ViewLayers,
@@ -120,6 +121,7 @@ pub struct DeferredTransaction {
 	pub emitted: bool,
 	pub captured: Option<Vec<(ViewId, Diff)>>,
 	pub armed: Vec<TimerDue>,
+	pub read_totals: HashMap<OperatorId, ReadTotals>,
 	pub clock: Clock,
 
 	pub batch_time: Option<DateTime>,
@@ -166,6 +168,7 @@ impl DeferredTransaction {
 			emitted: false,
 			captured: None,
 			armed: Vec::new(),
+			read_totals: HashMap::new(),
 			clock: params.clock,
 			batch_time: None,
 			flow_watermark: None,
@@ -176,6 +179,10 @@ impl DeferredTransaction {
 			#[cfg(test)]
 			storage_counts: StorageCounts::default(),
 		}
+	}
+
+	pub fn take_read_totals(&mut self) -> HashMap<OperatorId, ReadTotals> {
+		take(&mut self.read_totals)
 	}
 
 	pub fn capture_emits(&mut self) {
@@ -342,6 +349,10 @@ impl FlowTransaction for DeferredTransaction {
 
 	fn armed_mut(&mut self) -> &mut Vec<TimerDue> {
 		&mut self.armed
+	}
+
+	fn read_totals_mut(&mut self) -> Option<&mut HashMap<OperatorId, ReadTotals>> {
+		Some(&mut self.read_totals)
 	}
 
 	fn batch_time_if_set(&self) -> Option<DateTime> {

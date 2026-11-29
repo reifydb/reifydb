@@ -668,3 +668,64 @@ fn a_group_range_honours_a_pending_write_that_storage_has_never_seen() {
 	assert!(!keys.contains(&full_key(operator, &doomed)), "a pending remove must not come back from storage");
 	assert!(keys.contains(&full_key(operator, &added)), "a pending insert must be visible to the batched read");
 }
+
+#[test]
+fn a_range_read_is_billed_to_the_operator_that_made_it() {
+	// Each read must land on its own operator, otherwise the metric blames the wrong node for a slow walk.
+	let engine = TestEngine::new();
+	for name in ["a", "b", "c"] {
+		seed_state_row(&engine, OperatorId(7), &make_key(name), make_value(name));
+	}
+	seed_state_row(&engine, OperatorId(8), &make_key("a"), make_value("a"));
+	let mut txn = deferred_shared(&engine);
+
+	let range = key_range(Bound::Unbounded, Bound::Unbounded);
+	let rows = txn.state_range(OperatorId(7), StateRange::forward(range, "test")).unwrap();
+
+	assert_eq!(rows.items.len(), 3);
+	let totals = txn.take_read_totals();
+	assert_eq!(totals.keys().copied().collect::<Vec<_>>(), vec![OperatorId(7)]);
+	let read = totals[&OperatorId(7)];
+	assert!(read.rows_read >= 3, "the three stored rows must be counted, got {}", read.rows_read);
+	assert!(read.page_requests >= 1, "the walk must count at least one page request");
+	assert!(txn.take_read_totals().is_empty(), "taking the totals must leave none behind");
+}
+
+#[test]
+fn a_group_read_is_billed_to_the_operator_that_made_it() {
+	// A group read must be counted like a range read, otherwise the forget pass reads for free.
+	let engine = TestEngine::new();
+	let groups: Vec<GroupId> = (1..=2u128).map(|i| GroupId::hashed(Hash128(i))).collect();
+	for group in &groups {
+		for name in ["a", "b"] {
+			seed_state_row(&engine, OperatorId(7), &grouped_key(*group, name), make_value(name));
+		}
+	}
+	let mut txn = deferred_shared(&engine);
+
+	let batch = txn.state_group_range(OperatorId(7), &groups, 64, KeyspaceMask::all()).unwrap();
+
+	assert_eq!(batch.items.len(), 4);
+	let totals = txn.take_read_totals();
+	assert_eq!(totals.keys().copied().collect::<Vec<_>>(), vec![OperatorId(7)]);
+	let read = totals[&OperatorId(7)];
+	assert!(read.rows_read >= 4, "the four stored rows must be counted, got {}", read.rows_read);
+	assert!(read.page_requests >= 1, "the group read must count at least one page request");
+}
+
+#[test]
+fn two_reads_by_one_operator_add_up_in_the_transaction() {
+	// A second read must add to the first, otherwise the transaction hands over only its last read.
+	let engine = TestEngine::new();
+	seed_state_row(&engine, OperatorId(7), &make_key("a"), make_value("a"));
+	let mut txn = deferred_shared(&engine);
+
+	let range = || StateRange::forward(key_range(Bound::Unbounded, Bound::Unbounded), "test");
+	txn.state_range(OperatorId(7), range()).unwrap();
+	let once = txn.read_totals[&OperatorId(7)];
+	txn.state_range(OperatorId(7), range()).unwrap();
+	let twice = txn.read_totals[&OperatorId(7)];
+
+	assert_eq!(twice.rows_read, once.rows_read * 2);
+	assert_eq!(twice.page_requests, once.page_requests * 2);
+}

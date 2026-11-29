@@ -16,6 +16,10 @@ pub const DROPPED_CHANGES_PAST_IMMUTABLE: &str = "dropped_changes_past_immutable
 pub const DROPPED_REFUSED_SESSION_ROWS: &str = "dropped_refused_session_rows";
 pub const DROPPED_REMOVES_OF_FORGOTTEN_DISTINCT: &str = "dropped_removes_of_forgotten_distinct";
 
+pub const STATE_ROWS_READ: &str = "state_rows_read";
+pub const STATE_DEAD_ENTRIES_WALKED: &str = "state_dead_entries_walked";
+pub const STATE_PAGE_REQUESTS: &str = "state_page_requests";
+
 pub const MEMORY_BYTES: &[&str] = &[STATE_RESIDENT_BYTES, ROW_NUMBER_CACHE_BYTES, ROW_NUMBER_MEMBERSHIP_BYTES];
 
 #[cfg(test)]

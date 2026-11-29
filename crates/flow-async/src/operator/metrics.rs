@@ -12,22 +12,39 @@ use reifydb_core::{
 			DROPPED_CHANGES_PAST_IMMUTABLE, DROPPED_INSERTS_PAST_SEAL, DROPPED_REFUSED_SESSION_ROWS,
 			DROPPED_REMOVES_OF_FORGOTTEN_DISTINCT, DROPPED_REMOVES_PAST_SEAL,
 			DROPPED_ROWS_IN_SEALED_WINDOWS, DROPPED_UPDATES_PAST_SEAL, ROW_NUMBER_CACHE_BYTES,
-			STATE_RESIDENT_BYTES,
+			STATE_DEAD_ENTRIES_WALKED, STATE_PAGE_REQUESTS, STATE_RESIDENT_BYTES, STATE_ROWS_READ,
 		},
 		sample::MetricsSample,
 	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReadTotals {
+	pub rows_read: u64,
+	pub dead_entries_walked: u64,
+	pub page_requests: u64,
+}
+
+impl ReadTotals {
+	pub fn add(&mut self, other: ReadTotals) {
+		self.rows_read = self.rows_read.saturating_add(other.rows_read);
+		self.dead_entries_walked = self.dead_entries_walked.saturating_add(other.dead_entries_walked);
+		self.page_requests = self.page_requests.saturating_add(other.page_requests);
+	}
+}
+
 #[derive(Clone)]
 pub struct OperatorMetricsRegistry {
 	inner: Arc<Mutex<HashMap<OperatorId, OperatorSample>>>,
+	reads: Arc<Mutex<HashMap<OperatorId, ReadTotals>>>,
 }
 
 impl OperatorMetricsRegistry {
 	pub fn new() -> Self {
 		Self {
 			inner: Arc::new(Mutex::new(HashMap::new())),
+			reads: Arc::new(Mutex::new(HashMap::new())),
 		}
 	}
 
@@ -37,11 +54,29 @@ impl OperatorMetricsRegistry {
 
 	pub fn unregister(&self, operator: OperatorId) {
 		self.inner.lock().remove(&operator);
+		self.reads.lock().remove(&operator);
 	}
 
 	pub fn samples(&self) -> Vec<(OperatorId, OperatorSample)> {
 		let mut out: Vec<(OperatorId, OperatorSample)> =
 			self.inner.lock().iter().map(|(operator, sample)| (*operator, *sample)).collect();
+		out.sort_by_key(|(operator, _)| *operator);
+		out
+	}
+
+	pub fn add_reads(&self, totals: HashMap<OperatorId, ReadTotals>) {
+		if totals.is_empty() {
+			return;
+		}
+		let mut reads = self.reads.lock();
+		for (operator, read) in totals {
+			reads.entry(operator).or_default().add(read);
+		}
+	}
+
+	pub fn reads(&self) -> Vec<(OperatorId, ReadTotals)> {
+		let mut out: Vec<(OperatorId, ReadTotals)> =
+			self.reads.lock().iter().map(|(operator, totals)| (*operator, *totals)).collect();
 		out.sort_by_key(|(operator, _)| *operator);
 		out
 	}
@@ -85,6 +120,16 @@ pub(crate) fn push_operator_samples(out: &mut Vec<MetricsSample>, operator: Oper
 	push_drop_counts(out, operator, &sample.drops);
 }
 
+fn push_read_totals(out: &mut Vec<MetricsSample>, operator: OperatorId, totals: &ReadTotals) {
+	out.push(MetricsSample::counter(format!("flow_node::{operator}"), STATE_ROWS_READ, totals.rows_read));
+	out.push(MetricsSample::counter(
+		format!("flow_node::{operator}"),
+		STATE_DEAD_ENTRIES_WALKED,
+		totals.dead_entries_walked,
+	));
+	out.push(MetricsSample::counter(format!("flow_node::{operator}"), STATE_PAGE_REQUESTS, totals.page_requests));
+}
+
 fn push_drop_counts(out: &mut Vec<MetricsSample>, operator: OperatorId, drops: &DropCounts) {
 	let counts = [
 		(DROPPED_INSERTS_PAST_SEAL, drops.inserts_past_seal),
@@ -107,11 +152,16 @@ impl MetricsCollector for OperatorMetricsCollector {
 		for (operator, sample) in self.registry.samples() {
 			push_operator_samples(out, operator, &sample);
 		}
+		for (operator, totals) in self.registry.reads() {
+			push_read_totals(out, operator, &totals);
+		}
 	}
 }
 
 #[cfg(test)]
 mod tests {
+	use std::collections::HashMap;
+
 	use reifydb_core::{
 		interface::catalog::flow::OperatorId,
 		metrics::{
@@ -121,7 +171,58 @@ mod tests {
 	};
 	use reifydb_value::{byte_size::ByteSize, count::Count};
 
-	use super::{OperatorMetricsCollector, OperatorMetricsRegistry};
+	use super::{OperatorMetricsCollector, OperatorMetricsRegistry, ReadTotals};
+
+	fn reads(rows_read: u64, dead_entries_walked: u64, page_requests: u64) -> ReadTotals {
+		ReadTotals {
+			rows_read,
+			dead_entries_walked,
+			page_requests,
+		}
+	}
+
+	#[test]
+	fn reads_handed_over_twice_add_up_per_operator() {
+		// A hand-over must add to the running total, otherwise the counter shows only the last transaction.
+		let registry = OperatorMetricsRegistry::new();
+		registry.add_reads(HashMap::from([(OperatorId(4), reads(10, 2, 1)), (OperatorId(2), reads(1, 0, 1))]));
+		registry.add_reads(HashMap::from([(OperatorId(4), reads(5, 3, 2))]));
+
+		assert_eq!(registry.reads(), vec![(OperatorId(2), reads(1, 0, 1)), (OperatorId(4), reads(15, 5, 3))]);
+	}
+
+	#[test]
+	fn unregister_removes_a_stopped_operators_read_totals() {
+		// A stopped operator must vanish from both maps, otherwise its read counters report forever.
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(OperatorId(1), memory_sample(3, 300));
+		registry.add_reads(HashMap::from([(OperatorId(1), reads(9, 9, 9)), (OperatorId(2), reads(1, 1, 1))]));
+		registry.unregister(OperatorId(1));
+
+		assert_eq!(registry.reads(), vec![(OperatorId(2), reads(1, 1, 1))]);
+		assert_eq!(registry.samples(), vec![]);
+	}
+
+	#[test]
+	fn collector_emits_the_three_read_counters_per_flow_node() {
+		// Each total must land under its own name, otherwise a dashboard blames dead entries for live reads.
+		let registry = OperatorMetricsRegistry::new();
+		registry.add_reads(HashMap::from([(OperatorId(7), reads(40, 30, 2))]));
+
+		let mut out = Vec::new();
+		OperatorMetricsCollector::new(registry).collect(&mut out);
+
+		let emitted: Vec<(&str, &str, f64)> =
+			out.iter().map(|sample| (&*sample.scope, sample.metric, sample.reading.as_f64())).collect();
+		assert_eq!(
+			emitted,
+			vec![
+				("flow_node::7", "state_rows_read", 40.0),
+				("flow_node::7", "state_dead_entries_walked", 30.0),
+				("flow_node::7", "state_page_requests", 2.0),
+			]
+		);
+	}
 
 	fn memory_sample(entries: u64, bytes: u64) -> OperatorSample {
 		OperatorSample::with_memory(StateMemory::new(Count::new(entries), ByteSize::from_bytes(bytes)))

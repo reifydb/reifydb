@@ -479,6 +479,7 @@ impl StandardOperatorStore {
 
 		while items.len() < target {
 			if page_index == page.len() && !source.is_exhausted() {
+				record_page_request();
 				page = source.next_page(target as u64)?;
 				page_index = 0;
 				continue;
@@ -855,6 +856,7 @@ impl<'a> GroupBuffer<'a> {
 	}
 
 	fn fill(&mut self) {
+		record_page_request();
 		let page = self.store.resident.state_page_shadowed(
 			self.operator,
 			self.lower.as_ref(),
@@ -862,6 +864,7 @@ impl<'a> GroupBuffer<'a> {
 			self.target,
 		);
 		self.dropped |= page.dropped;
+		record_rows_read(buffered_rows(&page.items) as u64);
 		self.drained = buffered_rows(&page.items) < self.target;
 		if let Some((key, _)) = page.items.last() {
 			self.lower = Bound::Excluded(key.as_encoded().clone());
