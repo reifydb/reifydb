@@ -568,7 +568,7 @@ fn a_lookup_for_one_row_never_reads_a_page_of_live_stored_rows() {
 	let (_, rows, items) = lookup(&store, 1024);
 
 	assert_eq!(items, 1, "the lookup must return the first live row");
-	assert!(rows <= 4, "a lookup for one row over a live head must read a handful of rows, not {rows}");
+	assert!(rows <= 5, "a lookup for one row over a live head must read a handful of rows, not {rows}");
 }
 
 #[test]

@@ -33,7 +33,7 @@ use reifydb_core::{
 			},
 		},
 	},
-	metrics::scan::{record_page, record_page_request, record_rows_read},
+	metrics::scan::{record_dead_entries, record_page_request, record_rows_read},
 };
 use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions};
@@ -363,7 +363,6 @@ impl StandardOperatorStore {
 			if page_index == stored.len() && !source.is_exhausted() {
 				record_page_request();
 				stored = source.next_page(target.saturating_add(spent).min(scan_budget) as u64)?;
-				record_rows_read(stored.len() as u64);
 				page_index = 0;
 				continue;
 			}
@@ -440,7 +439,7 @@ impl StandardOperatorStore {
 			}
 		}
 
-		record_page(0, skipped);
+		record_dead_entries(skipped);
 		if items.len() > limit as usize {
 			resume = Some(items[limit as usize].0.clone());
 		}
@@ -531,7 +530,7 @@ impl StandardOperatorStore {
 			}
 		}
 
-		record_page(0, skipped);
+		record_dead_entries(skipped);
 		if items.len() > limit as usize {
 			resume = Some(items[limit as usize].0.clone());
 		}

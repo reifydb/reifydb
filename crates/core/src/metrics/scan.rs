@@ -4,8 +4,7 @@
 use std::cell::Cell;
 
 thread_local! {
-	static FETCHED: Cell<u64> = const { Cell::new(0) };
-	static TOMBSTONES: Cell<u64> = const { Cell::new(0) };
+	static DEAD_ENTRIES: Cell<u64> = const { Cell::new(0) };
 	static PAGE_REQUESTS: Cell<u64> = const { Cell::new(0) };
 	static ROWS_READ: Cell<u64> = const { Cell::new(0) };
 }
@@ -44,31 +43,20 @@ impl RowsRead {
 	}
 }
 
-pub fn record_page(fetched: u64, tombstones: u64) {
-	FETCHED.with(|c| c.set(c.get().wrapping_add(fetched)));
-	TOMBSTONES.with(|c| c.set(c.get().wrapping_add(tombstones)));
+pub fn record_dead_entries(entries: u64) {
+	DEAD_ENTRIES.with(|c| c.set(c.get().wrapping_add(entries)));
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ScanCounters {
-	pub fetched: u64,
-	pub tombstones: u64,
-}
+pub struct DeadEntries(u64);
 
-impl ScanCounters {
+impl DeadEntries {
 	pub fn sample() -> Self {
-		Self {
-			fetched: FETCHED.with(|c| c.get()),
-			tombstones: TOMBSTONES.with(|c| c.get()),
-		}
+		Self(DEAD_ENTRIES.with(|c| c.get()))
 	}
 
-	pub fn since(self) -> Self {
-		let after = Self::sample();
-		Self {
-			fetched: after.fetched.wrapping_sub(self.fetched),
-			tombstones: after.tombstones.wrapping_sub(self.tombstones),
-		}
+	pub fn since(self) -> u64 {
+		Self::sample().0.wrapping_sub(self.0)
 	}
 }
 
@@ -81,26 +69,24 @@ mod tests {
 		// The counter is process-lifetime and shared by every scan on this thread, so a call site
 		// can only attribute the delta across its own execution. Reading the absolute value would
 		// bill each site for every scan that ran before it.
-		record_page(100, 90);
-		let before = ScanCounters::sample();
-		record_page(7, 3);
-		let delta = before.since();
+		record_rows_read(100);
+		record_dead_entries(90);
+		let rows = RowsRead::sample();
+		let dead = DeadEntries::sample();
+		record_rows_read(7);
+		record_dead_entries(3);
 
-		assert_eq!(delta.fetched, 7, "rows fetched before the bracket must not be attributed to it");
-		assert_eq!(delta.tombstones, 3);
+		assert_eq!(rows.since(), 7, "rows read before the bracket must not be attributed to it");
+		assert_eq!(dead.since(), 3);
 	}
 
 	#[test]
 	fn a_bracket_with_no_scan_reports_nothing() {
-		record_page(5, 5);
-		let before = ScanCounters::sample();
+		record_rows_read(5);
+		record_dead_entries(5);
+		let rows = RowsRead::sample();
+		let dead = DeadEntries::sample();
 
-		assert_eq!(
-			before.since(),
-			ScanCounters {
-				fetched: 0,
-				tombstones: 0
-			}
-		);
+		assert_eq!((rows.since(), dead.since()), (0, 0));
 	}
 }

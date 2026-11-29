@@ -61,7 +61,7 @@ static SPECS: &[SpanSpec] = &[
 				prefix: "op",
 			},
 		],
-		extras: &["rows_fetched", "rows_tombstoned"],
+		extras: &["rows_read", "rows_tombstoned"],
 		render: Some(render_state_range),
 	},
 	SpanSpec {
@@ -91,7 +91,7 @@ static SPECS: &[SpanSpec] = &[
 				prefix: "op",
 			},
 		],
-		extras: &["rows_fetched", "rows_tombstoned"],
+		extras: &["rows_read", "rows_tombstoned"],
 		render: Some(render_state_range),
 	},
 	SpanSpec {

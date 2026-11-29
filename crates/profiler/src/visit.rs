@@ -170,7 +170,7 @@ mod tests {
 				"flow::state::range_limited",
 				site = "timer::hydrate_probe",
 				operator_id = 7u64,
-				rows_fetched = 12u64,
+				rows_read = 12u64,
 				rows_tombstoned = 4u64,
 			);
 		});
@@ -201,7 +201,7 @@ mod tests {
 				"flow::state::range_limited",
 				site = "forget_pass::range",
 				operator_id = 1u64,
-				rows_fetched = 5u64,
+				rows_read = 5u64,
 				rows_tombstoned = 0u64,
 				num_parents = 9u64,
 			);

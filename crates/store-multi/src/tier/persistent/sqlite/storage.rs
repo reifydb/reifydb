@@ -16,7 +16,7 @@ use reifydb_codec::{
 	row::bytes::{SHAPE_HEADER_SIZE, read_updated_at},
 };
 #[cfg(test)]
-use reifydb_core::metrics::scan::ScanCounters;
+use reifydb_core::metrics::scan::{DeadEntries, RowsRead};
 use reifydb_core::{
 	common::CommitVersion,
 	error::diagnostic::internal::internal,
@@ -27,7 +27,7 @@ use reifydb_core::{
 			PartitionedSeriesKeyColumns, SeriesKeyColumns, StoragePartitionedSeriesKey, StorageSeriesKey,
 		},
 	},
-	metrics::scan::record_page,
+	metrics::scan::{record_dead_entries, record_rows_read},
 };
 use reifydb_runtime::{
 	context::transaction::TransactionContext,
@@ -849,7 +849,8 @@ impl SqlitePersistentStorage {
 			}
 		};
 
-		record_page(raw.len() as u64, raw.iter().filter(|e| e.value.is_none()).count() as u64);
+		record_rows_read(raw.len() as u64);
+		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
 			cursor.advance(last.key);
@@ -957,7 +958,8 @@ impl SqlitePersistentStorage {
 			}
 		};
 
-		record_page(raw.len() as u64, raw.iter().filter(|e| e.value.is_none()).count() as u64);
+		record_rows_read(raw.len() as u64);
+		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
 			cursor.advance(last.key);
@@ -1059,7 +1061,8 @@ impl SqlitePersistentStorage {
 			}
 		};
 
-		record_page(raw.len() as u64, raw.iter().filter(|e| e.value.is_none()).count() as u64);
+		record_rows_read(raw.len() as u64);
+		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
 			cursor.advance(last.key);
@@ -1174,7 +1177,8 @@ impl SqlitePersistentStorage {
 				}
 			};
 
-		record_page(raw.len() as u64, raw.iter().filter(|e| e.value.is_none()).count() as u64);
+		record_rows_read(raw.len() as u64);
+		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let has_more = raw.len() == req.batch_size;
 		if let Some(last) = raw.last() {
 			cursor.advance(last.key);
@@ -1634,7 +1638,8 @@ impl SqlitePersistentStorage {
 		};
 		let page_was_full = raw.len() >= req.batch_size;
 		let last_scanned = raw.last().map(|e| e.key.clone());
-		record_page(raw.len() as u64, raw.iter().filter(|e| e.value.is_none()).count() as u64);
+		record_rows_read(raw.len() as u64);
+		record_dead_entries(raw.iter().filter(|e| e.value.is_none()).count() as u64);
 		let entries: Vec<RawEntry> = raw.into_iter().filter(|e| req.scope.contains(e.version)).collect();
 
 		if let Some(last) = last_scanned {
@@ -2395,7 +2400,8 @@ mod tests {
 			 leaves 50 dead rows for every later scan to page through and discard"
 		);
 
-		let before = ScanCounters::sample();
+		let rows = RowsRead::sample();
+		let dead = DeadEntries::sample();
 		let mut cursor = RangeCursor::default();
 		let batch = s
 			.range_next(
@@ -2410,15 +2416,14 @@ mod tests {
 				1024,
 			)
 			.unwrap();
-		let scanned = before.since();
 
 		assert_eq!(
 			batch.entries.iter().map(|e| e.key.clone()).collect::<Vec<_>>(),
 			vec![key(200)],
 			"a deleted key must not surface, and the one live row must"
 		);
-		assert_eq!(scanned.fetched, 1, "the 50 deleted rows must never cross into Rust");
-		assert_eq!(scanned.tombstones, 0);
+		assert_eq!(rows.since(), 1, "the 50 deleted rows must never cross into Rust");
+		assert_eq!(dead.since(), 0);
 	}
 
 	#[test]

@@ -523,7 +523,7 @@ mod tests {
 		delta::RemoveVisibility,
 		interface::catalog::{id::ViewId, storage::StorageId},
 		key::row::RowKey,
-		metrics::scan::{PageRequests, RowsRead, ScanCounters},
+		metrics::scan::{DeadEntries, PageRequests, RowsRead},
 	};
 	use reifydb_flow::operator::sink::RowWrite;
 	use reifydb_store_operator::actor::resident_flush::flush_now;
@@ -1225,7 +1225,7 @@ mod tests {
 	}
 
 	fn entries_walked_past_moved_rows(moved: u64) -> u64 {
-		// Each moved row must be stored before the lookup, otherwise its dead entry never reaches the store.
+		// Each moved row must be stored before the fire, otherwise the walk never meets the stored tier.
 		let engine = TestEngine::new();
 		let ttl = row_ttl(EvictionVisibility::Visible);
 		let mut seed = engine.flow_txn().clock_millis(0).deferred();
@@ -1247,9 +1247,9 @@ mod tests {
 
 		let mut txn = engine.flow_txn().clock_millis(0).deferred();
 		let rows = RowsRead::sample();
-		let scan = ScanCounters::sample();
+		let dead = DeadEntries::sample();
 		assert!(fire(&ttl, &mut txn, T0 + 1 + HOUR).is_some(), "the fire must cut the first row");
-		let walked = rows.since() + scan.since().tombstones;
+		let walked = rows.since() + dead.since();
 		assert_eq!(row_removes(&txn).len(), 1, "only the first row must be cut");
 		assert_eq!(
 			armed(&ttl, &mut txn),
@@ -1261,7 +1261,7 @@ mod tests {
 
 	#[test]
 	fn a_next_due_lookup_walks_no_more_entries_as_more_rows_are_moved() {
-		// A row updated to a later time leaves a dead entry, and a lookup must never pay for each one again.
+		// A row moved to a later time must leave no dead entry, otherwise each fire walks them all again.
 		let small = entries_walked_past_moved_rows(64);
 		let large = entries_walked_past_moved_rows(4_096);
 

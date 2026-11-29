@@ -24,7 +24,7 @@ use reifydb_core::{
 			GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, OperatorStateKey, node_prefix,
 		},
 	},
-	metrics::scan::ScanCounters,
+	metrics::scan::{DeadEntries, RowsRead},
 	state::{
 		batch::{StateBatch, check_batch_key, check_batch_keys},
 		timer::sweep_order,
@@ -191,7 +191,7 @@ pub trait StateExtension: FlowTransaction {
 	#[instrument(name = "flow::state::range", level = "debug", skip(self, query), fields(
 		operator_id = id.0,
 		site = query.site,
-		rows_fetched = field::Empty,
+		rows_read = field::Empty,
 		rows_tombstoned = field::Empty
 	))]
 	fn state_range(
@@ -199,7 +199,8 @@ pub trait StateExtension: FlowTransaction {
 		id: OperatorId,
 		query: StateRange,
 	) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
-		let before = ScanCounters::sample();
+		let read = RowsRead::sample();
+		let dead = DeadEntries::sample();
 		let operator_range = query.range.for_operator(id);
 		let wanted = query.limit.map(|limit| limit.saturating_add(1));
 		let step = query.page.or(wanted).unwrap_or(MAX_STATE_PAGE).clamp(1, MAX_STATE_PAGE);
@@ -218,10 +219,9 @@ pub trait StateExtension: FlowTransaction {
 			}
 			items.push(result?);
 		}
-		let scanned = before.since();
 		let span = Span::current();
-		span.record("rows_fetched", scanned.fetched);
-		span.record("rows_tombstoned", scanned.tombstones);
+		span.record("rows_read", read.since());
+		span.record("rows_tombstoned", dead.since());
 		Ok(MultiVersionBatch {
 			items,
 			has_more,

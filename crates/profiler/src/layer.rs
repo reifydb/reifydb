@@ -468,7 +468,7 @@ mod tests {
 					"flow::state::range_limited",
 					operator_id = 7u64,
 					site = "timer::hydrate_probe",
-					rows_fetched = 431u64,
+					rows_read = 431u64,
 					rows_tombstoned = 430u64
 				);
 				let _g = span.enter();
