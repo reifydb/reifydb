@@ -3,13 +3,13 @@
 
 use syn::{Attribute, Expr, Lit, Meta, visit::Visit};
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 	};
@@ -17,27 +17,34 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn has_reason(attribute: &Attribute) -> bool {
-	let Meta::NameValue(pair) = &attribute.meta else {
-		return false;
-	};
-	let Expr::Lit(literal) = &pair.value else {
-		return false;
-	};
-	let Lit::Str(reason) = &literal.lit else {
-		return false;
-	};
-	!reason.value().trim().is_empty()
+trait Ignore {
+	fn has_reason(&self) -> bool;
+	fn is_bare_ignore(&self) -> bool;
 }
 
-fn is_bare_ignore(attribute: &Attribute) -> bool {
-	attribute.path().is_ident("ignore") && !has_reason(attribute)
+impl Ignore for Attribute {
+	fn has_reason(&self) -> bool {
+		let Meta::NameValue(pair) = &self.meta else {
+			return false;
+		};
+		let Expr::Lit(literal) = &pair.value else {
+			return false;
+		};
+		let Lit::Str(reason) = &literal.lit else {
+			return false;
+		};
+		!reason.value().trim().is_empty()
+	}
+
+	fn is_bare_ignore(&self) -> bool {
+		self.path().is_ident("ignore") && !self.has_reason()
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_attribute(&mut self, attribute: &'ast Attribute) {
-		if is_bare_ignore(attribute) {
-			self.lines.push(attribute.pound_token.span.start().line);
+		if attribute.is_bare_ignore() {
+			self.lines.push(Line::from(attribute.pound_token.span.start()));
 		}
 	}
 }

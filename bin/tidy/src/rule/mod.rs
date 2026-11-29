@@ -8,6 +8,7 @@ mod d2;
 mod d3;
 mod d4;
 mod e4;
+mod f10;
 mod f2;
 mod f3;
 mod f4;
@@ -30,6 +31,8 @@ mod n7;
 mod name;
 mod p1;
 mod p2;
+mod position;
+mod syntax;
 mod t2;
 mod t3;
 mod v1;
@@ -44,15 +47,16 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::{comment::Scan, name::Name};
+use crate::rule::{comment::Scan, name::Name, position::Line, syntax::Convention};
 
-const RULES: [(&str, Rule); 6] = [
-	("F2", f2::breaks),
-	("F3", f3::breaks),
-	("F4", f4::breaks),
-	("F5", f5::breaks),
-	("F7", f7::breaks),
-	("G4", g4::breaks),
+const RULES: [(&str, Rule); 7] = [
+	("F2", f2::breaches),
+	("F3", f3::breaches),
+	("F4", f4::breaches),
+	("F5", f5::breaches),
+	("F7", f7::breaches),
+	("G4", g4::breaches),
+	("F10", f10::breaches),
 ];
 
 const FILE_RULES: [(&str, FileRule); 26] = [
@@ -101,13 +105,13 @@ pub(crate) struct SourceFile<'file> {
 
 pub(crate) struct Breach {
 	pub(crate) rule: &'static str,
-	pub(crate) line: usize,
+	pub(crate) line: Line,
 	pub(crate) function: Option<String>,
 }
 
-type Rule = fn(&Function) -> bool;
+type Rule = fn(&Function) -> Vec<Line>;
 
-type FileRule = fn(&SourceFile) -> Vec<usize>;
+type FileRule = fn(&SourceFile) -> Vec<Line>;
 
 pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 	let tree = parse_file(text)?;
@@ -137,13 +141,28 @@ pub(crate) fn check(path: &Path, text: &str) -> Result<Vec<Breach>, Error> {
 	Ok(breaches)
 }
 
-fn has_word(words: &[String], banned: &[&str]) -> bool {
-	words.iter().any(|word| banned.contains(&word.as_str()))
+trait TestDirectory {
+	fn is_test_directory(self) -> bool;
 }
 
-fn is_test_directory(component: Component) -> bool {
-	let name = component.as_os_str();
-	name == "tests" || name == "benches"
+impl TestDirectory for Component<'_> {
+	fn is_test_directory(self) -> bool {
+		let name = self.as_os_str();
+		name == "tests" || name == "benches"
+	}
+}
+
+impl Function<'_> {
+	fn line(&self) -> Line {
+		Line::from(self.signature.ident.span().start())
+	}
+
+	fn has_fixed_signature(&self) -> bool {
+		if self.signature_owner.is_trait() {
+			return true;
+		}
+		self.abi.is_some_and(Convention::is_c)
+	}
 }
 
 impl SourceFile<'_> {
@@ -151,7 +170,7 @@ impl SourceFile<'_> {
 		if self.path.ends_with("tests.rs") {
 			return true;
 		}
-		self.path.components().any(is_test_directory)
+		self.path.components().any(TestDirectory::is_test_directory)
 	}
 
 	fn is_source_file(&self) -> bool {
@@ -162,15 +181,23 @@ impl SourceFile<'_> {
 		self.path.to_string_lossy().contains(part)
 	}
 
-	fn name_lines(&self, banned: &[&str]) -> Vec<usize> {
-		let names = self.names.iter().filter(|name| has_word(&name.words, banned));
+	fn has_any_path_part(&self, parts: &[&str]) -> bool {
+		parts.iter().any(|part| self.has_path_part(part))
+	}
+
+	fn name_lines_where(&self, asks: fn(&Name) -> bool) -> Vec<Line> {
+		self.names.iter().filter(|name| asks(name)).map(|name| name.line).collect()
+	}
+
+	fn name_lines(&self, banned: &[&str]) -> Vec<Line> {
+		let names = self.names.iter().filter(|name| name.words.has_any(banned));
 		names.map(|name| name.line).collect()
 	}
 
-	fn text_lines(&self, banned: &[&str]) -> Vec<usize> {
+	fn text_lines(&self, banned: &[&str]) -> Vec<Line> {
 		let strings = self.scan.strings.iter().map(|string| (string.line, string.text.as_str()));
 		let comments = self.scan.comments.iter().map(|comment| (comment.line, comment.text.as_str()));
-		let texts = strings.chain(comments).filter(|(_, text)| has_word(&name::split_text(text), banned));
+		let texts = strings.chain(comments).filter(|(_, text)| name::split_text(text).has_any(banned));
 		texts.map(|(line, _)| line).collect()
 	}
 }
@@ -258,11 +285,11 @@ impl<'ast> Visit<'ast> for Checker<'ast> {
 
 impl<'ast> Checker<'ast> {
 	fn check_function(&mut self, function: Function<'ast>) {
-		for (rule, breaks) in RULES {
-			if breaks(&function) {
+		for (rule, breaches_of) in RULES {
+			for line in breaches_of(&function) {
 				self.breaches.push(Breach {
 					rule,
-					line: function.signature.ident.span().start().line,
+					line,
 					function: Some(function.signature.ident.to_string()),
 				});
 			}

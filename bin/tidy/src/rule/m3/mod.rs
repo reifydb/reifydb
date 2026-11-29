@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
-	if has_directory(file) {
-		return vec![1];
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
+	if file.has_directory() {
+		return vec![Line::new(1)];
 	}
 	Vec::new()
 }
 
-fn has_directory(file: &SourceFile) -> bool {
-	file.path.with_extension("").is_dir()
+impl SourceFile<'_> {
+	fn has_directory(&self) -> bool {
+		self.path.with_extension("").is_dir()
+	}
 }
 
 #[cfg(test)]

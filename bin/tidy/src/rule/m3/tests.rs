@@ -11,7 +11,7 @@ fn a_file_beside_a_directory_of_its_name_breaks_m3() {
 	let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
 	let found = check(&source.join("rule.rs"), "").unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].rule, found[0].line), ("M3", 1));
+	assert_eq!((found[0].rule, found[0].line.number()), ("M3", 1));
 	assert!(check(&source.join("main.rs"), "").unwrap().is_empty());
 	assert!(check(&source.join("rule").join("mod.rs"), "").unwrap().is_empty());
 }

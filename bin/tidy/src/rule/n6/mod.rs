@@ -3,34 +3,40 @@
 
 use crate::rule::{
 	SourceFile,
-	name::{Kind, Name, Shape},
+	name::{Kind, Name, Shape, Words},
+	position::Line,
 };
 
 const NEGATIONS: [&str; 3] = ["not", "no", "non"];
 const IS: &str = "is";
 const NOT: &str = "not";
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
-	file.names.iter().filter(|name| breaks(name)).map(|name| name.line).collect()
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
+	file.name_lines_where(Name::is_negated_boolean)
 }
 
-fn breaks(name: &Name) -> bool {
-	is_boolean(name) && is_negated(&name.words)
-}
-
-fn is_boolean(name: &Name) -> bool {
-	match (name.kind, name.shape) {
-		(Kind::Function | Kind::Value, Shape::Bool) => true,
-		(Kind::Value, Shape::Unwritten) => true,
-		_ => false,
+impl Words {
+	fn is_negated(&self) -> bool {
+		let mut words = self.iter();
+		let (Some(first), Some(second)) = (words.next(), words.next()) else {
+			return false;
+		};
+		NEGATIONS.contains(&first.as_str()) || (first.as_str() == IS && second.as_str() == NOT)
 	}
 }
 
-fn is_negated(words: &[String]) -> bool {
-	let [first, second, ..] = words else {
-		return false;
-	};
-	NEGATIONS.contains(&first.as_str()) || (first == IS && second == NOT)
+impl Name {
+	fn is_negated_boolean(&self) -> bool {
+		self.is_boolean() && self.words.is_negated()
+	}
+
+	fn is_boolean(&self) -> bool {
+		match (self.kind, self.shape) {
+			(Kind::Function | Kind::Value, Shape::Bool) => true,
+			(Kind::Value, Shape::Unwritten) => true,
+			_ => false,
+		}
+	}
 }
 
 #[cfg(test)]

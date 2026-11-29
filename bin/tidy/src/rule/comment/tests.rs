@@ -2,10 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::scan;
+use crate::rule::position::Line;
 
 fn lines(text: &str) -> Vec<(usize, usize)> {
 	// Each comment is reported as its first and last line, otherwise a merged block cannot be told from two.
-	scan(text).unwrap().comments.iter().map(|comment| (comment.line, comment.last_line)).collect()
+	scan(text).unwrap().comments.iter().map(|comment| (comment.line.number(), comment.last_line.number())).collect()
 }
 
 #[test]
@@ -51,7 +52,7 @@ fn a_blank_line_splits_the_block_but_keeps_the_link() {
 	// The license check reads one block while the length check reads the linked run, so both must be kept.
 	let found = scan("// one\n\n// two\nfn first() {}").unwrap();
 	let links: Vec<(usize, bool)> =
-		found.comments.iter().map(|comment| (comment.line, comment.joins_previous)).collect();
+		found.comments.iter().map(|comment| (comment.line.number(), comment.joins_previous)).collect();
 	assert_eq!(links, [(1, false), (3, true)]);
 }
 
@@ -59,8 +60,11 @@ fn a_blank_line_splits_the_block_but_keeps_the_link() {
 fn a_trailing_comment_stands_alone() {
 	// It belongs to the code on its line, so it must never merge with or link to the comment below it.
 	let found = scan("fn first() {\n\tlet rows = 0; // sorted\n\t// next\n\tlet more = 0;\n}").unwrap();
-	let shape: Vec<(usize, bool, bool)> =
-		found.comments.iter().map(|comment| (comment.line, comment.trailing, comment.joins_previous)).collect();
+	let shape: Vec<(usize, bool, bool)> = found
+		.comments
+		.iter()
+		.map(|comment| (comment.line.number(), comment.trailing, comment.joins_previous))
+		.collect();
 	assert_eq!(shape, [(2, true, false), (3, false, false)]);
 }
 
@@ -83,7 +87,8 @@ fn only_a_comment_before_the_first_code_is_leading() {
 fn a_comment_knows_the_line_of_the_code_after_it() {
 	// The safety window is measured from that line, so it must be the next code line, never the comment's own.
 	let found = scan("// one\n\n\nfn first() {}\n// tail").unwrap();
-	let next: Vec<Option<usize>> = found.comments.iter().map(|comment| comment.next_line).collect();
+	let next: Vec<Option<usize>> =
+		found.comments.iter().map(|comment| comment.next_line.map(Line::number)).collect();
 	assert_eq!(next, [Some(4), None]);
 }
 
@@ -91,7 +96,8 @@ fn a_comment_knows_the_line_of_the_code_after_it() {
 fn every_unsafe_keyword_is_listed_by_line() {
 	// A safety comment is only exempt next to one of these lines, so a missed keyword flags a required comment.
 	let found = scan("unsafe fn first() {}\nfn second() {\n\tunsafe { first() }\n}\nfn unsafe_name() {}").unwrap();
-	assert_eq!(found.unsafe_lines, [1, 3]);
+	let lines: Vec<usize> = found.unsafe_lines.iter().copied().map(Line::number).collect();
+	assert_eq!(lines, [1, 3]);
 }
 
 #[test]
@@ -104,7 +110,7 @@ fn a_comment_after_a_wide_character_keeps_its_place() {
 
 fn strings(text: &str) -> Vec<(usize, String)> {
 	// Each string is reported with its line, otherwise a breach would point at the wrong literal.
-	scan(text).unwrap().strings.iter().map(|string| (string.line, string.text.clone())).collect()
+	scan(text).unwrap().strings.iter().map(|string| (string.line.number(), string.text.clone())).collect()
 }
 
 #[test]

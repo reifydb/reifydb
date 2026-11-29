@@ -6,23 +6,33 @@ use syn::{
 	Type::Path,
 };
 
-use crate::rule::Function;
+use crate::rule::{Function, position::Line};
 
-pub(crate) fn breaks(function: &Function) -> bool {
+pub(crate) fn breaches(function: &Function) -> Vec<Line> {
 	if function.signature_owner.is_trait() {
-		return false;
+		return Vec::new();
 	}
-	function.signature.inputs.iter().any(breaks_is_bool)
+	let has_bool = function.signature.inputs.iter().any(Flag::is_bool);
+	match has_bool {
+		true => vec![function.line()],
+		false => Vec::new(),
+	}
 }
 
-fn breaks_is_bool(argument: &FnArg) -> bool {
-	let Typed(typed) = argument else {
-		return false;
-	};
-	let Path(path) = typed.ty.as_ref() else {
-		return false;
-	};
-	path.qself.is_none() && path.path.is_ident("bool")
+trait Flag {
+	fn is_bool(&self) -> bool;
+}
+
+impl Flag for FnArg {
+	fn is_bool(&self) -> bool {
+		let Typed(typed) = self else {
+			return false;
+		};
+		let Path(path) = typed.ty.as_ref() else {
+			return false;
+		};
+		path.qself.is_none() && path.path.is_ident("bool")
+	}
 }
 
 #[cfg(test)]

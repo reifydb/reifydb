@@ -6,19 +6,23 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::Function;
+use crate::rule::{Function, position::Line};
 
 const LIMIT: usize = 10;
 
-pub(crate) fn breaks(function: &Function) -> bool {
+pub(crate) fn breaches(function: &Function) -> Vec<Line> {
 	let Some(body) = function.body else {
-		return false;
+		return Vec::new();
 	};
 	let mut locals = Locals {
 		count: 0,
 	};
 	locals.visit_block(body);
-	locals.count > LIMIT
+	let is_crowded = locals.count > LIMIT;
+	match is_crowded {
+		true => vec![function.line()],
+		false => Vec::new(),
+	}
 }
 
 struct Locals {
@@ -49,12 +53,15 @@ fn names(pattern: &Pat) -> usize {
 	names.count
 }
 
-fn is_local_name(ident: &Ident) -> bool {
-	ident.to_string().starts_with(is_lower_start)
+trait LocalName {
+	fn is_local_name(&self) -> bool;
 }
 
-fn is_lower_start(first: char) -> bool {
-	first.is_lowercase() || first == '_'
+impl LocalName for Ident {
+	fn is_local_name(&self) -> bool {
+		let text = self.to_string();
+		text.starts_with(char::is_lowercase) || text.starts_with('_')
+	}
 }
 
 struct Names {
@@ -63,7 +70,7 @@ struct Names {
 
 impl<'ast> Visit<'ast> for Names {
 	fn visit_pat_ident(&mut self, node: &'ast PatIdent) {
-		if is_local_name(&node.ident) {
+		if node.ident.is_local_name() {
 			self.count += 1;
 		}
 		visit::visit_pat_ident(self, node);

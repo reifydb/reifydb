@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::slice::Iter;
+
 use proc_macro2::{Ident, LineColumn};
 use syn::{
 	ConstParam, Expr, ExprForLoop, ExprMethodCall, Field, File, ImplItemConst, ImplItemFn, ItemConst, ItemEnum,
@@ -8,6 +10,8 @@ use syn::{
 	PatIdent, PatTuple, PatType, ReturnType, TraitItemConst, TraitItemFn, TraitItemType, Type, TypeParam, Variant,
 	visit::{self, Visit},
 };
+
+use crate::rule::{position::Line, syntax::Named};
 
 const RAW_PREFIX: &str = "r#";
 const BOOL: &str = "bool";
@@ -32,10 +36,18 @@ pub(crate) enum Shape {
 	Unwritten,
 }
 
+pub(crate) struct Word(String);
+
+pub(crate) struct Words(Vec<Word>);
+
+struct Letter(char);
+
+struct Letters(Vec<Letter>);
+
 pub(crate) struct Name {
 	pub(crate) text: String,
-	pub(crate) line: usize,
-	pub(crate) words: Vec<String>,
+	pub(crate) line: Line,
+	pub(crate) words: Words,
 	pub(crate) kind: Kind,
 	pub(crate) shape: Shape,
 	pub(crate) index: bool,
@@ -59,59 +71,103 @@ pub(crate) fn collect(tree: &File) -> Vec<Name> {
 	walk.names
 }
 
-pub(crate) fn split_text(text: &str) -> Vec<String> {
-	text.split(is_separator).flat_map(split_words).collect()
+pub(crate) fn split_text(text: &str) -> Words {
+	let parts = text.split(|letter| Letter(letter).is_separator());
+	Words(parts.flat_map(|part| split_words(part).0).collect())
 }
 
-fn is_separator(letter: char) -> bool {
-	!letter.is_alphanumeric()
-}
-
-fn is_word_start(letters: &[char], index: usize) -> bool {
-	letters[index] == '_' || split_words_starts(letters, index)
-}
-
-fn is_filled(word: &str) -> bool {
-	!word.is_empty()
-}
-
-fn ends_word(previous: char) -> bool {
-	previous.is_lowercase() || previous.is_ascii_digit()
-}
-
-fn is_ident(ident: &Ident, name: &str) -> bool {
-	ident == name
-}
-
-fn split_words(text: &str) -> Vec<String> {
-	let letters: Vec<char> = text.chars().collect();
+fn split_words(text: &str) -> Words {
+	let letters = Letters(text.chars().map(Letter).collect());
 	let mut words = vec![String::new()];
-	for (index, letter) in letters.iter().enumerate() {
-		if is_word_start(&letters, index) {
+	for (index, letter) in letters.0.iter().enumerate() {
+		if letters.is_word_start(index) {
 			words.push(String::new());
 		}
-		let is_underscore = *letter == '_';
-		if is_underscore {
+		if letter.is_underscore() {
 			continue;
 		}
 		if let Some(word) = words.last_mut() {
-			word.extend(letter.to_lowercase());
+			word.extend(letter.0.to_lowercase());
 		}
 	}
 	let trimmed = words.iter().map(|word| word.trim_end_matches(|letter: char| letter.is_ascii_digit()));
-	trimmed.filter(|word| is_filled(word)).map(str::to_string).collect()
+	Words(trimmed.map(Word::new).filter(Word::is_filled).collect())
 }
 
-fn split_words_starts(letters: &[char], index: usize) -> bool {
-	let is_continuation = index == 0 || !letters[index].is_uppercase();
-	if is_continuation {
-		return false;
+impl Letter {
+	fn is_separator(&self) -> bool {
+		!self.0.is_alphanumeric()
 	}
-	let previous = letters[index - 1];
-	if ends_word(previous) {
-		return true;
+
+	fn is_underscore(&self) -> bool {
+		self.0 == '_'
 	}
-	previous.is_uppercase() && letters.get(index + 1).copied().is_some_and(char::is_lowercase)
+
+	fn is_uppercase(&self) -> bool {
+		self.0.is_uppercase()
+	}
+
+	fn is_lowercase(&self) -> bool {
+		self.0.is_lowercase()
+	}
+
+	fn ends_word(&self) -> bool {
+		self.0.is_lowercase() || self.0.is_ascii_digit()
+	}
+}
+
+impl Letters {
+	fn is_word_start(&self, index: usize) -> bool {
+		self.0[index].is_underscore() || self.starts_capital_word(index)
+	}
+
+	fn starts_capital_word(&self, index: usize) -> bool {
+		let is_continuation = index == 0 || !self.0[index].is_uppercase();
+		if is_continuation {
+			return false;
+		}
+		let previous = &self.0[index - 1];
+		if previous.ends_word() {
+			return true;
+		}
+		previous.is_uppercase() && self.0.get(index + 1).is_some_and(Letter::is_lowercase)
+	}
+}
+
+impl Word {
+	fn new(text: &str) -> Word {
+		Word(text.to_string())
+	}
+
+	pub(crate) fn as_str(&self) -> &str {
+		&self.0
+	}
+
+	fn is_filled(&self) -> bool {
+		!self.0.is_empty()
+	}
+}
+
+impl Words {
+	pub(crate) fn first(&self) -> Option<&Word> {
+		self.0.first()
+	}
+
+	pub(crate) fn last(&self) -> Option<&Word> {
+		self.0.last()
+	}
+
+	pub(crate) fn len(&self) -> usize {
+		self.0.len()
+	}
+
+	pub(crate) fn iter(&self) -> Iter<'_, Word> {
+		self.0.iter()
+	}
+
+	pub(crate) fn has_any(&self, banned: &[&str]) -> bool {
+		self.0.iter().any(|word| banned.contains(&word.as_str()))
+	}
 }
 
 fn shape_of(written: &Type) -> Shape {
@@ -121,10 +177,10 @@ fn shape_of(written: &Type) -> Shape {
 	let Some(last) = written.path.segments.last() else {
 		return Shape::Other;
 	};
-	if is_ident(&last.ident, BOOL) {
+	if last.ident.is_named(BOOL) {
 		return Shape::Bool;
 	}
-	if is_ident(&last.ident, OPTION) {
+	if last.ident.is_named(OPTION) {
 		return Shape::Option;
 	}
 	Shape::Other
@@ -137,22 +193,29 @@ fn shape_of_return(output: &ReturnType) -> Shape {
 	}
 }
 
-fn is_range(source: &Expr) -> bool {
-	match source {
-		Expr::Range(_) => true,
-		Expr::Paren(inner) => is_range(&inner.expr),
-		Expr::MethodCall(call) => {
-			RANGE_ADAPTERS.iter().any(|name| is_ident(&call.method, name)) && is_range(&call.receiver)
-		}
-		_ => false,
-	}
+trait LoopSource {
+	fn is_range(&self) -> bool;
+	fn has_enumerate(&self) -> bool;
 }
 
-fn has_enumerate(source: &Expr) -> bool {
-	match source {
-		Expr::Paren(inner) => has_enumerate(&inner.expr),
-		Expr::MethodCall(call) => call.method == ENUMERATE || has_enumerate(&call.receiver),
-		_ => false,
+impl LoopSource for Expr {
+	fn is_range(&self) -> bool {
+		match self {
+			Expr::Range(_) => true,
+			Expr::Paren(inner) => inner.expr.is_range(),
+			Expr::MethodCall(call) => {
+				RANGE_ADAPTERS.iter().any(|name| call.method.is_named(name)) && call.receiver.is_range()
+			}
+			_ => false,
+		}
+	}
+
+	fn has_enumerate(&self) -> bool {
+		match self {
+			Expr::Paren(inner) => inner.expr.has_enumerate(),
+			Expr::MethodCall(call) => call.method == ENUMERATE || call.receiver.has_enumerate(),
+			_ => false,
+		}
 	}
 }
 
@@ -166,8 +229,20 @@ fn find_tuple(pattern: &Pat) -> Option<&PatTuple> {
 	}
 }
 
-fn is_binding(ident: &Ident) -> bool {
-	!ident.to_string().starts_with(char::is_uppercase)
+trait Binding {
+	fn is_binding(&self) -> bool;
+}
+
+impl Binding for Ident {
+	fn is_binding(&self) -> bool {
+		!self.to_string().starts_with(char::is_uppercase)
+	}
+}
+
+impl Name {
+	pub(crate) fn is_single_word_or_type(&self) -> bool {
+		!matches!(self.kind, Kind::Function | Kind::Value) || self.words.len() == 1
+	}
 }
 
 impl Walk {
@@ -177,7 +252,7 @@ impl Walk {
 		let start = ident.span().start();
 		self.names.push(Name {
 			text: text.to_string(),
-			line: start.line,
+			line: Line::from(start),
 			words: split_words(text),
 			kind,
 			shape,
@@ -215,7 +290,7 @@ impl Walk {
 
 impl<'ast> Visit<'ast> for Walk {
 	fn visit_pat_ident(&mut self, binding: &'ast PatIdent) {
-		if is_binding(&binding.ident) {
+		if binding.ident.is_binding() {
 			self.push(&binding.ident, Kind::Value, self.shape);
 		}
 		visit::visit_pat_ident(self, binding);
@@ -233,17 +308,17 @@ impl<'ast> Visit<'ast> for Walk {
 	}
 
 	fn visit_expr_for_loop(&mut self, each: &'ast ExprForLoop) {
-		if is_range(&each.expr) {
+		if each.expr.is_range() {
 			self.mark_index(&each.pat);
 		}
-		if has_enumerate(&each.expr) {
+		if each.expr.has_enumerate() {
 			self.mark_enumerate_index(&each.pat);
 		}
 		visit::visit_expr_for_loop(self, each);
 	}
 
 	fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-		if has_enumerate(&call.receiver) {
+		if call.receiver.has_enumerate() {
 			self.mark_closures(call);
 		}
 		visit::visit_expr_method_call(self, call);

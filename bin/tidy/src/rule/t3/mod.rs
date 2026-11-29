@@ -2,21 +2,23 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Attribute, Ident, ItemFn, Meta,
+	Attribute, ItemFn,
 	visit::{self, Visit},
 };
 
 use crate::rule::{
 	SourceFile,
 	comment::{Comment, Scan},
+	position::Line,
+	syntax::{DocLine, Named},
 };
 
 struct Finder<'file> {
 	scan: &'file Scan,
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_source_file() {
 		return Vec::new();
 	}
@@ -28,45 +30,51 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_test_marker(attribute: &Attribute) -> bool {
-	attribute.path().segments.last().is_some_and(|segment| is_ident(&segment.ident, "test"))
+trait TestMarker {
+	fn is_test_marker(&self) -> bool;
 }
 
-fn is_doc(attribute: &Attribute) -> bool {
-	attribute.path().is_ident("doc") && matches!(attribute.meta, Meta::NameValue(_))
+impl TestMarker for Attribute {
+	fn is_test_marker(&self) -> bool {
+		self.path().segments.last().is_some_and(|segment| segment.ident.is_named("test"))
+	}
 }
 
-fn is_ident(ident: &Ident, name: &str) -> bool {
-	ident == name
+trait TestFunction {
+	fn is_plain_function(&self) -> bool;
 }
 
-fn is_plain_function(item: &ItemFn) -> bool {
-	!item.attrs.iter().any(is_test_marker)
+impl TestFunction for ItemFn {
+	fn is_plain_function(&self) -> bool {
+		!self.attrs.iter().any(TestMarker::is_test_marker)
+	}
 }
 
-fn is_above(scan: &Scan, comment: &Comment, first_line: usize, fn_line: usize) -> bool {
-	let Some(next_line) = comment.next_line else {
-		return false;
-	};
-	!comment.trailing && !scan.is_license(comment) && (first_line..=fn_line).contains(&next_line)
+impl Scan {
+	fn is_above(&self, comment: &Comment, first_line: Line, fn_line: Line) -> bool {
+		let Some(next_line) = comment.next_line else {
+			return false;
+		};
+		!comment.trailing && !self.is_license(comment) && (first_line..=fn_line).contains(&next_line)
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder<'_> {
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
 		visit::visit_item_fn(self, item);
-		if is_plain_function(item) {
+		if item.is_plain_function() {
 			return;
 		}
 		let Some(first) = item.attrs.first() else {
 			return;
 		};
-		let first_line = first.pound_token.span.start().line;
-		let fn_line = item.sig.fn_token.span.start().line;
+		let first_line = Line::from(first.pound_token.span.start());
+		let fn_line = Line::from(item.sig.fn_token.span.start());
 		let scan = self.scan;
-		let above = scan.comments.iter().filter(|comment| is_above(scan, comment, first_line, fn_line));
+		let above = scan.comments.iter().filter(|comment| scan.is_above(comment, first_line, fn_line));
 		self.lines.extend(above.map(|comment| comment.line));
-		let doc = item.attrs.iter().find(|attribute| is_doc(attribute));
-		self.lines.extend(doc.map(|attribute| attribute.pound_token.span.start().line));
+		let doc = item.attrs.iter().find(DocLine::is_doc);
+		self.lines.extend(doc.map(|attribute| Line::from(attribute.pound_token.span.start())));
 	}
 }
 

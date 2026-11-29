@@ -3,7 +3,7 @@
 
 use syn::parse_file;
 
-use super::{Kind, Name, Shape, collect, split_text, split_words};
+use super::{Kind, Name, Shape, Words, collect, split_text, split_words};
 
 fn names(text: &str) -> Vec<Name> {
 	// The text must parse, otherwise an empty list would pass every "is not collected" assertion for nothing.
@@ -25,6 +25,11 @@ fn indexes(text: &str) -> Vec<String> {
 	names(text).into_iter().filter(|name| name.index).map(|name| name.text).collect()
 }
 
+fn spellings(words: Words) -> Vec<String> {
+	// Only the spelling is compared, otherwise the test would need to reach inside a word.
+	words.iter().map(|word| word.as_str().to_string()).collect()
+}
+
 fn pair(text: &str, shape: Shape) -> (String, Shape) {
 	// Builds the expected side with an owned name, since the walk hands back owned text.
 	(text.to_string(), shape)
@@ -33,21 +38,21 @@ fn pair(text: &str, shape: Shape) -> (String, Shape) {
 #[test]
 fn a_name_is_cut_at_underscores_and_capitals() {
 	// Every rule matches whole words, so a wrong cut either hides a banned word or invents one.
-	assert_eq!(split_words("row_count"), ["row", "count"]);
-	assert_eq!(split_words("RowCount"), ["row", "count"]);
-	assert_eq!(split_words("ROWS_MAX"), ["rows", "max"]);
-	assert_eq!(split_words("HTTPServer"), ["http", "server"]);
-	assert_eq!(split_words("_unused"), ["unused"]);
-	assert_eq!(split_words("column"), ["column"]);
+	assert_eq!(spellings(split_words("row_count")), ["row", "count"]);
+	assert_eq!(spellings(split_words("RowCount")), ["row", "count"]);
+	assert_eq!(spellings(split_words("ROWS_MAX")), ["rows", "max"]);
+	assert_eq!(spellings(split_words("HTTPServer")), ["http", "server"]);
+	assert_eq!(spellings(split_words("_unused")), ["unused"]);
+	assert_eq!(spellings(split_words("column")), ["column"]);
 }
 
 #[test]
 fn digits_at_the_end_of_a_word_are_dropped() {
 	// A digit must never hide an abbreviation, while a word made of digits alone is no word at all.
-	assert_eq!(split_words("txn1"), ["txn"]);
-	assert_eq!(split_words("in_txn22_scope"), ["in", "txn", "scope"]);
-	assert_eq!(split_words("x86_64"), ["x"]);
-	assert_eq!(split_words("Utf8Text"), ["utf", "text"]);
+	assert_eq!(spellings(split_words("txn1")), ["txn"]);
+	assert_eq!(spellings(split_words("in_txn22_scope")), ["in", "txn", "scope"]);
+	assert_eq!(spellings(split_words("x86_64")), ["x"]);
+	assert_eq!(spellings(split_words("Utf8Text")), ["utf", "text"]);
 }
 
 #[test]
@@ -229,7 +234,7 @@ fn a_name_carries_the_line_it_is_declared_on() {
 	// A breach must point at the declaration, so the line of the name itself is kept, not of its item.
 	let found: Vec<(String, usize)> = names("#[inline]\nfn run(\n\tfirst: usize,\n) {\n\tlet second = 1;\n}")
 		.into_iter()
-		.map(|name| (name.text, name.line))
+		.map(|name| (name.text, name.line.number()))
 		.collect();
 	let expected = [("run", 2), ("first", 3), ("second", 5)];
 	let expected: Vec<(String, usize)> = expected.iter().map(|(text, line)| (text.to_string(), *line)).collect();
@@ -256,7 +261,10 @@ fn a_binding_inside_a_typed_pattern_does_not_take_the_type_of_the_whole() {
 #[test]
 fn text_is_cut_into_the_same_words_as_a_name() {
 	// Names and text must share one cutter, otherwise a word banned in a name passes in a message.
-	assert_eq!(split_text("IS NOT SET, non-set"), ["is", "not", "set", "non", "set"]);
-	assert_eq!(split_text("call parse_row or ParseRow2"), ["call", "parse", "row", "or", "parse", "row"]);
-	assert!(split_text(" -- ... ").is_empty());
+	assert_eq!(spellings(split_text("IS NOT SET, non-set")), ["is", "not", "set", "non", "set"]);
+	assert_eq!(
+		spellings(split_text("call parse_row or ParseRow2")),
+		["call", "parse", "row", "or", "parse", "row"]
+	);
+	assert!(spellings(split_text(" -- ... ")).is_empty());
 }

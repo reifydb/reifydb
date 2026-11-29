@@ -4,9 +4,10 @@
 use crate::rule::{
 	SourceFile,
 	comment::{Run, Scan},
+	position::Line,
 };
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_source_file() {
 		return Vec::new();
 	}

@@ -6,13 +6,13 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 	};
@@ -20,22 +20,37 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_preamble(item: &Item) -> bool {
-	match item {
-		Item::Use(_) | Item::ExternCrate(_) | Item::Const(_) => true,
-		Item::Mod(module) => module.content.is_none(),
-		_ => false,
+trait Preamble {
+	fn is_preamble(&self) -> bool;
+}
+
+impl Preamble for Item {
+	fn is_preamble(&self) -> bool {
+		match self {
+			Item::Use(_) | Item::ExternCrate(_) | Item::Const(_) => true,
+			Item::Mod(module) => module.content.is_none(),
+			_ => false,
+		}
+	}
+}
+
+impl<T> Preamble for &T
+where
+	T: Preamble,
+{
+	fn is_preamble(&self) -> bool {
+		(**self).is_preamble()
 	}
 }
 
 impl Finder {
 	fn check_items(&mut self, items: &[Item]) {
-		let late = items.iter().skip_while(|item| is_preamble(item));
+		let late = items.iter().skip_while(Preamble::is_preamble);
 		for item in late {
 			let Item::Const(constant) = item else {
 				continue;
 			};
-			self.lines.push(constant.ident.span().start().line);
+			self.lines.push(Line::from(constant.ident.span().start()));
 		}
 	}
 }
@@ -58,7 +73,7 @@ impl<'ast> Visit<'ast> for Finder {
 			let Stmt::Item(Item::Const(constant)) = statement else {
 				continue;
 			};
-			self.lines.push(constant.ident.span().start().line);
+			self.lines.push(Line::from(constant.ident.span().start()));
 		}
 		visit::visit_block(self, block);
 	}

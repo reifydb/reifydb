@@ -9,7 +9,7 @@ fn a_plain_bool_argument_breaks_f5_whatever_the_visibility() {
 	assert_eq!(rules("fn scan(reverse: bool) {}"), ["F5"]);
 	assert_eq!(rules("pub fn scan(reverse: bool) {}"), ["F5"]);
 	assert_eq!(rules("impl Store { fn scan(&self, reverse: bool) {} }"), ["F5"]);
-	assert!(rules("fn scan(order: Order) -> bool { true }").is_empty());
+	assert!(rules("impl Store { fn scan(&self, order: Order) -> bool { true } }").is_empty());
 }
 
 #[test]

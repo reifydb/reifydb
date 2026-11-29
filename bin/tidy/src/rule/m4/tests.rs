@@ -29,5 +29,5 @@ fn m4_holds_in_a_test_file_and_names_the_line() {
 	let found =
 		check(Path::new("crates/store/src/scan/tests.rs"), "fn first() {}\npub(super) fn second() {}").unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].rule, found[0].line), ("M4", 2));
+	assert_eq!((found[0].rule, found[0].line.number()), ("M4", 2));
 }

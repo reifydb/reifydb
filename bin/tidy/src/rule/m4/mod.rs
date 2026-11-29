@@ -3,13 +3,13 @@
 
 use syn::{VisRestricted, visit::Visit};
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 	};
@@ -17,16 +17,22 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_crate_wide(restricted: &VisRestricted) -> bool {
-	restricted.in_token.is_none() && restricted.path.is_ident("crate")
+trait Reach {
+	fn is_crate_wide(&self) -> bool;
+}
+
+impl Reach for VisRestricted {
+	fn is_crate_wide(&self) -> bool {
+		self.in_token.is_none() && self.path.is_ident("crate")
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_vis_restricted(&mut self, restricted: &'ast VisRestricted) {
-		if is_crate_wide(restricted) {
+		if restricted.is_crate_wide() {
 			return;
 		}
-		self.lines.push(restricted.pub_token.span.start().line);
+		self.lines.push(Line::from(restricted.pub_token.span.start()));
 	}
 }
 

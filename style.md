@@ -257,7 +257,7 @@ The receiver and the arguments of the call are plain values: a name, a field pat
 literal, with `&` or `*` in front. `?` and `.await` may follow the call. An index by a
 plain value is a plain value.
 
-The question is a method or a function that returns `bool` or `Result<bool, E>`, and the
+The question is a method (F10) that returns `bool` or `Result<bool, E>`, and the
 comparison is its result. A condition or a closure inside a question follows this rule
 like any other. Where a method is unreasonable, the name is a local `let`.
 
@@ -304,6 +304,58 @@ fn drain_live_rows(&mut self, now: Instant) -> Vec<Row> {
 
 **Exception.** A pattern is not a condition: `if let`, `while let` and a `match` arm
 without a guard. An assertion states a fact and does not branch.
+
+**Enforced by.** `tidy`.
+
+## F10 - a question is a method on the value it asks about
+
+**Rule.** A function that returns `bool` or `Result<bool, E>` takes `self`. It is never
+a free function that takes the value as an argument.
+
+Where the value is a bare primitive, it gets its own type first (D3), and the question
+is a method on that type.
+
+Where the value is a type from another crate, the method comes through a trait named
+after what the value is here.
+
+**Why.** A free question accepts any value of the right shape: a column where a line
+was meant. A method can only be asked of the value that owns it. It also reads in the
+order it is spoken: `directory.is_skipped()`.
+
+**Bad.**
+```rust
+fn is_adjacent(last_line: usize, line: usize) -> bool {
+	line <= last_line + 1
+}
+
+fn is_skipped_directory(directory: &Path) -> bool {
+	directory.ends_with(SKIPPED_NAME)
+}
+```
+
+**Good.**
+```rust
+struct Line(usize);
+
+impl Line {
+	fn is_adjacent(&self, next: &Line) -> bool {
+		next.0 <= self.0 + 1
+	}
+}
+
+trait Directory {
+	fn is_skipped(&self) -> bool;
+}
+
+impl Directory for Path {
+	fn is_skipped(&self) -> bool {
+		self.ends_with(SKIPPED_NAME)
+	}
+}
+```
+
+**Exception.** A question that takes no argument asks about no value and stays a function.
+A function with a foreign calling convention keeps the signature the other side fixed.
 
 **Enforced by.** `tidy`.
 
@@ -1306,8 +1358,10 @@ change to one misses the other.
 
 **Bad.**
 ```rust
-fn flush_due(batch: &Batch) -> bool {
-	batch.len() > 1000
+impl Batch {
+	fn flush_due(&self) -> bool {
+		self.len() > 1000
+	}
 }
 ```
 
@@ -1315,8 +1369,10 @@ fn flush_due(batch: &Batch) -> bool {
 ```rust
 const BATCH_ROWS_MAX: usize = 1000;
 
-fn flush_due(batch: &Batch) -> bool {
-	batch.len() > BATCH_ROWS_MAX
+impl Batch {
+	fn flush_due(&self) -> bool {
+		self.len() > BATCH_ROWS_MAX
+	}
 }
 ```
 
@@ -1373,9 +1429,11 @@ declares its own copy.
 
 **Bad.**
 ```rust
-fn flush_due(batch: &Batch) -> bool {
-	const BATCH_ROWS_MAX: usize = 1000;
-	batch.len() > BATCH_ROWS_MAX
+impl Batch {
+	fn flush_due(&self) -> bool {
+		const BATCH_ROWS_MAX: usize = 1000;
+		self.len() > BATCH_ROWS_MAX
+	}
 }
 ```
 
@@ -1383,8 +1441,10 @@ fn flush_due(batch: &Batch) -> bool {
 ```rust
 const BATCH_ROWS_MAX: usize = 1000;
 
-fn flush_due(batch: &Batch) -> bool {
-	batch.len() > BATCH_ROWS_MAX
+impl Batch {
+	fn flush_due(&self) -> bool {
+		self.len() > BATCH_ROWS_MAX
+	}
 }
 ```
 

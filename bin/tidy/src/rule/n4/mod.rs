@@ -3,37 +3,42 @@
 
 use crate::rule::{
 	SourceFile,
-	name::{Kind, Name, Shape},
+	name::{Kind, Name, Shape, Word},
+	position::Line,
 };
 
 const UNUSED_VERBS: [&str; 2] = ["lookup", "fetch"];
 const FIND: &str = "find";
 const GET: &str = "get";
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
-	file.names.iter().filter(|name| breaks(name)).map(|name| name.line).collect()
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
+	file.name_lines_where(Name::has_wrong_lookup_verb)
 }
 
-fn breaks(name: &Name) -> bool {
-	let is_skipped = name.kind != Kind::Function;
-	if is_skipped {
-		return false;
+impl Word {
+	fn is_unused_verb(&self) -> bool {
+		UNUSED_VERBS.contains(&self.as_str())
 	}
-	let Some(verb) = name.words.first() else {
-		return false;
-	};
-	if is_unused_verb(verb) {
-		return true;
-	}
-	let is_find = verb == FIND;
-	if is_find {
-		return name.shape != Shape::Option;
-	}
-	verb == GET && name.words.len() > 1 && name.shape == Shape::Option
 }
 
-fn is_unused_verb(verb: &str) -> bool {
-	UNUSED_VERBS.contains(&verb)
+impl Name {
+	fn has_wrong_lookup_verb(&self) -> bool {
+		let is_skipped = self.kind != Kind::Function;
+		if is_skipped {
+			return false;
+		}
+		let Some(verb) = self.words.first() else {
+			return false;
+		};
+		if verb.is_unused_verb() {
+			return true;
+		}
+		let is_find = verb.as_str() == FIND;
+		if is_find {
+			return self.shape != Shape::Option;
+		}
+		verb.as_str() == GET && self.words.len() > 1 && self.shape == Shape::Option
+	}
 }
 
 #[cfg(test)]

@@ -89,5 +89,5 @@ fn a_c3_breach_names_the_first_line_of_the_comment() {
 	let text = "fn helper() {\n\tlet rows = 0;\n\t// Must stay sorted,\n\t// otherwise the merge fails,\n\t// always.\n}";
 	let found = check(Path::new("tests.rs"), text).unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].rule, found[0].line), ("C3", 3));
+	assert_eq!((found[0].rule, found[0].line.number()), ("C3", 3));
 }

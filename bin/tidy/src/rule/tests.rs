@@ -29,10 +29,8 @@ fn every_bad_block_is_flagged_by_its_own_rule() {
 	let entries = entries();
 	let rules = RULES.iter().map(|(rule, _)| *rule).chain(FILE_RULES.iter().map(|(rule, _)| *rule));
 	for rule in rules {
-		let entry = entries
-			.iter()
-			.find(|entry| is_entry(entry, rule))
-			.unwrap_or_else(|| panic!("{rule}: no entry"));
+		let entry =
+			entries.iter().find(|entry| entry.is_rule(rule)).unwrap_or_else(|| panic!("{rule}: no entry"));
 		let Some(bad) = entry.bad.as_ref() else {
 			continue;
 		};
@@ -92,7 +90,7 @@ fn a_breach_names_the_function_and_its_line() {
 	// The report is only usable if it points at the exact function, never at the file start.
 	let found = check(Path::new("source.rs"), "fn first() {}\n\nfn second(reverse: bool) {}\n").unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].line, found[0].function.as_deref()), (3, Some("second")));
+	assert_eq!((found[0].line.number(), found[0].function.as_deref()), (3, Some("second")));
 }
 
 #[test]
@@ -134,15 +132,19 @@ pub(crate) fn rules(text: &str) -> Vec<&'static str> {
 pub(crate) fn lines_of(path: &str, text: &str, rule: &str) -> Vec<usize> {
 	// Only the named rule's lines are kept, otherwise another rule firing on a snippet would hide a miss.
 	let found = check(Path::new(path), text).unwrap();
-	found.iter().filter(|breach| is_rule(breach, rule)).map(|breach| breach.line).collect()
+	found.iter().filter(|breach| breach.is_rule(rule)).map(|breach| breach.line.number()).collect()
 }
 
-fn is_rule(breach: &Breach, rule: &str) -> bool {
-	breach.rule == rule
+impl Breach {
+	fn is_rule(&self, rule: &str) -> bool {
+		self.rule == rule
+	}
 }
 
-fn is_entry(entry: &Entry, rule: &str) -> bool {
-	entry.id == rule
+impl Entry {
+	fn is_rule(&self, rule: &str) -> bool {
+		self.id == rule
+	}
 }
 
 pub(crate) fn binding(count: usize) -> String {

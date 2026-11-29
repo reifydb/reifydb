@@ -7,24 +7,34 @@ use syn::{
 	visit::Visit,
 };
 
-use crate::rule::Function;
+use crate::rule::{Function, position::Line};
 
 const LIMIT: usize = 3;
 
-pub(crate) fn breaks(function: &Function) -> bool {
+pub(crate) fn breaches(function: &Function) -> Vec<Line> {
 	let Some(body) = function.body else {
-		return false;
+		return Vec::new();
 	};
 	let mut depth = Depth {
 		current: 0,
 		deepest: 0,
 	};
 	depth.visit_block(body);
-	depth.deepest > LIMIT
+	let is_deep = depth.deepest > LIMIT;
+	match is_deep {
+		true => vec![function.line()],
+		false => Vec::new(),
+	}
 }
 
-fn is_expression_closure(node: &ExprClosure) -> bool {
-	!matches!(node.body.as_ref(), Block(_))
+trait ClosureBody {
+	fn is_expression_closure(&self) -> bool;
+}
+
+impl ClosureBody for ExprClosure {
+	fn is_expression_closure(&self) -> bool {
+		!matches!(self.body.as_ref(), Block(_))
+	}
 }
 
 struct Depth {
@@ -82,7 +92,7 @@ impl<'ast> Visit<'ast> for Depth {
 	}
 
 	fn visit_expr_closure(&mut self, node: &'ast ExprClosure) {
-		if is_expression_closure(node) {
+		if node.is_expression_closure() {
 			self.visit_expr(&node.body);
 			return;
 		}

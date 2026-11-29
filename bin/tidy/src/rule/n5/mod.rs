@@ -3,25 +3,28 @@
 
 use crate::rule::{
 	SourceFile,
-	name::{Kind, Name},
+	name::{Kind, Name, Word},
+	position::Line,
 };
 
 const MAKE: &str = "make";
 const NEW: &str = "new";
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
-	file.names.iter().filter(|name| breaks(name)).map(|name| name.line).collect()
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
+	file.name_lines_where(Name::has_vague_making_verb)
 }
 
-fn breaks(name: &Name) -> bool {
-	let is_skipped = name.kind != Kind::Function;
-	if is_skipped {
-		return false;
+impl Name {
+	fn has_vague_making_verb(&self) -> bool {
+		let is_skipped = self.kind != Kind::Function;
+		if is_skipped {
+			return false;
+		}
+		let Some(verb) = self.words.first().map(Word::as_str) else {
+			return false;
+		};
+		verb == MAKE || (verb == NEW && self.words.len() > 1)
 	}
-	let Some(verb) = name.words.first() else {
-		return false;
-	};
-	verb == MAKE || (verb == NEW && name.words.len() > 1)
 }
 
 #[cfg(test)]

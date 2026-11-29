@@ -46,5 +46,5 @@ fn a_d2_breach_names_the_line_of_the_struct() {
 	)
 	.unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].rule, found[0].line), ("D2", 3));
+	assert_eq!((found[0].rule, found[0].line.number()), ("D2", 3));
 }

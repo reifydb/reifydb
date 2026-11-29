@@ -6,15 +6,15 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 const UNWRAP: &str = "unwrap";
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_test_file() {
 		return Vec::new();
 	}
@@ -25,15 +25,21 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_bare_unwrap(call: &ExprMethodCall) -> bool {
-	call.method == UNWRAP && call.args.is_empty()
+trait Unwrap {
+	fn is_bare_unwrap(&self) -> bool;
+}
+
+impl Unwrap for ExprMethodCall {
+	fn is_bare_unwrap(&self) -> bool {
+		self.method == UNWRAP && self.args.is_empty()
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
 		visit::visit_expr_method_call(self, call);
-		if is_bare_unwrap(call) {
-			self.lines.push(call.method.span().start().line);
+		if call.is_bare_unwrap() {
+			self.lines.push(Line::from(call.method.span().start()));
 		}
 	}
 }

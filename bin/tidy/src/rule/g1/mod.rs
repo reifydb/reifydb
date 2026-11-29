@@ -6,18 +6,18 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::{SignatureOwner, SourceFile};
+use crate::rule::{SignatureOwner, SourceFile, position::Line};
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 	signature_owner: SignatureOwner,
 }
 
 struct ImplTraitFinder {
-	line: Option<usize>,
+	line: Option<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 		signature_owner: SignatureOwner::Function,
@@ -26,8 +26,14 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_bounded(parameter: &TypeParam) -> bool {
-	!parameter.bounds.is_empty()
+trait Bounded {
+	fn is_bounded(&self) -> bool;
+}
+
+impl Bounded for TypeParam {
+	fn is_bounded(&self) -> bool {
+		!self.bounds.is_empty()
+	}
 }
 
 impl Finder {
@@ -51,8 +57,8 @@ impl<'ast> Visit<'ast> for Finder {
 			let GenericParam::Type(parameter) = parameter else {
 				continue;
 			};
-			if is_bounded(parameter) {
-				self.lines.push(parameter.ident.span().start().line);
+			if parameter.is_bounded() {
+				self.lines.push(Line::from(parameter.ident.span().start()));
 			}
 		}
 		visit::visit_generics(self, generics);
@@ -88,7 +94,7 @@ impl<'ast> Visit<'ast> for Finder {
 
 impl<'ast> Visit<'ast> for ImplTraitFinder {
 	fn visit_type_impl_trait(&mut self, node: &'ast TypeImplTrait) {
-		self.line.get_or_insert(node.impl_token.span.start().line);
+		self.line.get_or_insert(Line::from(node.impl_token.span.start()));
 	}
 }
 

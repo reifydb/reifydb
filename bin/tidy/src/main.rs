@@ -92,8 +92,8 @@ fn run_check_worker_file(root: &Root, path: &Path) -> Result<Vec<String>, String
 
 fn run_check_worker_file_line(breach: &Breach) -> String {
 	match &breach.function {
-		Some(function) => format!("  {} :{} {function}", breach.rule, breach.line),
-		None => format!("  {} :{}", breach.rule, breach.line),
+		Some(function) => format!("  {} :{} {function}", breach.rule, breach.line.number()),
+		None => format!("  {} :{}", breach.rule, breach.line.number()),
 	}
 }
 

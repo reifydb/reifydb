@@ -6,15 +6,15 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 const WRAPPED_STATEMENTS_MIN: usize = 2;
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 	};
@@ -23,12 +23,24 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn leaves(block: &Block) -> bool {
-	matches!(block.stmts.last(), Some(Stmt::Expr(Expr::Return(_) | Expr::Continue(_) | Expr::Break(_), _)))
+trait Exit {
+	fn leaves(&self) -> bool;
 }
 
-fn is_exempt(last: &ExprIf) -> bool {
-	last.else_branch.is_some() || last.then_branch.stmts.len() < WRAPPED_STATEMENTS_MIN
+impl Exit for Block {
+	fn leaves(&self) -> bool {
+		matches!(self.stmts.last(), Some(Stmt::Expr(Expr::Return(_) | Expr::Continue(_) | Expr::Break(_), _)))
+	}
+}
+
+trait Wrapper {
+	fn is_exempt(&self) -> bool;
+}
+
+impl Wrapper for ExprIf {
+	fn is_exempt(&self) -> bool {
+		self.else_branch.is_some() || self.then_branch.stmts.len() < WRAPPED_STATEMENTS_MIN
+	}
 }
 
 impl Finder {
@@ -36,19 +48,19 @@ impl Finder {
 		let Some(Stmt::Expr(Expr::If(last), _)) = body.stmts.last() else {
 			return;
 		};
-		if is_exempt(last) {
+		if last.is_exempt() {
 			return;
 		}
-		self.lines.push(last.if_token.span.start().line);
+		self.lines.push(Line::from(last.if_token.span.start()));
 	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_expr_if(&mut self, branch: &'ast ExprIf) {
 		if let Some((else_token, _)) = &branch.else_branch
-			&& leaves(&branch.then_branch)
+			&& branch.then_branch.leaves()
 		{
-			self.lines.push(else_token.span.start().line);
+			self.lines.push(Line::from(else_token.span.start()));
 		}
 		visit::visit_expr_if(self, branch);
 	}

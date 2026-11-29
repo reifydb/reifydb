@@ -4,25 +4,28 @@
 use crate::rule::{
 	SourceFile,
 	name::{Kind, Name},
+	position::Line,
 };
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
-	file.names.iter().filter(|name| is_single_letter(name)).map(|name| name.line).collect()
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
+	file.name_lines_where(Name::is_single_letter)
 }
 
-fn is_single_letter(name: &Name) -> bool {
-	if is_exempt(name) {
-		return false;
+impl Name {
+	fn is_single_letter(&self) -> bool {
+		if self.allows_single_letter() {
+			return false;
+		}
+		let core = match self.kind {
+			Kind::Module => self.text.as_str(),
+			_ => self.text.trim_end_matches(|letter: char| letter.is_ascii_digit()),
+		};
+		core.trim_matches('_').chars().count() == 1
 	}
-	let core = match name.kind {
-		Kind::Module => name.text.as_str(),
-		_ => name.text.trim_end_matches(|letter: char| letter.is_ascii_digit()),
-	};
-	core.trim_matches('_').chars().count() == 1
-}
 
-fn is_exempt(name: &Name) -> bool {
-	name.index || name.kind == Kind::Generic
+	fn allows_single_letter(&self) -> bool {
+		self.index || self.kind == Kind::Generic
+	}
 }
 
 #[cfg(test)]

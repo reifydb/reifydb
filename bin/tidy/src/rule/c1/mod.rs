@@ -7,17 +7,17 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::{SourceFile, comment::Scan};
+use crate::rule::{SourceFile, comment::Scan, position::Line, syntax::DocLine};
 
 const SAFETY_HEADING: &str = "# Safety";
 
 struct Finder {
-	lines: Vec<usize>,
-	safety_lines: Vec<usize>,
-	last_line: Option<usize>,
+	lines: Vec<Line>,
+	safety_lines: Vec<Line>,
+	last_line: Option<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_test_file() {
 		return Vec::new();
 	}
@@ -33,34 +33,34 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_doc(attribute: &Attribute) -> bool {
-	attribute.path().is_ident("doc") && matches!(attribute.meta, Meta::NameValue(_))
+trait SafetyDoc {
+	fn is_safety_heading(&self) -> bool;
 }
 
-fn is_safety_heading(attribute: &Attribute) -> bool {
-	let Meta::NameValue(pair) = &attribute.meta else {
-		return false;
-	};
-	let Expr::Lit(literal) = &pair.value else {
-		return false;
-	};
-	let Lit::Str(text) = &literal.lit else {
-		return false;
-	};
-	text.value().trim() == SAFETY_HEADING
+impl SafetyDoc for Attribute {
+	fn is_safety_heading(&self) -> bool {
+		let Meta::NameValue(pair) = &self.meta else {
+			return false;
+		};
+		let Expr::Lit(literal) = &pair.value else {
+			return false;
+		};
+		let Lit::Str(text) = &literal.lit else {
+			return false;
+		};
+		text.value().trim() == SAFETY_HEADING
+	}
 }
 
-fn is_heading_missing(attributes: &[Attribute]) -> bool {
-	let mut docs = attributes.iter().filter(|attribute| is_doc(attribute));
-	!docs.next().is_some_and(is_safety_heading)
+trait DocBlock {
+	fn is_heading_missing(&self) -> bool;
 }
 
-fn is_plain_attribute(attribute: &Attribute) -> bool {
-	!is_doc(attribute)
-}
-
-fn is_adjacent(last_line: usize, line: usize) -> bool {
-	line <= last_line + 1
+impl DocBlock for [Attribute] {
+	fn is_heading_missing(&self) -> bool {
+		let mut docs = self.iter().filter(DocLine::is_doc);
+		!docs.next().is_some_and(SafetyDoc::is_safety_heading)
+	}
 }
 
 fn find_unsafe(safety: &Safety) -> Option<&Unsafe> {
@@ -75,11 +75,11 @@ impl Finder {
 		if unsafety.is_none() {
 			return;
 		}
-		if is_heading_missing(attributes) {
+		if attributes.is_heading_missing() {
 			return;
 		}
-		let docs = attributes.iter().filter(|attribute| is_doc(attribute));
-		self.safety_lines.extend(docs.map(|attribute| attribute.pound_token.span.start().line));
+		let docs = attributes.iter().filter(DocLine::is_doc);
+		self.safety_lines.extend(docs.map(|attribute| Line::from(attribute.pound_token.span.start())));
 	}
 }
 
@@ -110,12 +110,12 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_attribute(&mut self, attribute: &'ast Attribute) {
-		if is_plain_attribute(attribute) {
+		if attribute.is_plain_attribute() {
 			return;
 		}
-		let line = attribute.pound_token.span.start().line;
-		let continues = self.last_line.is_some_and(|last_line| is_adjacent(last_line, line));
-		self.last_line = Some(attribute.bracket_token.span.close().end().line);
+		let line = Line::from(attribute.pound_token.span.start());
+		let continues = self.last_line.is_some_and(|last_line| last_line.is_followed_by(line));
+		self.last_line = Some(Line::from(attribute.bracket_token.span.close().end()));
 		let is_allowed = continues || self.safety_lines.contains(&line);
 		if is_allowed {
 			return;

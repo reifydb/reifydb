@@ -3,13 +3,13 @@
 
 use syn::{Field, ItemStruct, Visibility, visit::Visit};
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 	};
@@ -17,21 +17,28 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_private(field: &Field) -> bool {
-	matches!(field.vis, Visibility::Inherited)
+trait Member {
+	fn is_private(&self) -> bool;
+	fn is_open(&self) -> bool;
 }
 
-fn is_open(field: &Field) -> bool {
-	!is_private(field)
+impl Member for Field {
+	fn is_private(&self) -> bool {
+		matches!(self.vis, Visibility::Inherited)
+	}
+
+	fn is_open(&self) -> bool {
+		!self.is_private()
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_item_struct(&mut self, item: &'ast ItemStruct) {
-		let has_private = item.fields.iter().any(is_private);
-		let has_open = item.fields.iter().any(is_open);
+		let has_private = item.fields.iter().any(Member::is_private);
+		let has_open = item.fields.iter().any(Member::is_open);
 		let is_mixed = has_private && has_open;
 		if is_mixed {
-			self.lines.push(item.ident.span().start().line);
+			self.lines.push(Line::from(item.ident.span().start()));
 		}
 	}
 }

@@ -81,5 +81,5 @@ fn a_t3_breach_names_the_line_of_the_comment() {
 	let text = "fn helper() {}\n\n// An unordered scan must fail.\n#[test]\nfn scan_is_ordered() {}";
 	let found = check(Path::new("tests.rs"), text).unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].rule, found[0].line), ("T3", 3));
+	assert_eq!((found[0].rule, found[0].line.number()), ("T3", 3));
 }

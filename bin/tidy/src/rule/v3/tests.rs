@@ -57,6 +57,6 @@ fn v3_holds_in_a_test_file_and_names_every_late_constant() {
 	// Constants have no test exemption, and one breach per file would hide how many must move.
 	let text = "fn first() {}\nconst ROWS_MAX: usize = 1000;\nfn second() {\n\tconst RETRIES_MAX: usize = 3;\n}";
 	let found = check(Path::new("crates/store/src/scan/tests.rs"), text).unwrap();
-	let lines: Vec<(&str, usize)> = found.iter().map(|breach| (breach.rule, breach.line)).collect();
+	let lines: Vec<(&str, usize)> = found.iter().map(|breach| (breach.rule, breach.line.number())).collect();
 	assert_eq!(lines, [("V3", 2), ("V3", 4)]);
 }

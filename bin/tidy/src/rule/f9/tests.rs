@@ -4,10 +4,11 @@
 use syn::parse_file;
 
 use super::judge;
+use crate::rule::position::Line;
 
 fn lines(text: &str) -> Vec<usize> {
 	// The text must parse, otherwise an empty list would pass every "is free" assertion for nothing.
-	judge(&parse_file(text).unwrap())
+	judge(&parse_file(text).unwrap()).into_iter().map(Line::number).collect()
 }
 
 fn in_body(condition: &str) -> Vec<usize> {

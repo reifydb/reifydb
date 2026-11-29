@@ -6,17 +6,17 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 const BARE_MAX: u128 = 2;
 const BARE_FLOATS: [f64; 3] = [0.0, 1.0, 2.0];
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 	named: bool,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_test_file() {
 		return Vec::new();
 	}
@@ -28,28 +28,35 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_bare_integer(number: &LitInt) -> bool {
-	number.base10_parse::<u128>().is_ok_and(is_small)
+trait BareNumber {
+	fn is_bare(&self) -> bool;
 }
 
-fn is_small(value: u128) -> bool {
-	value <= BARE_MAX
+impl BareNumber for LitInt {
+	fn is_bare(&self) -> bool {
+		let Ok(value) = self.base10_parse::<u128>() else {
+			return false;
+		};
+		value <= BARE_MAX
+	}
 }
 
-fn is_bare_float(number: &LitFloat) -> bool {
-	number.base10_parse::<f64>().is_ok_and(|value| BARE_FLOATS.contains(&value))
+impl BareNumber for LitFloat {
+	fn is_bare(&self) -> bool {
+		self.base10_parse::<f64>().is_ok_and(|value| BARE_FLOATS.contains(&value))
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_lit(&mut self, literal: &'ast Lit) {
 		let bare = match literal {
-			Lit::Int(number) => is_bare_integer(number),
-			Lit::Float(number) => is_bare_float(number),
+			Lit::Int(number) => number.is_bare(),
+			Lit::Float(number) => number.is_bare(),
 			_ => true,
 		};
 		let is_magic = !bare && !self.named;
 		if is_magic {
-			self.lines.push(literal.span().start().line);
+			self.lines.push(Line::from(literal.span().start()));
 		}
 	}
 

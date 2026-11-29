@@ -85,7 +85,7 @@ fn every_raw_identifier_is_reported_on_its_own_line() {
 	let found =
 		check(Path::new("source.rs"), "struct Row {\n\ttable_id: u64,\n\tname: String,\n\tcolumn_id: u64,\n}")
 			.unwrap();
-	let lines: Vec<(&str, usize)> = found.iter().map(|breach| (breach.rule, breach.line)).collect();
+	let lines: Vec<(&str, usize)> = found.iter().map(|breach| (breach.rule, breach.line.number())).collect();
 	assert_eq!(lines, [("D3", 2), ("D3", 4)]);
 }
 

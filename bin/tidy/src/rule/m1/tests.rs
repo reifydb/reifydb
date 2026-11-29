@@ -11,7 +11,7 @@ fn five_hundred_lines_pass_and_five_hundred_one_break_m1() {
 	assert!(rules(&"\n".repeat(500)).is_empty());
 	let found = check(Path::new("source.rs"), &"\n".repeat(501)).unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].rule, found[0].line, found[0].function.as_deref()), ("M1", 501, None));
+	assert_eq!((found[0].rule, found[0].line.number(), found[0].function.as_deref()), ("M1", 501, None));
 }
 
 #[test]

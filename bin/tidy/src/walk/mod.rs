@@ -32,7 +32,7 @@ fn all_visit(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), Box<dyn E
 			all_visit_directory(&path, found)?;
 			continue;
 		}
-		if is_rust(&path) {
+		if path.is_rust() {
 			found.push(path);
 		}
 	}
@@ -50,7 +50,7 @@ pub(crate) fn changed(root: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
 	let mut names = changed_git(root, &["diff", "--name-only", "--diff-filter=d", "@{upstream}"])?;
 	names.push_str(&changed_git(root, &["ls-files", "--others", "--exclude-standard"])?);
 	let mut found: Vec<PathBuf> =
-		names.lines().filter(|name| changed_is_source(name)).map(|name| root.join(name)).collect();
+		names.lines().map(Path::new).filter(RustFile::is_tracked_source).map(|path| root.join(path)).collect();
 	found.sort();
 	found.dedup();
 	Ok(found)
@@ -65,19 +65,44 @@ fn changed_git(root: &Path, arguments: &[&str]) -> Result<String, Box<dyn Error>
 	Ok(String::from_utf8(output.stdout)?)
 }
 
-fn changed_is_source(name: &str) -> bool {
-	let path = Path::new(name);
-	let rooted = ROOTS.iter().any(|root| path.starts_with(root));
-	rooted && is_rust(path) && !path.components().any(is_skipped)
+trait RustFile {
+	fn is_rust(&self) -> bool;
+	fn is_tracked_source(&self) -> bool;
 }
 
-fn is_rust(path: &Path) -> bool {
-	path.extension() == Some(OsStr::new("rs"))
+impl RustFile for Path {
+	fn is_rust(&self) -> bool {
+		self.extension() == Some(OsStr::new("rs"))
+	}
+
+	fn is_tracked_source(&self) -> bool {
+		let rooted = ROOTS.iter().any(|root| self.starts_with(root));
+		rooted && self.is_rust() && !self.components().any(DirectoryName::is_skipped)
+	}
 }
 
-fn is_skipped(component: Component) -> bool {
-	let name = component.as_os_str().to_string_lossy();
-	name.starts_with('.') || SKIPPED.contains(&name.as_ref())
+impl<T> RustFile for &T
+where
+	T: RustFile + ?Sized,
+{
+	fn is_rust(&self) -> bool {
+		(**self).is_rust()
+	}
+
+	fn is_tracked_source(&self) -> bool {
+		(**self).is_tracked_source()
+	}
+}
+
+trait DirectoryName {
+	fn is_skipped(self) -> bool;
+}
+
+impl DirectoryName for Component<'_> {
+	fn is_skipped(self) -> bool {
+		let name = self.as_os_str().to_string_lossy();
+		name.starts_with('.') || SKIPPED.contains(&name.as_ref())
+	}
 }
 
 trait Directory {
@@ -86,7 +111,7 @@ trait Directory {
 
 impl Directory for Path {
 	fn is_skipped(&self) -> bool {
-		self.components().next_back().is_some_and(is_skipped)
+		self.components().next_back().is_some_and(DirectoryName::is_skipped)
 	}
 }
 

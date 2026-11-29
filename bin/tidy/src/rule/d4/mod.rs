@@ -6,17 +6,17 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line};
 
 const INTEGER_TYPES: [&str; 12] =
 	["u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize"];
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 	in_const: bool,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 		in_const: false,
@@ -25,23 +25,29 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_integer(target: &Type) -> bool {
-	let Type::Path(target) = target else {
-		return false;
-	};
-	INTEGER_TYPES.iter().any(|name| target.path.is_ident(name))
+trait CastTarget {
+	fn is_integer(&self) -> bool;
+}
+
+impl CastTarget for Type {
+	fn is_integer(&self) -> bool {
+		let Type::Path(target) = self else {
+			return false;
+		};
+		INTEGER_TYPES.iter().any(|name| target.path.is_ident(name))
+	}
 }
 
 impl Finder {
 	fn is_runtime_cast(&self, cast: &ExprCast) -> bool {
-		!self.in_const && is_integer(&cast.ty)
+		!self.in_const && cast.ty.is_integer()
 	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_expr_cast(&mut self, cast: &'ast ExprCast) {
 		if self.is_runtime_cast(cast) {
-			self.lines.push(cast.as_token.span.start().line);
+			self.lines.push(Line::from(cast.as_token.span.start()));
 		}
 		visit::visit_expr_cast(self, cast);
 	}

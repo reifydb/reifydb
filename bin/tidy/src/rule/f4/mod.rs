@@ -1,27 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::rule::Function;
+use crate::rule::{Function, position::Line};
 
 const LIMIT: usize = 4;
 
-pub(crate) fn breaks(function: &Function) -> bool {
-	if breaks_is_exempt(function) {
-		return false;
+pub(crate) fn breaches(function: &Function) -> Vec<Line> {
+	if function.has_fixed_signature() {
+		return Vec::new();
 	}
-	function.signature.inputs.len() > LIMIT
-}
-
-fn breaks_is_exempt(function: &Function) -> bool {
-	if function.signature_owner.is_trait() {
-		return true;
-	}
-	let Some(abi) = function.abi else {
-		return false;
-	};
-	match &abi.name {
-		Some(name) => name.value() == "C",
-		None => true,
+	let is_wide = function.signature.inputs.len() > LIMIT;
+	match is_wide {
+		true => vec![function.line()],
+		false => Vec::new(),
 	}
 }
 

@@ -11,7 +11,7 @@ fn an_inline_test_module_breaks_m2_once() {
 	let text = "fn scan() {}\n#[cfg(test)]\nmod tests {\n#[test]\nfn first() {}\n#[test]\nfn second() {}\n}";
 	let found = check(Path::new("source.rs"), text).unwrap();
 	assert_eq!(found.len(), 1);
-	assert_eq!((found[0].rule, found[0].line), ("M2", 2));
+	assert_eq!((found[0].rule, found[0].line.number()), ("M2", 2));
 }
 
 #[test]

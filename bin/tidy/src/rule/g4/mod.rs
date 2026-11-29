@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Ident, PathSegment, ReturnType, TypeImplTrait, TypeParamBound, TypeTraitObject,
+	PathSegment, ReturnType, TypeImplTrait, TypeParamBound, TypeTraitObject,
 	visit::{self, Visit},
 };
 
-use crate::rule::Function;
+use crate::rule::{Function, position::Line, syntax::Named};
 
 const CLOSURE_TRAITS: &[&str] = &["Fn", "FnMut", "FnOnce"];
 
@@ -14,37 +14,54 @@ struct Finder {
 	found: bool,
 }
 
-pub(crate) fn breaks(function: &Function) -> bool {
+pub(crate) fn breaches(function: &Function) -> Vec<Line> {
 	if function.signature_owner.is_trait() {
-		return false;
+		return Vec::new();
 	}
 	let ReturnType::Type(_, returned) = &function.signature.output else {
-		return false;
+		return Vec::new();
 	};
 	let mut finder = Finder {
 		found: false,
 	};
 	finder.visit_type(returned);
-	finder.found
+	match finder.found {
+		true => vec![function.line()],
+		false => Vec::new(),
+	}
 }
 
-fn is_closure_bound(bound: &TypeParamBound) -> bool {
-	let TypeParamBound::Trait(bound) = bound else {
-		return false;
-	};
-	bound.path.segments.last().is_some_and(is_closure_trait)
+trait ClosureBound {
+	fn is_closure_bound(&self) -> bool;
 }
 
-fn is_closure_trait(segment: &PathSegment) -> bool {
-	CLOSURE_TRAITS.iter().any(|name| is_ident(&segment.ident, name))
+impl ClosureBound for TypeParamBound {
+	fn is_closure_bound(&self) -> bool {
+		let TypeParamBound::Trait(bound) = self else {
+			return false;
+		};
+		bound.path.segments.last().is_some_and(ClosureTrait::is_closure_trait)
+	}
 }
 
-fn is_ident(ident: &Ident, name: &str) -> bool {
-	ident == name
+trait ClosureTrait {
+	fn is_closure_trait(&self) -> bool;
 }
 
-fn has_closure_bound(object: &TypeTraitObject) -> bool {
-	object.bounds.iter().any(is_closure_bound)
+impl ClosureTrait for PathSegment {
+	fn is_closure_trait(&self) -> bool {
+		CLOSURE_TRAITS.iter().any(|name| self.ident.is_named(name))
+	}
+}
+
+trait ClosureObject {
+	fn has_closure_bound(&self) -> bool;
+}
+
+impl ClosureObject for TypeTraitObject {
+	fn has_closure_bound(&self) -> bool {
+		self.bounds.iter().any(ClosureBound::is_closure_bound)
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
@@ -53,7 +70,7 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_type_trait_object(&mut self, object: &'ast TypeTraitObject) {
-		if has_closure_bound(object) {
+		if object.has_closure_bound() {
 			self.found = true;
 			return;
 		}

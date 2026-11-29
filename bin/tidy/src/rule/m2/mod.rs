@@ -6,13 +6,13 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::SourceFile;
+use crate::rule::{SourceFile, position::Line, syntax::Named};
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	if file.is_test_file() {
 		return Vec::new();
 	}
@@ -24,8 +24,8 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn breaches_find_misplaced(tree: &File) -> Option<usize> {
-	let position = tree.items.iter().position(is_tests_item)?;
+fn breaches_find_misplaced(tree: &File) -> Option<Line> {
+	let position = tree.items.iter().position(TestsDeclaration::is_tests_declaration)?;
 	let is_last = position + 1 == tree.items.len();
 	if is_last {
 		return None;
@@ -33,40 +33,59 @@ fn breaches_find_misplaced(tree: &File) -> Option<usize> {
 	let Item::Mod(module) = &tree.items[position] else {
 		return None;
 	};
-	Some(module.mod_token.span.start().line)
+	Some(Line::from(module.mod_token.span.start()))
 }
 
-fn is_tests_item(item: &Item) -> bool {
-	let Item::Mod(module) = item else {
-		return false;
-	};
-	is_tests_declaration(module)
+trait TestsDeclaration {
+	fn is_tests_declaration(&self) -> bool;
 }
 
-fn is_tests_declaration(module: &ItemMod) -> bool {
-	module.content.is_none() && module.ident == "tests" && find_marker_line(&module.attrs).is_some()
-}
-
-fn find_marker_line(attributes: &[Attribute]) -> Option<usize> {
-	let marker = attributes.iter().find(|attribute| is_test_marker(attribute))?;
-	Some(marker.pound_token.span.start().line)
-}
-
-fn is_test_marker(attribute: &Attribute) -> bool {
-	let path = attribute.path();
-	if path.is_ident("cfg") {
-		return attribute.parse_args::<Ident>().is_ok_and(|ident| is_ident(&ident, "test"));
+impl TestsDeclaration for Item {
+	fn is_tests_declaration(&self) -> bool {
+		let Item::Mod(module) = self else {
+			return false;
+		};
+		module.is_tests_declaration()
 	}
-	path.segments.last().is_some_and(|segment| is_ident(&segment.ident, "test"))
 }
 
-fn is_ident(ident: &Ident, name: &str) -> bool {
-	ident == name
+impl TestsDeclaration for ItemMod {
+	fn is_tests_declaration(&self) -> bool {
+		self.content.is_none() && self.ident == "tests" && find_marker_line(&self.attrs).is_some()
+	}
+}
+
+fn find_marker_line(attributes: &[Attribute]) -> Option<Line> {
+	let marker = attributes.iter().find(TestGate::is_test_gate)?;
+	Some(Line::from(marker.pound_token.span.start()))
+}
+
+trait TestGate {
+	fn is_test_gate(&self) -> bool;
+}
+
+impl TestGate for Attribute {
+	fn is_test_gate(&self) -> bool {
+		let path = self.path();
+		if path.is_ident("cfg") {
+			return self.parse_args::<Ident>().is_ok_and(|ident| ident.is_named("test"));
+		}
+		path.segments.last().is_some_and(|segment| segment.ident.is_named("test"))
+	}
+}
+
+impl<T> TestGate for &T
+where
+	T: TestGate,
+{
+	fn is_test_gate(&self) -> bool {
+		(**self).is_test_gate()
+	}
 }
 
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_item_mod(&mut self, item: &'ast ItemMod) {
-		if is_tests_declaration(item) {
+		if item.is_tests_declaration() {
 			return;
 		}
 		if let Some(line) = find_marker_line(&item.attrs) {
@@ -101,8 +120,8 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_attribute(&mut self, attribute: &'ast Attribute) {
-		if is_test_marker(attribute) {
-			self.lines.push(attribute.pound_token.span.start().line);
+		if attribute.is_test_gate() {
+			self.lines.push(Line::from(attribute.pound_token.span.start()));
 		}
 	}
 }

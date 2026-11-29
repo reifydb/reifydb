@@ -3,17 +3,17 @@
 
 use proc_macro2::Ident;
 use syn::{
-	Abi, Field, FnArg, ForeignItemFn, ImplItemFn, ItemFn, ItemForeignMod, ItemImpl, Pat, Signature, TraitItemFn,
-	Type, TypePath,
+	Field, FnArg, ForeignItemFn, ImplItemFn, ItemFn, ItemForeignMod, ItemImpl, Pat, Signature, TraitItemFn, Type,
+	TypePath,
 	visit::{self, Visit},
 };
 
-use crate::rule::{SignatureOwner, SourceFile};
+use crate::rule::{SignatureOwner, SourceFile, position::Line, syntax::Convention};
 
 const INTEGERS: &[&str] = &["u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize"];
 
 struct Finder {
-	lines: Vec<usize>,
+	lines: Vec<Line>,
 	signature_owner: SignatureOwner,
 }
 
@@ -21,7 +21,7 @@ struct IntegerFinder {
 	found: bool,
 }
 
-pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
+pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	let mut finder = Finder {
 		lines: Vec::new(),
 		signature_owner: SignatureOwner::Function,
@@ -30,40 +30,58 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<usize> {
 	finder.lines
 }
 
-fn is_identifier(name: &Ident) -> bool {
-	name == "id" || name.to_string().ends_with("_id")
+trait Identifier {
+	fn is_identifier(&self) -> bool;
+	fn is_raw_identifier(&self, kind: &Type) -> bool;
 }
 
-fn is_raw(kind: &Type) -> bool {
-	let mut finder = IntegerFinder {
-		found: false,
-	};
-	finder.visit_type(kind);
-	finder.found
-}
+impl Identifier for Ident {
+	fn is_identifier(&self) -> bool {
+		self == "id" || self.to_string().ends_with("_id")
+	}
 
-fn is_c_abi(abi: &Abi) -> bool {
-	match &abi.name {
-		Some(name) => name.value() == "C",
-		None => true,
+	fn is_raw_identifier(&self, kind: &Type) -> bool {
+		self.is_identifier() && kind.is_raw()
 	}
 }
 
-fn is_c_signature(signature: &Signature) -> bool {
-	signature.abi.as_ref().is_some_and(is_c_abi)
+trait RawType {
+	fn is_raw(&self) -> bool;
 }
 
-fn is_raw_identifier(name: &Ident, kind: &Type) -> bool {
-	is_identifier(name) && is_raw(kind)
+impl RawType for Type {
+	fn is_raw(&self) -> bool {
+		let mut finder = IntegerFinder {
+			found: false,
+		};
+		finder.visit_type(self);
+		finder.found
+	}
 }
 
-fn is_bare_integer(path: &TypePath) -> bool {
-	path.qself.is_none() && INTEGERS.iter().any(|integer| path.path.is_ident(integer))
+trait ForeignSignature {
+	fn is_c_signature(&self) -> bool;
+}
+
+impl ForeignSignature for Signature {
+	fn is_c_signature(&self) -> bool {
+		self.abi.as_ref().is_some_and(Convention::is_c)
+	}
+}
+
+trait IntegerPath {
+	fn is_bare_integer(&self) -> bool;
+}
+
+impl IntegerPath for TypePath {
+	fn is_bare_integer(&self) -> bool {
+		self.qself.is_none() && INTEGERS.iter().any(|integer| self.path.is_ident(integer))
+	}
 }
 
 impl Finder {
 	fn check_signature(&mut self, signature: &Signature) {
-		if is_c_signature(signature) {
+		if signature.is_c_signature() {
 			return;
 		}
 		for argument in &signature.inputs {
@@ -78,8 +96,8 @@ impl Finder {
 	}
 
 	fn check_name(&mut self, name: &Ident, kind: &Type) {
-		if is_raw_identifier(name, kind) {
-			self.lines.push(name.span().start().line);
+		if name.is_raw_identifier(kind) {
+			self.lines.push(Line::from(name.span().start()));
 		}
 	}
 }
@@ -113,7 +131,7 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_item_foreign_mod(&mut self, item: &'ast ItemForeignMod) {
-		if is_c_abi(&item.abi) {
+		if item.abi.is_c() {
 			return;
 		}
 		visit::visit_item_foreign_mod(self, item);
@@ -133,7 +151,7 @@ impl<'ast> Visit<'ast> for Finder {
 
 impl<'ast> Visit<'ast> for IntegerFinder {
 	fn visit_type_path(&mut self, path: &'ast TypePath) {
-		if is_bare_integer(path) {
+		if path.is_bare_integer() {
 			self.found = true;
 			return;
 		}
