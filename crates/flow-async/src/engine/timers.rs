@@ -274,7 +274,7 @@ mod tests {
 	use crate::{
 		engine::{FlowEngineInner, timers::MAX_TIMERS_PER_DISPATCH},
 		operator::{
-			HostOperator, TimedOutput, host::HostContext, metrics::OperatorSampleRegistry,
+			HostOperator, TimedOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 			provider::EmptyOperatorProvider,
 		},
 		timer::{Timer, TimerDue, wheel::TimerWheel},
@@ -364,7 +364,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		)
 	}
 

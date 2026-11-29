@@ -36,7 +36,7 @@ use reifydb_core::{
 use reifydb_engine::{engine::StandardEngine, subscription::SubscriptionServiceRef};
 use reifydb_flow_async::{
 	engine::FlowEngineInner,
-	operator::{metrics::OperatorSampleRegistry, provider::EmptyOperatorProvider},
+	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 	transaction::substrate::FlowSubstrate,
 };
 use reifydb_runtime::{
@@ -223,7 +223,7 @@ impl SubscriptionSubsystem {
 					rc,
 					provider,
 					substrate,
-					OperatorSampleRegistry::new(),
+					OperatorMetricsRegistry::new(),
 				)
 			};
 

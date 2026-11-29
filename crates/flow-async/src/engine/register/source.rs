@@ -101,7 +101,7 @@ mod tests {
 
 	use super::*;
 	use crate::{
-		operator::{metrics::OperatorSampleRegistry, provider::EmptyOperatorProvider},
+		operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 		transaction::substrate::FlowSubstrate,
 	};
 
@@ -123,7 +123,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 
 		let mut admin = engine.begin_admin(IdentityId::system()).unwrap();

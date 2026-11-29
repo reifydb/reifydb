@@ -413,7 +413,7 @@ mod tests {
 		operator_with::LookupWith,
 	};
 	use reifydb_flow_async::{
-		operator::{metrics::OperatorSampleRegistry, provider::EmptyOperatorProvider},
+		operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 		transaction::{FlowTransaction, substrate::FlowSubstrate},
 	};
 	use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
@@ -458,7 +458,7 @@ mod tests {
 				engine.operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 		let mut txn = engine.begin_command(IdentityId::system()).expect("command");
 		let flow =

@@ -20,18 +20,18 @@ use reifydb_core::{
 use reifydb_runtime::sync::mutex::Mutex;
 
 #[derive(Clone)]
-pub struct OperatorSampleRegistry {
+pub struct OperatorMetricsRegistry {
 	inner: Arc<Mutex<HashMap<OperatorId, OperatorSample>>>,
 }
 
-impl OperatorSampleRegistry {
+impl OperatorMetricsRegistry {
 	pub fn new() -> Self {
 		Self {
 			inner: Arc::new(Mutex::new(HashMap::new())),
 		}
 	}
 
-	pub fn record(&self, operator: OperatorId, sample: OperatorSample) {
+	pub fn record_sample(&self, operator: OperatorId, sample: OperatorSample) {
 		self.inner.lock().insert(operator, sample);
 	}
 
@@ -39,7 +39,7 @@ impl OperatorSampleRegistry {
 		self.inner.lock().remove(&operator);
 	}
 
-	pub fn snapshot(&self) -> Vec<(OperatorId, OperatorSample)> {
+	pub fn samples(&self) -> Vec<(OperatorId, OperatorSample)> {
 		let mut out: Vec<(OperatorId, OperatorSample)> =
 			self.inner.lock().iter().map(|(operator, sample)| (*operator, *sample)).collect();
 		out.sort_by_key(|(operator, _)| *operator);
@@ -47,18 +47,18 @@ impl OperatorSampleRegistry {
 	}
 }
 
-impl Default for OperatorSampleRegistry {
+impl Default for OperatorMetricsRegistry {
 	fn default() -> Self {
 		Self::new()
 	}
 }
 
-pub struct OperatorSampleCollector {
-	registry: OperatorSampleRegistry,
+pub struct OperatorMetricsCollector {
+	registry: OperatorMetricsRegistry,
 }
 
-impl OperatorSampleCollector {
-	pub fn new(registry: OperatorSampleRegistry) -> Self {
+impl OperatorMetricsCollector {
+	pub fn new(registry: OperatorMetricsRegistry) -> Self {
 		Self {
 			registry,
 		}
@@ -102,9 +102,9 @@ fn push_drop_counts(out: &mut Vec<MetricsSample>, operator: OperatorId, drops: &
 	}
 }
 
-impl MetricsCollector for OperatorSampleCollector {
+impl MetricsCollector for OperatorMetricsCollector {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {
-		for (operator, sample) in self.registry.snapshot() {
+		for (operator, sample) in self.registry.samples() {
 			push_operator_samples(out, operator, &sample);
 		}
 	}
@@ -121,7 +121,7 @@ mod tests {
 	};
 	use reifydb_value::{byte_size::ByteSize, count::Count};
 
-	use super::{OperatorSampleCollector, OperatorSampleRegistry};
+	use super::{OperatorMetricsCollector, OperatorMetricsRegistry};
 
 	fn memory_sample(entries: u64, bytes: u64) -> OperatorSample {
 		OperatorSample::with_memory(StateMemory::new(Count::new(entries), ByteSize::from_bytes(bytes)))
@@ -129,12 +129,12 @@ mod tests {
 
 	#[test]
 	fn snapshot_returns_recorded_samples_sorted_by_node() {
-		let registry = OperatorSampleRegistry::new();
-		registry.record(OperatorId(2), memory_sample(7, 700));
-		registry.record(OperatorId(1), memory_sample(3, 300));
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(OperatorId(2), memory_sample(7, 700));
+		registry.record_sample(OperatorId(1), memory_sample(3, 300));
 
 		assert_eq!(
-			registry.snapshot(),
+			registry.samples(),
 			vec![(OperatorId(1), memory_sample(3, 300)), (OperatorId(2), memory_sample(7, 700))],
 			"snapshot must be ordered by operator so the metric log is stable across runs"
 		);
@@ -142,12 +142,12 @@ mod tests {
 
 	#[test]
 	fn record_overwrites_the_previous_sample_for_a_node() {
-		let registry = OperatorSampleRegistry::new();
-		registry.record(OperatorId(5), memory_sample(1, 10));
-		registry.record(OperatorId(5), memory_sample(2, 20));
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(OperatorId(5), memory_sample(1, 10));
+		registry.record_sample(OperatorId(5), memory_sample(2, 20));
 
 		assert_eq!(
-			registry.snapshot(),
+			registry.samples(),
 			vec![(OperatorId(5), memory_sample(2, 20))],
 			"a fresh sample must supersede the stale one, not accumulate"
 		);
@@ -155,13 +155,13 @@ mod tests {
 
 	#[test]
 	fn unregister_removes_a_stopped_operators_sample() {
-		let registry = OperatorSampleRegistry::new();
-		registry.record(OperatorId(1), memory_sample(3, 300));
-		registry.record(OperatorId(2), memory_sample(7, 700));
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(OperatorId(1), memory_sample(3, 300));
+		registry.record_sample(OperatorId(2), memory_sample(7, 700));
 		registry.unregister(OperatorId(2));
 
 		assert_eq!(
-			registry.snapshot(),
+			registry.samples(),
 			vec![(OperatorId(1), memory_sample(3, 300))],
 			"a forgotten operator must vanish so a stopped flow stops reporting stale memory"
 		);
@@ -169,12 +169,12 @@ mod tests {
 
 	#[test]
 	fn a_clone_shares_the_same_backing_map() {
-		let registry = OperatorSampleRegistry::new();
+		let registry = OperatorMetricsRegistry::new();
 		let clone = registry.clone();
-		clone.record(OperatorId(9), memory_sample(1, 1));
+		clone.record_sample(OperatorId(9), memory_sample(1, 1));
 
 		assert_eq!(
-			registry.snapshot().len(),
+			registry.samples().len(),
 			1,
 			"a clone must observe records made through the other handle (shared Arc backing)"
 		);
@@ -182,10 +182,10 @@ mod tests {
 
 	#[test]
 	fn collector_emits_entries_and_bytes_per_flow_node() {
-		let registry = OperatorSampleRegistry::new();
-		registry.record(OperatorId(7), memory_sample(4, 4096));
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(OperatorId(7), memory_sample(4, 4096));
 
-		let collector = OperatorSampleCollector::new(registry);
+		let collector = OperatorMetricsCollector::new(registry);
 		let mut out = Vec::new();
 		collector.collect(&mut out);
 
@@ -209,10 +209,10 @@ mod tests {
 
 	#[test]
 	fn collector_skips_a_sample_with_no_memory() {
-		let registry = OperatorSampleRegistry::new();
-		registry.record(OperatorId(7), OperatorSample::default());
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(OperatorId(7), OperatorSample::default());
 
-		let collector = OperatorSampleCollector::new(registry);
+		let collector = OperatorMetricsCollector::new(registry);
 		let mut out = Vec::new();
 		collector.collect(&mut out);
 
@@ -222,8 +222,8 @@ mod tests {
 	#[test]
 	fn a_drop_count_reaches_metrics_under_its_reason_name() {
 		// each reason must land under its own name, or a dashboard blames the wrong kind of late input
-		let registry = OperatorSampleRegistry::new();
-		registry.record(
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(
 			OperatorId(9),
 			OperatorSample::default().with_drops(DropCounts {
 				inserts_past_seal: Some(1),
@@ -237,7 +237,7 @@ mod tests {
 		);
 
 		let mut out = Vec::new();
-		OperatorSampleCollector::new(registry).collect(&mut out);
+		OperatorMetricsCollector::new(registry).collect(&mut out);
 
 		let emitted: Vec<(&str, &str, f64)> =
 			out.iter().map(|sample| (&*sample.scope, sample.metric, sample.reading.as_f64())).collect();
@@ -258,8 +258,8 @@ mod tests {
 	#[test]
 	fn a_reason_the_operator_does_not_have_emits_no_metric() {
 		// a reason the operator has must show even at zero, and one it lacks must never show as a fake zero
-		let registry = OperatorSampleRegistry::new();
-		registry.record(
+		let registry = OperatorMetricsRegistry::new();
+		registry.record_sample(
 			OperatorId(9),
 			OperatorSample::default().with_drops(DropCounts {
 				inserts_past_seal: Some(0),
@@ -268,7 +268,7 @@ mod tests {
 		);
 
 		let mut out = Vec::new();
-		OperatorSampleCollector::new(registry).collect(&mut out);
+		OperatorMetricsCollector::new(registry).collect(&mut out);
 
 		let emitted: Vec<(&str, f64)> =
 			out.iter().map(|sample| (sample.metric, sample.reading.as_f64())).collect();
@@ -279,12 +279,12 @@ mod tests {
 	fn collector_emits_row_number_cache_after_window_state() {
 		// The row-number cache duplicates persisted state, so it needs its own pair rather than
 		// being folded into window_state or left unaccounted.
-		let registry = OperatorSampleRegistry::new();
+		let registry = OperatorMetricsRegistry::new();
 		let sample = OperatorSample::with_memory(StateMemory::new(Count::new(4), ByteSize::from_bytes(4096)))
 			.with_row_number_cache(StateMemory::new(Count::new(9), ByteSize::from_bytes(900)));
-		registry.record(OperatorId(7), sample);
+		registry.record_sample(OperatorId(7), sample);
 
-		let collector = OperatorSampleCollector::new(registry);
+		let collector = OperatorMetricsCollector::new(registry);
 		let mut out = Vec::new();
 		collector.collect(&mut out);
 
@@ -304,12 +304,12 @@ mod tests {
 	fn collector_emits_row_number_cache_without_window_state() {
 		// Join and distinct carry a row-number cache but no window state, so the pair must emit
 		// with memory None or their in-process footprint stays dark.
-		let registry = OperatorSampleRegistry::new();
+		let registry = OperatorMetricsRegistry::new();
 		let sample = OperatorSample::default()
 			.with_row_number_cache(StateMemory::new(Count::new(2), ByteSize::from_bytes(64)));
-		registry.record(OperatorId(3), sample);
+		registry.record_sample(OperatorId(3), sample);
 
-		let collector = OperatorSampleCollector::new(registry);
+		let collector = OperatorMetricsCollector::new(registry);
 		let mut out = Vec::new();
 		collector.collect(&mut out);
 

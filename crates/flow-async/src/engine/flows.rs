@@ -165,7 +165,7 @@ mod tests {
 
 	use super::*;
 	use crate::{
-		operator::{metrics::OperatorSampleRegistry, provider::EmptyOperatorProvider},
+		operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 		transaction::{
 			join_forget::join_forget_key,
 			substrate::{FlowSubstrate, next_lsn},
@@ -195,7 +195,7 @@ mod tests {
 			RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
 			Arc::new(EmptyOperatorProvider),
 			FlowSubstrate::new(engine.inner().dictionary_allocators(), WriteTracker::detached()),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 
 		let object = ObjectId::View(ViewId(9));
@@ -220,7 +220,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 
 		let operator = OperatorId(7);
@@ -286,7 +286,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 
 		let operator = OperatorId(7);
@@ -365,7 +365,7 @@ mod tests {
 			RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
 			Arc::new(EmptyOperatorProvider),
 			FlowSubstrate::new(engine.inner().dictionary_allocators(), WriteTracker::detached()),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 
 		let operator = OperatorId(1);
@@ -426,7 +426,7 @@ mod tests {
 			RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
 			Arc::new(EmptyOperatorProvider),
 			FlowSubstrate::new(engine.inner().dictionary_allocators(), WriteTracker::detached()),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 
 		let mut builder = FlowDag::builder(FlowId(1));

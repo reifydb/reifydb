@@ -406,7 +406,7 @@ mod tests {
 	use super::*;
 	use crate::{
 		operator::{
-			HostOperator, InputOrder, host::HostContext, metrics::OperatorSampleRegistry,
+			HostOperator, InputOrder, host::HostContext, metrics::OperatorMetricsRegistry,
 			provider::EmptyOperatorProvider,
 		},
 		transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
@@ -724,7 +724,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 		let object = ObjectId::View(ViewId(9));
 		let mut builder = FlowDag::builder(FlowId(1));
@@ -792,7 +792,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		)
 	}
 
@@ -869,7 +869,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 		let mut builder = FlowDag::builder(FlowId(1));
 		builder.add_node(FlowNode::new(

@@ -45,7 +45,7 @@ use reifydb_core::{
 };
 use reifydb_engine::{engine::StandardEngine, flow_check::FlowRegistrationCheckRef, vm::flow_lineage::ViewLineage};
 use reifydb_flow_async::{
-	operator::metrics::{OperatorSampleCollector, OperatorSampleRegistry},
+	operator::metrics::{OperatorMetricsCollector, OperatorMetricsRegistry},
 	transaction::substrate::FlowSubstrate,
 };
 use reifydb_runtime::{
@@ -141,10 +141,10 @@ impl FlowSubsystem {
 		}
 
 		let health = FlowHealthRegistry::new();
-		let operator_samples = OperatorSampleRegistry::new();
+		let operator_metrics = OperatorMetricsRegistry::new();
 		let metrics_registry = ioc.resolve::<MetricsRegistry>().expect("MetricsRegistry must be registered");
 		metrics_registry
-			.register_operator_collector(Arc::new(OperatorSampleCollector::new(operator_samples.clone())));
+			.register_operator_collector(Arc::new(OperatorMetricsCollector::new(operator_metrics.clone())));
 		let view_lineage = engine.view_lineage();
 
 		let queue = ioc.resolve::<CommitQueue>().expect("CommitQueue must be registered");
@@ -182,7 +182,7 @@ impl FlowSubsystem {
 				health: health.clone(),
 				custom_operators: custom_operators.clone(),
 				substrate: substrate.clone(),
-				operator_samples: operator_samples.clone(),
+				operator_metrics: operator_metrics.clone(),
 				clock: clock.clone(),
 				spawner: flow_scope.clone(),
 				pull_batch_bytes,

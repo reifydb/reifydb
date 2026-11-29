@@ -44,7 +44,7 @@ use reifydb_core::{
 };
 use reifydb_engine::{engine::StandardEngine, lift::entry_changed_objects, vm::flow_lineage::ViewLineage};
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
-use reifydb_flow_async::{operator::metrics::OperatorSampleRegistry, transaction::substrate::FlowSubstrate};
+use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_runtime::{
 	actor::{
 		context::Context,
@@ -160,7 +160,7 @@ pub struct FlowSupervisorParams {
 	pub health: FlowHealthRegistry,
 	pub custom_operators: CustomOperators,
 	pub substrate: FlowSubstrate,
-	pub operator_samples: OperatorSampleRegistry,
+	pub operator_metrics: OperatorMetricsRegistry,
 	pub clock: Clock,
 	pub spawner: ActorSpawner,
 	pub pull_batch_bytes: ByteSize,
@@ -188,7 +188,7 @@ pub struct FlowSupervisor {
 	health: FlowHealthRegistry,
 	custom_operators: CustomOperators,
 	substrate: FlowSubstrate,
-	operator_samples: OperatorSampleRegistry,
+	operator_metrics: OperatorMetricsRegistry,
 	clock: Clock,
 	spawner: ActorSpawner,
 	pull_batch_bytes: ByteSize,
@@ -246,7 +246,7 @@ impl FlowSupervisor {
 			health: params.health,
 			custom_operators: params.custom_operators,
 			substrate: params.substrate,
-			operator_samples: params.operator_samples,
+			operator_metrics: params.operator_metrics,
 			clock: params.clock,
 			spawner: params.spawner,
 			pull_batch_bytes: params.pull_batch_bytes,
@@ -1393,7 +1393,7 @@ impl FlowSupervisor {
 			control: self.control.clone(),
 			custom_operators: self.custom_operators.clone(),
 			substrate: self.substrate.clone(),
-			operator_samples: self.operator_samples.clone(),
+			operator_metrics: self.operator_metrics.clone(),
 			clock: self.clock.clone(),
 			health: self.health.clone(),
 			flow_tracker: self.flow_tracker.clone(),

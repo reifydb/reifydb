@@ -39,7 +39,7 @@ use reifydb_core::{interface::catalog::storage::StorageId, key::any::TaggedKey};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
-	operator::metrics::OperatorSampleRegistry,
+	operator::metrics::OperatorMetricsRegistry,
 	transaction::{LookupContext, substrate::FlowSubstrate},
 };
 use reifydb_runtime::{
@@ -91,7 +91,7 @@ pub struct FlowActorParams {
 	pub control: PullLimit,
 	pub custom_operators: CustomOperators,
 	pub substrate: FlowSubstrate,
-	pub operator_samples: OperatorSampleRegistry,
+	pub operator_metrics: OperatorMetricsRegistry,
 	pub clock: Clock,
 	pub health: FlowHealthRegistry,
 	pub flow_tracker: FlowPositionTracker,
@@ -121,7 +121,7 @@ pub struct FlowActor {
 	control: PullLimit,
 	custom_operators: CustomOperators,
 	substrate: FlowSubstrate,
-	operator_samples: OperatorSampleRegistry,
+	operator_metrics: OperatorMetricsRegistry,
 	clock: Clock,
 	health: FlowHealthRegistry,
 	flow_tracker: FlowPositionTracker,
@@ -364,7 +364,7 @@ impl FlowActor {
 			control: params.control,
 			custom_operators: params.custom_operators,
 			substrate: params.substrate,
-			operator_samples: params.operator_samples,
+			operator_metrics: params.operator_metrics,
 			clock: params.clock,
 			health: params.health,
 			flow_tracker: params.flow_tracker,
@@ -606,7 +606,7 @@ impl FlowActor {
 				.build(),
 			Arc::new(StandardOperatorProvider::new(self.custom_operators.clone())),
 			self.substrate.clone(),
-			self.operator_samples.clone(),
+			self.operator_metrics.clone(),
 		)
 	}
 
@@ -1635,7 +1635,7 @@ impl FlowActor {
 		let Some((delete_checkpoint, reply)) = state.pending_stop.take() else {
 			return Directive::Continue;
 		};
-		state.flow_engine.unregister_operator_samples();
+		state.flow_engine.unregister_operator_metrics();
 		state.waits.clear();
 		self.on_stop(delete_checkpoint);
 		self.health.clear(self.flow_id);
@@ -1998,7 +1998,7 @@ mod pull_protocol {
 			RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
 			Arc::new(EmptyOperatorProvider),
 			substrate.clone(),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 		let mut txn = engine.begin_command(IdentityId::system()).expect("command");
 		let flow =
@@ -2103,7 +2103,7 @@ mod pull_protocol {
 					control: self.control.clone(),
 					custom_operators: CustomOperators::new(HashMap::new()),
 					substrate,
-					operator_samples: OperatorSampleRegistry::new(),
+					operator_metrics: OperatorMetricsRegistry::new(),
 					clock: self.engine.clock().clone(),
 					health: self.health.clone(),
 					flow_tracker: self.tracker.clone(),
@@ -2154,7 +2154,7 @@ mod pull_protocol {
 				control: self.control.clone(),
 				custom_operators: CustomOperators::new(HashMap::new()),
 				substrate,
-				operator_samples: OperatorSampleRegistry::new(),
+				operator_metrics: OperatorMetricsRegistry::new(),
 				clock: self.engine.clock().clone(),
 				health: self.health.clone(),
 				flow_tracker: self.tracker.clone(),
@@ -2365,7 +2365,7 @@ mod pull_protocol {
 				RuntimeContext::builder(Spawner::inline()).clock(self.engine.clock().clone()).build(),
 				Arc::new(EmptyOperatorProvider),
 				self.substrate.clone(),
-				OperatorSampleRegistry::new(),
+				OperatorMetricsRegistry::new(),
 			);
 			let mut txn = self.engine.begin_command(IdentityId::system()).expect("command");
 			let reader = self
@@ -3423,7 +3423,7 @@ mod pull_protocol {
 				control: h.control.clone(),
 				custom_operators: CustomOperators::new(HashMap::new()),
 				substrate: substrate2.clone(),
-				operator_samples: OperatorSampleRegistry::new(),
+				operator_metrics: OperatorMetricsRegistry::new(),
 				clock: h.engine.clock().clone(),
 				health: health2.clone(),
 				flow_tracker: h.tracker.clone(),
@@ -4090,7 +4090,7 @@ mod tick_failures {
 			control: PullLimit::new(),
 			custom_operators: operators,
 			substrate,
-			operator_samples: OperatorSampleRegistry::new(),
+			operator_metrics: OperatorMetricsRegistry::new(),
 			clock: engine.clock().clone(),
 			health: FlowHealthRegistry::new(),
 			flow_tracker: FlowPositionTracker::new(),
@@ -4201,7 +4201,7 @@ mod tick_failures {
 			control: PullLimit::new(),
 			custom_operators: timer_operators(),
 			substrate,
-			operator_samples: OperatorSampleRegistry::new(),
+			operator_metrics: OperatorMetricsRegistry::new(),
 			clock: engine.clock().clone(),
 			health: FlowHealthRegistry::new(),
 			flow_tracker: FlowPositionTracker::new(),
@@ -4372,7 +4372,7 @@ mod tick_failures {
 			control: PullLimit::new(),
 			custom_operators: timer_operators(),
 			substrate,
-			operator_samples: OperatorSampleRegistry::new(),
+			operator_metrics: OperatorMetricsRegistry::new(),
 			clock: engine.clock().clone(),
 			health: health.clone(),
 			flow_tracker: FlowPositionTracker::new(),

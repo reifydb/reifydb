@@ -188,7 +188,7 @@ mod tests {
 	use crate::{
 		engine::FlowEngineInner,
 		operator::{
-			HostOperator, host::HostContext, metrics::OperatorSampleRegistry,
+			HostOperator, host::HostContext, metrics::OperatorMetricsRegistry,
 			provider::EmptyOperatorProvider,
 		},
 		transaction::{mock::FlowTxn, substrate::FlowSubstrate},
@@ -226,7 +226,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		)
 	}
 

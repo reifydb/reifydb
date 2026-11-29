@@ -24,7 +24,7 @@ use reifydb_value::value::{identity::IdentityId, value_type::ValueType};
 
 use crate::{
 	engine::FlowEngineInner,
-	operator::{metrics::OperatorSampleRegistry, provider::EmptyOperatorProvider},
+	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 	transaction::substrate::FlowSubstrate,
 };
 
@@ -81,7 +81,7 @@ fn registering_an_aggregate_with_a_bad_percentile_literal_returns_the_create_err
 			engine.inner().operator_state(),
 			WriteTracker::detached(),
 		),
-		OperatorSampleRegistry::new(),
+		OperatorMetricsRegistry::new(),
 	);
 
 	let diagnostic = inner
@@ -113,7 +113,7 @@ fn lookup_engine_inner(engine: &TestEngine) -> FlowEngineInner {
 			engine.inner().operator_state(),
 			WriteTracker::detached(),
 		),
-		OperatorSampleRegistry::new(),
+		OperatorMetricsRegistry::new(),
 	)
 }
 

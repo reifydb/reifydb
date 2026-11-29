@@ -195,7 +195,7 @@ mod tests {
 			HostOperator,
 			apply::ApplyOperator,
 			host::HostContext,
-			metrics::OperatorSampleRegistry,
+			metrics::OperatorMetricsRegistry,
 			provider::EmptyOperatorProvider,
 			window::operator::{WindowConfig, WindowOperator},
 		},
@@ -265,7 +265,7 @@ mod tests {
 				engine.inner().operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		)
 	}
 

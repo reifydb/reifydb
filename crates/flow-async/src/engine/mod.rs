@@ -31,7 +31,7 @@ use tracing::instrument;
 
 use crate::{
 	operator::{
-		BoxedHostOperator, HostOperator, metrics::OperatorSampleRegistry, provider::OperatorProvider,
+		BoxedHostOperator, HostOperator, metrics::OperatorMetricsRegistry, provider::OperatorProvider,
 		sink::BoxedDurableSink,
 	},
 	timer::registry::TimerRegistry,
@@ -55,7 +55,7 @@ pub struct FlowEngineInner {
 	pub(crate) runtime_context: RuntimeContext,
 	pub(crate) operator_provider: Arc<dyn OperatorProvider>,
 	pub(crate) substrate: FlowSubstrate,
-	pub(crate) operator_samples: OperatorSampleRegistry,
+	pub(crate) operator_metrics: OperatorMetricsRegistry,
 	pub(crate) timers: TimerRegistry,
 	pub(crate) source_watermarks: HashMap<OperatorId, i64>,
 	pub(crate) dirty_source_watermarks: BTreeSet<OperatorId>,
@@ -66,7 +66,7 @@ impl FlowEngineInner {
 	#[instrument(
 		name = "flow::engine::new",
 		level = "debug",
-		skip(catalog, routines, runtime_context, operator_provider, substrate, operator_samples)
+		skip(catalog, routines, runtime_context, operator_provider, substrate, operator_metrics)
 	)]
 	#[allow(clippy::too_many_arguments)]
 	pub fn new(
@@ -75,7 +75,7 @@ impl FlowEngineInner {
 		runtime_context: RuntimeContext,
 		operator_provider: Arc<dyn OperatorProvider>,
 		substrate: FlowSubstrate,
-		operator_samples: OperatorSampleRegistry,
+		operator_metrics: OperatorMetricsRegistry,
 	) -> Self {
 		Self {
 			catalog,
@@ -92,7 +92,7 @@ impl FlowEngineInner {
 			runtime_context,
 			operator_provider,
 			substrate,
-			operator_samples,
+			operator_metrics,
 			timers: TimerRegistry::default(),
 			source_watermarks: HashMap::new(),
 			dirty_source_watermarks: BTreeSet::new(),
@@ -104,14 +104,14 @@ impl FlowEngineInner {
 	pub fn sample_operators(&self) {
 		for ((_, operator_id), operator) in &self.operators {
 			if let Some(sample) = operator.sample() {
-				self.operator_samples.record(*operator_id, sample);
+				self.operator_metrics.record_sample(*operator_id, sample);
 			}
 		}
 	}
 
-	pub fn unregister_operator_samples(&self) {
+	pub fn unregister_operator_metrics(&self) {
 		for (_, operator) in self.operators.keys() {
-			self.operator_samples.unregister(*operator);
+			self.operator_metrics.unregister(*operator);
 		}
 	}
 

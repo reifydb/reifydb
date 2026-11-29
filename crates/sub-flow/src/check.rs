@@ -8,7 +8,7 @@ use reifydb_core::{
 };
 use reifydb_engine::{engine::StandardEngine, flow_check::FlowRegistrationCheck};
 use reifydb_flow_async::{
-	engine::FlowEngineInner, operator::metrics::OperatorSampleRegistry, transaction::substrate::FlowSubstrate,
+	engine::FlowEngineInner, operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate,
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -33,7 +33,7 @@ impl FlowRegistrationCheck for FlowRegistrationProbe {
 				.build(),
 			Arc::new(StandardOperatorProvider::new(self.custom_operators.clone())),
 			self.substrate.clone(),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		);
 		probe.register_with_transaction(&mut Transaction::Admin(txn), dag.clone())?;
 		check_seal_order(&probe, dag)

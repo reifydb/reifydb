@@ -909,7 +909,7 @@ mod integration {
 	use reifydb_flow_async::{
 		engine::output_watermark_hold::OutputWatermarkHold,
 		operator::{
-			HostOperator, TimedOutput, host::HostContext, metrics::OperatorSampleRegistry,
+			HostOperator, TimedOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 			provider::EmptyOperatorProvider,
 		},
 		timer::Timer,
@@ -1053,7 +1053,7 @@ mod integration {
 				engine.operator_state(),
 				WriteTracker::detached(),
 			),
-			OperatorSampleRegistry::new(),
+			OperatorMetricsRegistry::new(),
 		)
 	}
 
