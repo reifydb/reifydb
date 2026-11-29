@@ -1894,7 +1894,7 @@ mod pull_protocol {
 			},
 			change::{Change, ChangeOrigin, Diff},
 			commit::{CommitEntry, FlowWal},
-			store::{RangePage, RowLimit, WalkStep},
+			store::WalkStep,
 		},
 		key::{
 			any::TaggedKey,
@@ -3514,16 +3514,8 @@ mod pull_protocol {
 					.operators
 					.as_ref()
 					.expect("the harness substrate carries an operator store")
-					.range_batch(
-						OperatorStateKey::node_range(operator),
-						RangePage::new(
-							WalkStep::new(NonZeroU64::MAX),
-							RowLimit::new(NonZeroU64::MAX),
-						),
-					)
-					.unwrap()
-					.items
-					.into_iter()
+					.walk(OperatorStateKey::node_range(operator), WalkStep::new(NonZeroU64::MAX))
+					.map(|item| item.expect("the mirrored metadata walk reads"))
 					.filter(|(key, _)| {
 						OperatorStateKey::decode_inner(key.as_slice())
 							.is_some_and(|(_, ks, _)| ks == KeyspaceId::RINGBUFFER_META)

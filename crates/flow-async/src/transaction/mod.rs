@@ -4,6 +4,7 @@
 use std::{
 	collections::{BTreeMap, HashMap},
 	mem::take,
+	num::NonZeroU64,
 	sync::Arc,
 };
 
@@ -20,12 +21,12 @@ use reifydb_core::{
 		catalog::{flow::OperatorId, id::ViewId},
 		change::Change,
 		commit::CommitEntry,
-		store::{MultiVersionRow, RangePage},
+		store::{MultiVersionRow, RowLimit, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupId, GroupStateKey, KeyspaceMask},
+		operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask},
 		row::PartitionedRowKey,
 	},
 };
@@ -246,7 +247,7 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		page: RangePage,
+		step: WalkStep,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_>;
 
 	fn fetch_state(
@@ -287,14 +288,14 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		page: RangePage,
+		step: WalkStep,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
 		let encoded = range.encode();
 		let mut merged = BTreeMap::new();
 		self.pending().collect_range((encoded.start.as_ref(), encoded.end.as_ref()), &mut merged);
 		let pending_vec: Vec<(EncodedKey, PendingWrite)> = merged.into_iter().collect();
 		let version = self.version();
-		let storage_iter = self.storage_range(range, scope, page);
+		let storage_iter = self.storage_range(range, scope, step);
 		Box::new(flow_merge_pending_iterator(pending_vec, storage_iter, version, false))
 	}
 
@@ -343,7 +344,18 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 		batch: u64,
 		keyspaces: KeyspaceMask,
 	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), ValueError> {
-		let page = self.operator_store().group_page(id, groups, batch, keyspaces)?;
+		let rows = RowLimit::new(NonZeroU64::new(batch.max(1)).expect("a row limit is at least one"));
+		let page = self.operator_store().group_pages(id, groups, rows, keyspaces)?;
+		Ok((page.items, page.has_more))
+	}
+
+	fn fetch_state_page(
+		&mut self,
+		id: OperatorId,
+		range: GroupStateRange,
+		rows: RowLimit,
+	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), ValueError> {
+		let page = self.operator_store().pages(range.for_operator(id), rows)?;
 		Ok((page.items, page.has_more))
 	}
 

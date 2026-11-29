@@ -181,11 +181,7 @@ pub trait JoinRowForgetExtension: FlowTransaction {
 	}
 
 	fn join_forget_min(&mut self, id: OperatorId) -> Result<Option<DateTime>, ValueError> {
-		let batch = self.state_range(
-			id,
-			StateRange::forward(join_due_range(), "join::forget_min").limit(1).full_page(),
-		)?;
-		let Some(row) = batch.items.first() else {
+		let Some(row) = self.state_first(id, join_due_range(), "join::forget_min")? else {
 			return Ok(None);
 		};
 		Ok(decode_due_suffix(&row.key).map(|suffix| suffix.at.0))

@@ -352,7 +352,6 @@ impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
 			StateRange {
 				range,
 				limit,
-				page: None,
 				site: "operator::host_page",
 			},
 		)?;

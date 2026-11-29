@@ -4,22 +4,22 @@
 use std::{cmp::Ordering, iter, ops::Bound, vec};
 
 use iter::Peekable;
-use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::CommitVersion,
 	interface::{
 		catalog::flow::OperatorId,
-		store::{MultiVersionRow, RangePage},
+		store::{MultiVersionRow, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
-		bound::{TaggedKeyBound, TaggedKeyBoundRange},
+		bound::TaggedKeyBoundRange,
 		operator::state::{OperatorStateKey, inner_range},
 		tag::KeyTag,
 	},
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::store::{OperatorStore, walk::Walk};
 use reifydb_value::error::ValueError;
 use vec::IntoIter;
 
@@ -147,13 +147,8 @@ pub fn range_read_from(range: &TaggedKeyBoundRange) -> ReadFrom {
 const UNDECODABLE_PENDING_KEY: &str = "a pending flow write must carry a decodable key";
 
 pub(crate) struct OperatorStateRangeIter {
-	store: OperatorStore,
+	walk: Walk,
 	operator: OperatorId,
-	range: TaggedKeyBoundRange,
-	cursor: Option<EncodedKey>,
-	page: RangePage,
-	buffered: IntoIter<(EncodedKey, EncodedBytes)>,
-	exhausted: bool,
 	version: CommitVersion,
 }
 
@@ -161,26 +156,15 @@ impl OperatorStateRangeIter {
 	pub(crate) fn new(
 		store: OperatorStore,
 		range: TaggedKeyBoundRange,
-		page: RangePage,
+		step: WalkStep,
 		version: CommitVersion,
 	) -> Self {
 		let (operator, _) = inner_range(&range).expect("an operator-state range must carry an operator id");
 		Self {
-			store,
+			walk: store.walk(range, step),
 			operator,
-			range,
-			cursor: None,
-			page,
-			buffered: Vec::new().into_iter(),
-			exhausted: false,
 			version,
 		}
-	}
-
-	fn state_key(&self, inner_key: &EncodedKey) -> OperatorStateKey {
-		let (group, keyspace, suffix) = OperatorStateKey::decode_inner(inner_key.as_slice())
-			.expect("inner keys must carry a structured encoding");
-		OperatorStateKey::new(self.operator, group, keyspace, suffix)
 	}
 }
 
@@ -188,50 +172,17 @@ impl Iterator for OperatorStateRangeIter {
 	type Item = Result<MultiVersionRow<TaggedKey>, ValueError>;
 
 	fn next(&mut self) -> Option<Self::Item> {
-		loop {
-			if let Some((inner_key, bytes)) = self.buffered.next() {
-				let key = self.state_key(&inner_key).into();
-				self.cursor = Some(inner_key);
-				return Some(Ok(MultiVersionRow {
-					key,
-					bytes,
-					version: self.version,
-				}));
-			}
-			if self.exhausted {
-				return None;
-			}
-			if let Some(cursor) = self.cursor.take() {
-				self.range.start = Bound::Excluded(TaggedKeyBound::Key(self.state_key(&cursor).into()));
-			}
-			let batch = match self.store.range_batch(self.range.clone(), self.page) {
-				Ok(batch) => batch,
-				Err(e) => {
-					self.exhausted = true;
-					return Some(Err(e.into()));
-				}
-			};
-			self.exhausted = !batch.has_more;
-			let resumed = match batch.resume {
-				Some(key) => {
-					self.cursor = Some(key.into_encoded());
-					true
-				}
-				None => false,
-			};
-			if batch.items.is_empty() {
-				if !resumed {
-					return None;
-				}
-				continue;
-			}
-			self.buffered = batch
-				.items
-				.into_iter()
-				.map(|(key, row)| (key.into_encoded(), row.into_bytes()))
-				.collect::<Vec<_>>()
-				.into_iter();
-		}
+		let (inner_key, row) = match self.walk.next()? {
+			Ok(item) => item,
+			Err(error) => return Some(Err(error.into())),
+		};
+		let (group, keyspace, suffix) = OperatorStateKey::decode_inner(inner_key.as_slice())
+			.expect("inner keys must carry a structured encoding");
+		Some(Ok(MultiVersionRow {
+			key: OperatorStateKey::new(self.operator, group, keyspace, suffix).into(),
+			bytes: row.into_bytes(),
+			version: self.version,
+		}))
 	}
 }
 
@@ -335,6 +286,7 @@ where
 
 #[cfg(test)]
 mod tests {
+	use reifydb_codec::row::bytes::EncodedBytes;
 	use reifydb_core::{
 		delta::RemoveVisibility,
 		interface::catalog::{id::ViewId, storage::StorageId},

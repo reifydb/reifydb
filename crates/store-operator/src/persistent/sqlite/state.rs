@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ops::{Bound, RangeBounds};
+
 use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask},
+	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask, group_inner_range},
 	metrics::scan::record_stored_rows_read,
 };
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
@@ -77,11 +79,12 @@ impl SqlitePersistent {
 		self.page(operator, range, batch_size, true)
 	}
 
-	#[instrument(name = "store::operator::persistent::sqlite::group_page", level = "trace", skip(self, groups), fields(operator = operator.0, group_count = groups.len(), batch_size = batch_size))]
-	pub fn group_page(
+	#[instrument(name = "store::operator::persistent::sqlite::group_page", level = "trace", skip(self, groups, after), fields(operator = operator.0, group_count = groups.len(), batch_size = batch_size))]
+	pub fn group_page_after(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
+		after: Option<&EncodedKey>,
 		batch_size: u64,
 		mask: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
@@ -93,15 +96,48 @@ impl SqlitePersistent {
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		let rows = route::bounded_in(
-			conn,
-			operator,
-			groups,
-			&EncodedKeyRange::all(),
-			batch_size.saturating_add(1),
-			false,
-			mask.intersect(tables.keyspaces()),
-		);
+		let mask = mask.intersect(tables.keyspaces());
+		let fetch = batch_size.saturating_add(1);
+		let rows = match after {
+			None => route::bounded_in(conn, operator, groups, &EncodedKeyRange::all(), fetch, false, mask),
+			Some(after) => {
+				let mut later = Vec::new();
+				let mut rows = Vec::new();
+				for group in groups {
+					let range = group_inner_range(*group);
+					if range.contains(after) {
+						let rest = EncodedKeyRange::new(
+							Bound::Excluded(after.clone()),
+							Bound::Unbounded,
+						);
+						rows = route::bounded_in(
+							conn,
+							operator,
+							&[*group],
+							&rest,
+							fetch,
+							false,
+							mask,
+						);
+					} else if matches!(&range.start, Bound::Included(start) | Bound::Excluded(start) if start > after)
+					{
+						later.push(*group);
+					}
+				}
+				rows.extend(route::bounded_in(
+					conn,
+					operator,
+					&later,
+					&EncodedKeyRange::all(),
+					fetch,
+					false,
+					mask,
+				));
+				rows.sort_by(|left, right| left.0.as_slice().cmp(right.0.as_slice()));
+				rows.truncate(limit_of(fetch));
+				rows
+			}
+		};
 		record_stored_rows_read(rows.len() as u64);
 		let items: Vec<(GroupStateKey, EncodedPodRow)> = rows
 			.into_iter()
@@ -159,21 +195,11 @@ fn limit_of(batch: u64) -> usize {
 
 fn into_batch(mut items: Vec<(GroupStateKey, EncodedPodRow)>, batch: u64) -> OperatorBatch {
 	let limit = limit_of(batch);
-	match items.len() > limit {
-		true => {
-			let resume = items[limit].0.clone();
-			items.truncate(limit);
-			OperatorBatch {
-				items,
-				has_more: true,
-				resume: Some(resume),
-			}
-		}
-		false => OperatorBatch {
-			items,
-			has_more: false,
-			resume: None,
-		},
+	let has_more = items.len() > limit;
+	items.truncate(limit);
+	OperatorBatch {
+		items,
+		has_more,
 	}
 }
 

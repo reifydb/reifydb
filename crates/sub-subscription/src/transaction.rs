@@ -14,12 +14,14 @@ use reifydb_core::{
 	interface::{
 		catalog::{dictionary::Dictionary, flow::OperatorId},
 		change::Change,
-		store::{MultiVersionRow, RangePage},
+		store::{MultiVersionRow, RowLimit, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupId, GroupStateKey, KeyspaceMask, OperatorStateKey, node_prefix},
+		operator::state::{
+			GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, OperatorStateKey, node_prefix,
+		},
 	},
 };
 use reifydb_flow::{
@@ -176,7 +178,7 @@ fn ephemeral_storage_range<'a>(
 	version: CommitVersion,
 	range: TaggedKeyBoundRange,
 	scope: RangeScope,
-	page: RangePage,
+	step: WalkStep,
 ) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + 'a> {
 	if is_state_range(&range) {
 		let mut items = state_items(state, &range, version);
@@ -186,7 +188,7 @@ fn ephemeral_storage_range<'a>(
 		});
 		return Box::new(items.into_iter());
 	}
-	Box::new(query.range(ctx, range, scope, page.step().entries() as usize))
+	Box::new(query.range(ctx, range, scope, step.entries() as usize))
 }
 
 fn ephemeral_fetch_state(
@@ -195,6 +197,30 @@ fn ephemeral_fetch_state(
 	keys: &[GroupStateKey],
 ) -> Vec<Option<EncodedBytes>> {
 	keys.iter().map(|key| state.get(&scoped_key(id, key)).cloned()).collect()
+}
+
+fn ephemeral_state_page(
+	state: &HashMap<EncodedKey, EncodedBytes>,
+	id: OperatorId,
+	range: GroupStateRange,
+	rows: RowLimit,
+) -> (Vec<(GroupStateKey, EncodedPodRow)>, bool) {
+	let prefix = node_prefix(id);
+	let encoded = range.for_operator(id).encode();
+	let mut page: Vec<(GroupStateKey, EncodedPodRow)> = state
+		.iter()
+		.filter(|(key, _)| encoded.contains(*key))
+		.filter_map(|(key, bytes)| {
+			let (group, keyspace, suffix) =
+				OperatorStateKey::decode_inner(key.as_slice().strip_prefix(prefix.as_slice())?)?;
+			Some((GroupStateKey::new(group, keyspace, suffix), EncodedPodRow::from(bytes.clone())))
+		})
+		.collect();
+	page.sort_by(|a, b| a.0.as_slice().cmp(b.0.as_slice()));
+	let limit = usize::try_from(rows.rows()).unwrap_or(usize::MAX);
+	let more = page.len() > limit;
+	page.truncate(limit);
+	(page, more)
 }
 
 fn ephemeral_group_page(
@@ -357,9 +383,9 @@ impl FlowTransaction for EphemeralTransaction {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		page: RangePage,
+		step: WalkStep,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
-		ephemeral_storage_range(&self.ctx, &self.state, &self.query, self.version, range, scope, page)
+		ephemeral_storage_range(&self.ctx, &self.state, &self.query, self.version, range, scope, step)
 	}
 
 	fn fetch_state(
@@ -368,6 +394,15 @@ impl FlowTransaction for EphemeralTransaction {
 		keys: &[GroupStateKey],
 	) -> Result<Vec<Option<EncodedBytes>>, ValueError> {
 		Ok(ephemeral_fetch_state(&self.state, id, keys))
+	}
+
+	fn fetch_state_page(
+		&mut self,
+		id: OperatorId,
+		range: GroupStateRange,
+		rows: RowLimit,
+	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), ValueError> {
+		Ok(ephemeral_state_page(&self.state, id, range, rows))
 	}
 
 	fn fetch_group_page(

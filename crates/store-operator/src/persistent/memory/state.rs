@@ -65,21 +65,11 @@ fn fetch_of(batch: u64) -> usize {
 #[instrument(name = "store::operator::persistent::memory::into_batch", level = "trace", skip_all)]
 fn into_batch(mut items: Vec<(GroupStateKey, EncodedPodRow)>, batch: u64) -> OperatorBatch {
 	let limit = limit_of(batch);
-	match items.len() > limit {
-		true => {
-			let resume = items[limit].0.clone();
-			items.truncate(limit);
-			OperatorBatch {
-				items,
-				has_more: true,
-				resume: Some(resume),
-			}
-		}
-		false => OperatorBatch {
-			items,
-			has_more: false,
-			resume: None,
-		},
+	let has_more = items.len() > limit;
+	items.truncate(limit);
+	OperatorBatch {
+		items,
+		has_more,
 	}
 }
 
@@ -145,11 +135,12 @@ impl Page for MemoryPersistent {
 		Ok(into_batch(items, batch))
 	}
 
-	#[instrument(name = "store::operator::persistent::memory::group_page", level = "trace", skip_all)]
-	fn group_page(
+	#[instrument(name = "store::operator::persistent::memory::group_page_after", level = "trace", skip_all)]
+	fn group_page_after(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
+		after: Option<&EncodedKey>,
 		batch: u64,
 		mask: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
@@ -169,7 +160,7 @@ impl Page for MemoryPersistent {
 				let Some(keyspace) = key.keyspace() else {
 					continue;
 				};
-				if !mask.holds(keyspace) {
+				if !mask.holds(keyspace) || after.is_some_and(|after| key.as_encoded() <= after) {
 					continue;
 				}
 				items.push((key.clone(), row.clone()));

@@ -18,7 +18,6 @@ use reifydb_wal::lsn::Lsn;
 pub struct OperatorBatch {
 	pub items: Vec<(GroupStateKey, EncodedPodRow)>,
 	pub has_more: bool,
-	pub resume: Option<GroupStateKey>,
 }
 
 impl OperatorBatch {
@@ -26,7 +25,6 @@ impl OperatorBatch {
 		Self {
 			items: Vec::new(),
 			has_more: false,
-			resume: None,
 		}
 	}
 }

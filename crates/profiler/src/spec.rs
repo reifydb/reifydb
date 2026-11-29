@@ -72,11 +72,11 @@ static SPECS: &[SpanSpec] = &[
 		render: None,
 	},
 	SpanSpec {
-		name: "store::operator::range_batch",
+		name: "store::operator::merge",
 		duration_override: None,
 		dims: &[DimSource::Number {
-			field: "batch_size",
-			prefix: "batch",
+			field: "rows",
+			prefix: "rows",
 		}],
 		extras: &[],
 		render: None,

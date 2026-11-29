@@ -1485,7 +1485,7 @@ mod seal_tests {
 		common::{ChangeVersion, CommitVersion},
 		interface::{
 			catalog::dictionary::Dictionary,
-			store::{MultiVersionRow, RangePage},
+			store::{MultiVersionRow, WalkStep},
 		},
 		key::{
 			any::TaggedKey,
@@ -1907,14 +1907,14 @@ mod seal_tests {
 			&mut self,
 			range: TaggedKeyBoundRange,
 			scope: RangeScope,
-			page: RangePage,
+			step: WalkStep,
 		) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
 			// a repeated enumeration of one keyspace must show up here as a repeated start bound
 			match range.encode().start {
 				Bound::Included(start) | Bound::Excluded(start) => self.scan_starts.push(start),
 				Bound::Unbounded => {}
 			}
-			self.inner.storage_range(range, scope, page)
+			self.inner.storage_range(range, scope, step)
 		}
 
 		fn fetch_state(

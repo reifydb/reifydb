@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod pin;
+mod walk;
 
 use std::{
 	cmp::Reverse,
@@ -19,7 +20,7 @@ use reifydb_core::{
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
-		store::{RangePage, RowLimit, WalkStep},
+		store::{RowLimit, WalkStep},
 	},
 	key::{
 		bound::TaggedKeyBoundRange,
@@ -182,13 +183,7 @@ fn per_group_pages(store: &StandardOperatorStore, groups: &[GroupId]) -> Vec<(Gr
 	let mut out = Vec::new();
 	for group in encoded_order(groups) {
 		out.extend(store
-			.range_batch(
-				group_range(OP, group),
-				RangePage::new(
-					WalkStep::new(NonZeroU64::new(SWEEP_BUDGET).unwrap()),
-					RowLimit::new(NonZeroU64::new(SWEEP_BUDGET).unwrap()),
-				),
-			)
+			.pages(group_range(OP, group), RowLimit::new(NonZeroU64::new(SWEEP_BUDGET).unwrap()))
 			.unwrap()
 			.items
 			.into_iter()
@@ -198,7 +193,7 @@ fn per_group_pages(store: &StandardOperatorStore, groups: &[GroupId]) -> Vec<(Gr
 }
 
 fn group_page(store: &StandardOperatorStore, groups: &[GroupId]) -> Vec<(GroupStateKey, String)> {
-	store.group_page(OP, groups, SWEEP_BUDGET, KeyspaceMask::all())
+	store.group_pages(OP, groups, RowLimit::new(NonZeroU64::new(SWEEP_BUDGET).unwrap()), KeyspaceMask::all())
 		.unwrap()
 		.items
 		.into_iter()
@@ -283,7 +278,9 @@ fn a_group_page_reports_more_work_when_the_budget_cuts_the_set_short() {
 	seed_groups(&store, &groups);
 	flush(&store);
 
-	let batch = store.group_page(OP, &groups, 3, KeyspaceMask::all()).unwrap();
+	let batch = store
+		.group_pages(OP, &groups, RowLimit::new(NonZeroU64::new(3).unwrap()), KeyspaceMask::all())
+		.unwrap();
 
 	assert_eq!(batch.items.len(), 3);
 	assert!(batch.has_more);
@@ -354,7 +351,9 @@ fn a_group_page_keeps_every_row_when_a_flush_lands_between_its_persistent_pages(
 	assert_eq!(expected.len(), 14, "four groups of four rows less the two buffered deletes");
 	let _ = hook.resident.set(store.resident.clone());
 
-	let batch = store.group_page(OP, &groups, 4, KeyspaceMask::all()).unwrap();
+	let batch = store
+		.group_pages(OP, &groups, RowLimit::new(NonZeroU64::new(4).unwrap()), KeyspaceMask::all())
+		.unwrap();
 
 	assert!(hook.fired.load(Ordering::SeqCst), "the flush must land inside the read, otherwise nothing is raced");
 	assert!(batch.has_more, "four of fourteen rows must leave more work");
@@ -516,8 +515,7 @@ fn tombstone_wall(store: &StandardOperatorStore, dead: u64) {
 fn probe(store: &StandardOperatorStore, batch_size: u64) -> (u64, usize) {
 	let before = PageRequests::sample();
 	let size = NonZeroU64::new(batch_size).unwrap();
-	let batch =
-		store.range_batch(forget_range(), RangePage::new(WalkStep::new(size), RowLimit::new(size))).unwrap();
+	let batch = store.pages(forget_range(), RowLimit::new(size)).unwrap();
 	(before.since(), batch.items.len())
 }
 
@@ -550,11 +548,11 @@ fn an_emptiness_probe_crosses_a_tombstone_wall_in_pages_not_in_handfuls() {
 }
 
 fn lookup(store: &StandardOperatorStore, step: u64) -> (u64, u64, usize) {
-	let page = RangePage::new(WalkStep::new(NonZeroU64::new(step).unwrap()), RowLimit::new(NonZeroU64::MIN));
+	let step = WalkStep::new(NonZeroU64::new(step).unwrap());
 	let pages = PageRequests::sample();
 	let rows = StoredRowsRead::sample();
-	let batch = store.range_batch(forget_range(), page).unwrap();
-	(pages.since(), rows.since(), batch.items.len())
+	let found = store.walk(forget_range(), step).take(1).map(|item| item.unwrap()).count();
+	(pages.since(), rows.since(), found)
 }
 
 #[test]
@@ -600,15 +598,7 @@ fn a_range_read_that_drains_the_stored_layer_never_asks_it_again() {
 	flush(&store);
 
 	let before = PageRequests::sample();
-	let batch = store
-		.range_batch(
-			all(),
-			RangePage::new(
-				WalkStep::new(NonZeroU64::new(8).unwrap()),
-				RowLimit::new(NonZeroU64::new(8).unwrap()),
-			),
-		)
-		.unwrap();
+	let batch = store.pages(all(), RowLimit::new(NonZeroU64::new(8).unwrap())).unwrap();
 
 	assert_eq!(batch.items.len(), 1, "the one stored row must be read");
 	assert_eq!(before.since(), 2, "one resident page and one stored page must answer a range holding one row");
@@ -630,15 +620,7 @@ fn a_range_read_keeps_asking_the_stored_layer_while_it_holds_more() {
 	let hidden: Vec<OperatorWrite> = (1..=3).map(|suffix| remove(&store, suffix)).collect();
 	store.apply_batch_with_checkpoints(&hidden, &[], &[], Some(next_lsn())).unwrap();
 
-	let batch = store
-		.range_batch(
-			all(),
-			RangePage::new(
-				WalkStep::new(NonZeroU64::new(2).unwrap()),
-				RowLimit::new(NonZeroU64::new(2).unwrap()),
-			),
-		)
-		.unwrap();
+	let batch = store.pages(all(), RowLimit::new(NonZeroU64::new(2).unwrap())).unwrap();
 
 	let first = batch.items.first().expect("the rows behind the hidden page must be read");
 	assert_eq!(first.0.as_encoded(), &key(4), "the first live row must follow the three hidden ones");
@@ -710,7 +692,7 @@ fn a_failed_keyspace_enumeration_fails_the_group_page() {
 	let store = faulted_store(fault.clone());
 	fault.armed.store(true, Ordering::SeqCst);
 
-	let page = store.group_page(OP, &[group()], 16, KeyspaceMask::all());
+	let page = store.group_pages(OP, &[group()], RowLimit::new(NonZeroU64::new(16).unwrap()), KeyspaceMask::all());
 
 	assert!(page.is_err(), "a group page over a failed enumeration must fail, got {page:?}");
 }
@@ -721,13 +703,7 @@ fn a_failed_keyspace_enumeration_fails_a_group_range_batch() {
 	let store = faulted_store(fault.clone());
 	fault.armed.store(true, Ordering::SeqCst);
 
-	let batch = store.range_batch(
-		group_range(OP, group()),
-		RangePage::new(
-			WalkStep::new(NonZeroU64::new(16).unwrap()),
-			RowLimit::new(NonZeroU64::new(16).unwrap()),
-		),
-	);
+	let batch = store.pages(group_range(OP, group()), RowLimit::new(NonZeroU64::new(16).unwrap()));
 
 	assert!(batch.is_err(), "a group range over a failed enumeration must fail, got {batch:?}");
 }
@@ -834,7 +810,11 @@ fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behi
 	let rows: Vec<OperatorWrite> = (0..8).map(|suffix| insert(suffix, "v")).collect();
 	store.apply_batch_with_checkpoints(&rows, &[], &[], Some(next_lsn())).unwrap();
 	flush(&store);
-	assert_eq!(store.state_page(all(), None).unwrap().len(), 8, "control: the read claims the range");
+	assert_eq!(
+		store.walk(all(), WalkStep::new(NonZeroU64::new(1024).unwrap())).map(|item| item.unwrap()).count(),
+		8,
+		"control: the read claims the range"
+	);
 
 	let flusher: Arc<std::sync::Mutex<Option<std::thread::JoinHandle<()>>>> = Arc::default();
 	let handle = Arc::clone(&flusher);
@@ -857,5 +837,9 @@ fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behi
 		Some(0),
 		"a flushed removal must leave no delete mark: {composition:?}"
 	);
-	assert_eq!(store.state_page(all(), None).unwrap().len(), 1, "the one live row must still be read");
+	assert_eq!(
+		store.walk(all(), WalkStep::new(NonZeroU64::new(1024).unwrap())).map(|item| item.unwrap()).count(),
+		1,
+		"the one live row must still be read"
+	);
 }

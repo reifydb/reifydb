@@ -18,7 +18,7 @@ use reifydb_core::{
 	commit::tracker::WriteTracker,
 	common::{ChangeVersion, CommitVersion},
 	delta::RemoveVisibility,
-	interface::{change::Change, store::RangePage},
+	interface::{change::Change, store::WalkStep},
 	key::{
 		any::TaggedKey,
 		operator::state::{KeyspaceId, OperatorStateKey},
@@ -275,7 +275,7 @@ impl<O: HostOperator> Harness<O> {
 		let operator = self.operator.id();
 		let mut txn = self.begin(DateTime::default());
 		let items = txn
-			.range(OperatorStateKey::node_range(operator), RangeScope::All, RangePage::uniform(1024))
+			.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let mut footprint = StateFootprint::default();
 		for item in &items {
@@ -307,7 +307,7 @@ impl<O: HostOperator> Harness<O> {
 		let operator = self.operator.id();
 		let mut txn = self.begin(DateTime::default());
 		let items = txn
-			.range(OperatorStateKey::node_range(operator), RangeScope::All, RangePage::uniform(1024))
+			.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
 			.map(|item| item.map(|item| (item.key.encode(), item.bytes)))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		self.end(txn);
@@ -319,7 +319,7 @@ impl<O: HostOperator> Harness<O> {
 		let operator = self.operator.id();
 		let mut txn = self.begin(DateTime::default());
 		let items = txn
-			.range(OperatorStateKey::node_range(operator), RangeScope::All, RangePage::uniform(1024))
+			.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		self.end(txn);
 		let mut armed = Vec::new();

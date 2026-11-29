@@ -5,10 +5,7 @@ use std::{num::NonZeroU64, ops::Bound, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
-	interface::{
-		catalog::flow::OperatorId,
-		store::{RangePage, RowLimit, WalkStep},
-	},
+	interface::{catalog::flow::OperatorId, store::WalkStep},
 	key::{
 		any::TaggedKey,
 		operator::{
@@ -38,6 +35,11 @@ use crate::{
 };
 
 pub const MAX_TIMERS_PER_SCAN: usize = 1_024;
+
+const NEXT_DUE_STEP: WalkStep = match NonZeroU64::new(1_024) {
+	Some(entries) => WalkStep::new(entries),
+	None => panic!("a walk step must hold at least one entry"),
+};
 
 pub struct DueTimers {
 	pub timers: Vec<Timer>,
@@ -179,40 +181,26 @@ impl TimerWheel {
 	}
 
 	pub fn next_due_stored(operator: OperatorId, store: &OperatorStore) -> Result<Option<TimerDue>, ValueError> {
-		let mut start = Bound::Unbounded;
-		loop {
-			let wheel = GroupStateRange::Keyspace {
-				group: GroupId::ROOT,
-				keyspace: KeyspaceId::TIMER_WHEEL,
-				start,
-				end: Bound::Unbounded,
-			};
-			let one = RangePage::new(WalkStep::new(NonZeroU64::MIN), RowLimit::new(NonZeroU64::MIN));
-			let batch = store.range_batch(wheel.for_operator(operator), one)?;
-			if let Some((key, _)) = batch.items.first() {
-				let unframed = || FlowAsyncError::StateKeyUnframed {
-					operator,
-					key: key.as_encoded().clone(),
-				};
-				let (_, _, suffix) =
-					OperatorStateKey::decode_inner(key.as_slice()).ok_or_else(unframed)?;
-				let due = TimerWheelKey::from_suffix_bytes(suffix).ok_or_else(unframed)?.due.0;
-				return Ok(Some(TimerDue {
-					operator_id: operator,
-					due,
-				}));
-			}
-			let Some(resume) = batch.resume else {
-				return Ok(None);
-			};
-			let (_, _, suffix) = OperatorStateKey::decode_inner(resume.as_slice()).ok_or_else(|| {
-				FlowAsyncError::StateKeyUnframed {
-					operator,
-					key: resume.as_encoded().clone(),
-				}
-			})?;
-			start = Bound::Excluded(suffix.to_vec());
-		}
+		let wheel = GroupStateRange::Keyspace {
+			group: GroupId::ROOT,
+			keyspace: KeyspaceId::TIMER_WHEEL,
+			start: Bound::Unbounded,
+			end: Bound::Unbounded,
+		};
+		let Some(first) = store.walk(wheel.for_operator(operator), NEXT_DUE_STEP).next() else {
+			return Ok(None);
+		};
+		let (key, _) = first?;
+		let unframed = || FlowAsyncError::StateKeyUnframed {
+			operator,
+			key: key.as_encoded().clone(),
+		};
+		let (_, _, suffix) = OperatorStateKey::decode_inner(key.as_slice()).ok_or_else(unframed)?;
+		let due = TimerWheelKey::from_suffix_bytes(suffix).ok_or_else(unframed)?.due.0;
+		Ok(Some(TimerDue {
+			operator_id: operator,
+			due,
+		}))
 	}
 
 	pub fn take_due(

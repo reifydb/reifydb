@@ -757,7 +757,7 @@ mod tests {
 	}
 
 	fn sweep(store: &SqlitePersistent, groups: &[GroupId]) -> Vec<EncodedKey> {
-		keys(store.group_page(OPERATOR, groups, LIMIT, KeyspaceMask::all()).unwrap())
+		keys(store.group_page_after(OPERATOR, groups, None, LIMIT, KeyspaceMask::all()).unwrap())
 	}
 
 	#[test]

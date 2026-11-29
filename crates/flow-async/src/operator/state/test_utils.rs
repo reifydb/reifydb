@@ -8,7 +8,7 @@ pub mod test {
 	use reifydb_core::{
 		interface::{
 			catalog::flow::OperatorId,
-			store::{MultiVersionRow, RangePage},
+			store::{MultiVersionRow, WalkStep},
 		},
 		key::{
 			any::TaggedKey,
@@ -38,7 +38,7 @@ pub mod test {
 	}
 
 	pub fn scan_operator(txn: &mut impl FlowTransaction, operator: OperatorId) -> Vec<MultiVersionRow<TaggedKey>> {
-		txn.range(OperatorStateKey::node_range(operator), RangeScope::All, RangePage::uniform(1024))
+		txn.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
 			.collect::<Result<Vec<_>, ValueError>>()
 			.unwrap()
 	}

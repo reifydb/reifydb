@@ -7,7 +7,6 @@ use std::{
 	cmp::{Ordering, Reverse},
 	collections::HashMap,
 	mem::{Discriminant, discriminant},
-	num::NonZeroU64,
 	ops::Bound,
 };
 
@@ -21,7 +20,7 @@ use reifydb_core::{
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
-		store::{RangePage, RowLimit, WalkStep},
+		store::RowLimit,
 	},
 	key::{
 		bound::TaggedKeyBoundRange,
@@ -49,14 +48,12 @@ use crate::{
 	store::{
 		OperatorStore, StandardOperatorStore,
 		pager::{
-			ExhaustedPager, GroupKeyspacePager, GroupPager, PageSource, PersistentPager, PlanScan,
+			ExhaustedPager, GroupCursorPager, GroupKeyspacePager, PageSource, PersistentPager, PlanScan,
 			keyspaces_of,
 		},
 	},
 	types::{BufferedRange, BufferedState, DropMarker, OperatorBatch, OperatorWrite, Scan},
 };
-
-const SCAN_BUDGET_FACTOR: usize = 16;
 
 impl StandardOperatorStore {
 	#[instrument(name = "store::operator::apply_batch_with_checkpoints", level = "debug", skip(self, writes, checkpoints, checkpoint_deletes), fields(write_count = writes.len(), checkpoint_count = checkpoints.len()))]
@@ -299,170 +296,16 @@ impl StandardOperatorStore {
 		Ok(self.persistent.get(operator, &[GroupStateKey::bound_unchecked(key.clone())])?.pop().flatten())
 	}
 
-	#[instrument(name = "store::operator::range_batch", level = "trace", skip(self, range), fields(operator = Empty, step = page.step().entries(), rows = page.rows().rows()))]
-	pub fn range_batch(
-		&self,
-		range: TaggedKeyBoundRange,
-		page: RangePage,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		let (operator, range) =
-			inner_range(&range).expect("an operator store range must address operator state");
-		Span::current().record("operator", operator.0);
-		let limit = page.rows().rows();
-		let target = (limit as usize).saturating_add(1);
-		let walk = (page.step().entries() as usize).saturating_add(1);
-		let mut buffer_lower = range.start.clone();
-		record_page_request();
-		let snapshot =
-			self.resident.state_page_shadowed(operator, buffer_lower.as_ref(), range.end.as_ref(), target);
-		let mut buffered = snapshot.items;
-		record_memory_rows_read(buffered_rows(&buffered) as u64);
-		let mut buffer_exhausted = buffered_rows(&buffered) < target;
-		if let Some((key, _)) = buffered.last() {
-			buffer_lower = Bound::Excluded(key.as_encoded().clone());
-		}
-		let mut source = self.page_source(operator, &range, snapshot.dropped)?;
-		let mut items: Vec<(GroupStateKey, EncodedPodRow)> = Vec::new();
-		let mut buffer_index = 0usize;
-		let mut stored: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();
-		let mut page_index = 0usize;
-		let scan_budget = target.saturating_mul(SCAN_BUDGET_FACTOR).max(walk);
-		let mut consumed = 0usize;
-		let mut skipped = 0u64;
-		let mut spent = 0usize;
-		let mut walked: Option<GroupStateKey> = None;
-		let mut resume: Option<GroupStateKey> = None;
-
-		while items.len() < target {
-			let scanning = buffer_index < buffered.len()
-				|| !buffer_exhausted || page_index < stored.len()
-				|| !source.is_exhausted();
-			if consumed >= scan_budget
-				&& scanning && !items.is_empty()
-				&& let Some(key) = walked.take()
-			{
-				resume = Some(key);
-				break;
-			}
-			if buffer_index == buffered.len() && !buffer_exhausted {
-				record_page_request();
-				let next = self.resident.state_page_shadowed(
-					operator,
-					buffer_lower.as_ref(),
-					range.end.as_ref(),
-					target,
-				);
-				record_memory_rows_read(buffered_rows(&next.items) as u64);
-				buffer_exhausted = buffered_rows(&next.items) < target;
-				if let Some((key, _)) = next.items.last() {
-					buffer_lower = Bound::Excluded(key.as_encoded().clone());
-				}
-				buffered = next.items;
-				buffer_index = 0;
-				continue;
-			}
-			if page_index == stored.len() && !source.is_exhausted() {
-				record_page_request();
-				stored = source.next_page(target.saturating_add(spent).min(scan_budget) as u64)?;
-				page_index = 0;
-				continue;
-			}
-
-			match (buffered.get(buffer_index), stored.get(page_index)) {
-				(None, None) => break,
-				(Some((key, entry)), None) => {
-					buffer_index += 1;
-					let Some(row) = entry else {
-						skipped += 1;
-						continue;
-					};
-					consumed += 1;
-					if consumed >= scan_budget {
-						walked = Some(key.clone());
-					}
-					items.push((key.clone(), row.clone()));
-				}
-				(None, Some((key, row))) => {
-					page_index += 1;
-					consumed += 1;
-					if consumed >= scan_budget {
-						walked = Some(GroupStateKey::bound_unchecked(key.clone()));
-					}
-					items.push((GroupStateKey::bound_unchecked(key.clone()), row.clone()));
-				}
-				(Some((buffer_key, entry)), Some((page_key, page_row))) => {
-					match buffer_key.as_encoded().cmp(page_key) {
-						Ordering::Less => {
-							buffer_index += 1;
-							let Some(row) = entry else {
-								skipped += 1;
-								continue;
-							};
-							consumed += 1;
-							if consumed >= scan_budget {
-								walked = Some(buffer_key.clone());
-							}
-							items.push((buffer_key.clone(), row.clone()));
-						}
-						Ordering::Greater => {
-							page_index += 1;
-							consumed += 1;
-							if consumed >= scan_budget {
-								walked = Some(GroupStateKey::bound_unchecked(
-									page_key.clone(),
-								));
-							}
-							items.push((
-								GroupStateKey::bound_unchecked(page_key.clone()),
-								page_row.clone(),
-							));
-						}
-						Ordering::Equal => {
-							buffer_index += 1;
-							page_index += 1;
-							spent += 1;
-
-							consumed += match entry {
-								Some(_) => 2,
-								None => 1,
-							};
-							if consumed >= scan_budget {
-								walked = Some(buffer_key.clone());
-							}
-							if let Some(row) = entry {
-								items.push((buffer_key.clone(), row.clone()));
-							} else {
-								skipped += 1;
-							}
-						}
-					}
-				}
-			}
-		}
-
-		record_dead_entries(skipped);
-		if items.len() > limit as usize {
-			resume = Some(items[limit as usize].0.clone());
-		}
-		let has_more = items.len() > limit as usize || resume.is_some();
-		items.truncate(limit as usize);
-		Ok(OperatorBatch {
-			items,
-			has_more,
-			resume,
-		})
-	}
-
-	#[instrument(name = "store::operator::group_page", level = "trace", skip(self, groups), fields(operator = operator.0, group_count = groups.len(), batch_size = batch_size))]
-	pub fn group_page(
+	#[instrument(name = "store::operator::group_pages", level = "trace", skip(self, groups), fields(operator = operator.0, group_count = groups.len(), rows = rows.rows()))]
+	pub fn group_pages(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
-		batch_size: u64,
+		rows: RowLimit,
 		keyspaces: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
-		let limit = batch_size.max(1);
-		let target = (limit as usize).saturating_add(1);
+		let limit = usize::try_from(rows.rows()).unwrap_or(usize::MAX);
+		let target = limit.saturating_add(1);
 		let mut ordered: Vec<GroupId> = groups.to_vec();
 		ordered.sort_by_key(|group| Reverse(*group.as_bytes()));
 		ordered.dedup();
@@ -470,13 +313,12 @@ impl StandardOperatorStore {
 		let mut buffer = GroupBuffer::new(self, operator, &ordered, target, keyspaces);
 		buffer.peek();
 		let mask = self.occupancy.mask(operator, || self.occupied_keyspaces(operator))?.intersect(keyspaces);
-		let mut source = GroupPager::new(operator, &self.persistent, &ordered, mask, buffer.dropped);
+		let mut source = GroupCursorPager::new(operator, &self.persistent, &ordered, mask, buffer.dropped);
 
 		let mut items: Vec<(GroupStateKey, EncodedPodRow)> = Vec::new();
 		let mut page: Vec<(EncodedKey, EncodedPodRow)> = Vec::new();
 		let mut page_index = 0usize;
 		let mut skipped = 0u64;
-		let mut resume: Option<GroupStateKey> = None;
 
 		while items.len() < target {
 			if page_index == page.len() && !source.is_exhausted() {
@@ -486,62 +328,42 @@ impl StandardOperatorStore {
 				continue;
 			}
 			let buffered = buffer.peek().cloned();
-			match (buffered, page.get(page_index)) {
+			let (take_buffer, take_page) = match (&buffered, page.get(page_index)) {
 				(None, None) => break,
-				(Some((key, entry)), None) => {
-					if source.ceiling().is_some_and(|ceiling| key.as_slice() > ceiling.as_slice()) {
-						resume = Some(key);
-						break;
+				(Some(_), None) => (true, false),
+				(None, Some(_)) => (false, true),
+				(Some((buffer_key, _)), Some((page_key, _))) => {
+					match buffer_key.as_encoded().cmp(page_key) {
+						Ordering::Less => (true, false),
+						Ordering::Greater => (false, true),
+						Ordering::Equal => (true, true),
 					}
+				}
+			};
+			match buffered {
+				Some((key, entry)) if take_buffer => {
 					buffer.bump();
 					match entry {
 						Some(row) => items.push((key, row)),
 						None => skipped += 1,
 					}
 				}
-				(None, Some((key, row))) => {
-					page_index += 1;
+				_ => {
+					let (key, row) = &page[page_index];
 					items.push((GroupStateKey::bound_unchecked(key.clone()), row.clone()));
 				}
-				(Some((buffer_key, entry)), Some((page_key, page_row))) => {
-					match buffer_key.as_encoded().cmp(page_key) {
-						Ordering::Less => {
-							buffer.bump();
-							match entry {
-								Some(row) => items.push((buffer_key, row)),
-								None => skipped += 1,
-							}
-						}
-						Ordering::Greater => {
-							page_index += 1;
-							items.push((
-								GroupStateKey::bound_unchecked(page_key.clone()),
-								page_row.clone(),
-							));
-						}
-						Ordering::Equal => {
-							buffer.bump();
-							page_index += 1;
-							match entry {
-								Some(row) => items.push((buffer_key, row)),
-								None => skipped += 1,
-							}
-						}
-					}
-				}
+			}
+			if take_page {
+				page_index += 1;
 			}
 		}
 
 		record_dead_entries(skipped);
-		if items.len() > limit as usize {
-			resume = Some(items[limit as usize].0.clone());
-		}
-		let has_more = items.len() > limit as usize || resume.is_some();
-		items.truncate(limit as usize);
+		let has_more = items.len() > limit;
+		items.truncate(limit);
 		Ok(OperatorBatch {
 			items,
 			has_more,
-			resume,
 		})
 	}
 
@@ -549,7 +371,7 @@ impl StandardOperatorStore {
 		self.persistent.keyspaces(operator)
 	}
 
-	fn page_source<'a>(
+	pub(super) fn page_source<'a>(
 		&'a self,
 		operator: OperatorId,
 		range: &EncodedKeyRange,
@@ -591,16 +413,6 @@ impl StandardOperatorStore {
 		)
 		.flatten()
 		.unwrap_or_else(|| Box::new(PersistentPager::new(operator, persistent, range))))
-	}
-
-	#[instrument(name = "store::operator::state_page", level = "trace", skip(self, range))]
-	pub fn state_page(
-		&self,
-		range: TaggedKeyBoundRange,
-		limit: Option<usize>,
-	) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, StoreOperatorError> {
-		let rows = NonZeroU64::new(limit.unwrap_or(usize::MAX) as u64).unwrap_or(NonZeroU64::MIN);
-		Ok(self.range_batch(range, RangePage::new(WalkStep::new(rows), RowLimit::new(rows)))?.items)
 	}
 
 	#[instrument(name = "store::operator::state_range", level = "trace", skip(self), fields(operator = operator.0, limit = limit))]
@@ -707,35 +519,15 @@ impl OperatorStore {
 		}
 	}
 
-	pub fn range_batch(
-		&self,
-		range: TaggedKeyBoundRange,
-		page: RangePage,
-	) -> Result<OperatorBatch, StoreOperatorError> {
-		match self {
-			Self::Standard(store) => store.range_batch(range, page),
-		}
-	}
-
-	pub fn group_page(
+	pub fn group_pages(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
-		batch_size: u64,
+		rows: RowLimit,
 		keyspaces: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.group_page(operator, groups, batch_size, keyspaces),
-		}
-	}
-
-	pub fn state_page(
-		&self,
-		range: TaggedKeyBoundRange,
-		limit: Option<usize>,
-	) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, StoreOperatorError> {
-		match self {
-			Self::Standard(store) => store.state_page(range, limit),
+			Self::Standard(store) => store.group_pages(operator, groups, rows, keyspaces),
 		}
 	}
 
@@ -960,7 +752,7 @@ fn run_keys(run: &[OperatorWrite]) -> Vec<&EncodedKey> {
 		.collect()
 }
 
-fn buffered_rows(items: &[(GroupStateKey, Option<EncodedPodRow>)]) -> usize {
+pub(super) fn buffered_rows(items: &[(GroupStateKey, Option<EncodedPodRow>)]) -> usize {
 	items.iter().filter(|(_, entry)| entry.is_some()).count()
 }
 

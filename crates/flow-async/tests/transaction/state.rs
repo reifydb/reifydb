@@ -15,7 +15,7 @@ use reifydb_core::{
 			id::{QueueId, TableId},
 			storage::StorageId,
 		},
-		store::{MultiVersionRow, RangePage},
+		store::{MultiVersionRow, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
@@ -26,6 +26,7 @@ use reifydb_core::{
 		queue::QueueDeduplicationKey,
 		row::RowKey,
 	},
+	metrics::scan::DeadEntries,
 	state::timer::sweep_order,
 };
 use reifydb_flow::txn::FlowGet;
@@ -133,7 +134,7 @@ fn key_range(start: Bound<&str>, end: Bound<&str>) -> GroupStateRange {
 }
 
 fn scan_operator(txn: &mut DeferredTransaction, operator: OperatorId) -> Vec<MultiVersionRow<TaggedKey>> {
-	txn.range(OperatorStateKey::node_range(operator), RangeScope::All, RangePage::uniform(1024))
+	txn.range(OperatorStateKey::node_range(operator), RangeScope::All, WalkStep::of(1024))
 		.collect::<Result<Vec<_>, _>>()
 		.unwrap()
 }
@@ -730,4 +731,70 @@ fn two_reads_by_one_operator_add_up_in_the_transaction() {
 
 	assert_eq!(twice.stored_rows_read, once.stored_rows_read * 2);
 	assert_eq!(twice.page_requests, once.page_requests * 2);
+}
+
+#[test]
+fn a_state_first_walks_a_tombstone_head_once_and_returns_the_row_behind_it() {
+	// A finder that loses its walk position between store trips walks the same dead entries again on each trip.
+	let engine = TestEngine::new();
+	let operator = OperatorId(1);
+	for index in 0..200 {
+		seed_state_tombstone(&engine, operator, &make_key(&format!("a{index:03}")));
+	}
+	seed_state_row(&engine, operator, &make_key("zzzz"), make_value("behind"));
+
+	let mut txn = deferred_shared(&engine);
+	let range = key_range(Bound::Included("a000"), Bound::Included("zzzz"));
+	let dead = DeadEntries::sample();
+	let first = txn.state_first(operator, range, "test").unwrap();
+
+	assert_eq!(first.map(|row| row.key), Some(full_key(operator, &make_key("zzzz"))), "the live row must be found");
+	assert_eq!(dead.since(), 200, "each of the 200 dead entries must be walked exactly once");
+}
+
+#[test]
+fn a_state_first_sees_a_row_the_transaction_wrote_and_skips_one_it_removed() {
+	// A finder that reads the store alone returns a row this transaction already removed.
+	let engine = TestEngine::new();
+	let operator = OperatorId(1);
+	seed_state_row(&engine, operator, &make_key("b"), make_value("stored"));
+	seed_state_row(&engine, operator, &make_key("d"), make_value("stored"));
+
+	let mut txn = deferred_shared(&engine);
+	let range = key_range(Bound::Included("a"), Bound::Included("z"));
+	txn.state_remove(operator, &[make_key("b")]).unwrap();
+	let after_remove = txn.state_first(operator, range.clone(), "test").unwrap();
+	txn.state_set(operator, vec![(make_key("c"), make_value("pending"))]).unwrap();
+	let after_set = txn.state_first(operator, range, "test").unwrap();
+
+	assert_eq!(after_remove.map(|row| row.key), Some(full_key(operator, &make_key("d"))));
+	assert_eq!(after_set.map(|row| row.key), Some(full_key(operator, &make_key("c"))));
+}
+
+#[test]
+fn a_limited_state_range_answers_more_only_when_a_visible_row_follows_the_limit() {
+	// A read that asks the store for the bare limit comes back short once pending removes hide stored rows.
+	let engine = TestEngine::new();
+	let operator = OperatorId(1);
+	for name in ["r1", "r2", "r3", "r4", "r5"] {
+		seed_state_row(&engine, operator, &make_key(name), make_value("stored"));
+	}
+
+	let mut txn = deferred_shared(&engine);
+	txn.state_remove(operator, &[make_key("r1"), make_key("r2")]).unwrap();
+	let range = key_range(Bound::Included("r1"), Bound::Included("r5"));
+	let keys = |names: &[&str]| names.iter().map(|name| full_key(operator, &make_key(name))).collect::<Vec<_>>();
+
+	let exact = txn.state_range(operator, StateRange::forward(range.clone(), "test").limit(3)).unwrap();
+	let short = txn.state_range(operator, StateRange::forward(range.clone(), "test").limit(2)).unwrap();
+	txn.state_set(operator, vec![(make_key("r0"), make_value("pending"))]).unwrap();
+	let wide = key_range(Bound::Included("r0"), Bound::Included("r5"));
+	let fresh = txn.state_range(operator, StateRange::forward(wide, "test").limit(3)).unwrap();
+
+	assert_eq!(exact.items.iter().map(|row| row.key.clone()).collect::<Vec<_>>(), keys(&["r3", "r4", "r5"]));
+	assert!(!exact.has_more, "three visible rows at a limit of three leave nothing");
+	assert_eq!(short.items.iter().map(|row| row.key.clone()).collect::<Vec<_>>(), keys(&["r3", "r4"]));
+	assert!(short.has_more, "three visible rows at a limit of two leave one");
+	assert_eq!(fresh.items.iter().map(|row| row.key.clone()).collect::<Vec<_>>(), keys(&["r0", "r3", "r4"]));
+	assert!(fresh.has_more, "a pending row ahead of the page pushes a stored row past the limit");
 }

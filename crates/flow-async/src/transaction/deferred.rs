@@ -18,9 +18,13 @@ use reifydb_core::{
 	interface::{
 		catalog::{dictionary::Dictionary, flow::OperatorId, id::ViewId},
 		change::{Change, Diff},
-		store::{MultiVersionRow, RangePage},
+		store::{MultiVersionRow, RowLimit, WalkStep},
 	},
-	key::{any::TaggedKey, bound::TaggedKeyBoundRange, operator::state::GroupStateKey},
+	key::{
+		any::TaggedKey,
+		bound::TaggedKeyBoundRange,
+		operator::state::{GroupStateKey, GroupStateRange},
+	},
 	return_internal_error,
 };
 use reifydb_flow::txn::{Emit, Find, FlowBatch, FlowGet, Intern, Range, Resolve};
@@ -261,21 +265,21 @@ pub(crate) fn deferred_storage_range<'a>(
 	version: CommitVersion,
 	range: TaggedKeyBoundRange,
 	scope: RangeScope,
-	page: RangePage,
+	step: WalkStep,
 ) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + 'a> {
 	let target = match range_read_from(&range) {
 		ReadFrom::OperatorState => {
 			return Box::new(OperatorStateRangeIter::new(
 				operators.expect(NO_OPERATOR_STORE).clone(),
 				range,
-				page,
+				step,
 				version,
 			));
 		}
 		ReadFrom::StateQuery | ReadFrom::OwnedRow => state_query,
 		ReadFrom::Query => query,
 	};
-	Box::new(target.expect(NO_READ_TRANSACTION).range(ctx, range, scope, page.step().entries() as usize))
+	Box::new(target.expect(NO_READ_TRANSACTION).range(ctx, range, scope, step.entries() as usize))
 }
 
 pub(crate) fn deferred_fetch_state(
@@ -409,7 +413,7 @@ impl FlowTransaction for DeferredTransaction {
 		&mut self,
 		range: TaggedKeyBoundRange,
 		scope: RangeScope,
-		page: RangePage,
+		step: WalkStep,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
 		#[cfg(test)]
 		{
@@ -423,8 +427,27 @@ impl FlowTransaction for DeferredTransaction {
 			self.version,
 			range,
 			scope,
-			page,
+			step,
 		)
+	}
+
+	fn fetch_state_page(
+		&mut self,
+		id: OperatorId,
+		range: GroupStateRange,
+		rows: RowLimit,
+	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), ValueError> {
+		#[cfg(test)]
+		{
+			self.storage_counts.ranges += 1;
+		}
+		let page = self
+			.substrate
+			.operators
+			.as_ref()
+			.expect(NO_OPERATOR_STORE)
+			.pages(range.for_operator(id), rows)?;
+		Ok((page.items, page.has_more))
 	}
 
 	fn fetch_state(
@@ -464,7 +487,7 @@ impl Range for DeferredTransaction {
 		range: TaggedKeyBoundRange,
 		batch_size: usize,
 	) -> Result<Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_>, ValueError> {
-		Ok(FlowTransaction::range(self, range, RangeScope::All, RangePage::uniform(batch_size as u64)))
+		Ok(FlowTransaction::range(self, range, RangeScope::All, WalkStep::of(batch_size as u64)))
 	}
 
 	fn range_rev_untracked(

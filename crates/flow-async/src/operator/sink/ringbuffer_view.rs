@@ -1122,7 +1122,7 @@ mod tests {
 				view::{RingBufferView, ViewKind},
 			},
 			resolved::ResolvedNamespace,
-			store::RangePage,
+			store::WalkStep,
 		},
 		key::{any::TaggedKey, operator::state::GroupStateRange},
 		value::{
@@ -1361,7 +1361,7 @@ mod tests {
 			start,
 			end,
 		};
-		txn.range(range.for_operator(op.operator), RangeScope::All, RangePage::uniform(1024))
+		txn.range(range.for_operator(op.operator), RangeScope::All, WalkStep::of(1024))
 			.collect::<Result<Vec<_>, ValueError>>()
 			.unwrap()
 			.len()

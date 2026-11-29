@@ -10,9 +10,10 @@ use std::{
 	},
 };
 
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
+use reifydb_codec::{
+	key::encoded::{EncodedKey, EncodedKeyRange},
+	row::pod::EncodedPodRow,
+};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -214,15 +215,16 @@ impl Page for TestingPersistent {
 		shorten(page, outcome)
 	}
 
-	fn group_page(
+	fn group_page_after(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
+		after: Option<&EncodedKey>,
 		batch: u64,
 		mask: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		self.call();
-		let page = self.0.durable.group_page(operator, groups, batch, mask)?;
+		let page = self.0.durable.group_page_after(operator, groups, after, batch, mask)?;
 		let outcome = self.0.hooks.on_page(operator, page.items.len());
 		shorten(page, outcome)
 	}

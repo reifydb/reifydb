@@ -11,7 +11,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
-	interface::{catalog::flow::OperatorId, store::RangePage},
+	interface::{catalog::flow::OperatorId, store::WalkStep},
 	key::{
 		any::TaggedKey,
 		operator::{
@@ -87,7 +87,7 @@ fn write(txn: &mut DeferredTransaction, group: GroupId, keyspace: KeyspaceId, su
 
 fn count(txn: &mut DeferredTransaction, group: GroupId) -> usize {
 	// no single range spans a group's keyspaces, so the group filter has to happen after the scan
-	txn.range(OperatorStateKey::node_range(NODE), RangeScope::All, RangePage::uniform(1024))
+	txn.range(OperatorStateKey::node_range(NODE), RangeScope::All, WalkStep::of(1024))
 		.collect::<Result<Vec<_>, _>>()
 		.unwrap()
 		.iter()

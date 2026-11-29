@@ -16,7 +16,7 @@ use reifydb_core::{
 	delta::RemoveVisibility,
 	interface::{
 		catalog::flow::OperatorId,
-		store::{MultiVersionBatch, MultiVersionRow, RangePage, RowLimit, WalkStep},
+		store::{MultiVersionBatch, MultiVersionRow, RowLimit, WalkStep},
 	},
 	key::{
 		any::TaggedKey,
@@ -51,13 +51,12 @@ pub(crate) fn decode_payload<T: OperatorState>(row: &EncodedPodRow) -> Result<T,
 	Ok(decode(row)?)
 }
 
-const MAX_STATE_PAGE: usize = 1024;
+const SCAN_PAGE: WalkStep = WalkStep::of(1024);
 
 #[derive(Debug, Clone)]
 pub struct StateRange {
 	pub range: GroupStateRange,
 	pub limit: Option<usize>,
-	pub page: Option<usize>,
 	pub site: &'static str,
 }
 
@@ -66,7 +65,6 @@ impl StateRange {
 		Self {
 			range,
 			limit: None,
-			page: None,
 			site,
 		}
 	}
@@ -75,15 +73,44 @@ impl StateRange {
 		self.limit = Some(limit);
 		self
 	}
+}
 
-	pub fn page(mut self, page: usize) -> Self {
-		self.page = Some(page);
-		self
+fn limited<T: FlowTransaction + ?Sized>(
+	txn: &mut T,
+	id: OperatorId,
+	range: GroupStateRange,
+	limit: usize,
+) -> Result<(Vec<MultiVersionRow<TaggedKey>>, bool), ValueError> {
+	let encoded = range.clone().for_operator(id).encode();
+	let mut merged = BTreeMap::new();
+	txn.pending().collect_range((encoded.start.as_ref(), encoded.end.as_ref()), &mut merged);
+	let pending: Vec<(EncodedKey, PendingWrite)> = merged.into_iter().collect();
+	let wanted = limit.saturating_add(pending.len()).saturating_add(1);
+	let rows = RowLimit::new(NonZeroU64::new(wanted as u64).expect("a row limit is at least one"));
+	let version = txn.version();
+	let (page, truncated) = txn.fetch_state_page(id, range, rows)?;
+	let stored: Vec<Result<MultiVersionRow<TaggedKey>, ValueError>> = page
+		.into_iter()
+		.map(|(inner, row)| {
+			let (group, keyspace, suffix) = OperatorStateKey::decode_inner(inner.as_slice())
+				.expect("inner keys must carry a structured encoding");
+			Ok(MultiVersionRow {
+				key: OperatorStateKey::new(id, group, keyspace, suffix).into(),
+				bytes: row.into_bytes(),
+				version,
+			})
+		})
+		.collect();
+	let mut items = Vec::new();
+	let mut has_more = truncated;
+	for result in flow_merge_pending_iterator(pending, stored.into_iter(), version, false) {
+		if items.len() == limit {
+			has_more = true;
+			break;
+		}
+		items.push(result?);
 	}
-
-	pub fn full_page(self) -> Self {
-		self.page(MAX_STATE_PAGE)
-	}
+	Ok((items, has_more))
 }
 
 pub trait StateExtension: FlowTransaction {
@@ -204,24 +231,16 @@ pub trait StateExtension: FlowTransaction {
 		let memory = MemoryRowsRead::sample();
 		let dead = DeadEntries::sample();
 		let pages = PageRequests::sample();
-		let operator_range = query.range.for_operator(id);
-		let wanted = query.limit.map(|limit| limit.saturating_add(1));
-		let step = query.page.or(wanted).unwrap_or(MAX_STATE_PAGE).clamp(1, MAX_STATE_PAGE);
-		let rows = wanted.map_or(step, |wanted| wanted.min(step));
-		let page = RangePage::new(
-			WalkStep::new(NonZeroU64::new(step as u64).expect("a walk step is clamped to at least one")),
-			RowLimit::new(NonZeroU64::new(rows as u64).expect("a row limit is at least one")),
-		);
-		let iter = self.range(operator_range, RangeScope::All, page);
-		let mut items = Vec::new();
-		let mut has_more = false;
-		for result in iter {
-			if query.limit.is_some_and(|l| items.len() == l) {
-				has_more = true;
-				break;
+		let (items, has_more) = match query.limit {
+			Some(limit) => limited(self, id, query.range, limit)?,
+			None => {
+				let mut items = Vec::new();
+				for result in self.range(query.range.for_operator(id), RangeScope::All, SCAN_PAGE) {
+					items.push(result?);
+				}
+				(items, false)
 			}
-			items.push(result?);
-		}
+		};
 		let totals = ReadTotals {
 			stored_rows_read: read.since(),
 			memory_rows_read: memory.since(),
@@ -238,6 +257,38 @@ pub trait StateExtension: FlowTransaction {
 			items,
 			has_more,
 		})
+	}
+
+	#[instrument(name = "flow::state::range", level = "debug", skip(self, range), fields(
+		operator_id = id.0,
+		site = site,
+		rows_read = field::Empty,
+		rows_tombstoned = field::Empty
+	))]
+	fn state_first(
+		&mut self,
+		id: OperatorId,
+		range: GroupStateRange,
+		site: &'static str,
+	) -> Result<Option<MultiVersionRow<TaggedKey>>, ValueError> {
+		let read = StoredRowsRead::sample();
+		let memory = MemoryRowsRead::sample();
+		let dead = DeadEntries::sample();
+		let pages = PageRequests::sample();
+		let first = self.range(range.for_operator(id), RangeScope::All, SCAN_PAGE).next().transpose()?;
+		let totals = ReadTotals {
+			stored_rows_read: read.since(),
+			memory_rows_read: memory.since(),
+			dead_entries_walked: dead.since(),
+			page_requests: pages.since(),
+		};
+		let span = Span::current();
+		span.record("rows_read", totals.stored_rows_read);
+		span.record("rows_tombstoned", totals.dead_entries_walked);
+		if let Some(reads) = self.read_totals_mut() {
+			reads.entry(id).or_default().add(totals);
+		}
+		Ok(first)
 	}
 
 	#[instrument(name = "flow::state::group_range", level = "debug", skip(self, groups), fields(

@@ -6,7 +6,7 @@ use std::{collections::HashMap, iter, sync::Arc};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, shape::RowShape},
+	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
 };
 use reifydb_core::{
 	actors::pending::Pending,
@@ -15,9 +15,13 @@ use reifydb_core::{
 	interface::{
 		catalog::{dictionary::Dictionary, flow::OperatorId},
 		change::Change,
-		store::{MultiVersionRow, RangePage},
+		store::{MultiVersionRow, RowLimit, WalkStep},
 	},
-	key::{any::TaggedKey, bound::TaggedKeyBoundRange, operator::state::GroupStateKey},
+	key::{
+		any::TaggedKey,
+		bound::TaggedKeyBoundRange,
+		operator::state::{GroupStateKey, GroupStateRange},
+	},
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_flow_async::{
@@ -169,9 +173,18 @@ impl FlowTransaction for TestFlowTransaction {
 		&mut self,
 		_range: TaggedKeyBoundRange,
 		_scope: RangeScope,
-		_page: RangePage,
+		_step: WalkStep,
 	) -> Box<dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>> + Send + '_> {
 		Box::new(iter::empty())
+	}
+
+	fn fetch_state_page(
+		&mut self,
+		_id: OperatorId,
+		_range: GroupStateRange,
+		_rows: RowLimit,
+	) -> Result<(Vec<(GroupStateKey, EncodedPodRow)>, bool), ValueError> {
+		Ok((Vec::new(), false))
 	}
 
 	fn fetch_state(

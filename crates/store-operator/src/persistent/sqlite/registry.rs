@@ -144,7 +144,7 @@ mod tests {
 		assert!(keys_after::<JoinLeft>(&store, STRANGER, None, 10).is_empty());
 		assert_eq!(store.get(STRANGER, &[&encode::<JoinLeft>(&key()).into_encoded()]).unwrap(), vec![None]);
 		assert!(store
-			.group_page(STRANGER, &[key().group.0], 10, KeyspaceMask::all())
+			.group_page_after(STRANGER, &[key().group.0], None, 10, KeyspaceMask::all())
 			.unwrap()
 			.items
 			.is_empty());

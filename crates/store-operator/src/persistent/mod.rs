@@ -10,9 +10,10 @@ pub mod testing;
 
 use std::{borrow::Borrow, sync::Arc};
 
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_codec::{key::encoded::EncodedKeyRange, row::pod::EncodedPodRow};
+use reifydb_codec::{
+	key::encoded::{EncodedKey, EncodedKeyRange},
+	row::pod::EncodedPodRow,
+};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -166,10 +167,11 @@ pub trait Page: Persistent {
 		occupied: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError>;
 
-	fn group_page(
+	fn group_page_after(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
+		after: Option<&EncodedKey>,
 		batch: u64,
 		mask: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError>;
@@ -281,19 +283,20 @@ impl Page for PersistentTier {
 		}
 	}
 
-	fn group_page(
+	fn group_page_after(
 		&self,
 		operator: OperatorId,
 		groups: &[GroupId],
+		after: Option<&EncodedKey>,
 		batch: u64,
 		mask: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
 			Self::Absent => Ok(OperatorBatch::empty()),
-			Self::Memory(memory) => Page::group_page(memory, operator, groups, batch, mask),
-			Self::Testing(testing) => Page::group_page(testing, operator, groups, batch, mask),
+			Self::Memory(memory) => Page::group_page_after(memory, operator, groups, after, batch, mask),
+			Self::Testing(testing) => Page::group_page_after(testing, operator, groups, after, batch, mask),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.group_page(operator, groups, batch, mask),
+			Self::Sqlite(storage) => storage.group_page_after(operator, groups, after, batch, mask),
 		}
 	}
 }

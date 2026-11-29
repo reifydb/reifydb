@@ -383,12 +383,15 @@ impl RowTtl {
 			start,
 			end,
 		};
-		let batch = txn.state_range(
-			self.operator,
-			StateRange::forward(range, "row_ttl::due").limit(limit).full_page(),
-		)?;
-		let mut due = Vec::with_capacity(batch.items.len());
-		for item in batch.items {
+		let items: Vec<_> = match limit {
+			1 => txn.state_first(self.operator, range, "row_ttl::due")?.into_iter().collect(),
+			_ => {
+				txn.state_range(self.operator, StateRange::forward(range, "row_ttl::due").limit(limit))?
+					.items
+			}
+		};
+		let mut due = Vec::with_capacity(items.len());
+		for item in items {
 			let Some((at, owner, row)) = self.decode_entry(&item.key) else {
 				return Err(ValueError::from(FlowAsyncError::Decode {
 					state: "RowTtlEntry",

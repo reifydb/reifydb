@@ -9,6 +9,7 @@ pub mod pin;
 pub mod state;
 #[cfg(test)]
 mod tests;
+pub mod walk;
 
 #[cfg(test)]
 use std::sync::OnceLock;

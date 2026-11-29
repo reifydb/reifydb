@@ -46,10 +46,6 @@ pub(crate) trait PageSource {
 	fn next_page(&mut self, limit: u64) -> Result<Page, StoreOperatorError>;
 
 	fn is_exhausted(&self) -> bool;
-
-	fn ceiling(&self) -> Option<&EncodedKey> {
-		None
-	}
 }
 
 pub(crate) struct PersistentPager<'a> {
@@ -100,18 +96,16 @@ impl PageSource for PersistentPager<'_> {
 	}
 }
 
-pub(crate) struct GroupPager<'a> {
+pub(crate) struct GroupCursorPager<'a> {
 	operator: OperatorId,
 	persistent: &'a PersistentTier,
 	groups: &'a [GroupId],
 	mask: KeyspaceMask,
 	exhausted: bool,
-	ceiling: Option<EncodedKey>,
-	served: Option<EncodedKey>,
-	fetch: u64,
+	cursor: Option<EncodedKey>,
 }
 
-impl<'a> GroupPager<'a> {
+impl<'a> GroupCursorPager<'a> {
 	pub(crate) fn new(
 		operator: OperatorId,
 		persistent: &'a PersistentTier,
@@ -125,46 +119,28 @@ impl<'a> GroupPager<'a> {
 			groups,
 			mask,
 			exhausted: dropped || persistent.is_absent() || groups.is_empty(),
-			ceiling: None,
-			served: None,
-			fetch: 0,
+			cursor: None,
 		}
 	}
 }
 
-impl PageSource for GroupPager<'_> {
-	fn ceiling(&self) -> Option<&EncodedKey> {
-		self.ceiling.as_ref()
-	}
-
+impl PageSource for GroupCursorPager<'_> {
 	fn next_page(&mut self, limit: u64) -> Result<Page, StoreOperatorError> {
-		if self.exhausted || self.persistent.is_absent() {
-			self.exhausted = true;
+		if self.exhausted {
 			return Ok(Vec::new());
 		}
-		self.fetch = match self.fetch {
-			0 => limit.max(1),
-			current => current.saturating_mul(2),
-		};
-		let batch = self.persistent.group_page(self.operator, self.groups, self.fetch, self.mask)?;
-		match batch.has_more {
-			true => self.ceiling = batch.items.last().map(|(key, _)| key.as_encoded().clone()),
-			false => {
-				self.exhausted = true;
-				self.ceiling = None;
-			}
+		let batch = self.persistent.group_page_after(
+			self.operator,
+			self.groups,
+			self.cursor.as_ref(),
+			limit.max(1),
+			self.mask,
+		)?;
+		self.exhausted = !batch.has_more || batch.items.is_empty();
+		if let Some((key, _)) = batch.items.last() {
+			self.cursor = Some(key.as_encoded().clone());
 		}
-		let mut fresh = decoded(batch);
-		if let Some(served) = &self.served {
-			fresh.retain(|(key, _)| key > served);
-		}
-		let Some((last, _)) = fresh.last() else {
-			self.exhausted = true;
-			self.ceiling = None;
-			return Ok(Vec::new());
-		};
-		self.served = Some(last.clone());
-		Ok(fresh)
+		Ok(decoded(batch))
 	}
 
 	fn is_exhausted(&self) -> bool {

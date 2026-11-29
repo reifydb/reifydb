@@ -320,6 +320,13 @@ impl WalkStep {
 		Self(entries)
 	}
 
+	pub const fn of(entries: u64) -> Self {
+		match NonZeroU64::new(entries) {
+			Some(entries) => Self(entries),
+			None => panic!("a walk step must hold at least one entry"),
+		}
+	}
+
 	pub const fn entries(self) -> u64 {
 		self.0.get()
 	}
@@ -333,38 +340,15 @@ impl RowLimit {
 		Self(rows)
 	}
 
+	pub const fn of(rows: u64) -> Self {
+		match NonZeroU64::new(rows) {
+			Some(rows) => Self(rows),
+			None => panic!("a row limit must hold at least one row"),
+		}
+	}
+
 	pub const fn rows(self) -> u64 {
 		self.0.get()
-	}
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct RangePage {
-	step: WalkStep,
-	rows: RowLimit,
-}
-
-impl RangePage {
-	pub const fn new(step: WalkStep, rows: RowLimit) -> Self {
-		Self {
-			step,
-			rows,
-		}
-	}
-
-	pub const fn uniform(size: u64) -> Self {
-		match NonZeroU64::new(size) {
-			Some(size) => Self::new(WalkStep::new(size), RowLimit::new(size)),
-			None => panic!("a range page must hold at least one row"),
-		}
-	}
-
-	pub const fn step(self) -> WalkStep {
-		self.step
-	}
-
-	pub const fn rows(self) -> RowLimit {
-		self.rows
 	}
 }
 

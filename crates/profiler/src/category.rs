@@ -283,10 +283,7 @@ mod tests {
 		assert_eq!(ProfilerCategory::from_span_name("transaction::commit"), Some(ProfilerCategory::Txn));
 		assert_eq!(ProfilerCategory::from_span_name("store::multi::write"), Some(ProfilerCategory::Storage));
 		assert_eq!(ProfilerCategory::from_span_name("store::single::scan"), Some(ProfilerCategory::Storage));
-		assert_eq!(
-			ProfilerCategory::from_span_name("store::operator::range_batch"),
-			Some(ProfilerCategory::Storage)
-		);
+		assert_eq!(ProfilerCategory::from_span_name("store::operator::merge"), Some(ProfilerCategory::Storage));
 		assert_eq!(ProfilerCategory::from_span_name("drop::range"), Some(ProfilerCategory::Storage));
 		assert_eq!(ProfilerCategory::from_span_name("volcano::project"), Some(ProfilerCategory::Query));
 		assert_eq!(ProfilerCategory::from_span_name("vm::executor"), Some(ProfilerCategory::Query));
