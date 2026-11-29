@@ -827,3 +827,35 @@ fn a_census_seeded_after_a_forget_pass_agrees_with_the_one_that_watched_it() {
 
 	assert_eq!(seeded.snapshot(), store.census.snapshot());
 }
+
+#[test]
+fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behind() {
+	let (store, _guard) = store_fixture();
+	let rows: Vec<OperatorWrite> = (0..8).map(|suffix| insert(suffix, "v")).collect();
+	store.apply_batch_with_checkpoints(&rows, &[], &[], Some(next_lsn())).unwrap();
+	flush(&store);
+	assert_eq!(store.state_page(all(), None).unwrap().len(), 8, "control: the read claims the range");
+
+	let flusher: Arc<std::sync::Mutex<Option<std::thread::JoinHandle<()>>>> = Arc::default();
+	let handle = Arc::clone(&flusher);
+	store.attach_write_interlock(Box::new(move |store| {
+		let resident = store.resident.clone();
+		let (done, finished) = std::sync::mpsc::channel();
+		*handle.lock().unwrap() = Some(std::thread::spawn(move || {
+			flush_now(&resident);
+			let _ = done.send(());
+		}));
+		let _ = finished.recv_timeout(std::time::Duration::from_secs(2));
+	}));
+	let removes: Vec<OperatorWrite> = (0..7).map(|suffix| remove(&store, suffix)).collect();
+	store.apply_batch_with_checkpoints(&removes, &[], &[], Some(next_lsn())).unwrap();
+	flusher.lock().unwrap().take().expect("the write must reach the hook").join().unwrap();
+
+	let composition = store.range.tiers().and_then(|tiers| tiers.of(KEYSPACE)).map(|tier| tier.composition());
+	assert_eq!(
+		composition.map(|c| c.deleted),
+		Some(0),
+		"a flushed removal must leave no delete mark: {composition:?}"
+	);
+	assert_eq!(store.state_page(all(), None).unwrap().len(), 1, "the one live row must still be read");
+}

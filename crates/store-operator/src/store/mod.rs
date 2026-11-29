@@ -84,6 +84,8 @@ pub struct StandardOperatorStoreInner {
 	pub(crate) flush: Option<ActorRef<FlushMessage>>,
 	#[cfg(test)]
 	pub(crate) checkpoint_interlock: OnceLock<CheckpointInterlock>,
+	#[cfg(test)]
+	pub(crate) write_interlock: OnceLock<CheckpointInterlock>,
 }
 
 impl Deref for StandardOperatorStore {
@@ -188,6 +190,8 @@ impl StandardOperatorStore {
 			flush,
 			#[cfg(test)]
 			checkpoint_interlock: OnceLock::new(),
+			#[cfg(test)]
+			write_interlock: OnceLock::new(),
 		}))
 	}
 
@@ -205,6 +209,21 @@ impl StandardOperatorStore {
 
 	#[cfg(not(test))]
 	pub(crate) fn checkpoint_interlock(&self) {}
+
+	#[cfg(test)]
+	pub(crate) fn attach_write_interlock(&self, interlock: CheckpointInterlock) {
+		let _ = self.write_interlock.set(interlock);
+	}
+
+	#[cfg(test)]
+	pub(crate) fn write_interlock(&self) {
+		if let Some(interlock) = self.write_interlock.get() {
+			interlock(self);
+		}
+	}
+
+	#[cfg(not(test))]
+	pub(crate) fn write_interlock(&self) {}
 
 	pub fn resident(&self) -> &Resident {
 		&self.resident

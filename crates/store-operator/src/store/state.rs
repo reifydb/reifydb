@@ -75,10 +75,11 @@ impl StandardOperatorStore {
 			let _flushing = self.resident.flush_guard();
 			self.check_checkpoints(checkpoints)?;
 			self.resident.apply_batch_with_checkpoints(writes, checkpoints, checkpoint_deletes, lsn);
+			self.write_interlock();
+			self.invalidate_read_batch(writes);
 		}
 		self.occupancy.record(writes);
 		self.census.record(writes);
-		self.invalidate_read_batch(writes);
 		Ok(())
 	}
 
