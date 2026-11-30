@@ -32,9 +32,6 @@ use crate::vm::{
 	},
 };
 
-#[cfg(test)]
-mod tests;
-
 pub fn run<'a>(
 	services: &Arc<Services>,
 	tx: Transaction<'a>,
@@ -216,3 +213,6 @@ impl Scan for TransactionScan<'_> {
 		Ok(Some(chunk))
 	}
 }
+
+#[cfg(test)]
+mod tests;

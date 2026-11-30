@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(test)]
-mod tests;
 pub mod tiers;
 pub mod typed;
 
@@ -185,3 +183,6 @@ impl RangeSink for OperatorRangeTier {
 		matches!(self, Self::Absent)
 	}
 }
+
+#[cfg(test)]
+mod tests;

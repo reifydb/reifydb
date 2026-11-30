@@ -36,9 +36,6 @@ use crate::{
 
 pub mod lane;
 
-#[cfg(test)]
-mod tests;
-
 pub struct AppendOperator {
 	operator: OperatorId,
 
@@ -245,3 +242,6 @@ impl AppendOperator {
 fn restamped(batch: RecordBatch, row_numbers: ArrayRef) -> Result<RecordBatch, ValueError> {
 	restamp_row_numbers(&batch, &FORWARDED_SYSTEM_COLUMNS, row_numbers)
 }
+
+#[cfg(test)]
+mod tests;

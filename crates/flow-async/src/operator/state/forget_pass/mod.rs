@@ -21,9 +21,6 @@ use reifydb_value::{error::ValueError, reifydb_assertions};
 
 use crate::operator::state::forget_pass_outcome::ForgetPassOutcome;
 
-#[cfg(test)]
-mod tests;
-
 pub trait Forgetter {
 	fn forget(
 		&mut self,
@@ -395,3 +392,6 @@ where
 	forgetter.forget(store, &doomed)?;
 	Ok(doomed.len())
 }
+
+#[cfg(test)]
+mod tests;

@@ -4,8 +4,6 @@
 mod config;
 mod sink;
 mod source;
-#[cfg(test)]
-mod tests;
 mod transform;
 
 use std::{collections::BTreeSet, mem, sync::Arc};
@@ -407,3 +405,6 @@ fn produces(dag: &FlowDag, view: ViewId) -> bool {
 		)
 	})
 }
+
+#[cfg(test)]
+mod tests;

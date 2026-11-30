@@ -5,9 +5,6 @@ pub mod range_evict;
 pub mod resident_evict;
 pub mod resident_flush;
 
-#[cfg(test)]
-mod tests;
-
 use std::sync::Arc;
 
 use reifydb_runtime::{actor::mailbox::ActorRef, sync::mutex::Mutex};
@@ -48,3 +45,6 @@ impl<M: Send> Waker<M> {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;
