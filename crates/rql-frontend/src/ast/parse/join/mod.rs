@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_core::common::JoinType;
+use reifydb_value::error::ValueError;
+
+use crate::{
+	ast::{
+		ast::{AstJoin, AstJoinExpressionPair, AstUsingClause, JoinConnector},
+		parse::{Parser, Precedence},
+	},
+	bump::{BumpBox, BumpFragment},
+	diagnostic::AstError,
+	token::{
+		keyword::Keyword::{Inner, Join, Left, Natural, Using},
+		operator::Operator::{And, As, CloseParen, OpenParen, Or},
+		separator::Separator::Comma,
+	},
+};
+
+impl<'bump> Parser<'bump> {
+	pub(crate) fn parse_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
+		let start = self.current()?.fragment.offset();
+		let token = self.consume_keyword(Join)?;
+		let subquery = self.parse_sub_query()?;
+
+		self.consume_operator(As)?;
+		let alias = self.consume_identifier()?.fragment;
+
+		let using_clause = self.parse_using_clause()?;
+		let with = self.parse_operator_with()?;
+
+		Ok(AstJoin::InnerJoin {
+			token,
+			subquery,
+			using_clause,
+			alias,
+			with,
+			rql: self.source_since(start),
+		})
+	}
+
+	pub(crate) fn parse_natural_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
+		let start = self.current()?.fragment.offset();
+		let token = self.consume_keyword(Natural)?;
+
+		let join_type = if self.current()?.is_keyword(Left) {
+			self.advance()?;
+			Some(JoinType::Left)
+		} else if self.current()?.is_keyword(Inner) {
+			self.advance()?;
+			Some(JoinType::Inner)
+		} else {
+			None
+		};
+
+		self.consume_keyword(Join)?;
+
+		let subquery = self.parse_sub_query()?;
+
+		self.consume_operator(As)?;
+		let alias = self.consume_identifier()?.fragment;
+		let with = self.parse_operator_with()?;
+
+		Ok(AstJoin::NaturalJoin {
+			token,
+			subquery,
+			join_type,
+			alias,
+			with,
+			rql: self.source_since(start),
+		})
+	}
+
+	pub(crate) fn parse_inner_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
+		let start = self.current()?.fragment.offset();
+		let token = self.consume_keyword(Inner)?;
+		self.consume_keyword(Join)?;
+
+		let subquery = self.parse_sub_query()?;
+
+		self.consume_operator(As)?;
+		let alias = self.consume_identifier()?.fragment;
+
+		let using_clause = self.parse_using_clause()?;
+		let with = self.parse_operator_with()?;
+
+		Ok(AstJoin::InnerJoin {
+			token,
+			subquery,
+			using_clause,
+			alias,
+			with,
+			rql: self.source_since(start),
+		})
+	}
+
+	pub(crate) fn parse_left_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
+		let start = self.current()?.fragment.offset();
+		let token = self.consume_keyword(Left)?;
+		self.consume_keyword(Join)?;
+
+		let subquery = self.parse_sub_query()?;
+
+		self.consume_operator(As)?;
+		let alias = self.consume_identifier()?.fragment;
+
+		let using_clause = self.parse_using_clause()?;
+		let with = self.parse_operator_with()?;
+
+		Ok(AstJoin::LeftJoin {
+			token,
+			subquery,
+			using_clause,
+			alias,
+			with,
+			rql: self.source_since(start),
+		})
+	}
+
+	pub(crate) fn parse_using_clause(&mut self) -> Result<AstUsingClause<'bump>, ValueError> {
+		let using_token = self.consume_keyword(Using)?;
+		let mut pairs = Vec::new();
+
+		loop {
+			let open = self.consume_operator(OpenParen)?;
+			let first = self.parse_node(Precedence::None)?;
+
+			if !self.current()?.is_separator(Comma) {
+				return Err(AstError::TokenizeError {
+					message: "expected ','".to_string(),
+				}
+				.into());
+			}
+			self.advance()?;
+			let second = self.parse_node(Precedence::None)?;
+			let close = self.consume_operator(CloseParen)?;
+			let start = open.fragment.offset();
+			let end = close.fragment.source_end();
+			let fragment = BumpFragment::Statement {
+				text: &self.source[start..end],
+				offset: start,
+				source_end: end,
+				line: open.fragment.line(),
+				column: open.fragment.column(),
+			};
+
+			let connector = if !self.is_eof() {
+				if self.current()?.is_operator(And) {
+					self.advance()?;
+					Some(JoinConnector::And)
+				} else if self.current()?.is_operator(Or) {
+					self.advance()?;
+					Some(JoinConnector::Or)
+				} else {
+					None
+				}
+			} else {
+				None
+			};
+
+			let has_more = connector.is_some();
+			pairs.push(AstJoinExpressionPair {
+				first: BumpBox::new_in(first, self.bump()),
+				second: BumpBox::new_in(second, self.bump()),
+				connector,
+				fragment,
+			});
+
+			if !has_more {
+				break;
+			}
+		}
+
+		Ok(AstUsingClause {
+			token: using_token,
+			pairs,
+		})
+	}
+}
+
+#[cfg(test)]
+pub mod tests;

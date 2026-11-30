@@ -1,0 +1,621 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::{Arc, Mutex};
+
+#[cfg(reifydb_assertions)]
+use arrow_array::{ArrayRef, Float64Array, RecordBatch};
+use reifydb_codec::key::encoded::EncodedKey;
+#[cfg(reifydb_assertions)]
+use reifydb_core::common::SourceVersion;
+#[cfg(reifydb_assertions)]
+use reifydb_core::interface::change::Diff;
+use reifydb_core::{
+	commit::tracker::WriteTracker,
+	common::{ChangeVersion, CommitVersion},
+	flow::{
+		dag::FlowDag,
+		operator::{FlowNode, OperatorDef},
+	},
+	interface::{
+		catalog::{
+			flow::{FlowId, OperatorId},
+			id::ViewId,
+		},
+		change::Change,
+		flow::OperatorCapability,
+	},
+	state::timer::TimerKind,
+};
+use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
+use reifydb_test_harness::engine::TestEngine;
+use reifydb_value::{
+	error::{Diagnostic, ValueError},
+	factory::time::at_millis,
+};
+
+#[cfg(reifydb_assertions)]
+use crate::transaction::{LookupContext, LookupVersions, deferred::DeferredTransaction};
+use crate::{
+	engine::{FlowEngineInner, timers::MAX_TIMERS_PER_DISPATCH},
+	operator::{
+		HostOperator, TimedOutput, host::HostContext, metrics::OperatorMetricsRegistry,
+		provider::EmptyOperatorProvider,
+	},
+	timer::{Timer, TimerDue, wheel::TimerWheel},
+	transaction::{
+		FlowTransaction,
+		mock::FlowTxn,
+		source_watermark::SourceWatermarks,
+		substrate::{FlowSubstrate, persist},
+	},
+};
+
+const FLOW: FlowId = FlowId(1);
+const OPERATOR: OperatorId = OperatorId(1);
+const OTHER: OperatorId = OperatorId(2);
+const DUE_MS: i64 = 5_000;
+const FLOW_WATERMARK_MS: i64 = 10_000;
+
+struct TimerProbe {
+	fails: bool,
+}
+
+impl HostOperator for TimerProbe {
+	fn id(&self) -> OperatorId {
+		OPERATOR
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		Ok(change)
+	}
+
+	fn on_timer(&mut self, _host: &mut dyn HostContext, _timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+		if self.fails {
+			return Err(ValueError(Box::new(Diagnostic {
+				code: "TEST_TIMER_HANDLER_FAILED".to_string(),
+				message: "the timer handler failed".to_string(),
+				..Default::default()
+			})));
+		}
+		Ok(None)
+	}
+}
+
+#[cfg(reifydb_assertions)]
+struct NegativeZeroTimer(fn(RecordBatch) -> Diff);
+
+#[cfg(reifydb_assertions)]
+impl HostOperator for NegativeZeroTimer {
+	fn id(&self) -> OperatorId {
+		OPERATOR
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		Ok(change)
+	}
+
+	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+		let column: ArrayRef = Arc::new(Float64Array::from(vec![-0.0f64]));
+		let batch = RecordBatch::try_from_iter([("c", column)]).unwrap();
+		Ok(Some(TimedOutput::new(vec![(self.0)(batch)], timer.due)))
+	}
+}
+
+fn engine_inner(engine: &TestEngine) -> FlowEngineInner {
+	FlowEngineInner::new(
+		engine.catalog(),
+		engine.executor().routines.clone(),
+		RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
+		Arc::new(EmptyOperatorProvider),
+		FlowSubstrate::with_dictionary(
+			engine.inner().dictionary_allocators(),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		),
+		OperatorMetricsRegistry::new(),
+	)
+}
+
+fn dag() -> FlowDag {
+	let mut builder = FlowDag::builder(FLOW);
+	builder.add_node(FlowNode::new(
+		OPERATOR,
+		OperatorDef::SourceView {
+			view: ViewId(1),
+		},
+	));
+	builder.build()
+}
+
+fn due_timer() -> Timer {
+	Timer {
+		due: at_millis(DUE_MS),
+		kind: TimerKind::Seal,
+		key: EncodedKey::new(b"bucket"),
+	}
+}
+
+fn probe(inner: &mut FlowEngineInner, fails: bool) {
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(TimerProbe {
+			fails,
+		}),
+	);
+}
+
+fn burst_timer(index: usize, kind: TimerKind) -> Timer {
+	Timer {
+		due: at_millis(DUE_MS),
+		kind,
+		key: EncodedKey::new(format!("burst{index:08}").as_bytes()),
+	}
+}
+
+fn dispatch_burst(count: usize, kind: TimerKind) {
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	for index in 0..count {
+		TimerWheel::arm(OPERATOR, &mut seed, &burst_timer(index, kind)).unwrap();
+	}
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	inner.timers.rebuild(FLOW, armed);
+	probe(&mut inner, false);
+
+	let mut txn = engine.flow_txn().deferred();
+	let fired = inner
+		.dispatch_due_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+
+	assert_eq!(
+		fired as usize,
+		count.min(MAX_TIMERS_PER_DISPATCH),
+		"every armed timer under the dispatch budget must fire in one dispatch"
+	);
+}
+
+#[test]
+fn a_burst_of_seal_timers_all_fire_in_one_dispatch() {
+	for count in [64usize, 256, 1_024, 4_096, 8_192] {
+		dispatch_burst(count, TimerKind::Seal);
+	}
+}
+
+#[test]
+fn a_burst_of_forget_pass_timers_all_fire_in_one_dispatch() {
+	for count in [64usize, 256, 1_024, 4_096, 8_192] {
+		dispatch_burst(count, TimerKind::ForgetPass);
+	}
+}
+
+type Fired = Arc<Mutex<Vec<(OperatorId, i64, TimerKind, Vec<u8>)>>>;
+
+struct RecordingProbe {
+	id: OperatorId,
+	fired: Fired,
+}
+
+impl HostOperator for RecordingProbe {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		Ok(change)
+	}
+
+	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+		self.fired.lock().unwrap().push((self.id, timer.due.to_millis(), timer.kind, timer.key.to_vec()));
+		Ok(None)
+	}
+}
+
+fn dispatch_recorded(timers: &[(OperatorId, Timer)]) -> Vec<(OperatorId, i64, TimerKind, Vec<u8>)> {
+	let fired: Fired = Arc::default();
+	dispatch_with(timers, |id| {
+		Box::new(RecordingProbe {
+			id,
+			fired: fired.clone(),
+		})
+	});
+	let recorded = fired.lock().unwrap().clone();
+	recorded
+}
+
+fn dispatch_with(timers: &[(OperatorId, Timer)], probe: impl Fn(OperatorId) -> Box<dyn HostOperator>) {
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let mut builder = FlowDag::builder(FLOW);
+	for (id, view) in [(OPERATOR, 1), (OTHER, 2)] {
+		builder.add_node(FlowNode::new(
+			id,
+			OperatorDef::SourceView {
+				view: ViewId(view),
+			},
+		));
+	}
+	let flow = builder.build();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	for id in [OPERATOR, OTHER] {
+		SourceWatermarks::advance(id, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	}
+	for (id, timer) in timers {
+		TimerWheel::arm(*id, &mut seed, timer).unwrap();
+	}
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	inner.timers.rebuild(FLOW, armed);
+
+	for id in [OPERATOR, OTHER] {
+		inner.insert_operator(FLOW, id, probe(id));
+	}
+	let mut txn = engine.flow_txn().deferred();
+	inner.dispatch_due_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+}
+
+type Runs = Arc<Mutex<Vec<(bool, Vec<(OperatorId, i64, TimerKind)>)>>>;
+
+struct BatchingProbe {
+	id: OperatorId,
+	runs: Runs,
+}
+
+impl HostOperator for BatchingProbe {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		Ok(change)
+	}
+
+	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+		self.runs.lock().unwrap().push((false, vec![(self.id, timer.due.to_millis(), timer.kind)]));
+		Ok(None)
+	}
+
+	fn batches_timers(&self) -> bool {
+		true
+	}
+
+	fn on_timers(
+		&mut self,
+		_host: &mut dyn HostContext,
+		timers: Vec<Timer>,
+	) -> Result<Vec<Option<TimedOutput>>, ValueError> {
+		let run = timers.iter().map(|timer| (self.id, timer.due.to_millis(), timer.kind)).collect();
+		self.runs.lock().unwrap().push((true, run));
+		Ok(timers.iter().map(|_| None).collect())
+	}
+}
+
+fn timer_at(millis: i64, kind: TimerKind, key: &str) -> Timer {
+	Timer {
+		due: at_millis(millis),
+		kind,
+		key: EncodedKey::new(key.as_bytes()),
+	}
+}
+
+#[test]
+fn interleaved_operators_keep_their_timer_order_within_a_dispatch() {
+	let fired = dispatch_recorded(&[
+		(OPERATOR, timer_at(5_000, TimerKind::Seal, "a")),
+		(OTHER, timer_at(5_000, TimerKind::Seal, "b")),
+		(OPERATOR, timer_at(6_000, TimerKind::Seal, "c")),
+	]);
+
+	assert_eq!(
+		fired.iter().map(|(id, due, _, key)| (*id, *due, key.clone())).collect::<Vec<_>>(),
+		vec![(OPERATOR, 5_000, b"a".to_vec()), (OTHER, 5_000, b"b".to_vec()), (OPERATOR, 6_000, b"c".to_vec())],
+		"timers must fire in (due, operator) order across operators"
+	);
+}
+
+#[test]
+fn a_forget_pass_timer_between_seals_keeps_its_place_in_the_dispatch() {
+	let fired = dispatch_recorded(&[
+		(OPERATOR, timer_at(5_000, TimerKind::Seal, "a")),
+		(OPERATOR, timer_at(5_500, TimerKind::ForgetPass, "")),
+		(OPERATOR, timer_at(6_000, TimerKind::Seal, "b")),
+	]);
+
+	assert_eq!(
+		fired.iter().map(|(_, due, kind, _)| (*due, *kind)).collect::<Vec<_>>(),
+		vec![(5_000, TimerKind::Seal), (5_500, TimerKind::ForgetPass), (6_000, TimerKind::Seal)],
+		"the forget pass timer must fire between the two seals"
+	);
+}
+
+#[test]
+fn a_batching_operator_gets_each_run_of_its_own_seals_and_nothing_else_in_one_call() {
+	let runs: Runs = Arc::default();
+	dispatch_with(
+		&[
+			(OPERATOR, timer_at(5_000, TimerKind::Seal, "a")),
+			(OPERATOR, timer_at(5_100, TimerKind::Seal, "b")),
+			(OPERATOR, timer_at(5_500, TimerKind::ForgetPass, "")),
+			(OPERATOR, timer_at(6_000, TimerKind::Seal, "c")),
+			(OTHER, timer_at(6_000, TimerKind::Seal, "d")),
+			(OPERATOR, timer_at(7_000, TimerKind::Seal, "e")),
+		],
+		|id| {
+			Box::new(BatchingProbe {
+				id,
+				runs: runs.clone(),
+			})
+		},
+	);
+
+	assert_eq!(
+		runs.lock().unwrap().clone(),
+		vec![
+			(true, vec![(OPERATOR, 5_000, TimerKind::Seal), (OPERATOR, 5_100, TimerKind::Seal)]),
+			(false, vec![(OPERATOR, 5_500, TimerKind::ForgetPass)]),
+			(true, vec![(OPERATOR, 6_000, TimerKind::Seal)]),
+			(true, vec![(OTHER, 6_000, TimerKind::Seal)]),
+			(true, vec![(OPERATOR, 7_000, TimerKind::Seal)]),
+		],
+		"only consecutive seals of one operator may share a batch, and a forget pass must fire alone"
+	);
+}
+
+#[test]
+fn a_dispatch_that_fails_after_taking_a_timer_leaves_it_discoverable() {
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	TimerWheel::arm(OPERATOR, &mut seed, &due_timer()).unwrap();
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	assert_eq!(
+		armed,
+		vec![TimerDue {
+			operator_id: OPERATOR,
+			due: at_millis(DUE_MS),
+		}],
+		"the index must start where registration would rebuild it from the stored wheel"
+	);
+	inner.timers.rebuild(FLOW, armed);
+
+	probe(&mut inner, true);
+	let mut failing = engine.flow_txn().deferred();
+	assert!(
+		inner.dispatch_due_timers(
+			&mut failing,
+			&flow,
+			ChangeVersion::from(CommitVersion(1)),
+			flow.topological_order()
+		)
+		.is_err(),
+		"the probe must fail the dispatch after take_due has staged its removes"
+	);
+	drop(failing);
+
+	assert_eq!(
+		inner.timers.due_before(Vec::new(), FLOW, at_millis(FLOW_WATERMARK_MS)),
+		vec![TimerDue {
+			operator_id: OPERATOR,
+			due: at_millis(DUE_MS),
+		}],
+		"a failed dispatch must leave the index exactly where it found it"
+	);
+
+	probe(&mut inner, false);
+	let mut retry = engine.flow_txn().deferred();
+	let fired = inner
+		.dispatch_due_timers(&mut retry, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+
+	assert_eq!(fired, 1, "the timer the failed dispatch never committed must still be due");
+}
+
+#[test]
+#[cfg(reifydb_assertions)]
+#[should_panic(expected = "is not canonical")]
+fn a_timer_output_holding_negative_zero_panics() {
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	TimerWheel::arm(OPERATOR, &mut seed, &due_timer()).unwrap();
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	inner.timers.rebuild(FLOW, armed);
+	inner.insert_operator(FLOW, OPERATOR, Box::new(NegativeZeroTimer(Diff::insert)));
+
+	let mut txn = engine.flow_txn().deferred();
+	let _ = inner.dispatch_due_timers(
+		&mut txn,
+		&flow,
+		ChangeVersion::from(CommitVersion(1)),
+		flow.topological_order(),
+	);
+}
+
+#[test]
+#[cfg(reifydb_assertions)]
+#[should_panic(expected = "is not canonical")]
+fn a_timer_removal_holding_negative_zero_panics() {
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let flow = dag();
+	inner.register_flow_dag(flow.clone());
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	TimerWheel::arm(OPERATOR, &mut seed, &due_timer()).unwrap();
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let armed: Vec<TimerDue> =
+		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
+	inner.timers.rebuild(FLOW, armed);
+	inner.insert_operator(FLOW, OPERATOR, Box::new(NegativeZeroTimer(Diff::remove)));
+
+	let mut txn = engine.flow_txn().deferred();
+	let _ = inner.dispatch_due_timers(
+		&mut txn,
+		&flow,
+		ChangeVersion::from(CommitVersion(1)),
+		flow.topological_order(),
+	);
+}
+
+#[test]
+fn a_timer_armed_in_one_member_fires_in_its_own_flow() {
+	let engine = TestEngine::new();
+	let mut inner = engine_inner(&engine);
+	let other_flow = FlowId(2);
+	let mut builder = FlowDag::builder(FLOW);
+	builder.add_node(FlowNode::new(
+		OPERATOR,
+		OperatorDef::SourceView {
+			view: ViewId(1),
+		},
+	));
+	let flow = builder.build();
+	inner.register_flow_dag(flow.clone());
+	inner.insert_operator(
+		FLOW,
+		OPERATOR,
+		Box::new(TimerProbe {
+			fails: false,
+		}),
+	);
+	inner.insert_operator(
+		other_flow,
+		OTHER,
+		Box::new(TimerProbe {
+			fails: false,
+		}),
+	);
+
+	let mut seed = engine.flow_txn().deferred();
+	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
+	let seeded = seed.take_pending();
+	let store = engine.inner().operator_state();
+	persist(&store, &seeded);
+
+	let mut txn = engine.flow_txn().deferred();
+	txn.push_armed(TimerDue {
+		operator_id: OTHER,
+		due: at_millis(DUE_MS),
+	});
+	inner.dispatch_due_timers(&mut txn, &flow, ChangeVersion::from(CommitVersion(1)), flow.topological_order())
+		.unwrap();
+
+	let mine = inner.timers.due_before(Vec::new(), FLOW, at_millis(FLOW_WATERMARK_MS));
+	let theirs = inner.timers.due_before(Vec::new(), other_flow, at_millis(FLOW_WATERMARK_MS));
+	assert!(mine.iter().all(|due| due.operator_id != OTHER), "the dispatching flow kept an arm it does not own");
+	assert_eq!(theirs.len(), 1, "the owning flow never learned of its arm");
+	assert_eq!(theirs[0].operator_id, OTHER);
+}
+
+#[cfg(reifydb_assertions)]
+struct NoVersions;
+
+#[cfg(reifydb_assertions)]
+impl LookupVersions for NoVersions {
+	fn view_version(&self, _view: ViewId, _source: SourceVersion) -> Option<CommitVersion> {
+		None
+	}
+
+	fn view_commit_through(&self, _view: ViewId, _commit: CommitVersion) -> Option<CommitVersion> {
+		None
+	}
+}
+
+#[cfg(reifydb_assertions)]
+fn with_lookup_floor(engine: &TestEngine, lookup_floor: u64) -> (FlowEngineInner, DeferredTransaction) {
+	let mut inner = engine_inner(engine);
+	inner.register_flow_dag(FlowDag::builder(FLOW).build());
+	let mut txn = engine.flow_txn().deferred();
+	txn.lookup = Some(LookupContext {
+		versions: Arc::new(NoVersions),
+		floor: CommitVersion(lookup_floor),
+	});
+	(inner, txn)
+}
+
+#[cfg(reifydb_assertions)]
+#[test]
+#[should_panic(expected = "below its lookup lease floor")]
+fn a_tick_below_the_lookup_floor_fails_at_the_engine() {
+	let engine = TestEngine::new();
+	let (mut inner, mut txn) = with_lookup_floor(&engine, 9);
+	inner.process_tick(&mut txn, FLOW, CommitVersion(8)).unwrap();
+}
+
+#[cfg(reifydb_assertions)]
+#[test]
+fn a_tick_exactly_at_the_lookup_floor_passes() {
+	let engine = TestEngine::new();
+	let (mut inner, mut txn) = with_lookup_floor(&engine, 9);
+	inner.process_tick(&mut txn, FLOW, CommitVersion(9)).unwrap();
+}
+
+#[cfg(reifydb_assertions)]
+#[test]
+#[should_panic(expected = "below its lookup lease floor")]
+fn a_change_below_the_lookup_floor_fails_at_the_engine() {
+	let engine = TestEngine::new();
+	let (mut inner, mut txn) = with_lookup_floor(&engine, 9);
+	let change = Change::from_flow(
+		OPERATOR,
+		ChangeVersion::from(CommitVersion(8)),
+		Vec::<Diff>::new(),
+		at_millis(DUE_MS),
+	);
+	inner.process(&mut txn, vec![change], FLOW).unwrap();
+}

@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
+use reifydb_core::{
+	interface::catalog::flow::OperatorId,
+	key::{
+		operator::{
+			keyspace::join::{JoinLeft, JoinRight},
+			state::GroupId,
+			traits::Keyspace,
+		},
+		typed::direction::Asc,
+	},
+};
+use reifydb_value::{
+	util::{cowvec::CowVec, hash::Hash128},
+	value::row_number::RowNumber,
+};
+
+use crate::{
+	persistent::sqlite::{
+		fixture::{encode, get, open, remove_one, scan, set_one, with_conn},
+		typed::table_of,
+	},
+	types::{DropMarker, FlushBatch, StagedWrite},
+};
+
+const OP: OperatorId = OperatorId(1);
+
+fn row(body: &str) -> EncodedPodRow {
+	EncodedPodRow::new(body.as_bytes())
+}
+
+fn suffix(n: u64) -> Asc<RowNumber> {
+	Asc(RowNumber(n))
+}
+
+#[test]
+fn a_flush_writes_every_group_into_the_keyspaces_own_table() {
+	let store = open();
+
+	let mut batch = FlushBatch::default();
+	let seven = encode::<JoinLeft>(&JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1)));
+	let nine = encode::<JoinLeft>(&JoinLeft::join(GroupId::hashed(Hash128(9)), suffix(2)));
+	batch.writes.push((OP, seven, StagedWrite::Set(row("seven"))));
+	batch.writes.push((OP, nine, StagedWrite::Set(row("nine"))));
+	store.flush_batch(&batch);
+
+	let rows = scan::<JoinLeft>(&store, OP);
+	assert_eq!(rows.len(), 2, "every group in the bucket must reach the table, not just the first");
+}
+
+#[test]
+fn a_flushed_tombstone_deletes_the_row_rather_than_storing_a_none() {
+	let store = open();
+	let key = JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1));
+
+	set_one::<JoinLeft>(&store, OP, &key, b"live");
+	remove_one::<JoinLeft>(&store, OP, &key);
+
+	assert!(
+		scan::<JoinLeft>(&store, OP).is_empty(),
+		"a removal must delete the durable row; leaving it behind resurrects state the operator deleted"
+	);
+}
+
+#[test]
+fn a_flushed_row_survives_the_round_trip_through_its_payload() {
+	let store = open();
+	let key = JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1));
+
+	set_one::<JoinLeft>(&store, OP, &key, b"payload");
+
+	let stored = get::<JoinLeft>(&store, OP, &key).expect("the row");
+	let restored = EncodedPodRow::from(EncodedBytes(CowVec::new(stored)));
+	assert_eq!(
+		String::from_utf8(restored.body().to_vec()).expect("utf8"),
+		"payload",
+		"the payload round trip carries the pod header, so reading back the body alone would truncate the row"
+	);
+}
+
+#[test]
+fn a_drop_empties_the_operators_tables_and_a_later_write_reuses_them() {
+	let store = open();
+	let neighbour = OperatorId(2);
+	let key = JoinLeft::join(GroupId::hashed(Hash128(7)), suffix(1));
+	set_one::<JoinLeft>(&store, OP, &key, b"before");
+	set_one::<JoinLeft>(&store, neighbour, &key, b"neighbour");
+	let mut batch = FlushBatch::default();
+	batch.drops.push(DropMarker::OperatorState(OP));
+	store.flush_batch(&batch);
+	assert!(scan::<JoinLeft>(&store, OP).is_empty());
+	assert!(store.occupied_keyspaces(OP).unwrap().is_empty());
+	assert_eq!(get::<JoinLeft>(&store, neighbour, &key).as_deref(), Some(b"neighbour".as_slice()));
+	set_one::<JoinLeft>(&store, OP, &key, b"after");
+	assert_eq!(get::<JoinLeft>(&store, OP, &key).as_deref(), Some(b"after".as_slice()));
+}
+
+fn group(n: u128) -> GroupId {
+	GroupId::hashed(Hash128(n))
+}
+
+#[test]
+fn a_forget_pass_deletes_the_group_from_every_keyspace_and_nothing_else() {
+	let store = open();
+	let neighbour = OperatorId(2);
+	let left = JoinLeft::join(group(7), suffix(1));
+	let right = JoinRight::join(group(7), suffix(1));
+	let other_group = JoinLeft::join(group(9), suffix(1));
+	set_one::<JoinLeft>(&store, OP, &left, b"gone");
+	set_one::<JoinRight>(&store, OP, &right, b"gone");
+	set_one::<JoinLeft>(&store, OP, &other_group, b"keep");
+	set_one::<JoinLeft>(&store, neighbour, &left, b"keep");
+
+	let mut batch = FlushBatch::default();
+	batch.forgotten.push((OP, group(7)));
+	store.flush_batch(&batch);
+
+	assert!(get::<JoinLeft>(&store, OP, &left).is_none());
+	assert!(get::<JoinRight>(&store, OP, &right).is_none());
+	assert!(get::<JoinLeft>(&store, OP, &other_group).is_some(), "another group must stay");
+	assert!(get::<JoinLeft>(&store, neighbour, &left).is_some(), "another operator must stay");
+}
+
+#[test]
+fn a_row_written_in_the_same_flush_as_its_forget_pass_does_not_survive() {
+	let store = open();
+	let key = JoinLeft::join(group(7), suffix(1));
+	let mut batch = FlushBatch::default();
+	batch.writes.push((OP, encode::<JoinLeft>(&key), StagedWrite::Set(row("late"))));
+	batch.forgotten.push((OP, group(7)));
+
+	store.flush_batch(&batch);
+
+	assert!(get::<JoinLeft>(&store, OP, &key).is_none());
+}
+
+#[test]
+fn a_forget_pass_of_a_group_with_no_table_is_harmless() {
+	let store = open();
+	let mut batch = FlushBatch::default();
+	batch.forgotten.push((OP, group(7)));
+
+	store.flush_batch(&batch);
+
+	assert!(scan::<JoinLeft>(&store, OP).is_empty());
+}
+
+#[test]
+fn a_crash_inside_the_flush_rolls_back_the_writes_and_the_forget_pass_together() {
+	let store = open();
+	let doomed = JoinLeft::join(group(7), suffix(1));
+	let written_late = JoinLeft::join(group(9), suffix(1));
+	set_one::<JoinLeft>(&store, OP, &doomed, b"data");
+	with_conn(&store, |conn| {
+		conn.execute_batch(&format!(
+			r#"CREATE TRIGGER crash BEFORE DELETE ON "{}" BEGIN SELECT RAISE(ABORT, 'crash'); END;"#,
+			table_of(JoinLeft::NAME, OP)
+		))
+		.unwrap();
+	});
+	let mut batch = FlushBatch::default();
+	batch.writes.push((OP, encode::<JoinLeft>(&written_late), StagedWrite::Set(row("new"))));
+	batch.forgotten.push((OP, group(7)));
+
+	let crashed = catch_unwind(AssertUnwindSafe(|| store.flush_batch(&batch)));
+
+	assert!(crashed.is_err(), "precondition: the trigger must fail the flush, or this proves nothing");
+	assert!(get::<JoinLeft>(&store, OP, &doomed).is_some(), "the group must be back after the rollback");
+	assert!(
+		get::<JoinLeft>(&store, OP, &written_late).is_none(),
+		"the write must not land without the forget pass"
+	);
+}

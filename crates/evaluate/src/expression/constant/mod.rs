@@ -85,23 +85,4 @@ fn number_value(fragment: &Fragment, name: &str, row_count: usize) -> Result<(Fi
 }
 
 #[cfg(test)]
-mod tests {
-	use reifydb_core::expression::ConstantExpression;
-	use reifydb_value::{fragment::Fragment, value::column_view::ColumnView};
-
-	use super::constant_value;
-
-	#[test]
-	fn a_none_literal_is_a_none_column() {
-		// Otherwise a none literal is an any column and a typed branch beside it can not merge with it.
-		let none = ConstantExpression::None {
-			fragment: Fragment::internal("none"),
-		};
-
-		let column = constant_value(&none, "none", 3).unwrap();
-		let view = ColumnView::try_from(&column).unwrap();
-
-		assert!(view.is_none(), "got {:?}", view.get_type());
-		assert_eq!(view.len(), 3);
-	}
-}
+mod tests;

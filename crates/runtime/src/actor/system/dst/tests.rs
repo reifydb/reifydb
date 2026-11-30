@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use super::*;
+use crate::{
+	pool::{PoolConfig, Pools},
+	sync::mutex::Mutex,
+};
+
+struct CounterActor;
+
+#[derive(Debug)]
+enum CounterMessage {
+	Inc,
+	Dec,
+	Stop,
+}
+
+impl Actor for CounterActor {
+	type State = i64;
+	type Message = CounterMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {
+		0
+	}
+
+	fn handle(&self, state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		match msg {
+			CounterMessage::Inc => *state += 1,
+			CounterMessage::Dec => *state -= 1,
+			CounterMessage::Stop => return Directive::Stop,
+		}
+		Directive::Continue
+	}
+}
+
+struct OrderActor;
+
+#[derive(Debug, Clone)]
+struct OrderMessage(u64);
+
+impl Actor for OrderActor {
+	type State = Vec<u64>;
+	type Message = OrderMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {
+		Vec::new()
+	}
+
+	fn handle(&self, state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		state.push(msg.0);
+		Directive::Continue
+	}
+}
+
+struct PanicActor;
+
+#[derive(Debug)]
+enum PanicMessage {
+	Ok,
+	Boom,
+}
+
+impl Actor for PanicActor {
+	type State = u64;
+	type Message = PanicMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {
+		0
+	}
+
+	fn handle(&self, state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		match msg {
+			PanicMessage::Ok => {
+				*state += 1;
+				Directive::Continue
+			}
+			PanicMessage::Boom => panic!("actor boom"),
+		}
+	}
+}
+
+struct LogActor {
+	log: Arc<Mutex<Vec<String>>>,
+}
+
+impl Actor for LogActor {
+	type State = ();
+	type Message = String;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+	fn handle(&self, _state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		self.log.lock().push(msg);
+		Directive::Continue
+	}
+}
+
+struct ForwardActor {
+	target: ActorRef<String>,
+}
+
+impl Actor for ForwardActor {
+	type State = ();
+	type Message = String;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+	fn handle(&self, _state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		let _ = self.target.send(format!("fwd:{msg}"));
+		Directive::Continue
+	}
+}
+
+fn test_system() -> ActorSystem {
+	let pools = Pools::new(PoolConfig::default());
+	ActorSystem::new(pools, Clock::Mock(MockClock::from_millis(0)))
+}
+
+#[test]
+fn test_basic_step() {
+	let system = test_system();
+	let handle = system.spawn_coordination("counter", CounterActor);
+
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+
+	for _ in 0..3 {
+		match system.step() {
+			StepResult::Processed {
+				actor_id: 0,
+			} => {}
+			other => panic!("unexpected: {other:?}"),
+		}
+	}
+
+	assert!(matches!(system.step(), StepResult::Idle));
+}
+
+#[test]
+fn test_strict_global_fifo() {
+	let system = test_system();
+
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+
+	let a = system.spawn_coordination(
+		"a",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	let b = system.spawn_coordination(
+		"b",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+
+	a.actor_ref.send("msg1".into()).unwrap();
+	a.actor_ref.send("msg2".into()).unwrap();
+	b.actor_ref.send("msg3".into()).unwrap();
+
+	system.run_until_idle();
+
+	assert_eq!(*log.lock(), vec!["msg1", "msg2", "msg3"]);
+}
+
+#[test]
+fn test_timer_advance() {
+	let system = test_system();
+	let handle = system.spawn_coordination("order", OrderActor);
+
+	let ctx = Context::new(handle.actor_ref.clone(), system.clone(), system.cancellation_token());
+	ctx.schedule_once(Duration::from_milliseconds(100).unwrap(), || OrderMessage(42));
+
+	assert!(matches!(system.step(), StepResult::Idle));
+
+	system.advance_time(Duration::from_milliseconds(100).unwrap());
+
+	match system.step() {
+		StepResult::Processed {
+			actor_id: 0,
+		} => {}
+		other => panic!("unexpected: {other:?}"),
+	}
+	assert!(matches!(system.step(), StepResult::Idle));
+}
+
+#[test]
+fn test_timer_deadline_ordering() {
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let handle = system.spawn_coordination(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+
+	let ctx = Context::new(handle.actor_ref.clone(), system.clone(), system.cancellation_token());
+
+	ctx.schedule_once(Duration::from_milliseconds(300).unwrap(), || "t300".into());
+	ctx.schedule_once(Duration::from_milliseconds(100).unwrap(), || "t100".into());
+	ctx.schedule_once(Duration::from_milliseconds(200).unwrap(), || "t200".into());
+
+	system.advance_time(Duration::from_milliseconds(300).unwrap());
+	system.run_until_idle();
+
+	assert_eq!(*log.lock(), vec!["t100", "t200", "t300"]);
+}
+
+#[test]
+fn test_timer_repeat() {
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let handle = system.spawn_coordination(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+
+	let ctx = Context::new(handle.actor_ref.clone(), system.clone(), system.cancellation_token());
+	ctx.schedule_repeat(Duration::from_milliseconds(100).unwrap(), "tick".to_string());
+
+	system.advance_time(Duration::from_milliseconds(350).unwrap());
+	system.run_until_idle();
+
+	assert_eq!(log.lock().len(), 3);
+}
+
+#[test]
+fn test_run_until_idle_with_forwarding() {
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let log_handle = system.spawn_coordination(
+		"log",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	let fwd_handle = system.spawn_coordination(
+		"fwd",
+		ForwardActor {
+			target: log_handle.actor_ref.clone(),
+		},
+	);
+
+	fwd_handle.actor_ref.send("hello".into()).unwrap();
+	system.run_until_idle();
+
+	assert_eq!(*log.lock(), vec!["fwd:hello"]);
+}
+
+#[test]
+fn test_panic_handling() {
+	let system = test_system();
+	let handle = system.spawn_coordination("panic", PanicActor);
+
+	handle.actor_ref.send(PanicMessage::Ok).unwrap();
+	handle.actor_ref.send(PanicMessage::Boom).unwrap();
+
+	assert!(matches!(
+		system.step(),
+		StepResult::Processed {
+			actor_id: 0
+		}
+	));
+
+	match system.step() {
+		StepResult::Panicked {
+			actor_id: 0,
+			..
+		} => {}
+		other => panic!("expected Panicked, got {other:?}"),
+	}
+
+	assert!(handle.actor_ref.send(PanicMessage::Ok).is_err());
+	assert_eq!(system.alive_count(), 0);
+}
+
+#[test]
+fn test_actor_stop() {
+	let system = test_system();
+	let handle = system.spawn_coordination("counter", CounterActor);
+
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+	handle.actor_ref.send(CounterMessage::Stop).unwrap();
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+
+	assert!(matches!(
+		system.step(),
+		StepResult::Processed {
+			actor_id: 0
+		}
+	));
+	assert!(matches!(
+		system.step(),
+		StepResult::Stopped {
+			actor_id: 0
+		}
+	));
+
+	assert!(matches!(system.step(), StepResult::Idle));
+
+	assert!(handle.actor_ref.send(CounterMessage::Inc).is_err());
+	assert_eq!(system.alive_count(), 0);
+}
+
+#[test]
+fn test_multiple_actors_fifo() {
+	let system = test_system();
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+
+	let a = system.spawn_coordination(
+		"a",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	let b = system.spawn_coordination(
+		"b",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+	let c = system.spawn_coordination(
+		"c",
+		LogActor {
+			log: log.clone(),
+		},
+	);
+
+	a.actor_ref.send("a1".into()).unwrap();
+	b.actor_ref.send("b1".into()).unwrap();
+	c.actor_ref.send("c1".into()).unwrap();
+	a.actor_ref.send("a2".into()).unwrap();
+	b.actor_ref.send("b2".into()).unwrap();
+
+	system.run_until_idle();
+
+	assert_eq!(*log.lock(), vec!["a1", "b1", "c1", "a2", "b2"]);
+}
+
+#[test]
+fn test_spawner_tracks_system_liveness() {
+	let system = test_system();
+	let spawner = system.spawner();
+	assert!(spawner.is_alive());
+	assert!(spawner.cancellation_token().is_some());
+
+	drop(system);
+
+	assert!(!spawner.is_alive(), "spawner must observe the system drop");
+	assert!(spawner.cancellation_token().is_none());
+}
+
+#[test]
+fn test_spawner_spawns_onto_the_same_system() {
+	let system = test_system();
+	let spawner = system.spawner();
+
+	let handle = spawner.spawn_coordination("via-spawner", CounterActor);
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+	handle.actor_ref.send(CounterMessage::Inc).unwrap();
+	system.run_until_idle();
+
+	assert_eq!(system.alive_count(), 1);
+}
+
+impl fmt::Debug for StepResult {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			StepResult::Processed {
+				actor_id,
+			} => write!(f, "Processed {{ actor_id: {actor_id} }}"),
+			StepResult::Panicked {
+				actor_id,
+				..
+			} => write!(f, "Panicked {{ actor_id: {actor_id} }}"),
+			StepResult::Stopped {
+				actor_id,
+			} => write!(f, "Stopped {{ actor_id: {actor_id} }}"),
+			StepResult::Idle => write!(f, "Idle"),
+		}
+	}
+}

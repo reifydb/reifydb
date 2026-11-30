@@ -1,0 +1,482 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	value::identity::IdentityKind,
+};
+
+use crate::{
+	ast::{
+		ast::{
+			AstDrop, AstDropDictionary, AstDropHandler, AstDropNamespace, AstDropProcedure, AstDropQueue,
+			AstDropRelationship, AstDropRingBuffer, AstDropSeries, AstDropSink, AstDropSource,
+			AstDropSumType, AstDropTable, AstDropTest, AstDropView, AstDropWindowedViewGroup,
+			AstPolicyTargetType,
+		},
+		identifier::{
+			MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedDictionaryIdentifier,
+			MaybeQualifiedHandlerIdentifier, MaybeQualifiedNamespaceIdentifier,
+			MaybeQualifiedProcedureIdentifier, MaybeQualifiedQueueIdentifier,
+			MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
+			MaybeQualifiedSinkIdentifier, MaybeQualifiedSourceIdentifier, MaybeQualifiedSumTypeIdentifier,
+			MaybeQualifiedTableIdentifier, MaybeQualifiedTestIdentifier, MaybeQualifiedViewIdentifier,
+		},
+		parse::Parser,
+	},
+	bump::BumpFragment,
+	token::{
+		keyword::Keyword,
+		token::{Token, TokenKind},
+	},
+};
+
+impl<'bump> Parser<'bump> {
+	pub(crate) fn parse_drop(&mut self) -> Result<AstDrop<'bump>, ValueError> {
+		let token = self.consume_keyword(Keyword::Drop)?;
+
+		if (self.consume_if(TokenKind::Keyword(Keyword::Table))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::Table);
+			}
+			return self.parse_drop_table(token);
+		}
+		if self.consume_word("windowed")? {
+			self.consume_keyword(Keyword::View)?;
+			self.expect_word("group")?;
+			return self.parse_drop_windowed_view_group(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::View);
+			}
+			return self.parse_drop_view(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Ringbuffer))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::RingBuffer);
+			}
+			return self.parse_drop_ringbuffer(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Queue))?).is_some() {
+			return self.parse_drop_queue(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Namespace))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::Namespace);
+			}
+			return self.parse_drop_namespace(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Dictionary))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::Dictionary);
+			}
+			return self.parse_drop_dictionary(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Enum))?).is_some() {
+			return self.parse_drop_enum(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Subscription))?).is_some() {
+			self.consume_keyword(Keyword::Policy)?;
+			return self.parse_drop_policy(token, AstPolicyTargetType::Subscription);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Series))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::Series);
+			}
+			return self.parse_drop_series(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Authentication))?).is_some() {
+			if self.consume_method_word()? {
+				return self.parse_drop_authentication_method(token);
+			}
+			return self.parse_drop_authentication(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::User))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Attribute))?).is_some() {
+				return self.parse_drop_identity_attribute(token);
+			}
+			return self.parse_drop_identity(token, IdentityKind::User);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Service))?).is_some() {
+			return self.parse_drop_identity(token, IdentityKind::Service);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Role))?).is_some() {
+			return self.parse_drop_role(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Session))?).is_some() {
+			self.consume_keyword(Keyword::Policy)?;
+			return self.parse_drop_policy(token, AstPolicyTargetType::Session);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Feature))?).is_some() {
+			self.consume_keyword(Keyword::Policy)?;
+			return self.parse_drop_policy(token, AstPolicyTargetType::Feature);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Function))?).is_some() {
+			self.consume_keyword(Keyword::Policy)?;
+			return self.parse_drop_policy(token, AstPolicyTargetType::Function);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Procedure))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
+				return self.parse_drop_policy(token, AstPolicyTargetType::Procedure);
+			}
+			return self.parse_drop_procedure(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Source))?).is_some() {
+			return self.parse_drop_source(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Sink))?).is_some() {
+			return self.parse_drop_sink(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Handler))?).is_some() {
+			return self.parse_drop_handler(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Test))?).is_some() {
+			return self.parse_drop_test(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Binding))?).is_some() {
+			return self.parse_drop_binding(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Relationship))?).is_some() {
+			return self.parse_drop_relationship(token);
+		}
+
+		let fragment = self.current()?.fragment.to_owned();
+		Err(ValueError::from(TypeError::Ast {
+			kind: AstErrorKind::UnexpectedToken {
+				expected: "AUTHENTICATION, TABLE, VIEW, RINGBUFFER, NAMESPACE, DICTIONARY, ENUM, SUBSCRIPTION, SERIES, SOURCE, SINK, HANDLER, TEST, or BINDING"
+					.to_string(),
+			},
+			message: format!(
+				"Unexpected token: expected {}, got {}",
+				"AUTHENTICATION, TABLE, VIEW, RINGBUFFER, NAMESPACE, DICTIONARY, ENUM, SUBSCRIPTION, SERIES, SOURCE, SINK, HANDLER, or TEST",
+				fragment.text()
+			),
+			fragment,
+		}))
+	}
+
+	pub(crate) fn parse_if_exists(&mut self) -> Result<bool, ValueError> {
+		if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_keyword(Keyword::Exists)?;
+			Ok(true)
+		} else {
+			Ok(false)
+		}
+	}
+
+	fn parse_cascade(&mut self) -> Result<bool, ValueError> {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Cascade))?).is_some() {
+			Ok(true)
+		} else {
+			let _ = self.consume_if(TokenKind::Keyword(Keyword::Restrict))?;
+			Ok(false)
+		}
+	}
+
+	fn parse_drop_qualified<I>(
+		&mut self,
+		token: Token<'bump>,
+		make_identifier: impl FnOnce(BumpFragment<'bump>, Vec<BumpFragment<'bump>>) -> I,
+		wrap: impl FnOnce(Token<'bump>, bool, I, bool) -> AstDrop<'bump>,
+	) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		let identifier = make_identifier(name, namespace);
+		let cascade = self.parse_cascade()?;
+		Ok(wrap(token, if_exists, identifier, cascade))
+	}
+
+	fn parse_drop_table(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedTableIdentifier::new(name)
+				} else {
+					MaybeQualifiedTableIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, table, cascade| {
+				AstDrop::Table(AstDropTable {
+					token,
+					if_exists,
+					table,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_view(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedViewIdentifier::new(name)
+				} else {
+					MaybeQualifiedViewIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, view, cascade| {
+				AstDrop::View(AstDropView {
+					token,
+					if_exists,
+					view,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_windowed_view_group(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		Ok(AstDrop::WindowedViewGroup(AstDropWindowedViewGroup {
+			token,
+			if_exists,
+			group: MaybeQualifiedDeferredViewIdentifier::new(name).with_namespace(namespace),
+		}))
+	}
+
+	fn parse_drop_ringbuffer(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedRingBufferIdentifier::new(name)
+				} else {
+					MaybeQualifiedRingBufferIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, ringbuffer, cascade| {
+				AstDrop::RingBuffer(AstDropRingBuffer {
+					token,
+					if_exists,
+					ringbuffer,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_queue(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedQueueIdentifier::new(name)
+				} else {
+					MaybeQualifiedQueueIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, queue, cascade| {
+				AstDrop::Queue(AstDropQueue {
+					token,
+					if_exists,
+					queue,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_namespace(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let segments: Vec<_> = self
+			.parse_double_colon_separated_identifiers()?
+			.into_iter()
+			.map(|s| s.into_fragment())
+			.collect();
+		let namespace = MaybeQualifiedNamespaceIdentifier::new(segments);
+		let cascade = self.parse_cascade()?;
+		Ok(AstDrop::Namespace(AstDropNamespace {
+			token,
+			if_exists,
+			namespace,
+			cascade,
+		}))
+	}
+
+	fn parse_drop_dictionary(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedDictionaryIdentifier::new(name)
+				} else {
+					MaybeQualifiedDictionaryIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, dictionary, cascade| {
+				AstDrop::Dictionary(AstDropDictionary {
+					token,
+					if_exists,
+					dictionary,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_enum(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedSumTypeIdentifier::new(name)
+				} else {
+					MaybeQualifiedSumTypeIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, sumtype, cascade| {
+				AstDrop::Enum(AstDropSumType {
+					token,
+					if_exists,
+					sumtype,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_series(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedSeriesIdentifier::new(name)
+				} else {
+					MaybeQualifiedSeriesIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, series, cascade| {
+				AstDrop::Series(AstDropSeries {
+					token,
+					if_exists,
+					series,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_source(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedSourceIdentifier::new(name)
+				} else {
+					MaybeQualifiedSourceIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, source, cascade| {
+				AstDrop::Source(AstDropSource {
+					token,
+					if_exists,
+					source,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_procedure(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		let procedure = if namespace.is_empty() {
+			MaybeQualifiedProcedureIdentifier::new(name)
+		} else {
+			MaybeQualifiedProcedureIdentifier::new(name).with_namespace(namespace)
+		};
+		Ok(AstDrop::Procedure(AstDropProcedure {
+			token,
+			if_exists,
+			procedure,
+		}))
+	}
+
+	fn parse_drop_sink(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		self.parse_drop_qualified(
+			token,
+			|name, ns| {
+				if ns.is_empty() {
+					MaybeQualifiedSinkIdentifier::new(name)
+				} else {
+					MaybeQualifiedSinkIdentifier::new(name).with_namespace(ns)
+				}
+			},
+			|token, if_exists, sink, cascade| {
+				AstDrop::Sink(AstDropSink {
+					token,
+					if_exists,
+					sink,
+					cascade,
+				})
+			},
+		)
+	}
+
+	fn parse_drop_handler(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		let handler = if namespace.is_empty() {
+			MaybeQualifiedHandlerIdentifier::new(name)
+		} else {
+			MaybeQualifiedHandlerIdentifier::new(name).with_namespace(namespace)
+		};
+		Ok(AstDrop::Handler(AstDropHandler {
+			token,
+			if_exists,
+			handler,
+		}))
+	}
+
+	fn parse_drop_test(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		let test = if namespace.is_empty() {
+			MaybeQualifiedTestIdentifier::new(name)
+		} else {
+			MaybeQualifiedTestIdentifier::new(name).with_namespace(namespace)
+		};
+		Ok(AstDrop::Test(AstDropTest {
+			token,
+			if_exists,
+			test,
+		}))
+	}
+
+	fn parse_drop_relationship(&mut self, token: Token<'bump>) -> Result<AstDrop<'bump>, ValueError> {
+		let if_exists = self.parse_if_exists()?;
+		let name_token = self.consume_identifier()?;
+		let name = name_token.fragment;
+
+		self.consume_keyword(Keyword::On)?;
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let table_name = segments.pop().unwrap().into_fragment();
+		let table_namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		let source = MaybeQualifiedTableIdentifier::new(table_name).with_namespace(table_namespace);
+
+		Ok(AstDrop::Relationship(AstDropRelationship {
+			token,
+			if_exists,
+			name,
+			source,
+		}))
+	}
+}
+
+#[cfg(test)]
+pub mod tests;

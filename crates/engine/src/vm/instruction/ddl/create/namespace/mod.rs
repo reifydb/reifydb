@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use arrow_array::RecordBatch;
+use reifydb_catalog::catalog::namespace::NamespaceToCreate;
+use reifydb_core::{
+	interface::catalog::{change::CatalogTrackNamespaceChangeOperations, id::NamespaceId},
+	value::batch::single_row,
+};
+use reifydb_rql::nodes::CreateNamespaceNode;
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_value::{error::ValueError, value::Value};
+
+use crate::vm::services::Services;
+
+pub(crate) fn create_namespace(
+	services: &Services,
+	txn: &mut AdminTransaction,
+	plan: CreateNamespaceNode,
+) -> Result<RecordBatch, ValueError> {
+	let full_name: String = plan.segments.iter().map(|s| s.text()).collect::<Vec<_>>().join("::");
+
+	let mut parent_id = NamespaceId::ROOT;
+	for i in 0..plan.segments.len().saturating_sub(1) {
+		let prefix: String = plan.segments[..=i].iter().map(|s| s.text()).collect::<Vec<_>>().join("::");
+		if let Some(existing) =
+			services.catalog.find_namespace_by_name(&mut Transaction::Admin(txn), &prefix)?
+		{
+			parent_id = existing.id();
+		} else {
+			let result = services.catalog.create_namespace(
+				txn,
+				NamespaceToCreate {
+					namespace_fragment: Some(plan.segments[i].clone()),
+					name: prefix,
+					local_name: plan.segments[i].text().to_string(),
+					parent_id,
+					grpc: None,
+					token: None,
+				},
+			)?;
+			txn.track_namespace_created(result.clone())?;
+			parent_id = result.id();
+		}
+	}
+
+	if let Some(existing) = services.catalog.find_namespace_by_name(&mut Transaction::Admin(txn), &full_name)?
+		&& plan.if_not_exists
+	{
+		return single_row([
+			("id", Value::Uint8(existing.id().0)),
+			("namespace", Value::Utf8(full_name)),
+			("created", Value::Boolean(false)),
+		]);
+	}
+
+	let result = services.catalog.create_namespace(
+		txn,
+		NamespaceToCreate {
+			namespace_fragment: plan.segments.last().cloned(),
+			name: full_name,
+			local_name: plan.segments.last().unwrap().text().to_string(),
+			parent_id,
+			grpc: None,
+			token: None,
+		},
+	)?;
+	txn.track_namespace_created(result.clone())?;
+
+	single_row([
+		("id", Value::Uint8(result.id().0)),
+		("namespace", Value::Utf8(result.name().to_string())),
+		("created", Value::Boolean(true)),
+	])
+}
+
+#[cfg(test)]
+pub mod tests;

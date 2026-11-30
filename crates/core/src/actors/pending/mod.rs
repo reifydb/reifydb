@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{
+	collections::{BTreeMap, btree_map},
+	iter::once,
+	mem::take,
+	ops::{Bound, RangeBounds},
+};
+
+use reifydb_codec::{
+	key::{encode_u8, encoded::EncodedKey},
+	row::bytes::EncodedBytes,
+};
+use reifydb_value::{
+	byte_size::ByteSize,
+	value::{partition::Partition, row_number::RowNumber},
+};
+
+use crate::{delta::RemoveVisibility, interface::catalog::id::QueueId, key::tag::KeyTag};
+
+#[derive(Debug, Clone)]
+pub enum PendingWrite {
+	Set(EncodedBytes),
+	Remove {
+		announce: RemoveVisibility,
+	},
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingQueueItem {
+	pub queue: QueueId,
+	pub partition: Partition,
+	pub key_hash: Option<u64>,
+	pub row_number: RowNumber,
+	pub encoded: EncodedBytes,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct Pending {
+	state: BTreeMap<EncodedKey, PendingWrite>,
+	entries: Vec<(EncodedKey, PendingWrite)>,
+	index: BTreeMap<EncodedKey, usize>,
+	pre: BTreeMap<EncodedKey, Option<ByteSize>>,
+	queue_items: Vec<PendingQueueItem>,
+	below: Vec<Pending>,
+	below_index: BTreeMap<EncodedKey, usize>,
+}
+
+impl Pending {
+	pub fn new() -> Self {
+		Self {
+			state: BTreeMap::new(),
+			entries: Vec::new(),
+			index: BTreeMap::new(),
+			pre: BTreeMap::new(),
+			queue_items: Vec::new(),
+			below: Vec::new(),
+			below_index: BTreeMap::new(),
+		}
+	}
+
+	pub fn push_layer(&mut self) {
+		let mut below = take(&mut self.below);
+		let mut below_index = take(&mut self.below_index);
+		let layer = take(self);
+		let at = below.len();
+		for key in layer.state.keys().chain(layer.index.keys()) {
+			below_index.insert(key.clone(), at);
+		}
+		below.push(layer);
+		self.below = below;
+		self.below_index = below_index;
+	}
+
+	pub fn into_layers(mut self) -> Vec<Pending> {
+		let mut layers = take(&mut self.below);
+		self.below_index.clear();
+		layers.push(self);
+		layers
+	}
+
+	pub fn merged(layers: Vec<Pending>) -> Pending {
+		let mut merged = Pending::new();
+		for layer in layers.into_iter().flat_map(Pending::into_layers) {
+			merged.state.extend(layer.state);
+			merged.put(layer.entries);
+			for (key, pre) in layer.pre {
+				merged.pre.entry(key).or_insert(pre);
+			}
+			merged.queue_items.extend(layer.queue_items);
+		}
+		merged
+	}
+
+	fn layers(&self) -> impl DoubleEndedIterator<Item = &Pending> + '_ {
+		self.below.iter().chain(once(self))
+	}
+
+	pub fn admit_queue_items(&mut self, items: impl IntoIterator<Item = PendingQueueItem>) {
+		self.queue_items.extend(items);
+	}
+
+	pub fn queue_items(&self) -> &[PendingQueueItem] {
+		&self.queue_items
+	}
+
+	pub fn classify(&mut self, key: EncodedKey, pre: Option<ByteSize>) {
+		self.pre.entry(key).or_insert(pre);
+	}
+
+	pub fn pre_at(&self, key: &EncodedKey) -> Option<Option<ByteSize>> {
+		self.pre.get(key).copied()
+	}
+
+	pub fn put(&mut self, writes: Vec<(EncodedKey, PendingWrite)>) {
+		for (key, write) in writes {
+			if is_state_key(&key) {
+				self.state.insert(key, write);
+				continue;
+			}
+			if let Some(&slot) = self.index.get(&key) {
+				self.entries[slot].1 = write;
+				continue;
+			}
+			self.index.insert(key.clone(), self.entries.len());
+			self.entries.push((key, write));
+		}
+	}
+
+	pub fn write_at(&self, key: &EncodedKey) -> Option<&PendingWrite> {
+		self.own_write_at(key).or_else(|| self.below_write_at(key))
+	}
+
+	fn below_write_at(&self, key: &EncodedKey) -> Option<&PendingWrite> {
+		let at = *self.below_index.get(key)?;
+		self.below[at].own_write_at(key)
+	}
+
+	fn below_range<R>(&self, range: &R) -> impl DoubleEndedIterator<Item = (&EncodedKey, &PendingWrite)> + '_
+	where
+		R: RangeBounds<EncodedKey>,
+	{
+		self.below_index
+			.range::<EncodedKey, _>((range.start_bound(), range.end_bound()))
+			.filter_map(|(key, at)| self.below[*at].own_write_at(key).map(|write| (key, write)))
+	}
+
+	fn own_write_at(&self, key: &EncodedKey) -> Option<&PendingWrite> {
+		if is_state_key(key) {
+			self.state.get(key)
+		} else {
+			self.index.get(key).map(|slot| &self.entries[*slot].1)
+		}
+	}
+
+	pub fn insert(&mut self, keys: Vec<EncodedKey>, values: Vec<EncodedBytes>) {
+		assert_eq!(keys.len(), values.len(), "Pending::insert keys/values length mismatch");
+		self.put(keys.into_iter().zip(values).map(|(k, v)| (k, PendingWrite::Set(v))).collect());
+	}
+
+	pub fn remove(&mut self, keys: Vec<EncodedKey>) {
+		self.put(keys
+			.into_iter()
+			.map(|k| {
+				(
+					k,
+					PendingWrite::Remove {
+						announce: RemoveVisibility::Announced,
+					},
+				)
+			})
+			.collect());
+	}
+
+	pub fn remove_silent(&mut self, key: EncodedKey) {
+		self.put(vec![(
+			key,
+			PendingWrite::Remove {
+				announce: RemoveVisibility::Silent,
+			},
+		)]);
+	}
+
+	pub fn remove_unobserved(&mut self, key: EncodedKey) {
+		self.put(vec![(
+			key,
+			PendingWrite::Remove {
+				announce: RemoveVisibility::Unobserved,
+			},
+		)]);
+	}
+
+	pub fn contains_key(&self, key: &EncodedKey) -> bool {
+		self.write_at(key).is_some()
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.layers().all(|layer| layer.state.is_empty() && layer.entries.is_empty())
+	}
+
+	pub fn len(&self) -> usize {
+		self.layers().map(|layer| layer.state.len() + layer.entries.len()).sum()
+	}
+
+	pub fn rows_ordered(&self) -> impl DoubleEndedIterator<Item = (&EncodedKey, &PendingWrite)> + '_ {
+		self.entries.iter().map(|(k, w)| (k, w))
+	}
+
+	pub fn state_sorted(&self) -> impl DoubleEndedIterator<Item = (&EncodedKey, &PendingWrite)> + '_ {
+		self.state.iter()
+	}
+
+	pub fn iter_sorted(&self) -> impl DoubleEndedIterator<Item = (&EncodedKey, &PendingWrite)> + '_ {
+		self.range(..)
+	}
+
+	pub fn range<R>(&self, range: R) -> impl DoubleEndedIterator<Item = (&EncodedKey, &PendingWrite)> + '_
+	where
+		R: RangeBounds<EncodedKey>,
+	{
+		let block_start = [encode_u8(KeyTag::OperatorState as u8)];
+		let block_end = [block_start[0] + 1];
+		let start = range.start_bound().map(EncodedKey::as_slice);
+		let end = range.end_bound().map(EncodedKey::as_slice);
+		let below = self.row_segment(start, end_before(end, &block_start));
+		let above = self.row_segment(start_from(start, &block_end), end);
+		let state = self.state.range::<EncodedKey, _>((range.start_bound(), range.end_bound()));
+		below.into_iter()
+			.flatten()
+			.map(|(k, slot)| (k, &self.entries[*slot].1))
+			.chain(state)
+			.chain(above.into_iter().flatten().map(|(k, slot)| (k, &self.entries[*slot].1)))
+	}
+
+	pub fn collect_range<R>(&self, range: R, out: &mut BTreeMap<EncodedKey, PendingWrite>)
+	where
+		R: RangeBounds<EncodedKey>,
+	{
+		for (key, write) in self.below_range(&range).chain(self.range((range.start_bound(), range.end_bound())))
+		{
+			out.insert(key.clone(), write.clone());
+		}
+	}
+
+	pub fn collect_range_back<R>(&self, range: R, limit: usize, out: &mut BTreeMap<EncodedKey, PendingWrite>)
+	where
+		R: RangeBounds<EncodedKey>,
+	{
+		let mut merged = BTreeMap::new();
+		for (key, write) in self.below_range(&range).rev().take(limit) {
+			merged.insert(key.clone(), write.clone());
+		}
+		for (key, write) in self.range((range.start_bound(), range.end_bound())).rev().take(limit) {
+			merged.insert(key.clone(), write.clone());
+		}
+		out.extend(merged.into_iter().rev().take(limit));
+	}
+
+	fn row_segment(
+		&self,
+		start: Bound<&[u8]>,
+		end: Bound<&[u8]>,
+	) -> Option<btree_map::Range<'_, EncodedKey, usize>> {
+		holds_keys(start, end).then(|| self.index.range::<[u8], _>((start, end)))
+	}
+}
+
+fn is_state_key(key: &[u8]) -> bool {
+	KeyTag::of(key) == Some(KeyTag::OperatorState)
+}
+
+fn end_before<'a>(end: Bound<&'a [u8]>, limit: &'a [u8]) -> Bound<&'a [u8]> {
+	match end {
+		Bound::Included(key) if key < limit => Bound::Included(key),
+		Bound::Excluded(key) if key <= limit => Bound::Excluded(key),
+		_ => Bound::Excluded(limit),
+	}
+}
+
+fn start_from<'a>(start: Bound<&'a [u8]>, limit: &'a [u8]) -> Bound<&'a [u8]> {
+	match start {
+		Bound::Included(key) if key >= limit => Bound::Included(key),
+		Bound::Excluded(key) if key >= limit => Bound::Excluded(key),
+		_ => Bound::Included(limit),
+	}
+}
+
+fn holds_keys(start: Bound<&[u8]>, end: Bound<&[u8]>) -> bool {
+	match (start, end) {
+		(Bound::Included(start), Bound::Included(end)) => start <= end,
+		(Bound::Included(start) | Bound::Excluded(start), Bound::Included(end) | Bound::Excluded(end)) => {
+			start < end
+		}
+		_ => true,
+	}
+}
+
+#[cfg(test)]
+pub mod tests;

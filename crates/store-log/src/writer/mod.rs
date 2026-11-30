@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::path::{Path, PathBuf};
+
+use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, Term, record::Record};
+use reifydb_runtime::{
+	fatal::{
+		fatal, is_armed,
+		report::{FatalKind, FatalReport},
+	},
+	io::fs::{Create, Filesystem, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink},
+	sync::{
+		Arc,
+		mutex::{Mutex, MutexGuard},
+	},
+};
+use reifydb_value::clock::ClockNow;
+
+use crate::{
+	error::StoreLogError,
+	partition::{Partition, log_name},
+	segment::sync_path,
+};
+
+struct State<F: Filesystem, C: ClockNow> {
+	partition: Partition<F, C>,
+	written: Option<LogVersion>,
+	durable: Option<LogVersion>,
+	active: PathBuf,
+	stopped: bool,
+	writes: u64,
+	synced: u64,
+}
+
+struct Inner<F: Filesystem, C: ClockNow> {
+	fs: F,
+	state: Mutex<State<F, C>>,
+}
+
+pub struct Writer<F: Filesystem, C: ClockNow> {
+	inner: Arc<Inner<F, C>>,
+}
+
+impl<F, C> Writer<F, C>
+where
+	F: Filesystem
+		+ Create
+		+ Mkdir
+		+ Open
+		+ OpenMut
+		+ ReadDir
+		+ Rename
+		+ SyncDir
+		+ Unlink
+		+ Clone
+		+ Send
+		+ Sync
+		+ 'static,
+	C: ClockNow + Send + 'static,
+	Partition<F, C>: Send,
+{
+	pub fn detached(fs: F, partition: Partition<F, C>) -> Self {
+		let active = active_of(&partition);
+		let durable = partition.head();
+		Self {
+			inner: Arc::new(Inner {
+				fs,
+				state: Mutex::new(State {
+					partition,
+					written: durable,
+					durable,
+					active,
+					stopped: false,
+					writes: 1,
+					synced: 0,
+				}),
+			}),
+		}
+	}
+
+	pub fn commit(&self, record: &Record) -> Result<LogOffset, StoreLogError> {
+		let mut state = self.inner.state.lock();
+		if state.stopped {
+			return Err(stopped_error(&state));
+		}
+		if let Some(head) = state.partition.head()
+			&& record.version <= head
+		{
+			return Err(StoreLogError::OutOfOrder {
+				dir: state.partition.dir().to_path_buf(),
+				head,
+				found: record.version,
+			});
+		}
+		state.writes += 1;
+		let offset = state.partition.append(record)?;
+		state.written = Some(record.version);
+		state.active = active_of(&state.partition);
+		Ok(offset)
+	}
+
+	pub fn flush(&self) -> Result<(), StoreLogError> {
+		let (path, mark, writes) = {
+			let state = self.inner.state.lock();
+			if state.synced == state.writes && !state.stopped {
+				return Ok(());
+			}
+			(state.active.clone(), state.written, state.writes)
+		};
+		if let Err(error) = sync_path(&self.inner.fs, &path) {
+			terminate(&self.inner, &path, error);
+			return Err(stopped_error(&self.inner.state.lock()));
+		}
+		let mut state = self.inner.state.lock();
+		state.synced = state.synced.max(writes);
+		state.durable = state.durable.max(mark);
+		Ok(())
+	}
+
+	pub fn durable(&self) -> Option<LogVersion> {
+		self.inner.state.lock().durable
+	}
+
+	pub fn written(&self) -> Option<LogVersion> {
+		self.inner.state.lock().written
+	}
+
+	pub fn truncate_from(&self, index: LogIndex) -> Result<(), StoreLogError> {
+		self.cut(|partition| partition.truncate_from(index))
+	}
+
+	pub fn rebase(&self, index: LogIndex, term: Term) -> Result<(), StoreLogError> {
+		self.cut(|partition| partition.rebase(index, term))
+	}
+
+	fn cut(
+		&self,
+		act: impl FnOnce(&mut Partition<F, C>) -> Result<(), StoreLogError>,
+	) -> Result<(), StoreLogError> {
+		let mut state = self.inner.state.lock();
+		if state.stopped {
+			return Err(stopped_error(&state));
+		}
+		state.writes += 1;
+		act(&mut state.partition)?;
+		let head = state.partition.head();
+		state.written = head;
+		state.durable = state.durable.min(head);
+		state.active = active_of(&state.partition);
+		Ok(())
+	}
+
+	pub fn read<R>(&self, act: impl FnOnce(&Partition<F, C>) -> R) -> R {
+		let state = self.inner.state.lock();
+		act(&state.partition)
+	}
+
+	pub fn maintain<R>(&self, act: impl FnOnce(&mut Partition<F, C>) -> R) -> R {
+		let mut state = self.inner.state.lock();
+		act(&mut state.partition)
+	}
+}
+
+fn terminate<F: Filesystem, C: ClockNow>(inner: &Inner<F, C>, path: &Path, error: StoreLogError) {
+	let report = FatalReport::new(FatalKind::Error, format!("{error}"))
+		.component("log writer")
+		.with("segment", path.display().to_string());
+	if is_armed() {
+		fatal(report);
+	}
+	inner.state.lock().stopped = true;
+}
+
+fn active_of<F, C>(partition: &Partition<F, C>) -> PathBuf
+where
+	F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDir + Unlink,
+	C: ClockNow,
+{
+	partition.dir().join(log_name(partition.base()))
+}
+
+fn stopped_error<F: Filesystem, C: ClockNow>(state: &MutexGuard<'_, State<F, C>>) -> StoreLogError {
+	StoreLogError::Io {
+		path: state.active.clone(),
+		message: "the log writer stopped after a failed flush".to_string(),
+	}
+}
+
+#[cfg(test)]
+mod tests;

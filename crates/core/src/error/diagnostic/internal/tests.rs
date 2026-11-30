@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::thread::sleep;
+
+use reifydb_value::value::duration::Duration;
+
+use super::*;
+use crate::error::ValueError;
+
+#[derive(Debug)]
+#[allow(dead_code)]
+struct TestStruct {
+	value: i32,
+	name: String,
+}
+
+#[test]
+fn test_internal_error_literal_string() {
+	let diagnostic = internal!("simple error message");
+
+	assert_eq!(diagnostic.code, "INTERNAL_ERROR");
+	assert!(diagnostic.message.contains("simple error message"));
+	assert!(diagnostic.help.is_some());
+	assert!(diagnostic.help.as_ref().unwrap().contains("bug report"));
+	assert!(!diagnostic.notes.is_empty());
+}
+
+#[test]
+fn test_internal_error_with_format() {
+	let value = 42;
+	let name = "test";
+	let diagnostic = internal!("Error with value: {} and name: {}", value, name);
+
+	assert_eq!(diagnostic.code, "INTERNAL_ERROR");
+	assert!(diagnostic.message.contains("Error with value: 42 and name: test"));
+	assert!(diagnostic.label.is_some());
+	assert!(diagnostic.label.as_ref().unwrap().contains("Internal invariant violated"));
+}
+
+#[test]
+fn test_internal_error_inline_variable_syntax() {
+	let test_struct = TestStruct {
+		value: 42,
+		name: "test".to_string(),
+	};
+
+	let diagnostic = internal!("Test struct: {:?}", test_struct);
+
+	assert_eq!(diagnostic.code, "INTERNAL_ERROR");
+	assert!(diagnostic.message.contains("TestStruct"));
+	assert!(diagnostic.message.contains("value: 42"));
+	assert!(diagnostic.message.contains("name: \"test\""));
+}
+
+#[test]
+fn test_internal_err_literal_string() {
+	let result: Result<(), ValueError> = internal_err!("test error");
+
+	assert!(result.is_err());
+	let error = result.unwrap_err();
+	assert_eq!(error.0.code, "INTERNAL_ERROR");
+	assert!(error.0.message.contains("test error"));
+}
+
+#[test]
+fn test_internal_err_with_format() {
+	let code = "ERR_123";
+	let line = 456;
+	let result: Result<(), ValueError> = internal_err!("Error code: {} at line {}", code, line);
+
+	assert!(result.is_err());
+	let error = result.unwrap_err();
+	assert_eq!(error.0.code, "INTERNAL_ERROR");
+	assert!(error.0.message.contains("Error code: ERR_123 at line 456"));
+}
+
+#[test]
+fn test_internal_function() {
+	let diagnostic = internal("basic internal error");
+
+	assert_eq!(diagnostic.code, "INTERNAL_ERROR");
+	assert!(diagnostic.message.contains("basic internal error"));
+	assert!(diagnostic.label.is_some());
+	assert!(diagnostic.label.as_ref().unwrap().contains("unknown:0:0"));
+}
+
+#[test]
+fn test_internal_with_context_function() {
+	let diagnostic = internal_with_context("context error", "test.rs", 100, 20, "test_function", "test::module");
+
+	assert_eq!(diagnostic.code, "INTERNAL_ERROR");
+	assert!(diagnostic.message.contains("context error"));
+	assert!(diagnostic.label.is_some());
+	assert!(diagnostic.label.as_ref().unwrap().contains("test.rs:100:20"));
+	assert!(diagnostic.notes.iter().any(|n| n.contains("test_function")));
+	assert!(diagnostic.help.is_some());
+	let help = diagnostic.help.as_ref().unwrap();
+	assert!(help.contains("test.rs:100:20"));
+	assert!(help.contains("test::module"));
+}
+
+#[test]
+fn test_return_internal_error_in_function() {
+	fn test_function_literal() -> Result<(), ValueError> {
+		return_internal_error!("function error");
+	}
+
+	let result = test_function_literal();
+	assert!(result.is_err());
+	let error = result.unwrap_err();
+	assert_eq!(error.0.code, "INTERNAL_ERROR");
+	assert!(error.0.message.contains("function error"));
+}
+
+#[test]
+fn test_return_internal_error_with_format() {
+	fn test_function_format(val: u32) -> Result<(), ValueError> {
+		return_internal_error!("Invalid value: {:#04x}", val);
+	}
+
+	let result = test_function_format(255);
+	assert!(result.is_err());
+	let error = result.unwrap_err();
+	assert_eq!(error.0.code, "INTERNAL_ERROR");
+	assert!(error.0.message.contains("Invalid value: 0xff"));
+}
+
+#[test]
+fn test_error_id_generation() {
+	let diagnostic1 = internal_with_context("error 1", "file1.rs", 10, 5, "func1", "mod1");
+
+	sleep(Duration::from_milliseconds(2).unwrap().to_std());
+
+	let diagnostic2 = internal_with_context("error 2", "file2.rs", 20, 10, "func2", "mod2");
+
+	let id1 = diagnostic1.message.split('[').nth(1).unwrap().split(']').next().unwrap();
+	let id2 = diagnostic2.message.split('[').nth(1).unwrap().split(']').next().unwrap();
+
+	assert_ne!(id1, id2);
+	assert!(id1.starts_with("ERR-"));
+	assert!(id2.starts_with("ERR-"));
+}

@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_core::interface::catalog::queue::Queue;
+use reifydb_flow::writer::queue::QueueWriter;
+use reifydb_transaction::{
+	change::{QueueRowInsertion, RowChange},
+	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction},
+};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+};
+
+use crate::transaction::operation::{storage::DmlTransaction, table::TableDml};
+
+#[derive(Debug, Clone)]
+pub struct QueueInsertRow {
+	pub row_number: RowNumber,
+	pub partition: Partition,
+	pub key_hash: Option<u64>,
+	pub not_before: Option<DateTime>,
+	pub encoded: EncodedBytes,
+}
+
+pub trait QueueOperations {
+	fn insert_queue(&mut self, queue: &Queue, rows: &[QueueInsertRow]) -> Result<(), ValueError>;
+}
+
+fn row_changes(queue: &Queue, rows: &[QueueInsertRow]) -> Vec<RowChange> {
+	rows.iter()
+		.map(|row| {
+			RowChange::QueueInsert(QueueRowInsertion {
+				queue_id: queue.id,
+				partition: row.partition,
+				key_hash: row.key_hash,
+				row_number: row.row_number,
+				not_before: row.not_before,
+				encoded: row.encoded.clone(),
+			})
+		})
+		.collect()
+}
+
+fn insert_rows<T: TableDml>(txn: &mut T, queue: &Queue, rows: &[QueueInsertRow]) -> Result<(), ValueError> {
+	if rows.is_empty() {
+		return Ok(());
+	}
+
+	QueueWriter::new(&mut DmlTransaction::over(txn.transaction()), queue.id.into())
+		.insert(rows.iter().map(|row| (row.row_number, row.encoded.clone())))?;
+
+	txn.track_row_change(&row_changes(queue, rows));
+
+	Ok(())
+}
+
+impl QueueOperations for CommandTransaction {
+	fn insert_queue(&mut self, queue: &Queue, rows: &[QueueInsertRow]) -> Result<(), ValueError> {
+		insert_rows(self, queue, rows)
+	}
+}
+
+impl QueueOperations for AdminTransaction {
+	fn insert_queue(&mut self, queue: &Queue, rows: &[QueueInsertRow]) -> Result<(), ValueError> {
+		insert_rows(self, queue, rows)
+	}
+}
+
+impl QueueOperations for Transaction<'_> {
+	fn insert_queue(&mut self, queue: &Queue, rows: &[QueueInsertRow]) -> Result<(), ValueError> {
+		match self {
+			Transaction::Command(txn) => txn.insert_queue(queue, rows),
+			Transaction::Admin(txn) => txn.insert_queue(queue, rows),
+			Transaction::Test(t) => t.inner.insert_queue(queue, rows),
+			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests;

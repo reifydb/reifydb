@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use smallvec::SmallVec;
+
+use crate::key::typed::{
+	BoundedKey, DenseKey,
+	direction::{Asc, Desc, Direction, KeyScalar},
+};
+
+pub type KeyValues = SmallVec<[KeyValue; 4]>;
+
+pub trait KeyLayout: BoundedKey + DenseKey {
+	const COLUMNS: &'static [KeyColumn];
+
+	fn key_values(&self) -> KeyValues;
+
+	fn from_key_values(values: &[KeyValue]) -> Option<Self>
+	where
+		Self: Sized;
+
+	fn high() -> Self
+	where
+		Self: Sized;
+}
+
+impl KeyLayout for () {
+	const COLUMNS: &'static [KeyColumn] = &[];
+
+	fn key_values(&self) -> KeyValues {
+		KeyValues::new()
+	}
+
+	fn from_key_values(values: &[KeyValue]) -> Option<Self> {
+		values.is_empty().then_some(())
+	}
+
+	fn high() -> Self {}
+}
+
+impl<T: KeyScalar> KeyLayout for Asc<T> {
+	const COLUMNS: &'static [KeyColumn] = &[KeyColumn {
+		name: "value",
+		ty: T::COLUMN_TYPE,
+		direction: Direction::Asc,
+	}];
+
+	fn key_values(&self) -> KeyValues {
+		KeyValues::from_slice(&[self.0.to_key_value()])
+	}
+
+	fn from_key_values(values: &[KeyValue]) -> Option<Self> {
+		match values {
+			[value] => T::from_key_value(*value).map(Asc),
+			_ => None,
+		}
+	}
+
+	fn high() -> Self {
+		Asc(T::MAX)
+	}
+}
+
+impl<T: KeyScalar> KeyLayout for Desc<T> {
+	const COLUMNS: &'static [KeyColumn] = &[KeyColumn {
+		name: "value",
+		ty: T::COLUMN_TYPE,
+		direction: Direction::Desc,
+	}];
+
+	fn key_values(&self) -> KeyValues {
+		KeyValues::from_slice(&[self.0.to_key_value()])
+	}
+
+	fn from_key_values(values: &[KeyValue]) -> Option<Self> {
+		match values {
+			[value] => T::from_key_value(*value).map(Desc),
+			_ => None,
+		}
+	}
+
+	fn high() -> Self {
+		Desc(T::MIN)
+	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct KeyColumn {
+	pub name: &'static str,
+	pub ty: KeyColumnType,
+	pub direction: Direction,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KeyColumnType {
+	U8,
+	U64,
+	Blob16,
+	Blob24,
+}
+
+impl KeyColumnType {
+	pub const fn width(self) -> usize {
+		match self {
+			Self::U8 => 1,
+			Self::U64 => 8,
+			Self::Blob16 => 16,
+			Self::Blob24 => 24,
+		}
+	}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KeyValue {
+	U8(u8),
+	U64(u64),
+	Blob16([u8; 16]),
+	Blob24([u8; 24]),
+}
+
+impl KeyValue {
+	pub fn column_type(&self) -> KeyColumnType {
+		match self {
+			Self::U8(_) => KeyColumnType::U8,
+			Self::U64(_) => KeyColumnType::U64,
+			Self::Blob16(_) => KeyColumnType::Blob16,
+			Self::Blob24(_) => KeyColumnType::Blob24,
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests;

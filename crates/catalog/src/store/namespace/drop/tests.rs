@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_core::interface::catalog::id::NamespaceId;
+use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
+
+use crate::{
+	CatalogStore,
+	store::{dictionary::create::DictionaryToCreate, namespace::create::NamespaceToCreate},
+	test_utils::{create_flow, create_namespace, create_sumtype, create_table, create_view},
+};
+
+#[test]
+fn test_drop_namespace() {
+	let mut txn = create_test_admin_transaction();
+
+	let created = CatalogStore::create_namespace(
+		&mut txn,
+		NamespaceToCreate {
+			namespace_fragment: Some(Fragment::internal("test_ns")),
+			name: "test_ns".to_string(),
+			local_name: "test_ns".to_string(),
+			parent_id: NamespaceId::ROOT,
+			grpc: None,
+			token: None,
+		},
+	)
+	.unwrap();
+
+	let found = CatalogStore::find_namespace_by_name(&mut Transaction::Admin(&mut txn), "test_ns").unwrap();
+	assert!(found.is_some());
+
+	CatalogStore::drop_namespace(&mut txn, created.id()).unwrap();
+
+	let found = CatalogStore::find_namespace_by_name(&mut Transaction::Admin(&mut txn), "test_ns").unwrap();
+	assert!(found.is_none());
+}
+
+#[test]
+fn test_drop_nonexistent_namespace() {
+	let mut txn = create_test_admin_transaction();
+
+	let non_existent = NamespaceId(999999);
+	let result = CatalogStore::drop_namespace(&mut txn, non_existent);
+	assert!(result.is_ok());
+}
+
+#[test]
+fn test_drop_namespace_cascades_to_children() {
+	let mut txn = create_test_admin_transaction();
+
+	let ns = create_namespace(&mut txn, "cascade_ns");
+
+	create_table(&mut txn, "cascade_ns", "child_table", &[]);
+	create_view(&mut txn, "cascade_ns", "child_view", &[]);
+	create_flow(&mut txn, "cascade_ns", "child_flow");
+	create_sumtype(&mut txn, "cascade_ns", "child_sumtype", vec![]);
+	let dict = CatalogStore::create_dictionary(
+		&mut txn,
+		DictionaryToCreate {
+			namespace: ns.id(),
+			name: Fragment::internal("child_dict"),
+			value_type: ValueType::Utf8,
+			id_type: ValueType::Uint2,
+		},
+	)
+	.unwrap();
+
+	assert!(CatalogStore::find_table_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_table")
+		.unwrap()
+		.is_some());
+	assert!(CatalogStore::find_view_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_view")
+		.unwrap()
+		.is_some());
+	assert!(CatalogStore::find_flow_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_flow")
+		.unwrap()
+		.is_some());
+	assert!(CatalogStore::find_sumtype_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_sumtype")
+		.unwrap()
+		.is_some());
+	assert!(CatalogStore::find_dictionary(&mut Transaction::Admin(&mut txn), dict.id).unwrap().is_some());
+
+	CatalogStore::drop_namespace(&mut txn, ns.id()).unwrap();
+
+	assert!(CatalogStore::find_namespace_by_name(&mut Transaction::Admin(&mut txn), "cascade_ns")
+		.unwrap()
+		.is_none());
+
+	assert!(CatalogStore::find_table_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_table")
+		.unwrap()
+		.is_none());
+	assert!(CatalogStore::find_view_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_view")
+		.unwrap()
+		.is_none());
+	assert!(CatalogStore::find_flow_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_flow")
+		.unwrap()
+		.is_none());
+	assert!(CatalogStore::find_sumtype_by_name(&mut Transaction::Admin(&mut txn), ns.id(), "child_sumtype")
+		.unwrap()
+		.is_none());
+	assert!(CatalogStore::find_dictionary(&mut Transaction::Admin(&mut txn), dict.id).unwrap().is_none());
+}

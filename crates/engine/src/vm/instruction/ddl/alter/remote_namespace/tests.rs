@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_value::{
+	params::Params,
+	value::{Value, column_view::ColumnView, frame::frame::Frame},
+};
+
+use crate::vm::{Admin, executor::Executor};
+
+#[test]
+fn test_alter_remote_namespace() {
+	let instance = Executor::testing();
+	let mut txn = create_test_admin_transaction();
+
+	let r = instance.admin(
+		&mut txn,
+		Admin {
+			rql: "CREATE REMOTE NAMESPACE remote_ns WITH { grpc: 'localhost:50051' }",
+			params: Params::default(),
+		},
+	);
+	if let Some(e) = r.error {
+		panic!("{e:?}");
+	}
+
+	let r = instance.admin(
+		&mut txn,
+		Admin {
+			rql: "ALTER REMOTE NAMESPACE remote_ns WITH { grpc: 'newhost:50051' }",
+			params: Params::default(),
+		},
+	);
+	if let Some(e) = r.error {
+		panic!("{e:?}");
+	}
+	let frame = &r[0];
+
+	assert_eq!(value_at(frame, 0), Value::Utf8("remote_ns".to_string()));
+	assert_eq!(value_at(frame, 1), Value::Boolean(true));
+}
+
+fn value_at(frame: &Frame, column: usize) -> Value {
+	ColumnView::try_from((frame.batch.column(column), frame.batch.schema_ref().field(column))).unwrap().get_value(0)
+}

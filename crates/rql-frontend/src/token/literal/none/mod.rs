@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use crate::token::{
+	cursor::Cursor,
+	identifier::is_identifier_char,
+	token::{Literal::None, Token, TokenKind},
+};
+
+pub fn scan_none<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
+	let start_pos = cursor.pos();
+	let start_line = cursor.line();
+	let start_column = cursor.column();
+
+	if cursor.peek_str(4).eq_ignore_ascii_case("none") {
+		let next = cursor.peek_ahead(4);
+		if next.is_none_or(|c| !is_identifier_char(c)) {
+			cursor.consume_str_ignore_case("none");
+			return Some(Token {
+				kind: TokenKind::Literal(None),
+				fragment: cursor.make_fragment(start_pos, start_line, start_column),
+			});
+		}
+	}
+
+	Option::None
+}
+
+#[cfg(test)]
+pub mod tests;

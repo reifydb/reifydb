@@ -1,0 +1,493 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{mem::take, vec};
+
+use reifydb_value::util::cowvec::CowVec;
+
+use super::*;
+
+fn make_key(s: &str) -> EncodedKey {
+	EncodedKey::new(s.as_bytes())
+}
+
+fn make_value(s: &str) -> EncodedBytes {
+	EncodedBytes(CowVec::new(s.as_bytes().to_vec()))
+}
+
+fn set_value<'a>(pending: &'a Pending, key: &EncodedKey) -> Option<&'a EncodedBytes> {
+	match pending.write_at(key) {
+		Some(PendingWrite::Set(value)) => Some(value),
+		_ => None,
+	}
+}
+
+fn removed(pending: &Pending, key: &EncodedKey) -> bool {
+	matches!(pending.write_at(key), Some(PendingWrite::Remove { .. }))
+}
+
+fn back_page(pending: &Pending, limit: usize) -> Vec<(EncodedKey, PendingWrite)> {
+	let mut out = BTreeMap::new();
+	pending.collect_range_back(.., limit, &mut out);
+	out.into_iter().collect()
+}
+
+#[test]
+fn a_back_page_returns_the_greatest_keys_of_the_range() {
+	let mut pending = Pending::new();
+	for n in 1..=5 {
+		pending.insert(vec![make_key(&format!("k{n:02}"))], vec![make_value("v")]);
+	}
+
+	let keys: Vec<EncodedKey> = back_page(&pending, 2).into_iter().map(|(key, _)| key).collect();
+
+	assert_eq!(keys, vec![make_key("k04"), make_key("k05")]);
+}
+
+#[test]
+fn a_back_page_wider_than_the_range_returns_every_key() {
+	let mut pending = Pending::new();
+	for n in 1..=3 {
+		pending.insert(vec![make_key(&format!("k{n:02}"))], vec![make_value("v")]);
+	}
+
+	let keys: Vec<EncodedKey> = back_page(&pending, 99).into_iter().map(|(key, _)| key).collect();
+
+	assert_eq!(keys, vec![make_key("k01"), make_key("k02"), make_key("k03")]);
+}
+
+#[test]
+fn test_insert_single_write() {
+	let mut pending = Pending::new();
+	let key = make_key("key1");
+	let value = make_value("value1");
+
+	pending.insert(vec![key.clone()], vec![value.clone()]);
+
+	assert_eq!(set_value(&pending, &key), Some(&value));
+	assert!(!removed(&pending, &key));
+	assert!(pending.contains_key(&key));
+}
+
+#[test]
+fn test_insert_multiple_writes() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("key1")], vec![make_value("value1")]);
+	pending.insert(vec![make_key("key2")], vec![make_value("value2")]);
+	pending.insert(vec![make_key("key3")], vec![make_value("value3")]);
+
+	assert_eq!(set_value(&pending, &make_key("key1")), Some(&make_value("value1")));
+	assert_eq!(set_value(&pending, &make_key("key2")), Some(&make_value("value2")));
+	assert_eq!(set_value(&pending, &make_key("key3")), Some(&make_value("value3")));
+}
+
+#[test]
+fn test_insert_overwrites_existing_key() {
+	let mut pending = Pending::new();
+	let key = make_key("key1");
+
+	pending.insert(vec![key.clone()], vec![make_value("value1")]);
+	pending.insert(vec![key.clone()], vec![make_value("value2")]);
+
+	assert_eq!(set_value(&pending, &key), Some(&make_value("value2")));
+}
+
+#[test]
+fn test_remove_operation() {
+	let mut pending = Pending::new();
+	let key = make_key("key1");
+
+	pending.remove(vec![key.clone()]);
+
+	assert!(removed(&pending, &key));
+	assert!(pending.contains_key(&key));
+	assert_eq!(set_value(&pending, &key), None);
+}
+
+#[test]
+fn test_write_then_remove() {
+	let mut pending = Pending::new();
+	let key = make_key("key1");
+
+	pending.insert(vec![key.clone()], vec![make_value("value1")]);
+	assert_eq!(set_value(&pending, &key), Some(&make_value("value1")));
+
+	pending.remove(vec![key.clone()]);
+	assert!(removed(&pending, &key));
+	assert_eq!(set_value(&pending, &key), None);
+}
+
+#[test]
+fn test_remove_then_write() {
+	let mut pending = Pending::new();
+	let key = make_key("key1");
+
+	pending.remove(vec![key.clone()]);
+	assert!(removed(&pending, &key));
+
+	pending.insert(vec![key.clone()], vec![make_value("value1")]);
+	assert!(!removed(&pending, &key));
+	assert_eq!(set_value(&pending, &key), Some(&make_value("value1")));
+}
+
+#[test]
+fn test_iter_sorted_order() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("zebra")], vec![make_value("z")]);
+	pending.insert(vec![make_key("apple")], vec![make_value("a")]);
+	pending.insert(vec![make_key("mango")], vec![make_value("m")]);
+
+	let keys: Vec<_> = pending.iter_sorted().map(|(k, _)| k.clone()).collect();
+
+	assert_eq!(keys, vec![make_key("apple"), make_key("mango"), make_key("zebra")]);
+}
+
+#[test]
+fn test_range_query() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("a")], vec![make_value("1")]);
+	pending.insert(vec![make_key("b")], vec![make_value("2")]);
+	pending.insert(vec![make_key("c")], vec![make_value("3")]);
+	pending.insert(vec![make_key("d")], vec![make_value("4")]);
+
+	let range_keys: Vec<_> = pending.range(make_key("b")..make_key("d")).map(|(k, _)| k.clone()).collect();
+
+	assert_eq!(range_keys, vec![make_key("b"), make_key("c")]);
+}
+
+#[test]
+fn test_range_query_inclusive() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("a")], vec![make_value("1")]);
+	pending.insert(vec![make_key("b")], vec![make_value("2")]);
+	pending.insert(vec![make_key("c")], vec![make_value("3")]);
+
+	let range_keys: Vec<_> = pending.range(make_key("a")..=make_key("c")).map(|(k, _)| k.clone()).collect();
+
+	assert_eq!(range_keys, vec![make_key("a"), make_key("b"), make_key("c")]);
+}
+
+#[test]
+fn test_range_query_empty() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("a")], vec![make_value("1")]);
+	pending.insert(vec![make_key("z")], vec![make_value("2")]);
+
+	let range_keys: Vec<_> = pending.range(make_key("m")..make_key("n")).map(|(k, _)| k.clone()).collect();
+
+	assert!(range_keys.is_empty());
+}
+
+#[test]
+fn test_contains_key() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("key1")], vec![make_value("value1")]);
+	pending.remove(vec![make_key("key2")]);
+
+	assert!(pending.contains_key(&make_key("key1")));
+	assert!(pending.contains_key(&make_key("key2")));
+	assert!(!pending.contains_key(&make_key("key3")));
+}
+
+#[test]
+fn test_mixed_writes_and_removes() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("write1")], vec![make_value("v1")]);
+	pending.remove(vec![make_key("remove1")]);
+	pending.insert(vec![make_key("write2")], vec![make_value("v2")]);
+	pending.remove(vec![make_key("remove2")]);
+
+	assert_eq!(set_value(&pending, &make_key("write1")), Some(&make_value("v1")));
+	assert_eq!(set_value(&pending, &make_key("write2")), Some(&make_value("v2")));
+	assert!(removed(&pending, &make_key("remove1")));
+	assert!(removed(&pending, &make_key("remove2")));
+	assert_eq!(set_value(&pending, &make_key("remove1")), None);
+	assert_eq!(set_value(&pending, &make_key("remove2")), None);
+}
+
+#[test]
+fn test_is_empty() {
+	let mut pending = Pending::new();
+	assert!(pending.is_empty());
+
+	pending.insert(vec![make_key("key1")], vec![make_value("value1")]);
+	assert!(!pending.is_empty());
+
+	let mut tombstones = Pending::new();
+	tombstones.remove(vec![make_key("key1")]);
+	assert!(!tombstones.is_empty());
+}
+
+#[test]
+fn test_queue_items_survive_taking_the_pending_and_keep_their_order() {
+	let item = |row: u64| PendingQueueItem {
+		queue: QueueId(1),
+		partition: Partition(0),
+		key_hash: None,
+		row_number: RowNumber(row),
+		encoded: make_value("item"),
+	};
+	let mut pending = Pending::new();
+	pending.admit_queue_items([item(1), item(2)]);
+	pending.admit_queue_items([item(3)]);
+	let taken = take(&mut pending);
+	let rows: Vec<u64> = taken.queue_items().iter().map(|item| item.row_number.0).collect();
+	assert_eq!(rows, vec![1, 2, 3]);
+	assert!(pending.queue_items().is_empty());
+}
+
+#[test]
+fn test_iter_sorted_includes_removes() {
+	let mut pending = Pending::new();
+
+	pending.insert(vec![make_key("b")], vec![make_value("2")]);
+	pending.remove(vec![make_key("a")]);
+	pending.insert(vec![make_key("c")], vec![make_value("3")]);
+
+	let items: Vec<_> = pending.iter_sorted().collect();
+	assert_eq!(items.len(), 3);
+
+	assert_eq!(items[0].0, &make_key("a"));
+	assert!(matches!(items[0].1, PendingWrite::Remove { .. }));
+
+	assert_eq!(items[1].0, &make_key("b"));
+	assert!(matches!(items[1].1, PendingWrite::Set(_)));
+
+	assert_eq!(items[2].0, &make_key("c"));
+	assert!(matches!(items[2].1, PendingWrite::Set(_)));
+}
+
+fn range_of(pending: &Pending) -> Vec<(EncodedKey, Option<EncodedBytes>)> {
+	let mut out = BTreeMap::new();
+	pending.collect_range(.., &mut out);
+	out.into_iter()
+		.map(|(key, write)| match write {
+			PendingWrite::Set(value) => (key, Some(value)),
+			PendingWrite::Remove {
+				..
+			} => (key, None),
+		})
+		.collect()
+}
+
+#[test]
+fn a_read_sees_every_layer_and_the_newest_layer_wins() {
+	let mut pending = Pending::new();
+	pending.insert(vec![make_key("a"), make_key("b")], vec![make_value("a1"), make_value("b1")]);
+	pending.push_layer();
+	pending.insert(vec![make_key("a")], vec![make_value("a2")]);
+	pending.remove(vec![make_key("b")]);
+	pending.push_layer();
+	pending.insert(vec![make_key("c")], vec![make_value("c3")]);
+
+	assert_eq!(set_value(&pending, &make_key("a")), Some(&make_value("a2")));
+	assert!(removed(&pending, &make_key("b")), "a remove in a newer layer must hide the older set");
+	assert_eq!(set_value(&pending, &make_key("c")), Some(&make_value("c3")));
+	assert!(pending.contains_key(&make_key("a")));
+	assert!(!pending.is_empty());
+	assert_eq!(
+		range_of(&pending),
+		vec![
+			(make_key("a"), Some(make_value("a2"))),
+			(make_key("b"), None),
+			(make_key("c"), Some(make_value("c3"))),
+		]
+	);
+}
+
+#[test]
+fn a_back_page_across_layers_returns_the_greatest_keys_once() {
+	let writes: Vec<Vec<(&str, Option<&str>)>> = vec![
+		vec![("k01", Some("1")), ("k05", Some("1")), ("k09", Some("1"))],
+		vec![("k02", Some("2")), ("k09", None), ("k07", Some("2"))],
+		vec![("k08", Some("3")), ("k05", Some("3"))],
+	];
+	let mut layered = Pending::new();
+	let mut flat = Pending::new();
+	for (index, layer) in writes.iter().enumerate() {
+		if index > 0 {
+			layered.push_layer();
+		}
+		for (key, value) in layer {
+			for pending in [&mut layered, &mut flat] {
+				match value {
+					Some(value) => pending.insert(vec![make_key(key)], vec![make_value(value)]),
+					None => pending.remove(vec![make_key(key)]),
+				}
+			}
+		}
+	}
+
+	for limit in [1, 2, 3, 4, 99] {
+		let layered_page: Vec<(EncodedKey, bool)> = back_page(&layered, limit)
+			.into_iter()
+			.map(|(key, write)| (key, matches!(write, PendingWrite::Set(_))))
+			.collect();
+		let flat_page: Vec<(EncodedKey, bool)> = back_page(&flat, limit)
+			.into_iter()
+			.map(|(key, write)| (key, matches!(write, PendingWrite::Set(_))))
+			.collect();
+		assert_eq!(layered_page, flat_page, "limit {limit}");
+	}
+	let top: Vec<(EncodedKey, PendingWrite)> = back_page(&layered, 3);
+	assert_eq!(
+		top.iter().map(|(key, _)| key.clone()).collect::<Vec<_>>(),
+		vec![make_key("k07"), make_key("k08"), make_key("k09")]
+	);
+	assert!(matches!(top[2].1, PendingWrite::Remove { .. }), "k09 was removed in layer 2");
+}
+
+#[test]
+fn merged_keeps_the_last_write_of_each_key_and_the_first_pre() {
+	let first = {
+		let mut layer = Pending::new();
+		layer.insert(vec![make_key("k"), make_key("a")], vec![make_value("v1"), make_value("a1")]);
+		layer.classify(make_key("k"), None);
+		layer
+	};
+	let second = {
+		let mut layer = Pending::new();
+		layer.insert(vec![make_key("k")], vec![make_value("v2")]);
+		layer.classify(make_key("k"), Some(ByteSize::from_bytes(9)));
+		layer
+	};
+
+	let merged = Pending::merged(vec![first, second]);
+
+	let rows: Vec<(EncodedKey, Option<EncodedBytes>)> = merged
+		.rows_ordered()
+		.map(|(key, write)| {
+			let value = match write {
+				PendingWrite::Set(value) => Some(value.clone()),
+				PendingWrite::Remove {
+					..
+				} => None,
+			};
+			(key.clone(), value)
+		})
+		.collect();
+	assert_eq!(
+		rows,
+		vec![(make_key("k"), Some(make_value("v2"))), (make_key("a"), Some(make_value("a1")))],
+		"the last layer's value must win and the first write keeps its place"
+	);
+	assert_eq!(merged.pre_at(&make_key("k")), Some(None), "the first layer saw the committed pre");
+}
+
+#[test]
+fn into_layers_gives_each_layer_only_its_own_writes() {
+	let mut pending = Pending::new();
+	pending.insert(vec![make_key("k")], vec![make_value("v1")]);
+	pending.push_layer();
+	pending.insert(vec![make_key("other")], vec![make_value("o2")]);
+	pending.push_layer();
+	pending.insert(vec![make_key("k")], vec![make_value("v3")]);
+
+	let layers = pending.into_layers();
+
+	assert_eq!(layers.len(), 3);
+	assert_eq!(range_of(&layers[0]), vec![(make_key("k"), Some(make_value("v1")))]);
+	assert_eq!(range_of(&layers[1]), vec![(make_key("other"), Some(make_value("o2")))]);
+	assert_eq!(range_of(&layers[2]), vec![(make_key("k"), Some(make_value("v3")))]);
+}
+
+fn layered_key(n: usize) -> EncodedKey {
+	if n % 3 == 0 {
+		let mut bytes = vec![encode_u8(KeyTag::OperatorState as u8)];
+		bytes.extend(format!("s{n:02}").into_bytes());
+		EncodedKey::new(bytes)
+	} else {
+		make_key(&format!("r{n:02}"))
+	}
+}
+
+fn many_layers() -> (Pending, Vec<Vec<(EncodedKey, PendingWrite)>>) {
+	let mut pending = Pending::new();
+	let mut replay = Vec::new();
+	for layer in 0..9usize {
+		if layer > 0 {
+			pending.push_layer();
+		}
+		let mut writes = Vec::new();
+		for n in (layer % 4..12).step_by(layer % 3 + 1) {
+			let key = layered_key(n);
+			if (n + layer) % 5 == 0 {
+				pending.remove(vec![key.clone()]);
+				writes.push((
+					key,
+					PendingWrite::Remove {
+						announce: RemoveVisibility::Announced,
+					},
+				));
+			} else {
+				let value = make_value(&format!("v{layer}-{n}"));
+				pending.insert(vec![key.clone()], vec![value.clone()]);
+				writes.push((key, PendingWrite::Set(value)));
+			}
+		}
+		replay.push(writes);
+	}
+	(pending, replay)
+}
+
+fn shape(write: &PendingWrite) -> Option<Vec<u8>> {
+	match write {
+		PendingWrite::Set(value) => Some(value.as_slice().to_vec()),
+		PendingWrite::Remove {
+			..
+		} => None,
+	}
+}
+
+fn newest(replay: &[Vec<(EncodedKey, PendingWrite)>]) -> BTreeMap<EncodedKey, Option<Vec<u8>>> {
+	let mut out = BTreeMap::new();
+	for writes in replay {
+		for (key, write) in writes {
+			out.insert(key.clone(), shape(write));
+		}
+	}
+	out
+}
+
+#[test]
+fn reads_across_many_layers_see_the_newest_write_of_each_key() {
+	let (pending, replay) = many_layers();
+	let expected = newest(&replay);
+
+	for n in 0..14 {
+		let key = layered_key(n);
+		assert_eq!(pending.write_at(&key).map(shape), expected.get(&key).cloned(), "point read of key {n}");
+	}
+
+	let mut all = BTreeMap::new();
+	pending.collect_range(.., &mut all);
+	let got: BTreeMap<EncodedKey, Option<Vec<u8>>> = all.iter().map(|(k, w)| (k.clone(), shape(w))).collect();
+	assert_eq!(got, expected, "a full range must hold the newest write of every key from every layer");
+
+	let (low, high) = (make_key("r03"), make_key("r09"));
+	let mut part = BTreeMap::new();
+	pending.collect_range((Bound::Included(&low), Bound::Excluded(&high)), &mut part);
+	let want: BTreeMap<_, _> =
+		expected.range(low.clone()..high.clone()).map(|(k, v)| (k.clone(), v.clone())).collect();
+	let got: BTreeMap<_, _> = part.iter().map(|(k, w)| (k.clone(), shape(w))).collect();
+	assert_eq!(got, want, "a bounded range must not pull keys from outside its bounds out of a lower layer");
+
+	for limit in [1, 2, 5, 50] {
+		let got: Vec<(EncodedKey, Option<Vec<u8>>)> =
+			back_page(&pending, limit).into_iter().map(|(k, w)| (k, shape(&w))).collect();
+		let want: Vec<(EncodedKey, Option<Vec<u8>>)> = {
+			let mut tail: Vec<_> =
+				expected.iter().rev().take(limit).map(|(k, v)| (k.clone(), v.clone())).collect();
+			tail.reverse();
+			tail
+		};
+		assert_eq!(got, want, "a back page of {limit} must be the greatest keys with their newest writes");
+	}
+}

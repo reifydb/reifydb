@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use bumpalo::Bump;
+
+use crate::{
+	ast::{
+		ast::{Ast, AstCast, AstLiteral, AstType},
+		parse::parse,
+	},
+	token::tokenize,
+};
+
+#[test]
+fn test_cast() {
+	let bump = Bump::new();
+	let source = "cast(9924, int8)";
+	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
+	let result = parse(&bump, source, tokens).unwrap();
+	assert_eq!(result.len(), 1);
+
+	let Some(Ast::Cast(AstCast {
+		expression,
+		ty,
+		..
+	})) = result[0].nodes.first()
+	else {
+		panic!("not cast")
+	};
+	let Ast::Literal(AstLiteral::Number(expression_number)) = &**expression else {
+		panic!("not number")
+	};
+	assert_eq!(expression_number.value(), "9924");
+	assert!(matches!(ty, AstType::Unconstrained(name) if name.text() == "int8"));
+}

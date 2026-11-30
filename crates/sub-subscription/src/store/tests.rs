@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use arrow_array::RecordBatch;
+use reifydb_core::value::{batch::batch, column::factory::uint1};
+use reifydb_value::value::diff_type::DiffType;
+
+use super::*;
+
+fn test_columns(value: u8) -> RecordBatch {
+	batch(vec![uint1("test", vec![value])]).unwrap()
+}
+
+fn stage(id: SubscriptionId, values: &[u8]) -> HashMap<SubscriptionId, Vec<StagedBatch>> {
+	let mut map = HashMap::new();
+	map.insert(id, values.iter().copied().map(|v| (DiffType::Insert, test_columns(v))).collect());
+	map
+}
+
+#[test]
+fn test_register_and_commit() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1]));
+
+	let drained = store.drain(&id, 10);
+	assert_eq!(drained.len(), 1);
+}
+
+#[test]
+fn test_commit_to_unregistered_is_dropped() {
+	let store = SubscriptionStore::new(16);
+	let id = SubscriptionId(999);
+
+	store.commit_staged(stage(id, &[1]));
+
+	let drained = store.drain(&id, 10);
+	assert!(drained.is_empty());
+}
+
+#[test]
+fn commit_staged_past_capacity_marks_the_subscription_lagged() {
+	let store = SubscriptionStore::new(2);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1]));
+	store.commit_staged(stage(id, &[2]));
+	assert_eq!(store.overrun(&id), None, "a buffer exactly at capacity has not lost anything yet");
+
+	store.commit_staged(stage(id, &[3]));
+
+	assert_eq!(
+		store.overrun(&id),
+		Some(3),
+		"overflowing must terminate the subscription and record how far past capacity it went"
+	);
+}
+
+#[test]
+fn a_lagged_subscription_drops_its_queued_batches() {
+	let store = SubscriptionStore::new(2);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1]));
+	store.commit_staged(stage(id, &[2]));
+	store.commit_staged(stage(id, &[3]));
+
+	assert!(store.drain(&id, 10).is_empty(), "a lagged subscription must surrender its queue, not a prefix of it");
+}
+
+#[test]
+fn a_lagged_subscription_accepts_no_further_batches() {
+	let store = SubscriptionStore::new(2);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1]));
+	store.commit_staged(stage(id, &[2]));
+	store.commit_staged(stage(id, &[3]));
+	store.commit_staged(stage(id, &[4]));
+
+	assert!(store.overrun(&id).is_some(), "the overrun must never clear back to none");
+	assert!(store.drain(&id, 10).is_empty(), "no batch may be queued after the subscription is lagged");
+}
+
+#[test]
+fn a_subscription_under_capacity_is_never_lagged() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1, 2, 3]));
+
+	assert_eq!(store.overrun(&id), None);
+	assert_eq!(store.drain(&id, 10).len(), 3);
+}
+
+#[test]
+fn overrun_counts_every_batch_the_lag_discarded() {
+	let store = SubscriptionStore::new(2);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1]));
+	store.commit_staged(stage(id, &[2]));
+	assert_eq!(store.overrun(&id), None, "a buffer at capacity has not discarded anything yet");
+
+	store.commit_staged(stage(id, &[3, 4, 5]));
+
+	assert_eq!(store.overrun(&id), Some(5), "two queued batches plus three refused must all be counted");
+}
+
+#[test]
+fn overrun_keeps_accumulating_while_the_subscription_stays_lagged() {
+	let store = SubscriptionStore::new(2);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1]));
+	store.commit_staged(stage(id, &[2]));
+	store.commit_staged(stage(id, &[3]));
+	assert_eq!(store.overrun(&id), Some(3));
+
+	store.commit_staged(stage(id, &[4, 5]));
+
+	assert_eq!(store.overrun(&id), Some(5), "batches refused after the lag must be counted too");
+}
+
+#[test]
+fn test_drain_partial_then_full() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1, 2, 3]));
+
+	let drained = store.drain(&id, 2);
+	assert_eq!(drained.len(), 2);
+
+	let remaining = store.drain(&id, 10);
+	assert_eq!(remaining.len(), 1);
+
+	let empty = store.drain(&id, 10);
+	assert!(empty.is_empty());
+}
+
+#[test]
+fn test_unregister_removes_from_active() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	assert!(store.active_subscriptions().contains(&id));
+	assert!(store.unregister(&id));
+	assert!(!store.active_subscriptions().contains(&id));
+	assert!(!store.unregister(&id));
+}
+
+#[test]
+fn test_active_subscriptions() {
+	let store = SubscriptionStore::new(16);
+	let id1 = store.next_id();
+	let id2 = store.next_id();
+	store.register(id1);
+	store.register(id2);
+
+	let active = store.active_subscriptions();
+	assert_eq!(active.len(), 2);
+	assert!(active.contains(&id1));
+	assert!(active.contains(&id2));
+}
+
+#[test]
+fn pending_batches_is_zero_until_something_is_committed() {
+	let store = SubscriptionStore::new(16);
+	assert_eq!(store.pending_batches(), 0, "a fresh store buffers nothing");
+
+	let id = store.next_id();
+	store.register(id);
+
+	assert_eq!(store.pending_batches(), 0, "registering a subscription queues no work by itself");
+}
+
+#[test]
+fn pending_batches_sums_every_subscription() {
+	let store = SubscriptionStore::new(16);
+	let first = store.next_id();
+	let second = store.next_id();
+	store.register(first);
+	store.register(second);
+
+	store.commit_staged(stage(first, &[1, 2]));
+	assert_eq!(store.pending_batches(), 2);
+
+	store.commit_staged(stage(second, &[3, 4, 5]));
+	assert_eq!(store.pending_batches(), 5, "both queues must be counted");
+}
+
+#[test]
+fn pending_batches_tracks_what_a_drain_leaves_behind() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1, 2, 3]));
+	assert_eq!(store.pending_batches(), 3);
+
+	assert_eq!(store.drain(&id, 2).len(), 2);
+	assert_eq!(store.pending_batches(), 1, "only the undrained remainder is still pending");
+
+	assert_eq!(store.drain(&id, 10).len(), 1);
+	assert_eq!(store.pending_batches(), 0, "a fully drained store is quiescent again");
+}
+
+#[test]
+fn a_lagged_subscription_has_no_pending_batches() {
+	let store = SubscriptionStore::new(2);
+	let id = store.next_id();
+	store.register(id);
+
+	store.commit_staged(stage(id, &[1]));
+	store.commit_staged(stage(id, &[2]));
+	store.commit_staged(stage(id, &[3]));
+	assert!(store.overrun(&id).is_some(), "the subscription is lagged");
+
+	assert_eq!(store.pending_batches(), 0, "a lagged subscription surrendered its queue and takes no more");
+}
+
+#[test]
+fn test_unique_ids() {
+	let store = SubscriptionStore::new(16);
+	let id1 = store.next_id();
+	let id2 = store.next_id();
+	let id3 = store.next_id();
+	assert_ne!(id1, id2);
+	assert_ne!(id2, id3);
+}
+
+#[test]
+fn the_hydration_guard_marks_the_subscription_for_exactly_its_scope() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	assert!(!store.is_hydrating(&id), "a fresh subscription is not hydrating");
+	{
+		let _hydration = HydrationGuard::new(&store, id);
+		assert!(store.is_hydrating(&id), "the guard must mark the subscription while it lives");
+	}
+	assert!(!store.is_hydrating(&id), "leaving the scope must clear the flag");
+}
+
+#[test]
+fn the_hydration_guard_clears_the_flag_when_the_scope_returns_early() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	let outcome: Option<()> = {
+		let _hydration = HydrationGuard::new(&store, id);
+		assert!(store.is_hydrating(&id), "the guard marks the subscription before the failure");
+		None
+	};
+
+	assert!(outcome.is_none(), "the body must have taken the early-return path");
+	assert!(!store.is_hydrating(&id), "an early return must still clear the hydrating flag");
+}
+
+#[test]
+fn the_hydration_guard_clears_the_flag_when_the_scope_panics() {
+	let store = SubscriptionStore::new(16);
+	let id = store.next_id();
+	store.register(id);
+
+	let panicked = catch_unwind(AssertUnwindSafe(|| {
+		let _hydration = HydrationGuard::new(&store, id);
+		panic!("hydration failed");
+	}));
+
+	assert!(panicked.is_err(), "the body must have panicked");
+	assert!(!store.is_hydrating(&id), "a panic must still clear the hydrating flag");
+}

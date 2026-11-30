@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use super::*;
+
+fn create_test_sink(id: SinkId, namespace: NamespaceId, name: &str) -> Sink {
+	Sink {
+		id,
+		namespace,
+		name: name.to_string(),
+		source_namespace: namespace,
+		source_name: "source_table".to_string(),
+		connector: "test_connector".to_string(),
+		config: vec![],
+	}
+}
+
+#[test]
+fn test_set_and_find_sink() {
+	let catalog = CatalogCache::new();
+	let sink_id = SinkId(1);
+	let namespace_id = NamespaceId::SYSTEM;
+	let sink = create_test_sink(sink_id, namespace_id, "test_sink");
+
+	catalog.set_sink(sink_id, CommitVersion(1), Some(sink.clone()));
+
+	let found = catalog.find_sink_at(sink_id, CommitVersion(1));
+	assert_eq!(found, Some(sink.clone()));
+
+	let found = catalog.find_sink_at(sink_id, CommitVersion(5));
+	assert_eq!(found, Some(sink));
+
+	let found = catalog.find_sink_at(sink_id, CommitVersion(0));
+	assert_eq!(found, None);
+}
+
+#[test]
+fn test_find_sink_by_name() {
+	let catalog = CatalogCache::new();
+	let sink_id = SinkId(1);
+	let namespace_id = NamespaceId::SYSTEM;
+	let sink = create_test_sink(sink_id, namespace_id, "named_sink");
+
+	catalog.set_sink(sink_id, CommitVersion(1), Some(sink.clone()));
+
+	let found = catalog.find_sink_by_name_at(namespace_id, "named_sink", CommitVersion(1));
+	assert_eq!(found, Some(sink));
+
+	let found = catalog.find_sink_by_name_at(namespace_id, "wrong_name", CommitVersion(1));
+	assert_eq!(found, None);
+
+	let found = catalog.find_sink_by_name_at(NamespaceId::DEFAULT, "named_sink", CommitVersion(1));
+	assert_eq!(found, None);
+}
+
+#[test]
+fn test_sink_deletion() {
+	let catalog = CatalogCache::new();
+	let sink_id = SinkId(1);
+	let namespace_id = NamespaceId::SYSTEM;
+
+	let sink = create_test_sink(sink_id, namespace_id, "deletable_sink");
+	catalog.set_sink(sink_id, CommitVersion(1), Some(sink.clone()));
+
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(1)), Some(sink.clone()));
+	assert!(catalog.find_sink_by_name_at(namespace_id, "deletable_sink", CommitVersion(1)).is_some());
+
+	catalog.set_sink(sink_id, CommitVersion(2), None);
+
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(2)), None);
+	assert!(catalog.find_sink_by_name_at(namespace_id, "deletable_sink", CommitVersion(2)).is_none());
+
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(1)), Some(sink));
+}
+
+#[test]
+fn test_multiple_sinks_in_namespace() {
+	let catalog = CatalogCache::new();
+	let namespace_id = NamespaceId::SYSTEM;
+
+	let sink1 = create_test_sink(SinkId(1), namespace_id, "sink1");
+	let sink2 = create_test_sink(SinkId(2), namespace_id, "sink2");
+	let sink3 = create_test_sink(SinkId(3), namespace_id, "sink3");
+
+	catalog.set_sink(SinkId(1), CommitVersion(1), Some(sink1.clone()));
+	catalog.set_sink(SinkId(2), CommitVersion(1), Some(sink2.clone()));
+	catalog.set_sink(SinkId(3), CommitVersion(1), Some(sink3.clone()));
+
+	assert_eq!(catalog.find_sink_by_name_at(namespace_id, "sink1", CommitVersion(1)), Some(sink1));
+	assert_eq!(catalog.find_sink_by_name_at(namespace_id, "sink2", CommitVersion(1)), Some(sink2));
+	assert_eq!(catalog.find_sink_by_name_at(namespace_id, "sink3", CommitVersion(1)), Some(sink3));
+}
+
+#[test]
+fn test_sink_versioning() {
+	let catalog = CatalogCache::new();
+	let sink_id = SinkId(1);
+	let namespace_id = NamespaceId::SYSTEM;
+
+	let sink_v1 = create_test_sink(sink_id, namespace_id, "sink_v1");
+	let mut sink_v2 = sink_v1.clone();
+	sink_v2.name = "sink_v2".to_string();
+	let mut sink_v3 = sink_v2.clone();
+	sink_v3.name = "sink_v3".to_string();
+
+	catalog.set_sink(sink_id, CommitVersion(10), Some(sink_v1.clone()));
+	catalog.set_sink(sink_id, CommitVersion(20), Some(sink_v2.clone()));
+	catalog.set_sink(sink_id, CommitVersion(30), Some(sink_v3.clone()));
+
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(5)), None);
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(10)), Some(sink_v1.clone()));
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(15)), Some(sink_v1));
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(20)), Some(sink_v2.clone()));
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(25)), Some(sink_v2));
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(30)), Some(sink_v3.clone()));
+	assert_eq!(catalog.find_sink_at(sink_id, CommitVersion(100)), Some(sink_v3));
+}

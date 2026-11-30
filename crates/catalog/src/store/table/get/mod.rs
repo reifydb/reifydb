@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_core::{
+	interface::catalog::{id::TableId, table::Table},
+	internal,
+};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::error::ValueError;
+
+use crate::CatalogStore;
+
+impl CatalogStore {
+	pub(crate) fn get_table(rx: &mut Transaction<'_>, table: TableId) -> Result<Table, ValueError> {
+		CatalogStore::find_table(rx, table)?.ok_or_else(|| {
+			ValueError(Box::new(internal!(
+				"Table with ID {:?} not found in catalog. This indicates a critical catalog inconsistency.",
+				table
+			)))
+		})
+	}
+}
+
+#[cfg(test)]
+pub mod tests;

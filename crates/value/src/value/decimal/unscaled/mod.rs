@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use arrow_buffer::i256;
+
+pub const MAX_DIGITS: u8 = 76;
+
+const TEN: i256 = i256::from_i128(10);
+
+const POWERS: [i256; MAX_DIGITS as usize + 1] = {
+	let mut table = [i256::ONE; MAX_DIGITS as usize + 1];
+	let mut index = 1;
+	while index <= MAX_DIGITS as usize {
+		table[index] = table[index - 1].wrapping_mul(TEN);
+		index += 1;
+	}
+	table
+};
+
+pub const MAX: i256 = POWERS[MAX_DIGITS as usize].wrapping_sub(i256::ONE);
+
+pub const MIN: i256 = MAX.wrapping_neg();
+
+pub fn pow10(exponent: u8) -> Option<i256> {
+	POWERS.get(exponent as usize).copied()
+}
+
+pub fn in_range(value: i256) -> bool {
+	value >= MIN && value <= MAX
+}
+
+pub fn checked(value: i256) -> Option<i256> {
+	in_range(value).then_some(value)
+}
+
+pub fn digits(value: i256) -> u8 {
+	if value == i256::MIN {
+		return MAX_DIGITS + 1;
+	}
+	let magnitude = value.wrapping_abs();
+	let count = POWERS.partition_point(|power| *power <= magnitude);
+	count.max(1) as u8
+}
+
+pub fn upscale(value: i256, by: u8) -> Option<i256> {
+	value.checked_mul(pow10(by)?)
+}
+
+pub fn round_half_up(value: i256, drop: u8) -> i256 {
+	let Some(divisor) = pow10(drop) else {
+		return i256::ZERO;
+	};
+	let magnitude = value.wrapping_abs();
+	let mut quotient = magnitude.wrapping_div(divisor);
+	let remainder = magnitude.wrapping_rem(divisor);
+	if remainder.wrapping_mul(i256::from_i128(2)) >= divisor {
+		quotient = quotient.wrapping_add(i256::ONE);
+	}
+	if value.is_negative() {
+		quotient.wrapping_neg()
+	} else {
+		quotient
+	}
+}
+
+pub fn next_digit(remainder: i256, divisor: i256) -> (i256, i256) {
+	let five = remainder.wrapping_mul(i256::from_i128(5));
+	let first = five.wrapping_div(divisor);
+	let rest = five.wrapping_sub(first.wrapping_mul(divisor)).wrapping_mul(i256::from_i128(2));
+	let (second, rest) = if rest >= divisor {
+		(i256::ONE, rest.wrapping_sub(divisor))
+	} else {
+		(i256::ZERO, rest)
+	};
+	(first.wrapping_mul(i256::from_i128(2)).wrapping_add(second), rest)
+}
+
+pub fn divide_half_up(dividend: i256, divisor: i256, extra_digits: u32) -> Option<i256> {
+	let mut quotient = dividend.checked_div(divisor)?;
+	let mut remainder = dividend.wrapping_rem(divisor);
+	for _ in 0..extra_digits {
+		let (digit, rest) = next_digit(remainder, divisor);
+		quotient = checked(quotient.checked_mul(TEN)?.checked_add(digit)?)?;
+		remainder = rest;
+	}
+	if next_digit(remainder, divisor).0 >= i256::from_i128(5) {
+		quotient = quotient.checked_add(i256::ONE)?;
+	}
+	checked(quotient)
+}
+
+pub fn shifted_remainder(remainder: i256, divisor: i256, shift: u8) -> i256 {
+	let mut remainder = remainder;
+	for _ in 0..shift {
+		remainder = next_digit(remainder, divisor).1;
+	}
+	remainder
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParseError {
+	Invalid,
+	OutOfRange,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Parsed {
+	negative: bool,
+	digits: Vec<u8>,
+	exponent: i64,
+}
+
+impl Parsed {
+	pub fn parse(text: &str) -> Result<Self, ParseError> {
+		let bytes = text.as_bytes();
+		let (negative, rest) = match bytes.first() {
+			Some(b'-') => (true, &bytes[1..]),
+			Some(b'+') => (false, &bytes[1..]),
+			_ => (false, bytes),
+		};
+		let (mantissa, exponent_text) = match rest.iter().position(|&byte| byte == b'e' || byte == b'E') {
+			Some(index) => (&rest[..index], Some(&rest[index + 1..])),
+			None => (rest, None),
+		};
+		let (integer, fraction) = match mantissa.iter().position(|&byte| byte == b'.') {
+			Some(index) => (&mantissa[..index], &mantissa[index + 1..]),
+			None => (mantissa, &mantissa[mantissa.len()..]),
+		};
+		if integer.is_empty() && fraction.is_empty() {
+			return Err(ParseError::Invalid);
+		}
+		if !integer.iter().chain(fraction).all(u8::is_ascii_digit) {
+			return Err(ParseError::Invalid);
+		}
+		let exponent = match exponent_text {
+			None => 0,
+			Some(text) => parse_exponent(text)?,
+		};
+		let fraction_len = i64::try_from(fraction.len()).map_err(|_| ParseError::OutOfRange)?;
+		let exponent = exponent.checked_sub(fraction_len).ok_or(ParseError::OutOfRange)?;
+		let digits: Vec<u8> = integer
+			.iter()
+			.chain(fraction)
+			.map(|byte| byte - b'0')
+			.skip_while(|&digit| digit == 0)
+			.collect();
+		Ok(Self {
+			negative,
+			digits,
+			exponent,
+		})
+	}
+
+	pub fn to_decimal(&self) -> Result<(i256, u8), ParseError> {
+		let mut digits = self.digits.as_slice();
+		if self.exponent >= 0 {
+			let zeros = if digits.is_empty() {
+				0
+			} else {
+				u8::try_from(self.exponent).map_err(|_| ParseError::OutOfRange)?
+			};
+			let unscaled = self.unscaled(digits)?;
+			let unscaled = upscale(unscaled, zeros).ok_or(ParseError::OutOfRange)?;
+			return checked(unscaled).map(|unscaled| (unscaled, 0)).ok_or(ParseError::OutOfRange);
+		}
+		let mut scale = self.exponent.unsigned_abs();
+		while scale > MAX_DIGITS as u64 && digits.last() == Some(&0) {
+			digits = &digits[..digits.len() - 1];
+			scale -= 1;
+		}
+		if digits.is_empty() {
+			scale = scale.min(MAX_DIGITS as u64);
+		}
+		let scale =
+			u8::try_from(scale).ok().filter(|&scale| scale <= MAX_DIGITS).ok_or(ParseError::OutOfRange)?;
+		Ok((self.unscaled(digits)?, scale))
+	}
+
+	pub fn to_rounded_decimal(&self) -> Result<(i256, u8), ParseError> {
+		if self.exponent >= -(MAX_DIGITS as i64) {
+			return self.to_decimal();
+		}
+		let drop = usize::try_from(-(MAX_DIGITS as i64) - self.exponent).map_err(|_| ParseError::OutOfRange)?;
+		if drop > self.digits.len() {
+			return Ok((i256::ZERO, MAX_DIGITS));
+		}
+		let kept = &self.digits[..self.digits.len() - drop];
+		let round_up = self.digits.get(self.digits.len() - drop).is_some_and(|&digit| digit >= 5);
+		let unscaled = self.unscaled(kept)?;
+		let unscaled = if round_up {
+			let step = if self.negative {
+				i256::MINUS_ONE
+			} else {
+				i256::ONE
+			};
+			checked(unscaled.wrapping_add(step)).ok_or(ParseError::OutOfRange)?
+		} else {
+			unscaled
+		};
+		Ok((unscaled, MAX_DIGITS))
+	}
+
+	fn unscaled(&self, digits: &[u8]) -> Result<i256, ParseError> {
+		if digits.len() > MAX_DIGITS as usize {
+			return Err(ParseError::OutOfRange);
+		}
+		let magnitude = digits.iter().fold(i256::ZERO, |acc, &digit| {
+			acc.wrapping_mul(TEN).wrapping_add(i256::from_i128(digit as i128))
+		});
+		Ok(if self.negative {
+			magnitude.wrapping_neg()
+		} else {
+			magnitude
+		})
+	}
+}
+
+fn parse_exponent(text: &[u8]) -> Result<i64, ParseError> {
+	let (negative, digits) = match text.first() {
+		Some(b'-') => (true, &text[1..]),
+		Some(b'+') => (false, &text[1..]),
+		_ => (false, text),
+	};
+	if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+		return Err(ParseError::Invalid);
+	}
+	let magnitude = digits.iter().try_fold(0i64, |acc, &digit| {
+		acc.checked_mul(10).and_then(|acc| acc.checked_add((digit - b'0') as i64)).ok_or(ParseError::OutOfRange)
+	})?;
+	Ok(if negative {
+		-magnitude
+	} else {
+		magnitude
+	})
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use arrow_array::{ArrayRef, UInt64Array};
+use reifydb_core::{
+	common::{ChangeVersion, CommitVersion},
+	interface::{
+		catalog::{
+			column::{Column, ColumnIndex},
+			id::{ColumnId, NamespaceId, ViewId},
+			namespace::Namespace,
+			view::{SeriesView, ViewKind},
+		},
+		resolved::ResolvedNamespace,
+	},
+	value::{batch::batch, column::factory::int4_optional},
+};
+use reifydb_flow::txn::FlowGet;
+use reifydb_runtime::context::{
+	clock::{Clock, MockClock},
+	spawner::Spawner,
+};
+use reifydb_test_harness::engine::TestEngine;
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		constraint::TypeConstraint, container::temporal_array::datetime_array, datetime::DateTime,
+		system_columns::with_system_column,
+	},
+};
+
+use super::*;
+use crate::transaction::{deferred::StorageCounts, mock::FlowTxn};
+
+fn sink() -> SinkSeriesViewOperator {
+	let key = SeriesKey::Integer {
+		column: "k".to_string(),
+	};
+	let def = View::Series(SeriesView {
+		id: ViewId(1),
+		namespace: NamespaceId(1),
+		name: "s".to_string(),
+		kind: ViewKind::Deferred,
+		columns: vec![Column {
+			id: ColumnId(1),
+			name: "k".to_string(),
+			constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			properties: vec![],
+			index: ColumnIndex(0),
+			auto_increment: false,
+			dictionary_id: None,
+		}],
+		primary_key: None,
+		partition_by: vec![],
+		key: key.clone(),
+		tag: None,
+		sort: vec![],
+	});
+	let namespace = Namespace::Local {
+		id: NamespaceId(1),
+		name: "n".to_string(),
+		local_name: "n".to_string(),
+		parent_id: NamespaceId::ROOT,
+	};
+	let resolved = ResolvedView::new(
+		Fragment::internal("s"),
+		ResolvedNamespace::new(Fragment::internal("n"), namespace),
+		def,
+	);
+	SinkSeriesViewOperator::new(
+		OperatorId(1),
+		resolved,
+		key,
+		vec![],
+		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
+	)
+}
+
+fn one_row(key: i32) -> RecordBatch {
+	let user = batch(vec![int4_optional("k", [Some(key)])]).unwrap();
+	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(1_000)])) };
+	let system: [(SystemColumn, ArrayRef); 4] = [
+		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),
+		(SystemColumn::CreatedAt, stamp()),
+		(SystemColumn::UpdatedAt, stamp()),
+		(SystemColumn::Time, stamp()),
+	];
+	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+}
+
+fn change(diff: Diff) -> Change {
+	Change::from_flow(OperatorId(1), ChangeVersion::from(CommitVersion(1)), vec![diff], DateTime::from_nanos(0))
+}
+
+#[test]
+fn a_series_view_write_makes_only_the_reads_it_has_always_made() {
+	let engine = TestEngine::new();
+	let mut sink = sink();
+	for (diff, expected) in [
+		(Diff::insert(one_row(1)), StorageCounts::default()),
+		(
+			Diff::update(one_row(1), one_row(2)),
+			StorageCounts {
+				get_many_calls: 1,
+				..StorageCounts::default()
+			},
+		),
+		(Diff::remove(one_row(2)), StorageCounts::default()),
+	] {
+		let mut txn = engine.flow_txn().clock_millis(0).deferred();
+		DurableSink::apply(&mut sink, &mut txn, change(diff)).unwrap();
+		assert_eq!(txn.storage_counts, expected);
+	}
+}
+
+#[test]
+fn a_series_view_update_that_moves_the_key_removes_the_old_row_and_keeps_the_new_one() {
+	let engine = TestEngine::new();
+	let mut sink = sink();
+	let mut txn = engine.flow_txn().clock_millis(0).deferred();
+	DurableSink::apply(&mut sink, &mut txn, change(Diff::update(one_row(1), one_row(2)))).unwrap();
+	let key = |key: u64| sink.row_address(None, key, 1).encoded();
+	assert_eq!(txn.get(&[key(1)]).unwrap(), vec![None]);
+	assert!(txn.get(&[key(2)]).unwrap()[0].is_some());
+}

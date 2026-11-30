@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_profiler::category::ALL_CATEGORIES;
+
+use super::*;
+
+#[test]
+fn default_enables_all_categories_at_trace() {
+	let cfg = ProfilerConfigurator::default();
+	for c in ALL_CATEGORIES {
+		assert!(cfg.categories.contains(c));
+		assert_eq!(cfg.categories.level_for(c), Some(ProfilerLevel::Trace));
+	}
+}
+
+#[test]
+fn with_categories_replaces_set_at_trace() {
+	let cfg = ProfilerConfigurator::new().with_categories([ProfilerCategory::Query, ProfilerCategory::Storage]);
+	assert!(cfg.categories.contains(ProfilerCategory::Query));
+	assert!(cfg.categories.contains(ProfilerCategory::Storage));
+	assert!(!cfg.categories.contains(ProfilerCategory::Flow));
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Query), Some(ProfilerLevel::Trace));
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Storage), Some(ProfilerLevel::Trace));
+}
+
+#[test]
+fn with_category_level_round_trips() {
+	let cfg = ProfilerConfigurator::new()
+		.with_category_level(ProfilerCategory::Query, ProfilerLevel::Debug)
+		.with_category_level(ProfilerCategory::Plan, ProfilerLevel::Info);
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Query), Some(ProfilerLevel::Debug));
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Plan), Some(ProfilerLevel::Info));
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Flow), Some(ProfilerLevel::Trace));
+}
+
+#[test]
+fn with_categories_levels_bulk_set() {
+	let cfg = ProfilerConfigurator::new().with_categories_levels([
+		(ProfilerCategory::Flow, ProfilerLevel::Trace),
+		(ProfilerCategory::Storage, ProfilerLevel::Debug),
+	]);
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Flow), Some(ProfilerLevel::Trace));
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Storage), Some(ProfilerLevel::Debug));
+	assert_eq!(cfg.categories.level_for(ProfilerCategory::Query), None);
+}

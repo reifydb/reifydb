@@ -1,0 +1,668 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::{Arc, Mutex};
+
+use reifydb_catalog::catalog::Catalog;
+use reifydb_core::{
+	actors::pending::Pending,
+	commit::tracker::WriteTracker,
+	common::{JoinType, TimeDomain},
+	flow::operator::{FlowNode, LookupObject, OperatorDef},
+	interface::{
+		catalog::{
+			flow::FlowEdge,
+			id::{SeriesId, TableId, ViewId},
+		},
+		change::Diff,
+		flow::OperatorCapability,
+	},
+	operator_with::{Emit, LookupWith},
+	value::batch::from_rows,
+};
+use reifydb_runtime::context::{
+	RuntimeContext,
+	clock::{Clock, MockClock},
+	spawner::Spawner,
+	transaction::TransactionContext,
+};
+use reifydb_test_harness::engine::TestEngine;
+use reifydb_transaction::interceptor::interceptors::Interceptors;
+use reifydb_value::{factory::time::at_millis, value::identity::IdentityId};
+use smallvec::smallvec;
+
+use super::*;
+use crate::{
+	operator::{
+		HostOperator, InputOrder, host::HostContext, metrics::OperatorMetricsRegistry,
+		provider::EmptyOperatorProvider,
+	},
+	transaction::{DeferredParams, deferred::DeferredTransaction, substrate::FlowSubstrate},
+};
+
+const SOURCE: OperatorId = OperatorId(1);
+
+fn completeness_change(rows: &[(u64, DateTime)]) -> Change {
+	let post = from_rows(
+		&["object_id", "complete_through"],
+		&rows.iter().map(|(o, at)| vec![Value::Uint8(*o), Value::DateTime(*at)]).collect::<Vec<_>>(),
+	)
+	.unwrap();
+	Change {
+		origin: ChangeOrigin::Object(COMPLETENESS_OBJECT),
+		version: ChangeVersion::from(CommitVersion(1)),
+		diffs: smallvec![Diff::insert(post)],
+		changed_at: DateTime::default(),
+	}
+}
+
+fn deferred(engine: &TestEngine) -> DeferredTransaction {
+	let parent = engine.begin_admin(IdentityId::system()).unwrap();
+	let version = parent.version();
+	DeferredTransaction::new(DeferredParams {
+		ctx: Arc::new(TransactionContext::system(parent.multi.runtime_context())),
+		version,
+		pending: Pending::new(),
+		query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
+		state_query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
+		catalog: Catalog::testing(),
+		interceptors: Interceptors::new(),
+		clock: Clock::Mock(MockClock::from_millis(0)),
+		substrate: FlowSubstrate::with_dictionary(
+			parent.dictionary_allocators()
+				.expect("admin transaction reached a flow without a dictionary registry"),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		),
+		lookup: None,
+	})
+}
+
+#[test]
+fn an_assertion_is_read_from_the_post_image() {
+	let mut asserted = BTreeMap::new();
+
+	collect_completeness(&completeness_change(&[(7, at_millis(9_000))]), &mut asserted).unwrap();
+
+	assert_eq!(asserted, BTreeMap::from([(7u64, at_millis(9_000))]));
+}
+
+#[test]
+fn a_deleted_completeness_row_asserts_nothing() {
+	let pre = from_rows(
+		&["object_id", "complete_through"],
+		&[vec![Value::Uint8(7), Value::DateTime(at_millis(9_000))]],
+	)
+	.unwrap();
+	let change = Change {
+		origin: ChangeOrigin::Object(COMPLETENESS_OBJECT),
+		version: ChangeVersion::from(CommitVersion(1)),
+		diffs: smallvec![Diff::remove(pre)],
+		changed_at: DateTime::default(),
+	};
+	let mut asserted = BTreeMap::new();
+
+	collect_completeness(&change, &mut asserted).unwrap();
+
+	assert!(asserted.is_empty());
+}
+
+#[test]
+fn an_assertion_resolves_across_object_kinds_and_only_for_the_asserting_flow() {
+	let sources = BTreeMap::from([(
+		ObjectId::Series(SeriesId(9)),
+		vec![(FlowId(1), OperatorId(3)), (FlowId(2), OperatorId(4))],
+	)]);
+	let asserted = BTreeMap::from([(9u64, at_millis(9_000))]);
+
+	let arrivals = completeness_arrivals(&sources, FlowId(1), &asserted);
+
+	assert_eq!(
+		arrivals,
+		vec![SourceArrival {
+			source: OperatorId(3),
+			at: at_millis(9_000)
+		}]
+	);
+}
+
+#[test]
+fn an_assertion_for_an_object_this_flow_does_not_read_yields_no_arrival() {
+	let sources = BTreeMap::from([(ObjectId::Table(TableId(5)), vec![(FlowId(2), OperatorId(4))])]);
+	let asserted = BTreeMap::from([(5u64, at_millis(9_000))]);
+
+	let arrivals = completeness_arrivals(&sources, FlowId(1), &asserted);
+
+	assert!(arrivals.is_empty());
+}
+
+#[test]
+fn a_visible_output_watermark_arrives_only_for_the_operators_of_the_reading_flow() {
+	let object = ObjectId::View(ViewId(5));
+	let sources = BTreeMap::from([(object, vec![(FlowId(1), OperatorId(3)), (FlowId(2), OperatorId(4))])]);
+	let output_watermarks = OutputWatermarks::default();
+	output_watermarks.publish(object, at_millis(9_000), CommitVersion(10));
+
+	let (arrivals, _) = published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(20),
+		&[OperatorId(3), OperatorId(4)],
+	);
+
+	assert_eq!(
+		arrivals,
+		vec![SourceArrival {
+			source: OperatorId(3),
+			at: at_millis(9_000)
+		}]
+	);
+}
+
+#[test]
+fn a_output_watermark_stamped_at_the_readers_own_version_yields_no_arrival() {
+	let object = ObjectId::View(ViewId(5));
+	let sources = BTreeMap::from([(object, vec![(FlowId(1), OperatorId(3))])]);
+	let output_watermarks = OutputWatermarks::default();
+	output_watermarks.publish(object, at_millis(9_000), CommitVersion(10));
+
+	assert!(published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(10),
+		&[OperatorId(3), OperatorId(4)]
+	)
+	.0
+	.is_empty());
+	assert_eq!(
+		published_arrivals(
+			&sources,
+			&output_watermarks,
+			FlowId(1),
+			CommitVersion(11),
+			&[OperatorId(3), OperatorId(4)]
+		)
+		.0,
+		vec![SourceArrival {
+			source: OperatorId(3),
+			at: at_millis(9_000)
+		}],
+		"one version past the stamp the same output watermark must fold, or nothing is ever folded at all"
+	);
+}
+
+#[test]
+fn a_table_source_no_flow_publishes_for_yields_no_arrival() {
+	let object = ObjectId::Table(TableId(5));
+	let sources = BTreeMap::from([(object, vec![(FlowId(1), OperatorId(3))])]);
+	let output_watermarks = OutputWatermarks::default();
+
+	let (arrivals, _) = published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(20),
+		&[OperatorId(3), OperatorId(4)],
+	);
+
+	assert!(arrivals.is_empty());
+}
+
+#[test]
+fn an_unpublished_view_is_reported_when_a_sibling_source_is_already_visible() {
+	let stuck = ObjectId::View(ViewId(5));
+	let live = ObjectId::View(ViewId(6));
+	let sources =
+		BTreeMap::from([(stuck, vec![(FlowId(1), OperatorId(3))]), (live, vec![(FlowId(1), OperatorId(4))])]);
+	let output_watermarks = OutputWatermarks::default();
+	output_watermarks.publish(live, at_millis(9_000), CommitVersion(10));
+
+	let (_, silent) = published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(20),
+		&[OperatorId(3), OperatorId(4)],
+	);
+
+	assert_eq!(silent, vec![stuck]);
+}
+
+#[test]
+fn an_unpublished_view_read_only_by_an_uncounted_source_is_never_reported() {
+	let stuck = ObjectId::View(ViewId(5));
+	let live = ObjectId::View(ViewId(6));
+	let sources =
+		BTreeMap::from([(stuck, vec![(FlowId(1), OperatorId(3))]), (live, vec![(FlowId(1), OperatorId(4))])]);
+	let output_watermarks = OutputWatermarks::default();
+	output_watermarks.publish(live, at_millis(9_000), CommitVersion(10));
+
+	let (_, silent) =
+		published_arrivals(&sources, &output_watermarks, FlowId(1), CommitVersion(20), &[OperatorId(4)]);
+
+	assert!(silent.is_empty(), "an uncounted reader's view must not be named; found {silent:?}");
+}
+
+#[test]
+fn an_unpublished_view_is_not_reported_while_no_source_is_visible_yet() {
+	let stuck = ObjectId::View(ViewId(5));
+	let other = ObjectId::View(ViewId(6));
+	let sources =
+		BTreeMap::from([(stuck, vec![(FlowId(1), OperatorId(3))]), (other, vec![(FlowId(1), OperatorId(4))])]);
+	let output_watermarks = OutputWatermarks::default();
+
+	let (arrivals, silent) = published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(20),
+		&[OperatorId(3), OperatorId(4)],
+	);
+
+	assert!(arrivals.is_empty());
+	assert!(silent.is_empty(), "a cold flow must name nothing; found {silent:?}");
+}
+
+#[test]
+fn a_withheld_sibling_does_not_count_as_visible_and_keeps_the_report_silent() {
+	let stuck = ObjectId::View(ViewId(5));
+	let withheld = ObjectId::View(ViewId(6));
+	let sources = BTreeMap::from([
+		(stuck, vec![(FlowId(1), OperatorId(3))]),
+		(withheld, vec![(FlowId(1), OperatorId(4))]),
+	]);
+	let output_watermarks = OutputWatermarks::default();
+	output_watermarks.publish(withheld, at_millis(9_000), CommitVersion(20));
+
+	let (arrivals, silent) = published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(20),
+		&[OperatorId(3), OperatorId(4)],
+	);
+
+	assert!(arrivals.is_empty(), "an output watermark stamped at the reader's own version must not fold");
+	assert!(silent.is_empty());
+}
+
+#[test]
+fn an_unpublished_table_is_never_reported_even_beside_a_visible_source() {
+	let table = ObjectId::Table(TableId(5));
+	let live = ObjectId::View(ViewId(6));
+	let sources =
+		BTreeMap::from([(table, vec![(FlowId(1), OperatorId(3))]), (live, vec![(FlowId(1), OperatorId(4))])]);
+	let output_watermarks = OutputWatermarks::default();
+	output_watermarks.publish(live, at_millis(9_000), CommitVersion(10));
+
+	let (_, silent) = published_arrivals(
+		&sources,
+		&output_watermarks,
+		FlowId(1),
+		CommitVersion(20),
+		&[OperatorId(3), OperatorId(4)],
+	);
+
+	assert!(silent.is_empty());
+}
+
+#[test]
+fn process_version_folds_a_published_output_watermark_into_the_source_watermark() {
+	let engine = TestEngine::new();
+	let mut inner = FlowEngineInner::new(
+		engine.catalog(),
+		engine.executor().routines.clone(),
+		RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
+		Arc::new(EmptyOperatorProvider),
+		FlowSubstrate::with_dictionary(
+			engine.inner().dictionary_allocators(),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		),
+		OperatorMetricsRegistry::new(),
+	);
+	let object = ObjectId::View(ViewId(9));
+	let mut builder = FlowDag::builder(FlowId(1));
+	builder.add_node(FlowNode::new(
+		SOURCE,
+		OperatorDef::SourceView {
+			view: ViewId(9),
+		},
+	));
+	let flow = builder.build();
+	inner.register_flow_dag(flow.clone());
+	inner.sources.insert(object, vec![(FlowId(1), SOURCE)]);
+	inner.add_sink(FlowId(2), OperatorId(4), object);
+	inner.substrate.output_watermarks.publish(object, at_millis(30_000), CommitVersion(1));
+
+	let mut txn = deferred(&engine);
+	let topo = flow.topological_order();
+	inner.process_version(&mut txn, &flow, FlowId(1), ChangeVersion::from(CommitVersion(5)), vec![], topo).unwrap();
+
+	assert_eq!(
+		SourceWatermarks::source_watermark(SOURCE, &mut txn).unwrap(),
+		at_millis(30_000),
+		"the published watermark must reach the flow watermark through process_version, not only the \
+		 helper"
+	);
+}
+
+fn lookup_flow(right: LookupObject) -> FlowDag {
+	let mut builder = FlowDag::builder(FlowId(1));
+	builder.add_node(FlowNode::new(
+		SOURCE,
+		OperatorDef::SourceTable {
+			table: TableId(3),
+			time_domain: TimeDomain::Event,
+		},
+	));
+	builder.add_node(FlowNode::new(
+		OperatorId(2),
+		OperatorDef::Lookup {
+			join_type: JoinType::Inner,
+			right,
+			left: vec![],
+			alias: Some("price".to_string()),
+			with: LookupWith {
+				drop: None,
+				forget: None,
+				emit: Emit::Off,
+				exact: false,
+			},
+		},
+	));
+	builder.add_edge(FlowEdge::new(1u64, FlowId(1), SOURCE, OperatorId(2))).unwrap();
+	builder.build()
+}
+
+fn lookup_engine(engine: &TestEngine) -> FlowEngineInner {
+	FlowEngineInner::new(
+		engine.catalog(),
+		engine.executor().routines.clone(),
+		RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
+		Arc::new(EmptyOperatorProvider),
+		FlowSubstrate::with_dictionary(
+			engine.inner().dictionary_allocators(),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		),
+		OperatorMetricsRegistry::new(),
+	)
+}
+
+#[test]
+fn a_lookup_on_a_deferred_view_holds_the_flow_watermark_at_the_views_output_watermark() {
+	let engine = TestEngine::new();
+	let mut inner = lookup_engine(&engine);
+	let view = ObjectId::View(ViewId(9));
+	let flow = lookup_flow(LookupObject::View(ViewId(9)));
+	inner.register_flow_dag(flow.clone());
+	inner.add_lookup_source(FlowId(1), OperatorId(2), view);
+	inner.add_sink(FlowId(2), OperatorId(4), view);
+	inner.substrate.output_watermarks.publish(view, at_millis(30_000), CommitVersion(1));
+
+	let mut txn = deferred(&engine);
+	SourceWatermarks::advance(SOURCE, &mut txn, at_millis(90_000)).unwrap();
+	let topo = flow.topological_order();
+	inner.process_version(&mut txn, &flow, FlowId(1), ChangeVersion::from(CommitVersion(5)), vec![], topo).unwrap();
+
+	assert_eq!(inner.flow_watermark_sources(&flow), vec![SOURCE, OperatorId(2)]);
+	assert_eq!(
+		SourceWatermarks::source_watermark(OperatorId(2), &mut txn).unwrap(),
+		at_millis(30_000),
+		"the view's published watermark must reach the lookup's own flow watermark"
+	);
+	assert_eq!(
+		SourceWatermarks::flow_watermark(&inner.flow_watermark_sources(&flow), &mut txn).unwrap(),
+		at_millis(30_000),
+		"the flow watermark must be the min of the left source and the lookup's view, not the left alone"
+	);
+}
+
+#[test]
+fn a_lookup_on_a_table_never_holds_the_flow_watermark() {
+	let engine = TestEngine::new();
+	let inner = lookup_engine(&engine);
+	let flow = lookup_flow(LookupObject::Table(TableId(4)));
+
+	assert_eq!(inner.flow_watermark_sources(&flow), vec![SOURCE]);
+}
+
+#[test]
+fn dropping_a_lookup_flow_unregisters_its_flow_watermark_source() {
+	let engine = TestEngine::new();
+	let mut inner = lookup_engine(&engine);
+	let view = ObjectId::View(ViewId(9));
+	let flow = lookup_flow(LookupObject::View(ViewId(9)));
+	inner.register_flow_dag(flow.clone());
+	inner.add_lookup_source(FlowId(1), OperatorId(2), view);
+
+	inner.remove_flow(FlowId(1));
+
+	assert!(inner.lookup_sources.is_empty());
+	assert_eq!(inner.flow_watermark_sources(&flow), vec![SOURCE]);
+}
+
+#[test]
+fn process_version_folds_an_assertion_into_the_output_watermark() {
+	let engine = TestEngine::new();
+	let mut inner = FlowEngineInner::new(
+		engine.catalog(),
+		engine.executor().routines.clone(),
+		RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build(),
+		Arc::new(EmptyOperatorProvider),
+		FlowSubstrate::with_dictionary(
+			engine.inner().dictionary_allocators(),
+			engine.inner().operator_state(),
+			WriteTracker::detached(),
+		),
+		OperatorMetricsRegistry::new(),
+	);
+	let mut builder = FlowDag::builder(FlowId(1));
+	builder.add_node(FlowNode::new(
+		SOURCE,
+		OperatorDef::SourceSeries {
+			series: SeriesId(9),
+			time_domain: TimeDomain::None,
+		},
+	));
+	let flow = builder.build();
+	inner.register_flow_dag(flow.clone());
+	inner.sources.insert(ObjectId::Series(SeriesId(9)), vec![(FlowId(1), SOURCE)]);
+
+	let mut txn = deferred(&engine);
+	let topo = flow.topological_order();
+	inner.process_version(
+		&mut txn,
+		&flow,
+		FlowId(1),
+		ChangeVersion::from(CommitVersion(1)),
+		vec![completeness_change(&[(9, at_millis(30_000))])],
+		topo,
+	)
+	.unwrap();
+
+	assert_eq!(
+		SourceWatermarks::source_watermark(SOURCE, &mut txn).unwrap(),
+		at_millis(30_000),
+		"the assertion must reach the output watermark through process_version, not only the helper"
+	);
+}
+
+#[test]
+fn an_assertion_advances_a_source_that_produced_no_rows_in_the_commit() {
+	let engine = TestEngine::new();
+	let mut txn = deferred(&engine);
+	let sources = BTreeMap::from([(ObjectId::Series(SeriesId(9)), vec![(FlowId(1), SOURCE)])]);
+	let asserted = BTreeMap::from([(9u64, at_millis(30_000))]);
+
+	let arrivals = completeness_arrivals(&sources, FlowId(1), &asserted);
+	capture_flow_watermark(&mut txn, &[SOURCE], &arrivals).unwrap();
+
+	assert_eq!(
+		SourceWatermarks::source_watermark(SOURCE, &mut txn).unwrap(),
+		at_millis(30_000),
+		"an assertion with no rows in the commit must still advance the source"
+	);
+}
+
+#[test]
+fn a_versions_own_rows_do_not_move_the_flow_watermark_the_operators_gate_against() {
+	let engine = TestEngine::new();
+	let mut txn = deferred(&engine);
+
+	capture_flow_watermark(
+		&mut txn,
+		&[SOURCE],
+		&[SourceArrival {
+			source: SOURCE,
+			at: at_millis(5_000),
+		}],
+	)
+	.unwrap();
+	capture_flow_watermark(
+		&mut txn,
+		&[SOURCE],
+		&[SourceArrival {
+			source: SOURCE,
+			at: at_millis(20_000),
+		}],
+	)
+	.unwrap();
+
+	assert_eq!(
+		txn.flow_watermark(),
+		Some(at_millis(5_000)),
+		"the flow watermark must be the one that existed before this version's rows, not after them"
+	);
+
+	assert_eq!(
+		SourceWatermarks::source_watermark(SOURCE, &mut txn).unwrap(),
+		at_millis(20_000),
+		"the version's rows must still have advanced the source, or the flow watermark is only stale \
+		 because nothing was folded in at all"
+	);
+}
+
+struct Recorder {
+	id: OperatorId,
+	order: InputOrder,
+	calls: Arc<Mutex<Vec<Vec<ChangeOrigin>>>>,
+}
+
+impl HostOperator for Recorder {
+	fn id(&self) -> OperatorId {
+		self.id
+	}
+
+	fn capabilities(&self) -> &[OperatorCapability] {
+		OperatorCapability::STANDARD
+	}
+
+	fn input_order(&self) -> InputOrder {
+		self.order
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		let origins = change
+			.diffs
+			.iter()
+			.map(|diff| diff.origin().cloned().unwrap_or(change.origin.clone()))
+			.collect();
+		self.calls.lock().unwrap().push(origins);
+		Ok(Change::from_flow(self.id, change.version, change.diffs, change.changed_at))
+	}
+}
+
+fn recorder(id: OperatorId, order: InputOrder) -> (Box<Recorder>, Arc<Mutex<Vec<Vec<ChangeOrigin>>>>) {
+	let calls = Arc::new(Mutex::new(Vec::new()));
+	(
+		Box::new(Recorder {
+			id,
+			order,
+			calls: calls.clone(),
+		}),
+		calls,
+	)
+}
+
+fn one_row_change(origin: ObjectId) -> Change {
+	let post = from_rows(&["k"], &[vec![Value::Uint8(1)]]).unwrap();
+	Change {
+		origin: ChangeOrigin::Object(origin),
+		version: ChangeVersion::from(CommitVersion(5)),
+		diffs: smallvec![Diff::insert(post)],
+		changed_at: DateTime::default(),
+	}
+}
+
+#[test]
+fn a_version_from_a_view_and_a_table_reaches_a_two_input_node_in_one_dispatch_right_first() {
+	let engine = TestEngine::new();
+	let mut inner = lookup_engine(&engine);
+	let left = OperatorId(1);
+	let right = OperatorId(2);
+	let paired = OperatorId(3);
+	let mut builder = FlowDag::builder(FlowId(1));
+	builder.add_node(FlowNode::new(
+		left,
+		OperatorDef::SourceView {
+			view: ViewId(9),
+		},
+	));
+	builder.add_node(FlowNode::new(
+		right,
+		OperatorDef::SourceTable {
+			table: TableId(3),
+			time_domain: TimeDomain::None,
+		},
+	));
+	builder.add_node(FlowNode::new(
+		paired,
+		OperatorDef::Lookup {
+			join_type: JoinType::Inner,
+			right: LookupObject::Table(TableId(3)),
+			left: vec![],
+			alias: Some("price".to_string()),
+			with: LookupWith {
+				drop: None,
+				forget: None,
+				emit: Emit::On,
+				exact: false,
+			},
+		},
+	));
+	builder.add_edge(FlowEdge::new(1u64, FlowId(1), left, paired)).unwrap();
+	builder.add_edge(FlowEdge::new(2u64, FlowId(1), right, paired)).unwrap();
+	let flow = builder.build();
+	inner.register_flow_dag(flow.clone());
+	inner.sources.insert(ObjectId::View(ViewId(9)), vec![(FlowId(1), left)]);
+	inner.sources.insert(ObjectId::Table(TableId(3)), vec![(FlowId(1), right)]);
+	let (left_op, _) = recorder(left, InputOrder::Declared);
+	let (right_op, _) = recorder(right, InputOrder::Declared);
+	let (paired_op, calls) = recorder(paired, InputOrder::Reversed);
+	inner.insert_operator(FlowId(1), left, left_op);
+	inner.insert_operator(FlowId(1), right, right_op);
+	inner.insert_operator(FlowId(1), paired, paired_op);
+
+	let mut txn = deferred(&engine);
+	let topo = flow.topological_order();
+	inner.process_version(
+		&mut txn,
+		&flow,
+		FlowId(1),
+		ChangeVersion::from(CommitVersion(5)),
+		vec![one_row_change(ObjectId::View(ViewId(9))), one_row_change(ObjectId::Table(TableId(3)))],
+		topo,
+	)
+	.unwrap();
+
+	assert_eq!(
+		*calls.lock().unwrap(),
+		vec![vec![ChangeOrigin::Flow(right), ChangeOrigin::Flow(left)]],
+		"one version must reach a two-input node in one dispatch with its right side first, not one run per \
+		 origin kind"
+	);
+}

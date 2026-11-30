@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_value::value::{
+	Value,
+	container::{
+		any_array::push_any,
+		dictionary_array,
+		digest_array::push_digest,
+		temporal_array::{date_to_native, datetime_to_native, duration_to_native, time_to_native},
+	},
+};
+
+use crate::value::column::builder::{ColumnBuilder, TypedBuilder, append_fixed};
+
+macro_rules! push_or_promote {
+	(native $self:expr, $val:expr, $col_variant:ident) => {
+		match &mut $self.inner {
+			TypedBuilder::$col_variant(builder) => builder.append_value($val),
+			_ => unimplemented!(),
+		}
+	};
+
+	(temporal $self:expr, $val:expr, $col_variant:ident, $to_native:ident) => {
+		match &mut $self.inner {
+			TypedBuilder::$col_variant(builder) => builder.append_value($to_native($val)),
+			_ => unimplemented!(),
+		}
+	};
+
+	(fixed $self:expr, $val:expr, $col_variant:ident) => {
+		match &mut $self.inner {
+			TypedBuilder::$col_variant(builder) => append_fixed(builder, $val.as_bytes()),
+			_ => unimplemented!(),
+		}
+	};
+
+	(varlen $self:expr, $val:expr, $col_variant:ident) => {
+		match &mut $self.inner {
+			TypedBuilder::$col_variant {
+				builder,
+				..
+			} => builder.append_value($val),
+			_ => unimplemented!(),
+		}
+	};
+
+	(decimal $self:expr, $val:expr, $col_variant:ident) => {
+		match &mut $self.inner {
+			TypedBuilder::$col_variant(builder) => builder.push(&$val),
+			_ => unimplemented!(),
+		}
+	};
+}
+
+impl ColumnBuilder {
+	pub fn push_value(&mut self, value: Value) {
+		if matches!(self.inner, TypedBuilder::None(_)) && !matches!(value, Value::None { .. }) {
+			panic!("the untyped none column can not take a value of type {:?}", value.get_type());
+		}
+		match value {
+			Value::Enum(_) => {
+				unreachable!("enum columns are only made at the result edge or from one value")
+			}
+			Value::Boolean(v) => match &mut self.inner {
+				TypedBuilder::Bool(builder) => builder.append_value(v),
+				_ => unimplemented!(),
+			},
+			Value::Float4(v) => push_or_promote!(native self, v.value(), Float4),
+			Value::Float8(v) => push_or_promote!(native self, v.value(), Float8),
+			Value::Int1(v) => push_or_promote!(native self, v, Int1),
+			Value::Int2(v) => push_or_promote!(native self, v, Int2),
+			Value::Int4(v) => push_or_promote!(native self, v, Int4),
+			Value::Int8(v) => push_or_promote!(native self, v, Int8),
+			Value::Int16(v) => push_or_promote!(native self, v, Int16),
+			Value::Uint1(v) => push_or_promote!(native self, v, Uint1),
+			Value::Uint2(v) => push_or_promote!(native self, v, Uint2),
+			Value::Uint4(v) => push_or_promote!(native self, v, Uint4),
+			Value::Uint8(v) => push_or_promote!(native self, v, Uint8),
+			Value::Uint16(v) => push_or_promote!(native self, v, Uint16),
+			Value::Utf8(v) => push_or_promote!(varlen self, v, Utf8),
+			Value::Date(v) => push_or_promote!(temporal self, v, Date, date_to_native),
+			Value::DateTime(v) => push_or_promote!(temporal self, v, DateTime, datetime_to_native),
+			Value::Time(v) => push_or_promote!(temporal self, v, Time, time_to_native),
+			Value::Duration(v) => push_or_promote!(temporal self, v, Duration, duration_to_native),
+			Value::Uuid4(v) => push_or_promote!(fixed self, v, Uuid4),
+			Value::Uuid7(v) => push_or_promote!(fixed self, v, Uuid7),
+			Value::IdentityId(v) => push_or_promote!(fixed self, v, IdentityId),
+			Value::DictionaryId(v) => match &mut self.inner {
+				TypedBuilder::DictionaryId {
+					builder,
+					..
+				} => append_fixed(builder, &dictionary_array::encode(v)),
+				_ => unimplemented!(),
+			},
+			Value::Blob(v) => push_or_promote!(varlen self, v.as_bytes(), Blob),
+			Value::Decimal(v) => push_or_promote!(decimal self, v, Decimal),
+			Value::None {
+				..
+			} => self.push_none(),
+			Value::Type(t) => self.push_value(Value::Any(Box::new(Value::Type(t)))),
+			Value::List(v) => self.push_value(Value::Any(Box::new(Value::List(v)))),
+			Value::Record(v) => self.push_value(Value::Any(Box::new(Value::Record(v)))),
+			Value::Tuple(v) => self.push_value(Value::Any(Box::new(Value::Tuple(v)))),
+			Value::Any(v) => match &mut self.inner {
+				TypedBuilder::Any {
+					builder,
+					..
+				} => push_any(builder, &v),
+				_ => unreachable!("Cannot push Any value to non-Any column"),
+			},
+			Value::Digest(digest) => match &mut self.inner {
+				TypedBuilder::Digest {
+					builder,
+					inner,
+					accuracy,
+				} => {
+					if digest.inner() != inner || digest.accuracy() != *accuracy {
+						panic!(
+							"cannot push a Digest({}, {}) into a Digest({inner}, {accuracy}) column",
+							digest.inner(),
+							digest.accuracy()
+						);
+					}
+					push_digest(builder, &digest);
+				}
+				_ => unimplemented!(),
+			},
+		}
+	}
+}
+
+#[cfg(test)]
+#[allow(clippy::approx_constant)]
+pub mod tests;

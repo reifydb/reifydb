@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_core::{
+	expression::{
+		AddExpression, AndExpression, CallExpression, ColumnExpression, ConstantExpression, DivExpression,
+		ElseIfExpression, EqExpression, GreaterThanExpression, IdentExpression, IfExpression, MulExpression,
+		OrExpression, PrefixExpression, PrefixOperator,
+	},
+	interface::identifier::{ColumnIdentifier, ColumnObject},
+};
+use reifydb_value::fragment::Fragment;
+
+use super::*;
+
+fn frag(s: &str) -> Fragment {
+	Fragment::internal(s)
+}
+
+fn num(n: &str) -> Expression {
+	Expression::Constant(ConstantExpression::Number {
+		fragment: frag(n),
+	})
+}
+
+fn boolean(s: &str) -> Expression {
+	Expression::Constant(ConstantExpression::Bool {
+		fragment: frag(s),
+	})
+}
+
+fn col(name: &str) -> Expression {
+	Expression::Column(ColumnExpression(ColumnIdentifier {
+		object: ColumnObject::Qualified {
+			namespace: frag("ns"),
+			name: frag("tbl"),
+		},
+		name: frag(name),
+	}))
+}
+
+fn add(l: Expression, r: Expression) -> Expression {
+	Expression::Add(AddExpression {
+		left: Box::new(l),
+		right: Box::new(r),
+		fragment: frag("+"),
+	})
+}
+
+fn mul(l: Expression, r: Expression) -> Expression {
+	Expression::Mul(MulExpression {
+		left: Box::new(l),
+		right: Box::new(r),
+		fragment: frag("*"),
+	})
+}
+
+fn gt(l: Expression, r: Expression) -> Expression {
+	Expression::GreaterThan(GreaterThanExpression {
+		left: Box::new(l),
+		right: Box::new(r),
+		fragment: frag(">"),
+	})
+}
+
+fn eq(l: Expression, r: Expression) -> Expression {
+	Expression::Equal(EqExpression {
+		left: Box::new(l),
+		right: Box::new(r),
+		fragment: frag("=="),
+	})
+}
+
+fn and(l: Expression, r: Expression) -> Expression {
+	Expression::And(AndExpression {
+		left: Box::new(l),
+		right: Box::new(r),
+		fragment: frag("and"),
+	})
+}
+
+fn or(l: Expression, r: Expression) -> Expression {
+	Expression::Or(OrExpression {
+		left: Box::new(l),
+		right: Box::new(r),
+		fragment: frag("or"),
+	})
+}
+
+fn not(e: Expression) -> Expression {
+	Expression::Prefix(PrefixExpression {
+		operator: PrefixOperator::Not(frag("not")),
+		expression: Box::new(e),
+		fragment: frag("not"),
+	})
+}
+
+fn neg(e: Expression) -> Expression {
+	Expression::Prefix(PrefixExpression {
+		operator: PrefixOperator::Minus(frag("-")),
+		expression: Box::new(e),
+		fragment: frag("-"),
+	})
+}
+
+fn assert_constant_number(expr: &Expression, expected: &str) {
+	match expr {
+		Expression::Constant(ConstantExpression::Number {
+			fragment,
+		}) => assert_eq!(fragment.text(), expected),
+		other => panic!("expected Constant(Number {:?}), got {:?}", expected, other),
+	}
+}
+
+fn assert_constant_bool(expr: &Expression, expected: bool) {
+	match expr {
+		Expression::Constant(ConstantExpression::Bool {
+			fragment,
+		}) => assert_eq!(
+			fragment.text(),
+			if expected {
+				"true"
+			} else {
+				"false"
+			}
+		),
+		other => panic!("expected Constant(Bool {}), got {:?}", expected, other),
+	}
+}
+
+#[test]
+fn folds_int_addition() {
+	let mut e = add(num("1"), num("2"));
+	fold(&mut e);
+	assert_constant_number(&e, "3");
+}
+
+#[test]
+fn folds_nested_int_arith() {
+	let mut e = add(num("1"), mul(num("2"), num("3")));
+	fold(&mut e);
+	assert_constant_number(&e, "7");
+}
+
+#[test]
+fn partial_fold_with_column() {
+	let mut e = add(add(num("1"), num("2")), col("x"));
+	fold(&mut e);
+	match &e {
+		Expression::Add(a) => {
+			assert_constant_number(&a.left, "3");
+			assert!(matches!(&*a.right, Expression::Column(_)));
+		}
+		other => panic!("expected Add, got {:?}", other),
+	}
+}
+
+#[test]
+fn folds_comparison_int() {
+	let mut e = gt(num("5"), num("3"));
+	fold(&mut e);
+	assert_constant_bool(&e, true);
+}
+
+#[test]
+fn folds_comparison_eq_bool() {
+	let mut e = eq(boolean("true"), boolean("true"));
+	fold(&mut e);
+	assert_constant_bool(&e, true);
+}
+
+#[test]
+fn folds_logic_and_both_known() {
+	let mut e = and(boolean("true"), boolean("false"));
+	fold(&mut e);
+	assert_constant_bool(&e, false);
+}
+
+#[test]
+fn true_and_an_untyped_column_is_not_folded() {
+	let mut e = and(boolean("true"), col("x"));
+	fold(&mut e);
+	assert!(matches!(e, Expression::And(_)));
+}
+
+#[test]
+fn false_and_an_untyped_column_is_not_folded() {
+	let mut e = and(boolean("false"), col("x"));
+	fold(&mut e);
+	assert!(matches!(e, Expression::And(_)));
+}
+
+#[test]
+fn false_or_an_untyped_column_is_not_folded() {
+	let mut e = or(boolean("false"), col("x"));
+	fold(&mut e);
+	assert!(matches!(e, Expression::Or(_)));
+}
+
+#[test]
+fn true_or_an_untyped_column_is_not_folded() {
+	let mut e = or(boolean("true"), col("x"));
+	fold(&mut e);
+	assert!(matches!(e, Expression::Or(_)));
+}
+
+#[test]
+fn true_and_a_compare_folds_to_the_compare() {
+	for mut e in [and(boolean("true"), gt(col("x"), num("1"))), and(gt(col("x"), num("1")), boolean("true"))] {
+		fold(&mut e);
+		assert!(matches!(e, Expression::GreaterThan(_)), "{e:?}");
+	}
+}
+
+#[test]
+fn false_or_a_compare_folds_to_the_compare() {
+	for mut e in [or(boolean("false"), gt(col("x"), num("1"))), or(gt(col("x"), num("1")), boolean("false"))] {
+		fold(&mut e);
+		assert!(matches!(e, Expression::GreaterThan(_)), "{e:?}");
+	}
+}
+
+#[test]
+fn folds_not_true_to_false() {
+	let mut e = not(boolean("true"));
+	fold(&mut e);
+	assert_constant_bool(&e, false);
+}
+
+#[test]
+fn folds_negation_of_int() {
+	let mut e = neg(num("5"));
+	fold(&mut e);
+	assert_constant_number(&e, "-5");
+}
+
+#[test]
+fn dead_branch_if_true_takes_then() {
+	let mut e = Expression::If(IfExpression {
+		condition: Box::new(boolean("true")),
+		then_expr: Box::new(col("x")),
+		else_ifs: vec![],
+		else_expr: Some(Box::new(col("y"))),
+		fragment: frag("if"),
+	});
+	fold(&mut e);
+	match &e {
+		Expression::Column(c) => assert_eq!(c.0.name.text(), "x"),
+		other => panic!("expected col(x), got {:?}", other),
+	}
+}
+
+#[test]
+fn dead_branch_if_false_else_if_true_takes_elif_then() {
+	let mut e = Expression::If(IfExpression {
+		condition: Box::new(boolean("false")),
+		then_expr: Box::new(col("x")),
+		else_ifs: vec![ElseIfExpression {
+			condition: Box::new(boolean("true")),
+			then_expr: Box::new(col("y")),
+			fragment: frag("else if"),
+		}],
+		else_expr: Some(Box::new(col("z"))),
+		fragment: frag("if"),
+	});
+	fold(&mut e);
+	match &e {
+		Expression::Column(c) => assert_eq!(c.0.name.text(), "y"),
+		other => panic!("expected col(y), got {:?}", other),
+	}
+}
+
+#[test]
+fn dead_branch_if_false_no_else_yields_none() {
+	let mut e = Expression::If(IfExpression {
+		condition: Box::new(boolean("false")),
+		then_expr: Box::new(col("x")),
+		else_ifs: vec![],
+		else_expr: None,
+		fragment: frag("if"),
+	});
+	fold(&mut e);
+	assert!(matches!(e, Expression::Constant(ConstantExpression::None { .. })));
+}
+
+#[test]
+fn if_with_non_constant_condition_unchanged() {
+	let mut e = Expression::If(IfExpression {
+		condition: Box::new(col("c")),
+		then_expr: Box::new(col("x")),
+		else_ifs: vec![],
+		else_expr: Some(Box::new(col("y"))),
+		fragment: frag("if"),
+	});
+	fold(&mut e);
+	assert!(matches!(e, Expression::If(_)));
+}
+
+#[test]
+fn does_not_fold_when_column_present() {
+	let mut e = add(col("x"), num("1"));
+	fold(&mut e);
+	assert!(matches!(e, Expression::Add(_)));
+}
+
+#[test]
+fn does_not_fold_through_call() {
+	let mut e = Expression::Call(CallExpression {
+		func: IdentExpression(frag("len")),
+		args: vec![num("1"), num("2")],
+		fragment: frag("len()"),
+		full_fragment: frag("len()"),
+	});
+	fold(&mut e);
+	assert!(matches!(e, Expression::Call(_)));
+}
+
+#[test]
+fn does_not_fold_div_by_zero() {
+	let mut e = Expression::Div(DivExpression {
+		left: Box::new(num("10")),
+		right: Box::new(num("0")),
+		fragment: frag("/"),
+	});
+	fold(&mut e);
+	assert!(matches!(e, Expression::Div(_)));
+}

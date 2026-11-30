@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+pub trait SafeSub: Sized {
+	fn checked_sub(&self, r: &Self) -> Option<Self>;
+	fn saturating_sub(&self, r: &Self) -> Self;
+	fn wrapping_sub(&self, r: &Self) -> Self;
+}
+
+macro_rules! impl_safe_sub {
+    ($($t:ty),*) => {
+        $(
+            impl SafeSub for $t {
+                fn checked_sub(&self, r: &Self) -> Option<Self> {
+                    <$t>::checked_sub(*self, *r)
+                }
+                fn saturating_sub(&self, r: &Self) -> Self {
+                    <$t>::saturating_sub(*self, *r)
+                }
+                fn wrapping_sub(&self, r: &Self) -> Self {
+                    <$t>::wrapping_sub(*self, *r)
+                }
+            }
+        )*
+    };
+}
+
+impl_safe_sub!(i8, i16, i32, i64, i128, u8, u16, u32, u64, u128);
+
+use crate::value::decimal::Decimal;
+
+impl SafeSub for Decimal {
+	fn checked_sub(&self, r: &Self) -> Option<Self> {
+		Decimal::checked_sub(self, r)
+	}
+
+	fn saturating_sub(&self, r: &Self) -> Self {
+		Decimal::saturating_sub(self, r)
+	}
+
+	fn wrapping_sub(&self, r: &Self) -> Self {
+		Decimal::saturating_sub(self, r)
+	}
+}
+
+impl SafeSub for f32 {
+	fn checked_sub(&self, r: &Self) -> Option<Self> {
+		let result = *self - *r;
+		if result.is_infinite() && self.is_finite() && r.is_finite() {
+			None
+		} else {
+			Some(result)
+		}
+	}
+
+	fn saturating_sub(&self, r: &Self) -> Self {
+		let result = *self - *r;
+		if result.is_infinite() {
+			if result.is_sign_negative() {
+				f32::MIN
+			} else {
+				f32::MAX
+			}
+		} else {
+			result
+		}
+	}
+
+	fn wrapping_sub(&self, r: &Self) -> Self {
+		*self - *r
+	}
+}
+
+impl SafeSub for f64 {
+	fn checked_sub(&self, r: &Self) -> Option<Self> {
+		let result = *self - *r;
+		if result.is_infinite() && self.is_finite() && r.is_finite() {
+			None
+		} else {
+			Some(result)
+		}
+	}
+
+	fn saturating_sub(&self, r: &Self) -> Self {
+		let result = *self - *r;
+		if result.is_infinite() {
+			if result.is_sign_negative() {
+				f64::MIN
+			} else {
+				f64::MAX
+			}
+		} else {
+			result
+		}
+	}
+
+	fn wrapping_sub(&self, r: &Self) -> Self {
+		*self - *r
+	}
+}
+
+#[cfg(test)]
+pub mod tests;

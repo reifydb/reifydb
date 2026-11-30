@@ -1,0 +1,343 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
+use reifydb_codec::row::{
+	bytes::RowBuilder,
+	shape::{RowFamily, RowShape, RowShapeField},
+};
+use reifydb_core::{
+	common::{ChangeVersion, CommitVersion},
+	interface::{
+		catalog::{id::TableId, object::ObjectId},
+		change::{Change, ChangeOrigin, Diff, Diffs},
+	},
+	value::{
+		batch::{batch, concat},
+		column::builder::ColumnBuilder,
+	},
+};
+use reifydb_testing_chaos::operator::event::Row;
+use reifydb_value::value::{
+	Value,
+	constraint::Constraint,
+	container::temporal_array::datetime_array,
+	datetime::DateTime,
+	diff_type::DiffType,
+	row_number::RowNumber,
+	system_columns::{SystemColumn, stamp_system_columns},
+};
+
+pub struct TestRowBuilder {
+	row_number: RowNumber,
+	values: Vec<Value>,
+	shape: Option<RowShape>,
+	time: Option<DateTime>,
+}
+
+impl TestRowBuilder {
+	pub fn new(row_number: impl Into<RowNumber>) -> Self {
+		Self {
+			row_number: row_number.into(),
+			values: Vec::new(),
+			shape: None,
+			time: None,
+		}
+	}
+
+	pub fn with_time(mut self, time: DateTime) -> Self {
+		self.time = Some(time);
+		self
+	}
+
+	pub fn with_values(mut self, values: Vec<Value>) -> Self {
+		self.values = values;
+		self
+	}
+
+	pub fn add_value(mut self, value: Value) -> Self {
+		self.values.push(value);
+		self
+	}
+
+	pub fn with_shape(mut self, shape: RowShape) -> Self {
+		self.shape = Some(shape);
+		self
+	}
+
+	pub fn build(self) -> Row {
+		let shape = if let Some(shape) = self.shape {
+			shape
+		} else {
+			let fields: Vec<RowShapeField> = self
+				.values
+				.iter()
+				.enumerate()
+				.map(|(i, v)| RowShapeField::unconstrained(format!("field{}", i), v.get_type()))
+				.collect();
+			RowShape::new(RowFamily::Table, fields)
+		};
+
+		let mut encoded = shape.allocate_table();
+		shape.set_values(&mut encoded, &self.values);
+		if let Some(time) = self.time {
+			encoded.set_time(time);
+		}
+
+		Row {
+			number: self.row_number,
+			encoded: encoded.freeze_bytes(),
+			shape,
+		}
+	}
+}
+
+pub struct TestOperatorRowBuilder {
+	row_number: RowNumber,
+	values: Vec<Value>,
+	fields: Option<Vec<RowShapeField>>,
+	time: Option<DateTime>,
+}
+
+impl TestOperatorRowBuilder {
+	pub fn new(row_number: impl Into<RowNumber>) -> Self {
+		Self {
+			row_number: row_number.into(),
+			values: Vec::new(),
+			fields: None,
+			time: None,
+		}
+	}
+
+	pub fn with_time(mut self, time: DateTime) -> Self {
+		self.time = Some(time);
+		self
+	}
+
+	pub fn with_values(mut self, values: Vec<Value>) -> Self {
+		self.values = values;
+		self
+	}
+
+	pub fn add_value(mut self, value: Value) -> Self {
+		self.values.push(value);
+		self
+	}
+
+	pub fn with_fields(mut self, fields: Vec<RowShapeField>) -> Self {
+		self.fields = Some(fields);
+		self
+	}
+
+	pub fn build(self) -> Row {
+		let fields = self.fields.unwrap_or_else(|| {
+			self.values
+				.iter()
+				.enumerate()
+				.map(|(i, v)| RowShapeField::unconstrained(format!("field{}", i), v.get_type()))
+				.collect()
+		});
+		let shape = RowShape::new(RowFamily::Operator, fields);
+
+		let mut encoded = shape.allocate_operator();
+		shape.set_values(&mut encoded, &self.values);
+		if let Some(time) = self.time {
+			encoded.set_time(time);
+		}
+
+		Row {
+			number: self.row_number,
+			encoded: encoded.freeze_bytes(),
+			shape,
+		}
+	}
+}
+
+pub struct TestChangeBuilder {
+	origin: ChangeOrigin,
+	diffs: Diffs,
+	version: CommitVersion,
+	changed_at: DateTime,
+	run: Option<(DiffType, Vec<RecordBatch>, Vec<RecordBatch>)>,
+}
+
+impl Default for TestChangeBuilder {
+	fn default() -> Self {
+		Self::new()
+	}
+}
+
+impl TestChangeBuilder {
+	pub fn new() -> Self {
+		Self {
+			origin: ChangeOrigin::Object(ObjectId::Table(TableId(1))),
+			diffs: Diffs::new(),
+			version: CommitVersion(1),
+			changed_at: DateTime::default(),
+			run: None,
+		}
+	}
+
+	pub fn with_version(mut self, version: CommitVersion) -> Self {
+		self.version = version;
+		self
+	}
+
+	pub fn insert(mut self, row: Row) -> Self {
+		self.extend_run(DiffType::Insert, None, Some(row_batch(&row)));
+		self
+	}
+
+	pub fn insert_row(self, row_number: impl Into<RowNumber>, values: Vec<Value>) -> Self {
+		let row = TestOperatorRowBuilder::new(row_number).with_values(values).build();
+		self.insert(row)
+	}
+
+	pub fn update(mut self, pre: Row, post: Row) -> Self {
+		self.extend_run(DiffType::Update, Some(row_batch(&pre)), Some(row_batch(&post)));
+		self
+	}
+
+	pub fn update_row(
+		self,
+		row_number: impl Into<RowNumber>,
+		pre_values: Vec<Value>,
+		post_values: Vec<Value>,
+	) -> Self {
+		let row_number = row_number.into();
+		let pre = TestOperatorRowBuilder::new(row_number).with_values(pre_values).build();
+		let post = TestOperatorRowBuilder::new(row_number).with_values(post_values).build();
+		self.update(pre, post)
+	}
+
+	pub fn remove(mut self, row: Row) -> Self {
+		self.extend_run(DiffType::Remove, Some(row_batch(&row)), None);
+		self
+	}
+
+	pub fn remove_row(self, row_number: impl Into<RowNumber>, values: Vec<Value>) -> Self {
+		let row = TestOperatorRowBuilder::new(row_number).with_values(values).build();
+		self.remove(row)
+	}
+
+	pub fn build(mut self) -> Change {
+		self.close_run();
+		Change {
+			origin: self.origin,
+			diffs: self.diffs,
+			version: ChangeVersion::from(self.version),
+			changed_at: self.changed_at,
+		}
+	}
+}
+
+impl TestChangeBuilder {
+	fn extend_run(&mut self, kind: DiffType, pre: Option<RecordBatch>, post: Option<RecordBatch>) {
+		let same_schema = |next: &Option<RecordBatch>, run: &[RecordBatch]| match (next, run.last()) {
+			(Some(next), Some(last)) => {
+				let widened = |batch: &RecordBatch| {
+					batch.schema_ref()
+						.fields()
+						.iter()
+						.map(|field| field.as_ref().clone().with_nullable(true))
+						.collect::<Vec<_>>()
+				};
+				widened(next) == widened(last)
+			}
+			(None, None) => true,
+			_ => false,
+		};
+		let joins = matches!(&self.run, Some((run_kind, pres, posts))
+			if *run_kind == kind && same_schema(&pre, pres) && same_schema(&post, posts));
+		if !joins {
+			self.close_run();
+			self.run = Some((kind, Vec::new(), Vec::new()));
+		}
+		let (_, pres, posts) = self.run.as_mut().expect("a run is open after the check above");
+		pres.extend(pre);
+		posts.extend(post);
+	}
+
+	fn close_run(&mut self) {
+		let Some((kind, pres, posts)) = self.run.take() else {
+			return;
+		};
+		self.diffs.push(match kind {
+			DiffType::Insert => Diff::insert(glued(&posts)),
+			DiffType::Update => Diff::update(glued(&pres), glued(&posts)),
+			DiffType::Remove => Diff::remove(glued(&pres)),
+		});
+	}
+}
+
+fn row_batch(row: &Row) -> RecordBatch {
+	let shape = &row.shape;
+	let mut columns = Vec::with_capacity(shape.fields().len());
+	for (index, field) in shape.fields().iter().enumerate() {
+		let value = shape.get_value(&row.encoded, index);
+		let column_type = match value {
+			Value::None {
+				..
+			} => field.constraint.get_type(),
+			Value::Decimal(_) => field.constraint.get_type().inner_type().clone(),
+			_ => value.get_type(),
+		};
+		let mut builder = ColumnBuilder::with_capacity(column_type, 1);
+		builder.push_value(value);
+		if let Some(Constraint::Dictionary(dictionary, _)) = field.constraint.constraint() {
+			builder.set_dictionary_id(*dictionary);
+		}
+		columns.push(builder.finish(&field.name));
+	}
+	let carried = shape.family().system_columns();
+	let mut stamps: Vec<(SystemColumn, ArrayRef)> =
+		vec![(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![row.number.0])))];
+	if carried.contains(&SystemColumn::CreatedAt) {
+		stamps.push((SystemColumn::CreatedAt, Arc::new(datetime_array([shape.created_at(&row.encoded)]))));
+	}
+	if carried.contains(&SystemColumn::UpdatedAt) {
+		stamps.push((SystemColumn::UpdatedAt, Arc::new(datetime_array([shape.updated_at(&row.encoded)]))));
+	}
+	if let Some(time) = shape.time(&row.encoded) {
+		stamps.push((SystemColumn::Time, Arc::new(datetime_array([time]))));
+	}
+	match batch(columns).and_then(|columns| stamp_system_columns(columns, stamps)) {
+		Ok(batch) => batch,
+		Err(e) => panic!("test change row {} does not build a batch: {e}", row.number.0),
+	}
+}
+
+fn glued(batches: &[RecordBatch]) -> RecordBatch {
+	match concat(batches) {
+		Ok(batch) => batch,
+		Err(e) => panic!("test change rows of one shape do not glue into one batch: {e}"),
+	}
+}
+
+pub mod helpers {
+	use reifydb_core::interface::change::Change;
+	use reifydb_value::value::row_number::RowNumber;
+
+	use super::*;
+
+	pub fn int_row(row_number: impl Into<RowNumber>, value: i8) -> Row {
+		TestRowBuilder::new(row_number).with_values(vec![Value::Int8(value as i64)]).build()
+	}
+
+	pub fn insert_change(row: Row) -> Change {
+		TestChangeBuilder::new().insert(row).build()
+	}
+
+	pub fn batch_insert_change(rows: Vec<Row>) -> Change {
+		let mut builder = TestChangeBuilder::new();
+		for row in rows {
+			builder = builder.insert(row);
+		}
+		builder.build()
+	}
+}
+
+#[cfg(test)]
+pub mod tests;

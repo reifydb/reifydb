@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{fmt::Debug, hash::Hash};
+
+use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
+use reifydb_core::metrics::heap::HeapSize;
+use reifydb_macro::operator_state;
+
+use super::base::ImmutableBase;
+use crate::window::{
+	accumulator::{MergeAccumulator, WindowAccumulator},
+	span::{Slot, SlotSpan},
+};
+
+#[operator_state]
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImmutableMin<S: Slot, V: Ord> {
+	base: ImmutableBase<S, V>,
+	immutable: Option<V>,
+}
+
+impl<S: Slot, V: Ord> Default for ImmutableMin<S, V> {
+	fn default() -> Self {
+		Self {
+			base: ImmutableBase::default(),
+			immutable: None,
+		}
+	}
+}
+
+impl<S: Slot, V: Ord + Clone> ImmutableMin<S, V> {
+	pub fn immutable(immutable: SlotSpan<S>) -> Self {
+		Self::maybe_immutable(Some(immutable))
+	}
+
+	pub fn maybe_immutable(immutable: Option<SlotSpan<S>>) -> Self {
+		Self {
+			base: ImmutableBase::maybe_immutable(immutable),
+			immutable: None,
+		}
+	}
+
+	pub fn min(&self) -> Option<V> {
+		let tail_min = self.base.tail().values().min().cloned();
+		match (self.immutable.clone(), tail_min) {
+			(Some(s), Some(t)) => Some(s.min(t)),
+			(Some(s), None) => Some(s),
+			(None, Some(t)) => Some(t),
+			(None, None) => None,
+		}
+	}
+
+	fn fold(&mut self, v: V) {
+		self.immutable = Some(match self.immutable.take() {
+			Some(s) => s.min(v),
+			None => v,
+		});
+	}
+}
+
+impl<S, V> MergeAccumulator for ImmutableMin<S, V>
+where
+	S: Slot + Hash,
+	V: Ord + Clone + Debug,
+	ImmutableMin<S, V>: OperatorState + StateCodec + HeapSize,
+{
+	fn merge(&mut self, other: &Self) {
+		if let Some(s) = other.immutable.clone() {
+			self.fold(s);
+		}
+		for (_, aged) in self.base.absorb(&other.base, |mine, theirs| mine.clone().min(theirs.clone())) {
+			self.fold(aged);
+		}
+	}
+
+	fn compacts(&self) -> bool {
+		self.base.immutable().is_some()
+	}
+}
+
+impl<S, V> WindowAccumulator for ImmutableMin<S, V>
+where
+	S: Slot + Hash,
+	V: Ord + Clone + Debug,
+	ImmutableMin<S, V>: OperatorState + StateCodec + HeapSize,
+{
+	type Contributions = Vec<(S, V)>;
+	type Output = V;
+
+	fn add(&mut self, contributions: &[(S, V)]) {
+		for contribution in contributions {
+			for (_, v) in self.base.push(contribution.0, contribution.1.clone()) {
+				self.immutable = Some(match self.immutable.take() {
+					Some(s) => s.min(v),
+					None => v,
+				});
+			}
+		}
+	}
+
+	fn remove(&mut self, contributions: &[(S, V)]) {
+		for contribution in contributions {
+			self.base.remove(&contribution.0);
+		}
+	}
+
+	fn finalize(&self) -> Option<V> {
+		self.min()
+	}
+}
+
+impl<S: Slot + HeapSize, V: Ord + HeapSize> HeapSize for ImmutableMin<S, V> {
+	fn heap_size(&self) -> usize {
+		self.base.heap_size() + self.immutable.heap_size()
+	}
+}
+
+#[cfg(test)]
+mod tests;

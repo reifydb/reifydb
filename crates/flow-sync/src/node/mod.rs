@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use arrow_schema::SchemaRef;
+use reifydb_core::interface::{catalog::flow::OperatorId, change::Change};
+use reifydb_flow::{
+	operator::{
+		append::AppendOperator,
+		extend::ExtendOperator,
+		filter::FilterOperator,
+		map::MapOperator,
+		sink::table::TableSink,
+		sort::SortOperator,
+		source::{SourceOperator, decode_change},
+	},
+	txn::{Emit, FlowStorageTransaction, Intern},
+};
+use reifydb_value::error::ValueError;
+
+pub enum Node {
+	Source(SourceOperator),
+	Filter(FilterOperator),
+	Map(MapOperator),
+	Extend(ExtendOperator),
+	Append(AppendOperator),
+	Sort(SortOperator),
+	Sink(TableSink),
+}
+
+impl Node {
+	pub fn id(&self) -> OperatorId {
+		match self {
+			Node::Source(source) => source.id(),
+			Node::Filter(filter) => filter.id(),
+			Node::Map(map) => map.id(),
+			Node::Extend(extend) => extend.id(),
+			Node::Append(append) => append.id(),
+			Node::Sort(sort) => sort.id(),
+			Node::Sink(sink) => sink.id(),
+		}
+	}
+
+	pub fn output_schema(&self) -> Option<SchemaRef> {
+		match self {
+			Node::Source(source) => source.output_schema(),
+			Node::Filter(filter) => filter.output_schema(),
+			Node::Map(map) => map.output_schema(),
+			Node::Extend(extend) => extend.output_schema(),
+			Node::Append(append) => append.output_schema(),
+			Node::Sort(sort) => sort.output_schema(),
+			Node::Sink(_) => None,
+		}
+	}
+
+	pub fn apply<T: FlowStorageTransaction + Emit + Intern>(
+		&mut self,
+		txn: &mut T,
+		change: Change,
+	) -> Result<Change, ValueError> {
+		match self {
+			Node::Source(source) => source.apply(change),
+			Node::Filter(filter) => filter.apply(txn, change),
+			Node::Map(map) => map.apply(txn, change),
+			Node::Extend(extend) => extend.apply(txn, change),
+			Node::Append(append) => append.apply(change),
+			Node::Sort(sort) => Ok(sort.apply(change)),
+			Node::Sink(sink) => {
+				let change = decode_change(txn, change)?;
+				let version = change.version;
+				let changed_at = change.changed_at;
+				sink.apply(txn, change)?;
+				Ok(Change::from_flow(sink.id(), version, Vec::new(), changed_at))
+			}
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests;

@@ -50,31 +50,4 @@ pub(crate) fn sumtype_from_bytes(bytes: &EncodedCatalogRow) -> Result<SumType, V
 }
 
 #[cfg(test)]
-mod tests {
-	use super::sumtype_from_bytes;
-	use crate::store::sumtype::shape::sumtype;
-
-	#[test]
-	fn a_sumtype_row_with_an_unknown_kind_is_corrupt() {
-		// Reading an unknown kind as an enum would run filters and writes against a type the row never
-		// declared.
-		let mut row = sumtype::allocate();
-		sumtype::set_name(&mut row, "phantom");
-		sumtype::set_variants_json(&mut row, "[]");
-		sumtype::set_kind(&mut row, 2);
-		let diagnostic = sumtype_from_bytes(&row.freeze()).unwrap_err().diagnostic();
-		assert_eq!(diagnostic.code, "CA_135");
-		assert!(diagnostic.message.contains("unknown kind 2"), "{}", diagnostic.message);
-	}
-
-	#[test]
-	fn a_sumtype_row_with_unreadable_variants_is_corrupt() {
-		// An empty variant list would turn every name into a not-a-variant error and hide the broken row.
-		let mut row = sumtype::allocate();
-		sumtype::set_name(&mut row, "phantom");
-		sumtype::set_variants_json(&mut row, "not json");
-		sumtype::set_kind(&mut row, 0);
-		let diagnostic = sumtype_from_bytes(&row.freeze()).unwrap_err().diagnostic();
-		assert_eq!(diagnostic.code, "CA_135");
-	}
-}
+mod tests;

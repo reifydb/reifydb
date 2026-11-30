@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_value::{
+	params::Params,
+	value::{Value, column_view::ColumnView, frame::frame::Frame},
+};
+
+use crate::vm::{Admin, executor::Executor};
+
+#[test]
+fn test_create_namespace() {
+	let instance = Executor::testing();
+	let mut txn = create_test_admin_transaction();
+
+	let r = instance.admin(
+		&mut txn,
+		Admin {
+			rql: "CREATE NAMESPACE my_shape",
+			params: Params::default(),
+		},
+	);
+	if let Some(e) = r.error {
+		panic!("{e:?}");
+	}
+	let frame = &r[0];
+
+	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
+	assert_eq!(value_at(frame, 2), Value::Boolean(true));
+
+	let r = instance.admin(
+		&mut txn,
+		Admin {
+			rql: "CREATE NAMESPACE IF NOT EXISTS my_shape",
+			params: Params::default(),
+		},
+	);
+	if let Some(e) = r.error {
+		panic!("{e:?}");
+	}
+	let frame = &r[0];
+	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
+	assert_eq!(value_at(frame, 2), Value::Boolean(false));
+
+	let r = instance.admin(
+		&mut txn,
+		Admin {
+			rql: "CREATE NAMESPACE my_shape",
+			params: Params::default(),
+		},
+	);
+	assert!(r.is_err());
+	assert_eq!(r.error.unwrap().diagnostic().code, "CA_001");
+}
+
+fn value_at(frame: &Frame, column: usize) -> Value {
+	ColumnView::try_from((frame.batch.column(column), frame.batch.schema_ref().field(column))).unwrap().get_value(0)
+}

@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_core::{
+	interface::catalog::id::SinkId,
+	key::{catalog::SinkKey, namespace::NamespaceSinkKey},
+};
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_value::error::ValueError;
+
+use crate::CatalogStore;
+
+impl CatalogStore {
+	pub(crate) fn drop_sink(txn: &mut AdminTransaction, sink_id: SinkId) -> Result<(), ValueError> {
+		let sink = CatalogStore::find_sink(&mut Transaction::Admin(&mut *txn), sink_id)?;
+
+		if let Some(sink) = sink {
+			txn.remove(vec![(NamespaceSinkKey::new(sink.namespace, sink_id).into(), None)])?;
+
+			txn.remove(vec![(SinkKey::new(sink_id).into(), None)])?;
+		}
+
+		Ok(())
+	}
+}
+
+#[cfg(test)]
+pub mod tests;

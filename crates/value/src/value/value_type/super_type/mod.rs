@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use crate::value::value_type::ValueType;
+
+impl ValueType {
+	pub fn super_type_of<I>(iter: I) -> ValueType
+	where
+		I: IntoIterator<Item = ValueType>,
+	{
+		let mut iter = iter.into_iter();
+		match iter.next() {
+			Some(first) => iter.fold(first, ValueType::promote),
+			None => ValueType::Any,
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests;
