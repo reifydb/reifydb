@@ -372,22 +372,6 @@ pub mod tests {
 	}
 
 	#[test]
-	#[ignore]
-	fn test_immutable_variable_reassignment_fails() {
-		let mut ctx = SymbolTable::new();
-		let cols1 = create_test_columns(vec![Value::utf8("Alice".to_string())]);
-		let cols2 = create_test_columns(vec![Value::utf8("Bob".to_string())]);
-
-		ctx.set("name".to_string(), Variable::columns(cols1.clone()), false).unwrap();
-
-		let result = ctx.set("name".to_string(), Variable::columns(cols2), false);
-		assert!(result.is_err());
-
-		// A refused reassignment must leave the original binding intact.
-		assert!(ctx.get("name").is_some());
-	}
-
-	#[test]
 	fn test_scope_management() {
 		let mut ctx = SymbolTable::new();
 

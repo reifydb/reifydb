@@ -69,7 +69,7 @@ reifydb-wal = { workspace = true }
 
 [[test]]
 name = "operator"
-path = "tests/operator.rs"
+path = "tests/operator/main.rs"
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

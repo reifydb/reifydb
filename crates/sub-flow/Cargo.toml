@@ -76,7 +76,7 @@ path = "tests/suite.rs"
 
 [[test]]
 name = "chaos"
-path = "tests/chaos.rs"
+path = "tests/chaos/main.rs"
 
 [[test]]
 name = "chaos_regression"
@@ -84,7 +84,7 @@ path = "tests/chaos_regression.rs"
 
 [[test]]
 name = "operator"
-path = "tests/operator.rs"
+path = "tests/operator/main.rs"
 
 [[test]]
 name = "fd_cycle"

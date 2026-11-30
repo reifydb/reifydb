@@ -52,4 +52,4 @@ path = "tests/suite.rs"
 
 [[test]]
 name = "chaos"
-path = "tests/chaos.rs"
+path = "tests/chaos/main.rs"

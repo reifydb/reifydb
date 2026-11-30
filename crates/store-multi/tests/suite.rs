@@ -13,7 +13,6 @@ mod coverage_stop;
 mod filter;
 #[path = "gc_historical.rs"]
 mod gc_historical;
-#[path = "multi.rs"]
 mod multi;
 #[path = "partitioned.rs"]
 mod partitioned;

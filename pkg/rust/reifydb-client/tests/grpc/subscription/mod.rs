@@ -48,26 +48,6 @@ pub async fn recv_with_timeout(sub: &mut GrpcSubscription, timeout_ms: u64) -> O
 	timeout(Duration::from_milliseconds(timeout_ms as i64).unwrap().to_std(), sub.recv()).await.ok().flatten()
 }
 
-pub async fn recv_multiple_with_timeout(sub: &mut GrpcSubscription, count: usize, timeout_ms: u64) -> Vec<GrpcChange> {
-	let mut results = Vec::new();
-	let deadline = tokio::time::Instant::now() + Duration::from_milliseconds(timeout_ms as i64).unwrap().to_std();
-
-	while results.len() < count {
-		let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-		if remaining.is_zero() {
-			break;
-		}
-
-		match timeout(remaining, sub.recv()).await {
-			Ok(Some(change)) => results.push(change),
-			Ok(None) => break,
-			Err(_) => break,
-		}
-	}
-
-	results
-}
-
 pub fn find_column<'a>(frame: &'a Frame, name: &str) -> Option<ColumnView<'a>> {
 	frame.column(name).expect("the column reads")
 }

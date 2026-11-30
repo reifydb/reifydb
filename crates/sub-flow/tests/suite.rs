@@ -67,7 +67,6 @@ mod percentile_rolling_view;
 mod percentile_view;
 #[path = "percentile_window_kinds.rs"]
 mod percentile_window_kinds;
-#[path = "regression.rs"]
 mod regression;
 #[path = "replay_determinism.rs"]
 mod replay_determinism;
@@ -75,7 +74,6 @@ mod replay_determinism;
 mod ringbuffer_eviction_propagation;
 #[path = "ringbuffer_row_ttl.rs"]
 mod ringbuffer_row_ttl;
-#[path = "state.rs"]
 mod state;
 #[path = "common/state_keys.rs"]
 mod state_keys;

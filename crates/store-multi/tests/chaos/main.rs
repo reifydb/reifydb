@@ -7,19 +7,12 @@
 //! store configurations, and every read is differentially checked. Flush collapses MVCC history below its
 //! cutoff, so the oracle is only queried at versions >= the high flush floor W (the max flush cutoff so far).
 
-#[path = "chaos/concurrency.rs"]
 mod concurrency;
-#[path = "chaos/fixtures.rs"]
 mod fixtures;
-#[path = "chaos/lifecycle.rs"]
 mod lifecycle;
-#[path = "chaos/multiobject.rs"]
 mod multiobject;
-#[path = "chaos/oracle.rs"]
 mod oracle;
-#[path = "chaos/snapshot.rs"]
 mod snapshot;
-#[path = "chaos/workload.rs"]
 mod workload;
 
 use reifydb_core::interface::catalog::{id::TableId, storage::StorageId};

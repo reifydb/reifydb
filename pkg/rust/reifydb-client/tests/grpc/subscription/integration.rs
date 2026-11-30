@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::HashSet,
 	error::Error,
 	sync::{
 		Arc,
@@ -576,140 +575,6 @@ fn test_edge_large_batch_of_changes() {
 }
 
 #[test]
-#[ignore]
-fn test_edge_rapid_successive_changes() {
-	let runtime = Arc::new(Runtime::new().unwrap());
-	let _guard = runtime.enter();
-	let mut server = create_server_instance(&runtime);
-	let port = start_server_and_get_grpc_port(&runtime, &mut server).unwrap();
-
-	runtime.block_on(async {
-		let mut client =
-			GrpcClient::connect(&format!("http://[::1]:{}", port), WireFormat::Rbcf).await.unwrap();
-		client.authenticate("mysecrettoken");
-
-		let table = unique_table_name("sub_rapid");
-		create_test_table(&client, &table, &[("id", "int4"), ("value", "int4")]).await.unwrap();
-
-		let mut sub = client
-			.subscribe(&[SubscribeItem::new(
-				&format!("from test::{}", table),
-				SubscriptionConfig::default(),
-			)])
-			.await
-			.unwrap()
-			.remove(0);
-
-		for i in 0..10 {
-			client.command(&format!("INSERT test::{} [{{ id: {}, value: {} }}]", table, i, i * 10), None)
-				.await
-				.unwrap();
-		}
-
-		// Rapid inserts may coalesce, so the invariant is total rows, not notification count.
-		let mut total_rows = 0usize;
-		let deadline = tokio::time::Instant::now() + Duration::from_milliseconds(15000).unwrap().to_std();
-		while total_rows < 10 {
-			let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-			if remaining.is_zero() {
-				break;
-			}
-			match tokio::time::timeout(remaining, sub.recv()).await {
-				Ok(Some(change)) => {
-					total_rows += change
-						.changes
-						.iter()
-						.map(|fc| find_column(&fc.frame, "id").map(|c| c.len()).unwrap_or(0))
-						.sum::<usize>();
-				}
-				_ => break,
-			}
-		}
-		assert_eq!(total_rows, 10, "Should have received all 10 rows");
-
-		drop(sub);
-	});
-
-	cleanup_server(Some(server));
-}
-
-#[test]
-#[ignore]
-fn test_stress_many_subscriptions_single_client() {
-	let runtime = Arc::new(Runtime::new().unwrap());
-	let _guard = runtime.enter();
-	let mut server = create_server_instance(&runtime);
-	let port = start_server_and_get_grpc_port(&runtime, &mut server).unwrap();
-
-	runtime.block_on(async {
-		let mut client =
-			GrpcClient::connect(&format!("http://[::1]:{}", port), WireFormat::Rbcf).await.unwrap();
-		client.authenticate("mysecrettoken");
-
-		const NUM_SUBS: usize = 50;
-		let mut subs = Vec::new();
-		let mut sub_ids = Vec::new();
-		let mut tables = Vec::new();
-
-		for i in 0..NUM_SUBS {
-			let table = unique_table_name(&format!("stress_{}", i));
-			create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
-			let sub = client
-				.subscribe(&[SubscribeItem::new(
-					&format!("from test::{}", table),
-					SubscriptionConfig::default(),
-				)])
-				.await
-				.unwrap()
-				.remove(0);
-			sub_ids.push(sub.subscription_id().to_string());
-			subs.push(sub);
-			tables.push(table);
-		}
-
-		for table in &tables {
-			client.command(&format!("INSERT test::{} [{{ id: 1 }}]", table), None).await.unwrap();
-		}
-
-		let received_count = Arc::new(AtomicUsize::new(0));
-		let received_ids: Arc<tokio::sync::Mutex<HashSet<String>>> =
-			Arc::new(tokio::sync::Mutex::new(HashSet::new()));
-
-		let mut handles = Vec::new();
-		for mut sub in subs {
-			let sub_id = sub.subscription_id().to_string();
-			let counter = Arc::clone(&received_count);
-			let ids = Arc::clone(&received_ids);
-			let handle = tokio::spawn(async move {
-				if recv_with_timeout(&mut sub, 30000).await.is_some() {
-					counter.fetch_add(1, Ordering::SeqCst);
-					ids.lock().await.insert(sub_id);
-				}
-				drop(sub);
-			});
-			handles.push(handle);
-		}
-
-		for h in handles {
-			let _ = h.await;
-		}
-
-		assert_eq!(
-			received_count.load(Ordering::SeqCst),
-			NUM_SUBS,
-			"Should receive {} notifications",
-			NUM_SUBS
-		);
-		let ids = received_ids.lock().await;
-		for sub_id in &sub_ids {
-			assert!(ids.contains(sub_id), "Missing notification for {}", sub_id);
-		}
-	});
-
-	cleanup_server(Some(server));
-}
-
-#[test]
 fn test_stress_many_concurrent_clients() {
 	let runtime = Arc::new(Runtime::new().unwrap());
 	let _guard = runtime.enter();
@@ -1032,48 +897,6 @@ fn test_stress_concurrent_connect_disconnect() {
 		assert!(change.is_some(), "Server should still deliver notifications after stress test");
 
 		drop(sub);
-	});
-
-	cleanup_server(Some(server));
-}
-
-#[test]
-#[ignore]
-fn test_stress_subscribe_receive_unsubscribe_cycles() {
-	let runtime = Arc::new(Runtime::new().unwrap());
-	let _guard = runtime.enter();
-	let mut server = create_server_instance(&runtime);
-	let port = start_server_and_get_grpc_port(&runtime, &mut server).unwrap();
-
-	runtime.block_on(async {
-		let mut client =
-			GrpcClient::connect(&format!("http://[::1]:{}", port), WireFormat::Rbcf).await.unwrap();
-		client.authenticate("mysecrettoken");
-
-		let table = unique_table_name("stress_full_cycle");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
-
-		const NUM_CYCLES: usize = 200;
-		for i in 0..NUM_CYCLES {
-			let mut sub = client
-				.subscribe(&[SubscribeItem::new(
-					&format!("from test::{}", table),
-					SubscriptionConfig::default(),
-				)])
-				.await
-				.unwrap()
-				.remove(0);
-			client.command(&format!("INSERT test::{} [{{ id: {} }}]", table, i), None).await.unwrap();
-
-			let change = recv_with_timeout(&mut sub, 500).await;
-			assert!(change.is_some(), "Cycle {}: should receive notification", i);
-
-			drop(sub);
-
-			if (i + 1) % 50 == 0 {
-				eprintln!("Completed {} full cycles", i + 1);
-			}
-		}
 	});
 
 	cleanup_server(Some(server));

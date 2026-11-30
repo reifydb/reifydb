@@ -3,9 +3,7 @@
 
 #![cfg(feature = "chaos")]
 
-#[path = "chaos/framework/mod.rs"]
 mod framework;
-#[path = "chaos/operators/mod.rs"]
 mod operators;
 
 use std::collections::BTreeSet;
