@@ -9,9 +9,12 @@ use std::{
 	num::NonZeroU64,
 	slice::from_ref,
 	sync::{
-		Arc, OnceLock,
+		Arc, Mutex, OnceLock,
 		atomic::{AtomicBool, AtomicU64, Ordering},
+		mpsc::channel,
 	},
+	thread::{JoinHandle, spawn},
+	time::Duration,
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
@@ -816,16 +819,16 @@ fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behi
 		"control: the read claims the range"
 	);
 
-	let flusher: Arc<std::sync::Mutex<Option<std::thread::JoinHandle<()>>>> = Arc::default();
+	let flusher: Arc<Mutex<Option<JoinHandle<()>>>> = Arc::default();
 	let handle = Arc::clone(&flusher);
 	store.attach_write_interlock(Box::new(move |store| {
 		let resident = store.resident.clone();
-		let (done, finished) = std::sync::mpsc::channel();
-		*handle.lock().unwrap() = Some(std::thread::spawn(move || {
+		let (done, finished) = channel();
+		*handle.lock().unwrap() = Some(spawn(move || {
 			flush_now(&resident);
 			let _ = done.send(());
 		}));
-		let _ = finished.recv_timeout(std::time::Duration::from_secs(2));
+		let _ = finished.recv_timeout(Duration::from_secs(2));
 	}));
 	let removes: Vec<OperatorWrite> = (0..7).map(|suffix| remove(&store, suffix)).collect();
 	store.apply_batch_with_checkpoints(&removes, &[], &[], Some(next_lsn())).unwrap();
