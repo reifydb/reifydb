@@ -6,6 +6,7 @@ pub mod budget;
 pub mod colored;
 pub mod either;
 pub mod encoding;
+pub mod flat_map;
 pub mod ioc;
 pub mod multi;
 pub mod retry;

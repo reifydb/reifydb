@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, mem};
+use std::mem;
 
-use reifydb_core::metrics::heap::HeapSize;
+use reifydb_core::{metrics::heap::HeapSize, util::flat_map::FlatMap};
 use reifydb_macro::operator_state;
 
 use crate::{
@@ -18,7 +18,7 @@ pub struct ImmutableBase<S: Slot, V> {
 	high_water: Option<S>,
 	immutable_high: Option<S>,
 	immutable_count: u64,
-	tail: BTreeMap<S, V>,
+	tail: FlatMap<S, V>,
 }
 
 impl<S: Slot, V> Default for ImmutableBase<S, V> {
@@ -28,7 +28,7 @@ impl<S: Slot, V> Default for ImmutableBase<S, V> {
 			high_water: None,
 			immutable_high: None,
 			immutable_count: 0,
-			tail: BTreeMap::new(),
+			tail: FlatMap::new(),
 		}
 	}
 }
@@ -40,7 +40,7 @@ impl<S: Slot, V> ImmutableBase<S, V> {
 			high_water: None,
 			immutable_high: None,
 			immutable_count: 0,
-			tail: BTreeMap::new(),
+			tail: FlatMap::new(),
 		}
 	}
 
@@ -98,12 +98,12 @@ impl<S: Slot, V> ImmutableBase<S, V> {
 		self.tail.remove(slot);
 	}
 
-	pub fn drain_tail(&mut self) -> BTreeMap<S, V> {
+	pub fn drain_tail(&mut self) -> FlatMap<S, V> {
 		self.immutable_count += self.tail.len() as u64;
 		mem::take(&mut self.tail)
 	}
 
-	pub fn tail(&self) -> &BTreeMap<S, V> {
+	pub fn tail(&self) -> &FlatMap<S, V> {
 		&self.tail
 	}
 
