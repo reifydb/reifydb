@@ -105,7 +105,7 @@ mod tests {
 	}
 
 	#[test]
-	fn missing_value_renders_as_none_not_null() {
+	fn missing_value_renders_as_none() {
 		assert_eq!(
 			literal(&Value::None {
 				inner: ValueType::Int8,

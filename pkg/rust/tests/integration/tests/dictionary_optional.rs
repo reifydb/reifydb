@@ -46,7 +46,7 @@ fn an_optional_dictionary_column_round_trips_values_and_absences() {
 #[test]
 fn an_absent_value_does_not_consume_a_dictionary_id() {
 	// A dictionary keyed on uint4 has a finite id space. If every absence interned a sentinel the
-	// space would burn down on a column that is mostly null, and the sentinel could later decode
+	// space would burn down on a column that is mostly none, and the sentinel could later decode
 	// into a row as a real value. The dictionary must hold the distinct present values and nothing
 	// else.
 	let db = TestDb::memory();
@@ -128,7 +128,7 @@ fn a_filter_on_an_optional_dictionary_column_matches_by_decoded_value() {
 fn optional_dictionary_entries_and_absences_survive_a_reopen() {
 	// A row stores the id, not the string, so the entry that decodes it has to be durable too. A
 	// memory store cannot observe this because the entry outlives nothing; only a real sqlite store,
-	// stopped and reopened, can. The absences matter as much as the values here: a null that comes
+	// stopped and reopened, can. The absences matter as much as the values here: a none that comes
 	// back as a decoded string, or a value that comes back absent, are both silent corruption.
 	let path = TempDbPath::new("dict_optional_reopen");
 

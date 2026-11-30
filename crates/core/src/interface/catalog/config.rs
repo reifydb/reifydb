@@ -1280,7 +1280,7 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn test_optional_duration_default_is_typed_null() {
+	fn test_optional_duration_default_is_typed_none() {
 		// Defaulting to Value::None means no snapshot cadence is configured; a zero default would roll every
 		// sample.
 		let default = ConfigKey::MetricsSnapshotInterval.default_value();
@@ -1293,7 +1293,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_optional_duration_accept_passes_typed_null() {
+	fn test_optional_duration_accept_passes_typed_none() {
 		let none = Value::None {
 			inner: ValueType::Duration,
 		};
@@ -1772,7 +1772,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_accept_rejects_typed_null_for_non_optional_key() {
+	fn test_accept_rejects_typed_none_for_non_optional_key() {
 		let err = ConfigKey::FlowLoadBatchBytes
 			.accept(Value::None {
 				inner: ValueType::Uint8,
@@ -1782,7 +1782,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_accept_passes_typed_null_for_optional_key() {
+	fn test_accept_passes_typed_none_for_optional_key() {
 		let none = Value::None {
 			inner: ValueType::Duration,
 		};
@@ -1790,8 +1790,8 @@ mod tests {
 	}
 
 	#[test]
-	fn test_accept_rejects_wrong_inner_type_typed_null_for_optional_key() {
-		// Optional key still rejects typed-null whose inner doesn't match expected_types.
+	fn test_accept_rejects_wrong_inner_type_typed_none_for_optional_key() {
+		// Optional key still rejects typed-none whose inner doesn't match expected_types.
 		let err = ConfigKey::MetricsSnapshotInterval
 			.accept(Value::None {
 				inner: ValueType::Uint8,

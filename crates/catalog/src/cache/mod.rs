@@ -615,7 +615,7 @@ mod config_validation_tests {
 	}
 
 	#[test]
-	fn test_set_optional_duration_to_typed_null_is_accepted() {
+	fn test_set_optional_duration_to_typed_none_is_accepted() {
 		// Operators unset an optional duration by writing none, which must restore the unset state.
 		let catalog = CatalogCache::new();
 		catalog.set_config(

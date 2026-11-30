@@ -1686,13 +1686,12 @@ text that really is SQL sent to one.
 
 **Enforced by.** `tidy`.
 
-## P2 - a missing value is none, never null
+## P2 - a missing RQL value is none, never null
 
-**Rule.** A missing value is called "none" in every name, message and string we write.
-"null" and "nil" are not used.
+**Rule.** In RQL and in the high-level crates, a missing value is called "none" in every
+name, message and comment. "null" and "nil" are not used there.
 
-**Why.** RQL has no null. Two words for one idea make the reader ask whether they
-differ, and a message that says null shows the user a word the language does not have.
+**Why.** RQL has no null. Two words for one idea make the reader ask whether they differ.
 
 **Bad.**
 ```rust
@@ -1704,8 +1703,9 @@ fn sub_null(left: Value, right: Value) -> Value { .. }
 fn sub_none(left: Value, right: Value) -> Value { .. }
 ```
 
-**Exception.** Raw pointers (`is_null`, `null_mut`), and a name that belongs to another
-crate or to a foreign format. Our own names around them still say "none".
+**Scope.** Arrow, JSON, GraphQL, the C ABI, pointers, UUIDs and wasm have their own null and
+keep it. The storage, encoding and ABI crates are free; so are the modules of a high-level
+crate that speak one of those formats. tidy holds the list.
 
 **Enforced by.** `tidy`.
 
