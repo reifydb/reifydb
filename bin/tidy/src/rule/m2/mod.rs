@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Attribute, File, Ident, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod,
+	Attribute, Expr, Field, FieldValue, File, Ident, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Stmt,
 	visit::{self, Visit},
 };
 
@@ -10,6 +10,8 @@ use crate::rule::{SourceFile, position::Line, syntax::Named};
 
 struct Finder {
 	lines: Vec<Line>,
+	depth: usize,
+	hook: Option<usize>,
 }
 
 pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
@@ -18,11 +20,19 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 	}
 	let mut finder = Finder {
 		lines: Vec::new(),
+		depth: 0,
+		hook: None,
 	};
 	finder.visit_file(file.tree);
 	let misplaced = file.tree.find_misplaced();
 	finder.lines.extend(misplaced);
 	finder.lines
+}
+
+impl Finder {
+	fn is_at_hook(&self) -> bool {
+		self.hook == Some(self.depth)
+	}
 }
 
 trait Misplaced {
@@ -132,7 +142,39 @@ impl<'ast> Visit<'ast> for Finder {
 		visit::visit_impl_item_fn(self, item);
 	}
 
+	fn visit_expr(&mut self, expr: &'ast Expr) {
+		self.depth += 1;
+		visit::visit_expr(self, expr);
+		self.depth -= 1;
+	}
+
+	fn visit_stmt(&mut self, stmt: &'ast Stmt) {
+		let outer = self.hook;
+		self.hook = match stmt {
+			Stmt::Item(_) => None,
+			Stmt::Expr(..) => Some(self.depth + 1),
+			Stmt::Local(_) | Stmt::Macro(_) => Some(self.depth),
+		};
+		visit::visit_stmt(self, stmt);
+		self.hook = outer;
+	}
+
+	fn visit_field(&mut self, field: &'ast Field) {
+		let outer = self.hook.replace(self.depth);
+		visit::visit_field(self, field);
+		self.hook = outer;
+	}
+
+	fn visit_field_value(&mut self, field: &'ast FieldValue) {
+		let outer = self.hook.replace(self.depth);
+		visit::visit_field_value(self, field);
+		self.hook = outer;
+	}
+
 	fn visit_attribute(&mut self, attribute: &'ast Attribute) {
+		if self.is_at_hook() {
+			return;
+		}
 		if attribute.is_test_gate() {
 			self.lines.push(Line::from(attribute.pound_token.span.start()));
 		}

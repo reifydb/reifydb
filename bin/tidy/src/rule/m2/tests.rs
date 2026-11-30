@@ -23,7 +23,7 @@ fn the_tests_declaration_is_clean_only_as_the_last_item() {
 
 #[test]
 fn every_other_test_only_item_breaks_m2() {
-	// M2 has no exception beside the tests declaration, so a renamed module or a lone item must never pass.
+	// M2 allows only a hook that marks a point, so a renamed module or a lone item must never pass.
 	assert_eq!(rules("#[cfg(test)]\nmod fixtures;"), ["M2"]);
 	assert_eq!(rules("#[cfg(test)]\nmod fixtures { fn store() {} }"), ["M2"]);
 	assert_eq!(rules("#[cfg(test)]\nuse crate::store::Store;"), ["M2"]);
@@ -31,7 +31,35 @@ fn every_other_test_only_item_breaks_m2() {
 	assert_eq!(rules("#[cfg(test)]\nimpl Cache { fn reset(&mut self) {} }"), ["M2"]);
 	assert_eq!(rules("#[test]\nfn scan_runs() {}"), ["M2"]);
 	assert_eq!(rules("#[tokio::test]\nasync fn scan_runs() {}"), ["M2"]);
-	assert_eq!(rules("struct Cache { #[cfg(test)] hits: usize }"), ["M2"]);
+}
+
+#[test]
+fn a_test_hook_that_marks_a_point_passes_m2() {
+	// A hook sits at an exact point in the code, so moving it to tests.rs is impossible and must pass.
+	assert!(rules("fn scan() {\n#[cfg(test)]\ntests::pass();\n}").is_empty());
+	assert!(rules("fn scan() {\n#[cfg(test)]\n{\ncount += 1;\n}\n}").is_empty());
+	assert!(rules("fn scan() {\n#[cfg(test)]\nlet seen = 0;\n}").is_empty());
+	assert!(rules("struct Cache {\n#[cfg(test)]\nhits: usize,\n}").is_empty());
+	assert!(rules("fn cache() -> Cache {\nCache {\n#[cfg(test)]\nhits: 0,\n}\n}").is_empty());
+}
+
+#[test]
+fn a_gate_inside_a_hook_still_breaks_m2() {
+	// Only the hook's own gate is free, otherwise a helper hidden in a hook block escapes the rule.
+	let text = "fn scan() {\n#[cfg(test)]\n{\n#[cfg(test)]\nfn helper() {}\n}\n}";
+	let found = check(Path::new("source.rs"), text).unwrap();
+	assert_eq!(found.len(), 1);
+	assert_eq!((found[0].rule, found[0].line.number()), ("M2", 4));
+}
+
+#[test]
+fn a_hook_kind_that_can_move_still_breaks_m2() {
+	// Anything a hook calls or holds can live in tests.rs, so it must never pass in the source file.
+	assert_eq!(rules("#[cfg(test)]\nstatic LSN: u64 = 0;"), ["M2"]);
+	assert_eq!(rules("#[cfg(test)]\nthread_local! { static PASS: u64 = 0; }"), ["M2"]);
+	assert_eq!(rules("#[cfg(test)]\ntype Interlock = Box<dyn Fn()>;"), ["M2"]);
+	assert_eq!(rules("#[cfg(test)]\nstruct Counts { ranges: usize }"), ["M2"]);
+	assert_eq!(rules("#[cfg(test)]\nconst OVERHEAD: usize = 8;"), ["M2"]);
 }
 
 #[test]
