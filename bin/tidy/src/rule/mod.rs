@@ -49,7 +49,12 @@ use syn::{
 	visit::{self, Visit},
 };
 
-use crate::rule::{comment::Scan, name::Name, position::Line, syntax::Convention};
+use crate::rule::{
+	comment::{Scan, Text},
+	name::Name,
+	position::Line,
+	syntax::Convention,
+};
 
 const RULES: [(&str, Rule); 7] = [
 	("F2", f2::breaches),
@@ -200,6 +205,14 @@ impl SourceFile<'_> {
 
 	fn text_lines(&self, banned: &[&str]) -> Vec<Line> {
 		let strings = self.scan.strings.iter().map(|string| (string.line, string.text.as_str()));
+		let comments = self.scan.comments.iter().map(|comment| (comment.line, comment.text.as_str()));
+		let texts = strings.chain(comments).filter(|(_, text)| name::split_text(text).has_any(banned));
+		texts.map(|(line, _)| line).collect()
+	}
+
+	fn text_lines_where(&self, banned: &[&str], judges: fn(&Text) -> bool) -> Vec<Line> {
+		let judged = self.scan.strings.iter().filter(|string| judges(string));
+		let strings = judged.map(|string| (string.line, string.text.as_str()));
 		let comments = self.scan.comments.iter().map(|comment| (comment.line, comment.text.as_str()));
 		let texts = strings.chain(comments).filter(|(_, text)| name::split_text(text).has_any(banned));
 		texts.map(|(line, _)| line).collect()

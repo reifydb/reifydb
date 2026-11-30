@@ -162,7 +162,7 @@ fn skipped_versions_do_not_consume_batch_budget() {
 #[test]
 fn sqlite_tier_parity_single_key() {
 	// The persistent tier keeps one version per key, so the fixture uses distinct keys at distinct
-	// versions; both the SQL upper bound and the Rust-side exclusive lower bound must apply.
+	// versions; both the SQLite upper bound and the Rust-side exclusive lower bound must apply.
 	let (storage, _guard) = MultiPersistentTier::sqlite_in_memory();
 	let table = EntryKind::Multi;
 
@@ -195,7 +195,7 @@ fn sqlite_tier_parity_single_key() {
 		vec![CommitVersion(1), CommitVersion(5), CommitVersion(10)]
 	);
 
-	// The SQL upper bound alone excludes B and C.
+	// The SQLite upper bound alone excludes B and C.
 	assert_eq!(
 		read_at(MultiVersionScope::AsOf {
 			read: CommitVersion(4),

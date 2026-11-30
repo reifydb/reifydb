@@ -9,16 +9,19 @@ use reifydb_core::{
 	key::{
 		catalog::KeyDeserializerCatalogExt,
 		row::{PartitionedRowKey, RowKey, StoragePartitionedRowKey, StorageRowKey},
-		series::{
-			PartitionedSeriesKeyColumns, PartitionedSeriesRowKey, SeriesKeyColumns, SeriesRowKey,
-			StoragePartitionedSeriesKey, StorageSeriesKey,
-		},
+		series::{PartitionedSeriesRowKey, SeriesRowKey, StoragePartitionedSeriesKey, StorageSeriesKey},
 		tag::KeyTag,
 	},
 };
 use reifydb_value::value::{partition::Partition, row_number::RowNumber};
 
-use crate::tier::{persistent::sqlite::entry::SqliteSchema, range::NarrowLayout};
+use crate::tier::{
+	persistent::sqlite::{
+		entry::SqliteSchema,
+		series_key::{PartitionedSeriesKeyColumns, SeriesKeyColumns, SqliteColumns},
+	},
+	range::NarrowLayout,
+};
 
 pub(super) fn row_ident_of(key: &[u8]) -> Option<StorageRowKey> {
 	RowKey::decode(&EncodedKey::new(key)).map(StorageRowKey::from)

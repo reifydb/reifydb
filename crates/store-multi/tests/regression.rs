@@ -78,7 +78,7 @@ fn paginated_range_does_not_truncate_when_filtered_key_is_inside_limit_window() 
 		assert_eq!(
 			recovered,
 			vec!["a", "b", "d", "e", "f", "g", "h", "i"],
-			"expected 8 keys; c is in __current at v=10 with no v<=3 history (filtered out at this snapshot), but the range scan must still page past it to reach h and i past the SQL LIMIT window"
+			"expected 8 keys; c is in __current at v=10 with no v<=3 history (filtered out at this snapshot), but the range scan must still page past it to reach h and i past the SQLite LIMIT window"
 		);
 	}
 }

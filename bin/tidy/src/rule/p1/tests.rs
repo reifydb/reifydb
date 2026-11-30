@@ -89,3 +89,11 @@ fn a_use_of_a_name_with_the_word_passes_p1() {
 	// A name owned by another crate cannot be renamed here, so only declarations are judged.
 	assert!(lines("fn run(driver: Driver) { driver.execute_sql(); other::sql(); }").is_empty());
 }
+
+#[test]
+fn a_string_that_names_a_sql_file_passes_p1() {
+	// A file name must keep its real extension, otherwise a loader test of skipped files breaks P1.
+	assert!(lines("fn run() {\n\twrite(\"script.sql\");\n}").is_empty());
+	assert_eq!(lines("fn run() {\n\tfail(\"script.sql is not RQL\");\n}"), [2]);
+	assert_eq!(lines("fn run() {\n\t// Reads script.sql\n\tread();\n}"), [2]);
+}

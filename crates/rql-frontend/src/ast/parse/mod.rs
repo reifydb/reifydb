@@ -909,12 +909,12 @@ pub mod tests {
 	#[test]
 	fn test_variable_multiline_separation() {
 		let bump = Bump::new();
-		let sql = r#"
+		let rql = r#"
 		let $user_data = FROM [{ name: "Alice", age: 25 }, { name: "Bob", age: 17 }, { name: "Carol", age: 30 }] | FILTER {age > 21};
 		FROM $user_data
 		"#;
-		let tokens = tokenize(&bump, sql).unwrap().into_iter().collect();
-		let mut parser = Parser::new(&bump, sql, tokens);
+		let tokens = tokenize(&bump, rql).unwrap().into_iter().collect();
+		let mut parser = Parser::new(&bump, rql, tokens);
 		let statements = parser.parse().unwrap();
 		assert_eq!(statements.len(), 2, "Should parse two separate statements from multiline input");
 

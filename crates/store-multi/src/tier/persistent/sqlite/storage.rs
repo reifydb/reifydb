@@ -23,9 +23,7 @@ use reifydb_core::{
 	interface::{catalog::storage::StorageId, store::EntryKind},
 	key::{
 		row::{StoragePartitionedRowKey, StorageRowKey},
-		series::{
-			PartitionedSeriesKeyColumns, SeriesKeyColumns, StoragePartitionedSeriesKey, StorageSeriesKey,
-		},
+		series::{StoragePartitionedSeriesKey, StorageSeriesKey},
 	},
 	metrics::scan::{record_dead_entries, record_stored_rows_read},
 };
@@ -100,6 +98,7 @@ use crate::{
 					row_to_sql, series_ident_of, series_key_for, series_range_bounds,
 					series_storage_header, series_suffix_widths,
 				},
+				series_key::{PartitionedSeriesKeyColumns, SeriesKeyColumns, SqliteColumns},
 			},
 		},
 	},
