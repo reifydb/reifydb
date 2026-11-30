@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{
+	mem::size_of,
+	sync::{
+		Arc, Barrier,
+		atomic::{AtomicUsize, Ordering},
+	},
+	thread::spawn,
+};
+
+use reifydb_value::{byte_size::ByteSize, count::Count};
+
+use super::{CacheFootprint, SyncLru};
+
+fn footprint(_key: &u64, value: &String) -> CacheFootprint {
+	CacheFootprint {
+		heap: value.capacity(),
+		payload: size_of::<u64>() + value.len(),
+	}
+}
+
+#[test]
+fn test_basic_operations() {
+	let cache = SyncLru::new(2);
+
+	assert_eq!(cache.put(1, "a"), None);
+	assert_eq!(cache.put(2, "b"), None);
+	assert_eq!(cache.get(&1), Some("a"));
+	assert_eq!(cache.get(&2), Some("b"));
+	cache.run_pending_tasks();
+	assert_eq!(cache.len(), 2);
+}
+
+#[test]
+fn test_eviction() {
+	let cache = SyncLru::new(2);
+
+	cache.put(1, "a");
+	cache.put(2, "b");
+	let evicted = cache.put(3, "c");
+	cache.run_pending_tasks();
+
+	assert_eq!(evicted, None);
+	assert_eq!(cache.get(&1), None);
+	assert_eq!(cache.get(&2), Some("b"));
+	assert_eq!(cache.get(&3), Some("c"));
+}
+
+#[test]
+fn test_lru_order() {
+	let cache = SyncLru::new(2);
+
+	cache.put(1, "a");
+	cache.put(2, "b");
+	cache.run_pending_tasks();
+
+	cache.get(&1);
+	cache.run_pending_tasks();
+	cache.put(3, "c");
+	cache.run_pending_tasks();
+
+	assert_eq!(cache.get(&1), Some("a"));
+	assert_eq!(cache.get(&2), None);
+	assert_eq!(cache.get(&3), Some("c"));
+}
+
+#[test]
+fn test_update_existing() {
+	let cache = SyncLru::new(2);
+
+	cache.put(1, "a");
+	let old = cache.put(1, "b");
+
+	assert_eq!(old, Some("a"));
+	assert_eq!(cache.get(&1), Some("b"));
+	cache.run_pending_tasks();
+	assert_eq!(cache.len(), 1);
+}
+
+#[test]
+fn test_remove() {
+	let cache = SyncLru::new(2);
+
+	cache.put(1, "a");
+	cache.put(2, "b");
+	let removed = cache.remove(&1);
+
+	assert_eq!(removed, Some("a"));
+	assert_eq!(cache.get(&1), None);
+	cache.run_pending_tasks();
+	assert_eq!(cache.len(), 1);
+}
+
+#[test]
+fn test_clear() {
+	let cache = SyncLru::new(2);
+
+	cache.put(1, "a");
+	cache.put(2, "b");
+	cache.clear();
+	cache.run_pending_tasks();
+
+	assert_eq!(cache.len(), 0);
+	assert!(cache.is_empty());
+}
+
+#[test]
+fn test_contains_key() {
+	let cache = SyncLru::new(2);
+
+	cache.put(1, "a");
+	assert!(cache.contains_key(&1));
+	assert!(!cache.contains_key(&2));
+}
+
+#[test]
+fn unmeasured_cache_reports_no_memory_usage() {
+	let cache: SyncLru<u64, String> = SyncLru::new(2);
+	cache.put(1, "a".to_string());
+	assert_eq!(cache.memory_usage(), None);
+}
+
+#[test]
+fn measured_cache_counts_entries_heap_and_payload() {
+	let cache: SyncLru<u64, String> = SyncLru::measured(8, footprint);
+	let a = String::with_capacity(16) + "aaaa";
+	let b = String::with_capacity(32) + "bbbbbbbb";
+	let heap = a.capacity() + b.capacity();
+	let payload = (8 + a.len()) + (8 + b.len());
+
+	cache.put(1, a);
+	cache.put(2, b);
+	cache.run_pending_tasks();
+
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(usage.entries, Count::new(2));
+	assert_eq!(usage.payload, ByteSize::from_bytes(payload as u64));
+
+	assert!(usage.resident.as_bytes() > heap as u64);
+}
+
+#[test]
+fn replacing_a_key_keeps_single_entry_accounting() {
+	let cache: SyncLru<u64, String> = SyncLru::measured(8, footprint);
+	cache.put(1, "aaaa".to_string());
+	cache.put(1, "bbbbbbbb".to_string());
+	cache.run_pending_tasks();
+
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(usage.entries, Count::new(1), "replacement must not leak the old entry's count");
+	assert_eq!(usage.payload, ByteSize::from_bytes(8 + 8), "payload must reflect only the replacement value");
+}
+
+#[test]
+fn removal_and_clear_release_accounted_memory() {
+	let cache: SyncLru<u64, String> = SyncLru::measured(8, footprint);
+	cache.put(1, "aaaa".to_string());
+	cache.put(2, "bbbb".to_string());
+	cache.remove(&1);
+	cache.run_pending_tasks();
+
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(usage.entries, Count::new(1));
+	assert_eq!(usage.payload, ByteSize::from_bytes(8 + 4));
+
+	cache.clear();
+	cache.run_pending_tasks();
+
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(usage.entries, Count::ZERO, "clear must release every accounted entry");
+	assert_eq!(usage.payload, ByteSize::ZERO);
+	assert_eq!(usage.resident, ByteSize::ZERO);
+}
+
+#[test]
+fn eviction_at_capacity_releases_the_victims_memory() {
+	let cache: SyncLru<u64, String> = SyncLru::measured(2, footprint);
+	cache.put(1, "aaaa".to_string());
+	cache.put(2, "bbbb".to_string());
+	cache.run_pending_tasks();
+	cache.put(3, "cccc".to_string());
+	cache.run_pending_tasks();
+
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(usage.entries, Count::new(2), "eviction must decrement the entry count");
+	assert_eq!(usage.payload, ByteSize::from_bytes(2 * (8 + 4)));
+}
+
+#[test]
+fn get_with_runs_the_initializer_once_under_concurrent_misses() {
+	fn arc_footprint(_key: &u64, value: &Arc<str>) -> CacheFootprint {
+		CacheFootprint {
+			heap: 2 * size_of::<usize>() + value.len(),
+			payload: size_of::<u64>() + value.len(),
+		}
+	}
+	let cache: Arc<SyncLru<u64, Arc<str>>> = Arc::new(SyncLru::measured(8, arc_footprint));
+	let runs = Arc::new(AtomicUsize::new(0));
+	let barrier = Arc::new(Barrier::new(8));
+	let handles: Vec<_> = (0..8)
+		.map(|_| {
+			let cache = Arc::clone(&cache);
+			let runs = Arc::clone(&runs);
+			let barrier = Arc::clone(&barrier);
+			spawn(move || {
+				barrier.wait();
+				cache.get_with(1, || {
+					runs.fetch_add(1, Ordering::Relaxed);
+					Arc::from("value")
+				})
+			})
+		})
+		.collect();
+	let values: Vec<Arc<str>> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+
+	assert_eq!(
+		runs.load(Ordering::Relaxed),
+		1,
+		"the initializer must run once per key, not once per racing caller"
+	);
+	for value in &values {
+		assert!(Arc::ptr_eq(value, &values[0]), "every racer must observe one allocation");
+	}
+	cache.run_pending_tasks();
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(usage.entries, Count::new(1), "a single-flight insert must be counted exactly once");
+}
+
+#[test]
+fn get_with_on_a_present_key_neither_reruns_the_initializer_nor_double_counts() {
+	let cache: SyncLru<u64, String> = SyncLru::measured(8, footprint);
+	cache.put(1, "aaaa".to_string());
+
+	let value = cache.get_with(1, || panic!("the initializer must not run for a cached key"));
+	cache.run_pending_tasks();
+
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(value, "aaaa");
+	assert_eq!(usage.entries, Count::new(1), "a hit must not add a second entry");
+	assert_eq!(usage.payload, ByteSize::from_bytes(8 + 4), "a hit must not re-add the value's payload");
+}
+
+#[test]
+fn measured_values_shared_via_arc_count_their_heap_once_per_slot() {
+	fn arc_footprint(_key: &u64, value: &Arc<str>) -> CacheFootprint {
+		CacheFootprint {
+			heap: 2 * size_of::<usize>() + value.len(),
+			payload: size_of::<u64>() + value.len(),
+		}
+	}
+	let cache: SyncLru<u64, Arc<str>> = SyncLru::measured(8, arc_footprint);
+	let shared: Arc<str> = Arc::from("shared-value");
+	cache.put(1, shared.clone());
+	cache.put(2, shared);
+	cache.run_pending_tasks();
+
+	let usage = cache.memory_usage().expect("measured cache must report usage");
+	assert_eq!(usage.entries, Count::new(2));
+	assert_eq!(usage.payload, ByteSize::from_bytes(2 * (8 + 12)));
+}
