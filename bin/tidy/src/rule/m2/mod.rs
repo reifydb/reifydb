@@ -2,7 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Attribute, Expr, Field, FieldValue, File, Ident, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Stmt,
+	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Meta, Stmt, Token,
+	punctuated::Punctuated,
 	visit::{self, Visit},
 };
 
@@ -91,9 +92,27 @@ impl TestGate for Attribute {
 	fn is_test_gate(&self) -> bool {
 		let path = self.path();
 		if path.is_ident("cfg") {
-			return self.parse_args::<Ident>().is_ok_and(|ident| ident.is_named("test"));
+			return self.parse_args::<Meta>().as_ref().is_ok_and(Meta::is_test_condition);
 		}
 		path.segments.last().is_some_and(|segment| segment.ident.is_named("test"))
+	}
+}
+
+trait TestCondition {
+	fn is_test_condition(&self) -> bool;
+}
+
+impl TestCondition for Meta {
+	fn is_test_condition(&self) -> bool {
+		match self {
+			Meta::Path(path) => path.is_ident("test"),
+			Meta::List(list) => {
+				list.path.is_ident("all")
+					&& list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+						.is_ok_and(|items| items.iter().any(Meta::is_test_condition))
+			}
+			Meta::NameValue(_) => false,
+		}
 	}
 }
 

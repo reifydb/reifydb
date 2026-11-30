@@ -63,10 +63,23 @@ fn a_hook_kind_that_can_move_still_breaks_m2() {
 }
 
 #[test]
+fn a_compound_test_gate_is_a_test_gate() {
+	// A gate that narrows test to a feature or target must be judged like plain test, otherwise it escapes M2.
+	assert!(rules("fn scan() {}\n#[cfg(all(test, feature = \"sqlite\"))]\nmod tests;").is_empty());
+	assert_eq!(rules("#[cfg(all(test, unix))]\nmod tests;\nfn scan() {}"), ["M2"]);
+	let text = "fn scan() {}\n#[cfg(all(test, not(target_arch = \"wasm32\")))]\nmod tests {\n#[test]\nfn first() {}\n#[test]\nfn second() {}\n}";
+	let found = check(Path::new("source.rs"), text).unwrap();
+	assert_eq!(found.len(), 1);
+	assert_eq!((found[0].rule, found[0].line.number()), ("M2", 2));
+}
+
+#[test]
 fn a_gate_that_is_not_test_passes_m2() {
 	// Only test code is banned, so a feature gate or a production-only item must never be flagged.
 	assert!(rules("#[cfg(feature = \"wasm\")]\nfn scan() {}").is_empty());
 	assert!(rules("#[cfg(not(test))]\nfn scan() {}").is_empty());
+	assert!(rules("#[cfg(any(test, feature = \"wasm\"))]\nfn scan() {}").is_empty());
+	assert!(rules("#[cfg(all(not(test), unix))]\nfn scan() {}").is_empty());
 }
 
 #[test]

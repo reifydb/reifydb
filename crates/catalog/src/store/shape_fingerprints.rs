@@ -67,7 +67,12 @@ fn shapes_declared_on_disk() -> usize {
 			line.strip_prefix("pub mod ").or_else(|| line.strip_prefix("pub(crate) mod "))
 		})
 		.filter_map(|line| line.strip_suffix(';'))
-		.filter_map(|module| fs::read_to_string(root.join(module).join("shape.rs")).ok())
+		.filter_map(|module| {
+			let folder = root.join(module);
+			fs::read_to_string(folder.join("shape.rs"))
+				.or_else(|_| fs::read_to_string(folder.join("shape/mod.rs")))
+				.ok()
+		})
 		.map(|source| source.matches("static SHAPE").count() + macro_authored_shapes(&source))
 		.sum()
 }
