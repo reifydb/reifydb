@@ -279,10 +279,6 @@ fn declare_and_use_in_same_txn() {
 	);
 }
 
-// ALTER USER assigns declared attribute values to an already-existing user. The tests
-// below cover the full MVCC visibility matrix for assignment and overwrite, since this
-// is the first path that writes over a previously committed value.
-
 #[test]
 fn alter_user_assigns_value_to_existing_user() {
 	let t = TestEngine::new();
@@ -485,10 +481,6 @@ fn declare_and_alter_in_same_txn() {
 	);
 }
 
-// CALL identity::set_attribute / remove_attribute are the programmatic API where the user
-// arrives as data (IdentityId or name). They route through the same tracked facade as the
-// DDL statements, so the tests below prove txn participation plus the argument contract.
-
 #[test]
 fn call_set_attribute_assigns_value() {
 	let t = TestEngine::new();
@@ -628,9 +620,6 @@ fn call_set_unknown_user_is_rejected() {
 	assert_eq!(diagnostic.code, "PROCEDURE_003");
 	assert_eq!(diagnostic.cause.as_ref().expect("wrapped catalog cause").code, "CA_043");
 }
-
-// DDL body values are evaluated expressions, not raw token text: statement params bind, and a
-// non-utf8 result fails loud rather than being stored verbatim.
 
 #[test]
 fn create_user_with_param_value() {

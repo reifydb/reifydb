@@ -11,12 +11,9 @@ use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
 
 use super::common::SourceFixture;
 
-/// Drives CatalogCache::set_relationship directly to confirm:
-/// - find_relationship_at returns the version-correct snapshot.
-/// - The relationships_by_name index does NOT leak the prior name after a rename at v2 (catches the index-hygiene bug
-///   fixed in this change).
 #[test]
 fn rename_does_not_leak_old_name_in_materialized_index() {
+	// A rename must drop the old name from the by-name index, otherwise lookups find a stale relationship.
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	let f = SourceFixture::new(&t, "rel_ver_rename");

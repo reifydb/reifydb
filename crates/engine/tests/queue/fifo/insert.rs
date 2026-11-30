@@ -474,10 +474,9 @@ fn test_a_none_deduplication_key_is_a_key() {
 	assert_eq!(row.get::<u64>("duplicates").unwrap().unwrap(), 1);
 }
 
-/// none and the empty string must be different keys. Conflating them would merge
-/// an item that declined to set the column with one that set it to "".
 #[test]
 fn test_a_none_deduplication_key_differs_from_the_empty_string() {
+	// None and "" must be distinct keys, otherwise an unset tag merges with an empty one.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, tag: Option(utf8) } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2, tag: "" }] WITH { deduplication_key: tag }"#);

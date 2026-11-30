@@ -7,14 +7,6 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-// A cast whose target is not a plain type name used to unwrap its way into a panic. The panic ran on the
-// statement's worker thread and took the whole process down, so a single malformed statement from any
-// client ended the database for every other client. These statements must come back as errors instead.
-//
-// The target of a cast is any type the DDL accepts (a bare name, decimal(p, s), utf8(n), Option(T)). The tests below
-// pin the reported diagnostic, not just the fact that something was reported, so that a rewrite which starts accepting
-// Option(int4) or which reports a vaguer error has to change them on purpose rather than by accident.
-
 #[test]
 fn a_cast_to_an_option_type_keeps_none_and_types_the_column_option() {
 	// A cast to Option(T) must type the column Option(T) for none and for a value, and a nested Option stays an

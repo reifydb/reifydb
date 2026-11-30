@@ -6,9 +6,6 @@ use crate::common::{
 	run_path_hydrate_then_live, run_path_incremental, run_path_snapshot,
 };
 
-// `take N` keeps the most recent N rows by arrival, evicting the oldest in-window arrival once full. The
-// bulk-hydrate and incremental ingest paths must converge on the same final sink state.
-
 #[test]
 fn smoke_empty_log_take() {
 	let a = normalize(run_path_snapshot("from app::t | take 5", &[]));
