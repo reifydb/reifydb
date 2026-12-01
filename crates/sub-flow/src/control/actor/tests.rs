@@ -2682,6 +2682,129 @@ fn a_checkpoint_request_saves_a_fresh_cursor_and_replies_once_it_lands() {
 	);
 }
 
+struct SliceRecorder {
+	saved: mpsc::Sender<Vec<(FlowId, FlowCheckpoint)>>,
+}
+
+impl Actor for SliceRecorder {
+	type State = ();
+	type Message = CommitterMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) {}
+
+	fn handle(&self, _state: &mut (), msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
+		if let CommitterMessage::Slice {
+			slice,
+			..
+		} = msg
+		{
+			self.saved.send(slice.checkpoints).expect("the test still listens for saved positions");
+		}
+		Directive::Continue
+	}
+
+	fn config(&self) -> ActorConfig {
+		ActorConfig::new()
+	}
+}
+
+fn slice_recorder(
+	engine: &StandardEngine,
+	saved: mpsc::Sender<Vec<(FlowId, FlowCheckpoint)>>,
+) -> ActorRef<CommitterMessage> {
+	engine.spawner()
+		.spawn_ephemeral(
+			"time-save-committer",
+			SliceRecorder {
+				saved,
+			},
+		)
+		.actor_ref()
+		.clone()
+}
+
+fn time_save(actor: FlowActor, cursor: u64) -> TestHarness<FlowActor> {
+	// The age must be zero, otherwise the save waits five seconds of wall clock before it is due.
+	let mut actor = actor;
+	actor.checkpoint_max_age = Duration::from_milliseconds(0).unwrap();
+	let mut harness = TestHarness::new(actor);
+	assert!(!harness.state().poisoned, "precondition: the unit must register");
+	harness.state_mut().backfilling = false;
+	harness.state_mut().cursor = CommitVersion(cursor);
+	harness.state_mut().cursor_lsn = Lsn::new(cursor);
+	harness.state_mut().durable_cursor = CommitVersion(3);
+	harness.send(FlowActorMessage::Drain);
+	assert_eq!(harness.process_one(), Some(Directive::Continue), "the drain must be handled");
+	assert!(harness.state().committing, "precondition: a quiet drain past the age must save its cursor");
+	harness
+}
+
+fn saved_at(version: u64) -> FlowCheckpoint {
+	FlowCheckpoint {
+		version: CommitVersion(version),
+		lsn: Lsn::new(version),
+	}
+}
+
+#[test]
+fn a_time_save_of_a_quiet_unit_writes_its_member_at_the_head_position() {
+	// Without the member row a quiet unit never moves its member, which pins the commit queue for good.
+	let (te, mut actor) = unit_actor(Arc::new(AtomicUsize::new(0)));
+	let member = flow_named(te.inner(), "x");
+	let (saved, received) = mpsc::channel();
+	let recorder = slice_recorder(te.inner(), saved);
+	actor.committer = recorder.clone();
+	actor.terminal_committer = recorder;
+
+	let _harness = time_save(actor, 7);
+
+	let saved = received
+		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
+		.expect("the time save must reach the committer");
+	assert_eq!(
+		saved,
+		vec![(FLOW, saved_at(7)), (member, saved_at(7))],
+		"the time save must write the head and its member at the same position"
+	);
+}
+
+#[test]
+fn a_time_save_keeps_a_member_that_is_already_above_its_head() {
+	// A member row written below its stored version is refused as a backward move and fails the whole save.
+	let (te, mut actor) = unit_actor(Arc::new(AtomicUsize::new(0)));
+	let member = flow_named(te.inner(), "x");
+	te.inner().operator_state().checkpoint_set(member, saved_at(9)).expect("store the member position");
+	let (saved, received) = mpsc::channel();
+	let recorder = slice_recorder(te.inner(), saved);
+	actor.committer = recorder.clone();
+	actor.terminal_committer = recorder;
+
+	let _harness = time_save(actor, 7);
+
+	let saved = received
+		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
+		.expect("the time save must reach the committer");
+	assert_eq!(
+		saved,
+		vec![(FLOW, saved_at(7)), (member, saved_at(9))],
+		"a member above its head must keep its own position, never the head's lower one"
+	);
+}
+
+#[test]
+fn a_time_save_of_a_flow_without_members_writes_exactly_its_own_position() {
+	// An extra row here would save a position for a flow this actor does not run.
+	let (saved, received) = mpsc::channel();
+	let (_te, _health, actor) = actor_with(false, "boom", move |engine| slice_recorder(engine, saved));
+
+	let _harness = time_save(actor, 7);
+
+	let saved = received
+		.recv_timeout(Duration::from_seconds(10).unwrap().to_std())
+		.expect("the time save must reach the committer");
+	assert_eq!(saved, vec![(FLOW, saved_at(7))], "a flow with no members must save one row, its own");
+}
+
 #[test]
 fn a_timer_fired_on_a_tick_reaches_the_fused_member() {
 	let rows = Arc::new(AtomicUsize::new(0));

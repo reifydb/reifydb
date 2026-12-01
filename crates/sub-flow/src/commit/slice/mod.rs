@@ -133,7 +133,7 @@ impl SliceComputer {
 		once(head).chain(self.members.iter().map(|(flow, _)| *flow)).collect()
 	}
 
-	fn unit_checkpoints(
+	pub(crate) fn unit_checkpoints(
 		&self,
 		head: FlowId,
 		checkpoint: FlowCheckpoint,

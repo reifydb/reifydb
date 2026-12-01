@@ -52,13 +52,17 @@ impl FlowActor {
 				return;
 			}
 		}
-		slice.checkpoints.push((
-			self.flow_id,
-			FlowCheckpoint {
-				version: advance_to,
-				lsn: state.cursor_lsn,
-			},
-		));
+		let checkpoint = FlowCheckpoint {
+			version: advance_to,
+			lsn: state.cursor_lsn,
+		};
+		match self.computer.unit_checkpoints(self.flow_id, checkpoint) {
+			Ok(checkpoints) => slice.checkpoints = checkpoints,
+			Err(e) => {
+				self.retry_or_poison(state, ctx, Strike::Step, format!("flow checkpoint failed: {e}"));
+				return;
+			}
+		}
 		self.dispatch_commit(
 			state,
 			ctx,

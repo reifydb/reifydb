@@ -506,6 +506,34 @@ fn a_view_created_at_runtime_on_a_middle_member_reads_it_and_the_unit_splits_at_
 }
 
 #[test]
+fn a_quiet_fused_member_follows_its_head_past_writes_the_unit_does_not_read() {
+	// A member left behind holds the lowest saved position, so the commit queue must keep every later commit.
+	let path = fresh_chain("fused_chain_quiet_member");
+	let mut db = open(&path, true);
+	settle(&db);
+	db.admin("CREATE TABLE fu::other { id: int4 }");
+	for id in 0..20 {
+		db.command(&format!("INSERT fu::other [{{ id: {id} }}]"));
+	}
+	let written = db.engine().current_version().expect("the current version after the unrelated writes");
+	poll_until(|| checkpoint(&db, "a").filter(|at| *at >= written), TIMEOUT)
+		.expect("the quiet head never saved a position past the unrelated writes");
+	for member in ["b", "c"] {
+		let at = checkpoint(&db, member);
+		assert!(
+			at >= Some(written),
+			"member {member} is saved at {at:?}, behind the unrelated writes through {written:?} its head has passed"
+		);
+	}
+	let lowest = db.engine().operator_state().lowest_checkpoint().expect("the lowest checkpoint lookup");
+	assert!(
+		lowest >= Some(written),
+		"the lowest saved position {lowest:?} must pass {written:?}, otherwise the commit queue frees nothing"
+	);
+	db.stop();
+}
+
+#[test]
 fn a_deferred_chain_follows_the_source_when_fused() {
 	// A fused child that is also routed its parent's change stream counts every source row twice.
 	let path = fresh_chain("fused_chain_follows");
