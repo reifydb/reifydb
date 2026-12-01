@@ -7,7 +7,7 @@ use reifydb_test_harness::engine::TestEngine;
 use super::*;
 use crate::{
 	operator::host::TxnHostContext,
-	transaction::{deferred::DeferredTransaction, mock::FlowTxn},
+	transaction::{deferred::DeferredTransaction, tests::FlowTxn},
 };
 
 const NODE: OperatorId = OperatorId(90);

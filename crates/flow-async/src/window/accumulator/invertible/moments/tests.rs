@@ -5,7 +5,7 @@ use reifydb_codec::row::operator::state::{OperatorState, decode};
 use reifydb_macro::operator_state;
 
 use super::*;
-use crate::window::accumulator::testkit::{assert_add_remove_is_inverse, assert_order_independent};
+use crate::window::accumulator::tests::{assert_add_remove_is_inverse, assert_order_independent};
 
 #[operator_state]
 #[derive(Clone, Debug, Default)]

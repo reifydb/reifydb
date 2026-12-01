@@ -18,7 +18,7 @@ use crate::{
 	window::{
 		accumulator::{
 			AccumulatorOp, Applied, CountedAccumulator, one,
-			testkit::{Op, drive, events as accumulator_events},
+			tests::{Op, drive, events as accumulator_events},
 		},
 		span::WindowSpan,
 	},

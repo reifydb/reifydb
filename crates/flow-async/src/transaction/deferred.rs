@@ -797,7 +797,7 @@ mod tests {
 	use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 
 	use super::*;
-	use crate::transaction::mock::FlowTxn;
+	use crate::transaction::tests::FlowTxn;
 
 	#[test]
 	fn a_forward_range_sees_pending_rows_in_key_order() {

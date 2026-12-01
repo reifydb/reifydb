@@ -498,12 +498,12 @@ mod forget_pass_tests {
 
 	use super::*;
 	use crate::{
-		operator::{host::TxnHostContext, state::test_utils::test::whole_keyspace},
+		operator::{host::TxnHostContext, state::tests::whole_keyspace},
 		transaction::{
 			FlowTransaction,
 			deferred::DeferredTransaction,
-			mock::FlowTxn,
 			state::{StateExtension, StateRange},
+			tests::FlowTxn,
 		},
 	};
 
@@ -979,7 +979,7 @@ mod seal_tests {
 	use super::*;
 	use crate::{
 		operator::{host::TxnHostContext, time_column},
-		transaction::{FlowTransaction, deferred::DeferredTransaction, mock::FlowTxn},
+		transaction::{FlowTransaction, deferred::DeferredTransaction, tests::FlowTxn},
 	};
 
 	const OP: OperatorId = OperatorId(1);

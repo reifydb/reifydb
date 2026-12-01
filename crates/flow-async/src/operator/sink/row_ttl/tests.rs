@@ -15,7 +15,7 @@ use reifydb_test_harness::engine::TestEngine;
 use super::*;
 use crate::{
 	timer::wheel::TimerWheel,
-	transaction::{mock::FlowTxn, substrate::persist},
+	transaction::{substrate::persist, tests::FlowTxn},
 };
 
 const T0: i64 = 1_000_000_000_000;

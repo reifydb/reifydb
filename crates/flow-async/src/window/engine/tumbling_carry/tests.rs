@@ -23,9 +23,9 @@ use reifydb_value::{
 use super::*;
 use crate::{
 	factory::coord::event_coord_at_millis,
-	operator::state::{seal::coord::Coord, test_utils::test::inner_bytes},
+	operator::state::{seal::coord::Coord, tests::inner_bytes},
 	window::{
-		accumulator::{AccumulatorOp, invertible::entry_map::EntryMapAccumulator, testkit::events},
+		accumulator::{AccumulatorOp, invertible::entry_map::EntryMapAccumulator, tests::events},
 		coord::ByDateTime,
 		engine::config::WindowEngineConfig,
 	},

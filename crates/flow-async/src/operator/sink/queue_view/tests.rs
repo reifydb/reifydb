@@ -40,7 +40,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::transaction::mock::FlowTxn;
+use crate::transaction::tests::FlowTxn;
 
 const QUEUE: QueueId = QueueId(9);
 

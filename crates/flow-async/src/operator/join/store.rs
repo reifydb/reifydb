@@ -286,8 +286,8 @@ mod tests {
 
 	use super::*;
 	use crate::{
-		operator::{host::TxnHostContext, state::test_utils::test::scan_operator},
-		transaction::{FlowTransaction, deferred::DeferredTransaction, mock::FlowTxn},
+		operator::{host::TxnHostContext, state::tests::scan_operator},
+		transaction::{FlowTransaction, deferred::DeferredTransaction, tests::FlowTxn},
 	};
 
 	fn h(v: u128) -> Hash128 {

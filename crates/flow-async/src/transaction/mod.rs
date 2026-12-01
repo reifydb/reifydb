@@ -44,8 +44,6 @@ pub mod deferred;
 pub mod dictionary;
 pub mod forget_pass;
 pub mod join_forget;
-#[cfg(test)]
-pub(crate) mod mock;
 pub mod output_watermark;
 pub mod read;
 pub mod row_number;
@@ -391,3 +389,6 @@ pub fn pending_get<T: FlowTransaction>(
 	}
 	Ok(rows)
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

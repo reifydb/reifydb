@@ -5,7 +5,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::state::timer::TimerKind;
 
 use super::*;
-use crate::operator::state::mock::MockStore;
+use crate::operator::state::tests::MockStore;
 
 fn timer(millis: i64) -> Timer {
 	Timer {

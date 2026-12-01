@@ -1520,7 +1520,7 @@ mod seal_tests {
 			host::TxnHostContext,
 			join::strategy::hash::merge_runs,
 			sink::DurableSink,
-			state::test_utils::test::{scan_operator, whole_keyspace},
+			state::tests::{scan_operator, whole_keyspace},
 			time_column,
 		},
 		timer::{TimerDue, extension::TimerExtension},
@@ -1528,11 +1528,11 @@ mod seal_tests {
 			FlowTransaction,
 			deferred::DeferredTransaction,
 			join_forget::{join_due_range, join_forget_key},
-			mock::FlowTxn,
 			pending_get,
 			row_number::RowNumberExtension,
 			state::{StateExtension, StateRange},
 			substrate::{FlowSubstrate, persist},
+			tests::FlowTxn,
 		},
 	};
 

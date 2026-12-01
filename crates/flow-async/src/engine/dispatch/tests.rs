@@ -26,7 +26,7 @@ use crate::{
 	operator::{
 		HostOperator, host::HostContext, metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider,
 	},
-	transaction::{mock::FlowTxn, substrate::FlowSubstrate},
+	transaction::{substrate::FlowSubstrate, tests::FlowTxn},
 };
 
 const FLOW: FlowId = FlowId(1);

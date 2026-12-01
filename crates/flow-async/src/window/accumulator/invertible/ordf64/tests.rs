@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::*;
-use crate::window::accumulator::{invertible::multiset::Multiset, testkit::of64};
+use crate::window::accumulator::{invertible::multiset::Multiset, tests::of64};
 
 #[test]
 fn ordf64_total_order_and_nan_rejection() {

@@ -19,7 +19,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::operator::state::test_utils::test::inner_bytes;
+use crate::operator::state::tests::inner_bytes;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct Key(String);

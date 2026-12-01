@@ -22,7 +22,7 @@ use reifydb_value::{
 
 use crate::{
 	persistent::sqlite::{
-		fixture::{encode, get, open, remove_one, scan, set_one, with_conn},
+		tests::{encode, get, open, remove_one, scan, set_one, with_conn},
 		typed::table_of,
 	},
 	types::{DropMarker, FlushBatch, StagedWrite},

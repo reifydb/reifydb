@@ -24,7 +24,7 @@ use crate::{
 	bound::parts,
 	persistent::sqlite::{
 		SqlitePersistent,
-		fixture::{open, set_one},
+		tests::{open, set_one},
 	},
 	types::OperatorBatch,
 };

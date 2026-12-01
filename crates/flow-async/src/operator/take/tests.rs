@@ -15,7 +15,7 @@ use reifydb_value::value::{
 use super::*;
 use crate::{
 	operator::host::TxnHostContext,
-	transaction::{deferred::DeferredTransaction, mock::FlowTxn},
+	transaction::{deferred::DeferredTransaction, tests::FlowTxn},
 };
 
 fn stamped(n: i32, rn: u64, stamps: Vec<(SystemColumn, DateTime)>) -> RecordBatch {

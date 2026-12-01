@@ -430,14 +430,17 @@ mod timer_tests {
 		operator::{
 			host::TxnHostContext,
 			state::{
-				mock::{MockStore, RecordedTimer},
 				seal::ledger::FiredAt,
+				tests::{MockStore, RecordedTimer},
 			},
 		},
 		timer::Timer,
-		transaction::{FlowTransaction, mock::FlowTxn, substrate::persist},
+		transaction::{FlowTransaction, substrate::persist, tests::FlowTxn},
 		window::{
-			accumulator::{AccumulatorOp, mock::SumAccumulator, testkit::events},
+			accumulator::{
+				AccumulatorOp,
+				tests::{SumAccumulator, events},
+			},
 			coord::ByDateTime,
 			driver::{
 				hooks::{WindowEmits, WindowHooks},

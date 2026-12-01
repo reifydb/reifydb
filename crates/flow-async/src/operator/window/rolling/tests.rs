@@ -26,7 +26,7 @@ use crate::{
 		},
 		state::{
 			seal::{coord::Coord, rule::EvictionRule},
-			test_utils::test::inner_bytes,
+			tests::inner_bytes,
 		},
 	},
 	window::engine::{

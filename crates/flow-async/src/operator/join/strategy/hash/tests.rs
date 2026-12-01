@@ -12,7 +12,7 @@ use reifydb_value::value::{
 use super::*;
 use crate::{
 	operator::host::TxnHostContext,
-	transaction::{FlowTransaction, deferred::DeferredTransaction, mock::FlowTxn},
+	transaction::{FlowTransaction, deferred::DeferredTransaction, tests::FlowTxn},
 };
 
 fn h(v: u128) -> Hash128 {

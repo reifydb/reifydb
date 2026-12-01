@@ -4,7 +4,7 @@
 use reifydb_value::factory::time::at_millis;
 
 use super::*;
-use crate::operator::state::mock::{MockStore, RecordedTimer};
+use crate::operator::state::tests::{MockStore, RecordedTimer};
 
 fn ms(millis: u64) -> Duration {
 	Duration::from_milliseconds_const(millis as i64)

@@ -7,7 +7,7 @@ use super::*;
 use crate::window::accumulator::{
 	WindowAccumulator,
 	invertible::ordf64::OrdF64,
-	testkit::{assert_add_remove_is_inverse, assert_order_independent, of64},
+	tests::{assert_add_remove_is_inverse, assert_order_independent, of64},
 };
 
 #[operator_state]

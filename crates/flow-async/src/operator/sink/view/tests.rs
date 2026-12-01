@@ -45,7 +45,7 @@ use reifydb_value::value::{
 use crate::transaction::{
 	FlowTransaction,
 	deferred::{DeferredTransaction, StorageCounts},
-	mock::FlowTxn,
+	tests::FlowTxn,
 };
 
 fn system_ctx() -> Arc<TransactionContext> {

@@ -23,9 +23,9 @@ use super::*;
 use crate::{
 	operator::{
 		host::{HostContext, TxnHostContext},
-		state::test_utils::test::*,
+		state::tests::*,
 	},
-	transaction::{FlowTransaction, deferred::DeferredTransaction, mock::FlowTxn},
+	transaction::{FlowTransaction, deferred::DeferredTransaction, tests::FlowTxn},
 };
 
 fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'_, DeferredTransaction> {

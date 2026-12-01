@@ -18,11 +18,14 @@ use crate::{
 	operator::state::{
 		due::due_all,
 		forget_pass::{Forgetter, drain_group, enqueue},
-		mock::MockStore,
 		seal::coord::Coord,
+		tests::MockStore,
 	},
 	window::{
-		accumulator::{AccumulatorOp, mock::SumAccumulator, testkit::events},
+		accumulator::{
+			AccumulatorOp,
+			tests::{SumAccumulator, events},
+		},
 		coord::{ByDateTime, ByU8},
 		engine::{
 			EmitKind, WindowReindex, WindowResult,

@@ -10,12 +10,12 @@ use super::*;
 use crate::{
 	factory::coord::event_coord_at_millis,
 	operator::state::{
-		mock::{MockStore, RecordedTimer},
 		seal::coord::Coord,
+		tests::{MockStore, RecordedTimer},
 	},
 	timer::Timer,
 	window::{
-		accumulator::{AccumulatorOp, invertible::entry_map::EntryMapAccumulator, testkit::events},
+		accumulator::{AccumulatorOp, invertible::entry_map::EntryMapAccumulator, tests::events},
 		coord::ByDateTime,
 		engine::config::{TumblingCarryConfig, WindowEngineConfig},
 	},

@@ -9,8 +9,9 @@
 pub mod graph;
 pub mod node;
 pub mod run;
-#[cfg(test)]
-mod sink;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod txn;
+
+#[cfg(test)]
+mod tests;

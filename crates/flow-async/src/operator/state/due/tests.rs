@@ -5,7 +5,7 @@ use reifydb_core::key::operator::{keyspace::due::RollingAgeOut, state::GroupStat
 use reifydb_macro::operator_state;
 
 use super::{DueIndex, due_drop, due_earliest, due_entries, due_set, rolling_age_out_key};
-use crate::{operator::state::mock::MockStore, window::engine::group_hash};
+use crate::{operator::state::tests::MockStore, window::engine::group_hash};
 
 #[operator_state]
 #[derive(Clone, Debug, PartialEq)]

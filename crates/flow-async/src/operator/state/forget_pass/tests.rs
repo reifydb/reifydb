@@ -8,7 +8,7 @@ use reifydb_core::key::operator::state::KeyspaceId;
 use reifydb_value::util::hash::Hash128;
 
 use super::*;
-use crate::operator::state::mock::MockStore;
+use crate::operator::state::tests::MockStore;
 
 fn doomed_group() -> GroupId {
 	GroupId::hashed(Hash128(7))

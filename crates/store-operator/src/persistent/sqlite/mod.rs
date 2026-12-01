@@ -3,8 +3,6 @@
 
 mod census;
 mod checkpoint;
-#[cfg(test)]
-mod fixture;
 mod flush;
 pub mod metrics;
 mod registry;
@@ -128,3 +126,6 @@ impl Shutdown for SqlitePersistent {
 		errors.finish()
 	}
 }
+
+#[cfg(test)]
+mod tests;

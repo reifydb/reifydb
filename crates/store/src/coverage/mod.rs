@@ -9,4 +9,4 @@ pub mod plan;
 pub mod retraction;
 
 #[cfg(test)]
-mod protocol;
+mod tests;

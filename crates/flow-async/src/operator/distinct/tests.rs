@@ -32,10 +32,10 @@ use crate::{
 		HostOperator,
 		distinct::operator::{DistinctOperator, DistinctPlan},
 		host::TxnHostContext,
-		state::test_utils::test::scan_operator,
+		state::tests::scan_operator,
 	},
 	transaction::{
-		deferred::DeferredTransaction, mock::FlowTxn, row_number::RowNumberExtension, state::StateExtension,
+		deferred::DeferredTransaction, row_number::RowNumberExtension, state::StateExtension, tests::FlowTxn,
 	},
 };
 

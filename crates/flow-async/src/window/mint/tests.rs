@@ -4,7 +4,7 @@
 use reifydb_value::util::hash::Hash128;
 
 use super::*;
-use crate::operator::state::mock::MockStore;
+use crate::operator::state::tests::MockStore;
 
 fn group() -> GroupId {
 	GroupId::hashed(Hash128(42))

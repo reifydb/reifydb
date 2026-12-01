@@ -7,7 +7,7 @@ use super::*;
 use crate::{
 	operator::state::immutable::min::ImmutableMin,
 	window::{
-		accumulator::{invertible::moments::Moments, testkit::assert_add_remove_is_inverse},
+		accumulator::{invertible::moments::Moments, tests::assert_add_remove_is_inverse},
 		coord::ByDateTime,
 	},
 };

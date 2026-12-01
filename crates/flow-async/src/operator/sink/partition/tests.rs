@@ -8,7 +8,7 @@ use reifydb_flow::operator::sink::partition::resolve_partitions_flow;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{Value, partition::Partition};
 
-use crate::transaction::{deferred::DeferredTransaction, mock::FlowTxn};
+use crate::transaction::{deferred::DeferredTransaction, tests::FlowTxn};
 
 fn txn() -> DeferredTransaction {
 	let engine = TestEngine::new();

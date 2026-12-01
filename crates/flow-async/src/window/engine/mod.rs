@@ -318,7 +318,7 @@ mod meta_sweep_tests {
 	use crate::{
 		factory::coord::event_coord_at_millis,
 		operator::{
-			state::{mock::MockStore, seal::coord::Coord},
+			state::{seal::coord::Coord, tests::MockStore},
 			state_access::set,
 		},
 		window::{coord::ByDateTime, span::Slot},

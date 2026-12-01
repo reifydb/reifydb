@@ -9,12 +9,6 @@ use reifydb_macro::operator_state;
 
 pub mod invertible;
 
-#[cfg(test)]
-pub(crate) mod mock;
-
-#[cfg(test)]
-pub(crate) mod testkit;
-
 pub trait ContributionSlice: Copy {
 	fn len(&self) -> usize;
 
@@ -357,3 +351,6 @@ where
 		self.sync(events);
 	}
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

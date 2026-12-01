@@ -9,7 +9,7 @@ use reifydb_core::{
 use reifydb_value::value::duration::Duration;
 
 use super::*;
-use crate::{operator::state::mock::MockStore, window::span::WindowSpan};
+use crate::{operator::state::tests::MockStore, window::span::WindowSpan};
 
 fn secs(n: i64) -> Duration {
 	Duration::from_seconds(n).unwrap()

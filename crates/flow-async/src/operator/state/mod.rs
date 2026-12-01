@@ -12,7 +12,5 @@ pub mod sweep;
 #[cfg(feature = "runtime")]
 pub mod store;
 
-#[cfg(test)]
-pub(crate) mod mock;
 #[cfg(all(test, feature = "runtime"))]
-pub mod test_utils;
+pub(crate) mod tests;

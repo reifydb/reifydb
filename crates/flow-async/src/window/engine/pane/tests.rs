@@ -20,7 +20,7 @@ use super::{
 	pane_range,
 };
 use crate::{
-	operator::state::mock::MockStore,
+	operator::state::tests::MockStore,
 	window::{
 		accumulator::{CountedAccumulator, MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
 		coord::ByDateTime,

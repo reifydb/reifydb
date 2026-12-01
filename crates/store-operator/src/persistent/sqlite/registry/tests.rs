@@ -24,7 +24,7 @@ use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::persistent::sqlite::{
 	SqlitePersistent,
-	fixture::{encode, get, keys_after, open, remove_one, scan, set_one, with_conn},
+	tests::{encode, get, keys_after, open, remove_one, scan, set_one, with_conn},
 };
 
 const OWNER: OperatorId = OperatorId(1);

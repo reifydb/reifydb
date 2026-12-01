@@ -13,8 +13,8 @@ use reifydb_value::factory::time::at_millis;
 use super::*;
 use crate::{
 	operator::state::{
-		mock::{MockStore, RecordedTimer},
 		seal::ledger::{FiredAt, seal_ledger_key},
+		tests::{MockStore, RecordedTimer},
 	},
 	timer::Timer,
 };

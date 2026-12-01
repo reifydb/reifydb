@@ -58,9 +58,6 @@ pub mod virtual_table_columns;
 pub mod windowed_view_group_members;
 pub mod windowed_view_groups;
 
-#[cfg(test)]
-mod schema_conformance_tests;
-
 pub(crate) fn type_constraint_text(type_constraint: &TypeConstraint) -> String {
 	let ty = type_constraint.get_type();
 	match type_constraint.constraint() {
@@ -70,3 +67,6 @@ pub(crate) fn type_constraint_text(type_constraint: &TypeConstraint) -> String {
 		Some(Constraint::SumType(id)) => format!("{ty} sumtype {}", id.to_u64()),
 	}
 }
+
+#[cfg(test)]
+mod tests;

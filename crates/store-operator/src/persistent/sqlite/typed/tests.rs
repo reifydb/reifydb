@@ -34,8 +34,8 @@ use super::{
 };
 use crate::persistent::sqlite::{
 	SqlitePersistent,
-	fixture::{census, encode, get, keys_after, last, open, range, remove_one, scan, set_one, with_conn},
 	registry::TableRegistry,
+	tests::{census, encode, get, keys_after, last, open, range, remove_one, scan, set_one, with_conn},
 };
 
 fn group(id: u128) -> GroupId {

@@ -44,4 +44,4 @@ pub mod view;
 pub(crate) mod windowed_view_group;
 
 #[cfg(test)]
-mod shape_fingerprints;
+mod tests;

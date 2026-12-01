@@ -15,8 +15,6 @@ pub mod buf;
 pub mod column;
 pub mod deserializer;
 pub mod encoded;
-#[cfg(test)]
-mod ordering;
 pub mod serializer;
 pub mod sort;
 pub(crate) mod varint;
@@ -378,3 +376,6 @@ macro_rules! key_prefix {
         &EncodedKey::new((&format!($($arg)*)).as_bytes())
     };
 }
+
+#[cfg(test)]
+mod tests;

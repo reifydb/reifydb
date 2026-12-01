@@ -9,7 +9,7 @@ use crate::{
 	window::{
 		accumulator::{
 			CountedAccumulator,
-			testkit::{Op, assert_add_remove_is_inverse, assert_arms_agree, drive},
+			tests::{Op, assert_add_remove_is_inverse, assert_arms_agree, drive},
 		},
 		coord::ByDateTime,
 	},

@@ -7,7 +7,7 @@ use reifydb_macro::operator_state;
 use super::*;
 use crate::window::accumulator::{
 	CountedAccumulator,
-	testkit::{assert_add_remove_is_inverse, assert_order_independent},
+	tests::{assert_add_remove_is_inverse, assert_order_independent},
 };
 
 #[operator_state]

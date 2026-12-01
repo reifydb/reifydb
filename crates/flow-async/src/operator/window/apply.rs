@@ -214,15 +214,15 @@ mod forget_pass_tests {
 		operator::{
 			HostOperator,
 			host::TxnHostContext,
-			state::{forget_pass::enqueue, test_utils::test::whole_keyspace},
+			state::{forget_pass::enqueue, tests::whole_keyspace},
 			window::operator::{WindowConfig, WindowOperator},
 		},
 		timer::Timer,
 		transaction::{
 			FlowTransaction,
 			deferred::DeferredTransaction,
-			mock::FlowTxn,
 			state::{StateExtension, StateRange},
+			tests::FlowTxn,
 		},
 	};
 
@@ -359,15 +359,15 @@ mod seal_arm_tests {
 				engine::{EngineBuckets, slot_coord},
 			},
 			host::TxnHostContext,
-			state::{seal::coord::Coord, test_utils::test::whole_keyspace},
+			state::{seal::coord::Coord, tests::whole_keyspace},
 			window::operator::{WindowConfig, WindowOperator},
 		},
 		timer::Timer,
 		transaction::{
 			FlowTransaction,
 			deferred::DeferredTransaction,
-			mock::FlowTxn,
 			state::{StateExtension, StateRange},
+			tests::FlowTxn,
 		},
 		window::{
 			accumulator::{AccumulatorEvents, AccumulatorOp},

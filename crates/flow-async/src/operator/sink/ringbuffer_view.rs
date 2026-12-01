@@ -1150,7 +1150,7 @@ mod tests {
 	};
 
 	use super::*;
-	use crate::transaction::{deferred::StorageCounts, mock::FlowTxn, scope::scoped_key, substrate::persist};
+	use crate::transaction::{deferred::StorageCounts, scope::scoped_key, substrate::persist, tests::FlowTxn};
 
 	const RB: StorageId = StorageId::View(ViewId(1));
 	const T0: i64 = 1_000_000_000_000;
