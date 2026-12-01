@@ -129,17 +129,38 @@ pub(crate) fn row_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> RowRan
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PartitionedBoundary {
 	Full(i64, i64, i64),
+	PartitionStart(i64, i64),
 	Unbounded,
 }
 
 fn partitioned_boundary(key: &[u8]) -> PartitionedBoundary {
-	match partitioned_ident_of(key) {
-		Some(ident) => PartitionedBoundary::Full(
+	if let Some(ident) = partitioned_ident_of(key) {
+		return PartitionedBoundary::Full(
 			partition_half_to_sql(ident.partition_hi()),
 			partition_half_to_sql(ident.partition_lo()),
 			row_to_sql(ident.row().0),
-		),
+		);
+	}
+	match partition_only_of(key) {
+		Some(partition) => {
+			let (hi, lo) = partition_halves(partition);
+			PartitionedBoundary::PartitionStart(hi, lo)
+		}
 		None => PartitionedBoundary::Unbounded,
+	}
+}
+
+fn same_partition_upper_row(prefix: &[u8], end: &[u8], end_excluded: bool) -> Option<Bound<i64>> {
+	if prefix_successor(prefix).as_deref() == Some(end) {
+		return Some(Bound::Unbounded);
+	}
+	match partition_prefix_and_row(end) {
+		Some((end_prefix, Some(row))) if end_prefix == prefix => Some(if end_excluded {
+			Bound::Excluded(row)
+		} else {
+			Bound::Included(row)
+		}),
+		_ => None,
 	}
 }
 
@@ -185,10 +206,11 @@ pub(crate) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -
 		Bound::Unbounded => None,
 	};
 
+	let end_excluded = matches!(end, Bound::Excluded(_));
 	if let Some(sb) = start_bytes
 		&& let Some((prefix, row)) = partition_prefix_and_row(sb)
 		&& let Some(eb) = end_bytes
-		&& prefix_successor(prefix).as_deref() == Some(eb)
+		&& let Some(upper_row) = same_partition_upper_row(prefix, eb, end_excluded)
 		&& let Some(partition) = partition_only_of(prefix)
 	{
 		let (partition_hi, partition_lo) = partition_halves(partition);
@@ -201,7 +223,7 @@ pub(crate) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -
 			partition_hi,
 			partition_lo,
 			lower_row,
-			upper_row: Bound::Unbounded,
+			upper_row,
 		};
 	}
 
@@ -213,9 +235,9 @@ pub(crate) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -
 				Bound::Included((hi, lo, row))
 			}
 		}
+		Some(PartitionedBoundary::PartitionStart(hi, lo)) => Bound::Included((hi, lo, i64::MIN)),
 		_ => Bound::Unbounded,
 	};
-	let end_excluded = matches!(end, Bound::Excluded(_));
 	let upper = match end_bytes.map(partitioned_boundary) {
 		Some(PartitionedBoundary::Full(hi, lo, row)) => {
 			if end_excluded {
@@ -224,6 +246,7 @@ pub(crate) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -
 				Bound::Included((hi, lo, row))
 			}
 		}
+		Some(PartitionedBoundary::PartitionStart(hi, lo)) => Bound::Excluded((hi, lo, i64::MIN)),
 		_ => Bound::Unbounded,
 	};
 	PartitionedRangeBounds::Open {

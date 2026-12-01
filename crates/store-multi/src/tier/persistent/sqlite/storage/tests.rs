@@ -1524,6 +1524,56 @@ fn chunk_steps(s: &SqlitePersistentStorage, t: EntryKind, keys: &[EncodedKey], r
 	steps
 }
 
+fn reverse_read_cost(s: &SqlitePersistentStorage, t: EntryKind, range: &EncodedKeyRange) -> (usize, i32) {
+	let start = range.start.as_ref().map(|k| k.as_slice());
+	let end = range.end.as_ref().map(|k| k.as_slice());
+	let mut cursor = RangeCursor::default();
+	let mut served = 0;
+	take_reader_vm_steps(s);
+	while !cursor.is_exhausted() {
+		let scope = MultiVersionScope::AsOf {
+			read: CommitVersion(10),
+		};
+		served += s
+			.range_rev_next(&system_ctx(), t, &mut cursor, start, end, scope, 32)
+			.unwrap()
+			.entries
+			.len();
+	}
+	(served, take_reader_vm_steps(s))
+}
+
+#[test]
+fn a_reverse_resume_read_of_one_partition_does_not_walk_the_other_partitions() {
+	// A ring of one-row partitions is scanned one partition at a time with a resume row; if that read
+	// leaves its partition, a full scan costs the square of the partition count and takes hours.
+	let (s, _guard) = one_reader();
+	let t = partitioned_table();
+	let storage = StorageId::Table(TableId(2));
+	let keys: Vec<EncodedKey> = (1u64..=2000).map(|n| partitioned_key(n as u128, n)).collect();
+	s.set(
+		CommitVersion(1),
+		HashMap::from([(t, keys.iter().map(|k| (k.clone(), Some(row(b"v")))).collect())]),
+	)
+	.unwrap();
+
+	let plain = PartitionedRowKey::partition_range(storage, Partition(1000)).encode();
+	let resume = TaggedKey::from(PartitionedRowKey::new(storage, Partition(1000), RowNumber(999)));
+	let resumed = PartitionedRowKey::partition_range(storage, Partition(1000))
+		.resume_before(Some(&resume))
+		.encode();
+
+	let (plain_rows, plain_steps) = reverse_read_cost(&s, t, &plain);
+	let (resumed_rows, resumed_steps) = reverse_read_cost(&s, t, &resumed);
+	assert_eq!(plain_rows, 1);
+	assert_eq!(resumed_rows, 1, "the resumed read served rows of other partitions");
+	assert!(
+		resumed_steps <= plain_steps * 4,
+		"the resumed read took {resumed_steps} vm steps against {plain_steps} for the whole partition, so it \
+		 walks rows outside its partition"
+	);
+}
+
 #[test]
 fn a_deep_chunk_of_a_bounded_range_costs_what_the_first_chunk_costs() {
 	let (s, _guard) = one_reader();

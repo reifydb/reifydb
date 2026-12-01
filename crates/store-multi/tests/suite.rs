@@ -14,6 +14,8 @@ mod filter;
 #[path = "gc_historical.rs"]
 mod gc_historical;
 mod multi;
+#[path = "partition_bounds.rs"]
+mod partition_bounds;
 #[path = "partitioned.rs"]
 mod partitioned;
 #[path = "point_tier.rs"]

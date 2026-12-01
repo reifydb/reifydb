@@ -543,10 +543,136 @@ fn a_suffix_longer_than_a_key_is_refused_rather_than_truncated() {
 	assert!(series_range_bounds(header.as_slice(), widths, Bound::Included(&too_long), Bound::Unbounded).is_none());
 }
 
-use reifydb_core::interface::store::{EntryKind, EntryLayout};
+use reifydb_core::interface::{
+	catalog::id::TableId,
+	store::{EntryKind, EntryLayout},
+};
 use reifydb_value::value::row_number::RowNumber;
 
 use crate::tier::persistent::sqlite::entry::{SqliteSchema, sqlite_schema};
+
+fn bound_storage() -> StorageId {
+	StorageId::Table(TableId(2))
+}
+
+fn partition_prefix(partition: u128) -> Vec<u8> {
+	match PartitionedRowKey::partition_range(bound_storage(), Partition(partition)).encode().start {
+		Bound::Included(key) | Bound::Excluded(key) => key.as_slice().to_vec(),
+		Bound::Unbounded => panic!("a partition range has no start bound"),
+	}
+}
+
+fn partition_row(partition: u128, row: u64) -> Vec<u8> {
+	PartitionedRowKey::encoded(bound_storage(), Partition(partition), RowNumber(row)).as_slice().to_vec()
+}
+
+#[test]
+fn a_partition_prefix_to_a_row_of_the_same_partition_is_an_exact_partition() {
+	// A reverse resume read ends at a row instead of the partition end; classified as open it loses its
+	// start bound and walks every partition below it, so it must stay an exact partition seek.
+	let prefix = partition_prefix(7);
+	let end = partition_row(7, 5);
+	for (sent, expected) in [
+		(Bound::Excluded(end.as_slice()), Bound::Excluded(row_to_sql(5))),
+		(Bound::Included(end.as_slice()), Bound::Included(row_to_sql(5))),
+	] {
+		match partitioned_range_bounds(Bound::Included(prefix.as_slice()), sent) {
+			PartitionedRangeBounds::ExactPartition {
+				partition_hi,
+				partition_lo,
+				lower_row,
+				upper_row,
+			} => {
+				assert_eq!((partition_hi, partition_lo), partition_halves(Partition(7)));
+				assert_eq!(lower_row, Bound::Unbounded);
+				assert_eq!(upper_row, expected);
+			}
+			PartitionedRangeBounds::Open {
+				..
+			} => panic!("a range inside one partition was classified as open"),
+		}
+	}
+
+	let start = partition_row(7, 9);
+	match partitioned_range_bounds(Bound::Excluded(start.as_slice()), Bound::Included(end.as_slice())) {
+		PartitionedRangeBounds::ExactPartition {
+			lower_row,
+			upper_row,
+			..
+		} => {
+			assert_eq!(lower_row, Bound::Excluded(row_to_sql(9)));
+			assert_eq!(upper_row, Bound::Included(row_to_sql(5)));
+		}
+		PartitionedRangeBounds::Open {
+			..
+		} => panic!("a row to row range inside one partition was classified as open"),
+	}
+}
+
+#[test]
+fn a_range_ending_at_a_row_of_another_partition_is_not_an_exact_partition() {
+	// An exact partition seek on a range that crosses partitions would drop every row of the others.
+	let prefix = partition_prefix(7);
+	for other in [6u128, 8] {
+		let end = partition_row(other, 5);
+		assert!(
+			matches!(
+				partitioned_range_bounds(
+					Bound::Included(prefix.as_slice()),
+					Bound::Excluded(end.as_slice())
+				),
+				PartitionedRangeBounds::Open { .. }
+			),
+			"a range from partition 7 to a row of partition {other} must stay open"
+		);
+	}
+}
+
+#[test]
+fn a_partition_prefix_start_on_the_open_path_is_a_real_bound() {
+	// Without a lower bound the scan starts at the first row of the table, however far the range is.
+	let prefix = partition_prefix(7);
+	let end = partition_row(9, 5);
+	let (hi, lo) = partition_halves(Partition(7));
+	let (end_hi, end_lo) = partition_halves(Partition(9));
+	for start in [Bound::Included(prefix.as_slice()), Bound::Excluded(prefix.as_slice())] {
+		match partitioned_range_bounds(start, Bound::Excluded(end.as_slice())) {
+			PartitionedRangeBounds::Open {
+				lower,
+				upper,
+			} => {
+				assert_eq!(lower, Bound::Included((hi, lo, i64::MIN)));
+				assert_eq!(upper, Bound::Excluded((end_hi, end_lo, row_to_sql(5))));
+			}
+			PartitionedRangeBounds::ExactPartition {
+				..
+			} => panic!("a range across partitions was classified as an exact partition"),
+		}
+	}
+}
+
+#[test]
+fn a_partition_prefix_end_on_the_open_path_is_a_real_bound() {
+	// Without an upper bound the scan runs to the last row of the table, however near the range ends.
+	let start = partition_row(7, 5);
+	let prefix = partition_prefix(9);
+	let (hi, lo) = partition_halves(Partition(7));
+	let (end_hi, end_lo) = partition_halves(Partition(9));
+	for end in [Bound::Included(prefix.as_slice()), Bound::Excluded(prefix.as_slice())] {
+		match partitioned_range_bounds(Bound::Excluded(start.as_slice()), end) {
+			PartitionedRangeBounds::Open {
+				lower,
+				upper,
+			} => {
+				assert_eq!(lower, Bound::Excluded((hi, lo, row_to_sql(5))));
+				assert_eq!(upper, Bound::Excluded((end_hi, end_lo, i64::MIN)));
+			}
+			PartitionedRangeBounds::ExactPartition {
+				..
+			} => panic!("a range across partitions was classified as an exact partition"),
+		}
+	}
+}
 
 #[test]
 fn a_higher_row_stores_a_lower_integer() {
