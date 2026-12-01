@@ -374,9 +374,7 @@ use reifydb_core::{
 		operator::state::{inner_range, unmanaged_key},
 	},
 };
-use reifydb_test_harness::engine::TestEngine;
-use reifydb_transaction::{multi::RangeScope, transaction::admin::AdminTransaction};
-use reifydb_value::value::identity::IdentityId;
+use reifydb_transaction::multi::RangeScope;
 
 use crate::transaction::FlowTransaction;
 
@@ -411,9 +409,4 @@ pub fn test_key(suffix: &str) -> GroupStateKey {
 
 pub fn assert_row_eq(actual: &EncodedPodRow, expected: &EncodedPodRow) {
 	assert_eq!(actual, expected, "Rows do not match");
-}
-
-pub fn create_test_transaction() -> AdminTransaction {
-	let t = TestEngine::new();
-	t.begin_admin(IdentityId::system()).unwrap()
 }
