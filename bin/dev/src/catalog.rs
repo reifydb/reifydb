@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
 
 use reifydb::{Database, Params, SqliteConfig, Value, WalMode, embedded};
 
@@ -10,9 +10,9 @@ pub struct Catalog {
 	pub operators: HashMap<u64, (String, String)>,
 }
 
-pub fn with_open<T>(dir: &str, wal_off: bool, f: impl FnOnce(&Database) -> Result<T, String>) -> Result<T, String> {
+pub fn with_open<T>(dir: &str, f: impl FnOnce(&Database) -> Result<T, String>) -> Result<T, String> {
 	let mut builder = embedded::sqlite(SqliteConfig::new(dir));
-	if wal_off {
+	if !Path::new(dir).join("wal").is_dir() {
 		builder = builder.with_wal(|wal| wal.mode(WalMode::Off));
 	}
 	let mut db = builder.build().map_err(|e| format!("failed to open '{dir}': {e}"))?;
