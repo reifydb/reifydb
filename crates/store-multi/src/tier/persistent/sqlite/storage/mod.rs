@@ -15,8 +15,6 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::bytes::{SHAPE_HEADER_SIZE, read_updated_at},
 };
-#[cfg(test)]
-use reifydb_core::metrics::scan::{DeadEntries, StoredRowsRead};
 use reifydb_core::{
 	common::CommitVersion,
 	error::diagnostic::internal::internal,

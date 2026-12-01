@@ -55,7 +55,7 @@ use crate::{
 	},
 	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
-	store::{CheckpointInterlock, StandardOperatorStore, census::OperatorCensus, next_lsn},
+	store::{StandardOperatorStore, census::OperatorCensus},
 	types::{LayeredPre, OperatorWrite},
 };
 
@@ -845,4 +845,38 @@ fn a_flush_landing_between_a_write_and_its_cache_mark_leaves_no_delete_mark_behi
 		1,
 		"the one live row must still be read"
 	);
+}
+
+static LSN: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn next_lsn() -> Lsn {
+	Lsn::new(LSN.fetch_add(1, Ordering::Relaxed) + 1)
+}
+
+/// Entered between the two tier reads of a checkpoint merge, so a test can land a whole flush at the
+/// one instant an entry is leaving the buffer and has not yet landed in the persistent tier.
+pub(crate) type CheckpointInterlock = Box<dyn Fn(&StandardOperatorStore) + Send + Sync>;
+
+pub(crate) type CheckpointSlot = OnceLock<CheckpointInterlock>;
+
+impl StandardOperatorStore {
+	pub(crate) fn attach_checkpoint_interlock(&self, interlock: CheckpointInterlock) {
+		let _ = self.checkpoint_interlock.set(interlock);
+	}
+
+	pub(crate) fn checkpoint_interlock(&self) {
+		if let Some(interlock) = self.checkpoint_interlock.get() {
+			interlock(self);
+		}
+	}
+
+	pub(crate) fn attach_write_interlock(&self, interlock: CheckpointInterlock) {
+		let _ = self.write_interlock.set(interlock);
+	}
+
+	pub(crate) fn write_interlock(&self) {
+		if let Some(interlock) = self.write_interlock.get() {
+			interlock(self);
+		}
+	}
 }

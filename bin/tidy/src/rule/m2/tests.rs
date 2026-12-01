@@ -44,6 +44,14 @@ fn a_test_hook_that_marks_a_point_passes_m2() {
 }
 
 #[test]
+fn a_test_only_trait_item_passes_m2() {
+	// A trait item can only live on the trait and its impls, so it must pass like a field.
+	assert!(rules("trait Bucket {\n#[cfg(test)]\nfn len(&self) -> usize;\n}").is_empty());
+	assert!(rules("impl Bucket for Map {\n#[cfg(test)]\nfn len(&self) -> usize { 0 }\n}").is_empty());
+	assert_eq!(rules("impl Map {\n#[cfg(test)]\nfn len(&self) -> usize { 0 }\n}"), ["M2"]);
+}
+
+#[test]
 fn a_gate_inside_a_hook_still_breaks_m2() {
 	// Only the hook's own gate is free, otherwise a helper hidden in a hook block escapes the rule.
 	let text = "fn scan() {\n#[cfg(test)]\n{\n#[cfg(test)]\nfn helper() {}\n}\n}";

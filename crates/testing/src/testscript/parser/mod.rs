@@ -60,12 +60,6 @@ pub(crate) fn parse(input: &str) -> Result<Vec<Block>, ParseError> {
 	parser.parse_blocks()
 }
 
-#[cfg(test)]
-pub(crate) fn parse_command(input: &str) -> Result<Command, ParseError> {
-	let mut parser = Parser::new(input);
-	parser.parse_command()
-}
-
 struct Parser<'a> {
 	input: &'a str,
 	pos: usize,
@@ -711,3 +705,6 @@ impl<'a> Parser<'a> {
 		Ok(result)
 	}
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

@@ -11,17 +11,9 @@ use reifydb_catalog::{
 };
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
-#[cfg(test)]
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
 use reifydb_routine_abi::{Procedure, registry::Routines};
 use reifydb_rql::compiler::Compiler;
 use reifydb_runtime::context::RuntimeContext;
-#[cfg(test)]
-use reifydb_runtime::context::clock::Clock;
-#[cfg(test)]
-use reifydb_runtime::context::spawner::Spawner;
-#[cfg(test)]
-use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_single::SingleStore;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;
@@ -90,36 +82,7 @@ impl Services {
 	pub fn get_procedure(&self, name: &str) -> Option<Arc<dyn Procedure>> {
 		self.routines.get_procedure(name)
 	}
-
-	#[cfg(test)]
-	pub fn testing() -> Arc<Self> {
-		let store = SingleStore::testing_memory();
-
-		let routines_builder = Routines::builder();
-		let routines_builder = default_in_process_functions(routines_builder);
-		let routines_builder = default_in_process_procedures(routines_builder);
-		let routines = routines_builder.configure();
-
-		let services = Self::new(
-			Catalog::testing(),
-			EngineConfig {
-				runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
-				routines,
-				transforms: Transforms::empty(),
-				block_encodings: BlockEncodings::empty(),
-				ioc: IocContainer::new(),
-				auth_registry: Arc::new(AuthenticationRegistry::default()),
-				#[cfg(not(reifydb_single_threaded))]
-				remote_registry: None,
-			},
-			OperatorLibrary::new(),
-			MetricsReader::new(
-				Arc::new(TransactionContext::system(
-					RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
-				)),
-				store,
-			),
-		);
-		Arc::new(services)
-	}
 }
+
+#[cfg(test)]
+mod tests;

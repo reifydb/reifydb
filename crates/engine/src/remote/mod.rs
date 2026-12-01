@@ -106,11 +106,6 @@ impl RemoteRegistry {
 		self.clients.lock().remove(&cache_key(address, token));
 	}
 
-	#[cfg(test)]
-	fn cache_len(&self) -> usize {
-		self.clients.lock().len()
-	}
-
 	fn connect(&self, address: &str, token: Option<&str>) -> Result<GrpcClient, ValueError> {
 		let address_owned = address.to_string();
 		let (tx, rx) = mpsc::sync_channel(1);

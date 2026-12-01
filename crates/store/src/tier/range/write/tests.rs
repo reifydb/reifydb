@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
+	cell::RefCell,
 	collections::BTreeMap,
 	slice,
 	sync::{
@@ -20,16 +21,14 @@ use reifydb_core::{
 };
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
 
-use super::arm_write_interlock;
 use crate::{
 	coverage::{
 		entry::{Entry, PinnedCount},
 		interval::Interval,
 	},
 	tier::range::{
-		Partition, RangeConfig, RangeTier,
-		domain::{TestDomain as D, TestPartition},
-		entry_footprint, partition_overhead,
+		Partition, RangeConfig, RangeTier, entry_footprint, partition_overhead,
+		tests::{TestDomain as D, TestPartition},
 		write::MARKER_SWEEP_LIMIT,
 	},
 };
@@ -995,4 +994,19 @@ fn a_run_of_removals_withdraws_each_unclaimed_key_before_its_entry_leaves_ram() 
 	);
 	assert_eq!(residency(&tier, &id, &first), None, "an unclaimed removal must leave nothing behind");
 	assert_eq!(residency(&tier, &id, &second), None);
+}
+
+thread_local! {
+	static WRITE_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
+}
+
+fn arm_write_interlock(hook: impl Fn() + 'static) {
+	WRITE_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+}
+
+pub(super) fn write_interlock() {
+	let hook = WRITE_INTERLOCK.with(|slot| slot.borrow_mut().take());
+	if let Some(hook) = hook {
+		hook();
+	}
 }

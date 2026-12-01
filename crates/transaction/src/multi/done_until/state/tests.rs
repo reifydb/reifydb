@@ -218,3 +218,17 @@ fn repeated_sweeps_at_an_unchanged_done_until_do_not_drop_a_live_waiter() {
 	state.advance_chunk(&done_until, &mut out, 4);
 	assert_eq!(out.len(), 1, "reaching its version releases it");
 }
+
+impl DoneUntilState {
+	fn refcount(&self, version: u64) -> i32 {
+		self.ring[(version & self.mask()) as usize].refcount
+	}
+
+	fn live_range(&self) -> Option<(u64, u64)> {
+		if self.empty() {
+			None
+		} else {
+			Some((self.tail, self.head))
+		}
+	}
+}

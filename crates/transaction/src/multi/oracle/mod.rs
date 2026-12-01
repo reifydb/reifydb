@@ -117,16 +117,6 @@ impl ModifiedKeyIndex {
 	fn might_contain_hash(&self, hash: u64) -> bool {
 		self.hashes.contains(&hash)
 	}
-
-	#[cfg(test)]
-	pub(crate) fn contains(&self, key: &TaggedKey) -> bool {
-		self.hashes.contains(&hash_item(key))
-	}
-
-	#[cfg(test)]
-	pub(crate) fn capacity(&self) -> usize {
-		self.hashes.capacity()
-	}
 }
 
 const _: fn() = || {

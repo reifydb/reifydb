@@ -24,7 +24,7 @@ use reifydb_value::{params::Params, value::duration::Duration};
 
 use super::*;
 use crate::{
-	consumer::{SubscriptionCommitLogConsumer, TERMINATE_INTERLOCK},
+	consumer::{SubscriptionCommitLogConsumer, tests::TERMINATE_INTERLOCK},
 	delivery::DeliveryBuffer,
 	tracker::SubscriptionSourceTracker,
 };

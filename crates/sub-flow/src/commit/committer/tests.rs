@@ -55,12 +55,12 @@ use reifydb_transaction::{queue::scheduling::queue_partition_counters, transacti
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::cowvec::CowVec,
-	value::{duration::Duration, partition::Partition, row_number::RowNumber},
+	value::{duration::Duration, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use super::*;
-use crate::commit::next_lsn;
+use crate::commit::tests::next_lsn;
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))

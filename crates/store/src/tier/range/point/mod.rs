@@ -1,29 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(test)]
-use std::cell::RefCell;
-
 use crate::tier::range::{RangeDomain, RangeTier, Shard};
-
-#[cfg(test)]
-thread_local! {
-	static ABSENCE_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> =
-		const { RefCell::new(None) };
-}
-
-#[cfg(test)]
-pub(crate) fn arm_absence_interlock(hook: impl Fn() + 'static) {
-	ABSENCE_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
-}
-
-#[cfg(test)]
-fn absence_interlock() {
-	let hook = ABSENCE_INTERLOCK.with(|slot| slot.borrow_mut().take());
-	if let Some(hook) = hook {
-		hook();
-	}
-}
 
 impl<D: RangeDomain> RangeTier<D> {
 	pub fn lookup(&self, dimension: D::Dimension, key: &D::Key) -> Option<Option<D::Row>> {
@@ -61,7 +39,7 @@ impl<D: RangeDomain> RangeTier<D> {
 			return None;
 		}
 		#[cfg(test)]
-		absence_interlock();
+		tests::absence_interlock();
 		if let Some(resident) = self.resolve(index, &partition, key) {
 			return Some(resident);
 		}
@@ -102,7 +80,7 @@ impl<D: RangeDomain> RangeTier<D> {
 				.collect()
 		};
 		#[cfg(test)]
-		absence_interlock();
+		tests::absence_interlock();
 		let mut shard = self.shard(index).lock();
 		for (key_index, claimed) in claimed {
 			if !claimed {

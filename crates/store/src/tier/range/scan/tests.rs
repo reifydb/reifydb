@@ -31,7 +31,7 @@ use crate::{
 	},
 	tier::range::{
 		DEFAULT_COVERAGE_INTERVALS, Materialize, RangeConfig, RangeScan, RangeTier,
-		domain::{TestDomain as D, TestPartition},
+		tests::{TestDomain as D, TestPartition},
 		write::MARKER_SWEEP_LIMIT,
 	},
 };

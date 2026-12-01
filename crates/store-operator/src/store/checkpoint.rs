@@ -62,6 +62,7 @@ impl StandardOperatorStore {
 	pub fn lowest_checkpoint(&self) -> Result<Option<CommitVersion>, StoreOperatorError> {
 		let pinned = self.pins.floor();
 		let buffered = self.resident.lowest_checkpoint();
+		#[cfg(test)]
 		self.checkpoint_interlock();
 		let durable = self.persistent.lowest_checkpoint()?;
 		Ok([pinned, buffered, durable].into_iter().flatten().min())
@@ -70,6 +71,7 @@ impl StandardOperatorStore {
 	#[instrument(name = "store::operator::lowest_checkpoint_lsn", level = "trace", skip(self))]
 	pub fn lowest_checkpoint_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		let buffered = self.resident.lowest_checkpoint_lsn();
+		#[cfg(test)]
 		self.checkpoint_interlock();
 		let durable = self.persistent.lowest_checkpoint_lsn()?;
 		Ok([buffered, durable].into_iter().flatten().min())
@@ -78,6 +80,7 @@ impl StandardOperatorStore {
 	#[instrument(name = "store::operator::checkpoint_list", level = "trace", skip(self))]
 	pub fn checkpoint_list(&self) -> Result<Vec<FlowId>, StoreOperatorError> {
 		let buffered = self.resident.checkpoint_entries();
+		#[cfg(test)]
 		self.checkpoint_interlock();
 		let mut merged: BTreeSet<FlowId> = self.persistent.checkpoint_list()?.into_iter().collect();
 		for (flow, entry) in buffered {

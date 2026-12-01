@@ -924,3 +924,13 @@ fn a_deferred_flow_commit_with_an_unresolved_pre_never_reaches_the_lock() {
 	let buf = deferred_flow_record(&CowVec::new(vec![set(SetPre::Absent)]));
 	let _ = oracle.commit_deferred_flow(CowVec::new(vec![set(SetPre::Unknown)]), Some(buf), None);
 }
+
+impl ModifiedKeyIndex {
+	pub(crate) fn contains(&self, key: &TaggedKey) -> bool {
+		self.hashes.contains(&hash_item(key))
+	}
+
+	pub(crate) fn capacity(&self) -> usize {
+		self.hashes.capacity()
+	}
+}

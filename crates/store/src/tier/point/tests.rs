@@ -10,8 +10,8 @@ use reifydb_core::{
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
 
 use crate::tier::point::{
-	ENTRY_OVERHEAD, PointBucketMetrics, PointConfig, PointTier,
-	domain::{ChainingDomain as C, TestDomain as D, keyspace_of},
+	PointBucketMetrics, PointConfig, PointTier, entry_overhead,
+	tests::{ChainingDomain as C, TestDomain as D},
 };
 
 const CACHED: KeyspaceId = KeyspaceId::JOIN_LEFT;
@@ -653,3 +653,83 @@ fn a_batched_overwrite_longer_than_one_hold_places_every_row_of_a_shard() {
 	assert!(rows.iter().all(|(key, row)| tier.get(OP_A, key).is_some_and(|served| body(&served) == body(row))));
 	assert_eq!(tier.resident_bytes(), tier.tallied_bytes());
 }
+
+use std::borrow::Cow;
+
+use reifydb_codec::key::encode_u8;
+use reifydb_core::key::typed::OpaqueKey;
+
+use crate::tier::point::PointDomain;
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TestDomain;
+
+pub(super) fn keyspace_of(key: &EncodedKey) -> Option<KeyspaceId> {
+	let bytes = key.as_slice();
+	let offset = OperatorStateKey::KEYSPACE_INNER_OFFSET as usize;
+	if bytes.len() <= offset {
+		return None;
+	}
+	Some(KeyspaceId(encode_u8(bytes[offset])))
+}
+
+impl PointDomain for TestDomain {
+	type Dimension = OperatorId;
+	type Key = OpaqueKey;
+	type MetricBucket = KeyspaceId;
+	type Row = EncodedPodRow;
+
+	const METRIC_BUCKETS: usize = 256;
+
+	const SCOPE: &'static str = "operator_point";
+
+	fn metric_bucket(key: &EncodedKey) -> Option<usize> {
+		keyspace_of(key).map(|keyspace| keyspace.0 as usize)
+	}
+
+	fn metric_bucket_at(index: usize) -> Self::MetricBucket {
+		KeyspaceId(index as u8)
+	}
+
+	fn metric_bucket_name(bucket: Self::MetricBucket) -> Cow<'static, str> {
+		bucket.name()
+	}
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ChainingDomain;
+
+impl PointDomain for ChainingDomain {
+	type Dimension = OperatorId;
+	type Key = OpaqueKey;
+	type MetricBucket = KeyspaceId;
+	type Row = EncodedPodRow;
+
+	const METRIC_BUCKETS: usize = 256;
+
+	const SCOPE: &'static str = "chaining_point";
+
+	fn metric_bucket(key: &EncodedKey) -> Option<usize> {
+		keyspace_of(key).map(|keyspace| keyspace.0 as usize)
+	}
+
+	fn supersede(resident: &mut Self::Row, incoming: Self::Row) -> bool {
+		if incoming.len() < resident.len() {
+			return false;
+		}
+		let mut merged = incoming.body().to_vec();
+		merged.extend_from_slice(resident.body());
+		*resident = EncodedPodRow::new(&merged);
+		true
+	}
+
+	fn metric_bucket_at(index: usize) -> Self::MetricBucket {
+		KeyspaceId(index as u8)
+	}
+
+	fn metric_bucket_name(bucket: Self::MetricBucket) -> Cow<'static, str> {
+		bucket.name()
+	}
+}
+
+const ENTRY_OVERHEAD: usize = entry_overhead::<TestDomain>();

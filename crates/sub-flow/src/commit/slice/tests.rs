@@ -250,8 +250,8 @@ use tracing::{
 use crate::{
 	commit::{
 		committer::{Committer, CommitterActor, CommitterHandle, CommitterMessage},
-		persist,
 		quiescence::FlowMaterialization,
+		tests::persist,
 	},
 	discovery::routing,
 	marker::MarkerPlane,

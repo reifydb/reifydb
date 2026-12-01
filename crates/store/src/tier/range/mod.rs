@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(test)]
-mod domain;
 mod head;
 mod point;
 mod pool;
 mod scan;
-#[cfg(test)]
-mod tests;
 mod write;
 
 use std::{borrow::Cow, collections::BTreeMap, fmt::Debug, hash::Hash, mem::size_of, ops::Bound, sync::Arc};
@@ -180,9 +176,6 @@ const fn entry_overhead<K, R>() -> usize {
 	size_of::<(K, Entry<R>)>()
 }
 
-#[cfg(test)]
-const ENTRY_OVERHEAD: usize = entry_overhead::<OpaqueKey, EncodedPodRow>();
-
 const fn partition_overhead<D: RangeDomain>() -> usize {
 	size_of::<D::Partition>() + size_of::<Partition<D::Key, D::Row>>()
 }
@@ -272,12 +265,6 @@ pub struct RangeBucketMetrics<D: RangeDomain> {
 
 type BucketCounters = Box<[RangeMetrics]>;
 
-#[cfg(test)]
-pub(crate) type MaterializeInterlock<D> = Box<dyn Fn(&RangeTier<D>, <D as RangeDomain>::Partition) + Send + Sync>;
-
-#[cfg(test)]
-pub(crate) type ServeInterlock<D> = Box<dyn Fn(&RangeTier<D>) + Send + Sync>;
-
 struct PoolInner<D: RangeDomain> {
 	shards: Box<[Mutex<Shard<D>>]>,
 	coverage: RwLock<CoverageIndex<D::Dimension, D::Key>>,
@@ -287,9 +274,9 @@ struct PoolInner<D: RangeDomain> {
 	coverage_bytes: u64,
 	coverage_intervals: usize,
 	#[cfg(test)]
-	interlock: Option<MaterializeInterlock<D>>,
+	interlock: Option<tests::MaterializeInterlock<D>>,
 	#[cfg(test)]
-	serve_interlock: Option<ServeInterlock<D>>,
+	serve_interlock: Option<tests::ServeInterlock<D>>,
 }
 
 pub struct RangeTier<D: RangeDomain> {
@@ -303,3 +290,6 @@ impl<D: RangeDomain> Clone for RangeTier<D> {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;

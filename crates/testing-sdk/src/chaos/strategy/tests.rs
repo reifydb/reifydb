@@ -8,6 +8,7 @@ use reifydb_codec::row::shape::{RowFamily, RowShapeField};
 use reifydb_value::value::value_type::ValueType;
 
 use super::*;
+use crate::chaos::schema::KeyStrategy;
 
 fn shape(fields: &[(&str, ValueType)]) -> RowShape {
 	RowShape::new(

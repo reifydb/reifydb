@@ -35,7 +35,7 @@ use crate::{
 	},
 	range::OperatorRangeConfig,
 	resident::{Resident, ResidentLimits},
-	store::{StandardOperatorStore, next_lsn},
+	store::{StandardOperatorStore, tests::next_lsn},
 	types::{LayeredPre, OperatorWrite},
 };
 

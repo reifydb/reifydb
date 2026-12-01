@@ -65,3 +65,10 @@ fn emit_marks_the_transaction_only_for_a_diff_with_rows() {
 	txn.emit(ViewId(1), Diff::insert(RecordBatch::try_from_iter([("c", column)]).unwrap())).unwrap();
 	assert!(txn.emitted, "a diff with a row must mark the transaction emitted");
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct StorageCounts {
+	pub get_many_calls: usize,
+	pub state_fetch_calls: usize,
+	pub ranges: usize,
+}

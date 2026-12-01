@@ -19,7 +19,7 @@ macro_rules! arg {
 }
 
 macro_rules! cmd {
-	($input:expr) => {{ crate::testscript::parser::parse_command(&format!("{}\n", $input)).expect("invalid command") }};
+	($input:expr) => {{ crate::testscript::parser::tests::parse_command(&format!("{}\n", $input)).expect("invalid command") }};
 }
 
 #[test]

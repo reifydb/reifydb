@@ -94,11 +94,6 @@ impl Executor {
 		Self(services)
 	}
 
-	#[cfg(test)]
-	pub fn testing() -> Self {
-		Self(Services::testing())
-	}
-
 	#[cfg(not(reifydb_single_threaded))]
 	fn try_forward_remote_query(
 		&self,
@@ -971,3 +966,6 @@ impl Executor {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;

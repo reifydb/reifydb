@@ -141,15 +141,7 @@ pub struct DeferredTransaction {
 	pub lookup: Option<LookupContext>,
 
 	#[cfg(test)]
-	pub storage_counts: StorageCounts,
-}
-
-#[cfg(test)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct StorageCounts {
-	pub get_many_calls: usize,
-	pub state_fetch_calls: usize,
-	pub ranges: usize,
+	pub(crate) storage_counts: tests::StorageCounts,
 }
 
 impl DeferredTransaction {
@@ -181,7 +173,7 @@ impl DeferredTransaction {
 			substrate: params.substrate,
 			lookup: params.lookup,
 			#[cfg(test)]
-			storage_counts: StorageCounts::default(),
+			storage_counts: tests::StorageCounts::default(),
 		}
 	}
 
@@ -784,4 +776,4 @@ impl WithInterceptors for DeferredTransaction {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

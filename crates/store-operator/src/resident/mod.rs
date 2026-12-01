@@ -9,9 +9,6 @@ mod checkpoint;
 pub mod slot;
 mod state;
 
-#[cfg(test)]
-mod tests;
-
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	fmt, mem,
@@ -179,9 +176,6 @@ impl Drop for OperatorCommitGuard {
 	}
 }
 
-#[cfg(test)]
-pub(crate) type PersistInterlock = Box<dyn Fn() + Send + Sync>;
-
 pub struct Shared {
 	slots: DashMap<OperatorId, Arc<Slot>>,
 	global: Mutex<GlobalInner>,
@@ -217,9 +211,9 @@ pub struct Shared {
 	applied: Mutex<Option<Lsn>>,
 	last_saved: Mutex<Option<Lsn>>,
 	#[cfg(test)]
-	persist_interlock: Mutex<Option<PersistInterlock>>,
+	persist_interlock: Mutex<Option<tests::PersistInterlock>>,
 	#[cfg(test)]
-	stage_interlock: Mutex<Option<PersistInterlock>>,
+	stage_interlock: Mutex<Option<tests::PersistInterlock>>,
 }
 
 impl Shared {
@@ -433,16 +427,6 @@ impl Resident {
 		}
 	}
 
-	#[cfg(test)]
-	pub(crate) fn set_persist_interlock(&self, interlock: PersistInterlock) {
-		*self.shared.persist_interlock.lock() = Some(interlock);
-	}
-
-	#[cfg(test)]
-	pub(crate) fn set_stage_interlock(&self, interlock: PersistInterlock) {
-		*self.shared.stage_interlock.lock() = Some(interlock);
-	}
-
 	pub(crate) fn shared(&self) -> &Shared {
 		&self.shared
 	}
@@ -517,19 +501,6 @@ impl Resident {
 				continue;
 			};
 			total = total.saturating_add(slot.inner.lock().buckets.footprint());
-		}
-		total
-	}
-
-	#[cfg(test)]
-	pub(crate) fn flushing_entries(&self) -> usize {
-		let mut total = 0usize;
-		for operator in self.shared.operators() {
-			let Some(slot) = self.shared.slot(operator) else {
-				continue;
-			};
-			let inner = slot.inner.lock();
-			total += inner.buckets.flushing_count();
 		}
 		total
 	}
@@ -1408,3 +1379,6 @@ fn invalidate_flushed(range: &impl RangeSink, batch: &FlushBatch) {
 		range.retract_run(owner, &run);
 	}
 }
+
+#[cfg(test)]
+mod tests;

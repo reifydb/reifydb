@@ -32,7 +32,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::transaction::{deferred::StorageCounts, tests::FlowTxn};
+use crate::transaction::{deferred::tests::StorageCounts, tests::FlowTxn};
 
 fn sink() -> SinkSeriesViewOperator {
 	let key = SeriesKey::Integer {

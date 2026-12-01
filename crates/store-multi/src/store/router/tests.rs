@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::*;
+use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_core::interface::store::{EntryKind, classify_key};
 
 #[test]
 fn test_classify_key_unknown() {

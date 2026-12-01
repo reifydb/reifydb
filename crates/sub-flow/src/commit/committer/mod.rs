@@ -34,8 +34,6 @@ use reifydb_transaction::{
 	change::{QueueRowInsertion, RowChange},
 	commit::{Committed, DeferredFlowCommit},
 };
-#[cfg(test)]
-use reifydb_value::value::identity::IdentityId;
 use reifydb_value::{byte_size::ByteSize, error::ValueError, util::hex::display as hex_display};
 use tracing::instrument;
 

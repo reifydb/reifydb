@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(test)]
-use std::cell::RefCell;
 use std::{
 	collections::{BTreeMap, HashMap, btree_map::Entry},
 	ops::{Bound, RangeBounds},
@@ -52,38 +50,6 @@ use crate::tier::{
 };
 
 const TIER_SCAN_CHUNK_SIZE: usize = 32;
-
-#[cfg(test)]
-thread_local! {
-	static PASS_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
-	static READ_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
-}
-
-#[cfg(test)]
-fn arm_pass_interlock(hook: impl Fn() + 'static) {
-	PASS_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
-}
-
-#[cfg(test)]
-fn pass_interlock() {
-	let hook = PASS_INTERLOCK.with(|slot| slot.borrow_mut().take());
-	if let Some(hook) = hook {
-		hook();
-	}
-}
-
-#[cfg(test)]
-fn arm_read_interlock(hook: impl Fn() + 'static) {
-	READ_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
-}
-
-#[cfg(test)]
-fn read_interlock() {
-	let hook = READ_INTERLOCK.with(|slot| slot.borrow_mut().take());
-	if let Some(hook) = hook {
-		hook();
-	}
-}
 
 #[derive(Clone, Copy)]
 struct ClassifiedKey<'a> {
@@ -633,7 +599,7 @@ impl StandardMultiStore {
 			apply_forward_horizon(cursor, &mut collected, self.persistent.is_some());
 
 			#[cfg(test)]
-			pass_interlock();
+			tests::pass_interlock();
 
 			if cursor.commit.is_exhausted() && cursor.persistent.is_exhausted() {
 				if reread_persistent_absent_before_its_table(cursor) {
@@ -772,7 +738,7 @@ impl StandardMultiStore {
 			apply_reverse_horizon(cursor, &mut collected, self.persistent.is_some());
 
 			#[cfg(test)]
-			pass_interlock();
+			tests::pass_interlock();
 
 			if cursor.commit.is_exhausted() && cursor.persistent.is_exhausted() {
 				if reread_persistent_absent_before_its_table(cursor) {
@@ -878,7 +844,7 @@ impl StandardMultiStore {
 			)?
 		};
 		#[cfg(test)]
-		read_interlock();
+		tests::read_interlock();
 		if !descending && cursor.materialize {
 			self.materialize_scanned_chunk(
 				persistent,
@@ -1403,7 +1369,7 @@ impl StandardMultiStore {
 			}
 
 			#[cfg(test)]
-			pass_interlock();
+			tests::pass_interlock();
 
 			if cursor.commit.is_exhausted() && cursor.persistent.is_exhausted() {
 				cursor.exhausted = true;

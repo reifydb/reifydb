@@ -96,7 +96,7 @@ use crate::{
 		pending_get,
 		row_number::RowNumberExtension,
 		state::{StateExtension, StateRange},
-		substrate::{FlowSubstrate, persist},
+		substrate::{FlowSubstrate, tests::persist},
 		tests::FlowTxn,
 	},
 };

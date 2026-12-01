@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(test)]
-use std::cell::RefCell;
 use std::{collections::BTreeMap, slice};
 
 use reifydb_core::{key::typed::Edge, util::budget::MemoryBudget};
@@ -17,24 +15,6 @@ use crate::{
 };
 
 pub(super) const MARKER_SWEEP_LIMIT: usize = 1024;
-
-#[cfg(test)]
-thread_local! {
-	static WRITE_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
-}
-
-#[cfg(test)]
-pub(crate) fn arm_write_interlock(hook: impl Fn() + 'static) {
-	WRITE_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
-}
-
-#[cfg(test)]
-fn write_interlock() {
-	let hook = WRITE_INTERLOCK.with(|slot| slot.borrow_mut().take());
-	if let Some(hook) = hook {
-		hook();
-	}
-}
 
 impl<D: RangeDomain> RangeTier<D> {
 	pub fn insert(&self, dimension: D::Dimension, key: D::Key, row: D::Row) {
@@ -56,7 +36,7 @@ impl<D: RangeDomain> RangeTier<D> {
 			return;
 		}
 		#[cfg(test)]
-		write_interlock();
+		tests::write_interlock();
 		self.claim_island(dimension, &key, token);
 		self.evict_to_capacity(index);
 	}
@@ -128,7 +108,7 @@ impl<D: RangeDomain> RangeTier<D> {
 			return;
 		}
 		#[cfg(test)]
-		write_interlock();
+		tests::write_interlock();
 		for (key, token) in &claims {
 			self.claim_island(dimension, key, *token);
 		}
@@ -161,7 +141,7 @@ impl<D: RangeDomain> RangeTier<D> {
 		if !unclaimed.is_empty() {
 			self.withdraw_run(dimension, &unclaimed);
 			#[cfg(test)]
-			write_interlock();
+			tests::write_interlock();
 			let mut shard = self.shard(index).lock();
 			for key in unclaimed {
 				Self::discard_locked(&mut shard, &partition, key);
@@ -294,7 +274,7 @@ impl<D: RangeDomain> RangeTier<D> {
 		let index = self.shard_index(&partition);
 		self.withdraw(dimension, key);
 		#[cfg(test)]
-		write_interlock();
+		tests::write_interlock();
 		self.discard(index, &partition, key);
 		self.withdraw(dimension, key);
 	}

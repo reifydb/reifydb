@@ -164,19 +164,6 @@ impl<'a, F: Filesystem + Open + ReadDir> Cursor<'a, F> {
 	}
 }
 
-#[cfg(test)]
-pub(crate) fn drain<F: Filesystem + Open + ReadDir>(fs: &F, dir: &Path) -> Result<Vec<Record>, StoreLogError> {
-	let mut cursor = Cursor::open(fs, dir, None, None)?;
-	let mut out = Vec::new();
-	loop {
-		let batch = cursor.next_batch(1024)?;
-		if batch.is_empty() {
-			return Ok(out);
-		}
-		out.extend(batch);
-	}
-}
-
 fn first_version<F: Filesystem + Open>(fs: &F, path: &Path) -> Result<LogVersion, StoreLogError> {
 	match scan_upto(fs, path, LogOffset::ZERO, None, 1, None)?.records.first() {
 		Some(record) => Ok(record.version),
@@ -213,4 +200,4 @@ fn seek<F: Filesystem + Open>(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

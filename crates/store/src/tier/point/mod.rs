@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(test)]
-mod domain;
 #[allow(clippy::module_inception)]
 mod point;
 pub mod pool;
-#[cfg(test)]
-mod tests;
 
 use std::{
 	borrow::Cow,
@@ -79,9 +75,6 @@ const APPROXIMATED_INDEX_OVERHEAD: usize = 6;
 const fn entry_overhead<D: PointDomain>() -> usize {
 	size_of::<Entry<D>>() + APPROXIMATED_INDEX_OVERHEAD
 }
-
-#[cfg(test)]
-const ENTRY_OVERHEAD: usize = entry_overhead::<domain::TestDomain>();
 
 const EVICTION_SAMPLE: usize = 8;
 
@@ -176,3 +169,6 @@ impl<D: PointDomain> Clone for PointTier<D> {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;

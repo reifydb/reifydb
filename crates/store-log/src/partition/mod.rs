@@ -21,8 +21,6 @@ use reifydb_value::{
 	value::{datetime::DateTime, duration::Duration},
 };
 
-#[cfg(test)]
-use crate::cursor::drain as drain_cursor;
 use crate::{
 	cursor::Cursor,
 	error::StoreLogError,
@@ -554,13 +552,6 @@ fn rescanned_base_index<F: Filesystem + Open>(
 	})
 }
 
-#[cfg(test)]
-pub(crate) fn drain<F: Filesystem + Open + ReadDir, C: ClockNow>(
-	partition: &Partition<F, C>,
-) -> Result<Vec<Record>, StoreLogError> {
-	drain_cursor(&partition.fs, &partition.dir)
-}
-
 pub fn sync<F: Filesystem + OpenMut>(fs: &F, dir: &Path, base: LogVersion) -> Result<(), StoreLogError> {
 	sync_path(fs, &dir.join(log_name(base)))?;
 	sync_path(fs, &dir.join(index_name(base)))
@@ -730,4 +721,4 @@ fn widen(range: Option<TimestampRange>, timestamp: DateTime) -> Option<Timestamp
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

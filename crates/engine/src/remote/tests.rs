@@ -78,3 +78,9 @@ fn test_evict_missing_key_is_noop() {
 	registry.evict("http://127.0.0.1:1", Some("tok"));
 	assert_eq!(registry.cache_len(), 0);
 }
+
+impl RemoteRegistry {
+	fn cache_len(&self) -> usize {
+		self.clients.lock().len()
+	}
+}

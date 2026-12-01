@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::BTreeMap;
+use std::{cell::RefCell, collections::BTreeMap};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
@@ -13,13 +13,11 @@ use reifydb_core::{
 };
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
 
-use super::arm_absence_interlock;
 use crate::{
 	coverage::entry::{Entry, PinnedCount},
 	tier::range::{
-		Partition, RangeConfig, RangeTier,
-		domain::{TestDomain as D, TestPartition},
-		entry_footprint, partition_overhead,
+		Partition, RangeConfig, RangeTier, entry_footprint, partition_overhead,
+		tests::{TestDomain as D, TestPartition},
 	},
 };
 
@@ -360,4 +358,20 @@ fn a_batched_range_lookup_charges_the_counters_single_lookups_would() {
 	assert_eq!(batched, vec![Some(Some(row("v"))), Some(None), Some(None), None]);
 	assert_eq!(batched, singles);
 	assert_eq!(counters(&run), counters(&single));
+}
+
+thread_local! {
+	static ABSENCE_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> =
+		const { RefCell::new(None) };
+}
+
+fn arm_absence_interlock(hook: impl Fn() + 'static) {
+	ABSENCE_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+}
+
+pub(super) fn absence_interlock() {
+	let hook = ABSENCE_INTERLOCK.with(|slot| slot.borrow_mut().take());
+	if let Some(hook) = hook {
+		hook();
+	}
 }

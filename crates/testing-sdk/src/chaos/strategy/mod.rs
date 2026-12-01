@@ -9,8 +9,6 @@ use reifydb_testing_chaos::operator::event::Row;
 use reifydb_value::value::{Value, datetime::DateTime, duration::Duration, row_number::RowNumber};
 
 use super::schema::ChaosSchema;
-#[cfg(test)]
-use super::schema::KeyStrategy;
 use crate::builders::TestOperatorRowBuilder;
 
 pub type ColumnSampler = Arc<dyn Fn(&mut StdRng) -> Value + Send + Sync>;

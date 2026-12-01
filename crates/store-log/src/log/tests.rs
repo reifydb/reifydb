@@ -12,7 +12,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::partition::drain;
+use crate::partition::tests::drain;
 
 const DIR: &str = "/log";
 

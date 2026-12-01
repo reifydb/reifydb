@@ -44,7 +44,7 @@ use reifydb_value::value::{
 
 use crate::transaction::{
 	FlowTransaction,
-	deferred::{DeferredTransaction, StorageCounts},
+	deferred::{DeferredTransaction, tests::StorageCounts},
 	tests::FlowTxn,
 };
 

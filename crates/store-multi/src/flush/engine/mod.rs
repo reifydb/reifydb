@@ -32,8 +32,6 @@ use reifydb_value::{reifydb_assertions, util::cowvec::CowVec};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use tracing::{debug, instrument};
 
-#[cfg(all(test, feature = "sqlite", not(target_arch = "wasm32")))]
-use crate::tier::TierStorage;
 use crate::{
 	flush::ObjectPersistence,
 	tier::{persistent::MultiPersistentTier, point::MultiPointTier, range::MultiRangeTier},
@@ -195,18 +193,6 @@ impl FlushEngine {
 			}
 			EntryKind::Multi => true,
 		}
-	}
-
-	#[cfg(test)]
-	fn sweep(&self, cutoff: CommitVersion) {
-		let mut guard = self.sweep_lock.lock();
-		guard.resume_keys.clear();
-		while self
-			.sweep_once(&mut guard, cutoff, FLUSH_BYTE_BUDGET)
-			.expect("flush sweep: persist failed on a live persistent tier")
-			.0
-			.is_yielded()
-		{}
 	}
 
 	#[instrument(name = "store::multi::flush::sweep_once", level = "debug", skip_all)]

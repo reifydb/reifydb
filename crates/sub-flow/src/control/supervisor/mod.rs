@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(test)]
-use std::cell::RefCell;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	iter::once,
@@ -1844,7 +1842,8 @@ fn flow_log_floor(
 			Err(e) => panic!("flow {} checkpoint unreadable for the flow log floor: {e}", flow_id.0),
 		}
 	}
-	log_floor_interlock();
+	#[cfg(test)]
+	tests::log_floor_interlock();
 	match operators.lowest_checkpoint_lsn() {
 		Ok(Some(lsn)) => log_floor = log_floor.min(lsn),
 		Ok(None) => {}
@@ -1852,21 +1851,6 @@ fn flow_log_floor(
 	}
 	(log_floor, waiting)
 }
-
-#[cfg(test)]
-thread_local! {
-	static LOG_FLOOR_INTERLOCK: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
-}
-
-#[cfg(test)]
-fn log_floor_interlock() {
-	if let Some(interlock) = LOG_FLOOR_INTERLOCK.with(|slot| slot.borrow_mut().take()) {
-		interlock();
-	}
-}
-
-#[cfg(not(test))]
-fn log_floor_interlock() {}
 
 #[cfg(test)]
 mod tests;

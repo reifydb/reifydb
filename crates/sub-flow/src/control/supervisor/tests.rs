@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
+	cell::RefCell,
 	collections::{BTreeMap, BTreeSet},
 	sync::{
 		Arc,
@@ -44,8 +45,8 @@ use reifydb_wal::lsn::Lsn;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-	LOG_FLOOR_INTERLOCK, flow_log_floor, owned_queues_of, queues_at_spawn, remove_orphan_checkpoints, retire_flow,
-	stored_checkpoint, wake_sets, wake_targets,
+	flow_log_floor, owned_queues_of, queues_at_spawn, remove_orphan_checkpoints, retire_flow, stored_checkpoint,
+	wake_sets, wake_targets,
 };
 use crate::progress::tracker::FlowPositionTracker;
 
@@ -373,4 +374,14 @@ fn a_flow_with_no_kept_queue_set_stops_the_spawn() {
 	let owned = BTreeMap::from([(FlowId(1), Arc::new(BTreeSet::from([QueueId(7)])))]);
 
 	queues_at_spawn(&owned, FlowId(1), &[FlowId(2)]);
+}
+
+thread_local! {
+	static LOG_FLOOR_INTERLOCK: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
+}
+
+pub(super) fn log_floor_interlock() {
+	if let Some(interlock) = LOG_FLOOR_INTERLOCK.with(|slot| slot.borrow_mut().take()) {
+		interlock();
+	}
 }

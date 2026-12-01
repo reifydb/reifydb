@@ -31,7 +31,7 @@ use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 use rusqlite::Connection;
 
 use super::*;
-use crate::tier::point::MultiPointConfig;
+use crate::tier::{TierStorage, point::MultiPointConfig};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -1158,5 +1158,18 @@ fn a_slice_with_no_resume_point_serves_the_kind_holding_the_oldest_pending_write
 				 been served in the same slice"
 			);
 		}
+	}
+}
+
+impl FlushEngine {
+	fn sweep(&self, cutoff: CommitVersion) {
+		let mut guard = self.sweep_lock.lock();
+		guard.resume_keys.clear();
+		while self
+			.sweep_once(&mut guard, cutoff, FLUSH_BYTE_BUDGET)
+			.expect("flush sweep: persist failed on a live persistent tier")
+			.0
+			.is_yielded()
+		{}
 	}
 }

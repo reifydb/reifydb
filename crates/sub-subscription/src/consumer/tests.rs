@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::cell::RefCell;
+
 use reifydb_core::internal;
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 
@@ -82,4 +84,14 @@ fn a_done_dropped_during_shutdown_neither_replies_nor_panics() {
 	WorkerDone::new(barrier.clone(), 1, system.spawner()).complete(Ok(()));
 
 	assert!(slot.lock().is_none(), "a done dropped during shutdown must not complete the batch");
+}
+
+thread_local! {
+	pub(crate) static TERMINATE_INTERLOCK: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
+}
+
+pub(super) fn terminate_interlock() {
+	if let Some(interlock) = TERMINATE_INTERLOCK.with(|slot| slot.borrow_mut().take()) {
+		interlock();
+	}
 }

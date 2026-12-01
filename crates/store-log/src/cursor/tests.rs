@@ -214,3 +214,15 @@ fn a_cursor_opened_from_a_readers_hint_starts_where_that_reader_stopped() {
 
 	assert_eq!(versions(&cursor.next_batch(10).unwrap()), vec![504, 505]);
 }
+
+pub(crate) fn drain<F: Filesystem + Open + ReadDir>(fs: &F, dir: &Path) -> Result<Vec<Record>, StoreLogError> {
+	let mut cursor = Cursor::open(fs, dir, None, None)?;
+	let mut out = Vec::new();
+	loop {
+		let batch = cursor.next_batch(1024)?;
+		if batch.is_empty() {
+			return Ok(out);
+		}
+		out.extend(batch);
+	}
+}

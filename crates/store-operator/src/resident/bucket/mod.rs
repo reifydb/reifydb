@@ -7,9 +7,6 @@ mod flush;
 mod range;
 pub mod write;
 
-#[cfg(test)]
-mod tests;
-
 use std::{any::Any, collections::HashMap, ops::Bound};
 
 use reifydb_codec::row::pod::EncodedPodRow;
@@ -146,3 +143,6 @@ pub struct BucketTotals {
 	pub dirty: usize,
 	pub dirty_footprint: ByteSize,
 }
+
+#[cfg(test)]
+mod tests;

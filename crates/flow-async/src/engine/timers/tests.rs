@@ -46,7 +46,7 @@ use crate::{
 	transaction::{
 		FlowTransaction,
 		source_watermark::SourceWatermarks,
-		substrate::{FlowSubstrate, persist},
+		substrate::{FlowSubstrate, tests::persist},
 		tests::FlowTxn,
 	},
 };

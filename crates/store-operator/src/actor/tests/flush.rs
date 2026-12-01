@@ -51,7 +51,7 @@ use crate::{
 	persistent::{PersistentTier, filter::OperatorStateKeySource, sqlite::SqlitePersistent},
 	range::{OperatorRangeConfig, OperatorRangeTier},
 	resident::{FILTER_KEYS, FLUSH_BUDGET_BYTES, FLUSH_INTERVAL, Resident, ResidentLimits},
-	store::{OperatorStore, census::OperatorCensus, next_lsn},
+	store::{OperatorStore, census::OperatorCensus, tests::next_lsn},
 	types::{BufferedState, FlushBatch, LayeredPre, OperatorWrite, StagedWrite},
 };
 

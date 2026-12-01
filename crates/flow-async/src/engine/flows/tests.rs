@@ -29,7 +29,7 @@ use crate::{
 	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 	transaction::{
 		join_forget::join_forget_key,
-		substrate::{FlowSubstrate, next_lsn},
+		substrate::{FlowSubstrate, tests::next_lsn},
 	},
 };
 

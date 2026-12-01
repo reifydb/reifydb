@@ -14,7 +14,7 @@ use reifydb_runtime::{
 };
 
 use super::*;
-use crate::index::read;
+use crate::{cursor::tests::drain as drain_cursor, index::read};
 
 const DIR: &str = "/log/p0";
 const BASE: LogVersion = LogVersion::new(500);
@@ -960,4 +960,10 @@ fn a_rebase_pulls_a_pinned_reader_back_to_the_start() {
 	partition.rebase(LogIndex::new(20), Term::new(5)).unwrap();
 
 	assert_eq!(version_of(&fs, Path::new(DIR), "sub").unwrap(), LogVersion::ZERO);
+}
+
+pub(crate) fn drain<F: Filesystem + Open + ReadDir, C: ClockNow>(
+	partition: &Partition<F, C>,
+) -> Result<Vec<Record>, StoreLogError> {
+	drain_cursor(&partition.fs, &partition.dir)
 }

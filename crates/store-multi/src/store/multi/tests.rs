@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	cell::Cell,
+	cell::{Cell, RefCell},
 	ops::{Bound, RangeInclusive},
 	rc::Rc,
 	slice::from_ref,
@@ -33,7 +33,7 @@ use reifydb_value::{
 	byte_size::ByteSize, cow_vec, error::ValueError, util::cowvec::CowVec, value::row_number::RowNumber,
 };
 
-use super::{MultiVersionRangeCursor, RowRangeCursor, TIER_SCAN_CHUNK_SIZE, arm_pass_interlock, arm_read_interlock};
+use super::{MultiVersionRangeCursor, RowRangeCursor, TIER_SCAN_CHUNK_SIZE};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -1296,4 +1296,31 @@ fn a_paginated_range_over_many_partitions_reaches_every_row() {
 		.collect::<Result<Vec<_>, _>>()
 		.unwrap();
 	assert_eq!(collected.len(), 128, "a paginated scan across 64 partitions must reach every row");
+}
+
+thread_local! {
+	static PASS_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
+	static READ_INTERLOCK: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
+}
+
+fn arm_pass_interlock(hook: impl Fn() + 'static) {
+	PASS_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+}
+
+fn arm_read_interlock(hook: impl Fn() + 'static) {
+	READ_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+}
+
+pub(super) fn pass_interlock() {
+	let hook = PASS_INTERLOCK.with(|slot| slot.borrow_mut().take());
+	if let Some(hook) = hook {
+		hook();
+	}
+}
+
+pub(super) fn read_interlock() {
+	let hook = READ_INTERLOCK.with(|slot| slot.borrow_mut().take());
+	if let Some(hook) = hook {
+		hook();
+	}
 }

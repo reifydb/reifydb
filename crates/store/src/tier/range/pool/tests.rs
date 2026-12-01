@@ -21,18 +21,22 @@ use reifydb_core::{
 		sample::{MetricsSample, Reading},
 	},
 };
+use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::{byte_size::ByteSize, count::Count, util::hash::Hash128};
 
+use super::build_shards;
 use crate::{
 	coverage::{
 		entry::{Entry, PinnedCount},
+		index::CoverageIndex,
 		interval::Interval,
 		plan::{DEFAULT_GAP_GUARD, ScanPlan},
+		retraction::Retractions,
 	},
 	tier::range::{
-		DEFAULT_COVERAGE_INTERVALS, Partition, RESERVE_DIVISOR, RangeConfig, RangeTier, Shard,
-		domain::{TestDomain as D, TestPartition},
-		entry_footprint, partition_overhead,
+		DEFAULT_COVERAGE_INTERVALS, Partition, PoolInner, RESERVE_DIVISOR, RangeConfig, RangeDomain, RangeTier,
+		Shard, entry_footprint, partition_overhead,
+		tests::{MaterializeInterlock, ServeInterlock, TestDomain as D, TestPartition},
 	},
 };
 
@@ -398,4 +402,59 @@ fn collect_reports_the_shape_signals_under_their_ratified_names() {
 	assert!(reading(&out, "operator_range", "resident_buckets").is_none());
 	assert_eq!(reading(&out, "operator_range::gaps", "scans"), Some(Reading::Count(Count::new(1))));
 	assert_eq!(reading(&out, "operator_range::gaps", "count_2"), Some(Reading::Count(Count::new(1))));
+}
+
+impl<D: RangeDomain> RangeTier<D> {
+	pub(crate) fn tallied_bytes(&self) -> ByteSize {
+		let total = self
+			.all_shards()
+			.iter()
+			.map(|shard| {
+				shard.lock().partitions.values().map(|partition| partition.bytes as u64).sum::<u64>()
+			})
+			.sum();
+		ByteSize::from_bytes(total)
+	}
+}
+
+impl<D: RangeDomain> RangeTier<D> {
+	pub(crate) fn with_interlock(config: RangeConfig, interlock: MaterializeInterlock<D>) -> Option<Self> {
+		let shard_bytes = config.shard_bytes?;
+		Some(Self {
+			inner: Arc::new(PoolInner {
+				shards: build_shards::<D>(config, shard_bytes),
+				coverage: RwLock::new(CoverageIndex::new()),
+				retractions: Retractions::new(),
+				head_changes: Retractions::new(),
+				gap_guard: config.gap_guard,
+				coverage_bytes: config.coverage_bytes.unwrap_or(shard_bytes).as_bytes(),
+				coverage_intervals: config.coverage_intervals,
+				interlock: Some(interlock),
+				serve_interlock: None,
+			}),
+		})
+	}
+
+	pub(crate) fn with_serve_interlock(config: RangeConfig, interlock: ServeInterlock<D>) -> Option<Self> {
+		let shard_bytes = config.shard_bytes?;
+		Some(Self {
+			inner: Arc::new(PoolInner {
+				shards: build_shards::<D>(config, shard_bytes),
+				coverage: RwLock::new(CoverageIndex::new()),
+				retractions: Retractions::new(),
+				head_changes: Retractions::new(),
+				gap_guard: config.gap_guard,
+				coverage_bytes: config.coverage_bytes.unwrap_or(shard_bytes).as_bytes(),
+				coverage_intervals: config.coverage_intervals,
+				interlock: None,
+				serve_interlock: Some(interlock),
+			}),
+		})
+	}
+
+	pub(in crate::tier::range) fn fire_serve_interlock(&self) {
+		if let Some(interlock) = self.inner.serve_interlock.as_ref() {
+			interlock(self);
+		}
+	}
 }

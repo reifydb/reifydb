@@ -2,7 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::state::timer::StateStore;
+use reifydb_core::{
+	interface::catalog::{
+		config::{ConfigKey, GetConfig},
+		flow::OperatorId,
+	},
+	state::timer::StateStore,
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::value_type::ValueType;
 

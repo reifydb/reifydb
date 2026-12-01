@@ -7,14 +7,8 @@ pub mod occupancy;
 mod pager;
 pub mod pin;
 pub mod state;
-#[cfg(test)]
-mod tests;
 pub mod walk;
 
-#[cfg(test)]
-use std::sync::OnceLock;
-#[cfg(test)]
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::{ops::Deref, sync::Arc};
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
@@ -67,11 +61,6 @@ pub enum OperatorStore {
 	Standard(StandardOperatorStore) = 0,
 }
 
-/// Entered between the two tier reads of a checkpoint merge, so a test can land a whole flush at the
-/// one instant an entry is leaving the buffer and has not yet landed in the persistent tier.
-#[cfg(test)]
-type CheckpointInterlock = Box<dyn Fn(&StandardOperatorStore) + Send + Sync>;
-
 #[derive(Clone)]
 pub struct StandardOperatorStore(Arc<StandardOperatorStoreInner>);
 
@@ -84,9 +73,9 @@ pub struct StandardOperatorStoreInner {
 	pub(crate) pins: CheckpointPins,
 	pub(crate) flush: Option<ActorRef<FlushMessage>>,
 	#[cfg(test)]
-	pub(crate) checkpoint_interlock: OnceLock<CheckpointInterlock>,
+	pub(crate) checkpoint_interlock: tests::CheckpointSlot,
 	#[cfg(test)]
-	pub(crate) write_interlock: OnceLock<CheckpointInterlock>,
+	pub(crate) write_interlock: tests::CheckpointSlot,
 }
 
 impl Deref for StandardOperatorStore {
@@ -190,41 +179,11 @@ impl StandardOperatorStore {
 			pins: CheckpointPins::new(),
 			flush,
 			#[cfg(test)]
-			checkpoint_interlock: OnceLock::new(),
+			checkpoint_interlock: tests::CheckpointSlot::new(),
 			#[cfg(test)]
-			write_interlock: OnceLock::new(),
+			write_interlock: tests::CheckpointSlot::new(),
 		}))
 	}
-
-	#[cfg(test)]
-	pub(crate) fn attach_checkpoint_interlock(&self, interlock: CheckpointInterlock) {
-		let _ = self.checkpoint_interlock.set(interlock);
-	}
-
-	#[cfg(test)]
-	pub(crate) fn checkpoint_interlock(&self) {
-		if let Some(interlock) = self.checkpoint_interlock.get() {
-			interlock(self);
-		}
-	}
-
-	#[cfg(not(test))]
-	pub(crate) fn checkpoint_interlock(&self) {}
-
-	#[cfg(test)]
-	pub(crate) fn attach_write_interlock(&self, interlock: CheckpointInterlock) {
-		let _ = self.write_interlock.set(interlock);
-	}
-
-	#[cfg(test)]
-	pub(crate) fn write_interlock(&self) {
-		if let Some(interlock) = self.write_interlock.get() {
-			interlock(self);
-		}
-	}
-
-	#[cfg(not(test))]
-	pub(crate) fn write_interlock(&self) {}
 
 	pub fn resident(&self) -> &Resident {
 		&self.resident
@@ -416,9 +375,4 @@ impl Shutdown for OperatorStore {
 }
 
 #[cfg(test)]
-static LSN: AtomicU64 = AtomicU64::new(0);
-
-#[cfg(test)]
-pub(crate) fn next_lsn() -> Lsn {
-	Lsn::new(LSN.fetch_add(1, Ordering::Relaxed) + 1)
-}
+pub(crate) mod tests;

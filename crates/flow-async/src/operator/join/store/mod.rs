@@ -9,11 +9,6 @@ use reifydb_codec::row::{
 	pod::EncodedPodRow,
 	shape::{RowFamily, RowShape, RowShapeField, fingerprint::RowShapeFingerprint},
 };
-#[cfg(test)]
-use reifydb_core::interface::catalog::{
-	config::{ConfigKey, GetConfig},
-	flow::OperatorId,
-};
 use reifydb_core::{
 	key::{
 		operator::{

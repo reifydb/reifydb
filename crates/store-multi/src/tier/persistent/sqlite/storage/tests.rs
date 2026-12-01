@@ -14,6 +14,7 @@ use reifydb_core::{
 		row::{PartitionedRowKey, RowKey, RowKeyRange},
 		series::{PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, SeriesRowKey, SeriesRowKeyRange},
 	},
+	metrics::scan::{DeadEntries, StoredRowsRead},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_value::value::{partition::Partition, row_number::RowNumber};

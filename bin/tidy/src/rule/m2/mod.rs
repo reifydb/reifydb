@@ -3,6 +3,7 @@
 
 use syn::{
 	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Meta, Stmt, Token,
+	TraitItemFn,
 	punctuated::Punctuated,
 	visit::{self, Visit},
 };
@@ -13,6 +14,7 @@ struct Finder {
 	lines: Vec<Line>,
 	depth: usize,
 	hook: Option<usize>,
+	in_trait_impl: bool,
 }
 
 pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
@@ -23,6 +25,7 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 		lines: Vec::new(),
 		depth: 0,
 		hook: None,
+		in_trait_impl: false,
 	};
 	finder.visit_file(file.tree);
 	let misplaced = file.tree.find_misplaced();
@@ -142,7 +145,10 @@ impl<'ast> Visit<'ast> for Finder {
 			self.lines.push(line);
 			return;
 		}
+		let outer = self.in_trait_impl;
+		self.in_trait_impl = item.trait_.is_some();
 		visit::visit_item_impl(self, item);
+		self.in_trait_impl = outer;
 	}
 
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
@@ -154,11 +160,23 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_impl_item_fn(&mut self, item: &'ast ImplItemFn) {
+		if self.in_trait_impl {
+			let outer = self.hook.replace(self.depth);
+			visit::visit_impl_item_fn(self, item);
+			self.hook = outer;
+			return;
+		}
 		if let Some(line) = item.attrs.find_marker_line() {
 			self.lines.push(line);
 			return;
 		}
 		visit::visit_impl_item_fn(self, item);
+	}
+
+	fn visit_trait_item_fn(&mut self, item: &'ast TraitItemFn) {
+		let outer = self.hook.replace(self.depth);
+		visit::visit_trait_item_fn(self, item);
+		self.hook = outer;
 	}
 
 	fn visit_expr(&mut self, expr: &'ast Expr) {

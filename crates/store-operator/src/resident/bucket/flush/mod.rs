@@ -98,11 +98,6 @@ impl BucketMap {
 		}
 		frozen
 	}
-
-	#[cfg(test)]
-	pub fn flushing_count(&self) -> usize {
-		self.buckets.values().map(|bucket| bucket.flushing_len()).sum()
-	}
 }
 
 #[derive(Default)]
@@ -111,3 +106,6 @@ pub struct Frozen {
 	pub count: usize,
 	pub bytes: ByteSize,
 }
+
+#[cfg(test)]
+mod tests;

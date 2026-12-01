@@ -50,7 +50,7 @@ use crate::{
 	},
 	range::{OperatorRangeTier, RangeSink, tiers::RangeKeyspaceMetrics},
 	resident::{Resident, ResidentLimits, invalidate_flushed},
-	store::next_lsn,
+	store::tests::next_lsn,
 	types::{BufferedState, DropMarker, FlushBatch, LayeredPre, OperatorStateCensus, OperatorWrite, StagedWrite},
 };
 
@@ -1738,3 +1738,29 @@ fn a_sweep_hands_over_every_row_it_evicted() {
 	let slot = buffer.shared().slot(OP_A).expect("slot");
 	assert!(slot.inner.lock().buckets.take_evicted().is_empty(), "evicted rows stayed behind after the sweep");
 }
+
+impl Resident {
+	pub(crate) fn flushing_entries(&self) -> usize {
+		let mut total = 0usize;
+		for operator in self.shared.operators() {
+			let Some(slot) = self.shared.slot(operator) else {
+				continue;
+			};
+			let inner = slot.inner.lock();
+			total += inner.buckets.flushing_count();
+		}
+		total
+	}
+}
+
+impl Resident {
+	pub(crate) fn set_persist_interlock(&self, interlock: PersistInterlock) {
+		*self.shared.persist_interlock.lock() = Some(interlock);
+	}
+
+	pub(crate) fn set_stage_interlock(&self, interlock: PersistInterlock) {
+		*self.shared.stage_interlock.lock() = Some(interlock);
+	}
+}
+
+pub(crate) type PersistInterlock = Box<dyn Fn() + Send + Sync>;

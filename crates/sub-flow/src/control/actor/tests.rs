@@ -60,8 +60,8 @@ use super::*;
 use crate::{
 	commit::{
 		committer::{Committer, CommitterActor, CommitterHandle},
-		persist,
 		quiescence::FlowMaterialization,
+		tests::persist,
 	},
 	discovery::routing,
 	progress::tracker::{FLOW_WAKE_COALESCE_NANOS, FlowWaker},

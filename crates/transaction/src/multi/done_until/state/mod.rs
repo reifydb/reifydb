@@ -378,20 +378,6 @@ impl DoneUntilState {
 			self.orphaned_done.retain(|&v| v > cutoff);
 		}
 	}
-
-	#[cfg(test)]
-	fn refcount(&self, version: u64) -> i32 {
-		self.ring[(version & self.mask()) as usize].refcount
-	}
-
-	#[cfg(test)]
-	fn live_range(&self) -> Option<(u64, u64)> {
-		if self.empty() {
-			None
-		} else {
-			Some((self.tail, self.head))
-		}
-	}
 }
 
 #[cfg(test)]

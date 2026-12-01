@@ -21,7 +21,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::partition::{Config, drain};
+use crate::partition::{Config, tests::drain};
 
 const DIR: &str = "/log/p0";
 const BASE: LogVersion = LogVersion::new(500);
