@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::super::testutil::{config, rejected};
+use super::super::tests::{config, rejected};
 use crate::value::{Value, decimal::Decimal};
 
 #[test]

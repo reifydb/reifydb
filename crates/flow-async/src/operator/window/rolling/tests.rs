@@ -22,7 +22,7 @@ use crate::{
 	operator::{
 		aggregation::{
 			accumulator::WindowSlotKey,
-			core::{SlotRow, slot_rows::slot_row},
+			core::{SlotRow, tests::slot_row},
 		},
 		state::{
 			seal::{coord::Coord, rule::EvictionRule},

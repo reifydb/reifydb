@@ -11,7 +11,7 @@ use crate::{
 	operator::{
 		aggregation::core::{
 			SlotColumn, SlotColumns,
-			slot_rows::{slot_column, slot_row},
+			tests::{slot_column, slot_row},
 		},
 		state::seal::coord::Coord,
 	},

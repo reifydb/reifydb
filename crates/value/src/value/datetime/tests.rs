@@ -611,7 +611,7 @@ fn a_pre_epoch_instant_floors_and_remainders_toward_the_earlier_boundary() {
 	assert_eq!(dt.floor_to_millis(1_000), DateTime::from_nanos(-1_000_000_000));
 }
 
-use crate::clock::{ClockNow, testing::TestClock};
+use crate::clock::{ClockNow, tests::TestClock};
 
 #[test]
 fn now_reads_the_clock() {

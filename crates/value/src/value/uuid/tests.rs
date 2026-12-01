@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::*;
-use crate::clock::testing::{TestClock, TestRng};
+use crate::clock::tests::{TestClock, TestRng};
 
 fn test_clock_and_rng() -> (TestClock, TestClock, TestRng) {
 	let clock = TestClock::from_millis(1000);
