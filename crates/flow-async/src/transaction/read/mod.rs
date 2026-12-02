@@ -23,6 +23,8 @@ use reifydb_store_operator::store::{OperatorStore, walk::Walk};
 use reifydb_value::error::ValueError;
 use vec::IntoIter;
 
+const UNDECODABLE_PENDING_KEY: &str = "a pending flow write must carry a decodable key";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadFrom {
 	OperatorState,
@@ -143,8 +145,6 @@ pub fn range_read_from(range: &TaggedKeyBoundRange) -> ReadFrom {
 		Bound::Unbounded => ReadFrom::Query,
 	}
 }
-
-const UNDECODABLE_PENDING_KEY: &str = "a pending flow write must carry a decodable key";
 
 pub(crate) struct OperatorStateRangeIter {
 	walk: Walk,

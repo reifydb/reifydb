@@ -5,6 +5,9 @@ use reifydb_core::key::typed::{Edge, Key};
 
 use crate::coverage::interval::{CoverageSet, Interval};
 
+pub const DEFAULT_GAP_GUARD: usize = 4;
+const HISTOGRAM_SLOTS: usize = 8;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Segment<K> {
 	Resident(Interval<K>),
@@ -44,8 +47,6 @@ impl<K: Key> ScanPlan<K> {
 		}
 	}
 }
-
-pub const DEFAULT_GAP_GUARD: usize = 4;
 
 pub fn plan<K, F>(coverage: &CoverageSet<K>, lo: Edge<K>, hi: Edge<K>, guard: usize, exempt: F) -> ScanPlan<K>
 where
@@ -108,8 +109,6 @@ where
 		degraded: false,
 	}
 }
-
-const HISTOGRAM_SLOTS: usize = 8;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GapHistogram {

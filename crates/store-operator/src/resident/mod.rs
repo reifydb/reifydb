@@ -97,6 +97,8 @@ pub const FILTER_KEYS: u64 = if default::TESTING {
 	default::store::OPERATOR_FILTER_KEYS
 };
 
+const FORGET_CHUNK_GROUPS: usize = 64;
+
 #[derive(Debug, Clone, Copy)]
 pub struct ResidentLimits {
 	pub budget: ByteSize,
@@ -145,8 +147,6 @@ impl GlobalInner {
 		self.drops.iter().any(&predicate) || self.in_flight_drops.iter().any(&predicate)
 	}
 }
-
-const FORGET_CHUNK_GROUPS: usize = 64;
 
 struct FrozenSet {
 	rows: Vec<(OperatorId, KeyspaceId, Box<dyn bucket::FrozenRows>)>,

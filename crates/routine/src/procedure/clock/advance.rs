@@ -16,6 +16,20 @@ use reifydb_value::{
 
 use super::set::extract_millis;
 
+const EXPECTED_ADVANCE_TYPES: &[ValueType] = &[
+	ValueType::Duration,
+	ValueType::Int1,
+	ValueType::Int2,
+	ValueType::Int4,
+	ValueType::Int8,
+	ValueType::Int16,
+	ValueType::Uint1,
+	ValueType::Uint2,
+	ValueType::Uint4,
+	ValueType::Uint8,
+	ValueType::Uint16,
+];
+
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("clock::advance"));
 
 pub struct ClockAdvanceProcedure;
@@ -122,17 +136,3 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockAdvanceProcedure {
 		}
 	}
 }
-
-const EXPECTED_ADVANCE_TYPES: &[ValueType] = &[
-	ValueType::Duration,
-	ValueType::Int1,
-	ValueType::Int2,
-	ValueType::Int4,
-	ValueType::Int8,
-	ValueType::Int16,
-	ValueType::Uint1,
-	ValueType::Uint2,
-	ValueType::Uint4,
-	ValueType::Uint8,
-	ValueType::Uint16,
-];

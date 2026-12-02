@@ -42,6 +42,14 @@ pub(crate) mod range;
 pub(crate) mod row_number;
 pub(crate) mod timer;
 
+const BOUND_UNBOUNDED: u8 = 0;
+const BOUND_INCLUDED: u8 = 1;
+const BOUND_EXCLUDED: u8 = 2;
+const _: () = assert!(
+	size_of::<ExternCGroupId>() == GroupId::WIDTH,
+	"the wire group id must stay exactly as wide as GroupId, or the group array stride reads across elements"
+);
+
 #[repr(C)]
 struct StateIteratorInternal {
 	handle: StateIteratorHandle,
@@ -312,10 +320,6 @@ pub(crate) extern "C" fn host_state_batch_write(
 	}
 }
 
-const BOUND_UNBOUNDED: u8 = 0;
-const BOUND_INCLUDED: u8 = 1;
-const BOUND_EXCLUDED: u8 = 2;
-
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_state_get(
 	_operator_id: u64,
@@ -381,11 +385,6 @@ pub(crate) extern "C" fn host_state_get(
 		}
 	}
 }
-
-const _: () = assert!(
-	size_of::<ExternCGroupId>() == GroupId::WIDTH,
-	"the wire group id must stay exactly as wide as GroupId, or the group array stride reads across elements"
-);
 
 fn host_group(group: ExternCGroupId) -> GroupId {
 	GroupId::from_bytes(group.bytes)

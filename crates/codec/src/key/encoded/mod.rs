@@ -31,6 +31,9 @@ use serde::{
 
 use crate::key::serializer::KeySerializer;
 
+pub const INLINE_CAP: usize = 39;
+const _: () = assert!(mem::size_of::<EncodedKey>() == INLINE_CAP + 1 + mem::size_of::<usize>());
+
 fn decode_binary(s: &str) -> Vec<u8> {
 	let mut buf = [0; 4];
 	let mut bytes = Vec::new();
@@ -43,8 +46,6 @@ fn decode_binary(s: &str) -> Vec<u8> {
 	bytes
 }
 
-pub const INLINE_CAP: usize = 39;
-
 #[derive(Clone)]
 pub enum EncodedKey {
 	Inline {
@@ -53,8 +54,6 @@ pub enum EncodedKey {
 	},
 	Shared(Arc<[u8]>),
 }
-
-const _: () = assert!(mem::size_of::<EncodedKey>() == INLINE_CAP + 1 + mem::size_of::<usize>());
 
 impl EncodedKey {
 	pub fn new(key: impl AsRef<[u8]>) -> Self {

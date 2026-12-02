@@ -15,6 +15,8 @@ use crate::{
 	return_internal_error,
 };
 
+const RINGBUFFER_METADATA_WIDTH: usize = 16;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RingBuffer {
 	pub id: RingBufferId,
@@ -57,8 +59,6 @@ impl RingBufferMetadata {
 		self.count == 0
 	}
 }
-
-const RINGBUFFER_METADATA_WIDTH: usize = 16;
 
 pub fn encode_ringbuffer_metadata(metadata: &RingBufferMetadata) -> EncodedPodRow {
 	let mut bytes = Vec::with_capacity(RINGBUFFER_METADATA_WIDTH);

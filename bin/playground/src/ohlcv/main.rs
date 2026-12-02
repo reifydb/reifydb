@@ -29,6 +29,21 @@ use crate::{
 	solana1s::SecondConfig,
 };
 
+const USAGE: &str = "usage: ohlcv_bench <phase1|phase2|all> [--dataset equity|solana|solana1s|all] [--run <name>]...";
+const EQUITY_ONE_BUCKET: u64 = 885_000_000_000_000_000;
+const EQUITY_DAILY: u64 = 86_400_000_000_000;
+const SOLANA_DAILY: u64 = 216_000;
+const SOLANA_TICK_MS: u64 = 300_000;
+const TXN_ROWS: usize = 450_000;
+const EQ_RAW: &str = "CREATE SERIES bench::eq_raw { ts: int8, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: ts }";
+const EQ_DT: &str = "CREATE SERIES bench::eq_dt { ts: datetime, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: ts, precision: nanosecond }";
+const EQ_DERIVED: &str = "CREATE SERIES bench::eq_derived { ts: int8, close: int8, gap: int8, upper: uint8, lower: uint8, volume: uint8 } WITH { key: ts }";
+const SOL_PART: &str = "CREATE SERIES bench::sol_part { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot, partition: { by: { pool } } }";
+const SOL_FLAT: &str = "CREATE SERIES bench::sol_flat { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot }";
+const EQ_ENC: &str = "CREATE SERIES bench::eq_enc { ts: int8, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: ts, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
+const SOL_PART_ENC: &str = "CREATE SERIES bench::sol_part_enc { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot, partition: { by: { pool } }, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
+const SOL_FLAT_ENC: &str = "CREATE SERIES bench::sol_flat_enc { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
+
 allocator::set_global_allocator!();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,8 +66,6 @@ struct Args {
 	dataset: Selection,
 	runs: Vec<String>,
 }
-
-const USAGE: &str = "usage: ohlcv_bench <phase1|phase2|all> [--dataset equity|solana|solana1s|all] [--run <name>]...";
 
 fn parse(mut input: impl Iterator<Item = String>) -> Result<Args, String> {
 	let phase = match input.next().as_deref() {
@@ -105,21 +118,6 @@ fn profiles() -> Vec<CompressionProfile> {
 		CompressionProfile::Compact,
 	]
 }
-
-const EQUITY_ONE_BUCKET: u64 = 885_000_000_000_000_000;
-const EQUITY_DAILY: u64 = 86_400_000_000_000;
-const SOLANA_DAILY: u64 = 216_000;
-const SOLANA_TICK_MS: u64 = 300_000;
-const TXN_ROWS: usize = 450_000;
-
-const EQ_RAW: &str = "CREATE SERIES bench::eq_raw { ts: int8, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: ts }";
-const EQ_DT: &str = "CREATE SERIES bench::eq_dt { ts: datetime, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: ts, precision: nanosecond }";
-const EQ_DERIVED: &str = "CREATE SERIES bench::eq_derived { ts: int8, close: int8, gap: int8, upper: uint8, lower: uint8, volume: uint8 } WITH { key: ts }";
-const SOL_PART: &str = "CREATE SERIES bench::sol_part { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot, partition: { by: { pool } } }";
-const SOL_FLAT: &str = "CREATE SERIES bench::sol_flat { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot }";
-const EQ_ENC: &str = "CREATE SERIES bench::eq_enc { ts: int8, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: ts, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
-const SOL_PART_ENC: &str = "CREATE SERIES bench::sol_part_enc { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot, partition: { by: { pool } }, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
-const SOL_FLAT_ENC: &str = "CREATE SERIES bench::sol_flat_enc { slot: uint8, pool: uint4, open: int8, high: int8, low: int8, close: int8, volume: uint8 } WITH { key: slot, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
 
 fn equity_runs() -> Vec<Run> {
 	let run = |name, series, ddl, variant, width, layout| Run {

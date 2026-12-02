@@ -27,6 +27,8 @@ use crate::{
 	},
 };
 
+const ROLLING_DECAY_TIMER_KEY: &[u8] = b"rolling-decay";
+
 pub trait SealDomain: Coord {
 	type SealSpan: Copy + Debug + Send + Sync;
 
@@ -80,8 +82,6 @@ pub trait SealDomain: Coord {
 		Ok(None)
 	}
 }
-
-const ROLLING_DECAY_TIMER_KEY: &[u8] = b"rolling-decay";
 
 impl SealDomain for ByDateTime {
 	type SealSpan = Duration;

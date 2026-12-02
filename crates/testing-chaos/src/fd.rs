@@ -7,9 +7,9 @@ use std::sync::OnceLock;
 
 use reifydb_runtime::sync::mutex::Mutex;
 
-static PROBE: OnceLock<Mutex<()>> = OnceLock::new();
-
 const FD_SLACK: usize = 8;
+
+static PROBE: OnceLock<Mutex<()>> = OnceLock::new();
 
 pub fn assert_returns_every_fd(label: &str, cycles: usize, mut body: impl FnMut()) {
 	let _guard = PROBE.get_or_init(|| Mutex::new(())).lock();

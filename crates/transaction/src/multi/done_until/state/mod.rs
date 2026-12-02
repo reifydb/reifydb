@@ -12,13 +12,11 @@ use smallvec::SmallVec;
 
 use super::{MAX_WAITERS, OLD_VERSION_THRESHOLD};
 
-type WaiterList = SmallVec<[Arc<WaiterHandle>; 1]>;
-
 const MAX_ORPHANED: usize = 10000;
-
 const ORPHAN_CLEANUP_THRESHOLD: u64 = 1000;
-
 const INITIAL_SLOTS: usize = 1024;
+
+type WaiterList = SmallVec<[Arc<WaiterHandle>; 1]>;
 
 #[repr(align(64))]
 pub struct DoneUntilShared {

@@ -18,9 +18,9 @@ use crate::procedure::{
 	},
 };
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::kill"));
-
 const PROCEDURE: &str = "queue::kill";
+
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::kill"));
 
 pub struct QueueKill;
 

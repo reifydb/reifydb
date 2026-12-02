@@ -29,6 +29,9 @@ use crate::coverage::{
 	retraction::Retractions,
 };
 
+pub const DEFAULT_COVERAGE_INTERVALS: usize = 256;
+pub const RESERVE_DIVISOR: u64 = 8;
+
 pub trait RowBytes {
 	fn row_bytes(&self) -> usize;
 }
@@ -84,10 +87,6 @@ pub trait RangeDomain: Copy + Debug + 'static {
 
 	fn metric_bucket_name(bucket: Self::MetricBucket) -> Cow<'static, str>;
 }
-
-pub const DEFAULT_COVERAGE_INTERVALS: usize = 256;
-
-pub const RESERVE_DIVISOR: u64 = 8;
 
 #[derive(Clone, Copy, Debug)]
 pub struct RangeConfig {

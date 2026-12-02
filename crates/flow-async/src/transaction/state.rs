@@ -44,6 +44,9 @@ use crate::{
 
 const PENDING_LAST_PAGE: usize = 64;
 
+const SCAN_PAGE: WalkStep = WalkStep::of(1024);
+const UNDECODABLE_STATE_KEY: &str = "a scoped operator-state key must decode";
+
 pub(crate) fn encode_payload<T: OperatorState>(value: &T) -> Result<EncodedPodRow, ValueError> {
 	Ok(value.encode_state()?)
 }
@@ -51,8 +54,6 @@ pub(crate) fn encode_payload<T: OperatorState>(value: &T) -> Result<EncodedPodRo
 pub(crate) fn decode_payload<T: OperatorState>(row: &EncodedPodRow) -> Result<T, ValueError> {
 	Ok(decode(row)?)
 }
-
-const SCAN_PAGE: WalkStep = WalkStep::of(1024);
 
 #[derive(Debug, Clone)]
 pub struct StateRange {
@@ -477,8 +478,6 @@ pub trait StateExtension: FlowTransaction {
 }
 
 impl<T: FlowTransaction> StateExtension for T {}
-
-const UNDECODABLE_STATE_KEY: &str = "a scoped operator-state key must decode";
 
 fn next_stored(
 	scan: &mut StateLastIter<'_>,

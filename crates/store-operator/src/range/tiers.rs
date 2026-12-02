@@ -19,6 +19,8 @@ use reifydb_value::byte_size::ByteSize;
 
 use crate::range::{TypedPartition, typed::StandardRangeTier};
 
+const SCOPE: &str = "operator_range";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RangeKeyspaceMetrics {
 	pub bucket: KeyspaceId,
@@ -450,7 +452,6 @@ impl RangeTiers {
 
 impl MetricsCollector for RangeTiers {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {
-		const SCOPE: &str = "operator_range";
 		let counters = self.metrics();
 		let mut used = 0u64;
 		let mut limit = 0u64;

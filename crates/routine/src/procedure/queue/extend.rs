@@ -27,9 +27,9 @@ use crate::procedure::{
 	queue::{require_command_transaction, token::ClaimToken, utf8_arg},
 };
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::extend"));
-
 const PROCEDURE: &str = "queue::extend";
+
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::extend"));
 
 pub struct QueueExtend;
 

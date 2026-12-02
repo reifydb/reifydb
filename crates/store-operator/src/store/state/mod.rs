@@ -34,6 +34,8 @@ use crate::{
 	types::{BufferedRange, OperatorBatch, OperatorWrite, Scan},
 };
 
+pub const STATE_LAST_PAGE: usize = 64;
+
 impl StandardOperatorStore {}
 
 impl OperatorStore {
@@ -156,8 +158,6 @@ fn verify_group_scope(writes: &[OperatorWrite]) {
 		);
 	}
 }
-
-pub const STATE_LAST_PAGE: usize = 64;
 
 enum SizeProbe {
 	Known(Option<ByteSize>),

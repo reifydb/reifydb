@@ -46,6 +46,13 @@ pub(crate) mod state;
 pub mod cleanup;
 mod commit_queue;
 
+const WINDOW_KEY_CAPACITY: usize = 500;
+const WINDOW_KEY_CAPACITY_MAX: usize = 1 << 22;
+const _: fn() = || {
+	fn sendable<T: Send>() {}
+	sendable::<CommittedWindow>();
+};
+
 #[derive(Clone, Copy)]
 pub(crate) struct SpanTiming {
 	recording: bool,
@@ -74,18 +81,9 @@ impl SpanTiming {
 
 pub(crate) type OracleLock = RwLock<OracleState>;
 
-const WINDOW_KEY_CAPACITY: usize = 500;
-
-const WINDOW_KEY_CAPACITY_MAX: usize = 1 << 22;
-
 pub(crate) struct ModifiedKeyIndex {
 	hashes: HashSet<u64>,
 }
-
-const _: fn() = || {
-	fn sendable<T: Send>() {}
-	sendable::<CommittedWindow>();
-};
 
 pub(crate) struct CommittedWindow {
 	transactions: Vec<CommittedTxn>,

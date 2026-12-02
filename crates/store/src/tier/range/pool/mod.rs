@@ -22,14 +22,14 @@ use crate::{
 	},
 };
 
+const GAP_SLOTS: [&str; 8] =
+	["count_0", "count_1", "count_2", "count_3", "count_4", "count_5_8", "count_9_16", "count_17_plus"];
+
 #[derive(Clone, Copy)]
 enum Ceiling {
 	Limit,
 	Reserve,
 }
-
-const GAP_SLOTS: [&str; 8] =
-	["count_0", "count_1", "count_2", "count_3", "count_4", "count_5_8", "count_9_16", "count_17_plus"];
 
 impl<D: RangeDomain> RangeTier<D> {
 	pub fn new(config: RangeConfig) -> Option<Self> {

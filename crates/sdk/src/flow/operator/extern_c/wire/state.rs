@@ -5,6 +5,10 @@ use crate::common::extern_c::wire::key_ref::ExternCKeyRef;
 
 pub const EXTERN_C_GROUP_WIDTH: usize = 24;
 
+pub const EXTERN_C_BATCH_OP_NONE: u8 = 0;
+pub const EXTERN_C_BATCH_OP_SET: u8 = 1;
+pub const EXTERN_C_BATCH_OP_REMOVE: u8 = 2;
+
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ExternCGroupId {
@@ -24,10 +28,6 @@ pub struct ExternCStateEntry {
 	pub key: ExternCStateSlice,
 	pub value: ExternCStateSlice,
 }
-
-pub const EXTERN_C_BATCH_OP_NONE: u8 = 0;
-pub const EXTERN_C_BATCH_OP_SET: u8 = 1;
-pub const EXTERN_C_BATCH_OP_REMOVE: u8 = 2;
 
 #[repr(C)]
 #[derive(Clone, Copy)]

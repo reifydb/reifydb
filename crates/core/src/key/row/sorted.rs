@@ -27,6 +27,10 @@ use crate::{
 	},
 };
 
+const SORT_RUN_MARKER: u8 = 0x00;
+const SORT_RUN_ZERO: u8 = 0xff;
+const SORT_RUN_END: u8 = 0x00;
+
 #[derive(Debug, Clone, PartialEq, KeyCodec, Eq, Hash)]
 #[key(tag = SortedViewRow)]
 pub struct SortedViewRowKey {
@@ -101,10 +105,6 @@ impl SortedViewRowKey {
 		Some(start)
 	}
 }
-
-const SORT_RUN_MARKER: u8 = 0x00;
-const SORT_RUN_ZERO: u8 = 0xff;
-const SORT_RUN_END: u8 = 0x00;
 
 pub(crate) fn encode_sort_run<B: ByteSink>(run: &[u8], out: &mut B) {
 	for &byte in run {

@@ -27,6 +27,9 @@ use reifydb_runtime::{actor::mailbox::ActorRef, context::clock::Clock, sync::rwl
 use reifydb_value::value::duration::Duration;
 use rustc_hash::{FxHashMap, FxHashSet};
 
+const COMPLETION_HISTORY: usize = 65_536;
+pub(crate) const FLOW_WAKE_COALESCE_NANOS: i64 = 20_000_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FoldShape {
 	PerSource,
@@ -83,8 +86,6 @@ struct Completion {
 	source: SourceVersion,
 	output: CommitOutput,
 }
-
-const COMPLETION_HISTORY: usize = 65_536;
 
 #[derive(Clone, Debug, Default)]
 pub enum CommitOutput {
@@ -169,8 +170,6 @@ impl FlowSources {
 		self.by_flow.remove(&flow_id);
 	}
 }
-
-pub(crate) const FLOW_WAKE_COALESCE_NANOS: i64 = 20_000_000;
 
 #[derive(Clone)]
 pub struct FlowWaker {

@@ -26,6 +26,8 @@ use crate::{
 	},
 };
 
+const MEMO_DEPTH: usize = 4;
+
 pub type CommitLoaderHandle = ActorHandle<CommitLoaderMessage>;
 
 pub type CommitLoaderReply = Box<dyn FnOnce(Result<Loaded, ValueError>) + Send>;
@@ -38,8 +40,6 @@ pub enum CommitLoaderMessage {
 		reply: CommitLoaderReply,
 	},
 }
-
-const MEMO_DEPTH: usize = 4;
 
 struct MemoEntry {
 	after: CommitVersion,

@@ -25,6 +25,9 @@ use crate::{
 	store::EvictedVersion,
 };
 
+const REMOVE_CHUNK: usize = 4096;
+const SEEK_AFTER: usize = 16;
+
 #[derive(Default)]
 pub struct MemoryRows {
 	active: RwLock<ActiveRows>,
@@ -232,10 +235,6 @@ impl Write for MemoryRows {
 		self.merge_run(fan_in, cap, close_threshold);
 	}
 }
-
-const REMOVE_CHUNK: usize = 4096;
-
-const SEEK_AFTER: usize = 16;
 
 fn collect_versions(
 	rows: &RowMap,

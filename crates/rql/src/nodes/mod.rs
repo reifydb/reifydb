@@ -35,6 +35,10 @@ use reifydb_value::{
 
 use crate::query::QueryPlan;
 
+pub const QUEUE_DEDUPLICATION_KEY_FIELD: &str = "__queue_deduplication_key";
+pub const QUEUE_NOT_BEFORE_FIELD: &str = "__queue_not_before";
+pub const QUEUE_CREATED_COLUMN: &str = "created";
+
 #[derive(Debug, Clone)]
 pub struct AssertBlockNode {
 	pub rql: String,
@@ -127,10 +131,6 @@ pub struct GateNode {
 	pub input: Box<QueryPlan>,
 	pub conditions: Vec<Expression>,
 }
-
-pub const QUEUE_DEDUPLICATION_KEY_FIELD: &str = "__queue_deduplication_key";
-pub const QUEUE_NOT_BEFORE_FIELD: &str = "__queue_not_before";
-pub const QUEUE_CREATED_COLUMN: &str = "created";
 
 #[derive(Debug, Clone)]
 pub struct JoinInnerNode {

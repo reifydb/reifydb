@@ -6,6 +6,8 @@ use reifydb_core::interface::catalog::column_block::ColumnStats;
 use reifydb_macro::catalog_shape;
 use reifydb_value::value::{Value, blob::Blob};
 
+const STATS_ENCODING_V1: u8 = 1;
+
 catalog_shape! {
 	pub(crate) column_block {
 		id: u64,
@@ -22,8 +24,6 @@ catalog_shape! {
 		stats: blob,
 	}
 }
-
-const STATS_ENCODING_V1: u8 = 1;
 
 pub(crate) fn serialize_partition_values(values: &[Value]) -> Blob {
 	Blob::from(to_allocvec(values).expect("postcard serialization of a Value is total"))

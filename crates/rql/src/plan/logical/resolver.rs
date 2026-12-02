@@ -27,6 +27,8 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::error::{IdentifierError, ObjectNotFoundError};
 
+pub const DEFAULT_NAMESPACE: &str = "default";
+
 pub enum ResolvedSource {
 	Object(ResolvedObject),
 	Remote {
@@ -36,8 +38,6 @@ pub enum ResolvedSource {
 		remote_name: String,
 	},
 }
-
-pub const DEFAULT_NAMESPACE: &str = "default";
 
 pub fn resolve_unresolved_source(
 	catalog: &Catalog,

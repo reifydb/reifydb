@@ -35,6 +35,9 @@ pub mod infix;
 pub mod inline;
 pub mod insert;
 pub mod join;
+
+const MAX_PARSE_DEPTH: usize = 128;
+
 pub mod r#let;
 pub mod list;
 pub mod literal;
@@ -145,8 +148,6 @@ pub(crate) fn reject_duplicate_aliases(nodes: &[Ast<'_>]) -> Result<(), ValueErr
 	}
 	Ok(())
 }
-
-const MAX_PARSE_DEPTH: usize = 128;
 
 pub(crate) struct Parser<'bump> {
 	bump: &'bump Bump,

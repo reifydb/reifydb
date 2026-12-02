@@ -41,6 +41,8 @@ use strategy::{ColumnRegistry, ColumnSampler, RowContent, samplers};
 
 use crate::in_process::harness::InProcessOperatorHarness;
 
+const DEFAULT_STEPS: u32 = 200;
+
 #[derive(Debug)]
 pub enum ChaosError {
 	UnreachableSupportedOps,
@@ -74,8 +76,6 @@ impl Display for ChaosError {
 }
 
 impl Error for ChaosError {}
-
-const DEFAULT_STEPS: u32 = 200;
 
 pub struct ChaosHarness<C: MountedOperator + OperatorMetadata + 'static> {
 	_phantom: PhantomData<C>,

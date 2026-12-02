@@ -24,6 +24,9 @@ use reifydb_value::{
 	},
 };
 
+pub const DIGEST_FUNCTION: &str = "stats::digest";
+pub const PERCENTILE_FUNCTION: &str = "stats::approx_percentile";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlotKind {
 	Count {
@@ -76,10 +79,6 @@ fn window_slot_kind(name: &str) -> Option<SlotKind> {
 		_ => None,
 	}
 }
-
-pub const DIGEST_FUNCTION: &str = "stats::digest";
-
-pub const PERCENTILE_FUNCTION: &str = "stats::approx_percentile";
 
 fn slot_call(expr: &Expression) -> Option<&CallExpression> {
 	let inner = match expr {

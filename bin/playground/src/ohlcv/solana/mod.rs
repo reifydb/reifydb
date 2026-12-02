@@ -5,6 +5,9 @@ use std::f64::consts::LN_10;
 
 use crate::equity::Rng;
 
+const MAX_PRICE: f64 = 1e17;
+const JUMP_PROBABILITY: f64 = 1e-4;
+
 pub struct SolanaConfig {
 	pub pools: u32,
 	pub days: u32,
@@ -57,9 +60,6 @@ pub struct Pool {
 	pub decimals: u32,
 	pub bars: Bars,
 }
-
-const MAX_PRICE: f64 = 1e17;
-const JUMP_PROBABILITY: f64 = 1e-4;
 
 pub fn log_uniform(lo: f64, hi: f64, u: f64) -> f64 {
 	(lo.ln() + (hi.ln() - lo.ln()) * u).exp()

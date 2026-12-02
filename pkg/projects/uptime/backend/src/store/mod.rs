@@ -22,6 +22,9 @@ use crate::{checks::CheckOutcome, error::ApiError, state::AppState};
 
 mod probe_backend;
 
+pub const UPTIME_HISTORY_DAYS: i64 = 90;
+pub const DAY_NANOS: i64 = 24 * 3600 * 1_000_000_000;
+
 #[derive(FromFrame, Clone, Debug)]
 pub struct MonitorRow {
 	pub id: Uuid7,
@@ -302,10 +305,6 @@ pub async fn region_id_by_label(backend: &ProbeBackend, label: &str) -> Result<O
 		.await?;
 	Ok(rows::<RegionCatalogRow>(&frames)?.into_iter().next().map(|r| r.id))
 }
-
-pub const UPTIME_HISTORY_DAYS: i64 = 90;
-
-pub const DAY_NANOS: i64 = 24 * 3600 * 1_000_000_000;
 
 pub fn history_since(now_nanos: i64) -> DateTime {
 	let today = i64::from(DateTime::from_nanos(now_nanos).date().to_days_since_epoch());

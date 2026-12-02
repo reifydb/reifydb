@@ -15,10 +15,10 @@ use tikv_jemalloc_ctl::{
 use tikv_jemallocator::Jemalloc;
 
 #[cfg(not(target_env = "msvc"))]
-pub type Allocator = Jemalloc;
+pub const ALLOCATOR: Allocator = Jemalloc;
 
 #[cfg(not(target_env = "msvc"))]
-pub const ALLOCATOR: Allocator = Jemalloc;
+pub type Allocator = Jemalloc;
 
 #[cfg(not(target_env = "msvc"))]
 pub fn verify() {

@@ -18,9 +18,9 @@ use crate::procedure::{
 	},
 };
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::fail"));
-
 const PROCEDURE: &str = "queue::fail";
+
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::fail"));
 
 pub struct QueueFail;
 

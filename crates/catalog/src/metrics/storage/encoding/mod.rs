@@ -10,6 +10,8 @@ use reifydb_core::{
 	key::metric::MetricStorageKey,
 };
 
+pub const STORAGE_STATS_SIZE: usize = 48;
+
 pub fn encode_storage_stats_key(tier: Tier, id: MetricsId) -> EncodedKey {
 	MetricStorageKey::encoded(tier, id)
 }
@@ -22,8 +24,6 @@ pub fn decode_storage_stats_key(key: &[u8]) -> Option<(Tier, MetricsId)> {
 	let key = MetricStorageKey::decode(&EncodedKey::new(key))?;
 	Some((key.tier, key.id))
 }
-
-pub const STORAGE_STATS_SIZE: usize = 48;
 
 pub fn encode_storage_stats(stats: &MultiStorageMetrics) -> Vec<u8> {
 	let mut buf = Vec::with_capacity(STORAGE_STATS_SIZE);

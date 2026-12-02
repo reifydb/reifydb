@@ -16,6 +16,19 @@ use reifydb_value::value::{
 
 use crate::function::support::coerce::{CoerceMode, bare_type, coerce_column, option_if_any_nullable};
 
+const INTEGER_TYPES: [ValueType; 10] = [
+	ValueType::Int1,
+	ValueType::Int2,
+	ValueType::Int4,
+	ValueType::Int8,
+	ValueType::Int16,
+	ValueType::Uint1,
+	ValueType::Uint2,
+	ValueType::Uint4,
+	ValueType::Uint8,
+	ValueType::Uint16,
+];
+
 pub struct DateNew {
 	info: RoutineInfo,
 }
@@ -33,19 +46,6 @@ impl DateNew {
 		}
 	}
 }
-
-const INTEGER_TYPES: [ValueType; 10] = [
-	ValueType::Int1,
-	ValueType::Int2,
-	ValueType::Int4,
-	ValueType::Int8,
-	ValueType::Int16,
-	ValueType::Uint1,
-	ValueType::Uint2,
-	ValueType::Uint4,
-	ValueType::Uint8,
-	ValueType::Uint16,
-];
 
 fn ensure_integer(ctx: &FunctionContext, data: &ColumnView, argument_index: usize) -> Result<(), RoutineError> {
 	let actual = bare_type(data);

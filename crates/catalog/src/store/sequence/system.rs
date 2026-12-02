@@ -121,9 +121,9 @@ const RELATIONSHIP_KEY: SystemSequenceKey = SystemSequenceKey {
 	sequence: RELATIONSHIP,
 };
 
-pub(crate) struct SystemSequence {}
-
 const SYSTEM_RESERVED: u64 = 16385;
+
+pub(crate) struct SystemSequence {}
 
 impl SystemSequence {
 	pub(crate) fn next_namespace_id(txn: &mut AdminTransaction) -> Result<NamespaceId, ValueError> {

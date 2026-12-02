@@ -10,6 +10,10 @@ use serde::{
 
 use crate::fragment::{Fragment, StatementColumn, StatementLine, intern};
 
+const VARIANTS: &[&str] = &["None", "Statement", "Internal"];
+const STATEMENT_FIELDS: &[&str] = &["text", "line", "column"];
+const INTERNAL_FIELDS: &[&str] = &["text"];
+
 enum FragmentVariant {
 	None,
 	Statement,
@@ -213,10 +217,6 @@ impl<'de> Deserialize<'de> for InternedText {
 		deserializer.deserialize_str(InternedVisitor)
 	}
 }
-
-const VARIANTS: &[&str] = &["None", "Statement", "Internal"];
-const STATEMENT_FIELDS: &[&str] = &["text", "line", "column"];
-const INTERNAL_FIELDS: &[&str] = &["text"];
 
 impl<'de> Deserialize<'de> for Fragment {
 	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

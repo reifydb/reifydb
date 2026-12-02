@@ -14,39 +14,6 @@ use reifydb_value::error::ValueError;
 use super::ensure_namespace;
 use crate::{cache::CatalogCache, catalog::Catalog};
 
-pub fn bootstrap_proc(
-	multi: &MultiTransaction,
-	single: &SingleTransaction,
-	catalog: &CatalogCache,
-	eventbus: &EventBus,
-	runtime: &RuntimeContext,
-) -> Result<(), ValueError> {
-	let catalog_api = Catalog::new(catalog.clone());
-	let mut admin = AdminTransaction::new(
-		multi.begin_command(multi.generate_transaction_id())?,
-		single.clone(),
-		eventbus.clone(),
-		Interceptors::default(),
-		Arc::new(TransactionContext::system(runtime.clone())),
-	);
-
-	ensure_namespace(
-		&catalog_api,
-		&mut admin,
-		NamespaceId::SYSTEM_METRIC_PROC,
-		"system::metric::proc",
-		"proc",
-		NamespaceId::SYSTEM_METRIC,
-	)?;
-
-	for (id, path, local_name, parent) in PROC_NAMESPACES {
-		ensure_namespace(&catalog_api, &mut admin, id, path, local_name, parent)?;
-	}
-
-	admin.commit()?;
-	Ok(())
-}
-
 const PROC_NAMESPACES: [(NamespaceId, &str, &str, NamespaceId); 9] = [
 	(
 		NamespaceId::SYSTEM_METRIC_PROC_PROCESS,
@@ -103,3 +70,36 @@ const PROC_NAMESPACES: [(NamespaceId, &str, &str, NamespaceId); 9] = [
 		NamespaceId::SYSTEM_METRIC_PROC_CGROUP,
 	),
 ];
+
+pub fn bootstrap_proc(
+	multi: &MultiTransaction,
+	single: &SingleTransaction,
+	catalog: &CatalogCache,
+	eventbus: &EventBus,
+	runtime: &RuntimeContext,
+) -> Result<(), ValueError> {
+	let catalog_api = Catalog::new(catalog.clone());
+	let mut admin = AdminTransaction::new(
+		multi.begin_command(multi.generate_transaction_id())?,
+		single.clone(),
+		eventbus.clone(),
+		Interceptors::default(),
+		Arc::new(TransactionContext::system(runtime.clone())),
+	);
+
+	ensure_namespace(
+		&catalog_api,
+		&mut admin,
+		NamespaceId::SYSTEM_METRIC_PROC,
+		"system::metric::proc",
+		"proc",
+		NamespaceId::SYSTEM_METRIC,
+	)?;
+
+	for (id, path, local_name, parent) in PROC_NAMESPACES {
+		ensure_namespace(&catalog_api, &mut admin, id, path, local_name, parent)?;
+	}
+
+	admin.commit()?;
+	Ok(())
+}

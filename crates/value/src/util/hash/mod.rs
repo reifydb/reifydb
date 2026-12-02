@@ -6,6 +6,8 @@ use core::hash::{Hash, Hasher};
 use serde::{Deserialize, Serialize};
 use xxhash_rust::xxh3;
 
+const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+
 #[repr(transparent)]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -55,7 +57,6 @@ impl Hash for Hash128 {
 impl Hash128 {
 	#[inline]
 	pub fn to_hex_string_prefixed(self) -> String {
-		const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 		let mut buf = String::with_capacity(34);
 		buf.push_str("0x");
 		let val = self.0;

@@ -34,6 +34,11 @@ use reifydb_codec::{
 
 use crate::session::WasmSession;
 
+const TESTING_SEED_ERROR: &str =
+	"testing options need seed as a whole number from 0 to 2^53-1, or a bigint from 0 to 2^64-1";
+const ADVANCE_CLOCK_MILLIS_ERROR: &str = "advance clock needs millis as a whole number from 0 to 2^53-1";
+const ADVANCE_CLOCK_REAL_ERROR: &str = "advance clock needs a testing database, this one runs on the real clock";
+
 #[wasm_bindgen(js_name = encode_rbcf)]
 pub fn encode_rbcf(frames_json: &str, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
 	let frames = frames_from_json(frames_json).map_err(|e| JsError::from_error(&e))?;
@@ -97,9 +102,6 @@ fn console_log(msg: &str) {
 	console::log_1(&msg.into());
 }
 
-const TESTING_SEED_ERROR: &str =
-	"testing options need seed as a whole number from 0 to 2^53-1, or a bigint from 0 to 2^64-1";
-
 fn testing_seed(options: &JsValue) -> Result<u64, JsValue> {
 	let seed = Reflect::get(options, &JsValue::from_str("seed"))?;
 	if seed.is_bigint() {
@@ -107,10 +109,6 @@ fn testing_seed(options: &JsValue) -> Result<u64, JsValue> {
 	}
 	seed.as_f64().and_then(whole_number).ok_or_else(|| JsValue::from_str(TESTING_SEED_ERROR))
 }
-
-const ADVANCE_CLOCK_MILLIS_ERROR: &str = "advance clock needs millis as a whole number from 0 to 2^53-1";
-
-const ADVANCE_CLOCK_REAL_ERROR: &str = "advance clock needs a testing database, this one runs on the real clock";
 
 fn whole_number(value: f64) -> Option<u64> {
 	(value.fract() == 0.0 && (0.0..=9_007_199_254_740_991.0).contains(&value)).then_some(value as u64)

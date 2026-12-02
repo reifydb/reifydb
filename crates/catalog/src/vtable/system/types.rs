@@ -16,6 +16,8 @@ use crate::{
 	vtable::{BaseVTable, Batch, VTableContext},
 };
 
+const TYPE_COUNT: usize = 25;
+
 pub struct SystemTypes {
 	pub(crate) vtable: Arc<VTable>,
 	exhausted: bool,
@@ -46,8 +48,6 @@ impl BaseVTable for SystemTypes {
 		if self.exhausted {
 			return Ok(None);
 		}
-
-		const TYPE_COUNT: usize = 25;
 
 		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint1, TYPE_COUNT);
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, TYPE_COUNT);

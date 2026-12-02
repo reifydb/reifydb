@@ -56,6 +56,8 @@ use crate::{
 	},
 };
 
+const MAX_ROUNDS: usize = 8192;
+
 fn bare(value_type: ValueType) -> ValueType {
 	match value_type {
 		ValueType::Option(inner) => *inner,
@@ -199,8 +201,6 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 	}
 
 	pub fn advance_flow_watermark(&mut self, at: DateTime) -> Result<usize, SdkError> {
-		const MAX_ROUNDS: usize = 8192;
-
 		let flow_watermark = self.txn.flow_watermark().map_or(at, |current| current.max(at));
 		self.txn.set_flow_watermark(flow_watermark);
 		let mut fired = 0usize;

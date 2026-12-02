@@ -34,6 +34,9 @@ use reifydb_store_commit::RangeBatch;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVec, value::row_number::RowNumber};
 use tracing::instrument;
 
+const ROW_BUCKET_SHIFT: u32 = 16;
+const BUCKETS: u64 = 1 << (u64::BITS - ROW_BUCKET_SHIFT);
+
 #[derive(Clone, Copy, Debug)]
 pub struct MultiRangeConfig {
 	pub total_bytes: Option<ByteSize>,
@@ -65,9 +68,6 @@ impl From<MultiRangeConfig> for RangeConfig {
 	}
 }
 pub type ServedChunk = reifydb_store::coverage::cursor::ServedChunk<RangeBatch>;
-
-const ROW_BUCKET_SHIFT: u32 = 16;
-const BUCKETS: u64 = 1 << (u64::BITS - ROW_BUCKET_SHIFT);
 
 #[derive(Clone, Copy, Debug)]
 pub struct MultiDomain;

@@ -12,9 +12,9 @@ use reifydb_core::{common::CommitVersion, metrics::heap::HeapSize};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
 
-pub(crate) type Value = Option<CowVec<u8>>;
-
 const ENTRY_OVERHEAD: usize = size_of::<EncodedKey>() + size_of::<CommitVersion>() + size_of::<Value>();
+
+pub(crate) type Value = Option<CowVec<u8>>;
 
 pub(crate) fn entry_bytes(key: &EncodedKey, value: &Value) -> u64 {
 	entry_bytes_with(key.heap_size(), value)

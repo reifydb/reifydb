@@ -45,6 +45,10 @@ use crate::{
 mod interceptors;
 mod txn;
 
+const NO_OPERATOR_STORE: &str = "flow transaction was built without an operator store";
+const NO_READ_TRANSACTION: &str = "flow transaction was built without a read transaction";
+const UNDECODABLE_KEY: &str = "a key routed to the multi store must decode";
+
 pub struct DeferredTransaction {
 	pub ctx: Arc<TransactionContext>,
 	pub version: CommitVersion,
@@ -126,10 +130,6 @@ impl DeferredTransaction {
 		taken.into_iter().map(|(_, diff)| diff).collect()
 	}
 }
-
-const NO_OPERATOR_STORE: &str = "flow transaction was built without an operator store";
-const NO_READ_TRANSACTION: &str = "flow transaction was built without a read transaction";
-const UNDECODABLE_KEY: &str = "a key routed to the multi store must decode";
 
 pub(crate) fn deferred_storage_get(
 	ctx: &TransactionContext,

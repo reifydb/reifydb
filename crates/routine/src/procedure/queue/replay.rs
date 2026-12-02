@@ -35,9 +35,9 @@ use crate::procedure::{
 	queue::{require_command_transaction, resolve_queue_by_name, utf8_arg},
 };
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::replay"));
-
 const PROCEDURE: &str = "queue::replay";
+
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::replay"));
 
 pub struct QueueReplay;
 

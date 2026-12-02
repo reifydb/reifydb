@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub const DEFAULT_INSERT_BATCH_SIZE: usize = 500;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportOptions {
 	pub selection: ExportSelection,
@@ -39,8 +41,6 @@ pub enum ObjectKind {
 	Dictionary,
 	Enum,
 }
-
-pub const DEFAULT_INSERT_BATCH_SIZE: usize = 500;
 
 impl ExportOptions {
 	pub fn all() -> Self {

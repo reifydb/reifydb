@@ -10,6 +10,8 @@ use crate::{
 	},
 };
 
+const I256_WIDTH: usize = 32;
+
 macro_rules! impl_delta_int128 {
 	($ty:ident, $try_fn:ident, $try_rle_fn:ident, $dec_fn:ident, $dec_rle_fn:ident, $width:expr) => {
 		pub fn $try_fn(slice: &[$ty]) -> Option<Vec<u8>> {
@@ -108,8 +110,6 @@ macro_rules! impl_delta_int128 {
 
 impl_delta_int128!(i128, try_delta_i128, try_delta_rle_i128, decode_delta_i128, decode_delta_rle_i128, 16);
 impl_delta_int128!(u128, try_delta_u128, try_delta_rle_u128, decode_delta_u128, decode_delta_rle_u128, 16);
-
-const I256_WIDTH: usize = 32;
 
 fn deltas_i256(slice: &[i256]) -> Option<Vec<i128>> {
 	slice.windows(2).map(|w| w[1].checked_sub(w[0])?.to_i128()).collect()

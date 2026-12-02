@@ -13,6 +13,26 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor};
 
 use crate::{error::CoreError, operator_with::ApplyWith};
 
+const WINDOW_KIND_NAMES: [&str; 4] = ["tumbling", "sliding", "session", "rolling"];
+const WINDOW_KIND_SETS: [&[&str]; 16] = [
+	&[],
+	&["tumbling"],
+	&["sliding"],
+	&["tumbling", "sliding"],
+	&["session"],
+	&["tumbling", "session"],
+	&["sliding", "session"],
+	&["tumbling", "sliding", "session"],
+	&["rolling"],
+	&["tumbling", "rolling"],
+	&["sliding", "rolling"],
+	&["tumbling", "sliding", "rolling"],
+	&["session", "rolling"],
+	&["tumbling", "session", "rolling"],
+	&["sliding", "session", "rolling"],
+	&["tumbling", "sliding", "session", "rolling"],
+];
+
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash)]
 pub struct CommitVersion(pub u64);
@@ -255,27 +275,6 @@ impl WindowSizeDomain {
 		}
 	}
 }
-
-const WINDOW_KIND_NAMES: [&str; 4] = ["tumbling", "sliding", "session", "rolling"];
-
-const WINDOW_KIND_SETS: [&[&str]; 16] = [
-	&[],
-	&["tumbling"],
-	&["sliding"],
-	&["tumbling", "sliding"],
-	&["session"],
-	&["tumbling", "session"],
-	&["sliding", "session"],
-	&["tumbling", "sliding", "session"],
-	&["rolling"],
-	&["tumbling", "rolling"],
-	&["sliding", "rolling"],
-	&["tumbling", "sliding", "rolling"],
-	&["session", "rolling"],
-	&["tumbling", "session", "rolling"],
-	&["sliding", "session", "rolling"],
-	&["tumbling", "sliding", "session", "rolling"],
-];
 
 impl WindowRequirements {
 	pub fn kinds_bitmask(&self) -> Option<u32> {

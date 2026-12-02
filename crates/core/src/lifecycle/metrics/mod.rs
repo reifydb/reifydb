@@ -10,13 +10,14 @@ use std::{
 };
 
 use crate::lifecycle::class::{Floor, FloorTerm, LifecycleClass};
+
+const STARVATION_WINDOW_NANOS: u64 = 5 * 60 * 1_000_000_000;
+
 #[derive(Debug, Default)]
 pub struct GcMetrics {
 	pub objects_scanned: u64,
 	pub versions_dropped: u64,
 }
-
-const STARVATION_WINDOW_NANOS: u64 = 5 * 60 * 1_000_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StuckOnset {

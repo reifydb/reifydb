@@ -42,6 +42,11 @@ const _: () = assert!(
 	"the wire group id must stay exactly as wide as GroupId, or the group array stride reads across elements"
 );
 
+const BOUND_UNBOUNDED: u8 = 0;
+const BOUND_INCLUDED: u8 = 1;
+const BOUND_EXCLUDED: u8 = 2;
+const ITERATOR_BATCH_CAP: usize = 256;
+
 fn wire_group(group: GroupId) -> ExternCGroupId {
 	ExternCGroupId {
 		bytes: *group.as_bytes(),
@@ -256,10 +261,6 @@ pub(crate) fn get(ctx: &ExternCContext, keys: &[EncodedKey]) -> Result<Vec<(Enco
 	}
 }
 
-const BOUND_UNBOUNDED: u8 = 0;
-const BOUND_INCLUDED: u8 = 1;
-const BOUND_EXCLUDED: u8 = 2;
-
 fn wire_bound(bound: GuestBound<'_>) -> (*const u8, usize, u8) {
 	match bound {
 		GuestBound::Unbounded => (null_mut(), 0, BOUND_UNBOUNDED),
@@ -360,7 +361,6 @@ unsafe fn collect_iterator_results(
 		return Ok(Vec::new());
 	}
 
-	const ITERATOR_BATCH_CAP: usize = 256;
 	let empty = ExternCStateSlice {
 		ptr: ptr::null(),
 		len: 0,

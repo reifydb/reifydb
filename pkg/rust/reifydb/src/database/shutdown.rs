@@ -18,6 +18,9 @@ use crate::database::Database;
 #[cfg(all(feature = "sub_flow", reifydb_dst))]
 use crate::settle::SettleBudget;
 
+#[cfg(all(feature = "sub_flow", not(reifydb_single_threaded)))]
+const PLATEAU_ROUNDS: u32 = 6;
+
 impl Database {
 	pub(crate) fn shutdown_internal(&mut self, drain: bool) -> Result<(), ValueError> {
 		if !self.running {
@@ -110,8 +113,6 @@ impl Database {
 		if self.sub_flow().is_none() {
 			return;
 		}
-
-		const PLATEAU_ROUNDS: u32 = 6;
 
 		let deadline = self.clock.instant() + timeout.to_std();
 		let mut last_producer = u64::MAX;

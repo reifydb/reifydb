@@ -50,6 +50,8 @@ use crate::{
 	timer::Timer,
 };
 
+const FORGET_PASS_BATCH: usize = 256;
+
 pub struct ApplyOperator {
 	schema: Option<SchemaRef>,
 	operator: OperatorId,
@@ -284,8 +286,6 @@ fn input_seal(with: &ApplyWith) -> Result<Option<Duration>, ValueError> {
 pub fn engine_forget(with: &ApplyWith) -> Option<Duration> {
 	with.forget
 }
-
-const FORGET_PASS_BATCH: usize = 256;
 
 fn fire_forget_pass(host: &mut dyn HostContext, fired: DateTime) -> Result<(), ValueError> {
 	let mut retry = !drain(host, &mut StoreForgetter, FORGET_PASS_BATCH)?.queue_is_empty();

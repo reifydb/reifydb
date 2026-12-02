@@ -31,6 +31,15 @@ use tracing::instrument;
 
 use crate::persistent::sqlite::{registry::TableRegistry, schema::ensure_schema};
 
+const OPEN_MESSAGES: OpenMessages = OpenMessages {
+	connect: "operator state database could not be opened",
+	pragmas: "operator state pragmas could not be applied",
+	busy_timeout: "operator state busy timeout could not be set",
+	read_connect: "operator state read connection could not be opened",
+	read_pragmas: "operator state read pragmas could not be applied",
+	read_busy_timeout: "operator state read busy timeout could not be set",
+};
+
 #[derive(Clone)]
 pub struct SqlitePersistent {
 	inner: Arc<StoreInner>,
@@ -46,15 +55,6 @@ pub(crate) struct StoreInner {
 	cache_misses: AtomicU64,
 	state_written: AtomicBool,
 }
-
-const OPEN_MESSAGES: OpenMessages = OpenMessages {
-	connect: "operator state database could not be opened",
-	pragmas: "operator state pragmas could not be applied",
-	busy_timeout: "operator state busy timeout could not be set",
-	read_connect: "operator state read connection could not be opened",
-	read_pragmas: "operator state read pragmas could not be applied",
-	read_busy_timeout: "operator state read busy timeout could not be set",
-};
 
 impl SqlitePersistent {
 	pub fn in_memory() -> (Self, SqliteTempPathGuard) {

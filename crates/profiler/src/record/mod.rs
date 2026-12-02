@@ -10,10 +10,11 @@ use crate::{
 	percentile::{PercentileHistogram, ProfilerPercentiles},
 };
 
-pub type DimIdx = u32;
 pub const DIM_UNSET: DimIdx = 0;
 pub const MAX_DIMENSIONS: usize = 2;
 pub const MAX_EXTRAS: usize = 4;
+
+pub type DimIdx = u32;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

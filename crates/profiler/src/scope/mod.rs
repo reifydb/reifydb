@@ -27,6 +27,8 @@ use crate::{
 	summary::ProfilerSummary,
 };
 
+const DEFAULT_BATCH_THRESHOLD: usize = 256;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScopeId(pub u64);
 
@@ -138,8 +140,6 @@ pub struct ProfilerScope;
 pub struct ScopeHandle {
 	state: Arc<ScopeState>,
 }
-
-const DEFAULT_BATCH_THRESHOLD: usize = 256;
 
 impl ProfilerScope {
 	pub fn start(name: &'static str, clock: Clock) -> ScopeHandle {

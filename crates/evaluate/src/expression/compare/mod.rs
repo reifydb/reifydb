@@ -41,6 +41,8 @@ use reifydb_value::{
 
 use super::logic::bool_column;
 
+const BEYOND_FAMILY: i256 = unscaled::MAX.wrapping_add(i256::ONE);
+
 pub trait CompareOp {
 	const EQUALITY: bool = false;
 
@@ -300,8 +302,6 @@ fn i256_to_f64(value: i256) -> f64 {
 		}
 	}
 }
-
-const BEYOND_FAMILY: i256 = unscaled::MAX.wrapping_add(i256::ONE);
 
 fn upscale_or_beyond(value: i256, by: u8) -> i256 {
 	unscaled::upscale(value, by).unwrap_or(if value.is_negative() {

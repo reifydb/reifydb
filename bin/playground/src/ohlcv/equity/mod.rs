@@ -3,6 +3,9 @@
 
 use std::f64::consts::TAU;
 
+const SESSION_OPEN_S: i64 = 1_735_828_200;
+const DAY_NS: i64 = 86_400_000_000_000;
+
 pub struct EquityConfig {
 	pub days: usize,
 	pub bars_per_day: usize,
@@ -70,9 +73,6 @@ impl Rng {
 }
 
 pub fn generate(cfg: &EquityConfig) -> Bars {
-	const SESSION_OPEN_S: i64 = 1_735_828_200;
-	const DAY_NS: i64 = 86_400_000_000_000;
-
 	let mut rng = Rng(cfg.seed);
 	let mut out = Bars::default();
 	let mut price = cfg.start_price;

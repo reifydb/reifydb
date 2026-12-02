@@ -13,8 +13,9 @@ use reifydb_allocator_jemalloc::{stats, stats_dump};
 pub mod backend {
 	use reifydb_allocator_jemalloc::{ALLOCATOR as JEMALLOC_ALLOCATOR, verify as jemalloc_verify};
 
-	pub type Allocator = reifydb_allocator_jemalloc::Allocator;
 	pub const ALLOCATOR: Allocator = JEMALLOC_ALLOCATOR;
+
+	pub type Allocator = reifydb_allocator_jemalloc::Allocator;
 
 	pub fn verify() {
 		jemalloc_verify();

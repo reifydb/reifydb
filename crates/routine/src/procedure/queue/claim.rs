@@ -56,11 +56,10 @@ use crate::procedure::{
 	queue::{require_command_transaction, resolve_queue_by_name, token::ClaimToken, utf8_arg},
 };
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::claim"));
-
 const PROCEDURE: &str = "queue::claim";
-
 const CONTENTION_RETRIES: usize = 3;
+
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::claim"));
 
 pub struct QueueClaim;
 

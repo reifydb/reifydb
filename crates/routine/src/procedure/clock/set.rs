@@ -14,6 +14,21 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, value_type::ValueType},
 };
 
+const EXPECTED_SET_TYPES: &[ValueType] = &[
+	ValueType::DateTime,
+	ValueType::Duration,
+	ValueType::Int1,
+	ValueType::Int2,
+	ValueType::Int4,
+	ValueType::Int8,
+	ValueType::Int16,
+	ValueType::Uint1,
+	ValueType::Uint2,
+	ValueType::Uint4,
+	ValueType::Uint8,
+	ValueType::Uint16,
+];
+
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("clock::set"));
 
 pub struct ClockSetProcedure;
@@ -107,21 +122,6 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 		}
 	}
 }
-
-const EXPECTED_SET_TYPES: &[ValueType] = &[
-	ValueType::DateTime,
-	ValueType::Duration,
-	ValueType::Int1,
-	ValueType::Int2,
-	ValueType::Int4,
-	ValueType::Int8,
-	ValueType::Int16,
-	ValueType::Uint1,
-	ValueType::Uint2,
-	ValueType::Uint4,
-	ValueType::Uint8,
-	ValueType::Uint16,
-];
 
 pub fn extract_millis(value: &Value) -> Option<u64> {
 	match value {

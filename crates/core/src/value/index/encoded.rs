@@ -15,6 +15,8 @@ use serde::{
 	ser::{Serialize, Serializer},
 };
 
+const _: () = assert!(mem::size_of::<EncodedIndexKey>() == 64);
+
 pub type EncodedIndexKeyIter = Box<dyn EncodedIndexKeyIterator>;
 
 pub trait EncodedIndexKeyIterator: Iterator<Item = EncodedIndexKey> {}
@@ -29,8 +31,6 @@ pub enum EncodedIndexKey {
 	},
 	Heap(Vec<u8>),
 }
-
-const _: () = assert!(mem::size_of::<EncodedIndexKey>() == 64);
 
 impl EncodedIndexKey {
 	const INLINE_CAP: usize = 62;

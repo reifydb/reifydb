@@ -29,6 +29,9 @@ use crate::persistent::sqlite::typed::{
 	template::{Statement, sql},
 };
 
+pub const WRITE_CHUNK: usize = 100;
+pub const READ_CHUNK: usize = 100;
+
 pub fn table_of(name: &str, operator: OperatorId) -> String {
 	format!("operator_{}_{}", name.to_ascii_lowercase(), operator.0)
 }
@@ -141,8 +144,6 @@ impl<K: Keyspace> SqlKey for K {
 	}
 }
 
-pub const WRITE_CHUNK: usize = 100;
-
 #[instrument(name = "store::operator::persistent::sqlite::set_chunked", level = "debug", skip_all, fields(row_count = rows.len()))]
 pub fn set_chunked<K: Keyspace>(txn: &Transaction, operator: OperatorId, rows: &[(K::GroupedKey, Vec<u8>)]) {
 	if rows.is_empty() {
@@ -213,8 +214,6 @@ pub fn remove_chunked<K: Keyspace>(txn: &Transaction, operator: OperatorId, keys
 		.execute(params_from_iter(params))
 		.expect("operator state delete failed");
 }
-
-pub const READ_CHUNK: usize = 100;
 
 pub fn get<K: Keyspace>(
 	conn: &Connection,

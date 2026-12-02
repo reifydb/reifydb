@@ -18,17 +18,6 @@ use reifydb_value::{
 	value::{Value, duration::Duration},
 };
 
-pub(crate) struct StartupConfig {
-	pub pools: PoolConfig,
-	pub multi_point: Option<MultiPointConfig>,
-	pub multi_range: Option<MultiRangeConfig>,
-	pub operator_range: Option<OperatorRangeConfig>,
-	pub multi_wal_autocheckpoint: u32,
-	pub operator_wal_autocheckpoint: u32,
-	pub operator_resident: ResidentLimits,
-	pub operator_flush_interval: Duration,
-}
-
 const STARTUP_KEYS: &[ConfigKey] = &[
 	ConfigKey::ThreadsAsync,
 	ConfigKey::ThreadsCoordination,
@@ -48,6 +37,17 @@ const STARTUP_KEYS: &[ConfigKey] = &[
 	ConfigKey::OperatorResidentFlushEvery,
 	ConfigKey::MultiFlushSliceBytes,
 ];
+
+pub(crate) struct StartupConfig {
+	pub pools: PoolConfig,
+	pub multi_point: Option<MultiPointConfig>,
+	pub multi_range: Option<MultiRangeConfig>,
+	pub operator_range: Option<OperatorRangeConfig>,
+	pub multi_wal_autocheckpoint: u32,
+	pub operator_wal_autocheckpoint: u32,
+	pub operator_resident: ResidentLimits,
+	pub operator_flush_interval: Duration,
+}
 
 pub(crate) fn resolve_startup_configs(
 	ctx: &TransactionContext,

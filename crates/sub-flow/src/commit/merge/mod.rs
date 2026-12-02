@@ -21,6 +21,8 @@ use rustc_hash::FxHashSet;
 
 use crate::commit::slice::accepts;
 
+const READ_CACHE_ENTRIES: usize = 6;
+
 #[derive(Clone)]
 pub struct ReadWindow {
 	chunk: Arc<[Arc<CommitEntry>]>,
@@ -62,8 +64,6 @@ pub struct StreamRead {
 	pub read_to: CommitVersion,
 	pub more: bool,
 }
-
-const READ_CACHE_ENTRIES: usize = 6;
 
 struct CachedRead {
 	items: ReadWindow,

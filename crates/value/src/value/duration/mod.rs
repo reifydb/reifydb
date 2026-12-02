@@ -16,6 +16,14 @@ use crate::{
 mod arithmetic;
 mod convert;
 mod display;
+
+const NANOS_PER_DAY: i64 = 86_400_000_000_000;
+const SECONDS_PER_DAY: i64 = 86_400;
+const DAYS_PER_MONTH: i64 = 30;
+const SECONDS_PER_YEAR: i64 = 31_557_600;
+const US_PER_DAY: u64 = 86_400_000_000;
+const NS_PER_DAY: u64 = 86_400_000_000_000;
+
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 pub struct Duration {
@@ -40,11 +48,6 @@ impl<'de> Deserialize<'de> for Duration {
 		Duration::normalized(raw.months, raw.days, raw.nanos).map_err(DeserializeError::custom)
 	}
 }
-
-const NANOS_PER_DAY: i64 = 86_400_000_000_000;
-const SECONDS_PER_DAY: i64 = 86_400;
-const DAYS_PER_MONTH: i64 = 30;
-const SECONDS_PER_YEAR: i64 = 31_557_600;
 
 impl Default for Duration {
 	fn default() -> Self {
@@ -121,7 +124,6 @@ impl Duration {
 	}
 
 	pub fn from_micros_infallible(microseconds: u64) -> Self {
-		const US_PER_DAY: u64 = 86_400_000_000;
 		let whole_days = microseconds / US_PER_DAY;
 		let remainder_us = microseconds % US_PER_DAY;
 		let days = if whole_days > i32::MAX as u64 {
@@ -137,7 +139,6 @@ impl Duration {
 	}
 
 	pub fn from_nanos_infallible(nanoseconds: u64) -> Self {
-		const NS_PER_DAY: u64 = 86_400_000_000_000;
 		let whole_days = nanoseconds / NS_PER_DAY;
 		let remainder_ns = nanoseconds % NS_PER_DAY;
 		let days = if whole_days > i32::MAX as u64 {

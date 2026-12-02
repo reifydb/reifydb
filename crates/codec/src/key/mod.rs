@@ -25,6 +25,8 @@ use reifydb_value::error::{TypeError, ValueError};
 
 use crate::key::buf::KeyBuf;
 
+pub const CONTAINER_END: u8 = 0xff;
+
 pub trait ByteSink {
 	fn push(&mut self, byte: u8);
 	fn extend_from_slice(&mut self, slice: &[u8]);
@@ -355,8 +357,6 @@ pub fn decode_u128_varint(input: &mut &[u8]) -> Result<u128, ValueError> {
 		Ok(u128::from_be_bytes(bytes))
 	}
 }
-
-pub const CONTAINER_END: u8 = 0xff;
 
 pub fn encode_bytes<B: ByteSink>(bytes: &[u8], output: &mut B) {
 	for &byte in bytes {

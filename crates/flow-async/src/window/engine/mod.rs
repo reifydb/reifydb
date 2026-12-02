@@ -43,6 +43,8 @@ use tracing::debug;
 
 use crate::{operator::state_access::remove, window::span::WindowSpan};
 
+const META_SWEEP_PAGE: usize = 1024;
+
 pub trait SealOrder {
 	fn earliest_seal(&mut self, store: &mut dyn StateStore) -> Result<Option<u64>, ValueError>;
 }
@@ -78,8 +80,6 @@ pub struct WindowResult<G, Coord, Output> {
 	pub kind: EmitKind,
 	pub first_time: Option<DateTime>,
 }
-
-const META_SWEEP_PAGE: usize = 1024;
 
 #[derive(Default)]
 pub(crate) struct MetaSweep {

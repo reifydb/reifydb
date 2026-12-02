@@ -33,9 +33,9 @@ use tracing::info;
 
 use crate::{checks::CheckContext, cli::RunArgs, state::AppState, store::ProbeBackend};
 
-allocator::set_global_allocator!();
-
 const PROBES: [(&str, &str); 2] = [("probe-a", "US East"), ("probe-b", "EU West")];
+
+allocator::set_global_allocator!();
 
 fn region_for_probe(name: &str) -> Option<&'static str> {
 	PROBES.iter().find(|(n, _)| *n == name).map(|(_, region)| *region)

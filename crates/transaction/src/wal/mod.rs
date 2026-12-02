@@ -54,6 +54,8 @@ pub(crate) mod commit_log;
 pub(crate) mod device;
 pub(crate) mod floor;
 
+const FLOW_READER: &str = "flow";
+
 pub type CommitWal = Wal<WalRecord, CommitDevice>;
 
 pub enum CommitDevice {
@@ -424,8 +426,6 @@ struct WalFloorCheckpointer {
 	wal: CommitWal,
 	floor: LogFloor<WalRecord, CommitDevice>,
 }
-
-const FLOW_READER: &str = "flow";
 
 pub fn flow_wal(wal: &CommitWal) -> FlowWal {
 	let log_floor = wal

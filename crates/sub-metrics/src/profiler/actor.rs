@@ -28,6 +28,9 @@ use reifydb_value::{
 use super::{accumulator::ProfilerAccumulator, instruments::ProfilerInstruments, publish::spans_columns};
 use crate::framework::{current::CurrentCache, spec::MetricsDomain};
 
+#[allow(dead_code)]
+const _ASSERT_EXTRAS: usize = MAX_EXTRAS;
+
 #[derive(Clone)]
 pub enum ProfilerMessage {
 	ScopeClosed(Arc<ProfilerSummary>),
@@ -244,6 +247,3 @@ impl Actor for ProfilerCollectorActor {
 pub fn observe_record(instruments: &ProfilerInstruments, record: &MinimalSpanRecord) {
 	instruments.histogram_for(record.category()).observe(record.duration_us as f64);
 }
-
-#[allow(dead_code)]
-const _ASSERT_EXTRAS: usize = MAX_EXTRAS;

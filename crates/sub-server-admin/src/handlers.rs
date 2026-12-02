@@ -15,6 +15,23 @@ use serde_json::json;
 
 use crate::{assets, state::AdminState};
 
+const FALLBACK_HTML: &str = r#"<!DOCTYPE html>
+<html>
+<head>
+    <title>ReifyDB Admin</title>
+    <style>
+        body { font-family: system-ui; max-width: 800px; margin: 50px auto; padding: 20px; }
+        .error { background: #fee; padding: 20px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>ReifyDB Admin Console</h1>
+    <div class="error">
+        <p>React app not found. Please build the webapp first.</p>
+    </div>
+</body>
+</html>"#;
+
 #[derive(Debug, Deserialize)]
 pub struct LoginRequest {
 	pub token: String,
@@ -159,23 +176,6 @@ pub async fn handle_execute(State(state): State<AdminState>, Json(request): Json
 		),
 	}
 }
-
-const FALLBACK_HTML: &str = r#"<!DOCTYPE html>
-<html>
-<head>
-    <title>ReifyDB Admin</title>
-    <style>
-        body { font-family: system-ui; max-width: 800px; margin: 50px auto; padding: 20px; }
-        .error { background: #fee; padding: 20px; border-radius: 5px; }
-    </style>
-</head>
-<body>
-    <h1>ReifyDB Admin Console</h1>
-    <div class="error">
-        <p>React app not found. Please build the webapp first.</p>
-    </div>
-</body>
-</html>"#;
 
 pub async fn serve_index() -> impl IntoResponse {
 	if let Some(file) = assets::get_embedded_file("index.html") {

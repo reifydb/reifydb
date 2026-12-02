@@ -18,6 +18,8 @@ use reifydb_value::value::{
 
 use crate::function::support::column::array_column;
 
+const NANOS_PER_DAY: i64 = 86_400_000_000_000;
+
 pub struct TimeAdd {
 	info: RoutineInfo,
 }
@@ -35,8 +37,6 @@ impl TimeAdd {
 		}
 	}
 }
-
-const NANOS_PER_DAY: i64 = 86_400_000_000_000;
 
 impl<'a> Routine<FunctionContext<'a>> for TimeAdd {
 	fn info(&self) -> &RoutineInfo {

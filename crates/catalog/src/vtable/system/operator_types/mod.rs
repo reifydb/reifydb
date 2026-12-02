@@ -15,26 +15,6 @@ use crate::{
 	vtable::{BaseVTable, Batch, VTableContext},
 };
 
-pub struct SystemOperatorTypes {
-	pub(crate) vtable: Arc<VTable>,
-	exhausted: bool,
-}
-
-impl Default for SystemOperatorTypes {
-	fn default() -> Self {
-		Self::new()
-	}
-}
-
-impl SystemOperatorTypes {
-	pub fn new() -> Self {
-		Self {
-			vtable: SystemCatalog::get_system_operator_types_table().clone(),
-			exhausted: false,
-		}
-	}
-}
-
 const OPERATOR_TYPE_NAMES: [&str; 23] = [
 	"source_inline_data",
 	"source_table",
@@ -60,6 +40,26 @@ const OPERATOR_TYPE_NAMES: [&str; 23] = [
 	"sink_series_view",
 	"lookup",
 ];
+
+pub struct SystemOperatorTypes {
+	pub(crate) vtable: Arc<VTable>,
+	exhausted: bool,
+}
+
+impl Default for SystemOperatorTypes {
+	fn default() -> Self {
+		Self::new()
+	}
+}
+
+impl SystemOperatorTypes {
+	pub fn new() -> Self {
+		Self {
+			vtable: SystemCatalog::get_system_operator_types_table().clone(),
+			exhausted: false,
+		}
+	}
+}
 
 impl BaseVTable for SystemOperatorTypes {
 	fn initialize(&mut self, _txn: &mut Transaction<'_>, _ctx: VTableContext) -> Result<(), ValueError> {

@@ -16,6 +16,8 @@ use crate::{
 mod materialize;
 mod serve;
 
+const EMPTY_RUN_LIMIT: usize = 16;
+
 enum PartitionAction {
 	Claim(usize, usize),
 	Materialize,
@@ -42,8 +44,6 @@ impl<D: RangeDomain> RangeScan<D> {
 		self.advanced
 	}
 }
-
-const EMPTY_RUN_LIMIT: usize = 16;
 
 impl<D: RangeDomain> RangeTier<D> {
 	pub fn plan_scan(&self, dimension: D::Dimension, range: &KeyRange<D::Key>) -> Option<RangeScan<D>> {

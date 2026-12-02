@@ -8,6 +8,11 @@ use crate::{
 	solana::{Bars, Pool, log_uniform, poisson, student_t3},
 };
 
+pub const DAY_SECONDS: u64 = 86_400;
+const MAX_PRICE: f64 = 1e17;
+const JUMP_PER_SECOND: f64 = 1.0 / 3_000_000.0;
+const GAP_VOLATILITY: f64 = 0.3;
+
 pub struct SecondConfig {
 	pub frequent: u32,
 	pub infrequent: u32,
@@ -38,8 +43,6 @@ impl Default for SecondConfig {
 	}
 }
 
-pub const DAY_SECONDS: u64 = 86_400;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
 	Frequent,
@@ -52,10 +55,6 @@ pub struct Sample {
 	pub rank: u32,
 	pub weight: f64,
 }
-
-const MAX_PRICE: f64 = 1e17;
-const JUMP_PER_SECOND: f64 = 1.0 / 3_000_000.0;
-const GAP_VOLATILITY: f64 = 0.3;
 
 pub fn activity(cfg: &SecondConfig, rank: u32) -> f64 {
 	(rank as f64).powf(-cfg.skew)

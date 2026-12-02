@@ -40,6 +40,8 @@ mod tx;
 const TABLE_NAME: &str = "entries";
 const META_TABLE_NAME: &str = "single_meta";
 
+const BUSY_TIMEOUT: Duration = Duration::from_milliseconds_const(200);
+
 struct ReadPool {
 	conns: Vec<Mutex<Option<Connection>>>,
 	next: AtomicUsize,
@@ -63,8 +65,6 @@ impl ReadPool {
 		}
 	}
 }
-
-const BUSY_TIMEOUT: Duration = Duration::from_milliseconds_const(200);
 
 #[derive(Clone)]
 pub struct SqlitePersistentStorage {

@@ -53,6 +53,12 @@ use crate::{
 mod engine_rows;
 mod store_rows;
 
+const SMAPS_INTERVAL: Duration = if default::TESTING {
+	default::metrics::SMAPS_INTERVAL_TESTING
+} else {
+	default::metrics::SMAPS_INTERVAL
+};
+
 pub enum SamplerMessage {
 	Tick {
 		ack: Option<Reply<()>>,
@@ -82,12 +88,6 @@ pub struct SamplerState {
 	last_snapshot: Option<DateTime>,
 	last_smaps: Option<DateTime>,
 }
-
-const SMAPS_INTERVAL: Duration = if default::TESTING {
-	default::metrics::SMAPS_INTERVAL_TESTING
-} else {
-	default::metrics::SMAPS_INTERVAL
-};
 
 fn smaps_due(last: Option<DateTime>, now: DateTime) -> bool {
 	match last {

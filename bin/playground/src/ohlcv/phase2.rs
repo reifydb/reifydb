@@ -40,6 +40,8 @@ use crate::{
 	transform::{Derived, inverse},
 };
 
+const INSERT_CHUNK: usize = 50_000;
+
 pub struct Run {
 	pub name: &'static str,
 	pub series: &'static str,
@@ -53,8 +55,6 @@ pub struct Run {
 	pub encoded: bool,
 	pub merge_buckets: u64,
 }
-
-const INSERT_CHUNK: usize = 50_000;
 
 fn err(e: ValueError) -> String {
 	e.to_string()

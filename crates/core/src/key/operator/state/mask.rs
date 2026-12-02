@@ -8,9 +8,6 @@ use crate::{
 		state::{KeyspaceId, OperatorStateKey},
 	},
 };
-pub fn is_framed_inner(inner: &[u8]) -> bool {
-	inner.is_empty() || OperatorStateKey::decode_inner(inner).is_some_and(|(_, keyspace, _)| keyspace.is_known())
-}
 
 const WINDOWED_KEYSPACES: [KeyspaceId; 14] = [
 	KeyspaceId::GUEST_ACCUMULATOR,
@@ -28,8 +25,11 @@ const WINDOWED_KEYSPACES: [KeyspaceId; 14] = [
 	KeyspaceId::SESSION_MEMBER,
 	KeyspaceId::ROW_INDEX,
 ];
-
 const LOWEST_META: u8 = KeyspaceId::GUEST_ROW_MAPPING.0;
+
+pub fn is_framed_inner(inner: &[u8]) -> bool {
+	inner.is_empty() || OperatorStateKey::decode_inner(inner).is_some_and(|(_, keyspace, _)| keyspace.is_known())
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct KeyspaceMask(u64);

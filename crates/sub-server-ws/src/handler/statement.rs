@@ -25,6 +25,8 @@ use crate::{
 	response::{Response, ResponseMeta},
 };
 
+const MAX_PARKED_CLAIMS: usize = 16;
+
 #[inline]
 pub(crate) async fn handle_admin(
 	request_id: &str,
@@ -197,8 +199,6 @@ fn encode_dispatch_result(
 		Err(e) => Some(WsResponse::Text(error_to_response(request_id, e))),
 	}
 }
-
-const MAX_PARKED_CLAIMS: usize = 16;
 
 pub(crate) fn handle_queue_claim(
 	request_id: &str,

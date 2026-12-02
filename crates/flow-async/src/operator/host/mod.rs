@@ -50,6 +50,8 @@ use crate::{
 mod context;
 mod store;
 
+const NANOS_PER_SECOND: i64 = 1_000_000_000;
+
 pub trait HostContext: WindowStore + Resolve {
 	fn version(&self) -> CommitVersion;
 
@@ -243,8 +245,6 @@ fn managed_group(key: &GroupStateKey) -> Option<GroupId> {
 	}
 	key.group().filter(|group| !group.is_root())
 }
-
-const NANOS_PER_SECOND: i64 = 1_000_000_000;
 
 fn forget_pass_due(batch_time: DateTime, forget: Duration) -> DateTime {
 	let free = batch_time.saturating_add(forget).saturating_add(SEAL_GATE_STEP);

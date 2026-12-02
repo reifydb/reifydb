@@ -27,13 +27,12 @@ use crate::procedure::{
 	queue::{require_command_transaction, resolve_queue_by_id, token::ClaimToken, utf8_arg},
 };
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::ack"));
-
 const PROCEDURE: &str = "queue::ack";
-
 pub(crate) const STATUS_OK: &str = "ok";
 pub(crate) const STATUS_REPEAT: &str = "repeat";
 pub(crate) const STATUS_STALE: &str = "stale";
+
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("queue::ack"));
 
 pub struct QueueAck;
 

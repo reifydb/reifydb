@@ -29,6 +29,8 @@ use crate::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 
+const FREE_INLINE_ENTRIES: usize = 1024;
+
 pub enum CommitPull {
 	Hit {
 		entries: Vec<Arc<CommitEntry>>,
@@ -38,8 +40,6 @@ pub enum CommitPull {
 
 	Behind,
 }
-
-const FREE_INLINE_ENTRIES: usize = 1024;
 
 struct FreedEntries(BTreeMap<CommitVersion, (u64, Arc<CommitEntry>)>);
 

@@ -63,6 +63,15 @@ const UPSERT_CHUNK: usize = 100;
 
 const GET_BUCKETS: [usize; 5] = [1, 8, 64, 512, GET_CHUNK];
 
+const OPEN_MESSAGES: OpenMessages = OpenMessages {
+	connect: "Failed to connect to persistent database",
+	pragmas: "Failed to configure persistent SQLite pragmas",
+	busy_timeout: "Failed to set persistent busy timeout",
+	read_connect: "Failed to open persistent read connection",
+	read_pragmas: "Failed to configure persistent read connection",
+	read_busy_timeout: "Failed to set persistent read busy timeout",
+};
+
 fn bucket_key_count(len: usize) -> usize {
 	for &bucket in GET_BUCKETS.iter() {
 		if len <= bucket {
@@ -151,15 +160,6 @@ impl TableSql {
 		}
 	}
 }
-
-const OPEN_MESSAGES: OpenMessages = OpenMessages {
-	connect: "Failed to connect to persistent database",
-	pragmas: "Failed to configure persistent SQLite pragmas",
-	busy_timeout: "Failed to set persistent busy timeout",
-	read_connect: "Failed to open persistent read connection",
-	read_pragmas: "Failed to configure persistent read connection",
-	read_busy_timeout: "Failed to set persistent read busy timeout",
-};
 
 impl SqlitePersistentStorage {
 	#[instrument(name = "store::multi::persistent::sqlite::new", level = "debug", skip(config), fields(

@@ -43,9 +43,9 @@ mod ringbuffer;
 mod rows;
 mod series;
 
-type CursorKey = (StorageId, EncodedKey);
-
 const EVICT_CONSECUTIVE_FAILURE_LIMIT: u32 = 5;
+
+type CursorKey = (StorageId, EncodedKey);
 
 #[derive(Default)]
 pub struct EvictorState {

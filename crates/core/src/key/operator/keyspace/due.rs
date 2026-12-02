@@ -18,6 +18,8 @@ use crate::{
 	metrics::heap::HeapSize,
 };
 
+pub const FORGOTTEN_AT_FLUSH: &[u8] = &[1];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, KeyLayout, HeapSize)]
 pub struct RollingAgeOutKey {
 	pub threshold: Desc<u64>,
@@ -109,8 +111,6 @@ impl Keyspace for TumblingSeal {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ForgetPassQueue;
-
-pub const FORGOTTEN_AT_FLUSH: &[u8] = &[1];
 
 impl Keyspace for ForgetPassQueue {
 	const ID: KeyspaceId = KeyspaceId::FORGET_PASS_QUEUE;

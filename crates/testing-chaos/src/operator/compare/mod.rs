@@ -10,6 +10,10 @@ use reifydb_value::value::Value;
 
 use crate::operator::view::{MaterializedRow, MaterializedView, OutputKey};
 
+const COL_NAME_CAP: usize = 24;
+const VALUE_CAP: usize = 30;
+const TOL_CAP: usize = 12;
+
 #[derive(Debug, Clone, Default)]
 pub struct Tolerances(pub HashMap<String, f64>);
 
@@ -125,10 +129,6 @@ impl ComparisonResult {
 		out
 	}
 }
-
-const COL_NAME_CAP: usize = 24;
-const VALUE_CAP: usize = 30;
-const TOL_CAP: usize = 12;
 
 fn render_divergence_table(diffs: &[ColumnDiff]) -> String {
 	let headers: [&str; 5] = ["column", "oracle", "operator", "tol", "diff"];

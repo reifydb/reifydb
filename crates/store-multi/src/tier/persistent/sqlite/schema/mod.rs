@@ -29,6 +29,9 @@ use crate::tier::{
 	range::NarrowLayout,
 };
 
+const SERIES_SUFFIX_WIDTHS: [usize; 3] = [2, 8, 8];
+const PARTITIONED_SERIES_SUFFIX_WIDTHS: [usize; 5] = [8, 8, 2, 8, 8];
+
 pub(crate) fn row_ident_of(key: &[u8]) -> Option<StorageRowKey> {
 	RowKey::decode(&EncodedKey::new(key)).map(StorageRowKey::from)
 }
@@ -228,10 +231,6 @@ pub(crate) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -
 		upper,
 	}
 }
-
-const SERIES_SUFFIX_WIDTHS: [usize; 3] = [2, 8, 8];
-
-const PARTITIONED_SERIES_SUFFIX_WIDTHS: [usize; 5] = [8, 8, 2, 8, 8];
 
 pub(crate) fn series_ident_of(key: &[u8]) -> Option<StorageSeriesKey> {
 	SeriesRowKey::decode(&EncodedKey::new(key)).map(StorageSeriesKey::from)

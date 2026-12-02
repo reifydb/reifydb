@@ -11,6 +11,8 @@ use tracing::instrument;
 
 use crate::tier::{RangeBatch, RangeCursor, RawEntry, TierBackend, TierStorage};
 
+const ENTRY_OVERHEAD: usize = size_of::<EncodedKey>() + size_of::<Option<CowVec<u8>>>();
+
 type MemoryStore = Arc<RwLock<BTreeMap<EncodedKey, Option<CowVec<u8>>>>>;
 
 #[derive(Clone)]
@@ -39,7 +41,6 @@ impl MemoryRowStorage {
 	}
 
 	pub fn memory_usage(&self) -> (usize, usize) {
-		const ENTRY_OVERHEAD: usize = size_of::<EncodedKey>() + size_of::<Option<CowVec<u8>>>();
 		let map = self.inner.data.read();
 		let payload: usize = map
 			.iter()

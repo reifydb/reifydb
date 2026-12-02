@@ -27,6 +27,11 @@ use crate::{
 	},
 	state::typed::{SuffixBytes, typed_key},
 };
+
+pub const NODE_PREFIX_LEN: usize = 9;
+pub const KEYSPACE_INNER_PREFIX_LEN: usize = GroupId::WIDTH + size_of::<u8>();
+pub const NODE_GROUP_PREFIX_LEN: usize = NODE_PREFIX_LEN + GroupId::WIDTH;
+
 fn keyspace_inner_prefix(group: GroupId, keyspace: KeyspaceId) -> Vec<u8> {
 	let mut prefix = group_inner_prefix(group);
 	prefix.push(encode_u8(keyspace.0));
@@ -130,12 +135,6 @@ pub fn group_identity_inner_range(group: GroupId) -> EncodedKeyRange {
 	end.push(encode_u8(KeyspaceId::HIGHEST_DATA));
 	EncodedKeyRange::new(Bound::Included(EncodedKey::new(prefix)), Bound::Excluded(EncodedKey::new(end)))
 }
-
-pub const NODE_PREFIX_LEN: usize = 9;
-
-pub const KEYSPACE_INNER_PREFIX_LEN: usize = GroupId::WIDTH + size_of::<u8>();
-
-pub const NODE_GROUP_PREFIX_LEN: usize = NODE_PREFIX_LEN + GroupId::WIDTH;
 
 pub fn extend_node_prefix(serializer: &mut KeySerializer, operator: OperatorId) {
 	serializer.extend_u8(KeyTag::OperatorState as u8).extend_u64(operator.0);

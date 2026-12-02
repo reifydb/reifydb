@@ -34,6 +34,30 @@ use crate::{
 	},
 };
 
+const RUNTIME_DOMAINS: [(NamespaceId, &str, &str, SeriesId, &[ColumnId]); 3] = [
+	(
+		NamespaceId::SYSTEM_METRIC_RUNTIME_MEMORY,
+		"system::metric::runtime::memory",
+		"memory",
+		SeriesId::RUNTIME_MEMORY_SNAPSHOTS,
+		&ColumnId::RUNTIME_MEMORY_SNAPSHOTS_COLUMNS,
+	),
+	(
+		NamespaceId::SYSTEM_METRIC_RUNTIME_MVCC,
+		"system::metric::runtime::mvcc",
+		"mvcc",
+		SeriesId::RUNTIME_MVCC_SNAPSHOTS,
+		&ColumnId::RUNTIME_MVCC_SNAPSHOTS_COLUMNS,
+	),
+	(
+		NamespaceId::SYSTEM_METRIC_RUNTIME_OPERATOR,
+		"system::metric::runtime::operator",
+		"operator",
+		SeriesId::RUNTIME_OPERATORS_SNAPSHOTS,
+		&ColumnId::RUNTIME_OPERATORS_SNAPSHOTS_COLUMNS,
+	),
+];
+
 pub fn bootstrap_runtime(
 	multi: &MultiTransaction,
 	single: &SingleTransaction,
@@ -96,30 +120,6 @@ pub fn bootstrap_runtime(
 	admin.commit()?;
 	Ok(())
 }
-
-const RUNTIME_DOMAINS: [(NamespaceId, &str, &str, SeriesId, &[ColumnId]); 3] = [
-	(
-		NamespaceId::SYSTEM_METRIC_RUNTIME_MEMORY,
-		"system::metric::runtime::memory",
-		"memory",
-		SeriesId::RUNTIME_MEMORY_SNAPSHOTS,
-		&ColumnId::RUNTIME_MEMORY_SNAPSHOTS_COLUMNS,
-	),
-	(
-		NamespaceId::SYSTEM_METRIC_RUNTIME_MVCC,
-		"system::metric::runtime::mvcc",
-		"mvcc",
-		SeriesId::RUNTIME_MVCC_SNAPSHOTS,
-		&ColumnId::RUNTIME_MVCC_SNAPSHOTS_COLUMNS,
-	),
-	(
-		NamespaceId::SYSTEM_METRIC_RUNTIME_OPERATOR,
-		"system::metric::runtime::operator",
-		"operator",
-		SeriesId::RUNTIME_OPERATORS_SNAPSHOTS,
-		&ColumnId::RUNTIME_OPERATORS_SNAPSHOTS_COLUMNS,
-	),
-];
 
 fn runtime_col(name: &str, ty: ValueType) -> SeriesColumnToCreate {
 	SeriesColumnToCreate {

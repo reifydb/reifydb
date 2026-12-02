@@ -8,6 +8,8 @@ use std::{
 	path::Path,
 };
 
+const RAW_BYTES_PER_ROW: f64 = 48.0;
+
 pub struct ColumnSize {
 	pub name: String,
 	pub bytes: u64,
@@ -74,8 +76,6 @@ pub struct Row {
 	pub verified: String,
 	pub per_column: Vec<ColumnSize>,
 }
-
-const RAW_BYTES_PER_ROW: f64 = 48.0;
 
 impl Row {
 	fn per_row(&self, bytes: u64) -> f64 {

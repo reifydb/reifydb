@@ -40,10 +40,10 @@ use crate::{
 
 mod range;
 
-pub type DirtyMap = HashMap<EncodedKey, Option<CowVec<u8>>>;
-
 const MIN_SCAN_PAGE: u64 = 64;
 const MAX_SCAN_PAGE: u64 = 4096;
+
+pub type DirtyMap = HashMap<EncodedKey, Option<CowVec<u8>>>;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Direction {

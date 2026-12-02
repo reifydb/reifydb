@@ -9,6 +9,15 @@ use reifydb_value::value::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as DeError, ser::Error as SerError};
 use serde_json::{Map, Value as JsonValue};
 
+const ID: &str = "id";
+const UNDERLYING: &str = "underlying";
+const NAME: &str = "name";
+const TYPE: &str = "type";
+const ACCURACY: &str = "accuracy";
+const PRECISION: &str = "precision";
+const SCALE: &str = "scale";
+const ENUM: &str = "enum";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct WireValueType(pub ValueType);
 
@@ -28,15 +37,6 @@ impl From<WireValueType> for ValueType {
 		wire.0
 	}
 }
-
-const ID: &str = "id";
-const UNDERLYING: &str = "underlying";
-const NAME: &str = "name";
-const TYPE: &str = "type";
-const ACCURACY: &str = "accuracy";
-const PRECISION: &str = "precision";
-const SCALE: &str = "scale";
-const ENUM: &str = "enum";
 
 fn scalar_id(ty: &ValueType) -> Option<&'static str> {
 	Some(match ty {

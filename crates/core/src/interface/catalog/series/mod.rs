@@ -28,6 +28,8 @@ use crate::{
 	value::column::{builder::ColumnBuilder, factory},
 };
 
+const SERIES_PARTITION_METADATA_WIDTH: usize = 56;
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[derive(Default)]
@@ -282,8 +284,6 @@ impl Default for SeriesPartitionMetadata {
 		Self::new()
 	}
 }
-
-const SERIES_PARTITION_METADATA_WIDTH: usize = 56;
 
 pub fn encode_series_partition_metadata(metadata: &SeriesPartitionMetadata) -> EncodedPodRow {
 	let mut bytes = Vec::with_capacity(SERIES_PARTITION_METADATA_WIDTH);

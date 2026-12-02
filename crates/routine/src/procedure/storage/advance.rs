@@ -22,9 +22,9 @@ use reifydb_value::{
 };
 use tracing::warn;
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("storage::advance"));
-
 const NAME: &str = "storage::advance";
+
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("storage::advance"));
 
 pub struct StorageAdvanceProcedure;
 

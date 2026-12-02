@@ -34,9 +34,9 @@ use crate::{
 	progress::tracker::{CommitOutput, FlowPositionTracker},
 };
 
-pub type CommitterHandle = ActorHandle<CommitterMessage>;
-
 const COMMITTER_BATCH_SIZE: usize = 1024;
+
+pub type CommitterHandle = ActorHandle<CommitterMessage>;
 
 pub(crate) type SliceCommitReply = Box<dyn FnOnce(Result<CommitVersion, ValueError>) + Send>;
 pub(crate) type TickCommitReply = Box<dyn FnOnce(Result<CommitVersion, ValueError>) + Send>;

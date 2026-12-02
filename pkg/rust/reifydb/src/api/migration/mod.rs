@@ -9,6 +9,8 @@ use std::{
 use reifydb_core::internal_error;
 use reifydb_value::error::ValueError;
 
+const RQL_EXTENSION: &str = ".rql";
+
 #[derive(Debug, Clone)]
 pub struct Migration {
 	pub name: String,
@@ -119,8 +121,6 @@ impl From<String> for MigrationSource {
 		Self::Directory(PathBuf::from(path))
 	}
 }
-
-const RQL_EXTENSION: &str = ".rql";
 
 fn load_directory(path: &Path) -> Result<Vec<MigrationStatement>, ValueError> {
 	let entries = fs::read_dir(path)

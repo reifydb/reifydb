@@ -21,6 +21,10 @@ use rustc_hash::FxHasher;
 
 use crate::tier::range::RowBytes;
 
+const APPROXIMATED_INDEX_OVERHEAD: usize = 6;
+const EVICTION_SAMPLE: usize = 8;
+const BUCKET_SEED: u64 = 0xD6E8_FEB8_6659_FD93;
+
 pub trait PointDomain: Copy + Debug + 'static {
 	type Dimension: Copy + Eq + Hash + Send + Sync + 'static;
 	type Key: Key;
@@ -70,19 +74,13 @@ struct Entry<D: PointDomain> {
 	tick: u64,
 }
 
-const APPROXIMATED_INDEX_OVERHEAD: usize = 6;
-
 const fn entry_overhead<D: PointDomain>() -> usize {
 	size_of::<Entry<D>>() + APPROXIMATED_INDEX_OVERHEAD
 }
 
-const EVICTION_SAMPLE: usize = 8;
-
 fn entry_footprint<D: PointDomain>(key: &PointKey<D::Dimension, D::Key>, row: &D::Row) -> usize {
 	entry_overhead::<D>() + key.key.heap_size() + row.row_bytes()
 }
-
-const BUCKET_SEED: u64 = 0xD6E8_FEB8_6659_FD93;
 
 fn bucket_hash<D: Hash, K: Hash>(dimension: &D, key: &K) -> u64 {
 	let mut hasher = FxHasher::default();

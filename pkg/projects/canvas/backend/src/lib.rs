@@ -36,6 +36,34 @@ pub const MAX_SPRITE: usize = 128;
 
 const DEFLATE_LEVEL: u8 = 3;
 
+pub const PALETTE: [u32; COLORS as usize] = [
+	0xffffff, 0x6d001a, 0xbe0039, 0xff4500, 0xffa800, 0xffd635, 0xfff8b8, 0x00a368, 0x00cc78, 0x7eed56, 0x00756f,
+	0x009eaa, 0x00ccc0, 0x2450a4, 0x3690ea, 0x51e9f4, 0x493ac1, 0x6a5cff, 0x94b3ff, 0x811e9f, 0xb44ac0, 0xe4abff,
+	0xde107f, 0xff3881, 0xff99aa, 0x6d482f, 0x9c6926, 0xffb470, 0x000000, 0x515252, 0x898d90, 0xd4d7d9, 0xffdba1,
+	0xeec5a6, 0xd99a6c, 0xb3774e, 0x8c4f2e, 0x5a3220, 0x152c5e, 0x004d2c, 0x4a0f1d, 0x003c41, 0x30175a, 0x3e230a,
+	0x454a16, 0x4a1441, 0x7a7f2a, 0x8fae8b, 0x688cb1, 0xc25b36, 0xc9a227, 0x4f6276, 0x9c6b8a, 0xc8b98a, 0xbff0cf,
+	0xb1e7ff, 0xdfd0ff, 0xffd0da, 0xffe9d6, 0xc8fefd, 0x141516, 0xb0b3b5, 0x6d7072, 0x272b2f,
+];
+const CRC_TABLE: [u32; 256] = {
+	let mut table = [0u32; 256];
+	let mut n = 0;
+	while n < 256 {
+		let mut c = n as u32;
+		let mut k = 0;
+		while k < 8 {
+			c = if c & 1 == 1 {
+				0xedb8_8320 ^ (c >> 1)
+			} else {
+				c >> 1
+			};
+			k += 1;
+		}
+		table[n] = c;
+		n += 1;
+	}
+	table
+};
+
 pub fn encode_tile(pixels: &[u8]) -> Vec<u8> {
 	compress_to_vec(pixels, DEFLATE_LEVEL)
 }
@@ -77,15 +105,6 @@ pub fn routines(routines: RoutinesConfigurator) -> RoutinesConfigurator {
 		info: RoutineInfo::new("canvas::png"),
 	}))
 }
-
-pub const PALETTE: [u32; COLORS as usize] = [
-	0xffffff, 0x6d001a, 0xbe0039, 0xff4500, 0xffa800, 0xffd635, 0xfff8b8, 0x00a368, 0x00cc78, 0x7eed56, 0x00756f,
-	0x009eaa, 0x00ccc0, 0x2450a4, 0x3690ea, 0x51e9f4, 0x493ac1, 0x6a5cff, 0x94b3ff, 0x811e9f, 0xb44ac0, 0xe4abff,
-	0xde107f, 0xff3881, 0xff99aa, 0x6d482f, 0x9c6926, 0xffb470, 0x000000, 0x515252, 0x898d90, 0xd4d7d9, 0xffdba1,
-	0xeec5a6, 0xd99a6c, 0xb3774e, 0x8c4f2e, 0x5a3220, 0x152c5e, 0x004d2c, 0x4a0f1d, 0x003c41, 0x30175a, 0x3e230a,
-	0x454a16, 0x4a1441, 0x7a7f2a, 0x8fae8b, 0x688cb1, 0xc25b36, 0xc9a227, 0x4f6276, 0x9c6b8a, 0xc8b98a, 0xbff0cf,
-	0xb1e7ff, 0xdfd0ff, 0xffd0da, 0xffe9d6, 0xc8fefd, 0x141516, 0xb0b3b5, 0x6d7072, 0x272b2f,
-];
 
 pub fn pack_tile(key: u16, blob: &[u8]) -> Vec<u8> {
 	let mut packed = Vec::with_capacity(2 + blob.len());
@@ -159,26 +178,6 @@ fn png_chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
 	let crc = crc32(&png[start..]);
 	png.extend_from_slice(&crc.to_be_bytes());
 }
-
-const CRC_TABLE: [u32; 256] = {
-	let mut table = [0u32; 256];
-	let mut n = 0;
-	while n < 256 {
-		let mut c = n as u32;
-		let mut k = 0;
-		while k < 8 {
-			c = if c & 1 == 1 {
-				0xedb8_8320 ^ (c >> 1)
-			} else {
-				c >> 1
-			};
-			k += 1;
-		}
-		table[n] = c;
-		n += 1;
-	}
-	table
-};
 
 fn crc32(bytes: &[u8]) -> u32 {
 	let mut c = 0xffff_ffffu32;

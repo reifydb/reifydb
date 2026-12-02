@@ -26,6 +26,17 @@ use crate::Database;
 /// How many poll-and-drain passes [`Database::settle_subscriptions_within`] may spend before it
 /// gives up. A budget rather than a wall-clock deadline: under dst the only clock that moves is the
 /// mock one the loop itself advances, so a time-based bound could never expire.
+
+#[cfg(reifydb_dst)]
+const DEFAULT_PASSES: u32 = 64;
+/// The mock clock is advanced by at least this much per pass even if `FLOW_TICK` is configured
+/// smaller, so a pathological config cannot turn every pass into a no-op.
+#[cfg(reifydb_dst)]
+const MIN_STEP: Duration = Duration::from_milliseconds_const(1);
+/// Wall clock, not the database clock: a seeded build's stopped clock never expires a deadline.
+#[cfg(not(reifydb_dst))]
+const DEFAULT_WAIT: Duration = Duration::from_milliseconds_const(10_000);
+
 #[cfg(reifydb_dst)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettleBudget {
@@ -34,14 +45,6 @@ pub enum SettleBudget {
 	/// An explicit cap, mostly to prove in a test that the bound reports rather than hangs.
 	Passes(u32),
 }
-
-#[cfg(reifydb_dst)]
-const DEFAULT_PASSES: u32 = 64;
-
-/// The mock clock is advanced by at least this much per pass even if `FLOW_TICK` is configured
-/// smaller, so a pathological config cannot turn every pass into a no-op.
-#[cfg(reifydb_dst)]
-const MIN_STEP: Duration = Duration::from_milliseconds_const(1);
 
 #[cfg(reifydb_dst)]
 impl SettleBudget {
@@ -261,10 +264,6 @@ pub struct CaughtUp {
 	/// Always zero on a threaded build, which waits rather than steps.
 	pub passes: u32,
 }
-
-/// Wall clock, not the database clock: a seeded build's stopped clock never expires a deadline.
-#[cfg(not(reifydb_dst))]
-const DEFAULT_WAIT: Duration = Duration::from_milliseconds_const(10_000);
 
 impl Database {
 	/// Waits until every change produced by a write that committed before this call has been

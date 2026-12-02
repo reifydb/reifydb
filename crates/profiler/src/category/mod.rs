@@ -5,6 +5,32 @@ use reifydb_core::profiler::ProfilerCategoryId;
 use serde::{Deserialize, Serialize};
 use tracing::{Level, level_filters::LevelFilter};
 
+pub const CATEGORY_COUNT: usize = 22;
+pub const ALL_CATEGORIES: [ProfilerCategory; CATEGORY_COUNT] = [
+	ProfilerCategory::Query,
+	ProfilerCategory::Txn,
+	ProfilerCategory::Storage,
+	ProfilerCategory::Plan,
+	ProfilerCategory::Flow,
+	ProfilerCategory::Subscription,
+	ProfilerCategory::Server,
+	ProfilerCategory::Wire,
+	ProfilerCategory::Auth,
+	ProfilerCategory::Catalog,
+	ProfilerCategory::Engine,
+	ProfilerCategory::Mutate,
+	ProfilerCategory::Transport,
+	ProfilerCategory::Task,
+	ProfilerCategory::Policy,
+	ProfilerCategory::ExternC,
+	ProfilerCategory::Cache,
+	ProfilerCategory::RowShape,
+	ProfilerCategory::Api,
+	ProfilerCategory::Actor,
+	ProfilerCategory::Lifecycle,
+	ProfilerCategory::Queue,
+];
+
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ProfilerCategory {
@@ -31,33 +57,6 @@ pub enum ProfilerCategory {
 	Lifecycle = 20,
 	Queue = 21,
 }
-
-pub const CATEGORY_COUNT: usize = 22;
-
-pub const ALL_CATEGORIES: [ProfilerCategory; CATEGORY_COUNT] = [
-	ProfilerCategory::Query,
-	ProfilerCategory::Txn,
-	ProfilerCategory::Storage,
-	ProfilerCategory::Plan,
-	ProfilerCategory::Flow,
-	ProfilerCategory::Subscription,
-	ProfilerCategory::Server,
-	ProfilerCategory::Wire,
-	ProfilerCategory::Auth,
-	ProfilerCategory::Catalog,
-	ProfilerCategory::Engine,
-	ProfilerCategory::Mutate,
-	ProfilerCategory::Transport,
-	ProfilerCategory::Task,
-	ProfilerCategory::Policy,
-	ProfilerCategory::ExternC,
-	ProfilerCategory::Cache,
-	ProfilerCategory::RowShape,
-	ProfilerCategory::Api,
-	ProfilerCategory::Actor,
-	ProfilerCategory::Lifecycle,
-	ProfilerCategory::Queue,
-];
 
 impl ProfilerCategory {
 	pub const fn as_id(self) -> ProfilerCategoryId {
