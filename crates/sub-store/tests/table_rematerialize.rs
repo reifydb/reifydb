@@ -94,6 +94,7 @@ fn a_new_table_block_drops_the_previous_row_and_its_file() {
 	let config = StorageConfig {
 		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
+		series_merge_file_delay: Duration::from_milliseconds(100).unwrap(),
 		materialize: true,
 		..StorageConfig::default()
 	};

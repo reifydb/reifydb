@@ -16,6 +16,7 @@ use reifydb_core::{
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries},
 	},
 	key::series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
+	lifecycle::floor::QueryFloor,
 };
 use reifydb_engine::vm::volcano::{
 	query::{QueryContext, QueryNode, query_budget},
@@ -228,17 +229,19 @@ impl SeriesMaterializationActor {
 			})
 			.collect();
 		let delay = self.merge_file_delay.to_std();
+		let snapshot = query_txn.version();
+		let floor = self.engine.effective_gc_cutoff();
 		let mut unnamed = HashMap::new();
 		for key in self.block_store.list()? {
 			let id = (key.dir, key.name);
 			if named.contains(&id) {
 				continue;
 			}
-			let first_seen = state.unnamed_files.get(&id).copied().unwrap_or(now);
-			if now.saturating_duration_since(first_seen).to_std() >= delay {
+			let (first_seen, unnamed_at) = state.unnamed_files.get(&id).copied().unwrap_or((now, snapshot));
+			if now.saturating_duration_since(first_seen).to_std() >= delay && floor >= unnamed_at {
 				self.block_store.remove(&key)?;
 			} else {
-				unnamed.insert(id, first_seen);
+				unnamed.insert(id, (first_seen, unnamed_at));
 			}
 		}
 		state.unnamed_files = unnamed;

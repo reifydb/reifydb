@@ -6,6 +6,7 @@ use std::{collections::HashMap, ops::Range};
 use arrow_schema::ArrowError;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
+	common::CommitVersion,
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
 		id::buffer::SeriesId,
@@ -27,7 +28,6 @@ use reifydb_runtime::actor::{
 use reifydb_store_column::{
 	bucket::{Bucket, bucket_for, is_closed},
 	compress::Compressor,
-	device::BlockFileKey,
 	store::ColumnStore,
 };
 use reifydb_transaction::{
@@ -53,7 +53,7 @@ mod merge;
 
 pub struct SeriesMaterializationState {
 	pub partitions: HashMap<SeriesId, Vec<(Partition, Vec<Value>)>>,
-	pub unnamed_files: HashMap<(u64, u64), DateTime>,
+	pub unnamed_files: HashMap<(u64, u64), (DateTime, CommitVersion)>,
 	_timer_handle: Option<TimerHandle>,
 }
 
@@ -237,9 +237,6 @@ impl SeriesMaterializationActor {
 			catalog.drop_column_block(&mut admin, block.id)?;
 		}
 		commit_admin(admin)?;
-		for block in &stale {
-			self.block_store.remove(&BlockFileKey::of(block))?;
-		}
 		Ok(true)
 	}
 

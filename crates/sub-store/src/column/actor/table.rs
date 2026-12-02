@@ -264,11 +264,7 @@ impl TableMaterializationActor {
 			catalog.drop_column_block(&mut admin, older.id)?;
 		}
 		self.block_store.write(&BlockFileKey::of(&block), data.as_ref())?;
-		commit_admin(admin)?;
-		for older in &old {
-			self.block_store.remove(&BlockFileKey::of(older))?;
-		}
-		Ok(())
+		commit_admin(admin)
 	}
 }
 

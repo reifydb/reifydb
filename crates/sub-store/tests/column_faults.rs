@@ -240,13 +240,22 @@ fn a_lying_sync_loses_the_block_and_the_scan_fails_instead_of_reading_empty() {
 }
 
 #[test]
-fn a_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_latest_reads() {
+fn a_sweep_delete_paused_after_the_catalog_commit_leaves_an_orphan_and_the_latest_reads() {
 	// Otherwise a crash at the old-file delete can lose the latest block or its file.
 	let dir = tempfile::tempdir().expect("create test dir");
 	let root = dir.path().join("column");
 	let (hook, pause) = PauseOnRemove::new();
 	let hook = Arc::new(hook);
-	let db = memory_db(host_store(root.clone(), hook.clone()).expect("store"));
+	let db = TestDb::from(
+		db_embedded::memory()
+			.with_storage_config(StorageConfig {
+				series_merge_file_delay: Duration::from_milliseconds(100).unwrap(),
+				..ticking()
+			})
+			.with_column_store(host_store(root.clone(), hook.clone()).expect("store"))
+			.build()
+			.expect("build"),
+	);
 	create_table(&db);
 	insert_rows(&db, 0..1);
 	let first = await_block(&db, 1);
