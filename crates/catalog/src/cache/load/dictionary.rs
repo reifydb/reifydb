@@ -4,10 +4,10 @@
 use reifydb_codec::{reader::Reader, row::catalog::EncodedCatalogRow, typeinfo::decode_value_type};
 use reifydb_core::{
 	interface::{
-		catalog::{dictionary::Dictionary, id::NamespaceId},
+		catalog::{dictionary::Dictionary, id::object::NamespaceId},
 		store::MultiVersionRow,
 	},
-	key::catalog::DictionaryKey,
+	key::catalog::dictionary::DictionaryKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_frontend::ast::ast::AstClosure;
+use reifydb_rql_frontend::ast::ast::expression::AstClosure;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{
 	convert_data_type_with_constraints,
-	plan::logical::{Compiler, DefineClosureNode, LogicalPlan, function::FunctionParameter},
+	plan::logical::{Compiler, LogicalPlan, control::DefineClosureNode, function::FunctionParameter},
 };
 
 impl<'bump> Compiler<'bump> {

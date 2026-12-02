@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{NamespaceId, RingBufferId},
+		id::{buffer::RingBufferId, object::NamespaceId},
 		ringbuffer::RingBuffer,
 	},
 };

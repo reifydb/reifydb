@@ -15,7 +15,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_deferred(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateDeferredViewNode<'bump>,
+		create: logical::create::node::CreateDeferredViewNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.view.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

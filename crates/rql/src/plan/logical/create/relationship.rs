@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_frontend::{ast::ast::AstCreateRelationship, bump::BumpBox};
+use reifydb_rql_frontend::{ast::ast::create::AstCreateRelationship, bump::BumpBox};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{Compiler, CreateRelationshipNode, LogicalPlan, RelationshipJunctionNode};
+use crate::plan::logical::{
+	Compiler, LogicalPlan,
+	create::node::{CreateRelationshipNode, RelationshipJunctionNode},
+};
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_relationship(

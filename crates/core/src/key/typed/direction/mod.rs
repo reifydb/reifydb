@@ -11,7 +11,7 @@ use reifydb_value::{
 
 use crate::{
 	key::{
-		operator::state::GroupId,
+		operator::state::group::GroupId,
 		typed::{
 			BoundedKey, DenseKey,
 			layout::{KeyColumnType, KeyValue},

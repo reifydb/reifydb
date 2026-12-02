@@ -23,7 +23,7 @@ use reifydb_core::{
 	default::wal::SEGMENT_BYTES,
 	event::EventBus,
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryKind, classify_key},
 	},
 	key::row::RowKey,

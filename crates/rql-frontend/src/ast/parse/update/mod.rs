@@ -5,7 +5,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{Ast, AstUpdate},
+		ast::{Ast, dml::AstUpdate},
 		identifier::UnresolvedObjectIdentifier,
 		parse::{Parser, reject_duplicate_aliases},
 	},

@@ -5,7 +5,7 @@ use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	delta::SetPre,
 	interface::{
-		catalog::{dictionary::Dictionary, id::ViewId},
+		catalog::{dictionary::Dictionary, id::object::ViewId},
 		change::Diff,
 		store::MultiVersionRow,
 	},

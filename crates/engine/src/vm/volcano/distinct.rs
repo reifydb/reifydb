@@ -8,10 +8,10 @@ use arrow_row::Row;
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	error::diagnostic::{operation, query},
-	interface::resolved::ResolvedColumn,
+	interface::resolved::column::ResolvedColumn,
 	internal_error,
 	value::{
-		batch::{concat, data_size, take_rows},
+		batch::{combine::concat, select::take_rows, size::data_size},
 		column::headers::ColumnHeaders,
 	},
 };

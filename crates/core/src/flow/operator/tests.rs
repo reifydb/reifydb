@@ -7,7 +7,7 @@ use reifydb_value::value::duration::Duration;
 use super::{LookupObject, OperatorDef};
 use crate::{
 	common::{JoinType, OnEmpty, WindowKind, WindowSize},
-	interface::catalog::id::{TableId, ViewId},
+	interface::catalog::id::object::{TableId, ViewId},
 	operator_with::{ApplyWith, DistinctWith, Emit, JoinWith, LookupWith, WindowWith},
 };
 

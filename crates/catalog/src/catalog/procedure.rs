@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		change::CatalogTrackProcedureChangeOperations,
-		id::{NamespaceId, ProcedureId},
+		id::{object::NamespaceId, routine::ProcedureId},
 		procedure::{Procedure, ProcedureParam, RqlTrigger, RunAs},
 	},
 };

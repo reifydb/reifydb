@@ -6,7 +6,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
-	nodes::{CreatePrimaryKeyNode, PrimaryKeyColumn},
+	nodes::create::{CreatePrimaryKeyNode, PrimaryKeyColumn},
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},

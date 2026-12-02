@@ -4,7 +4,7 @@
 use reifydb_value::value::sumtype::VariantRef;
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{HandlerId, NamespaceId};
+use crate::interface::catalog::id::{object::NamespaceId, routine::HandlerId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Handler {

@@ -4,7 +4,7 @@
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackHandlerChangeOperations,
 	handler::Handler,
-	id::{HandlerId, NamespaceId},
+	id::{object::NamespaceId, routine::HandlerId},
 };
 use reifydb_transaction::{
 	change::TransactionalHandlerChanges,

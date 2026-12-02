@@ -9,7 +9,10 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			column::{Column, ColumnIndex},
-			id::{ColumnId, NamespaceId, ViewId},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, ViewId},
+			},
 			namespace::Namespace,
 			view::{SeriesView, ViewKind},
 		},

@@ -10,7 +10,7 @@ use crate::{
 	key::{
 		operator::{
 			keyspace::columns_width,
-			state::{GroupId, GroupStateKey, GroupStateRange, OperatorStateKey},
+			state::{GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange},
 			traits::Keyspace,
 		},
 		typed::{

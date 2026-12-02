@@ -5,10 +5,12 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	error::diagnostic::catalog::{enum_value_expected, sumtype_variant_not_found},
 	expression::{
-		ConstantExpression, EqExpression, Expression, IsVariantExpression, NotEqExpression, PrefixExpression,
-		PrefixOperator,
+		Expression,
+		binary::{EqExpression, NotEqExpression},
+		compound::{IsVariantExpression, PrefixExpression, PrefixOperator},
+		constant::ConstantExpression,
 	},
-	interface::{catalog::sumtype::SumType, resolved::ResolvedObject},
+	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

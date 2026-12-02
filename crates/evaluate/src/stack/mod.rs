@@ -7,7 +7,7 @@ use arrow_array::{Array, ArrayRef, RecordBatch, UInt8Array};
 use arrow_schema::{Field, FieldRef};
 use reifydb_core::{
 	internal,
-	value::batch::{is_scalar, single_row},
+	value::batch::{scalar::is_scalar, single_row},
 };
 use reifydb_rql::{
 	instruction::{CompiledClosure, CompiledFunction, Instruction},

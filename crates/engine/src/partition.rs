@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_core::{
-	interface::catalog::{id::TableId, object::ObjectId},
+	interface::catalog::{id::object::TableId, object::ObjectId},
 	key::{any::TaggedKey, partition::PartitionKey},
 	partition::{PartitionError, registry_matches, registry_row},
 };

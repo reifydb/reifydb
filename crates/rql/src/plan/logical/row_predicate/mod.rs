@@ -2,8 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::expression::{
-	BetweenExpression, ColumnExpression, ConstantExpression, EqExpression, Expression, InExpression,
-	ParameterExpression, TupleExpression, VariableExpression,
+	Expression,
+	binary::{BetweenExpression, EqExpression, InExpression},
+	compound::TupleExpression,
+	constant::ConstantExpression,
+	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_value::value::{number::parse::parse_primitive_uint, row_number::ROW_NUMBER_COLUMN_NAME};
 

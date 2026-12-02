@@ -9,7 +9,7 @@ pub mod window;
 
 use reifydb_core::operator_with::{AggregateWith, DistinctWith, Emit};
 use reifydb_rql_frontend::{
-	ast::ast::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
+	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
 	diagnostic::AstError,
 	token::token::{Literal, Token, TokenKind},
 };

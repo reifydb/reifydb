@@ -21,7 +21,7 @@ use crate::{
 	common::TimeSource,
 	interface::catalog::{
 		column::Column,
-		id::{NamespaceId, SeriesId},
+		id::{buffer::SeriesId, object::NamespaceId},
 		key::PrimaryKey,
 	},
 	return_internal_error,

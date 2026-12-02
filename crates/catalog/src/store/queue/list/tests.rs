@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
-		id::NamespaceId,
+		id::object::NamespaceId,
 		queue::{QueueDispatch, QueueDone, QueueRetry},
 	},
 };

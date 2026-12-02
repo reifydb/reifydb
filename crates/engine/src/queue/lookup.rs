@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::interface::catalog::id::QueueId;
+use reifydb_core::interface::catalog::id::buffer::QueueId;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::identity::IdentityId;
 

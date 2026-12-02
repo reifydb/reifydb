@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+
+use reifydb_value::value::duration::Duration;
+
+use crate::actor::{
+	system::dst::{ActorSystem, StepResult},
+	timers::dst::fire_due_timers,
+	traits::Directive,
+};
+
+impl ActorSystem {
+	pub fn step(&self) -> StepResult {
+		{
+			let mut panics = self.inner.init_panics.borrow_mut();
+			if let Some((actor_id, payload)) = panics.pop() {
+				return StepResult::Panicked {
+					actor_id,
+					payload,
+				};
+			}
+		}
+
+		{
+			let mut panics = self.inner.post_stop_panics.borrow_mut();
+			if let Some((actor_id, payload)) = panics.pop() {
+				return StepResult::Panicked {
+					actor_id,
+					payload,
+				};
+			}
+		}
+
+		loop {
+			let entry = self.inner.ready_queue.borrow_mut().pop();
+			let entry = match entry {
+				Some(e) => e,
+				None => return self.step_children(),
+			};
+
+			let actor_id = entry.actor_id;
+			let cell = {
+				let actors = self.inner.actors.borrow();
+				match actors.get(actor_id) {
+					Some(Some(cell)) => cell.clone(),
+					_ => continue,
+				}
+			};
+
+			if !cell.is_alive() || !cell.has_pending() {
+				continue;
+			}
+
+			let result = catch_unwind(AssertUnwindSafe(|| cell.process_one()));
+
+			match result {
+				Ok(Some(Directive::Stop)) => {
+					if let Err(payload) = catch_unwind(AssertUnwindSafe(|| cell.post_stop())) {
+						self.inner.post_stop_panics.borrow_mut().push((actor_id, payload));
+					}
+					cell.mark_dead();
+					self.inner.alive_count.set(self.inner.alive_count.get() - 1);
+					return StepResult::Stopped {
+						actor_id,
+					};
+				}
+				Ok(Some(_)) => {
+					return StepResult::Processed {
+						actor_id,
+					};
+				}
+				Ok(None) => {
+					continue;
+				}
+				Err(payload) => {
+					if let Err(ps_payload) = catch_unwind(AssertUnwindSafe(|| cell.post_stop())) {
+						self.inner.post_stop_panics.borrow_mut().push((actor_id, ps_payload));
+					}
+					cell.mark_dead();
+					self.inner.alive_count.set(self.inner.alive_count.get() - 1);
+					return StepResult::Panicked {
+						actor_id,
+						payload,
+					};
+				}
+			}
+		}
+	}
+
+	pub fn advance_time(&self, delta: Duration) {
+		let target_nanos = u64::try_from(self.inner.mock_clock.now().to_nanos())
+			.expect("mock clock is never before the Unix epoch")
+			+ delta.to_std().as_nanos() as u64;
+
+		loop {
+			let next_deadline = self.inner.timer_heap.borrow().peek().map(|e| e.deadline_nanos);
+
+			match next_deadline {
+				Some(deadline) if deadline <= target_nanos => {
+					self.inner.mock_clock.set_nanos(deadline);
+					fire_due_timers(&self.inner.timer_heap, deadline);
+				}
+				_ => break,
+			}
+		}
+
+		self.inner.mock_clock.set_nanos(target_nanos);
+
+		for child in self.inner.children.borrow().iter() {
+			child.advance_time(delta);
+		}
+	}
+
+	pub fn run_until_idle(&self) {
+		loop {
+			match self.step() {
+				StepResult::Idle => break,
+				_ => {}
+			}
+		}
+	}
+
+	pub fn run_until_idle_or_panic(&self) {
+		let mut first_panic = None;
+		loop {
+			match self.step() {
+				StepResult::Idle => break,
+				StepResult::Panicked {
+					payload,
+					..
+				} => {
+					first_panic.get_or_insert(payload);
+				}
+				_ => {}
+			}
+		}
+		if let Some(payload) = first_panic {
+			resume_unwind(payload);
+		}
+	}
+
+	fn step_children(&self) -> StepResult {
+		let children: Vec<ActorSystem> = self.inner.children.borrow().clone();
+		for child in children {
+			match child.step() {
+				StepResult::Idle => continue,
+				other => return other,
+			}
+		}
+		StepResult::Idle
+	}
+
+	pub fn has_pending(&self) -> bool {
+		if !self.inner.ready_queue.borrow().is_empty() {
+			return true;
+		}
+		let children: Vec<ActorSystem> = self.inner.children.borrow().clone();
+		children.iter().any(|child| child.has_pending())
+	}
+
+	pub fn alive_count(&self) -> usize {
+		self.inner.alive_count.get()
+	}
+}

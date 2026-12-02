@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{handler::Handler, id::NamespaceId},
+	interface::catalog::{handler::Handler, id::object::NamespaceId},
 	key::{
-		catalog::{HandlerKey, VariantHandlerKey},
+		catalog::handler::{HandlerKey, VariantHandlerKey},
 		namespace::NamespaceHandlerKey,
 	},
 };

@@ -3,7 +3,7 @@
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
-	error::diagnostic::flow::{
+	error::diagnostic::flow::state::{
 		flow_guest_key_too_wide, flow_pending_state_key_undecodable, flow_state_decode_failed,
 		flow_state_encode_failed, flow_state_key_unframed,
 	},

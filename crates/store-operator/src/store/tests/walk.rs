@@ -15,7 +15,7 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		store::{RowLimit, WalkStep},
 	},
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask},
+	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::scan::{DeadEntries, MemoryRowsRead, PageRequests, StoredRowsRead},
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
@@ -459,7 +459,7 @@ fn a_page_wider_than_one_stored_fetch_answers_with_the_first_rows_of_the_walk() 
 	// A page that stops merging at its first stored fetch returns a short page and still says more.
 	let (store, _guard) = store_fixture();
 	let group = sweep_group(77);
-	let range = reifydb_core::key::operator::state::keyspace_range(OP, group, KeyspaceId::JOIN_LEFT);
+	let range = reifydb_core::key::operator::state::range::keyspace_range(OP, group, KeyspaceId::JOIN_LEFT);
 	let stored: Vec<OperatorWrite> =
 		(0..1400u64).map(|suffix| sweep_insert(group, KeyspaceId::JOIN_LEFT, suffix, "stored")).collect();
 	store.apply_batch_with_checkpoints(&stored, &[], &[], Some(next_lsn())).unwrap();

@@ -4,7 +4,7 @@
 use std::slice::from_ref;
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::{error::CoreError, interface::catalog::id::QueueId, key::queue::QueueDeduplicationKey};
+use reifydb_core::{error::CoreError, interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_value::{error::IntoDiagnostic, value::value_type::ValueType};
 

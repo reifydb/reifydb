@@ -8,8 +8,10 @@ use crate::{
 		ast::{
 			Ast,
 			Ast::{Identifier, Literal},
-			AstLiteral,
-			AstLiteral::{Number, Text},
+			query::{
+				AstLiteral,
+				AstLiteral::{Number, Text},
+			},
 		},
 		parse::parse,
 	},

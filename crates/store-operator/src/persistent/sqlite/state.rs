@@ -9,7 +9,9 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask, group_inner_range},
+	key::operator::state::{
+		GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask, range::group_inner_range,
+	},
 	metrics::scan::record_stored_rows_read,
 };
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
@@ -36,7 +38,7 @@ impl SqlitePersistent {
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		Ok(route::sizes_many(conn, operator, tables, keys)?
+		Ok(route::read::sizes_many(conn, operator, tables, keys)?
 			.into_iter()
 			.map(|size| size.map(ByteSize::from_bytes))
 			.collect())
@@ -56,7 +58,10 @@ impl SqlitePersistent {
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		Ok(route::get(conn, operator, tables, keys)?.into_iter().map(|bytes| bytes.map(decode_row)).collect())
+		Ok(route::read::get(conn, operator, tables, keys)?
+			.into_iter()
+			.map(|bytes| bytes.map(decode_row))
+			.collect())
 	}
 
 	#[instrument(name = "store::operator::persistent::sqlite::range_batch", level = "trace", skip(self, range), fields(operator = operator.0, batch_size = batch_size))]
@@ -99,7 +104,15 @@ impl SqlitePersistent {
 		let mask = mask.intersect(tables.keyspaces());
 		let fetch = batch_size.saturating_add(1);
 		let rows = match after {
-			None => route::bounded_in(conn, operator, groups, &EncodedKeyRange::all(), fetch, false, mask),
+			None => route::bounded::bounded_in(
+				conn,
+				operator,
+				groups,
+				&EncodedKeyRange::all(),
+				fetch,
+				false,
+				mask,
+			),
 			Some(after) => {
 				let mut later = Vec::new();
 				let mut rows = Vec::new();
@@ -110,7 +123,7 @@ impl SqlitePersistent {
 							Bound::Excluded(after.clone()),
 							Bound::Unbounded,
 						);
-						rows = route::bounded_in(
+						rows = route::bounded::bounded_in(
 							conn,
 							operator,
 							&[*group],
@@ -124,7 +137,7 @@ impl SqlitePersistent {
 						later.push(*group);
 					}
 				}
-				rows.extend(route::bounded_in(
+				rows.extend(route::bounded::bounded_in(
 					conn,
 					operator,
 					&later,
@@ -161,7 +174,8 @@ impl SqlitePersistent {
 		let Some(conn) = guard.as_ref() else {
 			return Err(StoreOperatorError::Closed);
 		};
-		let rows = route::bounded(conn, operator, tables, &range, batch_size.saturating_add(1), reverse);
+		let rows =
+			route::bounded::bounded(conn, operator, tables, &range, batch_size.saturating_add(1), reverse);
 		record_stored_rows_read(rows.len() as u64);
 		let items: Vec<(GroupStateKey, EncodedPodRow)> = rows
 			.into_iter()

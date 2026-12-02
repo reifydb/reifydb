@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{NamespaceId, SourceId},
+		id::{connector::SourceId, object::NamespaceId},
 		source::Source,
 	},
 };

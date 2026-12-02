@@ -22,7 +22,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
-			id::TableId,
+			id::object::TableId,
 			storage::StorageId,
 		},
 		store::{EntryKind, EntryLayout},

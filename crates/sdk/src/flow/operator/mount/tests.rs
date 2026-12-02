@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	key::operator::{
 		keyspace::suffix_width_of,
-		state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask, OperatorStateKey},
+		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	},
 	state::timer::{StateStore, TimerKind},
 };

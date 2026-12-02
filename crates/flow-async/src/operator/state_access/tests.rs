@@ -5,7 +5,9 @@ use std::{collections::HashMap, ops::Bound};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
-	key::operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, unmanaged_key},
+	key::operator::state::{
+		GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask, range::unmanaged_key,
+	},
 	state::{
 		batch::StateBatch,
 		per_key,

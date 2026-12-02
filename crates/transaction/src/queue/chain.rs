@@ -9,7 +9,7 @@ use std::{
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
-	interface::{catalog::id::QueueId, store::SingleVersionRangeRev},
+	interface::{catalog::id::buffer::QueueId, store::SingleVersionRangeRev},
 	key::queue::QueueKeyActiveKey,
 };
 use reifydb_runtime::context::transaction::TransactionContext;

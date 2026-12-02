@@ -3,7 +3,7 @@
 
 use reifydb::{Params, testing::db::TestDb};
 use reifydb_core::interface::catalog::{
-	id::SubscriptionId,
+	id::subscription::SubscriptionId,
 	subscription::{HydrationConfig, SubscribeOptions},
 };
 use reifydb_sub_subscription::subsystem::SubscriptionSubsystem;

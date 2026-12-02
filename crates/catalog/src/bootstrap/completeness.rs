@@ -6,7 +6,10 @@ use std::sync::Arc;
 use reifydb_core::{
 	common::TimeSource,
 	event::EventBus,
-	interface::catalog::id::{ColumnId, NamespaceId, TableId},
+	interface::catalog::id::{
+		column::ColumnId,
+		object::{NamespaceId, TableId},
+	},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::{

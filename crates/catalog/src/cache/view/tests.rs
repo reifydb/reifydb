@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
-	id::ColumnId,
+	id::column::ColumnId,
 	view::{TableView, ViewKind},
 };
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};

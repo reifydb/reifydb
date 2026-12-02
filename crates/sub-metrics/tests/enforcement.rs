@@ -10,7 +10,8 @@ use reifydb_catalog::{
 	vtable::user::{UserVTable, UserVTableColumn},
 };
 use reifydb_core::{
-	event::EventBus, interface::catalog::id::NamespaceId, metrics::sample::MetricKind, value::batch::empty_batch,
+	event::EventBus, interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind,
+	value::batch::empty_batch,
 };
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::value_type::ValueType;

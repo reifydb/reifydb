@@ -18,7 +18,7 @@ use crate::{
 	common::TimeSource,
 	interface::catalog::{
 		column::Column,
-		id::{NamespaceId, QueueId},
+		id::{buffer::QueueId, object::NamespaceId},
 	},
 };
 

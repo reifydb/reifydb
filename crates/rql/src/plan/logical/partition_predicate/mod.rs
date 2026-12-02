@@ -2,7 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{ColumnExpression, ConstantExpression, Expression, ParameterExpression, VariableExpression},
+	expression::{
+		Expression,
+		constant::ConstantExpression,
+		reference::{ColumnExpression, ParameterExpression, VariableExpression},
+	},
 	interface::catalog::column::Column,
 };
 use reifydb_value::{

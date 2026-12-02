@@ -24,13 +24,14 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::compiler::compile_group_flow;
-use reifydb_rql::{error::RqlError, nodes::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
+use reifydb_rql::{error::RqlError, nodes::create::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
 
 use super::{
-	check_flow_dag, count_windowed_nodes, extract_view_sort, prepare_flow_plan, split_at_windowed_node,
-	view_storage,
+	count_windowed_nodes, extract_view_sort,
+	flow::{check_flow_dag, prepare_flow_plan},
+	split_at_windowed_node, view_storage,
 };
 use crate::vm::services::Services;
 

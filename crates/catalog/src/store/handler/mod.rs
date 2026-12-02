@@ -4,7 +4,7 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::interface::catalog::{
 	handler::Handler,
-	id::{HandlerId, NamespaceId},
+	id::{object::NamespaceId, routine::HandlerId},
 };
 use reifydb_value::value::sumtype::{SumTypeId, VariantRef};
 use shape::handler;

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::{
-	expression::ListExpression,
+	expression::compound::ListExpression,
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
 use reifydb_value::fragment::Fragment;

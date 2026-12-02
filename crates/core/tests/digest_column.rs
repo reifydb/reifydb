@@ -5,7 +5,7 @@ use arrow_array::{ArrayRef, BooleanArray, RecordBatch};
 use arrow_schema::FieldRef;
 use arrow_select::filter::filter_record_batch;
 use reifydb_core::value::{
-	batch::{batch, data_size, group_by, take_rows},
+	batch::{batch, group::group_by, select::take_rows, size::data_size},
 	column::{builder::ColumnBuilder, factory, view::group_by::GroupKeyDict},
 };
 use reifydb_value::value::{

@@ -7,15 +7,17 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::FlowStatus,
-			id::NamespaceId,
+			id::object::NamespaceId,
 			namespace::Namespace,
 			view::ViewKind,
 			vtable::{VTable, VTableId},
 		},
 		resolved::{
-			ResolvedDeferredView, ResolvedDictionary, ResolvedNamespace, ResolvedObject, ResolvedQueue,
-			ResolvedRingBuffer, ResolvedSeries, ResolvedTable, ResolvedTableVirtual,
-			ResolvedTransactionalView,
+			ResolvedNamespace,
+			buffer::{ResolvedDictionary, ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
+			object::ResolvedObject,
+			table::{ResolvedTable, ResolvedTableVirtual},
+			view::{ResolvedDeferredView, ResolvedTransactionalView},
 		},
 	},
 };

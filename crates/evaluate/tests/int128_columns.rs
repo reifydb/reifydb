@@ -4,7 +4,7 @@
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::{
-	expression::PrefixOperator,
+	expression::compound::PrefixOperator,
 	value::column::{arith::add::add_columns, factory},
 };
 use reifydb_evaluate::expression::{

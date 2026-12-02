@@ -7,7 +7,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	convert_data_type_with_constraints,
-	nodes::{CreateEventNode, CreateSumTypeColumn, CreateSumTypeVariant},
+	nodes::create::{CreateEventNode, CreateSumTypeColumn, CreateSumTypeVariant},
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},
@@ -18,7 +18,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_event(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateEventNode<'_>,
+		create: logical::create::node::CreateEventNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

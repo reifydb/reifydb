@@ -9,7 +9,7 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceMask, group_inner_range},
+	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask, range::group_inner_range},
 };
 use tracing::instrument;
 

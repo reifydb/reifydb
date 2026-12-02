@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use crate::interface::catalog::id::{NamespaceId, RESERVED_USER_ID_START};
+use crate::interface::catalog::id::{RESERVED_USER_ID_START, object::NamespaceId};
 
 impl NamespaceId {
 	pub const fn is_system(&self) -> bool {

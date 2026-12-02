@@ -13,7 +13,7 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
-		row::{PartitionedRowKey, RowKey},
+		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	return_internal_error,
 	ring::{MetadataWrite, Placement, Ring, RingRead, RingStore},

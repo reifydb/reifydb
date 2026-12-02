@@ -6,8 +6,13 @@ use reifydb_value::{error::ValueError, value::identity::IdentityKind};
 use crate::{
 	ast::{
 		ast::{
-			AstAlter, AstAlterIdentity, AstCreate, AstCreateIdentity, AstCreateIdentityAttribute,
-			AstCreateRole, AstDrop, AstDropIdentity, AstDropIdentityAttribute, AstDropRole,
+			alter::AstAlter,
+			create::AstCreate,
+			drop::AstDrop,
+			identity::{
+				AstAlterIdentity, AstCreateIdentity, AstCreateIdentityAttribute, AstCreateRole,
+				AstDropIdentity, AstDropIdentityAttribute, AstDropRole,
+			},
 		},
 		parse::Parser,
 	},

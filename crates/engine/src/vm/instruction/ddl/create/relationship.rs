@@ -6,7 +6,7 @@ use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_core::{
 	interface::catalog::relationship::RelationshipJunction as CoreRelationshipJunction, value::batch::single_row,
 };
-use reifydb_rql::nodes::CreateRelationshipNode;
+use reifydb_rql::nodes::create::CreateRelationshipNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -8,7 +8,7 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowStatus, OperatorId},
-		id::ViewId,
+		id::object::ViewId,
 		view::{TableView, View, ViewKind},
 	},
 };

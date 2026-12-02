@@ -21,7 +21,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	value::batch::from_encoded_bytes,
+	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

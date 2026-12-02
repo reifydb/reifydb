@@ -5,7 +5,7 @@ use std::{future::Future, sync::Arc};
 
 use reifydb_codec::wire::WireFormat as ClientWireFormat;
 use reifydb_core::interface::catalog::{
-	id::SubscriptionId,
+	id::subscription::SubscriptionId,
 	subscription::{SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_sub_core::{

@@ -12,9 +12,9 @@ use reifydb_codec::row::{
 };
 use reifydb_core::{
 	error::{CoreError, diagnostic::index::primary_key_violation},
-	interface::catalog::{id::IndexId, key::PrimaryKey, table::Table},
+	interface::catalog::{id::index::IndexId, key::PrimaryKey, table::Table},
 	internal_error,
-	key::{any::TaggedKey, catalog::IndexEntryKey},
+	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	sort::SortDirection,
 	value::index::{encoded::EncodedIndexKey, shape::IndexShape},
 };

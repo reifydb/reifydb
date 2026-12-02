@@ -5,7 +5,7 @@ use bumpalo::Bump;
 use reifydb_core::{common::IndexType, sort::SortDirection};
 
 use crate::ast::{
-	ast::{Ast, AstCreate, AstCreateIndex},
+	ast::{Ast, column::AstCreateIndex, create::AstCreate},
 	parse::Parser,
 	tokenize,
 };

@@ -7,7 +7,7 @@ use reifydb::{
 	WithSubsystem,
 	core::{
 		interface::catalog::storage::StorageId,
-		key::{any::TaggedKey, series::PartitionedSeriesRowKeyRange},
+		key::{any::TaggedKey, series::partitioned::PartitionedSeriesRowKeyRange},
 	},
 	embedded,
 	testing::db::TestDb,

@@ -6,7 +6,7 @@ use std::{cmp::Reverse, ops::Bound};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::key::operator::{
 	keyspace::KEYSPACES,
-	state::{GroupId, KeyspaceId, OperatorStateKey},
+	state::{KeyspaceId, OperatorStateKey, group::GroupId},
 };
 use smallvec::SmallVec;
 

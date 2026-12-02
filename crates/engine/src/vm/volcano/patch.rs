@@ -9,7 +9,7 @@ use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::{
 		evaluate::TargetColumn,
-		resolved::{ResolvedColumn, ResolvedObject},
+		resolved::{column::ResolvedColumn, object::ResolvedObject},
 	},
 	value::{
 		batch::mark_tag_columns,
@@ -33,7 +33,10 @@ use tracing::instrument;
 
 use super::{NoopNode, user_header_names, with_system_headers, with_user_columns};
 use crate::vm::volcano::{
-	inline::{enum_operand, expand_aliases, expand_sumtype_assignment, take_flat_fields},
+	inline::{
+		enum_param::{enum_operand, take_flat_fields},
+		sumtype::{expand_aliases, expand_sumtype_assignment},
+	},
 	query::{QueryContext, QueryNode, eval_context_from_transform},
 	udf::{UdfEvalNode, strip_udf_columns},
 };

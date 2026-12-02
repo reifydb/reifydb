@@ -6,7 +6,10 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{AstCreate, AstCreateIndex, AstIndexColumn},
+		ast::{
+			column::{AstCreateIndex, AstIndexColumn},
+			create::AstCreate,
+		},
 		identifier::MaybeQualifiedIndexIdentifier,
 		parse::{Parser, Precedence},
 	},

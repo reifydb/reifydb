@@ -5,7 +5,7 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
 		flow::{Flow, FlowId},
-		id::NamespaceId,
+		id::object::NamespaceId,
 	},
 	key::{flow::FlowKey, namespace::NamespaceFlowKey},
 };

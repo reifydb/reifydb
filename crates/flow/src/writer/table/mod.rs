@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::storage::StorageId,
 	key::{
 		any::TaggedKey,
-		row::{PartitionedRowKey, RowKey},
+		row::{RowKey, partitioned::PartitionedRowKey},
 		sort_run::SortRun,
 	},
 };

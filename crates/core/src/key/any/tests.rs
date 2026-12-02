@@ -11,17 +11,19 @@ use reifydb_value::value::{
 };
 use smallvec::SmallVec;
 
-use super::{Field, KeyFields, MetricKey, MetricStorageKey, RawEncoding, TaggedKey};
+use super::{MetricKey, MetricStorageKey, TaggedKey};
 use crate::{
 	interface::{
 		catalog::{
 			config::ConfigKey,
 			flow::{FlowEdgeId, FlowId, OperatorId},
 			id::{
-				BindingId, ColumnBlockId, ColumnId, ColumnPropertyId, HandlerId, IndexId,
-				MigrationEventId, MigrationId, NamespaceId, PrimaryKeyId, ProcedureId, QueueId,
-				RelationshipId, RingBufferId, SequenceId, SeriesId, SinkId, SourceId, TableId, ViewId,
-				WindowedViewGroupId,
+				buffer::{QueueId, RingBufferId, SeriesId},
+				column::{ColumnBlockId, ColumnId, ColumnPropertyId},
+				connector::{BindingId, SinkId, SourceId},
+				index::{IndexId, PrimaryKeyId, SequenceId},
+				object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
+				routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId},
 			},
 			metrics::MetricsId,
 			object::ObjectId,
@@ -30,11 +32,16 @@ use crate::{
 		store::Tier,
 	},
 	key::{
+		any::field::{Field, KeyFields, RawEncoding},
 		bound::{OwnedField, TaggedKeyBound},
 		catalog::{
-			BindingKey, ColumnPropertyKey, DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey,
-			HandlerKey, IndexEntryKey, IndexKey, PrimaryKeyKey, RelationshipKey, SinkKey, SourceKey,
-			SumTypeKey, TableKey, VariantHandlerKey, ViewKey, WindowedViewGroupKey,
+			dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
+			handler::{BindingKey, HandlerKey, VariantHandlerKey},
+			index::{IndexEntryKey, IndexKey, PrimaryKeyKey},
+			object::{
+				ColumnPropertyKey, RelationshipKey, SinkKey, SourceKey, SumTypeKey, TableKey, ViewKey,
+				WindowedViewGroupKey,
+			},
 		},
 		column::{
 			ColumnBlockKey, ColumnKey, ColumnSequenceKey, ColumnsKey, SeriesColumnBlockKey,
@@ -54,7 +61,7 @@ use crate::{
 		},
 		operator::{
 			key::{OperatorByFlowKey, OperatorKey},
-			state::{GroupId, KeyspaceId, OperatorStateKey},
+			state::{KeyspaceId, OperatorStateKey, group::GroupId},
 		},
 		output_watermark::OutputWatermarkKey,
 		partition::PartitionKey,
@@ -65,10 +72,12 @@ use crate::{
 		},
 		ringbuffer::{RingBufferKey, RingBufferMetadataKey, ViewEvictionKey},
 		row::{
-			PartitionedRowKey, PartitionedSortedViewRowKey, RowKey, RowSequenceKey, RowSettingsKey,
-			RowShapeFieldKey, RowShapeKey, SortedViewRowKey,
+			RowKey,
+			meta::{RowSequenceKey, RowSettingsKey, RowShapeFieldKey, RowShapeKey},
+			partitioned::PartitionedRowKey,
+			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		},
-		series::{PartitionedSeriesRowKey, SeriesKey, SeriesPartitionMetadataKey, SeriesRowKey},
+		series::{SeriesKey, SeriesPartitionMetadataKey, SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 		sort_run::SortRun,
 		system::{
 			MigrationEventKey, MigrationKey, SystemSequenceKey, SystemVersion, SystemVersionKey,

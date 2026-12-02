@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_core::interface::catalog::{
-	id::NamespaceId,
+	id::object::NamespaceId,
 	vtable::{VTable, VTableId},
 };
 use reifydb_runtime::sync::rwlock::RwLock;

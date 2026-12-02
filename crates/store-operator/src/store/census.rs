@@ -7,7 +7,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::{KEYSPACES, columns_width, due::FORGOTTEN_AT_FLUSH},
-		state::{KEYSPACE_INNER_PREFIX_LEN, KeyspaceId, OperatorStateKey},
+		state::{KeyspaceId, OperatorStateKey, range::KEYSPACE_INNER_PREFIX_LEN},
 	},
 };
 use reifydb_runtime::sync::mutex::Mutex;

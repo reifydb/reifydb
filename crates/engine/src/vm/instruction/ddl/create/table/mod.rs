@@ -8,7 +8,7 @@ use reifydb_core::{
 	row::RowSettings,
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::CreateTableNode;
+use reifydb_rql::nodes::create::CreateTableNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

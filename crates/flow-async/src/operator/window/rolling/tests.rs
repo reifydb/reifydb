@@ -8,7 +8,7 @@ use std::{
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
-	key::operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask},
+	key::operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	state::{
 		batch::StateBatch,
 		per_key,

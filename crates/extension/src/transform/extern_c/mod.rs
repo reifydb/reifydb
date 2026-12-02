@@ -6,7 +6,7 @@ pub mod loader;
 use std::{cell::UnsafeCell, ffi::c_void, ptr};
 
 use arrow_array::RecordBatch;
-use reifydb_core::value::batch::reattach_dictionary_ids;
+use reifydb_core::value::batch::group::reattach_dictionary_ids;
 use reifydb_sdk::{
 	common::{
 		extern_c::wire::callbacks::{builder::BuilderCallbacks, memory::MemoryCallbacks},

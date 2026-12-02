@@ -4,7 +4,7 @@
 use reifydb_value::value::{dictionary::DictionaryId, value_type::ValueType};
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::NamespaceId;
+use crate::interface::catalog::id::object::NamespaceId;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Dictionary {

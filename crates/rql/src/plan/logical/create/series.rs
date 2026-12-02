@@ -9,7 +9,9 @@ use reifydb_core::interface::catalog::{
 	ringbuffer::EvictionVisibility,
 	series::{SeriesKey, TimestampPrecision},
 };
-use reifydb_rql_frontend::ast::ast::{AstColumnProperty, AstCreateSeries, AstTimestampPrecision};
+use reifydb_rql_frontend::ast::ast::{
+	column::AstColumnProperty, create_object::AstCreateSeries, create_view::AstTimestampPrecision,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
@@ -20,10 +22,10 @@ use reifydb_value::{
 use crate::{
 	convert_data_type_with_constraints,
 	plan::logical::{
-		Compiler, CreateSeriesNode, LogicalPlan,
+		Compiler, LogicalPlan,
 		create::{
-			column_saturation_property, reject_column_default, reject_dictionary_on_decimal,
-			reject_digest_partition_columns,
+			column_saturation_property, node::CreateSeriesNode, reject_column_default,
+			reject_dictionary_on_decimal, reject_digest_partition_columns,
 		},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},

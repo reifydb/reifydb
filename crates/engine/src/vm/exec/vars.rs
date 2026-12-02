@@ -7,7 +7,10 @@ use arrow_array::RecordBatch;
 use reifydb_core::{
 	internal_error,
 	value::{
-		batch::{batch, is_scalar, scalar_value, scalar_value_type},
+		batch::{
+			batch,
+			scalar::{is_scalar, scalar_value, scalar_value_type},
+		},
 		column::{builder::ColumnBuilder, factory},
 	},
 };

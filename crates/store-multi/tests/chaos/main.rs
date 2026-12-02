@@ -15,7 +15,7 @@ mod oracle;
 mod snapshot;
 mod workload;
 
-use reifydb_core::interface::catalog::{id::TableId, storage::StorageId};
+use reifydb_core::interface::catalog::{id::object::TableId, storage::StorageId};
 use reifydb_testing_macro::chaos_test;
 
 use crate::workload::{Params, drive};

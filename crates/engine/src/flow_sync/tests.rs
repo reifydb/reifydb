@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	interface::{
-		catalog::{id::ViewId, object::ObjectId},
+		catalog::{id::object::ViewId, object::ObjectId},
 		change::Diff,
 	},
 	value::batch::single_row,

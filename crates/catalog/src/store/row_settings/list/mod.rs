@@ -4,7 +4,7 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::storage::StorageId,
-	key::{any::TaggedKey, row::RowSettingsKey},
+	key::{any::TaggedKey, row::meta::RowSettingsKey},
 	row::RowSettings,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

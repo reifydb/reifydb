@@ -5,7 +5,10 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{Ast, AstInfix, InfixOperator},
+		ast::{
+			Ast,
+			expression::{AstInfix, InfixOperator},
+		},
 		parse::Parser,
 	},
 	bump::{BumpBox, BumpFragment},

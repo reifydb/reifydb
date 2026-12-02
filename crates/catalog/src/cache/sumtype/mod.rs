@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{id::NamespaceId, sumtype::SumType},
+	interface::catalog::{id::object::NamespaceId, sumtype::SumType},
 };
 use reifydb_value::value::sumtype::SumTypeId;
 

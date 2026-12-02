@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	change::CatalogTrackColumnBlockChangeOperations, column_block::ColumnBlock, id::ColumnBlockId,
+	change::CatalogTrackColumnBlockChangeOperations, column_block::ColumnBlock, id::column::ColumnBlockId,
 };
 use reifydb_value::error::ValueError;
 

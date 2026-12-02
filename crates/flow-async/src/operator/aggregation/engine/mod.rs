@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 use arrow_array::RecordBatch;
-use reifydb_core::key::operator::state::GroupId;
+use reifydb_core::key::operator::state::group::GroupId;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

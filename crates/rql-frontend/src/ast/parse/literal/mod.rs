@@ -6,8 +6,11 @@ use reifydb_value::error::ValueError;
 use crate::{
 	ast::{
 		ast::{
-			AstLiteral, AstLiteralBoolean, AstLiteralDuration, AstLiteralNone, AstLiteralNumber,
-			AstLiteralTemporal, AstLiteralText,
+			expression::{
+				AstLiteralBoolean, AstLiteralDuration, AstLiteralNone, AstLiteralNumber,
+				AstLiteralTemporal, AstLiteralText,
+			},
+			query::AstLiteral,
 		},
 		parse::Parser,
 	},

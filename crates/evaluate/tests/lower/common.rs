@@ -7,13 +7,21 @@ use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, Schema};
 use reifydb_core::{
 	expression::{
-		AccessObjectExpression, AddExpression, AliasExpression, AndExpression, BetweenExpression,
-		CallExpression, CastExpression, ColumnExpression, ConstantExpression, ContainsExpression,
-		DivExpression, ElseIfExpression, EqExpression, Expression, FieldAccessExpression,
-		GreaterThanEqExpression, GreaterThanExpression, IdentExpression, IfExpression, InExpression,
-		IsVariantExpression, LessThanEqExpression, LessThanExpression, ListExpression, MapExpression,
-		MulExpression, NotEqExpression, OrExpression, PrefixExpression, PrefixOperator, RemExpression,
-		SubExpression, TupleExpression, TypeExpression, VariableExpression, XorExpression,
+		AliasExpression, Expression,
+		binary::{
+			AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression,
+			EqExpression, GreaterThanEqExpression, GreaterThanExpression, InExpression,
+			LessThanEqExpression, LessThanExpression, MulExpression, NotEqExpression, OrExpression,
+			RemExpression, SubExpression, XorExpression,
+		},
+		compound::{
+			ElseIfExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression,
+			PrefixExpression, PrefixOperator, TupleExpression,
+		},
+		constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+		reference::{
+			CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, VariableExpression,
+		},
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 	value::column::factory,

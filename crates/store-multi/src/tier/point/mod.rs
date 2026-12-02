@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	borrow::Cow,
-	sync::{
-		Arc,
-		atomic::{AtomicU64, Ordering},
-	},
+mod domain;
+
+use std::sync::{
+	Arc,
+	atomic::{AtomicU64, Ordering},
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
@@ -14,15 +13,11 @@ use reifydb_core::{
 	common::CommitVersion,
 	default,
 	interface::store::{EntryKind, StorageKey, storage_key},
-	key::{
-		any::TaggedKey,
-		row::{StoragePartitionedRowKey, StorageRowKey},
-		series::{StoragePartitionedSeriesKey, StorageSeriesKey},
-	},
+	key::any::TaggedKey,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_store::tier::{
-	point::{PointConfig, PointDomain, PointMetrics, PointTier, pool::shard_budgets},
+	point::{PointConfig, PointMetrics, PointTier, pool::shard_budgets},
 	range::RowBytes,
 };
 use reifydb_store_commit::VersionedGetResult;
@@ -97,156 +92,17 @@ impl RowBytes for MultiPointRow {
 #[derive(Clone, Copy, Debug)]
 pub struct MultiPointDomain;
 
-impl PointDomain for MultiPointDomain {
-	type Dimension = EntryKind;
-	type Key = TaggedKey;
-	type MetricBucket = ();
-	type Row = MultiPointRow;
-
-	const METRIC_BUCKETS: usize = 1;
-
-	const SCOPE: &'static str = "multi_point";
-
-	fn metric_bucket(_key: &Self::Key) -> Option<usize> {
-		Some(0)
-	}
-
-	fn supersede(resident: &mut Self::Row, incoming: Self::Row) -> bool {
-		supersede_versioned(resident, incoming)
-	}
-
-	fn metric_bucket_at(_index: usize) -> Self::MetricBucket {}
-
-	fn metric_bucket_name(_slot: Self::MetricBucket) -> Cow<'static, str> {
-		Cow::Borrowed("row")
-	}
-}
-
-fn supersede_versioned(resident: &mut MultiPointRow, incoming: MultiPointRow) -> bool {
-	if resident.version > incoming.version {
-		return false;
-	}
-	resident.previous = if resident.version < incoming.version {
-		Some(Box::new((resident.version, resident.value.take())))
-	} else {
-		None
-	};
-	resident.version = incoming.version;
-	resident.value = incoming.value;
-	true
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct RowPointDomain;
-
-impl PointDomain for RowPointDomain {
-	type Dimension = EntryKind;
-	type Key = StorageRowKey;
-	type MetricBucket = ();
-	type Row = MultiPointRow;
-
-	const METRIC_BUCKETS: usize = 1;
-
-	const SCOPE: &'static str = "multi_point_row";
-
-	fn metric_bucket(_key: &StorageRowKey) -> Option<usize> {
-		Some(0)
-	}
-
-	fn supersede(resident: &mut Self::Row, incoming: Self::Row) -> bool {
-		supersede_versioned(resident, incoming)
-	}
-
-	fn metric_bucket_at(_index: usize) -> Self::MetricBucket {}
-
-	fn metric_bucket_name(_slot: Self::MetricBucket) -> Cow<'static, str> {
-		Cow::Borrowed("row")
-	}
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct PartitionedRowPointDomain;
 
-impl PointDomain for PartitionedRowPointDomain {
-	type Dimension = EntryKind;
-	type Key = StoragePartitionedRowKey;
-	type MetricBucket = ();
-	type Row = MultiPointRow;
-
-	const METRIC_BUCKETS: usize = 1;
-
-	const SCOPE: &'static str = "multi_point_partitioned_row";
-
-	fn metric_bucket(_key: &StoragePartitionedRowKey) -> Option<usize> {
-		Some(0)
-	}
-
-	fn supersede(resident: &mut Self::Row, incoming: Self::Row) -> bool {
-		supersede_versioned(resident, incoming)
-	}
-
-	fn metric_bucket_at(_index: usize) -> Self::MetricBucket {}
-
-	fn metric_bucket_name(_slot: Self::MetricBucket) -> Cow<'static, str> {
-		Cow::Borrowed("row")
-	}
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct SeriesPointDomain;
 
-impl PointDomain for SeriesPointDomain {
-	type Dimension = EntryKind;
-	type Key = StorageSeriesKey;
-	type MetricBucket = ();
-	type Row = MultiPointRow;
-
-	const METRIC_BUCKETS: usize = 1;
-
-	const SCOPE: &'static str = "multi_point_series";
-
-	fn metric_bucket(_key: &StorageSeriesKey) -> Option<usize> {
-		Some(0)
-	}
-
-	fn supersede(resident: &mut Self::Row, incoming: Self::Row) -> bool {
-		supersede_versioned(resident, incoming)
-	}
-
-	fn metric_bucket_at(_index: usize) -> Self::MetricBucket {}
-
-	fn metric_bucket_name(_slot: Self::MetricBucket) -> Cow<'static, str> {
-		Cow::Borrowed("row")
-	}
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct PartitionedSeriesPointDomain;
-
-impl PointDomain for PartitionedSeriesPointDomain {
-	type Dimension = EntryKind;
-	type Key = StoragePartitionedSeriesKey;
-	type MetricBucket = ();
-	type Row = MultiPointRow;
-
-	const METRIC_BUCKETS: usize = 1;
-
-	const SCOPE: &'static str = "multi_point_partitioned_series";
-
-	fn metric_bucket(_key: &StoragePartitionedSeriesKey) -> Option<usize> {
-		Some(0)
-	}
-
-	fn supersede(resident: &mut Self::Row, incoming: Self::Row) -> bool {
-		supersede_versioned(resident, incoming)
-	}
-
-	fn metric_bucket_at(_index: usize) -> Self::MetricBucket {}
-
-	fn metric_bucket_name(_slot: Self::MetricBucket) -> Cow<'static, str> {
-		Cow::Borrowed("row")
-	}
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MultiReadMetrics {

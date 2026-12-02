@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_catalog::cache::{CatalogCache, load::CatalogCacheLoader};
-use reifydb_core::interface::catalog::{column::Column, id::NamespaceId};
+use reifydb_core::interface::catalog::{column::Column, id::object::NamespaceId};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

@@ -4,15 +4,22 @@
 use reifydb_core::{
 	error::diagnostic::query::unsupported_source_qualification,
 	expression::{
-		AccessObjectExpression, AddExpression, AndExpression, DivExpression, EqExpression, Expression,
-		GreaterThanEqExpression, GreaterThanExpression, LessThanEqExpression, LessThanExpression,
-		MulExpression, NotEqExpression, OrExpression, PrefixExpression, PrefixOperator, RemExpression,
-		SubExpression, TupleExpression, XorExpression,
+		Expression,
+		binary::{
+			AddExpression, AndExpression, DivExpression, EqExpression, GreaterThanEqExpression,
+			GreaterThanExpression, LessThanEqExpression, LessThanExpression, MulExpression,
+			NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
+		},
+		compound::{PrefixExpression, PrefixOperator, TupleExpression},
+		constant::AccessObjectExpression,
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
 use reifydb_rql_frontend::{
-	ast::ast::{Ast, AstInfix, AstPrefixOperator, InfixOperator},
+	ast::ast::{
+		Ast,
+		expression::{AstInfix, AstPrefixOperator, InfixOperator},
+	},
 	bump::BumpBox,
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};

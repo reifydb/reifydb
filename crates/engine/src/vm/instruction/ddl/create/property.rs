@@ -11,7 +11,7 @@ use reifydb_core::{
 	},
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::CreateColumnPropertyNode;
+use reifydb_rql::nodes::create::CreateColumnPropertyNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 

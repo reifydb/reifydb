@@ -6,7 +6,7 @@ use reifydb_value::value::{dictionary::DictionaryId, row_number::RowNumber};
 use super::*;
 use crate::{
 	interface::catalog::{object::ObjectId, storage::StorageId},
-	key::{catalog::DictionaryEntryKey, row::RowKey},
+	key::{catalog::dictionary::DictionaryEntryKey, row::RowKey},
 };
 
 #[test]

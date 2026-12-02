@@ -9,7 +9,7 @@ use reifydb_core::{
 	commit::tracker::WriteTracker,
 	common::CommitVersion,
 	interface::catalog::{
-		id::{QueueId, TableId},
+		id::{buffer::QueueId, object::TableId},
 		storage::StorageId,
 	},
 	key::{queue::QueueDeduplicationKey, row::RowKey},

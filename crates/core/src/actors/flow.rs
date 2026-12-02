@@ -17,7 +17,7 @@ use crate::{
 	common::CommitVersion,
 	delta::RemoveVisibility,
 	interface::{
-		catalog::{flow::FlowId, id::ViewId, object::ObjectId},
+		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 		commit::Loaded,
 	},
 };

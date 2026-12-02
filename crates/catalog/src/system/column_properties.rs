@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
-	id::NamespaceId,
+	id::object::NamespaceId,
 	vtable::VTable,
 };
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};

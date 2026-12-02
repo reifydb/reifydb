@@ -16,7 +16,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_deferred_windowed_view_group(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateDeferredWindowedViewGroupNode<'bump>,
+		create: logical::create::node::CreateDeferredWindowedViewGroupNode<'bump>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let namespace = self.resolve_view_namespace(rx, &create.group)?;
 		let own = format!("{}::{}", namespace.name(), create.group.name.text());

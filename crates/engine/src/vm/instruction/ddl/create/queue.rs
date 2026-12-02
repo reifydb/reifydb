@@ -4,7 +4,7 @@
 use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::queue::QueueToCreate;
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::CreateQueueNode;
+use reifydb_rql::nodes::create::CreateQueueNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

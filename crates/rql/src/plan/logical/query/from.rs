@@ -3,10 +3,10 @@
 
 use reifydb_core::{
 	error::diagnostic::query,
-	expression::{AliasExpression, IdentExpression},
+	expression::{AliasExpression, reference::IdentExpression},
 };
 use reifydb_rql_frontend::{
-	ast::ast::{Ast, AstFrom},
+	ast::ast::{Ast, query::AstFrom},
 	bump::BumpBox,
 };
 use reifydb_transaction::transaction::Transaction;

@@ -4,7 +4,7 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::id::{NamespaceId, TableId},
+	interface::catalog::id::object::{NamespaceId, TableId},
 	key::namespace::NamespaceTableKey,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

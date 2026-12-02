@@ -10,7 +10,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
-	key::operator::state::GroupId,
+	key::operator::state::group::GroupId,
 	metrics::heap::HeapSize,
 	operator_with::{ApplyWith, WithSpan},
 };

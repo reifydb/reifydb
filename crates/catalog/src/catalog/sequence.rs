@@ -4,7 +4,12 @@
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::interface::catalog::{
-	id::{ColumnId, QueueId, RingBufferId, SequenceId, SeriesId, TableId},
+	id::{
+		buffer::{QueueId, RingBufferId, SeriesId},
+		column::ColumnId,
+		index::SequenceId,
+		object::TableId,
+	},
 	object::ObjectId,
 };
 use reifydb_transaction::transaction::Transaction;

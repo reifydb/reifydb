@@ -6,7 +6,7 @@ use arrow_buffer::BooleanBuffer;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_core::value::{
-	batch::{batch, from_encoded_bytes, take_rows},
+	batch::{batch, encoded::from_encoded_bytes, select::take_rows},
 	column::{builder::ColumnBuilder, factory, scatter::scatter_merge},
 };
 use reifydb_value::value::{

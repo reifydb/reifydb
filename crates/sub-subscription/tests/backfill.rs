@@ -9,7 +9,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::{
 		catalog::{
-			id::SubscriptionId,
+			id::subscription::SubscriptionId,
 			object::ObjectId,
 			subscription::{SubscribeOptions, SubscribeOutcome},
 		},

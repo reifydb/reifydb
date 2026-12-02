@@ -12,7 +12,7 @@ use reifydb_core::{
 	},
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::CreateAuthenticationMethodNode;
+use reifydb_rql::nodes::security::CreateAuthenticationMethodNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

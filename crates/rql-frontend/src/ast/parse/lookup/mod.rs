@@ -5,7 +5,7 @@ use reifydb_core::common::JoinType;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	ast::{ast::AstLookup, parse::Parser},
+	ast::{ast::query::AstLookup, parse::Parser},
 	token::{
 		keyword::Keyword::{Inner, Left, Lookup},
 		operator::Operator::As,

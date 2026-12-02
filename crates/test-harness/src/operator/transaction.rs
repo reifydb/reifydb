@@ -12,7 +12,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::KEYSPACES,
-		state::{GroupId, GroupStateKey, KeyspaceId, OperatorStateKey},
+		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 };
 use reifydb_flow_async::transaction::{

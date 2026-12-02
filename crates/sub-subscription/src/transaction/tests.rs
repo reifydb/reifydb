@@ -9,7 +9,9 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, store::RowLimit},
-	key::operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceId, OperatorStateKey},
+	key::operator::state::{
+		GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, group_key::GroupStateRange,
+	},
 };
 use reifydb_value::util::hash::Hash128;
 

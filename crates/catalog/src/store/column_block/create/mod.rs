@@ -5,7 +5,7 @@ use reifydb_codec::row::{catalog::EncodedCatalogRowBuilder, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockKind, ColumnBlockSource, ColumnStats},
-		id::{ColumnBlockId, NamespaceId},
+		id::{column::ColumnBlockId, object::NamespaceId},
 	},
 	key::column::{ColumnBlockKey, SeriesColumnBlockKey, TableColumnBlockKey},
 };

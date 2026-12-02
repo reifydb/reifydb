@@ -25,7 +25,7 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	internal_err,
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask, OperatorStateKey},
+	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::heap::{DropCounts, OperatorSample},
 };
 use reifydb_evaluate::lower::LoweredExpr;

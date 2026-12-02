@@ -4,8 +4,11 @@
 use std::mem;
 
 use reifydb_core::expression::{
-	AliasExpression, ConstantExpression, Expression, IdentExpression, IfExpression, PrefixExpression,
-	PrefixOperator, name::canonical_name,
+	AliasExpression, Expression,
+	compound::{IfExpression, PrefixExpression, PrefixOperator},
+	constant::ConstantExpression,
+	name::canonical_name,
+	reference::IdentExpression,
 };
 use reifydb_value::{fragment::Fragment, value::Value};
 

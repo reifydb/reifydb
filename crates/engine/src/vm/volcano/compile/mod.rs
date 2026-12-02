@@ -2,12 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 mod join;
+mod source;
 mod transform;
 mod vtable;
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{id::IndexId, view::ViewStorageKind};
+use reifydb_core::interface::catalog::{id::index::IndexId, view::ViewStorageKind};
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{
 	nodes::{
@@ -34,6 +35,8 @@ use super::{
 	run_tests::RunTestsQueryNode,
 };
 #[cfg(feature = "column")]
+use crate::vm::volcano::compile::source::row_store_scan;
+#[cfg(feature = "column")]
 use crate::vm::volcano::scan::{
 	column_series::ColumnSeriesScanNode, column_table::ColumnTableScanNode,
 	column_unsupported::UnsupportedColumnScanNode,
@@ -43,6 +46,7 @@ use crate::vm::volcano::{
 	append::UnsupportedAppendNode,
 	assert::{AssertNode, AssertWithoutInputNode},
 	changes::UnsupportedChangesNode,
+	compile::source::extract_source_name_from_query,
 	distinct::DistinctNode,
 	environment::EnvironmentNode,
 	filter::FilterNode,
@@ -52,7 +56,7 @@ use crate::vm::volcano::{
 	mark_sumtype_tags::MarkSumtypeTagsNode,
 	partition_parameter::{choose_partition, choose_partitions},
 	query::{QueryContext, QueryNode},
-	row_lookup::{RowListLookupNode, RowPointLookupNode, RowRangeScanNode, choose_row_lookup},
+	row_lookup::{choose_row_lookup, list::RowListLookupNode, point::RowPointLookupNode, range::RowRangeScanNode},
 	scan::{
 		dictionary::DictionaryScanNode, index::IndexScanNode, queue::QueueScan, remote::RemoteFetchNode,
 		ringbuffer::RingBufferScan, series::SeriesScanNode as VolcanoSeriesScanNode, table::TableScanNode,
@@ -65,38 +69,6 @@ use crate::vm::volcano::{
 	variable::VariableNode,
 	window::UnsupportedWindowNode,
 };
-
-fn extract_source_name_from_query(plan: &RqlQueryPlan) -> Option<Fragment> {
-	match plan {
-		RqlQueryPlan::TableScan(node) => Some(Fragment::internal(node.source.def().name.clone())),
-		RqlQueryPlan::ViewScan(node) => Some(Fragment::internal(node.source.def().name())),
-		RqlQueryPlan::RingBufferScan(node) => Some(Fragment::internal(node.source.def().name.clone())),
-		RqlQueryPlan::DictionaryScan(node) => Some(Fragment::internal(node.source.def().name.clone())),
-		RqlQueryPlan::SeriesScan(node) => Some(Fragment::internal(node.source.def().name.clone())),
-		RqlQueryPlan::QueueScan(node) => Some(Fragment::internal(node.source.def().name.clone())),
-		RqlQueryPlan::RemoteScan(_) => None,
-		RqlQueryPlan::Assert(node) => node.input.as_ref().and_then(|p| extract_source_name_from_query(p)),
-		RqlQueryPlan::Filter(node) => extract_source_name_from_query(&node.input),
-		RqlQueryPlan::Map(node) => node.input.as_ref().and_then(|p| extract_source_name_from_query(p)),
-		RqlQueryPlan::Take(node) => extract_source_name_from_query(&node.input),
-		_ => None,
-	}
-}
-
-#[cfg(feature = "column")]
-fn row_store_scan(plan: &RqlQueryPlan) -> Option<String> {
-	match plan {
-		RqlQueryPlan::ViewScan(node) => Some(format!("view '{}'", node.source.def().name())),
-		RqlQueryPlan::RingBufferScan(node) => Some(format!("ring buffer '{}'", node.source.def().name)),
-		RqlQueryPlan::QueueScan(node) => Some(format!("queue '{}'", node.source.def().name)),
-		RqlQueryPlan::DictionaryScan(node) => Some(format!("dictionary '{}'", node.source.def().name)),
-		RqlQueryPlan::IndexScan(node) => Some(format!("index scan of table '{}'", node.source.def().name)),
-		RqlQueryPlan::RowPointLookup(node) => Some(format!("row lookup on '{}'", node.source.name())),
-		RqlQueryPlan::RowListLookup(node) => Some(format!("row lookup on '{}'", node.source.name())),
-		RqlQueryPlan::RowRangeScan(node) => Some(format!("row range scan on '{}'", node.source.name())),
-		_ => None,
-	}
-}
 
 #[instrument(name = "volcano::compile", level = "debug", skip_all)]
 pub(crate) fn compile<'a>(

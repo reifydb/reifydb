@@ -8,7 +8,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::ColumnId,
+		id::column::ColumnId,
 	},
 	internal,
 	key::column::ColumnsKey,

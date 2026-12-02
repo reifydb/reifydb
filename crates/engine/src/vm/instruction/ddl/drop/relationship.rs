@@ -3,7 +3,7 @@
 
 use arrow_array::RecordBatch;
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::DropRelationshipNode;
+use reifydb_rql::nodes::drop::DropRelationshipNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -17,7 +17,7 @@ use reifydb_core::{
 		flow::{OperatorCapability, from_bitmask},
 	},
 	metrics::heap::{DropCounts, OperatorSample, StateMemory},
-	value::batch::{empty_batch, reattach_dictionary_ids},
+	value::batch::{empty_batch, group::reattach_dictionary_ids},
 };
 use reifydb_extension::{
 	callbacks::extern_c::builder::{BuilderRegistry, with_registry},

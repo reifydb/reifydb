@@ -7,7 +7,7 @@ use reifydb_codec::row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptR
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::QueueId,
+			id::buffer::QueueId,
 			queue::{
 				Queue, QueueAttemptRecord, QueueItemState, QueueItemStatus, QueuePartitionCounters,
 				decode_queue_attempt, decode_queue_item_state, decode_queue_partition_counters,

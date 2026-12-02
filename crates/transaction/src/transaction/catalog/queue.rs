@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackQueueChangeOperations,
-	id::{NamespaceId, QueueId},
+	id::{buffer::QueueId, object::NamespaceId},
 	queue::Queue,
 };
 use reifydb_value::error::ValueError;

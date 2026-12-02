@@ -4,7 +4,7 @@
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackColumnBlockChangeOperations,
 	column_block::ColumnBlock,
-	id::{ColumnBlockId, SeriesId, TableId},
+	id::{buffer::SeriesId, column::ColumnBlockId, object::TableId},
 };
 use reifydb_transaction::{
 	change::TransactionalColumnBlockChanges,

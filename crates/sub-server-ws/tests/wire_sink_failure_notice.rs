@@ -6,7 +6,7 @@ use std::sync::Arc;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
-use reifydb_core::{interface::catalog::id::SubscriptionId, value::batch::batch};
+use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::batch};
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,

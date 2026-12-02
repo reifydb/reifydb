@@ -22,15 +22,18 @@ use reifydb_core::{
 	event::EventBus,
 	interface::{
 		catalog::{
-			id::{IndexId, TableId},
+			id::{index::IndexId, object::TableId},
 			object::ObjectId,
 		},
 		store::MultiVersionRow,
 	},
 	key::{
-		any::{Field, KeyFields, TaggedKey},
+		any::{
+			TaggedKey,
+			field::{Field, KeyFields},
+		},
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
-		catalog::IndexEntryKey,
+		catalog::index::IndexEntryKey,
 		tag::KeyTag,
 	},
 	testing::ProfileConfig,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::QueueId;
+use reifydb_core::interface::catalog::id::buffer::QueueId;
 use reifydb_routine_abi::error::QueueError;
 use reifydb_value::{
 	fragment::Fragment,

@@ -5,11 +5,14 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{ColumnId, NamespaceId, TableId},
+		id::{
+			column::ColumnId,
+			object::{NamespaceId, TableId},
+		},
 		property::ColumnPropertyKind,
 		table::Table,
 	},
-	key::{catalog::TableKey, namespace::NamespaceTableKey},
+	key::{catalog::object::TableKey, namespace::NamespaceTableKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{

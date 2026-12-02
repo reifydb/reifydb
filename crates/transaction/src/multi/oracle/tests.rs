@@ -12,7 +12,13 @@ use std::{
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{default, interface::store::MultiVersionGet, testing::ProfileConfig, wal::WalRecord};
+use reifydb_core::{
+	default,
+	interface::{operator::OperatorSection, store::MultiVersionGet},
+	testing::ProfileConfig,
+	util::bloom::hash_item,
+	wal::{CommitRecord, WalRecord},
+};
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::MockClock};
 use reifydb_store_multi::MultiStore;
 use reifydb_value::{
@@ -22,7 +28,7 @@ use reifydb_value::{
 
 use super::*;
 use crate::{
-	multi::transaction::version::VersionProvider,
+	multi::{oracle::cleanup::cleanup_old_windows, transaction::version::VersionProvider},
 	wal::{memory_wal, nop_wal},
 };
 
@@ -65,12 +71,12 @@ use std::ops::Bound;
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{IndexId, TableId},
+		id::{index::IndexId, object::TableId},
 		object::ObjectId,
 	},
 	key::{
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
-		catalog::IndexEntryKey,
+		catalog::index::IndexEntryKey,
 	},
 	value::index::encoded::EncodedIndexKey,
 };

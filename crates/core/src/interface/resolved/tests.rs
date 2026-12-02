@@ -9,9 +9,16 @@ use reifydb_value::{
 use super::*;
 use crate::{
 	common::TimeSource,
-	interface::catalog::{
-		column::ColumnIndex,
-		id::{ColumnId, NamespaceId, TableId},
+	interface::{
+		catalog::{
+			column::{Column, ColumnIndex},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, TableId},
+			},
+			table::Table,
+		},
+		resolved::{column::ResolvedColumn, object::ResolvedObject, table::ResolvedTable},
 	},
 };
 

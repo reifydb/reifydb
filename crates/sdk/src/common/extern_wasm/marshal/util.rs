@@ -3,7 +3,7 @@
 
 use arrow_array::RecordBatch;
 use reifydb_codec::tag::ValueKind;
-use reifydb_core::error::diagnostic::flow::extern_column_type_unsupported;
+use reifydb_core::error::diagnostic::flow::external::extern_column_type_unsupported;
 use reifydb_value::{
 	error,
 	error::ValueError,

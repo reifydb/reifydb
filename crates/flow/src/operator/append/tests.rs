@@ -12,7 +12,7 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowEdge, FlowId},
-		id::TableId,
+		id::object::TableId,
 	},
 	operator_with::DistinctWith,
 	value::{

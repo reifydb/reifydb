@@ -3,8 +3,8 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
-	interface::catalog::{id::RelationshipId, relationship::Relationship},
-	key::catalog::RelationshipKey,
+	interface::catalog::{id::object::RelationshipId, relationship::Relationship},
+	key::catalog::object::RelationshipKey,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;

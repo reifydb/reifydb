@@ -39,7 +39,7 @@ fn compile_equi_or_nested<'a>(
 	let left_node = compile(left, rx, context.clone());
 	let right_node = compile(*right, rx, context.clone());
 
-	let analysis = hash::extract_equi_keys(&on);
+	let analysis = hash::equi::extract_equi_keys(&on);
 	if !analysis.equi_keys.is_empty() {
 		if is_left_join {
 			Box::new(HashJoinNode::new_left(left_node, right_node, analysis, effective_alias))

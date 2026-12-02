@@ -18,14 +18,18 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::FlowId,
-			id::ViewId,
+			id::{buffer::RingBufferId, object::ViewId},
 			ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
 			series::SeriesPartitionMetadata,
 			view::View,
 		},
 		store::MultiVersionRow,
 	},
-	key::ringbuffer::RingBufferMetadataKey,
+	key::{
+		ringbuffer::RingBufferMetadataKey,
+		row::{RowKey, partitioned::PartitionedRowKey},
+		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
+	},
 };
 use reifydb_runtime::{
 	actor::{
@@ -40,7 +44,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{error::TransactionError, multi::RangeScope};
 use reifydb_value::{
 	params,
-	value::{Value, duration::Duration as ValueDuration},
+	value::{Value, duration::Duration as ValueDuration, partition::Partition, row_number::RowNumber},
 };
 
 use super::*;

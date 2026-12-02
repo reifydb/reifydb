@@ -15,16 +15,16 @@ use reifydb_core::{
 			policy::{DataOp, PolicyTargetType},
 			table::Table,
 		},
-		resolved::{ResolvedNamespace, ResolvedObject, ResolvedTable},
+		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
 	key::{
 		any::TaggedKey,
-		row::{PartitionedRowKey, RowKeyRange},
+		row::{RowKeyRange, partitioned::PartitionedRowKey},
 	},
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::{nodes::DeleteTableNode, query::QueryPlan};
+use reifydb_rql::{nodes::mutate::DeleteTableNode, query::QueryPlan};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,

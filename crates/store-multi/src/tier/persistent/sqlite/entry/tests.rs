@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::{RingBufferId, TableId, ViewId};
+use reifydb_core::interface::catalog::id::{
+	buffer::RingBufferId,
+	object::{TableId, ViewId},
+};
 
 use super::*;
 

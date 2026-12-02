@@ -16,7 +16,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::RemoveVisibility,
 	interface::{
-		catalog::{flow::FlowId, id::ViewId, object::ObjectId},
+		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 		change::{Change, ChangeOrigin},
 	},
 	key::any::TaggedKey,

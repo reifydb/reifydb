@@ -10,16 +10,16 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::{
 		catalog::{series::Series, storage::StorageId},
-		resolved::ResolvedSeries,
+		resolved::buffer::ResolvedSeries,
 		store::MultiVersionRow,
 	},
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		series::{PartitionedSeriesRowKeyRange, SeriesRowKeyRange},
+		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 	value::{
-		batch::{batch, batch_with, decode_cells},
+		batch::{batch, batch_with, encoded::decode_cells},
 		column::{
 			builder::ColumnBuilder,
 			factory::{datetime, none_typed, uint1},

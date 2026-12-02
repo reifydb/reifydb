@@ -17,11 +17,11 @@ use reifydb_core::{
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::nodes::{CompiledViewStorageKind, CreateDeferredViewNode};
+use reifydb_rql::nodes::create::{CompiledViewStorageKind, CreateDeferredViewNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 
-use super::{create_deferred_view_flow, extract_view_sort, view_storage};
+use super::{extract_view_sort, flow::create_deferred_view_flow, view_storage};
 use crate::vm::services::Services;
 
 pub(crate) fn create_deferred_view(

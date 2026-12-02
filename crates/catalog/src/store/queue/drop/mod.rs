@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::QueueId,
+	interface::catalog::id::buffer::QueueId,
 	key::{namespace::NamespaceQueueKey, queue::QueueKey},
 };
 use reifydb_transaction::{

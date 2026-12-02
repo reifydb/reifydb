@@ -7,7 +7,11 @@ use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use factory::{float8, uint8};
 use reifydb_core::{
-	expression::{CastExpression, ConstantExpression, Expression, PrefixOperator, TypeExpression},
+	expression::{
+		Expression,
+		compound::PrefixOperator,
+		constant::{CastExpression, ConstantExpression, TypeExpression},
+	},
 	interface::evaluate::TargetColumn,
 	value::column::{
 		arith::{add::add_columns, div::div_columns, mul::mul_columns, rem::rem_columns, sub::sub_columns},

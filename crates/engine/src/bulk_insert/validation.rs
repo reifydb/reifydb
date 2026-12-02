@@ -22,7 +22,7 @@ use reifydb_value::{
 };
 
 use super::coerce::RowCoercer;
-use crate::{error::EngineError, vm::instruction::dml::series_insert::VariantTags};
+use crate::{error::EngineError, vm::instruction::dml::series_insert::variant_tag::VariantTags};
 
 const TAG: &str = "tag";
 

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
-use reifydb_core::interface::catalog::id::SubscriptionId;
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_value::{
 	error::Diagnostic,
 	value::{diff_type::DiffType, duration::Duration},

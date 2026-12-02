@@ -7,9 +7,9 @@ use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number:
 
 use super::KeyTag;
 use crate::{
-	interface::catalog::id::QueueId,
+	interface::catalog::id::buffer::QueueId,
 	key::{
-		any::{ByteEncoding, Field, KeyFields, Width},
+		any::field::{ByteEncoding, Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
 	},
 };

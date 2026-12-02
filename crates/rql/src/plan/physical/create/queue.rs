@@ -15,7 +15,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_queue(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateQueueNode<'_>,
+		create: logical::create::node::CreateQueueNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.queue.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

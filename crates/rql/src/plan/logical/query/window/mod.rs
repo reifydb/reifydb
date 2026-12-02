@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{expression::Expression, operator_with::WindowWith};
-use reifydb_rql_frontend::ast::ast::{Ast, AstWindow};
+use reifydb_rql_frontend::ast::ast::{Ast, query::AstWindow};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{

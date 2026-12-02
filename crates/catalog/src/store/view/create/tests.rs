@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
-	interface::catalog::id::{NamespaceId, ViewId},
+	interface::catalog::id::object::{NamespaceId, ViewId},
 	key::namespace::NamespaceViewKey,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

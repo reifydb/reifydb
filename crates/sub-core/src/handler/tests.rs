@@ -4,8 +4,8 @@
 use reifydb_engine::subscription::HydrateError;
 use reifydb_value::error::{Diagnostic, ValueError};
 
-use super::{SubscribeError, end_remote_proxy};
-use crate::errors::CreateSubscriptionError;
+use super::SubscribeError;
+use crate::{errors::CreateSubscriptionError, handler::remote::end_remote_proxy};
 
 fn error_with_code(code: &str) -> ValueError {
 	ValueError(Box::new(Diagnostic {

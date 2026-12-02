@@ -13,7 +13,7 @@ use reifydb_codec::row::{
 };
 use reifydb_core::{
 	common::CommitVersion,
-	interface::{catalog::id::RingBufferId, store::MultiVersionRow},
+	interface::{catalog::id::buffer::RingBufferId, store::MultiVersionRow},
 	key::bound::TaggedKeyBoundRange,
 	ring::{Evicted, oldest_first},
 };

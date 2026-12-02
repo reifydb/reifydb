@@ -32,7 +32,7 @@ fn the_runner_reports_sealed_and_refused_drops_under_their_own_reasons() {
 use std::collections::{BTreeMap, HashMap};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{key::operator::state::GroupId, metrics::scan::PageRequests, state::timer::TimerKind};
+use reifydb_core::{key::operator::state::group::GroupId, metrics::scan::PageRequests, state::timer::TimerKind};
 use reifydb_store_operator::actor::resident_flush::flush_now;
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{

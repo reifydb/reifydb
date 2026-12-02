@@ -86,7 +86,7 @@ use crate::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{ColumnId, NamespaceId, SeriesId},
+		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 	},
 	value::column::builder::ColumnBuilder,
 };

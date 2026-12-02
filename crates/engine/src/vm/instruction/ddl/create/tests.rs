@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_value::factory::time::secs;
 
-use super::check_operator_with_requirements;
+use super::requirements::check_operator_with_requirements;
 
 fn managed_library() -> OperatorLibrary {
 	let library = OperatorLibrary::new();

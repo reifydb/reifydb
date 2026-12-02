@@ -9,7 +9,7 @@ use datafusion_common::{DataFusionError, internal_err};
 use datafusion_expr::{
 	BinaryExpr, ColumnarValue, Expr, Operator, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature,
 };
-use reifydb_core::expression::{BetweenExpression, Expression, name::display_label};
+use reifydb_core::expression::{Expression, binary::BetweenExpression, name::display_label};
 use reifydb_value::{
 	error::{BinaryOp, Diagnostic, IntoDiagnostic, LogicalOp, TypeError, ValueError},
 	fragment::Fragment,

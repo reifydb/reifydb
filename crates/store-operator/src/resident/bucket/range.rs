@@ -6,7 +6,7 @@ use std::ops::Bound;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, GroupStateKey},
+	key::operator::state::{GroupStateKey, group::GroupId},
 };
 use smallvec::SmallVec;
 

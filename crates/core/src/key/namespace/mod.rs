@@ -10,12 +10,14 @@ use crate::{
 	interface::catalog::{
 		flow::FlowId,
 		id::{
-			BindingId, HandlerId, NamespaceId, ProcedureId, QueueId, RingBufferId, SeriesId, SinkId,
-			SourceId, TableId, ViewId, WindowedViewGroupId,
+			buffer::{QueueId, RingBufferId, SeriesId},
+			connector::{BindingId, SinkId, SourceId},
+			object::{NamespaceId, TableId, ViewId, WindowedViewGroupId},
+			routine::{HandlerId, ProcedureId},
 		},
 	},
 	key::{
-		any::{Field, KeyFields, Width},
+		any::field::{Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
 	},
 };

@@ -3,7 +3,11 @@
 
 use crate::{
 	ast::{
-		ast::{Ast, AstAlter, AstAlterSequence, AstLiteral},
+		ast::{
+			Ast,
+			alter::{AstAlter, AstAlterSequence},
+			query::AstLiteral,
+		},
 		parse::Parser,
 	},
 	bump::Bump,

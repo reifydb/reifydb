@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{NamespaceId, TestId};
+use crate::interface::catalog::id::{object::NamespaceId, routine::TestId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Test {

@@ -12,7 +12,7 @@ use reifydb_core::{
 	common::OnEmpty,
 	interface::catalog::flow::OperatorId,
 	internal_err,
-	key::operator::state::GroupId,
+	key::operator::state::group::GroupId,
 	metrics::heap::{DropCounts, HeapSize},
 	state::timer::TimerKind,
 };

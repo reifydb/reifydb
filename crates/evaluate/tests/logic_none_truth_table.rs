@@ -5,7 +5,7 @@ use arrow_array::{Array, ArrayRef};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::{
-	expression::PrefixOperator,
+	expression::compound::PrefixOperator,
 	value::column::{factory, nulls::with_nulls},
 };
 use reifydb_evaluate::expression::{logic::execute_logical_op, prefix::prefix_apply};

@@ -13,9 +13,11 @@ use reifydb_core::{
 		change::{Change, Diff},
 		flow::OperatorCapability,
 	},
-	key::operator::state::{GroupId, GroupStateKey, IntoGroupStateKey, KeyspaceId, OperatorStateKey},
+	key::operator::state::{
+		GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, group_key::IntoGroupStateKey,
+	},
 	metrics::heap::{HeapSize, OperatorSample},
-	value::batch::{empty_batch, take_rows},
+	value::batch::{empty_batch, select::take_rows},
 };
 use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};

@@ -11,7 +11,10 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
-		id::{RingBufferId, SeriesId, TableId, ViewId},
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			object::{TableId, ViewId},
+		},
 		object::ObjectId,
 	},
 	operator_with::Emit,

@@ -8,7 +8,7 @@ use reifydb::{
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	key::operator::state::{GroupId, managed_key_in},
+	key::operator::state::{group::GroupId, range::managed_key_in},
 	operator_with::ApplyWith,
 };
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};

@@ -8,7 +8,7 @@ use reifydb::{
 use reifydb_core::{
 	common::{ChangeVersion, SourceVersion},
 	interface::catalog::{
-		id::{TableId, ViewId},
+		id::object::{TableId, ViewId},
 		object::ObjectId,
 	},
 };

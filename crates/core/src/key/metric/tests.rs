@@ -5,7 +5,7 @@ use reifydb_codec::key::decode_u8;
 
 use super::*;
 use crate::{
-	interface::catalog::{id::TableId, object::ObjectId},
+	interface::catalog::{id::object::TableId, object::ObjectId},
 	key::any::MetricKey,
 };
 

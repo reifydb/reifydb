@@ -4,7 +4,7 @@
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use reifydb_core::value::{
-	batch::{batch, take_rows},
+	batch::{batch, select::take_rows},
 	column::{
 		arith::{
 			ArithOp as CoreArithOp,

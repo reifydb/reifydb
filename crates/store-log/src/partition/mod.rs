@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::HashSet,
-	path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use reifydb_codec::log::{
 	LogIndex, LogOffset, LogVersion, Term,
@@ -12,9 +9,7 @@ use reifydb_codec::log::{
 	record::Record,
 	vote::State,
 };
-use reifydb_runtime::io::fs::{
-	Create, Filesystem, FsError, Len, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink,
-};
+use reifydb_runtime::io::fs::{Create, Filesystem, Len, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink};
 use reifydb_value::{
 	byte_size::ByteSize,
 	clock::ClockNow,
@@ -24,11 +19,17 @@ use reifydb_value::{
 use crate::{
 	cursor::Cursor,
 	error::StoreLogError,
-	index::{Index, find_at, header, read},
+	index::{Index, find_at, read},
+	partition::files::{
+		after, base_indexes_of, discard, expired, last_of, new_pair, rebuild, rebuildable, remove, sweep, widen,
+	},
 	reader::{clamp, log_floor, record, register, unregister, version_of},
-	segment::{STAGING_SUFFIX, Scan, Segment, Torn, parent, scan, sync_path},
+	segment::{Scan, Segment, Torn, parent, scan, sync_path},
 	vote::Vote,
 };
+
+pub(crate) mod files;
+mod roll;
 
 pub const NAME_DIGITS: usize = 20;
 pub const LOG_SUFFIX: &str = ".log";
@@ -394,162 +395,6 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 	pub fn head(&self) -> Option<LogVersion> {
 		self.head
 	}
-
-	pub fn compact_to(&mut self, index: LogIndex) -> Result<(), StoreLogError> {
-		let mut state = self.vote.state();
-		if index == state.snapshot_index {
-			return Ok(());
-		}
-		let low = state.snapshot_index;
-		let high = self.commit_index();
-		let found = if index >= low && index <= high {
-			self.record_at(index)?
-		} else {
-			None
-		};
-		let Some(record) = found else {
-			return Err(StoreLogError::CompactOutOfRange {
-				dir: self.dir.clone(),
-				low,
-				high,
-				found: index,
-			});
-		};
-		state.snapshot_index = index;
-		state.snapshot_term = record.term;
-		self.vote.save(state)
-	}
-
-	pub fn rebase(&mut self, index: LogIndex, term: Term) -> Result<(), StoreLogError> {
-		let mut state = self.vote.state();
-		state.commit_index = state.commit_index.max(index);
-		state.snapshot_index = index;
-		state.snapshot_term = term;
-		self.vote.save(state)?;
-		self.empty_to(after(index))?;
-		Ok(())
-	}
-
-	pub fn last_index(&self) -> Option<LogIndex> {
-		self.tail().map(|(index, _)| index)
-	}
-
-	pub fn last_term(&self) -> Option<Term> {
-		self.tail().map(|(_, term)| term)
-	}
-
-	fn tail(&self) -> Option<(LogIndex, Term)> {
-		self.last.or_else(|| {
-			let state = self.vote.state();
-			(state.snapshot_index != LogIndex::ZERO).then_some((state.snapshot_index, state.snapshot_term))
-		})
-	}
-
-	fn behind_snapshot(&self) -> Result<bool, StoreLogError> {
-		let state = self.vote.state();
-		let held = self.last.map(|(index, _)| index).unwrap_or(before(self.base_indexes[0]));
-		if held < state.snapshot_index {
-			return Ok(true);
-		}
-		Ok(state.snapshot_index != LogIndex::ZERO
-			&& self.record_at(state.snapshot_index)?
-				.is_some_and(|record| record.term != state.snapshot_term))
-	}
-
-	fn empty_to(&mut self, base_index: LogIndex) -> Result<Scan, StoreLogError> {
-		for base in self.bases[1..].iter().rev() {
-			remove(&self.fs, &self.dir.join(log_name(*base)))?;
-			remove(&self.fs, &self.dir.join(index_name(*base)))?;
-		}
-		self.bases.truncate(1);
-		self.base_indexes.truncate(1);
-		let base = self.bases[0];
-		let log = self.dir.join(log_name(base));
-		let (mut segment, _) = Segment::recover(&self.fs, &log)?;
-		segment.reset(self.config.segment_bytes)?;
-		let scanned = scan(&self.fs, &log)?;
-		let (mut index, _) = Index::recover(
-			&self.fs,
-			&self.dir.join(index_name(base)),
-			self.config.index_interval,
-			&scanned,
-		)?;
-		index.rebase(base_index)?;
-		self.fs.sync_dir(&self.dir)?;
-		self.segment = segment;
-		self.index = index;
-		self.base_indexes[0] = base_index;
-		self.timestamps = None;
-		self.head = None;
-		self.last = None;
-		self.opened_at = self.clock.now();
-		clamp(&self.fs, &self.dir, LogVersion::ZERO)?;
-		Ok(scanned)
-	}
-
-	fn must_roll(&self, record: &Record) -> bool {
-		let head = self.segment.head();
-		if head == LogOffset::ZERO {
-			return false;
-		}
-		if head.as_u64() + record.encoded_len() as u64 > self.segment.capacity().as_bytes() {
-			return true;
-		}
-		self.aged()
-	}
-
-	fn aged(&self) -> bool {
-		match self.clock.now().checked_sub(self.config.segment_age) {
-			Some(deadline) => self.opened_at <= deadline,
-			None => false,
-		}
-	}
-
-	fn roll(&mut self, base: LogVersion, base_index: LogIndex) -> Result<(), StoreLogError> {
-		self.seal()?;
-		let (segment, index) = new_pair(&self.fs, &self.dir, self.config, base, base_index)?;
-		self.segment = segment;
-		self.index = index;
-		self.bases.push(base);
-		self.base_indexes.push(base_index);
-		self.timestamps = None;
-		self.opened_at = self.clock.now();
-		Ok(())
-	}
-}
-
-fn base_indexes_of<F: Filesystem + Open>(
-	fs: &F,
-	dir: &Path,
-	bases: &[LogVersion],
-	active: LogIndex,
-) -> Result<Vec<LogIndex>, StoreLogError> {
-	let mut out = vec![active; bases.len()];
-	for at in (0..bases.len() - 1).rev() {
-		out[at] = match header(fs, &dir.join(index_name(bases[at]))) {
-			Ok(found) => found.base_index,
-			Err(error) if !rebuildable(&error) => return Err(error),
-			Err(_) => rescanned_base_index(fs, dir, bases[at], out[at + 1])?,
-		};
-	}
-	if !out.windows(2).all(|pair| pair[0] < pair[1]) {
-		for at in (0..bases.len() - 1).rev() {
-			out[at] = rescanned_base_index(fs, dir, bases[at], out[at + 1])?;
-		}
-	}
-	Ok(out)
-}
-
-fn rescanned_base_index<F: Filesystem + Open>(
-	fs: &F,
-	dir: &Path,
-	base: LogVersion,
-	fallback: LogIndex,
-) -> Result<LogIndex, StoreLogError> {
-	Ok(match scan(fs, &dir.join(log_name(base)))?.records.first() {
-		Some(record) => record.index,
-		None => fallback,
-	})
 }
 
 pub fn sync<F: Filesystem + OpenMut>(fs: &F, dir: &Path, base: LogVersion) -> Result<(), StoreLogError> {
@@ -595,129 +440,6 @@ pub fn bases_in<F: ReadDir>(fs: &F, dir: &Path) -> Result<Vec<LogVersion>, Store
 		.collect();
 	bases.sort_unstable();
 	Ok(bases)
-}
-
-fn sweep<F: ReadDir + Unlink>(fs: &F, dir: &Path) -> Result<(), StoreLogError> {
-	let entries = fs.read_dir(dir)?;
-	let bases: HashSet<LogVersion> = entries.iter().filter_map(|path| name_of(path)).filter_map(base_of).collect();
-	for path in &entries {
-		if path.as_os_str().as_encoded_bytes().ends_with(STAGING_SUFFIX.as_bytes()) {
-			remove(fs, path)?;
-			continue;
-		}
-		if let Some(base) = name_of(path).and_then(index_base_of)
-			&& !bases.contains(&base)
-		{
-			remove(fs, path)?;
-		}
-	}
-	Ok(())
-}
-
-fn expired<F: Filesystem + Open>(
-	fs: &F,
-	dir: &Path,
-	base: LogVersion,
-	deadline: DateTime,
-) -> Result<bool, StoreLogError> {
-	match header(fs, &dir.join(index_name(base))) {
-		Ok(found) => Ok(found.timestamps.is_some_and(|range| range.max <= deadline)),
-		Err(error) if rebuildable(&error) => Ok(false),
-		Err(error) => Err(error),
-	}
-}
-
-pub(crate) fn rebuildable(error: &StoreLogError) -> bool {
-	matches!(
-		error,
-		StoreLogError::NotFound(_)
-			| StoreLogError::IndexShort { .. }
-			| StoreLogError::IndexMagic { .. }
-			| StoreLogError::IndexCorrupt(_)
-	)
-}
-
-fn remove<F: Unlink>(fs: &F, path: &Path) -> Result<(), StoreLogError> {
-	match fs.unlink(path) {
-		Err(FsError::NotFound(_)) => Ok(()),
-		other => Ok(other?),
-	}
-}
-
-fn discard<F: Unlink>(fs: &F, dir: &Path, base: LogVersion) -> Result<(), StoreLogError> {
-	remove(fs, &dir.join(index_name(base)))?;
-	remove(fs, &dir.join(log_name(base)))
-}
-
-fn rebuild<F: Filesystem + Create + Open + Rename + SyncDir + Unlink>(
-	fs: &F,
-	dir: &Path,
-	config: Config,
-	base: LogVersion,
-	scan: &Scan,
-) -> Result<Index<F>, StoreLogError> {
-	let first = scan.records.first().expect("a rebuild without records is discarded, never rebuilt");
-	let path = dir.join(index_name(base));
-	remove(fs, &path)?;
-	let mut index = Index::create(fs, &path, base, first.index, config.index_interval)?;
-	let mut at = LogOffset::ZERO;
-	for record in &scan.records {
-		index.append(record.version, record.index, at)?;
-		at = at.advance(record.encoded_len() as u64);
-	}
-	index.sync()?;
-	Ok(index)
-}
-
-fn new_pair<F: Filesystem + Create + Open + Rename + SyncDir + Unlink>(
-	fs: &F,
-	dir: &Path,
-	config: Config,
-	base: LogVersion,
-	base_index: LogIndex,
-) -> Result<(Segment<F>, Index<F>), StoreLogError> {
-	let segment = Segment::create(fs, &dir.join(log_name(base)), config.segment_bytes)?;
-	let index = Index::create(fs, &dir.join(index_name(base)), base, base_index, config.index_interval)?;
-	Ok((segment, index))
-}
-
-fn last_of<F: Filesystem + Open>(
-	fs: &F,
-	dir: &Path,
-	bases: &[LogVersion],
-	active: Option<&Record>,
-) -> Result<Option<(LogVersion, LogIndex, Term)>, StoreLogError> {
-	if let Some(record) = active {
-		return Ok(Some((record.version, record.index, record.term)));
-	}
-	for base in bases.iter().rev().skip(1) {
-		let scanned = scan(fs, &dir.join(log_name(*base)))?;
-		if let Some(record) = scanned.records.last() {
-			return Ok(Some((record.version, record.index, record.term)));
-		}
-	}
-	Ok(None)
-}
-
-fn after(index: LogIndex) -> LogIndex {
-	LogIndex::new(index.as_u64() + 1)
-}
-
-fn before(index: LogIndex) -> LogIndex {
-	LogIndex::new(index.as_u64().saturating_sub(1))
-}
-
-fn widen(range: Option<TimestampRange>, timestamp: DateTime) -> Option<TimestampRange> {
-	Some(match range {
-		None => TimestampRange {
-			min: timestamp,
-			max: timestamp,
-		},
-		Some(range) => TimestampRange {
-			min: range.min.min(timestamp),
-			max: range.max.max(timestamp),
-		},
-	})
 }
 
 #[cfg(test)]

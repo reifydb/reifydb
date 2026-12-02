@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::key::operator::state::{GroupId, KeyspaceId, OperatorStateKey};
+use reifydb_core::key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId};
 use reifydb_value::util::cowvec::CowVec;
 
 use super::*;

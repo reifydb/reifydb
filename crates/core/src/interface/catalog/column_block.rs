@@ -9,7 +9,11 @@ use serde::{Deserialize, Serialize, de};
 
 use crate::{
 	common::CommitVersion,
-	interface::catalog::id::{ColumnBlockId, NamespaceId, SeriesId, TableId},
+	interface::catalog::id::{
+		buffer::SeriesId,
+		column::ColumnBlockId,
+		object::{NamespaceId, TableId},
+	},
 };
 
 #[repr(u8)]

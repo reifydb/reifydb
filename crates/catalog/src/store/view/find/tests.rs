@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::{NamespaceId, ViewId};
+use reifydb_core::interface::catalog::id::object::{NamespaceId, ViewId};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 
@@ -77,8 +77,8 @@ fn test_not_found_different_namespace() {
 }
 
 use reifydb_core::{
-	interface::catalog::{id::QueueId, series::SeriesKey, storage::StorageId, view::View},
-	key::catalog::{ViewQueueKey, ViewRingBufferKey},
+	interface::catalog::{id::buffer::QueueId, series::SeriesKey, storage::StorageId, view::View},
+	key::catalog::object::{ViewQueueKey, ViewRingBufferKey},
 };
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{

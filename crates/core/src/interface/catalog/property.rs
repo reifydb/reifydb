@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{ColumnId, ColumnPropertyId};
+use crate::interface::catalog::id::column::{ColumnId, ColumnPropertyId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ColumnProperty {

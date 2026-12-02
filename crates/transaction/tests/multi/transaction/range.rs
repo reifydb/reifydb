@@ -14,10 +14,10 @@ use std::sync::Arc;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{IndexId, TableId},
+		id::{index::IndexId, object::TableId},
 		object::ObjectId,
 	},
-	key::{any::TaggedKey, bound::TaggedKeyBoundRange, catalog::IndexEntryKey},
+	key::{any::TaggedKey, bound::TaggedKeyBoundRange, catalog::index::IndexEntryKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_transaction::multi::RangeScope;

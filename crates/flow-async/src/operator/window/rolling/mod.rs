@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::OnEmpty,
 	interface::change::{Change, Diff},
 	internal_err,
-	key::operator::state::GroupId,
+	key::operator::state::group::GroupId,
 	state::timer::TimerKind,
 };
 use reifydb_flow::aggregate::SlotKind;

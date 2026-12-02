@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::{
-	interface::catalog::{id::ColumnId, object::ObjectId},
+	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::ColumnSequenceKey,
 	value::column::factory::{
 		default_typed, int1, int2, int4, int8, int16, none_typed, uint1, uint2, uint4, uint8, uint16,

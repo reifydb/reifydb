@@ -7,7 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{queue::EncodedQueueRow, shape::RowShape};
 use reifydb_core::{
 	interface::{
-		catalog::{id::QueueId, queue::Queue},
+		catalog::{id::buffer::QueueId, queue::Queue},
 		store::SingleVersionGet,
 	},
 	internal_error,

@@ -7,7 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
-	interface::catalog::{dictionary::Dictionary, id::NamespaceId},
+	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 };
 use reifydb_flow_async::transaction::{
 	DeferredParams, FlowTransaction, deferred::DeferredTransaction, dictionary::DictionaryExtension,

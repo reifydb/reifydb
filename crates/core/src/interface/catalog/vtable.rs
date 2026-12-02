@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::{column::Column, id::NamespaceId};
+use crate::interface::catalog::{column::Column, id::object::NamespaceId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct VTableId(pub u64);

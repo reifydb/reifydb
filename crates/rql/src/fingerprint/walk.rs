@@ -4,7 +4,10 @@
 use reifydb_core::common::JoinType;
 use reifydb_rql_frontend::{
 	ast::{
-		ast::*,
+		ast::{
+			alter::*, column::*, control::*, create::*, create_object::*, dml::*, drop::*, expression::*,
+			identity::*, query::*, *,
+		},
 		identifier::{
 			MaybeQualifiedColumnIdentifier, MaybeQualifiedFunctionIdentifier, UnresolvedObjectIdentifier,
 		},

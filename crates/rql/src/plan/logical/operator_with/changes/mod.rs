@@ -3,7 +3,7 @@
 
 use reifydb_core::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
 use reifydb_rql_frontend::{
-	ast::ast::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
+	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
 	token::token::Token,
 };
 use reifydb_value::error::ValueError;

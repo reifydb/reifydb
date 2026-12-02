@@ -7,7 +7,7 @@ use arrow_array::RecordBatch;
 use reifydb_core::{
 	common::TimeSource,
 	error::diagnostic::{internal::internal, query::no_column_block},
-	interface::resolved::ResolvedTable,
+	interface::resolved::table::ResolvedTable,
 	value::column::{builder::ColumnBuilder, headers::ColumnHeaders},
 };
 use reifydb_store_column::{block::Schema, store::ColumnStore};

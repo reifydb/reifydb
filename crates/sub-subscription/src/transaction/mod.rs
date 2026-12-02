@@ -20,7 +20,8 @@ use reifydb_core::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
 		operator::state::{
-			GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, OperatorStateKey, node_prefix,
+			GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange,
+			mask::KeyspaceMask, range::node_prefix,
 		},
 	},
 };

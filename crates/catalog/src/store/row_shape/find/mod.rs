@@ -13,7 +13,7 @@ use reifydb_core::{
 	error::diagnostic::internal::internal,
 	key::{
 		any::TaggedKey,
-		row::{RowShapeFieldKey, RowShapeKey},
+		row::meta::{RowShapeFieldKey, RowShapeKey},
 	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

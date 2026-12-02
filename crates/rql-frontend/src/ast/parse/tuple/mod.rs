@@ -5,7 +5,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::AstTuple,
+		ast::expression::AstTuple,
 		parse::{Parser, Precedence},
 	},
 	token::{

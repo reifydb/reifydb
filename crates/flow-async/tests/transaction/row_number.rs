@@ -10,7 +10,7 @@ use reifydb_core::{
 	commit::tracker::WriteTracker,
 	interface::catalog::flow::OperatorId,
 	key::{
-		operator::{keyspace::join::JoinRowMappingKey, state::GroupId},
+		operator::{keyspace::join::JoinRowMappingKey, state::group::GroupId},
 		typed::direction::{Asc, Desc},
 	},
 };

@@ -15,7 +15,7 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 	operator_with::{ApplyWith, WithSpan},
 	state::timer::TimerKind,
-	value::{batch::filter, column::builder::ColumnBuilder},
+	value::{batch::select::filter, column::builder::ColumnBuilder},
 };
 use reifydb_value::{
 	error::ValueError,

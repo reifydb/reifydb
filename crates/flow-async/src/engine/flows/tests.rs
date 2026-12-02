@@ -8,10 +8,10 @@ use reifydb_core::{
 	commit::tracker::WriteTracker,
 	common::TimeDomain,
 	flow::operator::{FlowNode, OperatorDef},
-	interface::catalog::id::{SeriesId, ViewId},
+	interface::catalog::id::{buffer::SeriesId, object::ViewId},
 	key::operator::{
 		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
-		state::{GroupId, KeyspaceId, unmanaged_key},
+		state::{KeyspaceId, group::GroupId, range::unmanaged_key},
 	},
 };
 use reifydb_flow::operator::source::SourceOperator;

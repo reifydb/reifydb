@@ -5,11 +5,14 @@ pub mod remote_namespace;
 pub mod sequence;
 pub mod table;
 
-use reifydb_rql_frontend::ast::ast::AstAlter;
+use reifydb_rql_frontend::ast::ast::alter::AstAlter;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{AlterIdentityNode, AlterPolicyNode, Compiler, LogicalPlan};
+use crate::plan::logical::{
+	Compiler, LogicalPlan,
+	security::{AlterIdentityNode, AlterPolicyNode},
+};
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_alter(

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use arrow_array::RecordBatch;
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::RowShape};
 use reifydb_core::{
-	interface::catalog::{id::IndexId, table::Table},
+	interface::catalog::{id::index::IndexId, table::Table},
 	value::column::headers::ColumnHeaders,
 };
 use reifydb_transaction::transaction::Transaction;

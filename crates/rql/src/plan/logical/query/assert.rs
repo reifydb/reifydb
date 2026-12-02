@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_frontend::{
-	ast::ast::AstAssert,
+	ast::ast::query::AstAssert,
 	bump::BumpBox,
 	token::token::{Literal, TokenKind},
 };

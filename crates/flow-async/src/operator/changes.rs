@@ -13,7 +13,7 @@ use reifydb_core::{
 	},
 	internal_err,
 	operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo},
-	value::batch::take_rows,
+	value::batch::select::take_rows,
 };
 use reifydb_value::{
 	error::ValueError,

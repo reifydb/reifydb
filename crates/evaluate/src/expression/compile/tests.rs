@@ -7,8 +7,10 @@ use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{
-		CastExpression, ColumnExpression, ConstantExpression, ElseIfExpression, Expression, IfExpression,
-		MapExpression, TypeExpression,
+		Expression,
+		compound::{ElseIfExpression, IfExpression, MapExpression},
+		constant::{CastExpression, ConstantExpression, TypeExpression},
+		reference::ColumnExpression,
 	},
 	interface::identifier::ColumnIdentifier,
 	value::{batch::batch, column::factory},

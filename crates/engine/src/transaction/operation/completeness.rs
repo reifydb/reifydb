@@ -8,12 +8,12 @@ use reifydb_catalog::{
 use reifydb_codec::row::{pod::EncodedPodRow, shape::RowShape, table::EncodedTableRow};
 use reifydb_core::{
 	interface::catalog::{
-		id::{ColumnId, IndexId, TableId},
+		id::{column::ColumnId, index::IndexId, object::TableId},
 		object::ObjectId,
 		table::Table,
 	},
 	internal_error,
-	key::{any::TaggedKey, catalog::IndexEntryKey},
+	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 };
 use reifydb_runtime::context::clock::Clock;
 use reifydb_transaction::transaction::Transaction;

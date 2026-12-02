@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::str::FromStr;
+use std::{cmp::Ordering, str::FromStr};
 
 use ::uuid::Uuid as StdUuid;
 use arrow_buffer::i256;

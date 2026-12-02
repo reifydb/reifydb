@@ -7,7 +7,9 @@ use std::{
 };
 
 use reifydb_codec::row::operator::state::decode;
-use reifydb_core::{common::OnEmpty, key::operator::state::GroupId, metrics::heap::HeapSize, state::timer::StateStore};
+use reifydb_core::{
+	common::OnEmpty, key::operator::state::group::GroupId, metrics::heap::HeapSize, state::timer::StateStore,
+};
 use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
@@ -15,16 +17,17 @@ use reifydb_value::{
 	value::{datetime::DateTime, duration::Duration},
 };
 
-use super::{
-	EmitKind, PaneEngine, PaneEvents, PaneGroups, PaneOp, PaneSpans, Panes, RollingEmit, RollingPane, pane_of,
-	pane_range,
-};
+use super::{EmitKind, PaneEngine, PaneEvents, PaneGroups, PaneOp, PaneSpans, RollingEmit, RollingPane};
 use crate::{
 	operator::state::tests::MockStore,
 	window::{
 		accumulator::{CountedAccumulator, MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
 		coord::ByDateTime,
-		engine::{daba::Merge, publish::RowPublisher},
+		engine::{
+			daba::Merge,
+			pane::panes::{Panes, pane_of, pane_range},
+			publish::RowPublisher,
+		},
 		meta::NoKey,
 	},
 };

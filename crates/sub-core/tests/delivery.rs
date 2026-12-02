@@ -8,7 +8,7 @@ use reifydb_codec::{
 	frame::{encode::encode_frames, options::EncodeOptions},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
-use reifydb_core::{interface::catalog::id::SubscriptionId, value::batch::single_row};
+use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
 use reifydb_runtime::{
 	context::{
 		clock::{Clock, MockClock},

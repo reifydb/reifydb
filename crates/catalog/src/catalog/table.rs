@@ -7,7 +7,11 @@ use reifydb_core::{
 	interface::catalog::{
 		change::CatalogTrackTableChangeOperations,
 		column::{Column, ColumnIndex},
-		id::{ColumnId, NamespaceId, PrimaryKeyId, TableId},
+		id::{
+			column::ColumnId,
+			index::PrimaryKeyId,
+			object::{NamespaceId, TableId},
+		},
 		object::ObjectId,
 		property::ColumnPropertyKind,
 		table::Table,

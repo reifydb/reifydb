@@ -10,9 +10,14 @@ use reifydb_value::{
 use crate::{
 	ast::{
 		ast::{
-			AstAlter, AstAlterAuthenticationMethod, AstAuthenticationMethodSetting, AstBodyEntry,
-			AstCreate, AstCreateAuthentication, AstCreateAuthenticationMethod, AstDrop,
-			AstDropAuthentication, AstDropAuthenticationMethod,
+			alter::AstAlter,
+			create::AstCreate,
+			drop::AstDrop,
+			identity::{
+				AstAlterAuthenticationMethod, AstAuthenticationMethodSetting, AstBodyEntry,
+				AstCreateAuthentication, AstCreateAuthenticationMethod, AstDropAuthentication,
+				AstDropAuthenticationMethod,
+			},
 		},
 		parse::{Parser, Precedence},
 	},

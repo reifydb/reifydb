@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
-	interface::catalog::{column::Column, id::ColumnId, object::ObjectId},
+	interface::catalog::{column::Column, id::column::ColumnId, object::ObjectId},
 	key::column::ColumnKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

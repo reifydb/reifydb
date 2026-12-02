@@ -32,7 +32,10 @@ use reifydb_core::{
 		catalog::{
 			column::{Column, ColumnIndex},
 			flow::OperatorId,
-			id::{ColumnId, NamespaceId, ViewId},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, ViewId},
+			},
 			namespace::Namespace,
 			series::SeriesKey,
 			storage::StorageId,
@@ -40,11 +43,11 @@ use reifydb_core::{
 		},
 		change::{Change, Diff},
 		flow::OperatorCapability,
-		resolved::{ResolvedNamespace, ResolvedView},
+		resolved::{ResolvedNamespace, view::ResolvedView},
 	},
 	key::any::TaggedKey,
 	row::row_shape_from_columns,
-	value::batch::from_encoded_bytes,
+	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_flow::operator::sink::table::TableSink;
 use reifydb_flow_async::{

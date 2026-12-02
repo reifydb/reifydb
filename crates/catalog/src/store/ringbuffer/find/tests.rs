@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
-		id::{NamespaceId, RingBufferId},
+		id::{buffer::RingBufferId, object::NamespaceId},
 		ringbuffer::{PartitionedMetadata, RingBufferMetadata},
 	},
 };

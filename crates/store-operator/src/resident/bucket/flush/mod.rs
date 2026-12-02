@@ -8,7 +8,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::due::{ForgetPassQueue, ForgetPassQueueKey},
-			state::{GroupId, KeyspaceId},
+			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::direction::Desc,

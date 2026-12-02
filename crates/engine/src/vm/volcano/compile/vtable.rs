@@ -68,7 +68,7 @@ use reifydb_catalog::vtable::{
 	tables::VTables,
 };
 use reifydb_core::{
-	error::diagnostic::catalog::virtual_table_not_found, interface::catalog::id::NamespaceId,
+	error::diagnostic::catalog::virtual_table_not_found, interface::catalog::id::object::NamespaceId,
 	value::column::headers::ColumnHeaders,
 };
 use reifydb_routine_abi::{Arity, FunctionKind, registry::Routines};

@@ -20,7 +20,7 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupStateKey, GroupStateRange},
+		operator::state::{GroupStateKey, group_key::GroupStateRange},
 	},
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};

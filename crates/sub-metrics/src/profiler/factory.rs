@@ -7,7 +7,7 @@ use reifydb_core::{
 	event::EventBus,
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
-		id::NamespaceId,
+		id::object::NamespaceId,
 	},
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,

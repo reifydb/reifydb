@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::{KEYSPACES, KeyspaceVisitor, dispatch},
-		state::{GroupId, KeyspaceId, KeyspaceMask, OperatorStateKey},
+		state::{KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 		traits::Keyspace,
 	},
 	metrics::{collect::MetricsCollector, sample::MetricsSample},

@@ -18,11 +18,11 @@ use reifydb_core::{
 		},
 		change::{Change, Diff},
 		flow::OperatorCapability,
-		resolved::ResolvedView,
+		resolved::view::ResolvedView,
 	},
 	key::operator::{
 		keyspace::ringbuffer::{RingbufferNextRow, RingbufferNextRowKey},
-		state::{GroupId, GroupStateKey},
+		state::{GroupStateKey, group::GroupId},
 	},
 	partition::{ordered_by_index, partition_by_indices, placement_of},
 	state::typed::typed_key,
@@ -51,7 +51,7 @@ use tracing::instrument;
 
 use super::{
 	DurableSink,
-	ringbuffer_view::{decode_u64, encode_u64},
+	ringbuffer_view::codec::{decode_u64, encode_u64},
 };
 use crate::transaction::{deferred::DeferredTransaction, state::StateExtension};
 

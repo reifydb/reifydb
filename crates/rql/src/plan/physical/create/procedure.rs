@@ -20,7 +20,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_procedure(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateProcedureNode<'_>,
+		create: logical::create::node::CreateProcedureNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		if create.on_event.is_some() {
 			return self.compile_create_handler(rx, create);
@@ -46,7 +46,7 @@ impl<'bump> Compiler<'bump> {
 			});
 		}
 
-		Ok(PhysicalPlan::CreateProcedure(nodes::CreateProcedureNode {
+		Ok(PhysicalPlan::CreateProcedure(nodes::create::CreateProcedureNode {
 			namespace,
 			name: self.interner.intern_fragment(&create.procedure.name),
 			params,

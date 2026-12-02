@@ -6,8 +6,8 @@ use std::{slice, sync::Arc};
 use postcard::to_stdvec;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
-	interface::catalog::{dictionary::Dictionary, id::NamespaceId},
-	key::catalog::DictionaryEntryKey,
+	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
+	key::catalog::dictionary::DictionaryEntryKey,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_test_harness::engine::create_test_admin_transaction;

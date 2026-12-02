@@ -4,7 +4,8 @@
 use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
-		flow::OperatorId, id::ViewId, object::ObjectId, series::SeriesKey, storage::StorageId, view::View,
+		flow::OperatorId, id::object::ViewId, object::ObjectId, series::SeriesKey, storage::StorageId,
+		view::View,
 	},
 	internal_err,
 };

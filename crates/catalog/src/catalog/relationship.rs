@@ -3,7 +3,10 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackRelationshipChangeOperations,
-	id::{ColumnId, NamespaceId, RelationshipId, TableId},
+	id::{
+		column::ColumnId,
+		object::{NamespaceId, RelationshipId, TableId},
+	},
 	relationship::{Relationship, RelationshipCardinality, RelationshipJunction},
 };
 use reifydb_transaction::{

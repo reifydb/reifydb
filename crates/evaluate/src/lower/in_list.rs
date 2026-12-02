@@ -5,9 +5,9 @@ use std::slice::from_ref;
 
 use datafusion_expr::{BinaryExpr, Expr, Operator, expr::InList};
 use reifydb_core::{
-	expression::{Expression, InExpression, ParameterExpression},
+	expression::{Expression, binary::InExpression, reference::ParameterExpression},
 	value::{
-		batch::{is_scalar, scalar_value},
+		batch::scalar::{is_scalar, scalar_value},
 		column::factory,
 	},
 };

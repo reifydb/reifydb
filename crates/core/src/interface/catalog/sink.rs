@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{NamespaceId, SinkId};
+use crate::interface::catalog::id::{connector::SinkId, object::NamespaceId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sink {

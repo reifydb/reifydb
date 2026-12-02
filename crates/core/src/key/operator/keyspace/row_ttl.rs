@@ -6,7 +6,7 @@ use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number:
 use crate::{
 	key::{
 		operator::{
-			state::{GroupId, KeyspaceId},
+			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::{

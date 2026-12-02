@@ -5,7 +5,11 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		column::ColumnIndex,
-		id::{ColumnId, PrimaryKeyId, TableId, ViewId},
+		id::{
+			column::ColumnId,
+			index::PrimaryKeyId,
+			object::{TableId, ViewId},
+		},
 		object::ObjectId,
 	},
 };

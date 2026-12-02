@@ -5,7 +5,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupId, GroupStateKey, GroupStateRange},
+		operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange},
 	},
 };
 use reifydb_value::{count::Count, error::ValueError, reifydb_assertions};

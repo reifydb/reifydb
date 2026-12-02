@@ -10,7 +10,10 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowEdge, FlowId, OperatorId},
-		id::{RingBufferId, TableId, ViewId},
+		id::{
+			buffer::RingBufferId,
+			object::{TableId, ViewId},
+		},
 	},
 	operator_with::{AggregateWith, ApplyWith, Emit, JoinWith, LookupWith, WindowWith},
 	row::{JoinPick, JoinSpans},

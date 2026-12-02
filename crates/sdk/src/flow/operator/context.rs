@@ -12,8 +12,9 @@ use reifydb_core::{
 	common::OperatorClass,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{
-		GroupId, GroupStateKey, KeyspaceId, KeyspaceMask, ManagedKey, UnmanagedKey, guest_may_address,
-		is_class_framed_inner,
+		GroupStateKey, KeyspaceId, ManagedKey, UnmanagedKey,
+		group::GroupId,
+		mask::{KeyspaceMask, guest_may_address, is_class_framed_inner},
 	},
 	state::{
 		batch::StateBatch,

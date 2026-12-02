@@ -3,10 +3,10 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, SourceId},
+		id::{connector::SourceId, object::NamespaceId},
 		source::Source,
 	},
-	key::{catalog::SourceKey, namespace::NamespaceSourceKey},
+	key::{catalog::object::SourceKey, namespace::NamespaceSourceKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};

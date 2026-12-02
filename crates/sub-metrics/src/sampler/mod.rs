@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use reifydb_core::{
 	default,
-	interface::catalog::id::ViewId,
-	internal_error,
-	lifecycle::{floor::ConsumerPositions, metrics::LifecycleMetrics},
-	marker::{LatencyReader, MarkerSweep, ViewLatency},
+	lifecycle::metrics::LifecycleMetrics,
 	metrics::sample::{MetricKind, MetricsSample, Reading},
 };
-use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	actor::{
 		context::Context,
@@ -20,21 +16,14 @@ use reifydb_runtime::{
 	},
 	context::clock::Clock,
 };
-use reifydb_store_multi::{
-	MultiStore,
-	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
-};
-use reifydb_store_operator::{range::tiers::RangeKeyspaceMetrics, store::OperatorStore};
+use reifydb_store_multi::MultiStore;
+use reifydb_store_operator::store::OperatorStore;
 use reifydb_store_single::SingleStore;
-use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,
 	count::Count,
 	error::ValueError,
-	value::{
-		Value, datetime::DateTime, digest::Digest, duration::Duration, identity::IdentityId,
-		value_type::ValueType,
-	},
+	value::{Value, datetime::DateTime, duration::Duration, identity::IdentityId},
 };
 
 use crate::{
@@ -51,7 +40,18 @@ use crate::{
 		spec::{MetricsDomain, Surface},
 		surfaces::MetricsSurfaces,
 	},
+	sampler::{
+		engine_rows::{epoch_rows, latency_rows, lifecycle_rows, sweep_markers},
+		store_rows::{
+			multi_commit_rows, multi_persistent_rows, multi_point_rows, multi_range_rows,
+			operator_persistent_rows, operator_range_keyspace_rows, single_commit_rows,
+			single_persistent_rows,
+		},
+	},
 };
+
+mod engine_rows;
+mod store_rows;
 
 pub enum SamplerMessage {
 	Tick {
@@ -350,305 +350,6 @@ fn level_duration(metric: &'static str, duration: Duration) -> Measure {
 		reading: Reading::Duration(duration),
 		kind: MetricKind::Level,
 	}
-}
-
-fn multi_range_rows(store: &MultiStore) -> Vec<MetricsRow> {
-	store.range_shard_metrics().iter().map(multi_range_row).collect()
-}
-
-fn multi_range_row(metrics: &MultiRangeShardMetrics) -> MetricsRow {
-	MetricsRow {
-		dimensions: vec![Value::Uint2(metrics.shard as u16)],
-		measures: vec![
-			level_bytes("used", metrics.used),
-			level_bytes("limit", metrics.limit),
-			level_count("partitions", metrics.partitions as u64),
-			level_count("entries", metrics.entries as u64),
-			level_count("complete_partitions", metrics.complete_partitions as u64),
-			counter_count("hits", metrics.counters.hits),
-			counter_count("misses", metrics.counters.misses),
-			counter_count("exempt", metrics.counters.exempt),
-			counter_count("materializes", metrics.counters.materializes),
-			counter_count("materializes_refused", metrics.counters.materializes_refused),
-			counter_count("materializes_raced", metrics.counters.materializes_raced),
-			counter_count("evictions", metrics.counters.evictions),
-			counter_count("point_hits", metrics.counters.point_hits),
-			counter_count("point_misses", metrics.counters.point_misses),
-			counter_count("served", metrics.serve.served),
-			counter_count("rows", metrics.serve.rows),
-			counter_count("head_advances", metrics.serve.head_advances),
-		],
-	}
-}
-
-fn multi_point_rows(store: &MultiStore) -> Vec<MetricsRow> {
-	store.point_shard_metrics().iter().map(multi_point_row).collect()
-}
-
-fn multi_point_row(metrics: &MultiPointShardMetrics) -> MetricsRow {
-	MetricsRow {
-		dimensions: vec![Value::Uint2(metrics.shard as u16)],
-		measures: vec![
-			level_bytes("used", metrics.used),
-			level_bytes("limit", metrics.limit),
-			level_count("entries", metrics.entries as u64),
-			counter_count("hits", metrics.reads.hits),
-			counter_count("previous_hits", metrics.reads.previous_hits),
-			counter_count("misses", metrics.reads.misses),
-			counter_count("insertions", metrics.counters.insertions),
-			counter_count("evictions", metrics.counters.evictions),
-		],
-	}
-}
-
-fn multi_commit_rows(store: &MultiStore) -> Vec<MetricsRow> {
-	let metrics = store.commit_metrics();
-	vec![MetricsRow {
-		dimensions: Vec::new(),
-		measures: vec![
-			level_bytes("current_bytes", metrics.current_bytes),
-			level_bytes("historical_bytes", metrics.historical_bytes),
-			level_count("table_count", metrics.table_count.as_u64()),
-			level_count("current_entries", metrics.current_entries.as_u64()),
-		],
-	}]
-}
-
-fn single_commit_rows(store: &SingleStore) -> Vec<MetricsRow> {
-	let Some(metrics) = store.commit_metrics() else {
-		return Vec::new();
-	};
-	vec![MetricsRow {
-		dimensions: Vec::new(),
-		measures: vec![
-			level_count("resident_entries", metrics.resident_entries.as_u64()),
-			level_bytes("resident_bytes", metrics.resident_bytes),
-		],
-	}]
-}
-
-fn operator_range_keyspace_rows(store: &OperatorStore) -> Vec<MetricsRow> {
-	store.range_keyspace_metrics().iter().map(operator_range_keyspace_row).collect()
-}
-
-fn operator_range_keyspace_row(metrics: &RangeKeyspaceMetrics) -> MetricsRow {
-	MetricsRow {
-		dimensions: vec![Value::Utf8(metrics.bucket.name().to_string())],
-		measures: vec![
-			level_bytes("used", metrics.used),
-			level_bytes("limit", metrics.limit),
-			level_count("partitions", metrics.partitions as u64),
-			level_count("intervals", metrics.intervals as u64),
-			level_count("entries", metrics.entries as u64),
-			counter_count("hits", metrics.counters.hits),
-			counter_count("misses", metrics.counters.misses),
-			counter_count("exempt", metrics.counters.exempt),
-			counter_count("materializes", metrics.counters.materializes),
-			counter_count("materializes_refused", metrics.counters.materializes_refused),
-			counter_count("materializes_raced", metrics.counters.materializes_raced),
-			counter_count("evictions", metrics.counters.evictions),
-			counter_count("point_hits", metrics.counters.point_hits),
-			counter_count("point_misses", metrics.counters.point_misses),
-		],
-	}
-}
-
-fn multi_persistent_rows(store: &MultiStore) -> Vec<MetricsRow> {
-	let Some(metrics) = store.persistent_page_cache_metrics() else {
-		return Vec::new();
-	};
-	let probe = store.persistent_probe_metrics().unwrap_or_default();
-	let filter = store.persistent_filter_metrics().unwrap_or_default();
-	vec![MetricsRow {
-		dimensions: Vec::new(),
-		measures: vec![
-			level_bytes("used", metrics.used),
-			level_count("connections_sampled", metrics.connections_sampled.as_u64()),
-			level_count("connections_total", metrics.connections_total.as_u64()),
-			counter_count("hits", metrics.hits.as_u64()),
-			counter_count("misses", metrics.misses.as_u64()),
-			counter_count("persistent_probes", probe.persistent_probes.as_u64()),
-			counter_count("persistent_absent", probe.persistent_absent.as_u64()),
-			level_ratio("filter_fill_ratio", filter.fill_ratio),
-			level_count("filter_estimated_keys", filter.estimated_keys),
-			level_count("filter_rejected", filter.rejected),
-			level_count("filter_enabled", filter.enabled as u64),
-			level_count("filter_rebuilds", filter.rebuilds),
-		],
-	}]
-}
-
-fn single_persistent_rows(store: &SingleStore) -> Vec<MetricsRow> {
-	let Some(metrics) = store.persistent_page_cache_metrics() else {
-		return Vec::new();
-	};
-	let probe = store.persistent_probe_metrics().unwrap_or_default();
-	vec![MetricsRow {
-		dimensions: Vec::new(),
-		measures: vec![
-			level_bytes("used", metrics.used),
-			level_count("connections_sampled", metrics.connections_sampled.as_u64()),
-			level_count("connections_total", metrics.connections_total.as_u64()),
-			counter_count("hits", metrics.hits.as_u64()),
-			counter_count("misses", metrics.misses.as_u64()),
-			counter_count("persistent_probes", probe.persistent_probes.as_u64()),
-			counter_count("persistent_absent", probe.persistent_absent.as_u64()),
-		],
-	}]
-}
-
-fn operator_persistent_rows(store: &OperatorStore) -> Vec<MetricsRow> {
-	let Some(metrics) = store.persistent_page_cache_metrics() else {
-		return Vec::new();
-	};
-	vec![MetricsRow {
-		dimensions: Vec::new(),
-		measures: vec![
-			level_bytes("used", metrics.used),
-			level_count("connections_sampled", metrics.connections_sampled.as_u64()),
-			level_count("connections_total", metrics.connections_total.as_u64()),
-			counter_count("hits", metrics.hits.as_u64()),
-			counter_count("misses", metrics.misses.as_u64()),
-		],
-	}]
-}
-
-fn epoch_rows(engine: &StandardEngine, gauge: &EpochGauge) -> Vec<MetricsRow> {
-	let epoch = engine.version_epoch();
-	let stats = epoch.stats();
-	let guaranteed = epoch.sampling().guaranteed_coverage();
-	let (durable_samples, pruned) = gauge.read();
-	vec![MetricsRow {
-		dimensions: Vec::new(),
-		measures: vec![
-			level_count("samples", stats.samples as u64),
-			level_count("durable_samples", durable_samples),
-			Measure {
-				metric: "coverage",
-				reading: Reading::Duration(stats.coverage.to_duration()),
-				kind: MetricKind::Level,
-			},
-			Measure {
-				metric: "guaranteed_coverage",
-				reading: Reading::Duration(guaranteed.to_duration()),
-				kind: MetricKind::Level,
-			},
-			counter_count("pruned", pruned),
-			counter_count("unresolved_lookups", stats.unresolved_lookups),
-		],
-	}]
-}
-
-fn lifecycle_rows(metrics: &LifecycleMetrics) -> Vec<MetricsRow> {
-	metrics.report()
-		.into_iter()
-		.map(|(class, snapshot)| {
-			let binding = match snapshot.binding {
-				Some(term) => Value::Utf8(term.to_string()),
-				None => Value::none_of(ValueType::Utf8),
-			};
-			let measures = vec![
-				Measure {
-					metric: "floor_version",
-					reading: Reading::Version(snapshot.floor_version),
-					kind: MetricKind::Level,
-				},
-				level_count("backlog_hint", snapshot.backlog_hint),
-				counter_count("work_done", snapshot.work_done),
-				counter_count("slices", snapshot.slices),
-				counter_count("stuck_slices", snapshot.stuck_slices),
-				counter_count("budget_exhausted_slices", snapshot.budget_exhausted_slices),
-				counter_count("gated_slices", snapshot.gated_slices),
-			];
-			MetricsRow {
-				dimensions: vec![Value::Utf8(class.name().to_string()), binding],
-				measures,
-			}
-		})
-		.collect()
-}
-
-fn sweep_markers(engine: &StandardEngine) {
-	let ioc = engine.ioc();
-	if let Some(markers) = ioc.try_resolve::<Arc<dyn MarkerSweep>>() {
-		let version_floor =
-			ioc.try_resolve::<Arc<dyn ConsumerPositions>>().and_then(|positions| positions.min_position());
-		markers.sweep(version_floor);
-	}
-}
-
-fn latency_rows(engine: &StandardEngine) -> Result<Vec<MetricsRow>, ValueError> {
-	let Some(reader) = engine.ioc().try_resolve::<Arc<dyn LatencyReader>>() else {
-		return Ok(Vec::new());
-	};
-	let mut taken: BTreeMap<ViewId, ViewLatency> =
-		reader.take().into_iter().map(|latency| (latency.view, latency)).collect();
-	let catalog = engine.catalog();
-	let mut query = engine.begin_query(IdentityId::system())?;
-	let mut txn = Transaction::Query(&mut query);
-	let mut rows = Vec::new();
-	for view in catalog.list_views_all(&mut txn)? {
-		let Some(namespace) = catalog.find_namespace(&mut txn, view.namespace())? else {
-			return Err(internal_error!("view {} has no namespace {:?}", view.name(), view.namespace()));
-		};
-		let measures = match taken.remove(&view.id()) {
-			Some(latency) => latency_measures(latency)?,
-			None => vec![level_count("samples", 0)],
-		};
-		rows.push(MetricsRow {
-			dimensions: vec![
-				Value::Uint8(view.id().0),
-				Value::Utf8(format!("{}::{}", namespace.name(), view.name())),
-			],
-			measures,
-		});
-	}
-	Ok(rows)
-}
-
-fn latency_measures(latency: ViewLatency) -> Result<Vec<Measure>, ValueError> {
-	let mut measures = vec![level_count("samples", latency.n)];
-	digest_measures(&mut measures, ["p50", "p90"], "p100", "digest", latency.p100, latency.end_to_end)?;
-	digest_measures(
-		&mut measures,
-		["hop_p50", "hop_p90"],
-		"hop_p100",
-		"hop_digest",
-		latency.hop_p100,
-		latency.hop,
-	)?;
-	Ok(measures)
-}
-
-fn digest_measures(
-	measures: &mut Vec<Measure>,
-	percentiles: [&'static str; 2],
-	p100_metric: &'static str,
-	digest_metric: &'static str,
-	p100: Duration,
-	digest: Digest,
-) -> Result<(), ValueError> {
-	if digest.count() > 0 {
-		for (metric, p) in percentiles.into_iter().zip([0.5, 0.9]) {
-			let Value::Duration(value) = digest.percentile_value(p).map_err(|cause| {
-				internal_error!("reading {} of a latency digest: {}", metric, cause)
-			})?
-			else {
-				return Err(internal_error!(
-					"a latency digest must hold durations, {} does not",
-					metric
-				));
-			};
-			measures.push(level_duration(metric, value.min(p100)));
-		}
-		measures.push(level_duration(p100_metric, p100));
-	}
-	measures.push(Measure {
-		metric: digest_metric,
-		reading: Reading::Digest(Arc::new(digest)),
-		kind: MetricKind::Level,
-	});
-	Ok(())
 }
 
 #[cfg(test)]

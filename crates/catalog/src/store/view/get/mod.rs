@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::ViewId, view::View},
+	interface::catalog::{id::object::ViewId, view::View},
 	internal,
 };
 use reifydb_transaction::transaction::Transaction;

@@ -33,7 +33,7 @@ fn constraint_blob(type_constraint: &TypeConstraint) -> Blob {
 
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
-	id::ColumnId,
+	id::column::ColumnId,
 };
 use reifydb_value::error::ValueError;
 

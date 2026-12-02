@@ -6,7 +6,7 @@ use reifydb_value::{util::hash::xxh3_128, value::datetime::DateTime};
 use crate::{
 	key::{
 		operator::{
-			state::{GroupId, KeyspaceId},
+			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::{

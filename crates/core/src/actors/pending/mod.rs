@@ -17,7 +17,7 @@ use reifydb_value::{
 	value::{partition::Partition, row_number::RowNumber},
 };
 
-use crate::{delta::RemoveVisibility, interface::catalog::id::QueueId, key::tag::KeyTag};
+use crate::{delta::RemoveVisibility, interface::catalog::id::buffer::QueueId, key::tag::KeyTag};
 
 #[derive(Debug, Clone)]
 pub enum PendingWrite {

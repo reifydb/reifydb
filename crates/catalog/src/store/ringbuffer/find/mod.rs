@@ -4,7 +4,7 @@
 use reifydb_codec::row::{catalog::EncodedCatalogRow, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, RingBufferId},
+		id::{buffer::RingBufferId, object::NamespaceId},
 		ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata, decode_ringbuffer_metadata},
 		storage::StorageId,
 	},

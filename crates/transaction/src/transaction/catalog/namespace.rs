@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	change::CatalogTrackNamespaceChangeOperations, id::NamespaceId, namespace::Namespace,
+	change::CatalogTrackNamespaceChangeOperations, id::object::NamespaceId, namespace::Namespace,
 };
 use reifydb_value::error::ValueError;
 

@@ -32,6 +32,7 @@ pub mod sumtype;
 pub mod table;
 pub mod test;
 pub mod view;
+mod vtable_user;
 pub mod windowed_view_group;
 
 use std::{
@@ -55,9 +56,12 @@ use reifydb_core::{
 		flow::{FlowEntry, FlowId},
 		handler::Handler,
 		id::{
-			BindingId, ColumnBlockId, HandlerId, MigrationEventId, MigrationId, NamespaceId, PrimaryKeyId,
-			ProcedureId, QueueId, RelationshipId, RingBufferId, SeriesId, SinkId, SourceId, TableId,
-			TestId, ViewId, WindowedViewGroupId,
+			buffer::{QueueId, RingBufferId, SeriesId},
+			column::ColumnBlockId,
+			connector::{BindingId, SinkId, SourceId},
+			index::PrimaryKeyId,
+			object::{NamespaceId, RelationshipId, TableId, ViewId, WindowedViewGroupId},
+			routine::{HandlerId, MigrationEventId, MigrationId, ProcedureId, TestId},
 		},
 		identity::{
 			GrantedRole, Identity, IdentityAttribute, IdentityAttributeId, IdentityAttributeValue, Role,
@@ -89,7 +93,6 @@ use reifydb_core::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	error::ValueError,
-	fragment::Fragment,
 	value::{
 		Value,
 		dictionary::DictionaryId,
@@ -99,7 +102,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::error::{CatalogError, CatalogObjectKind};
+use crate::error::CatalogError;
 
 pub type MultiVersionBinding = MultiVersionContainer<Binding>;
 pub type MultiVersionNamespace = MultiVersionContainer<Namespace>;
@@ -378,74 +381,6 @@ impl CatalogCache {
 		};
 
 		Self(Arc::new(inner))
-	}
-
-	pub fn register_vtable_user(&self, def: Arc<VTable>) -> Result<(), ValueError> {
-		let key = (def.namespace, def.name.clone());
-
-		if self.vtable_user_by_name.contains_key(&key) {
-			let ns_name = self
-				.namespaces
-				.get(&def.namespace)
-				.map(|e| e.value().get_latest().map(|n| n.name().to_string()).unwrap_or_default())
-				.unwrap_or_else(|| format!("{}", def.namespace.0));
-			return Err(CatalogError::AlreadyExists {
-				kind: CatalogObjectKind::VirtualTable,
-				namespace: ns_name,
-				name: def.name.clone(),
-				fragment: Fragment::None,
-			}
-			.into());
-		}
-
-		self.vtable_user.insert(def.id, def.clone());
-		self.vtable_user_by_name.insert(key, def.id);
-		Ok(())
-	}
-
-	pub fn unregister_vtable_user(&self, namespace: NamespaceId, name: &str) -> Result<(), ValueError> {
-		let key = (namespace, name.to_string());
-
-		if let Some(entry) = self.vtable_user_by_name.remove(&key) {
-			self.vtable_user.remove(entry.value());
-			Ok(())
-		} else {
-			let ns_name = self
-				.namespaces
-				.get(&namespace)
-				.map(|e| e.value().get_latest().map(|n| n.name().to_string()).unwrap_or_default())
-				.unwrap_or_else(|| format!("{}", namespace.0));
-			Err(CatalogError::NotFound {
-				kind: CatalogObjectKind::VirtualTable,
-				namespace: ns_name,
-				name: name.to_string(),
-				fragment: Fragment::None,
-			}
-			.into())
-		}
-	}
-
-	pub fn find_vtable_user_by_name(&self, namespace: NamespaceId, name: &str) -> Option<Arc<VTable>> {
-		let key = (namespace, name.to_string());
-		self.vtable_user_by_name
-			.get(&key)
-			.and_then(|entry| self.vtable_user.get(entry.value()).map(|e| e.value().clone()))
-	}
-
-	pub fn find_vtable_user(&self, id: VTableId) -> Option<Arc<VTable>> {
-		self.vtable_user.get(&id).map(|e| e.value().clone())
-	}
-
-	pub fn list_vtable_user_in_namespace(&self, namespace: NamespaceId) -> Vec<Arc<VTable>> {
-		self.vtable_user
-			.iter()
-			.filter(|e| e.value().namespace == namespace)
-			.map(|e| e.value().clone())
-			.collect()
-	}
-
-	pub fn list_vtable_user_all(&self) -> Vec<Arc<VTable>> {
-		self.vtable_user.iter().map(|e| e.value().clone()).collect()
 	}
 
 	pub fn get_config_at(&self, key: ConfigKey, version: CommitVersion) -> Value {

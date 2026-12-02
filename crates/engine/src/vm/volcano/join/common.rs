@@ -8,7 +8,12 @@ use arrow_schema::FieldRef;
 use reifydb_core::{
 	error::diagnostic::operation,
 	value::{
-		batch::{batch, concat, data_size, take_rows, take_rows_or_none},
+		batch::{
+			batch,
+			combine::concat,
+			select::{take_rows, take_rows_or_none},
+			size::data_size,
+		},
 		column::{
 			factory::{datetime, from_one, rename, typed_none},
 			view::group_by::common_key_type,

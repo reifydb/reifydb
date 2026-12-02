@@ -10,7 +10,7 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	event::EventBus,
 	interface::{
-		catalog::{id::TableId, object::ObjectId, view::View},
+		catalog::{id::object::TableId, object::ObjectId, view::View},
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
 	key::row::RowKey,

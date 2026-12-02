@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{id::NamespaceId, sumtype::SumTypeKind};
+use reifydb_core::interface::catalog::{id::object::NamespaceId, sumtype::SumTypeKind};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::sumtype::SumTypeId;

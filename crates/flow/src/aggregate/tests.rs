@@ -3,8 +3,10 @@
 
 use reifydb_core::{
 	expression::{
-		AddExpression, AliasExpression, CallExpression, ColumnExpression, IdentExpression, PrefixExpression,
-		PrefixOperator, SubExpression,
+		AliasExpression,
+		binary::{AddExpression, SubExpression},
+		compound::{PrefixExpression, PrefixOperator},
+		reference::{CallExpression, ColumnExpression, IdentExpression},
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };

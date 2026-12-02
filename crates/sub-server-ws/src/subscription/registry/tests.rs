@@ -5,7 +5,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use arrow_array::{RecordBatch, UInt64Array};
 use reifydb_codec::frame::decode::decode_frames;
-use reifydb_core::{interface::catalog::id::SubscriptionId, value::batch::single_row};
+use reifydb_core::{interface::catalog::id::subscription::SubscriptionId, value::batch::single_row};
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,

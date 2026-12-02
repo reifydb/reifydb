@@ -5,7 +5,8 @@ use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
 use reifydb_core::key::operator::state::{
-	GroupId, GroupStateKey, IntoGroupStateKey, KeyspaceId, OperatorStateKey, group_inner_range,
+	GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, group_key::IntoGroupStateKey,
+	range::group_inner_range,
 };
 use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 

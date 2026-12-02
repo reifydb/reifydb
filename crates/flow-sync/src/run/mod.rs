@@ -7,10 +7,12 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	flow::{
 		dag::FlowDag,
-		operator::OperatorDef::{self, SinkTableView, SourceTable, SourceView},
+		operator::OperatorDef::{
+			SinkTableView, SourceTable, SourceView, {self},
+		},
 	},
 	interface::{
-		catalog::{flow::OperatorId, id::ViewId, object::ObjectId},
+		catalog::{flow::OperatorId, id::object::ViewId, object::ObjectId},
 		change::{Change, ChangeOrigin, Diff},
 		consolidate::consolidate_diffs,
 	},

@@ -6,7 +6,11 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockKind, ColumnBlockSource},
-		id::{ColumnBlockId, NamespaceId, SeriesId, TableId},
+		id::{
+			buffer::SeriesId,
+			column::ColumnBlockId,
+			object::{NamespaceId, TableId},
+		},
 	},
 	key::column::{ColumnBlockKey, SeriesColumnBlockKey, TableColumnBlockKey},
 	return_internal_error,

@@ -7,7 +7,7 @@ use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
-	expression::{AccessObjectExpression, Expression},
+	expression::{Expression, constant::AccessObjectExpression},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},

@@ -3,7 +3,7 @@
 
 use reifydb::{Params, WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_core::interface::catalog::{
-	id::SubscriptionId,
+	id::subscription::SubscriptionId,
 	subscription::{SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;

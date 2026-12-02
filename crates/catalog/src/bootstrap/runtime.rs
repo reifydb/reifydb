@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::TimeSource,
 	event::EventBus,
 	interface::catalog::{
-		id::{ColumnId, NamespaceId, SeriesId},
+		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 		series::{SeriesKey, TimestampPrecision},
 	},
 };

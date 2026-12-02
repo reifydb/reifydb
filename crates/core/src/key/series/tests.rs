@@ -22,7 +22,7 @@ fn in_range(range: &TaggedKeyBoundRange, key: &EncodedKey) -> bool {
 	start && end
 }
 use crate::interface::catalog::{
-	id::{SeriesId, ViewId},
+	id::{buffer::SeriesId, object::ViewId},
 	storage::StorageId,
 };
 
@@ -85,7 +85,7 @@ fn test_series_key_matches_legacy_byte_layout() {
 use std::ops::RangeBounds;
 
 use super::*;
-use crate::key::{KeyRangeCodec, row::RowKeyRange};
+use crate::key::{KeyRangeCodec, row::RowKeyRange, series::partitioned::PartitionedSeriesRowKeyRange};
 
 #[test]
 fn test_encode_decode_without_tag() {
@@ -265,7 +265,7 @@ fn row_key_range_half_bounded_untagged_range_excludes_tagged_rows() {
 
 use reifydb_value::value::{Value, row_number::RowNumber};
 
-use crate::{interface::catalog::id::TableId, key::row::PartitionedRowKey};
+use crate::{interface::catalog::id::object::TableId, key::row::partitioned::PartitionedRowKey};
 
 #[allow(clippy::disallowed_methods)]
 fn part(v: &str) -> Partition {
@@ -464,8 +464,11 @@ fn partitioned_row_key_half_bounded_untagged_range_excludes_tagged_rows() {
 	assert!(!range.contains(&tagged), "a tagged row must never leak into an untagged key-bounded range");
 }
 
-use super::{PartitionedSeriesRowKey, SeriesRowKey, StoragePartitionedSeriesKey, StorageSeriesKey};
-use crate::key::typed::{BoundedKey, DenseKey};
+use super::{SeriesRowKey, StorageSeriesKey};
+use crate::key::{
+	series::partitioned::{PartitionedSeriesRowKey, StoragePartitionedSeriesKey},
+	typed::{BoundedKey, DenseKey},
+};
 
 const STORAGE: StorageId = StorageId::Series(SeriesId(7));
 

@@ -8,7 +8,7 @@ use reifydb_codec::row::shape::{RowFamily, RowShape};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
-		id::{NamespaceId, RingBufferId},
+		id::{buffer::RingBufferId, object::NamespaceId},
 		namespace::Namespace,
 		ringbuffer::RingBuffer,
 	},

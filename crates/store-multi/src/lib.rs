@@ -36,7 +36,7 @@ use reifydb_core::{
 	},
 	key::{
 		any::TaggedKey,
-		row::{StoragePartitionedRowKey, StorageRowKey},
+		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
 	metrics::collect::MetricsCollector,
 };

@@ -17,7 +17,7 @@ use crate::{
 				join::{JoinRowForgetState, JoinRowForgetSuffix},
 				window::RowIndex,
 			},
-			state::{GroupId, KeyspaceId},
+			state::{KeyspaceId, group::GroupId},
 			traits::{Keyspace, group_scoped},
 		},
 		typed::{BoundedKey, DenseKey, direction::Asc},

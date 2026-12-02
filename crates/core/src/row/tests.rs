@@ -10,7 +10,7 @@ mod from_column {
 	use crate::{
 		interface::catalog::{
 			column::{Column, ColumnIndex},
-			id::ColumnId,
+			id::column::ColumnId,
 		},
 		row::row_shape_from_columns,
 	};

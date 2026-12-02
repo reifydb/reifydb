@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::id::SinkId, key::system::SystemSequenceKey};
+use reifydb_core::{interface::catalog::id::connector::SinkId, key::system::SystemSequenceKey};
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 

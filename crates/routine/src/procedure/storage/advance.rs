@@ -10,7 +10,7 @@ use reifydb_catalog::{
 	completeness::{Advanced, CompletenessWriterRef},
 };
 use reifydb_core::{
-	interface::catalog::{id::NamespaceId, object::ObjectId},
+	interface::catalog::{id::object::NamespaceId, object::ObjectId},
 	value::batch::from_rows,
 };
 use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};

@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	column_block::ColumnStats,
-	id::{ColumnBlockId, NamespaceId, SeriesId},
+	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
 };
 
 use super::*;

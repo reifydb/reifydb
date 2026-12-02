@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use reifydb_value::value::{constraint::TypeConstraint, sumtype::VariantRef};
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{NamespaceId, ProcedureId};
+use crate::interface::catalog::id::{object::NamespaceId, routine::ProcedureId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub enum RqlTrigger {

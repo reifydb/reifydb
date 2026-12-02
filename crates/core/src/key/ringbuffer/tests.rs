@@ -6,7 +6,7 @@ use std::ops::RangeBounds;
 use reifydb_codec::key::serializer::KeySerializer;
 
 use super::*;
-use crate::interface::catalog::id::ViewId;
+use crate::interface::catalog::id::object::ViewId;
 
 #[test]
 fn test_metadata_key_carries_the_partition_hash_and_an_unpartitioned_key_none() {

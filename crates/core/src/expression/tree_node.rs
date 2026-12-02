@@ -7,12 +7,18 @@ use datafusion_common::{
 };
 
 use crate::expression::{
-	AddExpression, AliasExpression, AndExpression, BetweenExpression, CallExpression, CastExpression,
-	ContainsExpression, DivExpression, ElseIfExpression, EqExpression, Expression, ExtendExpression,
-	FieldAccessExpression, GreaterThanEqExpression, GreaterThanExpression, IfExpression, InExpression,
-	IsVariantExpression, LessThanEqExpression, LessThanExpression, ListExpression, MapExpression, MulExpression,
-	NotEqExpression, OrExpression, PrefixExpression, RecordExpression, RemExpression, SubExpression,
-	TupleExpression, XorExpression,
+	AliasExpression, Expression,
+	binary::{
+		AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression, EqExpression,
+		GreaterThanEqExpression, GreaterThanExpression, InExpression, LessThanEqExpression, LessThanExpression,
+		MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression, XorExpression,
+	},
+	compound::{
+		ElseIfExpression, ExtendExpression, IfExpression, IsVariantExpression, ListExpression, MapExpression,
+		PrefixExpression, RecordExpression, TupleExpression,
+	},
+	constant::CastExpression,
+	reference::{CallExpression, FieldAccessExpression},
 };
 
 impl TreeNode for Expression {

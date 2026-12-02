@@ -12,7 +12,7 @@ use reifydb_core::{
 	},
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupId, GroupStateKey, KeyspaceId},
+		operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 	},
 	metrics::heap::DropCounts,
 	state::timer::StateStore,

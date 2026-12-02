@@ -11,7 +11,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		column::Column,
-		id::QueueId,
+		id::buffer::QueueId,
 		queue::Queue,
 		storage::StorageId,
 		view::{QueueView, View, ViewStorageKind},

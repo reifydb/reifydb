@@ -24,13 +24,13 @@ use reifydb_core::{
 			policy::{DataOp, PolicyTargetType},
 			table::Table,
 		},
-		resolved::{ResolvedNamespace, ResolvedObject, ResolvedTable},
+		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
 	partition::{BatchPartitions, partition_col_indices, partitions_of_batch},
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::nodes::InsertTableNode;
+use reifydb_rql::nodes::mutate::InsertTableNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

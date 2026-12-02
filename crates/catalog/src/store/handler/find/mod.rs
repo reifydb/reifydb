@@ -5,9 +5,9 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
 		handler::Handler,
-		id::{HandlerId, NamespaceId},
+		id::{object::NamespaceId, routine::HandlerId},
 	},
-	key::{catalog::HandlerKey, namespace::NamespaceHandlerKey},
+	key::{catalog::handler::HandlerKey, namespace::NamespaceHandlerKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;

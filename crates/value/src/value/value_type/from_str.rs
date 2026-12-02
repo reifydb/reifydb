@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::str::FromStr;
+
+use crate::value::{
+	constraint::{precision::Precision, scale::Scale},
+	value_type::ValueType,
+};
+
+impl FromStr for ValueType {
+	type Err = ();
+
+	fn from_str(s: &str) -> Result<Self, Self::Err> {
+		let upper = s.to_uppercase();
+
+		if upper.starts_with("OPTION<") && upper.ends_with('>') {
+			let inner_str = &s[7..s.len() - 1];
+			let inner = ValueType::from_str(inner_str)?;
+			return Ok(ValueType::Option(Box::new(inner)));
+		}
+		if let Some((name, args)) = s.strip_suffix(')').and_then(|rest| rest.split_once('(')) {
+			return parse_composite(name.trim(), &split_top_level(args));
+		}
+		match upper.as_str() {
+			"BOOL" | "BOOLEAN" => Ok(ValueType::Boolean),
+			"FLOAT4" => Ok(ValueType::Float4),
+			"FLOAT8" => Ok(ValueType::Float8),
+			"INT1" => Ok(ValueType::Int1),
+			"INT2" => Ok(ValueType::Int2),
+			"INT4" => Ok(ValueType::Int4),
+			"INT8" => Ok(ValueType::Int8),
+			"INT16" => Ok(ValueType::Int16),
+			"UTF8" | "TEXT" => Ok(ValueType::Utf8),
+			"UINT1" => Ok(ValueType::Uint1),
+			"UINT2" => Ok(ValueType::Uint2),
+			"UINT4" => Ok(ValueType::Uint4),
+			"UINT8" => Ok(ValueType::Uint8),
+			"UINT16" => Ok(ValueType::Uint16),
+			"DATE" => Ok(ValueType::Date),
+			"DATETIME" => Ok(ValueType::DateTime),
+			"TIME" => Ok(ValueType::Time),
+			"DURATION" | "INTERVAL" => Ok(ValueType::Duration),
+			"IDENTITYID" | "IDENTITY_ID" => Ok(ValueType::IdentityId),
+			"UUID4" => Ok(ValueType::Uuid4),
+			"UUID7" => Ok(ValueType::Uuid7),
+			"BLOB" => Ok(ValueType::Blob),
+			"DECIMAL" => Ok(ValueType::DECIMAL),
+			"ANY" => Ok(ValueType::Any),
+			"DICTIONARYID" | "DICTIONARY_ID" => Ok(ValueType::DictionaryId),
+			_ => Err(()),
+		}
+	}
+}
+
+fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
+	match (name.to_uppercase().as_str(), args) {
+		("OPTION", [inner]) => Ok(ValueType::Option(Box::new(ValueType::from_str(inner)?))),
+		("LIST", [inner]) => Ok(ValueType::List(Box::new(ValueType::from_str(inner)?))),
+		("DECIMAL", [precision, scale]) => {
+			let precision = Precision::try_new(precision.parse().map_err(|_| ())?).map_err(|_| ())?;
+			let scale = Scale::try_new_with_precision(scale.parse().map_err(|_| ())?, precision)
+				.map_err(|_| ())?;
+			Ok(ValueType::decimal(precision, scale))
+		}
+		("ENUM", [name]) => Ok(ValueType::Enum(name.to_string())),
+		("TUPLE", types) => {
+			types.iter().map(|ty| ValueType::from_str(ty)).collect::<Result<_, _>>().map(ValueType::Tuple)
+		}
+		("RECORD", fields) => fields
+			.iter()
+			.map(|field| {
+				let (name, ty) = field.split_once(':').ok_or(())?;
+				Ok((name.trim().to_string(), ValueType::from_str(ty.trim())?))
+			})
+			.collect::<Result<_, _>>()
+			.map(ValueType::Record),
+		("DIGEST", [inner, accuracy]) => Ok(ValueType::Digest {
+			inner: Box::new(ValueType::from_str(inner)?),
+			accuracy: parse_accuracy(accuracy)?,
+		}),
+		_ => Err(()),
+	}
+}
+
+fn parse_accuracy(text: &str) -> Result<u32, ()> {
+	let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+	if fraction.len() > 6 || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
+		return Err(());
+	}
+	let whole: u32 = whole.parse().map_err(|_| ())?;
+	let fraction: u32 = format!("{fraction:0<6}").parse().map_err(|_| ())?;
+	whole.checked_mul(1_000_000).and_then(|whole| whole.checked_add(fraction)).ok_or(())
+}
+
+fn split_top_level(args: &str) -> Vec<&str> {
+	if args.trim().is_empty() {
+		return Vec::new();
+	}
+	let mut parts = Vec::new();
+	let mut depth = 0usize;
+	let mut start = 0;
+	for (index, character) in args.char_indices() {
+		match character {
+			'(' => depth += 1,
+			')' => depth = depth.saturating_sub(1),
+			',' if depth == 0 => {
+				parts.push(args[start..index].trim());
+				start = index + 1;
+			}
+			_ => {}
+		}
+	}
+	parts.push(args[start..].trim());
+	parts
+}

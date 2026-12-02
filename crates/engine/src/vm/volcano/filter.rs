@@ -8,8 +8,8 @@ use arrow_buffer::BooleanBuffer;
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::Expression,
-	interface::resolved::ResolvedObject,
-	value::{batch::filter, column::headers::ColumnHeaders},
+	interface::resolved::object::ResolvedObject,
+	value::{batch::select::filter, column::headers::ColumnHeaders},
 };
 use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
 use reifydb_extension::transform::{Transform, context::TransformContext};
@@ -24,7 +24,7 @@ use tracing::instrument;
 
 use super::NoopNode;
 use crate::vm::volcano::{
-	inline::enum_operand,
+	inline::enum_param::enum_operand,
 	query::{QueryContext, QueryNode, eval_context_from_transform},
 	udf::{UdfEvalNode, strip_udf_columns},
 };

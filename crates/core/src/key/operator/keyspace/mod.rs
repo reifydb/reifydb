@@ -48,7 +48,7 @@ use crate::{
 					RowIndex, Session, SessionMember, WindowMeta,
 				},
 			},
-			state::{GroupId, GroupStateKey, KeyspaceId, OperatorStateKey},
+			state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 			traits::{Keyspace, group_scoped},
 		},
 		typed::{

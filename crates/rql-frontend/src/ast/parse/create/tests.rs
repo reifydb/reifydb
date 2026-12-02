@@ -7,9 +7,14 @@ use reifydb_value::error::ValueError;
 use crate::{
 	ast::{
 		ast::{
-			Ast, AstColumnProperty, AstCreate, AstCreateDeferredView, AstCreateDictionary,
-			AstCreateNamespace, AstCreateQueue, AstCreateRingBuffer, AstCreateSeries, AstCreateSumType,
-			AstCreateTable, AstCreateTransactionalView, AstQueueDispatch, AstType,
+			Ast,
+			column::{AstColumnProperty, AstType},
+			create::AstCreate,
+			create_object::{
+				AstCreateDictionary, AstCreateNamespace, AstCreateQueue, AstCreateRingBuffer,
+				AstCreateSeries, AstCreateSumType, AstCreateTable, AstQueueDispatch,
+			},
+			create_view::{AstCreateDeferredView, AstCreateTransactionalView},
 		},
 		parse::Parser,
 	},
@@ -1333,7 +1338,7 @@ fn test_create_table_rejects_column_block() {
 	assert!(parser.parse().is_err());
 }
 
-use crate::ast::ast::AstTimeDeclaration;
+use crate::ast::ast::create_object::AstTimeDeclaration;
 
 fn declared_in(bump: &Bump, source: &str) -> Result<String, ValueError> {
 	let tokens = tokenize(bump, source).unwrap().into_iter().collect();
@@ -1710,7 +1715,7 @@ fn eviction_is_listed_by_every_unknown_key_error_that_accepts_it() {
 
 use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
 
-use crate::ast::ast::{AstTimestampPrecision, AstViewStorageKind};
+use crate::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
 
 const WINDOWED_VIEW_GROUP_STORAGE_AS: &str = "as { from ns::t window tumbling { c: math::count(a) } }";
 

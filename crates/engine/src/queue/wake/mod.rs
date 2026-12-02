@@ -7,7 +7,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::interface::catalog::id::QueueId;
+use reifydb_core::interface::catalog::id::buffer::QueueId;
 use reifydb_runtime::sync::{mutex::Mutex, waiter::WaiterHandle};
 
 #[derive(Clone)]

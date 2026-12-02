@@ -20,7 +20,7 @@ use reifydb_core::{
 				KEYSPACES, KeyspaceVisitor, columns_width, dispatch, join::JoinLeft, timer::TimerIndex,
 				window::GuestAccumulator,
 			},
-			state::GroupId,
+			state::group::GroupId,
 			traits::Keyspace,
 		},
 		typed::layout::KeyLayout,

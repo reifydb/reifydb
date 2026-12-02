@@ -4,10 +4,13 @@
 use reifydb_core::{
 	common::{OnEmpty, WindowKind},
 	error::diagnostic::flow::{
-		flow_digest_accuracy_not_a_literal, flow_digest_accuracy_not_whole_ppm,
-		flow_digest_accuracy_out_of_range, flow_percentile_argument_count, flow_percentile_not_a_literal,
-		flow_percentile_out_of_range, flow_rolling_zero_column_not_option,
-		flow_unsupported_aggregate_expression, flow_window_span_unavailable,
+		aggregate::{
+			flow_digest_accuracy_not_a_literal, flow_digest_accuracy_not_whole_ppm,
+			flow_digest_accuracy_out_of_range, flow_percentile_argument_count,
+			flow_percentile_not_a_literal, flow_percentile_out_of_range,
+		},
+		flow_rolling_zero_column_not_option, flow_unsupported_aggregate_expression,
+		flow_window_span_unavailable,
 	},
 	expression::{Expression, name::display_label},
 	interface::catalog::view::View,

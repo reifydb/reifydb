@@ -3,7 +3,7 @@
 
 use std::{ops::Bound, sync::Arc};
 
-use arrow_array::{ArrayRef, UInt64Array};
+use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use reifydb_codec::key::encode_u128_asc;
 use reifydb_core::{
 	actors::pending::PendingWrite,
@@ -12,18 +12,23 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			column::{Column as CatalogColumn, ColumnIndex},
-			id::{ColumnId, NamespaceId, ViewId},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, ViewId},
+			},
 			namespace::Namespace,
 			view::{RingBufferView, ViewKind},
 		},
+		change::{Change, Diff},
 		resolved::ResolvedNamespace,
 		store::WalkStep,
 	},
 	key::{
 		any::TaggedKey,
-		operator::state::GroupStateRange,
-		row::{PartitionedRowKey, RowKey},
+		operator::state::group_key::GroupStateRange,
+		row::{RowKey, partitioned::PartitionedRowKey},
 	},
+	state::timer::TimerKind,
 	value::{
 		batch::batch,
 		column::factory::{int4, utf8},
@@ -49,8 +54,13 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::transaction::{
-	deferred::tests::StorageCounts, scope::scoped_key, substrate::tests::persist, tests::FlowTxn,
+use crate::{
+	operator::{TimedOutput, sink::DurableSink},
+	timer::Timer,
+	transaction::{
+		FlowTransaction, deferred::tests::StorageCounts, scope::scoped_key, substrate::tests::persist,
+		tests::FlowTxn,
+	},
 };
 
 const RB: StorageId = StorageId::View(ViewId(1));

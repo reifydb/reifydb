@@ -6,7 +6,7 @@ use std::{
 	thread,
 };
 
-use reifydb_core::{execution::ExecutionResult, interface::catalog::id::QueueId};
+use reifydb_core::{execution::ExecutionResult, interface::catalog::id::buffer::QueueId};
 use reifydb_engine::{queue::lookup::find_queue_id, session::Session};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_test_harness::engine::TestEngine;

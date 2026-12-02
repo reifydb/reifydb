@@ -6,7 +6,7 @@ use reifydb_core::{
 	interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate},
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::CreatePolicyNode;
+use reifydb_rql::nodes::security::CreatePolicyNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

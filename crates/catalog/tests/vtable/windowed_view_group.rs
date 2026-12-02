@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::windowed_view_group::WindowedViewGroupToCreate;
-use reifydb_core::interface::catalog::{flow::FlowId, id::ViewId};
+use reifydb_core::interface::catalog::{flow::FlowId, id::object::ViewId};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

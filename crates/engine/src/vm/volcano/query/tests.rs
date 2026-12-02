@@ -11,7 +11,7 @@ use reifydb_core::value::column::headers::ColumnHeaders;
 use reifydb_core::{
 	util::budget::MemoryBudget,
 	value::{
-		batch::{batch, data_size},
+		batch::{batch, size::data_size},
 		column::factory::int4,
 	},
 };

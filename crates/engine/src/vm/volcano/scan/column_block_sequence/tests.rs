@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::{
 	column_block::{ColumnBlock, ColumnBlockSource},
-	id::{ColumnBlockId, NamespaceId, SeriesId},
+	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
 };
 use reifydb_store_column::{device::BlockFileKey, store::ColumnStore};
 

@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackSourceChangeOperations,
-	id::{NamespaceId, SourceId},
+	id::{connector::SourceId, object::NamespaceId},
 	source::Source,
 };
 use reifydb_value::error::ValueError;

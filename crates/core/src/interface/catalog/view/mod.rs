@@ -8,7 +8,10 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{NamespaceId, QueueId, ViewId},
+		id::{
+			buffer::QueueId,
+			object::{NamespaceId, ViewId},
+		},
 		key::PrimaryKey,
 		series::SeriesKey,
 		storage::StorageId,

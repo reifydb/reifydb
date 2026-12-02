@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::TableId, storage::StorageId},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	row::{RowSettings, Ttl},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

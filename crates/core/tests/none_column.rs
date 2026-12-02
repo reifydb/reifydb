@@ -5,7 +5,7 @@ use arrow_array::{ArrayRef, RecordBatch};
 use arrow_buffer::BooleanBuffer;
 use arrow_schema::FieldRef;
 use reifydb_core::value::{
-	batch::{append, batch},
+	batch::{batch, combine::append},
 	column::{builder::ColumnBuilder, factory, scatter::scatter_merge},
 };
 use reifydb_value::value::{Value, column_view::ColumnView, system_columns::column_view, value_type::ValueType};

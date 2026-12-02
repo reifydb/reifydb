@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::sort::{SortDirection, SortKey};
-use reifydb_rql_frontend::ast::ast::AstSort;
+use reifydb_rql_frontend::ast::ast::query::AstSort;
 use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{Compiler, LogicalPlan, OrderNode};

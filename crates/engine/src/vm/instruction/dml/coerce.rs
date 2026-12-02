@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::{
 		catalog::series::{Series, SeriesKey},
 		evaluate::TargetColumn,
-		resolved::ResolvedColumn,
+		resolved::column::ResolvedColumn,
 	},
 	value::column::{cast::cast_column_data, factory::from_one, write::check_digest_write},
 };

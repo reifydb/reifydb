@@ -17,7 +17,7 @@ use crate::{
 		token::TokenId,
 	},
 	key::{
-		any::{ByteEncoding, Field, KeyFields, Width},
+		any::field::{ByteEncoding, Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
 	},
 };

@@ -13,7 +13,7 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowEdge, OperatorId},
-		id::TableId,
+		id::object::TableId,
 	},
 	operator_with::{Emit, JoinWith, LookupWith},
 	row::JoinSpans,

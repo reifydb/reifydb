@@ -3,8 +3,9 @@
 
 use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_rql_frontend::ast::ast::{
-	Ast, AstCreateDeferredWindowedViewGroup, AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey,
-	AstOperatorWithValue, AstStatement, AstWindowKind, AstWindowedViewGroupMember,
+	Ast, AstStatement,
+	create_view::{AstCreateDeferredWindowedViewGroup, AstWindowedViewGroupMember},
+	query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue, AstWindowKind},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
@@ -13,8 +14,11 @@ use crate::{
 	duration::{DurationBound, compile_duration, invalid_option},
 	error::RqlError,
 	plan::logical::{
-		Compiler, CreateDeferredWindowedViewGroupNode, LogicalPlan, WindowedViewGroupMember,
-		create::check_view_partition,
+		Compiler, LogicalPlan,
+		create::{
+			check_view_partition,
+			node::{CreateDeferredWindowedViewGroupNode, WindowedViewGroupMember},
+		},
 	},
 };
 

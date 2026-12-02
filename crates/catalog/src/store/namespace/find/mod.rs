@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{bytes::EncodedBytes, catalog::EncodedCatalogRow};
 use reifydb_core::{
-	interface::catalog::{id::NamespaceId, namespace::Namespace},
+	interface::catalog::{id::object::NamespaceId, namespace::Namespace},
 	key::namespace::NamespaceKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

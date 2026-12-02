@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_frontend::{
-	ast::ast::{AstCreateIndex, AstIndexColumn},
+	ast::ast::column::{AstCreateIndex, AstIndexColumn},
 	bump::BumpBox,
 };
 use reifydb_value::error::ValueError;
 
 use crate::{
 	expression::ExpressionCompiler,
-	plan::logical::{Compiler, CreateIndexNode, IndexColumn, LogicalPlan},
+	plan::logical::{Compiler, CreateIndexNode, LogicalPlan, create::node::IndexColumn},
 };
 
 impl<'bump> Compiler<'bump> {

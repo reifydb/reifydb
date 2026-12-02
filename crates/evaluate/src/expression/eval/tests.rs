@@ -3,10 +3,9 @@
 
 use reifydb_core::{
 	expression::{
-		CastExpression, ConstantExpression,
-		ConstantExpression::Number,
 		Expression::{Cast, Constant, Prefix},
-		PrefixExpression, PrefixOperator, TypeExpression,
+		compound::{PrefixExpression, PrefixOperator},
+		constant::{CastExpression, ConstantExpression, ConstantExpression::Number, TypeExpression},
 	},
 	value::column::factory::{bool, float4, float8, int1, int4},
 };

@@ -16,18 +16,18 @@ use reifydb_core::{
 			series::{Series, SeriesPartitionMetadata},
 			storage::StorageId,
 		},
-		resolved::{ResolvedNamespace, ResolvedObject, ResolvedSeries},
+		resolved::{ResolvedNamespace, buffer::ResolvedSeries, object::ResolvedObject},
 	},
 	internal_error,
 	key::any::TaggedKey,
 	value::{
-		batch::{single_row, take_rows},
+		batch::{select::take_rows, single_row},
 		column::builder::ColumnBuilder,
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress, apply_series_metadata_after_delete};
-use reifydb_rql::{nodes::DeleteSeriesNode, query::QueryPlan};
+use reifydb_rql::{nodes::mutate::DeleteSeriesNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

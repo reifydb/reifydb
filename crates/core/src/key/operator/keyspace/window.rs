@@ -6,7 +6,7 @@ use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 use crate::{
 	key::{
 		operator::{
-			state::{GroupId, KeyspaceId},
+			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::{

@@ -6,7 +6,7 @@ use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	error::CoreError,
-	expression::PrefixOperator,
+	expression::compound::PrefixOperator,
 	value::column::{arith::option::unary_op_unwrap_option, factory},
 };
 use reifydb_value::{

@@ -3,14 +3,14 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{QueueId, ViewId},
+		id::{buffer::QueueId, object::ViewId},
 		storage::StorageId,
 		view::{View, ViewKind, ViewStorageKind},
 	},
 	key::{
-		catalog::{ViewKey, ViewQueueKey, ViewRingBufferKey},
+		catalog::object::{ViewKey, ViewQueueKey, ViewRingBufferKey},
 		namespace::NamespaceViewKey,
-		row::RowSettingsKey,
+		row::meta::RowSettingsKey,
 	},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

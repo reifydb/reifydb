@@ -7,9 +7,11 @@ use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, SchemaRef};
 use reifydb_core::{
 	expression::{
-		AliasExpression, AndExpression, ColumnExpression, ConstantExpression, EqExpression, Expression,
-		InExpression, ListExpression, NotEqExpression, OrExpression, PrefixExpression, PrefixOperator,
-		TupleExpression, XorExpression,
+		AliasExpression, Expression,
+		binary::{AndExpression, EqExpression, InExpression, NotEqExpression, OrExpression, XorExpression},
+		compound::{ListExpression, PrefixExpression, PrefixOperator, TupleExpression},
+		constant::ConstantExpression,
+		reference::ColumnExpression,
 	},
 	interface::{
 		catalog::dictionary::Dictionary,

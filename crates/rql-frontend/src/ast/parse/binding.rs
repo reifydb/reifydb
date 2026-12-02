@@ -6,8 +6,10 @@ use reifydb_value::error::ValueError;
 use crate::{
 	ast::{
 		ast::{
-			Ast, AstBindingProtocol, AstBindingProtocolKind, AstCreate, AstCreateBinding, AstDrop,
-			AstDropBinding, AstLiteral,
+			Ast,
+			create::{AstBindingProtocol, AstBindingProtocolKind, AstCreate, AstCreateBinding},
+			drop::{AstDrop, AstDropBinding},
+			query::AstLiteral,
 		},
 		identifier::{MaybeQualifiedBindingIdentifier, MaybeQualifiedProcedureIdentifier},
 		parse::{Parser, Precedence},

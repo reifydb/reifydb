@@ -1,7 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_core::{
+	expression::{
+		AliasExpression,
+		binary::{
+			AddExpression, AndExpression, BetweenExpression, DivExpression, EqExpression,
+			GreaterThanEqExpression, GreaterThanExpression, InExpression, LessThanEqExpression,
+			LessThanExpression, MulExpression, NotEqExpression, OrExpression, RemExpression, SubExpression,
+			XorExpression,
+		},
+		compound::{
+			ElseIfExpression, ExtendExpression, IfExpression, MapExpression, PrefixExpression,
+			PrefixOperator, TupleExpression,
+		},
+		constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+		reference::{
+			CallExpression, ColumnExpression, IdentExpression, ParameterExpression, VariableExpression,
+		},
+	},
+	interface::identifier::{ColumnIdentifier, ColumnObject},
+};
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		constraint::{precision::Precision, scale::Scale},
+		value_type::ValueType,
+	},
+};
+
 use super::*;
+use crate::expression::json::decode::internal_fragment;
 
 fn column_expr(name: &str) -> Expression {
 	Expression::Column(ColumnExpression(ColumnIdentifier {

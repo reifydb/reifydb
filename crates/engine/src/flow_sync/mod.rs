@@ -13,7 +13,7 @@ use reifydb_core::{
 			config::{ConfigKey, GetConfig},
 			dictionary::Dictionary,
 			flow::OperatorId,
-			id::{TableId, ViewId},
+			id::object::{TableId, ViewId},
 			object::ObjectId,
 			sumtype::SumType,
 			table::Table,

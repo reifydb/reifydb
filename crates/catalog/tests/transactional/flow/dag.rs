@@ -6,7 +6,7 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::{Flow, FlowEntry, FlowId, FlowStatus},
-		id::NamespaceId,
+		id::object::NamespaceId,
 		policy::SessionOp,
 	},
 	testing::{CapturedEvent, CapturedInvocation},

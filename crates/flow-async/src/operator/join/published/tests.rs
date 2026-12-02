@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{interface::catalog::flow::OperatorId, state::timer::StateStore};
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_value::util::{cowvec::CowVec, hash::Hash128};
 
 use super::*;
 use crate::{

@@ -3,21 +3,19 @@
 
 #![allow(clippy::disallowed_types)]
 
-use std::{
-	fmt::{self, Display, Formatter, Write},
-	str::FromStr,
-	time::Duration as StdDuration,
-};
+use std::fmt::Write;
 
 use serde::{Deserialize, Deserializer, Serialize, de::Error as DeserializeError};
 
 use crate::{
-	error::{TemporalKind, TypeError, ValueError},
+	error::{TemporalKind, TypeError},
 	fragment::Fragment,
 	reifydb_assertions,
-	value::temporal::parse::duration::parse_duration,
 };
 
+mod arithmetic;
+mod convert;
+mod display;
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 pub struct Duration {
@@ -454,205 +452,6 @@ impl Duration {
 		}
 
 		result
-	}
-}
-
-impl Duration {
-	pub fn try_add(self, rhs: Self) -> Result<Self, Box<TypeError>> {
-		let months = self
-			.months
-			.checked_add(rhs.months)
-			.ok_or_else(|| Box::new(Self::overflow_err("the months component overflows Duration range")))?;
-		let days = self
-			.days
-			.checked_add(rhs.days)
-			.ok_or_else(|| Box::new(Self::overflow_err("the days component overflows Duration range")))?;
-		let nanos = self.nanos.checked_add(rhs.nanos).ok_or_else(|| {
-			Box::new(Self::overflow_err("the nanoseconds component overflows Duration range"))
-		})?;
-		Self::normalized(months, days, nanos)
-	}
-
-	pub fn try_sub(self, rhs: Self) -> Result<Self, Box<TypeError>> {
-		let months = self
-			.months
-			.checked_sub(rhs.months)
-			.ok_or_else(|| Box::new(Self::overflow_err("the months component overflows Duration range")))?;
-		let days = self
-			.days
-			.checked_sub(rhs.days)
-			.ok_or_else(|| Box::new(Self::overflow_err("the days component overflows Duration range")))?;
-		let nanos = self.nanos.checked_sub(rhs.nanos).ok_or_else(|| {
-			Box::new(Self::overflow_err("the nanoseconds component overflows Duration range"))
-		})?;
-		Self::normalized(months, days, nanos)
-	}
-
-	pub fn try_mul(self, rhs: i64) -> Result<Self, Box<TypeError>> {
-		let rhs_i32 = i32::try_from(rhs).map_err(|_| {
-			Box::new(Self::overflow_err(format!("multiplier {} overflows Duration range", rhs)))
-		})?;
-		let months = self
-			.months
-			.checked_mul(rhs_i32)
-			.ok_or_else(|| Box::new(Self::overflow_err("the months component overflows Duration range")))?;
-		let days = self
-			.days
-			.checked_mul(rhs_i32)
-			.ok_or_else(|| Box::new(Self::overflow_err("the days component overflows Duration range")))?;
-		let nanos = self.nanos.checked_mul(rhs).ok_or_else(|| {
-			Box::new(Self::overflow_err("the nanoseconds component overflows Duration range"))
-		})?;
-		Self::normalized(months, days, nanos)
-	}
-
-	pub fn div_duration(self, rhs: Self) -> Result<i64, Box<TypeError>> {
-		let divisor = rhs.as_nanos()?;
-		if divisor == 0 {
-			return Err(Box::new(Self::overflow_err("cannot divide a duration by a zero duration")));
-		}
-		Ok(self.as_nanos()? / divisor)
-	}
-
-	fn saturating_normalized(months: i32, days: i32, nanos: i64) -> Self {
-		let total = days as i128 * NANOS_PER_DAY as i128 + nanos as i128;
-		let new_days = (total / NANOS_PER_DAY as i128).clamp(i32::MIN as i128, i32::MAX as i128) as i32;
-		let new_nanos = (total % NANOS_PER_DAY as i128) as i64;
-		Self {
-			months,
-			days: new_days,
-			nanos: new_nanos,
-		}
-	}
-
-	pub fn saturating_add(self, rhs: Self) -> Self {
-		Self::saturating_normalized(
-			self.months.saturating_add(rhs.months),
-			self.days.saturating_add(rhs.days),
-			self.nanos.saturating_add(rhs.nanos),
-		)
-	}
-
-	pub fn saturating_sub(self, rhs: Self) -> Self {
-		Self::saturating_normalized(
-			self.months.saturating_sub(rhs.months),
-			self.days.saturating_sub(rhs.days),
-			self.nanos.saturating_sub(rhs.nanos),
-		)
-	}
-
-	pub fn saturating_mul(self, rhs: i64) -> Self {
-		let months = (self.months as i128 * rhs as i128).clamp(i32::MIN as i128, i32::MAX as i128) as i32;
-		let days = (self.days as i128 * rhs as i128).clamp(i32::MIN as i128, i32::MAX as i128) as i32;
-		Self::saturating_normalized(months, days, self.nanos.saturating_mul(rhs))
-	}
-}
-
-impl Display for Duration {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		if self.months == 0 && self.days == 0 && self.nanos == 0 {
-			return write!(f, "0s");
-		}
-
-		let years = self.months / 12;
-		let months = self.months % 12;
-
-		let total_seconds = self.nanos / 1_000_000_000;
-		let remaining_nanos = self.nanos % 1_000_000_000;
-
-		let extra_days = total_seconds / 86400;
-		let remaining_seconds = total_seconds % 86400;
-
-		let display_days = self.days + extra_days as i32;
-		let hours = remaining_seconds / 3600;
-		let minutes = (remaining_seconds % 3600) / 60;
-		let seconds = remaining_seconds % 60;
-
-		let abs_remaining = remaining_nanos.abs();
-		let ms = abs_remaining / 1_000_000;
-		let us = (abs_remaining % 1_000_000) / 1_000;
-		let ns = abs_remaining % 1_000;
-
-		if years != 0 {
-			write!(f, "{}y", years)?;
-		}
-		if months != 0 {
-			write!(f, "{}mo", months)?;
-		}
-		if display_days != 0 {
-			write!(f, "{}d", display_days)?;
-		}
-		if hours != 0 {
-			write!(f, "{}h", hours)?;
-		}
-		if minutes != 0 {
-			write!(f, "{}m", minutes)?;
-		}
-		if seconds != 0 {
-			write!(f, "{}s", seconds)?;
-		}
-
-		if ms != 0 || us != 0 || ns != 0 {
-			if remaining_nanos < 0
-				&& seconds == 0 && hours == 0
-				&& minutes == 0 && display_days == 0
-				&& years == 0 && months == 0
-			{
-				write!(f, "-")?;
-			}
-			if ms != 0 {
-				write!(f, "{}ms", ms)?;
-			}
-			if us != 0 {
-				write!(f, "{}us", us)?;
-			}
-			if ns != 0 {
-				write!(f, "{}ns", ns)?;
-			}
-		}
-
-		Ok(())
-	}
-}
-
-impl Duration {
-	pub fn is_zero(&self) -> bool {
-		self.months == 0 && self.days == 0 && self.nanos == 0
-	}
-
-	pub fn to_std(&self) -> StdDuration {
-		let years = (self.months / 12) as i128;
-		let rem_months = (self.months % 12) as i128;
-		let total = years * SECONDS_PER_YEAR as i128 * 1_000_000_000
-			+ rem_months * DAYS_PER_MONTH as i128 * NANOS_PER_DAY as i128
-			+ self.days as i128 * NANOS_PER_DAY as i128
-			+ self.nanos as i128;
-		StdDuration::from_nanos(u64::try_from(total.max(0)).unwrap_or(u64::MAX))
-	}
-
-	pub fn from_std(duration: StdDuration) -> Self {
-		let nanos = u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX);
-		Self::from_nanos_infallible(nanos)
-	}
-}
-
-impl From<Duration> for StdDuration {
-	fn from(duration: Duration) -> Self {
-		duration.to_std()
-	}
-}
-
-impl From<StdDuration> for Duration {
-	fn from(duration: StdDuration) -> Self {
-		Self::from_std(duration)
-	}
-}
-
-impl FromStr for Duration {
-	type Err = ValueError;
-
-	fn from_str(s: &str) -> Result<Self, Self::Err> {
-		parse_duration(Fragment::internal(s.trim()))
 	}
 }
 

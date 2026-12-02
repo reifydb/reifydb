@@ -7,7 +7,7 @@ use reifydb_core::{
 	interface::catalog::sumtype::{Field, SumTypeKind, Variant},
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::CreateEventNode;
+use reifydb_rql::nodes::create::CreateEventNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

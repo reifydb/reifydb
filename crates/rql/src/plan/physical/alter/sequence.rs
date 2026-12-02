@@ -4,14 +4,18 @@
 use reifydb_core::{
 	error::diagnostic::catalog::table_not_found,
 	interface::resolved::{
-		ResolvedColumn, ResolvedNamespace, ResolvedObject, ResolvedSequence, ResolvedTable, Sequence,
+		ResolvedNamespace,
+		column::ResolvedColumn,
+		meta::{ResolvedSequence, Sequence},
+		object::ResolvedObject,
+		table::ResolvedTable,
 	},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
-	nodes::AlterSequenceNode,
+	nodes::create::AlterSequenceNode,
 	plan::{
 		logical::{self},
 		physical::{Compiler, PhysicalPlan},

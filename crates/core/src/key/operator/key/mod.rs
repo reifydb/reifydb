@@ -8,7 +8,7 @@ use super::super::KeyTag;
 use crate::{
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::{
-		any::{Field, KeyFields, Width},
+		any::field::{Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
 	},
 };

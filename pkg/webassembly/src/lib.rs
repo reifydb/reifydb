@@ -4,95 +4,35 @@
 #![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use std::{
-	cell::{Cell, RefCell},
-	collections::HashMap,
-	fmt::Write,
-	sync::Arc,
-	thread,
-};
+use std::{collections::HashMap, fmt::Write, thread};
 
 use js_sys::Reflect;
-use reifydb_auth::{
-	AuthVersion,
-	registry::AuthenticationRegistry,
-	service::{AuthResponse, AuthService, AuthServiceConfig},
-};
-use reifydb_catalog::{
-	CatalogVersion,
-	bootstrap::{bootstrap_system_objects, load_catalog_cache},
-	cache::CatalogCache,
-	catalog::Catalog,
-	system::SystemCatalog,
-};
-use reifydb_core::{
-	CoreVersion,
-	commit::{
-		position::FlowCaughtUpPosition,
-		queue::{CommitQueue, FlowQueuePosition},
-	},
-	common::CommitVersion,
-	event::{EventBus, transaction::PostCommitEvent},
-	interface::{
-		catalog::config::ConfigKey,
-		version::{ComponentType, HasVersion, SystemVersion},
-	},
-	lifecycle::{coverage::LifecycleCoverage, metrics::LifecycleMetrics, registry::LifecycleRegistry},
-	metrics::registry::MetricsRegistry,
-	util::ioc::IocContainer,
-};
-use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::EngineConfig};
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
-use reifydb_routine_abi::registry::Routines;
-use reifydb_rql::RqlVersion;
-use reifydb_rql_frontend::RqlFrontendVersion;
+use reifydb_auth::service::{AuthResponse, AuthService};
+use reifydb_core::commit::position::FlowCaughtUpPosition;
+use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	Runtime, RuntimeConfig,
-	context::{
-		clock::{Clock, MockClock},
-		spawner::Spawner,
-	},
-	pool::PoolConfig,
+	context::clock::{Clock, MockClock},
 	shutdown::Shutdown,
-	version_epoch::VersionEpoch,
 };
-use reifydb_store_commit::store::CommitStore;
-use reifydb_store_multi::{
-	MultiStore, MultiStoreVersion,
-	config::{CommitStoreConfig, MultiStoreConfig},
-};
-use reifydb_store_operator::{OperatorStoreVersion, store::OperatorStore};
-use reifydb_store_single::{SingleStore, SingleStoreVersion};
-use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
-use reifydb_sub_flow::{builder::FlowConfig, subsystem::FlowSubsystem};
-use reifydb_sub_lifecycle::factory::LifecycleSubsystemFactory;
-use reifydb_transaction::{
-	TransactionVersion,
-	interceptor::factory::InterceptorFactory,
-	multi::transaction::MultiTransaction,
-	single::SingleTransaction,
-	wal::{CheckpointedStore, memory_wal, replay},
-};
-use reifydb_value::{
-	byte_size::ByteSize,
-	params::Params,
-	value::{frame::frame::Frame, identity::IdentityId},
-};
+use reifydb_sub_api::subsystem::Subsystem;
+use reifydb_sub_flow::subsystem::FlowSubsystem;
+use reifydb_value::{params::Params, value::frame::frame::Frame};
 use wasm_bindgen::prelude::*;
 use web_sys::console;
 
+mod build;
 mod error;
+mod session;
 mod utils;
 
-#[cfg(feature = "console_error_panic_hook")]
-use console_error_panic_hook::set_once as set_panic_hook;
 pub use error::JsError;
 use reifydb_codec::{
 	frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
 	json::{fixture::frames_from_fixture_json, from::frames_from_json, to::frames_to_json},
 };
-use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
-use reifydb_runtime::context::RuntimeContext;
+
+use crate::session::WasmSession;
 
 #[wasm_bindgen(js_name = encode_rbcf)]
 pub fn encode_rbcf(frames_json: &str, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
@@ -157,38 +97,6 @@ fn console_log(msg: &str) {
 	console::log_1(&msg.into());
 }
 
-struct WasmSession {
-	token: RefCell<Option<String>>,
-	identity: Cell<Option<IdentityId>>,
-}
-
-impl WasmSession {
-	fn new() -> Self {
-		Self {
-			token: RefCell::new(None),
-			identity: Cell::new(None),
-		}
-	}
-
-	fn current_identity(&self) -> IdentityId {
-		self.identity.get().unwrap_or_else(IdentityId::root)
-	}
-
-	fn set(&self, identity: IdentityId, token: String) {
-		self.identity.set(Some(identity));
-		*self.token.borrow_mut() = Some(token);
-	}
-
-	fn clear(&self) {
-		self.identity.set(None);
-		*self.token.borrow_mut() = None;
-	}
-
-	fn take_token(&self) -> Option<String> {
-		self.token.borrow().clone()
-	}
-}
-
 const TESTING_SEED_ERROR: &str =
 	"testing options need seed as a whole number from 0 to 2^53-1, or a bigint from 0 to 2^64-1";
 
@@ -243,184 +151,6 @@ impl WasmDB {
 			}
 			Clock::Real => Err(JsValue::from_str(ADVANCE_CLOCK_REAL_ERROR)),
 		}
-	}
-
-	fn build(config: RuntimeConfig) -> Result<WasmDB, JsValue> {
-		#[cfg(feature = "console_error_panic_hook")]
-		set_panic_hook();
-
-		let runtime = Runtime::from_config(
-			config,
-			PoolConfig {
-				coordination_threads: 1,
-				flow_threads: 1,
-				maintenance_threads: 1,
-				task_threads: 1,
-				compute_threads: 1,
-				async_threads: 1,
-			},
-		);
-
-		let spawner = runtime.spawner();
-		let clock = runtime.clock().clone();
-		let rng = runtime.rng().clone();
-
-		let eventbus = EventBus::new(&spawner);
-		let multi_store = MultiStore::standard(MultiStoreConfig {
-			commit: CommitStoreConfig {
-				storage: CommitStore::new(),
-			},
-			persistent: None,
-			point: None,
-			range: None,
-			event_bus: eventbus.clone(),
-			spawner: spawner.clone(),
-			clock: clock.clone(),
-		});
-		let single_store = SingleStore::testing_memory();
-		let operator_store = OperatorStore::testing_memory();
-
-		let wal = memory_wal(clock.clone()).map_err(|e| JsError::from_error(&e))?;
-		let single = SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
-		let catalog_cache = CatalogCache::new();
-		let version_epoch = VersionEpoch::new();
-		let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-		let multi = MultiTransaction::new(
-			multi_store.clone(),
-			eventbus.clone(),
-			spawner.clone(),
-			clock.clone(),
-			version_epoch.clone(),
-			rng.clone(),
-			Arc::new(catalog_cache.clone()),
-			wal,
-			recovery,
-		)
-		.map_err(|e| JsError::from_error(&e))?;
-		multi_store.set_wal_checkpoint(
-			multi.store_checkpoint(CheckpointedStore::Multi).map_err(|e| JsError::from_error(&e))?,
-		);
-
-		let mut ioc = IocContainer::new();
-
-		ioc = ioc.register(catalog_cache.clone());
-
-		ioc = ioc.register(spawner.clone()).register(clock.clone()).register(rng.clone());
-
-		ioc = ioc.register(MetricsRegistry::new());
-
-		ioc = ioc.register(single_store.clone());
-
-		ioc = ioc.register(operator_store.clone());
-
-		ioc = ioc.register(LifecycleMetrics::new());
-
-		ioc = ioc.register(LifecycleRegistry::new()).register(LifecycleCoverage::new());
-
-		let ioc_ref = ioc.clone();
-
-		let runtime_context = RuntimeContext::builder(Spawner::inline())
-			.clock(clock.clone())
-			.rng(rng.clone())
-			.version_epoch(version_epoch.clone())
-			.build();
-		load_catalog_cache(&multi, &single, &catalog_cache, &runtime_context)
-			.map_err(|e| JsError::from_error(&e))?;
-		bootstrap_system_objects(&multi, &single, &catalog_cache, &eventbus, &runtime_context)
-			.map_err(|e| JsError::from_error(&e))?;
-
-		let commit_queue = CommitQueue::new(
-			ByteSize::from_bytes(multi.config().get_config_uint8(ConfigKey::CommitQueueBytes)),
-			true,
-			multi.current_version().map_err(|e| JsError::from_error(&e))?,
-			multi.config().get_config_uint8(ConfigKey::FlowLookupTrackerEntries) as usize,
-			clock.clone(),
-		);
-		ioc = ioc.register(FlowQueuePosition(commit_queue.position("flow")));
-		ioc = ioc.register(commit_queue.clone());
-
-		let routines = {
-			let b = Routines::builder();
-			let b = default_in_process_functions(b);
-			default_in_process_procedures(b).configure()
-		};
-
-		let auth_registry = Arc::new(AuthenticationRegistry::new(clock.clone(), rng.clone()));
-
-		let eventbus_clone = eventbus.clone();
-		let inner = StandardEngine::new(
-			multi,
-			single.clone(),
-			eventbus,
-			InterceptorFactory::default(),
-			Catalog::new(catalog_cache),
-			EngineConfig {
-				runtime_context,
-				routines,
-				transforms: Transforms::empty(),
-				block_encodings: BlockEncodings::empty(),
-				ioc,
-				auth_registry: auth_registry.clone(),
-				#[cfg(not(reifydb_single_threaded))]
-				remote_registry: None,
-			},
-		);
-
-		eventbus_clone.register::<PostCommitEvent, _>(commit_queue);
-
-		let flow_config = FlowConfig {
-			operators_dir: None,
-			custom_operators: Default::default(),
-		};
-		console_log("[WASM] Creating FlowSubsystem...");
-		FlowSubsystem::publish_operator_catalog(&flow_config, &inner);
-		let flow_subsystem = FlowSubsystem::new(flow_config, inner.clone(), &ioc_ref)
-			.map_err(|e| JsError::from_error(&e))?;
-		console_log("[WASM] FlowSubsystem started successfully!");
-
-		ioc_ref.register_service(inner.clone());
-		let lifecycle_subsystem: Box<dyn Subsystem> =
-			Box::new(LifecycleSubsystemFactory).create(&ioc_ref).map_err(|e| JsError::from_error(&e))?;
-
-		let all_versions = vec![
-			SystemVersion {
-				name: "reifydb-webassembly".to_string(),
-				version: env!("CARGO_PKG_VERSION").to_string(),
-				description: "ReifyDB WebAssembly Engine".to_string(),
-				r#type: ComponentType::Package,
-			},
-			CoreVersion.version(),
-			EngineVersion.version(),
-			CatalogVersion.version(),
-			MultiStoreVersion.version(),
-			SingleStoreVersion.version(),
-			OperatorStoreVersion.version(),
-			TransactionVersion.version(),
-			AuthVersion.version(),
-			RqlVersion.version(),
-			RqlFrontendVersion.version(),
-			flow_subsystem.version(),
-			lifecycle_subsystem.version(),
-		];
-
-		ioc_ref.register_service(SystemCatalog::new(all_versions));
-
-		let auth_service = AuthService::new(
-			Arc::new(inner.clone()),
-			auth_registry,
-			rng.clone(),
-			clock.clone(),
-			AuthServiceConfig::default(),
-		);
-
-		Ok(WasmDB {
-			inner,
-			flow_subsystem,
-			lifecycle_subsystem,
-			auth_service,
-			session: WasmSession::new(),
-			_runtime: runtime,
-		})
 	}
 
 	#[wasm_bindgen]

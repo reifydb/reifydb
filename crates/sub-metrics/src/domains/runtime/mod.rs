@@ -4,7 +4,7 @@
 pub mod collect;
 
 use collect::{Collectors, collect_memory, collect_mvcc, collect_operators};
-use reifydb_core::{interface::catalog::id::NamespaceId, metrics::sample::MetricsSample};
+use reifydb_core::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricsSample};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Domain {

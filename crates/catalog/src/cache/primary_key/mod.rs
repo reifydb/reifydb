@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{id::PrimaryKeyId, key::PrimaryKey, object::ObjectId},
+	interface::catalog::{id::index::PrimaryKeyId, key::PrimaryKey, object::ObjectId},
 };
 
 use crate::cache::{CatalogCache, MultiVersionPrimaryKey};

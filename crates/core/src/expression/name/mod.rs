@@ -5,7 +5,12 @@ use datafusion_common::tree_node::{TreeNode, TreeNodeRecursion};
 use reifydb_value::fragment::Fragment;
 
 use crate::{
-	expression::{AccessObjectExpression, ConstantExpression, Expression, ParameterExpression, PrefixOperator},
+	expression::{
+		Expression,
+		compound::PrefixOperator,
+		constant::{AccessObjectExpression, ConstantExpression},
+		reference::ParameterExpression,
+	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
 

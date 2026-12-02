@@ -5,7 +5,7 @@ use arrow_array::RecordBatch;
 use reifydb_auth::error::AuthError;
 use reifydb_catalog::error::CatalogError;
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::CreateAuthenticationNode;
+use reifydb_rql::nodes::security::CreateAuthenticationNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,

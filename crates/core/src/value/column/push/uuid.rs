@@ -7,7 +7,7 @@ use reifydb_value::value::{
 };
 
 use crate::value::column::{
-	builder::{ColumnBuilder, TypedBuilder, append_fixed},
+	builder::{ColumnBuilder, TypedBuilder, array::append_fixed},
 	push::Push,
 };
 

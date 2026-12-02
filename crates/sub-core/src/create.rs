@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	id::SubscriptionId,
+	id::subscription::SubscriptionId,
 	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_value::{

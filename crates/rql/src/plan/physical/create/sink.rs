@@ -6,7 +6,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
-	nodes::{ConfigPair, CreateSinkNode},
+	nodes::create::{ConfigPair, CreateSinkNode},
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},
@@ -17,7 +17,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_sink(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateSinkNode<'_>,
+		create: logical::create::node::CreateSinkNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

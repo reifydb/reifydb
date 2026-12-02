@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::catalog::{
 		column::Column,
 		dictionary::Dictionary,
-		id::NamespaceId,
+		id::object::NamespaceId,
 		namespace::Namespace,
 		queue::Queue,
 		ringbuffer::{EvictionVisibility, RingBuffer},

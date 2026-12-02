@@ -4,7 +4,7 @@
 use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::migration::MigrationToCreate;
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::CreateMigrationNode;
+use reifydb_rql::nodes::create::CreateMigrationNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

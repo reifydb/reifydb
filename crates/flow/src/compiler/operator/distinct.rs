@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{ColumnExpression, Expression},
+	expression::{Expression, reference::ColumnExpression},
 	flow::operator::OperatorDef::Distinct,
 	interface::{
 		catalog::flow::OperatorId,
 		identifier::{ColumnIdentifier, ColumnObject},
-		resolved::{ResolvedColumn, ResolvedObject},
+		resolved::{column::ResolvedColumn, object::ResolvedObject},
 	},
 	operator_with::DistinctWith,
 };

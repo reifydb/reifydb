@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{change::CatalogTrackSourceChangeOperations, id::NamespaceId, source::Source};
+use reifydb_core::interface::catalog::{
+	change::CatalogTrackSourceChangeOperations, id::object::NamespaceId, source::Source,
+};
 use reifydb_transaction::{
 	change::TransactionalSourceChanges,
 	transaction::{Transaction, admin::AdminTransaction},

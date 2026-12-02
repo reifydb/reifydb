@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
 	interface::catalog::{
-		id::{NamespaceId, ProcedureId},
+		id::{object::NamespaceId, routine::ProcedureId},
 		procedure::{ExternWasmModuleId, Procedure, ProcedureParam},
 	},
 };

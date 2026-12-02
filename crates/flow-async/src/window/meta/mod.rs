@@ -12,7 +12,7 @@ use reifydb_core::{
 				EngineMeta as EngineMetaSpace, RollingMeta as RollingMetaSpace, RowIndex, Session,
 				SessionMember,
 			},
-			state::{GroupId, GroupStateKey, IntoGroupStateKey},
+			state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
 		},
 		typed::direction::Asc,
 	},

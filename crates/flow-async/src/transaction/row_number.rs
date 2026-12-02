@@ -16,7 +16,10 @@ use reifydb_core::{
 				join::{JoinRowMapping, JoinRowMappingKey},
 				root::{GroupRowMapping, GuestRowMapping, GuestRowMappingSuffix},
 			},
-			state::{GroupId, GroupStateKey, GroupStateRange, OperatorStateKey, row_number_counter_key},
+			state::{
+				GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange,
+				range::row_number_counter_key,
+			},
 			traits::Keyspace,
 		},
 		typed::direction::{Asc, Desc},

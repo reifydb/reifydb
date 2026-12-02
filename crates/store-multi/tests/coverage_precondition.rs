@@ -16,7 +16,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::MultiVersionCommit,
 	},
 	key::{any::TaggedKey, row::RowKey},

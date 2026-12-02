@@ -10,26 +10,26 @@ use std::{
 	},
 };
 
-use arrow_array::UInt64Array;
+use arrow_array::{ArrayRef, UInt64Array};
 use reifydb_codec::row::{bytes::read_fingerprint, shape::RowFamily};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	commit::tracker::WriteTracker,
-	common::ChangeVersion,
+	common::{ChangeVersion, CommitVersion, SourceVersion},
 	default::flow::LOOKUP_CACHE_ENTRIES_TESTING,
 	interface::catalog::{
 		column::ColumnIndex,
 		dictionary::Dictionary,
-		id::{ColumnId, ViewId},
+		id::{column::ColumnId, object::ViewId},
 		ringbuffer::RingBuffer,
 		table::Table,
 		view::{TableView, View, ViewKind},
 	},
-	key::{any::TaggedKey, row::StoragePartitionedRowKey},
+	key::{any::TaggedKey, row::partitioned::StoragePartitionedRowKey},
 	metrics::heap::DropCounts,
 	partition::partition_of,
 	row::row_shape_from_columns,
-	state::timer::StateStore,
+	state::timer::{StateStore, TimerKind},
 	value::{
 		batch::batch,
 		column::{
@@ -53,7 +53,7 @@ use reifydb_value::{
 		dictionary::DictionaryEntryId,
 		identity::IdentityId,
 		partition::Partition,
-		system_columns::{SystemColumn, with_system_column},
+		system_columns::{SystemColumn, require_row_numbers, row_numbers, with_system_column},
 		value_type::ValueType,
 	},
 };
@@ -61,11 +61,12 @@ use reifydb_value::{
 use super::*;
 use crate::{
 	operator::{
+		HostOperator,
 		host::TxnHostContext,
 		lookup::store::{StoredRead, decode_read, read_key},
 		sink::DurableSink,
 	},
-	timer::extension::TimerExtension,
+	timer::{Timer, extension::TimerExtension},
 	transaction::{
 		FlowTransaction, LookupAt, LookupContext, LookupVersions, ViewLayers, deferred::DeferredTransaction,
 		substrate::tests::persist, tests::FlowTxn,

@@ -24,7 +24,7 @@ use reifydb_value::{
 use crate::{
 	interface::catalog::{column::Column, object::ObjectId, queue::Queue},
 	internal_error,
-	value::{batch::decode_cells, column::builder::ColumnBuilder},
+	value::{batch::encoded::decode_cells, column::builder::ColumnBuilder},
 };
 
 static REGISTRY_SHAPE: LazyLock<RowShape> =

@@ -5,9 +5,10 @@ use std::{ops::RangeBounds, sync::Arc};
 
 use reifydb_codec::key::{encoded::EncodedKeyRange, serializer::KeySerializer};
 use reifydb_core::{
-	common::CommitVersion,
-	event::EventListener,
-	interface::catalog::id::{QueueId, ViewId},
+	common::{CommitVersion, SourceVersion},
+	delta::SetPre,
+	event::{EventListener, transaction::PostCommitEvent},
+	interface::catalog::id::{buffer::QueueId, object::ViewId},
 	key::{partition::PartitionKey, queue::QueueDeduplicationKey},
 	wal::CommitLayer,
 };
@@ -22,7 +23,8 @@ use reifydb_value::{
 
 use super::*;
 use crate::{
-	commit::DeferredFlowCommit, interceptor::interceptors::Interceptors, multi::transaction::MultiTransaction,
+	commit::DeferredFlowCommit, error::TransactionError, interceptor::interceptors::Interceptors,
+	multi::transaction::MultiTransaction,
 };
 
 fn system_ctx() -> Arc<TransactionContext> {

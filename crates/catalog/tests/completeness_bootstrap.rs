@@ -14,7 +14,10 @@ use reifydb_catalog::{
 use reifydb_core::{
 	common::TimeSource,
 	event::EventBus,
-	interface::catalog::id::{ColumnId, NamespaceId, TableId},
+	interface::catalog::id::{
+		column::ColumnId,
+		object::{NamespaceId, TableId},
+	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_test_harness::engine::TestEngine;

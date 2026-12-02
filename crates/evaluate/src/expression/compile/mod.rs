@@ -6,9 +6,9 @@ use std::mem::discriminant;
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use reifydb_core::{
-	expression::VariableExpression,
+	expression::reference::VariableExpression,
 	value::{
-		batch::{is_scalar, scalar_value, scalar_value_type},
+		batch::scalar::{is_scalar, scalar_value, scalar_value_type},
 		column::{
 			arith::{length_mismatch, option::binary_op_unwrap_option},
 			builder::ColumnBuilder,

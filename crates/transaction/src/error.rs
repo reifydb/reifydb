@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::CommitVersion, interface::catalog::id::ViewId};
+use reifydb_core::{common::CommitVersion, interface::catalog::id::object::ViewId};
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, ValueError},
 	fragment::Fragment,

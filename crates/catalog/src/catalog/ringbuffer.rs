@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		change::CatalogTrackRingBufferChangeOperations,
-		id::{ColumnId, NamespaceId, PrimaryKeyId, RingBufferId},
+		id::{buffer::RingBufferId, column::ColumnId, index::PrimaryKeyId, object::NamespaceId},
 		property::ColumnPropertyKind,
 		ringbuffer::{PartitionedMetadata, RingBuffer, RingBufferMetadata},
 		storage::StorageId,

@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	fmt::{Display, Formatter},
-	str::FromStr,
-};
-
 use serde::{Deserialize, Serialize};
 
 pub mod field;
@@ -15,12 +10,13 @@ pub mod promote;
 pub mod scalar;
 pub mod super_type;
 
-use std::fmt;
+mod display;
+mod from_str;
+mod from_value;
 
 use crate::{
 	encoding::LeBytes,
 	value::{
-		Value,
 		constraint::{precision::Precision, scale::Scale},
 		date::Date,
 		datetime::DateTime,
@@ -340,236 +336,6 @@ impl ValueType {
 			} => 4,
 		}
 	}
-}
-
-impl Display for ValueType {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		match self {
-			ValueType::Boolean => f.write_str("Boolean"),
-			ValueType::Float4 => f.write_str("Float4"),
-			ValueType::Float8 => f.write_str("Float8"),
-			ValueType::Int1 => f.write_str("Int1"),
-			ValueType::Int2 => f.write_str("Int2"),
-			ValueType::Int4 => f.write_str("Int4"),
-			ValueType::Int8 => f.write_str("Int8"),
-			ValueType::Int16 => f.write_str("Int16"),
-			ValueType::Utf8 => f.write_str("Utf8"),
-			ValueType::Enum(name) => write!(f, "Enum({name})"),
-			ValueType::Uint1 => f.write_str("Uint1"),
-			ValueType::Uint2 => f.write_str("Uint2"),
-			ValueType::Uint4 => f.write_str("Uint4"),
-			ValueType::Uint8 => f.write_str("Uint8"),
-			ValueType::Uint16 => f.write_str("Uint16"),
-			ValueType::Date => f.write_str("Date"),
-			ValueType::DateTime => f.write_str("DateTime"),
-			ValueType::Time => f.write_str("Time"),
-			ValueType::Duration => f.write_str("Duration"),
-			ValueType::IdentityId => f.write_str("IdentityId"),
-			ValueType::Uuid4 => f.write_str("Uuid4"),
-			ValueType::Uuid7 => f.write_str("Uuid7"),
-			ValueType::Blob => f.write_str("Blob"),
-			ValueType::Decimal {
-				..
-			} if *self == ValueType::DECIMAL => f.write_str("Decimal"),
-			ValueType::Decimal {
-				precision,
-				scale,
-			} => write!(f, "Decimal({precision}, {scale})"),
-			ValueType::Option(inner) => write!(f, "Option({inner})"),
-			ValueType::Any => f.write_str("Any"),
-			ValueType::DictionaryId => f.write_str("DictionaryId"),
-			ValueType::List(inner) => write!(f, "List({inner})"),
-			ValueType::Record(fields) => {
-				f.write_str("Record(")?;
-				for (i, (name, ty)) in fields.iter().enumerate() {
-					if i > 0 {
-						f.write_str(", ")?;
-					}
-					write!(f, "{}: {}", name, ty)?;
-				}
-				f.write_str(")")
-			}
-			ValueType::Tuple(types) => {
-				f.write_str("Tuple(")?;
-				for (i, ty) in types.iter().enumerate() {
-					if i > 0 {
-						f.write_str(", ")?;
-					}
-					write!(f, "{}", ty)?;
-				}
-				f.write_str(")")
-			}
-			ValueType::Digest {
-				inner,
-				accuracy,
-			} => {
-				let whole = accuracy / 1_000_000;
-				let fraction = accuracy % 1_000_000;
-				if fraction == 0 {
-					write!(f, "Digest({inner}, {whole})")
-				} else {
-					let fraction = format!("{fraction:06}");
-					write!(f, "Digest({inner}, {whole}.{})", fraction.trim_end_matches('0'))
-				}
-			}
-		}
-	}
-}
-
-impl From<&Value> for ValueType {
-	fn from(value: &Value) -> Self {
-		match value {
-			Value::None {
-				inner,
-			} => ValueType::Option(Box::new(inner.clone())),
-			Value::Boolean(_) => ValueType::Boolean,
-			Value::Float4(_) => ValueType::Float4,
-			Value::Float8(_) => ValueType::Float8,
-			Value::Int1(_) => ValueType::Int1,
-			Value::Int2(_) => ValueType::Int2,
-			Value::Int4(_) => ValueType::Int4,
-			Value::Int8(_) => ValueType::Int8,
-			Value::Int16(_) => ValueType::Int16,
-			Value::Utf8(_) => ValueType::Utf8,
-			Value::Enum(value) => ValueType::Enum(value.r#enum.clone()),
-			Value::Uint1(_) => ValueType::Uint1,
-			Value::Uint2(_) => ValueType::Uint2,
-			Value::Uint4(_) => ValueType::Uint4,
-			Value::Uint8(_) => ValueType::Uint8,
-			Value::Uint16(_) => ValueType::Uint16,
-			Value::Date(_) => ValueType::Date,
-			Value::DateTime(_) => ValueType::DateTime,
-			Value::Time(_) => ValueType::Time,
-			Value::Duration(_) => ValueType::Duration,
-			Value::IdentityId(_) => ValueType::IdentityId,
-			Value::Uuid4(_) => ValueType::Uuid4,
-			Value::Uuid7(_) => ValueType::Uuid7,
-			Value::Blob(_) => ValueType::Blob,
-			Value::Decimal(decimal) => ValueType::decimal(Precision::MAX, Scale::new(decimal.scale())),
-			Value::Any(_) => ValueType::Any,
-			Value::DictionaryId(_) => ValueType::DictionaryId,
-			Value::Type(t) => t.clone(),
-			Value::List(items) => {
-				let element_type = items.first().map(ValueType::from).unwrap_or(ValueType::Any);
-				ValueType::list_of(element_type)
-			}
-			Value::Record(fields) => {
-				ValueType::Record(fields.iter().map(|(k, v)| (k.clone(), ValueType::from(v))).collect())
-			}
-			Value::Tuple(items) => ValueType::Tuple(items.iter().map(ValueType::from).collect()),
-			Value::Digest(digest) => ValueType::Digest {
-				inner: Box::new(digest.inner().clone()),
-				accuracy: digest.accuracy(),
-			},
-		}
-	}
-}
-
-impl FromStr for ValueType {
-	type Err = ();
-
-	fn from_str(s: &str) -> Result<Self, Self::Err> {
-		let upper = s.to_uppercase();
-
-		if upper.starts_with("OPTION<") && upper.ends_with('>') {
-			let inner_str = &s[7..s.len() - 1];
-			let inner = ValueType::from_str(inner_str)?;
-			return Ok(ValueType::Option(Box::new(inner)));
-		}
-		if let Some((name, args)) = s.strip_suffix(')').and_then(|rest| rest.split_once('(')) {
-			return parse_composite(name.trim(), &split_top_level(args));
-		}
-		match upper.as_str() {
-			"BOOL" | "BOOLEAN" => Ok(ValueType::Boolean),
-			"FLOAT4" => Ok(ValueType::Float4),
-			"FLOAT8" => Ok(ValueType::Float8),
-			"INT1" => Ok(ValueType::Int1),
-			"INT2" => Ok(ValueType::Int2),
-			"INT4" => Ok(ValueType::Int4),
-			"INT8" => Ok(ValueType::Int8),
-			"INT16" => Ok(ValueType::Int16),
-			"UTF8" | "TEXT" => Ok(ValueType::Utf8),
-			"UINT1" => Ok(ValueType::Uint1),
-			"UINT2" => Ok(ValueType::Uint2),
-			"UINT4" => Ok(ValueType::Uint4),
-			"UINT8" => Ok(ValueType::Uint8),
-			"UINT16" => Ok(ValueType::Uint16),
-			"DATE" => Ok(ValueType::Date),
-			"DATETIME" => Ok(ValueType::DateTime),
-			"TIME" => Ok(ValueType::Time),
-			"DURATION" | "INTERVAL" => Ok(ValueType::Duration),
-			"IDENTITYID" | "IDENTITY_ID" => Ok(ValueType::IdentityId),
-			"UUID4" => Ok(ValueType::Uuid4),
-			"UUID7" => Ok(ValueType::Uuid7),
-			"BLOB" => Ok(ValueType::Blob),
-			"DECIMAL" => Ok(ValueType::DECIMAL),
-			"ANY" => Ok(ValueType::Any),
-			"DICTIONARYID" | "DICTIONARY_ID" => Ok(ValueType::DictionaryId),
-			_ => Err(()),
-		}
-	}
-}
-
-fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
-	match (name.to_uppercase().as_str(), args) {
-		("OPTION", [inner]) => Ok(ValueType::Option(Box::new(ValueType::from_str(inner)?))),
-		("LIST", [inner]) => Ok(ValueType::List(Box::new(ValueType::from_str(inner)?))),
-		("DECIMAL", [precision, scale]) => {
-			let precision = Precision::try_new(precision.parse().map_err(|_| ())?).map_err(|_| ())?;
-			let scale = Scale::try_new_with_precision(scale.parse().map_err(|_| ())?, precision)
-				.map_err(|_| ())?;
-			Ok(ValueType::decimal(precision, scale))
-		}
-		("ENUM", [name]) => Ok(ValueType::Enum(name.to_string())),
-		("TUPLE", types) => {
-			types.iter().map(|ty| ValueType::from_str(ty)).collect::<Result<_, _>>().map(ValueType::Tuple)
-		}
-		("RECORD", fields) => fields
-			.iter()
-			.map(|field| {
-				let (name, ty) = field.split_once(':').ok_or(())?;
-				Ok((name.trim().to_string(), ValueType::from_str(ty.trim())?))
-			})
-			.collect::<Result<_, _>>()
-			.map(ValueType::Record),
-		("DIGEST", [inner, accuracy]) => Ok(ValueType::Digest {
-			inner: Box::new(ValueType::from_str(inner)?),
-			accuracy: parse_accuracy(accuracy)?,
-		}),
-		_ => Err(()),
-	}
-}
-
-fn parse_accuracy(text: &str) -> Result<u32, ()> {
-	let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
-	if fraction.len() > 6 || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
-		return Err(());
-	}
-	let whole: u32 = whole.parse().map_err(|_| ())?;
-	let fraction: u32 = format!("{fraction:0<6}").parse().map_err(|_| ())?;
-	whole.checked_mul(1_000_000).and_then(|whole| whole.checked_add(fraction)).ok_or(())
-}
-
-fn split_top_level(args: &str) -> Vec<&str> {
-	if args.trim().is_empty() {
-		return Vec::new();
-	}
-	let mut parts = Vec::new();
-	let mut depth = 0usize;
-	let mut start = 0;
-	for (index, character) in args.char_indices() {
-		match character {
-			'(' => depth += 1,
-			')' => depth = depth.saturating_sub(1),
-			',' if depth == 0 => {
-				parts.push(args[start..index].trim());
-				start = index + 1;
-			}
-			_ => {}
-		}
-	}
-	parts.push(args[start..].trim());
-	parts
 }
 
 #[cfg(test)]

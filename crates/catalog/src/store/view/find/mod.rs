@@ -4,12 +4,15 @@
 use reifydb_codec::row::{bytes::EncodedBytes, catalog::EncodedCatalogRow};
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, QueueId, ViewId},
+		id::{
+			buffer::QueueId,
+			object::{NamespaceId, ViewId},
+		},
 		series::SeriesKey,
 		view::{QueueView, RingBufferView, SeriesView, TableView, View, ViewKind, ViewStorageKind},
 	},
 	key::{
-		catalog::{ViewKey, ViewQueueKey, ViewRingBufferKey},
+		catalog::object::{ViewKey, ViewQueueKey, ViewRingBufferKey},
 		namespace::NamespaceViewKey,
 	},
 	return_internal_error,

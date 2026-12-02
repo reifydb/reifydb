@@ -13,13 +13,16 @@ use reifydb_core::{
 		catalog::{
 			column::{Column as CatalogColumn, ColumnIndex},
 			flow::OperatorId,
-			id::{ColumnId, NamespaceId, ViewId},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, ViewId},
+			},
 			view::{TableView, View, ViewKind},
 		},
 		change::{Change, Diff},
 		store::SingleVersionGet,
 	},
-	key::{any::TaggedKey, catalog::DictionaryEntryIndexKey, row::RowKey},
+	key::{any::TaggedKey, catalog::dictionary::DictionaryEntryIndexKey, row::RowKey},
 	value::{batch::batch, column::factory::float8},
 };
 use reifydb_flow::operator::sink::table::TableSink;

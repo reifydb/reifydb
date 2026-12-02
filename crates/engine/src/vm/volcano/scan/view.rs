@@ -12,7 +12,7 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	interface::{
 		catalog::{dictionary::Dictionary, view::ViewStorageKind},
-		resolved::ResolvedView,
+		resolved::view::ResolvedView,
 		store::MultiVersionRow,
 	},
 	internal_error,
@@ -20,13 +20,14 @@ use reifydb_core::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
 		row::{
-			PartitionedRowKey, PartitionedSortedViewRowKey, RowKeyRange, SortedViewRowKey,
-			StoragePartitionedRowKey,
+			RowKeyRange,
+			partitioned::{PartitionedRowKey, StoragePartitionedRowKey},
+			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		},
-		series::{PartitionedSeriesRowKeyRange, SeriesRowKeyRange},
+		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 	value::{
-		batch::{append_rows, batch, empty_for},
+		batch::{batch, empty_for, encoded::append_rows},
 		column::{builder::ColumnBuilder, headers::ColumnHeaders},
 	},
 };

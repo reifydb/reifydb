@@ -5,7 +5,7 @@ pub mod temporal;
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::{expression::ConstantExpression, value::column::factory};
+use reifydb_core::{expression::constant::ConstantExpression, value::column::factory};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

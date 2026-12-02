@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, slice, thread};
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::interface::catalog::id::NamespaceId;
+use reifydb_core::interface::catalog::id::object::NamespaceId;
 
 use super::*;
 

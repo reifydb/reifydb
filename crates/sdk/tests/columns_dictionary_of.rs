@@ -5,7 +5,7 @@ use std::slice;
 
 use arrow_array::RecordBatch;
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::value::batch::from_encoded_bytes;
+use reifydb_core::value::batch::encoded::from_encoded_bytes;
 use reifydb_sdk::flow::operator::{
 	change::BorrowedColumns,
 	extern_c::binding::arena::Arena,

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::ops::Bound;
+
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::EntryLayout,
 	},
 	key::{
@@ -13,12 +15,13 @@ use reifydb_core::{
 		typed::range::KeyRange,
 	},
 };
-use reifydb_store::coverage::plan::DEFAULT_GAP_GUARD;
+use reifydb_store::coverage::plan::{DEFAULT_GAP_GUARD, Segment};
+use reifydb_store_commit::{MultiVersionScope, RangeCursor, RawEntry};
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec, value::row_number::RowNumber};
 
 use super::{
-	Bound, Edge, EncodedKey, EntryKind, MultiDomain, MultiRangeConfig, MultiRangeTier, MultiVersionScope,
-	PartitionId, ROW_BUCKET_SHIFT, RangeCursor, RangeDomain, RawEntry, Segment, ServedChunk, narrow, narrow_bound,
+	Edge, EncodedKey, EntryKind, MultiDomain, MultiRangeConfig, MultiRangeTier, PartitionId, ROW_BUCKET_SHIFT,
+	RangeDomain, ServedChunk, narrow, narrow_bound,
 };
 
 const STORAGE: StorageId = StorageId::Table(TableId(1));

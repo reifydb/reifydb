@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{column_block::ColumnBlockSource, id::ColumnBlockId},
+	interface::catalog::{column_block::ColumnBlockSource, id::column::ColumnBlockId},
 	key::column::{ColumnBlockKey, SeriesColumnBlockKey, TableColumnBlockKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

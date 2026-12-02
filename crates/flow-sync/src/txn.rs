@@ -5,7 +5,7 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::{
 		catalog::{
-			id::{TableId, ViewId},
+			id::object::{TableId, ViewId},
 			object::ObjectId,
 			sumtype::SumType,
 			table::Table,

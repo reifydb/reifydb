@@ -26,12 +26,12 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
-			id::{TableId, ViewId},
+			id::object::{TableId, ViewId},
 			object::ObjectId,
 		},
 		flow::OperatorCapability,
 	},
-	key::operator::state::{GroupId, managed_key_in},
+	key::operator::state::{group::GroupId, range::managed_key_in},
 	operator_with::ApplyWith,
 	value::column::factory::rename,
 };

@@ -6,7 +6,11 @@ use reifydb_core::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
 		dictionary::Dictionary,
-		id::{ColumnId, NamespaceId, QueueId, RingBufferId, SeriesId, TableId},
+		id::{
+			buffer::{QueueId, RingBufferId, SeriesId},
+			column::ColumnId,
+			object::{NamespaceId, TableId},
+		},
 		queue::{Queue, QueueDispatch, QueueDone, QueueRetry},
 		ringbuffer::RingBuffer,
 		series::{Series, SeriesEncoding, SeriesKey, TimestampPrecision},

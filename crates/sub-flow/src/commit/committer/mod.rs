@@ -1,44 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod actor;
+mod pending;
+
 use std::{
 	collections::{BTreeMap, BTreeSet},
-	mem::take,
 	sync::Arc,
 };
 
-use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
-	actors::pending::{Pending, PendingWrite},
+	actors::pending::Pending,
 	common::{CommitVersion, SourceVersion},
-	delta::RemoveVisibility,
 	interface::{
-		catalog::{flow::FlowId, id::QueueId, object::ObjectId, storage::StorageId},
+		catalog::{flow::FlowId, id::buffer::QueueId},
 		operator::{FlowCheckpoint, OperatorSlice},
 	},
-	key::{any::TaggedKey, queue::QueueKey},
-	return_internal_error,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::transaction::{ViewLayers, substrate::operator_section};
-use reifydb_runtime::{
-	actor::{
-		context::Context,
-		system::{ActorConfig, ActorHandle},
-		traits::{Actor, Directive},
-	},
-	context::clock::Instant,
-};
+use reifydb_runtime::{actor::system::ActorHandle, context::clock::Instant};
 use reifydb_store_operator::{store::OperatorStore, types::classify_slice};
-use reifydb_transaction::{
-	change::{QueueRowInsertion, RowChange},
-	commit::{Committed, DeferredFlowCommit},
-};
-use reifydb_value::{byte_size::ByteSize, error::ValueError, util::hex::display as hex_display};
+use reifydb_transaction::commit::{Committed, DeferredFlowCommit};
+use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use tracing::instrument;
 
 use crate::{
-	commit::quiescence::FlowMaterialization,
+	commit::{
+		committer::pending::{SizedSlice, apply_pending_writes, push_if_not_empty, release_slices},
+		quiescence::FlowMaterialization,
+	},
 	marker::{InputMarkers, MarkerPlane, WrittenView},
 	progress::tracker::{CommitOutput, FlowPositionTracker},
 };
@@ -76,146 +67,6 @@ pub struct CommitterActor {
 pub struct CommitterState {
 	groups: BTreeMap<SourceVersion, Vec<(FlowSlice, SliceCommitReply)>>,
 	flush_queued: bool,
-}
-
-impl CommitterActor {
-	pub fn new(committer: Committer) -> Self {
-		Self {
-			committer,
-			name: "flow-committer",
-		}
-	}
-
-	pub fn named(mut self, name: &'static str) -> Self {
-		self.name = name;
-		self
-	}
-
-	fn enqueue(
-		&self,
-		state: &mut CommitterState,
-		ctx: &Context<CommitterMessage>,
-		source: SourceVersion,
-		slice: FlowSlice,
-		reply: SliceCommitReply,
-	) {
-		state.groups.entry(source).or_default().push((slice, reply));
-		if state.flush_queued {
-			return;
-		}
-		if ctx.self_ref().send(CommitterMessage::Flush).is_ok() {
-			state.flush_queued = true;
-		} else {
-			self.flush(state);
-		}
-	}
-
-	fn flush(&self, state: &mut CommitterState) {
-		if state.groups.is_empty() {
-			return;
-		}
-		self.flush_groups(take(&mut state.groups));
-	}
-
-	#[instrument(name = "flow::committer::flush", level = "debug", skip_all, fields(
-		committer = self.name,
-		groups = groups.len(),
-		slices = groups.values().map(Vec::len).sum::<usize>()
-	))]
-	fn flush_groups(&self, groups: BTreeMap<SourceVersion, Vec<(FlowSlice, SliceCommitReply)>>) {
-		for (_, group) in groups {
-			let (slices, replies): (Vec<FlowSlice>, Vec<SliceCommitReply>) = group.into_iter().unzip();
-			self.committer.commit_slices(
-				self.name,
-				Arc::new(slices),
-				replies.into_iter().enumerate().collect(),
-			);
-		}
-	}
-
-	#[instrument(name = "flow::committer::submit_tick", level = "debug", skip_all, fields(committer = self.name))]
-	fn submit_tick(
-		&self,
-		flow_id: FlowId,
-		members: Vec<FlowId>,
-		source: SourceVersion,
-		pending: Pending,
-		owned_queues: Arc<BTreeSet<QueueId>>,
-		reply: TickCommitReply,
-	) {
-		let (operator, sizes) = match operator_section(&self.committer.operators, &pending, &[], &[]) {
-			Ok(section) => section,
-			Err(e) => return (reply)(Err(e)),
-		};
-
-		let guard = self.committer.operators.begin_commit();
-		let result = self.committer.commit_tick(&pending, source, operator.clone(), &owned_queues);
-		match result {
-			Ok(committed) => {
-				self.committer.apply_operator_slice(&operator, &sizes, committed);
-				let version = committed.version;
-				self.committer.materialization.record_output(version);
-				self.committer.flow_tracker.record_commit(flow_id, version);
-				for member in &members {
-					self.committer.flow_tracker.record_commit(*member, version);
-				}
-				(reply)(Ok(version));
-			}
-			Err(e) => (reply)(Err(e)),
-		}
-		drop(guard);
-	}
-}
-
-impl Actor for CommitterActor {
-	type State = CommitterState;
-	type Message = CommitterMessage;
-
-	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {
-		CommitterState {
-			groups: BTreeMap::new(),
-			flush_queued: false,
-		}
-	}
-
-	fn handle(&self, state: &mut Self::State, msg: Self::Message, ctx: &Context<Self::Message>) -> Directive {
-		match msg {
-			CommitterMessage::Slice {
-				slice,
-				reply,
-			} => match slice.source {
-				Some(source) => self.enqueue(state, ctx, source, slice, reply),
-				None => {
-					self.flush(state);
-					self.committer.commit_slices(
-						self.name,
-						Arc::new(vec![slice]),
-						vec![(0, reply)],
-					);
-				}
-			},
-			CommitterMessage::Tick {
-				flow_id,
-				members,
-				source,
-				pending,
-				owned_queues,
-				reply,
-			} => {
-				self.flush(state);
-				self.submit_tick(flow_id, members, source, pending, owned_queues, reply)
-			}
-			CommitterMessage::Flush => {
-				state.flush_queued = false;
-				self.flush(state);
-			}
-		}
-		Directive::Continue
-	}
-
-	fn config(&self) -> ActorConfig {
-		ActorConfig::new().batch_size(COMMITTER_BATCH_SIZE)
-	}
 }
 
 pub struct FlowSlice {
@@ -527,100 +378,6 @@ impl Committer {
 
 		Ok(())
 	}
-}
-
-type SizedSlice = (usize, SliceCommitReply, OperatorSlice, Vec<Option<ByteSize>>);
-
-fn push_if_not_empty(commit: &mut DeferredFlowCommit, operator: OperatorSlice) {
-	if operator.is_empty() {
-		return;
-	}
-	commit.push_operator_slice(operator);
-}
-
-#[instrument(name = "flow::committer::release_slices", level = "trace", skip_all)]
-fn release_slices(slices: Arc<Vec<FlowSlice>>) {
-	drop(slices);
-}
-
-#[instrument(name = "flow::committer::apply_pending", level = "debug", skip_all)]
-fn apply_pending_writes(commit: &mut DeferredFlowCommit, combined: &Pending) -> Result<(), ValueError> {
-	let mut writes: Vec<(TaggedKey, &PendingWrite)> = Vec::with_capacity(combined.len());
-	let dropped = dropped_queues(commit, combined)?;
-	for (encoded, pw) in combined.rows_ordered() {
-		let Some(key) = TaggedKey::decode(encoded) else {
-			return_internal_error!(
-				"flow pending write carries a key no typed key decodes: {}",
-				hex_display(encoded.as_ref())
-			)
-		};
-		if !writes_to_dropped_queue(&key, &dropped) {
-			writes.push((key, pw));
-		}
-	}
-	let mut sets: Vec<(TaggedKey, EncodedBytes)> = Vec::new();
-	let mut removes: Vec<(TaggedKey, RemoveVisibility)> = Vec::new();
-	for (key, pw) in writes {
-		match pw {
-			PendingWrite::Set(value) => {
-				if !removes.is_empty() {
-					commit.remove(take(&mut removes))?;
-				}
-				sets.push((key, value.clone()));
-			}
-			PendingWrite::Remove {
-				announce,
-			} => {
-				if !sets.is_empty() {
-					commit.set(take(&mut sets))?;
-				}
-				removes.push((key, *announce));
-			}
-		}
-	}
-	if !sets.is_empty() {
-		commit.set(sets)?;
-	}
-	if !removes.is_empty() {
-		commit.remove(removes)?;
-	}
-	commit.track_row_change(&queue_row_changes(combined, &dropped));
-	Ok(())
-}
-
-fn dropped_queues(commit: &mut DeferredFlowCommit, combined: &Pending) -> Result<BTreeSet<QueueId>, ValueError> {
-	let queues: BTreeSet<QueueId> = combined.queue_items().iter().map(|item| item.queue).collect();
-	if queues.is_empty() {
-		return Ok(BTreeSet::new());
-	}
-	let keys: Vec<TaggedKey> = queues.iter().map(|queue| QueueKey::new(*queue).into()).collect();
-	let found = commit.get(&keys)?;
-	Ok(queues.into_iter().zip(found).filter(|(_, row)| row.is_none()).map(|(queue, _)| queue).collect())
-}
-
-fn writes_to_dropped_queue(key: &TaggedKey, dropped: &BTreeSet<QueueId>) -> bool {
-	match key {
-		TaggedKey::Row(key) => matches!(key.storage, StorageId::Queue(queue) if dropped.contains(&queue)),
-		TaggedKey::Partition(key) => matches!(key.object, ObjectId::Queue(queue) if dropped.contains(&queue)),
-		_ => false,
-	}
-}
-
-fn queue_row_changes(combined: &Pending, dropped: &BTreeSet<QueueId>) -> Vec<RowChange> {
-	combined.queue_items()
-		.iter()
-		.filter(|item| !dropped.contains(&item.queue))
-		.map(|item| {
-			RowChange::QueueInsert(QueueRowInsertion {
-				queue_id: item.queue,
-				partition: item.partition,
-				key_hash: item.key_hash,
-				row_number: item.row_number,
-				not_before: None,
-				encoded: item.encoded.clone(),
-			})
-		})
-		.collect()
 }
 
 #[cfg(test)]

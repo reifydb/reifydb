@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		change::CatalogTrackSeriesChangeOperations,
-		id::{ColumnId, NamespaceId, SeriesId},
+		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 		property::ColumnPropertyKind,
 		series::{Series, SeriesEncoding, SeriesKey, SeriesPartitionMetadata},
 	},

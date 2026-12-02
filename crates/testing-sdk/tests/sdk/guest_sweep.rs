@@ -7,7 +7,7 @@ use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, KeyspaceId, KeyspaceMask, OperatorStateKey},
+	key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	state::timer::StateStore,
 };
 use reifydb_flow_async::{operator::host::TxnHostContext, transaction::FlowTransaction};

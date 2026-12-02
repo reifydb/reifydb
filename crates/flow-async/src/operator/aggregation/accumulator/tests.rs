@@ -4,14 +4,17 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::operator::state::{OperatorState, decode, encode};
-use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{datetime::DateTime, number::safe::div::SafeDiv, value_type::ValueType};
 
 use super::*;
 use crate::{
 	operator::{
-		aggregation::core::{
-			SlotColumn, SlotColumns,
-			tests::{slot_column, slot_row},
+		aggregation::{
+			accumulator::numeric::finalize_compensated,
+			core::{
+				SlotColumn, SlotColumns,
+				tests::{slot_column, slot_row},
+			},
 		},
 		state::seal::coord::Coord,
 	},

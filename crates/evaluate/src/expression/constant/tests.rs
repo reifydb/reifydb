@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::ConstantExpression;
+use reifydb_core::expression::constant::ConstantExpression;
 use reifydb_value::{fragment::Fragment, value::column_view::ColumnView};
 
 use super::constant_value;

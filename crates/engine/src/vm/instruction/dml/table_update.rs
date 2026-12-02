@@ -26,22 +26,22 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
-			id::IndexId,
+			id::index::IndexId,
 			key::PrimaryKey,
 			namespace::Namespace,
 			object::ObjectId,
 			policy::{DataOp, PolicyTargetType},
 			table::Table,
 		},
-		resolved::{ResolvedNamespace, ResolvedObject, ResolvedTable},
+		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
-	key::{any::TaggedKey, catalog::IndexEntryKey},
+	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	partition::PartitionError,
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::enforce::CompiledWritePolicies;
-use reifydb_rql::nodes::UpdateTableNode;
+use reifydb_rql::nodes::mutate::UpdateTableNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::{id::RingBufferId, ringbuffer::RingBufferMetadata},
+	interface::catalog::{id::buffer::RingBufferId, ringbuffer::RingBufferMetadata},
 	key::ringbuffer::RingBufferMetadataKey,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

@@ -13,7 +13,7 @@ use reifydb_core::{
 			object::ObjectId,
 			series::Series,
 		},
-		resolved::ResolvedSeries,
+		resolved::buffer::ResolvedSeries,
 	},
 	key::{any::TaggedKey, partition::PartitionKey},
 	value::column::{builder::ColumnBuilder, headers::ColumnHeaders},

@@ -20,7 +20,7 @@ use reifydb::{
 	core::{
 		actors::server::method_not_enabled_reason,
 		interface::catalog::{
-			id::SubscriptionId,
+			id::subscription::SubscriptionId,
 			subscription::{HydrationConfig, SubscribeOptions},
 		},
 	},

@@ -8,8 +8,6 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
-#[cfg(not(reifydb_single_threaded))]
-use reifydb_core::value::batch::{is_scalar, scalar_value};
 use reifydb_core::value::column::headers::ColumnHeaders;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_evaluate::stack::Variable;
@@ -18,6 +16,8 @@ use reifydb_value::error::ValueError;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::{params::Params, value::Value};
 use tracing::instrument;
+#[cfg(not(reifydb_single_threaded))]
+use {reifydb_core::value::batch::scalar::is_scalar, reifydb_core::value::batch::scalar::scalar_value};
 
 use crate::vm::volcano::query::{QueryContext, QueryNode};
 

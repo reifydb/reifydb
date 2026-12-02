@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::{id::ViewId, object::ObjectId};
+use reifydb_core::interface::catalog::{id::object::ViewId, object::ObjectId};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_value::factory::time::at_millis;
 

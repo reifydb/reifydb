@@ -10,7 +10,7 @@ use reifydb_core::{
 			CatalogTrackTableChangeOperations, CatalogTrackViewChangeOperations,
 		},
 		flow::FlowEntry,
-		id::NamespaceId,
+		id::object::NamespaceId,
 		namespace::Namespace,
 	},
 	internal,

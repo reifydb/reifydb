@@ -5,7 +5,7 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{Ast::Literal, AstLiteral},
+		ast::{Ast::Literal, query::AstLiteral},
 		parse::parse,
 	},
 	token::tokenize,

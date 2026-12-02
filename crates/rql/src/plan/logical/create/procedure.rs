@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_frontend::ast::ast::AstCreateProcedure;
+use reifydb_rql_frontend::ast::ast::create_object::AstCreateProcedure;
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{Compiler, CreateProcedureNode, LogicalPlan};
+use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateProcedureNode};
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_procedure(

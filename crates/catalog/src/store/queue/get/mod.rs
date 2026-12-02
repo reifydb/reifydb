@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::QueueId, queue::Queue},
+	interface::catalog::{id::buffer::QueueId, queue::Queue},
 	internal,
 };
 use reifydb_transaction::transaction::Transaction;

@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{NamespaceId, WindowedViewGroupId},
+		id::object::{NamespaceId, WindowedViewGroupId},
 		windowed_view_group::WindowedViewGroup,
 	},
 };

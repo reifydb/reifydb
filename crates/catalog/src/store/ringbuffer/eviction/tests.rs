@@ -3,7 +3,10 @@
 
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::id::{QueueId, RingBufferId, SeriesId, TableId, ViewId},
+	interface::catalog::id::{
+		buffer::{QueueId, RingBufferId, SeriesId},
+		object::{TableId, ViewId},
+	},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_value::{

@@ -5,10 +5,10 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
 		flow::FlowId,
-		id::{NamespaceId, WindowedViewGroupId},
+		id::object::{NamespaceId, WindowedViewGroupId},
 		windowed_view_group::WindowedViewGroup,
 	},
-	key::{catalog::WindowedViewGroupKey, namespace::NamespaceWindowedViewGroupKey},
+	key::{catalog::object::WindowedViewGroupKey, namespace::NamespaceWindowedViewGroupKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;

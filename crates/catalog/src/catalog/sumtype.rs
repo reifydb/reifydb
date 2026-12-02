@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackSumTypeChangeOperations,
-	id::NamespaceId,
+	id::object::NamespaceId,
 	sumtype::{SumType, SumTypeKind, Variant},
 };
 use reifydb_transaction::{

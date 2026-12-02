@@ -5,7 +5,10 @@ use arrow_array::{ArrayRef, RecordBatch};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::{
-	batch::{batch, filter as filter_rows, head, take_rows},
+	batch::{
+		batch,
+		select::{filter as filter_rows, head, take_rows},
+	},
 	column::{
 		builder::ColumnBuilder,
 		cast::{cast_column_data, convert::TargetConvert},

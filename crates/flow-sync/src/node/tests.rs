@@ -11,7 +11,10 @@ use reifydb_core::{
 			column::{Column, ColumnIndex},
 			dictionary::Dictionary,
 			flow::OperatorId,
-			id::{ColumnId, NamespaceId, TableId},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, TableId},
+			},
 			object::ObjectId,
 			table::Table,
 		},

@@ -8,7 +8,7 @@ use std::{
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{id::SubscriptionId, object::ObjectId},
+	interface::catalog::{id::subscription::SubscriptionId, object::ObjectId},
 };
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::reifydb_assertions;

@@ -4,7 +4,7 @@
 use std::{slice, sync::Arc};
 
 use postcard::to_stdvec;
-use reifydb_core::interface::catalog::{dictionary::Dictionary, id::NamespaceId};
+use reifydb_core::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_value::value::{Value, dictionary::DictionaryId, value_type::ValueType};
 

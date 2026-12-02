@@ -3,7 +3,7 @@
 
 use crate::{
 	ast::{
-		ast::{Ast, AstAlter, AstCreate, AstDrop},
+		ast::{Ast, alter::AstAlter, create::AstCreate, drop::AstDrop},
 		parse::Parser,
 	},
 	bump::Bump,

@@ -5,7 +5,10 @@ use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use datafusion_common::{ScalarValue, metadata::FieldMetadata};
 use datafusion_expr::Expr;
-use reifydb_core::expression::{ConstantExpression, ParameterExpression, VariableExpression};
+use reifydb_core::expression::{
+	constant::ConstantExpression,
+	reference::{ParameterExpression, VariableExpression},
+};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::value_type::ValueType};
 
 use crate::{

@@ -3,18 +3,21 @@
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_core::interface::catalog::{
-	id::{ColumnId, NamespaceId, TableId},
+	id::{
+		column::ColumnId,
+		object::{NamespaceId, TableId},
+	},
 	relationship::RelationshipCardinality,
 };
 use reifydb_rql_frontend::{
-	ast::{ast::AstRelationshipCardinality, identifier::MaybeQualifiedTableIdentifier},
+	ast::{ast::create::AstRelationshipCardinality, identifier::MaybeQualifiedTableIdentifier},
 	bump::BumpFragment,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
-	nodes::{CreateRelationshipNode, RelationshipJunction},
+	nodes::create::{CreateRelationshipNode, RelationshipJunction},
 	plan::{
 		logical::{self, resolver::DEFAULT_NAMESPACE},
 		physical::{Compiler, PhysicalPlan},
@@ -25,7 +28,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_relationship(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateRelationshipNode<'_>,
+		create: logical::create::node::CreateRelationshipNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let namespace = resolve_relationship_namespace(self, rx, &create.source)?;
 		let (source_table, source_column) =

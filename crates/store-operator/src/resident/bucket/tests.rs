@@ -12,7 +12,7 @@ use reifydb_core::{
 				KEYSPACES, KeyspaceVisitor, dispatch,
 				join::{JoinLeft, JoinRight},
 			},
-			state::{GroupId, KeyspaceId, OperatorStateKey, group_data_inner_range},
+			state::{KeyspaceId, OperatorStateKey, group::GroupId, range::group_data_inner_range},
 			traits::Keyspace,
 		},
 		typed::direction::Asc,

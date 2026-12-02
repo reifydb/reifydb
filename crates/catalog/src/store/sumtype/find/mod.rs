@@ -3,8 +3,8 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
-	interface::catalog::{id::NamespaceId, sumtype::SumType},
-	key::{catalog::SumTypeKey, namespace::NamespaceSumTypeKey},
+	interface::catalog::{id::object::NamespaceId, sumtype::SumType},
+	key::{catalog::object::SumTypeKey, namespace::NamespaceSumTypeKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};

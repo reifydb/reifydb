@@ -7,16 +7,20 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::{SeriesId, TableId, ViewId},
+			id::{
+				buffer::SeriesId,
+				object::{TableId, ViewId},
+			},
 			storage::StorageId,
 		},
 		store::{EntryKind, EntryLayout, storage_key},
 	},
 	key::{
-		row::{PartitionedRowKey, RowKey, RowSequenceKey},
-		series::{PartitionedSeriesRowKey, SeriesRowKey},
+		row::{RowKey, meta::RowSequenceKey, partitioned::PartitionedRowKey},
+		series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 	},
 };
+use reifydb_store::tier::point::PointDomain;
 use reifydb_value::{
 	byte_size::ByteSize,
 	value::{partition::Partition, row_number::RowNumber},
@@ -24,7 +28,7 @@ use reifydb_value::{
 
 use super::{
 	CommitVersion, CowVec, MultiPointConfig, MultiPointDomain, MultiPointRow, MultiPointTier, MultiReadMetrics,
-	PointConfig, PointDomain, RowBytes, VersionedGetResult,
+	PointConfig, RowBytes, VersionedGetResult,
 };
 
 const TABLE: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);

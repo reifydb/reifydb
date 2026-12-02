@@ -15,7 +15,7 @@ use reifydb_core::{
 			keyspace::due::{
 				CustomManagedDueKey, RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix,
 			},
-			state::{GroupId, GroupStateKey, GroupStateRange, OperatorStateKey},
+			state::{GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange},
 			traits::Keyspace,
 		},
 		typed::{BoundedKey, direction::Desc},

@@ -10,7 +10,7 @@ use std::thread;
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	key::operator::state::unmanaged_key,
+	key::operator::state::range::unmanaged_key,
 	operator_with::ApplyWith,
 };
 use reifydb_sdk::{

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::{change::CatalogTrackSinkChangeOperations, id::NamespaceId, sink::Sink};
+use reifydb_core::interface::catalog::{change::CatalogTrackSinkChangeOperations, id::object::NamespaceId, sink::Sink};
 use reifydb_transaction::{
 	change::TransactionalSinkChanges,
 	transaction::{Transaction, admin::AdminTransaction},

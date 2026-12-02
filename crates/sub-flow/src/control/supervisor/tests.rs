@@ -20,7 +20,10 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
-			id::{QueueId, TableId, ViewId},
+			id::{
+				buffer::QueueId,
+				object::{TableId, ViewId},
+			},
 			object::ObjectId,
 			view::View,
 		},
@@ -45,10 +48,9 @@ use reifydb_wal::lsn::Lsn;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-	flow_log_floor, owned_queues_of, queues_at_spawn, remove_orphan_checkpoints, retire_flow, stored_checkpoint,
-	wake_sets, wake_targets,
+	flow_log_floor, owned_queues_of, queues_at_spawn, retire_flow, stored_checkpoint, wake_sets, wake_targets,
 };
-use crate::progress::tracker::FlowPositionTracker;
+use crate::{control::supervisor::orphan::remove_orphan_checkpoints, progress::tracker::FlowPositionTracker};
 
 fn checkpoint_at(version: u64) -> FlowCheckpoint {
 	FlowCheckpoint {

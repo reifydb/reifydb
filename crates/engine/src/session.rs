@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_core::{
 	execution::ExecutionResult,
-	interface::catalog::{id::QueueId, token::Token},
+	interface::catalog::{id::buffer::QueueId, token::Token},
 };
 use reifydb_runtime::{context::clock::Instant, sync::waiter::WaiterHandle};
 use reifydb_value::{

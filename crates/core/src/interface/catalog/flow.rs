@@ -9,7 +9,7 @@ use std::{
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor};
 
-use crate::{flow::dag::FlowDag, interface::catalog::id::NamespaceId};
+use crate::{flow::dag::FlowDag, interface::catalog::id::object::NamespaceId};
 
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash)]

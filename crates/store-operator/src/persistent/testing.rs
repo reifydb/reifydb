@@ -20,7 +20,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::FlowCheckpoint,
 	},
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask},
+	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::collect::MetricsCollector,
 };
 use reifydb_value::byte_size::ByteSize;

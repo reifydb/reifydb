@@ -5,7 +5,7 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
 use crate::{
 	ast::{
-		ast::{AstBlock, AstElseIf, AstIf},
+		ast::control::{AstBlock, AstElseIf, AstIf},
 		parse::{Parser, Precedence},
 	},
 	bump::BumpBox,

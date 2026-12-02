@@ -5,7 +5,7 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
-		id::{NamespaceId, RingBufferId},
+		id::{buffer::RingBufferId, object::NamespaceId},
 		ringbuffer::RingBuffer,
 	},
 	key::{any::TaggedKey, ringbuffer::RingBufferKey},

@@ -16,7 +16,7 @@ use reifydb_core::{
 				JoinForgetDueKey, JoinRowForget as JoinRowForgetSpace, JoinRowForgetState,
 				JoinRowForgetSuffix, join_forget_due_key,
 			},
-			state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceId},
+			state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange},
 		},
 		typed::{BoundedKey, direction::Asc},
 	},

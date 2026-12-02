@@ -4,7 +4,7 @@
 use std::str::FromStr;
 
 use super::*;
-use crate::value::decimal::Decimal;
+use crate::value::{Value, decimal::Decimal};
 
 #[test]
 fn bare_names_are_the_widest_defaults() {

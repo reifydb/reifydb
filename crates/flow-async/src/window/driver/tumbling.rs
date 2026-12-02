@@ -11,7 +11,7 @@ use std::{
 use reifydb_codec::{key::encoded::EncodedKey, row::operator::state::StateCodec};
 use reifydb_core::{
 	internal_err,
-	key::operator::state::{GroupId, GroupStateKey, IntoGroupStateKey},
+	key::operator::state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
 	state::timer::StateStore,
 };
 use reifydb_value::{error::ValueError, util::hash::Hash128};

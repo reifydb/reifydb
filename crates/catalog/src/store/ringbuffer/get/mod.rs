@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::RingBufferId, ringbuffer::RingBuffer},
+	interface::catalog::{id::buffer::RingBufferId, ringbuffer::RingBuffer},
 	internal,
 };
 use reifydb_transaction::transaction::Transaction;

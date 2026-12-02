@@ -9,7 +9,10 @@ use smallvec::SmallVec;
 use crate::{
 	interface::catalog::object::ObjectId,
 	key::{
-		any::{Field, KeyFields, RawEncoding, TaggedKey, Width},
+		any::{
+			TaggedKey,
+			field::{Field, KeyFields, RawEncoding, Width},
+		},
 		tag::KeyTag,
 	},
 };

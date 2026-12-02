@@ -2,9 +2,22 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encode_u64;
+use reifydb_value::value::dictionary::DictionaryId;
 
 use super::{serialize_index_id as serialize_index_id_inner, serialize_object_id as serialize_object_id_inner, *};
-use crate::interface::catalog::vtable::VTableId;
+use crate::{
+	interface::catalog::vtable::VTableId,
+	key::{
+		KeyRangeCodec,
+		catalog::{
+			dictionary::{
+				DictionaryEntryIndexKey, DictionaryEntryIndexKeyRange, DictionaryEntryKey,
+				DictionaryKey,
+			},
+			index::IndexEntryKey,
+		},
+	},
+};
 
 fn serialize_object_id(object: &ObjectId) -> Vec<u8> {
 	let mut out = Vec::new();
@@ -191,7 +204,10 @@ use reifydb_codec::key::{deserializer::KeyDeserializer, serializer::KeySerialize
 
 use super::{KeyDeserializerCatalogExt, KeySerializerCatalogExt};
 use crate::interface::catalog::{
-	id::{IndexId, PrimaryKeyId, TableId},
+	id::{
+		index::{IndexId, PrimaryKeyId},
+		object::TableId,
+	},
 	object::ObjectId,
 };
 
@@ -328,7 +344,7 @@ fn test_dictionary_entry_index_key_range() {
 	assert!(end.is_some());
 }
 
-use super::IndexKey;
+use crate::key::catalog::index::IndexKey;
 
 #[test]
 fn index_key_encode_decode() {
@@ -510,7 +526,7 @@ fn test_key_prefix_range() {
 
 use reifydb_value::value::sumtype::SumTypeId;
 
-use super::SumTypeKey;
+use crate::key::catalog::object::SumTypeKey;
 
 #[test]
 fn sum_type_key_encode_decode() {
@@ -522,8 +538,7 @@ fn sum_type_key_encode_decode() {
 	assert_eq!(decoded.sumtype, SumTypeId(0xABCD));
 }
 
-use super::ViewKey;
-use crate::interface::catalog::id::ViewId;
+use crate::{interface::catalog::id::object::ViewId, key::catalog::object::ViewKey};
 
 #[test]
 fn view_key_encode_decode() {
@@ -538,8 +553,7 @@ fn view_key_encode_decode() {
 	assert_eq!(key.view, 0xABCD);
 }
 
-use super::ViewRingBufferKey;
-use crate::key::tag::KeyTag;
+use crate::key::{catalog::object::ViewRingBufferKey, tag::KeyTag};
 
 #[test]
 fn view_ringbuffer_key_encode_decode() {
@@ -549,7 +563,7 @@ fn view_ringbuffer_key_encode_decode() {
 	assert_eq!(ViewRingBufferKey::decode(&encoded).unwrap().view, 0xABCD);
 }
 
-use super::ViewQueueKey;
+use crate::key::catalog::object::ViewQueueKey;
 
 #[test]
 fn view_queue_key_encode_decode() {
@@ -559,7 +573,7 @@ fn view_queue_key_encode_decode() {
 	assert_eq!(ViewQueueKey::decode(&encoded).unwrap().view, 0xABCD);
 }
 
-use super::TableKey;
+use crate::key::catalog::object::TableKey;
 
 #[test]
 fn table_key_encode_decode() {
@@ -589,8 +603,7 @@ fn table_key_order_preserving() {
 	assert!(encoded2 < encoded1, "ordering not preserved");
 }
 
-use super::SourceKey;
-use crate::interface::catalog::id::SourceId;
+use crate::{interface::catalog::id::connector::SourceId, key::catalog::object::SourceKey};
 
 #[test]
 fn source_key_encode_decode() {
@@ -603,8 +616,7 @@ fn source_key_encode_decode() {
 	assert_eq!(key, decoded);
 }
 
-use super::SinkKey;
-use crate::interface::catalog::id::SinkId;
+use crate::{interface::catalog::id::connector::SinkId, key::catalog::object::SinkKey};
 
 #[test]
 fn sink_key_encode_decode() {
@@ -617,8 +629,7 @@ fn sink_key_encode_decode() {
 	assert_eq!(key, decoded);
 }
 
-use super::WindowedViewGroupKey;
-use crate::interface::catalog::id::WindowedViewGroupId;
+use crate::{interface::catalog::id::object::WindowedViewGroupId, key::catalog::object::WindowedViewGroupKey};
 
 #[test]
 fn windowed_view_group_key_encode_decode() {
@@ -631,8 +642,7 @@ fn windowed_view_group_key_encode_decode() {
 	assert_eq!(key, decoded);
 }
 
-use super::RelationshipKey;
-use crate::interface::catalog::id::RelationshipId;
+use crate::{interface::catalog::id::object::RelationshipId, key::catalog::object::RelationshipKey};
 
 #[test]
 fn relationship_key_encode_decode() {
@@ -644,8 +654,10 @@ fn relationship_key_encode_decode() {
 	assert_eq!(decoded.relationship, RelationshipId(0xABCD));
 }
 
-use super::ColumnPropertyKey;
-use crate::interface::catalog::id::{ColumnId, ColumnPropertyId};
+use crate::{
+	interface::catalog::id::column::{ColumnId, ColumnPropertyId},
+	key::catalog::object::ColumnPropertyKey,
+};
 
 #[test]
 fn column_property_key_encode_decode() {
@@ -689,8 +701,7 @@ fn column_property_key_order_preserving() {
 	assert!(encoded2 < encoded1, "ordering not preserved");
 }
 
-use super::HandlerKey;
-use crate::interface::catalog::id::HandlerId;
+use crate::{interface::catalog::id::routine::HandlerId, key::catalog::handler::HandlerKey};
 
 #[test]
 fn handler_key_encode_decode() {
@@ -736,8 +747,7 @@ fn handler_key_matches_legacy_byte_layout() {
 	}
 }
 
-use super::VariantHandlerKey;
-use crate::interface::catalog::id::NamespaceId;
+use crate::{interface::catalog::id::object::NamespaceId, key::catalog::handler::VariantHandlerKey};
 
 #[test]
 fn variant_handler_key_encode_decode() {
@@ -867,8 +877,7 @@ fn variant_handler_key_matches_legacy_byte_layout() {
 	}
 }
 
-use super::BindingKey;
-use crate::interface::catalog::id::BindingId;
+use crate::{interface::catalog::id::connector::BindingId, key::catalog::handler::BindingKey};
 
 #[test]
 fn binding_key_encode_decode() {
@@ -880,7 +889,7 @@ fn binding_key_encode_decode() {
 	assert_eq!(decoded.binding, 0xABCD);
 }
 
-use super::PrimaryKeyKey;
+use crate::key::catalog::index::PrimaryKeyKey;
 
 #[test]
 fn primary_key_key_encode_decode() {

@@ -8,7 +8,7 @@ use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	default,
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, KeyspaceMask},
+	key::operator::state::{group::GroupId, mask::KeyspaceMask},
 };
 use reifydb_store::{
 	coverage::plan::DEFAULT_GAP_GUARD,

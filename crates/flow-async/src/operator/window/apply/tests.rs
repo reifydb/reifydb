@@ -56,7 +56,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::{CommitVersion, WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, KeyspaceId},
+	key::operator::state::{KeyspaceId, group::GroupId},
 	metrics::heap::DropCounts,
 };
 use reifydb_flow::context::FlowContext;

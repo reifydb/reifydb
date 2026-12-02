@@ -6,7 +6,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::{KeyspaceVisitor, dispatch},
-		state::{GroupId, KeyspaceId},
+		state::{KeyspaceId, group::GroupId},
 		traits::Keyspace,
 	},
 	state::typed::SuffixBytes,

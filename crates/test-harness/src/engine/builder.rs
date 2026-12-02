@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use reifydb_auth::registry::AuthenticationRegistry;
+use reifydb_catalog::{bootstrap::bootstrap_root_namespaces, cache::CatalogCache, catalog::Catalog};
+use reifydb_core::{
+	commit::queue::{CommitQueue, FlowQueuePosition},
+	common::CommitVersion,
+	default::wal::SEGMENT_BYTES,
+	event::{EventBus, transaction::PostCommitEvent},
+	interface::catalog::config::ConfigKey,
+	util::ioc::IocContainer,
+};
+use reifydb_engine::{engine::StandardEngine, vm::services::EngineConfig};
+use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
+use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
+use reifydb_routine_abi::registry::{Routines, RoutinesConfigurator};
+use reifydb_runtime::{
+	Runtime, RuntimeConfig,
+	context::{
+		RuntimeContext,
+		clock::{Clock, MockClock},
+		spawner::Spawner,
+	},
+	pool::PoolConfig,
+	version_epoch::VersionEpoch,
+};
+use reifydb_store_multi::MultiStore;
+use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_single::SingleStore;
+use reifydb_transaction::{
+	interceptor::factory::InterceptorFactory,
+	multi::transaction::MultiTransaction,
+	single::SingleTransaction,
+	wal::{CheckpointedStore, WalConfigurator, flow_wal, memory_wal_with_mode, nop_wal, replay},
+};
+use reifydb_value::byte_size::ByteSize;
+use reifydb_wal::{lsn::Lsn, sync::WalMode};
+
+use crate::engine::{TestEngine, TestEngineBuilder};
+
+impl TestEngineBuilder {
+	pub fn with_github_client_secret(mut self, secret: impl Into<String>) -> Self {
+		self.github_client_secret = Some(secret.into());
+		self
+	}
+
+	pub fn with_routines<F>(mut self, configurator: F) -> Self
+	where
+		F: FnOnce(RoutinesConfigurator) -> RoutinesConfigurator + 'static,
+	{
+		self.routines = Some(Box::new(configurator));
+		self
+	}
+
+	pub fn with_wal<F>(mut self, configurator: F) -> Self
+	where
+		F: FnOnce(WalConfigurator) -> WalConfigurator + 'static,
+	{
+		self.wal = Some(Box::new(configurator));
+		self
+	}
+
+	pub fn with_commit_queue(mut self) -> Self {
+		self.commit_queue = true;
+		self
+	}
+
+	pub fn build(self) -> TestEngine {
+		let mock_clock = MockClock::from_millis(1000);
+		let runtime = make_test_runtime(&mock_clock);
+		let spawner = runtime.spawner();
+		let clock = runtime.clock().clone();
+		let rng = runtime.rng().clone();
+
+		let eventbus = EventBus::new(&spawner);
+		let multi_store = MultiStore::testing_memory_with_eventbus(eventbus.clone());
+		let single_store = SingleStore::testing_memory();
+		let (operator_store, operator_guard) = OperatorStore::testing_memory_with_persistent_sqlite();
+		let wal_config =
+			self.wal.map_or_else(WalConfigurator::new, |configurator| configurator(WalConfigurator::new()))
+				.configure();
+		let wal_enabled = wal_config.mode != WalMode::Off;
+		let wal = if wal_enabled {
+			memory_wal_with_mode(clock.clone(), wal_config)
+		} else {
+			nop_wal(SEGMENT_BYTES)
+		}
+		.unwrap();
+		let single = SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
+		let catalog_cache = CatalogCache::new();
+		let version_epoch = VersionEpoch::new();
+		let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
+		let multi = MultiTransaction::new(
+			multi_store.clone(),
+			eventbus.clone(),
+			spawner.clone(),
+			clock.clone(),
+			version_epoch.clone(),
+			rng.clone(),
+			Arc::new(catalog_cache.clone()),
+			wal,
+			recovery,
+		)
+		.unwrap();
+		multi_store.set_wal_checkpoint(multi.store_checkpoint(CheckpointedStore::Multi).unwrap());
+
+		let mut ioc = IocContainer::new();
+		ioc = ioc.register(catalog_cache.clone());
+		ioc = ioc.register(spawner.clone()).register(clock.clone()).register(rng.clone());
+		ioc = ioc.register(single_store.clone());
+		ioc = ioc.register(operator_store.clone());
+		ioc = ioc.register(eventbus.clone());
+
+		let runtime_context = RuntimeContext::builder(Spawner::inline())
+			.clock(clock.clone())
+			.rng(rng.clone())
+			.version_epoch(version_epoch.clone())
+			.build();
+		bootstrap_root_namespaces(&multi, &single, &catalog_cache, &eventbus, &runtime_context)
+			.unwrap_or_else(|error| panic!("test engine root namespaces failed to bootstrap: {error}"));
+
+		let ioc_for_queue = ioc.clone();
+
+		let engine = StandardEngine::new(
+			multi,
+			single.clone(),
+			eventbus.clone(),
+			InterceptorFactory::default(),
+			Catalog::new(catalog_cache),
+			EngineConfig {
+				runtime_context: RuntimeContext::builder(Spawner::inline())
+					.clock(clock.clone())
+					.rng(rng.clone())
+					.version_epoch(version_epoch.clone())
+					.build(),
+				routines: {
+					let b = Routines::builder();
+					let b = default_in_process_functions(b);
+					let b = default_in_process_procedures(b);
+					let b = match self.routines {
+						Some(configurator) => configurator(b),
+						None => b,
+					};
+					b.configure()
+				},
+				transforms: Transforms::empty(),
+				block_encodings: BlockEncodings::empty(),
+				ioc,
+				auth_registry: Arc::new(match self.github_client_secret.clone() {
+					Some(secret) => AuthenticationRegistry::new(clock.clone(), rng.clone())
+						.with_github_client_secret(secret),
+					None => AuthenticationRegistry::new(clock.clone(), rng.clone()),
+				}),
+				#[cfg(not(reifydb_single_threaded))]
+				remote_registry: None,
+			},
+		);
+
+		let queue_seed = (
+			engine.multi().current_version().unwrap(),
+			engine.multi()
+				.wal()
+				.cursors()
+				.expect("commit log cursors at the queue seed")
+				.appended
+				.unwrap_or(Lsn::new(0)),
+		);
+		if self.commit_queue {
+			let commit_queue = CommitQueue::new(
+				ByteSize::from_bytes(
+					engine.multi().config().get_config_uint8(ConfigKey::CommitQueueBytes),
+				),
+				wal_enabled,
+				queue_seed.0,
+				engine.multi().config().get_config_uint8(ConfigKey::FlowLookupTrackerEntries) as usize,
+				clock.clone(),
+			);
+			ioc_for_queue.register_service(FlowQueuePosition(commit_queue.position("flow")));
+			ioc_for_queue.register_service(commit_queue.clone());
+			ioc_for_queue.register_service(flow_wal(engine.multi().wal()));
+			eventbus.register::<PostCommitEvent, _>(commit_queue);
+		}
+
+		TestEngine {
+			engine,
+			mock_clock,
+			queue_seed,
+			_runtime: runtime,
+			_operator_guard: operator_guard,
+		}
+	}
+}
+
+#[inline]
+fn make_test_runtime(mock_clock: &MockClock) -> Runtime {
+	let config = RuntimeConfig::default().seeded(1000);
+	let config = RuntimeConfig {
+		clock: Clock::Mock(mock_clock.clone()),
+		..config
+	};
+	let pools = PoolConfig {
+		coordination_threads: 2,
+		flow_threads: 2,
+		maintenance_threads: 1,
+		task_threads: 2,
+		compute_threads: 2,
+		async_threads: 2,
+	};
+	Runtime::from_config(config, pools)
+}

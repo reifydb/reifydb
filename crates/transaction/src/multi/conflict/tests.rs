@@ -3,10 +3,10 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{IndexId, TableId},
+		id::{index::IndexId, object::TableId},
 		object::ObjectId,
 	},
-	key::catalog::IndexEntryKey,
+	key::catalog::index::IndexEntryKey,
 	value::index::encoded::EncodedIndexKey,
 };
 

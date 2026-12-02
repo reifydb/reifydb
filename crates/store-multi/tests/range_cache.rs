@@ -13,7 +13,7 @@ use reifydb_core::{
 	delta::{Delta, SetPre},
 	interface::{
 		catalog::{
-			id::{QueueId, TableId},
+			id::{buffer::QueueId, object::TableId},
 			storage::StorageId,
 		},
 		store::MultiVersionCommit,

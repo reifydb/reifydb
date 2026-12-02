@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::OnEmpty, internal_err, key::operator::state::GroupId, state::timer::StateStore};
+use reifydb_core::{common::OnEmpty, internal_err, key::operator::state::group::GroupId, state::timer::StateStore};
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use crate::window::{

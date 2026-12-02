@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::JoinType,
 	flow::operator::{LookupObject, OperatorDef},
-	interface::catalog::id::TableId,
+	interface::catalog::id::object::TableId,
 	operator_with::LookupWith,
 };
 

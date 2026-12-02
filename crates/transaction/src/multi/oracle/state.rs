@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::collections::HashSet;
+
+use reifydb_core::{common::CommitVersion, key::any::TaggedKey, util::bloom::hash_item};
+use reifydb_wal::lsn::Lsn;
+
+use crate::multi::{
+	conflict::{ConflictManager, PartitionMember},
+	oracle::{
+		CommittedTxn, CommittedWindow, ModifiedKeyIndex, OracleState, WINDOW_KEY_CAPACITY,
+		WINDOW_KEY_CAPACITY_MAX, note_lsn,
+	},
+};
+
+impl ModifiedKeyIndex {
+	pub(crate) fn with_capacity(capacity: usize) -> Self {
+		Self {
+			hashes: HashSet::with_capacity(capacity.clamp(WINDOW_KEY_CAPACITY, WINDOW_KEY_CAPACITY_MAX)),
+		}
+	}
+
+	pub(crate) fn len(&self) -> usize {
+		self.hashes.len()
+	}
+
+	#[inline]
+	fn insert(&mut self, key: &TaggedKey) {
+		self.hashes.insert(hash_item(key));
+	}
+
+	fn insert_member(&mut self, member: &PartitionMember) {
+		self.hashes.insert(hash_item(member));
+	}
+
+	#[inline]
+	fn might_contain_hash(&self, hash: u64) -> bool {
+		self.hashes.contains(&hash)
+	}
+}
+
+impl CommittedWindow {
+	pub(crate) fn new(min_version: CommitVersion, key_capacity: usize) -> Self {
+		Self {
+			transactions: Vec::with_capacity(200),
+			modified_keys: ModifiedKeyIndex::with_capacity(key_capacity),
+			max_version: min_version,
+		}
+	}
+
+	fn add_transaction(&mut self, txn: CommittedTxn) {
+		self.max_version = self.max_version.max(txn.version);
+
+		if let Some(ref conflicts) = txn.conflict_manager {
+			for key in conflicts.get_write_keys() {
+				self.modified_keys.insert(key);
+			}
+			for member in conflicts.get_member_writes() {
+				self.modified_keys.insert_member(member);
+			}
+		}
+
+		self.transactions.push(txn);
+	}
+
+	pub(crate) fn might_have_key_hash(&self, hash: u64) -> bool {
+		self.modified_keys.might_contain_hash(hash)
+	}
+
+	pub(crate) fn max_version(&self) -> CommitVersion {
+		self.max_version
+	}
+}
+
+impl OracleState {
+	pub(crate) fn note_lsn(&mut self, version: CommitVersion, lsn: Lsn, step: u64) {
+		note_lsn(&mut self.lsns, version, lsn, step);
+	}
+
+	pub(crate) fn lsn_through(&mut self, version: CommitVersion) -> Option<Lsn> {
+		let found = self.lsns.partition_point(|(noted, _)| *noted <= version);
+		if found == 0 {
+			return None;
+		}
+		self.lsns.drain(..found - 1);
+		self.lsns.front().map(|(_, lsn)| *lsn)
+	}
+
+	pub(crate) fn add_committed_transaction(
+		&mut self,
+		version: CommitVersion,
+		conflicts: ConflictManager,
+		window_size: u64,
+	) {
+		let window_start = CommitVersion((version.0 / window_size) * window_size);
+
+		let key_capacity =
+			self.time_windows.last_key_value().map_or(0, |(_, window)| window.modified_keys.len());
+		let window = self
+			.time_windows
+			.entry(window_start)
+			.or_insert_with(|| CommittedWindow::new(window_start, key_capacity));
+
+		let txn = CommittedTxn {
+			version,
+			conflict_manager: Some(conflicts),
+		};
+
+		window.add_transaction(txn);
+	}
+}

@@ -8,7 +8,7 @@ use std::{
 
 use reifydb_core::{
 	flow::{dag::FlowDag, operator::OperatorDef},
-	interface::catalog::{flow::FlowId, id::SubscriptionId, object::ObjectId},
+	interface::catalog::{flow::FlowId, id::subscription::SubscriptionId, object::ObjectId},
 };
 use reifydb_engine::subscription::{HydrateError, HydrateOutcome, SubscriptionContext, SubscriptionService};
 use reifydb_runtime::{

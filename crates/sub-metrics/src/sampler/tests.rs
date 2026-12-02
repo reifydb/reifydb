@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{key::operator::state::KeyspaceId, marker::LATENCY_DIGEST_ACCURACY_PPM};
+use reifydb_core::{
+	interface::catalog::id::object::ViewId,
+	key::operator::state::KeyspaceId,
+	marker::{LATENCY_DIGEST_ACCURACY_PPM, ViewLatency},
+};
 use reifydb_store::tier::range::RangeMetrics;
+use reifydb_store_operator::range::tiers::RangeKeyspaceMetrics;
+use reifydb_value::value::{digest::Digest, value_type::ValueType};
 
 use super::*;
+use crate::sampler::{engine_rows::latency_measures, store_rows::operator_range_keyspace_row};
 
 fn range_sample() -> RangeKeyspaceMetrics {
 	RangeKeyspaceMetrics {

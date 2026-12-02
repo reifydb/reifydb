@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, KeyspaceId},
+	key::operator::state::{KeyspaceId, group::GroupId},
 };
 
 use crate::resident::bucket::{BucketMap, write::WriteEntry};

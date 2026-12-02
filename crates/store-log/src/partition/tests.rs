@@ -14,7 +14,7 @@ use reifydb_runtime::{
 };
 
 use super::*;
-use crate::{cursor::tests::drain as drain_cursor, index::read};
+use crate::{cursor::tests::drain as drain_cursor, index::read, partition::files::remove};
 
 const DIR: &str = "/log/p0";
 const BASE: LogVersion = LogVersion::new(500);

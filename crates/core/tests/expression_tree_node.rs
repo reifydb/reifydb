@@ -9,9 +9,12 @@ use datafusion_common::{
 };
 use reifydb_core::{
 	expression::{
-		AccessObjectExpression, ColumnExpression, ConstantExpression, EqExpression, Expression,
-		GreaterThanExpression, IfExpression, PrefixExpression, PrefixOperator, SubExpression,
+		Expression,
+		binary::{EqExpression, GreaterThanExpression, SubExpression},
+		compound::{IfExpression, PrefixExpression, PrefixOperator},
+		constant::{AccessObjectExpression, ConstantExpression},
 		name::column_refs,
+		reference::ColumnExpression,
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };

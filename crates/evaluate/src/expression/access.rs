@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use arrow_array::RecordBatch;
 use reifydb_core::{
-	error::diagnostic::query::column_not_found, expression::AccessObjectExpression,
+	error::diagnostic::query::column_not_found, expression::constant::AccessObjectExpression,
 	interface::identifier::ColumnObject,
 };
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::system_columns::is_system_field};

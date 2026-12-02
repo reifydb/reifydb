@@ -27,9 +27,12 @@ use reifydb_value::value::{
 };
 
 use super::{
-	BuilderFailure, BuilderRegistry, BuilderSlot, Handle, finalize_buffer, host_builder_acquire,
-	host_builder_bitvec_ptr, host_builder_commit, host_builder_data_ptr, host_builder_emit_diff, host_builder_grow,
-	host_builder_offsets_ptr, numeric_bytes_to_vec, with_registry,
+	BuilderRegistry, BuilderSlot, Handle, host_builder_acquire, host_builder_bitvec_ptr, host_builder_commit,
+	host_builder_data_ptr, host_builder_emit_diff, host_builder_grow, host_builder_offsets_ptr, with_registry,
+};
+use crate::callbacks::extern_c::builder::{
+	assemble::BuilderFailure,
+	finalize::{finalize_buffer, numeric_bytes_to_vec},
 };
 
 fn decimals(texts: &[&str]) -> Vec<Decimal> {

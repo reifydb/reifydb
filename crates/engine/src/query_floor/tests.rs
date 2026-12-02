@@ -5,10 +5,10 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{IndexId, TableId},
+		id::{index::IndexId, object::TableId},
 		object::ObjectId,
 	},
-	key::catalog::IndexEntryKey,
+	key::catalog::index::IndexEntryKey,
 	lifecycle::floor::QueryFloor,
 	value::index::encoded::EncodedIndexKey,
 };

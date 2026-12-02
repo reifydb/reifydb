@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use reifydb_core::{
+	execution::ExecutionResult,
+	interface::catalog::policy::SessionOp,
+	metrics::execution::{ExecutionMetrics, StatementMetrics},
+};
+use reifydb_evaluate::stack::SymbolTable;
+use reifydb_policy::inject_from_policies;
+use reifydb_rql::compiler::{CompilationResult, Compiled, IncrementalCompilation, constrain_policy};
+use reifydb_runtime::context::clock::Instant;
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_value::{
+	error::ValueError,
+	params::Params,
+	value::{duration::Duration, system_columns::SystemColumn},
+};
+use tracing::instrument;
+
+use crate::{
+	policy::PolicyEvaluator,
+	vm::{
+		Admin,
+		executor::{
+			Executor,
+			units::{
+				Emitted, build_metrics, error_result, execute_compiled_units, extract_rows_affected,
+				select_frames,
+			},
+		},
+		vm::Vm,
+	},
+};
+
+impl Executor {
+	#[instrument(name = "executor::admin", level = "debug", skip(self, txn, cmd), fields(rql = %cmd.rql))]
+	pub fn admin(&self, txn: &mut AdminTransaction, cmd: Admin<'_>) -> ExecutionResult {
+		let symbols = match self.setup_symbols(&cmd.params, &mut Transaction::Admin(&mut *txn)) {
+			Ok(s) => s,
+			Err(e) => return error_result(e, ExecutionMetrics::default()),
+		};
+		if let Err(e) = self.enforce_admin_policy(&symbols, txn) {
+			return error_result(e, ExecutionMetrics::default());
+		}
+		let start_compile = self.0.runtime_context.clock.instant();
+		match self.compile_query(&mut Transaction::Admin(txn), cmd.rql) {
+			Err(err) => self.handle_admin_compile_error(txn, err, cmd.rql, cmd.params),
+			Ok(CompilationResult::Ready(compiled)) => {
+				self.execute_admin_ready(txn, compiled, &cmd.params, symbols, start_compile)
+			}
+			Ok(CompilationResult::Incremental(state)) => {
+				self.execute_admin_incremental(txn, state, &cmd.params, symbols)
+			}
+		}
+	}
+
+	#[inline]
+	fn enforce_admin_policy(&self, symbols: &SymbolTable, txn: &mut AdminTransaction) -> Result<(), ValueError> {
+		PolicyEvaluator::new(&self.0, symbols).enforce_session_policy(
+			&mut Transaction::Admin(txn),
+			SessionOp::Admin,
+			true,
+		)
+	}
+
+	#[inline]
+	#[cfg_attr(reifydb_single_threaded, allow(unused_variables))]
+	fn handle_admin_compile_error(
+		&self,
+		txn: &mut AdminTransaction,
+		err: ValueError,
+		rql: &str,
+		params: Params,
+	) -> ExecutionResult {
+		#[cfg(not(reifydb_single_threaded))]
+		if let Ok(Some(frames)) = self.try_forward_remote_query(&mut Transaction::Admin(txn), &err, rql, params)
+		{
+			return Emitted::forwarded(frames).into_result(ExecutionMetrics::default());
+		}
+		error_result(err, ExecutionMetrics::default())
+	}
+
+	#[inline]
+	fn execute_admin_ready(
+		&self,
+		txn: &mut AdminTransaction,
+		compiled: Arc<Vec<Compiled>>,
+		params: &Params,
+		symbols: SymbolTable,
+		start_compile: Instant,
+	) -> ExecutionResult {
+		let compile_duration = Duration::from_std(start_compile.elapsed());
+		match execute_compiled_units(
+			&self.0,
+			&mut Transaction::Admin(txn),
+			&compiled,
+			params,
+			symbols,
+			compile_duration,
+		) {
+			Ok((output, last, saw_output, _, metrics)) => {
+				select_frames(saw_output, output, last).into_result(build_metrics(metrics))
+			}
+			Err(f) => ExecutionResult {
+				frames: vec![],
+				named_system_columns: vec![],
+				error: Some(f.error),
+				metrics: build_metrics(f.partial_metrics),
+			},
+		}
+	}
+
+	pub(crate) fn execute_admin_incremental(
+		&self,
+		txn: &mut AdminTransaction,
+		mut state: IncrementalCompilation,
+		params: &Params,
+		symbols: SymbolTable,
+	) -> ExecutionResult {
+		let policy = constrain_policy(inject_from_policies);
+		let mut result = vec![];
+		let mut output_results = Emitted::default();
+		let mut last_named: Vec<SystemColumn> = Vec::new();
+		let mut saw_output = false;
+		let mut symbols = symbols;
+		let mut metrics = Vec::new();
+		loop {
+			let start_incr = self.0.runtime_context.clock.instant();
+			let next = match self.compiler.compile_next_with_policy(
+				&mut Transaction::Admin(txn),
+				&mut state,
+				&policy,
+			) {
+				Ok(n) => n,
+				Err(e) => return error_result(e, build_metrics(metrics)),
+			};
+			let compile_duration = Duration::from_std(start_incr.elapsed());
+
+			let Some(compiled) = next else {
+				break;
+			};
+
+			result.clear();
+			let mut tx = Transaction::Admin(txn);
+			let mut vm = Vm::from_services(symbols, &self.0, params, tx.identity());
+			let start_execute = self.0.runtime_context.clock.instant();
+			let run_result = vm.run(&self.0, &mut tx, &compiled.instructions, &mut result);
+			let execute_duration = Duration::from_std(start_execute.elapsed());
+			symbols = vm.symbols;
+
+			let rows_affected = match &run_result {
+				Ok(()) => match extract_rows_affected(&result) {
+					Ok(n) => n,
+					Err(e) => return error_result(e, build_metrics(metrics)),
+				},
+				Err(_) => 0,
+			};
+			metrics.push(StatementMetrics {
+				fingerprint: compiled.fingerprint,
+				normalized_rql: compiled.normalized_rql,
+				compile_duration,
+				execute_duration,
+				rows_affected,
+			});
+
+			if let Err(e) = run_result {
+				return error_result(e, build_metrics(metrics));
+			}
+
+			if compiled.is_output {
+				saw_output = true;
+				output_results.append(&mut result, &compiled.named_system_columns);
+			}
+			last_named = compiled.named_system_columns;
+		}
+		let mut last = Emitted::default();
+		last.append(&mut result, &last_named);
+		select_frames(saw_output, output_results, last).into_result(build_metrics(metrics))
+	}
+}

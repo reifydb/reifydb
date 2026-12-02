@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		binding::{Binding, BindingProtocol},
-		id::{BindingId, NamespaceId, ProcedureId},
+		id::{connector::BindingId, object::NamespaceId, routine::ProcedureId},
 	},
 };
 

@@ -8,8 +8,10 @@ use std::{
 
 use reifydb_core::{
 	expression::{
-		CallExpression, ColumnExpression, ConstantExpression, Expression, IdentExpression, PrefixExpression,
-		PrefixOperator,
+		Expression,
+		compound::{PrefixExpression, PrefixOperator},
+		constant::ConstantExpression,
+		reference::{CallExpression, ColumnExpression, IdentExpression},
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };

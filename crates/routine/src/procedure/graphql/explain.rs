@@ -12,8 +12,11 @@ use reifydb_core::{
 };
 use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
 use reifydb_rql_frontend::ast::ast::{
-	Ast, AstAppend, AstAppendSource, AstFor, AstFrom, AstInline, AstJoin, AstLet, AstList, AstLiteral, AstSkip,
-	AstTake, AstTakeValue, InfixOperator, LetValue,
+	Ast, AstInline,
+	control::{AstFor, AstLet, LetValue},
+	dml::{AstAppend, AstAppendSource},
+	expression::InfixOperator,
+	query::{AstFrom, AstJoin, AstList, AstLiteral, AstSkip, AstTake, AstTakeValue},
 };
 use reifydb_rql_graphql::{compiler::compiler::Compiler, parse::parser::Parser, token::lexer::Lexer};
 use reifydb_value::{

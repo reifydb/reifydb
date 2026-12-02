@@ -7,7 +7,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
+		ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
 		parse::Parser,
 	},
 	diagnostic::AstError,

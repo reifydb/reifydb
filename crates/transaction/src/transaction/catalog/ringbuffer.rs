@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackRingBufferChangeOperations,
-	id::{NamespaceId, RingBufferId},
+	id::{buffer::RingBufferId, object::NamespaceId},
 	ringbuffer::RingBuffer,
 };
 use reifydb_value::error::ValueError;

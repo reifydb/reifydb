@@ -19,12 +19,15 @@ use crate::{
 		KeyRangeCodec,
 		any::TaggedKey,
 		row::{
-			PartitionedRowKey, PartitionedRowKeyRange, PartitionedSortedViewRowKey, RowKey, RowKeyRange,
-			SortedViewRowKey, StoragePartitionedRowKey, StorageRowKey,
+			RowKey, RowKeyRange, StorageRowKey,
+			partitioned::{PartitionedRowKey, PartitionedRowKeyRange, StoragePartitionedRowKey},
+			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		},
 		series::{
-			PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, SeriesRowKey, SeriesRowKeyRange,
-			StoragePartitionedSeriesKey, StorageSeriesKey,
+			SeriesRowKey, SeriesRowKeyRange, StorageSeriesKey,
+			partitioned::{
+				PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, StoragePartitionedSeriesKey,
+			},
 		},
 		tag::KeyTag,
 		typed::BoundedKey,

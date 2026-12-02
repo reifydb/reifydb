@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::{column::Column, id::PrimaryKeyId};
+use crate::interface::catalog::{column::Column, id::index::PrimaryKeyId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PrimaryKey {

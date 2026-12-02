@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeMap;
+
 use reifydb_core::{
 	common::ChangeVersion,
 	interface::{
 		catalog::{
 			flow::OperatorId,
-			id::{TableId, ViewId},
+			id::object::{TableId, ViewId},
 		},
 		change::Diff,
 	},
@@ -206,7 +208,7 @@ use reifydb_core::{
 		operator::{FlowNode, OperatorDef},
 	},
 	interface::{
-		catalog::{flow::FlowEdge, id::SeriesId},
+		catalog::{flow::FlowEdge, id::buffer::SeriesId},
 		change::Change,
 		commit::FlowWal,
 		flow::OperatorCapability,

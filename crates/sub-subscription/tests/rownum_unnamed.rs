@@ -5,7 +5,7 @@ use std::thread;
 
 use reifydb::{Params, testing::db::TestDb};
 use reifydb_core::interface::catalog::{
-	id::SubscriptionId,
+	id::subscription::SubscriptionId,
 	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;

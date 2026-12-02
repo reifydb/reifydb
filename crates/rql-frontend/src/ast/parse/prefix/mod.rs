@@ -5,7 +5,11 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{Ast, AstLiteral, AstLiteralNumber, AstPrefix, AstPrefixOperator},
+		ast::{
+			Ast,
+			expression::{AstLiteralNumber, AstPrefix, AstPrefixOperator},
+			query::AstLiteral,
+		},
 		parse::{Parser, Precedence},
 	},
 	bump::{BumpBox, BumpFragment},

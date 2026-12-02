@@ -3,8 +3,8 @@
 
 use reifydb_codec::{reader::Reader, row::catalog::EncodedCatalogRow, typeinfo::decode_value_type};
 use reifydb_core::{
-	interface::catalog::{dictionary::Dictionary, id::NamespaceId},
-	key::{catalog::DictionaryKey, namespace::NamespaceDictionaryKey},
+	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
+	key::{catalog::dictionary::DictionaryKey, namespace::NamespaceDictionaryKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};

@@ -4,7 +4,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_core::{
-	error::diagnostic::flow::flow_seal_shorter_below, flow::dag::FlowDag, interface::catalog::flow::OperatorId,
+	error::diagnostic::flow::operator::flow_seal_shorter_below, flow::dag::FlowDag,
+	interface::catalog::flow::OperatorId,
 };
 use reifydb_engine::{engine::StandardEngine, flow_check::FlowRegistrationCheck};
 use reifydb_flow_async::{

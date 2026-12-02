@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_core::interface::catalog::id::{RingBufferId, SeriesId, TableId};
+use reifydb_core::interface::catalog::id::{
+	buffer::{RingBufferId, SeriesId},
+	object::TableId,
+};
 use reifydb_flow::analyzer::FlowSummary;
 
 use super::*;
@@ -426,7 +429,7 @@ fn a_unit_collapses_only_when_every_member_collapses() {
 	assert!(unit_collapses(&BTreeSet::from([FlowId(10), FlowId(20), FlowId(30)]), &unit));
 }
 
-use reifydb_core::interface::catalog::{flow::FlowId, id::ViewId, object::ObjectId, view::ViewKind};
+use reifydb_core::interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId, view::ViewKind};
 use reifydb_flow::analyzer::FlowDependencyGraph;
 
 use super::{flow_upstreams, lookup_producers};

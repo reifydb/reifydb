@@ -14,7 +14,7 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		row::{StoragePartitionedRowKey, StorageRowKey},
+		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;

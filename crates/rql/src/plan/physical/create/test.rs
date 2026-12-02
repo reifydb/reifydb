@@ -17,7 +17,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_test(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateTestNode<'_>,
+		create: logical::create::node::CreateTestNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.test.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace_def) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -30,7 +30,7 @@ impl<'bump> Compiler<'bump> {
 			return_error!(namespace_not_found(ns_fragment, &ns_segments.join("::")));
 		};
 
-		Ok(PhysicalPlan::CreateTest(nodes::CreateTestNode {
+		Ok(PhysicalPlan::CreateTest(nodes::create::CreateTestNode {
 			namespace: namespace_def,
 			name: self.interner.intern_fragment(&create.test.name),
 			cases: create.cases,

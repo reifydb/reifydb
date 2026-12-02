@@ -7,7 +7,7 @@ use crate::{
 	ast::{
 		ast::{
 			Ast::{Create, Identifier},
-			AstCreate::Namespace,
+			create::AstCreate::Namespace,
 		},
 		parse::parse,
 	},

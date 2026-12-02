@@ -16,7 +16,7 @@ use reifydb_core::{
 	},
 	key::operator::{
 		keyspace::timer::TimerWheelKey,
-		state::{GroupId, KeyspaceId, OperatorStateKey},
+		state::{KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 	metrics::heap::OperatorSample,
 	operator_with::ApplyWith,

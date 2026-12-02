@@ -8,7 +8,7 @@ use reifydb_core::{
 	common::{ChangeVersion, SourceVersion},
 	delta::{Delta, SetPre},
 	interface::catalog::{
-		id::{TableId, ViewId},
+		id::object::{TableId, ViewId},
 		storage::StorageId,
 	},
 	key::row::RowKey,

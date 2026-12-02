@@ -2,8 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{AccessObjectExpression, AndExpression, ColumnExpression, EqExpression},
-	interface::{catalog::id::TableId, identifier::ColumnIdentifier},
+	expression::{
+		binary::{AndExpression, EqExpression},
+		constant::AccessObjectExpression,
+		reference::ColumnExpression,
+	},
+	interface::{catalog::id::object::TableId, identifier::ColumnIdentifier},
 };
 
 use super::*;

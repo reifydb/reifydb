@@ -3,13 +3,14 @@
 
 use reifydb_core::{
 	expression::{
-		AndExpression, CastExpression, EqExpression, GreaterThanExpression, InExpression, ListExpression,
-		OrExpression, TypeExpression,
+		binary::{AndExpression, EqExpression, GreaterThanExpression, InExpression, OrExpression},
+		compound::ListExpression,
+		constant::{CastExpression, TypeExpression},
 	},
 	interface::{
 		catalog::{
 			column::{Column, ColumnIndex},
-			id::ColumnId,
+			id::column::ColumnId,
 		},
 		identifier::{ColumnIdentifier, ColumnObject},
 	},

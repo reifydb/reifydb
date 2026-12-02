@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		handler::Handler,
-		id::{HandlerId, NamespaceId},
+		id::{object::NamespaceId, routine::HandlerId},
 	},
 };
 use reifydb_value::value::sumtype::VariantRef;

@@ -7,7 +7,11 @@ use arrow_array::{Array, ArrayRef, Int32Array, LargeStringArray, RecordBatch};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::{
-	batch::{batch, concat_columns, filter, head, take_rows},
+	batch::{
+		batch,
+		combine::concat_columns,
+		select::{filter, head, take_rows},
+	},
 	column::{
 		builder::ColumnBuilder,
 		cast::{cast_column_data, convert::TargetConvert},

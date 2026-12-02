@@ -5,7 +5,10 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{Ast, AstFrom, AstLiteral},
+		ast::{
+			Ast,
+			query::{AstFrom, AstLiteral},
+		},
 		parse::{Parser, Precedence, Precedence::Term, parse},
 	},
 	diagnostic::AstError,

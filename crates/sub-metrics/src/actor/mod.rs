@@ -3,12 +3,7 @@
 
 use std::{collections::HashMap, mem, sync::Arc};
 
-use arrow_array::RecordBatch;
-use reifydb_catalog::{
-	bootstrap::metric::REQUEST_HISTORY_CAPACITY,
-	metrics::storage::{metrics::MetricsReader, multi::StorageMetricsWriter},
-	vtable::system::metrics::MetricsObject,
-};
+use reifydb_catalog::metrics::storage::{metrics::MetricsReader, multi::StorageMetricsWriter};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::metrics::MetricsMessage,
@@ -17,24 +12,14 @@ use reifydb_core::{
 		EventBus,
 		metric::{
 			MultiCommittedEvent, MultiDelete, MultiEviction, MultiPersist, MultiSweptEvent, MultiWrite,
-			PriorSize, Request, RequestExecutedEvent,
+			PriorSize, RequestExecutedEvent,
 		},
 		store::MetricsProcessedEvent,
 	},
-	fingerprint::{RequestFingerprint, StatementFingerprint},
 	interface::{
-		catalog::{
-			config::{ConfigKey, GetConfig},
-			metrics::storage::MultiStorageMetrics,
-		},
+		catalog::config::{ConfigKey, GetConfig},
 		store::Tier,
 	},
-	key::operator::state::KeyspaceId,
-	metrics::{
-		execution::StatementMetrics,
-		sample::{MetricKind, Reading},
-	},
-	value::{batch::batch, column::factory},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
@@ -50,23 +35,21 @@ use reifydb_store_multi::MultiStore;
 use reifydb_store_single::SingleStore;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
-	byte_size::ByteSize,
-	count::Count,
 	error::ValueError,
-	value::{Value, datetime::DateTime, duration::Duration, identity::IdentityId, value_type::ValueType},
+	value::{datetime::DateTime, duration::Duration, identity::IdentityId},
 };
 use tracing::trace;
 
 use crate::{
 	accumulator::StatementMetricsAccumulator,
+	actor::rows::{flow_state_rows, storage_rows},
 	domains::epoch::EpochGauge,
-	framework::{
-		accumulator::{Measure, MetricsRow},
-		spec::{MetricsDomain, Surface},
-	},
+	framework::spec::{MetricsDomain, Surface},
 	sampler::SamplerMessage,
-	statement::StatementMetricsAggregate,
 };
+
+mod history;
+mod rows;
 
 fn default_flush_interval() -> Duration {
 	Duration::from_seconds(10).unwrap()
@@ -372,219 +355,10 @@ impl Actor for MetricsFlushActor {
 	fn post_stop(&self) {}
 }
 
-impl MetricsFlushActor {
-	fn drain_request_history(&self, pending: Vec<RequestExecutedEvent>) -> Result<(), ValueError> {
-		let Some((engine, _)) = &self.drain else {
-			return Ok(());
-		};
-		if pending.is_empty() {
-			return Ok(());
-		}
-		for chunk in pending.chunks(REQUEST_HISTORY_CAPACITY as usize) {
-			let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
-			builder.ringbuffer("system::metric::request_history")
-				.batch(request_history_batch(chunk)?)
-				.done();
-			builder.execute()?;
-		}
-		Ok(())
-	}
-
-	fn drain_statement_metrics(&self) -> Result<(), ValueError> {
-		let Some((engine, clock)) = &self.drain else {
-			return Ok(());
-		};
-		let snapshot = self.accumulator.snapshot();
-		if snapshot.is_empty() {
-			return Ok(());
-		}
-		let now = clock.now();
-		let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
-		builder.ringbuffer("system::metric::statement_stats")
-			.batch(statement_metrics_batch(now, &snapshot)?)
-			.done();
-		builder.execute()?;
-		Ok(())
-	}
-}
-
-fn request_parts(request: &Request) -> (&'static str, &RequestFingerprint, &[StatementMetrics]) {
-	match request {
-		Request::Query {
-			fingerprint,
-			statements,
-		} => ("query", fingerprint, statements),
-		Request::Command {
-			fingerprint,
-			statements,
-		} => ("command", fingerprint, statements),
-		Request::Admin {
-			fingerprint,
-			statements,
-		} => ("admin", fingerprint, statements),
-	}
-}
-
-fn request_history_batch(pending: &[RequestExecutedEvent]) -> Result<RecordBatch, ValueError> {
-	let parts: Vec<_> = pending.iter().map(|event| request_parts(event.request())).collect();
-	batch(vec![
-		factory::datetime("ts", pending.iter().map(|event| *event.timestamp())),
-		factory::utf8("operation", parts.iter().map(|(operation, _, _)| *operation)),
-		factory::utf8("fingerprint", parts.iter().map(|(_, fingerprint, _)| fingerprint.to_hex())),
-		factory::duration("total", pending.iter().map(|event| *event.total())),
-		factory::duration("compute", pending.iter().map(|event| *event.compute())),
-		factory::bool("success", pending.iter().map(|event| *event.success())),
-		factory::uint8("statement_count", parts.iter().map(|(_, _, statements)| statements.len() as u64)),
-		factory::utf8(
-			"normalized_rql",
-			parts.iter().map(|(_, _, statements)| {
-				statements.iter().map(|s| s.normalized_rql.as_str()).collect::<Vec<&str>>().join("; ")
-			}),
-		),
-	])
-}
-
-fn statement_metrics_batch(
-	now: DateTime,
-	snapshot: &[(StatementFingerprint, Arc<StatementMetricsAggregate>)],
-) -> Result<RecordBatch, ValueError> {
-	batch(vec![
-		factory::datetime("ts", snapshot.iter().map(|_| now)),
-		factory::utf8("fingerprint", snapshot.iter().map(|(fingerprint, _)| fingerprint.to_hex())),
-		factory::utf8(
-			"normalized_rql",
-			snapshot.iter().map(|(_, aggregate)| aggregate.normalized_rql().to_string()),
-		),
-		factory::uint8("calls", snapshot.iter().map(|(_, aggregate)| aggregate.calls())),
-		factory::duration("total", snapshot.iter().map(|(_, aggregate)| aggregate.total_duration())),
-		factory::duration("mean", snapshot.iter().map(|(_, aggregate)| aggregate.mean_duration())),
-		factory::duration("max", snapshot.iter().map(|(_, aggregate)| aggregate.max_duration())),
-		factory::uint8("total_rows", snapshot.iter().map(|(_, aggregate)| aggregate.total_rows())),
-		factory::uint8("errors", snapshot.iter().map(|(_, aggregate)| aggregate.errors())),
-	])
-}
-
 fn emit_stats_processed(event_bus: &EventBus, max_version: &mut CommitVersion) {
 	if max_version.0 > 0 {
 		event_bus.emit(MetricsProcessedEvent::new(*max_version));
 		*max_version = CommitVersion(0);
-	}
-}
-
-fn tier_name(tier: Tier) -> &'static str {
-	match tier {
-		Tier::Buffer => "buffer",
-		Tier::Persistent => "persistent",
-	}
-}
-
-fn level_bytes(metric: &'static str, bytes: u64) -> Measure {
-	Measure {
-		metric,
-		reading: Reading::Bytes(ByteSize::from_bytes(bytes)),
-		kind: MetricKind::Level,
-	}
-}
-
-fn level_count(metric: &'static str, count: u64) -> Measure {
-	Measure {
-		metric,
-		reading: Reading::Count(Count::new(count)),
-		kind: MetricKind::Level,
-	}
-}
-
-fn flow_state_rows(engine: &StandardEngine, txn: &mut Transaction<'_>) -> Result<Vec<MetricsRow>, ValueError> {
-	let names = engine.apply_operator_names(txn)?;
-	let library = engine.operator_store();
-	Ok(engine
-		.operator_state()
-		.census()?
-		.into_iter()
-		.map(|entry| {
-			let name = names.get(&entry.operator).cloned();
-			let unmanaged_because = name
-				.as_deref()
-				.and_then(|name| library.get(name))
-				.and_then(|info| info.unmanaged_because);
-			MetricsRow {
-				dimensions: vec![
-					Value::Uint8(entry.operator.0),
-					utf8_or_none(name),
-					utf8_or_none(unmanaged_because),
-					Value::Utf8(entry.keyspace.name().to_string()),
-					Value::Utf8(phase_name(entry.keyspace).to_string()),
-				],
-				measures: vec![
-					level_count("keys", entry.keys),
-					level_bytes("key_bytes", entry.key_bytes.as_bytes()),
-					level_bytes("value_bytes", entry.value_bytes.as_bytes()),
-					level_bytes("total_bytes", (entry.key_bytes + entry.value_bytes).as_bytes()),
-				],
-			}
-		})
-		.collect())
-}
-
-fn utf8_or_none(value: Option<String>) -> Value {
-	match value {
-		Some(value) => Value::Utf8(value),
-		None => Value::none_of(ValueType::Utf8),
-	}
-}
-
-fn phase_name(keyspace: KeyspaceId) -> &'static str {
-	if keyspace.is_data() {
-		"data"
-	} else {
-		"identity"
-	}
-}
-
-fn storage_rows(reader: &MetricsReader<SingleStore>, txn: &mut Transaction<'_>) -> Result<Vec<MetricsRow>, ValueError> {
-	let mut rows = Vec::new();
-	for tier in [Tier::Buffer, Tier::Persistent] {
-		for (metric_id, combined) in reader.scan_tier(tier)? {
-			let Some(resolved) = MetricsObject::resolve(txn, metric_id)? else {
-				continue;
-			};
-			rows.push(storage_row(
-				resolved.object.name(),
-				resolved.id,
-				resolved.namespace_id,
-				tier,
-				&combined.storage,
-			));
-		}
-	}
-	Ok(rows)
-}
-
-fn storage_row(
-	object_kind: &'static str,
-	id: u64,
-	namespace_id: u64,
-	tier: Tier,
-	storage: &MultiStorageMetrics,
-) -> MetricsRow {
-	MetricsRow {
-		dimensions: vec![
-			Value::Utf8(object_kind.to_string()),
-			Value::Uint8(id),
-			Value::Uint8(namespace_id),
-			Value::Utf8(tier_name(tier).to_string()),
-		],
-		measures: vec![
-			level_bytes("estimated_live_key_bytes", storage.estimated_current_key_bytes),
-			level_bytes("estimated_live_value_bytes", storage.estimated_current_value_bytes),
-			level_bytes("estimated_live_bytes", storage.estimated_current_bytes()),
-			level_count("estimated_live_count", storage.estimated_current_count),
-			level_bytes("estimated_superseded_key_bytes", storage.estimated_historical_key_bytes),
-			level_bytes("estimated_superseded_value_bytes", storage.estimated_historical_value_bytes),
-			level_bytes("estimated_superseded_bytes", storage.estimated_historical_bytes()),
-			level_count("estimated_superseded_count", storage.estimated_historical_count),
-			level_bytes("estimated_total_bytes", storage.estimated_total_bytes()),
-		],
 	}
 }
 

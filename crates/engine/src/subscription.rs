@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
 	interface::{
-		catalog::{id::SubscriptionId, object::ObjectId},
+		catalog::{id::subscription::SubscriptionId, object::ObjectId},
 		change::StagedBatch,
 	},
 };

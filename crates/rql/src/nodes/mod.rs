@@ -1,0 +1,409 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+pub mod create;
+pub mod drop;
+pub mod mutate;
+pub mod security;
+
+use std::fmt;
+
+use reifydb_core::{
+	common::JoinType,
+	expression::{AliasExpression, Expression, reference::VariableExpression},
+	interface::{
+		catalog::namespace::Namespace,
+		resolved::{
+			ResolvedNamespace,
+			buffer::{ResolvedDictionary, ResolvedQueue, ResolvedRingBuffer, ResolvedSeries},
+			column::ResolvedColumn,
+			object::ResolvedObject,
+			table::{ResolvedTable, ResolvedTableVirtual},
+			view::ResolvedView,
+		},
+	},
+	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, JoinWith, LookupWith, WindowWith},
+	sort::SortKey,
+};
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value, constraint::TypeConstraint, dictionary::DictionaryId, partition::Partition, sumtype::SumTypeId,
+		value_type::ValueType,
+	},
+};
+
+use crate::query::QueryPlan;
+
+#[derive(Debug, Clone)]
+pub struct AssertBlockNode {
+	pub rql: String,
+	pub expect_error: bool,
+	pub message: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RunTestsNode {
+	pub scope: RunTestsScope,
+}
+
+#[derive(Debug, Clone)]
+pub enum RunTestsScope {
+	All,
+	Namespace(ResolvedNamespace),
+	Single(ResolvedNamespace, String),
+}
+
+#[derive(Debug, Clone)]
+pub struct MigrateNode {
+	pub target: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RollbackMigrationNode {
+	pub target: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct DispatchNode {
+	pub namespace: Namespace,
+	pub on_sumtype_id: SumTypeId,
+	pub variant_name: String,
+	pub fields: Vec<(String, Expression)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct VariableNode {
+	pub variable_expr: VariableExpression,
+}
+
+#[derive(Debug, Clone)]
+pub struct EnvironmentNode {}
+
+#[derive(Debug, Clone)]
+pub struct FunctionParameter {
+	pub name: Fragment,
+
+	pub type_constraint: Option<TypeConstraint>,
+}
+
+#[derive(Debug, Clone)]
+pub struct AggregateNode {
+	pub input: Box<QueryPlan>,
+	pub by: Vec<Expression>,
+	pub map: Vec<Expression>,
+	pub with: AggregateWith,
+}
+
+#[derive(Debug, Clone)]
+pub struct ChangesNode {
+	pub input: Box<QueryPlan>,
+	pub with: ChangesWith,
+	pub fragment: Fragment,
+}
+
+#[derive(Debug, Clone)]
+pub struct DistinctNode {
+	pub input: Box<QueryPlan>,
+	pub columns: Vec<ResolvedColumn>,
+	pub with: DistinctWith,
+}
+
+#[derive(Debug, Clone)]
+pub struct AssertNode {
+	pub input: Option<Box<QueryPlan>>,
+	pub conditions: Vec<Expression>,
+	pub message: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FilterNode {
+	pub input: Box<QueryPlan>,
+	pub conditions: Vec<Expression>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GateNode {
+	pub input: Box<QueryPlan>,
+	pub conditions: Vec<Expression>,
+}
+
+pub const QUEUE_DEDUPLICATION_KEY_FIELD: &str = "__queue_deduplication_key";
+pub const QUEUE_NOT_BEFORE_FIELD: &str = "__queue_not_before";
+pub const QUEUE_CREATED_COLUMN: &str = "created";
+
+#[derive(Debug, Clone)]
+pub struct JoinInnerNode {
+	pub left: Box<QueryPlan>,
+	pub right: Box<QueryPlan>,
+	pub on: Vec<Expression>,
+	pub alias: Option<Fragment>,
+	pub with: JoinWith,
+}
+
+#[derive(Debug, Clone)]
+pub struct JoinLeftNode {
+	pub left: Box<QueryPlan>,
+	pub right: Box<QueryPlan>,
+	pub on: Vec<Expression>,
+	pub alias: Option<Fragment>,
+	pub with: JoinWith,
+}
+
+#[derive(Debug, Clone)]
+pub struct JoinNaturalNode {
+	pub left: Box<QueryPlan>,
+	pub right: Box<QueryPlan>,
+	pub join_type: JoinType,
+	pub fragment: Fragment,
+	pub alias: Option<Fragment>,
+	pub with: JoinWith,
+}
+
+#[derive(Debug, Clone)]
+pub struct LookupNode {
+	pub left: Box<QueryPlan>,
+	pub right: Box<QueryPlan>,
+	pub on: Vec<Expression>,
+	pub alias: Option<Fragment>,
+	pub join_type: JoinType,
+	pub with: LookupWith,
+}
+
+#[derive(Debug, Clone)]
+pub struct AppendQueryNode {
+	pub fragment: Fragment,
+	pub left: Box<QueryPlan>,
+	pub right: Box<QueryPlan>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SortNode {
+	pub input: Box<QueryPlan>,
+	pub by: Vec<SortKey>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MapNode {
+	pub input: Option<Box<QueryPlan>>,
+	pub map: Vec<Expression>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExtendNode {
+	pub input: Option<Box<QueryPlan>>,
+	pub extend: Vec<Expression>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PatchNode {
+	pub input: Option<Box<QueryPlan>>,
+	pub assignments: Vec<Expression>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ApplyNode {
+	pub input: Option<Box<QueryPlan>>,
+	pub operator: Fragment, // FIXME becomes OperatorIdentifier
+	pub params: Vec<Expression>,
+	pub with: ApplyWith,
+}
+
+#[derive(Debug, Clone)]
+pub struct InlineDataNode {
+	pub rows: Vec<Vec<AliasExpression>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct IndexScanNode {
+	pub source: ResolvedTable,
+	pub index_name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct RemoteScanNode {
+	pub address: String,
+	pub token: Option<String>,
+	pub remote_rql: String,
+	pub local_namespace: String,
+	pub remote_name: String,
+	pub variables: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TableScanNode {
+	pub source: ResolvedTable,
+	pub partition: Option<Partition>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ViewScanNode {
+	pub source: ResolvedView,
+	pub partition: Option<Partition>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PartitionKey {
+	Constant(Value),
+	Variable {
+		variable: VariableExpression,
+		ty: ValueType,
+	},
+	In(Vec<PartitionKey>),
+	InList {
+		variable: VariableExpression,
+		ty: ValueType,
+	},
+	Dictionary {
+		dictionary: DictionaryId,
+		key: Box<PartitionKey>,
+	},
+}
+
+#[derive(Debug, Clone)]
+pub struct PartitionParameterScanNode {
+	pub keys: Vec<PartitionKey>,
+	pub scan: Box<QueryPlan>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SeriesBound {
+	Constant(u64),
+	Variable(VariableExpression),
+}
+
+#[derive(Debug, Clone)]
+pub struct SeriesParameterScanNode {
+	pub starts: Vec<SeriesBound>,
+	pub ends: Vec<SeriesBound>,
+	pub partition_keys: Option<Vec<PartitionKey>>,
+	pub scan: Box<QueryPlan>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RingBufferScanNode {
+	pub source: ResolvedRingBuffer,
+	pub partition: Option<Partition>,
+}
+
+#[derive(Debug, Clone)]
+pub struct QueueScanNode {
+	pub source: ResolvedQueue,
+}
+
+#[derive(Debug, Clone)]
+pub struct DictionaryScanNode {
+	pub source: ResolvedDictionary,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeriesScanNode {
+	pub source: ResolvedSeries,
+	pub key_range_start: Option<u64>,
+	pub key_range_end: Option<u64>,
+	pub variant_tag: Option<u8>,
+	pub partition: Option<Partition>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GeneratorNode {
+	pub name: Fragment,
+	pub expressions: Vec<Expression>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TableVirtualScanNode {
+	pub source: ResolvedTableVirtual,
+	pub pushdown_context: Option<TableVirtualPushdownContext>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TableVirtualPushdownContext {
+	pub filters: Vec<Expression>,
+	pub projections: Vec<Expression>,
+	pub order_by: Vec<SortKey>,
+	pub limit: Option<usize>,
+}
+
+#[derive(Debug, Clone)]
+pub enum TakeLimit {
+	Literal(usize),
+	Variable(String),
+}
+
+impl fmt::Display for TakeLimit {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			TakeLimit::Literal(n) => write!(f, "{}", n),
+			TakeLimit::Variable(name) => write!(f, "${}", name),
+		}
+	}
+}
+
+#[derive(Debug, Clone)]
+pub struct TakeNode {
+	pub input: Box<QueryPlan>,
+	pub take: TakeLimit,
+}
+
+#[derive(Debug, Clone)]
+pub struct WindowNode {
+	pub input: Option<Box<QueryPlan>>,
+	pub group_by: Vec<Expression>,
+	pub aggregations: Vec<Expression>,
+	pub with: WindowWith,
+	pub fragment: Fragment,
+}
+
+#[derive(Debug, Clone)]
+pub struct RowPointLookupNode {
+	pub source: ResolvedObject,
+
+	pub row_number: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct RowListLookupNode {
+	pub source: ResolvedObject,
+
+	pub row_numbers: Vec<u64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RowRangeScanNode {
+	pub source: ResolvedObject,
+
+	pub start: u64,
+
+	pub end: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RowKey {
+	Constant(u64),
+	Variable(VariableExpression),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RowKeyPredicate {
+	Point(RowKey),
+	List(Vec<RowKey>),
+	Range {
+		start: RowKey,
+		end: RowKey,
+	},
+}
+
+#[derive(Debug, Clone)]
+pub struct RowParameterLookupNode {
+	pub source: ResolvedObject,
+	pub predicate: RowKeyPredicate,
+	pub fallback: Box<QueryPlan>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CallFunctionNode {
+	pub name: Fragment,
+	pub arguments: Vec<Expression>,
+	pub is_procedure_call: bool,
+}

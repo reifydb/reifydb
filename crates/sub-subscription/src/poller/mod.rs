@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_core::{
 	error::diagnostic::subscription::subscription_lagged,
-	interface::{catalog::id::SubscriptionId, change::StagedBatch},
+	interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_subscription::delivery::{DeliveryResult, SubscriptionDelivery};

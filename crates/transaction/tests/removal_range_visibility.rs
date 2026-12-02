@@ -11,7 +11,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
-	interface::catalog::{id::TableId, storage::StorageId},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::RowKey},
 	testing::ProfileConfig,
 };

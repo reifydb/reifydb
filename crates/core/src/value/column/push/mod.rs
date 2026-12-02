@@ -17,7 +17,7 @@ use reifydb_value::value::{
 	time::Time,
 };
 
-use crate::value::column::builder::{ColumnBuilder, TypedBuilder, append_fixed};
+use crate::value::column::builder::{ColumnBuilder, TypedBuilder, array::append_fixed};
 
 pub mod decimal;
 pub mod none;

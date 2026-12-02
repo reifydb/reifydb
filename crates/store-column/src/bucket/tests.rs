@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::id::{NamespaceId, SeriesId},
+	interface::catalog::id::{buffer::SeriesId, object::NamespaceId},
 };
 
 use super::*;

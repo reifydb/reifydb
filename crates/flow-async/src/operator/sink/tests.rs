@@ -14,7 +14,10 @@ use reifydb_core::{
 			column::{Column, ColumnIndex},
 			dictionary::Dictionary,
 			flow::OperatorId,
-			id::{ColumnId, NamespaceId, ViewId},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, ViewId},
+			},
 			view::{TableView, View, ViewKind},
 		},
 		change::{Change, Diff},
@@ -322,7 +325,7 @@ fn a_view_sink_keeps_ids_only_for_the_column_of_the_same_name_and_dictionary() {
 
 use std::collections::HashMap;
 
-use reifydb_core::interface::catalog::{id::TableId, object::ObjectId};
+use reifydb_core::interface::catalog::{id::object::TableId, object::ObjectId};
 use reifydb_flow::operator::sink::partition::resolve_partitions_flow;
 use reifydb_value::value::partition::Partition;
 

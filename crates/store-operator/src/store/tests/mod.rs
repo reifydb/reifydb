@@ -29,7 +29,12 @@ use reifydb_core::{
 		bound::TaggedKeyBoundRange,
 		operator::{
 			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetPassQueue, ForgetPassQueueKey},
-			state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask, group_range, keyspace_range},
+			state::{
+				GroupStateKey, KeyspaceId,
+				group::GroupId,
+				mask::KeyspaceMask,
+				range::{group_range, keyspace_range},
+			},
 		},
 		typed::direction::Desc,
 	},

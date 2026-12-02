@@ -5,7 +5,11 @@ use reifydb_core::common::JoinType;
 
 use crate::{
 	ast::{
-		ast::{Ast, AstFrom, AstLookup, AstOperatorWithValue, InfixOperator, JoinConnector},
+		ast::{
+			Ast,
+			expression::InfixOperator,
+			query::{AstFrom, AstLookup, AstOperatorWithValue, JoinConnector},
+		},
 		parse::Parser,
 	},
 	bump::Bump,

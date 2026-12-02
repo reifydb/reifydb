@@ -8,7 +8,10 @@
 
 use reifydb_core::internal_error;
 use reifydb_rql_frontend::{
-	ast::ast::{AstLiteral, AstType, AstTypeParameter},
+	ast::ast::{
+		column::{AstType, AstTypeParameter},
+		query::AstLiteral,
+	},
 	bump::BumpFragment,
 	diagnostic::AstError,
 };

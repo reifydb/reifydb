@@ -15,7 +15,7 @@ use std::{
 use reifydb_core::{
 	event::EventListener,
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryLayout, storage_key},
 	},
 	key::row::RowKey,

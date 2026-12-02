@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_core::interface::catalog::procedure::RunAs;
+use reifydb_value::error::ValueError;
+
+use crate::{
+	ast::{
+		ast::{
+			create::AstCreate,
+			create_object::{AstCreateProcedure, AstCreateTest, AstProcedureParam},
+		},
+		identifier::{MaybeQualifiedProcedureIdentifier, MaybeQualifiedTestIdentifier},
+		parse::{
+			Parser, Precedence,
+			create::{duplicate_run_as, unexpected_option},
+		},
+	},
+	token::{
+		keyword::Keyword,
+		operator::{Operator, Operator::Colon},
+		separator::{Separator, Separator::Comma},
+		token::{Token, TokenKind},
+	},
+};
+
+impl<'bump> Parser<'bump> {
+	pub(crate) fn parse_procedure(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+
+		let proc_ident = MaybeQualifiedProcedureIdentifier::new(name).with_namespace(namespace);
+
+		let params = if self.current()?.is_operator(Operator::OpenCurly) {
+			self.parse_procedure_params()?
+		} else {
+			Vec::new()
+		};
+
+		let run_as = self.parse_procedure_with()?;
+
+		self.consume_operator(Operator::As)?;
+
+		self.consume_operator(Operator::OpenCurly)?;
+
+		let body_start_pos = self.token_index;
+
+		let mut body = Vec::new();
+
+		loop {
+			self.skip_new_line()?;
+
+			if self.is_eof() || self.current()?.kind == TokenKind::Operator(Operator::CloseCurly) {
+				break;
+			}
+
+			let node = self.parse_node(Precedence::None)?;
+			body.push(node);
+
+			if !self.is_eof() && self.current()?.is_operator(Operator::Pipe) {
+				self.advance()?;
+				continue;
+			}
+
+			self.consume_if(TokenKind::Separator(Separator::NewLine))?;
+			self.consume_if(TokenKind::Separator(Separator::Semicolon))?;
+		}
+
+		let body_end_pos = self.token_index;
+		let body_source = if body_start_pos < body_end_pos {
+			let start = self.tokens[body_start_pos].fragment.offset();
+			let end = self.tokens[body_end_pos - 1].fragment.source_end();
+			self.source[start..end].trim().to_string()
+		} else {
+			String::new()
+		};
+
+		self.consume_operator(Operator::CloseCurly)?;
+
+		Ok(AstCreate::Procedure(AstCreateProcedure {
+			token,
+			name: proc_ident,
+			params,
+			body,
+			body_source,
+			is_test: false,
+			run_as,
+		}))
+	}
+
+	pub(crate) fn parse_test_procedure(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+
+		let proc_ident = MaybeQualifiedProcedureIdentifier::new(name).with_namespace(namespace);
+
+		let params = if self.current()?.is_operator(Operator::OpenCurly) {
+			self.parse_procedure_params()?
+		} else {
+			Vec::new()
+		};
+
+		let run_as = self.parse_procedure_with()?;
+
+		self.consume_operator(Operator::As)?;
+
+		self.consume_operator(Operator::OpenCurly)?;
+
+		let body_start_pos = self.token_index;
+
+		let mut body = Vec::new();
+
+		loop {
+			self.skip_new_line()?;
+
+			if self.is_eof() || self.current()?.kind == TokenKind::Operator(Operator::CloseCurly) {
+				break;
+			}
+
+			let node = self.parse_node(Precedence::None)?;
+			body.push(node);
+
+			if !self.is_eof() && self.current()?.is_operator(Operator::Pipe) {
+				self.advance()?;
+				continue;
+			}
+
+			self.consume_if(TokenKind::Separator(Separator::NewLine))?;
+			self.consume_if(TokenKind::Separator(Separator::Semicolon))?;
+		}
+
+		let body_end_pos = self.token_index;
+		let body_source = if body_start_pos < body_end_pos {
+			let start = self.tokens[body_start_pos].fragment.offset();
+			let end = self.tokens[body_end_pos - 1].fragment.source_end();
+			self.source[start..end].trim().to_string()
+		} else {
+			String::new()
+		};
+
+		self.consume_operator(Operator::CloseCurly)?;
+
+		Ok(AstCreate::Procedure(AstCreateProcedure {
+			token,
+			name: proc_ident,
+			params,
+			body,
+			body_source,
+			is_test: true,
+			run_as,
+		}))
+	}
+
+	pub(crate) fn parse_test(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+
+		let test_ident = MaybeQualifiedTestIdentifier::new(name).with_namespace(namespace);
+
+		let cases = if !self.is_eof() && self.current()?.kind == TokenKind::Operator(Operator::OpenBracket) {
+			let params_start_pos = self.token_index;
+			let mut depth = 0u32;
+			loop {
+				let tok = &self.tokens[self.token_index];
+				match tok.kind {
+					TokenKind::Operator(Operator::OpenBracket) => depth += 1,
+					TokenKind::Operator(Operator::CloseBracket) => {
+						depth -= 1;
+						if depth == 0 {
+							self.token_index += 1;
+							break;
+						}
+					}
+					_ => {}
+				}
+				self.token_index += 1;
+			}
+			let params_end_pos = self.token_index;
+
+			let start = self.tokens[params_start_pos].fragment.offset();
+			let end = self.tokens[params_end_pos - 1].fragment.offset()
+				+ self.tokens[params_end_pos - 1].fragment.text().len();
+			Some(self.source[start..end].to_string())
+		} else {
+			None
+		};
+
+		self.consume_operator(Operator::OpenCurly)?;
+
+		let body_start_pos = self.token_index;
+
+		let mut body = Vec::new();
+
+		loop {
+			self.skip_new_line()?;
+
+			if self.is_eof() || self.current()?.kind == TokenKind::Operator(Operator::CloseCurly) {
+				break;
+			}
+
+			let node = self.parse_node(Precedence::None)?;
+			body.push(node);
+
+			if !self.is_eof() && self.current()?.is_operator(Operator::Pipe) {
+				self.advance()?;
+				continue;
+			}
+
+			self.consume_if(TokenKind::Separator(Separator::NewLine))?;
+			self.consume_if(TokenKind::Separator(Separator::Semicolon))?;
+		}
+
+		let body_end_pos = self.token_index;
+		let body_source = if body_start_pos < body_end_pos {
+			let start = self.tokens[body_start_pos].fragment.offset();
+			let end = self.tokens[body_end_pos - 1].fragment.source_end();
+			self.source[start..end].trim().to_string()
+		} else {
+			String::new()
+		};
+
+		self.consume_operator(Operator::CloseCurly)?;
+
+		Ok(AstCreate::Test(AstCreateTest {
+			token,
+			name: test_ident,
+			cases,
+			body,
+			body_source,
+		}))
+	}
+
+	fn parse_procedure_with(&mut self) -> Result<RunAs, ValueError> {
+		if self.consume_if(TokenKind::Keyword(Keyword::With))?.is_none() {
+			return Ok(RunAs::default());
+		}
+		self.consume_operator(Operator::OpenCurly)?;
+
+		let mut run_as: Option<RunAs> = None;
+
+		loop {
+			self.skip_new_line()?;
+
+			if self.current()?.is_operator(Operator::CloseCurly) {
+				break;
+			}
+
+			let key = self.consume_identifier()?;
+			self.consume_operator(Operator::Colon)?;
+
+			match key.fragment.text() {
+				"run_as" => {
+					if run_as.is_some() {
+						return Err(duplicate_run_as(&key));
+					}
+					let value = self.current()?;
+					if value.kind != TokenKind::Identifier {
+						return Err(unexpected_option(&value, "`system` or `caller`"));
+					}
+					let value = self.consume_identifier()?;
+					run_as = Some(match value.fragment.text() {
+						"system" => RunAs::System,
+						"caller" => RunAs::Caller,
+						_ => return Err(unexpected_option(&value, "`system` or `caller`")),
+					});
+				}
+				_ => return Err(unexpected_option(&key, "`run_as`")),
+			}
+
+			self.skip_new_line()?;
+
+			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+				continue;
+			}
+
+			if self.current()?.is_operator(Operator::CloseCurly) {
+				break;
+			}
+		}
+
+		self.consume_operator(Operator::CloseCurly)?;
+
+		Ok(run_as.unwrap_or_default())
+	}
+
+	fn parse_procedure_params(&mut self) -> Result<Vec<AstProcedureParam<'bump>>, ValueError> {
+		let mut params = Vec::new();
+		self.consume_operator(Operator::OpenCurly)?;
+
+		loop {
+			self.skip_new_line()?;
+
+			if self.current()?.is_operator(Operator::CloseCurly) {
+				break;
+			}
+
+			let name = self.parse_identifier_with_hyphens()?.into_fragment();
+			self.consume_operator(Colon)?;
+			let param_type = self.parse_type()?;
+
+			params.push(AstProcedureParam {
+				name,
+				param_type,
+			});
+
+			self.skip_new_line()?;
+
+			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+				continue;
+			}
+
+			if self.current()?.is_operator(Operator::CloseCurly) {
+				break;
+			}
+		}
+
+		self.consume_operator(Operator::CloseCurly)?;
+		Ok(params)
+	}
+}

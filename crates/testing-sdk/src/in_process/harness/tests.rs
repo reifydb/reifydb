@@ -7,7 +7,7 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::flow::OperatorCapability,
-	key::operator::state::{UnmanagedKey, unmanaged_key},
+	key::operator::state::{UnmanagedKey, range::unmanaged_key},
 };
 use reifydb_sdk::flow::operator::{
 	UnmanagedMount, UnmanagedOperator,

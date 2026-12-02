@@ -6,8 +6,12 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 use crate::{
 	ast::{
 		ast::{
-			AstAlter, AstAlterRemoteNamespace, AstAlterSequence, AstAlterTable, AstAlterTableAction,
-			AstLiteral, AstLiteralNumber, AstPolicyTargetType,
+			alter::{
+				AstAlter, AstAlterRemoteNamespace, AstAlterSequence, AstAlterTable, AstAlterTableAction,
+			},
+			expression::AstLiteralNumber,
+			identity::AstPolicyTargetType,
+			query::AstLiteral,
 		},
 		identifier::{
 			MaybeQualifiedNamespaceIdentifier, MaybeQualifiedSequenceIdentifier,

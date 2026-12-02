@@ -5,7 +5,7 @@ use reifydb_value::{error::NumberOutOfRangeDescriptor, value::value_type::ValueT
 
 use crate::interface::{
 	catalog::{column::Column, property::ColumnPropertyKind},
-	resolved::{ResolvedColumn, resolved_column_to_number_descriptor},
+	resolved::column::{ResolvedColumn, resolved_column_to_number_descriptor},
 };
 
 #[derive(Debug, Clone)]

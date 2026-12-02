@@ -6,14 +6,14 @@ use std::sync::LazyLock;
 use arrow_array::RecordBatch;
 use reifydb_core::{
 	error::diagnostic::sequence::can_not_alter_not_auto_increment,
-	interface::{evaluate::TargetColumn, resolved::ResolvedObject},
+	interface::{evaluate::TargetColumn, resolved::object::ResolvedObject},
 	value::batch::{empty_batch, single_row},
 };
 use reifydb_evaluate::{
 	expression::{context::EvalContext, eval::evaluate},
 	stack::SymbolTable,
 };
-use reifydb_rql::nodes::AlterSequenceNode;
+use reifydb_rql::nodes::create::AlterSequenceNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	error::ValueError,

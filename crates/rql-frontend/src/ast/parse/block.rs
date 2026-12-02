@@ -5,7 +5,7 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
 use crate::{
 	ast::{
-		ast::{AstBlock, AstStatement},
+		ast::{AstStatement, control::AstBlock},
 		parse::{Parser, Precedence, is_block_terminated},
 	},
 	token::{operator::Operator, separator::Separator, token::TokenKind},

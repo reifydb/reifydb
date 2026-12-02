@@ -13,7 +13,7 @@ use reifydb_core::{
 	interface::catalog::{
 		change::CatalogTrackFlowChangeOperations,
 		flow::{Flow, FlowEntry, FlowId, FlowStatus, OperatorId},
-		id::NamespaceId,
+		id::object::NamespaceId,
 	},
 };
 use reifydb_test_harness::engine::TestEngine;

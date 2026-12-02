@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{handler::Handler, id::HandlerId},
+	interface::catalog::{handler::Handler, id::routine::HandlerId},
 	return_internal_error,
 };
 use reifydb_transaction::transaction::Transaction;

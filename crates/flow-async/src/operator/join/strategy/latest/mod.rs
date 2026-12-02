@@ -7,7 +7,7 @@ use arrow_array::RecordBatch;
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
 	error::diagnostic::operation::join_pick_column_not_found, interface::change::Diff,
-	key::operator::state::GroupId, row::JoinPick, sort::SortDirection,
+	key::operator::state::group::GroupId, row::JoinPick, sort::SortDirection,
 };
 use reifydb_value::{
 	error,
@@ -25,7 +25,10 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use super::hash::{JoinRows, columns_from_block, merge_runs};
+use super::hash::{
+	JoinRows,
+	decode::{columns_from_block, merge_runs},
+};
 use crate::operator::{
 	host::HostContext,
 	join::{Identity, operator::JoinOperator, store::Store},

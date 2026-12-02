@@ -11,7 +11,7 @@ use reifydb_core::{
 		catalog::{
 			config::GetConfig,
 			flow::FlowId,
-			id::{QueueId, ViewId},
+			id::{buffer::QueueId, object::ViewId},
 			queue::Queue,
 			view::QueueView,
 		},

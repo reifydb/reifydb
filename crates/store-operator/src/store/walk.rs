@@ -14,7 +14,7 @@ use reifydb_core::{
 	},
 	key::{
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupStateKey, inner_range},
+		operator::state::{GroupStateKey, range::inner_range},
 	},
 	metrics::scan::{record_dead_entries, record_memory_rows_read, record_page_request},
 };

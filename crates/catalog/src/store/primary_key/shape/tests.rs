@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::ColumnId;
+use reifydb_core::interface::catalog::id::column::ColumnId;
 
 use super::{deserialize_column_ids, serialize_column_ids};
 

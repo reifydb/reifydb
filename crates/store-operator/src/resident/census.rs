@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::{KEYSPACES, columns_width},
-		state::{KEYSPACE_INNER_PREFIX_LEN, KeyspaceId},
+		state::{KeyspaceId, range::KEYSPACE_INNER_PREFIX_LEN},
 	},
 };
 use reifydb_value::byte_size::ByteSize;

@@ -2,6 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::*;
+use crate::io::fs::{
+	Create, Len, Mkdir, Open, OpenMut, Pread, Pwrite, ReadDir, RemoveDir, Rename, SyncData, SyncDir, Truncate,
+	Unlink,
+};
 
 fn read_all(file: &MemoryFileMut) -> Vec<u8> {
 	let len = file.len().unwrap() as usize;

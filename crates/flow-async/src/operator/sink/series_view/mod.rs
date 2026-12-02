@@ -16,7 +16,7 @@ use reifydb_core::{
 		catalog::{flow::OperatorId, series::SeriesKey, storage::StorageId, view::View},
 		change::{Change, Diff},
 		flow::OperatorCapability,
-		resolved::ResolvedView,
+		resolved::view::ResolvedView,
 	},
 	partition::partition_col_indices,
 	row::row_shape_from_columns,

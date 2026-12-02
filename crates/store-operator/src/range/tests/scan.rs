@@ -7,7 +7,7 @@ use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
-		operator::{keyspace::join::JoinLeft, state::GroupId},
+		operator::{keyspace::join::JoinLeft, state::group::GroupId},
 		typed::{BoundedKey, Edge, direction::Asc, range::KeyRange},
 	},
 };

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::SystemSequenceKey;
-use crate::interface::catalog::id::SequenceId;
+use crate::interface::catalog::id::index::SequenceId;
 
 #[test]
 fn system_sequence_key_encode_decode() {
@@ -72,7 +72,7 @@ fn test_at_or_before_lower_bound_is_target_bucket() {
 }
 
 use super::MigrationKey;
-use crate::interface::catalog::id::MigrationId;
+use crate::interface::catalog::id::routine::MigrationId;
 
 #[test]
 fn migration_key_encode_decode() {
@@ -85,7 +85,7 @@ fn migration_key_encode_decode() {
 }
 
 use super::MigrationEventKey;
-use crate::interface::catalog::id::MigrationEventId;
+use crate::interface::catalog::id::routine::MigrationEventId;
 
 #[test]
 fn migration_event_key_encode_decode() {

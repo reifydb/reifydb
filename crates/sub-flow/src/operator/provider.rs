@@ -7,7 +7,7 @@ use std::sync::Arc;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_codec::value::encode_params;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
-use reifydb_core::operator_with::encode_apply_with;
+use reifydb_core::operator_with::codec::encode_apply_with;
 use reifydb_core::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_extension::operator::extern_c::loader::extern_c_operator_loader;

@@ -12,7 +12,7 @@ use std::slice;
 
 use arrow_array::RecordBatch;
 use reifydb_codec::row::shape::RowShapeField;
-use reifydb_core::value::batch::{append, from_encoded_bytes};
+use reifydb_core::value::batch::{combine::append, encoded::from_encoded_bytes};
 use reifydb_sdk::flow::operator::view::{ColumnsView, RowView, in_process::InProcessColumnsView};
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_testing_sdk::builders::TestOperatorRowBuilder;

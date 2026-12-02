@@ -4,7 +4,7 @@
 use reifydb_core::expression::Expression;
 use reifydb_rql_frontend::{
 	ast::{
-		ast::{Ast, AstDelete, AstFrom},
+		ast::{Ast, dml::AstDelete, query::AstFrom},
 		identifier::{
 			MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
 			MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
@@ -21,8 +21,11 @@ use crate::{
 	expression::ExpressionCompiler,
 	plan::{
 		logical::{
-			Compiler, DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode, FilterNode, LogicalPlan,
-			PipelineNode, mutate::compile_returning_clause,
+			Compiler, FilterNode, LogicalPlan, PipelineNode,
+			mutate::{
+				compile_returning_clause,
+				node::{DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode},
+			},
 		},
 		view_not_writable,
 	},

@@ -28,7 +28,11 @@ use datafusion_expr::{
 };
 use datafusion_physical_expr::{PhysicalExpr, create_physical_expr};
 use reifydb_core::{
-	expression::{Expression, PrefixExpression, PrefixOperator, name::display_label},
+	expression::{
+		Expression,
+		compound::{PrefixExpression, PrefixOperator},
+		name::display_label,
+	},
 	internal_error,
 	value::column::{arith::ArithOp, factory::default_typed},
 };

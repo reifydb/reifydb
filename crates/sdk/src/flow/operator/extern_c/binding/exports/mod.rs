@@ -7,7 +7,7 @@ use reifydb_codec::{constraint::encode_type_constraint_info, value::decode_param
 use reifydb_core::{
 	common::WindowRequirements,
 	interface::{catalog::flow::OperatorId, flow::to_bitmask},
-	operator_with::{ApplyWith, decode_apply_with},
+	operator_with::{ApplyWith, codec::decode_apply_with},
 };
 use reifydb_value::{config::ExtensionParams, params::Params};
 

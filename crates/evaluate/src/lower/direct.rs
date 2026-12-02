@@ -6,7 +6,7 @@ use std::{str::FromStr, sync::Arc};
 use arrow_array::{ArrayRef, RecordBatch, RecordBatchOptions};
 use arrow_schema::{FieldRef, Schema};
 use reifydb_core::{
-	expression::{CallExpression, Expression, name::display_label},
+	expression::{Expression, name::display_label, reference::CallExpression},
 	internal_error,
 	value::column::{arith::length_mismatch, factory::rename},
 };

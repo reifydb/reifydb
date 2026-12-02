@@ -6,7 +6,7 @@ use std::{hash::Hash, marker::PhantomData, slice::from_ref};
 use reifydb_codec::row::operator::state::{OperatorState, decode};
 use reifydb_core::{
 	internal_err,
-	key::operator::state::{GroupStateKey, IntoGroupStateKey, row_number_counter_key},
+	key::operator::state::{GroupStateKey, group_key::IntoGroupStateKey, range::row_number_counter_key},
 	metrics::heap::HeapSize,
 	state::{batch::StateBatch, timer::StateStore},
 };

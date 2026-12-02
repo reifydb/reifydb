@@ -5,7 +5,11 @@ use bumpalo::Bump;
 
 use super::*;
 use crate::{
-	ast::ast::{Ast, AstInfix, AstLiteral, InfixOperator},
+	ast::ast::{
+		Ast,
+		expression::{AstInfix, InfixOperator},
+		query::AstLiteral,
+	},
 	token::tokenize,
 };
 

@@ -4,7 +4,7 @@
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	internal_err,
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceMask},
+	key::operator::state::{GroupStateKey, group::GroupId, mask::KeyspaceMask},
 	state::timer::StateStore,
 };
 use reifydb_value::error::ValueError;

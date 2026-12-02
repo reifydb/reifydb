@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{BindingId, NamespaceId, ProcedureId};
+use crate::interface::catalog::id::{connector::BindingId, object::NamespaceId, routine::ProcedureId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HttpMethod {

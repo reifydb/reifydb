@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::interface::catalog::{
-	id::{MigrationEventId, MigrationId},
+	id::routine::{MigrationEventId, MigrationId},
 	migration::{Migration, MigrationAction, MigrationEvent},
 };
 use reifydb_value::util::hash::Hash128;

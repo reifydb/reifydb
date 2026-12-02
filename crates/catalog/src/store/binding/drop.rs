@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::BindingId,
-	key::{catalog::BindingKey, namespace::NamespaceBindingKey},
+	interface::catalog::id::connector::BindingId,
+	key::{catalog::handler::BindingKey, namespace::NamespaceBindingKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;

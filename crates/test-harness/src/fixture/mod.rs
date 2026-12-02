@@ -17,7 +17,7 @@ use reifydb_catalog::{
 };
 use reifydb_core::{
 	common::TimeSource,
-	interface::catalog::{id::NamespaceId, namespace::Namespace, table::Table, view::View},
+	interface::catalog::{id::object::NamespaceId, namespace::Namespace, table::Table, view::View},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::row::Ttl;
-use reifydb_rql_frontend::{ast::ast::AstTtl, diagnostic::AstError};
+use reifydb_rql_frontend::{ast::ast::create_object::AstTtl, diagnostic::AstError};
 use reifydb_value::error::ValueError;
 
 use crate::{

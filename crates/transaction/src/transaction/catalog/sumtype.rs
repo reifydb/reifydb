@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	change::CatalogTrackSumTypeChangeOperations, id::NamespaceId, sumtype::SumType,
+	change::CatalogTrackSumTypeChangeOperations, id::object::NamespaceId, sumtype::SumType,
 };
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
 

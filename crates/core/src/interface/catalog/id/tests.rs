@@ -3,7 +3,10 @@
 
 use std::collections::HashSet;
 
-use super::{ColumnId, RingBufferId, SeriesId};
+use crate::interface::catalog::id::{
+	buffer::{RingBufferId, SeriesId},
+	column::ColumnId,
+};
 
 const USER_ID_START: u64 = 16385;
 
@@ -80,7 +83,7 @@ fn snapshot_column_arrays_have_expected_widths() {
 	assert_eq!(arrays[7].len(), 14, "storage snapshot series must declare 14 column ids");
 }
 
-use super::{NamespaceId, ProcedureId};
+use crate::interface::catalog::id::{object::NamespaceId, routine::ProcedureId};
 
 #[test]
 fn same_namespace_and_name_yield_the_same_id() {

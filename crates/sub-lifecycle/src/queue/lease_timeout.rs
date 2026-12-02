@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
-			id::QueueId,
+			id::buffer::QueueId,
 			queue::{
 				AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState,
 				QueueItemStatus, decode_queue_attempt, decode_queue_item_state, encode_queue_attempt,

@@ -5,7 +5,7 @@ use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	key::operator::state::GroupId,
+	key::operator::state::group::GroupId,
 	operator_with::ApplyWith,
 };
 use reifydb_sdk::{

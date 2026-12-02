@@ -11,7 +11,7 @@ use super::{
 use crate::{
 	interface::catalog::object::ObjectId,
 	key::{
-		any::{Field, KeyFields, Width},
+		any::field::{Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
 	},
 };

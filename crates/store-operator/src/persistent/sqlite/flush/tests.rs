@@ -9,7 +9,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::join::{JoinLeft, JoinRight},
-			state::GroupId,
+			state::group::GroupId,
 			traits::Keyspace,
 		},
 		typed::direction::Asc,

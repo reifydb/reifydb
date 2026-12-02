@@ -7,7 +7,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::KEYSPACES,
-		state::{KeyspaceId, KeyspaceMask},
+		state::{KeyspaceId, mask::KeyspaceMask},
 	},
 };
 use reifydb_runtime::sync::rwlock::RwLock;

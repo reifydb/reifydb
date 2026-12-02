@@ -14,8 +14,8 @@ use super::*;
 use crate::{
 	common::{ChangeVersion, CommitVersion, SourceVersion},
 	interface::{
-		catalog::{flow::OperatorId, id::TableId, object::ObjectId},
-		change::Change,
+		catalog::{flow::OperatorId, id::object::TableId, object::ObjectId},
+		change::{Change, ChangeOrigin},
 	},
 	value::{
 		batch::{batch, empty_batch},

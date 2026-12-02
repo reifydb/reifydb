@@ -4,7 +4,7 @@
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackFlowChangeOperations,
 	flow::{FlowEntry, FlowId},
-	id::NamespaceId,
+	id::object::NamespaceId,
 };
 use reifydb_value::error::ValueError;
 

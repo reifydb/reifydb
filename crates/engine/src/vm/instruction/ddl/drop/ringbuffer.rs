@@ -7,7 +7,7 @@ use reifydb_core::{
 	flow::operator::{LookupObject, OperatorDef},
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::DropRingBufferNode;
+use reifydb_rql::nodes::drop::DropRingBufferNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

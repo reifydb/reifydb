@@ -21,12 +21,12 @@ use reifydb_core::{
 	event::EventBus,
 	interface::{
 		catalog::{
-			id::{IndexId, TableId},
+			id::{index::IndexId, object::TableId},
 			object::ObjectId,
 		},
 		store::{MultiVersionCommit, MultiVersionGet, MultiVersionRow, WalCheckpoint, classify_key},
 	},
-	key::{any::TaggedKey, catalog::IndexEntryKey},
+	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	lifecycle::floor::FlushFloor,
 	util::encoding::{
 		binary::decode_binary,

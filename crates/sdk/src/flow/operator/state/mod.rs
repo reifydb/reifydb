@@ -9,7 +9,7 @@ use reifydb_codec::{
 	},
 };
 use reifydb_core::{
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, KeyspaceMask},
+	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	state::batch::{StateBatch, check_batch_keys},
 };
 use reifydb_value::error::ValueError;

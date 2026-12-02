@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::catalog::policy::SessionOp,
 	internal_error,
 	testing::{CapturedEvent, CapturedInvocation},
-	value::batch::{concat, single_row},
+	value::batch::{combine::concat, single_row},
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{

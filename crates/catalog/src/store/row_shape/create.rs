@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{constraint::encode_type_constraint_info, row::shape::RowShape};
-use reifydb_core::key::row::{RowShapeFieldKey, RowShapeKey};
+use reifydb_core::key::row::meta::{RowShapeFieldKey, RowShapeKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::instrument;

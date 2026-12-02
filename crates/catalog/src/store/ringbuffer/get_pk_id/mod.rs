@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
-	interface::catalog::id::{PrimaryKeyId, RingBufferId},
+	interface::catalog::id::{buffer::RingBufferId, index::PrimaryKeyId},
 	key::ringbuffer::RingBufferKey,
 };
 use reifydb_transaction::transaction::Transaction;

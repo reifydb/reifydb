@@ -23,7 +23,7 @@ use reifydb_core::{
 			policy::{DataOp, PolicyTargetType},
 			ringbuffer::RingBuffer,
 		},
-		resolved::{ResolvedNamespace, ResolvedObject, ResolvedRingBuffer},
+		resolved::{ResolvedNamespace, buffer::ResolvedRingBuffer, object::ResolvedObject},
 	},
 	key::any::TaggedKey,
 	partition::PartitionError,
@@ -31,7 +31,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::enforce::CompiledWritePolicies;
-use reifydb_rql::nodes::UpdateRingBufferNode;
+use reifydb_rql::nodes::mutate::UpdateRingBufferNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

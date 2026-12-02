@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use reifydb_core::{common::CommitVersion, interface::catalog::id::QueueId};
+use reifydb_core::{common::CommitVersion, interface::catalog::id::buffer::QueueId};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_transaction::{
 	change::{QueueAckTransition, QueueRowAck, RowChange},

@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	delta::{Delta, RemoveAnnounce},
-	interface::catalog::id::TableId,
+	interface::catalog::id::object::TableId,
 	key::row::{RowKey, RowKeyRange},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

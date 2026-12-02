@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_rql_frontend::ast::ast::AstType;
+use reifydb_rql_frontend::ast::ast::column::AstType;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::value_type::ValueType};
 
@@ -18,7 +18,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_dictionary(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateDictionaryNode<'_>,
+		create: logical::create::node::CreateDictionaryNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.dictionary.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -51,7 +51,7 @@ impl<'bump> Compiler<'bump> {
 
 	fn dictionary_type(
 		&mut self,
-		create: &logical::CreateDictionaryNode<'_>,
+		create: &logical::create::node::CreateDictionaryNode<'_>,
 		ast_type: &AstType<'_>,
 	) -> Result<ValueType, ValueError> {
 		let ty = convert_data_type_with_constraints(ast_type)?.get_type();

@@ -13,10 +13,10 @@ use reifydb_codec::{
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{IndexId, TableId},
+		id::{index::IndexId, object::TableId},
 		object::ObjectId,
 	},
-	key::{bound::TaggedKeyBoundRange, catalog::IndexEntryKey},
+	key::{bound::TaggedKeyBoundRange, catalog::index::IndexEntryKey},
 	value::index::encoded::EncodedIndexKey,
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

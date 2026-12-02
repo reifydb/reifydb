@@ -12,7 +12,7 @@ use reifydb_sdk::{
 	flow::operator::extern_c::wire::context::ExternCContextRaw,
 };
 
-use crate::callbacks::extern_c::builder::commit_passed;
+use crate::callbacks::extern_c::builder::passed::commit_passed;
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
 pub(crate) extern "C" fn host_pass_through(

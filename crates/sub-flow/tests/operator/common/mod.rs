@@ -6,7 +6,7 @@
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	key::operator::state::{GroupId, unmanaged_key},
+	key::operator::state::{group::GroupId, range::unmanaged_key},
 	operator_with::ApplyWith,
 };
 use reifydb_sdk::{

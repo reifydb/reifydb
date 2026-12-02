@@ -7,7 +7,7 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField},
 };
 use reifydb_core::value::{
-	batch::{append_rows, batch},
+	batch::{batch, encoded::append_rows},
 	column::builder::ColumnBuilder,
 };
 use reifydb_value::value::{Value, row_number::RowNumber, value_type::ValueType};

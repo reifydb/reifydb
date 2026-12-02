@@ -12,7 +12,7 @@ use reifydb_value::{
 };
 
 use crate::value::{
-	batch::{batch, filter},
+	batch::{batch, select::filter},
 	column::{
 		arith::output_len,
 		builder::ColumnBuilder,

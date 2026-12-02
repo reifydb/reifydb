@@ -13,7 +13,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::VariantRef};
 
 use crate::{
-	nodes::CreateProcedureNode,
+	nodes::create::CreateProcedureNode,
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},
@@ -24,7 +24,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_handler(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateProcedureNode<'_>,
+		create: logical::create::node::CreateProcedureNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let on_event = create.on_event.expect("handler must have on_event");
 		let on_variant = create.on_variant.expect("handler must have on_variant");

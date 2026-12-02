@@ -22,7 +22,10 @@ use reifydb_core::{
 				due::{FORGOTTEN_AT_FLUSH, ForgetPassQueue, ForgetPassQueueKey},
 				join::{JoinLeft, JoinRight},
 			},
-			state::{GroupId, GroupStateKey, KEYSPACE_INNER_PREFIX_LEN, KeyspaceId, KeyspaceMask},
+			state::{
+				GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask,
+				range::KEYSPACE_INNER_PREFIX_LEN,
+			},
 			traits::Keyspace,
 		},
 		typed::{

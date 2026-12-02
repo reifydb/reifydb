@@ -6,8 +6,14 @@ use std::ops::RangeBounds;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
 
-use super::{PartitionedSortedViewRowKey, RowKey, SortedViewRowKey, TaggedKey};
-use crate::{interface::catalog::storage::StorageId, key::sort_run::SortRun};
+use super::{RowKey, TaggedKey};
+use crate::{
+	interface::catalog::storage::StorageId,
+	key::{
+		row::sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
+		sort_run::SortRun,
+	},
+};
 
 #[allow(clippy::disallowed_methods)]
 fn part(v: &str) -> Partition {
@@ -202,7 +208,7 @@ fn test_row_ident_successor_runs_out_at_row_zero() {
 	assert_eq!(StorageRowKey::new(RowNumber(0)).successor(), None);
 }
 
-use super::RowSequenceKey;
+use crate::key::row::meta::RowSequenceKey;
 
 #[test]
 fn row_sequence_key_encode_decode() {
@@ -230,8 +236,15 @@ fn row_sequence_key_encode_decode_view() {
 	assert_eq!(key.storage, StorageId::view(0xABCD));
 }
 
-use super::*;
-use crate::interface::catalog::id::{RingBufferId, SeriesId, TableId, ViewId};
+use reifydb_codec::row::shape::fingerprint::RowShapeFingerprint;
+
+use crate::{
+	interface::catalog::id::{
+		buffer::{RingBufferId, SeriesId},
+		object::{TableId, ViewId},
+	},
+	key::row::meta::{RowSettingsKey, RowShapeFieldKey, RowShapeKey},
+};
 
 #[test]
 fn test_row_settings_key_encoding() {
@@ -301,8 +314,13 @@ fn test_shape_field_key_encode_decode() {
 
 use reifydb_codec::key::serializer::KeySerializer;
 
-use super::{PartitionedRowKey, StoragePartitionedRowKey};
-use crate::{interface::catalog::object::ObjectId, key::catalog::KeySerializerCatalogExt};
+use crate::{
+	interface::catalog::object::ObjectId,
+	key::{
+		catalog::KeySerializerCatalogExt,
+		row::partitioned::{PartitionedRowKey, StoragePartitionedRowKey},
+	},
+};
 
 #[test]
 fn test_table_roundtrip() {

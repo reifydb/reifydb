@@ -9,7 +9,7 @@ use reifydb_core::{
 	commit::{position::ReaderPosition, tracker::WriteTracker},
 	common::{JoinType, TimeDomain},
 	flow::operator::LookupObject,
-	interface::catalog::{flow::FlowEdge, id::TableId},
+	interface::catalog::{flow::FlowEdge, id::object::TableId},
 	key::any::TaggedKey,
 	operator_with::LookupWith,
 };

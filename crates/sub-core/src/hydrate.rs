@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::{catalog::id::SubscriptionId, change::StagedBatch},
+	interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
 };
 use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef};
 use reifydb_transaction::multi::lease::VersionLeaseGuard;

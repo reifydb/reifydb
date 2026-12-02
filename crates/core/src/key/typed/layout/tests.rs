@@ -6,7 +6,7 @@ use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 use super::{KeyColumn, KeyColumnType, KeyLayout, KeyValue, KeyValues};
 use crate::{
 	key::{
-		operator::state::GroupId,
+		operator::state::group::GroupId,
 		typed::{
 			BoundedKey, DenseKey, KeyLayout,
 			direction::{Asc, Desc, Direction, KeyField},

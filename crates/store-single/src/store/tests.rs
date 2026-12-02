@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{panic, sync::Arc, thread};
+use std::{collections::BTreeMap, panic, sync::Arc, thread};
 
+use reifydb_codec::key::encoded::EncodedKeyRange;
 use reifydb_core::{
 	delta::{RemoveAnnounce, SetPre},
 	interface::{
-		catalog::id::QueueId,
+		catalog::id::buffer::QueueId,
 		store::{SingleVersionCommit, WalFloorCheckpoint},
 	},
 	key::{any::TaggedKey, queue::QueueDeduplicationKey},
@@ -15,7 +16,7 @@ use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sqlite::SqliteTempPathGuard;
 
 use super::*;
-use crate::config::PersistentConfig;
+use crate::{SingleVersionRange, SingleVersionRangeRev, config::PersistentConfig};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))

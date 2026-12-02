@@ -6,7 +6,7 @@ use std::ops::RangeBounds;
 use reifydb_value::value::{Value, partition::Partition};
 
 use super::PartitionKey;
-use crate::interface::catalog::{id::TableId, object::ObjectId};
+use crate::interface::catalog::{id::object::TableId, object::ObjectId};
 
 #[test]
 fn test_roundtrip() {

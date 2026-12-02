@@ -21,7 +21,8 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		operator::state::{
-			GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, OperatorStateKey, node_prefix,
+			GroupStateKey, OperatorStateKey, group::GroupId, group_key::GroupStateRange,
+			mask::KeyspaceMask, range::node_prefix,
 		},
 	},
 	metrics::scan::{DeadEntries, MemoryRowsRead, PageRequests, StoredRowsRead},

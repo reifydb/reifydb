@@ -7,7 +7,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	interface::catalog::object::ObjectId,
 	internal_error,
-	value::batch::{is_scalar, scalar_value},
+	value::batch::scalar::{is_scalar, scalar_value},
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_flow::compiler::child_plans;

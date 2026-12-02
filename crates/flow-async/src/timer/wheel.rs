@@ -13,7 +13,9 @@ use reifydb_core::{
 				TimerIndex as TimerIndexSpace, TimerIndexKey, TimerWheel as TimerWheelSpace,
 				TimerWheelKey, timer_id,
 			},
-			state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceId, OperatorStateKey},
+			state::{
+				GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, group_key::GroupStateRange,
+			},
 		},
 		typed::direction::Asc,
 	},

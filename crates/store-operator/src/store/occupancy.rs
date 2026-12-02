@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{KeyspaceId, KeyspaceMask, OperatorStateKey},
+	key::operator::state::{KeyspaceId, OperatorStateKey, mask::KeyspaceMask},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::reifydb_assertions;

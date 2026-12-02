@@ -7,10 +7,10 @@ use reifydb_core::{
 	delta::{Delta, SetPre},
 	event::{EventListener, transaction::PostCommitEvent},
 	interface::catalog::{
-		id::{RingBufferId, ViewId},
+		id::{buffer::RingBufferId, object::ViewId},
 		storage::StorageId,
 	},
-	key::row::PartitionedRowKey,
+	key::row::partitioned::PartitionedRowKey,
 };
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec, value::datetime::DateTime};

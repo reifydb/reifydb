@@ -5,7 +5,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{AstCreate, AstCreateSink},
+		ast::create::{AstCreate, AstCreateSink},
 		identifier::{MaybeQualifiedIdentifier, MaybeQualifiedSinkIdentifier},
 		parse::Parser,
 	},

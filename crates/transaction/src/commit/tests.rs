@@ -5,7 +5,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{QueueId, ViewId},
+		id::{buffer::QueueId, object::ViewId},
 		object::ObjectId,
 		storage::StorageId,
 	},
@@ -13,8 +13,12 @@ use reifydb_core::{
 		any::TaggedKey,
 		partition::PartitionKey,
 		ringbuffer::RingBufferMetadataKey,
-		row::{PartitionedRowKey, PartitionedSortedViewRowKey, RowKey, SortedViewRowKey},
-		series::{PartitionedSeriesRowKey, SeriesPartitionMetadataKey, SeriesRowKey},
+		row::{
+			RowKey,
+			partitioned::PartitionedRowKey,
+			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
+		},
+		series::{SeriesPartitionMetadataKey, SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 		sort_run::SortRun,
 	},
 };

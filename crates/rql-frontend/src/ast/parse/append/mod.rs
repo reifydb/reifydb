@@ -5,7 +5,12 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
 use super::{Parser, Precedence};
 use crate::{
-	ast::ast::{Ast, AstAppend, AstAppendSource, AstFrom, AstStatement, AstVariable},
+	ast::ast::{
+		Ast, AstStatement,
+		dml::{AstAppend, AstAppendSource},
+		expression::AstVariable,
+		query::AstFrom,
+	},
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 

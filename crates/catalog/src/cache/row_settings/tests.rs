@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::id::TableId, row::Ttl};
+use reifydb_core::{interface::catalog::id::object::TableId, row::Ttl};
 use reifydb_value::value::duration::Duration;
 
 use super::*;

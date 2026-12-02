@@ -40,10 +40,10 @@ fn empty_input_yields_empty_partitions() {
 	assert!(undefined.is_empty());
 }
 
-use std::{ops::Bound, sync::Arc};
+use std::{ops::Bound, slice::from_ref, sync::Arc};
 
-use arrow_array::{Int32Array, UInt64Array};
-use arrow_schema::Schema;
+use arrow_array::{Int32Array, RecordBatch, UInt64Array};
+use arrow_schema::{FieldRef, Schema};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, operator::state::decode, shape::RowShape};
 use reifydb_core::{
@@ -51,6 +51,7 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::dictionary::Dictionary,
+		change::{Change, Diff},
 		store::{MultiVersionRow, WalkStep},
 	},
 	key::{
@@ -63,6 +64,7 @@ use reifydb_core::{
 		},
 	},
 	metrics::heap::DropCounts,
+	state::timer::TimerKind,
 	value::{batch::batch, column::factory::int4},
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
@@ -74,21 +76,23 @@ use reifydb_value::{
 	factory::time::at_millis,
 	value::{
 		Value,
+		column_view::ColumnView,
 		container::temporal_array::datetime_array,
 		dictionary::DictionaryEntryId,
-		system_columns::{SystemColumn, user_columns, with_system_column},
+		system_columns::{SystemColumn, require_row_numbers, user_columns, with_system_column},
 	},
 };
 
 use crate::{
 	operator::{
+		HostOperator, TimedOutput,
 		host::TxnHostContext,
-		join::strategy::hash::merge_runs,
+		join::{Identity, state::JoinState, strategy::hash::decode::merge_runs},
 		sink::DurableSink,
 		state::tests::{scan_operator, whole_keyspace},
 		time_column,
 	},
-	timer::{TimerDue, extension::TimerExtension},
+	timer::{Timer, TimerDue, extension::TimerExtension},
 	transaction::{
 		FlowTransaction,
 		deferred::DeferredTransaction,

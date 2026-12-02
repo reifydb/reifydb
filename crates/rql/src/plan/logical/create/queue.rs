@@ -8,7 +8,8 @@ use reifydb_catalog::{
 use reifydb_core::interface::catalog::queue::{Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry};
 use reifydb_rql_frontend::{
 	ast::ast::{
-		AstColumnProperty, AstCreateQueue, AstQueueDeduplicate, AstQueueDispatch, AstQueueDone, AstQueueRetry,
+		column::AstColumnProperty,
+		create_object::{AstCreateQueue, AstQueueDeduplicate, AstQueueDispatch, AstQueueDone, AstQueueRetry},
 	},
 	token::{keyword::FOREVER, token::Token},
 };
@@ -26,10 +27,10 @@ use crate::{
 	convert_data_type_with_constraints,
 	duration::{DurationBound, compile_duration, invalid_option},
 	plan::logical::{
-		Compiler, CreateQueueNode, LogicalPlan,
+		Compiler, LogicalPlan,
 		create::{
-			column_saturation_property, reject_column_default, reject_dictionary_on_decimal,
-			reject_digest_partition_columns,
+			column_saturation_property, node::CreateQueueNode, reject_column_default,
+			reject_dictionary_on_decimal, reject_digest_partition_columns,
 		},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use crate::{
-	interface::catalog::{id::ColumnId, object::ObjectId},
+	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::ColumnKey,
 };
 

@@ -11,12 +11,12 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
-			id::{TableId, ViewId},
+			id::object::{TableId, ViewId},
 			object::ObjectId,
 		},
 		flow::OperatorCapability,
 	},
-	key::operator::state::GroupId,
+	key::operator::state::group::GroupId,
 	operator_with::ApplyWith,
 };
 use reifydb_engine::lift::entry_changed_objects;

@@ -3,7 +3,7 @@
 
 use reifydb_rql_frontend::{
 	ast::{
-		ast::{Ast, AstAlterSequence},
+		ast::{Ast, alter::AstAlterSequence},
 		identifier::{MaybeQualifiedColumnIdentifier, MaybeQualifiedColumnObject},
 	},
 	bump::BumpFragment,

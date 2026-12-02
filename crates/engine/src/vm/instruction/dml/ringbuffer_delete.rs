@@ -20,14 +20,14 @@ use reifydb_core::{
 			policy::{DataOp, PolicyTargetType},
 			ringbuffer::RingBuffer,
 		},
-		resolved::{ResolvedNamespace, ResolvedObject, ResolvedRingBuffer},
+		resolved::{ResolvedNamespace, buffer::ResolvedRingBuffer, object::ResolvedObject},
 	},
 	internal_err,
 	ring::Ring,
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::{nodes::DeleteRingBufferNode, query::QueryPlan};
+use reifydb_rql::{nodes::mutate::DeleteRingBufferNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

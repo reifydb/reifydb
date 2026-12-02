@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog::store::series::shape::deserialize_encoding_config;
-use reifydb_core::value::batch::{batch, concat_columns};
+use reifydb_core::value::batch::{batch, combine::concat_columns};
 use reifydb_extension::block_encoding::{error::BlockEncodingError, registry::BlockEncodings};
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks, Schema},

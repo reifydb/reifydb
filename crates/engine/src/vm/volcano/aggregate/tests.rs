@@ -4,13 +4,17 @@
 use std::sync::Arc;
 
 use reifydb_core::{
-	expression::{CallExpression, ColumnExpression, ConstantExpression, Expression, IdentExpression},
+	expression::{
+		Expression,
+		constant::ConstantExpression,
+		reference::{CallExpression, ColumnExpression, IdentExpression},
+	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
 use reifydb_routine_abi::{LiteralArgument, LiteralKind};
 use reifydb_value::fragment::{Fragment, StatementColumn, StatementLine};
 
-use super::literal_arguments;
+use super::parse::literal_arguments;
 
 fn call(args: Vec<Expression>) -> CallExpression {
 	CallExpression {

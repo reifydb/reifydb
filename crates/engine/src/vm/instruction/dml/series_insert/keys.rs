@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{collections::HashMap, sync::Arc};
+
+use reifydb_catalog::catalog::Catalog;
+use reifydb_core::{
+	error::CoreError,
+	interface::{
+		catalog::{
+			config::{ConfigKey, GetConfig},
+			series::{Series, SeriesKey, SeriesPartitionMetadata, TimestampPrecision},
+			storage::StorageId,
+		},
+		resolved::{ResolvedNamespace, buffer::ResolvedSeries, object::ResolvedObject},
+	},
+	internal_error,
+	key::any::TaggedKey,
+	partition::{BatchPartitions, partitions_of_batch},
+};
+use reifydb_evaluate::stack::SymbolTable;
+use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	params::Params,
+	reifydb_assertions,
+	value::{
+		column_view::ColumnView, identity::IdentityId, partition::Partition, row_number::RowNumber,
+		value_type::ValueType,
+	},
+};
+
+use crate::{
+	error::EngineError,
+	vm::{
+		instruction::dml::{columns::CastColumns, context::SeriesTarget},
+		services::Services,
+		volcano::query::{QueryContext, query_budget},
+	},
+};
+
+pub(crate) fn series_partition_indices(series: &Series) -> Result<Vec<usize>, ValueError> {
+	series.partition_by
+		.iter()
+		.map(|name| {
+			series.columns.iter().position(|c| c.name == *name).ok_or_else(|| {
+				internal_error!("partition column {} missing from series {}", name, series.name)
+			})
+		})
+		.collect()
+}
+
+pub(crate) fn series_key_partitioned(series: &Series) -> bool {
+	series.partition_by.iter().any(|name| name == series.key.column())
+}
+
+pub(crate) fn generate_partition_keys(
+	services: &Services,
+	series: &Series,
+	keys: &mut [Option<u64>],
+) -> Result<(), ValueError> {
+	for key in keys.iter_mut().filter(|key| key.is_none()) {
+		*key = Some(match &series.key {
+			SeriesKey::DateTime {
+				precision,
+				..
+			} => generate_timestamp(services, precision),
+			SeriesKey::Integer {
+				column,
+			} => {
+				return Err(EngineError::SeriesKeyPartitionNeedsKey {
+					series: series.name.clone(),
+					column: column.clone(),
+					fragment: Fragment::internal(column),
+				}
+				.into());
+			}
+		});
+	}
+	Ok(())
+}
+
+pub(crate) fn series_batch_partitions(
+	series: &Series,
+	cast: &CastColumns,
+	key: Option<&ColumnView<'_>>,
+) -> Result<BatchPartitions, ValueError> {
+	let indices = series_partition_indices(series)?;
+	if indices.is_empty() {
+		return Ok(BatchPartitions::default());
+	}
+	let key_column = series.key.column();
+	let views = indices
+		.iter()
+		.map(|&index| match (series.columns[index].name == key_column, key) {
+			(true, Some(key)) => Ok(key.clone()),
+			(true, None) => Err(internal_error!(
+				"series {} is partitioned by its key {} but no key column was given",
+				series.name,
+				key_column
+			)),
+			(false, _) => cast.view(index),
+		})
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	let batch = partitions_of_batch(&views);
+	reifydb_assertions! {
+		for (partition, values) in &batch.distinct {
+			assert_eq!(
+				reifydb_core::partition::partition_of(&series.columns, &series.partition_by, values),
+				*partition,
+				"a batch partition must hash its values like the row-at-a-time partition"
+			);
+		}
+	}
+	Ok(batch)
+}
+
+pub(crate) struct AssignedKeys {
+	pub(crate) keys: Vec<u64>,
+	pub(crate) storage: Vec<TaggedKey>,
+	pub(crate) row_numbers: Vec<RowNumber>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn assign_series_keys(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	series: &Series,
+	partitions: &[Partition],
+	keys: Vec<Option<u64>>,
+	tags: &[Option<u8>],
+	metadata: &mut HashMap<Partition, SeriesPartitionMetadata>,
+	mut generate: impl FnMut(&SeriesPartitionMetadata) -> Result<u64, ValueError>,
+) -> Result<AssignedKeys, ValueError> {
+	let storage_id = StorageId::series(series.id);
+	let partitioned = !partitions.is_empty();
+	let first_number = match partitioned {
+		true => Some(catalog.reserve_series_row_numbers(txn, series.id, keys.len() as u64)?.0),
+		false => None,
+	};
+	let mut assigned = AssignedKeys {
+		keys: Vec::with_capacity(keys.len()),
+		storage: Vec::with_capacity(keys.len()),
+		row_numbers: Vec::with_capacity(keys.len()),
+	};
+	let mut missing: Vec<Partition> = (0..keys.len())
+		.map(|row| partitions.get(row).copied().unwrap_or_default())
+		.filter(|partition| !metadata.contains_key(partition))
+		.collect();
+	missing.sort_unstable();
+	missing.dedup();
+	if !missing.is_empty() {
+		let loaded = catalog.find_series_metadata(txn, series.id, &missing)?;
+		for (partition, found) in missing.into_iter().zip(loaded) {
+			metadata.insert(partition, found.unwrap_or_default());
+		}
+	}
+	for (row, (given, &variant_tag)) in keys.into_iter().zip(tags).enumerate() {
+		let partition = partitions.get(row).copied().unwrap_or_default();
+		let partition_metadata = metadata.entry(partition).or_default();
+		let key_value = match given {
+			Some(key_value) => key_value,
+			None => generate(partition_metadata)?,
+		};
+		partition_metadata.sequence_counter += 1;
+		let sequence = match first_number {
+			Some(first) => first + row as u64,
+			None => partition_metadata.sequence_counter,
+		};
+		update_series_metadata_for_insert(partition_metadata, key_value);
+		let storage_key = SeriesRowAddress {
+			storage: storage_id,
+			partition: partitioned.then_some(partition),
+			variant_tag,
+			key: key_value,
+			sequence,
+		}
+		.tagged();
+		assigned.keys.push(key_value);
+		assigned.storage.push(storage_key);
+		assigned.row_numbers.push(RowNumber::from(sequence));
+	}
+	Ok(assigned)
+}
+
+#[inline]
+pub(crate) fn build_insert_series_query_context(
+	services: &Arc<Services>,
+	target: &SeriesTarget<'_>,
+	params: &Params,
+	symbols: &SymbolTable,
+	identity: IdentityId,
+) -> Arc<QueryContext> {
+	let namespace_ident = Fragment::internal(target.namespace.name());
+	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
+	let series_ident = Fragment::internal(target.series.name.clone());
+	let resolved_series = ResolvedSeries::new(series_ident, resolved_namespace, target.series.clone());
+	Arc::new(QueryContext {
+		services: services.clone(),
+		source: Some(ResolvedObject::Series(resolved_series)),
+		batch_size: services.catalog.get_config_uint2(ConfigKey::QueryRowBatchSize) as u64,
+		params: params.clone(),
+		symbols: symbols.clone(),
+		identity,
+		memory: query_budget(services),
+	})
+}
+
+#[inline]
+pub(crate) fn generate_series_key(
+	services: &Arc<Services>,
+	series: &Series,
+	metadata: &SeriesPartitionMetadata,
+) -> Result<u64, ValueError> {
+	match &series.key {
+		SeriesKey::DateTime {
+			precision,
+			..
+		} => Ok(generate_timestamp(services, precision)),
+		SeriesKey::Integer {
+			..
+		} => {
+			let Some(key_type) = series.key_column_type() else {
+				return Err(internal_error!("series {} has no key column type", series.name));
+			};
+			let max = match key_type {
+				ValueType::Int1 => i8::MAX as u64,
+				ValueType::Int2 => i16::MAX as u64,
+				ValueType::Int4 => i32::MAX as u64,
+				ValueType::Int8 => i64::MAX as u64,
+				ValueType::Uint1 => u8::MAX as u64,
+				ValueType::Uint2 => u16::MAX as u64,
+				ValueType::Uint4 => u32::MAX as u64,
+				_ => u64::MAX,
+			};
+			match metadata.newest_key.checked_add(1) {
+				Some(next) if next <= max => Ok(next),
+				_ => Err(CoreError::SequenceExhausted {
+					value_type: key_type,
+				}
+				.into()),
+			}
+		}
+	}
+}
+
+fn generate_timestamp(services: &Services, precision: &TimestampPrecision) -> u64 {
+	let now = services.runtime_context.clock.now();
+	let scaled = match precision {
+		TimestampPrecision::Second => now.to_secs(),
+		TimestampPrecision::Millisecond => now.to_millis(),
+		TimestampPrecision::Microsecond => now.to_micros(),
+		TimestampPrecision::Nanosecond => now.to_nanos(),
+	};
+	u64::try_from(scaled).expect("clock is never before the Unix epoch")
+}

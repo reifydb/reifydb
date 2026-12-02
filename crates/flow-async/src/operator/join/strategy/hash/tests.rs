@@ -2,16 +2,21 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::UInt64Array;
+use arrow_schema::FieldRef;
+use reifydb_codec::row::{bytes::EncodedBytes, envelope::Envelope};
 use reifydb_core::{interface::catalog::flow::OperatorId, value::column::factory::int4};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{
 	Value,
-	system_columns::{created_at, updated_at, with_system_column},
+	system_columns::{created_at, system_column, updated_at, with_system_column},
 };
 
 use super::*;
 use crate::{
-	operator::host::TxnHostContext,
+	operator::{
+		host::TxnHostContext,
+		join::strategy::hash::decode::{columns_from_block, decode_run},
+	},
 	transaction::{FlowTransaction, deferred::DeferredTransaction, tests::FlowTxn},
 };
 

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::id::SubscriptionId;
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription::store::SubscriptionStore;
 use reifydb_value::value::frame::frame::Frame;

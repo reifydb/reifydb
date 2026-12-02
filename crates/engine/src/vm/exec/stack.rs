@@ -8,7 +8,7 @@ use arrow_schema::FieldRef;
 use reifydb_core::{
 	internal_error,
 	value::{
-		batch::{append, batch, batch_with, is_scalar, single_row},
+		batch::{batch, batch_with, combine::append, scalar::is_scalar, single_row},
 		column::{
 			builder::ColumnBuilder,
 			cast::{cast_column_data, convert::TargetConvert},

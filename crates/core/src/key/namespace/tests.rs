@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::NamespaceKey;
-use crate::interface::catalog::id::NamespaceId;
+use crate::interface::catalog::id::object::NamespaceId;
 
 #[test]
 fn namespace_key_encode_decode() {
@@ -18,7 +18,7 @@ fn namespace_key_encode_decode() {
 }
 
 use super::NamespaceBindingKey;
-use crate::interface::catalog::id::BindingId;
+use crate::interface::catalog::id::connector::BindingId;
 
 #[test]
 fn namespace_binding_key_encode_decode() {
@@ -96,7 +96,7 @@ fn namespace_flow_key_order_preserving() {
 }
 
 use super::NamespaceHandlerKey;
-use crate::interface::catalog::id::HandlerId;
+use crate::interface::catalog::id::routine::HandlerId;
 
 #[test]
 fn namespace_handler_key_encode_decode() {
@@ -139,7 +139,7 @@ fn namespace_handler_key_order_preserving() {
 }
 
 use super::NamespaceProcedureKey;
-use crate::interface::catalog::id::ProcedureId;
+use crate::interface::catalog::id::routine::ProcedureId;
 
 #[test]
 fn namespace_procedure_key_encode_decode() {
@@ -214,7 +214,7 @@ fn test_full_scan_contains_only_the_target_namespace() {
 }
 
 use super::NamespaceRingBufferKey;
-use crate::interface::catalog::id::RingBufferId;
+use crate::interface::catalog::id::buffer::RingBufferId;
 
 #[test]
 fn namespace_ring_buffer_key_encode_decode() {
@@ -241,7 +241,7 @@ fn namespace_ring_buffer_key_order_preserving() {
 }
 
 use super::NamespaceSeriesKey;
-use crate::interface::catalog::id::SeriesId;
+use crate::interface::catalog::id::buffer::SeriesId;
 
 #[test]
 fn namespace_series_key_encode_decode() {
@@ -268,7 +268,7 @@ fn namespace_series_key_order_preserving() {
 }
 
 use super::NamespaceSinkKey;
-use crate::interface::catalog::id::SinkId;
+use crate::interface::catalog::id::connector::SinkId;
 
 #[test]
 fn namespace_sink_key_encode_decode() {
@@ -307,7 +307,7 @@ fn namespace_sink_key_order_preserving() {
 }
 
 use super::NamespaceWindowedViewGroupKey;
-use crate::interface::catalog::id::WindowedViewGroupId;
+use crate::interface::catalog::id::object::WindowedViewGroupId;
 
 #[test]
 fn namespace_windowed_view_group_key_encode_decode() {
@@ -346,7 +346,7 @@ fn namespace_windowed_view_group_key_order_preserving() {
 }
 
 use super::NamespaceSourceKey;
-use crate::interface::catalog::id::SourceId;
+use crate::interface::catalog::id::connector::SourceId;
 
 #[test]
 fn namespace_source_key_encode_decode() {
@@ -413,7 +413,7 @@ fn namespace_sum_type_key_order_preserving() {
 }
 
 use super::NamespaceTableKey;
-use crate::interface::catalog::id::TableId;
+use crate::interface::catalog::id::object::TableId;
 
 #[test]
 fn namespace_table_key_encode_decode() {
@@ -458,7 +458,7 @@ fn namespace_table_key_order_preserving() {
 }
 
 use super::NamespaceViewKey;
-use crate::interface::catalog::id::ViewId;
+use crate::interface::catalog::id::object::ViewId;
 
 #[test]
 fn namespace_view_key_encode_decode() {

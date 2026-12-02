@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackRelationshipChangeOperations,
-	id::{NamespaceId, RelationshipId, TableId},
+	id::object::{NamespaceId, RelationshipId, TableId},
 	relationship::Relationship,
 };
 use reifydb_value::error::ValueError;

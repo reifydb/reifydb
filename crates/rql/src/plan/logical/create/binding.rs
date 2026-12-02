@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_frontend::ast::ast::AstCreateBinding;
+use reifydb_rql_frontend::ast::ast::create::AstCreateBinding;
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{Compiler, CreateBindingNode, LogicalPlan};
+use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateBindingNode};
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_binding(

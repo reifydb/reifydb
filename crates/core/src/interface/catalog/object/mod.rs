@@ -7,7 +7,10 @@ use reifydb_value::value::dictionary::DictionaryId;
 use serde::{Deserialize, Serialize};
 
 use crate::interface::catalog::{
-	id::{QueueId, RingBufferId, SeriesId, TableId, ViewId},
+	id::{
+		buffer::{QueueId, RingBufferId, SeriesId},
+		object::{TableId, ViewId},
+	},
 	table::Table,
 	view::View,
 	vtable::{VTable, VTableId},

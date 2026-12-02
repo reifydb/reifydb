@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	fmt::{Display, Formatter},
-	mem,
-	ops::{Deref, DerefMut},
-};
-
-use serde::{Deserialize, Serialize, de, ser};
+use serde::{Deserialize, Serialize};
 
 mod diagnostic;
 pub mod r#macro;
 pub mod render;
 pub mod util;
 
-use std::{array::TryFromSliceError, error, fmt, num, string};
-
-use render::DefaultRenderer;
+mod conversion;
+mod diagnostic_impl;
+mod kind_impl;
 
 use crate::{fragment::Fragment, value::value_type::ValueType};
 
@@ -48,58 +42,6 @@ pub struct DiagnosticColumn {
 	pub r#type: ValueType,
 }
 
-impl Default for Diagnostic {
-	fn default() -> Self {
-		Self {
-			code: String::new(),
-			rql: None,
-			message: String::new(),
-			column: None,
-			fragment: Fragment::None,
-			label: None,
-			help: None,
-			notes: Vec::new(),
-			cause: None,
-			operator_chain: None,
-		}
-	}
-}
-
-impl Display for Diagnostic {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		f.write_fmt(format_args!("{}", self.code))
-	}
-}
-
-impl Diagnostic {
-	pub fn with_rql(&mut self, rql: String) {
-		self.rql = Some(rql.clone());
-
-		if let Some(ref mut cause) = self.cause {
-			let mut updated_cause = mem::take(cause.as_mut());
-			updated_cause.with_rql(rql);
-			**cause = updated_cause;
-		}
-	}
-
-	pub fn with_fragment(&mut self, new_fragment: Fragment) {
-		self.fragment = new_fragment;
-
-		if let Some(ref mut cause) = self.cause {
-			cause.with_fragment(self.fragment.clone());
-		}
-	}
-
-	pub fn fragment(&self) -> Option<Fragment> {
-		match &self.fragment {
-			Fragment::Statement {
-				..
-			} => Some(self.fragment.clone()),
-			_ => None,
-		}
-	}
-}
-
 pub trait IntoDiagnostic {
 	fn into_diagnostic(self) -> Diagnostic;
 }
@@ -107,14 +49,6 @@ pub trait IntoDiagnostic {
 #[derive(Debug, Clone, PartialEq)]
 pub enum UnaryOp {
 	Not,
-}
-
-impl Display for UnaryOp {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		match self {
-			UnaryOp::Not => f.write_str("NOT"),
-		}
-	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -133,48 +67,12 @@ pub enum BinaryOp {
 	Between,
 }
 
-impl BinaryOp {
-	pub fn symbol(&self) -> &'static str {
-		match self {
-			BinaryOp::Add => "+",
-			BinaryOp::Sub => "-",
-			BinaryOp::Mul => "*",
-			BinaryOp::Div => "/",
-			BinaryOp::Rem => "%",
-			BinaryOp::Equal => "==",
-			BinaryOp::NotEqual => "!=",
-			BinaryOp::LessThan => "<",
-			BinaryOp::LessThanEqual => "<=",
-			BinaryOp::GreaterThan => ">",
-			BinaryOp::GreaterThanEqual => ">=",
-			BinaryOp::Between => "BETWEEN",
-		}
-	}
-}
-
-impl Display for BinaryOp {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		f.write_str(self.symbol())
-	}
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum LogicalOp {
 	Not,
 	And,
 	Or,
 	Xor,
-}
-
-impl Display for LogicalOp {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		match self {
-			LogicalOp::Not => f.write_str("NOT"),
-			LogicalOp::And => f.write_str("AND"),
-			LogicalOp::Or => f.write_str("OR"),
-			LogicalOp::Xor => f.write_str("XOR"),
-		}
-	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -185,30 +83,10 @@ pub enum OperandCategory {
 	Uuid,
 }
 
-impl Display for OperandCategory {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		match self {
-			OperandCategory::Number => f.write_str("number"),
-			OperandCategory::Text => f.write_str("text"),
-			OperandCategory::Temporal => f.write_str("temporal value"),
-			OperandCategory::Uuid => f.write_str("UUID"),
-		}
-	}
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ColumnReadReason {
 	WrongType,
 	DoesNotFit,
-}
-
-impl Display for ColumnReadReason {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		match self {
-			ColumnReadReason::WrongType => f.write_str("wrong type"),
-			ColumnReadReason::DoesNotFit => f.write_str("does not fit"),
-		}
-	}
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -595,146 +473,5 @@ pub struct NumberOutOfRangeDescriptor {
 	pub column_type: Option<ValueType>,
 }
 
-impl NumberOutOfRangeDescriptor {
-	pub fn location_string(&self) -> String {
-		match (self.namespace.as_deref(), self.table.as_deref(), self.column.as_deref()) {
-			(Some(s), Some(t), Some(c)) => format!("{}::{}.{}", s, t, c),
-			(Some(s), Some(t), None) => format!("{}::{}", s, t),
-			(None, Some(t), Some(c)) => format!("{}.{}", t, c),
-			(Some(s), None, Some(c)) => format!("{}::{}", s, c),
-			(Some(s), None, None) => s.to_string(),
-			(None, Some(t), None) => t.to_string(),
-			(None, None, Some(c)) => c.to_string(),
-			(None, None, None) => "unknown location".to_string(),
-		}
-	}
-}
-
 #[derive(Debug, PartialEq)]
 pub struct ValueError(pub Box<Diagnostic>);
-
-impl Deref for ValueError {
-	type Target = Diagnostic;
-
-	fn deref(&self) -> &Self::Target {
-		&self.0
-	}
-}
-
-impl DerefMut for ValueError {
-	fn deref_mut(&mut self) -> &mut Self::Target {
-		&mut self.0
-	}
-}
-
-impl Display for ValueError {
-	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-		let out = DefaultRenderer::render_string(&self.0);
-		f.write_str(out.as_str())
-	}
-}
-
-impl ValueError {
-	pub fn diagnostic(self) -> Diagnostic {
-		*self.0
-	}
-}
-
-impl error::Error for ValueError {}
-
-impl de::Error for ValueError {
-	fn custom<T: Display>(msg: T) -> Self {
-		TypeError::SerdeDeserialize {
-			message: msg.to_string(),
-		}
-		.into()
-	}
-}
-
-impl ser::Error for ValueError {
-	fn custom<T: Display>(msg: T) -> Self {
-		TypeError::SerdeSerialize {
-			message: msg.to_string(),
-		}
-		.into()
-	}
-}
-
-impl From<num::TryFromIntError> for ValueError {
-	fn from(err: num::TryFromIntError) -> Self {
-		TypeError::IntegerConversion {
-			message: err.to_string(),
-		}
-		.into()
-	}
-}
-
-impl From<TryFromSliceError> for ValueError {
-	fn from(err: TryFromSliceError) -> Self {
-		TypeError::ArrayConversion {
-			message: err.to_string(),
-		}
-		.into()
-	}
-}
-
-impl From<string::FromUtf8Error> for ValueError {
-	fn from(err: string::FromUtf8Error) -> Self {
-		TypeError::Utf8Conversion {
-			message: err.to_string(),
-		}
-		.into()
-	}
-}
-
-impl From<TypeError> for ValueError {
-	fn from(err: TypeError) -> Self {
-		ValueError(Box::new(err.into_diagnostic()))
-	}
-}
-
-impl From<Box<TypeError>> for ValueError {
-	fn from(err: Box<TypeError>) -> Self {
-		ValueError(Box::new(err.into_diagnostic()))
-	}
-}
-
-impl From<num::TryFromIntError> for TypeError {
-	fn from(err: num::TryFromIntError) -> Self {
-		TypeError::IntegerConversion {
-			message: err.to_string(),
-		}
-	}
-}
-
-impl From<TryFromSliceError> for TypeError {
-	fn from(err: TryFromSliceError) -> Self {
-		TypeError::ArrayConversion {
-			message: err.to_string(),
-		}
-	}
-}
-
-impl From<string::FromUtf8Error> for TypeError {
-	fn from(err: string::FromUtf8Error) -> Self {
-		TypeError::Utf8Conversion {
-			message: err.to_string(),
-		}
-	}
-}
-
-impl de::Error for TypeError {
-	fn custom<T: Display>(msg: T) -> Self {
-		TypeError::SerdeDeserialize {
-			message: msg.to_string(),
-		}
-	}
-}
-
-impl ser::Error for TypeError {
-	fn custom<T: Display>(msg: T) -> Self {
-		TypeError::SerdeSerialize {
-			message: msg.to_string(),
-		}
-	}
-}

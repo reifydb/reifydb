@@ -9,7 +9,7 @@ use reifydb_runtime::io::fs::{Filesystem, Len, Open, ReadDir};
 use crate::{
 	error::StoreLogError,
 	index::{offset_of, read},
-	partition::{bases_in, index_name, log_name, rebuildable},
+	partition::{bases_in, files::rebuildable, index_name, log_name},
 	segment::{Stop, Torn, scan_upto},
 };
 

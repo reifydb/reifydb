@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use reifydb_runtime::context::clock::Instant;
 use reifydb_value::value::{digest::Digest, duration::Duration, value_type::ValueType};
 
-use crate::{common::CommitVersion, interface::catalog::id::ViewId};
+use crate::{common::CommitVersion, interface::catalog::id::object::ViewId};
 
 pub const MARKER_T0_CAP: usize = 64;
 pub const LATENCY_DIGEST_ACCURACY_PPM: u32 = 10_000;

@@ -3,46 +3,43 @@
 
 use std::{collections::HashMap, sync::Arc};
 
+use reifydb_codec::frame::decode::decode_frames;
 pub use reifydb_codec::wire::RawChangePayload;
-use reifydb_codec::{frame::decode::decode_frames, value::encode_value};
-use reifydb_value::{
-	error::{Diagnostic, ValueError},
-	params::Params,
-	value::{Value, frame::frame::Frame},
-};
-use serde_json::{Value as JsonValue, from_str as serde_json_from_str};
+use reifydb_value::{error::ValueError, params::Params, value::frame::frame::Frame};
 use tokio::{
 	spawn,
 	sync::{Mutex, mpsc},
-	task::JoinHandle,
-	time::{sleep, timeout},
 };
 use tonic::{
-	Code, Request, Status,
+	Request,
 	codec::Streaming,
 	metadata::{Ascii, MetadataMap, MetadataValue},
 	transport::Channel,
 };
 
 use super::generated::{
-	AdminRequest as ProtoAdminRequest, AuthenticateRequest as ProtoAuthenticateRequest, ChangeEvent,
-	CommandRequest as ProtoCommandRequest, HydrationOptions as ProtoHydrationOptions,
-	LogoutRequest as ProtoLogoutRequest, NamedParams, OperationRequest as ProtoOperationRequest, OrdinalParams,
-	Params as ProtoParams, QueryRequest as ProtoQueryRequest, QueueClaimRequest as ProtoQueueClaimRequest,
-	SubscribeItem as ProtoSubscribeItem, SubscribeOptions as ProtoSubscribeOptions,
-	SubscribeRequest as ProtoSubscribeRequest, SubscriptionEvent, TypedValue,
-	UnsubscribeRequest as ProtoUnsubscribeRequest, params::Params as ProtoParamsOneof,
+	AdminRequest as ProtoAdminRequest, AuthenticateRequest as ProtoAuthenticateRequest,
+	CommandRequest as ProtoCommandRequest, LogoutRequest as ProtoLogoutRequest,
+	OperationRequest as ProtoOperationRequest, QueryRequest as ProtoQueryRequest,
+	QueueClaimRequest as ProtoQueueClaimRequest, SubscribeItem as ProtoSubscribeItem,
+	SubscribeRequest as ProtoSubscribeRequest, SubscriptionEvent, UnsubscribeRequest as ProtoUnsubscribeRequest,
 	reify_db_client::ReifyDbClient, subscription_event,
 };
 use crate::{
-	AdminResult, ChangePayload, CommandResult, FrameChange, LoginResult, QueryResult, QueueClaimRequest,
-	ReconnectOptions, ResponseMeta, WireFormat,
+	AdminResult, CommandResult, FrameChange, LoginResult, QueryResult, QueueClaimRequest, ReconnectOptions,
+	ResponseMeta, WireFormat,
 	changes::frames_to_changes,
-	client::{ReifyClient, Subscription as ClientSubscription},
 	error::ClientError,
-	reconnect::{backoff_millis, fire, millis_to_std},
-	subscription::{SubscribeItem, SubscriptionConfig},
+	grpc::client::{
+		proto::{decode_rbcf, params_to_proto, status_to_error, subscription_options_to_proto},
+		stream::{StreamReader, StreamTask},
+	},
+	subscription::SubscribeItem,
 };
+
+mod client_trait;
+mod proto;
+mod stream;
 
 type RouteSender = mpsc::UnboundedSender<Result<RawChangePayload, ValueError>>;
 
@@ -414,7 +411,7 @@ fn attach_token<T>(request: &mut Request<T>, token: &Option<String>) {
 	}
 }
 
-async fn consume_subscribed(
+pub(crate) async fn consume_subscribed(
 	stream: &mut Streaming<SubscriptionEvent>,
 	expected: usize,
 ) -> Result<Vec<String>, ValueError> {
@@ -437,131 +434,6 @@ async fn consume_subscribed(
 	}
 	acked.sort_by_key(|item| item.index);
 	Ok(acked.into_iter().map(|item| item.subscription_id).collect())
-}
-
-struct StreamTask(JoinHandle<()>);
-
-impl Drop for StreamTask {
-	fn drop(&mut self) {
-		self.0.abort();
-	}
-}
-
-struct StreamReader {
-	items: Vec<ProtoSubscribeItem>,
-	server_ids: Vec<String>,
-	routes: Routes,
-	client: ReifyDbClient<Channel>,
-	token: Option<String>,
-	reconnect: ReconnectOptions,
-}
-
-impl StreamReader {
-	async fn run(mut self, mut stream: Streaming<SubscriptionEvent>) {
-		loop {
-			let ended = loop {
-				match stream.message().await {
-					Ok(Some(message)) => match message.event {
-						Some(subscription_event::Event::Change(change)) => {
-							route_change_event(change, &mut *self.routes.lock().await)
-						}
-						Some(subscription_event::Event::SubscriptionClosed(closed)) => {
-							self.routes.lock().await.remove(&closed.subscription_id);
-						}
-						Some(subscription_event::Event::Subscribed(_)) | None => {}
-					},
-					Ok(None) => break None,
-					Err(status) => break Some(status_to_error(status)),
-				}
-			};
-			if self.live().await.is_empty() {
-				return;
-			}
-			fire(&self.reconnect.on_disconnect);
-			match self.reopen().await {
-				Some(reopened) => {
-					stream = reopened;
-					fire(&self.reconnect.on_reconnect);
-				}
-				None => {
-					let error = if self.reconnect.max_reconnect_attempts > 0 {
-						Some(ValueError::from(ClientError::ConnectionLost))
-					} else {
-						ended
-					};
-					self.end(error).await;
-					return;
-				}
-			}
-		}
-	}
-
-	async fn live(&self) -> Vec<usize> {
-		let routes = self.routes.lock().await;
-		(0..self.server_ids.len())
-			.filter(|k| routes.get(&self.server_ids[*k]).is_some_and(|route| !route.sender.is_closed()))
-			.collect()
-	}
-
-	async fn reopen(&mut self) -> Option<Streaming<SubscriptionEvent>> {
-		let mut attempt = 0u32;
-		while attempt < self.reconnect.max_reconnect_attempts {
-			attempt += 1;
-			sleep(millis_to_std(backoff_millis(self.reconnect.reconnect_delay_ms, attempt))).await;
-			let live = self.live().await;
-			if live.is_empty() {
-				return None;
-			}
-			let opened = timeout(millis_to_std(self.reconnect.connect_timeout_ms), self.open(&live)).await;
-			if let Ok(Some((stream, server_ids))) = opened {
-				let mut routes = self.routes.lock().await;
-				for (k, server_id) in live.into_iter().zip(server_ids) {
-					if let Some(route) = routes.remove(&self.server_ids[k]) {
-						routes.insert(server_id.clone(), route);
-					}
-					self.server_ids[k] = server_id;
-				}
-				return Some(stream);
-			}
-		}
-		None
-	}
-
-	async fn open(&self, live: &[usize]) -> Option<(Streaming<SubscriptionEvent>, Vec<String>)> {
-		let mut client = self.client.clone();
-		let mut req = Request::new(ProtoSubscribeRequest {
-			subscriptions: live.iter().map(|k| self.items[*k].clone()).collect(),
-		});
-		attach_token(&mut req, &self.token);
-		let mut stream = client.subscribe(req).await.ok()?.into_inner();
-		let server_ids = consume_subscribed(&mut stream, live.len()).await.ok()?;
-		Some((stream, server_ids))
-	}
-
-	async fn end(&self, error: Option<ValueError>) {
-		let mut routes = self.routes.lock().await;
-		for server_id in &self.server_ids {
-			if let Some(route) = routes.remove(server_id)
-				&& let Some(error) = &error
-			{
-				let _ = route.sender.send(Err(ValueError(error.0.clone())));
-			}
-		}
-	}
-}
-
-fn route_change_event(change: ChangeEvent, routes: &mut HashMap<String, Route>) {
-	for entry in change.entries {
-		let payload = if entry.rbcf.is_empty() {
-			RawChangePayload::Empty
-		} else {
-			RawChangePayload::Rbcf(entry.rbcf)
-		};
-		let delivered = routes.get(&entry.subscription_id).map(|route| route.sender.send(Ok(payload)).is_ok());
-		if delivered == Some(false) {
-			routes.remove(&entry.subscription_id);
-		}
-	}
 }
 
 pub struct GrpcSubscription {
@@ -588,165 +460,8 @@ impl GrpcSubscription {
 	}
 }
 
-fn decode_rbcf(bytes: &[u8]) -> Result<Vec<Frame>, ValueError> {
-	decode_frames(bytes).map_err(|e| ClientError::Decode(format!("failed to decode RBCF payload: {}", e)).into())
-}
-
-fn params_to_proto(params: Params) -> Result<Option<ProtoParams>, ValueError> {
-	Ok(match params {
-		Params::None => None,
-		Params::Ordinal(values) => Some(ProtoParams {
-			params: Some(ProtoParamsOneof::Ordinal(OrdinalParams {
-				values: Arc::unwrap_or_clone(values)
-					.into_iter()
-					.map(value_to_typed_value)
-					.collect::<Result<_, ValueError>>()?,
-			})),
-		}),
-		Params::Named(map) => Some(ProtoParams {
-			params: Some(ProtoParamsOneof::Named(NamedParams {
-				values: Arc::unwrap_or_clone(map)
-					.into_iter()
-					.map(|(k, v)| Ok((k, value_to_typed_value(v)?)))
-					.collect::<Result<_, ValueError>>()?,
-			})),
-		}),
-	})
-}
-
-fn subscription_options_to_proto(config: &SubscriptionConfig) -> Result<ProtoSubscribeOptions, ValueError> {
-	Ok(ProtoSubscribeOptions {
-		hydration: Some(ProtoHydrationOptions {
-			enabled: Some(config.hydration.enabled),
-			max_rows: config.hydration.max_rows,
-		}),
-		throttle: config
-			.throttle
-			.map(|throttle| value_to_typed_value(Value::Duration(throttle.duration())))
-			.transpose()?,
-		linger: config
-			.linger
-			.map(|linger| value_to_typed_value(Value::Duration(linger.duration())))
-			.transpose()?,
-	})
-}
-
-fn value_to_typed_value(value: Value) -> Result<TypedValue, ValueError> {
-	Ok(TypedValue {
-		encoded: encode_value(&value)
-			.map_err(|e| ClientError::Encode(format!("failed to encode value: {}", e)))?,
-	})
-}
-
 pub struct GrpcSubscriptionAdapter {
 	inner: GrpcSubscription,
-}
-
-#[async_trait::async_trait]
-impl ClientSubscription for GrpcSubscriptionAdapter {
-	fn subscription_id(&self) -> &str {
-		self.inner.subscription_id()
-	}
-
-	async fn recv(&mut self) -> Option<ChangePayload> {
-		let change = self.inner.recv().await?;
-		Some(ChangePayload {
-			subscription_id: self.inner.subscription_id().to_string(),
-			content_type: "application/vnd.reifydb.grpc".to_string(),
-			body: JsonValue::Null,
-			changes: change.changes,
-			decode_error: change.decode_error,
-		})
-	}
-}
-
-fn status_to_error(status: Status) -> ValueError {
-	if let Ok(diag) = serde_json_from_str::<Diagnostic>(status.message()) {
-		return ValueError(Box::new(diag));
-	}
-	if matches!(status.code(), Code::Unavailable | Code::Cancelled | Code::Unknown) {
-		return ClientError::ConnectionLost.into();
-	}
-	ClientError::Transport(format!("gRPC {:?}: {}", status.code(), status.message())).into()
-}
-
-#[async_trait::async_trait]
-impl ReifyClient for GrpcClient {
-	fn wire_format(&self) -> WireFormat {
-		self.format
-	}
-
-	fn is_authenticated(&self) -> bool {
-		self.token.is_some()
-	}
-
-	async fn authenticate(&mut self, token: &str) -> Result<(), ValueError> {
-		GrpcClient::authenticate(self, token);
-		Ok(())
-	}
-
-	async fn login_with_password(&mut self, identifier: &str, password: &str) -> Result<LoginResult, ValueError> {
-		GrpcClient::login_with_password(self, identifier, password).await
-	}
-
-	async fn login_with_token(&mut self, token: &str) -> Result<LoginResult, ValueError> {
-		GrpcClient::login_with_token(self, token).await
-	}
-
-	async fn logout(&mut self) -> Result<(), ValueError> {
-		GrpcClient::logout(self).await
-	}
-
-	async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		GrpcClient::admin(self, rql, params).await
-	}
-
-	async fn admin_with_meta(&self, rql: &str, params: Option<Params>) -> Result<AdminResult, ValueError> {
-		GrpcClient::admin_with_meta(self, rql, params).await
-	}
-
-	async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		GrpcClient::command(self, rql, params).await
-	}
-
-	async fn command_with_meta(&self, rql: &str, params: Option<Params>) -> Result<CommandResult, ValueError> {
-		GrpcClient::command_with_meta(self, rql, params).await
-	}
-
-	async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		GrpcClient::query(self, rql, params).await
-	}
-
-	async fn query_with_meta(&self, rql: &str, params: Option<Params>) -> Result<QueryResult, ValueError> {
-		GrpcClient::query_with_meta(self, rql, params).await
-	}
-
-	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		GrpcClient::call(self, name, params).await
-	}
-
-	async fn call_with_meta(&self, name: &str, params: Option<Params>) -> Result<CommandResult, ValueError> {
-		GrpcClient::call_with_meta(self, name, params).await
-	}
-
-	async fn subscribe<'a>(
-		&self,
-		items: &[SubscribeItem<'a>],
-	) -> Result<Vec<Box<dyn ClientSubscription>>, ValueError> {
-		Ok(GrpcClient::subscribe(self, items)
-			.await?
-			.into_iter()
-			.map(|inner| {
-				Box::new(GrpcSubscriptionAdapter {
-					inner,
-				}) as Box<dyn ClientSubscription>
-			})
-			.collect())
-	}
-
-	async fn unsubscribe(&self, subscription_ids: &[&str]) -> Result<(), ValueError> {
-		GrpcClient::unsubscribe(self, subscription_ids).await
-	}
 }
 
 #[cfg(test)]

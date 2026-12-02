@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+use reifydb_core::{
+	delta::{Delta, SetPre},
+	interface::store::MultiVersionRow,
+	key::any::TaggedKey,
+};
+use reifydb_runtime::context::transaction::TransactionContext;
+use reifydb_store_commit::VersionedGetResult;
+use reifydb_value::error::ValueError;
+use tracing::{instrument, warn};
+
+use crate::{
+	error::TransactionError,
+	multi::{
+		transaction::write::{MultiWriteTransaction, Phase},
+		types::{DeltaEntry, TransactionValue},
+	},
+};
+
+impl MultiWriteTransaction {
+	#[instrument(name = "transaction::command::get_committed", level = "trace", skip(self, ctx, keys), fields(
+		txn_id = %self.id,
+		keys = keys.len()
+	))]
+	pub fn get_committed(
+		&mut self,
+		ctx: &TransactionContext,
+		keys: &[TaggedKey],
+	) -> Result<Vec<Option<TransactionValue>>, ValueError> {
+		if self.phase == Phase::Discarded {
+			return Err(TransactionError::RolledBack.into());
+		}
+		#[cfg(feature = "testing")]
+		{
+			self.op_counts.get_committed_call(keys.iter().map(TaggedKey::kind));
+		}
+		let version = self.version();
+		let encoded: Vec<EncodedKey> = keys.iter().map(TaggedKey::encode).collect();
+		for key in keys {
+			self.conflicts.mark_read(key);
+		}
+		let found = self.engine.store.get_versioned(ctx, &encoded, version)?;
+		Ok(keys.iter()
+			.zip(&encoded)
+			.map(|(key, encoded)| match found.get(encoded) {
+				Some(VersionedGetResult::Value {
+					value,
+					version,
+				}) => Some(MultiVersionRow {
+					key: key.clone(),
+					bytes: EncodedBytes(value.clone()),
+					version: *version,
+				}
+				.into()),
+				_ => None,
+			})
+			.collect())
+	}
+
+	#[instrument(name = "transaction::command::get", level = "trace", skip(self, ctx, keys), fields(
+		txn_id = %self.id,
+		keys = keys.len()
+	))]
+	pub fn get(
+		&mut self,
+		ctx: &TransactionContext,
+		keys: &[TaggedKey],
+	) -> Result<Vec<Option<TransactionValue>>, ValueError> {
+		if self.phase == Phase::Discarded {
+			return Err(TransactionError::RolledBack.into());
+		}
+		if keys.is_empty() {
+			return Ok(Vec::new());
+		}
+		#[cfg(feature = "testing")]
+		{
+			self.op_counts.get_call(keys.iter().map(TaggedKey::kind));
+		}
+		self.read_many(ctx, keys)
+	}
+
+	#[instrument(name = "transaction::command::contains", level = "trace", skip(self, ctx, keys), fields(
+		txn_id = %self.id,
+		keys = keys.len()
+	))]
+	pub fn contains(&mut self, ctx: &TransactionContext, keys: &[TaggedKey]) -> Result<Vec<bool>, ValueError> {
+		if self.phase == Phase::Discarded {
+			return Err(TransactionError::RolledBack.into());
+		}
+		if keys.is_empty() {
+			return Ok(Vec::new());
+		}
+		#[cfg(feature = "testing")]
+		{
+			self.op_counts.contains_call(keys.iter().map(TaggedKey::kind));
+		}
+		Ok(self.read_many(ctx, keys)?.iter().map(Option::is_some).collect())
+	}
+
+	fn read_many(
+		&mut self,
+		ctx: &TransactionContext,
+		keys: &[TaggedKey],
+	) -> Result<Vec<Option<TransactionValue>>, ValueError> {
+		let version = self.version();
+		let mut found: Vec<Option<TransactionValue>> = Vec::with_capacity(keys.len());
+		let mut unread: Vec<usize> = Vec::new();
+		for (slot, key) in keys.iter().enumerate() {
+			match self.pending_writes.get(key) {
+				Some(pending) => found.push(pending.bytes().map(|bytes| {
+					DeltaEntry {
+						delta: Delta::Set {
+							key: pending.key().clone(),
+							bytes: bytes.clone(),
+							pre: SetPre::Unknown,
+						},
+						version: pending.version,
+					}
+					.into()
+				})),
+				None => {
+					self.conflicts.mark_read(key);
+					unread.push(slot);
+					found.push(None);
+				}
+			}
+		}
+		if unread.is_empty() {
+			return Ok(found);
+		}
+		let snapshot: Vec<TaggedKey> = unread.iter().map(|&slot| keys[slot].clone()).collect();
+		for (slot, committed) in unread.into_iter().zip(self.engine.get(ctx, &snapshot, version)?) {
+			found[slot] = committed.map(Into::into);
+		}
+		Ok(found)
+	}
+}

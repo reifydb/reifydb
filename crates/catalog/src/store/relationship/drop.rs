@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{interface::catalog::id::RelationshipId, key::catalog::RelationshipKey};
+use reifydb_core::{interface::catalog::id::object::RelationshipId, key::catalog::object::RelationshipKey};
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 

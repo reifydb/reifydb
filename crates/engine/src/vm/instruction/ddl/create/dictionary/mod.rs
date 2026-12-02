@@ -4,7 +4,7 @@
 use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::dictionary::DictionaryToCreate;
 use reifydb_core::{interface::catalog::change::CatalogTrackDictionaryChangeOperations, value::batch::single_row};
-use reifydb_rql::nodes::CreateDictionaryNode;
+use reifydb_rql::nodes::create::CreateDictionaryNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

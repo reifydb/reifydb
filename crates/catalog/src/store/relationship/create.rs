@@ -3,10 +3,13 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{ColumnId, NamespaceId, TableId},
+		id::{
+			column::ColumnId,
+			object::{NamespaceId, TableId},
+		},
 		relationship::{Relationship, RelationshipCardinality, RelationshipJunction},
 	},
-	key::catalog::RelationshipKey,
+	key::catalog::object::RelationshipKey,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};

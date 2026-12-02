@@ -15,7 +15,10 @@ use reifydb_core::{
 		catalog::{
 			column::{Column, ColumnIndex},
 			flow::{FlowEdge, FlowId, OperatorId},
-			id::{ColumnId, NamespaceId, TableId, ViewId},
+			id::{
+				column::ColumnId,
+				object::{NamespaceId, TableId, ViewId},
+			},
 			object::ObjectId,
 			table::Table,
 			view::{TableView, View, ViewKind},

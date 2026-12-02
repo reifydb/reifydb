@@ -7,7 +7,7 @@ use reifydb_core::{
 };
 use reifydb_rql_frontend::{
 	ast::{
-		ast::{Ast, AstJoin},
+		ast::{Ast, query::AstJoin},
 		parse_str,
 	},
 	bump::Bump,

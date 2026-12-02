@@ -4,7 +4,7 @@
 use std::fmt::Debug;
 
 use crate::key::{
-	operator::state::{GroupId, KeyspaceId},
+	operator::state::{KeyspaceId, group::GroupId},
 	typed::layout::KeyLayout,
 };
 

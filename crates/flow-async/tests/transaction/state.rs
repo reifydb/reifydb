@@ -12,7 +12,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::OperatorId,
-			id::{QueueId, TableId},
+			id::{buffer::QueueId, object::TableId},
 			storage::StorageId,
 		},
 		store::{MultiVersionRow, WalkStep},
@@ -20,8 +20,11 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		operator::state::{
-			GroupId, GroupStateKey, GroupStateRange, KeyspaceMask, OperatorStateKey, unmanaged_key,
-			unmanaged_key_in,
+			GroupStateKey, OperatorStateKey,
+			group::GroupId,
+			group_key::GroupStateRange,
+			mask::KeyspaceMask,
+			range::{unmanaged_key, unmanaged_key_in},
 		},
 		queue::QueueDeduplicationKey,
 		row::RowKey,

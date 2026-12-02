@@ -8,8 +8,8 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::store::EntryKind,
 	key::{
-		row::{StoragePartitionedRowKey, StorageRowKey},
-		series::{StoragePartitionedSeriesKey, StorageSeriesKey},
+		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
+		series::{StorageSeriesKey, partitioned::StoragePartitionedSeriesKey},
 	},
 };
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};

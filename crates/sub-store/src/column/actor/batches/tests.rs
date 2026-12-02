@@ -6,7 +6,7 @@ use arrow_schema::{DataType, Field, Schema};
 use reifydb_catalog::store::series::shape::serialize_encoding_config;
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
-	id::{ColumnId, NamespaceId, SeriesId},
+	id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 	series::{Series, SeriesEncoding, SeriesKey},
 };
 use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;

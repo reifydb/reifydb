@@ -6,7 +6,7 @@ use std::{cell::Cell, ptr};
 use reifydb_core::{
 	common::OperatorClass,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	key::operator::state::unmanaged_key,
+	key::operator::state::range::unmanaged_key,
 	operator_with::ApplyWith,
 };
 use reifydb_flow_async::operator::{HostOperator, host::TxnHostContext};

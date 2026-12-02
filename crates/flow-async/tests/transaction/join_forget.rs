@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::join::{JoinRowForgetState as JoinRowForget, join_forget_due_key},
-		state::{GroupId, KeyspaceId, OperatorStateKey},
+		state::{KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 	metrics::scan::StoredRowsRead,
 };

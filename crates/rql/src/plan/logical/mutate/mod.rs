@@ -4,6 +4,7 @@
 pub mod delete;
 pub mod dispatch;
 pub mod insert;
+pub(crate) mod node;
 pub mod update;
 
 use reifydb_core::expression::Expression;

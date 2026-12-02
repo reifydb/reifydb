@@ -3,9 +3,13 @@
 
 use reifydb_core::{
 	expression::{
-		AndExpression, ColumnExpression, EqExpression, Expression, GreaterThanEqExpression,
-		GreaterThanExpression, LessThanEqExpression, LessThanExpression, NotEqExpression, OrExpression,
-		PrefixExpression, PrefixOperator,
+		Expression,
+		binary::{
+			AndExpression, EqExpression, GreaterThanEqExpression, GreaterThanExpression,
+			LessThanEqExpression, LessThanExpression, NotEqExpression, OrExpression,
+		},
+		compound::{PrefixExpression, PrefixOperator},
+		reference::ColumnExpression,
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 	value::{

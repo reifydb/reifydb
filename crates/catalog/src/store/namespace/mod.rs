@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::interface::{
-	catalog::{id::NamespaceId, namespace::Namespace},
+	catalog::{id::object::NamespaceId, namespace::Namespace},
 	store::MultiVersionRow,
 };
 use reifydb_value::error::ValueError;

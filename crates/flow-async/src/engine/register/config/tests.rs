@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::{AliasExpression, ConstantExpression, Expression, IdentExpression};
+use reifydb_core::expression::{AliasExpression, Expression, constant::ConstantExpression, reference::IdentExpression};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
 use reifydb_value::{fragment::Fragment, value::Value};

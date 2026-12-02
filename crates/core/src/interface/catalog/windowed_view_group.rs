@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::interface::catalog::{
 	flow::FlowId,
-	id::{NamespaceId, ViewId, WindowedViewGroupId},
+	id::object::{NamespaceId, ViewId, WindowedViewGroupId},
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

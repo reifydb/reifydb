@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::builder::ColumnBuilder;
-use reifydb_value::value::{Value, value_type::ValueType};
+use arrow_array::ArrayRef;
+use arrow_schema::FieldRef;
+use reifydb_core::value::{
+	batch::batch,
+	column::{builder::ColumnBuilder, scatter::scatter_merge},
+};
+use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
 
 use super::*;
+use crate::vm::exec::mask::merge::merge_by_mask;
 
 fn int4_column(name: &str, values: &[i32]) -> (FieldRef, ArrayRef) {
 	let mut builder = ColumnBuilder::with_capacity(ValueType::Int4, values.len());

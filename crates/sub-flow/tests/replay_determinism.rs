@@ -114,18 +114,34 @@ fn change_of(events: &[Event]) -> Change {
 	for event in events {
 		diffs.push(match event {
 			Event::Insert(row) => Diff::insert(
-				batch::from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded))
-					.expect("a row converts"),
+				batch::encoded::from_encoded_bytes(
+					&row.shape,
+					&[row.number],
+					slice::from_ref(&row.encoded),
+				)
+				.expect("a row converts"),
 			),
 			Event::Remove(row) => Diff::remove(
-				batch::from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded))
-					.expect("a row converts"),
+				batch::encoded::from_encoded_bytes(
+					&row.shape,
+					&[row.number],
+					slice::from_ref(&row.encoded),
+				)
+				.expect("a row converts"),
 			),
 			Event::Update(pre, post) => Diff::update(
-				batch::from_encoded_bytes(&pre.shape, &[pre.number], slice::from_ref(&pre.encoded))
-					.expect("a row converts"),
-				batch::from_encoded_bytes(&post.shape, &[post.number], slice::from_ref(&post.encoded))
-					.expect("a row converts"),
+				batch::encoded::from_encoded_bytes(
+					&pre.shape,
+					&[pre.number],
+					slice::from_ref(&pre.encoded),
+				)
+				.expect("a row converts"),
+				batch::encoded::from_encoded_bytes(
+					&post.shape,
+					&[post.number],
+					slice::from_ref(&post.encoded),
+				)
+				.expect("a row converts"),
 			),
 		});
 	}

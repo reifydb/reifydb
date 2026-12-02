@@ -18,7 +18,7 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowEdge, FlowEdgeId, FlowId, OperatorId},
-		id::SubscriptionId,
+		id::subscription::SubscriptionId,
 		view::View,
 	},
 	internal_err,

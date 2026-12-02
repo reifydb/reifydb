@@ -4,7 +4,7 @@
 use datafusion_common::ScalarValue;
 use datafusion_expr::{BinaryExpr, Expr, Operator};
 use reifydb_core::{
-	expression::{Expression, IsVariantExpression, name::display_label},
+	expression::{Expression, compound::IsVariantExpression, name::display_label},
 	value::column::factory,
 };
 use reifydb_value::{

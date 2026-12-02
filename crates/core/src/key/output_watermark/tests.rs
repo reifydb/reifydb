@@ -5,7 +5,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 
 use super::OutputWatermarkKey;
 use crate::{
-	interface::catalog::{id::ViewId, object::ObjectId},
+	interface::catalog::{id::object::ViewId, object::ObjectId},
 	key::KeyTag,
 };
 

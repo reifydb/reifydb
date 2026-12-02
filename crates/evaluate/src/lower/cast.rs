@@ -11,7 +11,7 @@ use arrow_schema::{DataType, FieldRef};
 use datafusion_common::{DataFusionError, internal_err};
 use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature};
 use reifydb_core::{
-	expression::{CastExpression, Expression, name::display_label},
+	expression::{Expression, constant::CastExpression, name::display_label},
 	interface::evaluate::TargetColumn,
 	value::column::cast::{cast_column_data, convert::TargetConvert},
 };

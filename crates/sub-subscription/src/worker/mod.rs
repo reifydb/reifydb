@@ -12,7 +12,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
 	interface::{
-		catalog::{flow::FlowId, id::SubscriptionId, object::ObjectId},
+		catalog::{flow::FlowId, id::subscription::SubscriptionId, object::ObjectId},
 		change::Change,
 	},
 };

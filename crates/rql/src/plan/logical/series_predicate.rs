@@ -2,7 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::expression::{
-	ColumnExpression, ConstantExpression, Expression, ParameterExpression, VariableExpression,
+	Expression,
+	constant::ConstantExpression,
+	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_value::value::number::parse::parse_primitive_uint;
 

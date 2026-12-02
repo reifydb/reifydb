@@ -23,7 +23,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::nodes::InsertDictionaryNode;
+use reifydb_rql::nodes::mutate::InsertDictionaryNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

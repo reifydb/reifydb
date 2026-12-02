@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, QueueId},
+		id::{buffer::QueueId, object::NamespaceId},
 		queue::Queue,
 	},
 	key::{any::TaggedKey, queue::QueueKey},

@@ -3,12 +3,19 @@
 
 use reifydb_core::{
 	expression::{
-		AddExpression, AliasExpression, AndExpression, BetweenExpression, CallExpression, CastExpression,
-		ColumnExpression, ContainsExpression, DivExpression, ElseIfExpression, EqExpression, Expression,
-		ExtendExpression, FieldAccessExpression, GreaterThanEqExpression, GreaterThanExpression, IfExpression,
-		InExpression, LessThanEqExpression, LessThanExpression, ListExpression, MapExpression, MulExpression,
-		NotEqExpression, OrExpression, PrefixExpression, RecordExpression, RemExpression, SubExpression,
-		TupleExpression, XorExpression,
+		AliasExpression, Expression,
+		binary::{
+			AddExpression, AndExpression, BetweenExpression, ContainsExpression, DivExpression,
+			EqExpression, GreaterThanEqExpression, GreaterThanExpression, InExpression,
+			LessThanEqExpression, LessThanExpression, MulExpression, NotEqExpression, OrExpression,
+			RemExpression, SubExpression, XorExpression,
+		},
+		compound::{
+			ElseIfExpression, ExtendExpression, IfExpression, ListExpression, MapExpression,
+			PrefixExpression, RecordExpression, TupleExpression,
+		},
+		constant::CastExpression,
+		reference::{CallExpression, ColumnExpression, FieldAccessExpression},
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };

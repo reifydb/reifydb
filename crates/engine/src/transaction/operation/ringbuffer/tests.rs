@@ -3,10 +3,12 @@
 
 use std::sync::{Arc, Mutex};
 
+use reifydb_codec::row::{bytes::RowBuilder, ringbuffer::EncodedRingBufferRow, shape::RowFamily};
 use reifydb_core::{
 	common::TimeSource,
 	delta::{Delta, RemoveAnnounce, SetPre},
-	interface::catalog::id::{NamespaceId, RingBufferId},
+	interface::catalog::id::{buffer::RingBufferId, object::NamespaceId},
+	row::row_shape_from_columns,
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::interceptor::{

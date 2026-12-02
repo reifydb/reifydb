@@ -12,7 +12,10 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::FlowEdge,
-			id::{SeriesId, TableId, ViewId},
+			id::{
+				buffer::SeriesId,
+				object::{TableId, ViewId},
+			},
 		},
 		change::Diff,
 		flow::OperatorCapability,

@@ -4,12 +4,15 @@
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::catalog::{
-		id::{SeriesId, TableId, ViewId},
+		id::{
+			buffer::SeriesId,
+			object::{TableId, ViewId},
+		},
 		storage::StorageId,
 	},
 	key::{
-		row::{PartitionedRowKey, RowKey},
-		series::{PartitionedSeriesRowKey, SeriesRowKey},
+		row::{RowKey, partitioned::PartitionedRowKey},
+		series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 	},
 };
 use reifydb_value::value::partition::Partition;

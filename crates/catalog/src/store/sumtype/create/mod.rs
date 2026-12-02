@@ -3,10 +3,10 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::NamespaceId,
+		id::object::NamespaceId,
 		sumtype::{SumType, SumTypeKind},
 	},
-	key::{catalog::SumTypeKey, namespace::NamespaceSumTypeKey},
+	key::{catalog::object::SumTypeKey, namespace::NamespaceSumTypeKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};

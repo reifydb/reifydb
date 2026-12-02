@@ -8,17 +8,17 @@ use arrow_schema::FieldRef;
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::{NamespaceId, ViewId},
+			id::object::{NamespaceId, ViewId},
 			object::ObjectId,
 			view::ViewKind,
 		},
-		resolved::ResolvedView,
+		resolved::view::ResolvedView,
 		store::MultiVersionRow,
 	},
 	internal_err,
 	key::{
 		any::TaggedKey,
-		row::{StoragePartitionedRowKey, StorageRowKey},
+		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
 	value::{
 		batch::batch,

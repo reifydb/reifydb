@@ -10,7 +10,7 @@ use std::{
 };
 
 use dashmap::{DashMap, DashSet};
-use reifydb_core::interface::{catalog::id::SubscriptionId, change::StagedBatch};
+use reifydb_core::interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch};
 use reifydb_runtime::sync::{
 	mutex::{Mutex, MutexGuard},
 	rwlock::{RwLock, RwLockReadGuard},

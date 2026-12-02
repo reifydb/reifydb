@@ -3,7 +3,7 @@
 
 use arrow_array::RecordBatch;
 use reifydb_catalog::vtable::user::{UserVTable, UserVTableColumn};
-use reifydb_core::{interface::catalog::id::NamespaceId, value::batch::empty_batch};
+use reifydb_core::{interface::catalog::id::object::NamespaceId, value::batch::empty_batch};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::value_type::ValueType};

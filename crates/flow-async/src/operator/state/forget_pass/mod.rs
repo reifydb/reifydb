@@ -8,7 +8,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::due::{FORGOTTEN_AT_FLUSH, ForgetPassQueue, ForgetPassQueueKey},
-			state::{GroupId, GroupStateKey, KeyspaceMask, OperatorStateKey},
+			state::{GroupStateKey, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 		},
 		typed::direction::Desc,
 	},

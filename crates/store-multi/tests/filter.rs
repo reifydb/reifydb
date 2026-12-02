@@ -14,7 +14,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryKind, EntryLayout, MultiVersionGet, classify_key},
 	},
 	key::{any::TaggedKey, row::RowKey},

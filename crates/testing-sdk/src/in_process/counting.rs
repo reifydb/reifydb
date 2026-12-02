@@ -9,10 +9,10 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
-	interface::catalog::{config::ConfigKey, dictionary::Dictionary, id::ViewId, storage::StorageId},
+	interface::catalog::{config::ConfigKey, dictionary::Dictionary, id::object::ViewId, storage::StorageId},
 	key::operator::{
 		keyspace::join::JoinRowMappingKey,
-		state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask},
+		state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	},
 	state::{
 		batch::StateBatch,

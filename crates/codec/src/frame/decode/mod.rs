@@ -377,9 +377,9 @@ fn decode_column_dispatch(
 				)));
 			}
 		},
-		Encoding::Rle => fixed::decode_rle_column(type_code, row_count, data)?,
-		Encoding::Delta => fixed::decode_delta_column(type_code, row_count, data)?,
-		Encoding::DeltaRle => fixed::decode_delta_rle_column(type_code, row_count, data)?,
+		Encoding::Rle => fixed::rle::decode_rle_column(type_code, row_count, data)?,
+		Encoding::Delta => fixed::delta::decode_delta_column(type_code, row_count, data)?,
+		Encoding::DeltaRle => fixed::delta::decode_delta_rle_column(type_code, row_count, data)?,
 	};
 	Ok((ty, array))
 }

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	actors::pending::PendingWrite,
-	key::operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask},
+	key::operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	state::{
 		batch::StateBatch,
 		timer::{GroupSweep, StateStore},

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::SubscriptionId;
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_engine::subscription::HydrateError;
 use reifydb_sub_core::{
 	errors::CreateSubscriptionError,

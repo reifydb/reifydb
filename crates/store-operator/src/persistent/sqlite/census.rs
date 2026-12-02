@@ -6,7 +6,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::{KeyspaceVisitor, columns_width},
-			state::{KEYSPACE_INNER_PREFIX_LEN, KeyspaceId},
+			state::{KeyspaceId, range::KEYSPACE_INNER_PREFIX_LEN},
 			traits::Keyspace,
 		},
 		typed::layout::KeyLayout,

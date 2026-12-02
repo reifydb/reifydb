@@ -13,7 +13,7 @@ use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::{
-		operator::state::{GroupId, KeyspaceId, OperatorStateKey, keyspace_inner_range},
+		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId, range::keyspace_inner_range},
 		typed::{OpaqueKey, range::KeyRange},
 	},
 	metrics::{

@@ -21,7 +21,7 @@ use reifydb_core::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
 			flow::{FlowId, OperatorId},
-			id::ViewId,
+			id::object::ViewId,
 			object::ObjectId,
 		},
 		change::{Change, Diff},
@@ -31,8 +31,12 @@ use reifydb_core::{
 	internal_err,
 	key::{
 		ringbuffer::RingBufferMetadataKey,
-		row::{PartitionedRowKey, PartitionedSortedViewRowKey, RowKey, SortedViewRowKey},
-		series::{PartitionedSeriesRowKeyRange, SeriesRowKeyRange},
+		row::{
+			RowKey,
+			partitioned::PartitionedRowKey,
+			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
+		},
+		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 };
 use reifydb_engine::{backfill::run, engine::StandardEngine, lift::entry_changed_objects};

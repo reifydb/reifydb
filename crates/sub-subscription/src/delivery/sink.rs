@@ -10,13 +10,13 @@ use std::{
 use arrow_array::{Array, LargeStringArray, RecordBatch, UInt8Array};
 use reifydb_core::{
 	interface::{
-		catalog::{flow::OperatorId, id::SubscriptionId},
+		catalog::{flow::OperatorId, id::subscription::SubscriptionId},
 		change::{Change, Diff},
 		flow::OperatorCapability,
 	},
 	internal_error,
 	metrics::heap::HeapSize,
-	value::batch::{batch_with, take_rows},
+	value::batch::{batch_with, select::take_rows},
 };
 use reifydb_flow::operator::source::decode_change;
 use reifydb_flow_async::operator::{HostOperator, host::HostContext};

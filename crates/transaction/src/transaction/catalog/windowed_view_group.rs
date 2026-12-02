@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackWindowedViewGroupChangeOperations,
-	id::{NamespaceId, WindowedViewGroupId},
+	id::object::{NamespaceId, WindowedViewGroupId},
 	windowed_view_group::WindowedViewGroup,
 };
 use reifydb_value::error::ValueError;

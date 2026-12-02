@@ -12,15 +12,21 @@ use reifydb_value::{
 use super::{
 	JoinContext, UpdateKeys,
 	hash::{
-		JoinEmitContext, add_to_state_entry_batch, emit_joined_columns_batch, emit_remove_joined_columns_batch,
-		emit_update_joined_columns, for_each_left_block, is_first_right_row, update_single_row_in_entry,
+		add_to_state_entry_batch,
+		emit::{
+			JoinEmitContext, emit_joined_columns_batch, emit_remove_joined_columns_batch,
+			emit_update_joined_columns, for_each_left_block,
+		},
+		is_first_right_row, update_single_row_in_entry,
 	},
 };
 use crate::operator::{
 	host::HostContext,
 	join::{
 		Identity,
-		published::{PublishedJoinContext, publish_joined, resync_joined, stash_right, withdraw_joined},
+		published::context::{
+			PublishedJoinContext, publish_joined, resync_joined, stash_right, withdraw_joined,
+		},
 		state::JoinSide,
 	},
 };

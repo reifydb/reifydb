@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_rql_frontend::{
-	ast::ast::{
+	ast::ast::identity::{
 		AstAlterAuthenticationMethod, AstAuthenticationMethodSetting, AstCreateAuthenticationMethod,
 		AstDropAuthenticationMethod,
 	},
@@ -17,10 +17,12 @@ use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::{
 	duration::{DurationBound, compile_duration},
-	nodes::AlterMethodTtl,
+	nodes::security::AlterMethodTtl,
 	plan::logical::{
-		AlterAuthenticationMethodNode, Compiler, CreateAuthenticationMethodNode, DropAuthenticationMethodNode,
-		LogicalPlan,
+		Compiler, LogicalPlan,
+		security::{
+			AlterAuthenticationMethodNode, CreateAuthenticationMethodNode, DropAuthenticationMethodNode,
+		},
 	},
 };
 

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_buffer::BooleanBuffer;
 use arrow_schema::FieldRef;
-use reifydb_core::value::batch::{batch, concat_columns};
+use reifydb_core::value::batch::{batch, combine::concat_columns};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

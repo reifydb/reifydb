@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::operator_with::{Emit, LookupWith};
-use reifydb_rql_frontend::ast::ast::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue};
+use reifydb_rql_frontend::ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::{

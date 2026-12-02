@@ -8,7 +8,7 @@ use reifydb::{
 	Clock, MockClock,
 	codec::wire::WireFormat as ClientWireFormat,
 	core::{
-		interface::{catalog::id::SubscriptionId, change::StagedBatch},
+		interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch},
 		value::batch::single_row,
 	},
 	runtime::{context::rng::Rng, sync::mutex::Mutex},

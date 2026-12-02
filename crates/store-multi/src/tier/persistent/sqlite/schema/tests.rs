@@ -6,7 +6,7 @@ use std::ops::RangeBounds;
 use reifydb_codec::key::encoded::EncodedKeyRange;
 use reifydb_core::key::{
 	any::TaggedKey,
-	series::{PartitionedSeriesRowKeyRange, SeriesRowKeyRange},
+	series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 };
 use reifydb_value::value::{Value, partition::Partition};
 

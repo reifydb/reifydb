@@ -5,7 +5,7 @@ use std::slice::from_ref;
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
-	interface::catalog::id::{NamespaceId, SequenceId},
+	interface::catalog::id::{index::SequenceId, object::NamespaceId},
 	key::system::SystemSequenceKey,
 	return_internal_error,
 };

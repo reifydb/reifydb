@@ -8,7 +8,7 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::{Flow, FlowEntry, FlowId},
-		id::NamespaceId,
+		id::object::NamespaceId,
 		view::ViewKind,
 	},
 };

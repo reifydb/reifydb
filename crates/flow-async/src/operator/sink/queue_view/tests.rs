@@ -11,7 +11,11 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			column::{Column, ColumnIndex},
-			id::{ColumnId, NamespaceId, QueueId, ViewId},
+			id::{
+				buffer::QueueId,
+				column::ColumnId,
+				object::{NamespaceId, ViewId},
+			},
 			namespace::Namespace,
 			queue::{QueueDispatch, QueueDone, QueueRetry},
 			view::{QueueView, ViewKind},

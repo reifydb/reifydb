@@ -13,7 +13,7 @@ use arrow_schema::{DataType, FieldRef};
 use datafusion_common::{DataFusionError, internal_err};
 use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature};
 use reifydb_core::{
-	expression::{CallExpression, Expression, name::display_label},
+	expression::{Expression, name::display_label, reference::CallExpression},
 	value::column::nulls::split_nulls,
 };
 use reifydb_routine_abi::{Function, Prepared, context::FunctionContext};

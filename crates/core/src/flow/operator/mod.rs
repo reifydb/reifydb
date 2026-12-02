@@ -8,7 +8,11 @@ use crate::{
 	expression::Expression,
 	interface::catalog::{
 		flow::OperatorId,
-		id::{RingBufferId, SeriesId, SubscriptionId, TableId, ViewId},
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			object::{TableId, ViewId},
+			subscription::SubscriptionId,
+		},
 		object::ObjectId,
 		series::SeriesKey,
 	},

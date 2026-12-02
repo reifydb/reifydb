@@ -17,7 +17,7 @@ use reifydb_core::{
 	interface::store::{SingleVersionGet, SingleVersionRange},
 	key::{
 		any::TaggedKey,
-		catalog::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
+		catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey, DictionaryKey},
 	},
 	return_internal_error,
 };

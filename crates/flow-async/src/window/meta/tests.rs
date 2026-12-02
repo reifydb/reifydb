@@ -4,7 +4,9 @@
 use std::ops::Bound::{Excluded, Included, Unbounded};
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
-use reifydb_core::key::operator::state::{GroupId, IntoGroupStateKey, OperatorStateKey, group_data_inner_range};
+use reifydb_core::key::operator::state::{
+	OperatorStateKey, group::GroupId, group_key::IntoGroupStateKey, range::group_data_inner_range,
+};
 use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 
 use super::{RowIndexKey, SessionKey};

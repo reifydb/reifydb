@@ -8,7 +8,7 @@ use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, KeyspaceId, OperatorStateKey},
+	key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
 };
 use reifydb_flow_async::transaction::{
 	DeferredParams, FlowTransaction, deferred::DeferredTransaction, source_watermark::*, substrate::FlowSubstrate,

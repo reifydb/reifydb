@@ -15,12 +15,12 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		partition::PartitionKey,
-		row::{PartitionedRowKey, RowKey},
+		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	partition::partition_of,
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::{AlterTableAction, AlterTableNode};
+use reifydb_rql::nodes::create::{AlterTableAction, AlterTableNode};
 use reifydb_transaction::{
 	multi::RangeScope,
 	transaction::{Transaction, admin::AdminTransaction},

@@ -20,7 +20,7 @@ use reifydb_value::{
 use crate::{
 	internal_err,
 	value::{
-		batch::{batch, take_rows_or_none},
+		batch::{batch, select::take_rows_or_none},
 		column::builder::ColumnBuilder,
 	},
 };

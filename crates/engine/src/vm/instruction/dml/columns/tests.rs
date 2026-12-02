@@ -13,8 +13,8 @@ use reifydb_codec::row::{bytes::RowBuilder, shape::RowShape};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
-		catalog::{id::NamespaceId, table::Table},
-		resolved::{ResolvedColumn, ResolvedNamespace, ResolvedObject, ResolvedTable},
+		catalog::{id::object::NamespaceId, table::Table},
+		resolved::{ResolvedNamespace, column::ResolvedColumn, object::ResolvedObject, table::ResolvedTable},
 	},
 	value::{batch::batch, column::builder::ColumnBuilder},
 };

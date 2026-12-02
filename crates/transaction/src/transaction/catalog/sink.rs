@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackSinkChangeOperations,
-	id::{NamespaceId, SinkId},
+	id::{connector::SinkId, object::NamespaceId},
 	sink::Sink,
 };
 use reifydb_value::error::ValueError;

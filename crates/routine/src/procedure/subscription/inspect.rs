@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use reifydb_core::{
-	interface::catalog::{id::SubscriptionId, subscription::SubscriptionInspectorRef},
+	interface::catalog::{id::subscription::SubscriptionId, subscription::SubscriptionInspectorRef},
 	value::batch::empty_batch,
 };
 use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};

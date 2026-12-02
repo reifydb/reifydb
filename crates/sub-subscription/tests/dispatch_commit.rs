@@ -18,7 +18,7 @@ use reifydb::{
 };
 use reifydb_core::{
 	interface::catalog::{
-		id::SubscriptionId,
+		id::subscription::SubscriptionId,
 		subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 	},
 	value::column::factory::rename,

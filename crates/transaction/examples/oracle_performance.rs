@@ -4,7 +4,7 @@
 use std::{sync::Arc, thread::spawn};
 
 use reifydb_codec::{key::serializer::KeySerializer, row::bytes::EncodedBytes};
-use reifydb_core::{interface::catalog::id::QueueId, key::queue::QueueDeduplicationKey};
+use reifydb_core::{interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_transaction::multi::transaction::MultiTransaction;
 use reifydb_value::util::cowvec::CowVec;

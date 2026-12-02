@@ -3,8 +3,8 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
-	interface::catalog::{column::Column, id::ViewId, key::PrimaryKey, object::ObjectId},
-	key::catalog::PrimaryKeyKey,
+	interface::catalog::{column::Column, id::object::ViewId, key::PrimaryKey, object::ObjectId},
+	key::catalog::index::PrimaryKeyKey,
 	return_internal_error,
 };
 use reifydb_transaction::transaction::Transaction;

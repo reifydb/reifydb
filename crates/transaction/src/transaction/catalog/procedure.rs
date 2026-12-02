@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackProcedureChangeOperations,
-	id::{NamespaceId, ProcedureId},
+	id::{object::NamespaceId, routine::ProcedureId},
 	procedure::Procedure,
 };
 use reifydb_value::error::ValueError;

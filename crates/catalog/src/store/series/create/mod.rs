@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{ColumnId, NamespaceId, SeriesId},
+		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 		property::ColumnPropertyKind,
 		series::{
 			Series, SeriesEncoding, SeriesKey, SeriesPartitionMetadata, encode_series_partition_metadata,

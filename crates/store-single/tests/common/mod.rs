@@ -19,7 +19,7 @@ use reifydb_core::{
 	delta::{Delta, SetPre},
 	interface::{
 		catalog::{
-			id::{IndexId, TableId},
+			id::{index::IndexId, object::TableId},
 			object::ObjectId,
 		},
 		store::{
@@ -27,7 +27,7 @@ use reifydb_core::{
 			SingleVersionRow,
 		},
 	},
-	key::catalog::IndexEntryKey,
+	key::catalog::index::IndexEntryKey,
 	util::encoding::{
 		binary::decode_binary,
 		format::{Formatter, raw::Raw},

@@ -9,10 +9,13 @@ use reifydb_value::{
 use crate::{
 	ast::{
 		ast::{
-			AstDrop, AstDropDictionary, AstDropHandler, AstDropNamespace, AstDropProcedure, AstDropQueue,
-			AstDropRelationship, AstDropRingBuffer, AstDropSeries, AstDropSink, AstDropSource,
-			AstDropSumType, AstDropTable, AstDropTest, AstDropView, AstDropWindowedViewGroup,
-			AstPolicyTargetType,
+			drop::{
+				AstDrop, AstDropDictionary, AstDropHandler, AstDropNamespace, AstDropProcedure,
+				AstDropQueue, AstDropRelationship, AstDropRingBuffer, AstDropSeries, AstDropSink,
+				AstDropSource, AstDropSumType, AstDropTable, AstDropTest, AstDropView,
+				AstDropWindowedViewGroup,
+			},
+			identity::AstPolicyTargetType,
 		},
 		identifier::{
 			MaybeQualifiedDeferredViewIdentifier, MaybeQualifiedDictionaryIdentifier,

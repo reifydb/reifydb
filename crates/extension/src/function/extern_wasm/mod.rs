@@ -8,7 +8,7 @@ use std::sync::Arc;
 use arrow_array::{Array, ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, Schema};
 use reifydb_core::value::{
-	batch::take_rows,
+	batch::select::take_rows,
 	column::factory::{none, rename},
 };
 use reifydb_routine_abi::{

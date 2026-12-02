@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			dictionary::Dictionary,
-			id::{TableId, ViewId},
+			id::object::{TableId, ViewId},
 			object::ObjectId,
 			sumtype::SumType,
 			table::Table,

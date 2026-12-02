@@ -2,8 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::{
-	catalog::id::{NamespaceId, RingBufferId, TableId, ViewId},
-	resolved::{ResolvedNamespace, ResolvedRingBuffer, ResolvedTable, ResolvedView},
+	catalog::id::{
+		buffer::RingBufferId,
+		object::{NamespaceId, TableId, ViewId},
+	},
+	resolved::{ResolvedNamespace, buffer::ResolvedRingBuffer, table::ResolvedTable, view::ResolvedView},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};

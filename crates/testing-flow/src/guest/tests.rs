@@ -4,7 +4,7 @@
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::flow::OperatorCapability,
-	key::operator::state::{GroupId, managed_key_in},
+	key::operator::state::{group::GroupId, range::managed_key_in},
 };
 use reifydb_sdk::{
 	error::SdkError,

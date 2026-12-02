@@ -446,7 +446,7 @@ fn test_exclude_version_epoch() {
 use reifydb_value::util::cowvec::CowVec;
 
 use crate::{
-	interface::catalog::{id::TableId, storage::StorageId},
+	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::row::RowKey,
 };
 

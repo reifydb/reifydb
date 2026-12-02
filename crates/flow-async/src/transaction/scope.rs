@@ -4,7 +4,10 @@
 use reifydb_codec::key::{encoded::EncodedKey, serializer::KeySerializer};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupStateKey, NODE_PREFIX_LEN, OperatorStateKey, extend_node_prefix},
+	key::operator::state::{
+		GroupStateKey, OperatorStateKey,
+		range::{NODE_PREFIX_LEN, extend_node_prefix},
+	},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

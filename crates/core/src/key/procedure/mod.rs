@@ -6,9 +6,9 @@ use reifydb_macro::KeyCodec;
 
 use super::KeyTag;
 use crate::{
-	interface::catalog::id::ProcedureId,
+	interface::catalog::id::routine::ProcedureId,
 	key::{
-		any::{Field, KeyFields, Width},
+		any::field::{Field, KeyFields, Width},
 		bound::TaggedKeyBoundRange,
 	},
 };

@@ -16,12 +16,14 @@ pub mod closure;
 pub mod conditional;
 pub mod create;
 pub mod create_index;
+mod cursor;
 pub mod def_function;
 pub mod delete;
 pub mod describe;
 pub mod dispatch;
 pub mod distinct;
 pub mod drop;
+mod expressions;
 pub mod extend;
 pub mod filter;
 pub mod from;
@@ -65,16 +67,19 @@ use reifydb_value::{error::ValueError, return_error};
 
 use crate::{
 	ast::{
-		ast::{Ast, AstBetween, AstInfix, AstStatement, AstVariable, InfixOperator},
+		ast::{
+			Ast, AstStatement,
+			expression::{AstInfix, InfixOperator},
+		},
 		parse::Precedence::{Assignment, Call, Comparison, Factor, LogicAnd, LogicOr, Primary, Term},
 	},
-	bump::{BumpBox, BumpFragment},
-	diagnostic::{AstError, OperationKind},
+	bump::BumpFragment,
+	diagnostic::AstError,
 	token::{
 		keyword::Keyword,
 		operator::Operator,
 		separator::Separator,
-		token::{Literal, Token, TokenKind},
+		token::{Token, TokenKind},
 	},
 };
 
@@ -387,374 +392,6 @@ impl<'bump> Parser<'bump> {
 			}
 		}
 		Ok(left)
-	}
-
-	pub(crate) fn advance(&mut self) -> Result<Token<'bump>, ValueError> {
-		if self.token_index >= self.tokens.len() {
-			return Err(AstError::UnexpectedEof.into());
-		}
-		let token = self.tokens[self.token_index];
-		self.token_index += 1;
-		Ok(token)
-	}
-
-	pub(crate) fn consume(&mut self, expected: TokenKind) -> Result<Token<'bump>, ValueError> {
-		self.current_expect(expected)?;
-		self.advance()
-	}
-
-	pub(crate) fn consume_if(&mut self, expected: TokenKind) -> Result<Option<Token<'bump>>, ValueError> {
-		if self.is_eof() || self.current()?.kind != expected {
-			return Ok(None);
-		}
-
-		Ok(Some(self.consume(expected)?))
-	}
-
-	pub(crate) fn consume_while(&mut self, expected: TokenKind) -> Result<(), ValueError> {
-		loop {
-			if self.is_eof() || self.current()?.kind != expected {
-				return Ok(());
-			}
-			self.advance()?;
-		}
-	}
-
-	pub(crate) fn consume_literal(&mut self, expected: Literal) -> Result<Token<'bump>, ValueError> {
-		self.current_expect_literal(expected)?;
-		self.advance()
-	}
-
-	pub(crate) fn consume_operator(&mut self, expected: Operator) -> Result<Token<'bump>, ValueError> {
-		self.current_expect_operator(expected)?;
-		self.advance()
-	}
-
-	pub(crate) fn consume_keyword(&mut self, expected: Keyword) -> Result<Token<'bump>, ValueError> {
-		self.current_expect_keyword(expected)?;
-		self.advance()
-	}
-
-	pub(crate) fn consume_identifier(&mut self) -> Result<Token<'bump>, ValueError> {
-		let token = self.advance()?;
-		if matches!(token.kind, TokenKind::Identifier | TokenKind::Keyword(_)) {
-			Ok(Token {
-				kind: TokenKind::Identifier,
-				..token
-			})
-		} else {
-			Err(AstError::ExpectedIdentifier {
-				fragment: token.fragment.to_owned(),
-			}
-			.into())
-		}
-	}
-
-	pub(crate) fn current(&self) -> Result<Token<'bump>, ValueError> {
-		if self.token_index >= self.tokens.len() {
-			return Err(AstError::UnexpectedEof.into());
-		}
-		Ok(self.tokens[self.token_index])
-	}
-
-	pub(crate) fn is_next_keyword(&self, keyword: Keyword) -> bool {
-		if self.token_index + 1 >= self.tokens.len() {
-			return false;
-		}
-		matches!(self.tokens[self.token_index + 1].kind, TokenKind::Keyword(k) if k == keyword)
-	}
-
-	pub(crate) fn current_expect(&self, expected: TokenKind) -> Result<(), ValueError> {
-		let got = self.current()?;
-		if got.kind == expected {
-			Ok(())
-		} else if let TokenKind::Identifier = expected {
-			Err(AstError::ExpectedIdentifier {
-				fragment: got.fragment.to_owned(),
-			}
-			.into())
-		} else {
-			Err(AstError::UnexpectedToken {
-				expected: format!("{:?}", expected),
-				fragment: got.fragment.to_owned(),
-			}
-			.into())
-		}
-	}
-
-	pub(crate) fn current_expect_literal(&self, literal: Literal) -> Result<(), ValueError> {
-		self.current_expect(TokenKind::Literal(literal))
-	}
-
-	pub(crate) fn current_expect_operator(&self, operator: Operator) -> Result<(), ValueError> {
-		self.current_expect(TokenKind::Operator(operator))
-	}
-
-	pub(crate) fn current_expect_keyword(&self, keyword: Keyword) -> Result<(), ValueError> {
-		self.current_expect(TokenKind::Keyword(keyword))
-	}
-
-	pub(crate) fn current_precedence(&self) -> Result<Precedence, ValueError> {
-		if self.is_eof() {
-			return Ok(Precedence::None);
-		};
-
-		let current = self.current()?;
-		match current.kind {
-			TokenKind::Operator(operator) => {
-				if operator == Operator::Not && self.is_next_keyword(Keyword::In) {
-					return Ok(Precedence::Comparison);
-				}
-				Ok(get_precedence_for_operator(operator))
-			}
-			TokenKind::Keyword(Keyword::Between) => Ok(Precedence::Comparison),
-			TokenKind::Keyword(Keyword::In) => Ok(Precedence::Comparison),
-			TokenKind::Keyword(Keyword::Contains) => Ok(Precedence::Comparison),
-			_ => Ok(Precedence::None),
-		}
-	}
-
-	pub(crate) fn is_eof(&self) -> bool {
-		self.token_index >= self.tokens.len()
-	}
-
-	pub(crate) fn current_is_operator(&self, operator: Operator) -> bool {
-		matches!(self.current(), Ok(token) if token.is_operator(operator))
-	}
-
-	pub(crate) fn has_pipe_ahead(&self) -> bool {
-		let mut pos = self.token_index;
-		let mut depth = 0;
-
-		while pos < self.tokens.len() {
-			let token = &self.tokens[pos];
-			match token.kind {
-				TokenKind::Operator(Operator::Pipe) if depth == 0 => return true,
-				TokenKind::Separator(Separator::Semicolon) if depth == 0 => return false,
-				TokenKind::Operator(Operator::OpenCurly)
-				| TokenKind::Operator(Operator::OpenBracket)
-				| TokenKind::Operator(Operator::OpenParen) => {
-					depth += 1;
-				}
-				TokenKind::Operator(Operator::CloseCurly)
-				| TokenKind::Operator(Operator::CloseBracket)
-				| TokenKind::Operator(Operator::CloseParen) => {
-					if depth == 0 {
-						return false;
-					}
-					depth -= 1;
-				}
-				_ => {}
-			}
-			pos += 1;
-		}
-
-		false
-	}
-
-	pub(crate) fn skip_new_line(&mut self) -> Result<(), ValueError> {
-		self.consume_while(TokenKind::Separator(NewLine))?;
-		Ok(())
-	}
-
-	pub(crate) fn parse_between(&mut self, value: Ast<'bump>) -> Result<AstBetween<'bump>, ValueError> {
-		let token = self.consume_keyword(Keyword::Between)?;
-		let lower = BumpBox::new_in(self.parse_node(Precedence::Comparison)?, self.bump());
-		self.consume_operator(Operator::And)?;
-		let upper = BumpBox::new_in(self.parse_node(Precedence::Comparison)?, self.bump());
-
-		Ok(AstBetween {
-			token,
-			value: BumpBox::new_in(value, self.bump()),
-			lower,
-			upper,
-		})
-	}
-
-	pub(crate) fn parse_in(&mut self, value: Ast<'bump>, negated: bool) -> Result<AstInfix<'bump>, ValueError> {
-		if negated {
-			self.consume_operator(Operator::Not)?;
-		}
-		let in_token = self.consume_keyword(Keyword::In)?;
-		let right = if self.current()?.kind == TokenKind::Variable {
-			Ast::Variable(AstVariable {
-				token: self.advance()?,
-			})
-		} else {
-			Ast::List(self.parse_list()?)
-		};
-
-		let operator = if negated {
-			InfixOperator::NotIn(in_token)
-		} else {
-			InfixOperator::In(in_token)
-		};
-
-		Ok(AstInfix {
-			token: *value.token(),
-			left: BumpBox::new_in(value, self.bump()),
-			operator,
-			right: BumpBox::new_in(right, self.bump()),
-			full_fragment: BumpFragment::None,
-		})
-	}
-
-	pub(crate) fn parse_contains(&mut self, value: Ast<'bump>) -> Result<AstInfix<'bump>, ValueError> {
-		let contains_token = self.consume_keyword(Keyword::Contains)?;
-		let right = Ast::List(self.parse_list()?);
-
-		Ok(AstInfix {
-			token: *value.token(),
-			left: BumpBox::new_in(value, self.bump()),
-			operator: InfixOperator::Contains(contains_token),
-			right: BumpBox::new_in(right, self.bump()),
-			full_fragment: BumpFragment::None,
-		})
-	}
-
-	pub(crate) fn parse_expressions(
-		&mut self,
-		allow_colon_alias: bool,
-		break_on: Option<Keyword>,
-	) -> Result<(Vec<Ast<'bump>>, bool), ValueError> {
-		let has_braces = self.current()?.is_operator(Operator::OpenCurly);
-
-		if has_braces {
-			self.advance()?;
-		}
-
-		if has_braces && !self.is_eof() && self.current()?.is_operator(Operator::CloseCurly) {
-			self.advance()?;
-			return Ok((Vec::new(), true));
-		}
-
-		let mut nodes = Vec::with_capacity(4);
-		loop {
-			if let Some(kw) = break_on
-				&& !self.is_eof() && self.current()?.is_keyword(kw)
-			{
-				break;
-			}
-
-			if allow_colon_alias {
-				if let Some(result) = self.try_parse_colon_alias() {
-					nodes.push(result?);
-				} else {
-					nodes.push(self.parse_node(Assignment)?);
-				}
-			} else {
-				nodes.push(self.parse_node(Assignment)?);
-			}
-
-			if self.is_eof() {
-				break;
-			}
-
-			if self.current()?.is_separator(Separator::Comma) {
-				self.advance()?;
-			} else if has_braces && self.current()?.is_operator(Operator::CloseCurly) {
-				self.advance()?;
-				break;
-			} else if has_braces
-				&& !break_on.is_some_and(|kw| self.current().is_ok_and(|t| t.is_keyword(kw)))
-			{
-				return Err(AstError::UnexpectedToken {
-					expected: "`,` or `}`".to_string(),
-					fragment: self.current()?.fragment.to_owned(),
-				}
-				.into());
-			} else {
-				break;
-			}
-		}
-
-		Ok((nodes, has_braces))
-	}
-
-	pub(crate) fn parse_keyword_with_braced_expressions(
-		&mut self,
-		keyword: Keyword,
-		op: OperationKind,
-	) -> Result<(Token<'bump>, Vec<Ast<'bump>>, &'bump str), ValueError> {
-		let start = self.current()?.fragment.offset();
-		let token = self.consume_keyword(keyword)?;
-
-		let (nodes, has_braces) = self.parse_expressions(true, None)?;
-
-		if !has_braces {
-			return Err(AstError::OperatorMissingBraces {
-				kind: op,
-				fragment: token.fragment.to_owned(),
-			}
-			.into());
-		}
-
-		Ok((token, nodes, self.source_since(start)))
-	}
-
-	pub(crate) fn parse_keyword_with_optional_braces_single(
-		&mut self,
-		keyword: Keyword,
-	) -> Result<(Token<'bump>, BumpBox<'bump, Ast<'bump>>, &'bump str), ValueError> {
-		let start = self.current()?.fragment.offset();
-		let token = self.consume_keyword(keyword)?;
-
-		let has_braces = !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly);
-		if has_braces {
-			self.advance()?;
-		}
-
-		let node = if has_braces && self.current()?.is_operator(Operator::CloseCurly) {
-			Ast::Nop
-		} else {
-			self.parse_node(Precedence::None)?
-		};
-
-		if has_braces {
-			self.consume_operator(Operator::CloseCurly)?;
-		}
-
-		Ok((token, BumpBox::new_in(node, self.bump()), self.source_since(start)))
-	}
-
-	fn is_colon_alias(&self) -> bool {
-		if self.token_index + 1 >= self.tokens.len() {
-			return false;
-		}
-		let is_valid_key = self.tokens[self.token_index].is_identifier()
-			|| matches!(self.tokens[self.token_index].kind, TokenKind::Keyword(_))
-			|| matches!(self.tokens[self.token_index].kind, TokenKind::Literal(Literal::Text));
-		is_valid_key && self.tokens[self.token_index + 1].is_operator(Operator::Colon)
-	}
-
-	pub(crate) fn try_parse_colon_alias(&mut self) -> Option<Result<Ast<'bump>, ValueError>> {
-		if !self.is_colon_alias() {
-			return None;
-		}
-
-		Some(self.parse_colon_alias_inner())
-	}
-
-	fn parse_colon_alias_inner(&mut self) -> Result<Ast<'bump>, ValueError> {
-		let key = if matches!(self.tokens[self.token_index].kind, TokenKind::Literal(Literal::Text)) {
-			Ast::Literal(self.parse_literal_text()?)
-		} else {
-			Ast::Identifier(self.parse_as_identifier()?)
-		};
-		let colon_token = self.advance()?;
-
-		let expression = self.parse_node(Precedence::None)?;
-		if matches!(expression, Ast::Nop) {
-			return Err(AstError::UnexpectedEof.into());
-		}
-
-		Ok(Ast::Infix(AstInfix {
-			token: *expression.token(),
-			left: BumpBox::new_in(expression, self.bump()),
-			operator: InfixOperator::As(colon_token),
-			right: BumpBox::new_in(key, self.bump()),
-			full_fragment: BumpFragment::None,
-		}))
 	}
 }
 

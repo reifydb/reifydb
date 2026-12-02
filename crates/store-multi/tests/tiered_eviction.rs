@@ -13,7 +13,7 @@ use reifydb_core::{
 	delta::{Delta, SetPre},
 	event::EventBus,
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::{EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet},
 	},
 	key::{any::TaggedKey, row::RowKey},

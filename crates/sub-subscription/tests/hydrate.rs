@@ -9,7 +9,7 @@ use std::{
 use reifydb::{Params, testing::db::TestDb};
 use reifydb_core::interface::{
 	catalog::{
-		id::SubscriptionId,
+		id::subscription::SubscriptionId,
 		subscription::{SubscribeOptions, SubscribeOutcome},
 	},
 	change::StagedBatch,

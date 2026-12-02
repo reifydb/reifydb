@@ -3,7 +3,10 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{RingBufferId, SeriesId, TableId},
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			object::TableId,
+		},
 		storage::StorageId,
 	},
 	row::{RowSettings, Ttl},

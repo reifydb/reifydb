@@ -4,7 +4,11 @@
 use std::collections::HashMap;
 
 use reifydb_core::{
-	expression::{BetweenExpression, Expression, InExpression, TupleExpression},
+	expression::{
+		Expression,
+		binary::{BetweenExpression, InExpression},
+		compound::TupleExpression,
+	},
 	value::{
 		batch::batch,
 		column::{arith::length_mismatch, cast::cast_column_data, factory::rename},

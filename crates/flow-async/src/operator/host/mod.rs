@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::collections::{BTreeSet, HashMap};
+
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
+};
+use reifydb_core::{
+	common::{CommitVersion, SourceVersion},
+	interface::catalog::{
+		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
+	},
+	internal_err,
+	key::operator::{
+		keyspace::{due::CustomManagedDue, join::JoinRowMappingKey},
+		state::{GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange},
+	},
+	state::timer::TimerKind,
+};
+use reifydb_flow::txn::{Find, Resolve};
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		datetime::DateTime,
+		dictionary::{DictionaryEntryId, DictionaryId},
+		duration::Duration,
+		partition::Partition,
+		row_number::RowNumber,
+		value_type::ValueType,
+	},
+};
+
+use crate::{
+	operator::state::{
+		due::{due_drop, due_get, due_next_above, due_set, managed_due_key, managed_latest_key},
+		forget_pass_outcome::ForgetPassOutcome,
+		seal::rule::SEAL_GATE_STEP,
+	},
+	timer::{Timer, extension::TimerExtension, wheel::TimerWheel},
+	transaction::{
+		FlowTransaction, LookupAt,
+		join_forget::{DueStart, JoinDueEntry, JoinDuePage},
+	},
+	window::driver::store::WindowStore,
+};
+
+mod context;
+mod store;
+
+pub trait HostContext: WindowStore + Resolve {
+	fn version(&self) -> CommitVersion;
+
+	fn snapshot_version(&self) -> CommitVersion {
+		self.version()
+	}
+
+	fn now(&self) -> DateTime;
+
+	fn disarm_timer_by_key(&mut self, kind: TimerKind, key: &EncodedKey) -> Result<(), ValueError>;
+
+	fn join_forget_arm(&mut self, side: u8, rows: &[(GroupId, RowNumber, DateTime)]) -> Result<(), ValueError>;
+
+	fn join_forget_clear(
+		&mut self,
+		side: u8,
+		rows: &[(GroupId, RowNumber)],
+	) -> Result<Vec<Option<DateTime>>, ValueError>;
+
+	fn join_forget_free(&mut self, entries: &[JoinDueEntry]) -> Result<(), ValueError>;
+
+	fn join_forget_min(&mut self) -> Result<Option<DateTime>, ValueError>;
+
+	fn join_due_page(&mut self, at: DateTime, budget: usize, start: &DueStart) -> Result<JoinDuePage, ValueError>;
+
+	fn config_uint8(&self, key: ConfigKey) -> u64;
+
+	fn row_shape_cache(&mut self) -> &mut HashMap<EncodedKey, RowShape>;
+
+	fn state_range(&mut self, range: GroupStateRange) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, ValueError>;
+
+	fn state_range_limited(
+		&mut self,
+		range: GroupStateRange,
+		limit: Option<usize>,
+	) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, ValueError>;
+
+	fn state_range_limited_visit(
+		&mut self,
+		range: GroupStateRange,
+		limit: Option<usize>,
+		visit: &mut dyn FnMut(GroupStateKey, EncodedPodRow) -> Result<(), ValueError>,
+	) -> Result<(), ValueError> {
+		for (key, row) in self.state_range_limited(range, limit)? {
+			visit(key, row)?;
+		}
+		Ok(())
+	}
+
+	fn forget_group_identities(
+		&mut self,
+		groups: &[GroupId],
+		limit: usize,
+	) -> Result<Vec<ForgetPassOutcome>, ValueError>;
+
+	fn get_join_row_numbers(&mut self, keys: &[JoinRowMappingKey]) -> Result<Vec<Option<RowNumber>>, ValueError>;
+
+	fn get_or_create_join_row_numbers(
+		&mut self,
+		keys: &[JoinRowMappingKey],
+	) -> Result<Vec<(RowNumber, bool)>, ValueError>;
+
+	fn remove_join_row_numbers(&mut self, keys: &[JoinRowMappingKey]) -> Result<(), ValueError>;
+
+	fn remove_join_row_numbers_for_left(&mut self, tag: u8, left: u64) -> Result<(), ValueError>;
+
+	fn dictionary_id_type(&mut self, dictionary: DictionaryId) -> Option<ValueType>;
+
+	fn dictionary_find(
+		&mut self,
+		dictionary: DictionaryId,
+		values: &[Value],
+	) -> Result<Vec<Option<DictionaryEntryId>>, ValueError>;
+
+	fn dictionary_get(
+		&mut self,
+		dictionary: DictionaryId,
+		ids: &[DictionaryEntryId],
+	) -> Result<Vec<Option<Value>>, ValueError>;
+
+	fn dictionary_intern(
+		&mut self,
+		dictionary: &Dictionary,
+		values: &[Value],
+	) -> Result<Vec<DictionaryEntryId>, ValueError>;
+
+	fn lookup_read(
+		&mut self,
+		storage: StorageId,
+		version: CommitVersion,
+		partitions: &[Partition],
+	) -> Result<Vec<Option<(RowNumber, EncodedBytes)>>, ValueError>;
+
+	fn lookup_view_read(&self, view: ViewId, source: SourceVersion) -> LookupAt;
+
+	fn lookup_read_at(
+		&mut self,
+		storage: StorageId,
+		at: LookupAt,
+		partitions: &[Partition],
+	) -> Result<Vec<Option<(RowNumber, EncodedBytes)>>, ValueError> {
+		match at {
+			LookupAt::Commit(version) => self.lookup_read(storage, version, partitions),
+			LookupAt::Layered {
+				..
+			} => panic!("lookup at {at:?} reads inside a layered commit, which this host cannot read"),
+		}
+	}
+
+	fn lookup_floor(&self) -> Option<CommitVersion>;
+}
+
+pub struct TxnHostContext<'a, T: FlowTransaction> {
+	txn: &'a mut T,
+	operator: OperatorId,
+	batch_time: DateTime,
+	forget: Option<Duration>,
+	#[cfg(test)]
+	pub dictionary_resolves: usize,
+}
+
+impl<'a, T: FlowTransaction> TxnHostContext<'a, T> {
+	pub fn new(txn: &'a mut T, operator: OperatorId) -> Self {
+		Self::with_forget(txn, operator, None)
+	}
+
+	pub fn with_forget(txn: &'a mut T, operator: OperatorId, forget: Option<Duration>) -> Self {
+		let batch_time = txn.batch_time();
+		Self {
+			txn,
+			operator,
+			batch_time,
+			forget,
+			#[cfg(test)]
+			dictionary_resolves: 0,
+		}
+	}
+
+	fn arm_forget_pass(&mut self, group: GroupId) -> Result<(Option<DateTime>, DateTime), ValueError> {
+		let Some(forget) = self.forget else {
+			return internal_err!("operator {} wrote managed state but has no forget", self.operator);
+		};
+		let latest = managed_latest_key(group);
+		let previous = due_get::<DateTime>(self, &latest)?;
+		let due = forget_pass_due(self.batch_time, forget);
+		let due = previous.map_or(due, |previous| previous.max(due));
+		let left = previous.filter(|previous| *previous != due);
+		if let Some(previous) = left {
+			due_drop(self, &managed_due_key(previous, group))?;
+		}
+		due_set(self, managed_due_key(due, group), Vec::<u8>::new())?;
+		due_set(self, latest, due)?;
+		Ok((left, due))
+	}
+
+	fn arm_forget_passes(&mut self, groups: &BTreeSet<GroupId>) -> Result<(), ValueError> {
+		let mut left = BTreeSet::new();
+		let mut lowest: Option<DateTime> = None;
+		for group in groups {
+			let (moved, due) = self.arm_forget_pass(*group)?;
+			left.extend(moved);
+			lowest = Some(lowest.map_or(due, |seen| seen.min(due)));
+		}
+		let Some(lowest) = lowest else {
+			return Ok(());
+		};
+		let key = EncodedKey::new(Vec::new());
+		let due = match TimerWheel::armed(self.operator, self.txn, TimerKind::ForgetPass, &key)? {
+			Some(armed) if left.contains(&armed) => {
+				let standing =
+					due_next_above::<CustomManagedDue>(self, armed.to_order().saturating_sub(1))?;
+				standing.map_or(lowest, |order| DateTime::from_order(order).min(lowest))
+			}
+			Some(armed) => armed.min(lowest),
+			None => lowest,
+		};
+		self.txn.arm_timer(
+			self.operator,
+			&Timer {
+				due,
+				kind: TimerKind::ForgetPass,
+				key,
+			},
+		)
+	}
+}
+
+fn managed_group(key: &GroupStateKey) -> Option<GroupId> {
+	if key.keyspace() != Some(KeyspaceId::CUSTOM_MANAGED) {
+		return None;
+	}
+	key.group().filter(|group| !group.is_root())
+}
+
+const NANOS_PER_SECOND: i64 = 1_000_000_000;
+
+fn forget_pass_due(batch_time: DateTime, forget: Duration) -> DateTime {
+	let free = batch_time.saturating_add(forget).saturating_add(SEAL_GATE_STEP);
+	let nanos = free.to_nanos();
+	let ceil = nanos.div_euclid(NANOS_PER_SECOND) + i64::from(nanos.rem_euclid(NANOS_PER_SECOND) != 0);
+	DateTime::from_nanos(ceil.saturating_mul(NANOS_PER_SECOND))
+}
+
+pub(crate) struct HostFind<'a>(pub(crate) &'a mut dyn HostContext);
+
+impl Resolve for HostFind<'_> {
+	fn dictionary(&mut self, id: DictionaryId) -> Result<Option<Dictionary>, ValueError> {
+		self.0.dictionary(id)
+	}
+
+	fn resolve(
+		&mut self,
+		dictionary: &Dictionary,
+		ids: &[DictionaryEntryId],
+	) -> Result<Vec<Option<Value>>, ValueError> {
+		self.0.resolve(dictionary, ids)
+	}
+}
+
+impl Find for HostFind<'_> {
+	fn find(
+		&mut self,
+		dictionary: &Dictionary,
+		values: &[Value],
+	) -> Result<Vec<Option<DictionaryEntryId>>, ValueError> {
+		self.0.dictionary_find(dictionary.id, values)
+	}
+}

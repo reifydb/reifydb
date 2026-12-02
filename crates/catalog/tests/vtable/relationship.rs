@@ -3,7 +3,10 @@
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
 use reifydb_core::interface::catalog::{
-	id::{ColumnId, NamespaceId, TableId},
+	id::{
+		column::ColumnId,
+		object::{NamespaceId, TableId},
+	},
 	relationship::{RelationshipCardinality, RelationshipJunction},
 };
 use reifydb_test_harness::engine::TestEngine;

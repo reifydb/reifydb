@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	id::{ColumnId, PrimaryKeyId},
+	id::{column::ColumnId, index::PrimaryKeyId},
 	key::PrimaryKey,
 	object::ObjectId,
 };

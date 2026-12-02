@@ -6,9 +6,9 @@ use std::{iter::repeat_n, sync::Arc};
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use reifydb_core::{
-	interface::catalog::{id::SubscriptionId, subscription::SubscriptionInspector},
+	interface::catalog::{id::subscription::SubscriptionId, subscription::SubscriptionInspector},
 	value::{
-		batch::{batch, concat, from_rows},
+		batch::{batch, combine::concat, from_rows},
 		column::factory::uint1,
 	},
 };

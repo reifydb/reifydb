@@ -8,7 +8,7 @@ use reifydb_codec::{
 	wire::RawChangePayload,
 };
 use reifydb_core::{
-	interface::catalog::id::SubscriptionId,
+	interface::catalog::id::subscription::SubscriptionId,
 	value::{batch::batch, column::factory},
 };
 use reifydb_runtime::context::{

@@ -13,7 +13,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::Value};
 
 use crate::{
-	nodes::CreateSeriesNode,
+	nodes::create::CreateSeriesNode,
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},
@@ -24,7 +24,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_series(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateSeriesNode<'_>,
+		create: logical::create::node::CreateSeriesNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.series.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::ProcedureId,
+	interface::catalog::id::routine::ProcedureId,
 	key::{
 		any::TaggedKey,
 		namespace::NamespaceProcedureKey,

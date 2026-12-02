@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod chunk;
+mod layout;
+
 use std::{
 	borrow::Cow,
-	ops::Bound::{self, Included},
 	sync::{
 		Arc,
 		atomic::{AtomicU64, Ordering},
@@ -14,32 +16,21 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	common::CommitVersion,
 	default,
-	interface::{
-		catalog::storage::StorageId,
-		store::{EntryKind, EntryLayout},
-	},
+	interface::{catalog::storage::StorageId, store::EntryKind},
 	key::{
-		row::{PartitionedRowKey, RowKey, StoragePartitionedRowKey, StorageRowKey},
-		series::{
-			PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, SeriesRowKey, SeriesRowKeyRange,
-			StoragePartitionedSeriesKey, StorageSeriesKey,
-		},
-		typed::{BoundedKey, DenseKey, Edge, range::KeyRange},
+		row::StorageRowKey,
+		typed::{DenseKey, Edge},
 	},
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_store::{
-	coverage::{
-		cursor::{Cursor, ServedChunk as TierChunk},
-		interval::Interval,
-		plan::{DEFAULT_GAP_GUARD, Segment},
-	},
+	coverage::plan::DEFAULT_GAP_GUARD,
 	tier::range::{
-		DEFAULT_COVERAGE_INTERVALS, Materialize, RangeConfig, RangeDomain, RangeMetrics, RangeRows,
-		RangeShardMetrics, RangeTier, RowBytes,
+		DEFAULT_COVERAGE_INTERVALS, RangeConfig, RangeDomain, RangeMetrics, RangeShardMetrics, RangeTier,
+		RowBytes,
 	},
 };
-use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, RawEntry};
+use reifydb_store_commit::RangeBatch;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVec, value::row_number::RowNumber};
 use tracing::instrument;
 
@@ -95,138 +86,6 @@ pub trait NarrowLayout: DenseKey + Copy {
 	fn storage_start(storage: StorageId) -> EncodedKey;
 
 	fn storage_end(storage: StorageId) -> EncodedKey;
-}
-
-impl NarrowLayout for StorageRowKey {
-	type Wide = RowKey;
-
-	fn kind(storage: StorageId) -> EntryKind {
-		EntryKind::Source(storage, EntryLayout::Row)
-	}
-
-	fn owns(kind: EntryKind) -> Option<StorageId> {
-		match kind {
-			EntryKind::Source(storage, EntryLayout::Row) => Some(storage),
-			_ => None,
-		}
-	}
-
-	fn narrow(kind: EntryKind, key: &EncodedKey) -> Option<Self> {
-		let storage = Self::owns(kind)?;
-		let row = RowKey::decode(key)?;
-		(row.storage == storage).then(|| StorageRowKey::from(row))
-	}
-
-	fn widen(storage: StorageId, key: &Self) -> EncodedKey {
-		RowKey::encoded(storage, key.row())
-	}
-
-	fn storage_start(storage: StorageId) -> EncodedKey {
-		RowKey::storage_start(storage)
-	}
-
-	fn storage_end(storage: StorageId) -> EncodedKey {
-		RowKey::storage_end(storage)
-	}
-}
-
-impl NarrowLayout for StoragePartitionedRowKey {
-	type Wide = PartitionedRowKey;
-
-	fn kind(storage: StorageId) -> EntryKind {
-		EntryKind::PartitionedSource(storage, EntryLayout::Row)
-	}
-
-	fn owns(kind: EntryKind) -> Option<StorageId> {
-		match kind {
-			EntryKind::PartitionedSource(storage, EntryLayout::Row) => Some(storage),
-			_ => None,
-		}
-	}
-
-	fn narrow(kind: EntryKind, key: &EncodedKey) -> Option<Self> {
-		let storage = Self::owns(kind)?;
-		let row = PartitionedRowKey::decode(key)?;
-		(row.storage == storage).then(|| StoragePartitionedRowKey::from(row))
-	}
-
-	fn widen(storage: StorageId, key: &Self) -> EncodedKey {
-		PartitionedRowKey::encoded(storage, key.partition(), key.row())
-	}
-
-	fn storage_start(storage: StorageId) -> EncodedKey {
-		PartitionedRowKey::storage_start(storage)
-	}
-
-	fn storage_end(storage: StorageId) -> EncodedKey {
-		PartitionedRowKey::storage_end(storage)
-	}
-}
-
-impl NarrowLayout for StorageSeriesKey {
-	type Wide = SeriesRowKey;
-
-	fn kind(storage: StorageId) -> EntryKind {
-		EntryKind::Source(storage, EntryLayout::Series)
-	}
-
-	fn owns(kind: EntryKind) -> Option<StorageId> {
-		match kind {
-			EntryKind::Source(storage, EntryLayout::Series) => Some(storage),
-			_ => None,
-		}
-	}
-
-	fn narrow(kind: EntryKind, key: &EncodedKey) -> Option<Self> {
-		let storage = Self::owns(kind)?;
-		let row = SeriesRowKey::decode(key)?;
-		(row.storage == storage).then(|| StorageSeriesKey::from(row))
-	}
-
-	fn widen(storage: StorageId, key: &Self) -> EncodedKey {
-		key.with_storage(storage).encode()
-	}
-
-	fn storage_start(storage: StorageId) -> EncodedKey {
-		SeriesRowKeyRange::storage_start(storage)
-	}
-
-	fn storage_end(storage: StorageId) -> EncodedKey {
-		SeriesRowKeyRange::storage_end(storage)
-	}
-}
-
-impl NarrowLayout for StoragePartitionedSeriesKey {
-	type Wide = PartitionedSeriesRowKey;
-
-	fn kind(storage: StorageId) -> EntryKind {
-		EntryKind::PartitionedSource(storage, EntryLayout::Series)
-	}
-
-	fn owns(kind: EntryKind) -> Option<StorageId> {
-		match kind {
-			EntryKind::PartitionedSource(storage, EntryLayout::Series) => Some(storage),
-			_ => None,
-		}
-	}
-
-	fn narrow(kind: EntryKind, key: &EncodedKey) -> Option<Self> {
-		let storage = Self::owns(kind)?;
-		let row = PartitionedSeriesRowKey::decode(key)?;
-		(row.storage == storage).then(|| StoragePartitionedSeriesKey::from(row))
-	}
-
-	fn widen(storage: StorageId, key: &Self) -> EncodedKey {
-		key.with_storage(storage).encode()
-	}
-
-	fn storage_start(storage: StorageId) -> EncodedKey {
-		PartitionedSeriesRowKeyRange::storage_start(storage)
-	}
-
-	fn storage_end(storage: StorageId) -> EncodedKey {
-		PartitionedSeriesRowKeyRange::storage_end(storage)
-	}
 }
 
 pub fn resume_after<L: NarrowLayout>(kind: EntryKind, last: &EncodedKey) -> Option<EncodedKey> {
@@ -486,190 +345,6 @@ impl MultiRangeTier {
 			})
 			.collect()
 	}
-
-	pub fn materialize_scanned_chunk(
-		&self,
-		table: EntryKind,
-		lo: &EncodedKey,
-		through: &EncodedKey,
-		entries: &[RawEntry],
-		head_token: u64,
-		retractions: u64,
-	) -> bool {
-		if !table.caches_ranges() {
-			return false;
-		}
-		let (Some(lo), Some(through)) =
-			(narrow_bound(table, lo.as_slice()), narrow_bound(table, through.as_slice()))
-		else {
-			return false;
-		};
-		let rows: RangeRows<MultiDomain> = entries
-			.iter()
-			.filter_map(|entry| {
-				narrow(table, &entry.key).map(|key| {
-					(
-						key,
-						MultiRow {
-							version: entry.version,
-							value: entry.value.clone(),
-						},
-					)
-				})
-			})
-			.collect();
-		let proven = just_past(&through);
-		self.tier.raise_head(table, &lo, &proven, rows.first().map(|(key, _)| key), head_token);
-		let Some(start) = anchor(table, &lo, &rows) else {
-			return false;
-		};
-		if !proven.covers(&start) {
-			return false;
-		}
-		let Some(scan) = self.tier.plan_scan(table, &KeyRange::new(Included(start), bound(&through))) else {
-			return false;
-		};
-		if self.tier.retractions() != retractions {
-			return false;
-		}
-		let span = Interval::new(Edge::Key(start), proven);
-		matches!(self.tier.materialize(&scan, &span, &rows), Materialize::Materialized)
-	}
-
-	#[allow(clippy::too_many_arguments)]
-	pub fn serve_persistent_chunk(
-		&self,
-		table: EntryKind,
-		cursor: &mut RangeCursor,
-		start: &[u8],
-		end: &[u8],
-		scope: MultiVersionScope,
-		batch_size: usize,
-		descending: bool,
-	) -> ServedChunk {
-		if descending || !table.caches_ranges() {
-			return ServedChunk::Gap;
-		}
-		let (Some(range_lo), Some(range_hi)) = (narrow_bound(table, start), narrow_bound(table, end)) else {
-			return ServedChunk::Gap;
-		};
-		let hi = just_past(&range_hi);
-		if hi <= range_lo {
-			return ServedChunk::Gap;
-		}
-		let lo = match cursor.last_key() {
-			Some(last) if last.as_slice() >= start => match narrow(table, last) {
-				Some(last) => match last.successor() {
-					Some(next) => Edge::Key(next),
-					None => return ServedChunk::Gap,
-				},
-				None => return ServedChunk::Gap,
-			},
-			_ => range_lo,
-		};
-		if hi <= lo {
-			return ServedChunk::Gap;
-		}
-		let Some(low) = lo.lowest() else {
-			return ServedChunk::Gap;
-		};
-
-		let Some(scan) = self.tier.plan_scan(table, &KeyRange::new(Included(low), bound(&range_hi))) else {
-			return self.chunk_proven_empty(table, &lo, &range_hi, cursor);
-		};
-		let Some(Segment::Resident(segment)) = scan.segments().first() else {
-			return self.chunk_proven_empty(table, &lo, &range_hi, cursor);
-		};
-		let Some(at) = segment.start.anchor() else {
-			return ServedChunk::Gap;
-		};
-		let partition = PartitionId::of(table, &at);
-		let counters = &self.serves[self.tier.shard_index(&partition)];
-		if scan.advanced() {
-			counters.head_advances.fetch_add(1, Ordering::Relaxed);
-		}
-
-		let storage = partition.storage();
-		let mut served = Cursor::<(), StorageRowKey>::new();
-		let TierChunk::Served(rows) = self.tier.serve(&scan, segment, &mut served, batch_size) else {
-			return ServedChunk::Gap;
-		};
-		let out: Vec<RawEntry> = rows
-			.into_iter()
-			.filter(|(_, row)| scope.contains(row.version))
-			.map(|(key, row)| RawEntry {
-				key: StorageRowKey::widen(storage, &key),
-				version: row.version,
-				value: row.value,
-			})
-			.collect();
-
-		let exhausted = served.is_exhausted() && stops_in_band(table, end) && segment.end >= hi;
-		if !exhausted && out.is_empty() {
-			return ServedChunk::Gap;
-		}
-		counters.served.fetch_add(1, Ordering::Relaxed);
-		counters.rows.fetch_add(out.len() as u64, Ordering::Relaxed);
-		served_chunk(out, cursor, exhausted)
-	}
-
-	fn chunk_proven_empty(
-		&self,
-		table: EntryKind,
-		lo: &Edge<StorageRowKey>,
-		range_hi: &Edge<StorageRowKey>,
-		cursor: &mut RangeCursor,
-	) -> ServedChunk {
-		if self.tier.head_proves_empty(table, lo, range_hi) {
-			return served_chunk(Vec::new(), cursor, true);
-		}
-		ServedChunk::Gap
-	}
-}
-
-fn just_past(end: &Edge<StorageRowKey>) -> Edge<StorageRowKey> {
-	match end {
-		Edge::Key(key) => Edge::just_past(key),
-		other => other.clone(),
-	}
-}
-
-fn bound(end: &Edge<StorageRowKey>) -> Bound<StorageRowKey> {
-	match end {
-		Edge::Bottom => Bound::Excluded(StorageRowKey::low()),
-		Edge::Key(key) | Edge::AfterKey(key) => Included(*key),
-		Edge::Top => Bound::Unbounded,
-	}
-}
-
-fn anchor(table: EntryKind, lo: &Edge<StorageRowKey>, rows: &RangeRows<MultiDomain>) -> Option<StorageRowKey> {
-	match lo {
-		Edge::Bottom => {
-			let (first, _) = rows.first()?;
-			MultiDomain::span(&PartitionId::of(table, first)).0.lowest()
-		}
-		Edge::Key(key) => Some(*key),
-		Edge::AfterKey(_) | Edge::Top => None,
-	}
-}
-
-fn served_chunk(out: Vec<RawEntry>, cursor: &mut RangeCursor, exhausted: bool) -> ServedChunk {
-	reifydb_assertions! {
-		assert!(
-			exhausted || !out.is_empty(),
-			"a chunk that reports more must carry an entry, otherwise last_key never advances and the store's scan loop, which now ends only when every tier cursor is exhausted, spins forever"
-		);
-	}
-	if let Some(last) = out.last() {
-		cursor.advance(last.key.clone());
-	}
-	if exhausted {
-		cursor.finish();
-	}
-	ServedChunk::Served(RangeBatch {
-		entries: out,
-		has_more: !exhausted,
-	})
 }
 
 impl MetricsCollector for MultiRangeTier {

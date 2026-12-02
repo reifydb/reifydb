@@ -9,9 +9,9 @@ use reifydb_value::error::ValueError;
 use crate::{
 	actors::pending::PendingWrite,
 	delta::RemoveVisibility,
-	error::diagnostic::flow::flow_state_batch_key_unframed,
+	error::diagnostic::flow::state::flow_state_batch_key_unframed,
 	internal_err,
-	key::operator::state::{GroupStateKey, is_framed_inner},
+	key::operator::state::{GroupStateKey, mask::is_framed_inner},
 };
 
 pub struct StateBatch {

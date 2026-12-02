@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::expression::VariableExpression;
+use reifydb_core::expression::reference::VariableExpression;
 use reifydb_value::fragment::Fragment;
 
 use super::*;

@@ -16,7 +16,11 @@ use reifydb::{Database, embedded};
 use reifydb_allocator::backend::ALLOCATOR as BACKEND;
 use reifydb_benches::{BenchReport, env_flag, env_usize};
 use reifydb_core::value::{
-	batch::{batch, concat, filter, take_rows},
+	batch::{
+		batch,
+		combine::concat,
+		select::{filter, take_rows},
+	},
 	column::{builder::ColumnBuilder, factory},
 };
 use reifydb_runtime::context::clock::Clock;

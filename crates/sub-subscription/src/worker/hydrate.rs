@@ -11,12 +11,12 @@ use reifydb_core::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
 			flow::FlowId,
-			id::SubscriptionId,
+			id::subscription::SubscriptionId,
 		},
 		change::{Change, StagedBatch},
 	},
 	internal_err,
-	value::batch::{concat, take_rows},
+	value::batch::{combine::concat, select::take_rows},
 };
 use reifydb_engine::{
 	backfill,

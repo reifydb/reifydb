@@ -10,7 +10,7 @@ use reifydb_value::{
 use super::{Asc, Desc, Direction, KeyField, KeyScalar};
 use crate::{
 	key::{
-		operator::state::GroupId,
+		operator::state::group::GroupId,
 		typed::{BoundedKey, DenseKey},
 	},
 	metrics::heap::HeapSize,

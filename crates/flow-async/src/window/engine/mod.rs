@@ -21,7 +21,10 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::window::{Emit, WindowMeta, WindowMetaSuffix},
-			state::{GroupId, GroupStateKey, IntoGroupStateKey, KeyspaceId, OperatorStateKey},
+			state::{
+				GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId,
+				group_key::IntoGroupStateKey,
+			},
 		},
 		typed::direction::{Asc, Desc},
 	},

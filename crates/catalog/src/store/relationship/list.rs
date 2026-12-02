@@ -4,10 +4,13 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
-		id::{ColumnId, NamespaceId, RelationshipId, TableId},
+		id::{
+			column::ColumnId,
+			object::{NamespaceId, RelationshipId, TableId},
+		},
 		relationship::{Relationship, RelationshipCardinality, RelationshipJunction},
 	},
-	key::catalog::RelationshipKey,
+	key::catalog::object::RelationshipKey,
 	return_internal_error,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

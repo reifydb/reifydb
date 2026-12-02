@@ -9,6 +9,7 @@ pub mod handler;
 pub mod index;
 pub mod migration;
 pub mod namespace;
+pub(crate) mod node;
 pub mod primary_key;
 pub mod procedure;
 pub mod property;
@@ -33,7 +34,7 @@ use reifydb_core::{
 	interface::catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 	partition::PartitionError,
 };
-use reifydb_rql_frontend::ast::ast::{Ast, AstCreate, AstLiteral, AstViewStorageKind};
+use reifydb_rql_frontend::ast::ast::{Ast, create::AstCreate, create_view::AstViewStorageKind, query::AstLiteral};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
@@ -42,8 +43,11 @@ use reifydb_value::{
 };
 
 use crate::plan::logical::{
-	Compiler, CreateAuthenticationNode, CreateIdentityAttributeNode, CreateIdentityNode, CreatePolicyNode,
-	CreateRoleNode, LogicalPlan,
+	Compiler, LogicalPlan,
+	security::{
+		CreateAuthenticationNode, CreateIdentityAttributeNode, CreateIdentityNode, CreatePolicyNode,
+		CreateRoleNode,
+	},
 };
 
 impl<'bump> Compiler<'bump> {

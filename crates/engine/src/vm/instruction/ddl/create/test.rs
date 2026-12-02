@@ -4,7 +4,7 @@
 use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::test::TestToCreate;
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::CreateTestNode;
+use reifydb_rql::nodes::create::CreateTestNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

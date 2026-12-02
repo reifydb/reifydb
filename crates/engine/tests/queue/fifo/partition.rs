@@ -10,7 +10,7 @@ use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::QueueId,
+			id::buffer::QueueId,
 			queue::{Queue, QueueItemState, QueueItemStatus, decode_queue_item_state},
 		},
 		store::SingleVersionRange,

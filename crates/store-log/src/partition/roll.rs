@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, Term, record::Record};
+use reifydb_runtime::io::fs::{Create, Filesystem, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink};
+use reifydb_value::clock::ClockNow;
+
+use crate::{
+	error::StoreLogError,
+	index::Index,
+	partition::{
+		Partition,
+		files::{after, before, new_pair, remove},
+		index_name, log_name,
+	},
+	reader::clamp,
+	segment::{Scan, Segment, scan},
+};
+
+impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDir + Unlink, C: ClockNow>
+	Partition<F, C>
+{
+	pub fn compact_to(&mut self, index: LogIndex) -> Result<(), StoreLogError> {
+		let mut state = self.vote.state();
+		if index == state.snapshot_index {
+			return Ok(());
+		}
+		let low = state.snapshot_index;
+		let high = self.commit_index();
+		let found = if index >= low && index <= high {
+			self.record_at(index)?
+		} else {
+			None
+		};
+		let Some(record) = found else {
+			return Err(StoreLogError::CompactOutOfRange {
+				dir: self.dir.clone(),
+				low,
+				high,
+				found: index,
+			});
+		};
+		state.snapshot_index = index;
+		state.snapshot_term = record.term;
+		self.vote.save(state)
+	}
+
+	pub fn rebase(&mut self, index: LogIndex, term: Term) -> Result<(), StoreLogError> {
+		let mut state = self.vote.state();
+		state.commit_index = state.commit_index.max(index);
+		state.snapshot_index = index;
+		state.snapshot_term = term;
+		self.vote.save(state)?;
+		self.empty_to(after(index))?;
+		Ok(())
+	}
+
+	pub fn last_index(&self) -> Option<LogIndex> {
+		self.tail().map(|(index, _)| index)
+	}
+
+	pub fn last_term(&self) -> Option<Term> {
+		self.tail().map(|(_, term)| term)
+	}
+
+	pub(crate) fn tail(&self) -> Option<(LogIndex, Term)> {
+		self.last.or_else(|| {
+			let state = self.vote.state();
+			(state.snapshot_index != LogIndex::ZERO).then_some((state.snapshot_index, state.snapshot_term))
+		})
+	}
+
+	pub(crate) fn behind_snapshot(&self) -> Result<bool, StoreLogError> {
+		let state = self.vote.state();
+		let held = self.last.map(|(index, _)| index).unwrap_or(before(self.base_indexes[0]));
+		if held < state.snapshot_index {
+			return Ok(true);
+		}
+		Ok(state.snapshot_index != LogIndex::ZERO
+			&& self.record_at(state.snapshot_index)?
+				.is_some_and(|record| record.term != state.snapshot_term))
+	}
+
+	pub(crate) fn empty_to(&mut self, base_index: LogIndex) -> Result<Scan, StoreLogError> {
+		for base in self.bases[1..].iter().rev() {
+			remove(&self.fs, &self.dir.join(log_name(*base)))?;
+			remove(&self.fs, &self.dir.join(index_name(*base)))?;
+		}
+		self.bases.truncate(1);
+		self.base_indexes.truncate(1);
+		let base = self.bases[0];
+		let log = self.dir.join(log_name(base));
+		let (mut segment, _) = Segment::recover(&self.fs, &log)?;
+		segment.reset(self.config.segment_bytes)?;
+		let scanned = scan(&self.fs, &log)?;
+		let (mut index, _) = Index::recover(
+			&self.fs,
+			&self.dir.join(index_name(base)),
+			self.config.index_interval,
+			&scanned,
+		)?;
+		index.rebase(base_index)?;
+		self.fs.sync_dir(&self.dir)?;
+		self.segment = segment;
+		self.index = index;
+		self.base_indexes[0] = base_index;
+		self.timestamps = None;
+		self.head = None;
+		self.last = None;
+		self.opened_at = self.clock.now();
+		clamp(&self.fs, &self.dir, LogVersion::ZERO)?;
+		Ok(scanned)
+	}
+
+	pub(crate) fn must_roll(&self, record: &Record) -> bool {
+		let head = self.segment.head();
+		if head == LogOffset::ZERO {
+			return false;
+		}
+		if head.as_u64() + record.encoded_len() as u64 > self.segment.capacity().as_bytes() {
+			return true;
+		}
+		self.aged()
+	}
+
+	fn aged(&self) -> bool {
+		match self.clock.now().checked_sub(self.config.segment_age) {
+			Some(deadline) => self.opened_at <= deadline,
+			None => false,
+		}
+	}
+
+	pub(crate) fn roll(&mut self, base: LogVersion, base_index: LogIndex) -> Result<(), StoreLogError> {
+		self.seal()?;
+		let (segment, index) = new_pair(&self.fs, &self.dir, self.config, base, base_index)?;
+		self.segment = segment;
+		self.index = index;
+		self.bases.push(base);
+		self.base_indexes.push(base_index);
+		self.timestamps = None;
+		self.opened_at = self.clock.now();
+		Ok(())
+	}
+}

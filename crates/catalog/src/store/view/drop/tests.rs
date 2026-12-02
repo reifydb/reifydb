@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::{QueueId, ViewId},
-	key::catalog::{ViewQueueKey, ViewRingBufferKey},
+	interface::catalog::id::{buffer::QueueId, object::ViewId},
+	key::catalog::object::{ViewQueueKey, ViewRingBufferKey},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;

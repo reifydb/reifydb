@@ -11,11 +11,11 @@ use reifydb_codec::row::{
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
-		catalog::{id::TableId, object::ObjectId},
+		catalog::{id::object::TableId, object::ObjectId},
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
 	value::{
-		batch::{batch, concat},
+		batch::{batch, combine::concat},
 		column::builder::ColumnBuilder,
 	},
 };

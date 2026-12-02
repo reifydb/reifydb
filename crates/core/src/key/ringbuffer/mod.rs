@@ -8,12 +8,15 @@ use reifydb_value::value::partition::Partition;
 use super::KeyTag;
 use crate::{
 	interface::catalog::{
-		id::{RingBufferId, SeriesId, TableId, ViewId},
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			object::{TableId, ViewId},
+		},
 		object::ObjectId,
 		storage::StorageId,
 	},
 	key::{
-		any::{Field, KeyFields, RawEncoding, Width},
+		any::field::{Field, KeyFields, RawEncoding, Width},
 		bound::{TaggedKeyBoundRange, object_fields},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
 	},

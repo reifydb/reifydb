@@ -10,7 +10,8 @@ use crate::{
 		ast::{
 			Ast,
 			Ast::{Infix, Literal},
-			AstInfix, AstLiteral, InfixOperator,
+			expression::{AstInfix, InfixOperator},
+			query::AstLiteral,
 		},
 		parse::parse,
 	},

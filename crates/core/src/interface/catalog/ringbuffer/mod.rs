@@ -9,7 +9,7 @@ use crate::{
 	common::TimeSource,
 	interface::catalog::{
 		column::Column,
-		id::{NamespaceId, RingBufferId},
+		id::{buffer::RingBufferId, object::NamespaceId},
 		key::PrimaryKey,
 	},
 	return_internal_error,

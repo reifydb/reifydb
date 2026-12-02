@@ -2,7 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	id::{RingBufferId, SeriesId, TableId},
+	id::{
+		buffer::{RingBufferId, SeriesId},
+		object::TableId,
+	},
 	object::ObjectId,
 };
 use reifydb_value::value::dictionary::DictionaryId;

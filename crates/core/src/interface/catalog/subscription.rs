@@ -6,7 +6,7 @@ use std::sync::Arc;
 use arrow_array::RecordBatch;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
-use crate::interface::catalog::id::SubscriptionId;
+use crate::interface::catalog::id::subscription::SubscriptionId;
 
 pub trait SubscriptionInspector: Send + Sync {
 	fn inspect(&self, id: SubscriptionId) -> Result<Option<RecordBatch>, ValueError>;

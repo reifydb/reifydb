@@ -7,7 +7,7 @@ use arrow_schema::{DataType, FieldRef};
 use datafusion_common::{DataFusionError, internal_err};
 use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature};
 use reifydb_core::{
-	expression::{ContainsExpression, Expression},
+	expression::{Expression, binary::ContainsExpression},
 	value::column::factory,
 };
 use reifydb_value::fragment::Fragment;

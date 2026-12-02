@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	column::ColumnIndex,
-	id::{ColumnId, TableId},
+	id::{column::ColumnId, object::TableId},
 	property::{ColumnPropertyKind, ColumnSaturationStrategy},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

@@ -11,10 +11,13 @@ use reifydb_value::value::row_number::RowNumber;
 
 use super::{OwnedField, TaggedKeyBound, TaggedKeyBoundRange, object_fields};
 use crate::{
-	interface::catalog::{id::TableId, object::ObjectId, storage::StorageId},
+	interface::catalog::{id::object::TableId, object::ObjectId, storage::StorageId},
 	key::{
-		any::{Field, TaggedKey, Width},
-		catalog::{DictionaryKey, KeySerializerCatalogExt, TableKey},
+		any::{
+			TaggedKey,
+			field::{Field, Width},
+		},
+		catalog::{KeySerializerCatalogExt, dictionary::DictionaryKey, object::TableKey},
 		row::RowKey,
 		tag::KeyTag,
 	},
@@ -290,10 +293,10 @@ use smallvec::smallvec;
 
 use super::*;
 use crate::{
-	interface::catalog::id::IndexId,
+	interface::catalog::id::index::IndexId,
 	key::{
-		any::{ByteEncoding, RawEncoding},
-		catalog::IndexEntryKey,
+		any::field::{ByteEncoding, RawEncoding},
+		catalog::index::IndexEntryKey,
 	},
 	value::index::encoded::EncodedIndexKey,
 };

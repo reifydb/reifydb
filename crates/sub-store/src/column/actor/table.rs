@@ -11,13 +11,13 @@ use reifydb_core::{
 	event::{EventListener, transaction::PostCommitEvent},
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
-		id::TableId,
+		id::object::TableId,
 		storage::StorageId,
 		table::Table,
 	},
 	key::{
 		any::TaggedKey,
-		row::{PartitionedRowKey, RowKey},
+		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 };
 use reifydb_engine::{

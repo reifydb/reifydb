@@ -9,7 +9,7 @@ use reifydb_value::value::{
 };
 
 use super::*;
-use crate::interface::catalog::{column::ColumnIndex, id::ColumnId};
+use crate::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
 
 fn pool(dictionary_id: Option<DictionaryId>) -> Vec<Column> {
 	vec![Column {

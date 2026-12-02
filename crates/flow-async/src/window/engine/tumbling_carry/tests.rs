@@ -7,7 +7,7 @@ use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
 use reifydb_core::{
 	key::operator::{
 		keyspace::due::FORGOTTEN_AT_FLUSH,
-		state::{GroupStateKey, GroupStateRange, KeyspaceId, KeyspaceMask, OperatorStateKey},
+		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group_key::GroupStateRange, mask::KeyspaceMask},
 	},
 	state::{
 		batch::StateBatch,
@@ -27,7 +27,7 @@ use crate::{
 	window::{
 		accumulator::{AccumulatorOp, invertible::entry_map::EntryMapAccumulator, tests::events},
 		coord::ByDateTime,
-		engine::config::WindowEngineConfig,
+		engine::{EmitKind, WindowResult, config::WindowEngineConfig, tumbling::TumblingBuckets},
 	},
 };
 

@@ -8,7 +8,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	actors::pending::PendingWrite,
-	key::operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask},
+	key::operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	state::{
 		batch::StateBatch,
 		timer::{GroupSweep, StateStore, sweep_order},

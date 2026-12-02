@@ -6,7 +6,10 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
-use reifydb_rql_frontend::ast::ast::{AstColumnProperty, AstCreateRingBuffer, AstType};
+use reifydb_rql_frontend::ast::ast::{
+	column::{AstColumnProperty, AstType},
+	create_object::AstCreateRingBuffer,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -17,10 +20,10 @@ use reifydb_value::{
 use crate::{
 	convert_data_type_with_constraints,
 	plan::logical::{
-		Compiler, CreateRingBufferNode, LogicalPlan,
+		Compiler, LogicalPlan,
 		create::{
-			column_saturation_property, reject_column_default, reject_dictionary_on_decimal,
-			reject_digest_partition_columns,
+			column_saturation_property, node::CreateRingBufferNode, reject_column_default,
+			reject_dictionary_on_decimal, reject_digest_partition_columns,
 		},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},

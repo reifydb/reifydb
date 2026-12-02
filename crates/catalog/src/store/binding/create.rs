@@ -4,9 +4,9 @@
 use reifydb_core::{
 	interface::catalog::{
 		binding::{Binding, BindingFormat, BindingProtocol},
-		id::{NamespaceId, ProcedureId},
+		id::{object::NamespaceId, routine::ProcedureId},
 	},
-	key::{catalog::BindingKey, namespace::NamespaceBindingKey},
+	key::{catalog::handler::BindingKey, namespace::NamespaceBindingKey},
 };
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;

@@ -7,10 +7,10 @@ use collections::HashSet;
 use reifydb_core::{
 	interface::catalog::{
 		change::CatalogTrackPrimaryKeyChangeOperations,
-		id::{ColumnId, PrimaryKeyId},
+		id::{column::ColumnId, index::PrimaryKeyId},
 		object::ObjectId,
 	},
-	key::catalog::PrimaryKeyKey,
+	key::catalog::index::PrimaryKeyKey,
 	return_internal_error,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

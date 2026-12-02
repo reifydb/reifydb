@@ -4,7 +4,10 @@
 use reifydb_core::{
 	internal_error,
 	value::{
-		batch::{batch, from_rows, is_scalar, scalar_value},
+		batch::{
+			batch, from_rows,
+			scalar::{is_scalar, scalar_value},
+		},
 		column::{builder::ColumnBuilder, factory},
 	},
 };

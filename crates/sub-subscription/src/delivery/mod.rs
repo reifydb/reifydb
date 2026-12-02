@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::RecordBatch;
-use reifydb_core::interface::{catalog::id::SubscriptionId, change::StagedBatch};
+use reifydb_core::interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::value::diff_type::DiffType;
 

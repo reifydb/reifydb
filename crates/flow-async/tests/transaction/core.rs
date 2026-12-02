@@ -12,7 +12,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::{
 		catalog::{
-			id::{IndexId, TableId},
+			id::{index::IndexId, object::TableId},
 			object::ObjectId,
 		},
 		store::WalkStep,
@@ -20,7 +20,7 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
-		catalog::IndexEntryKey,
+		catalog::index::IndexEntryKey,
 	},
 	value::index::encoded::EncodedIndexKey,
 };

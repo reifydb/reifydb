@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::NamespaceId,
+	interface::catalog::id::object::NamespaceId,
 	key::{
 		any::TaggedKey,
 		namespace::{

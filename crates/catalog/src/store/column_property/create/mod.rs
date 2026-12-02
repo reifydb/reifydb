@@ -3,10 +3,10 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::ColumnId,
+		id::column::ColumnId,
 		property::{ColumnProperty, ColumnPropertyKind},
 	},
-	key::catalog::ColumnPropertyKey,
+	key::catalog::object::ColumnPropertyKey,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;

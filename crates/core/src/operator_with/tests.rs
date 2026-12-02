@@ -9,9 +9,10 @@ use reifydb_value::{
 	value::{Value, duration::Duration},
 };
 
-use super::{
-	ApplyWith, JoinSpans, JoinWith, LookupWith, OnEmpty, WindowKind, WindowKnobs, WindowSize, WithSpan,
-	decode_apply_with, encode_apply_with,
+use super::{ApplyWith, JoinSpans, JoinWith, LookupWith, WindowKind, WindowKnobs, WindowSize, WithSpan};
+use crate::{
+	common::OnEmpty,
+	operator_with::codec::{decode_apply_with, encode_apply_with},
 };
 
 fn secs(n: i64) -> Duration {

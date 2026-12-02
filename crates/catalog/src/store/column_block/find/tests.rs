@@ -5,7 +5,11 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		column_block::ColumnBlockSource,
-		id::{ColumnBlockId, NamespaceId, SeriesId, TableId},
+		id::{
+			buffer::SeriesId,
+			column::ColumnBlockId,
+			object::{NamespaceId, TableId},
+		},
 	},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

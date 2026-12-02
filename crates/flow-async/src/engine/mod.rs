@@ -20,7 +20,7 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
-		id::{TableId, ViewId},
+		id::object::{TableId, ViewId},
 		object::ObjectId,
 	},
 };

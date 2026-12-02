@@ -7,7 +7,10 @@ use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow_schema::{FieldRef, Schema, SchemaRef};
 use reifydb_core::{
 	common::CommitVersion,
-	expression::{AliasExpression, ColumnExpression, Expression, IdentExpression},
+	expression::{
+		AliasExpression, Expression,
+		reference::{ColumnExpression, IdentExpression},
+	},
 	interface::{
 		catalog::{column::Column, dictionary::Dictionary, flow::OperatorId, series::Series, sumtype::SumType},
 		change::{Change, Diff},

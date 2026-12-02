@@ -4,10 +4,10 @@
 use reifydb_core::{
 	interface::catalog::{
 		flow::FlowId,
-		id::{NamespaceId, ViewId, WindowedViewGroupId},
+		id::object::{NamespaceId, ViewId, WindowedViewGroupId},
 		windowed_view_group::WindowedViewGroup,
 	},
-	key::{catalog::WindowedViewGroupKey, namespace::NamespaceWindowedViewGroupKey},
+	key::{catalog::object::WindowedViewGroupKey, namespace::NamespaceWindowedViewGroupKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};

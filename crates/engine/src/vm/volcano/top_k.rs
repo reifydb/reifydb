@@ -6,7 +6,11 @@ use reifydb_core::{
 	error::diagnostic::query,
 	sort::{SortDirection, SortKey},
 	value::{
-		batch::{concat, data_size, head, take_rows},
+		batch::{
+			combine::concat,
+			select::{head, take_rows},
+			size::data_size,
+		},
 		column::headers::ColumnHeaders,
 	},
 };

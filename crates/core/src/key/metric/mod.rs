@@ -8,7 +8,7 @@ use super::KeyTag;
 use crate::{
 	interface::{catalog::metrics::MetricsId, store::Tier},
 	key::{
-		any::{Field, KeyFields, Width},
+		any::field::{Field, KeyFields, Width},
 		catalog::{KeyDeserializerCatalogExt, KeySerializerCatalogExt},
 	},
 };

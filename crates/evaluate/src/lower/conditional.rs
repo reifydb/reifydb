@@ -7,7 +7,7 @@ use arrow_array::BooleanArray;
 use arrow_schema::{DataType, FieldRef};
 use datafusion_common::{DataFusionError, internal_err};
 use datafusion_expr::{ColumnarValue, Expr, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, expr::Case};
-use reifydb_core::expression::{Expression, IfExpression};
+use reifydb_core::expression::{Expression, compound::IfExpression};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,

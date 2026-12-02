@@ -11,7 +11,9 @@ use reifydb_core::{
 	common::OperatorClass,
 	error::CoreError,
 	interface::{catalog::flow::OperatorId, change::Diff},
-	key::operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceId, KeyspaceMask},
+	key::operator::state::{
+		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
+	},
 	state::{
 		batch::StateBatch,
 		timer::{TimerKind, TimerMove},

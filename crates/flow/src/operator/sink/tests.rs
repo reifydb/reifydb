@@ -6,7 +6,7 @@ use std::sync::Arc;
 use arrow_array::UInt64Array;
 use reifydb_codec::row::{shape::RowShapeField, table::EncodedTableRow};
 use reifydb_core::{
-	interface::catalog::{column::ColumnIndex, id::ColumnId},
+	interface::catalog::{column::ColumnIndex, id::column::ColumnId},
 	value::{batch::batch, column::builder::ColumnBuilder},
 };
 use reifydb_value::value::{

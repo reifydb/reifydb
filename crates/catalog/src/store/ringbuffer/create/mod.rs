@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{ColumnId, NamespaceId, RingBufferId},
+		id::{buffer::RingBufferId, column::ColumnId, object::NamespaceId},
 		property::ColumnPropertyKind,
 		ringbuffer::{RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
 	},

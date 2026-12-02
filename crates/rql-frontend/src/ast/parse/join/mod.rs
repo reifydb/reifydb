@@ -6,7 +6,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{AstJoin, AstJoinExpressionPair, AstUsingClause, JoinConnector},
+		ast::query::{AstJoin, AstJoinExpressionPair, AstUsingClause, JoinConnector},
 		parse::{Parser, Precedence},
 	},
 	bump::{BumpBox, BumpFragment},

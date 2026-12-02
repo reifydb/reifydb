@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_frontend::ast::ast::AstCreateMigration;
+use reifydb_rql_frontend::ast::ast::handler::AstCreateMigration;
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{Compiler, CreateMigrationNode, LogicalPlan};
+use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateMigrationNode};
 
 impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_migration(

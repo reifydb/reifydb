@@ -15,7 +15,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb::{
 	Database, IdentityId, Params, ValueError,
 	core::{
-		interface::catalog::{id::SubscriptionId, subscription::SubscribeOptions},
+		interface::catalog::{id::subscription::SubscriptionId, subscription::SubscribeOptions},
 		internal,
 	},
 	runtime::sync::mutex::Mutex,

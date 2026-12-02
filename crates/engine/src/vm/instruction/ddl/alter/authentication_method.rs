@@ -3,7 +3,7 @@
 
 use arrow_array::RecordBatch;
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::{AlterAuthenticationMethodNode, AlterMethodTtl};
+use reifydb_rql::nodes::security::{AlterAuthenticationMethodNode, AlterMethodTtl};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

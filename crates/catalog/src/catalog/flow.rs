@@ -8,7 +8,7 @@ use reifydb_core::{
 	interface::catalog::{
 		change::CatalogTrackFlowChangeOperations,
 		flow::{Flow, FlowEdgeId, FlowEntry, FlowId, FlowStatus, OperatorId},
-		id::NamespaceId,
+		id::object::NamespaceId,
 		view::ViewKind,
 	},
 	internal,

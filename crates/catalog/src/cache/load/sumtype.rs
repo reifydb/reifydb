@@ -5,12 +5,12 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::NamespaceId,
+			id::object::NamespaceId,
 			sumtype::{SumType, SumTypeKind, Variant},
 		},
 		store::MultiVersionRow,
 	},
-	key::catalog::SumTypeKey,
+	key::catalog::object::SumTypeKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};

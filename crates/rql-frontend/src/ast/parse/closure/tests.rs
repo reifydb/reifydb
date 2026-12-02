@@ -5,7 +5,7 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{Ast, LetValue},
+		ast::{Ast, control::LetValue},
 		parse::parse,
 	},
 	bump::BumpBox,

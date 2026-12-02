@@ -5,27 +5,19 @@ use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
 use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::{
-	actors::server::{
-		Operation, ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason,
-	},
-	interface::catalog::{
-		binding::Binding, id::SubscriptionId, namespace::Namespace, procedure::Procedure,
-		subscription::SubscribeOptions,
-	},
+	actors::server::Operation,
+	interface::catalog::{binding::Binding, namespace::Namespace, procedure::Procedure},
 	metrics::execution::ExecutionMetrics,
 };
 use reifydb_engine::subscription::HydrateError;
-use reifydb_runtime::{actor::reply::reply_channel, sync::mutex::Mutex};
+use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_core::{
 	cleanup::cleanup_subscription_sync,
 	errors::CreateSubscriptionError,
-	handler::{SubscribeAck, SubscribeError, handle_subscribe as shared_subscribe},
+	handler::{SubscribeAck, SubscribeError},
 };
 use reifydb_sub_server::{
 	auth::{AuthError, extract_identity_from_auth_header},
-	binding::dispatch_binding,
-	claim::{WireClaimRequest, native::dispatch_claim},
-	dispatch::dispatch,
 	execute::ExecuteError,
 	interceptor::{Protocol, RequestContext, RequestMetadata},
 };
@@ -46,17 +38,17 @@ use tonic::{
 use tracing::debug;
 
 use crate::{
-	convert::{proto_params_to_params, proto_subscribe_options},
+	convert::proto_params_to_params,
 	error::{SubServerGrpcError, diagnostic_status, with_subscribe_index},
 	generated::{
-		AdminRequest, AdminResponse, AuthenticateRequest, AuthenticateResponse, CommandRequest,
-		CommandResponse, LogoutRequest, LogoutResponse, OperationRequest, OperationResponse,
-		Params as ProtoParams, QueryRequest, QueryResponse, QueueClaimRequest, QueueClaimResponse,
-		SubscribeRequest, SubscriptionEvent, UnsubscribeRequest, UnsubscribeResponse, reify_db_server::ReifyDb,
+		AdminRequest, AdminResponse, CommandRequest, CommandResponse, OperationResponse, Params as ProtoParams,
+		QueryRequest, QueryResponse, SubscriptionEvent,
 	},
 	server_state::GrpcServerState,
-	subscription::{GrpcWireSink, SubscriptionRegistry, WireFormat},
+	subscription::{GrpcWireSink, SubscriptionRegistry},
 };
+
+mod rpc;
 
 type StreamSink = (
 	mpsc::UnboundedSender<Result<SubscriptionEvent, Status>>,
@@ -366,254 +358,6 @@ impl ReifyDbService {
 fn encode_rbcf(frames: Vec<Frame>) -> Result<Vec<u8>, Status> {
 	encode_frames(&frames, &EncodeOptions::fast())
 		.map_err(|e| Status::internal(format!("failed to RBCF-encode response: {}", e)))
-}
-
-#[tonic::async_trait]
-impl ReifyDb for ReifyDbService {
-	async fn admin(&self, request: Request<AdminRequest>) -> Result<Response<AdminResponse>, Status> {
-		if !self.admin_enabled {
-			return Err(Status::not_found("not found"));
-		}
-		let ctx = self.admin_context(request)?;
-		let (frames, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_admin_response(encode_rbcf(frames)?, &metrics))
-	}
-
-	async fn command(&self, request: Request<CommandRequest>) -> Result<Response<CommandResponse>, Status> {
-		let ctx = self.command_context(request)?;
-		let (frames, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_command_response(encode_rbcf(frames)?, &metrics))
-	}
-
-	async fn query(&self, request: Request<QueryRequest>) -> Result<Response<QueryResponse>, Status> {
-		let ctx = self.query_context(request)?;
-		let (frames, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_query_response(encode_rbcf(frames)?, &metrics))
-	}
-
-	type SubscribeStream = UnboundedReceiverStream<Result<SubscriptionEvent, Status>>;
-
-	async fn subscribe(
-		&self,
-		request: Request<SubscribeRequest>,
-	) -> Result<Response<Self::SubscribeStream>, Status> {
-		let identity = self.extract_identity(&request)?;
-		let metadata = Self::build_metadata(&request);
-		let owner = Self::stream_owner(&request, identity);
-		let inner = request.into_inner();
-		let format = WireFormat::Rbcf;
-
-		let (tx, rx, connection_id, sink) = self.build_stream_sink();
-
-		let queries: Vec<(String, Params, SubscribeOptions)> = inner
-			.subscriptions
-			.into_iter()
-			.enumerate()
-			.map(|(index, subscription)| {
-				let options = proto_subscribe_options(subscription.options).map_err(|e| {
-					SubServerGrpcError::InvalidSubscribeOptions {
-						index,
-						message: format!("subscription {index}: {e}"),
-					}
-				})?;
-				Ok((subscription.rql, Params::None, options))
-			})
-			.collect::<Result<_, SubServerGrpcError>>()?;
-		let host = self.state.subscribe_host(metadata);
-		match shared_subscribe(
-			&host,
-			connection_id,
-			identity,
-			&queries,
-			sink,
-			&self.registry,
-			format,
-			self.shutdown_rx.clone(),
-		)
-		.await
-		.unwrap_or_else(|e| panic!("gRPC subscribe failed: {e}"))
-		{
-			Ok(ack) => Ok(self.spawn_stream_cleanup(ack, tx, rx, connection_id, owner)),
-			Err(err) => Err(subscribe_error_to_status(err)),
-		}
-	}
-
-	async fn unsubscribe(
-		&self,
-		request: Request<UnsubscribeRequest>,
-	) -> Result<Response<UnsubscribeResponse>, Status> {
-		let identity = self.extract_identity(&request)?;
-		let caller = Self::stream_owner(&request, identity);
-		let inner = request.into_inner();
-		let subscription_ids = inner
-			.subscription_ids
-			.iter()
-			.map(|raw| raw.parse::<u64>().map(SubscriptionId))
-			.collect::<Result<Vec<_>, _>>()
-			.map_err(|_| Status::invalid_argument("Invalid subscription ID"))?;
-
-		for subscription_id in subscription_ids {
-			let removed = self
-				.registry
-				.connection_of(&subscription_id)
-				.filter(|connection_id| self.owns(caller, connection_id))
-				.map(|connection_id| self.registry.unsubscribe_owned(connection_id, &[subscription_id]))
-				.unwrap_or_default();
-			for subscription_id in removed {
-				let engine = self.state.engine_clone();
-				let result =
-					spawn_blocking(move || cleanup_subscription_sync(&engine, subscription_id))
-						.await;
-				match result {
-					Ok(Ok(())) => debug!("gRPC subscription {} unsubscribed", subscription_id),
-					Ok(Err(e)) => panic!("gRPC unsubscribe failed: {e}"),
-					Err(e) => {
-						panic!(
-							"gRPC unsubscribe task for subscription {subscription_id} failed: {e}"
-						)
-					}
-				}
-			}
-		}
-
-		Ok(Response::new(UnsubscribeResponse {
-			subscription_ids: inner.subscription_ids,
-		}))
-	}
-
-	async fn authenticate(
-		&self,
-		request: Request<AuthenticateRequest>,
-	) -> Result<Response<AuthenticateResponse>, Status> {
-		let caller = self.extract_identity(&request)?;
-		let inner = request.into_inner();
-
-		let (reply, receiver) = reply_channel();
-		let (actor_ref, _handle) = self.state.spawn_actor();
-		actor_ref
-			.send(ServerMessage::Authenticate {
-				caller,
-				method: inner.method,
-				credentials: inner.credentials,
-				reply,
-			})
-			.ok()
-			.ok_or_else(|| Status::internal("actor mailbox closed"))?;
-
-		let auth_response = receiver.recv().await.map_err(|_| Status::internal("actor stopped"))?;
-
-		match auth_response {
-			ServerAuthResponse::Authenticated {
-				identity,
-				token,
-			} => Ok(Response::new(AuthenticateResponse {
-				status: "authenticated".to_string(),
-				token,
-				identity: identity.to_string(),
-				reason: String::new(),
-			})),
-			ServerAuthResponse::Failed {
-				reason,
-			} => Ok(Response::new(AuthenticateResponse {
-				status: "failed".to_string(),
-				token: String::new(),
-				identity: String::new(),
-				reason,
-			})),
-			ServerAuthResponse::MethodNotEnabled {
-				method,
-			} => Ok(Response::new(AuthenticateResponse {
-				status: "method_not_enabled".to_string(),
-				token: String::new(),
-				identity: String::new(),
-				reason: method_not_enabled_reason(&method),
-			})),
-			ServerAuthResponse::Challenge {
-				..
-			} => Err(Status::unimplemented("Challenge-response auth not supported over gRPC")),
-			ServerAuthResponse::Error(reason) => Err(Status::internal(reason)),
-		}
-	}
-
-	async fn logout(&self, request: Request<LogoutRequest>) -> Result<Response<LogoutResponse>, Status> {
-		let token = request
-			.metadata()
-			.get("authorization")
-			.and_then(|v| v.to_str().ok())
-			.and_then(|h| h.strip_prefix("Bearer "))
-			.map(|t| t.trim().to_string())
-			.ok_or_else(|| Status::unauthenticated("Missing authorization token"))?;
-
-		if token.is_empty() {
-			return Err(Status::unauthenticated("Empty token"));
-		}
-
-		let (reply, receiver) = reply_channel();
-		let (actor_ref, _handle) = self.state.spawn_actor();
-		actor_ref
-			.send(ServerMessage::Logout {
-				token,
-				reply,
-			})
-			.ok()
-			.ok_or_else(|| Status::internal("actor mailbox closed"))?;
-
-		let logout_response = receiver.recv().await.map_err(|_| Status::internal("actor stopped"))?;
-
-		match logout_response {
-			ServerLogoutResponse::Ok => Ok(Response::new(LogoutResponse {
-				status: "ok".to_string(),
-			})),
-			ServerLogoutResponse::InvalidToken => Err(Status::unauthenticated("Invalid or expired token")),
-			ServerLogoutResponse::Error(reason) => Err(Status::internal(reason)),
-		}
-	}
-
-	async fn call(&self, request: Request<OperationRequest>) -> Result<Response<OperationResponse>, Status> {
-		let identity = self.extract_identity(&request)?;
-		let metadata = Self::build_metadata(&request);
-		let inner = request.into_inner();
-
-		let binding = self.resolve_binding(&inner.name)?;
-		let (procedure, namespace) = self.resolve_procedure_namespace(&binding)?;
-		let params = Self::extract_params(inner.params)?;
-		Self::validate_call_params(&procedure, &params)?;
-
-		let (frames, metrics) =
-			dispatch_binding(&self.state, namespace.name(), procedure.name(), params, identity, metadata)
-				.await
-				.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_call_response(encode_rbcf(frames)?, &metrics))
-	}
-
-	async fn queue_claim(
-		&self,
-		request: Request<QueueClaimRequest>,
-	) -> Result<Response<QueueClaimResponse>, Status> {
-		let identity = self.extract_identity(&request)?;
-		let metadata = Self::build_metadata(&request);
-		let inner = request.into_inner();
-
-		let claim = WireClaimRequest {
-			queue: inner.queue,
-			worker: inner.worker,
-			max_n: inner.max_n,
-			lease_ttl: inner.lease_ttl,
-			wait_for: inner.wait_for,
-		}
-		.into_claim_request()
-		.map_err(Status::invalid_argument)?;
-
-		let (frames, metrics) = dispatch_claim(&self.state, identity, claim, metadata)
-			.await
-			.map_err(SubServerGrpcError::from)?;
-
-		let mut response = Response::new(QueueClaimResponse {
-			rbcf: encode_rbcf(frames)?,
-		});
-		insert_meta_headers(response.metadata_mut(), &metrics);
-		Ok(response)
-	}
 }
 
 fn insert_meta_headers(metadata: &mut MetadataMap, metrics: &ExecutionMetrics) {

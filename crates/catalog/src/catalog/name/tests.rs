@@ -8,7 +8,7 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		binding::{BindingFormat, BindingProtocol},
-		id::NamespaceId,
+		id::object::NamespaceId,
 		procedure::{RqlTrigger, RunAs},
 		queue::{QueueDispatch, QueueDone, QueueRetry},
 		series::{SeriesKey, TimestampPrecision},

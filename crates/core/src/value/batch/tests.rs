@@ -28,8 +28,15 @@ use reifydb_value::value::{
 };
 use uuid::{Timestamp, Uuid};
 
-use super::{append, batch, data_size, gather, single_row, take_rows};
-use crate::value::column::{builder::ColumnBuilder, factory};
+use super::{batch, single_row};
+use crate::value::{
+	batch::{
+		combine::append,
+		select::{gather, take_rows},
+		size::data_size,
+	},
+	column::{builder::ColumnBuilder, factory},
+};
 
 fn one_row_append_chain(sources: &[&RecordBatch], picks: &[(usize, usize)]) -> RecordBatch {
 	let mut parts = picks.iter().map(|&(source, row)| take_rows(sources[source], &[row]).unwrap());
@@ -755,7 +762,7 @@ mod take {
 
 	use super::{column, view};
 	use crate::value::{
-		batch::{batch, head},
+		batch::{batch, select::head},
 		column::{factory, nulls::with_nulls},
 	};
 
@@ -965,7 +972,10 @@ mod extract_rows {
 
 	use super::view;
 	use crate::value::{
-		batch::{batch, take_rows, take_rows_or_none},
+		batch::{
+			batch,
+			select::{take_rows, take_rows_or_none},
+		},
 		column::factory,
 	};
 
@@ -1045,7 +1055,7 @@ mod filter {
 
 	use super::view;
 	use crate::value::{
-		batch::{batch, filter},
+		batch::{batch, select::filter},
 		column::factory,
 	};
 
@@ -1267,7 +1277,7 @@ mod reorder {
 
 	use super::view;
 	use crate::value::{
-		batch::{batch, take_rows},
+		batch::{batch, select::take_rows},
 		column::factory,
 	};
 
@@ -1389,7 +1399,11 @@ mod concat {
 
 	use super::{retag, view};
 	use crate::value::{
-		batch::{append, batch, concat, concat_columns, empty_batch},
+		batch::{
+			batch,
+			combine::{append, concat, concat_columns},
+			empty_batch,
+		},
 		column::factory,
 	};
 
@@ -1483,7 +1497,7 @@ mod columns {
 
 	use super::column;
 	use crate::value::{
-		batch::{append, batch},
+		batch::{batch, combine::append},
 		column::factory,
 	};
 
@@ -1817,7 +1831,7 @@ mod row {
 
 	use super::{column, view};
 	use crate::value::{
-		batch::{append_rows, batch, empty_batch},
+		batch::{batch, empty_batch, encoded::append_rows},
 		column::factory,
 	};
 

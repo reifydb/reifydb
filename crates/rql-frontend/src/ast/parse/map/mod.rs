@@ -5,7 +5,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::AstMap,
+		ast::query::AstMap,
 		parse::{Parser, reject_duplicate_aliases},
 	},
 	diagnostic::OperationKind,

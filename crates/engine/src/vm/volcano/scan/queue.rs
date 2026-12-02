@@ -8,11 +8,11 @@ use arrow_schema::FieldRef;
 use reifydb_codec::row::{bytes::EncodedBytes, queue::EncodedQueueRow, shape::RowShape};
 use reifydb_core::{
 	common::TimeSource,
-	interface::{catalog::dictionary::Dictionary, resolved::ResolvedQueue, store::MultiVersionRow},
+	interface::{catalog::dictionary::Dictionary, resolved::buffer::ResolvedQueue, store::MultiVersionRow},
 	internal_error,
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, row::RowKeyRange},
 	value::{
-		batch::{append_rows, batch},
+		batch::{batch, encoded::append_rows},
 		column::{builder::ColumnBuilder, headers::ColumnHeaders},
 	},
 };

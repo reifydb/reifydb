@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{common::CommitVersion, interface::catalog::id::QueueId, key::queue::QueueDeduplicationKey};
+use reifydb_core::{common::CommitVersion, interface::catalog::id::buffer::QueueId, key::queue::QueueDeduplicationKey};
 use reifydb_value::util::cowvec::CowVec;
 
 use super::*;

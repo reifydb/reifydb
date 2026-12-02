@@ -8,7 +8,11 @@ use reifydb_core::{
 	event::EventBus,
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
-		id::{ColumnId, NamespaceId, RingBufferId, SeriesId},
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			column::ColumnId,
+			object::NamespaceId,
+		},
 		series::{SeriesKey, TimestampPrecision},
 		storage::StorageId,
 	},

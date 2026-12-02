@@ -7,7 +7,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	key::operator::{
 		keyspace::due::TumblingSeal,
-		state::{GroupId, KeyspaceMask},
+		state::{group::GroupId, mask::KeyspaceMask},
 	},
 	state::timer::StateStore,
 };

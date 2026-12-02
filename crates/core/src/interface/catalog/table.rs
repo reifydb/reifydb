@@ -7,7 +7,7 @@ use crate::{
 	common::TimeSource,
 	interface::catalog::{
 		column::Column,
-		id::{NamespaceId, TableId},
+		id::object::{NamespaceId, TableId},
 		key::PrimaryKey,
 	},
 };

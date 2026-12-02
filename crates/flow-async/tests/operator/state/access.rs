@@ -10,7 +10,7 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
 		keyspace::suffix_width_of,
-		state::{GroupStateKey, IntoGroupStateKey, KeyspaceId},
+		state::{GroupStateKey, KeyspaceId, group_key::IntoGroupStateKey},
 	},
 	metrics::heap::HeapSize,
 };

@@ -14,7 +14,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
 	interface::{
-		catalog::{flow::OperatorId, id::TableId, storage::StorageId},
+		catalog::{flow::OperatorId, id::object::TableId, storage::StorageId},
 		store::{
 			EntryKind, EntryLayout, MultiVersionCommit, MultiVersionGet, WalCheckpoint, classify_key,
 			storage_key,
@@ -22,7 +22,7 @@ use reifydb_core::{
 	},
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupId, KeyspaceId, OperatorStateKey},
+		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
 		row::{RowKey, RowKeyRange, StorageRowKey},
 	},
 	lifecycle::floor::FlushFloor,
@@ -1041,7 +1041,9 @@ fn an_idle_flush_tick_frees_ram_that_claims_filled_to_its_limit() {
 use std::collections::HashMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{event::EventBus, interface::store::MultiVersionGetPrevious, key::row::PartitionedRowKey};
+use reifydb_core::{
+	event::EventBus, interface::store::MultiVersionGetPrevious, key::row::partitioned::PartitionedRowKey,
+};
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
 use reifydb_store_commit::{TierBatch, store::CommitStore};

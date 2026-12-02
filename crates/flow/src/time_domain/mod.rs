@@ -13,7 +13,7 @@ use reifydb_core::{
 	},
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
-		id::ViewId,
+		id::object::ViewId,
 	},
 	internal,
 	operator_with::WindowWith,

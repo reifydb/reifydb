@@ -8,8 +8,8 @@ use reifydb_macro::KeyCodec;
 use reifydb_value::value::row_number::RowNumber;
 
 use crate::key::{
-	any::{ByteEncoding, Field, KeyFields, RawEncoding, Width},
-	operator::state::GroupId,
+	any::field::{ByteEncoding, Field, KeyFields, RawEncoding, Width},
+	operator::state::group::GroupId,
 	tag::KeyTag,
 };
 

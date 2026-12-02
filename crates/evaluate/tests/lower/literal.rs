@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{Expression, ParameterExpression, TypeExpression},
+	expression::{Expression, constant::TypeExpression, reference::ParameterExpression},
 	value::{batch::batch as scalar_batch, column::factory},
 };
 use reifydb_evaluate::{lower::LoweredExpr, stack::Variable};

@@ -7,7 +7,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
-	interface::catalog::{id::ViewId, object::ObjectId},
+	interface::catalog::{id::object::ViewId, object::ObjectId},
 	key::partition::PartitionKey,
 	testing::ProfileConfig,
 };

@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::{FlowId, OperatorId},
-			id::ViewId,
+			id::object::ViewId,
 		},
 		change::{Change, Diff},
 		flow::OperatorCapability,

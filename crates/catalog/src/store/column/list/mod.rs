@@ -5,7 +5,7 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
 		column::Column,
-		id::{ColumnId, NamespaceId},
+		id::{column::ColumnId, object::NamespaceId},
 		object::ObjectId,
 	},
 	key::column::ColumnKey,

@@ -15,7 +15,8 @@ use std::{cell::Cell, fmt};
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_core::{
 	commit::position::FlowCaughtUpPosition, common::CommitVersion,
-	error::diagnostic::subscription::subscription_lagged, interface::catalog::id::SubscriptionId, internal,
+	error::diagnostic::subscription::subscription_lagged, interface::catalog::id::subscription::SubscriptionId,
+	internal,
 };
 use reifydb_sub_subscription::{store::SubscriptionStore, subsystem::SubscriptionSubsystem};
 use reifydb_value::{error::ValueError, value::duration::Duration};

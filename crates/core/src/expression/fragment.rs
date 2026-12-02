@@ -13,8 +13,10 @@ use reifydb_value::{
 };
 
 use crate::expression::{
-	AddExpression, CastExpression, ConstantExpression, DivExpression, Expression, MulExpression,
-	ParameterExpression, RemExpression, SubExpression,
+	Expression,
+	binary::{AddExpression, DivExpression, MulExpression, RemExpression, SubExpression},
+	constant::{CastExpression, ConstantExpression},
+	reference::ParameterExpression,
 };
 
 impl Expression {

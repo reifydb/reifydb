@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_frontend::ast::ast::AstDrop;
+pub(crate) mod node;
+use reifydb_rql_frontend::ast::ast::drop::AstDrop;
 use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{
-	Compiler, DropAuthenticationNode, DropBindingNode, DropDictionaryNode, DropHandlerNode,
-	DropIdentityAttributeNode, DropIdentityNode, DropNamespaceNode, DropPolicyNode, DropProcedureNode,
-	DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropRoleNode, DropSeriesNode, DropSinkNode,
-	DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode, DropWindowedViewGroupNode,
-	LogicalPlan,
+	Compiler, LogicalPlan,
+	drop::node::{
+		DropBindingNode, DropDictionaryNode, DropHandlerNode, DropNamespaceNode, DropProcedureNode,
+		DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode, DropSinkNode, DropSourceNode,
+		DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode, DropWindowedViewGroupNode,
+	},
+	security::{DropAuthenticationNode, DropIdentityAttributeNode, DropIdentityNode, DropPolicyNode, DropRoleNode},
 };
 
 impl<'bump> Compiler<'bump> {

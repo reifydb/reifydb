@@ -4,7 +4,7 @@
 use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::sink::SinkToCreate;
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::CreateSinkNode;
+use reifydb_rql::nodes::create::CreateSinkNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

@@ -21,7 +21,7 @@ use reifydb_core::{
 	commit::position::ReaderPosition,
 	delta::{Delta, RemoveAnnounce, SetPre},
 	interface::{
-		catalog::{flow::OperatorId, id::ViewId},
+		catalog::{flow::OperatorId, id::object::ViewId, object::ObjectId, storage::StorageId},
 		commit::CommitEntry,
 		operator::OperatorStateWrite,
 		store::WalFloorCheckpoint,
@@ -29,7 +29,7 @@ use reifydb_core::{
 	internal_error,
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupStateKey, OperatorStateKey, unmanaged_key},
+		operator::state::{GroupStateKey, OperatorStateKey, range::unmanaged_key},
 		partition::PartitionKey,
 		row::RowKey,
 		series::SeriesRowKey,
@@ -60,7 +60,7 @@ use reifydb_value::{
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use super::*;
-use crate::commit::tests::next_lsn;
+use crate::commit::{committer::pending::apply_pending_writes, tests::next_lsn};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))

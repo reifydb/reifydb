@@ -15,7 +15,7 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{OperatorStateKey, inner_range},
+		operator::state::{OperatorStateKey, range::inner_range},
 		tag::KeyTag,
 	},
 };

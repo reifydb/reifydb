@@ -4,7 +4,7 @@
 use std::iter::repeat_n;
 
 use arrow_array::RecordBatch;
-use reifydb_core::{interface::change::Diff, key::operator::state::GroupId};
+use reifydb_core::{interface::change::Diff, key::operator::state::group::GroupId};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
@@ -17,7 +17,10 @@ use tracing::instrument;
 
 use super::{
 	JoinContext, UpdateKeys,
-	hash::{add_to_state_entry_batch, for_each_left_block, merge_runs, prepare_entry_update, update_row_in_entry},
+	hash::{
+		add_to_state_entry_batch, decode::merge_runs, emit::for_each_left_block, prepare_entry_update,
+		update_row_in_entry,
+	},
 	latest::{
 		overwrite_right_slot, read_right_slot, remove_right_rows, replace_right_slot, republish,
 		republish_slots, write_right_rows,
@@ -29,7 +32,7 @@ use crate::operator::{
 	join::{
 		Identity,
 		operator::JoinOperator,
-		published::{PublishedJoinContext, publish_slot, stash_slot, withdraw_slot},
+		published::context::{PublishedJoinContext, publish_slot, stash_slot, withdraw_slot},
 		state::JoinSide,
 	},
 };

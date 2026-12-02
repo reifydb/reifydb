@@ -7,7 +7,12 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{Ast, Ast::Literal, AstLiteral, AstLiteralNumber, AstPrefix, AstPrefixOperator, InfixOperator},
+		ast::{
+			Ast,
+			Ast::Literal,
+			expression::{AstLiteralNumber, AstPrefix, AstPrefixOperator, InfixOperator},
+			query::AstLiteral,
+		},
 		parse::parse,
 	},
 	token::tokenize,

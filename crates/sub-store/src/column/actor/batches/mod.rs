@@ -8,7 +8,7 @@ use arrow_schema::FieldRef;
 use reifydb_core::{
 	common::{CommitVersion, TimeSource},
 	interface::catalog::column_block::ColumnStats,
-	value::{batch::concat_columns, column::factory},
+	value::{batch::combine::concat_columns, column::factory},
 };
 use reifydb_engine::vm::volcano::scan::column_encode::compress_columns;
 use reifydb_store_column::{

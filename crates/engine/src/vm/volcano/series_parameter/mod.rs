@@ -4,7 +4,7 @@
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	interface::catalog::series::SeriesKey,
-	value::batch::{is_scalar, scalar_value},
+	value::batch::scalar::{is_scalar, scalar_value},
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::{PartitionKey, SeriesBound};

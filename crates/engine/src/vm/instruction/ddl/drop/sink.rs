@@ -4,7 +4,7 @@
 use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_core::value::batch::single_row;
-use reifydb_rql::nodes::DropSinkNode;
+use reifydb_rql::nodes::drop::DropSinkNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

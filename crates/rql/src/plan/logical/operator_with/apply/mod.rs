@@ -6,7 +6,7 @@ use reifydb_core::{
 	operator_with::{ApplyWith, WithSpan},
 };
 use reifydb_rql_frontend::{
-	ast::ast::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue, AstWindowKind},
+	ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue, AstWindowKind},
 	diagnostic::AstError,
 	token::token::Token,
 };

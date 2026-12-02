@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::NamespaceId, namespace::Namespace},
+	interface::catalog::{id::object::NamespaceId, namespace::Namespace},
 	key::namespace::NamespaceKey,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

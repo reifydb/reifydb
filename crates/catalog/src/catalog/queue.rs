@@ -6,7 +6,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		change::CatalogTrackQueueChangeOperations,
-		id::{NamespaceId, QueueId},
+		id::{buffer::QueueId, object::NamespaceId},
 		property::ColumnPropertyKind,
 		queue::{Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry},
 	},

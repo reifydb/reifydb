@@ -5,17 +5,17 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
 		change::CatalogTrackPrimaryKeyChangeOperations,
-		id::{ColumnId, PrimaryKeyId},
+		id::{column::ColumnId, index::PrimaryKeyId},
 		key::PrimaryKey,
 		object::ObjectId,
 		storage::StorageId,
 	},
 	key::{
 		any::TaggedKey,
-		catalog::{ColumnPropertyKey, PrimaryKeyKey},
+		catalog::{index::PrimaryKeyKey, object::ColumnPropertyKey},
 		column::{ColumnKey, ColumnSequenceKey, ColumnsKey},
 		partition::PartitionKey,
-		row::RowSequenceKey,
+		row::meta::RowSequenceKey,
 	},
 	return_internal_error,
 };

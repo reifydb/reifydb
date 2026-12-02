@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::{borrow::Cow, collections::BTreeSet};
+
+use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
+use reifydb_core::{
+	actors::pending::PendingWrite,
+	interface::catalog::flow::OperatorId,
+	key::{
+		any::TaggedKey,
+		operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
+	},
+	state::{
+		batch::StateBatch,
+		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
+	},
+};
+use reifydb_value::{
+	byte_size::ByteSize,
+	error::ValueError,
+	value::{datetime::DateTime, row_number::RowNumber},
+};
+
+use crate::{
+	error::FlowAsyncError,
+	operator::{
+		host::{TxnHostContext, managed_group},
+		state::{forget_pass::IdentityForgetPass, forget_pass_outcome::ForgetPassOutcome},
+	},
+	timer::{Timer, extension::TimerExtension},
+	transaction::{
+		FlowTransaction,
+		forget_pass::ForgetPassExtension,
+		row_number::RowNumberExtension,
+		state::{StateExtension, StateRange},
+	},
+};
+
+impl<T: FlowTransaction> TimerStore for TxnHostContext<'_, T> {
+	fn arm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), ValueError> {
+		self.txn.arm_timer(
+			self.operator,
+			&Timer {
+				due,
+				kind,
+				key: key.clone(),
+			},
+		)
+	}
+
+	fn disarm_timer(&mut self, due: DateTime, kind: TimerKind, key: &EncodedKey) -> Result<(), ValueError> {
+		self.txn.disarm_timer(
+			self.operator,
+			&Timer {
+				due,
+				kind,
+				key: key.clone(),
+			},
+		)
+	}
+
+	fn flow_watermark(&mut self) -> Result<Option<DateTime>, ValueError> {
+		Ok(self.txn.flow_watermark())
+	}
+
+	fn rearm_timers(&mut self, kind: TimerKind, moves: &[TimerMove]) -> Result<(), ValueError> {
+		self.txn.rearm_timers(self.operator, kind, moves)
+	}
+}
+
+impl<T: FlowTransaction> StateStore for TxnHostContext<'_, T> {
+	fn state_forgets_groups(&self) -> bool {
+		self.txn.operator_store().persistent().forgets_groups()
+	}
+
+	fn state_get(&mut self, keys: &[GroupStateKey]) -> Result<Vec<Option<EncodedPodRow>>, ValueError> {
+		self.txn.state_get(self.operator, keys)
+	}
+
+	fn state_classify(&mut self, key: &GroupStateKey, pre: Option<ByteSize>) {
+		self.txn.state_classify(self.operator, key, pre);
+	}
+
+	fn state_remove(&mut self, keys: &[GroupStateKey]) -> Result<(), ValueError> {
+		self.txn.state_remove(self.operator, keys)
+	}
+
+	fn state_batch(&mut self, keys: Vec<GroupStateKey>) -> Result<StateBatch, ValueError> {
+		self.txn.state_batch(self.operator, keys)
+	}
+
+	fn state_set(&mut self, rows: Vec<(GroupStateKey, EncodedPodRow)>) -> Result<(), ValueError> {
+		let groups: BTreeSet<GroupId> = rows.iter().filter_map(|(key, _)| managed_group(key)).collect();
+		self.txn.state_set(self.operator, rows)?;
+		self.arm_forget_passes(&groups)
+	}
+
+	fn state_write_batch(&mut self, batch: StateBatch) -> Result<(), ValueError> {
+		let groups: BTreeSet<GroupId> = (0..batch.len())
+			.filter(|&slot| matches!(batch.op(slot), Some(PendingWrite::Set(_))))
+			.filter_map(|slot| managed_group(batch.key(slot)))
+			.collect();
+		self.txn.state_write_batch(self.operator, batch)?;
+		self.arm_forget_passes(&groups)
+	}
+
+	fn state_page_inner(
+		&mut self,
+		range: GroupStateRange,
+		limit: Option<usize>,
+	) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, ValueError> {
+		let batch = self.txn.state_range(
+			self.operator,
+			StateRange {
+				range,
+				limit,
+				site: "operator::host_page",
+			},
+		)?;
+		let mut out = Vec::with_capacity(batch.items.len());
+		for r in batch.items {
+			out.push((framed_state_key(self.operator, &r.key)?, EncodedPodRow::from(r.bytes)));
+		}
+		Ok(out)
+	}
+
+	fn group_sweep(
+		&mut self,
+		groups: &[GroupId],
+		limit: usize,
+		keyspaces: KeyspaceMask,
+	) -> Result<GroupSweep, ValueError> {
+		let batch = self.txn.state_group_range(self.operator, groups, limit, keyspaces)?;
+		let mut rows = Vec::with_capacity(batch.items.len());
+		for r in batch.items {
+			rows.push((framed_state_key(self.operator, &r.key)?, EncodedPodRow::from(r.bytes)));
+		}
+		Ok(GroupSweep {
+			rows,
+			complete: !batch.has_more,
+		})
+	}
+
+	fn state_last(&mut self, range: GroupStateRange) -> Result<Option<(GroupStateKey, EncodedPodRow)>, ValueError> {
+		let Some(r) = self.txn.state_last(self.operator, range)? else {
+			return Ok(None);
+		};
+		Ok(Some((framed_state_key(self.operator, &r.key)?, EncodedPodRow::from(r.bytes))))
+	}
+
+	fn get_or_create_row_numbers(
+		&mut self,
+		group: GroupId,
+		keys: &[EncodedKey],
+	) -> Result<Vec<(RowNumber, bool)>, ValueError> {
+		self.txn.get_or_create_row_numbers(self.operator, group, keys)
+	}
+
+	fn get_or_create_row_numbers_for_groups(
+		&mut self,
+		groups: &[GroupId],
+	) -> Result<Vec<(RowNumber, bool)>, ValueError> {
+		self.txn.get_or_create_row_numbers_for_groups(self.operator, groups)
+	}
+
+	fn get_row_numbers(
+		&mut self,
+		group: GroupId,
+		keys: &[EncodedKey],
+	) -> Result<Vec<Option<RowNumber>>, ValueError> {
+		self.txn.get_row_numbers(self.operator, group, keys)
+	}
+
+	fn remove_row_number(&mut self, group: GroupId, keys: &[EncodedKey]) -> Result<(), ValueError> {
+		self.txn.remove_row_number(self.operator, group, keys)
+	}
+
+	fn remove_row_number_for_group(&mut self, groups: &[GroupId]) -> Result<(), ValueError> {
+		self.txn.remove_row_number_for_group(self.operator, groups)
+	}
+
+	fn mint_row_numbers(&mut self, count: usize) -> Result<RowNumber, ValueError> {
+		self.txn.mint_row_numbers(self.operator, count)
+	}
+
+	fn get_row_numbers_for_groups(&mut self, groups: &[GroupId]) -> Result<Vec<Option<RowNumber>>, ValueError> {
+		self.txn.get_row_numbers_for_groups(self.operator, groups)
+	}
+
+	fn set_row_numbers_for_groups(&mut self, rows: &[(GroupId, RowNumber)]) -> Result<(), ValueError> {
+		self.txn.set_row_numbers_for_groups(self.operator, rows)
+	}
+
+	fn batch_time(&self) -> DateTime {
+		self.batch_time
+	}
+}
+
+impl<T: FlowTransaction> IdentityForgetPass for TxnHostContext<'_, T> {
+	fn forget_identities(
+		&mut self,
+		groups: &[GroupId],
+		limit: usize,
+	) -> Result<Vec<ForgetPassOutcome>, ValueError> {
+		self.txn.forget_group_identities(self.operator, groups, limit)
+	}
+}
+
+pub(crate) fn framed_state_key(operator: OperatorId, key: &TaggedKey) -> Result<GroupStateKey, ValueError> {
+	if let TaggedKey::OperatorState(decoded) = key
+		&& let Some(inner) = GroupStateKey::from_framed(decoded.inner())
+	{
+		return Ok(inner);
+	}
+	Err(FlowAsyncError::StateKeyUnframed {
+		operator,
+		key: key.encode(),
+	}
+	.into())
+}
+
+pub(crate) fn range_site(range: &GroupStateRange) -> &'static str {
+	match range {
+		GroupStateRange::Keyspace {
+			keyspace,
+			..
+		} => match keyspace.name() {
+			Cow::Borrowed(name) => name,
+			Cow::Owned(_) => "operator::host_range",
+		},
+		GroupStateRange::Group(_) | GroupStateRange::GroupData(_) | GroupStateRange::GroupIdentity(_) => {
+			"operator::host_sweep"
+		}
+	}
+}

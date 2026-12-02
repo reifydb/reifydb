@@ -4,7 +4,7 @@
 use std::{fmt::Debug, hash::Hash};
 
 use reifydb_codec::row::operator::state::StateCodec;
-use reifydb_core::key::operator::state::GroupId;
+use reifydb_core::key::operator::state::group::GroupId;
 use reifydb_value::error::ValueError;
 
 use crate::{

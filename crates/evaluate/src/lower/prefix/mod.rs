@@ -9,7 +9,11 @@ use std::{
 use arrow_schema::{DataType, FieldRef};
 use datafusion_common::{DataFusionError, internal_err};
 use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature};
-use reifydb_core::expression::{Expression, PrefixExpression, PrefixOperator, name::display_label};
+use reifydb_core::expression::{
+	Expression,
+	compound::{PrefixExpression, PrefixOperator},
+	name::display_label,
+};
 use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions};
 
 use crate::{

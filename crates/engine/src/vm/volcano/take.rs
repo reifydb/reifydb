@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::RecordBatch;
-use reifydb_core::value::{batch::head, column::headers::ColumnHeaders};
+use reifydb_core::value::{batch::select::head, column::headers::ColumnHeaders};
 use reifydb_extension::transform::{Transform, context::TransformContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};

@@ -15,7 +15,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			config::{ConfigKey, GetConfig},
-			id::QueueId,
+			id::buffer::QueueId,
 			queue::{QueueItemState, QueueItemStatus, decode_queue_item_state},
 		},
 		store::SingleVersionRange,

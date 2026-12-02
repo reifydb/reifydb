@@ -7,7 +7,7 @@ use reifydb_core::{
 	flow::operator::{LookupObject, OperatorDef},
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::{DropNamespaceNode, DropWindowedViewGroupNode};
+use reifydb_rql::nodes::drop::{DropNamespaceNode, DropWindowedViewGroupNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 

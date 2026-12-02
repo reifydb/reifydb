@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::{catalog::flow::OperatorId, store::WalkStep},
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupStateRange, OperatorStateKey},
+		operator::state::{OperatorStateKey, group_key::GroupStateRange},
 	},
 	state::timer::StateStore,
 };

@@ -6,12 +6,12 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::FlowId,
-			id::{NamespaceId, WindowedViewGroupId},
+			id::object::{NamespaceId, WindowedViewGroupId},
 			windowed_view_group::WindowedViewGroup,
 		},
 		store::MultiVersionRow,
 	},
-	key::catalog::WindowedViewGroupKey,
+	key::catalog::object::WindowedViewGroupKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;

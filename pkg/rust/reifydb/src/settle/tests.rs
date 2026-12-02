@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{id::SubscriptionId, subscription::HydrationConfig},
+	interface::catalog::{id::subscription::SubscriptionId, subscription::HydrationConfig},
 };
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_value::{params::Params, value::frame::frame::Frame};

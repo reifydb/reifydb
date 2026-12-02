@@ -4,7 +4,7 @@
 use reifydb_value::util::hash::{Hash128, xxh3_128};
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{MigrationEventId, MigrationId};
+use crate::interface::catalog::id::routine::{MigrationEventId, MigrationId};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Migration {

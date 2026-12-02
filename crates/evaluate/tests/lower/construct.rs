@@ -3,7 +3,7 @@
 
 use arrow_array::RecordBatch;
 use reifydb_core::{
-	expression::{Expression, ExtendExpression},
+	expression::{Expression, compound::ExtendExpression},
 	value::column::factory,
 };
 

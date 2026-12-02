@@ -8,13 +8,21 @@ use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
 use super::{canonical_name, column_refs, display_label};
 use crate::{
 	expression::{
-		AccessObjectExpression, AddExpression, AliasExpression, AndExpression, BetweenExpression,
-		CallExpression, CastExpression, ColumnExpression, ConstantExpression, ContainsExpression,
-		ElseIfExpression, EqExpression, Expression, ExtendExpression, FieldAccessExpression,
-		GreaterThanExpression, IdentExpression, IfExpression, InExpression, IsVariantExpression,
-		LessThanExpression, ListExpression, MapExpression, MulExpression, NotEqExpression, OrExpression,
-		ParameterExpression, PrefixExpression, PrefixOperator, SubExpression, TupleExpression, TypeExpression,
-		VariableExpression, XorExpression,
+		AliasExpression, Expression,
+		binary::{
+			AddExpression, AndExpression, BetweenExpression, ContainsExpression, EqExpression,
+			GreaterThanExpression, InExpression, LessThanExpression, MulExpression, NotEqExpression,
+			OrExpression, SubExpression, XorExpression,
+		},
+		compound::{
+			ElseIfExpression, ExtendExpression, IfExpression, IsVariantExpression, ListExpression,
+			MapExpression, PrefixExpression, PrefixOperator, TupleExpression,
+		},
+		constant::{AccessObjectExpression, CastExpression, ConstantExpression, TypeExpression},
+		reference::{
+			CallExpression, ColumnExpression, FieldAccessExpression, IdentExpression, ParameterExpression,
+			VariableExpression,
+		},
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };

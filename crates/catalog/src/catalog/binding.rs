@@ -4,7 +4,7 @@
 use reifydb_core::interface::catalog::{
 	binding::{Binding, BindingFormat, BindingProtocol},
 	change::CatalogTrackBindingChangeOperations,
-	id::{BindingId, NamespaceId, ProcedureId},
+	id::{connector::BindingId, object::NamespaceId, routine::ProcedureId},
 };
 use reifydb_transaction::{
 	change::TransactionalBindingChanges,

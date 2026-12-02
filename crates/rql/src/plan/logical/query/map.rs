@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::error::diagnostic::query::empty_map;
-use reifydb_rql_frontend::ast::ast::AstMap;
+use reifydb_rql_frontend::ast::ast::query::AstMap;
 use reifydb_value::{error::ValueError, return_error};
 
 use crate::{

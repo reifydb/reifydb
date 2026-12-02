@@ -5,7 +5,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	nodes::CreateRemoteNamespaceNode,
+	nodes::create::CreateRemoteNamespaceNode,
 	plan::{
 		logical,
 		physical::{Compiler, CreateNamespaceNode, PhysicalPlan},
@@ -16,7 +16,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_namespace(
 		&mut self,
 		_rx: &mut Transaction<'_>,
-		create: logical::CreateNamespaceNode<'_>,
+		create: logical::create::node::CreateNamespaceNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		Ok(PhysicalPlan::CreateNamespace(CreateNamespaceNode {
 			segments: create.segments.iter().map(|s| self.interner.intern_fragment(s)).collect(),
@@ -27,7 +27,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_remote_namespace(
 		&mut self,
 		_rx: &mut Transaction<'_>,
-		create: logical::CreateRemoteNamespaceNode<'_>,
+		create: logical::create::node::CreateRemoteNamespaceNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		Ok(PhysicalPlan::CreateRemoteNamespace(CreateRemoteNamespaceNode {
 			segments: create.segments.iter().map(|s| self.interner.intern_fragment(s)).collect(),

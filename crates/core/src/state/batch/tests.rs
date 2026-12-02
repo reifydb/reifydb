@@ -8,7 +8,7 @@ use crate::{
 	actors::pending::PendingWrite,
 	key::operator::{
 		keyspace::suffix_width_of,
-		state::{GroupId, GroupStateKey, KeyspaceId, OperatorStateKey},
+		state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 };
 

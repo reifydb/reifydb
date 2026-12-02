@@ -15,7 +15,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_ringbuffer(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateRingBufferNode<'_>,
+		create: logical::create::node::CreateRingBufferNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.ringbuffer.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

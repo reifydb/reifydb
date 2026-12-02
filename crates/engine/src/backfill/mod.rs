@@ -13,7 +13,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{object::ObjectId, view::ViewStorageKind},
 		change::Change,
-		resolved::ResolvedSeries,
+		resolved::buffer::ResolvedSeries,
 	},
 	internal_err,
 };

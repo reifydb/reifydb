@@ -4,7 +4,7 @@
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	delta::RemoveVisibility,
-	interface::catalog::{id::ViewId, storage::StorageId},
+	interface::catalog::{id::object::ViewId, storage::StorageId},
 	key::row::RowKey,
 };
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};

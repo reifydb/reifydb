@@ -3,10 +3,14 @@
 
 use std::sync::Arc;
 
-use reifydb_core::expression::{AliasExpression, Expression, IdentExpression};
+use reifydb_core::expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_frontend::{
 	ast::{
-		ast::{Ast, AstFrom, AstInsert, AstInsertWith},
+		ast::{
+			Ast,
+			dml::{AstInsert, AstInsertWith},
+			query::AstFrom,
+		},
 		identifier::{
 			MaybeQualifiedDictionaryIdentifier, MaybeQualifiedQueueIdentifier,
 			MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier,
@@ -23,8 +27,14 @@ use crate::{
 	expression::ExpressionCompiler,
 	plan::{
 		logical::{
-			Compiler, InlineDataNode, InsertDictionaryNode, InsertQueueNode, InsertRingBufferNode,
-			InsertSeriesNode, InsertTableNode, LogicalPlan, mutate::compile_returning_clause,
+			Compiler, InlineDataNode, LogicalPlan,
+			mutate::{
+				compile_returning_clause,
+				node::{
+					InsertDictionaryNode, InsertQueueNode, InsertRingBufferNode, InsertSeriesNode,
+					InsertTableNode,
+				},
+			},
 		},
 		view_not_writable,
 	},

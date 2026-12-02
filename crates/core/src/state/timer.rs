@@ -13,7 +13,7 @@ use reifydb_value::{
 use crate::{
 	key::operator::{
 		keyspace::{RootSibling, root_sibling_of},
-		state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask},
+		state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
 	},
 	state::batch::StateBatch,
 };

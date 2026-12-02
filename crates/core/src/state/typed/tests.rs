@@ -11,7 +11,7 @@ use crate::key::{
 			due::{RollingAgeOut, RollingAgeOutKey, TumblingSeal, TumblingSealSuffix},
 			join::{JoinLeft, JoinRight},
 		},
-		state::{GroupId, KeyspaceId, OperatorStateKey},
+		state::{KeyspaceId, OperatorStateKey, group::GroupId},
 		traits::Keyspace,
 	},
 	typed::direction::{Asc, Desc},

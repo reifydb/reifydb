@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::slice;
+
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	delta::RemoveVisibility,
-	interface::catalog::{id::ViewId, storage::StorageId},
-	key::row::RowKey,
+	interface::catalog::{id::object::ViewId, storage::StorageId},
+	key::{any::TaggedKey, row::RowKey},
 	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 };
 use reifydb_flow::operator::sink::RowWrite;

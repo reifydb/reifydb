@@ -18,7 +18,7 @@ use postcard::to_stdvec;
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::dictionary::Dictionary,
-	key::catalog::{DictionaryEntryIndexKey, DictionaryEntryKey},
+	key::catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{

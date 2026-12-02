@@ -13,7 +13,7 @@ use reifydb_core::{
 	delta::{Delta, RemoveVisibility, SetPre},
 	event::transaction::PostCommitEvent,
 	interface::{
-		catalog::id::{QueueId, ViewId},
+		catalog::id::{buffer::QueueId, object::ViewId},
 		operator::{OperatorSection, OperatorSlice},
 	},
 	key::any::TaggedKey,

@@ -65,7 +65,7 @@ fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(DiffType, i32)> {
 	out
 }
 
-fn subscribe(db: &TestDb, rql: &str) -> reifydb_core::interface::catalog::id::SubscriptionId {
+fn subscribe(db: &TestDb, rql: &str) -> reifydb_core::interface::catalog::id::subscription::SubscriptionId {
 	extract_sub_id(
 		db.engine()
 			.subscribe_as(

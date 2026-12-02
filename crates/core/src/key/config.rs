@@ -8,7 +8,7 @@ use super::KeyTag;
 use crate::{
 	interface::catalog::config::ConfigKey,
 	key::{
-		any::{ByteEncoding, Field, KeyFields},
+		any::field::{ByteEncoding, Field, KeyFields},
 		bound::TaggedKeyBoundRange,
 	},
 };

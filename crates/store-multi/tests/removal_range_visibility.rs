@@ -17,7 +17,7 @@ use reifydb_core::{
 	},
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupId, KeyspaceId, OperatorStateKey},
+		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
 	},
 };
 use reifydb_runtime::{

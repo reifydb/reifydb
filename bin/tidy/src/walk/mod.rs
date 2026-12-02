@@ -12,7 +12,7 @@ use std::{
 
 const ROOTS: [&str; 3] = ["crates", "bin", "pkg"];
 
-const SKIPPED: [&str; 2] = ["target", "node_modules"];
+const SKIPPED: [&str; 3] = ["target", "node_modules", "generated"];
 
 const GIT_CHANGED: [&str; 4] = ["diff", "--name-only", "--diff-filter=d", "@{upstream}"];
 

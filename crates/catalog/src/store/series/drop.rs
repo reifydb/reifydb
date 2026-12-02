@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::SeriesId,
+	interface::catalog::id::buffer::SeriesId,
 	key::{
 		any::TaggedKey,
 		namespace::NamespaceSeriesKey,

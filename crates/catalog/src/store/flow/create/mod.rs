@@ -4,7 +4,7 @@
 use reifydb_core::{
 	interface::catalog::{
 		flow::{Flow, FlowId, FlowStatus},
-		id::NamespaceId,
+		id::object::NamespaceId,
 	},
 	key::{flow::FlowKey, namespace::NamespaceFlowKey},
 };

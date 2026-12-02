@@ -4,7 +4,10 @@
 use reifydb_core::{
 	interface::catalog::{
 		change::{CatalogTrackQueueChangeOperations, CatalogTrackViewChangeOperations},
-		id::{NamespaceId, PrimaryKeyId, ViewId},
+		id::{
+			index::PrimaryKeyId,
+			object::{NamespaceId, ViewId},
+		},
 		queue::Queue,
 		view::{View, ViewSortKey},
 	},

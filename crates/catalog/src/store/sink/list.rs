@@ -4,10 +4,10 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, SinkId},
+		id::{connector::SinkId, object::NamespaceId},
 		sink::Sink,
 	},
-	key::catalog::SinkKey,
+	key::catalog::object::SinkKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;

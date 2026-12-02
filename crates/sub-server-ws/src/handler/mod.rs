@@ -4,48 +4,20 @@
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
 use futures_util::{SinkExt, StreamExt};
-use reifydb_codec::json::to::convert_frames;
-use reifydb_core::{
-	actors::server::{
-		Operation, ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason,
-	},
-	interface::catalog::{
-		binding::{Binding, BindingFormat},
-		id::SubscriptionId,
-		namespace::Namespace,
-		procedure::Procedure,
-	},
-	metrics::execution::ExecutionMetrics,
-};
+use reifydb_core::{actors::server::ServerMessage, interface::catalog::id::subscription::SubscriptionId};
 use reifydb_engine::engine::StandardEngine;
-use reifydb_runtime::actor::{mailbox::ActorRef, reply::reply_channel, system::ActorHandle};
-use reifydb_sub_core::{
-	cleanup::cleanup_subscription,
-	envelope::{BinaryKind, encode_rbcf_envelope},
-};
-use reifydb_sub_server::{
-	actor::ServerActor,
-	auth::{AuthError, extract_identity_from_ws_auth},
-	binding::dispatch_binding,
-	claim::{WireClaimRequest, native::dispatch_claim},
-	dispatch::dispatch,
-	execute::ExecuteError,
-	format::WireFormat,
-	interceptor::{Protocol, RequestContext, RequestMetadata},
-	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_JSON, encode_frames_rbcf, resolve_response_json},
-	state::AppState,
-	wire::WireParams,
-};
+use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
+use reifydb_sub_core::cleanup::cleanup_subscription;
+use reifydb_sub_server::{actor::ServerActor, execute::ExecuteError, state::AppState};
 use reifydb_value::{
 	error::ValueError,
-	params::Params,
-	value::{duration::Duration, frame::frame::Frame, identity::IdentityId, uuid::Uuid7},
+	value::{duration::Duration, identity::IdentityId, uuid::Uuid7},
 };
-use serde_json::{Value as JsonValue, from_str, json, to_string as json_to_string};
+use serde_json::from_str;
 use tokio::{
 	io::{AsyncRead, AsyncWrite},
 	net::TcpStream,
-	select, spawn,
+	select,
 	sync::{mpsc, watch},
 	task::JoinHandle,
 	time::timeout,
@@ -56,16 +28,22 @@ use uuid::Builder;
 
 use crate::{
 	acceptor::Access,
-	protocol::{
-		AdminRequest, AuthRequest, CallRequest, CommandRequest, QueryRequest, QueueClaimRequest, Request,
-		RequestPayload,
+	handler::{
+		auth::{handle_auth, handle_logout},
+		call::handle_call,
+		statement::{handle_admin, handle_command, handle_query, handle_queue_claim},
 	},
-	response::{Response, ResponseMeta, ServerPush},
+	protocol::{Request, RequestPayload},
+	response::{Response, ServerPush},
 	subscription::{
 		handler::{handle_subscribe, handle_unsubscribe},
 		registry::{PushMessage, SubscriptionRegistry},
 	},
 };
+
+mod auth;
+mod call;
+mod statement;
 
 pub(crate) enum WsResponse {
 	Text(String),
@@ -115,7 +93,6 @@ pub async fn handle_connection<S>(
 		select! {
 			biased;
 
-
 			result = shutdown.changed() => {
 				if result.is_err() || *shutdown.borrow() {
 					debug!("WebSocket connection {:?} shutting down", peer);
@@ -124,7 +101,6 @@ pub async fn handle_connection<S>(
 					break;
 				}
 			}
-
 
 			Some(deferred) = deferred_rx.recv() => {
 				let msg = match deferred {
@@ -136,7 +112,6 @@ pub async fn handle_connection<S>(
 					break;
 				}
 			}
-
 
 			Some(push) = push_rx.recv() => {
 				let msg = match push {
@@ -151,7 +126,6 @@ pub async fn handle_connection<S>(
 					break;
 				}
 			}
-
 
 			msg = receiver.next() => {
 				match msg {
@@ -191,7 +165,6 @@ pub async fn handle_connection<S>(
 						}
 					}
 					Some(Ok(Message::Pong(_))) => {
-
 					}
 					Some(Ok(Message::Close(frame))) => {
 						debug!("Client {:?} closed connection: {:?}", peer, frame);
@@ -203,7 +176,6 @@ pub async fn handle_connection<S>(
 						let _ = sender.send(Message::Text(err.into())).await;
 					}
 					Some(Ok(Message::Frame(_))) => {
-
 					}
 					Some(Err(e)) => {
 						warn!("WebSocket error from {:?}: {}", peer, e);
@@ -367,335 +339,6 @@ fn required_access(payload: &RequestPayload) -> Access {
 	}
 }
 
-#[inline]
-async fn handle_auth(request_id: &str, auth: AuthRequest, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
-	if let Some(method) = auth.method.as_deref() {
-		let credentials = auth.credentials.unwrap_or_default();
-		let caller = match extract_identity_from_ws_auth(conn.state.auth_service(), conn.auth_token.as_deref())
-		{
-			Ok(caller) => caller,
-			Err(error) => {
-				return Some(WsResponse::Text(build_error(
-					request_id,
-					"AUTH_FAILED",
-					&error.to_string(),
-				)));
-			}
-		};
-
-		let (reply, receiver) = reply_channel();
-		conn.actor_ref
-			.send(ServerMessage::Authenticate {
-				caller,
-				method: method.to_string(),
-				credentials,
-				reply,
-			})
-			.ok()
-			.expect("actor mailbox closed");
-
-		match receiver.recv().await {
-			Ok(ServerAuthResponse::Authenticated {
-				identity: id,
-				token,
-			}) => {
-				*conn.identity = Some(id);
-				*conn.auth_token = Some(token.clone());
-				Some(WsResponse::Text(
-					Response::auth_authenticated(request_id, token, id.to_string()).to_json(),
-				))
-			}
-			Ok(ServerAuthResponse::Challenge {
-				challenge_id,
-				payload,
-			}) => Some(WsResponse::Text(
-				Response::auth_challenge(request_id, challenge_id, payload).to_json(),
-			)),
-			Ok(ServerAuthResponse::Failed {
-				reason,
-			}) => Some(WsResponse::Text(build_error(request_id, "AUTH_FAILED", &reason))),
-			Ok(ServerAuthResponse::MethodNotEnabled {
-				method,
-			}) => Some(WsResponse::Text(build_error(
-				request_id,
-				"AUTH_METHOD_NOT_ENABLED",
-				&method_not_enabled_reason(&method),
-			))),
-			Ok(ServerAuthResponse::Error(reason)) => {
-				Some(WsResponse::Text(build_error(request_id, "AUTH_ERROR", &reason)))
-			}
-			Err(_) => Some(WsResponse::Text(build_error(request_id, "INTERNAL_ERROR", "actor stopped"))),
-		}
-	} else {
-		match extract_identity_from_ws_auth(conn.state.auth_service(), auth.token.as_deref()) {
-			Ok(id) => {
-				*conn.identity = Some(id);
-				*conn.auth_token = auth.token;
-				Some(WsResponse::Text(Response::auth(request_id).to_json()))
-			}
-			Err(e) => {
-				*conn.identity = None;
-				let (code, message) = auth_error_response(&e);
-				Some(WsResponse::Text(build_error(request_id, code, &message)))
-			}
-		}
-	}
-}
-
-#[inline]
-async fn handle_admin(request_id: &str, a: AdminRequest, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
-	let id = match require_identity(request_id, &*conn.identity) {
-		Ok(id) => id,
-		Err(resp) => return Some(resp),
-	};
-	let params = match parse_wire_params(request_id, a.params) {
-		Ok(p) => p,
-		Err(resp) => return Some(resp),
-	};
-	execute_via_dispatch(
-		conn,
-		request_id,
-		id,
-		Operation::Admin,
-		a.rql,
-		params,
-		a.format,
-		a.unwrap.unwrap_or(false),
-		|id, content_type, body, meta| Response::admin(id, content_type, body, meta).to_json(),
-	)
-	.await
-}
-
-#[inline]
-async fn handle_query(request_id: &str, q: QueryRequest, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
-	let id = match require_identity(request_id, &*conn.identity) {
-		Ok(id) => id,
-		Err(resp) => return Some(resp),
-	};
-	let params = match parse_wire_params(request_id, q.params) {
-		Ok(p) => p,
-		Err(resp) => return Some(resp),
-	};
-	execute_via_dispatch(
-		conn,
-		request_id,
-		id,
-		Operation::Query,
-		q.rql,
-		params,
-		q.format,
-		q.unwrap.unwrap_or(false),
-		|id, content_type, body, meta| Response::query(id, content_type, body, meta).to_json(),
-	)
-	.await
-}
-
-#[inline]
-async fn handle_command(request_id: &str, c: CommandRequest, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
-	let id = match require_identity(request_id, &*conn.identity) {
-		Ok(id) => id,
-		Err(resp) => return Some(resp),
-	};
-	let params = match parse_wire_params(request_id, c.params) {
-		Ok(p) => p,
-		Err(resp) => return Some(resp),
-	};
-	execute_via_dispatch(
-		conn,
-		request_id,
-		id,
-		Operation::Command,
-		c.rql,
-		params,
-		c.format,
-		c.unwrap.unwrap_or(false),
-		|id, content_type, body, meta| Response::command(id, content_type, body, meta).to_json(),
-	)
-	.await
-}
-
-fn require_identity(request_id: &str, identity: &Option<IdentityId>) -> Result<IdentityId, WsResponse> {
-	match identity.as_ref() {
-		Some(id) => Ok(*id),
-		None => Err(WsResponse::Text(build_error(request_id, "AUTH_REQUIRED", "Authentication required"))),
-	}
-}
-
-fn parse_wire_params(request_id: &str, params: Option<WireParams>) -> Result<Params, WsResponse> {
-	match params {
-		None => Ok(Params::None),
-		Some(wp) => {
-			wp.into_params().map_err(|e| WsResponse::Text(build_error(request_id, "INVALID_PARAMS", &e)))
-		}
-	}
-}
-
-#[inline]
-async fn handle_logout(request_id: &str, conn: &mut ConnectionContext<'_>) -> Option<WsResponse> {
-	let Some(token) = conn.auth_token.as_ref() else {
-		return Some(WsResponse::Text(build_error(request_id, "AUTH_REQUIRED", "No active session to logout")));
-	};
-
-	let (reply, receiver) = reply_channel();
-	conn.actor_ref
-		.send(ServerMessage::Logout {
-			token: token.clone(),
-			reply,
-		})
-		.ok()
-		.expect("actor mailbox closed");
-
-	match receiver.recv().await {
-		Ok(ServerLogoutResponse::Ok) => {
-			*conn.identity = Some(IdentityId::anonymous());
-			*conn.auth_token = None;
-			Some(WsResponse::Text(Response::logout(request_id).to_json()))
-		}
-		Ok(ServerLogoutResponse::InvalidToken) => {
-			Some(WsResponse::Text(build_error(request_id, "LOGOUT_FAILED", "Token revocation failed")))
-		}
-		Ok(ServerLogoutResponse::Error(reason)) => {
-			Some(WsResponse::Text(build_error(request_id, "LOGOUT_FAILED", &reason)))
-		}
-		Err(_) => Some(WsResponse::Text(build_error(request_id, "INTERNAL_ERROR", "actor stopped"))),
-	}
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn execute_via_dispatch(
-	conn: &mut ConnectionContext<'_>,
-	request_id: &str,
-	identity: IdentityId,
-	operation: Operation,
-	rql: String,
-	params: Params,
-	format: WireFormat,
-	unwrap: bool,
-	build_response: impl FnOnce(&str, String, JsonValue, ResponseMeta) -> String,
-) -> Option<WsResponse> {
-	let metadata = build_ws_metadata(conn.auth_token);
-	let ctx = RequestContext {
-		identity,
-		operation,
-		rql,
-		params,
-		metadata,
-	};
-
-	encode_dispatch_result(request_id, format, unwrap, dispatch(conn.state, ctx).await, build_response)
-}
-
-fn encode_dispatch_result(
-	request_id: &str,
-	format: WireFormat,
-	unwrap: bool,
-	result: Result<(Vec<Frame>, ExecutionMetrics), ExecuteError>,
-	build_response: impl FnOnce(&str, String, JsonValue, ResponseMeta) -> String,
-) -> Option<WsResponse> {
-	match result {
-		Ok((frames, metrics)) => {
-			let meta = ResponseMeta {
-				fingerprint: metrics.fingerprint.to_hex(),
-				duration: metrics.total.to_string(),
-			};
-
-			match format {
-				WireFormat::Rbcf => match encode_frames_rbcf(&frames) {
-					Ok(rbcf_bytes) => Some(WsResponse::Binary(encode_rbcf_envelope(
-						BinaryKind::Response,
-						request_id,
-						&rbcf_bytes,
-						Some(&json_to_string(&meta).unwrap()),
-					))),
-					Err(e) => Some(WsResponse::Text(build_error(
-						request_id,
-						"ENCODE_ERROR",
-						&format!("RBCF encode error: {}", e),
-					))),
-				},
-				WireFormat::Json | WireFormat::Frames => {
-					match build_response_body(frames, format, unwrap) {
-						Ok((content_type, body)) => Some(WsResponse::Text(build_response(
-							request_id,
-							content_type,
-							body,
-							meta,
-						))),
-						Err(e) => Some(WsResponse::Text(build_error(
-							request_id,
-							"ENCODE_ERROR",
-							&e,
-						))),
-					}
-				}
-			}
-		}
-		Err(e) => Some(WsResponse::Text(error_to_response(request_id, e))),
-	}
-}
-
-const MAX_PARKED_CLAIMS: usize = 16;
-
-fn handle_queue_claim(
-	request_id: &str,
-	claim: QueueClaimRequest,
-	conn: &mut ConnectionContext<'_>,
-) -> Option<WsResponse> {
-	let identity = match require_identity(request_id, &*conn.identity) {
-		Ok(id) => id,
-		Err(resp) => return Some(resp),
-	};
-
-	conn.claim_tasks.retain(|handle| !handle.is_finished());
-	if conn.claim_tasks.len() >= MAX_PARKED_CLAIMS {
-		return Some(WsResponse::Text(build_error(
-			request_id,
-			"CLAIM_LIMIT",
-			&format!("at most {MAX_PARKED_CLAIMS} claims may be parked on one connection"),
-		)));
-	}
-
-	let format = claim.format;
-	let unwrap = claim.unwrap.unwrap_or(false);
-	let request = match (WireClaimRequest {
-		queue: claim.queue,
-		worker: claim.worker,
-		max_n: claim.max_n,
-		lease_ttl: claim.lease_ttl,
-		wait_for: claim.wait_for,
-	})
-	.into_claim_request()
-	{
-		Ok(request) => request,
-		Err(e) => return Some(WsResponse::Text(build_error(request_id, "INVALID_REQUEST", e.as_str()))),
-	};
-
-	let state = conn.state.clone();
-	let metadata = build_ws_metadata(conn.auth_token);
-	let deferred_tx = conn.deferred_tx.clone();
-	let request_id = request_id.to_string();
-
-	conn.claim_tasks.push(spawn(async move {
-		let result = dispatch_claim(&state, identity, request, metadata).await;
-		if let Some(response) =
-			encode_dispatch_result(&request_id, format, unwrap, result, |id, ct, body, meta| {
-				Response::command(id, ct, body, meta).to_json()
-			}) {
-			let _ = deferred_tx.send(response);
-		}
-	}));
-
-	None
-}
-
-fn build_ws_metadata(auth_token: &Option<String>) -> RequestMetadata {
-	let mut metadata = RequestMetadata::new(Protocol::WebSocket);
-	if let Some(token) = auth_token {
-		metadata.insert("authorization", format!("Bearer {}", token));
-	}
-	metadata
-}
-
 pub(crate) fn error_to_response(id: &str, e: ExecuteError) -> String {
 	execute_error(id, e).to_json()
 }
@@ -725,169 +368,8 @@ pub(crate) fn execute_error(id: &str, e: ExecuteError) -> Response {
 	}
 }
 
-fn auth_error_response(e: &AuthError) -> (&'static str, String) {
-	match e {
-		AuthError::Internal => ("INTERNAL_ERROR", e.to_string()),
-		_ => ("AUTH_FAILED", format!("{:?}", e)),
-	}
-}
-
 pub(crate) fn build_error(id: &str, code: &str, message: &str) -> String {
 	Response::internal_error(id, code, message).to_json()
-}
-
-type CallTarget = (Binding, Procedure, Namespace);
-
-async fn handle_call(
-	request_id: &str,
-	identity: IdentityId,
-	req: CallRequest,
-	conn: &mut ConnectionContext<'_>,
-) -> Result<WsResponse, String> {
-	let (binding, procedure, namespace) = resolve_call_target(request_id, conn.state, &req.name)?;
-	let requested_format = req.format;
-	let params = parse_call_params(request_id, req.params, &procedure)?;
-	let (frames, meta) = dispatch_call(request_id, conn, &namespace, &procedure, params, identity).await?;
-	let format = requested_format.map(wire_to_binding_format).unwrap_or(binding.format);
-	encode_call_response(request_id, format, frames, meta)
-}
-
-fn wire_to_binding_format(format: WireFormat) -> BindingFormat {
-	match format {
-		WireFormat::Json => BindingFormat::Json,
-		WireFormat::Frames => BindingFormat::Frames,
-		WireFormat::Rbcf => BindingFormat::Rbcf,
-	}
-}
-
-#[inline]
-fn resolve_call_target(request_id: &str, state: &AppState, name: &str) -> Result<CallTarget, String> {
-	let binding =
-		state.engine().catalog().cache().find_ws_binding_by_name(name).ok_or_else(|| {
-			build_error(request_id, "NOT_FOUND", &format!("no WS binding named `{}`", name))
-		})?;
-	let procedure =
-		state.engine().catalog().cache().find_procedure(binding.procedure_id).ok_or_else(|| {
-			build_error(request_id, "INTERNAL_ERROR", "binding references missing procedure")
-		})?;
-	let namespace =
-		state.engine().catalog().cache().find_namespace(binding.namespace).ok_or_else(|| {
-			build_error(request_id, "INTERNAL_ERROR", "binding references missing namespace")
-		})?;
-	Ok((binding, procedure, namespace))
-}
-
-#[inline]
-fn parse_call_params(request_id: &str, params: Option<WireParams>, procedure: &Procedure) -> Result<Params, String> {
-	let params = match params {
-		None => Params::None,
-		Some(wp) => wp.into_params().map_err(|e| build_error(request_id, "INVALID_PARAMS", &e))?,
-	};
-	match &params {
-		Params::None => {
-			if let Some(p) = procedure.params().first() {
-				return Err(build_error(
-					request_id,
-					"INVALID_PARAMS",
-					&format!("missing required parameter `{}`", p.name),
-				));
-			}
-		}
-		Params::Named(map) => {
-			for k in map.keys() {
-				if !procedure.params().iter().any(|p| &p.name == k) {
-					return Err(build_error(
-						request_id,
-						"INVALID_PARAMS",
-						&format!("unknown parameter `{}`", k),
-					));
-				}
-			}
-			for p in procedure.params() {
-				if !map.contains_key(&p.name) {
-					return Err(build_error(
-						request_id,
-						"INVALID_PARAMS",
-						&format!("missing required parameter `{}`", p.name),
-					));
-				}
-			}
-		}
-		Params::Ordinal(_) => {
-			return Err(build_error(request_id, "INVALID_PARAMS", "Call requires named params"));
-		}
-	}
-	Ok(params)
-}
-
-#[inline]
-async fn dispatch_call(
-	request_id: &str,
-	conn: &ConnectionContext<'_>,
-	namespace: &Namespace,
-	procedure: &Procedure,
-	params: Params,
-	identity: IdentityId,
-) -> Result<(Vec<Frame>, ResponseMeta), String> {
-	let metadata = build_ws_metadata(&*conn.auth_token);
-	let (frames, metrics) =
-		dispatch_binding(conn.state, namespace.name(), procedure.name(), params, identity, metadata)
-			.await
-			.map_err(|e| error_to_response(request_id, e))?;
-
-	let meta = ResponseMeta {
-		fingerprint: metrics.fingerprint.to_hex(),
-		duration: metrics.total.to_string(),
-	};
-	Ok((frames, meta))
-}
-
-#[inline]
-fn encode_call_response(
-	request_id: &str,
-	format: BindingFormat,
-	frames: Vec<Frame>,
-	meta: ResponseMeta,
-) -> Result<WsResponse, String> {
-	match format {
-		BindingFormat::Rbcf => match encode_frames_rbcf(&frames) {
-			Ok(rbcf) => Ok(WsResponse::Binary(encode_rbcf_envelope(
-				BinaryKind::Response,
-				request_id,
-				&rbcf,
-				Some(&json_to_string(&meta).unwrap()),
-			))),
-			Err(e) => Err(build_error(request_id, "ENCODE_ERROR", &format!("RBCF encode error: {}", e))),
-		},
-		BindingFormat::Json => {
-			let (content_type, body) = build_response_body(frames, WireFormat::Json, false)
-				.map_err(|e| build_error(request_id, "ENCODE_ERROR", &e))?;
-			Ok(WsResponse::Text(Response::call(request_id, content_type, body, meta).to_json()))
-		}
-		BindingFormat::Frames => {
-			let (content_type, body) = build_response_body(frames, WireFormat::Frames, false)
-				.map_err(|e| build_error(request_id, "ENCODE_ERROR", &e))?;
-			Ok(WsResponse::Text(Response::call(request_id, content_type, body, meta).to_json()))
-		}
-	}
-}
-
-fn build_response_body(frames: Vec<Frame>, format: WireFormat, unwrap: bool) -> Result<(String, JsonValue), String> {
-	match format {
-		WireFormat::Json => match resolve_response_json(frames, unwrap) {
-			Ok(resolved) => {
-				let body = from_str(&resolved.body).unwrap_or(JsonValue::String(resolved.body));
-				Ok((CONTENT_TYPE_JSON.to_string(), body))
-			}
-			Err(e) => Ok((CONTENT_TYPE_JSON.to_string(), JsonValue::String(e))),
-		},
-		WireFormat::Frames => {
-			let ws_frames = convert_frames(&frames).map_err(|e| format!("JSON encode error: {}", e))?;
-			let body = json!({ "frames": ws_frames });
-			Ok((CONTENT_TYPE_FRAMES.to_string(), body))
-		}
-		WireFormat::Rbcf => unreachable!("Rbcf is handled before build_response_body"),
-	}
 }
 
 #[cfg(test)]

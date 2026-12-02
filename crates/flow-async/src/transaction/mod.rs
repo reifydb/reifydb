@@ -18,7 +18,7 @@ use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
 	delta::{Delta, RemoveVisibility},
 	interface::{
-		catalog::{flow::OperatorId, id::ViewId},
+		catalog::{flow::OperatorId, id::object::ViewId},
 		change::Change,
 		commit::CommitEntry,
 		store::{MultiVersionRow, RowLimit, WalkStep},
@@ -26,8 +26,8 @@ use reifydb_core::{
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
-		operator::state::{GroupId, GroupStateKey, GroupStateRange, KeyspaceMask},
-		row::PartitionedRowKey,
+		operator::state::{GroupStateKey, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask},
+		row::partitioned::PartitionedRowKey,
 	},
 };
 use reifydb_flow::txn::{FlowBatch, FlowGet};

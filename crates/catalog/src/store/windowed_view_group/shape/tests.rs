@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::ViewId;
+use reifydb_core::interface::catalog::id::object::ViewId;
 
 use super::{deserialize_members, serialize_members};
 

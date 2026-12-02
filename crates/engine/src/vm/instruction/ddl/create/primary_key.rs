@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::catalog::object::ObjectId,
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::CreatePrimaryKeyNode;
+use reifydb_rql::nodes::create::CreatePrimaryKeyNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,

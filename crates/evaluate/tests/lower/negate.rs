@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::{Expression, PrefixOperator},
+	expression::{Expression, compound::PrefixOperator},
 	value::column::factory,
 };
 use reifydb_value::value::value_type::{ValueType, field::from_field};

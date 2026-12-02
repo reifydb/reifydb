@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::{TableId, ViewId},
+	interface::catalog::id::object::{TableId, ViewId},
 	value::batch::empty_batch,
 };
 

@@ -4,7 +4,7 @@
 use reifydb_core::interface::catalog::{
 	binding::Binding,
 	change::CatalogTrackBindingChangeOperations,
-	id::{BindingId, NamespaceId},
+	id::{connector::BindingId, object::NamespaceId},
 };
 use reifydb_value::error::ValueError;
 

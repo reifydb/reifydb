@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	expression::{Expression, name::display_label},
-	interface::resolved::ResolvedObject,
+	interface::resolved::object::ResolvedObject,
 };
 use reifydb_value::value::constraint::Constraint;
 

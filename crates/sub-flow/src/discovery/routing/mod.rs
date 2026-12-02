@@ -6,7 +6,7 @@ use std::{
 	iter::once,
 };
 
-use reifydb_core::interface::catalog::{flow::FlowId, id::ViewId, object::ObjectId, view::ViewKind};
+use reifydb_core::interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId, view::ViewKind};
 use reifydb_flow::analyzer::FlowDependencyGraph;
 use rustc_hash::{FxHashMap, FxHashSet};
 

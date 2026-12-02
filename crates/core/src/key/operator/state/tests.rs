@@ -3,15 +3,27 @@
 
 use std::ops::Bound;
 
+use reifydb_codec::key::encoded::EncodedKeyRange;
 use reifydb_value::util::hash::Hash128;
 
-use super::{
-	EncodedKey, EncodedKeyRange, GroupId, GroupSet, GroupStateKey, GroupStateRange, KeySerializer, KeyspaceId,
-	OperatorStateKey, group_data_range, group_identity_inner_range, group_identity_range, group_inner_prefix,
-	group_inner_range, group_range, guest_may_address, is_class_framed_inner, is_framed_inner, keyspace_range,
-	managed_key_in, node_prefix, node_range, suffix_width_of, unmanaged_key_in,
+use super::{EncodedKey, KeySerializer, KeyspaceId, OperatorStateKey, group_inner_prefix};
+use crate::{
+	common::OperatorClass,
+	interface::catalog::flow::OperatorId,
+	key::operator::{
+		keyspace::{KEYSPACES, suffix_width_of},
+		state::{
+			GroupStateKey,
+			group::{GroupId, GroupSet},
+			group_key::GroupStateRange,
+			mask::{guest_may_address, is_class_framed_inner, is_framed_inner},
+			range::{
+				group_data_range, group_identity_inner_range, group_identity_range, group_inner_range,
+				group_range, keyspace_range, managed_key_in, node_prefix, node_range, unmanaged_key_in,
+			},
+		},
+	},
 };
-use crate::{common::OperatorClass, interface::catalog::flow::OperatorId, key::operator::keyspace::KEYSPACES};
 
 const NODES: [u64; 4] = [1, 17, 300, 70_000];
 const GROUPS: [u128; 8] = [1, 2, 127, 128, 1000, 100_000, 1 << 30, u128::MAX];

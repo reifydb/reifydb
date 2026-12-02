@@ -5,13 +5,13 @@ use std::ops::Bound;
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{IndexId, TableId},
+		id::{index::IndexId, object::TableId},
 		object::ObjectId,
 	},
 	key::{
 		any::TaggedKey,
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
-		catalog::IndexEntryKey,
+		catalog::index::IndexEntryKey,
 	},
 	value::index::encoded::EncodedIndexKey,
 };

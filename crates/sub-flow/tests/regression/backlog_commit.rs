@@ -7,7 +7,7 @@ use reifydb::{
 };
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
-	interface::catalog::{id::ViewId, object::ObjectId},
+	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
 use reifydb_engine::lift::entry_changed_objects;
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};

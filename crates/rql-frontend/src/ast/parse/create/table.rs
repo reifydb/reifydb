@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_value::{
+	error::{AstErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+};
+
+use crate::{
+	ast::{
+		ast::{
+			create::AstCreate,
+			create_object::{AstCreateRingBuffer, AstCreateTable, AstTimeDeclaration},
+		},
+		identifier::{MaybeQualifiedRingBufferIdentifier, MaybeQualifiedTableIdentifier},
+		parse::{
+			Parser,
+			create::{EVICTION_REASONS, ParsedEviction, apply_ttl_eviction, duplicate_eviction},
+		},
+	},
+	token::{
+		keyword::{
+			Keyword,
+			Keyword::{Exists, If},
+		},
+		operator::{Operator, Operator::Not},
+		separator::Separator::Comma,
+		token::{Literal, Token, TokenKind},
+	},
+};
+
+impl<'bump> Parser<'bump> {
+	pub(crate) fn parse_table(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+		let if_not_exists = if (self.consume_if(TokenKind::Keyword(If))?).is_some() {
+			self.consume_operator(Not)?;
+			self.consume_keyword(Exists)?;
+			true
+		} else {
+			false
+		};
+
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		let columns = self.parse_columns()?;
+
+		let table = MaybeQualifiedTableIdentifier::new(name).with_namespace(namespace);
+
+		let mut settings = None;
+		let mut partition_by: Vec<String> = Vec::new();
+		let mut time_declaration = AstTimeDeclaration::default();
+		let mut eviction = None;
+
+		if self.consume_if(TokenKind::Keyword(Keyword::With))?.is_some() {
+			self.consume_operator(Operator::OpenCurly)?;
+
+			loop {
+				self.skip_new_line()?;
+
+				if self.current()?.is_operator(Operator::CloseCurly) {
+					break;
+				}
+
+				let key = self.consume_identifier()?;
+				self.consume_operator(Operator::Colon)?;
+
+				match key.fragment.text() {
+					"row" => {
+						settings = Some(self.parse_row_config()?);
+					}
+					"partition" => {
+						partition_by = self.parse_partition_config()?;
+					}
+					"time" => {
+						time_declaration = self.parse_time_declaration()?;
+					}
+					"eviction" => {
+						if eviction.is_some() {
+							return Err(duplicate_eviction(&key));
+						}
+						eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
+					}
+					_other => {
+						let fragment = key.fragment.to_owned();
+						return Err(ValueError::from(TypeError::Ast {
+							kind: AstErrorKind::UnexpectedToken {
+								expected: "'row', 'partition', 'time', or 'eviction'"
+									.to_string(),
+							},
+							message: format!(
+								"expected 'row', 'partition', 'time', or 'eviction', found `{}`",
+								fragment.text()
+							),
+							fragment,
+						}));
+					}
+				}
+
+				self.skip_new_line()?;
+
+				if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+					continue;
+				}
+
+				if self.current()?.is_operator(Operator::CloseCurly) {
+					break;
+				}
+			}
+
+			self.consume_operator(Operator::CloseCurly)?;
+		}
+
+		apply_ttl_eviction(&mut settings, eviction)?;
+
+		Ok(AstCreate::Table(AstCreateTable {
+			token,
+			table,
+			if_not_exists,
+			columns,
+			partition_by,
+			settings,
+			time_declaration,
+		}))
+	}
+
+	pub(crate) fn parse_ringbuffer(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
+		let mut segments = self.parse_double_colon_separated_identifiers()?;
+		let name = segments.pop().unwrap().into_fragment();
+		let namespace: Vec<_> = segments.into_iter().map(|s| s.into_fragment()).collect();
+		let columns = self.parse_columns()?;
+
+		self.consume_keyword(Keyword::With)?;
+		self.consume_operator(Operator::OpenCurly)?;
+
+		let mut capacity: Option<u64> = None;
+		let mut partition_by: Vec<String> = Vec::new();
+		let mut settings = None;
+		let mut time_declaration = AstTimeDeclaration::default();
+		let mut eviction: Option<ParsedEviction<'bump>> = None;
+
+		loop {
+			self.skip_new_line()?;
+
+			if self.current()?.is_operator(Operator::CloseCurly) {
+				break;
+			}
+
+			let key = {
+				let current = self.current()?;
+				match current.kind {
+					TokenKind::Identifier => self.consume_identifier()?,
+					TokenKind::Keyword(Keyword::Tag) => {
+						let token = self.advance()?;
+						Token {
+							kind: TokenKind::Identifier,
+							..token
+						}
+					}
+					_ => {
+						return Err(ValueError::from(TypeError::Ast {
+							kind: AstErrorKind::UnexpectedToken {
+								expected:
+									"'capacity', 'eviction', 'partition', or 'row'"
+										.to_string(),
+							},
+							message: format!(
+								"expected 'capacity', 'eviction', 'partition', or 'row', found `{}`",
+								current.fragment.text()
+							),
+							fragment: current.fragment.to_owned(),
+						}));
+					}
+				}
+			};
+			self.consume_operator(Operator::Colon)?;
+
+			match key.fragment.text() {
+				"capacity" => {
+					let capacity_token = self.consume(TokenKind::Literal(Literal::Number))?;
+					capacity =
+						Some(capacity_token.fragment.text().parse::<u64>().map_err(|_| {
+							let fragment = capacity_token.fragment.to_owned();
+							ValueError::from(TypeError::Ast {
+								kind: AstErrorKind::UnexpectedToken {
+									expected: "valid capacity number".to_string(),
+								},
+								message: format!(
+									"Unexpected token: expected {}, got {}",
+									"valid capacity number",
+									fragment.text()
+								),
+								fragment,
+							})
+						})?);
+				}
+				"partition" => {
+					partition_by = self.parse_partition_config()?;
+				}
+				"row" => {
+					settings = Some(self.parse_row_config()?);
+				}
+				"time" => {
+					time_declaration = self.parse_time_declaration()?;
+				}
+				"eviction" => {
+					if eviction.is_some() {
+						return Err(duplicate_eviction(&key));
+					}
+					eviction = Some(self.parse_eviction_config(EVICTION_REASONS)?);
+				}
+				_other => {
+					let fragment = key.fragment.to_owned();
+					return Err(ValueError::from(TypeError::Ast {
+						kind: AstErrorKind::UnexpectedToken {
+							expected:
+								"'capacity', 'eviction', 'partition', 'row', or 'time'"
+									.to_string(),
+						},
+						message: format!(
+							"Unexpected token: expected {}, got {}",
+							"'capacity', 'eviction', 'partition', 'row', or 'time'",
+							fragment.text()
+						),
+						fragment,
+					}));
+				}
+			}
+
+			self.skip_new_line()?;
+
+			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+				continue;
+			}
+
+			if self.current()?.is_operator(Operator::CloseCurly) {
+				break;
+			}
+		}
+
+		self.consume_operator(Operator::CloseCurly)?;
+
+		let capacity = capacity.ok_or_else(|| {
+			let fragment = self
+				.current()
+				.ok()
+				.map(|t| t.fragment.to_owned())
+				.unwrap_or_else(|| Fragment::internal("end of input"));
+			ValueError::from(TypeError::Ast {
+				kind: AstErrorKind::UnexpectedToken {
+					expected: "'capacity' is required for RINGBUFFER".to_string(),
+				},
+				message: format!(
+					"Unexpected token: expected {}, got {}",
+					"'capacity' is required for RINGBUFFER",
+					fragment.text()
+				),
+				fragment,
+			})
+		})?;
+
+		let ringbuffer = MaybeQualifiedRingBufferIdentifier::new(name).with_namespace(namespace);
+		apply_ttl_eviction(&mut settings, eviction)?;
+
+		Ok(AstCreate::RingBuffer(AstCreateRingBuffer {
+			token,
+			ringbuffer,
+			columns,
+			capacity,
+			partition_by,
+			settings,
+			time_declaration,
+		}))
+	}
+}

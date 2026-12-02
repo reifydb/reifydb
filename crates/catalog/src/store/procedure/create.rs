@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, ProcedureId},
+		id::{object::NamespaceId, routine::ProcedureId},
 		procedure::{Procedure, ProcedureParam, RqlTrigger, RunAs},
 	},
 	key::{

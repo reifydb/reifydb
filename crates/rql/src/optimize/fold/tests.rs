@@ -3,9 +3,13 @@
 
 use reifydb_core::{
 	expression::{
-		AddExpression, AndExpression, CallExpression, ColumnExpression, ConstantExpression, DivExpression,
-		ElseIfExpression, EqExpression, GreaterThanExpression, IdentExpression, IfExpression, MulExpression,
-		OrExpression, PrefixExpression, PrefixOperator,
+		binary::{
+			AddExpression, AndExpression, DivExpression, EqExpression, GreaterThanExpression,
+			MulExpression, OrExpression,
+		},
+		compound::{ElseIfExpression, IfExpression, PrefixExpression, PrefixOperator},
+		constant::ConstantExpression,
+		reference::{CallExpression, ColumnExpression, IdentExpression},
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };

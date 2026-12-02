@@ -7,18 +7,25 @@ use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
 use super::{EntryKind, EntryLayout, StorageKey, classify_key, classify_range, storage_key};
 use crate::{
 	interface::catalog::{
-		id::{SeriesId, TableId, ViewId},
+		id::{
+			buffer::SeriesId,
+			object::{TableId, ViewId},
+		},
 		storage::StorageId,
 	},
 	key::{
 		any::TaggedKey,
 		row::{
-			PartitionedRowKey, PartitionedSortedViewRowKey, RowKey, RowSequenceKey, SortedViewRowKey,
-			StoragePartitionedRowKey, StorageRowKey,
+			RowKey, StorageRowKey,
+			meta::RowSequenceKey,
+			partitioned::{PartitionedRowKey, StoragePartitionedRowKey},
+			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
 		},
 		series::{
-			PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, SeriesRowKey, SeriesRowKeyRange,
-			StoragePartitionedSeriesKey, StorageSeriesKey,
+			SeriesRowKey, SeriesRowKeyRange, StorageSeriesKey,
+			partitioned::{
+				PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, StoragePartitionedSeriesKey,
+			},
 		},
 	},
 };

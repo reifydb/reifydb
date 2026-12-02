@@ -15,7 +15,7 @@ use reifydb_core::{
 		catalog::{
 			dictionary::Dictionary,
 			flow::FlowId,
-			id::{NamespaceId, TableId, ViewId},
+			id::object::{NamespaceId, TableId, ViewId},
 			table::Table,
 			view::{TableView, View, ViewKind},
 		},

@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 use arrow_schema::{DataType, FieldRef};
 use datafusion_common::{DataFusionError, internal_err};
 use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature};
-use reifydb_core::expression::{Expression, XorExpression, name::display_label};
+use reifydb_core::expression::{Expression, binary::XorExpression, name::display_label};
 use reifydb_value::{error::LogicalOp, fragment::Fragment};
 
 use crate::{

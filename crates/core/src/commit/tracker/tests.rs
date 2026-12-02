@@ -7,8 +7,8 @@ use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 use super::*;
 use crate::{
 	delta::SetPre,
-	interface::catalog::id::RingBufferId,
-	key::row::{PartitionedRowKey, RowKey},
+	interface::catalog::id::buffer::RingBufferId,
+	key::row::{RowKey, partitioned::PartitionedRowKey},
 };
 
 const VAULT: StorageId = StorageId::RingBuffer(RingBufferId(7));

@@ -4,7 +4,7 @@
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, KEYSPACE_INNER_PREFIX_LEN, KeyspaceId, OperatorStateKey},
+	key::operator::state::{KeyspaceId, OperatorStateKey, group::GroupId, range::KEYSPACE_INNER_PREFIX_LEN},
 	metrics::heap::HeapSize,
 };
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};

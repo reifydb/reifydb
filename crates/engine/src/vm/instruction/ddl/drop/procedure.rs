@@ -3,7 +3,7 @@
 
 use arrow_array::RecordBatch;
 use reifydb_core::{error::diagnostic::catalog::procedure_has_live_bindings, value::batch::single_row};
-use reifydb_rql::nodes::DropProcedureNode;
+use reifydb_rql::nodes::drop::DropProcedureNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 

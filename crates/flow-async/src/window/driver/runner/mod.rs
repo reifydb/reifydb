@@ -7,7 +7,7 @@ use reifydb_codec::row::operator::state::StateCodec;
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
-	key::operator::state::{GroupId, GroupStateKey, IntoGroupStateKey},
+	key::operator::state::{GroupStateKey, group::GroupId, group_key::IntoGroupStateKey},
 	metrics::heap::DropCounts,
 	state::timer::TimerKind,
 };
@@ -29,8 +29,8 @@ use crate::{
 			rows::WindowRows,
 			seal::{close_through, forget_pass, rearming, seal},
 			session::{
-				SessionOp, SessionPass, SessionRows, finish_session, forget_trackers, gate_sessions,
-				tracker_hash, tracker_moves,
+				SessionOp, SessionPass, SessionRows, finish::finish_session, forget_trackers,
+				gate_sessions, tracker_hash, tracker_moves,
 			},
 			store::WindowStore,
 			tumbling::finish_tumbling,

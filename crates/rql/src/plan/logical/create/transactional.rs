@@ -6,7 +6,10 @@ use reifydb_catalog::{
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_rql_frontend::{
-	ast::ast::{AstColumnProperty, AstCreateTransactionalView, AstViewStorageKind},
+	ast::ast::{
+		column::AstColumnProperty,
+		create_view::{AstCreateTransactionalView, AstViewStorageKind},
+	},
 	bump::BumpVec,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -19,8 +22,11 @@ use reifydb_value::{
 use crate::{
 	convert_data_type_with_constraints,
 	plan::logical::{
-		Compiler, CreateTransactionalViewNode, LogicalPlan,
-		create::{reject_dictionary_on_decimal, reject_digest_partition_columns},
+		Compiler, LogicalPlan,
+		create::{
+			node::CreateTransactionalViewNode, reject_dictionary_on_decimal,
+			reject_digest_partition_columns,
+		},
 		reserved::reject_reserved_column_name,
 	},
 };

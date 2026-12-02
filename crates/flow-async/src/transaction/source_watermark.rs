@@ -5,7 +5,7 @@ use std::slice::from_ref;
 
 use reifydb_core::{
 	interface::catalog::flow::OperatorId,
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, OperatorStateKey},
+	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 };
 use reifydb_value::{error::ValueError, reifydb_assertions, value::datetime::DateTime};
 use tracing::{info, warn};

@@ -11,11 +11,11 @@ use reifydb_core::{
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::nodes::{CompiledViewStorageKind, CreateTransactionalViewNode};
+use reifydb_rql::nodes::create::{CompiledViewStorageKind, CreateTransactionalViewNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
 
-use super::{create_transactional_view_flow, extract_view_sort};
+use super::{extract_view_sort, flow::create_transactional_view_flow};
 use crate::{
 	flow_sync::{backfill_transactional_view, sync_transactional_views},
 	vm::services::Services,

@@ -5,7 +5,10 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{AstClosure, AstFunctionParameter, AstVariable},
+		ast::{
+			control::AstFunctionParameter,
+			expression::{AstClosure, AstVariable},
+		},
 		parse::Parser,
 	},
 	token::{operator::Operator, separator::Separator, token::TokenKind},

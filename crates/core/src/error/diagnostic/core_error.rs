@@ -9,17 +9,19 @@ use reifydb_value::{
 use crate::error::{
 	CoreError,
 	diagnostic::flow::{
-		flow_operator_forget_required, flow_operator_rolling_carry_unsupported,
-		flow_operator_rolling_unbounded, flow_operator_timer_kind_not_batched,
-		flow_operator_timer_kind_reserved, flow_operator_with_duration_span,
-		flow_operator_with_forget_below_drop, flow_operator_with_forget_not_supported,
-		flow_operator_with_immutable_not_below_drop, flow_operator_with_not_accepted,
-		flow_operator_with_pane_missing, flow_operator_with_session_immutable,
-		flow_operator_with_session_zero_gap, flow_operator_with_slots_span,
-		flow_operator_with_window_kind_unsupported, flow_operator_with_window_missing,
-		flow_operator_with_window_not_supported, flow_operator_with_window_size_duration,
-		flow_operator_with_window_size_slots, flow_operator_with_window_slide_duration,
-		flow_operator_with_window_slide_slots,
+		flow_operator_rolling_carry_unsupported,
+		operator::{
+			flow_operator_forget_required, flow_operator_rolling_unbounded,
+			flow_operator_timer_kind_not_batched, flow_operator_timer_kind_reserved,
+			flow_operator_with_duration_span, flow_operator_with_forget_below_drop,
+			flow_operator_with_forget_not_supported, flow_operator_with_immutable_not_below_drop,
+			flow_operator_with_not_accepted, flow_operator_with_pane_missing,
+			flow_operator_with_session_immutable, flow_operator_with_session_zero_gap,
+			flow_operator_with_slots_span, flow_operator_with_window_kind_unsupported,
+			flow_operator_with_window_missing, flow_operator_with_window_not_supported,
+			flow_operator_with_window_size_duration, flow_operator_with_window_size_slots,
+			flow_operator_with_window_slide_duration, flow_operator_with_window_slide_slots,
+		},
 	},
 };
 

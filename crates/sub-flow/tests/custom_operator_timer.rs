@@ -12,7 +12,7 @@ use reifydb::{
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
-	key::operator::state::{GroupId, unmanaged_key_in},
+	key::operator::state::{group::GroupId, range::unmanaged_key_in},
 	operator_with::ApplyWith,
 	state::timer::TimerKind,
 };

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::id::SubscriptionId};
+use reifydb_core::{error::diagnostic::internal::internal, interface::catalog::id::subscription::SubscriptionId};
 use reifydb_engine::{engine::StandardEngine, subscription::SubscriptionServiceRef};
 use reifydb_value::error::{Diagnostic, ValueError};
 #[cfg(not(reifydb_single_threaded))]

@@ -5,11 +5,19 @@ use bumpalo::collections::Vec as BumpVec;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::JoinType,
-	expression::{AndExpression, EqExpression, Expression, OrExpression},
+	expression::{
+		Expression,
+		binary::{AndExpression, EqExpression, OrExpression},
+	},
 };
 use reifydb_rql_frontend::{
 	ast::{
-		ast::{Ast, AstFrom, AstInfix, AstJoin, AstSubQuery, AstUsingClause, InfixOperator, JoinConnector},
+		ast::{
+			Ast,
+			create_view::AstSubQuery,
+			expression::{AstInfix, InfixOperator},
+			query::{AstFrom, AstJoin, AstUsingClause, JoinConnector},
+		},
 		identifier::UnresolvedObjectIdentifier,
 	},
 	bump::{BumpBox, BumpFragment},

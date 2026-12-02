@@ -13,10 +13,10 @@ pub mod evaluate;
 use bumpalo::{Bump, collections::Vec as BumpVec};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
-	expression::{ConstantExpression, Expression},
+	expression::{Expression, constant::ConstantExpression},
 	interface::{
 		catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
-		resolved::ResolvedObject,
+		resolved::object::ResolvedObject,
 	},
 };
 use reifydb_rql::plan::logical::{

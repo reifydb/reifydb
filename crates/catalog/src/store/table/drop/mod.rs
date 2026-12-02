@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::TableId, storage::StorageId},
-	key::{catalog::TableKey, namespace::NamespaceTableKey},
+	interface::catalog::{id::object::TableId, storage::StorageId},
+	key::{catalog::object::TableKey, namespace::NamespaceTableKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;

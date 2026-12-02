@@ -8,10 +8,13 @@ use reifydb_core::value::{batch::batch, column::factory};
 use reifydb_value::value::{Value, diff_type::DiffType, frame::frame::Frame};
 use tokio::sync::mpsc::unbounded_channel;
 
-use super::{RawChangePayload, Route, change_from_rbcf, route_change_event};
+use super::{RawChangePayload, Route, change_from_rbcf};
 use crate::{
 	ChangeKind,
-	grpc::generated::{ChangeEntry, ChangeEvent},
+	grpc::{
+		client::stream::route_change_event,
+		generated::{ChangeEntry, ChangeEvent},
+	},
 };
 
 fn update_frame(id: i32) -> Frame {

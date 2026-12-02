@@ -12,7 +12,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
 	interface::{
-		catalog::id::QueueId,
+		catalog::id::buffer::QueueId,
 		store::{MultiVersionCommit, MultiVersionGet, classify_key},
 	},
 	key::{any::TaggedKey, queue::QueueDeduplicationKey},

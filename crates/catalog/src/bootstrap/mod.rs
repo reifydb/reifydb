@@ -9,7 +9,7 @@ use std::{
 use reifydb_core::{
 	common::CommitVersion,
 	event::EventBus,
-	interface::catalog::{config::ConfigKey, id::NamespaceId, namespace::Namespace},
+	interface::catalog::{config::ConfigKey, id::object::NamespaceId, namespace::Namespace},
 	key::{
 		config::ConfigStorageKey,
 		system::{SystemVersion, SystemVersionKey},

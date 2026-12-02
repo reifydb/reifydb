@@ -7,7 +7,7 @@ use reifydb::{
 	core::{
 		interface::{
 			catalog::{
-				id::QueueId,
+				id::buffer::QueueId,
 				queue::{Queue, decode_queue_partition_counters},
 			},
 			store::{SingleVersionGet, SingleVersionRange},

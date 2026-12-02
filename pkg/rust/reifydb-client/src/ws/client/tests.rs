@@ -5,8 +5,12 @@ use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
 use reifydb_core::value::{batch::batch, column::factory};
 use reifydb_value::value::{Value, diff_type::DiffType, frame::frame::Frame};
 
-use super::{ClientResponse, changes_from_rbcf, query_response_from_rbcf};
-use crate::{ChangeKind, session::parse_query_response};
+use super::ClientResponse;
+use crate::{
+	ChangeKind,
+	session::parse_query_response,
+	ws::client::wire::{changes_from_rbcf, query_response_from_rbcf},
+};
 
 fn update_frame(id: i32) -> Frame {
 	Frame::from(batch(vec![factory::int4("id", [id])]).expect("an int4 column forms a batch"))
@@ -73,8 +77,7 @@ fn valid_query_response_completes_the_request_with_its_frames() {
 use reifydb_codec::json::to::convert_frames;
 use serde_json::{Value as JsonValue, json};
 
-use super::change_entries_from_json;
-use crate::{WireChangeEntry, WireChangePayload};
+use crate::{WireChangeEntry, WireChangePayload, ws::client::wire::change_entries_from_json};
 
 fn malformed_body() -> JsonValue {
 	json!({ "frames": [{ "columns": "not a column list" }] })

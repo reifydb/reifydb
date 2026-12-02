@@ -8,8 +8,14 @@ use reifydb_core::{
 	interface::catalog::storage::StorageId,
 	key::{
 		catalog::KeyDeserializerCatalogExt,
-		row::{PartitionedRowKey, RowKey, StoragePartitionedRowKey, StorageRowKey},
-		series::{PartitionedSeriesRowKey, SeriesRowKey, StoragePartitionedSeriesKey, StorageSeriesKey},
+		row::{
+			RowKey, StorageRowKey,
+			partitioned::{PartitionedRowKey, StoragePartitionedRowKey},
+		},
+		series::{
+			SeriesRowKey, StorageSeriesKey,
+			partitioned::{PartitionedSeriesRowKey, StoragePartitionedSeriesKey},
+		},
 		tag::KeyTag,
 	},
 };

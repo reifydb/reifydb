@@ -165,7 +165,11 @@ use reifydb_core::{
 		any::TaggedKey,
 		operator::{
 			keyspace::timer::TimerWheelKey,
-			state::{GroupId, GroupStateKey, KeyspaceId, managed_key_in, unmanaged_key_in},
+			state::{
+				GroupStateKey, KeyspaceId,
+				group::GroupId,
+				range::{managed_key_in, unmanaged_key_in},
+			},
 		},
 	},
 	state::{timer::StateStore, typed::SuffixBytes},

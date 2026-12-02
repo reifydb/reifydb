@@ -9,7 +9,7 @@ use reifydb_core::{
 		catalog::flow::{FlowId, OperatorId},
 		operator::{FlowCheckpoint, OperatorSlice, OperatorStateWrite},
 	},
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId},
+	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 };
 use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::lsn::Lsn;

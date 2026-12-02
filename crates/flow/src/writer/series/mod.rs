@@ -8,7 +8,7 @@ use reifydb_core::{
 	internal_err,
 	key::{
 		any::TaggedKey,
-		series::{PartitionedSeriesRowKey, SeriesRowKey},
+		series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 	},
 };
 use reifydb_value::{error::ValueError, value::partition::Partition};

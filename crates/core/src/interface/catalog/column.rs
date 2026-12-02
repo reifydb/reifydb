@@ -6,7 +6,7 @@ use std::ops::Deref;
 use reifydb_value::value::{constraint::TypeConstraint, dictionary::DictionaryId};
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::{id::ColumnId, property::ColumnProperty};
+use crate::interface::catalog::{id::column::ColumnId, property::ColumnProperty};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Column {

@@ -14,12 +14,12 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::{MultiVersionCommit, MultiVersionGet, classify_key},
 	},
 	key::{
 		any::TaggedKey,
-		row::{PartitionedRowKey, RowKey},
+		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};

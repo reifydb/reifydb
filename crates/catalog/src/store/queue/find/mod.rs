@@ -4,7 +4,7 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, QueueId},
+		id::{buffer::QueueId, object::NamespaceId},
 		queue::{Queue, QueueDone, QueueRetry},
 	},
 	key::{namespace::NamespaceQueueKey, queue::QueueKey},

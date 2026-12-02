@@ -10,9 +10,12 @@ use serde::{Deserialize, Serialize, de};
 
 use super::KeyTag;
 use crate::{
-	interface::catalog::id::{MigrationEventId, MigrationId, SequenceId},
+	interface::catalog::id::{
+		index::SequenceId,
+		routine::{MigrationEventId, MigrationId},
+	},
 	key::{
-		any::{Field, KeyFields, Width},
+		any::field::{Field, KeyFields, Width},
 		bound::{TaggedKeyBound, TaggedKeyBoundRange},
 	},
 };

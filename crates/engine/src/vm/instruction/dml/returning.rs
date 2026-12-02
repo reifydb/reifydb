@@ -12,7 +12,7 @@ use reifydb_core::{
 	interface::catalog::{column::Column, dictionary::Dictionary, table::Table},
 	internal_err,
 	value::{
-		batch::{batch, empty_batch, from_encoded_bytes},
+		batch::{batch, empty_batch, encoded::from_encoded_bytes},
 		column::factory,
 	},
 };

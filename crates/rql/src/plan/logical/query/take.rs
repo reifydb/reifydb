@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_frontend::ast::ast::{AstTake, AstTakeValue};
+use reifydb_rql_frontend::ast::ast::query::{AstTake, AstTakeValue};
 use reifydb_value::error::ValueError;
 
 use crate::{

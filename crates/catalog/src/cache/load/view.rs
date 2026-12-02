@@ -5,12 +5,12 @@ use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::{
 		catalog::{
-			id::{PrimaryKeyId, ViewId},
+			id::{index::PrimaryKeyId, object::ViewId},
 			object::ObjectId,
 		},
 		store::MultiVersionRow,
 	},
-	key::catalog::ViewKey,
+	key::catalog::object::ViewKey,
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;

@@ -5,10 +5,11 @@ use bumpalo::Bump;
 use datafusion_common::tree_node::TreeNode;
 use reifydb_core::{
 	expression::{
-		ConstantExpression, Expression,
+		Expression,
+		constant::ConstantExpression,
 		name::{column_refs, display_label},
 	},
-	interface::resolved::ResolvedObject,
+	interface::resolved::object::ResolvedObject,
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_frontend::bump::BumpBox;

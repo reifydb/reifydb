@@ -13,7 +13,7 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
-use reifydb_core::interface::catalog::{id::QueueId, queue::Queue};
+use reifydb_core::interface::catalog::{id::buffer::QueueId, queue::Queue};
 use reifydb_routine_abi::error::RoutineError;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

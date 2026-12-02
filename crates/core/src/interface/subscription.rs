@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use crate::interface::catalog::{id::SubscriptionId, object::ObjectId};
+use crate::interface::catalog::{id::subscription::SubscriptionId, object::ObjectId};
 
 #[derive(Debug, Clone)]
 pub struct SubscriptionPositionRow {

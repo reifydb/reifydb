@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	error::diagnostic::subscription::subscription_lagged, interface::catalog::id::SubscriptionId,
+	error::diagnostic::subscription::subscription_lagged, interface::catalog::id::subscription::SubscriptionId,
 	value::batch::single_row,
 };
 use reifydb_runtime::context::{

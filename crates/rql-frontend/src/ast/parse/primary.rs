@@ -7,8 +7,13 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 use crate::{
 	ast::{
 		ast::{
-			Ast, AstCallFunction, AstEnvironment, AstFrom, AstIdentity, AstRequire, AstRownum, AstRunTests,
-			AstSystemColumn, AstVariable, AstWildcard,
+			Ast, AstCallFunction,
+			create_object::AstRunTests,
+			expression::{
+				AstEnvironment, AstIdentity, AstRequire, AstRownum, AstSystemColumn, AstVariable,
+				AstWildcard,
+			},
+			query::AstFrom,
 		},
 		identifier::{
 			MaybeQualifiedFunctionIdentifier, MaybeQualifiedNamespaceIdentifier,

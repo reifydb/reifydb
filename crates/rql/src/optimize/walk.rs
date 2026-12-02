@@ -4,7 +4,8 @@
 use reifydb_core::expression::Expression;
 
 use crate::plan::physical::{
-	AppendPhysicalNode, AppendPhysicalSource, AssignValue, LetValue, PhysicalPlan, ReturnValue,
+	AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
+	scripting::{AssignValue, LetValue, ReturnValue},
 };
 
 pub fn walk_expressions_mut(

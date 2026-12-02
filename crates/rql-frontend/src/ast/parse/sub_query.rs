@@ -5,7 +5,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	ast::{
-		ast::{AstStatement, AstSubQuery},
+		ast::{AstStatement, create_view::AstSubQuery},
 		parse::{Parser, Precedence},
 	},
 	token::operator::Operator::{self, CloseCurly, OpenCurly},

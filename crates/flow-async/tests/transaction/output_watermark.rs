@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{id::ViewId, object::ObjectId},
+	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
 use reifydb_flow_async::transaction::output_watermark::*;
 use reifydb_value::factory::time::at_millis;

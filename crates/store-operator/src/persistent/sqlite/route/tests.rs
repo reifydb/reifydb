@@ -13,7 +13,7 @@ use reifydb_core::{
 				due::{RollingAgeOut, RollingAgeOutKey},
 				join::{JoinLeft, JoinLeftKey, JoinRight, JoinRightKey},
 			},
-			state::{GroupId, KeyspaceId, KeyspaceMask, group_inner_range},
+			state::{KeyspaceId, group::GroupId, mask::KeyspaceMask, range::group_inner_range},
 		},
 		typed::direction::{Asc, Desc},
 	},

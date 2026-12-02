@@ -17,7 +17,7 @@ use reifydb_core::{
 	key::{
 		operator::{
 			keyspace::join::JoinLeft,
-			state::{GroupId, GroupStateKey},
+			state::{GroupStateKey, group::GroupId},
 		},
 		typed::direction::Asc,
 	},

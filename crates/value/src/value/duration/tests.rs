@@ -922,9 +922,9 @@ fn saturating_mul_scales_and_clamps() {
 	assert_eq!(Duration::new(0, i32::MAX, 0).unwrap().saturating_mul(2).get_days(), i32::MAX);
 }
 
-use std::str::FromStr;
+use std::{str::FromStr, time::Duration as StdDuration};
 
-use super::{Duration, StdDuration};
+use super::Duration;
 
 #[test]
 fn from_str_parses_human_units() {

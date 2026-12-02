@@ -14,7 +14,7 @@ pub mod update;
 use reifydb_core::{
 	interface::catalog::{
 		flow::{Flow, FlowId, FlowStatus},
-		id::NamespaceId,
+		id::object::NamespaceId,
 	},
 	return_internal_error,
 };

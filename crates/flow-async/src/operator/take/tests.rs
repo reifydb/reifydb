@@ -4,6 +4,7 @@
 use arrow_array::UInt64Array;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
+	interface::change::Change,
 	value::{batch::batch, column::factory::int4},
 };
 use reifydb_test_harness::engine::TestEngine;
@@ -14,7 +15,7 @@ use reifydb_value::value::{
 
 use super::*;
 use crate::{
-	operator::host::TxnHostContext,
+	operator::{HostOperator, host::TxnHostContext},
 	transaction::{deferred::DeferredTransaction, tests::FlowTxn},
 };
 

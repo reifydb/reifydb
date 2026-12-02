@@ -7,7 +7,7 @@ use std::{
 	cmp::Ordering as CmpOrdering,
 	collections::{BinaryHeap, VecDeque},
 	error, fmt, mem,
-	panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
+	panic::{AssertUnwindSafe, catch_unwind},
 	rc::{Rc, Weak},
 };
 
@@ -17,12 +17,15 @@ use crate::{
 	actor::{
 		context::{CancellationToken, Context},
 		mailbox::{ActorRef, create_dst_mailbox},
-		timers::dst::{DstTimerHeap, fire_due_timers, new_timer_heap},
+		timers::dst::{DstTimerHeap, new_timer_heap},
 		traits::{Actor, Directive},
 	},
 	context::clock::{Clock, MockClock},
 	pool::Pools,
 };
+
+mod run;
+mod spawner;
 
 struct ReadyEntry {
 	logical_ts: u64,
@@ -332,174 +335,6 @@ impl ActorSystem {
 	pub fn spawn_ephemeral<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
 		self.spawn_coordination(name, actor)
 	}
-
-	pub fn step(&self) -> StepResult {
-		{
-			let mut panics = self.inner.init_panics.borrow_mut();
-			if let Some((actor_id, payload)) = panics.pop() {
-				return StepResult::Panicked {
-					actor_id,
-					payload,
-				};
-			}
-		}
-
-		{
-			let mut panics = self.inner.post_stop_panics.borrow_mut();
-			if let Some((actor_id, payload)) = panics.pop() {
-				return StepResult::Panicked {
-					actor_id,
-					payload,
-				};
-			}
-		}
-
-		loop {
-			let entry = self.inner.ready_queue.borrow_mut().pop();
-			let entry = match entry {
-				Some(e) => e,
-				None => return self.step_children(),
-			};
-
-			let actor_id = entry.actor_id;
-			let cell = {
-				let actors = self.inner.actors.borrow();
-				match actors.get(actor_id) {
-					Some(Some(cell)) => cell.clone(),
-					_ => continue,
-				}
-			};
-
-			if !cell.is_alive() || !cell.has_pending() {
-				continue;
-			}
-
-			let result = catch_unwind(AssertUnwindSafe(|| cell.process_one()));
-
-			match result {
-				Ok(Some(Directive::Stop)) => {
-					if let Err(payload) = catch_unwind(AssertUnwindSafe(|| cell.post_stop())) {
-						self.inner.post_stop_panics.borrow_mut().push((actor_id, payload));
-					}
-					cell.mark_dead();
-					self.inner.alive_count.set(self.inner.alive_count.get() - 1);
-					return StepResult::Stopped {
-						actor_id,
-					};
-				}
-				Ok(Some(_)) => {
-					return StepResult::Processed {
-						actor_id,
-					};
-				}
-				Ok(None) => {
-					continue;
-				}
-				Err(payload) => {
-					if let Err(ps_payload) = catch_unwind(AssertUnwindSafe(|| cell.post_stop())) {
-						self.inner.post_stop_panics.borrow_mut().push((actor_id, ps_payload));
-					}
-					cell.mark_dead();
-					self.inner.alive_count.set(self.inner.alive_count.get() - 1);
-					return StepResult::Panicked {
-						actor_id,
-						payload,
-					};
-				}
-			}
-		}
-	}
-
-	pub fn advance_time(&self, delta: Duration) {
-		let target_nanos = u64::try_from(self.inner.mock_clock.now().to_nanos())
-			.expect("mock clock is never before the Unix epoch")
-			+ delta.to_std().as_nanos() as u64;
-
-		loop {
-			let next_deadline = self.inner.timer_heap.borrow().peek().map(|e| e.deadline_nanos);
-
-			match next_deadline {
-				Some(deadline) if deadline <= target_nanos => {
-					self.inner.mock_clock.set_nanos(deadline);
-					fire_due_timers(&self.inner.timer_heap, deadline);
-				}
-				_ => break,
-			}
-		}
-
-		self.inner.mock_clock.set_nanos(target_nanos);
-
-		for child in self.inner.children.borrow().iter() {
-			child.advance_time(delta);
-		}
-	}
-
-	pub fn run_until_idle(&self) {
-		loop {
-			match self.step() {
-				StepResult::Idle => break,
-				_ => {}
-			}
-		}
-	}
-
-	pub fn run_until_idle_or_panic(&self) {
-		let mut first_panic = None;
-		loop {
-			match self.step() {
-				StepResult::Idle => break,
-				StepResult::Panicked {
-					payload,
-					..
-				} => {
-					first_panic.get_or_insert(payload);
-				}
-				_ => {}
-			}
-		}
-		if let Some(payload) = first_panic {
-			resume_unwind(payload);
-		}
-	}
-
-	/// Steps the first child scope that has work, visiting children in creation order.
-	///
-	/// Scopes each own their ready queue and their own logical clock, so entries from different
-	/// scopes carry timestamps that cannot be meaningfully compared and the queues cannot simply
-	/// be merged. Children are visited in a fixed order instead, which is what keeps a run
-	/// reproducible. Draining is still complete: `run_until_idle` calls back in from the top after
-	/// every message, so work a child hands to the root is picked up on the next call and the
-	/// whole tree converges.
-	///
-	/// The child list is copied before stepping because running an actor may create a new scope,
-	/// which would borrow the list again.
-	fn step_children(&self) -> StepResult {
-		let children: Vec<ActorSystem> = self.inner.children.borrow().clone();
-		for child in children {
-			match child.step() {
-				StepResult::Idle => continue,
-				other => return other,
-			}
-		}
-		StepResult::Idle
-	}
-
-	/// Whether any actor anywhere in this system's scope tree has a message waiting.
-	///
-	/// Subsystems spawn into scopes, so a root-only answer reports idle while a child queue is
-	/// still full. A driver that treats that as quiescence stops before the work it was waiting
-	/// for has run.
-	pub fn has_pending(&self) -> bool {
-		if !self.inner.ready_queue.borrow().is_empty() {
-			return true;
-		}
-		let children: Vec<ActorSystem> = self.inner.children.borrow().clone();
-		children.iter().any(|child| child.has_pending())
-	}
-
-	pub fn alive_count(&self) -> usize {
-		self.inner.alive_count.get()
-	}
 }
 
 impl fmt::Debug for ActorSystem {
@@ -522,59 +357,6 @@ pub struct ActorSpawner {
 // driving the system. These impls satisfy Send + Sync bounds and never back a real cross-thread transfer.
 unsafe impl Send for ActorSpawner {}
 unsafe impl Sync for ActorSpawner {}
-
-impl ActorSpawner {
-	pub fn system(&self) -> ActorSystem {
-		ActorSystem {
-			inner: self.inner.upgrade().expect("runtime already shut down: cannot spawn actor"),
-		}
-	}
-
-	pub fn clock(&self) -> &Clock {
-		&self.clock
-	}
-
-	pub fn pools(&self) -> Pools {
-		self.system().pools()
-	}
-
-	pub fn is_alive(&self) -> bool {
-		self.inner.strong_count() > 0
-	}
-
-	pub fn cancellation_token(&self) -> Option<CancellationToken> {
-		self.inner.upgrade().map(|inner| inner.cancel.clone())
-	}
-
-	pub fn scope(&self) -> ActorSpawner {
-		self.system().scope().spawner()
-	}
-
-	pub fn shutdown(&self) {
-		if let Some(inner) = self.inner.upgrade() {
-			ActorSystem {
-				inner,
-			}
-			.shutdown();
-		}
-	}
-
-	pub fn spawn_coordination<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.system().spawn_coordination(name, actor)
-	}
-
-	pub fn spawn_flow<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.system().spawn_flow(name, actor)
-	}
-
-	pub fn spawn_maintenance<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.system().spawn_maintenance(name, actor)
-	}
-
-	pub fn spawn_ephemeral<A: Actor>(&self, name: &str, actor: A) -> ActorHandle<A::Message> {
-		self.system().spawn_ephemeral(name, actor)
-	}
-}
 
 impl fmt::Debug for ActorSpawner {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

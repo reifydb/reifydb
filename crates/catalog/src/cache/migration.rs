@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
-		id::{MigrationEventId, MigrationId},
+		id::routine::{MigrationEventId, MigrationId},
 		migration::{Migration, MigrationEvent},
 	},
 };

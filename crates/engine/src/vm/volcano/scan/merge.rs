@@ -11,8 +11,8 @@ use reifydb_core::{
 	interface::{catalog::storage::StorageId, store::MultiVersionRow},
 	internal_err,
 	key::{
-		any::TaggedKey, bound::TaggedKeyBoundRange, row::PartitionedRowKey,
-		series::PartitionedSeriesRowKeyRange,
+		any::TaggedKey, bound::TaggedKeyBoundRange, row::partitioned::PartitionedRowKey,
+		series::partitioned::PartitionedSeriesRowKeyRange,
 	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};

@@ -558,7 +558,10 @@ mod source {
 		interface::{
 			catalog::{
 				flow::OperatorId,
-				id::{NamespaceId, RingBufferId, TableId, ViewId},
+				id::{
+					buffer::RingBufferId,
+					object::{NamespaceId, TableId, ViewId},
+				},
 				ringbuffer::RingBuffer,
 				series::SeriesKey,
 				table::Table,

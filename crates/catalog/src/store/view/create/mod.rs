@@ -4,7 +4,10 @@
 use reifydb_core::{
 	interface::catalog::{
 		column::{Column, ColumnIndex},
-		id::{NamespaceId, QueueId, ViewId},
+		id::{
+			buffer::QueueId,
+			object::{NamespaceId, ViewId},
+		},
 		ringbuffer::{RingBufferMetadata, encode_ringbuffer_metadata},
 		series::SeriesKey,
 		storage::StorageId,
@@ -15,7 +18,7 @@ use reifydb_core::{
 		},
 	},
 	key::{
-		catalog::{ViewKey, ViewQueueKey, ViewRingBufferKey},
+		catalog::object::{ViewKey, ViewQueueKey, ViewRingBufferKey},
 		namespace::NamespaceViewKey,
 		ringbuffer::RingBufferMetadataKey,
 	},

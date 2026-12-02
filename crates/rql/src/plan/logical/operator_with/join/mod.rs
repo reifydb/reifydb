@@ -8,7 +8,7 @@ use reifydb_core::{
 };
 use reifydb_rql_frontend::{
 	ast::{
-		ast::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
+		ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithKey, AstOperatorWithValue},
 		identifier::MaybeQualifiedColumnObject,
 	},
 	bump::BumpFragment,

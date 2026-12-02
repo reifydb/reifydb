@@ -19,10 +19,10 @@ use reifydb_codec::{
 };
 use reifydb_core::{
 	interface::catalog::{
-		id::{IndexId, TableId},
+		id::{index::IndexId, object::TableId},
 		object::ObjectId,
 	},
-	key::{any::TaggedKey, catalog::IndexEntryKey},
+	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	value::index::encoded::EncodedIndexKey,
 };
 use reifydb_transaction::multi::transaction::MultiTransaction;

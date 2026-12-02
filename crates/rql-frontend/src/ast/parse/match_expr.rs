@@ -5,7 +5,7 @@ use reifydb_value::error::{AstErrorKind, TypeError, ValueError};
 
 use super::{Parser, Precedence};
 use crate::{
-	ast::ast::{AstMatch, AstMatchArm},
+	ast::ast::expression::{AstMatch, AstMatchArm},
 	bump::BumpBox,
 	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };

@@ -6,9 +6,12 @@ use std::sync::Arc;
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use reifydb_core::{
-	expression::{AliasExpression, Expression, IdentExpression, name::display_label},
+	expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression},
 	value::{
-		batch::{batch, is_scalar, scalar_value},
+		batch::{
+			batch,
+			scalar::{is_scalar, scalar_value},
+		},
 		column::{
 			builder::ColumnBuilder,
 			factory::{none, rename},
@@ -40,8 +43,11 @@ use tracing::instrument;
 
 use crate::vm::{
 	exec::call::{
-		cast_to_declared_return_type, cast_to_parameter_type, check_arity, collect_call_result,
-		declared_return_column, untyped_return_column,
+		collect_call_result,
+		return_column::{
+			cast_to_declared_return_type, cast_to_parameter_type, check_arity, declared_return_column,
+			untyped_return_column,
+		},
 	},
 	vm::{EMPTY_PARAMS, UdfCall, Vm},
 	volcano::{

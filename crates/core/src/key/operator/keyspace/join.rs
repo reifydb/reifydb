@@ -8,7 +8,7 @@ use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 use crate::{
 	key::{
 		operator::{
-			state::{GroupId, GroupStateKey, KeyspaceId},
+			state::{GroupStateKey, KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::{

@@ -4,23 +4,29 @@
 use std::{
 	collections::HashMap,
 	num::NonZeroU64,
-	sync::{Arc, mpsc},
+	panic::{AssertUnwindSafe, catch_unwind},
+	sync::{Arc, atomic::Ordering, mpsc},
 	thread::sleep,
 };
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
-	actors::{flow::FlowActorHandle, pending::Pending},
+	actors::{
+		flow::{FlowActorHandle, FlowActorMessage},
+		pending::Pending,
+	},
 	commit::{
 		loader::{CommitLoader, CommitLoaderHandle, CommitLoaderMetrics},
 		position::ReaderPosition,
 		queue::{CommitQueuePosition, FlowQueuePosition},
 		tracker::WriteTracker,
 	},
+	common::SourceVersion,
 	default::flow::LOOKUP_TRACKER_ENTRIES_TESTING,
-	delta::{Delta, RemoveAnnounce, SetPre},
+	delta::{Delta, RemoveAnnounce, RemoveVisibility, SetPre},
 	interface::{
 		catalog::{
+			config::ConfigKey,
 			flow::OperatorId,
 			ringbuffer::{RingBufferMetadata, decode_ringbuffer_metadata},
 		},
@@ -49,10 +55,10 @@ use reifydb_runtime::{
 };
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	byte_size::ByteSize,
-	value::{Value, system_columns::row_numbers},
+	value::{Value, identity::IdentityId, system_columns::row_numbers},
 };
 use reifydb_wal::sync::WalMode;
 
@@ -63,8 +69,9 @@ use crate::{
 		quiescence::FlowMaterialization,
 		tests::persist,
 	},
+	control::actor::spans::WaitSpans,
 	discovery::routing,
-	progress::tracker::{FLOW_WAKE_COALESCE_NANOS, FlowWaker},
+	progress::tracker::{FLOW_WAKE_COALESCE_NANOS, FlowUpstreams, FlowWaker},
 };
 
 fn system_ctx() -> Arc<TransactionContext> {
@@ -1628,7 +1635,7 @@ use reifydb_core::{
 	common::{OperatorClass, WindowRequirements, WindowSizeDomain},
 	flow::operator::{FlowNode, OperatorDef},
 	interface::{
-		catalog::{flow::FlowEdge, id::ViewId},
+		catalog::{flow::FlowEdge, id::object::ViewId},
 		change::Diffs,
 		flow::OperatorCapability,
 	},

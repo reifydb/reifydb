@@ -15,10 +15,10 @@ use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField},
 };
 use reifydb_core::{
-	key::operator::state::GroupId,
+	key::operator::state::group::GroupId,
 	metrics::heap::HeapSize,
 	value::{
-		batch::{batch, decode_cells},
+		batch::{batch, encoded::decode_cells},
 		column::builder::ColumnBuilder,
 	},
 };

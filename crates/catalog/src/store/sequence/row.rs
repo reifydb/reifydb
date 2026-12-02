@@ -3,10 +3,13 @@
 
 use reifydb_core::{
 	interface::catalog::{
-		id::{QueueId, RingBufferId, SeriesId, TableId},
+		id::{
+			buffer::{QueueId, RingBufferId, SeriesId},
+			object::TableId,
+		},
 		storage::StorageId,
 	},
-	key::row::RowSequenceKey,
+	key::row::meta::RowSequenceKey,
 };
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 

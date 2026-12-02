@@ -5,7 +5,7 @@ use std::slice::from_ref;
 
 use reifydb_codec::row::operator::state::{OperatorState, decode};
 use reifydb_core::{
-	key::operator::state::{GroupId, GroupStateKey, KeyspaceId, OperatorStateKey},
+	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 	metrics::heap::HeapSize,
 	state::timer::StateStore,
 };

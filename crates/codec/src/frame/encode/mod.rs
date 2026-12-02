@@ -141,8 +141,8 @@ fn try_encode_with(view: &ColumnView<'_>, desired: Encoding) -> Result<EncodedCo
 	let result = match desired {
 		Encoding::Dict => varlen::try_dict_varlen(view),
 		Encoding::Rle => fixed::try_rle_fixed(view),
-		Encoding::Delta => fixed::try_delta_fixed(view),
-		Encoding::DeltaRle => fixed::try_delta_rle_fixed(view),
+		Encoding::Delta => fixed::delta::try_delta_fixed(view),
+		Encoding::DeltaRle => fixed::delta_rle::try_delta_rle_fixed(view),
 		_ => None,
 	};
 

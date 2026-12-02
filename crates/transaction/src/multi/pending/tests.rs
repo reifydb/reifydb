@@ -4,7 +4,7 @@
 use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
-	interface::catalog::id::QueueId,
+	interface::catalog::id::buffer::QueueId,
 	key::queue::QueueDeduplicationKey,
 };
 use reifydb_value::util::cowvec::CowVec;

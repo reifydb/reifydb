@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::SinkId,
-	key::{catalog::SinkKey, namespace::NamespaceSinkKey},
+	interface::catalog::id::connector::SinkId,
+	key::{catalog::object::SinkKey, namespace::NamespaceSinkKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;

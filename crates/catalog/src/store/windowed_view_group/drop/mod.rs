@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::WindowedViewGroupId,
-	key::{catalog::WindowedViewGroupKey, namespace::NamespaceWindowedViewGroupKey},
+	interface::catalog::id::object::WindowedViewGroupId,
+	key::{catalog::object::WindowedViewGroupKey, namespace::NamespaceWindowedViewGroupKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;

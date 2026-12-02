@@ -58,7 +58,8 @@ pub mod native {
 	use std::{collections::HashMap, sync::Arc};
 
 	use reifydb_core::{
-		actors::server::Operation, interface::catalog::id::QueueId, metrics::execution::ExecutionMetrics,
+		actors::server::Operation, interface::catalog::id::buffer::QueueId,
+		metrics::execution::ExecutionMetrics,
 	};
 	use reifydb_engine::queue::{lookup::find_queue_id, wake::QueueWakeRegistry};
 	use reifydb_runtime::sync::waiter::WaiterHandle;

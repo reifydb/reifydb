@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{key::operator::state::GroupId, state::timer::TimerKind};
+use reifydb_core::{key::operator::state::group::GroupId, state::timer::TimerKind};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

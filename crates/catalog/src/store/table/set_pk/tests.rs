@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::id::{PrimaryKeyId, TableId};
+use reifydb_core::interface::catalog::id::{index::PrimaryKeyId, object::TableId};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 
 use crate::{CatalogStore, test_utils::ensure_test_table};

@@ -12,7 +12,7 @@ use super::{
 use crate::{
 	interface::catalog::{
 		flow::{FlowEdge, FlowId, OperatorId},
-		id::ViewId,
+		id::object::ViewId,
 	},
 	internal,
 };

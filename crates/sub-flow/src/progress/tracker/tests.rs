@@ -373,7 +373,7 @@ fn a_flow_has_readers_only_while_another_flow_lists_it_upstream() {
 
 use std::collections::BTreeMap;
 
-use reifydb_core::interface::catalog::id::ViewId;
+use reifydb_core::interface::catalog::id::object::ViewId;
 use reifydb_flow_async::transaction::LookupVersions;
 
 const PRICES: ViewId = ViewId(7);

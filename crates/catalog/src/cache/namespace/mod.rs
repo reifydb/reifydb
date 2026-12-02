@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{id::NamespaceId, namespace::Namespace},
+	interface::catalog::{id::object::NamespaceId, namespace::Namespace},
 };
 
 use crate::cache::{CatalogCache, MultiVersionNamespace};

@@ -5,7 +5,7 @@ use reifydb_value::value::identity::IdentityKind;
 
 use crate::{
 	ast::{
-		ast::{Ast, AstAlter, AstCreate, AstDrop, AstType},
+		ast::{Ast, alter::AstAlter, column::AstType, create::AstCreate, drop::AstDrop},
 		parse::Parser,
 	},
 	bump::Bump,

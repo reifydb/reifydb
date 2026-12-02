@@ -4,7 +4,12 @@
 use reifydb_catalog::catalog::table::TableColumnToCreate;
 use reifydb_rql_frontend::{
 	ast::{
-		ast::{Ast, AstAlterTable, AstAlterTableAction, AstColumnProperty, AstLiteral},
+		ast::{
+			Ast,
+			alter::{AstAlterTable, AstAlterTableAction},
+			column::AstColumnProperty,
+			query::AstLiteral,
+		},
 		identifier::MaybeQualifiedTableIdentifier,
 	},
 	bump::BumpFragment,

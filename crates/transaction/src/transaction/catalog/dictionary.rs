@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	change::CatalogTrackDictionaryChangeOperations, dictionary::Dictionary, id::NamespaceId,
+	change::CatalogTrackDictionaryChangeOperations, dictionary::Dictionary, id::object::NamespaceId,
 };
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 

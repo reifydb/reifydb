@@ -8,7 +8,7 @@ pub mod ws;
 
 use reifydb_core::interface::catalog::{
 	column::{Column, ColumnIndex},
-	id::ColumnId,
+	id::column::ColumnId,
 };
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 

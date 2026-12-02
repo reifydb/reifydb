@@ -6,7 +6,10 @@ use std::{cell::RefCell, iter::repeat_n, sync::Arc};
 use arrow_array::{Array, ArrayRef, RecordBatch, UInt64Array, new_null_array};
 use arrow_schema::{Field, FieldRef, Schema, SchemaRef};
 use reifydb_core::value::{
-	batch::{batch, take_rows, take_rows_or_none},
+	batch::{
+		batch,
+		select::{take_rows, take_rows_or_none},
+	},
 	column::{
 		builder::ColumnBuilder,
 		factory::{none, rename},

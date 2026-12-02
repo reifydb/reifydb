@@ -3,8 +3,8 @@
 
 use reifydb_codec::typeinfo::encode_value_type;
 use reifydb_core::{
-	interface::catalog::{dictionary::Dictionary, id::NamespaceId},
-	key::{catalog::DictionaryKey, namespace::NamespaceDictionaryKey},
+	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
+	key::{catalog::dictionary::DictionaryKey, namespace::NamespaceDictionaryKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{

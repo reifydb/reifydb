@@ -11,7 +11,7 @@ use reifydb_core::{
 		catalog::object::ObjectId,
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
-	value::batch::from_encoded_bytes,
+	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_value::value::{
 	Value, date::Date, datetime::DateTime, duration::Duration, row_number::RowNumber, time::Time,

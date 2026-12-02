@@ -4,7 +4,7 @@
 use reifydb_codec::row::{catalog::EncodedCatalogRow, pod::EncodedPodRow};
 use reifydb_core::{
 	interface::catalog::{
-		id::{NamespaceId, SeriesId},
+		id::{buffer::SeriesId, object::NamespaceId},
 		series::{Series, SeriesKey, SeriesPartitionMetadata, decode_series_partition_metadata},
 	},
 	key::{

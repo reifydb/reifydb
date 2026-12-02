@@ -12,7 +12,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	error::diagnostic::internal::internal,
 	interface::catalog::column::Column,
-	key::row::{RowShapeFieldKey, RowShapeKey},
+	key::row::meta::{RowShapeFieldKey, RowShapeKey},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::constraint::TypeConstraint};

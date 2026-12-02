@@ -7,7 +7,7 @@ use arrow_array::RecordBatch;
 use reifydb_core::{
 	interface::catalog::config::{ConfigKey, GetConfig},
 	value::{
-		batch::{batch, concat, data_size},
+		batch::{batch, combine::concat, size::data_size},
 		column::{builder::ColumnBuilder, factory, headers::ColumnHeaders},
 	},
 };

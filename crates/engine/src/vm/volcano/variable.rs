@@ -5,9 +5,12 @@ use std::sync::Arc;
 
 use arrow_array::RecordBatch;
 use reifydb_core::{
-	expression::VariableExpression,
+	expression::reference::VariableExpression,
 	value::{
-		batch::{is_scalar, scalar_value, try_from_records},
+		batch::{
+			scalar::{is_scalar, scalar_value},
+			try_from_records,
+		},
 		column::headers::ColumnHeaders,
 	},
 };

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use arrow_schema::Schema;
 use reifydb_core::{
-	expression::{AccessObjectExpression, Expression},
+	expression::{Expression, constant::AccessObjectExpression},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 	row::JoinPick,
 	sort::{SortDirection, SortKey},

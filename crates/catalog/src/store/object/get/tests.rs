@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::interface::catalog::{
-	id::{TableId, ViewId},
+	id::object::{TableId, ViewId},
 	object::{Object, ObjectId},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;

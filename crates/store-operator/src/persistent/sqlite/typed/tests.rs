@@ -14,7 +14,7 @@ use reifydb_core::{
 				ringbuffer::{RingbufferTtlArm, RingbufferTtlArmKey},
 				timer::TimerWheel,
 			},
-			state::{GroupId, KeyspaceId},
+			state::{KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::{

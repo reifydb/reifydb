@@ -4,10 +4,10 @@
 use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::namespace::NamespaceToCreate;
 use reifydb_core::{
-	interface::catalog::{change::CatalogTrackNamespaceChangeOperations, id::NamespaceId},
+	interface::catalog::{change::CatalogTrackNamespaceChangeOperations, id::object::NamespaceId},
 	value::batch::single_row,
 };
-use reifydb_rql::nodes::CreateNamespaceNode;
+use reifydb_rql::nodes::create::CreateNamespaceNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 

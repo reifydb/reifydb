@@ -12,7 +12,7 @@ use reifydb_core::{
 				join::{JoinLeft, JoinRight},
 				root::CustomUnmanaged,
 			},
-			state::{GroupId, GroupStateKey, KeyspaceId},
+			state::{GroupStateKey, KeyspaceId, group::GroupId},
 			traits::Keyspace,
 		},
 		typed::{BoundedKey, direction::Asc, range::KeyRange},

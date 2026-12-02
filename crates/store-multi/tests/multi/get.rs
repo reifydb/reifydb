@@ -8,12 +8,12 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
 	interface::{
-		catalog::{flow::OperatorId, id::QueueId},
+		catalog::{flow::OperatorId, id::buffer::QueueId},
 		store::MultiVersionCommit,
 	},
 	key::{
 		any::TaggedKey,
-		operator::state::{GroupId, KeyspaceId, OperatorStateKey},
+		operator::state::{KeyspaceId, OperatorStateKey, group::GroupId},
 		queue::QueueDeduplicationKey,
 	},
 };

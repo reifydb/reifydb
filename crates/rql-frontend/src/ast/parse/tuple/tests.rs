@@ -8,9 +8,8 @@ use crate::{
 		ast::{
 			Ast,
 			Ast::{Identifier, Infix, Literal},
-			AstInfix, AstLiteral,
-			AstLiteral::Number,
-			InfixOperator,
+			expression::{AstInfix, InfixOperator},
+			query::{AstLiteral, AstLiteral::Number},
 		},
 		parse::parse,
 	},

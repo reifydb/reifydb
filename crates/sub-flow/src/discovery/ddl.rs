@@ -10,7 +10,7 @@ use reifydb_core::{
 	interface::{
 		catalog::{
 			flow::FlowId,
-			id::{QueueId, ViewId},
+			id::{buffer::QueueId, object::ViewId},
 		},
 		commit::CommitEntry,
 	},

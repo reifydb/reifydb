@@ -5,7 +5,10 @@ use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::catalog::{
 		flow::OperatorId,
-		id::{RingBufferId, SeriesId, TableId, ViewId},
+		id::{
+			buffer::{RingBufferId, SeriesId},
+			object::{TableId, ViewId},
+		},
 		object::ObjectId,
 	},
 };

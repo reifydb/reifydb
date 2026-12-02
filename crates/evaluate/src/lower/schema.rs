@@ -8,8 +8,8 @@ use datafusion_common::{Column, DFSchema};
 use datafusion_expr::Expr;
 use reifydb_core::{
 	error::diagnostic::query::column_not_found,
-	expression::{AccessObjectExpression, ColumnExpression},
-	value::batch::is_scalar,
+	expression::{constant::AccessObjectExpression, reference::ColumnExpression},
+	value::batch::scalar::is_scalar,
 };
 use reifydb_value::{
 	error,

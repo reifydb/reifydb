@@ -1,26 +1,46 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, ptr::null_mut, slice::from_ref, sync::Arc};
+use std::{collections::HashMap, ops::Bound, ptr::null_mut, slice::from_ref, sync::Arc};
 
-use reifydb_codec::key::encoded::EncodedKeyRange;
+use reifydb_codec::{
+	key::encoded::{EncodedKey, EncodedKeyRange},
+	row::bytes::SHAPE_HEADER_SIZE,
+};
 use reifydb_core::{
 	interface::{
-		catalog::{id::TableId, storage::StorageId},
+		catalog::{id::object::TableId, storage::StorageId},
 		store::EntryLayout,
 	},
 	key::{
 		any::TaggedKey,
-		row::{PartitionedRowKey, RowKey, RowKeyRange},
-		series::{PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, SeriesRowKey, SeriesRowKeyRange},
+		row::{RowKey, RowKeyRange, partitioned::PartitionedRowKey},
+		series::{
+			SeriesRowKey, SeriesRowKeyRange, StorageSeriesKey,
+			partitioned::{
+				PartitionedSeriesRowKey, PartitionedSeriesRowKeyRange, StoragePartitionedSeriesKey,
+			},
+		},
 	},
 	metrics::scan::{DeadEntries, StoredRowsRead},
 };
-use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_value::value::{partition::Partition, row_number::RowNumber};
+use reifydb_runtime::{
+	context::{RuntimeContext, transaction::TransactionContext},
+	shutdown::Shutdown,
+};
+use reifydb_store::coverage::cursor::Cursor;
+use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, RangeStop, VersionedGetResult};
+use reifydb_value::{
+	util::cowvec::CowVec,
+	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+};
 use rusqlite::ffi::{SQLITE_STMTSTATUS_REPREPARE, SQLITE_STMTSTATUS_VM_STEP, sqlite3_next_stmt, sqlite3_stmt_status};
 
 use super::*;
+use crate::tier::{
+	TierStorage,
+	persistent::{NarrowRangeRequest, sqlite::query::build_expired_keys_sql},
+};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))

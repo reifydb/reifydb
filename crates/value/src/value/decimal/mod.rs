@@ -10,10 +10,6 @@ use std::{
 };
 
 use arrow_buffer::i256;
-use serde::{
-	Deserialize, Deserializer, Serialize, Serializer,
-	de::{self, Visitor},
-};
 
 use crate::{
 	error::{TypeError, ValueError},
@@ -23,6 +19,9 @@ use crate::{
 
 pub mod parse;
 pub mod unscaled;
+
+mod from_primitive;
+mod serialize;
 
 use unscaled::{MAX_DIGITS, ParseError, Parsed};
 
@@ -402,119 +401,6 @@ pub(crate) fn parse_error(error: ParseError, fragment: Fragment) -> ValueError {
 			descriptor: None,
 		}
 		.into(),
-	}
-}
-
-impl From<i8> for Decimal {
-	fn from(value: i8) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<i16> for Decimal {
-	fn from(value: i16) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<i32> for Decimal {
-	fn from(value: i32) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<i64> for Decimal {
-	fn from(value: i64) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<i128> for Decimal {
-	fn from(value: i128) -> Self {
-		Self::from_i128(value)
-	}
-}
-
-impl From<u8> for Decimal {
-	fn from(value: u8) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<u16> for Decimal {
-	fn from(value: u16) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<u32> for Decimal {
-	fn from(value: u32) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<u64> for Decimal {
-	fn from(value: u64) -> Self {
-		Self::from_i128(value as i128)
-	}
-}
-
-impl From<u128> for Decimal {
-	fn from(value: u128) -> Self {
-		Self::from_u128(value)
-	}
-}
-
-impl From<f32> for Decimal {
-	fn from(value: f32) -> Self {
-		if !value.is_finite() {
-			return Self::zero();
-		}
-		Self::from_f32(value).unwrap_or_else(|| Self::saturated(value < 0.0, 0))
-	}
-}
-
-impl From<f64> for Decimal {
-	fn from(value: f64) -> Self {
-		if !value.is_finite() {
-			return Self::zero();
-		}
-		Self::from_f64(value).unwrap_or_else(|| Self::saturated(value < 0.0, 0))
-	}
-}
-
-impl Serialize for Decimal {
-	fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-	where
-		S: Serializer,
-	{
-		serializer.collect_str(self)
-	}
-}
-
-struct DecimalVisitor;
-
-impl<'de> Visitor<'de> for DecimalVisitor {
-	type Value = Decimal;
-
-	fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-		formatter.write_str("a decimal number as a string")
-	}
-
-	fn visit_str<E>(self, value: &str) -> Result<Decimal, E>
-	where
-		E: de::Error,
-	{
-		Decimal::parse(value).map_err(|error| E::custom(format!("invalid decimal {value:?}: {error:?}")))
-	}
-}
-
-impl<'de> Deserialize<'de> for Decimal {
-	fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-	where
-		D: Deserializer<'de>,
-	{
-		deserializer.deserialize_str(DecimalVisitor)
 	}
 }
 

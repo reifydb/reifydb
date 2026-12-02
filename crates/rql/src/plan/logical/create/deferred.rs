@@ -7,7 +7,10 @@ use reifydb_catalog::{
 };
 use reifydb_core::interface::catalog::{ringbuffer::EvictionVisibility, view::QueueView};
 use reifydb_rql_frontend::{
-	ast::ast::{AstColumnProperty, AstColumnToCreate, AstCreateDeferredView, AstViewStorageKind},
+	ast::ast::{
+		column::{AstColumnProperty, AstColumnToCreate},
+		create_view::{AstCreateDeferredView, AstViewStorageKind},
+	},
 	bump::BumpVec,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -23,9 +26,10 @@ use reifydb_value::{
 use crate::{
 	convert_data_type_with_constraints,
 	plan::logical::{
-		Compiler, CreateDeferredViewNode, LogicalPlan,
+		Compiler, LogicalPlan,
 		create::{
 			check_view_partition,
+			node::CreateDeferredViewNode,
 			queue::{compile_dispatch, compile_done, compile_retry},
 			reject_dictionary_on_decimal,
 		},

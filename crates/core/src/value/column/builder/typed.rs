@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::sync::Arc;
+
+use arrow_array::{
+	Array, ArrayRef,
+	builder::{ArrayBuilder, BooleanBuilder, NullBuilder},
+};
+use reifydb_value::value::{
+	column_view::ViewData,
+	constraint::bytes::MaxBytes,
+	container::decimal_array::DecimalArray,
+	value_type::{ValueType, field::FieldType},
+};
+
+use crate::value::column::builder::{
+	TypedBuilder,
+	array::{fixed_size_builder, primitive_builder, varlen_builder},
+	decimal::DecimalBuilder,
+	wide::WideBuilder,
+};
+impl TypedBuilder {
+	pub(crate) fn append_null(&mut self) {
+		match self {
+			TypedBuilder::Bool(b) => b.append_null(),
+			TypedBuilder::Int1(b) => b.append_null(),
+			TypedBuilder::Int2(b) => b.append_null(),
+			TypedBuilder::Int4(b) => b.append_null(),
+			TypedBuilder::Int8(b) => b.append_null(),
+			TypedBuilder::Int16(b) => b.append_null(),
+			TypedBuilder::Uint1(b) => b.append_null(),
+			TypedBuilder::Uint2(b) => b.append_null(),
+			TypedBuilder::Uint4(b) => b.append_null(),
+			TypedBuilder::Uint8(b) => b.append_null(),
+			TypedBuilder::Uint16(b) => b.append_null(),
+			TypedBuilder::Float4(b) => b.append_null(),
+			TypedBuilder::Float8(b) => b.append_null(),
+			TypedBuilder::Date(b) => b.append_null(),
+			TypedBuilder::DateTime(b) => b.append_null(),
+			TypedBuilder::Time(b) => b.append_null(),
+			TypedBuilder::Duration(b) => b.append_null(),
+			TypedBuilder::IdentityId(b) => b.append_null(),
+			TypedBuilder::Uuid4(b) => b.append_null(),
+			TypedBuilder::Uuid7(b) => b.append_null(),
+			TypedBuilder::DictionaryId {
+				builder,
+				..
+			} => builder.append_null(),
+			TypedBuilder::Utf8 {
+				builder,
+				..
+			} => builder.append_null(),
+			TypedBuilder::Blob {
+				builder,
+				..
+			}
+			| TypedBuilder::Any {
+				builder,
+				..
+			}
+			| TypedBuilder::Digest {
+				builder,
+				..
+			} => builder.append_null(),
+			TypedBuilder::Decimal(b) => b.append_null(),
+			TypedBuilder::None(b) => b.append_null(),
+		}
+	}
+
+	pub fn len(&self) -> usize {
+		match self {
+			TypedBuilder::Bool(b) => b.len(),
+			TypedBuilder::Int1(b) => b.len(),
+			TypedBuilder::Int2(b) => b.len(),
+			TypedBuilder::Int4(b) => b.len(),
+			TypedBuilder::Int8(b) => b.len(),
+			TypedBuilder::Int16(b) => b.len(),
+			TypedBuilder::Uint1(b) => b.len(),
+			TypedBuilder::Uint2(b) => b.len(),
+			TypedBuilder::Uint4(b) => b.len(),
+			TypedBuilder::Uint8(b) => b.len(),
+			TypedBuilder::Uint16(b) => b.len(),
+			TypedBuilder::Float4(b) => b.len(),
+			TypedBuilder::Float8(b) => b.len(),
+			TypedBuilder::Date(b) => b.len(),
+			TypedBuilder::DateTime(b) => b.len(),
+			TypedBuilder::Time(b) => b.len(),
+			TypedBuilder::Duration(b) => b.len(),
+			TypedBuilder::IdentityId(b) => b.len(),
+			TypedBuilder::Uuid4(b) => b.len(),
+			TypedBuilder::Uuid7(b) => b.len(),
+			TypedBuilder::DictionaryId {
+				builder,
+				..
+			} => builder.len(),
+			TypedBuilder::Utf8 {
+				builder,
+				..
+			} => builder.len(),
+			TypedBuilder::Blob {
+				builder,
+				..
+			}
+			| TypedBuilder::Any {
+				builder,
+				..
+			}
+			| TypedBuilder::Digest {
+				builder,
+				..
+			} => builder.len(),
+			TypedBuilder::Decimal(b) => b.len(),
+			TypedBuilder::None(b) => b.len(),
+		}
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.len() == 0
+	}
+
+	pub fn get_type(&self) -> ValueType {
+		match self {
+			TypedBuilder::Bool(_) => ValueType::Boolean,
+			TypedBuilder::Int1(_) => ValueType::Int1,
+			TypedBuilder::Int2(_) => ValueType::Int2,
+			TypedBuilder::Int4(_) => ValueType::Int4,
+			TypedBuilder::Int8(_) => ValueType::Int8,
+			TypedBuilder::Int16(_) => ValueType::Int16,
+			TypedBuilder::Uint1(_) => ValueType::Uint1,
+			TypedBuilder::Uint2(_) => ValueType::Uint2,
+			TypedBuilder::Uint4(_) => ValueType::Uint4,
+			TypedBuilder::Uint8(_) => ValueType::Uint8,
+			TypedBuilder::Uint16(_) => ValueType::Uint16,
+			TypedBuilder::Float4(_) => ValueType::Float4,
+			TypedBuilder::Float8(_) => ValueType::Float8,
+			TypedBuilder::Date(_) => ValueType::Date,
+			TypedBuilder::DateTime(_) => ValueType::DateTime,
+			TypedBuilder::Time(_) => ValueType::Time,
+			TypedBuilder::Duration(_) => ValueType::Duration,
+			TypedBuilder::IdentityId(_) => ValueType::IdentityId,
+			TypedBuilder::Uuid4(_) => ValueType::Uuid4,
+			TypedBuilder::Uuid7(_) => ValueType::Uuid7,
+			TypedBuilder::DictionaryId {
+				..
+			} => ValueType::DictionaryId,
+			TypedBuilder::Utf8 {
+				..
+			} => ValueType::Utf8,
+			TypedBuilder::Blob {
+				..
+			} => ValueType::Blob,
+			TypedBuilder::Decimal(b) => ValueType::decimal(b.precision(), b.scale()),
+			TypedBuilder::Any {
+				declared_type,
+				..
+			} => declared_type.clone().unwrap_or(ValueType::Any),
+			TypedBuilder::Digest {
+				inner,
+				accuracy,
+				..
+			} => ValueType::Digest {
+				inner: Box::new(inner.clone()),
+				accuracy: *accuracy,
+			},
+			TypedBuilder::None(_) => ValueType::Any,
+		}
+	}
+
+	pub(crate) fn finish(self) -> (FieldType, ArrayRef) {
+		let value_type = self.get_type();
+		let bare = |array: ArrayRef| {
+			(
+				FieldType {
+					value_type: Some(value_type.clone()),
+					..FieldType::default()
+				},
+				array,
+			)
+		};
+		match self {
+			TypedBuilder::Bool(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Int1(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Int2(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Int4(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Int8(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Int16(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uint1(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uint2(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uint4(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uint8(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uint16(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Float4(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Float8(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Date(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::DateTime(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Time(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Duration(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::IdentityId(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uuid4(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uuid7(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::DictionaryId {
+				mut builder,
+				dictionary_id,
+			} => (
+				FieldType {
+					value_type: Some(value_type),
+					dictionary_id,
+					..FieldType::default()
+				},
+				Arc::new(builder.finish()),
+			),
+			TypedBuilder::Utf8 {
+				mut builder,
+				max_bytes,
+			} => (
+				FieldType {
+					value_type: Some(value_type),
+					max_bytes: limit(max_bytes),
+					..FieldType::default()
+				},
+				Arc::new(builder.finish()),
+			),
+			TypedBuilder::Blob {
+				mut builder,
+				max_bytes,
+			} => (
+				FieldType {
+					value_type: Some(value_type),
+					max_bytes: limit(max_bytes),
+					..FieldType::default()
+				},
+				Arc::new(builder.finish()),
+			),
+			TypedBuilder::Decimal(mut b) => bare(b.finish().into_array()),
+			TypedBuilder::Any {
+				mut builder,
+				declared_type,
+			} => (
+				FieldType {
+					value_type: Some(value_type),
+					declared_type,
+					..FieldType::default()
+				},
+				Arc::new(builder.finish()),
+			),
+			TypedBuilder::Digest {
+				mut builder,
+				..
+			} => bare(Arc::new(builder.finish())),
+			TypedBuilder::None(mut b) => (FieldType::default(), Arc::new(b.finish())),
+		}
+	}
+
+	pub(crate) fn from_view(data: &ViewData) -> TypedBuilder {
+		match data {
+			ViewData::Enum {
+				..
+			} => unreachable!("enum columns are only made at the result edge"),
+			ViewData::Bool(a) => {
+				let mut builder = BooleanBuilder::with_capacity(a.len());
+				builder.append_array(a);
+				TypedBuilder::Bool(builder)
+			}
+			ViewData::Int1(a) => TypedBuilder::Int1(primitive_builder((*a).clone())),
+			ViewData::Int2(a) => TypedBuilder::Int2(primitive_builder((*a).clone())),
+			ViewData::Int4(a) => TypedBuilder::Int4(primitive_builder((*a).clone())),
+			ViewData::Int8(a) => TypedBuilder::Int8(primitive_builder((*a).clone())),
+			ViewData::Int16(a) => TypedBuilder::Int16(WideBuilder::from_array(a)),
+			ViewData::Uint1(a) => TypedBuilder::Uint1(primitive_builder((*a).clone())),
+			ViewData::Uint2(a) => TypedBuilder::Uint2(primitive_builder((*a).clone())),
+			ViewData::Uint4(a) => TypedBuilder::Uint4(primitive_builder((*a).clone())),
+			ViewData::Uint8(a) => TypedBuilder::Uint8(primitive_builder((*a).clone())),
+			ViewData::Uint16(a) => TypedBuilder::Uint16(WideBuilder::from_array(a)),
+			ViewData::Float4(a) => TypedBuilder::Float4(primitive_builder((*a).clone())),
+			ViewData::Float8(a) => TypedBuilder::Float8(primitive_builder((*a).clone())),
+			ViewData::Date(a) => TypedBuilder::Date(primitive_builder((*a).clone())),
+			ViewData::DateTime(a) => TypedBuilder::DateTime(primitive_builder((*a).clone())),
+			ViewData::Time(a) => TypedBuilder::Time(primitive_builder((*a).clone())),
+			ViewData::Duration(a) => TypedBuilder::Duration(primitive_builder((*a).clone())),
+			ViewData::IdentityId(a) => TypedBuilder::IdentityId(fixed_size_builder(a)),
+			ViewData::Uuid4(a) => TypedBuilder::Uuid4(fixed_size_builder(a)),
+			ViewData::Uuid7(a) => TypedBuilder::Uuid7(fixed_size_builder(a)),
+			ViewData::DictionaryId {
+				container,
+				dictionary_id,
+			} => TypedBuilder::DictionaryId {
+				builder: fixed_size_builder(container),
+				dictionary_id: *dictionary_id,
+			},
+			ViewData::Utf8 {
+				container,
+				max_bytes,
+			} => TypedBuilder::Utf8 {
+				builder: varlen_builder((*container).clone()),
+				max_bytes: *max_bytes,
+			},
+			ViewData::Blob {
+				container,
+				max_bytes,
+			} => TypedBuilder::Blob {
+				builder: varlen_builder((*container).clone()),
+				max_bytes: *max_bytes,
+			},
+			ViewData::Decimal(a) => {
+				TypedBuilder::Decimal(DecimalBuilder::from_array(DecimalArray::from(*a)))
+			}
+			ViewData::Any {
+				container,
+				declared_type,
+			} => TypedBuilder::Any {
+				builder: varlen_builder((*container).clone()),
+				declared_type: declared_type.clone(),
+			},
+			ViewData::Digest {
+				container,
+				inner,
+				accuracy,
+			} => TypedBuilder::Digest {
+				builder: varlen_builder((*container).clone()),
+				inner: inner.clone(),
+				accuracy: *accuracy,
+			},
+			ViewData::None {
+				array,
+			} => {
+				let mut builder = NullBuilder::new();
+				builder.append_nulls(array.len());
+				TypedBuilder::None(builder)
+			}
+		}
+	}
+}
+
+fn limit(max_bytes: MaxBytes) -> Option<MaxBytes> {
+	(max_bytes != MaxBytes::MAX).then_some(max_bytes)
+}

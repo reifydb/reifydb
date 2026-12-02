@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::{id::ColumnId, object::ObjectId},
+	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::{
 		any::TaggedKey,
-		catalog::ColumnPropertyKey,
+		catalog::object::ColumnPropertyKey,
 		column::{ColumnKey, ColumnSequenceKey, ColumnsKey},
 	},
 	return_internal_error,

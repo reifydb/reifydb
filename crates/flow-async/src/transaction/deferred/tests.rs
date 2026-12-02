@@ -9,6 +9,7 @@ use reifydb_core::{
 	key::row::{RowKey, RowKeyRange},
 	value::batch::empty_batch,
 };
+use reifydb_flow::txn::{Emit, FlowBatch, Range};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 

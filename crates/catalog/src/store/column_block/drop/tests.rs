@@ -5,7 +5,11 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		column_block::ColumnBlockSource,
-		id::{ColumnBlockId, NamespaceId, SeriesId, TableId},
+		id::{
+			buffer::SeriesId,
+			column::ColumnBlockId,
+			object::{NamespaceId, TableId},
+		},
 	},
 	key::column::{SeriesColumnBlockKey, TableColumnBlockKey},
 };

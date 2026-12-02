@@ -30,7 +30,7 @@ use reifydb_core::{
 		row::RowKey,
 	},
 	value::{
-		batch::{batch, decode_cells},
+		batch::{batch, encoded::decode_cells},
 		column::{builder::ColumnBuilder, dictionary::decode_dictionary_ids, factory},
 	},
 };

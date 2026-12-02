@@ -7,7 +7,7 @@ use reifydb_core::{
 	common::TimeSource,
 	delta::{Delta, SetPre},
 	interface::catalog::{
-		id::{NamespaceId, QueueId},
+		id::{buffer::QueueId, object::NamespaceId},
 		queue::{QueueDispatch, QueueDone, QueueRetry},
 	},
 	key::{any::TaggedKey, row::RowKey},

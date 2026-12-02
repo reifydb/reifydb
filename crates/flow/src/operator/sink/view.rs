@@ -6,7 +6,11 @@ use reifydb_codec::key::{column::extend_column_with_direction, encoded::EncodedK
 use reifydb_core::{
 	interface::catalog::{storage::StorageId, view::ViewSortKey},
 	key::{
-		row::{PartitionedRowKey, PartitionedSortedViewRowKey, RowKey, SortedViewRowKey},
+		row::{
+			RowKey,
+			partitioned::PartitionedRowKey,
+			sorted::{PartitionedSortedViewRowKey, SortedViewRowKey},
+		},
 		sort_run::SortRun,
 	},
 };

@@ -12,7 +12,7 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	internal_err,
-	value::batch::{empty_batch, take_rows},
+	value::batch::{empty_batch, select::take_rows},
 };
 use reifydb_evaluate::expression::context::EvalContext;
 use reifydb_routine_abi::registry::Routines;

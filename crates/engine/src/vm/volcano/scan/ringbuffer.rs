@@ -17,17 +17,17 @@ use reifydb_core::{
 			column::Column, dictionary::Dictionary, object::ObjectId, ringbuffer::PartitionedMetadata,
 			storage::StorageId, view::View,
 		},
-		resolved::{ResolvedRingBuffer, ResolvedView},
+		resolved::{buffer::ResolvedRingBuffer, view::ResolvedView},
 	},
 	internal_error,
 	key::{
 		any::TaggedKey,
 		partition::PartitionKey,
-		row::{PartitionedRowKey, RowKey},
+		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	partition::{partition_col_indices, registry_values},
 	value::{
-		batch::{append_rows, batch},
+		batch::{batch, encoded::append_rows},
 		column::{builder::ColumnBuilder, headers::ColumnHeaders},
 	},
 };

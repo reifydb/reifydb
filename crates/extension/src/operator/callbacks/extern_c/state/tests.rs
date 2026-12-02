@@ -11,19 +11,22 @@ use reifydb_codec::{key::encoded::EncodedKeyRange, row::shape::RowShape};
 use reifydb_core::{
 	common::{CommitVersion, OperatorClass, SourceVersion},
 	interface::catalog::{
-		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::ViewId, storage::StorageId,
+		config::ConfigKey, dictionary::Dictionary, flow::OperatorId, id::object::ViewId, storage::StorageId,
 	},
 	key::operator::{
 		keyspace::{join::JoinRowMappingKey, suffix_width_of},
 		state::{
-			GroupId, GroupStateRange, KeyspaceId, KeyspaceMask, OperatorStateKey, inner_range,
-			keyspace_inner_range, keyspace_inner_range_split,
+			KeyspaceId, OperatorStateKey,
+			group::GroupId,
+			group_key::GroupStateRange,
+			mask::KeyspaceMask,
+			range::{inner_range, keyspace_inner_range, keyspace_inner_range_split},
 		},
 	},
 	state::{
 		batch::StateBatch,
 		per_key,
-		timer::{GroupSweep, StateStore, TimerMove, TimerStore},
+		timer::{GroupSweep, StateStore, TimerKind, TimerMove, TimerStore},
 	},
 };
 use reifydb_flow::txn::Resolve;
@@ -42,6 +45,7 @@ use reifydb_value::{
 	util::hash::Hash128,
 	value::{
 		Value,
+		datetime::DateTime,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		partition::Partition,
 		row_number::RowNumber,
@@ -53,6 +57,11 @@ use super::*;
 use crate::operator::callbacks::extern_c::{
 	context::{ExternCHostContext, new_extern_c_context},
 	create_host_callbacks,
+	state::{
+		range::{host_state_iterator_free, host_state_range, host_state_sweep},
+		row_number::host_remove_row_number,
+		timer::{host_arm_timer, host_disarm_timer, host_rearm_timers},
+	},
 };
 
 struct RecordingHost {

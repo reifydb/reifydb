@@ -3,14 +3,17 @@
 
 use std::sync::Arc;
 
-use reifydb_core::interface::catalog::id::SubscriptionId;
+use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_sub_server::{auth::AuthError, format::WireFormat};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{duration::Duration, uuid::Uuid7};
 use tokio::{runtime::Builder, sync::mpsc};
 
-use super::{auth_error_response, cleanup_connection_subscriptions};
-use crate::subscription::registry::{SubscriptionRegistry, WsWireSink};
+use super::cleanup_connection_subscriptions;
+use crate::{
+	handler::auth::auth_error_response,
+	subscription::registry::{SubscriptionRegistry, WsWireSink},
+};
 
 #[test]
 fn storage_failure_reports_an_internal_error_not_a_failed_auth() {

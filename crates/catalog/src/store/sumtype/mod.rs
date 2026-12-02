@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::interface::catalog::{
-	id::NamespaceId,
+	id::object::NamespaceId,
 	sumtype::{SumType, SumTypeKind, Variant},
 };
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};

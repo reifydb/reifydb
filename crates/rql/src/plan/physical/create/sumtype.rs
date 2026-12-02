@@ -7,7 +7,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	convert_data_type_with_constraints,
-	nodes::{CreateSumTypeColumn, CreateSumTypeNode, CreateSumTypeVariant},
+	nodes::create::{CreateSumTypeColumn, CreateSumTypeNode, CreateSumTypeVariant},
 	plan::{
 		logical,
 		physical::{Compiler, PhysicalPlan},
@@ -18,7 +18,7 @@ impl<'bump> Compiler<'bump> {
 	pub(crate) fn compile_create_sumtype(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::CreateSumTypeNode<'_>,
+		create: logical::create::node::CreateSumTypeNode<'_>,
 	) -> Result<PhysicalPlan<'bump>, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

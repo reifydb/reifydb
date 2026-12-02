@@ -3,7 +3,7 @@
 
 use reifydb_core::interface::catalog::{
 	column::Column,
-	id::ColumnId,
+	id::column::ColumnId,
 	object::ObjectId,
 	property::{ColumnProperty, ColumnPropertyKind},
 };

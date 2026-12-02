@@ -11,7 +11,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
 	interface::{
-		catalog::id::QueueId,
+		catalog::id::buffer::QueueId,
 		store::{EntryKind, MultiVersionCommit},
 	},
 	key::{any::TaggedKey, queue::QueueDeduplicationKey},

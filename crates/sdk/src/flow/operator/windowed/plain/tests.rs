@@ -4,8 +4,9 @@
 use std::marker::PhantomData;
 
 use reifydb_core::{
-	common::{OnEmpty, WindowKind, WindowSize, WindowSizeDomain},
-	operator_with::WithSpan,
+	common::{OnEmpty, WindowKind, WindowRequirements, WindowSize, WindowSizeDomain},
+	interface::catalog::flow::OperatorId,
+	operator_with::{ApplyWith, WithSpan},
 };
 use reifydb_flow_async::window::{
 	accumulator::{MergeAccumulator, UnmergeAccumulator, WindowAccumulator},
@@ -16,11 +17,14 @@ use reifydb_flow_async::window::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing_sdk::last_value::LastValue;
-use reifydb_value::value::{datetime::DateTime, duration::Duration};
+use reifydb_value::{
+	config::ExtensionParams,
+	value::{datetime::DateTime, duration::Duration},
+};
 
 use super::*;
 use crate::{
-	flow::operator::{view::ColumnsView, windowed::operator::Invertible},
+	flow::operator::{MountedOperator, context::Windowed, view::ColumnsView, windowed::operator::Invertible},
 	row,
 };
 

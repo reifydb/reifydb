@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::id::RingBufferId,
+	interface::catalog::id::buffer::RingBufferId,
 	key::{namespace::NamespaceRingBufferKey, ringbuffer::RingBufferKey},
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

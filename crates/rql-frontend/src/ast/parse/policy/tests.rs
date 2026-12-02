@@ -5,7 +5,7 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{Ast, AstCreate, AstDrop, AstPolicyTargetType},
+		ast::{Ast, create::AstCreate, drop::AstDrop, identity::AstPolicyTargetType},
 		parse::Parser,
 	},
 	token::tokenize,

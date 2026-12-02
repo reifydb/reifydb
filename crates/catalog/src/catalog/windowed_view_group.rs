@@ -4,7 +4,7 @@
 use reifydb_core::interface::catalog::{
 	change::CatalogTrackWindowedViewGroupChangeOperations,
 	flow::FlowId,
-	id::{NamespaceId, ViewId},
+	id::object::{NamespaceId, ViewId},
 	windowed_view_group::WindowedViewGroup,
 };
 use reifydb_transaction::{

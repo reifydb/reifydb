@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::CommitVersion,
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
-		id::{ColumnBlockId, SeriesId, TableId},
+		id::{buffer::SeriesId, column::ColumnBlockId, object::TableId},
 	},
 };
 use reifydb_value::value::partition::Partition;

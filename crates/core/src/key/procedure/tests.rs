@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::ProcedureKey;
-use crate::interface::catalog::id::ProcedureId;
+use crate::interface::catalog::id::routine::ProcedureId;
 
 #[test]
 fn procedure_key_encode_decode() {

@@ -8,7 +8,10 @@ use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use arrow_select::filter::filter_record_batch;
 use reifydb_core::value::{
-	batch::{batch, head, take_rows},
+	batch::{
+		batch,
+		select::{head, take_rows},
+	},
 	column::{builder::ColumnBuilder, factory, nulls::with_nulls, scatter::scatter_merge},
 };
 use reifydb_value::value::{

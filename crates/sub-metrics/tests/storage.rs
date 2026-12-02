@@ -18,13 +18,13 @@ use reifydb_core::{
 	},
 	interface::{
 		catalog::{
-			id::{IndexId, TableId},
+			id::{index::IndexId, object::TableId},
 			metrics::storage::MultiStorageMetrics,
 			object::ObjectId,
 		},
 		store::{MultiVersionCommit, MultiVersionGet, MultiVersionRow, Tier},
 	},
-	key::{any::TaggedKey, catalog::IndexEntryKey},
+	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	util::encoding::{binary::decode_binary, format, format::Formatter},
 	value::index::encoded::EncodedIndexKey,
 };

@@ -7,9 +7,9 @@ use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use postcard::from_bytes;
 use reifydb_core::{
-	interface::{catalog::dictionary::Dictionary, resolved::ResolvedDictionary, store::SingleVersionRange},
+	interface::{catalog::dictionary::Dictionary, resolved::buffer::ResolvedDictionary, store::SingleVersionRange},
 	internal_error,
-	key::{any::TaggedKey, bound::TaggedKeyBoundRange, catalog::DictionaryEntryIndexKey},
+	key::{any::TaggedKey, bound::TaggedKeyBoundRange, catalog::dictionary::DictionaryEntryIndexKey},
 	value::{
 		batch::batch,
 		column::{

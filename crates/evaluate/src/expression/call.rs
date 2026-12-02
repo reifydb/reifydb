@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::{expression::CallExpression, value::column::factory::rename};
+use reifydb_core::{expression::reference::CallExpression, value::column::factory::rename};
 use reifydb_routine_abi::{Function, context::FunctionContext};
 use reifydb_value::error::ValueError;
 

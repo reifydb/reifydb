@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	common::CommitVersion,
-	interface::catalog::{dictionary::Dictionary, id::NamespaceId},
+	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 };
 use reifydb_value::value::dictionary::DictionaryId;
 

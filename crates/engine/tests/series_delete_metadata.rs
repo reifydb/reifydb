@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
-	interface::catalog::{id::SeriesId, series::SeriesPartitionMetadata},
+	interface::catalog::{id::buffer::SeriesId, series::SeriesPartitionMetadata},
 	key::{any::TaggedKey, series::SeriesPartitionMetadataKey},
 };
 use reifydb_test_harness::engine::TestEngine;

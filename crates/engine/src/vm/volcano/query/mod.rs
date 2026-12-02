@@ -8,7 +8,7 @@ use reifydb_core::{
 	error::diagnostic::{operation, query},
 	interface::{
 		catalog::config::{ConfigKey, GetConfig},
-		resolved::ResolvedObject,
+		resolved::object::ResolvedObject,
 	},
 	sort::SortKey,
 	util::budget::MemoryBudget,

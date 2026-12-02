@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::common::TimeSource;
-use reifydb_rql_frontend::ast::ast::AstTimeDeclaration;
+use reifydb_rql_frontend::ast::ast::create_object::AstTimeDeclaration;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::value_type::ValueType};
 
 use crate::error::RqlError;
