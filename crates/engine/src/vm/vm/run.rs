@@ -4,12 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_evaluate::stack::strip_dollar_prefix;
-use reifydb_rql::instruction::{Instruction, ScopeType};
+use reifydb_rql::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::frame::frame::Frame};
 
 use crate::vm::{
-	exec::mask::merge::extract_bool_bitvec,
 	instruction::{
 		ddl::{
 			alter::{
@@ -148,32 +147,7 @@ impl<'a> Vm<'a> {
 					}
 				}
 				Instruction::JumpIfFalsePop(addr) => {
-					if self.batch_size != 1 {
-						let is_while_loop = instructions.get(self.ip + 1).is_some_and(|next| {
-							matches!(next, Instruction::EnterScope(ScopeType::Loop))
-						});
-
-						if is_while_loop
-							&& self.loop_mask_stack
-								.last()
-								.is_none_or(|s| s.loop_end_addr != *addr)
-						{
-							let var = self.stack.pop()?;
-							let bool_bv = extract_bool_bitvec(&var)?;
-							let parent = self.effective_mask();
-							let candidate = self.intersect_condition(&bool_bv);
-
-							if candidate == parent {
-							} else if !candidate.has_true() {
-								self.ip = *addr;
-								continue;
-							} else {
-								self.enter_loop_mask(*addr, candidate);
-							}
-						} else if self.exec_jump_if_false_pop_columnar(*addr)? {
-							continue;
-						}
-					} else if self.exec_jump_if_false_pop(*addr)? {
+					if self.exec_jump_if_false_pop_step(instructions, *addr)? {
 						continue;
 					}
 				}

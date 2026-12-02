@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use arrow_buffer::BooleanBuffer;
 use reifydb_evaluate::{expression::branch::BranchLayout, stack::Variable};
+use reifydb_rql::instruction::{Instruction, ScopeType};
 use reifydb_value::error::{RuntimeErrorKind, TypeError, ValueError};
 
 use crate::vm::{
@@ -19,6 +20,36 @@ use crate::vm::{
 };
 
 impl<'a> Vm<'a> {
+	pub(crate) fn exec_jump_if_false_pop_step(
+		&mut self,
+		instructions: &[Instruction],
+		addr: usize,
+	) -> Result<bool, ValueError> {
+		if self.batch_size == 1 {
+			return self.exec_jump_if_false_pop(addr);
+		}
+		let is_while_loop = instructions
+			.get(self.ip + 1)
+			.is_some_and(|next| matches!(next, Instruction::EnterScope(ScopeType::Loop)));
+
+		if !(is_while_loop && self.loop_mask_stack.last().is_none_or(|s| s.loop_end_addr != addr)) {
+			return self.exec_jump_if_false_pop_columnar(addr);
+		}
+		let var = self.stack.pop()?;
+		let bool_bv = extract_bool_bitvec(&var)?;
+		let parent = self.effective_mask();
+		let candidate = self.intersect_condition(&bool_bv);
+
+		if candidate == parent {
+		} else if !candidate.has_true() {
+			self.ip = addr;
+			return Ok(true);
+		} else {
+			self.enter_loop_mask(addr, candidate);
+		}
+		Ok(false)
+	}
+
 	pub(crate) fn exec_jump_if_false_pop_columnar(&mut self, target_addr: usize) -> Result<bool, ValueError> {
 		let var = self.stack.pop()?;
 		let bool_bv = extract_bool_bitvec(&var)?;

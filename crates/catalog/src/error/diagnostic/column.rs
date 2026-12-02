@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_value::{error::Diagnostic, fragment::Fragment, value::value_type::ValueType};
+
+use crate::error::CatalogObjectKind;
+
+pub(crate) fn column_already_exists(
+	kind: CatalogObjectKind,
+	namespace: String,
+	name: String,
+	column: String,
+	fragment: Fragment,
+) -> Diagnostic {
+	let kind_str = match kind {
+		CatalogObjectKind::Table => "table",
+		CatalogObjectKind::View => "view",
+		_ => "object",
+	};
+	Diagnostic {
+		code: "CA_107".to_string(),
+		rql: None,
+		message: format!("column `{}` already exists in {} `{}::{}`", column, kind_str, namespace, name),
+		fragment,
+		label: Some("duplicate column definition".to_string()),
+		help: Some("choose a different column name or drop the existing one first".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn dictionary_type_mismatch(
+	column: String,
+	column_type: ValueType,
+	dictionary: String,
+	dictionary_value_type: ValueType,
+	fragment: Fragment,
+) -> Diagnostic {
+	Diagnostic {
+		code: "CA_008".to_string(),
+		rql: None,
+		message: format!(
+			"column `{}` type `{}` does not match dictionary `{}` value type `{}`",
+			column, column_type, dictionary, dictionary_value_type
+		),
+		fragment,
+		label: Some("type mismatch".to_string()),
+		help: Some(format!(
+			"change the column type to `{}` to match the dictionary value type",
+			dictionary_value_type
+		)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn dictionary_type_unsupported(dictionary: String, ty: ValueType, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+			code: "CA_099".to_string(),
+			rql: None,
+			message: format!("dictionary `{}` does not support type `{}`", dictionary, ty),
+			fragment,
+			label: Some("unsupported dictionary type".to_string()),
+			help: Some(
+				"A digest has no key encoding, so a dictionary can neither store nor be keyed by one; keep digests in a table column"
+					.to_string(),
+			),
+			column: None,
+			notes: vec![],
+			cause: None,
+			operator_chain: None,
+		}
+}
+
+pub(crate) fn dictionary_column_unsupported(column: String, ty: ValueType, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+			code: "CA_106".to_string(),
+			rql: None,
+			message: format!("column `{}` of type `{}` cannot use a dictionary", column, ty),
+			fragment,
+			label: Some("unsupported dictionary column type".to_string()),
+			help: Some(
+				"A decimal column stores its precision and scale where a dictionary column stores its dictionary, so it cannot carry both; keep decimals in a plain column"
+					.to_string(),
+			),
+			column: None,
+			notes: vec![],
+			cause: None,
+			operator_chain: None,
+		}
+}
+
+pub(crate) fn auto_increment_invalid_type(column: String, ty: ValueType, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_109".to_string(),
+		rql: None,
+		message: format!("auto increment is not supported for type `{}`", ty),
+		fragment,
+		label: Some("invalid auto increment usage".to_string()),
+		help: Some(format!(
+			"auto increment is only supported for integer types (int1-16, uint1-16), column `{}` has type `{}`",
+			column, ty
+		)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn column_property_already_exists(policy: String, column: String) -> Diagnostic {
+	Diagnostic {
+		code: "CA_110".to_string(),
+		rql: None,
+		message: format!("policy `{:?}` already exists for column `{}`", policy, column),
+		fragment: Fragment::None,
+		label: Some("duplicate column policy".to_string()),
+		help: Some("remove the existing policy first".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn primary_key_empty(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_020".to_string(),
+		rql: None,
+		message: "primary key must contain at least one column".to_string(),
+		fragment,
+		label: Some("empty primary key definition".to_string()),
+		help: Some("specify at least one column for the primary key".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn primary_key_column_not_found(fragment: Fragment, column_id: u64) -> Diagnostic {
+	Diagnostic {
+		code: "CA_021".to_string(),
+		rql: None,
+		message: format!("column with ID {} not found for primary key", column_id),
+		fragment,
+		label: Some("invalid column reference in primary key".to_string()),
+		help: Some("ensure all columns referenced in the primary key exist in the table or view".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn column_not_found(
+	kind: CatalogObjectKind,
+	namespace: String,
+	name: String,
+	column: String,
+	fragment: Fragment,
+) -> Diagnostic {
+	let kind_str = match kind {
+		CatalogObjectKind::Table => "table",
+		CatalogObjectKind::View => "view",
+		_ => "object",
+	};
+	Diagnostic {
+		code: "CA_039".to_string(),
+		rql: None,
+		message: format!("column `{}` not found in {} `{}`.`{}`", column, kind_str, namespace, name),
+		fragment,
+		label: Some("unknown column reference".to_string()),
+		help: Some("ensure the column exists in the table".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

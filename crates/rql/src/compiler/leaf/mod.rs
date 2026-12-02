@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+mod assert;
+mod mutate;
+mod view;
+
 use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_value::error::ValueError;
 
 use crate::{
-	compiler::{
-		InstructionCompiler,
-		instruction::{compile_view_storage_kind, hidden_queue_column},
-		materialize::{materialize_as_clause_plan, materialize_query_plan},
-	},
+	compiler::{InstructionCompiler, materialize::materialize_query_plan},
 	instruction::Instruction,
 	nodes,
-	plan::{physical, physical::PhysicalPlan},
+	plan::physical::PhysicalPlan,
 	query::QueryPlan,
 };
 
@@ -244,124 +244,18 @@ impl InstructionCompiler {
 				self.emit(Instruction::DropAuthenticationMethod(node));
 				self.emit(Instruction::Emit);
 			}
-			PhysicalPlan::CreateDeferredView(node) => {
-				self.emit(Instruction::CreateDeferredView(nodes::create::CreateDeferredViewNode {
-					namespace: node.namespace,
-					view: node.view,
-					if_not_exists: node.if_not_exists,
-					columns: node.columns,
-					as_clause: Box::new(materialize_as_clause_plan(BumpBox::into_inner(
-						node.as_clause,
-					))?),
-					storage_kind: compile_view_storage_kind(node.storage_kind),
-					ttl: node.ttl,
-					persistent: node.persistent,
-					ttl_eviction: node.ttl_eviction,
-				}));
-				self.emit(Instruction::Emit);
-			}
+			PhysicalPlan::CreateDeferredView(node) => self.compile_create_deferred_view(node)?,
 			PhysicalPlan::CreateDeferredWindowedViewGroup(node) => {
-				let mut members = Vec::with_capacity(node.members.len());
-				for member in node.members {
-					members.push(nodes::create::WindowedViewGroupMember {
-						namespace: member.namespace,
-						view: member.view,
-						duration: member.duration,
-						ttl: member.ttl,
-						persistent: member.persistent,
-						ttl_eviction: member.ttl_eviction,
-						as_clause: materialize_as_clause_plan(BumpBox::into_inner(
-							member.as_clause,
-						))?,
-					});
-				}
-				self.emit(Instruction::CreateDeferredWindowedViewGroup(
-					nodes::create::CreateDeferredWindowedViewGroupNode {
-						namespace: node.namespace,
-						group: node.group,
-						columns: node.columns,
-						storage_kind: compile_view_storage_kind(node.storage_kind),
-						members,
-					},
-				));
-				self.emit(Instruction::Emit);
+				self.compile_create_deferred_windowed_view_group(node)?
 			}
-			PhysicalPlan::CreateTransactionalView(node) => {
-				self.emit(Instruction::CreateTransactionalView(
-					nodes::create::CreateTransactionalViewNode {
-						namespace: node.namespace,
-						view: node.view,
-						if_not_exists: node.if_not_exists,
-						columns: node.columns,
-						as_clause: Box::new(materialize_as_clause_plan(BumpBox::into_inner(
-							node.as_clause,
-						))?),
-						storage_kind: compile_view_storage_kind(node.storage_kind),
-						ttl: node.ttl,
-						persistent: node.persistent,
-					},
-				));
-				self.emit(Instruction::Emit);
-			}
-			PhysicalPlan::AlterTable(node) => {
-				self.emit(Instruction::AlterTable(nodes::create::AlterTableNode {
-					namespace: node.namespace,
-					table: node.table,
-					action: match node.action {
-						physical::AlterTableAction::AddColumn {
-							column,
-						} => nodes::create::AlterTableAction::AddColumn {
-							column,
-						},
-						physical::AlterTableAction::DropColumn {
-							column,
-						} => nodes::create::AlterTableAction::DropColumn {
-							column,
-						},
-						physical::AlterTableAction::RenameColumn {
-							old_name,
-							new_name,
-						} => nodes::create::AlterTableAction::RenameColumn {
-							old_name,
-							new_name,
-						},
-						physical::AlterTableAction::DropPartition {
-							values,
-							remove_registry,
-						} => nodes::create::AlterTableAction::DropPartition {
-							values,
-							remove_registry,
-						},
-					},
-				}));
-				self.emit(Instruction::Emit);
-			}
+			PhysicalPlan::CreateTransactionalView(node) => self.compile_create_transactional_view(node)?,
+			PhysicalPlan::AlterTable(node) => self.compile_alter_table(node)?,
 			PhysicalPlan::AlterRemoteNamespace(node) => {
 				self.emit(Instruction::AlterRemoteNamespace(node));
 				self.emit(Instruction::Emit);
 			}
-			PhysicalPlan::Delete(node) => {
-				self.emit(Instruction::Delete(nodes::mutate::DeleteTableNode {
-					input: node
-						.input
-						.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-						.transpose()?,
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit(Instruction::Emit);
-			}
-			PhysicalPlan::DeleteRingBuffer(node) => {
-				self.emit(Instruction::DeleteRingBuffer(nodes::mutate::DeleteRingBufferNode {
-					input: node
-						.input
-						.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-						.transpose()?,
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit(Instruction::Emit);
-			}
+			PhysicalPlan::Delete(node) => self.compile_delete(node)?,
+			PhysicalPlan::DeleteRingBuffer(node) => self.compile_delete_ring_buffer(node)?,
 			PhysicalPlan::InsertTable(node) => {
 				self.emit(Instruction::InsertTable(nodes::mutate::InsertTableNode {
 					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
@@ -378,40 +272,7 @@ impl InstructionCompiler {
 				}));
 				self.emit(Instruction::Emit);
 			}
-			PhysicalPlan::InsertQueue(node) => {
-				let has_deduplication = node.deduplication_key.is_some();
-				let has_not_before = node.not_before.is_some();
-				let input = materialize_query_plan(BumpBox::into_inner(node.input))?;
-				let input = if has_deduplication || has_not_before {
-					let mut extend = Vec::with_capacity(2);
-					if let Some(expression) = node.deduplication_key {
-						extend.push(hidden_queue_column(
-							nodes::QUEUE_DEDUPLICATION_KEY_FIELD,
-							expression,
-						));
-					}
-					if let Some(expression) = node.not_before {
-						extend.push(hidden_queue_column(
-							nodes::QUEUE_NOT_BEFORE_FIELD,
-							expression,
-						));
-					}
-					QueryPlan::Extend(nodes::ExtendNode {
-						input: Some(Box::new(input)),
-						extend,
-					})
-				} else {
-					input
-				};
-				self.emit(Instruction::InsertQueue(nodes::mutate::InsertQueueNode {
-					input: Box::new(input),
-					target: node.target,
-					has_deduplication,
-					has_not_before,
-					returning: node.returning,
-				}));
-				self.emit(Instruction::Emit);
-			}
+			PhysicalPlan::InsertQueue(node) => self.compile_insert_queue(node)?,
 			PhysicalPlan::InsertDictionary(node) => {
 				self.emit(Instruction::InsertDictionary(nodes::mutate::InsertDictionaryNode {
 					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
@@ -428,17 +289,7 @@ impl InstructionCompiler {
 				}));
 				self.emit(Instruction::Emit);
 			}
-			PhysicalPlan::DeleteSeries(node) => {
-				self.emit(Instruction::DeleteSeries(nodes::mutate::DeleteSeriesNode {
-					input: node
-						.input
-						.map(|i| materialize_query_plan(BumpBox::into_inner(i)).map(Box::new))
-						.transpose()?,
-					target: node.target,
-					returning: node.returning,
-				}));
-				self.emit(Instruction::Emit);
-			}
+			PhysicalPlan::DeleteSeries(node) => self.compile_delete_series(node)?,
 			PhysicalPlan::Update(node) => {
 				self.emit(Instruction::Update(nodes::mutate::UpdateTableNode {
 					input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),
@@ -543,17 +394,7 @@ impl InstructionCompiler {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Assert(node))?));
 				self.emit(Instruction::Emit);
 			}
-			PhysicalPlan::AssertBlock(node) => {
-				let expect_error = node.expect_error;
-				self.emit(Instruction::AssertBlock(nodes::AssertBlockNode {
-					rql: node.rql,
-					expect_error: node.expect_error,
-					message: node.message,
-				}));
-				if expect_error {
-					self.emit(Instruction::Pop);
-				}
-			}
+			PhysicalPlan::AssertBlock(node) => self.compile_assert_block(node)?,
 			PhysicalPlan::Filter(node) => {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Filter(node))?));
 				self.emit(Instruction::Emit);

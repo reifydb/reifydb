@@ -89,7 +89,7 @@ struct SqlitePersistentStorageInner {
 	opened_high_water: OnceLock<u64>,
 }
 
-struct TableSql {
+pub(crate) struct TableSql {
 	table_name: String,
 	schema: SqliteSchema,
 	upsert_sql: String,

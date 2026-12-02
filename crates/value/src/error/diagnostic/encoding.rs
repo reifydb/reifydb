@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use crate::{
+	error::{ColumnReadReason, Diagnostic},
+	fragment::Fragment,
+	value::value_type::ValueType,
+};
+
+pub(crate) fn serde_deserialize(message: String) -> Diagnostic {
+	Diagnostic {
+		code: "SERDE_001".to_string(),
+		rql: None,
+		message: format!("Serde deserialization error: {}", message),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: Some("Check data format and structure".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn serde_serialize(message: String) -> Diagnostic {
+	Diagnostic {
+		code: "SERDE_002".to_string(),
+		rql: None,
+		message: format!("Serde serialization error: {}", message),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: Some("Check data format and structure".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn serde_keycode(message: String) -> Diagnostic {
+	Diagnostic {
+		code: "SERDE_003".to_string(),
+		rql: None,
+		message: format!("Keycode serialization error: {}", message),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: Some("Check keycode data and format".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn column_read(column_type: ValueType, target: &'static str, reason: ColumnReadReason) -> Diagnostic {
+	Diagnostic {
+		code: "CONV_004".to_string(),
+		rql: None,
+		message: format!("cannot read {} as {}: {}", column_type, target, reason),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: Some("Read the column as a type that holds its values".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn dictionary_capacity_exceeded(id_type: ValueType, value: u128, max_value: u128) -> Diagnostic {
+	Diagnostic {
+		code: "DICT_001".to_string(),
+		rql: None,
+		message: format!("dictionary entry ID {} exceeds maximum {} for type {}", value, max_value, id_type),
+		column: None,
+		fragment: Fragment::None,
+		label: Some(format!("{} capacity exceeded", id_type)),
+		help: Some(
+			"use a larger ID type (e.g., Uint2 instead of Uint1) when creating the dictionary".to_string()
+		),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
