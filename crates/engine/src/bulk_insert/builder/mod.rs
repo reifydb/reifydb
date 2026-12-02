@@ -195,15 +195,15 @@ impl<'e, V: ValidationMode> BulkInsertBuilder<'e, V> {
 		self
 	}
 
-	pub(super) fn add_table_insert(&mut self, pending: PendingTableInsert) {
+	pub(crate) fn add_table_insert(&mut self, pending: PendingTableInsert) {
 		self.pending_tables.push(pending);
 	}
 
-	pub(super) fn add_ringbuffer_insert(&mut self, pending: PendingRingBufferInsert) {
+	pub(crate) fn add_ringbuffer_insert(&mut self, pending: PendingRingBufferInsert) {
 		self.pending_ringbuffers.push(pending);
 	}
 
-	pub(super) fn add_series_insert(&mut self, pending: PendingSeriesInsert) {
+	pub(crate) fn add_series_insert(&mut self, pending: PendingSeriesInsert) {
 		self.pending_series.push(pending);
 	}
 

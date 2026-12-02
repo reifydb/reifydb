@@ -15,7 +15,7 @@ use crate::procedure::callbacks::extern_c::memory::host_alloc;
 // SAFETY: `keys` must be valid for reads of `len` ExternCKeyRef entries, and every entry with a
 // non-null `ptr` and non-zero `len` must be valid for reads of that many bytes. A null `ptr` on a
 // non-empty entry is rejected rather than read.
-pub(super) unsafe fn encoded_keys(keys: *const ExternCKeyRef, len: usize) -> Option<Vec<EncodedKey>> {
+pub(crate) unsafe fn encoded_keys(keys: *const ExternCKeyRef, len: usize) -> Option<Vec<EncodedKey>> {
 	if len == 0 {
 		return Some(Vec::new());
 	}
@@ -40,7 +40,7 @@ pub(super) unsafe fn encoded_keys(keys: *const ExternCKeyRef, len: usize) -> Opt
 
 // SAFETY: `output` must be valid for writes of a ExternCBuffer and properly aligned. Ownership of the
 // host-allocated `ptr` it is given transfers to the caller.
-pub(super) unsafe fn write_buffer(output: *mut ExternCBuffer, bytes: &[u8]) -> i32 {
+pub(crate) unsafe fn write_buffer(output: *mut ExternCBuffer, bytes: &[u8]) -> i32 {
 	if bytes.is_empty() {
 		// SAFETY: this function's contract makes `output` valid and aligned for one ExternCBuffer write.
 		unsafe {

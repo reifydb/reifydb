@@ -19,7 +19,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(super) enum Shape {
+pub(crate) enum Shape {
 	Tuple,
 	List,
 	Record(Vec<String>),
@@ -35,7 +35,7 @@ impl Shape {
 	}
 }
 
-pub(super) fn lower_construct<'e>(
+pub(crate) fn lower_construct<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	shape: Shape,
@@ -69,7 +69,7 @@ pub(super) fn lower_construct<'e>(
 	})
 }
 
-pub(super) fn lower_projection<'e>(
+pub(crate) fn lower_projection<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expressions: &'e [Expression],

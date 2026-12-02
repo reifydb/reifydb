@@ -35,7 +35,7 @@ struct Segment<'a> {
 
 pub type CoercedTags = (Vec<Option<u8>>, Option<(usize, ValueError)>);
 
-pub(super) fn coerce_columns(
+pub(crate) fn coerce_columns(
 	rows: &[Params],
 	batches: &[(usize, RecordBatch)],
 	columns: &[Column],

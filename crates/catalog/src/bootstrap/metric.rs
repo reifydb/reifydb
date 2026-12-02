@@ -181,7 +181,7 @@ fn statement_stats_schema(namespace: NamespaceId) -> RingBufferToCreate {
 	}
 }
 
-pub(super) fn ensure_snapshot_series(
+pub(crate) fn ensure_snapshot_series(
 	catalog_api: &Catalog,
 	admin: &mut AdminTransaction,
 	ns: NamespaceId,
@@ -214,7 +214,7 @@ pub(super) fn ensure_snapshot_series(
 	ensure_snapshot_ttl(catalog_api, admin, series_id)
 }
 
-pub(super) fn ensure_snapshot_ttl(
+pub(crate) fn ensure_snapshot_ttl(
 	catalog_api: &Catalog,
 	admin: &mut AdminTransaction,
 	series_id: SeriesId,

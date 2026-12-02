@@ -42,7 +42,7 @@ use crate::{
 	},
 };
 
-pub(super) fn lower_call<'e>(
+pub(crate) fn lower_call<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,

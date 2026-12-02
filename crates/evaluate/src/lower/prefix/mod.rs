@@ -20,7 +20,7 @@ use crate::{
 	},
 };
 
-pub(super) fn lower_prefix<'e>(
+pub(crate) fn lower_prefix<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,

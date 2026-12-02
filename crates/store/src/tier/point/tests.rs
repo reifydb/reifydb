@@ -662,9 +662,9 @@ use reifydb_core::key::typed::OpaqueKey;
 use crate::tier::point::PointDomain;
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct TestDomain;
+pub(crate) struct TestDomain;
 
-pub(super) fn keyspace_of(key: &EncodedKey) -> Option<KeyspaceId> {
+fn keyspace_of(key: &EncodedKey) -> Option<KeyspaceId> {
 	let bytes = key.as_slice();
 	let offset = OperatorStateKey::KEYSPACE_INNER_OFFSET as usize;
 	if bytes.len() <= offset {
@@ -697,7 +697,7 @@ impl PointDomain for TestDomain {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct ChainingDomain;
+struct ChainingDomain;
 
 impl PointDomain for ChainingDomain {
 	type Dimension = OperatorId;

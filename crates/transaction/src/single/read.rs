@@ -9,11 +9,11 @@ use super::*;
 use crate::error::TransactionError;
 
 pub struct KeyReadLock {
-	pub(super) _guard: OwnedRwLockReadGuard<()>,
+	_guard: OwnedRwLockReadGuard<()>,
 }
 
 impl KeyReadLock {
-	pub(super) fn new(lock: ArcRwLock<()>) -> Self {
+	pub(crate) fn new(lock: ArcRwLock<()>) -> Self {
 		Self {
 			_guard: lock.read(),
 		}
@@ -21,10 +21,10 @@ impl KeyReadLock {
 }
 
 pub struct SingleReadTransaction<'a> {
-	pub(super) inner: &'a SingleTransactionInner,
-	pub(super) ctx: Arc<TransactionContext>,
-	pub(super) keys: Vec<EncodedKey>,
-	pub(super) _key_locks: Vec<KeyReadLock>,
+	pub(crate) inner: &'a SingleTransactionInner,
+	pub(crate) ctx: Arc<TransactionContext>,
+	pub(crate) keys: Vec<EncodedKey>,
+	pub(crate) _key_locks: Vec<KeyReadLock>,
 }
 
 impl<'a> SingleReadTransaction<'a> {

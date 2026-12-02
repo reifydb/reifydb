@@ -105,7 +105,7 @@ fn complete_request(request: *mut CommitRequest, result: Result<CreateCommitResu
 	waiter.unpark();
 }
 
-pub(super) struct CommitQueue {
+pub(crate) struct CommitQueue {
 	head: AtomicPtr<CommitRequest>,
 	#[cfg(not(reifydb_single_threaded))]
 	sequencer_parked: AtomicBool,
@@ -118,7 +118,7 @@ pub(super) struct CommitQueue {
 }
 
 impl CommitQueue {
-	pub(super) fn new() -> Self {
+	pub(crate) fn new() -> Self {
 		Self {
 			head: AtomicPtr::new(null_mut()),
 			#[cfg(not(reifydb_single_threaded))]
@@ -198,7 +198,7 @@ impl CommitQueue {
 	fn wake_sequencer(&self) {}
 
 	#[cfg(not(reifydb_single_threaded))]
-	pub(super) fn stop_sequencer(&self) {
+	pub(crate) fn stop_sequencer(&self) {
 		self.sequencer_stop.store(true, Ordering::SeqCst);
 		self.sequencer_parked.store(false, Ordering::SeqCst);
 		if let Some(sequencer) = self.sequencer_thread.get() {
@@ -208,7 +208,7 @@ impl CommitQueue {
 }
 
 #[cfg(not(reifydb_single_threaded))]
-pub(super) fn spawn_sequencer<L>(shared: &Arc<CommitShared<L>>) -> JoinHandle<()>
+pub(crate) fn spawn_sequencer<L>(shared: &Arc<CommitShared<L>>) -> JoinHandle<()>
 where
 	L: VersionProvider + 'static,
 {
@@ -223,7 +223,7 @@ impl<L> CommitShared<L>
 where
 	L: VersionProvider,
 {
-	pub(super) fn commit(
+	pub(crate) fn commit(
 		&self,
 		version: CommitVersion,
 		conflicts: ConflictManager,

@@ -1818,7 +1818,7 @@ impl<M: Send + 'static> Actor for Idle<M> {
 	}
 }
 
-pub(super) fn idle<M: Send + 'static>(engine: &StandardEngine, name: &str) -> ActorRef<M> {
+fn idle<M: Send + 'static>(engine: &StandardEngine, name: &str) -> ActorRef<M> {
 	engine.spawner()
 		.spawn_ephemeral(
 			name,
@@ -1830,8 +1830,8 @@ pub(super) fn idle<M: Send + 'static>(engine: &StandardEngine, name: &str) -> Ac
 		.clone()
 }
 
-pub(super) struct PoisonRecorder {
-	pub(super) poisoned: mpsc::Sender<(Vec<FlowId>, String)>,
+struct PoisonRecorder {
+	poisoned: mpsc::Sender<(Vec<FlowId>, String)>,
 }
 
 impl Actor for PoisonRecorder {

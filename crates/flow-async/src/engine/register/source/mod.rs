@@ -17,7 +17,7 @@ use crate::engine::FlowEngineInner;
 
 impl FlowEngineInner {
 	#[inline]
-	pub(super) fn add_source_table(
+	pub(crate) fn add_source_table(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,
@@ -36,7 +36,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_source_ringbuffer(
+	pub(crate) fn add_source_ringbuffer(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,
@@ -54,7 +54,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_source_series(
+	pub(crate) fn add_source_series(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,
@@ -68,7 +68,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_source_view(
+	pub(crate) fn add_source_view(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,

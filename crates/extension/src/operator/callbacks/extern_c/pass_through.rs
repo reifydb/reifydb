@@ -15,7 +15,7 @@ use reifydb_sdk::{
 use crate::callbacks::extern_c::builder::commit_passed;
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_pass_through(
+pub(crate) extern "C" fn host_pass_through(
 	ctx: *mut ExternCContextRaw,
 	input: *const ExternCColumnData,
 	mask: *const u8,

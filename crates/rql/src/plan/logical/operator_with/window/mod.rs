@@ -28,7 +28,7 @@ const NATIVE_ON_EMPTY: &[(&str, OnEmpty)] = &[("zero", OnEmpty::Zero), ("remove"
 const WINDOW_CONFIG_KEYS: &str = "duration, slide, gap, lag, pane, drop, immutable, or on";
 
 #[derive(Debug, Default)]
-pub(super) struct ParsedConfig {
+pub(crate) struct ParsedConfig {
 	pub duration: Option<Declared<Duration>>,
 	pub slots: Option<Declared<u64>>,
 	pub slide_duration: Option<Declared<Duration>>,
@@ -80,7 +80,7 @@ impl<'bump> Compiler<'bump> {
 		Ok(parsed)
 	}
 
-	pub(super) fn parse_on(
+	pub(crate) fn parse_on(
 		entry: &AstOperatorWithEntry<'bump>,
 		actions: &[(&str, OnEmpty)],
 	) -> Result<Declared<OnEmpty>, ValueError> {
@@ -141,7 +141,7 @@ impl<'bump> Compiler<'bump> {
 		})
 	}
 
-	pub(super) fn parse_config_item(
+	pub(crate) fn parse_config_item(
 		entry: &AstOperatorWithEntry<'bump>,
 		config: &mut ParsedConfig,
 	) -> Result<(), ValueError> {
@@ -237,7 +237,7 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(super) fn reject_immutable_not_smaller_than_window(
+	pub(crate) fn reject_immutable_not_smaller_than_window(
 		parsed: &ParsedConfig,
 		kind: &WindowKind,
 	) -> Result<(), ValueError> {
@@ -376,7 +376,7 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline]
-	pub(super) fn build_window_kind(kind: AstWindowKind, parsed: &ParsedConfig) -> Result<WindowKind, ValueError> {
+	pub(crate) fn build_window_kind(kind: AstWindowKind, parsed: &ParsedConfig) -> Result<WindowKind, ValueError> {
 		if let Some(lag) = parsed.lag.as_ref()
 			&& !matches!(kind, AstWindowKind::Rolling)
 		{

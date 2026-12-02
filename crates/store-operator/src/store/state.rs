@@ -372,7 +372,7 @@ impl StandardOperatorStore {
 		self.persistent.keyspaces(operator)
 	}
 
-	pub(super) fn page_source<'a>(
+	pub(crate) fn page_source<'a>(
 		&'a self,
 		operator: OperatorId,
 		range: &EncodedKeyRange,
@@ -753,7 +753,7 @@ fn run_keys(run: &[OperatorWrite]) -> Vec<&EncodedKey> {
 		.collect()
 }
 
-pub(super) fn buffered_rows(items: &[(GroupStateKey, Option<EncodedPodRow>)]) -> usize {
+pub(crate) fn buffered_rows(items: &[(GroupStateKey, Option<EncodedPodRow>)]) -> usize {
 	items.iter().filter(|(_, entry)| entry.is_some()).count()
 }
 

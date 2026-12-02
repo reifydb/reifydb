@@ -186,7 +186,7 @@ impl AuthService {
 	}
 
 	#[inline]
-	pub(super) fn finalize_authentication(
+	pub(crate) fn finalize_authentication(
 		&self,
 		identity: IdentityId,
 		ttl: Option<Duration>,

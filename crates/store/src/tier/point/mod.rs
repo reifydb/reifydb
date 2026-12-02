@@ -144,7 +144,7 @@ pub struct PointBucketMetrics<D: PointDomain> {
 
 type BucketCounters = Box<[PointMetrics]>;
 
-struct Shard<D: PointDomain> {
+pub(crate) struct Shard<D: PointDomain> {
 	index: HashTable<u32>,
 	entries: Vec<Entry<D>>,
 	budget: Arc<MemoryBudget>,

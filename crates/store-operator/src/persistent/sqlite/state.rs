@@ -203,6 +203,6 @@ fn into_batch(mut items: Vec<(GroupStateKey, EncodedPodRow)>, batch: u64) -> Ope
 	}
 }
 
-pub(super) fn decode_row(bytes: Vec<u8>) -> EncodedPodRow {
+fn decode_row(bytes: Vec<u8>) -> EncodedPodRow {
 	EncodedPodRow::from(EncodedBytes(CowVec::new(bytes)))
 }

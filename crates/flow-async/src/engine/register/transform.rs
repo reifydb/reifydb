@@ -66,7 +66,7 @@ use crate::{
 
 impl FlowEngineInner {
 	#[inline]
-	pub(super) fn add_filter(
+	pub(crate) fn add_filter(
 		&mut self,
 		flow_id: FlowId,
 		operator_id: OperatorId,
@@ -90,7 +90,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_gate(
+	pub(crate) fn add_gate(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -115,7 +115,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_changes(
+	pub(crate) fn add_changes(
 		&mut self,
 		flow_id: FlowId,
 		operator_id: OperatorId,
@@ -131,7 +131,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_map(
+	pub(crate) fn add_map(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -164,7 +164,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_extend(
+	pub(crate) fn add_extend(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -197,7 +197,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_sort(
+	pub(crate) fn add_sort(
 		&mut self,
 		flow_id: FlowId,
 		operator_id: OperatorId,
@@ -209,7 +209,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_take(
+	pub(crate) fn add_take(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -225,7 +225,7 @@ impl FlowEngineInner {
 
 	#[inline]
 	#[allow(clippy::too_many_arguments)]
-	pub(super) fn add_join(
+	pub(crate) fn add_join(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -329,7 +329,7 @@ impl FlowEngineInner {
 
 	#[inline]
 	#[allow(clippy::too_many_arguments)]
-	pub(super) fn add_lookup(
+	pub(crate) fn add_lookup(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -452,7 +452,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_distinct(
+	pub(crate) fn add_distinct(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -481,7 +481,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_append(
+	pub(crate) fn add_append(
 		&mut self,
 		flow: &FlowDag,
 		flow_id: FlowId,
@@ -511,7 +511,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_apply(
+	pub(crate) fn add_apply(
 		&mut self,
 		flow_id: FlowId,
 		operator_id: OperatorId,
@@ -537,7 +537,7 @@ impl FlowEngineInner {
 
 	#[inline]
 	#[allow(clippy::too_many_arguments)]
-	pub(super) fn add_window(
+	pub(crate) fn add_window(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
@@ -569,7 +569,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_aggregate(
+	pub(crate) fn add_aggregate(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,

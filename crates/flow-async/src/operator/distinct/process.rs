@@ -217,7 +217,7 @@ impl DistinctPlan {
 		host.get_or_create_row_numbers_for_groups(groups)
 	}
 
-	pub(super) fn compute_hashes(&self, columns: &RecordBatch) -> Result<Vec<Hash128>, ValueError> {
+	pub(crate) fn compute_hashes(&self, columns: &RecordBatch) -> Result<Vec<Hash128>, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
 			return Ok(Vec::new());
@@ -251,7 +251,7 @@ impl DistinctPlan {
 		}
 	}
 
-	pub(super) fn process_insert(
+	pub(crate) fn process_insert(
 		&self,
 		host: &mut dyn HostContext,
 		state: &mut DistinctState,
@@ -339,7 +339,7 @@ impl DistinctPlan {
 		output.finish(&state.layout)
 	}
 
-	pub(super) fn process_update(
+	pub(crate) fn process_update(
 		&self,
 		host: &mut dyn HostContext,
 		state: &mut DistinctState,
@@ -478,7 +478,7 @@ impl DistinctPlan {
 		output.finish(&state.layout)
 	}
 
-	pub(super) fn process_remove(
+	pub(crate) fn process_remove(
 		&self,
 		host: &mut dyn HostContext,
 		state: &mut DistinctState,

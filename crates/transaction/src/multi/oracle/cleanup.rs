@@ -9,7 +9,7 @@ use tracing::{debug, instrument};
 use super::CommittedWindow;
 
 #[instrument(name = "transaction::oracle::cleanup", level = "debug", skip(time_windows, evicted_up_through, evicted), fields(window_count = time_windows.len(), safe_evict_below = %safe_evict_below))]
-pub(super) fn cleanup_old_windows(
+pub(crate) fn cleanup_old_windows(
 	time_windows: &mut BTreeMap<CommitVersion, CommittedWindow>,
 	evicted_up_through: &mut CommitVersion,
 	safe_evict_below: CommitVersion,

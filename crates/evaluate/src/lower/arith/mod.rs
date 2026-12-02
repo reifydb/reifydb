@@ -32,7 +32,7 @@ use crate::{
 	},
 };
 
-pub(super) fn lower_arith<'e>(
+pub(crate) fn lower_arith<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,

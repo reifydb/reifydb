@@ -194,7 +194,7 @@ impl LogicExprs {
 	}
 }
 
-pub(super) fn operand(name: &str) -> Box<Expression> {
+pub(crate) fn operand(name: &str) -> Box<Expression> {
 	Box::new(Expression::Column(ColumnExpression(ColumnIdentifier {
 		object: ColumnObject::Alias(Fragment::internal("vm")),
 		name: Fragment::internal(name),

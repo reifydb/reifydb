@@ -17,17 +17,17 @@ use crate::{
 	lower::{Node, bool_field, error::from_datafusion},
 };
 
-pub(super) fn constant(operator: &str, constant: &ConstantExpression, label: &str) -> Result<Node, ValueError> {
+pub(crate) fn constant(operator: &str, constant: &ConstantExpression, label: &str) -> Result<Node, ValueError> {
 	let (field, array) = constant_value(constant, label, 1)?;
 	row_zero(operator, &field, &array)
 }
 
-pub(super) fn variable(ctx: &EvalContext, operator: &str, variable: &VariableExpression) -> Result<Node, ValueError> {
+pub(crate) fn variable(ctx: &EvalContext, operator: &str, variable: &VariableExpression) -> Result<Node, ValueError> {
 	let (field, array) = variable_column(ctx, variable, 1)?;
 	row_zero(operator, &field, &array)
 }
 
-pub(super) fn parameter(
+pub(crate) fn parameter(
 	ctx: &EvalContext,
 	operator: &str,
 	parameter: &ParameterExpression,
@@ -49,12 +49,12 @@ pub(super) fn parameter(
 	)
 }
 
-pub(super) fn type_literal(operator: &str, ty: &ValueType, fragment: &Fragment) -> Result<Node, ValueError> {
+pub(crate) fn type_literal(operator: &str, ty: &ValueType, fragment: &Fragment) -> Result<Node, ValueError> {
 	let (field, array) = type_column(1, ty, fragment);
 	row_zero(operator, &field, &array)
 }
 
-pub(super) fn variable_field(
+pub(crate) fn variable_field(
 	ctx: &EvalContext,
 	operator: &str,
 	variable: &VariableExpression,
@@ -64,7 +64,7 @@ pub(super) fn variable_field(
 	row_zero(operator, &field, &array)
 }
 
-pub(super) fn row_zero(operator: &str, field: &FieldRef, array: &ArrayRef) -> Result<Node, ValueError> {
+pub(crate) fn row_zero(operator: &str, field: &FieldRef, array: &ArrayRef) -> Result<Node, ValueError> {
 	let value = ScalarValue::try_from_array(array.as_ref(), 0).map_err(|err| from_datafusion(operator, err))?;
 	Ok(Node {
 		expr: Expr::Literal(value, Some(FieldMetadata::from(field.metadata()))),
@@ -72,7 +72,7 @@ pub(super) fn row_zero(operator: &str, field: &FieldRef, array: &ArrayRef) -> Re
 	})
 }
 
-pub(super) fn none_bool() -> Expr {
+pub(crate) fn none_bool() -> Expr {
 	let field = bool_field("none", true);
 	Expr::Literal(ScalarValue::Boolean(None), Some(FieldMetadata::from(field.metadata())))
 }

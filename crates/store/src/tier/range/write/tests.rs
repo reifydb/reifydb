@@ -1004,7 +1004,7 @@ fn arm_write_interlock(hook: impl Fn() + 'static) {
 	WRITE_INTERLOCK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
 }
 
-pub(super) fn write_interlock() {
+pub(crate) fn write_interlock() {
 	let hook = WRITE_INTERLOCK.with(|slot| slot.borrow_mut().take());
 	if let Some(hook) = hook {
 		hook();

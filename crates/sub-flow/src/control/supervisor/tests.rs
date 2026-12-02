@@ -380,7 +380,7 @@ thread_local! {
 	static LOG_FLOOR_INTERLOCK: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
 }
 
-pub(super) fn log_floor_interlock() {
+pub(crate) fn log_floor_interlock() {
 	if let Some(interlock) = LOG_FLOOR_INTERLOCK.with(|slot| slot.borrow_mut().take()) {
 		interlock();
 	}

@@ -22,11 +22,11 @@ use super::*;
 use crate::{error::TransactionError, wal::check_record_size};
 
 pub struct KeyWriteLock {
-	pub(super) _guard: OwnedRwLockWriteGuard<()>,
+	_guard: OwnedRwLockWriteGuard<()>,
 }
 
 impl KeyWriteLock {
-	pub(super) fn new(lock: ArcRwLock<()>) -> Self {
+	pub(crate) fn new(lock: ArcRwLock<()>) -> Self {
 		Self {
 			_guard: lock.write(),
 		}
@@ -34,18 +34,18 @@ impl KeyWriteLock {
 }
 
 pub struct SingleWriteTransaction<'a> {
-	pub(super) inner: &'a SingleTransactionInner,
-	pub(super) ctx: Arc<TransactionContext>,
-	pub(super) keys: Vec<EncodedKey>,
-	pub(super) ranges: Vec<EncodedKeyRange>,
-	pub(super) _key_locks: Vec<KeyWriteLock>,
-	pub(super) pending: IndexMap<EncodedKey, Delta>,
-	pub(super) fetched: HashMap<EncodedKey, Option<EncodedBytes>>,
-	pub(super) completed: bool,
+	pub(crate) inner: &'a SingleTransactionInner,
+	pub(crate) ctx: Arc<TransactionContext>,
+	pub(crate) keys: Vec<EncodedKey>,
+	ranges: Vec<EncodedKeyRange>,
+	pub(crate) _key_locks: Vec<KeyWriteLock>,
+	pending: IndexMap<EncodedKey, Delta>,
+	fetched: HashMap<EncodedKey, Option<EncodedBytes>>,
+	completed: bool,
 }
 
 impl<'a> SingleWriteTransaction<'a> {
-	pub(super) fn new(
+	pub(crate) fn new(
 		inner: &'a SingleTransactionInner,
 		ctx: Arc<TransactionContext>,
 		keys: Vec<EncodedKey>,

@@ -28,7 +28,7 @@ use crate::{
 	},
 };
 
-pub(super) fn lower_compare<'e>(
+pub(crate) fn lower_compare<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,
@@ -74,7 +74,7 @@ pub(super) fn lower_compare<'e>(
 	})
 }
 
-pub(super) fn lower_between<'e>(
+pub(crate) fn lower_between<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,
@@ -112,11 +112,11 @@ fn check_between(value: &Node, bound: &Node, fragment: &Fragment) -> Result<(), 
 	}
 }
 
-pub(super) fn is_enum(value_type: &ValueType) -> bool {
+pub(crate) fn is_enum(value_type: &ValueType) -> bool {
 	matches!(value_type, ValueType::Enum(_))
 }
 
-pub(super) fn enum_comparable(left: &ValueType, right: &ValueType) -> bool {
+pub(crate) fn enum_comparable(left: &ValueType, right: &ValueType) -> bool {
 	match (left, right) {
 		(ValueType::Enum(left), ValueType::Enum(right)) => left == right,
 		(ValueType::Enum(_), ValueType::Utf8) | (ValueType::Utf8, ValueType::Enum(_)) => true,
@@ -124,7 +124,7 @@ pub(super) fn enum_comparable(left: &ValueType, right: &ValueType) -> bool {
 	}
 }
 
-pub(super) fn enum_text(expr: Expr) -> Expr {
+pub(crate) fn enum_text(expr: Expr) -> Expr {
 	udf(
 		EnumText {
 			signature: volatile(),
@@ -133,7 +133,7 @@ pub(super) fn enum_text(expr: Expr) -> Expr {
 	)
 }
 
-pub(super) fn cast_side(node: Node, value_type: &ValueType, target: &ValueType, fragment: &Fragment) -> Expr {
+pub(crate) fn cast_side(node: Node, value_type: &ValueType, target: &ValueType, fragment: &Fragment) -> Expr {
 	if value_type == target {
 		return node.expr;
 	}
@@ -147,7 +147,7 @@ pub(super) fn cast_side(node: Node, value_type: &ValueType, target: &ValueType, 
 	)
 }
 
-pub(super) fn not_applicable(operator: BinaryOp, left: ValueType, right: ValueType, fragment: Fragment) -> ValueError {
+pub(crate) fn not_applicable(operator: BinaryOp, left: ValueType, right: ValueType, fragment: Fragment) -> ValueError {
 	TypeError::BinaryOperatorNotApplicable {
 		operator,
 		left,

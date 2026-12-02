@@ -39,15 +39,15 @@ impl<T> MutexInner<T> {
 }
 
 pub struct MutexGuardInner<'a, T> {
-	pub(in crate::sync) inner: Option<MutexGuard<'a, T>>,
+	pub(crate) inner: Option<MutexGuard<'a, T>>,
 }
 
 impl<'a, T> MutexGuardInner<'a, T> {
-	pub(in crate::sync) fn take(&mut self) -> MutexGuard<'a, T> {
+	pub(crate) fn take(&mut self) -> MutexGuard<'a, T> {
 		self.inner.take().expect("loom guard already surrendered to a condvar wait")
 	}
 
-	pub(in crate::sync) fn restore(&mut self, guard: MutexGuard<'a, T>) {
+	pub(crate) fn restore(&mut self, guard: MutexGuard<'a, T>) {
 		self.inner = Some(guard);
 	}
 }

@@ -8,14 +8,14 @@ use crate::{
 	tier::range::{RangeDomain, RangeTier},
 };
 
-pub(super) fn in_head_band<D: RangeDomain>(dimension: D::Dimension, key: &D::Key) -> bool {
+pub(crate) fn in_head_band<D: RangeDomain>(dimension: D::Dimension, key: &D::Key) -> bool {
 	match D::head_band(dimension) {
 		Some((start, end)) => start.cmp_key(key).is_le() && end.cmp_key(key).is_ge(),
 		None => false,
 	}
 }
 
-pub(super) fn advance_to_head<D: RangeDomain>(
+pub(crate) fn advance_to_head<D: RangeDomain>(
 	coverage: &CoverageIndex<D::Dimension, D::Key>,
 	dimension: D::Dimension,
 	lo: Edge<D::Key>,

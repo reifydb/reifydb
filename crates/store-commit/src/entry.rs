@@ -12,24 +12,24 @@ use reifydb_core::{common::CommitVersion, metrics::heap::HeapSize};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec};
 
-pub(super) type Value = Option<CowVec<u8>>;
+pub(crate) type Value = Option<CowVec<u8>>;
 
-pub(super) const ENTRY_OVERHEAD: usize = size_of::<EncodedKey>() + size_of::<CommitVersion>() + size_of::<Value>();
+const ENTRY_OVERHEAD: usize = size_of::<EncodedKey>() + size_of::<CommitVersion>() + size_of::<Value>();
 
-pub(super) fn entry_bytes(key: &EncodedKey, value: &Value) -> u64 {
+pub(crate) fn entry_bytes(key: &EncodedKey, value: &Value) -> u64 {
 	entry_bytes_with(key.heap_size(), value)
 }
 
-pub(super) fn entry_bytes_with(key_heap: usize, value: &Value) -> u64 {
+pub(crate) fn entry_bytes_with(key_heap: usize, value: &Value) -> u64 {
 	(ENTRY_OVERHEAD + key_heap + value.as_ref().map_or(0, |bytes| bytes.len())) as u64
 }
 
-pub(super) fn value_bytes_of(value: &Value) -> ByteSize {
+pub(crate) fn value_bytes_of(value: &Value) -> ByteSize {
 	ByteSize::from_bytes(value.as_ref().map(|v| v.len() as u64).unwrap_or(0))
 }
 
 #[derive(Default)]
-pub(super) struct QueuedKeys {
+pub(crate) struct QueuedKeys {
 	keys: BTreeSet<EncodedKey>,
 	bytes: usize,
 }
@@ -81,7 +81,7 @@ impl QueuedKeys {
 	}
 }
 
-pub(super) struct Entry<R> {
+pub(crate) struct Entry<R> {
 	pub rows: R,
 
 	pub pending: Mutex<QueuedKeys>,

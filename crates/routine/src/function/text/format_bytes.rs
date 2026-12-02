@@ -17,7 +17,7 @@ use crate::function::support::column::utf8_column;
 
 const IEC_UNITS: [&str; 6] = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
 
-pub(super) fn format_bytes_internal(bytes: i64, base: f64, units: &[&str]) -> String {
+pub(crate) fn format_bytes_internal(bytes: i64, base: f64, units: &[&str]) -> String {
 	if bytes == 0 {
 		return "0 B".to_string();
 	}
@@ -198,6 +198,6 @@ impl Function for FormatBytes {
 	}
 }
 
-pub(super) use process_decimal_column;
-pub(super) use process_float_column;
-pub(super) use process_int_column;
+pub(crate) use process_decimal_column;
+pub(crate) use process_float_column;
+pub(crate) use process_int_column;

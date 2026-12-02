@@ -57,19 +57,19 @@ impl<D: RangeDomain> RangeTier<D> {
 		(hasher.finish() % self.inner.shards.len() as u64) as usize
 	}
 
-	pub(super) fn shard(&self, index: usize) -> &Mutex<Shard<D>> {
+	pub(crate) fn shard(&self, index: usize) -> &Mutex<Shard<D>> {
 		&self.inner.shards[index]
 	}
 
-	pub(super) fn shard_for(&self, partition: &D::Partition) -> &Mutex<Shard<D>> {
+	pub(crate) fn shard_for(&self, partition: &D::Partition) -> &Mutex<Shard<D>> {
 		&self.inner.shards[self.shard_index(partition)]
 	}
 
-	pub(super) fn all_shards(&self) -> &[Mutex<Shard<D>>] {
+	pub(crate) fn all_shards(&self) -> &[Mutex<Shard<D>>] {
 		&self.inner.shards
 	}
 
-	pub(super) fn coverage(&self) -> &RwLock<CoverageIndex<D::Dimension, D::Key>> {
+	pub(crate) fn coverage(&self) -> &RwLock<CoverageIndex<D::Dimension, D::Key>> {
 		&self.inner.coverage
 	}
 
@@ -77,11 +77,11 @@ impl<D: RangeDomain> RangeTier<D> {
 		self.inner.retractions.token()
 	}
 
-	pub(super) fn retractions_unchanged(&self, token: u64) -> bool {
+	pub(crate) fn retractions_unchanged(&self, token: u64) -> bool {
 		self.inner.retractions.unchanged(token)
 	}
 
-	pub(super) fn enforce_coverage_limits(
+	pub(crate) fn enforce_coverage_limits(
 		&self,
 		coverage: &mut CoverageIndex<D::Dimension, D::Key>,
 		dimension: D::Dimension,
@@ -91,7 +91,7 @@ impl<D: RangeDomain> RangeTier<D> {
 		}
 	}
 
-	pub(super) fn record_retraction(&self) {
+	pub(crate) fn record_retraction(&self) {
 		self.inner.retractions.record()
 	}
 
@@ -99,19 +99,19 @@ impl<D: RangeDomain> RangeTier<D> {
 		self.inner.head_changes.token()
 	}
 
-	pub(super) fn head_unchanged(&self, token: u64) -> bool {
+	pub(crate) fn head_unchanged(&self, token: u64) -> bool {
 		self.inner.head_changes.unchanged(token)
 	}
 
-	pub(super) fn record_head_change(&self) {
+	pub(crate) fn record_head_change(&self) {
 		self.inner.head_changes.record()
 	}
 
-	pub(super) fn gap_guard(&self) -> usize {
+	pub(crate) fn gap_guard(&self) -> usize {
 		self.inner.gap_guard
 	}
 
-	pub(super) fn evict_to_capacity(&self, shard: usize) {
+	pub(crate) fn evict_to_capacity(&self, shard: usize) {
 		self.evict_down_to(shard, Ceiling::Limit)
 	}
 
@@ -170,7 +170,7 @@ impl<D: RangeDomain> RangeTier<D> {
 		victims
 	}
 
-	pub(super) fn releases_removals() -> bool {
+	fn releases_removals() -> bool {
 		!D::pins_removals()
 	}
 

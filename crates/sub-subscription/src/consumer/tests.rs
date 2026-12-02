@@ -90,7 +90,7 @@ thread_local! {
 	pub(crate) static TERMINATE_INTERLOCK: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
 }
 
-pub(super) fn terminate_interlock() {
+pub(crate) fn terminate_interlock() {
 	if let Some(interlock) = TERMINATE_INTERLOCK.with(|slot| slot.borrow_mut().take()) {
 		interlock();
 	}

@@ -26,14 +26,14 @@ use reifydb_value::{
 	value::{Value, column_view::ColumnView},
 };
 
-pub(super) struct RowCoercer {
+pub(crate) struct RowCoercer {
 	ctx: Arc<TransactionContext>,
 	routines: Routines,
 	symbols: SymbolTable,
 }
 
 impl RowCoercer {
-	pub(super) fn new(ctx: Arc<TransactionContext>) -> Self {
+	pub(crate) fn new(ctx: Arc<TransactionContext>) -> Self {
 		Self {
 			ctx,
 			routines: Routines::empty(),
@@ -41,7 +41,7 @@ impl RowCoercer {
 		}
 	}
 
-	pub(super) fn coerce(
+	pub(crate) fn coerce(
 		&self,
 		value: Value,
 		column: &Column,
@@ -54,7 +54,7 @@ impl RowCoercer {
 		self.cast(value, column).map_err(|e| with_row_note(e, source_name, row_idx))
 	}
 
-	pub(super) fn cast_column(
+	pub(crate) fn cast_column(
 		&self,
 		view: &ColumnView<'_>,
 		column: &Column,

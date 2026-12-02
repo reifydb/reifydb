@@ -21,8 +21,8 @@ use crate::store::SubscriptionStore;
 
 const OP_COLUMN: &str = "#op";
 
-pub(super) struct SubscriptionInspectorImpl {
-	pub(super) store: Arc<SubscriptionStore>,
+pub(crate) struct SubscriptionInspectorImpl {
+	pub(crate) store: Arc<SubscriptionStore>,
 }
 
 impl SubscriptionInspectorImpl {

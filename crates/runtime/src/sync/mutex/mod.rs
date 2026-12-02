@@ -76,7 +76,7 @@ impl<T: Default> Default for Mutex<T> {
 }
 
 pub struct MutexGuard<'a, T> {
-	pub(in crate::sync) inner: MutexGuardInnerImpl<'a, T>,
+	pub(crate) inner: MutexGuardInnerImpl<'a, T>,
 }
 
 impl<'a, T> Deref for MutexGuard<'a, T> {

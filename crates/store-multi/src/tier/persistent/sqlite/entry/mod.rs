@@ -8,13 +8,12 @@ use reifydb_core::interface::{
 
 const CURRENT_SUFFIX: &str = "__current";
 
-pub(super) const SERIES_KEY_COLUMNS: [&str; 3] = ["variant_tag", "key", "sequence"];
+const SERIES_KEY_COLUMNS: [&str; 3] = ["variant_tag", "key", "sequence"];
 
-pub(super) const PARTITIONED_SERIES_KEY_COLUMNS: [&str; 5] =
-	["partition_hi", "partition_lo", "variant_tag", "key", "sequence"];
+const PARTITIONED_SERIES_KEY_COLUMNS: [&str; 5] = ["partition_hi", "partition_lo", "variant_tag", "key", "sequence"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum SqliteSchema {
+pub(crate) enum SqliteSchema {
 	Blob,
 	Row,
 	Partitioned,
@@ -23,7 +22,7 @@ pub(super) enum SqliteSchema {
 }
 
 impl SqliteSchema {
-	pub(super) fn key_column_count(self) -> usize {
+	pub(crate) fn key_column_count(self) -> usize {
 		match self {
 			SqliteSchema::Blob | SqliteSchema::Row => 1,
 			SqliteSchema::Partitioned | SqliteSchema::Series => 3,
@@ -31,7 +30,7 @@ impl SqliteSchema {
 		}
 	}
 
-	pub(super) fn series_key_columns(self) -> Option<&'static [&'static str]> {
+	pub(crate) fn series_key_columns(self) -> Option<&'static [&'static str]> {
 		match self {
 			SqliteSchema::Series => Some(&SERIES_KEY_COLUMNS),
 			SqliteSchema::PartitionedSeries => Some(&PARTITIONED_SERIES_KEY_COLUMNS),
@@ -40,7 +39,7 @@ impl SqliteSchema {
 	}
 }
 
-pub(super) fn sqlite_schema(table: EntryKind) -> SqliteSchema {
+pub(crate) fn sqlite_schema(table: EntryKind) -> SqliteSchema {
 	match table {
 		EntryKind::Source(_, EntryLayout::Row) => SqliteSchema::Row,
 		EntryKind::PartitionedSource(_, EntryLayout::Row) => SqliteSchema::Partitioned,
@@ -50,7 +49,7 @@ pub(super) fn sqlite_schema(table: EntryKind) -> SqliteSchema {
 	}
 }
 
-pub(super) fn narrow_series_schema(table: EntryKind) -> Option<SqliteSchema> {
+pub(crate) fn narrow_series_schema(table: EntryKind) -> Option<SqliteSchema> {
 	match table {
 		EntryKind::Source(_, EntryLayout::Series) => Some(SqliteSchema::Series),
 		EntryKind::PartitionedSource(_, EntryLayout::Series) => Some(SqliteSchema::PartitionedSeries),
@@ -64,7 +63,7 @@ fn declared_type<'a>(columns: &'a [(String, String)], name: &str) -> Option<&'a 
 	columns.iter().find(|(column, _)| column == name).map(|(_, declared)| declared.as_str())
 }
 
-pub(super) fn series_schema_from_columns(narrow: SqliteSchema, columns: &[(String, String)]) -> Option<SqliteSchema> {
+pub(crate) fn series_schema_from_columns(narrow: SqliteSchema, columns: &[(String, String)]) -> Option<SqliteSchema> {
 	let expected = narrow.series_key_columns()?;
 	if columns.is_empty() {
 		return Some(narrow);
@@ -85,7 +84,7 @@ pub(super) fn series_schema_from_columns(narrow: SqliteSchema, columns: &[(Strin
 	None
 }
 
-pub(super) fn entry_id_to_name(kind: EntryKind) -> String {
+fn entry_id_to_name(kind: EntryKind) -> String {
 	match kind {
 		EntryKind::Multi => "multi".to_string(),
 		EntryKind::Source(id, layout) => {
@@ -97,7 +96,7 @@ pub(super) fn entry_id_to_name(kind: EntryKind) -> String {
 	}
 }
 
-pub(super) fn name_to_entry_id(name: &str) -> Option<EntryKind> {
+fn name_to_entry_id(name: &str) -> Option<EntryKind> {
 	if name == "multi" {
 		return Some(EntryKind::Multi);
 	}
@@ -118,11 +117,11 @@ fn split_layout_tag_and_id(rest: &str) -> Option<(EntryLayout, u8, u64)> {
 	Some((EntryLayout::from_type_tag(layout.parse().ok()?)?, tag.parse().ok()?, id.parse().ok()?))
 }
 
-pub(super) fn current_table_name(kind: EntryKind) -> String {
+pub(crate) fn current_table_name(kind: EntryKind) -> String {
 	format!("{}{}", entry_id_to_name(kind), CURRENT_SUFFIX)
 }
 
-pub(super) fn current_table_name_to_entry(name: &str) -> Option<EntryKind> {
+pub(crate) fn current_table_name_to_entry(name: &str) -> Option<EntryKind> {
 	name.strip_suffix(CURRENT_SUFFIX).and_then(name_to_entry_id)
 }
 

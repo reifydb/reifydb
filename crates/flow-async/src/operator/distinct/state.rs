@@ -41,13 +41,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::operator::row_times;
 
-pub(super) fn user_views(columns: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
+pub(crate) fn user_views(columns: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
 	user_columns(columns).map(|(field, array)| ColumnView::try_from((array, field.as_ref()))).collect()
 }
 
 #[operator_state]
 #[derive(Debug, Clone)]
-pub(super) struct DistinctLayout {
+pub(crate) struct DistinctLayout {
 	names: Vec<String>,
 	types: Vec<ValueType>,
 }
@@ -60,7 +60,7 @@ impl HeapSize for DistinctLayout {
 
 #[operator_state]
 #[derive(Debug, Clone)]
-pub(super) struct SerializedRow {
+pub(crate) struct SerializedRow {
 	number: RowNumber,
 	created_at: DateTime,
 	updated_at: DateTime,
@@ -78,7 +78,7 @@ impl HeapSize for SerializedRow {
 }
 
 impl DistinctLayout {
-	pub(super) fn new() -> Self {
+	pub(crate) fn new() -> Self {
 		Self {
 			names: Vec::new(),
 			types: Vec::new(),
@@ -94,7 +94,7 @@ impl DistinctLayout {
 		RowShape::new(RowFamily::Pod, fields)
 	}
 
-	pub(super) fn encode(&self, columns: &RecordBatch) -> Result<Vec<SerializedRow>, ValueError> {
+	pub(crate) fn encode(&self, columns: &RecordBatch) -> Result<Vec<SerializedRow>, ValueError> {
 		let views = user_views(columns)?;
 		let shape = self.shape(views.len());
 		let mut bodies: Vec<EncodedPodRowBuilder> =
@@ -118,7 +118,7 @@ impl DistinctLayout {
 			.collect())
 	}
 
-	pub(super) fn decode(&self, rows: &[SerializedRow]) -> Result<RecordBatch, ValueError> {
+	pub(crate) fn decode(&self, rows: &[SerializedRow]) -> Result<RecordBatch, ValueError> {
 		let mut runs: Vec<(RowShape, Vec<EncodedBytes>)> = Vec::new();
 		for row in rows {
 			let width = row.width as usize;
@@ -155,7 +155,7 @@ impl DistinctLayout {
 		})
 	}
 
-	pub(super) fn update_from_columns(&mut self, columns: &RecordBatch) -> Result<bool, ValueError> {
+	pub(crate) fn update_from_columns(&mut self, columns: &RecordBatch) -> Result<bool, ValueError> {
 		let views = user_views(columns)?;
 		if views.is_empty() {
 			return Ok(false);
@@ -191,8 +191,8 @@ impl DistinctLayout {
 
 #[operator_state]
 #[derive(Debug, Clone)]
-pub(super) struct DistinctEntry {
-	pub(super) rows: BTreeMap<RowNumber, SerializedRow>,
+pub(crate) struct DistinctEntry {
+	pub(crate) rows: BTreeMap<RowNumber, SerializedRow>,
 }
 
 impl HeapSize for DistinctEntry {
@@ -202,18 +202,18 @@ impl HeapSize for DistinctEntry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub(super) struct DistinctState {
-	pub(super) entries: IndexMap<Hash128, DistinctEntry>,
+pub(crate) struct DistinctState {
+	pub(crate) entries: IndexMap<Hash128, DistinctEntry>,
 
-	pub(super) layout: DistinctLayout,
+	pub(crate) layout: DistinctLayout,
 
-	pub(super) dirty: HashSet<(Hash128, RowNumber)>,
+	pub(crate) dirty: HashSet<(Hash128, RowNumber)>,
 
-	pub(super) loaded: HashSet<(Hash128, RowNumber)>,
+	pub(crate) loaded: HashSet<(Hash128, RowNumber)>,
 
-	pub(super) layout_changed: bool,
+	pub(crate) layout_changed: bool,
 
-	pub(super) withdrawn: IndexSet<GroupId>,
+	pub(crate) withdrawn: IndexSet<GroupId>,
 }
 
 impl Default for DistinctState {

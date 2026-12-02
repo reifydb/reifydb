@@ -161,7 +161,7 @@ impl<K, R> Partition<K, R> {
 	}
 }
 
-struct Shard<D: RangeDomain> {
+pub(crate) struct Shard<D: RangeDomain> {
 	partitions: FxHashMap<D::Partition, Partition<D::Key, D::Row>>,
 	budget: MemoryBudget,
 	reserve: u64,
@@ -197,13 +197,13 @@ fn account(bytes: &mut usize, budget: &MemoryBudget, old: usize, new: usize) {
 }
 
 pub struct RangeScan<D: RangeDomain> {
-	pub(super) dimension: D::Dimension,
-	pub(super) confined: Option<D::Partition>,
-	pub(super) advanced: bool,
-	pub(super) segments: Vec<Segment<D::Key>>,
-	pub(super) gaps: usize,
-	pub(super) degraded: bool,
-	pub(super) retractions: u64,
+	dimension: D::Dimension,
+	confined: Option<D::Partition>,
+	advanced: bool,
+	segments: Vec<Segment<D::Key>>,
+	gaps: usize,
+	degraded: bool,
+	retractions: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

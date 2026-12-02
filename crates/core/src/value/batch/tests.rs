@@ -120,11 +120,11 @@ fn gather_over_any_columns_with_nones_equals_the_one_row_append_chain() {
 	assert_eq!(cells(&gathered), cells(&chained));
 }
 
-pub(super) fn column(batch: &RecordBatch, index: usize) -> (FieldRef, ArrayRef) {
+fn column(batch: &RecordBatch, index: usize) -> (FieldRef, ArrayRef) {
 	(batch.schema_ref().fields()[index].clone(), batch.column(index).clone())
 }
 
-pub(super) fn view<'a>(batch: &'a RecordBatch, name: &str) -> ColumnView<'a> {
+fn view<'a>(batch: &'a RecordBatch, name: &str) -> ColumnView<'a> {
 	column_view(batch, name).unwrap().unwrap()
 }
 

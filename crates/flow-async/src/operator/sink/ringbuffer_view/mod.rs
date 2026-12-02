@@ -443,7 +443,7 @@ impl RingCounters<DeferredTransaction> for SinkRingBufferViewOperator {
 	}
 }
 
-pub(super) fn encode_u64(value: u64, state: &'static str) -> Result<EncodedPodRow, ValueError> {
+pub(crate) fn encode_u64(value: u64, state: &'static str) -> Result<EncodedPodRow, ValueError> {
 	encode(&value).map_err(|e| {
 		ValueError::from(FlowAsyncError::Encode {
 			state,
@@ -452,7 +452,7 @@ pub(super) fn encode_u64(value: u64, state: &'static str) -> Result<EncodedPodRo
 	})
 }
 
-pub(super) fn decode_u64(row: &EncodedPodRow, state: &'static str) -> Result<u64, ValueError> {
+pub(crate) fn decode_u64(row: &EncodedPodRow, state: &'static str) -> Result<u64, ValueError> {
 	decode(row).map_err(|e| {
 		ValueError::from(FlowAsyncError::Decode {
 			state,

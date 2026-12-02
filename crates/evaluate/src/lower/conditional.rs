@@ -29,7 +29,7 @@ use crate::{
 	},
 };
 
-pub(super) fn lower_if<'e>(
+pub(crate) fn lower_if<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	_expression: &'e Expression,

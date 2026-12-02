@@ -14,7 +14,7 @@ use crate::{
 	lower::{Node, Stop, bool_field, error::into_external, logic_probe, lower_node, udf, volatile},
 };
 
-pub(super) fn lower_xor<'e>(
+pub(crate) fn lower_xor<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,

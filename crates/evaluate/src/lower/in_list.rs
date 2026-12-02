@@ -25,7 +25,7 @@ use crate::{
 	stack::Variable,
 };
 
-pub(super) fn items(list: &Expression) -> &[Expression] {
+pub(crate) fn items(list: &Expression) -> &[Expression] {
 	match list {
 		Expression::Tuple(tuple) => &tuple.expressions,
 		Expression::List(list) => &list.expressions,
@@ -33,7 +33,7 @@ pub(super) fn items(list: &Expression) -> &[Expression] {
 	}
 }
 
-pub(super) fn lower_in<'e>(
+pub(crate) fn lower_in<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,

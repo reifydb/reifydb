@@ -9,23 +9,23 @@ use reifydb_value::fragment::Fragment;
 
 use crate::vm::services::Services;
 
-pub(super) struct TableTarget<'a> {
+pub(crate) struct TableTarget<'a> {
 	pub namespace: &'a Namespace,
 	pub table: &'a Table,
 	pub fragment: &'a Fragment,
 }
 
-pub(super) struct RingBufferTarget<'a> {
+pub(crate) struct RingBufferTarget<'a> {
 	pub namespace: &'a Namespace,
 	pub ringbuffer: &'a RingBuffer,
 }
 
-pub(super) struct SeriesTarget<'a> {
+pub(crate) struct SeriesTarget<'a> {
 	pub namespace: &'a Namespace,
 	pub series: &'a Series,
 }
 
-pub(super) struct WriteExecCtx<'a> {
+pub(crate) struct WriteExecCtx<'a> {
 	pub services: &'a Arc<Services>,
 	pub symbols: &'a SymbolTable,
 }

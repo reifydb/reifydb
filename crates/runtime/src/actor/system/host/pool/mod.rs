@@ -261,7 +261,7 @@ impl<M> PoolActorHandle<M> {
 	}
 }
 
-pub(super) fn spawn_on_schedule<A: Actor>(
+pub(crate) fn spawn_on_schedule<A: Actor>(
 	system: &ActorSystem,
 	name: &str,
 	actor: A,

@@ -199,7 +199,7 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	pub(super) fn resolve_sumtype_constraint(
+	pub(crate) fn resolve_sumtype_constraint(
 		&self,
 		tx: &mut Transaction<'_>,
 		namespace: &BumpFragment<'bump>,

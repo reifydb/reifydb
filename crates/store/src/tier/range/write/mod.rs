@@ -14,7 +14,7 @@ use crate::{
 	},
 };
 
-pub(super) const MARKER_SWEEP_LIMIT: usize = 1024;
+pub(crate) const MARKER_SWEEP_LIMIT: usize = 1024;
 
 impl<D: RangeDomain> RangeTier<D> {
 	pub fn insert(&self, dimension: D::Dimension, key: D::Key, row: D::Row) {
@@ -434,7 +434,7 @@ impl<D: RangeDomain> RangeTier<D> {
 		account(&mut target.bytes, budget, entry_footprint(key, &previous), 0);
 	}
 
-	pub(super) fn withdraw(&self, dimension: D::Dimension, key: &D::Key) {
+	pub(crate) fn withdraw(&self, dimension: D::Dimension, key: &D::Key) {
 		let mut coverage = self.coverage().write();
 		coverage.shrink_range(dimension, &Edge::Key(key.clone()), &D::just_past(key));
 		if in_head_band::<D>(dimension, key) {

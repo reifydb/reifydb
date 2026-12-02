@@ -57,7 +57,7 @@ fn iterator_entries(entries: Vec<(GroupStateKey, EncodedPodRow)>) -> Vec<(GroupS
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_set(
+pub(crate) extern "C" fn host_state_set(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	rows: *const ExternCStateEntry,
@@ -104,7 +104,7 @@ pub(super) extern "C" fn host_state_set(
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_remove(
+pub(crate) extern "C" fn host_state_remove(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	keys: *const ExternCKeyRef,
@@ -181,7 +181,7 @@ fn slice_row(bytes: Vec<u8>) -> EncodedBytes {
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_batch_read(
+pub(crate) extern "C" fn host_state_batch_read(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	keys: *const ExternCKeyRef,
@@ -239,7 +239,7 @@ pub(super) extern "C" fn host_state_batch_read(
 	}
 }
 
-pub(super) unsafe fn free_rows(rows: *mut ExternCBuffer, present: *mut u8, count: usize) {
+pub(crate) unsafe fn free_rows(rows: *mut ExternCBuffer, present: *mut u8, count: usize) {
 	for slot in 0..count {
 		// SAFETY: callers pass `rows` and `present` valid for `count` reads and writes, with every present row
 		// owning a host-allocated buffer of its `len`; `slot` is below `count`.
@@ -255,7 +255,7 @@ pub(super) unsafe fn free_rows(rows: *mut ExternCBuffer, present: *mut u8, count
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_batch_write(
+pub(crate) extern "C" fn host_state_batch_write(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	slots: *const ExternCBatchSlot,
@@ -322,7 +322,7 @@ const BOUND_INCLUDED: u8 = 1;
 const BOUND_EXCLUDED: u8 = 2;
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_get(
+pub(crate) extern "C" fn host_state_get(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	keys: *const ExternCKeyRef,
@@ -415,7 +415,7 @@ unsafe fn suffix_bound(ptr: *const u8, len: usize, bound_type: u8) -> Option<Bou
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_range(
+pub(crate) extern "C" fn host_state_range(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
@@ -487,7 +487,7 @@ pub(super) extern "C" fn host_state_range(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) extern "C" fn host_state_sweep(
+pub(crate) extern "C" fn host_state_sweep(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
@@ -549,7 +549,7 @@ pub(super) extern "C" fn host_state_sweep(
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_iterator_next(
+pub(crate) extern "C" fn host_state_iterator_next(
 	iterator: *mut ExternCStateIterator,
 	out: *mut ExternCStateEntry,
 	cap: usize,
@@ -593,7 +593,7 @@ pub(super) extern "C" fn host_state_iterator_next(
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_state_iterator_free(iterator: *mut ExternCStateIterator) {
+pub(crate) extern "C" fn host_state_iterator_free(iterator: *mut ExternCStateIterator) {
 	if iterator.is_null() {
 		return;
 	}
@@ -611,7 +611,7 @@ pub(super) extern "C" fn host_state_iterator_free(iterator: *mut ExternCStateIte
 	}
 }
 
-pub(super) extern "C" fn host_get_or_create_row_numbers(
+pub(crate) extern "C" fn host_get_or_create_row_numbers(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
@@ -649,7 +649,7 @@ pub(super) extern "C" fn host_get_or_create_row_numbers(
 	}
 }
 
-pub(super) extern "C" fn host_get_row_numbers(
+pub(crate) extern "C" fn host_get_row_numbers(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
@@ -687,7 +687,7 @@ pub(super) extern "C" fn host_get_row_numbers(
 	}
 }
 
-pub(super) extern "C" fn host_remove_row_number(
+pub(crate) extern "C" fn host_remove_row_number(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	group: ExternCGroupId,
@@ -719,7 +719,7 @@ pub(super) extern "C" fn host_remove_row_number(
 	}
 }
 
-pub(super) extern "C" fn host_remove_row_number_for_group(
+pub(crate) extern "C" fn host_remove_row_number_for_group(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
@@ -745,7 +745,7 @@ pub(super) extern "C" fn host_remove_row_number_for_group(
 	}
 }
 
-pub(super) extern "C" fn host_mint_row_numbers(
+pub(crate) extern "C" fn host_mint_row_numbers(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	count: u64,
@@ -769,7 +769,7 @@ pub(super) extern "C" fn host_mint_row_numbers(
 	}
 }
 
-pub(super) extern "C" fn host_get_row_numbers_for_groups(
+pub(crate) extern "C" fn host_get_row_numbers_for_groups(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
@@ -804,7 +804,7 @@ pub(super) extern "C" fn host_get_row_numbers_for_groups(
 	}
 }
 
-pub(super) extern "C" fn host_set_row_numbers_for_groups(
+pub(crate) extern "C" fn host_set_row_numbers_for_groups(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
@@ -833,7 +833,7 @@ pub(super) extern "C" fn host_set_row_numbers_for_groups(
 	}
 }
 
-pub(super) extern "C" fn host_arm_timer(
+pub(crate) extern "C" fn host_arm_timer(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	due_bits: u64,
@@ -868,7 +868,7 @@ pub(super) extern "C" fn host_arm_timer(
 	}
 }
 
-pub(super) extern "C" fn host_rearm_timers(
+pub(crate) extern "C" fn host_rearm_timers(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	kind: u8,
@@ -918,7 +918,7 @@ pub(super) extern "C" fn host_rearm_timers(
 	}
 }
 
-pub(super) extern "C" fn host_forget_group_identities(
+pub(crate) extern "C" fn host_forget_group_identities(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,
@@ -953,7 +953,7 @@ pub(super) extern "C" fn host_forget_group_identities(
 	}
 }
 
-pub(super) extern "C" fn host_flow_watermark(
+pub(crate) extern "C" fn host_flow_watermark(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	bits_out: *mut u64,
@@ -983,7 +983,7 @@ pub(super) extern "C" fn host_flow_watermark(
 	}
 }
 
-pub(super) extern "C" fn host_disarm_timer(
+pub(crate) extern "C" fn host_disarm_timer(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	due_bits: u64,
@@ -1018,7 +1018,7 @@ pub(super) extern "C" fn host_disarm_timer(
 	}
 }
 
-pub(super) extern "C" fn host_get_or_create_row_numbers_for_groups(
+pub(crate) extern "C" fn host_get_or_create_row_numbers_for_groups(
 	_operator_id: u64,
 	ctx: *mut ExternCContextRaw,
 	groups: *const ExternCGroupId,

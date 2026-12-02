@@ -20,7 +20,7 @@ use crate::{
 	lower::{Node, Stop, bool_field, error::into_external, in_list::items, literal, lower_node, udf, volatile},
 };
 
-pub(super) fn lower_contains<'e>(
+pub(crate) fn lower_contains<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	_expression: &'e Expression,

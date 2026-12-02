@@ -158,7 +158,7 @@ impl CommittedWindow {
 		self.modified_keys.might_contain_hash(hash)
 	}
 
-	pub(super) fn max_version(&self) -> CommitVersion {
+	fn max_version(&self) -> CommitVersion {
 		self.max_version
 	}
 }

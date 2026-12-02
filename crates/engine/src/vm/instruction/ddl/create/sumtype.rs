@@ -23,7 +23,7 @@ use reifydb_value::{
 
 use crate::vm::services::Services;
 
-pub(super) trait SumTypeExpandable: Sized {
+pub(crate) trait SumTypeExpandable: Sized {
 	fn name(&self) -> &Fragment;
 	fn fragment(&self) -> &Fragment;
 	fn constraint(&self) -> &TypeConstraint;
@@ -80,7 +80,7 @@ impl SumTypeExpandable for RingBufferColumnToCreate {
 	}
 }
 
-pub(super) fn expand_sumtype_columns<C: SumTypeExpandable>(
+pub(crate) fn expand_sumtype_columns<C: SumTypeExpandable>(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	columns: Vec<C>,

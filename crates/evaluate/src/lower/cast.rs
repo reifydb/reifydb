@@ -29,7 +29,7 @@ use crate::{
 	lower::{Node, Stop, empty_of, error::into_external, lower_node, typed_field, udf, volatile},
 };
 
-pub(super) fn lower_cast<'e>(
+pub(crate) fn lower_cast<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,
@@ -63,7 +63,7 @@ pub(super) fn lower_cast<'e>(
 	})
 }
 
-pub(super) fn cast_node(ctx: &EvalContext, node: Node, to: &ValueType, fragment: &Fragment) -> Node {
+pub(crate) fn cast_node(ctx: &EvalContext, node: Node, to: &ValueType, fragment: &Fragment) -> Node {
 	let field = cast_field(node.field.name(), to, &node.field);
 	Node {
 		expr: udf(

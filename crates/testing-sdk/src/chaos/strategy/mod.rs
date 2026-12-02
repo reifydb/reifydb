@@ -92,7 +92,7 @@ impl RowContent {
 #[derive(Default, Clone)]
 pub struct ColumnRegistry {
 	samplers: HashMap<String, ColumnSampler>,
-	pub(super) constraint: Option<RowConstraint>,
+	pub(crate) constraint: Option<RowConstraint>,
 }
 
 impl ColumnRegistry {

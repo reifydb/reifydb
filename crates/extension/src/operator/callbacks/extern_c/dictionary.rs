@@ -23,7 +23,7 @@ use super::{
 };
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_dictionary_get(
+pub(crate) extern "C" fn host_dictionary_get(
 	ctx: *mut ExternCContextRaw,
 	dictionary_id: u64,
 	ids: *const u128,
@@ -90,7 +90,7 @@ pub(super) extern "C" fn host_dictionary_get(
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_dictionary_find(
+pub(crate) extern "C" fn host_dictionary_find(
 	ctx: *mut ExternCContextRaw,
 	dictionary_id: u64,
 	values: *const ExternCBuffer,
@@ -157,7 +157,7 @@ pub(super) extern "C" fn host_dictionary_find(
 }
 
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub(super) extern "C" fn host_dictionary_intern(
+pub(crate) extern "C" fn host_dictionary_intern(
 	ctx: *mut ExternCContextRaw,
 	dictionary_id: u64,
 	values: *const ExternCBuffer,

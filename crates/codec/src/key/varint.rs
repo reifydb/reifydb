@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub(super) fn decode_u64_varint(input: &mut &[u8]) -> Option<u64> {
+pub(crate) fn decode_u64_varint(input: &mut &[u8]) -> Option<u64> {
 	if input.is_empty() {
 		return None;
 	}

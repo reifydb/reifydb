@@ -23,7 +23,7 @@ use crate::{
 	transaction::FlowTransaction,
 };
 
-pub(super) enum Node<'a> {
+pub(crate) enum Node<'a> {
 	Operator(&'a mut BoxedHostOperator),
 	DurableSink(&'a mut BoxedDurableSink),
 }
@@ -46,7 +46,7 @@ fn order_inbox(operator: &FlowNode, order: InputOrder, mut inbox: Vec<Change>) -
 }
 
 impl FlowEngineInner {
-	pub(super) fn seed_entry_nodes(
+	pub(crate) fn seed_entry_nodes(
 		&self,
 		flow: &FlowDag,
 		flow_id: FlowId,
@@ -81,7 +81,7 @@ impl FlowEngineInner {
 		}
 	}
 
-	pub(super) fn dispatch_node<T: FlowTransaction + Intern>(
+	pub(crate) fn dispatch_node<T: FlowTransaction + Intern>(
 		&mut self,
 		txn: &mut T,
 		flow_id: FlowId,

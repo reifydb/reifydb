@@ -26,7 +26,7 @@ impl SqlitePersistent {
 	}
 }
 
-pub(super) fn page_cache_collector(inner: Arc<StoreInner>) -> Arc<dyn MetricsCollector> {
+pub(crate) fn page_cache_collector(inner: Arc<StoreInner>) -> Arc<dyn MetricsCollector> {
 	Arc::new(OperatorPageCacheCollector {
 		inner,
 	})

@@ -41,7 +41,7 @@ impl<T> MutexInner<T> {
 }
 
 pub struct MutexGuardInner<'a, T> {
-	pub(in crate::sync) inner: MutexGuard<'a, T>,
+	pub(crate) inner: MutexGuard<'a, T>,
 }
 
 impl<'a, T> Deref for MutexGuardInner<'a, T> {

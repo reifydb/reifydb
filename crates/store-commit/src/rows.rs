@@ -16,7 +16,7 @@ use reifydb_value::reifydb_assertions;
 use crate::entry::{Value, entry_bytes_with};
 
 #[derive(Clone)]
-pub(super) enum Versions {
+pub(crate) enum Versions {
 	One(CommitVersion, Value),
 	Many(BTreeMap<Reverse<CommitVersion>, Value>),
 }
@@ -88,7 +88,7 @@ impl Versions {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct RowMap {
+pub(crate) struct RowMap {
 	entries: BTreeMap<EncodedKey, Versions>,
 	bytes: u64,
 	versions: BTreeMap<CommitVersion, u32>,
@@ -207,13 +207,13 @@ impl RowMap {
 	}
 }
 
-pub(super) struct Removed {
+pub(crate) struct Removed {
 	pub key: EncodedKey,
 	pub version: CommitVersion,
 	pub value: Value,
 }
 
-pub(super) fn lookup<'a>(
+pub(crate) fn lookup<'a>(
 	maps: impl Iterator<Item = &'a RowMap>,
 	key: &[u8],
 	version: CommitVersion,
@@ -269,7 +269,7 @@ impl Ord for Head<'_> {
 	}
 }
 
-pub(super) struct MergedRows<'a, I>
+pub(crate) struct MergedRows<'a, I>
 where
 	I: Iterator<Item = (&'a EncodedKey, &'a Versions)>,
 {
@@ -330,7 +330,7 @@ where
 }
 
 #[derive(Default)]
-pub(super) struct ActiveRows {
+pub(crate) struct ActiveRows {
 	rows: RowMap,
 }
 
@@ -374,7 +374,7 @@ impl ActiveRows {
 }
 
 #[derive(Clone)]
-pub(super) struct ClosedRows {
+pub(crate) struct ClosedRows {
 	rows: RowMap,
 }
 
@@ -399,6 +399,6 @@ impl ClosedRows {
 	}
 }
 
-pub(super) fn tier(bytes: u64, fan_in: usize) -> u32 {
+pub(crate) fn tier(bytes: u64, fan_in: usize) -> u32 {
 	bytes.max(1).ilog(fan_in as u64)
 }

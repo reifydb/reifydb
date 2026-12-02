@@ -69,7 +69,7 @@ pub struct WindowOperator {
 	pub drop: Option<Duration>,
 	pub immutable: Option<Duration>,
 	rolling: Option<Box<BuiltinRolling>>,
-	pub(super) runner: Option<WindowRunner<ByDateTime>>,
+	pub(crate) runner: Option<WindowRunner<ByDateTime>>,
 }
 
 impl WindowOperator {

@@ -160,11 +160,11 @@ impl AuthService {
 		&self.auth_registry
 	}
 
-	pub(super) fn now(&self) -> Result<DateTime, ValueError> {
+	fn now(&self) -> Result<DateTime, ValueError> {
 		Ok(self.clock.now())
 	}
 
-	pub(super) fn expires_at(&self, ttl: Option<Duration>) -> Result<Option<DateTime>, ValueError> {
+	fn expires_at(&self, ttl: Option<Duration>) -> Result<Option<DateTime>, ValueError> {
 		match ttl {
 			Some(ttl) => {
 				let ttl_nanos = ttl.as_nanos()?;
@@ -175,12 +175,7 @@ impl AuthService {
 		}
 	}
 
-	pub(super) fn persist_token(
-		&self,
-		token: &str,
-		identity: IdentityId,
-		ttl: Option<Duration>,
-	) -> Result<Token, ValueError> {
+	fn persist_token(&self, token: &str, identity: IdentityId, ttl: Option<Duration>) -> Result<Token, ValueError> {
 		RetryStrategy::default().retry(&self.rng, "auth::persist_token", || {
 			let mut admin = self.engine.begin_admin()?;
 
@@ -211,7 +206,7 @@ impl AuthService {
 		self.persist_token(&generate_session_token(&self.rng), identity, ttl)
 	}
 
-	pub(super) fn set_lookup_attribute(
+	fn set_lookup_attribute(
 		&self,
 		admin: &mut AdminTransaction,
 		identity: IdentityId,
@@ -229,7 +224,7 @@ impl AuthService {
 	}
 }
 
-pub(super) fn generate_session_token(rng: &SystemRng) -> String {
+fn generate_session_token(rng: &SystemRng) -> String {
 	let bytes = rng.infra_bytes_32();
 	bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }

@@ -20,7 +20,7 @@ use crate::{
 	lower::{Node, Stop, error::into_external, lower_node, udf, volatile},
 };
 
-pub(super) fn lower_field_access<'e>(
+pub(crate) fn lower_field_access<'e>(
 	ctx: &EvalContext,
 	operator: &'static str,
 	expression: &'e Expression,

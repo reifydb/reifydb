@@ -32,7 +32,7 @@ use crate::{
 	unscaled::{NARROW, decimal_unscaled, width},
 };
 
-pub(super) fn keycode_type_descending(ty: &ValueType) -> bool {
+pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
 	matches!(
 		ty,
 		ValueType::Boolean

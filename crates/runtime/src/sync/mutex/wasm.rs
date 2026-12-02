@@ -39,7 +39,7 @@ impl<T> MutexInner<T> {
 }
 
 pub struct MutexGuardInner<'a, T> {
-	pub(in crate::sync) inner: RefMut<'a, T>,
+	pub(crate) inner: RefMut<'a, T>,
 }
 
 impl<'a, T> Deref for MutexGuardInner<'a, T> {

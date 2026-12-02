@@ -16,7 +16,7 @@ use crate::error::AuthError;
 const GUEST_NAME_PREFIX: &str = "guest:";
 
 impl AuthService {
-	pub(super) fn authenticate_guest(
+	pub(crate) fn authenticate_guest(
 		&self,
 		credentials: &HashMap<String, String>,
 		ttl: Option<Duration>,

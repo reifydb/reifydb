@@ -23,7 +23,7 @@ enum Argument {
 	Type(ValueType, Fragment),
 }
 
-pub(super) struct Direct {
+pub(crate) struct Direct {
 	call: CallExpression,
 	function: Arc<dyn Function>,
 	label: String,
@@ -32,7 +32,7 @@ pub(super) struct Direct {
 }
 
 impl Direct {
-	pub(super) fn new(
+	pub(crate) fn new(
 		ctx: &EvalContext,
 		operator: &'static str,
 		expression: &Expression,
@@ -73,7 +73,7 @@ impl Direct {
 		})
 	}
 
-	pub(super) fn evaluate(&self, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
+	pub(crate) fn evaluate(&self, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
 		self.function.arity().check(&self.call.func.0, self.call.args.len())?;
 		let mut columns = Vec::with_capacity(self.arguments.len());
 		for argument in &self.arguments {
@@ -96,17 +96,17 @@ fn nested(operator: &str) -> ValueError {
 	internal_error!("{}: a routine that changes the row count must be the whole expression", operator)
 }
 
-pub(super) fn splice_key(call: &CallExpression) -> String {
+pub(crate) fn splice_key(call: &CallExpression) -> String {
 	format!("__row_changing {call:?}")
 }
 
-pub(super) struct Spliced {
+pub(crate) struct Spliced {
 	calls: Vec<(String, Fragment, Direct)>,
 	inner: LoweredExpr,
 }
 
 impl Spliced {
-	pub(super) fn new(
+	pub(crate) fn new(
 		ctx: &EvalContext,
 		operator: &'static str,
 		expression: &Expression,
@@ -124,7 +124,7 @@ impl Spliced {
 		})
 	}
 
-	pub(super) fn evaluate(&self, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
+	pub(crate) fn evaluate(&self, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
 		let mut columns: Vec<(FieldRef, ArrayRef)> = ctx
 			.batch
 			.schema_ref()

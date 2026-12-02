@@ -22,9 +22,9 @@ use crate::{
 	types::OperatorStateCensus,
 };
 
-pub(super) struct Census<'a> {
-	pub(super) conn: &'a Connection,
-	pub(super) operator: OperatorId,
+pub(crate) struct Census<'a> {
+	pub(crate) conn: &'a Connection,
+	pub(crate) operator: OperatorId,
 }
 
 impl KeyspaceVisitor for Census<'_> {

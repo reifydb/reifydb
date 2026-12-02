@@ -107,7 +107,7 @@ impl Arena {
 
 impl Arena {
 	#[instrument(name = "flow::marshal::column", level = "trace", skip_all, fields(name = name))]
-	pub(super) fn marshal_column_ref(&mut self, name: &str, view: &ColumnView<'_>) -> ExternCColumn {
+	fn marshal_column_ref(&mut self, name: &str, view: &ColumnView<'_>) -> ExternCColumn {
 		let name_bytes = name.as_bytes();
 		let name_buf = ExternCBuffer {
 			ptr: name_bytes.as_ptr(),
@@ -123,7 +123,7 @@ impl Arena {
 		}
 	}
 
-	pub(super) fn marshal_column_data(&mut self, view: &ColumnView<'_>) -> ExternCColumnData {
+	fn marshal_column_data(&mut self, view: &ColumnView<'_>) -> ExternCColumnData {
 		let row_count = view.len();
 		let (precision, scale) = column_params(view);
 		let dictionary_id = match &view.data {
@@ -171,7 +171,7 @@ impl Arena {
 }
 
 impl Arena {
-	pub(super) fn marshal_column_data_bytes(&mut self, view: &ColumnView<'_>) -> (ExternCBuffer, ExternCBuffer) {
+	fn marshal_column_data_bytes(&mut self, view: &ColumnView<'_>) -> (ExternCBuffer, ExternCBuffer) {
 		match &view.data {
 			ViewData::Any {
 				..
@@ -188,7 +188,7 @@ impl Arena {
 
 	#[instrument(name = "flow::marshal::data::zerocopy", level = "trace", skip_all, fields(type_code = ?column_data_to_type_code(view), row_count = view.len()))]
 	#[inline]
-	pub(super) fn marshal_column_data_zerocopy(&mut self, view: &ColumnView<'_>) -> (ExternCBuffer, ExternCBuffer) {
+	fn marshal_column_data_zerocopy(&mut self, view: &ColumnView<'_>) -> (ExternCBuffer, ExternCBuffer) {
 		match &view.data {
 			ViewData::Bool(container) => {
 				(self.marshal_packed_bits(container.values()), ExternCBuffer::empty())
@@ -237,10 +237,7 @@ impl Arena {
 
 	#[instrument(name = "flow::marshal::data::serialize", level = "trace", skip_all, fields(type_code = ?column_data_to_type_code(view), row_count = view.len()))]
 	#[inline]
-	pub(super) fn marshal_column_data_serialize(
-		&mut self,
-		view: &ColumnView<'_>,
-	) -> (ExternCBuffer, ExternCBuffer) {
+	fn marshal_column_data_serialize(&mut self, view: &ColumnView<'_>) -> (ExternCBuffer, ExternCBuffer) {
 		match &view.data {
 			ViewData::Any {
 				container,
@@ -281,7 +278,7 @@ impl Arena {
 		self.marshal_with_offsets(&data, &offsets)
 	}
 
-	pub(super) fn marshal_numeric_slice<T: Copy>(&mut self, slice: &[T]) -> (ExternCBuffer, ExternCBuffer) {
+	fn marshal_numeric_slice<T: Copy>(&mut self, slice: &[T]) -> (ExternCBuffer, ExternCBuffer) {
 		let byte_len = mem::size_of_val(slice);
 		if byte_len == 0 {
 			return (ExternCBuffer::empty(), ExternCBuffer::empty());
@@ -383,7 +380,7 @@ impl Arena {
 		offsets_ptr
 	}
 
-	pub(super) fn marshal_with_offsets(&mut self, data: &[u8], offsets: &[u64]) -> (ExternCBuffer, ExternCBuffer) {
+	fn marshal_with_offsets(&mut self, data: &[u8], offsets: &[u64]) -> (ExternCBuffer, ExternCBuffer) {
 		let data_ptr = self.copy_bytes(data);
 		let offsets_byte_len = mem::size_of_val(offsets);
 		let offsets_ptr = self.copy_offsets(offsets);
@@ -403,7 +400,7 @@ impl Arena {
 	}
 
 	#[instrument(name = "flow::marshal::bitvec", level = "trace", skip_all, fields(len = bitvec.len()))]
-	pub(super) fn marshal_bitvec(&mut self, bitvec: &BooleanBuffer) -> ExternCBuffer {
+	fn marshal_bitvec(&mut self, bitvec: &BooleanBuffer) -> ExternCBuffer {
 		let packed = packed_bytes(bitvec);
 		ExternCBuffer {
 			ptr: self.copy_bytes(&packed),

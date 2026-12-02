@@ -195,7 +195,7 @@ impl FlowEngineInner {
 		Ok(nodes_processed)
 	}
 
-	pub(super) fn run_topology<T: FlowTransaction + Intern>(
+	pub(crate) fn run_topology<T: FlowTransaction + Intern>(
 		&mut self,
 		txn: &mut T,
 		flow: &FlowDag,

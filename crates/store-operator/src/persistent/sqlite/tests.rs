@@ -29,12 +29,12 @@ use crate::{
 
 const SCAN_LIMIT: u64 = 1024;
 
-pub(super) fn open() -> SqlitePersistent {
+pub(crate) fn open() -> SqlitePersistent {
 	let conn = Connection::open_in_memory().expect("an in memory sqlite database must open");
 	SqlitePersistent::with_connections(conn, ReadPool::new(Vec::new()))
 }
 
-pub(super) fn encode<K: Keyspace>(key: &K::GroupedKey) -> GroupStateKey {
+pub(crate) fn encode<K: Keyspace>(key: &K::GroupedKey) -> GroupStateKey {
 	let (group, suffix) = K::split(key);
 	OperatorStateKey::inner_encoded(group, K::ID, suffix.to_suffix_bytes())
 }
@@ -54,15 +54,15 @@ fn flush(store: &SqlitePersistent, operator: OperatorId, key: GroupStateKey, wri
 	store.flush_batch(&batch);
 }
 
-pub(super) fn set_one<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId, key: &K::GroupedKey, bytes: &[u8]) {
+pub(crate) fn set_one<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId, key: &K::GroupedKey, bytes: &[u8]) {
 	flush(store, operator, encode::<K>(key), StagedWrite::Set(EncodedPodRow::new(bytes)));
 }
 
-pub(super) fn remove_one<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId, key: &K::GroupedKey) {
+pub(crate) fn remove_one<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId, key: &K::GroupedKey) {
 	flush(store, operator, encode::<K>(key), StagedWrite::Remove);
 }
 
-pub(super) fn get<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId, key: &K::GroupedKey) -> Option<Vec<u8>> {
+pub(crate) fn get<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId, key: &K::GroupedKey) -> Option<Vec<u8>> {
 	store.get(operator, &[encode::<K>(key).as_encoded()])
 		.unwrap()
 		.pop()
@@ -87,11 +87,11 @@ fn encoded<K: Keyspace>(range: &KeyRange<K::GroupedKey>) -> EncodedKeyRange {
 	EncodedKeyRange::new(edge(range.start.as_ref()), edge(range.end.as_ref()))
 }
 
-pub(super) fn scan<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId) -> Vec<(K::GroupedKey, Vec<u8>)> {
+pub(crate) fn scan<K: Keyspace>(store: &SqlitePersistent, operator: OperatorId) -> Vec<(K::GroupedKey, Vec<u8>)> {
 	rows::<K>(store.range_batch(operator, EncodedKeyRange::all(), SCAN_LIMIT).unwrap())
 }
 
-pub(super) fn range<K: Keyspace>(
+pub(crate) fn range<K: Keyspace>(
 	store: &SqlitePersistent,
 	operator: OperatorId,
 	range: &KeyRange<K::GroupedKey>,
@@ -100,7 +100,7 @@ pub(super) fn range<K: Keyspace>(
 	rows::<K>(store.range_batch(operator, encoded::<K>(range), limit).unwrap())
 }
 
-pub(super) fn last<K: Keyspace>(
+pub(crate) fn last<K: Keyspace>(
 	store: &SqlitePersistent,
 	operator: OperatorId,
 	range: &KeyRange<K::GroupedKey>,
@@ -109,7 +109,7 @@ pub(super) fn last<K: Keyspace>(
 	rows::<K>(store.last_batch(operator, encoded::<K>(range), limit).unwrap())
 }
 
-pub(super) fn keys_after<K: Keyspace>(
+pub(crate) fn keys_after<K: Keyspace>(
 	store: &SqlitePersistent,
 	operator: OperatorId,
 	after: Option<&K::GroupedKey>,
@@ -119,7 +119,7 @@ pub(super) fn keys_after<K: Keyspace>(
 	store.state_keys_after(operator, K::ID, cursor.as_ref(), limit).unwrap().iter().map(decode::<K>).collect()
 }
 
-pub(super) fn census<K: Keyspace>(store: &SqlitePersistent) -> Vec<(OperatorId, u64, u64)> {
+pub(crate) fn census<K: Keyspace>(store: &SqlitePersistent) -> Vec<(OperatorId, u64, u64)> {
 	store.census()
 		.unwrap()
 		.into_iter()
@@ -128,7 +128,7 @@ pub(super) fn census<K: Keyspace>(store: &SqlitePersistent) -> Vec<(OperatorId, 
 		.collect()
 }
 
-pub(super) fn with_conn<T>(store: &SqlitePersistent, check: impl FnOnce(&Connection) -> T) -> T {
+pub(crate) fn with_conn<T>(store: &SqlitePersistent, check: impl FnOnce(&Connection) -> T) -> T {
 	let guard = store.inner.conn.lock();
 	check(guard.as_ref().expect("the store must be open"))
 }

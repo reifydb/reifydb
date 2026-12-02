@@ -44,15 +44,15 @@ impl<D: PointDomain> PointTier<D> {
 		(hasher.finish() % self.inner.shards.len() as u64) as usize
 	}
 
-	pub(super) fn shard(&self, index: usize) -> &Mutex<Shard<D>> {
+	pub(crate) fn shard(&self, index: usize) -> &Mutex<Shard<D>> {
 		&self.inner.shards[index]
 	}
 
-	pub(super) fn shard_at(&self, dimension: D::Dimension, key: &D::Key) -> &Mutex<Shard<D>> {
+	pub(crate) fn shard_at(&self, dimension: D::Dimension, key: &D::Key) -> &Mutex<Shard<D>> {
 		&self.inner.shards[self.shard_index(dimension, key)]
 	}
 
-	pub(super) fn all_shards(&self) -> impl Iterator<Item = &Mutex<Shard<D>>> {
+	pub(crate) fn all_shards(&self) -> impl Iterator<Item = &Mutex<Shard<D>>> {
 		self.inner.shards.iter()
 	}
 
@@ -226,7 +226,7 @@ impl<D: PointDomain> Shard<D> {
 		victim.map(|(_, slot)| slot)
 	}
 
-	pub(super) fn remove_at(&mut self, slot: usize) {
+	pub(crate) fn remove_at(&mut self, slot: usize) {
 		let Shard {
 			index,
 			entries,
@@ -247,7 +247,7 @@ impl<D: PointDomain> Shard<D> {
 		budget.release(ByteSize::from_bytes(entry_footprint::<D>(&entry.key, &entry.row) as u64));
 	}
 
-	pub(super) fn evict_to_capacity(&mut self) {
+	pub(crate) fn evict_to_capacity(&mut self) {
 		while self.budget.over_budget() {
 			let Some(victim) = self.pick_victim() else {
 				break;

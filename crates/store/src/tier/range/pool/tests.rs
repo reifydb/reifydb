@@ -452,7 +452,7 @@ impl<D: RangeDomain> RangeTier<D> {
 		})
 	}
 
-	pub(in crate::tier::range) fn fire_serve_interlock(&self) {
+	pub(crate) fn fire_serve_interlock(&self) {
 		if let Some(interlock) = self.inner.serve_interlock.as_ref() {
 			interlock(self);
 		}

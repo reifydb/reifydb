@@ -20,7 +20,7 @@ use super::{SubscriptionFlowState, SubscriptionWorkerActor, SubscriptionWorkerSt
 use crate::transaction::EphemeralTransaction;
 
 impl SubscriptionWorkerActor {
-	pub(super) fn process_dispatch(
+	pub(crate) fn process_dispatch(
 		&self,
 		state: &mut SubscriptionWorkerState,
 		to_version: CommitVersion,
@@ -69,7 +69,7 @@ impl SubscriptionWorkerActor {
 		Ok(())
 	}
 
-	pub(super) fn replay_held(
+	pub(crate) fn replay_held(
 		&self,
 		state: &mut SubscriptionWorkerState,
 		flow_id: FlowId,

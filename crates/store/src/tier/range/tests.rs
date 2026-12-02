@@ -973,10 +973,10 @@ fn prefix_successor(prefix: &[u8]) -> Option<Vec<u8>> {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct TestDomain;
+pub(crate) struct TestDomain;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(super) struct TestPartition {
+pub(crate) struct TestPartition {
 	pub dimension: OperatorId,
 	pub group: GroupId,
 	pub keyspace: KeyspaceId,
@@ -1068,7 +1068,7 @@ impl RangeDomain for TestDomain {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct AdmittingDomain;
+struct AdmittingDomain;
 
 impl RangeDomain for AdmittingDomain {
 	type Dimension = OperatorId;

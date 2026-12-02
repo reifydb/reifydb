@@ -22,7 +22,7 @@ use crate::{
 
 impl FlowEngineInner {
 	#[inline]
-	pub(super) fn add_sink_table_view(
+	pub(crate) fn add_sink_table_view(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,
@@ -63,7 +63,7 @@ impl FlowEngineInner {
 
 	#[inline]
 	#[allow(clippy::too_many_arguments)]
-	pub(super) fn add_sink_ringbuffer_view(
+	pub(crate) fn add_sink_ringbuffer_view(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,
@@ -100,7 +100,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(super) fn add_sink_queue_view(
+	pub(crate) fn add_sink_queue_view(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,
@@ -131,7 +131,7 @@ impl FlowEngineInner {
 
 	#[inline]
 	#[allow(clippy::too_many_arguments)]
-	pub(super) fn add_sink_series_view(
+	pub(crate) fn add_sink_series_view(
 		&mut self,
 		txn: &mut Transaction<'_>,
 		flow: &FlowDag,

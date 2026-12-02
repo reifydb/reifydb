@@ -44,7 +44,7 @@ use crate::{
 };
 
 impl SubscriptionWorkerActor {
-	pub(super) fn run_hydrate(
+	pub(crate) fn run_hydrate(
 		&self,
 		state: &mut SubscriptionWorkerState,
 		sub_id: SubscriptionId,

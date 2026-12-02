@@ -23,19 +23,19 @@ use crate::tier::{
 	range::NarrowLayout,
 };
 
-pub(super) fn row_ident_of(key: &[u8]) -> Option<StorageRowKey> {
+pub(crate) fn row_ident_of(key: &[u8]) -> Option<StorageRowKey> {
 	RowKey::decode(&EncodedKey::new(key)).map(StorageRowKey::from)
 }
 
-pub(super) fn row_key_for(storage: StorageId, row: i64) -> EncodedKey {
+pub(crate) fn row_key_for(storage: StorageId, row: i64) -> EncodedKey {
 	RowKey::encoded(storage, RowNumber(row_from_sql(row)))
 }
 
-pub(super) fn partitioned_ident_of(key: &[u8]) -> Option<StoragePartitionedRowKey> {
+pub(crate) fn partitioned_ident_of(key: &[u8]) -> Option<StoragePartitionedRowKey> {
 	PartitionedRowKey::decode(&EncodedKey::new(key)).map(StoragePartitionedRowKey::from)
 }
 
-pub(super) fn partitioned_key_for(storage: StorageId, partition_hi: i64, partition_lo: i64, row: i64) -> EncodedKey {
+pub(crate) fn partitioned_key_for(storage: StorageId, partition_hi: i64, partition_lo: i64, row: i64) -> EncodedKey {
 	let ident = StoragePartitionedRowKey::from_halves(
 		partition_half_from_sql(partition_hi),
 		partition_half_from_sql(partition_lo),
@@ -58,19 +58,19 @@ fn partition_only_of(key: &[u8]) -> Option<Partition> {
 	Some(Partition(partition))
 }
 
-pub(super) fn row_to_sql(row: u64) -> i64 {
+pub(crate) fn row_to_sql(row: u64) -> i64 {
 	((!row) ^ (1u64 << 63)) as i64
 }
 
-pub(super) fn row_from_sql(value: i64) -> u64 {
+pub(crate) fn row_from_sql(value: i64) -> u64 {
 	!((value as u64) ^ (1u64 << 63))
 }
 
-pub(super) fn partition_half_to_sql(half: u64) -> i64 {
+pub(crate) fn partition_half_to_sql(half: u64) -> i64 {
 	row_to_sql(half)
 }
 
-pub(super) fn partition_half_from_sql(value: i64) -> u64 {
+pub(crate) fn partition_half_from_sql(value: i64) -> u64 {
 	row_from_sql(value)
 }
 
@@ -91,7 +91,7 @@ fn row_boundary(key: &[u8]) -> RowBoundary {
 	}
 }
 
-pub(super) struct RowRangeBounds {
+pub(crate) struct RowRangeBounds {
 	pub lower: Bound<i64>,
 	pub upper: Bound<i64>,
 }
@@ -110,7 +110,7 @@ fn row_bound(bound: Bound<&[u8]>) -> Bound<i64> {
 	}
 }
 
-pub(super) fn row_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> RowRangeBounds {
+pub(crate) fn row_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> RowRangeBounds {
 	RowRangeBounds {
 		lower: row_bound(start),
 		upper: row_bound(end),
@@ -152,7 +152,7 @@ fn partition_prefix_and_row(bytes: &[u8]) -> Option<(&[u8], Option<i64>)> {
 	None
 }
 
-pub(super) enum PartitionedRangeBounds {
+pub(crate) enum PartitionedRangeBounds {
 	ExactPartition {
 		partition_hi: i64,
 		partition_lo: i64,
@@ -165,7 +165,7 @@ pub(super) enum PartitionedRangeBounds {
 	},
 }
 
-pub(super) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> PartitionedRangeBounds {
+pub(crate) fn partitioned_range_bounds(start: Bound<&[u8]>, end: Bound<&[u8]>) -> PartitionedRangeBounds {
 	let start_excluded = matches!(start, Bound::Excluded(_));
 	let start_bytes = match start {
 		Bound::Included(k) | Bound::Excluded(k) => Some(k),
@@ -227,15 +227,15 @@ const SERIES_SUFFIX_WIDTHS: [usize; 3] = [2, 8, 8];
 
 const PARTITIONED_SERIES_SUFFIX_WIDTHS: [usize; 5] = [8, 8, 2, 8, 8];
 
-pub(super) fn series_ident_of(key: &[u8]) -> Option<StorageSeriesKey> {
+pub(crate) fn series_ident_of(key: &[u8]) -> Option<StorageSeriesKey> {
 	SeriesRowKey::decode(&EncodedKey::new(key)).map(StorageSeriesKey::from)
 }
 
-pub(super) fn partitioned_series_ident_of(key: &[u8]) -> Option<StoragePartitionedSeriesKey> {
+pub(crate) fn partitioned_series_ident_of(key: &[u8]) -> Option<StoragePartitionedSeriesKey> {
 	PartitionedSeriesRowKey::decode(&EncodedKey::new(key)).map(StoragePartitionedSeriesKey::from)
 }
 
-pub(super) fn series_key_for(storage: StorageId, variant_tag: i64, key: i64, sequence: i64) -> EncodedKey {
+pub(crate) fn series_key_for(storage: StorageId, variant_tag: i64, key: i64, sequence: i64) -> EncodedKey {
 	StorageSeriesKey::from_sql_columns(SeriesKeyColumns {
 		variant_tag,
 		key,
@@ -245,7 +245,7 @@ pub(super) fn series_key_for(storage: StorageId, variant_tag: i64, key: i64, seq
 	.encode()
 }
 
-pub(super) fn partitioned_series_key_for(
+pub(crate) fn partitioned_series_key_for(
 	storage: StorageId,
 	partition_hi: i64,
 	partition_lo: i64,
@@ -264,7 +264,7 @@ pub(super) fn partitioned_series_key_for(
 	.encode()
 }
 
-pub(super) fn series_suffix_widths(schema: SqliteSchema) -> Option<&'static [usize]> {
+pub(crate) fn series_suffix_widths(schema: SqliteSchema) -> Option<&'static [usize]> {
 	match schema {
 		SqliteSchema::Series => Some(&SERIES_SUFFIX_WIDTHS),
 		SqliteSchema::PartitionedSeries => Some(&PARTITIONED_SERIES_SUFFIX_WIDTHS),
@@ -272,7 +272,7 @@ pub(super) fn series_suffix_widths(schema: SqliteSchema) -> Option<&'static [usi
 	}
 }
 
-pub(super) fn series_storage_header(schema: SqliteSchema, storage: StorageId) -> Option<EncodedKey> {
+pub(crate) fn series_storage_header(schema: SqliteSchema, storage: StorageId) -> Option<EncodedKey> {
 	match schema {
 		SqliteSchema::Series => Some(<StorageSeriesKey as NarrowLayout>::storage_start(storage)),
 		SqliteSchema::PartitionedSeries => {
@@ -328,7 +328,7 @@ fn series_edge(header: &[u8], widths: &[usize], bytes: &[u8]) -> SeriesEdge {
 	SeriesEdge::Columns(series_columns_of(&padded, widths), suffix.len() == suffix_len)
 }
 
-pub(super) enum SeriesRangeBounds {
+pub(crate) enum SeriesRangeBounds {
 	Empty,
 	Range {
 		lower: Bound<Vec<i64>>,
@@ -336,7 +336,7 @@ pub(super) enum SeriesRangeBounds {
 	},
 }
 
-pub(super) fn series_range_bounds(
+pub(crate) fn series_range_bounds(
 	header: &[u8],
 	widths: &[usize],
 	start: Bound<&[u8]>,

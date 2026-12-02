@@ -78,7 +78,7 @@ pub struct FrameRows<'a> {
 }
 
 impl<'a> FrameRows<'a> {
-	pub(super) fn new(frame: &'a Frame) -> Self {
+	fn new(frame: &'a Frame) -> Self {
 		Self {
 			index: Rc::new(ColumnIndex::new(frame)),
 			current: 0,

@@ -16,18 +16,18 @@ use rusqlite::Connection;
 use crate::persistent::sqlite::sql::TABLE_NAMES_SQL;
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct TableMask(KeyspaceMask);
+pub(crate) struct TableMask(KeyspaceMask);
 
 impl TableMask {
-	pub(super) fn holds(self, keyspace: KeyspaceId) -> bool {
+	pub(crate) fn holds(self, keyspace: KeyspaceId) -> bool {
 		self.0.holds(keyspace)
 	}
 
-	pub(super) fn held(self) -> Vec<KeyspaceId> {
+	pub(crate) fn held(self) -> Vec<KeyspaceId> {
 		self.0.held()
 	}
 
-	pub(super) fn keyspaces(self) -> KeyspaceMask {
+	pub(crate) fn keyspaces(self) -> KeyspaceMask {
 		self.0
 	}
 
@@ -36,12 +36,12 @@ impl TableMask {
 	}
 }
 
-pub(super) struct TableRegistry {
+pub(crate) struct TableRegistry {
 	masks: RwLock<BTreeMap<OperatorId, TableMask>>,
 }
 
 impl TableRegistry {
-	pub(super) fn load(conn: &Connection) -> Self {
+	pub(crate) fn load(conn: &Connection) -> Self {
 		let mut stmt = conn.prepare(TABLE_NAMES_SQL).expect("operator state tables could not be listed");
 		let names: Vec<String> = stmt
 			.query_map([], |row| row.get(0))
@@ -63,19 +63,19 @@ impl TableRegistry {
 		}
 	}
 
-	pub(super) fn mask(&self, operator: OperatorId) -> TableMask {
+	pub(crate) fn mask(&self, operator: OperatorId) -> TableMask {
 		self.masks.read().get(&operator).copied().unwrap_or_default()
 	}
 
-	pub(super) fn snapshot(&self) -> BTreeMap<OperatorId, TableMask> {
+	pub(crate) fn snapshot(&self) -> BTreeMap<OperatorId, TableMask> {
 		self.masks.read().clone()
 	}
 
-	pub(super) fn is_empty(&self) -> bool {
+	pub(crate) fn is_empty(&self) -> bool {
 		self.masks.read().is_empty()
 	}
 
-	pub(super) fn add(&self, created: &[(OperatorId, KeyspaceId)]) {
+	pub(crate) fn add(&self, created: &[(OperatorId, KeyspaceId)]) {
 		if created.is_empty() {
 			return;
 		}

@@ -54,16 +54,16 @@ type DiffHashes = (Vec<Hash128>, Vec<Hash128>);
 
 pub struct DistinctPlan {
 	parent_schema: Option<SchemaRef>,
-	pub(super) operator: OperatorId,
-	pub(super) lowered_expressions: Vec<LoweredExpr>,
-	pub(super) routines: Routines,
-	pub(super) runtime_context: RuntimeContext,
-	pub(super) ctx: Arc<FlowContext>,
-	pub(super) dropped: DropCounter,
+	pub(crate) operator: OperatorId,
+	pub(crate) lowered_expressions: Vec<LoweredExpr>,
+	pub(crate) routines: Routines,
+	pub(crate) runtime_context: RuntimeContext,
+	pub(crate) ctx: Arc<FlowContext>,
+	pub(crate) dropped: DropCounter,
 }
 
 pub struct DistinctOperator {
-	pub(super) plan: DistinctPlan,
+	pub(crate) plan: DistinctPlan,
 }
 
 impl DistinctOperator {
@@ -97,11 +97,11 @@ impl DistinctOperator {
 }
 
 impl DistinctPlan {
-	pub(super) fn row_key(group: GroupId, row: RowNumber) -> GroupStateKey {
+	pub(crate) fn row_key(group: GroupId, row: RowNumber) -> GroupStateKey {
 		OperatorStateKey::inner_encoded(group, KeyspaceId::DISTINCT_ENTRY, encode_u64_asc(row.0).to_vec())
 	}
 
-	pub(super) fn layout_storage_key() -> GroupStateKey {
+	pub(crate) fn layout_storage_key() -> GroupStateKey {
 		GroupStateKey::root(KeyspaceId::DISTINCT_LAYOUT, vec![])
 	}
 

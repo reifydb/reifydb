@@ -23,7 +23,7 @@ use crate::{
 	stack::Variable,
 };
 
-pub(super) fn ordinal_schema(operator: &str, schema: &Schema) -> Result<DFSchema, ValueError> {
+pub(crate) fn ordinal_schema(operator: &str, schema: &Schema) -> Result<DFSchema, ValueError> {
 	let fields: Vec<Field> = schema
 		.fields()
 		.iter()
@@ -33,7 +33,7 @@ pub(super) fn ordinal_schema(operator: &str, schema: &Schema) -> Result<DFSchema
 	DFSchema::try_from(Schema::new(fields)).map_err(|err| from_datafusion(operator, err))
 }
 
-pub(super) fn column(ctx: &EvalContext, operator: &str, column: &ColumnExpression) -> Result<Node, ValueError> {
+pub(crate) fn column(ctx: &EvalContext, operator: &str, column: &ColumnExpression) -> Result<Node, ValueError> {
 	let name = column.0.name.text();
 
 	if let Some(index) = resolve_column(&ctx.batch, name) {
@@ -60,7 +60,7 @@ pub(super) fn column(ctx: &EvalContext, operator: &str, column: &ColumnExpressio
 	Err(error!(column_not_found(column.0.name.clone())))
 }
 
-pub(super) fn access(ctx: &EvalContext, access: &AccessObjectExpression) -> Result<Node, ValueError> {
+pub(crate) fn access(ctx: &EvalContext, access: &AccessObjectExpression) -> Result<Node, ValueError> {
 	let index = access_index(&ctx.batch, access)?;
 	Ok(Node {
 		expr: ordinal(index),
@@ -68,7 +68,7 @@ pub(super) fn access(ctx: &EvalContext, access: &AccessObjectExpression) -> Resu
 	})
 }
 
-pub(super) fn ordinal(index: usize) -> Expr {
+pub(crate) fn ordinal(index: usize) -> Expr {
 	Expr::Column(Column::from_name(ordinal_name(index)))
 }
 

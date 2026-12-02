@@ -28,14 +28,14 @@ use crate::{
 	worker::{SubscriptionWorkerMessage, worker_name},
 };
 
-pub(super) struct SubscriptionState {
-	pub(super) store: Arc<SubscriptionStore>,
-	pub(super) workers: Vec<ActorRef<SubscriptionWorkerMessage>>,
-	pub(super) subscription_flows: RwLock<HashMap<SubscriptionId, FlowId>>,
-	pub(super) multi: MultiTransaction,
-	pub(super) position_tracker: SubscriptionPositionTracker,
-	pub(super) subscribed: SubscribedObjects,
-	pub(super) spawner: ActorSpawner,
+pub(crate) struct SubscriptionState {
+	pub(crate) store: Arc<SubscriptionStore>,
+	pub(crate) workers: Vec<ActorRef<SubscriptionWorkerMessage>>,
+	pub(crate) subscription_flows: RwLock<HashMap<SubscriptionId, FlowId>>,
+	pub(crate) multi: MultiTransaction,
+	pub(crate) position_tracker: SubscriptionPositionTracker,
+	pub(crate) subscribed: SubscribedObjects,
+	pub(crate) spawner: ActorSpawner,
 }
 
 #[cfg(reifydb_dst)]
@@ -98,8 +98,8 @@ fn source_objects(flow: &FlowDag) -> Vec<ObjectId> {
 		.collect()
 }
 
-pub(super) struct SubscriptionServiceImpl {
-	pub(super) state: Arc<SubscriptionState>,
+pub(crate) struct SubscriptionServiceImpl {
+	pub(crate) state: Arc<SubscriptionState>,
 }
 
 impl SubscriptionServiceImpl {

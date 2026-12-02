@@ -23,7 +23,7 @@ use crate::{
 	lower::{Node, bool_field, literal, schema::ordinal},
 };
 
-pub(super) fn children(expression: &Expression) -> Vec<&Expression> {
+pub(crate) fn children(expression: &Expression) -> Vec<&Expression> {
 	match expression {
 		Expression::Alias(e) => vec![&e.expression],
 		Expression::Cast(e) => vec![&e.expression],
@@ -78,7 +78,7 @@ fn variant_column(e: &IsVariantExpression) -> String {
 	}
 }
 
-pub(super) fn lower_is_variant(ctx: &EvalContext, operator: &str, e: &IsVariantExpression) -> Result<Node, ValueError> {
+pub(crate) fn lower_is_variant(ctx: &EvalContext, operator: &str, e: &IsVariantExpression) -> Result<Node, ValueError> {
 	let column = variant_column(e);
 	let tag = e.tag;
 	let name = e.fragment.text();

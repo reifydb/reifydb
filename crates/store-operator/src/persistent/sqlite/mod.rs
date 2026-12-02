@@ -38,7 +38,7 @@ pub struct SqlitePersistent {
 	collector: Arc<dyn MetricsCollector>,
 }
 
-struct StoreInner {
+pub(crate) struct StoreInner {
 	conn: Mutex<Option<Connection>>,
 	readers: ReadPool,
 	tables: TableRegistry,
@@ -98,11 +98,11 @@ impl SqlitePersistent {
 		self.inner.readers.acquire()
 	}
 
-	pub(super) fn state_written(&self) -> bool {
+	fn state_written(&self) -> bool {
 		self.inner.state_written.load(Ordering::Acquire)
 	}
 
-	pub(super) fn mark_state_written(&self) {
+	fn mark_state_written(&self) {
 		self.inner.state_written.store(true, Ordering::Release);
 	}
 

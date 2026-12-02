@@ -265,11 +265,11 @@ pub struct QueueAttemptRecord {
 mod attempt_shape {
 	use super::*;
 
-	pub(super) const WORKER: usize = 0;
-	pub(super) const RESPONSE: usize = 1;
-	pub(super) const ANOMALY: usize = 2;
+	pub(crate) const WORKER: usize = 0;
+	pub(crate) const RESPONSE: usize = 1;
+	pub(crate) const ANOMALY: usize = 2;
 
-	pub(super) static SHAPE: LazyLock<RowShape> = LazyLock::new(|| {
+	pub(crate) static SHAPE: LazyLock<RowShape> = LazyLock::new(|| {
 		RowShape::new(
 			RowFamily::QueueAttempt,
 			vec![
@@ -316,7 +316,7 @@ pub fn decode_queue_attempt(row: &EncodedQueueAttemptRow) -> Option<QueueAttempt
 mod deduplication_shape {
 	use super::*;
 
-	pub(super) static SHAPE: LazyLock<RowShape> =
+	pub(crate) static SHAPE: LazyLock<RowShape> =
 		LazyLock::new(|| RowShape::new(RowFamily::QueueDeduplication, vec![]));
 }
 
@@ -337,15 +337,15 @@ pub fn decode_queue_deduplication(row: &EncodedQueueDeduplicationRow) -> Option<
 mod item_state_shape {
 	use super::*;
 
-	pub(super) const STATUS: usize = 0;
-	pub(super) const ATTEMPT: usize = 1;
-	pub(super) const BUDGET_BASE: usize = 2;
-	pub(super) const KEY_HASH: usize = 3;
-	pub(super) const NOT_BEFORE: usize = 4;
-	pub(super) const LEASE_DEADLINE: usize = 5;
-	pub(super) const BACKOFF_UNTIL: usize = 6;
+	pub(crate) const STATUS: usize = 0;
+	pub(crate) const ATTEMPT: usize = 1;
+	pub(crate) const BUDGET_BASE: usize = 2;
+	pub(crate) const KEY_HASH: usize = 3;
+	pub(crate) const NOT_BEFORE: usize = 4;
+	pub(crate) const LEASE_DEADLINE: usize = 5;
+	pub(crate) const BACKOFF_UNTIL: usize = 6;
 
-	pub(super) static SHAPE: LazyLock<RowShape> = LazyLock::new(|| {
+	pub(crate) static SHAPE: LazyLock<RowShape> = LazyLock::new(|| {
 		RowShape::new(
 			RowFamily::Pod,
 			vec![
@@ -364,11 +364,11 @@ mod item_state_shape {
 mod partition_counters_shape {
 	use super::*;
 
-	pub(super) const DEPTH: usize = 0;
-	pub(super) const IN_FLIGHT: usize = 1;
-	pub(super) const BLOCKED_KEYS: usize = 2;
+	pub(crate) const DEPTH: usize = 0;
+	pub(crate) const IN_FLIGHT: usize = 1;
+	pub(crate) const BLOCKED_KEYS: usize = 2;
 
-	pub(super) static SHAPE: LazyLock<RowShape> = LazyLock::new(|| {
+	pub(crate) static SHAPE: LazyLock<RowShape> = LazyLock::new(|| {
 		RowShape::new(
 			RowFamily::Pod,
 			vec![

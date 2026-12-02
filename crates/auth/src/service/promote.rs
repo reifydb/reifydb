@@ -17,7 +17,7 @@ use reifydb_value::{
 use super::{AuthResponse, AuthService, generate_session_token};
 
 impl AuthService {
-	pub(super) fn is_guest(&self, caller: IdentityId) -> Result<bool, ValueError> {
+	pub(crate) fn is_guest(&self, caller: IdentityId) -> Result<bool, ValueError> {
 		if caller.is_anonymous() {
 			return Ok(false);
 		}
@@ -26,7 +26,7 @@ impl AuthService {
 		Ok(found.is_some_and(|identity| identity.resolved_kind() == IdentityKind::Guest))
 	}
 
-	pub(super) fn promote_or_sign_up(
+	pub(crate) fn promote_or_sign_up(
 		&self,
 		caller: IdentityId,
 		name: &str,
@@ -41,7 +41,7 @@ impl AuthService {
 		self.sign_up(name, method, properties, lookup, ttl)
 	}
 
-	pub(super) fn promote_guest(
+	pub(crate) fn promote_guest(
 		&self,
 		guest: IdentityId,
 		name: &str,

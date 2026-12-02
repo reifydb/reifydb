@@ -13,7 +13,7 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-pub(super) fn extract_query(params: &Params, procedure: &'static str) -> Result<String, RoutineError> {
+fn extract_query(params: &Params, procedure: &'static str) -> Result<String, RoutineError> {
 	match params {
 		Params::Ordinal(args) if args.len() == 1 => match &args[0] {
 			Value::Utf8(s) => Ok(s.as_str().to_string()),

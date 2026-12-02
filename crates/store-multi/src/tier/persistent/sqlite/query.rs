@@ -7,16 +7,16 @@ use reifydb_core::common::CommitVersion;
 use reifydb_sqlite::batch::values_placeholders;
 
 #[inline]
-pub(super) fn version_to_bytes(version: CommitVersion) -> [u8; 8] {
+pub(crate) fn version_to_bytes(version: CommitVersion) -> [u8; 8] {
 	version.0.to_be_bytes()
 }
 
 #[inline]
-pub(super) fn version_from_bytes(bytes: &[u8]) -> CommitVersion {
+pub(crate) fn version_from_bytes(bytes: &[u8]) -> CommitVersion {
 	CommitVersion(u64::from_be_bytes(bytes.try_into().expect("version must be 8 bytes")))
 }
 
-pub(super) fn build_create_current_sql(table_name: &str) -> String {
+pub(crate) fn build_create_current_sql(table_name: &str) -> String {
 	format!(
 		"CREATE TABLE IF NOT EXISTS \"{0}\" (\
 			key BLOB PRIMARY KEY,\
@@ -30,7 +30,7 @@ pub(super) fn build_create_current_sql(table_name: &str) -> String {
 	)
 }
 
-pub(super) fn build_expired_keys_sql(table_name: &str, has_cursor: bool, limit: usize) -> String {
+pub(crate) fn build_expired_keys_sql(table_name: &str, has_cursor: bool, limit: usize) -> String {
 	let mut sql = format!(
 		"SELECT key, updated_at FROM \"{0}\" \
 		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
@@ -43,7 +43,7 @@ pub(super) fn build_expired_keys_sql(table_name: &str, has_cursor: bool, limit: 
 	sql
 }
 
-pub(super) fn build_current_keys_sql(table_name: &str, has_cursor: bool, limit: i64) -> String {
+pub(crate) fn build_current_keys_sql(table_name: &str, has_cursor: bool, limit: i64) -> String {
 	if has_cursor {
 		format!("SELECT key FROM \"{}\" WHERE key > ?1 ORDER BY key LIMIT {}", table_name, limit)
 	} else {
@@ -51,15 +51,15 @@ pub(super) fn build_current_keys_sql(table_name: &str, has_cursor: bool, limit: 
 	}
 }
 
-pub(super) fn build_current_exists_sql(table_name: &str) -> String {
+pub(crate) fn build_current_exists_sql(table_name: &str) -> String {
 	format!("SELECT EXISTS(SELECT 1 FROM \"{}\")", table_name)
 }
 
-pub(super) fn build_max_version_sql(table_name: &str) -> String {
+pub(crate) fn build_max_version_sql(table_name: &str) -> String {
 	format!("SELECT MAX(version) FROM \"{}\"", table_name)
 }
 
-pub(super) fn build_get_current_sql(table_name: &str, key_count: usize) -> String {
+pub(crate) fn build_get_current_sql(table_name: &str, key_count: usize) -> String {
 	let placeholders = build_placeholders(key_count);
 	format!("SELECT key, version, value FROM \"{}\" WHERE key IN ({})", table_name, placeholders)
 }
@@ -75,7 +75,7 @@ fn build_placeholders(key_count: usize) -> String {
 	placeholders
 }
 
-pub(super) fn build_upsert_current_sql(table_name: &str) -> String {
+pub(crate) fn build_upsert_current_sql(table_name: &str) -> String {
 	format!(
 		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES (?1, ?2, ?3, ?4) \
 		 ON CONFLICT(key) DO UPDATE SET \
@@ -87,7 +87,7 @@ pub(super) fn build_upsert_current_sql(table_name: &str) -> String {
 	)
 }
 
-pub(super) fn build_chunked_upsert_sql(table_name: &str, chunk: usize) -> String {
+pub(crate) fn build_chunked_upsert_sql(table_name: &str, chunk: usize) -> String {
 	format!(
 		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES {1} \
 		 ON CONFLICT(key) DO UPDATE SET \
@@ -101,7 +101,7 @@ pub(super) fn build_chunked_upsert_sql(table_name: &str, chunk: usize) -> String
 	)
 }
 
-pub(super) fn build_delete_current_sql(table_name: &str, key_count: usize, returning: bool) -> String {
+pub(crate) fn build_delete_current_sql(table_name: &str, key_count: usize, returning: bool) -> String {
 	let placeholders = build_placeholders(key_count);
 	let suffix = if returning {
 		" RETURNING key"
@@ -110,7 +110,7 @@ pub(super) fn build_delete_current_sql(table_name: &str, key_count: usize, retur
 	};
 	format!("DELETE FROM \"{}\" WHERE key IN ({}) AND version <= ?{}", table_name, placeholders, suffix)
 }
-pub(super) fn build_create_current_sql_row(table_name: &str) -> String {
+pub(crate) fn build_create_current_sql_row(table_name: &str) -> String {
 	format!(
 		"CREATE TABLE IF NOT EXISTS \"{0}\" (\
 			key INTEGER PRIMARY KEY,\
@@ -124,7 +124,7 @@ pub(super) fn build_create_current_sql_row(table_name: &str) -> String {
 	)
 }
 
-pub(super) fn build_create_current_sql_partitioned(table_name: &str) -> String {
+pub(crate) fn build_create_current_sql_partitioned(table_name: &str) -> String {
 	format!(
 		"CREATE TABLE IF NOT EXISTS \"{0}\" (\
 			partition_hi INTEGER NOT NULL,\
@@ -141,7 +141,7 @@ pub(super) fn build_create_current_sql_partitioned(table_name: &str) -> String {
 	)
 }
 
-pub(super) fn build_upsert_current_sql_row(table_name: &str) -> String {
+pub(crate) fn build_upsert_current_sql_row(table_name: &str) -> String {
 	format!(
 		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES (?1, ?2, ?3, ?4) \
 		 ON CONFLICT(key) DO UPDATE SET \
@@ -153,7 +153,7 @@ pub(super) fn build_upsert_current_sql_row(table_name: &str) -> String {
 	)
 }
 
-pub(super) fn build_upsert_current_sql_partitioned(table_name: &str) -> String {
+pub(crate) fn build_upsert_current_sql_partitioned(table_name: &str) -> String {
 	format!(
 		"INSERT INTO \"{0}\" (partition_hi, partition_lo, row, version, value, updated_at) \
 		 VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
@@ -166,7 +166,7 @@ pub(super) fn build_upsert_current_sql_partitioned(table_name: &str) -> String {
 	)
 }
 
-pub(super) fn build_chunked_upsert_sql_row(table_name: &str, chunk: usize) -> String {
+pub(crate) fn build_chunked_upsert_sql_row(table_name: &str, chunk: usize) -> String {
 	format!(
 		"INSERT INTO \"{0}\" (key, version, value, updated_at) VALUES {1} \
 		 ON CONFLICT(key) DO UPDATE SET \
@@ -180,7 +180,7 @@ pub(super) fn build_chunked_upsert_sql_row(table_name: &str, chunk: usize) -> St
 	)
 }
 
-pub(super) fn build_chunked_upsert_sql_partitioned(table_name: &str, chunk: usize) -> String {
+pub(crate) fn build_chunked_upsert_sql_partitioned(table_name: &str, chunk: usize) -> String {
 	format!(
 		"INSERT INTO \"{0}\" (partition_hi, partition_lo, row, version, value, updated_at) VALUES {1} \
 		 ON CONFLICT(partition_hi, partition_lo, row) DO UPDATE SET \
@@ -194,7 +194,7 @@ pub(super) fn build_chunked_upsert_sql_partitioned(table_name: &str, chunk: usiz
 	)
 }
 
-pub(super) fn build_delete_current_sql_row(table_name: &str, key_count: usize, returning: bool) -> String {
+pub(crate) fn build_delete_current_sql_row(table_name: &str, key_count: usize, returning: bool) -> String {
 	let placeholders = build_placeholders(key_count);
 	let suffix = if returning {
 		" RETURNING key"
@@ -215,7 +215,7 @@ fn build_triple_placeholders(key_count: usize) -> String {
 	out
 }
 
-pub(super) fn build_delete_current_sql_partitioned(table_name: &str, key_count: usize, returning: bool) -> String {
+pub(crate) fn build_delete_current_sql_partitioned(table_name: &str, key_count: usize, returning: bool) -> String {
 	let clause = build_triple_placeholders(key_count);
 	let suffix = if returning {
 		" RETURNING partition_hi, partition_lo, row"
@@ -225,7 +225,7 @@ pub(super) fn build_delete_current_sql_partitioned(table_name: &str, key_count: 
 	format!("DELETE FROM \"{}\" WHERE ({}) AND version <= ?{}", table_name, clause, suffix)
 }
 
-pub(super) fn build_current_keys_sql_row(table_name: &str, has_cursor: bool, limit: i64) -> String {
+pub(crate) fn build_current_keys_sql_row(table_name: &str, has_cursor: bool, limit: i64) -> String {
 	if has_cursor {
 		format!("SELECT key FROM \"{}\" WHERE key > ?1 ORDER BY key LIMIT {}", table_name, limit)
 	} else {
@@ -233,7 +233,7 @@ pub(super) fn build_current_keys_sql_row(table_name: &str, has_cursor: bool, lim
 	}
 }
 
-pub(super) fn build_current_keys_sql_partitioned(table_name: &str, has_cursor: bool, limit: i64) -> String {
+pub(crate) fn build_current_keys_sql_partitioned(table_name: &str, has_cursor: bool, limit: i64) -> String {
 	if has_cursor {
 		format!(
 			"SELECT partition_hi, partition_lo, row FROM \"{0}\" \
@@ -250,17 +250,17 @@ pub(super) fn build_current_keys_sql_partitioned(table_name: &str, has_cursor: b
 	}
 }
 
-pub(super) fn build_get_current_sql_row(table_name: &str, key_count: usize) -> String {
+pub(crate) fn build_get_current_sql_row(table_name: &str, key_count: usize) -> String {
 	let placeholders = build_placeholders(key_count);
 	format!("SELECT key, version, value FROM \"{}\" WHERE key IN ({})", table_name, placeholders)
 }
 
-pub(super) fn build_get_current_sql_partitioned(table_name: &str, key_count: usize) -> String {
+pub(crate) fn build_get_current_sql_partitioned(table_name: &str, key_count: usize) -> String {
 	let clause = build_triple_placeholders(key_count);
 	format!("SELECT partition_hi, partition_lo, row, version, value FROM \"{}\" WHERE {}", table_name, clause)
 }
 
-pub(super) fn build_expired_keys_sql_row(table_name: &str, has_cursor: bool, limit: usize) -> String {
+pub(crate) fn build_expired_keys_sql_row(table_name: &str, has_cursor: bool, limit: usize) -> String {
 	let mut sql = format!(
 		"SELECT key, updated_at FROM \"{0}\" \
 		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
@@ -273,7 +273,7 @@ pub(super) fn build_expired_keys_sql_row(table_name: &str, has_cursor: bool, lim
 	sql
 }
 
-pub(super) fn build_expired_keys_sql_partitioned(table_name: &str, has_cursor: bool, limit: usize) -> String {
+pub(crate) fn build_expired_keys_sql_partitioned(table_name: &str, has_cursor: bool, limit: usize) -> String {
 	let mut sql = format!(
 		"SELECT partition_hi, partition_lo, row, updated_at FROM \"{0}\" \
 		 WHERE value IS NOT NULL AND updated_at IS NOT NULL AND updated_at < ?1",
@@ -287,7 +287,7 @@ pub(super) fn build_expired_keys_sql_partitioned(table_name: &str, has_cursor: b
 	sql.push_str(&format!(" ORDER BY updated_at, partition_hi, partition_lo, row LIMIT {}", limit));
 	sql
 }
-pub(super) fn build_range_current_sql_row(
+pub(crate) fn build_range_current_sql_row(
 	table_name: &str,
 	lower: Bound<()>,
 	upper: Bound<()>,
@@ -314,7 +314,7 @@ pub(super) fn build_range_current_sql_row(
 	sql
 }
 
-pub(super) fn build_range_current_sql_partitioned(
+pub(crate) fn build_range_current_sql_partitioned(
 	table_name: &str,
 	lower: Bound<()>,
 	upper: Bound<()>,
@@ -342,7 +342,7 @@ pub(super) fn build_range_current_sql_partitioned(
 	sql
 }
 
-pub(super) fn build_range_current_sql_partitioned_exact(
+pub(crate) fn build_range_current_sql_partitioned_exact(
 	table_name: &str,
 	lower_row: Bound<()>,
 	upper_row: Bound<()>,
@@ -373,7 +373,7 @@ pub(super) fn build_range_current_sql_partitioned_exact(
 	sql
 }
 
-pub(super) fn build_range_current_sql(
+pub(crate) fn build_range_current_sql(
 	table_name: &str,
 	start: Bound<()>,
 	end: Bound<()>,
@@ -400,7 +400,7 @@ pub(super) fn build_range_current_sql(
 	sql
 }
 
-pub(super) fn build_range_current_sql_series(
+pub(crate) fn build_range_current_sql_series(
 	table_name: &str,
 	lower: Bound<()>,
 	upper: Bound<()>,
@@ -427,7 +427,7 @@ pub(super) fn build_range_current_sql_series(
 	sql
 }
 
-pub(super) fn build_range_current_sql_partitioned_series(
+pub(crate) fn build_range_current_sql_partitioned_series(
 	table_name: &str,
 	lower: Bound<()>,
 	upper: Bound<()>,
@@ -467,7 +467,7 @@ pub(super) fn build_range_current_sql_partitioned_series(
 	sql
 }
 
-pub(super) fn build_create_current_sql_series(table_name: &str) -> String {
+pub(crate) fn build_create_current_sql_series(table_name: &str) -> String {
 	format!(
 		"CREATE TABLE IF NOT EXISTS \"{0}\" (\
 			variant_tag INTEGER NOT NULL,\
@@ -484,7 +484,7 @@ pub(super) fn build_create_current_sql_series(table_name: &str) -> String {
 	)
 }
 
-pub(super) fn build_create_current_sql_partitioned_series(table_name: &str) -> String {
+pub(crate) fn build_create_current_sql_partitioned_series(table_name: &str) -> String {
 	format!(
 		"CREATE TABLE IF NOT EXISTS \"{0}\" (\
 			partition_hi INTEGER NOT NULL,\
@@ -543,7 +543,7 @@ fn build_keyed_predicate(columns: &[&str], key_count: usize) -> String {
 	out
 }
 
-pub(super) fn build_upsert_current_sql_keyed(table_name: &str, columns: &[&str]) -> String {
+pub(crate) fn build_upsert_current_sql_keyed(table_name: &str, columns: &[&str]) -> String {
 	format!(
 		"INSERT INTO \"{0}\" ({1}, version, value, updated_at) VALUES {2} \
 		 ON CONFLICT{3} DO UPDATE SET \
@@ -558,7 +558,7 @@ pub(super) fn build_upsert_current_sql_keyed(table_name: &str, columns: &[&str])
 	)
 }
 
-pub(super) fn build_chunked_upsert_sql_keyed(table_name: &str, columns: &[&str], chunk: usize) -> String {
+pub(crate) fn build_chunked_upsert_sql_keyed(table_name: &str, columns: &[&str], chunk: usize) -> String {
 	format!(
 		"INSERT INTO \"{0}\" ({1}, version, value, updated_at) VALUES {2} \
 		 ON CONFLICT{3} DO UPDATE SET \
@@ -574,7 +574,7 @@ pub(super) fn build_chunked_upsert_sql_keyed(table_name: &str, columns: &[&str],
 	)
 }
 
-pub(super) fn build_delete_current_sql_keyed(
+pub(crate) fn build_delete_current_sql_keyed(
 	table_name: &str,
 	columns: &[&str],
 	key_count: usize,
@@ -593,7 +593,7 @@ pub(super) fn build_delete_current_sql_keyed(
 	)
 }
 
-pub(super) fn build_current_keys_sql_keyed(table_name: &str, columns: &[&str], has_cursor: bool, limit: i64) -> String {
+pub(crate) fn build_current_keys_sql_keyed(table_name: &str, columns: &[&str], has_cursor: bool, limit: i64) -> String {
 	if has_cursor {
 		format!(
 			"SELECT {1} FROM \"{0}\" WHERE {2} > {3} ORDER BY {1} LIMIT {4}",
@@ -608,7 +608,7 @@ pub(super) fn build_current_keys_sql_keyed(table_name: &str, columns: &[&str], h
 	}
 }
 
-pub(super) fn build_get_current_sql_keyed(table_name: &str, columns: &[&str], key_count: usize) -> String {
+pub(crate) fn build_get_current_sql_keyed(table_name: &str, columns: &[&str], key_count: usize) -> String {
 	format!(
 		"SELECT {1}, version, value FROM \"{0}\" WHERE {2}",
 		table_name,
@@ -617,7 +617,7 @@ pub(super) fn build_get_current_sql_keyed(table_name: &str, columns: &[&str], ke
 	)
 }
 
-pub(super) fn build_expired_keys_sql_keyed(
+pub(crate) fn build_expired_keys_sql_keyed(
 	table_name: &str,
 	columns: &[&str],
 	has_cursor: bool,

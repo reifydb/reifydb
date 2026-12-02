@@ -3,7 +3,7 @@
 
 use std::ops::Bound;
 
-pub(super) fn build_range_query(
+pub(crate) fn build_range_query(
 	table_name: &str,
 	start: Bound<&[u8]>,
 	end: Bound<&[u8]>,

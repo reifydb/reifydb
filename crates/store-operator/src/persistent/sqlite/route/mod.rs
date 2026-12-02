@@ -153,7 +153,7 @@ impl<R: BatchRead> KeyspaceVisitor for GetMany<'_, R> {
 	}
 }
 
-pub(super) fn get(
+pub(crate) fn get(
 	conn: &Connection,
 	operator: OperatorId,
 	tables: TableMask,
@@ -162,7 +162,7 @@ pub(super) fn get(
 	read_many::<Payloads>(conn, operator, tables, keys)
 }
 
-pub(super) fn sizes_many(
+pub(crate) fn sizes_many(
 	conn: &Connection,
 	operator: OperatorId,
 	tables: TableMask,
@@ -317,7 +317,7 @@ fn every_keyspace() -> KeyspaceIds {
 	ids
 }
 
-pub(super) fn bounded(
+pub(crate) fn bounded(
 	conn: &Connection,
 	operator: OperatorId,
 	tables: TableMask,
@@ -440,7 +440,7 @@ fn window(at: Option<KeyspaceId>, id: KeyspaceId, suffix: &Bound<Vec<u8>>) -> Bo
 	}
 }
 
-pub(super) fn bounded_in(
+pub(crate) fn bounded_in(
 	conn: &Connection,
 	operator: OperatorId,
 	groups: &[GroupId],
@@ -526,7 +526,7 @@ impl KeyspaceVisitor for ForgetGroup<'_> {
 	}
 }
 
-pub(super) fn forget_group(
+pub(crate) fn forget_group(
 	txn: &Transaction,
 	operator: OperatorId,
 	group: GroupId,
@@ -554,7 +554,7 @@ pub(super) fn forget_group(
 	}
 }
 
-pub(super) fn drop_operator(txn: &Transaction, operator: OperatorId, tables: TableMask) {
+pub(crate) fn drop_operator(txn: &Transaction, operator: OperatorId, tables: TableMask) {
 	for keyspace in tables.held() {
 		dispatch(
 			keyspace,
@@ -580,7 +580,7 @@ impl KeyspaceVisitor for Occupied<'_> {
 	}
 }
 
-pub(super) fn occupied_keyspaces(conn: &Connection, operator: OperatorId, tables: TableMask) -> Vec<KeyspaceId> {
+pub(crate) fn occupied_keyspaces(conn: &Connection, operator: OperatorId, tables: TableMask) -> Vec<KeyspaceId> {
 	tables.held()
 		.into_iter()
 		.filter(|keyspace| {
@@ -622,7 +622,7 @@ impl KeyspaceVisitor for KeysAfter<'_> {
 	}
 }
 
-pub(super) fn keys_after(
+pub(crate) fn keys_after(
 	conn: &Connection,
 	operator: OperatorId,
 	tables: TableMask,
@@ -643,7 +643,7 @@ pub(super) fn keys_after(
 	.expect("an operator state keyspace must appear in the catalogue")
 }
 
-pub(super) fn census(conn: &Connection, tables: &BTreeMap<OperatorId, TableMask>) -> Vec<OperatorStateCensus> {
+pub(crate) fn census(conn: &Connection, tables: &BTreeMap<OperatorId, TableMask>) -> Vec<OperatorStateCensus> {
 	let mut out = Vec::new();
 	for (operator, mask) in tables {
 		for keyspace in mask.held() {
