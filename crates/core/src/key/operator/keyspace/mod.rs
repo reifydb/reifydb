@@ -12,12 +12,8 @@ pub mod timer;
 pub mod window;
 
 use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow};
-#[cfg(test)]
-use reifydb_value::util::hash::Hash128;
 use reifydb_value::value::row_number::RowNumber;
 
-#[cfg(test)]
-use crate::key::typed::{BoundedKey, DenseKey};
 use crate::{
 	key::{
 		operator::{
@@ -143,25 +139,6 @@ macro_rules! catalogue {
 				return Some(visitor.visit::<$keyspace>());
 			})*
 			None
-		}
-
-		#[cfg(test)]
-		fn every_keyspace_round_trips() {
-			$(round_trips::<$keyspace>();)*
-		}
-
-		#[cfg(test)]
-		fn every_keyspace_carries_its_group() {
-			$(carries_its_group::<$keyspace>();)*
-		}
-
-		#[cfg(test)]
-		fn group_scoped_keyspaces() -> usize {
-			let mut count = 0;
-			$(if group_scoped::<$keyspace>() {
-				count += 1;
-			})*
-			count
 		}
 	};
 }
@@ -315,89 +292,6 @@ fn session_member_sibling(group: GroupId, suffix: &[u8]) -> RootSibling {
 pub fn root_sibling_of(key: &GroupStateKey, row: &EncodedPodRow) -> Option<RootSibling> {
 	let (group, keyspace, suffix) = OperatorStateKey::decode_inner(key.as_encoded().as_bytes())?;
 	Some(root_sibling(group, keyspace, suffix, row))
-}
-
-#[cfg(test)]
-fn round_trips<K: Keyspace>() {
-	// low() is every column at the start of its own order, so a join that hardcoded a column to its
-	// minimum would round trip against low() alone; stepping the suffix first is what makes the
-	// probe able to fail
-	let mut suffix = <K::Suffix as BoundedKey>::low();
-	for step in 0..4 {
-		let key = K::join(GroupId::hashed(Hash128(9)), suffix.clone());
-		let (group, split) = K::split(&key);
-		assert_eq!(split, suffix, "{}: step {step}: a suffix must survive join then split", K::NAME);
-		assert_eq!(
-			K::join(group, split.clone()),
-			key,
-			"{}: step {step}: split then join must return the same key",
-			K::NAME
-		);
-		let (again_group, again_split) = K::split(&K::join(group, split.clone()));
-		assert_eq!(
-			(again_group, again_split),
-			(group, split),
-			"{}: step {step}: a second round trip must not drift, or the container's identity is \
-			 lost on every rewrite",
-			K::NAME
-		);
-		match suffix.successor() {
-			Some(next) => suffix = next,
-			None => break,
-		}
-	}
-}
-
-#[cfg(test)]
-fn carries_its_group<K: Keyspace>() {
-	// a keyspace whose typed layout drops the group answers every group's read with one shared row: the
-	// sqlite primary key loses the column, so writes from different groups overwrite each other and reads
-	// come back stamped GroupId::ROOT. The suffix round trip alone cannot see it, because a join that
-	// hardcodes ROOT still returns the suffix it was handed. A keyspace is group-scoped exactly when its
-	// key is its suffix behind a leading group column; one whose key adds nothing to its suffix carries
-	// the group as payload at most, is ROOT-only by construction, and must collapse every group to ROOT.
-	let inside_one_group = group_scoped::<K>();
-	let mut suffix = <K::Suffix as BoundedKey>::low();
-	for step in 0..4 {
-		for group in [
-			GroupId::ROOT,
-			GroupId::hashed(Hash128(1)),
-			GroupId::hashed(Hash128(9)),
-			GroupId::hashed(Hash128(u128::MAX)),
-		] {
-			let (back, _) = K::split(&K::join(group, suffix.clone()));
-			if inside_one_group {
-				assert_eq!(
-					back,
-					group,
-					"{}: step {step}: a group must survive join then split",
-					K::NAME
-				);
-			} else {
-				assert_eq!(
-					back,
-					GroupId::ROOT,
-					"{}: step {step}: a keyspace with no group column must collapse every group to \
-					 ROOT, or its writers believe a group is kept that the key cannot hold",
-					K::NAME
-				);
-			}
-		}
-		if inside_one_group {
-			let distinct = K::join(GroupId::hashed(Hash128(1)), suffix.clone());
-			let other = K::join(GroupId::hashed(Hash128(9)), suffix.clone());
-			assert_ne!(
-				distinct.to_suffix_bytes(),
-				other.to_suffix_bytes(),
-				"{}: step {step}: two groups holding the same suffix must not encode to one primary key",
-				K::NAME
-			);
-		}
-		match suffix.successor() {
-			Some(next) => suffix = next,
-			None => break,
-		}
-	}
 }
 
 #[cfg(test)]

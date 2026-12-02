@@ -9,10 +9,7 @@ use reifydb_value::{
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
-use super::{
-	KEYSPACES, RootSibling, every_keyspace_carries_its_group, every_keyspace_round_trips, group_scoped_keyspaces,
-	root_sibling,
-};
+use super::{KEYSPACES, KeyspaceVisitor, RootSibling, dispatch, group_scoped_id, root_sibling};
 use crate::{
 	key::{
 		operator::{
@@ -21,8 +18,9 @@ use crate::{
 				window::RowIndex,
 			},
 			state::{GroupId, KeyspaceId},
+			traits::{Keyspace, group_scoped},
 		},
-		typed::direction::Asc,
+		typed::{BoundedKey, DenseKey, direction::Asc},
 	},
 	state::typed::{SuffixBytes, typed_key},
 };
@@ -93,18 +91,26 @@ fn no_two_keyspaces_claim_the_same_id() {
 
 #[test]
 fn join_and_split_are_inverse_for_every_keyspace() {
-	every_keyspace_round_trips();
+	for spec in KEYSPACES {
+		dispatch(spec.id, RoundTrips).expect("every catalogued keyspace dispatches");
+	}
 }
 
 #[test]
 fn a_group_survives_join_and_split_for_every_keyspace() {
-	every_keyspace_carries_its_group();
+	for spec in KEYSPACES {
+		dispatch(spec.id, CarriesItsGroup).expect("every catalogued keyspace dispatches");
+	}
 }
 
 #[test]
 fn the_group_scoped_keyspace_count_is_pinned() {
 	assert_eq!(KEYSPACES.len(), 51, "a keyspace was added or removed without revisiting the group scope split");
-	assert_eq!(group_scoped_keyspaces(), 22, "a keyspace changed group scope; confirm its key layout meant to");
+	let group_scoped_keyspaces = KEYSPACES
+		.iter()
+		.filter(|spec| group_scoped_id(spec.id).expect("every catalogued keyspace dispatches"))
+		.count();
+	assert_eq!(group_scoped_keyspaces, 22, "a keyspace changed group scope; confirm its key layout meant to");
 }
 
 #[test]
@@ -130,4 +136,96 @@ fn the_catalogue_covers_every_id_the_substrate_declares() {
 		"the substrate declares {declared} keyspace ids and the catalogue types {}",
 		catalogue().len()
 	);
+}
+
+struct RoundTrips;
+
+impl KeyspaceVisitor for RoundTrips {
+	type Output = ();
+
+	fn visit<K: Keyspace>(self) {
+		round_trips::<K>();
+	}
+}
+
+struct CarriesItsGroup;
+
+impl KeyspaceVisitor for CarriesItsGroup {
+	type Output = ();
+
+	fn visit<K: Keyspace>(self) {
+		carries_its_group::<K>();
+	}
+}
+
+fn round_trips<K: Keyspace>() {
+	let mut suffix = <K::Suffix as BoundedKey>::low();
+	for step in 0..4 {
+		let key = K::join(GroupId::hashed(Hash128(9)), suffix.clone());
+		let (group, split) = K::split(&key);
+		assert_eq!(split, suffix, "{}: step {step}: a suffix must survive join then split", K::NAME);
+		assert_eq!(
+			K::join(group, split.clone()),
+			key,
+			"{}: step {step}: split then join must return the same key",
+			K::NAME
+		);
+		let (again_group, again_split) = K::split(&K::join(group, split.clone()));
+		assert_eq!(
+			(again_group, again_split),
+			(group, split),
+			"{}: step {step}: a second round trip must not drift, or the container's identity is \
+			 lost on every rewrite",
+			K::NAME
+		);
+		match suffix.successor() {
+			Some(next) => suffix = next,
+			None => break,
+		}
+	}
+}
+
+fn carries_its_group<K: Keyspace>() {
+	let inside_one_group = group_scoped::<K>();
+	let mut suffix = <K::Suffix as BoundedKey>::low();
+	for step in 0..4 {
+		for group in [
+			GroupId::ROOT,
+			GroupId::hashed(Hash128(1)),
+			GroupId::hashed(Hash128(9)),
+			GroupId::hashed(Hash128(u128::MAX)),
+		] {
+			let (back, _) = K::split(&K::join(group, suffix.clone()));
+			if inside_one_group {
+				assert_eq!(
+					back,
+					group,
+					"{}: step {step}: a group must survive join then split",
+					K::NAME
+				);
+			} else {
+				assert_eq!(
+					back,
+					GroupId::ROOT,
+					"{}: step {step}: a keyspace with no group column must collapse every group to \
+					 ROOT, or its writers believe a group is kept that the key cannot hold",
+					K::NAME
+				);
+			}
+		}
+		if inside_one_group {
+			let distinct = K::join(GroupId::hashed(Hash128(1)), suffix.clone());
+			let other = K::join(GroupId::hashed(Hash128(9)), suffix.clone());
+			assert_ne!(
+				distinct.to_suffix_bytes(),
+				other.to_suffix_bytes(),
+				"{}: step {step}: two groups holding the same suffix must not encode to one primary key",
+				K::NAME
+			);
+		}
+		match suffix.successor() {
+			Some(next) => suffix = next,
+			None => break,
+		}
+	}
 }
