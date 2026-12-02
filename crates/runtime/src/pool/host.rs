@@ -12,12 +12,10 @@ use tokio::{
 };
 
 use super::PoolConfig;
+#[cfg(not(reifydb_loom))]
+use crate::pool::actor_pool::Schedule;
 use crate::{
-	pool::{
-		actor_pool::{ActorPool, Schedule},
-		compute::ComputePool,
-		task::TaskPool,
-	},
+	pool::{actor_pool::ActorPool, compute::ComputePool, task::TaskPool},
 	sync::mutex::Mutex,
 };
 
@@ -149,10 +147,12 @@ impl Pools {
 		self.inner.actors.maintenance().thread_count()
 	}
 
+	#[cfg(not(reifydb_loom))]
 	pub(crate) fn actor_pool(&self) -> &ActorPool {
 		&self.inner.actors
 	}
 
+	#[cfg(not(reifydb_loom))]
 	pub(crate) fn task_injector(&self) -> Schedule {
 		Schedule::Injector(self.inner.task.injector())
 	}

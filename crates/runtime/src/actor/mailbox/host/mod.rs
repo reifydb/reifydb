@@ -43,6 +43,7 @@ impl<M: Send> ActorRefInner<M> {
 		}
 	}
 
+	#[cfg(not(reifydb_loom))]
 	pub(crate) fn set_notify(&self, f: Arc<dyn Fn() + Send + Sync>) {
 		let _ = self.notify.set(f);
 	}
@@ -78,7 +79,9 @@ impl<M: Send> ActorRefInner<M> {
 }
 
 pub(crate) struct Mailbox<M> {
+	#[cfg_attr(reifydb_loom, allow(dead_code))]
 	pub(crate) rx: Receiver<(Instant, M)>,
+	#[cfg_attr(reifydb_loom, allow(dead_code))]
 	pub(crate) tx: Sender<(Instant, M)>,
 }
 

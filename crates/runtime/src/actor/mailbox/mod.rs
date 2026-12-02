@@ -129,6 +129,7 @@ impl<M: Send> ActorRef<M> {
 		}
 	}
 
+	#[cfg(not(reifydb_loom))]
 	#[inline]
 	pub(crate) fn set_notify(&self, f: sync::Arc<dyn Fn() + Send + Sync>) {
 		self.inner.set_notify(f)
@@ -247,7 +248,7 @@ impl<M> ActorRef<M> {
 }
 
 use std::error;
-#[cfg(not(reifydb_single_threaded))]
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
 use std::sync;
 
 #[cfg(not(reifydb_single_threaded))]

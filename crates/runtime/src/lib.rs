@@ -352,5 +352,5 @@ impl fmt::Debug for RuntimeHandle {
 	}
 }
 
-#[cfg(all(test, not(reifydb_single_threaded)))]
+#[cfg(all(test, not(reifydb_single_threaded), not(reifydb_loom)))]
 mod tests;

@@ -14,10 +14,13 @@ use std::{
 
 use crossbeam_channel::{Receiver, Sender, TryRecvError, select, unbounded};
 
-use crate::{pool::actor_pool::Runnable, sync::mutex::Mutex};
+#[cfg(not(reifydb_loom))]
+use crate::pool::actor_pool::Runnable;
+use crate::sync::mutex::Mutex;
 
 pub(crate) enum TaskItem {
 	Job(Box<dyn FnOnce() + Send + 'static>),
+	#[cfg(not(reifydb_loom))]
 	Actor(Arc<dyn Runnable>),
 }
 
@@ -60,6 +63,7 @@ impl TaskPool {
 		let _ = self.tx.send(TaskItem::Job(Box::new(job)));
 	}
 
+	#[cfg(not(reifydb_loom))]
 	pub(crate) fn injector(&self) -> Sender<TaskItem> {
 		self.tx.clone()
 	}
@@ -107,6 +111,7 @@ fn task_loop(rx: Receiver<TaskItem>, shutdown_rx: Receiver<()>, shutdown: Arc<At
 fn run_guarded(item: TaskItem) {
 	match item {
 		TaskItem::Job(job) => job(),
+		#[cfg(not(reifydb_loom))]
 		TaskItem::Actor(actor) => actor.run(),
 	}
 }

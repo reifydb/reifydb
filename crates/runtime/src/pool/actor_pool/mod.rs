@@ -11,15 +11,16 @@ use std::{
 	thread,
 };
 
+#[cfg(not(reifydb_loom))]
 use crossbeam_channel::Sender;
 
-use crate::{
-	pool::task::TaskItem,
-	sync::{condvar::Condvar, mutex::Mutex},
-};
+#[cfg(not(reifydb_loom))]
+use crate::pool::task::TaskItem;
+use crate::sync::{condvar::Condvar, mutex::Mutex};
 
 pub(crate) const COORDINATION_BATCH_SIZE: usize = 64;
 pub(crate) const FLOW_BATCH_SIZE: usize = 8;
+#[cfg(not(reifydb_loom))]
 pub(crate) const EPHEMERAL_BATCH_SIZE: usize = 64;
 
 pub(crate) trait Runnable: Send + Sync + 'static {
@@ -43,6 +44,7 @@ impl Worker {
 		}
 	}
 
+	#[cfg(not(reifydb_loom))]
 	pub(crate) fn push(&self, item: Arc<dyn Runnable>) {
 		self.queue.lock().push_back(item);
 		self.condvar.notify_one();
@@ -67,12 +69,14 @@ impl Worker {
 	}
 }
 
+#[cfg(not(reifydb_loom))]
 #[derive(Clone)]
 pub(crate) struct Pin {
 	worker: Arc<Worker>,
 	group: Arc<[Arc<Worker>]>,
 }
 
+#[cfg(not(reifydb_loom))]
 impl Pin {
 	fn push(&self, item: Arc<dyn Runnable>) {
 		self.worker.push(item);
@@ -83,12 +87,14 @@ impl Pin {
 	}
 }
 
+#[cfg(not(reifydb_loom))]
 #[derive(Clone)]
 pub(crate) enum Schedule {
 	Pinned(Pin),
 	Injector(Sender<TaskItem>),
 }
 
+#[cfg(not(reifydb_loom))]
 impl Schedule {
 	pub(crate) fn enqueue(&self, item: Arc<dyn Runnable>) {
 		match self {
@@ -102,9 +108,11 @@ impl Schedule {
 
 pub(crate) struct WorkerGroup {
 	workers: Arc<[Arc<Worker>]>,
+	#[cfg_attr(reifydb_loom, allow(dead_code))]
 	next: AtomicUsize,
 	shutdown: Arc<AtomicBool>,
 	joins: Mutex<Vec<thread::JoinHandle<()>>>,
+	#[cfg_attr(reifydb_loom, allow(dead_code))]
 	batch_size: usize,
 }
 
@@ -141,11 +149,13 @@ impl WorkerGroup {
 		}
 	}
 
+	#[cfg(not(reifydb_loom))]
 	pub(crate) fn assign(&self) -> Pin {
 		let i = self.next.fetch_add(1, Ordering::Relaxed) % self.workers.len();
 		self.pin(i)
 	}
 
+	#[cfg(not(reifydb_loom))]
 	fn pin(&self, i: usize) -> Pin {
 		Pin {
 			worker: Arc::clone(&self.workers[i]),
@@ -153,6 +163,7 @@ impl WorkerGroup {
 		}
 	}
 
+	#[cfg(not(reifydb_loom))]
 	pub(crate) fn batch_size(&self) -> usize {
 		self.batch_size
 	}
@@ -282,5 +293,5 @@ fn steal(siblings: &[Arc<Worker>]) -> Option<Arc<dyn Runnable>> {
 	siblings.iter().find_map(|sibling| sibling.try_steal())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(reifydb_loom)))]
 mod tests;

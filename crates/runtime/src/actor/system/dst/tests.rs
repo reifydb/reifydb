@@ -14,7 +14,6 @@ struct CounterActor;
 #[derive(Debug)]
 enum CounterMessage {
 	Inc,
-	Dec,
 	Stop,
 }
 
@@ -29,7 +28,6 @@ impl Actor for CounterActor {
 	fn handle(&self, state: &mut Self::State, msg: Self::Message, _ctx: &Context<Self::Message>) -> Directive {
 		match msg {
 			CounterMessage::Inc => *state += 1,
-			CounterMessage::Dec => *state -= 1,
 			CounterMessage::Stop => return Directive::Stop,
 		}
 		Directive::Continue
