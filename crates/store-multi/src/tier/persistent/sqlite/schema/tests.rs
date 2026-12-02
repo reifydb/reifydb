@@ -568,8 +568,6 @@ fn partition_row(partition: u128, row: u64) -> Vec<u8> {
 
 #[test]
 fn a_partition_prefix_to_a_row_of_the_same_partition_is_an_exact_partition() {
-	// A reverse resume read ends at a row instead of the partition end; classified as open it loses its
-	// start bound and walks every partition below it, so it must stay an exact partition seek.
 	let prefix = partition_prefix(7);
 	let end = partition_row(7, 5);
 	for (sent, expected) in [
@@ -611,7 +609,6 @@ fn a_partition_prefix_to_a_row_of_the_same_partition_is_an_exact_partition() {
 
 #[test]
 fn a_range_ending_at_a_row_of_another_partition_is_not_an_exact_partition() {
-	// An exact partition seek on a range that crosses partitions would drop every row of the others.
 	let prefix = partition_prefix(7);
 	for other in [6u128, 8] {
 		let end = partition_row(other, 5);
@@ -630,7 +627,6 @@ fn a_range_ending_at_a_row_of_another_partition_is_not_an_exact_partition() {
 
 #[test]
 fn a_partition_prefix_start_on_the_open_path_is_a_real_bound() {
-	// Without a lower bound the scan starts at the first row of the table, however far the range is.
 	let prefix = partition_prefix(7);
 	let end = partition_row(9, 5);
 	let (hi, lo) = partition_halves(Partition(7));
@@ -653,7 +649,6 @@ fn a_partition_prefix_start_on_the_open_path_is_a_real_bound() {
 
 #[test]
 fn a_partition_prefix_end_on_the_open_path_is_a_real_bound() {
-	// Without an upper bound the scan runs to the last row of the table, however near the range ends.
 	let start = partition_row(7, 5);
 	let prefix = partition_prefix(9);
 	let (hi, lo) = partition_halves(Partition(7));

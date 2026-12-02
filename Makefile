@@ -141,6 +141,7 @@ help:
 	@echo "  📊 Code Quality"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "check-code-quality" "Validate code quality standards"
+	@printf "  %-25s %s\n" "check-dst-lint" "Clippy disallowed methods on libs and bins under dst"
 	@printf "  %-25s %s\n" "tidy" "List every style guide violation tidy finds"
 	@printf "  %-25s %s\n" "tidy-changed" "Same, only for files changed since the last push"
 	@printf "  %-25s %s\n" "check-value-no-features" "Check reifydb-value tests compile with no features"
@@ -233,6 +234,10 @@ check-code-quality:
 	cd $(TEST_DST_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_FUZZ_DIR) && $(MAKE) check-code-quality
 #	@MAKEFLAGS= cargo clippy --release --workspace --all-targets -- -D warnings
+
+.PHONY: check-dst-lint
+check-dst-lint:
+	@MAKEFLAGS= REIFYDB_DST=1 cargo clippy --release --workspace --lib --bins --exclude reifydb-node --exclude reifydb-canvas-bridge --exclude reifydb-uptime-bridge --exclude server --exclude testcontainer --exclude examples --exclude reifydb-canvas-backend --exclude reifydb-uptime-backend -- -A clippy::all -D clippy::disallowed_methods
 
 .PHONY: check-workspace
 check-workspace:

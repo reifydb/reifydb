@@ -2724,7 +2724,6 @@ fn slice_recorder(
 }
 
 fn time_save(actor: FlowActor, cursor: u64) -> TestHarness<FlowActor> {
-	// The age must be zero, otherwise the save waits five seconds of wall clock before it is due.
 	let mut actor = actor;
 	actor.checkpoint_max_age = Duration::from_milliseconds(0).unwrap();
 	let mut harness = TestHarness::new(actor);
@@ -2748,7 +2747,6 @@ fn saved_at(version: u64) -> FlowCheckpoint {
 
 #[test]
 fn a_time_save_of_a_quiet_unit_writes_its_member_at_the_head_position() {
-	// Without the member row a quiet unit never moves its member, which pins the commit queue for good.
 	let (te, mut actor) = unit_actor(Arc::new(AtomicUsize::new(0)));
 	let member = flow_named(te.inner(), "x");
 	let (saved, received) = mpsc::channel();
@@ -2770,7 +2768,6 @@ fn a_time_save_of_a_quiet_unit_writes_its_member_at_the_head_position() {
 
 #[test]
 fn a_time_save_keeps_a_member_that_is_already_above_its_head() {
-	// A member row written below its stored version is refused as a backward move and fails the whole save.
 	let (te, mut actor) = unit_actor(Arc::new(AtomicUsize::new(0)));
 	let member = flow_named(te.inner(), "x");
 	te.inner().operator_state().checkpoint_set(member, saved_at(9)).expect("store the member position");
@@ -2793,7 +2790,6 @@ fn a_time_save_keeps_a_member_that_is_already_above_its_head() {
 
 #[test]
 fn a_time_save_of_a_flow_without_members_writes_exactly_its_own_position() {
-	// An extra row here would save a position for a flow this actor does not run.
 	let (saved, received) = mpsc::channel();
 	let (_te, _health, actor) = actor_with(false, "boom", move |engine| slice_recorder(engine, saved));
 

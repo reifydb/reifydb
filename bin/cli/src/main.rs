@@ -197,6 +197,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
 	match cli.protocol {
 		Protocol::Ws(ws_cmd) => handle_ws(ws_cmd).await,
+		#[allow(clippy::disallowed_methods)]
 		Protocol::Local(local_cmd) => match thread::spawn(move || local::handle(local_cmd)).join() {
 			Ok(result) => result.map_err(|e| e.into()),
 			Err(_) => Err("local command thread panicked".into()),

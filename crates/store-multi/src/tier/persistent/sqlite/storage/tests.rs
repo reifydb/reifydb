@@ -1534,34 +1534,24 @@ fn reverse_read_cost(s: &SqlitePersistentStorage, t: EntryKind, range: &EncodedK
 		let scope = MultiVersionScope::AsOf {
 			read: CommitVersion(10),
 		};
-		served += s
-			.range_rev_next(&system_ctx(), t, &mut cursor, start, end, scope, 32)
-			.unwrap()
-			.entries
-			.len();
+		served += s.range_rev_next(&system_ctx(), t, &mut cursor, start, end, scope, 32).unwrap().entries.len();
 	}
 	(served, take_reader_vm_steps(s))
 }
 
 #[test]
 fn a_reverse_resume_read_of_one_partition_does_not_walk_the_other_partitions() {
-	// A ring of one-row partitions is scanned one partition at a time with a resume row; if that read
-	// leaves its partition, a full scan costs the square of the partition count and takes hours.
 	let (s, _guard) = one_reader();
 	let t = partitioned_table();
 	let storage = StorageId::Table(TableId(2));
 	let keys: Vec<EncodedKey> = (1u64..=2000).map(|n| partitioned_key(n as u128, n)).collect();
-	s.set(
-		CommitVersion(1),
-		HashMap::from([(t, keys.iter().map(|k| (k.clone(), Some(row(b"v")))).collect())]),
-	)
-	.unwrap();
+	s.set(CommitVersion(1), HashMap::from([(t, keys.iter().map(|k| (k.clone(), Some(row(b"v")))).collect())]))
+		.unwrap();
 
 	let plain = PartitionedRowKey::partition_range(storage, Partition(1000)).encode();
 	let resume = TaggedKey::from(PartitionedRowKey::new(storage, Partition(1000), RowNumber(999)));
-	let resumed = PartitionedRowKey::partition_range(storage, Partition(1000))
-		.resume_before(Some(&resume))
-		.encode();
+	let resumed =
+		PartitionedRowKey::partition_range(storage, Partition(1000)).resume_before(Some(&resume)).encode();
 
 	let (plain_rows, plain_steps) = reverse_read_cost(&s, t, &plain);
 	let (resumed_rows, resumed_steps) = reverse_read_cost(&s, t, &resumed);

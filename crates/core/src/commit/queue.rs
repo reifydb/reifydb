@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
 use std::thread::Builder;
 use std::{
 	collections::BTreeMap,
@@ -185,9 +185,7 @@ impl CommitQueue {
 		inner.cover_from = inner.cover_from.max(lowest);
 		inner.freed_through = inner.freed_through.max(lowest);
 		self.shared.evicted_floor.fetch_add(freed.len() as u64, Ordering::Relaxed);
-		if freed.len() < FREE_INLINE_ENTRIES {
-			inner.bytes -= freed.values().map(|(bytes, _)| bytes).sum::<u64>();
-		}
+		inner.bytes -= freed.values().map(|(bytes, _)| bytes).sum::<u64>();
 		FreedEntries(freed)
 	}
 
@@ -196,23 +194,15 @@ impl CommitQueue {
 		if entries.len() < FREE_INLINE_ENTRIES {
 			return;
 		}
-		#[cfg(not(target_arch = "wasm32"))]
+		#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
 		{
-			let shared = Arc::clone(&self.shared);
 			Builder::new()
 				.name("commit-queue-free".to_string())
-				.spawn(move || {
-					let bytes = entries.values().map(|(bytes, _)| bytes).sum::<u64>();
-					shared.inner.write().bytes -= bytes;
-					drop(entries);
-				})
+				.spawn(move || drop(entries))
 				.expect("the commit queue could not start the thread that frees released entries");
 		}
-		#[cfg(target_arch = "wasm32")]
-		{
-			let bytes = entries.values().map(|(bytes, _)| bytes).sum::<u64>();
-			self.shared.inner.write().bytes -= bytes;
-		}
+		#[cfg(any(target_arch = "wasm32", reifydb_dst))]
+		drop(entries);
 	}
 
 	pub fn released(&self) -> (CommitVersion, Lsn) {
