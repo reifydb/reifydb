@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeSet, mem::take, sync::Arc};
+#[cfg(reifydb_assertions)]
+use std::collections::BTreeSet;
+use std::{mem::take, sync::Arc};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	actors::{flow::FlowActorMessage, pending::Pending},
 	common::{CommitVersion, SourceVersion},
 	delta::RemoveVisibility,
-	interface::catalog::id::object::ViewId,
 };
 #[cfg(reifydb_assertions)]
-use reifydb_core::{interface::catalog::storage::StorageId, key::any::TaggedKey};
+use reifydb_core::{
+	interface::catalog::{id::object::ViewId, storage::StorageId},
+	key::any::TaggedKey,
+};
 use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
 use reifydb_runtime::actor::{context::Context, traits::Directive};
 use reifydb_value::{error::ValueError, reifydb_assertions};
