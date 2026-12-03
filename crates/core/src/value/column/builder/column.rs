@@ -17,7 +17,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		column_view::{ColumnView, ViewData},
-		constraint::bytes::MaxBytes,
+		constraint::bytes::FieldBytes,
 		container::{
 			dictionary_array::DICTIONARY_ENTRY_WIDTH, temporal_array::datetime_timezone,
 			uuid_array::UUID_WIDTH,
@@ -85,11 +85,11 @@ impl ColumnBuilder {
 			},
 			ValueType::Utf8 => TypedBuilder::Utf8 {
 				builder: LargeStringBuilder::with_capacity(capacity, capacity * 16),
-				max_bytes: MaxBytes::MAX,
+				bytes_max: FieldBytes::MAX,
 			},
 			ValueType::Blob => TypedBuilder::Blob {
 				builder: LargeBinaryBuilder::with_capacity(capacity, capacity * 32),
-				max_bytes: MaxBytes::MAX,
+				bytes_max: FieldBytes::MAX,
 			},
 			ValueType::Decimal {
 				precision,
@@ -243,21 +243,21 @@ impl ColumnBuilder {
 		match (data, &mut self.inner) {
 			(
 				ViewData::Utf8 {
-					max_bytes: source,
+					bytes_max: source,
 					..
 				},
 				TypedBuilder::Utf8 {
-					max_bytes: target,
+					bytes_max: target,
 					..
 				},
 			)
 			| (
 				ViewData::Blob {
-					max_bytes: source,
+					bytes_max: source,
 					..
 				},
 				TypedBuilder::Blob {
-					max_bytes: target,
+					bytes_max: target,
 					..
 				},
 			) => *target = *source,

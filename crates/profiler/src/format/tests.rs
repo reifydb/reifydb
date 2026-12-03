@@ -10,7 +10,7 @@ use crate::{
 	category::{CATEGORY_COUNT, ProfilerCategory},
 	intern::DimInterner,
 	percentile::PercentileHistogram,
-	record::{AggregateRecord, DIM_UNSET, MAX_EXTRAS, MinimalSpanRecord},
+	record::{AggregateRecord, DIM_UNSET, MinimalSpanRecord, extras::Extras},
 	scope::ScopeId,
 	summary::CategorySummary,
 };
@@ -179,7 +179,7 @@ fn aggregates_table_renders_per_category() {
 			total_us: 1_000,
 			self_us: 1_000,
 			histogram: PercentileHistogram::new(),
-			extras_sum: [0; MAX_EXTRAS],
+			extras_sum: [0; Extras::MAX.count()],
 		},
 		AggregateRecord {
 			category: ProfilerCategory::Flow,
@@ -189,7 +189,7 @@ fn aggregates_table_renders_per_category() {
 			total_us: 5_000,
 			self_us: 5_000,
 			histogram: PercentileHistogram::new(),
-			extras_sum: [0; MAX_EXTRAS],
+			extras_sum: [0; Extras::MAX.count()],
 		},
 		AggregateRecord {
 			category: ProfilerCategory::Flow,
@@ -199,7 +199,7 @@ fn aggregates_table_renders_per_category() {
 			total_us: 3_000,
 			self_us: 3_000,
 			histogram: PercentileHistogram::new(),
-			extras_sum: [0; MAX_EXTRAS],
+			extras_sum: [0; Extras::MAX.count()],
 		},
 		AggregateRecord {
 			category: ProfilerCategory::Storage,
@@ -209,7 +209,7 @@ fn aggregates_table_renders_per_category() {
 			total_us: 1_500,
 			self_us: 1_500,
 			histogram: PercentileHistogram::new(),
-			extras_sum: [0; MAX_EXTRAS],
+			extras_sum: [0; Extras::MAX.count()],
 		},
 	];
 	let table = aggregates_table(&records, 10);
@@ -233,7 +233,7 @@ fn aggregates_table_groups_flow_apply_by_operator() {
 		total_us: total,
 		self_us: total,
 		histogram: PercentileHistogram::new(),
-		extras_sum: [0; MAX_EXTRAS],
+		extras_sum: [0; Extras::MAX.count()],
 	};
 	let records = vec![mk("op_a", 4_000), mk("op_b", 3_000), mk("op_c", 2_000), mk("op_d", 1_000)];
 	let table = aggregates_table(&records, 2);
@@ -254,7 +254,7 @@ fn an_inline_row_reports_self_apart_from_its_inclusive_total() {
 		total_us: 1_000,
 		self_us: 200,
 		histogram: PercentileHistogram::new(),
-		extras_sum: [0; MAX_EXTRAS],
+		extras_sum: [0; Extras::MAX.count()],
 	};
 
 	let table = aggregates_table(&[record], 10);
@@ -276,7 +276,7 @@ fn a_dimensioned_group_reports_self_per_row_and_in_its_header() {
 		total_us,
 		self_us,
 		histogram: PercentileHistogram::new(),
-		extras_sum: [0; MAX_EXTRAS],
+		extras_sum: [0; Extras::MAX.count()],
 	};
 
 	let table = aggregates_table(&[mk("op_a", 4_000, 1_000), mk("op_b", 3_000, 500)], 10);
@@ -300,7 +300,7 @@ fn a_category_total_counts_each_span_once_across_nesting() {
 		total_us: 1_000,
 		self_us: 200,
 		histogram: PercentileHistogram::new(),
-		extras_sum: [0; MAX_EXTRAS],
+		extras_sum: [0; Extras::MAX.count()],
 	};
 	let child = AggregateRecord {
 		span_name: "flow::operator::join::store::put_row".to_string(),
@@ -333,7 +333,7 @@ fn aggregates_table_single_no_dim_record_renders_inline() {
 		total_us: 800,
 		self_us: 800,
 		histogram: PercentileHistogram::new(),
-		extras_sum: [0; MAX_EXTRAS],
+		extras_sum: [0; Extras::MAX.count()],
 	}];
 	let table = aggregates_table(&records, 10);
 	assert!(!table.contains("[1 ops"), "single no-dim record must render inline, got:\n{}", table);

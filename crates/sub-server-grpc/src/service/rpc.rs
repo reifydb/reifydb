@@ -12,7 +12,7 @@ use reifydb_sub_server::{
 	claim::{WireClaimRequest, native::dispatch_claim},
 	dispatch::dispatch,
 };
-use reifydb_value::params::Params;
+use reifydb_value::{params::Params, value::queue::claim_count::ClaimCount};
 use tokio::task::spawn_blocking;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 use tonic::{Request, Response, Status};
@@ -260,7 +260,7 @@ impl ReifyDb for ReifyDbService {
 		let claim = WireClaimRequest {
 			queue: inner.queue,
 			worker: inner.worker,
-			max_n: inner.max_n,
+			count_max: inner.max_n.map(ClaimCount::new),
 			lease_ttl: inner.lease_ttl,
 			wait_for: inner.wait_for,
 		}

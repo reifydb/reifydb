@@ -19,9 +19,9 @@ fn test_unconstrained_type() {
 
 #[test]
 fn test_constrained_utf8() {
-	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(50)));
+	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)));
 	assert_eq!(tc.base_type, ValueType::Utf8);
-	assert_eq!(tc.constraint, Some(Constraint::MaxBytes(MaxBytes::new(50))));
+	assert_eq!(tc.constraint, Some(Constraint::BytesMax(FieldBytes::new(50))));
 	assert!(!tc.is_unconstrained());
 }
 
@@ -36,14 +36,14 @@ fn test_constrained_decimal() {
 
 #[test]
 fn test_validate_utf8_within_limit() {
-	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(10)));
+	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(10)));
 	let mut value = Value::Utf8("hello".to_string());
 	assert!(tc.coerce(&mut value).is_ok());
 }
 
 #[test]
 fn test_validate_utf8_exceeds_limit() {
-	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(5)));
+	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(5)));
 	let mut value = Value::Utf8("hello world".to_string());
 	assert!(tc.coerce(&mut value).is_err());
 }
@@ -57,7 +57,7 @@ fn test_validate_unconstrained() {
 
 #[test]
 fn test_validate_none_rejected_for_non_option() {
-	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(5)));
+	let tc = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(5)));
 	let mut value = Value::none();
 	assert!(tc.coerce(&mut value).is_err());
 }
@@ -74,7 +74,7 @@ fn test_to_string() {
 	let tc1 = TypeConstraint::unconstrained(ValueType::Utf8);
 	assert_eq!(tc1.to_string(), "Utf8");
 
-	let tc2 = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(50)));
+	let tc2 = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)));
 	assert_eq!(tc2.to_string(), "Utf8(50)");
 
 	let tc3 = TypeConstraint::unconstrained(decimal_10_2());

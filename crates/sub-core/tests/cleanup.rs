@@ -19,7 +19,10 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
-	value::{duration::Duration, frame::frame::Frame, identity::IdentityId, uuid::Uuid7},
+	value::{
+		duration::Duration, frame::frame::Frame, identity::IdentityId,
+		subscription::hydration_rows::HydrationRows, uuid::Uuid7,
+	},
 };
 use tokio::{runtime::Builder, sync::watch};
 
@@ -79,7 +82,7 @@ impl TestHost {
 				engine.clone(),
 				engine.clock().clone(),
 				engine.rng().clone(),
-				100,
+				HydrationRows::new(100),
 				Duration::zero(),
 				Duration::zero(),
 			),

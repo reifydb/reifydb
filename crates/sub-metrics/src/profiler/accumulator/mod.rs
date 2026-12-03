@@ -7,7 +7,7 @@ use reifydb_profiler::{
 	category::ProfilerCategory,
 	intern::DimInterner,
 	percentile::PercentileHistogram,
-	record::{AggregateRecord, MAX_EXTRAS, SpanIdent},
+	record::{AggregateRecord, SpanIdent, extras::Extras},
 };
 
 use super::instruments::ProfilerInstruments;
@@ -34,7 +34,7 @@ impl ProfilerAccumulator {
 		span_name: &'static str,
 		duration_us: u32,
 		self_us: u32,
-		extras: &[u64; MAX_EXTRAS],
+		extras: &[u64; Extras::MAX.count()],
 		interner: &DimInterner,
 	) {
 		if let Some(existing) = self.records.get_mut(&ident) {
@@ -52,7 +52,7 @@ impl ProfilerAccumulator {
 			total_us: 0,
 			self_us: 0,
 			histogram: PercentileHistogram::new(),
-			extras_sum: [0; MAX_EXTRAS],
+			extras_sum: [0; Extras::MAX.count()],
 		};
 		new_record.fold(duration_us, self_us, extras);
 		self.records.insert(ident, new_record);

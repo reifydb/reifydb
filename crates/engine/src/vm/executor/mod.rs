@@ -20,7 +20,7 @@ use reifydb_policy::inject_from_policies;
 use reifydb_rql::compiler::CompilationResult;
 use reifydb_store_single::SingleStore;
 use reifydb_transaction::transaction::{
-	RqlExecutor, Transaction, command::CommandTransaction, query::QueryTransaction,
+	RqlExecutor, Transaction, command::CommandTransaction, deny_default::DenyDefault, query::QueryTransaction,
 };
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;
@@ -185,7 +185,7 @@ impl Executor {
 		if let Err(e) = PolicyEvaluator::new(&self.0, &symbols).enforce_session_policy(
 			&mut Transaction::Command(&mut *txn),
 			SessionOp::Command,
-			false,
+			DenyDefault::new(false),
 		) {
 			return ExecutionResult {
 				frames: vec![],
@@ -265,7 +265,7 @@ impl Executor {
 		if let Err(e) = PolicyEvaluator::new(&self.0, &symbols).enforce_session_policy(
 			&mut Transaction::Query(&mut *txn),
 			SessionOp::Query,
-			false,
+			DenyDefault::new(false),
 		) {
 			return ExecutionResult {
 				frames: vec![],

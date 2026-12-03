@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	category::{CATEGORY_COUNT, ProfilerCategory},
 	intern::DimInterner,
-	record::{MAX_EXTRAS, MinimalSpanRecord},
+	record::{MinimalSpanRecord, extras::Extras},
 	scope::ScopeId,
 };
 
@@ -19,11 +19,11 @@ pub struct CategorySummary {
 	pub total_us: u64,
 	pub min_us: u32,
 	pub max_us: u32,
-	pub extras_sum: [u64; MAX_EXTRAS],
+	pub extras_sum: [u64; Extras::MAX.count()],
 }
 
 impl CategorySummary {
-	pub fn fold(&mut self, duration_us: u32, extras: &[u64; MAX_EXTRAS]) {
+	pub fn fold(&mut self, duration_us: u32, extras: &[u64; Extras::MAX.count()]) {
 		let was_empty = self.calls == 0;
 		self.calls = self.calls.saturating_add(1);
 		self.total_us = self.total_us.saturating_add(duration_us as u64);
@@ -50,7 +50,7 @@ impl CategorySummary {
 		Duration::from_micros_infallible(self.max_us as u64)
 	}
 
-	pub fn extras(&self) -> &[u64; MAX_EXTRAS] {
+	pub fn extras(&self) -> &[u64; Extras::MAX.count()] {
 		&self.extras_sum
 	}
 }

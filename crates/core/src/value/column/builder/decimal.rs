@@ -11,7 +11,7 @@ use arrow_buffer::{NullBuffer, i256};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	container::decimal_array::{self, DECIMAL128_MAX_PRECISION, DecimalArray, DecimalView, decimal_at},
-	decimal::{Decimal, unscaled},
+	decimal::Decimal,
 };
 
 use crate::value::column::builder::array::primitive_builder;
@@ -199,14 +199,14 @@ impl DecimalBuilder {
 			.collect();
 		let integer_digits = |decimal: &Decimal| decimal.digits().saturating_sub(decimal.scale());
 		let needed = existing.iter().chain([value]).map(integer_digits).max().unwrap_or(0);
-		let wide_scale = scale.max(value.scale()).min(unscaled::MAX_DIGITS - needed);
+		let wide_scale = scale.max(value.scale()).min(Precision::MAX.value() - needed);
 		let round = |decimal: &Decimal| {
 			decimal.round_to_scale(wide_scale)
 				.expect("rounding never adds a whole digit past the widest value")
 		};
 		let rounded: Vec<Decimal> = existing.iter().map(round).collect();
 		let fitted = round(value);
-		let wide_precision = ((precision - scale).max(needed) + wide_scale).min(unscaled::MAX_DIGITS);
+		let wide_precision = ((precision - scale).max(needed) + wide_scale).min(Precision::MAX.value());
 		let mut widened = DecimalBuilder::with_capacity(
 			Precision::new(wide_precision),
 			Scale::new(wide_scale),

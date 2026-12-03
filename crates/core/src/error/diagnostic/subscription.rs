@@ -70,7 +70,7 @@ pub fn subscription_lagged(id: u64, capacity: usize, overrun: u16) -> Diagnostic
 	}
 }
 
-pub fn hydration_max_rows_zero() -> Diagnostic {
+pub fn hydration_rows_max_zero() -> Diagnostic {
 	Diagnostic {
 		code: "SUBS_007".to_string(),
 		rql: None,

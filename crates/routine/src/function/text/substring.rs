@@ -56,7 +56,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextSubstring {
 			(
 				ViewData::Utf8 {
 					container: text_container,
-					max_bytes,
+					bytes_max,
 				},
 				ViewData::Int4(start_container),
 				ViewData::Int4(length_container),
@@ -100,13 +100,13 @@ impl<'a> Routine<FunctionContext<'a>> for TextSubstring {
 					result_data.push(substring);
 				}
 
-				Ok(utf8_column(ctx.fragment.text(), *max_bytes, LargeStringArray::from(result_data)))
+				Ok(utf8_column(ctx.fragment.text(), *bytes_max, LargeStringArray::from(result_data)))
 			}
 
 			(
 				ViewData::Utf8 {
 					container: text_container,
-					max_bytes,
+					bytes_max,
 				},
 				_,
 				_,
@@ -144,7 +144,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextSubstring {
 					result_data.push(substring);
 				}
 
-				Ok(utf8_column(ctx.fragment.text(), *max_bytes, LargeStringArray::from(result_data)))
+				Ok(utf8_column(ctx.fragment.text(), *bytes_max, LargeStringArray::from(result_data)))
 			}
 			(_, _, _) => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),

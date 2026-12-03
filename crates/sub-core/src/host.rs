@@ -11,7 +11,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
 use reifydb_value::{
 	params::Params,
-	value::{duration::Duration, identity::IdentityId},
+	value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows},
 };
 
 #[derive(Clone)]
@@ -19,7 +19,7 @@ pub struct SubscribeContext {
 	engine: StandardEngine,
 	clock: Clock,
 	rng: Rng,
-	max_hydration_rows: u64,
+	hydration_rows_max: HydrationRows,
 	min_throttle: Duration,
 	min_linger: Duration,
 }
@@ -29,7 +29,7 @@ impl SubscribeContext {
 		engine: StandardEngine,
 		clock: Clock,
 		rng: Rng,
-		max_hydration_rows: u64,
+		hydration_rows_max: HydrationRows,
 		min_throttle: Duration,
 		min_linger: Duration,
 	) -> Self {
@@ -37,7 +37,7 @@ impl SubscribeContext {
 			engine,
 			clock,
 			rng,
-			max_hydration_rows,
+			hydration_rows_max,
 			min_throttle,
 			min_linger,
 		}
@@ -64,8 +64,8 @@ impl SubscribeContext {
 	}
 
 	#[inline]
-	pub fn max_hydration_rows(&self) -> u64 {
-		self.max_hydration_rows
+	pub fn hydration_rows_max(&self) -> HydrationRows {
+		self.hydration_rows_max
 	}
 
 	pub fn clamp_throttle(&self, requested: Option<Duration>) -> Duration {

@@ -8,7 +8,10 @@ use reifydb::{
 	server,
 	sub_server_ws::acceptor::{Access, WsStreamAcceptor},
 };
-use reifydb_value::{params::Params, value::duration::Duration};
+use reifydb_value::{
+	params::Params,
+	value::{duration::Duration, server::connections::Connections},
+};
 use serde_json::{Value, from_str};
 use tokio::{
 	io::{AsyncRead, AsyncWrite, DuplexStream, duplex},
@@ -23,10 +26,10 @@ const QUERY: &str = r#"{"id":"2","type":"Query","payload":{"rql":"FROM demo::not
 const SUBSCRIBE: &str = r#"{"id":"3","type":"Subscribe","payload":{"subscriptions":[{"rql":"FROM demo::note"}]}}"#;
 const PROJECT_URL: &str = "ws://localhost/v1/project/p-1";
 
-fn database(max_connections: usize) -> Database {
+fn database(connections_max: usize) -> Database {
 	let db = server::memory()
 		.with_flow(|flow| flow)
-		.with_ws(move |ws| ws.bind_addr("127.0.0.1:0").max_connections(max_connections))
+		.with_ws(move |ws| ws.bind_addr("127.0.0.1:0").connections_max(Connections::new(connections_max)))
 		.build()
 		.expect("database with ws builds");
 	db.admin_as_root("CREATE AUTHENTICATION METHOD token WITH { ttl: forever }", Params::None)

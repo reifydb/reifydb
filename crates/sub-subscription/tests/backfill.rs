@@ -39,10 +39,11 @@ use reifydb_value::value::{
 	diff_type::DiffType,
 	duration::Duration,
 	identity::IdentityId,
+	subscription::hydration_rows::HydrationRows,
 	system_columns::{column_view, row_numbers, user_columns},
 };
 
-const MAX_ROWS: u64 = 100_000;
+const ROWS_MAX: HydrationRows = HydrationRows::new(100_000);
 
 const HISTORY: &[&str] = &[
 	"INSERT app::t [{id: 1, grp: 1, qty: 10}, {id: 2, grp: 2, qty: 60}, {id: 3, grp: 1, qty: 70}, {id: 4, grp: 2, qty: 20}, {id: 5, grp: 1, qty: 90}, {id: 6, grp: 3, qty: 40}]",
@@ -182,11 +183,11 @@ fn hydrate(
 	id: SubscriptionId,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
-	max_rows: u64,
+	rows_max: HydrationRows,
 ) -> Result<HydrateOutcome, HydrateError> {
 	let engine: StandardEngine = db.engine().clone();
 	let service = engine.services().ioc.resolve::<SubscriptionServiceRef>().expect("subscription service");
-	service.hydrate(id, identity, lease, max_rows)
+	service.hydrate(id, identity, lease, rows_max)
 }
 
 fn drain(db: &TestDb, id: SubscriptionId) -> Vec<StagedBatch> {
@@ -348,7 +349,7 @@ impl Watcher {
 	fn open(db: &TestDb, identity: IdentityId, rql: &str) -> Self {
 		let id = subscribe(db, identity, rql);
 		let (version, lease) = lease(db);
-		let outcome = hydrate(db, id, identity, lease, MAX_ROWS).expect("the backfill must succeed");
+		let outcome = hydrate(db, id, identity, lease, ROWS_MAX).expect("the backfill must succeed");
 		Self::hydrated(id, version, outcome)
 	}
 
@@ -1010,7 +1011,7 @@ fn a_write_after_register_and_at_or_below_v_arrives_once_from_the_snapshot() {
 	let written = current(&db);
 	let (version, lease) = lease(&db);
 	assert!(registered < written && written <= version, "the writes must commit in (register, V]");
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, MAX_ROWS).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
 	assert_eq!(
@@ -1045,7 +1046,7 @@ fn a_write_after_register_and_at_or_below_v_moves_a_take_window_once() {
 	write(&db, "INSERT app::t [{id: 11, grp: 2, qty: 110}]");
 	settle(&db);
 	let (version, lease) = lease(&db);
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, MAX_ROWS).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
 	assert_eq!(
@@ -1068,7 +1069,7 @@ fn a_write_after_the_lease_and_before_the_backfill_arrives_once_live() {
 	}
 	settle(&db);
 	assert!(current(&db) > version, "the writes must commit after V");
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, MAX_ROWS).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
 	assert_eq!(inserted_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
@@ -1094,7 +1095,7 @@ fn a_write_after_the_lease_and_before_the_backfill_moves_a_take_window_once() {
 	write(&db, "DELETE app::t FILTER { id == 9 }");
 	write(&db, "INSERT app::t [{id: 11, grp: 2, qty: 110}]");
 	settle(&db);
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, MAX_ROWS).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
 	assert_eq!(inserted_ids(&watcher.snapshot), vec![8, 9, 10], "the snapshot window must be the newest rows at V");
@@ -1265,23 +1266,24 @@ fn insert_ids(table: &str, ids: impl Iterator<Item = i32>) -> String {
 }
 
 #[test]
-fn a_backfill_of_exactly_max_rows_delivers_every_row() {
+fn a_backfill_of_exactly_rows_max_delivers_every_row() {
 	// A cap check that counts one chunk too many or uses >= refuses a snapshot that fits.
 	let db = ten_rows();
 	let id = subscribe(&db, IdentityId::root(), "from app::t");
 	let (version, lease) = lease(&db);
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, 10).expect("ten rows fit a cap of ten");
+	let outcome =
+		hydrate(&db, id, IdentityId::root(), lease, HydrationRows::new(10)).expect("ten rows fit a cap of ten");
 	let watcher = Watcher::hydrated(id, version, outcome);
 	assert_eq!(inserted_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "every row at V must be delivered");
 }
 
 #[test]
-fn a_backfill_one_row_over_max_rows_fails_with_row_cap_exceeded() {
+fn a_backfill_one_row_over_rows_max_fails_with_row_cap_exceeded() {
 	// Nine is not a multiple of the batch size, so a cap checked only per full chunk lets the tenth row through.
 	let db = ten_rows();
 	let id = subscribe(&db, IdentityId::root(), "from app::t");
 	let (_, lease) = lease(&db);
-	match hydrate(&db, id, IdentityId::root(), lease, 9) {
+	match hydrate(&db, id, IdentityId::root(), lease, HydrationRows::new(9)) {
 		Err(HydrateError::RowCapExceeded {
 			cap,
 			bound,
@@ -1309,7 +1311,7 @@ fn the_row_cap_counts_the_rows_at_v_only() {
 	let hook = install(&db, Point::Open, &[&insert_ids("app::t", 21..=23)]);
 	let id = subscribe(&db, IdentityId::root(), "from app::t");
 	let (version, lease) = lease(&db);
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, 10);
+	let outcome = hydrate(&db, id, IdentityId::root(), lease, HydrationRows::new(10));
 	uninstall(&db);
 	let outcome = outcome.expect("ten rows at V fit a cap of ten");
 	assert!(hook.landed() > version, "the hook must write after V");

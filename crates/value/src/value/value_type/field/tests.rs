@@ -8,7 +8,7 @@ use serde_json::{Value, from_str};
 
 use super::{FieldType, from_field, to_field};
 use crate::value::{
-	constraint::{bytes::MaxBytes, precision::Precision, scale::Scale},
+	constraint::{bytes::FieldBytes, precision::Precision, scale::Scale},
 	dictionary::DictionaryId,
 	value_type::ValueType,
 };
@@ -73,11 +73,11 @@ fn every_bare_field_type() -> Vec<FieldType> {
 	.collect();
 	field_types.extend([
 		FieldType {
-			max_bytes: Some(MaxBytes::new(64)),
+			bytes_max: Some(FieldBytes::new(64)),
 			..plain(ValueType::Utf8)
 		},
 		FieldType {
-			max_bytes: Some(MaxBytes::new(64)),
+			bytes_max: Some(FieldBytes::new(64)),
 			..plain(ValueType::Blob)
 		},
 		FieldType {
@@ -155,22 +155,22 @@ fn tags_and_metadata_match_the_type_map() {
 		(plain(ValueType::Utf8), DataType::LargeUtf8, None, None),
 		(
 			FieldType {
-				max_bytes: Some(MaxBytes::new(64)),
+				bytes_max: Some(FieldBytes::new(64)),
 				..plain(ValueType::Utf8)
 			},
 			DataType::LargeUtf8,
 			Some("reifydb.utf8"),
-			Some(r#"{"max_bytes":64}"#),
+			Some(r#"{"bytes_max":64}"#),
 		),
 		(plain(ValueType::Blob), DataType::LargeBinary, Some("reifydb.blob"), None),
 		(
 			FieldType {
-				max_bytes: Some(MaxBytes::new(64)),
+				bytes_max: Some(FieldBytes::new(64)),
 				..plain(ValueType::Blob)
 			},
 			DataType::LargeBinary,
 			Some("reifydb.blob"),
-			Some(r#"{"max_bytes":64}"#),
+			Some(r#"{"bytes_max":64}"#),
 		),
 		(plain(ValueType::Any), DataType::LargeBinary, Some("reifydb.any"), None),
 		(
@@ -274,7 +274,7 @@ fn a_detail_that_does_not_fit_its_type_panics() {
 	to_field(
 		"c",
 		&FieldType {
-			max_bytes: Some(MaxBytes::new(8)),
+			bytes_max: Some(FieldBytes::new(8)),
 			..plain(ValueType::Int4)
 		},
 	);
@@ -293,7 +293,7 @@ fn from_a_value_type_sets_only_the_value_type() {
 		FieldType::from(optional.clone()),
 		FieldType {
 			value_type: Some(optional),
-			max_bytes: None,
+			bytes_max: None,
 			dictionary_id: None,
 			declared_type: None,
 			sumtype: None,

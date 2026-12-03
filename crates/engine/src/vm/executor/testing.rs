@@ -63,11 +63,11 @@ impl Executor {
 	#[inline]
 	fn enforce_test_policy(&self, symbols: &SymbolTable, txn: &mut TestTransaction<'_>) -> Result<(), ValueError> {
 		let session_type = txn.session_type;
-		let session_default_deny = txn.session_default_deny;
+		let session_deny = txn.session_deny;
 		PolicyEvaluator::new(&self.0, symbols).enforce_session_policy(
 			&mut Transaction::Test(Box::new(txn.reborrow())),
 			session_type,
-			session_default_deny,
+			session_deny,
 		)
 	}
 

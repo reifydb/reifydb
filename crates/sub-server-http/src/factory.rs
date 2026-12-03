@@ -13,7 +13,10 @@ use reifydb_sub_server::{
 	interceptor::RequestInterceptorChain,
 	state::{AppState, StateConfig},
 };
-use reifydb_value::{error::ValueError, value::duration::Duration};
+use reifydb_value::{
+	error::ValueError,
+	value::{duration::Duration, server::connections::Connections},
+};
 use tokio::runtime::Handle;
 
 use crate::subsystem::HttpSubsystem;
@@ -21,7 +24,7 @@ use crate::subsystem::HttpSubsystem;
 pub struct HttpConfigurator {
 	bind_addr: Option<String>,
 	admin_bind_addr: Option<String>,
-	max_connections: usize,
+	connections_max: Connections,
 	query_timeout: Duration,
 	request_timeout: Duration,
 	claim_wait_max: Duration,
@@ -43,7 +46,7 @@ impl HttpConfigurator {
 		Self {
 			bind_addr: None,
 			admin_bind_addr: None,
-			max_connections: 10_000,
+			connections_max: Connections::new(10_000),
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			request_timeout: Duration::from_seconds(60).unwrap(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
@@ -65,8 +68,8 @@ impl HttpConfigurator {
 		self
 	}
 
-	pub fn max_connections(mut self, max: usize) -> Self {
-		self.max_connections = max;
+	pub fn connections_max(mut self, max: Connections) -> Self {
+		self.connections_max = max;
 		self
 	}
 
@@ -114,7 +117,7 @@ impl HttpConfigurator {
 		HttpConfig {
 			bind_addr: self.bind_addr,
 			admin_bind_addr: self.admin_bind_addr,
-			max_connections: self.max_connections,
+			connections_max: self.connections_max,
 			query_timeout: self.query_timeout,
 			request_timeout: self.request_timeout,
 			claim_wait_max: self.claim_wait_max,
@@ -133,7 +136,7 @@ pub struct HttpConfig {
 
 	pub admin_bind_addr: Option<String>,
 
-	pub max_connections: usize,
+	pub connections_max: Connections,
 
 	pub query_timeout: Duration,
 
@@ -185,7 +188,7 @@ impl SubsystemFactory for HttpSubsystemFactory {
 		let state = Self::build_app_state(
 			config.query_timeout,
 			config.request_timeout,
-			config.max_connections,
+			config.connections_max,
 			config.claim_wait_max,
 			config.claim_max_parked,
 			spawner,
@@ -243,7 +246,7 @@ impl HttpSubsystemFactory {
 	fn build_app_state(
 		query_timeout: Duration,
 		request_timeout: Duration,
-		max_connections: usize,
+		connections_max: Connections,
 		claim_wait_max: Duration,
 		claim_max_parked: usize,
 		spawner: ActorSpawner,
@@ -256,7 +259,7 @@ impl HttpSubsystemFactory {
 		let query_config = StateConfig::new()
 			.query_timeout(query_timeout)
 			.request_timeout(request_timeout)
-			.max_connections(max_connections)
+			.connections_max(connections_max)
 			.claim_wait_max(claim_wait_max)
 			.claim_max_parked(claim_max_parked);
 

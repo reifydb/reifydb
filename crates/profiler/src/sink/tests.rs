@@ -8,12 +8,12 @@ use reifydb_value::value::duration::Duration;
 use super::*;
 use crate::{
 	category::CATEGORY_COUNT,
-	record::MAX_EXTRAS,
+	record::extras::Extras,
 	scope::ScopeId,
 	summary::{CategorySummary, ProfilerSummary},
 };
 
-const _: [u8; MAX_EXTRAS] = [0; 4];
+const _: [u8; Extras::MAX.count()] = [0; 4];
 
 #[derive(Default)]
 struct CountingSink {

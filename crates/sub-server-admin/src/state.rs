@@ -10,14 +10,14 @@ use reifydb_runtime::{
 	},
 	context::clock::Clock,
 };
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, server::connections::Connections};
 
 use crate::actor::AdminServerActor;
 
 #[derive(Clone)]
 pub struct AdminState {
 	engine: StandardEngine,
-	max_connections: usize,
+	connections_max: Connections,
 	request_timeout: Duration,
 	auth_required: bool,
 	auth_token: Option<String>,
@@ -28,7 +28,7 @@ pub struct AdminState {
 impl AdminState {
 	pub fn new(
 		engine: StandardEngine,
-		max_connections: usize,
+		connections_max: Connections,
 		request_timeout: Duration,
 		auth_required: bool,
 		auth_token: Option<String>,
@@ -37,7 +37,7 @@ impl AdminState {
 	) -> Self {
 		Self {
 			engine,
-			max_connections,
+			connections_max,
 			request_timeout,
 			auth_required,
 			auth_token,
@@ -69,8 +69,8 @@ impl AdminState {
 	}
 
 	#[inline]
-	pub fn max_connections(&self) -> usize {
-		self.max_connections
+	pub fn connections_max(&self) -> Connections {
+		self.connections_max
 	}
 
 	#[inline]

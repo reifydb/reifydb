@@ -376,7 +376,7 @@ impl WsClient {
 			payload: RequestPayload::QueueClaim(WsQueueClaimRequest {
 				queue: request.queue,
 				worker: request.worker,
-				max_n: request.max_n,
+				count_max: request.count_max,
 				lease_ttl: request.lease_ttl,
 				wait_for: request.wait_for,
 				format: self.wire_format(),

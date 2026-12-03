@@ -6,7 +6,10 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_value::{error::ValueError, value::duration::Duration};
+use reifydb_value::{
+	error::ValueError,
+	value::{duration::Duration, subscription::hydration_rows::HydrationRows},
+};
 use tracing::warn;
 
 #[cfg(not(reifydb_single_threaded))]
@@ -22,23 +25,27 @@ use crate::{
 };
 
 #[inline]
-pub(crate) fn compute_effective_max_rows(
+pub(crate) fn compute_effective_rows_max(
 	local_hydrations: &[LocalHydration],
-	server_cap: u64,
-) -> HashMap<SubscriptionId, u64> {
-	let mut effective_max_rows: HashMap<SubscriptionId, u64> = HashMap::new();
+	server_cap: HydrationRows,
+) -> HashMap<SubscriptionId, HydrationRows> {
+	let mut effective_rows_max: HashMap<SubscriptionId, HydrationRows> = HashMap::new();
 	for (sub_id, _, hydration, _) in local_hydrations {
-		let max_rows = match hydration.max_rows {
+		let rows_max = match hydration.rows_max {
 			Some(n) if n > server_cap => {
-				warn!("clamping hydration.max_rows from {} to server cap {}", n, server_cap);
+				warn!(
+					"clamping hydration.max_rows from {} to server cap {}",
+					n.rows(),
+					server_cap.rows()
+				);
 				server_cap
 			}
 			Some(n) => n,
 			None => server_cap,
 		};
-		effective_max_rows.insert(*sub_id, max_rows);
+		effective_rows_max.insert(*sub_id, rows_max);
 	}
-	effective_max_rows
+	effective_rows_max
 }
 
 #[inline]
@@ -51,13 +58,13 @@ pub(crate) fn register_local_subscriptions<S: WireSink>(
 	format: S::Format,
 	local_hydrations: &[LocalHydration],
 	subscription_lingers: &HashMap<SubscriptionId, Duration>,
-	effective_max_rows: &HashMap<SubscriptionId, u64>,
-	server_cap: u64,
+	effective_rows_max: &HashMap<SubscriptionId, HydrationRows>,
+	server_cap: HydrationRows,
 ) {
 	for (subscription_id, _, hydration, throttle) in local_hydrations {
 		let warming_cap = hydration
 			.enabled
-			.then(|| *effective_max_rows.get(subscription_id).unwrap_or(&server_cap) as usize);
+			.then(|| effective_rows_max.get(subscription_id).unwrap_or(&server_cap).rows() as usize);
 		registry.subscribe(
 			*subscription_id,
 			connection_id,

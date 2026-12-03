@@ -14,7 +14,7 @@ use crate::{
 };
 
 pub fn router(state: AdminState) -> Router {
-	let max_connections = state.max_connections();
+	let connections_max = state.connections_max();
 
 	Router::new()
 		.route("/v1/auth/login", post(handle_login))
@@ -25,6 +25,6 @@ pub fn router(state: AdminState) -> Router {
 		.route("/assets/{*path}", get(serve_static))
 		.fallback(serve_index)
 		.layer(TraceLayer::new_for_http())
-		.layer(ConcurrencyLimitLayer::new(max_connections))
+		.layer(ConcurrencyLimitLayer::new(connections_max.connections()))
 		.with_state(state)
 }

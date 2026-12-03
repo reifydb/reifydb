@@ -318,7 +318,7 @@ pub fn common_key_type(left: &ValueType, right: &ValueType) -> Option<ValueType>
 		) => {
 			let scale = ls.value().max(rs.value());
 			let digits = (lp.value() - ls.value()).max(rp.value() - rs.value());
-			let precision = (digits + scale).min(unscaled::MAX_DIGITS);
+			let precision = (digits + scale).min(Precision::MAX.value());
 			Some(ValueType::decimal(Precision::new(precision), Scale::new(scale)))
 		}
 		(ValueType::Option(_), _) | (_, ValueType::Option(_)) => {

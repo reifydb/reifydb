@@ -8,7 +8,7 @@
 use reifydb_catalog::{bootstrap::read_configs, error::CatalogError};
 use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_runtime::{context::transaction::TransactionContext, pool::PoolConfig};
-use reifydb_store::coverage::plan::DEFAULT_GAP_GUARD;
+use reifydb_store::coverage::plan::gap_guard::GapGuard;
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
 use reifydb_store_operator::{range::OperatorRangeConfig, resident::ResidentLimits};
@@ -139,13 +139,13 @@ pub(crate) fn resolve_startup_configs(
 		|(total_bytes, shards)| MultiRangeConfig {
 			total_bytes: Some(total_bytes),
 			shards,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 		},
 	);
 
 	let operator_range = uint8_opt(ConfigKey::OperatorRangeTierBytes).map(|tier_bytes| OperatorRangeConfig {
 		tier_bytes: Some(ByteSize::from_bytes(tier_bytes)),
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 	});
 
 	Ok(StartupConfig {

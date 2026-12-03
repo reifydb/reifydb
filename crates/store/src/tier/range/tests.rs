@@ -27,11 +27,12 @@ use crate::{
 	coverage::{
 		cursor::{RangeCursor, ServedChunk},
 		interval::Interval,
-		plan::{DEFAULT_GAP_GUARD, Segment},
+		plan::{Segment, gap_guard::GapGuard},
 	},
 	tier::range::{
-		DEFAULT_COVERAGE_INTERVALS, Materialize, RangeBucketMetrics, RangeConfig, RangeDomain, RangeMetrics,
-		RangeScan, RangeTier, entry_overhead, partition_overhead,
+		Materialize, RangeBucketMetrics, RangeConfig, RangeDomain, RangeMetrics, RangeScan, RangeTier,
+		coverage_intervals::CoverageIntervals,
+		entry_overhead, partition_overhead,
 		tests::{AdmittingDomain as A, TestDomain as D},
 	},
 };
@@ -63,9 +64,9 @@ fn tier(limit: u64) -> RangeTier<D> {
 	RangeTier::<D>::new(RangeConfig {
 		shard_bytes: Some(ByteSize::from_bytes(limit)),
 		shards: 1,
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 		coverage_bytes: None,
-		coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+		coverage_intervals: CoverageIntervals::DEFAULT,
 	})
 	.expect("a tier with a byte budget must be constructed")
 }
@@ -410,9 +411,9 @@ fn every_shard_is_reachable_and_carries_the_configured_per_shard_budget() {
 	let tier = RangeTier::<D>::new(RangeConfig {
 		shard_bytes: Some(ByteSize::from_mib(64)),
 		shards: 4,
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 		coverage_bytes: None,
-		coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+		coverage_intervals: CoverageIntervals::DEFAULT,
 	})
 	.expect("a sharded tier must be constructed");
 
@@ -445,9 +446,9 @@ fn keyspace_counters_are_summed_across_every_shard() {
 	let tier = RangeTier::<D>::new(RangeConfig {
 		shard_bytes: Some(ByteSize::from_mib(64)),
 		shards: 4,
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 		coverage_bytes: None,
-		coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+		coverage_intervals: CoverageIntervals::DEFAULT,
 	})
 	.expect("a sharded tier must be constructed");
 
@@ -559,9 +560,9 @@ fn a_materialize_that_races_a_retraction_refuses_rather_than_reinstating_the_cla
 		RangeConfig {
 			shard_bytes: Some(ByteSize::from_mib(1)),
 			shards: 1,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 			coverage_bytes: None,
-			coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+			coverage_intervals: CoverageIntervals::DEFAULT,
 		},
 		hook,
 	)
@@ -610,9 +611,9 @@ fn a_refused_materialize_must_not_delete_a_row_written_while_it_was_placing() {
 		RangeConfig {
 			shard_bytes: Some(ByteSize::from_mib(1)),
 			shards: 1,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 			coverage_bytes: None,
-			coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+			coverage_intervals: CoverageIntervals::DEFAULT,
 		},
 		hook,
 	)
@@ -661,9 +662,9 @@ fn a_concurrent_materialize_never_refuses_another_materialize() {
 		RangeConfig {
 			shard_bytes: Some(ByteSize::from_mib(1)),
 			shards: 1,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 			coverage_bytes: None,
-			coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+			coverage_intervals: CoverageIntervals::DEFAULT,
 		},
 		hook,
 	)
@@ -737,9 +738,9 @@ fn a_materialize_places_its_rows_before_it_publishes_the_claim() {
 		RangeConfig {
 			shard_bytes: Some(ByteSize::from_mib(1)),
 			shards: 1,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 			coverage_bytes: None,
-			coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+			coverage_intervals: CoverageIntervals::DEFAULT,
 		},
 		hook,
 	)
@@ -795,9 +796,9 @@ fn sweep_tier<X: Sweep>(budget: u64) -> RangeTier<X> {
 	RangeTier::<X>::new(RangeConfig {
 		shard_bytes: Some(ByteSize::from_bytes(budget)),
 		shards: 1,
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 		coverage_bytes: None,
-		coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+		coverage_intervals: CoverageIntervals::DEFAULT,
 	})
 	.expect("a tier with a byte budget must be constructed")
 }

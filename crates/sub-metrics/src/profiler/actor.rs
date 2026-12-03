@@ -9,7 +9,7 @@ use reifydb_profiler::{
 	callsite,
 	category::{ProfilerCategory, ProfilerCategory::*},
 	intern::DimInterner,
-	record::{MAX_EXTRAS, MinimalSpanRecord, SpanIdent},
+	record::{MinimalSpanRecord, SpanIdent, extras::Extras},
 	summary::ProfilerSummary,
 };
 use reifydb_runtime::{
@@ -29,7 +29,7 @@ use super::{accumulator::ProfilerAccumulator, instruments::ProfilerInstruments, 
 use crate::framework::{current::CurrentCache, spec::MetricsDomain};
 
 #[allow(dead_code)]
-const _ASSERT_EXTRAS: usize = MAX_EXTRAS;
+const _ASSERT_EXTRAS: usize = Extras::MAX.count();
 
 #[derive(Clone)]
 pub enum ProfilerMessage {

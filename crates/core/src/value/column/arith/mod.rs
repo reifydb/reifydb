@@ -109,7 +109,6 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		constraint::{precision::Precision, scale::Scale},
-		decimal::unscaled::MAX_DIGITS,
 		value_type::ValueType,
 	},
 };
@@ -143,8 +142,8 @@ pub fn arith_target(op: ArithOp, left: ValueType, right: ValueType) -> ValueType
 		ArithOp::Add | ArithOp::Sub => (left_digits.max(right_digits) + 1, left_scale.max(right_scale)),
 		ArithOp::Mul => {
 			let (digits, scale) = (left_digits + right_digits, left_scale + right_scale);
-			if digits.saturating_add(scale) > MAX_DIGITS {
-				(digits, scale.min(6).max(MAX_DIGITS.saturating_sub(digits)))
+			if digits.saturating_add(scale) > Precision::MAX.value() {
+				(digits, scale.min(6).max(Precision::MAX.value().saturating_sub(digits)))
 			} else {
 				(digits, scale)
 			}
@@ -152,8 +151,8 @@ pub fn arith_target(op: ArithOp, left: ValueType, right: ValueType) -> ValueType
 		ArithOp::Div => (left_digits + right_scale, left_scale.max(right_scale).max(6)),
 		ArithOp::Rem => (left_digits.min(right_digits), left_scale.max(right_scale)),
 	};
-	let scale = scale.min(MAX_DIGITS);
-	let precision = Precision::new(digits.saturating_add(scale).clamp(1, MAX_DIGITS));
+	let scale = scale.min(Scale::MAX.value());
+	let precision = Precision::new(digits.saturating_add(scale).clamp(1, Precision::MAX.value()));
 	ValueType::decimal(precision, Scale::new(scale))
 }
 

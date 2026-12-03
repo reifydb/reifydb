@@ -7,7 +7,7 @@ use reifydb_codec::{frame::decode::decode_frames, value::encode_value};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
-	value::{Value, frame::frame::Frame},
+	value::{Value, frame::frame::Frame, subscription::hydration_rows::HydrationRows},
 };
 use serde_json::from_str as serde_json_from_str;
 use tonic::{Code, Status};
@@ -51,7 +51,7 @@ pub(crate) fn subscription_options_to_proto(config: &SubscriptionConfig) -> Resu
 	Ok(ProtoSubscribeOptions {
 		hydration: Some(ProtoHydrationOptions {
 			enabled: Some(config.hydration.enabled),
-			max_rows: config.hydration.max_rows,
+			max_rows: config.hydration.rows_max.map(HydrationRows::rows),
 		}),
 		throttle: config
 			.throttle

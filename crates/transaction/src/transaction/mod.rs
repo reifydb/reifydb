@@ -26,7 +26,10 @@ use crate::{
 	change::savepoint::CatalogChangesSavepoint,
 	multi::transaction::write::WriteSavepoint,
 	single::{SingleTransaction, read::SingleReadTransaction, write::SingleWriteTransaction},
-	transaction::{admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction},
+	transaction::{
+		admin::AdminTransaction, command::CommandTransaction, deny_default::DenyDefault,
+		query::QueryTransaction,
+	},
 };
 
 pub(crate) mod data;
@@ -40,6 +43,7 @@ pub trait RqlExecutor: Send + Sync {
 pub mod admin;
 pub mod catalog;
 pub mod command;
+pub mod deny_default;
 pub mod dictionary;
 pub mod query;
 pub mod read;
@@ -63,7 +67,7 @@ pub struct TestTransaction<'a> {
 	pub handler_seq: &'a mut u64,
 	pub savepoint: Option<Savepoint>,
 	pub session_type: SessionOp,
-	pub session_default_deny: bool,
+	pub session_deny: DenyDefault,
 }
 
 impl<'a> TestTransaction<'a> {
@@ -74,7 +78,7 @@ impl<'a> TestTransaction<'a> {
 		event_seq: &'a mut u64,
 		handler_seq: &'a mut u64,
 		session_type: SessionOp,
-		session_default_deny: bool,
+		session_deny: DenyDefault,
 	) -> Self {
 		let baseline = inner.accumulator.len();
 		let savepoint = Savepoint {
@@ -94,7 +98,7 @@ impl<'a> TestTransaction<'a> {
 			handler_seq,
 			savepoint: Some(savepoint),
 			session_type,
-			session_default_deny,
+			session_deny,
 		}
 	}
 
@@ -120,7 +124,7 @@ impl<'a> TestTransaction<'a> {
 			handler_seq: &mut *self.handler_seq,
 			savepoint: None,
 			session_type: self.session_type,
-			session_default_deny: self.session_default_deny,
+			session_deny: self.session_deny,
 		}
 	}
 
@@ -285,7 +289,7 @@ impl<'a> Transaction<'a> {
 				handler_seq: t.handler_seq,
 				savepoint: None,
 				session_type: t.session_type,
-				session_default_deny: t.session_default_deny,
+				session_deny: t.session_deny,
 			})),
 		}
 	}

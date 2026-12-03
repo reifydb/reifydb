@@ -52,7 +52,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextTrim {
 		match &data.data {
 			ViewData::Utf8 {
 				container,
-				max_bytes,
+				bytes_max,
 			} => {
 				let mut result_data = Vec::with_capacity(row_count);
 
@@ -62,7 +62,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextTrim {
 					result_data.push(trimmed_str.to_string());
 				}
 
-				Ok(utf8_column(ctx.fragment.text(), *max_bytes, LargeStringArray::from(result_data)))
+				Ok(utf8_column(ctx.fragment.text(), *bytes_max, LargeStringArray::from(result_data)))
 			}
 			_ => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),

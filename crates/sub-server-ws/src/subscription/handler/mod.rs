@@ -192,9 +192,9 @@ fn subscribe_error_response(request_id: &str, err: SubscribeError<ExecuteError>)
 		SubscribeError::HydrationFailed {
 			error,
 			rql,
-			max_rows,
+			rows_max,
 			..
-		} => hydrate_error_to_response(request_id, error, &rql, max_rows),
+		} => hydrate_error_to_response(request_id, error, &rql, rows_max.rows()),
 		SubscribeError::HydrationServiceUnavailable(msg) => {
 			Response::internal_error(request_id, "SUBSCRIPTION_SERVICE_UNAVAILABLE", msg)
 		}

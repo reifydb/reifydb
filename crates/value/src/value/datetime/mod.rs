@@ -15,7 +15,12 @@ use serde::{
 use crate::{
 	error::{TemporalKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::{date::Date, duration::Duration, temporal::parse::datetime::parse_datetime, time::Time},
+	value::{
+		date::{Date, month_days::MonthDays},
+		duration::Duration,
+		temporal::parse::datetime::parse_datetime,
+		time::Time,
+	},
 };
 
 const NANOS_PER_SECOND: i64 = 1_000_000_000;
@@ -173,9 +178,9 @@ impl DateTime {
 		year += (total_months - 1).div_euclid(12);
 		month = (total_months - 1).rem_euclid(12) + 1;
 
-		let max_day = Date::days_in_month(year, month as u32);
-		if day > max_day {
-			day = max_day;
+		let day_max = MonthDays::new(Date::days_in_month(year, month as u32));
+		if day > day_max.days() {
+			day = day_max.days();
 		}
 
 		let base_date = Date::new(year, month as u32, day).ok_or_else(|| {

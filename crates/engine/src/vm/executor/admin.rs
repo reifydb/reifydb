@@ -12,7 +12,7 @@ use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::compiler::{CompilationResult, Compiled, IncrementalCompilation, constrain_policy};
 use reifydb_runtime::context::clock::Instant;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -62,7 +62,7 @@ impl Executor {
 		PolicyEvaluator::new(&self.0, symbols).enforce_session_policy(
 			&mut Transaction::Admin(txn),
 			SessionOp::Admin,
-			true,
+			DenyDefault::new(true),
 		)
 	}
 

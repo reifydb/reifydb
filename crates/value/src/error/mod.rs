@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::value::{constraint::arg_count::ArgCount, dictionary::capacity::DictionaryCapacity};
+
 mod diagnostic;
 pub mod r#macro;
 pub mod render;
@@ -91,11 +93,11 @@ pub enum ColumnReadReason {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConstraintKind {
-	Utf8MaxBytes {
+	Utf8BytesMax {
 		actual: usize,
 		max: usize,
 	},
-	BlobMaxBytes {
+	BlobBytesMax {
 		actual: usize,
 		max: usize,
 	},
@@ -254,7 +256,7 @@ pub enum FunctionErrorKind {
 		actual: usize,
 	},
 	TooManyArguments {
-		max_args: usize,
+		args_max: ArgCount,
 		actual: usize,
 	},
 }
@@ -430,11 +432,11 @@ pub enum TypeError {
 		target: &'static str,
 	},
 
-	#[error("dictionary entry ID {value} exceeds maximum {max_value} for type {id_type}")]
+	#[error("dictionary entry ID {value} exceeds maximum {} for type {id_type}", .value_max.ids())]
 	DictionaryCapacityExceeded {
 		id_type: ValueType,
 		value: u128,
-		max_value: u128,
+		value_max: DictionaryCapacity,
 	},
 
 	#[error("{message}")]

@@ -153,7 +153,7 @@ pub(crate) fn compare_target(left: &ValueType, right: &ValueType) -> Option<Valu
 		let ((left_digits, left_scale), (right_digits, right_scale)) =
 			(family_digits(left)?, family_digits(right)?);
 		let scale = left_scale.max(right_scale);
-		let precision = (left_digits.max(right_digits) + scale).min(unscaled::MAX_DIGITS);
+		let precision = (left_digits.max(right_digits) + scale).min(Precision::MAX.value());
 		return Some(ValueType::decimal(Precision::new(precision), Scale::new(scale)));
 	}
 	if left == right {

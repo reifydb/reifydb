@@ -17,7 +17,7 @@ use crate::{
 };
 
 pub fn router(state: HttpServerState) -> Router {
-	let max_connections = state.max_connections();
+	let connections_max = state.connections_max();
 	let claim_max_parked = state.claim_max_parked();
 	let admin_enabled = state.admin_enabled();
 
@@ -34,7 +34,7 @@ pub fn router(state: HttpServerState) -> Router {
 
 	app = app.route("/api/{*path}", any(handle_binding));
 
-	let app = app.layer(ConcurrencyLimitLayer::new(max_connections));
+	let app = app.layer(ConcurrencyLimitLayer::new(connections_max.connections()));
 
 	let claim = Router::new()
 		.route("/v1/queue/claim", post(handle_queue_claim))

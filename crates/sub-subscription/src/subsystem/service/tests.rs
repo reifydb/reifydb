@@ -20,7 +20,10 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::{params::Params, value::duration::Duration};
+use reifydb_value::{
+	params::Params,
+	value::{duration::Duration, subscription::hydration_rows::HydrationRows},
+};
 
 use super::*;
 use crate::{
@@ -150,7 +153,9 @@ fn hydrate_panics_naming_the_worker_when_the_reply_is_dropped() {
 	let version = t.inner().current_version().expect("current version");
 	let lease = t.inner().acquire_version_lease(version).expect("lease the current version");
 
-	let message = panic_message(|| fixture.service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, 16));
+	let message = panic_message(|| {
+		fixture.service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, HydrationRows::new(16))
+	});
 
 	assert_names_op_worker_and_subscription(&message, "hydrate");
 }
@@ -243,7 +248,7 @@ fn hydrate_during_shutdown_fails_as_shutting_down() {
 	let version = t.inner().current_version().expect("current version");
 	let lease = t.inner().acquire_version_lease(version).expect("lease the current version");
 
-	match service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, 16) {
+	match service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, HydrationRows::new(16)) {
 		Err(HydrateError::Engine(error)) if TransactionError::is_shutting_down(&error) => {}
 		other => panic!("hydrate during shutdown must fail as shutting down, got {:?}", other),
 	}

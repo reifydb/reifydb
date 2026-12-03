@@ -32,6 +32,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		duration::Duration,
+		subscription::hydration_rows::HydrationRows,
 		system_columns::{SystemColumn, row_numbers},
 		uuid::Uuid7,
 	},
@@ -62,7 +63,8 @@ pub struct ParamValue {
 #[napi(object)]
 pub struct HydrationInput {
 	pub enabled: Option<bool>,
-	pub max_rows: Option<i64>,
+	#[napi(js_name = "maxRows")]
+	pub rows_max: Option<i64>,
 }
 
 #[napi(object)]
@@ -166,12 +168,12 @@ fn parse_options(options: Option<SubscribeOptionsInput>) -> Result<SubscribeOpti
 		None => HydrationConfig::default(),
 		Some(hydration) => HydrationConfig {
 			enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
-			max_rows: hydration
-				.max_rows
-				.map(|max_rows| {
-					u64::try_from(max_rows).map_err(|_| {
+			rows_max: hydration
+				.rows_max
+				.map(|rows_max| {
+					u64::try_from(rows_max).map(HydrationRows::new).map_err(|_| {
 						NapiError::from_reason(format!(
-							"option max_rows: must not be negative, got {max_rows}"
+							"option max_rows: must not be negative, got {rows_max}"
 						))
 					})
 				})

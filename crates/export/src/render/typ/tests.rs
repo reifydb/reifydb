@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::constraint::{bytes::MaxBytes, precision::Precision, scale::Scale};
+use reifydb_value::value::constraint::{bytes::FieldBytes, precision::Precision, scale::Scale};
 
 use super::*;
 
@@ -28,7 +28,7 @@ fn option_wraps_inner() {
 #[test]
 fn constrained_utf8_and_decimal() {
 	let r = NameResolver::empty();
-	let utf8 = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(255)));
+	let utf8 = TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255)));
 	assert_eq!(render_column_type(&utf8, &r, "s").unwrap().type_text, "utf8(255)");
 
 	let dec = TypeConstraint::unconstrained(ValueType::decimal(Precision::new(10), Scale::new(2)));
@@ -40,7 +40,7 @@ fn constrained_option_keeps_the_limit_inside_the_option() {
 	let r = NameResolver::empty();
 	let utf8 = TypeConstraint::with_constraint(
 		ValueType::Option(Box::new(ValueType::Utf8)),
-		Constraint::MaxBytes(MaxBytes::new(255)),
+		Constraint::BytesMax(FieldBytes::new(255)),
 	);
 	assert_eq!(render_column_type(&utf8, &r, "s").unwrap().type_text, "option(utf8(255))");
 

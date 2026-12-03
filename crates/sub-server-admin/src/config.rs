@@ -4,12 +4,12 @@
 use std::fmt;
 
 use reifydb_runtime::{actor::system::ActorSpawner, context::clock::Clock};
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, server::connections::Connections};
 use tokio::runtime::Handle;
 
 pub struct AdminConfigurator {
 	bind_addr: String,
-	max_connections: usize,
+	connections_max: Connections,
 	request_timeout: Duration,
 	auth_required: bool,
 	auth_token: Option<String>,
@@ -28,7 +28,7 @@ impl AdminConfigurator {
 	pub fn new() -> Self {
 		Self {
 			bind_addr: "127.0.0.1:9090".to_string(),
-			max_connections: 1_000,
+			connections_max: Connections::new(1_000),
 			request_timeout: Duration::from_seconds(30).unwrap(),
 			auth_required: false,
 			auth_token: None,
@@ -43,8 +43,8 @@ impl AdminConfigurator {
 		self
 	}
 
-	pub fn max_connections(mut self, max: usize) -> Self {
-		self.max_connections = max;
+	pub fn connections_max(mut self, max: Connections) -> Self {
+		self.connections_max = max;
 		self
 	}
 
@@ -69,7 +69,7 @@ impl AdminConfigurator {
 	pub(crate) fn configure(self) -> AdminConfig {
 		AdminConfig {
 			bind_addr: self.bind_addr,
-			max_connections: self.max_connections,
+			connections_max: self.connections_max,
 			request_timeout: self.request_timeout,
 			auth_required: self.auth_required,
 			auth_token: self.auth_token,
@@ -84,7 +84,7 @@ impl AdminConfigurator {
 pub struct AdminConfig {
 	pub bind_addr: String,
 
-	pub max_connections: usize,
+	pub connections_max: Connections,
 
 	pub request_timeout: Duration,
 
@@ -103,7 +103,7 @@ impl fmt::Debug for AdminConfig {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("AdminConfig")
 			.field("bind_addr", &self.bind_addr)
-			.field("max_connections", &self.max_connections)
+			.field("connections_max", &self.connections_max)
 			.field("request_timeout", &self.request_timeout)
 			.field("auth_required", &self.auth_required)
 			.field("auth_token", &self.auth_token.as_ref().map(|_| "****"))

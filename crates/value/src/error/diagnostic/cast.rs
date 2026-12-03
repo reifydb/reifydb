@@ -26,7 +26,7 @@ pub(crate) fn unsupported_cast(from: ValueType, to: ValueType, fragment: Fragmen
 
 pub(crate) fn constraint_violation(kind: ConstraintKind, message: String, fragment: Fragment) -> Diagnostic {
 	let (code, help) = match &kind {
-		ConstraintKind::Utf8MaxBytes {
+		ConstraintKind::Utf8BytesMax {
 			max,
 			..
 		} => (
@@ -36,7 +36,7 @@ pub(crate) fn constraint_violation(kind: ConstraintKind, message: String, fragme
 				max
 			),
 		),
-		ConstraintKind::BlobMaxBytes {
+		ConstraintKind::BlobBytesMax {
 			max,
 			..
 		} => (

@@ -3,18 +3,16 @@
 
 use reifydb_value::{
 	fragment::Fragment,
-	value::{duration::Duration, temporal::parse::duration::parse_duration},
+	value::{duration::Duration, queue::claim_count::ClaimCount, temporal::parse::duration::parse_duration},
 };
 use serde::{Deserialize, Serialize};
-
-pub const DEFAULT_MAX_N: u32 = 1;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WireClaimRequest {
 	pub queue: String,
 	pub worker: String,
-	#[serde(default)]
-	pub max_n: Option<u32>,
+	#[serde(default, rename = "max_n")]
+	pub count_max: Option<ClaimCount>,
 	#[serde(default)]
 	pub lease_ttl: Option<String>,
 	#[serde(default)]
@@ -25,7 +23,7 @@ pub struct WireClaimRequest {
 pub struct ClaimRequest {
 	pub queue: String,
 	pub worker: String,
-	pub max_n: u32,
+	pub count_max: ClaimCount,
 	pub lease_ttl: Option<Duration>,
 	pub wait_for: Duration,
 }
@@ -35,7 +33,7 @@ impl WireClaimRequest {
 		Ok(ClaimRequest {
 			queue: self.queue,
 			worker: self.worker,
-			max_n: self.max_n.unwrap_or(DEFAULT_MAX_N),
+			count_max: self.count_max.unwrap_or(ClaimCount::DEFAULT),
 			lease_ttl: parse_optional_duration("lease_ttl", self.lease_ttl.as_deref())?,
 			wait_for: parse_optional_duration("wait_for", self.wait_for.as_deref())?
 				.unwrap_or(Duration::zero()),
@@ -73,7 +71,7 @@ pub mod native {
 	};
 	use tracing::instrument;
 
-	use super::ClaimRequest;
+	use super::{ClaimCount, ClaimRequest};
 	use crate::{
 		dispatch::dispatch,
 		execute::ExecuteError,
@@ -91,7 +89,7 @@ pub mod native {
 		metadata: RequestMetadata,
 	) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
 		let lease_ttl = request.lease_ttl.unwrap_or_else(|| state.claim_lease_ttl());
-		let params = claim_params(&request.queue, &request.worker, request.max_n, lease_ttl);
+		let params = claim_params(&request.queue, &request.worker, request.count_max, lease_ttl);
 
 		let attempt = || RequestContext {
 			identity,
@@ -170,11 +168,11 @@ pub mod native {
 		}
 	}
 
-	fn claim_params(queue: &str, worker: &str, max_n: u32, lease_ttl: Duration) -> Params {
+	fn claim_params(queue: &str, worker: &str, count_max: ClaimCount, lease_ttl: Duration) -> Params {
 		Params::Named(Arc::new(HashMap::from_iter([
 			("worker".to_string(), Value::Utf8(worker.to_string())),
 			("queue".to_string(), Value::Utf8(queue.to_string())),
-			("max_n".to_string(), Value::Uint4(max_n)),
+			("max_n".to_string(), Value::Uint4(count_max.count())),
 			("lease_ttl".to_string(), Value::Duration(lease_ttl)),
 		])))
 	}

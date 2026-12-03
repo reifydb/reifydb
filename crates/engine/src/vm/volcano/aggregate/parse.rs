@@ -13,13 +13,14 @@ use reifydb_core::{
 };
 use reifydb_flow::aggregate::{DigestSlots, PERCENTILE_FUNCTION, PercentileCallError, rewrite_aggregate_calls};
 use reifydb_routine_abi::{
-	LiteralArgument, LiteralKind, context::FunctionContext, error::RoutineError, registry::Routines,
+	LiteralArgument, LiteralKind, context::FunctionContext, error::RoutineError,
+	literal_arguments::LiteralArguments, registry::Routines,
 };
 use reifydb_value::{
 	error,
 	error::{FunctionErrorKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::digest::DigestError,
+	value::{constraint::arg_count::ArgCount, digest::DigestError},
 };
 
 use crate::vm::volcano::{
@@ -108,7 +109,7 @@ fn percentile_call_error(failure: PercentileCallError) -> ValueError {
 		PercentileCallError::ArgumentCount {
 			function,
 			actual,
-		} if actual > 3 => too_many_arguments(function, 3, actual),
+		} if actual > 3 => too_many_arguments(function, ArgCount::new(3), actual),
 		PercentileCallError::ArgumentCount {
 			function,
 			actual,
@@ -163,7 +164,7 @@ fn aggregate_slot(
 		function: call.func.0.clone(),
 	})?;
 
-	let literals = literal_arguments(call, function.max_literal_arguments())?;
+	let literals = literal_arguments(call, function.literal_arguments_max())?;
 
 	let mut fn_ctx = FunctionContext {
 		fragment: name.clone(),
@@ -209,12 +210,12 @@ fn aggregate_slot(
 
 pub(crate) fn literal_arguments(
 	call: &CallExpression,
-	max_literals: usize,
+	literals_max: LiteralArguments,
 ) -> Result<Vec<LiteralArgument>, ValueError> {
 	let func_name = call.func.0.text();
-	let max_args = max_literals + 1;
-	if call.args.len() > max_args {
-		return Err(too_many_arguments(call.func.0.clone(), max_args, call.args.len()));
+	let args_max = ArgCount::new(literals_max.count() + 1);
+	if call.args.len() > args_max.count() {
+		return Err(too_many_arguments(call.func.0.clone(), args_max, call.args.len()));
 	}
 
 	call.args
@@ -232,21 +233,21 @@ pub(crate) fn literal_arguments(
 		.collect()
 }
 
-fn too_many_arguments(function: Fragment, max_args: usize, actual: usize) -> ValueError {
-	let noun = if max_args == 1 {
+fn too_many_arguments(function: Fragment, args_max: ArgCount, actual: usize) -> ValueError {
+	let noun = if args_max.count() == 1 {
 		"argument"
 	} else {
 		"arguments"
 	};
 	TypeError::Function {
 		kind: FunctionErrorKind::TooManyArguments {
-			max_args,
+			args_max,
 			actual,
 		},
 		message: format!(
 			"aggregate function {} takes at most {} {}, got {}",
 			function.text(),
-			max_args,
+			args_max.count(),
 			noun,
 			actual
 		),

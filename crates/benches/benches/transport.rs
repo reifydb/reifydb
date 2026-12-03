@@ -8,7 +8,10 @@ use reifydb_client::{GrpcClient, HttpClient, QueueClaimRequest, WireFormat, WsCl
 use reifydb_testing_scenario::query::OperationKind;
 use reifydb_value::{
 	params::Params,
-	value::{duration::Duration as ValueDuration, frame::frame::Frame, identity::IdentityId},
+	value::{
+		duration::Duration as ValueDuration, frame::frame::Frame, identity::IdentityId,
+		queue::claim_count::ClaimCount,
+	},
 };
 use tokio::runtime::{Builder, Runtime};
 
@@ -223,7 +226,7 @@ impl Driver {
 		&self,
 		queue: &str,
 		worker: &str,
-		max_n: u32,
+		count_max: u32,
 		lease_ttl: ValueDuration,
 		wait_for: ValueDuration,
 	) -> Vec<Frame> {
@@ -232,7 +235,13 @@ impl Driver {
 				session,
 				..
 			} => {
-				let result = session.claim_wait(queue, worker, max_n, lease_ttl, wait_for);
+				let result = session.claim_wait(
+					queue,
+					worker,
+					ClaimCount::new(count_max),
+					lease_ttl,
+					wait_for,
+				);
 				if let Some(error) = result.error {
 					panic!("claim on `{}` failed: {}", queue, error);
 				}
@@ -245,7 +254,7 @@ impl Driver {
 				let request = QueueClaimRequest {
 					queue: queue.to_string(),
 					worker: worker.to_string(),
-					max_n: Some(max_n),
+					count_max: Some(ClaimCount::new(count_max)),
 					lease_ttl: Some(duration_literal(lease_ttl)),
 					wait_for: wait_for.is_positive().then(|| duration_literal(wait_for)),
 				};

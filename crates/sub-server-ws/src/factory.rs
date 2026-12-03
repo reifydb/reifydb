@@ -16,7 +16,11 @@ use reifydb_sub_server::{
 	state::{AppState, StateConfig},
 };
 use reifydb_sub_subscription::store::SubscriptionStore;
-use reifydb_value::{byte_size::ByteSize, error::ValueError, value::duration::Duration};
+use reifydb_value::{
+	byte_size::ByteSize,
+	error::ValueError,
+	value::{duration::Duration, server::connections::Connections},
+};
 use tokio::runtime::Handle;
 
 use crate::subsystem::WsSubsystem;
@@ -26,7 +30,7 @@ pub struct WsConfigurator {
 
 	admin_bind_addr: Option<String>,
 
-	max_connections: usize,
+	connections_max: Connections,
 
 	query_timeout: Duration,
 	claim_wait_max: Duration,
@@ -43,7 +47,7 @@ impl Default for WsConfigurator {
 		Self {
 			bind_addr: None,
 			admin_bind_addr: None,
-			max_connections: 10_000,
+			connections_max: Connections::new(10_000),
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
 			max_frame_size: ByteSize::from_mib(16),
@@ -68,8 +72,8 @@ impl WsConfigurator {
 		self
 	}
 
-	pub fn max_connections(mut self, max: usize) -> Self {
-		self.max_connections = max;
+	pub fn connections_max(mut self, max: Connections) -> Self {
+		self.connections_max = max;
 		self
 	}
 
@@ -102,7 +106,7 @@ impl WsConfigurator {
 		WsConfig {
 			bind_addr: self.bind_addr,
 			admin_bind_addr: self.admin_bind_addr,
-			max_connections: self.max_connections,
+			connections_max: self.connections_max,
 			query_timeout: self.query_timeout,
 			claim_wait_max: self.claim_wait_max,
 			max_frame_size: self.max_frame_size,
@@ -118,7 +122,7 @@ pub struct WsConfig {
 
 	pub admin_bind_addr: Option<String>,
 
-	pub max_connections: usize,
+	pub connections_max: Connections,
 
 	pub query_timeout: Duration,
 
@@ -164,7 +168,7 @@ impl SubsystemFactory for WsSubsystemFactory {
 
 		let query_config = StateConfig::new()
 			.query_timeout(config.query_timeout)
-			.max_connections(config.max_connections)
+			.connections_max(config.connections_max)
 			.claim_wait_max(config.claim_wait_max);
 
 		let interceptors = ioc.resolve::<RequestInterceptorChain>().unwrap_or_default();

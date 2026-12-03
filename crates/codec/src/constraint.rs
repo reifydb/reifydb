@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_value::value::{
-	constraint::{Constraint, TypeConstraint, bytes::MaxBytes},
+	constraint::{Constraint, TypeConstraint, bytes::FieldBytes},
 	dictionary::DictionaryId,
 	sumtype::SumTypeId,
 };
@@ -29,9 +29,9 @@ pub fn decode_type_constraint_info(r: &mut Reader) -> Result<TypeConstraint, Dec
 pub fn encode_constraint_info(constraint: Option<&Constraint>, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
 	match constraint {
 		None => buf.push(0),
-		Some(Constraint::MaxBytes(max)) => {
+		Some(Constraint::BytesMax(max)) => {
 			buf.push(1);
-			buf.extend_from_slice(&max.value().to_le_bytes());
+			buf.extend_from_slice(&max.bytes().to_le_bytes());
 		}
 		Some(Constraint::Dictionary(dict_id, id_type)) => {
 			buf.push(3);
@@ -49,7 +49,7 @@ pub fn encode_constraint_info(constraint: Option<&Constraint>, buf: &mut Vec<u8>
 pub fn decode_constraint_info(r: &mut Reader) -> Result<Option<Constraint>, DecodeError> {
 	Ok(match r.u8()? {
 		0 => None,
-		1 => Some(Constraint::MaxBytes(MaxBytes::new(r.u32()?))),
+		1 => Some(Constraint::BytesMax(FieldBytes::new(r.u32()?))),
 		3 => {
 			let dict_id = DictionaryId::from(r.u64()?);
 			Some(Constraint::Dictionary(dict_id, decode_value_type(r)?))

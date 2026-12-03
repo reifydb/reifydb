@@ -7,10 +7,12 @@ use crate::{
 	error::{ConstraintKind, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
-		Value, constraint::bytes::MaxBytes, dictionary::DictionaryId, sumtype::SumTypeId, value_type::ValueType,
+		Value, constraint::bytes::FieldBytes, dictionary::DictionaryId, sumtype::SumTypeId,
+		value_type::ValueType,
 	},
 };
 
+pub mod arg_count;
 pub mod bytes;
 pub mod precision;
 pub mod scale;
@@ -23,7 +25,7 @@ pub struct TypeConstraint {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Constraint {
-	MaxBytes(MaxBytes),
+	BytesMax(FieldBytes),
 
 	Dictionary(DictionaryId, ValueType),
 
@@ -99,19 +101,19 @@ impl TypeConstraint {
 		}
 
 		match (self.base_type.inner_type(), &self.constraint) {
-			(ValueType::Utf8, Some(Constraint::MaxBytes(max))) => {
+			(ValueType::Utf8, Some(Constraint::BytesMax(max))) => {
 				if let Value::Utf8(s) = value {
 					let byte_len = s.len();
-					let max_value: usize = (*max).into();
-					if byte_len > max_value {
+					let bytes_max: FieldBytes = *max;
+					if byte_len > bytes_max.bytes() as usize {
 						return Err(TypeError::ConstraintViolation {
-							kind: ConstraintKind::Utf8MaxBytes {
+							kind: ConstraintKind::Utf8BytesMax {
 								actual: byte_len,
-								max: max_value,
+								max: bytes_max.bytes() as usize,
 							},
 							message: format!(
 								"UTF8 value exceeds maximum byte length: {} bytes (max: {} bytes)",
-								byte_len, max_value
+								byte_len, bytes_max
 							),
 							fragment: Fragment::None,
 						}
@@ -119,19 +121,19 @@ impl TypeConstraint {
 					}
 				}
 			}
-			(ValueType::Blob, Some(Constraint::MaxBytes(max))) => {
+			(ValueType::Blob, Some(Constraint::BytesMax(max))) => {
 				if let Value::Blob(blob) = value {
 					let byte_len = blob.len();
-					let max_value: usize = (*max).into();
-					if byte_len > max_value {
+					let bytes_max: FieldBytes = *max;
+					if byte_len > bytes_max.bytes() as usize {
 						return Err(TypeError::ConstraintViolation {
-							kind: ConstraintKind::BlobMaxBytes {
+							kind: ConstraintKind::BlobBytesMax {
 								actual: byte_len,
-								max: max_value,
+								max: bytes_max.bytes() as usize,
 							},
 							message: format!(
 								"BLOB value exceeds maximum byte length: {} bytes (max: {} bytes)",
-								byte_len, max_value
+								byte_len, bytes_max
 							),
 							fragment: Fragment::None,
 						}
@@ -195,7 +197,7 @@ impl TypeConstraint {
 	pub fn to_string(&self) -> String {
 		match &self.constraint {
 			None => format!("{}", self.base_type),
-			Some(Constraint::MaxBytes(max)) => {
+			Some(Constraint::BytesMax(max)) => {
 				format!("{}({})", self.base_type, max)
 			}
 			Some(Constraint::Dictionary(dict_id, id_type)) => {

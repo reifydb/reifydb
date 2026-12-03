@@ -17,7 +17,7 @@ use reifydb_policy::{
 	},
 	evaluate::PolicyEvaluator as PolicyEvaluatorTrait,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -99,9 +99,9 @@ impl<'a> PolicyEvaluator<'a> {
 		&self,
 		tx: &mut Transaction<'_>,
 		session_type: SessionOp,
-		default_deny: bool,
+		deny: DenyDefault,
 	) -> Result<(), ValueError> {
-		enforce_session_policy(&self.services.catalog, tx, session_type.as_str(), default_deny, self)
+		enforce_session_policy(&self.services.catalog, tx, session_type.as_str(), deny, self)
 	}
 
 	pub fn enforce_identity_policy(

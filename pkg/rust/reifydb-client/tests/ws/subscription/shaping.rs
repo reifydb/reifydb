@@ -17,7 +17,7 @@ fn config(hydration: bool, throttle: Option<u64>, linger: Option<u64>) -> Subscr
 	SubscriptionConfig {
 		hydration: HydrationConfig {
 			enabled: hydration,
-			max_rows: None,
+			rows_max: None,
 		},
 		throttle: throttle.map(|m| Throttle::new(ms(m))),
 		linger: linger.map(|m| Linger::new(ms(m))),

@@ -76,7 +76,7 @@ fn subscribe(db: &TestDb, rql: &str) -> SubscriptionId {
 	let options = SubscribeOptions {
 		hydration: HydrationConfig {
 			enabled: false,
-			max_rows: None,
+			rows_max: None,
 		},
 		..SubscribeOptions::default()
 	};

@@ -10,7 +10,7 @@ use std::{
 
 use reifydb::{IdentityId, Params, WithSubsystem, embedded};
 use reifydb_examples::{command, log_query};
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, queue::claim_count::ClaimCount};
 use tracing::info;
 
 fn main() {
@@ -36,7 +36,7 @@ fn main() {
 			let result = worker.claim_wait(
 				"jobs::tasks",
 				"worker-1",
-				10,
+				ClaimCount::new(10),
 				Duration::from_seconds(30).unwrap(),
 				Duration::from_seconds(5).unwrap(),
 			);
@@ -67,7 +67,7 @@ fn main() {
 	let empty = worker.claim_wait(
 		"jobs::tasks",
 		"worker-1",
-		10,
+		ClaimCount::new(10),
 		Duration::from_seconds(30).unwrap(),
 		Duration::from_milliseconds(300).unwrap(),
 	);

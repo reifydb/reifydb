@@ -107,9 +107,10 @@ fn counters(t: &TestEngine, queue: QueueId, partition: Partition) -> QueuePartit
 		.unwrap_or_default()
 }
 
-fn claim(t: &TestEngine, worker: &str, max_n: u32) -> Vec<(u64, String)> {
-	let frames =
-		t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {max_n}, duration::seconds(30))"#));
+fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<(u64, String)> {
+	let frames = t.command(&format!(
+		r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(30))"#
+	));
 	let frame: &Frame = frames.first().expect("claim must always return a frame");
 
 	let items = frame.column("item").unwrap().expect("claim must return an item column");
@@ -130,8 +131,8 @@ fn claim(t: &TestEngine, worker: &str, max_n: u32) -> Vec<(u64, String)> {
 		.collect()
 }
 
-fn claimed_rows(t: &TestEngine, worker: &str, max_n: u32) -> Vec<u64> {
-	let mut rows: Vec<u64> = claim(t, worker, max_n).into_iter().map(|(item, _)| item).collect();
+fn claimed_rows(t: &TestEngine, worker: &str, count_max: u32) -> Vec<u64> {
+	let mut rows: Vec<u64> = claim(t, worker, count_max).into_iter().map(|(item, _)| item).collect();
 	rows.sort_unstable();
 	rows
 }

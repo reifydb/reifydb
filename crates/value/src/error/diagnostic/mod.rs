@@ -150,8 +150,8 @@ impl IntoDiagnostic for TypeError {
 			TypeError::DictionaryCapacityExceeded {
 				id_type,
 				value,
-				max_value,
-			} => dictionary_capacity_exceeded(id_type, value, max_value),
+				value_max,
+			} => dictionary_capacity_exceeded(id_type, value, value_max),
 			TypeError::Function {
 				kind,
 				message,

@@ -394,9 +394,9 @@ fn subscribe_error_to_status(err: SubscribeError<ExecuteError>) -> Status {
 		SubscribeError::HydrationFailed {
 			error,
 			rql,
-			max_rows,
+			rows_max,
 			..
-		} => hydrate_error_to_status(error, &rql, max_rows),
+		} => hydrate_error_to_status(error, &rql, rows_max.rows()),
 		SubscribeError::HydrationServiceUnavailable(msg) => {
 			Status::internal(format!("subscription service unavailable: {}", msg))
 		}

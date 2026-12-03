@@ -3,21 +3,21 @@
 
 use arrow_buffer::i256;
 
-pub const MAX_DIGITS: u8 = 76;
+use crate::value::constraint::{precision::Precision, scale::Scale};
 
 const TEN: i256 = i256::from_i128(10);
 
-const POWERS: [i256; MAX_DIGITS as usize + 1] = {
-	let mut table = [i256::ONE; MAX_DIGITS as usize + 1];
+const POWERS: [i256; Precision::MAX.value() as usize + 1] = {
+	let mut table = [i256::ONE; Precision::MAX.value() as usize + 1];
 	let mut index = 1;
-	while index <= MAX_DIGITS as usize {
+	while index <= Precision::MAX.value() as usize {
 		table[index] = table[index - 1].wrapping_mul(TEN);
 		index += 1;
 	}
 	table
 };
 
-pub const MAX: i256 = POWERS[MAX_DIGITS as usize].wrapping_sub(i256::ONE);
+pub const MAX: i256 = POWERS[Precision::MAX.value() as usize].wrapping_sub(i256::ONE);
 
 pub const MIN: i256 = MAX.wrapping_neg();
 
@@ -35,7 +35,7 @@ pub fn checked(value: i256) -> Option<i256> {
 
 pub fn digits(value: i256) -> u8 {
 	if value == i256::MIN {
-		return MAX_DIGITS + 1;
+		return Precision::MAX.value() + 1;
 	}
 	let magnitude = value.wrapping_abs();
 	let count = POWERS.partition_point(|power| *power <= magnitude);
@@ -164,25 +164,28 @@ impl Parsed {
 			return checked(unscaled).map(|unscaled| (unscaled, 0)).ok_or(ParseError::OutOfRange);
 		}
 		let mut scale = self.exponent.unsigned_abs();
-		while scale > MAX_DIGITS as u64 && digits.last() == Some(&0) {
+		while scale > Scale::MAX.value() as u64 && digits.last() == Some(&0) {
 			digits = &digits[..digits.len() - 1];
 			scale -= 1;
 		}
 		if digits.is_empty() {
-			scale = scale.min(MAX_DIGITS as u64);
+			scale = scale.min(Scale::MAX.value() as u64);
 		}
-		let scale =
-			u8::try_from(scale).ok().filter(|&scale| scale <= MAX_DIGITS).ok_or(ParseError::OutOfRange)?;
+		let scale = u8::try_from(scale)
+			.ok()
+			.filter(|&scale| scale <= Scale::MAX.value())
+			.ok_or(ParseError::OutOfRange)?;
 		Ok((self.unscaled(digits)?, scale))
 	}
 
 	pub fn to_rounded_decimal(&self) -> Result<(i256, u8), ParseError> {
-		if self.exponent >= -(MAX_DIGITS as i64) {
+		if self.exponent >= -(Scale::MAX.value() as i64) {
 			return self.to_decimal();
 		}
-		let drop = usize::try_from(-(MAX_DIGITS as i64) - self.exponent).map_err(|_| ParseError::OutOfRange)?;
+		let drop = usize::try_from(-(Scale::MAX.value() as i64) - self.exponent)
+			.map_err(|_| ParseError::OutOfRange)?;
 		if drop > self.digits.len() {
-			return Ok((i256::ZERO, MAX_DIGITS));
+			return Ok((i256::ZERO, Scale::MAX.value()));
 		}
 		let kept = &self.digits[..self.digits.len() - drop];
 		let round_up = self.digits.get(self.digits.len() - drop).is_some_and(|&digit| digit >= 5);
@@ -197,11 +200,11 @@ impl Parsed {
 		} else {
 			unscaled
 		};
-		Ok((unscaled, MAX_DIGITS))
+		Ok((unscaled, Scale::MAX.value()))
 	}
 
 	fn unscaled(&self, digits: &[u8]) -> Result<i256, ParseError> {
-		if digits.len() > MAX_DIGITS as usize {
+		if digits.len() > Precision::MAX.value() as usize {
 			return Err(ParseError::OutOfRange);
 		}
 		let magnitude = digits.iter().fold(i256::ZERO, |acc, &digit| {

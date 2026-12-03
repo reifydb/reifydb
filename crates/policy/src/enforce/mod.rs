@@ -14,7 +14,7 @@ use reifydb_rql_frontend::{
 	ast::{ast::Ast, parse_str},
 	bump::BumpBox,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};
 use tracing::instrument;
 
@@ -182,7 +182,7 @@ pub fn enforce_session_policy(
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	session_type: &str,
-	default_deny: bool,
+	deny: DenyDefault,
 	evaluator: &impl PolicyEvaluator,
 ) -> Result<(), ValueError> {
 	if tx.identity().is_privileged() {
@@ -191,14 +191,14 @@ pub fn enforce_session_policy(
 	let identity = tx.identity();
 	let policies = resolve_write_policies(catalog, tx, identity, "", "", session_type, PolicyTargetType::Session)?;
 	if policies.is_empty() {
-		return session_empty_outcome(session_type, default_deny);
+		return session_empty_outcome(session_type, deny);
 	}
 	evaluate_session_policies(&policies, session_type, identity, evaluator)
 }
 
 #[inline]
-fn session_empty_outcome(session_type: &str, default_deny: bool) -> Result<(), ValueError> {
-	if default_deny {
+fn session_empty_outcome(session_type: &str, deny: DenyDefault) -> Result<(), ValueError> {
+	if deny.denies() {
 		Err(PolicyError::SessionDenied {
 			session_type: session_type.to_string(),
 		}

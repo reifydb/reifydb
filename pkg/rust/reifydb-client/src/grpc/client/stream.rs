@@ -69,7 +69,7 @@ impl StreamReader {
 					fire(&self.reconnect.on_reconnect);
 				}
 				None => {
-					let error = if self.reconnect.max_reconnect_attempts > 0 {
+					let error = if self.reconnect.reconnect_attempts_max.attempts() > 0 {
 						Some(ValueError::from(ClientError::ConnectionLost))
 					} else {
 						ended
@@ -90,7 +90,7 @@ impl StreamReader {
 
 	async fn reopen(&mut self) -> Option<Streaming<SubscriptionEvent>> {
 		let mut attempt = 0u32;
-		while attempt < self.reconnect.max_reconnect_attempts {
+		while attempt < self.reconnect.reconnect_attempts_max.attempts() {
 			attempt += 1;
 			sleep(millis_to_std(backoff_millis(self.reconnect.reconnect_delay_ms, attempt))).await;
 			let live = self.live().await;

@@ -10,7 +10,7 @@ use reifydb_value::value::{
 	Value,
 	blob::Blob,
 	column_view::{ColumnView, ViewData},
-	constraint::{bytes::MaxBytes, precision::Precision, scale::Scale},
+	constraint::{bytes::FieldBytes, precision::Precision, scale::Scale},
 	date::Date,
 	datetime::DateTime,
 	decimal::Decimal,
@@ -482,9 +482,9 @@ fn extract_by_indices_preserves_dictionary_id_metadata() {
 }
 
 #[test]
-fn extract_by_indices_preserves_utf8_max_bytes_metadata() {
+fn extract_by_indices_preserves_utf8_bytes_max_metadata() {
 	let column = retag(factory::utf8("c", ["a", "bb", "ccc"]), |field_type| {
-		field_type.max_bytes = Some(MaxBytes::new(255))
+		field_type.bytes_max = Some(FieldBytes::new(255))
 	});
 
 	let original = batch(vec![column]).unwrap();
@@ -493,18 +493,18 @@ fn extract_by_indices_preserves_utf8_max_bytes_metadata() {
 	let extracted = view(&extracted, "c");
 	match &extracted.data {
 		ViewData::Utf8 {
-			max_bytes,
+			bytes_max,
 			..
-		} => assert_eq!(*max_bytes, MaxBytes::new(255), "Utf8 max_bytes must survive extraction"),
+		} => assert_eq!(*bytes_max, FieldBytes::new(255), "Utf8 bytes_max must survive extraction"),
 		_ => panic!("expected Utf8 buffer, got {:?}", extracted.get_type()),
 	}
 }
 
 #[test]
-fn extract_by_indices_preserves_blob_max_bytes_metadata() {
+fn extract_by_indices_preserves_blob_bytes_max_metadata() {
 	let column = retag(
 		factory::blob("c", [Blob::new(vec![1]), Blob::new(vec![2, 3]), Blob::new(vec![4])]),
-		|field_type| field_type.max_bytes = Some(MaxBytes::new(1024)),
+		|field_type| field_type.bytes_max = Some(FieldBytes::new(1024)),
 	);
 
 	let original = batch(vec![column]).unwrap();
@@ -513,9 +513,9 @@ fn extract_by_indices_preserves_blob_max_bytes_metadata() {
 	let extracted = view(&extracted, "c");
 	match &extracted.data {
 		ViewData::Blob {
-			max_bytes,
+			bytes_max,
 			..
-		} => assert_eq!(*max_bytes, MaxBytes::new(1024), "Blob max_bytes must survive extraction"),
+		} => assert_eq!(*bytes_max, FieldBytes::new(1024), "Blob bytes_max must survive extraction"),
 		_ => panic!("expected Blob buffer, got {:?}", extracted.get_type()),
 	}
 }
@@ -1393,7 +1393,7 @@ mod concat {
 	use arrow_schema::Schema;
 	use reifydb_value::value::{
 		Value,
-		constraint::bytes::MaxBytes,
+		constraint::bytes::FieldBytes,
 		value_type::{ValueType, field::from_field},
 	};
 
@@ -1457,7 +1457,8 @@ mod concat {
 
 	#[test]
 	fn concat_columns_of_one_part_is_that_part() {
-		let part = retag(factory::utf8("c", ["a"]), |field_type| field_type.max_bytes = Some(MaxBytes::new(8)));
+		let part =
+			retag(factory::utf8("c", ["a"]), |field_type| field_type.bytes_max = Some(FieldBytes::new(8)));
 
 		assert_eq!(concat_columns(from_ref(&part)).unwrap(), part);
 	}
@@ -1479,12 +1480,12 @@ mod concat {
 	#[test]
 	fn concat_columns_keeps_the_field_details_of_equal_parts() {
 		let tagged = |values: [&str; 1]| {
-			retag(factory::utf8("c", values), |field_type| field_type.max_bytes = Some(MaxBytes::new(8)))
+			retag(factory::utf8("c", values), |field_type| field_type.bytes_max = Some(FieldBytes::new(8)))
 		};
 
 		let (field, array) = concat_columns(&[tagged(["a"]), tagged(["b"])]).unwrap();
 
-		assert_eq!(from_field(&field).unwrap().max_bytes, Some(MaxBytes::new(8)));
+		assert_eq!(from_field(&field).unwrap().bytes_max, Some(FieldBytes::new(8)));
 		let merged = batch(vec![(field, array)]).unwrap();
 		assert_eq!(merged.num_rows(), 2);
 		assert_eq!(view(&merged, "c").get_value(1), Value::Utf8("b".to_string()));

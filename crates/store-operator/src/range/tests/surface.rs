@@ -23,7 +23,7 @@ use reifydb_store::{
 	coverage::{
 		cursor::{Cursor, ServedChunk},
 		interval::Interval,
-		plan::{DEFAULT_GAP_GUARD, Segment},
+		plan::{Segment, gap_guard::GapGuard},
 	},
 	tier::range::{Materialize, RangeMetrics, RangeScan},
 };
@@ -51,7 +51,7 @@ fn tiers(limit: u64) -> RangeTiers {
 	RangeTiers::new(
 		OperatorRangeConfig {
 			tier_bytes: Some(ByteSize::from_bytes(limit)),
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 		}
 		.into(),
 	)
@@ -365,14 +365,14 @@ fn a_tier_without_a_byte_budget_is_not_constructed() {
 	assert!(RangeTiers::new(
 		OperatorRangeConfig {
 			tier_bytes: None,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 		}
 		.into()
 	)
 	.is_none());
 	assert!(RangeTiers::new(OperatorRangeConfig::testing().into()).is_some());
 	assert_eq!(OperatorRangeConfig::testing().tier_bytes, Some(ByteSize::from_kib(32)));
-	assert_eq!(OperatorRangeConfig::testing().gap_guard, DEFAULT_GAP_GUARD);
+	assert_eq!(OperatorRangeConfig::testing().gap_guard, GapGuard::DEFAULT);
 }
 
 fn keyspace_row(tiers: &RangeTiers, keyspace: KeyspaceId) -> RangeKeyspaceMetrics {

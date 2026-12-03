@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_sub_subscription::subsystem::SubscriptionSubsystem;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
-	value::{duration::Duration, identity::IdentityId},
+	value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows},
 };
 
 fn make_db() -> TestDb {
@@ -44,22 +44,22 @@ fn active_subscriptions(db: &TestDb) -> Vec<SubscriptionId> {
 	subsystem.store().active_subscriptions()
 }
 
-fn max_rows(max_rows: Option<u64>) -> SubscribeOptions {
+fn rows_max(rows_max: Option<u64>) -> SubscribeOptions {
 	SubscribeOptions {
 		hydration: HydrationConfig {
 			enabled: true,
-			max_rows,
+			rows_max: rows_max.map(HydrationRows::new),
 		},
 		..SubscribeOptions::default()
 	}
 }
 
 #[test]
-fn a_max_rows_of_zero_is_rejected_and_registers_no_subscription() {
+fn a_rows_max_of_zero_is_rejected_and_registers_no_subscription() {
 	// A zero cap hydrates nothing while looking like a success, so it must be refused before anything registers.
 	let db = make_db();
 
-	let diag = rejection(&db, "from app::t", max_rows(Some(0)));
+	let diag = rejection(&db, "from app::t", rows_max(Some(0)));
 
 	assert_eq!(diag.code, "SUBS_007", "expected SUBS_007, got {:?}: {}", diag.code, diag.message);
 	assert!(active_subscriptions(&db).is_empty(), "a rejected subscribe must not leave a subscription registered");
@@ -113,12 +113,12 @@ fn a_zero_throttle_and_a_zero_linger_are_accepted() {
 }
 
 #[test]
-fn a_max_rows_of_one_is_accepted() {
+fn a_rows_max_of_one_is_accepted() {
 	// One is the smallest valid cap, so a check written as max_rows <= 1 would refuse it.
 	let db = make_db();
 
 	let id = extract_sub_id(
-		subscribe(&db, "from app::t", max_rows(Some(1))).expect("max_rows of one must be accepted"),
+		subscribe(&db, "from app::t", rows_max(Some(1))).expect("max_rows of one must be accepted"),
 	);
 
 	assert!(active_subscriptions(&db).contains(&id), "an accepted subscribe must register its subscription");

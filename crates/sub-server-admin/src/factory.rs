@@ -44,7 +44,7 @@ impl SubsystemFactory for AdminSubsystemFactory {
 
 		let state = AdminState::new(
 			engine,
-			config.max_connections,
+			config.connections_max,
 			config.request_timeout,
 			config.auth_required,
 			config.auth_token.clone(),

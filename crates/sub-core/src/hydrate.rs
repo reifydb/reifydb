@@ -7,7 +7,7 @@ use reifydb_core::{
 };
 use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef};
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
-use reifydb_value::value::{duration::Duration, identity::IdentityId};
+use reifydb_value::value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows};
 #[cfg(not(reifydb_single_threaded))]
 use tokio::task::spawn_blocking;
 
@@ -16,9 +16,9 @@ pub fn run_hydrate_sync(
 	subscription_id: SubscriptionId,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
-	max_rows: u64,
+	rows_max: HydrationRows,
 ) -> Result<(CommitVersion, Vec<StagedBatch>, Duration), HydrateError> {
-	let outcome = service.hydrate(subscription_id, identity, lease, max_rows)?;
+	let outcome = service.hydrate(subscription_id, identity, lease, rows_max)?;
 
 	Ok((outcome.version, outcome.batches, outcome.total))
 }
@@ -29,9 +29,9 @@ pub async fn run_hydrate(
 	subscription_id: SubscriptionId,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
-	max_rows: u64,
+	rows_max: HydrationRows,
 ) -> Result<(CommitVersion, Vec<StagedBatch>, Duration), HydrateError> {
-	spawn_blocking(move || run_hydrate_sync(service, subscription_id, identity, lease, max_rows))
+	spawn_blocking(move || run_hydrate_sync(service, subscription_id, identity, lease, rows_max))
 		.await
 		.map_err(|e| HydrateError::Internal(e.to_string()))?
 }

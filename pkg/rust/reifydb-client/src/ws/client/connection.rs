@@ -300,7 +300,7 @@ impl WsClient {
 		shutdown_rx: &mut mpsc::Receiver<()>,
 		attempt: &mut u32,
 	) -> Option<(WsWrite, WsRead)> {
-		while *attempt < options.max_reconnect_attempts {
+		while *attempt < options.reconnect_attempts_max.attempts() {
 			*attempt += 1;
 			let backoff_ms = backoff_millis(options.reconnect_delay_ms, *attempt);
 			if !Self::wait_backoff(backoff_ms, request_rx, shutdown_rx).await {

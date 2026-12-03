@@ -8,7 +8,10 @@ use reifydb_sub_server::{
 	format::WireFormat,
 	wire::{WireParams, WireValue},
 };
-use reifydb_value::params::Params;
+use reifydb_value::{
+	params::Params,
+	value::{queue::claim_count::ClaimCount, subscription::hydration_rows::HydrationRows},
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -38,7 +41,8 @@ pub struct QueueClaimRequest {
 
 	pub worker: String,
 
-	pub max_n: Option<u32>,
+	#[serde(rename = "max_n")]
+	pub count_max: Option<ClaimCount>,
 
 	pub lease_ttl: Option<String>,
 
@@ -97,7 +101,8 @@ pub struct QueryRequest {
 pub struct WireHydrationOptions {
 	pub enabled: Option<bool>,
 
-	pub max_rows: Option<u64>,
+	#[serde(rename = "max_rows")]
+	pub rows_max: Option<HydrationRows>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -114,7 +119,7 @@ impl WireSubscribeOptions {
 		Ok(SubscribeOptions {
 			hydration: self.hydration.map_or_else(HydrationConfig::default, |hydration| HydrationConfig {
 				enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
-				max_rows: hydration.max_rows,
+				rows_max: hydration.rows_max,
 			}),
 			throttle: self.throttle.map(|throttle| throttle.into_duration("throttle")).transpose()?,
 			linger: self.linger.map(|linger| linger.into_duration("linger")).transpose()?,

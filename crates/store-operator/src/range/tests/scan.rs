@@ -15,7 +15,7 @@ use reifydb_store::{
 	coverage::{
 		cursor::{Cursor, ServedChunk},
 		interval::Interval,
-		plan::Segment,
+		plan::{Segment, gap_guard::GapGuard},
 	},
 	tier::range::{Materialize, RangeScan},
 };
@@ -40,7 +40,7 @@ fn tiers(limit: u64, gap_guard: usize) -> RangeTiers {
 	RangeTiers::new(
 		OperatorRangeConfig {
 			tier_bytes: Some(ByteSize::from_bytes(limit)),
-			gap_guard,
+			gap_guard: GapGuard::new(gap_guard),
 		}
 		.into(),
 	)

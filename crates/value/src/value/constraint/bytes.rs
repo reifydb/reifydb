@@ -7,14 +7,14 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[repr(transparent)]
-pub struct MaxBytes(u32);
+pub struct FieldBytes(u32);
 
-impl MaxBytes {
-	pub fn new(bytes: u32) -> Self {
+impl FieldBytes {
+	pub const fn new(bytes: u32) -> Self {
 		Self(bytes)
 	}
 
-	pub fn value(self) -> u32 {
+	pub const fn bytes(self) -> u32 {
 		self.0
 	}
 
@@ -23,31 +23,31 @@ impl MaxBytes {
 	pub const MIN: Self = Self(0);
 }
 
-impl Display for MaxBytes {
+impl Display for FieldBytes {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		self.0.fmt(f)
 	}
 }
 
-impl From<MaxBytes> for u32 {
-	fn from(max_bytes: MaxBytes) -> Self {
-		max_bytes.0
+impl From<FieldBytes> for u32 {
+	fn from(bytes_max: FieldBytes) -> Self {
+		bytes_max.0
 	}
 }
 
-impl From<u32> for MaxBytes {
+impl From<u32> for FieldBytes {
 	fn from(value: u32) -> Self {
 		Self::new(value)
 	}
 }
 
-impl From<MaxBytes> for usize {
-	fn from(max_bytes: MaxBytes) -> Self {
-		max_bytes.0 as usize
+impl From<FieldBytes> for usize {
+	fn from(bytes_max: FieldBytes) -> Self {
+		bytes_max.0 as usize
 	}
 }
 
-impl From<usize> for MaxBytes {
+impl From<usize> for FieldBytes {
 	fn from(value: usize) -> Self {
 		Self::new(value as u32)
 	}

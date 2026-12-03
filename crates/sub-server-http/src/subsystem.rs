@@ -70,7 +70,7 @@ impl HttpSubsystem {
 		state: AppState,
 		handle: Handle,
 	) -> Result<Self, ValueError> {
-		let connection_semaphore = Arc::new(Semaphore::new(state.max_connections()));
+		let connection_semaphore = Arc::new(Semaphore::new(state.connections_max().connections()));
 		let subsystem = Self {
 			bind_addr,
 			admin_bind_addr,

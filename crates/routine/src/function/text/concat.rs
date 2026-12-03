@@ -9,7 +9,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
-	constraint::bytes::MaxBytes,
+	constraint::bytes::FieldBytes,
 	value_type::ValueType,
 };
 
@@ -84,7 +84,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextConcat {
 		}
 		let container = LargeStringArray::from(result);
 
-		Ok(utf8_column(ctx.fragment.text(), MaxBytes::MAX, container))
+		Ok(utf8_column(ctx.fragment.text(), FieldBytes::MAX, container))
 	}
 }
 

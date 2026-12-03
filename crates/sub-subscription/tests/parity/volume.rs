@@ -49,7 +49,7 @@ fn a_live_subscriber_that_falls_behind_is_terminated_not_truncated() {
 			SubscribeOptions {
 				hydration: HydrationConfig {
 					enabled: false,
-					max_rows: None,
+					rows_max: None,
 				},
 				..SubscribeOptions::default()
 			},

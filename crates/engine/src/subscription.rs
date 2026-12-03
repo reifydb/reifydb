@@ -16,7 +16,10 @@ use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transact
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{duration::Duration, identity::IdentityId, partition::ScanPartitions, system_columns::SystemColumn},
+	value::{
+		duration::Duration, identity::IdentityId, partition::ScanPartitions,
+		subscription::hydration_rows::HydrationRows, system_columns::SystemColumn,
+	},
 };
 
 use crate::engine::StandardEngine;
@@ -137,7 +140,7 @@ pub trait SubscriptionService: Send + Sync {
 		sub_id: SubscriptionId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		max_rows: u64,
+		rows_max: HydrationRows,
 	) -> Result<HydrateOutcome, HydrateError>;
 }
 

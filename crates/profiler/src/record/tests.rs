@@ -21,7 +21,7 @@ fn aggregate_fold_tracks_calls_and_distribution() {
 		total_us: 0,
 		self_us: 0,
 		histogram: PercentileHistogram::new(),
-		extras_sum: [0; MAX_EXTRAS],
+		extras_sum: [0; Extras::MAX.count()],
 	};
 	agg.fold(100, 60, &[10, 20, 0, 0]);
 	agg.fold(50, 50, &[5, 10, 0, 0]);

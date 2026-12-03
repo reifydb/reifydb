@@ -11,7 +11,7 @@ use serde_json::{from_str, json};
 use crate::{
 	error::{Diagnostic, ValueError},
 	value::{
-		constraint::{bytes::MaxBytes, precision::Precision, scale::Scale},
+		constraint::{bytes::FieldBytes, precision::Precision, scale::Scale},
 		container::{
 			decimal_array,
 			dictionary_array::DICTIONARY_ENTRY_WIDTH,
@@ -26,10 +26,16 @@ use crate::{
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldType {
 	pub value_type: Option<ValueType>,
-	pub max_bytes: Option<MaxBytes>,
+	pub bytes_max: Option<FieldBytes>,
 	pub dictionary_id: Option<DictionaryId>,
 	pub declared_type: Option<ValueType>,
 	pub sumtype: Option<SumTypeId>,
+}
+
+impl FieldType {
+	fn bytes_max_fits(&self, bare: Option<&ValueType>) -> bool {
+		self.bytes_max.is_none() || matches!(bare, Some(ValueType::Utf8 | ValueType::Blob))
+	}
 }
 
 impl From<ValueType> for FieldType {
@@ -90,12 +96,12 @@ pub fn to_field(name: &str, field_type: &FieldType) -> Field {
 		ValueType::IdentityId => field(wide).with_extension_type(IdentityIdTag(())),
 		ValueType::DictionaryId => field(DataType::FixedSizeBinary(DICTIONARY_ENTRY_WIDTH as i32))
 			.with_extension_type(DictionaryIdTag(field_type.dictionary_id)),
-		ValueType::Utf8 => match field_type.max_bytes {
-			Some(max_bytes) => field(DataType::LargeUtf8).with_extension_type(Utf8Tag(max_bytes)),
+		ValueType::Utf8 => match field_type.bytes_max {
+			Some(bytes_max) => field(DataType::LargeUtf8).with_extension_type(Utf8Tag(bytes_max)),
 			None => field(DataType::LargeUtf8),
 		},
 		ValueType::Enum(name) => field(DataType::LargeUtf8).with_extension_type(EnumTag(name.clone())),
-		ValueType::Blob => field(DataType::LargeBinary).with_extension_type(BlobTag(field_type.max_bytes)),
+		ValueType::Blob => field(DataType::LargeBinary).with_extension_type(BlobTag(field_type.bytes_max)),
 		ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_) => {
 			field(DataType::LargeBinary).with_extension_type(AnyTag(field_type.declared_type.clone()))
 		}
@@ -131,11 +137,11 @@ pub fn from_field(field: &Field) -> Result<FieldType, ValueError> {
 			ValueType::DictionaryId
 		}
 		Some(Utf8Tag::NAME) => {
-			field_type.max_bytes = Some(tagged::<Utf8Tag>(field)?.0);
+			field_type.bytes_max = Some(tagged::<Utf8Tag>(field)?.0);
 			ValueType::Utf8
 		}
 		Some(BlobTag::NAME) => {
-			field_type.max_bytes = tagged::<BlobTag>(field)?.0;
+			field_type.bytes_max = tagged::<BlobTag>(field)?.0;
 			ValueType::Blob
 		}
 		Some(AnyTag::NAME) => {
@@ -167,7 +173,6 @@ pub fn from_field(field: &Field) -> Result<FieldType, ValueError> {
 }
 
 fn details_fit(bare: Option<&ValueType>, field_type: &FieldType) -> bool {
-	let max_bytes_fit = field_type.max_bytes.is_none() || matches!(bare, Some(ValueType::Utf8 | ValueType::Blob));
 	let dictionary_fit = field_type.dictionary_id.is_none() || matches!(bare, Some(ValueType::DictionaryId));
 	let sumtype_fit = field_type.sumtype.is_none() || matches!(bare, Some(ValueType::Uint1));
 	let declared_fit = match bare {
@@ -176,7 +181,7 @@ fn details_fit(bare: Option<&ValueType>, field_type: &FieldType) -> bool {
 		}
 		_ => field_type.declared_type.is_none(),
 	};
-	max_bytes_fit && dictionary_fit && sumtype_fit && declared_fit
+	field_type.bytes_max_fits(bare) && dictionary_fit && sumtype_fit && declared_fit
 }
 
 fn untagged(field: &Field) -> Result<ValueType, ValueError> {
@@ -298,14 +303,14 @@ tag!(
 	write_dictionary_id,
 	read_dictionary_id
 );
-tag!(Utf8Tag, "reifydb.utf8", MaxBytes, DataType::LargeUtf8, write_max_bytes, read_max_bytes);
+tag!(Utf8Tag, "reifydb.utf8", FieldBytes, DataType::LargeUtf8, write_bytes_max, read_bytes_max);
 tag!(
 	BlobTag,
 	"reifydb.blob",
-	Option<MaxBytes>,
+	Option<FieldBytes>,
 	DataType::LargeBinary,
-	write_optional_max_bytes,
-	read_optional_max_bytes
+	write_optional_bytes_max,
+	read_optional_bytes_max
 );
 tag!(AnyTag, "reifydb.any", Option<ValueType>, DataType::LargeBinary, write_declared_type, read_declared_type);
 tag!(DigestTag, "reifydb.digest", DigestMetadata, DataType::LargeBinary, write_digest, read_digest);
@@ -313,8 +318,8 @@ tag!(EnumTag, "reifydb.enum", String, DataType::LargeUtf8, write_enum, read_enum
 tag!(SumTypeTag, "reifydb.sumtype_tag", SumTypeId, DataType::UInt8, write_sumtype, read_sumtype);
 
 #[derive(Deserialize)]
-struct MaxBytesMetadata {
-	max_bytes: MaxBytes,
+struct FieldBytesMetadata {
+	bytes_max: FieldBytes,
 }
 
 #[derive(Deserialize)]
@@ -363,22 +368,22 @@ fn read_dictionary_id(name: &str, metadata: Option<&str>) -> Result<Option<Dicti
 		.transpose()
 }
 
-fn write_max_bytes(max_bytes: &MaxBytes) -> Option<String> {
-	Some(json!({ "max_bytes": max_bytes.value() }).to_string())
+fn write_bytes_max(bytes_max: &FieldBytes) -> Option<String> {
+	Some(json!({ "bytes_max": bytes_max.bytes() }).to_string())
 }
 
-fn read_max_bytes(name: &str, metadata: Option<&str>) -> Result<MaxBytes, ArrowError> {
+fn read_bytes_max(name: &str, metadata: Option<&str>) -> Result<FieldBytes, ArrowError> {
 	let text = metadata
-		.ok_or_else(|| ArrowError::InvalidArgumentError(format!("{name} needs its max_bytes metadata")))?;
-	parse::<MaxBytesMetadata>(name, text).map(|parsed| parsed.max_bytes)
+		.ok_or_else(|| ArrowError::InvalidArgumentError(format!("{name} needs its bytes_max metadata")))?;
+	parse::<FieldBytesMetadata>(name, text).map(|parsed| parsed.bytes_max)
 }
 
-fn write_optional_max_bytes(max_bytes: &Option<MaxBytes>) -> Option<String> {
-	max_bytes.as_ref().and_then(write_max_bytes)
+fn write_optional_bytes_max(bytes_max: &Option<FieldBytes>) -> Option<String> {
+	bytes_max.as_ref().and_then(write_bytes_max)
 }
 
-fn read_optional_max_bytes(name: &str, metadata: Option<&str>) -> Result<Option<MaxBytes>, ArrowError> {
-	metadata.map(|text| read_max_bytes(name, Some(text))).transpose()
+fn read_optional_bytes_max(name: &str, metadata: Option<&str>) -> Result<Option<FieldBytes>, ArrowError> {
+	metadata.map(|text| read_bytes_max(name, Some(text))).transpose()
 }
 
 fn write_declared_type(declared_type: &Option<ValueType>) -> Option<String> {

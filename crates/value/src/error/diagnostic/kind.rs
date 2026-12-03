@@ -17,12 +17,12 @@ pub(crate) fn function(kind: FunctionErrorKind, message: String, fragment: Fragm
 			Some(format!("Provide exactly {} arguments to function {}", expected, fragment.text())),
 		),
 		FunctionErrorKind::TooManyArguments {
-			max_args,
+			args_max,
 			..
 		} => (
 			"FUNCTION_003",
 			Some("too many arguments".to_string()),
-			Some(format!("Provide at most {} arguments to function {}", max_args, fragment.text())),
+			Some(format!("Provide at most {} arguments to function {}", args_max.count(), fragment.text())),
 		),
 	};
 

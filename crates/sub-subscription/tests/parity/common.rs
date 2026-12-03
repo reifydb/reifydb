@@ -27,6 +27,7 @@ use reifydb_value::value::{
 	duration::Duration,
 	identity::IdentityId,
 	row_number::RowNumber,
+	subscription::hydration_rows::HydrationRows,
 	system_columns::{column_view, row_numbers, user_columns},
 };
 
@@ -190,7 +191,8 @@ pub fn run_path_snapshot(rql: &str, rows: &[Row]) -> Vec<StagedBatch> {
 	let services = engine.services();
 	let sub_service = services.ioc.resolve::<SubscriptionServiceRef>().expect("resolve service");
 
-	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease, 100_000).expect("hydrate");
+	let outcome =
+		sub_service.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(100_000)).expect("hydrate");
 
 	let mut all = outcome.batches;
 	all.extend(drain_after_consumer_caught_up(&db, sub_id));
@@ -218,7 +220,8 @@ pub fn run_path_hydrate_then_commands(rql: &str, hydrated: &[Row], commands: &[S
 	let services = engine.services();
 	let sub_service = services.ioc.resolve::<SubscriptionServiceRef>().expect("resolve service");
 
-	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease, 100_000).expect("hydrate");
+	let outcome =
+		sub_service.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(100_000)).expect("hydrate");
 
 	let mut all = outcome.batches;
 	all.extend(drain_after_consumer_caught_up(&db, sub_id));
@@ -270,7 +273,7 @@ pub fn run_path_incremental(rql: &str, rows: &[Row]) -> Vec<StagedBatch> {
 			SubscribeOptions {
 				hydration: HydrationConfig {
 					enabled: false,
-					max_rows: None,
+					rows_max: None,
 				},
 				..SubscribeOptions::default()
 			},

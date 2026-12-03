@@ -2,7 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_engine::subscription::HydrateError;
-use reifydb_value::error::{Diagnostic, ValueError};
+use reifydb_value::{
+	error::{Diagnostic, ValueError},
+	value::subscription::hydration_rows::HydrationRows,
+};
 
 use super::SubscribeError;
 use crate::{errors::CreateSubscriptionError, handler::remote::end_remote_proxy};
@@ -63,7 +66,7 @@ fn only_item_errors_name_an_index() {
 				index: 6,
 				error: HydrateError::SubscriptionNotFound,
 				rql: "from a".to_string(),
-				max_rows: 10,
+				rows_max: HydrationRows::new(10),
 			},
 			Some(6),
 		),

@@ -9,7 +9,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
-	constraint::bytes::MaxBytes,
+	constraint::bytes::FieldBytes,
 	value_type::ValueType,
 };
 
@@ -108,7 +108,11 @@ impl<'a> Routine<FunctionContext<'a>> for TextRepeat {
 					}
 				}
 
-				Ok(utf8_column(ctx.fragment.text(), MaxBytes::MAX, LargeStringArray::from(result_data)))
+				Ok(utf8_column(
+					ctx.fragment.text(),
+					FieldBytes::MAX,
+					LargeStringArray::from(result_data),
+				))
 			}
 			_ => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),

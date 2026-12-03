@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod capacity;
+
 use std::{
 	cmp, fmt,
 	fmt::{Display, Formatter},
@@ -10,7 +12,10 @@ use std::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor};
 
 use super::{Value, value_type::ValueType};
-use crate::error::{TypeError, ValueError};
+use crate::{
+	error::{TypeError, ValueError},
+	value::dictionary::capacity::DictionaryCapacity,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DictionaryEntryId {
@@ -29,7 +34,7 @@ impl DictionaryEntryId {
 					return Err(TypeError::DictionaryCapacityExceeded {
 						id_type: ValueType::Uint1,
 						value,
-						max_value: u8::MAX as u128,
+						value_max: DictionaryCapacity::new(u8::MAX as u128),
 					}
 					.into());
 				}
@@ -40,7 +45,7 @@ impl DictionaryEntryId {
 					return Err(TypeError::DictionaryCapacityExceeded {
 						id_type: ValueType::Uint2,
 						value,
-						max_value: u16::MAX as u128,
+						value_max: DictionaryCapacity::new(u16::MAX as u128),
 					}
 					.into());
 				}
@@ -51,7 +56,7 @@ impl DictionaryEntryId {
 					return Err(TypeError::DictionaryCapacityExceeded {
 						id_type: ValueType::Uint4,
 						value,
-						max_value: u32::MAX as u128,
+						value_max: DictionaryCapacity::new(u32::MAX as u128),
 					}
 					.into());
 				}
@@ -62,7 +67,7 @@ impl DictionaryEntryId {
 					return Err(TypeError::DictionaryCapacityExceeded {
 						id_type: ValueType::Uint8,
 						value,
-						max_value: u64::MAX as u128,
+						value_max: DictionaryCapacity::new(u64::MAX as u128),
 					}
 					.into());
 				}

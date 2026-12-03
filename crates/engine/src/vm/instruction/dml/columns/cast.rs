@@ -183,13 +183,13 @@ impl ColumnPipeline<'_> {
 			return Ok(None);
 		}
 		match (target.inner_type(), column.constraint.constraint()) {
-			(ValueType::Utf8, Some(Constraint::MaxBytes(max))) => {
+			(ValueType::Utf8, Some(Constraint::BytesMax(max))) => {
 				let max: usize = (*max).into();
 				if (0..rows).any(|row| view.get_str(row).is_some_and(|text| text.len() > max)) {
 					return Ok(None);
 				}
 			}
-			(ValueType::Blob, Some(Constraint::MaxBytes(max))) => {
+			(ValueType::Blob, Some(Constraint::BytesMax(max))) => {
 				let max: usize = (*max).into();
 				if (0..rows).any(|row| view.get_bytes(row).is_some_and(|bytes| bytes.len() > max)) {
 					return Ok(None);

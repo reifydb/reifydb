@@ -12,7 +12,7 @@ use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	reifydb_assertions,
-	value::{duration::Duration, identity::IdentityId},
+	value::{duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows},
 };
 use tokio::{sync::watch::Receiver as WatchReceiver, task::JoinHandle};
 use tracing::debug;
@@ -27,7 +27,7 @@ use crate::{
 	handler::{
 		hydrate::hydrate_locals,
 		register::{
-			compute_effective_max_rows, register_local_subscriptions, register_remotes_and_ack,
+			compute_effective_rows_max, register_local_subscriptions, register_remotes_and_ack,
 			rollback_local_subscriptions, rollback_resolved,
 		},
 		remote::{connect_remote_subscription, spawn_remote_proxies},
@@ -51,8 +51,8 @@ pub struct SubscribeHydration {
 	identity: IdentityId,
 	subscription_ids: Vec<SubscriptionId>,
 	local_hydrations: Vec<LocalHydration>,
-	effective_max_rows: HashMap<SubscriptionId, u64>,
-	server_cap: u64,
+	effective_rows_max: HashMap<SubscriptionId, HydrationRows>,
+	server_cap: HydrationRows,
 }
 
 #[derive(Debug)]
@@ -78,7 +78,7 @@ pub enum SubscribeError<E> {
 		index: usize,
 		error: HydrateError,
 		rql: String,
-		max_rows: u64,
+		rows_max: HydrationRows,
 	},
 	HydrationServiceUnavailable(String),
 }
@@ -210,8 +210,8 @@ pub async fn register_subscribe<S: WireSink, H: SubscribeHost>(
 	let subscription_ids: Vec<SubscriptionId> =
 		resolved.iter().map(ResolvedSubscription::subscription_id).collect();
 
-	let server_cap = ctx.max_hydration_rows();
-	let effective_max_rows = compute_effective_max_rows(&local_hydrations, server_cap);
+	let server_cap = ctx.hydration_rows_max();
+	let effective_rows_max = compute_effective_rows_max(&local_hydrations, server_cap);
 	register_local_subscriptions(
 		ctx,
 		connection_id,
@@ -220,7 +220,7 @@ pub async fn register_subscribe<S: WireSink, H: SubscribeHost>(
 		format,
 		&local_hydrations,
 		&subscription_lingers,
-		&effective_max_rows,
+		&effective_rows_max,
 		server_cap,
 	);
 
@@ -246,7 +246,7 @@ pub async fn register_subscribe<S: WireSink, H: SubscribeHost>(
 			identity,
 			subscription_ids,
 			local_hydrations,
-			effective_max_rows,
+			effective_rows_max,
 			server_cap,
 		},
 	)))
@@ -267,7 +267,7 @@ pub async fn hydrate_subscribe<S: WireSink, E>(
 		format,
 		&hydration.subscription_ids,
 		&hydration.local_hydrations,
-		&hydration.effective_max_rows,
+		&hydration.effective_rows_max,
 		hydration.server_cap,
 	)
 	.await

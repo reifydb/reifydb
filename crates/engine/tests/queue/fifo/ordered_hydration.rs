@@ -180,10 +180,10 @@ fn lose_items(t: &TestEngine, queue: &Queue, rows: &[u64], blocked_delta: u64) {
 	});
 }
 
-fn claim(t: &TestEngine, worker: &str, max_n: u32) -> usize {
-	TestEngine::row_count(
-		&t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {max_n}, duration::seconds(30))"#)),
-	)
+fn claim(t: &TestEngine, worker: &str, count_max: u32) -> usize {
+	TestEngine::row_count(&t.command(&format!(
+		r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(30))"#
+	)))
 }
 
 #[test]

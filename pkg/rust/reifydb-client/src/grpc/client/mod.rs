@@ -5,7 +5,11 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::frame::decode::decode_frames;
 pub use reifydb_codec::wire::RawChangePayload;
-use reifydb_value::{error::ValueError, params::Params, value::frame::frame::Frame};
+use reifydb_value::{
+	error::ValueError,
+	params::Params,
+	value::{frame::frame::Frame, queue::claim_count::ClaimCount},
+};
 use tokio::{
 	spawn,
 	sync::{Mutex, mpsc},
@@ -290,7 +294,7 @@ impl GrpcClient {
 		let mut req = Request::new(ProtoQueueClaimRequest {
 			queue: request.queue,
 			worker: request.worker,
-			max_n: request.max_n,
+			max_n: request.count_max.map(ClaimCount::count),
 			lease_ttl: request.lease_ttl,
 			wait_for: request.wait_for,
 		});

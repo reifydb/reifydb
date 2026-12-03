@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, subscription::hydration_rows::HydrationRows};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Throttle(Duration);
@@ -38,14 +38,14 @@ impl Linger {
 #[derive(Debug, Clone)]
 pub struct HydrationConfig {
 	pub enabled: bool,
-	pub max_rows: Option<u64>,
+	pub rows_max: Option<HydrationRows>,
 }
 
 impl Default for HydrationConfig {
 	fn default() -> Self {
 		Self {
 			enabled: true,
-			max_rows: None,
+			rows_max: None,
 		}
 	}
 }

@@ -9,6 +9,7 @@
 pub mod broadcast;
 pub mod context;
 pub mod error;
+pub mod literal_arguments;
 pub mod registry;
 
 use std::{any::Any, sync::Arc};
@@ -16,6 +17,7 @@ use std::{any::Any, sync::Arc};
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use error::RoutineError;
+use literal_arguments::LiteralArguments;
 use reifydb_core::value::column::view::group_by::{GroupId, GroupRows};
 use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
 use serde::{Deserialize, Serialize};
@@ -170,8 +172,8 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 		Ok(None)
 	}
 
-	fn max_literal_arguments(&self) -> usize {
-		0
+	fn literal_arguments_max(&self) -> LiteralArguments {
+		LiteralArguments::new(0)
 	}
 
 	fn aggregate_capabilities(&self) -> &[AggregateFunctionCapability] {

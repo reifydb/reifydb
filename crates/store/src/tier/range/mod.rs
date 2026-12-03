@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod coverage_intervals;
 mod head;
 mod point;
 mod pool;
@@ -9,6 +10,7 @@ mod write;
 
 use std::{borrow::Cow, collections::BTreeMap, fmt::Debug, hash::Hash, mem::size_of, ops::Bound, sync::Arc};
 
+use coverage_intervals::CoverageIntervals;
 use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
@@ -25,11 +27,10 @@ use crate::coverage::{
 	entry::{Entry, PinnedCount},
 	index::CoverageIndex,
 	interval::Interval,
-	plan::{DEFAULT_GAP_GUARD, GapHistogram, Segment},
+	plan::{GapHistogram, Segment, gap_guard::GapGuard},
 	retraction::Retractions,
 };
 
-pub const DEFAULT_COVERAGE_INTERVALS: usize = 256;
 pub const RESERVE_DIVISOR: u64 = 8;
 
 pub trait RowBytes {
@@ -92,9 +93,9 @@ pub trait RangeDomain: Copy + Debug + 'static {
 pub struct RangeConfig {
 	pub shard_bytes: Option<ByteSize>,
 	pub shards: usize,
-	pub gap_guard: usize,
+	pub gap_guard: GapGuard,
 	pub coverage_bytes: Option<ByteSize>,
-	pub coverage_intervals: usize,
+	pub coverage_intervals: CoverageIntervals,
 }
 
 impl RangeConfig {
@@ -102,9 +103,9 @@ impl RangeConfig {
 		Self {
 			shard_bytes: Some(ByteSize::from_mib(4)),
 			shards: 16,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 			coverage_bytes: None,
-			coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+			coverage_intervals: CoverageIntervals::DEFAULT,
 		}
 	}
 }
@@ -269,9 +270,9 @@ struct PoolInner<D: RangeDomain> {
 	coverage: RwLock<CoverageIndex<D::Dimension, D::Key>>,
 	retractions: Retractions,
 	head_changes: Retractions,
-	gap_guard: usize,
+	gap_guard: GapGuard,
 	coverage_bytes: u64,
-	coverage_intervals: usize,
+	coverage_intervals: CoverageIntervals,
 	#[cfg(test)]
 	interlock: Option<tests::MaterializeInterlock<D>>,
 	#[cfg(test)]

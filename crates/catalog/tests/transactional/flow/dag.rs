@@ -12,7 +12,7 @@ use reifydb_core::{
 	testing::{CapturedEvent, CapturedInvocation},
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_transaction::transaction::{TestTransaction, Transaction};
+use reifydb_transaction::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn committed_flow_id(t: &TestEngine, catalog: &Catalog, namespace: &str) -> FlowId {
@@ -188,7 +188,7 @@ fn test_txn_find_flow_reads_the_cache() {
 		&mut event_seq,
 		&mut handler_seq,
 		SessionOp::Admin,
-		true,
+		DenyDefault::new(true),
 	);
 
 	let found = catalog.find_flow(&mut Transaction::Test(Box::new(test_txn.reborrow())), cached.id).unwrap();

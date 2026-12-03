@@ -59,8 +59,8 @@ fn states(t: &TestEngine, queue: QueueId) -> BTreeMap<RowNumber, (Partition, Que
 		.collect()
 }
 
-fn claim(t: &TestEngine, worker: &str, max_n: u32) -> Vec<Frame> {
-	t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {max_n}, duration::seconds(30))"#))
+fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<Frame> {
+	t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(30))"#))
 }
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
@@ -173,7 +173,7 @@ fn test_a_claim_reaches_every_partition_with_depth_from_every_start_point() {
 }
 
 #[test]
-fn test_a_single_claim_drains_across_partitions_up_to_max_n() {
+fn test_a_single_claim_drains_across_partitions_up_to_count_max() {
 	// A walk stopping at the first partition would under-deliver; one ignoring max_n would over-deliver.
 	let t = engine_with_queue(BY_REGION);
 	let rows: Vec<String> = (0..12).map(|i| format!(r#"{{ id: {i}, region: "r{}" }}"#, i % 6)).collect();

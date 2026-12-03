@@ -15,7 +15,7 @@ use reifydb_core::{
 		typed::range::KeyRange,
 	},
 };
-use reifydb_store::coverage::plan::{DEFAULT_GAP_GUARD, Segment};
+use reifydb_store::coverage::plan::{Segment, gap_guard::GapGuard};
 use reifydb_store_commit::{MultiVersionScope, RangeCursor, RawEntry};
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec, value::row_number::RowNumber};
 
@@ -34,7 +34,7 @@ fn tier() -> MultiRangeTier {
 	MultiRangeTier::new(MultiRangeConfig {
 		total_bytes: Some(ByteSize::from_mib(4)),
 		shards: 4,
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 	})
 	.expect("a tier with a byte budget must be constructed")
 }
@@ -43,7 +43,7 @@ fn tight() -> MultiRangeTier {
 	MultiRangeTier::new(MultiRangeConfig {
 		total_bytes: Some(ByteSize::from_kib(4)),
 		shards: 1,
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 	})
 	.expect("a tier with a byte budget must be constructed")
 }

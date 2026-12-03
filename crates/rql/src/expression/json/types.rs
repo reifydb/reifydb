@@ -5,7 +5,7 @@ use reifydb_core::{expression::constant::TypeExpression, internal};
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		constraint::{Constraint, bytes::MaxBytes, precision::Precision, scale::Scale},
+		constraint::{Constraint, bytes::FieldBytes, precision::Precision, scale::Scale},
 		value_type::ValueType,
 	},
 };
@@ -19,7 +19,7 @@ pub(crate) fn type_name(ty: &ValueType) -> String {
 
 pub(crate) fn cast_type_name(to: &TypeExpression) -> String {
 	match &to.constraint {
-		Some(Constraint::MaxBytes(max)) => format!("{}({})", type_name(&to.ty), usize::from(*max)),
+		Some(Constraint::BytesMax(max)) => format!("{}({})", type_name(&to.ty), usize::from(*max)),
 		_ => type_name(&to.ty),
 	}
 }
@@ -37,7 +37,7 @@ pub(crate) fn parse_cast_type(s: &str) -> Result<(ValueType, Option<Constraint>)
 		} else {
 			ValueType::Blob
 		};
-		return Ok((ty, Some(Constraint::MaxBytes(MaxBytes::new(max)))));
+		return Ok((ty, Some(Constraint::BytesMax(FieldBytes::new(max)))));
 	}
 	Ok((parse_type(s)?, None))
 }

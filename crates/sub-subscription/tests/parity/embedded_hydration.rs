@@ -95,7 +95,7 @@ fn embedded_subscribe_without_hydration_skips_existing_rows() {
 			Params::None,
 			HydrationConfig {
 				enabled: false,
-				max_rows: None,
+				rows_max: None,
 			},
 		)
 		.expect("subscribe without hydration");

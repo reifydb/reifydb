@@ -15,7 +15,7 @@ use reifydb_rql::{
 	compiler::CompilationResult,
 	nodes::{RunTestsNode, RunTestsScope},
 };
-use reifydb_transaction::transaction::{TestTransaction, Transaction};
+use reifydb_transaction::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -200,7 +200,7 @@ pub(crate) fn run_tests(
 					&mut event_seq,
 					&mut handler_seq,
 					SessionOp::Admin,
-					true,
+					DenyDefault::new(true),
 				);
 				let (outcome, message) = run_single(
 					vm,
@@ -256,7 +256,7 @@ pub(crate) fn run_tests(
 						&mut event_seq,
 						&mut handler_seq,
 						SessionOp::Admin,
-						true,
+						DenyDefault::new(true),
 					);
 					let (outcome, message) = run_single(
 						vm,

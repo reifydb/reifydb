@@ -125,8 +125,10 @@ fn plant_stale_due_entry(t: &TestEngine, queue: QueueId, partition: Partition, r
 	});
 }
 
-fn claim(t: &TestEngine, worker: &str, max_n: u32, ttl_seconds: u32) -> Vec<Frame> {
-	t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {max_n}, duration::seconds({ttl_seconds}))"#))
+fn claim(t: &TestEngine, worker: &str, count_max: u32, ttl_seconds: u32) -> Vec<Frame> {
+	t.command(&format!(
+		r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds({ttl_seconds}))"#
+	))
 }
 
 fn column(frames: &[Frame], name: &str) -> Vec<Value> {
@@ -206,7 +208,7 @@ fn test_a_claim_moves_the_item_from_depth_to_in_flight() {
 }
 
 #[test]
-fn test_a_claim_never_exceeds_max_n() {
+fn test_a_claim_never_exceeds_count_max() {
 	// max_n is the worker's own concurrency budget. Over-delivering hands a worker more leases
 	// than it can finish before the deadline, which turns into guaranteed lease expiry and
 	// duplicate execution rather than throughput.
@@ -359,7 +361,7 @@ fn test_a_claim_against_an_unknown_queue_reports_the_queue() {
 }
 
 #[test]
-fn test_a_claim_rejects_a_non_positive_max_n() {
+fn test_a_claim_rejects_a_non_positive_count_max() {
 	// max_n of zero or below is a caller bug, not a request for no work; answering it with an
 	// empty result would hide the bug behind a queue that looks permanently idle.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");

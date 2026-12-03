@@ -4,7 +4,7 @@
 use crate::{
 	error::{ColumnReadReason, Diagnostic},
 	fragment::Fragment,
-	value::value_type::ValueType,
+	value::{dictionary::capacity::DictionaryCapacity, value_type::ValueType},
 };
 
 pub(crate) fn serde_deserialize(message: String) -> Diagnostic {
@@ -67,11 +67,20 @@ pub(crate) fn column_read(column_type: ValueType, target: &'static str, reason: 
 	}
 }
 
-pub(crate) fn dictionary_capacity_exceeded(id_type: ValueType, value: u128, max_value: u128) -> Diagnostic {
+pub(crate) fn dictionary_capacity_exceeded(
+	id_type: ValueType,
+	value: u128,
+	value_max: DictionaryCapacity,
+) -> Diagnostic {
 	Diagnostic {
 		code: "DICT_001".to_string(),
 		rql: None,
-		message: format!("dictionary entry ID {} exceeds maximum {} for type {}", value, max_value, id_type),
+		message: format!(
+			"dictionary entry ID {} exceeds maximum {} for type {}",
+			value,
+			value_max.ids(),
+			id_type
+		),
 		column: None,
 		fragment: Fragment::None,
 		label: Some(format!("{} capacity exceeded", id_type)),

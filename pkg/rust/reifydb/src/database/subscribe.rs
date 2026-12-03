@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-#[cfg(feature = "sub_flow")]
 use std::sync::Arc;
 
 #[cfg(feature = "sub_flow")]
@@ -10,6 +9,8 @@ use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire
 use reifydb_sub_core::cleanup::cleanup_subscription_sync;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_subscription::{store::SubscriptionStore, subsystem::SubscriptionSubsystem};
+#[cfg(feature = "sub_flow")]
+use reifydb_value::value::subscription::hydration_rows::HydrationRows;
 #[cfg(feature = "sub_flow")]
 use reifydb_value::{
 	error::ValueError,
@@ -58,7 +59,7 @@ impl Database {
 		let options = SubscribeOptions {
 			hydration: HydrationConfig {
 				enabled: hydration.enabled,
-				max_rows: None,
+				rows_max: None,
 			},
 			..SubscribeOptions::default()
 		};
@@ -110,8 +111,8 @@ impl Database {
 			.try_resolve::<SubscriptionServiceRef>()
 			.ok_or_else(|| ValueError(Box::new(feature_disabled("subscription"))))?;
 		let (_, lease) = acquire_hand_off_lease(&self.engine, &[id])?;
-		let max_rows = hydration.max_rows.unwrap_or(u64::MAX);
-		let outcome = service.hydrate(id, identity, lease, max_rows).map_err(hydrate_error_to_error)?;
+		let rows_max = hydration.rows_max.unwrap_or(HydrationRows::new(u64::MAX));
+		let outcome = service.hydrate(id, identity, lease, rows_max).map_err(hydrate_error_to_error)?;
 		Ok(outcome.batches.into_iter().map(|(op, columns)| Frame::from(columns).with_op(op)).collect())
 	}
 

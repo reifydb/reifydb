@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod gap_guard;
+
+use gap_guard::GapGuard;
 use reifydb_core::key::typed::{Edge, Key};
 
 use crate::coverage::interval::{CoverageSet, Interval};
 
-pub const DEFAULT_GAP_GUARD: usize = 4;
 const HISTOGRAM_SLOTS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,7 +50,7 @@ impl<K: Key> ScanPlan<K> {
 	}
 }
 
-pub fn plan<K, F>(coverage: &CoverageSet<K>, lo: Edge<K>, hi: Edge<K>, guard: usize, exempt: F) -> ScanPlan<K>
+pub fn plan<K, F>(coverage: &CoverageSet<K>, lo: Edge<K>, hi: Edge<K>, guard: GapGuard, exempt: F) -> ScanPlan<K>
 where
 	K: Key,
 	F: Fn(&Interval<K>) -> bool,
@@ -98,7 +100,7 @@ where
 		}
 	}
 
-	if gaps - exempt_gaps > guard {
+	if gaps - exempt_gaps > guard.gaps() {
 		return ScanPlan::full(Interval::new(lo, hi));
 	}
 

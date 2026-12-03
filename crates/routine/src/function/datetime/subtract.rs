@@ -11,7 +11,7 @@ use reifydb_routine_abi::{
 use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{datetimes, durations},
-	date::Date,
+	date::{Date, month_days::MonthDays},
 	datetime::DateTime,
 	value_type::ValueType,
 };
@@ -74,9 +74,9 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeSubtract {
 							year += (total_months - 1).div_euclid(12);
 							month = (total_months - 1).rem_euclid(12) + 1;
 
-							let max_day = days_in_month(year, month as u32);
-							if day > max_day {
-								day = max_day;
+							let day_max = MonthDays::new(days_in_month(year, month as u32));
+							if day > day_max.days() {
+								day = day_max.days();
 							}
 
 							if let Some(base_date) = Date::new(year, month as u32, day) {

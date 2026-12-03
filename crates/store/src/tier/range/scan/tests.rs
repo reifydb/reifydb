@@ -27,10 +27,11 @@ use crate::{
 	coverage::{
 		cursor::{RangeCursor, ServedChunk},
 		interval::Interval,
-		plan::Segment,
+		plan::{Segment, gap_guard::GapGuard},
 	},
 	tier::range::{
-		DEFAULT_COVERAGE_INTERVALS, Materialize, RangeConfig, RangeScan, RangeTier,
+		Materialize, RangeConfig, RangeScan, RangeTier,
+		coverage_intervals::CoverageIntervals,
 		tests::{TestDomain as D, TestPartition},
 		write::MARKER_SWEEP_LIMIT,
 	},
@@ -48,9 +49,9 @@ fn tier(limit: u64, gap_guard: usize) -> RangeTier<D> {
 	RangeTier::<D>::new(RangeConfig {
 		shard_bytes: Some(ByteSize::from_bytes(limit)),
 		shards: 1,
-		gap_guard,
+		gap_guard: GapGuard::new(gap_guard),
 		coverage_bytes: None,
-		coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+		coverage_intervals: CoverageIntervals::DEFAULT,
 	})
 	.expect("a tier with a byte budget must be constructed")
 }
@@ -358,9 +359,9 @@ fn a_serve_refuses_a_plan_a_retraction_raced() {
 			RangeConfig {
 				shard_bytes: Some(ByteSize::from_mib(1)),
 				shards: 1,
-				gap_guard: 4,
+				gap_guard: GapGuard::new(4),
 				coverage_bytes: None,
-				coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+				coverage_intervals: CoverageIntervals::DEFAULT,
 			},
 			Box::new(move |tier: &RangeTier<D>| {
 				if armed.swap(false, Ordering::SeqCst) {

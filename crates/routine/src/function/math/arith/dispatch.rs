@@ -28,7 +28,6 @@ use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
 	constraint::{precision::Precision, scale::Scale},
 	container::varlen_array,
-	decimal::unscaled,
 	value_type::{ValueType, input_types::InputTypes},
 };
 
@@ -103,10 +102,12 @@ pub(crate) fn arith_target(op: CoreArithOp, a: &ValueType, b: &ValueType, fallba
 	else {
 		return target;
 	};
-	let max = unscaled::MAX_DIGITS;
-	let scale = target_scale.max(fallback_scale).min(max);
+	let scale = target_scale.max(fallback_scale).min(Scale::MAX.value());
 	let integer = target_digits.max(fallback_digits);
-	ValueType::decimal(Precision::new(integer.saturating_add(scale).clamp(1, max)), Scale::new(scale))
+	ValueType::decimal(
+		Precision::new(integer.saturating_add(scale).clamp(1, Precision::MAX.value())),
+		Scale::new(scale),
+	)
 }
 
 pub(crate) fn arith_return_type_of(args: &[(ValueType, bool)], op: CoreArithOp, shape: ArithShape) -> ValueType {

@@ -7,7 +7,7 @@ use reifydb_codec::value::decode_value;
 use reifydb_core::interface::catalog::subscription::{HydrationConfig, SubscribeOptions};
 use reifydb_value::{
 	params::Params,
-	value::{Value, duration::Duration},
+	value::{Value, duration::Duration, subscription::hydration_rows::HydrationRows},
 };
 
 use crate::{
@@ -45,7 +45,7 @@ pub fn proto_subscribe_options(proto: Option<generated::SubscribeOptions>) -> Re
 	Ok(SubscribeOptions {
 		hydration: proto.hydration.map_or_else(HydrationConfig::default, |hydration| HydrationConfig {
 			enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
-			max_rows: hydration.max_rows,
+			rows_max: hydration.max_rows.map(HydrationRows::new),
 		}),
 		throttle: proto.throttle.map(|throttle| typed_value_to_duration("throttle", throttle)).transpose()?,
 		linger: proto.linger.map(|linger| typed_value_to_duration("linger", linger)).transpose()?,

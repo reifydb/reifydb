@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod extras;
+
 use reifydb_core::profiler::ProfilerCategoryId;
 use reifydb_value::value::duration::Duration;
 use serde::{Deserialize, Serialize};
@@ -8,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	category::ProfilerCategory,
 	percentile::{PercentileHistogram, ProfilerPercentiles},
+	record::extras::Extras,
 };
 
 pub const DIM_UNSET: DimIdx = 0;
 pub const MAX_DIMENSIONS: usize = 2;
-pub const MAX_EXTRAS: usize = 4;
 
 pub type DimIdx = u32;
 
@@ -24,7 +26,7 @@ pub struct MinimalSpanRecord {
 	pub duration_us: u32,
 	pub self_us: u32,
 	pub dim_indices: [DimIdx; MAX_DIMENSIONS],
-	pub extras: [u64; MAX_EXTRAS],
+	pub extras: [u64; Extras::MAX.count()],
 }
 
 impl MinimalSpanRecord {
@@ -35,7 +37,7 @@ impl MinimalSpanRecord {
 			duration_us,
 			self_us: duration_us,
 			dim_indices: [DIM_UNSET; MAX_DIMENSIONS],
-			extras: [0; MAX_EXTRAS],
+			extras: [0; Extras::MAX.count()],
 		}
 	}
 
@@ -44,7 +46,7 @@ impl MinimalSpanRecord {
 		self
 	}
 
-	pub fn with_extras(mut self, extras: [u64; MAX_EXTRAS]) -> Self {
+	pub fn with_extras(mut self, extras: [u64; Extras::MAX.count()]) -> Self {
 		self.extras = extras;
 		self
 	}
@@ -81,11 +83,11 @@ pub struct AggregateRecord {
 	pub total_us: u64,
 	pub self_us: u64,
 	pub histogram: PercentileHistogram,
-	pub extras_sum: [u64; MAX_EXTRAS],
+	pub extras_sum: [u64; Extras::MAX.count()],
 }
 
 impl AggregateRecord {
-	pub fn fold(&mut self, duration_us: u32, self_us: u32, extras: &[u64; MAX_EXTRAS]) {
+	pub fn fold(&mut self, duration_us: u32, self_us: u32, extras: &[u64; Extras::MAX.count()]) {
 		self.calls = self.calls.saturating_add(1);
 		self.total_us = self.total_us.saturating_add(duration_us as u64);
 		self.self_us = self.self_us.saturating_add(self_us as u64);
@@ -103,7 +105,7 @@ impl AggregateRecord {
 		self.histogram.percentiles_duration()
 	}
 
-	pub fn extras(&self) -> &[u64; MAX_EXTRAS] {
+	pub fn extras(&self) -> &[u64; Extras::MAX.count()] {
 		&self.extras_sum
 	}
 }

@@ -10,7 +10,7 @@ use reifydb_core::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, value_type::ValueType},
+	value::{Value, constraint::arg_count::ArgCount, value_type::ValueType},
 };
 
 use crate::{
@@ -23,8 +23,8 @@ pub struct FunctionRow {
 	pub name: String,
 	pub namespace: Option<String>,
 	pub kind: &'static str,
-	pub min_args: u64,
-	pub max_args: Option<u64>,
+	pub args_min: ArgCount,
+	pub args_max: Option<ArgCount>,
 	pub description: Option<String>,
 	pub alias_of: Option<String>,
 }
@@ -67,8 +67,8 @@ impl BaseVTable for SystemFunctions {
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-		let mut min_args = ColumnBuilder::with_capacity(ValueType::Uint8, len);
-		let mut max_args = ColumnBuilder::with_capacity(ValueType::Uint8, len);
+		let mut args_min = ColumnBuilder::with_capacity(ValueType::Uint8, len);
+		let mut args_max = ColumnBuilder::with_capacity(ValueType::Uint8, len);
 		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut alias_ofs = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 
@@ -76,9 +76,9 @@ impl BaseVTable for SystemFunctions {
 			names.push(row.name.as_str());
 			namespaces.push_value(optional_utf8(&row.namespace));
 			kinds.push(row.kind);
-			min_args.push(row.min_args);
-			max_args.push_value(match row.max_args {
-				Some(n) => Value::Uint8(n),
+			args_min.push(row.args_min.count() as u64);
+			args_max.push_value(match row.args_max {
+				Some(n) => Value::Uint8(n.count() as u64),
 				None => Value::none_of(ValueType::Uint8),
 			});
 			descriptions.push_value(optional_utf8(&row.description));
@@ -89,8 +89,8 @@ impl BaseVTable for SystemFunctions {
 			names.finish("name"),
 			namespaces.finish("namespace"),
 			kinds.finish("kind"),
-			min_args.finish("min_args"),
-			max_args.finish("max_args"),
+			args_min.finish("min_args"),
+			args_max.finish("max_args"),
 			descriptions.finish("description"),
 			alias_ofs.finish("alias_of"),
 		];

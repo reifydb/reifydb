@@ -20,7 +20,10 @@ use reifydb_transaction::{
 	multi::{lease::VersionLeaseGuard, transaction::MultiTransaction},
 	transaction::Transaction,
 };
-use reifydb_value::{error::ValueError, value::identity::IdentityId};
+use reifydb_value::{
+	error::ValueError,
+	value::{identity::IdentityId, subscription::hydration_rows::HydrationRows},
+};
 
 use crate::{
 	store::SubscriptionStore,
@@ -209,7 +212,7 @@ impl SubscriptionService for SubscriptionServiceImpl {
 		sub_id: SubscriptionId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		max_rows: u64,
+		rows_max: HydrationRows,
 	) -> Result<HydrateOutcome, HydrateError> {
 		let flow_id = self.resolve_flow_id(sub_id)?;
 
@@ -224,7 +227,7 @@ impl SubscriptionService for SubscriptionServiceImpl {
 				flow_id,
 				identity,
 				lease,
-				max_rows,
+				rows_max,
 				reply,
 			})
 			.is_err()

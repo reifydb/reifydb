@@ -43,7 +43,7 @@ pub fn render_column_type(
 				dictionary: None,
 			})
 		}
-		Some(Constraint::MaxBytes(max)) => {
+		Some(Constraint::BytesMax(max)) => {
 			let base = render_value_type(constraint.get_type().inner_type(), object)?;
 			Ok(RenderedColumnType {
 				type_text: wrap_option(&constraint.get_type(), format!("{}({})", base, max)),

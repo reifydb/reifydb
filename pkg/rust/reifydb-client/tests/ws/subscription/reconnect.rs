@@ -9,6 +9,7 @@ use std::{future::Future, sync::Arc};
 
 use reifydb_client::{
 	ChangeKind, HydrationConfig, ReconnectOptions, SubscribeItem, SubscriptionConfig, WireFormat, WsClientOptions,
+	reconnect_attempts::ReconnectAttempts,
 };
 use reifydb_value::value::duration::Duration;
 use tokio::{runtime::Runtime, sync::mpsc, time::timeout};
@@ -38,7 +39,7 @@ fn no_hydration() -> SubscriptionConfig {
 	SubscriptionConfig {
 		hydration: HydrationConfig {
 			enabled: false,
-			max_rows: None,
+			rows_max: None,
 		},
 		throttle: None,
 		linger: None,
@@ -70,7 +71,7 @@ fn reconnect_transparently_resubscribes_standalone() {
 		let (recon_tx, mut recon_rx) = mpsc::unbounded_channel();
 		let reconnect = ReconnectOptions {
 			reconnect_delay_ms: 20,
-			max_reconnect_attempts: 20,
+			reconnect_attempts_max: ReconnectAttempts::new(20),
 			on_reconnect: Some(signal_hook(recon_tx)),
 			..Default::default()
 		};
@@ -112,7 +113,7 @@ fn reconnect_resubscribes_every_item_of_one_call() {
 		let (recon_tx, mut recon_rx) = mpsc::unbounded_channel();
 		let reconnect = ReconnectOptions {
 			reconnect_delay_ms: 20,
-			max_reconnect_attempts: 20,
+			reconnect_attempts_max: ReconnectAttempts::new(20),
 			on_reconnect: Some(signal_hook(recon_tx)),
 			..Default::default()
 		};
@@ -173,7 +174,7 @@ fn pending_request_rejected_with_connection_lost() {
 		let proxy = TcpProxy::start(port).await;
 		let reconnect = ReconnectOptions {
 			reconnect_delay_ms: 50,
-			max_reconnect_attempts: 5,
+			reconnect_attempts_max: ReconnectAttempts::new(5),
 			..Default::default()
 		};
 
@@ -205,7 +206,7 @@ fn backoff_is_exponential_then_attempts_are_exhausted() {
 		let (discon_tx, mut discon_rx) = mpsc::unbounded_channel();
 		let reconnect = ReconnectOptions {
 			reconnect_delay_ms: 20,
-			max_reconnect_attempts: 3,
+			reconnect_attempts_max: ReconnectAttempts::new(3),
 			on_reconnect: Some(signal_hook(recon_tx)),
 			on_disconnect: Some(signal_hook(discon_tx)),
 			..Default::default()
@@ -249,7 +250,7 @@ fn explicit_disconnect_disables_reconnect() {
 		let (recon_tx, mut recon_rx) = mpsc::unbounded_channel();
 		let reconnect = ReconnectOptions {
 			reconnect_delay_ms: 20,
-			max_reconnect_attempts: 5,
+			reconnect_attempts_max: ReconnectAttempts::new(5),
 			on_reconnect: Some(signal_hook(recon_tx)),
 			..Default::default()
 		};

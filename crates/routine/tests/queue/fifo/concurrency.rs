@@ -51,9 +51,10 @@ fn enqueue(t: &TestEngine, tenant: &str, id: usize) {
 	t.command(&format!(r#"INSERT test::jobs [{{ id: {id}, tenant: "{tenant}" }}]"#));
 }
 
-fn claim(t: &TestEngine, worker: &str, max_n: usize) -> Vec<Delivery> {
-	let frames =
-		t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {max_n}, duration::seconds(60))"#));
+fn claim(t: &TestEngine, worker: &str, count_max: usize) -> Vec<Delivery> {
+	let frames = t.command(&format!(
+		r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(60))"#
+	));
 	let frame: &Frame = frames.first().expect("claim must always return a frame");
 
 	let column =

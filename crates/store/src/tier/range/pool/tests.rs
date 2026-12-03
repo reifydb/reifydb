@@ -30,12 +30,13 @@ use crate::{
 		entry::{Entry, PinnedCount},
 		index::CoverageIndex,
 		interval::Interval,
-		plan::{DEFAULT_GAP_GUARD, ScanPlan},
+		plan::{ScanPlan, gap_guard::GapGuard},
 		retraction::Retractions,
 	},
 	tier::range::{
-		DEFAULT_COVERAGE_INTERVALS, Partition, PoolInner, RESERVE_DIVISOR, RangeConfig, RangeDomain, RangeTier,
-		Shard, entry_footprint, partition_overhead,
+		Partition, PoolInner, RESERVE_DIVISOR, RangeConfig, RangeDomain, RangeTier, Shard,
+		coverage_intervals::CoverageIntervals,
+		entry_footprint, partition_overhead,
 		tests::{MaterializeInterlock, ServeInterlock, TestDomain as D, TestPartition},
 	},
 };
@@ -51,9 +52,9 @@ fn config(limit_bytes: u64, shards: usize) -> RangeConfig {
 	RangeConfig {
 		shard_bytes: Some(ByteSize::from_bytes(limit_bytes)),
 		shards,
-		gap_guard: DEFAULT_GAP_GUARD,
+		gap_guard: GapGuard::DEFAULT,
 		coverage_bytes: None,
-		coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+		coverage_intervals: CoverageIntervals::DEFAULT,
 	}
 }
 

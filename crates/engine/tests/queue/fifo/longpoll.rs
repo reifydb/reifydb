@@ -10,7 +10,7 @@ use reifydb_core::{execution::ExecutionResult, interface::catalog::id::buffer::Q
 use reifydb_engine::{queue::lookup::find_queue_id, session::Session};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, queue::claim_count::ClaimCount};
 
 const QUEUE: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }";
 
@@ -34,7 +34,7 @@ fn rows(result: &ExecutionResult) -> usize {
 }
 
 fn claim_wait(session: &Session, wait_for: Duration) -> ExecutionResult {
-	session.claim_wait("test::jobs", "w1", 10, Duration::from_seconds(30).unwrap(), wait_for)
+	session.claim_wait("test::jobs", "w1", ClaimCount::new(10), Duration::from_seconds(30).unwrap(), wait_for)
 }
 
 fn queue_id(t: &TestEngine) -> QueueId {
@@ -152,7 +152,7 @@ fn test_an_unknown_queue_faults_instead_of_parking() {
 	let result = worker.claim_wait(
 		"test::missing",
 		"w1",
-		1,
+		ClaimCount::new(1),
 		Duration::from_seconds(30).unwrap(),
 		Duration::from_seconds(30).unwrap(),
 	);

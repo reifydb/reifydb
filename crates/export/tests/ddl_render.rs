@@ -29,7 +29,7 @@ use reifydb_export::{
 };
 use reifydb_value::value::{
 	Value,
-	constraint::{Constraint, TypeConstraint, bytes::MaxBytes},
+	constraint::{Constraint, TypeConstraint, bytes::FieldBytes},
 	dictionary::DictionaryId,
 	duration::Duration,
 	sumtype::SumTypeId,
@@ -125,7 +125,7 @@ fn table_with_plain_and_constrained_columns() {
 				"name",
 				TypeConstraint::with_constraint(
 					ValueType::Utf8,
-					Constraint::MaxBytes(MaxBytes::new(50)),
+					Constraint::BytesMax(FieldBytes::new(50)),
 				),
 			),
 			column(2, "note", TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Utf8)))),

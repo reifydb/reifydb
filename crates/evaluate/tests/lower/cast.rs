@@ -11,7 +11,7 @@ use reifydb_core::{
 use reifydb_evaluate::lower::LoweredExpr;
 use reifydb_value::value::{
 	column_view::ColumnView,
-	constraint::{Constraint, bytes::MaxBytes},
+	constraint::{Constraint, bytes::FieldBytes},
 	value_type::ValueType,
 };
 
@@ -125,7 +125,7 @@ fn a_cast_over_its_byte_limit_fails_like_the_old_path() {
 		"CONSTRAINT_001 \"a\" UTF8 value exceeds maximum byte length: 6 bytes (max: 4 bytes) []",
 	]);
 	let env = Env::new();
-	let expression = cast_constrained(column("a"), ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(4)));
+	let expression = cast_constrained(column("a"), ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(4)));
 	let input = batch(vec![factory::utf8("a", ["ab", "abcdef"])]);
 
 	let lowered = env.lowered(&expression, input.clone());
@@ -142,7 +142,7 @@ fn a_constrained_cast_of_a_constant_already_of_the_target_type_still_checks_its_
 		"CONSTRAINT_001 \"abcdef\" UTF8 value exceeds maximum byte length: 6 bytes (max: 4 bytes) []",
 	]);
 	let env = Env::new();
-	let expression = cast_constrained(text("abcdef"), ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(4)));
+	let expression = cast_constrained(text("abcdef"), ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(4)));
 
 	let lowered = env.lowered(&expression, rows(1));
 	let old = recorded.old(&env, &expression, rows(1));

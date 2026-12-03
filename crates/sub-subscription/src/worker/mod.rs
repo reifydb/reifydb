@@ -32,7 +32,7 @@ use reifydb_runtime::{
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{identity::IdentityId, partition::ScanPartitions},
+	value::{identity::IdentityId, partition::ScanPartitions, subscription::hydration_rows::HydrationRows},
 };
 use tracing::error;
 
@@ -79,7 +79,7 @@ pub enum SubscriptionWorkerMessage {
 		flow_id: FlowId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		max_rows: u64,
+		rows_max: HydrationRows,
 		reply: Box<dyn FnOnce(Result<HydrateOutcome, HydrateError>) + Send>,
 	},
 }
@@ -191,11 +191,11 @@ impl Actor for SubscriptionWorkerActor {
 					flow_id,
 					identity,
 					lease,
-					max_rows,
+					rows_max,
 					reply,
 				} => {
 					let outcome =
-						self.run_hydrate(state, sub_id, flow_id, identity, lease, max_rows);
+						self.run_hydrate(state, sub_id, flow_id, identity, lease, rows_max);
 					reply(outcome);
 				}
 			}

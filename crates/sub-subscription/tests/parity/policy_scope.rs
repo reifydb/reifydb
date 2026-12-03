@@ -77,7 +77,7 @@ fn from_policy_scopes_live_diffs_per_subscriber() {
 			SubscribeOptions {
 				hydration: HydrationConfig {
 					enabled: false,
-					max_rows: None,
+					rows_max: None,
 				},
 				..SubscribeOptions::default()
 			},
@@ -109,7 +109,7 @@ fn root_subscription_bypasses_policies() {
 			SubscribeOptions {
 				hydration: HydrationConfig {
 					enabled: false,
-					max_rows: None,
+					rows_max: None,
 				},
 				..SubscribeOptions::default()
 			},
@@ -141,7 +141,7 @@ fn non_matching_subscriber_receives_no_diffs() {
 			SubscribeOptions {
 				hydration: HydrationConfig {
 					enabled: false,
-					max_rows: None,
+					rows_max: None,
 				},
 				..SubscribeOptions::default()
 			},
@@ -172,7 +172,7 @@ fn subscription_params_resolve_in_flow_filters() {
 			SubscribeOptions {
 				hydration: HydrationConfig {
 					enabled: false,
-					max_rows: None,
+					rows_max: None,
 				},
 				..SubscribeOptions::default()
 			},

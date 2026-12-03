@@ -58,7 +58,7 @@ pub(crate) async fn connect_remote_subscription<S: WireSink, E>(
 	let config = ClientSubscriptionConfig {
 		hydration: ClientHydrationConfig {
 			enabled: hydration.enabled,
-			max_rows: hydration.max_rows,
+			rows_max: hydration.rows_max,
 		},
 		throttle: throttle.map(ClientThrottle::new),
 		linger: linger.map(ClientLinger::new),

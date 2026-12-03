@@ -45,7 +45,7 @@ fn round_decimal(value: &Decimal, digits: i32, precision: Precision, scale: Scal
 	if drop <= 0 {
 		return value.fits(precision.value(), scale);
 	}
-	let drop = drop.min(unscaled::MAX_DIGITS as i32 + 1) as u8;
+	let drop = drop.min(Scale::MAX.value() as i32 + 1) as u8;
 	let rounded = unscaled::round_half_up(value.unscaled(), drop);
 	let unscaled = if rounded == i256::ZERO {
 		i256::ZERO

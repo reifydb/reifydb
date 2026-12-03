@@ -250,7 +250,7 @@ fn inject_scan_with_policies<'a>(
 		}
 	}
 	if !found_policy {
-		result.push(default_deny_filter());
+		result.push(deny_filter_default());
 	}
 	Ok(())
 }
@@ -297,7 +297,7 @@ fn compile_and_push_from_op<'a>(
 }
 
 #[inline]
-fn default_deny_filter<'a>() -> LogicalPlan<'a> {
+fn deny_filter_default<'a>() -> LogicalPlan<'a> {
 	LogicalPlan::Filter(FilterNode {
 		condition: Expression::Constant(ConstantExpression::Bool {
 			fragment: Fragment::internal("false"),

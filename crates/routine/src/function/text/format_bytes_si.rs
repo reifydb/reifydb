@@ -8,7 +8,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
-	constraint::bytes::MaxBytes,
+	constraint::bytes::FieldBytes,
 	container::decimal_array::decimals,
 	value_type::ValueType,
 };
@@ -95,7 +95,7 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytesSi {
 			}
 		};
 
-		Ok(utf8_column(ctx.fragment.text(), MaxBytes::MAX, result_data))
+		Ok(utf8_column(ctx.fragment.text(), FieldBytes::MAX, result_data))
 	}
 }
 

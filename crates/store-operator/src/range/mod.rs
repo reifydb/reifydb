@@ -11,8 +11,8 @@ use reifydb_core::{
 	key::operator::state::{group::GroupId, mask::KeyspaceMask},
 };
 use reifydb_store::{
-	coverage::plan::DEFAULT_GAP_GUARD,
-	tier::range::{DEFAULT_COVERAGE_INTERVALS, RangeConfig},
+	coverage::plan::gap_guard::GapGuard,
+	tier::range::{RangeConfig, coverage_intervals::CoverageIntervals},
 };
 use reifydb_value::byte_size::ByteSize;
 
@@ -21,14 +21,14 @@ use crate::range::tiers::{RangeKeyspaceMetrics, RangeTiers};
 #[derive(Clone, Copy, Debug)]
 pub struct OperatorRangeConfig {
 	pub tier_bytes: Option<ByteSize>,
-	pub gap_guard: usize,
+	pub gap_guard: GapGuard,
 }
 
 impl OperatorRangeConfig {
 	pub fn testing() -> Self {
 		Self {
 			tier_bytes: Some(default::store::OPERATOR_RANGE_TIER_TESTING),
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 		}
 	}
 }
@@ -40,7 +40,7 @@ impl From<OperatorRangeConfig> for RangeConfig {
 			shards: 1,
 			gap_guard: config.gap_guard,
 			coverage_bytes: None,
-			coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+			coverage_intervals: CoverageIntervals::DEFAULT,
 		}
 	}
 }

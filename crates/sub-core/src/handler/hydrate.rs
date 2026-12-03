@@ -11,7 +11,10 @@ use reifydb_engine::subscription::{HydrateError, SubscriptionServiceRef, acquire
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
-	value::{duration::Duration, frame::frame::Frame, identity::IdentityId},
+	value::{
+		duration::Duration, frame::frame::Frame, identity::IdentityId,
+		subscription::hydration_rows::HydrationRows,
+	},
 };
 use tracing::debug;
 
@@ -39,8 +42,8 @@ pub(crate) async fn hydrate_locals<S: WireSink, E>(
 	format: S::Format,
 	subscription_ids: &[SubscriptionId],
 	local_hydrations: &[LocalHydration],
-	effective_max_rows: &HashMap<SubscriptionId, u64>,
-	server_cap: u64,
+	effective_rows_max: &HashMap<SubscriptionId, HydrationRows>,
+	server_cap: HydrationRows,
 ) -> Result<Result<(), SubscribeError<E>>, ValueError> {
 	let hydrating: Vec<SubscriptionId> =
 		local_hydrations.iter().filter(|(_, _, h, _)| h.enabled).map(|(sub_id, _, _, _)| *sub_id).collect();
@@ -65,7 +68,7 @@ pub(crate) async fn hydrate_locals<S: WireSink, E>(
 			if !hydration.enabled {
 				continue;
 			}
-			let max_rows = *effective_max_rows.get(sub_id).unwrap_or(&server_cap);
+			let rows_max = *effective_rows_max.get(sub_id).unwrap_or(&server_cap);
 			if let Err(err) = run_subscription_hydrate(
 				ctx,
 				registry,
@@ -74,7 +77,7 @@ pub(crate) async fn hydrate_locals<S: WireSink, E>(
 				rql,
 				identity,
 				lease.clone(),
-				max_rows,
+				rows_max,
 				format,
 			)
 			.await?
@@ -105,7 +108,7 @@ async fn run_subscription_hydrate<S: WireSink>(
 	rql: &str,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
-	max_rows: u64,
+	rows_max: HydrationRows,
 	format: S::Format,
 ) -> Result<Result<(), SubscriptionHydrateError>, ValueError> {
 	let service: SubscriptionServiceRef = match ctx.engine().services().ioc.resolve() {
@@ -114,16 +117,16 @@ async fn run_subscription_hydrate<S: WireSink>(
 			abort_warming(ctx.engine(), registry, subscription_id).await?;
 			return Ok(Err(SubscriptionHydrateError {
 				rql: rql.to_string(),
-				max_rows,
+				rows_max,
 				kind: SubscriptionHydrateErrorKind::ServiceUnavailable(e.to_string()),
 			}));
 		}
 	};
 
 	#[cfg(not(reifydb_single_threaded))]
-	let hydrated = run_hydrate(service, subscription_id, identity, lease, max_rows).await;
+	let hydrated = run_hydrate(service, subscription_id, identity, lease, rows_max).await;
 	#[cfg(reifydb_single_threaded)]
-	let hydrated = run_hydrate_sync(service, subscription_id, identity, lease, max_rows);
+	let hydrated = run_hydrate_sync(service, subscription_id, identity, lease, rows_max);
 
 	let (version, batches, total): (CommitVersion, Vec<StagedBatch>, Duration) = match hydrated {
 		Ok(t) => t,
@@ -131,7 +134,7 @@ async fn run_subscription_hydrate<S: WireSink>(
 			abort_warming(ctx.engine(), registry, subscription_id).await?;
 			return Ok(Err(SubscriptionHydrateError {
 				rql: rql.to_string(),
-				max_rows,
+				rows_max,
 				kind: SubscriptionHydrateErrorKind::Failed(err),
 			}));
 		}
@@ -169,7 +172,7 @@ async fn run_subscription_hydrate<S: WireSink>(
 		PromoteResult::Promoted(_) | PromoteResult::NotWarming | PromoteResult::NotFound => Ok(()),
 		PromoteResult::Overflowed => Err(SubscriptionHydrateError {
 			rql: rql.to_string(),
-			max_rows,
+			rows_max,
 			kind: SubscriptionHydrateErrorKind::Backpressure,
 		}),
 	})
@@ -177,7 +180,7 @@ async fn run_subscription_hydrate<S: WireSink>(
 
 struct SubscriptionHydrateError {
 	rql: String,
-	max_rows: u64,
+	rows_max: HydrationRows,
 	kind: SubscriptionHydrateErrorKind,
 }
 
@@ -197,7 +200,7 @@ impl SubscriptionHydrateError {
 				index,
 				error: err,
 				rql: self.rql,
-				max_rows: self.max_rows,
+				rows_max: self.rows_max,
 			},
 			SubscriptionHydrateErrorKind::Backpressure => SubscribeError::HydrationBackpressure,
 		}

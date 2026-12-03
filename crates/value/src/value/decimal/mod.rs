@@ -14,7 +14,7 @@ use arrow_buffer::i256;
 use crate::{
 	error::{TypeError, ValueError},
 	fragment::Fragment,
-	value::value_type::ValueType,
+	value::{constraint::scale::Scale, value_type::ValueType},
 };
 
 pub mod parse;
@@ -23,7 +23,7 @@ pub mod unscaled;
 mod from_primitive;
 mod serialize;
 
-use unscaled::{MAX_DIGITS, ParseError, Parsed};
+use unscaled::{ParseError, Parsed};
 
 #[derive(Clone, Debug, Default)]
 pub struct Decimal {
@@ -32,10 +32,8 @@ pub struct Decimal {
 }
 
 impl Decimal {
-	pub const MAX_SCALE: u8 = MAX_DIGITS;
-
 	pub fn from_parts(unscaled: i256, scale: u8) -> Option<Self> {
-		(scale <= MAX_DIGITS && unscaled::in_range(unscaled)).then_some(Self {
+		(scale <= Scale::MAX.value() && unscaled::in_range(unscaled)).then_some(Self {
 			unscaled,
 			scale,
 		})
@@ -90,7 +88,7 @@ impl Decimal {
 			} else {
 				unscaled::MAX
 			},
-			scale: scale.min(MAX_DIGITS),
+			scale: scale.min(Scale::MAX.value()),
 		}
 	}
 
@@ -263,16 +261,19 @@ impl Decimal {
 			return product;
 		}
 		let scale = u16::from(self.scale) + u16::from(other.scale);
-		if scale > u16::from(MAX_DIGITS)
+		if scale > u16::from(Scale::MAX.value())
 			&& let Some(product) = self.unscaled.checked_mul(other.unscaled)
 		{
-			let drop = u8::try_from(scale - u16::from(MAX_DIGITS)).unwrap_or(u8::MAX);
+			let drop = u8::try_from(scale - u16::from(Scale::MAX.value())).unwrap_or(u8::MAX);
 			return Self {
 				unscaled: unscaled::round_half_up(product, drop),
-				scale: MAX_DIGITS,
+				scale: Scale::MAX.value(),
 			};
 		}
-		Self::saturated(self.is_negative() != other.is_negative(), scale.min(u16::from(MAX_DIGITS)) as u8)
+		Self::saturated(
+			self.is_negative() != other.is_negative(),
+			scale.min(u16::from(Scale::MAX.value())) as u8,
+		)
 	}
 
 	pub fn saturating_div(&self, other: &Self) -> Self {

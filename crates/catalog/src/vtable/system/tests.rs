@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{params::Params, value::column_view::ColumnView};
+use reifydb_value::{
+	params::Params,
+	value::{column_view::ColumnView, constraint::arg_count::ArgCount},
+};
 
 use super::{
 	authentication::{credentials::SystemAuthenticationCredentials, methods::SystemAuthenticationMethods},
@@ -140,8 +143,8 @@ fn all_system_vtables() -> Vec<Box<dyn BaseVTable>> {
 			name: "math::total".to_string(),
 			namespace: Some("math".to_string()),
 			kind: "aggregate",
-			min_args: 1,
-			max_args: Some(2),
+			args_min: ArgCount::new(1),
+			args_max: Some(ArgCount::new(2)),
 			description: Some("sum alias".to_string()),
 			alias_of: Some("math::sum".to_string()),
 		}])),

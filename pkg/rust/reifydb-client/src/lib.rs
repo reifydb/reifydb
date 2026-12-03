@@ -20,6 +20,8 @@ pub mod grpc;
 pub mod http;
 #[cfg(any(feature = "ws", feature = "grpc"))]
 mod reconnect;
+#[cfg(any(feature = "ws", feature = "grpc"))]
+pub mod reconnect_attempts;
 #[cfg(any(feature = "http", feature = "ws"))]
 mod session;
 #[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
@@ -44,10 +46,16 @@ pub use error::ClientError;
 pub use grpc::{GrpcChange, GrpcClient, GrpcClientOptions, GrpcSubscription, RawChangePayload};
 #[cfg(feature = "http")]
 pub use http::HttpClient;
+#[cfg(any(feature = "ws", feature = "grpc"))]
+use reconnect_attempts::ReconnectAttempts;
 pub use reifydb_client_derive::FromFrame;
 #[cfg(any(feature = "http", feature = "ws"))]
 use reifydb_codec::json::{to::value_to_json, wire_type::WireValueType};
 pub use reifydb_value as value;
+#[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
+use reifydb_value::value::queue::claim_count::ClaimCount;
+#[cfg(any(feature = "http", feature = "ws"))]
+use reifydb_value::value::subscription::hydration_rows::HydrationRows;
 pub use reifydb_value::{
 	params::Params,
 	value::{
@@ -108,7 +116,7 @@ pub struct LoginResult {
 #[cfg(any(feature = "ws", feature = "grpc"))]
 #[derive(Clone)]
 pub struct ReconnectOptions {
-	pub max_reconnect_attempts: u32,
+	pub reconnect_attempts_max: ReconnectAttempts,
 	pub reconnect_delay_ms: u64,
 	pub connect_timeout_ms: u64,
 	pub on_disconnect: Option<Arc<dyn Fn() + Send + Sync>>,
@@ -119,7 +127,7 @@ pub struct ReconnectOptions {
 impl Default for ReconnectOptions {
 	fn default() -> Self {
 		Self {
-			max_reconnect_attempts: 5,
+			reconnect_attempts_max: ReconnectAttempts::new(5),
 			reconnect_delay_ms: 1000,
 			connect_timeout_ms: 30_000,
 			on_disconnect: None,
@@ -177,7 +185,7 @@ fn subscription_options_to_wire(config: &SubscriptionConfig) -> WireSubscribeOpt
 	WireSubscribeOptions {
 		hydration: WireHydrationOptions {
 			enabled: Some(config.hydration.enabled),
-			max_rows: config.hydration.max_rows,
+			rows_max: config.hydration.rows_max,
 		},
 		throttle: config.throttle.map(|throttle| value_to_wire(Value::Duration(throttle.duration()))),
 		linger: config.linger.map(|linger| value_to_wire(Value::Duration(linger.duration()))),
@@ -251,7 +259,8 @@ pub struct WireHydrationOptions {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub enabled: Option<bool>,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	pub max_rows: Option<u64>,
+	#[serde(rename = "max_rows")]
+	pub rows_max: Option<HydrationRows>,
 }
 
 #[cfg(any(feature = "http", feature = "ws"))]
@@ -299,8 +308,8 @@ pub struct CallRequest {
 pub struct QueueClaimRequest {
 	pub queue: String,
 	pub worker: String,
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub max_n: Option<u32>,
+	#[serde(skip_serializing_if = "Option::is_none", rename = "max_n")]
+	pub count_max: Option<ClaimCount>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub lease_ttl: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -312,8 +321,8 @@ pub struct QueueClaimRequest {
 pub struct WsQueueClaimRequest {
 	pub queue: String,
 	pub worker: String,
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub max_n: Option<u32>,
+	#[serde(skip_serializing_if = "Option::is_none", rename = "max_n")]
+	pub count_max: Option<ClaimCount>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub lease_ttl: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]

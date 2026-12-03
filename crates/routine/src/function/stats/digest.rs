@@ -16,7 +16,7 @@ use reifydb_core::{
 };
 use reifydb_routine_abi::{
 	Accumulator, Arity, Function, FunctionKind, LiteralArgument, LiteralKind, Routine, RoutineInfo,
-	context::FunctionContext, error::RoutineError,
+	context::FunctionContext, error::RoutineError, literal_arguments::LiteralArguments,
 };
 use reifydb_value::{
 	error,
@@ -106,8 +106,8 @@ impl Function for StatsDigest {
 		})))
 	}
 
-	fn max_literal_arguments(&self) -> usize {
-		1
+	fn literal_arguments_max(&self) -> LiteralArguments {
+		LiteralArguments::new(1)
 	}
 }
 

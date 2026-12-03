@@ -74,7 +74,7 @@ use reifydb_core::{
 use reifydb_routine_abi::{Arity, FunctionKind, registry::Routines};
 use reifydb_rql::nodes::TableVirtualScanNode;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, return_error};
+use reifydb_value::{error::ValueError, return_error, value::constraint::arg_count::ArgCount};
 
 use crate::vm::volcano::{
 	query::{QueryContext, QueryNode},
@@ -332,11 +332,11 @@ fn compile_windowed_view_group_vtable(name: &str) -> Option<VTables> {
 fn function_rows(routines: &Routines) -> Vec<FunctionRow> {
 	let mut rows = Vec::new();
 	for entry in routines.list_functions() {
-		let (min_args, max_args) = match entry.function.arity() {
-			Arity::Exact(n) => (n as u64, Some(n as u64)),
-			Arity::Range(min, max) => (min as u64, Some(max as u64)),
-			Arity::AtLeast(n) => (n as u64, None),
-			Arity::Any => (0, None),
+		let (args_min, args_max) = match entry.function.arity() {
+			Arity::Exact(n) => (ArgCount::new(n), Some(ArgCount::new(n))),
+			Arity::Range(min, max) => (ArgCount::new(min), Some(ArgCount::new(max))),
+			Arity::AtLeast(n) => (ArgCount::new(n), None),
+			Arity::Any => (ArgCount::new(0), None),
 		};
 		let namespace = entry.name.rsplit_once("::").map(|(ns, _)| ns.to_string());
 		let description = entry.function.info().description.clone();
@@ -349,8 +349,8 @@ fn function_rows(routines: &Routines) -> Vec<FunctionRow> {
 					FunctionKind::Aggregate => "aggregate",
 					FunctionKind::Generator => "generator",
 				},
-				min_args,
-				max_args,
+				args_min,
+				args_max,
 				description: description.clone(),
 				alias_of: entry.alias_of.clone(),
 			});

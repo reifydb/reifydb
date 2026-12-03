@@ -140,15 +140,15 @@ pub(crate) fn check_rows<V: ValidationMode>(
 
 fn first_constraint_failure(column: &Column, view: &ColumnView<'_>, filled: &[usize], limit: usize) -> Option<usize> {
 	let target = column.constraint.get_type();
-	let max_bytes = match column.constraint.constraint() {
-		Some(Constraint::MaxBytes(max)) => Some(usize::from(*max)),
+	let bytes_max = match column.constraint.constraint() {
+		Some(Constraint::BytesMax(max)) => Some(usize::from(*max)),
 		_ => None,
 	};
 	(0..limit).find(|&row| {
 		if view.none_at(row) {
 			return !target.is_option() && filled.binary_search(&row).is_err();
 		}
-		match (target.inner_type(), max_bytes) {
+		match (target.inner_type(), bytes_max) {
 			(ValueType::Utf8, Some(max)) => view.get_str(row).is_some_and(|text| text.len() > max),
 			(ValueType::Blob, Some(max)) => view.get_bytes(row).is_some_and(|bytes| bytes.len() > max),
 			_ => false,

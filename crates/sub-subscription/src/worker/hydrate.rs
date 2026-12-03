@@ -32,7 +32,8 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		diff_type::DiffType, duration::Duration, identity::IdentityId, partition::ScanPartitions,
-		row_number::RowNumber, system_columns::require_row_numbers,
+		row_number::RowNumber, subscription::hydration_rows::HydrationRows,
+		system_columns::require_row_numbers,
 	},
 };
 
@@ -51,7 +52,7 @@ impl SubscriptionWorkerActor {
 		flow_id: FlowId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		max_rows: u64,
+		rows_max: HydrationRows,
 	) -> Result<HydrateOutcome, HydrateError> {
 		let hydrate_start = self.engine.clock().instant();
 		let Some(flow_state) = state.flows.get(&flow_id).filter(|flow_state| flow_state.identity == identity)
@@ -101,12 +102,12 @@ impl SubscriptionWorkerActor {
 				|_, change| {
 					self.apply_chunk(flow_engine, flow_state, &base_query, change, flow_id)?;
 					snapshot.fold(self.delivery.take_staged(sub_id))?;
-					if snapshot.len() > max_rows {
+					if snapshot.len() > rows_max.rows() {
 						over_cap = true;
 						return internal_err!(
 							"the backfill of subscription {} passed its cap of {} rows",
 							sub_id.0,
-							max_rows
+							rows_max.rows()
 						);
 					}
 					Ok(())
@@ -116,7 +117,7 @@ impl SubscriptionWorkerActor {
 		let batches = match backfilled {
 			Ok(_) => snapshot.into_batches(newest_first).map_err(HydrateError::from),
 			Err(_) if over_cap => Err(HydrateError::RowCapExceeded {
-				cap: max_rows,
+				cap: rows_max.rows(),
 				bound: hydration_bound(&flow),
 			}),
 			Err(e) => Err(HydrateError::from(e)),

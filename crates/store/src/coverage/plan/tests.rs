@@ -3,7 +3,7 @@
 
 use reifydb_core::key::typed::{Edge, OpaqueKey};
 
-use super::{DEFAULT_GAP_GUARD, GapHistogram, ScanPlan, Segment, plan};
+use super::{GapHistogram, ScanPlan, Segment, gap_guard::GapGuard, plan};
 use crate::coverage::interval::{CoverageSet, Interval};
 
 fn edge(bytes: &[u8]) -> Edge<OpaqueKey> {
@@ -64,7 +64,7 @@ fn full_plan_is_one_non_exempt_gap_spanning_the_whole_range() {
 fn empty_coverage_plans_one_gap_over_the_whole_range() {
 	let coverage = CoverageSet::new();
 
-	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), DEFAULT_GAP_GUARD, |_| false);
+	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), GapGuard::DEFAULT, |_| false);
 
 	assert_eq!(plan.segments.len(), 1);
 	assert_eq!(interval_of(&plan.segments[0]), &Interval::new(edge(b"a"), Edge::of(b"m")));
@@ -79,7 +79,7 @@ fn total_coverage_plans_one_ram_segment_and_no_gaps() {
 	let mut coverage = CoverageSet::new();
 	coverage.extend(edge(b"a"), Edge::Top);
 
-	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), DEFAULT_GAP_GUARD, |_| false);
+	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), GapGuard::DEFAULT, |_| false);
 
 	assert_eq!(plan.segments, vec![Segment::Resident(Interval::new(edge(b"a"), Edge::of(b"m")))]);
 	assert_eq!(plan.gaps, 0);
@@ -93,7 +93,7 @@ fn plan_alternates_ram_and_gap_leaving_no_hole() {
 	coverage.extend(edge(b"a"), Edge::of(b"d"));
 	coverage.extend(edge(b"f"), Edge::of(b"h"));
 
-	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), DEFAULT_GAP_GUARD, |_| false);
+	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), GapGuard::DEFAULT, |_| false);
 
 	assert_eq!(
 		plan.segments,
@@ -123,7 +123,8 @@ fn plan_alternates_ram_and_gap_leaving_no_hole() {
 fn exempt_gaps_do_not_trip_the_guard() {
 	let coverage = punched();
 
-	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), 1, |interval| interval.start != edge(b"a"));
+	let plan =
+		plan(&coverage, edge(b"a"), Edge::of(b"m"), GapGuard::new(1), |interval| interval.start != edge(b"a"));
 
 	assert_eq!(plan.gaps, 6);
 	assert_eq!(plan.exempted, 5);
@@ -135,7 +136,7 @@ fn exempt_gaps_do_not_trip_the_guard() {
 fn non_exempt_gaps_beyond_the_guard_degrade_to_one_full_scan() {
 	let coverage = punched();
 
-	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), DEFAULT_GAP_GUARD, |_| false);
+	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), GapGuard::DEFAULT, |_| false);
 
 	assert!(plan.degraded);
 	assert_eq!(
@@ -153,7 +154,7 @@ fn non_exempt_gaps_beyond_the_guard_degrade_to_one_full_scan() {
 fn non_exempt_gaps_exactly_at_the_guard_are_served() {
 	let coverage = punched();
 
-	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), 6, |_| false);
+	let plan = plan(&coverage, edge(b"a"), Edge::of(b"m"), GapGuard::new(6), |_| false);
 
 	assert!(!plan.degraded);
 	assert_eq!(plan.gaps, 6);
@@ -165,7 +166,7 @@ fn unbounded_upper_end_keeps_its_trailing_gap_open() {
 	let mut coverage = CoverageSet::new();
 	coverage.extend(edge(b"d"), Edge::of(b"f"));
 
-	let plan = plan(&coverage, edge(b"a"), Edge::Top, DEFAULT_GAP_GUARD, |_| false);
+	let plan = plan(&coverage, edge(b"a"), Edge::Top, GapGuard::DEFAULT, |_| false);
 
 	assert_eq!(
 		plan.segments,
@@ -188,12 +189,12 @@ fn unbounded_upper_end_keeps_its_trailing_gap_open() {
 fn empty_range_plans_nothing() {
 	let coverage = punched();
 
-	let inverted = plan(&coverage, edge(b"m"), Edge::of(b"a"), DEFAULT_GAP_GUARD, |_| false);
+	let inverted = plan(&coverage, edge(b"m"), Edge::of(b"a"), GapGuard::DEFAULT, |_| false);
 	assert!(inverted.segments.is_empty());
 	assert_eq!(inverted.gaps, 0);
 	assert!(!inverted.degraded);
 
-	let degenerate = plan(&coverage, edge(b"d"), Edge::of(b"d"), DEFAULT_GAP_GUARD, |_| false);
+	let degenerate = plan(&coverage, edge(b"d"), Edge::of(b"d"), GapGuard::DEFAULT, |_| false);
 	assert!(degenerate.segments.is_empty());
 	assert_eq!(degenerate.gaps, 0);
 	assert!(!degenerate.degraded);

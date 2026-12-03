@@ -4,7 +4,10 @@
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
-use reifydb_value::{error::ValueError, value::duration::Duration};
+use reifydb_value::{
+	error::ValueError,
+	value::{duration::Duration, subscription::hydration_rows::HydrationRows},
+};
 
 use crate::interface::catalog::id::subscription::SubscriptionId;
 
@@ -19,14 +22,14 @@ pub type SubscriptionInspectorRef = Arc<dyn SubscriptionInspector>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HydrationConfig {
 	pub enabled: bool,
-	pub max_rows: Option<u64>,
+	pub rows_max: Option<HydrationRows>,
 }
 
 impl Default for HydrationConfig {
 	fn default() -> Self {
 		Self {
 			enabled: true,
-			max_rows: None,
+			rows_max: None,
 		}
 	}
 }

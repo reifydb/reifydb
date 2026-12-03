@@ -12,7 +12,7 @@ use reifydb::{
 	},
 	routine::abi::{
 		Accumulator, Arity, Function, FunctionKind, LiteralArgument, LiteralKind, Routine, RoutineInfo,
-		broadcast::row_of, context::FunctionContext, error::RoutineError,
+		broadcast::row_of, context::FunctionContext, error::RoutineError, literal_arguments::LiteralArguments,
 	},
 	value::{
 		fragment::Fragment,
@@ -57,8 +57,8 @@ impl Function for PngRoutine {
 		Arity::Exact(2)
 	}
 
-	fn max_literal_arguments(&self) -> usize {
-		1
+	fn literal_arguments_max(&self) -> LiteralArguments {
+		LiteralArguments::new(1)
 	}
 
 	fn accumulator(

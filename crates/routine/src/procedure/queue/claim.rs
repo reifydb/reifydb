@@ -44,6 +44,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		duration::Duration,
 		partition::Partition,
+		queue::claim_count::ClaimCount,
 		row_number::RowNumber,
 		system_columns::{SystemColumn, with_system_column},
 		value_type::ValueType,
@@ -107,20 +108,20 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueClaim {
 		let args = extract_args(PROCEDURE, ctx.params, 4)?;
 		let worker = non_empty_utf8(&args[0], 0)?;
 		let queue_name = utf8_arg(PROCEDURE, &args[1], 1)?;
-		let max_n = positive_count(&args[2], 2)?;
+		let count_max = positive_count(&args[2], 2)?;
 		let lease_ttl = positive_duration(&args[3], 3)?;
 
 		let span = Span::current();
 		span.record("queue", queue_name.as_str());
 		span.record("worker", worker.as_str());
-		span.record("requested", max_n);
+		span.record("requested", count_max.count());
 
 		let now = ctx.runtime_context.clock.now();
 		let queue = resolve_queue_by_name(ctx.catalog, &mut *ctx.tx, &queue_name, &ctx.fragment)?;
 
 		let single = ctx.tx.single().clone();
 
-		let leases = lease_due_items(ctx, &single, &queue, &worker, max_n, lease_ttl, now)?;
+		let leases = lease_due_items(ctx, &single, &queue, &worker, count_max, lease_ttl, now)?;
 		span.record("claimed", leases.len());
 
 		claimed_columns(ctx, &queue, &worker, &leases)
@@ -138,7 +139,7 @@ fn non_empty_utf8(value: &Value, argument_index: usize) -> Result<String, Routin
 	Ok(text)
 }
 
-fn positive_count(value: &Value, argument_index: usize) -> Result<usize, RoutineError> {
+fn positive_count(value: &Value, argument_index: usize) -> Result<ClaimCount, RoutineError> {
 	let count = match value {
 		Value::Int1(v) => i128::from(*v),
 		Value::Int2(v) => i128::from(*v),
@@ -165,7 +166,7 @@ fn positive_count(value: &Value, argument_index: usize) -> Result<usize, Routine
 		});
 	}
 
-	Ok(count.min(i128::from(u32::MAX)) as usize)
+	Ok(ClaimCount::new(count.min(i128::from(u32::MAX)) as u32))
 }
 
 fn positive_duration(value: &Value, argument_index: usize) -> Result<Duration, RoutineError> {
@@ -189,7 +190,7 @@ fn lease_due_items(
 	single: &SingleTransaction,
 	queue: &Queue,
 	worker: &str,
-	max_n: usize,
+	count_max: ClaimCount,
 	lease_ttl: Duration,
 	now: DateTime,
 ) -> Result<Vec<Lease>, RoutineError> {
@@ -200,14 +201,14 @@ fn lease_due_items(
 		while let Some(range) = next {
 			let page = partition_counters_page(&context, single, range)?;
 			for (partition, counters) in page.counters {
-				if leases.len() >= max_n {
+				if leases.len() >= count_max.count() as usize {
 					return Ok(leases);
 				}
 				if counters.depth == 0 {
 					continue;
 				}
 
-				let need = max_n - leases.len();
+				let need = count_max.count() as usize - leases.len();
 				leases.extend(lease_from_partition(
 					ctx, single, queue, partition, need, lease_ttl, now,
 				)?);

@@ -54,8 +54,8 @@ fn queue_id(t: &TestEngine, name: &str) -> u64 {
 	only_uint8(&queue_row(t, name), "id")
 }
 
-fn claim(t: &TestEngine, worker: &str, max_n: u32) -> Vec<Frame> {
-	t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {max_n}, duration::seconds(30))"#))
+fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<Frame> {
+	t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(30))"#))
 }
 
 fn tokens(frames: &[Frame]) -> Vec<String> {

@@ -11,7 +11,7 @@ use reifydb_core::{
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
-use reifydb_routine_abi::{LiteralArgument, LiteralKind};
+use reifydb_routine_abi::{LiteralArgument, LiteralKind, literal_arguments::LiteralArguments};
 use reifydb_value::fragment::{Fragment, StatementColumn, StatementLine};
 
 use super::parse::literal_arguments;
@@ -48,7 +48,7 @@ fn number(text: &str, column: u32) -> Expression {
 
 #[test]
 fn a_number_literal_reaches_the_accumulator_with_its_source_text_and_location() {
-	let literals = literal_arguments(&call(vec![column("x"), number("0.010", 24)]), 1)
+	let literals = literal_arguments(&call(vec![column("x"), number("0.010", 24)]), LiteralArguments::new(1))
 		.expect("one literal must fit one literal slot");
 
 	assert_eq!(
@@ -67,8 +67,8 @@ fn a_text_literal_is_passed_as_text_not_as_a_number() {
 		fragment: located("0.01", 24),
 	});
 
-	let literals =
-		literal_arguments(&call(vec![column("x"), text]), 1).expect("one literal must fit one literal slot");
+	let literals = literal_arguments(&call(vec![column("x"), text]), LiteralArguments::new(1))
+		.expect("one literal must fit one literal slot");
 
 	assert_eq!(literals.len(), 1, "exactly one literal argument must be passed");
 	assert_eq!(literals[0].kind, LiteralKind::Text, "a text literal must keep its text kind");
@@ -76,7 +76,7 @@ fn a_text_literal_is_passed_as_text_not_as_a_number() {
 
 #[test]
 fn a_column_as_a_literal_argument_reports_aggregate_010() {
-	let err = literal_arguments(&call(vec![column("x"), column("acc")]), 1).unwrap_err();
+	let err = literal_arguments(&call(vec![column("x"), column("acc")]), LiteralArguments::new(1)).unwrap_err();
 
 	assert_eq!(err.0.code, "AGGREGATE_010", "a column as a literal argument must report AGGREGATE_010");
 	assert_eq!(err.0.fragment.text(), "acc", "the error must point at the offending argument");
@@ -84,8 +84,11 @@ fn a_column_as_a_literal_argument_reports_aggregate_010() {
 
 #[test]
 fn arguments_beyond_the_literal_slots_report_too_many_arguments_before_the_literal_check() {
-	let over_one_slot = literal_arguments(&call(vec![column("x"), column("y"), column("z")]), 1).unwrap_err();
-	let over_no_slot = literal_arguments(&call(vec![column("x"), column("y")]), 0).unwrap_err();
+	let over_one_slot =
+		literal_arguments(&call(vec![column("x"), column("y"), column("z")]), LiteralArguments::new(1))
+			.unwrap_err();
+	let over_no_slot =
+		literal_arguments(&call(vec![column("x"), column("y")]), LiteralArguments::new(0)).unwrap_err();
 
 	assert_eq!(over_one_slot.0.code, "FUNCTION_003", "three arguments over one literal slot is too many");
 	assert!(

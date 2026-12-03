@@ -9,7 +9,7 @@ use std::fmt;
 
 use reifydb_client::{
 	GrpcClient, GrpcClientOptions, GrpcSubscription, RawChangePayload, ReconnectOptions, SubscribeItem,
-	SubscriptionConfig, WireFormat, value::error::ValueError,
+	SubscriptionConfig, WireFormat, reconnect_attempts::ReconnectAttempts, value::error::ValueError,
 };
 use tokio::{select, sync::watch};
 
@@ -49,7 +49,7 @@ pub async fn connect_remote(
 	let options = GrpcClientOptions {
 		format: wire_format,
 		reconnect: ReconnectOptions {
-			max_reconnect_attempts: 0,
+			reconnect_attempts_max: ReconnectAttempts::new(0),
 			..Default::default()
 		},
 	};

@@ -35,7 +35,7 @@ use reifydb_value::{
 		Value,
 		blob::Blob,
 		column_view::ColumnView,
-		constraint::{bytes::MaxBytes, precision::Precision, scale::Scale},
+		constraint::{bytes::FieldBytes, precision::Precision, scale::Scale},
 		container::{digest_array::digest_array, primitive, varlen_array},
 		date::Date,
 		datetime::DateTime,
@@ -819,10 +819,10 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 	]
 }
 
-fn nullable_column(ty: ValueType, max_bytes: Option<MaxBytes>, array: ArrayRef) -> Column {
+fn nullable_column(ty: ValueType, bytes_max: Option<FieldBytes>, array: ArrayRef) -> Column {
 	let field_type = FieldType {
 		value_type: Some(option_of(ty)),
-		max_bytes,
+		bytes_max,
 		..FieldType::default()
 	};
 	named("a", field_type, array)
@@ -890,12 +890,12 @@ fn bignum_any_and_digest_columns_round_trip() {
 
 #[test]
 fn nullable_blocks_round_trip() {
-	// A nullable column must stay nullable with or without a none bitmap, and keep its max_bytes.
+	// A nullable column must stay nullable with or without a none bitmap, and keep its bytes_max.
 	assert_all_round_trip(vec![
 		("nullable_int4_all_set_bitmap", nullable_column(ValueType::Int4, None, all_valid_int4(vec![1, 2, 3]))),
 		(
 			"nullable_utf8_all_set_bitmap",
-			nullable_column(ValueType::Utf8, Some(MaxBytes::MAX), all_valid_utf8(vec!["a", "bc"])),
+			nullable_column(ValueType::Utf8, Some(FieldBytes::MAX), all_valid_utf8(vec!["a", "bc"])),
 		),
 		(
 			"nullable_int4_without_bitmap",

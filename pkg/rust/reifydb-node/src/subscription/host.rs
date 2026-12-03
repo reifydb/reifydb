@@ -9,9 +9,10 @@ use reifydb::{
 	sub_core::host::{SubscribeContext, SubscribeHost},
 	value::value::duration::Duration,
 };
+use reifydb_value::value::subscription::hydration_rows::HydrationRows;
 
 /// Matches the server defaults so a subscription that is refused here would be refused there too.
-const MAX_HYDRATION_ROWS: u64 = 10_000;
+const HYDRATION_ROWS_MAX: HydrationRows = HydrationRows::new(10_000);
 
 /// Runs subscribe statements straight against the engine.
 ///
@@ -31,7 +32,7 @@ impl NodeSubscribeHost {
 				db.engine().clone(),
 				db.clock().clone(),
 				rng,
-				MAX_HYDRATION_ROWS,
+				HYDRATION_ROWS_MAX,
 				Duration::from_milliseconds(50).unwrap(),
 				Duration::zero(),
 			),

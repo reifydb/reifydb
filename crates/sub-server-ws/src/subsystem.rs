@@ -81,7 +81,7 @@ impl WsSubsystem {
 		poll_batch_size: usize,
 		subscription_store: Option<Arc<SubscriptionStore>>,
 	) -> Result<Self, ValueError> {
-		let max_connections = state.max_connections();
+		let connections_max = state.connections_max();
 		let clock = state.clock().clone();
 		let subsystem = Self {
 			bind_addr,
@@ -94,7 +94,7 @@ impl WsSubsystem {
 			shutdown_tx: Arc::new(Mutex::new(None)),
 			shutdown_complete_rx: Mutex::new(None),
 			admin_shutdown_complete_rx: Mutex::new(None),
-			connection_semaphore: Arc::new(Semaphore::new(max_connections)),
+			connection_semaphore: Arc::new(Semaphore::new(connections_max.connections())),
 			runtime,
 			registry: Arc::new(SubscriptionRegistry::new(clock)),
 			poll_batch_size,
@@ -293,7 +293,7 @@ impl Subsystem for WsSubsystem {
 	fn health_status(&self) -> HealthStatus {
 		if self.running.load(Ordering::SeqCst) {
 			let active = self.active_connections.load(Ordering::SeqCst);
-			let max = self.state.max_connections();
+			let max = self.state.connections_max().connections();
 
 			if active > max * 90 / 100 {
 				HealthStatus::Warning {

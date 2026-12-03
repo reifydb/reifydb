@@ -14,8 +14,12 @@ use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::query::QueryPlan;
 use reifydb_rql_frontend::ast::parse_str;
-use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
-use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};
+use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault, query::QueryTransaction};
+use reifydb_value::{
+	error::ValueError,
+	params::Params,
+	value::{duration::Duration, subscription::hydration_rows::HydrationRows},
+};
 use tracing::instrument;
 
 use crate::{
@@ -33,8 +37,8 @@ impl Executor {
 		params: Params,
 		options: SubscribeOptions,
 	) -> Result<SubscribeOutcome, ValueError> {
-		if options.hydration.max_rows == Some(0) {
-			return Err(ValueError(Box::new(subscription::hydration_max_rows_zero())));
+		if options.hydration.rows_max == Some(HydrationRows::new(0)) {
+			return Err(ValueError(Box::new(subscription::hydration_rows_max_zero())));
 		}
 		if let Some(throttle) = options.throttle.filter(Duration::is_negative) {
 			return Err(ValueError(Box::new(subscription::negative_throttle(throttle))));
@@ -54,7 +58,7 @@ impl Executor {
 		PolicyEvaluator::new(&self.0, &symbols).enforce_session_policy(
 			&mut Transaction::Query(&mut *txn),
 			SessionOp::Subscription,
-			true,
+			DenyDefault::new(true),
 		)?;
 
 		let mut tx = Transaction::Query(txn);

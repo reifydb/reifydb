@@ -27,7 +27,7 @@ impl<'a> ServerSubscribeHost<'a> {
 			state.engine_clone(),
 			state.clock().clone(),
 			state.rng().clone(),
-			state.subscribe_max_hydration_rows(),
+			state.subscribe_hydration_rows_max(),
 			state.subscribe_min_throttle(),
 			state.subscribe_min_linger(),
 		);

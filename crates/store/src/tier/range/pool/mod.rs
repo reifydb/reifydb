@@ -15,7 +15,12 @@ use reifydb_value::byte_size::ByteSize;
 use rustc_hash::{FxHashMap, FxHasher};
 
 use crate::{
-	coverage::{entry::Entry, index::CoverageIndex, plan::GapHistogram, retraction::Retractions},
+	coverage::{
+		entry::Entry,
+		index::CoverageIndex,
+		plan::{GapHistogram, gap_guard::GapGuard},
+		retraction::Retractions,
+	},
 	tier::range::{
 		Partition, PoolInner, Progress, RESERVE_DIVISOR, RangeBucketMetrics, RangeComposition, RangeConfig,
 		RangeDomain, RangeMetrics, RangeShardMetrics, RangeTier, Shard, account, entry_footprint,
@@ -107,7 +112,7 @@ impl<D: RangeDomain> RangeTier<D> {
 		self.inner.head_changes.record()
 	}
 
-	pub(crate) fn gap_guard(&self) -> usize {
+	pub(crate) fn gap_guard(&self) -> GapGuard {
 		self.inner.gap_guard
 	}
 

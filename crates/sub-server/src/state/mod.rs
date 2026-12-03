@@ -11,7 +11,9 @@ use reifydb_runtime::{
 	},
 	context::{clock::Clock, rng::Rng},
 };
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{
+	duration::Duration, server::connections::Connections, subscription::hydration_rows::HydrationRows,
+};
 use tracing::instrument;
 
 use crate::{actor::ServerActor, interceptor::RequestInterceptorChain};
@@ -22,11 +24,11 @@ pub struct StateConfig {
 
 	pub request_timeout: Duration,
 
-	pub max_connections: usize,
+	pub connections_max: Connections,
 
 	pub admin_enabled: bool,
 
-	pub subscribe_max_hydration_rows: u64,
+	pub subscribe_hydration_rows_max: HydrationRows,
 
 	pub subscribe_min_throttle: Duration,
 
@@ -44,9 +46,9 @@ impl Default for StateConfig {
 		Self {
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			request_timeout: Duration::from_seconds(60).unwrap(),
-			max_connections: 10_000,
+			connections_max: Connections::new(10_000),
 			admin_enabled: false,
-			subscribe_max_hydration_rows: 10_000,
+			subscribe_hydration_rows_max: HydrationRows::new(10_000),
 			subscribe_min_throttle: Duration::from_milliseconds(50).unwrap(),
 			subscribe_min_linger: Duration::zero(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
@@ -71,8 +73,8 @@ impl StateConfig {
 		self
 	}
 
-	pub fn max_connections(mut self, max: usize) -> Self {
-		self.max_connections = max;
+	pub fn connections_max(mut self, max: Connections) -> Self {
+		self.connections_max = max;
 		self
 	}
 
@@ -81,8 +83,8 @@ impl StateConfig {
 		self
 	}
 
-	pub fn subscribe_max_hydration_rows(mut self, n: u64) -> Self {
-		self.subscribe_max_hydration_rows = n;
+	pub fn subscribe_hydration_rows_max(mut self, n: HydrationRows) -> Self {
+		self.subscribe_hydration_rows_max = n;
 		self
 	}
 
@@ -187,8 +189,8 @@ impl AppState {
 	}
 
 	#[inline]
-	pub fn max_connections(&self) -> usize {
-		self.config.max_connections
+	pub fn connections_max(&self) -> Connections {
+		self.config.connections_max
 	}
 
 	#[inline]
@@ -197,8 +199,8 @@ impl AppState {
 	}
 
 	#[inline]
-	pub fn subscribe_max_hydration_rows(&self) -> u64 {
-		self.config.subscribe_max_hydration_rows
+	pub fn subscribe_hydration_rows_max(&self) -> HydrationRows {
+		self.config.subscribe_hydration_rows_max
 	}
 
 	#[inline]

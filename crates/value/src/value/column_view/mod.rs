@@ -15,7 +15,7 @@ use crate::{
 	error::{ColumnReadReason, ValueError},
 	value::{
 		Value,
-		constraint::bytes::MaxBytes,
+		constraint::bytes::FieldBytes,
 		container::{decimal_array::DecimalView, varlen_array::utf8_get_value},
 		dictionary::DictionaryId,
 		enum_variant::EnumVariant,
@@ -47,7 +47,7 @@ pub enum ViewData<'a> {
 	Uint16(&'a FixedSizeBinaryArray),
 	Utf8 {
 		container: &'a LargeStringArray,
-		max_bytes: MaxBytes,
+		bytes_max: FieldBytes,
 	},
 	Enum {
 		container: &'a LargeStringArray,
@@ -62,7 +62,7 @@ pub enum ViewData<'a> {
 	Uuid7(&'a FixedSizeBinaryArray),
 	Blob {
 		container: &'a LargeBinaryArray,
-		max_bytes: MaxBytes,
+		bytes_max: FieldBytes,
 	},
 	Decimal(DecimalView<'a>),
 	Any {
@@ -143,7 +143,7 @@ fn view_data<'a>(array: &'a ArrayRef, field: &'a Field) -> Result<ViewData<'a>, 
 		ValueType::Uint16 => ViewData::Uint16(downcast(array, field)?),
 		ValueType::Utf8 => ViewData::Utf8 {
 			container: downcast(array, field)?,
-			max_bytes: field_type.max_bytes.unwrap_or(MaxBytes::MAX),
+			bytes_max: field_type.bytes_max.unwrap_or(FieldBytes::MAX),
 		},
 		ValueType::Enum(name) => ViewData::Enum {
 			container: downcast(array, field)?,
@@ -158,7 +158,7 @@ fn view_data<'a>(array: &'a ArrayRef, field: &'a Field) -> Result<ViewData<'a>, 
 		ValueType::Uuid7 => ViewData::Uuid7(downcast(array, field)?),
 		ValueType::Blob => ViewData::Blob {
 			container: downcast(array, field)?,
-			max_bytes: field_type.max_bytes.unwrap_or(MaxBytes::MAX),
+			bytes_max: field_type.bytes_max.unwrap_or(FieldBytes::MAX),
 		},
 		ValueType::Decimal {
 			..

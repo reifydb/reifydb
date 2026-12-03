@@ -6,7 +6,7 @@ use arrow_schema::FieldRef;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{column_view::ColumnView, constraint::bytes::MaxBytes, value_type::ValueType};
+use reifydb_value::value::{column_view::ColumnView, constraint::bytes::FieldBytes, value_type::ValueType};
 
 use crate::function::support::column::utf8_column;
 
@@ -53,7 +53,7 @@ impl<'a> Routine<FunctionContext<'a>> for Type {
 
 		let result_data: Vec<String> = vec![type_name; row_count];
 
-		Ok(utf8_column(ctx.fragment.text(), MaxBytes::MAX, LargeStringArray::from(result_data)))
+		Ok(utf8_column(ctx.fragment.text(), FieldBytes::MAX, LargeStringArray::from(result_data)))
 	}
 }
 

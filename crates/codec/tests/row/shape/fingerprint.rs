@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::shape::{RowFamily, RowShapeField, fingerprint::compute_fingerprint};
 use reifydb_value::value::{
-	constraint::{Constraint, TypeConstraint, bytes::MaxBytes, precision::Precision, scale::Scale},
+	constraint::{Constraint, TypeConstraint, bytes::FieldBytes, precision::Precision, scale::Scale},
 	value_type::ValueType,
 };
 
@@ -72,7 +72,7 @@ fn test_fingerprint_utf8_constrained_vs_unconstrained() {
 	let unconstrained = vec![make_field("text", ValueType::Utf8)];
 	let constrained = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(255))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255))),
 	)];
 
 	assert_ne!(
@@ -86,11 +86,11 @@ fn test_fingerprint_utf8_constrained_vs_unconstrained() {
 fn test_fingerprint_utf8_same_constraint_deterministic() {
 	let fields1 = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(100))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(100))),
 	)];
 	let fields2 = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(100))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(100))),
 	)];
 
 	assert_eq!(
@@ -101,14 +101,14 @@ fn test_fingerprint_utf8_same_constraint_deterministic() {
 }
 
 #[test]
-fn test_fingerprint_utf8_different_max_bytes() {
+fn test_fingerprint_utf8_different_bytes_max() {
 	let small = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(50))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50))),
 	)];
 	let large = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(500))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(500))),
 	)];
 
 	assert_ne!(
@@ -123,7 +123,7 @@ fn test_fingerprint_blob_constrained_vs_unconstrained() {
 	let unconstrained = vec![make_field("data", ValueType::Blob)];
 	let constrained = vec![make_constrained_field(
 		"data",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(1024))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(1024))),
 	)];
 
 	assert_ne!(
@@ -137,11 +137,11 @@ fn test_fingerprint_blob_constrained_vs_unconstrained() {
 fn test_fingerprint_blob_same_constraint_deterministic() {
 	let fields1 = vec![make_constrained_field(
 		"data",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(4096))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(4096))),
 	)];
 	let fields2 = vec![make_constrained_field(
 		"data",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(4096))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(4096))),
 	)];
 
 	assert_eq!(
@@ -152,14 +152,14 @@ fn test_fingerprint_blob_same_constraint_deterministic() {
 }
 
 #[test]
-fn test_fingerprint_blob_different_max_bytes() {
+fn test_fingerprint_blob_different_bytes_max() {
 	let small = vec![make_constrained_field(
 		"data",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(256))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(256))),
 	)];
 	let large = vec![make_constrained_field(
 		"data",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(65536))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(65536))),
 	)];
 
 	assert_ne!(
@@ -257,15 +257,15 @@ fn test_fingerprint_decimal_different_precision_and_scale() {
 }
 
 #[test]
-fn test_fingerprint_different_types_same_max_bytes() {
+fn test_fingerprint_different_types_same_bytes_max() {
 	// The same parameter value on a different base type must never collide, or a column retype goes unnoticed.
 	let utf8 = vec![make_constrained_field(
 		"field",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(100))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(100))),
 	)];
 	let blob = vec![make_constrained_field(
 		"field",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(100))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(100))),
 	)];
 	let decimal = vec![make_constrained_field(
 		"field",
@@ -286,7 +286,7 @@ fn test_fingerprint_multiple_constrained_fields() {
 	let fields1 = vec![
 		make_constrained_field(
 			"name",
-			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(255))),
+			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255))),
 		),
 		make_constrained_field(
 			"price",
@@ -294,14 +294,14 @@ fn test_fingerprint_multiple_constrained_fields() {
 		),
 		make_constrained_field(
 			"data",
-			TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(1024))),
+			TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(1024))),
 		),
 	];
 
 	let fields2 = vec![
 		make_constrained_field(
 			"name",
-			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(255))),
+			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255))),
 		),
 		make_constrained_field(
 			"price",
@@ -309,7 +309,7 @@ fn test_fingerprint_multiple_constrained_fields() {
 		),
 		make_constrained_field(
 			"data",
-			TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(1024))),
+			TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(1024))),
 		),
 	];
 
@@ -325,7 +325,7 @@ fn test_fingerprint_multiple_fields_one_constraint_differs() {
 	let fields1 = vec![
 		make_constrained_field(
 			"name",
-			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(255))),
+			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255))),
 		),
 		make_constrained_field(
 			"price",
@@ -336,7 +336,7 @@ fn test_fingerprint_multiple_fields_one_constraint_differs() {
 	let fields2 = vec![
 		make_constrained_field(
 			"name",
-			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(255))),
+			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(255))),
 		),
 		make_constrained_field(
 			"price",
@@ -357,7 +357,7 @@ fn test_fingerprint_mixed_constrained_and_unconstrained() {
 		make_field("id", ValueType::Int8),
 		make_constrained_field(
 			"name",
-			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(100))),
+			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(100))),
 		),
 		make_field("active", ValueType::Boolean),
 	];
@@ -376,14 +376,14 @@ fn test_fingerprint_mixed_constrained_and_unconstrained() {
 }
 
 #[test]
-fn test_fingerprint_max_bytes_edge_values() {
+fn test_fingerprint_bytes_max_edge_values() {
 	let min_value = vec![make_constrained_field(
 		"data",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(1))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(1))),
 	)];
 	let max_value = vec![make_constrained_field(
 		"data",
-		TypeConstraint::with_constraint(ValueType::Blob, Constraint::MaxBytes(MaxBytes::new(u32::MAX))),
+		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(u32::MAX))),
 	)];
 
 	assert_ne!(
@@ -412,19 +412,19 @@ fn test_fingerprint_decimal_edge_precision_scale() {
 }
 
 #[test]
-fn test_fingerprint_adjacent_max_bytes_values() {
+fn test_fingerprint_adjacent_bytes_max_values() {
 	// Test that even adjacent values produce different fingerprints
 	let value_99 = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(99))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(99))),
 	)];
 	let value_100 = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(100))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(100))),
 	)];
 	let value_101 = vec![make_constrained_field(
 		"text",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::MaxBytes(MaxBytes::new(101))),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(101))),
 	)];
 
 	let fp_99 = compute_fingerprint(RowFamily::Table, &value_99);

@@ -9,7 +9,7 @@ use arrow_array::{
 };
 use reifydb_value::value::{
 	column_view::ViewData,
-	constraint::bytes::MaxBytes,
+	constraint::bytes::FieldBytes,
 	container::decimal_array::DecimalArray,
 	value_type::{ValueType, field::FieldType},
 };
@@ -212,22 +212,22 @@ impl TypedBuilder {
 			),
 			TypedBuilder::Utf8 {
 				mut builder,
-				max_bytes,
+				bytes_max,
 			} => (
 				FieldType {
 					value_type: Some(value_type),
-					max_bytes: limit(max_bytes),
+					bytes_max: limit(bytes_max),
 					..FieldType::default()
 				},
 				Arc::new(builder.finish()),
 			),
 			TypedBuilder::Blob {
 				mut builder,
-				max_bytes,
+				bytes_max,
 			} => (
 				FieldType {
 					value_type: Some(value_type),
-					max_bytes: limit(max_bytes),
+					bytes_max: limit(bytes_max),
 					..FieldType::default()
 				},
 				Arc::new(builder.finish()),
@@ -290,17 +290,17 @@ impl TypedBuilder {
 			},
 			ViewData::Utf8 {
 				container,
-				max_bytes,
+				bytes_max,
 			} => TypedBuilder::Utf8 {
 				builder: varlen_builder((*container).clone()),
-				max_bytes: *max_bytes,
+				bytes_max: *bytes_max,
 			},
 			ViewData::Blob {
 				container,
-				max_bytes,
+				bytes_max,
 			} => TypedBuilder::Blob {
 				builder: varlen_builder((*container).clone()),
-				max_bytes: *max_bytes,
+				bytes_max: *bytes_max,
 			},
 			ViewData::Decimal(a) => {
 				TypedBuilder::Decimal(DecimalBuilder::from_array(DecimalArray::from(*a)))
@@ -332,6 +332,6 @@ impl TypedBuilder {
 	}
 }
 
-fn limit(max_bytes: MaxBytes) -> Option<MaxBytes> {
-	(max_bytes != MaxBytes::MAX).then_some(max_bytes)
+fn limit(bytes_max: FieldBytes) -> Option<FieldBytes> {
+	(bytes_max != FieldBytes::MAX).then_some(bytes_max)
 }

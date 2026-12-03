@@ -9,7 +9,7 @@ use reifydb_core::{
 };
 use rustc_hash::FxHashMap;
 
-use crate::coverage::interval::CoverageSet;
+use crate::{coverage::interval::CoverageSet, tier::range::coverage_intervals::CoverageIntervals};
 
 pub struct CoverageIndex<D, K> {
 	sets: FxHashMap<D, CoverageSet<K>>,
@@ -79,9 +79,9 @@ impl<D: Hash + Eq + Copy, K: Key> CoverageIndex<D, K> {
 		true
 	}
 
-	pub fn enforce_limits(&mut self, dimension: D, max_intervals: usize, max_bytes: u64) -> bool {
+	pub fn enforce_limits(&mut self, dimension: D, intervals_max: CoverageIntervals, max_bytes: u64) -> bool {
 		let mut retracted = false;
-		if self.sets.get(&dimension).is_some_and(|set| set.len() > max_intervals) {
+		if self.sets.get(&dimension).is_some_and(|set| set.len() > intervals_max.intervals()) {
 			self.discard_set(dimension);
 			retracted = true;
 		}

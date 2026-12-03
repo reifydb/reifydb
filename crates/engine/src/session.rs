@@ -10,7 +10,7 @@ use reifydb_core::{
 use reifydb_runtime::{context::clock::Instant, sync::waiter::WaiterHandle};
 use reifydb_value::{
 	params::Params,
-	value::{Value, duration::Duration, identity::IdentityId},
+	value::{Value, duration::Duration, identity::IdentityId, queue::claim_count::ClaimCount},
 };
 use tracing::instrument;
 
@@ -92,11 +92,11 @@ impl Session {
 		&self,
 		queue: &str,
 		worker: &str,
-		max_n: u32,
+		count_max: ClaimCount,
 		lease_ttl: Duration,
 		wait_for: Duration,
 	) -> ExecutionResult {
-		let params = claim_params(queue, worker, max_n, lease_ttl);
+		let params = claim_params(queue, worker, count_max, lease_ttl);
 
 		let mut result = self.command(CLAIM_RQL, params.clone());
 		if !wait_for.is_positive() || result.error.is_some() || claimed_any(&result) {
@@ -161,11 +161,11 @@ impl Drop for ParkGuard<'_> {
 	}
 }
 
-fn claim_params(queue: &str, worker: &str, max_n: u32, lease_ttl: Duration) -> Params {
+fn claim_params(queue: &str, worker: &str, count_max: ClaimCount, lease_ttl: Duration) -> Params {
 	Params::Named(Arc::new(HashMap::from_iter([
 		("worker".to_string(), Value::Utf8(worker.to_string())),
 		("queue".to_string(), Value::Utf8(queue.to_string())),
-		("max_n".to_string(), Value::Uint4(max_n)),
+		("max_n".to_string(), Value::Uint4(count_max.count())),
 		("lease_ttl".to_string(), Value::Duration(lease_ttl)),
 	])))
 }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb::runtime::context::clock::Clock;
 use reifydb_client::{QueueClaimRequest, WireFormat, WsClient};
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, queue::claim_count::ClaimCount};
 use tokio::runtime::Runtime;
 
 use super::{QUEUE, row_count};
@@ -15,7 +15,7 @@ fn claim(worker: &str, wait_for: Option<&str>) -> QueueClaimRequest {
 	QueueClaimRequest {
 		queue: "app::jobs".to_string(),
 		worker: worker.to_string(),
-		max_n: Some(10),
+		count_max: Some(ClaimCount::new(10)),
 		lease_ttl: Some("30s".to_string()),
 		wait_for: wait_for.map(str::to_string),
 	}

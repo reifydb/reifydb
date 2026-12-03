@@ -224,7 +224,7 @@ pub(crate) fn handle_queue_claim(
 	let request = match (WireClaimRequest {
 		queue: claim.queue,
 		worker: claim.worker,
-		max_n: claim.max_n,
+		count_max: claim.count_max,
 		lease_ttl: claim.lease_ttl,
 		wait_for: claim.wait_for,
 	})

@@ -62,7 +62,7 @@ pub(crate) fn type_constraint_text(type_constraint: &TypeConstraint) -> String {
 	let ty = type_constraint.get_type();
 	match type_constraint.constraint() {
 		None => ty.to_string(),
-		Some(Constraint::MaxBytes(max)) => format!("{ty}({})", max.value()),
+		Some(Constraint::BytesMax(max)) => format!("{ty}({})", max.bytes()),
 		Some(Constraint::Dictionary(id, id_type)) => format!("{ty} dictionary {} {id_type}", id.to_u64()),
 		Some(Constraint::SumType(id)) => format!("{ty} sumtype {}", id.to_u64()),
 	}

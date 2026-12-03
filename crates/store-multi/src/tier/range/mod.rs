@@ -24,10 +24,10 @@ use reifydb_core::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_store::{
-	coverage::plan::DEFAULT_GAP_GUARD,
+	coverage::plan::gap_guard::GapGuard,
 	tier::range::{
-		DEFAULT_COVERAGE_INTERVALS, RangeConfig, RangeDomain, RangeMetrics, RangeShardMetrics, RangeTier,
-		RowBytes,
+		RangeConfig, RangeDomain, RangeMetrics, RangeShardMetrics, RangeTier, RowBytes,
+		coverage_intervals::CoverageIntervals,
 	},
 };
 use reifydb_store_commit::RangeBatch;
@@ -41,7 +41,7 @@ const BUCKETS: u64 = 1 << (u64::BITS - ROW_BUCKET_SHIFT);
 pub struct MultiRangeConfig {
 	pub total_bytes: Option<ByteSize>,
 	pub shards: usize,
-	pub gap_guard: usize,
+	pub gap_guard: GapGuard,
 }
 
 impl MultiRangeConfig {
@@ -49,7 +49,7 @@ impl MultiRangeConfig {
 		Self {
 			total_bytes: Some(default::store::MULTI_RANGE_BUFFER_TOTAL_TESTING),
 			shards: default::store::MULTI_RANGE_BUFFER_SHARDS_TESTING as usize,
-			gap_guard: DEFAULT_GAP_GUARD,
+			gap_guard: GapGuard::DEFAULT,
 		}
 	}
 }
@@ -63,7 +63,7 @@ impl From<MultiRangeConfig> for RangeConfig {
 			shards: config.shards,
 			gap_guard: config.gap_guard,
 			coverage_bytes: None,
-			coverage_intervals: DEFAULT_COVERAGE_INTERVALS,
+			coverage_intervals: CoverageIntervals::DEFAULT,
 		}
 	}
 }

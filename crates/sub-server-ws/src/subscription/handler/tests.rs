@@ -4,7 +4,7 @@
 use reifydb_engine::subscription::{HydrateError, HydrationBound};
 use reifydb_sub_core::{errors::CreateSubscriptionError, handler::SubscribeError};
 use reifydb_sub_server::execute::ExecuteError;
-use reifydb_value::value::identity::IdentityId;
+use reifydb_value::value::{identity::IdentityId, subscription::hydration_rows::HydrationRows};
 use serde_json::{Value as JsonValue, from_str};
 
 use super::{decode_error_to_response, hydration_close_reason, subscribe_error_to_response, subscribe_identity};
@@ -34,7 +34,7 @@ fn a_row_cap_failure_gives_a_close_reason_with_its_fix() {
 			bound: HydrationBound::Absent,
 		},
 		rql: "from a::b".to_string(),
-		max_rows: 200,
+		rows_max: HydrationRows::new(200),
 	});
 
 	assert_eq!(reason.code, "HYDRATION_TOO_LARGE");

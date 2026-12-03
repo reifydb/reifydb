@@ -91,10 +91,10 @@ pub(crate) fn convert_data_type_with_constraints(ast: &AstType) -> Result<TypeCo
 			Ok(match (base_type.clone(), params.as_slice()) {
 				(ValueType::Utf8, [AstTypeParameter::Literal(AstLiteral::Number(n))])
 				| (ValueType::Blob, [AstTypeParameter::Literal(AstLiteral::Number(n))]) => {
-					let max_bytes = parse_number_literal(n.value())? as u32;
+					let bytes_max = parse_number_literal(n.value())? as u32;
 					TypeConstraint::with_constraint(
 						base_type,
-						Constraint::MaxBytes(max_bytes.into()),
+						Constraint::BytesMax(bytes_max.into()),
 					)
 				}
 				(

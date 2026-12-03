@@ -75,7 +75,7 @@ fn subscribe(db: &TestDb, rql: &str) -> reifydb_core::interface::catalog::id::su
 				SubscribeOptions {
 					hydration: HydrationConfig {
 						enabled: false,
-						max_rows: None,
+						rows_max: None,
 					},
 					..SubscribeOptions::default()
 				},
