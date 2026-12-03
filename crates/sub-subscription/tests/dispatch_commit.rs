@@ -24,7 +24,7 @@ use reifydb_core::{
 	value::column::factory::rename,
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_sub_subscription::subsystem::SubscriptionSubsystem;
+use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_value::value::{
 	Value, duration::Duration, identity::IdentityId, system_columns::column_view, value_type::ValueType,
 };
@@ -93,7 +93,7 @@ fn subscribe(db: &TestDb, rql: &str) -> SubscriptionId {
 
 fn drained_ids(subsystem: &SubscriptionSubsystem, sub_id: SubscriptionId) -> Vec<i32> {
 	let mut out = Vec::new();
-	for (_, batch) in subsystem.store().drain(&sub_id, usize::MAX) {
+	for (_, batch) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
 		let id_col = column_view(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {

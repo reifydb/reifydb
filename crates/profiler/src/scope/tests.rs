@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use reifydb_runtime::context::clock::Clock;
 
-use super::*;
+use super::{batch_threshold::BatchThreshold, *};
 use crate::{category::ProfilerCategory, record::MinimalSpanRecord};
 
 #[test]
@@ -53,7 +53,7 @@ fn batch_threshold_drains_via_sink() {
 	let sink: Arc<CountingSink> = Arc::new(CountingSink::default());
 	let handle = ProfilerScope::start_with_sink("test.scope", sink.clone(), Clock::Real);
 	let state = REGISTRY.get(handle.id()).unwrap();
-	for i in 0..DEFAULT_BATCH_THRESHOLD {
+	for i in 0..BatchThreshold::DEFAULT.records() {
 		state.push(MinimalSpanRecord::new(ProfilerCategory::Flow, i as u64, 10));
 	}
 	assert_eq!(sink.batches.load(Ordering::Relaxed), 1);

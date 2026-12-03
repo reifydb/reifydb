@@ -6,14 +6,14 @@ use std::fmt;
 use tracing::field::{Field, Visit};
 
 use crate::{
-	record::{MAX_DIMENSIONS, extras::Extras},
+	record::{dimensions::Dimensions, extras::Extras},
 	spec::{DimSource, SpanSpec},
 };
 
 #[derive(Clone, Debug)]
 pub struct SpecFields {
 	spec: &'static SpanSpec,
-	dims: [String; MAX_DIMENSIONS],
+	dims: [String; Dimensions::MAX.count()],
 	extras: [u64; Extras::MAX.count()],
 	duration_override: Option<u64>,
 }
@@ -28,7 +28,7 @@ impl SpecFields {
 		}
 	}
 
-	pub fn dims(&self) -> &[String; MAX_DIMENSIONS] {
+	pub fn dims(&self) -> &[String; Dimensions::MAX.count()] {
 		&self.dims
 	}
 

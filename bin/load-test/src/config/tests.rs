@@ -3,7 +3,7 @@
 
 use reifydb_testing_scenario::registry::by_name;
 
-use super::*;
+use super::{load_connections::LoadConnections, requests::Requests, seed_rows::SeedRows, *};
 
 fn config(scenario: &str) -> Config {
 	Config {
@@ -84,9 +84,9 @@ fn omitting_the_profile_keeps_the_historical_defaults() {
 	let scenario = by_name("read").unwrap();
 	let resolved = config("read").resolve(&scenario).unwrap();
 
-	assert_eq!(resolved.connections, DEFAULT_CONNECTIONS);
-	assert_eq!(resolved.scale, DEFAULT_SCALE);
-	assert_eq!(resolved.stop, StopCondition::Iterations(DEFAULT_REQUESTS));
+	assert_eq!(resolved.connections, LoadConnections::DEFAULT.connections());
+	assert_eq!(resolved.scale, SeedRows::DEFAULT.rows());
+	assert_eq!(resolved.stop, StopCondition::Iterations(Requests::DEFAULT.requests()));
 }
 
 #[test]

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod ranges_before_escalation;
+
 use core::{cmp::Ordering, ops::Bound};
 use std::{collections::HashSet, sync::OnceLock};
 
+use ranges_before_escalation::RangesBeforeEscalation;
 use reifydb_core::{
 	interface::catalog::storage::StorageId,
 	key::{
@@ -13,8 +16,6 @@ use reifydb_core::{
 };
 use reifydb_value::value::partition::Partition;
 use tracing::instrument;
-
-const MAX_RANGES_BEFORE_ESCALATION: usize = 1024;
 
 fn compare_start_bounds<T: Ord>(a: &Bound<T>, b: &Bound<T>) -> Ordering {
 	match (a, b) {
@@ -256,7 +257,7 @@ impl ConflictManager {
 	}
 
 	fn escalate_if_saturated(&mut self) {
-		if self.read_ranges.len() > MAX_RANGES_BEFORE_ESCALATION {
+		if self.read_ranges.len() > RangesBeforeEscalation::MAX.ranges() {
 			self.escalate_to_read_all();
 		}
 	}

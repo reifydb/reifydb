@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
-use reifydb_sub_subscription::subsystem::SubscriptionSubsystem;
+use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_value::value::{
 	Value,
 	duration::Duration,
@@ -58,7 +58,7 @@ fn a_live_subscription_carries_rownum_it_never_names() {
 
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut seen: Vec<(i32, u64)> = Vec::new();
-	for (_, batch) in subsystem.store().drain(&sub_id, usize::MAX) {
+	for (_, batch) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
 		assert_eq!(
 			row_numbers(&batch).unwrap().len(),
 			batch.num_rows(),

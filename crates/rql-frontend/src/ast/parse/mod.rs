@@ -35,8 +35,7 @@ pub mod infix;
 pub mod inline;
 pub mod insert;
 pub mod join;
-
-const MAX_PARSE_DEPTH: usize = 128;
+pub mod parse_depth;
 
 pub mod r#let;
 pub mod list;
@@ -65,6 +64,7 @@ use std::cmp::PartialOrd;
 use Operator::*;
 use Separator::NewLine;
 use bumpalo::Bump;
+use parse_depth::ParseDepth;
 use reifydb_core::error::diagnostic::query::duplicate_field;
 use reifydb_value::{error::ValueError, return_error};
 
@@ -317,7 +317,7 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_node(&mut self, precedence: Precedence) -> Result<Ast<'bump>, ValueError> {
 		self.depth += 1;
-		if self.depth > MAX_PARSE_DEPTH {
+		if self.depth > ParseDepth::MAX.depth() {
 			self.depth -= 1;
 			return Err(AstError::MaxDepthExceeded {
 				fragment: self.current()?.fragment.to_owned(),

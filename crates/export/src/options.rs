@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub const DEFAULT_INSERT_BATCH_SIZE: usize = 500;
+use crate::insert_batch_size::InsertBatchSize;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportOptions {
@@ -47,7 +47,7 @@ impl ExportOptions {
 		Self {
 			selection: ExportSelection::All,
 			contents: ExportContents::SchemaAndData,
-			insert_batch_size: DEFAULT_INSERT_BATCH_SIZE,
+			insert_batch_size: InsertBatchSize::DEFAULT.rows(),
 			if_not_exists: false,
 		}
 	}

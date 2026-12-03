@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_core::interface::catalog::id::subscription::SubscriptionId;
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_sub_subscription::store::SubscriptionStore;
+use reifydb_sub_subscription::store::{SubscriptionStore, batches::Batches};
 use reifydb_value::value::frame::frame::Frame;
 
 /// A handle obtained before `Database::stop()` is stale afterwards; re-attach to the same id with
@@ -51,7 +51,7 @@ impl Subscription {
 			let remaining = max - out.len();
 			out.extend(self
 				.store
-				.drain(&self.id, remaining)
+				.drain(&self.id, Batches::new(remaining))
 				.into_iter()
 				.map(|(op, columns)| Frame::from(columns).with_op(op)));
 		}

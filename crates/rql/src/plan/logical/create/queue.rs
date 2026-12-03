@@ -5,7 +5,9 @@ use reifydb_catalog::{
 	catalog::queue::QueueColumnToCreate,
 	error::{CatalogError, CatalogObjectKind},
 };
-use reifydb_core::interface::catalog::queue::{Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry};
+use reifydb_core::interface::catalog::queue::{
+	Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry, retry_attempts::RetryAttempts,
+};
 use reifydb_rql_frontend::{
 	ast::ast::{
 		column::AstColumnProperty,
@@ -287,7 +289,7 @@ pub(crate) fn compile_retry(ast: Option<&AstQueueRetry<'_>>) -> Result<QueueRetr
 			Some(value) => value,
 			None => return Err(invalid_option(token, "'attempts' of at least 1")),
 		},
-		None => Queue::DEFAULT_RETRY_ATTEMPTS,
+		None => RetryAttempts::DEFAULT.attempts(),
 	};
 
 	let backoff = match &ast.backoff {

@@ -7,8 +7,6 @@ use reifydb_value::value::{
 	container::{decimal_array::decimal_at, wide_int_array::wide_at},
 };
 
-pub(crate) const MIN_DIVISION_SCALE: u8 = 6;
-
 pub(crate) fn numeric_to_f64(data: &ColumnView, i: usize) -> Option<f64> {
 	let i = row_of(data.len(), i);
 	match &data.data {

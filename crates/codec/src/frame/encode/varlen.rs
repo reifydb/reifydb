@@ -5,7 +5,10 @@ use reifydb_value::value::column_view::{ColumnView, ViewData};
 
 use super::EncodedColumn;
 use crate::frame::{
-	encoding::dict::{try_dict_encode_blob, try_dict_encode_utf8},
+	encoding::{
+		dict::{try_dict_encode_blob, try_dict_encode_utf8},
+		dict_ratio::DictRatio,
+	},
 	format::Encoding,
 };
 
@@ -15,7 +18,7 @@ pub(crate) fn try_dict_varlen(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 			container: c,
 			..
 		} => {
-			let dict = try_dict_encode_utf8(c, 0.5)?;
+			let dict = try_dict_encode_utf8(c, DictRatio::new(0.5))?;
 			Some(EncodedColumn {
 				type_code: dict.type_code,
 				encoding: Encoding::Dict,
@@ -31,7 +34,7 @@ pub(crate) fn try_dict_varlen(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 			container: c,
 			..
 		} => {
-			let dict = try_dict_encode_blob(c, 0.5)?;
+			let dict = try_dict_encode_blob(c, DictRatio::new(0.5))?;
 			Some(EncodedColumn {
 				type_code: dict.type_code,
 				encoding: Encoding::Dict,

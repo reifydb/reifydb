@@ -7,7 +7,9 @@
 #![allow(clippy::tabs_in_doc_comments)]
 
 pub mod config;
+pub mod export_batch_size;
 #[cfg(not(reifydb_single_threaded))]
 pub mod factory;
+pub mod queue_size;
 #[cfg(not(reifydb_single_threaded))]
 pub mod subsystem;

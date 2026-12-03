@@ -6,8 +6,13 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+pub mod call_depth;
 pub mod config;
+pub mod instructions;
+pub mod memory_bytes;
+pub mod memory_pages;
 pub mod module;
+pub mod stack_size;
 
 use std::fmt;
 
@@ -85,15 +90,18 @@ mod host {
 	use reifydb_value::reifydb_assertions;
 	use wasmtime::{Config, Engine as WtEngine, Instance, Linker, Module, ResourceLimiter, Result, Store, Val};
 
-	use crate::{EnvironmentError, LoadError, SpawnBinary, Trap, config::WasmConfig, module::value::Value, source};
+	use crate::{
+		EnvironmentError, LoadError, SpawnBinary, Trap, config::WasmConfig, memory_bytes::MemoryBytes,
+		module::value::Value, source,
+	};
 
 	struct StoreLimits {
-		max_memory_bytes: usize,
+		memory_bytes_max: MemoryBytes,
 	}
 
 	impl ResourceLimiter for StoreLimits {
 		fn memory_growing(&mut self, _current: usize, desired: usize, _maximum: Option<usize>) -> Result<bool> {
-			Ok(desired <= self.max_memory_bytes)
+			Ok(desired <= self.memory_bytes_max.bytes())
 		}
 
 		fn table_growing(&mut self, _current: usize, _desired: usize, _maximum: Option<usize>) -> Result<bool> {
@@ -119,17 +127,17 @@ mod host {
 		pub fn with_config(config: WasmConfig) -> Self {
 			let mut wt_config = Config::new();
 			wt_config.consume_fuel(true);
-			let stack_bytes = (config.max_call_depth as usize) * 4096;
+			let stack_bytes = (config.call_depth_max.depth() as usize) * 4096;
 			wt_config.max_wasm_stack(stack_bytes);
 
 			let wt_engine = WtEngine::new(&wt_config).expect("failed to create wasmtime engine");
 
 			let limits = StoreLimits {
-				max_memory_bytes: (config.max_memory_pages as usize) * 65536,
+				memory_bytes_max: MemoryBytes::new((config.memory_pages_max.pages() as usize) * 65536),
 			};
 			let mut store = Store::new(&wt_engine, limits);
 			store.limiter(|s| s);
-			store.set_fuel(config.max_instructions).expect("failed to set fuel");
+			store.set_fuel(config.instructions_max.instructions()).expect("failed to set fuel");
 
 			let linker = Linker::new(&wt_engine);
 
@@ -213,7 +221,7 @@ mod host {
 				.map_err(|e| LoadError::CompilationFailed(format!("{}", e)))?;
 
 			self.store
-				.set_fuel(self.config.max_instructions)
+				.set_fuel(self.config.instructions_max.instructions())
 				.map_err(|e| LoadError::Unlinkable(format!("failed to set fuel: {}", e)))?;
 
 			let instance = self

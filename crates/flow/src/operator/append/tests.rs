@@ -26,7 +26,7 @@ use reifydb_value::value::{
 	system_columns::{SystemColumn, row_numbers, with_system_column},
 };
 
-use super::{lane::*, *};
+use super::{lane::*, lanes::Lanes, *};
 
 fn lanes(bits: u32, stamps: [Option<u64>; 2]) -> AppendLanes {
 	AppendLanes::new(OperatorId(1), bits, stamps)
@@ -399,7 +399,7 @@ fn stamping_a_source_row_that_would_lose_high_bits_panics() {
 fn a_chain_wider_than_the_lane_ceiling_is_rejected() {
 	let mut dag = Dag::new();
 	let mut left = dag.source(0);
-	for id in 1..=MAX_LANES {
+	for id in 1..=Lanes::MAX.lanes() {
 		let branch = dag.source(id);
 		left = dag.append(1000 + id, left, branch);
 	}

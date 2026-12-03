@@ -23,6 +23,7 @@ use reifydb_core::{
 use reifydb_filter::{
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
+	size_keys::SizeKeys,
 };
 use reifydb_runtime::{
 	actor::system::ActorSystem,
@@ -96,7 +97,7 @@ fn rebuilding_config(scan_budget: usize) -> FilterConfig {
 	FilterConfig {
 		scan_budget,
 		size_headroom: 2.0,
-		min_size_keys: 1,
+		size_keys_min: SizeKeys::new(1),
 		fill_trigger: 0.0,
 		drift_trigger: 1.0,
 		..FilterConfig::default()

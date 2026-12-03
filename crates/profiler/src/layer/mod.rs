@@ -16,7 +16,7 @@ use crate::{
 	callsite,
 	category::{CategorySet, ProfilerCategory},
 	intern::DimInterner,
-	record::{DIM_UNSET, DimIdx, MAX_DIMENSIONS, MinimalSpanRecord},
+	record::{DIM_UNSET, DimIdx, MinimalSpanRecord, dimensions::Dimensions},
 	scope::{ProfilerScope, REGISTRY, ScopeState, active_scope},
 	sink::ProfilerSink,
 	spec::spec_for,
@@ -199,7 +199,7 @@ impl ProfilerLayer {
 			}
 		}
 		if let Some(fields) = &entry.fields {
-			let mut dims: [DimIdx; MAX_DIMENSIONS] = [DIM_UNSET; MAX_DIMENSIONS];
+			let mut dims: [DimIdx; Dimensions::MAX.count()] = [DIM_UNSET; Dimensions::MAX.count()];
 			for (slot, label) in fields.dims().iter().enumerate() {
 				if !label.is_empty() {
 					dims[slot] = self.interner.intern(label);

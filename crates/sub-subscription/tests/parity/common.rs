@@ -19,7 +19,7 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
-use reifydb_sub_subscription::subsystem::SubscriptionSubsystem;
+use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_value::value::{
 	Value,
 	column_view::ColumnView,
@@ -86,7 +86,7 @@ pub fn insert_one_at_a_time(db: &TestDb, rows: &[Row]) {
 pub fn drain_sub(db: &TestDb, sub_id: SubscriptionId) -> Vec<StagedBatch> {
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
 	let store = subsystem.store();
-	store.drain(&sub_id, usize::MAX)
+	store.drain(&sub_id, Batches::new(usize::MAX))
 }
 
 pub fn wait_for_consumer_caught_up(db: &TestDb) {

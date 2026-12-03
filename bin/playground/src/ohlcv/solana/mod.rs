@@ -3,9 +3,8 @@
 
 use std::f64::consts::LN_10;
 
-use crate::equity::Rng;
+use crate::{equity::Rng, price::Price};
 
-const MAX_PRICE: f64 = 1e17;
 const JUMP_PROBABILITY: f64 = 1e-4;
 
 pub struct SolanaConfig {
@@ -124,7 +123,7 @@ fn pool(cfg: &SolanaConfig, rank: u32) -> Pool {
 		for trade in 0..trades {
 			log_price += student_t3(&mut rng) * sigma;
 			let price = log_price.exp();
-			let fixed = (price * factor).round().clamp(1.0, MAX_PRICE) as i64;
+			let fixed = (price * factor).round().clamp(1.0, Price::MAX.price()) as i64;
 			if trade == 0 {
 				open = fixed;
 			}

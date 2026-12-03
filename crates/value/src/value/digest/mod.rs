@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use accuracy_ppm::AccuracyPpm;
 use libm::{ceil, log, pow};
 
 use crate::{
@@ -10,11 +11,9 @@ use crate::{
 	value::{Value, duration::Duration, value_type::ValueType},
 };
 
+pub mod accuracy_ppm;
 mod encoding;
 pub mod literal;
-
-const MIN_ACCURACY_PPM: u32 = 1_000;
-const MAX_ACCURACY_PPM: u32 = 100_000;
 
 const INNER_TAGS: [(u8, ValueType); 13] = [
 	(2, ValueType::Float4),
@@ -146,7 +145,7 @@ impl Digest {
 				inner,
 			});
 		}
-		if !(MIN_ACCURACY_PPM..=MAX_ACCURACY_PPM).contains(&accuracy) {
+		if !(AccuracyPpm::MIN.ppm()..=AccuracyPpm::MAX.ppm()).contains(&accuracy) {
 			return Err(DigestError::AccuracyOutOfRange);
 		}
 		Ok(Self {

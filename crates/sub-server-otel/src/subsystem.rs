@@ -120,9 +120,9 @@ impl OtelSubsystem {
 			.build()?;
 
 		let batch_config = BatchConfigBuilder::default()
-			.with_max_export_batch_size(self.config.max_export_batch_size)
+			.with_max_export_batch_size(self.config.export_batch_size_max.spans())
 			.with_scheduled_delay(self.config.scheduled_delay.to_std())
-			.with_max_queue_size(self.config.max_queue_size)
+			.with_max_queue_size(self.config.queue_size_max.spans())
 			.build();
 
 		let batch_processor = BatchSpanProcessor::builder(exporter).with_batch_config(batch_config).build();

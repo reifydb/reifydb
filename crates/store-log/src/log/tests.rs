@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::log::{RecordKind, Term, meta::DEFAULT_PARTITIONS};
+use reifydb_codec::log::{RecordKind, Term, meta::partitions::Partitions};
 use reifydb_runtime::{
 	context::clock::{Clock, MockClock},
 	io::fs::{Pwrite, memory::MemoryFs},
@@ -187,7 +187,7 @@ fn a_meta_with_a_flipped_bit_is_refused_rather_than_opened_on_the_wrong_partitio
 fn a_partition_beyond_the_count_is_named_in_the_error() {
 	let (_fs, log) = fixture();
 
-	let appended = log.append(DEFAULT_PARTITIONS, &record(1, 1)).err();
+	let appended = log.append(Partitions::DEFAULT.partitions(), &record(1, 1)).err();
 
 	assert!(
 		matches!(

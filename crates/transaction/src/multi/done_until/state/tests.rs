@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::*;
+use crate::multi::done_until::waiters::Waiters;
 
 #[test]
 fn duplicate_begin_refcounts_one_slot_instead_of_admitting_twice() {
@@ -147,7 +148,7 @@ fn capped_advance_reports_more_work_when_waiter_cleanup_threshold_exceeded() {
 	state.process_begin(1, &done_until, &mut out, AdvanceBudget::Unlimited);
 	state.process_begin(2, &done_until, &mut out, AdvanceBudget::Unlimited);
 
-	for version in 0..(MAX_WAITERS as u64 + 1) {
+	for version in 0..(Waiters::MAX.count() as u64 + 1) {
 		state.register_waiter(1_000_000 + version, Arc::new(WaiterHandle::new()), &done_until, &mut out);
 	}
 

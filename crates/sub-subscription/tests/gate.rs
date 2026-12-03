@@ -10,7 +10,7 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::SubscriptionServiceRef;
-use reifydb_sub_subscription::subsystem::SubscriptionSubsystem;
+use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_value::value::{
 	Value, duration::Duration, identity::IdentityId, subscription::hydration_rows::HydrationRows,
 	system_columns::column_view,
@@ -49,7 +49,7 @@ fn make_db() -> TestDb {
 fn drain(db: &TestDb, sub_id: SubscriptionId) -> Vec<i32> {
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut out = Vec::new();
-	for (_, batch) in subsystem.store().drain(&sub_id, usize::MAX) {
+	for (_, batch) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
 		let id_col = column_view(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {

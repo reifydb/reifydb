@@ -29,14 +29,12 @@ use reifydb_value::{error::ValueError, reifydb_assertions, value::datetime::Date
 
 use crate::{
 	error::FlowAsyncError,
-	timer::{Timer, TimerDue},
+	timer::{Timer, TimerDue, timers_per_scan::TimersPerScan},
 	transaction::{
 		FlowTransaction,
 		state::{StateExtension, StateRange, decode_payload, encode_payload},
 	},
 };
-
-pub const MAX_TIMERS_PER_SCAN: usize = 1_024;
 
 const NEXT_DUE_STEP: WalkStep = match NonZeroU64::new(1_024) {
 	Some(entries) => WalkStep::new(entries),
@@ -219,7 +217,7 @@ impl TimerWheel {
 				resume: None,
 			});
 		}
-		let take = limit.min(MAX_TIMERS_PER_SCAN);
+		let take = limit.min(TimersPerScan::MAX.timers());
 		let wheel = GroupStateRange::Keyspace {
 			group: GroupId::ROOT,
 			keyspace: KeyspaceId::TIMER_WHEEL,

@@ -24,7 +24,7 @@ use reifydb_runtime::{
 use reifydb_sub_subscription::{
 	consumer::SubscriptionCommitLogConsumer,
 	delivery::DeliveryBuffer,
-	store::SubscriptionStore,
+	store::{SubscriptionStore, store_capacity::StoreCapacity},
 	tracker::{SubscribedObjects, SubscriptionPositionTracker, SubscriptionSourceTracker},
 	worker::SubscriptionWorkerMessage,
 };
@@ -102,7 +102,7 @@ fn a_batch_sent_to_an_unreachable_worker_fails_naming_the_worker() {
 	let entries = entries(&db, before, target);
 	assert!(!entries.is_empty(), "the insert must be in the queue before it can be dispatched");
 
-	let store = Arc::new(SubscriptionStore::new(1024));
+	let store = Arc::new(SubscriptionStore::new(StoreCapacity::new(1024)));
 	let consumer = SubscriptionCommitLogConsumer::new(
 		db.engine().clone(),
 		vec![closed_worker()],

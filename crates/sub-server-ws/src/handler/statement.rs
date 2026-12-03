@@ -20,12 +20,13 @@ use serde_json::{Value as JsonValue, to_string as json_to_string};
 use tokio::spawn;
 
 use crate::{
-	handler::{ConnectionContext, WsResponse, build_error, call::build_response_body, error_to_response},
+	handler::{
+		ConnectionContext, WsResponse, build_error, call::build_response_body, error_to_response,
+		parked_claims::ParkedClaims,
+	},
 	protocol::{AdminRequest, CommandRequest, QueryRequest, QueueClaimRequest},
 	response::{Response, ResponseMeta},
 };
-
-const MAX_PARKED_CLAIMS: usize = 16;
 
 #[inline]
 pub(crate) async fn handle_admin(
@@ -211,11 +212,11 @@ pub(crate) fn handle_queue_claim(
 	};
 
 	conn.claim_tasks.retain(|handle| !handle.is_finished());
-	if conn.claim_tasks.len() >= MAX_PARKED_CLAIMS {
+	if conn.claim_tasks.len() >= ParkedClaims::MAX.claims() {
 		return Some(WsResponse::Text(build_error(
 			request_id,
 			"CLAIM_LIMIT",
-			&format!("at most {MAX_PARKED_CLAIMS} claims may be parked on one connection"),
+			&format!("at most {} claims may be parked on one connection", ParkedClaims::MAX.claims()),
 		)));
 	}
 

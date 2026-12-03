@@ -17,7 +17,7 @@ use reifydb_value::{
 	value::system_columns::{is_system_field, user_columns},
 };
 
-use crate::store::SubscriptionStore;
+use crate::store::{SubscriptionStore, batches::Batches};
 
 const OP_COLUMN: &str = "#op";
 
@@ -47,7 +47,7 @@ impl SubscriptionInspector for SubscriptionInspectorImpl {
 	}
 
 	fn inspect(&self, id: SubscriptionId) -> Result<Option<RecordBatch>, ValueError> {
-		let batches = self.store.drain(&id, usize::MAX);
+		let batches = self.store.drain(&id, Batches::new(usize::MAX));
 		if batches.is_empty() {
 			if !self.store.contains(&id) {
 				return Ok(None);

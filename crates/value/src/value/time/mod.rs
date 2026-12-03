@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod nanos_in_day;
+
 use std::fmt::{self, Display, Formatter};
 
+use nanos_in_day::NanosInDay;
 use serde::{
 	Deserialize, Deserializer, Serialize, Serializer,
 	de::{self, Visitor},
@@ -21,7 +24,6 @@ pub struct Time {
 }
 
 impl Time {
-	const MAX_NANOS_IN_DAY: u64 = 86_399_999_999_999;
 	const NANOS_PER_SECOND: u64 = 1_000_000_000;
 	const NANOS_PER_MINSVTE: u64 = 60 * Self::NANOS_PER_SECOND;
 	const NANOS_PER_HOUR: u64 = 60 * Self::NANOS_PER_MINSVTE;
@@ -99,7 +101,7 @@ impl Time {
 	}
 
 	pub fn from_nanos_since_midnight(nanos: u64) -> Option<Self> {
-		if nanos > Self::MAX_NANOS_IN_DAY {
+		if nanos > NanosInDay::MAX.nanos() {
 			return None;
 		}
 		Some(Self {
@@ -114,7 +116,7 @@ impl Time {
 			i64::MAX
 		});
 		let nanos =
-			(self.nanos_since_midnight as i128 + total as i128).clamp(0, Self::MAX_NANOS_IN_DAY as i128);
+			(self.nanos_since_midnight as i128 + total as i128).clamp(0, NanosInDay::MAX.nanos() as i128);
 		Self {
 			nanos_since_midnight: nanos as u64,
 		}
@@ -127,7 +129,7 @@ impl Time {
 			i64::MAX
 		});
 		let nanos =
-			(self.nanos_since_midnight as i128 - total as i128).clamp(0, Self::MAX_NANOS_IN_DAY as i128);
+			(self.nanos_since_midnight as i128 - total as i128).clamp(0, NanosInDay::MAX.nanos() as i128);
 		Self {
 			nanos_since_midnight: nanos as u64,
 		}

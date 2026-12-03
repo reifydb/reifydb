@@ -8,10 +8,15 @@ use std::{
 
 use reifydb_client::{
 	ColumnView, Frame, WireFormat, WsClient,
-	value::value::system_columns::{SystemColumn, row_numbers},
+	value::value::{
+		frame::cell_width::CellWidth,
+		system_columns::{SystemColumn, row_numbers},
+	},
 };
 use rustyline::{DefaultEditor, error::ReadlineError};
 use terminal_size::{Width, terminal_size};
+
+use crate::ws::display_width::DisplayWidth;
 
 #[derive(Clone, Copy)]
 enum DisplayMode {
@@ -198,8 +203,8 @@ fn print_query_result(frames: &[Frame], display_mode: DisplayMode) {
 		return;
 	}
 
-	let max_width = match display_mode {
-		DisplayMode::Truncate => terminal_size().map(|(Width(w), _)| w as usize),
+	let width_max = match display_mode {
+		DisplayMode::Truncate => terminal_size().map(|(Width(w), _)| DisplayWidth::new(w as usize)),
 		DisplayMode::Full => None,
 	};
 
@@ -208,7 +213,7 @@ fn print_query_result(frames: &[Frame], display_mode: DisplayMode) {
 			println!("--- Frame {} ---", i + 1);
 		}
 
-		if let Some(width) = max_width {
+		if let Some(width) = width_max {
 			print_frame_truncated(frame, width);
 		} else {
 			println!("{}", frame);
@@ -217,7 +222,7 @@ fn print_query_result(frames: &[Frame], display_mode: DisplayMode) {
 	println!();
 }
 
-fn print_frame_truncated(frame: &Frame, max_width: usize) {
+fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 	use reifydb_client::value::util::unicode::UnicodeWidthStr;
 
 	let row_count = frame.row_count();
@@ -237,21 +242,28 @@ fn print_frame_truncated(frame: &Frame, max_width: usize) {
 
 	if has_row_numbers {
 		let header_width = "rownum".width();
-		let max_val_width = row_numbers.iter().map(|rn| rn.to_string().width()).max().unwrap_or(0);
-		natural_widths.push(header_width.max(max_val_width));
+		let val_width_max = row_numbers
+			.iter()
+			.map(|rn| CellWidth::new(rn.to_string().width()))
+			.max()
+			.unwrap_or(CellWidth::new(0));
+		natural_widths.push(header_width.max(val_width_max.width()));
 	}
 
 	for col in &columns {
 		let header_width = col.field.name().width();
-		let max_val_width = (0..col.len()).map(|i| col.as_string(i).width()).max().unwrap_or(0);
-		natural_widths.push(header_width.max(max_val_width));
+		let val_width_max = (0..col.len())
+			.map(|i| CellWidth::new(col.as_string(i).width()))
+			.max()
+			.unwrap_or(CellWidth::new(0));
+		natural_widths.push(header_width.max(val_width_max.width()));
 	}
 
 	let mut num_cols_to_show = 0;
 	let mut current_width = 0;
 	for &col_width in &natural_widths {
 		let col_total = col_width + 3;
-		if current_width + col_total < max_width {
+		if current_width + col_total < width_max.width() {
 			current_width += col_total;
 			num_cols_to_show += 1;
 		} else {

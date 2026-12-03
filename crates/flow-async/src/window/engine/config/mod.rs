@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod due_batch;
+
+use due_batch::DueBatch;
+
 use crate::window::{
 	engine::KeyspaceFamily,
 	span::{SlotSpan, WindowAnchor},
 };
-
-pub const DEFAULT_DUE_BATCH: usize = 256;
 
 #[derive(Clone)]
 pub struct WindowEngineConfig {
@@ -36,7 +38,7 @@ pub struct WindowEngineConfigBuilder {
 impl WindowEngineConfigBuilder {
 	fn new() -> Self {
 		Self {
-			due_batch: DEFAULT_DUE_BATCH,
+			due_batch: DueBatch::DEFAULT.windows(),
 			family: KeyspaceFamily::Host,
 		}
 	}

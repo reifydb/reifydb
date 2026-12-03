@@ -37,7 +37,7 @@ use reifydb_value::{
 #[cfg(reifydb_assertions)]
 use crate::transaction::{LookupContext, LookupVersions, deferred::DeferredTransaction};
 use crate::{
-	engine::{FlowEngineInner, timers::MAX_TIMERS_PER_DISPATCH},
+	engine::{FlowEngineInner, timers::timers_per_dispatch::TimersPerDispatch},
 	operator::{
 		HostOperator, TimedOutput, host::HostContext, metrics::OperatorMetricsRegistry,
 		provider::EmptyOperatorProvider,
@@ -189,7 +189,7 @@ fn dispatch_burst(count: usize, kind: TimerKind) {
 
 	assert_eq!(
 		fired as usize,
-		count.min(MAX_TIMERS_PER_DISPATCH),
+		count.min(TimersPerDispatch::MAX.timers()),
 		"every armed timer under the dispatch budget must fire in one dispatch"
 	);
 }

@@ -65,7 +65,7 @@ use crate::{
 	delivery::DeliveryBuffer,
 	position::compute_subscription_positions,
 	reader::{SubscriptionReader, SubscriptionReaderMessage},
-	store::SubscriptionStore,
+	store::{SubscriptionStore, store_capacity::StoreCapacity},
 	tracker::{SubscribedObjects, SubscriptionPositionTracker, SubscriptionSourceTracker},
 	worker::{SubscriptionWorkerActor, SubscriptionWorkerMessage, worker_name},
 };
@@ -309,7 +309,7 @@ impl SubsystemFactory for SubscriptionSubsystemFactory {
 			.clock(clock)
 			.rng(engine.runtime_context().rng.fork(b"sub-subscription/create"))
 			.build();
-		let store = Arc::new(SubscriptionStore::new(1024));
+		let store = Arc::new(SubscriptionStore::new(StoreCapacity::new(1024)));
 
 		let consumer_position = ReaderPosition::new();
 		ioc.register_service::<ReaderPosition>(consumer_position.clone());

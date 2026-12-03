@@ -3,19 +3,23 @@
 
 use reifydb_value::error::{RuntimeErrorKind, TypeError, ValueError};
 
-use crate::vm::{exec::mask::value_is_truthy, vm::Vm};
-
-const MAX_ITERATIONS: usize = 10_000;
+use crate::vm::{
+	exec::{iterations::Iterations, mask::value_is_truthy},
+	vm::Vm,
+};
 
 impl<'a> Vm<'a> {
 	pub(crate) fn exec_jump(&mut self, addr: usize) -> Result<(), ValueError> {
 		self.iteration_count += 1;
-		if self.iteration_count > MAX_ITERATIONS {
+		if self.iteration_count > Iterations::MAX.iterations() {
 			return Err(TypeError::Runtime {
 				kind: RuntimeErrorKind::MaxIterationsExceeded {
-					limit: MAX_ITERATIONS,
+					limit: Iterations::MAX.iterations(),
 				},
-				message: format!("Loop exceeded maximum iteration limit of {}", MAX_ITERATIONS),
+				message: format!(
+					"Loop exceeded maximum iteration limit of {}",
+					Iterations::MAX.iterations()
+				),
 			}
 			.into());
 		}

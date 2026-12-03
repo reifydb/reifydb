@@ -2,16 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::*;
-use crate::record::{MAX_DIMENSIONS, extras::Extras};
+use crate::record::{dimensions::Dimensions, extras::Extras};
 
 #[test]
 fn every_spec_fits_the_record_it_fills() {
 	for spec in SPECS {
 		assert!(
-			spec.dims.len() <= MAX_DIMENSIONS,
-			"{} declares {} dimensions but a record holds {MAX_DIMENSIONS}",
+			spec.dims.len() <= Dimensions::MAX.count(),
+			"{} declares {} dimensions but a record holds {}",
 			spec.name,
-			spec.dims.len()
+			spec.dims.len(),
+			Dimensions::MAX.count()
 		);
 		assert!(
 			spec.extras.len() <= Extras::MAX.count(),

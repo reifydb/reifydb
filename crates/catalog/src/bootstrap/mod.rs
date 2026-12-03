@@ -17,7 +17,10 @@ use reifydb_core::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::{MultiVersionScope, store::CommitStore};
-use reifydb_store_multi::{store::multi::scan_tiers_latest, tier::persistent::MultiPersistentTier};
+use reifydb_store_multi::{
+	store::multi::{keys::Keys, scan_tiers_latest},
+	tier::persistent::MultiPersistentTier,
+};
 use reifydb_transaction::{
 	interceptor::interceptors::Interceptors,
 	multi::transaction::MultiTransaction,
@@ -317,7 +320,7 @@ pub fn read_configs(
 		MultiVersionScope::AsOf {
 			read: CommitVersion(u64::MAX),
 		},
-		1024,
+		Keys::new(1024),
 	)?;
 
 	for multi in batch.items {

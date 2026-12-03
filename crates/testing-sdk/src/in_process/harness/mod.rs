@@ -24,10 +24,7 @@ use reifydb_core::{
 };
 use reifydb_flow_async::{
 	operator::{BoxedHostOperator, apply::ApplyOperator, host::TxnHostContext},
-	timer::{
-		Timer,
-		wheel::{MAX_TIMERS_PER_SCAN, TimerWheel},
-	},
+	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::FlowTransaction,
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
@@ -205,7 +202,13 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		self.txn.set_flow_watermark(flow_watermark);
 		let mut fired = 0usize;
 		for _ in 0..MAX_ROUNDS {
-			let due = TimerWheel::take_due(self.operator_id, &mut self.txn, at, MAX_TIMERS_PER_SCAN, None)?;
+			let due = TimerWheel::take_due(
+				self.operator_id,
+				&mut self.txn,
+				at,
+				TimersPerScan::MAX.timers(),
+				None,
+			)?;
 			if due.timers.is_empty() {
 				return Ok(fired);
 			}

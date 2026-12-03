@@ -25,6 +25,7 @@ use crate::{
 
 mod png_routine;
 mod sprite;
+mod sprite_size;
 mod tile_routine;
 
 pub const TILE: usize = 64;
@@ -32,7 +33,6 @@ pub const TILES_PER_SIDE: u8 = 128;
 pub const TILE_BYTES: usize = TILE * TILE;
 pub const COLORS: i32 = 64;
 pub const CANVAS: u32 = (TILE * TILES_PER_SIDE as usize) as u32;
-pub const MAX_SPRITE: usize = 128;
 
 const DEFLATE_LEVEL: u8 = 3;
 

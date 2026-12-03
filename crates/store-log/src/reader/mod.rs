@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod id_length;
+
 use std::path::{Path, PathBuf};
 
+use id_length::IdLength;
 use reifydb_codec::log::{
 	LogVersion,
 	reader::{HINT_BYTES, Hint},
@@ -17,7 +20,6 @@ use crate::{
 };
 
 pub const DIR_NAME: &str = "readers";
-pub const MAX_ID: usize = 64;
 
 pub fn register<F: Filesystem + Create + Mkdir + Open + Rename + SyncDir + Unlink>(
 	fs: &F,
@@ -127,7 +129,7 @@ pub fn path_of(dir: &Path, id: &str) -> Result<PathBuf, StoreLogError> {
 }
 
 fn valid(id: &str) -> bool {
-	if id.is_empty() || id.len() > MAX_ID || id == "." || id == ".." {
+	if id.is_empty() || id.len() > IdLength::MAX.bytes() || id == "." || id == ".." {
 		return false;
 	}
 	if id.ends_with(STAGING_SUFFIX) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::{BUCKET_WIDTH, EpochSampling, EpochSeconds, EpochSpan, MIN_TTL, VersionEpoch};
+use super::{BUCKET_WIDTH, EpochSampling, EpochSeconds, EpochSpan, MIN_TTL, VersionEpoch, samples::Samples};
 
 fn sec(seconds: u64) -> EpochSeconds {
 	EpochSeconds::new(seconds)
@@ -11,7 +11,7 @@ fn small() -> VersionEpoch {
 	VersionEpoch::with_sampling(EpochSampling {
 		fine_samples: 5,
 		coarse_bucket: EpochSpan::new(10),
-		max_samples: 50,
+		samples_max: Samples::new(50),
 	})
 }
 
@@ -120,7 +120,7 @@ fn thinning_never_reports_a_version_newer_than_the_exact_lookup() {
 	let exact = VersionEpoch::with_sampling(EpochSampling {
 		fine_samples: 5,
 		coarse_bucket: EpochSpan::new(10),
-		max_samples: 10_000,
+		samples_max: Samples::new(10_000),
 	});
 	let thinned = small();
 	for i in 1..=400u64 {
@@ -155,7 +155,7 @@ fn a_narrowed_sampling_compacts_the_existing_map_immediately() {
 	let epoch = VersionEpoch::with_sampling(EpochSampling {
 		fine_samples: 5,
 		coarse_bucket: EpochSpan::new(10),
-		max_samples: 10_000,
+		samples_max: Samples::new(10_000),
 	});
 	for i in 1..=400u64 {
 		epoch.record(sec(i), i);
@@ -165,7 +165,7 @@ fn a_narrowed_sampling_compacts_the_existing_map_immediately() {
 	epoch.set_sampling(EpochSampling {
 		fine_samples: 5,
 		coarse_bucket: EpochSpan::new(10),
-		max_samples: 50,
+		samples_max: Samples::new(50),
 	});
 
 	assert!(epoch.sample_count() <= 50, "the narrowed budget must apply to samples already held");

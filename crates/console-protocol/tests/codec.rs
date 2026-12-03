@@ -4,8 +4,8 @@
 use std::io::ErrorKind;
 
 use reifydb_console_protocol::{
-	ExternalAccess, MAX_FRAME, PROTOCOL_VERSION, ProtocolError, Refusal, Register, Reply, read_message,
-	write_message,
+	ExternalAccess, PROTOCOL_VERSION, ProtocolError, Refusal, Register, Reply, frame_bytes::FrameBytes,
+	read_message, write_message,
 };
 use tokio::io::{AsyncWriteExt, duplex};
 
@@ -32,7 +32,7 @@ fn every_refusal() -> Vec<Refusal> {
 
 #[tokio::test]
 async fn every_message_round_trips() {
-	let (mut instance, mut server) = duplex(MAX_FRAME + 16);
+	let (mut instance, mut server) = duplex(FrameBytes::MAX.bytes() + 16);
 
 	for sent in [register(None), register(Some("fp-1"))] {
 		write_message(&mut instance, &sent).await.unwrap();
@@ -67,20 +67,20 @@ fn the_wire_shape_is_pinned() {
 #[tokio::test]
 async fn an_oversized_length_is_refused_before_the_body() {
 	// The length must be checked before the body, otherwise this surfaces as Io, not TooLarge.
-	let (mut writer, mut reader) = duplex(MAX_FRAME + 16);
-	writer.write_u32((MAX_FRAME + 1) as u32).await.unwrap();
+	let (mut writer, mut reader) = duplex(FrameBytes::MAX.bytes() + 16);
+	writer.write_u32((FrameBytes::MAX.bytes() + 1) as u32).await.unwrap();
 	drop(writer);
 
 	let err = read_message::<_, Register>(&mut reader).await.unwrap_err();
-	assert!(matches!(err, ProtocolError::TooLarge(len) if len == MAX_FRAME + 1), "got {err:?}");
+	assert!(matches!(err, ProtocolError::TooLarge(len) if len == FrameBytes::MAX.bytes() + 1), "got {err:?}");
 }
 
 #[tokio::test]
 async fn a_frame_of_exactly_max_frame_is_accepted() {
-	// A body of exactly MAX_FRAME bytes must pass, otherwise the cap is off by one.
-	let (mut writer, mut reader) = duplex(MAX_FRAME + 16);
+	// A body of exactly FrameBytes::MAX bytes must pass, otherwise the cap is off by one.
+	let (mut writer, mut reader) = duplex(FrameBytes::MAX.bytes() + 16);
 	let overhead = serde_json::to_vec(&"").unwrap().len();
-	let value = "x".repeat(MAX_FRAME - overhead);
+	let value = "x".repeat(FrameBytes::MAX.bytes() - overhead);
 	write_message(&mut writer, &value).await.unwrap();
 
 	let received: String = read_message(&mut reader).await.unwrap();
@@ -90,11 +90,11 @@ async fn a_frame_of_exactly_max_frame_is_accepted() {
 #[tokio::test]
 async fn an_oversized_message_is_never_written() {
 	// An oversized frame must never reach the wire, otherwise the peer reads a prefix it must refuse.
-	let (mut writer, mut reader) = duplex(MAX_FRAME + 16);
-	let value = "x".repeat(MAX_FRAME);
+	let (mut writer, mut reader) = duplex(FrameBytes::MAX.bytes() + 16);
+	let value = "x".repeat(FrameBytes::MAX.bytes());
 
 	let err = write_message(&mut writer, &value).await.unwrap_err();
-	assert!(matches!(err, ProtocolError::TooLarge(len) if len == MAX_FRAME + 2), "got {err:?}");
+	assert!(matches!(err, ProtocolError::TooLarge(len) if len == FrameBytes::MAX.bytes() + 2), "got {err:?}");
 
 	drop(writer);
 	let err = read_message::<_, String>(&mut reader).await.unwrap_err();
@@ -103,7 +103,7 @@ async fn an_oversized_message_is_never_written() {
 
 #[tokio::test]
 async fn a_truncated_body_is_an_io_error() {
-	let (mut writer, mut reader) = duplex(MAX_FRAME + 16);
+	let (mut writer, mut reader) = duplex(FrameBytes::MAX.bytes() + 16);
 	writer.write_u32(10).await.unwrap();
 	writer.write_all(b"abc").await.unwrap();
 	drop(writer);
@@ -114,7 +114,7 @@ async fn a_truncated_body_is_an_io_error() {
 
 #[tokio::test]
 async fn garbage_is_malformed() {
-	let (mut writer, mut reader) = duplex(MAX_FRAME + 16);
+	let (mut writer, mut reader) = duplex(FrameBytes::MAX.bytes() + 16);
 	writer.write_u32(3).await.unwrap();
 	writer.write_all(b"abc").await.unwrap();
 
@@ -125,7 +125,7 @@ async fn garbage_is_malformed() {
 #[tokio::test]
 async fn an_unknown_protocol_version_is_refused_cleanly() {
 	// A newer instance must still decode, otherwise the server can only drop it without a reason.
-	let (mut instance, mut server) = duplex(MAX_FRAME + 16);
+	let (mut instance, mut server) = duplex(FrameBytes::MAX.bytes() + 16);
 	let future = br#"{"protocol_version":2,"token":"token","version":"9.9.9","capabilities":["zstd"]}"#;
 	instance.write_u32(future.len() as u32).await.unwrap();
 	instance.write_all(future).await.unwrap();
@@ -154,7 +154,7 @@ fn only_unavailable_is_retried() {
 #[tokio::test]
 async fn an_instance_that_sends_no_level_is_off() {
 	// A missing level must close access, otherwise an instance that predates the field would be opened by default.
-	let (mut instance, mut server) = duplex(MAX_FRAME + 16);
+	let (mut instance, mut server) = duplex(FrameBytes::MAX.bytes() + 16);
 	let old = br#"{"protocol_version":1,"token":"token","version":"0.9.2"}"#;
 	instance.write_u32(old.len() as u32).await.unwrap();
 	instance.write_all(old).await.unwrap();

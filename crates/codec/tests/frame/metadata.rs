@@ -239,7 +239,7 @@ fn mixed_types_frame() {
 
 #[test]
 fn heuristics_threshold_small_columns() {
-	// Below MIN_ROWS the heuristic refuses every compressed encoding, since the per-encoding
+	// Below Rows::MIN the heuristic refuses every compressed encoding, since the per-encoding
 	// overhead would exceed the saving.
 	let values: Vec<i32> = (1..=3).collect();
 	let frame = frame_of(vec![("small", data(ValueType::Int4, Int32Array::from(values)))]);

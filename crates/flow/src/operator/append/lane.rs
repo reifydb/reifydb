@@ -9,9 +9,7 @@ use reifydb_core::{
 };
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
-use crate::error::FlowGraphError;
-
-pub const MAX_LANES: u64 = 256;
+use crate::{error::FlowGraphError, operator::append::lanes::Lanes};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppendLanes {
@@ -168,7 +166,7 @@ fn missing(node: OperatorId) -> ValueError {
 pub fn assign_lanes(dag: &FlowDag, node: OperatorId) -> Result<AppendLanes, ValueError> {
 	let root = chain_root(dag, node)?;
 	let leaves = count_leaves(dag, root)?;
-	if leaves > MAX_LANES {
+	if leaves > Lanes::MAX.lanes() {
 		return Err(ValueError::from(FlowGraphError::NodeInputArity {
 			operator: "Append",
 			expected: "at most 256 branches per append chain",

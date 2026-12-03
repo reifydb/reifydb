@@ -3,5 +3,6 @@
 
 pub mod delta;
 pub mod dict;
+pub mod dict_ratio;
 pub mod plain;
 pub mod rle;

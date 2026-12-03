@@ -26,6 +26,7 @@ use reifydb::{
 		},
 	},
 };
+use reifydb_sub_subscription::store::store_capacity::StoreCapacity;
 
 #[derive(Clone)]
 struct RecordingSink {
@@ -106,7 +107,7 @@ fn fixture(warming_cap: Option<usize>) -> Fixture {
 	let clock = Clock::Mock(MockClock::from_millis(1000));
 	let rng = Rng::seeded(42);
 
-	let store = Arc::new(SubscriptionStore::new(64));
+	let store = Arc::new(SubscriptionStore::new(StoreCapacity::new(64)));
 	let id = store.next_id();
 	store.register(id);
 

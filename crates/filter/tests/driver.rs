@@ -7,6 +7,7 @@ use reifydb_filter::{
 	adaptive::AdaptiveKeyFilter,
 	config::FilterConfig,
 	driver::{DriverProgress, RebuildDriver},
+	size_keys::SizeKeys,
 	source::{FilterSlice, KeyFilterSource},
 };
 use reifydb_runtime::sync::mutex::Mutex;
@@ -218,7 +219,7 @@ fn a_rebuild_frees_the_space_held_by_deleted_keys() {
 	let config = FilterConfig {
 		scan_budget: 500,
 		size_headroom: 1.0,
-		min_size_keys: 1,
+		size_keys_min: SizeKeys::new(1),
 		..FilterConfig::default()
 	};
 
@@ -258,7 +259,7 @@ fn a_key_written_mid_rebuild_survives_the_swap() {
 		FilterConfig {
 			scan_budget: 500,
 			size_headroom: 1.0,
-			min_size_keys: 1,
+			size_keys_min: SizeKeys::new(1),
 			..FilterConfig::default()
 		},
 	);
@@ -272,7 +273,7 @@ fn a_key_written_mid_rebuild_survives_the_swap() {
 		FilterConfig {
 			scan_budget: 500,
 			size_headroom: 1.0,
-			min_size_keys: 1,
+			size_keys_min: SizeKeys::new(1),
 			..FilterConfig::default()
 		},
 	);
@@ -295,7 +296,7 @@ fn drift_trigger_fires_when_the_filter_holds_far_more_keys_than_the_source() {
 	let config = FilterConfig {
 		scan_budget: 1000,
 		size_headroom: 1.0,
-		min_size_keys: 1,
+		size_keys_min: SizeKeys::new(1),
 		fill_trigger: 0.9,
 		drift_trigger: 2.0,
 		..FilterConfig::default()
@@ -321,7 +322,7 @@ fn fill_trigger_fires_on_a_saturated_filter_when_drift_is_not_extreme() {
 	let config = FilterConfig {
 		scan_budget: 1000,
 		size_headroom: 0.05,
-		min_size_keys: 1,
+		size_keys_min: SizeKeys::new(1),
 		fill_trigger: 0.4,
 		drift_trigger: 1.0e30,
 		..FilterConfig::default()
@@ -371,7 +372,7 @@ fn the_new_filter_is_sized_from_the_source_times_headroom() {
 	let config = FilterConfig {
 		scan_budget: 1000,
 		size_headroom: 2.0,
-		min_size_keys: 8,
+		size_keys_min: SizeKeys::new(8),
 		..never_triggering()
 	};
 
@@ -391,7 +392,7 @@ fn an_empty_source_still_produces_a_usable_filter() {
 	let filter = Arc::new(AdaptiveKeyFilter::new());
 	let source = FakeSource::new(Vec::new());
 	let config = FilterConfig {
-		min_size_keys: 1024,
+		size_keys_min: SizeKeys::new(1024),
 		size_headroom: 2.0,
 		..never_triggering()
 	};
@@ -401,7 +402,7 @@ fn an_empty_source_still_produces_a_usable_filter() {
 
 	assert!(filter.is_enabled());
 	let size_bits = filter.metrics().size_bits;
-	assert_eq!(size_bits, 10_240, "an empty source did not fall back to min_size_keys");
+	assert_eq!(size_bits, 10_240, "an empty source did not fall back to size_keys_min");
 	assert!(!filter.may_contain(key(7)), "a filter built from an empty source must rule everything out");
 }
 
@@ -415,7 +416,7 @@ fn sizing_ignores_a_saturated_estimated_key_count() {
 	let config = FilterConfig {
 		scan_budget: 1000,
 		size_headroom: 2.0,
-		min_size_keys: 8,
+		size_keys_min: SizeKeys::new(8),
 		fill_trigger: 0.4,
 		drift_trigger: 1.0e30,
 		..FilterConfig::default()

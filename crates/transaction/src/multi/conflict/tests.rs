@@ -10,7 +10,7 @@ use reifydb_core::{
 	value::index::encoded::EncodedIndexKey,
 };
 
-use super::*;
+use super::{ranges_before_escalation::RangesBeforeEscalation, *};
 
 fn create_key(s: &str) -> TaggedKey {
 	IndexEntryKey::new(ObjectId::Table(TableId(1)), IndexId::primary(1u64), EncodedIndexKey::new(s.as_bytes()))
@@ -86,7 +86,7 @@ fn test_range_merging_multiple() {
 fn test_escalation_to_read_all() {
 	let mut cm = ConflictManager::new();
 
-	for i in 0..=MAX_RANGES_BEFORE_ESCALATION {
+	for i in 0..=RangesBeforeEscalation::MAX.ranges() {
 		let start = format!("{:04}", i * 2);
 		let end = format!("{:04}", i * 2 + 1);
 		let range = create_range(&start, Bound::Excluded(&end));

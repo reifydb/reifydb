@@ -3,6 +3,8 @@
 
 use reifydb_value::value::duration::Duration;
 
+use crate::{export_batch_size::ExportBatchSize, queue_size::QueueSize};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExporterType {
 	Otlp,
@@ -14,9 +16,9 @@ pub struct OtelConfigurator {
 	exporter_type: ExporterType,
 	endpoint: String,
 	sample_ratio: f64,
-	max_export_batch_size: usize,
+	export_batch_size_max: ExportBatchSize,
 	scheduled_delay: Duration,
-	max_queue_size: usize,
+	queue_size_max: QueueSize,
 	export_timeout: Duration,
 }
 
@@ -34,9 +36,9 @@ impl OtelConfigurator {
 			exporter_type: ExporterType::Otlp,
 			endpoint: "http://localhost:4317".to_string(),
 			sample_ratio: 1.0,
-			max_export_batch_size: 512,
+			export_batch_size_max: ExportBatchSize::new(512),
 			scheduled_delay: Duration::from_milliseconds(5000).unwrap(),
-			max_queue_size: 2048,
+			queue_size_max: QueueSize::new(2048),
 			export_timeout: Duration::from_seconds(30).unwrap(),
 		}
 	}
@@ -66,8 +68,8 @@ impl OtelConfigurator {
 		self
 	}
 
-	pub fn max_export_batch_size(mut self, size: usize) -> Self {
-		self.max_export_batch_size = size;
+	pub fn export_batch_size_max(mut self, size: ExportBatchSize) -> Self {
+		self.export_batch_size_max = size;
 		self
 	}
 
@@ -76,8 +78,8 @@ impl OtelConfigurator {
 		self
 	}
 
-	pub fn max_queue_size(mut self, size: usize) -> Self {
-		self.max_queue_size = size;
+	pub fn queue_size_max(mut self, size: QueueSize) -> Self {
+		self.queue_size_max = size;
 		self
 	}
 
@@ -93,9 +95,9 @@ impl OtelConfigurator {
 			exporter_type: self.exporter_type,
 			endpoint: self.endpoint,
 			sample_ratio: self.sample_ratio,
-			max_export_batch_size: self.max_export_batch_size,
+			export_batch_size_max: self.export_batch_size_max,
 			scheduled_delay: self.scheduled_delay,
-			max_queue_size: self.max_queue_size,
+			queue_size_max: self.queue_size_max,
 			export_timeout: self.export_timeout,
 		}
 	}
@@ -113,11 +115,11 @@ pub struct OtelConfig {
 
 	pub sample_ratio: f64,
 
-	pub max_export_batch_size: usize,
+	pub export_batch_size_max: ExportBatchSize,
 
 	pub scheduled_delay: Duration,
 
-	pub max_queue_size: usize,
+	pub queue_size_max: QueueSize,
 
 	pub export_timeout: Duration,
 }

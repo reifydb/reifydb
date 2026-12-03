@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod compile_capacity;
+
+use compile_capacity::CompileCapacity;
+
 use crate::compiler::{
 	instruction::{compile_instructions, needs_incremental_compile},
 	materialize::materialize_query_plan_with,
@@ -47,8 +51,6 @@ use crate::{
 	},
 	query::QueryPlan,
 };
-
-const DEFAULT_CAPACITY: usize = 1024 * 8;
 
 pub fn constrain_policy<F>(f: F) -> F
 where
@@ -115,7 +117,7 @@ impl Compiler {
 		Self(Arc::new(CompilerInner {
 			catalog,
 			routines,
-			cache: SyncLru::new(DEFAULT_CAPACITY),
+			cache: SyncLru::new(CompileCapacity::DEFAULT.entries()),
 			last_catalog_change: AtomicU64::new(0),
 			hits: AtomicU64::new(0),
 			misses: AtomicU64::new(0),

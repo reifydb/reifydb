@@ -30,7 +30,10 @@ use reifydb_runtime::{
 	fatal::FatalConfig,
 	sync::mutex::Mutex,
 };
-use reifydb_sub_subscription::{store::SubscriptionStore, subsystem::SubscriptionSubsystem};
+use reifydb_sub_subscription::{
+	store::{SubscriptionStore, batches::Batches},
+	subsystem::SubscriptionSubsystem,
+};
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::value::{
 	Value,
@@ -194,11 +197,11 @@ fn drain(db: &TestDb, id: SubscriptionId) -> Vec<StagedBatch> {
 	settle(db);
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
 	let store = subsystem.store();
-	let mut out = store.drain(&id, usize::MAX);
+	let mut out = store.drain(&id, Batches::new(usize::MAX));
 	let mut quiet = 0;
 	while quiet < 3 {
 		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
-		let more = store.drain(&id, usize::MAX);
+		let more = store.drain(&id, Batches::new(usize::MAX));
 		if more.is_empty() {
 			quiet += 1;
 		} else {

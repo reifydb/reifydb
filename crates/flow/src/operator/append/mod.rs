@@ -35,6 +35,7 @@ use crate::{
 };
 
 pub mod lane;
+pub mod lanes;
 
 pub struct AppendOperator {
 	operator: OperatorId,

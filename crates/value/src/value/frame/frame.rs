@@ -8,7 +8,10 @@ use arrow_array::RecordBatch;
 use crate::{
 	error::ValueError,
 	util::unicode::UnicodeWidthStr,
-	value::{Value, column_view::ColumnView, diff_type::DiffType, system_columns::SystemColumn},
+	value::{
+		Value, column_view::ColumnView, diff_type::DiffType, frame::cell_width::CellWidth,
+		system_columns::SystemColumn,
+	},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -78,11 +81,12 @@ impl Display for Frame {
 
 		for (name, view) in &columns {
 			let header_width = escape_control_chars(name).width();
-			let mut max_val_width = 0;
+			let mut val_width_max = CellWidth::new(0);
 			for i in 0..view.len() {
-				max_val_width = max_val_width.max(escape_control_chars(&view.as_string(i)).width());
+				val_width_max = val_width_max
+					.max(CellWidth::new(escape_control_chars(&view.as_string(i)).width()));
 			}
-			col_widths.push(header_width.max(max_val_width));
+			col_widths.push(header_width.max(val_width_max.width()));
 		}
 
 		for w in &mut col_widths {

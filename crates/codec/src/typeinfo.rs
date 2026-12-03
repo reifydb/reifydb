@@ -7,14 +7,15 @@ use reifydb_value::value::{digest::Digest, value_type::ValueType};
 
 use crate::{
 	error::{DecodeError, EncodeError},
+	option_depth::OptionDepth,
 	reader::Reader,
-	tag::{EXTENDED_TYPE_TAG, MAX_OPTION_DEPTH, TypeTag, ValueKind, peel_options},
+	tag::{EXTENDED_TYPE_TAG, TypeTag, ValueKind, peel_options},
 	unscaled::{decode_params, family_type},
 };
 
 pub fn encode_value_type(ty: &ValueType, buf: &mut Vec<u8>) -> Result<(), EncodeError> {
 	let (base, depth) = peel_options(ty);
-	if depth > MAX_OPTION_DEPTH as u32 {
+	if depth > OptionDepth::MAX.depth() as u32 {
 		if depth > u8::MAX as u32 {
 			return Err(EncodeError::OptionDepthTooDeep {
 				depth,

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod align;
+
 use std::{alloc, ops::Deref, sync::Arc};
 
+use align::Align;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use crate::{error::CoreError, sort::SortDirection, value::index::encoded::EncodedIndexKey};
@@ -65,7 +68,7 @@ impl IndexShapeInner {
 
 		let mut offset = bitvec_bytes;
 		let mut fields = Vec::with_capacity(num_fields);
-		let mut max_align = 1;
+		let mut align_max = Align::new(1);
 
 		for (i, value) in types.iter().enumerate() {
 			let size = value.size();
@@ -81,15 +84,15 @@ impl IndexShapeInner {
 			});
 
 			offset += size;
-			max_align = max_align.max(align);
+			align_max = align_max.max(Align::new(align));
 		}
 
-		let total_size = align_up(offset, max_align);
+		let total_size = align_up(offset, align_max.bytes());
 
 		IndexShapeInner {
 			fields,
 			total_size,
-			alignment: max_align,
+			alignment: align_max.bytes(),
 			bitvec_size: bitvec_bytes,
 		}
 	}

@@ -19,7 +19,7 @@ use reifydb::{
 	},
 };
 
-use crate::{CANVAS, COLORS, MAX_SPRITE, TILE, encode_edit};
+use crate::{CANVAS, COLORS, TILE, encode_edit, sprite_size::SpriteSize};
 
 pub(crate) fn edit_list_type() -> ValueType {
 	ValueType::List(Box::new(ValueType::Blob))
@@ -120,8 +120,12 @@ pub(crate) fn parse_sprite(x: u32, y: u32, rows: &[String], legend: &[String]) -
 			));
 		}
 	}
-	if width > MAX_SPRITE || height > MAX_SPRITE {
-		return Err(format!("sprite is {width}x{height}, max is {MAX_SPRITE}x{MAX_SPRITE}"));
+	if width > SpriteSize::MAX.pixels() || height > SpriteSize::MAX.pixels() {
+		return Err(format!(
+			"sprite is {width}x{height}, max is {}x{}",
+			SpriteSize::MAX.pixels(),
+			SpriteSize::MAX.pixels()
+		));
 	}
 	if width > 0 && height > 0 {
 		let (end_x, end_y) = (x + width as u32 - 1, y + height as u32 - 1);

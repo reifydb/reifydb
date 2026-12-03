@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod record_length;
+
 use crc32fast::Hasher;
+use record_length::RecordLength;
 use reifydb_value::{reifydb_assertions, value::datetime::DateTime};
 
 use crate::log::{LogIndex, LogVersion, RecordKind, Term};
 
 pub const HEADER_BYTES: usize = 48;
-
-pub const MIN_LENGTH: u32 = 44;
 
 pub const RESERVED: u32 = 0;
 
@@ -46,14 +47,14 @@ impl Record {
 	}
 
 	pub fn encode(&self) -> Vec<u8> {
-		let length = MIN_LENGTH as usize + self.payload.len();
+		let length = RecordLength::MIN.bytes() as usize + self.payload.len();
 		reifydb_assertions! {
 			assert!(
 				length <= u32::MAX as usize,
 				"a payload of {} bytes overflows the four byte length field, which wraps silently and \
 				 frames the record at a length no scan can follow (payload limit={})",
 				self.payload.len(),
-				u32::MAX as usize - MIN_LENGTH as usize
+				u32::MAX as usize - RecordLength::MIN.bytes() as usize
 			);
 		}
 		let mut out = Vec::with_capacity(HEADER_BYTES + self.payload.len());
@@ -103,10 +104,10 @@ impl Header {
 	}
 
 	pub fn payload_len(&self) -> Option<usize> {
-		if self.length < MIN_LENGTH {
+		if self.length < RecordLength::MIN.bytes() {
 			return None;
 		}
-		Some((self.length - MIN_LENGTH) as usize)
+		Some((self.length - RecordLength::MIN.bytes()) as usize)
 	}
 
 	pub fn verify(&self, payload: &[u8]) -> bool {

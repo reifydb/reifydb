@@ -260,7 +260,7 @@ fn test_encode_decode_none_nested_option_duration() {
 
 #[test]
 fn test_encode_decode_none_triple_nested_option() {
-	// Depth 3 is MAX_OPTION_DEPTH, the deepest nesting the two depth bits of the type tag
+	// Depth 3 is OptionDepth::MAX, the deepest nesting the two depth bits of the type tag
 	// can hold before it has to fall back to the extended tag.
 	let inner_ty = ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Option(Box::new(
 		ValueType::Duration,

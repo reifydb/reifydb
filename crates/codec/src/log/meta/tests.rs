@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::*;
+use super::{partitions::Partitions, *};
 
 fn meta() -> Meta {
 	Meta {
 		version: FORMAT_VERSION,
-		partitions: DEFAULT_PARTITIONS,
+		partitions: Partitions::DEFAULT.partitions(),
 		segment_bytes: ByteSize::from_mib(256),
 		index_interval: ByteSize::from_kib(4),
 		segment_age: Duration::from_seconds_const(60),

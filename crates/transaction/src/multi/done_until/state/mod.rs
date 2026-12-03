@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod orphaned;
+
+use orphaned::Orphaned;
+#[cfg(reifydb_assertions)]
+use reifydb_core::common::CommitVersion;
 use reifydb_runtime::sync::{
 	Arc,
 	atomic::{AtomicU64, Ordering},
@@ -10,9 +15,9 @@ use reifydb_value::reifydb_assertions;
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 
-use super::{MAX_WAITERS, OLD_VERSION_THRESHOLD};
+use super::OLD_VERSION_THRESHOLD;
+use crate::multi::done_until::waiters::Waiters;
 
-const MAX_ORPHANED: usize = 10000;
 const ORPHAN_CLEANUP_THRESHOLD: u64 = 1000;
 const INITIAL_SLOTS: usize = 1024;
 
@@ -149,7 +154,7 @@ impl DoneUntilState {
 	}
 
 	fn needs_cleanup(&self) -> bool {
-		self.waiters.len() > MAX_WAITERS || self.orphaned_done.len() > MAX_ORPHANED
+		self.waiters.len() > Waiters::MAX.count() || self.orphaned_done.len() > Orphaned::MAX.count()
 	}
 
 	pub fn register_waiter(
@@ -172,14 +177,16 @@ impl DoneUntilState {
 	}
 
 	#[cfg(reifydb_assertions)]
-	pub(crate) fn min_live_in_flight(&self) -> Option<u64> {
+	pub(crate) fn live_in_flight_min(&self) -> Option<CommitVersion> {
 		if self.empty() {
 			return None;
 		}
-		(self.tail..=self.head).find(|&version| {
-			let slot = self.ring[(version & self.mask()) as usize];
-			slot.begun && slot.refcount > 0
-		})
+		(self.tail..=self.head)
+			.find(|&version| {
+				let slot = self.ring[(version & self.mask()) as usize];
+				slot.begun && slot.refcount > 0
+			})
+			.map(CommitVersion)
 	}
 
 	fn mask(&self) -> u64 {
@@ -357,7 +364,7 @@ impl DoneUntilState {
 	}
 
 	fn cleanup_if_needed(&mut self, done_until: &AtomicU64, out: &mut Vec<Arc<WaiterHandle>>) {
-		if self.waiters.len() > MAX_WAITERS {
+		if self.waiters.len() > Waiters::MAX.count() {
 			let current = done_until.load(Ordering::SeqCst);
 			let cutoff = current.saturating_sub(OLD_VERSION_THRESHOLD);
 			self.waiters.retain(|&k, waiters_list| {
@@ -370,7 +377,7 @@ impl DoneUntilState {
 			});
 		}
 
-		if self.orphaned_done.len() > MAX_ORPHANED {
+		if self.orphaned_done.len() > Orphaned::MAX.count() {
 			let current = done_until.load(Ordering::SeqCst);
 			let cutoff = current.saturating_sub(ORPHAN_CLEANUP_THRESHOLD);
 			self.orphaned_done.retain(|&v| v > cutoff);

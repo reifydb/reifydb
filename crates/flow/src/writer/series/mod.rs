@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod series_key;
+
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	delta::SetPre,
@@ -12,6 +14,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_value::{error::ValueError, value::partition::Partition};
+use series_key::SeriesKey;
 
 use crate::{
 	txn::{FlowStorageTransaction, StorageTransaction},
@@ -151,23 +154,23 @@ impl<'a, T: FlowStorageTransaction> FlowSeriesWriter<'a, T> {
 
 pub struct SeriesDeleteTally {
 	pub count: u64,
-	pub min_key: u64,
-	pub max_key: u64,
+	pub key_min: SeriesKey,
+	pub key_max: SeriesKey,
 }
 
 impl SeriesDeleteTally {
 	pub fn new() -> Self {
 		Self {
 			count: 0,
-			min_key: u64::MAX,
-			max_key: 0,
+			key_min: SeriesKey::new(u64::MAX),
+			key_max: SeriesKey::new(0),
 		}
 	}
 
 	pub fn record(&mut self, key: u64) {
 		self.count += 1;
-		self.min_key = self.min_key.min(key);
-		self.max_key = self.max_key.max(key);
+		self.key_min = self.key_min.min(SeriesKey::new(key));
+		self.key_max = self.key_max.max(SeriesKey::new(key));
 	}
 }
 
@@ -184,8 +187,8 @@ pub fn apply_series_metadata_after_delete(metadata: &mut SeriesPartitionMetadata
 		metadata.newest_key = 0;
 	}
 	if tally.count > 0 {
-		metadata.dirty_from_key = metadata.dirty_from_key.min(tally.min_key);
-		metadata.dirty_to_key = metadata.dirty_to_key.max(tally.max_key.saturating_add(1));
+		metadata.dirty_from_key = metadata.dirty_from_key.min(tally.key_min.key());
+		metadata.dirty_to_key = metadata.dirty_to_key.max(tally.key_max.key().saturating_add(1));
 	}
 }
 

@@ -4,7 +4,7 @@
 use crate::{
 	fragment::Fragment,
 	value::{
-		digest::{DigestError, MAX_ACCURACY_PPM, MIN_ACCURACY_PPM},
+		digest::{DigestError, accuracy_ppm::AccuracyPpm},
 		number::parse::parse_float,
 	},
 };
@@ -40,7 +40,7 @@ pub fn parse_accuracy(text: &str) -> Result<u32, DigestError> {
 		return Err(DigestError::AccuracyOutOfRange);
 	}
 	let ppm = trimmed.bytes().fold(0u32, |ppm, digit| ppm * 10 + u32::from(digit - b'0')) * 10u32.pow(shift as u32);
-	if !(MIN_ACCURACY_PPM..=MAX_ACCURACY_PPM).contains(&ppm) {
+	if !(AccuracyPpm::MIN.ppm()..=AccuracyPpm::MAX.ppm()).contains(&ppm) {
 		return Err(DigestError::AccuracyOutOfRange);
 	}
 	Ok(ppm)

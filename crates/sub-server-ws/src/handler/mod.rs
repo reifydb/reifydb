@@ -43,6 +43,7 @@ use crate::{
 
 mod auth;
 mod call;
+mod parked_claims;
 mod statement;
 
 pub(crate) enum WsResponse {

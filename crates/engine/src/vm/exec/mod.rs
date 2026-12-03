@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod iterations;
+
 pub(crate) mod arithmetic;
 pub(crate) mod broadcast;
 pub(crate) mod call;

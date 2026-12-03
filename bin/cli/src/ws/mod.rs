@@ -3,5 +3,6 @@
 
 pub mod admin;
 pub mod command;
+pub mod display_width;
 pub mod query;
 pub mod repl;

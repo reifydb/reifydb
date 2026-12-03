@@ -22,10 +22,10 @@ use tracing::instrument;
 #[cfg(not(reifydb_single_threaded))]
 use super::advancer::DoneUntilAdvancer;
 use super::{
-	MAX_INLINE_ADVANCE,
 	advancer::AdvanceKick,
 	state::{AdvanceBudget, AdvanceOutcome, DoneUntilShared, DoneUntilState},
 };
+use crate::multi::done_until::inline_advance::InlineAdvance;
 
 enum AdvancerHandle {
 	Inline,
@@ -79,7 +79,7 @@ impl DoneUntil {
 	fn budget(&self) -> AdvanceBudget {
 		match &self.advancer {
 			AdvancerHandle::Inline => AdvanceBudget::Unlimited,
-			AdvancerHandle::Actor(_) => AdvanceBudget::Capped(MAX_INLINE_ADVANCE),
+			AdvancerHandle::Actor(_) => AdvanceBudget::Capped(InlineAdvance::MAX.versions()),
 		}
 	}
 
@@ -155,13 +155,13 @@ impl DoneUntil {
 
 	pub fn advance_to(&self, version: CommitVersion) {
 		reifydb_assertions! {
-			if let Some(live) = self.state.lock().min_live_in_flight() {
+			if let Some(live) = self.state.lock().live_in_flight_min() {
 				assert!(
-					version.0 < live,
+					version < live,
 					"advancing the done-until mark to {} by fiat would leap over the live in-flight \
 					 version {}; consumers would treat that commit as applied before its writes \
 					 exist, tearing snapshots and permanently skipping its commit log events",
-					version.0, live
+					version.0, live.0
 				);
 			}
 		}

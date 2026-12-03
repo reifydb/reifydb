@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod partitions;
+
 use crc32fast::Hasher;
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 
@@ -9,8 +11,6 @@ pub const META_BYTES: usize = 48;
 pub const MAGIC: u32 = u32::from_le_bytes(*b"RMET");
 
 pub const FORMAT_VERSION: u32 = 2;
-
-pub const DEFAULT_PARTITIONS: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Meta {

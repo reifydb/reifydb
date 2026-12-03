@@ -5,7 +5,7 @@ use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
 		id::object::NamespaceId,
-		queue::{Queue, QueueDispatch, QueueDone, QueueRetry},
+		queue::{Queue, QueueDispatch, QueueDone, QueueRetry, retry_attempts::RetryAttempts},
 	},
 };
 use reifydb_test_harness::engine::create_test_admin_transaction;
@@ -95,7 +95,7 @@ fn test_create_queue_without_optional_options() {
 	assert!(created.partition_by.is_empty());
 	assert_eq!(created.ordered_by(), None);
 	assert_eq!(created.done.ttl, None);
-	assert_eq!(created.retry.attempts, Queue::DEFAULT_RETRY_ATTEMPTS);
+	assert_eq!(created.retry.attempts, RetryAttempts::DEFAULT.attempts());
 	assert_eq!(created.retry.backoff, Queue::DEFAULT_RETRY_BACKOFF);
 }
 

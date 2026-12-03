@@ -181,7 +181,7 @@ fn wide_rows_reach_the_byte_cap_before_the_entry_cap() {
 	let per_entry = pw.estimate_size(&wide).as_bytes();
 	let entries_to_byte_cap = pw.max_batch_size().as_bytes() / per_entry;
 	assert!(
-		entries_to_byte_cap < pw.max_batch_entries(),
+		entries_to_byte_cap < pw.batch_entries_max().entries(),
 		"a 2 MiB row must trip the 1 GiB byte cap in ~512 entries, far below the 1M entry cap; \
 		 modify() checks size >= max_batch_size before cnt >= max_batch_entries, so the byte cap now binds first. \
 		 got {} entries to byte cap",

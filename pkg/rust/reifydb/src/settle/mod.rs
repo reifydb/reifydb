@@ -9,8 +9,13 @@
 //! clock. [`Database::settle_subscriptions`] is that driver.
 
 #[cfg(reifydb_dst)]
+pub mod passes;
+
+#[cfg(reifydb_dst)]
 use std::{cell::Cell, fmt};
 
+#[cfg(reifydb_dst)]
+use passes::Passes;
 #[cfg(reifydb_dst)]
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_core::{
@@ -27,8 +32,6 @@ use crate::Database;
 /// gives up. A budget rather than a wall-clock deadline: under dst the only clock that moves is the
 /// mock one the loop itself advances, so a time-based bound could never expire.
 
-#[cfg(reifydb_dst)]
-const DEFAULT_PASSES: u32 = 64;
 /// The mock clock is advanced by at least this much per pass even if `FLOW_TICK` is configured
 /// smaller, so a pathological config cannot turn every pass into a no-op.
 #[cfg(reifydb_dst)]
@@ -50,7 +53,7 @@ pub enum SettleBudget {
 impl SettleBudget {
 	fn passes(self) -> u32 {
 		match self {
-			Self::Default => DEFAULT_PASSES,
+			Self::Default => Passes::DEFAULT.passes(),
 			Self::Passes(n) => n,
 		}
 	}
@@ -198,7 +201,7 @@ impl Database {
 		let store = subsystem.store().clone();
 		let system = self.spawner().system();
 		let step = self.settle_step();
-		let max_passes = budget.passes();
+		let passes_max = budget.passes();
 
 		system.run_until_idle();
 
@@ -212,11 +215,11 @@ impl Database {
 					lagged: lagged_subscriptions(&store),
 				});
 			}
-			if passes >= max_passes {
+			if passes >= passes_max {
 				return Err(ValueError(Box::new(internal!(
 					"settle_subscriptions did not reach quiescence within {} passes: {}, \
 					 staged_batches_before_last_pass={}",
-					max_passes,
+					passes_max,
 					state,
 					match previous_pending {
 						Some(n) => n.to_string(),
@@ -311,11 +314,11 @@ impl Database {
 			if state.has_reached(target) {
 				return Ok(passes);
 			}
-			if passes >= DEFAULT_PASSES {
+			if passes >= Passes::DEFAULT.passes() {
 				return Err(ValueError(Box::new(internal!(
 					"caught_up did not reach version {} within {} passes: {}",
 					target.0,
-					DEFAULT_PASSES,
+					Passes::DEFAULT.passes(),
 					state
 				))));
 			}

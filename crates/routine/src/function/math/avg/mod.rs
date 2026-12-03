@@ -22,7 +22,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::function::{math::avg::accumulator::AvgAccumulator, support::numeric::MIN_DIVISION_SCALE};
+use crate::function::{math::avg::accumulator::AvgAccumulator, support::division_scale::DivisionScale};
 
 pub struct Avg {
 	info: RoutineInfo,
@@ -43,7 +43,7 @@ impl Avg {
 }
 
 fn avg_decimal_type(input_scale: u8) -> ValueType {
-	ValueType::decimal(Precision::MAX, Scale::new(input_scale.max(MIN_DIVISION_SCALE)))
+	ValueType::decimal(Precision::MAX, Scale::new(input_scale.max(DivisionScale::MIN.scale())))
 }
 
 fn avg_return_type(input_type: &ValueType) -> ValueType {

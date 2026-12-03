@@ -10,6 +10,8 @@ pub mod extension;
 #[cfg(feature = "runtime")]
 pub mod registry;
 #[cfg(feature = "runtime")]
+pub mod timers_per_scan;
+#[cfg(feature = "runtime")]
 pub mod wheel;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

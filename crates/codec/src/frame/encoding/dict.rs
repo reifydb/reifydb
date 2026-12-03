@@ -6,7 +6,11 @@ use std::{collections::HashMap, str};
 use arrow_array::{Array, LargeBinaryArray, LargeStringArray};
 use reifydb_value::value::blob::Blob;
 
-use crate::{error::DecodeError, frame::format::dict_index_width_to_flags, tag::ValueKind};
+use crate::{
+	error::DecodeError,
+	frame::{encoding::dict_ratio::DictRatio, format::dict_index_width_to_flags},
+	tag::ValueKind,
+};
 
 pub struct DictEncoded {
 	pub data: Vec<u8>,
@@ -18,7 +22,7 @@ pub struct DictEncoded {
 	pub flags_bits: u8,
 }
 
-pub fn try_dict_encode_utf8(container: &LargeStringArray, min_ratio: f64) -> Option<DictEncoded> {
+pub fn try_dict_encode_utf8(container: &LargeStringArray, ratio_min: DictRatio) -> Option<DictEncoded> {
 	let row_count = container.len();
 	if row_count == 0 {
 		return None;
@@ -37,7 +41,7 @@ pub fn try_dict_encode_utf8(container: &LargeStringArray, min_ratio: f64) -> Opt
 
 	let dict_count = dict_entries.len();
 
-	if dict_count as f64 >= row_count as f64 * min_ratio {
+	if dict_count as f64 >= row_count as f64 * ratio_min.ratio() {
 		return None;
 	}
 
@@ -82,7 +86,7 @@ pub fn try_dict_encode_utf8(container: &LargeStringArray, min_ratio: f64) -> Opt
 	})
 }
 
-pub fn try_dict_encode_blob(container: &LargeBinaryArray, min_ratio: f64) -> Option<DictEncoded> {
+pub fn try_dict_encode_blob(container: &LargeBinaryArray, ratio_min: DictRatio) -> Option<DictEncoded> {
 	let row_count = container.len();
 	if row_count == 0 {
 		return None;
@@ -101,7 +105,7 @@ pub fn try_dict_encode_blob(container: &LargeBinaryArray, min_ratio: f64) -> Opt
 
 	let dict_count = dict_entries.len();
 
-	if dict_count as f64 >= row_count as f64 * min_ratio {
+	if dict_count as f64 >= row_count as f64 * ratio_min.ratio() {
 		return None;
 	}
 

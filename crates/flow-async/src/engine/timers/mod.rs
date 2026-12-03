@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod timer_rounds;
+pub mod timers_per_dispatch;
+
 use std::collections::HashMap;
 
 use reifydb_core::{
@@ -16,6 +19,8 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::Intern;
 use reifydb_value::{error::ValueError, reifydb_assertions};
+use timer_rounds::TimerRounds;
+use timers_per_dispatch::TimersPerDispatch;
 
 use crate::{
 	engine::{FlowEngineInner, dispatch::Node},
@@ -23,9 +28,6 @@ use crate::{
 	timer::{Timer, TimerDue, registry::TimerStage, timer_runs, wheel::TimerWheel},
 	transaction::{FlowTransaction, source_watermark::SourceWatermarks},
 };
-
-const MAX_TIMER_ROUNDS: u32 = 4_096;
-const MAX_TIMERS_PER_DISPATCH: usize = 8_192;
 
 impl FlowEngineInner {
 	pub(crate) fn dispatch_due_timers<T: FlowTransaction + Intern>(
@@ -78,7 +80,7 @@ impl FlowEngineInner {
 	) -> Result<u32, ValueError> {
 		let mut fired_total = 0u32;
 		let mut rounds = 0u32;
-		let mut budget = MAX_TIMERS_PER_DISPATCH;
+		let mut budget = TimersPerDispatch::MAX.timers();
 		let mut cursors: HashMap<OperatorId, TimerWheelKey> = HashMap::new();
 		loop {
 			let flow_watermark = SourceWatermarks::flow_watermark(sources, txn)?;
@@ -121,13 +123,14 @@ impl FlowEngineInner {
 				return Ok(fired_total);
 			}
 			rounds += 1;
-			if rounds > MAX_TIMER_ROUNDS {
+			if rounds > TimerRounds::MAX.rounds() {
 				let oldest = due.iter().map(|(_, timer)| timer.due).min().map(|at| at.to_millis());
 				panic!(
-					"timer dispatch did not reach quiescence within {MAX_TIMER_ROUNDS} rounds at \
+					"timer dispatch did not reach quiescence within {} rounds at \
 					 version {}: flow_watermark {} ms, {} timers still due, oldest armed at {:?} ms, \
 					 {:?} ms behind the flow_watermark; a lag near zero means an operator re-arms \
 					 what it just fired, a large lag means the flow_watermark jumped past a backlog",
+					TimerRounds::MAX.rounds(),
 					version.commit.0,
 					flow_watermark.to_millis(),
 					due.len(),

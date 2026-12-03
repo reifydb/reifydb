@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::*;
+use super::{record_length::RecordLength, *};
 
 fn header_of(bytes: &[u8]) -> Header {
 	Header::decode(bytes[..HEADER_BYTES].try_into().unwrap())
@@ -79,7 +79,7 @@ fn an_empty_payload_is_a_valid_record_and_not_a_terminator() {
 	let bytes = record(3, 4, 5, 6, 0, Vec::new()).encode();
 	let header = header_of(&bytes);
 
-	assert_eq!(header.length, MIN_LENGTH);
+	assert_eq!(header.length, RecordLength::MIN.bytes());
 	assert!(!header.is_end());
 	assert_eq!(header.payload_len(), Some(0));
 	assert!(header.verify(&[]));
@@ -132,7 +132,7 @@ fn a_flipped_bit_anywhere_past_the_length_fails_verification() {
 
 #[test]
 fn a_length_below_the_minimum_has_no_payload_length() {
-	for length in 1..MIN_LENGTH {
+	for length in 1..RecordLength::MIN.bytes() {
 		let mut buf = [0u8; HEADER_BYTES];
 		buf[0..4].copy_from_slice(&length.to_le_bytes());
 

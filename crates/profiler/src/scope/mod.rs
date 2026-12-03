@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod batch_threshold;
+
 use std::{
 	future::Future,
 	mem,
@@ -10,6 +12,7 @@ use std::{
 	},
 };
 
+use batch_threshold::BatchThreshold;
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use reifydb_runtime::{
@@ -26,8 +29,6 @@ use crate::{
 	sink::{NoopSink, ProfilerSink},
 	summary::ProfilerSummary,
 };
-
-const DEFAULT_BATCH_THRESHOLD: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScopeId(pub u64);
@@ -168,8 +169,8 @@ fn build_scope_state(name: &'static str, sink: Arc<dyn ProfilerSink>, clock: &Cl
 		name,
 		started_at: clock.instant(),
 		started_at_nanos: u128::try_from(clock.now().to_nanos()).expect("clock is never before the Unix epoch"),
-		records: Mutex::new(Vec::with_capacity(DEFAULT_BATCH_THRESHOLD)),
-		batch_threshold: DEFAULT_BATCH_THRESHOLD,
+		records: Mutex::new(Vec::with_capacity(BatchThreshold::DEFAULT.records())),
+		batch_threshold: BatchThreshold::DEFAULT.records(),
 		closed: AtomicBool::new(false),
 		sink,
 		interner: OnceLock::new(),

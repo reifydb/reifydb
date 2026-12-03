@@ -14,7 +14,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::store::HydrationGuard;
+use crate::store::{HydrationGuard, store_capacity::StoreCapacity};
 
 struct RecordingDelivery {
 	active: Mutex<Vec<SubscriptionId>>,
@@ -75,7 +75,7 @@ fn stage(id: SubscriptionId, values: &[u8]) -> HashMap<SubscriptionId, Vec<Stage
 }
 
 fn fixture(capacity: usize, batch_size: usize) -> (Arc<SubscriptionStore>, SubscriptionId, StoreBackedPoller) {
-	let store = Arc::new(SubscriptionStore::new(capacity));
+	let store = Arc::new(SubscriptionStore::new(StoreCapacity::new(capacity)));
 	let id = store.next_id();
 	store.register(id);
 	let poller = StoreBackedPoller::new(store.clone(), batch_size);

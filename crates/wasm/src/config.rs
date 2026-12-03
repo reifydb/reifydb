@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use crate::{call_depth::CallDepth, instructions::Instructions, memory_pages::MemoryPages, stack_size::StackSize};
+
 #[derive(Debug, Clone)]
 pub struct WasmConfig {
-	pub max_memory_pages: u32,
+	pub memory_pages_max: MemoryPages,
 
-	pub max_stack_size: usize,
+	pub stack_size_max: StackSize,
 
-	pub max_instructions: u64,
+	pub instructions_max: Instructions,
 
-	pub max_call_depth: u32,
+	pub call_depth_max: CallDepth,
 }
 
 impl Default for WasmConfig {
 	fn default() -> Self {
 		Self {
-			max_memory_pages: 256,
-			max_stack_size: 32768,
-			max_instructions: 10_000_000,
-			max_call_depth: 256,
+			memory_pages_max: MemoryPages::new(256),
+			stack_size_max: StackSize::new(32768),
+			instructions_max: Instructions::new(10_000_000),
+			call_depth_max: CallDepth::new(256),
 		}
 	}
 }

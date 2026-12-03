@@ -3,9 +3,11 @@
 
 use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::error::{DecodeError, EncodeError};
+use crate::{
+	error::{DecodeError, EncodeError},
+	option_depth::OptionDepth,
+};
 
-pub const MAX_OPTION_DEPTH: u8 = 3;
 pub const RESERVED_KIND: u8 = 63;
 pub const EXTENDED_TYPE_TAG: u8 = 0xFF;
 
@@ -179,10 +181,10 @@ pub struct TypeTag(u8);
 
 impl TypeTag {
 	pub fn new(kind: ValueKind, depth: u8) -> Result<TypeTag, EncodeError> {
-		if depth > MAX_OPTION_DEPTH {
+		if depth > OptionDepth::MAX.depth() {
 			return Err(EncodeError::OptionDepthTooDeep {
 				depth: depth as u32,
-				max: MAX_OPTION_DEPTH,
+				max: OptionDepth::MAX.depth(),
 			});
 		}
 		Ok(TypeTag((depth << 6) | kind.byte()))
@@ -224,10 +226,10 @@ impl TypeTag {
 
 	pub fn of_type(ty: &ValueType) -> Result<TypeTag, EncodeError> {
 		let (base, depth) = peel_options(ty);
-		if depth > MAX_OPTION_DEPTH as u32 {
+		if depth > OptionDepth::MAX.depth() as u32 {
 			return Err(EncodeError::OptionDepthTooDeep {
 				depth,
-				max: MAX_OPTION_DEPTH,
+				max: OptionDepth::MAX.depth(),
 			});
 		}
 		Self::new(ValueKind::of_type(base), depth as u8)

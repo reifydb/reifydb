@@ -14,7 +14,7 @@ use tracing::instrument;
 
 use crate::{
 	SingleVersionBatch, SingleVersionRange, SingleVersionRangeRev,
-	store::{Direction, MAX_SCAN_PAGE, MIN_SCAN_PAGE, StandardSingleStore},
+	store::{Direction, StandardSingleStore, scan_page::ScanPage},
 	tier::{RangeBatch, RangeCursor, TierStorage},
 };
 
@@ -58,7 +58,7 @@ impl StandardSingleStore {
 		let mut entries = BTreeMap::new();
 		let mut buffer_cursor = RangeCursor::new();
 		let mut persistent_cursor = RangeCursor::new();
-		let mut page = batch_size.clamp(MIN_SCAN_PAGE, MAX_SCAN_PAGE) as usize;
+		let mut page = batch_size.clamp(ScanPage::MIN.keys(), ScanPage::MAX.keys()) as usize;
 
 		loop {
 			match &self.commit {
@@ -104,7 +104,7 @@ impl StandardSingleStore {
 			{
 				return Ok(entries);
 			}
-			page = (page * 2).min(MAX_SCAN_PAGE as usize);
+			page = (page * 2).min(ScanPage::MAX.keys() as usize);
 		}
 	}
 

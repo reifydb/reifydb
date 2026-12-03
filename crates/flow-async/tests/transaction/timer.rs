@@ -12,7 +12,8 @@ use reifydb_core::{
 use reifydb_flow_async::{
 	timer::{
 		Timer, TimerDue,
-		wheel::{DueTimers, MAX_TIMERS_PER_SCAN, TimerWheel},
+		timers_per_scan::TimersPerScan,
+		wheel::{DueTimers, TimerWheel},
 	},
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
@@ -29,7 +30,7 @@ use crate::common::persist;
 
 const NODE: OperatorId = OperatorId(1);
 const NO_LIMIT: usize = usize::MAX;
-const ARMED: u64 = MAX_TIMERS_PER_SCAN as u64 + 8;
+const ARMED: u64 = TimersPerScan::MAX.timers() as u64 + 8;
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))

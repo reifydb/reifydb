@@ -3,7 +3,7 @@
 
 use reifydb_runtime::io::fs::{Mkdir, OpenMut, Pwrite, memory::MemoryFs};
 
-use super::*;
+use super::{id_length::IdLength, *};
 
 const DIR: &str = "/log/p0";
 
@@ -23,10 +23,10 @@ fn an_id_that_is_not_a_usable_file_name_is_refused() {
 	for id in ["", ".", "..", "a/b", "../escape", "flow 3", "x.staging"] {
 		assert!(matches!(path_of(dir(), id), Err(StoreLogError::InvalidReaderId { .. })), "{id}");
 	}
-	assert!(path_of(dir(), &"a".repeat(MAX_ID + 1)).is_err());
+	assert!(path_of(dir(), &"a".repeat(IdLength::MAX.bytes() + 1)).is_err());
 
 	assert!(path_of(dir(), "flow-3").is_ok());
-	assert!(path_of(dir(), &"a".repeat(MAX_ID)).is_ok());
+	assert!(path_of(dir(), &"a".repeat(IdLength::MAX.bytes())).is_ok());
 }
 
 #[test]

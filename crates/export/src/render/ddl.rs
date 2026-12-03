@@ -7,7 +7,7 @@ use reifydb_core::{
 		column::Column,
 		dictionary::Dictionary,
 		namespace::Namespace,
-		queue::{Queue, QueueDispatch},
+		queue::{Queue, QueueDispatch, retry_attempts::RetryAttempts},
 		ringbuffer::RingBuffer,
 		series::{Series, SeriesKey, TimestampPrecision},
 		storage::StorageId,
@@ -206,7 +206,8 @@ pub fn render_queue(queue: &Queue, resolver: &NameResolver) -> Result<String, Ex
 	if let Some(done) = &queue.done.ttl {
 		options.push(format!("retention: {{ done: {} }}", done));
 	}
-	if queue.retry.attempts != Queue::DEFAULT_RETRY_ATTEMPTS || queue.retry.backoff != Queue::DEFAULT_RETRY_BACKOFF
+	if queue.retry.attempts != RetryAttempts::DEFAULT.attempts()
+		|| queue.retry.backoff != Queue::DEFAULT_RETRY_BACKOFF
 	{
 		options.push(format!(
 			"retry: {{ attempts: {}, backoff: {} }}",

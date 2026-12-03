@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod rows;
+
 use std::collections::HashSet;
 
 use arrow_buffer::i256;
@@ -8,17 +10,16 @@ use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
 	container::{decimal_array::DecimalView, temporal_array::times, wide_int_array::wides},
 };
+use rows::Rows;
 
 use crate::frame::{format::Encoding, options::CompressionLevel};
-
-const MIN_ROWS: usize = 4;
 
 pub fn choose_encoding(data: &ColumnView<'_>, compression: CompressionLevel) -> Encoding {
 	if compression == CompressionLevel::None {
 		return Encoding::Plain;
 	}
 
-	if data.len() < MIN_ROWS {
+	if data.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 
@@ -109,7 +110,7 @@ fn try_dict_heuristic(data: &ColumnView<'_>) -> Encoding {
 }
 
 fn try_numeric_heuristic_i32(slice: &[i32]) -> Encoding {
-	if slice.len() < MIN_ROWS {
+	if slice.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 
@@ -131,7 +132,7 @@ fn try_numeric_heuristic_i32(slice: &[i32]) -> Encoding {
 }
 
 fn try_numeric_heuristic_i64(slice: &[i64]) -> Encoding {
-	if slice.len() < MIN_ROWS {
+	if slice.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 
@@ -151,7 +152,7 @@ fn try_numeric_heuristic_i64(slice: &[i64]) -> Encoding {
 }
 
 fn try_numeric_heuristic_u64(slice: &[u64]) -> Encoding {
-	if slice.len() < MIN_ROWS {
+	if slice.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 
@@ -175,7 +176,7 @@ fn try_numeric_heuristic_u64(slice: &[u64]) -> Encoding {
 }
 
 fn try_numeric_heuristic_i128(slice: &[i128]) -> Encoding {
-	if slice.len() < MIN_ROWS {
+	if slice.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 
@@ -198,7 +199,7 @@ fn try_numeric_heuristic_i128(slice: &[i128]) -> Encoding {
 }
 
 fn try_numeric_heuristic_u128(slice: &[u128]) -> Encoding {
-	if slice.len() < MIN_ROWS {
+	if slice.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 
@@ -221,7 +222,7 @@ fn try_numeric_heuristic_u128(slice: &[u128]) -> Encoding {
 }
 
 fn try_numeric_heuristic_i256(slice: &[i256]) -> Encoding {
-	if slice.len() < MIN_ROWS {
+	if slice.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 

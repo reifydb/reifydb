@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod fine_samples;
+pub mod samples;
+
 use std::{
 	collections::BTreeMap,
 	sync::{
@@ -9,13 +12,13 @@ use std::{
 	},
 };
 
+use fine_samples::FineSamples;
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
+use samples::Samples;
 
 use crate::sync::{mutex::Mutex, rwlock::RwLock};
 
-const DEFAULT_FINE_SAMPLES: usize = 3_600;
 const DEFAULT_COARSE_BUCKET: EpochSpan = EpochSpan::new(60);
-const DEFAULT_MAX_SAMPLES: usize = 100_000;
 
 pub const BUCKET_WIDTH: EpochSpan = EpochSpan::new(1);
 
@@ -104,15 +107,15 @@ impl BucketIndex {
 pub struct EpochSampling {
 	pub fine_samples: usize,
 	pub coarse_bucket: EpochSpan,
-	pub max_samples: usize,
+	pub samples_max: Samples,
 }
 
 impl Default for EpochSampling {
 	fn default() -> Self {
 		Self {
-			fine_samples: DEFAULT_FINE_SAMPLES,
+			fine_samples: FineSamples::DEFAULT.samples(),
 			coarse_bucket: DEFAULT_COARSE_BUCKET,
-			max_samples: DEFAULT_MAX_SAMPLES,
+			samples_max: Samples::DEFAULT,
 		}
 	}
 }
@@ -120,7 +123,7 @@ impl Default for EpochSampling {
 impl EpochSampling {
 	pub fn guaranteed_coverage(&self) -> EpochSpan {
 		EpochSpan(
-			(self.max_samples.saturating_sub(self.fine_samples) as u64)
+			(self.samples_max.samples().saturating_sub(self.fine_samples) as u64)
 				.saturating_mul(self.coarse_bucket.0),
 		)
 	}
@@ -201,7 +204,7 @@ impl VersionEpoch {
 	pub fn set_sampling(&self, sampling: EpochSampling) {
 		*self.inner.sampling.write() = sampling;
 		let mut sealed = self.inner.sealed.write();
-		if sealed.len() > sampling.max_samples {
+		if sealed.len() > sampling.samples_max.samples() {
 			compact(&mut sealed, &sampling);
 		}
 	}
@@ -220,7 +223,7 @@ impl VersionEpoch {
 		let sampling = *self.inner.sampling.read();
 		let mut sealed = self.inner.sealed.write();
 		merge_max(&mut sealed, at, version);
-		if sealed.len() > sampling.max_samples {
+		if sealed.len() > sampling.samples_max.samples() {
 			compact(&mut sealed, &sampling);
 		}
 	}
@@ -232,7 +235,7 @@ impl VersionEpoch {
 		let sampling = *self.inner.sampling.read();
 		let mut sealed = self.inner.sealed.write();
 		merge_max(&mut sealed, at, version);
-		if sealed.len() > sampling.max_samples {
+		if sealed.len() > sampling.samples_max.samples() {
 			compact(&mut sealed, &sampling);
 		}
 	}
@@ -296,7 +299,7 @@ fn compact(samples: &mut BTreeMap<EpochSeconds, u64>, sampling: &EpochSampling) 
 		}
 	}
 
-	while samples.len() > sampling.max_samples {
+	while samples.len() > sampling.samples_max.samples() {
 		let oldest = *samples.keys().next().expect("samples is non-empty during compaction");
 		samples.remove(&oldest);
 	}

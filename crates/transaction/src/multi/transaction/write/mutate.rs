@@ -330,7 +330,9 @@ impl MultiWriteTransaction {
 	fn admit(&mut self, entries: u64, size: ByteSize) -> Result<(), ValueError> {
 		let cnt = self.count + entries;
 		let size = self.size + size;
-		if cnt >= self.pending_writes.max_batch_entries() || size >= self.pending_writes.max_batch_size() {
+		if cnt >= self.pending_writes.batch_entries_max().entries()
+			|| size >= self.pending_writes.max_batch_size()
+		{
 			return Err(TransactionError::TooLarge.into());
 		}
 

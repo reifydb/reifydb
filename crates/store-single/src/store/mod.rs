@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod scan_page;
+
 use std::{
 	collections::HashMap,
 	ops::Deref,
@@ -39,9 +41,6 @@ use crate::{
 };
 
 mod range;
-
-const MIN_SCAN_PAGE: u64 = 64;
-const MAX_SCAN_PAGE: u64 = 4096;
 
 pub type DirtyMap = HashMap<EncodedKey, Option<CowVec<u8>>>;
 

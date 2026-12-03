@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod attempts;
+
 use std::thread;
 
-use reifydb_runtime::context::rng::Rng;
+use attempts::Attempts;
+use reifydb_runtime::context::rng::{Rng, rng_bound::RngBound};
 use reifydb_value::{error::ValueError, value::duration::Duration};
 use tracing::{debug, warn};
 
@@ -17,14 +20,14 @@ pub enum Backoff {
 }
 
 pub struct RetryStrategy {
-	pub max_attempts: u32,
+	pub attempts_max: Attempts,
 	pub backoff: Backoff,
 }
 
 impl Default for RetryStrategy {
 	fn default() -> Self {
 		Self {
-			max_attempts: 20,
+			attempts_max: Attempts::new(20),
 			backoff: Backoff::ExponentialJitter {
 				base: Duration::from_milliseconds(5).unwrap(),
 				max: Duration::from_milliseconds(200).unwrap(),
@@ -50,17 +53,17 @@ impl RetryStrategy {
 
 	fn run<R>(&self, rng: &Rng, rql: &str, mut f: impl FnMut() -> R, conflicted: impl Fn(&R) -> bool) -> R {
 		let mut last_result = None;
-		for attempt in 0..self.max_attempts {
+		for attempt in 0..self.attempts_max.attempts() {
 			let result = f();
 			if !conflicted(&result) {
 				return result;
 			}
 			last_result = Some(result);
-			let is_last_attempt = attempt + 1 >= self.max_attempts;
+			let is_last_attempt = attempt + 1 >= self.attempts_max.attempts();
 			if is_last_attempt {
 				warn!(
 					attempt = attempt + 1,
-					max_attempts = self.max_attempts,
+					max_attempts = self.attempts_max.attempts(),
 					rql = %rql,
 					"Transaction conflict retries exhausted"
 				);
@@ -68,7 +71,7 @@ impl RetryStrategy {
 				let delay = compute_backoff(&self.backoff, attempt, rng);
 				debug!(
 					attempt = attempt + 1,
-					max_attempts = self.max_attempts,
+					max_attempts = self.attempts_max.attempts(),
 					delay_us = delay.microseconds().unwrap_or(0) as u64,
 					rql = %rql,
 					"Transaction conflict detected, retrying after backoff"
@@ -97,7 +100,7 @@ fn compute_backoff(backoff: &Backoff, attempt: u32, rng: &Rng) -> Duration {
 			if cap_nanos == 0 {
 				return Duration::zero();
 			}
-			let sampled = rng.infra_u64_inclusive(cap_nanos);
+			let sampled = rng.infra_u64_inclusive(RngBound::new(cap_nanos));
 			Duration::from_nanoseconds(sampled as i64).unwrap()
 		}
 	}

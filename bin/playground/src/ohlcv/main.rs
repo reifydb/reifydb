@@ -9,6 +9,7 @@ mod encoding;
 mod equity;
 mod phase1;
 mod phase2;
+mod price;
 mod report;
 mod solana;
 mod solana1s;

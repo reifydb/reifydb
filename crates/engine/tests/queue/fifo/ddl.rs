@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::catalog::queue::Queue;
+use reifydb_core::interface::catalog::queue::{Queue, retry_attempts::RetryAttempts};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, system_columns::user_columns};
@@ -26,7 +26,7 @@ fn test_create_queue_with_bare_dispatch_applies_defaults() {
 	assert!(queue.partition_by.is_empty());
 	assert_eq!(queue.ordered_by(), None);
 	assert_eq!(queue.done.ttl, None);
-	assert_eq!(queue.retry.attempts, Queue::DEFAULT_RETRY_ATTEMPTS);
+	assert_eq!(queue.retry.attempts, RetryAttempts::DEFAULT.attempts());
 	assert_eq!(queue.retry.backoff, Queue::DEFAULT_RETRY_BACKOFF);
 	assert_eq!(queue.columns.len(), 2);
 }
@@ -230,7 +230,7 @@ fn test_done_ttl_only_queue_keeps_its_duration() {
 	let queue = find_queue(&t, "test", "jobs").unwrap();
 
 	assert_eq!(queue.done.ttl, Some(Duration::from_hours_const(1)));
-	assert_eq!(queue.retry.attempts, Queue::DEFAULT_RETRY_ATTEMPTS);
+	assert_eq!(queue.retry.attempts, RetryAttempts::DEFAULT.attempts());
 	assert_eq!(queue.retry.backoff, Queue::DEFAULT_RETRY_BACKOFF);
 }
 

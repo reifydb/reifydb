@@ -18,7 +18,7 @@ use tokio::{
 };
 use tracing::instrument;
 
-use crate::store::SubscriptionStore;
+use crate::store::{SubscriptionStore, batches::Batches};
 
 #[derive(Default)]
 struct PollScratch {
@@ -65,7 +65,7 @@ impl StoreBackedPoller {
 				continue;
 			}
 			drained.clear();
-			self.store.drain_into(sub_id, self.batch_size, drained);
+			self.store.drain_into(sub_id, Batches::new(self.batch_size), drained);
 			for (op, columns) in drained.drain(..) {
 				match delivery.try_deliver(sub_id, op, columns) {
 					DeliveryResult::Delivered => {}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod retry_attempts;
+
 use std::sync::LazyLock;
 
 use reifydb_codec::row::{
@@ -12,6 +14,7 @@ use reifydb_codec::row::{
 use reifydb_value::value::{
 	datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber, value_type::ValueType,
 };
+use retry_attempts::RetryAttempts;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -38,7 +41,6 @@ pub struct Queue {
 
 impl Queue {
 	pub const UNPARTITIONED: Partition = Partition(0);
-	pub const DEFAULT_RETRY_ATTEMPTS: u32 = 5;
 	pub const DEFAULT_RETRY_BACKOFF: Duration = Duration::from_seconds_const(10);
 	pub const DEFAULT_RETRY_BACKOFF_CAP: Duration = Duration::from_hours_const(1);
 
@@ -113,7 +115,7 @@ pub struct QueueRetry {
 impl Default for QueueRetry {
 	fn default() -> Self {
 		Self {
-			attempts: Queue::DEFAULT_RETRY_ATTEMPTS,
+			attempts: RetryAttempts::DEFAULT.attempts(),
 			backoff: Queue::DEFAULT_RETRY_BACKOFF,
 		}
 	}
@@ -194,8 +196,8 @@ pub fn attempts_in_life(attempt: u32, budget_base: u32) -> u32 {
 	attempt.saturating_sub(budget_base)
 }
 
-pub fn is_exhausted(attempt: u32, budget_base: u32, max_attempts: u32) -> bool {
-	attempts_in_life(attempt, budget_base) >= max_attempts
+pub fn is_exhausted(attempt: u32, budget_base: u32, attempts_max: RetryAttempts) -> bool {
+	attempts_in_life(attempt, budget_base) >= attempts_max.attempts()
 }
 
 pub fn backoff_delay(base: Duration, cap: Duration, attempts_in_life: u32) -> Duration {
@@ -204,7 +206,7 @@ pub fn backoff_delay(base: Duration, cap: Duration, attempts_in_life: u32) -> Du
 }
 
 pub fn on_failure(retry: &QueueRetry, state: &QueueItemState, now: DateTime) -> QueueFailure {
-	if is_exhausted(state.attempt, state.budget_base, retry.attempts) {
+	if is_exhausted(state.attempt, state.budget_base, RetryAttempts::new(retry.attempts)) {
 		return QueueFailure::Dead;
 	}
 

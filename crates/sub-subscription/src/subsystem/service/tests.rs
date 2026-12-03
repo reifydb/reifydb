@@ -29,6 +29,7 @@ use super::*;
 use crate::{
 	consumer::{SubscriptionCommitLogConsumer, tests::TERMINATE_INTERLOCK},
 	delivery::DeliveryBuffer,
+	store::store_capacity::StoreCapacity,
 	tracker::SubscriptionSourceTracker,
 };
 
@@ -57,7 +58,7 @@ struct Fixture {
 fn fixture(t: &TestEngine, spawner: ActorSpawner) -> Fixture {
 	let worker = spawner.spawn_coordination("reply-dropping-worker", ReplyDroppingWorker);
 	let state = Arc::new(SubscriptionState {
-		store: Arc::new(SubscriptionStore::new(16)),
+		store: Arc::new(SubscriptionStore::new(StoreCapacity::new(16))),
 		workers: vec![worker.actor_ref().clone()],
 		subscription_flows: RwLock::new(HashMap::new()),
 		multi: t.inner().multi_owned(),
@@ -297,7 +298,7 @@ fn a_subscribe_racing_an_overtaken_terminate_ends_live_or_terminated_never_dead(
 			flows: flows.clone(),
 		},
 	);
-	let store = Arc::new(SubscriptionStore::new(16));
+	let store = Arc::new(SubscriptionStore::new(StoreCapacity::new(16)));
 	let position_tracker = SubscriptionPositionTracker::new();
 	let subscribed = SubscribedObjects::new();
 	let state = Arc::new(SubscriptionState {

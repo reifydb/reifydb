@@ -6,7 +6,7 @@ use std::fmt::Debug;
 use postcard::{from_bytes, to_allocvec};
 use serde_json::{from_str, to_string};
 
-use super::*;
+use super::{nanos_in_day::NanosInDay, *};
 use crate::error::{TemporalKind, TypeError};
 
 #[test]
@@ -257,7 +257,7 @@ fn test_serde_postcard_roundtrip_preserves_all_fields() {
 
 #[test]
 fn test_deserialize_rejects_out_of_range_nanos() {
-	let json = (Time::MAX_NANOS_IN_DAY + 1).to_string();
+	let json = (NanosInDay::MAX.nanos() + 1).to_string();
 	assert!(from_str::<Time>(&json).is_err());
 }
 

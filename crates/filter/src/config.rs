@@ -3,6 +3,8 @@
 
 use reifydb_value::value::duration::Duration;
 
+use crate::size_keys::SizeKeys;
+
 #[derive(Clone, Copy, Debug)]
 pub struct FilterConfig {
 	pub interval: Duration,
@@ -10,7 +12,7 @@ pub struct FilterConfig {
 	pub fill_trigger: f64,
 	pub drift_trigger: f64,
 	pub size_headroom: f64,
-	pub min_size_keys: u64,
+	pub size_keys_min: SizeKeys,
 }
 
 impl Default for FilterConfig {
@@ -21,7 +23,7 @@ impl Default for FilterConfig {
 			fill_trigger: 0.4,
 			drift_trigger: 2.0,
 			size_headroom: 2.0,
-			min_size_keys: 1024,
+			size_keys_min: SizeKeys::new(1024),
 		}
 	}
 }

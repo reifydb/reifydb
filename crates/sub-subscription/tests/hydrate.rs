@@ -15,7 +15,7 @@ use reifydb_core::interface::{
 	change::StagedBatch,
 };
 use reifydb_engine::subscription::{HydrateError, HydrationBound, SubscriptionServiceRef};
-use reifydb_sub_subscription::subsystem::SubscriptionSubsystem;
+use reifydb_sub_subscription::{store::batches::Batches, subsystem::SubscriptionSubsystem};
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::value::{
 	Value,
@@ -488,7 +488,7 @@ fn drain_live(db: &TestDb, sub_id: SubscriptionId) -> Vec<StagedBatch> {
 	let caught_up = db.progress().reader().wait_for_subscription(target, Duration::from_seconds(10).unwrap());
 	assert!(caught_up, "commit log consumer did not reach {:?}", target);
 	let subsystem = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present");
-	subsystem.store().drain(&sub_id, usize::MAX)
+	subsystem.store().drain(&sub_id, Batches::new(usize::MAX))
 }
 
 fn ids_with_op(batches: &[StagedBatch], want: DiffType) -> Vec<i32> {

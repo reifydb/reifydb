@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod dimensions;
 pub mod extras;
 
 use reifydb_core::profiler::ProfilerCategoryId;
@@ -10,11 +11,10 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	category::ProfilerCategory,
 	percentile::{PercentileHistogram, ProfilerPercentiles},
-	record::extras::Extras,
+	record::{dimensions::Dimensions, extras::Extras},
 };
 
 pub const DIM_UNSET: DimIdx = 0;
-pub const MAX_DIMENSIONS: usize = 2;
 
 pub type DimIdx = u32;
 
@@ -25,7 +25,7 @@ pub struct MinimalSpanRecord {
 	pub callsite_id: u64,
 	pub duration_us: u32,
 	pub self_us: u32,
-	pub dim_indices: [DimIdx; MAX_DIMENSIONS],
+	pub dim_indices: [DimIdx; Dimensions::MAX.count()],
 	pub extras: [u64; Extras::MAX.count()],
 }
 
@@ -36,12 +36,12 @@ impl MinimalSpanRecord {
 			callsite_id,
 			duration_us,
 			self_us: duration_us,
-			dim_indices: [DIM_UNSET; MAX_DIMENSIONS],
+			dim_indices: [DIM_UNSET; Dimensions::MAX.count()],
 			extras: [0; Extras::MAX.count()],
 		}
 	}
 
-	pub fn with_dimensions(mut self, dim_indices: [DimIdx; MAX_DIMENSIONS]) -> Self {
+	pub fn with_dimensions(mut self, dim_indices: [DimIdx; Dimensions::MAX.count()]) -> Self {
 		self.dim_indices = dim_indices;
 		self
 	}
@@ -61,11 +61,15 @@ impl MinimalSpanRecord {
 pub struct SpanIdent {
 	pub category: ProfilerCategory,
 	pub callsite_id: u64,
-	pub dim_indices: [DimIdx; MAX_DIMENSIONS],
+	pub dim_indices: [DimIdx; Dimensions::MAX.count()],
 }
 
 impl SpanIdent {
-	pub const fn new(category: ProfilerCategory, callsite_id: u64, dim_indices: [DimIdx; MAX_DIMENSIONS]) -> Self {
+	pub const fn new(
+		category: ProfilerCategory,
+		callsite_id: u64,
+		dim_indices: [DimIdx; Dimensions::MAX.count()],
+	) -> Self {
 		Self {
 			category,
 			callsite_id,

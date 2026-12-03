@@ -19,6 +19,7 @@ use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_filter::{
 	actor::{FilterActor, FilterMessage},
 	config::FilterConfig,
+	size_keys::SizeKeys,
 };
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSystem},
@@ -165,7 +166,7 @@ impl StandardOperatorStore {
 				filter: resident.filter(),
 				source: Box::new(OperatorStateKeySource::new(persistent.clone(), census.clone())),
 				config: FilterConfig {
-					min_size_keys: FILTER_KEYS,
+					size_keys_min: SizeKeys::new(FILTER_KEYS),
 					..FilterConfig::default()
 				},
 			});

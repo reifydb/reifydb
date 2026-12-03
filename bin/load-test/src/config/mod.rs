@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod load_connections;
+pub mod requests;
+pub mod seed_rows;
+
 use clap::{Parser, ValueEnum};
+use load_connections::LoadConnections;
 use reifydb_testing_scenario::{
 	profile::{Scale, StopCondition},
 	scenario::Scenario,
 };
 use reifydb_value::value::duration::Duration;
-
-pub const DEFAULT_CONNECTIONS: usize = 50;
-pub const DEFAULT_REQUESTS: u64 = 100_000;
-pub const DEFAULT_SCALE: u64 = 10_000;
+use requests::Requests;
+use seed_rows::SeedRows;
 
 #[derive(Parser)]
 #[command(name = "reifydb-load-test")]
@@ -121,8 +124,10 @@ impl Config {
 			None => None,
 		};
 
-		let connections =
-			self.connections.or_else(|| profile.map(|p| p.threads)).unwrap_or(DEFAULT_CONNECTIONS);
+		let connections = self
+			.connections
+			.or_else(|| profile.map(|p| p.threads))
+			.unwrap_or(LoadConnections::DEFAULT.connections());
 
 		if connections == 0 {
 			return Err("connections must be greater than zero".to_string());
@@ -135,7 +140,7 @@ impl Config {
 		} else if let Some(profile) = profile {
 			profile.stop
 		} else {
-			StopCondition::Iterations(DEFAULT_REQUESTS)
+			StopCondition::Iterations(Requests::DEFAULT.requests())
 		};
 
 		let scale = if scenario.dataset.is_manual() {
@@ -146,7 +151,7 @@ impl Config {
 					Some(Scale::Rows(rows)) => Some(rows),
 					_ => None,
 				})
-				.unwrap_or(DEFAULT_SCALE)
+				.unwrap_or(SeedRows::DEFAULT.rows())
 		};
 
 		Ok(Resolved {

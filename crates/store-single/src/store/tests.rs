@@ -15,7 +15,7 @@ use reifydb_core::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sqlite::SqliteTempPathGuard;
 
-use super::*;
+use super::{scan_page::ScanPage, *};
 use crate::{SingleVersionRange, SingleVersionRangeRev, config::PersistentConfig};
 
 const KEYS: usize = 3_000;
@@ -447,9 +447,9 @@ fn a_small_scan_reads_a_bounded_part_of_a_deep_range() {
 	let all = EncodedKeyRange::all();
 	for direction in [Direction::Forward, Direction::Reverse] {
 		let read = memory.merge_tiers(&system_ctx(), &all, 10, direction).unwrap().len() as u64;
-		assert!(read <= MIN_SCAN_PAGE, "a memory scan for 10 read {read} keys");
+		assert!(read <= ScanPage::MIN.keys(), "a memory scan for 10 read {read} keys");
 		let read = tiered.merge_tiers(&system_ctx(), &all, 10, direction).unwrap().len() as u64;
-		assert!(read <= MIN_SCAN_PAGE * 2, "a tiered scan for 10 read {read} keys");
+		assert!(read <= ScanPage::MIN.keys() * 2, "a tiered scan for 10 read {read} keys");
 	}
 }
 
@@ -475,7 +475,7 @@ fn claimed_keys_do_not_slow_a_later_scan_once_flushed() {
 	assert!(store.flush_pending_blocking());
 
 	let read = store.merge_tiers(&system_ctx(), &all, 10, Direction::Reverse).unwrap().len() as u64;
-	assert!(read <= MIN_SCAN_PAGE * 2, "a scan after a flush walked {read} keys, so tombstones survived");
+	assert!(read <= ScanPage::MIN.keys() * 2, "a scan after a flush walked {read} keys, so tombstones survived");
 	let (resident, _) = store.commit.as_ref().unwrap().memory_usage();
 	assert_eq!(resident, 1_000, "flushed tombstones must leave the commit buffer");
 }

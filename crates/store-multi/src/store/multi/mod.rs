@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod keys;
+
 mod horizon;
 mod narrow;
 mod point;
@@ -14,6 +16,7 @@ use std::{
 	vec,
 };
 
+use keys::Keys;
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
 use reifydb_core::{
 	common::CommitVersion,
@@ -142,7 +145,7 @@ pub fn scan_tiers_latest(
 	persistent: Option<&MultiPersistentTier>,
 	range: EncodedKeyRange,
 	scope: MultiVersionScope,
-	max_keys: usize,
+	keys_max: Keys,
 ) -> Result<MultiVersionBatch<TaggedKey>, ValueError> {
 	let table = classify_key_range(&range);
 	let (start, end) = make_range_bounds(&range);
@@ -167,7 +170,7 @@ pub fn scan_tiers_latest(
 	};
 	let mut exhausted = false;
 
-	while collected.len() < max_keys {
+	while collected.len() < keys_max.keys() {
 		step_all_tiers(
 			ctx,
 			buffer,

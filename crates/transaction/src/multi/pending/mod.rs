@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod batch_entries;
+
 use std::{
 	collections::BTreeMap,
 	mem::{self, size_of},
 	ops::RangeBounds,
 };
 
+use batch_entries::BatchEntries;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{
 	key::{any::TaggedKey, bound::TaggedKeyBound},
@@ -19,8 +22,6 @@ use crate::multi::types::DeltaEntry;
 const SLOT_COPIES_PER_ENTRY: usize = 2;
 
 pub(crate) const ENTRY_OVERHEAD: usize = SLOT_COPIES_PER_ENTRY * (size_of::<EncodedKey>() + size_of::<EncodedBytes>());
-
-pub(crate) const MAX_BATCH_ENTRIES: u64 = 1_000_000;
 
 pub(crate) const MAX_BATCH_SIZE: ByteSize = ByteSize::from_gib(1);
 
@@ -55,8 +56,8 @@ impl PendingWrites {
 	}
 
 	#[inline]
-	pub fn max_batch_entries(&self) -> u64 {
-		MAX_BATCH_ENTRIES
+	pub fn batch_entries_max(&self) -> BatchEntries {
+		BatchEntries::MAX
 	}
 
 	#[inline]

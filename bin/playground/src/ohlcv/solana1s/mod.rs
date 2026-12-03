@@ -5,11 +5,11 @@ use std::{collections::BTreeSet, f64::consts::LN_10};
 
 use crate::{
 	equity::Rng,
+	price::Price,
 	solana::{Bars, Pool, log_uniform, poisson, student_t3},
 };
 
 pub const DAY_SECONDS: u64 = 86_400;
-const MAX_PRICE: f64 = 1e17;
 const JUMP_PER_SECOND: f64 = 1.0 / 3_000_000.0;
 const GAP_VOLATILITY: f64 = 0.3;
 
@@ -168,7 +168,7 @@ pub fn asset(cfg: &SecondConfig, sample: &Sample) -> Pool {
 		for trade in 0..trades {
 			log_price += student_t3(&mut rng) * sigma;
 			let price = log_price.exp();
-			let fixed = (price * factor).round().clamp(1.0, MAX_PRICE) as i64;
+			let fixed = (price * factor).round().clamp(1.0, Price::MAX.price()) as i64;
 			if trade == 0 {
 				open = fixed;
 			}

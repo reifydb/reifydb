@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod rng_bound;
+
 use std::sync::Arc;
 
 use getrandom::fill as getrandom_fill;
 use rand::{Rng as RandRng, RngExt, SeedableRng, rngs::StdRng};
 use reifydb_value::clock::RandomBytes;
+use rng_bound::RngBound;
 use xxhash_rust::xxh3::xxh3_64_with_seed;
 
 use crate::sync::mutex::Mutex;
@@ -116,8 +119,8 @@ impl Rng {
 		}
 	}
 
-	pub fn infra_u64_inclusive(&self, max_inclusive: u64) -> u64 {
-		if max_inclusive == 0 {
+	pub fn infra_u64_inclusive(&self, inclusive_max: RngBound) -> u64 {
+		if inclusive_max.bound() == 0 {
 			return 0;
 		}
 		match self {
@@ -125,15 +128,15 @@ impl Rng {
 				let mut buf = [0u8; 8];
 				getrandom_fill(&mut buf).expect("getrandom failed");
 				let raw = u64::from_le_bytes(buf);
-				if max_inclusive == u64::MAX {
+				if inclusive_max.bound() == u64::MAX {
 					raw
 				} else {
-					raw % (max_inclusive + 1)
+					raw % (inclusive_max.bound() + 1)
 				}
 			}
 			Rng::Seeded(seeded) => {
 				let mut rng = seeded.infra.lock();
-				rng.random_range(0..=max_inclusive)
+				rng.random_range(0..=inclusive_max.bound())
 			}
 		}
 	}

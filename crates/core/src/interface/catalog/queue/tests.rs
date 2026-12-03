@@ -4,7 +4,7 @@
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_value::util::cowvec::CowVec;
 
-use super::*;
+use super::{retry_attempts::RetryAttempts, *};
 
 #[test]
 fn test_item_state_roundtrips_with_no_temporals_set() {
@@ -247,23 +247,29 @@ fn test_the_first_attempt_of_a_life_waits_one_base_interval() {
 
 #[test]
 fn test_the_budget_is_spent_when_attempts_in_this_life_reach_the_limit() {
-	assert!(!is_exhausted(1, 0, 2));
-	assert!(is_exhausted(2, 0, 2), "attempts: 2 means the second failure is terminal");
-	assert!(is_exhausted(3, 0, 2), "a budget overshoot must stay exhausted, never wrap to alive");
+	assert!(!is_exhausted(1, 0, RetryAttempts::new(2)));
+	assert!(is_exhausted(2, 0, RetryAttempts::new(2)), "attempts: 2 means the second failure is terminal");
+	assert!(
+		is_exhausted(3, 0, RetryAttempts::new(2)),
+		"a budget overshoot must stay exhausted, never wrap to alive"
+	);
 }
 
 #[test]
 fn test_budget_base_grants_a_fresh_budget_without_resetting_the_attempt_counter() {
 	assert_eq!(attempts_in_life(7, 5), 2);
-	assert!(is_exhausted(7, 0, 5), "without a replay the same attempt number is long spent");
-	assert!(!is_exhausted(7, 5, 5), "after replay at attempt 5 the item has a full budget again");
-	assert!(is_exhausted(10, 5, 5), "the fresh budget still ends after five more attempts");
+	assert!(is_exhausted(7, 0, RetryAttempts::new(5)), "without a replay the same attempt number is long spent");
+	assert!(
+		!is_exhausted(7, 5, RetryAttempts::new(5)),
+		"after replay at attempt 5 the item has a full budget again"
+	);
+	assert!(is_exhausted(10, 5, RetryAttempts::new(5)), "the fresh budget still ends after five more attempts");
 }
 
 #[test]
 fn test_attempts_in_life_never_underflows_below_a_replay_point() {
 	assert_eq!(attempts_in_life(3, 9), 0);
-	assert!(!is_exhausted(3, 9, 1));
+	assert!(!is_exhausted(3, 9, RetryAttempts::new(1)));
 }
 
 #[test]

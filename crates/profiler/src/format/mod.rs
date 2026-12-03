@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod label_width;
+
 use std::{cmp::Reverse, collections::HashMap, fmt::Write};
+
+use label_width::LabelWidth;
 
 use crate::{
 	category::{ALL_CATEGORIES, ProfilerCategory},
@@ -203,7 +207,7 @@ fn render_group(out: &mut String, span_name: &str, mut group: Vec<&AggregateReco
 			}
 		})
 		.collect();
-	let max_label_width = labels.iter().map(|s| s.len()).max().unwrap_or(0);
+	let label_width_max = labels.iter().map(|s| LabelWidth::new(s.len())).max().unwrap_or(LabelWidth::new(0));
 
 	let render_extras = spec_for(span_name).and_then(|spec| spec.render);
 	for (i, r) in group.iter().enumerate() {
@@ -220,7 +224,7 @@ fn render_group(out: &mut String, span_name: &str, mut group: Vec<&AggregateReco
 			fmt_us(p.p90 as u64),
 			fmt_us(p.p95 as u64),
 			fmt_us(p.p100 as u64),
-			width = max_label_width,
+			width = label_width_max.width(),
 		);
 		if let Some(render) = render_extras {
 			render(r, out);
@@ -304,7 +308,7 @@ fn render_flow_rows(out: &mut String, summary: &ProfilerSummary, top_n: usize) {
 			format!("{}@{}", label, id)
 		})
 		.collect();
-	let max_label_width = labels.iter().map(|s| s.len()).max().unwrap_or(0);
+	let label_width_max = labels.iter().map(|s| LabelWidth::new(s.len())).max().unwrap_or(LabelWidth::new(0));
 
 	for (i, (_, entry)) in hot.iter().enumerate() {
 		let _ = writeln!(
@@ -316,7 +320,7 @@ fn render_flow_rows(out: &mut String, summary: &ProfilerSummary, top_n: usize) {
 			fmt_us(entry.lock_us),
 			entry.input_rows,
 			entry.output_rows,
-			width = max_label_width,
+			width = label_width_max.width(),
 		);
 	}
 }
@@ -340,7 +344,7 @@ fn render_non_flow_rows(out: &mut String, summary: &ProfilerSummary, cat: Profil
 	}
 
 	let labels: Vec<String> = sorted.iter().map(|(callsite, _)| format!("span#{}", callsite)).collect();
-	let max_label_width = labels.iter().map(|s| s.len()).max().unwrap_or(0);
+	let label_width_max = labels.iter().map(|s| LabelWidth::new(s.len())).max().unwrap_or(LabelWidth::new(0));
 
 	for (i, (_, (total, calls))) in sorted.iter().enumerate() {
 		let _ = writeln!(
@@ -349,7 +353,7 @@ fn render_non_flow_rows(out: &mut String, summary: &ProfilerSummary, cat: Profil
 			labels[i],
 			fmt_us(*total),
 			calls,
-			width = max_label_width,
+			width = label_width_max.width(),
 		);
 	}
 }

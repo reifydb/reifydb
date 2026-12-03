@@ -5,18 +5,20 @@
 #![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 
+pub mod frame_bytes;
+
 use std::{
 	error::Error as StdError,
 	fmt::{self, Display, Formatter},
 	io,
 };
 
+use frame_bytes::FrameBytes;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{from_slice, to_vec};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 pub const PROTOCOL_VERSION: u32 = 1;
-pub const MAX_FRAME: usize = 64 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Register {
@@ -99,7 +101,9 @@ impl Display for ProtocolError {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
 			ProtocolError::Io(e) => write!(f, "io: {e}"),
-			ProtocolError::TooLarge(len) => write!(f, "frame of {len} bytes exceeds {MAX_FRAME}"),
+			ProtocolError::TooLarge(len) => {
+				write!(f, "frame of {len} bytes exceeds {}", FrameBytes::MAX.bytes())
+			}
 			ProtocolError::Malformed(why) => write!(f, "malformed message: {why}"),
 		}
 	}
@@ -119,7 +123,7 @@ where
 	T: Serialize,
 {
 	let body = to_vec(message).map_err(|e| ProtocolError::Malformed(e.to_string()))?;
-	if body.len() > MAX_FRAME {
+	if body.len() > FrameBytes::MAX.bytes() {
 		return Err(ProtocolError::TooLarge(body.len()));
 	}
 	writer.write_u32(body.len() as u32).await?;
@@ -134,7 +138,7 @@ where
 	T: DeserializeOwned,
 {
 	let len = reader.read_u32().await? as usize;
-	if len > MAX_FRAME {
+	if len > FrameBytes::MAX.bytes() {
 		return Err(ProtocolError::TooLarge(len));
 	}
 	let mut body = vec![0u8; len];

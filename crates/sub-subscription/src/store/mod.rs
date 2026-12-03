@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod batches;
+pub mod store_capacity;
+
 use std::{
 	collections::{HashMap, VecDeque},
 	sync::{
@@ -9,6 +12,7 @@ use std::{
 	},
 };
 
+use batches::Batches;
 use dashmap::{DashMap, DashSet};
 use reifydb_core::interface::{catalog::id::subscription::SubscriptionId, change::StagedBatch};
 use reifydb_runtime::sync::{
@@ -16,6 +20,7 @@ use reifydb_runtime::sync::{
 	rwlock::{RwLock, RwLockReadGuard},
 };
 use reifydb_value::reifydb_assertions;
+use store_capacity::StoreCapacity;
 use tokio::sync::Notify;
 use tracing::instrument;
 
@@ -32,7 +37,7 @@ fn saturating_u16(value: usize) -> u16 {
 pub struct SubscriptionStore {
 	inner: DashMap<SubscriptionId, SubscriptionBuffer>,
 	next_id: AtomicU64,
-	default_capacity: usize,
+	capacity_default: StoreCapacity,
 
 	coord: RwLock<()>,
 	wakers: Mutex<Vec<Arc<Notify>>>,
@@ -63,11 +68,11 @@ impl Drop for HydrationGuard<'_> {
 }
 
 impl SubscriptionStore {
-	pub fn new(default_capacity: usize) -> Self {
+	pub fn new(capacity_default: StoreCapacity) -> Self {
 		Self {
 			inner: DashMap::new(),
 			next_id: AtomicU64::new(1),
-			default_capacity,
+			capacity_default,
 			coord: RwLock::new(()),
 			wakers: Mutex::new(Vec::new()),
 			registration: Mutex::new(()),
@@ -107,8 +112,8 @@ impl SubscriptionStore {
 		self.inner.insert(
 			id,
 			SubscriptionBuffer {
-				queue: VecDeque::with_capacity(self.default_capacity),
-				capacity: self.default_capacity,
+				queue: VecDeque::with_capacity(self.capacity_default.capacity()),
+				capacity: self.capacity_default.capacity(),
 				overrun: None,
 			},
 		);
@@ -122,19 +127,19 @@ impl SubscriptionStore {
 		self.inner.remove(id).is_some()
 	}
 
-	pub fn drain(&self, id: &SubscriptionId, max_batches: usize) -> Vec<StagedBatch> {
+	pub fn drain(&self, id: &SubscriptionId, batches_max: Batches) -> Vec<StagedBatch> {
 		match self.inner.get_mut(id) {
 			Some(mut buf) => {
-				let count = max_batches.min(buf.queue.len());
+				let count = batches_max.batches().min(buf.queue.len());
 				buf.queue.drain(..count).collect()
 			}
 			None => Vec::new(),
 		}
 	}
 
-	pub fn drain_into(&self, id: &SubscriptionId, max_batches: usize, out: &mut Vec<StagedBatch>) {
+	pub fn drain_into(&self, id: &SubscriptionId, batches_max: Batches, out: &mut Vec<StagedBatch>) {
 		if let Some(mut buf) = self.inner.get_mut(id) {
-			let count = max_batches.min(buf.queue.len());
+			let count = batches_max.batches().min(buf.queue.len());
 			out.extend(buf.queue.drain(..count));
 		}
 	}

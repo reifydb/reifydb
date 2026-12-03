@@ -10,7 +10,7 @@ use reifydb_value::{
 	value::duration::Duration,
 };
 
-use super::{Backoff, RetryStrategy, compute_backoff, exponential_cap};
+use super::{Backoff, RetryStrategy, attempts::Attempts, compute_backoff, exponential_cap};
 use crate::{execution::ExecutionResult, metrics::execution::ExecutionMetrics};
 
 fn ok() -> ExecutionResult {
@@ -42,9 +42,9 @@ fn err(code: &str) -> ExecutionResult {
 	}
 }
 
-fn no_sleep_strategy(max_attempts: u32) -> RetryStrategy {
+fn no_sleep_strategy(attempts_max: u32) -> RetryStrategy {
 	RetryStrategy {
-		max_attempts,
+		attempts_max: Attempts::new(attempts_max),
 		backoff: Backoff::ExponentialJitter {
 			base: Duration::zero(),
 			max: Duration::zero(),
@@ -183,7 +183,7 @@ fn exponential_cap_saturates_at_max() {
 #[test]
 fn default_uses_jittered_backoff() {
 	let s = RetryStrategy::default();
-	assert_eq!(s.max_attempts, 20);
+	assert_eq!(s.attempts_max, Attempts::new(20));
 	let Backoff::ExponentialJitter {
 		base,
 		max,

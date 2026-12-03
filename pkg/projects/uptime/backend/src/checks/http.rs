@@ -4,11 +4,9 @@
 use reqwest::{Error, Method, Response, Url};
 
 use crate::{
-	checks::{CheckContext, CheckOutcome, elapsed_ms, resolve_guarded},
+	checks::{CheckContext, CheckOutcome, body_bytes::BodyBytes, elapsed_ms, resolve_guarded},
 	store::MonitorRow,
 };
-
-const MAX_BODY_BYTES: usize = 512 * 1024;
 
 pub async fn run(ctx: &CheckContext, monitor: &MonitorRow) -> CheckOutcome {
 	let url = match Url::parse(&monitor.target) {
@@ -99,9 +97,9 @@ pub async fn run(ctx: &CheckContext, monitor: &MonitorRow) -> CheckOutcome {
 async fn read_body_capped(mut response: Response) -> Result<String, Error> {
 	let mut body: Vec<u8> = Vec::new();
 	while let Some(chunk) = response.chunk().await? {
-		let remaining = MAX_BODY_BYTES.saturating_sub(body.len());
+		let remaining = BodyBytes::MAX.bytes().saturating_sub(body.len());
 		body.extend_from_slice(&chunk[..chunk.len().min(remaining)]);
-		if body.len() >= MAX_BODY_BYTES {
+		if body.len() >= BodyBytes::MAX.bytes() {
 			break;
 		}
 	}

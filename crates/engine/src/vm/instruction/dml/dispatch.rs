@@ -28,11 +28,10 @@ use reifydb_value::{
 
 use crate::vm::{
 	callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
+	instruction::dml::dispatch_depth::DispatchDepth,
 	services::Services,
 	vm::Vm,
 };
-
-pub(crate) const MAX_DISPATCH_DEPTH: u8 = 32;
 
 pub(crate) fn dispatch(
 	vm: &mut Vm,
@@ -57,10 +56,10 @@ fn fire_handlers(
 	params: &Params,
 	dispatch_depth: u8,
 ) -> Result<RecordBatch, ValueError> {
-	if dispatch_depth >= MAX_DISPATCH_DEPTH {
+	if dispatch_depth >= DispatchDepth::MAX.depth() {
 		return Err(internal_error!(
 			"Max dispatch depth ({}) exceeded for event variant '{}'",
-			MAX_DISPATCH_DEPTH,
+			DispatchDepth::MAX.depth(),
 			plan.variant_name
 		));
 	}

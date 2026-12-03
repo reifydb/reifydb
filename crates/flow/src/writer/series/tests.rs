@@ -258,7 +258,7 @@ fn a_delete_tally_records_count_and_key_bounds_and_shrinks_the_partition() {
 	tally.record(20);
 	tally.record(12);
 	tally.record(15);
-	assert_eq!((tally.count, tally.min_key, tally.max_key), (3, 12, 20));
+	assert_eq!((tally.count, tally.key_min.key(), tally.key_max.key()), (3, 12, 20));
 
 	let mut shrunk = SeriesPartitionMetadata {
 		row_count: 5,
