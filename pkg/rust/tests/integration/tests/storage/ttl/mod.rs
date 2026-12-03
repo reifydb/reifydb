@@ -17,6 +17,9 @@ pub const EVICT_TIMEOUT: Duration = Duration::from_seconds_const(30);
 
 pub const DRAIN_TIMEOUT: Duration = Duration::from_seconds_const(90);
 
+pub const PARTITIONS: usize = 64;
+pub const BACKLOG_ROWS: usize = 8;
+
 pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item = (ConfigKey, Value)>) -> TestDb {
 	// These drains are timed against a wall clock, so the evict budget must be the production one; the testing
 	// profile's 4x2 rows per tick is 1024x too slow, and extra wins because bootstrap rejects a duplicate key.
@@ -39,10 +42,6 @@ pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item =
 pub fn one_row_per_tick() -> [(ConfigKey, Value); 2] {
 	[(ConfigKey::ExpireBatchSize, Value::Uint8(1)), (ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(1))]
 }
-
-pub const PARTITIONS: usize = 64;
-
-pub const BACKLOG_ROWS: usize = 8;
 
 pub fn backlog(target: &str, prefix: &str) -> String {
 	let values: Vec<String> = (0..BACKLOG_ROWS).map(|n| format!("{{ {prefix}n: {n} }}")).collect();

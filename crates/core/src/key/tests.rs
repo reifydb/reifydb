@@ -28,6 +28,8 @@ use crate::{
 	},
 };
 
+const DECLARED_KINDS: usize = 93;
+
 #[test]
 fn test_table_columns() {
 	let key = ColumnsKey {
@@ -322,8 +324,6 @@ use crate::{
 	},
 	value::index::encoded::EncodedIndexKey,
 };
-
-const DECLARED_KINDS: usize = 93;
 
 fn bare(kind: KeyTag) -> EncodedKey {
 	let mut serializer = KeySerializer::with_capacity(1);

@@ -8,6 +8,8 @@ use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
 use super::{SlotColumn, SlotColumns, SlotRow};
 
+const PPM: u32 = 10_000;
+
 pub(crate) fn slot_column(values: Vec<Value>) -> SlotColumn {
 	let value_type = values
 		.iter()
@@ -51,8 +53,6 @@ use reifydb_flow::aggregate::DIGEST_FUNCTION;
 use reifydb_value::value::{column_view::ColumnView, digest::Digest, duration::Duration};
 
 use super::{check_digest_input, typed_column};
-
-const PPM: u32 = 10_000;
 
 fn column(values: Vec<Value>) -> (FieldRef, ArrayRef) {
 	let first_type = values.iter().find(|value| !matches!(value, Value::None { .. })).map(Value::get_type);

@@ -20,6 +20,9 @@ use reifydb_value::value::{
 };
 use uuid::Uuid;
 
+const KEY_PRECISION: Precision = Precision::new(38);
+const KEY_SCALE: Scale = Scale::new(5);
+
 fn enc(s: &str) -> Vec<u8> {
 	let mut out = Vec::new();
 	encode_bytes(s.as_bytes(), &mut out);
@@ -55,9 +58,6 @@ fn a_zero_byte_sorts_last_at_a_given_offset() {
 	};
 	assert!(one < zero, "0x01 is greater than 0x00 so it must encode smaller");
 }
-
-const KEY_PRECISION: Precision = Precision::new(38);
-const KEY_SCALE: Scale = Scale::new(5);
 
 fn enc_dec(s: &str) -> Vec<u8> {
 	let mut ser = KeySerializer::new();

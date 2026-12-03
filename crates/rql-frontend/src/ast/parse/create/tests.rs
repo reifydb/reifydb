@@ -21,6 +21,9 @@ use crate::{
 	token::tokenize,
 };
 
+const WINDOWED_VIEW_GROUP_STORAGE_AS: &str = "as { from ns::t window tumbling { c: math::count(a) } }";
+const QUEUE_VIEW_AS: &str = "as { from ns::t }";
+
 #[test]
 fn test_create_namespace() {
 	let bump = Bump::new();
@@ -1717,8 +1720,6 @@ use reifydb_core::interface::catalog::ringbuffer::EvictionVisibility;
 
 use crate::ast::ast::create_view::{AstTimestampPrecision, AstViewStorageKind};
 
-const WINDOWED_VIEW_GROUP_STORAGE_AS: &str = "as { from ns::t window tumbling { c: math::count(a) } }";
-
 fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<EvictionVisibility>])) {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
@@ -1857,8 +1858,6 @@ fn a_group_without_members_key_is_rejected() {
 }
 
 use crate::bump::BumpBox;
-
-const QUEUE_VIEW_AS: &str = "as { from ns::t }";
 
 fn parse_queue_view(with: &str) -> Result<(), ValueError> {
 	let source = format!("create deferred queue view ns::v {{ id: int4 }} with {{ {with} }} {QUEUE_VIEW_AS}");

@@ -33,6 +33,9 @@ use super::{
 
 const TABLE: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
 
+const PART_SERIES: EntryKind = EntryKind::PartitionedSource(StorageId::Series(SeriesId(3)), EntryLayout::Series);
+const PART_ROW: EntryKind = EntryKind::PartitionedSource(StorageId::Table(TableId(1)), EntryLayout::Row);
+
 fn tier() -> MultiPointTier {
 	MultiPointTier::new(MultiPointConfig {
 		total_bytes: Some(ByteSize::from_mib(4)),
@@ -360,27 +363,25 @@ fn a_series_row_is_cached_by_its_narrow_identity_not_its_whole_encoded_key() {
 
 #[test]
 fn a_partitioned_series_row_lands_in_its_own_drawer() {
-	const PART: EntryKind = EntryKind::PartitionedSource(StorageId::Series(SeriesId(3)), EntryLayout::Series);
 	let tier = tier();
 	let one = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition(1), None, 5, 5);
 	let two = PartitionedSeriesRowKey::encoded(StorageId::series(3), Partition(2), None, 5, 5);
-	assert_eq!(storage_key(&one).0, PART, "the router must place a partitioned series row here");
+	assert_eq!(storage_key(&one).0, PART_SERIES, "the router must place a partitioned series row here");
 
-	tier.insert(PART, vec![(one.clone(), CommitVersion(1), value("one"))]);
-	tier.insert(PART, vec![(two.clone(), CommitVersion(1), value("two"))]);
+	tier.insert(PART_SERIES, vec![(one.clone(), CommitVersion(1), value("one"))]);
+	tier.insert(PART_SERIES, vec![(two.clone(), CommitVersion(1), value("two"))]);
 
-	assert_eq!(read(&tier, PART, &one), Some("one".to_string()));
-	assert_eq!(read(&tier, PART, &two), Some("two".to_string()));
+	assert_eq!(read(&tier, PART_SERIES, &one), Some("one".to_string()));
+	assert_eq!(read(&tier, PART_SERIES, &two), Some("two".to_string()));
 }
 
 #[test]
 fn a_row_and_a_partitioned_row_at_the_same_number_do_not_share_a_slot() {
-	const PART: EntryKind = EntryKind::PartitionedSource(StorageId::Table(TableId(1)), EntryLayout::Row);
 	let tier = tier();
 	let partitioned = PartitionedRowKey::encoded(StorageId::Table(TableId(1)), Partition(7), RowNumber(1));
 
 	tier.insert(TABLE, vec![(row_key(1), CommitVersion(1), value("plain"))]);
-	tier.insert(PART, vec![(partitioned.clone(), CommitVersion(1), value("part"))]);
+	tier.insert(PART_ROW, vec![(partitioned.clone(), CommitVersion(1), value("part"))]);
 
 	match tier.get(TABLE, storage_key(&row_key(1)).1, &row_key(1), CommitVersion(1)) {
 		VersionedGetResult::Value {
@@ -389,7 +390,7 @@ fn a_row_and_a_partitioned_row_at_the_same_number_do_not_share_a_slot() {
 		} => assert_eq!(value.as_ref(), b"plain", "the partitioned write overwrote the plain row"),
 		other => panic!("the plain row must still be cached, got {other:?}"),
 	}
-	match tier.get(PART, storage_key(&partitioned).1, &partitioned, CommitVersion(1)) {
+	match tier.get(PART_ROW, storage_key(&partitioned).1, &partitioned, CommitVersion(1)) {
 		VersionedGetResult::Value {
 			value,
 			..

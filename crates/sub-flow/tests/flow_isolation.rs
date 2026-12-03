@@ -32,6 +32,13 @@ const SLOW_APPLY: Duration = Duration::from_seconds_const(5);
 
 // Sleeps SLOW_APPLY inside apply, then tallies the rows it has seen. The sleep blocks only this
 // flow's actor; the fast view's actor runs elsewhere.
+
+const COUNT_OUTPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
+	name: "seen",
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+	description: "Rows seen so far (emitted only after a deliberate delay)",
+}];
+
 struct SlowCounter;
 
 struct CountRow {
@@ -41,12 +48,6 @@ struct CountRow {
 row!(CountRow {
 	seen: i64
 });
-
-const COUNT_OUTPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
-	name: "seen",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
-	description: "Rows seen so far (emitted only after a deliberate delay)",
-}];
 
 impl OperatorMetadata for SlowCounter {
 	const NAME: &'static str = "slow_counter";

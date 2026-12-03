@@ -13,11 +13,13 @@ use reifydb_transaction::multi::transaction::write::MultiWriteTransaction;
 use super::test_multi;
 use crate::{as_key, as_values, from_bytes, multi::transaction::FromRow};
 
+const COUNTER: u64 = 1;
+const THREADS: usize = 16;
+const ROUNDS: usize = 500;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const COUNTER: u64 = 1;
 
 fn read_counter(txn: &mut MultiWriteTransaction, key: &TaggedKey) -> u64 {
 	let sv = txn.get(&system_ctx(), &[key.clone()]).unwrap().pop().flatten().unwrap();
@@ -107,9 +109,6 @@ fn test_lost_update_rejected_when_commits_are_serialized() {
 
 #[test]
 fn test_lost_update_rejected_when_commits_race() {
-	const THREADS: usize = 16;
-	const ROUNDS: usize = 500;
-
 	let key = as_key!(COUNTER);
 
 	let mut lossy_rounds = 0usize;

@@ -34,15 +34,14 @@ use reifydb_value::{cow_vec, util::cowvec::CowVec};
 
 use crate::common::without_wal;
 
-fn system_ctx() -> Arc<TransactionContext> {
-	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
-}
-
 /// The store's own persistent chunk size. Every boundary here is stated against it, so a chunk that comes
 /// back exactly this full is the one case a short-page test must not confuse with a scan that ran out.
 const CHUNK: u64 = 32;
-
 const STORAGE: StorageId = StorageId::Table(TableId(1));
+
+fn system_ctx() -> Arc<TransactionContext> {
+	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
+}
 
 struct StaticFlushFloor(CommitVersion);
 

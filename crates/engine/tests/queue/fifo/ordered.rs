@@ -26,11 +26,11 @@ use reifydb_transaction::{
 };
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
 
+const KEYED: &str = "CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }";
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const KEYED: &str = "CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }";
 
 fn engine_with_queue(declaration: &str) -> TestEngine {
 	let t = TestEngine::new();

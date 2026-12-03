@@ -22,6 +22,9 @@ use reifydb::{
 };
 use reifydb_uptime::migration_path;
 
+const REPORT_CALL: &str = "CALL uptime::report_result($result_id, $monitor_id, $owner, $region_id, $probe, \
+	 $checked_at, $success, $response_time, $status_code, $error)";
+
 fn build() -> Database {
 	server::memory().with_flow(|f| f).with_migrations(migration_path()).build().expect("build memory db")
 }
@@ -179,9 +182,6 @@ fn report_params(f: &Fixture, success: bool) -> Params {
 		("error", Value::none()),
 	])
 }
-
-const REPORT_CALL: &str = "CALL uptime::report_result($result_id, $monitor_id, $owner, $region_id, $probe, \
-	 $checked_at, $success, $response_time, $status_code, $error)";
 
 #[test]
 fn service_reads_pending_jobs_but_user_sees_none() {

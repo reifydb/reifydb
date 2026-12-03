@@ -82,6 +82,24 @@ const SORTED: &str = "FROM bf::src | filter { v > 20 } | sort { v }";
 
 const START_NANOS: u64 = 1_767_225_600_000_000_000;
 
+const SNAPSHOT_JOIN_COLUMNS: &str = "id: int4, g: int4, v: int4, rv: int4";
+const SNAPSHOT_PAIRS: [&str; 4] =
+	["g=1,id=1,rv=100,v=60", "g=2,id=2,rv=201,v=80", "g=3,id=5,rv=500,v=70", "g=3,id=7,rv=700,v=25"];
+const MANAGED_KEYS: &str = "FROM system::metric::flow::state::current FILTER { keyspace == 'CUSTOM_MANAGED' }";
+const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
+	name: "g",
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+	description: "group key",
+}];
+const FOUR_GROUPS: [&str; 2] = [
+	r#"INSERT bf::timed [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }, { id: 3, g: 3, ts: "2026-01-01T00:00:00Z" }]"#,
+	r#"INSERT bf::timed [{ id: 4, g: 4, ts: "2026-01-01T00:00:02.999Z" }]"#,
+];
+const REWRITTEN_GROUP: [&str; 2] = [
+	r#"INSERT bf::timed [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }]"#,
+	r#"INSERT bf::timed [{ id: 3, g: 1, ts: "2026-01-01T00:00:02Z" }]"#,
+];
+
 #[derive(Clone, Copy)]
 enum Cols {
 	WithRownum,
@@ -1023,11 +1041,6 @@ fn a_late_join_view_built_one_row_per_chunk_equals_an_early_one() {
 		&future,
 	);
 }
-
-const SNAPSHOT_JOIN_COLUMNS: &str = "id: int4, g: int4, v: int4, rv: int4";
-
-const SNAPSHOT_PAIRS: [&str; 4] =
-	["g=1,id=1,rv=100,v=60", "g=2,id=2,rv=201,v=80", "g=3,id=5,rv=500,v=70", "g=3,id=7,rv=700,v=25"];
 
 fn snapshot_join(kind: &str, left: &str) -> String {
 	format!(
@@ -2138,24 +2151,6 @@ fn a_backfill_holds_the_lowest_checkpoint_at_v_until_its_checkpoint_commits() {
 		checkpoint(&db, flow)
 	);
 }
-
-const MANAGED_KEYS: &str = "FROM system::metric::flow::state::current FILTER { keyspace == 'CUSTOM_MANAGED' }";
-
-const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
-	name: "g",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
-	description: "group key",
-}];
-
-const FOUR_GROUPS: [&str; 2] = [
-	r#"INSERT bf::timed [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }, { id: 3, g: 3, ts: "2026-01-01T00:00:00Z" }]"#,
-	r#"INSERT bf::timed [{ id: 4, g: 4, ts: "2026-01-01T00:00:02.999Z" }]"#,
-];
-
-const REWRITTEN_GROUP: [&str; 2] = [
-	r#"INSERT bf::timed [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }]"#,
-	r#"INSERT bf::timed [{ id: 3, g: 1, ts: "2026-01-01T00:00:02Z" }]"#,
-];
 
 struct Tally;
 

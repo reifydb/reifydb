@@ -12,6 +12,8 @@ use reifydb::{
 use super::{bounded_timeout, due, schedule_due};
 use crate::store::{MonitorRegionRow, MonitorRow};
 
+const SECOND: i64 = 1_000_000_000;
+
 fn monitor(interval_seconds: i64, last_checked_nanos: Option<i64>) -> MonitorRow {
 	MonitorRow {
 		id: Uuid7::generate(&Clock::testing(), &Rng::seeded(42)),
@@ -30,8 +32,6 @@ fn monitor(interval_seconds: i64, last_checked_nanos: Option<i64>) -> MonitorRow
 		status: "unknown".to_string(),
 	}
 }
-
-const SECOND: i64 = 1_000_000_000;
 
 #[test]
 fn never_checked_monitor_is_due() {

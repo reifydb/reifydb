@@ -23,6 +23,17 @@ use crate::{
 	},
 };
 
+const NUM_TABLES: usize = 5;
+const NUM_TASKS: usize = 10;
+const ITERATIONS_PER_TASK: usize = 5;
+const MAX_RETRIES: usize = 3;
+const NUM_CONNECTIONS: usize = 50;
+
+const NUM_CLIENTS_MANY: usize = 20;
+const NUM_CYCLES_RAPID: usize = 100;
+const NUM_CLIENTS_DISCONNECT: usize = 10;
+const NUM_CYCLES_CONNECT: usize = 30;
+
 #[test]
 fn test_basic_subscribe_to_query() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
@@ -254,7 +265,6 @@ fn test_concurrent_5_plus_subscriptions() {
 		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
-		const NUM_TABLES: usize = 5;
 		let mut tables = Vec::new();
 		let mut subs = Vec::new();
 
@@ -601,8 +611,6 @@ fn test_stress_many_concurrent_clients() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		const NUM_CLIENTS: usize = 20;
-
 		let mut setup_client =
 			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
 		setup_client.authenticate("mysecrettoken").await.unwrap();
@@ -614,7 +622,7 @@ fn test_stress_many_concurrent_clients() {
 		let received_count = Arc::new(AtomicUsize::new(0));
 
 		let mut handles = Vec::new();
-		for client_idx in 0..NUM_CLIENTS {
+		for client_idx in 0..NUM_CLIENTS_MANY {
 			let table = shared_table.clone();
 			let counter = Arc::clone(&received_count);
 
@@ -658,9 +666,9 @@ fn test_stress_many_concurrent_clients() {
 
 		let count = received_count.load(Ordering::SeqCst);
 		assert_eq!(
-			count, NUM_CLIENTS,
+			count, NUM_CLIENTS_MANY,
 			"All {} clients should receive notification, got {}",
-			NUM_CLIENTS, count
+			NUM_CLIENTS_MANY, count
 		);
 	});
 
@@ -681,8 +689,7 @@ fn test_stress_rapid_subscribe_unsubscribe() {
 		let table = unique_table_name("stress_rapid");
 		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
 
-		const NUM_CYCLES: usize = 100;
-		for i in 0..NUM_CYCLES {
+		for i in 0..NUM_CYCLES_RAPID {
 			let rql = format!("from test::{}", table);
 			let sub = client
 				.subscribe(&[SubscribeItem::new(&rql, SubscriptionConfig::default())])
@@ -707,7 +714,7 @@ fn test_stress_rapid_subscribe_unsubscribe() {
 		client.command(&format!("INSERT test::{} [{{ id: 999 }}]", table), None).await.unwrap();
 
 		let change = recv_with_timeout(&mut sub, 5000).await;
-		assert!(change.is_some(), "Should still receive changes after {} rapid cycles", NUM_CYCLES);
+		assert!(change.is_some(), "Should still receive changes after {} rapid cycles", NUM_CYCLES_RAPID);
 
 		client.unsubscribe(&[sub.subscription_id()]).await.unwrap();
 		client.close().await.unwrap();
@@ -724,8 +731,6 @@ fn test_stress_client_disconnect_without_unsubscribe() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		const NUM_CLIENTS: usize = 10;
-
 		let mut setup_client =
 			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
 		setup_client.authenticate("mysecrettoken").await.unwrap();
@@ -734,7 +739,7 @@ fn test_stress_client_disconnect_without_unsubscribe() {
 		create_test_table(&setup_client, &shared_table, &[("id", "int4")]).await.unwrap();
 		setup_client.close().await.unwrap();
 
-		for i in 0..NUM_CLIENTS {
+		for i in 0..NUM_CLIENTS_DISCONNECT {
 			let mut client =
 				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
 			client.authenticate("mysecrettoken").await.unwrap();
@@ -791,9 +796,6 @@ fn test_stress_concurrent_connect_disconnect() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		const NUM_TASKS: usize = 10;
-		const ITERATIONS_PER_TASK: usize = 5;
-
 		let mut setup_client =
 			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
 		setup_client.authenticate("mysecrettoken").await.unwrap();
@@ -816,7 +818,6 @@ fn test_stress_concurrent_connect_disconnect() {
 			let handle = tokio::spawn(async move {
 				for iter in 0..ITERATIONS_PER_TASK {
 					let mut retries = 0;
-					const MAX_RETRIES: usize = 3;
 
 					loop {
 						let mut client = WsClient::connect(
@@ -919,8 +920,6 @@ fn test_stress_connection_churn() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		const NUM_CONNECTIONS: usize = 50;
-
 		for i in 0..NUM_CONNECTIONS {
 			let mut client =
 				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
@@ -952,9 +951,7 @@ fn test_stress_connect_query_disconnect_cycles() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		const NUM_CYCLES: usize = 30;
-
-		for i in 0..NUM_CYCLES {
+		for i in 0..NUM_CYCLES_CONNECT {
 			let mut client =
 				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
 			client.authenticate("mysecrettoken").await.unwrap();

@@ -30,11 +30,11 @@ use reifydb_value::value::{
 
 pub const APPEND_OPERATOR: OperatorId = OperatorId(20);
 
+pub const COLUMNS: [(&str, ValueType); 3] = [("src", ValueType::Int4), ("id", ValueType::Int8), ("v", ValueType::Int8)];
+
 pub fn input(index: usize) -> OperatorId {
 	OperatorId(21 + index as u64)
 }
-
-pub const COLUMNS: [(&str, ValueType); 3] = [("src", ValueType::Int4), ("id", ValueType::Int8), ("v", ValueType::Int8)];
 
 #[derive(Clone, Debug)]
 pub struct AppendRow {

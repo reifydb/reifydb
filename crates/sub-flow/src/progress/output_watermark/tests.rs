@@ -9,11 +9,11 @@ use reifydb_value::factory::time::at_millis;
 
 use super::*;
 
+const OUTPUT: ObjectId = ObjectId::View(ViewId(42));
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const OUTPUT: ObjectId = ObjectId::View(ViewId(42));
 
 #[test]
 fn a_output_watermark_round_trips_through_the_value_encoding() {

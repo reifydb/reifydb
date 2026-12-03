@@ -25,6 +25,9 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, system_columns::row_numbers};
 
+const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }";
+const TWO_ATTEMPTS: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 2 } }";
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -147,9 +150,6 @@ fn utf8_of(frames: &[Frame], column: &str) -> String {
 fn kill(t: &TestEngine) {
 	t.command(&format!(r#"CALL queue::kill("{}", none)"#, claim_one(t, "w1")));
 }
-
-const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }";
-const TWO_ATTEMPTS: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 2 } }";
 
 #[test]
 fn test_replay_returns_a_dead_item_to_the_ready_set() {

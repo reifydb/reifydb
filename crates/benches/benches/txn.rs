@@ -44,12 +44,12 @@ use reifydb_value::{
 	value::{duration::Duration, row_number::RowNumber},
 };
 
-set_global_allocator!();
-
 const DEFAULT_TXNS_PER_THREAD: u64 = 50_000;
 const DEFAULT_REPEATS: usize = 5;
-
 const KEY_STRIDE: u64 = 1_000_000;
+const STALL_THREAD_ID: u64 = 1_000;
+
+set_global_allocator!();
 
 #[derive(Clone, Copy, PartialEq)]
 enum TableLayout {
@@ -119,8 +119,6 @@ struct Sample {
 	query_begin: Histogram<u64>,
 	query_ops: u64,
 }
-
-const STALL_THREAD_ID: u64 = 1_000;
 
 fn spawn_stall_writer(multi: &MultiTransaction, stall_keys: u64, running: &Arc<AtomicBool>) -> JoinHandle<()> {
 	let multi = multi.clone();

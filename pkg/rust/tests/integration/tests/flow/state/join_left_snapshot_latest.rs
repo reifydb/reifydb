@@ -22,6 +22,8 @@ const RIGHT: &str = "from system::metric::flow::state::current
 
 const SURFACE: &str = "from system::metric::flow::state::current";
 
+const PUBLISHED_VERSION_ONLY: &str = "| filter { rv == 7 }";
+
 fn setup() -> TestDb {
 	TestDb::from(
 		embedded::memory()
@@ -32,8 +34,6 @@ fn setup() -> TestDb {
 			.expect("build memory db with flow and a fast metrics cadence"),
 	)
 }
-
-const PUBLISHED_VERSION_ONLY: &str = "| filter { rv == 7 }";
 
 fn snapshot_latest_left_join(db: &TestDb, tail: &str) {
 	db.admin("CREATE NAMESPACE app");

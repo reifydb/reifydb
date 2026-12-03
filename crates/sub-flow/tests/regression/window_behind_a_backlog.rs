@@ -36,12 +36,6 @@ const SETTLE: Duration = Duration::from_seconds_const(10);
 const PRIMER_TS: &str = "2026-01-01T00:00:00.100Z";
 const S1_TS: &str = "2026-01-01T00:00:00.200Z";
 
-struct Timing {
-	name: &'static str,
-	drop: &'static str,
-	s2_ts: &'static str,
-}
-
 const TIMINGS: [Timing; 2] = [
 	Timing {
 		name: "far",
@@ -54,6 +48,12 @@ const TIMINGS: [Timing; 2] = [
 		s2_ts: "2026-01-01T00:00:01.500Z",
 	},
 ];
+
+struct Timing {
+	name: &'static str,
+	drop: &'static str,
+	s2_ts: &'static str,
+}
 
 #[derive(Debug, Clone, Copy)]
 enum Window {

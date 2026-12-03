@@ -29,14 +29,16 @@ use reifydb_value::{cow_vec, util::cowvec::CowVec};
 
 use crate::common::without_wal;
 
+const STORAGE: StorageId = StorageId::Table(TableId(1));
+/// The default shift of 16 keeps rows 0..65535 in bucket 0, so a full scan materializes that page's coverage.
+const BUCKET_ROWS: u64 = 200;
+const MID_ROW: u64 = BUCKET_ROWS - 1;
+const MID_EXISTING_ROW: u64 = BUCKET_ROWS;
+const ROWS: u64 = 1500;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const STORAGE: StorageId = StorageId::Table(TableId(1));
-
-/// The default shift of 16 keeps rows 0..65535 in bucket 0, so a full scan materializes that page's coverage.
-const BUCKET_ROWS: u64 = 200;
 
 struct StaticFlushFloor(CommitVersion);
 
@@ -133,10 +135,6 @@ fn seed(store: &StandardMultiStore, version: u64) {
 		commit_set(store, n * 2, version, &format!("v{n}"));
 	}
 }
-
-const MID_ROW: u64 = BUCKET_ROWS - 1;
-
-const MID_EXISTING_ROW: u64 = BUCKET_ROWS;
 
 /// Scans the bucket and asserts the chunks it read actually published their span, so a later assertion
 /// about a claimed span is not vacuously true because nothing was ever claimed.
@@ -330,7 +328,6 @@ fn concurrent_writers_flushes_and_materializes_never_drop_a_key() {
 	// The upper half of the rows is written a bucket away from the lower half, leaving a row-free band the
 	// scan must walk to prove absent; without a gap no span is ever claimable and the workload cannot reach
 	// the read-then-publish race this test exists to catch.
-	const ROWS: u64 = 1500;
 
 	fn row_id(row: u64) -> u64 {
 		if row * 2 <= ROWS {

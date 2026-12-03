@@ -67,6 +67,11 @@ use crate::{
 const FLOW_A: FlowId = FlowId(1);
 const FLOW_B: FlowId = FlowId(2);
 
+const OP: OperatorId = OperatorId(1);
+const KEYSPACE: KeyspaceId = KeyspaceId::JOIN_LEFT;
+const SWEEP_BUDGET: u64 = 1024;
+const FORGET_KEYSPACE: KeyspaceId = KeyspaceId::JOIN_ROW_FORGET;
+
 fn store_fixture() -> (StandardOperatorStore, SqliteTempPathGuard) {
 	store_fixture_with(ResidentConfig::default())
 }
@@ -98,9 +103,6 @@ fn flush_once_interlock() -> CheckpointInterlock {
 		flush(store);
 	})
 }
-
-const OP: OperatorId = OperatorId(1);
-const KEYSPACE: KeyspaceId = KeyspaceId::JOIN_LEFT;
 
 fn group() -> GroupId {
 	GroupId::hashed(Hash128(7))
@@ -150,8 +152,6 @@ fn last(store: &StandardOperatorStore) -> Option<(u8, String)> {
 		.map(|entry| entry.unwrap())
 		.map(|(key, row)| (key.as_slice()[key.len() - 1], body(&row)))
 }
-
-const SWEEP_BUDGET: u64 = 1024;
 
 fn sweep_group(id: u128) -> GroupId {
 	GroupId::hashed(Hash128(id))
@@ -486,8 +486,6 @@ fn a_checkpoint_merge_without_an_interlock_is_unaffected() {
 		 collect the versions the restart needs"
 	);
 }
-
-const FORGET_KEYSPACE: KeyspaceId = KeyspaceId::JOIN_ROW_FORGET;
 
 fn forget_group() -> GroupId {
 	GroupId::hashed(Hash128(91))

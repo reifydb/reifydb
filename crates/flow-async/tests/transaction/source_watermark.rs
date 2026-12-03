@@ -24,12 +24,12 @@ use reifydb_value::{factory::time::at_millis, value::identity::IdentityId};
 
 use crate::common::persist;
 
+const SOURCE_A: OperatorId = OperatorId(1);
+const SOURCE_B: OperatorId = OperatorId(2);
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const SOURCE_A: OperatorId = OperatorId(1);
-const SOURCE_B: OperatorId = OperatorId(2);
 
 fn deferred(engine: &TestEngine, clock: MockClock) -> DeferredTransaction {
 	let parent = engine.begin_admin(IdentityId::system()).unwrap();

@@ -28,6 +28,9 @@ use reifydb_value::{
 	},
 };
 
+const NEGATIVE_NAN: f64 = f64::from_bits(0xfff8_0000_0000_0000);
+const NEGATIVE_NAN_F32: f32 = f32::from_bits(0xffc0_0000);
+
 fn compare<Op: CompareOp>(left: (FieldRef, ArrayRef), right: (FieldRef, ArrayRef)) -> (FieldRef, ArrayRef) {
 	// A pair that should compare must panic here, never come back as an ordinary type error.
 	compare_columns::<Op>(
@@ -200,8 +203,6 @@ fn length_mismatch() {
 	assert!(result.is_err(), "length mismatch must be an error, got {result:?}");
 }
 
-const NEGATIVE_NAN: f64 = f64::from_bits(0xfff8_0000_0000_0000);
-
 fn floats<Op: CompareOp>(left: &[f64], right: &[f64]) -> Vec<Option<bool>> {
 	bools(compare::<Op>(factory::float8("", left.to_vec()), factory::float8("", right.to_vec())))
 }
@@ -279,8 +280,6 @@ fn an_int_against_a_float_uses_the_float_rules() {
 	let result = compare::<LessThan>(factory::int4("", [1, 2]), factory::float8("", [f64::NAN, 1.5]));
 	assert_eq!(bools(result), vec![Some(true), Some(false)]);
 }
-
-const NEGATIVE_NAN_F32: f32 = f32::from_bits(0xffc0_0000);
 
 fn raw(ty: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
 	named("", FieldType::from(ty), array)

@@ -8,14 +8,14 @@ use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use super::test_multi;
 use crate::{as_key, as_values};
 
+const N: u64 = 100;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
 
 #[test]
 fn test_read_after_write() {
-	const N: u64 = 100;
-
 	let engine = test_multi();
 
 	let handles = (0..N)

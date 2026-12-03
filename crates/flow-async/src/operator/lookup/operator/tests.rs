@@ -73,12 +73,13 @@ use crate::{
 	},
 };
 
+const OP: u64 = 77;
+const LEFT: u64 = 76;
+const RIGHT: u64 = 75;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const OP: u64 = 77;
-const LEFT: u64 = 76;
 
 struct NoProducer;
 
@@ -757,8 +758,6 @@ fn a_forgotten_left_row_frees_its_read_version() {
 	let out = run(&mut op, &mut txn, version, Diff::remove(rows(&[Some("a")], &[7], at_millis(5_000))));
 	assert!(out.is_empty(), "a forgotten row has nothing left to retract");
 }
-
-const RIGHT: u64 = 75;
 
 fn re_emitting(table: &Table, join_type: JoinType, forget: Option<Duration>) -> LookupOperator {
 	let mut op = lookup(table, join_type, forget);

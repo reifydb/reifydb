@@ -24,6 +24,8 @@ use super::*;
 const ARRIVAL: i64 = 1_900_000_000_000_000_000;
 const BLOCK_TIME: i64 = 1_700_000_000_000_000_000;
 
+const CORRECTED_TIME: i64 = 1_650_000_000_000_000_000;
+
 fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
@@ -166,8 +168,6 @@ fn a_none_populator_fails_the_write() {
 
 	assert_eq!(err.diagnostic().code, "TIME_002");
 }
-
-const CORRECTED_TIME: i64 = 1_650_000_000_000_000_000;
 
 fn unwrapped_update(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], previous_time_nanos: i64) -> i64 {
 	RowTime::new(object, time, shape, None)

@@ -19,6 +19,10 @@ use smallvec::smallvec;
 
 use super::*;
 
+const PRODUCER: ObjectId = ObjectId::View(ViewId(9));
+const OWED_SEAL_SPAN_MS: i64 = 1_000;
+const OWED_ROW_MS: i64 = 10_000;
+
 fn change(origin: ChangeOrigin, version: u64) -> Change {
 	Change {
 		origin,
@@ -1269,8 +1273,6 @@ fn two_flows_reading_one_backlog_entry_share_its_decoded_columns() {
 	assert!(a.iter().zip(b.iter()).all(|(a, b)| Arc::ptr_eq(a, b)), "the second flow decoded t again");
 }
 
-const PRODUCER: ObjectId = ObjectId::View(ViewId(9));
-
 fn producer_fed_flow(engine: &StandardEngine) -> (FlowId, FlowEngineInner) {
 	let mut flow_engine = build_flow_engine(engine);
 	let flow = FlowId(1);
@@ -1324,10 +1326,6 @@ fn empty_pull(
 	)
 	.expect("empty pull")
 }
-
-const OWED_SEAL_SPAN_MS: i64 = 1_000;
-
-const OWED_ROW_MS: i64 = 10_000;
 
 type OwedSeal = (TestEngine, SliceComputer, FlowEngineInner, FlowId, Arc<std::sync::atomic::AtomicUsize>);
 

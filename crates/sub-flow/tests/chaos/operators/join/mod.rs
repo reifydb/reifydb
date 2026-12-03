@@ -41,6 +41,26 @@ use crate::{
 /// One cell of the join matrix: which join type, and the two independent modifiers. Three axes rather
 /// than a flat list of named strategies, because the modifiers multiply rather than enumerate and a
 /// flat list makes it easy to leave a combination out.
+
+/// Every combination, so adding a modifier cannot silently leave cells untested.
+pub const MATRIX: [Variant; 8] = [
+	Variant::inner(),
+	Variant::inner().with_snapshot(),
+	Variant::inner().with_latest(),
+	Variant::inner().with_latest().with_snapshot(),
+	Variant::left(),
+	Variant::left().with_snapshot(),
+	Variant::left().with_latest(),
+	Variant::left().with_latest().with_snapshot(),
+];
+/// The random sweep stays on the four non-snapshot cells: it interleaves both sides freely, which is
+/// exactly the shape a snapshot join has no defined answer for.
+const VARIANTS: [Variant; 4] =
+	[Variant::inner(), Variant::left(), Variant::inner().with_latest(), Variant::left().with_latest()];
+/// Deliberately includes 1: a single key puts every row on both sides into one bucket, which is
+/// where the cartesian product is widest and where a per-key slot is rewritten most often.
+const KEYS: [i32; 5] = [1, 2, 3, 8, 24];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Variant {
 	pub outer: bool,
@@ -102,18 +122,6 @@ impl Variant {
 		self.outer
 	}
 }
-
-/// Every combination, so adding a modifier cannot silently leave cells untested.
-pub const MATRIX: [Variant; 8] = [
-	Variant::inner(),
-	Variant::inner().with_snapshot(),
-	Variant::inner().with_latest(),
-	Variant::inner().with_latest().with_snapshot(),
-	Variant::left(),
-	Variant::left().with_snapshot(),
-	Variant::left().with_latest(),
-	Variant::left().with_latest().with_snapshot(),
-];
 
 pub fn build(
 	engine: &TestEngine,
@@ -364,15 +372,6 @@ fn right_side(seed: u64, params: &Params) -> Vec<JoinRow> {
 		})
 		.collect()
 }
-
-/// The random sweep stays on the four non-snapshot cells: it interleaves both sides freely, which is
-/// exactly the shape a snapshot join has no defined answer for.
-const VARIANTS: [Variant; 4] =
-	[Variant::inner(), Variant::left(), Variant::inner().with_latest(), Variant::left().with_latest()];
-
-/// Deliberately includes 1: a single key puts every row on both sides into one bucket, which is
-/// where the cartesian product is widest and where a per-key slot is rewritten most often.
-const KEYS: [i32; 5] = [1, 2, 3, 8, 24];
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);

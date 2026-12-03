@@ -8,6 +8,8 @@ use reifydb_codec::key::{encoded::EncodedKey, serializer::KeySerializer};
 use super::{KeyTag, Partition, SeriesKey, SeriesPartitionMetadataKey};
 use crate::key::bound::TaggedKeyBoundRange;
 
+const STORAGE: StorageId = StorageId::Series(SeriesId(7));
+
 fn in_range(range: &TaggedKeyBoundRange, key: &EncodedKey) -> bool {
 	let start = match &range.start {
 		Bound::Included(b) => *key >= b.encode(),
@@ -469,8 +471,6 @@ use crate::key::{
 	series::partitioned::{PartitionedSeriesRowKey, StoragePartitionedSeriesKey},
 	typed::{BoundedKey, DenseKey},
 };
-
-const STORAGE: StorageId = StorageId::Series(SeriesId(7));
 
 fn series(variant_tag: Option<u8>, key: u64, sequence: u64) -> StorageSeriesKey {
 	StorageSeriesKey::new(variant_tag, key, sequence)

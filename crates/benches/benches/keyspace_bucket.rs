@@ -29,6 +29,9 @@ use reifydb_core::{
 };
 use reifydb_store_operator::resident::bucket::write::StandardBucket;
 
+const INLINE: usize = 64;
+const DEFAULT_REPEATS: usize = 5;
+
 struct Counting;
 
 static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
@@ -61,9 +64,6 @@ unsafe impl GlobalAlloc for Counting {
 
 #[global_allocator]
 static GLOBAL: Counting = Counting;
-
-const INLINE: usize = 64;
-const DEFAULT_REPEATS: usize = 5;
 
 struct Rng(u64);
 

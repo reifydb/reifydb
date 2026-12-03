@@ -33,6 +33,12 @@ const QUERY: &str = r#"{"id":"2","type":"Query","payload":{"rql":"FROM demo::not
 const PROJECT_URL: &str = "ws://localhost/v1/project/p-1";
 const TOKEN: &str = "t-1";
 
+const COMMAND: &str =
+	r#"{"id":"3","type":"Command","payload":{"rql":"INSERT demo::note [{ id: 2, body: 'second' }]"}}"#;
+const ADMIN: &str = r#"{"id":"4","type":"Admin","payload":{"rql":"CREATE NAMESPACE other"}}"#;
+const CALL: &str = r#"{"id":"5","type":"Call","payload":{"name":"demo::anything"}}"#;
+const CLAIM: &str = r#"{"id":"6","type":"QueueClaim","payload":{"queue":"demo::jobs","worker":"w"}}"#;
+
 struct FakeTunnel {
 	address: String,
 	arrivals: mpsc::UnboundedReceiver<TcpStream>,
@@ -311,12 +317,6 @@ fn with_console_without_a_token_fails_to_build() {
 	let error = result.err().expect("build without a token must fail");
 	assert!(error.to_string().contains("token"), "{error}");
 }
-
-const COMMAND: &str =
-	r#"{"id":"3","type":"Command","payload":{"rql":"INSERT demo::note [{ id: 2, body: 'second' }]"}}"#;
-const ADMIN: &str = r#"{"id":"4","type":"Admin","payload":{"rql":"CREATE NAMESPACE other"}}"#;
-const CALL: &str = r#"{"id":"5","type":"Call","payload":{"name":"demo::anything"}}"#;
-const CLAIM: &str = r#"{"id":"6","type":"QueueClaim","payload":{"queue":"demo::jobs","worker":"w"}}"#;
 
 fn code(response: &Value) -> &str {
 	response["payload"]["diagnostic"]["code"].as_str().unwrap_or("")

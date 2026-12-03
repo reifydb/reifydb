@@ -56,20 +56,18 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-pub fn settings(with: &ApplyWith) -> WindowSettings<ByDateTime> {
-	<ByDateTime as SealDomain>::window_settings_of(with).expect("valid window settings")
-}
-
 pub const WINDOW: u64 = 60;
 /// Held below WINDOW so aging is reachable inside a single window.
 pub const OHLCV_IMMUTABLE: u64 = 20;
 pub const ROLLING_CAPACITY: usize = 3;
-
 /// Event times are sampled far finer than this, so flooring genuinely collapses rows into buckets.
 pub const ROLLING_BUCKET: u64 = 10;
-
 /// Replayed for every config so a failure names a reproducible run.
 pub const SEEDS: [u64; 6] = [1, 7, 42, 99, 12_345, 2_024];
+
+pub fn settings(with: &ApplyWith) -> WindowSettings<ByDateTime> {
+	<ByDateTime as SealDomain>::window_settings_of(with).expect("valid window settings")
+}
 
 /// One event per Change, so the operator snapshots per single diff.
 pub fn baseline(steps: u32, ops: SupportedOps) -> Scenario {

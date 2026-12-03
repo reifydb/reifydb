@@ -7,6 +7,8 @@ use reifydb_value::value::{
 	system_columns::{SystemColumn, system_column},
 };
 
+const INSERT_T: &str = "INSERT test::t [{id: 1, kind: 'a'}, {id: 2, kind: 'b'}]";
+
 fn has_rownum(frames: &[Frame]) -> bool {
 	assert_eq!(frames.len(), 1, "a query answers with exactly one frame");
 	system_column(&frames[0].batch, SystemColumn::RowNumbers).is_some()
@@ -35,8 +37,6 @@ fn table() -> TestEngine {
 	t.admin("CREATE TABLE test::t { id: int4, kind: utf8 }");
 	t
 }
-
-const INSERT_T: &str = "INSERT test::t [{id: 1, kind: 'a'}, {id: 2, kind: 'b'}]";
 
 #[test]
 fn a_table_scan_keeps_rownum_when_empty() {

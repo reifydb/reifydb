@@ -27,6 +27,8 @@ use crate::{
 	},
 };
 
+const PPM: u32 = 10_000;
+
 fn i4(v: i32) -> Option<Value> {
 	Some(Value::Int4(v))
 }
@@ -648,8 +650,6 @@ fn sum_remove_from_an_empty_slot_is_a_named_assertion() {
 	let mut a = accumulator(&[SlotKind::Sum]);
 	remove(&mut a, 0, vec![i4(5)]);
 }
-
-const PPM: u32 = 10_000;
 
 fn digest_kind(accuracy: Option<u32>) -> SlotKind {
 	SlotKind::Digest {

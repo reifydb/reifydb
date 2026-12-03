@@ -24,12 +24,6 @@ use reifydb_value::value::{
 
 const ENCODING_AT: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
 
-struct Pin {
-	name: &'static str,
-	encoding: Encoding,
-	bytes: &'static str,
-}
-
 const PINS: &[Pin] = &[
 	Pin {
 		name: "plain_option_int4",
@@ -77,7 +71,6 @@ const PINS: &[Pin] = &[
 		bytes: "5242434601000000010000004100000003000000010000003100000059000100010000000300000001000000040000000000000000000000630000000501030009",
 	},
 ];
-
 const REJECTED_PINS: &[(&str, usize, &str)] = &[
 	(
 		"plain_option_option_int4",
@@ -90,6 +83,12 @@ const REJECTED_PINS: &[(&str, usize, &str)] = &[
 		"5242434601000000010000004f00000004000000010000003f000000c600010001000000040000000300000010000000000000000000000063000000070b0d01000000000000000000000004000000",
 	),
 ];
+
+struct Pin {
+	name: &'static str,
+	encoding: Encoding,
+	bytes: &'static str,
+}
 
 type Column = (ValueType, ArrayRef);
 

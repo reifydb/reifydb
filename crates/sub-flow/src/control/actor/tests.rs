@@ -74,6 +74,16 @@ use crate::{
 	progress::tracker::{FLOW_WAKE_COALESCE_NANOS, FlowUpstreams, FlowWaker},
 };
 
+const FLOW: FlowId = FlowId(9_000);
+const SOURCE: OperatorId = OperatorId(9_001);
+const TIMED: OperatorId = OperatorId(9_002);
+const DUE_MS: i64 = 5_000;
+const FLOW_WATERMARK_MS: i64 = 10_000;
+const RETRY_LIMIT: u32 = 3;
+const SINK: OperatorId = OperatorId(9_003);
+const MEMBER_SOURCE: OperatorId = OperatorId(9_101);
+const MEMBER_SEEN: OperatorId = OperatorId(9_102);
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -1681,24 +1691,6 @@ use tracing_subscriber::{
 };
 
 use crate::builder::{CustomOperatorEntry, CustomOperators};
-
-const FLOW: FlowId = FlowId(9_000);
-
-const SOURCE: OperatorId = OperatorId(9_001);
-
-const TIMED: OperatorId = OperatorId(9_002);
-
-const DUE_MS: i64 = 5_000;
-
-const FLOW_WATERMARK_MS: i64 = 10_000;
-
-const RETRY_LIMIT: u32 = 3;
-
-const SINK: OperatorId = OperatorId(9_003);
-
-const MEMBER_SOURCE: OperatorId = OperatorId(9_101);
-
-const MEMBER_SEEN: OperatorId = OperatorId(9_102);
 
 struct Boom {
 	id: OperatorId,

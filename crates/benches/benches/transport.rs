@@ -16,6 +16,9 @@ pub const DEFAULT_HTTP_PORT: u16 = 18190;
 pub const DEFAULT_WS_PORT: u16 = 18191;
 pub const DEFAULT_GRPC_PORT: u16 = 18192;
 
+pub const ALL_TRANSPORTS: [Transport; 4] = [Transport::Embedded, Transport::Http, Transport::Ws, Transport::Grpc];
+pub const ALL_IDENTITIES: [Identity; 3] = [Identity::Anonymous, Identity::Root, Identity::System];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Transport {
 	Embedded,
@@ -23,8 +26,6 @@ pub enum Transport {
 	Ws,
 	Grpc,
 }
-
-pub const ALL_TRANSPORTS: [Transport; 4] = [Transport::Embedded, Transport::Http, Transport::Ws, Transport::Grpc];
 
 impl Transport {
 	pub fn label(self) -> &'static str {
@@ -75,8 +76,6 @@ pub enum Identity {
 	Root,
 	System,
 }
-
-pub const ALL_IDENTITIES: [Identity; 3] = [Identity::Anonymous, Identity::Root, Identity::System];
 
 impl Identity {
 	pub fn label(self) -> &'static str {

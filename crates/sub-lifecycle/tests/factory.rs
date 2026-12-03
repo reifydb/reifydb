@@ -33,6 +33,10 @@ const ALWAYS_ON: [&str; 5] = ["expire-silent", "historical-gc", "epoch-log", "qu
 /// exempts it from the coverage assertion below. Persistent-flush needs a flush engine the memory store lacks.
 const CONDITIONAL: [LifecycleClass; 1] = [LifecycleClass::PersistentFlush];
 
+/// Classes the factory registers no task for on a memory store, each because the tier it operates on is
+/// absent. The factory must say so on the shared registry rather than leave the boot report to guess.
+const PERSISTENT_ONLY: [LifecycleClass; 1] = [LifecycleClass::PersistentFlush];
+
 fn lifecycle(subsystem: &dyn Subsystem) -> &LifecycleSubsystem {
 	subsystem
 		.as_any()
@@ -213,10 +217,6 @@ fn no_lifecycle_class_is_left_without_an_executor_by_accident() {
 		"lifecycle classes with no registered executor and no declared condition: {unexplained:?}"
 	);
 }
-
-/// Classes the factory registers no task for on a memory store, each because the tier it operates on is
-/// absent. The factory must say so on the shared registry rather than leave the boot report to guess.
-const PERSISTENT_ONLY: [LifecycleClass; 1] = [LifecycleClass::PersistentFlush];
 
 #[test]
 fn a_store_without_a_persistent_tier_declares_the_persistent_lanes_absent() {

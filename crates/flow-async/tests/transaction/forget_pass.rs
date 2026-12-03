@@ -37,11 +37,11 @@ use reifydb_value::{
 	value::{datetime::DateTime, identity::IdentityId},
 };
 
+const NODE: OperatorId = OperatorId(1);
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const NODE: OperatorId = OperatorId(1);
 
 fn payload() -> EncodedPodRow {
 	1u64.encode_state().unwrap()

@@ -33,6 +33,25 @@ use rusqlite::Connection;
 use super::*;
 use crate::tier::{TierStorage, point::MultiPointConfig};
 
+const FIRST_VERSION: u64 = 1;
+const HOT_KINDS: u64 = 3;
+const COLD_FIRST_VERSION: u64 = 50;
+const DEEP_KEYS: u64 = 400;
+const SLICES: u64 = 20;
+const COLD_VERSION: u64 = 50;
+const OLD_VERSION: u64 = 1;
+const YOUNG_VERSION: u64 = 100;
+
+const KINDS_PREFIX: u64 = 40;
+const KEYS_PER_ROUND_PREFIX: u64 = 20;
+const KEYS_PER_SLICE_PREFIX: u64 = 40;
+const ROUNDS_PREFIX: u64 = 60;
+const KEYS_PER_ROUND_BACKLOG: u64 = 40;
+const KEYS_PER_SLICE_BACKLOG: u64 = 30;
+const ROUNDS_BACKLOG: u64 = 80;
+const KEYS_PER_SLICE_RESUME: u64 = 10;
+const KINDS_OLDEST: u64 = 6;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -965,26 +984,21 @@ fn sweep_persists_multi_kind_entries() {
 
 #[test]
 fn a_kind_behind_the_budget_prefix_is_still_swept_under_sustained_writes() {
-	const KINDS: u64 = 40;
-	const KEYS_PER_ROUND: u64 = 20;
-	const KEYS_PER_SLICE: u64 = 40;
-	const ROUNDS: u64 = 60;
-	const FIRST_VERSION: u64 = 1;
-
-	let budget = budget_for(&(0..KEYS_PER_SLICE).map(|i| format!("v1-k{i}")).collect::<Vec<_>>(), "x");
+	let budget = budget_for(&(0..KEYS_PER_SLICE_PREFIX).map(|i| format!("v1-k{i}")).collect::<Vec<_>>(), "x");
 
 	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
-	let kinds: Vec<EntryKind> =
-		(0..KINDS).map(|i| EntryKind::Source(StorageId::Table(TableId(i + 1)), EntryLayout::Row)).collect();
+	let kinds: Vec<EntryKind> = (0..KINDS_PREFIX)
+		.map(|i| EntryKind::Source(StorageId::Table(TableId(i + 1)), EntryLayout::Row))
+		.collect();
 
 	let chronological_key = |version: u64, key: u64| {
-		let sequence = version * KEYS_PER_ROUND + key;
+		let sequence = version * KEYS_PER_ROUND_PREFIX + key;
 		RowKey::encoded(StorageId::table(TableId(1)), RowNumber(u64::MAX - sequence))
 	};
 
 	let round_writes = |version: u64| {
 		for kind in &kinds {
-			for key in 0..KEYS_PER_ROUND {
+			for key in 0..KEYS_PER_ROUND_PREFIX {
 				write(&actor.commit, *kind, &chronological_key(version, key), version, "x");
 			}
 		}
@@ -992,20 +1006,23 @@ fn a_kind_behind_the_budget_prefix_is_still_swept_under_sustained_writes() {
 
 	round_writes(FIRST_VERSION);
 	let mut exhausted = 0;
-	for round in 0..ROUNDS {
+	for round in 0..ROUNDS_PREFIX {
 		if actor.sweep_slice(budget).progress.is_yielded() {
 			exhausted += 1;
 		}
 		round_writes(FIRST_VERSION + 1 + round);
 	}
 
-	assert_eq!(exhausted, ROUNDS, "the budget must run out every slice for this to exercise starvation at all");
+	assert_eq!(
+		exhausted, ROUNDS_PREFIX,
+		"the budget must run out every slice for this to exercise starvation at all"
+	);
 
 	assert!(!actor.commit.list_entry_kinds_by_oldest_pending().is_empty(), "writes are still pending");
 	let unswept = kinds
 		.iter()
 		.filter(|kind| {
-			(0..KEYS_PER_ROUND).any(|key| {
+			(0..KEYS_PER_ROUND_PREFIX).any(|key| {
 				!matches!(
 					actor.commit.get(
 						**kind,
@@ -1019,7 +1036,7 @@ fn a_kind_behind_the_budget_prefix_is_still_swept_under_sustained_writes() {
 		.count();
 	assert!(
 		unswept == 0,
-		"{unswept} of the {KINDS} kinds still hold a write at version {FIRST_VERSION} after {ROUNDS} \
+		"{unswept} of the {KINDS_PREFIX} kinds still hold a write at version {FIRST_VERSION} after {ROUNDS_PREFIX} \
 		 slices, so they were never swept once; that kind pins durable through at the first \
 		 write, which clamps the tombstone gc cutoff to zero and leaves every tombstone in the \
 		 persistent tier undeletable"
@@ -1028,22 +1045,16 @@ fn a_kind_behind_the_budget_prefix_is_still_swept_under_sustained_writes() {
 
 #[test]
 fn a_kind_that_sorts_behind_a_deeper_backlog_is_still_reached_by_the_sweep() {
-	const HOT_KINDS: u64 = 3;
-	const KEYS_PER_ROUND: u64 = 40;
-	const KEYS_PER_SLICE: u64 = 30;
-	const ROUNDS: u64 = 80;
-	const COLD_FIRST_VERSION: u64 = 50;
-
-	let budget = budget_for(&(0..KEYS_PER_SLICE).map(|i| format!("v1-k{i}")).collect::<Vec<_>>(), "x");
+	let budget = budget_for(&(0..KEYS_PER_SLICE_BACKLOG).map(|i| format!("v1-k{i}")).collect::<Vec<_>>(), "x");
 
 	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
 	let hot: Vec<EntryKind> =
 		(0..HOT_KINDS).map(|i| EntryKind::Source(StorageId::Table(TableId(i + 1)), EntryLayout::Row)).collect();
 	let cold = EntryKind::Source(StorageId::Table(TableId(HOT_KINDS + 1)), EntryLayout::Row);
 
-	for round in 1..=ROUNDS {
+	for round in 1..=ROUNDS_BACKLOG {
 		for kind in &hot {
-			for key in 0..KEYS_PER_ROUND {
+			for key in 0..KEYS_PER_ROUND_BACKLOG {
 				write(&actor.commit, *kind, &ek(&format!("v{round}-k{key}")), round, "x");
 			}
 		}
@@ -1061,18 +1072,13 @@ fn a_kind_that_sorts_behind_a_deeper_backlog_is_still_reached_by_the_sweep() {
 	assert!(
 		!pending.contains(&cold),
 		"the single write to the cold kind is still pending after {} slices, so the sweep never reached past the hot kinds sorted ahead of it",
-		ROUNDS - COLD_FIRST_VERSION
+		ROUNDS_BACKLOG - COLD_FIRST_VERSION
 	);
 }
 
 #[test]
 fn a_slice_cut_off_mid_kind_resumes_past_it_instead_of_restarting_at_the_head() {
-	const DEEP_KEYS: u64 = 400;
-	const KEYS_PER_SLICE: u64 = 10;
-	const SLICES: u64 = 20;
-	const COLD_VERSION: u64 = 50;
-
-	let budget = budget_for(&(0..KEYS_PER_SLICE).map(|i| format!("deep-k{i}")).collect::<Vec<_>>(), "x");
+	let budget = budget_for(&(0..KEYS_PER_SLICE_RESUME).map(|i| format!("deep-k{i}")).collect::<Vec<_>>(), "x");
 
 	let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
 	let deep = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
@@ -1110,15 +1116,11 @@ fn a_slice_cut_off_mid_kind_resumes_past_it_instead_of_restarting_at_the_head() 
 
 #[test]
 fn a_slice_with_no_resume_point_serves_the_kind_holding_the_oldest_pending_write() {
-	const KINDS: u64 = 6;
-	const OLD_VERSION: u64 = 1;
-	const YOUNG_VERSION: u64 = 100;
-
 	let budget = budget_for(&["k".to_string()], "v");
 
-	for oldest in 0..KINDS {
+	for oldest in 0..KINDS_OLDEST {
 		let (actor, _guard) = build_engine(Arc::new(AllPersistent), Some(CommitVersion(1_000_000)));
-		let kinds: Vec<EntryKind> = (0..KINDS)
+		let kinds: Vec<EntryKind> = (0..KINDS_OLDEST)
 			.map(|i| EntryKind::Source(StorageId::Table(TableId(i + 1)), EntryLayout::Row))
 			.collect();
 		for (index, kind) in kinds.iter().enumerate() {

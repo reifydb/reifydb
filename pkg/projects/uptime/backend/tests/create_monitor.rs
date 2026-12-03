@@ -14,6 +14,9 @@ use reifydb::{
 };
 use reifydb_uptime::migration_path;
 
+const CREATE_CALL: &str = "CALL uptime::create_monitor($id, $name, $kind, $target, $interval, $timeout, \
+	 $http_method, $expected_status, $keyword, $expected_ip, $failure_threshold, $enabled)";
+
 fn build() -> Database {
 	server::memory().with_flow(|f| f).with_migrations(migration_path()).build().expect("build memory db")
 }
@@ -84,9 +87,6 @@ fn column(frames: &[Frame], name: &str) -> Value {
 	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
 	frame.column(name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
 }
-
-const CREATE_CALL: &str = "CALL uptime::create_monitor($id, $name, $kind, $target, $interval, $timeout, \
-	 $http_method, $expected_status, $keyword, $expected_ip, $failure_threshold, $enabled)";
 
 fn create_params(id: Uuid7, name: &str, target: &str) -> Params {
 	params(&[

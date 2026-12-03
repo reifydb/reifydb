@@ -38,11 +38,15 @@ use reifydb_value::{
 
 use crate::common::{next_lsn, persist};
 
+const NODE: OperatorId = OperatorId(1);
+const LEFT: u8 = 0;
+const RIGHT: u8 = 1;
+const BELOW_HIGH_BIT: u64 = 9_223_372_036_854;
+const ABOVE_HIGH_BIT: u64 = 9_223_372_036_855;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const NODE: OperatorId = OperatorId(1);
 
 fn resume_from(page: &JoinDuePage) -> DueStart {
 	match &page.resume {
@@ -58,10 +62,6 @@ fn group() -> GroupId {
 fn other() -> GroupId {
 	GroupId::hashed(Hash128(8))
 }
-
-const LEFT: u8 = 0;
-
-const RIGHT: u8 = 1;
 
 fn deferred(engine: &TestEngine) -> DeferredTransaction {
 	let parent = engine.begin_admin(IdentityId::system()).unwrap();
@@ -657,8 +657,6 @@ fn the_two_sides_of_one_row_number_never_share_a_due_row() {
 fn a_forget_past_the_high_bit_of_its_nanosecond_encoding_is_not_due_before_one_below_it() {
 	// Read as a signed integer the later instant goes negative and sorts earliest, which frees a row whose
 	// forget has not run out.
-	const BELOW_HIGH_BIT: u64 = 9_223_372_036_854;
-	const ABOVE_HIGH_BIT: u64 = 9_223_372_036_855;
 
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);

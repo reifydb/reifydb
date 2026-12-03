@@ -47,6 +47,8 @@ use reifydb_value::{
 	},
 };
 
+const WINDOW: u64 = 60_000;
+
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
 struct LateOut {
@@ -146,8 +148,6 @@ impl CarryEmit for LateCarry {
 		value.last_key_value().map(|(_, v)| *v)
 	}
 }
-
-const WINDOW: u64 = 60_000;
 
 fn with(size: u64, drop_span: u64, immutable: u64) -> ApplyWith {
 	ApplyWith {

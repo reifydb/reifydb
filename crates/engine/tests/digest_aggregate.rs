@@ -10,16 +10,6 @@ use reifydb_value::{
 	value::{Value, digest::Digest, duration::Duration, frame::frame::Frame, value_type::ValueType},
 };
 
-struct Row {
-	g: i32,
-	f: Option<f64>,
-	i: Option<i32>,
-	d: Option<(&'static str, i64)>,
-	a: i32,
-	b: Option<i32>,
-	c: Option<i32>,
-}
-
 const ROWS: &[Row] = &[
 	Row {
 		g: 1,
@@ -94,6 +84,16 @@ const ROWS: &[Row] = &[
 		c: None,
 	},
 ];
+
+struct Row {
+	g: i32,
+	f: Option<f64>,
+	i: Option<i32>,
+	d: Option<(&'static str, i64)>,
+	a: i32,
+	b: Option<i32>,
+	c: Option<i32>,
+}
 
 fn text<T: ToString>(value: Option<T>) -> String {
 	value.map_or_else(|| "none".to_string(), |v| v.to_string())

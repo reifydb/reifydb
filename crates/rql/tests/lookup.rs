@@ -3,6 +3,10 @@
 
 use reifydb_test_harness::engine::TestEngine;
 
+const BLOCK: &str = "{ FROM lk::price }";
+const USING: &str = "(mint, p.mint)";
+const WITH: &str = " WITH { emit: false, forget: { left: 10s } }";
+
 fn engine() -> TestEngine {
 	// Both sides are plain tables and the right one is partitioned, so only the part under test is wrong.
 	let engine = TestEngine::new();
@@ -15,10 +19,6 @@ fn engine() -> TestEngine {
 fn lookup(block: &str, using: &str, with: &str) -> String {
 	format!("FROM lk::level INNER LOOKUP {block} AS p USING {using}{with}")
 }
-
-const BLOCK: &str = "{ FROM lk::price }";
-const USING: &str = "(mint, p.mint)";
-const WITH: &str = " WITH { emit: false, forget: { left: 10s } }";
 
 fn assert_code(err: &str, code: &str) {
 	assert!(err.contains(code), "expected {code}, got: {err}");

@@ -71,6 +71,50 @@ const LATER: &[&str] = &[
 
 const TEN_ROWS: &str = "INSERT app::t [{id: 1, grp: 1, qty: 10}, {id: 2, grp: 2, qty: 20}, {id: 3, grp: 0, qty: 30}, {id: 4, grp: 1, qty: 40}, {id: 5, grp: 2, qty: 50}, {id: 6, grp: 0, qty: 60}, {id: 7, grp: 1, qty: 70}, {id: 8, grp: 2, qty: 80}, {id: 9, grp: 0, qty: 90}, {id: 10, grp: 1, qty: 100}]";
 
+const FILTER_AFTER_HISTORY: &[&str] = &[
+	"id=1, grp=1, qty=65",
+	"id=2, grp=2, qty=61",
+	"id=7, grp=3, qty=80",
+	"id=8, grp=2, qty=56",
+	"id=10, grp=3, qty=85",
+];
+const FILTER_AFTER_LATER: &[&str] = &[
+	"id=1, grp=1, qty=65",
+	"id=2, grp=3, qty=61",
+	"id=5, grp=1, qty=51",
+	"id=7, grp=3, qty=80",
+	"id=11, grp=2, qty=95",
+];
+const RING_HISTORY: &[&str] = &[
+	"INSERT app::rb [{id: 1, qty: 10}, {id: 2, qty: 60}, {id: 3, qty: 70}]",
+	"INSERT app::rb [{id: 4, qty: 20}, {id: 5, qty: 90}]",
+	"UPDATE app::rb { qty: 65 } FILTER { id == 4 }",
+	"DELETE app::rb FILTER { id == 3 }",
+	"INSERT app::rb [{id: 6, qty: 55}, {id: 7, qty: 15}]",
+];
+const RING_LATER: &[&str] = &[
+	"INSERT app::rb [{id: 8, qty: 99}]",
+	"UPDATE app::rb { qty: 51 } FILTER { id == 7 }",
+	"DELETE app::rb FILTER { id == 5 }",
+];
+const SERIES_HISTORY: &[&str] = &[
+	"INSERT app::s [{ts: datetime::from_epoch_millis(3000), id: 1, qty: 10}, {ts: datetime::from_epoch_millis(1000), id: 2, qty: 60}, {ts: datetime::from_epoch_millis(2000), id: 3, qty: 70}]",
+	"INSERT app::s [{ts: datetime::from_epoch_millis(1000), id: 4, qty: 20}, {ts: datetime::from_epoch_millis(1000), id: 5, qty: 90}]",
+	"UPDATE app::s { qty: 65 } FILTER { id == 4 }",
+	"DELETE app::s FILTER { id == 3 }",
+	"INSERT app::s [{ts: datetime::from_epoch_millis(500), id: 6, qty: 55}, {ts: datetime::from_epoch_millis(4000), id: 7, qty: 15}]",
+];
+const SERIES_LATER: &[&str] = &[
+	"INSERT app::s [{ts: datetime::from_epoch_millis(1000), id: 8, qty: 99}]",
+	"UPDATE app::s { qty: 51 } FILTER { id == 7 }",
+	"DELETE app::s FILTER { id == 5 }",
+];
+const WINDOW_WRITES: &[&str] = &[
+	"INSERT app::t [{id: 11, grp: 2, qty: 110}]",
+	"UPDATE app::t { qty: 35 } FILTER { id == 3 }",
+	"DELETE app::t FILTER { id == 5 }",
+];
+
 fn make_db() -> TestDb {
 	tables(TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory())
 }
@@ -395,22 +439,6 @@ fn compare(db: &TestDb, case: &Case, early: &Watcher, late: &Watcher, want: &[&s
 	}
 }
 
-const FILTER_AFTER_HISTORY: &[&str] = &[
-	"id=1, grp=1, qty=65",
-	"id=2, grp=2, qty=61",
-	"id=7, grp=3, qty=80",
-	"id=8, grp=2, qty=56",
-	"id=10, grp=3, qty=85",
-];
-
-const FILTER_AFTER_LATER: &[&str] = &[
-	"id=1, grp=1, qty=65",
-	"id=2, grp=3, qty=61",
-	"id=5, grp=1, qty=51",
-	"id=7, grp=3, qty=80",
-	"id=11, grp=2, qty=95",
-];
-
 #[test]
 fn a_late_filter_subscription_equals_an_early_one() {
 	// Rows that cross the filter both ways before the late create must land exactly as the live path left them.
@@ -652,20 +680,6 @@ fn a_late_subscription_over_a_join_view_equals_an_early_one() {
 	});
 }
 
-const RING_HISTORY: &[&str] = &[
-	"INSERT app::rb [{id: 1, qty: 10}, {id: 2, qty: 60}, {id: 3, qty: 70}]",
-	"INSERT app::rb [{id: 4, qty: 20}, {id: 5, qty: 90}]",
-	"UPDATE app::rb { qty: 65 } FILTER { id == 4 }",
-	"DELETE app::rb FILTER { id == 3 }",
-	"INSERT app::rb [{id: 6, qty: 55}, {id: 7, qty: 15}]",
-];
-
-const RING_LATER: &[&str] = &[
-	"INSERT app::rb [{id: 8, qty: 99}]",
-	"UPDATE app::rb { qty: 51 } FILTER { id == 7 }",
-	"DELETE app::rb FILTER { id == 5 }",
-];
-
 #[test]
 fn a_late_subscription_over_a_ring_buffer_equals_an_early_one() {
 	// Rows evicted from the ring before the late create must stay out of its backfill, as they left the early one.
@@ -680,20 +694,6 @@ fn a_late_subscription_over_a_ring_buffer_equals_an_early_one() {
 		after_later: &["id=6, qty=55", "id=7, qty=51", "id=8, qty=99"],
 	});
 }
-
-const SERIES_HISTORY: &[&str] = &[
-	"INSERT app::s [{ts: datetime::from_epoch_millis(3000), id: 1, qty: 10}, {ts: datetime::from_epoch_millis(1000), id: 2, qty: 60}, {ts: datetime::from_epoch_millis(2000), id: 3, qty: 70}]",
-	"INSERT app::s [{ts: datetime::from_epoch_millis(1000), id: 4, qty: 20}, {ts: datetime::from_epoch_millis(1000), id: 5, qty: 90}]",
-	"UPDATE app::s { qty: 65 } FILTER { id == 4 }",
-	"DELETE app::s FILTER { id == 3 }",
-	"INSERT app::s [{ts: datetime::from_epoch_millis(500), id: 6, qty: 55}, {ts: datetime::from_epoch_millis(4000), id: 7, qty: 15}]",
-];
-
-const SERIES_LATER: &[&str] = &[
-	"INSERT app::s [{ts: datetime::from_epoch_millis(1000), id: 8, qty: 99}]",
-	"UPDATE app::s { qty: 51 } FILTER { id == 7 }",
-	"DELETE app::s FILTER { id == 5 }",
-];
 
 #[test]
 fn a_late_subscription_over_a_series_equals_an_early_one() {
@@ -996,12 +996,6 @@ fn writes_between_chunks_move_a_take_window_only_after_the_whole_snapshot() {
 fn render_all(batches: &[StagedBatch]) -> Vec<String> {
 	batches.iter().flat_map(|(_, batch)| render(batch)).collect()
 }
-
-const WINDOW_WRITES: &[&str] = &[
-	"INSERT app::t [{id: 11, grp: 2, qty: 110}]",
-	"UPDATE app::t { qty: 35 } FILTER { id == 3 }",
-	"DELETE app::t FILTER { id == 5 }",
-];
 
 #[test]
 fn a_write_after_register_and_at_or_below_v_arrives_once_from_the_snapshot() {

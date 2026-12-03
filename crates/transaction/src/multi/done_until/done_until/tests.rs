@@ -12,6 +12,9 @@ use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use super::*;
 use crate::multi::done_until::OLD_VERSION_THRESHOLD;
 
+const NUM_TASKS: usize = 50;
+const OPS_PER_TASK: usize = 100;
+
 #[test]
 fn test_basic() {
 	let _done_until = DoneUntil::new("done_until".into());
@@ -63,9 +66,6 @@ fn test_done_until() {
 #[test]
 fn test_high_concurrency() {
 	let done_until = Arc::new(DoneUntil::new("concurrent".into()));
-
-	const NUM_TASKS: usize = 50;
-	const OPS_PER_TASK: usize = 100;
 
 	let mut handles = vec![];
 

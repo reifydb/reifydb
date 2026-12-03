@@ -26,6 +26,10 @@ const INSERT_THREE: &str = "INSERT test::t [{id: 1, name: \"alpha\", score: 1.5}
 	 {id: 2, name: \"bravo\", score: 2.5},\
 	 {id: 3, name: \"charlie\", score: 3.5}]";
 
+const SERIES_BUCKET_WIDTH: u64 = 10;
+const SERIES_SEAL_DELAY_MS: i64 = 500;
+const MOCK_EPOCH_NANOS: u64 = 1_700_000_000_000_000_000;
+
 fn materializing_db() -> TestDb {
 	let fast_config = StorageConfig {
 		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
@@ -258,10 +262,6 @@ fn rownum_lookup_is_rejected_instead_of_reading_the_row_store() {
 	let err = result.error.expect("a rownum lookup must not silently read the row store");
 	assert_eq!(err.code, "QUERY_013");
 }
-
-const SERIES_BUCKET_WIDTH: u64 = 10;
-const SERIES_SEAL_DELAY_MS: i64 = 500;
-const MOCK_EPOCH_NANOS: u64 = 1_700_000_000_000_000_000;
 
 fn series_db() -> TestDb {
 	// The clock is frozen so an integer keyed series seals only on the key rule, which is

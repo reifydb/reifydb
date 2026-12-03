@@ -12,14 +12,13 @@ const TWO_COL: &str = "create ringbuffer test::rb { a: utf8, b: utf8, n: int4 } 
 
 const FOUR_COL: &str = "create ringbuffer test::rb { a: utf8, b: utf8, c: utf8, d: utf8, n: int4 } with { time: processing, capacity: 100, row: { ttl: %TTL%s }, partition: { by: { a, b, c, d } } }";
 
+const TWO_COL_ROWS: &str =
+	"insert test::rb [{ a: \"x\", b: \"1\", n: 1 }, { a: \"x\", b: \"2\", n: 2 }, { a: \"y\", b: \"1\", n: 3 }]";
+const FOUR_COL_ROWS: &str = "insert test::rb [{ a: \"x\", b: \"1\", c: \"p\", d: \"q\", n: 1 }, { a: \"x\", b: \"2\", c: \"p\", d: \"q\", n: 2 }, { a: \"y\", b: \"1\", c: \"r\", d: \"s\", n: 3 }]";
+
 fn ddl(template: &str, ttl: &str) -> String {
 	template.replace("%TTL%", ttl)
 }
-
-const TWO_COL_ROWS: &str =
-	"insert test::rb [{ a: \"x\", b: \"1\", n: 1 }, { a: \"x\", b: \"2\", n: 2 }, { a: \"y\", b: \"1\", n: 3 }]";
-
-const FOUR_COL_ROWS: &str = "insert test::rb [{ a: \"x\", b: \"1\", c: \"p\", d: \"q\", n: 1 }, { a: \"x\", b: \"2\", c: \"p\", d: \"q\", n: 2 }, { a: \"y\", b: \"1\", c: \"r\", d: \"s\", n: 3 }]";
 
 #[test]
 fn two_column_partitions_evict_nothing_while_every_row_is_inside_the_ttl() {

@@ -8,6 +8,10 @@ use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType
 
 const ROWS: usize = 1000;
 
+const VIEW_OFFSETS: [usize; 8] = [0, 1, 7, 8, 9, 63, 64, 65];
+const VIEW_LENGTHS: [usize; 8] = [0, 1, 7, 8, 9, 64, 65, 200];
+const VIEW_PARENT_ROWS: usize = 300;
+
 fn ints(n: usize) -> Vec<i64> {
 	(0..n as i64).map(|i| i * 31 - 7).collect()
 }
@@ -39,10 +43,6 @@ fn push_on_a_shared_buffer_never_leaks_into_another_handle() {
 	assert_eq!(int8_values(&head.1)[10], i64::MAX);
 	assert_eq!(int8_values(&column.1)[10], ints(ROWS)[10], "a head slice push must never write the parent row");
 }
-
-const VIEW_OFFSETS: [usize; 8] = [0, 1, 7, 8, 9, 63, 64, 65];
-const VIEW_LENGTHS: [usize; 8] = [0, 1, 7, 8, 9, 64, 65, 200];
-const VIEW_PARENT_ROWS: usize = 300;
 
 fn pattern(len: usize, seed: u64) -> Vec<bool> {
 	let mut state = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);

@@ -26,6 +26,36 @@ use reifydb_value::{
 	},
 };
 
+const KEY_VALUE_COLUMNS: &[OperatorColumn] = &[
+	OperatorColumn {
+		name: "k",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		description: "key, copied from the input",
+	},
+	OperatorColumn {
+		name: "v",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		description: "value, copied from the input",
+	},
+];
+const KEY_VALUE_TIME_COLUMNS: &[OperatorColumn] = &[
+	OperatorColumn {
+		name: "k",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		description: "key, copied from the input",
+	},
+	OperatorColumn {
+		name: "v",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		description: "value, copied from the input",
+	},
+	OperatorColumn {
+		name: "ts",
+		type_constraint: TypeConstraint::unconstrained(ValueType::DateTime),
+		description: "event time, copied from the input",
+	},
+];
+
 #[derive(Default, Clone, Copy)]
 pub struct Gate {
 	pub open: bool,
@@ -55,19 +85,6 @@ row!(KeyValue {
 	k: String,
 	v: i64
 });
-
-const KEY_VALUE_COLUMNS: &[OperatorColumn] = &[
-	OperatorColumn {
-		name: "k",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
-		description: "key, copied from the input",
-	},
-	OperatorColumn {
-		name: "v",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
-		description: "value, copied from the input",
-	},
-];
 
 impl OperatorMetadata for GatedPassThrough {
 	const NAME: &'static str = "gated_pass_through";
@@ -145,24 +162,6 @@ row!(KeyValueTime {
 	v: i64,
 	ts: DateTime
 });
-
-const KEY_VALUE_TIME_COLUMNS: &[OperatorColumn] = &[
-	OperatorColumn {
-		name: "k",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
-		description: "key, copied from the input",
-	},
-	OperatorColumn {
-		name: "v",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
-		description: "value, copied from the input",
-	},
-	OperatorColumn {
-		name: "ts",
-		type_constraint: TypeConstraint::unconstrained(ValueType::DateTime),
-		description: "event time, copied from the input",
-	},
-];
 
 impl OperatorMetadata for GatedPassThroughTimed {
 	const NAME: &'static str = "gated_pass_through_timed";

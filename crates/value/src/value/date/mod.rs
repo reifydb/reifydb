@@ -14,6 +14,8 @@ use crate::{
 	value::duration::Duration,
 };
 
+const NANOS_PER_DAY: i128 = 86_400_000_000_000;
+
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct Date {
@@ -144,7 +146,6 @@ impl Date {
 	}
 
 	pub fn saturating_add(self, rhs: Duration) -> Date {
-		const NANOS_PER_DAY: i128 = 86_400_000_000_000;
 		let total = rhs.as_nanos().unwrap_or(if rhs.is_negative() {
 			i64::MIN
 		} else {
@@ -158,7 +159,6 @@ impl Date {
 	}
 
 	pub fn saturating_sub(self, rhs: Duration) -> Date {
-		const NANOS_PER_DAY: i128 = 86_400_000_000_000;
 		let total = rhs.as_nanos().unwrap_or(if rhs.is_negative() {
 			i64::MIN
 		} else {

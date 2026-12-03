@@ -64,6 +64,9 @@ use crate::operator::callbacks::extern_c::{
 	},
 };
 
+const CLASSES: [OperatorClass; 4] =
+	[OperatorClass::Managed, OperatorClass::Unmanaged, OperatorClass::Nostate, OperatorClass::Windowed];
+
 struct RecordingHost {
 	reached: Rc<Cell<bool>>,
 	range: Rc<RefCell<Option<GroupStateRange>>>,
@@ -608,9 +611,6 @@ fn with_class_context(class: OperatorClass, call: impl FnOnce(*mut ExternCContex
 	let status = call(&mut ctx as *mut ExternCContextRaw);
 	(status, reached.get())
 }
-
-const CLASSES: [OperatorClass; 4] =
-	[OperatorClass::Managed, OperatorClass::Unmanaged, OperatorClass::Nostate, OperatorClass::Windowed];
 
 #[test]
 fn each_class_writes_and_removes_only_the_keyspaces_it_owns() {

@@ -8,6 +8,8 @@ use crate::{
 	window::coord::ByDateTime,
 };
 
+const SIZE_MS: u64 = 10_000;
+
 #[test]
 fn the_armed_seal_instant_reproduces_the_pre_timer_boundary() {
 	let cutoff_ms = 19u64;
@@ -192,8 +194,6 @@ use crate::{
 		span::WindowSpan,
 	},
 };
-
-const SIZE_MS: u64 = 10_000;
 
 fn seal_arm_window() -> WindowOperator {
 	WindowOperator::new(WindowConfig {

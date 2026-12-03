@@ -25,6 +25,9 @@ use reifydb_transaction::{
 };
 use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number::RowNumber};
 
+const SCAN_LIMIT: u64 = 8192;
+const ITEMS: usize = 1100;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -43,8 +46,6 @@ fn find_queue(t: &TestEngine, name: &str) -> Queue {
 	let namespace = catalog.find_namespace_by_name(&mut txn, "test").unwrap().unwrap();
 	catalog.find_queue_by_name(&mut txn, namespace.id(), name).unwrap().unwrap()
 }
-
-const SCAN_LIMIT: u64 = 8192;
 
 fn scan(t: &TestEngine, range: EncodedKeyRange) -> Vec<SingleVersionRow> {
 	let store = t.inner().single().read_store();
@@ -282,7 +283,6 @@ fn test_hydration_recovers_a_queue_that_outgrows_one_scan_batch() {
 	// recovered and every later item permanently unclaimable.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
 
-	const ITEMS: usize = 1100;
 	for chunk in 0..11 {
 		let rows: Vec<String> = (0..100).map(|i| format!("{{ id: {} }}", chunk * 100 + i)).collect();
 		t.command(&format!("INSERT test::jobs [{}]", rows.join(", ")));

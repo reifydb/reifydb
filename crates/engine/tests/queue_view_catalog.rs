@@ -33,6 +33,13 @@ use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber,
 };
 
+const FULL: &str = r#"CREATE DEFERRED QUEUE VIEW test::q { id: int4, kind: utf8 } WITH {
+		partition: { by: { kind } },
+		fifo: { ordered_by: id },
+		retention: { done: 7d },
+		retry: { attempts: 9, backoff: 30s }
+	} AS { from test::src }"#;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -53,13 +60,6 @@ fn prepared() -> TestEngine {
 	t.admin("CREATE TABLE test::src { id: int4, kind: utf8 } WITH { time: processing }");
 	t
 }
-
-const FULL: &str = r#"CREATE DEFERRED QUEUE VIEW test::q { id: int4, kind: utf8 } WITH {
-		partition: { by: { kind } },
-		fifo: { ordered_by: id },
-		retention: { done: 7d },
-		retry: { attempts: 9, backoff: 30s }
-	} AS { from test::src }"#;
 
 #[test]
 fn every_option_reaches_the_queue_the_claim_path_reads() {

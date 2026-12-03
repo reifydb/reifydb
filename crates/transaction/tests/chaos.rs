@@ -21,6 +21,8 @@ use simulator::{
 	schedule::{Op, Schedule, Step, TxId},
 };
 
+const KEY_SPACE: u32 = 8;
+
 fn run_and_assert(seed: u64, schedule: Schedule, invariants: Vec<Box<dyn Invariant>>) {
 	let mut executor = Executor::new();
 	let trace = executor.run(&schedule);
@@ -49,8 +51,6 @@ chaos_test!(random_mixed_workload_chaos, |seed| {
 	let (schedule, invariants) = random_mixed(seed, 6, 8);
 	run_and_assert(seed, schedule, invariants);
 });
-
-const KEY_SPACE: u32 = 8;
 
 /// How many transactions interleave and how many operations each holds.
 ///

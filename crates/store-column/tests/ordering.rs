@@ -38,9 +38,9 @@ use reifydb_value::{
 use uuid::Uuid;
 use vortex_session::VortexSession;
 
-type Column = (FieldRef, ArrayRef);
-
 const OPS: [&str; 6] = ["eq", "ne", "lt", "lt_eq", "gt", "gt_eq"];
+
+type Column = (FieldRef, ArrayRef);
 
 fn load(bytes: &[u8], session: &VortexSession) -> Result<BlockData, ValueError> {
 	let fs = MemoryFs::new();

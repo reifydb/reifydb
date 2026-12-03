@@ -33,8 +33,6 @@ use crate::transport::{
 	Transport,
 };
 
-set_global_allocator!();
-
 const DEFAULT_REPEATS: u64 = 5;
 const SEED: u64 = 20260803;
 const DEFAULT_SCALES: [u64; 2] = [10_000, 100_000];
@@ -43,6 +41,8 @@ const DEFAULT_ITERATIONS: u64 = 20_000;
 const DEFAULT_BUDGET_SECONDS: u64 = 3;
 const DEFAULT_WARMUP: u64 = 200;
 const OVERRUN_FACTOR: u32 = 2;
+
+set_global_allocator!();
 
 struct Sample {
 	ops: u64,

@@ -32,6 +32,12 @@ use crate::{
 	wal::{memory_wal, nop_wal},
 };
 
+const PINNED_WINDOW_SIZE: u64 = 500;
+const NUM_CONCURRENT: usize = 100;
+const ITERATIONS: usize = 10;
+const THREADS: usize = 8;
+const PER_THREAD: usize = 250;
+
 #[derive(Debug, Clone)]
 struct MockVersionProvider {
 	current: Arc<AtomicU64>,
@@ -92,8 +98,6 @@ fn create_test_range(start: &str, end: &str) -> TaggedKeyBoundRange {
 		end: Bound::Excluded(TaggedKeyBound::Key(create_test_key(end))),
 	}
 }
-
-const PINNED_WINDOW_SIZE: u64 = 500;
 
 struct PinnedWindowConfig;
 
@@ -402,9 +406,6 @@ fn test_read_write_conflict() {
 
 #[test]
 fn test_concurrent_commits_dont_skip_done_until_versions() {
-	const NUM_CONCURRENT: usize = 100;
-	const ITERATIONS: usize = 10;
-
 	for iteration in 0..ITERATIONS {
 		let oracle = Arc::new(create_test_oracle(0));
 		let mut handles = vec![];
@@ -532,9 +533,6 @@ fn test_version_begin_ordering() {
 
 #[test]
 fn sustained_concurrent_disjoint_commits_all_reach_done_until() {
-	const THREADS: usize = 8;
-	const PER_THREAD: usize = 250;
-
 	let oracle = Arc::new(create_test_oracle(0));
 	let mut handles = vec![];
 

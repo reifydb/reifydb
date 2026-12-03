@@ -62,6 +62,18 @@ use crate::{
 // Not free to pick: an operator's own drop span overrides whatever the harness declares.
 const WINDOW_SECS: i64 = 60;
 
+// Wide enough that a group rarely holds two equal values, so the accumulator stays on its incremental
+// path and the sweep is about the fold itself rather than about recompute.
+const AGGREGATE_SPREAD: i64 = 20;
+const LIMIT: usize = 3;
+const ROLLING_SLOT_GRAIN_MS: u64 = 10_000;
+
+const SEEDS: u64 = 512;
+
+const SEED_SWEEP: u64 = 20_260_730;
+const SEED_SNAPSHOT: u64 = 20_260_731;
+const SEED_JOIN: u64 = 20_260_732;
+
 fn tumbling_sum() -> WindowSpec {
 	WindowSpec {
 		kind: WindowKind::Tumbling {
@@ -325,7 +337,6 @@ fn the_random_sweeps_reach_the_configurations_that_found_defects() {
 	// A parameter generator can degenerate silently: narrow a range and every sweep still passes
 	// while no longer covering the region that mattered. Pinning the regions by name makes
 	// shrinking one fail here rather than go quiet.
-	const SEEDS: u64 = 512;
 
 	let mut zero_drop = 0;
 	let mut drop_over_size = 0;
@@ -535,10 +546,6 @@ fn aggregate_params(agg: Agg, value_ceiling: i64) -> operators::aggregate::Param
 		update_pct: 30,
 	}
 }
-
-// Wide enough that a group rarely holds two equal values, so the accumulator stays on its incremental
-// path and the sweep is about the fold itself rather than about recompute.
-const AGGREGATE_SPREAD: i64 = 20;
 
 chaos_test!(aggregate_sum_chaos, |seed| {
 	operators::aggregate::drive(seed, aggregate_params(Agg::Sum, AGGREGATE_SPREAD));
@@ -1200,7 +1207,6 @@ fn take_never_publishes_more_than_its_limit_or_a_row_that_is_not_live() {
 	// becomes a function of eviction history. Two things must still hold, and they are what a
 	// consumer actually depends on: the view never exceeds the limit, and it never holds a row that
 	// is not live. Falling short of the limit is permitted here - that is the documented loss.
-	const LIMIT: usize = 3;
 	let mut harness = Harness::new(|_| operators::take::build(LIMIT));
 	let workload = TakeWorkload::new(100);
 	let mut session = Session::new(&mut harness);
@@ -1464,7 +1470,6 @@ fn the_join_and_append_sweeps_reach_the_shapes_their_operators_are_built_around(
 	// Same failure mode the window sweeps guard against: a generator can narrow silently while every
 	// sweep still passes. A join that never sees both sides of a key cannot join, and for append two
 	// inputs colliding on one source row number is the whole reason the input index is in the group key.
-	const SEEDS: u64 = 512;
 
 	let mut variants = std::collections::BTreeSet::new();
 	let mut single_key = 0;
@@ -1620,7 +1625,6 @@ fn the_four_strategy_sweeps_drive_one_shared_corpus() {
 	// The four fixed strategy sweeps are only comparable while they execute the identical operation
 	// sequence, and nothing about the corpus is visible in a green run. The fingerprint mixes every
 	// value the driver drew, so any parameter drifting apart moves it.
-	const SEED: u64 = 20_260_730;
 
 	let fingerprints: Vec<(Variant, u64)> =
 		[Variant::inner(), Variant::left(), Variant::inner().with_latest(), Variant::left().with_latest()]
@@ -1628,7 +1632,7 @@ fn the_four_strategy_sweeps_drive_one_shared_corpus() {
 			.map(|variant| {
 				(
 					variant,
-					operators::join::drive(SEED, operators::join::matched_params(variant))
+					operators::join::drive(SEED_SWEEP, operators::join::matched_params(variant))
 						.fingerprint(),
 				)
 			})
@@ -1663,7 +1667,6 @@ fn snapshot_changes_when_work_happens_not_what_the_answer_is() {
 	// `snapshot` is a statement about which changes are worth republishing, not about what the join
 	// contains, so over a static right side it must leave the published table identical. Any
 	// divergence means the flag is losing rows rather than losing work.
-	const SEED: u64 = 20_260_731;
 
 	for base in [
 		operators::join::Variant::inner(),
@@ -1671,9 +1674,10 @@ fn snapshot_changes_when_work_happens_not_what_the_answer_is() {
 		operators::join::Variant::inner().with_latest(),
 		operators::join::Variant::left().with_latest(),
 	] {
-		let plain = operators::join::drive_static_right(SEED, operators::join::static_right_params(base));
+		let plain =
+			operators::join::drive_static_right(SEED_SNAPSHOT, operators::join::static_right_params(base));
 		let snapshot = operators::join::drive_static_right(
-			SEED,
+			SEED_SNAPSHOT,
 			operators::join::static_right_params(base.with_snapshot()),
 		);
 
@@ -1695,7 +1699,6 @@ fn a_snapshot_join_stays_coherent_when_its_right_side_keeps_changing() {
 	// The oracle cannot judge contents under a changing right side (suppressed emissions leave the
 	// view deliberately behind), but coherence can be: a remove of a row never published, or an
 	// update to an absent one, is wrong under any reading of what snapshot promises.
-	const SEED: u64 = 20_260_732;
 
 	for base in [
 		operators::join::Variant::inner(),
@@ -1704,7 +1707,7 @@ fn a_snapshot_join_stays_coherent_when_its_right_side_keeps_changing() {
 		operators::join::Variant::left().with_latest(),
 	] {
 		let variant = base.with_snapshot();
-		let outcome = operators::join::drive_interleaved(SEED, operators::join::matched_params(variant));
+		let outcome = operators::join::drive_interleaved(SEED_JOIN, operators::join::matched_params(variant));
 		assert!(
 			outcome.view.incoherent.is_empty(),
 			"{}: a changing right side made the join publish a diff stream a sink cannot fold: {:?}",
@@ -2319,8 +2322,6 @@ chaos_test!(window_sliding_percentile_immutable_chaos, |seed| {
 		5_000,
 	);
 });
-
-const ROLLING_SLOT_GRAIN_MS: u64 = 10_000;
 
 fn rolling_slotted_params(drop_secs: u64) -> rolling::Params {
 	rolling::Params {

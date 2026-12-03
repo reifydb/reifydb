@@ -23,14 +23,13 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{queue::scheduling::queue_partition_counters, transaction::Transaction};
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
 
+const BY_REGION: &str =
+	"CREATE QUEUE test::jobs { id: int4, region: utf8 } WITH { partition: { by: { region } }, fifo: {} }";
+const ORDERED_BY_REGION: &str = "CREATE QUEUE test::jobs { id: int4, region: utf8, tenant: utf8 } WITH { partition: { by: { region } }, fifo: { ordered_by: tenant } }";
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const BY_REGION: &str =
-	"CREATE QUEUE test::jobs { id: int4, region: utf8 } WITH { partition: { by: { region } }, fifo: {} }";
-
-const ORDERED_BY_REGION: &str = "CREATE QUEUE test::jobs { id: int4, region: utf8, tenant: utf8 } WITH { partition: { by: { region } }, fifo: { ordered_by: tenant } }";
 
 fn engine_with_queue(declaration: &str) -> TestEngine {
 	let t = TestEngine::new();

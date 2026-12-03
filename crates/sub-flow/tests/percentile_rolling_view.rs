@@ -40,6 +40,21 @@ const FRAME_STEPS: i64 = 120;
 
 const CALLS: &str = "n: math::count(latency), p50: stats::approx_percentile(latency, 0.5, 0.01), p99: stats::approx_percentile(latency, 0.99, 0.01)";
 
+const VIEWS: [View; 2] = [
+	View {
+		name: "running",
+		kind: FrameKind::Duration,
+		with_min: false,
+		with: "duration: 10m, pane: 1ms, drop: 1h",
+	},
+	View {
+		name: "immutable",
+		kind: FrameKind::Duration,
+		with_min: true,
+		with: "duration: 10m, pane: 1ms, drop: 1h, immutable: 5m",
+	},
+];
+
 fn routines() -> Routines {
 	let b = Routines::builder();
 	let b = default_in_process_functions(b);
@@ -216,21 +231,6 @@ struct View {
 	with_min: bool,
 	with: &'static str,
 }
-
-const VIEWS: [View; 2] = [
-	View {
-		name: "running",
-		kind: FrameKind::Duration,
-		with_min: false,
-		with: "duration: 10m, pane: 1ms, drop: 1h",
-	},
-	View {
-		name: "immutable",
-		kind: FrameKind::Duration,
-		with_min: true,
-		with: "duration: 10m, pane: 1ms, drop: 1h, immutable: 5m",
-	},
-];
 
 impl View {
 	fn calls(&self) -> String {

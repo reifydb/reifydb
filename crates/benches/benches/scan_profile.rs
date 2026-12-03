@@ -21,14 +21,14 @@ use tracing_subscriber::{
 	registry::LookupSpan,
 };
 
-set_global_allocator!();
-
 const DEFAULT_SCENARIO: &str = "scan";
 const DEFAULT_QUERY: &str = "full_scan";
 const DEFAULT_BATCH_SIZE: u64 = 128;
 const DEFAULT_SCALE: u64 = 100_000;
 const DEFAULT_ITERATIONS: u64 = 20;
 const DEFAULT_WARMUP: u64 = 3;
+
+set_global_allocator!();
 
 #[derive(Default, Clone, Copy)]
 struct Stat {

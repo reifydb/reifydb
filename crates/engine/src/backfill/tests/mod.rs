@@ -57,6 +57,14 @@ use crate::{
 
 const DROPPED: [&str; 2] = ["#commit_version", "#partition"];
 
+#[cfg(feature = "testing")]
+const CONCURRENT: &[&str] = &[
+	"INSERT ns::t [{ id: 7, v: 70 }, { id: 8, v: 80 }]",
+	"UPDATE ns::t { v: 11 } FILTER { id == 1 }",
+	"UPDATE ns::t { v: 61 } FILTER { id == 6 }",
+	"DELETE ns::t FILTER { id == 3 or id == 4 }",
+];
+
 #[derive(Clone, Copy)]
 enum Kind {
 	Table,
@@ -1354,14 +1362,6 @@ impl ScanHooks for CommitDuring {
 		}
 	}
 }
-
-#[cfg(feature = "testing")]
-const CONCURRENT: &[&str] = &[
-	"INSERT ns::t [{ id: 7, v: 70 }, { id: 8, v: 80 }]",
-	"UPDATE ns::t { v: 11 } FILTER { id == 1 }",
-	"UPDATE ns::t { v: 61 } FILTER { id == 6 }",
-	"DELETE ns::t FILTER { id == 3 or id == 4 }",
-];
 
 #[cfg(feature = "testing")]
 #[test]

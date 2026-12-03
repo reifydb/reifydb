@@ -63,6 +63,17 @@ const TOTAL_COLUMN: &str = "total";
 
 /// Which upstream operator feeds the aggregate. Every variant ends in the same
 /// `total: math::sum(...) by g`, so a divergence is attributable to the stage rather than to the fold.
+
+pub const MATRIX: [Chain; 3] = [
+	Chain::Filter {
+		threshold: 50,
+	},
+	Chain::Map,
+	Chain::Gate {
+		threshold: 50,
+	},
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Chain {
 	/// Membership changes upstream, so the aggregate sees inserts and removes where the corpus only
@@ -143,16 +154,6 @@ impl Chain {
 		matches!(self, Chain::Gate { .. })
 	}
 }
-
-pub const MATRIX: [Chain; 3] = [
-	Chain::Filter {
-		threshold: 50,
-	},
-	Chain::Map,
-	Chain::Gate {
-		threshold: 50,
-	},
-];
 
 /// Two operators as one subject. The harness drives a single `HostOperator`, and a real flow feeds each
 /// operator's output change to the next, so composing them inside one `apply` is both the smallest

@@ -36,6 +36,14 @@ use reifydb_value::value::{
 };
 use uuid::Uuid;
 
+const DEFAULT_ROWS: usize = 1_000_000;
+const DEFAULT_REPEATS: usize = 5;
+const CHUNK_ROWS: usize = 65_536;
+const SCAN_BATCH: usize = 1_024;
+const CONCAT_BATCHES: usize = 16;
+const INSERT_BATCH: usize = 1_000;
+const GROUPS: u64 = 1_000;
+
 struct Counting;
 
 static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
@@ -74,14 +82,6 @@ unsafe impl GlobalAlloc for Counting {
 
 #[global_allocator]
 static GLOBAL: Counting = Counting;
-
-const DEFAULT_ROWS: usize = 1_000_000;
-const DEFAULT_REPEATS: usize = 5;
-const CHUNK_ROWS: usize = 65_536;
-const SCAN_BATCH: usize = 1_024;
-const CONCAT_BATCHES: usize = 16;
-const INSERT_BATCH: usize = 1_000;
-const GROUPS: u64 = 1_000;
 
 struct Sample {
 	elapsed: Duration,

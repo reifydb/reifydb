@@ -10,6 +10,8 @@ use reifydb_value::{
 	value::{Value, column_view::ColumnView, frame::frame::Frame, value_type::ValueType},
 };
 
+const ADD: &str = "CALL test::add($id, $note, $count)";
+
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
@@ -37,8 +39,6 @@ fn column<'a>(frames: &'a [Frame], name: &str) -> ColumnView<'a> {
 	assert_eq!(frames[0].row_count(), 1, "expected exactly one row in {:?}", frames[0]);
 	frames[0].column(name).unwrap().unwrap_or_else(|| panic!("column {name} missing"))
 }
-
-const ADD: &str = "CALL test::add($id, $note, $count)";
 
 #[test]
 fn a_typed_none_binds_as_a_none_of_the_parameter_type() {

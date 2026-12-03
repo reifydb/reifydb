@@ -36,6 +36,8 @@ use crate::{
 	},
 };
 
+const SEAL_BUDGET: usize = 256;
+
 fn test_config() -> WindowEngineConfig {
 	WindowEngineConfig::builder().build()
 }
@@ -355,8 +357,6 @@ fn accumulator_survives_lru_eviction() {
 		"the withdrawal targets the same row that was published for group 1"
 	);
 }
-
-const SEAL_BUDGET: usize = 256;
 
 fn seed_due_windows(
 	engine: &mut TumblingEngine<u32, ByDateTime, SumAccumulator>,

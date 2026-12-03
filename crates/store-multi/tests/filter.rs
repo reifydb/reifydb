@@ -43,11 +43,11 @@ use reifydb_store_multi::{
 };
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 
+const OTHER: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const OTHER: EntryKind = EntryKind::Source(StorageId::Table(TableId(1)), EntryLayout::Row);
 
 fn key(n: u64) -> EncodedKey {
 	RowKey::encoded(StorageId::table(TableId(1)), RowNumber(n))

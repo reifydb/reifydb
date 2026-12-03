@@ -46,6 +46,15 @@ const FACTOR: i64 = 2;
 
 /// One row-wise operator, as the pair of things that must agree: the RQL it is built from, and the
 /// answer stated independently in Rust.
+
+pub const MATRIX: [Shape; 3] = [
+	Shape::Filter {
+		threshold: 50,
+	},
+	Shape::Map,
+	Shape::Extend,
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape {
 	/// Membership changes with the value, so an update can become an insert or a remove.
@@ -127,14 +136,6 @@ impl Shape {
 		}
 	}
 }
-
-pub const MATRIX: [Shape; 3] = [
-	Shape::Filter {
-		threshold: 50,
-	},
-	Shape::Map,
-	Shape::Extend,
-];
 
 /// One of the three, as a concrete type. The harness needs a sized subject; an enum that delegates is the
 /// smallest thing that gives all three shapes one driver.

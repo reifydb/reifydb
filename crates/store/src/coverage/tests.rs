@@ -16,6 +16,13 @@ use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
 
 use crate::coverage::{interval::CoverageSet, retraction::Retractions};
 
+const PARTS: u8 = 6;
+const PER_PART: u64 = 8;
+const THREADS: usize = 8;
+const ROUNDS: usize = 200;
+const STEPS: usize = 5;
+const SEEDS: [u64; 4] = [1, 29, 307, 4517];
+
 type PartId = u8;
 
 type Hull = (Edge<OpaqueKey>, Edge<OpaqueKey>);
@@ -555,9 +562,6 @@ impl Lcg {
 	}
 }
 
-const PARTS: u8 = 6;
-const PER_PART: u64 = 8;
-
 fn domain() -> Vec<EncodedKey> {
 	(1..=PARTS).flat_map(|part| (0..PER_PART).map(move |n| key(part, n))).collect()
 }
@@ -585,11 +589,6 @@ fn step(cache: &ModelCache, rng: &mut Lcg, domain: &[EncodedKey], version: &Atom
 
 #[test]
 fn concurrent_fills_evictions_and_invalidates_never_overstate_coverage() {
-	const THREADS: usize = 8;
-	const ROUNDS: usize = 200;
-	const STEPS: usize = 5;
-	const SEEDS: [u64; 4] = [1, 29, 307, 4517];
-
 	let domain = domain();
 	let mut published = 0u64;
 	let mut refused = 0u64;

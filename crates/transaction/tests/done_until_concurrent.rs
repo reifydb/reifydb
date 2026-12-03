@@ -7,6 +7,9 @@ use reifydb_core::common::CommitVersion;
 use reifydb_transaction::multi::done_until::done_until::DoneUntil;
 use reifydb_value::value::duration::Duration;
 
+const THREADS: u64 = 8;
+const PER_THREAD: u64 = 5000;
+
 #[test]
 fn done_until_reaches_max_under_concurrent_burst() {
 	// commit log, subscriptions and GC all block on done_until, so one lost mark_finished stalls the
@@ -16,8 +19,6 @@ fn done_until_reaches_max_under_concurrent_burst() {
 	// alias two versions onto one slot and merge their refcounts.
 	let done_until = DoneUntil::new("done-until-burst".into());
 
-	const THREADS: u64 = 8;
-	const PER_THREAD: u64 = 5000;
 	let total = THREADS * PER_THREAD;
 
 	thread::scope(|scope| {

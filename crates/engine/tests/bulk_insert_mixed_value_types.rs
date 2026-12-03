@@ -13,6 +13,8 @@ use reifydb_value::{
 
 const TARGETS: [&str; 3] = ["s::t", "s::r", "s::x"];
 
+const MODES: [Mode; 4] = [Mode::Named, Mode::Ordinal, Mode::UncheckedNamed, Mode::UncheckedOrdinal];
+
 #[derive(Clone, Copy, Debug)]
 enum Mode {
 	Named,
@@ -20,8 +22,6 @@ enum Mode {
 	UncheckedNamed,
 	UncheckedOrdinal,
 }
-
-const MODES: [Mode; 4] = [Mode::Named, Mode::Ordinal, Mode::UncheckedNamed, Mode::UncheckedOrdinal];
 
 fn engine(column_type: &str) -> TestEngine {
 	let t = TestEngine::new();

@@ -37,6 +37,8 @@ use crate::range::{
 
 const OP_A: OperatorId = OperatorId(1);
 
+const OP_B: OperatorId = OperatorId(2);
+
 fn group_a() -> GroupId {
 	GroupId::hashed(Hash128(10))
 }
@@ -461,8 +463,6 @@ fn a_tier_that_was_never_read_reports_no_keyspace_rows() {
 	assert_eq!(tiers.keyspace_metrics()[0].partitions, 0);
 	assert_ne!(tiers.keyspace_metrics()[0].counters, RangeMetrics::default());
 }
-
-const OP_B: OperatorId = OperatorId(2);
 
 fn keys<K: Keyspace<Suffix = Asc<RowNumber>>>(
 	tiers: &RangeTiers,

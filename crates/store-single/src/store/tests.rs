@@ -18,6 +18,8 @@ use reifydb_sqlite::SqliteTempPathGuard;
 use super::*;
 use crate::{SingleVersionRange, SingleVersionRangeRev, config::PersistentConfig};
 
+const KEYS: usize = 3_000;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -521,7 +523,6 @@ fn a_memory_store_keeps_no_tombstone() {
 #[test]
 fn a_scan_racing_flushes_never_returns_a_key_removed_before_it_began() {
 	let (mut store, _guard) = memory_with_persistent_sqlite(Arc::new(NoWal));
-	const KEYS: usize = 3_000;
 	for index in 0..KEYS {
 		write_value(&mut store, &numbered(index), b"v");
 	}

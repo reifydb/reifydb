@@ -62,6 +62,8 @@ pub const SOURCE: OperatorId = OperatorId(0);
 const NAMESPACE: &str = "chaos";
 const DICTIONARY: &str = "syms";
 
+pub const MATRIX: [Kind; 4] = [Kind::Series, Kind::Table, Kind::View, Kind::RingBuffer];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
 	Series,
@@ -69,8 +71,6 @@ pub enum Kind {
 	View,
 	RingBuffer,
 }
-
-pub const MATRIX: [Kind; 4] = [Kind::Series, Kind::Table, Kind::View, Kind::RingBuffer];
 
 /// United here because `Harness` is generic over a concrete `HostOperator`.
 pub enum SourceOp {

@@ -8,6 +8,11 @@
 use reifydb::{WithSubsystem, embedded};
 use reifydb_core::lifecycle::{class::LifecycleClass, coverage::LifecycleCoverage};
 
+/// Executors that exist only when the store has the tier they operate on. On a memory store the
+/// factory skips them, so their classes have no owner and the boot report names them - accurate,
+/// not a defect. Every other class must be claimed on any store.
+const STORAGE_CONDITIONAL: &[LifecycleClass] = &[LifecycleClass::PersistentFlush];
+
 fn coverage_of_a_flow_enabled_database() -> LifecycleCoverage {
 	let db = embedded::memory().with_flow(|f| f).build().expect("memory database with flow must build");
 	db.engine()
@@ -69,11 +74,6 @@ fn a_lifecycle_task_still_owns_the_classes_it_registered() {
 
 	assert_eq!(coverage.owner(LifecycleClass::EpochLog), Some("epoch-log"));
 }
-
-/// Executors that exist only when the store has the tier they operate on. On a memory store the
-/// factory skips them, so their classes have no owner and the boot report names them - accurate,
-/// not a defect. Every other class must be claimed on any store.
-const STORAGE_CONDITIONAL: &[LifecycleClass] = &[LifecycleClass::PersistentFlush];
 
 #[test]
 fn every_lifecycle_class_a_memory_database_can_reclaim_has_an_owner() {

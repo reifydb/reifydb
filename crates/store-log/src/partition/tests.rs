@@ -20,6 +20,9 @@ const DIR: &str = "/log/p0";
 const BASE: LogVersion = LogVersion::new(500);
 const BASE_INDEX: LogIndex = LogIndex::new(1);
 
+const RECENT: Duration = Duration::from_seconds_const(1);
+const EXPIRED: Duration = Duration::from_milliseconds_const(1);
+
 fn config() -> Config {
 	Config {
 		segment_bytes: ByteSize::from_bytes(512),
@@ -420,9 +423,6 @@ fn a_stored_commit_index_above_the_recovered_tail_is_clamped_when_read() {
 
 	assert_eq!(reopened.commit_index(), LogIndex::new(1));
 }
-
-const RECENT: Duration = Duration::from_seconds_const(1);
-const EXPIRED: Duration = Duration::from_milliseconds_const(1);
 
 #[test]
 fn purge_unlinks_a_sealed_pair_older_than_the_ttl() {

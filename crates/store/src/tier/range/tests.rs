@@ -40,6 +40,17 @@ const PARTITION_OVERHEAD: usize = partition_overhead::<D>();
 
 const OP_A: OperatorId = OperatorId(1);
 const OP_B: OperatorId = OperatorId(2);
+
+const SWEEP_GROUPS: u128 = 24;
+const MIX: [u8; 17] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3];
+const SWEEP_KEYS: u64 = 8;
+const THREADS: usize = 4;
+const ROUNDS: usize = 200;
+const STEPS: usize = 5;
+const SEEDS: [u64; 4] = [1, 29, 307, 4517];
+const ATTEMPTS: usize = 16;
+const ENTRY_OVERHEAD: usize = entry_overhead::<OpaqueKey, EncodedPodRow>();
+
 fn group_a() -> GroupId {
 	GroupId::hashed(Hash128(10))
 }
@@ -762,11 +773,6 @@ impl Lcg {
 	}
 }
 
-const SWEEP_GROUPS: u128 = 24;
-
-const MIX: [u8; 17] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3];
-const SWEEP_KEYS: u64 = 8;
-
 fn sweep_key(group: u128, n: u64) -> EncodedKey {
 	key(GroupId::hashed(Hash128(group)), KeyspaceId::ACCUMULATOR, format!("k{n}").as_bytes())
 }
@@ -834,11 +840,6 @@ fn sweep_step<X: Sweep>(tier: &RangeTier<X>, rng: &mut Lcg, domain: &[EncodedKey
 }
 
 fn sweep<X: Sweep>() -> RangeMetrics {
-	const THREADS: usize = 4;
-	const ROUNDS: usize = 200;
-	const STEPS: usize = 5;
-	const SEEDS: [u64; 4] = [1, 29, 307, 4517];
-
 	let domain = sweep_domain();
 	let per_key = footprint(&sweep_key(1, 0), &row("m"));
 	let budget = 2 * (PARTITION_OVERHEAD + SWEEP_KEYS as usize * per_key) as u64;
@@ -905,8 +906,6 @@ fn sweep<X: Sweep>() -> RangeMetrics {
 }
 
 fn sweep_until_raced<X: Sweep>() -> RangeMetrics {
-	const ATTEMPTS: usize = 16;
-
 	let mut total = RangeMetrics::default();
 	for _ in 0..ATTEMPTS {
 		let round = sweep::<X>();
@@ -1127,5 +1126,3 @@ impl RangeDomain for AdmittingDomain {
 pub(crate) type MaterializeInterlock<D> = Box<dyn Fn(&RangeTier<D>, <D as RangeDomain>::Partition) + Send + Sync>;
 
 pub(crate) type ServeInterlock<D> = Box<dyn Fn(&RangeTier<D>) + Send + Sync>;
-
-const ENTRY_OVERHEAD: usize = entry_overhead::<OpaqueKey, EncodedPodRow>();

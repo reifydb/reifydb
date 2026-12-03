@@ -18,6 +18,9 @@ const CACHED: KeyspaceId = KeyspaceId::JOIN_LEFT;
 
 const OP_A: OperatorId = OperatorId(1);
 const OP_B: OperatorId = OperatorId(2);
+
+const ENTRY_OVERHEAD: usize = entry_overhead::<TestDomain>();
+
 fn group_a() -> GroupId {
 	GroupId::hashed(Hash128(10))
 }
@@ -731,5 +734,3 @@ impl PointDomain for ChainingDomain {
 		bucket.name()
 	}
 }
-
-const ENTRY_OVERHEAD: usize = entry_overhead::<TestDomain>();

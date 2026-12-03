@@ -35,6 +35,9 @@ const FLOW: FlowId = FlowId(1);
 const SOURCE: OperatorId = OperatorId(1);
 const AGGREGATE: OperatorId = OperatorId(3);
 
+const LOOKUP: OperatorId = OperatorId(4);
+const SECOND_SOURCE: OperatorId = OperatorId(5);
+
 #[test]
 fn registering_an_aggregate_with_a_bad_percentile_literal_returns_the_create_error_instead_of_panicking() {
 	let engine = TestEngine::new();
@@ -101,9 +104,6 @@ fn registering_an_aggregate_with_a_bad_percentile_literal_returns_the_create_err
 		"the error must name the output like create does: {diagnostic:?}"
 	);
 }
-
-const LOOKUP: OperatorId = OperatorId(4);
-const SECOND_SOURCE: OperatorId = OperatorId(5);
 
 fn lookup_engine_inner(engine: &TestEngine) -> FlowEngineInner {
 	FlowEngineInner::new(

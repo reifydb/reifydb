@@ -16,6 +16,13 @@ use reifydb_value::{
 	},
 };
 
+const DIGEST_TABLE: &str = "CREATE TABLE test::latency { \
+	service: utf8, \
+	lat: digest(duration, 0.01), \
+	opt: Option(digest(float8, 0.0125)), \
+	padded: digest(int4, 0.010) \
+}";
+
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
@@ -67,13 +74,6 @@ fn reloaded_catalog(t: &TestEngine) -> CatalogCache {
 	txn.rollback().unwrap();
 	cold
 }
-
-const DIGEST_TABLE: &str = "CREATE TABLE test::latency { \
-	service: utf8, \
-	lat: digest(duration, 0.01), \
-	opt: Option(digest(float8, 0.0125)), \
-	padded: digest(int4, 0.010) \
-}";
 
 fn expected_digest_table() -> Vec<(String, ValueType)> {
 	vec![

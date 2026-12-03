@@ -12,6 +12,11 @@ use reifydb_flow::analyzer::FlowSummary;
 use super::*;
 use crate::progress::tracker::FlowPositionTracker;
 
+const PRODUCER: FlowId = FlowId(1);
+const READER: FlowId = FlowId(2);
+const PRICES: ViewId = ViewId(10);
+const LEVELS: ViewId = ViewId(11);
+
 fn empty_graph() -> FlowDependencyGraph {
 	FlowDependencyGraph {
 		flows: Vec::new(),
@@ -433,14 +438,6 @@ use reifydb_core::interface::catalog::{flow::FlowId, id::object::ViewId, object:
 use reifydb_flow::analyzer::FlowDependencyGraph;
 
 use super::{flow_upstreams, lookup_producers};
-
-const PRODUCER: FlowId = FlowId(1);
-
-const READER: FlowId = FlowId(2);
-
-const PRICES: ViewId = ViewId(10);
-
-const LEVELS: ViewId = ViewId(11);
 
 fn graph(
 	lookup_views: BTreeMap<ViewId, Vec<FlowId>>,

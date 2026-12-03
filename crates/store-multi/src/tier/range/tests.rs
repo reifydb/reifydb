@@ -27,6 +27,9 @@ use super::{
 const STORAGE: StorageId = StorageId::Table(TableId(1));
 const NEIGHBOUR: StorageId = StorageId::Table(TableId(0));
 
+const BUCKET: u64 = 1 << ROW_BUCKET_SHIFT;
+const FAR: u64 = 1 << 63;
+
 fn tier() -> MultiRangeTier {
 	MultiRangeTier::new(MultiRangeConfig {
 		total_bytes: Some(ByteSize::from_mib(4)),
@@ -35,8 +38,6 @@ fn tier() -> MultiRangeTier {
 	})
 	.expect("a tier with a byte budget must be constructed")
 }
-
-const BUCKET: u64 = 1 << ROW_BUCKET_SHIFT;
 
 fn tight() -> MultiRangeTier {
 	MultiRangeTier::new(MultiRangeConfig {
@@ -497,8 +498,6 @@ fn an_empty_storage_is_read_from_persistent_once_and_never_again() {
 		"an empty range that is not exhausted hands the scan straight back to persistent"
 	);
 }
-
-const FAR: u64 = 1 << 63;
 
 #[test]
 fn a_chunk_whose_rows_lie_far_apart_is_claimed_without_walking_the_space_between() {

@@ -16,6 +16,8 @@ const ORDERED: &str = r#"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH
 	retry: { attempts: 5, backoff: 50ms }
 }"#;
 
+const RACERS: usize = 8;
+
 fn built_db() -> TestDb {
 	// the lease timeout interval must be set before boot: the lifecycle actor reads it once to schedule its timer.
 	TestDb::from(
@@ -186,7 +188,6 @@ fn a_worker_that_extends_before_the_deadline_survives_the_lease_timeout_sweep() 
 
 #[test]
 fn several_workers_racing_a_timed_out_lease_receive_it_exactly_once() {
-	const RACERS: usize = 8;
 	let db = seeded_db(5);
 
 	// worker-a claims the only item and crashes; the race starts once the lease timeout task puts it back.

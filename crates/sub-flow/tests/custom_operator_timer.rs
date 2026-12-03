@@ -41,16 +41,6 @@ const TIMEOUT: Duration = Duration::from_seconds_const(20);
 // How long after a row's own event time the operator asks to be woken.
 const DELAY_MS: i64 = 1_000;
 
-struct AlarmRow {
-	g: i32,
-	fired_at: i64,
-}
-
-row!(AlarmRow {
-	g: i32,
-	fired_at: i64
-});
-
 const ALARM_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "g",
@@ -63,6 +53,16 @@ const ALARM_COLUMNS: &[OperatorColumn] = &[
 		description: "the instant the timer was armed for, as handed back on the callback",
 	},
 ];
+
+struct AlarmRow {
+	g: i32,
+	fired_at: i64,
+}
+
+row!(AlarmRow {
+	g: i32,
+	fired_at: i64
+});
 
 struct Alarm;
 

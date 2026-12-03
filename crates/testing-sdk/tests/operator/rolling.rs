@@ -23,6 +23,8 @@ use reifydb_value::factory::time::millis;
 
 use super::common::{self, RollingSum};
 
+const IDLE_GROUPS: [&str; 12] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
+
 fn group_key() -> Vec<String> {
 	vec!["group".to_string()]
 }
@@ -47,8 +49,6 @@ fn forgetting_with() -> ApplyWith {
 		..window_with()
 	}
 }
-
-const IDLE_GROUPS: [&str; 12] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
 
 fn value_sampler(none_values: bool) -> ColumnSampler {
 	if none_values {

@@ -38,21 +38,24 @@ use reifydb_value::{byte_size::ByteSize, cow_vec, util::cowvec::CowVec};
 
 use crate::common::without_wal;
 
-fn system_ctx() -> Arc<TransactionContext> {
-	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
-}
-
 const STORAGES: [StorageId; 4] = [
 	StorageId::Table(TableId(1)),
 	StorageId::Table(TableId(2)),
 	StorageId::Table(TableId(3)),
 	StorageId::Table(TableId(4)),
 ];
-
 /// Enough rows per storage that one scan spans several chunk materializes, so claims coalesce across chunks.
 const ROWS: u64 = 160;
-
 const BATCH: u64 = 64;
+/// The row numbers one partition of the row band owns.
+const PARTITION_SIZE: u64 = 1 << 16;
+/// Few enough rows per partition that one storage spans ten of them, so the partition holding a scan's
+/// first rows is never the partition its last rows are in.
+const PACKED_ROWS: u64 = 16;
+
+fn system_ctx() -> Arc<TransactionContext> {
+	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
+}
 
 struct StaticFlushFloor(CommitVersion);
 
@@ -67,9 +70,6 @@ impl FlushFloor for StaticFlushFloor {
 fn hot_budget() -> ByteSize {
 	ByteSize::from_kib(16)
 }
-
-/// The row numbers one partition of the row band owns.
-const PARTITION_SIZE: u64 = 1 << 16;
 
 /// A range tier with no byte budget is never constructed, so this store's scans never consult one.
 struct Pair {
@@ -335,10 +335,6 @@ fn interval_served_scans_match_a_store_with_no_range_tier() {
 		"no scan was moved off its storage prefix by a head, so the head path is untested here: {total:?}"
 	);
 }
-
-/// Few enough rows per partition that one storage spans ten of them, so the partition holding a scan's
-/// first rows is never the partition its last rows are in.
-const PACKED_ROWS: u64 = 16;
 
 #[test]
 fn interval_served_scans_match_a_store_with_no_range_tier_across_several_partitions() {

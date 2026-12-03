@@ -129,6 +129,24 @@ const RESERVED_COLUMN_GROUPS: [&[ColumnId]; 11] = [
 	&ColumnId::FLOW_LATENCY_SNAPSHOTS_COLUMNS,
 ];
 
+const _: () = {
+	assert!(
+		reserved_u64_all_below(&RESERVED_SOURCE_IDS, RESERVED_USER_ID_START),
+		"reserved system source id leaks into the user range"
+	);
+	assert!(!reserved_u64_has_duplicate(&RESERVED_SOURCE_IDS), "duplicate reserved system source id");
+	assert!(
+		reserved_columns_all_below(&RESERVED_COLUMN_GROUPS, RESERVED_USER_ID_START),
+		"reserved system column id leaks into the user range"
+	);
+	assert!(!reserved_columns_has_duplicate(&RESERVED_COLUMN_GROUPS), "duplicate reserved system column id");
+	assert!(
+		reserved_u64_all_below(&RESERVED_NAMESPACE_IDS, RESERVED_USER_ID_START),
+		"reserved system namespace id leaks into the user range"
+	);
+	assert!(!reserved_u64_has_duplicate(&RESERVED_NAMESPACE_IDS), "duplicate reserved system namespace id");
+};
+
 const fn reserved_u64_all_below(values: &[u64], limit: u64) -> bool {
 	let mut i = 0;
 	while i < values.len() {
@@ -195,24 +213,6 @@ const fn reserved_columns_has_duplicate(groups: &[&[ColumnId]]) -> bool {
 	}
 	false
 }
-
-const _: () = {
-	assert!(
-		reserved_u64_all_below(&RESERVED_SOURCE_IDS, RESERVED_USER_ID_START),
-		"reserved system source id leaks into the user range"
-	);
-	assert!(!reserved_u64_has_duplicate(&RESERVED_SOURCE_IDS), "duplicate reserved system source id");
-	assert!(
-		reserved_columns_all_below(&RESERVED_COLUMN_GROUPS, RESERVED_USER_ID_START),
-		"reserved system column id leaks into the user range"
-	);
-	assert!(!reserved_columns_has_duplicate(&RESERVED_COLUMN_GROUPS), "duplicate reserved system column id");
-	assert!(
-		reserved_u64_all_below(&RESERVED_NAMESPACE_IDS, RESERVED_USER_ID_START),
-		"reserved system namespace id leaks into the user range"
-	);
-	assert!(!reserved_u64_has_duplicate(&RESERVED_NAMESPACE_IDS), "duplicate reserved system namespace id");
-};
 
 #[cfg(test)]
 mod tests;

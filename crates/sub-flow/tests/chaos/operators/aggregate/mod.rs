@@ -42,6 +42,10 @@ const OUTPUT_COLUMN: &str = "total";
 /// One aggregate shape: the RQL the operator is built from, and the independent Rust fold the oracle
 /// answers with. Adding a monoid means adding a cell here, which is what stops one being covered by
 /// the sweeps while another is silently left out.
+
+/// Every shape, so a new monoid cannot be added without a sweep noticing it has no cell.
+pub const MATRIX: [Agg; 5] = [Agg::Sum, Agg::Count, Agg::Min, Agg::Max, Agg::Percentile];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Agg {
 	Sum,
@@ -50,9 +54,6 @@ pub enum Agg {
 	Max,
 	Percentile,
 }
-
-/// Every shape, so a new monoid cannot be added without a sweep noticing it has no cell.
-pub const MATRIX: [Agg; 5] = [Agg::Sum, Agg::Count, Agg::Min, Agg::Max, Agg::Percentile];
 
 impl Agg {
 	pub fn label(self) -> &'static str {

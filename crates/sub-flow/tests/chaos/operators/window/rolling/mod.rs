@@ -20,6 +20,8 @@ use crate::{
 	operators::window::{WindowSpec, build_immutable, grid::Fold, rolling::oracle::Oracle},
 };
 
+const SIZE_SECS: [u64; 6] = [1, 5, 15, 30, 60, 120];
+
 #[derive(Debug, Clone)]
 pub struct Params {
 	pub size_secs: u64,
@@ -100,8 +102,6 @@ fn drive_with<W: Workload<Row = WindowRow>>(
 	.assert_clean()
 	.corpus
 }
-
-const SIZE_SECS: [u64; 6] = [1, 5, 15, 30, 60, 120];
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);

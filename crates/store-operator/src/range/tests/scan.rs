@@ -27,10 +27,11 @@ use crate::range::{
 	typed::{StandardRangeTier, TypedDomain},
 };
 
+const OP: OperatorId = OperatorId(1);
+
 type Suffix = Asc<RowNumber>;
 type Tier = StandardRangeTier<JoinLeft>;
 
-const OP: OperatorId = OperatorId(1);
 fn group() -> GroupId {
 	GroupId::hashed(Hash128(10))
 }

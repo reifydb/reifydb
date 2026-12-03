@@ -11,6 +11,8 @@ use reifydb_testing_chaos::{
 };
 use reifydb_testing_macro::chaos_test;
 
+const OPTIONS: [u64; 4] = [10, 20, 30, 40];
+
 chaos_test!(the_macro_expands_and_threads_its_seed, 3, |seed| {
 	// A wrong generated path fails to compile; the arithmetic proves the seed reached the body.
 	assert_eq!(seed.wrapping_mul(2), seed.wrapping_add(seed));
@@ -75,7 +77,6 @@ fn splitting_decorrelates_the_parameter_stream_from_the_corpus_stream() {
 	let (mut params_b, sequence_b) = split(8);
 	assert_ne!(sequence_a, sequence_b, "different master seeds must give different corpora");
 
-	const OPTIONS: [u64; 4] = [10, 20, 30, 40];
 	let drawn_a: Vec<u64> = (0..16).map(|_| pick(&mut params_a, &OPTIONS)).collect();
 	let drawn_b: Vec<u64> = (0..16).map(|_| pick(&mut params_b, &OPTIONS)).collect();
 	assert_ne!(drawn_a, drawn_b, "different master seeds must give different parameter draws");

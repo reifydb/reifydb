@@ -49,6 +49,8 @@ const SUBJECT: OperatorId = OperatorId(1);
 // Past the epoch, so a row that lost its stamp is visibly different from one that kept it.
 const BASE_MS: i64 = 1_000_000;
 
+const SECS: i64 = 60;
+
 fn routines() -> Routines {
 	let b = Routines::builder();
 	let b = default_in_process_functions(b);
@@ -268,7 +270,6 @@ fn an_extend_update_retracts_the_row_it_previously_published() {
 #[test]
 fn a_window_update_retracts_the_total_it_previously_published() {
 	// Both rows sit in one 60s window, so the update moves the total instead of opening a second.
-	const SECS: i64 = 60;
 	let mut harness = Harness::new(|runtime| {
 		WindowOperator::new(WindowConfig {
 			parent_schema: source(),

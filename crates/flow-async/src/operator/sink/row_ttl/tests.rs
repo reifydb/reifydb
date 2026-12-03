@@ -25,6 +25,9 @@ const HOUR: i64 = 3_600 * 1_000_000_000;
 const HALF: i64 = HOUR / 2;
 const VIEW: StorageId = StorageId::View(ViewId(1));
 
+const P1: Partition = Partition(1);
+const P2: Partition = Partition(2);
+
 fn row_ttl(eviction: EvictionVisibility) -> RowTtl {
 	RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), eviction, false)
 }
@@ -303,8 +306,6 @@ fn rewriting_the_armed_row_with_the_same_time_keeps_the_timer() {
 	assert_eq!(armed(&ttl, &mut txn), Some(T0 + HOUR), "an unchanged due must keep the timer");
 	assert_armed_is_earliest(&ttl, &mut txn);
 }
-const P1: Partition = Partition(1);
-const P2: Partition = Partition(2);
 
 fn partitioned_row_ttl() -> RowTtl {
 	RowTtl::new(OperatorId(1), Duration::from_hours(1).unwrap(), EvictionVisibility::Visible, true)

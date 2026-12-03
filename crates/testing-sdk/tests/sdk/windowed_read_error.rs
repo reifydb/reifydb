@@ -44,6 +44,9 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, value_type::ValueType},
 };
 
+const CHILD_ENV: &str = "REIFYDB_WINDOWED_READ_ERROR_CHILD";
+const CHILD_TEST: &str = "windowed_read_error::a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row";
+
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, Default, HeapSize)]
 struct SumAccumulator {
@@ -167,9 +170,6 @@ fn float_size_row() -> CoreRow {
 		.with_time(DateTime::from_millis(0))
 		.build()
 }
-
-const CHILD_ENV: &str = "REIFYDB_WINDOWED_READ_ERROR_CHILD";
-const CHILD_TEST: &str = "windowed_read_error::a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row";
 
 #[test]
 fn a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row() {

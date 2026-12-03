@@ -28,11 +28,13 @@ use reifydb_value::{util::hash::Hash128, value::identity::IdentityId};
 
 use crate::common::persist;
 
+const NODE: OperatorId = OperatorId(1);
+const TAG: u8 = b'L';
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
 
-const NODE: OperatorId = OperatorId(1);
 fn group() -> GroupId {
 	GroupId::hashed(Hash128(7))
 }
@@ -44,8 +46,6 @@ fn neighbour() -> GroupId {
 fn key(s: &str) -> EncodedKey {
 	EncodedKey::new(s.as_bytes())
 }
-
-const TAG: u8 = b'L';
 
 fn join_key(left: u64, right: u64) -> JoinRowMappingKey {
 	JoinRowMappingKey {

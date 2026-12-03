@@ -26,6 +26,9 @@ use reifydb_value::value::{
 	system_columns::{column_view, row_numbers},
 };
 
+const ROWS_BATCHED: usize = 500;
+const ROWS_RING: usize = 2000;
+
 fn extract_sub_id(outcome: SubscribeOutcome) -> SubscriptionId {
 	match outcome {
 		SubscribeOutcome::Local {
@@ -88,7 +91,6 @@ fn hydrate_returns_existing_rows_at_pinned_version() {
 #[test]
 fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 	// Batch count must track scan frames, never row count: a Change per row re-pays the fixed process cost per row.
-	const ROWS: usize = 500;
 
 	let db = TestDb::memory();
 
@@ -96,7 +98,7 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 	db.admin("CREATE TABLE app::wide { id: int4 }");
 
 	let mut insert_stmt = String::from("INSERT app::wide [");
-	for i in 0..ROWS {
+	for i in 0..ROWS_BATCHED {
 		if i > 0 {
 			insert_stmt.push(',');
 		}
@@ -107,15 +109,16 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::wide");
 
-	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease, ROWS as u64).expect("hydrate succeeds");
+	let outcome =
+		sub_service.hydrate(sub_id, IdentityId::root(), lease, ROWS_BATCHED as u64).expect("hydrate succeeds");
 
 	let total_rows: usize = outcome.batches.iter().map(|(_, c)| c.num_rows()).sum();
-	assert_eq!(total_rows, ROWS, "batching must not drop or duplicate snapshot rows");
+	assert_eq!(total_rows, ROWS_BATCHED, "batching must not drop or duplicate snapshot rows");
 
 	assert!(
 		outcome.batches.len() <= 8,
 		"snapshot of {} rows staged {} batches; batch count must follow scan frames, not row count",
-		ROWS,
+		ROWS_BATCHED,
 		outcome.batches.len()
 	);
 }
@@ -124,20 +127,19 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 fn hydrate_delivers_every_row_of_a_snapshot_larger_than_the_delivery_ring() {
 	// Take stages one batch per admitted row, so 2000 rows overrun the 1024-batch ring and evict the oldest before
 	// drain.
-	const ROWS: usize = 2000;
 
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::deep { id: int4, qty: int4 }");
-	seed_id_qty(&db, "app::deep", ROWS);
+	seed_id_qty(&db, "app::deep", ROWS_RING);
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::deep | take 2000");
 
 	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease, 5000).expect("hydrate succeeds");
 
 	let total_rows: usize = outcome.batches.iter().map(|(_, c)| c.num_rows()).sum();
-	assert_eq!(total_rows, ROWS, "snapshot must carry every row the query returned, not the ring's last 1024");
+	assert_eq!(total_rows, ROWS_RING, "snapshot must carry every row the query returned, not the ring's last 1024");
 }
 
 fn seed_backdated(db: &TestDb, table: &str, rows: &[(i32, u64)]) {

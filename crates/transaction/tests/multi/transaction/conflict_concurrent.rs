@@ -25,6 +25,17 @@ use reifydb_transaction::multi::{RangeScope, transaction::write::MultiWriteTrans
 use super::test_multi;
 use crate::{as_key, as_values, from_bytes, multi::transaction::FromRow};
 
+const ACCOUNTS: u64 = 40;
+const OPENING: u64 = 100;
+const TOTAL: u64 = ACCOUNTS * OPENING;
+const WRITERS: usize = 32;
+
+const LOOPS: usize = 10;
+
+const THREADS: usize = 16;
+
+const THREADS_VISIBILITY: u64 = 100;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -38,9 +49,6 @@ fn read_u64(txn: &mut MultiWriteTransaction, key: &TaggedKey) -> Option<u64> {
 
 #[test]
 fn test_conflict_point_get_admits_exactly_one_writer() {
-	const LOOPS: usize = 10;
-	const THREADS: usize = 16;
-
 	let key = as_key!("foo".to_string());
 
 	for loop_index in 0..LOOPS {
@@ -87,9 +95,6 @@ fn test_conflict_point_get_admits_exactly_one_writer() {
 
 #[test]
 fn test_conflict_range_scan_admits_exactly_one_writer() {
-	const LOOPS: usize = 10;
-	const THREADS: usize = 16;
-
 	let key = as_key!("foo".to_string());
 
 	for loop_index in 0..LOOPS {
@@ -139,10 +144,8 @@ fn test_conflict_range_scan_admits_exactly_one_writer() {
 
 #[test]
 fn test_read_after_write_is_visible_to_a_later_transaction() {
-	const THREADS: u64 = 100;
-
 	let engine = Arc::new(test_multi());
-	let handles: Vec<_> = (0..THREADS)
+	let handles: Vec<_> = (0..THREADS_VISIBILITY)
 		.map(|i| {
 			let engine = Arc::clone(&engine);
 			std::thread::spawn(move || {
@@ -171,11 +174,6 @@ fn test_read_after_write_is_visible_to_a_later_transaction() {
 
 #[test]
 fn test_concurrent_writers_never_expose_a_partial_commit() {
-	const ACCOUNTS: u64 = 40;
-	const OPENING: u64 = 100;
-	const TOTAL: u64 = ACCOUNTS * OPENING;
-	const WRITERS: usize = 32;
-
 	let engine = Arc::new(test_multi());
 
 	let mut seed = engine.begin_command(engine.generate_transaction_id()).unwrap();

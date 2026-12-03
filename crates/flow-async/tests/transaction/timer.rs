@@ -27,12 +27,13 @@ use reifydb_value::{factory::time::at_millis, value::identity::IdentityId};
 
 use crate::common::persist;
 
+const NODE: OperatorId = OperatorId(1);
+const NO_LIMIT: usize = usize::MAX;
+const ARMED: u64 = MAX_TIMERS_PER_SCAN as u64 + 8;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const NODE: OperatorId = OperatorId(1);
-const NO_LIMIT: usize = usize::MAX;
 
 fn deferred(engine: &TestEngine) -> DeferredTransaction {
 	deferred_with_clock(engine, MockClock::from_millis(0))
@@ -522,7 +523,6 @@ fn an_uncapped_take_still_bounds_what_it_pulls_and_leaves_the_rest_armed() {
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 
-	const ARMED: u64 = MAX_TIMERS_PER_SCAN as u64 + 8;
 	for step in 0..ARMED {
 		TimerWheel::arm(NODE, &mut txn, &timer(1_000 + step, TimerKind::Seal, "b")).unwrap();
 	}

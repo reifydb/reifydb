@@ -13,6 +13,8 @@ use crate::{
 	summary::{CategorySummary, ProfilerSummary},
 };
 
+const _: [u8; MAX_EXTRAS] = [0; 4];
+
 #[derive(Default)]
 struct CountingSink {
 	closed: AtomicUsize,
@@ -63,5 +65,3 @@ fn counting_sink_observes_calls() {
 	assert_eq!(sink.closed.load(Ordering::Relaxed), 2);
 	assert_eq!(sink.batched.load(Ordering::Relaxed), 1);
 }
-
-const _: [u8; MAX_EXTRAS] = [0; 4];

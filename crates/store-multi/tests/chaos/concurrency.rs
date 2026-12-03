@@ -39,13 +39,12 @@ use reifydb_value::{util::cowvec::CowVec, value::duration::Duration};
 
 use crate::fixtures::NoWalCheckpoint;
 
+const STORAGE: StorageId = StorageId::Table(TableId(1));
+const OP_NODE: OperatorId = OperatorId(9);
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const STORAGE: StorageId = StorageId::Table(TableId(1));
-
-const OP_NODE: OperatorId = OperatorId(9);
 
 fn conc_op_key(row: u64) -> TaggedKey {
 	TaggedKey::from(OperatorStateKey::new(

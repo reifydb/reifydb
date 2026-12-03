@@ -22,6 +22,11 @@ use crate::{
 	},
 };
 
+/// Each size has several divisors inside the slide range drawn below, so the draw lands on both
+/// divisors and values that leave a remainder - window coverage is not uniform when
+/// `size % slide != 0`, and only the second kind exercises that.
+const SIZE_SECS: [u64; 4] = [12, 30, 60, 120];
+
 #[derive(Debug, Clone)]
 pub struct Params {
 	pub size_secs: u64,
@@ -128,11 +133,6 @@ fn drive_with(seed: u64, params: Params, fold: Fold, immutable_ms: Option<u64>, 
 	.assert_clean()
 	.corpus
 }
-
-/// Each size has several divisors inside the slide range drawn below, so the draw lands on both
-/// divisors and values that leave a remainder - window coverage is not uniform when
-/// `size % slide != 0`, and only the second kind exercises that.
-const SIZE_SECS: [u64; 4] = [12, 30, 60, 120];
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);

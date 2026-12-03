@@ -10,8 +10,6 @@ use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::value::{Value, duration::Duration as ValueDuration, identity::IdentityId};
 
-set_global_allocator!();
-
 const DEFAULT_CAPS: [u64; 3] = [1_000, 100_000, 1_000_000];
 const DEFAULT_COMMITS: u64 = 200;
 const DEFAULT_TTL_DRAIN_SECONDS: u64 = 1_800;
@@ -22,6 +20,8 @@ const TTL_LONG_SECONDS: u64 = 300;
 const EVICT_INTERVAL_MILLIS: i64 = 200;
 const EVICT_BATCH_SIZE: u64 = 1_024;
 const EVICT_MAX_BATCHES_PER_TICK: u64 = 8;
+
+set_global_allocator!();
 
 #[derive(Clone, Copy, PartialEq)]
 enum Workload {

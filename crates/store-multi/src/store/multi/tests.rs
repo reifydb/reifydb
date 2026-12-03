@@ -35,6 +35,21 @@ use reifydb_value::{
 
 use super::{MultiVersionRangeCursor, RowRangeCursor, TIER_SCAN_CHUNK_SIZE};
 
+const STORAGE: StorageId = StorageId::Table(TableId(1));
+const HEAVY: u64 = 192;
+const LIGHT: u64 = 20;
+const ROWS: u64 = 200;
+const PERSISTED: u64 = 200;
+const BUFFERED: u64 = 200;
+const WHOLE_SCAN: u64 = 1_000;
+const FLUSHED: u64 = 21;
+const RESUMED: u64 = 30;
+const FILL: u64 = 1_000_000;
+const FILLERS: RangeInclusive<u64> = 1_000_000..=1_000_639;
+
+const TARGETS_CLAIM: RangeInclusive<u64> = 100..=107;
+const TARGETS_IDLE: RangeInclusive<u64> = 2_000_000..=2_000_031;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -58,8 +73,6 @@ use crate::{
 		range::{MultiRangeConfig, PartitionId},
 	},
 };
-
-const STORAGE: StorageId = StorageId::Table(TableId(1));
 
 #[test]
 fn typed_row_scan_terminates_without_a_persistent_tier() {
@@ -206,8 +219,6 @@ fn flush(store: &StandardMultiStore, cutoff: CommitVersion) {
 
 #[test]
 fn a_full_scan_claims_every_bucket_it_walks_to_the_edge() {
-	const HEAVY: u64 = 192;
-	const LIGHT: u64 = 20;
 	let (store, _g) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	store.set_wal_checkpoint(Arc::new(NoWalCheckpoint));
 
@@ -397,8 +408,6 @@ fn rows_of(keys: Vec<TaggedKey>) -> Vec<u64> {
 	rows
 }
 
-const ROWS: u64 = 200;
-
 fn store_without_read_tier() -> (StandardMultiStore, impl Drop) {
 	let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite_tiers(
 		MultiPointConfig {
@@ -432,10 +441,6 @@ fn persistent_table_stop(store: &StandardMultiStore) -> Option<RangeStop> {
 		.unwrap();
 	probe.stop().copied()
 }
-
-const PERSISTED: u64 = 200;
-
-const BUFFERED: u64 = 200;
 
 fn seed_both_tiers(store: &StandardMultiStore, persist_the_low_rows: bool) {
 	let (persist, buffer) = if persist_the_low_rows {
@@ -690,8 +695,6 @@ fn a_reverse_scan_that_asked_persistent_before_its_table_existed_reads_it_again_
 	);
 }
 
-const WHOLE_SCAN: u64 = 1_000;
-
 fn seed_split(store: &StandardMultiStore, persisted: RangeInclusive<u64>, buffered: RangeInclusive<u64>) {
 	for n in persisted {
 		commit_row(store, n, 1);
@@ -825,8 +828,6 @@ fn a_row_scan_whose_persistent_read_finished_short_of_the_buffer_rereads_it_afte
 
 #[test]
 fn a_materialize_whose_read_predates_a_flush_and_eviction_never_claims_the_flushed_row_away() {
-	const FLUSHED: u64 = 21;
-	const RESUMED: u64 = 30;
 	let (store, _g) = StandardMultiStore::testing_memory_with_persistent_sqlite();
 	store.set_wal_checkpoint(Arc::new(NoWalCheckpoint));
 	for n in (1..=40).filter(|n| *n != FLUSHED) {
@@ -899,8 +900,6 @@ fn a_materialize_whose_read_predates_a_flush_and_eviction_never_claims_the_flush
 
 #[test]
 fn flushed_writes_that_fill_ram_to_its_limit_never_lock_out_a_claim() {
-	const TARGETS: RangeInclusive<u64> = 100..=107;
-	const FILL: u64 = 1_000_000;
 	let (store, _g) = StandardMultiStore::testing_memory_with_persistent_sqlite_tiers(
 		MultiPointConfig::testing(),
 		MultiRangeConfig {
@@ -916,7 +915,7 @@ fn flushed_writes_that_fill_ram_to_its_limit_never_lock_out_a_claim() {
 		(shards[0].used.as_bytes(), shards[0].limit.as_bytes(), shards[0].counters.materializes)
 	};
 
-	for n in TARGETS {
+	for n in TARGETS_CLAIM {
 		commit_row(&store, n, 1);
 	}
 	store.flush_all_blocking();
@@ -937,8 +936,8 @@ fn flushed_writes_that_fill_ram_to_its_limit_never_lock_out_a_claim() {
 	let (_, _, before) = budget(&store);
 
 	let targets = EncodedKeyRange::new(
-		Bound::Included(RowKey::encoded(STORAGE, *TARGETS.end())),
-		Bound::Included(RowKey::encoded(STORAGE, *TARGETS.start())),
+		Bound::Included(RowKey::encoded(STORAGE, *TARGETS_CLAIM.end())),
+		Bound::Included(RowKey::encoded(STORAGE, *TARGETS_CLAIM.start())),
 	);
 	let mut cursor = MultiVersionRangeCursor::new();
 	let mut seen = Vec::new();
@@ -959,7 +958,7 @@ fn flushed_writes_that_fill_ram_to_its_limit_never_lock_out_a_claim() {
 			break;
 		}
 	}
-	assert_eq!(rows_of(seen), TARGETS.collect::<Vec<_>>(), "the scan must read every target row");
+	assert_eq!(rows_of(seen), TARGETS_CLAIM.collect::<Vec<_>>(), "the scan must read every target row");
 
 	let (_, _, after) = budget(&store);
 	assert!(
@@ -997,8 +996,6 @@ fn rows_between(store: &StandardMultiStore, rows: RangeInclusive<u64>) -> Vec<u6
 
 #[test]
 fn an_idle_flush_tick_frees_ram_that_claims_filled_to_its_limit() {
-	const FILLERS: RangeInclusive<u64> = 1_000_000..=1_000_639;
-	const TARGETS: RangeInclusive<u64> = 2_000_000..=2_000_031;
 	let (store, _g) = StandardMultiStore::testing_memory_with_persistent_sqlite_tiers(
 		MultiPointConfig::testing(),
 		MultiRangeConfig {
@@ -1014,7 +1011,7 @@ fn an_idle_flush_tick_frees_ram_that_claims_filled_to_its_limit() {
 		shards[0]
 	};
 
-	for n in FILLERS.chain(TARGETS) {
+	for n in FILLERS.chain(TARGETS_IDLE) {
 		commit_row(&store, n, 1);
 	}
 	store.flush_all_blocking();
@@ -1031,7 +1028,11 @@ fn an_idle_flush_tick_frees_ram_that_claims_filled_to_its_limit() {
 		.expect("the store must have a flush engine")
 		.sweep_slice(ByteSize::from_bytes(u64::MAX));
 
-	assert_eq!(rows_between(&store, TARGETS), TARGETS.collect::<Vec<_>>(), "the scan must read every target row");
+	assert_eq!(
+		rows_between(&store, TARGETS_IDLE),
+		TARGETS_IDLE.collect::<Vec<_>>(),
+		"the scan must read every target row"
+	);
 	assert!(
 		shard(&store).counters.materializes > full.counters.materializes,
 		"an idle tick left ram full of claims, so no new range is ever cached"

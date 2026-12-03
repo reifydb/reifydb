@@ -21,10 +21,10 @@ use crate::{
 	},
 };
 
-type Engine = TumblingCarryEngine<String, ByDateTime, EntryMapAccumulator<u64, f64>, f64, f64>;
-
 const WINDOW: u64 = 60;
 const SEAL_SPAN: u64 = 1_000;
+
+type Engine = TumblingCarryEngine<String, ByDateTime, EntryMapAccumulator<u64, f64>, f64, f64>;
 
 fn window_at(start: u64) -> ByDateTime {
 	event_coord_at_millis(i64::try_from(start).expect("test window offset fits in i64 milliseconds"))

@@ -7,6 +7,9 @@ use reifydb_value::value::duration::Duration;
 use super::WindowRunner;
 use crate::window::{coord::ByDateTime, engine::config::WindowEngineConfig};
 
+const WINDOW: u64 = 60;
+const SEAL_SPAN: u64 = 1_000;
+
 #[test]
 fn the_runner_reports_sealed_and_refused_drops_under_their_own_reasons() {
 	let runner = WindowRunner::<ByDateTime>::new(
@@ -70,10 +73,6 @@ use crate::{
 };
 
 type Engine = TumblingEngine<u32, ByDateTime, SumAccumulator>;
-
-const WINDOW: u64 = 60;
-
-const SEAL_SPAN: u64 = 1_000;
 
 struct SumHooks;
 

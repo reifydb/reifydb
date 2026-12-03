@@ -29,12 +29,12 @@ use crate::{
 	workload::distinct_rows,
 };
 
+const STORAGES: [StorageId; 3] =
+	[StorageId::Table(TableId(1)), StorageId::Table(TableId(2)), StorageId::Table(TableId(3))];
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const STORAGES: [StorageId; 3] =
-	[StorageId::Table(TableId(1)), StorageId::Table(TableId(2)), StorageId::Table(TableId(3))];
 
 fn storage(idx: usize) -> StorageId {
 	STORAGES[idx]

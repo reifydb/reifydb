@@ -16,6 +16,13 @@ use crate::state_keys::{keyspace_keys, setup_with_metrics};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
+const ORDERING_CORPUS: [(i32, i32, i32, &str); 4] = [
+	(1, 1, 3, "2026-01-01T00:00:00.100Z"),
+	(2, 1, 4, "2026-01-01T00:00:00.900Z"),
+	(3, 1, 5, "2026-01-01T00:00:01.100Z"),
+	(4, 2, 6, "2026-01-01T00:00:01.900Z"),
+];
+
 fn setup() -> TestDb {
 	TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"))
 }
@@ -118,13 +125,6 @@ fn ordering_pair(drop_span: &str) -> (TestDb, TestDb) {
 	}
 	pair
 }
-
-const ORDERING_CORPUS: [(i32, i32, i32, &str); 4] = [
-	(1, 1, 3, "2026-01-01T00:00:00.100Z"),
-	(2, 1, 4, "2026-01-01T00:00:00.900Z"),
-	(3, 1, 5, "2026-01-01T00:00:01.100Z"),
-	(4, 2, 6, "2026-01-01T00:00:01.900Z"),
-];
 
 fn insert_row(db: &TestDb, (id, g, v, ts): (i32, i32, i32, &str)) {
 	db.command(&format!(r#"INSERT app::t [{{ id: {id}, g: {g}, v: {v}, ts: "{ts}" }}]"#));

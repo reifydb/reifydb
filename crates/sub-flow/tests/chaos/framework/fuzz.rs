@@ -12,6 +12,9 @@ use reifydb_testing_chaos::fuzz::pick;
 /// lands in that band across sizes spanning two orders of magnitude.
 const DROP_RATIOS: [(u64, u64); 5] = [(0, 1), (1, 2), (1, 1), (2, 1), (3, 1)];
 
+const MIN_INSERT_PCT: u32 = 15;
+const MAX_ROWS: u32 = 240;
+
 pub fn drop_secs(rng: &mut StdRng, size_secs: u64) -> u64 {
 	let (numerator, denominator) = pick(rng, &DROP_RATIOS);
 	size_secs * numerator / denominator
@@ -37,9 +40,6 @@ pub struct Mix {
 /// shares are drawn against a shrinking remainder: drawn independently they can sum past 100, and a
 /// sweep that seals and retracts more often than it inserts runs against a mostly empty operator.
 pub fn mix(rng: &mut StdRng) -> Mix {
-	const MIN_INSERT_PCT: u32 = 15;
-	const MAX_ROWS: u32 = 240;
-
 	let max_batch = rng.random_range(1..=6u32);
 	let steps = rng.random_range(20..=80u32).min((MAX_ROWS / max_batch).max(20));
 	let budget = 100 - MIN_INSERT_PCT;

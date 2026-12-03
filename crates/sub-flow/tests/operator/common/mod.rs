@@ -26,22 +26,11 @@ use reifydb_value::{
 
 pub const WINDOW_SIZE: i64 = 100;
 
-struct WindowRow {
-	window_start: i64,
-	count: i64,
-}
-
-row!(WindowRow {
-	window_start: i64,
-	count: i64
-});
-
 const WINDOW_INPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "timestamp",
 	type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
 	description: "Event timestamp",
 }];
-
 const WINDOW_OUTPUT_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "window_start",
@@ -54,6 +43,28 @@ const WINDOW_OUTPUT_COLUMNS: &[OperatorColumn] = &[
 		description: "Event count in window",
 	},
 ];
+const PROBE_OUTPUT_COLUMNS: &[OperatorColumn] = &[
+	OperatorColumn {
+		name: "row_number",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		description: "Allocated row number for the fixed key",
+	},
+	OperatorColumn {
+		name: "is_new",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		description: "1 if the key was freshly allocated on this apply",
+	},
+];
+
+struct WindowRow {
+	window_start: i64,
+	count: i64,
+}
+
+row!(WindowRow {
+	window_start: i64,
+	count: i64
+});
 
 /// Buckets `timestamp` into fixed windows and keeps a per-window count, always emitting an Insert.
 /// Exercises keyed window state accumulating across applies.
@@ -131,19 +142,6 @@ row!(ProbeRow {
 	row_number: i64,
 	is_new: i64
 });
-
-const PROBE_OUTPUT_COLUMNS: &[OperatorColumn] = &[
-	OperatorColumn {
-		name: "row_number",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
-		description: "Allocated row number for the fixed key",
-	},
-	OperatorColumn {
-		name: "is_new",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
-		description: "1 if the key was freshly allocated on this apply",
-	},
-];
 
 /// Allocates a row number for one fixed key per apply and emits `(row_number, is_new)`. Exercises
 /// the operator row-number registry persisting across applies.

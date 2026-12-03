@@ -16,6 +16,15 @@ use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_transaction::multi::done_until::done_until::DoneUntil;
 use reifydb_value::value::duration::Duration as ValueDuration;
 
+const ALL_PHASES: [(&str, Phase); 6] = [
+	("pipeline", Phase::Pipeline),
+	("pipeline_with_advancer", Phase::PipelineWithAdvancer),
+	("burst", Phase::Burst),
+	("burst_with_advancer", Phase::BurstWithAdvancer),
+	("wait_fast_path", Phase::WaitFastPath),
+	("mixed_poll", Phase::MixedPoll),
+];
+
 static PIPELINE_OPS: LazyLock<u64> = LazyLock::new(|| env_u64("PIPELINE_OPS", 1_000_000));
 static BURST_OPS_PER_THREAD: LazyLock<u64> = LazyLock::new(|| env_u64("BURST_OPS", 5_000));
 static WAIT_FAST_PATH_OPS: LazyLock<u64> = LazyLock::new(|| env_u64("WAIT_OPS", 1_000_000));
@@ -214,15 +223,6 @@ enum Phase {
 	WaitFastPath,
 	MixedPoll,
 }
-
-const ALL_PHASES: [(&str, Phase); 6] = [
-	("pipeline", Phase::Pipeline),
-	("pipeline_with_advancer", Phase::PipelineWithAdvancer),
-	("burst", Phase::Burst),
-	("burst_with_advancer", Phase::BurstWithAdvancer),
-	("wait_fast_path", Phase::WaitFastPath),
-	("mixed_poll", Phase::MixedPoll),
-];
 
 fn phase_label(phase: Phase) -> &'static str {
 	ALL_PHASES.iter().find(|(_, candidate)| *candidate == phase).map(|(name, _)| *name).expect("phase is named")

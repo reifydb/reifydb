@@ -25,6 +25,10 @@ use reifydb_transaction::multi::RangeScope;
 use super::test_multi;
 use crate::{as_bound, as_key, as_values, from_bytes, multi::transaction::FromRow};
 
+const NUM_VERSIONS: u64 = 50;
+const NUM_KEYS: u64 = 5;
+const VERSIONS_PER_KEY: u64 = 20;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -345,8 +349,6 @@ fn test_range_stream_returns_newest_version() {
 	// oldest-first would fill the batch with superseded versions and return a stale value.
 	let engine = test_multi();
 
-	const NUM_VERSIONS: u64 = 50;
-
 	for i in 1..=NUM_VERSIONS {
 		let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
 		txn.set(vec![(as_key!(1), as_values!(i))]).unwrap();
@@ -368,9 +370,6 @@ fn test_range_stream_returns_newest_version() {
 #[test]
 fn test_range_stream_multiple_keys_many_versions() {
 	let engine = test_multi();
-
-	const NUM_KEYS: u64 = 5;
-	const VERSIONS_PER_KEY: u64 = 20;
 
 	// Create many versions for each key
 	for version in 1..=VERSIONS_PER_KEY {

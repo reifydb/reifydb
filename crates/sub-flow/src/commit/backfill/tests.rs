@@ -33,6 +33,10 @@ use crate::{
 	progress::tracker::FlowPositionTracker,
 };
 
+const LEFT_SOURCE: OperatorId = OperatorId(1);
+const RIGHT_SOURCE: OperatorId = OperatorId(2);
+const LOOKUP: OperatorId = OperatorId(3);
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -181,9 +185,6 @@ fn a_backfill_over_existing_rows_commits_them_and_advances_the_materialized_thro
 
 #[test]
 fn a_lookup_right_input_is_not_fed_at_backfill_and_a_left_input_is() {
-	const LEFT_SOURCE: OperatorId = OperatorId(1);
-	const RIGHT_SOURCE: OperatorId = OperatorId(2);
-	const LOOKUP: OperatorId = OperatorId(3);
 	let source = || OperatorDef::SourceTable {
 		table: TableId(1),
 		time_domain: TimeDomain::None,

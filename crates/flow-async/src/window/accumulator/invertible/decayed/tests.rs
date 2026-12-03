@@ -5,6 +5,8 @@ use super::*;
 
 const HALFLIFE: i64 = 300;
 
+const POINTS: [(i64, f64); 6] = [(0, 100.0), (60, 50.0), (60, 25.0), (420, 300.0), (900, 0.0), (1500, 80.0)];
+
 fn at(secs: i64) -> DateTime {
 	DateTime::from_epoch_secs(1_700_000_000 + secs).unwrap()
 }
@@ -28,8 +30,6 @@ fn naive(points: &[(i64, f64)], at: i64) -> f64 {
 fn close(a: f64, b: f64) -> bool {
 	(a - b).abs() <= 1e-9 * b.abs().max(1.0)
 }
-
-const POINTS: [(i64, f64); 6] = [(0, 100.0), (60, 50.0), (60, 25.0), (420, 300.0), (900, 0.0), (1500, 80.0)];
 
 #[test]
 fn one_halflife_halves_a_value() {

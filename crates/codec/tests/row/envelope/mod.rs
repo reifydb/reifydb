@@ -18,6 +18,10 @@ const ALL_FLAGS: u8 = HAS_CREATED_AT | HAS_UPDATED_AT | HAS_TIME | HAS_FINGERPRI
 
 const FINGERPRINT: RowShapeFingerprint = RowShapeFingerprint::new(0x0123_4567_89ab_cdef);
 
+const STAMPED_FLAGS: u8 = ALL_FLAGS | HAS_COMMIT_VERSION | HAS_PARTITION;
+const COMMIT_VERSION: u64 = 0x1122_3344_5566_7788;
+const PARTITION: Partition = Partition(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10);
+
 fn created_at() -> DateTime {
 	at_nanos(11)
 }
@@ -205,12 +209,6 @@ fn a_body_that_opens_with_flag_bytes_is_never_read_as_a_header() {
 	assert_eq!(envelope.body(), payload.as_slice());
 	assert_eq!(envelope.created_at(), Some(created_at()));
 }
-
-const STAMPED_FLAGS: u8 = ALL_FLAGS | HAS_COMMIT_VERSION | HAS_PARTITION;
-
-const COMMIT_VERSION: u64 = 0x1122_3344_5566_7788;
-
-const PARTITION: Partition = Partition(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10);
 
 fn stamped_builder_for(flags: u8) -> EnvelopeBuilder {
 	// the commit version and partition carry values no other field holds, so a shifted read is caught

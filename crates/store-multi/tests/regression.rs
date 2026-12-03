@@ -18,6 +18,13 @@ use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, store::Co
 use reifydb_store_multi::{store::StandardMultiStore, tier::TierStorage};
 use reifydb_value::{cow_vec, util::cowvec::CowVec};
 
+const STORAGE: StorageId = StorageId::Table(TableId(1));
+const SCAN_CHUNK: u64 = 32;
+const STALE_SCOPE: MultiVersionScope = MultiVersionScope::Between {
+	after: CommitVersion(50),
+	read: CommitVersion(60),
+};
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -102,15 +109,6 @@ fn paginated_range_includes_trailing_tombstone_after_filter_skip() {
 		assert!(z_visible, "tombstone z at v=2 must appear in v=3 paginated range; got {:?}", result);
 	}
 }
-
-const STORAGE: StorageId = StorageId::Table(TableId(1));
-
-const SCAN_CHUNK: u64 = 32;
-
-const STALE_SCOPE: MultiVersionScope = MultiVersionScope::Between {
-	after: CommitVersion(50),
-	read: CommitVersion(60),
-};
 
 /// Two full persistent chunks of v1 rows plus one v55 row in the commit buffer.
 fn store_with_two_stale_chunks(stale_from: u64, fresh_row: u64) -> (StandardMultiStore, impl Drop) {

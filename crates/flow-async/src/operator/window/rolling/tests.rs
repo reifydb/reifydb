@@ -35,6 +35,8 @@ use crate::{
 	},
 };
 
+const PPM: u32 = 10_000;
+
 type Contribution = (WindowSlotKey, SlotRow);
 
 fn order(millis: i64) -> u64 {
@@ -232,8 +234,6 @@ impl StateStore for MockStore {
 		DateTime::EPOCH
 	}
 }
-
-const PPM: u32 = 10_000;
 
 type TimeKey = (u64, u64);
 

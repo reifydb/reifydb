@@ -160,6 +160,10 @@ fn feed<O: HostOperator>(h: &mut Harness<O>, events: &[Event], slices: &[usize])
 mod distinct {
 	use super::*;
 
+	const ALL: &[usize] = &[19];
+	const ONE_BY_ONE: &[usize] = &[1; 19];
+	const UNEVEN: &[usize] = &[3, 1, 5, 2, 4, 1, 3];
+
 	fn events() -> Vec<Event> {
 		// Nine distinct values interleaved so that first-appearance order is very unlikely to
 		// coincide with hash order, plus removes that first shrink and then empty one entry,
@@ -207,10 +211,6 @@ mod distinct {
 			pre_settle: None,
 		}
 	}
-
-	const ALL: &[usize] = &[19];
-	const ONE_BY_ONE: &[usize] = &[1; 19];
-	const UNEVEN: &[usize] = &[3, 1, 5, 2, 4, 1, 3];
 
 	#[test]
 	fn distinct_state_is_identical_across_wall_clocks() {
@@ -274,6 +274,10 @@ mod distinct {
 mod time_window {
 	use super::*;
 
+	const ALL: &[usize] = &[10];
+	const ONE_BY_ONE: &[usize] = &[1; 10];
+	const UNEVEN: &[usize] = &[3, 1, 4, 2];
+
 	fn events() -> Vec<Event> {
 		// Two groups spread over five 2s buckets, with one late-but-in-seal row (rn 8 lands at
 		// 2.5s after rows reached 6s) so the seal path participates in the comparison.
@@ -314,10 +318,6 @@ mod time_window {
 			pre_settle: Some(pre_settle),
 		}
 	}
-
-	const ALL: &[usize] = &[10];
-	const ONE_BY_ONE: &[usize] = &[1; 10];
-	const UNEVEN: &[usize] = &[3, 1, 4, 2];
 
 	#[test]
 	fn time_window_state_is_identical_across_wall_clocks() {
@@ -370,6 +370,10 @@ mod join {
 		[("lid", ValueType::Int8), ("k", ValueType::Int4), ("lv", ValueType::Int8)];
 	const RIGHT_COLUMNS: [(&str, ValueType); 3] =
 		[("rid", ValueType::Int8), ("k", ValueType::Int4), ("rv", ValueType::Int8)];
+
+	const ALL: &[usize] = &[12];
+	const ONE_BY_ONE: &[usize] = &[1; 12];
+	const UNEVEN: &[usize] = &[2, 1, 4, 3, 2];
 
 	#[derive(Clone, Copy)]
 	enum Side {
@@ -531,10 +535,6 @@ mod join {
 			pre_settle: None,
 		}
 	}
-
-	const ALL: &[usize] = &[12];
-	const ONE_BY_ONE: &[usize] = &[1; 12];
-	const UNEVEN: &[usize] = &[2, 1, 4, 3, 2];
 
 	#[test]
 	fn join_state_is_identical_across_wall_clocks() {

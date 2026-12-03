@@ -17,6 +17,9 @@ use std::{
 
 use reifydb_runtime::cache::sync::{CacheFootprint, SyncLru};
 
+const ENTRIES: usize = 50_000;
+const VALUE: &str = "2vjK1eZZ4DDo1XABkI9AhTPGkZ30xhH39CzHfMTgRMkE";
+
 struct CountingAllocator;
 
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -55,9 +58,6 @@ fn pubkey_footprint(_key: &[u8; 32], value: &Arc<str>) -> CacheFootprint {
 		payload: 32 + value.len(),
 	}
 }
-
-const ENTRIES: usize = 50_000;
-const VALUE: &str = "2vjK1eZZ4DDo1XABkI9AhTPGkZ30xhH39CzHfMTgRMkE";
 
 #[test]
 fn resident_tracks_the_real_allocator_within_five_percent() {

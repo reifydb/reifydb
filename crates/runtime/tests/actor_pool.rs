@@ -25,6 +25,13 @@ use reifydb_runtime::{
 	pool::PoolConfig,
 };
 
+const BACKLOG: usize = 200;
+
+const PRODUCERS_LOST_WAKE: usize = 8;
+const PER_PRODUCER_LOST_WAKE: usize = 25_000;
+const PRODUCERS_STEAL: usize = 4;
+const PER_PRODUCER_STEAL: usize = 10_000;
+
 fn runtime(coordination: usize, flow: usize, task: usize) -> Runtime {
 	Runtime::from_config(
 		RuntimeConfig::default(),
@@ -111,14 +118,11 @@ fn lost_wake_stress() {
 		},
 	);
 
-	const PRODUCERS: usize = 8;
-	const PER_PRODUCER: usize = 25_000;
-
 	let mut joins = Vec::new();
-	for p in 0..PRODUCERS {
+	for p in 0..PRODUCERS_LOST_WAKE {
 		let actor_ref = handle.actor_ref().clone();
 		joins.push(thread::spawn(move || {
-			for i in 0..PER_PRODUCER {
+			for i in 0..PER_PRODUCER_LOST_WAKE {
 				actor_ref.send(i as u64).unwrap();
 				if (i + p) % 97 == 0 {
 					thread::yield_now();
@@ -130,7 +134,7 @@ fn lost_wake_stress() {
 		j.join().unwrap();
 	}
 
-	let total = PRODUCERS * PER_PRODUCER;
+	let total = PRODUCERS_LOST_WAKE * PER_PRODUCER_LOST_WAKE;
 	assert!(
 		wait_until(Duration::from_secs(30), || processed.load(Ordering::SeqCst) == total),
 		"lost wake: processed {} of {} messages",
@@ -210,10 +214,7 @@ fn ordering_and_mutual_exclusion_under_steal() {
 	// between batches.
 	let rt = runtime(4, 1, 1);
 
-	const PRODUCERS: usize = 4;
-	const PER_PRODUCER: usize = 10_000;
-
-	let last: Arc<Vec<AtomicUsize>> = Arc::new((0..PRODUCERS).map(|_| AtomicUsize::new(0)).collect());
+	let last: Arc<Vec<AtomicUsize>> = Arc::new((0..PRODUCERS_STEAL).map(|_| AtomicUsize::new(0)).collect());
 	let violations = Arc::new(AtomicUsize::new(0));
 	let processed = Arc::new(AtomicUsize::new(0));
 
@@ -239,10 +240,10 @@ fn ordering_and_mutual_exclusion_under_steal() {
 	}
 
 	let mut joins = Vec::new();
-	for p in 0..PRODUCERS {
+	for p in 0..PRODUCERS_STEAL {
 		let actor_ref = handle.actor_ref().clone();
 		joins.push(thread::spawn(move || {
-			for seq in 1..=PER_PRODUCER {
+			for seq in 1..=PER_PRODUCER_STEAL {
 				actor_ref.send((p, seq)).unwrap();
 			}
 		}));
@@ -256,7 +257,7 @@ fn ordering_and_mutual_exclusion_under_steal() {
 		j.join().unwrap();
 	}
 
-	let total = PRODUCERS * PER_PRODUCER;
+	let total = PRODUCERS_STEAL * PER_PRODUCER_STEAL;
 	assert!(wait_until(Duration::from_secs(30), || processed.load(Ordering::SeqCst) == total));
 	assert_eq!(violations.load(Ordering::SeqCst), 0, "ordering or mutual-exclusion violation detected");
 }
@@ -291,7 +292,6 @@ fn yield_fairness() {
 		},
 	);
 
-	const BACKLOG: usize = 200;
 	for _ in 0..BACKLOG {
 		a.actor_ref().send(()).unwrap();
 	}

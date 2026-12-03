@@ -18,6 +18,9 @@ use reifydb_store_single::SingleStore;
 use reifydb_transaction::{single::SingleTransaction, wal::memory_wal};
 use reifydb_value::value::value_type::ValueType;
 
+const THREADS: u64 = 8;
+const ROUNDS: u64 = 100;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -37,9 +40,6 @@ fn concurrent_read_modify_write_on_a_fresh_key_is_serialized() {
 	let bus = EventBus::new(&spawner);
 	let wal = memory_wal(Clock::Real).unwrap();
 	let txn = SingleTransaction::new(SingleStore::testing_memory(), bus, wal, Clock::Real);
-
-	const THREADS: u64 = 8;
-	const ROUNDS: u64 = 100;
 
 	for round in 0..ROUNDS {
 		let key = QueueDeduplicationKey::new(

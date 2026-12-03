@@ -38,6 +38,8 @@ const BASE_MS: i64 = 1_000_000;
 const GROUP: i32 = 1;
 const WINDOW_SECS: i64 = 3_600;
 
+const GAP_MS: i64 = 200;
+
 fn routines() -> Routines {
 	let b = Routines::builder();
 	let b = default_in_process_functions(b);
@@ -143,7 +145,6 @@ fn a_session_a_row_has_left_is_not_resurrected_by_a_later_update() {
 	//
 	// After 3 row 1 belongs to no session at all, so 4 must publish nothing. A stale membership record from
 	// step 1 would treat the row as still filed in session 0 and amend that closed session back into existence.
-	const GAP_MS: i64 = 200;
 	let mut h = harness(WindowKind::Session {
 		gap: Duration::from_milliseconds(GAP_MS).expect("representable"),
 	});

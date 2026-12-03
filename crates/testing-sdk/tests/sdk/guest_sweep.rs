@@ -18,10 +18,6 @@ use reifydb_value::util::{cowvec::CowVec, hash::Hash128};
 
 const OPERATOR: OperatorId = OperatorId(1);
 
-fn group() -> GroupId {
-	GroupId::hashed(Hash128(11))
-}
-
 const SEEDED: [(KeyspaceId, u8); 5] = [
 	(KeyspaceId::GUEST_ACCUMULATOR, 1),
 	(KeyspaceId::GUEST_ACCUMULATOR, 2),
@@ -29,6 +25,10 @@ const SEEDED: [(KeyspaceId, u8); 5] = [
 	(KeyspaceId::EMIT, 1),
 	(KeyspaceId::GUEST_ROW_MAPPING, 1),
 ];
+
+fn group() -> GroupId {
+	GroupId::hashed(Hash128(11))
+}
 
 fn inner(keyspace: KeyspaceId, suffix: u8) -> EncodedKey {
 	OperatorStateKey::inner_encoded(group(), keyspace, [suffix]).into_encoded()

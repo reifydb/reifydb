@@ -31,6 +31,9 @@ use crate::{
 	},
 };
 
+const WINDOW: u64 = 60;
+const KNOWN_PAIRS: u64 = 3_000;
+
 #[derive(Default)]
 struct CountingStore {
 	data: HashMap<Vec<u8>, EncodedPodRow>,
@@ -249,8 +252,6 @@ impl StateStore for CountingStore {
 
 type Engine = TumblingCarryEngine<String, ByDateTime, EntryMapAccumulator<u64, f64>, f64, f64>;
 
-const WINDOW: u64 = 60;
-
 fn window_at(millis: u64) -> ByDateTime {
 	event_coord_at_millis(i64::try_from(millis).expect("test window offset fits in i64 milliseconds"))
 }
@@ -404,8 +405,6 @@ fn feed_carrying(
 	)
 	.expect("apply")
 }
-
-const KNOWN_PAIRS: u64 = 3_000;
 
 fn known_pairs_with_every_window_sealed() -> (Engine, CountingStore) {
 	let mut store = CountingStore::default();

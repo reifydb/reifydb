@@ -10,6 +10,8 @@ use reifydb_value::value::sumtype::SumTypeId;
 
 use super::*;
 
+const ROUNDS: usize = 1000;
+
 fn handler(id: u64, namespace: u64, variant: VariantRef) -> Handler {
 	Handler {
 		id: HandlerId(id),
@@ -22,8 +24,6 @@ fn handler(id: u64, namespace: u64, variant: VariantRef) -> Handler {
 
 #[test]
 fn concurrently_registered_handlers_on_one_variant_are_all_indexed() {
-	const ROUNDS: usize = 1000;
-
 	let variant = VariantRef {
 		sumtype_id: SumTypeId(1),
 		variant_tag: 0,

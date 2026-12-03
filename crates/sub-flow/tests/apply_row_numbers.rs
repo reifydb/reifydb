@@ -25,22 +25,11 @@ use reifydb_value::{
 
 const TIMEOUT: Duration = Duration::from_seconds_const(20);
 
-struct ProbeRow {
-	id: i32,
-	seen: i64,
-}
-
-row!(ProbeRow {
-	id: i32,
-	seen: i64
-});
-
 const PROBE_INPUT: &[OperatorColumn] = &[OperatorColumn {
 	name: "id",
 	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
 	description: "the source row's id",
 }];
-
 const PROBE_OUTPUT: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "id",
@@ -53,6 +42,16 @@ const PROBE_OUTPUT: &[OperatorColumn] = &[
 		description: "the #rownum the operator was handed, or -1 when it was handed none",
 	},
 ];
+
+struct ProbeRow {
+	id: i32,
+	seen: i64,
+}
+
+row!(ProbeRow {
+	id: i32,
+	seen: i64
+});
 
 struct RownumProbe;
 

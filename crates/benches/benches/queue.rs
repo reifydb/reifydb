@@ -28,8 +28,6 @@ use crate::transport::{
 	ALL_TRANSPORTS, DEFAULT_GRPC_PORT, DEFAULT_HTTP_PORT, DEFAULT_WS_PORT, Driver, Identity, Transport,
 };
 
-set_global_allocator!();
-
 const DEFAULT_WORKERS: [usize; 4] = [1, 4, 16, 32];
 const DEFAULT_PARTITIONS: [usize; 3] = [1, 16, 128];
 const DEFAULT_BATCH: u64 = 10;
@@ -42,6 +40,10 @@ const DEFAULT_REPEATS: u64 = 5;
 const DEFAULT_BUDGET_SECONDS: u64 = 30;
 const DEFAULT_WAIT_MILLIS: u64 = 1_000;
 const INSERT_BATCH: u64 = 50;
+const ALL_MODES: [Mode; 2] = [Mode::Drain, Mode::Steady];
+const ALL_CLAIMS: [Claim; 2] = [Claim::Poll, Claim::LongPoll];
+
+set_global_allocator!();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -49,15 +51,11 @@ enum Mode {
 	Steady,
 }
 
-const ALL_MODES: [Mode; 2] = [Mode::Drain, Mode::Steady];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Claim {
 	Poll,
 	LongPoll,
 }
-
-const ALL_CLAIMS: [Claim; 2] = [Claim::Poll, Claim::LongPoll];
 
 impl Claim {
 	fn label(self) -> &'static str {

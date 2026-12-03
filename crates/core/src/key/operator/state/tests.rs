@@ -36,12 +36,6 @@ const DATA_KEYSPACES: [KeyspaceId; 5] = [
 ];
 const IDENTITY_KEYSPACES: [KeyspaceId; 1] = [KeyspaceId::GUEST_ROW_MAPPING];
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Phase {
-	Data,
-	Identity,
-}
-
 const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
 	("NODE_COUNTER", KeyspaceId::NODE_COUNTER, Phase::Identity, true),
 	("SOURCE_WATERMARK", KeyspaceId::SOURCE_WATERMARK, Phase::Identity, true),
@@ -95,6 +89,12 @@ const CENSUS: [(&str, KeyspaceId, Phase, bool); 51] = [
 	("ROW_TTL_ARM", KeyspaceId::ROW_TTL_ARM, Phase::Data, true),
 	("PARTITIONED_ROW_TTL_ARM", KeyspaceId::PARTITIONED_ROW_TTL_ARM, Phase::Data, true),
 ];
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Phase {
+	Data,
+	Identity,
+}
 
 fn declared_keyspaces() -> usize {
 	let source = include_str!("mod.rs");

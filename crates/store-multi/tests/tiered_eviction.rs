@@ -35,11 +35,11 @@ use reifydb_value::{cow_vec, util::cowvec::CowVec, value::duration::Duration};
 
 use crate::common::without_wal;
 
+const STORAGE: StorageId = StorageId::Table(TableId(1));
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const STORAGE: StorageId = StorageId::Table(TableId(1));
 
 fn store_with_persistent() -> (StandardMultiStore, impl Drop) {
 	let (store, guard) = StandardMultiStore::testing_memory_with_persistent_sqlite();

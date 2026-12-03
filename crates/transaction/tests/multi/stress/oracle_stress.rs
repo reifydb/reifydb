@@ -6,13 +6,15 @@ use std::sync::Arc;
 use super::test_multi;
 use crate::{as_key, as_values};
 
+const NUM_TXNS: usize = 20_000;
+const NUM_THREADS: usize = 100;
+const TXN_PER_THREAD: usize = 50;
+
 #[test]
 fn test_oracle_committed_txns_cleanup() {
 	// Well past the internal cleanup threshold, on unique keys so nothing conflicts: the oracle
 	// must keep dropping committed windows instead of growing without bound.
 	let engine = test_multi();
-
-	const NUM_TXNS: usize = 20_000;
 
 	for i in 0..NUM_TXNS {
 		let mut tx = engine.begin_command(engine.generate_transaction_id()).unwrap();
@@ -40,9 +42,6 @@ fn test_oracle_committed_txns_cleanup() {
 fn test_oracle_high_concurrency() {
 	// Disjoint keys across every thread, so any commit error is a false conflict, not a real one.
 	let engine = Arc::new(test_multi());
-
-	const NUM_THREADS: usize = 100;
-	const TXN_PER_THREAD: usize = 50;
 
 	let mut handles = vec![];
 

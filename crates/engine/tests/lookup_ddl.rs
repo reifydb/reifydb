@@ -3,6 +3,8 @@
 
 use reifydb_test_harness::engine::TestEngine;
 
+const FORGET: &str = "emit: false, forget: { left: 10s }";
+
 fn engine() -> TestEngine {
 	// The left side runs on event time so a left forget is valid and only the shape varies.
 	let engine = TestEngine::new();
@@ -23,8 +25,6 @@ fn view(name: &str, block: &str, using: &str, with: &str) -> String {
 		 INNER LOOKUP {block} AS p USING {using} WITH {{ {with} }} \
 		 MAP {{ id: id, usd: p_usd }} }}")
 }
-
-const FORGET: &str = "emit: false, forget: { left: 10s }";
 
 fn assert_code(err: &str, code: &str) {
 	assert!(err.contains(code), "expected {code}, got: {err}");

@@ -5,6 +5,10 @@ use reifydb_core::common::{OnEmpty, WindowKind, WindowSize};
 
 use super::*;
 
+const OP: OperatorId = OperatorId(1);
+const MINTS: DictionaryId = DictionaryId(1);
+const OTHER: DictionaryId = DictionaryId(2);
+
 struct Stub;
 
 impl HostOperator for Stub {
@@ -186,8 +190,6 @@ use crate::{
 		tests::FlowTxn,
 	},
 };
-
-const OP: OperatorId = OperatorId(1);
 
 struct Probe {
 	timers: Arc<AtomicUsize>,
@@ -514,10 +516,6 @@ fn other_timer_kinds_still_reach_the_guest() {
 use std::iter::empty;
 
 use reifydb_value::value::{dictionary::DictionaryId, value_type::field::FieldType};
-
-const MINTS: DictionaryId = DictionaryId(1);
-
-const OTHER: DictionaryId = DictionaryId(2);
 
 fn parent(dictionaries: &[DictionaryId]) -> Option<SchemaRef> {
 	let fields: Vec<FieldRef> = dictionaries

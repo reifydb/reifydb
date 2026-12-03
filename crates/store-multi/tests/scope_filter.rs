@@ -25,6 +25,8 @@ use reifydb_store_multi::{
 };
 use reifydb_value::{cow_vec, util::cowvec::CowVec};
 
+const N: usize = 5;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -137,7 +139,6 @@ fn multi_key_independent_filter() {
 fn skipped_versions_do_not_consume_batch_budget() {
 	// Only v=11 qualifies per key, so a batch of exactly N must still return N rows - proof the skipped
 	// v=1 entries never consume batch budget.
-	const N: usize = 5;
 	let store = MultiStore::testing_memory();
 
 	let keys: Vec<_> = (0..N).map(|i| key(&[b'K', i as u8])).collect();

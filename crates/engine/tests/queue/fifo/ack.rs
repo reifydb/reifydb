@@ -30,6 +30,8 @@ use reifydb_transaction::{
 };
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
 
+const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }";
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
@@ -145,8 +147,6 @@ fn kill(t: &TestEngine, token: &str) -> String {
 fn claimable(t: &TestEngine) -> usize {
 	TestEngine::row_count(&t.command(r#"CALL queue::claim("probe", "test::jobs", 10, duration::seconds(30))"#))
 }
-
-const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }";
 
 #[test]
 fn test_an_ok_ack_finishes_the_item_for_good() {

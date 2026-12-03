@@ -19,12 +19,12 @@ use reifydb::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_value::value::duration::Duration;
 
+const TIMEOUT: Duration = Duration::from_seconds_const(10);
+const SCAN_BATCH: u64 = 1024;
+
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
 }
-
-const TIMEOUT: Duration = Duration::from_seconds_const(10);
-const SCAN_BATCH: u64 = 1024;
 
 fn open(path: &TempDbPath) -> TestDb {
 	TestDb::from(

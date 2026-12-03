@@ -33,6 +33,8 @@ const PRODUCER: FlowId = FlowId(1);
 
 const READER: FlowId = FlowId(2);
 
+const PRICES: ViewId = ViewId(7);
+
 fn cv(version: u64) -> CommitVersion {
 	CommitVersion(version)
 }
@@ -375,8 +377,6 @@ use std::collections::BTreeMap;
 
 use reifydb_core::interface::catalog::id::object::ViewId;
 use reifydb_flow_async::transaction::LookupVersions;
-
-const PRICES: ViewId = ViewId(7);
 
 fn sv(version: u64) -> SourceVersion {
 	SourceVersion(version)

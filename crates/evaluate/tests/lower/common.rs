@@ -42,6 +42,9 @@ use reifydb_value::{
 	value::{column_view::ColumnView, constraint::Constraint, identity::IdentityId, value_type::ValueType},
 };
 
+pub const COMPARE_OPS: [&str; 6] = ["==", "!=", "<", "<=", ">", ">="];
+pub const ARITH_OPS: [&str; 5] = ["+", "-", "*", "/", "%"];
+
 pub struct Env {
 	params: Params,
 	pub symbols: SymbolTable,
@@ -198,8 +201,6 @@ pub fn prefix(operator: PrefixOperator, inner: Expression) -> Expression {
 	})
 }
 
-pub const COMPARE_OPS: [&str; 6] = ["==", "!=", "<", "<=", ">", ">="];
-
 pub fn compare(op: &str, left: Expression, right: Expression) -> Expression {
 	let (left, right, fragment) = (Box::new(left), Box::new(right), frag(op));
 	match op {
@@ -245,8 +246,6 @@ pub fn between(value: Expression, lower: Expression, upper: Expression) -> Expre
 		fragment: frag("between"),
 	})
 }
-
-pub const ARITH_OPS: [&str; 5] = ["+", "-", "*", "/", "%"];
 
 pub fn arith(op: &str, left: Expression, right: Expression) -> Expression {
 	let (left, right, fragment) = (Box::new(left), Box::new(right), frag(op));

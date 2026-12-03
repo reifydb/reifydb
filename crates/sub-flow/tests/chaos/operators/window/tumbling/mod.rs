@@ -20,6 +20,11 @@ use crate::{
 	},
 };
 
+/// Sizes spanning two orders of magnitude: a one second window over a twenty second corpus makes
+/// almost every event late, a two minute window makes almost none, and the drop machinery behaves
+/// differently at both ends.
+const SIZE_SECS: [u64; 6] = [1, 5, 15, 30, 60, 120];
+
 #[derive(Debug, Clone)]
 pub struct Params {
 	pub size_secs: u64,
@@ -106,11 +111,6 @@ fn drive_with(seed: u64, params: Params, fold: Fold, immutable_ms: Option<u64>) 
 	.assert_clean()
 	.corpus
 }
-
-/// Sizes spanning two orders of magnitude: a one second window over a twenty second corpus makes
-/// almost every event late, a two minute window makes almost none, and the drop machinery behaves
-/// differently at both ends.
-const SIZE_SECS: [u64; 6] = [1, 5, 15, 30, 60, 120];
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);
