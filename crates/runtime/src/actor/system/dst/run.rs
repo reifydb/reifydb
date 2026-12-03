@@ -5,10 +5,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use reifydb_value::value::duration::Duration;
 
-use crate::actor::{
-	system::dst::{ActorSystem, StepResult},
-	timers::dst::fire_due_timers,
-	traits::Directive,
+use crate::{
+	actor::{
+		system::dst::{ActorSystem, StepResult},
+		timers::dst::fire_due_timers,
+		traits::Directive,
+	},
+	context::rng::Rng,
 };
 
 impl ActorSystem {
@@ -34,13 +37,12 @@ impl ActorSystem {
 		}
 
 		loop {
-			let entry = self.inner.ready_queue.borrow_mut().pop();
-			let entry = match entry {
-				Some(e) => e,
+			let next = self.next_ready();
+			let actor_id = match next {
+				Some(actor_id) => actor_id,
 				None => return self.step_children(),
 			};
 
-			let actor_id = entry.actor_id;
 			let cell = {
 				let actors = self.inner.actors.borrow();
 				match actors.get(actor_id) {
@@ -141,9 +143,37 @@ impl ActorSystem {
 		}
 	}
 
+	fn next_ready(&self) -> Option<usize> {
+		let mut queue = self.inner.ready_queue.borrow_mut();
+		match self.inner.schedule.borrow().as_ref() {
+			None => queue.pop_front(),
+			Some(_) if queue.is_empty() => None,
+			Some(rng) => {
+				let len = queue.len();
+				queue.remove(Self::pick(rng, len))
+			}
+		}
+	}
+
+	fn pick(rng: &Rng, len: usize) -> usize {
+		usize::try_from(rng.infra_u64_inclusive((len - 1) as u64)).expect("a pick below len fits in usize")
+	}
+
 	fn step_children(&self) -> StepResult {
-		let children: Vec<ActorSystem> = self.inner.children.borrow().clone();
-		for child in children {
+		let mut children: Vec<ActorSystem> = self.inner.children.borrow().clone();
+		let schedule = self.inner.schedule.borrow().clone();
+		let Some(rng) = schedule else {
+			for child in children {
+				match child.step() {
+					StepResult::Idle => continue,
+					other => return other,
+				}
+			}
+			return StepResult::Idle;
+		};
+		children.retain(|child| child.has_pending());
+		while !children.is_empty() {
+			let child = children.remove(Self::pick(&rng, children.len()));
 			match child.step() {
 				StepResult::Idle => continue,
 				other => return other,

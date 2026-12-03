@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use super::*;
 use crate::{
@@ -385,4 +385,79 @@ impl fmt::Debug for StepResult {
 			StepResult::Idle => write!(f, "Idle"),
 		}
 	}
+}
+
+fn seeded_log(seed: u64) -> Vec<String> {
+	let system = test_system();
+	system.seed_schedule(seed);
+	let log = Arc::new(Mutex::new(Vec::<String>::new()));
+	let actors: Vec<_> = ["a", "b", "c"]
+		.into_iter()
+		.map(|name| {
+			system.spawn_coordination(
+				name,
+				LogActor {
+					log: log.clone(),
+				},
+			)
+		})
+		.collect();
+	for round in 0..5 {
+		for (name, actor) in ["a", "b", "c"].into_iter().zip(&actors) {
+			actor.actor_ref.send(format!("{name}{round}")).unwrap();
+		}
+	}
+	system.run_until_idle();
+	let out = log.lock().clone();
+	out
+}
+
+#[test]
+fn test_seeded_order_replays_for_one_seed() {
+	assert_eq!(seeded_log(42), seeded_log(42));
+}
+
+#[test]
+fn test_seeded_order_differs_across_seeds() {
+	let orders: HashSet<Vec<String>> = (1..=16).map(seeded_log).collect();
+	assert!(orders.len() >= 2, "16 schedule seeds gave {} distinct orders", orders.len());
+}
+
+#[test]
+fn test_seeded_order_keeps_each_mailbox_fifo() {
+	for seed in 1..=16 {
+		let log = seeded_log(seed);
+		for name in ["a", "b", "c"] {
+			let own: Vec<&String> = log.iter().filter(|msg| msg.starts_with(name)).collect();
+			let sent: Vec<String> = (0..5).map(|round| format!("{name}{round}")).collect();
+			assert_eq!(own, sent.iter().collect::<Vec<_>>(), "seed {seed} reordered the mailbox of {name}");
+		}
+	}
+}
+
+#[test]
+fn test_seeded_order_picks_among_child_scopes() {
+	let mut firsts = HashSet::new();
+	for seed in 1..=16 {
+		let system = test_system();
+		system.seed_schedule(seed);
+		let log = Arc::new(Mutex::new(Vec::<String>::new()));
+		let one = system.scope().spawn_coordination(
+			"one",
+			LogActor {
+				log: log.clone(),
+			},
+		);
+		let two = system.scope().spawn_coordination(
+			"two",
+			LogActor {
+				log: log.clone(),
+			},
+		);
+		one.actor_ref.send("one".into()).unwrap();
+		two.actor_ref.send("two".into()).unwrap();
+		system.run_until_idle();
+		firsts.insert(log.lock()[0].clone());
+	}
+	assert_eq!(firsts.len(), 2, "16 schedule seeds always ran the same child scope first: {firsts:?}");
 }

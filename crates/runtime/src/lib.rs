@@ -42,6 +42,7 @@ pub struct RuntimeConfig {
 	pub clock: Clock,
 	pub rng: context::rng::Rng,
 	pub fatal: fatal::FatalConfig,
+	pub schedule: Option<u64>,
 }
 
 impl Default for RuntimeConfig {
@@ -50,6 +51,7 @@ impl Default for RuntimeConfig {
 			clock: Clock::Real,
 			rng: context::rng::Rng::default(),
 			fatal: fatal::FatalConfig::default(),
+			schedule: None,
 		}
 	}
 }
@@ -68,6 +70,11 @@ impl RuntimeConfig {
 
 	pub fn clock(mut self, clock: Clock) -> Self {
 		self.clock = clock;
+		self
+	}
+
+	pub fn schedule(mut self, seed: u64) -> Self {
+		self.schedule = Some(seed);
 		self
 	}
 }
@@ -139,6 +146,10 @@ impl Runtime {
 	pub fn from_config(config: RuntimeConfig, pools: PoolConfig) -> Self {
 		let pools = Pools::new(pools);
 		let system = ActorSystem::new(pools.clone(), config.clock.clone());
+		#[cfg(reifydb_dst)]
+		if let Some(seed) = config.schedule {
+			system.seed_schedule(seed);
+		}
 
 		Self {
 			system,

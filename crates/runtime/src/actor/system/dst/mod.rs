@@ -4,8 +4,7 @@
 use std::{
 	any::Any,
 	cell::{Cell, RefCell},
-	cmp::Ordering as CmpOrdering,
-	collections::{BinaryHeap, VecDeque},
+	collections::VecDeque,
 	error, fmt, mem,
 	panic::{AssertUnwindSafe, catch_unwind},
 	rc::{Rc, Weak},
@@ -20,37 +19,15 @@ use crate::{
 		timers::dst::{DstTimerHeap, new_timer_heap},
 		traits::{Actor, Directive},
 	},
-	context::clock::{Clock, MockClock},
+	context::{
+		clock::{Clock, MockClock},
+		rng::Rng,
+	},
 	pool::Pools,
 };
 
 mod run;
 mod spawner;
-
-struct ReadyEntry {
-	logical_ts: u64,
-	actor_id: usize,
-}
-
-impl PartialEq for ReadyEntry {
-	fn eq(&self, other: &Self) -> bool {
-		self.logical_ts == other.logical_ts && self.actor_id == other.actor_id
-	}
-}
-
-impl Eq for ReadyEntry {}
-
-impl PartialOrd for ReadyEntry {
-	fn partial_cmp(&self, other: &Self) -> Option<CmpOrdering> {
-		Some(self.cmp(other))
-	}
-}
-
-impl Ord for ReadyEntry {
-	fn cmp(&self, other: &Self) -> CmpOrdering {
-		other.logical_ts.cmp(&self.logical_ts).then_with(|| other.actor_id.cmp(&self.actor_id))
-	}
-}
 
 trait DstProcessable {
 	fn process_one(&self) -> Option<Directive>;
@@ -118,9 +95,9 @@ struct DstActorSystemInner {
 	clock: Clock,
 	mock_clock: MockClock,
 
-	ready_queue: RefCell<BinaryHeap<ReadyEntry>>,
+	ready_queue: RefCell<VecDeque<usize>>,
 
-	logical_clock: Cell<u64>,
+	schedule: RefCell<Option<Rng>>,
 
 	timer_heap: DstTimerHeap,
 
@@ -165,8 +142,8 @@ impl ActorSystem {
 				cancel: CancellationToken::new(),
 				clock,
 				mock_clock,
-				ready_queue: RefCell::new(BinaryHeap::new()),
-				logical_clock: Cell::new(0),
+				ready_queue: RefCell::new(VecDeque::new()),
+				schedule: RefCell::new(None),
 				timer_heap: new_timer_heap(),
 				actors: RefCell::new(Vec::new()),
 				alive_count: Cell::new(0),
@@ -175,6 +152,14 @@ impl ActorSystem {
 				children: RefCell::new(Vec::new()),
 			}),
 		}
+	}
+
+	pub fn seed_schedule(&self, seed: u64) {
+		assert!(
+			self.inner.actors.borrow().is_empty() && self.inner.children.borrow().is_empty(),
+			"the schedule seed must be set before any actor or scope exists, otherwise those run unseeded"
+		);
+		*self.inner.schedule.borrow_mut() = Some(Rng::seeded(seed));
 	}
 
 	pub fn testing(clock: Clock) -> Self {
@@ -193,8 +178,10 @@ impl ActorSystem {
 				cancel: self.inner.cancel.child_token(),
 				clock: Clock::Mock(child_mock_clock.clone()),
 				mock_clock: child_mock_clock,
-				ready_queue: RefCell::new(BinaryHeap::new()),
-				logical_clock: Cell::new(0),
+				ready_queue: RefCell::new(VecDeque::new()),
+				schedule: RefCell::new(
+					self.inner.schedule.borrow().as_ref().map(|rng| rng.fork(b"scope")),
+				),
 				timer_heap: self.inner.timer_heap.clone(),
 				actors: RefCell::new(Vec::new()),
 				alive_count: Cell::new(0),
@@ -300,12 +287,7 @@ impl ActorSystem {
 
 		let inner = self.inner.clone();
 		actor_ref.set_notify(Box::new(move || {
-			let ts = inner.logical_clock.get();
-			inner.logical_clock.set(ts + 1);
-			inner.ready_queue.borrow_mut().push(ReadyEntry {
-				logical_ts: ts,
-				actor_id,
-			});
+			inner.ready_queue.borrow_mut().push_back(actor_id);
 		}));
 
 		match catch_unwind(AssertUnwindSafe(|| cell.actor.init(&ctx))) {
