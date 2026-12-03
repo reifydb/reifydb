@@ -14,10 +14,10 @@ use reifydb_core::{
 	delta::{Delta, SetPre},
 	event::EventBus,
 	interface::{
-		catalog::{id::RingBufferId, storage::StorageId},
+		catalog::{id::buffer::RingBufferId, storage::StorageId},
 		store::MultiVersionCommit,
 	},
-	key::{any::TaggedKey, row::PartitionedRowKey},
+	key::{any::TaggedKey, row::partitioned::PartitionedRowKey},
 	lifecycle::floor::FlushFloor,
 };
 use reifydb_runtime::{

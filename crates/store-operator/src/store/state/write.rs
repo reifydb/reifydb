@@ -4,6 +4,7 @@
 #[cfg(reifydb_assertions)]
 use std::collections::BTreeMap;
 
+#[cfg(reifydb_assertions)]
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::{
@@ -12,20 +13,25 @@ use reifydb_core::{
 	},
 	key::operator::state::group::GroupId,
 };
-use reifydb_value::{byte_size::ByteSize, reifydb_assertions};
+#[cfg(reifydb_assertions)]
+use reifydb_value::byte_size::ByteSize;
+use reifydb_value::reifydb_assertions;
 use reifydb_wal::lsn::Lsn;
 use tracing::{instrument, warn};
 
-#[cfg(reifydb_assertions)]
-use crate::types::LayeredPre;
 use crate::{
 	error::StoreOperatorError,
 	range::RangeSink,
 	store::{
 		StandardOperatorStore,
-		state::{posted_rows, run_keys, run_of, value_bytes, verify_group_scope},
+		state::{posted_rows, run_keys, run_of},
 	},
-	types::{BufferedState, DropMarker, OperatorWrite},
+	types::{DropMarker, OperatorWrite},
+};
+#[cfg(reifydb_assertions)]
+use crate::{
+	store::state::{value_bytes, verify_group_scope},
+	types::{BufferedState, LayeredPre},
 };
 
 impl StandardOperatorStore {

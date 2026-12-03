@@ -39,7 +39,9 @@ use reifydb_core::{
 };
 use reifydb_filter::adaptive::{AdaptiveKeyFilter, FilterMetrics};
 use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
-use reifydb_value::{byte_size::ByteSize, reifydb_assertions, value::duration::Duration};
+#[cfg(reifydb_assertions)]
+use reifydb_value::reifydb_assertions;
+use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 use reifydb_wal::lsn::Lsn;
 
 #[cfg(reifydb_assertions)]

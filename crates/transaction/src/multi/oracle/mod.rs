@@ -12,9 +12,11 @@ use std::{
 use commit_queue::CommitQueue;
 #[cfg(not(reifydb_single_threaded))]
 use commit_queue::spawn_sequencer;
+#[cfg(reifydb_assertions)]
+use reifydb_core::delta::SetPre;
 use reifydb_core::{
 	common::{CommitVersion, SourceVersion},
-	delta::{Delta, SetPre},
+	delta::Delta,
 	interface::catalog::config::{ConfigKey, GetConfig},
 	key::any::TaggedKey,
 };
@@ -29,7 +31,9 @@ use reifydb_runtime::{
 };
 use reifydb_store_multi::MultiStore;
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
-use reifydb_wal::{lsn::Lsn, sync::WalMode};
+use reifydb_wal::lsn::Lsn;
+#[cfg(reifydb_assertions)]
+use reifydb_wal::sync::WalMode;
 use tracing::{Span, field, instrument};
 
 use crate::{

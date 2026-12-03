@@ -11,11 +11,12 @@ use reifydb_core::{
 };
 use reifydb_evaluate::expression::context::EvalContext;
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
+#[cfg(reifydb_assertions)]
+use reifydb_value::value::column_view::ColumnView;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
-		column_view::ColumnView,
 		container::temporal_array::datetime_array,
 		datetime::DateTime,
 		system_columns::{SystemColumn, system_field},

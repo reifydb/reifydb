@@ -32,6 +32,7 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 		commit::{CommitEntry, FlowWal},
+		operator::FlowCheckpoint,
 		store::WalkStep,
 	},
 	key::{

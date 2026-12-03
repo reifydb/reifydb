@@ -544,7 +544,7 @@ fn a_suffix_longer_than_a_key_is_refused_rather_than_truncated() {
 }
 
 use reifydb_core::interface::{
-	catalog::id::TableId,
+	catalog::id::object::TableId,
 	store::{EntryKind, EntryLayout},
 };
 use reifydb_value::value::row_number::RowNumber;

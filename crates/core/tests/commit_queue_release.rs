@@ -7,8 +7,8 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	delta::{Delta, SetPre},
 	event::{EventListener, transaction::PostCommitEvent},
-	interface::catalog::{id::RingBufferId, storage::StorageId},
-	key::row::PartitionedRowKey,
+	interface::catalog::{id::buffer::RingBufferId, storage::StorageId},
+	key::row::partitioned::PartitionedRowKey,
 	metrics::collect::MetricsCollector,
 };
 use reifydb_runtime::context::clock::Clock;
