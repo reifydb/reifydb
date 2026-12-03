@@ -23,6 +23,7 @@ pub mod describe;
 pub mod dispatch;
 pub mod distinct;
 pub mod drop;
+pub mod edit_distance;
 mod expressions;
 pub mod extend;
 pub mod filter;

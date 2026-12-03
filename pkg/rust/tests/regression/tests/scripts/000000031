@@ -1,0 +1,45 @@
+# Copyright (c) reifydb.com 2026
+# This file is licensed under the Apache-2.0, see license.md file
+
+# Regression: CREATE INDEX parsed and planned logically, then hit the physical
+# planner's catch-all unimplemented!() and the armed fatal hook aborted the
+# process. Until secondary indexes exist it must be a diagnostic.
+# https://github.com/reifydb/reifydb/issues/320
+
+(admin 'CREATE NAMESPACE ix')
+(admin 'CREATE TABLE ix::t { id: int4, qty: int4 }')
+!admin 'CREATE INDEX by_qty ON ix::t { qty }'
+---
+> Error INDEX_005
+>   secondary indexes are not supported yet
+>
+> LOCATION
+>   line 1, column 14
+>
+> RQL
+>   1 │ CREATE INDEX by_qty ON ix::t { qty }
+>     │              ~~~~~~
+>     │
+>     │ CREATE INDEX is parsed but cannot be executed
+>
+> HELP
+>   Use a primary key for lookups, CREATE PRIMARY KEY ON <table> { <columns> }
+>
+
+!admin 'CREATE UNIQUE INDEX by_id ON ix::t { id }'
+---
+> Error INDEX_005
+>   secondary indexes are not supported yet
+>
+> LOCATION
+>   line 1, column 21
+>
+> RQL
+>   1 │ CREATE UNIQUE INDEX by_id ON ix::t { id }
+>     │                     ~~~~~
+>     │
+>     │ CREATE INDEX is parsed but cannot be executed
+>
+> HELP
+>   Use a primary key for lookups, CREATE PRIMARY KEY ON <table> { <columns> }
+>
