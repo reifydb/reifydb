@@ -370,8 +370,8 @@ impl VTables {
 					return Ok(None);
 				}
 
-				let default_params = Params::default();
-				let params_ref = stored_params.as_ref().unwrap_or(&default_params);
+				let params_default = Params::default();
+				let params_ref = stored_params.as_ref().unwrap_or(&params_default);
 				let batch = data_fn(params_ref);
 
 				*exhausted = true;

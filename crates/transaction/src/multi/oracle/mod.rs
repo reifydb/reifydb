@@ -88,7 +88,7 @@ pub(crate) struct ModifiedKeyIndex {
 pub(crate) struct CommittedWindow {
 	transactions: Vec<CommittedTxn>,
 	modified_keys: ModifiedKeyIndex,
-	max_version: CommitVersion,
+	version_max: CommitVersion,
 }
 
 pub(crate) struct OracleState {

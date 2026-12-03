@@ -167,12 +167,12 @@ fn unsupported() -> ValueError {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn default_api() -> Arc<dyn GithubApi> {
+pub(crate) fn api_default() -> Arc<dyn GithubApi> {
 	Arc::new(HttpGithubApi)
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn default_api() -> Arc<dyn GithubApi> {
+pub(crate) fn api_default() -> Arc<dyn GithubApi> {
 	Arc::new(UnsupportedGithubApi)
 }
 

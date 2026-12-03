@@ -12,7 +12,7 @@ fn new_stats_defaults() {
 	let s = StatementMetricsAggregate::new("SELECT 1".into());
 	assert_eq!(s.calls(), 0);
 	assert_eq!(s.total_duration(), Duration::zero());
-	assert_eq!(s.max_duration(), Duration::zero());
+	assert_eq!(s.duration_max(), Duration::zero());
 	assert_eq!(s.errors(), 0);
 	assert_eq!(s.normalized_rql(), "SELECT 1");
 }
@@ -25,7 +25,7 @@ fn record_updates_all_fields() {
 	assert_eq!(s.total_duration(), micros(100));
 	assert_eq!(s.total_compute(), micros(50));
 	assert_eq!(s.total_rows(), 10);
-	assert_eq!(s.max_duration(), micros(100));
+	assert_eq!(s.duration_max(), micros(100));
 	assert_eq!(s.errors(), 0);
 }
 
@@ -35,7 +35,7 @@ fn min_max_tracking() {
 	s.record(micros(100), Duration::zero(), 0, true);
 	s.record(micros(50), Duration::zero(), 0, true);
 	s.record(micros(200), Duration::zero(), 0, true);
-	assert_eq!(s.max_duration(), micros(200));
+	assert_eq!(s.duration_max(), micros(200));
 }
 
 #[test]

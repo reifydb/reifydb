@@ -20,8 +20,8 @@ pub struct SubscribeContext {
 	clock: Clock,
 	rng: Rng,
 	hydration_rows_max: HydrationRows,
-	min_throttle: Duration,
-	min_linger: Duration,
+	throttle_min: Duration,
+	linger_min: Duration,
 }
 
 impl SubscribeContext {
@@ -30,16 +30,16 @@ impl SubscribeContext {
 		clock: Clock,
 		rng: Rng,
 		hydration_rows_max: HydrationRows,
-		min_throttle: Duration,
-		min_linger: Duration,
+		throttle_min: Duration,
+		linger_min: Duration,
 	) -> Self {
 		Self {
 			engine,
 			clock,
 			rng,
 			hydration_rows_max,
-			min_throttle,
-			min_linger,
+			throttle_min,
+			linger_min,
 		}
 	}
 
@@ -70,14 +70,14 @@ impl SubscribeContext {
 
 	pub fn clamp_throttle(&self, requested: Option<Duration>) -> Duration {
 		match requested {
-			Some(d) if !d.is_zero() => d.max(self.min_throttle),
+			Some(d) if !d.is_zero() => d.max(self.throttle_min),
 			_ => Duration::zero(),
 		}
 	}
 
 	pub fn clamp_linger(&self, requested: Option<Duration>) -> Duration {
 		match requested {
-			Some(d) if !d.is_zero() => d.max(self.min_linger),
+			Some(d) if !d.is_zero() => d.max(self.linger_min),
 			_ => Duration::zero(),
 		}
 	}

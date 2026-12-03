@@ -49,7 +49,7 @@ pub fn functions() -> Arc<VTable> {
 					dictionary_id: None,
 				},
 				Column {
-					id: MIN_ARGS,
+					id: ARGS_MIN,
 					name: "min_args".to_string(),
 					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
 					properties: vec![],
@@ -58,7 +58,7 @@ pub fn functions() -> Arc<VTable> {
 					dictionary_id: None,
 				},
 				Column {
-					id: MAX_ARGS,
+					id: ARGS_MAX,
 					name: "max_args".to_string(),
 					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
 					properties: vec![],

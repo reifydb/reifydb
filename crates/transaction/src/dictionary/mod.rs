@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod error;
+pub mod index_id;
 pub mod store;
 
 use std::{
@@ -14,6 +15,7 @@ use std::{
 };
 
 use dashmap::{DashMap, DashSet};
+use index_id::IndexId;
 use postcard::to_stdvec;
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
@@ -347,7 +349,7 @@ impl DictionaryAllocatorRegistry {
 		if slot.seeded.load(Ordering::Acquire) {
 			return Ok(());
 		}
-		let seed = self.inner.store.max_index_id(dictionary.id)?.unwrap_or(0);
+		let seed = self.inner.store.index_id_max(dictionary.id)?.map_or(0, IndexId::id);
 		slot.counter.raise_to(seed);
 		slot.seeded.store(true, Ordering::Release);
 		Ok(())

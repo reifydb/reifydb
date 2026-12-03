@@ -7,6 +7,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::catalog::id::object::NamespaceId;
 
 use super::*;
+use crate::dictionary::index_id::IndexId;
 
 #[derive(Default)]
 struct MockStoreInner {
@@ -34,17 +35,17 @@ impl DictionaryStore for MockStore {
 		Ok(self.inner.lock().rows.get(key).cloned())
 	}
 
-	fn max_index_id(&self, dictionary: DictionaryId) -> Result<Option<u128>, ValueError> {
+	fn index_id_max(&self, dictionary: DictionaryId) -> Result<Option<IndexId>, ValueError> {
 		let inner = self.inner.lock();
-		let mut max: Option<u128> = None;
+		let mut id_max: Option<u128> = None;
 		for key in inner.rows.keys() {
 			if let Some(decoded) = DictionaryEntryIndexKey::decode(key)
 				&& decoded.dictionary == dictionary
 			{
-				max = Some(max.map_or(decoded.id, |m: u128| m.max(decoded.id)));
+				id_max = Some(id_max.map_or(decoded.id, |m: u128| m.max(decoded.id)));
 			}
 		}
-		Ok(max)
+		Ok(id_max.map(IndexId::new))
 	}
 
 	fn commit_entries(&self, _dictionary: DictionaryId, writes: &[DictEntryWrite]) -> Result<(), ValueError> {

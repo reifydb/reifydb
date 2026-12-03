@@ -47,7 +47,7 @@ pub fn connect(path: &DbPath, flags: SqliteOpenFlags) -> Result<Connection, Sqli
 	}
 }
 
-pub fn resolve_db_path(db_path: DbPath, default_filename: &str) -> DbPath {
+pub fn resolve_db_path(db_path: DbPath, filename_default: &str) -> DbPath {
 	match db_path {
 		DbPath::Tmpfs(path) => {
 			if let Some(parent) = path.parent() {
@@ -67,7 +67,7 @@ pub fn resolve_db_path(db_path: DbPath, default_filename: &str) -> DbPath {
 				DbPath::File(config_path)
 			} else if config_path.extension().is_none() {
 				fs::create_dir_all(&config_path).ok();
-				DbPath::File(config_path.join(default_filename))
+				DbPath::File(config_path.join(filename_default))
 			} else {
 				if let Some(parent) = config_path.parent() {
 					fs::create_dir_all(parent).ok();

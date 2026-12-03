@@ -24,12 +24,12 @@ use reifydb_core::{
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 
-use crate::single::SingleTransaction;
+use crate::{dictionary::index_id::IndexId, single::SingleTransaction};
 
 pub trait DictionaryStore: Send + Sync {
 	fn read_committed(&self, key: &EncodedKey) -> Result<Option<EncodedBytes>, ValueError>;
 
-	fn max_index_id(&self, dictionary: DictionaryId) -> Result<Option<u128>, ValueError>;
+	fn index_id_max(&self, dictionary: DictionaryId) -> Result<Option<IndexId>, ValueError>;
 
 	fn commit_entries(&self, dictionary: DictionaryId, writes: &[DictEntryWrite]) -> Result<(), ValueError>;
 }
@@ -101,7 +101,7 @@ impl DictionaryStore for SingleDictionaryStore {
 			.map(|bytes| bytes.bytes))
 	}
 
-	fn max_index_id(&self, dictionary: DictionaryId) -> Result<Option<u128>, ValueError> {
+	fn index_id_max(&self, dictionary: DictionaryId) -> Result<Option<IndexId>, ValueError> {
 		let store = self.single.read_store();
 		let batch = SingleVersionRange::range_batch(
 			&store,
@@ -110,7 +110,7 @@ impl DictionaryStore for SingleDictionaryStore {
 			1,
 		)?;
 		match batch.items.first() {
-			Some(row) => Ok(DictionaryEntryIndexKey::decode(&row.key).map(|key| key.id)),
+			Some(row) => Ok(DictionaryEntryIndexKey::decode(&row.key).map(|key| IndexId::new(key.id))),
 			None => Ok(None),
 		}
 	}

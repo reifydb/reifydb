@@ -37,7 +37,7 @@ use reifydb_extension::procedure::extern_c::loader::register_procedures_from_dir
 #[cfg(feature = "wasm")]
 use reifydb_extension::procedure::extern_wasm::loader::register_extern_wasm_procedures_from_dir;
 use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
+use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::RqlVersion;
 use reifydb_rql_frontend::RqlFrontendVersion;
@@ -183,8 +183,8 @@ impl DatabaseBuilder {
 
 		let routines = {
 			let mut routines_builder = Routines::builder();
-			routines_builder = default_in_process_functions(routines_builder);
-			routines_builder = default_in_process_procedures(routines_builder);
+			routines_builder = in_process_functions_default(routines_builder);
+			routines_builder = in_process_procedures_default(routines_builder);
 
 			#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 			if let Some(dir) = &self.procedure_dir {

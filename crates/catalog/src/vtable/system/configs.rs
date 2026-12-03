@@ -62,7 +62,7 @@ impl BaseVTable for SystemConfigs {
 
 		let mut keys = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
 		let mut values = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
-		let mut default_values = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
+		let mut values_default = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
 		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
 		let mut requires_restarts = ColumnBuilder::with_capacity(ValueType::Boolean, configs.len());
 
@@ -70,7 +70,7 @@ impl BaseVTable for SystemConfigs {
 			let key_str = cfg.key.to_string();
 			keys.push(key_str.as_str());
 			values.push(cfg.value.as_string().as_str());
-			default_values.push(cfg.default_value.as_string().as_str());
+			values_default.push(cfg.value_default.as_string().as_str());
 			descriptions.push(cfg.description);
 			requires_restarts.push(cfg.requires_restart);
 		}
@@ -78,7 +78,7 @@ impl BaseVTable for SystemConfigs {
 		let columns = vec![
 			keys.finish("key"),
 			values.finish("value"),
-			default_values.finish("default_value"),
+			values_default.finish("default_value"),
 			descriptions.finish("description"),
 			requires_restarts.finish("requires_restart"),
 		];

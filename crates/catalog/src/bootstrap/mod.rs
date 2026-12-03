@@ -113,7 +113,7 @@ pub fn bootstrap_root_namespaces(
 		Interceptors::default(),
 		Arc::new(TransactionContext::system(runtime.clone())),
 	);
-	for namespace in [Namespace::system(), Namespace::default_namespace()] {
+	for namespace in [Namespace::system(), Namespace::default()] {
 		catalog_api.create_namespace_with_id(
 			&mut admin,
 			namespace.id(),
@@ -342,7 +342,7 @@ pub fn read_configs(
 
 	let mut out: HashMap<ConfigKey, Value> = HashMap::with_capacity(keys.len());
 	for key in keys {
-		let value = found.remove(key).unwrap_or_else(|| key.default_value());
+		let value = found.remove(key).unwrap_or_else(|| key.value_default());
 		out.insert(*key, value);
 	}
 	Ok(out)

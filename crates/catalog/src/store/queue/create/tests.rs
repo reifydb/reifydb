@@ -96,7 +96,7 @@ fn test_create_queue_without_optional_options() {
 	assert_eq!(created.ordered_by(), None);
 	assert_eq!(created.done.ttl, None);
 	assert_eq!(created.retry.attempts, RetryAttempts::DEFAULT.attempts());
-	assert_eq!(created.retry.backoff, Queue::DEFAULT_RETRY_BACKOFF);
+	assert_eq!(created.retry.backoff, Queue::RETRY_BACKOFF_DEFAULT);
 }
 
 #[test]

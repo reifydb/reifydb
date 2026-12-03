@@ -19,7 +19,7 @@ impl Catalog {
 		let pre = Config {
 			key,
 			value: pre_value,
-			default_value: key.default_value(),
+			value_default: key.value_default(),
 			description: key.description(),
 			requires_restart: key.requires_restart(),
 		};
@@ -29,7 +29,7 @@ impl Catalog {
 		let post = Config {
 			key,
 			value: value.clone(),
-			default_value: key.default_value(),
+			value_default: key.value_default(),
 			description: key.description(),
 			requires_restart: key.requires_restart(),
 		};

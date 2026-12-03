@@ -271,7 +271,7 @@ struct PoolInner<D: RangeDomain> {
 	retractions: Retractions,
 	head_changes: Retractions,
 	gap_guard: GapGuard,
-	coverage_bytes: u64,
+	coverage_bytes: ByteSize,
 	coverage_intervals: CoverageIntervals,
 	#[cfg(test)]
 	interlock: Option<tests::MaterializeInterlock<D>>,

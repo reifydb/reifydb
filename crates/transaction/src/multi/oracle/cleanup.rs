@@ -17,13 +17,13 @@ pub(crate) fn cleanup_old_windows(
 ) {
 	let mut removed = 0usize;
 	while let Some((&start, window)) = time_windows.iter().next() {
-		if window.max_version() > safe_evict_below {
+		if window.version_max() > safe_evict_below {
 			break;
 		}
 		let Some(window) = time_windows.remove(&start) else {
 			break;
 		};
-		*evicted_up_through = (*evicted_up_through).max(window.max_version());
+		*evicted_up_through = (*evicted_up_through).max(window.version_max());
 		evicted.push(window);
 		removed += 1;
 	}

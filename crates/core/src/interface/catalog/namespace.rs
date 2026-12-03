@@ -174,8 +174,10 @@ impl Namespace {
 			parent_id: NamespaceId::ROOT,
 		}
 	}
+}
 
-	pub fn default_namespace() -> Self {
+impl Default for Namespace {
+	fn default() -> Self {
 		Self::Local {
 			id: NamespaceId::DEFAULT,
 			name: "default".to_string(),

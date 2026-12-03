@@ -76,7 +76,7 @@ impl ConfigKey {
 		}
 	}
 
-	pub fn default_value(&self) -> Value {
+	pub fn value_default(&self) -> Value {
 		match active_config_profile() {
 			ConfigProfile::Production => self.production_value(),
 			ConfigProfile::Testing => self.testing_value(),
@@ -94,7 +94,7 @@ impl ConfigKey {
 			Self::ExpireMaxBatchesPerTick => Value::Uint8(default::lifecycle::EVICT_MAX_BATCHES_PER_TICK),
 			Self::EpochBucketInterval => Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL),
 			Self::LifecycleStartupDelay => Value::Duration(default::lifecycle::STARTUP_DELAY),
-			Self::MinHistoryHorizon => Value::Duration(default::lifecycle::MIN_HISTORY_HORIZON),
+			Self::MinHistoryHorizon => Value::Duration(default::lifecycle::HISTORY_HORIZON_MIN),
 			Self::HistoricalGcBatchSize => Value::Uint8(default::lifecycle::HISTORICAL_GC_BATCH_SIZE),
 			Self::HistoricalGcInterval => Value::Duration(default::lifecycle::HISTORICAL_GC_INTERVAL),
 			Self::MultiPointBufferTotalBytes => {
@@ -165,7 +165,7 @@ impl ConfigKey {
 			}
 			Self::EpochBucketInterval => Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL_TESTING),
 			Self::LifecycleStartupDelay => Value::Duration(default::lifecycle::STARTUP_DELAY_TESTING),
-			Self::MinHistoryHorizon => Value::Duration(default::lifecycle::MIN_HISTORY_HORIZON_TESTING),
+			Self::MinHistoryHorizon => Value::Duration(default::lifecycle::HISTORY_HORIZON_MIN_TESTING),
 			Self::HistoricalGcBatchSize => {
 				Value::Uint8(default::lifecycle::HISTORICAL_GC_BATCH_SIZE_TESTING)
 			}

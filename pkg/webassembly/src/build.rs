@@ -35,7 +35,7 @@ use reifydb_core::{
 };
 use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::EngineConfig};
 use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
+use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::RqlVersion;
 use reifydb_rql_frontend::RqlFrontendVersion;
@@ -164,8 +164,8 @@ impl WasmDB {
 
 		let routines = {
 			let b = Routines::builder();
-			let b = default_in_process_functions(b);
-			default_in_process_procedures(b).configure()
+			let b = in_process_functions_default(b);
+			in_process_procedures_default(b).configure()
 		};
 
 		let auth_registry = Arc::new(AuthenticationRegistry::new(clock.clone(), rng.clone()));

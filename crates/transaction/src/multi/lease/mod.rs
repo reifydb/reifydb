@@ -66,7 +66,7 @@ impl VersionLeases {
 		Ok((guard, extra))
 	}
 
-	pub fn min_active(&self) -> Option<CommitVersion> {
+	pub fn active_min(&self) -> Option<CommitVersion> {
 		self.inner.lock().keys().next().copied()
 	}
 

@@ -41,16 +41,16 @@ impl ModifiedKeyIndex {
 }
 
 impl CommittedWindow {
-	pub(crate) fn new(min_version: CommitVersion, key_capacity: usize) -> Self {
+	pub(crate) fn new(version_min: CommitVersion, key_capacity: usize) -> Self {
 		Self {
 			transactions: Vec::with_capacity(200),
 			modified_keys: ModifiedKeyIndex::with_capacity(key_capacity),
-			max_version: min_version,
+			version_max: version_min,
 		}
 	}
 
 	fn add_transaction(&mut self, txn: CommittedTxn) {
-		self.max_version = self.max_version.max(txn.version);
+		self.version_max = self.version_max.max(txn.version);
 
 		if let Some(ref conflicts) = txn.conflict_manager {
 			for key in conflicts.get_write_keys() {
@@ -68,8 +68,8 @@ impl CommittedWindow {
 		self.modified_keys.might_contain_hash(hash)
 	}
 
-	pub(crate) fn max_version(&self) -> CommitVersion {
-		self.max_version
+	pub(crate) fn version_max(&self) -> CommitVersion {
+		self.version_max
 	}
 }
 

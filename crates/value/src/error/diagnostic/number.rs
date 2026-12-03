@@ -103,7 +103,7 @@ pub(crate) fn nan_not_allowed() -> Diagnostic {
 
 pub(crate) fn integer_precision_loss(object_type: ValueType, target: ValueType, fragment: Fragment) -> Diagnostic {
 	let is_signed = object_type.is_signed_integer();
-	let (min_limit, max_limit) = match target {
+	let (limit_min, limit_max) = match target {
 		ValueType::Float4 => {
 			if is_signed {
 				("-16_777_216 (-2^24)", "16_777_216 (2^24)")
@@ -136,7 +136,7 @@ pub(crate) fn integer_precision_loss(object_type: ValueType, target: ValueType, 
 		label,
 		help: None,
 		notes: vec![
-			format!("{} can only represent from {} to {} precisely", target, min_limit, max_limit),
+			format!("{} can only represent from {} to {} precisely", target, limit_min, limit_max),
 			"consider using a different numeric type if exact precision is required".to_string(),
 		],
 		column: None,

@@ -124,20 +124,20 @@ fn compile_join_spans(entry: &AstOperatorWithEntry<'_>) -> Result<JoinSpans, Val
 
 fn compile_join_pick(
 	entry: &AstOperatorWithEntry<'_>,
-	default_direction: SortDirection,
+	direction_default: SortDirection,
 	alias: &BumpFragment<'_>,
 ) -> Result<Option<JoinPick>, ValueError> {
 	let columns = match &entry.value {
 		Some(AstOperatorWithValue::Block(columns)) => columns,
 		_ => {
 			return Ok(match boolean(entry)? {
-				true => Some(JoinPick::by_time(default_direction)),
+				true => Some(JoinPick::by_time(direction_default)),
 				false => None,
 			});
 		}
 	};
 	if columns.is_empty() {
-		return Ok(Some(JoinPick::by_time(default_direction)));
+		return Ok(Some(JoinPick::by_time(direction_default)));
 	}
 
 	let mut keys = Vec::with_capacity(columns.len());
@@ -167,7 +167,7 @@ fn compile_join_pick(
 			}
 		};
 		let direction = match &column.value {
-			None => default_direction.clone(),
+			None => direction_default.clone(),
 			Some(AstOperatorWithValue::Word(token)) => direction(token)?,
 			Some(AstOperatorWithValue::Literal(token)) => direction(token)?,
 			Some(AstOperatorWithValue::Block(_)) => {

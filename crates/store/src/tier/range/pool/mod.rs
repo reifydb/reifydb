@@ -46,7 +46,7 @@ impl<D: RangeDomain> RangeTier<D> {
 				retractions: Retractions::new(),
 				head_changes: Retractions::new(),
 				gap_guard: config.gap_guard,
-				coverage_bytes: config.coverage_bytes.unwrap_or(shard_bytes).as_bytes(),
+				coverage_bytes: config.coverage_bytes.unwrap_or(shard_bytes),
 				coverage_intervals: config.coverage_intervals,
 				#[cfg(test)]
 				interlock: None,

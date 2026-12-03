@@ -17,16 +17,16 @@ use crate::{
 	store::{MonitorRegionRow, MonitorRow},
 };
 
-const MIN_INTERVAL: Duration = Duration::from_seconds_const(5);
+const INTERVAL_MIN: Duration = Duration::from_seconds_const(5);
 
-const MIN_TIMEOUT: Duration = Duration::from_seconds_const(1);
+const TIMEOUT_MIN: Duration = Duration::from_seconds_const(1);
 
 fn bounded_interval(interval: Duration) -> Duration {
-	interval.max(MIN_INTERVAL)
+	interval.max(INTERVAL_MIN)
 }
 
 pub fn bounded_timeout(timeout: Duration, interval: Duration) -> Duration {
-	timeout.clamp(MIN_TIMEOUT, bounded_interval(interval))
+	timeout.clamp(TIMEOUT_MIN, bounded_interval(interval))
 }
 
 pub async fn run(st: AppState, mut shutdown: watch::Receiver<bool>) {

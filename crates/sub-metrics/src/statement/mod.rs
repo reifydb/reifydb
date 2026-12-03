@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod atomic_duration_micros;
+
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use atomic_duration_micros::AtomicDurationMicros;
 use reifydb_value::value::duration::Duration;
 
 pub struct StatementMetricsAggregate {
 	normalized_rql: String,
 	calls: AtomicU64,
 	total_duration: AtomicU64,
-	max_duration: AtomicU64,
+	duration_max: AtomicDurationMicros,
 	total_compute: AtomicU64,
 	total_rows: AtomicU64,
 	errors: AtomicU64,
@@ -21,7 +24,7 @@ impl StatementMetricsAggregate {
 			normalized_rql,
 			calls: AtomicU64::new(0),
 			total_duration: AtomicU64::new(0),
-			max_duration: AtomicU64::new(0),
+			duration_max: AtomicDurationMicros::zero(),
 			total_compute: AtomicU64::new(0),
 			total_rows: AtomicU64::new(0),
 			errors: AtomicU64::new(0),
@@ -41,18 +44,7 @@ impl StatementMetricsAggregate {
 			self.errors.fetch_add(1, Ordering::Relaxed);
 		}
 
-		let mut current = self.max_duration.load(Ordering::Relaxed);
-		while duration_micros > current {
-			match self.max_duration.compare_exchange_weak(
-				current,
-				duration_micros,
-				Ordering::Relaxed,
-				Ordering::Relaxed,
-			) {
-				Ok(_) => break,
-				Err(actual) => current = actual,
-			}
-		}
+		self.duration_max.raise_to(duration);
 	}
 
 	pub fn normalized_rql(&self) -> &str {
@@ -67,8 +59,8 @@ impl StatementMetricsAggregate {
 		Duration::from_micros_infallible(self.total_duration.load(Ordering::Relaxed))
 	}
 
-	pub fn max_duration(&self) -> Duration {
-		Duration::from_micros_infallible(self.max_duration.load(Ordering::Relaxed))
+	pub fn duration_max(&self) -> Duration {
+		self.duration_max.load()
 	}
 
 	pub fn total_compute(&self) -> Duration {

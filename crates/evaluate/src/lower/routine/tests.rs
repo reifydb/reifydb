@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_routine::function::default_in_process_functions;
+use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::{Function, registry::Routines};
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
@@ -12,7 +12,7 @@ use super::RoutineUdf;
 use crate::lower::volatile;
 
 fn abs() -> Arc<dyn Function> {
-	default_in_process_functions(Routines::builder()).configure().get_scalar_function("math::abs").unwrap()
+	in_process_functions_default(Routines::builder()).configure().get_scalar_function("math::abs").unwrap()
 }
 
 fn abs_at(function: &Arc<dyn Function>, column: u32) -> RoutineUdf {

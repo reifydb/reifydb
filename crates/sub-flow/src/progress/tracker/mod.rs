@@ -399,7 +399,7 @@ pub struct FlowLookupVersions {
 }
 
 impl ConsumerPositions for FlowPositionTracker {
-	fn min_position(&self) -> Option<CommitVersion> {
+	fn position_min(&self) -> Option<CommitVersion> {
 		self.inner.read().positions.values().copied().min()
 	}
 }

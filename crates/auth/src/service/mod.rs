@@ -22,7 +22,7 @@ use tracing::instrument;
 
 use crate::{
 	challenge::ChallengeStore,
-	github::{GithubApi, GithubConfig, default_api},
+	github::{GithubApi, GithubConfig, api_default},
 	registry::AuthenticationRegistry,
 };
 
@@ -135,7 +135,7 @@ impl AuthService {
 		clock: Clock,
 		config: AuthServiceConfig,
 	) -> Self {
-		Self::with_github_api(engine, auth_registry, rng, clock, config, default_api())
+		Self::with_github_api(engine, auth_registry, rng, clock, config, api_default())
 	}
 
 	pub fn with_github_api(

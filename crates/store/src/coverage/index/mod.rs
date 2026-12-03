@@ -7,6 +7,7 @@ use reifydb_core::{
 	key::typed::{DenseKey, Edge, Key},
 	metrics::heap::HeapSize,
 };
+use reifydb_value::byte_size::ByteSize;
 use rustc_hash::FxHashMap;
 
 use crate::{coverage::interval::CoverageSet, tier::range::coverage_intervals::CoverageIntervals};
@@ -79,14 +80,15 @@ impl<D: Hash + Eq + Copy, K: Key> CoverageIndex<D, K> {
 		true
 	}
 
-	pub fn enforce_limits(&mut self, dimension: D, intervals_max: CoverageIntervals, max_bytes: u64) -> bool {
+	pub fn enforce_limits(&mut self, dimension: D, intervals_max: CoverageIntervals, bytes_max: ByteSize) -> bool {
 		let mut retracted = false;
 		if self.sets.get(&dimension).is_some_and(|set| set.len() > intervals_max.intervals()) {
 			self.discard_set(dimension);
 			retracted = true;
 		}
-		if self.sets_bytes > max_bytes {
-			let target = max_bytes - max_bytes / 10;
+		let bytes_max = bytes_max.as_bytes();
+		if self.sets_bytes > bytes_max {
+			let target = bytes_max - bytes_max / 10;
 			let mut stamps: Vec<(u64, D)> =
 				self.sets.iter().map(|(dimension, set)| (set.last_used(), *dimension)).collect();
 			stamps.sort_unstable_by_key(|(stamp, _)| *stamp);

@@ -8,7 +8,7 @@ use reifydb_value::{
 };
 
 use crate::interface::{
-	catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy, DEFAULT_COLUMN_SATURATION_STRATEGY},
+	catalog::property::{COLUMN_SATURATION_STRATEGY_DEFAULT, ColumnPropertyKind, ColumnSaturationStrategy},
 	evaluate::TargetColumn,
 };
 
@@ -36,7 +36,7 @@ impl TargetConvert<'_> {
 					})
 					.next()
 			})
-			.unwrap_or(DEFAULT_COLUMN_SATURATION_STRATEGY.clone())
+			.unwrap_or(COLUMN_SATURATION_STRATEGY_DEFAULT.clone())
 	}
 }
 

@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_engine::{engine::StandardEngine, vm::services::EngineConfig};
 use reifydb_extension::{block_encoding::registry::BlockEncodings, transform::registry::Transforms};
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
+use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::{Routines, RoutinesConfigurator};
 use reifydb_runtime::{
 	Runtime, RuntimeConfig,
@@ -138,8 +138,8 @@ impl TestEngineBuilder {
 					.build(),
 				routines: {
 					let b = Routines::builder();
-					let b = default_in_process_functions(b);
-					let b = default_in_process_procedures(b);
+					let b = in_process_functions_default(b);
+					let b = in_process_procedures_default(b);
 					let b = match self.routines {
 						Some(configurator) => configurator(b),
 						None => b,

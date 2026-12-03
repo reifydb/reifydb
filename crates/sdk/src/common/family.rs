@@ -60,7 +60,7 @@ pub fn family_params(kind: ValueKind, precision: u8, scale: u8) -> Option<(Preci
 	Some((precision, scale))
 }
 
-pub fn default_family_params(kind: ValueKind) -> Option<(Precision, Scale)> {
+pub fn family_params_default(kind: ValueKind) -> Option<(Precision, Scale)> {
 	let ty = match kind {
 		ValueKind::Decimal => ValueType::DECIMAL,
 		_ => return None,

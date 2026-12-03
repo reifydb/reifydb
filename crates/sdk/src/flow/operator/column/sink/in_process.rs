@@ -30,7 +30,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	common::{extern_wasm::marshal::util::column_data_to_type_code, family::default_family_params},
+	common::{extern_wasm::marshal::util::column_data_to_type_code, family::family_params_default},
 	error::SdkError,
 	flow::operator::{
 		column::sink::{
@@ -239,7 +239,7 @@ impl RowSink for InProcessRowSink {
 		Ok(Bytes(self.column(col, ValueKind::Blob, "blob")?))
 	}
 	fn decimal_column(&mut self, col: usize) -> Result<impl ColumnWriter<Decimal> + '_, SdkError> {
-		let (precision, scale) = default_family_params(ValueKind::Decimal)
+		let (precision, scale) = family_params_default(ValueKind::Decimal)
 			.ok_or_else(|| SdkError::Other("decimal has no default precision and scale".to_string()))?;
 		Ok(Fitted {
 			builder: self.column(col, ValueKind::Decimal, "decimal")?,

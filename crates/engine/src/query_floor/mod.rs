@@ -8,7 +8,7 @@ use crate::engine::StandardEngine;
 impl QueryFloor for StandardEngine {
 	fn effective_gc_cutoff(&self) -> CommitVersion {
 		let qdu = self.query_done_until();
-		let lease_min = self.multi().leases().min_active().unwrap_or(CommitVersion(u64::MAX));
+		let lease_min = self.multi().leases().active_min().unwrap_or(CommitVersion(u64::MAX));
 		qdu.min(lease_min)
 	}
 }

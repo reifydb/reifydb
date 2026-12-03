@@ -331,7 +331,7 @@ impl MultiWriteTransaction {
 		let cnt = self.count + entries;
 		let size = self.size + size;
 		if cnt >= self.pending_writes.batch_entries_max().entries()
-			|| size >= self.pending_writes.max_batch_size()
+			|| size >= self.pending_writes.batch_size_max()
 		{
 			return Err(TransactionError::TooLarge.into());
 		}

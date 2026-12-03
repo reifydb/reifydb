@@ -110,7 +110,7 @@ impl FloorSource for EngineFloors {
 	}
 
 	fn lease_min(&self) -> CommitVersion {
-		self.engine.multi().leases().min_active().unwrap_or(CommitVersion(u64::MAX))
+		self.engine.multi().leases().active_min().unwrap_or(CommitVersion(u64::MAX))
 	}
 
 	fn consumer_position(&self) -> CommitVersion {
@@ -118,7 +118,7 @@ impl FloorSource for EngineFloors {
 			.engine
 			.ioc()
 			.try_resolve::<Arc<dyn ConsumerPositions>>()
-			.and_then(|positions| positions.min_position())
+			.and_then(|positions| positions.position_min())
 			.unwrap_or(CommitVersion(u64::MAX));
 		let saved = self
 			.engine

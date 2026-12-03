@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
+use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
@@ -57,8 +57,8 @@ const VIEWS: [View; 2] = [
 
 fn routines() -> Routines {
 	let b = Routines::builder();
-	let b = default_in_process_functions(b);
-	let b = default_in_process_procedures(b);
+	let b = in_process_functions_default(b);
+	let b = in_process_procedures_default(b);
 	b.configure()
 }
 

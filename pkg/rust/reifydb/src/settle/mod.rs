@@ -35,10 +35,10 @@ use crate::Database;
 /// The mock clock is advanced by at least this much per pass even if `FLOW_TICK` is configured
 /// smaller, so a pathological config cannot turn every pass into a no-op.
 #[cfg(reifydb_dst)]
-const MIN_STEP: Duration = Duration::from_milliseconds_const(1);
+const STEP_MIN: Duration = Duration::from_milliseconds_const(1);
 /// Wall clock, not the database clock: a seeded build's stopped clock never expires a deadline.
 #[cfg(not(reifydb_dst))]
-const DEFAULT_WAIT: Duration = Duration::from_milliseconds_const(10_000);
+const WAIT_DEFAULT: Duration = Duration::from_milliseconds_const(10_000);
 
 #[cfg(reifydb_dst)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -240,8 +240,8 @@ impl Database {
 	/// ever letting a flow actor tick.
 	fn settle_step(&self) -> Duration {
 		let tick = self.catalog().get_config_duration(ConfigKey::FlowTick);
-		if tick.to_std() < MIN_STEP.to_std() {
-			MIN_STEP
+		if tick.to_std() < STEP_MIN.to_std() {
+			STEP_MIN
 		} else {
 			tick
 		}
@@ -336,7 +336,7 @@ impl Database {
 		let reader = progress.reader();
 
 		if self.engine().ioc().try_resolve::<FlowCaughtUpPosition>().is_some()
-			&& !reader.wait_for_flow_caught_up(target, DEFAULT_WAIT)?
+			&& !reader.wait_for_flow_caught_up(target, WAIT_DEFAULT)?
 		{
 			return Err(ValueError(Box::new(internal!(
 				"caught_up timed out waiting for deferred flows to materialize version {}: \
@@ -347,7 +347,7 @@ impl Database {
 				reader.subscription().0
 			))));
 		}
-		if !reader.wait_for_subscription(target, DEFAULT_WAIT) {
+		if !reader.wait_for_subscription(target, WAIT_DEFAULT) {
 			return Err(ValueError(Box::new(internal!(
 				"caught_up timed out waiting for the subscription reader to reach version {}: \
 				 released={}, subscription={}",

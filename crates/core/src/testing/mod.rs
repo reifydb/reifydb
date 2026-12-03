@@ -47,10 +47,10 @@ pub struct ProfileConfig;
 
 impl GetConfig for ProfileConfig {
 	fn get_config(&self, key: ConfigKey) -> Value {
-		key.default_value()
+		key.value_default()
 	}
 
 	fn get_config_at(&self, key: ConfigKey, _version: CommitVersion) -> Value {
-		key.default_value()
+		key.value_default()
 	}
 }

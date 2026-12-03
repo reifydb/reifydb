@@ -388,20 +388,20 @@ fn the_lookup_lease_moves_past_the_read_versions_of_forgotten_left_rows() {
 	let first = db.engine().current_version().expect("current version");
 	let leases = db.engine().multi().leases().clone();
 	assert!(
-		leases.min_active().is_some_and(|lease| lease <= first),
+		leases.active_min().is_some_and(|lease| lease <= first),
 		"precondition: the lookup holds a lease at or below its first read, got {:?}",
-		leases.min_active()
+		leases.active_min()
 	);
 
 	insert_level(&db, 2, "a", "2026-01-01T00:01:00Z");
 	insert_level(&db, 3, "a", "2026-01-01T00:02:00Z");
 	settle(&db);
 
-	let moved = poll_until(|| leases.min_active().filter(|lease| *lease > first), SETTLE);
+	let moved = poll_until(|| leases.active_min().filter(|lease| *lease > first), SETTLE);
 	assert!(
 		moved.is_some(),
 		"the lease must move above {first:?} once row 1 was forgotten, still at {:?}",
-		leases.min_active()
+		leases.active_min()
 	);
 }
 
@@ -414,7 +414,7 @@ fn force_gc_and_flush(db: &TestDb) -> CommitVersion {
 	let mut gc = HistoricalGcTask::new(store.clone(), plane, engine.clock().clone(), Arc::new(engine.catalog()));
 	while gc.run_slice().is_yielded() {}
 	store.flush_pending_blocking();
-	engine.multi().leases().min_active().unwrap_or(CommitVersion(u64::MAX)).min(engine.query_done_until())
+	engine.multi().leases().active_min().unwrap_or(CommitVersion(u64::MAX)).min(engine.query_done_until())
 }
 
 #[test]

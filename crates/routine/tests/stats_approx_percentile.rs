@@ -7,7 +7,7 @@ use arrow_array::{Array, ArrayRef};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{builder::ColumnBuilder, factory::none_typed, nulls::with_nulls};
-use reifydb_routine::function::{default_in_process_functions, stats::approx_percentile::ApproxPercentile};
+use reifydb_routine::function::{in_process_functions_default, stats::approx_percentile::ApproxPercentile};
 use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::RoutineError, registry::Routines};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
@@ -333,7 +333,7 @@ fn return_type_is_duration_only_for_a_duration_digest() {
 
 #[test]
 fn the_function_is_registered_under_its_stats_name() {
-	let routines = default_in_process_functions(Routines::builder()).configure();
+	let routines = in_process_functions_default(Routines::builder()).configure();
 	let function =
 		routines.get_function("stats::approx_percentile").expect("stats::approx_percentile is not registered");
 	assert_eq!(function.info().name, "stats::approx_percentile");

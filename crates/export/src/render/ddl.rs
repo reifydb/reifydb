@@ -207,7 +207,7 @@ pub fn render_queue(queue: &Queue, resolver: &NameResolver) -> Result<String, Ex
 		options.push(format!("retention: {{ done: {} }}", done));
 	}
 	if queue.retry.attempts != RetryAttempts::DEFAULT.attempts()
-		|| queue.retry.backoff != Queue::DEFAULT_RETRY_BACKOFF
+		|| queue.retry.backoff != Queue::RETRY_BACKOFF_DEFAULT
 	{
 		options.push(format!(
 			"retry: {{ attempts: {}, backoff: {} }}",

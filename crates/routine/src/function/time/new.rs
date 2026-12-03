@@ -69,7 +69,7 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		let hour_data = ColumnView::try_from(&args[0])?;
-		let min_data = ColumnView::try_from(&args[1])?;
+		let data_min = ColumnView::try_from(&args[1])?;
 		let sec_data = ColumnView::try_from(&args[2])?;
 		let nano_data = if args.len() == 4 {
 			Some(ColumnView::try_from(&args[3])?)
@@ -96,7 +96,7 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 				actual: hour_data.get_type(),
 			});
 		}
-		if !is_integer_type(&min_data) {
+		if !is_integer_type(&data_min) {
 			return Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
@@ -112,7 +112,7 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 					ValueType::Uint8,
 					ValueType::Uint16,
 				],
-				actual: min_data.get_type(),
+				actual: data_min.get_type(),
 			});
 		}
 		if !is_integer_type(&sec_data) {
@@ -161,7 +161,7 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 
 		for i in 0..row_count {
 			let hour = read_i32(&ctx.fragment, &hour_data, i)?;
-			let min = read_i32(&ctx.fragment, &min_data, i)?;
+			let min = read_i32(&ctx.fragment, &data_min, i)?;
 			let sec = read_i32(&ctx.fragment, &sec_data, i)?;
 			let nano = if let Some(nd) = &nano_data {
 				read_i32(&ctx.fragment, nd, i)?

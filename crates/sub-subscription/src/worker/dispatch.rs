@@ -31,13 +31,13 @@ impl SubscriptionWorkerActor {
 			return Ok(());
 		}
 
-		let min_needed = min_version_the_flows_will_read(state, changes);
-		let protect = match min_needed {
-			Some(min_needed) => {
-				Some(self.engine.multi().acquire_version_lease(min_needed).map_err(|e| {
+		let needed_min = version_the_flows_will_read_min(state, changes);
+		let protect = match needed_min {
+			Some(needed_min) => {
+				Some(self.engine.multi().acquire_version_lease(needed_min).map_err(|e| {
 					if TransactionError::is_snapshot_evicted(&e) {
 						TransactionError::ConsumerOvertaken {
-							version: min_needed,
+							version: needed_min,
 							cutoff: self.engine.query_done_until(),
 						}
 						.into()
@@ -172,8 +172,8 @@ impl SubscriptionWorkerActor {
 	}
 }
 
-fn min_version_the_flows_will_read(state: &SubscriptionWorkerState, changes: &[Change]) -> Option<CommitVersion> {
-	let mut min_needed: Option<CommitVersion> = None;
+fn version_the_flows_will_read_min(state: &SubscriptionWorkerState, changes: &[Change]) -> Option<CommitVersion> {
+	let mut needed_min: Option<CommitVersion> = None;
 	for change in changes {
 		let source_shape = match &change.origin {
 			ChangeOrigin::Object(s) => *s,
@@ -186,10 +186,10 @@ fn min_version_the_flows_will_read(state: &SubscriptionWorkerState, changes: &[C
 			state.flows.get(flow_id).is_some_and(|fs| fs.held.is_none() && change.version.commit > fs.gate)
 		});
 		if read_by_any_flow {
-			min_needed = Some(min_needed.map_or(change.version.commit, |m| m.min(change.version.commit)));
+			needed_min = Some(needed_min.map_or(change.version.commit, |m| m.min(change.version.commit)));
 		}
 	}
-	min_needed
+	needed_min
 }
 
 fn hold_for_warming_flows(state: &mut SubscriptionWorkerState, changes: &[Change]) {

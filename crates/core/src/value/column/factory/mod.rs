@@ -275,13 +275,13 @@ pub fn none_typed(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayRef)
 		ValueType::Enum(r#enum) => {
 			column(name, ValueType::Enum(r#enum), Arc::new(LargeStringArray::new_null(len)))
 		}
-		other => default_typed(name, other, len),
+		other => typed_default(name, other, len),
 	};
 	let array = with_validity(array, NullBuffer::new_null(len));
 	(Arc::new(field.as_ref().clone().with_nullable(true)), array)
 }
 
-pub fn default_typed(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayRef) {
+pub fn typed_default(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayRef) {
 	match ty {
 		ValueType::Enum(_) => unreachable!("enum columns are only made at the result edge"),
 		ValueType::Boolean => bool(name, vec![false; len]),
@@ -315,7 +315,7 @@ pub fn default_typed(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayR
 		list_ty @ ValueType::List(_) => any_typed(name, vec![Value::List(vec![]); len], list_ty),
 		record_ty @ ValueType::Record(_) => any_typed(name, vec![Value::Record(vec![]); len], record_ty),
 		ValueType::Tuple(_) => any(name, vec![Value::Tuple(vec![]); len]),
-		ValueType::Option(inner) => default_typed(name, *inner, len),
+		ValueType::Option(inner) => typed_default(name, *inner, len),
 		ValueType::Digest {
 			inner,
 			accuracy,

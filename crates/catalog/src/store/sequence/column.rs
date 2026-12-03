@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::ColumnSequenceKey,
 	value::column::factory::{
-		default_typed, int1, int2, int4, int8, int16, none_typed, uint1, uint2, uint4, uint8, uint16,
+		int1, int2, int4, int8, int16, none_typed, typed_default, uint1, uint2, uint4, uint8, uint16,
 	},
 };
 use reifydb_value::{
@@ -41,7 +41,7 @@ impl ColumnSequence {
 		let name = column.name.as_str();
 		let ty = column.constraint.get_type();
 		let Some(count) = NonZeroU64::new(count) else {
-			return Ok(default_typed(name, ty, 0));
+			return Ok(typed_default(name, ty, 0));
 		};
 
 		Ok(match ty {

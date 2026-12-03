@@ -170,11 +170,11 @@ impl RowMap {
 		self.entries.is_empty()
 	}
 
-	pub fn min_version(&self) -> Option<CommitVersion> {
+	pub fn version_min(&self) -> Option<CommitVersion> {
 		self.versions.keys().next().copied()
 	}
 
-	pub fn max_version(&self) -> Option<CommitVersion> {
+	pub fn version_max(&self) -> Option<CommitVersion> {
 		self.versions.keys().next_back().copied()
 	}
 
@@ -220,11 +220,11 @@ pub(crate) fn lookup<'a>(
 ) -> Option<(CommitVersion, &'a Value)> {
 	let mut best: Option<(CommitVersion, &'a Value)> = None;
 	for rows in maps {
-		if rows.min_version().is_none_or(|min| min > version) {
+		if rows.version_min().is_none_or(|min| min > version) {
 			continue;
 		}
 		if let Some((found, _)) = best
-			&& rows.max_version().is_some_and(|max| max <= found)
+			&& rows.version_max().is_some_and(|max| max <= found)
 		{
 			continue;
 		}
@@ -343,8 +343,8 @@ impl ActiveRows {
 		self.rows.insert(key, version, value);
 	}
 
-	pub fn min_version(&self) -> Option<CommitVersion> {
-		self.rows.min_version()
+	pub fn version_min(&self) -> Option<CommitVersion> {
+		self.rows.version_min()
 	}
 
 	pub fn compact(&mut self, dropped: &HashMap<EncodedKey, HashSet<CommitVersion>>) -> Vec<Removed> {
@@ -383,8 +383,8 @@ impl ClosedRows {
 		&self.rows
 	}
 
-	pub fn min_version(&self) -> CommitVersion {
-		self.rows.min_version().expect("a closed map holds at least one row")
+	pub fn version_min(&self) -> CommitVersion {
+		self.rows.version_min().expect("a closed map holds at least one row")
 	}
 
 	pub fn compact(&mut self, dropped: &HashMap<EncodedKey, HashSet<CommitVersion>>) -> Vec<Removed> {

@@ -35,7 +35,7 @@ pub struct WsConfigurator {
 	query_timeout: Duration,
 	claim_wait_max: Duration,
 
-	max_frame_size: ByteSize,
+	frame_size_max: ByteSize,
 
 	runtime: Option<Handle>,
 
@@ -50,7 +50,7 @@ impl Default for WsConfigurator {
 			connections_max: Connections::new(10_000),
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
-			max_frame_size: ByteSize::from_mib(16),
+			frame_size_max: ByteSize::from_mib(16),
 			runtime: None,
 			poll_batch_size: 100,
 		}
@@ -87,8 +87,8 @@ impl WsConfigurator {
 		self
 	}
 
-	pub fn max_frame_size(mut self, size: ByteSize) -> Self {
-		self.max_frame_size = size;
+	pub fn frame_size_max(mut self, size: ByteSize) -> Self {
+		self.frame_size_max = size;
 		self
 	}
 
@@ -109,7 +109,7 @@ impl WsConfigurator {
 			connections_max: self.connections_max,
 			query_timeout: self.query_timeout,
 			claim_wait_max: self.claim_wait_max,
-			max_frame_size: self.max_frame_size,
+			frame_size_max: self.frame_size_max,
 			runtime: self.runtime,
 			poll_batch_size: self.poll_batch_size,
 		}
@@ -128,7 +128,7 @@ pub struct WsConfig {
 
 	pub claim_wait_max: Duration,
 
-	pub max_frame_size: ByteSize,
+	pub frame_size_max: ByteSize,
 
 	pub runtime: Option<Handle>,
 

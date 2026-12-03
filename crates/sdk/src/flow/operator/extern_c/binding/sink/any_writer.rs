@@ -6,7 +6,7 @@ use reifydb_codec::tag::ValueKind;
 use crate::{
 	common::{
 		extern_c::binding::builder::{ColumnsBuilder, CommittedColumn},
-		family::default_family_params,
+		family::family_params_default,
 	},
 	error::SdkError,
 	flow::operator::column::{
@@ -57,7 +57,7 @@ impl<'a> AnyWriter<'a> {
 		let builder: &mut ColumnsBuilder<'a> =
 			unsafe { core::mem::transmute::<&mut ColumnsBuilder<'_>, &mut ColumnsBuilder<'a>>(builder) };
 		column_type(type_code)?;
-		if let Some((precision, scale)) = default_family_params(type_code) {
+		if let Some((precision, scale)) = family_params_default(type_code) {
 			return Ok(AnyWriter::Decimal(builder.decimal_writer(row_capacity, precision, scale)?));
 		}
 		Ok(match type_code {

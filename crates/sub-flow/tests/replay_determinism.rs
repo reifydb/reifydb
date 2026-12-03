@@ -42,7 +42,7 @@ use reifydb_flow_async::operator::{
 	join::operator::{JoinOperator, JoinSideConfig},
 	window::operator::{WindowConfig, WindowOperator},
 };
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
+use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_testing_flow::{
@@ -72,8 +72,8 @@ const CLOCK_REPLAY_MS: u64 = 4_102_444_800_000;
 
 fn routines() -> Routines {
 	let b = Routines::builder();
-	let b = default_in_process_functions(b);
-	let b = default_in_process_procedures(b);
+	let b = in_process_functions_default(b);
+	let b = in_process_procedures_default(b);
 	b.configure()
 }
 

@@ -18,11 +18,11 @@ use samples::Samples;
 
 use crate::sync::{mutex::Mutex, rwlock::RwLock};
 
-const DEFAULT_COARSE_BUCKET: EpochSpan = EpochSpan::new(60);
+const COARSE_BUCKET_DEFAULT: EpochSpan = EpochSpan::new(60);
 
 pub const BUCKET_WIDTH: EpochSpan = EpochSpan::new(1);
 
-pub const MIN_TTL: Duration = Duration::from_seconds_const(1);
+pub const TTL_MIN: Duration = Duration::from_seconds_const(1);
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EpochSeconds(u64);
@@ -114,7 +114,7 @@ impl Default for EpochSampling {
 	fn default() -> Self {
 		Self {
 			fine_samples: FineSamples::DEFAULT.samples(),
-			coarse_bucket: DEFAULT_COARSE_BUCKET,
+			coarse_bucket: COARSE_BUCKET_DEFAULT,
 			samples_max: Samples::DEFAULT,
 		}
 	}

@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 
-pub fn default_in_process_procedures(builder: RoutinesConfigurator) -> RoutinesConfigurator {
+pub fn in_process_procedures_default(builder: RoutinesConfigurator) -> RoutinesConfigurator {
 	let builder = builder
 		.register_builtin_procedure(Arc::new(set::config::SetConfigProcedure::new()))
 		.register_builtin_procedure(Arc::new(storage::advance::StorageAdvanceProcedure::new()))

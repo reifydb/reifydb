@@ -43,7 +43,7 @@ use crate::{
 	},
 	marker::PendingMarkers,
 	multi::{
-		pending::{ENTRY_OVERHEAD, MAX_BATCH_SIZE, batch_entries::BatchEntries},
+		pending::{BATCH_SIZE_MAX, ENTRY_OVERHEAD, batch_entries::BatchEntries},
 		transaction::MultiTransaction,
 		types::DeltaEntry,
 	},
@@ -319,7 +319,7 @@ impl DeferredFlowCommit {
 		}
 		let count = self.count + entries;
 		let size = self.size + size;
-		if count >= BatchEntries::MAX.entries() || size >= MAX_BATCH_SIZE {
+		if count >= BatchEntries::MAX.entries() || size >= BATCH_SIZE_MAX {
 			return Err(TransactionError::TooLarge.into());
 		}
 		self.count = count;

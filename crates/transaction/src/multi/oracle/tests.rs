@@ -105,7 +105,7 @@ impl GetConfig for PinnedWindowConfig {
 	fn get_config(&self, key: ConfigKey) -> Value {
 		match key {
 			ConfigKey::OracleWindowSize => Value::Uint8(PINNED_WINDOW_SIZE),
-			other => other.default_value(),
+			other => other.value_default(),
 		}
 	}
 
@@ -120,7 +120,7 @@ impl GetConfig for SmallStepConfig {
 	fn get_config(&self, key: ConfigKey) -> Value {
 		match key {
 			ConfigKey::OracleLsnStep => Value::Uint8(8),
-			other => other.default_value(),
+			other => other.value_default(),
 		}
 	}
 
@@ -715,7 +715,7 @@ fn an_evicted_window_is_handed_back_instead_of_freed_inside_the_hold() {
 	cleanup_old_windows(&mut windows, &mut evicted_up_through, CommitVersion(9), &mut evicted);
 
 	assert_eq!(evicted.len(), 1, "the window below the bound must come back to the caller");
-	assert_eq!(evicted[0].max_version(), CommitVersion(9));
+	assert_eq!(evicted[0].version_max(), CommitVersion(9));
 	assert_eq!(windows.len(), 1);
 	assert_eq!(evicted_up_through, CommitVersion(9), "eviction must still raise the too-old bound inside the hold");
 }

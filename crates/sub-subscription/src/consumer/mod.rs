@@ -211,7 +211,7 @@ impl SubscriptionCommitLogConsumer {
 			return;
 		}
 
-		let max_version = entries.iter().map(|entry| entry.version.commit).max().unwrap_or(CommitVersion(0));
+		let version_max = entries.iter().map(|entry| entry.version.commit).max().unwrap_or(CommitVersion(0));
 
 		let (subscribed_changes, lifted_any) = match self.lift_batch(&entries) {
 			Ok(lifted) => lifted,
@@ -235,7 +235,7 @@ impl SubscriptionCommitLogConsumer {
 			delivery.commit_batch();
 			if outcome.is_ok() {
 				for subscription_id in store.active_subscriptions() {
-					position_tracker.update(subscription_id, max_version);
+					position_tracker.update(subscription_id, version_max);
 				}
 			}
 			reply(outcome);
@@ -253,7 +253,7 @@ impl SubscriptionCommitLogConsumer {
 			let done = WorkerDone::new(barrier.clone(), index, spawner.clone());
 			in_flight.push(done.outstanding());
 			if let Err(unsent) = worker.send(SubscriptionWorkerMessage::Dispatch {
-				to_version: max_version,
+				to_version: version_max,
 				changes: changes.clone(),
 				done,
 			}) && let SubscriptionWorkerMessage::Dispatch {

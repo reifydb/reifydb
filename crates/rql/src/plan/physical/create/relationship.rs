@@ -19,7 +19,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use crate::{
 	nodes::create::{CreateRelationshipNode, RelationshipJunction},
 	plan::{
-		logical::{self, resolver::DEFAULT_NAMESPACE},
+		logical::{self, resolver::NAMESPACE_DEFAULT},
 		physical::{Compiler, PhysicalPlan},
 	},
 };
@@ -87,12 +87,12 @@ fn resolve_relationship_namespace<'bump>(
 ) -> Result<NamespaceId, ValueError> {
 	let segments: Vec<&str> = source.namespace.iter().map(|n| n.text()).collect();
 	if segments.is_empty() {
-		let Some(ns) = compiler.catalog.find_namespace_by_name(rx, DEFAULT_NAMESPACE)? else {
+		let Some(ns) = compiler.catalog.find_namespace_by_name(rx, NAMESPACE_DEFAULT)? else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Namespace,
-				namespace: DEFAULT_NAMESPACE.to_string(),
+				namespace: NAMESPACE_DEFAULT.to_string(),
 				name: String::new(),
-				fragment: Fragment::internal(DEFAULT_NAMESPACE),
+				fragment: Fragment::internal(NAMESPACE_DEFAULT),
 			}
 			.into());
 		};
@@ -113,12 +113,12 @@ fn resolve_relationship_namespace<'bump>(
 fn resolve_table_column<'bump>(
 	compiler: &Compiler<'bump>,
 	rx: &mut Transaction<'_>,
-	default_namespace: NamespaceId,
+	namespace_default: NamespaceId,
 	table: &MaybeQualifiedTableIdentifier<'_>,
 	column: &BumpFragment<'_>,
 ) -> Result<(TableId, ColumnId), ValueError> {
 	let namespace = if table.namespace.is_empty() {
-		default_namespace
+		namespace_default
 	} else {
 		let segments: Vec<&str> = table.namespace.iter().map(|n| n.text()).collect();
 		let Some(ns) = compiler.catalog.find_namespace_by_segments(rx, &segments)? else {

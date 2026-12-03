@@ -36,7 +36,7 @@ impl<'a> EvalContext<'a> {
 		static EMPTY_PARAMS: LazyLock<Params> = LazyLock::new(|| Params::None);
 		static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::new);
 		static EMPTY_ROUTINES: LazyLock<Routines> = LazyLock::new(Routines::empty);
-		static DEFAULT_RUNTIME_CONTEXT: LazyLock<RuntimeContext> =
+		static RUNTIME_CONTEXT_DEFAULT: LazyLock<RuntimeContext> =
 			LazyLock::new(|| RuntimeContext::testing(0, 0));
 
 		EvalContext {
@@ -47,7 +47,7 @@ impl<'a> EvalContext<'a> {
 			params: &EMPTY_PARAMS,
 			symbols: &EMPTY_SYMBOL_TABLE,
 			routines: &EMPTY_ROUTINES,
-			runtime_context: &DEFAULT_RUNTIME_CONTEXT,
+			runtime_context: &RUNTIME_CONTEXT_DEFAULT,
 			identity: IdentityId::system(),
 		}
 	}

@@ -12,5 +12,5 @@ pub trait QueryFloor: Send + Sync + 'static {
 }
 
 pub trait ConsumerPositions: Send + Sync + 'static {
-	fn min_position(&self) -> Option<CommitVersion>;
+	fn position_min(&self) -> Option<CommitVersion>;
 }

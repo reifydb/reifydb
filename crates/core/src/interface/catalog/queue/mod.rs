@@ -41,8 +41,8 @@ pub struct Queue {
 
 impl Queue {
 	pub const UNPARTITIONED: Partition = Partition(0);
-	pub const DEFAULT_RETRY_BACKOFF: Duration = Duration::from_seconds_const(10);
-	pub const DEFAULT_RETRY_BACKOFF_CAP: Duration = Duration::from_hours_const(1);
+	pub const RETRY_BACKOFF_DEFAULT: Duration = Duration::from_seconds_const(10);
+	pub const RETRY_BACKOFF_CAP_DEFAULT: Duration = Duration::from_hours_const(1);
 
 	pub fn name(&self) -> &str {
 		&self.name
@@ -116,7 +116,7 @@ impl Default for QueueRetry {
 	fn default() -> Self {
 		Self {
 			attempts: RetryAttempts::DEFAULT.attempts(),
-			backoff: Queue::DEFAULT_RETRY_BACKOFF,
+			backoff: Queue::RETRY_BACKOFF_DEFAULT,
 		}
 	}
 }
@@ -212,7 +212,7 @@ pub fn on_failure(retry: &QueueRetry, state: &QueueItemState, now: DateTime) -> 
 
 	let delay = backoff_delay(
 		retry.backoff,
-		Queue::DEFAULT_RETRY_BACKOFF_CAP,
+		Queue::RETRY_BACKOFF_CAP_DEFAULT,
 		attempts_in_life(state.attempt, state.budget_base),
 	);
 

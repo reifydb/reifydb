@@ -228,11 +228,11 @@ pub mod configs {
 
 	pub const KEY: ColumnId = ColumnId(1);
 	pub const VALUE: ColumnId = ColumnId(2);
-	pub const DEFAULT_VALUE: ColumnId = ColumnId(3);
+	pub const VALUE_DEFAULT: ColumnId = ColumnId(3);
 	pub const DESCRIPTION: ColumnId = ColumnId(4);
 	pub const REQUIRES_RESTART: ColumnId = ColumnId(5);
 
-	pub const ALL: [ColumnId; 5] = [KEY, VALUE, DEFAULT_VALUE, DESCRIPTION, REQUIRES_RESTART];
+	pub const ALL: [ColumnId; 5] = [KEY, VALUE, VALUE_DEFAULT, DESCRIPTION, REQUIRES_RESTART];
 }
 
 pub mod operator_libraries;

@@ -12,7 +12,7 @@ pub const ENTRY_BYTES: usize = 12;
 
 pub const MAGIC: u32 = u32::from_le_bytes(*b"RIDX");
 
-pub const DEFAULT_INTERVAL: ByteSize = ByteSize::from_kib(4);
+pub const INTERVAL_DEFAULT: ByteSize = ByteSize::from_kib(4);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimestampRange {

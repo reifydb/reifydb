@@ -17,7 +17,7 @@ use crate::diagnostic::{
 			update_missing_assignments_block, update_missing_filter_clause,
 		},
 		token::{
-			expected_identifier, max_depth_exceeded, take_negative_value, tokenize_error, unexpected_eof,
+			depth_max_exceeded, expected_identifier, take_negative_value, tokenize_error, unexpected_eof,
 			unexpected_token, unsupported_ast_node, unsupported_token,
 		},
 		types::{
@@ -59,7 +59,7 @@ impl IntoDiagnostic for AstError {
 			} => unsupported_ast_node(node_type, fragment),
 			AstError::MaxDepthExceeded {
 				fragment,
-			} => max_depth_exceeded(fragment),
+			} => depth_max_exceeded(fragment),
 			AstError::DigestInputTypeUnsupported {
 				inner,
 				fragment,

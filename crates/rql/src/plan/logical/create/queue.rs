@@ -294,7 +294,7 @@ pub(crate) fn compile_retry(ast: Option<&AstQueueRetry<'_>>) -> Result<QueueRetr
 
 	let backoff = match &ast.backoff {
 		Some(token) => compile_duration(token, DurationBound::Positive, "'backoff'")?,
-		None => Queue::DEFAULT_RETRY_BACKOFF,
+		None => Queue::RETRY_BACKOFF_DEFAULT,
 	};
 
 	Ok(QueueRetry {

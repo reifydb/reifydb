@@ -179,7 +179,7 @@ fn wide_rows_reach_the_byte_cap_before_the_entry_cap() {
 	let pw = PendingWrites::new();
 	let wide = create_test_pending(CommitVersion(1), "k", &"x".repeat(2 * 1024 * 1024));
 	let per_entry = pw.estimate_size(&wide).as_bytes();
-	let entries_to_byte_cap = pw.max_batch_size().as_bytes() / per_entry;
+	let entries_to_byte_cap = pw.batch_size_max().as_bytes() / per_entry;
 	assert!(
 		entries_to_byte_cap < pw.batch_entries_max().entries(),
 		"a 2 MiB row must trip the 1 GiB byte cap in ~512 entries, far below the 1M entry cap; \

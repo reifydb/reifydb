@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use super::{BUCKET_WIDTH, EpochSampling, EpochSeconds, EpochSpan, MIN_TTL, VersionEpoch, samples::Samples};
+use super::{BUCKET_WIDTH, EpochSampling, EpochSeconds, EpochSpan, TTL_MIN, VersionEpoch, samples::Samples};
 
 fn sec(seconds: u64) -> EpochSeconds {
 	EpochSeconds::new(seconds)
@@ -209,7 +209,7 @@ fn guaranteed_coverage_exceeds_the_default_min_history_horizon() {
 #[test]
 fn the_minimum_ttl_covers_at_least_one_whole_bucket() {
 	assert!(
-		MIN_TTL.to_std().as_secs() >= BUCKET_WIDTH.seconds(),
+		TTL_MIN.to_std().as_secs() >= BUCKET_WIDTH.seconds(),
 		"a TTL at the minimum must span at least one whole bucket, or a row outlives its ttl by a \
 		 multiple of itself"
 	);

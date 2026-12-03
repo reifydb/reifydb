@@ -237,7 +237,7 @@ pub struct Config {
 
 	pub value: Value,
 
-	pub default_value: Value,
+	pub value_default: Value,
 
 	pub description: &'static str,
 

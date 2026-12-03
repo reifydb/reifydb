@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use reifydb_routine::{
-	function::default_in_process_functions,
-	procedure::{clock::set::ClockSetProcedure, default_in_process_procedures},
+	function::in_process_functions_default,
+	procedure::{clock::set::ClockSetProcedure, in_process_procedures_default},
 };
 use reifydb_routine_abi::{Procedure, registry::Routines};
 
 fn registry() -> Routines {
-	default_in_process_procedures(default_in_process_functions(Routines::builder())).configure()
+	in_process_procedures_default(in_process_functions_default(Routines::builder())).configure()
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn alias_returns_same_arc_as_canonical() {
 #[test]
 fn raw_registration_shadows_builtin() {
 	let user_proc: Arc<dyn Procedure> = Arc::new(ClockSetProcedure::new());
-	let r = default_in_process_procedures(Routines::builder()).register_procedure(user_proc.clone()).configure();
+	let r = in_process_procedures_default(Routines::builder()).register_procedure(user_proc.clone()).configure();
 	let resolved = r.get_procedure("clock::set").unwrap();
 	assert!(Arc::ptr_eq(&resolved, &user_proc));
 }

@@ -115,7 +115,7 @@ impl Read for MemoryRows {
 		visit: impl FnMut(&EncodedKey, &[(CommitVersion, &Option<CowVec<u8>>)]) -> ControlFlow<()>,
 	) {
 		let closed: Vec<Arc<ClosedRows>> =
-			self.closed.read().iter().rev().filter(|map| map.min_version() <= cutoff).cloned().collect();
+			self.closed.read().iter().rev().filter(|map| map.version_min() <= cutoff).cloned().collect();
 		walk(closed.iter().map(|map| map.rows()), start, end, false, visit);
 	}
 
@@ -150,8 +150,8 @@ impl Read for MemoryRows {
 		let closed = self.closed.read();
 		let maps = || iter::once(active.rows()).chain(closed.iter().map(|map| map.rows()));
 		RowStats {
-			oldest: maps().filter_map(RowMap::min_version).min(),
-			active_oldest: active.min_version(),
+			oldest: maps().filter_map(RowMap::version_min).min(),
+			active_oldest: active.version_min(),
 			closed_maps: closed.len() as u64,
 		}
 	}
@@ -346,11 +346,11 @@ impl MemoryRows {
 		};
 
 		let mut removed = Vec::new();
-		if active.min_version().is_some_and(|min| min <= below) {
+		if active.version_min().is_some_and(|min| min <= below) {
 			removed.extend(active.compact(&dropped));
 		}
 		for map in closed.iter_mut() {
-			if map.min_version() > below {
+			if map.version_min() > below {
 				continue;
 			}
 			removed.extend(Arc::make_mut(map).compact(&dropped));

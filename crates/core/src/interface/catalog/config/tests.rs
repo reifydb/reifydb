@@ -5,7 +5,7 @@ use super::*;
 
 #[test]
 fn test_optional_duration_default_is_typed_none() {
-	let default = ConfigKey::MetricsSnapshotInterval.default_value();
+	let default = ConfigKey::MetricsSnapshotInterval.value_default();
 	assert!(matches!(
 		default,
 		Value::None {
@@ -139,7 +139,7 @@ fn test_all_contains_every_compact_key_and_has_expected_len() {
 
 #[test]
 fn test_metrics_sample_interval_is_always_on() {
-	assert_eq!(ConfigKey::MetricsSampleInterval.default_value(), Value::duration_seconds(10));
+	assert_eq!(ConfigKey::MetricsSampleInterval.value_default(), Value::duration_seconds(10));
 	assert_eq!(ConfigKey::MetricsSampleInterval.expected_types(), &[ValueType::Duration]);
 	assert!(!ConfigKey::MetricsSampleInterval.is_optional(), "there is no off value, only a cadence");
 	assert!(ConfigKey::MetricsSampleInterval.requires_restart(), "read once at boot");
@@ -153,7 +153,7 @@ fn test_metrics_sample_interval_is_always_on() {
 #[test]
 fn test_metrics_snapshot_interval_accepts_none_and_positive_rejects_zero() {
 	assert_eq!(
-		ConfigKey::MetricsSnapshotInterval.default_value(),
+		ConfigKey::MetricsSnapshotInterval.value_default(),
 		Value::None {
 			inner: ValueType::Duration
 		},
@@ -192,7 +192,7 @@ fn test_metrics_sampler_keys_round_trip() {
 
 #[test]
 fn test_flow_sample_interval_metadata() {
-	assert_eq!(ConfigKey::FlowSampleInterval.default_value(), Value::duration_seconds(60));
+	assert_eq!(ConfigKey::FlowSampleInterval.value_default(), Value::duration_seconds(60));
 	assert_eq!(ConfigKey::FlowSampleInterval.expected_types(), &[ValueType::Duration]);
 	assert!(ConfigKey::FlowSampleInterval.is_optional());
 }
@@ -236,9 +236,9 @@ fn test_flow_full_wake_interval_keeps_production_at_the_old_constant_and_rejects
 
 #[test]
 fn test_flow_latency_knobs_default_to_the_behaviour_they_replaced() {
-	assert_eq!(ConfigKey::FlowWakeCoalesce.default_value(), Value::duration_milliseconds(20));
-	assert_eq!(ConfigKey::FlowActorBatchSize.default_value(), Value::Uint2(8));
-	assert_eq!(ConfigKey::FlowCommitterShards.default_value(), Value::Uint2(1));
+	assert_eq!(ConfigKey::FlowWakeCoalesce.value_default(), Value::duration_milliseconds(20));
+	assert_eq!(ConfigKey::FlowActorBatchSize.value_default(), Value::Uint2(8));
+	assert_eq!(ConfigKey::FlowCommitterShards.value_default(), Value::Uint2(1));
 	assert_eq!(ConfigKey::FlowWakeCoalesce.expected_types(), &[ValueType::Duration]);
 	assert_eq!(ConfigKey::FlowActorBatchSize.expected_types(), &[ValueType::Uint2]);
 	assert_eq!(ConfigKey::FlowCommitterShards.expected_types(), &[ValueType::Uint2]);
@@ -276,7 +276,7 @@ fn test_flow_latency_knobs_reject_values_that_stall_or_break_the_flows() {
 
 #[test]
 fn test_metrics_flush_interval_metadata() {
-	assert_eq!(ConfigKey::MetricsFlushInterval.default_value(), Value::duration_seconds(10));
+	assert_eq!(ConfigKey::MetricsFlushInterval.value_default(), Value::duration_seconds(10));
 	assert_eq!(ConfigKey::MetricsFlushInterval.expected_types(), &[ValueType::Duration]);
 	assert!(!ConfigKey::MetricsFlushInterval.is_optional());
 	assert!(!ConfigKey::MetricsFlushInterval.requires_restart());

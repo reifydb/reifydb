@@ -21,7 +21,7 @@ impl<'bump> Compiler<'bump> {
 		ast: AstAlterSequence<'bump>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		let namespace = if ast.sequence.namespace.is_empty() {
-			vec![BumpFragment::internal(self.bump, resolver::DEFAULT_NAMESPACE)]
+			vec![BumpFragment::internal(self.bump, resolver::NAMESPACE_DEFAULT)]
 		} else {
 			ast.sequence.namespace.clone()
 		};

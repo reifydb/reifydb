@@ -18,7 +18,7 @@ use reifydb_core::value::{
 			sub::sub_columns,
 		},
 		builder::ColumnBuilder,
-		factory::{default_typed, none},
+		factory::{none, typed_default},
 		nulls::split_nulls,
 	},
 };
@@ -158,7 +158,7 @@ pub fn dispatch_two(
 		BasicStrategy::Zero => {
 			let result = kernel(ctx, &args[0], &args[1], op, Overflow::None)?;
 			let view = ColumnView::try_from(&result)?;
-			let (zero_field, zero_array) = default_typed("zero", view.get_type().inner_type().clone(), 1);
+			let (zero_field, zero_array) = typed_default("zero", view.get_type().inner_type().clone(), 1);
 			let zero = ColumnView::try_from((&zero_array, zero_field.as_ref()))?.get_value(0);
 			refill(ctx, &args[0], &args[1], &result, |_| Ok(Some(zero.clone())))
 		}

@@ -40,7 +40,7 @@ pub fn configs() -> Arc<VTable> {
 					dictionary_id: None,
 				},
 				Column {
-					id: DEFAULT_VALUE,
+					id: VALUE_DEFAULT,
 					name: "default_value".to_string(),
 					constraint: TypeConstraint::unconstrained(ValueType::Utf8),
 					properties: vec![],

@@ -138,14 +138,14 @@ impl HealthMonitor {
 		self.components.lock().remove(name);
 	}
 
-	pub fn get_stale_components(&self, max_age: Duration) -> Vec<String> {
+	pub fn get_stale_components(&self, age_max: Duration) -> Vec<String> {
 		let components = self.components.lock();
 		let now = self.clock.instant();
 
 		components
 			.values()
 			.filter_map(|health| {
-				if now.duration_since(&health.last_updated) > max_age.to_std() {
+				if now.duration_since(&health.last_updated) > age_max.to_std() {
 					Some(health.name.clone())
 				} else {
 					None

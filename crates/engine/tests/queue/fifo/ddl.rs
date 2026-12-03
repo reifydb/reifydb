@@ -27,7 +27,7 @@ fn test_create_queue_with_bare_dispatch_applies_defaults() {
 	assert_eq!(queue.ordered_by(), None);
 	assert_eq!(queue.done.ttl, None);
 	assert_eq!(queue.retry.attempts, RetryAttempts::DEFAULT.attempts());
-	assert_eq!(queue.retry.backoff, Queue::DEFAULT_RETRY_BACKOFF);
+	assert_eq!(queue.retry.backoff, Queue::RETRY_BACKOFF_DEFAULT);
 	assert_eq!(queue.columns.len(), 2);
 }
 
@@ -231,7 +231,7 @@ fn test_done_ttl_only_queue_keeps_its_duration() {
 
 	assert_eq!(queue.done.ttl, Some(Duration::from_hours_const(1)));
 	assert_eq!(queue.retry.attempts, RetryAttempts::DEFAULT.attempts());
-	assert_eq!(queue.retry.backoff, Queue::DEFAULT_RETRY_BACKOFF);
+	assert_eq!(queue.retry.backoff, Queue::RETRY_BACKOFF_DEFAULT);
 }
 
 #[test]

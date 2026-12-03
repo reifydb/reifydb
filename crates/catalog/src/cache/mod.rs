@@ -396,7 +396,7 @@ impl CatalogCache {
 		self.0.configs
 			.get(&key)
 			.and_then(|entry| entry.value().get(version))
-			.unwrap_or_else(|| key.default_value())
+			.unwrap_or_else(|| key.value_default())
 	}
 
 	pub fn get_config(&self, key: ConfigKey) -> Value {
@@ -412,7 +412,7 @@ impl CatalogCache {
 		self.0.configs
 			.get(&key)
 			.and_then(|entry| entry.value().get_latest())
-			.unwrap_or_else(|| key.default_value())
+			.unwrap_or_else(|| key.value_default())
 	}
 
 	#[cfg(reifydb_assertions)]
@@ -431,7 +431,7 @@ impl CatalogCache {
 			.map(|&key| Config {
 				key,
 				value: self.get_config_at(key, version),
-				default_value: key.default_value(),
+				value_default: key.value_default(),
 				description: key.description(),
 				requires_restart: key.requires_restart(),
 			})

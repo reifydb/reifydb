@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine::{function::default_in_process_functions, procedure::default_in_process_procedures};
+use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_runtime::context::{clock::Clock, spawner::Spawner, transaction::TransactionContext};
 
 use super::*;
@@ -11,8 +11,8 @@ impl Services {
 		let store = SingleStore::testing_memory();
 
 		let routines_builder = Routines::builder();
-		let routines_builder = default_in_process_functions(routines_builder);
-		let routines_builder = default_in_process_procedures(routines_builder);
+		let routines_builder = in_process_functions_default(routines_builder);
+		let routines_builder = in_process_procedures_default(routines_builder);
 		let routines = routines_builder.configure();
 
 		let services = Self::new(

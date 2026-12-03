@@ -31,7 +31,7 @@ use reifydb_evaluate::{
 	lower::LoweredExpr,
 	stack::{ClosureValue, SymbolTable, Variable},
 };
-use reifydb_routine::function::default_in_process_functions;
+use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::instruction::CompiledClosure;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
@@ -280,7 +280,7 @@ pub fn arith(op: &str, left: Expression, right: Expression) -> Expression {
 }
 
 pub fn registry() -> Routines {
-	default_in_process_functions(Routines::builder()).configure()
+	in_process_functions_default(Routines::builder()).configure()
 }
 
 pub fn call(name: &str, args: Vec<Expression>) -> Expression {

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use reifydb_codec::log::{
 	LogIndex, LogOffset, LogVersion, Term,
-	index::{DEFAULT_INTERVAL, TimestampRange},
+	index::{INTERVAL_DEFAULT, TimestampRange},
 	record::Record,
 	vote::State,
 };
@@ -47,7 +47,7 @@ impl Default for Config {
 		Self {
 			segment_bytes: ByteSize::from_mib(256),
 			segment_age: Duration::from_seconds_const(60),
-			index_interval: DEFAULT_INTERVAL,
+			index_interval: INTERVAL_DEFAULT,
 		}
 	}
 }

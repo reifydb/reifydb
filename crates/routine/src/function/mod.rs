@@ -27,7 +27,7 @@ use reifydb_routine_abi::registry::RoutinesConfigurator;
 
 use crate::function::uuid::{v4::UuidV4, v7::UuidV7};
 
-pub fn default_in_process_functions(builder: RoutinesConfigurator) -> RoutinesConfigurator {
+pub fn in_process_functions_default(builder: RoutinesConfigurator) -> RoutinesConfigurator {
 	builder.register_builtin_function(Arc::new(math::sum::Sum::new()))
 		.register_builtin_function(Arc::new(math::avg::Avg::new()))
 		.register_builtin_function(Arc::new(math::count::Count::new()))

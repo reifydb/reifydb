@@ -17,7 +17,7 @@ fn eviction_is_not_bound_by_a_held_reader() {
 
 	let reader = db.engine().begin_query(IdentityId::root()).unwrap();
 	let (_version, lease) = db.engine().acquire_current_snapshot_lease().unwrap();
-	assert!(db.engine().multi().leases().min_active().is_some(), "the lease must be active or this proves nothing");
+	assert!(db.engine().multi().leases().active_min().is_some(), "the lease must be active or this proves nothing");
 
 	age_past_ttl();
 	await_evicted(&db, "from test::t", 0);

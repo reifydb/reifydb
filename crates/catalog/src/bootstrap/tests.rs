@@ -41,7 +41,7 @@ fn returns_defaults_when_no_tiers_configured() {
 	let keys = [ConfigKey::ThreadsAsync, ConfigKey::ThreadsCoordination, ConfigKey::ThreadsTask];
 	let out = read_configs(&system_ctx(), None, None, &keys).unwrap();
 	for key in keys {
-		assert_eq!(out[&key], key.default_value(), "{key} must fall back to its own default");
+		assert_eq!(out[&key], key.value_default(), "{key} must fall back to its own default");
 	}
 }
 
@@ -51,7 +51,7 @@ fn returns_defaults_when_buffer_is_empty() {
 	let keys = [ConfigKey::ThreadsAsync, ConfigKey::ThreadsCoordination, ConfigKey::ThreadsTask];
 	let out = read_configs(&system_ctx(), Some(&buffer), None, &keys).unwrap();
 	for key in keys {
-		assert_eq!(out[&key], key.default_value(), "{key} must fall back to its own default");
+		assert_eq!(out[&key], key.value_default(), "{key} must fall back to its own default");
 	}
 }
 
@@ -66,7 +66,7 @@ fn reads_persisted_value_from_buffer() {
 	assert_eq!(out[&ConfigKey::ThreadsTask], Value::Uint2(8), "a persisted value must win over the default");
 	assert_eq!(
 		out[&ConfigKey::ThreadsAsync],
-		ConfigKey::ThreadsAsync.default_value(),
+		ConfigKey::ThreadsAsync.value_default(),
 		"a key nobody persisted must still read as its own default"
 	);
 }
@@ -92,7 +92,7 @@ fn tombstone_returns_default() {
 	let out = read_configs(&system_ctx(), Some(&buffer), None, &[ConfigKey::ThreadsTask]).unwrap();
 
 	assert_ne!(out[&ConfigKey::ThreadsTask], Value::Uint2(12), "a tombstoned value must not survive");
-	assert_eq!(out[&ConfigKey::ThreadsTask], ConfigKey::ThreadsTask.default_value());
+	assert_eq!(out[&ConfigKey::ThreadsTask], ConfigKey::ThreadsTask.value_default());
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn rejects_invalid_persisted_value_and_falls_back_to_default() {
 
 	assert_eq!(
 		out[&ConfigKey::ThreadsAsync],
-		ConfigKey::ThreadsAsync.default_value(),
+		ConfigKey::ThreadsAsync.value_default(),
 		"a value the key refuses must not reach the caller"
 	);
 }

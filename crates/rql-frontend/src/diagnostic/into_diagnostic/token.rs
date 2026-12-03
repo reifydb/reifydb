@@ -101,7 +101,7 @@ pub(crate) fn unsupported_ast_node(node_type: String, fragment: Fragment) -> Dia
 	}
 }
 
-pub(crate) fn max_depth_exceeded(fragment: Fragment) -> Diagnostic {
+pub(crate) fn depth_max_exceeded(fragment: Fragment) -> Diagnostic {
 	Diagnostic {
 		code: "AST_010".to_string(),
 		rql: None,

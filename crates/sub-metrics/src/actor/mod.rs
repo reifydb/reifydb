@@ -51,7 +51,7 @@ use crate::{
 mod history;
 mod rows;
 
-fn default_flush_interval() -> Duration {
+fn flush_interval_default() -> Duration {
 	Duration::from_seconds(10).unwrap()
 }
 
@@ -120,7 +120,7 @@ impl MetricsFlushActor {
 			.or_else(|| {
 				self.config.as_ref().map(|c| c.get_config_duration(ConfigKey::MetricsFlushInterval))
 			})
-			.unwrap_or_else(default_flush_interval)
+			.unwrap_or_else(flush_interval_default)
 	}
 
 	fn process_multi_committed(&self, state: &mut MetricsFlushActorState, event: MultiCommittedEvent) {
@@ -137,7 +137,7 @@ impl MetricsFlushActor {
 		self.record_writes(state, writes, version).expect("metrics must read prior versions for write sizes");
 		self.record_deletes(state, deletes, version)
 			.expect("metrics must read prior versions for delete sizes");
-		advance_max_version(&mut state.max_version, version);
+		advance_version_max(&mut state.version_max, version);
 	}
 
 	fn process_multi_swept(&self, state: &mut MetricsFlushActorState, event: MultiSweptEvent) {
@@ -153,7 +153,7 @@ impl MetricsFlushActor {
 
 		record_evictions(state, evictions);
 		record_persists(state, persists);
-		advance_max_version(&mut state.max_version, version);
+		advance_version_max(&mut state.version_max, version);
 	}
 
 	#[inline]
@@ -265,15 +265,15 @@ fn record_persists(state: &mut MetricsFlushActorState, persists: &[MultiPersist]
 }
 
 #[inline]
-fn advance_max_version(max_version: &mut CommitVersion, version: CommitVersion) {
-	if version > *max_version {
-		*max_version = version;
+fn advance_version_max(version_max: &mut CommitVersion, version: CommitVersion) {
+	if version > *version_max {
+		*version_max = version;
 	}
 }
 
 pub struct MetricsFlushActorState {
 	storage_writer: StorageMetricsWriter<SingleStore>,
-	max_version: CommitVersion,
+	version_max: CommitVersion,
 	pending: Vec<RequestExecutedEvent>,
 }
 
@@ -285,7 +285,7 @@ impl MetricsFlushActor {
 		self.drain_request_history(pending).expect("metrics flush must append system::metric::request_history");
 		self.drain_statement_metrics().expect("metrics flush must append system::metric::statement_stats");
 		self.push_object_metrics();
-		emit_stats_processed(&self.event_bus, &mut state.max_version);
+		emit_stats_processed(&self.event_bus, &mut state.version_max);
 	}
 
 	fn push_object_metrics(&self) {
@@ -331,7 +331,7 @@ impl Actor for MetricsFlushActor {
 
 		MetricsFlushActorState {
 			storage_writer: StorageMetricsWriter::new(self.ctx.clone(), self.single_store.clone()),
-			max_version: CommitVersion(0),
+			version_max: CommitVersion(0),
 			pending: Vec::new(),
 		}
 	}
@@ -355,10 +355,10 @@ impl Actor for MetricsFlushActor {
 	fn post_stop(&self) {}
 }
 
-fn emit_stats_processed(event_bus: &EventBus, max_version: &mut CommitVersion) {
-	if max_version.0 > 0 {
-		event_bus.emit(MetricsProcessedEvent::new(*max_version));
-		*max_version = CommitVersion(0);
+fn emit_stats_processed(event_bus: &EventBus, version_max: &mut CommitVersion) {
+	if version_max.0 > 0 {
+		event_bus.emit(MetricsProcessedEvent::new(*version_max));
+		*version_max = CommitVersion(0);
 	}
 }
 

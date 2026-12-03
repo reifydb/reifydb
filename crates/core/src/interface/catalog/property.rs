@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::interface::catalog::id::column::{ColumnId, ColumnPropertyId};
 
-pub const DEFAULT_COLUMN_SATURATION_STRATEGY: ColumnSaturationStrategy = ColumnSaturationStrategy::Error;
+pub const COLUMN_SATURATION_STRATEGY_DEFAULT: ColumnSaturationStrategy = ColumnSaturationStrategy::Error;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ColumnProperty {
@@ -53,10 +53,6 @@ impl ColumnPropertyKind {
 			(0x01, 0x02) => ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None),
 			_ => unimplemented!(),
 		}
-	}
-
-	pub fn default_saturation_strategy() -> Self {
-		Self::Saturation(ColumnSaturationStrategy::default())
 	}
 }
 

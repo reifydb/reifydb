@@ -27,7 +27,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::error::{IdentifierError, ObjectNotFoundError};
 
-pub const DEFAULT_NAMESPACE: &str = "default";
+pub const NAMESPACE_DEFAULT: &str = "default";
 
 pub enum ResolvedSource {
 	Object(ResolvedObject),
@@ -63,14 +63,14 @@ fn resolve_namespace_context(
 	let namespace_str = if !unresolved.namespace.is_empty() {
 		unresolved.namespace.iter().map(|s| s.text()).collect::<Vec<_>>().join("::")
 	} else {
-		DEFAULT_NAMESPACE.to_string()
+		NAMESPACE_DEFAULT.to_string()
 	};
 
 	let ns_def = if !unresolved.namespace.is_empty() {
 		let ns_fragment = unresolved.namespace[0].to_owned().with_text(&namespace_str);
 		catalog.get_namespace_by_name(tx, ns_fragment)?
 	} else {
-		catalog.get_namespace_by_name(tx, DEFAULT_NAMESPACE)?
+		catalog.get_namespace_by_name(tx, NAMESPACE_DEFAULT)?
 	};
 
 	Ok((namespace_str, ns_def))

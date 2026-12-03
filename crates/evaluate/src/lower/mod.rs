@@ -34,7 +34,7 @@ use reifydb_core::{
 		name::display_label,
 	},
 	internal_error,
-	value::column::{arith::ArithOp, factory::default_typed},
+	value::column::{arith::ArithOp, factory::typed_default},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
@@ -424,7 +424,7 @@ fn lower_not<'e>(
 		let fragment = prefix.full_fragment_owned();
 		prefix_apply(&empty_of(&inner.field), &prefix.operator, &fragment)?;
 		if let Some(value_type) = from_field(&inner.field)?.value_type {
-			prefix_apply(&default_typed("probe", value_type, 1), &prefix.operator, &fragment)?;
+			prefix_apply(&typed_default("probe", value_type, 1), &prefix.operator, &fragment)?;
 		}
 	}
 	let nullable = inner.field.is_nullable();

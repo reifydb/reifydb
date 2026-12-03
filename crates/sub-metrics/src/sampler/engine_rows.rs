@@ -82,7 +82,7 @@ pub(crate) fn sweep_markers(engine: &StandardEngine) {
 	let ioc = engine.ioc();
 	if let Some(markers) = ioc.try_resolve::<Arc<dyn MarkerSweep>>() {
 		let version_floor =
-			ioc.try_resolve::<Arc<dyn ConsumerPositions>>().and_then(|positions| positions.min_position());
+			ioc.try_resolve::<Arc<dyn ConsumerPositions>>().and_then(|positions| positions.position_min());
 		markers.sweep(version_floor);
 	}
 }

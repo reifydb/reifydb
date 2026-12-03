@@ -127,7 +127,7 @@ where
 		let mut windows_checked = 0u64;
 		let mut txns_checked = 0u64;
 		for window in state.time_windows.values() {
-			if window.max_version <= version {
+			if window.version_max <= version {
 				continue;
 			}
 			if !has_ranges && !key_hashes.iter().any(|hash| window.might_have_key_hash(*hash)) {

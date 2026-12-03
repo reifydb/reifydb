@@ -223,8 +223,8 @@ pub fn from_json(value: &JsonValue) -> Result<ValueType, String> {
 				ValueType::DECIMAL.precision().expect("decimal carries a precision"),
 				value,
 			)?;
-			let default_scale = ValueType::DECIMAL.scale().expect("decimal carries a scale");
-			let scale = family_param(object, SCALE, default_scale.value(), value)?;
+			let scale_default = ValueType::DECIMAL.scale().expect("decimal carries a scale");
+			let scale = family_param(object, SCALE, scale_default.value(), value)?;
 			let scale = Scale::try_new_with_precision(scale, precision)
 				.map_err(|error| format!("invalid `{SCALE}` {scale}: {error}"))?;
 			Ok(ValueType::decimal(precision, scale))

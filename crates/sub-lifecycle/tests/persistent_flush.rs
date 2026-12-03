@@ -163,7 +163,7 @@ fn the_catalog_default_budget_matches_the_engine_compiled_fallback() {
 	// answers the drain paths. Drift between them makes the scheduled slice and the shutdown slice
 	// silently different sizes.
 	assert_eq!(
-		ConfigKey::MultiFlushSliceBytes.default_value(),
+		ConfigKey::MultiFlushSliceBytes.value_default(),
 		Value::Uint8(FLUSH_BYTE_BUDGET.as_bytes()),
 		"the catalog default and the engine fallback must be the same number of bytes"
 	);
