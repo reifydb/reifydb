@@ -1,0 +1,116 @@
+# Copyright (c) reifydb.com 2026
+# This file is licensed under the Apache-2.0, see license.md file
+
+# Regression: a word after CREATE that the parser does not know used to hit
+# unimplemented!() in parse_create, and the armed fatal hook aborted the
+# process. It must be a diagnostic that names the valid kinds, and points to
+# the closest one when the word is a typo.
+# https://github.com/reifydb/reifydb/issues/320
+
+!admin 'CREATE TABL app::x { id: int4 }'
+---
+> Error AST_005
+>   expected one of NAMESPACE, REMOTE, TABLE, VIEW, DEFERRED, TRANSACTIONAL, RINGBUFFER, SERIES, QUEUE, DICTIONARY, ENUM, INDEX, UNIQUE, PRIMARY, COLUMN, PROCEDURE, FUNCTION, TEST, EVENT, HANDLER, MIGRATION, SOURCE, SINK, HTTP, GRPC, WS, RELATIONSHIP, USER, SERVICE, ROLE, AUTHENTICATION, SESSION, FEATURE, SUBSCRIPTION, found `TABL`
+>
+> LOCATION
+>   line 1, column 8
+>
+> RQL
+>   1 │ CREATE TABL app::x { id: int4 }
+>     │        ~~~~
+>     │
+>     │    found `TABL`
+>
+> HELP
+>   Use TABLE instead
+>
+
+!query 'create tabel app::x { id: int4 }'
+---
+> Error AST_005
+>   expected one of NAMESPACE, REMOTE, TABLE, VIEW, DEFERRED, TRANSACTIONAL, RINGBUFFER, SERIES, QUEUE, DICTIONARY, ENUM, INDEX, UNIQUE, PRIMARY, COLUMN, PROCEDURE, FUNCTION, TEST, EVENT, HANDLER, MIGRATION, SOURCE, SINK, HTTP, GRPC, WS, RELATIONSHIP, USER, SERVICE, ROLE, AUTHENTICATION, SESSION, FEATURE, SUBSCRIPTION, found `tabel`
+>
+> LOCATION
+>   line 1, column 8
+>
+> RQL
+>   1 │ create tabel app::x { id: int4 }
+>     │        ~~~~~
+>     │
+>     │    found `tabel`
+>
+> HELP
+>   Use TABLE instead
+>
+
+!admin 'CREATE BANANA app::x'
+---
+> Error AST_005
+>   expected one of NAMESPACE, REMOTE, TABLE, VIEW, DEFERRED, TRANSACTIONAL, RINGBUFFER, SERIES, QUEUE, DICTIONARY, ENUM, INDEX, UNIQUE, PRIMARY, COLUMN, PROCEDURE, FUNCTION, TEST, EVENT, HANDLER, MIGRATION, SOURCE, SINK, HTTP, GRPC, WS, RELATIONSHIP, USER, SERVICE, ROLE, AUTHENTICATION, SESSION, FEATURE, SUBSCRIPTION, found `BANANA`
+>
+> LOCATION
+>   line 1, column 8
+>
+> RQL
+>   1 │ CREATE BANANA app::x
+>     │        ~~~~~~
+>     │
+>     │    found `BANANA`
+>
+> HELP
+>   Use one of the listed kinds instead
+>
+
+!admin 'CREATE DEFERRED TABLE app::x { id: int4 }'
+---
+> Error AST_005
+>   expected one of VIEW, RINGBUFFER, SERIES, QUEUE, WINDOWED, found `TABLE`
+>
+> LOCATION
+>   line 1, column 17
+>
+> RQL
+>   1 │ CREATE DEFERRED TABLE app::x { id: int4 }
+>     │                 ~~~~~
+>     │
+>     │             found `TABLE`
+>
+> HELP
+>   Use one of the listed kinds instead
+>
+
+!admin 'CREATE DEFERRED VEIW app::v { id: int4 } AS { FROM app::t }'
+---
+> Error AST_005
+>   expected one of VIEW, RINGBUFFER, SERIES, QUEUE, WINDOWED, found `VEIW`
+>
+> LOCATION
+>   line 1, column 17
+>
+> RQL
+>   1 │ CREATE DEFERRED VEIW app::v { id: int4 } AS { FROM app::t }
+>     │                 ~~~~
+>     │
+>     │             found `VEIW`
+>
+> HELP
+>   Use VIEW instead
+>
+
+!admin 'CREATE TRANSACTIONAL TABLE app::x { id: int4 }'
+---
+> Error AST_005
+>   expected one of VIEW, RINGBUFFER, SERIES, found `TABLE`
+>
+> LOCATION
+>   line 1, column 22
+>
+> RQL
+>   1 │ CREATE TRANSACTIONAL TABLE app::x { id: int4 }
+>     │                      ~~~~~
+>     │
+>     │                  found `TABLE`
+>
+> HELP
+>   Use one of the listed kinds instead
+>

@@ -13,8 +13,8 @@ use crate::error::{
 	RqlError,
 	diagnostic::{
 		statement::{
-			break_outside_loop, continue_outside_loop, internal_function_error, missing_input,
-			missing_semicolon,
+			break_outside_loop, continue_outside_loop, index_not_supported, internal_function_error,
+			missing_input, missing_semicolon,
 		},
 		time::{
 			row_ttl_without_time_domain, time_populator_dictionary, time_populator_not_date_time,
@@ -118,6 +118,9 @@ impl IntoDiagnostic for RqlError {
 			RqlError::QueueImmutable {
 				fragment,
 			} => queue_immutable(fragment),
+			RqlError::IndexNotSupported {
+				fragment,
+			} => index_not_supported(fragment),
 			RqlError::ViewNotWritable {
 				namespace,
 				view,

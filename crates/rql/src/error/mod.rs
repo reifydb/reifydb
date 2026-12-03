@@ -132,6 +132,11 @@ pub enum RqlError {
 		fragment: Fragment,
 	},
 
+	#[error("secondary indexes are not supported yet")]
+	IndexNotSupported {
+		fragment: Fragment,
+	},
+
 	#[error("view `{namespace}::{view}` is written only by its flow: {operation} is not allowed")]
 	ViewNotWritable {
 		namespace: String,

@@ -7,6 +7,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::{
+	error::RqlError,
 	nodes,
 	plan::{
 		logical,
@@ -175,6 +176,11 @@ impl<'bump> Compiler<'bump> {
 			LogicalPlan::CallFunction(call_node) => self.compile_call_function(call_node),
 
 			LogicalPlan::DefineClosure(closure_node) => self.compile_define_closure(rx, closure_node),
+
+			LogicalPlan::CreateIndex(create) => Err(RqlError::IndexNotSupported {
+				fragment: create.index.name.to_owned(),
+			}
+			.into()),
 
 			_ => unimplemented!(),
 		}
