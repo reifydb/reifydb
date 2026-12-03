@@ -17,8 +17,8 @@ use crate::{
 pub struct CategorySummary {
 	pub calls: u64,
 	pub total_us: u64,
-	pub min_us: u32,
-	pub max_us: u32,
+	pub duration_min: Duration,
+	pub duration_max: Duration,
 	pub extras_sum: [u64; Extras::MAX.count()],
 }
 
@@ -27,11 +27,12 @@ impl CategorySummary {
 		let was_empty = self.calls == 0;
 		self.calls = self.calls.saturating_add(1);
 		self.total_us = self.total_us.saturating_add(duration_us as u64);
-		if was_empty || duration_us < self.min_us {
-			self.min_us = duration_us;
+		let duration = Duration::from_micros_infallible(duration_us as u64);
+		if was_empty || duration < self.duration_min {
+			self.duration_min = duration;
 		}
-		if duration_us > self.max_us {
-			self.max_us = duration_us;
+		if duration > self.duration_max {
+			self.duration_max = duration;
 		}
 		for (sum, &extra) in self.extras_sum.iter_mut().zip(extras.iter()) {
 			*sum = sum.saturating_add(extra);
@@ -43,11 +44,11 @@ impl CategorySummary {
 	}
 
 	pub fn min(&self) -> Duration {
-		Duration::from_micros_infallible(self.min_us as u64)
+		self.duration_min
 	}
 
 	pub fn max(&self) -> Duration {
-		Duration::from_micros_infallible(self.max_us as u64)
+		self.duration_max
 	}
 
 	pub fn extras(&self) -> &[u64; Extras::MAX.count()] {

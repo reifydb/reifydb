@@ -12,8 +12,8 @@ fn category_summary_fold_tracks_extremes() {
 	s.fold(200, &[0, 0, 0, 0]);
 	assert_eq!(s.calls, 3);
 	assert_eq!(s.total_us, 350);
-	assert_eq!(s.min_us, 50);
-	assert_eq!(s.max_us, 200);
+	assert_eq!(s.duration_min, Duration::from_micros_infallible(50));
+	assert_eq!(s.duration_max, Duration::from_micros_infallible(200));
 	assert_eq!(s.extras_sum, [2, 3, 4, 5]);
 }
 
