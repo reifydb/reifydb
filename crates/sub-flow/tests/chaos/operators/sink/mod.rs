@@ -354,8 +354,8 @@ pub struct Params {
 	pub groups: i32,
 	pub value_ceiling: i64,
 	pub steps: u32,
-	pub max_batch: u32,
-	pub max_live: usize,
+	pub batch_max: u32,
+	pub live_max: usize,
 	pub remove_pct: u32,
 	pub update_pct: u32,
 }
@@ -374,10 +374,10 @@ pub fn drive(seed: u64, params: Params) -> Corpus {
 		Scenario::mixed(params.steps)
 			.with_batch(BatchSize::Geometric {
 				p: 0.45,
-				max: params.max_batch,
+				max: params.batch_max,
 			})
 			.with_mix(params.remove_pct, params.update_pct, 0)
-			.with_max_live(params.max_live),
+			.with_live_max(params.live_max),
 		&mut subject,
 		&workload,
 		&mut model,
@@ -388,14 +388,14 @@ pub fn drive(seed: u64, params: Params) -> Corpus {
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);
-	let max_batch = rng.random_range(1..=8u32);
-	let max_live = rng.random_range(8..=40usize);
+	let batch_max = rng.random_range(1..=8u32);
+	let live_max = rng.random_range(8..=40usize);
 	let kind = match rng.random_range(0..3u32) {
 		0 => Kind::Table,
 		1 => Kind::Series,
-		// Drawn against max_live so both the evicting and non-evicting regimes are reached.
+		// Drawn against live_max so both the evicting and non-evicting regimes are reached.
 		_ => Kind::Ring {
-			capacity: rng.random_range(1..=(max_live as u64 + 4)),
+			capacity: rng.random_range(1..=(live_max as u64 + 4)),
 		},
 	};
 	let layout = match rng.random_range(0..2u32) {
@@ -407,9 +407,9 @@ pub fn random_params(seed: u64) -> (u64, Params) {
 		layout,
 		groups: rng.random_range(1..=5i32),
 		value_ceiling: rng.random_range(4..=100i64),
-		max_batch,
-		steps: rng.random_range(30..=90u32).min((320 / max_batch).max(30)),
-		max_live,
+		batch_max,
+		steps: rng.random_range(30..=90u32).min((320 / batch_max).max(30)),
+		live_max,
 		remove_pct: rng.random_range(5..=35u32),
 		update_pct: rng.random_range(20..=50u32),
 	};
@@ -432,8 +432,8 @@ pub fn params(kind: Kind, layout: Layout) -> Params {
 		groups: 3,
 		value_ceiling: 40,
 		steps: 60,
-		max_batch: 5,
-		max_live: 24,
+		batch_max: 5,
+		live_max: 24,
 		remove_pct: 20,
 		update_pct: 35,
 	}

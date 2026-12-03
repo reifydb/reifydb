@@ -599,7 +599,7 @@ fn a_pre_epoch_instant_round_trips_every_component() {
 }
 
 #[test]
-fn min_and_max_display_the_representable_range_boundaries() {
+fn minimum_and_maximum_display_the_representable_range_boundaries() {
 	assert_eq!(format!("{}", DateTime::MIN), "1677-09-21T00:12:43.145224192Z");
 	assert_eq!(format!("{}", DateTime::MAX), "2262-04-11T23:47:16.854775807Z");
 }

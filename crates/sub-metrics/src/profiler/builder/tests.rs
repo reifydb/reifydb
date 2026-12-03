@@ -6,7 +6,7 @@ use reifydb_profiler::category::ALL_CATEGORIES;
 use super::*;
 
 #[test]
-fn default_enables_all_categories_at_trace() {
+fn the_default_enables_all_categories_at_trace() {
 	let cfg = ProfilerConfigurator::default();
 	for c in ALL_CATEGORIES {
 		assert!(cfg.categories.contains(c));

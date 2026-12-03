@@ -177,8 +177,8 @@ pub struct Params {
 	pub rekey_pct: u32,
 
 	pub steps: u32,
-	pub max_batch: u32,
-	pub max_live: usize,
+	pub batch_max: u32,
+	pub live_max: usize,
 	pub remove_pct: u32,
 	pub update_pct: u32,
 
@@ -207,8 +207,8 @@ pub fn matched_params(variant: Variant) -> Params {
 		none_pct: 10,
 		rekey_pct: 30,
 		steps: 60,
-		max_batch: 5,
-		max_live: 40,
+		batch_max: 5,
+		live_max: 40,
 		remove_pct: 25,
 		update_pct: 30,
 		coord_span_ms: 400_000,
@@ -235,10 +235,10 @@ fn scenario(params: &Params) -> Scenario {
 	Scenario::mixed(params.steps)
 		.with_batch(BatchSize::Geometric {
 			p: 0.45,
-			max: params.max_batch,
+			max: params.batch_max,
 		})
 		.with_mix(params.remove_pct, params.update_pct, 0)
-		.with_max_live(params.max_live)
+		.with_live_max(params.live_max)
 }
 
 pub fn drive(seed: u64, params: Params) -> Corpus {
@@ -375,7 +375,7 @@ fn right_side(seed: u64, params: &Params) -> Vec<JoinRow> {
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);
-	let max_batch = rng.random_range(1..=8u32);
+	let batch_max = rng.random_range(1..=8u32);
 	let params = Params {
 		variant: pick(&mut rng, &VARIANTS),
 		keys: pick(&mut rng, &KEYS),
@@ -384,9 +384,9 @@ pub fn random_params(seed: u64) -> (u64, Params) {
 		right_pct: rng.random_range(20..=80u32),
 		none_pct: rng.random_range(0..=25u32),
 		rekey_pct: rng.random_range(0..=60u32),
-		max_batch,
-		steps: rng.random_range(30..=90u32).min((320 / max_batch).max(30)),
-		max_live: rng.random_range(8..=60usize),
+		batch_max,
+		steps: rng.random_range(30..=90u32).min((320 / batch_max).max(30)),
+		live_max: rng.random_range(8..=60usize),
 		remove_pct: rng.random_range(5..=35u32),
 		update_pct: rng.random_range(5..=40u32),
 		coord_span_ms: rng.random_range(50_000..=800_000u64),

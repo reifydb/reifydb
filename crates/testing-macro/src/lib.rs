@@ -9,7 +9,7 @@ use std::{env, str::FromStr};
 
 use proc_macro::{Delimiter, TokenStream, TokenTree};
 
-const DEFAULT_ITERATIONS: u64 = 32;
+const ITERATIONS_DEFAULT: u64 = 32;
 
 #[proc_macro]
 pub fn chaos_test(input: TokenStream) -> TokenStream {
@@ -105,7 +105,7 @@ fn parse_count(literal: &str) -> Result<u64, String> {
 fn env_count() -> Result<u64, String> {
 	match env::var("ITERATIONS") {
 		Ok(raw) => parse_count(&raw),
-		Err(_) => Ok(DEFAULT_ITERATIONS),
+		Err(_) => Ok(ITERATIONS_DEFAULT),
 	}
 }
 

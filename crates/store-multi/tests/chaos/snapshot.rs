@@ -35,7 +35,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 pub struct Params {
 	pub keyspace: u64,
 	pub seed_commits: u32,
-	pub max_deltas: u64,
+	pub deltas_max: u64,
 	pub remove_pct: u32,
 	pub interleave_pct: u32,
 	pub commit_vs_flush_pct: u32,
@@ -128,7 +128,7 @@ fn drain_with_interleave(
 		if rng.random_range(0u32..100) < p.interleave_pct {
 			if rng.random_range(0u32..100) < p.commit_vs_flush_pct {
 				*version += 1;
-				let count = rng.random_range(1..=p.max_deltas);
+				let count = rng.random_range(1..=p.deltas_max);
 				let deltas = gen_deltas(rng, *version, count, p.keyspace, p.remove_pct);
 				commit_rows(configs, oracle, *version, &deltas);
 			} else {
@@ -169,7 +169,7 @@ pub fn drive(seed: u64, p: Params) {
 	let mut version: u64 = 0;
 	for _ in 0..p.seed_commits {
 		version += 1;
-		let count = rng.random_range(1..=p.max_deltas);
+		let count = rng.random_range(1..=p.deltas_max);
 		let deltas = gen_deltas(&mut rng, version, count, p.keyspace, p.remove_pct);
 		commit_rows(&configs, &mut oracle, version, &deltas);
 	}

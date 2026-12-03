@@ -11,7 +11,7 @@ fn a_fresh_counter_starts_at_zero() {
 }
 
 #[test]
-fn default_matches_new() {
+fn the_default_matches_new() {
 	assert_eq!(Retractions::default().token(), Retractions::new().token());
 }
 

@@ -54,13 +54,13 @@ fn test_exhaustion() {
 fn testault() {
 	let mut txn = create_test_admin_transaction();
 
-	let default_val = (1u64 as u32).saturating_add(99).min(u64::MAX as u32) as u64;
-	let got = GeneratorU64::next(&mut txn, &seq_key("sequence_with_default"), Some(default_val)).unwrap();
-	assert_eq!(got, default_val);
+	let val_default = (1u64 as u32).saturating_add(99).min(u64::MAX as u32) as u64;
+	let got = GeneratorU64::next(&mut txn, &seq_key("sequence_with_default"), Some(val_default)).unwrap();
+	assert_eq!(got, val_default);
 
 	let next_default = (1u64 as u32).saturating_add(998).min(u64::MAX as u32) as u64;
 	let got = GeneratorU64::next(&mut txn, &seq_key("sequence_with_default"), Some(next_default)).unwrap();
-	assert_eq!(got, (default_val as u32).saturating_add(1).min(u64::MAX as u32) as u64);
+	assert_eq!(got, (val_default as u32).saturating_add(1).min(u64::MAX as u32) as u64);
 }
 
 #[test]
@@ -170,16 +170,16 @@ fn test_batched_default() {
 	let mut txn = create_test_admin_transaction();
 
 	let type_range = (u64::MAX as u128).saturating_sub(1u64 as u128);
-	let default_val = (1u64 as u128).saturating_add(99.min(type_range / 4)) as u64;
+	let val_default = (1u64 as u128).saturating_add(99.min(type_range / 4)) as u64;
 	let batch_size = (5000u32.min((type_range / 4) as u32)) as u64;
 	let got =
-		GeneratorU64::next_batched(&mut txn, &seq_key("sequence_with_default"), Some(default_val), batch_size)
+		GeneratorU64::next_batched(&mut txn, &seq_key("sequence_with_default"), Some(val_default), batch_size)
 			.unwrap();
-	assert_eq!(got, default_val);
+	assert_eq!(got, val_default);
 
 	let next_default = (1u64 as u128).saturating_add(998.min(type_range / 3)) as u64;
 	let got =
 		GeneratorU64::next_batched(&mut txn, &seq_key("sequence_with_default"), Some(next_default), batch_size)
 			.unwrap();
-	assert_eq!(got, (default_val as u128).saturating_add(batch_size as u128).min(u64::MAX as u128) as u64);
+	assert_eq!(got, (val_default as u128).saturating_add(batch_size as u128).min(u64::MAX as u128) as u64);
 }

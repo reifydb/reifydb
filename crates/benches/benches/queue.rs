@@ -25,20 +25,20 @@ use reifydb_value::value::{Value, duration::Duration as ValueDuration, frame::fr
 use rustls::crypto::ring::default_provider;
 
 use crate::transport::{
-	ALL_TRANSPORTS, DEFAULT_GRPC_PORT, DEFAULT_HTTP_PORT, DEFAULT_WS_PORT, Driver, Identity, Transport,
+	ALL_TRANSPORTS, Driver, GRPC_PORT_DEFAULT, HTTP_PORT_DEFAULT, Identity, Transport, WS_PORT_DEFAULT,
 };
 
-const DEFAULT_WORKERS: [usize; 4] = [1, 4, 16, 32];
-const DEFAULT_PARTITIONS: [usize; 3] = [1, 16, 128];
-const DEFAULT_BATCH: u64 = 10;
-const DEFAULT_DEPTH: u64 = 10_000;
-const DEFAULT_RATE: u64 = 20_000;
-const DEFAULT_SECONDS: u64 = 3;
-const DEFAULT_KEYS: u64 = 0;
-const DEFAULT_LEASE_SECONDS: u64 = 30;
-const DEFAULT_REPEATS: u64 = 5;
-const DEFAULT_BUDGET_SECONDS: u64 = 30;
-const DEFAULT_WAIT_MILLIS: u64 = 1_000;
+const WORKERS_DEFAULT: [usize; 4] = [1, 4, 16, 32];
+const PARTITIONS_DEFAULT: [usize; 3] = [1, 16, 128];
+const BATCH_DEFAULT: u64 = 10;
+const DEPTH_DEFAULT: u64 = 10_000;
+const RATE_DEFAULT: u64 = 20_000;
+const SECONDS_DEFAULT: u64 = 3;
+const KEYS_DEFAULT: u64 = 0;
+const LEASE_SECONDS_DEFAULT: u64 = 30;
+const REPEATS_DEFAULT: u64 = 5;
+const BUDGET_SECONDS_DEFAULT: u64 = 30;
+const WAIT_MILLIS_DEFAULT: u64 = 1_000;
 const INSERT_BATCH: u64 = 50;
 const ALL_MODES: [Mode; 2] = [Mode::Drain, Mode::Steady];
 const ALL_CLAIMS: [Claim; 2] = [Claim::Poll, Claim::LongPoll];
@@ -211,9 +211,9 @@ fn build_database(serve: bool) -> Database {
 	}
 
 	server::memory()
-		.with_http(|http| http.bind_addr(format!("127.0.0.1:{}", DEFAULT_HTTP_PORT)))
-		.with_ws(|ws| ws.bind_addr(format!("127.0.0.1:{}", DEFAULT_WS_PORT)))
-		.with_grpc(|grpc| grpc.bind_addr(format!("127.0.0.1:{}", DEFAULT_GRPC_PORT)))
+		.with_http(|http| http.bind_addr(format!("127.0.0.1:{}", HTTP_PORT_DEFAULT)))
+		.with_ws(|ws| ws.bind_addr(format!("127.0.0.1:{}", WS_PORT_DEFAULT)))
+		.with_grpc(|grpc| grpc.bind_addr(format!("127.0.0.1:{}", GRPC_PORT_DEFAULT)))
 		.build()
 		.expect("server database builds")
 }
@@ -623,19 +623,19 @@ fn main() {
 	let transports = transports();
 	let modes = modes();
 	let claims = claims();
-	let workers = env_list_usize("WORKERS", &DEFAULT_WORKERS);
-	let partitions = env_list_usize("PARTITIONS", &DEFAULT_PARTITIONS);
-	let repeats = env_u64("REPEATS", DEFAULT_REPEATS);
+	let workers = env_list_usize("WORKERS", &WORKERS_DEFAULT);
+	let partitions = env_list_usize("PARTITIONS", &PARTITIONS_DEFAULT);
+	let repeats = env_u64("REPEATS", REPEATS_DEFAULT);
 
 	let knobs = Knobs {
-		batch: env_u64("BATCH", DEFAULT_BATCH),
-		depth: env_u64("DEPTH", DEFAULT_DEPTH),
-		rate: env_u64("RATE", DEFAULT_RATE),
-		seconds: env_u64("SECONDS", DEFAULT_SECONDS),
-		keys: env_u64("KEYS", DEFAULT_KEYS),
-		lease_seconds: env_u64("LEASE_SECONDS", DEFAULT_LEASE_SECONDS),
-		wait_millis: env_u64("WAIT_MILLIS", DEFAULT_WAIT_MILLIS),
-		budget: ValueDuration::from_seconds(env_u64("BUDGET_SECONDS", DEFAULT_BUDGET_SECONDS) as i64)
+		batch: env_u64("BATCH", BATCH_DEFAULT),
+		depth: env_u64("DEPTH", DEPTH_DEFAULT),
+		rate: env_u64("RATE", RATE_DEFAULT),
+		seconds: env_u64("SECONDS", SECONDS_DEFAULT),
+		keys: env_u64("KEYS", KEYS_DEFAULT),
+		lease_seconds: env_u64("LEASE_SECONDS", LEASE_SECONDS_DEFAULT),
+		wait_millis: env_u64("WAIT_MILLIS", WAIT_MILLIS_DEFAULT),
+		budget: ValueDuration::from_seconds(env_u64("BUDGET_SECONDS", BUDGET_SECONDS_DEFAULT) as i64)
 			.expect("BUDGET_SECONDS is a representable duration"),
 		format: wire_format(),
 	};

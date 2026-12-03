@@ -107,7 +107,7 @@ fn a_bound_that_is_not_a_key_value_is_dropped() {
 		);
 		assert_eq!(chosen, range(None, None), "{value:?}");
 	}
-	let max_end = ranged(
+	let end_max = ranged(
 		&[],
 		&[bound("$1")],
 		None,
@@ -115,7 +115,7 @@ fn a_bound_that_is_not_a_key_value_is_dropped() {
 		ScanLayout::Row,
 		&symbols(vec![("1", Value::Uint8(u64::MAX))]),
 	);
-	assert_eq!(max_end, range(None, None));
+	assert_eq!(end_max, range(None, None));
 }
 
 #[test]

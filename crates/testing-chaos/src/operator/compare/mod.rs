@@ -66,7 +66,7 @@ impl ComparisonResult {
 		self.oracle_incoherent.is_empty() && self.operator_incoherent.is_empty()
 	}
 
-	pub fn format_failure(&self, header_lines: &[String], max_divergent_shown: usize) -> String {
+	pub fn format_failure(&self, header_lines: &[String], divergent_shown_max: usize) -> String {
 		let mut out = String::new();
 		for line in header_lines {
 			let _ = writeln!(out, "{line}");
@@ -78,12 +78,12 @@ impl ComparisonResult {
 			out,
 			"    divergent:         {} (showing first {})",
 			self.divergent.len(),
-			max_divergent_shown
+			divergent_shown_max
 		);
 		let _ = writeln!(out, "    oracle keys not distinct:   {}", self.oracle_incoherent.len());
 		let _ = writeln!(out, "    operator keys not distinct: {}", self.operator_incoherent.len());
 
-		for (idx, dr) in self.divergent.iter().take(max_divergent_shown).enumerate() {
+		for (idx, dr) in self.divergent.iter().take(divergent_shown_max).enumerate() {
 			let _ = writeln!(out);
 			let _ = writeln!(
 				out,

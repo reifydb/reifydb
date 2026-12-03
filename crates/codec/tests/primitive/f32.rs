@@ -111,13 +111,13 @@ fn test_subnormal_values() {
 	let mut row = shape.allocate_pod();
 
 	// Bit comparison, not value comparison: subnormals must survive the slot bit-exact.
-	let min_subnormal = f32::from_bits(0x00000001);
-	shape.set::<f32>(&mut row, 0, min_subnormal);
-	assert_eq!(shape.get::<f32>(&row, 0).to_bits(), min_subnormal.to_bits());
+	let subnormal_min = f32::from_bits(0x00000001);
+	shape.set::<f32>(&mut row, 0, subnormal_min);
+	assert_eq!(shape.get::<f32>(&row, 0).to_bits(), subnormal_min.to_bits());
 
-	let max_subnormal = f32::from_bits(0x007fffff);
-	shape.set::<f32>(&mut row, 0, max_subnormal);
-	assert_eq!(shape.get::<f32>(&row, 0).to_bits(), max_subnormal.to_bits());
+	let subnormal_max = f32::from_bits(0x007fffff);
+	shape.set::<f32>(&mut row, 0, subnormal_max);
+	assert_eq!(shape.get::<f32>(&row, 0).to_bits(), subnormal_max.to_bits());
 
 	let neg_subnormal = f32::from_bits(0x80000001);
 	shape.set::<f32>(&mut row, 0, neg_subnormal);

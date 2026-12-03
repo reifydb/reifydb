@@ -15,9 +15,9 @@ use reifydb_value::{
 };
 use tokio::runtime::{Builder, Runtime};
 
-pub const DEFAULT_HTTP_PORT: u16 = 18190;
-pub const DEFAULT_WS_PORT: u16 = 18191;
-pub const DEFAULT_GRPC_PORT: u16 = 18192;
+pub const HTTP_PORT_DEFAULT: u16 = 18190;
+pub const WS_PORT_DEFAULT: u16 = 18191;
+pub const GRPC_PORT_DEFAULT: u16 = 18192;
 
 pub const ALL_TRANSPORTS: [Transport; 4] = [Transport::Embedded, Transport::Http, Transport::Ws, Transport::Grpc];
 pub const ALL_IDENTITIES: [Identity; 3] = [Identity::Anonymous, Identity::Root, Identity::System];
@@ -51,9 +51,9 @@ impl Transport {
 	pub fn port(self) -> Option<u16> {
 		match self {
 			Transport::Embedded => None,
-			Transport::Http => Some(DEFAULT_HTTP_PORT),
-			Transport::Ws => Some(DEFAULT_WS_PORT),
-			Transport::Grpc => Some(DEFAULT_GRPC_PORT),
+			Transport::Http => Some(HTTP_PORT_DEFAULT),
+			Transport::Ws => Some(WS_PORT_DEFAULT),
+			Transport::Grpc => Some(GRPC_PORT_DEFAULT),
 		}
 	}
 

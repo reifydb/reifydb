@@ -113,7 +113,7 @@ chaos_test!(window_tumbling_sum_chaos, |seed| {
 			drop_secs: 0,
 			groups: 4,
 			steps: 40,
-			max_batch: 5,
+			batch_max: 5,
 			coord_span_ms: 600_000,
 			remove_pct: 30,
 			update_pct: 20,
@@ -130,7 +130,7 @@ chaos_test!(window_tumbling_seal_chaos, |seed| {
 			drop_secs: 45,
 			groups: 3,
 			steps: 60,
-			max_batch: 4,
+			batch_max: 4,
 			coord_span_ms: 400_000,
 			remove_pct: 25,
 			update_pct: 15,
@@ -148,7 +148,7 @@ chaos_test!(window_sliding_sum_chaos, |seed| {
 			drop_secs: 0,
 			groups: 4,
 			steps: 40,
-			max_batch: 5,
+			batch_max: 5,
 			coord_span_ms: 600_000,
 			remove_pct: 30,
 			update_pct: 20,
@@ -167,7 +167,7 @@ chaos_test!(window_sliding_moving_time_chaos, |seed| {
 			drop_secs: 0,
 			groups: 4,
 			steps: 40,
-			max_batch: 5,
+			batch_max: 5,
 			coord_span_ms: 600_000,
 			remove_pct: 30,
 			update_pct: 20,
@@ -186,7 +186,7 @@ chaos_test!(window_rolling_sum_chaos, |seed| {
 			drop_secs: 0,
 			groups: 4,
 			steps: 40,
-			max_batch: 5,
+			batch_max: 5,
 			coord_span_ms: 600_000,
 			remove_pct: 30,
 			update_pct: 20,
@@ -203,7 +203,7 @@ chaos_test!(window_rolling_seal_chaos, |seed| {
 			drop_secs: 45,
 			groups: 3,
 			steps: 60,
-			max_batch: 4,
+			batch_max: 4,
 			coord_span_ms: 400_000,
 			remove_pct: 25,
 			update_pct: 15,
@@ -221,7 +221,7 @@ chaos_test!(window_sliding_seal_chaos, |seed| {
 			drop_secs: 45,
 			groups: 3,
 			steps: 60,
-			max_batch: 4,
+			batch_max: 4,
 			coord_span_ms: 400_000,
 			remove_pct: 25,
 			update_pct: 15,
@@ -240,7 +240,7 @@ chaos_test!(window_tumbling_flow_shaped_chaos, |seed| {
 			drop_secs: 15,
 			groups: 3,
 			steps: 60,
-			max_batch: 5,
+			batch_max: 5,
 			coord_span_ms: 400_000,
 			remove_pct: 20,
 			update_pct: 35,
@@ -255,7 +255,7 @@ fn window_fold_params(drop_secs: u64) -> operators::window::tumbling::Params {
 		drop_secs,
 		groups: 3,
 		steps: 60,
-		max_batch: 4,
+		batch_max: 4,
 		coord_span_ms: 400_000,
 		remove_pct: 30,
 		update_pct: 25,
@@ -298,7 +298,7 @@ fn rolling_fold_params(drop_secs: u64) -> operators::window::rolling::Params {
 		drop_secs,
 		groups: 3,
 		steps: 60,
-		max_batch: 4,
+		batch_max: 4,
 		coord_span_ms: 400_000,
 		remove_pct: 30,
 		update_pct: 25,
@@ -354,7 +354,7 @@ fn the_random_sweeps_reach_the_configurations_that_found_defects() {
 			params.seal_pct + params.remove_pct + params.update_pct <= 85,
 			"inserts must keep at least a 15% share or the corpus never grows: {params:?}"
 		);
-		assert!(params.steps > 0 && params.max_batch > 0 && params.groups > 0, "degenerate draw: {params:?}");
+		assert!(params.steps > 0 && params.batch_max > 0 && params.groups > 0, "degenerate draw: {params:?}");
 	}
 	assert!(zero_drop > 0, "no zero-drop draw in {SEEDS} seeds; the closes-immediately boundary is uncovered");
 	assert!(
@@ -500,8 +500,8 @@ chaos_test!(join_left_keys_1_chaos, |seed| {
 			none_pct: 0,
 			rekey_pct: 0,
 			steps: 50,
-			max_batch: 6,
-			max_live: 24,
+			batch_max: 6,
+			live_max: 24,
 			remove_pct: 30,
 			update_pct: 30,
 			coord_span_ms: 400_000,
@@ -522,8 +522,8 @@ chaos_test!(append_row_space_8_chaos, |seed| {
 		operators::append::Params {
 			row_space: 8,
 			steps: 60,
-			max_batch: 5,
-			max_live: 40,
+			batch_max: 5,
+			live_max: 40,
 			remove_pct: 25,
 			update_pct: 30,
 		},
@@ -540,8 +540,8 @@ fn aggregate_params(agg: Agg, value_ceiling: i64) -> operators::aggregate::Param
 		groups: 4,
 		value_ceiling,
 		steps: 60,
-		max_batch: 5,
-		max_live: 40,
+		batch_max: 5,
+		live_max: 40,
 		remove_pct: 25,
 		update_pct: 30,
 	}
@@ -685,8 +685,8 @@ fn pipeline_params(chain: operators::pipeline::Chain) -> operators::pipeline::Pa
 		groups: 4,
 		value_ceiling: 100,
 		steps: 60,
-		max_batch: 5,
-		max_live: 40,
+		batch_max: 5,
+		live_max: 40,
 		remove_pct: 25,
 		update_pct: 35,
 	}
@@ -741,8 +741,8 @@ fn rowwise_params(shape: operators::rowwise::Shape) -> operators::rowwise::Param
 		shape,
 		value_ceiling: 100,
 		steps: 60,
-		max_batch: 5,
-		max_live: 40,
+		batch_max: 5,
+		live_max: 40,
 		remove_pct: 25,
 		update_pct: 35,
 	}
@@ -961,8 +961,8 @@ fn gate_params(threshold: i64) -> operators::gate::Params {
 		threshold,
 		value_ceiling: 100,
 		steps: 60,
-		max_batch: 5,
-		max_live: 40,
+		batch_max: 5,
+		live_max: 40,
 		remove_pct: 25,
 		update_pct: 35,
 	}
@@ -1068,13 +1068,13 @@ fn the_gate_sweep_reaches_both_ends_of_its_threshold() {
 	assert!(strict > 0, "the sweep must sometimes force admissions to happen later, through updates");
 }
 
-fn take_params(limit: usize, max_live: usize) -> operators::take::Params {
+fn take_params(limit: usize, live_max: usize) -> operators::take::Params {
 	operators::take::Params {
 		limit,
 		value_ceiling: 40,
 		steps: 60,
-		max_batch: 5,
-		max_live,
+		batch_max: 5,
+		live_max,
 		remove_pct: 25,
 		update_pct: 30,
 	}
@@ -1275,13 +1275,13 @@ fn the_take_sweep_reaches_both_sides_of_its_limit() {
 	for seed in 0..400u64 {
 		let (_, params) = operators::take::random_params(seed);
 		assert!(
-			params.max_live <= operators::take::exact_oracle_ceiling(params.limit),
+			params.live_max <= operators::take::exact_oracle_ceiling(params.limit),
 			"the generator must not draw a corpus the exact oracle cannot model: {params:?}"
 		);
-		if params.max_live > params.limit {
+		if params.live_max > params.limit {
 			over += 1;
 		}
-		if params.max_live <= params.limit {
+		if params.live_max <= params.limit {
 			under += 1;
 		}
 		if params.limit == 1 {
@@ -1299,8 +1299,8 @@ fn distinct_params(groups: i32, regroup_pct: u32) -> operators::distinct::Params
 		value_ceiling: 12,
 		regroup_pct,
 		steps: 60,
-		max_batch: 5,
-		max_live: 40,
+		batch_max: 5,
+		live_max: 40,
 		remove_pct: 25,
 		update_pct: 30,
 	}
@@ -1331,7 +1331,7 @@ chaos_test!(distinct_wide_keys_chaos, |seed| {
 		seed,
 		operators::distinct::Params {
 			groups: 32,
-			max_live: 20,
+			live_max: 20,
 			..distinct_params(32, 30)
 		},
 	);
@@ -1491,7 +1491,7 @@ fn the_join_and_append_sweeps_reach_the_shapes_their_operators_are_built_around(
 			"a sweep that starves one side can never join: {params:?}"
 		);
 		assert!(
-			params.steps > 0 && params.max_batch > 0 && params.keys > 0 && params.max_live > 0,
+			params.steps > 0 && params.batch_max > 0 && params.keys > 0 && params.live_max > 0,
 			"degenerate draw: {params:?}"
 		);
 	}
@@ -1504,7 +1504,7 @@ fn the_join_and_append_sweeps_reach_the_shapes_their_operators_are_built_around(
 	for seed in 0..SEEDS {
 		let (_, params) = operators::append::random_params(seed);
 		// A collision across inputs is near-certain once the row space is under the rows drawn into it.
-		if params.row_space <= params.max_live as u64 {
+		if params.row_space <= params.live_max as u64 {
 			collides += 1;
 		}
 		assert!(params.row_space > 0 && params.steps > 0, "degenerate draw: {params:?}");
@@ -1529,8 +1529,8 @@ chaos_test!(join_inner_none_pct_30_chaos, |seed| {
 			none_pct: 30,
 			rekey_pct: 60,
 			steps: 60,
-			max_batch: 4,
-			max_live: 24,
+			batch_max: 4,
+			live_max: 24,
 			remove_pct: 20,
 			update_pct: 40,
 			coord_span_ms: 400_000,
@@ -1555,8 +1555,8 @@ chaos_test!(join_matrix_definedness_flip_chaos, |seed| {
 					none_pct: 30,
 					rekey_pct: 60,
 					steps: 60,
-					max_batch: 4,
-					max_live: 24,
+					batch_max: 4,
+					live_max: 24,
 					remove_pct: 20,
 					update_pct: 40,
 					coord_span_ms: 400_000,
@@ -1594,8 +1594,8 @@ fn the_join_oracles_are_not_interchangeable() {
 				none_pct: 10,
 				rekey_pct: 25,
 				steps: 40,
-				max_batch: 4,
-				max_live: 20,
+				batch_max: 4,
+				live_max: 20,
 				remove_pct: 20,
 				update_pct: 30,
 				coord_span_ms: 400_000,
@@ -2295,7 +2295,7 @@ fn sliding_fold_params(drop_secs: u64) -> sliding::Params {
 		drop_secs,
 		groups: 3,
 		steps: 60,
-		max_batch: 4,
+		batch_max: 4,
 		coord_span_ms: 400_000,
 		remove_pct: 30,
 		update_pct: 25,
@@ -2329,7 +2329,7 @@ fn rolling_slotted_params(drop_secs: u64) -> rolling::Params {
 		drop_secs,
 		groups: 2,
 		steps: 80,
-		max_batch: 4,
+		batch_max: 4,
 		coord_span_ms: 200_000,
 		remove_pct: 30,
 		update_pct: 25,

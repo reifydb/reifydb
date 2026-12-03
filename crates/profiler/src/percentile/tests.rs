@@ -38,9 +38,9 @@ fn percentile_does_not_exceed_max_observed() {
 	for v in [51u32, 80, 120, 200, 419] {
 		h.observe(v);
 	}
-	let max_observed = 419u32;
+	let observed_max = 419u32;
 	let p99 = h.percentile(0.99);
-	assert!(p99 <= max_observed, "p99={p99} exceeded observed max={max_observed}");
+	assert!(p99 <= observed_max, "p99={p99} exceeded observed max={observed_max}");
 }
 
 #[test]

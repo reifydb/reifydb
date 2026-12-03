@@ -17,7 +17,7 @@ use super::common::{PassthroughOperator, passthrough_oracle, simple_kv_shape};
 fn baseline_chaos(steps: u32, supported_ops: SupportedOps) -> Scenario {
 	Scenario::mixed(steps)
 		.with_ops(supported_ops)
-		.with_max_live(50)
+		.with_live_max(50)
 		.with_batch(BatchSize::Constant(1))
 		.with_duplicate_update_burst(0.0)
 		.with_update_as_remove_insert(0.0)
@@ -106,7 +106,7 @@ chaos_test!(passthrough_matches_with_chaos_primitives_at_high_probability, |seed
 		.with_scenario(
 			Scenario::mixed(200)
 				.with_ops(SupportedOps::all())
-				.with_max_live(40)
+				.with_live_max(40)
 				.with_batch(BatchSize::Constant(1))
 				.with_duplicate_update_burst(0.6)
 				.with_update_as_remove_insert(0.4),

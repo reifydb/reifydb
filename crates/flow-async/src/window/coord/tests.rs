@@ -240,7 +240,7 @@ fn floor_to_aligns_onto_span_boundaries() {
 }
 
 #[test]
-fn max_is_the_largest_by_u8() {
+fn maximum_is_the_largest_by_u8() {
 	assert_eq!(<ByU8 as Coord>::MAX, ByU8(u64::MAX));
 	assert!(ByU8(u64::MAX - 1) < <ByU8 as Coord>::MAX);
 }

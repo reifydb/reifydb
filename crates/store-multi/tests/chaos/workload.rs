@@ -35,13 +35,13 @@ fn system_ctx() -> Arc<TransactionContext> {
 #[derive(Clone, Debug)]
 pub struct Params {
 	pub keyspace: u64,
-	pub min_steps: u32,
-	pub max_steps: u32,
+	pub steps_min: u32,
+	pub steps_max: u32,
 	pub commit_pct: u32,
 	pub flush_pct: u32,
 	pub remove_pct: u32,
-	pub max_deltas: u64,
-	pub max_batch: u64,
+	pub deltas_max: u64,
+	pub batch_max: u64,
 }
 
 pub fn distinct_rows(rng: &mut StdRng, count: u64, keyspace: u64) -> Vec<u64> {
@@ -275,11 +275,11 @@ pub fn drive(seed: u64, p: Params) {
 	let mut version: u64 = 0;
 	let mut flush_floor: u64 = 0;
 
-	let steps = rng.random_range(p.min_steps..=p.max_steps);
+	let steps = rng.random_range(p.steps_min..=p.steps_max);
 	for step in 0..steps {
 		let roll = rng.random_range(0u32..100);
 		if version == 0 || roll < p.commit_pct {
-			let count = rng.random_range(1..=p.max_deltas);
+			let count = rng.random_range(1..=p.deltas_max);
 			let rows = distinct_rows(&mut rng, count, p.keyspace);
 			version += 1;
 			let deltas: Vec<(u64, Option<Vec<u8>>)> = rows
@@ -356,7 +356,7 @@ pub fn drive(seed: u64, p: Params) {
 							read,
 						}
 					};
-					let batch = rng.random_range(1..=p.max_batch) as usize;
+					let batch = rng.random_range(1..=p.batch_max) as usize;
 					// Half full-scan, half random sub-range (bounded scan path).
 					if rng.random_range(0u32..2) == 0 {
 						check_range(&configs, &oracle, scope, batch, step);
@@ -383,16 +383,16 @@ pub fn drive(seed: u64, p: Params) {
 /// configurations and extend past each end.
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);
-	let min_steps = rng.random_range(40..=100u32);
+	let steps_min = rng.random_range(40..=100u32);
 	let params = Params {
 		keyspace: pick(&mut rng, &[24u64, 48, 64, 96, 160]),
-		min_steps,
-		max_steps: min_steps + rng.random_range(40..=120u32),
+		steps_min,
+		steps_max: steps_min + rng.random_range(40..=120u32),
 		commit_pct: rng.random_range(30..=60u32),
 		flush_pct: rng.random_range(8..=45u32),
 		remove_pct: rng.random_range(8..=40u32),
-		max_deltas: rng.random_range(2..=10u64),
-		max_batch: rng.random_range(8..=48u64),
+		deltas_max: rng.random_range(2..=10u64),
+		batch_max: rng.random_range(8..=48u64),
 	};
 	(sequence_seed, params)
 }

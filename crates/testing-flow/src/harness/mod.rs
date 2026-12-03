@@ -71,7 +71,7 @@ use reifydb_wal::lsn::Lsn;
 
 const SESSION_KEYSPACES: [KeyspaceId; 3] = [KeyspaceId::SESSION, KeyspaceId::SESSION_MEMBER, KeyspaceId::ROW_INDEX];
 
-const MAX_ROUNDS: u32 = 4_096;
+const ROUNDS_MAX: u32 = 4_096;
 
 pub struct Harness<O> {
 	engine: TestEngine,
@@ -400,8 +400,8 @@ impl<O: HostOperator> Harness<O> {
 			}
 			rounds += 1;
 			assert!(
-				rounds <= MAX_ROUNDS,
-				"timer settling did not reach quiescence within {MAX_ROUNDS} rounds; the operator \
+				rounds <= ROUNDS_MAX,
+				"timer settling did not reach quiescence within {ROUNDS_MAX} rounds; the operator \
 				 keeps arming timers that are already due"
 			);
 			for run in timer_runs(due) {

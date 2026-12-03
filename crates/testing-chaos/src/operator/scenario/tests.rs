@@ -101,7 +101,7 @@ fn primitives_are_off_by_default_so_a_windowed_scenario_draws_nothing_extra() {
 	let scenario = Scenario::windowed(10, 6, 1_000, 2_000);
 	assert!(!Scenario::rolls(scenario.duplicate_update_burst));
 	assert!(!Scenario::rolls(scenario.update_as_remove_insert));
-	assert_eq!(scenario.max_live, None);
+	assert_eq!(scenario.live_max, None);
 	assert_eq!(
 		scenario.batch,
 		BatchSize::Uniform {

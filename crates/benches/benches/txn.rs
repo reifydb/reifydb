@@ -44,8 +44,8 @@ use reifydb_value::{
 	value::{duration::Duration, row_number::RowNumber},
 };
 
-const DEFAULT_TXNS_PER_THREAD: u64 = 50_000;
-const DEFAULT_REPEATS: usize = 5;
+const TXNS_PER_THREAD_DEFAULT: u64 = 50_000;
+const REPEATS_DEFAULT: usize = 5;
 const KEY_STRIDE: u64 = 1_000_000;
 const STALL_THREAD_ID: u64 = 1_000;
 
@@ -324,8 +324,8 @@ fn main() {
 
 	let matrix = env_flag("MATRIX");
 	let explicit_threads = env_opt("THREADS").is_some();
-	let iterations = env_u64("ITERATIONS", DEFAULT_TXNS_PER_THREAD);
-	let repeats = env_usize("REPEATS", DEFAULT_REPEATS);
+	let iterations = env_u64("ITERATIONS", TXNS_PER_THREAD_DEFAULT);
+	let repeats = env_usize("REPEATS", REPEATS_DEFAULT);
 
 	assert!(
 		iterations <= KEY_STRIDE,
@@ -334,7 +334,7 @@ fn main() {
 	);
 	assert!(repeats > 0, "REPEATS must be at least one");
 
-	let default_layouts: &[TableLayout] = if matrix || explicit_threads {
+	let layouts_default: &[TableLayout] = if matrix || explicit_threads {
 		&[TableLayout::SharedTable]
 	} else {
 		&[TableLayout::SharedTable, TableLayout::TablePerThread]
@@ -342,19 +342,19 @@ fn main() {
 	let layouts = env_select(
 		"LAYOUTS",
 		&[("shared_table", TableLayout::SharedTable), ("table_per_thread", TableLayout::TablePerThread)],
-		default_layouts,
+		layouts_default,
 	);
 	assert!(!layouts.is_empty(), "LAYOUTS matched no known table layout");
 
 	let wals = env_select("WAL", &[("log", true), ("nop", false)], &[true]);
 	assert!(!wals.is_empty(), "WAL matched no known commit log mode");
 
-	let default_threads: &[usize] = if matrix {
+	let threads_default: &[usize] = if matrix {
 		&[16, 24, 32]
 	} else {
 		&[1, 2, 4, 8, 12, 16, 24, 32]
 	};
-	let swept = env_list_usize("THREADS", default_threads);
+	let swept = env_list_usize("THREADS", threads_default);
 	assert!(!swept.is_empty(), "THREADS matched no thread count");
 
 	let readers = env_usize("READERS", 0);

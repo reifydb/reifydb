@@ -209,8 +209,8 @@ pub fn create_diff(expected: &str, actual: &str) -> String {
 	let expected_lines: Vec<&str> = expected.lines().collect();
 	let actual_lines: Vec<&str> = actual.lines().collect();
 
-	let max_lines = expected_lines.len().max(actual_lines.len());
-	let differences = collect_differences(&expected_lines, &actual_lines, max_lines);
+	let lines_max = expected_lines.len().max(actual_lines.len());
+	let differences = collect_differences(&expected_lines, &actual_lines, lines_max);
 
 	if differences.is_empty() {
 		output.push_str(&format!("{}\n", "Files are identical but binary comparison failed.".yellow()));
@@ -219,7 +219,7 @@ pub fn create_diff(expected: &str, actual: &str) -> String {
 
 	output.clear();
 
-	let hunks = group_into_hunks(&differences, max_lines);
+	let hunks = group_into_hunks(&differences, lines_max);
 	let hunks_to_show = hunks.iter().take(20).cloned().collect::<Vec<_>>();
 	let remaining_hunks = hunks.len().saturating_sub(20);
 
@@ -230,10 +230,10 @@ pub fn create_diff(expected: &str, actual: &str) -> String {
 }
 
 #[inline]
-fn collect_differences(expected_lines: &[&str], actual_lines: &[&str], max_lines: usize) -> Vec<usize> {
+fn collect_differences(expected_lines: &[&str], actual_lines: &[&str], lines_max: usize) -> Vec<usize> {
 	let mut differences = Vec::new();
 
-	for i in 0..max_lines {
+	for i in 0..lines_max {
 		let expected_line = expected_lines.get(i).copied();
 		let actual_line = actual_lines.get(i).copied();
 
@@ -246,7 +246,7 @@ fn collect_differences(expected_lines: &[&str], actual_lines: &[&str], max_lines
 }
 
 #[inline]
-fn group_into_hunks(differences: &[usize], max_lines: usize) -> Vec<(usize, usize)> {
+fn group_into_hunks(differences: &[usize], lines_max: usize) -> Vec<(usize, usize)> {
 	let context_lines = 3;
 	let mut hunks = Vec::new();
 	let mut current_hunk: Option<(usize, usize)> = None;
@@ -261,7 +261,7 @@ fn group_into_hunks(differences: &[usize], max_lines: usize) -> Vec<(usize, usiz
 				if diff_line <= end + context_lines {
 					current_hunk = Some((start, diff_line + 1));
 				} else {
-					hunks.push((start, (end + context_lines).min(max_lines)));
+					hunks.push((start, (end + context_lines).min(lines_max)));
 					let new_start = diff_line.saturating_sub(context_lines);
 					current_hunk = Some((new_start, diff_line + 1));
 				}
@@ -270,7 +270,7 @@ fn group_into_hunks(differences: &[usize], max_lines: usize) -> Vec<(usize, usiz
 	}
 
 	if let Some((start, end)) = current_hunk {
-		hunks.push((start, (end + context_lines).min(max_lines)));
+		hunks.push((start, (end + context_lines).min(lines_max)));
 	}
 
 	hunks

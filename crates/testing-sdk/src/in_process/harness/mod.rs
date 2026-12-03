@@ -53,7 +53,7 @@ use crate::{
 	},
 };
 
-const MAX_ROUNDS: usize = 8192;
+const ROUNDS_MAX: usize = 8192;
 
 fn bare(value_type: ValueType) -> ValueType {
 	match value_type {
@@ -201,7 +201,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		let flow_watermark = self.txn.flow_watermark().map_or(at, |current| current.max(at));
 		self.txn.set_flow_watermark(flow_watermark);
 		let mut fired = 0usize;
-		for _ in 0..MAX_ROUNDS {
+		for _ in 0..ROUNDS_MAX {
 			let due = TimerWheel::take_due(
 				self.operator_id,
 				&mut self.txn,
@@ -217,7 +217,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 				fired += 1;
 			}
 		}
-		panic!("advance_flow_watermark kept finding due timers after {MAX_ROUNDS} rounds; an operator is \
+		panic!("advance_flow_watermark kept finding due timers after {ROUNDS_MAX} rounds; an operator is \
 			 re-arming at or below the flow watermark it was just woken for, which would spin the real \
 			 wheel too")
 	}

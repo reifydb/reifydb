@@ -41,7 +41,7 @@ use strategy::{ColumnRegistry, ColumnSampler, RowContent, samplers};
 
 use crate::in_process::harness::InProcessOperatorHarness;
 
-const DEFAULT_STEPS: u32 = 200;
+const STEPS_DEFAULT: u32 = 200;
 
 #[derive(Debug)]
 pub enum ChaosError {
@@ -117,7 +117,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> ChaosHarnessBuilder<C> {
 	pub fn new() -> Self {
 		Self {
 			seed: 0,
-			scenario: Scenario::mixed(DEFAULT_STEPS),
+			scenario: Scenario::mixed(STEPS_DEFAULT),
 			supported_ops: SupportedOps::default(),
 			operator_id: OperatorId(1),
 			version: CommitVersion(1),

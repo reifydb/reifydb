@@ -25,7 +25,7 @@ fn swallows_remove_operator_panics_with_seed() {
 		.with_scenario(
 			Scenario::mixed(200)
 				.with_ops(SupportedOps::all())
-				.with_max_live(30)
+				.with_live_max(30)
 				.with_batch(BatchSize::Constant(1))
 				.with_duplicate_update_burst(0.0)
 				.with_update_as_remove_insert(0.0),
@@ -53,7 +53,7 @@ fn swallows_remove_operator_panic_message_mentions_divergence() {
 		.with_scenario(
 			Scenario::mixed(150)
 				.with_ops(SupportedOps::all())
-				.with_max_live(25)
+				.with_live_max(25)
 				.with_batch(BatchSize::Constant(1))
 				.with_duplicate_update_burst(0.0)
 				.with_update_as_remove_insert(0.0),
@@ -79,7 +79,7 @@ chaos_test!(swallows_remove_operator_does_not_diverge_under_no_remove, |seed| {
 		.with_scenario(
 			Scenario::mixed(200)
 				.with_ops(SupportedOps::no_remove())
-				.with_max_live(100)
+				.with_live_max(100)
 				.with_batch(BatchSize::Constant(1))
 				.with_duplicate_update_burst(0.0)
 				.with_update_as_remove_insert(0.0),
@@ -107,7 +107,7 @@ fn a_row_published_twice_is_caught_even_though_every_value_matches() {
 		.with_scenario(
 			Scenario::mixed(40)
 				.with_ops(SupportedOps::insert_only())
-				.with_max_live(20)
+				.with_live_max(20)
 				.with_batch(BatchSize::Constant(1))
 				.with_duplicate_update_burst(0.0)
 				.with_update_as_remove_insert(0.0),

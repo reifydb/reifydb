@@ -73,7 +73,7 @@ fn schedstat_takes_the_run_queue_wait_not_the_cpu_time() {
 }
 
 #[test]
-fn max_open_files_takes_the_soft_limit() {
+fn open_files_max_takes_the_soft_limit() {
 	let content = "Limit                     Soft Limit           Hard Limit           Units\nMax open files            1024                 524288               files\n";
 	assert_eq!(parse_max_open_files(content), Some(1024));
 }

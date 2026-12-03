@@ -10,9 +10,9 @@ use reifydb_core::interface::catalog::config::ConfigKey;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::value::{Value, duration::Duration as ValueDuration, identity::IdentityId};
 
-const DEFAULT_CAPS: [u64; 3] = [1_000, 100_000, 1_000_000];
-const DEFAULT_COMMITS: u64 = 200;
-const DEFAULT_TTL_DRAIN_SECONDS: u64 = 1_800;
+const CAPS_DEFAULT: [u64; 3] = [1_000, 100_000, 1_000_000];
+const COMMITS_DEFAULT: u64 = 200;
+const TTL_DRAIN_SECONDS_DEFAULT: u64 = 1_800;
 const FILL_BATCH: u64 = 1_000;
 const DELETE_BATCH: u64 = 10_000;
 const TTL_SHORT_MAX_CAP: u64 = 100_000;
@@ -142,7 +142,7 @@ fn measure(report: &mut BenchReport, db: &Database, workload: Workload, cap: u64
 }
 
 fn main() {
-	let caps = env_list_u64("CAPS", &DEFAULT_CAPS);
+	let caps = env_list_u64("CAPS", &CAPS_DEFAULT);
 	assert!(!caps.is_empty(), "CAPS matched no capacity");
 	let workloads = env_select(
 		"WORKLOADS",
@@ -150,9 +150,9 @@ fn main() {
 		&[Workload::Append, Workload::Delete, Workload::Ttl],
 	);
 	assert!(!workloads.is_empty(), "WORKLOADS matched no known workload");
-	let commits = env_u64("COMMITS", DEFAULT_COMMITS);
+	let commits = env_u64("COMMITS", COMMITS_DEFAULT);
 	assert!(commits > 0, "COMMITS must be at least one");
-	let drain_seconds = env_u64("TTL_DRAIN_SECONDS", DEFAULT_TTL_DRAIN_SECONDS);
+	let drain_seconds = env_u64("TTL_DRAIN_SECONDS", TTL_DRAIN_SECONDS_DEFAULT);
 
 	let db = build_database();
 	speed_up_evictor(&db);

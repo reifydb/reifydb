@@ -441,11 +441,11 @@ fn test_concurrent_commits_dont_skip_done_until_versions() {
 			handles.push(handle);
 		}
 
-		let mut max_version = CommitVersion(0);
+		let mut version_max = CommitVersion(0);
 		let mut success_count = 0;
 		for handle in handles {
 			if let Some(v) = handle.join().unwrap() {
-				max_version = max_version.max(v);
+				version_max = version_max.max(v);
 				success_count += 1;
 			}
 		}
@@ -456,15 +456,15 @@ fn test_concurrent_commits_dont_skip_done_until_versions() {
 			NUM_CONCURRENT, success_count
 		);
 
-		let reached = oracle.command.wait_for_mark_timeout(max_version, Duration::from_seconds(5).unwrap());
-		assert!(reached, "done until did not reach {} within timeout", max_version.0);
+		let reached = oracle.command.wait_for_mark_timeout(version_max, Duration::from_seconds(5).unwrap());
+		assert!(reached, "done until did not reach {} within timeout", version_max.0);
 
 		let done_until = oracle.command.done_until();
 		assert_eq!(
-			done_until, max_version,
-			"Done until race condition detected! done_until={} but max_version={}. \
+			done_until, version_max,
+			"Done until race condition detected! done_until={} but version_max={}. \
 			 Some version was skipped.",
-			done_until.0, max_version.0
+			done_until.0, version_max.0
 		);
 	}
 }
@@ -539,7 +539,7 @@ fn sustained_concurrent_disjoint_commits_all_reach_done_until() {
 	for t in 0..THREADS {
 		let oracle = oracle.clone();
 		handles.push(thread::spawn(move || {
-			let mut max_version = CommitVersion(0);
+			let mut version_max = CommitVersion(0);
 			for i in 0..PER_THREAD {
 				let key = create_test_key(&format!("key_{}_{}", t, i));
 				let mut conflicts = ConflictManager::new();
@@ -550,7 +550,7 @@ fn sustained_concurrent_disjoint_commits_all_reach_done_until() {
 						..
 					} => {
 						oracle.done_commit(version);
-						max_version = max_version.max(version);
+						version_max = version_max.max(version);
 					}
 					other => panic!(
 						"disjoint keys must never conflict, got variant {:?}",
@@ -558,21 +558,21 @@ fn sustained_concurrent_disjoint_commits_all_reach_done_until() {
 					),
 				}
 			}
-			max_version
+			version_max
 		}));
 	}
 
-	let mut max_version = CommitVersion(0);
+	let mut version_max = CommitVersion(0);
 	for handle in handles {
-		max_version = max_version.max(handle.join().unwrap());
+		version_max = version_max.max(handle.join().unwrap());
 	}
 
-	let reached = oracle.command.wait_for_mark_timeout(max_version, Duration::from_seconds(5).unwrap());
+	let reached = oracle.command.wait_for_mark_timeout(version_max, Duration::from_seconds(5).unwrap());
 	assert!(
 		reached,
 		"done_until stalled below {}; a commit was serviced without registering on \
 		 done until or a waiter was never woken",
-		max_version.0
+		version_max.0
 	);
 }
 

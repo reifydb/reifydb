@@ -6,11 +6,11 @@ use std::time::Instant;
 use reifydb_value::value::duration::Duration;
 use tokio::time::sleep;
 
-pub fn default_timeout() -> Duration {
+pub fn timeout_default() -> Duration {
 	Duration::from_seconds(5).unwrap()
 }
 
-pub fn default_poll_interval() -> Duration {
+pub fn poll_interval_default() -> Duration {
 	Duration::from_milliseconds(1).unwrap()
 }
 
@@ -49,7 +49,7 @@ pub async fn wait_for<F>(condition: F, message: &str)
 where
 	F: Fn() -> bool,
 {
-	wait_for_condition(condition, default_timeout(), default_poll_interval(), message).await;
+	wait_for_condition(condition, timeout_default(), poll_interval_default(), message).await;
 }
 
 #[cfg(test)]

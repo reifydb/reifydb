@@ -40,7 +40,7 @@ pub struct Params {
 	pub fold: Fold,
 	pub groups: i32,
 	pub steps: u32,
-	pub max_batch: u32,
+	pub batch_max: u32,
 
 	/// How far apart coordinates are drawn. Read against `gap_ms`: a span far wider than the gap
 	/// rotates constantly, a span narrower than it keeps one session open and exercises extension
@@ -83,7 +83,7 @@ fn drive_with(seed: u64, params: Params, move_pct: u32) -> Corpus {
 		Scenario::mixed(params.steps)
 			.with_batch(BatchSize::Geometric {
 				p: 0.45,
-				max: params.max_batch,
+				max: params.batch_max,
 			})
 			.with_mix(params.remove_pct, params.update_pct, 0)
 			.with_coord_span(params.coord_span_ms),
@@ -101,7 +101,7 @@ pub fn params(gap_ms: u64, coord_span_ms: u64, fold: Fold) -> Params {
 		fold,
 		groups: 3,
 		steps: 60,
-		max_batch: 6,
+		batch_max: 6,
 		coord_span_ms,
 		remove_pct: 20,
 		update_pct: 30,
@@ -110,7 +110,7 @@ pub fn params(gap_ms: u64, coord_span_ms: u64, fold: Fold) -> Params {
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);
-	let max_batch = rng.random_range(1..=8u32);
+	let batch_max = rng.random_range(1..=8u32);
 	let gap_ms = rng.random_range(0..=5_000u64);
 	let params = Params {
 		gap_ms,
@@ -120,8 +120,8 @@ pub fn random_params(seed: u64) -> (u64, Params) {
 			_ => Fold::Max,
 		},
 		groups: rng.random_range(1..=5i32),
-		max_batch,
-		steps: rng.random_range(30..=90u32).min((320 / max_batch).max(30)),
+		batch_max,
+		steps: rng.random_range(30..=90u32).min((320 / batch_max).max(30)),
 		// Deliberately spans both sides of the gap so rotation and extension are both reached.
 		coord_span_ms: rng.random_range(1_000..=20_000u64),
 		remove_pct: rng.random_range(5..=35u32),

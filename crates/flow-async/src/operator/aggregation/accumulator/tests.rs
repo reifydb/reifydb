@@ -344,7 +344,7 @@ fn avg_is_decimal_and_inverts() {
 }
 
 #[test]
-fn min_max_via_multiset_invert() {
+fn minimum_maximum_via_multiset_invert() {
 	let mut a = accumulator(&[SlotKind::Min, SlotKind::Max]);
 	for (seq, v) in [5, 8, 6].into_iter().enumerate() {
 		add(&mut a, seq as u64, vec![i4(v), i4(v)]);

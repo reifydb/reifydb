@@ -26,14 +26,14 @@ use crate::{
 
 pub struct Params {
 	pub keyspace: u64,
-	pub min_steps: u32,
-	pub max_steps: u32,
+	pub steps_min: u32,
+	pub steps_max: u32,
 	pub commit_pct: u32,
 	pub flush_pct: u32,
 	pub histgc_pct: u32,
 	pub remove_pct: u32,
-	pub max_deltas: u64,
-	pub max_batch: u64,
+	pub deltas_max: u64,
+	pub batch_max: u64,
 }
 
 fn historical_gc(store: &StandardMultiStore, cutoff: CommitVersion) {
@@ -62,7 +62,7 @@ pub fn drive(seed: u64, p: Params) {
 
 	let mut version: u64 = 0;
 
-	let steps = rng.random_range(p.min_steps..=p.max_steps);
+	let steps = rng.random_range(p.steps_min..=p.steps_max);
 	for step in 0..steps {
 		let roll = rng.random_range(0u32..100);
 		let flush_hi = p.commit_pct + p.flush_pct;
@@ -70,7 +70,7 @@ pub fn drive(seed: u64, p: Params) {
 
 		if version == 0 || roll < p.commit_pct {
 			version += 1;
-			let count = rng.random_range(1..=p.max_deltas);
+			let count = rng.random_range(1..=p.deltas_max);
 			let rows = distinct_rows(&mut rng, count, p.keyspace);
 			let mut deltas: Vec<(u64, Option<Vec<u8>>)> = Vec::new();
 			for row in rows {
@@ -122,7 +122,7 @@ pub fn drive(seed: u64, p: Params) {
 					check_get_many(&configs, &oracle, &rows, version, step);
 				}
 				_ => {
-					let batch = rng.random_range(1..=p.max_batch) as usize;
+					let batch = rng.random_range(1..=p.batch_max) as usize;
 					check_range(
 						&configs,
 						&oracle,

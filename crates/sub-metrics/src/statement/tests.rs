@@ -30,7 +30,7 @@ fn record_updates_all_fields() {
 }
 
 #[test]
-fn min_max_tracking() {
+fn duration_min_max_tracking() {
 	let s = StatementMetricsAggregate::new("q".into());
 	s.record(micros(100), Duration::zero(), 0, true);
 	s.record(micros(50), Duration::zero(), 0, true);

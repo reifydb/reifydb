@@ -66,7 +66,7 @@ fn clone_keeps_lease_alive_until_last_clone_drops() {
 }
 
 #[test]
-fn min_active_tracks_smallest_version() {
+fn active_min_tracks_smallest_version() {
 	let leases = VersionLeases::new();
 	let _a = leases.try_acquire(CommitVersion(20), CommitVersion(0)).expect("acquire");
 	let _b = leases.try_acquire(CommitVersion(15), CommitVersion(0)).expect("acquire");

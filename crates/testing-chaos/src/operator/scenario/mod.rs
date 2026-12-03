@@ -109,7 +109,7 @@ pub struct Scenario {
 
 	pub drain_at_ms: u64,
 
-	pub max_live: Option<usize>,
+	pub live_max: Option<usize>,
 
 	pub duplicate_update_burst: f64,
 
@@ -119,19 +119,19 @@ pub struct Scenario {
 }
 
 impl Scenario {
-	pub fn windowed(steps: u32, max_batch: u32, coord_span_ms: u64, drain_at_ms: u64) -> Self {
+	pub fn windowed(steps: u32, batch_max: u32, coord_span_ms: u64, drain_at_ms: u64) -> Self {
 		Self {
 			steps,
 			batch: BatchSize::Uniform {
 				min: 1,
-				max: max_batch,
+				max: batch_max,
 			},
 			remove_pct: 0,
 			update_pct: 0,
 			tick_pct: 0,
 			coord_span_ms,
 			drain_at_ms,
-			max_live: None,
+			live_max: None,
 			duplicate_update_burst: 0.0,
 			update_as_remove_insert: 0.0,
 			mixed_batches: false,
@@ -150,7 +150,7 @@ impl Scenario {
 			tick_pct: 0,
 			coord_span_ms: 0,
 			drain_at_ms: 0,
-			max_live: Some(50),
+			live_max: Some(50),
 			duplicate_update_burst: 0.3,
 			update_as_remove_insert: 0.1,
 			mixed_batches: true,
@@ -188,8 +188,8 @@ impl Scenario {
 		self
 	}
 
-	pub fn with_max_live(mut self, max_live: usize) -> Self {
-		self.max_live = Some(max_live);
+	pub fn with_live_max(mut self, live_max: usize) -> Self {
+		self.live_max = Some(live_max);
 		self
 	}
 

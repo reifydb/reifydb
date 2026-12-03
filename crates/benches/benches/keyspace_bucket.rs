@@ -30,7 +30,7 @@ use reifydb_core::{
 use reifydb_store_operator::resident::bucket::write::StandardBucket;
 
 const INLINE: usize = 64;
-const DEFAULT_REPEATS: usize = 5;
+const REPEATS_DEFAULT: usize = 5;
 
 struct Counting;
 
@@ -311,7 +311,7 @@ impl KeyspaceVisitor for OrderCheck {
 
 fn main() {
 	let sizes = env_list_usize("KEYS", &[10_000, 100_000]);
-	let repeats = env_usize("REPEATS", DEFAULT_REPEATS);
+	let repeats = env_usize("REPEATS", REPEATS_DEFAULT);
 	let widest = KEYSPACES.iter().map(|spec| spec.suffix_width()).max().unwrap_or(0);
 	assert!(widest <= INLINE, "widest suffix is {widest} bytes, inline key holds {INLINE}");
 

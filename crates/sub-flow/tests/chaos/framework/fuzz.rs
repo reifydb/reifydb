@@ -12,8 +12,8 @@ use reifydb_testing_chaos::fuzz::pick;
 /// lands in that band across sizes spanning two orders of magnitude.
 const DROP_RATIOS: [(u64, u64); 5] = [(0, 1), (1, 2), (1, 1), (2, 1), (3, 1)];
 
-const MIN_INSERT_PCT: u32 = 15;
-const MAX_ROWS: u32 = 240;
+const INSERT_PCT_MIN: u32 = 15;
+const ROWS_MAX: u32 = 240;
 
 pub fn drop_secs(rng: &mut StdRng, size_secs: u64) -> u64 {
 	let (numerator, denominator) = pick(rng, &DROP_RATIOS);
@@ -30,7 +30,7 @@ pub fn coord_span_ms(rng: &mut StdRng, size_secs: u64) -> u64 {
 pub struct Mix {
 	pub groups: i32,
 	pub steps: u32,
-	pub max_batch: u32,
+	pub batch_max: u32,
 	pub remove_pct: u32,
 	pub update_pct: u32,
 	pub seal_pct: u32,
@@ -40,9 +40,9 @@ pub struct Mix {
 /// shares are drawn against a shrinking remainder: drawn independently they can sum past 100, and a
 /// sweep that seals and retracts more often than it inserts runs against a mostly empty operator.
 pub fn mix(rng: &mut StdRng) -> Mix {
-	let max_batch = rng.random_range(1..=6u32);
-	let steps = rng.random_range(20..=80u32).min((MAX_ROWS / max_batch).max(20));
-	let budget = 100 - MIN_INSERT_PCT;
+	let batch_max = rng.random_range(1..=6u32);
+	let steps = rng.random_range(20..=80u32).min((ROWS_MAX / batch_max).max(20));
+	let budget = 100 - INSERT_PCT_MIN;
 	let seal_pct = rng.random_range(5..=40u32.min(budget));
 	let remove_pct = rng.random_range(0..=30u32.min(budget - seal_pct));
 	let update_pct = rng.random_range(0..=25u32.min(budget - seal_pct - remove_pct));
@@ -50,7 +50,7 @@ pub fn mix(rng: &mut StdRng) -> Mix {
 	Mix {
 		groups: rng.random_range(1..=6i32),
 		steps,
-		max_batch,
+		batch_max,
 		remove_pct,
 		update_pct,
 		seal_pct,

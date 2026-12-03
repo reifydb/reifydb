@@ -71,10 +71,10 @@ fn random_shape(seed: u64) -> (u64, Shape) {
 	(sequence_seed, shape)
 }
 
-fn random_mixed(seed: u64, max_txs: u32, max_ops: u32) -> (Schedule, Vec<Box<dyn Invariant>>) {
+fn random_mixed(seed: u64, txs_max: u32, ops_max: u32) -> (Schedule, Vec<Box<dyn Invariant>>) {
 	let mut rng = StdRng::seed_from_u64(seed);
 
-	let num_txs = rng.random_range(1..=max_txs) as usize;
+	let num_txs = rng.random_range(1..=txs_max) as usize;
 
 	let mut tx_ops: Vec<Vec<Op>> = Vec::new();
 	for _ in 0..num_txs {
@@ -87,7 +87,7 @@ fn random_mixed(seed: u64, max_txs: u32, max_ops: u32) -> (Schedule, Vec<Box<dyn
 			Op::BeginQuery
 		});
 
-		let n = rng.random_range(0..=max_ops);
+		let n = rng.random_range(0..=ops_max);
 		for _ in 0..n {
 			let key = format!("k{}", rng.random_range(0..KEY_SPACE));
 			let op = if is_write {

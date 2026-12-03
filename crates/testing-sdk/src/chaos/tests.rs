@@ -47,7 +47,7 @@ fn shape(fields: &[(&str, ValueType)]) -> RowShape {
 
 #[test]
 fn types_compile() {
-	let _ = Scenario::mixed(DEFAULT_STEPS);
+	let _ = Scenario::mixed(STEPS_DEFAULT);
 	let _ = SupportedOps::default();
 	let _ = SupportedOps::insert_only();
 	let _ = SupportedOps::no_remove();
@@ -68,7 +68,7 @@ fn types_compile() {
 fn the_builder_default_is_the_mixed_corpus_it_replaced() {
 	let builder = ChaosHarness::<NostateMount<NoOpOperator>>::builder();
 	assert_eq!(builder.scenario.steps, 200);
-	assert_eq!(builder.scenario.max_live, Some(50));
+	assert_eq!(builder.scenario.live_max, Some(50));
 	assert_eq!(builder.scenario.duplicate_update_burst, 0.3);
 	assert_eq!(builder.scenario.update_as_remove_insert, 0.1);
 	assert_eq!(

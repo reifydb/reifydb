@@ -53,7 +53,7 @@ fn a_single_chunk_yields_its_own_min_and_max() {
 }
 
 #[test]
-fn min_and_max_fold_across_every_chunk() {
+fn minimum_and_maximum_fold_across_every_chunk() {
 	let t = data(vec![("id", ValueType::Int4, int4_chunks(&[&[40, 50], &[41, 42], &[3, 44]]))]);
 	let stats = stats_of(&t);
 	assert_eq!(stats[0].min, Some(Value::Int4(3)), "min lives in the last chunk");
@@ -118,7 +118,7 @@ fn stats_follow_schema_order() {
 }
 
 #[test]
-fn min_and_max_carry_the_columns_own_type() {
+fn minimum_and_maximum_carry_the_columns_own_type() {
 	let t = data(vec![("id", ValueType::Int4, int4_chunks(&[&[5, 6]]))]);
 	let stats = stats_of(&t);
 	assert!(matches!(stats[0].min, Some(Value::Int4(_))));

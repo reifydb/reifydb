@@ -377,36 +377,36 @@ fn test_fingerprint_mixed_constrained_and_unconstrained() {
 
 #[test]
 fn test_fingerprint_bytes_max_edge_values() {
-	let min_value = vec![make_constrained_field(
+	let value_min = vec![make_constrained_field(
 		"data",
 		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(1))),
 	)];
-	let max_value = vec![make_constrained_field(
+	let value_max = vec![make_constrained_field(
 		"data",
 		TypeConstraint::with_constraint(ValueType::Blob, Constraint::BytesMax(FieldBytes::new(u32::MAX))),
 	)];
 
 	assert_ne!(
-		compute_fingerprint(RowFamily::Table, &min_value),
-		compute_fingerprint(RowFamily::Table, &max_value),
+		compute_fingerprint(RowFamily::Table, &value_min),
+		compute_fingerprint(RowFamily::Table, &value_max),
 		"Blob(1) should differ from Blob(MAX)"
 	);
 }
 
 #[test]
 fn test_fingerprint_decimal_edge_precision_scale() {
-	let min_precision = vec![make_constrained_field(
+	let precision_min = vec![make_constrained_field(
 		"amount",
 		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(1), Scale::new(0))),
 	)];
-	let max_precision = vec![make_constrained_field(
+	let precision_max = vec![make_constrained_field(
 		"amount",
 		TypeConstraint::unconstrained(ValueType::decimal(Precision::new(76), Scale::new(76))),
 	)];
 
 	assert_ne!(
-		compute_fingerprint(RowFamily::Table, &min_precision),
-		compute_fingerprint(RowFamily::Table, &max_precision),
+		compute_fingerprint(RowFamily::Table, &precision_min),
+		compute_fingerprint(RowFamily::Table, &precision_max),
 		"Decimal(1,0) should differ from Decimal(76,76)"
 	);
 }

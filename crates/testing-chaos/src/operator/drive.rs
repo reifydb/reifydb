@@ -108,7 +108,7 @@ where
 						}
 					}
 				} else {
-					let room = match scenario.max_live {
+					let room = match scenario.live_max {
 						Some(cap) => cap.saturating_sub(live.len()),
 						None => usize::MAX,
 					};
@@ -191,7 +191,7 @@ where
 			}
 		} else {
 			let drawn = scenario.batch.draw(&mut rng) as usize;
-			let room = match scenario.max_live {
+			let room = match scenario.live_max {
 				Some(cap) => cap.saturating_sub(live.len()),
 				None => usize::MAX,
 			};

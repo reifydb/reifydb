@@ -75,7 +75,7 @@ fn run_volume(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome 
 fn run_min(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 	ChaosHarness::<PlainDriver<MinTumbling>>::builder()
 		.with_input_shape(common::tumbling_shape())
-		.with_output_shape(common::min_out_shape())
+		.with_output_shape(common::minimum_out_shape())
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["group", "window_start"])
 		.with_time_column("slot")
@@ -154,7 +154,7 @@ fn volume_empty_stream_is_empty() {
 }
 
 #[test]
-fn min_matches_across_configs_and_seeds() {
+fn minimum_matches_across_configs_and_seeds() {
 	for &seed in &common::SEEDS {
 		{
 			run_min(false, common::baseline(150, SupportedOps::insert_only()), seed).assert_matches();
@@ -167,7 +167,7 @@ fn min_matches_across_configs_and_seeds() {
 }
 
 #[test]
-fn min_handles_none_inputs() {
+fn minimum_handles_none_inputs() {
 	for &seed in &common::SEEDS {
 		{
 			run_min(true, common::full_chaos(200), seed).assert_matches();

@@ -20,7 +20,7 @@ use super::common::{PassthroughOperator, passthrough_oracle, simple_kv_shape};
 fn cfg(duplicate_update_burst: f64, update_as_remove_insert: f64) -> Scenario {
 	Scenario::mixed(200)
 		.with_ops(SupportedOps::all())
-		.with_max_live(40)
+		.with_live_max(40)
 		.with_batch(BatchSize::Constant(1))
 		.with_duplicate_update_burst(duplicate_update_burst)
 		.with_update_as_remove_insert(update_as_remove_insert)

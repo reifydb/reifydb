@@ -73,7 +73,7 @@ pub fn settings(with: &ApplyWith) -> WindowSettings<ByDateTime> {
 pub fn baseline(steps: u32, ops: SupportedOps) -> Scenario {
 	Scenario::mixed(steps)
 		.with_ops(ops)
-		.with_max_live(40)
+		.with_live_max(40)
 		.with_batch(BatchSize::Constant(1))
 		.with_duplicate_update_burst(0.0)
 		.with_update_as_remove_insert(0.0)
@@ -84,7 +84,7 @@ pub fn baseline(steps: u32, ops: SupportedOps) -> Scenario {
 pub fn full_chaos(steps: u32) -> Scenario {
 	Scenario::mixed(steps)
 		.with_ops(SupportedOps::all())
-		.with_max_live(30)
+		.with_live_max(30)
 		.with_batch(BatchSize::Geometric {
 			p: 0.4,
 			max: 8,
@@ -958,7 +958,7 @@ pub fn volume_out_shape() -> RowShape {
 	)
 }
 
-pub fn min_out_shape() -> RowShape {
+pub fn minimum_out_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![

@@ -131,14 +131,14 @@ fn registry_kv(k_range: Range<u64>) -> Arc<ColumnRegistry> {
 	Arc::new(reg)
 }
 
-fn cfg(steps: u32, max_live: usize, ops: SupportedOps) -> Scenario {
-	cfg_with_chaos(steps, max_live, ops, 0.0, 0.0)
+fn cfg(steps: u32, live_max: usize, ops: SupportedOps) -> Scenario {
+	cfg_with_chaos(steps, live_max, ops, 0.0, 0.0)
 }
 
-fn cfg_with_chaos(steps: u32, max_live: usize, ops: SupportedOps, dup_burst: f64, rewrite: f64) -> Scenario {
+fn cfg_with_chaos(steps: u32, live_max: usize, ops: SupportedOps, dup_burst: f64, rewrite: f64) -> Scenario {
 	Scenario::mixed(steps)
 		.with_ops(ops)
-		.with_max_live(max_live)
+		.with_live_max(live_max)
 		.with_batch(BatchSize::Constant(1))
 		.with_duplicate_update_burst(dup_burst)
 		.with_update_as_remove_insert(rewrite)

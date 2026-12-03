@@ -28,7 +28,7 @@ pub struct Params {
 	pub drop_secs: u64,
 	pub groups: i32,
 	pub steps: u32,
-	pub max_batch: u32,
+	pub batch_max: u32,
 	pub coord_span_ms: u64,
 	pub remove_pct: u32,
 	pub update_pct: u32,
@@ -90,7 +90,7 @@ fn drive_with<W: Workload<Row = WindowRow>>(
 		seed,
 		Scenario::windowed(
 			params.steps,
-			params.max_batch,
+			params.batch_max,
 			params.coord_span_ms,
 			params.coord_span_ms + size_ms + drop_ms + 10_000,
 		)
@@ -114,7 +114,7 @@ pub fn random_params(seed: u64) -> (u64, Params) {
 		drop_secs,
 		groups: mix.groups,
 		steps: mix.steps,
-		max_batch: mix.max_batch,
+		batch_max: mix.batch_max,
 		coord_span_ms,
 		remove_pct: mix.remove_pct,
 		update_pct: mix.update_pct,

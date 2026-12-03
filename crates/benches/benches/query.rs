@@ -29,17 +29,17 @@ use reifydb_value::value::duration::Duration;
 use rustls::crypto::ring::default_provider;
 
 use crate::transport::{
-	ALL_IDENTITIES, ALL_TRANSPORTS, DEFAULT_GRPC_PORT, DEFAULT_HTTP_PORT, DEFAULT_WS_PORT, Driver, Identity,
-	Transport,
+	ALL_IDENTITIES, ALL_TRANSPORTS, Driver, GRPC_PORT_DEFAULT, HTTP_PORT_DEFAULT, Identity, Transport,
+	WS_PORT_DEFAULT,
 };
 
-const DEFAULT_REPEATS: u64 = 5;
+const REPEATS_DEFAULT: u64 = 5;
 const SEED: u64 = 20260803;
-const DEFAULT_SCALES: [u64; 2] = [10_000, 100_000];
-const DEFAULT_THREADS: [usize; 3] = [1, 4, 16];
-const DEFAULT_ITERATIONS: u64 = 20_000;
-const DEFAULT_BUDGET_SECONDS: u64 = 3;
-const DEFAULT_WARMUP: u64 = 200;
+const SCALES_DEFAULT: [u64; 2] = [10_000, 100_000];
+const THREADS_DEFAULT: [usize; 3] = [1, 4, 16];
+const ITERATIONS_DEFAULT: u64 = 20_000;
+const BUDGET_SECONDS_DEFAULT: u64 = 3;
+const WARMUP_DEFAULT: u64 = 200;
 const OVERRUN_FACTOR: u32 = 2;
 
 set_global_allocator!();
@@ -80,9 +80,9 @@ fn build_database(serve: bool) -> Database {
 	}
 
 	server::memory()
-		.with_http(|http| http.bind_addr(format!("127.0.0.1:{}", DEFAULT_HTTP_PORT)))
-		.with_ws(|ws| ws.bind_addr(format!("127.0.0.1:{}", DEFAULT_WS_PORT)))
-		.with_grpc(|grpc| grpc.bind_addr(format!("127.0.0.1:{}", DEFAULT_GRPC_PORT)))
+		.with_http(|http| http.bind_addr(format!("127.0.0.1:{}", HTTP_PORT_DEFAULT)))
+		.with_ws(|ws| ws.bind_addr(format!("127.0.0.1:{}", WS_PORT_DEFAULT)))
+		.with_grpc(|grpc| grpc.bind_addr(format!("127.0.0.1:{}", GRPC_PORT_DEFAULT)))
 		.build()
 		.expect("server database builds")
 }
@@ -253,12 +253,12 @@ fn print_repro(scenario: &Scenario, query: &str, transport: Transport, identity:
 fn main() {
 	let _ = default_provider().install_default();
 
-	let scales = env_list_u64("SCALES", &DEFAULT_SCALES);
-	let threads = env_list_usize("THREADS", &DEFAULT_THREADS);
-	let iterations = env_u64("ITERATIONS", DEFAULT_ITERATIONS);
-	let warmup = env_u64("WARMUP", DEFAULT_WARMUP);
-	let budget = Duration::from_seconds_const(env_u64("BUDGET_SECONDS", DEFAULT_BUDGET_SECONDS) as i64);
-	let repeats = env_u64("REPEATS", DEFAULT_REPEATS);
+	let scales = env_list_u64("SCALES", &SCALES_DEFAULT);
+	let threads = env_list_usize("THREADS", &THREADS_DEFAULT);
+	let iterations = env_u64("ITERATIONS", ITERATIONS_DEFAULT);
+	let warmup = env_u64("WARMUP", WARMUP_DEFAULT);
+	let budget = Duration::from_seconds_const(env_u64("BUDGET_SECONDS", BUDGET_SECONDS_DEFAULT) as i64);
+	let repeats = env_u64("REPEATS", REPEATS_DEFAULT);
 	let only = env_opt("SCENARIO");
 	let only_query = env_opt("QUERY");
 	let transports = transports();

@@ -85,14 +85,14 @@ fn test_alias_colon() {
 		panic!("not infix")
 	};
 
-	let Ast::CallFunction(min_call) = &*projection.left else {
+	let Ast::CallFunction(call_min) = &*projection.left else {
 		panic!("not call function")
 	};
-	assert_eq!(min_call.function.name.text(), "min");
-	assert!(min_call.function.namespaces.is_empty());
+	assert_eq!(call_min.function.name.text(), "min");
+	assert!(call_min.function.namespaces.is_empty());
 
-	assert_eq!(min_call.arguments.len(), 1);
-	let identifier = min_call.arguments.nodes[0].as_identifier();
+	assert_eq!(call_min.arguments.len(), 1);
+	let identifier = call_min.arguments.nodes[0].as_identifier();
 	assert_eq!(identifier.text(), "age");
 
 	assert!(matches!(projection.operator, InfixOperator::As(_)));

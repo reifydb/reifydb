@@ -8,7 +8,7 @@ fn parse(text: &str) -> Result<(i256, u8), ParseError> {
 }
 
 #[test]
-fn max_is_seventy_six_nines_and_min_is_its_negation() {
+fn maximum_is_seventy_six_nines_and_minimum_is_its_negation() {
 	assert_eq!(MAX.to_string(), "9".repeat(76));
 	assert_eq!(MIN.to_string(), format!("-{}", "9".repeat(76)));
 	assert!(in_range(MAX) && in_range(MIN));

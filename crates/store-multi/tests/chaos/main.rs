@@ -28,13 +28,13 @@ chaos_test!(multi_store_chaos, |seed| {
 		seed,
 		Params {
 			keyspace: 96,
-			min_steps: 60,
-			max_steps: 160,
+			steps_min: 60,
+			steps_max: 160,
 			commit_pct: 45,
 			flush_pct: 20,
 			remove_pct: 25,
-			max_deltas: 6,
-			max_batch: 40,
+			deltas_max: 6,
+			batch_max: 40,
 		},
 	);
 });
@@ -46,13 +46,13 @@ chaos_test!(multi_store_flush_heavy_chaos, |seed| {
 		seed,
 		Params {
 			keyspace: 64,
-			min_steps: 80,
-			max_steps: 200,
+			steps_min: 80,
+			steps_max: 200,
 			commit_pct: 40,
 			flush_pct: 40,
 			remove_pct: 30,
-			max_deltas: 5,
-			max_batch: 24,
+			deltas_max: 5,
+			batch_max: 24,
 		},
 	);
 });
@@ -64,14 +64,14 @@ chaos_test!(multi_store_lifecycle_chaos, |seed| {
 		seed,
 		lifecycle::Params {
 			keyspace: 600,
-			min_steps: 120,
-			max_steps: 240,
+			steps_min: 120,
+			steps_max: 240,
 			commit_pct: 40,
 			flush_pct: 16,
 			histgc_pct: 8,
 			remove_pct: 22,
-			max_deltas: 14,
-			max_batch: 32,
+			deltas_max: 14,
+			batch_max: 32,
 		},
 	);
 });
@@ -82,13 +82,13 @@ chaos_test!(multi_object_isolation_chaos, |seed| {
 		seed,
 		multiobject::Params {
 			keyspace: 240,
-			min_steps: 120,
-			max_steps: 240,
+			steps_min: 120,
+			steps_max: 240,
 			commit_pct: 40,
 			flush_pct: 16,
 			remove_pct: 22,
-			max_deltas: 12,
-			max_batch: 32,
+			deltas_max: 12,
+			batch_max: 32,
 		},
 	);
 });
@@ -101,7 +101,7 @@ chaos_test!(multi_store_snapshot_chaos, |seed| {
 		snapshot::Params {
 			keyspace: 220,
 			seed_commits: 60,
-			max_deltas: 12,
+			deltas_max: 12,
 			remove_pct: 22,
 			interleave_pct: 70,
 			commit_vs_flush_pct: 60,

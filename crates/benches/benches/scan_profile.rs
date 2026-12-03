@@ -21,12 +21,12 @@ use tracing_subscriber::{
 	registry::LookupSpan,
 };
 
-const DEFAULT_SCENARIO: &str = "scan";
-const DEFAULT_QUERY: &str = "full_scan";
-const DEFAULT_BATCH_SIZE: u64 = 128;
-const DEFAULT_SCALE: u64 = 100_000;
-const DEFAULT_ITERATIONS: u64 = 20;
-const DEFAULT_WARMUP: u64 = 3;
+const SCENARIO_DEFAULT: &str = "scan";
+const QUERY_DEFAULT: &str = "full_scan";
+const BATCH_SIZE_DEFAULT: u64 = 128;
+const SCALE_DEFAULT: u64 = 100_000;
+const ITERATIONS_DEFAULT: u64 = 20;
+const WARMUP_DEFAULT: u64 = 3;
 
 set_global_allocator!();
 
@@ -141,20 +141,20 @@ fn run(db: &Database, rql: &str, iterations: u64) -> ValueDuration {
 }
 
 fn main() {
-	let scale = env_u64("SCALES", DEFAULT_SCALE);
-	let iterations = env_u64("ITERATIONS", DEFAULT_ITERATIONS);
-	let warmup = env_u64("WARMUP", DEFAULT_WARMUP);
+	let scale = env_u64("SCALES", SCALE_DEFAULT);
+	let iterations = env_u64("ITERATIONS", ITERATIONS_DEFAULT);
+	let warmup = env_u64("WARMUP", WARMUP_DEFAULT);
 
-	let scenario_name = env_opt("SCENARIO").unwrap_or_else(|| DEFAULT_SCENARIO.to_string());
+	let scenario_name = env_opt("SCENARIO").unwrap_or_else(|| SCENARIO_DEFAULT.to_string());
 	let scenario =
 		by_name(&scenario_name).unwrap_or_else(|| panic!("scenario '{}' is not registered", scenario_name));
-	let query_name = env_opt("QUERY").unwrap_or_else(|| DEFAULT_QUERY.to_string());
+	let query_name = env_opt("QUERY").unwrap_or_else(|| QUERY_DEFAULT.to_string());
 	let query = scenario
 		.query(&query_name)
 		.unwrap_or_else(|| panic!("scenario '{}' defines no query '{}'", scenario_name, query_name));
 	let rql = query.rql.render(&mut StdRng::seed_from_u64(0), scale, 0);
 
-	let batch_size = env_u64("BATCH_SIZE", DEFAULT_BATCH_SIZE) as u16;
+	let batch_size = env_u64("BATCH_SIZE", BATCH_SIZE_DEFAULT) as u16;
 	let db = embedded::memory()
 		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(batch_size))
 		.build()

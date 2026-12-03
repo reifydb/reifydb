@@ -235,7 +235,7 @@ fn basic_and_overflow_variants_match_a_repeated_constant() {
 }
 
 #[test]
-fn default_variants_match_a_repeated_constant() {
+fn the_default_variants_match_a_repeated_constant() {
 	// A 1-row fallback must fill every overflowed row, not only row 0, and a none constant must stay none on every
 	// row.
 	let mut wrong = Vec::new();

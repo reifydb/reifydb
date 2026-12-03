@@ -31,7 +31,7 @@ pub struct Params {
 	pub drop_secs: u64,
 	pub groups: i32,
 	pub steps: u32,
-	pub max_batch: u32,
+	pub batch_max: u32,
 	pub coord_span_ms: u64,
 	pub remove_pct: u32,
 	pub update_pct: u32,
@@ -99,7 +99,7 @@ fn drive_with(seed: u64, params: Params, fold: Fold, immutable_ms: Option<u64>) 
 		seed,
 		Scenario::windowed(
 			params.steps,
-			params.max_batch,
+			params.batch_max,
 			params.coord_span_ms,
 			params.coord_span_ms + size_ms + drop_ms + 10_000,
 		)
@@ -123,7 +123,7 @@ pub fn random_params(seed: u64) -> (u64, Params) {
 		drop_secs,
 		groups: mix.groups,
 		steps: mix.steps,
-		max_batch: mix.max_batch,
+		batch_max: mix.batch_max,
 		coord_span_ms,
 		remove_pct: mix.remove_pct,
 		update_pct: mix.update_pct,
@@ -174,16 +174,16 @@ pub fn drive_flow_shaped(seed: u64, params: Params) -> Corpus {
 		Scenario {
 			batch: BatchSize::Geometric {
 				p: 0.45,
-				max: params.max_batch,
+				max: params.batch_max,
 			},
 			..Scenario::windowed(
 				params.steps,
-				params.max_batch,
+				params.batch_max,
 				params.coord_span_ms,
 				params.coord_span_ms + size_ms + drop_ms + 10_000,
 			)
 			.with_mix(params.remove_pct, params.update_pct, params.seal_pct)
-			.with_max_live(24)
+			.with_live_max(24)
 			.with_duplicate_update_burst(0.5)
 			.with_update_as_remove_insert(0.35)
 		},

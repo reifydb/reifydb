@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use crate::{
-	dataset::{DEFAULT_INSERT_BATCH, Dataset},
+	dataset::{Dataset, INSERT_BATCH_DEFAULT},
 	error::TestingScenarioError,
 	profile::{Profile, Scale},
 	query::{NamedQuery, OperationKind},
@@ -58,7 +58,7 @@ impl Scenario {
 						seed.table,
 						seed.columns,
 						seed.rows(scale),
-						DEFAULT_INSERT_BATCH,
+						INSERT_BATCH_DEFAULT,
 					)
 					.into_iter()
 					.map(|rql| Statement {

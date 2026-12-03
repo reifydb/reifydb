@@ -39,7 +39,7 @@ impl<'a, S: Subject> Session<'a, S> {
 		}
 	}
 
-	pub fn drain(&mut self, at_ms: u64, max_ticks: usize) -> Result<usize, ValueError> {
+	pub fn drain(&mut self, at_ms: u64, ticks_max: usize) -> Result<usize, ValueError> {
 		let mut ticks = 0;
 		loop {
 			let before = self.view.len();
@@ -48,7 +48,7 @@ impl<'a, S: Subject> Session<'a, S> {
 			if self.view.len() == before || self.view.is_empty() {
 				return Ok(ticks);
 			}
-			assert!(ticks < max_ticks, "ticking did not reach quiescence within {ticks} ticks");
+			assert!(ticks < ticks_max, "ticking did not reach quiescence within {ticks} ticks");
 		}
 	}
 

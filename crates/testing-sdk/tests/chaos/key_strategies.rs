@@ -22,7 +22,7 @@ use super::common::{PassthroughOperator, passthrough_oracle, simple_kv_shape};
 fn cfg(steps: u32) -> Scenario {
 	Scenario::mixed(steps)
 		.with_ops(SupportedOps::all())
-		.with_max_live(30)
+		.with_live_max(30)
 		.with_batch(BatchSize::Constant(1))
 		.with_duplicate_update_burst(0.0)
 		.with_update_as_remove_insert(0.0)

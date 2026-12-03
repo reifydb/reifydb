@@ -296,11 +296,11 @@ pub fn create_subscription_error(rql: &str) -> reifydb_value::error::Diagnostic 
 		.diagnostic()
 }
 
-pub fn random_rows(seed: u64, count: usize, max_id: i32) -> Vec<Row> {
+pub fn random_rows(seed: u64, count: usize, id_max: i32) -> Vec<Row> {
 	let mut rng = StdRng::seed_from_u64(seed);
 	(0..count)
 		.map(|_| Row {
-			id: rng.random_range(1..=max_id),
+			id: rng.random_range(1..=id_max),
 			qty: rng.random_range(0..1000),
 			ts_ms: rng.random_range(0..1_000_000),
 		})

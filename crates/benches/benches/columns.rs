@@ -36,8 +36,8 @@ use reifydb_value::value::{
 };
 use uuid::Uuid;
 
-const DEFAULT_ROWS: usize = 1_000_000;
-const DEFAULT_REPEATS: usize = 5;
+const ROWS_DEFAULT: usize = 1_000_000;
+const REPEATS_DEFAULT: usize = 5;
 const CHUNK_ROWS: usize = 65_536;
 const SCAN_BATCH: usize = 1_024;
 const CONCAT_BATCHES: usize = 16;
@@ -362,9 +362,9 @@ fn bench_engine(report: &mut BenchReport, rows: usize, repeats: usize) {
 }
 
 fn main() {
-	let rows = env_usize("ROWS", DEFAULT_ROWS);
+	let rows = env_usize("ROWS", ROWS_DEFAULT);
 	let engine_rows = env_usize("ENGINE_ROWS", rows);
-	let repeats = env_usize("REPEATS", DEFAULT_REPEATS);
+	let repeats = env_usize("REPEATS", REPEATS_DEFAULT);
 	println!("rows={rows} engine_rows={engine_rows} repeats={repeats}");
 
 	let mut report = BenchReport::new("columns");

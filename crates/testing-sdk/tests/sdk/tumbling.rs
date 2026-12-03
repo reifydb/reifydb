@@ -698,7 +698,7 @@ fn multiple_groups_isolate_state() {
 }
 
 #[test]
-fn min_update_replacing_minimum_raises_window_min() {
+fn minimum_update_replacing_minimum_raises_window_min() {
 	// Raising the minimum away is what a running scalar min cannot do; the multiset has to
 	// surface the next-smallest value instead.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestMin>>::new()
@@ -756,7 +756,7 @@ fn sealing_forgets_window_state_in_the_store() {
 }
 
 #[test]
-fn min_remove_duplicate_keeps_value_until_last_removed() {
+fn minimum_remove_duplicate_keeps_value_until_last_removed() {
 	// Removing one of two equal values must not evict the value itself from the multiset.
 	let mut h = InProcessOperatorHarnessBuilder::<PlainDriver<TestMin>>::new()
 		.with(window_with())

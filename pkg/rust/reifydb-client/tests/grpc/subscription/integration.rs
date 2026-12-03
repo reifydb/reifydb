@@ -25,7 +25,7 @@ use crate::{
 const NUM_TABLES: usize = 5;
 const NUM_TASKS: usize = 10;
 const ITERATIONS_PER_TASK: usize = 5;
-const MAX_RETRIES: usize = 3;
+const RETRIES_MAX: usize = 3;
 const NUM_CONNECTIONS: usize = 50;
 
 const NUM_CLIENTS_MANY: usize = 20;
@@ -836,7 +836,7 @@ fn test_stress_concurrent_connect_disconnect() {
 								counter.fetch_add(1, Ordering::SeqCst);
 								break;
 							}
-							Err(e) if retries < MAX_RETRIES
+							Err(e) if retries < RETRIES_MAX
 								&& e.to_string().contains("TXN_001") =>
 							{
 								retries += 1;

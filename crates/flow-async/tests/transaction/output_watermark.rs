@@ -131,7 +131,7 @@ fn a_hydrated_output_watermark_is_never_foldable_before_its_producer_publishes()
 }
 
 #[test]
-fn max_wins_resumes_once_a_hydrated_entry_has_been_superseded() {
+fn maximum_wins_resumes_once_a_hydrated_entry_has_been_superseded() {
 	// Superseding must apply exactly once, otherwise every later publish overwrites a higher live output watermark.
 	let output_watermarks = OutputWatermarks::default();
 

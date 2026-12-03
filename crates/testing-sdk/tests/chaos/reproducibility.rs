@@ -22,7 +22,7 @@ fn build_and_run(seed: u64) -> ChaosOutcome {
 		.with_scenario(
 			Scenario::mixed(100)
 				.with_ops(SupportedOps::all())
-				.with_max_live(30)
+				.with_live_max(30)
 				.with_batch(BatchSize::Geometric {
 					p: 0.4,
 					max: 8,

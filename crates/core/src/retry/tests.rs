@@ -181,7 +181,7 @@ fn exponential_cap_saturates_at_max() {
 }
 
 #[test]
-fn default_uses_jittered_backoff() {
+fn the_default_uses_jittered_backoff() {
 	let s = RetryStrategy::default();
 	assert_eq!(s.attempts_max, Attempts::new(20));
 	let Backoff::ExponentialJitter {

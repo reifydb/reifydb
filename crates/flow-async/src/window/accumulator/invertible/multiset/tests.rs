@@ -44,17 +44,17 @@ impl WindowAccumulator for MinAccumulator {
 }
 
 #[test]
-fn min_add_remove_is_inverse_even_when_probe_is_new_minimum() {
+fn minimum_add_remove_is_inverse_even_when_probe_is_new_minimum() {
 	assert_add_remove_is_inverse::<MinAccumulator>(&[of64(5.0), of64(8.0), of64(6.0)], of64(1.0));
 }
 
 #[test]
-fn min_add_remove_is_inverse_for_duplicate_value() {
+fn minimum_add_remove_is_inverse_for_duplicate_value() {
 	assert_add_remove_is_inverse::<MinAccumulator>(&[of64(5.0), of64(5.0), of64(8.0)], of64(5.0));
 }
 
 #[test]
-fn min_is_order_independent() {
+fn minimum_is_order_independent() {
 	assert_order_independent::<MinAccumulator>(&[of64(3.0), of64(1.0), of64(4.0), of64(1.0), of64(5.0)]);
 }
 

@@ -32,7 +32,7 @@ mod max {
 	}
 
 	#[test]
-	fn max_outranks_every_ordinary_window() {
+	fn maximum_outranks_every_ordinary_window() {
 		assert_eq!(Duration::MAX, Duration::MAX);
 		for window in [
 			Duration::from_seconds_const(1),
@@ -44,7 +44,7 @@ mod max {
 	}
 
 	#[test]
-	fn max_is_normalised() {
+	fn maximum_is_normalised() {
 		const { assert!(Duration::MAX.nanos < NANOS_PER_DAY) };
 		const { assert!(Duration::MAX.nanos >= 0) };
 	}

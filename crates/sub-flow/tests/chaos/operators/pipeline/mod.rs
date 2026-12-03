@@ -258,8 +258,8 @@ pub struct Params {
 	pub groups: i32,
 	pub value_ceiling: i64,
 	pub steps: u32,
-	pub max_batch: u32,
-	pub max_live: usize,
+	pub batch_max: u32,
+	pub live_max: usize,
 	pub remove_pct: u32,
 	pub update_pct: u32,
 }
@@ -277,10 +277,10 @@ pub fn drive(seed: u64, params: Params) -> Corpus {
 		Scenario::mixed(params.steps)
 			.with_batch(BatchSize::Geometric {
 				p: 0.45,
-				max: params.max_batch,
+				max: params.batch_max,
 			})
 			.with_mix(params.remove_pct, params.update_pct, 0)
-			.with_max_live(params.max_live),
+			.with_live_max(params.live_max),
 		&mut harness,
 		&workload,
 		&mut model,
@@ -291,7 +291,7 @@ pub fn drive(seed: u64, params: Params) -> Corpus {
 
 pub fn random_params(seed: u64) -> (u64, Params) {
 	let (mut rng, sequence_seed) = split(seed);
-	let max_batch = rng.random_range(1..=8u32);
+	let batch_max = rng.random_range(1..=8u32);
 	let value_ceiling = rng.random_range(4..=100i64);
 	let chain = match rng.random_range(0..3u32) {
 		0 => Chain::Filter {
@@ -306,9 +306,9 @@ pub fn random_params(seed: u64) -> (u64, Params) {
 		chain,
 		groups: rng.random_range(1..=5i32),
 		value_ceiling,
-		max_batch,
-		steps: rng.random_range(30..=90u32).min((320 / max_batch).max(30)),
-		max_live: rng.random_range(8..=50usize),
+		batch_max,
+		steps: rng.random_range(30..=90u32).min((320 / batch_max).max(30)),
+		live_max: rng.random_range(8..=50usize),
 		remove_pct: rng.random_range(5..=35u32),
 		update_pct: rng.random_range(20..=50u32),
 	};

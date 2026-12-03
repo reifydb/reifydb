@@ -79,7 +79,7 @@ sort {estimated_total_bytes:asc}";
 
 	let byte_values: Vec<u64> = data.iter().map(|(_, bytes)| *bytes).collect();
 
-	let min_bytes = *byte_values.iter().min().unwrap();
+	let bytes_min = *byte_values.iter().min().unwrap();
 
 	for i in 1..byte_values.len() {
 		assert!(
@@ -91,9 +91,9 @@ sort {estimated_total_bytes:asc}";
 	}
 
 	assert_eq!(
-		byte_values[0], min_bytes,
+		byte_values[0], bytes_min,
 		"First value should be smallest for ASC sort, but got {} instead of {}",
-		byte_values[0], min_bytes
+		byte_values[0], bytes_min
 	);
 }
 

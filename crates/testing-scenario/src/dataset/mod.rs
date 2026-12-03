@@ -3,7 +3,7 @@
 
 use reifydb_value::value::Value;
 
-pub const DEFAULT_INSERT_BATCH: usize = 1000;
+pub const INSERT_BATCH_DEFAULT: usize = 1000;
 
 pub type RowGenerator = fn(index: u64, scale: u64) -> Vec<Value>;
 
