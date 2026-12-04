@@ -12,15 +12,7 @@ use arrow_schema::SchemaRef;
 use reifydb_core::{
 	flow::{
 		dag::FlowDag,
-		operator::{
-			FlowNode,
-			OperatorDef::{
-				Aggregate, Append, Apply, Changes, Distinct, Extend, Filter, Gate, Join, Lookup, Map,
-				SinkQueueView, SinkRingBufferView, SinkSeriesView, SinkSubscription, SinkTableView,
-				Sort, SourceInlineData, SourceRingBuffer, SourceSeries, SourceTable, SourceView, Take,
-				Window,
-			},
-		},
+		operator::{FlowNode, OperatorDef},
 	},
 	interface::catalog::{
 		flow::{FlowId, OperatorId},
@@ -124,7 +116,7 @@ impl FlowEngineInner {
 		let mut reads: Vec<(OperatorId, ViewId)> = flow
 			.get_operator_ids()
 			.filter_map(|id| match flow.get_operator(&id).map(|node| &node.ty) {
-				Some(SourceView {
+				Some(OperatorDef::SourceView {
 					view,
 				}) => Some((id, *view)),
 				_ => None,
@@ -162,7 +154,7 @@ impl FlowEngineInner {
 		let inputs = operator.inputs.clone();
 
 		match operator.ty.clone() {
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view,
 			} => {
 				reifydb_assertions! {
@@ -170,7 +162,7 @@ impl FlowEngineInner {
 				}
 				self.add_sink_table_view(txn, flow, operator_id, &inputs, view)
 			}
-			SinkRingBufferView {
+			OperatorDef::SinkRingBufferView {
 				view,
 				capacity,
 			} => {
@@ -179,7 +171,7 @@ impl FlowEngineInner {
 				}
 				self.add_sink_ringbuffer_view(txn, flow, operator_id, &inputs, view, capacity)
 			}
-			SinkSeriesView {
+			OperatorDef::SinkSeriesView {
 				view,
 				key,
 			} => {
@@ -188,7 +180,7 @@ impl FlowEngineInner {
 				}
 				self.add_sink_series_view(txn, flow, operator_id, &inputs, view, key)
 			}
-			SinkQueueView {
+			OperatorDef::SinkQueueView {
 				view,
 			} => {
 				reifydb_assertions! {
@@ -217,81 +209,81 @@ impl FlowEngineInner {
 		let inputs = operator.inputs;
 
 		match operator.ty {
-			SourceInlineData {
+			OperatorDef::SourceInlineData {
 				..
 			} => unimplemented!(),
-			SourceTable {
+			OperatorDef::SourceTable {
 				table,
 				..
 			} => self.add_source_table(txn, flow, operator_id, table)?,
-			SourceView {
+			OperatorDef::SourceView {
 				view,
 			} => self.add_source_view(txn, flow, operator_id, view)?,
-			SourceRingBuffer {
+			OperatorDef::SourceRingBuffer {
 				ringbuffer,
 				..
 			} => self.add_source_ringbuffer(txn, flow, operator_id, ringbuffer)?,
-			SourceSeries {
+			OperatorDef::SourceSeries {
 				series,
 				..
 			} => self.add_source_series(txn, flow, operator_id, series)?,
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				..
 			} => {
 				return Err(ValueError::from(FlowGraphError::UnsupportedNode {
 					kind: "SinkTableView",
 				}));
 			}
-			SinkRingBufferView {
+			OperatorDef::SinkRingBufferView {
 				..
 			} => {
 				return Err(ValueError::from(FlowGraphError::UnsupportedNode {
 					kind: "SinkRingBufferView",
 				}));
 			}
-			SinkSeriesView {
+			OperatorDef::SinkSeriesView {
 				..
 			} => {
 				return Err(ValueError::from(FlowGraphError::UnsupportedNode {
 					kind: "SinkSeriesView",
 				}));
 			}
-			SinkQueueView {
+			OperatorDef::SinkQueueView {
 				..
 			} => {
 				return Err(ValueError::from(FlowGraphError::UnsupportedNode {
 					kind: "SinkQueueView",
 				}));
 			}
-			SinkSubscription {
+			OperatorDef::SinkSubscription {
 				..
 			} => {
 				return Err(ValueError::from(FlowGraphError::UnsupportedNode {
 					kind: "SinkSubscription",
 				}));
 			}
-			Filter {
+			OperatorDef::Filter {
 				conditions,
 			} => self.add_filter(flow_id, operator_id, &inputs, conditions, ctx)?,
-			Gate {
+			OperatorDef::Gate {
 				conditions,
 			} => self.add_gate(txn, flow_id, operator_id, &inputs, conditions, ctx)?,
-			Changes {
+			OperatorDef::Changes {
 				with,
 			} => self.add_changes(flow_id, operator_id, &inputs, with)?,
-			Map {
+			OperatorDef::Map {
 				expressions,
 			} => self.add_map(txn, flow_id, operator_id, &inputs, expressions, ctx)?,
-			Extend {
+			OperatorDef::Extend {
 				expressions,
 			} => self.add_extend(txn, flow_id, operator_id, &inputs, expressions, ctx)?,
-			Sort {
+			OperatorDef::Sort {
 				by: _,
 			} => self.add_sort(flow_id, operator_id, &inputs)?,
-			Take {
+			OperatorDef::Take {
 				limit,
 			} => self.add_take(txn, flow_id, operator_id, &inputs, limit)?,
-			Join {
+			OperatorDef::Join {
 				join_type,
 				left,
 				right,
@@ -311,27 +303,27 @@ impl FlowEngineInner {
 				with,
 				ctx,
 			)?,
-			Distinct {
+			OperatorDef::Distinct {
 				expressions,
 				with,
 			} => self.add_distinct(txn, flow_id, operator_id, &inputs, expressions, with, ctx)?,
-			Append {} => self.add_append(flow, flow_id, operator_id, &inputs)?,
-			Apply {
+			OperatorDef::Append {} => self.add_append(flow, flow_id, operator_id, &inputs)?,
+			OperatorDef::Apply {
 				operator,
 				params,
 				with,
 			} => self.add_apply(flow_id, operator_id, &inputs, operator, params, with)?,
-			Aggregate {
+			OperatorDef::Aggregate {
 				by,
 				map,
 				with,
 			} => self.add_aggregate(txn, flow_id, operator_id, &inputs, by, map, with)?,
-			Window {
+			OperatorDef::Window {
 				group_by,
 				aggregations,
 				with,
 			} => self.add_window(txn, flow_id, operator_id, &inputs, group_by, aggregations, with, ctx)?,
-			Lookup {
+			OperatorDef::Lookup {
 				join_type,
 				right,
 				left,
@@ -388,7 +380,7 @@ fn view_is_timed(view: ViewId, dags: &[FlowDag], visited: &mut BTreeSet<ViewId>)
 	}
 	producers.into_iter().any(|dag| {
 		dag.get_operator_ids().filter_map(|id| dag.get_operator(&id)).any(|node| match &node.ty {
-			SourceView {
+			OperatorDef::SourceView {
 				view: upstream,
 			} => view_is_timed(*upstream, dags, visited),
 			ty => ty.declares_time(),
@@ -400,7 +392,7 @@ fn produces(dag: &FlowDag, view: ViewId) -> bool {
 	dag.get_operator_ids().filter_map(|id| dag.get_operator(&id)).any(|node| {
 		matches!(
 			&node.ty,
-			SinkTableView { view: sink } | SinkRingBufferView { view: sink, .. } | SinkSeriesView { view: sink, .. } | SinkQueueView { view: sink }
+			OperatorDef::SinkTableView { view: sink } | OperatorDef::SinkRingBufferView { view: sink, .. } | OperatorDef::SinkSeriesView { view: sink, .. } | OperatorDef::SinkQueueView { view: sink }
 				if *sink == view
 		)
 	})

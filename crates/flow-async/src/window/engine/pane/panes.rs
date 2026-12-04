@@ -3,7 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, BTreeSet},
-	ops::Bound::{self, Excluded, Included, Unbounded},
+	ops::Bound,
 	slice::from_ref,
 };
 
@@ -61,23 +61,23 @@ pub(crate) fn pane_of(key: &GroupStateKey) -> Result<u64, ValueError> {
 
 fn misses(start: Bound<u64>, end: Bound<u64>, oldest: u64, newest: u64) -> bool {
 	let before = match end {
-		Included(end) => end < oldest,
-		Excluded(end) => end <= oldest,
-		Unbounded => false,
+		Bound::Included(end) => end < oldest,
+		Bound::Excluded(end) => end <= oldest,
+		Bound::Unbounded => false,
 	};
 	let after = match start {
-		Included(start) => start > newest,
-		Excluded(start) => start >= newest,
-		Unbounded => false,
+		Bound::Included(start) => start > newest,
+		Bound::Excluded(start) => start >= newest,
+		Bound::Unbounded => false,
 	};
 	before || after
 }
 
 fn is_ordered(start: Bound<u64>, end: Bound<u64>) -> bool {
 	match (start, end) {
-		(Included(s), Included(e)) => s <= e,
-		(Included(s), Excluded(e)) | (Excluded(s), Included(e)) => s < e,
-		(Excluded(s), Excluded(e)) => s.saturating_add(1) < e,
+		(Bound::Included(s), Bound::Included(e)) => s <= e,
+		(Bound::Included(s), Bound::Excluded(e)) | (Bound::Excluded(s), Bound::Included(e)) => s < e,
+		(Bound::Excluded(s), Bound::Excluded(e)) => s.saturating_add(1) < e,
 		_ => true,
 	}
 }
@@ -146,8 +146,9 @@ where
 	pub(crate) fn first(&mut self) -> Result<Option<u64>, ValueError> {
 		let deleted = self.overlay.values().filter(|row| row.is_none()).count();
 		let mut stored = None;
-		for (key, _) in
-			self.store.state_page(pane_range(self.group, Unbounded, Unbounded), Some(deleted + 1))?
+		for (key, _) in self
+			.store
+			.state_page(pane_range(self.group, Bound::Unbounded, Bound::Unbounded), Some(deleted + 1))?
 		{
 			let pane = pane_of(&key)?;
 			if !matches!(self.overlay.get(&pane), Some(None)) {
@@ -245,7 +246,11 @@ where
 			if bound <= from {
 				break None;
 			}
-			match self.store.state_last(pane_range(self.group, Included(from), Excluded(bound)))? {
+			match self.store.state_last(pane_range(
+				self.group,
+				Bound::Included(from),
+				Bound::Excluded(bound),
+			))? {
 				None => break None,
 				Some((key, _)) => {
 					let pane = pane_of(&key)?;

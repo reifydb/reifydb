@@ -8,11 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalAuthenticationChanges,
-	},
+	change::{Change, OperationType, TransactionalAuthenticationChanges},
 	interceptor::authentication::{AuthenticationPostCreateContext, AuthenticationPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -23,7 +19,7 @@ impl CatalogTrackAuthenticationChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(auth),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_authentication_change(change);
 		Ok(())
@@ -34,7 +30,7 @@ impl CatalogTrackAuthenticationChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(auth),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_authentication_change(change);
 		Ok(())
@@ -49,7 +45,7 @@ impl TransactionalAuthenticationChanges for AdminTransaction {
 					return Some(auth);
 				}
 			} else if let Some(auth) = &change.pre
-				&& auth.id == id && change.op == Delete
+				&& auth.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -68,16 +64,14 @@ impl TransactionalAuthenticationChanges for AdminTransaction {
 	}
 
 	fn is_authentication_deleted(&self, id: AuthenticationId) -> bool {
-		self.changes
-			.authentication
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|a| a.id) == Some(id))
+		self.changes.authentication.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|a| a.id) == Some(id)
+		})
 	}
 
 	fn is_authentication_deleted_by_identity_and_method(&self, identity: IdentityId, method: &str) -> bool {
 		self.changes.authentication.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

@@ -10,11 +10,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalIdentityAttributeValueChanges,
-	},
+	change::{Change, OperationType, TransactionalIdentityAttributeValueChanges},
 	interceptor::identity_attribute_value::{
 		IdentityAttributeValuePostCreateContext, IdentityAttributeValuePreDeleteContext,
 	},
@@ -29,7 +25,7 @@ impl CatalogTrackIdentityAttributeValueChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(value),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_identity_attribute_value_change(change);
 		Ok(())
@@ -42,7 +38,7 @@ impl CatalogTrackIdentityAttributeValueChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(value),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_identity_attribute_value_change(change);
 		Ok(())
@@ -62,7 +58,7 @@ impl TransactionalIdentityAttributeValueChanges for AdminTransaction {
 				}
 			} else if let Some(v) = &change.pre
 				&& v.identity == identity && v.attribute == attribute
-				&& change.op == Delete
+				&& change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -121,7 +117,7 @@ impl TransactionalIdentityAttributeValueChanges for AdminTransaction {
 
 	fn is_identity_attribute_value_deleted(&self, identity: IdentityId, attribute: IdentityAttributeId) -> bool {
 		self.changes.identity_attribute_value.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

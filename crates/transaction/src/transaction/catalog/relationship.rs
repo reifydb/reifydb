@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalRelationshipChanges,
-	},
+	change::{Change, OperationType, TransactionalRelationshipChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackRelationshipChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(relationship),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_relationship_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackRelationshipChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(relationship),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_relationship_change(change);
 		Ok(())
@@ -47,7 +43,7 @@ impl TransactionalRelationshipChanges for AdminTransaction {
 					return Some(rel);
 				}
 			} else if let Some(rel) = &change.pre
-				&& rel.id == id && change.op == Delete
+				&& rel.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -69,16 +65,14 @@ impl TransactionalRelationshipChanges for AdminTransaction {
 	}
 
 	fn is_relationship_deleted(&self, id: RelationshipId) -> bool {
-		self.changes
-			.relationship
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|r| r.id) == Some(id))
+		self.changes.relationship.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|r| r.id) == Some(id)
+		})
 	}
 
 	fn is_relationship_deleted_by_name(&self, namespace: NamespaceId, source_table: TableId, name: &str) -> bool {
 		self.changes.relationship.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

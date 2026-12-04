@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use OperatorDef::{Filter, SinkTableView, SourceTable, SourceView};
 use reifydb_core::{
 	common::{JoinType, TimeDomain, WindowKind, WindowSize},
 	flow::{
@@ -41,11 +40,11 @@ fn test_analyze_single_flow_with_table_source() {
 	let flow = create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
 		],
@@ -67,13 +66,13 @@ fn test_analyze_single_flow_with_view_source() {
 	let flow = create_test_flow_with_nodes(
 		2,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(300),
 			},
-			Filter {
+			OperatorDef::Filter {
 				conditions: vec![],
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(400),
 			},
 		],
@@ -95,11 +94,11 @@ fn test_analyze_flow_with_multiple_sources_and_sinks() {
 	let flow = create_test_flow_with_nodes(
 		3,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(500),
 				time_domain: TimeDomain::None,
 			},
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(600),
 			},
 			OperatorDef::Join {
@@ -110,10 +109,10 @@ fn test_analyze_flow_with_multiple_sources_and_sinks() {
 				natural: false,
 				with: JoinWith::default(),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(700),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(800),
 			},
 		],
@@ -135,15 +134,15 @@ fn test_get_sources() {
 	let flow = create_test_flow_with_nodes(
 		4,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(200),
 			},
 			OperatorDef::SourceInlineData {},
-			Filter {
+			OperatorDef::Filter {
 				conditions: vec![],
 			},
 		],
@@ -161,14 +160,14 @@ fn test_get_sinks() {
 	let flow = create_test_flow_with_nodes(
 		5,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(300),
 			},
 		],
@@ -188,11 +187,11 @@ fn test_calculate_dependency_graph_simple() {
 	let flow1 = create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
 		],
@@ -201,10 +200,10 @@ fn test_calculate_dependency_graph_simple() {
 	let flow2 = create_test_flow_with_nodes(
 		2,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(200),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(300),
 			},
 		],
@@ -235,11 +234,11 @@ fn test_calculate_dependency_graph_complex() {
 	let flow1 = create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
 		],
@@ -248,11 +247,11 @@ fn test_calculate_dependency_graph_complex() {
 	let flow2 = create_test_flow_with_nodes(
 		2,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(101),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(201),
 			},
 		],
@@ -261,13 +260,13 @@ fn test_calculate_dependency_graph_complex() {
 	let flow3 = create_test_flow_with_nodes(
 		3,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(200),
 			},
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(201),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(300),
 			},
 		],
@@ -299,10 +298,10 @@ fn test_no_self_dependencies() {
 	let flow = create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(100),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(100),
 			},
 		],
@@ -322,11 +321,11 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 	let flow1 = create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
 		],
@@ -335,11 +334,11 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 	let flow2 = create_test_flow_with_nodes(
 		2,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(201),
 			},
 		],
@@ -348,11 +347,11 @@ fn a_source_table_indexes_every_flow_that_reads_it() {
 	let flow3 = create_test_flow_with_nodes(
 		3,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(101),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(202),
 			},
 		],
@@ -381,11 +380,11 @@ fn test_upstream_closure_chain() {
 	analyzer.add(create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
 		],
@@ -393,10 +392,10 @@ fn test_upstream_closure_chain() {
 	analyzer.add(create_test_flow_with_nodes(
 		2,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(200),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(300),
 			},
 		],
@@ -418,11 +417,11 @@ fn test_upstream_closure_diamond() {
 	analyzer.add(create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
 		],
@@ -430,10 +429,10 @@ fn test_upstream_closure_diamond() {
 	analyzer.add(create_test_flow_with_nodes(
 		2,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(200),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(201),
 			},
 		],
@@ -441,10 +440,10 @@ fn test_upstream_closure_diamond() {
 	analyzer.add(create_test_flow_with_nodes(
 		3,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(200),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(202),
 			},
 		],
@@ -452,13 +451,13 @@ fn test_upstream_closure_diamond() {
 	analyzer.add(create_test_flow_with_nodes(
 		4,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(201),
 			},
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(202),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(203),
 			},
 		],
@@ -484,10 +483,10 @@ fn test_upstream_closure_stops_at_unregistered_producer() {
 	analyzer.add(create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(900),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(300),
 			},
 		],
@@ -509,10 +508,10 @@ fn test_upstream_closure_cycle_terminates() {
 	analyzer.add(create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(300),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(200),
 			},
 		],
@@ -520,10 +519,10 @@ fn test_upstream_closure_cycle_terminates() {
 	analyzer.add(create_test_flow_with_nodes(
 		2,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(200),
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(300),
 			},
 		],
@@ -550,11 +549,11 @@ fn lookup_reader_and_producer() -> FlowGraphAnalyzer {
 	analyzer.add(create_test_flow_with_nodes(
 		10,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(100),
 				time_domain: TimeDomain::None,
 			},
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(500),
 			},
 		],
@@ -562,14 +561,14 @@ fn lookup_reader_and_producer() -> FlowGraphAnalyzer {
 	analyzer.add(create_test_flow_with_nodes(
 		20,
 		vec![
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(200),
 				time_domain: TimeDomain::None,
 			},
 			lookup(LookupObject::Table(TableId(300))),
 			lookup(LookupObject::View(ViewId(500))),
 			lookup(LookupObject::View(ViewId(500))),
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(600),
 			},
 		],
@@ -670,14 +669,14 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 	let allowed = vec![
 		(
 			"source table",
-			SourceTable {
+			OperatorDef::SourceTable {
 				table: TableId(1),
 				time_domain: TimeDomain::None,
 			},
 		),
 		(
 			"source view",
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(2),
 			},
 		),
@@ -690,7 +689,7 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 		),
 		(
 			"filter",
-			Filter {
+			OperatorDef::Filter {
 				conditions: vec![],
 			},
 		),
@@ -708,7 +707,7 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 		),
 		(
 			"sink table view",
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(4),
 			},
 		),
@@ -920,7 +919,7 @@ fn one_refused_operator_keeps_a_flow_of_allowed_ones_from_collapsing() {
 	let summary = FlowGraphAnalyzer::new().add(create_test_flow_with_nodes(
 		1,
 		vec![
-			SourceView {
+			OperatorDef::SourceView {
 				view: ViewId(2),
 			},
 			lookup_with(LookupWith {
@@ -928,7 +927,7 @@ fn one_refused_operator_keeps_a_flow_of_allowed_ones_from_collapsing() {
 				exact: true,
 				..LookupWith::default()
 			}),
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view: ViewId(4),
 			},
 		],
@@ -988,21 +987,21 @@ fn a_view_feeding_only_a_lookup_right_side_is_not_a_from_read() {
 	let mut builder = FlowDag::builder(FlowId(1));
 	builder.add_node(FlowNode::new(
 		OperatorId(1),
-		SourceTable {
+		OperatorDef::SourceTable {
 			table: TableId(1),
 			time_domain: TimeDomain::None,
 		},
 	));
 	builder.add_node(FlowNode::new(
 		OperatorId(2),
-		SourceView {
+		OperatorDef::SourceView {
 			view: ViewId(500),
 		},
 	));
 	builder.add_node(FlowNode::new(OperatorId(3), lookup_with(LookupWith::default())));
 	builder.add_node(FlowNode::new(
 		OperatorId(4),
-		SourceView {
+		OperatorDef::SourceView {
 			view: ViewId(501),
 		},
 	));

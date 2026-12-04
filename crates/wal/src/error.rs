@@ -46,21 +46,21 @@ pub enum WalError {
 
 impl From<StoreLogError> for WalError {
 	fn from(error: StoreLogError) -> Self {
-		Self::Log(error)
+		WalError::Log(error)
 	}
 }
 
 impl Display for WalError {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::Log(error) => write!(f, "{error}"),
-			Self::Decode {
+			WalError::Log(error) => write!(f, "{error}"),
+			WalError::Decode {
 				lsn,
 				kind,
 				reason,
 			} => write!(f, "record {} of kind {kind} failed to decode: {reason}", lsn.as_u64()),
-			Self::FloorHeld(name) => write!(f, "the log floor {name} is already held"),
-			Self::FloorAhead {
+			WalError::FloorHeld(name) => write!(f, "the log floor {name} is already held"),
+			WalError::FloorAhead {
 				floor,
 				requested,
 				durable,
@@ -70,10 +70,10 @@ impl Display for WalError {
 				requested.as_u64(),
 				durable.map(Lsn::as_u64)
 			),
-			Self::Partitions {
+			WalError::Partitions {
 				found,
 			} => write!(f, "the wal needs exactly one partition scan, found {found}"),
-			Self::Purged {
+			WalError::Purged {
 				requested,
 				oldest,
 			} => write!(
@@ -82,18 +82,18 @@ impl Display for WalError {
 				requested.as_u64(),
 				oldest.as_u64()
 			),
-			Self::NonPositiveInterval(interval) => {
+			WalError::NonPositiveInterval(interval) => {
 				write!(f, "the wal sync interval must be greater than zero, found {interval}")
 			}
-			Self::Body(reason) => write!(f, "{reason}"),
-			Self::SegmentBytes {
+			WalError::Body(reason) => write!(f, "{reason}"),
+			WalError::SegmentBytes {
 				configured,
 				found,
 			} => write!(
 				f,
 				"the log was created with {found} segments, the wal config asks for {configured}"
 			),
-			Self::SegmentTooSmall {
+			WalError::SegmentTooSmall {
 				segment_bytes,
 				header,
 			} => write!(

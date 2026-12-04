@@ -37,10 +37,10 @@ impl MultiVersionScope {
 	#[inline]
 	pub fn read(&self) -> CommitVersion {
 		match self {
-			Self::AsOf {
+			MultiVersionScope::AsOf {
 				read,
 			}
-			| Self::Between {
+			| MultiVersionScope::Between {
 				read,
 				..
 			} => *read,
@@ -50,10 +50,10 @@ impl MultiVersionScope {
 	#[inline]
 	pub fn contains(&self, v: CommitVersion) -> bool {
 		match self {
-			Self::AsOf {
+			MultiVersionScope::AsOf {
 				read,
 			} => v <= *read,
-			Self::Between {
+			MultiVersionScope::Between {
 				after,
 				read,
 			} => v > *after && v <= *read,

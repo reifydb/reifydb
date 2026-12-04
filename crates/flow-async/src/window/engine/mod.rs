@@ -169,15 +169,15 @@ pub enum KeyspaceFamily {
 impl KeyspaceFamily {
 	fn keyspace(&self, host: KeyspaceId, guest: KeyspaceId) -> KeyspaceId {
 		match self {
-			Self::Host => host,
-			Self::Guest => guest,
+			KeyspaceFamily::Host => host,
+			KeyspaceFamily::Guest => guest,
 		}
 	}
 
 	fn suffix(&self, slot: &EncodedKey) -> Vec<u8> {
 		match self {
-			Self::Host => slot.as_bytes().to_vec(),
-			Self::Guest => xxh3_128(slot.as_bytes()).0.to_be_bytes().to_vec(),
+			KeyspaceFamily::Host => slot.as_bytes().to_vec(),
+			KeyspaceFamily::Guest => xxh3_128(slot.as_bytes()).0.to_be_bytes().to_vec(),
 		}
 	}
 }

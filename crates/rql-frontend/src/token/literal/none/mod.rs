@@ -4,7 +4,7 @@
 use crate::token::{
 	cursor::Cursor,
 	identifier::is_identifier_char,
-	token::{Literal::None, Token, TokenKind},
+	token::{Literal, Token, TokenKind},
 };
 
 pub fn scan_none<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
@@ -17,7 +17,7 @@ pub fn scan_none<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 		if next.is_none_or(|c| !is_identifier_char(c)) {
 			cursor.consume_str_ignore_case("none");
 			return Some(Token {
-				kind: TokenKind::Literal(None),
+				kind: TokenKind::Literal(Literal::None),
 				fragment: cursor.make_fragment(start_pos, start_line, start_column),
 			});
 		}

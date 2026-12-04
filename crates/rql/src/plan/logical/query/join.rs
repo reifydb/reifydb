@@ -29,8 +29,8 @@ use crate::{
 	error::RqlError,
 	expression::join::JoinConditionCompiler,
 	plan::logical::{
-		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LogicalPlan::SourceScan,
-		ObjectScanNode, PipelineNode, RemoteScanNode, resolver, resolver::ResolvedSource,
+		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, ObjectScanNode, PipelineNode,
+		RemoteScanNode, resolver, resolver::ResolvedSource,
 	},
 };
 
@@ -254,7 +254,7 @@ fn resolve_join_plan<'bump>(
 ) -> Result<LogicalPlan<'bump>, ValueError> {
 	let resolved = resolver::resolve_unresolved_source(catalog, tx, unresolved)?;
 	match resolved {
-		ResolvedSource::Object(p) => Ok(SourceScan(ObjectScanNode {
+		ResolvedSource::Object(p) => Ok(LogicalPlan::SourceScan(ObjectScanNode {
 			source: p,
 			columns: None,
 			index: None,

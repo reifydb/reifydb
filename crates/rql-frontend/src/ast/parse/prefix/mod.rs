@@ -16,7 +16,7 @@ use crate::{
 	diagnostic::AstError,
 	token::{
 		operator::Operator,
-		token::{Literal::Number, Token, TokenKind},
+		token::{Literal, Token, TokenKind},
 	},
 };
 
@@ -36,7 +36,7 @@ impl<'bump> Parser<'bump> {
 		{
 			let text = self.bump().alloc_str(&format!("-{}", literal.0.fragment.text()));
 			return Ok(Ast::Literal(AstLiteral::Number(AstLiteralNumber(Token {
-				kind: TokenKind::Literal(Number),
+				kind: TokenKind::Literal(Literal::Number),
 				fragment: BumpFragment::Statement {
 					column: operator.token().fragment.column(),
 					line: operator.token().fragment.line(),

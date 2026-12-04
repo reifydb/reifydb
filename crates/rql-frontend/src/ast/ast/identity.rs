@@ -144,18 +144,18 @@ pub enum AstPolicyTargetType {
 impl AstPolicyTargetType {
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::Table => "table",
-			Self::Column => "column",
-			Self::Namespace => "namespace",
-			Self::Procedure => "procedure",
-			Self::Function => "function",
-			Self::Subscription => "subscription",
-			Self::Series => "series",
-			Self::Dictionary => "dictionary",
-			Self::Session => "session",
-			Self::Feature => "feature",
-			Self::View => "view",
-			Self::RingBuffer => "ringbuffer",
+			AstPolicyTargetType::Table => "table",
+			AstPolicyTargetType::Column => "column",
+			AstPolicyTargetType::Namespace => "namespace",
+			AstPolicyTargetType::Procedure => "procedure",
+			AstPolicyTargetType::Function => "function",
+			AstPolicyTargetType::Subscription => "subscription",
+			AstPolicyTargetType::Series => "series",
+			AstPolicyTargetType::Dictionary => "dictionary",
+			AstPolicyTargetType::Session => "session",
+			AstPolicyTargetType::Feature => "feature",
+			AstPolicyTargetType::View => "view",
+			AstPolicyTargetType::RingBuffer => "ringbuffer",
 		}
 	}
 }

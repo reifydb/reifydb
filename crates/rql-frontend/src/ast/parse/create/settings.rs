@@ -22,7 +22,7 @@ use crate::{
 	token::{
 		keyword::FOREVER,
 		operator::Operator,
-		separator::Separator::Comma,
+		separator::Separator,
 		token::{Literal, Token, TokenKind},
 	},
 };
@@ -52,7 +52,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -89,7 +89,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -136,7 +136,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 			if self.current()?.is_operator(Operator::CloseCurly) {
@@ -208,7 +208,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 			if self.current()?.is_operator(Operator::CloseCurly) {

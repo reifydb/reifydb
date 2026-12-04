@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Bound::{Excluded, Included, Unbounded};
+use std::ops::Bound;
 
 use reifydb_core::key::typed::{Edge, range::KeyRange};
 
@@ -66,14 +66,14 @@ impl<D: RangeDomain> RangeTier<D> {
 		range: &KeyRange<D::Key>,
 	) -> Option<RangeScan<D>> {
 		let lo = match range.start.as_ref() {
-			Included(key) => Edge::Key(key.clone()),
-			Excluded(key) => D::just_past(key),
-			Unbounded => return None,
+			Bound::Included(key) => Edge::Key(key.clone()),
+			Bound::Excluded(key) => D::just_past(key),
+			Bound::Unbounded => return None,
 		};
 		let hi = match range.end.as_ref() {
-			Included(key) => D::just_past(key),
-			Excluded(key) => Edge::Key(key.clone()),
-			Unbounded => Edge::Top,
+			Bound::Included(key) => D::just_past(key),
+			Bound::Excluded(key) => Edge::Key(key.clone()),
+			Bound::Unbounded => Edge::Top,
 		};
 
 		let (lo, head, planned, held, retractions, advanced) = {

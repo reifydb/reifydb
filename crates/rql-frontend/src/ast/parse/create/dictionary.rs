@@ -13,18 +13,18 @@ use crate::{
 		parse::Parser,
 	},
 	token::{
-		keyword::Keyword::{Exists, For, If},
-		operator::{Operator, Operator::Not},
-		separator::Separator::Comma,
+		keyword::Keyword,
+		operator::Operator,
+		separator::Separator,
 		token::{Token, TokenKind},
 	},
 };
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_dictionary(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
-		let if_not_exists = if (self.consume_if(TokenKind::Keyword(If))?).is_some() {
-			self.consume_operator(Not)?;
-			self.consume_keyword(Exists)?;
+		let if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_operator(Operator::Not)?;
+			self.consume_keyword(Keyword::Exists)?;
 			true
 		} else {
 			false
@@ -39,7 +39,7 @@ impl<'bump> Parser<'bump> {
 			MaybeQualifiedDictionaryIdentifier::new(name).with_namespace(namespace)
 		};
 
-		self.consume_keyword(For)?;
+		self.consume_keyword(Keyword::For)?;
 		let value_type = self.parse_type()?;
 
 		self.consume_operator(Operator::As)?;
@@ -55,9 +55,9 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn parse_enum(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
-		let if_not_exists = if (self.consume_if(TokenKind::Keyword(If))?).is_some() {
-			self.consume_operator(Not)?;
-			self.consume_keyword(Exists)?;
+		let if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_operator(Operator::Not)?;
+			self.consume_keyword(Keyword::Exists)?;
 			true
 		} else {
 			false
@@ -96,7 +96,7 @@ impl<'bump> Parser<'bump> {
 			});
 
 			self.skip_new_line()?;
-			if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 				self.skip_new_line()?;
 				break;
 			}

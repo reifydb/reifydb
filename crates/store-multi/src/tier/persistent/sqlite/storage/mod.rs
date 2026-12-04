@@ -31,7 +31,7 @@ use reifydb_store::{
 	sqlite::{OpenMessages, open, page_cache_metrics, pool::ReadPool},
 };
 use reifydb_value::{error, error::ValueError};
-use rusqlite::{Connection, Error as SqliteError, Error::QueryReturnedNoRows, Transaction};
+use rusqlite::{Connection, Error as SqliteError, Error, Transaction};
 use tracing::{instrument, warn};
 
 use crate::{
@@ -215,7 +215,7 @@ impl SqlitePersistentStorage {
 			Ok(value) => Ok(CommitVersion(
 				u64::try_from(value).expect("a saved-through version is never negative"),
 			)),
-			Err(QueryReturnedNoRows) => Ok(CommitVersion(0)),
+			Err(Error::QueryReturnedNoRows) => Ok(CommitVersion(0)),
 			Err(e) if e.to_string().contains("no such table") => Ok(CommitVersion(0)),
 			Err(e) => Err(error!(internal(format!("Failed to read saved_through: {}", e)))),
 		}

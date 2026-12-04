@@ -39,7 +39,7 @@ impl Shutdown for SinglePersistentTier {
 	fn shutdown(&self) -> Result<(), ValueError> {
 		match self {
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(s) => s.shutdown(),
+			SinglePersistentTier::Sqlite(s) => s.shutdown(),
 			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
 			_ => Ok(()),
 		}
@@ -49,17 +49,17 @@ impl Shutdown for SinglePersistentTier {
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 impl SinglePersistentTier {
 	pub fn sqlite(config: SqliteConfig) -> Self {
-		Self::Sqlite(SqlitePersistentStorage::new(config))
+		SinglePersistentTier::Sqlite(SqlitePersistentStorage::new(config))
 	}
 
 	pub fn sqlite_in_memory() -> (Self, SqliteTempPathGuard) {
 		let (storage, guard) = SqlitePersistentStorage::in_memory();
-		(Self::Sqlite(storage), guard)
+		(SinglePersistentTier::Sqlite(storage), guard)
 	}
 
 	pub fn page_cache_metrics(&self) -> SinglePageCacheMetrics {
 		match self {
-			Self::Sqlite(storage) => storage.page_cache_metrics(),
+			SinglePersistentTier::Sqlite(storage) => storage.page_cache_metrics(),
 		}
 	}
 
@@ -69,13 +69,13 @@ impl SinglePersistentTier {
 		saved_lsn: Option<Lsn>,
 	) -> Result<(), ValueError> {
 		match self {
-			Self::Sqlite(storage) => storage.persist(entries, saved_lsn),
+			SinglePersistentTier::Sqlite(storage) => storage.persist(entries, saved_lsn),
 		}
 	}
 
 	pub fn saved_lsn(&self) -> Result<Option<Lsn>, ValueError> {
 		match self {
-			Self::Sqlite(storage) => storage.saved_lsn(),
+			SinglePersistentTier::Sqlite(storage) => storage.saved_lsn(),
 		}
 	}
 }
@@ -104,7 +104,7 @@ impl TierStorage for SinglePersistentTier {
 	#[inline]
 	fn get(&self, ctx: &TransactionContext, keys: &[&[u8]]) -> Result<Vec<Option<CowVec<u8>>>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.get(ctx, keys),
+			SinglePersistentTier::Sqlite(s) => s.get(ctx, keys),
 		}
 	}
 
@@ -115,14 +115,14 @@ impl TierStorage for SinglePersistentTier {
 		keys: &[&[u8]],
 	) -> Result<Vec<Option<Option<CowVec<u8>>>>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.get_with_tombstone(ctx, keys),
+			SinglePersistentTier::Sqlite(s) => s.get_with_tombstone(ctx, keys),
 		}
 	}
 
 	#[inline]
 	fn set(&self, entries: Vec<(EncodedKey, Option<CowVec<u8>>)>) -> Result<(), ValueError> {
 		match self {
-			Self::Sqlite(s) => s.set(entries),
+			SinglePersistentTier::Sqlite(s) => s.set(entries),
 		}
 	}
 
@@ -136,7 +136,7 @@ impl TierStorage for SinglePersistentTier {
 		batch_size: usize,
 	) -> Result<RangeBatch, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_next(ctx, cursor, start, end, batch_size),
+			SinglePersistentTier::Sqlite(s) => s.range_next(ctx, cursor, start, end, batch_size),
 		}
 	}
 
@@ -150,21 +150,21 @@ impl TierStorage for SinglePersistentTier {
 		batch_size: usize,
 	) -> Result<RangeBatch, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_rev_next(ctx, cursor, start, end, batch_size),
+			SinglePersistentTier::Sqlite(s) => s.range_rev_next(ctx, cursor, start, end, batch_size),
 		}
 	}
 
 	#[inline]
 	fn ensure_table(&self) -> Result<(), ValueError> {
 		match self {
-			Self::Sqlite(s) => s.ensure_table(),
+			SinglePersistentTier::Sqlite(s) => s.ensure_table(),
 		}
 	}
 
 	#[inline]
 	fn clear_table(&self) -> Result<(), ValueError> {
 		match self {
-			Self::Sqlite(s) => s.clear_table(),
+			SinglePersistentTier::Sqlite(s) => s.clear_table(),
 		}
 	}
 }

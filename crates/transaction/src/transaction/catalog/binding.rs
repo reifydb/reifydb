@@ -9,7 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType::*, TransactionalBindingChanges},
+	change::{Change, OperationType, TransactionalBindingChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -18,7 +18,7 @@ impl CatalogTrackBindingChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(binding),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_binding_change(change);
 		Ok(())
@@ -28,7 +28,7 @@ impl CatalogTrackBindingChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(binding),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_binding_change(change);
 		Ok(())
@@ -43,7 +43,7 @@ impl TransactionalBindingChanges for AdminTransaction {
 					return Some(binding);
 				}
 			} else if let Some(binding) = &change.pre
-				&& binding.id == id && change.op == Delete
+				&& binding.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -59,7 +59,7 @@ impl TransactionalBindingChanges for AdminTransaction {
 				}
 			} else if let Some(binding) = &change.pre
 				&& binding.namespace == namespace
-				&& binding.name == name && change.op == Delete
+				&& binding.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -68,16 +68,14 @@ impl TransactionalBindingChanges for AdminTransaction {
 	}
 
 	fn is_binding_deleted(&self, id: BindingId) -> bool {
-		self.changes
-			.binding
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|b| b.id) == Some(id))
+		self.changes.binding.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|b| b.id) == Some(id)
+		})
 	}
 
 	fn is_binding_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.binding.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

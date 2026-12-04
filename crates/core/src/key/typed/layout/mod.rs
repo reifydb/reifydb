@@ -104,8 +104,8 @@ impl KeyColumnType {
 		match self {
 			Self::U8 => 1,
 			Self::U64 => 8,
-			Self::Blob16 => 16,
-			Self::Blob24 => 24,
+			KeyColumnType::Blob16 => 16,
+			KeyColumnType::Blob24 => 24,
 		}
 	}
 }
@@ -123,8 +123,8 @@ impl KeyValue {
 		match self {
 			Self::U8(_) => KeyColumnType::U8,
 			Self::U64(_) => KeyColumnType::U64,
-			Self::Blob16(_) => KeyColumnType::Blob16,
-			Self::Blob24(_) => KeyColumnType::Blob24,
+			KeyValue::Blob16(_) => KeyColumnType::Blob16,
+			KeyValue::Blob24(_) => KeyColumnType::Blob24,
 		}
 	}
 }

@@ -29,19 +29,19 @@ type MergeOrder = (Option<u8>, u64, u64);
 impl MergeLayout {
 	fn range(self, storage: StorageId, partition: Option<Partition>) -> TaggedKeyBoundRange {
 		match (self, partition) {
-			(Self::Row, Some(partition)) => PartitionedRowKey::partition_range(storage, partition),
-			(Self::Row, None) => PartitionedRowKey::full_scan(storage),
-			(Self::Series, Some(partition)) => {
+			(MergeLayout::Row, Some(partition)) => PartitionedRowKey::partition_range(storage, partition),
+			(MergeLayout::Row, None) => PartitionedRowKey::full_scan(storage),
+			(MergeLayout::Series, Some(partition)) => {
 				PartitionedSeriesRowKeyRange::partition_range(storage, partition)
 			}
-			(Self::Series, None) => PartitionedSeriesRowKeyRange::full_scan(storage),
+			(MergeLayout::Series, None) => PartitionedSeriesRowKeyRange::full_scan(storage),
 		}
 	}
 
 	fn locate(self, key: &TaggedKey) -> Result<(Partition, MergeOrder), ValueError> {
 		match (self, key) {
-			(Self::Row, TaggedKey::PartitionedRow(key)) => Ok((key.partition, (None, key.row.0, 0))),
-			(Self::Series, TaggedKey::PartitionedSeriesRow(key)) => {
+			(MergeLayout::Row, TaggedKey::PartitionedRow(key)) => Ok((key.partition, (None, key.row.0, 0))),
+			(MergeLayout::Series, TaggedKey::PartitionedSeriesRow(key)) => {
 				Ok((key.partition, (key.variant_tag, key.key, key.sequence)))
 			}
 			(_, key) => internal_err!("a partitioned oldest-first scan yielded a foreign key {:?}", key),

@@ -140,22 +140,22 @@ impl ConstantExpression {
 
 	pub fn to_value(&self) -> Result<Value, ValueError> {
 		Ok(match self {
-			Self::None {
+			ConstantExpression::None {
 				..
 			} => Value::none(),
-			Self::Bool {
+			ConstantExpression::Bool {
 				fragment,
 			} => Value::Boolean(parse_bool(fragment.clone())?),
-			Self::Number {
+			ConstantExpression::Number {
 				fragment,
 			} => Self::parse_number(fragment)?,
-			Self::Text {
+			ConstantExpression::Text {
 				fragment,
 			} => Value::Utf8(fragment.text().to_string()),
-			Self::Temporal {
+			ConstantExpression::Temporal {
 				fragment,
 			} => Value::Utf8(fragment.text().to_string()),
-			Self::Duration {
+			ConstantExpression::Duration {
 				fragment,
 			} => Value::Duration(parse_duration(fragment.clone())?),
 		})

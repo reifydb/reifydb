@@ -97,19 +97,19 @@ pub enum AstRelationshipCardinality {
 impl AstRelationshipCardinality {
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::OneToOne => "1:1",
-			Self::ManyToOne => "N:1",
-			Self::OneToMany => "1:N",
-			Self::ManyToMany => "N:M",
+			AstRelationshipCardinality::OneToOne => "1:1",
+			AstRelationshipCardinality::ManyToOne => "N:1",
+			AstRelationshipCardinality::OneToMany => "1:N",
+			AstRelationshipCardinality::ManyToMany => "N:M",
 		}
 	}
 
 	pub fn parse(s: &str) -> Option<Self> {
 		match s {
-			"1:1" => Some(Self::OneToOne),
-			"N:1" => Some(Self::ManyToOne),
-			"1:N" => Some(Self::OneToMany),
-			"N:M" => Some(Self::ManyToMany),
+			"1:1" => Some(AstRelationshipCardinality::OneToOne),
+			"N:1" => Some(AstRelationshipCardinality::ManyToOne),
+			"1:N" => Some(AstRelationshipCardinality::OneToMany),
+			"N:M" => Some(AstRelationshipCardinality::ManyToMany),
 			_ => None,
 		}
 	}

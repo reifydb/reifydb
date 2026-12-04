@@ -19,29 +19,29 @@ pub enum RelationshipCardinality {
 impl RelationshipCardinality {
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::OneToOne => "1:1",
-			Self::ManyToOne => "N:1",
-			Self::OneToMany => "1:N",
-			Self::ManyToMany => "N:M",
+			RelationshipCardinality::OneToOne => "1:1",
+			RelationshipCardinality::ManyToOne => "N:1",
+			RelationshipCardinality::OneToMany => "1:N",
+			RelationshipCardinality::ManyToMany => "N:M",
 		}
 	}
 
 	pub fn from_code(code: u8) -> Option<Self> {
 		match code {
-			0 => Some(Self::OneToOne),
-			1 => Some(Self::ManyToOne),
-			2 => Some(Self::OneToMany),
-			3 => Some(Self::ManyToMany),
+			0 => Some(RelationshipCardinality::OneToOne),
+			1 => Some(RelationshipCardinality::ManyToOne),
+			2 => Some(RelationshipCardinality::OneToMany),
+			3 => Some(RelationshipCardinality::ManyToMany),
 			_ => None,
 		}
 	}
 
 	pub fn as_code(&self) -> u8 {
 		match self {
-			Self::OneToOne => 0,
-			Self::ManyToOne => 1,
-			Self::OneToMany => 2,
-			Self::ManyToMany => 3,
+			RelationshipCardinality::OneToOne => 0,
+			RelationshipCardinality::ManyToOne => 1,
+			RelationshipCardinality::OneToMany => 2,
+			RelationshipCardinality::ManyToMany => 3,
 		}
 	}
 

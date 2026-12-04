@@ -16,7 +16,7 @@ use crate::{
 	token::{
 		keyword::Keyword,
 		operator::Operator,
-		separator::{Separator, Separator::Comma},
+		separator::Separator,
 		token::{Literal, Token, TokenKind},
 	},
 };
@@ -56,7 +56,7 @@ impl<'bump> Parser<'bump> {
 			});
 
 			self.skip_new_line()?;
-			if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 				self.skip_new_line()?;
 				break;
 			}

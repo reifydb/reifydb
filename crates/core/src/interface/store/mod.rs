@@ -50,17 +50,17 @@ pub enum EntryLayout {
 impl EntryLayout {
 	pub fn type_tag(&self) -> u8 {
 		match self {
-			Self::Row => 1,
-			Self::Series => 2,
-			Self::SortedView => 3,
+			EntryLayout::Row => 1,
+			EntryLayout::Series => 2,
+			EntryLayout::SortedView => 3,
 		}
 	}
 
 	pub fn from_type_tag(tag: u8) -> Option<Self> {
 		match tag {
-			1 => Some(Self::Row),
-			2 => Some(Self::Series),
-			3 => Some(Self::SortedView),
+			1 => Some(EntryLayout::Row),
+			2 => Some(EntryLayout::Series),
+			3 => Some(EntryLayout::SortedView),
 			_ => None,
 		}
 	}

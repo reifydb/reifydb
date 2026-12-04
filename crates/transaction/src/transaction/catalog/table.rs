@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete, Update},
-		TransactionalTableChanges,
-	},
+	change::{Change, OperationType, TransactionalTableChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackTableChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(table),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_table_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackTableChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
-			op: Update,
+			op: OperationType::Update,
 		};
 		self.changes.add_table_change(change);
 		Ok(())
@@ -42,7 +38,7 @@ impl CatalogTrackTableChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(table),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_table_change(change);
 		Ok(())
@@ -57,7 +53,7 @@ impl TransactionalTableChanges for AdminTransaction {
 					return Some(table);
 				}
 			} else if let Some(table) = &change.pre
-				&& table.id == id && change.op == Delete
+				&& table.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -73,7 +69,7 @@ impl TransactionalTableChanges for AdminTransaction {
 				}
 			} else if let Some(table) = &change.pre
 				&& table.namespace == namespace
-				&& table.name == name && change.op == Delete
+				&& table.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -82,16 +78,14 @@ impl TransactionalTableChanges for AdminTransaction {
 	}
 
 	fn is_table_deleted(&self, id: TableId) -> bool {
-		self.changes
-			.table
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|t| t.id) == Some(id))
+		self.changes.table.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|t| t.id) == Some(id)
+		})
 	}
 
 	fn is_table_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.table.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

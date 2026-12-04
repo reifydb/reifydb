@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{flow::operator::OperatorDef::SourceSeries, interface::catalog::flow::OperatorId};
+use reifydb_core::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
 use reifydb_rql::nodes::SeriesScanNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -27,7 +27,7 @@ impl CompileOperator for SeriesScanCompiler {
 		let series_id = series.id;
 		compiler.add_node(
 			txn,
-			SourceSeries {
+			OperatorDef::SourceSeries {
 				series: series_id,
 				time_domain,
 			},

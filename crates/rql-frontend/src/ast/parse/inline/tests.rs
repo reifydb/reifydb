@@ -5,14 +5,7 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{
-			Ast,
-			Ast::{Identifier, Literal},
-			query::{
-				AstLiteral,
-				AstLiteral::{Number, Text},
-			},
-		},
+		ast::{Ast, query::AstLiteral},
 		parse::parse,
 	},
 	token::tokenize,
@@ -47,7 +40,7 @@ fn test_single_keyed_value() {
 
 	let keyed_value = &inline[0];
 	assert_eq!(keyed_value.key.text(), "id");
-	let Literal(Number(value)) = keyed_value.value.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(value)) = keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(value.value(), "1");
@@ -68,7 +61,7 @@ fn test_keyword() {
 
 	let keyed_value = &inline[0];
 	assert_eq!(keyed_value.key.text(), "value");
-	let Literal(Number(value)) = keyed_value.value.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(value)) = keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(value.value(), "1");
@@ -89,7 +82,7 @@ fn test_text() {
 
 	let keyed_value = &inline[0];
 	assert_eq!(keyed_value.key.text(), "text");
-	let Literal(Text(value)) = keyed_value.value.as_ref() else {
+	let Ast::Literal(AstLiteral::Text(value)) = keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(value.value(), "Ada");
@@ -110,14 +103,14 @@ fn test_multiple_keyed_values() {
 
 	let id_keyed_value = &inline[0];
 	assert_eq!(id_keyed_value.key.text(), "id");
-	let Literal(Number(value)) = id_keyed_value.value.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(value)) = id_keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(value.value(), "1");
 
 	let name_keyed_value = &inline[1];
 	assert_eq!(name_keyed_value.key.text(), "name");
-	let Literal(Text(value)) = name_keyed_value.value.as_ref() else {
+	let Ast::Literal(AstLiteral::Text(value)) = name_keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(value.value(), "Ada");
@@ -138,7 +131,7 @@ fn test_identifier_value() {
 
 	let keyed_value = &inline[0];
 	assert_eq!(keyed_value.key.text(), "keyed_value");
-	let Identifier(identifier) = keyed_value.value.as_ref() else {
+	let Ast::Identifier(identifier) = keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "someVariable");
@@ -163,21 +156,21 @@ fn test_multiline_inline() {
 
 	let id_keyed_value = &inline[0];
 	assert_eq!(id_keyed_value.key.text(), "id");
-	let Literal(Number(value)) = id_keyed_value.value.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(value)) = id_keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(value.value(), "42");
 
 	let name_keyed_value = &inline[1];
 	assert_eq!(name_keyed_value.key.text(), "name");
-	let Literal(Text(value)) = name_keyed_value.value.as_ref() else {
+	let Ast::Literal(AstLiteral::Text(value)) = name_keyed_value.value.as_ref() else {
 		panic!()
 	};
 	assert_eq!(value.value(), "Database");
 
 	let active_keyed_value = &inline[2];
 	assert_eq!(active_keyed_value.key.text(), "active");
-	assert!(matches!(*active_keyed_value.value, Literal(AstLiteral::Boolean(_))));
+	assert!(matches!(*active_keyed_value.value, Ast::Literal(AstLiteral::Boolean(_))));
 }
 
 #[test]

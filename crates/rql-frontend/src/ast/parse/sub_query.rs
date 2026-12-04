@@ -8,14 +8,14 @@ use crate::{
 		ast::{AstStatement, create_view::AstSubQuery},
 		parse::{Parser, Precedence},
 	},
-	token::operator::Operator::{self, CloseCurly, OpenCurly},
+	token::operator::Operator,
 };
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_sub_query(&mut self) -> Result<AstSubQuery<'bump>, ValueError> {
-		let token = self.consume_operator(OpenCurly)?;
+		let token = self.consume_operator(Operator::OpenCurly)?;
 		let statement = self.parse_sub_query_statement()?;
-		self.consume_operator(CloseCurly)?;
+		self.consume_operator(Operator::CloseCurly)?;
 
 		Ok(AstSubQuery {
 			token,
@@ -28,7 +28,7 @@ impl<'bump> Parser<'bump> {
 		let mut has_pipes = false;
 
 		loop {
-			if self.is_eof() || self.current()?.is_operator(CloseCurly) {
+			if self.is_eof() || self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
 
@@ -37,7 +37,7 @@ impl<'bump> Parser<'bump> {
 			if !self.is_eof() && self.current()?.is_operator(Operator::Pipe) {
 				self.advance()?;
 				has_pipes = true;
-			} else if !self.is_eof() && !self.current()?.is_operator(CloseCurly) {
+			} else if !self.is_eof() && !self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
 		}

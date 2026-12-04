@@ -8,11 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalIdentityAttributeChanges,
-	},
+	change::{Change, OperationType, TransactionalIdentityAttributeChanges},
 	interceptor::identity_attribute::{IdentityAttributePostCreateContext, IdentityAttributePreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -25,7 +21,7 @@ impl CatalogTrackIdentityAttributeChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(attribute),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_identity_attribute_change(change);
 		Ok(())
@@ -38,7 +34,7 @@ impl CatalogTrackIdentityAttributeChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(attribute),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_identity_attribute_change(change);
 		Ok(())
@@ -53,7 +49,7 @@ impl TransactionalIdentityAttributeChanges for AdminTransaction {
 					return Some(attribute);
 				}
 			} else if let Some(attribute) = &change.pre
-				&& attribute.id == id && change.op == Delete
+				&& attribute.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -68,7 +64,7 @@ impl TransactionalIdentityAttributeChanges for AdminTransaction {
 					return Some(attribute);
 				}
 			} else if let Some(attribute) = &change.pre
-				&& attribute.name == name && change.op == Delete
+				&& attribute.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -77,16 +73,15 @@ impl TransactionalIdentityAttributeChanges for AdminTransaction {
 	}
 
 	fn is_identity_attribute_deleted(&self, id: IdentityAttributeId) -> bool {
-		self.changes
-			.identity_attribute
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|a| a.id) == Some(id))
+		self.changes.identity_attribute.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|a| a.id) == Some(id)
+		})
 	}
 
 	fn is_identity_attribute_deleted_by_name(&self, name: &str) -> bool {
 		self.changes.identity_attribute.iter().rev().any(|change| {
-			change.op == Delete && change.pre.as_ref().map(|a| a.name == name).unwrap_or(false)
+			change.op == OperationType::Delete
+				&& change.pre.as_ref().map(|a| a.name == name).unwrap_or(false)
 		})
 	}
 }

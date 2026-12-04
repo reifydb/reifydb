@@ -69,7 +69,7 @@ impl TryFrom<u8> for SystemVersion {
 
 	fn try_from(value: u8) -> Result<Self, Self::Error> {
 		match value {
-			0x01 => Ok(Self::Storage),
+			0x01 => Ok(SystemVersion::Storage),
 			_ => Err(de::Error::custom(format!("Invalid SystemVersion value: {value:#04x}"))),
 		}
 	}

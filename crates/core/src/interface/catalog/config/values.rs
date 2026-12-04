@@ -10,60 +10,60 @@ use crate::{
 impl ConfigKey {
 	pub fn all() -> &'static [Self] {
 		&[
-			Self::OracleWindowSize,
-			Self::OracleLsnStep,
-			Self::QueryRowBatchSize,
-			Self::QueryBytes,
-			Self::ExpireInterval,
-			Self::ExpireBatchSize,
-			Self::ExpireMaxBatchesPerTick,
-			Self::EpochBucketInterval,
-			Self::LifecycleStartupDelay,
-			Self::MinHistoryHorizon,
-			Self::HistoricalGcBatchSize,
-			Self::HistoricalGcInterval,
-			Self::MultiPointBufferTotalBytes,
-			Self::MultiRangeBufferTotalBytes,
-			Self::OperatorRangeTierBytes,
-			Self::MultiPointBufferShards,
-			Self::MultiRangeBufferShards,
-			Self::MultiFlushInterval,
-			Self::MultiFlushSliceBytes,
-			Self::MultiWalAutocheckpoint,
-			Self::OperatorResidentBytes,
-			Self::OperatorDirtyBytes,
-			Self::OperatorResidentFlushEvery,
-			Self::OperatorWalAutocheckpoint,
-			Self::FlowTick,
-			Self::FlowSampleInterval,
-			Self::FlowWakeCoalesce,
-			Self::FlowFullWakeInterval,
-			Self::FlowActorBatchSize,
-			Self::FlowCommitterShards,
-			Self::CommitQueueBytes,
-			Self::FlowPullBatchBytes,
-			Self::FlowLoadBatchBytes,
-			Self::SubscriptionLoadBatchBytes,
-			Self::SubscriptionWaitTimeout,
-			Self::FlowJoinProbeBlockSize,
-			Self::FlowLookupTrackerEntries,
-			Self::FlowLookupCacheEntries,
-			Self::ThreadsAsync,
-			Self::ThreadsCoordination,
-			Self::ThreadsFlow,
-			Self::ThreadsTask,
-			Self::ThreadsCompute,
-			Self::ThreadsMaintenance,
-			Self::SubscriptionWorkerThreads,
-			Self::MetricsFlushInterval,
-			Self::MetricsSampleInterval,
-			Self::MetricsSnapshotInterval,
-			Self::MetricsSnapshotTtl,
-			Self::QueueLeaseTimeoutInterval,
-			Self::QueueLeaseTimeoutBatchSize,
-			Self::QueueExpireInterval,
-			Self::QueueExpireBatchSize,
-			Self::CommitMergeInterval,
+			ConfigKey::OracleWindowSize,
+			ConfigKey::OracleLsnStep,
+			ConfigKey::QueryRowBatchSize,
+			ConfigKey::QueryBytes,
+			ConfigKey::ExpireInterval,
+			ConfigKey::ExpireBatchSize,
+			ConfigKey::ExpireMaxBatchesPerTick,
+			ConfigKey::EpochBucketInterval,
+			ConfigKey::LifecycleStartupDelay,
+			ConfigKey::MinHistoryHorizon,
+			ConfigKey::HistoricalGcBatchSize,
+			ConfigKey::HistoricalGcInterval,
+			ConfigKey::MultiPointBufferTotalBytes,
+			ConfigKey::MultiRangeBufferTotalBytes,
+			ConfigKey::OperatorRangeTierBytes,
+			ConfigKey::MultiPointBufferShards,
+			ConfigKey::MultiRangeBufferShards,
+			ConfigKey::MultiFlushInterval,
+			ConfigKey::MultiFlushSliceBytes,
+			ConfigKey::MultiWalAutocheckpoint,
+			ConfigKey::OperatorResidentBytes,
+			ConfigKey::OperatorDirtyBytes,
+			ConfigKey::OperatorResidentFlushEvery,
+			ConfigKey::OperatorWalAutocheckpoint,
+			ConfigKey::FlowTick,
+			ConfigKey::FlowSampleInterval,
+			ConfigKey::FlowWakeCoalesce,
+			ConfigKey::FlowFullWakeInterval,
+			ConfigKey::FlowActorBatchSize,
+			ConfigKey::FlowCommitterShards,
+			ConfigKey::CommitQueueBytes,
+			ConfigKey::FlowPullBatchBytes,
+			ConfigKey::FlowLoadBatchBytes,
+			ConfigKey::SubscriptionLoadBatchBytes,
+			ConfigKey::SubscriptionWaitTimeout,
+			ConfigKey::FlowJoinProbeBlockSize,
+			ConfigKey::FlowLookupTrackerEntries,
+			ConfigKey::FlowLookupCacheEntries,
+			ConfigKey::ThreadsAsync,
+			ConfigKey::ThreadsCoordination,
+			ConfigKey::ThreadsFlow,
+			ConfigKey::ThreadsTask,
+			ConfigKey::ThreadsCompute,
+			ConfigKey::ThreadsMaintenance,
+			ConfigKey::SubscriptionWorkerThreads,
+			ConfigKey::MetricsFlushInterval,
+			ConfigKey::MetricsSampleInterval,
+			ConfigKey::MetricsSnapshotInterval,
+			ConfigKey::MetricsSnapshotTtl,
+			ConfigKey::QueueLeaseTimeoutInterval,
+			ConfigKey::QueueLeaseTimeoutBatchSize,
+			ConfigKey::QueueExpireInterval,
+			ConfigKey::QueueExpireBatchSize,
+			ConfigKey::CommitMergeInterval,
 		]
 	}
 
@@ -85,161 +85,189 @@ impl ConfigKey {
 
 	pub fn production_value(&self) -> Value {
 		match self {
-			Self::OracleWindowSize => Value::Uint8(default::query::ORACLE_WINDOW_SIZE),
-			Self::OracleLsnStep => Value::Uint8(default::query::ORACLE_LSN_STEP),
-			Self::QueryRowBatchSize => Value::Uint2(default::query::ROW_BATCH_SIZE),
-			Self::QueryBytes => Value::Uint8(default::query::MEMORY_LIMIT.as_bytes()),
-			Self::ExpireInterval => Value::Duration(default::lifecycle::EVICT_INTERVAL),
-			Self::ExpireBatchSize => Value::Uint8(default::lifecycle::EVICT_BATCH_SIZE),
-			Self::ExpireMaxBatchesPerTick => Value::Uint8(default::lifecycle::EVICT_MAX_BATCHES_PER_TICK),
-			Self::EpochBucketInterval => Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL),
-			Self::LifecycleStartupDelay => Value::Duration(default::lifecycle::STARTUP_DELAY),
-			Self::MinHistoryHorizon => Value::Duration(default::lifecycle::HISTORY_HORIZON_MIN),
-			Self::HistoricalGcBatchSize => Value::Uint8(default::lifecycle::HISTORICAL_GC_BATCH_SIZE),
-			Self::HistoricalGcInterval => Value::Duration(default::lifecycle::HISTORICAL_GC_INTERVAL),
-			Self::MultiPointBufferTotalBytes => {
+			ConfigKey::OracleWindowSize => Value::Uint8(default::query::ORACLE_WINDOW_SIZE),
+			ConfigKey::OracleLsnStep => Value::Uint8(default::query::ORACLE_LSN_STEP),
+			ConfigKey::QueryRowBatchSize => Value::Uint2(default::query::ROW_BATCH_SIZE),
+			ConfigKey::QueryBytes => Value::Uint8(default::query::MEMORY_LIMIT.as_bytes()),
+			ConfigKey::ExpireInterval => Value::Duration(default::lifecycle::EVICT_INTERVAL),
+			ConfigKey::ExpireBatchSize => Value::Uint8(default::lifecycle::EVICT_BATCH_SIZE),
+			ConfigKey::ExpireMaxBatchesPerTick => {
+				Value::Uint8(default::lifecycle::EVICT_MAX_BATCHES_PER_TICK)
+			}
+			ConfigKey::EpochBucketInterval => Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL),
+			ConfigKey::LifecycleStartupDelay => Value::Duration(default::lifecycle::STARTUP_DELAY),
+			ConfigKey::MinHistoryHorizon => Value::Duration(default::lifecycle::HISTORY_HORIZON_MIN),
+			ConfigKey::HistoricalGcBatchSize => Value::Uint8(default::lifecycle::HISTORICAL_GC_BATCH_SIZE),
+			ConfigKey::HistoricalGcInterval => Value::Duration(default::lifecycle::HISTORICAL_GC_INTERVAL),
+			ConfigKey::MultiPointBufferTotalBytes => {
 				Value::Uint8(default::store::MULTI_POINT_BUFFER_TOTAL.as_bytes())
 			}
-			Self::MultiRangeBufferTotalBytes => {
+			ConfigKey::MultiRangeBufferTotalBytes => {
 				Value::Uint8(default::store::MULTI_RANGE_BUFFER_TOTAL.as_bytes())
 			}
-			Self::OperatorRangeTierBytes => Value::Uint8(default::store::OPERATOR_RANGE_TIER.as_bytes()),
-			Self::MultiPointBufferShards => Value::Uint2(default::store::MULTI_POINT_BUFFER_SHARDS),
-			Self::MultiRangeBufferShards => Value::Uint2(default::store::MULTI_RANGE_BUFFER_SHARDS),
-			Self::MultiFlushInterval => Value::Duration(default::store::MULTI_FLUSH_INTERVAL),
-			Self::MultiFlushSliceBytes => Value::Uint8(default::store::MULTI_FLUSH_BUDGET.as_bytes()),
-			Self::MultiWalAutocheckpoint => Value::Uint8(default::store::MULTI_WAL_AUTOCHECKPOINT_PAGES),
-			Self::OperatorResidentBytes => {
+			ConfigKey::OperatorRangeTierBytes => {
+				Value::Uint8(default::store::OPERATOR_RANGE_TIER.as_bytes())
+			}
+			ConfigKey::MultiPointBufferShards => Value::Uint2(default::store::MULTI_POINT_BUFFER_SHARDS),
+			ConfigKey::MultiRangeBufferShards => Value::Uint2(default::store::MULTI_RANGE_BUFFER_SHARDS),
+			ConfigKey::MultiFlushInterval => Value::Duration(default::store::MULTI_FLUSH_INTERVAL),
+			ConfigKey::MultiFlushSliceBytes => Value::Uint8(default::store::MULTI_FLUSH_BUDGET.as_bytes()),
+			ConfigKey::MultiWalAutocheckpoint => {
+				Value::Uint8(default::store::MULTI_WAL_AUTOCHECKPOINT_PAGES)
+			}
+			ConfigKey::OperatorResidentBytes => {
 				Value::Uint8(default::store::OPERATOR_RESIDENT_BUDGET.as_bytes())
 			}
-			Self::OperatorDirtyBytes => Value::Uint8(default::store::OPERATOR_DIRTY_BUDGET.as_bytes()),
-			Self::OperatorResidentFlushEvery => {
+			ConfigKey::OperatorDirtyBytes => Value::Uint8(default::store::OPERATOR_DIRTY_BUDGET.as_bytes()),
+			ConfigKey::OperatorResidentFlushEvery => {
 				Value::Duration(default::store::OPERATOR_RESIDENT_FLUSH_EVERY)
 			}
-			Self::OperatorWalAutocheckpoint => {
+			ConfigKey::OperatorWalAutocheckpoint => {
 				Value::Uint8(default::store::OPERATOR_WAL_AUTOCHECKPOINT_PAGES)
 			}
-			Self::FlowTick => Value::Duration(default::flow::TICK),
-			Self::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL),
-			Self::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE),
-			Self::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL),
-			Self::FlowActorBatchSize => Value::Uint2(default::flow::ACTOR_BATCH_SIZE),
-			Self::FlowCommitterShards => Value::Uint2(default::flow::COMMITTER_SHARDS),
-			Self::CommitQueueBytes => Value::Uint8(default::commit::QUEUE_MEMORY_LIMIT.as_bytes()),
-			Self::FlowPullBatchBytes => Value::Uint8(default::flow::PULL_BATCH.as_bytes()),
-			Self::FlowLoadBatchBytes => Value::Uint8(default::flow::LOAD_BATCH.as_bytes()),
-			Self::SubscriptionLoadBatchBytes => Value::Uint8(default::subscription::LOAD_BATCH.as_bytes()),
-			Self::SubscriptionWaitTimeout => Value::Duration(default::subscription::WAIT_TIMEOUT),
-			Self::FlowJoinProbeBlockSize => Value::Uint8(default::flow::JOIN_PROBE_BLOCK_SIZE),
-			Self::FlowLookupTrackerEntries => Value::Uint8(default::flow::LOOKUP_TRACKER_ENTRIES),
-			Self::FlowLookupCacheEntries => Value::Uint8(default::flow::LOOKUP_CACHE_ENTRIES),
-			Self::ThreadsAsync => Value::Uint2(default::threads::ASYNC),
-			Self::ThreadsCoordination => Value::Uint2(default::threads::COORDINATION),
-			Self::ThreadsFlow => Value::Uint2(default::threads::FLOW),
-			Self::ThreadsTask => Value::Uint2(default::threads::TASK),
-			Self::ThreadsCompute => Value::Uint2(default::threads::COMPUTE),
-			Self::ThreadsMaintenance => Value::Uint2(default::threads::MAINTENANCE),
-			Self::SubscriptionWorkerThreads => Value::Uint2(default::threads::SUBSCRIPTION_WORKER),
-			Self::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL),
-			Self::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL),
-			Self::MetricsSnapshotInterval => Self::duration_or_none(default::metrics::SNAPSHOT_INTERVAL),
-			Self::MetricsSnapshotTtl => Value::Duration(default::metrics::SNAPSHOT_TTL),
-			Self::QueueLeaseTimeoutInterval => Value::Duration(default::queue::LEASE_TIMEOUT_INTERVAL),
-			Self::QueueLeaseTimeoutBatchSize => Value::Uint8(default::queue::LEASE_TIMEOUT_BATCH_SIZE),
-			Self::QueueExpireInterval => Value::Duration(default::queue::EXPIRE_INTERVAL),
-			Self::QueueExpireBatchSize => Value::Uint8(default::queue::EXPIRE_BATCH_SIZE),
-			Self::CommitMergeInterval => Value::Duration(default::store::COMMIT_MERGE_INTERVAL),
+			ConfigKey::FlowTick => Value::Duration(default::flow::TICK),
+			ConfigKey::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL),
+			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE),
+			ConfigKey::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL),
+			ConfigKey::FlowActorBatchSize => Value::Uint2(default::flow::ACTOR_BATCH_SIZE),
+			ConfigKey::FlowCommitterShards => Value::Uint2(default::flow::COMMITTER_SHARDS),
+			ConfigKey::CommitQueueBytes => Value::Uint8(default::commit::QUEUE_MEMORY_LIMIT.as_bytes()),
+			ConfigKey::FlowPullBatchBytes => Value::Uint8(default::flow::PULL_BATCH.as_bytes()),
+			ConfigKey::FlowLoadBatchBytes => Value::Uint8(default::flow::LOAD_BATCH.as_bytes()),
+			ConfigKey::SubscriptionLoadBatchBytes => {
+				Value::Uint8(default::subscription::LOAD_BATCH.as_bytes())
+			}
+			ConfigKey::SubscriptionWaitTimeout => Value::Duration(default::subscription::WAIT_TIMEOUT),
+			ConfigKey::FlowJoinProbeBlockSize => Value::Uint8(default::flow::JOIN_PROBE_BLOCK_SIZE),
+			ConfigKey::FlowLookupTrackerEntries => Value::Uint8(default::flow::LOOKUP_TRACKER_ENTRIES),
+			ConfigKey::FlowLookupCacheEntries => Value::Uint8(default::flow::LOOKUP_CACHE_ENTRIES),
+			ConfigKey::ThreadsAsync => Value::Uint2(default::threads::ASYNC),
+			ConfigKey::ThreadsCoordination => Value::Uint2(default::threads::COORDINATION),
+			ConfigKey::ThreadsFlow => Value::Uint2(default::threads::FLOW),
+			ConfigKey::ThreadsTask => Value::Uint2(default::threads::TASK),
+			ConfigKey::ThreadsCompute => Value::Uint2(default::threads::COMPUTE),
+			ConfigKey::ThreadsMaintenance => Value::Uint2(default::threads::MAINTENANCE),
+			ConfigKey::SubscriptionWorkerThreads => Value::Uint2(default::threads::SUBSCRIPTION_WORKER),
+			ConfigKey::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL),
+			ConfigKey::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL),
+			ConfigKey::MetricsSnapshotInterval => {
+				Self::duration_or_none(default::metrics::SNAPSHOT_INTERVAL)
+			}
+			ConfigKey::MetricsSnapshotTtl => Value::Duration(default::metrics::SNAPSHOT_TTL),
+			ConfigKey::QueueLeaseTimeoutInterval => Value::Duration(default::queue::LEASE_TIMEOUT_INTERVAL),
+			ConfigKey::QueueLeaseTimeoutBatchSize => Value::Uint8(default::queue::LEASE_TIMEOUT_BATCH_SIZE),
+			ConfigKey::QueueExpireInterval => Value::Duration(default::queue::EXPIRE_INTERVAL),
+			ConfigKey::QueueExpireBatchSize => Value::Uint8(default::queue::EXPIRE_BATCH_SIZE),
+			ConfigKey::CommitMergeInterval => Value::Duration(default::store::COMMIT_MERGE_INTERVAL),
 		}
 	}
 
 	pub fn testing_value(&self) -> Value {
 		match self {
-			Self::OracleWindowSize => Value::Uint8(default::query::ORACLE_WINDOW_SIZE_TESTING),
-			Self::OracleLsnStep => Value::Uint8(default::query::ORACLE_LSN_STEP),
-			Self::QueryRowBatchSize => Value::Uint2(default::query::ROW_BATCH_SIZE_TESTING),
-			Self::QueryBytes => Value::Uint8(default::query::MEMORY_LIMIT_TESTING.as_bytes()),
-			Self::ExpireInterval => Value::Duration(default::lifecycle::EVICT_INTERVAL_TESTING),
-			Self::ExpireBatchSize => Value::Uint8(default::lifecycle::EVICT_BATCH_SIZE_TESTING),
-			Self::ExpireMaxBatchesPerTick => {
+			ConfigKey::OracleWindowSize => Value::Uint8(default::query::ORACLE_WINDOW_SIZE_TESTING),
+			ConfigKey::OracleLsnStep => Value::Uint8(default::query::ORACLE_LSN_STEP),
+			ConfigKey::QueryRowBatchSize => Value::Uint2(default::query::ROW_BATCH_SIZE_TESTING),
+			ConfigKey::QueryBytes => Value::Uint8(default::query::MEMORY_LIMIT_TESTING.as_bytes()),
+			ConfigKey::ExpireInterval => Value::Duration(default::lifecycle::EVICT_INTERVAL_TESTING),
+			ConfigKey::ExpireBatchSize => Value::Uint8(default::lifecycle::EVICT_BATCH_SIZE_TESTING),
+			ConfigKey::ExpireMaxBatchesPerTick => {
 				Value::Uint8(default::lifecycle::EVICT_MAX_BATCHES_PER_TICK_TESTING)
 			}
-			Self::EpochBucketInterval => Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL_TESTING),
-			Self::LifecycleStartupDelay => Value::Duration(default::lifecycle::STARTUP_DELAY_TESTING),
-			Self::MinHistoryHorizon => Value::Duration(default::lifecycle::HISTORY_HORIZON_MIN_TESTING),
-			Self::HistoricalGcBatchSize => {
+			ConfigKey::EpochBucketInterval => {
+				Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL_TESTING)
+			}
+			ConfigKey::LifecycleStartupDelay => Value::Duration(default::lifecycle::STARTUP_DELAY_TESTING),
+			ConfigKey::MinHistoryHorizon => {
+				Value::Duration(default::lifecycle::HISTORY_HORIZON_MIN_TESTING)
+			}
+			ConfigKey::HistoricalGcBatchSize => {
 				Value::Uint8(default::lifecycle::HISTORICAL_GC_BATCH_SIZE_TESTING)
 			}
-			Self::HistoricalGcInterval => {
+			ConfigKey::HistoricalGcInterval => {
 				Value::Duration(default::lifecycle::HISTORICAL_GC_INTERVAL_TESTING)
 			}
-			Self::MultiPointBufferTotalBytes => {
+			ConfigKey::MultiPointBufferTotalBytes => {
 				Value::Uint8(default::store::MULTI_POINT_BUFFER_TOTAL_TESTING.as_bytes())
 			}
-			Self::MultiRangeBufferTotalBytes => {
+			ConfigKey::MultiRangeBufferTotalBytes => {
 				Value::Uint8(default::store::MULTI_RANGE_BUFFER_TOTAL_TESTING.as_bytes())
 			}
-			Self::OperatorRangeTierBytes => {
+			ConfigKey::OperatorRangeTierBytes => {
 				Value::Uint8(default::store::OPERATOR_RANGE_TIER_TESTING.as_bytes())
 			}
-			Self::MultiPointBufferShards => Value::Uint2(default::store::MULTI_POINT_BUFFER_SHARDS_TESTING),
-			Self::MultiRangeBufferShards => Value::Uint2(default::store::MULTI_RANGE_BUFFER_SHARDS_TESTING),
-			Self::MultiFlushInterval => Value::Duration(default::store::MULTI_FLUSH_INTERVAL_TESTING),
-			Self::MultiFlushSliceBytes => {
+			ConfigKey::MultiPointBufferShards => {
+				Value::Uint2(default::store::MULTI_POINT_BUFFER_SHARDS_TESTING)
+			}
+			ConfigKey::MultiRangeBufferShards => {
+				Value::Uint2(default::store::MULTI_RANGE_BUFFER_SHARDS_TESTING)
+			}
+			ConfigKey::MultiFlushInterval => Value::Duration(default::store::MULTI_FLUSH_INTERVAL_TESTING),
+			ConfigKey::MultiFlushSliceBytes => {
 				Value::Uint8(default::store::MULTI_FLUSH_BUDGET_TESTING.as_bytes())
 			}
-			Self::MultiWalAutocheckpoint => {
+			ConfigKey::MultiWalAutocheckpoint => {
 				Value::Uint8(default::store::MULTI_WAL_AUTOCHECKPOINT_PAGES_TESTING)
 			}
-			Self::OperatorResidentBytes => {
+			ConfigKey::OperatorResidentBytes => {
 				Value::Uint8(default::store::OPERATOR_RESIDENT_BUDGET_TESTING.as_bytes())
 			}
-			Self::OperatorDirtyBytes => {
+			ConfigKey::OperatorDirtyBytes => {
 				Value::Uint8(default::store::OPERATOR_DIRTY_BUDGET_TESTING.as_bytes())
 			}
-			Self::OperatorResidentFlushEvery => {
+			ConfigKey::OperatorResidentFlushEvery => {
 				Value::Duration(default::store::OPERATOR_RESIDENT_FLUSH_EVERY_TESTING)
 			}
-			Self::OperatorWalAutocheckpoint => {
+			ConfigKey::OperatorWalAutocheckpoint => {
 				Value::Uint8(default::store::OPERATOR_WAL_AUTOCHECKPOINT_PAGES_TESTING)
 			}
-			Self::FlowTick => Value::Duration(default::flow::TICK_TESTING),
-			Self::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL_TESTING),
-			Self::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE_TESTING),
-			Self::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL_TESTING),
-			Self::FlowActorBatchSize => Value::Uint2(default::flow::ACTOR_BATCH_SIZE_TESTING),
-			Self::FlowCommitterShards => Value::Uint2(default::flow::COMMITTER_SHARDS_TESTING),
-			Self::CommitQueueBytes => Value::Uint8(default::commit::QUEUE_MEMORY_LIMIT_TESTING.as_bytes()),
-			Self::FlowPullBatchBytes => Value::Uint8(default::flow::PULL_BATCH_TESTING.as_bytes()),
-			Self::FlowLoadBatchBytes => Value::Uint8(default::flow::LOAD_BATCH_TESTING.as_bytes()),
-			Self::SubscriptionLoadBatchBytes => {
+			ConfigKey::FlowTick => Value::Duration(default::flow::TICK_TESTING),
+			ConfigKey::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL_TESTING),
+			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE_TESTING),
+			ConfigKey::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL_TESTING),
+			ConfigKey::FlowActorBatchSize => Value::Uint2(default::flow::ACTOR_BATCH_SIZE_TESTING),
+			ConfigKey::FlowCommitterShards => Value::Uint2(default::flow::COMMITTER_SHARDS_TESTING),
+			ConfigKey::CommitQueueBytes => {
+				Value::Uint8(default::commit::QUEUE_MEMORY_LIMIT_TESTING.as_bytes())
+			}
+			ConfigKey::FlowPullBatchBytes => Value::Uint8(default::flow::PULL_BATCH_TESTING.as_bytes()),
+			ConfigKey::FlowLoadBatchBytes => Value::Uint8(default::flow::LOAD_BATCH_TESTING.as_bytes()),
+			ConfigKey::SubscriptionLoadBatchBytes => {
 				Value::Uint8(default::subscription::LOAD_BATCH_TESTING.as_bytes())
 			}
-			Self::SubscriptionWaitTimeout => Value::Duration(default::subscription::WAIT_TIMEOUT_TESTING),
-			Self::FlowJoinProbeBlockSize => Value::Uint8(default::flow::JOIN_PROBE_BLOCK_SIZE_TESTING),
-			Self::FlowLookupTrackerEntries => Value::Uint8(default::flow::LOOKUP_TRACKER_ENTRIES_TESTING),
-			Self::FlowLookupCacheEntries => Value::Uint8(default::flow::LOOKUP_CACHE_ENTRIES_TESTING),
-			Self::ThreadsAsync => Value::Uint2(default::threads::ASYNC_TESTING),
-			Self::ThreadsCoordination => Value::Uint2(default::threads::COORDINATION_TESTING),
-			Self::ThreadsFlow => Value::Uint2(default::threads::FLOW_TESTING),
-			Self::ThreadsTask => Value::Uint2(default::threads::TASK_TESTING),
-			Self::ThreadsCompute => Value::Uint2(default::threads::COMPUTE_TESTING),
-			Self::ThreadsMaintenance => Value::Uint2(default::threads::MAINTENANCE_TESTING),
-			Self::SubscriptionWorkerThreads => Value::Uint2(default::threads::SUBSCRIPTION_WORKER_TESTING),
-			Self::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL_TESTING),
-			Self::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL_TESTING),
-			Self::MetricsSnapshotInterval => {
+			ConfigKey::SubscriptionWaitTimeout => {
+				Value::Duration(default::subscription::WAIT_TIMEOUT_TESTING)
+			}
+			ConfigKey::FlowJoinProbeBlockSize => Value::Uint8(default::flow::JOIN_PROBE_BLOCK_SIZE_TESTING),
+			ConfigKey::FlowLookupTrackerEntries => {
+				Value::Uint8(default::flow::LOOKUP_TRACKER_ENTRIES_TESTING)
+			}
+			ConfigKey::FlowLookupCacheEntries => Value::Uint8(default::flow::LOOKUP_CACHE_ENTRIES_TESTING),
+			ConfigKey::ThreadsAsync => Value::Uint2(default::threads::ASYNC_TESTING),
+			ConfigKey::ThreadsCoordination => Value::Uint2(default::threads::COORDINATION_TESTING),
+			ConfigKey::ThreadsFlow => Value::Uint2(default::threads::FLOW_TESTING),
+			ConfigKey::ThreadsTask => Value::Uint2(default::threads::TASK_TESTING),
+			ConfigKey::ThreadsCompute => Value::Uint2(default::threads::COMPUTE_TESTING),
+			ConfigKey::ThreadsMaintenance => Value::Uint2(default::threads::MAINTENANCE_TESTING),
+			ConfigKey::SubscriptionWorkerThreads => {
+				Value::Uint2(default::threads::SUBSCRIPTION_WORKER_TESTING)
+			}
+			ConfigKey::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL_TESTING),
+			ConfigKey::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL_TESTING),
+			ConfigKey::MetricsSnapshotInterval => {
 				Self::duration_or_none(default::metrics::SNAPSHOT_INTERVAL_TESTING)
 			}
-			Self::MetricsSnapshotTtl => Value::Duration(default::metrics::SNAPSHOT_TTL_TESTING),
-			Self::QueueLeaseTimeoutInterval => {
+			ConfigKey::MetricsSnapshotTtl => Value::Duration(default::metrics::SNAPSHOT_TTL_TESTING),
+			ConfigKey::QueueLeaseTimeoutInterval => {
 				Value::Duration(default::queue::LEASE_TIMEOUT_INTERVAL_TESTING)
 			}
-			Self::QueueLeaseTimeoutBatchSize => {
+			ConfigKey::QueueLeaseTimeoutBatchSize => {
 				Value::Uint8(default::queue::LEASE_TIMEOUT_BATCH_SIZE_TESTING)
 			}
-			Self::QueueExpireInterval => Value::Duration(default::queue::EXPIRE_INTERVAL_TESTING),
-			Self::QueueExpireBatchSize => Value::Uint8(default::queue::EXPIRE_BATCH_SIZE_TESTING),
-			Self::CommitMergeInterval => Value::Duration(default::store::COMMIT_MERGE_INTERVAL_TESTING),
+			ConfigKey::QueueExpireInterval => Value::Duration(default::queue::EXPIRE_INTERVAL_TESTING),
+			ConfigKey::QueueExpireBatchSize => Value::Uint8(default::queue::EXPIRE_BATCH_SIZE_TESTING),
+			ConfigKey::CommitMergeInterval => {
+				Value::Duration(default::store::COMMIT_MERGE_INTERVAL_TESTING)
+			}
 		}
 	}
 }

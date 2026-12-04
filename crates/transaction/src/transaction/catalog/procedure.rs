@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalProcedureChanges,
-	},
+	change::{Change, OperationType, TransactionalProcedureChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackProcedureChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(procedure),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_procedure_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackProcedureChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(procedure),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_procedure_change(change);
 		Ok(())
@@ -47,7 +43,7 @@ impl TransactionalProcedureChanges for AdminTransaction {
 					return Some(procedure);
 				}
 			} else if let Some(procedure) = &change.pre
-				&& procedure.id() == id && change.op == Delete
+				&& procedure.id() == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -63,7 +59,7 @@ impl TransactionalProcedureChanges for AdminTransaction {
 				}
 			} else if let Some(procedure) = &change.pre
 				&& procedure.namespace() == namespace
-				&& procedure.name() == name && change.op == Delete
+				&& procedure.name() == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -72,16 +68,14 @@ impl TransactionalProcedureChanges for AdminTransaction {
 	}
 
 	fn is_procedure_deleted(&self, id: ProcedureId) -> bool {
-		self.changes
-			.procedure
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|p| p.id()) == Some(id))
+		self.changes.procedure.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|p| p.id()) == Some(id)
+		})
 	}
 
 	fn is_procedure_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.procedure.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

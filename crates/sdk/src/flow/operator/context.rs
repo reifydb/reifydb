@@ -91,17 +91,17 @@ pub enum GuestBound<'a> {
 impl<'a> GuestBound<'a> {
 	pub fn of(bound: &'a Bound<Vec<u8>>) -> Self {
 		match bound {
-			Bound::Unbounded => Self::Unbounded,
-			Bound::Included(suffix) => Self::Included(suffix),
-			Bound::Excluded(suffix) => Self::Excluded(suffix),
+			Bound::Unbounded => GuestBound::Unbounded,
+			Bound::Included(suffix) => GuestBound::Included(suffix),
+			Bound::Excluded(suffix) => GuestBound::Excluded(suffix),
 		}
 	}
 
 	pub fn to_bound(self) -> Bound<&'a [u8]> {
 		match self {
-			Self::Unbounded => Bound::Unbounded,
-			Self::Included(suffix) => Bound::Included(suffix),
-			Self::Excluded(suffix) => Bound::Excluded(suffix),
+			GuestBound::Unbounded => Bound::Unbounded,
+			GuestBound::Included(suffix) => Bound::Included(suffix),
+			GuestBound::Excluded(suffix) => Bound::Excluded(suffix),
 		}
 	}
 }

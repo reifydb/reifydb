@@ -257,25 +257,25 @@ impl StandardOperatorStore {
 impl OperatorStore {
 	pub fn bytes(&self, operator: OperatorId) -> Result<ByteSize, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.bytes(operator),
+			OperatorStore::Standard(store) => store.bytes(operator),
 		}
 	}
 
 	pub fn total_bytes(&self) -> Result<ByteSize, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.total_bytes(),
+			OperatorStore::Standard(store) => store.total_bytes(),
 		}
 	}
 
 	pub fn census(&self) -> Result<Vec<OperatorStateCensus>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.census(),
+			OperatorStore::Standard(store) => store.census(),
 		}
 	}
 
 	pub fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.stored_operators(),
+			OperatorStore::Standard(store) => store.stored_operators(),
 		}
 	}
 }

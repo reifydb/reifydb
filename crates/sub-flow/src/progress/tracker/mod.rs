@@ -103,28 +103,30 @@ impl CommitOutput {
 
 	fn view_layers(&self) -> Option<Arc<ViewLayers>> {
 		match self {
-			Self::PerSource(layers) => Some(Arc::clone(layers)),
-			Self::OneSource | Self::PerSourceUntracked | Self::PerSourceWithoutViewRows => None,
+			CommitOutput::PerSource(layers) => Some(Arc::clone(layers)),
+			CommitOutput::OneSource
+			| CommitOutput::PerSourceUntracked
+			| CommitOutput::PerSourceWithoutViewRows => None,
 		}
 	}
 
 	pub fn of_layers(layers: ViewLayers) -> Self {
 		match layers.is_empty() {
-			true => Self::PerSourceWithoutViewRows,
-			false => Self::PerSource(Arc::new(layers)),
+			true => CommitOutput::PerSourceWithoutViewRows,
+			false => CommitOutput::PerSource(Arc::new(layers)),
 		}
 	}
 
 	fn of(entry: &CommitEntry) -> Self {
 		match entry.layers.len() > 1 {
 			true => Self::of_layers(ViewLayers::from_entry(entry)),
-			false => Self::OneSource,
+			false => CommitOutput::OneSource,
 		}
 	}
 
 	fn or(self, landed: Self) -> Self {
 		match self {
-			Self::OneSource => landed,
+			CommitOutput::OneSource => landed,
 			kept => kept,
 		}
 	}

@@ -57,7 +57,7 @@ pub enum SingleStore {
 
 impl SingleStore {
 	pub fn standard(config: SingleStoreConfig) -> Self {
-		Self::Standard(StandardSingleStore::new(config).unwrap())
+		SingleStore::Standard(StandardSingleStore::new(config).unwrap())
 	}
 }
 

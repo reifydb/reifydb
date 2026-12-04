@@ -9,17 +9,13 @@ use crate::{
 			Ast,
 			query::{AstFrom, AstLiteral},
 		},
-		parse::{Parser, Precedence, Precedence::Term, parse},
+		parse::{Parser, Precedence, parse},
 	},
 	diagnostic::AstError,
 	token::{
-		operator::Operator::Plus,
-		separator::Separator::Semicolon,
-		token::{
-			Literal::{False, Number, True},
-			TokenKind,
-			TokenKind::{Identifier, Literal, Separator},
-		},
+		operator::Operator,
+		separator::Separator,
+		token::{Literal, TokenKind},
 		tokenize,
 	},
 };
@@ -40,15 +36,15 @@ fn test_advance() {
 	let mut parser = Parser::new(&bump, source, tokens);
 
 	let one = parser.advance().unwrap();
-	assert_eq!(one.kind, Literal(Number));
+	assert_eq!(one.kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(one.fragment.text(), "1");
 
 	let plus = parser.advance().unwrap();
-	assert_eq!(plus.kind, TokenKind::Operator(Plus));
+	assert_eq!(plus.kind, TokenKind::Operator(Operator::Plus));
 	assert_eq!(plus.fragment.text(), "+");
 
 	let two = parser.advance().unwrap();
-	assert_eq!(two.kind, Literal(Number));
+	assert_eq!(two.kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(two.fragment.text(), "2");
 }
 
@@ -58,7 +54,7 @@ fn test_consume_but_eof() {
 	let source = "";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
-	let err = parser.consume(Identifier).err().unwrap();
+	let err = parser.consume(TokenKind::Identifier).err().unwrap();
 	assert_eq!(err, AstError::UnexpectedEof.into())
 }
 
@@ -68,7 +64,7 @@ fn test_consume_but_unexpected_token() {
 	let source = "false";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
-	let result = parser.consume(Literal(True));
+	let result = parser.consume(TokenKind::Literal(Literal::True));
 	assert!(result.is_err());
 
 	assert!(result.is_err());
@@ -80,11 +76,11 @@ fn test_consume() {
 	let source = "true 99";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
-	let result = parser.consume(Literal(True)).unwrap();
-	assert_eq!(result.kind, Literal(True));
+	let result = parser.consume(TokenKind::Literal(Literal::True)).unwrap();
+	assert_eq!(result.kind, TokenKind::Literal(Literal::True));
 
-	let result = parser.consume(Literal(Number)).unwrap();
-	assert_eq!(result.kind, Literal(Number));
+	let result = parser.consume(TokenKind::Literal(Literal::Number)).unwrap();
+	assert_eq!(result.kind, TokenKind::Literal(Literal::Number));
 }
 
 #[test]
@@ -93,7 +89,7 @@ fn test_consume_if_but_eof() {
 	let source = "";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
-	let result = parser.consume_if(Literal(True));
+	let result = parser.consume_if(TokenKind::Literal(Literal::True));
 	assert_eq!(result, Ok(None))
 }
 
@@ -103,7 +99,7 @@ fn test_consume_if_but_unexpected_token() {
 	let source = "false";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
-	let result = parser.consume_if(Literal(True));
+	let result = parser.consume_if(TokenKind::Literal(Literal::True));
 	assert_eq!(result, Ok(None));
 }
 
@@ -113,11 +109,11 @@ fn test_consume_if() {
 	let source = "true 0x99";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
-	let result = parser.consume_if(Literal(True)).unwrap().unwrap();
-	assert_eq!(result.kind, Literal(True));
+	let result = parser.consume_if(TokenKind::Literal(Literal::True)).unwrap().unwrap();
+	assert_eq!(result.kind, TokenKind::Literal(Literal::True));
 
-	let result = parser.consume_if(Literal(Number)).unwrap().unwrap();
-	assert_eq!(result.kind, Literal(Number));
+	let result = parser.consume_if(TokenKind::Literal(Literal::Number)).unwrap().unwrap();
+	assert_eq!(result.kind, TokenKind::Literal(Literal::Number));
 }
 
 #[test]
@@ -181,12 +177,12 @@ fn test_current() {
 	let mut parser = Parser::new(&bump, source, tokens);
 
 	let true_token = parser.current().unwrap();
-	assert_eq!(true_token.kind, Literal(True));
+	assert_eq!(true_token.kind, TokenKind::Literal(Literal::True));
 
 	parser.advance().unwrap();
 
 	let false_token = parser.current().unwrap();
-	assert_eq!(false_token.kind, Literal(False));
+	assert_eq!(false_token.kind, TokenKind::Literal(Literal::False));
 }
 
 #[test]
@@ -195,7 +191,7 @@ fn test_current_expect_but_eof() {
 	let source = "";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let parser = Parser::new(&bump, source, tokens);
-	let result = parser.current_expect(Separator(Semicolon));
+	let result = parser.current_expect(TokenKind::Separator(Separator::Semicolon));
 	assert_eq!(result, Err(AstError::UnexpectedEof.into()))
 }
 
@@ -206,12 +202,12 @@ fn test_current_expect() {
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 
-	let result = parser.current_expect(Literal(True));
+	let result = parser.current_expect(TokenKind::Literal(Literal::True));
 	assert!(result.is_ok());
 
 	parser.advance().unwrap();
 
-	let result = parser.current_expect(Literal(False));
+	let result = parser.current_expect(TokenKind::Literal(Literal::False));
 	assert!(result.is_ok());
 }
 
@@ -222,7 +218,7 @@ fn test_current_expect_but_different() {
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let parser = Parser::new(&bump, source, tokens);
 
-	let result = parser.current_expect(Literal(False));
+	let result = parser.current_expect(TokenKind::Literal(Literal::False));
 	assert!(result.is_err());
 
 	assert!(result.is_err());
@@ -245,7 +241,7 @@ fn test_current_precedence() {
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let parser = Parser::new(&bump, source, tokens);
 	let result = parser.current_precedence();
-	assert_eq!(result, Ok(Term))
+	assert_eq!(result, Ok(Precedence::Term))
 }
 
 #[test]

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	ops::Bound::{self, Excluded, Included, Unbounded},
-	slice::from_ref,
-};
+use std::{ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
@@ -124,7 +121,7 @@ fn test_state_range() {
 		host(&mut txn, operator_id).state_set(vec![(key.clone(), test_row())]).unwrap();
 	}
 
-	let range = test_key_range(Included("b"), Excluded("d"));
+	let range = test_key_range(Bound::Included("b"), Bound::Excluded("d"));
 	let entries = host(&mut txn, operator_id).state_range_limited(range, None).unwrap();
 
 	assert_eq!(entries.len(), 2);
@@ -142,7 +139,7 @@ fn test_state_range_open_ended() {
 	}
 
 	let entries = {
-		let range = test_key_range(Unbounded, Excluded("range_3"));
+		let range = test_key_range(Bound::Unbounded, Bound::Excluded("range_3"));
 		let stream = txn.range(range.for_operator(operator_id), RangeScope::All, WalkStep::of(1024));
 		let mut entries = Vec::new();
 		for result in stream {
@@ -153,7 +150,7 @@ fn test_state_range_open_ended() {
 	assert_eq!(entries.len(), 3);
 
 	let entries = {
-		let range = test_key_range(Included("range_3"), Unbounded);
+		let range = test_key_range(Bound::Included("range_3"), Bound::Unbounded);
 		let stream = txn.range(range.for_operator(operator_id), RangeScope::All, WalkStep::of(1024));
 		let mut entries = Vec::new();
 		for result in stream {
@@ -246,7 +243,7 @@ fn test_simple_state_range() {
 		host(&mut txn, operator_id).state_set(vec![(key.clone(), EncodedPodRow::new(&[i as u8]))]).unwrap();
 	}
 
-	let range = test_key_range(Included("02"), Excluded("05"));
+	let range = test_key_range(Bound::Included("02"), Bound::Excluded("05"));
 	let range_result = host(&mut txn, operator_id).state_range_limited(range, None).unwrap();
 
 	assert_eq!(range_result.len(), 3);
@@ -289,7 +286,7 @@ fn test_empty_range() {
 		host(&mut txn, operator_id).state_set(vec![(key.clone(), test_row())]).unwrap();
 	}
 
-	let range = test_key_range(Included("z_aaa"), Excluded("z_zzz"));
+	let range = test_key_range(Bound::Included("z_aaa"), Bound::Excluded("z_zzz"));
 	let range_result = host(&mut txn, operator_id).state_range_limited(range, None).unwrap();
 
 	assert_eq!(range_result.len(), 0);

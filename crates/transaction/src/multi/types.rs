@@ -14,7 +14,7 @@ pub enum TransactionValue {
 
 impl From<MultiVersionRow<TaggedKey>> for TransactionValue {
 	fn from(value: MultiVersionRow<TaggedKey>) -> Self {
-		Self::Committed(Committed {
+		TransactionValue::Committed(Committed {
 			key: value.key,
 			bytes: value.bytes,
 			version: value.version,
@@ -26,8 +26,8 @@ impl core::fmt::Debug for TransactionValue {
 	fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
 		let mut out = f.debug_struct("TransactionValue");
 		match self {
-			Self::Pending(item) => out.field("key", item.key()),
-			Self::Committed(item) => out.field("key", item.key()),
+			TransactionValue::Pending(item) => out.field("key", item.key()),
+			TransactionValue::Committed(item) => out.field("key", item.key()),
 		};
 		out.field("version", &self.version()).field("value", &self.bytes()).finish()
 	}
@@ -36,8 +36,8 @@ impl core::fmt::Debug for TransactionValue {
 impl Clone for TransactionValue {
 	fn clone(&self) -> Self {
 		match self {
-			Self::Committed(item) => Self::Committed(item.clone()),
-			Self::Pending(delta) => Self::Pending(delta.clone()),
+			TransactionValue::Committed(item) => TransactionValue::Committed(item.clone()),
+			TransactionValue::Pending(delta) => TransactionValue::Pending(delta.clone()),
 		}
 	}
 }
@@ -45,21 +45,21 @@ impl Clone for TransactionValue {
 impl TransactionValue {
 	pub fn version(&self) -> CommitVersion {
 		match self {
-			Self::Pending(item) => item.version(),
-			Self::Committed(item) => item.version(),
+			TransactionValue::Pending(item) => item.version(),
+			TransactionValue::Committed(item) => item.version(),
 		}
 	}
 
 	pub fn bytes(&self) -> &EncodedBytes {
 		match self {
-			Self::Pending(item) => item.bytes().expect("encoded of pending cannot be `None`"),
-			Self::Committed(item) => &item.bytes,
+			TransactionValue::Pending(item) => item.bytes().expect("encoded of pending cannot be `None`"),
+			TransactionValue::Committed(item) => &item.bytes,
 		}
 	}
 
 	pub fn into_multi_version_row(self) -> MultiVersionRow<TaggedKey> {
 		match self {
-			Self::Pending(item) => match item.delta {
+			TransactionValue::Pending(item) => match item.delta {
 				Delta::Set {
 					key,
 					bytes,
@@ -78,7 +78,7 @@ impl TransactionValue {
 					version: item.version,
 				},
 			},
-			Self::Committed(item) => MultiVersionRow {
+			TransactionValue::Committed(item) => MultiVersionRow {
 				key: item.key,
 				bytes: item.bytes,
 				version: item.version,
@@ -89,13 +89,13 @@ impl TransactionValue {
 
 impl From<DeltaEntry> for TransactionValue {
 	fn from(pending: DeltaEntry) -> Self {
-		Self::Pending(pending)
+		TransactionValue::Pending(pending)
 	}
 }
 
 impl From<Committed> for TransactionValue {
 	fn from(item: Committed) -> Self {
-		Self::Committed(item)
+		TransactionValue::Committed(item)
 	}
 }
 

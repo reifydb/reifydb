@@ -34,276 +34,276 @@ use crate::key::{
 };
 impl From<IdentityKey> for TaggedKey {
 	fn from(key: IdentityKey) -> Self {
-		Self::Identity(key)
+		TaggedKey::Identity(key)
 	}
 }
 
 impl From<RoleKey> for TaggedKey {
 	fn from(key: RoleKey) -> Self {
-		Self::Role(key)
+		TaggedKey::Role(key)
 	}
 }
 
 impl From<GrantedRoleKey> for TaggedKey {
 	fn from(key: GrantedRoleKey) -> Self {
-		Self::GrantedRole(key)
+		TaggedKey::GrantedRole(key)
 	}
 }
 
 impl From<PolicyKey> for TaggedKey {
 	fn from(key: PolicyKey) -> Self {
-		Self::Policy(key)
+		TaggedKey::Policy(key)
 	}
 }
 
 impl From<PolicyOpKey> for TaggedKey {
 	fn from(key: PolicyOpKey) -> Self {
-		Self::PolicyOp(key)
+		TaggedKey::PolicyOp(key)
 	}
 }
 
 impl From<MigrationKey> for TaggedKey {
 	fn from(key: MigrationKey) -> Self {
-		Self::Migration(key)
+		TaggedKey::Migration(key)
 	}
 }
 
 impl From<MigrationEventKey> for TaggedKey {
 	fn from(key: MigrationEventKey) -> Self {
-		Self::MigrationEvent(key)
+		TaggedKey::MigrationEvent(key)
 	}
 }
 
 impl From<AuthenticationKey> for TaggedKey {
 	fn from(key: AuthenticationKey) -> Self {
-		Self::Authentication(key)
+		TaggedKey::Authentication(key)
 	}
 }
 
 impl From<AuthenticationMethodKey> for TaggedKey {
 	fn from(key: AuthenticationMethodKey) -> Self {
-		Self::AuthenticationMethod(key)
+		TaggedKey::AuthenticationMethod(key)
 	}
 }
 
 impl From<ConfigStorageKey> for TaggedKey {
 	fn from(key: ConfigStorageKey) -> Self {
-		Self::ConfigStorage(key)
+		TaggedKey::ConfigStorage(key)
 	}
 }
 
 impl From<TokenKey> for TaggedKey {
 	fn from(key: TokenKey) -> Self {
-		Self::Token(key)
+		TaggedKey::Token(key)
 	}
 }
 
 impl From<SourceKey> for TaggedKey {
 	fn from(key: SourceKey) -> Self {
-		Self::Source(key)
+		TaggedKey::Source(key)
 	}
 }
 
 impl From<NamespaceSourceKey> for TaggedKey {
 	fn from(key: NamespaceSourceKey) -> Self {
-		Self::NamespaceSource(key)
+		TaggedKey::NamespaceSource(key)
 	}
 }
 
 impl From<SinkKey> for TaggedKey {
 	fn from(key: SinkKey) -> Self {
-		Self::Sink(key)
+		TaggedKey::Sink(key)
 	}
 }
 
 impl From<NamespaceSinkKey> for TaggedKey {
 	fn from(key: NamespaceSinkKey) -> Self {
-		Self::NamespaceSink(key)
+		TaggedKey::NamespaceSink(key)
 	}
 }
 
 impl From<WindowedViewGroupKey> for TaggedKey {
 	fn from(key: WindowedViewGroupKey) -> Self {
-		Self::WindowedViewGroup(key)
+		TaggedKey::WindowedViewGroup(key)
 	}
 }
 
 impl From<NamespaceWindowedViewGroupKey> for TaggedKey {
 	fn from(key: NamespaceWindowedViewGroupKey) -> Self {
-		Self::NamespaceWindowedViewGroup(key)
+		TaggedKey::NamespaceWindowedViewGroup(key)
 	}
 }
 
 impl From<RowSettingsKey> for TaggedKey {
 	fn from(key: RowSettingsKey) -> Self {
-		Self::RowSettings(key)
+		TaggedKey::RowSettings(key)
 	}
 }
 
 impl From<ProcedureKey> for TaggedKey {
 	fn from(key: ProcedureKey) -> Self {
-		Self::Procedure(key)
+		TaggedKey::Procedure(key)
 	}
 }
 
 impl From<NamespaceProcedureKey> for TaggedKey {
 	fn from(key: NamespaceProcedureKey) -> Self {
-		Self::NamespaceProcedure(key)
+		TaggedKey::NamespaceProcedure(key)
 	}
 }
 
 impl From<ProcedureParamKey> for TaggedKey {
 	fn from(key: ProcedureParamKey) -> Self {
-		Self::ProcedureParam(key)
+		TaggedKey::ProcedureParam(key)
 	}
 }
 
 impl From<BindingKey> for TaggedKey {
 	fn from(key: BindingKey) -> Self {
-		Self::Binding(key)
+		TaggedKey::Binding(key)
 	}
 }
 
 impl From<NamespaceBindingKey> for TaggedKey {
 	fn from(key: NamespaceBindingKey) -> Self {
-		Self::NamespaceBinding(key)
+		TaggedKey::NamespaceBinding(key)
 	}
 }
 
 impl From<ColumnBlockKey> for TaggedKey {
 	fn from(key: ColumnBlockKey) -> Self {
-		Self::ColumnBlock(key)
+		TaggedKey::ColumnBlock(key)
 	}
 }
 
 impl From<SeriesColumnBlockKey> for TaggedKey {
 	fn from(key: SeriesColumnBlockKey) -> Self {
-		Self::SeriesColumnBlock(key)
+		TaggedKey::SeriesColumnBlock(key)
 	}
 }
 
 impl From<TableColumnBlockKey> for TaggedKey {
 	fn from(key: TableColumnBlockKey) -> Self {
-		Self::TableColumnBlock(key)
+		TaggedKey::TableColumnBlock(key)
 	}
 }
 
 impl From<VersionEpochKey> for TaggedKey {
 	fn from(key: VersionEpochKey) -> Self {
-		Self::VersionEpoch(key)
+		TaggedKey::VersionEpoch(key)
 	}
 }
 
 impl From<IdentityAttributeKey> for TaggedKey {
 	fn from(key: IdentityAttributeKey) -> Self {
-		Self::IdentityAttribute(key)
+		TaggedKey::IdentityAttribute(key)
 	}
 }
 
 impl From<IdentityAttributeValueKey> for TaggedKey {
 	fn from(key: IdentityAttributeValueKey) -> Self {
-		Self::IdentityAttributeValue(key)
+		TaggedKey::IdentityAttributeValue(key)
 	}
 }
 
 impl From<PartitionedRowKey> for TaggedKey {
 	fn from(key: PartitionedRowKey) -> Self {
-		Self::PartitionedRow(key)
+		TaggedKey::PartitionedRow(key)
 	}
 }
 
 impl From<PartitionKey> for TaggedKey {
 	fn from(key: PartitionKey) -> Self {
-		Self::Partition(key)
+		TaggedKey::Partition(key)
 	}
 }
 
 impl From<QueueKey> for TaggedKey {
 	fn from(key: QueueKey) -> Self {
-		Self::Queue(key)
+		TaggedKey::Queue(key)
 	}
 }
 
 impl From<NamespaceQueueKey> for TaggedKey {
 	fn from(key: NamespaceQueueKey) -> Self {
-		Self::NamespaceQueue(key)
+		TaggedKey::NamespaceQueue(key)
 	}
 }
 
 impl From<QueueDeduplicationKey> for TaggedKey {
 	fn from(key: QueueDeduplicationKey) -> Self {
-		Self::QueueDeduplication(key)
+		TaggedKey::QueueDeduplication(key)
 	}
 }
 
 impl From<RelationshipKey> for TaggedKey {
 	fn from(key: RelationshipKey) -> Self {
-		Self::Relationship(key)
+		TaggedKey::Relationship(key)
 	}
 }
 
 impl From<SeriesRowKey> for TaggedKey {
 	fn from(key: SeriesRowKey) -> Self {
-		Self::SeriesRow(key)
+		TaggedKey::SeriesRow(key)
 	}
 }
 
 impl From<PartitionedSeriesRowKey> for TaggedKey {
 	fn from(key: PartitionedSeriesRowKey) -> Self {
-		Self::PartitionedSeriesRow(key)
+		TaggedKey::PartitionedSeriesRow(key)
 	}
 }
 
 impl From<QueuePartitionKey> for TaggedKey {
 	fn from(key: QueuePartitionKey) -> Self {
-		Self::QueuePartition(key)
+		TaggedKey::QueuePartition(key)
 	}
 }
 
 impl From<QueueItemStateKey> for TaggedKey {
 	fn from(key: QueueItemStateKey) -> Self {
-		Self::QueueItemState(key)
+		TaggedKey::QueueItemState(key)
 	}
 }
 
 impl From<QueueDueKey> for TaggedKey {
 	fn from(key: QueueDueKey) -> Self {
-		Self::QueueDue(key)
+		TaggedKey::QueueDue(key)
 	}
 }
 
 impl From<QueueAttemptKey> for TaggedKey {
 	fn from(key: QueueAttemptKey) -> Self {
-		Self::QueueAttempt(key)
+		TaggedKey::QueueAttempt(key)
 	}
 }
 
 impl From<QueueKeyActiveKey> for TaggedKey {
 	fn from(key: QueueKeyActiveKey) -> Self {
-		Self::QueueKeyActive(key)
+		TaggedKey::QueueKeyActive(key)
 	}
 }
 
 impl From<SortedViewRowKey> for TaggedKey {
 	fn from(key: SortedViewRowKey) -> Self {
-		Self::SortedViewRow(key)
+		TaggedKey::SortedViewRow(key)
 	}
 }
 
 impl From<PartitionedSortedViewRowKey> for TaggedKey {
 	fn from(key: PartitionedSortedViewRowKey) -> Self {
-		Self::PartitionedSortedViewRow(key)
+		TaggedKey::PartitionedSortedViewRow(key)
 	}
 }
 
 impl From<MetricKey> for TaggedKey {
 	fn from(key: MetricKey) -> Self {
-		Self::Metric(key)
+		TaggedKey::Metric(key)
 	}
 }
 
 impl From<MetricStorageKey> for TaggedKey {
 	fn from(key: MetricStorageKey) -> Self {
-		Self::Metric(MetricKey::Storage(key))
+		TaggedKey::Metric(MetricKey::Storage(key))
 	}
 }

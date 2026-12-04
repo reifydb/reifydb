@@ -5,18 +5,7 @@ use std::sync::Arc;
 
 use arrow_schema::SchemaRef;
 use reifydb_core::{
-	flow::{
-		dag::FlowDag,
-		operator::{
-			OperatorDef,
-			OperatorDef::{
-				Aggregate, Append, Apply, Changes, Distinct, Extend, Filter, Gate, Join, Map,
-				SinkQueueView, SinkRingBufferView, SinkSeriesView, SinkSubscription, SinkTableView,
-				Sort, SourceInlineData, SourceRingBuffer, SourceSeries, SourceTable, SourceView, Take,
-				Window,
-			},
-		},
-	},
+	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::flow::OperatorId,
 };
 use reifydb_flow::{
@@ -53,7 +42,7 @@ pub fn build<T: Lookup>(
 		});
 		let inputs = &operator.inputs;
 		let node = match operator.ty.clone() {
-			SourceTable {
+			OperatorDef::SourceTable {
 				table,
 				..
 			} => {
@@ -61,20 +50,20 @@ pub fn build<T: Lookup>(
 				let tags = sumtype_tags(&columns);
 				Node::Source(SourceOperator::from_columns(*operator_id, &columns, tags)?)
 			}
-			SourceView {
+			OperatorDef::SourceView {
 				view,
 			} => {
 				let view = txn.view(view)?;
 				let tags = sumtype_tags(view.columns());
 				Node::Source(SourceOperator::from_columns(*operator_id, view.columns(), tags)?)
 			}
-			SourceRingBuffer {
+			OperatorDef::SourceRingBuffer {
 				..
 			} => unimplemented!(),
-			SourceSeries {
+			OperatorDef::SourceSeries {
 				..
 			} => unimplemented!(),
-			Filter {
+			OperatorDef::Filter {
 				conditions,
 			} => Node::Filter(FilterOperator::new(
 				parent_schema(&nodes, first_input(inputs)?)?,
@@ -84,7 +73,7 @@ pub fn build<T: Lookup>(
 				runtime_context.clone(),
 				Arc::clone(&ctx),
 			)?),
-			Map {
+			OperatorDef::Map {
 				expressions,
 			} => {
 				let parent = parent_schema(&nodes, first_input(inputs)?)?;
@@ -99,7 +88,7 @@ pub fn build<T: Lookup>(
 					Arc::clone(&ctx),
 				)?)
 			}
-			Extend {
+			OperatorDef::Extend {
 				expressions,
 			} => {
 				let parent = parent_schema(&nodes, first_input(inputs)?)?;
@@ -114,59 +103,59 @@ pub fn build<T: Lookup>(
 					Arc::clone(&ctx),
 				)?)
 			}
-			Append {} => {
+			OperatorDef::Append {} => {
 				let mut parent_schemas = Vec::with_capacity(inputs.len());
 				for input_node_id in inputs {
 					parent_schemas.push(parent_schema(&nodes, *input_node_id)?);
 				}
 				Node::Append(AppendOperator::from_flow(flow, *operator_id, inputs, parent_schemas)?)
 			}
-			Sort {
+			OperatorDef::Sort {
 				..
 			} => Node::Sort(SortOperator::new(parent_schema(&nodes, first_input(inputs)?)?, *operator_id)),
-			SinkTableView {
+			OperatorDef::SinkTableView {
 				view,
 			} => {
 				require_parent(&nodes, first_input(inputs)?)?;
 				Node::Sink(TableSink::new(*operator_id, txn.view(view)?, runtime_context.clone()))
 			}
-			SourceInlineData {
+			OperatorDef::SourceInlineData {
 				..
 			}
-			| Gate {
+			| OperatorDef::Gate {
 				..
 			}
-			| Changes {
+			| OperatorDef::Changes {
 				..
 			}
-			| Join {
+			| OperatorDef::Join {
 				..
 			}
-			| Aggregate {
+			| OperatorDef::Aggregate {
 				..
 			}
-			| Take {
+			| OperatorDef::Take {
 				..
 			}
-			| Distinct {
+			| OperatorDef::Distinct {
 				..
 			}
-			| Apply {
+			| OperatorDef::Apply {
 				..
 			}
-			| SinkRingBufferView {
+			| OperatorDef::SinkRingBufferView {
 				..
 			}
-			| SinkSeriesView {
+			| OperatorDef::SinkSeriesView {
 				..
 			}
-			| SinkQueueView {
+			| OperatorDef::SinkQueueView {
 				..
 			}
-			| SinkSubscription {
+			| OperatorDef::SinkSubscription {
 				..
 			}
-			| Window {
+			| OperatorDef::Window {
 				..
 			}
 			| OperatorDef::Lookup {

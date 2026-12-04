@@ -55,43 +55,43 @@ pub enum PersistentTier {
 
 impl PersistentTier {
 	pub fn memory() -> Self {
-		Self::Memory(MemoryPersistent::new())
+		PersistentTier::Memory(MemoryPersistent::new())
 	}
 
 	pub fn testing(hooks: Arc<dyn PersistentHooks>) -> Self {
-		Self::Testing(TestingPersistent::new(hooks))
+		PersistentTier::Testing(TestingPersistent::new(hooks))
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn sqlite(config: SqliteConfig) -> Self {
-		Self::Sqlite(SqlitePersistent::new(config))
+		PersistentTier::Sqlite(SqlitePersistent::new(config))
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn sqlite_in_memory() -> (Self, SqliteTempPathGuard) {
 		let (storage, guard) = SqlitePersistent::in_memory();
-		(Self::Sqlite(storage), guard)
+		(PersistentTier::Sqlite(storage), guard)
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn sqlite_storage(&self) -> Option<&SqlitePersistent> {
 		match self {
-			Self::Sqlite(storage) => Some(storage),
+			PersistentTier::Sqlite(storage) => Some(storage),
 			_ => None,
 		}
 	}
 
 	pub fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		match self {
-			Self::Absent | Self::Memory(_) | Self::Testing(_) => Ok(None),
+			PersistentTier::Absent | PersistentTier::Memory(_) | PersistentTier::Testing(_) => Ok(None),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.saved_lsn(),
+			PersistentTier::Sqlite(storage) => storage.saved_lsn(),
 		}
 	}
 
 	pub fn page_cache_metrics(&self) -> Option<PageCacheMetrics> {
 		#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-		if let Self::Sqlite(storage) = self {
+		if let PersistentTier::Sqlite(storage) = self {
 			return Some(storage.page_cache_metrics());
 		}
 		None
@@ -106,16 +106,20 @@ impl PersistentTier {
 		limit: u64,
 	) -> Result<Vec<EncodedKey>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(Vec::new()),
-			Self::Memory(storage) => Ok(storage.state_keys_after(operator, keyspace, after, limit)),
-			Self::Testing(storage) => Ok(storage.state_keys_after(operator, keyspace, after, limit)),
-			Self::Sqlite(storage) => storage.state_keys_after(operator, keyspace, after, limit),
+			PersistentTier::Absent => Ok(Vec::new()),
+			PersistentTier::Memory(storage) => {
+				Ok(storage.state_keys_after(operator, keyspace, after, limit))
+			}
+			PersistentTier::Testing(storage) => {
+				Ok(storage.state_keys_after(operator, keyspace, after, limit))
+			}
+			PersistentTier::Sqlite(storage) => storage.state_keys_after(operator, keyspace, after, limit),
 		}
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 	pub fn set_checkpoint_threshold(&self, frames: u32) {
-		if let Self::Sqlite(storage) = self {
+		if let PersistentTier::Sqlite(storage) = self {
 			storage.set_checkpoint_threshold(frames);
 		}
 	}
@@ -128,7 +132,7 @@ impl Shutdown for PersistentTier {
 	fn shutdown(&self) -> Result<(), ValueError> {
 		match self {
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.shutdown(),
+			PersistentTier::Sqlite(storage) => storage.shutdown(),
 			_ => Ok(()),
 		}
 	}
@@ -218,11 +222,11 @@ pub trait Apply: Persistent {
 impl Persistent for PersistentTier {
 	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
 		match self {
-			Self::Absent => Vec::new(),
-			Self::Memory(memory) => Persistent::metrics_collectors(memory),
-			Self::Testing(testing) => Persistent::metrics_collectors(testing),
+			PersistentTier::Absent => Vec::new(),
+			PersistentTier::Memory(memory) => Persistent::metrics_collectors(memory),
+			PersistentTier::Testing(testing) => Persistent::metrics_collectors(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.metrics_collectors(),
+			PersistentTier::Sqlite(storage) => storage.metrics_collectors(),
 		}
 	}
 
@@ -238,11 +242,11 @@ impl Fetch for PersistentTier {
 		keys: &[Q],
 	) -> Result<Vec<Option<EncodedPodRow>>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(vec![None; keys.len()]),
-			Self::Memory(memory) => Fetch::get(memory, operator, keys),
-			Self::Testing(testing) => Fetch::get(testing, operator, keys),
+			PersistentTier::Absent => Ok(vec![None; keys.len()]),
+			PersistentTier::Memory(memory) => Fetch::get(memory, operator, keys),
+			PersistentTier::Testing(testing) => Fetch::get(testing, operator, keys),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => {
+			PersistentTier::Sqlite(storage) => {
 				let refs: Vec<&EncodedKey> = keys.iter().map(|key| key.borrow().as_encoded()).collect();
 				storage.get(operator, &refs)
 			}
@@ -259,11 +263,13 @@ impl Page for PersistentTier {
 		occupied: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(OperatorBatch::empty()),
-			Self::Memory(memory) => Page::range_batch(memory, operator, range, batch, occupied),
-			Self::Testing(testing) => Page::range_batch(testing, operator, range, batch, occupied),
+			PersistentTier::Absent => Ok(OperatorBatch::empty()),
+			PersistentTier::Memory(memory) => Page::range_batch(memory, operator, range, batch, occupied),
+			PersistentTier::Testing(testing) => {
+				Page::range_batch(testing, operator, range, batch, occupied)
+			}
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.range_batch(operator, range, batch),
+			PersistentTier::Sqlite(storage) => storage.range_batch(operator, range, batch),
 		}
 	}
 
@@ -275,11 +281,11 @@ impl Page for PersistentTier {
 		occupied: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(OperatorBatch::empty()),
-			Self::Memory(memory) => Page::last_batch(memory, operator, range, batch, occupied),
-			Self::Testing(testing) => Page::last_batch(testing, operator, range, batch, occupied),
+			PersistentTier::Absent => Ok(OperatorBatch::empty()),
+			PersistentTier::Memory(memory) => Page::last_batch(memory, operator, range, batch, occupied),
+			PersistentTier::Testing(testing) => Page::last_batch(testing, operator, range, batch, occupied),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.last_batch(operator, range, batch),
+			PersistentTier::Sqlite(storage) => storage.last_batch(operator, range, batch),
 		}
 	}
 
@@ -292,11 +298,15 @@ impl Page for PersistentTier {
 		mask: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(OperatorBatch::empty()),
-			Self::Memory(memory) => Page::group_page_after(memory, operator, groups, after, batch, mask),
-			Self::Testing(testing) => Page::group_page_after(testing, operator, groups, after, batch, mask),
+			PersistentTier::Absent => Ok(OperatorBatch::empty()),
+			PersistentTier::Memory(memory) => {
+				Page::group_page_after(memory, operator, groups, after, batch, mask)
+			}
+			PersistentTier::Testing(testing) => {
+				Page::group_page_after(testing, operator, groups, after, batch, mask)
+			}
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.group_page_after(operator, groups, after, batch, mask),
+			PersistentTier::Sqlite(storage) => storage.group_page_after(operator, groups, after, batch, mask),
 		}
 	}
 }
@@ -308,11 +318,11 @@ impl Measure for PersistentTier {
 		keys: &[Q],
 	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(vec![None; keys.len()]),
-			Self::Memory(memory) => Measure::state_sizes(memory, operator, keys),
-			Self::Testing(testing) => Measure::state_sizes(testing, operator, keys),
+			PersistentTier::Absent => Ok(vec![None; keys.len()]),
+			PersistentTier::Memory(memory) => Measure::state_sizes(memory, operator, keys),
+			PersistentTier::Testing(testing) => Measure::state_sizes(testing, operator, keys),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => {
+			PersistentTier::Sqlite(storage) => {
 				let refs: Vec<&EncodedKey> = keys.iter().map(|key| key.borrow().as_encoded()).collect();
 				storage.state_sizes(operator, &refs)
 			}
@@ -321,11 +331,11 @@ impl Measure for PersistentTier {
 
 	fn bytes(&self, operator: OperatorId) -> Result<ByteSize, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(ByteSize::ZERO),
-			Self::Memory(memory) => Measure::bytes(memory, operator),
-			Self::Testing(testing) => Measure::bytes(testing, operator),
+			PersistentTier::Absent => Ok(ByteSize::ZERO),
+			PersistentTier::Memory(memory) => Measure::bytes(memory, operator),
+			PersistentTier::Testing(testing) => Measure::bytes(testing, operator),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.bytes(operator),
+			PersistentTier::Sqlite(storage) => storage.bytes(operator),
 		}
 	}
 }
@@ -333,31 +343,31 @@ impl Measure for PersistentTier {
 impl Enumerate for PersistentTier {
 	fn census(&self) -> Result<Vec<OperatorStateCensus>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(Vec::new()),
-			Self::Memory(memory) => Enumerate::census(memory),
-			Self::Testing(testing) => Enumerate::census(testing),
+			PersistentTier::Absent => Ok(Vec::new()),
+			PersistentTier::Memory(memory) => Enumerate::census(memory),
+			PersistentTier::Testing(testing) => Enumerate::census(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.census(),
+			PersistentTier::Sqlite(storage) => storage.census(),
 		}
 	}
 
 	fn operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(Vec::new()),
-			Self::Memory(memory) => Enumerate::operators(memory),
-			Self::Testing(testing) => Enumerate::operators(testing),
+			PersistentTier::Absent => Ok(Vec::new()),
+			PersistentTier::Memory(memory) => Enumerate::operators(memory),
+			PersistentTier::Testing(testing) => Enumerate::operators(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.occupied_operators(),
+			PersistentTier::Sqlite(storage) => storage.occupied_operators(),
 		}
 	}
 
 	fn keyspaces(&self, operator: OperatorId) -> Result<Vec<KeyspaceId>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(Vec::new()),
-			Self::Memory(memory) => Enumerate::keyspaces(memory, operator),
-			Self::Testing(testing) => Enumerate::keyspaces(testing, operator),
+			PersistentTier::Absent => Ok(Vec::new()),
+			PersistentTier::Memory(memory) => Enumerate::keyspaces(memory, operator),
+			PersistentTier::Testing(testing) => Enumerate::keyspaces(testing, operator),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.occupied_keyspaces(operator),
+			PersistentTier::Sqlite(storage) => storage.occupied_keyspaces(operator),
 		}
 	}
 }
@@ -365,21 +375,21 @@ impl Enumerate for PersistentTier {
 impl Checkpoint for PersistentTier {
 	fn checkpoint_get(&self, flow: FlowId) -> Result<Option<FlowCheckpoint>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(None),
-			Self::Memory(memory) => Checkpoint::checkpoint_get(memory, flow),
-			Self::Testing(testing) => Checkpoint::checkpoint_get(testing, flow),
+			PersistentTier::Absent => Ok(None),
+			PersistentTier::Memory(memory) => Checkpoint::checkpoint_get(memory, flow),
+			PersistentTier::Testing(testing) => Checkpoint::checkpoint_get(testing, flow),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.checkpoint_get(flow),
+			PersistentTier::Sqlite(storage) => storage.checkpoint_get(flow),
 		}
 	}
 
 	fn checkpoint_set(&self, flow: FlowId, checkpoint: FlowCheckpoint) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(()),
-			Self::Memory(memory) => Checkpoint::checkpoint_set(memory, flow, checkpoint),
-			Self::Testing(testing) => Checkpoint::checkpoint_set(testing, flow, checkpoint),
+			PersistentTier::Absent => Ok(()),
+			PersistentTier::Memory(memory) => Checkpoint::checkpoint_set(memory, flow, checkpoint),
+			PersistentTier::Testing(testing) => Checkpoint::checkpoint_set(testing, flow, checkpoint),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => {
+			PersistentTier::Sqlite(storage) => {
 				let mut batch = FlushBatch::default();
 				batch.checkpoints.insert(flow, Some(checkpoint));
 				storage.flush_batch(&batch);
@@ -390,11 +400,11 @@ impl Checkpoint for PersistentTier {
 
 	fn checkpoint_remove(&self, flow: FlowId) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(()),
-			Self::Memory(memory) => Checkpoint::checkpoint_remove(memory, flow),
-			Self::Testing(testing) => Checkpoint::checkpoint_remove(testing, flow),
+			PersistentTier::Absent => Ok(()),
+			PersistentTier::Memory(memory) => Checkpoint::checkpoint_remove(memory, flow),
+			PersistentTier::Testing(testing) => Checkpoint::checkpoint_remove(testing, flow),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => {
+			PersistentTier::Sqlite(storage) => {
 				let mut batch = FlushBatch::default();
 				batch.checkpoints.insert(flow, None);
 				storage.flush_batch(&batch);
@@ -405,31 +415,31 @@ impl Checkpoint for PersistentTier {
 
 	fn lowest_checkpoint(&self) -> Result<Option<CommitVersion>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(None),
-			Self::Memory(memory) => Checkpoint::lowest_checkpoint(memory),
-			Self::Testing(testing) => Checkpoint::lowest_checkpoint(testing),
+			PersistentTier::Absent => Ok(None),
+			PersistentTier::Memory(memory) => Checkpoint::lowest_checkpoint(memory),
+			PersistentTier::Testing(testing) => Checkpoint::lowest_checkpoint(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.lowest_checkpoint(),
+			PersistentTier::Sqlite(storage) => storage.lowest_checkpoint(),
 		}
 	}
 
 	fn lowest_checkpoint_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(None),
-			Self::Memory(memory) => Checkpoint::lowest_checkpoint_lsn(memory),
-			Self::Testing(testing) => Checkpoint::lowest_checkpoint_lsn(testing),
+			PersistentTier::Absent => Ok(None),
+			PersistentTier::Memory(memory) => Checkpoint::lowest_checkpoint_lsn(memory),
+			PersistentTier::Testing(testing) => Checkpoint::lowest_checkpoint_lsn(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.lowest_checkpoint_lsn(),
+			PersistentTier::Sqlite(storage) => storage.lowest_checkpoint_lsn(),
 		}
 	}
 
 	fn checkpoint_list(&self) -> Result<Vec<FlowId>, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(Vec::new()),
-			Self::Memory(memory) => Checkpoint::checkpoint_list(memory),
-			Self::Testing(testing) => Checkpoint::checkpoint_list(testing),
+			PersistentTier::Absent => Ok(Vec::new()),
+			PersistentTier::Memory(memory) => Checkpoint::checkpoint_list(memory),
+			PersistentTier::Testing(testing) => Checkpoint::checkpoint_list(testing),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => storage.checkpoint_list(),
+			PersistentTier::Sqlite(storage) => storage.checkpoint_list(),
 		}
 	}
 }
@@ -460,11 +470,11 @@ impl PersistentTier {
 impl Apply for PersistentTier {
 	fn apply(&self, batch: &FlushBatch) -> Result<Applied, StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(Applied::default()),
-			Self::Memory(memory) => Apply::apply(memory, batch),
-			Self::Testing(testing) => Apply::apply(testing, batch),
+			PersistentTier::Absent => Ok(Applied::default()),
+			PersistentTier::Memory(memory) => Apply::apply(memory, batch),
+			PersistentTier::Testing(testing) => Apply::apply(testing, batch),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => {
+			PersistentTier::Sqlite(storage) => {
 				let rows = batch.writes.len();
 				let bytes = written_bytes(batch);
 				let forgotten = storage.flush_batch(batch);
@@ -479,11 +489,11 @@ impl Apply for PersistentTier {
 
 	fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Absent => Ok(()),
-			Self::Memory(memory) => Apply::drop_operator(memory, operator),
-			Self::Testing(testing) => Apply::drop_operator(testing, operator),
+			PersistentTier::Absent => Ok(()),
+			PersistentTier::Memory(memory) => Apply::drop_operator(memory, operator),
+			PersistentTier::Testing(testing) => Apply::drop_operator(testing, operator),
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(storage) => {
+			PersistentTier::Sqlite(storage) => {
 				let mut batch = FlushBatch::default();
 				batch.drops.push(DropMarker::OperatorState(operator));
 				storage.flush_batch(&batch);

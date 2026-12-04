@@ -5,12 +5,7 @@ use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
-	flow::{
-		dag::FlowDag,
-		operator::OperatorDef::{
-			SinkTableView, SourceTable, SourceView, {self},
-		},
-	},
+	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::{
 		catalog::{flow::OperatorId, id::object::ViewId, object::ObjectId},
 		change::{Change, ChangeOrigin, Diff},
@@ -87,11 +82,11 @@ pub fn run_flow<T: FlowStorageTransaction + Emit + Intern>(
 
 fn source_object(ty: &OperatorDef) -> Option<ObjectId> {
 	match ty {
-		SourceTable {
+		OperatorDef::SourceTable {
 			table,
 			..
 		} => Some(ObjectId::table(*table)),
-		SourceView {
+		OperatorDef::SourceView {
 			view,
 		} => Some(ObjectId::view(*view)),
 		_ => None,
@@ -120,15 +115,16 @@ fn feeds(writer: &FlowDag, reader: &FlowDag) -> bool {
 	let written: Vec<ViewId> = writer
 		.get_operator_ids()
 		.filter_map(|id| match writer.get_operator(&id).map(|operator| &operator.ty) {
-			Some(SinkTableView {
+			Some(OperatorDef::SinkTableView {
 				view,
 			}) => Some(*view),
 			_ => None,
 		})
 		.collect();
 	reader.get_operator_ids().any(|id| {
-		reader.get_operator(&id)
-			.is_some_and(|operator| matches!(&operator.ty, SourceView { view } if written.contains(view)))
+		reader.get_operator(&id).is_some_and(
+			|operator| matches!(&operator.ty, OperatorDef::SourceView { view } if written.contains(view)),
+		)
 	})
 }
 

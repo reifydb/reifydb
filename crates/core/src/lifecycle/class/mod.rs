@@ -16,22 +16,22 @@ pub enum Floor {
 impl Floor {
 	pub fn monotonic_key(&self) -> u64 {
 		match self {
-			Self::Version(version) => version.0,
-			Self::Instant(instant) => instant.to_order(),
+			Floor::Version(version) => version.0,
+			Floor::Instant(instant) => instant.to_order(),
 		}
 	}
 
 	pub fn version(&self) -> Option<CommitVersion> {
 		match self {
-			Self::Version(version) => Some(*version),
-			Self::Instant(_) => None,
+			Floor::Version(version) => Some(*version),
+			Floor::Instant(_) => None,
 		}
 	}
 
 	pub fn instant(&self) -> Option<DateTime> {
 		match self {
-			Self::Instant(instant) => Some(*instant),
-			Self::Version(_) => None,
+			Floor::Instant(instant) => Some(*instant),
+			Floor::Version(_) => None,
 		}
 	}
 
@@ -56,8 +56,8 @@ impl InstantFloor {
 impl fmt::Display for Floor {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::Version(version) => write!(f, "v{}", version.0),
-			Self::Instant(instant) => write!(f, "{instant}"),
+			Floor::Version(version) => write!(f, "v{}", version.0),
+			Floor::Instant(instant) => write!(f, "{instant}"),
 		}
 	}
 }
@@ -78,23 +78,32 @@ pub enum FloorTerm {
 impl FloorTerm {
 	pub fn protects(&self) -> &'static str {
 		match self {
-			Self::RowExpiry => "rows younger than their declared ttl",
-			Self::QueryDoneUntil => "an in-flight query reading at its snapshot version",
-			Self::LeaseMin => "a held operator-state lease",
-			Self::ConsumerPosition => "a live flow that has not yet consumed the version",
-			Self::Horizon => "epoch samples still needed to resolve the longest declared ttl",
+			FloorTerm::RowExpiry => "rows younger than their declared ttl",
+			FloorTerm::QueryDoneUntil => "an in-flight query reading at its snapshot version",
+			FloorTerm::LeaseMin => "a held operator-state lease",
+			FloorTerm::ConsumerPosition => "a live flow that has not yet consumed the version",
+			FloorTerm::Horizon => "epoch samples still needed to resolve the longest declared ttl",
 		}
 	}
 
 	pub fn is_clock_driven(&self) -> bool {
 		match self {
-			Self::RowExpiry => true,
-			Self::QueryDoneUntil | Self::LeaseMin | Self::ConsumerPosition | Self::Horizon => false,
+			FloorTerm::RowExpiry => true,
+			FloorTerm::QueryDoneUntil
+			| FloorTerm::LeaseMin
+			| FloorTerm::ConsumerPosition
+			| FloorTerm::Horizon => false,
 		}
 	}
 
 	pub fn all() -> &'static [Self] {
-		&[Self::RowExpiry, Self::QueryDoneUntil, Self::LeaseMin, Self::ConsumerPosition, Self::Horizon]
+		&[
+			FloorTerm::RowExpiry,
+			FloorTerm::QueryDoneUntil,
+			FloorTerm::LeaseMin,
+			FloorTerm::ConsumerPosition,
+			FloorTerm::Horizon,
+		]
 	}
 
 	pub fn index(&self) -> usize {
@@ -109,11 +118,11 @@ impl FloorTerm {
 impl fmt::Display for FloorTerm {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::RowExpiry => write!(f, "row-expiry"),
-			Self::QueryDoneUntil => write!(f, "query-done-until"),
-			Self::LeaseMin => write!(f, "lease-min"),
-			Self::ConsumerPosition => write!(f, "consumer-position"),
-			Self::Horizon => write!(f, "horizon"),
+			FloorTerm::RowExpiry => write!(f, "row-expiry"),
+			FloorTerm::QueryDoneUntil => write!(f, "query-done-until"),
+			FloorTerm::LeaseMin => write!(f, "lease-min"),
+			FloorTerm::ConsumerPosition => write!(f, "consumer-position"),
+			FloorTerm::Horizon => write!(f, "horizon"),
 		}
 	}
 }
@@ -138,51 +147,51 @@ pub enum LifecycleClass {
 impl LifecycleClass {
 	pub fn all() -> &'static [Self] {
 		&[
-			Self::RowTtl,
-			Self::BufferHistoricalGc,
-			Self::PersistentFlush,
-			Self::QueueLeaseTimeout,
-			Self::QueueDoneTtl,
-			Self::EpochLog,
-			Self::CommitMerge,
+			LifecycleClass::RowTtl,
+			LifecycleClass::BufferHistoricalGc,
+			LifecycleClass::PersistentFlush,
+			LifecycleClass::QueueLeaseTimeout,
+			LifecycleClass::QueueDoneTtl,
+			LifecycleClass::EpochLog,
+			LifecycleClass::CommitMerge,
 		]
 	}
 
 	pub fn name(&self) -> &'static str {
 		match self {
-			Self::RowTtl => "row-ttl-silent",
-			Self::BufferHistoricalGc => "buffer-historical-gc",
-			Self::PersistentFlush => "persistent-flush",
-			Self::QueueLeaseTimeout => "queue-lease-timeout",
-			Self::QueueDoneTtl => "queue-done-ttl",
-			Self::EpochLog => "epoch-log",
-			Self::CommitMerge => "commit-merge",
+			LifecycleClass::RowTtl => "row-ttl-silent",
+			LifecycleClass::BufferHistoricalGc => "buffer-historical-gc",
+			LifecycleClass::PersistentFlush => "persistent-flush",
+			LifecycleClass::QueueLeaseTimeout => "queue-lease-timeout",
+			LifecycleClass::QueueDoneTtl => "queue-done-ttl",
+			LifecycleClass::EpochLog => "epoch-log",
+			LifecycleClass::CommitMerge => "commit-merge",
 		}
 	}
 
 	pub fn reclaims_versioned_data(&self) -> bool {
 		match self {
-			Self::RowTtl
-			| Self::BufferHistoricalGc
-			| Self::PersistentFlush
-			| Self::EpochLog
-			| Self::QueueDoneTtl => true,
-			Self::QueueLeaseTimeout | Self::CommitMerge => false,
+			LifecycleClass::RowTtl
+			| LifecycleClass::BufferHistoricalGc
+			| LifecycleClass::PersistentFlush
+			| LifecycleClass::EpochLog
+			| LifecycleClass::QueueDoneTtl => true,
+			LifecycleClass::QueueLeaseTimeout | LifecycleClass::CommitMerge => false,
 		}
 	}
 
 	pub fn floor_terms(&self) -> &'static [FloorTerm] {
 		match self {
-			Self::RowTtl => &[FloorTerm::RowExpiry],
-			Self::BufferHistoricalGc => {
+			LifecycleClass::RowTtl => &[FloorTerm::RowExpiry],
+			LifecycleClass::BufferHistoricalGc => {
 				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
 			}
-			Self::PersistentFlush => {
+			LifecycleClass::PersistentFlush => {
 				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
 			}
-			Self::QueueLeaseTimeout | Self::CommitMerge => &[],
-			Self::QueueDoneTtl => &[FloorTerm::RowExpiry],
-			Self::EpochLog => &[FloorTerm::Horizon],
+			LifecycleClass::QueueLeaseTimeout | LifecycleClass::CommitMerge => &[],
+			LifecycleClass::QueueDoneTtl => &[FloorTerm::RowExpiry],
+			LifecycleClass::EpochLog => &[FloorTerm::Horizon],
 		}
 	}
 

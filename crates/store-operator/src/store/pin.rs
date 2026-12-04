@@ -58,7 +58,7 @@ impl StandardOperatorStore {
 impl OperatorStore {
 	pub fn checkpoint_pin(&self, version: CommitVersion) -> CheckpointPin {
 		match self {
-			Self::Standard(store) => store.checkpoint_pin(version),
+			OperatorStore::Standard(store) => store.checkpoint_pin(version),
 		}
 	}
 }

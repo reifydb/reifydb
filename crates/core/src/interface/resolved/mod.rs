@@ -33,15 +33,15 @@ impl ResolvedNamespace {
 			def,
 		});
 		if is_remote {
-			Self::Remote(inner)
+			ResolvedNamespace::Remote(inner)
 		} else {
-			Self::Local(inner)
+			ResolvedNamespace::Local(inner)
 		}
 	}
 
 	fn inner(&self) -> &ResolvedNamespaceInner {
 		match self {
-			Self::Local(inner) | Self::Remote(inner) => inner,
+			ResolvedNamespace::Local(inner) | ResolvedNamespace::Remote(inner) => inner,
 		}
 	}
 

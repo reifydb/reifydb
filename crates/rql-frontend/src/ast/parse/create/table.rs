@@ -19,21 +19,18 @@ use crate::{
 		},
 	},
 	token::{
-		keyword::{
-			Keyword,
-			Keyword::{Exists, If},
-		},
-		operator::{Operator, Operator::Not},
-		separator::Separator::Comma,
+		keyword::Keyword,
+		operator::Operator,
+		separator::Separator,
 		token::{Literal, Token, TokenKind},
 	},
 };
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_table(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
-		let if_not_exists = if (self.consume_if(TokenKind::Keyword(If))?).is_some() {
-			self.consume_operator(Not)?;
-			self.consume_keyword(Exists)?;
+		let if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_operator(Operator::Not)?;
+			self.consume_keyword(Keyword::Exists)?;
 			true
 		} else {
 			false
@@ -98,7 +95,7 @@ impl<'bump> Parser<'bump> {
 
 				self.skip_new_line()?;
 
-				if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+				if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 					continue;
 				}
 
@@ -228,7 +225,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 

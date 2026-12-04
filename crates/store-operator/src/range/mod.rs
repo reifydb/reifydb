@@ -102,39 +102,39 @@ pub enum OperatorRangeTier {
 impl OperatorRangeTier {
 	pub fn standard(tiers: Option<RangeTiers>) -> Self {
 		match tiers {
-			Some(tiers) => Self::Standard(tiers),
-			None => Self::Absent,
+			Some(tiers) => OperatorRangeTier::Standard(tiers),
+			None => OperatorRangeTier::Absent,
 		}
 	}
 
 	pub fn tiers(&self) -> Option<&RangeTiers> {
 		match self {
-			Self::Absent => None,
-			Self::Standard(tiers) => Some(tiers),
+			OperatorRangeTier::Absent => None,
+			OperatorRangeTier::Standard(tiers) => Some(tiers),
 		}
 	}
 
 	pub fn lookup_run(&self, operator: OperatorId, keys: &[&EncodedKey]) -> Vec<Option<Option<EncodedPodRow>>> {
 		match self {
-			Self::Absent => vec![None; keys.len()],
-			Self::Standard(tiers) => tiers.lookup_run(operator, keys),
+			OperatorRangeTier::Absent => vec![None; keys.len()],
+			OperatorRangeTier::Standard(tiers) => tiers.lookup_run(operator, keys),
 		}
 	}
 
 	pub fn overwrite_run(&self, operator: OperatorId, rows: &[(&EncodedKey, &EncodedPodRow)]) {
-		if let Self::Standard(tiers) = self {
+		if let OperatorRangeTier::Standard(tiers) = self {
 			tiers.overwrite_run(operator, rows);
 		}
 	}
 
 	pub fn insert_run(&self, operator: OperatorId, rows: &[(&EncodedKey, &EncodedPodRow)]) {
-		if let Self::Standard(tiers) = self {
+		if let OperatorRangeTier::Standard(tiers) = self {
 			tiers.insert_run(operator, rows);
 		}
 	}
 
 	pub fn mark_deleted_run(&self, operator: OperatorId, keys: &[&EncodedKey]) {
-		if let Self::Standard(tiers) = self {
+		if let OperatorRangeTier::Standard(tiers) = self {
 			tiers.mark_deleted_run(operator, keys);
 		}
 	}
@@ -143,39 +143,39 @@ impl OperatorRangeTier {
 impl RangeSink for OperatorRangeTier {
 	fn lookup(&self, operator: OperatorId, key: &EncodedKey) -> Option<Option<EncodedPodRow>> {
 		match self {
-			Self::Absent => None,
-			Self::Standard(tiers) => tiers.lookup(operator, key),
+			OperatorRangeTier::Absent => None,
+			OperatorRangeTier::Standard(tiers) => tiers.lookup(operator, key),
 		}
 	}
 
 	fn insert(&self, operator: OperatorId, key: &EncodedKey, row: EncodedPodRow) {
-		if let Self::Standard(tiers) = self {
+		if let OperatorRangeTier::Standard(tiers) = self {
 			tiers.insert(operator, key, row);
 		}
 	}
 
 	fn retract_run(&self, operator: OperatorId, keys: &[&EncodedKey]) {
-		if let Self::Standard(tiers) = self {
+		if let OperatorRangeTier::Standard(tiers) = self {
 			tiers.retract_run(operator, keys);
 		}
 	}
 
 	fn invalidate_group(&self, operator: OperatorId, group: GroupId, occupied: KeyspaceMask) {
-		if let Self::Standard(tiers) = self {
+		if let OperatorRangeTier::Standard(tiers) = self {
 			tiers.invalidate_group(operator, group, occupied);
 		}
 	}
 
 	fn invalidate_operator(&self, operator: OperatorId) {
-		if let Self::Standard(tiers) = self {
+		if let OperatorRangeTier::Standard(tiers) = self {
 			tiers.invalidate_operator(operator);
 		}
 	}
 
 	fn keyspace_metrics(&self) -> Vec<RangeKeyspaceMetrics> {
 		match self {
-			Self::Absent => Vec::new(),
-			Self::Standard(tiers) => tiers.keyspace_metrics(),
+			OperatorRangeTier::Absent => Vec::new(),
+			OperatorRangeTier::Standard(tiers) => tiers.keyspace_metrics(),
 		}
 	}
 

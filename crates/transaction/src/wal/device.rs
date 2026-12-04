@@ -13,8 +13,8 @@ use crate::wal::{CommitCursor, CommitDevice};
 impl CommitDevice {
 	pub(crate) fn record_limit(&self) -> Result<ByteSize, WalError> {
 		match self {
-			Self::Log(log) => Ok(log.segment_bytes(0)?),
-			Self::Nop(_, limit) => Ok(*limit),
+			CommitDevice::Log(log) => Ok(log.segment_bytes(0)?),
+			CommitDevice::Nop(_, limit) => Ok(*limit),
 		}
 	}
 }
@@ -22,8 +22,8 @@ impl CommitDevice {
 impl RecordCursor for CommitCursor<'_> {
 	fn next_batch(&mut self, max: usize) -> Result<Vec<Record>, WalError> {
 		match self {
-			Self::Log(cursor) => RecordCursor::next_batch(cursor, max),
-			Self::Nop(cursor) => cursor.next_batch(max),
+			CommitCursor::Log(cursor) => RecordCursor::next_batch(cursor, max),
+			CommitCursor::Nop(cursor) => cursor.next_batch(max),
 		}
 	}
 }
@@ -33,15 +33,15 @@ impl Device for CommitDevice {}
 impl Append for CommitDevice {
 	fn append(&self, record: &Record) -> Result<LogOffset, WalError> {
 		match self {
-			Self::Log(log) => Append::append(log, record),
-			Self::Nop(nop, _) => nop.append(record),
+			CommitDevice::Log(log) => Append::append(log, record),
+			CommitDevice::Nop(nop, _) => nop.append(record),
 		}
 	}
 
 	fn head(&self) -> Result<Option<LogVersion>, WalError> {
 		match self {
-			Self::Log(log) => Append::head(log),
-			Self::Nop(nop, _) => nop.head(),
+			CommitDevice::Log(log) => Append::head(log),
+			CommitDevice::Nop(nop, _) => nop.head(),
 		}
 	}
 }
@@ -49,15 +49,15 @@ impl Append for CommitDevice {
 impl Flush for CommitDevice {
 	fn flush(&self) -> Result<(), WalError> {
 		match self {
-			Self::Log(log) => Flush::flush(log),
-			Self::Nop(nop, _) => nop.flush(),
+			CommitDevice::Log(log) => Flush::flush(log),
+			CommitDevice::Nop(nop, _) => nop.flush(),
 		}
 	}
 
 	fn durable(&self) -> Result<Option<LogVersion>, WalError> {
 		match self {
-			Self::Log(log) => Flush::durable(log),
-			Self::Nop(nop, _) => nop.durable(),
+			CommitDevice::Log(log) => Flush::durable(log),
+			CommitDevice::Nop(nop, _) => nop.durable(),
 		}
 	}
 }
@@ -70,8 +70,8 @@ impl ReadFrom for CommitDevice {
 
 	fn read_from(&self, from: LogVersion) -> Result<CommitCursor<'_>, WalError> {
 		match self {
-			Self::Log(log) => ReadFrom::read_from(log, from).map(CommitCursor::Log),
-			Self::Nop(nop, _) => nop.read_from(from).map(CommitCursor::Nop),
+			CommitDevice::Log(log) => ReadFrom::read_from(log, from).map(CommitCursor::Log),
+			CommitDevice::Nop(nop, _) => nop.read_from(from).map(CommitCursor::Nop),
 		}
 	}
 }
@@ -79,29 +79,29 @@ impl ReadFrom for CommitDevice {
 impl Reclaim for CommitDevice {
 	fn start(&self) -> Result<Option<LogVersion>, WalError> {
 		match self {
-			Self::Log(log) => Reclaim::start(log),
-			Self::Nop(nop, _) => nop.start(),
+			CommitDevice::Log(log) => Reclaim::start(log),
+			CommitDevice::Nop(nop, _) => nop.start(),
 		}
 	}
 
 	fn committed(&self) -> Result<LogIndex, WalError> {
 		match self {
-			Self::Log(log) => Reclaim::committed(log),
-			Self::Nop(nop, _) => nop.committed(),
+			CommitDevice::Log(log) => Reclaim::committed(log),
+			CommitDevice::Nop(nop, _) => nop.committed(),
 		}
 	}
 
 	fn drop_below(&self, index: LogIndex) -> Result<(), WalError> {
 		match self {
-			Self::Log(log) => Reclaim::drop_below(log, index),
-			Self::Nop(nop, _) => nop.drop_below(index),
+			CommitDevice::Log(log) => Reclaim::drop_below(log, index),
+			CommitDevice::Nop(nop, _) => nop.drop_below(index),
 		}
 	}
 
 	fn bytes(&self) -> Result<ByteSize, WalError> {
 		match self {
-			Self::Log(log) => Reclaim::bytes(log),
-			Self::Nop(nop, _) => nop.bytes(),
+			CommitDevice::Log(log) => Reclaim::bytes(log),
+			CommitDevice::Nop(nop, _) => nop.bytes(),
 		}
 	}
 }
@@ -109,22 +109,22 @@ impl Reclaim for CommitDevice {
 impl Mark for CommitDevice {
 	fn register(&self, id: &str) -> Result<(), WalError> {
 		match self {
-			Self::Log(log) => Mark::register(log, id),
-			Self::Nop(nop, _) => nop.register(id),
+			CommitDevice::Log(log) => Mark::register(log, id),
+			CommitDevice::Nop(nop, _) => nop.register(id),
 		}
 	}
 
 	fn record(&self, id: &str, version: LogVersion) -> Result<(), WalError> {
 		match self {
-			Self::Log(log) => Mark::record(log, id, version),
-			Self::Nop(nop, _) => nop.record(id, version),
+			CommitDevice::Log(log) => Mark::record(log, id, version),
+			CommitDevice::Nop(nop, _) => nop.record(id, version),
 		}
 	}
 
 	fn readers(&self) -> Result<Vec<(String, LogVersion)>, WalError> {
 		match self {
-			Self::Log(log) => Mark::readers(log),
-			Self::Nop(nop, _) => nop.readers(),
+			CommitDevice::Log(log) => Mark::readers(log),
+			CommitDevice::Nop(nop, _) => nop.readers(),
 		}
 	}
 }

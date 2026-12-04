@@ -34,28 +34,28 @@ impl<'a> Transaction<'a> {
 		keys: &[TaggedKey],
 	) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
 		match self {
-			Self::Command(txn) => txn.get_committed(keys),
-			Self::Admin(txn) => txn.get_committed(keys),
-			Self::Query(txn) => txn.get(keys),
-			Self::Test(t) => t.inner.get_committed(keys),
+			Transaction::Command(txn) => txn.get_committed(keys),
+			Transaction::Admin(txn) => txn.get_committed(keys),
+			Transaction::Query(txn) => txn.get(keys),
+			Transaction::Test(t) => t.inner.get_committed(keys),
 		}
 	}
 
 	pub fn get(&mut self, keys: &[TaggedKey]) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
 		match self {
-			Self::Command(txn) => txn.get(keys),
-			Self::Admin(txn) => txn.get(keys),
-			Self::Query(txn) => txn.get(keys),
-			Self::Test(t) => t.inner.get(keys),
+			Transaction::Command(txn) => txn.get(keys),
+			Transaction::Admin(txn) => txn.get(keys),
+			Transaction::Query(txn) => txn.get(keys),
+			Transaction::Test(t) => t.inner.get(keys),
 		}
 	}
 
 	pub fn contains(&mut self, keys: &[TaggedKey]) -> Result<Vec<bool>, ValueError> {
 		match self {
-			Self::Command(txn) => txn.contains(keys),
-			Self::Admin(txn) => txn.contains(keys),
-			Self::Query(txn) => txn.contains(keys),
-			Self::Test(t) => t.inner.contains(keys),
+			Transaction::Command(txn) => txn.contains(keys),
+			Transaction::Admin(txn) => txn.contains(keys),
+			Transaction::Query(txn) => txn.contains(keys),
+			Transaction::Test(t) => t.inner.contains(keys),
 		}
 	}
 

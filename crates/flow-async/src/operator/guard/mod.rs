@@ -3,7 +3,6 @@
 
 use std::process::abort;
 
-use Diff::*;
 use reifydb_core::interface::{
 	catalog::flow::OperatorId,
 	change::{Change, Diff},
@@ -22,7 +21,7 @@ pub enum CapabilityViolation {
 pub fn check_apply(caps: &[OperatorCapability], change: &Change) -> Result<(), CapabilityViolation> {
 	for diff in change.diffs.iter() {
 		match diff {
-			Insert {
+			Diff::Insert {
 				..
 			} if !caps.contains(&OperatorCapability::Insert) => {
 				return Err(CapabilityViolation::Apply {
@@ -30,7 +29,7 @@ pub fn check_apply(caps: &[OperatorCapability], change: &Change) -> Result<(), C
 					missing: OperatorCapability::Insert,
 				});
 			}
-			Update {
+			Diff::Update {
 				..
 			} if !caps.contains(&OperatorCapability::Update) => {
 				return Err(CapabilityViolation::Apply {
@@ -38,7 +37,7 @@ pub fn check_apply(caps: &[OperatorCapability], change: &Change) -> Result<(), C
 					missing: OperatorCapability::Update,
 				});
 			}
-			Remove {
+			Diff::Remove {
 				..
 			} if !caps.contains(&OperatorCapability::Delete) => {
 				return Err(CapabilityViolation::Apply {

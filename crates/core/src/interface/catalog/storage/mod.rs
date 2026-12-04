@@ -30,23 +30,23 @@ impl fmt::Display for StorageId {
 
 impl StorageId {
 	pub fn table(id: impl Into<TableId>) -> Self {
-		Self::Table(id.into())
+		StorageId::Table(id.into())
 	}
 
 	pub fn view(id: impl Into<ViewId>) -> Self {
-		Self::View(id.into())
+		StorageId::View(id.into())
 	}
 
 	pub fn ringbuffer(id: impl Into<RingBufferId>) -> Self {
-		Self::RingBuffer(id.into())
+		StorageId::RingBuffer(id.into())
 	}
 
 	pub fn series(id: impl Into<SeriesId>) -> Self {
-		Self::Series(id.into())
+		StorageId::Series(id.into())
 	}
 
 	pub fn queue(id: impl Into<QueueId>) -> Self {
-		Self::Queue(id.into())
+		StorageId::Queue(id.into())
 	}
 
 	pub fn type_tag(&self) -> u8 {
@@ -59,11 +59,11 @@ impl StorageId {
 
 	pub fn from_object(object: ObjectId) -> Option<Self> {
 		match object {
-			ObjectId::Table(id) => Some(Self::Table(id)),
-			ObjectId::View(id) => Some(Self::View(id)),
-			ObjectId::RingBuffer(id) => Some(Self::RingBuffer(id)),
-			ObjectId::Series(id) => Some(Self::Series(id)),
-			ObjectId::Queue(id) => Some(Self::Queue(id)),
+			ObjectId::Table(id) => Some(StorageId::Table(id)),
+			ObjectId::View(id) => Some(StorageId::View(id)),
+			ObjectId::RingBuffer(id) => Some(StorageId::RingBuffer(id)),
+			ObjectId::Series(id) => Some(StorageId::Series(id)),
+			ObjectId::Queue(id) => Some(StorageId::Queue(id)),
 			_ => None,
 		}
 	}

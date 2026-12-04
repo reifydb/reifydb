@@ -12,17 +12,13 @@ use crate::{
 		parse::{Parser, Precedence},
 	},
 	diagnostic::AstError,
-	token::{
-		keyword::Keyword::{By, Window, With},
-		operator::Operator::{CloseCurly, OpenCurly},
-		separator::Separator::Comma,
-	},
+	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_window(&mut self) -> Result<AstWindow<'bump>, ValueError> {
 		let start = self.current()?.fragment.offset();
-		let token = self.consume_keyword(Window)?;
+		let token = self.consume_keyword(Keyword::Window)?;
 
 		let kind = if !self.is_eof() {
 			match self.current()?.fragment.text().to_lowercase().as_str() {
@@ -59,7 +55,7 @@ impl<'bump> Parser<'bump> {
 			.into());
 		};
 
-		self.consume_operator(OpenCurly)?;
+		self.consume_operator(Operator::OpenCurly)?;
 		let mut aggregations = Vec::new();
 
 		loop {
@@ -71,15 +67,15 @@ impl<'bump> Parser<'bump> {
 				.into());
 			}
 
-			if self.current()?.is_operator(CloseCurly) {
+			if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
 
 			aggregations.push(self.parse_node(Precedence::None)?);
 
-			if self.current()?.is_separator(Comma) {
+			if self.current()?.is_separator(Separator::Comma) {
 				let _ = self.advance()?;
-			} else if self.current()?.is_operator(CloseCurly) {
+			} else if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			} else {
 				return Err(AstError::UnexpectedToken {
@@ -90,7 +86,7 @@ impl<'bump> Parser<'bump> {
 			}
 		}
 
-		self.consume_operator(CloseCurly)?;
+		self.consume_operator(Operator::CloseCurly)?;
 
 		let mut with = None;
 		let mut group_by = Vec::new();
@@ -101,7 +97,7 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let current = self.current()?;
-			if current.is_keyword(With) {
+			if current.is_keyword(Keyword::With) {
 				if with.is_some() {
 					return Err(AstError::UnexpectedToken {
 						expected: "a single WITH block".to_string(),
@@ -110,7 +106,7 @@ impl<'bump> Parser<'bump> {
 					.into());
 				}
 				with = self.parse_operator_with()?;
-			} else if current.is_keyword(By) {
+			} else if current.is_keyword(Keyword::By) {
 				let _ = self.advance()?;
 				let by_exprs = self.parse_by_clause()?;
 				group_by.extend(by_exprs);
@@ -130,7 +126,7 @@ impl<'bump> Parser<'bump> {
 	}
 
 	fn parse_by_clause(&mut self) -> Result<Vec<Ast<'bump>>, ValueError> {
-		self.consume_operator(OpenCurly)?;
+		self.consume_operator(Operator::OpenCurly)?;
 
 		let mut group_by = Vec::new();
 
@@ -143,15 +139,15 @@ impl<'bump> Parser<'bump> {
 				.into());
 			}
 
-			if self.current()?.is_operator(CloseCurly) {
+			if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
 
 			group_by.push(self.parse_node(Precedence::None)?);
 
-			if self.current()?.is_separator(Comma) {
+			if self.current()?.is_separator(Separator::Comma) {
 				let _ = self.advance()?;
-			} else if self.current()?.is_operator(CloseCurly) {
+			} else if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			} else {
 				return Err(AstError::UnexpectedToken {
@@ -162,7 +158,7 @@ impl<'bump> Parser<'bump> {
 			}
 		}
 
-		self.consume_operator(CloseCurly)?;
+		self.consume_operator(Operator::CloseCurly)?;
 		Ok(group_by)
 	}
 }

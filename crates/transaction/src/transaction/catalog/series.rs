@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete, Update},
-		TransactionalSeriesChanges,
-	},
+	change::{Change, OperationType, TransactionalSeriesChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackSeriesChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(series),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_series_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackSeriesChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
-			op: Update,
+			op: OperationType::Update,
 		};
 		self.changes.add_series_change(change);
 		Ok(())
@@ -42,7 +38,7 @@ impl CatalogTrackSeriesChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(series),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_series_change(change);
 		Ok(())
@@ -58,7 +54,7 @@ impl TransactionalSeriesChanges for AdminTransaction {
 				return Some(series);
 			}
 			if let Some(series) = &change.pre
-				&& series.id == id && change.op == Delete
+				&& series.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -76,7 +72,7 @@ impl TransactionalSeriesChanges for AdminTransaction {
 			}
 			if let Some(series) = &change.pre
 				&& series.namespace == namespace
-				&& series.name == name && change.op == Delete
+				&& series.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -85,15 +81,14 @@ impl TransactionalSeriesChanges for AdminTransaction {
 	}
 
 	fn is_series_deleted(&self, id: SeriesId) -> bool {
-		self.changes
-			.series
-			.iter()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|s| s.id == id).unwrap_or(false))
+		self.changes.series.iter().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.id == id).unwrap_or(false)
+		})
 	}
 
 	fn is_series_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.series.iter().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

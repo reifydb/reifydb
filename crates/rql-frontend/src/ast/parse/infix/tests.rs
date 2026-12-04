@@ -9,7 +9,6 @@ use crate::{
 	ast::{
 		ast::{
 			Ast,
-			Ast::{Infix, Literal},
 			expression::{AstInfix, InfixOperator},
 			query::AstLiteral,
 		},
@@ -37,7 +36,7 @@ fn test_add() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -47,14 +46,14 @@ fn test_add() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::Add(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -91,7 +90,7 @@ fn test_subtract() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -101,14 +100,14 @@ fn test_subtract() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::Subtract(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -153,7 +152,7 @@ fn test_multiply() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -163,14 +162,14 @@ fn test_multiply() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::Multiply(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -184,7 +183,7 @@ fn test_divide() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -194,14 +193,14 @@ fn test_divide() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::Divide(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -215,7 +214,7 @@ fn test_remainder() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -225,14 +224,14 @@ fn test_remainder() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::Rem(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -246,7 +245,7 @@ fn test_greater_than() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -256,14 +255,14 @@ fn test_greater_than() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::GreaterThan(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -277,7 +276,7 @@ fn test_greater_than_or_equal() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -287,14 +286,14 @@ fn test_greater_than_or_equal() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::GreaterThanEqual(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -308,7 +307,7 @@ fn test_less_than() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -318,14 +317,14 @@ fn test_less_than() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::LessThan(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -339,7 +338,7 @@ fn test_less_than_or_equal() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -349,14 +348,14 @@ fn test_less_than_or_equal() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::LessThanEqual(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -370,7 +369,7 @@ fn test_equal() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -380,14 +379,14 @@ fn test_equal() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::Equal(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -401,7 +400,7 @@ fn test_not_equal() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Infix(AstInfix {
+	let Some(Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -411,14 +410,14 @@ fn test_not_equal() {
 		panic!()
 	};
 
-	let Literal(AstLiteral::Number(node)) = left.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = left.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "1");
 
 	assert!(matches!(operator, InfixOperator::NotEqual(_)));
 
-	let Literal(AstLiteral::Number(node)) = right.deref() else {
+	let Ast::Literal(AstLiteral::Number(node)) = right.deref() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");

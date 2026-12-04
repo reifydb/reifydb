@@ -34,18 +34,20 @@ pub enum TaggedKeyBound {
 
 impl TaggedKeyBound {
 	pub fn prefix(kind: KeyTag, fields: impl IntoIterator<Item = OwnedField>) -> Self {
-		Self::Prefix(kind, fields.into_iter().collect())
+		TaggedKeyBound::Prefix(kind, fields.into_iter().collect())
 	}
 
 	pub fn prefix_end(kind: KeyTag, fields: impl IntoIterator<Item = OwnedField>) -> Self {
-		Self::PrefixEnd(kind, fields.into_iter().collect())
+		TaggedKeyBound::PrefixEnd(kind, fields.into_iter().collect())
 	}
 
 	fn kind_byte(&self) -> u8 {
 		match self {
-			Self::Kind(kind) | Self::Prefix(kind, _) | Self::PrefixEnd(kind, _) => *kind as u8,
-			Self::KindEnd(kind) => (*kind as u8).wrapping_sub(1),
-			Self::Key(key) => key.kind() as u8,
+			TaggedKeyBound::Kind(kind)
+			| TaggedKeyBound::Prefix(kind, _)
+			| TaggedKeyBound::PrefixEnd(kind, _) => *kind as u8,
+			TaggedKeyBound::KindEnd(kind) => (*kind as u8).wrapping_sub(1),
+			TaggedKeyBound::Key(key) => key.kind() as u8,
 		}
 	}
 
@@ -54,7 +56,7 @@ impl TaggedKeyBound {
 	}
 
 	pub fn encode(&self) -> EncodedKey {
-		if let Self::Key(key) = self {
+		if let TaggedKeyBound::Key(key) = self {
 			return key.encode();
 		}
 		let mut out = vec![!self.kind_byte()];
@@ -75,9 +77,11 @@ impl TaggedKeyBound {
 
 	fn bound_fields(&self) -> SmallVec<[Field<'_>; 6]> {
 		match self {
-			Self::Kind(_) | Self::KindEnd(_) => SmallVec::new(),
-			Self::Prefix(_, fields) | Self::PrefixEnd(_, fields) => fields.iter().cloned().collect(),
-			Self::Key(key) => key.fields(),
+			TaggedKeyBound::Kind(_) | TaggedKeyBound::KindEnd(_) => SmallVec::new(),
+			TaggedKeyBound::Prefix(_, fields) | TaggedKeyBound::PrefixEnd(_, fields) => {
+				fields.iter().cloned().collect()
+			}
+			TaggedKeyBound::Key(key) => key.fields(),
 		}
 	}
 
@@ -108,7 +112,7 @@ impl Ord for TaggedKeyBound {
 		if self.sorts_after_its_extensions() || other.sorts_after_its_extensions() {
 			return self.encode().as_slice().cmp(other.encode().as_slice());
 		}
-		if let (Self::Key(left), Self::Key(right)) = (self, other) {
+		if let (TaggedKeyBound::Key(left), TaggedKeyBound::Key(right)) = (self, other) {
 			return left.cmp(right);
 		}
 		other.kind_byte().cmp(&self.kind_byte()).then_with(|| self.compare_fields(other))
@@ -223,7 +227,7 @@ fn encode_bound(bound: &Bound<TaggedKeyBound>) -> Bound<EncodedKey> {
 
 impl From<TaggedKey> for TaggedKeyBound {
 	fn from(key: TaggedKey) -> Self {
-		Self::Key(key)
+		TaggedKeyBound::Key(key)
 	}
 }
 

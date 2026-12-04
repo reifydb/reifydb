@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use ValueType::*;
-
 use crate::value::value_type::ValueType;
 
 fn opt(inner: ValueType) -> ValueType {
-	Option(Box::new(inner))
+	ValueType::Option(Box::new(inner))
 }
 
 fn digest() -> ValueType {
-	Digest {
-		inner: Box::new(Float8),
+	ValueType::Digest {
+		inner: Box::new(ValueType::Float8),
 		accuracy: 10_000,
 	}
 }
@@ -19,30 +17,30 @@ fn digest() -> ValueType {
 #[test]
 fn every_scalar_type_and_its_option_is_scalar() {
 	let scalars = [
-		Boolean,
-		Float4,
-		Float8,
-		Int1,
-		Int2,
-		Int4,
-		Int8,
-		Int16,
-		Utf8,
-		Uint1,
-		Uint2,
-		Uint4,
-		Uint8,
-		Uint16,
-		Date,
-		DateTime,
-		Time,
-		Duration,
-		IdentityId,
-		Uuid4,
-		Uuid7,
-		Blob,
+		ValueType::Boolean,
+		ValueType::Float4,
+		ValueType::Float8,
+		ValueType::Int1,
+		ValueType::Int2,
+		ValueType::Int4,
+		ValueType::Int8,
+		ValueType::Int16,
+		ValueType::Utf8,
+		ValueType::Uint1,
+		ValueType::Uint2,
+		ValueType::Uint4,
+		ValueType::Uint8,
+		ValueType::Uint16,
+		ValueType::Date,
+		ValueType::DateTime,
+		ValueType::Time,
+		ValueType::Duration,
+		ValueType::IdentityId,
+		ValueType::Uuid4,
+		ValueType::Uuid7,
+		ValueType::Blob,
 		ValueType::DECIMAL,
-		DictionaryId,
+		ValueType::DictionaryId,
 	];
 	for ty in scalars {
 		assert!(ty.is_scalar(), "{ty:?} must be scalar");
@@ -52,8 +50,13 @@ fn every_scalar_type_and_its_option_is_scalar() {
 
 #[test]
 fn any_list_record_tuple_digest_and_their_options_are_not_scalar() {
-	let composites =
-		[Any, List(Box::new(Int4)), Record(vec![("a".to_string(), Int4)]), Tuple(vec![Int4, Utf8]), digest()];
+	let composites = [
+		ValueType::Any,
+		ValueType::List(Box::new(ValueType::Int4)),
+		ValueType::Record(vec![("a".to_string(), ValueType::Int4)]),
+		ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8]),
+		digest(),
+	];
 	for ty in composites {
 		assert!(!ty.is_scalar(), "{ty:?} must not be scalar");
 		assert!(!opt(ty.clone()).is_scalar(), "Option({ty:?}) must not be scalar");

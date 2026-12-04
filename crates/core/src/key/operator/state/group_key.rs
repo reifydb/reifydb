@@ -89,7 +89,7 @@ pub enum GroupStateRange {
 impl GroupStateRange {
 	pub fn for_operator(self, operator: OperatorId) -> TaggedKeyBoundRange {
 		match self {
-			Self::Keyspace {
+			GroupStateRange::Keyspace {
 				group,
 				keyspace,
 				start,
@@ -119,9 +119,9 @@ impl GroupStateRange {
 					end,
 				}
 			}
-			Self::Group(group) => group_range(operator, group),
-			Self::GroupData(group) => group_data_range(operator, group),
-			Self::GroupIdentity(group) => group_identity_range(operator, group),
+			GroupStateRange::Group(group) => group_range(operator, group),
+			GroupStateRange::GroupData(group) => group_data_range(operator, group),
+			GroupStateRange::GroupIdentity(group) => group_identity_range(operator, group),
 		}
 	}
 }

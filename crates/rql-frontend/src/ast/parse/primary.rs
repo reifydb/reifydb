@@ -26,11 +26,8 @@ use crate::{
 	token::{
 		keyword::Keyword,
 		operator::Operator,
-		separator::Separator::NewLine,
-		token::{
-			Literal::{Duration, False, None, Number, Temporal, Text, True},
-			TokenKind,
-		},
+		separator::Separator,
+		token::{Literal, TokenKind},
 	},
 };
 
@@ -60,7 +57,7 @@ impl<'bump> Parser<'bump> {
 				return Ok(Ast::Nop);
 			}
 
-			let is_new_line = self.current()?.is_separator(NewLine);
+			let is_new_line = self.current()?.is_separator(Separator::NewLine);
 			if !is_new_line {
 				break;
 			}
@@ -187,9 +184,8 @@ impl<'bump> Parser<'bump> {
 					let token = self.advance()?;
 					if (self.consume_if(TokenKind::Keyword(Keyword::Tests))?).is_some() {
 						if self.is_eof()
-							|| self.current()?.is_separator(NewLine) || self
-							.current()?
-							.is_operator(Operator::Pipe) || matches!(
+							|| self.current()?.is_separator(Separator::NewLine)
+							|| self.current()?.is_operator(Operator::Pipe) || matches!(
 							self.current()?.kind,
 							TokenKind::Separator(_)
 						) {
@@ -260,13 +256,27 @@ impl<'bump> Parser<'bump> {
 				_ => self.try_parse_keyword_as_function_call(),
 			},
 			_ => match current {
-				_ if current.is_literal(Number) => Ok(Ast::Literal(self.parse_literal(Number)?)),
-				_ if current.is_literal(True) => Ok(Ast::Literal(self.parse_literal(True)?)),
-				_ if current.is_literal(False) => Ok(Ast::Literal(self.parse_literal(False)?)),
-				_ if current.is_literal(Text) => Ok(Ast::Literal(self.parse_literal(Text)?)),
-				_ if current.is_literal(Temporal) => Ok(Ast::Literal(self.parse_literal(Temporal)?)),
-				_ if current.is_literal(Duration) => Ok(Ast::Literal(self.parse_literal(Duration)?)),
-				_ if current.is_literal(None) => Ok(Ast::Literal(self.parse_literal(None)?)),
+				_ if current.is_literal(Literal::Number) => {
+					Ok(Ast::Literal(self.parse_literal(Literal::Number)?))
+				}
+				_ if current.is_literal(Literal::True) => {
+					Ok(Ast::Literal(self.parse_literal(Literal::True)?))
+				}
+				_ if current.is_literal(Literal::False) => {
+					Ok(Ast::Literal(self.parse_literal(Literal::False)?))
+				}
+				_ if current.is_literal(Literal::Text) => {
+					Ok(Ast::Literal(self.parse_literal(Literal::Text)?))
+				}
+				_ if current.is_literal(Literal::Temporal) => {
+					Ok(Ast::Literal(self.parse_literal(Literal::Temporal)?))
+				}
+				_ if current.is_literal(Literal::Duration) => {
+					Ok(Ast::Literal(self.parse_literal(Literal::Duration)?))
+				}
+				_ if current.is_literal(Literal::None) => {
+					Ok(Ast::Literal(self.parse_literal(Literal::None)?))
+				}
 				_ if current.is_identifier() => {
 					if self.is_function_call_pattern() {
 						Ok(Ast::CallFunction(self.parse_function_call()?))

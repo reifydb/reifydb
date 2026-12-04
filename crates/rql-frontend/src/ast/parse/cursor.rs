@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use Separator::NewLine;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -180,7 +179,7 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn skip_new_line(&mut self) -> Result<(), ValueError> {
-		self.consume_while(TokenKind::Separator(NewLine))?;
+		self.consume_while(TokenKind::Separator(Separator::NewLine))?;
 		Ok(())
 	}
 }

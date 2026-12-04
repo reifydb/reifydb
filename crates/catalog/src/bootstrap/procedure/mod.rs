@@ -55,15 +55,15 @@ pub enum EphemeralProcedureDescriptor {
 impl EphemeralProcedureDescriptor {
 	pub fn namespace(&self) -> NamespaceId {
 		match self {
-			Self::InProcess {
+			EphemeralProcedureDescriptor::InProcess {
 				namespace,
 				..
 			}
-			| Self::ExternC {
+			| EphemeralProcedureDescriptor::ExternC {
 				namespace,
 				..
 			}
-			| Self::ExternWasm {
+			| EphemeralProcedureDescriptor::ExternWasm {
 				namespace,
 				..
 			} => *namespace,
@@ -72,15 +72,15 @@ impl EphemeralProcedureDescriptor {
 
 	pub fn name(&self) -> &str {
 		match self {
-			Self::InProcess {
+			EphemeralProcedureDescriptor::InProcess {
 				name,
 				..
 			}
-			| Self::ExternC {
+			| EphemeralProcedureDescriptor::ExternC {
 				name,
 				..
 			}
-			| Self::ExternWasm {
+			| EphemeralProcedureDescriptor::ExternWasm {
 				name,
 				..
 			} => name,

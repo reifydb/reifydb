@@ -8,11 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete, Update},
-		TransactionalPolicyChanges,
-	},
+	change::{Change, OperationType, TransactionalPolicyChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -21,7 +17,7 @@ impl CatalogTrackPolicyChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(policy),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_policy_change(change);
 		Ok(())
@@ -31,7 +27,7 @@ impl CatalogTrackPolicyChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
-			op: Update,
+			op: OperationType::Update,
 		};
 		self.changes.add_policy_change(change);
 		Ok(())
@@ -41,7 +37,7 @@ impl CatalogTrackPolicyChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(policy),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_policy_change(change);
 		Ok(())
@@ -56,7 +52,7 @@ impl TransactionalPolicyChanges for AdminTransaction {
 					return Some(policy);
 				}
 			} else if let Some(policy) = &change.pre
-				&& policy.id == id && change.op == Delete
+				&& policy.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -72,7 +68,7 @@ impl TransactionalPolicyChanges for AdminTransaction {
 				}
 			} else if let Some(policy) = &change.pre
 				&& policy.name.as_deref() == Some(name)
-				&& change.op == Delete
+				&& change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -82,7 +78,7 @@ impl TransactionalPolicyChanges for AdminTransaction {
 
 	fn is_policy_deleted_by_name(&self, name: &str) -> bool {
 		self.changes.policy.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change.pre.as_ref().map(|p| p.name.as_deref() == Some(name)).unwrap_or(false)
 		})
 	}

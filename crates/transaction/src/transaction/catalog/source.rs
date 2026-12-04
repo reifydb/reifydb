@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalSourceChanges,
-	},
+	change::{Change, OperationType, TransactionalSourceChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackSourceChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(source),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_source_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackSourceChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(source),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_source_change(change);
 		Ok(())
@@ -48,7 +44,7 @@ impl TransactionalSourceChanges for AdminTransaction {
 				return Some(source);
 			}
 			if let Some(source) = &change.pre
-				&& source.id == id && change.op == Delete
+				&& source.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -66,7 +62,7 @@ impl TransactionalSourceChanges for AdminTransaction {
 			}
 			if let Some(source) = &change.pre
 				&& source.namespace == namespace
-				&& source.name == name && change.op == Delete
+				&& source.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -76,7 +72,7 @@ impl TransactionalSourceChanges for AdminTransaction {
 
 	fn is_source_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.source.iter().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

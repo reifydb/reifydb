@@ -42,7 +42,7 @@ impl KeyStrategy {
 		I: IntoIterator<Item = S>,
 		S: Into<String>,
 	{
-		Self::HashOf(columns.into_iter().map(Into::into).collect())
+		KeyStrategy::HashOf(columns.into_iter().map(Into::into).collect())
 	}
 
 	pub fn custom<I, S>(columns: I, derive: impl Fn(&RowContent) -> RowNumber + Send + Sync + 'static) -> Self
@@ -50,7 +50,7 @@ impl KeyStrategy {
 		I: IntoIterator<Item = S>,
 		S: Into<String>,
 	{
-		Self::Custom {
+		KeyStrategy::Custom {
 			columns: columns.into_iter().map(Into::into).collect(),
 			derive: Box::new(derive),
 		}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{flow::operator::OperatorDef::Take, interface::catalog::flow::OperatorId};
+use reifydb_core::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
 use reifydb_rql::{
 	nodes::{TakeLimit, TakeNode},
 	query::QueryPlan,
@@ -35,7 +35,7 @@ impl CompileOperator for TakeCompiler {
 
 		let node_id = compiler.add_node(
 			txn,
-			Take {
+			OperatorDef::Take {
 				limit: self.limit,
 			},
 		)?;

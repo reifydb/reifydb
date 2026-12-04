@@ -7,10 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-	},
+	change::{Change, OperationType},
 	transaction::admin::AdminTransaction,
 };
 
@@ -19,7 +16,7 @@ impl CatalogTrackPrimaryKeyChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some((object, primary_key)),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_primary_key_change(change);
 		Ok(())
@@ -29,7 +26,7 @@ impl CatalogTrackPrimaryKeyChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some((object, primary_key)),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_primary_key_change(change);
 		Ok(())

@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete, Update},
-		TransactionalFlowChanges,
-	},
+	change::{Change, OperationType, TransactionalFlowChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackFlowChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(entry),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_flow_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackFlowChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
-			op: Update,
+			op: OperationType::Update,
 		};
 		self.changes.add_flow_change(change);
 		Ok(())
@@ -42,7 +38,7 @@ impl CatalogTrackFlowChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(entry),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_flow_change(change);
 		Ok(())
@@ -58,7 +54,7 @@ impl TransactionalFlowChanges for AdminTransaction {
 				return Some(entry);
 			}
 			if let Some(entry) = &change.pre
-				&& entry.flow.id == id && change.op == Delete
+				&& entry.flow.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -76,7 +72,7 @@ impl TransactionalFlowChanges for AdminTransaction {
 			}
 			if let Some(entry) = &change.pre
 				&& entry.flow.namespace == namespace
-				&& entry.flow.name == name && change.op == Delete
+				&& entry.flow.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -86,13 +82,14 @@ impl TransactionalFlowChanges for AdminTransaction {
 
 	fn is_flow_deleted(&self, id: FlowId) -> bool {
 		self.changes.flow.iter().any(|change| {
-			change.op == Delete && change.pre.as_ref().map(|e| e.flow.id == id).unwrap_or(false)
+			change.op == OperationType::Delete
+				&& change.pre.as_ref().map(|e| e.flow.id == id).unwrap_or(false)
 		})
 	}
 
 	fn is_flow_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.flow.iter().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

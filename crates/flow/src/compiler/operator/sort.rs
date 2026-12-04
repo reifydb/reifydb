@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{flow::operator::OperatorDef::Sort, interface::catalog::flow::OperatorId, sort::SortKey};
+use reifydb_core::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId, sort::SortKey};
 use reifydb_rql::{nodes::SortNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -28,7 +28,7 @@ impl CompileOperator for SortCompiler {
 
 		let node_id = compiler.add_node(
 			txn,
-			Sort {
+			OperatorDef::Sort {
 				by: self.by,
 			},
 		)?;

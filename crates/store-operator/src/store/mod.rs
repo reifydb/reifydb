@@ -281,7 +281,7 @@ impl Shutdown for StandardOperatorStore {
 
 impl OperatorStore {
 	pub fn standard(config: OperatorStoreConfig) -> Self {
-		Self::Standard(StandardOperatorStore::new(config))
+		OperatorStore::Standard(StandardOperatorStore::new(config))
 	}
 
 	pub fn testing_memory() -> Self {
@@ -308,61 +308,61 @@ impl OperatorStore {
 
 	pub fn resident(&self) -> &Resident {
 		match self {
-			Self::Standard(store) => store.resident(),
+			OperatorStore::Standard(store) => store.resident(),
 		}
 	}
 
 	pub fn begin_commit(&self) -> OperatorCommitGuard {
 		match self {
-			Self::Standard(store) => store.begin_commit(),
+			OperatorStore::Standard(store) => store.begin_commit(),
 		}
 	}
 
 	pub fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.saved_lsn(),
+			OperatorStore::Standard(store) => store.saved_lsn(),
 		}
 	}
 
 	pub fn occupancy(&self) -> &KeyspaceOccupancy {
 		match self {
-			Self::Standard(store) => store.occupancy(),
+			OperatorStore::Standard(store) => store.occupancy(),
 		}
 	}
 
 	pub fn persistent(&self) -> &PersistentTier {
 		match self {
-			Self::Standard(store) => store.persistent(),
+			OperatorStore::Standard(store) => store.persistent(),
 		}
 	}
 
 	pub fn begin_flush_pending(&self) -> PendingFlush {
 		match self {
-			Self::Standard(store) => store.begin_flush_pending(),
+			OperatorStore::Standard(store) => store.begin_flush_pending(),
 		}
 	}
 
 	pub fn range(&self) -> &OperatorRangeTier {
 		match self {
-			Self::Standard(store) => store.range(),
+			OperatorStore::Standard(store) => store.range(),
 		}
 	}
 
 	pub fn range_keyspace_metrics(&self) -> Vec<RangeKeyspaceMetrics> {
 		match self {
-			Self::Standard(store) => store.range_keyspace_metrics(),
+			OperatorStore::Standard(store) => store.range_keyspace_metrics(),
 		}
 	}
 
 	pub fn persistent_page_cache_metrics(&self) -> Option<PageCacheMetrics> {
 		match self {
-			Self::Standard(store) => store.persistent_page_cache_metrics(),
+			OperatorStore::Standard(store) => store.persistent_page_cache_metrics(),
 		}
 	}
 
 	pub fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
 		match self {
-			Self::Standard(store) => store.metrics_collectors(),
+			OperatorStore::Standard(store) => store.metrics_collectors(),
 		}
 	}
 }
@@ -370,7 +370,7 @@ impl OperatorStore {
 impl Shutdown for OperatorStore {
 	fn shutdown(&self) -> Result<(), ValueError> {
 		match self {
-			Self::Standard(store) => store.shutdown(),
+			OperatorStore::Standard(store) => store.shutdown(),
 		}
 	}
 }

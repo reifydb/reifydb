@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::Expression, flow::operator::OperatorDef::Apply, interface::catalog::flow::OperatorId,
+	expression::Expression, flow::operator::OperatorDef, interface::catalog::flow::OperatorId,
 	operator_with::ApplyWith,
 };
 use reifydb_rql::{nodes::ApplyNode, query::QueryPlan};
@@ -39,7 +39,7 @@ impl CompileOperator for ApplyCompiler {
 
 		let node_id = compiler.add_node(
 			txn,
-			Apply {
+			OperatorDef::Apply {
 				operator: self.operator.text().to_string(),
 				params: self.params,
 				with: self.with,

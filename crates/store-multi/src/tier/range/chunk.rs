@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	ops::Bound::{self, Included},
-	sync::atomic::Ordering,
-};
+use std::{ops::Bound, sync::atomic::Ordering};
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
@@ -70,7 +67,8 @@ impl MultiRangeTier {
 		if !proven.covers(&start) {
 			return false;
 		}
-		let Some(scan) = self.tier.plan_scan(table, &KeyRange::new(Included(start), bound(&through))) else {
+		let Some(scan) = self.tier.plan_scan(table, &KeyRange::new(Bound::Included(start), bound(&through)))
+		else {
 			return false;
 		};
 		if self.tier.retractions() != retractions {
@@ -118,7 +116,8 @@ impl MultiRangeTier {
 			return ServedChunk::Gap;
 		};
 
-		let Some(scan) = self.tier.plan_scan(table, &KeyRange::new(Included(low), bound(&range_hi))) else {
+		let Some(scan) = self.tier.plan_scan(table, &KeyRange::new(Bound::Included(low), bound(&range_hi)))
+		else {
 			return self.chunk_proven_empty(table, &lo, &range_hi, cursor);
 		};
 		let Some(Segment::Resident(segment)) = scan.segments().first() else {
@@ -180,7 +179,7 @@ pub(crate) fn just_past(end: &Edge<StorageRowKey>) -> Edge<StorageRowKey> {
 pub(crate) fn bound(end: &Edge<StorageRowKey>) -> Bound<StorageRowKey> {
 	match end {
 		Edge::Bottom => Bound::Excluded(StorageRowKey::low()),
-		Edge::Key(key) | Edge::AfterKey(key) => Included(*key),
+		Edge::Key(key) | Edge::AfterKey(key) => Bound::Included(*key),
 		Edge::Top => Bound::Unbounded,
 	}
 }

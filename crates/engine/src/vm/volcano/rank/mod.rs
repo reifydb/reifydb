@@ -5,14 +5,7 @@ use std::{cmp::Ordering, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch, UInt8Array, UInt32Array, types::UInt8Type};
 use arrow_ord::sort::{SortColumn, SortOptions, lexsort_to_indices};
-use reifydb_core::{
-	internal_error,
-	sort::{
-		SortDirection,
-		SortDirection::{Asc, Desc},
-	},
-	value::batch::batch_with,
-};
+use reifydb_core::{internal_error, sort::SortDirection, value::batch::batch_with};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -92,13 +85,13 @@ fn sort_columns(keys: &[(ColumnView<'_>, SortDirection)], row_count: usize) -> O
 		.collect();
 	columns.push(SortColumn {
 		values: Arc::new(UInt32Array::from_iter_values(0..row_count)),
-		options: Some(options(&Asc)),
+		options: Some(options(&SortDirection::Asc)),
 	});
 	Some(columns)
 }
 
 fn options(direction: &SortDirection) -> SortOptions {
-	let descending = matches!(direction, Desc);
+	let descending = matches!(direction, SortDirection::Desc);
 	SortOptions {
 		descending,
 		nulls_first: descending,
@@ -126,8 +119,8 @@ fn compare_rows(comparators: &[(Comparator<'_>, &SortDirection)], left: usize, r
 	for (compare, direction) in comparators {
 		let ordering = compare(left, right);
 		let ordering = match direction {
-			Asc => ordering,
-			Desc => ordering.reverse(),
+			SortDirection::Asc => ordering,
+			SortDirection::Desc => ordering.reverse(),
 		};
 		if ordering != Ordering::Equal {
 			return ordering;

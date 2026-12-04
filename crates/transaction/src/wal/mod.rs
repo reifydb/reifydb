@@ -218,9 +218,9 @@ pub enum CheckpointedStore {
 impl CheckpointedStore {
 	pub(crate) fn log_floor_name(self) -> &'static str {
 		match self {
-			Self::Multi => "multi",
-			Self::Single => "single",
-			Self::Operator => "operator",
+			CheckpointedStore::Multi => "multi",
+			CheckpointedStore::Single => "single",
+			CheckpointedStore::Operator => "operator",
 		}
 	}
 }

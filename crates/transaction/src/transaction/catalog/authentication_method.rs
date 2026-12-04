@@ -8,11 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete, Update},
-		TransactionalAuthenticationMethodChanges,
-	},
+	change::{Change, OperationType, TransactionalAuthenticationMethodChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -21,7 +17,7 @@ impl CatalogTrackAuthenticationMethodChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(method),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_authentication_method_change(change);
 		Ok(())
@@ -35,7 +31,7 @@ impl CatalogTrackAuthenticationMethodChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
-			op: Update,
+			op: OperationType::Update,
 		};
 		self.changes.add_authentication_method_change(change);
 		Ok(())
@@ -45,7 +41,7 @@ impl CatalogTrackAuthenticationMethodChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(method),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_authentication_method_change(change);
 		Ok(())
@@ -60,7 +56,7 @@ impl TransactionalAuthenticationMethodChanges for AdminTransaction {
 					return Some(method);
 				}
 			} else if let Some(method) = &change.pre
-				&& method.id == id && change.op == Delete
+				&& method.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -75,7 +71,7 @@ impl TransactionalAuthenticationMethodChanges for AdminTransaction {
 					return Some(method);
 				}
 			} else if let Some(method) = &change.pre
-				&& method.name == name && change.op == Delete
+				&& method.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -85,7 +81,8 @@ impl TransactionalAuthenticationMethodChanges for AdminTransaction {
 
 	fn is_authentication_method_deleted_by_name(&self, name: &str) -> bool {
 		self.changes.authentication_method.iter().rev().any(|change| {
-			change.op == Delete && change.pre.as_ref().map(|m| m.name == name).unwrap_or(false)
+			change.op == OperationType::Delete
+				&& change.pre.as_ref().map(|m| m.name == name).unwrap_or(false)
 		})
 	}
 }

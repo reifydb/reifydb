@@ -9,7 +9,7 @@ use crate::{
 			Ast,
 			expression::{AstBetween, AstInfix, AstVariable, InfixOperator},
 		},
-		parse::{Parser, Precedence, Precedence::Assignment},
+		parse::{Parser, Precedence},
 	},
 	bump::{BumpBox, BumpFragment},
 	diagnostic::{AstError, OperationKind},
@@ -105,10 +105,10 @@ impl<'bump> Parser<'bump> {
 				if let Some(result) = self.try_parse_colon_alias() {
 					nodes.push(result?);
 				} else {
-					nodes.push(self.parse_node(Assignment)?);
+					nodes.push(self.parse_node(Precedence::Assignment)?);
 				}
 			} else {
-				nodes.push(self.parse_node(Assignment)?);
+				nodes.push(self.parse_node(Precedence::Assignment)?);
 			}
 
 			if self.is_eof() {

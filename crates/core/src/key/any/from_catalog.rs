@@ -33,288 +33,288 @@ use crate::key::{
 };
 impl From<NamespaceKey> for TaggedKey {
 	fn from(key: NamespaceKey) -> Self {
-		Self::Namespace(key)
+		TaggedKey::Namespace(key)
 	}
 }
 
 impl From<TableKey> for TaggedKey {
 	fn from(key: TableKey) -> Self {
-		Self::Table(key)
+		TaggedKey::Table(key)
 	}
 }
 
 impl From<RowKey> for TaggedKey {
 	fn from(key: RowKey) -> Self {
-		Self::Row(key)
+		TaggedKey::Row(key)
 	}
 }
 
 impl From<NamespaceTableKey> for TaggedKey {
 	fn from(key: NamespaceTableKey) -> Self {
-		Self::NamespaceTable(key)
+		TaggedKey::NamespaceTable(key)
 	}
 }
 
 impl From<SystemSequenceKey> for TaggedKey {
 	fn from(key: SystemSequenceKey) -> Self {
-		Self::SystemSequence(key)
+		TaggedKey::SystemSequence(key)
 	}
 }
 
 impl From<ColumnsKey> for TaggedKey {
 	fn from(key: ColumnsKey) -> Self {
-		Self::Columns(key)
+		TaggedKey::Columns(key)
 	}
 }
 
 impl From<ColumnKey> for TaggedKey {
 	fn from(key: ColumnKey) -> Self {
-		Self::Column(key)
+		TaggedKey::Column(key)
 	}
 }
 
 impl From<RowSequenceKey> for TaggedKey {
 	fn from(key: RowSequenceKey) -> Self {
-		Self::RowSequence(key)
+		TaggedKey::RowSequence(key)
 	}
 }
 
 impl From<ColumnPropertyKey> for TaggedKey {
 	fn from(key: ColumnPropertyKey) -> Self {
-		Self::ColumnProperty(key)
+		TaggedKey::ColumnProperty(key)
 	}
 }
 
 impl From<SystemVersionKey> for TaggedKey {
 	fn from(key: SystemVersionKey) -> Self {
-		Self::SystemVersion(key)
+		TaggedKey::SystemVersion(key)
 	}
 }
 
 impl From<IndexKey> for TaggedKey {
 	fn from(key: IndexKey) -> Self {
-		Self::Index(key)
+		TaggedKey::Index(key)
 	}
 }
 
 impl From<IndexEntryKey> for TaggedKey {
 	fn from(key: IndexEntryKey) -> Self {
-		Self::IndexEntry(key)
+		TaggedKey::IndexEntry(key)
 	}
 }
 
 impl From<ColumnSequenceKey> for TaggedKey {
 	fn from(key: ColumnSequenceKey) -> Self {
-		Self::ColumnSequence(key)
+		TaggedKey::ColumnSequence(key)
 	}
 }
 
 impl From<ViewKey> for TaggedKey {
 	fn from(key: ViewKey) -> Self {
-		Self::View(key)
+		TaggedKey::View(key)
 	}
 }
 
 impl From<ViewRingBufferKey> for TaggedKey {
 	fn from(key: ViewRingBufferKey) -> Self {
-		Self::ViewRingBuffer(key)
+		TaggedKey::ViewRingBuffer(key)
 	}
 }
 
 impl From<ViewQueueKey> for TaggedKey {
 	fn from(key: ViewQueueKey) -> Self {
-		Self::ViewQueue(key)
+		TaggedKey::ViewQueue(key)
 	}
 }
 
 impl From<NamespaceViewKey> for TaggedKey {
 	fn from(key: NamespaceViewKey) -> Self {
-		Self::NamespaceView(key)
+		TaggedKey::NamespaceView(key)
 	}
 }
 
 impl From<PrimaryKeyKey> for TaggedKey {
 	fn from(key: PrimaryKeyKey) -> Self {
-		Self::PrimaryKey(key)
+		TaggedKey::PrimaryKey(key)
 	}
 }
 
 impl From<OperatorStateKey> for TaggedKey {
 	fn from(key: OperatorStateKey) -> Self {
-		Self::OperatorState(key)
+		TaggedKey::OperatorState(key)
 	}
 }
 
 impl From<RingBufferKey> for TaggedKey {
 	fn from(key: RingBufferKey) -> Self {
-		Self::RingBuffer(key)
+		TaggedKey::RingBuffer(key)
 	}
 }
 
 impl From<NamespaceRingBufferKey> for TaggedKey {
 	fn from(key: NamespaceRingBufferKey) -> Self {
-		Self::NamespaceRingBuffer(key)
+		TaggedKey::NamespaceRingBuffer(key)
 	}
 }
 
 impl From<RingBufferMetadataKey> for TaggedKey {
 	fn from(key: RingBufferMetadataKey) -> Self {
-		Self::RingBufferMetadata(key)
+		TaggedKey::RingBufferMetadata(key)
 	}
 }
 
 impl From<FlowKey> for TaggedKey {
 	fn from(key: FlowKey) -> Self {
-		Self::Flow(key)
+		TaggedKey::Flow(key)
 	}
 }
 
 impl From<NamespaceFlowKey> for TaggedKey {
 	fn from(key: NamespaceFlowKey) -> Self {
-		Self::NamespaceFlow(key)
+		TaggedKey::NamespaceFlow(key)
 	}
 }
 
 impl From<OperatorKey> for TaggedKey {
 	fn from(key: OperatorKey) -> Self {
-		Self::Operator(key)
+		TaggedKey::Operator(key)
 	}
 }
 
 impl From<OperatorByFlowKey> for TaggedKey {
 	fn from(key: OperatorByFlowKey) -> Self {
-		Self::OperatorByFlow(key)
+		TaggedKey::OperatorByFlow(key)
 	}
 }
 
 impl From<FlowEdgeKey> for TaggedKey {
 	fn from(key: FlowEdgeKey) -> Self {
-		Self::FlowEdge(key)
+		TaggedKey::FlowEdge(key)
 	}
 }
 
 impl From<FlowEdgeByFlowKey> for TaggedKey {
 	fn from(key: FlowEdgeByFlowKey) -> Self {
-		Self::FlowEdgeByFlow(key)
+		TaggedKey::FlowEdgeByFlow(key)
 	}
 }
 
 impl From<OutputWatermarkKey> for TaggedKey {
 	fn from(key: OutputWatermarkKey) -> Self {
-		Self::OutputWatermark(key)
+		TaggedKey::OutputWatermark(key)
 	}
 }
 
 impl From<DictionaryKey> for TaggedKey {
 	fn from(key: DictionaryKey) -> Self {
-		Self::Dictionary(key)
+		TaggedKey::Dictionary(key)
 	}
 }
 
 impl From<DictionaryEntryKey> for TaggedKey {
 	fn from(key: DictionaryEntryKey) -> Self {
-		Self::DictionaryEntry(key)
+		TaggedKey::DictionaryEntry(key)
 	}
 }
 
 impl From<DictionaryEntryIndexKey> for TaggedKey {
 	fn from(key: DictionaryEntryIndexKey) -> Self {
-		Self::DictionaryEntryIndex(key)
+		TaggedKey::DictionaryEntryIndex(key)
 	}
 }
 
 impl From<NamespaceDictionaryKey> for TaggedKey {
 	fn from(key: NamespaceDictionaryKey) -> Self {
-		Self::NamespaceDictionary(key)
+		TaggedKey::NamespaceDictionary(key)
 	}
 }
 
 impl From<FlowVersionKey> for TaggedKey {
 	fn from(key: FlowVersionKey) -> Self {
-		Self::FlowVersion(key)
+		TaggedKey::FlowVersion(key)
 	}
 }
 
 impl From<RowShapeKey> for TaggedKey {
 	fn from(key: RowShapeKey) -> Self {
-		Self::RowShape(key)
+		TaggedKey::RowShape(key)
 	}
 }
 
 impl From<RowShapeFieldKey> for TaggedKey {
 	fn from(key: RowShapeFieldKey) -> Self {
-		Self::RowShapeField(key)
+		TaggedKey::RowShapeField(key)
 	}
 }
 
 impl From<SumTypeKey> for TaggedKey {
 	fn from(key: SumTypeKey) -> Self {
-		Self::SumType(key)
+		TaggedKey::SumType(key)
 	}
 }
 
 impl From<NamespaceSumTypeKey> for TaggedKey {
 	fn from(key: NamespaceSumTypeKey) -> Self {
-		Self::NamespaceSumType(key)
+		TaggedKey::NamespaceSumType(key)
 	}
 }
 
 impl From<HandlerKey> for TaggedKey {
 	fn from(key: HandlerKey) -> Self {
-		Self::Handler(key)
+		TaggedKey::Handler(key)
 	}
 }
 
 impl From<NamespaceHandlerKey> for TaggedKey {
 	fn from(key: NamespaceHandlerKey) -> Self {
-		Self::NamespaceHandler(key)
+		TaggedKey::NamespaceHandler(key)
 	}
 }
 
 impl From<VariantHandlerKey> for TaggedKey {
 	fn from(key: VariantHandlerKey) -> Self {
-		Self::VariantHandler(key)
+		TaggedKey::VariantHandler(key)
 	}
 }
 
 impl From<SeriesKey> for TaggedKey {
 	fn from(key: SeriesKey) -> Self {
-		Self::Series(key)
+		TaggedKey::Series(key)
 	}
 }
 
 impl From<NamespaceSeriesKey> for TaggedKey {
 	fn from(key: NamespaceSeriesKey) -> Self {
-		Self::NamespaceSeries(key)
+		TaggedKey::NamespaceSeries(key)
 	}
 }
 
 impl From<SeriesPartitionMetadataKey> for TaggedKey {
 	fn from(key: SeriesPartitionMetadataKey) -> Self {
-		Self::SeriesPartitionMetadata(key)
+		TaggedKey::SeriesPartitionMetadata(key)
 	}
 }
 
 impl From<RingBufferEvictionKey> for TaggedKey {
 	fn from(key: RingBufferEvictionKey) -> Self {
-		Self::RingBufferEviction(key)
+		TaggedKey::RingBufferEviction(key)
 	}
 }
 
 impl From<ViewEvictionKey> for TaggedKey {
 	fn from(key: ViewEvictionKey) -> Self {
-		Self::ViewEviction(key)
+		TaggedKey::ViewEviction(key)
 	}
 }
 
 impl From<TableEvictionKey> for TaggedKey {
 	fn from(key: TableEvictionKey) -> Self {
-		Self::TableEviction(key)
+		TaggedKey::TableEviction(key)
 	}
 }
 
 impl From<SeriesEvictionKey> for TaggedKey {
 	fn from(key: SeriesEvictionKey) -> Self {
-		Self::SeriesEviction(key)
+		TaggedKey::SeriesEviction(key)
 	}
 }

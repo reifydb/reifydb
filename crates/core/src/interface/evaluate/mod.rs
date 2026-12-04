@@ -22,7 +22,7 @@ pub enum TargetColumn {
 
 impl TargetColumn {
 	pub fn of_column(source_name: Option<String>, column: &Column) -> Self {
-		Self::Partial {
+		TargetColumn::Partial {
 			source_name,
 			column_name: Some(column.name.clone()),
 			column_type: column.constraint.get_type(),
@@ -32,8 +32,8 @@ impl TargetColumn {
 
 	pub fn column_type(&self) -> ValueType {
 		match self {
-			Self::Resolved(col) => col.column_type(),
-			Self::Partial {
+			TargetColumn::Resolved(col) => col.column_type(),
+			TargetColumn::Partial {
 				column_type,
 				..
 			} => column_type.clone(),
@@ -42,8 +42,8 @@ impl TargetColumn {
 
 	pub fn properties(&self) -> Vec<ColumnPropertyKind> {
 		match self {
-			Self::Resolved(col) => col.properties(),
-			Self::Partial {
+			TargetColumn::Resolved(col) => col.properties(),
+			TargetColumn::Partial {
 				properties,
 				..
 			} => properties.clone(),
@@ -52,8 +52,8 @@ impl TargetColumn {
 
 	pub fn to_number_descriptor(&self) -> Option<NumberOutOfRangeDescriptor> {
 		match self {
-			Self::Resolved(col) => Some(resolved_column_to_number_descriptor(col)),
-			Self::Partial {
+			TargetColumn::Resolved(col) => Some(resolved_column_to_number_descriptor(col)),
+			TargetColumn::Partial {
 				column_type,
 				source_name,
 				column_name,

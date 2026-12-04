@@ -22,7 +22,7 @@ use crate::{
 	token::{
 		keyword::Keyword,
 		operator::Operator,
-		separator::Separator::Comma,
+		separator::Separator,
 		token::{Token, TokenKind},
 	},
 };
@@ -163,7 +163,7 @@ impl<'bump> Parser<'bump> {
 
 				self.skip_new_line()?;
 
-				if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+				if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 					continue;
 				}
 

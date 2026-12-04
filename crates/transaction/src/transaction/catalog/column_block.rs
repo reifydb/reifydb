@@ -7,11 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalColumnBlockChanges,
-	},
+	change::{Change, OperationType, TransactionalColumnBlockChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -20,7 +16,7 @@ impl CatalogTrackColumnBlockChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(block),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_column_block_change(change);
 		Ok(())
@@ -30,7 +26,7 @@ impl CatalogTrackColumnBlockChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(block),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_column_block_change(change);
 		Ok(())
@@ -45,7 +41,7 @@ impl TransactionalColumnBlockChanges for AdminTransaction {
 					return Some(block);
 				}
 			} else if let Some(block) = &change.pre
-				&& block.id == id && change.op == Delete
+				&& block.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -54,10 +50,8 @@ impl TransactionalColumnBlockChanges for AdminTransaction {
 	}
 
 	fn is_column_block_deleted(&self, id: ColumnBlockId) -> bool {
-		self.changes
-			.column_block
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|s| s.id) == Some(id))
+		self.changes.column_block.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.id) == Some(id)
+		})
 	}
 }

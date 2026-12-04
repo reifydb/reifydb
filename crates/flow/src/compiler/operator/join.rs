@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	common::JoinType::{self, Inner, Left},
+	common::JoinType,
 	error::diagnostic::operation::{join_pick_column_not_found, natural_join_no_shared_column},
 	expression::{Expression, name::display_label},
 	flow::operator::OperatorDef,
@@ -33,7 +33,7 @@ pub(crate) struct JoinCompiler {
 impl From<JoinInnerNode> for JoinCompiler {
 	fn from(node: JoinInnerNode) -> Self {
 		Self {
-			join_type: Inner,
+			join_type: JoinType::Inner,
 			left: node.left,
 			right: node.right,
 			on: node.on,
@@ -48,7 +48,7 @@ impl From<JoinInnerNode> for JoinCompiler {
 impl From<JoinLeftNode> for JoinCompiler {
 	fn from(node: JoinLeftNode) -> Self {
 		Self {
-			join_type: Left,
+			join_type: JoinType::Left,
 			left: node.left,
 			right: node.right,
 			on: node.on,

@@ -17,7 +17,7 @@ use crate::{
 	token::{
 		keyword::Keyword,
 		operator::Operator,
-		separator::Separator::Comma,
+		separator::Separator,
 		token::{Literal, Token, TokenKind},
 	},
 };
@@ -62,7 +62,7 @@ impl<'bump> Parser<'bump> {
 				break;
 			}
 			nodes.push(self.parse_call_argument()?);
-			if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 				break;
 			};
 		}
@@ -86,7 +86,7 @@ impl<'bump> Parser<'bump> {
 					break;
 				}
 				nodes.push(self.parse_call_argument()?);
-				if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+				if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 					break;
 				};
 			}

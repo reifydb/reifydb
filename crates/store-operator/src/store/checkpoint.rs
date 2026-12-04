@@ -96,43 +96,43 @@ impl StandardOperatorStore {
 impl OperatorStore {
 	pub fn checkpoint_set(&self, flow: FlowId, checkpoint: FlowCheckpoint) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.checkpoint_set(flow, checkpoint),
+			OperatorStore::Standard(store) => store.checkpoint_set(flow, checkpoint),
 		}
 	}
 
 	pub fn check_checkpoints(&self, checkpoints: &[(FlowId, FlowCheckpoint)]) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.check_checkpoints(checkpoints),
+			OperatorStore::Standard(store) => store.check_checkpoints(checkpoints),
 		}
 	}
 
 	pub fn checkpoint_remove(&self, flow: FlowId) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.checkpoint_remove(flow),
+			OperatorStore::Standard(store) => store.checkpoint_remove(flow),
 		}
 	}
 
 	pub fn checkpoint_get(&self, flow: FlowId) -> Result<Option<FlowCheckpoint>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.checkpoint_get(flow),
+			OperatorStore::Standard(store) => store.checkpoint_get(flow),
 		}
 	}
 
 	pub fn lowest_checkpoint(&self) -> Result<Option<CommitVersion>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.lowest_checkpoint(),
+			OperatorStore::Standard(store) => store.lowest_checkpoint(),
 		}
 	}
 
 	pub fn lowest_checkpoint_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.lowest_checkpoint_lsn(),
+			OperatorStore::Standard(store) => store.lowest_checkpoint_lsn(),
 		}
 	}
 
 	pub fn checkpoint_list(&self) -> Result<Vec<FlowId>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.checkpoint_list(),
+			OperatorStore::Standard(store) => store.checkpoint_list(),
 		}
 	}
 }

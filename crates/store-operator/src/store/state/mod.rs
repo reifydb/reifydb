@@ -47,7 +47,7 @@ impl OperatorStore {
 		lsn: Option<Lsn>,
 	) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Standard(store) => {
+			OperatorStore::Standard(store) => {
 				store.apply_batch_with_checkpoints(writes, checkpoints, checkpoint_deletes, lsn)
 			}
 		}
@@ -55,13 +55,13 @@ impl OperatorStore {
 
 	pub fn drop_operator(&self, operator: OperatorId) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.drop_operator(operator),
+			OperatorStore::Standard(store) => store.drop_operator(operator),
 		}
 	}
 
 	pub fn invalidate_group(&self, operator: OperatorId, group: GroupId) -> Result<(), StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.invalidate_group(operator, group),
+			OperatorStore::Standard(store) => store.invalidate_group(operator, group),
 		}
 	}
 
@@ -70,13 +70,13 @@ impl OperatorStore {
 		probes: &[(OperatorId, GroupStateKey)],
 	) -> Result<Vec<Option<ByteSize>>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.state_sizes(probes),
+			OperatorStore::Standard(store) => store.state_sizes(probes),
 		}
 	}
 
 	pub fn filter_metrics(&self) -> FilterMetrics {
 		match self {
-			Self::Standard(store) => store.filter_metrics(),
+			OperatorStore::Standard(store) => store.filter_metrics(),
 		}
 	}
 
@@ -86,7 +86,7 @@ impl OperatorStore {
 		keys: &[GroupStateKey],
 	) -> Result<Vec<Option<EncodedPodRow>>, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.state_get(operator, keys),
+			OperatorStore::Standard(store) => store.state_get(operator, keys),
 		}
 	}
 
@@ -98,7 +98,7 @@ impl OperatorStore {
 		keyspaces: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.group_pages(operator, groups, rows, keyspaces),
+			OperatorStore::Standard(store) => store.group_pages(operator, groups, rows, keyspaces),
 		}
 	}
 
@@ -110,13 +110,13 @@ impl OperatorStore {
 		limit: usize,
 	) -> Result<BufferedRange, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.state_range(operator, group, scan, limit),
+			OperatorStore::Standard(store) => store.state_range(operator, group, scan, limit),
 		}
 	}
 
 	pub fn state_last_iter(&self, range: TaggedKeyBoundRange) -> StateLastIter<'_> {
 		match self {
-			Self::Standard(store) => store.state_last_iter(range),
+			OperatorStore::Standard(store) => store.state_last_iter(range),
 		}
 	}
 }

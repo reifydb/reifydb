@@ -56,7 +56,7 @@ impl MultiPersistentTier {
 		request: NarrowRangeRequest<'_, StorageRowKey>,
 	) -> Result<RangeBatch<StorageRowKey>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_chunk_row(ctx, cursor, request),
+			MultiPersistentTier::Sqlite(s) => s.range_chunk_row(ctx, cursor, request),
 		}
 	}
 
@@ -67,7 +67,7 @@ impl MultiPersistentTier {
 		request: NarrowRangeRequest<'_, StoragePartitionedRowKey>,
 	) -> Result<RangeBatch<StoragePartitionedRowKey>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_chunk_partitioned(ctx, cursor, request),
+			MultiPersistentTier::Sqlite(s) => s.range_chunk_partitioned(ctx, cursor, request),
 		}
 	}
 
@@ -78,7 +78,7 @@ impl MultiPersistentTier {
 		request: NarrowRangeRequest<'_, StorageSeriesKey>,
 	) -> Result<RangeBatch<StorageSeriesKey>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_chunk_series(ctx, cursor, request),
+			MultiPersistentTier::Sqlite(s) => s.range_chunk_series(ctx, cursor, request),
 		}
 	}
 
@@ -89,7 +89,7 @@ impl MultiPersistentTier {
 		request: NarrowRangeRequest<'_, StoragePartitionedSeriesKey>,
 	) -> Result<RangeBatch<StoragePartitionedSeriesKey>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_chunk_partitioned_series(ctx, cursor, request),
+			MultiPersistentTier::Sqlite(s) => s.range_chunk_partitioned_series(ctx, cursor, request),
 		}
 	}
 }
@@ -190,7 +190,7 @@ impl Shutdown for MultiPersistentTier {
 	fn shutdown(&self) -> Result<(), ValueError> {
 		match self {
 			#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-			Self::Sqlite(s) => s.shutdown(),
+			MultiPersistentTier::Sqlite(s) => s.shutdown(),
 			#[cfg(not(all(feature = "sqlite", not(target_arch = "wasm32"))))]
 			_ => Ok(()),
 		}
@@ -200,35 +200,35 @@ impl Shutdown for MultiPersistentTier {
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 impl MultiPersistentTier {
 	pub fn sqlite(config: SqliteConfig) -> Self {
-		Self::Sqlite(SqlitePersistentStorage::new(config))
+		MultiPersistentTier::Sqlite(SqlitePersistentStorage::new(config))
 	}
 
 	pub fn sqlite_in_memory() -> (Self, SqliteTempPathGuard) {
 		let (storage, guard) = SqlitePersistentStorage::in_memory();
-		(Self::Sqlite(storage), guard)
+		(MultiPersistentTier::Sqlite(storage), guard)
 	}
 
 	pub fn sqlite_storage(&self) -> &SqlitePersistentStorage {
 		match self {
-			Self::Sqlite(storage) => storage,
+			MultiPersistentTier::Sqlite(storage) => storage,
 		}
 	}
 
 	pub fn filter(&self) -> &KeyFilter<MultiKeys> {
 		match self {
-			Self::Sqlite(storage) => storage.filter(),
+			MultiPersistentTier::Sqlite(storage) => storage.filter(),
 		}
 	}
 
 	pub fn page_cache_metrics(&self) -> PageCacheMetrics {
 		match self {
-			Self::Sqlite(storage) => storage.page_cache_metrics(),
+			MultiPersistentTier::Sqlite(storage) => storage.page_cache_metrics(),
 		}
 	}
 
 	pub fn set_checkpoint_threshold(&self, frames: u32) {
 		match self {
-			Self::Sqlite(s) => s.set_checkpoint_threshold(frames),
+			MultiPersistentTier::Sqlite(s) => s.set_checkpoint_threshold(frames),
 		}
 	}
 
@@ -240,13 +240,13 @@ impl MultiPersistentTier {
 		limit: usize,
 	) -> Result<Vec<(EncodedKey, DateTime)>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.expired_keys(table, floor, cursor, limit),
+			MultiPersistentTier::Sqlite(s) => s.expired_keys(table, floor, cursor, limit),
 		}
 	}
 
 	pub fn list_current_entries(&self) -> Result<Vec<EntryKind>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.list_current_entries(),
+			MultiPersistentTier::Sqlite(s) => s.list_current_entries(),
 		}
 	}
 
@@ -256,7 +256,7 @@ impl MultiPersistentTier {
 		batches: TierBatch,
 	) -> Result<Vec<EncodedKey>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.set_collecting_accepted(version, batches),
+			MultiPersistentTier::Sqlite(s) => s.set_collecting_accepted(version, batches),
 		}
 	}
 
@@ -266,25 +266,25 @@ impl MultiPersistentTier {
 		saved_through: Option<CommitVersion>,
 	) -> Result<Vec<EncodedKey>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.persist_sweep(batches, saved_through),
+			MultiPersistentTier::Sqlite(s) => s.persist_sweep(batches, saved_through),
 		}
 	}
 
 	pub fn saved_through(&self) -> Result<CommitVersion, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.saved_through(),
+			MultiPersistentTier::Sqlite(s) => s.saved_through(),
 		}
 	}
 
 	pub fn is_shut_down(&self) -> bool {
 		match self {
-			Self::Sqlite(s) => s.is_shut_down(),
+			MultiPersistentTier::Sqlite(s) => s.is_shut_down(),
 		}
 	}
 
 	pub fn persisted_high_water(&self) -> Result<CommitVersion, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.persisted_high_water(),
+			MultiPersistentTier::Sqlite(s) => s.persisted_high_water(),
 		}
 	}
 }
@@ -348,13 +348,13 @@ impl TierStorage for MultiPersistentTier {
 		version: CommitVersion,
 	) -> Result<Vec<VersionedGetResult>, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.get(ctx, table, keys, version),
+			MultiPersistentTier::Sqlite(s) => s.get(ctx, table, keys, version),
 		}
 	}
 
 	fn set(&self, version: CommitVersion, batches: TierBatch) -> Result<(), ValueError> {
 		match self {
-			Self::Sqlite(s) => s.set(version, batches),
+			MultiPersistentTier::Sqlite(s) => s.set(version, batches),
 		}
 	}
 
@@ -369,7 +369,9 @@ impl TierStorage for MultiPersistentTier {
 		batch_size: usize,
 	) -> Result<RangeBatch, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_next(ctx, table, cursor, start, end, scope, batch_size),
+			MultiPersistentTier::Sqlite(s) => {
+				s.range_next(ctx, table, cursor, start, end, scope, batch_size)
+			}
 		}
 	}
 
@@ -384,13 +386,15 @@ impl TierStorage for MultiPersistentTier {
 		batch_size: usize,
 	) -> Result<RangeBatch, ValueError> {
 		match self {
-			Self::Sqlite(s) => s.range_rev_next(ctx, table, cursor, start, end, scope, batch_size),
+			MultiPersistentTier::Sqlite(s) => {
+				s.range_rev_next(ctx, table, cursor, start, end, scope, batch_size)
+			}
 		}
 	}
 
 	fn ensure_table(&self, table: EntryKind) -> Result<(), ValueError> {
 		match self {
-			Self::Sqlite(s) => s.ensure_table(table),
+			MultiPersistentTier::Sqlite(s) => s.ensure_table(table),
 		}
 	}
 }

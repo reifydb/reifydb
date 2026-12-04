@@ -27,7 +27,7 @@ pub enum WalMode {
 
 impl Default for WalMode {
 	fn default() -> Self {
-		Self::Async {
+		WalMode::Async {
 			interval: Duration::from_seconds_const(1),
 		}
 	}

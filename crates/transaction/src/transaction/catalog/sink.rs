@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalSinkChanges,
-	},
+	change::{Change, OperationType, TransactionalSinkChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackSinkChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(sink),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_sink_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackSinkChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(sink),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_sink_change(change);
 		Ok(())
@@ -48,7 +44,7 @@ impl TransactionalSinkChanges for AdminTransaction {
 				return Some(sink);
 			}
 			if let Some(sink) = &change.pre
-				&& sink.id == id && change.op == Delete
+				&& sink.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -66,7 +62,7 @@ impl TransactionalSinkChanges for AdminTransaction {
 			}
 			if let Some(sink) = &change.pre
 				&& sink.namespace == namespace
-				&& sink.name == name && change.op == Delete
+				&& sink.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -76,7 +72,7 @@ impl TransactionalSinkChanges for AdminTransaction {
 
 	fn is_sink_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.sink.iter().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

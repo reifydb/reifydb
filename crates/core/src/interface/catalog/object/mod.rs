@@ -43,31 +43,31 @@ impl fmt::Display for ObjectId {
 
 impl ObjectId {
 	pub fn table(id: impl Into<TableId>) -> Self {
-		Self::Table(id.into())
+		ObjectId::Table(id.into())
 	}
 
 	pub fn view(id: impl Into<ViewId>) -> Self {
-		Self::View(id.into())
+		ObjectId::View(id.into())
 	}
 
 	pub fn vtable(id: impl Into<VTableId>) -> Self {
-		Self::TableVirtual(id.into())
+		ObjectId::TableVirtual(id.into())
 	}
 
 	pub fn ringbuffer(id: impl Into<RingBufferId>) -> Self {
-		Self::RingBuffer(id.into())
+		ObjectId::RingBuffer(id.into())
 	}
 
 	pub fn dictionary(id: impl Into<DictionaryId>) -> Self {
-		Self::Dictionary(id.into())
+		ObjectId::Dictionary(id.into())
 	}
 
 	pub fn series(id: impl Into<SeriesId>) -> Self {
-		Self::Series(id.into())
+		ObjectId::Series(id.into())
 	}
 
 	pub fn queue(id: impl Into<QueueId>) -> Self {
-		Self::Queue(id.into())
+		ObjectId::Queue(id.into())
 	}
 
 	pub fn to_u64(self) -> u64 {

@@ -26,15 +26,15 @@ pub(crate) enum JoinSide {
 impl JoinSide {
 	pub(crate) fn tag(&self) -> u8 {
 		match self {
-			Self::Left => 0,
-			Self::Right => 1,
+			JoinSide::Left => 0,
+			JoinSide::Right => 1,
 		}
 	}
 
 	pub(crate) fn from_tag(tag: u8) -> Option<Self> {
 		match tag {
-			0 => Some(Self::Left),
-			1 => Some(Self::Right),
+			0 => Some(JoinSide::Left),
+			1 => Some(JoinSide::Right),
 			_ => None,
 		}
 	}

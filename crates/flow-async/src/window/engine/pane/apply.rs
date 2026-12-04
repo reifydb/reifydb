@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::BTreeMap,
-	fmt::Debug,
-	hash::Hash,
-	mem::take,
-	ops::Bound::{Excluded, Included, Unbounded},
-	slice::from_ref,
-};
+use std::{collections::BTreeMap, fmt::Debug, hash::Hash, mem::take, ops::Bound, slice::from_ref};
 
 use reifydb_codec::row::operator::state::{OperatorState, StateCodec};
 use reifydb_core::{
@@ -299,7 +292,7 @@ where
 					.is_some_and(|(at, _)| PaneLines::admits(Some(&lines), admission, *at, true))
 		});
 		if let Some(cutoff) = admission {
-			for (pane, value) in view.scan(Unbounded, Included(cutoff))? {
+			for (pane, value) in view.scan(Bound::Unbounded, Bound::Included(cutoff))? {
 				view.put(pane, None);
 				if row.crossed.is_some_and(|crossed| pane <= crossed) {
 					match self.unmerge {
@@ -320,8 +313,8 @@ where
 		if let Some(through) = through
 			&& row.crossed.is_none_or(|crossed| through > crossed)
 		{
-			let start = row.crossed.map_or(Unbounded, Excluded);
-			for (pane, value) in view.scan(start, Included(through))? {
+			let start = row.crossed.map_or(Bound::Unbounded, Bound::Excluded);
+			for (pane, value) in view.scan(start, Bound::Included(through))? {
 				match self.fold {
 					PaneFold::Running => {
 						row.running = Some(self.merge.merged(row.running.take(), &value.pane))
@@ -343,8 +336,8 @@ where
 				PaneFold::Queue => {
 					let mut total = row.queue.query(self.merge, &mut view, Some(oldest))?;
 					if let Some(output) = lines.output {
-						let start = row.crossed.map_or(Unbounded, Excluded);
-						for (_, open) in view.scan(start, Included(output))? {
+						let start = row.crossed.map_or(Bound::Unbounded, Bound::Excluded);
+						for (_, open) in view.scan(start, Bound::Included(output))? {
 							total = Some(self.merge.merged(total, &open.pane));
 						}
 					}

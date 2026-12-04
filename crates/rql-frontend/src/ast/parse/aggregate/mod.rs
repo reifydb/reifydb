@@ -6,7 +6,7 @@ use reifydb_value::error::ValueError;
 use crate::{
 	ast::{ast::query::AstAggregate, parse::Parser},
 	diagnostic::{AstError, OperationKind},
-	token::{keyword::Keyword, operator::Operator::OpenCurly},
+	token::{keyword::Keyword, operator::Operator},
 };
 
 impl<'bump> Parser<'bump> {
@@ -15,7 +15,7 @@ impl<'bump> Parser<'bump> {
 		let token = self.consume_keyword(Keyword::Aggregate)?;
 
 		let projections = if !self.current()?.is_keyword(Keyword::By) {
-			if !self.current()?.is_operator(OpenCurly) {
+			if !self.current()?.is_operator(Operator::OpenCurly) {
 				return Err(AstError::OperatorMissingBraces {
 					kind: OperationKind::Aggregate,
 					fragment: token.fragment.to_owned(),
@@ -30,7 +30,7 @@ impl<'bump> Parser<'bump> {
 
 		let by = if !self.is_eof() && self.current().is_ok_and(|t| t.is_keyword(Keyword::By)) {
 			let by_token = self.consume_keyword(Keyword::By)?;
-			if !self.current()?.is_operator(OpenCurly) {
+			if !self.current()?.is_operator(Operator::OpenCurly) {
 				return Err(AstError::OperatorMissingBraces {
 					kind: OperationKind::AggregateBy,
 					fragment: by_token.fragment.to_owned(),

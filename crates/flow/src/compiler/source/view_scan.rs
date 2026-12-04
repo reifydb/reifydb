@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	error::diagnostic::flow::flow_queue_view_source_not_supported,
-	flow::operator::OperatorDef::SourceView,
+	flow::operator::OperatorDef,
 	interface::catalog::{flow::OperatorId, view::ViewStorageKind},
 };
 use reifydb_rql::nodes::ViewScanNode;
@@ -33,7 +33,7 @@ impl CompileOperator for ViewScanCompiler {
 		}
 		compiler.add_node(
 			txn,
-			SourceView {
+			OperatorDef::SourceView {
 				view: self.view_scan.source.def().id(),
 			},
 		)

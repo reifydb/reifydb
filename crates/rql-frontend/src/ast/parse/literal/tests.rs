@@ -5,7 +5,7 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{Ast::Literal, query::AstLiteral},
+		ast::{Ast, query::AstLiteral},
 		parse::parse,
 	},
 	token::tokenize,
@@ -19,7 +19,7 @@ fn test_text() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Text(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Text(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "ElodiE");
@@ -33,7 +33,7 @@ fn test_number_42() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Number(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Number(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "42");
@@ -47,7 +47,7 @@ fn test_true() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Boolean(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Boolean(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert!(node.value());
@@ -61,7 +61,7 @@ fn test_false() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Boolean(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Boolean(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert!(!node.value());
@@ -75,7 +75,7 @@ fn test_date() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15");
@@ -89,7 +89,7 @@ fn test_time() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00");
@@ -103,7 +103,7 @@ fn test_time_milliseconds() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00.123");
@@ -117,7 +117,7 @@ fn test_time_microseconds() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00.123456");
@@ -131,7 +131,7 @@ fn test_time_nanoseconds() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00.123456789");
@@ -145,7 +145,7 @@ fn test_time_with_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00Z");
@@ -159,7 +159,7 @@ fn test_time_milliseconds_with_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00.123Z");
@@ -173,7 +173,7 @@ fn test_time_microseconds_with_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00.123456Z");
@@ -187,7 +187,7 @@ fn test_time_nanoseconds_with_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00.123456789Z");
@@ -201,7 +201,7 @@ fn test_time_with_offset_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00+05:30");
@@ -215,7 +215,7 @@ fn test_datetime() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00Z");
@@ -229,7 +229,7 @@ fn test_datetime_milliseconds() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00.123Z");
@@ -243,7 +243,7 @@ fn test_datetime_microseconds() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00.123456Z");
@@ -257,7 +257,7 @@ fn test_datetime_nanoseconds() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00.123456789Z");
@@ -271,7 +271,7 @@ fn test_datetime_without_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00");
@@ -285,7 +285,7 @@ fn test_datetime_milliseconds_without_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00.123");
@@ -299,7 +299,7 @@ fn test_datetime_microseconds_without_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00.123456");
@@ -313,7 +313,7 @@ fn test_datetime_nanoseconds_without_timezone() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00.123456789");
@@ -327,7 +327,7 @@ fn test_range_interval_date() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15..2024-03-16");
@@ -341,7 +341,7 @@ fn test_range_interval_time() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "14:30:00..15:30:00");
@@ -355,7 +355,7 @@ fn test_range_interval_datetime() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15T14:30:00..2024-03-15T15:30:00");
@@ -369,7 +369,7 @@ fn test_mixed_range_interval() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2024-03-15..14:30:00");
@@ -383,7 +383,7 @@ fn test_duration_interval_date() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "P1D");
@@ -397,7 +397,7 @@ fn test_duration_interval_time() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "PT2H30M");
@@ -411,7 +411,7 @@ fn test_duration_interval_datetime() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Temporal(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "P1Y2M3DT4H5M6S");

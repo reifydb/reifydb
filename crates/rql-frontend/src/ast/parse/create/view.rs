@@ -28,7 +28,7 @@ use crate::{
 	token::{
 		keyword::Keyword,
 		operator::Operator,
-		separator::{Separator, Separator::Comma},
+		separator::Separator,
 		token::{Token, TokenKind},
 	},
 };
@@ -205,7 +205,7 @@ impl<'bump> Parser<'bump> {
 			}
 
 			self.skip_new_line()?;
-			self.consume_if(TokenKind::Separator(Comma))?;
+			self.consume_if(TokenKind::Separator(Separator::Comma))?;
 		}
 
 		self.consume_operator(Operator::CloseCurly)?;

@@ -25,24 +25,24 @@ pub enum SingleCommitBufferTier {
 
 impl SingleCommitBufferTier {
 	pub fn memory() -> Self {
-		Self::Memory(MemoryRowStorage::new())
+		SingleCommitBufferTier::Memory(MemoryRowStorage::new())
 	}
 
 	pub fn memory_usage(&self) -> (usize, usize) {
 		match self {
-			Self::Memory(s) => s.memory_usage(),
+			SingleCommitBufferTier::Memory(s) => s.memory_usage(),
 		}
 	}
 
 	pub fn set_without_tombstones(&self, entries: Vec<(EncodedKey, Option<CowVec<u8>>)>) -> Result<(), ValueError> {
 		match self {
-			Self::Memory(s) => s.set_without_tombstones(entries),
+			SingleCommitBufferTier::Memory(s) => s.set_without_tombstones(entries),
 		}
 	}
 
 	pub fn remove_tombstones(&self, keys: &[&EncodedKey]) {
 		match self {
-			Self::Memory(s) => s.remove_tombstones(keys),
+			SingleCommitBufferTier::Memory(s) => s.remove_tombstones(keys),
 		}
 	}
 
@@ -71,7 +71,7 @@ impl TierStorage for SingleCommitBufferTier {
 	#[inline]
 	fn get(&self, ctx: &TransactionContext, keys: &[&[u8]]) -> Result<Vec<Option<CowVec<u8>>>, ValueError> {
 		match self {
-			Self::Memory(s) => s.get(ctx, keys),
+			SingleCommitBufferTier::Memory(s) => s.get(ctx, keys),
 		}
 	}
 
@@ -82,14 +82,14 @@ impl TierStorage for SingleCommitBufferTier {
 		keys: &[&[u8]],
 	) -> Result<Vec<Option<Option<CowVec<u8>>>>, ValueError> {
 		match self {
-			Self::Memory(s) => s.get_with_tombstone(ctx, keys),
+			SingleCommitBufferTier::Memory(s) => s.get_with_tombstone(ctx, keys),
 		}
 	}
 
 	#[inline]
 	fn set(&self, entries: Vec<(EncodedKey, Option<CowVec<u8>>)>) -> Result<(), ValueError> {
 		match self {
-			Self::Memory(s) => s.set(entries),
+			SingleCommitBufferTier::Memory(s) => s.set(entries),
 		}
 	}
 
@@ -103,7 +103,7 @@ impl TierStorage for SingleCommitBufferTier {
 		batch_size: usize,
 	) -> Result<RangeBatch, ValueError> {
 		match self {
-			Self::Memory(s) => s.range_next(ctx, cursor, start, end, batch_size),
+			SingleCommitBufferTier::Memory(s) => s.range_next(ctx, cursor, start, end, batch_size),
 		}
 	}
 
@@ -117,21 +117,21 @@ impl TierStorage for SingleCommitBufferTier {
 		batch_size: usize,
 	) -> Result<RangeBatch, ValueError> {
 		match self {
-			Self::Memory(s) => s.range_rev_next(ctx, cursor, start, end, batch_size),
+			SingleCommitBufferTier::Memory(s) => s.range_rev_next(ctx, cursor, start, end, batch_size),
 		}
 	}
 
 	#[inline]
 	fn ensure_table(&self) -> Result<(), ValueError> {
 		match self {
-			Self::Memory(s) => s.ensure_table(),
+			SingleCommitBufferTier::Memory(s) => s.ensure_table(),
 		}
 	}
 
 	#[inline]
 	fn clear_table(&self) -> Result<(), ValueError> {
 		match self {
-			Self::Memory(s) => s.clear_table(),
+			SingleCommitBufferTier::Memory(s) => s.clear_table(),
 		}
 	}
 }

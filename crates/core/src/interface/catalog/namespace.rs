@@ -167,7 +167,7 @@ impl Namespace {
 	}
 
 	pub fn system() -> Self {
-		Self::Local {
+		Namespace::Local {
 			id: NamespaceId::SYSTEM,
 			name: "system".to_string(),
 			local_name: "system".to_string(),
@@ -178,7 +178,7 @@ impl Namespace {
 
 impl Default for Namespace {
 	fn default() -> Self {
-		Self::Local {
+		Namespace::Local {
 			id: NamespaceId::DEFAULT,
 			name: "default".to_string(),
 			local_name: "default".to_string(),

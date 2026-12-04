@@ -35,8 +35,8 @@ impl TryFrom<u8> for ColumnBlockKind {
 
 	fn try_from(value: u8) -> Result<Self, Self::Error> {
 		match value {
-			0 => Ok(Self::Table),
-			1 => Ok(Self::Series),
+			0 => Ok(ColumnBlockKind::Table),
+			1 => Ok(ColumnBlockKind::Series),
 			_ => Err(de::Error::custom(format!("invalid ColumnBlockKind value: {value}"))),
 		}
 	}
@@ -59,10 +59,10 @@ pub enum ColumnBlockSource {
 impl ColumnBlockSource {
 	pub fn kind(&self) -> ColumnBlockKind {
 		match self {
-			Self::Table {
+			ColumnBlockSource::Table {
 				..
 			} => ColumnBlockKind::Table,
-			Self::Series {
+			ColumnBlockSource::Series {
 				..
 			} => ColumnBlockKind::Series,
 		}
@@ -70,11 +70,11 @@ impl ColumnBlockSource {
 
 	pub fn read_version(&self) -> CommitVersion {
 		match self {
-			Self::Table {
+			ColumnBlockSource::Table {
 				commit_version,
 				..
 			} => *commit_version,
-			Self::Series {
+			ColumnBlockSource::Series {
 				..
 			} => panic!("a series block has no read version, only table blocks are versioned copies"),
 		}
@@ -82,12 +82,12 @@ impl ColumnBlockSource {
 
 	pub fn series_range(&self) -> Option<(u64, u64)> {
 		match self {
-			Self::Series {
+			ColumnBlockSource::Series {
 				start,
 				end,
 				..
 			} => Some((*start, *end)),
-			Self::Table {
+			ColumnBlockSource::Table {
 				..
 			} => None,
 		}

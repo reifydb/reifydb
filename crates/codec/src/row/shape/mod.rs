@@ -47,31 +47,33 @@ pub enum RowFamily {
 impl RowFamily {
 	pub const fn header_size(self) -> usize {
 		match self {
-			Self::Catalog => CATALOG_HEADER_SIZE,
-			Self::Pod => POD_HEADER_SIZE,
-			Self::Table => SHAPE_HEADER_SIZE,
-			Self::Series => SHAPE_HEADER_SIZE,
-			Self::RingBuffer => RINGBUFFER_HEADER_SIZE,
-			Self::Queue => QUEUE_HEADER_SIZE,
-			Self::Operator => OPERATOR_HEADER_SIZE,
-			Self::QueueAttempt => QUEUE_ATTEMPT_HEADER_SIZE,
-			Self::QueueDeduplication => QUEUE_DEDUPLICATION_HEADER_SIZE,
+			RowFamily::Catalog => CATALOG_HEADER_SIZE,
+			RowFamily::Pod => POD_HEADER_SIZE,
+			RowFamily::Table => SHAPE_HEADER_SIZE,
+			RowFamily::Series => SHAPE_HEADER_SIZE,
+			RowFamily::RingBuffer => RINGBUFFER_HEADER_SIZE,
+			RowFamily::Queue => QUEUE_HEADER_SIZE,
+			RowFamily::Operator => OPERATOR_HEADER_SIZE,
+			RowFamily::QueueAttempt => QUEUE_ATTEMPT_HEADER_SIZE,
+			RowFamily::QueueDeduplication => QUEUE_DEDUPLICATION_HEADER_SIZE,
 		}
 	}
 
 	pub const fn system_columns(self) -> &'static [SystemColumn] {
 		match self {
-			Self::RingBuffer => &[
+			RowFamily::RingBuffer => &[
 				SystemColumn::CreatedAt,
 				SystemColumn::UpdatedAt,
 				SystemColumn::Time,
 				SystemColumn::Sequence,
 			],
-			Self::Table | Self::Series | Self::Queue | Self::QueueAttempt | Self::QueueDeduplication => {
-				&[SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time]
-			}
-			Self::Operator => &[SystemColumn::Time],
-			Self::Pod | Self::Catalog => &[],
+			RowFamily::Table
+			| RowFamily::Series
+			| RowFamily::Queue
+			| RowFamily::QueueAttempt
+			| RowFamily::QueueDeduplication => &[SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time],
+			RowFamily::Operator => &[SystemColumn::Time],
+			RowFamily::Pod | RowFamily::Catalog => &[],
 		}
 	}
 
@@ -85,15 +87,15 @@ impl RowFamily {
 
 	pub const fn from_u8(value: u8) -> Option<Self> {
 		match value {
-			0x01 => Some(Self::Catalog),
-			0x02 => Some(Self::Pod),
-			0x03 => Some(Self::Table),
-			0x04 => Some(Self::Series),
-			0x05 => Some(Self::RingBuffer),
-			0x06 => Some(Self::Queue),
-			0x07 => Some(Self::Operator),
-			0x08 => Some(Self::QueueAttempt),
-			0x09 => Some(Self::QueueDeduplication),
+			0x01 => Some(RowFamily::Catalog),
+			0x02 => Some(RowFamily::Pod),
+			0x03 => Some(RowFamily::Table),
+			0x04 => Some(RowFamily::Series),
+			0x05 => Some(RowFamily::RingBuffer),
+			0x06 => Some(RowFamily::Queue),
+			0x07 => Some(RowFamily::Operator),
+			0x08 => Some(RowFamily::QueueAttempt),
+			0x09 => Some(RowFamily::QueueDeduplication),
 			_ => None,
 		}
 	}

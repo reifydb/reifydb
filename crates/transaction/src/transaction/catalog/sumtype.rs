@@ -7,11 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalSumTypeChanges,
-	},
+	change::{Change, OperationType, TransactionalSumTypeChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -20,7 +16,7 @@ impl CatalogTrackSumTypeChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(sumtype),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_sumtype_change(change);
 		Ok(())
@@ -30,7 +26,7 @@ impl CatalogTrackSumTypeChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(sumtype),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_sumtype_change(change);
 		Ok(())
@@ -45,7 +41,7 @@ impl TransactionalSumTypeChanges for AdminTransaction {
 					return Some(def);
 				}
 			} else if let Some(def) = &change.pre
-				&& def.id == id && change.op == Delete
+				&& def.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -61,7 +57,7 @@ impl TransactionalSumTypeChanges for AdminTransaction {
 				}
 			} else if let Some(sumtype) = &change.pre
 				&& sumtype.namespace == namespace
-				&& sumtype.name == name && change.op == Delete
+				&& sumtype.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -70,16 +66,14 @@ impl TransactionalSumTypeChanges for AdminTransaction {
 	}
 
 	fn is_sumtype_deleted(&self, id: SumTypeId) -> bool {
-		self.changes
-			.sumtype
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|d| d.id) == Some(id))
+		self.changes.sumtype.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|d| d.id) == Some(id)
+		})
 	}
 
 	fn is_sumtype_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.sumtype.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

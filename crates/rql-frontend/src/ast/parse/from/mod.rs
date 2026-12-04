@@ -15,15 +15,7 @@ use crate::{
 	},
 	bump::BumpFragment,
 	diagnostic::AstError,
-	token::{
-		keyword::Keyword,
-		operator::{
-			Operator,
-			Operator::{CloseBracket, OpenBracket, OpenCurly, OpenParen},
-		},
-		separator::Separator,
-		token::TokenKind,
-	},
+	token::{keyword::Keyword, operator::Operator, separator::Separator, token::TokenKind},
 };
 
 impl<'bump> Parser<'bump> {
@@ -31,7 +23,7 @@ impl<'bump> Parser<'bump> {
 		let token = self.consume_keyword(Keyword::From)?;
 
 		let is_inline = if let Ok(current) = self.current() {
-			current.is_operator(OpenBracket)
+			current.is_operator(Operator::OpenBracket)
 		} else {
 			false
 		};
@@ -80,7 +72,7 @@ impl<'bump> Parser<'bump> {
 
 			let is_generator = if !self.is_eof() {
 				if let Ok(current) = self.current() {
-					current.is_operator(OpenCurly)
+					current.is_operator(Operator::OpenCurly)
 				} else {
 					false
 				}
@@ -156,14 +148,14 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn parse_static(&mut self) -> Result<AstList<'bump>, ValueError> {
-		let token = self.consume_operator(OpenBracket)?;
+		let token = self.consume_operator(Operator::OpenBracket)?;
 
 		let mut nodes = Vec::new();
 		loop {
 			self.skip_new_line()?;
 
 			let should_break = if let Ok(current) = self.current() {
-				current.is_operator(CloseBracket)
+				current.is_operator(Operator::CloseBracket)
 			} else {
 				true
 			};
@@ -173,9 +165,9 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let current = self.current()?;
-			if current.is_operator(OpenParen) {
+			if current.is_operator(Operator::OpenParen) {
 				nodes.push(Ast::Tuple(self.parse_tuple()?));
-			} else if current.is_operator(OpenCurly) {
+			} else if current.is_operator(Operator::OpenCurly) {
 				nodes.push(Ast::Inline(self.parse_inline_with_unique_keys()?));
 			} else {
 				return Err(AstError::UnexpectedToken {
@@ -188,7 +180,7 @@ impl<'bump> Parser<'bump> {
 			self.consume_if(TokenKind::Separator(Separator::Comma))?;
 		}
 
-		self.consume_operator(CloseBracket)?;
+		self.consume_operator(Operator::CloseBracket)?;
 		Ok(AstList {
 			token,
 			nodes,

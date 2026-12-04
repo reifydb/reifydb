@@ -10,15 +10,15 @@ pub enum Entry<V> {
 
 impl<V> Entry<V> {
 	pub fn row(value: V) -> Self {
-		Self::Row(value)
+		Entry::Row(value)
 	}
 
 	pub fn deleted() -> Self {
-		Self::Deleted
+		Entry::Deleted
 	}
 
 	pub fn absent() -> Self {
-		Self::Absent
+		Entry::Absent
 	}
 
 	pub fn value(&self) -> Option<&V> {

@@ -80,7 +80,7 @@ pub enum MultiStore {
 
 impl MultiStore {
 	pub fn standard(config: MultiStoreConfig) -> Self {
-		Self::Standard(StandardMultiStore::new(config).unwrap())
+		MultiStore::Standard(StandardMultiStore::new(config).unwrap())
 	}
 }
 

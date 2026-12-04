@@ -23,8 +23,8 @@ pub enum RawChangePayload {
 impl RawChangePayload {
 	pub fn into_frames(self) -> Result<Vec<Frame>, DecodeError> {
 		match self {
-			Self::Rbcf(bytes) => decode_frames(&bytes),
-			Self::Empty => Ok(Vec::new()),
+			RawChangePayload::Rbcf(bytes) => decode_frames(&bytes),
+			RawChangePayload::Empty => Ok(Vec::new()),
 		}
 	}
 }

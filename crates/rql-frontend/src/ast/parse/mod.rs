@@ -61,20 +61,15 @@ pub mod window;
 
 use std::cmp::PartialOrd;
 
-use Operator::*;
-use Separator::NewLine;
 use bumpalo::Bump;
 use parse_depth::ParseDepth;
 use reifydb_core::error::diagnostic::query::duplicate_field;
 use reifydb_value::{error::ValueError, return_error};
 
 use crate::{
-	ast::{
-		ast::{
-			Ast, AstStatement,
-			expression::{AstInfix, InfixOperator},
-		},
-		parse::Precedence::{Assignment, Call, Comparison, Factor, LogicAnd, LogicOr, Primary, Term},
+	ast::ast::{
+		Ast, AstStatement,
+		expression::{AstInfix, InfixOperator},
 	},
 	bump::BumpFragment,
 	diagnostic::AstError,
@@ -102,15 +97,20 @@ pub(crate) enum Precedence {
 
 const fn get_precedence_for_operator(op: Operator) -> Precedence {
 	match op {
-		Equal => Assignment,
-		DoubleEqual | BangEqual | LeftAngle | LeftAngleEqual | RightAngle | RightAngleEqual => Comparison,
-		Plus | Minus => Term,
-		Asterisk | Slash | Percent => Factor,
-		OpenParen => Call,
-		Dot | DoubleColon => Primary,
-		Colon => Assignment,
-		Or | Xor => LogicOr,
-		And => LogicAnd,
+		Operator::Equal => Precedence::Assignment,
+		Operator::DoubleEqual
+		| Operator::BangEqual
+		| Operator::LeftAngle
+		| Operator::LeftAngleEqual
+		| Operator::RightAngle
+		| Operator::RightAngleEqual => Precedence::Comparison,
+		Operator::Plus | Operator::Minus => Precedence::Term,
+		Operator::Asterisk | Operator::Slash | Operator::Percent => Precedence::Factor,
+		Operator::OpenParen => Precedence::Call,
+		Operator::Dot | Operator::DoubleColon => Precedence::Primary,
+		Operator::Colon => Precedence::Assignment,
+		Operator::Or | Operator::Xor => Precedence::LogicOr,
+		Operator::And => Precedence::LogicAnd,
 		_ => Precedence::None,
 	}
 }
@@ -247,13 +247,14 @@ impl<'bump> Parser<'bump> {
 					self.advance()?;
 					has_pipes = true;
 				} else {
-					self.consume_if(TokenKind::Separator(NewLine))?;
+					self.consume_if(TokenKind::Separator(Separator::NewLine))?;
 				}
 
 				if is_ddl
 					&& !self.is_eof() && !matches!(
 					self.current()?.kind,
-					TokenKind::Separator(Separator::Semicolon) | TokenKind::Separator(NewLine)
+					TokenKind::Separator(Separator::Semicolon)
+						| TokenKind::Separator(Separator::NewLine)
 				) {
 					return Err(AstError::UnexpectedToken {
 						expected: "semicolon or end of statement after DDL command".to_string(),
@@ -300,7 +301,7 @@ impl<'bump> Parser<'bump> {
 					self.advance()?;
 					has_pipes = true;
 				} else {
-					self.consume_if(TokenKind::Separator(NewLine))?;
+					self.consume_if(TokenKind::Separator(Separator::NewLine))?;
 				}
 			}
 		}

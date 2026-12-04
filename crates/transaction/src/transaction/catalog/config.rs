@@ -5,7 +5,7 @@ use reifydb_core::interface::catalog::{change::CatalogTrackConfigChangeOperation
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType::Update},
+	change::{Change, OperationType},
 	transaction::admin::AdminTransaction,
 };
 
@@ -14,7 +14,7 @@ impl CatalogTrackConfigChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
-			op: Update,
+			op: OperationType::Update,
 		};
 		self.changes.add_config_change(change);
 		Ok(())

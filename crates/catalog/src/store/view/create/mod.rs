@@ -12,9 +12,7 @@ use reifydb_core::{
 		series::SeriesKey,
 		storage::StorageId,
 		view::{
-			QueueView, RingBufferView, SeriesView, TableView, View, ViewKind,
-			ViewKind::{Deferred, Transactional},
-			ViewSortKey, ViewStorageKind,
+			QueueView, RingBufferView, SeriesView, TableView, View, ViewKind, ViewSortKey, ViewStorageKind,
 		},
 	},
 	key::{
@@ -113,14 +111,14 @@ impl CatalogStore {
 		txn: &mut AdminTransaction,
 		to_create: ViewToCreate,
 	) -> Result<View, ValueError> {
-		Self::create_view(txn, to_create, Deferred)
+		Self::create_view(txn, to_create, ViewKind::Deferred)
 	}
 
 	pub(crate) fn create_transactional_view(
 		txn: &mut AdminTransaction,
 		to_create: ViewToCreate,
 	) -> Result<View, ValueError> {
-		Self::create_view(txn, to_create, Transactional)
+		Self::create_view(txn, to_create, ViewKind::Transactional)
 	}
 
 	fn create_view(
@@ -265,8 +263,8 @@ impl CatalogStore {
 		view::set_kind(
 			&mut row,
 			match kind {
-				Deferred => 0,
-				Transactional => 1,
+				ViewKind::Deferred => 0,
+				ViewKind::Transactional => 1,
 			},
 		);
 		view::set_primary_key(&mut row, 0u64);

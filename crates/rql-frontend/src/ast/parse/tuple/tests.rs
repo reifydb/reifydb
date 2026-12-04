@@ -7,9 +7,8 @@ use crate::{
 	ast::{
 		ast::{
 			Ast,
-			Ast::{Identifier, Infix, Literal},
 			expression::{AstInfix, InfixOperator},
-			query::{AstLiteral, AstLiteral::Number},
+			query::AstLiteral,
 		},
 		parse::parse,
 	},
@@ -44,7 +43,7 @@ fn test_tuple_with_number() {
 	let Some(node) = node.nodes.first() else {
 		panic!()
 	};
-	let Literal(Number(number)) = &node else {
+	let Ast::Literal(AstLiteral::Number(number)) = &node else {
 		panic!()
 	};
 	assert_eq!(number.value(), "9924");
@@ -64,7 +63,7 @@ fn test_nested_tuple() {
 	let Some(node) = node.nodes.first() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		right,
 		..
@@ -73,7 +72,7 @@ fn test_nested_tuple() {
 		panic!()
 	};
 
-	let Literal(Number(left)) = &left.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(left)) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(left.value(), "1");
@@ -93,12 +92,12 @@ fn test_nested_tuple() {
 		panic!("not infix")
 	};
 
-	let Literal(Number(left)) = &left.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(left)) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(left.value(), "2");
 
-	let Literal(Number(right)) = &right.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(right)) = &right.as_ref() else {
 		panic!()
 	};
 	assert_eq!(right.value(), "3");
@@ -118,7 +117,7 @@ fn test_tuple_with_identifier() {
 	let Some(node) = node.nodes.first() else {
 		panic!()
 	};
-	let Identifier(node) = node else {
+	let Ast::Identifier(node) = node else {
 		panic!()
 	};
 	assert_eq!(node.text(), "u");
@@ -138,7 +137,7 @@ fn test_tuple_with_identifier_and_type() {
 	let Some(node) = node.nodes.first() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		right,
 		..
@@ -166,12 +165,12 @@ fn test_tuple_with_multiple_identifiers() {
 		panic!("not tuple")
 	};
 
-	let Some(Identifier(u_node)) = &node.nodes.first() else {
+	let Some(Ast::Identifier(u_node)) = &node.nodes.first() else {
 		panic!()
 	};
 	assert_eq!(u_node.text(), "u");
 
-	let Some(Identifier(v_node)) = &node.nodes.last() else {
+	let Some(Ast::Identifier(v_node)) = &node.nodes.last() else {
 		panic!()
 	};
 	assert_eq!(v_node.text(), "v");
@@ -192,7 +191,7 @@ fn test_tuple_with_identifiers_and_types() {
 	let Some(u_node) = node.nodes.first() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		right,
 		..
@@ -200,11 +199,11 @@ fn test_tuple_with_identifiers_and_types() {
 	else {
 		panic!()
 	};
-	let Identifier(identifier) = &left.as_ref() else {
+	let Ast::Identifier(identifier) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "u");
-	let Identifier(ty) = &right.as_ref() else {
+	let Ast::Identifier(ty) = &right.as_ref() else {
 		panic!()
 	};
 	assert_eq!(ty.text(), "Bool");
@@ -212,7 +211,7 @@ fn test_tuple_with_identifiers_and_types() {
 	let Some(v_node) = node.nodes.last() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		right,
 		..
@@ -220,11 +219,11 @@ fn test_tuple_with_identifiers_and_types() {
 	else {
 		panic!()
 	};
-	let Identifier(identifier) = &left.as_ref() else {
+	let Ast::Identifier(identifier) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "v");
-	let Identifier(identifier) = &right.as_ref() else {
+	let Ast::Identifier(identifier) = &right.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "Text");
@@ -245,7 +244,7 @@ fn test_tuple_with_identifiers_and_declaration() {
 	let Some(u_node) = node.nodes.first() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -254,12 +253,12 @@ fn test_tuple_with_identifiers_and_declaration() {
 	else {
 		panic!()
 	};
-	let Identifier(identifier) = &left.as_ref() else {
+	let Ast::Identifier(identifier) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "u");
 	assert!(matches!(operator, InfixOperator::Assign(_)));
-	let Literal(Number(number)) = right.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(number)) = right.as_ref() else {
 		panic!()
 	};
 	assert_eq!(number.value(), "1");
@@ -267,7 +266,7 @@ fn test_tuple_with_identifiers_and_declaration() {
 	let Some(v_node) = node.nodes.last() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		operator,
 		right,
@@ -276,12 +275,12 @@ fn test_tuple_with_identifiers_and_declaration() {
 	else {
 		panic!()
 	};
-	let Identifier(identifier) = &left.as_ref() else {
+	let Ast::Identifier(identifier) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "v");
 	assert!(matches!(operator, InfixOperator::Assign(_)));
-	let Literal(Number(number)) = right.as_ref() else {
+	let Ast::Literal(AstLiteral::Number(number)) = right.as_ref() else {
 		panic!()
 	};
 	assert_eq!(number.value(), "2");
@@ -300,8 +299,8 @@ fn test_tuple_named_args_unaffected_by_variable_assign() {
 	};
 
 	for entry in &node.nodes {
-		assert!(matches!(entry, Infix(AstInfix { left, operator, .. })
-				if matches!(left.as_ref(), Identifier(_))
+		assert!(matches!(entry, Ast::Infix(AstInfix { left, operator, .. })
+				if matches!(left.as_ref(), Ast::Identifier(_))
 					&& matches!(operator, InfixOperator::Assign(_))));
 	}
 }
@@ -324,7 +323,7 @@ fn test_multiline_tuple() {
 	let Some(u_node) = node.nodes.first() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		right,
 		..
@@ -332,11 +331,11 @@ fn test_multiline_tuple() {
 	else {
 		panic!()
 	};
-	let Identifier(identifier) = &left.as_ref() else {
+	let Ast::Identifier(identifier) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "u");
-	let Identifier(identifier) = &right.as_ref() else {
+	let Ast::Identifier(identifier) = &right.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "Bool");
@@ -344,7 +343,7 @@ fn test_multiline_tuple() {
 	let Some(v_node) = node.nodes.last() else {
 		panic!()
 	};
-	let Infix(AstInfix {
+	let Ast::Infix(AstInfix {
 		left,
 		right,
 		..
@@ -352,11 +351,11 @@ fn test_multiline_tuple() {
 	else {
 		panic!()
 	};
-	let Identifier(identifier) = &left.as_ref() else {
+	let Ast::Identifier(identifier) = &left.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "v");
-	let Identifier(identifier) = &right.as_ref() else {
+	let Ast::Identifier(identifier) = &right.as_ref() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "Text");

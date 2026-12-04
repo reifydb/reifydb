@@ -18,19 +18,19 @@ impl DataOp {
 
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::From => "from",
-			Self::Insert => "insert",
-			Self::Update => "update",
-			Self::Delete => "delete",
+			DataOp::From => "from",
+			DataOp::Insert => "insert",
+			DataOp::Update => "update",
+			DataOp::Delete => "delete",
 		}
 	}
 
 	pub fn parse(s: &str) -> Option<Self> {
 		match s {
-			"from" => Some(Self::From),
-			"insert" => Some(Self::Insert),
-			"update" => Some(Self::Update),
-			"delete" => Some(Self::Delete),
+			"from" => Some(DataOp::From),
+			"insert" => Some(DataOp::Insert),
+			"update" => Some(DataOp::Update),
+			"delete" => Some(DataOp::Delete),
 			_ => None,
 		}
 	}
@@ -46,13 +46,13 @@ impl CallableOp {
 
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::Call => "call",
+			CallableOp::Call => "call",
 		}
 	}
 
 	pub fn parse(s: &str) -> Option<Self> {
 		match s {
-			"call" => Some(Self::Call),
+			"call" => Some(CallableOp::Call),
 			_ => None,
 		}
 	}
@@ -72,19 +72,19 @@ impl SessionOp {
 
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::Admin => "admin",
-			Self::Command => "command",
-			Self::Query => "query",
-			Self::Subscription => "subscription",
+			SessionOp::Admin => "admin",
+			SessionOp::Command => "command",
+			SessionOp::Query => "query",
+			SessionOp::Subscription => "subscription",
 		}
 	}
 
 	pub fn parse(s: &str) -> Option<Self> {
 		match s {
-			"admin" => Some(Self::Admin),
-			"command" => Some(Self::Command),
-			"query" => Some(Self::Query),
-			"subscription" => Some(Self::Subscription),
+			"admin" => Some(SessionOp::Admin),
+			"command" => Some(SessionOp::Command),
+			"query" => Some(SessionOp::Query),
+			"subscription" => Some(SessionOp::Subscription),
 			_ => None,
 		}
 	}
@@ -110,49 +110,49 @@ pub enum PolicyTargetType {
 impl PolicyTargetType {
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::Table => "table",
-			Self::Column => "column",
-			Self::Namespace => "namespace",
-			Self::Procedure => "procedure",
-			Self::Function => "function",
-			Self::Subscription => "subscription",
-			Self::Series => "series",
-			Self::Dictionary => "dictionary",
-			Self::Session => "session",
-			Self::Feature => "feature",
-			Self::View => "view",
-			Self::RingBuffer => "ringbuffer",
-			Self::Queue => "queue",
+			PolicyTargetType::Table => "table",
+			PolicyTargetType::Column => "column",
+			PolicyTargetType::Namespace => "namespace",
+			PolicyTargetType::Procedure => "procedure",
+			PolicyTargetType::Function => "function",
+			PolicyTargetType::Subscription => "subscription",
+			PolicyTargetType::Series => "series",
+			PolicyTargetType::Dictionary => "dictionary",
+			PolicyTargetType::Session => "session",
+			PolicyTargetType::Feature => "feature",
+			PolicyTargetType::View => "view",
+			PolicyTargetType::RingBuffer => "ringbuffer",
+			PolicyTargetType::Queue => "queue",
 		}
 	}
 
 	pub fn is_valid_operation(&self, op: &str) -> bool {
 		match self {
-			Self::Table
-			| Self::View
-			| Self::Series
-			| Self::RingBuffer
-			| Self::Dictionary
-			| Self::Column
-			| Self::Namespace => DataOp::parse(op).is_some(),
-			Self::Procedure | Self::Function => CallableOp::parse(op).is_some(),
-			Self::Session => SessionOp::parse(op).is_some(),
-			Self::Subscription | Self::Feature | Self::Queue => false,
+			PolicyTargetType::Table
+			| PolicyTargetType::View
+			| PolicyTargetType::Series
+			| PolicyTargetType::RingBuffer
+			| PolicyTargetType::Dictionary
+			| PolicyTargetType::Column
+			| PolicyTargetType::Namespace => DataOp::parse(op).is_some(),
+			PolicyTargetType::Procedure | PolicyTargetType::Function => CallableOp::parse(op).is_some(),
+			PolicyTargetType::Session => SessionOp::parse(op).is_some(),
+			PolicyTargetType::Subscription | PolicyTargetType::Feature | PolicyTargetType::Queue => false,
 		}
 	}
 
 	pub fn valid_operation_names(&self) -> &'static [&'static str] {
 		match self {
-			Self::Table
-			| Self::View
-			| Self::Series
-			| Self::RingBuffer
-			| Self::Dictionary
-			| Self::Column
-			| Self::Namespace => &["from", "insert", "update", "delete"],
-			Self::Procedure | Self::Function => &["call"],
-			Self::Session => &["admin", "command", "query", "subscription"],
-			Self::Subscription | Self::Feature | Self::Queue => &[],
+			PolicyTargetType::Table
+			| PolicyTargetType::View
+			| PolicyTargetType::Series
+			| PolicyTargetType::RingBuffer
+			| PolicyTargetType::Dictionary
+			| PolicyTargetType::Column
+			| PolicyTargetType::Namespace => &["from", "insert", "update", "delete"],
+			PolicyTargetType::Procedure | PolicyTargetType::Function => &["call"],
+			PolicyTargetType::Session => &["admin", "command", "query", "subscription"],
+			PolicyTargetType::Subscription | PolicyTargetType::Feature | PolicyTargetType::Queue => &[],
 		}
 	}
 }

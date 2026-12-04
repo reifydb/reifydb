@@ -15,16 +15,19 @@ use crate::{
 	},
 	bump::BumpBox,
 	token::{
-		keyword::Keyword::{Asc, Desc, Filter, Index, Map, On, Unique},
+		keyword::Keyword,
 		operator::Operator,
-		separator::Separator::Comma,
+		separator::Separator,
 		token::{Token, TokenKind},
 	},
 };
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn peek_is_index_creation(&mut self) -> Result<bool, ValueError> {
-		Ok(matches!(self.current()?.kind, TokenKind::Keyword(Index) | TokenKind::Keyword(Unique)))
+		Ok(matches!(
+			self.current()?.kind,
+			TokenKind::Keyword(Keyword::Index) | TokenKind::Keyword(Keyword::Unique)
+		))
 	}
 
 	pub(crate) fn parse_create_index(
@@ -35,7 +38,7 @@ impl<'bump> Parser<'bump> {
 
 		let name_token = self.consume_identifier()?;
 
-		self.consume_keyword(On)?;
+		self.consume_keyword(Keyword::On)?;
 
 		let mut segments = self.parse_double_colon_separated_identifiers()?;
 		let table_fragment = segments.pop().unwrap().into_fragment();
@@ -47,11 +50,11 @@ impl<'bump> Parser<'bump> {
 		let columns = self.parse_index_columns()?;
 
 		let mut filters = Vec::new();
-		while self.consume_if(TokenKind::Keyword(Filter))?.is_some() {
+		while self.consume_if(TokenKind::Keyword(Keyword::Filter))?.is_some() {
 			filters.push(BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump()));
 		}
 
-		let map = if self.consume_if(TokenKind::Keyword(Map))?.is_some() {
+		let map = if self.consume_if(TokenKind::Keyword(Keyword::Map))?.is_some() {
 			Some(BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump()))
 		} else {
 			None
@@ -68,11 +71,11 @@ impl<'bump> Parser<'bump> {
 	}
 
 	fn parse_index_type(&mut self) -> Result<IndexType, ValueError> {
-		if self.consume_if(TokenKind::Keyword(Unique))?.is_some() {
-			self.consume_keyword(Index)?;
+		if self.consume_if(TokenKind::Keyword(Keyword::Unique))?.is_some() {
+			self.consume_keyword(Keyword::Index)?;
 			Ok(IndexType::Unique)
 		} else {
-			self.consume_keyword(Index)?;
+			self.consume_keyword(Keyword::Index)?;
 			Ok(IndexType::Index)
 		}
 	}
@@ -92,9 +95,9 @@ impl<'bump> Parser<'bump> {
 			let column = self.parse_column_identifier()?;
 
 			let order = if self.consume_if(TokenKind::Operator(Operator::Colon))?.is_some() {
-				if self.consume_if(TokenKind::Keyword(Asc))?.is_some() {
+				if self.consume_if(TokenKind::Keyword(Keyword::Asc))?.is_some() {
 					Some(SortDirection::Asc)
-				} else if self.consume_if(TokenKind::Keyword(Desc))?.is_some() {
+				} else if self.consume_if(TokenKind::Keyword(Keyword::Desc))?.is_some() {
 					Some(SortDirection::Desc)
 				} else {
 					None
@@ -108,7 +111,7 @@ impl<'bump> Parser<'bump> {
 				order,
 			});
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 				break;
 			}
 		}

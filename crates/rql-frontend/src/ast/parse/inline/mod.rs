@@ -10,14 +10,7 @@ use crate::{
 		parse::{Parser, Precedence},
 	},
 	bump::BumpBox,
-	token::{
-		operator::{
-			Operator,
-			Operator::{CloseCurly, Colon},
-		},
-		separator::Separator::Comma,
-		token::TokenKind,
-	},
+	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
 impl<'bump> Parser<'bump> {
@@ -28,12 +21,12 @@ impl<'bump> Parser<'bump> {
 		loop {
 			self.skip_new_line()?;
 
-			if self.current()?.is_operator(CloseCurly) {
+			if self.current()?.is_operator(Operator::CloseCurly) {
 				break;
 			}
 
 			let key = self.parse_identifier_with_hyphens()?;
-			self.consume_operator(Colon)?;
+			self.consume_operator(Operator::Colon)?;
 			let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
 
 			keyed_values.push(AstInlineKeyedValue {
@@ -42,10 +35,10 @@ impl<'bump> Parser<'bump> {
 			});
 
 			self.skip_new_line()?;
-			self.consume_if(TokenKind::Separator(Comma))?;
+			self.consume_if(TokenKind::Separator(Separator::Comma))?;
 		}
 
-		self.consume_operator(CloseCurly)?;
+		self.consume_operator(Operator::CloseCurly)?;
 		Ok(AstInline {
 			token,
 			keyed_values,

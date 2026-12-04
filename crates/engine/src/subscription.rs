@@ -43,8 +43,8 @@ pub enum HydrationBound {
 impl HydrationBound {
 	pub fn advice(&self) -> String {
 		match self {
-			Self::Absent => "add `TAKE N` upstream, raise the hydration.max_rows subscribe option, or set the hydration.enabled subscribe option to false".to_string(),
-			Self::Present => "the query's `TAKE` still returns more rows than the cap, so raise the hydration.max_rows subscribe option or set the hydration.enabled subscribe option to false".to_string(),
+			HydrationBound::Absent => "add `TAKE N` upstream, raise the hydration.max_rows subscribe option, or set the hydration.enabled subscribe option to false".to_string(),
+			HydrationBound::Present => "the query's `TAKE` still returns more rows than the cap, so raise the hydration.max_rows subscribe option or set the hydration.enabled subscribe option to false".to_string(),
 		}
 	}
 }
@@ -74,27 +74,27 @@ impl HydrateError {
 
 	pub fn wire_code(&self) -> &'static str {
 		match self {
-			Self::SubscriptionNotFound => "HYDRATION_FAILED",
-			Self::UnsupportedSourceType => "HYDRATION_UNSUPPORTED_SOURCE",
-			Self::RowCapExceeded {
+			HydrateError::SubscriptionNotFound => "HYDRATION_FAILED",
+			HydrateError::UnsupportedSourceType => "HYDRATION_UNSUPPORTED_SOURCE",
+			HydrateError::RowCapExceeded {
 				..
 			} => "HYDRATION_TOO_LARGE",
-			Self::Engine(_) => {
+			HydrateError::Engine(_) => {
 				if self.is_version_evicted() {
 					"HYDRATION_VERSION_EVICTED"
 				} else {
 					"HYDRATION_FAILED"
 				}
 			}
-			Self::Internal(_) => "HYDRATION_FAILED",
+			HydrateError::Internal(_) => "HYDRATION_FAILED",
 		}
 	}
 
 	pub fn wire_message(&self, rql: &str, cap: u64) -> String {
 		match self {
-			Self::SubscriptionNotFound => "Subscription not found at hydration time".to_string(),
-			Self::UnsupportedSourceType => "hydration is not supported for SourceInlineData; set the hydration.enabled subscribe option to false to subscribe without it".to_string(),
-			Self::RowCapExceeded {
+			HydrateError::SubscriptionNotFound => "Subscription not found at hydration time".to_string(),
+			HydrateError::UnsupportedSourceType => "hydration is not supported for SourceInlineData; set the hydration.enabled subscribe option to false to subscribe without it".to_string(),
+			HydrateError::RowCapExceeded {
 				bound,
 				..
 			} => format!(
@@ -103,14 +103,14 @@ impl HydrateError {
 				bound.advice(),
 				rql
 			),
-			Self::Engine(e) => {
+			HydrateError::Engine(e) => {
 				if self.is_version_evicted() {
 					e.0.message.clone()
 				} else {
 					e.to_string()
 				}
 			}
-			Self::Internal(s) => s.clone(),
+			HydrateError::Internal(s) => s.clone(),
 		}
 	}
 }

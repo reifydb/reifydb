@@ -55,7 +55,7 @@ pub enum MigrationStatement {
 
 impl From<Migration> for MigrationStatement {
 	fn from(m: Migration) -> Self {
-		Self::Wrapped {
+		MigrationStatement::Wrapped {
 			name: m.name,
 			body: m.body,
 			rollback_body: m.rollback_body,
@@ -73,9 +73,11 @@ pub enum MigrationSource {
 impl MigrationSource {
 	pub fn resolve(self) -> Result<Vec<MigrationStatement>, ValueError> {
 		match self {
-			Self::List(migrations) => Ok(migrations.into_iter().map(MigrationStatement::from).collect()),
-			Self::Directory(path) => load_directory(&path),
-			Self::Multiple(sources) => {
+			MigrationSource::List(migrations) => {
+				Ok(migrations.into_iter().map(MigrationStatement::from).collect())
+			}
+			MigrationSource::Directory(path) => load_directory(&path),
+			MigrationSource::Multiple(sources) => {
 				let mut out = Vec::new();
 				for s in sources {
 					out.extend(s.resolve()?);
@@ -88,37 +90,37 @@ impl MigrationSource {
 
 impl From<Vec<Migration>> for MigrationSource {
 	fn from(migrations: Vec<Migration>) -> Self {
-		Self::List(migrations)
+		MigrationSource::List(migrations)
 	}
 }
 
 impl From<Migration> for MigrationSource {
 	fn from(migration: Migration) -> Self {
-		Self::List(vec![migration])
+		MigrationSource::List(vec![migration])
 	}
 }
 
 impl From<PathBuf> for MigrationSource {
 	fn from(path: PathBuf) -> Self {
-		Self::Directory(path)
+		MigrationSource::Directory(path)
 	}
 }
 
 impl From<&Path> for MigrationSource {
 	fn from(path: &Path) -> Self {
-		Self::Directory(path.to_path_buf())
+		MigrationSource::Directory(path.to_path_buf())
 	}
 }
 
 impl From<&str> for MigrationSource {
 	fn from(path: &str) -> Self {
-		Self::Directory(PathBuf::from(path))
+		MigrationSource::Directory(PathBuf::from(path))
 	}
 }
 
 impl From<String> for MigrationSource {
 	fn from(path: String) -> Self {
-		Self::Directory(PathBuf::from(path))
+		MigrationSource::Directory(PathBuf::from(path))
 	}
 }
 

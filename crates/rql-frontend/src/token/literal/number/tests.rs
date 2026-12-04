@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use Literal::Number;
 use bumpalo::Bump;
 
 use super::*;
@@ -11,7 +10,7 @@ use crate::token::{operator::Operator, tokenize};
 fn test_decimal_integer() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "42").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "42");
 }
 
@@ -19,7 +18,7 @@ fn test_decimal_integer() {
 fn test_decimal_float() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "3.14").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "3.14");
 }
 
@@ -27,7 +26,7 @@ fn test_decimal_float() {
 fn test_decimal_with_underscores() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "1_234_567").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "1_234_567");
 }
 
@@ -35,11 +34,11 @@ fn test_decimal_with_underscores() {
 fn test_scientific_notation() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "1.23e10").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "1.23e10");
 
 	let tokens = tokenize(&bump, "5E-3").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "5E-3");
 }
 
@@ -47,11 +46,11 @@ fn test_scientific_notation() {
 fn test_hex_number() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "0x2A").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0x2A");
 
 	let tokens = tokenize(&bump, "0xDEAD_BEEF").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0xDEAD_BEEF");
 }
 
@@ -59,11 +58,11 @@ fn test_hex_number() {
 fn test_binary_number() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "0b1010").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0b1010");
 
 	let tokens = tokenize(&bump, "0b1111_0000").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0b1111_0000");
 }
 
@@ -71,11 +70,11 @@ fn test_binary_number() {
 fn test_octal_number() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "0o777").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0o777");
 
 	let tokens = tokenize(&bump, "0o12_34").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "0o12_34");
 }
 
@@ -83,7 +82,7 @@ fn test_octal_number() {
 fn test_leading_dot() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, ".5").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), ".5");
 }
 
@@ -103,7 +102,7 @@ fn test_leading_dot_decimal_standalone() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, ".5").unwrap();
 	assert_eq!(tokens.len(), 1);
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), ".5");
 }
 
@@ -117,7 +116,7 @@ fn test_number_with_trailing() {
 	assert_eq!(tokens[0].fragment.text(), "42abc");
 
 	let tokens = tokenize(&bump, "42 abc").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[0].fragment.text(), "42");
 }
 

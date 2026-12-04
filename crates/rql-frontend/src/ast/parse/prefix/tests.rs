@@ -9,7 +9,6 @@ use crate::{
 	ast::{
 		ast::{
 			Ast,
-			Ast::Literal,
 			expression::{AstLiteralNumber, AstPrefix, AstPrefixOperator, InfixOperator},
 			query::AstLiteral,
 		},
@@ -26,7 +25,7 @@ fn test_negative_number() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Literal(AstLiteral::Number(AstLiteralNumber(token)))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Number(AstLiteralNumber(token)))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert_eq!(token.fragment.text(), "-2");
@@ -52,7 +51,7 @@ fn test_group_plus() {
 	let Ast::Tuple(tuple) = node.deref() else {
 		panic!()
 	};
-	let Literal(AstLiteral::Number(node)) = &tuple.nodes.first().unwrap() else {
+	let Ast::Literal(AstLiteral::Number(node)) = &tuple.nodes.first().unwrap() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -78,7 +77,7 @@ fn test_group_negate() {
 	let Ast::Tuple(tuple) = node.deref() else {
 		panic!()
 	};
-	let Literal(AstLiteral::Number(node)) = &tuple.nodes.first().unwrap() else {
+	let Ast::Literal(AstLiteral::Number(node)) = &tuple.nodes.first().unwrap() else {
 		panic!()
 	};
 	assert_eq!(node.value(), "2");
@@ -104,7 +103,7 @@ fn test_group_negate_negative_number() {
 	let Ast::Tuple(tuple) = node.deref() else {
 		panic!()
 	};
-	let Literal(AstLiteral::Number(AstLiteralNumber(token))) = &tuple.nodes.first().unwrap() else {
+	let Ast::Literal(AstLiteral::Number(AstLiteralNumber(token))) = &tuple.nodes.first().unwrap() else {
 		panic!()
 	};
 	assert_eq!(token.fragment.text(), "-2");
@@ -127,7 +126,7 @@ fn test_not_false() {
 	};
 	assert!(matches!(*operator, AstPrefixOperator::Not(_)));
 
-	let Literal(AstLiteral::Boolean(node)) = node.deref() else {
+	let Ast::Literal(AstLiteral::Boolean(node)) = node.deref() else {
 		panic!()
 	};
 	assert!(!node.value());
@@ -150,7 +149,7 @@ fn test_not_word_false() {
 	};
 	assert!(matches!(*operator, AstPrefixOperator::Not(_)));
 
-	let Literal(AstLiteral::Boolean(node)) = node.deref() else {
+	let Ast::Literal(AstLiteral::Boolean(node)) = node.deref() else {
 		panic!()
 	};
 	assert!(!node.value());
@@ -184,7 +183,7 @@ fn test_not_comparison_precedence() {
 	};
 	assert_eq!(left_id.text(), "x");
 
-	let Literal(AstLiteral::Number(right_num)) = inner.right.deref() else {
+	let Ast::Literal(AstLiteral::Number(right_num)) = inner.right.deref() else {
 		panic!("Expected number on right side")
 	};
 	assert_eq!(right_num.value(), "5");

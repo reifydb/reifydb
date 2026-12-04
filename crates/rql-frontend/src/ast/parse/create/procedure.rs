@@ -18,8 +18,8 @@ use crate::{
 	},
 	token::{
 		keyword::Keyword,
-		operator::{Operator, Operator::Colon},
-		separator::{Separator, Separator::Comma},
+		operator::Operator,
+		separator::Separator,
 		token::{Token, TokenKind},
 	},
 };
@@ -272,7 +272,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 
@@ -298,7 +298,7 @@ impl<'bump> Parser<'bump> {
 			}
 
 			let name = self.parse_identifier_with_hyphens()?.into_fragment();
-			self.consume_operator(Colon)?;
+			self.consume_operator(Operator::Colon)?;
 			let param_type = self.parse_type()?;
 
 			params.push(AstProcedureParam {
@@ -308,7 +308,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 

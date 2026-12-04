@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	expression::{Expression, reference::ColumnExpression},
-	flow::operator::OperatorDef::Distinct,
+	flow::operator::OperatorDef,
 	interface::{
 		catalog::flow::OperatorId,
 		identifier::{ColumnIdentifier, ColumnObject},
@@ -68,7 +68,7 @@ impl CompileOperator for DistinctCompiler {
 
 		let node_id = compiler.add_node(
 			txn,
-			Distinct {
+			OperatorDef::Distinct {
 				expressions,
 				with: self.with,
 			},

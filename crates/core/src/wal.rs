@@ -250,22 +250,22 @@ pub enum WalRecord {
 impl Body for WalRecord {
 	fn kind(&self) -> u32 {
 		match self {
-			Self::Multi(record) => record.kind(),
-			Self::Single(record) => record.kind(),
+			WalRecord::Multi(record) => record.kind(),
+			WalRecord::Single(record) => record.kind(),
 		}
 	}
 
 	fn encode(&self, out: &mut Vec<u8>) {
 		match self {
-			Self::Multi(record) => record.encode(out),
-			Self::Single(record) => record.encode(out),
+			WalRecord::Multi(record) => record.encode(out),
+			WalRecord::Single(record) => record.encode(out),
 		}
 	}
 
 	fn decode(kind: u32, bytes: &[u8]) -> Result<Self, WalError> {
 		match kind {
-			CommitRecord::KIND => Ok(Self::Multi(CommitRecord::decode(kind, bytes)?)),
-			SingleRecord::KIND => Ok(Self::Single(SingleRecord::decode(kind, bytes)?)),
+			CommitRecord::KIND => Ok(WalRecord::Multi(CommitRecord::decode(kind, bytes)?)),
+			SingleRecord::KIND => Ok(WalRecord::Single(SingleRecord::decode(kind, bytes)?)),
 			kind => Err(WalError::Body(format!("unknown wal record kind {kind}"))),
 		}
 	}

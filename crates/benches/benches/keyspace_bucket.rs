@@ -5,7 +5,7 @@ use std::{
 	alloc::{GlobalAlloc, Layout},
 	collections::BTreeMap,
 	hint::black_box,
-	sync::atomic::{AtomicU64, Ordering::Relaxed},
+	sync::atomic::{AtomicU64, Ordering},
 	time::{Duration, Instant},
 };
 
@@ -39,13 +39,13 @@ static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
 // SAFETY: every method forwards its arguments unchanged to jemalloc, which upholds the GlobalAlloc contract.
 unsafe impl GlobalAlloc for Counting {
 	unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-		ALLOCATIONS.fetch_add(1, Relaxed);
+		ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
 		// SAFETY: the caller's layout guarantees are passed to jemalloc unchanged.
 		unsafe { BACKEND.alloc(layout) }
 	}
 
 	unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-		ALLOCATIONS.fetch_add(1, Relaxed);
+		ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
 		// SAFETY: the caller's layout guarantees are passed to jemalloc unchanged.
 		unsafe { BACKEND.alloc_zeroed(layout) }
 	}
@@ -56,7 +56,7 @@ unsafe impl GlobalAlloc for Counting {
 	}
 
 	unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-		ALLOCATIONS.fetch_add(1, Relaxed);
+		ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
 		// SAFETY: ptr, layout and new_size satisfy the realloc contract, as the caller guarantees.
 		unsafe { BACKEND.realloc(ptr, layout, new_size) }
 	}
@@ -108,12 +108,12 @@ struct Sample {
 }
 
 fn measure(run: impl FnOnce()) -> Sample {
-	let allocations = ALLOCATIONS.load(Relaxed);
+	let allocations = ALLOCATIONS.load(Ordering::Relaxed);
 	let start = Instant::now();
 	run();
 	Sample {
 		elapsed: start.elapsed(),
-		allocations: ALLOCATIONS.load(Relaxed) - allocations,
+		allocations: ALLOCATIONS.load(Ordering::Relaxed) - allocations,
 	}
 }
 

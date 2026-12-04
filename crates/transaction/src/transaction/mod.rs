@@ -180,38 +180,38 @@ pub enum Transaction<'a> {
 impl<'a> Transaction<'a> {
 	pub fn version(&self) -> CommitVersion {
 		match self {
-			Self::Command(txn) => txn.version(),
-			Self::Admin(txn) => txn.version(),
-			Self::Query(txn) => txn.version(),
-			Self::Test(t) => t.inner.version(),
+			Transaction::Command(txn) => txn.version(),
+			Transaction::Admin(txn) => txn.version(),
+			Transaction::Query(txn) => txn.version(),
+			Transaction::Test(t) => t.inner.version(),
 		}
 	}
 
 	pub fn id(&self) -> TransactionId {
 		match self {
-			Self::Command(txn) => txn.id(),
-			Self::Admin(txn) => txn.id(),
-			Self::Query(txn) => txn.id(),
-			Self::Test(t) => t.inner.id(),
+			Transaction::Command(txn) => txn.id(),
+			Transaction::Admin(txn) => txn.id(),
+			Transaction::Query(txn) => txn.id(),
+			Transaction::Test(t) => t.inner.id(),
 		}
 	}
 }
 
 impl<'a> From<&'a mut CommandTransaction> for Transaction<'a> {
 	fn from(txn: &'a mut CommandTransaction) -> Self {
-		Self::Command(txn)
+		Transaction::Command(txn)
 	}
 }
 
 impl<'a> From<&'a mut AdminTransaction> for Transaction<'a> {
 	fn from(txn: &'a mut AdminTransaction) -> Self {
-		Self::Admin(txn)
+		Transaction::Admin(txn)
 	}
 }
 
 impl<'a> From<&'a mut QueryTransaction> for Transaction<'a> {
 	fn from(txn: &'a mut QueryTransaction) -> Self {
-		Self::Query(txn)
+		Transaction::Query(txn)
 	}
 }
 
@@ -222,37 +222,37 @@ impl<'a> Transaction<'a> {
 
 	pub fn context(&self) -> &Arc<TransactionContext> {
 		match self {
-			Self::Command(txn) => txn.context(),
-			Self::Admin(txn) => txn.context(),
-			Self::Query(txn) => txn.context(),
-			Self::Test(t) => t.inner.context(),
+			Transaction::Command(txn) => txn.context(),
+			Transaction::Admin(txn) => txn.context(),
+			Transaction::Query(txn) => txn.context(),
+			Transaction::Test(t) => t.inner.context(),
 		}
 	}
 
 	pub fn set_context(&mut self, context: Arc<TransactionContext>) {
 		match self {
-			Self::Command(txn) => txn.set_context(context),
-			Self::Admin(txn) => txn.set_context(context),
-			Self::Query(txn) => txn.set_context(context),
-			Self::Test(t) => t.inner.set_context(context),
+			Transaction::Command(txn) => txn.set_context(context),
+			Transaction::Admin(txn) => txn.set_context(context),
+			Transaction::Query(txn) => txn.set_context(context),
+			Transaction::Test(t) => t.inner.set_context(context),
 		}
 	}
 
 	pub fn layout(&self) -> ScanLayout {
 		match self {
-			Self::Command(_) => ScanLayout::Row,
-			Self::Admin(_) => ScanLayout::Row,
-			Self::Query(txn) => txn.layout,
-			Self::Test(_) => ScanLayout::Row,
+			Transaction::Command(_) => ScanLayout::Row,
+			Transaction::Admin(_) => ScanLayout::Row,
+			Transaction::Query(txn) => txn.layout,
+			Transaction::Test(_) => ScanLayout::Row,
 		}
 	}
 
 	fn executor_clone(&self) -> Option<Arc<dyn RqlExecutor>> {
 		match self {
-			Self::Command(txn) => txn.executor.clone(),
-			Self::Admin(txn) => txn.executor.clone(),
-			Self::Query(txn) => txn.executor.clone(),
-			Self::Test(t) => t.inner.executor.clone(),
+			Transaction::Command(txn) => txn.executor.clone(),
+			Transaction::Admin(txn) => txn.executor.clone(),
+			Transaction::Query(txn) => txn.executor.clone(),
+			Transaction::Test(t) => t.inner.executor.clone(),
 		}
 	}
 
@@ -296,30 +296,30 @@ impl<'a> Transaction<'a> {
 
 	pub fn command(self) -> &'a mut CommandTransaction {
 		match self {
-			Self::Command(txn) => txn,
+			Transaction::Command(txn) => txn,
 			_ => panic!("Expected Command transaction"),
 		}
 	}
 
 	pub fn admin(self) -> &'a mut AdminTransaction {
 		match self {
-			Self::Admin(txn) => txn,
-			Self::Test(t) => t.inner,
+			Transaction::Admin(txn) => txn,
+			Transaction::Test(t) => t.inner,
 			_ => panic!("Expected Admin transaction"),
 		}
 	}
 
 	pub fn query(self) -> &'a mut QueryTransaction {
 		match self {
-			Self::Query(txn) => txn,
+			Transaction::Query(txn) => txn,
 			_ => panic!("Expected Query transaction"),
 		}
 	}
 
 	pub fn admin_mut(&mut self) -> &mut AdminTransaction {
 		match self {
-			Self::Admin(txn) => txn,
-			Self::Test(t) => t.inner,
+			Transaction::Admin(txn) => txn,
+			Transaction::Test(t) => t.inner,
 			_ => panic!("Expected Admin transaction"),
 		}
 	}

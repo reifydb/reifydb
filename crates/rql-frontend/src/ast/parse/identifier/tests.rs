@@ -5,10 +5,7 @@ use bumpalo::Bump;
 
 use crate::{
 	ast::{
-		ast::{
-			Ast::{Create, Identifier},
-			create::AstCreate::Namespace,
-		},
+		ast::{Ast, create::AstCreate},
 		parse::parse,
 	},
 	bump::BumpBox,
@@ -23,7 +20,7 @@ fn identifier() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "x");
@@ -37,7 +34,7 @@ fn identifier_with_underscore() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "some_identifier");
@@ -51,11 +48,11 @@ fn identifier_with_hyphen_context_aware() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 
-	if let Namespace(ns) = BumpBox::into_inner(create) {
+	if let AstCreate::Namespace(ns) = BumpBox::into_inner(create) {
 		assert_eq!(ns.namespace.segments[0].text(), "my-identifier");
 	} else {
 		panic!("Expected namespace creation");
@@ -70,11 +67,11 @@ fn identifier_with_multiple_hyphens() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 
-	if let Namespace(ns) = BumpBox::into_inner(create) {
+	if let AstCreate::Namespace(ns) = BumpBox::into_inner(create) {
 		assert_eq!(ns.namespace.segments[0].text(), "user-profile-data");
 	} else {
 		panic!("Expected namespace creation");
@@ -111,7 +108,7 @@ fn identifier_backtick_with_hyphen() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "my-identifier");
@@ -125,7 +122,7 @@ fn identifier_backtick_without_hyphen() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "myidentifier");
@@ -139,7 +136,7 @@ fn identifier_backtick_with_underscore() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Identifier(identifier) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 	assert_eq!(identifier.text(), "my_identifier");
@@ -154,11 +151,11 @@ fn identifier_with_hyphen_and_number_suffix() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 
-	if let Namespace(ns) = BumpBox::into_inner(create) {
+	if let AstCreate::Namespace(ns) = BumpBox::into_inner(create) {
 		assert_eq!(ns.namespace.segments[0].text(), "twap-10min");
 	} else {
 		panic!("Expected namespace creation");
@@ -174,11 +171,11 @@ fn identifier_with_hyphen_and_number_middle() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 
-	if let Namespace(ns) = BumpBox::into_inner(create) {
+	if let AstCreate::Namespace(ns) = BumpBox::into_inner(create) {
 		assert_eq!(ns.namespace.segments[0].text(), "avg-10min-window");
 	} else {
 		panic!("Expected namespace creation");
@@ -193,11 +190,11 @@ fn identifier_with_keyword_and_number() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 
-	if let Namespace(ns) = BumpBox::into_inner(create) {
+	if let AstCreate::Namespace(ns) = BumpBox::into_inner(create) {
 		assert_eq!(ns.namespace.segments[0].text(), "create-2024-table");
 	} else {
 		panic!("Expected namespace creation");
@@ -212,11 +209,11 @@ fn identifier_digit_starting() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 
-	if let Namespace(ns) = BumpBox::into_inner(create) {
+	if let AstCreate::Namespace(ns) = BumpBox::into_inner(create) {
 		assert_eq!(ns.namespace.segments[0].text(), "10min");
 	} else {
 		panic!("Expected namespace creation");
@@ -231,11 +228,11 @@ fn identifier_digit_starting_with_hyphen() {
 	let mut result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
+	let Ast::Create(create) = result.pop().unwrap().nodes.pop().unwrap() else {
 		panic!()
 	};
 
-	if let Namespace(ns) = BumpBox::into_inner(create) {
+	if let AstCreate::Namespace(ns) = BumpBox::into_inner(create) {
 		assert_eq!(ns.namespace.segments[0].text(), "10min-window");
 	} else {
 		panic!("Expected namespace creation");

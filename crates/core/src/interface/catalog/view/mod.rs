@@ -43,10 +43,10 @@ pub enum ViewStorageKind {
 impl ViewStorageKind {
 	pub fn row_family(self) -> RowFamily {
 		match self {
-			Self::Table => RowFamily::Table,
-			Self::RingBuffer => RowFamily::RingBuffer,
-			Self::Series => RowFamily::Series,
-			Self::Queue => RowFamily::Queue,
+			ViewStorageKind::Table => RowFamily::Table,
+			ViewStorageKind::RingBuffer => RowFamily::RingBuffer,
+			ViewStorageKind::Series => RowFamily::Series,
+			ViewStorageKind::Queue => RowFamily::Queue,
 		}
 	}
 }

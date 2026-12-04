@@ -10,73 +10,73 @@ use crate::transaction::Transaction;
 impl<'a> Transaction<'a> {
 	pub fn has_unprocessed_flow_changes(&self) -> bool {
 		match self {
-			Self::Command(txn) => txn.accumulator.has_touched(),
-			Self::Admin(txn) => txn.accumulator.has_touched(),
-			Self::Test(t) => t.inner.accumulator.has_touched(),
-			Self::Query(_) => false,
+			Transaction::Command(txn) => txn.accumulator.has_touched(),
+			Transaction::Admin(txn) => txn.accumulator.has_touched(),
+			Transaction::Test(t) => t.inner.accumulator.has_touched(),
+			Transaction::Query(_) => false,
 		}
 	}
 
 	pub fn has_pending_catalog_changes(&self) -> bool {
 		match self {
-			Self::Admin(txn) => txn.changes.has_catalog_changes(),
-			Self::Test(t) => t.inner.changes.has_catalog_changes(),
-			Self::Command(_) => false,
-			Self::Query(_) => false,
+			Transaction::Admin(txn) => txn.changes.has_catalog_changes(),
+			Transaction::Test(t) => t.inner.changes.has_catalog_changes(),
+			Transaction::Command(_) => false,
+			Transaction::Query(_) => false,
 		}
 	}
 
 	pub fn unprocessed_flow_change_objects(&self) -> Vec<ObjectId> {
 		match self {
-			Self::Command(txn) => txn.accumulator.pending_objects(),
-			Self::Admin(txn) => txn.accumulator.pending_objects(),
-			Self::Test(t) => t.inner.accumulator.pending_objects(),
-			Self::Query(_) => Vec::new(),
+			Transaction::Command(txn) => txn.accumulator.pending_objects(),
+			Transaction::Admin(txn) => txn.accumulator.pending_objects(),
+			Transaction::Test(t) => t.inner.accumulator.pending_objects(),
+			Transaction::Query(_) => Vec::new(),
 		}
 	}
 
 	pub fn flow_diff_need_loaded(&self) -> bool {
 		match self {
-			Self::Command(txn) => txn.accumulator.need_loaded(),
-			Self::Admin(txn) => txn.accumulator.need_loaded(),
-			Self::Query(_) => true,
-			Self::Test(t) => t.inner.accumulator.need_loaded(),
+			Transaction::Command(txn) => txn.accumulator.need_loaded(),
+			Transaction::Admin(txn) => txn.accumulator.need_loaded(),
+			Transaction::Query(_) => true,
+			Transaction::Test(t) => t.inner.accumulator.need_loaded(),
 		}
 	}
 
 	pub fn set_flow_diff_need(&mut self, objects: BTreeSet<ObjectId>) {
 		match self {
-			Self::Command(txn) => txn.accumulator.set_needed_objects(objects),
-			Self::Admin(txn) => txn.accumulator.set_needed_objects(objects),
-			Self::Query(_) => panic!("Write operations not supported on Query transaction"),
-			Self::Test(t) => t.inner.accumulator.set_needed_objects(objects),
+			Transaction::Command(txn) => txn.accumulator.set_needed_objects(objects),
+			Transaction::Admin(txn) => txn.accumulator.set_needed_objects(objects),
+			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
+			Transaction::Test(t) => t.inner.accumulator.set_needed_objects(objects),
 		}
 	}
 
 	pub fn flow_cursor(&self) -> usize {
 		match self {
-			Self::Command(txn) => txn.accumulator.cursor(),
-			Self::Admin(txn) => txn.accumulator.cursor(),
-			Self::Query(_) => 0,
-			Self::Test(t) => t.inner.accumulator.cursor(),
+			Transaction::Command(txn) => txn.accumulator.cursor(),
+			Transaction::Admin(txn) => txn.accumulator.cursor(),
+			Transaction::Query(_) => 0,
+			Transaction::Test(t) => t.inner.accumulator.cursor(),
 		}
 	}
 
 	pub fn set_flow_cursor(&mut self, at: usize) {
 		match self {
-			Self::Command(txn) => txn.accumulator.set_cursor(at),
-			Self::Admin(txn) => txn.accumulator.set_cursor(at),
-			Self::Query(_) => panic!("Write operations not supported on Query transaction"),
-			Self::Test(t) => t.inner.accumulator.set_cursor(at),
+			Transaction::Command(txn) => txn.accumulator.set_cursor(at),
+			Transaction::Admin(txn) => txn.accumulator.set_cursor(at),
+			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
+			Transaction::Test(t) => t.inner.accumulator.set_cursor(at),
 		}
 	}
 
 	pub fn flow_entries_from(&self, at: usize) -> &[(ObjectId, Diff)] {
 		match self {
-			Self::Command(txn) => txn.accumulator.entries_from(at),
-			Self::Admin(txn) => txn.accumulator.entries_from(at),
-			Self::Query(_) => &[],
-			Self::Test(t) => t.inner.accumulator.entries_from(at),
+			Transaction::Command(txn) => txn.accumulator.entries_from(at),
+			Transaction::Admin(txn) => txn.accumulator.entries_from(at),
+			Transaction::Query(_) => &[],
+			Transaction::Test(t) => t.inner.accumulator.entries_from(at),
 		}
 	}
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{expression::Expression, flow::operator::OperatorDef::Filter, interface::catalog::flow::OperatorId};
+use reifydb_core::{expression::Expression, flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
 use reifydb_rql::{
 	expression::variant::{resolve_enum_equality, text_literal},
 	nodes::FilterNode,
@@ -40,7 +40,7 @@ impl CompileOperator for FilterCompiler {
 
 		let node_id = compiler.add_node(
 			txn,
-			Filter {
+			OperatorDef::Filter {
 				conditions,
 			},
 		)?;

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	error::diagnostic::operation::changes_on_column_not_found, flow::operator::OperatorDef::Changes,
+	error::diagnostic::operation::changes_on_column_not_found, flow::operator::OperatorDef,
 	interface::catalog::flow::OperatorId, operator_with::ChangesWith,
 };
 use reifydb_rql::{nodes::ChangesNode, query::QueryPlan};
@@ -37,7 +37,7 @@ impl CompileOperator for ChangesCompiler {
 		let input_node = compiler.compile_plan(txn, *self.input)?;
 		let node_id = compiler.add_node(
 			txn,
-			Changes {
+			OperatorDef::Changes {
 				with: self.with,
 			},
 		)?;

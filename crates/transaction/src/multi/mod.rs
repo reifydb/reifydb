@@ -17,10 +17,10 @@ impl RangeScope {
 	#[inline]
 	pub fn into_multi(self, read: CommitVersion) -> MultiVersionScope {
 		match self {
-			Self::All => MultiVersionScope::AsOf {
+			RangeScope::All => MultiVersionScope::AsOf {
 				read,
 			},
-			Self::After(after) => MultiVersionScope::Between {
+			RangeScope::After(after) => MultiVersionScope::Between {
 				after,
 				read,
 			},

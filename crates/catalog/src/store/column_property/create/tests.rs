@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use ColumnPropertyKind::Saturation;
-use ColumnSaturationStrategy::Error;
 use reifydb_core::interface::catalog::{
 	column::ColumnIndex,
 	id::{column::ColumnId, object::TableId},
@@ -23,7 +21,7 @@ fn test_ok() {
 	ensure_test_table(&mut txn);
 	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int2), vec![]);
 
-	let policy = Saturation(Error);
+	let policy = ColumnPropertyKind::Saturation(ColumnSaturationStrategy::Error);
 
 	let result = CatalogStore::create_column_property(&mut txn, ColumnId(16385), policy.clone()).unwrap();
 	assert_eq!(result.column, ColumnId(16385));
@@ -52,7 +50,7 @@ fn test_create_column_property_duplicate_error() {
 	)
 	.unwrap();
 
-	let policy = Saturation(ColumnSaturationStrategy::None);
+	let policy = ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None);
 	CatalogStore::create_column_property(&mut txn, ColumnId(16385), policy.clone()).unwrap();
 
 	let err = CatalogStore::create_column_property(&mut txn, ColumnId(16385), policy.clone()).unwrap_err();

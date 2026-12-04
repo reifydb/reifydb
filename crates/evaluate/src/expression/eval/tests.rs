@@ -3,9 +3,9 @@
 
 use reifydb_core::{
 	expression::{
-		Expression::{Cast, Constant, Prefix},
+		Expression,
 		compound::{PrefixExpression, PrefixOperator},
-		constant::{CastExpression, ConstantExpression, ConstantExpression::Number, TypeExpression},
+		constant::{CastExpression, ConstantExpression, TypeExpression},
 	},
 	value::column::factory::{bool, float4, float8, int1, int4},
 };
@@ -25,9 +25,9 @@ fn test_cast_integer() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(Number {
+			expression: Box::new(Expression::Constant(ConstantExpression::Number {
 				fragment: Fragment::internal("42"),
 			})),
 			to: TypeExpression {
@@ -47,11 +47,11 @@ fn test_cast_negative_integer() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Prefix(PrefixExpression {
+			expression: Box::new(Expression::Prefix(PrefixExpression {
 				operator: PrefixOperator::Minus(Fragment::testing_empty()),
-				expression: Box::new(Constant(Number {
+				expression: Box::new(Expression::Constant(ConstantExpression::Number {
 					fragment: Fragment::internal("42"),
 				})),
 				fragment: Fragment::testing_empty(),
@@ -73,11 +73,11 @@ fn test_cast_negative_min() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Prefix(PrefixExpression {
+			expression: Box::new(Expression::Prefix(PrefixExpression {
 				operator: PrefixOperator::Minus(Fragment::testing_empty()),
-				expression: Box::new(Constant(Number {
+				expression: Box::new(Expression::Constant(ConstantExpression::Number {
 					fragment: Fragment::internal("128"),
 				})),
 				fragment: Fragment::testing_empty(),
@@ -99,9 +99,9 @@ fn test_cast_float_8() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(Number {
+			expression: Box::new(Expression::Constant(ConstantExpression::Number {
 				fragment: Fragment::internal("4.2"),
 			})),
 			to: TypeExpression {
@@ -121,9 +121,9 @@ fn test_cast_float_4() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(Number {
+			expression: Box::new(Expression::Constant(ConstantExpression::Number {
 				fragment: Fragment::internal("4.2"),
 			})),
 			to: TypeExpression {
@@ -143,9 +143,9 @@ fn test_cast_negative_float_4() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(Number {
+			expression: Box::new(Expression::Constant(ConstantExpression::Number {
 				fragment: Fragment::internal("-1.1"),
 			})),
 			to: TypeExpression {
@@ -165,9 +165,9 @@ fn test_cast_negative_float_8() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(Number {
+			expression: Box::new(Expression::Constant(ConstantExpression::Number {
 				fragment: Fragment::internal("-1.1"),
 			})),
 			to: TypeExpression {
@@ -187,9 +187,9 @@ fn test_cast_string_to_bool() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(ConstantExpression::Text {
+			expression: Box::new(Expression::Constant(ConstantExpression::Text {
 				fragment: Fragment::internal("0"),
 			})),
 			to: TypeExpression {
@@ -209,9 +209,9 @@ fn test_cast_string_neg_one_to_bool_should_fail() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(ConstantExpression::Text {
+			expression: Box::new(Expression::Constant(ConstantExpression::Text {
 				fragment: Fragment::internal("-1"),
 			})),
 			to: TypeExpression {
@@ -237,9 +237,9 @@ fn test_cast_boolean_to_date_should_fail() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(ConstantExpression::Bool {
+			expression: Box::new(Expression::Constant(ConstantExpression::Bool {
 				fragment: Fragment::internal("true"),
 			})),
 			to: TypeExpression {
@@ -262,9 +262,9 @@ fn test_cast_text_to_decimal() {
 	let ctx = EvalContext::testing();
 	let result = evaluate(
 		&ctx,
-		&Cast(CastExpression {
+		&Expression::Cast(CastExpression {
 			fragment: Fragment::testing_empty(),
-			expression: Box::new(Constant(ConstantExpression::Text {
+			expression: Box::new(Expression::Constant(ConstantExpression::Text {
 				fragment: Fragment::internal("123.456789"),
 			})),
 			to: TypeExpression {

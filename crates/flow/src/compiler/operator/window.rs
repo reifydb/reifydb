@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::Expression, flow::operator::OperatorDef::Window, interface::catalog::flow::OperatorId,
+	expression::Expression, flow::operator::OperatorDef, interface::catalog::flow::OperatorId,
 	operator_with::WindowWith,
 };
 use reifydb_rql::{nodes::WindowNode, query::QueryPlan};
@@ -50,7 +50,7 @@ impl CompileOperator for WindowCompiler {
 
 		let node_id = compiler.add_node(
 			txn,
-			Window {
+			OperatorDef::Window {
 				group_by: self.group_by,
 				aggregations: self.aggregations,
 				with: self.with,

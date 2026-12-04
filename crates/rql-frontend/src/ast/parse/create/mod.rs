@@ -31,14 +31,8 @@ use crate::{
 		parse::Parser,
 	},
 	token::{
-		keyword::{
-			Keyword,
-			Keyword::{
-				Create, Deferred, Dictionary, Namespace, Remote, Replace, Ringbuffer, Series,
-				Subscription, Table, Test, Transactional, View,
-			},
-		},
-		operator::Operator::Or,
+		keyword::Keyword,
+		operator::Operator,
 		token::{Token, TokenKind},
 	},
 };
@@ -193,10 +187,10 @@ fn apply_ttl_eviction<'bump>(
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_create(&mut self) -> Result<AstCreate<'bump>, ValueError> {
-		let token = self.consume_keyword(Create)?;
+		let token = self.consume_keyword(Keyword::Create)?;
 
-		let or_replace = if (self.consume_if(TokenKind::Operator(Or))?).is_some() {
-			self.consume_keyword(Replace)?;
+		let or_replace = if (self.consume_if(TokenKind::Operator(Operator::Or))?).is_some() {
+			self.consume_keyword(Keyword::Replace)?;
 			true
 		} else {
 			false
@@ -217,85 +211,85 @@ impl<'bump> Parser<'bump> {
 			}));
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Remote))?).is_some() {
-			self.consume_keyword(Namespace)?;
+		if (self.consume_if(TokenKind::Keyword(Keyword::Remote))?).is_some() {
+			self.consume_keyword(Keyword::Namespace)?;
 			return self.parse_remote_namespace(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Namespace))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Namespace))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
 				return self.parse_create_policy(token, AstPolicyTargetType::Namespace);
 			}
 			return self.parse_namespace(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(View))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
 				return self.parse_create_policy(token, AstPolicyTargetType::View);
 			}
 			return self.parse_deferred_view(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Deferred))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Deferred))?).is_some() {
 			if self.consume_word("windowed")? {
-				let hint = if (self.consume_if(TokenKind::Keyword(Ringbuffer))?).is_some() {
+				let hint = if (self.consume_if(TokenKind::Keyword(Keyword::Ringbuffer))?).is_some() {
 					ViewStorageKindHint::RingBuffer
-				} else if (self.consume_if(TokenKind::Keyword(Series))?).is_some() {
+				} else if (self.consume_if(TokenKind::Keyword(Keyword::Series))?).is_some() {
 					ViewStorageKindHint::Series
 				} else {
 					ViewStorageKindHint::Table
 				};
-				self.consume_keyword(View)?;
+				self.consume_keyword(Keyword::View)?;
 				self.expect_word("group")?;
 				return self.parse_deferred_windowed_view_group(token, hint);
 			}
-			if (self.consume_if(TokenKind::Keyword(Ringbuffer))?).is_some() {
-				self.consume_keyword(View)?;
+			if (self.consume_if(TokenKind::Keyword(Keyword::Ringbuffer))?).is_some() {
+				self.consume_keyword(Keyword::View)?;
 				return self.parse_deferred_view_with_storage(token, ViewStorageKindHint::RingBuffer);
 			}
 
-			if (self.consume_if(TokenKind::Keyword(Series))?).is_some() {
-				self.consume_keyword(View)?;
+			if (self.consume_if(TokenKind::Keyword(Keyword::Series))?).is_some() {
+				self.consume_keyword(Keyword::View)?;
 				return self.parse_deferred_view_with_storage(token, ViewStorageKindHint::Series);
 			}
 			if (self.consume_if(TokenKind::Keyword(Keyword::Queue))?).is_some() {
-				self.consume_keyword(View)?;
+				self.consume_keyword(Keyword::View)?;
 				return self.parse_deferred_queue_view(token);
 			}
-			if (self.consume_if(TokenKind::Keyword(View))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 				return self.parse_deferred_view(token);
 			}
 			unimplemented!()
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Transactional))?).is_some() {
-			if (self.consume_if(TokenKind::Keyword(Ringbuffer))?).is_some() {
-				self.consume_keyword(View)?;
+		if (self.consume_if(TokenKind::Keyword(Keyword::Transactional))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::Ringbuffer))?).is_some() {
+				self.consume_keyword(Keyword::View)?;
 				return self
 					.parse_transactional_view_with_storage(token, ViewStorageKindHint::RingBuffer);
 			}
 
-			if (self.consume_if(TokenKind::Keyword(Series))?).is_some() {
-				self.consume_keyword(View)?;
+			if (self.consume_if(TokenKind::Keyword(Keyword::Series))?).is_some() {
+				self.consume_keyword(Keyword::View)?;
 				return self.parse_transactional_view_with_storage(token, ViewStorageKindHint::Series);
 			}
 			if let Some(queue) = self.consume_if(TokenKind::Keyword(Keyword::Queue))? {
 				return Err(transactional_queue_view(&queue));
 			}
-			if (self.consume_if(TokenKind::Keyword(View))?).is_some() {
+			if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 				return self.parse_transactional_view(token);
 			}
 			unimplemented!()
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Table))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Table))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
 				return self.parse_create_policy(token, AstPolicyTargetType::Table);
 			}
 			return self.parse_table(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Ringbuffer))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Ringbuffer))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
 				return self.parse_create_policy(token, AstPolicyTargetType::RingBuffer);
 			}
@@ -306,7 +300,7 @@ impl<'bump> Parser<'bump> {
 			return self.parse_queue(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Dictionary))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Dictionary))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
 				return self.parse_create_policy(token, AstPolicyTargetType::Dictionary);
 			}
@@ -317,14 +311,14 @@ impl<'bump> Parser<'bump> {
 			return self.parse_enum(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Series))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Series))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Policy))?).is_some() {
 				return self.parse_create_policy(token, AstPolicyTargetType::Series);
 			}
 			return self.parse_series(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Subscription))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Subscription))?).is_some() {
 			self.consume_keyword(Keyword::Policy)?;
 			return self.parse_create_policy(token, AstPolicyTargetType::Subscription);
 		}
@@ -346,7 +340,7 @@ impl<'bump> Parser<'bump> {
 			return self.parse_procedure(token);
 		}
 
-		if (self.consume_if(TokenKind::Keyword(Test))?).is_some() {
+		if (self.consume_if(TokenKind::Keyword(Keyword::Test))?).is_some() {
 			if (self.consume_if(TokenKind::Keyword(Keyword::Procedure))?).is_some() {
 				return self.parse_test_procedure(token);
 			}

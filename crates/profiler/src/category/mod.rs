@@ -193,11 +193,11 @@ pub enum ProfilerLevel {
 impl ProfilerLevel {
 	pub fn as_level_filter(self) -> LevelFilter {
 		match self {
-			Self::Trace => LevelFilter::TRACE,
-			Self::Debug => LevelFilter::DEBUG,
-			Self::Info => LevelFilter::INFO,
-			Self::Warn => LevelFilter::WARN,
-			Self::Error => LevelFilter::ERROR,
+			ProfilerLevel::Trace => LevelFilter::TRACE,
+			ProfilerLevel::Debug => LevelFilter::DEBUG,
+			ProfilerLevel::Info => LevelFilter::INFO,
+			ProfilerLevel::Warn => LevelFilter::WARN,
+			ProfilerLevel::Error => LevelFilter::ERROR,
 		}
 	}
 

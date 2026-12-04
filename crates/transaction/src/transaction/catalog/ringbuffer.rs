@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalRingBufferChanges,
-	},
+	change::{Change, OperationType, TransactionalRingBufferChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackRingBufferChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(ringbuffer),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_ringbuffer_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackRingBufferChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(ringbuffer),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_ringbuffer_change(change);
 		Ok(())
@@ -48,7 +44,7 @@ impl TransactionalRingBufferChanges for AdminTransaction {
 				return Some(ringbuffer);
 			}
 			if let Some(ringbuffer) = &change.pre
-				&& ringbuffer.id == id && change.op == Delete
+				&& ringbuffer.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -66,7 +62,7 @@ impl TransactionalRingBufferChanges for AdminTransaction {
 			}
 			if let Some(ringbuffer) = &change.pre
 				&& ringbuffer.namespace == namespace
-				&& ringbuffer.name == name && change.op == Delete
+				&& ringbuffer.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -75,15 +71,14 @@ impl TransactionalRingBufferChanges for AdminTransaction {
 	}
 
 	fn is_ringbuffer_deleted(&self, id: RingBufferId) -> bool {
-		self.changes
-			.ringbuffer
-			.iter()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|rb| rb.id == id).unwrap_or(false))
+		self.changes.ringbuffer.iter().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|rb| rb.id == id).unwrap_or(false)
+		})
 	}
 
 	fn is_ringbuffer_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.ringbuffer.iter().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

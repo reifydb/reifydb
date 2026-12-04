@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use PhysicalPlan::CreateRingBuffer;
 use reifydb_core::{error::diagnostic::catalog::namespace_not_found, interface::resolved::ResolvedNamespace};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
@@ -36,7 +35,7 @@ impl<'bump> Compiler<'bump> {
 		};
 		let resolved_namespace = ResolvedNamespace::new(namespace_id, namespace);
 
-		Ok(CreateRingBuffer(CreateRingBufferNode {
+		Ok(PhysicalPlan::CreateRingBuffer(CreateRingBufferNode {
 			namespace: resolved_namespace,
 			ringbuffer: self.interner.intern_fragment(&create.ringbuffer.name),
 			if_not_exists: create.if_not_exists,

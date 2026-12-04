@@ -3,7 +3,7 @@
 
 use crate::token::{
 	cursor::Cursor,
-	token::{Literal::Text, Token, TokenKind},
+	token::{Literal, Token, TokenKind},
 };
 
 pub fn scan_text<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
@@ -26,7 +26,7 @@ pub fn scan_text<'b>(cursor: &mut Cursor<'b>) -> Option<Token<'b>> {
 			cursor.consume();
 
 			return Some(Token {
-				kind: TokenKind::Literal(Text),
+				kind: TokenKind::Literal(Literal::Text),
 				fragment: cursor.make_utf8_fragment(
 					text_start,
 					text_end,

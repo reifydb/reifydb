@@ -22,8 +22,8 @@ pub enum RemoteSubscriptionError {
 impl fmt::Display for RemoteSubscriptionError {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		match self {
-			Self::Connect(e) => write!(f, "Failed to connect to remote: {}", e),
-			Self::Subscribe(e) => write!(f, "Remote subscribe failed: {}", e),
+			RemoteSubscriptionError::Connect(e) => write!(f, "Failed to connect to remote: {}", e),
+			RemoteSubscriptionError::Subscribe(e) => write!(f, "Remote subscribe failed: {}", e),
 		}
 	}
 }

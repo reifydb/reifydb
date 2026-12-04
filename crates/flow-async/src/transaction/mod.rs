@@ -163,8 +163,8 @@ fn written_row(write: &PendingWrite) -> Option<EncodedBytes> {
 impl LookupAt {
 	pub fn commit(self) -> CommitVersion {
 		match self {
-			Self::Commit(commit) => commit,
-			Self::Layered {
+			LookupAt::Commit(commit) => commit,
+			LookupAt::Layered {
 				commit,
 				..
 			} => commit,

@@ -8,7 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{Change, OperationType::Create, TransactionalMigrationChanges},
+	change::{Change, OperationType, TransactionalMigrationChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -17,7 +17,7 @@ impl CatalogTrackMigrationChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(migration),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_migration_change(change);
 		Ok(())
@@ -29,7 +29,7 @@ impl CatalogTrackMigrationEventChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(event),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_migration_event_change(change);
 		Ok(())

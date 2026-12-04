@@ -8,11 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalRoleChanges,
-	},
+	change::{Change, OperationType, TransactionalRoleChanges},
 	interceptor::role::{RolePostCreateContext, RolePreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -23,7 +19,7 @@ impl CatalogTrackRoleChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(role),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_role_change(change);
 		Ok(())
@@ -34,7 +30,7 @@ impl CatalogTrackRoleChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(role),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_role_change(change);
 		Ok(())
@@ -49,7 +45,7 @@ impl TransactionalRoleChanges for AdminTransaction {
 					return Some(role);
 				}
 			} else if let Some(role) = &change.pre
-				&& role.id == id && change.op == Delete
+				&& role.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -64,7 +60,7 @@ impl TransactionalRoleChanges for AdminTransaction {
 					return Some(role);
 				}
 			} else if let Some(role) = &change.pre
-				&& role.name == name && change.op == Delete
+				&& role.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -73,16 +69,15 @@ impl TransactionalRoleChanges for AdminTransaction {
 	}
 
 	fn is_role_deleted(&self, id: RoleId) -> bool {
-		self.changes
-			.role
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|r| r.id) == Some(id))
+		self.changes.role.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|r| r.id) == Some(id)
+		})
 	}
 
 	fn is_role_deleted_by_name(&self, name: &str) -> bool {
 		self.changes.role.iter().rev().any(|change| {
-			change.op == Delete && change.pre.as_ref().map(|r| r.name == name).unwrap_or(false)
+			change.op == OperationType::Delete
+				&& change.pre.as_ref().map(|r| r.name == name).unwrap_or(false)
 		})
 	}
 }

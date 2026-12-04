@@ -151,50 +151,50 @@ pub enum ColumnStore {
 impl ColumnStore {
 	#[cfg(reifydb_target = "host")]
 	pub fn host(dir: PathBuf) -> Result<Self, ValueError> {
-		Ok(Self::Store(FsColumnStore::new(Fs::Host(HostFs::new()), dir)?))
+		Ok(ColumnStore::Store(FsColumnStore::new(Fs::Host(HostFs::new()), dir)?))
 	}
 
 	pub fn memory() -> Result<Self, ValueError> {
-		Ok(Self::Store(FsColumnStore::new(Fs::Memory(MemoryFs::new()), PathBuf::from("/column"))?))
+		Ok(ColumnStore::Store(FsColumnStore::new(Fs::Memory(MemoryFs::new()), PathBuf::from("/column"))?))
 	}
 
 	pub fn write(&self, key: &BlockFileKey, data: &BlockData) -> Result<(), ValueError> {
 		match self {
-			Self::Store(store) => store.write(key, data),
+			ColumnStore::Store(store) => store.write(key, data),
 			#[cfg(feature = "testing")]
-			Self::Testing(store) => store.write(key, data),
+			ColumnStore::Testing(store) => store.write(key, data),
 		}
 	}
 
 	pub fn open(&self, key: &BlockFileKey) -> Result<Option<BlockHandle<File>>, ValueError> {
 		match self {
-			Self::Store(store) => store.open(key),
+			ColumnStore::Store(store) => store.open(key),
 			#[cfg(feature = "testing")]
-			Self::Testing(store) => store.open(key),
+			ColumnStore::Testing(store) => store.open(key),
 		}
 	}
 
 	pub fn remove(&self, key: &BlockFileKey) -> Result<(), ValueError> {
 		match self {
-			Self::Store(store) => store.remove(key),
+			ColumnStore::Store(store) => store.remove(key),
 			#[cfg(feature = "testing")]
-			Self::Testing(store) => store.remove(key),
+			ColumnStore::Testing(store) => store.remove(key),
 		}
 	}
 
 	pub fn list(&self) -> Result<Vec<BlockFileKey>, ValueError> {
 		match self {
-			Self::Store(store) => store.list(),
+			ColumnStore::Store(store) => store.list(),
 			#[cfg(feature = "testing")]
-			Self::Testing(store) => store.list(),
+			ColumnStore::Testing(store) => store.list(),
 		}
 	}
 
 	pub fn session(&self) -> &VortexSession {
 		match self {
-			Self::Store(store) => store.session(),
+			ColumnStore::Store(store) => store.session(),
 			#[cfg(feature = "testing")]
-			Self::Testing(store) => store.session(),
+			ColumnStore::Testing(store) => store.session(),
 		}
 	}
 }

@@ -25,7 +25,7 @@ use crate::{
 	token::{
 		keyword::Keyword,
 		operator::Operator,
-		separator::Separator::Comma,
+		separator::Separator,
 		token::{Literal, Token, TokenKind},
 	},
 };
@@ -84,7 +84,7 @@ impl<'bump> Parser<'bump> {
 
 				self.skip_new_line()?;
 
-				if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+				if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 					continue;
 				}
 
@@ -139,7 +139,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 
@@ -181,7 +181,7 @@ impl<'bump> Parser<'bump> {
 							break;
 						}
 						by.push(self.consume_identifier()?);
-						if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+						if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 							break;
 						}
 					}
@@ -196,7 +196,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 
@@ -238,7 +238,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 
@@ -282,7 +282,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 
@@ -360,7 +360,7 @@ impl<'bump> Parser<'bump> {
 						}
 						let col = self.consume_identifier()?;
 						partition_by.push(col.fragment.text().to_string());
-						if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+						if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 							break;
 						}
 					}
@@ -384,7 +384,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 

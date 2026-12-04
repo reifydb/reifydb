@@ -5,11 +5,7 @@ use reifydb_core::interface::catalog::{change::CatalogTrackIdentityChangeOperati
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete, Update},
-		TransactionalIdentityChanges,
-	},
+	change::{Change, OperationType, TransactionalIdentityChanges},
 	interceptor::identity::{IdentityPostCreateContext, IdentityPreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -20,7 +16,7 @@ impl CatalogTrackIdentityChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(identity),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_identity_change(change);
 		Ok(())
@@ -30,7 +26,7 @@ impl CatalogTrackIdentityChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(pre),
 			post: Some(post),
-			op: Update,
+			op: OperationType::Update,
 		};
 		self.changes.add_identity_change(change);
 		Ok(())
@@ -41,7 +37,7 @@ impl CatalogTrackIdentityChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(identity),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_identity_change(change);
 		Ok(())
@@ -56,7 +52,7 @@ impl TransactionalIdentityChanges for AdminTransaction {
 					return Some(identity);
 				}
 			} else if let Some(identity) = &change.pre
-				&& identity.id == id && change.op == Delete
+				&& identity.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -71,7 +67,7 @@ impl TransactionalIdentityChanges for AdminTransaction {
 					return Some(identity);
 				}
 			} else if let Some(identity) = &change.pre
-				&& identity.name == name && change.op == Delete
+				&& identity.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -80,11 +76,9 @@ impl TransactionalIdentityChanges for AdminTransaction {
 	}
 
 	fn is_identity_deleted(&self, id: IdentityId) -> bool {
-		self.changes
-			.identity
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|u| u.id) == Some(id))
+		self.changes.identity.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|u| u.id) == Some(id)
+		})
 	}
 
 	fn is_identity_name_vacated(&self, name: &str) -> bool {

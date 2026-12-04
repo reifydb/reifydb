@@ -34,7 +34,7 @@ pub(crate) enum RecordedTimer {
 
 impl RecordedTimer {
 	pub(crate) fn armed(due: DateTime, kind: TimerKind, key: EncodedKey) -> Self {
-		Self::Armed(Timer {
+		RecordedTimer::Armed(Timer {
 			due,
 			kind,
 			key,
@@ -42,7 +42,7 @@ impl RecordedTimer {
 	}
 
 	pub(crate) fn disarmed(due: DateTime, kind: TimerKind, key: EncodedKey) -> Self {
-		Self::Disarmed(Timer {
+		RecordedTimer::Disarmed(Timer {
 			due,
 			kind,
 			key,

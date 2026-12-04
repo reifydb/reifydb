@@ -8,11 +8,7 @@ use crate::{
 		ast::query::AstList,
 		parse::{Parser, Precedence},
 	},
-	token::{
-		operator::{Operator, Operator::CloseBracket},
-		separator::Separator,
-		token::TokenKind,
-	},
+	token::{operator::Operator, separator::Separator, token::TokenKind},
 };
 
 impl<'bump> Parser<'bump> {
@@ -24,7 +20,7 @@ impl<'bump> Parser<'bump> {
 			self.skip_new_line()?;
 
 			let should_break = if let Ok(current) = self.current() {
-				current.is_operator(CloseBracket)
+				current.is_operator(Operator::CloseBracket)
 			} else {
 				true
 			};
@@ -38,7 +34,7 @@ impl<'bump> Parser<'bump> {
 			nodes.push(self.parse_node(Precedence::None)?);
 		}
 
-		self.consume_operator(CloseBracket)?;
+		self.consume_operator(Operator::CloseBracket)?;
 		Ok(AstList {
 			token,
 			nodes,

@@ -6,11 +6,7 @@ use reifydb_value::error::ValueError;
 use crate::{
 	ast::{ast::query::AstSort, parse::Parser},
 	diagnostic::{AstError, OperationKind},
-	token::{
-		keyword::Keyword,
-		operator::Operator::{CloseCurly, Colon, OpenCurly},
-		separator::Separator::Comma,
-	},
+	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
 impl<'bump> Parser<'bump> {
@@ -18,7 +14,7 @@ impl<'bump> Parser<'bump> {
 		let start = self.current()?.fragment.offset();
 		let token = self.consume_keyword(Keyword::Sort)?;
 
-		if self.is_eof() || !self.current()?.is_operator(OpenCurly) {
+		if self.is_eof() || !self.current()?.is_operator(Operator::OpenCurly) {
 			return Err(AstError::OperatorMissingBraces {
 				kind: OperationKind::Sort,
 				fragment: token.fragment.to_owned(),
@@ -30,7 +26,7 @@ impl<'bump> Parser<'bump> {
 		let mut columns = Vec::new();
 		let mut directions = Vec::new();
 
-		if !self.is_eof() && self.current()?.is_operator(CloseCurly) {
+		if !self.is_eof() && self.current()?.is_operator(Operator::CloseCurly) {
 			self.advance()?;
 			return Ok(AstSort {
 				token,
@@ -44,10 +40,10 @@ impl<'bump> Parser<'bump> {
 			columns.push(self.parse_column_identifier()?);
 
 			if !self.is_eof()
-				&& !self.current()?.is_separator(Comma)
-				&& !self.current()?.is_operator(CloseCurly)
+				&& !self.current()?.is_separator(Separator::Comma)
+				&& !self.current()?.is_operator(Operator::CloseCurly)
 			{
-				if self.current()?.is_operator(Colon) {
+				if self.current()?.is_operator(Operator::Colon) {
 					self.advance()?;
 					if self.current()?.is_keyword(Keyword::Asc)
 						|| self.current()?.is_keyword(Keyword::Desc)
@@ -69,12 +65,12 @@ impl<'bump> Parser<'bump> {
 				break;
 			}
 
-			if self.current()?.is_operator(CloseCurly) {
+			if self.current()?.is_operator(Operator::CloseCurly) {
 				self.advance()?;
 				break;
 			}
 
-			if self.current()?.is_separator(Comma) {
+			if self.current()?.is_separator(Separator::Comma) {
 				self.advance()?;
 			} else {
 				break;

@@ -34,19 +34,19 @@ impl TimerKind {
 
 	pub fn name(&self) -> &'static str {
 		match self {
-			Self::Seal => "Seal",
-			Self::RowTtl => "RowTtl",
-			Self::Tick => "Tick",
-			Self::ForgetPass => "ForgetPass",
+			TimerKind::Seal => "Seal",
+			TimerKind::RowTtl => "RowTtl",
+			TimerKind::Tick => "Tick",
+			TimerKind::ForgetPass => "ForgetPass",
 		}
 	}
 
 	pub fn from_u8(value: u8) -> Option<Self> {
 		match value {
-			0 => Some(Self::Seal),
-			1 => Some(Self::RowTtl),
-			2 => Some(Self::Tick),
-			3 => Some(Self::ForgetPass),
+			0 => Some(TimerKind::Seal),
+			1 => Some(TimerKind::RowTtl),
+			2 => Some(TimerKind::Tick),
+			3 => Some(TimerKind::ForgetPass),
 			_ => None,
 		}
 	}

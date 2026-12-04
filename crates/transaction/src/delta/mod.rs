@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{
-	BTreeMap, BTreeSet,
-	btree_map::Entry::{Occupied, Vacant},
-};
+use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
@@ -73,7 +70,7 @@ fn optimize_collided(deltas: Vec<Delta>, committed: &BTreeMap<TaggedKey, Encoded
 			} => {
 				let entry = key_states.entry(key);
 				match entry {
-					Occupied(mut occ) => {
+					Entry::Occupied(mut occ) => {
 						let (state, _, known) = occ.get_mut();
 						match state {
 							OptimizedDeltaState::Set {
@@ -98,7 +95,7 @@ fn optimize_collided(deltas: Vec<Delta>, committed: &BTreeMap<TaggedKey, Encoded
 							}
 						}
 					}
-					Vacant(vac) => {
+					Entry::Vacant(vac) => {
 						vac.insert((
 							OptimizedDeltaState::Set {
 								bytes,
@@ -117,7 +114,7 @@ fn optimize_collided(deltas: Vec<Delta>, committed: &BTreeMap<TaggedKey, Encoded
 				let committed_pre = committed.get(&key);
 				let entry = key_states.entry(key);
 				match entry {
-					Occupied(mut occ) => {
+					Entry::Occupied(mut occ) => {
 						let (state, _, known) = occ.get_mut();
 						match state {
 							OptimizedDeltaState::Set {
@@ -149,7 +146,7 @@ fn optimize_collided(deltas: Vec<Delta>, committed: &BTreeMap<TaggedKey, Encoded
 							}
 						}
 					}
-					Vacant(vac) => {
+					Entry::Vacant(vac) => {
 						vac.insert((
 							OptimizedDeltaState::Remove {
 								announce,

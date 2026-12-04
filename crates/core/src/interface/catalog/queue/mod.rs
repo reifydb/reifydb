@@ -65,7 +65,7 @@ impl QueueDispatch {
 
 	pub fn tag(&self) -> u8 {
 		match self {
-			Self::Fifo {
+			QueueDispatch::Fifo {
 				..
 			} => Self::TAG_FIFO,
 		}
@@ -73,7 +73,7 @@ impl QueueDispatch {
 
 	pub fn ordered_by(&self) -> Option<&str> {
 		match self {
-			Self::Fifo {
+			QueueDispatch::Fifo {
 				ordered_by,
 				..
 			} => ordered_by.as_deref(),
@@ -83,7 +83,7 @@ impl QueueDispatch {
 
 impl Default for QueueDispatch {
 	fn default() -> Self {
-		Self::Fifo {
+		QueueDispatch::Fifo {
 			ordered_by: None,
 		}
 	}
@@ -141,11 +141,11 @@ impl TryFrom<u8> for QueueItemStatus {
 
 	fn try_from(value: u8) -> Result<Self, Self::Error> {
 		match value {
-			0 => Ok(Self::Ready),
-			1 => Ok(Self::Leased),
-			2 => Ok(Self::Done),
-			3 => Ok(Self::Dead),
-			4 => Ok(Self::Parked),
+			0 => Ok(QueueItemStatus::Ready),
+			1 => Ok(QueueItemStatus::Leased),
+			2 => Ok(QueueItemStatus::Done),
+			3 => Ok(QueueItemStatus::Dead),
+			4 => Ok(QueueItemStatus::Parked),
 			other => Err(other),
 		}
 	}
@@ -246,9 +246,9 @@ impl TryFrom<u8> for AttemptOutcome {
 
 	fn try_from(value: u8) -> Result<Self, u8> {
 		match value {
-			0 => Ok(Self::Ok),
-			1 => Ok(Self::Err),
-			2 => Ok(Self::Dead),
+			0 => Ok(AttemptOutcome::Ok),
+			1 => Ok(AttemptOutcome::Err),
+			2 => Ok(AttemptOutcome::Dead),
 			other => Err(other),
 		}
 	}

@@ -7,11 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalDictionaryChanges,
-	},
+	change::{Change, OperationType, TransactionalDictionaryChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -20,7 +16,7 @@ impl CatalogTrackDictionaryChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(dictionary),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_dictionary_change(change);
 		Ok(())
@@ -30,7 +26,7 @@ impl CatalogTrackDictionaryChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(dictionary),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_dictionary_change(change);
 		Ok(())
@@ -45,7 +41,7 @@ impl TransactionalDictionaryChanges for AdminTransaction {
 					return Some(dictionary);
 				}
 			} else if let Some(dictionary) = &change.pre
-				&& dictionary.id == id && change.op == Delete
+				&& dictionary.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -61,7 +57,7 @@ impl TransactionalDictionaryChanges for AdminTransaction {
 				}
 			} else if let Some(dictionary) = &change.pre
 				&& dictionary.namespace == namespace
-				&& dictionary.name == name && change.op == Delete
+				&& dictionary.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -70,16 +66,14 @@ impl TransactionalDictionaryChanges for AdminTransaction {
 	}
 
 	fn is_dictionary_deleted(&self, id: DictionaryId) -> bool {
-		self.changes
-			.dictionary
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|d| d.id) == Some(id))
+		self.changes.dictionary.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|d| d.id) == Some(id)
+		})
 	}
 
 	fn is_dictionary_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.dictionary.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

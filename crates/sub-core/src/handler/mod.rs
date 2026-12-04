@@ -86,27 +86,27 @@ pub enum SubscribeError<E> {
 impl<E> SubscribeError<E> {
 	pub fn index(&self) -> Option<usize> {
 		match self {
-			Self::Create {
+			SubscribeError::Create {
 				index,
 				..
 			}
-			| Self::RemoteConnect {
+			| SubscribeError::RemoteConnect {
 				index,
 				..
 			}
-			| Self::InvalidRemoteId {
+			| SubscribeError::InvalidRemoteId {
 				index,
 			}
-			| Self::HydrationFailed {
+			| SubscribeError::HydrationFailed {
 				index,
 				..
 			} => Some(*index),
-			Self::Empty
-			| Self::LeaseFailed {
+			SubscribeError::Empty
+			| SubscribeError::LeaseFailed {
 				..
 			}
-			| Self::HydrationBackpressure
-			| Self::HydrationServiceUnavailable(_) => None,
+			| SubscribeError::HydrationBackpressure
+			| SubscribeError::HydrationServiceUnavailable(_) => None,
 		}
 	}
 }
@@ -126,11 +126,11 @@ enum ResolvedSubscription {
 impl ResolvedSubscription {
 	fn index(&self) -> usize {
 		match self {
-			Self::Local {
+			ResolvedSubscription::Local {
 				index,
 				..
 			}
-			| Self::Remote {
+			| ResolvedSubscription::Remote {
 				index,
 				..
 			} => *index,
@@ -139,11 +139,11 @@ impl ResolvedSubscription {
 
 	fn subscription_id(&self) -> SubscriptionId {
 		match self {
-			Self::Local {
+			ResolvedSubscription::Local {
 				subscription_id,
 				..
 			}
-			| Self::Remote {
+			| ResolvedSubscription::Remote {
 				subscription_id,
 				..
 			} => *subscription_id,

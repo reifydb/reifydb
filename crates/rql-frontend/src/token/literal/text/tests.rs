@@ -4,13 +4,13 @@
 use bumpalo::Bump;
 
 use super::*;
-use crate::token::{token::Literal::Number, tokenize};
+use crate::token::{token::Literal, tokenize};
 
 #[test]
 fn test_text_single_quotes() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "'hello'").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "hello");
 }
 
@@ -18,7 +18,7 @@ fn test_text_single_quotes() {
 fn test_text_double_quotes() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "\"hello\"").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "hello");
 }
 
@@ -26,7 +26,7 @@ fn test_text_double_quotes() {
 fn test_text_single_quotes_with_double_inside() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "'some text\"xx\"no problem'").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "some text\"xx\"no problem");
 }
 
@@ -34,7 +34,7 @@ fn test_text_single_quotes_with_double_inside() {
 fn test_text_double_quotes_with_single_inside() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "\"some text'xx'no problem\"").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "some text'xx'no problem");
 }
 
@@ -43,7 +43,7 @@ fn test_text_with_trailing() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "'data' 123").unwrap();
 	assert_eq!(tokens[0].fragment.text(), "data");
-	assert_eq!(tokens[1].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[1].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[1].fragment.text(), "123");
 }
 
@@ -52,7 +52,7 @@ fn test_text_double_quotes_with_trailing() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "\"data\" 123").unwrap();
 	assert_eq!(tokens[0].fragment.text(), "data");
-	assert_eq!(tokens[1].kind, TokenKind::Literal(Number));
+	assert_eq!(tokens[1].kind, TokenKind::Literal(Literal::Number));
 	assert_eq!(tokens[1].fragment.text(), "123");
 }
 
@@ -61,7 +61,7 @@ fn test_text_single_unterminated_fails() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "'not closed");
 
-	assert!(tokens.is_err() || tokens.unwrap().iter().all(|t| !matches!(t.kind, TokenKind::Literal(Text))));
+	assert!(tokens.is_err() || tokens.unwrap().iter().all(|t| !matches!(t.kind, TokenKind::Literal(Literal::Text))));
 }
 
 #[test]
@@ -69,14 +69,14 @@ fn test_text_double_unterminated_fails() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "\"not closed");
 
-	assert!(tokens.is_err() || tokens.unwrap().iter().all(|t| !matches!(t.kind, TokenKind::Literal(Text))));
+	assert!(tokens.is_err() || tokens.unwrap().iter().all(|t| !matches!(t.kind, TokenKind::Literal(Literal::Text))));
 }
 
 #[test]
 fn test_text_empty_single_quotes() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "''").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "");
 }
 
@@ -84,7 +84,7 @@ fn test_text_empty_single_quotes() {
 fn test_text_empty_double_quotes() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "\"\"").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "");
 }
 
@@ -92,7 +92,7 @@ fn test_text_empty_double_quotes() {
 fn test_text_mixed_quotes_comptokenize() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "'He said \"Hello\" and she replied \"Hi\"'").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "He said \"Hello\" and she replied \"Hi\"");
 }
 
@@ -100,6 +100,6 @@ fn test_text_mixed_quotes_comptokenize() {
 fn test_text_multiple_nested_quotes() {
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, "\"It's a 'nice' day, isn't it?\"").unwrap();
-	assert_eq!(tokens[0].kind, TokenKind::Literal(Text));
+	assert_eq!(tokens[0].kind, TokenKind::Literal(Literal::Text));
 	assert_eq!(tokens[0].fragment.text(), "It's a 'nice' day, isn't it?");
 }

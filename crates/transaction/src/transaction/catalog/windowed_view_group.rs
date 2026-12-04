@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalWindowedViewGroupChanges,
-	},
+	change::{Change, OperationType, TransactionalWindowedViewGroupChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackWindowedViewGroupChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(group),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_windowed_view_group_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackWindowedViewGroupChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(group),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_windowed_view_group_change(change);
 		Ok(())
@@ -48,7 +44,7 @@ impl TransactionalWindowedViewGroupChanges for AdminTransaction {
 				return Some(group);
 			}
 			if let Some(group) = &change.pre
-				&& group.id == id && change.op == Delete
+				&& group.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -66,7 +62,7 @@ impl TransactionalWindowedViewGroupChanges for AdminTransaction {
 			}
 			if let Some(group) = &change.pre
 				&& group.namespace == namespace
-				&& group.name == name && change.op == Delete
+				&& group.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -76,7 +72,7 @@ impl TransactionalWindowedViewGroupChanges for AdminTransaction {
 
 	fn is_windowed_view_group_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.windowed_view_group.iter().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

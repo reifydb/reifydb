@@ -26,7 +26,7 @@ use reifydb_value::{
 	byte_size::ByteSize, count::Count, error::ValueError, util::cowvec::CowVec, value::duration::Duration,
 };
 use reifydb_wal::lsn::Lsn;
-use rusqlite::{Connection, Error::QueryReturnedNoRows, params};
+use rusqlite::{Connection, Error, params};
 use tracing::{instrument, warn};
 
 use crate::tier::{
@@ -164,7 +164,7 @@ impl SqlitePersistentStorage {
 				})?;
 				Ok(Some(Lsn::new(u64::from_le_bytes(bytes))))
 			}
-			Err(QueryReturnedNoRows) => Ok(None),
+			Err(Error::QueryReturnedNoRows) => Ok(None),
 			Err(e) if e.to_string().contains("no such table") => Ok(None),
 			Err(e) => Err(internal_error!("Failed to read saved_lsn: {}", e)),
 		}
@@ -214,7 +214,7 @@ impl TierStorage for SqlitePersistentStorage {
 		keys.iter()
 			.map(|key| match stmt.query_row(params![key], |row| row.get::<_, Option<Vec<u8>>>(0)) {
 				Ok(value) => Ok(value.map(CowVec::new)),
-				Err(QueryReturnedNoRows) => Ok(None),
+				Err(Error::QueryReturnedNoRows) => Ok(None),
 				Err(e) => Err(internal_error!("Failed to get: {}", e)),
 			})
 			.collect()
@@ -240,7 +240,7 @@ impl TierStorage for SqlitePersistentStorage {
 		keys.iter()
 			.map(|key| match stmt.query_row(params![key], |row| row.get::<_, Option<Vec<u8>>>(0)) {
 				Ok(value) => Ok(Some(value.map(CowVec::new))),
-				Err(QueryReturnedNoRows) => Ok(None),
+				Err(Error::QueryReturnedNoRows) => Ok(None),
 				Err(e) => Err(internal_error!("Failed to get_with_tombstone: {}", e)),
 			})
 			.collect()

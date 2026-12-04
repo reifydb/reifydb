@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use PhysicalPlan::CreateDeferredView;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -36,7 +35,7 @@ impl<'bump> Compiler<'bump> {
 
 		let physical_plan = self.compile(rx, create.as_clause)?.unwrap();
 
-		Ok(CreateDeferredView(CreateDeferredViewNode {
+		Ok(PhysicalPlan::CreateDeferredView(CreateDeferredViewNode {
 			namespace,
 			view: self.interner.intern_fragment(&create.view.name),
 			if_not_exists: create.if_not_exists,

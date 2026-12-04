@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use reifydb_core::expression::{Expression, Expression::Constant, constant::ConstantExpression};
+use reifydb_core::expression::{Expression, constant::ConstantExpression};
 use reifydb_rql_frontend::bump::{BumpBox, BumpFragment};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
@@ -145,7 +145,7 @@ impl<'bump> Compiler<'bump> {
 			logical::LetValue::Expression(expr) => LetValue::Expression(expr),
 			logical::LetValue::Statement(logical_plans) => match self.compile(rx, logical_plans)? {
 				Some(plan) => LetValue::Statement(self.bump_box(plan)),
-				None => LetValue::Expression(Constant(ConstantExpression::None {
+				None => LetValue::Expression(Expression::Constant(ConstantExpression::None {
 					fragment: Fragment::internal("none"),
 				})),
 			},
@@ -168,7 +168,7 @@ impl<'bump> Compiler<'bump> {
 			logical::AssignValue::Expression(expr) => AssignValue::Expression(expr),
 			logical::AssignValue::Statement(logical_plans) => match self.compile(rx, logical_plans)? {
 				Some(plan) => AssignValue::Statement(self.bump_box(plan)),
-				None => AssignValue::Expression(Constant(ConstantExpression::None {
+				None => AssignValue::Expression(Expression::Constant(ConstantExpression::None {
 					fragment: Fragment::internal("none"),
 				})),
 			},
@@ -329,9 +329,11 @@ impl<'bump> Compiler<'bump> {
 			Some(logical::function::ReturnValue::Statement(logical_plans)) => {
 				match self.compile(rx, logical_plans)? {
 					Some(plan) => Some(ReturnValue::Statement(self.bump_box(plan))),
-					None => Some(ReturnValue::Expression(Constant(ConstantExpression::None {
-						fragment: Fragment::internal("none"),
-					}))),
+					None => Some(ReturnValue::Expression(Expression::Constant(
+						ConstantExpression::None {
+							fragment: Fragment::internal("none"),
+						},
+					))),
 				}
 			}
 			None => None,

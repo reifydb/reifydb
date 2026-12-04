@@ -34,9 +34,9 @@ pub enum Repeat {
 impl Repeat {
 	pub fn after_send<M>(result: Result<(), SendError<M>>) -> Self {
 		match result {
-			Ok(()) => Self::Keep,
-			Err(SendError::Full(_)) => Self::Keep,
-			Err(SendError::Closed(_)) => Self::Cancel,
+			Ok(()) => Repeat::Keep,
+			Err(SendError::Full(_)) => Repeat::Keep,
+			Err(SendError::Closed(_)) => Repeat::Cancel,
 		}
 	}
 

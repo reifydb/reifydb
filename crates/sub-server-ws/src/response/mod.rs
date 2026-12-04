@@ -315,13 +315,13 @@ impl Response {
 
 impl ServerPush {
 	pub fn change(entries: Vec<ChangeEntry>) -> Self {
-		Self::Change(ChangePayload {
+		ServerPush::Change(ChangePayload {
 			entries,
 		})
 	}
 
 	pub fn subscription_closed(subscription_id: impl Into<String>, reason: Option<Diagnostic>) -> Self {
-		Self::SubscriptionClosed(SubscriptionClosedPayload {
+		ServerPush::SubscriptionClosed(SubscriptionClosedPayload {
 			subscription_id: subscription_id.into(),
 			reason,
 		})

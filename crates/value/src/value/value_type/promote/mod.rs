@@ -3,8 +3,6 @@
 
 use std::cmp::min;
 
-use ValueType::*;
-
 use crate::value::{
 	constraint::{precision::Precision, scale::Scale},
 	value_type::ValueType,
@@ -12,47 +10,49 @@ use crate::value::{
 
 impl ValueType {
 	pub fn promote(left: ValueType, right: ValueType) -> ValueType {
-		if matches!(left, Any) || matches!(right, Any) {
-			return Any;
+		if matches!(left, ValueType::Any) || matches!(right, ValueType::Any) {
+			return ValueType::Any;
 		}
 
-		if matches!(left, Option(_)) || matches!(right, Option(_)) {
+		if matches!(left, ValueType::Option(_)) || matches!(right, ValueType::Option(_)) {
 			return left;
 		}
 
-		if left == Utf8 || right == Utf8 {
-			return Utf8;
+		if left == ValueType::Utf8 || right == ValueType::Utf8 {
+			return ValueType::Utf8;
 		}
 
-		if left == Boolean || right == Boolean {
-			return Boolean;
+		if left == ValueType::Boolean || right == ValueType::Boolean {
+			return ValueType::Boolean;
 		}
 
-		if matches!(left, Decimal { .. }) || matches!(right, Decimal { .. }) {
+		if matches!(left, ValueType::Decimal { .. }) || matches!(right, ValueType::Decimal { .. }) {
 			let scale = left.scale().max(right.scale()).unwrap_or(Scale::MIN);
 			return ValueType::decimal(Precision::MAX, scale);
 		}
 
-		if left == Float8 || right == Float8 {
-			return Float8;
+		if left == ValueType::Float8 || right == ValueType::Float8 {
+			return ValueType::Float8;
 		}
 
-		if left == Float4 || right == Float4 {
-			return Float8;
+		if left == ValueType::Float4 || right == ValueType::Float4 {
+			return ValueType::Float8;
 		}
 
-		let signed_order = [Int1, Int2, Int4, Int8, Int16];
-		let unsigned_order = [Uint1, Uint2, Uint4, Uint8, Uint16];
+		let signed_order =
+			[ValueType::Int1, ValueType::Int2, ValueType::Int4, ValueType::Int8, ValueType::Int16];
+		let unsigned_order =
+			[ValueType::Uint1, ValueType::Uint2, ValueType::Uint4, ValueType::Uint8, ValueType::Uint16];
 
 		let is_signed = |k: &ValueType| signed_order.contains(k);
 		let is_unsigned = |k: &ValueType| unsigned_order.contains(k);
 
 		let rank = |k: &ValueType| match k {
-			Int1 | Uint1 => 0,
-			Int2 | Uint2 => 1,
-			Int4 | Uint4 => 2,
-			Int8 | Uint8 => 3,
-			Int16 | Uint16 => 4,
+			ValueType::Int1 | ValueType::Uint1 => 0,
+			ValueType::Int2 | ValueType::Uint2 => 1,
+			ValueType::Int4 | ValueType::Uint4 => 2,
+			ValueType::Int8 | ValueType::Uint8 => 3,
+			ValueType::Int16 | ValueType::Uint16 => 4,
 			_ => usize::MAX,
 		};
 
@@ -66,12 +66,12 @@ impl ValueType {
 
 		if (is_signed(&left) && is_unsigned(&right)) || (is_unsigned(&left) && is_signed(&right)) {
 			return match rank(&left).max(rank(&right)) + 1 {
-				0 => Int1,
-				1 => Int2,
-				2 => Int4,
-				3 => Int8,
-				4 => Int16,
-				_ => Int16,
+				0 => ValueType::Int1,
+				1 => ValueType::Int2,
+				2 => ValueType::Int4,
+				3 => ValueType::Int8,
+				4 => ValueType::Int16,
+				_ => ValueType::Int16,
 			};
 		}
 

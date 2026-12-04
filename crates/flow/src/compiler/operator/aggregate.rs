@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	expression::Expression, flow::operator::OperatorDef::Aggregate, interface::catalog::flow::OperatorId,
+	expression::Expression, flow::operator::OperatorDef, interface::catalog::flow::OperatorId,
 	operator_with::AggregateWith,
 };
 use reifydb_rql::{nodes::AggregateNode, query::QueryPlan};
@@ -40,7 +40,7 @@ impl CompileOperator for AggregateCompiler {
 
 		let node_id = compiler.add_node(
 			txn,
-			Aggregate {
+			OperatorDef::Aggregate {
 				by: self.by,
 				map: self.map,
 				with: self.with,

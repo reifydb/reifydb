@@ -8,11 +8,7 @@ use reifydb_core::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalRowSettingsChanges,
-	},
+	change::{Change, OperationType, TransactionalRowSettingsChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -21,7 +17,7 @@ impl CatalogTrackRowSettingsChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some((storage, settings)),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_row_settings_change(change);
 		Ok(())
@@ -36,7 +32,7 @@ impl TransactionalRowSettingsChanges for AdminTransaction {
 					return Some(settings);
 				}
 			} else if let Some((s, _)) = &change.pre
-				&& *s == storage && change.op == Delete
+				&& *s == storage && change.op == OperationType::Delete
 			{
 				return None;
 			}

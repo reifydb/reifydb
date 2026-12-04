@@ -6,7 +6,7 @@ use std::{
 	hint::black_box,
 	sync::{
 		Arc,
-		atomic::{AtomicU64, Ordering::Relaxed},
+		atomic::{AtomicU64, Ordering},
 	},
 };
 
@@ -50,8 +50,8 @@ static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
 static ALLOCATED_BYTES: AtomicU64 = AtomicU64::new(0);
 
 fn count(size: usize) {
-	ALLOCATIONS.fetch_add(1, Relaxed);
-	ALLOCATED_BYTES.fetch_add(size as u64, Relaxed);
+	ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+	ALLOCATED_BYTES.fetch_add(size as u64, Ordering::Relaxed);
 }
 
 // SAFETY: every method forwards its arguments unchanged to jemalloc, which upholds the GlobalAlloc contract.
@@ -93,15 +93,15 @@ fn measure<S, T>(repeats: usize, mut setup: impl FnMut() -> S, mut run: impl FnM
 	let mut samples: Vec<Sample> = (0..repeats)
 		.map(|_| {
 			let input = setup();
-			let allocations = ALLOCATIONS.load(Relaxed);
-			let bytes = ALLOCATED_BYTES.load(Relaxed);
+			let allocations = ALLOCATIONS.load(Ordering::Relaxed);
+			let bytes = ALLOCATED_BYTES.load(Ordering::Relaxed);
 			let started = Clock::Real.instant();
 			let output = run(input);
 			let elapsed = started.elapsed().into();
 			let sample = Sample {
 				elapsed,
-				allocations: ALLOCATIONS.load(Relaxed) - allocations,
-				bytes: ALLOCATED_BYTES.load(Relaxed) - bytes,
+				allocations: ALLOCATIONS.load(Ordering::Relaxed) - allocations,
+				bytes: ALLOCATED_BYTES.load(Ordering::Relaxed) - bytes,
 			};
 			drop(black_box(output));
 			sample

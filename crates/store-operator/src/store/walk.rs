@@ -229,13 +229,13 @@ impl StandardOperatorStore {
 impl OperatorStore {
 	pub fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Walk {
 		match self {
-			Self::Standard(store) => store.walk(range, step),
+			OperatorStore::Standard(store) => store.walk(range, step),
 		}
 	}
 
 	pub fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError> {
 		match self {
-			Self::Standard(store) => store.pages(range, rows),
+			OperatorStore::Standard(store) => store.pages(range, rows),
 		}
 	}
 }

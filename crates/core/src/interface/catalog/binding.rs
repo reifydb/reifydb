@@ -17,21 +17,21 @@ pub enum HttpMethod {
 impl HttpMethod {
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::Get => "GET",
-			Self::Post => "POST",
-			Self::Put => "PUT",
-			Self::Patch => "PATCH",
-			Self::Delete => "DELETE",
+			HttpMethod::Get => "GET",
+			HttpMethod::Post => "POST",
+			HttpMethod::Put => "PUT",
+			HttpMethod::Patch => "PATCH",
+			HttpMethod::Delete => "DELETE",
 		}
 	}
 
 	pub fn parse(s: &str) -> Option<Self> {
 		match s {
-			"GET" => Some(Self::Get),
-			"POST" => Some(Self::Post),
-			"PUT" => Some(Self::Put),
-			"PATCH" => Some(Self::Patch),
-			"DELETE" => Some(Self::Delete),
+			"GET" => Some(HttpMethod::Get),
+			"POST" => Some(HttpMethod::Post),
+			"PUT" => Some(HttpMethod::Put),
+			"PATCH" => Some(HttpMethod::Patch),
+			"DELETE" => Some(HttpMethod::Delete),
 			_ => None,
 		}
 	}
@@ -47,17 +47,17 @@ pub enum BindingFormat {
 impl BindingFormat {
 	pub fn as_str(&self) -> &'static str {
 		match self {
-			Self::Json => "json",
-			Self::Frames => "frames",
-			Self::Rbcf => "rbcf",
+			BindingFormat::Json => "json",
+			BindingFormat::Frames => "frames",
+			BindingFormat::Rbcf => "rbcf",
 		}
 	}
 
 	pub fn parse(s: &str) -> Option<Self> {
 		match s {
-			"json" => Some(Self::Json),
-			"frames" => Some(Self::Frames),
-			"rbcf" => Some(Self::Rbcf),
+			"json" => Some(BindingFormat::Json),
+			"frames" => Some(BindingFormat::Frames),
+			"rbcf" => Some(BindingFormat::Rbcf),
 			_ => None,
 		}
 	}
@@ -80,13 +80,13 @@ pub enum BindingProtocol {
 impl BindingProtocol {
 	pub fn protocol_str(&self) -> &'static str {
 		match self {
-			Self::Http {
+			BindingProtocol::Http {
 				..
 			} => "http",
-			Self::Grpc {
+			BindingProtocol::Grpc {
 				..
 			} => "grpc",
-			Self::Ws {
+			BindingProtocol::Ws {
 				..
 			} => "ws",
 		}

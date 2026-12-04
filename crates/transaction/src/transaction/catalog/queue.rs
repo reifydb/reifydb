@@ -9,11 +9,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalQueueChanges,
-	},
+	change::{Change, OperationType, TransactionalQueueChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -22,7 +18,7 @@ impl CatalogTrackQueueChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(queue),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_queue_change(change);
 		Ok(())
@@ -32,7 +28,7 @@ impl CatalogTrackQueueChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(queue),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_queue_change(change);
 		Ok(())
@@ -48,7 +44,7 @@ impl TransactionalQueueChanges for AdminTransaction {
 				return Some(queue);
 			}
 			if let Some(queue) = &change.pre
-				&& queue.id == id && change.op == Delete
+				&& queue.id == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -66,7 +62,7 @@ impl TransactionalQueueChanges for AdminTransaction {
 			}
 			if let Some(queue) = &change.pre
 				&& queue.namespace == namespace
-				&& queue.name == name && change.op == Delete
+				&& queue.name == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -75,15 +71,14 @@ impl TransactionalQueueChanges for AdminTransaction {
 	}
 
 	fn is_queue_deleted(&self, id: QueueId) -> bool {
-		self.changes
-			.queue
-			.iter()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|q| q.id == id).unwrap_or(false))
+		self.changes.queue.iter().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|q| q.id == id).unwrap_or(false)
+		})
 	}
 
 	fn is_queue_deleted_by_name(&self, namespace: NamespaceId, name: &str) -> bool {
 		self.changes.queue.iter().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

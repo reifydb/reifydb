@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	ops::Bound::{Excluded, Included},
-	slice,
-};
+use std::{ops::Bound, slice};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
@@ -53,8 +50,8 @@ fn prefix_range(prefix: &str) -> TaggedKeyBoundRange {
 	let mut end = prefix.as_bytes().to_vec();
 	*end.last_mut().unwrap() += 1;
 	TaggedKeyBoundRange {
-		start: Included(key_bound(prefix)),
-		end: Excluded(TaggedKeyBound::Key(
+		start: Bound::Included(key_bound(prefix)),
+		end: Bound::Excluded(TaggedKeyBound::Key(
 			IndexEntryKey::new(
 				ObjectId::Table(TableId(1)),
 				IndexId::primary(1u64),
@@ -352,8 +349,8 @@ fn test_range_empty() {
 	));
 
 	let range = TaggedKeyBoundRange {
-		start: Included(key_bound("a")),
-		end: Included(key_bound("z")),
+		start: Bound::Included(key_bound("a")),
+		end: Bound::Included(key_bound("z")),
 	};
 	let mut iter = txn.range(range, RangeScope::All, WalkStep::of(1024));
 	assert!(iter.next().is_none());
@@ -377,8 +374,8 @@ fn test_range_only_pending() {
 	txn.set(vec![make_key("d")], vec![make_value("4")]).unwrap();
 
 	let range = TaggedKeyBoundRange {
-		start: Included(key_bound("b")),
-		end: Excluded(key_bound("d")),
+		start: Bound::Included(key_bound("b")),
+		end: Bound::Excluded(key_bound("d")),
 	};
 	let items: Vec<_> =
 		txn.range(range, RangeScope::All, WalkStep::of(1024)).collect::<Result<Vec<_>, ValueError>>().unwrap();

@@ -3,7 +3,7 @@
 
 use std::{
 	collections::{BTreeMap, HashMap},
-	ops::Bound::{Excluded, Included, Unbounded},
+	ops::Bound,
 };
 
 use reifydb_codec::row::operator::state::decode;
@@ -468,7 +468,8 @@ fn queued_panes_are_compacted_by_their_partial_write_and_never_rewritten_on_queu
 		)
 		.unwrap();
 		let queue_line = engine.lines(ms(pane)).queue.unwrap_or(0);
-		for (key, row) in store.state_page(pane_range(group, Unbounded, Unbounded), None).unwrap() {
+		for (key, row) in store.state_page(pane_range(group, Bound::Unbounded, Bound::Unbounded), None).unwrap()
+		{
 			let stored = pane_of(&key).unwrap();
 			let row = decode::<RollingPane<CountedAccumulator<Tally>>>(&row).unwrap();
 			match &row.partial {
@@ -729,8 +730,8 @@ fn a_pane_scan_outside_the_group_row_bounds_never_reaches_the_store() {
 	let mut store = store_with_a_pane_at(group, 15);
 	let mut view: Panes<'_, Bag> = Panes::new(&mut store, group, Some((10, 20)));
 
-	assert!(view.scan(Unbounded, Included(9)).unwrap().is_empty());
-	assert!(view.scan(Excluded(20), Unbounded).unwrap().is_empty());
+	assert!(view.scan(Bound::Unbounded, Bound::Included(9)).unwrap().is_empty());
+	assert!(view.scan(Bound::Excluded(20), Bound::Unbounded).unwrap().is_empty());
 
 	assert_eq!(store.range_reads(), 0, "a scan that misses the group row bounds must never read the store");
 }
@@ -741,7 +742,7 @@ fn a_pane_scan_inside_the_group_row_bounds_reads_the_store() {
 	let mut store = store_with_a_pane_at(group, 15);
 	let mut view: Panes<'_, Bag> = Panes::new(&mut store, group, Some((10, 20)));
 
-	let found: Vec<u64> = view.scan(Included(10), Included(20)).unwrap().into_keys().collect();
+	let found: Vec<u64> = view.scan(Bound::Included(10), Bound::Included(20)).unwrap().into_keys().collect();
 
 	assert_eq!(found, vec![15], "a scan inside the group row bounds must find the stored pane");
 	assert_eq!(store.range_reads(), 1, "a scan inside the group row bounds must read the store exactly once");
@@ -753,7 +754,7 @@ fn a_pane_scan_of_a_group_with_no_group_row_still_reads_the_store() {
 	let mut store = store_with_a_pane_at(group, 15);
 	let mut view: Panes<'_, Bag> = Panes::new(&mut store, group, None);
 
-	let found: Vec<u64> = view.scan(Unbounded, Unbounded).unwrap().into_keys().collect();
+	let found: Vec<u64> = view.scan(Bound::Unbounded, Bound::Unbounded).unwrap().into_keys().collect();
 
 	assert_eq!(found, vec![15], "a group with no group row must still find its stored pane");
 }

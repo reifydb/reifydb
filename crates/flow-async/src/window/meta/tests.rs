@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Bound::{Excluded, Included, Unbounded};
+use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKeyRange;
 use reifydb_core::key::operator::state::{
@@ -17,14 +17,14 @@ fn group_id() -> GroupId {
 
 fn contains(range: &EncodedKeyRange, key: &[u8]) -> bool {
 	let above = match &range.start {
-		Included(bound) => key >= bound.as_slice(),
-		Excluded(bound) => key > bound.as_slice(),
-		Unbounded => true,
+		Bound::Included(bound) => key >= bound.as_slice(),
+		Bound::Excluded(bound) => key > bound.as_slice(),
+		Bound::Unbounded => true,
 	};
 	let below = match &range.end {
-		Included(bound) => key <= bound.as_slice(),
-		Excluded(bound) => key < bound.as_slice(),
-		Unbounded => true,
+		Bound::Included(bound) => key <= bound.as_slice(),
+		Bound::Excluded(bound) => key < bound.as_slice(),
+		Bound::Unbounded => true,
 	};
 	above && below
 }

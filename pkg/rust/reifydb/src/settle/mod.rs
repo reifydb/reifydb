@@ -53,8 +53,8 @@ pub enum SettleBudget {
 impl SettleBudget {
 	fn passes(self) -> u32 {
 		match self {
-			Self::Default => Passes::DEFAULT.passes(),
-			Self::Passes(n) => n,
+			SettleBudget::Default => Passes::DEFAULT.passes(),
+			SettleBudget::Passes(n) => n,
 		}
 	}
 }

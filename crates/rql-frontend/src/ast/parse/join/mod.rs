@@ -11,20 +11,16 @@ use crate::{
 	},
 	bump::{BumpBox, BumpFragment},
 	diagnostic::AstError,
-	token::{
-		keyword::Keyword::{Inner, Join, Left, Natural, Using},
-		operator::Operator::{And, As, CloseParen, OpenParen, Or},
-		separator::Separator::Comma,
-	},
+	token::{keyword::Keyword, operator::Operator, separator::Separator},
 };
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
 		let start = self.current()?.fragment.offset();
-		let token = self.consume_keyword(Join)?;
+		let token = self.consume_keyword(Keyword::Join)?;
 		let subquery = self.parse_sub_query()?;
 
-		self.consume_operator(As)?;
+		self.consume_operator(Operator::As)?;
 		let alias = self.consume_identifier()?.fragment;
 
 		let using_clause = self.parse_using_clause()?;
@@ -42,23 +38,23 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_natural_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
 		let start = self.current()?.fragment.offset();
-		let token = self.consume_keyword(Natural)?;
+		let token = self.consume_keyword(Keyword::Natural)?;
 
-		let join_type = if self.current()?.is_keyword(Left) {
+		let join_type = if self.current()?.is_keyword(Keyword::Left) {
 			self.advance()?;
 			Some(JoinType::Left)
-		} else if self.current()?.is_keyword(Inner) {
+		} else if self.current()?.is_keyword(Keyword::Inner) {
 			self.advance()?;
 			Some(JoinType::Inner)
 		} else {
 			None
 		};
 
-		self.consume_keyword(Join)?;
+		self.consume_keyword(Keyword::Join)?;
 
 		let subquery = self.parse_sub_query()?;
 
-		self.consume_operator(As)?;
+		self.consume_operator(Operator::As)?;
 		let alias = self.consume_identifier()?.fragment;
 		let with = self.parse_operator_with()?;
 
@@ -74,12 +70,12 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_inner_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
 		let start = self.current()?.fragment.offset();
-		let token = self.consume_keyword(Inner)?;
-		self.consume_keyword(Join)?;
+		let token = self.consume_keyword(Keyword::Inner)?;
+		self.consume_keyword(Keyword::Join)?;
 
 		let subquery = self.parse_sub_query()?;
 
-		self.consume_operator(As)?;
+		self.consume_operator(Operator::As)?;
 		let alias = self.consume_identifier()?.fragment;
 
 		let using_clause = self.parse_using_clause()?;
@@ -97,12 +93,12 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_left_join(&mut self) -> Result<AstJoin<'bump>, ValueError> {
 		let start = self.current()?.fragment.offset();
-		let token = self.consume_keyword(Left)?;
-		self.consume_keyword(Join)?;
+		let token = self.consume_keyword(Keyword::Left)?;
+		self.consume_keyword(Keyword::Join)?;
 
 		let subquery = self.parse_sub_query()?;
 
-		self.consume_operator(As)?;
+		self.consume_operator(Operator::As)?;
 		let alias = self.consume_identifier()?.fragment;
 
 		let using_clause = self.parse_using_clause()?;
@@ -119,14 +115,14 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn parse_using_clause(&mut self) -> Result<AstUsingClause<'bump>, ValueError> {
-		let using_token = self.consume_keyword(Using)?;
+		let using_token = self.consume_keyword(Keyword::Using)?;
 		let mut pairs = Vec::new();
 
 		loop {
-			let open = self.consume_operator(OpenParen)?;
+			let open = self.consume_operator(Operator::OpenParen)?;
 			let first = self.parse_node(Precedence::None)?;
 
-			if !self.current()?.is_separator(Comma) {
+			if !self.current()?.is_separator(Separator::Comma) {
 				return Err(AstError::TokenizeError {
 					message: "expected ','".to_string(),
 				}
@@ -134,7 +130,7 @@ impl<'bump> Parser<'bump> {
 			}
 			self.advance()?;
 			let second = self.parse_node(Precedence::None)?;
-			let close = self.consume_operator(CloseParen)?;
+			let close = self.consume_operator(Operator::CloseParen)?;
 			let start = open.fragment.offset();
 			let end = close.fragment.source_end();
 			let fragment = BumpFragment::Statement {
@@ -146,10 +142,10 @@ impl<'bump> Parser<'bump> {
 			};
 
 			let connector = if !self.is_eof() {
-				if self.current()?.is_operator(And) {
+				if self.current()?.is_operator(Operator::And) {
 					self.advance()?;
 					Some(JoinConnector::And)
-				} else if self.current()?.is_operator(Or) {
+				} else if self.current()?.is_operator(Operator::Or) {
 					self.advance()?;
 					Some(JoinConnector::Or)
 				} else {

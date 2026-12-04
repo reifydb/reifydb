@@ -20,8 +20,8 @@ use crate::{
 	bump::BumpBox,
 	token::{
 		keyword::Keyword,
-		operator::{Operator, Operator::Colon},
-		separator::{Separator, Separator::Comma},
+		operator::Operator,
+		separator::Separator,
 		token::{Token, TokenKind},
 	},
 };
@@ -156,7 +156,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 
@@ -206,7 +206,7 @@ impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_type_parameters(&mut self) -> Result<Vec<AstTypeParameter<'bump>>, ValueError> {
 		self.consume_operator(Operator::OpenParen)?;
 		let mut params = vec![self.parse_type_parameter()?];
-		while self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+		while self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 			params.push(self.parse_type_parameter()?);
 		}
 		self.consume_operator(Operator::CloseParen)?;
@@ -238,7 +238,7 @@ impl<'bump> Parser<'bump> {
 				break;
 			}
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 				break;
 			};
 		}
@@ -248,7 +248,7 @@ impl<'bump> Parser<'bump> {
 
 	pub(crate) fn parse_column(&mut self) -> Result<AstColumnToCreate<'bump>, ValueError> {
 		let name_identifier = self.parse_identifier_with_hyphens()?;
-		self.consume_operator(Colon)?;
+		self.consume_operator(Operator::Colon)?;
 		let ty_token = self.consume_identifier()?;
 
 		let name = name_identifier.into_fragment();
@@ -330,7 +330,7 @@ impl<'bump> Parser<'bump> {
 			let property = match key {
 				"auto_increment" => AstColumnProperty::AutoIncrement,
 				"dictionary" => {
-					self.consume_operator(Colon)?;
+					self.consume_operator(Operator::Colon)?;
 					let mut segments = self.parse_double_colon_separated_identifiers()?;
 					let name = segments.pop().unwrap().into_fragment();
 					let namespace: Vec<_> =
@@ -343,12 +343,12 @@ impl<'bump> Parser<'bump> {
 					AstColumnProperty::Dictionary(dict_ident)
 				}
 				"saturation" => {
-					self.consume_operator(Colon)?;
+					self.consume_operator(Operator::Colon)?;
 					let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
 					AstColumnProperty::Saturation(value)
 				}
 				"default" => {
-					self.consume_operator(Colon)?;
+					self.consume_operator(Operator::Colon)?;
 					let value = BumpBox::new_in(self.parse_node(Precedence::None)?, self.bump());
 					AstColumnProperty::Default(value)
 				}
@@ -366,7 +366,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 

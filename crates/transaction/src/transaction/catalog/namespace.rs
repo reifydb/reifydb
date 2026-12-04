@@ -7,11 +7,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::error::ValueError;
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalNamespaceChanges,
-	},
+	change::{Change, OperationType, TransactionalNamespaceChanges},
 	transaction::admin::AdminTransaction,
 };
 
@@ -20,7 +16,7 @@ impl CatalogTrackNamespaceChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(namespace),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_namespace_change(change);
 		Ok(())
@@ -30,7 +26,7 @@ impl CatalogTrackNamespaceChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(namespace),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_namespace_change(change);
 		Ok(())
@@ -45,7 +41,7 @@ impl TransactionalNamespaceChanges for AdminTransaction {
 					return Some(namespace);
 				}
 			} else if let Some(namespace) = &change.pre
-				&& namespace.id() == id && change.op == Delete
+				&& namespace.id() == id && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -60,7 +56,7 @@ impl TransactionalNamespaceChanges for AdminTransaction {
 					return Some(namespace);
 				}
 			} else if let Some(namespace) = &change.pre
-				&& namespace.name() == name && change.op == Delete
+				&& namespace.name() == name && change.op == OperationType::Delete
 			{
 				return None;
 			}
@@ -69,18 +65,14 @@ impl TransactionalNamespaceChanges for AdminTransaction {
 	}
 
 	fn is_namespace_deleted(&self, id: NamespaceId) -> bool {
-		self.changes
-			.namespace
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|s| s.id()) == Some(id))
+		self.changes.namespace.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.id()) == Some(id)
+		})
 	}
 
 	fn is_namespace_deleted_by_name(&self, name: &str) -> bool {
-		self.changes
-			.namespace
-			.iter()
-			.rev()
-			.any(|change| change.op == Delete && change.pre.as_ref().map(|s| s.name()) == Some(name))
+		self.changes.namespace.iter().rev().any(|change| {
+			change.op == OperationType::Delete && change.pre.as_ref().map(|s| s.name()) == Some(name)
+		})
 	}
 }

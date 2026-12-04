@@ -9,8 +9,8 @@ use crate::{
 		parse::{Parser, Precedence},
 	},
 	token::{
-		operator::{Operator, Operator::CloseParen},
-		separator::Separator::Comma,
+		operator::Operator,
+		separator::Separator,
 		token::{Token, TokenKind},
 	},
 };
@@ -26,16 +26,16 @@ impl<'bump> Parser<'bump> {
 		loop {
 			self.skip_new_line()?;
 
-			if self.current()?.is_operator(CloseParen) {
+			if self.current()?.is_operator(Operator::CloseParen) {
 				break;
 			}
 			nodes.push(self.parse_node(Precedence::None)?);
-			if self.consume_if(TokenKind::Separator(Comma))?.is_none() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_none() {
 				break;
 			};
 		}
 
-		self.consume_operator(CloseParen)?;
+		self.consume_operator(Operator::CloseParen)?;
 		Ok(AstTuple {
 			token: operator,
 			nodes,

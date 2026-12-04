@@ -48,7 +48,7 @@ pub enum Diff {
 
 impl Diff {
 	pub fn insert(post: RecordBatch) -> Self {
-		Self::Insert {
+		Diff::Insert {
 			post,
 			origin: None,
 		}
@@ -65,7 +65,7 @@ impl Diff {
 			pre.num_rows(),
 			post.num_rows()
 		);
-		Self::Update {
+		Diff::Update {
 			pre,
 			post,
 			origin,
@@ -73,7 +73,7 @@ impl Diff {
 	}
 
 	pub fn remove(pre: RecordBatch) -> Self {
-		Self::Remove {
+		Diff::Remove {
 			pre,
 			origin: None,
 		}

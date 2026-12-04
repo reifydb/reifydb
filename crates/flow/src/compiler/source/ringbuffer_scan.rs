@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{flow::operator::OperatorDef::SourceRingBuffer, interface::catalog::flow::OperatorId};
+use reifydb_core::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
 use reifydb_rql::nodes::RingBufferScanNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -27,7 +27,7 @@ impl CompileOperator for RingBufferScanCompiler {
 		let ringbuffer_id = ringbuffer.id;
 		compiler.add_node(
 			txn,
-			SourceRingBuffer {
+			OperatorDef::SourceRingBuffer {
 				ringbuffer: ringbuffer_id,
 				time_domain,
 			},

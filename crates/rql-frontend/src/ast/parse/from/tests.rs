@@ -7,7 +7,7 @@ use crate::{
 	ast::{
 		ast::{
 			Ast,
-			expression::{InfixOperator, InfixOperator::As},
+			expression::InfixOperator,
 			query::{AstFrom, AstLiteral},
 		},
 		parse::Parser,
@@ -389,7 +389,7 @@ fn test_from_generator_simple() {
 			let Ast::Infix(first_param) = &generator.nodes[0] else {
 				panic!("not infix")
 			};
-			assert!(matches!(first_param.operator, As(_)));
+			assert!(matches!(first_param.operator, InfixOperator::As(_)));
 			let Ast::Literal(AstLiteral::Number(left_number)) = &*first_param.left else {
 				panic!("not number")
 			};
@@ -399,7 +399,7 @@ fn test_from_generator_simple() {
 			let Ast::Infix(second_param) = &generator.nodes[1] else {
 				panic!("not infix")
 			};
-			assert!(matches!(second_param.operator, As(_)));
+			assert!(matches!(second_param.operator, InfixOperator::As(_)));
 			let Ast::Literal(AstLiteral::Number(left_number)) = &*second_param.left else {
 				panic!("not number")
 			};

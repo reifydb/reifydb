@@ -8,11 +8,7 @@ use reifydb_core::interface::catalog::{
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
-	change::{
-		Change,
-		OperationType::{Create, Delete},
-		TransactionalGrantedRoleChanges,
-	},
+	change::{Change, OperationType, TransactionalGrantedRoleChanges},
 	interceptor::granted_role::{GrantedRolePostCreateContext, GrantedRolePreDeleteContext},
 	transaction::admin::AdminTransaction,
 };
@@ -23,7 +19,7 @@ impl CatalogTrackGrantedRoleChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: None,
 			post: Some(granted_role),
-			op: Create,
+			op: OperationType::Create,
 		};
 		self.changes.add_granted_role_change(change);
 		Ok(())
@@ -34,7 +30,7 @@ impl CatalogTrackGrantedRoleChangeOperations for AdminTransaction {
 		let change = Change {
 			pre: Some(granted_role),
 			post: None,
-			op: Delete,
+			op: OperationType::Delete,
 		};
 		self.changes.add_granted_role_change(change);
 		Ok(())
@@ -46,7 +42,7 @@ impl TransactionalGrantedRoleChanges for AdminTransaction {
 		let mut result = Vec::new();
 		for change in &self.changes.granted_role {
 			if let Some(ir) = &change.post
-				&& ir.identity == identity && change.op == Create
+				&& ir.identity == identity && change.op == OperationType::Create
 			{
 				result.push(ir);
 			}
@@ -56,7 +52,7 @@ impl TransactionalGrantedRoleChanges for AdminTransaction {
 
 	fn is_granted_role_deleted(&self, identity: IdentityId, role: RoleId) -> bool {
 		self.changes.granted_role.iter().rev().any(|change| {
-			change.op == Delete
+			change.op == OperationType::Delete
 				&& change
 					.pre
 					.as_ref()

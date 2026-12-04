@@ -61,11 +61,11 @@ impl RemoveAnnounce {
 
 	pub fn pre(&self) -> Option<&EncodedBytes> {
 		match self {
-			Self::Silent => None,
-			Self::Announced {
+			RemoveAnnounce::Silent => None,
+			RemoveAnnounce::Announced {
 				pre,
 			}
-			| Self::Unobserved {
+			| RemoveAnnounce::Unobserved {
 				pre,
 			} => Some(pre),
 		}
@@ -74,14 +74,14 @@ impl RemoveAnnounce {
 
 impl Delta {
 	pub fn remove_silent(key: TaggedKey) -> Self {
-		Self::Remove {
+		Delta::Remove {
 			key,
 			announce: RemoveAnnounce::Silent,
 		}
 	}
 
 	pub fn remove_announced(key: TaggedKey, pre: EncodedBytes) -> Self {
-		Self::Remove {
+		Delta::Remove {
 			key,
 			announce: RemoveAnnounce::Announced {
 				pre,
@@ -90,7 +90,7 @@ impl Delta {
 	}
 
 	pub fn remove_unobserved(key: TaggedKey, pre: EncodedBytes) -> Self {
-		Self::Remove {
+		Delta::Remove {
 			key,
 			announce: RemoveAnnounce::Unobserved {
 				pre,
@@ -100,11 +100,11 @@ impl Delta {
 
 	pub fn key(&self) -> &TaggedKey {
 		match self {
-			Self::Set {
+			Delta::Set {
 				key,
 				..
 			} => key,
-			Self::Remove {
+			Delta::Remove {
 				key,
 				..
 			} => key,
@@ -113,11 +113,11 @@ impl Delta {
 
 	pub fn bytes(&self) -> Option<&EncodedBytes> {
 		match self {
-			Self::Set {
+			Delta::Set {
 				bytes,
 				..
 			} => Some(bytes),
-			Self::Remove {
+			Delta::Remove {
 				..
 			} => None,
 		}
@@ -125,10 +125,10 @@ impl Delta {
 
 	pub fn announces(&self) -> bool {
 		match self {
-			Self::Set {
+			Delta::Set {
 				..
 			} => true,
-			Self::Remove {
+			Delta::Remove {
 				announce,
 				..
 			} => announce.announces(),

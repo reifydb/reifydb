@@ -13,21 +13,18 @@ use crate::{
 		parse::Parser,
 	},
 	token::{
-		keyword::{
-			Keyword,
-			Keyword::{Exists, If},
-		},
-		operator::{Operator, Operator::Not},
-		separator::Separator::Comma,
+		keyword::Keyword,
+		operator::Operator,
+		separator::Separator,
 		token::{Literal, Token, TokenKind},
 	},
 };
 
 impl<'bump> Parser<'bump> {
 	pub(crate) fn parse_namespace(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
-		let mut if_not_exists = if (self.consume_if(TokenKind::Keyword(If))?).is_some() {
-			self.consume_operator(Not)?;
-			self.consume_keyword(Exists)?;
+		let mut if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_operator(Operator::Not)?;
+			self.consume_keyword(Keyword::Exists)?;
 			true
 		} else {
 			false
@@ -35,9 +32,9 @@ impl<'bump> Parser<'bump> {
 
 		let segments = self.parse_double_colon_separated_identifiers()?;
 
-		if !if_not_exists && (self.consume_if(TokenKind::Keyword(If))?).is_some() {
-			self.consume_operator(Not)?;
-			self.consume_keyword(Exists)?;
+		if !if_not_exists && (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_operator(Operator::Not)?;
+			self.consume_keyword(Keyword::Exists)?;
 			if_not_exists = true;
 		}
 
@@ -52,9 +49,9 @@ impl<'bump> Parser<'bump> {
 	}
 
 	pub(crate) fn parse_remote_namespace(&mut self, token: Token<'bump>) -> Result<AstCreate<'bump>, ValueError> {
-		let mut if_not_exists = if (self.consume_if(TokenKind::Keyword(If))?).is_some() {
-			self.consume_operator(Not)?;
-			self.consume_keyword(Exists)?;
+		let mut if_not_exists = if (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_operator(Operator::Not)?;
+			self.consume_keyword(Keyword::Exists)?;
 			true
 		} else {
 			false
@@ -62,9 +59,9 @@ impl<'bump> Parser<'bump> {
 
 		let segments = self.parse_double_colon_separated_identifiers()?;
 
-		if !if_not_exists && (self.consume_if(TokenKind::Keyword(If))?).is_some() {
-			self.consume_operator(Not)?;
-			self.consume_keyword(Exists)?;
+		if !if_not_exists && (self.consume_if(TokenKind::Keyword(Keyword::If))?).is_some() {
+			self.consume_operator(Operator::Not)?;
+			self.consume_keyword(Keyword::Exists)?;
 			if_not_exists = true;
 		}
 
@@ -115,7 +112,7 @@ impl<'bump> Parser<'bump> {
 
 			self.skip_new_line()?;
 
-			if self.consume_if(TokenKind::Separator(Comma))?.is_some() {
+			if self.consume_if(TokenKind::Separator(Separator::Comma))?.is_some() {
 				continue;
 			}
 
