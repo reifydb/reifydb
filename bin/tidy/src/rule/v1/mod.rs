@@ -2,7 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	ImplItemConst, ItemConst, ItemStatic, Lit, LitFloat, LitInt, TraitItemConst, Variant,
+	ImplItemConst, ItemConst, ItemStatic, Lit,
+	Lit::{Float, Int},
+	LitFloat, LitInt, TraitItemConst, Variant,
 	visit::{self, Visit},
 };
 
@@ -50,8 +52,8 @@ impl BareNumber for LitFloat {
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_lit(&mut self, literal: &'ast Lit) {
 		let bare = match literal {
-			Lit::Int(number) => number.is_bare(),
-			Lit::Float(number) => number.is_bare(),
+			Int(number) => number.is_bare(),
+			Float(number) => number.is_bare(),
 			_ => true,
 		};
 		let is_magic = !bare && !self.named;

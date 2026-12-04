@@ -4,8 +4,12 @@
 use std::collections::HashSet;
 
 use syn::{
-	Block, Expr, ExprCall, ExprIf, ExprMethodCall, ImplItemFn, Item, ItemEnum, ItemFn, ItemStruct, Local,
-	Signature, Stmt, TraitItemFn,
+	Block, Expr,
+	Expr::{
+		Assign, Await, Call, ForLoop, If, Let, Loop, Match, MethodCall, Path, Return, Struct, Try, Tuple, While,
+	},
+	ExprCall, ExprIf, ExprMethodCall, ImplItemFn, Item, ItemEnum, ItemFn, ItemStruct, Local, Signature, Stmt,
+	TraitItemFn,
 	spanned::Spanned,
 	visit::{self, Visit},
 };
@@ -171,9 +175,7 @@ impl Body for Block {
 	fn is_return(&self) -> bool {
 		match self.stmts.as_slice() {
 			[Stmt::Macro(_)] | [Stmt::Expr(Expr::Macro(_), _)] => true,
-			[Stmt::Expr(Expr::Return(returned), _)] => {
-				returned.expr.as_deref().is_none_or(Steering::is_result)
-			}
+			[Stmt::Expr(Return(returned), _)] => returned.expr.as_deref().is_none_or(Steering::is_result),
 			_ => false,
 		}
 	}
@@ -194,14 +196,14 @@ trait Callee {
 
 impl Callee for Expr {
 	fn is_self(&self) -> bool {
-		let Expr::Path(value) = self else {
+		let Path(value) = self else {
 			return false;
 		};
 		value.path.is_ident(SELF_VALUE)
 	}
 
 	fn is_helper(&self, helpers: &Helpers) -> bool {
-		let Expr::Path(called) = self else {
+		let Path(called) = self else {
 			return false;
 		};
 		let segments: Vec<String> =
@@ -224,7 +226,7 @@ trait Steering {
 
 impl Steering for Expr {
 	fn is_work(&self) -> bool {
-		let Expr::Let(bound) = self else {
+		let Let(bound) = self else {
 			return false;
 		};
 		!bound.expr.is_step()
@@ -232,25 +234,25 @@ impl Steering for Expr {
 
 	fn is_value(&self) -> bool {
 		match self {
-			Expr::Tuple(tuple) => tuple.elems.iter().all(Condition::is_plain),
+			Tuple(tuple) => tuple.elems.iter().all(Condition::is_plain),
 			_ => self.is_plain(),
 		}
 	}
 
 	fn is_step(&self) -> bool {
 		match self {
-			Expr::Try(tried) => tried.expr.is_step(),
-			Expr::Await(awaited) => awaited.base.is_step(),
+			Try(tried) => tried.expr.is_step(),
+			Await(awaited) => awaited.base.is_step(),
 			Expr::Macro(_) => true,
-			Expr::Call(call) => call.func.is_plain() && call.args.iter().all(Steering::is_value),
-			Expr::MethodCall(call) => call.receiver.is_plain() && call.args.iter().all(Steering::is_value),
+			Call(call) => call.func.is_plain() && call.args.iter().all(Steering::is_value),
+			MethodCall(call) => call.receiver.is_plain() && call.args.iter().all(Steering::is_value),
 			_ => self.is_value(),
 		}
 	}
 
 	fn is_result(&self) -> bool {
 		match self {
-			Expr::Struct(built) => built.fields.iter().all(|field| field.expr.is_value()),
+			Struct(built) => built.fields.iter().all(|field| field.expr.is_value()),
 			_ => self.is_step(),
 		}
 	}
@@ -304,15 +306,13 @@ impl Part for ExprIf {
 impl Part for Expr {
 	fn is_part(&self) -> bool {
 		match self {
-			Expr::If(branch) => branch.is_part(),
-			Expr::Match(matched) => {
-				matched.expr.is_step() && matched.arms.iter().all(|arm| arm.body.is_arm())
-			}
-			Expr::ForLoop(looped) => looped.expr.is_step() && looped.body.is_one_step(),
-			Expr::While(looped) => looped.body.is_one_step(),
-			Expr::Loop(looped) => looped.body.is_one_step(),
-			Expr::Assign(assigned) => assigned.left.is_plain() && assigned.right.is_value(),
-			Expr::Return(returned) => returned.expr.as_deref().is_none_or(Steering::is_result),
+			If(branch) => branch.is_part(),
+			Match(matched) => matched.expr.is_step() && matched.arms.iter().all(|arm| arm.body.is_arm()),
+			ForLoop(looped) => looped.expr.is_step() && looped.body.is_one_step(),
+			While(looped) => looped.body.is_one_step(),
+			Loop(looped) => looped.body.is_one_step(),
+			Assign(assigned) => assigned.left.is_plain() && assigned.right.is_value(),
+			Return(returned) => returned.expr.as_deref().is_none_or(Steering::is_result),
 			_ => self.is_result(),
 		}
 	}

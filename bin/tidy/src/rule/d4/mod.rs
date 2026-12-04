@@ -3,6 +3,7 @@
 
 use syn::{
 	ExprCast, ImplItemConst, ImplItemFn, ItemConst, ItemFn, TraitItemConst, TraitItemFn, Type,
+	Type::Path,
 	visit::{self, Visit},
 };
 
@@ -31,7 +32,7 @@ trait CastTarget {
 
 impl CastTarget for Type {
 	fn is_integer(&self) -> bool {
-		let Type::Path(target) = self else {
+		let Path(target) = self else {
 			return false;
 		};
 		INTEGER_TYPES.iter().any(|name| target.path.is_ident(name))

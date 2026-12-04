@@ -3,7 +3,7 @@
 
 use crate::rule::{
 	SourceFile,
-	name::{Kind, Name},
+	name::{Kind, Kind::Module, Name},
 	position::Line,
 };
 
@@ -17,7 +17,7 @@ impl Name {
 			return false;
 		}
 		let core = match self.kind {
-			Kind::Module => self.text.as_str(),
+			Module => self.text.as_str(),
 			_ => self.text.trim_end_matches(|letter: char| letter.is_ascii_digit()),
 		};
 		core.trim_matches('_').chars().count() == 1

@@ -3,7 +3,12 @@
 
 use crate::rule::{
 	SourceFile,
-	name::{Kind, Name, Shape, Words},
+	name::{
+		Kind::{Function, Value},
+		Name,
+		Shape::{Bool, Unwritten},
+		Words,
+	},
 	position::Line,
 };
 
@@ -32,8 +37,8 @@ impl Name {
 
 	fn is_boolean(&self) -> bool {
 		match (self.kind, self.shape) {
-			(Kind::Function | Kind::Value, Shape::Bool) => true,
-			(Kind::Value, Shape::Unwritten) => true,
+			(Function | Value, Bool) => true,
+			(Value, Unwritten) => true,
 			_ => false,
 		}
 	}

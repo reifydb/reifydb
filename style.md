@@ -1377,10 +1377,13 @@ fn rotate(&mut self) {
 **Enforced by.** `scripts/check-inline-qualifications.sh` for crate paths, `tidy` for
 the rest.
 
-## I4 - enum variants are imported, not qualified, in a match
+## I4 - enum variants are imported, not qualified, in a pattern
 
-**Rule.** A module that matches on an enum imports its variants and uses the bare names
-in the arms. Everywhere else a variant carries its type: `Kind::Timer`.
+**Rule.** A module that tests an enum in a pattern (`match`, `if let`, `while let`,
+`let else`) imports its variants and writes them bare, `Self::` and other crates'
+enums included. Everywhere else a variant carries its type: `Kind::Timer`. Where a
+variant name is also another enum's variant or a type in the file, that name stays
+qualified in the whole file.
 
 **Why.** The arms then read as the cases themselves, without the type name repeated on
 every line.

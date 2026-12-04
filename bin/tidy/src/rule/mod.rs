@@ -20,6 +20,7 @@ mod f7;
 mod f9;
 mod g1;
 mod g4;
+mod i4;
 mod m1;
 mod m2;
 mod m3;
@@ -66,7 +67,7 @@ const RULES: [(&str, Rule); 7] = [
 	("F10", f10::breaches),
 ];
 
-const FILE_RULES: [(&str, FileRule); 28] = [
+const FILE_RULES: [(&str, FileRule); 29] = [
 	("M1", m1::breaches),
 	("M2", m2::breaches),
 	("M3", m3::breaches),
@@ -95,6 +96,7 @@ const FILE_RULES: [(&str, FileRule); 28] = [
 	("F9", f9::breaches),
 	("F1", f1::breaches),
 	("F11", f11::breaches),
+	("I4", i4::breaches),
 ];
 
 pub(crate) struct Function<'ast> {

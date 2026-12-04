@@ -5,9 +5,16 @@ use std::slice::Iter;
 
 use proc_macro2::{Ident, LineColumn};
 use syn::{
-	ConstParam, Expr, ExprForLoop, ExprMethodCall, Field, File, ImplItemConst, ImplItemFn, ItemConst, ItemEnum,
-	ItemFn, ItemForeignMod, ItemImpl, ItemMod, ItemStatic, ItemStruct, ItemTrait, ItemType, ItemUnion, Pat,
-	PatIdent, PatTuple, PatType, ReturnType, TraitItemConst, TraitItemFn, TraitItemType, Type, TypeParam, Variant,
+	ConstParam, Expr,
+	Expr::{Closure, MethodCall, Range},
+	ExprForLoop, ExprMethodCall, Field, File, ImplItemConst, ImplItemFn, ItemConst, ItemEnum, ItemFn,
+	ItemForeignMod, ItemImpl, ItemMod, ItemStatic, ItemStruct, ItemTrait, ItemType, ItemUnion, Pat,
+	Pat::{Reference, Tuple},
+	PatIdent, PatTuple, PatType, ReturnType,
+	ReturnType::Default,
+	TraitItemConst, TraitItemFn, TraitItemType, Type,
+	Type::Path,
+	TypeParam, Variant,
 	visit::{self, Visit},
 };
 
@@ -167,7 +174,7 @@ impl Words {
 
 impl Shape {
 	fn of(written: &Type) -> Shape {
-		let Type::Path(written) = written else {
+		let Path(written) = written else {
 			return Shape::Other;
 		};
 		let Some(last) = written.path.segments.last() else {
@@ -185,7 +192,7 @@ impl Shape {
 	fn of_return(output: &ReturnType) -> Shape {
 		match output {
 			ReturnType::Type(_, written) => Shape::of(written),
-			ReturnType::Default => Shape::Other,
+			Default => Shape::Other,
 		}
 	}
 
@@ -205,9 +212,9 @@ trait LoopSource {
 impl LoopSource for Expr {
 	fn is_range(&self) -> bool {
 		match self {
-			Expr::Range(_) => true,
+			Range(_) => true,
 			Expr::Paren(inner) => inner.expr.is_range(),
-			Expr::MethodCall(call) => {
+			MethodCall(call) => {
 				RANGE_ADAPTERS.iter().any(|name| call.method.is_named(name)) && call.receiver.is_range()
 			}
 			_ => false,
@@ -217,7 +224,7 @@ impl LoopSource for Expr {
 	fn has_enumerate(&self) -> bool {
 		match self {
 			Expr::Paren(inner) => inner.expr.has_enumerate(),
-			Expr::MethodCall(call) => call.method == ENUMERATE || call.receiver.has_enumerate(),
+			MethodCall(call) => call.method == ENUMERATE || call.receiver.has_enumerate(),
 			_ => false,
 		}
 	}
@@ -225,8 +232,8 @@ impl LoopSource for Expr {
 
 fn find_tuple(pattern: &Pat) -> Option<&PatTuple> {
 	match pattern {
-		Pat::Tuple(tuple) => Some(tuple),
-		Pat::Reference(inner) => find_tuple(&inner.pat),
+		Tuple(tuple) => Some(tuple),
+		Reference(inner) => find_tuple(&inner.pat),
 		Pat::Type(inner) => find_tuple(&inner.pat),
 		Pat::Paren(inner) => find_tuple(&inner.pat),
 		_ => None,
@@ -297,7 +304,7 @@ impl Walk {
 	}
 
 	fn mark_closure(&mut self, argument: &Expr) {
-		let Expr::Closure(closure) = argument else {
+		let Closure(closure) = argument else {
 			return;
 		};
 		for input in &closure.inputs {

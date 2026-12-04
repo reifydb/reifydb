@@ -3,7 +3,9 @@
 
 use proc_macro2::{Ident, Span};
 use syn::{
-	Expr, ExprClosure, ExprIf, ExprWhile, File, Pat, PatGuard, Stmt,
+	Expr,
+	Expr::{Block, MethodCall, Path},
+	ExprClosure, ExprIf, ExprWhile, File, Pat, PatGuard, Stmt,
 	visit::{self, Visit},
 };
 
@@ -39,10 +41,10 @@ impl Answering for ExprClosure {
 		let Some(argument) = closure_argument(self) else {
 			return false;
 		};
-		let Expr::MethodCall(call) = self.body.as_ref() else {
+		let MethodCall(call) = self.body.as_ref() else {
 			return false;
 		};
-		let Expr::Path(receiver) = call.receiver.as_ref() else {
+		let Path(receiver) = call.receiver.as_ref() else {
 			return false;
 		};
 		call.args.is_empty() && receiver.path.is_ident(argument)
@@ -58,7 +60,7 @@ fn closure_argument(closure: &ExprClosure) -> Option<&Ident> {
 }
 
 fn closure_result(closure: &ExprClosure) -> &Expr {
-	let Expr::Block(body) = closure.body.as_ref() else {
+	let Block(body) = closure.body.as_ref() else {
 		return &closure.body;
 	};
 	match body.block.stmts.last() {

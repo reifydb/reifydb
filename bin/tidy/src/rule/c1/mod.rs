@@ -2,7 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Attribute, Expr, ImplItemFn, ItemFn, ItemImpl, ItemTrait, Lit, Meta, Safety, TraitItemFn,
+	Attribute,
+	Expr::Lit,
+	ImplItemFn, ItemFn, ItemImpl, ItemTrait,
+	Lit::Str,
+	Meta::NameValue,
+	Safety, TraitItemFn,
 	token::Unsafe,
 	visit::{self, Visit},
 };
@@ -39,13 +44,13 @@ trait SafetyDoc {
 
 impl SafetyDoc for Attribute {
 	fn is_safety_heading(&self) -> bool {
-		let Meta::NameValue(pair) = &self.meta else {
+		let NameValue(pair) = &self.meta else {
 			return false;
 		};
-		let Expr::Lit(literal) = &pair.value else {
+		let Lit(literal) = &pair.value else {
 			return false;
 		};
-		let Lit::Str(text) = &literal.lit else {
+		let Str(text) = &literal.lit else {
 			return false;
 		};
 		text.value().trim() == SAFETY_HEADING

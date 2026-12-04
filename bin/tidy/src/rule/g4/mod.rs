@@ -2,7 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	PathSegment, ReturnType, TypeImplTrait, TypeParamBound, TypeTraitObject,
+	PathSegment,
+	ReturnType::Type,
+	TypeImplTrait, TypeParamBound,
+	TypeParamBound::Trait,
+	TypeTraitObject,
 	visit::{self, Visit},
 };
 
@@ -18,7 +22,7 @@ pub(crate) fn breaches(function: &Function) -> Vec<Line> {
 	if function.signature_owner.is_trait() {
 		return Vec::new();
 	}
-	let ReturnType::Type(_, returned) = &function.signature.output else {
+	let Type(_, returned) = &function.signature.output else {
 		return Vec::new();
 	};
 	let mut finder = Finder {
@@ -37,7 +41,7 @@ trait ClosureBound {
 
 impl ClosureBound for TypeParamBound {
 	fn is_closure_bound(&self) -> bool {
-		let TypeParamBound::Trait(bound) = self else {
+		let Trait(bound) = self else {
 			return false;
 		};
 		bound.path.segments.last().is_some_and(ClosureTrait::is_closure_trait)
