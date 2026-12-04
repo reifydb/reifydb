@@ -2,9 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Block, File, Item,
-	Item::{Const, ExternCrate, Mod, Use},
-	ItemMod, Stmt,
+	Block, File, Item, ItemMod, Stmt,
 	visit::{self, Visit},
 };
 
@@ -29,8 +27,8 @@ trait Preamble {
 impl Preamble for Item {
 	fn is_preamble(&self) -> bool {
 		match self {
-			Use(_) | ExternCrate(_) | Const(_) => true,
-			Mod(module) => module.content.is_none(),
+			Item::Use(_) | Item::ExternCrate(_) | Item::Const(_) => true,
+			Item::Mod(module) => module.content.is_none(),
 			_ => false,
 		}
 	}
@@ -49,7 +47,7 @@ impl Finder {
 	fn check_items(&mut self, items: &[Item]) {
 		let late = items.iter().skip_while(Preamble::is_preamble);
 		for item in late {
-			let Const(constant) = item else {
+			let Item::Const(constant) = item else {
 				continue;
 			};
 			self.lines.push(Line::from(constant.ident.span().start()));
@@ -72,7 +70,7 @@ impl<'ast> Visit<'ast> for Finder {
 
 	fn visit_block(&mut self, block: &'ast Block) {
 		for statement in &block.stmts {
-			let Stmt::Item(Const(constant)) = statement else {
+			let Stmt::Item(Item::Const(constant)) = statement else {
 				continue;
 			};
 			self.lines.push(Line::from(constant.ident.span().start()));

@@ -2,9 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Block, Expr,
-	Expr::If,
-	ExprForLoop, ExprIf, ExprLoop, ExprWhile, ImplItemFn, ItemFn, Stmt, TraitItemFn,
+	Block, Expr, ExprForLoop, ExprIf, ExprLoop, ExprWhile, ImplItemFn, ItemFn, Stmt, TraitItemFn,
 	visit::{self, Visit},
 };
 
@@ -47,7 +45,7 @@ impl Wrapper for ExprIf {
 
 impl Finder {
 	fn check_body(&mut self, body: &Block) {
-		let Some(Stmt::Expr(If(last), _)) = body.stmts.last() else {
+		let Some(Stmt::Expr(Expr::If(last), _)) = body.stmts.last() else {
 			return;
 		};
 		if last.is_exempt() {

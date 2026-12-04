@@ -3,9 +3,8 @@
 
 use proc_macro2::Ident;
 use syn::{
-	Field, FnArg,
-	FnArg::Typed,
-	ForeignItemFn, ImplItemFn, ItemFn, ItemForeignMod, ItemImpl, Pat, Signature, TraitItemFn, Type, TypePath,
+	Field, FnArg, ForeignItemFn, ImplItemFn, ItemFn, ItemForeignMod, ItemImpl, Pat, Signature, TraitItemFn, Type,
+	TypePath,
 	visit::{self, Visit},
 };
 
@@ -91,7 +90,7 @@ impl Finder {
 	}
 
 	fn check_argument(&mut self, argument: &FnArg) {
-		let Typed(typed) = argument else {
+		let FnArg::Typed(typed) = argument else {
 			return;
 		};
 		let Pat::Ident(pattern) = typed.pat.as_ref() else {

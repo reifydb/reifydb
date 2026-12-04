@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Expr::If,
-	ExprIf,
+	Expr, ExprIf,
 	visit::{self, Visit},
 };
 
@@ -24,7 +23,7 @@ pub(crate) fn breaches(file: &SourceFile) -> Vec<Line> {
 fn find_chain_line(node: &ExprIf) -> Option<Line> {
 	let (otherwise, branch) = node.else_branch.as_ref()?;
 	match branch.as_ref() {
-		If(_) => Some(Line::from(otherwise.span.start())),
+		Expr::If(_) => Some(Line::from(otherwise.span.start())),
 		_ => None,
 	}
 }

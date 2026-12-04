@@ -2,10 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use proc_macro2::{Group, Ident, LexError, LineColumn, Literal, Span, TokenStream, TokenTree};
-use syn::{
-	Lit,
-	Lit::{ByteStr, Str},
-};
+use syn::Lit;
 
 use crate::rule::position::{Line, Offset};
 
@@ -462,8 +459,8 @@ impl<'text> Leaves<'text> {
 
 	fn push_string(&mut self, literal: &Literal) {
 		let text = match Lit::new(literal.clone()) {
-			Str(string) => string.value(),
-			ByteStr(string) => String::from_utf8_lossy(&string.value()).into_owned(),
+			Lit::Str(string) => string.value(),
+			Lit::ByteStr(string) => String::from_utf8_lossy(&string.value()).into_owned(),
 			_ => return,
 		};
 		self.strings.push(Text {

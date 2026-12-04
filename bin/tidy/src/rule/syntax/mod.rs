@@ -2,14 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Abi, Attribute, BinOp,
-	BinOp::And,
-	Expr,
-	Expr::{Await, Binary, Call, Field, Index, Let, Lit, MethodCall, Paren, Reference, Try, Unary},
-	ExprBinary, ExprUnary, GenericArgument, Ident, Meta,
-	PathArguments::AngleBracketed,
-	ReturnType, Type, TypePath,
-	UnOp::{Deref, Not},
+	Abi, Attribute, BinOp, Expr, ExprBinary, ExprUnary, GenericArgument, Ident, Meta, PathArguments, ReturnType,
+	Type, TypePath, UnOp,
 };
 
 const ANSWER: &str = "bool";
@@ -77,10 +71,10 @@ pub(crate) trait Condition {
 impl Condition for Expr {
 	fn is_named(&self) -> bool {
 		match self {
-			Let(_) => true,
-			Paren(inner) => inner.expr.is_named(),
-			Binary(ExprBinary {
-				op: And(_),
+			Expr::Let(_) => true,
+			Expr::Paren(inner) => inner.expr.is_named(),
+			Expr::Binary(ExprBinary {
+				op: BinOp::And(_),
 				left,
 				right,
 				..
@@ -91,9 +85,9 @@ impl Condition for Expr {
 
 	fn has_let(&self) -> bool {
 		match self {
-			Let(_) => true,
-			Binary(ExprBinary {
-				op: And(_),
+			Expr::Let(_) => true,
+			Expr::Binary(ExprBinary {
+				op: BinOp::And(_),
 				left,
 				right,
 				..
@@ -104,38 +98,38 @@ impl Condition for Expr {
 
 	fn is_question(&self) -> bool {
 		match self {
-			Try(tried) => tried.expr.is_question(),
-			Await(awaited) => awaited.base.is_question(),
-			Call(call) => call.func.is_plain() && call.args.iter().all(Condition::is_plain),
-			MethodCall(call) => call.receiver.is_plain() && call.args.iter().all(Condition::is_plain),
+			Expr::Try(tried) => tried.expr.is_question(),
+			Expr::Await(awaited) => awaited.base.is_question(),
+			Expr::Call(call) => call.func.is_plain() && call.args.iter().all(Condition::is_plain),
+			Expr::MethodCall(call) => call.receiver.is_plain() && call.args.iter().all(Condition::is_plain),
 			_ => self.is_plain(),
 		}
 	}
 
 	fn is_plain(&self) -> bool {
 		match self {
-			Expr::Path(_) | Lit(_) => true,
-			Field(field) => field.base.is_plain(),
-			Reference(reference) => reference.expr.is_plain(),
-			Paren(inner) => inner.expr.is_plain(),
-			Unary(ExprUnary {
-				op: Deref(_),
+			Expr::Path(_) | Expr::Lit(_) => true,
+			Expr::Field(field) => field.base.is_plain(),
+			Expr::Reference(reference) => reference.expr.is_plain(),
+			Expr::Paren(inner) => inner.expr.is_plain(),
+			Expr::Unary(ExprUnary {
+				op: UnOp::Deref(_),
 				expr,
 				..
 			}) => expr.is_plain(),
-			Index(indexed) => indexed.expr.is_plain() && indexed.index.is_plain(),
+			Expr::Index(indexed) => indexed.expr.is_plain() && indexed.index.is_plain(),
 			_ => false,
 		}
 	}
 
 	fn is_raw_answer(&self) -> bool {
 		match self {
-			Paren(inner) => inner.expr.is_raw_answer(),
-			Unary(ExprUnary {
-				op: Not(_),
+			Expr::Paren(inner) => inner.expr.is_raw_answer(),
+			Expr::Unary(ExprUnary {
+				op: UnOp::Not(_),
 				..
 			}) => true,
-			Binary(binary) => binary.op.is_asking(),
+			Expr::Binary(binary) => binary.op.is_asking(),
 			_ => false,
 		}
 	}
@@ -182,7 +176,7 @@ impl Answer for Type {
 		let Some(segment) = path.path.segments.last() else {
 			return false;
 		};
-		let AngleBracketed(arguments) = &segment.arguments else {
+		let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
 			return false;
 		};
 		let Some(GenericArgument::Type(Type::Path(first))) = arguments.args.first() else {

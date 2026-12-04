@@ -2,13 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item,
-	Item::Mod,
-	ItemFn, ItemImpl, ItemMod, Meta,
-	Meta::{List, NameValue, Path},
-	Stmt,
-	Stmt::{Local, Macro},
-	Token, TraitItemFn,
+	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Meta, Stmt, Token,
+	TraitItemFn,
 	punctuated::Punctuated,
 	visit::{self, Visit},
 };
@@ -55,7 +50,7 @@ impl Misplaced for File {
 		if is_last {
 			return None;
 		}
-		let Mod(module) = &self.items[position] else {
+		let Item::Mod(module) = &self.items[position] else {
 			return None;
 		};
 		Some(Line::from(module.mod_token.span.start()))
@@ -68,7 +63,7 @@ trait TestsDeclaration {
 
 impl TestsDeclaration for Item {
 	fn is_tests_declaration(&self) -> bool {
-		let Mod(module) = self else {
+		let Item::Mod(module) = self else {
 			return false;
 		};
 		module.is_tests_declaration()
@@ -113,13 +108,13 @@ trait TestCondition {
 impl TestCondition for Meta {
 	fn is_test_condition(&self) -> bool {
 		match self {
-			Path(path) => path.is_ident("test"),
-			List(list) => {
+			Meta::Path(path) => path.is_ident("test"),
+			Meta::List(list) => {
 				list.path.is_ident("all")
 					&& list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
 						.is_ok_and(|items| items.iter().any(Meta::is_test_condition))
 			}
-			NameValue(_) => false,
+			Meta::NameValue(_) => false,
 		}
 	}
 }
@@ -195,7 +190,7 @@ impl<'ast> Visit<'ast> for Finder {
 		self.hook = match stmt {
 			Stmt::Item(_) => None,
 			Stmt::Expr(..) => Some(self.depth + 1),
-			Local(_) | Macro(_) => Some(self.depth),
+			Stmt::Local(_) | Stmt::Macro(_) => Some(self.depth),
 		};
 		visit::visit_stmt(self, stmt);
 		self.hook = outer;

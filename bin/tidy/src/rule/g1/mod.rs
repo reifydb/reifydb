@@ -2,9 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	FnArg::Typed,
-	GenericParam::Type,
-	Generics, ImplItemFn, ItemFn, ItemImpl, Signature, TraitItemFn, TypeImplTrait, TypeParam,
+	FnArg, GenericParam, Generics, ImplItemFn, ItemFn, ItemImpl, Signature, TraitItemFn, TypeImplTrait, TypeParam,
 	visit::{self, Visit},
 };
 
@@ -41,7 +39,7 @@ impl Bounded for TypeParam {
 impl Finder {
 	fn check_arguments(&mut self, signature: &Signature) {
 		for argument in &signature.inputs {
-			let Typed(typed) = argument else {
+			let FnArg::Typed(typed) = argument else {
 				continue;
 			};
 			let mut finder = ImplTraitFinder {
@@ -56,7 +54,7 @@ impl Finder {
 impl<'ast> Visit<'ast> for Finder {
 	fn visit_generics(&mut self, generics: &'ast Generics) {
 		for parameter in &generics.params {
-			let Type(parameter) = parameter else {
+			let GenericParam::Type(parameter) = parameter else {
 				continue;
 			};
 			if parameter.is_bounded() {

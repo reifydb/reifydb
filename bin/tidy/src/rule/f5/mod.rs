@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use syn::{
-	FnArg::{self, Typed},
-	Type::Path,
-};
+use syn::{FnArg, Type};
 
 use crate::rule::{Function, position::Line};
 
@@ -25,10 +22,10 @@ trait Flag {
 
 impl Flag for FnArg {
 	fn is_bool(&self) -> bool {
-		let Typed(typed) = self else {
+		let FnArg::Typed(typed) = self else {
 			return false;
 		};
-		let Path(path) = typed.ty.as_ref() else {
+		let Type::Path(path) = typed.ty.as_ref() else {
 			return false;
 		};
 		path.qself.is_none() && path.path.is_ident("bool")

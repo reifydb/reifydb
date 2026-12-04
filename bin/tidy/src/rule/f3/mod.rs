@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use syn::{
-	Expr::{self, Block, If},
-	ExprClosure, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprWhile, Item,
-	visit::Visit,
-};
+use syn::{Expr, ExprClosure, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprWhile, Item, visit::Visit};
 
 use crate::rule::{Function, position::Line};
 
@@ -33,7 +29,7 @@ trait ClosureBody {
 
 impl ClosureBody for ExprClosure {
 	fn is_expression_closure(&self) -> bool {
-		!matches!(self.body.as_ref(), Block(_))
+		!matches!(self.body.as_ref(), Expr::Block(_))
 	}
 }
 
@@ -54,7 +50,7 @@ impl<'ast> Visit<'ast> for Depth {
 			return;
 		};
 		match otherwise.as_ref() {
-			If(chained) => self.visit_expr_if(chained),
+			Expr::If(chained) => self.visit_expr_if(chained),
 			other => self.visit_nested(other),
 		}
 	}

@@ -992,11 +992,9 @@ fn read_row(&self, key: &Key) -> Option<Row> {
 
 **Good.**
 ```rust
-use crate::error::StoreError::NotFound;
-
 fn read_row(&self, key: &Key) -> Result<Option<Row>, StoreError> {
 	match self.store.read(key) {
-		Err(NotFound) => Ok(None),
+		Err(StoreError::NotFound) => Ok(None),
 		other => other.map(Some),
 	}
 }
@@ -1377,35 +1375,56 @@ fn rotate(&mut self) {
 **Enforced by.** `scripts/check-inline-qualifications.sh` for crate paths, `tidy` for
 the rest.
 
-## I4 - enum variants are imported, not qualified, in a pattern
+## I4 - an enum variant is always written with its type
 
-**Rule.** A module that tests an enum in a pattern (`match`, `if let`, `while let`,
-`let else`) imports its variants and writes them bare, `Self::` and other crates'
-enums included. Everywhere else a variant carries its type: `Kind::Timer`. Where a
-variant name is also another enum's variant or a type in the file, that name stays
-qualified in the whole file.
+**Rule.** A variant is written with its enum's name, in a pattern and as a value:
+`Kind::Timer`. Variants are never imported, and `Self::Timer` is written `Kind::Timer`.
+Only the prelude's `Some`, `None`, `Ok` and `Err` are bare.
 
-**Why.** The arms then read as the cases themselves, without the type name repeated on
-every line.
+**Why.** One spelling everywhere. A bare name can clash with another enum's variant or
+a type and then must be written typed anyway; the type name never clashes. A reader
+sees which enum a case belongs to without looking at the imports.
 
 **Bad.**
 ```rust
-fn expire_row(&mut self, row: &Row) {
-	match row.kind {
-		Kind::Timer => self.index.remove(&row.key),
-		Kind::Plain => {}
+use crate::row::Kind::{Plain, Timer};
+
+impl Row {
+	fn expire(&mut self) {
+		match self.kind {
+			Timer => self.index.remove(&self.key),
+			Plain => {}
+		}
+	}
+}
+
+impl Kind {
+	fn is_timer(self) -> bool {
+		match self {
+			Self::Timer => true,
+			Self::Plain => false,
+		}
 	}
 }
 ```
 
 **Good.**
 ```rust
-use crate::row::Kind::{Plain, Timer};
+impl Row {
+	fn expire(&mut self) {
+		match self.kind {
+			Kind::Timer => self.index.remove(&self.key),
+			Kind::Plain => {}
+		}
+	}
+}
 
-fn expire_row(&mut self, row: &Row) {
-	match row.kind {
-		Timer => self.index.remove(&row.key),
-		Plain => {}
+impl Kind {
+	fn is_timer(self) -> bool {
+		match self {
+			Kind::Timer => true,
+			Kind::Plain => false,
+		}
 	}
 }
 ```
