@@ -11,7 +11,7 @@ use crate::{
 		timers::dst::fire_due_timers,
 		traits::Directive,
 	},
-	context::rng::Rng,
+	context::rng::{Rng, rng_bound::RngBound},
 };
 
 impl ActorSystem {
@@ -156,7 +156,8 @@ impl ActorSystem {
 	}
 
 	fn pick(rng: &Rng, len: usize) -> usize {
-		usize::try_from(rng.infra_u64_inclusive((len - 1) as u64)).expect("a pick below len fits in usize")
+		usize::try_from(rng.infra_u64_inclusive(RngBound::new((len - 1) as u64)))
+			.expect("a pick below len fits in usize")
 	}
 
 	fn step_children(&self) -> StepResult {
