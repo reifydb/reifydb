@@ -100,7 +100,7 @@ export function innerOfOption(t: OptionType): Type {
     return t.Option;
 }
 
-/** A wire cell: a JSON bool for Boolean, a plain string for every other scalar type, or a real JSON array/object for List/Record. */
+/** A wire cell: a JSON bool for Bool, a plain string for every other scalar type, or a real JSON array/object for List/Record. */
 export type WireCellValue = string | boolean | WireCellValue[] | {[key: string]: WireCellValue};
 
 export interface TypeValuePair {

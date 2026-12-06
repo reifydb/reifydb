@@ -53,7 +53,7 @@ pub fn to_text(data: &ColumnView, lazy_fragment: impl LazyFragment) -> Result<(F
 		ViewData::Duration(container) => from_temporal(durations(container), name),
 		ViewData::Uuid4(container) => from_uuid(uuid4s(container), name),
 		ViewData::Uuid7(container) => from_uuid(uuid7s(container), name),
-		ViewData::IdentityId(container) => from_identity_id(identityids(container), name),
+		ViewData::IdentityId(container) => from_identityid(identityids(container), name),
 		ViewData::Enum {
 			container,
 			..
@@ -143,7 +143,7 @@ where
 }
 
 #[inline]
-fn from_identity_id(container: &[IdentityId], name: &str) -> Result<(FieldRef, ArrayRef), ValueError> {
+fn from_identityid(container: &[IdentityId], name: &str) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let mut out = ColumnBuilder::with_capacity(ValueType::Utf8, container.len());
 	for value in container {
 		out.push::<String>(value.to_string());

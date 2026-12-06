@@ -9,10 +9,10 @@ export class BoolValue implements Value {
 
     constructor(value: boolean) {
         if (value === undefined) {
-            throw new Error(`Boolean value must be defined, a none is carried by NoneValue`);
+            throw new Error(`Bool value must be defined, a none is carried by NoneValue`);
         }
         if (typeof value !== 'boolean') {
-            throw new Error(`Boolean value must be a boolean, got ${typeof value}`);
+            throw new Error(`Bool value must be a boolean, got ${typeof value}`);
         }
         this.value = value;
     }
@@ -21,7 +21,7 @@ export class BoolValue implements Value {
         const trimmed = str.trim().toLowerCase();
 
         if (trimmed === '' || trimmed === NONE_VALUE) {
-            throw new Error(`Cannot parse "${str}" as Boolean`);
+            throw new Error(`Cannot parse "${str}" as Bool`);
         }
 
         if (trimmed === 'true') {
@@ -32,7 +32,7 @@ export class BoolValue implements Value {
             return new BoolValue(false);
         }
 
-        throw new Error(`Cannot parse "${str}" as Boolean`);
+        throw new Error(`Cannot parse "${str}" as Bool`);
     }
 
     valueOf(): boolean {
@@ -51,8 +51,8 @@ export class BoolValue implements Value {
             return false;
         }
         
-        const otherBoolean = other as BoolValue;
-        return this.value === otherBoolean.value;
+        const otherBool = other as BoolValue;
+        return this.value === otherBool.value;
     }
 
     toJSON(): boolean {

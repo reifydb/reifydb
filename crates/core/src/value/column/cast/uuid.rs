@@ -37,7 +37,7 @@ pub fn to_uuid(
 		} => from_text(container, data.field.name(), target, lazy_fragment),
 		ViewData::Uuid4(container) => from_uuid4(data, container, target, lazy_fragment),
 		ViewData::Uuid7(container) => from_uuid7(data, container, target, lazy_fragment),
-		ViewData::IdentityId(container) => from_identity_id(data, container, target, lazy_fragment),
+		ViewData::IdentityId(container) => from_identityid(data, container, target, lazy_fragment),
 		_ => {
 			let object_type = data.get_type();
 			Err(TypeError::UnsupportedCast {
@@ -157,7 +157,7 @@ fn from_uuid7(
 }
 
 #[inline]
-fn from_identity_id(
+fn from_identityid(
 	data: &ColumnView,
 	container: &FixedSizeBinaryArray,
 	target: ValueType,

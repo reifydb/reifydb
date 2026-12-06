@@ -718,29 +718,29 @@ describe('Comparison', () => {
         expect(not_eq[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some('018fad5d-f37a-7c94-a716-446655440000')}, {'#rownum': 3, id: 3, v: Option.some('018fad5d-f37a-7c94-a716-446655440002')}]);
     });
 
-    it('identity_id_param', async () => {
+    it('identityid_param', async () => {
         await client.admin(
-            "DROP NAMESPACE IF EXISTS cmp_ws_identity_id CASCADE; CREATE NAMESPACE cmp_ws_identity_id; CREATE TABLE cmp_ws_identity_id::o { id: int32, v: Option(identityid) }; INSERT cmp_ws_identity_id::o [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }, { id: 2, v: '018fad5d-f37a-7c94-a716-446655440001' }, { id: 3, v: '018fad5d-f37a-7c94-a716-446655440002' }, { id: 9, v: none }]; OUTPUT FROM cmp_ws_identity_id::o SORT { id: asc }",
+            "DROP NAMESPACE IF EXISTS cmp_ws_identityid CASCADE; CREATE NAMESPACE cmp_ws_identityid; CREATE TABLE cmp_ws_identityid::o { id: int32, v: Option(identityid) }; INSERT cmp_ws_identityid::o [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }, { id: 2, v: '018fad5d-f37a-7c94-a716-446655440001' }, { id: 3, v: '018fad5d-f37a-7c94-a716-446655440002' }, { id: 9, v: none }]; OUTPUT FROM cmp_ws_identityid::o SORT { id: asc }",
             null,
             [Shape.object({id: Shape.int32(), v: Shape.option(Shape.identityid())})]
         );
         const params = {p: IdentityIdValue.parse('018fad5d-f37a-7c94-a716-446655440001')};
         const eq = await client.query(
-            "FROM cmp_ws_identity_id::o FILTER { v == $p } SORT { id: asc }",
+            "FROM cmp_ws_identityid::o FILTER { v == $p } SORT { id: asc }",
             params,
             [Shape.object({id: Shape.int32(), v: Shape.option(Shape.identityid())})]
         );
         expect(eq).toHaveLength(1);
         expect(eq[0]).toEqual([{'#rownum': 2, id: 2, v: Option.some('018fad5d-f37a-7c94-a716-446655440001')}]);
         const ne = await client.query(
-            "FROM cmp_ws_identity_id::o FILTER { v != $p } SORT { id: asc }",
+            "FROM cmp_ws_identityid::o FILTER { v != $p } SORT { id: asc }",
             params,
             [Shape.object({id: Shape.int32(), v: Shape.option(Shape.identityid())})]
         );
         expect(ne).toHaveLength(1);
         expect(ne[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some('018fad5d-f37a-7c94-a716-446655440000')}, {'#rownum': 3, id: 3, v: Option.some('018fad5d-f37a-7c94-a716-446655440002')}]);
         const not_eq = await client.query(
-            "FROM cmp_ws_identity_id::o FILTER { not (v == $p) } SORT { id: asc }",
+            "FROM cmp_ws_identityid::o FILTER { not (v == $p) } SORT { id: asc }",
             params,
             [Shape.object({id: Shape.int32(), v: Shape.option(Shape.identityid())})]
         );

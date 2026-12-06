@@ -270,10 +270,10 @@ expected:
   'not (v == $p)': [1, 3]
 ```
 
-### identity_id_param
+### identityid_param
 ```yaml
 operation: query
-setup: "DROP NAMESPACE IF EXISTS cmp_identity_id CASCADE; CREATE NAMESPACE cmp_identity_id; CREATE TABLE cmp_identity_id::o { id: int32, v: Option(identityid) }; INSERT cmp_identity_id::o [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }, { id: 2, v: '018fad5d-f37a-7c94-a716-446655440001' }, { id: 3, v: '018fad5d-f37a-7c94-a716-446655440002' }, { id: 9, v: none }]; OUTPUT FROM cmp_identity_id::o SORT { id: asc }"
+setup: "DROP NAMESPACE IF EXISTS cmp_identityid CASCADE; CREATE NAMESPACE cmp_identityid; CREATE TABLE cmp_identityid::o { id: int32, v: Option(identityid) }; INSERT cmp_identityid::o [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }, { id: 2, v: '018fad5d-f37a-7c94-a716-446655440001' }, { id: 3, v: '018fad5d-f37a-7c94-a716-446655440002' }, { id: 9, v: none }]; OUTPUT FROM cmp_identityid::o SORT { id: asc }"
 param: { p: IdentityIdValue.parse('018fad5d-f37a-7c94-a716-446655440001') }
 expected:
   'v == $p': [2]

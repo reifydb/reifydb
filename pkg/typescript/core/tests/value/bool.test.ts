@@ -28,8 +28,8 @@ describe('BoolValue', () => {
         });
 
         it('should throw error for non-boolean value', () => {
-            expect(() => new BoolValue(1 as any)).toThrow('Boolean value must be a boolean, got number');
-            expect(() => new BoolValue("true" as any)).toThrow('Boolean value must be a boolean, got string');
+            expect(() => new BoolValue(1 as any)).toThrow('Bool value must be a boolean, got number');
+            expect(() => new BoolValue("true" as any)).toThrow('Bool value must be a boolean, got string');
         });
     });
 
@@ -75,9 +75,9 @@ describe('BoolValue', () => {
         });
 
         it('should throw error for invalid string', () => {
-            expect(() => BoolValue.parse('maybe')).toThrow('Cannot parse "maybe" as Boolean');
-            expect(() => BoolValue.parse('2')).toThrow('Cannot parse "2" as Boolean');
-            expect(() => BoolValue.parse('truee')).toThrow('Cannot parse "truee" as Boolean');
+            expect(() => BoolValue.parse('maybe')).toThrow('Cannot parse "maybe" as Bool');
+            expect(() => BoolValue.parse('2')).toThrow('Cannot parse "2" as Bool');
+            expect(() => BoolValue.parse('truee')).toThrow('Cannot parse "truee" as Bool');
         });
     });
 

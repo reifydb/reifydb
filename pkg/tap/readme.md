@@ -137,7 +137,7 @@ expected:
 | duration | string | String | DURATION | Short form such as `1d2h30m` or `0s`, read and written |
 | uuid4 | string | String | UUID4 | UUID version 4 |
 | uuid7 | string | String | UUID7 | UUID version 7 |
-| identity_id | string | String | IDENTITYID | UUID7-based identity |
+| identityid | string | String | IDENTITYID | UUID7-based identity |
 | row_number | bigint | u64 | ROWNUMBER | Row identifier |
 
 ### Parameter Formats
