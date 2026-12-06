@@ -112,7 +112,7 @@ fn main() {
 		// Shows employees with 5 or fewer years experience
 	}
 
-	// Example 5: Boolean filter
+	// Example 5: Bool filter
 	info!("\nExample 5: Filter by boolean value");
 	log_query(r#"from hr::employees filter is_manager == true"#);
 	for frame in db

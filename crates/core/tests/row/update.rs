@@ -482,7 +482,7 @@ fn test_any_small_to_large_encoding() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	// Boolean = 2 bytes encoded
+	// Bool = 2 bytes encoded
 	shape.set_any(&mut row, 0, &Value::Bool(true));
 	assert_eq!(shape.get_any(&row, 0), Value::Bool(true));
 

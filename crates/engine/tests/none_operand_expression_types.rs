@@ -24,7 +24,7 @@ fn column_type(frames: &[Frame], name: &str) -> ValueType {
 }
 
 fn assert_same_type_as_populated(t: &TestEngine, populated: &str, other: &str, rows: usize) {
-	// A Boolean on both sides would pass the equality, so the populated type itself must be the real one.
+	// A Bool on both sides would pass the equality, so the populated type itself must be the real one.
 	let expected = column_type(&t.query(populated), "x");
 	assert_ne!(expected, ValueType::Option(Box::new(ValueType::Bool)), "populated query: {populated}");
 	assert_ne!(expected, ValueType::Bool, "populated query: {populated}");
@@ -36,7 +36,7 @@ fn assert_same_type_as_populated(t: &TestEngine, populated: &str, other: &str, r
 
 #[test]
 fn a_difference_over_an_empty_result_has_the_type_a_populated_result_has() {
-	// An empty batch reports every optional operand as none, which used to type the result as Boolean.
+	// An empty batch reports every optional operand as none, which used to type the result as Bool.
 	let t = engine();
 
 	assert_same_type_as_populated(
@@ -75,7 +75,7 @@ fn a_negation_whose_operand_is_none_in_every_row_has_the_type_a_populated_result
 
 #[test]
 fn a_vectorized_udf_over_an_empty_result_has_the_type_a_populated_result_has() {
-	// A UDF node that skips the empty batch leaves its result column missing, which the lookup turns into Boolean.
+	// A UDF node that skips the empty batch leaves its result column missing, which the lookup turns into Bool.
 	let t = engine();
 
 	assert_same_type_as_populated(

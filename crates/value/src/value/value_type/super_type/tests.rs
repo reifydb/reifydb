@@ -256,7 +256,7 @@ fn boolean_presence_dominates_over_numeric() {
 	];
 	for input in cases {
 		let got = ValueType::super_type_of(input.iter().cloned());
-		assert_eq!(got, ValueType::Bool, "input {:?} expected Boolean got {:?}", input, got);
+		assert_eq!(got, ValueType::Bool, "input {:?} expected Bool got {:?}", input, got);
 	}
 }
 

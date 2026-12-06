@@ -608,7 +608,7 @@ fn test_extend_value() {
 	let mut serializer = KeySerializer::new();
 	serializer.extend_value(&Value::Bool(true));
 	let result = serializer.finish();
-	assert_eq!(result[0], 0x01); // Boolean marker
+	assert_eq!(result[0], 0x01); // Bool marker
 	assert_eq!(result.len(), 2); // marker + encoded bool
 
 	let mut serializer = KeySerializer::new();

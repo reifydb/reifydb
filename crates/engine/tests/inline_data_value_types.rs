@@ -225,7 +225,7 @@ fn typed_none_only_column_keeps_its_declared_type() {
 
 #[test]
 fn untyped_none_only_column_is_the_untyped_none() {
-	// With no typed value or typed none to go on, the column must be the untyped none, never a Boolean.
+	// With no typed value or typed none to go on, the column must be the untyped none, never a Bool.
 	let frames = query("from [{ v: none }, { v: none }]", Params::None);
 
 	let (ty, values) = column(&frames, "v");

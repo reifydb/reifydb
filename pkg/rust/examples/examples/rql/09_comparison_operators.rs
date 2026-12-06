@@ -69,8 +69,8 @@ fn main() {
 		info!("{}", frame);
 	}
 
-	// Example 3: Boolean comparisons
-	info!("\nExample 3: Boolean comparisons");
+	// Example 3: Bool comparisons
+	info!("\nExample 3: Bool comparisons");
 	log_query(
 		r#"map {
   bool_equals_true: true == true,

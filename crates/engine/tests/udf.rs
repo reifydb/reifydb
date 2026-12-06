@@ -30,7 +30,7 @@ fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
 			Value::None {
 				..
 			} => None,
-			other => panic!("expected Boolean, got {:?}", other),
+			other => panic!("expected Bool, got {:?}", other),
 		})
 		.collect()
 }
