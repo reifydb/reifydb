@@ -14,3 +14,4 @@ pub mod ringbuffer;
 pub mod series;
 pub mod shape;
 pub mod table;
+pub mod view;

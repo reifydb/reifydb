@@ -13,7 +13,7 @@ use crate::value::{
 	datetime::DateTime,
 	decimal::Decimal,
 	duration::Duration,
-	identity::IdentityId,
+	identity::{IdentityId, IdentityKind},
 	ordered_f32::OrderedF32,
 	ordered_f64::OrderedF64,
 	time::Time,
@@ -371,6 +371,18 @@ impl TryFromValue for IdentityId {
 			Value::IdentityId(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
 				expected: ValueType::IdentityId,
+				found: value.get_type(),
+			}),
+		}
+	}
+}
+
+impl TryFromValue for IdentityKind {
+	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
+		match value {
+			Value::Uint8(byte) => Ok(IdentityKind::from_u8(*byte)),
+			_ => Err(FromValueError::TypeMismatch {
+				expected: ValueType::Uint8,
 				found: value.get_type(),
 			}),
 		}

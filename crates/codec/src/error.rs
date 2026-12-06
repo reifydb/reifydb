@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::value_type::ValueType;
 use thiserror::Error;
 
 #[derive(Debug, Error, PartialEq)]
@@ -65,4 +66,12 @@ pub enum DecodeError {
 
 	#[error("decompression failed: {0}")]
 	Decompression(String),
+}
+
+#[derive(Debug, Error, PartialEq)]
+#[error("field {index} is stored as {stored}, read as {expected}")]
+pub struct FieldTypeMismatch {
+	pub index: usize,
+	pub stored: ValueType,
+	pub expected: ValueType,
 }
