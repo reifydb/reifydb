@@ -443,7 +443,7 @@ fn test_create_series() {
 fn test_create_table() {
 	let bump = Bump::new();
 	let source = r#"
-        create table test::users{id: int16, name: text, is_premium: bool}
+        create table test::users{id: int16, name: utf8, is_premium: bool}
     "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);

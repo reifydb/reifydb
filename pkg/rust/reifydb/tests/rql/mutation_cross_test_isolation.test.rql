@@ -4,7 +4,7 @@
 # Cross-test mutation isolation — changed() in test B doesn't see mutations from test A
 
 CREATE NAMESPACE tcmi;
-CREATE TABLE tcmi::items { id: int32, name: text };
+CREATE TABLE tcmi::items { id: int32, name: utf8 };
 
 CREATE TEST tcmi::test_a {
     INSERT tcmi::items [{ id: 1, name: "A" }];

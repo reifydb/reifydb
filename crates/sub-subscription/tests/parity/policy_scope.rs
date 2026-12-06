@@ -29,7 +29,7 @@ fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 fn setup() -> (TestDb, IdentityId, IdentityId) {
 	let db = TestDb::memory();
 	db.admin("create namespace app");
-	db.admin("create table app::docs { owner_id: identity_id, content: utf8 }");
+	db.admin("create table app::docs { owner_id: identityid, content: utf8 }");
 	db.admin("create user alice");
 	db.admin("create user bob");
 	db.admin("create session policy allow_subscribe { subscription: { filter { true } } }");

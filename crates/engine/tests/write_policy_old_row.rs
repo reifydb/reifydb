@@ -26,18 +26,18 @@ fn owned_rows(kind: &str, create: &str) -> (TestEngine, IdentityId, IdentityId) 
 }
 
 fn owned_table() -> (TestEngine, IdentityId, IdentityId) {
-	owned_rows("TABLE", "CREATE TABLE test::t { k: int64, owner: identity_id, data: utf8 }")
+	owned_rows("TABLE", "CREATE TABLE test::t { k: int64, owner: identityid, data: utf8 }")
 }
 
 fn owned_ringbuffer() -> (TestEngine, IdentityId, IdentityId) {
 	owned_rows(
 		"RINGBUFFER",
-		"CREATE RINGBUFFER test::t { k: int64, owner: identity_id, data: utf8 } WITH { capacity: 10 }",
+		"CREATE RINGBUFFER test::t { k: int64, owner: identityid, data: utf8 } WITH { capacity: 10 }",
 	)
 }
 
 fn owned_series() -> (TestEngine, IdentityId, IdentityId) {
-	owned_rows("SERIES", "CREATE SERIES test::t { k: int64, owner: identity_id, data: utf8 } WITH { key: k }")
+	owned_rows("SERIES", "CREATE SERIES test::t { k: int64, owner: identityid, data: utf8 } WITH { key: k }")
 }
 
 fn owner_of(t: &TestEngine, k: i64) -> IdentityId {
@@ -113,7 +113,7 @@ fn a_user_cannot_take_over_another_owners_series_row() {
 fn anonymous_only_table() -> (TestEngine, IdentityId) {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { k: int64, owner: identity_id, data: utf8 }");
+	t.admin("CREATE TABLE test::t { k: int64, owner: identityid, data: utf8 }");
 	t.admin("CREATE TABLE POLICY anon ON test::t { from: { filter { true } }, \
 		 update: { filter { $identity.kind == 'anonymous' } } }");
 	let alice = user(&t, "alice");

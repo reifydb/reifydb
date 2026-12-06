@@ -1,7 +1,7 @@
 CREATE MIGRATION 'uptime_tables' {
     create table uptime::monitors {
         id: uuid7,
-        owner: identity_id,
+        owner: identityid,
         name: utf8,
         kind: utf8,
         target: utf8,
@@ -22,7 +22,7 @@ CREATE MIGRATION 'uptime_tables' {
     create table uptime::results {
         id: uuid7,
         monitor_id: uuid7,
-        owner: identity_id,
+        owner: identityid,
         region_id: uuid7,
         probe: Option(identityid),
         checked_at: datetime,
@@ -33,7 +33,7 @@ CREATE MIGRATION 'uptime_tables' {
     };
     create table uptime::monitor_regions {
         monitor_id: uuid7,
-        owner: identity_id,
+        owner: identityid,
         region_id: uuid7,
         status: utf8,
         last_checked_at: Option(datetime),
@@ -45,7 +45,7 @@ CREATE MIGRATION 'uptime_tables' {
     };
     create table uptime::status_pages {
         id: uuid7,
-        owner: identity_id,
+        owner: identityid,
         slug: utf8,
         title: utf8,
         created_at: datetime
@@ -53,12 +53,12 @@ CREATE MIGRATION 'uptime_tables' {
     create primary key on uptime::status_pages { id };
     create table uptime::status_page_monitors {
         status_page_id: uuid7,
-        owner: identity_id,
+        owner: identityid,
         monitor_id: uuid7,
         position: int16
     };
     create table uptime::probes {
-        id: identity_id,
+        id: identityid,
         name: utf8,
         last_seen: datetime
     };

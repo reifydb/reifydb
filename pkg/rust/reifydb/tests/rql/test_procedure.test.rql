@@ -5,7 +5,7 @@
 
 CREATE NAMESPACE tp;
 
-CREATE TABLE tp::users { id: int32, name: text };
+CREATE TABLE tp::users { id: int32, name: utf8 };
 
 CREATE TEST PROCEDURE tp::setup_users AS {
     INSERT tp::users [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }];

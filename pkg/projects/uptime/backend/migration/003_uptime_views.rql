@@ -1,6 +1,6 @@
 CREATE MIGRATION 'uptime_views' {
     create deferred view uptime::daily_totals {
-        owner: identity_id,
+        owner: identityid,
         monitor_id: uuid7,
         day: date,
         n: int64
@@ -10,7 +10,7 @@ CREATE MIGRATION 'uptime_views' {
         aggregate { n: math::count(day) } by { owner, monitor_id, day }
     };
     create deferred view uptime::daily_ups {
-        owner: identity_id,
+        owner: identityid,
         monitor_id: uuid7,
         day: date,
         n: int64

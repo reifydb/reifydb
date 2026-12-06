@@ -12,7 +12,7 @@ use reifydb_evaluate::lower::LoweredExpr;
 use reifydb_value::value::value_type::{ValueType, field::from_field};
 
 use crate::{
-	common::{ARITH_OPS, Env, Recorded, arith, batch, boolean, column, none, number, rows, strings, text},
+	common::{ARITH_OPS, Env, Recorded, arith, batch, bool, column, none, number, rows, strings, text},
 	compare::{nullable_column, samples},
 };
 

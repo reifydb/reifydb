@@ -1213,7 +1213,7 @@ fn owner(id: IdentityId) -> String {
 fn a_policy_scoped_subscriber_backfills_only_the_rows_the_policy_allows() {
 	// Scan nodes apply no row policy, so a backfill that skips the subscriber's policy hands alice bob's rows.
 	let db = make_db();
-	db.admin("CREATE TABLE app::docs { id: int32, owner: identity_id, body: utf8 }");
+	db.admin("CREATE TABLE app::docs { id: int32, owner: identityid, body: utf8 }");
 	db.admin("create user alice");
 	db.admin("create user bob");
 	db.admin("create session policy allow_subscribe { subscription: { filter { true } } }");

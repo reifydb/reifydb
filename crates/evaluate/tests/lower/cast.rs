@@ -16,7 +16,7 @@ use reifydb_value::value::{
 };
 
 use crate::{
-	common::{Env, Recorded, batch, boolean, cast, cast_constrained, column, none, rows, strings, text},
+	common::{Env, Recorded, batch, bool, cast, cast_constrained, column, none, rows, strings, text},
 	compare::{nullable_column, samples},
 };
 

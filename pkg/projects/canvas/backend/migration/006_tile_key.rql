@@ -6,15 +6,15 @@ CREATE MIGRATION 'canvas_tile_key' {
     create table policy canvas_tile on canvas::tile {
         from: { filter { true } }
     };
-    create table canvas::edit { owner: identity_id, name: utf8, tile: uint16, pixels: blob, painted: uint16 };
+    create table canvas::edit { owner: identityid, name: utf8, tile: uint16, pixels: blob, painted: uint16 };
     create table policy canvas_edit on canvas::edit {
         from: { filter { true } }
     };
-    create table canvas::draw { owner: identity_id, name: utf8, note: utf8, painted: uint16 };
+    create table canvas::draw { owner: identityid, name: utf8, note: utf8, painted: uint16 };
     create table policy canvas_draw on canvas::draw {
         from: { filter { true } }
     };
-    create table canvas::cooldown { owner: identity_id, last: datetime };
+    create table canvas::cooldown { owner: identityid, last: datetime };
     create table policy canvas_cooldown on canvas::cooldown {
         from: { filter { true } }
     };
@@ -77,7 +77,7 @@ CREATE MIGRATION 'canvas_tile_key' {
         }
     };
     create procedure policy canvas_call_draw_sprite on canvas::draw_sprite { call: { filter { $identity.kind == "user" } } };
-    create table canvas::painter { owner: identity_id, human: bool };
+    create table canvas::painter { owner: identityid, human: bool };
     create table policy canvas_painter on canvas::painter {
         from: { filter { true } }
     };
@@ -88,7 +88,7 @@ CREATE MIGRATION 'canvas_tile_key' {
         }
     };
     create procedure policy canvas_call_register_human on canvas::register_human { call: { filter { $identity.kind == "user" } } };
-    create table canvas::sign { owner: identity_id, name: utf8, topic: utf8, joke: utf8, x: uint16, y: uint16, w: uint16, h: uint16 };
+    create table canvas::sign { owner: identityid, name: utf8, topic: utf8, joke: utf8, x: uint16, y: uint16, w: uint16, h: uint16 };
     create table policy canvas_sign on canvas::sign {
         from: { filter { true } }
     };

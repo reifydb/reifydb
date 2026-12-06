@@ -524,7 +524,7 @@ fn hydrate_bounds_a_policy_scoped_param_filtered_take_by_its_limit() {
 	// The injected $identity.id policy filter must not lift the take's bound.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::checks { id: int32, monitor: utf8, owner: identity_id }");
+	db.admin("CREATE TABLE app::checks { id: int32, monitor: utf8, owner: identityid }");
 	db.admin("create user alice");
 	db.admin("create user bob");
 	db.admin("create session policy allow_subscribe { subscription: { filter { true } } }");
@@ -575,7 +575,7 @@ fn hydrate_refuses_an_identity_other_than_the_subscriber() {
 	// a hydrate run as another identity must be refused, never seed or return a snapshot of the subscriber's flow.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::checks { id: int32, owner: identity_id }");
+	db.admin("CREATE TABLE app::checks { id: int32, owner: identityid }");
 	db.admin("create user alice");
 	db.admin("create user bob");
 	db.admin("create session policy allow_subscribe { subscription: { filter { true } } }");

@@ -8,7 +8,7 @@ fn alice_engine() -> (TestEngine, IdentityId) {
 	// is_privileged() short-circuits policy enforcement, so only a non-privileged caller exercises this.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int32, who: identity_id, was_root: boolean, was_anon: boolean }");
+	t.admin("CREATE TABLE test::t { id: int32, who: identityid, was_root: bool, was_anon: bool }");
 	t.admin(
 		"CREATE TABLE POLICY p ON test::t { from: { filter { true } }, insert: { filter { true } }, update: { filter { true } }, delete: { filter { true } } }",
 	);

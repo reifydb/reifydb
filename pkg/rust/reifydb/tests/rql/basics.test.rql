@@ -5,7 +5,7 @@
 
 CREATE NAMESPACE test;
 
-CREATE TABLE test::users { id: int32, name: text };
+CREATE TABLE test::users { id: int32, name: utf8 };
 INSERT test::users [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }];
 
 CREATE TABLE test::items { id: int32, active: bool };
