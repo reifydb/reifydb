@@ -82,14 +82,14 @@ fn a_lowering_error_is_returned_on_every_evaluate() {
 		"OPERATOR_005 \"1andtrue\" Cannot apply AND operator to number [\"AND is a logical operator that combines boolean values\", \"To convert numbers to boolean, use comparison operators like: value != 0\", \"For bitwise operations on integers, use the bitwise AND (&) operator instead\"]",
 	]);
 	let env = Env::new();
-	let expression = LoweredExpr::new(and(number("1"), boolean("true")), "test");
+	let expression = LoweredExpr::new(and(number("1"), bool("true")), "test");
 
 	let first = expression.evaluate(&env.ctx(rows(2))).unwrap_err();
 	let second = expression.evaluate(&env.ctx(rows(2))).unwrap_err();
 
 	assert_eq!(first.code, second.code);
 	assert_eq!(first.fragment.text(), second.fragment.text());
-	assert_eq!(first.code, recorded.old(&env, &and(number("1"), boolean("true")), rows(2)).unwrap_err().code);
+	assert_eq!(first.code, recorded.old(&env, &and(number("1"), bool("true")), rows(2)).unwrap_err().code);
 }
 
 #[test]

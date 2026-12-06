@@ -422,7 +422,7 @@ impl<'a> KeyDeserializer<'a> {
 					})
 				})?))
 			}
-			ValueKind::Boolean => Ok(Value::Boolean(self.read_bool()?)),
+			ValueKind::Bool => Ok(Value::Bool(self.read_bool()?)),
 			ValueKind::Int1 => Ok(Value::Int1(self.read_i8()?)),
 			ValueKind::Int2 => Ok(Value::Int2(self.read_i16()?)),
 			ValueKind::Int4 => Ok(Value::Int4(self.read_i32()?)),

@@ -106,7 +106,7 @@ fn test_mixed_with_other_types() {
 	let (mock, clock, rng) = test_clock_and_rng();
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::IdentityId, ValueType::Boolean, ValueType::IdentityId, ValueType::Int4],
+		&[ValueType::IdentityId, ValueType::Bool, ValueType::IdentityId, ValueType::Int4],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -289,7 +289,7 @@ fn test_as_primary_key() {
 
 #[test]
 fn test_try_get_identity_id_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

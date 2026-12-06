@@ -31,7 +31,7 @@ fn scalar_targets() -> Vec<ValueType> {
 		ValueType::Int4,
 		ValueType::Float64,
 		ValueType::DECIMAL,
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Blob,
 		ValueType::Date,
 		ValueType::Duration,

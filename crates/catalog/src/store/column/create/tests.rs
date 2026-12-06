@@ -33,7 +33,7 @@ fn test_create_column() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_1".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+			constraint: TypeConstraint::unconstrained(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -63,7 +63,7 @@ fn test_create_column() {
 
 	assert_eq!(column_1.id, 16385);
 	assert_eq!(column_1.name, "col_1");
-	assert_eq!(column_1.constraint.get_type(), ValueType::Boolean);
+	assert_eq!(column_1.constraint.get_type(), ValueType::Bool);
 	assert!(!column_1.auto_increment);
 
 	let column_2 = CatalogStore::get_column(&mut Transaction::Admin(&mut txn), ColumnId(16386)).unwrap();
@@ -138,7 +138,7 @@ fn test_auto_increment_invalid_type() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "is_active".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+			constraint: TypeConstraint::unconstrained(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,
@@ -182,7 +182,7 @@ fn test_column_already_exists() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_1".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+			constraint: TypeConstraint::unconstrained(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -199,7 +199,7 @@ fn test_column_already_exists() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_1".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+			constraint: TypeConstraint::unconstrained(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(1),
 			auto_increment: false,

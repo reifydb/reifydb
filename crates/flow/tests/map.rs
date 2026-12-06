@@ -109,8 +109,8 @@ fn parent() -> SchemaRef {
 	Arc::new(Schema::new(vec![
 		to_field("a", &FieldType::from(ValueType::Utf8)),
 		to_field("b", &FieldType::from(ValueType::Utf8)),
-		to_field("flag", &FieldType::from(ValueType::Boolean)),
-		to_field("oflag", &FieldType::from(ValueType::Option(Box::new(ValueType::Boolean)))),
+		to_field("flag", &FieldType::from(ValueType::Bool)),
+		to_field("oflag", &FieldType::from(ValueType::Option(Box::new(ValueType::Bool)))),
 		to_field("n", &FieldType::from(ValueType::Int4)),
 	]))
 }
@@ -155,7 +155,7 @@ fn a_computed_column_reports_the_type_its_expression_produces() {
 		("k: cast(n, utf8)", ValueType::Utf8),
 		("k: if flag { a } else { b }", ValueType::Utf8),
 		("k: n + 1", ValueType::Int64),
-		("k: n > 1", ValueType::Boolean),
+		("k: n > 1", ValueType::Bool),
 		("k: text::lower(a)", ValueType::Utf8),
 	];
 	let mut failures = Vec::new();

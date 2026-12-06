@@ -38,7 +38,7 @@ pub(crate) fn create_authentication_method(
 		},
 	)?;
 
-	single_row([("method", Value::Utf8(name.to_string())), ("created", Value::Boolean(true))])
+	single_row([("method", Value::Utf8(name.to_string())), ("created", Value::Bool(true))])
 }
 
 pub(crate) fn registered_provider<'a>(

@@ -51,7 +51,7 @@ pub fn authentication_methods() -> Arc<VTable> {
 				Column {
 					id: PROMOTE_GUEST,
 					name: "promote_guest".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+					constraint: TypeConstraint::unconstrained(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,

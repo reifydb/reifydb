@@ -443,7 +443,7 @@ fn test_any_cycle_all_types() {
 	let mut row = shape.allocate_pod();
 
 	let values: Vec<Value> = vec![
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Int1(-42),
 		Value::Int2(-1000),
 		Value::Int4(-100000),
@@ -483,8 +483,8 @@ fn test_any_small_to_large_encoding() {
 	let mut row = shape.allocate_pod();
 
 	// Boolean = 2 bytes encoded
-	shape.set_any(&mut row, 0, &Value::Boolean(true));
-	assert_eq!(shape.get_any(&row, 0), Value::Boolean(true));
+	shape.set_any(&mut row, 0, &Value::Bool(true));
+	assert_eq!(shape.get_any(&row, 0), Value::Bool(true));
 
 	// Utf8 with long string = 5 + len bytes encoded
 	let long_str = Value::Utf8("x".repeat(1000));
@@ -505,13 +505,13 @@ fn test_any_large_to_small_encoding() {
 	shape.set_any(&mut row, 0, &long_str);
 	assert_eq!(shape.get_any(&row, 0), long_str);
 
-	shape.set_any(&mut row, 0, &Value::Boolean(false));
-	assert_eq!(shape.get_any(&row, 0), Value::Boolean(false));
+	shape.set_any(&mut row, 0, &Value::Bool(false));
+	assert_eq!(shape.get_any(&row, 0), Value::Bool(false));
 	// Dynamic section should have shrunk
 	assert_eq!(row.len(), shape.total_static_size() + 2);
 
 	let mut fresh = shape.allocate_pod();
-	shape.set_any(&mut fresh, 0, &Value::Boolean(false));
+	shape.set_any(&mut fresh, 0, &Value::Bool(false));
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -554,14 +554,14 @@ fn test_any_update_with_other_dynamic_fields() {
 	assert_eq!(shape.get_any(&row, 1), Value::Utf8("a much longer value stored in any".to_string()));
 	assert_eq!(shape.get_blob(&row, 2), Blob::from_slice(&[1, 2, 3]));
 
-	shape.set_any(&mut row, 1, &Value::Boolean(true));
+	shape.set_any(&mut row, 1, &Value::Bool(true));
 	assert_eq!(shape.get_utf8(&row, 0), "prefix");
-	assert_eq!(shape.get_any(&row, 1), Value::Boolean(true));
+	assert_eq!(shape.get_any(&row, 1), Value::Bool(true));
 	assert_eq!(shape.get_blob(&row, 2), Blob::from_slice(&[1, 2, 3]));
 
 	let mut fresh = shape.allocate_pod();
 	shape.set_utf8(&mut fresh, 0, "prefix");
-	shape.set_any(&mut fresh, 1, &Value::Boolean(true));
+	shape.set_any(&mut fresh, 1, &Value::Bool(true));
 	shape.set_blob(&mut fresh, 2, &Blob::from_slice(&[1, 2, 3]));
 	assert_eq!(row.len(), fresh.len());
 }
@@ -570,7 +570,7 @@ fn test_any_update_with_other_dynamic_fields() {
 fn test_update_dynamic_preserves_static() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Boolean, ValueType::Int4, ValueType::Utf8, ValueType::Float64, ValueType::Blob],
+		&[ValueType::Bool, ValueType::Int4, ValueType::Utf8, ValueType::Float64, ValueType::Blob],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -611,8 +611,8 @@ fn test_all_dynamic_types_in_one_row() {
 			ValueType::Blob,
 			ValueType::DECIMAL,
 			ValueType::Any,
-			ValueType::Boolean, // static
-			ValueType::Int4,    // static
+			ValueType::Bool, // static
+			ValueType::Int4, // static
 		],
 	);
 	let mut row = shape.allocate_pod();
@@ -890,14 +890,14 @@ fn test_no_orphan_data_mixed_types() {
 	let expected = shape.total_static_size() + 2 + 7 + 5;
 	assert_eq!(row.len(), expected);
 
-	shape.set_any(&mut row, 2, &Value::Boolean(true)); // 2 bytes (1 type + 1 bool)
+	shape.set_any(&mut row, 2, &Value::Bool(true)); // 2 bytes (1 type + 1 bool)
 	let expected = shape.total_static_size() + 2 + 7 + 2;
 	assert_eq!(row.len(), expected);
 
 	let mut fresh = shape.allocate_pod();
 	shape.set_utf8(&mut fresh, 0, "hi");
 	shape.set_blob(&mut fresh, 1, &Blob::from_slice(&[1, 2, 3, 4, 5, 6, 7]));
-	shape.set_any(&mut fresh, 2, &Value::Boolean(true));
+	shape.set_any(&mut fresh, 2, &Value::Bool(true));
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -1042,17 +1042,17 @@ fn test_set_unset_all_fields_then_reset() {
 
 	shape.set_utf8(&mut row, 0, "second, much longer text");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[10, 20]));
-	shape.set_any(&mut row, 2, &Value::Boolean(true));
+	shape.set_any(&mut row, 2, &Value::Bool(true));
 	shape.set_decimal(&mut row, 3, &Decimal::from_str("0.001").unwrap());
 
 	assert_eq!(shape.get_utf8(&row, 0), "second, much longer text");
 	assert_eq!(shape.get_blob(&row, 1), Blob::from_slice(&[10, 20]));
-	assert_eq!(shape.get_any(&row, 2), Value::Boolean(true));
+	assert_eq!(shape.get_any(&row, 2), Value::Bool(true));
 
 	let mut fresh = shape.allocate_pod();
 	shape.set_utf8(&mut fresh, 0, "second, much longer text");
 	shape.set_blob(&mut fresh, 1, &Blob::from_slice(&[10, 20]));
-	shape.set_any(&mut fresh, 2, &Value::Boolean(true));
+	shape.set_any(&mut fresh, 2, &Value::Bool(true));
 	shape.set_decimal(&mut fresh, 3, &Decimal::from_str("0.001").unwrap());
 	assert_eq!(row.len(), fresh.len());
 }

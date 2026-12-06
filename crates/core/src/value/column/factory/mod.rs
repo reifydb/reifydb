@@ -118,7 +118,7 @@ macro_rules! built_factory {
 
 pub fn bool(name: &str, data: impl IntoIterator<Item = bool>) -> (FieldRef, ArrayRef) {
 	let values = data.into_iter().collect::<Vec<_>>();
-	column(name, ValueType::Boolean, Arc::new(BooleanArray::from(values)))
+	column(name, ValueType::Bool, Arc::new(BooleanArray::from(values)))
 }
 
 pub fn bool_with_bitvec(
@@ -128,7 +128,7 @@ pub fn bool_with_bitvec(
 ) -> (FieldRef, ArrayRef) {
 	let values = data.into_iter().collect::<Vec<_>>();
 	let nulls = validity(values.len(), bitvec);
-	column(name, ValueType::Boolean, Arc::new(bool_array::attach_nulls(BooleanArray::from(values), nulls)))
+	column(name, ValueType::Bool, Arc::new(bool_array::attach_nulls(BooleanArray::from(values), nulls)))
 }
 
 native_factory!(float4, float4_with_bitvec, Float32Type, f32, ValueType::Float4, OrderedF32::canonical);
@@ -284,7 +284,7 @@ pub fn none_typed(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayRef)
 pub fn typed_default(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayRef) {
 	match ty {
 		ValueType::Enum(_) => unreachable!("enum columns are only made at the result edge"),
-		ValueType::Boolean => bool(name, vec![false; len]),
+		ValueType::Bool => bool(name, vec![false; len]),
 		ValueType::Float4 => float4(name, vec![0.0f32; len]),
 		ValueType::Float64 => float64(name, vec![0.0f64; len]),
 		ValueType::Int1 => int1(name, vec![0i8; len]),
@@ -339,7 +339,7 @@ pub fn from_one(name: &str, value: Value) -> (FieldRef, ArrayRef) {
 
 pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, ArrayRef) {
 	match value {
-		Value::Boolean(v) => bool(name, vec![v; row_count]),
+		Value::Bool(v) => bool(name, vec![v; row_count]),
 		Value::Float4(v) => float4(name, vec![v.value(); row_count]),
 		Value::Float64(v) => float64(name, vec![v.value(); row_count]),
 		Value::Int1(v) => int1(name, vec![v; row_count]),

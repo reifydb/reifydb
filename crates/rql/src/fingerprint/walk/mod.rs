@@ -58,7 +58,7 @@ pub(crate) fn fingerprint_ast(buf: &mut FingerprintBuffer, ast: &Ast<'_>) {
 		Ast::Literal(lit) => match lit {
 			AstLiteral::Number(_) => buf.write_u8(tag::LIT_NUMBER),
 			AstLiteral::Text(_) => buf.write_u8(tag::LIT_TEXT),
-			AstLiteral::Boolean(_) => buf.write_u8(tag::LIT_BOOLEAN),
+			AstLiteral::Bool(_) => buf.write_u8(tag::LIT_BOOLEAN),
 			AstLiteral::Temporal(_) => buf.write_u8(tag::LIT_TEMPORAL),
 			AstLiteral::Duration(_) => buf.write_u8(tag::LIT_DURATION),
 			AstLiteral::None(_) => buf.write_u8(tag::LIT_NONE),

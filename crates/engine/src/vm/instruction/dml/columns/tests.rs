@@ -122,20 +122,15 @@ fn specs() -> Vec<Spec> {
 		},
 		spec(
 			"b",
-			ValueType::Boolean,
-			ValueType::Boolean,
-			vec![Value::Boolean(true), Value::Boolean(false), Value::Boolean(true), Value::Boolean(false)],
+			ValueType::Bool,
+			ValueType::Bool,
+			vec![Value::Bool(true), Value::Bool(false), Value::Bool(true), Value::Bool(false)],
 		),
 		spec(
 			"ob",
-			option(ValueType::Boolean),
-			option(ValueType::Boolean),
-			vec![
-				none(ValueType::Boolean),
-				Value::Boolean(true),
-				none(ValueType::Boolean),
-				Value::Boolean(false),
-			],
+			option(ValueType::Bool),
+			option(ValueType::Bool),
+			vec![none(ValueType::Bool), Value::Bool(true), none(ValueType::Bool), Value::Bool(false)],
 		),
 		spec(
 			"i1",

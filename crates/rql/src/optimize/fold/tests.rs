@@ -27,7 +27,7 @@ fn num(n: &str) -> Expression {
 	})
 }
 
-fn boolean(s: &str) -> Expression {
+fn bool(s: &str) -> Expression {
 	Expression::Constant(ConstantExpression::Bool {
 		fragment: frag(s),
 	})
@@ -168,49 +168,49 @@ fn folds_comparison_int() {
 
 #[test]
 fn folds_comparison_eq_bool() {
-	let mut e = eq(boolean("true"), boolean("true"));
+	let mut e = eq(bool("true"), bool("true"));
 	fold(&mut e);
 	assert_constant_bool(&e, true);
 }
 
 #[test]
 fn folds_logic_and_both_known() {
-	let mut e = and(boolean("true"), boolean("false"));
+	let mut e = and(bool("true"), bool("false"));
 	fold(&mut e);
 	assert_constant_bool(&e, false);
 }
 
 #[test]
 fn true_and_an_untyped_column_is_not_folded() {
-	let mut e = and(boolean("true"), col("x"));
+	let mut e = and(bool("true"), col("x"));
 	fold(&mut e);
 	assert!(matches!(e, Expression::And(_)));
 }
 
 #[test]
 fn false_and_an_untyped_column_is_not_folded() {
-	let mut e = and(boolean("false"), col("x"));
+	let mut e = and(bool("false"), col("x"));
 	fold(&mut e);
 	assert!(matches!(e, Expression::And(_)));
 }
 
 #[test]
 fn false_or_an_untyped_column_is_not_folded() {
-	let mut e = or(boolean("false"), col("x"));
+	let mut e = or(bool("false"), col("x"));
 	fold(&mut e);
 	assert!(matches!(e, Expression::Or(_)));
 }
 
 #[test]
 fn true_or_an_untyped_column_is_not_folded() {
-	let mut e = or(boolean("true"), col("x"));
+	let mut e = or(bool("true"), col("x"));
 	fold(&mut e);
 	assert!(matches!(e, Expression::Or(_)));
 }
 
 #[test]
 fn true_and_a_compare_folds_to_the_compare() {
-	for mut e in [and(boolean("true"), gt(col("x"), num("1"))), and(gt(col("x"), num("1")), boolean("true"))] {
+	for mut e in [and(bool("true"), gt(col("x"), num("1"))), and(gt(col("x"), num("1")), bool("true"))] {
 		fold(&mut e);
 		assert!(matches!(e, Expression::GreaterThan(_)), "{e:?}");
 	}
@@ -218,7 +218,7 @@ fn true_and_a_compare_folds_to_the_compare() {
 
 #[test]
 fn false_or_a_compare_folds_to_the_compare() {
-	for mut e in [or(boolean("false"), gt(col("x"), num("1"))), or(gt(col("x"), num("1")), boolean("false"))] {
+	for mut e in [or(bool("false"), gt(col("x"), num("1"))), or(gt(col("x"), num("1")), bool("false"))] {
 		fold(&mut e);
 		assert!(matches!(e, Expression::GreaterThan(_)), "{e:?}");
 	}
@@ -226,7 +226,7 @@ fn false_or_a_compare_folds_to_the_compare() {
 
 #[test]
 fn folds_not_true_to_false() {
-	let mut e = not(boolean("true"));
+	let mut e = not(bool("true"));
 	fold(&mut e);
 	assert_constant_bool(&e, false);
 }
@@ -241,7 +241,7 @@ fn folds_negation_of_int() {
 #[test]
 fn dead_branch_if_true_takes_then() {
 	let mut e = Expression::If(IfExpression {
-		condition: Box::new(boolean("true")),
+		condition: Box::new(bool("true")),
 		then_expr: Box::new(col("x")),
 		else_ifs: vec![],
 		else_expr: Some(Box::new(col("y"))),
@@ -257,10 +257,10 @@ fn dead_branch_if_true_takes_then() {
 #[test]
 fn dead_branch_if_false_else_if_true_takes_elif_then() {
 	let mut e = Expression::If(IfExpression {
-		condition: Box::new(boolean("false")),
+		condition: Box::new(bool("false")),
 		then_expr: Box::new(col("x")),
 		else_ifs: vec![ElseIfExpression {
-			condition: Box::new(boolean("true")),
+			condition: Box::new(bool("true")),
 			then_expr: Box::new(col("y")),
 			fragment: frag("else if"),
 		}],
@@ -277,7 +277,7 @@ fn dead_branch_if_false_else_if_true_takes_elif_then() {
 #[test]
 fn dead_branch_if_false_no_else_yields_none() {
 	let mut e = Expression::If(IfExpression {
-		condition: Box::new(boolean("false")),
+		condition: Box::new(bool("false")),
 		then_expr: Box::new(col("x")),
 		else_ifs: vec![],
 		else_expr: None,

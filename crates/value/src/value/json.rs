@@ -12,7 +12,7 @@ impl Value {
 			Value::None {
 				..
 			} => JsonValue::Null,
-			Value::Boolean(b) => JsonValue::Bool(*b),
+			Value::Bool(b) => JsonValue::Bool(*b),
 			Value::Int1(i) => JsonValue::String(i.to_string()),
 			Value::Int2(i) => JsonValue::String(i.to_string()),
 			Value::Int4(i) => JsonValue::String(i.to_string()),

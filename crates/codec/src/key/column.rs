@@ -41,7 +41,7 @@ pub fn extend_column_with_direction(
 			..
 		} => unreachable!("an enum column is keyed by its stored tag, never by its name"),
 		ViewData::Bool(a) => typed(view, rows, ascending, |row, i, _| {
-			row.extend_kind(ValueKind::Boolean).extend_bool(a.value(i));
+			row.extend_kind(ValueKind::Bool).extend_bool(a.value(i));
 			Ok(Cell::Written)
 		}),
 		ViewData::Float4(a) => typed(view, rows, ascending, |row, i, none| {

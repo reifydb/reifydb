@@ -64,7 +64,7 @@ impl BaseVTable for SystemConfigs {
 		let mut values = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
 		let mut values_default = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
 		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, configs.len());
-		let mut requires_restarts = ColumnBuilder::with_capacity(ValueType::Boolean, configs.len());
+		let mut requires_restarts = ColumnBuilder::with_capacity(ValueType::Bool, configs.len());
 
 		for cfg in &configs {
 			let key_str = cfg.key.to_string();

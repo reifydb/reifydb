@@ -159,7 +159,7 @@ pub(crate) fn compare_target(left: &ValueType, right: &ValueType) -> Option<Valu
 	if left == right {
 		return matches!(
 			left,
-			ValueType::Boolean
+			ValueType::Bool
 				| ValueType::Float4 | ValueType::Float64
 				| ValueType::Int1 | ValueType::Int2
 				| ValueType::Int4 | ValueType::Int64
@@ -398,7 +398,7 @@ pub fn compare_columns<Op: CompareOp>(
 	let (left_data, left_nulls) = split_nulls(left.clone())?;
 	let (right_data, right_nulls) = split_nulls(right.clone())?;
 	if ColumnView::try_from(left)?.is_untyped_none() || ColumnView::try_from(right)?.is_untyped_none() {
-		return Ok(none_typed(fragment.text(), ValueType::Boolean, len));
+		return Ok(none_typed(fragment.text(), ValueType::Bool, len));
 	}
 	let (left_type, right_type) =
 		(ColumnView::try_from(&left_data)?.get_type(), ColumnView::try_from(&right_data)?.get_type());
@@ -406,7 +406,7 @@ pub fn compare_columns<Op: CompareOp>(
 		return_error!(error_fn(fragment, left_type, right_type))
 	};
 	if is_all_none(left_nulls.as_ref()) || is_all_none(right_nulls.as_ref()) {
-		return Ok(none_typed(fragment.text(), ValueType::Boolean, len));
+		return Ok(none_typed(fragment.text(), ValueType::Bool, len));
 	}
 	let left_array = cast_to(left, &target)?;
 	let right_array = cast_to(right, &target)?;

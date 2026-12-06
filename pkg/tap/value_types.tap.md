@@ -24,7 +24,7 @@ statement: "DROP NAMESPACE IF EXISTS vt_bool_values CASCADE; CREATE NAMESPACE vt
 params: null
 expected:
   status: success
-  shape: Shape.boolean()
+  shape: Shape.bool()
   values: [true, false]
   output: |
     +-----------+------+---------+

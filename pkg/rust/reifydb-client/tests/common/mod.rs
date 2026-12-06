@@ -150,7 +150,7 @@ pub fn parse_named_params(command: &Command) -> (String, Params) {
 fn parse_typed_param(s: &str) -> Option<Value> {
 	let (text, ty) = s.rsplit_once("::")?;
 	let id = match ty {
-		"bool" => "Boolean",
+		"bool" => "Bool",
 		"int1" => "Int1",
 		"int2" => "Int2",
 		"int4" => "Int4",
@@ -207,10 +207,10 @@ fn parse_param_value(s: &str) -> Value {
 	}
 
 	if s == "true" {
-		return Value::Boolean(true);
+		return Value::Bool(true);
 	}
 	if s == "false" {
-		return Value::Boolean(false);
+		return Value::Bool(false);
 	}
 
 	if s.starts_with('\'') && s.ends_with('\'') && s.len() > 1 {
@@ -244,7 +244,7 @@ fn json_object_to_record(json: serde_json::Value) -> Value {
 fn json_scalar_to_value(json: serde_json::Value) -> Value {
 	match json {
 		serde_json::Value::String(s) => Value::Utf8(s),
-		serde_json::Value::Bool(b) => Value::Boolean(b),
+		serde_json::Value::Bool(b) => Value::Bool(b),
 		serde_json::Value::Number(n) => {
 			if let Some(i) = n.as_i64() {
 				Value::Int64(i)

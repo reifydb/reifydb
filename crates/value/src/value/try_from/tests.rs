@@ -6,8 +6,8 @@ use crate::value::{ordered_f32::OrderedF32, ordered_f64::OrderedF64};
 
 #[test]
 fn test_try_from_value_primitives() {
-	assert_eq!(bool::try_from_value(&Value::Boolean(true)), Ok(true));
-	assert_eq!(bool::try_from_value(&Value::Boolean(false)), Ok(false));
+	assert_eq!(bool::try_from_value(&Value::Bool(true)), Ok(true));
+	assert_eq!(bool::try_from_value(&Value::Bool(false)), Ok(false));
 	assert!(bool::try_from_value(&Value::Int4(42)).is_err());
 
 	assert_eq!(i8::try_from_value(&Value::Int1(42)), Ok(42i8));
@@ -30,7 +30,7 @@ fn test_from_value_undefined() {
 	assert_eq!(String::from_value(&Value::none()), None);
 
 	assert_eq!(bool::from_value(&Value::Int4(42)), None);
-	assert_eq!(i32::from_value(&Value::Boolean(true)), None);
+	assert_eq!(i32::from_value(&Value::Bool(true)), None);
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn test_try_from_value_coerce_i64() {
 	assert_eq!(i64::try_from_value_coerce(&Value::Uint4(42)), Ok(42i64));
 
 	assert!(i64::try_from_value_coerce(&Value::Uint64(u64::MAX)).is_err());
-	assert!(i64::try_from_value_coerce(&Value::Boolean(true)).is_err());
+	assert!(i64::try_from_value_coerce(&Value::Bool(true)).is_err());
 }
 
 #[test]

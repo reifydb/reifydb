@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest';
 import {validateShape} from '../../src/shape/validator';
 import {ShapeNode} from '../../src/shape';
 import {
-    BooleanValue, Int4Value, Float64Value, Utf8Value,
+    BoolValue, Int4Value, Float64Value, Utf8Value,
     DateValue, DateTimeValue, TimeValue, DurationValue,
     Uuid4Value, Uuid7Value, BlobValue, NoneValue, DecimalValue, Option,
 } from '../../src/value';
@@ -13,8 +13,8 @@ import {ForeignOption, unbrandedOption} from '../foreign-option';
 describe('validateShape', () => {
     describe('primitive kind — correct types', () => {
         it('should validate Boolean with boolean value', () => {
-            expect(validateShape({kind: 'primitive', type: 'Boolean'}, true)).toBe(true);
-            expect(validateShape({kind: 'primitive', type: 'Boolean'}, false)).toBe(true);
+            expect(validateShape({kind: 'primitive', type: 'Bool'}, true)).toBe(true);
+            expect(validateShape({kind: 'primitive', type: 'Bool'}, false)).toBe(true);
         });
 
         it('should validate numeric types with number value', () => {
@@ -72,8 +72,8 @@ describe('validateShape', () => {
 
     describe('primitive kind — wrong types', () => {
         it('should reject Boolean with non-boolean', () => {
-            expect(validateShape({kind: 'primitive', type: 'Boolean'}, 42)).toBe(false);
-            expect(validateShape({kind: 'primitive', type: 'Boolean'}, 'true')).toBe(false);
+            expect(validateShape({kind: 'primitive', type: 'Bool'}, 42)).toBe(false);
+            expect(validateShape({kind: 'primitive', type: 'Bool'}, 'true')).toBe(false);
         });
 
         it('should reject Int4 with non-number', () => {
@@ -107,19 +107,19 @@ describe('validateShape', () => {
     describe('value kind', () => {
         it('should validate Value instance with matching type', () => {
             expect(validateShape({kind: 'value', type: 'Int4'}, new Int4Value(42))).toBe(true);
-            expect(validateShape({kind: 'value', type: 'Boolean'}, new BooleanValue(true))).toBe(true);
+            expect(validateShape({kind: 'value', type: 'Bool'}, new BoolValue(true))).toBe(true);
             expect(validateShape({kind: 'value', type: 'Utf8'}, new Utf8Value('hello'))).toBe(true);
             expect(validateShape({kind: 'value', type: 'Float64'}, new Float64Value(3.14))).toBe(true);
         });
 
         it('should reject Value instance with wrong type', () => {
             expect(validateShape({kind: 'value', type: 'Int4'}, new Utf8Value('hello'))).toBe(false);
-            expect(validateShape({kind: 'value', type: 'Boolean'}, new Int4Value(42))).toBe(false);
+            expect(validateShape({kind: 'value', type: 'Bool'}, new Int4Value(42))).toBe(false);
         });
 
         it('should reject raw JS values', () => {
             expect(validateShape({kind: 'value', type: 'Int4'}, 42)).toBe(false);
-            expect(validateShape({kind: 'value', type: 'Boolean'}, true)).toBe(false);
+            expect(validateShape({kind: 'value', type: 'Bool'}, true)).toBe(false);
             expect(validateShape({kind: 'value', type: 'Utf8'}, 'hello')).toBe(false);
         });
 

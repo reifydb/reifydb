@@ -756,7 +756,7 @@ fn typed_bool_attribute_roundtrip() {
 	let identity =
 		catalog.find_identity_by_name(&mut Transaction::Admin(&mut txn), "iav_alice_ap").unwrap().unwrap();
 	let values = catalog.find_identity_attribute_values(&mut Transaction::Admin(&mut txn), identity.id).unwrap();
-	assert_eq!(values[0].value, Value::Boolean(true));
+	assert_eq!(values[0].value, Value::Bool(true));
 }
 
 #[test]

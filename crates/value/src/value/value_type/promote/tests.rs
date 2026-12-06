@@ -9,20 +9,20 @@ use crate::value::{
 #[test]
 fn test_promote_bool() {
 	let cases = [
-		(ValueType::Boolean, ValueType::Boolean, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Float4, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Float64, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Int1, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Int2, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Int4, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Int64, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Int128, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Utf8, ValueType::Utf8),
-		(ValueType::Boolean, ValueType::Uint1, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Uint2, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Uint4, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Uint64, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Uint128, ValueType::Boolean),
+		(ValueType::Bool, ValueType::Bool, ValueType::Bool),
+		(ValueType::Bool, ValueType::Float4, ValueType::Bool),
+		(ValueType::Bool, ValueType::Float64, ValueType::Bool),
+		(ValueType::Bool, ValueType::Int1, ValueType::Bool),
+		(ValueType::Bool, ValueType::Int2, ValueType::Bool),
+		(ValueType::Bool, ValueType::Int4, ValueType::Bool),
+		(ValueType::Bool, ValueType::Int64, ValueType::Bool),
+		(ValueType::Bool, ValueType::Int128, ValueType::Bool),
+		(ValueType::Bool, ValueType::Utf8, ValueType::Utf8),
+		(ValueType::Bool, ValueType::Uint1, ValueType::Bool),
+		(ValueType::Bool, ValueType::Uint2, ValueType::Bool),
+		(ValueType::Bool, ValueType::Uint4, ValueType::Bool),
+		(ValueType::Bool, ValueType::Uint64, ValueType::Bool),
+		(ValueType::Bool, ValueType::Uint128, ValueType::Bool),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -32,7 +32,7 @@ fn test_promote_bool() {
 #[test]
 fn test_promote_float4() {
 	let cases = [
-		(ValueType::Float4, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Float4, ValueType::Bool, ValueType::Bool),
 		(ValueType::Float4, ValueType::Float4, ValueType::Float64),
 		(ValueType::Float4, ValueType::Float64, ValueType::Float64),
 		(ValueType::Float4, ValueType::Int1, ValueType::Float64),
@@ -55,7 +55,7 @@ fn test_promote_float4() {
 #[test]
 fn test_promote_float64() {
 	let cases = [
-		(ValueType::Float64, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Float64, ValueType::Bool, ValueType::Bool),
 		(ValueType::Float64, ValueType::Float4, ValueType::Float64),
 		(ValueType::Float64, ValueType::Float64, ValueType::Float64),
 		(ValueType::Float64, ValueType::Int1, ValueType::Float64),
@@ -78,7 +78,7 @@ fn test_promote_float64() {
 #[test]
 fn test_promote_int1() {
 	let cases = [
-		(ValueType::Int1, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Int1, ValueType::Bool, ValueType::Bool),
 		(ValueType::Int1, ValueType::Float4, ValueType::Float64),
 		(ValueType::Int1, ValueType::Float64, ValueType::Float64),
 		(ValueType::Int1, ValueType::Int1, ValueType::Int2),
@@ -101,7 +101,7 @@ fn test_promote_int1() {
 #[test]
 fn test_promote_int2() {
 	let cases = [
-		(ValueType::Int2, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Int2, ValueType::Bool, ValueType::Bool),
 		(ValueType::Int2, ValueType::Float4, ValueType::Float64),
 		(ValueType::Int2, ValueType::Float64, ValueType::Float64),
 		(ValueType::Int2, ValueType::Int1, ValueType::Int4),
@@ -124,7 +124,7 @@ fn test_promote_int2() {
 #[test]
 fn test_promote_int4() {
 	let cases = [
-		(ValueType::Int4, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Int4, ValueType::Bool, ValueType::Bool),
 		(ValueType::Int4, ValueType::Float4, ValueType::Float64),
 		(ValueType::Int4, ValueType::Float64, ValueType::Float64),
 		(ValueType::Int4, ValueType::Int1, ValueType::Int64),
@@ -147,7 +147,7 @@ fn test_promote_int4() {
 #[test]
 fn test_promote_int64() {
 	let cases = [
-		(ValueType::Int64, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Int64, ValueType::Bool, ValueType::Bool),
 		(ValueType::Int64, ValueType::Float4, ValueType::Float64),
 		(ValueType::Int64, ValueType::Float64, ValueType::Float64),
 		(ValueType::Int64, ValueType::Int1, ValueType::Int128),
@@ -170,7 +170,7 @@ fn test_promote_int64() {
 #[test]
 fn test_promote_int128() {
 	let cases = [
-		(ValueType::Int128, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Int128, ValueType::Bool, ValueType::Bool),
 		(ValueType::Int128, ValueType::Float4, ValueType::Float64),
 		(ValueType::Int128, ValueType::Float64, ValueType::Float64),
 		(ValueType::Int128, ValueType::Int1, ValueType::Int128),
@@ -193,7 +193,7 @@ fn test_promote_int128() {
 #[test]
 fn test_promote_string() {
 	let kinds = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,
@@ -216,7 +216,7 @@ fn test_promote_string() {
 #[test]
 fn test_promote_uint1() {
 	let cases = [
-		(ValueType::Uint1, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Uint1, ValueType::Bool, ValueType::Bool),
 		(ValueType::Uint1, ValueType::Float4, ValueType::Float64),
 		(ValueType::Uint1, ValueType::Float64, ValueType::Float64),
 		(ValueType::Uint1, ValueType::Int1, ValueType::Int2),
@@ -239,7 +239,7 @@ fn test_promote_uint1() {
 #[test]
 fn test_promote_uint2() {
 	let cases = [
-		(ValueType::Uint2, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Uint2, ValueType::Bool, ValueType::Bool),
 		(ValueType::Uint2, ValueType::Float4, ValueType::Float64),
 		(ValueType::Uint2, ValueType::Float64, ValueType::Float64),
 		(ValueType::Uint2, ValueType::Int1, ValueType::Int4),
@@ -262,7 +262,7 @@ fn test_promote_uint2() {
 #[test]
 fn test_promote_uint4() {
 	let cases = [
-		(ValueType::Uint4, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Uint4, ValueType::Bool, ValueType::Bool),
 		(ValueType::Uint4, ValueType::Float4, ValueType::Float64),
 		(ValueType::Uint4, ValueType::Float64, ValueType::Float64),
 		(ValueType::Uint4, ValueType::Int1, ValueType::Int64),
@@ -285,7 +285,7 @@ fn test_promote_uint4() {
 #[test]
 fn test_promote_uint64() {
 	let cases = [
-		(ValueType::Uint64, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Uint64, ValueType::Bool, ValueType::Bool),
 		(ValueType::Uint64, ValueType::Float4, ValueType::Float64),
 		(ValueType::Uint64, ValueType::Float64, ValueType::Float64),
 		(ValueType::Uint64, ValueType::Int1, ValueType::Int128),
@@ -308,7 +308,7 @@ fn test_promote_uint64() {
 #[test]
 fn test_promote_any_is_absorbing() {
 	let kinds = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,
@@ -350,7 +350,7 @@ fn test_promote_any_is_absorbing() {
 #[test]
 fn test_promote_uint128() {
 	let cases = [
-		(ValueType::Uint128, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Uint128, ValueType::Bool, ValueType::Bool),
 		(ValueType::Uint128, ValueType::Float4, ValueType::Float64),
 		(ValueType::Uint128, ValueType::Float64, ValueType::Float64),
 		(ValueType::Uint128, ValueType::Int1, ValueType::Int128),

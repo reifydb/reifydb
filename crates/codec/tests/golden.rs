@@ -76,7 +76,7 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 			)))))),
 		),
 		("value/none_record.bin", Value::none_of(ValueType::Record(vec![("a".to_string(), ValueType::Int4)]))),
-		("value/boolean_true.bin", Value::Boolean(true)),
+		("value/boolean_true.bin", Value::Bool(true)),
 		("value/float4.bin", Value::Float4(OrderedF32::try_from(3.5f32).unwrap())),
 		("value/float64.bin", Value::Float64(OrderedF64::try_from(-2.25f64).unwrap())),
 		("value/int1_min.bin", Value::Int1(i8::MIN)),
@@ -111,7 +111,7 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 				Value::none_of(ValueType::Int4),
 			]),
 		),
-		("value/record.bin", Value::Record(vec![("k".to_string(), Value::Boolean(false))])),
+		("value/record.bin", Value::Record(vec![("k".to_string(), Value::Bool(false))])),
 		("value/tuple.bin", Value::Tuple(vec![Value::Int1(1), Value::Uint1(2)])),
 	]
 }
@@ -129,7 +129,7 @@ fn golden_key_codec() {
 	let cases: Vec<(&str, Value)> = vec![
 		("key/none_any.bin", Value::none()),
 		("key/none_option_duration.bin", Value::none_of(ValueType::Option(Box::new(ValueType::Duration)))),
-		("key/boolean_true.bin", Value::Boolean(true)),
+		("key/boolean_true.bin", Value::Bool(true)),
 		("key/int4_positive.bin", Value::Int4(42)),
 		("key/int4_negative.bin", Value::Int4(-42)),
 		("key/int64_min.bin", Value::Int64(i64::MIN)),
@@ -151,7 +151,7 @@ fn golden_key_codec() {
 fn golden_rbcf_frames() {
 	// A bare Any column can not hold a none, so the anys column must carry its option layer.
 	let concrete_columns: Vec<(&str, ValueType, ArrayRef)> = vec![
-		("bools", ValueType::Boolean, Arc::new(BooleanArray::from(vec![true, false, true]))),
+		("bools", ValueType::Bool, Arc::new(BooleanArray::from(vec![true, false, true]))),
 		("ints", ValueType::Int4, Arc::new(Int32Array::from(vec![1, 2, 3]))),
 		(
 			"texts",
@@ -197,7 +197,7 @@ fn golden_key_codec_decodes() {
 	let cases: Vec<(&str, Value)> = vec![
 		("key/none_any.bin", Value::none()),
 		("key/none_option_duration.bin", Value::none_of(ValueType::Option(Box::new(ValueType::Duration)))),
-		("key/boolean_true.bin", Value::Boolean(true)),
+		("key/boolean_true.bin", Value::Bool(true)),
 		("key/int4_positive.bin", Value::Int4(42)),
 		("key/int4_negative.bin", Value::Int4(-42)),
 		("key/int64_min.bin", Value::Int64(i64::MIN)),

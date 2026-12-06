@@ -8,7 +8,7 @@ import { NONE_VALUE } from '../src/constant';
 const NON_OPTION_TYPES: Type[] = [
     'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
     'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128',
-    'Float4', 'Float64', 'Decimal', 'Boolean',
+    'Float4', 'Float64', 'Decimal', 'Bool',
     'Date', 'DateTime', 'Time', 'Duration',
     'Uuid4', 'Uuid7', 'IdentityId', 'Blob',
 ];

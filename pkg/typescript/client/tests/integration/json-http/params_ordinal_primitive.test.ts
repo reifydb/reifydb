@@ -3,7 +3,7 @@
 import {beforeAll, describe, expect, it} from "vitest";
 import {Client, JsonHttpClient} from "../../../src";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int64Value,
+    BoolValue, Int1Value, Int2Value, Int4Value, Int64Value,
     Uint1Value, Uint128Value,
     Float64Value, Utf8Value, BlobValue,
     DateTimeValue, Uuid4Value, Uuid7Value
@@ -22,9 +22,9 @@ describe('Ordinal Parameters (primitive)', () => {
 
     describe('admin', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await httpClient.admin('MAP {result: $1}', [true]);
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {
@@ -150,9 +150,9 @@ describe('Ordinal Parameters (primitive)', () => {
 
     describe('command', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await httpClient.command('MAP {result: $1}', [true]);
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {
@@ -278,9 +278,9 @@ describe('Ordinal Parameters (primitive)', () => {
 
     describe('query', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await httpClient.query('MAP {result: $1}', [true]);
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {

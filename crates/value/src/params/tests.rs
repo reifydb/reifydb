@@ -11,7 +11,7 @@ fn test_params_macro_ordinal() {
 		Params::Ordinal(values) => {
 			assert_eq!(values.len(), 3);
 			assert_eq!(values[0], Value::Int4(42));
-			assert_eq!(values[1], Value::Boolean(true));
+			assert_eq!(values[1], Value::Bool(true));
 			assert_eq!(values[2], Value::Utf8("hello".to_string()));
 		}
 		_ => panic!("Expected ordinal params"),
@@ -28,7 +28,7 @@ fn test_params_macro_named() {
 	match params {
 		Params::Named(map) => {
 			assert_eq!(map.len(), 3);
-			assert_eq!(map.get("name"), Some(&Value::Boolean(true)));
+			assert_eq!(map.get("name"), Some(&Value::Bool(true)));
 			assert_eq!(map.get("other"), Some(&Value::Int4(42)));
 			assert_eq!(map.get("message"), Some(&Value::Utf8("test".to_string())));
 		}

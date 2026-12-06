@@ -25,6 +25,6 @@ pub(crate) fn revoke(
 	single_row([
 		("role", Value::Utf8(role_name.to_string())),
 		("identity", Value::Utf8(user_name.to_string())),
-		("revoked", Value::Boolean(true)),
+		("revoked", Value::Bool(true)),
 	])
 }

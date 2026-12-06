@@ -84,7 +84,7 @@ impl PrimaryKeyEncoder {
 		let mut index_key = self.shape.allocate_key();
 		for (pk_idx, (table_idx, column_type)) in self.columns.iter().enumerate() {
 			match column_type {
-				ValueType::Boolean => {
+				ValueType::Bool => {
 					let val = shape.get::<bool>(row, *table_idx);
 					self.shape.set_bool(&mut index_key, pk_idx, val);
 				}

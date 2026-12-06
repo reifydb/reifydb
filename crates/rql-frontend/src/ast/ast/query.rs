@@ -154,7 +154,7 @@ impl<'bump> Index<usize> for AstList<'bump> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AstLiteral<'bump> {
-	Boolean(AstLiteralBoolean<'bump>),
+	Bool(AstLiteralBoolean<'bump>),
 	Number(AstLiteralNumber<'bump>),
 	Text(AstLiteralText<'bump>),
 	Temporal(AstLiteralTemporal<'bump>),
@@ -165,7 +165,7 @@ pub enum AstLiteral<'bump> {
 impl<'bump> AstLiteral<'bump> {
 	pub fn fragment(self) -> BumpFragment<'bump> {
 		match self {
-			AstLiteral::Boolean(literal) => literal.0.fragment,
+			AstLiteral::Bool(literal) => literal.0.fragment,
 			AstLiteral::Number(literal) => literal.0.fragment,
 			AstLiteral::Text(literal) => literal.0.fragment,
 			AstLiteral::Temporal(literal) => literal.0.fragment,

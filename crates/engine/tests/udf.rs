@@ -26,7 +26,7 @@ fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
 	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col.get_value(i) {
-			Value::Boolean(b) => Some(b),
+			Value::Bool(b) => Some(b),
 			Value::None {
 				..
 			} => None,

@@ -223,13 +223,13 @@ fn row_content_typed_accessors() {
 	c.set("u", Value::uint64(42u64));
 	c.set("i", Value::int64(-7_i64));
 	c.set("s", Value::utf8("hello"));
-	c.set("b", Value::Boolean(true));
+	c.set("b", Value::Bool(true));
 
 	assert_eq!(c.f64("f"), Some(1.5));
 	assert_eq!(c.u64("u"), Some(42));
 	assert_eq!(c.i64("i"), Some(-7));
 	assert_eq!(c.utf8("s"), Some("hello"));
-	assert_eq!(c.boolean("b"), Some(true));
+	assert_eq!(c.bool("b"), Some(true));
 
 	assert_eq!(c.f64("u"), None);
 	assert_eq!(c.utf8("f"), None);

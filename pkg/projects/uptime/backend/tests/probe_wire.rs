@@ -190,7 +190,7 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 				("region_id", region_id.into_value()),
 				("probe", probe_id.into_value()),
 				("checked_at", now.into_value()),
-				("success", Value::Boolean(false)),
+				("success", Value::Bool(false)),
 				("response_time", Value::none()),
 				("status_code", Value::none()),
 				("error", Value::none()),

@@ -49,10 +49,10 @@ pub(crate) fn finalize_buffer(
 	written_count: usize,
 ) -> Result<(FieldRef, ArrayRef), BuilderFailure> {
 	let inner = match type_code {
-		ValueKind::Boolean => {
+		ValueKind::Bool => {
 			data.truncate(written_count.div_ceil(8));
 			typed(
-				ValueType::Boolean,
+				ValueType::Bool,
 				BooleanArray::from(BooleanBuffer::new(Buffer::from_vec(data), 0, written_count)),
 			)
 		}

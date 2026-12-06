@@ -34,7 +34,7 @@ pub mod query;
 
 pub(crate) fn convert_data_type(ast: &BumpFragment<'_>) -> Result<ValueType, ValueError> {
 	Ok(match ast.text().to_ascii_lowercase().as_str() {
-		"bool" => ValueType::Boolean,
+		"bool" => ValueType::Bool,
 		"float4" => ValueType::Float4,
 		"float64" => ValueType::Float64,
 		"int1" => ValueType::Int1,

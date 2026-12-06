@@ -19,7 +19,7 @@ fn one_generic_path_writes_every_width_into_its_own_slot() {
 		RowFamily::Table,
 		&[
 			ValueType::Uint64,
-			ValueType::Boolean,
+			ValueType::Bool,
 			ValueType::Date,
 			ValueType::DateTime,
 			ValueType::Duration,

@@ -77,6 +77,6 @@ fn remove(
 	Ok(single_row([
 		("identity", Value::Utf8(identity.name)),
 		("attribute", Value::Utf8(attribute.name)),
-		("removed", Value::Boolean(true)),
+		("removed", Value::Bool(true)),
 	])?)
 }

@@ -25,7 +25,7 @@ fn maps_unsigned_integers_by_width() {
 
 #[test]
 fn rejects_signed_and_non_numeric() {
-	let cfg = config(vec![("i", Value::Int4(42)), ("b", Value::Boolean(true)), ("s", Value::utf8("42"))]);
+	let cfg = config(vec![("i", Value::Int4(42)), ("b", Value::Bool(true)), ("s", Value::utf8("42"))]);
 	assert_eq!(rejected(cfg.dictionary_id("i"), "i"), "CONV_006", "a signed integer is not a dictionary id");
 	assert_eq!(rejected(cfg.dictionary_id("b"), "b"), "CONV_006", "a boolean is not a dictionary id");
 	assert_eq!(rejected(cfg.dictionary_id("s"), "s"), "CONV_006", "a string is not a dictionary id");

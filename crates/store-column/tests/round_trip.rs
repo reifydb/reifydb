@@ -371,7 +371,7 @@ fn zero_none_fixtures() -> Vec<(&'static str, Column)> {
 
 fn all_none_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
-		("all_none_bool", factory::none_typed("c", ValueType::Boolean, 3)),
+		("all_none_bool", factory::none_typed("c", ValueType::Bool, 3)),
 		("all_none_utf8", factory::none_typed("c", ValueType::Utf8, 3)),
 		("all_none_uuid4", factory::none_typed("c", ValueType::Uuid4, 3)),
 		("all_none_uuid7", factory::none_typed("c", ValueType::Uuid7, 3)),
@@ -545,7 +545,7 @@ fn sliced_fixtures() -> Vec<(&'static str, Column)> {
 						None,
 						Some(Value::Utf8("c".to_string())),
 						None,
-						Some(Value::Boolean(true)),
+						Some(Value::Bool(true)),
 						Some(Value::Int64(6)),
 					],
 				),
@@ -781,7 +781,7 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				"c",
 				[
 					Value::List(vec![Value::none_of(ValueType::Utf8)]),
-					Value::Boolean(true),
+					Value::Bool(true),
 					Value::float4(1.5f32),
 					Value::float64(-0.0),
 					Value::Int1(i8::MIN),
@@ -810,8 +810,8 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 					Value::DictionaryId(DictionaryEntryId::U4(3)),
 					Value::Type(ValueType::DECIMAL),
 					Value::List(vec![Value::Int4(1), Value::Utf8("z".to_string())]),
-					Value::Record(vec![("f".to_string(), Value::Boolean(false))]),
-					Value::Tuple(vec![Value::Int4(1), Value::Boolean(true)]),
+					Value::Record(vec![("f".to_string(), Value::Bool(false))]),
+					Value::Tuple(vec![Value::Int4(1), Value::Bool(true)]),
 					Value::Digest(Box::new(digest_of(&[1.0, 2.5, -4.0]))),
 				],
 			),

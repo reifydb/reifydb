@@ -10,7 +10,7 @@ pub fn render_value(value: &Value) -> Result<String, RenderError> {
 		Value::None {
 			..
 		} => Ok("none".to_string()),
-		Value::Boolean(b) => Ok(if *b {
+		Value::Bool(b) => Ok(if *b {
 			"true"
 		} else {
 			"false"

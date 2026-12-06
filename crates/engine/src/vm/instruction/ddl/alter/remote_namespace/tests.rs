@@ -38,7 +38,7 @@ fn test_alter_remote_namespace() {
 	let frame = &r[0];
 
 	assert_eq!(value_at(frame, 0), Value::Utf8("remote_ns".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Boolean(true));
+	assert_eq!(value_at(frame, 1), Value::Bool(true));
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {

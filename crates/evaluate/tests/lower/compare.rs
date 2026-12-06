@@ -26,7 +26,7 @@ use crate::common::{
 
 pub fn samples() -> Vec<(Value, Value)> {
 	vec![
-		(Value::Boolean(false), Value::Boolean(true)),
+		(Value::Bool(false), Value::Bool(true)),
 		(Value::Int1(1), Value::Int1(2)),
 		(Value::Int2(1), Value::Int2(2)),
 		(Value::Int4(1), Value::Int4(2)),

@@ -337,7 +337,7 @@ fn build_homogeneous_buffer(items: &[Value], name: &str) -> Option<(FieldRef, Ar
 	}
 
 	match first {
-		Value::Boolean(_) => collect!(Boolean, bool, |x| *x),
+		Value::Bool(_) => collect!(Bool, bool, |x| *x),
 		Value::Float4(_) => collect!(Float4, float4, |x| x.value()),
 		Value::Float64(_) => collect!(Float64, float64, |x| x.value()),
 		Value::Int1(_) => collect!(Int1, int1, |x| *x),
@@ -409,8 +409,8 @@ pub(crate) fn list_contains_element(
 
 pub(crate) fn is_truthy(value: &Value) -> bool {
 	match value {
-		Value::Boolean(true) => true,
-		Value::Boolean(false) => false,
+		Value::Bool(true) => true,
+		Value::Bool(false) => false,
 		Value::None {
 			..
 		} => false,

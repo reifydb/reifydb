@@ -77,10 +77,10 @@ fn scatter_merge_bool_all_mapped() {
 	.unwrap();
 	let merged = ColumnView::try_from(&merged).unwrap();
 	assert!(matches!(merged.data, ViewData::Bool(_)));
-	assert_eq!(merged.get_value(0), Value::Boolean(true));
-	assert_eq!(merged.get_value(1), Value::Boolean(false));
-	assert_eq!(merged.get_value(2), Value::Boolean(false));
-	assert_eq!(merged.get_value(3), Value::Boolean(true));
+	assert_eq!(merged.get_value(0), Value::Bool(true));
+	assert_eq!(merged.get_value(1), Value::Bool(false));
+	assert_eq!(merged.get_value(2), Value::Bool(false));
+	assert_eq!(merged.get_value(3), Value::Bool(true));
 }
 
 #[test]

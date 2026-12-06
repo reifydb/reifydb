@@ -5,7 +5,7 @@ import { columnsToRows, decode } from '../src/decoder';
 import { envelopesToFrames } from '../src/value';
 
 function envelope(flag: unknown) {
-    return [{ types: { flag: { id: 'Boolean' } }, rows: [{ flag }] }];
+    return [{ types: { flag: { id: 'Bool' } }, rows: [{ flag }] }];
 }
 
 describe('a Boolean cell arrives as a JSON boolean', () => {
@@ -18,13 +18,13 @@ describe('a Boolean cell arrives as a JSON boolean', () => {
         // a bool turned into text and parsed back would hide that the wire type is a boolean
         const [frame] = envelopesToFrames(envelope(flag));
         const [row] = columnsToRows(frame.columns);
-        expect(row.flag.type).toBe('Boolean');
+        expect(row.flag.type).toBe('Bool');
         expect(row.flag.value).toBe(flag);
     });
 
     it.each([true, false])('decode accepts the bare boolean %s for a Boolean cell', (flag) => {
         // decode must take the wire value as sent, without a string detour
-        expect(decode({ type: 'Boolean', value: flag as any }).value).toBe(flag);
+        expect(decode({ type: 'Bool', value: flag as any }).value).toBe(flag);
     });
 
     it('still rejects a string in a Boolean column', () => {

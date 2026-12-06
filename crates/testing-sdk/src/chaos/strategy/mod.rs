@@ -81,9 +81,9 @@ impl RowContent {
 		}
 	}
 
-	pub fn boolean(&self, name: &str) -> Option<bool> {
+	pub fn bool(&self, name: &str) -> Option<bool> {
 		match self.fields.get(name)? {
-			Value::Boolean(b) => Some(*b),
+			Value::Bool(b) => Some(*b),
 			_ => None,
 		}
 	}

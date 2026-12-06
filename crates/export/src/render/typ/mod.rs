@@ -66,7 +66,7 @@ fn wrap_option(ty: &ValueType, text: String) -> String {
 
 pub fn render_value_type(ty: &ValueType, object: &str) -> Result<String, ExportError> {
 	let text = match ty {
-		ValueType::Boolean => "bool".to_string(),
+		ValueType::Bool => "bool".to_string(),
 		ValueType::Float4 => "float4".to_string(),
 		ValueType::Float64 => "float64".to_string(),
 		ValueType::Int1 => "int1".to_string(),

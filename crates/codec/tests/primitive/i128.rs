@@ -93,7 +93,7 @@ fn test_powers_of_ten() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128, ValueType::Boolean, ValueType::Int128]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128, ValueType::Bool, ValueType::Int128]);
 	let mut row = shape.allocate_pod();
 
 	let large_negative = -12345678901234567890123456789012345i128;
@@ -125,7 +125,7 @@ fn test_undefined_handling() {
 
 #[test]
 fn test_try_get_i128_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

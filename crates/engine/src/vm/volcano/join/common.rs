@@ -305,7 +305,7 @@ pub(crate) fn eval_join_condition(
 	let exec_ctx = session.with_eval_join(batch(eval_columns)?);
 	for lowered_expr in lowered {
 		let col = lowered_expr.evaluate(&exec_ctx)?;
-		if !matches!(ColumnView::try_from(&col)?.get_value(0), Value::Boolean(true)) {
+		if !matches!(ColumnView::try_from(&col)?.get_value(0), Value::Bool(true)) {
 			return Ok(false);
 		}
 	}

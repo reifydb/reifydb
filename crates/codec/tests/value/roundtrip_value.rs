@@ -36,9 +36,9 @@ fn sample_values() -> Vec<Value> {
 			("a".to_string(), ValueType::Int4),
 			("b".to_string(), ValueType::Option(Box::new(ValueType::Utf8))),
 		])),
-		Value::none_of(ValueType::Tuple(vec![ValueType::Boolean, ValueType::Blob])),
-		Value::Boolean(true),
-		Value::Boolean(false),
+		Value::none_of(ValueType::Tuple(vec![ValueType::Bool, ValueType::Blob])),
+		Value::Bool(true),
+		Value::Bool(false),
 		Value::Float4(OrderedF32::try_from(3.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-2.25f64).unwrap()),
 		Value::Int1(i8::MIN),
@@ -83,7 +83,7 @@ fn sample_values() -> Vec<Value> {
 			("name".to_string(), Value::Utf8("reify".to_string())),
 			("count".to_string(), Value::Int64(9)),
 		]),
-		Value::Tuple(vec![Value::Boolean(true), Value::Blob(Blob::new(vec![1, 2, 3]))]),
+		Value::Tuple(vec![Value::Bool(true), Value::Blob(Blob::new(vec![1, 2, 3]))]),
 	]
 }
 
@@ -119,7 +119,7 @@ fn every_sample_value_round_trips() {
 #[test]
 fn none_inner_matrix_round_trips() {
 	let scalar_inners = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,
@@ -205,7 +205,7 @@ fn unknown_and_reserved_tag_bytes_error() {
 
 #[test]
 fn trailing_bytes_are_rejected() {
-	let mut encoded = encode_value(&Value::Boolean(true)).unwrap();
+	let mut encoded = encode_value(&Value::Bool(true)).unwrap();
 	encoded.push(0x00);
 	assert!(decode_value(&encoded).is_err());
 }

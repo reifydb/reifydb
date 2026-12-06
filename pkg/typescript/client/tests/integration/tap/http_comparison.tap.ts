@@ -4,7 +4,7 @@
 
 import {beforeAll, describe, expect, it} from 'vitest';
 import {Client, HttpClient} from "../../../src";
-import {Option, Shape, BlobValue, BooleanValue, DateTimeValue, DateValue, DecimalValue, DurationValue, Float4Value, Float64Value, IdentityIdValue, Int128Value, Int1Value, Int2Value, Int4Value, Int64Value, TimeValue, Uint128Value, Uint1Value, Uint2Value, Uint4Value, Uint64Value, Utf8Value, Uuid4Value, Uuid7Value} from "@reifydb/core";
+import {Option, Shape, BlobValue, BoolValue, DateTimeValue, DateValue, DecimalValue, DurationValue, Float4Value, Float64Value, IdentityIdValue, Int128Value, Int1Value, Int2Value, Int4Value, Int64Value, TimeValue, Uint128Value, Uint1Value, Uint2Value, Uint4Value, Uint64Value, Utf8Value, Uuid4Value, Uuid7Value} from "@reifydb/core";
 
 describe('Comparison (HTTP)', () => {
     let client: HttpClient;
@@ -20,27 +20,27 @@ describe('Comparison (HTTP)', () => {
         await client.admin(
             "DROP NAMESPACE IF EXISTS cmp_http_bool CASCADE; CREATE NAMESPACE cmp_http_bool; CREATE TABLE cmp_http_bool::o { id: int4, v: Option(bool) }; INSERT cmp_http_bool::o [{ id: 1, v: true }, { id: 2, v: false }, { id: 3, v: true }, { id: 9, v: none }]; OUTPUT FROM cmp_http_bool::o SORT { id: asc }",
             null,
-            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.boolean())})]
+            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.bool())})]
         );
-        const params = {p: BooleanValue.parse('false')};
+        const params = {p: BoolValue.parse('false')};
         const eq = await client.query(
             "FROM cmp_http_bool::o FILTER { v == $p } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.boolean())})]
+            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.bool())})]
         );
         expect(eq).toHaveLength(1);
         expect(eq[0]).toEqual([{'#rownum': 2, id: 2, v: Option.some(false)}]);
         const ne = await client.query(
             "FROM cmp_http_bool::o FILTER { v != $p } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.boolean())})]
+            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.bool())})]
         );
         expect(ne).toHaveLength(1);
         expect(ne[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(true)}, {'#rownum': 3, id: 3, v: Option.some(true)}]);
         const not_eq = await client.query(
             "FROM cmp_http_bool::o FILTER { not (v == $p) } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.boolean())})]
+            [Shape.object({id: Shape.int4(), v: Shape.option(Shape.bool())})]
         );
         expect(not_eq).toHaveLength(1);
         expect(not_eq[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(true)}, {'#rownum': 3, id: 3, v: Option.some(true)}]);

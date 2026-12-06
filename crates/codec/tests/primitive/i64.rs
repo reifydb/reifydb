@@ -111,7 +111,7 @@ fn test_undefined_handling() {
 
 #[test]
 fn test_try_get_i64_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

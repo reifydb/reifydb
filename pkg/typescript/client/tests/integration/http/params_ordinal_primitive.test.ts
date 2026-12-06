@@ -26,11 +26,11 @@ describe.each([
 
     describe('admin', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await httpClient.admin(
                 'MAP {result: $1}',
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
 
             expectSingleResult(frames, true, 'boolean');
@@ -272,11 +272,11 @@ describe.each([
 
     describe('command', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await httpClient.command(
                 'MAP {result: $1}',
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
 
             expectSingleResult(frames, true, 'boolean');
@@ -518,11 +518,11 @@ describe.each([
 
     describe('query', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await httpClient.query(
                 'MAP {result: $1}',
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
 
             expectSingleResult(frames, true, 'boolean');

@@ -67,7 +67,7 @@ pub fn to_field(name: &str, field_type: &FieldType) -> Field {
 	let field = |data_type: DataType| Field::new(name, data_type, nullable);
 	let wide = DataType::FixedSizeBinary(16);
 	match bare {
-		ValueType::Boolean => field(DataType::Boolean),
+		ValueType::Bool => field(DataType::Boolean),
 		ValueType::Int1 => field(DataType::Int8),
 		ValueType::Int2 => field(DataType::Int16),
 		ValueType::Int4 => field(DataType::Int32),
@@ -186,7 +186,7 @@ fn details_fit(bare: Option<&ValueType>, field_type: &FieldType) -> bool {
 
 fn untagged(field: &Field) -> Result<ValueType, ValueError> {
 	Ok(match field.data_type() {
-		DataType::Boolean => ValueType::Boolean,
+		DataType::Boolean => ValueType::Bool,
 		DataType::Int8 => ValueType::Int1,
 		DataType::Int16 => ValueType::Int2,
 		DataType::Int32 => ValueType::Int4,

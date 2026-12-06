@@ -11,7 +11,7 @@ export function validateShape(shape: ShapeNode, value: any): boolean {
         }
 
         switch (objectType) {
-            case 'Boolean':
+            case 'Bool':
                 return typeof value === 'boolean';
             case 'Float4':
             case 'Float64':

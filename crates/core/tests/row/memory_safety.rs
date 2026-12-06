@@ -12,7 +12,7 @@ fn test_unaligned_access_all_types() {
 	// an odd offset.
 
 	let types_to_test = vec![
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Int1,
 		ValueType::Int2,
 		ValueType::Int4,
@@ -52,7 +52,7 @@ fn test_unaligned_access_all_types() {
 		let mut row = shape.allocate_pod();
 
 		match target_type {
-			ValueType::Boolean => {
+			ValueType::Bool => {
 				shape.set::<bool>(&mut row, 1, true);
 				assert!(shape.get::<bool>(&row, 1));
 				shape.set::<bool>(&mut row, 3, false);
@@ -144,7 +144,7 @@ fn test_repeated_overwrites_no_memory_leak() {
 
 #[test]
 fn test_minimal_row_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let row = shape.allocate_pod();
 	assert!(!row.is_empty(), "Row should have validity bits and data");
 }
@@ -153,7 +153,7 @@ fn test_minimal_row_handling() {
 fn test_maximum_field_count() {
 	let types: Vec<ValueType> = (0..256)
 		.map(|i| match i % 5 {
-			0 => ValueType::Boolean,
+			0 => ValueType::Bool,
 			1 => ValueType::Int4,
 			2 => ValueType::Float64,
 			3 => ValueType::Utf8,

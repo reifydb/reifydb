@@ -101,7 +101,7 @@ fn create_params(id: Uuid7, name: &str, target: &str) -> Params {
 		("keyword", Value::none()),
 		("expected_ip", Value::none()),
 		("failure_threshold", Value::Int2(3)),
-		("enabled", Value::Boolean(true)),
+		("enabled", Value::Bool(true)),
 	])
 }
 
@@ -150,7 +150,7 @@ fn user_creates_monitor_with_client_id_and_server_time_and_initial_state() {
 	assert!(matches!(column(&row, "keyword"), Value::None { .. }), "an absent keyword must stay none");
 	assert!(matches!(column(&row, "expected_ip"), Value::None { .. }), "an absent expected_ip must stay none");
 	assert_eq!(column(&row, "failure_threshold"), Value::Int2(3));
-	assert_eq!(column(&row, "enabled"), Value::Boolean(true));
+	assert_eq!(column(&row, "enabled"), Value::Bool(true));
 	assert_eq!(column(&row, "status"), Value::Utf8("unknown".to_string()), "a new monitor is unchecked");
 	assert!(matches!(column(&row, "last_checked_at"), Value::None { .. }), "a new monitor has never been checked");
 	assert_eq!(column(&row, "consecutive_failures"), Value::Int4(0));

@@ -28,7 +28,7 @@ fn test_create_namespace() {
 
 	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Boolean(true));
+	assert_eq!(value_at(frame, 2), Value::Bool(true));
 
 	let r = instance.admin(
 		&mut txn,
@@ -43,7 +43,7 @@ fn test_create_namespace() {
 	let frame = &r[0];
 	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Boolean(false));
+	assert_eq!(value_at(frame, 2), Value::Bool(false));
 
 	let r = instance.admin(
 		&mut txn,

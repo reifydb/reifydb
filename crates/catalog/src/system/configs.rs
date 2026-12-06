@@ -60,7 +60,7 @@ pub fn configs() -> Arc<VTable> {
 				Column {
 					id: REQUIRES_RESTART,
 					name: "requires_restart".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+					constraint: TypeConstraint::unconstrained(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,

@@ -82,7 +82,7 @@ fn a_logical_op_over_two_non_nullable_columns_answers_a_non_nullable_column() {
 		)
 		.unwrap();
 
-		assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Boolean);
+		assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Bool);
 	}
 }
 
@@ -92,10 +92,7 @@ fn a_logical_op_where_one_side_is_nullable_with_no_none_rows_answers_a_nullable_
 	let frag = Fragment::internal("logic");
 	let nullable =
 		with_nulls(factory::bool("", [true, false]), NullBuffer::new(BooleanBuffer::new_set(2))).unwrap();
-	assert_eq!(
-		ColumnView::try_from(&nullable).unwrap().get_type(),
-		ValueType::Option(Box::new(ValueType::Boolean))
-	);
+	assert_eq!(ColumnView::try_from(&nullable).unwrap().get_type(), ValueType::Option(Box::new(ValueType::Bool)));
 
 	for op in [LogicalOp::And, LogicalOp::Or, LogicalOp::Xor] {
 		let result = execute_logical_op(
@@ -108,7 +105,7 @@ fn a_logical_op_where_one_side_is_nullable_with_no_none_rows_answers_a_nullable_
 
 		assert_eq!(
 			ColumnView::try_from(&result).unwrap().get_type(),
-			ValueType::Option(Box::new(ValueType::Boolean))
+			ValueType::Option(Box::new(ValueType::Bool))
 		);
 	}
 }
@@ -121,7 +118,7 @@ fn not_of_a_none_row_is_none_and_keeps_the_column_nullable() {
 
 	let result = prefix_apply(&input, &PrefixOperator::Not(frag.clone()), &frag).unwrap();
 
-	assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Option(Box::new(ValueType::Boolean)));
+	assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Option(Box::new(ValueType::Bool)));
 	let view = ColumnView::try_from(&result).unwrap();
 	let answers: Vec<String> = (0..3).map(|i| view.as_string(i)).collect();
 	assert_eq!(answers, vec!["false", "true", "none"]);
@@ -135,7 +132,7 @@ fn not_of_a_non_nullable_column_answers_a_non_nullable_column() {
 
 	let result = prefix_apply(&input, &PrefixOperator::Not(frag.clone()), &frag).unwrap();
 
-	assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Boolean);
+	assert_eq!(ColumnView::try_from(&result).unwrap().get_type(), ValueType::Bool);
 	let view = ColumnView::try_from(&result).unwrap();
 	assert_eq!(view.as_string(0), "false");
 	assert_eq!(view.as_string(1), "true");

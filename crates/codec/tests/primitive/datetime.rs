@@ -68,7 +68,7 @@ fn test_various_timestamps() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::DateTime, ValueType::Boolean, ValueType::DateTime, ValueType::Int64],
+		&[ValueType::DateTime, ValueType::Bool, ValueType::DateTime, ValueType::Int64],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -151,7 +151,7 @@ fn test_microsecond_precision() {
 
 #[test]
 fn test_try_get_datetime_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

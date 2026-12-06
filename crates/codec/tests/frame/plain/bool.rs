@@ -7,7 +7,7 @@ use reifydb_value::value::value_type::ValueType;
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<bool>) -> ColumnData {
-	data(ValueType::Boolean, BooleanArray::from(v))
+	data(ValueType::Bool, BooleanArray::from(v))
 }
 
 crate::plain_tests! {

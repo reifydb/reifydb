@@ -23,7 +23,7 @@ pub(crate) fn drop_authentication_method(
 		if plan.if_exists {
 			return single_row([
 				("method", Value::Utf8(name.to_string())),
-				("dropped", Value::Boolean(false)),
+				("dropped", Value::Bool(false)),
 			]);
 		}
 		return Err(CatalogError::NotFound {
@@ -47,5 +47,5 @@ pub(crate) fn drop_authentication_method(
 
 	services.catalog.drop_authentication_method(txn, method.id)?;
 
-	single_row([("method", Value::Utf8(name.to_string())), ("dropped", Value::Boolean(true))])
+	single_row([("method", Value::Utf8(name.to_string())), ("dropped", Value::Bool(true))])
 }

@@ -13,7 +13,7 @@ impl AsString for Value {
 			Value::None {
 				..
 			} => "none".to_string(),
-			Value::Boolean(b) => b.to_string(),
+			Value::Bool(b) => b.to_string(),
 			Value::Float4(f) => f.to_string(),
 			Value::Float64(f) => f.to_string(),
 			Value::Int1(i) => i.to_string(),

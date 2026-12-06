@@ -23,7 +23,7 @@ impl<'bump> Parser<'bump> {
 		Ok(match kind {
 			Literal::Number => AstLiteral::Number(AstLiteralNumber(token)),
 			Literal::Text => AstLiteral::Text(AstLiteralText(token)),
-			Literal::True | Literal::False => AstLiteral::Boolean(AstLiteralBoolean(token)),
+			Literal::True | Literal::False => AstLiteral::Bool(AstLiteralBoolean(token)),
 			Literal::None => AstLiteral::None(AstLiteralNone(token)),
 			Literal::Temporal => AstLiteral::Temporal(AstLiteralTemporal(token)),
 			Literal::Duration => AstLiteral::Duration(AstLiteralDuration(token)),

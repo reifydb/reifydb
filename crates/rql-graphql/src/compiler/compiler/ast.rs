@@ -88,8 +88,8 @@ impl<'bump> Compiler<'bump> {
 		let right = match &field.value {
 			AstValue::Int(t) => Ast::Literal(AstLiteral::Number(AstLiteralNumber(self.to_rql_token(*t)))),
 			AstValue::String(t) => Ast::Literal(AstLiteral::Text(AstLiteralText(self.to_rql_token(*t)))),
-			AstValue::Boolean(t) => {
-				Ast::Literal(AstLiteral::Boolean(AstLiteralBoolean(self.boolean_rql_token(*t))))
+			AstValue::Bool(t) => {
+				Ast::Literal(AstLiteral::Bool(AstLiteralBoolean(self.boolean_rql_token(*t))))
 			}
 			_ => return Err(CompilerError::UnsupportedOperation("Complex where values".to_string())),
 		};

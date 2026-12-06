@@ -145,7 +145,7 @@ impl ConstantExpression {
 			} => Value::none(),
 			ConstantExpression::Bool {
 				fragment,
-			} => Value::Boolean(parse_bool(fragment.clone())?),
+			} => Value::Bool(parse_bool(fragment.clone())?),
 			ConstantExpression::Number {
 				fragment,
 			} => Self::parse_number(fragment)?,

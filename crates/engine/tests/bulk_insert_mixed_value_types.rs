@@ -148,7 +148,7 @@ fn bulk_inserting_castable_values_of_mixed_types_stores_them_as_the_column_type(
 			vec![Value::float64(1.5), Value::float64(2.5)],
 		),
 		("int64", vec![Value::Int4(1), Value::Int64(2)], vec![Value::Int64(1), Value::Int64(2)]),
-		("int4", vec![Value::Boolean(true), Value::Int4(2)], vec![Value::Int4(1), Value::Int4(2)]),
+		("int4", vec![Value::Bool(true), Value::Int4(2)], vec![Value::Int4(1), Value::Int4(2)]),
 	];
 	for (column_type, values, stored) in cases {
 		for target in TARGETS {

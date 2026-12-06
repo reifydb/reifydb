@@ -176,7 +176,7 @@ fn report_params(f: &Fixture, success: bool) -> Params {
 		("region_id", f.region_id.into_value()),
 		("probe", f.service.into_value()),
 		("checked_at", now.into_value()),
-		("success", Value::Boolean(success)),
+		("success", Value::Bool(success)),
 		("response_time", Value::none()),
 		("status_code", Value::none()),
 		("error", Value::none()),

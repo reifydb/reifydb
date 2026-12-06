@@ -353,13 +353,13 @@ fn bool_slice_after_freeze_shares_the_bits_and_reads_at_the_offset() {
 		for i in 0..s.len() {
 			assert_eq!(
 				bool_array::get_value(&s, i),
-				Value::Boolean(bool_pattern(ROWS)[start + i]),
+				Value::Bool(bool_pattern(ROWS)[start + i]),
 				"slice {start}..{end} row {i}"
 			);
 		}
 		assert_eq!(
 			bool_array::get_value(&s, s.len()),
-			Value::none_of(ValueType::Boolean),
+			Value::none_of(ValueType::Bool),
 			"reading past the slice must be none even when the parent has the row"
 		);
 	}

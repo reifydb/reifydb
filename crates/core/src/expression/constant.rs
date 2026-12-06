@@ -93,7 +93,7 @@ impl ConstantExpression {
 			} => ValueType::Any,
 			ConstantExpression::Bool {
 				..
-			} => ValueType::Boolean,
+			} => ValueType::Bool,
 			ConstantExpression::Number {
 				..
 			} => ValueType::Int4,

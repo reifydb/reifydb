@@ -26,8 +26,8 @@ fn column_type(frames: &[Frame], name: &str) -> ValueType {
 fn assert_same_type_as_populated(t: &TestEngine, populated: &str, other: &str, rows: usize) {
 	// A Boolean on both sides would pass the equality, so the populated type itself must be the real one.
 	let expected = column_type(&t.query(populated), "x");
-	assert_ne!(expected, ValueType::Option(Box::new(ValueType::Boolean)), "populated query: {populated}");
-	assert_ne!(expected, ValueType::Boolean, "populated query: {populated}");
+	assert_ne!(expected, ValueType::Option(Box::new(ValueType::Bool)), "populated query: {populated}");
+	assert_ne!(expected, ValueType::Bool, "populated query: {populated}");
 
 	let frames = t.query(other);
 	assert_eq!(TestEngine::row_count(&frames), rows, "query: {other}");

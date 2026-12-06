@@ -30,7 +30,7 @@ use crate::{
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ValueType {
-	Boolean,
+	Bool,
 
 	Float4,
 
@@ -155,7 +155,7 @@ impl ValueType {
 	pub fn is_bool(&self) -> bool {
 		match self {
 			ValueType::Option(inner) => inner.is_bool(),
-			_ => matches!(self, ValueType::Boolean),
+			_ => matches!(self, ValueType::Bool),
 		}
 	}
 
@@ -254,7 +254,7 @@ impl ValueType {
 impl ValueType {
 	pub fn size(&self) -> usize {
 		match self {
-			ValueType::Boolean => 1,
+			ValueType::Bool => 1,
 			ValueType::Float4 => 4,
 			ValueType::Float64 => 8,
 			ValueType::Int1 => 1,
@@ -300,7 +300,7 @@ impl ValueType {
 
 	pub fn alignment(&self) -> usize {
 		match self {
-			ValueType::Boolean => 1,
+			ValueType::Bool => 1,
 			ValueType::Float4 => 4,
 			ValueType::Float64 => 8,
 			ValueType::Int1 => 1,

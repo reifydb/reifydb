@@ -12,7 +12,7 @@ fn casts_utf8_values() {
 
 #[test]
 fn rejects_non_string_values() {
-	let cfg = config(vec![("n", Value::Uint4(1)), ("f", Value::float64(1.0)), ("b", Value::Boolean(true))]);
+	let cfg = config(vec![("n", Value::Uint4(1)), ("f", Value::float64(1.0)), ("b", Value::Bool(true))]);
 	assert_eq!(rejected(cfg.str("n"), "n"), "CONV_006", "integers are not strings");
 	assert_eq!(rejected(cfg.str("f"), "f"), "CONV_006", "floats are not strings");
 	assert_eq!(rejected(cfg.str("b"), "b"), "CONV_006", "booleans are not strings");

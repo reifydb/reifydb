@@ -29,7 +29,7 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 
 #[test]
 fn test_set_bool() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);
@@ -71,7 +71,7 @@ fn test_set_dynamic_type() {
 
 #[test]
 fn test_set_multiple_fields() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Utf8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int4, ValueType::Utf8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);
@@ -95,7 +95,7 @@ fn test_set_multiple_fields() {
 
 #[test]
 fn test_set_all_fields() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Float64]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int4, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, false);
@@ -241,7 +241,7 @@ fn test_set_blob() {
 fn test_set_pattern() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Boolean, ValueType::Boolean, ValueType::Boolean, ValueType::Boolean, ValueType::Boolean],
+		&[ValueType::Bool, ValueType::Bool, ValueType::Bool, ValueType::Bool, ValueType::Bool],
 	);
 	let mut row = shape.allocate_pod();
 

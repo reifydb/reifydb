@@ -154,7 +154,7 @@ fn request_history_schema(namespace: NamespaceId) -> RingBufferToCreate {
 			metric_col("fingerprint", ValueType::Utf8),
 			metric_col("total", ValueType::Duration),
 			metric_col("compute", ValueType::Duration),
-			metric_col("success", ValueType::Boolean),
+			metric_col("success", ValueType::Bool),
 			metric_col("statement_count", ValueType::Uint64),
 			metric_col("normalized_rql", ValueType::Utf8),
 		],

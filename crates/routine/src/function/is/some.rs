@@ -38,7 +38,7 @@ impl<'a> Routine<FunctionContext<'a>> for IsSome {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Boolean
+		ValueType::Bool
 	}
 
 	fn propagates_options(&self) -> bool {
@@ -59,7 +59,7 @@ impl<'a> Routine<FunctionContext<'a>> for IsSome {
 			Some(nulls) => nulls.inner().clone(),
 		};
 
-		Ok(array_column(ctx.fragment.text(), ValueType::Boolean, Arc::new(BooleanArray::new(values, None))))
+		Ok(array_column(ctx.fragment.text(), ValueType::Bool, Arc::new(BooleanArray::new(values, None))))
 	}
 }
 

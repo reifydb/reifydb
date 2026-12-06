@@ -31,7 +31,7 @@ fn uuid7() -> reifydb_value::value::uuid::Uuid7 {
 
 fn base_values() -> Vec<Value> {
 	vec![
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-2.25f64).unwrap()),
 		Value::Int1(-8),
@@ -105,7 +105,7 @@ fn a_none_marker_at_or_beyond_the_option_depth_is_rejected() {
 #[test]
 fn garbage_text_is_rejected_with_the_type_in_the_message() {
 	let cases = [
-		(ValueType::Boolean, "yes"),
+		(ValueType::Bool, "yes"),
 		(ValueType::Int4, "abc"),
 		(ValueType::Int1, "200"),
 		(ValueType::Uint2, "-1"),

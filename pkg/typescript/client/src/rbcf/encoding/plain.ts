@@ -23,7 +23,7 @@ export function decodePlain(
 ): string[] {
     const out = new Array<string>(rowCount);
     switch (typeName) {
-        case "Boolean": {
+        case "Bool": {
             const bits = decodeBitvec(data, rowCount);
             for (let i = 0; i < rowCount; i++) out[i] = bits[i] ? "true" : "false";
             return out;

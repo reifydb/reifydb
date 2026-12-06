@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { columnsToRows, decode } from '../src/decoder';
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
     Float4Value, Float64Value,
     Int4Value, DurationValue, TimeValue,
     NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue
@@ -12,26 +12,26 @@ import { NONE_VALUE, noneMarker, noneMarkerDepth } from '../src/constant';
 
 describe('decode', () => {
     it('should decode Boolean type with "true" value', () => {
-        const pair = { type: 'Boolean' as const, value: 'true' };
+        const pair = { type: 'Bool' as const, value: 'true' };
         const result = decode(pair);
 
-        expect(result).toBeInstanceOf(BooleanValue);
-        expect(result.type).toBe('Boolean');
+        expect(result).toBeInstanceOf(BoolValue);
+        expect(result.type).toBe('Bool');
         expect(result.valueOf()).toBe(true);
     });
 
     it('should decode Boolean type with "false" value', () => {
-        const pair = { type: 'Boolean' as const, value: 'false' };
+        const pair = { type: 'Bool' as const, value: 'false' };
         const result = decode(pair);
 
-        expect(result).toBeInstanceOf(BooleanValue);
-        expect(result.type).toBe('Boolean');
+        expect(result).toBeInstanceOf(BoolValue);
+        expect(result.type).toBe('Bool');
         expect(result.valueOf()).toBe(false);
     });
 
     it('should reject a Boolean cell that is empty', () => {
         // the server never renders a Boolean as empty text, so an empty cell is malformed
-        expect(() => decode({ type: 'Boolean' as const, value: '' })).toThrow();
+        expect(() => decode({ type: 'Bool' as const, value: '' })).toThrow();
     });
 
     it('should decode Int4 type with positive number', () => {
@@ -91,7 +91,7 @@ describe('decode', () => {
     });
 
     it('should handle round-trip encoding/decoding for Boolean', () => {
-        const original = new BooleanValue(true);
+        const original = new BoolValue(true);
         const encoded = original.encode();
         const decoded = decode(encoded);
 
@@ -242,10 +242,10 @@ describe('decode', () => {
         });
 
         it('should decode Option<Boolean> with true value', () => {
-            const pair = { type: { Option: 'Boolean' as const }, value: 'true' };
+            const pair = { type: { Option: 'Bool' as const }, value: 'true' };
             const result = decode(pair);
 
-            expect(result).toBeInstanceOf(BooleanValue);
+            expect(result).toBeInstanceOf(BoolValue);
             expect(result.valueOf()).toBe(true);
         });
 
@@ -442,11 +442,11 @@ describe('decode', () => {
         });
 
         it('should decode Option<Boolean> with none value and preserve innerType', () => {
-            const pair = { type: { Option: 'Boolean' as const }, value: NONE_VALUE };
+            const pair = { type: { Option: 'Bool' as const }, value: NONE_VALUE };
             const result = decode(pair);
 
             expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toBe('Boolean');
+            expect((result as NoneValue).innerType).toBe('Bool');
         });
 
         it('should decode an empty Option<Utf8> payload as the empty string, not as none', () => {

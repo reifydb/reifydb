@@ -13,8 +13,8 @@ fn values(array: &BooleanArray) -> Vec<bool> {
 #[test]
 fn get_value_and_as_string_past_the_end_read_as_none() {
 	let array = BooleanArray::from(vec![true, false]);
-	assert_eq!(get_value(&array, 1), Value::Boolean(false));
-	assert_eq!(get_value(&array, 2), Value::none_of(ValueType::Boolean));
+	assert_eq!(get_value(&array, 1), Value::Bool(false));
+	assert_eq!(get_value(&array, 2), Value::none_of(ValueType::Bool));
 	assert_eq!(as_string(&array, 0), "true");
 	assert_eq!(as_string(&array, 2), "none");
 }

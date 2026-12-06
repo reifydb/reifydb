@@ -35,7 +35,7 @@ use crate::{
 pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
 	matches!(
 		ty,
-		ValueType::Boolean
+		ValueType::Bool
 			| ValueType::Float4 | ValueType::Float64
 			| ValueType::Int1 | ValueType::Int2
 			| ValueType::Int4 | ValueType::Int64
@@ -276,8 +276,8 @@ impl KeySerializer {
 					.expect("option nesting in a key none inner exceeds the supported depth");
 				self.buffer.push(tag.byte());
 			}
-			Value::Boolean(b) => {
-				self.buffer.push(ValueKind::Boolean.byte());
+			Value::Bool(b) => {
+				self.buffer.push(ValueKind::Bool.byte());
 				self.extend_bool(*b);
 			}
 			Value::Float4(f) => {

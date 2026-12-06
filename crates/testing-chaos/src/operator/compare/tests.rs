@@ -188,7 +188,7 @@ fn format_value_strips_type_wrappers() {
 	assert_eq!(format_value(&Value::uint64(42u64)), "42");
 	assert_eq!(format_value(&Value::int64(-7_i64)), "-7");
 	assert_eq!(format_value(&Value::utf8("hello")), "hello");
-	assert_eq!(format_value(&Value::Boolean(true)), "true");
+	assert_eq!(format_value(&Value::Bool(true)), "true");
 }
 
 #[test]

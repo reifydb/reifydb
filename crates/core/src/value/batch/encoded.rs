@@ -295,7 +295,7 @@ fn append_encoded(
 	index: usize,
 ) -> bool {
 	match (&mut column.inner, value_type) {
-		(TypedBuilder::Bool(builder), ValueType::Boolean) => {
+		(TypedBuilder::Bool(builder), ValueType::Bool) => {
 			builder.append_value(shape.get::<bool>(bytes, index));
 		}
 		(TypedBuilder::Float4(builder), ValueType::Float4) => match shape.get::<f32>(bytes, index) {

@@ -42,7 +42,7 @@ pub fn to_boolean(data: &ColumnView, lazy_fragment: impl LazyFragment) -> Result
 			let from = data.get_type();
 			Err(TypeError::UnsupportedCast {
 				from,
-				to: ValueType::Boolean,
+				to: ValueType::Bool,
 				fragment: lazy_fragment.fragment(),
 			}
 			.into())
@@ -59,7 +59,7 @@ fn to_bool<T>(
 where
 	T: Copy + Display + IsNumber + Default,
 {
-	let mut out = ColumnBuilder::with_capacity(ValueType::Boolean, container.len());
+	let mut out = ColumnBuilder::with_capacity(ValueType::Bool, container.len());
 	for &value in container {
 		match validate(value) {
 			Some(b) => out.push::<bool>(b),
@@ -136,7 +136,7 @@ fn from_utf8(
 	name: &str,
 	lazy_fragment: impl LazyFragment,
 ) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let mut out = ColumnBuilder::with_capacity(ValueType::Boolean, container.len());
+	let mut out = ColumnBuilder::with_capacity(ValueType::Bool, container.len());
 	for idx in 0..container.len() {
 		if container.is_valid(idx) {
 			let temp_fragment = Fragment::internal(container.value(idx));

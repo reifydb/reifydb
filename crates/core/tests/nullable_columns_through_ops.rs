@@ -264,7 +264,7 @@ matrix! {
 	float64 => ValueType::Float64, |rows| factory::float64("c", rows.iter().map(|&row| [1.5, 99.25, -3.0, 4.0][row]));
 	int128 => ValueType::Int128, |rows| factory::int128("c", rows.iter().map(|&row| [1, 99, -3, i128::MAX][row]));
 	uint128 => ValueType::Uint128, |rows| factory::uint128("c", rows.iter().map(|&row| [1, 99, 3, u128::MAX][row]));
-	boolean => ValueType::Boolean, |rows| {
+	boolean => ValueType::Bool, |rows| {
 		factory::bool("c", rows.iter().map(|&row| [false, true, false, true][row]))
 	};
 	utf8 => ValueType::Utf8, |rows| factory::utf8("c", rows.iter().map(|&row| ["a", "placeholder", "", "dd"][row]));
@@ -308,7 +308,7 @@ matrix! {
 	};
 	any => ValueType::Any, |rows| {
 		factory::any("c", rows.iter().map(|&row| {
-			[Value::Int4(1), Value::Utf8("placeholder".to_string()), Value::Boolean(true), Value::Int64(4)][row]
+			[Value::Int4(1), Value::Utf8("placeholder".to_string()), Value::Bool(true), Value::Int64(4)][row]
 				.clone()
 		}))
 	};

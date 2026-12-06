@@ -181,7 +181,7 @@ pub(crate) fn unsupported_column(kind: ValueKind) -> SdkError {
 pub(crate) fn column_type(kind: ValueKind) -> Result<ValueType, SdkError> {
 	if !matches!(
 		kind,
-		ValueKind::Boolean
+		ValueKind::Bool
 			| ValueKind::Uint1 | ValueKind::Uint2
 			| ValueKind::Uint4 | ValueKind::Uint64
 			| ValueKind::Uint128 | ValueKind::Int1

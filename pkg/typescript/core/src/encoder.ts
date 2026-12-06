@@ -41,7 +41,7 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
     }
 
     if (typeof value === 'boolean') {
-        return { type: 'Boolean', value: value.toString() };
+        return { type: 'Bool', value: value.toString() };
     }
 
     if (typeof value === 'number') {

@@ -92,7 +92,7 @@ fn a_predicate_over_a_nullable_column_with_no_none_rows_keeps_the_column_nullabl
 	let result = call(&TextContains::new(), "text::contains", vec![nullable, utf8("arg1", ["ab", "ab"])]).unwrap();
 	let view = ColumnView::try_from(&result).unwrap();
 
-	assert_eq!(view.get_type(), ValueType::Option(Box::new(ValueType::Boolean)));
+	assert_eq!(view.get_type(), ValueType::Option(Box::new(ValueType::Bool)));
 	assert_eq!(view.get_value(0).to_string(), "true");
 	assert_eq!(view.get_value(1).to_string(), "true");
 }
@@ -108,7 +108,7 @@ fn a_predicate_over_two_non_nullable_columns_answers_a_non_nullable_boolean() {
 	.unwrap();
 	let view = ColumnView::try_from(&result).unwrap();
 
-	assert_eq!(view.get_type(), ValueType::Boolean);
+	assert_eq!(view.get_type(), ValueType::Bool);
 	assert_eq!(view.get_value(0).to_string(), "true");
 	assert_eq!(view.get_value(1).to_string(), "false");
 }

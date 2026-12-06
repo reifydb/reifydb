@@ -61,8 +61,8 @@ fn is_none_and_is_some_answer_a_non_nullable_boolean_for_every_input_shape() {
 		let none = ColumnView::try_from(&none).unwrap();
 		let some = ColumnView::try_from(&some).unwrap();
 
-		assert_eq!(none.get_type(), ValueType::Boolean, "is::none over a {label} column");
-		assert_eq!(some.get_type(), ValueType::Boolean, "is::some over a {label} column");
+		assert_eq!(none.get_type(), ValueType::Bool, "is::none over a {label} column");
+		assert_eq!(some.get_type(), ValueType::Bool, "is::some over a {label} column");
 	}
 }
 

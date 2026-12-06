@@ -78,7 +78,7 @@ pub fn columns() -> Arc<VTable> {
 				Column {
 					id: AUTO_INCREMENT,
 					name: "auto_increment".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+					constraint: TypeConstraint::unconstrained(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(6),
 					auto_increment: false,

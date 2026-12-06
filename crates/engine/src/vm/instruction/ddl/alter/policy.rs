@@ -20,5 +20,5 @@ pub(crate) fn alter_policy(
 
 	services.catalog.alter_policy(txn, policy.id, plan.enable)?;
 
-	single_row([("policy", Value::Utf8(name.to_string())), ("altered", Value::Boolean(true))])
+	single_row([("policy", Value::Utf8(name.to_string())), ("altered", Value::Bool(true))])
 }

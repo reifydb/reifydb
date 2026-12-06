@@ -23,7 +23,7 @@ impl FromStr for ValueType {
 			return parse_composite(name.trim(), &split_top_level(args));
 		}
 		match upper.as_str() {
-			"BOOL" | "BOOLEAN" => Ok(ValueType::Boolean),
+			"BOOL" | "BOOLEAN" => Ok(ValueType::Bool),
 			"FLOAT4" => Ok(ValueType::Float4),
 			"FLOAT64" => Ok(ValueType::Float64),
 			"INT1" => Ok(ValueType::Int1),

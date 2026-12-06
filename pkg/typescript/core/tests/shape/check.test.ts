@@ -153,7 +153,7 @@ describe('checkFrames', () => {
         expect(() => checkFrames([at], [Shape.object({at: Shape.string()})])).toThrow('column "at": expected Utf8, got DateTime');
         const label: Frame = {columns: [{name: 'label', type: 'Utf8', payload: ['x']}]};
         expect(() => checkFrames([label], [Shape.object({label: Shape.decimal()})])).not.toThrow();
-        expect(() => checkFrames([label], [Shape.object({label: Shape.boolean()})])).toThrow('column "label": expected Boolean, got Utf8');
+        expect(() => checkFrames([label], [Shape.object({label: Shape.bool()})])).toThrow('column "label": expected Boolean, got Utf8');
     });
 
     it('lets a value shape accept a narrower numeric type, since the requested type can hold every value of it', () => {

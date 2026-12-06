@@ -167,10 +167,8 @@ impl NestedLoopJoinNode {
 				let mut all_true = true;
 				for lowered_expr in &self.context.lowered {
 					let col = lowered_expr.evaluate(&exec_ctx)?;
-					all_true &= matches!(
-						ColumnView::try_from(&col)?.get_value(0),
-						Value::Boolean(true)
-					);
+					all_true &=
+						matches!(ColumnView::try_from(&col)?.get_value(0), Value::Bool(true));
 				}
 
 				if all_true {

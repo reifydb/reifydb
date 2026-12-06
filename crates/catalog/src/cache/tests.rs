@@ -69,7 +69,7 @@ fn test_set_optional_duration_to_typed_none_is_accepted() {
 #[test]
 fn test_set_optional_duration_wrong_type_returns_type_mismatch_not_validate_error() {
 	let catalog = CatalogCache::new();
-	let bad = Value::Boolean(true);
+	let bad = Value::Bool(true);
 	let err = catalog.set_config(ConfigKey::MetricsSnapshotInterval, CommitVersion(1), bad).unwrap_err();
 	assert_eq!(err.code, "CA_052", "expected ConfigTypeMismatch (CA_052)");
 }

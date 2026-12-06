@@ -31,7 +31,7 @@ describe('Option', () => {
             expect(Option.from(undefined, 'Utf8').type).toEqual({Option: 'Utf8'});
             expect(Option.from(0, 'Int4').unwrap()).toBe(0);
             expect(Option.from('', 'Utf8').unwrap()).toBe('');
-            expect(Option.from(false, 'Boolean').unwrap()).toBe(false);
+            expect(Option.from(false, 'Bool').unwrap()).toBe(false);
         });
     });
 

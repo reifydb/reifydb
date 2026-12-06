@@ -119,7 +119,7 @@ pub fn binary_op_unwrap_option(
 		let ty = if ColumnView::try_from(left)?.is_untyped_none()
 			|| ColumnView::try_from(right)?.is_untyped_none()
 		{
-			ValueType::Boolean
+			ValueType::Bool
 		} else {
 			ColumnView::try_from(&inner(&empty_like(&left_data)?, &empty_like(&right_data)?)?)?.get_type()
 		};
@@ -144,7 +144,7 @@ pub fn unary_op_unwrap_option(
 
 	if is_all_none(nulls.as_ref()) {
 		let ty = if ColumnView::try_from(col)?.is_untyped_none() {
-			ValueType::Boolean
+			ValueType::Bool
 		} else {
 			ColumnView::try_from(&inner(&empty_like(&inner_data)?)?)?.get_type()
 		};

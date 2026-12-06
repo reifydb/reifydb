@@ -24,7 +24,7 @@ fn rejects_uint128_above_i128_max() {
 
 #[test]
 fn rejects_non_integer() {
-	let cfg = config(vec![("f", Value::float64(1.0)), ("b", Value::Boolean(true))]);
+	let cfg = config(vec![("f", Value::float64(1.0)), ("b", Value::Bool(true))]);
 	assert_eq!(rejected(cfg.i128("f"), "f"), "CONV_006");
 	assert_eq!(rejected(cfg.i128("b"), "b"), "CONV_006");
 }

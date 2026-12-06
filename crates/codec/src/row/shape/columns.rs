@@ -45,7 +45,7 @@ impl RowShape {
 				other => other,
 			};
 			match (field_type, &view.data) {
-				(ValueType::Boolean, ViewData::Bool(a)) => typed(self, rows, index, view, |row, i| {
+				(ValueType::Bool, ViewData::Bool(a)) => typed(self, rows, index, view, |row, i| {
 					self.set::<bool>(row, index, a.value(i))
 				}),
 				(ValueType::Float4, ViewData::Float4(a)) => typed(self, rows, index, view, |row, i| {

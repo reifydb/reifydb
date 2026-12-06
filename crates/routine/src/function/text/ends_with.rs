@@ -40,7 +40,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextEndsWith {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Boolean
+		ValueType::Bool
 	}
 
 	fn execute(
@@ -64,7 +64,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextEndsWith {
 			) => {
 				let result_col_data = text_predicate(ctx, str_container, suffix_container, ends_with)?;
 
-				Ok(array_column(ctx.fragment.text(), ValueType::Boolean, Arc::new(result_col_data)))
+				Ok(array_column(ctx.fragment.text(), ValueType::Bool, Arc::new(result_col_data)))
 			}
 			(
 				ViewData::Utf8 {

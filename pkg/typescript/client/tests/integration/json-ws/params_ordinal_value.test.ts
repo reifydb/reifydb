@@ -5,7 +5,7 @@ import {waitForDatabase} from "../setup";
 import {Client, JsonWsClient} from "../../../src";
 import {expectSingleValueResult} from "./test-helper";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
+    BoolValue, Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
     Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
     Float4Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
@@ -40,13 +40,13 @@ describe('Ordinal Parameters (Value)', () => {
 
     describe('admin', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
-                [new BooleanValue(true)]
+                [new BoolValue(true)]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {
@@ -266,13 +266,13 @@ describe('Ordinal Parameters (Value)', () => {
 
     describe('command', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
-                [new BooleanValue(true)]
+                [new BoolValue(true)]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {
@@ -492,13 +492,13 @@ describe('Ordinal Parameters (Value)', () => {
 
     describe('query', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
-                [new BooleanValue(true)]
+                [new BoolValue(true)]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {

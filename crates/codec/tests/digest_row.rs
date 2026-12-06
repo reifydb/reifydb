@@ -129,7 +129,7 @@ fn two_digest_columns_next_to_fixed_size_columns_survive_every_rewrite() {
 		ValueType::Utf8,
 		ValueType::Float64,
 		second_type,
-		ValueType::Boolean,
+		ValueType::Bool,
 	]);
 	let first = digest_of(ValueType::Float64, 10_000, spread_values(&ValueType::Float64, 50));
 	let second = digest_of(ValueType::Duration, 50_000, spread_values(&ValueType::Duration, 20));
@@ -139,7 +139,7 @@ fn two_digest_columns_next_to_fixed_size_columns_survive_every_rewrite() {
 		Value::Utf8("between".to_string()),
 		Value::float64(2.5),
 		Value::Digest(Box::new(second.clone())),
-		Value::Boolean(true),
+		Value::Bool(true),
 	];
 	let mut row = shape.allocate_table();
 	shape.set_values(&mut row, &values);

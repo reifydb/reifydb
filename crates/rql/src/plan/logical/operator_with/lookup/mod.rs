@@ -9,7 +9,7 @@ use crate::{
 	duration::{DurationBound, compile_duration},
 	plan::logical::{
 		Compiler,
-		operator_with::{boolean, entries, exact_or_default, literal, literal_boolean, unknown_key},
+		operator_with::{bool, entries, exact_or_default, literal, literal_boolean, unknown_key},
 	},
 };
 
@@ -26,7 +26,7 @@ impl<'bump> Compiler<'bump> {
 					forget_key = Some(entry.key.fragment());
 				}
 				Some("emit") => lookup.emit = compile_lookup_emit(entry)?,
-				Some("exact") => exact = Some((boolean(entry)?, entry)),
+				Some("exact") => exact = Some((bool(entry)?, entry)),
 				_ => return Err(unknown_key(entry, "drop, forget, emit, or exact")),
 			}
 		}

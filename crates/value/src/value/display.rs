@@ -11,8 +11,8 @@ use crate::value::Value;
 impl Display for Value {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
-			Value::Boolean(true) => f.write_str("true"),
-			Value::Boolean(false) => f.write_str("false"),
+			Value::Bool(true) => f.write_str("true"),
+			Value::Bool(false) => f.write_str("false"),
 			Value::Float4(value) => Display::fmt(value, f),
 			Value::Float64(value) => Display::fmt(value, f),
 			Value::Int1(value) => Display::fmt(value, f),

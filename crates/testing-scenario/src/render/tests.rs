@@ -30,7 +30,7 @@ fn missing_value_renders_as_none() {
 fn numeric_and_boolean_literals_are_bare() {
 	assert_eq!(literal(&Value::Int64(42)), "42");
 	assert_eq!(literal(&Value::Int64(-7)), "-7");
-	assert_eq!(literal(&Value::Boolean(true)), "true");
+	assert_eq!(literal(&Value::Bool(true)), "true");
 }
 
 #[test]

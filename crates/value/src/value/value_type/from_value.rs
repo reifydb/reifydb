@@ -13,7 +13,7 @@ impl From<&Value> for ValueType {
 			Value::None {
 				inner,
 			} => ValueType::Option(Box::new(inner.clone())),
-			Value::Boolean(_) => ValueType::Boolean,
+			Value::Bool(_) => ValueType::Bool,
 			Value::Float4(_) => ValueType::Float4,
 			Value::Float64(_) => ValueType::Float64,
 			Value::Int1(_) => ValueType::Int1,

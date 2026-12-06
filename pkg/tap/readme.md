@@ -198,7 +198,7 @@ describe('Named Parameters - Primitive Types', () => {
         const frames = await client.command(
             'MAP $bool_val as result',
             {bool_val: true},
-            [Schema.object({result: Schema.boolean()})]
+            [Schema.object({result: Schema.bool()})]
         );
         expectSingleResult(frames, true, 'boolean');
     });

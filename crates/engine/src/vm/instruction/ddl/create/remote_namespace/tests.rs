@@ -33,7 +33,7 @@ fn test_create_remote_namespace() {
 	let frame = &r[0];
 
 	assert_eq!(value_at(frame, 0), Value::Utf8("remote_ns".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Boolean(true));
+	assert_eq!(value_at(frame, 1), Value::Bool(true));
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn test_create_remote_namespace_if_not_exists() {
 	}
 	let frame = &r[0];
 	assert_eq!(value_at(frame, 0), Value::Utf8("remote_ns".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Boolean(false));
+	assert_eq!(value_at(frame, 1), Value::Bool(false));
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn test_create_remote_namespace_nested() {
 	let frame = &r[0];
 
 	assert_eq!(value_at(frame, 0), Value::Utf8("blockchain::protocol".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Boolean(true));
+	assert_eq!(value_at(frame, 1), Value::Bool(true));
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {

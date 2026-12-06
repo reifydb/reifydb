@@ -234,7 +234,7 @@ fn constant_fragment(constant: &ConstantExpression, value_type: &ValueType) -> O
 		} if *value_type == ValueType::Utf8 => Some(fragment.clone()),
 		ConstantExpression::Bool {
 			fragment,
-		} if *value_type == ValueType::Boolean => Some(fragment.clone()),
+		} if *value_type == ValueType::Bool => Some(fragment.clone()),
 		ConstantExpression::Number {
 			fragment,
 		} if value_type.is_number() => Some(fragment.clone()),
@@ -244,7 +244,7 @@ fn constant_fragment(constant: &ConstantExpression, value_type: &ValueType) -> O
 
 fn partition_value(value_type: &ValueType, fragment: Fragment) -> Option<Value> {
 	match value_type {
-		ValueType::Boolean => parse_bool(fragment).ok().map(Value::Boolean),
+		ValueType::Bool => parse_bool(fragment).ok().map(Value::Bool),
 		ValueType::Int1 => parse_primitive_int::<i8>(fragment).ok().map(Value::Int1),
 		ValueType::Int2 => parse_primitive_int::<i16>(fragment).ok().map(Value::Int2),
 		ValueType::Int4 => parse_primitive_int::<i32>(fragment).ok().map(Value::Int4),

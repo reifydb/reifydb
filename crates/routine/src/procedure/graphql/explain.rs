@@ -334,7 +334,7 @@ fn render(ast: &Ast<'_>) -> String {
 		Ast::Identifier(ident) => ident.text().to_string(),
 		Ast::Literal(AstLiteral::Number(n)) => n.value().to_string(),
 		Ast::Literal(AstLiteral::Text(t)) => format!("'{}'", t.value()),
-		Ast::Literal(AstLiteral::Boolean(b)) => b.value().to_string(),
+		Ast::Literal(AstLiteral::Bool(b)) => b.value().to_string(),
 		Ast::Infix(infix) => match &infix.operator {
 			InfixOperator::AccessTable(_) | InfixOperator::AccessNamespace(_) => format!(
 				"{}{}{}",

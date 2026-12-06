@@ -23,7 +23,7 @@ pub(crate) fn drop_view(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("view", Value::Utf8(plan.view_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -80,6 +80,6 @@ pub(crate) fn drop_view(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("view", Value::Utf8(plan.view_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

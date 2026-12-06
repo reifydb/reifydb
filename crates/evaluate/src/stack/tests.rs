@@ -11,7 +11,7 @@ use super::*;
 
 fn create_test_columns(values: Vec<Value>) -> RecordBatch {
 	if values.is_empty() {
-		return batch(vec![none_typed("test_col", ValueType::Boolean, 0)]).unwrap();
+		return batch(vec![none_typed("test_col", ValueType::Bool, 0)]).unwrap();
 	}
 
 	let empty = none_typed("test_col", values[0].get_type(), 0);

@@ -126,7 +126,7 @@ function concat(parts: Uint8Array[]): Uint8Array {
 
 function placeholderFor(base: TypeName): string {
     switch (base) {
-        case "Boolean": return "false";
+        case "Bool": return "false";
         case "Utf8":
         case "Blob":
         case "Any": return "";
@@ -149,7 +149,7 @@ interface EncodedData { data: Uint8Array; offsets: Uint8Array; }
 function encodePlainData(base: TypeName, cells: string[]): EncodedData {
     const w = new BinaryWriter(cells.length * 8);
     switch (base) {
-        case "Boolean": {
+        case "Bool": {
             const bits = cells.map((s) => s === "true");
             return { data: encodeBitvec(bits), offsets: new Uint8Array(0) };
         }

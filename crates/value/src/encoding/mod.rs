@@ -235,7 +235,7 @@ macro_rules! row_field {
 }
 
 row_field!(
-	bool => Boolean,
+	bool => Bool,
 	f32 => Float4,
 	f64 => Float64,
 	i8 => Int1,

@@ -152,11 +152,11 @@ fn a_utf8_column_gets_min_and_max() {
 
 #[test]
 fn a_boolean_column_gets_min_and_max() {
-	let chunks = chunks(ValueType::Boolean, false, vec![factory::bool("flag", vec![true, false])]);
-	let t = data(vec![("flag", ValueType::Boolean, chunks)]);
+	let chunks = chunks(ValueType::Bool, false, vec![factory::bool("flag", vec![true, false])]);
+	let t = data(vec![("flag", ValueType::Bool, chunks)]);
 	let stats = stats_of(&t);
-	assert_eq!(stats[0].min, Some(Value::Boolean(false)));
-	assert_eq!(stats[0].max, Some(Value::Boolean(true)));
+	assert_eq!(stats[0].min, Some(Value::Bool(false)));
+	assert_eq!(stats[0].max, Some(Value::Bool(true)));
 }
 
 #[test]

@@ -3,8 +3,8 @@
 import {Type, Value, TypeValuePair} from ".";
 import {NONE_VALUE} from "../constant";
 
-export class BooleanValue implements Value {
-    readonly type: Type = "Boolean" as const;
+export class BoolValue implements Value {
+    readonly type: Type = "Bool" as const;
     public readonly value: boolean;
 
     constructor(value: boolean) {
@@ -17,7 +17,7 @@ export class BooleanValue implements Value {
         this.value = value;
     }
 
-    static parse(str: string): BooleanValue {
+    static parse(str: string): BoolValue {
         const trimmed = str.trim().toLowerCase();
 
         if (trimmed === '' || trimmed === NONE_VALUE) {
@@ -25,11 +25,11 @@ export class BooleanValue implements Value {
         }
 
         if (trimmed === 'true') {
-            return new BooleanValue(true);
+            return new BoolValue(true);
         }
 
         if (trimmed === 'false') {
-            return new BooleanValue(false);
+            return new BoolValue(false);
         }
 
         throw new Error(`Cannot parse "${str}" as Boolean`);
@@ -51,7 +51,7 @@ export class BooleanValue implements Value {
             return false;
         }
         
-        const otherBoolean = other as BooleanValue;
+        const otherBoolean = other as BoolValue;
         return this.value === otherBoolean.value;
     }
 

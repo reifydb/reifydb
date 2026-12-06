@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {
     BlobValue,
-    BooleanValue,
+    BoolValue,
     DateValue,
     DateTimeValue,
     Float4Value,
@@ -31,7 +31,7 @@ describe('NONE_VALUE parsing', () => {
 
     it('should reject NONE_VALUE for Boolean', () => {
         // a non-option Boolean must always be defined, so the none marker is not a Boolean value
-        expect(() => BooleanValue.parse(noneString)).toThrow();
+        expect(() => BoolValue.parse(noneString)).toThrow();
     });
 
     it('should reject NONE_VALUE for Utf8', () => {

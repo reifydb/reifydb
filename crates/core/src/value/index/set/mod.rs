@@ -17,7 +17,7 @@ impl IndexShape {
 	pub fn set_bool(&self, key: &mut EncodedIndexKey, index: usize, value: impl Into<bool>) {
 		let field = &self.fields[index];
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Boolean);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Bool);
 		}
 		key.set_valid(index, true);
 

@@ -95,10 +95,10 @@ impl FilterOperator {
 			for (row_idx, mask_val) in mask.iter_mut().enumerate() {
 				if *mask_val {
 					match result_col.get_value(row_idx) {
-						Value::Boolean(true) => {}
-						Value::Boolean(false) => *mask_val = false,
+						Value::Bool(true) => {}
+						Value::Bool(false) => *mask_val = false,
 						Value::None {
-							inner: ValueType::Boolean,
+							inner: ValueType::Bool,
 						} => *mask_val = false,
 						result => {
 							return internal_err!(

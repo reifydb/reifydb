@@ -6,7 +6,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_bool() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 	shape.set::<bool>(&mut row, 0, true);
 	assert!(shape.get::<bool>(&row, 0));
@@ -14,7 +14,7 @@ fn test_set_get_bool() {
 
 #[test]
 fn test_try_get_bool() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<bool>(&row, 0), None);
@@ -25,7 +25,7 @@ fn test_try_get_bool() {
 
 #[test]
 fn test_false() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 	shape.set::<bool>(&mut row, 0, false);
 	assert!(!shape.get::<bool>(&row, 0));
@@ -34,7 +34,7 @@ fn test_false() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int4, ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);
@@ -48,7 +48,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

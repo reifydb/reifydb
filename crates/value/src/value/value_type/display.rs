@@ -11,7 +11,7 @@ use crate::value::value_type::ValueType;
 impl Display for ValueType {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
 		match self {
-			ValueType::Boolean => f.write_str("Boolean"),
+			ValueType::Bool => f.write_str("Bool"),
 			ValueType::Float4 => f.write_str("Float4"),
 			ValueType::Float64 => f.write_str("Float64"),
 			ValueType::Int1 => f.write_str("Int1"),

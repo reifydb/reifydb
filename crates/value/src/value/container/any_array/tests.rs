@@ -31,7 +31,7 @@ fn digest() -> Digest {
 
 fn every_variant() -> Vec<Value> {
 	vec![
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-0.0f64).unwrap()),
 		Value::Int1(-8),
@@ -56,12 +56,12 @@ fn every_variant() -> Vec<Value> {
 		Value::Uuid7(Uuid7(StdUuid::from_u128(77))),
 		Value::Blob(Blob::new(vec![1, 2, 3])),
 		Value::Decimal(Decimal::from_parts(i256::from_i128(150), 2).unwrap()),
-		Value::Any(Box::new(Value::Boolean(false))),
+		Value::Any(Box::new(Value::Bool(false))),
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
 		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int4)])),
 		Value::List(vec![Value::Int4(1), Value::none_of(ValueType::Int4)]),
 		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
-		Value::Tuple(vec![Value::Boolean(true), Value::none()]),
+		Value::Tuple(vec![Value::Bool(true), Value::none()]),
 		Value::Digest(Box::new(digest())),
 	]
 }

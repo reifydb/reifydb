@@ -12,7 +12,7 @@
               "true",
               "false"
             ],
-            "type": "Boolean"
+            "type": "Bool"
           }
         ]
       }
@@ -25,7 +25,7 @@
           {
             "name": "val",
             "payload": [],
-            "type": "Boolean"
+            "type": "Bool"
           }
         ]
       }
@@ -40,7 +40,7 @@
             "payload": [
               "true"
             ],
-            "type": "Boolean"
+            "type": "Bool"
           }
         ]
       }
@@ -61,7 +61,7 @@
               "false"
             ],
             "type": {
-              "Option": "Boolean"
+              "Option": "Bool"
             }
           }
         ]
@@ -78,7 +78,7 @@
               "⟪none⟫"
             ],
             "type": {
-              "Option": "Boolean"
+              "Option": "Bool"
             }
           }
         ]
@@ -143,7 +143,7 @@
               "false",
               "false"
             ],
-            "type": "Boolean"
+            "type": "Bool"
           }
         ]
       }

@@ -27,7 +27,7 @@ pub(crate) fn drop_namespace(
 	let Some(namespace_id) = plan.namespace_id else {
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -177,8 +177,5 @@ pub(crate) fn drop_namespace(
 
 	services.catalog.drop_namespace(txn, def)?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
-	])
+	single_row([("namespace", Value::Utf8(plan.namespace_name.text().to_string())), ("dropped", Value::Bool(true))])
 }

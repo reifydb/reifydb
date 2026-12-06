@@ -221,7 +221,7 @@ fn format_value(v: &Value) -> String {
 		Value::None {
 			..
 		} => "<none>".into(),
-		Value::Boolean(b) => b.to_string(),
+		Value::Bool(b) => b.to_string(),
 		Value::Int1(x) => x.to_string(),
 		Value::Int2(x) => x.to_string(),
 		Value::Int4(x) => x.to_string(),

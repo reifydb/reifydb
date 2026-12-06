@@ -69,7 +69,7 @@ pub fn policies() -> Arc<VTable> {
 				Column {
 					id: ENABLED,
 					name: "enabled".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+					constraint: TypeConstraint::unconstrained(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,

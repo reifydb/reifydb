@@ -63,7 +63,7 @@ pub(crate) fn parse_type(s: &str) -> Result<ValueType, ValueError> {
 		return Ok(ty);
 	}
 	let ty = match s.to_lowercase().as_str() {
-		"bool" => ValueType::Boolean,
+		"bool" => ValueType::Bool,
 		"int1" => ValueType::Int1,
 		"int2" => ValueType::Int2,
 		"int4" => ValueType::Int4,

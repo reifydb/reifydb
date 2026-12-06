@@ -30,7 +30,7 @@ pub(crate) fn create_ringbuffer(
 			("id", Value::Uint64(existing.id.0)),
 			("namespace", Value::Utf8(plan.namespace.name().to_string())),
 			("ringbuffer", Value::Utf8(plan.ringbuffer.text().to_string())),
-			("created", Value::Boolean(false)),
+			("created", Value::Bool(false)),
 		]);
 	}
 
@@ -67,7 +67,7 @@ pub(crate) fn create_ringbuffer(
 		("id", Value::Uint64(id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("ringbuffer", Value::Utf8(plan.ringbuffer.text().to_string())),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }
 

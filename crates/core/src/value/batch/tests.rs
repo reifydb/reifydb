@@ -316,7 +316,7 @@ fn extract_by_indices_preserves_decimal_values() {
 
 #[test]
 fn extract_by_indices_preserves_any_values() {
-	let data = [Some(Value::Int4(1)), Some(Value::Utf8("two".to_string())), Some(Value::Boolean(true)), None];
+	let data = [Some(Value::Int4(1)), Some(Value::Utf8("two".to_string())), Some(Value::Bool(true)), None];
 	assert_extract_preserves_values(factory::any_optional("c", data), &[3, 1, 2]);
 }
 
@@ -409,8 +409,8 @@ fn extract_by_indices_extracts_multiple_columns_consistently() {
 	assert_eq!(view(&extracted, "id").get_value(1), Value::Int4(1));
 	assert_eq!(view(&extracted, "name").get_value(0), Value::Utf8("c".to_string()));
 	assert_eq!(view(&extracted, "name").get_value(1), Value::Utf8("a".to_string()));
-	assert_eq!(view(&extracted, "flag").get_value(0), Value::Boolean(true));
-	assert_eq!(view(&extracted, "flag").get_value(1), Value::Boolean(true));
+	assert_eq!(view(&extracted, "flag").get_value(0), Value::Bool(true));
+	assert_eq!(view(&extracted, "flag").get_value(1), Value::Bool(true));
 }
 
 #[test]
@@ -578,7 +578,7 @@ fn test_single_row_mixed_types() {
 	let time = Time::from_hms(9, 15, 30).unwrap();
 
 	let columns = single_row([
-		("bool_col", Value::Boolean(true)),
+		("bool_col", Value::Bool(true)),
 		("int_col", Value::Int4(42)),
 		("str_col", Value::Utf8("hello".to_string())),
 		("date_col", Value::Date(date)),
@@ -590,7 +590,7 @@ fn test_single_row_mixed_types() {
 	assert_eq!(columns.num_columns(), 6);
 	assert_eq!((columns.num_rows(), columns.num_columns()), (1, 6));
 
-	assert_eq!(view(&columns, "bool_col").get_value(0), Value::Boolean(true));
+	assert_eq!(view(&columns, "bool_col").get_value(0), Value::Bool(true));
 	assert_eq!(view(&columns, "int_col").get_value(0), Value::Int4(42));
 	assert_eq!(view(&columns, "str_col").get_value(0), Value::Utf8("hello".to_string()));
 	assert_eq!(view(&columns, "date_col").get_value(0), Value::Date(date));
@@ -645,11 +645,11 @@ fn test_single_row_none_of_nested_option_collapses_to_base_type() {
 
 #[test]
 fn test_single_row_none_of_boolean_is_boolean_typed() {
-	let columns = single_row([("n", Value::none_of(ValueType::Boolean))]).unwrap();
+	let columns = single_row([("n", Value::none_of(ValueType::Bool))]).unwrap();
 	match view(&columns, "n").get_value(0) {
 		Value::None {
 			inner,
-		} => assert_eq!(inner, ValueType::Boolean),
+		} => assert_eq!(inner, ValueType::Bool),
 		other => panic!("expected Value::None, got {other:?}"),
 	}
 }
@@ -937,23 +937,23 @@ mod take {
 
 	#[test]
 	fn test_none_column() {
-		let test_instance = batch(vec![factory::none_typed("u", ValueType::Boolean, 3)]).unwrap();
+		let test_instance = batch(vec![factory::none_typed("u", ValueType::Bool, 3)]).unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
 		assert_eq!(view(&test_instance, "u").len(), 2);
-		assert_eq!(view(&test_instance, "u").get_value(0), Value::none_of(ValueType::Boolean));
-		assert_eq!(view(&test_instance, "u").get_value(1), Value::none_of(ValueType::Boolean));
+		assert_eq!(view(&test_instance, "u").get_value(0), Value::none_of(ValueType::Bool));
+		assert_eq!(view(&test_instance, "u").get_value(1), Value::none_of(ValueType::Bool));
 	}
 
 	#[test]
 	fn test_handles_none() {
-		let test_instance = batch(vec![factory::none_typed("u", ValueType::Boolean, 5)]).unwrap();
+		let test_instance = batch(vec![factory::none_typed("u", ValueType::Bool, 5)]).unwrap();
 
 		let test_instance = test_instance.slice(0, 3);
 
 		assert_eq!(view(&test_instance, "u").len(), 3);
-		assert_eq!(view(&test_instance, "u").get_value(0), Value::none_of(ValueType::Boolean));
+		assert_eq!(view(&test_instance, "u").get_value(0), Value::none_of(ValueType::Bool));
 	}
 
 	#[test]
@@ -1075,8 +1075,8 @@ mod filter {
 		let col = filtered(factory::bool("c", [true, false, true, false]), vec![true, false, true, false]);
 
 		assert_eq!(col.num_rows(), 2);
-		assert_eq!(view(&col, "c").get_value(0), Value::Boolean(true));
-		assert_eq!(view(&col, "c").get_value(1), Value::Boolean(true));
+		assert_eq!(view(&col, "c").get_value(0), Value::Bool(true));
+		assert_eq!(view(&col, "c").get_value(1), Value::Bool(true));
 	}
 
 	#[test]
@@ -1115,14 +1115,11 @@ mod filter {
 
 	#[test]
 	fn test_filter_none() {
-		let col = filtered(
-			factory::none_typed("c", ValueType::Boolean, 5),
-			vec![true, false, true, false, false],
-		);
+		let col = filtered(factory::none_typed("c", ValueType::Bool, 5), vec![true, false, true, false, false]);
 
 		assert_eq!(col.num_rows(), 2);
-		assert_eq!(view(&col, "c").get_value(0), Value::none_of(ValueType::Boolean));
-		assert_eq!(view(&col, "c").get_value(1), Value::none_of(ValueType::Boolean));
+		assert_eq!(view(&col, "c").get_value(0), Value::none_of(ValueType::Bool));
+		assert_eq!(view(&col, "c").get_value(1), Value::none_of(ValueType::Bool));
 	}
 
 	#[test]
@@ -1294,9 +1291,9 @@ mod reorder {
 			take_rows(&batch(vec![factory::bool("c", [true, false, true])]).unwrap(), &[2, 0, 1]).unwrap();
 
 		assert_eq!(col.num_rows(), 3);
-		assert_eq!(view(&col, "c").get_value(0), Value::Boolean(true));
-		assert_eq!(view(&col, "c").get_value(1), Value::Boolean(true));
-		assert_eq!(view(&col, "c").get_value(2), Value::Boolean(false));
+		assert_eq!(view(&col, "c").get_value(0), Value::Bool(true));
+		assert_eq!(view(&col, "c").get_value(1), Value::Bool(true));
+		assert_eq!(view(&col, "c").get_value(2), Value::Bool(false));
 	}
 
 	#[test]
@@ -1344,7 +1341,7 @@ mod reorder {
 
 	#[test]
 	fn test_reorder_none() {
-		let col = take_rows(&batch(vec![factory::none_typed("c", ValueType::Boolean, 3)]).unwrap(), &[2, 0, 1])
+		let col = take_rows(&batch(vec![factory::none_typed("c", ValueType::Bool, 3)]).unwrap(), &[2, 0, 1])
 			.unwrap();
 		assert_eq!(col.num_rows(), 3);
 
@@ -1839,11 +1836,11 @@ mod row {
 
 	#[test]
 	fn test_before_undefined_bool() {
-		let test_instance = batch(vec![factory::none_typed("test_col", ValueType::Boolean, 2)]).unwrap();
+		let test_instance = batch(vec![factory::none_typed("test_col", ValueType::Bool, 2)]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Boolean(true)]);
+		shape.set_values(&mut row, &[Value::Bool(true)]);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
@@ -2107,11 +2104,11 @@ mod row {
 	fn test_ok() {
 		let test_instance = test_instance_with_columns();
 
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int2, ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int2, ValueType::Bool]);
 		let mut row_one = shape.allocate_pod();
-		shape.set_values(&mut row_one, &[Value::Int2(2), Value::Boolean(true)]);
+		shape.set_values(&mut row_one, &[Value::Int2(2), Value::Bool(true)]);
 		let mut row_two = shape.allocate_pod();
-		shape.set_values(&mut row_two, &[Value::Int2(3), Value::Boolean(false)]);
+		shape.set_values(&mut row_two, &[Value::Int2(3), Value::Bool(false)]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
@@ -2124,7 +2121,7 @@ mod row {
 	fn test_all_defined_bool() {
 		let test_instance = batch(vec![factory::bool("test_col", Vec::<bool>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Bool]);
 		let mut row_one = shape.allocate_table();
 		shape.set::<bool>(&mut row_one, 0, true);
 		let mut row_two = shape.allocate_table();
@@ -2348,9 +2345,9 @@ mod row {
 	fn test_row_with_undefined() {
 		let test_instance = test_instance_with_columns();
 
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int2, ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int2, ValueType::Bool]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::none(), Value::Boolean(false)]);
+		shape.set_values(&mut row, &[Value::none(), Value::Bool(false)]);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
@@ -2365,9 +2362,9 @@ mod row {
 	fn test_row_with_type_mismatch_fails() {
 		let test_instance = test_instance_with_columns();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Boolean, ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Bool, ValueType::Bool]);
 		let mut row = shape.allocate_table();
-		shape.set_values(&mut row, &[Value::Boolean(true), Value::Boolean(true)]);
+		shape.set_values(&mut row, &[Value::Bool(true), Value::Bool(true)]);
 
 		let result = append_rows(test_instance, &shape, [row.freeze()], vec![]);
 		assert!(result.is_err());
@@ -2395,7 +2392,7 @@ mod row {
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Boolean, ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Bool, ValueType::Bool]);
 		let mut row = shape.allocate_table();
 		shape.set::<bool>(&mut row, 0, true);
 		shape.set_none(&mut row, 1);
@@ -2696,7 +2693,7 @@ mod row {
 			RowFamily::Table,
 			vec![
 				RowShapeField::new("dict_col", dict_constraint),
-				RowShapeField::unconstrained("bool_col", ValueType::Boolean),
+				RowShapeField::unconstrained("bool_col", ValueType::Bool),
 			],
 		);
 
@@ -2707,12 +2704,12 @@ mod row {
 		.unwrap();
 
 		let mut row = shape.allocate_table();
-		shape.set_values(&mut row, &[Value::none(), Value::Boolean(true)]);
+		shape.set_values(&mut row, &[Value::none(), Value::Bool(true)]);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert!(!view(&test_instance, "dict_col").is_defined(0));
-		assert_eq!(view(&test_instance, "bool_col").get_value(0), Value::Boolean(true));
+		assert_eq!(view(&test_instance, "bool_col").get_value(0), Value::Bool(true));
 	}
 
 	#[test]
@@ -2757,7 +2754,7 @@ mod row {
 	fn test_fallback_identity_id() {
 		let id = IdentityId::anonymous();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::IdentityId, ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::IdentityId, ValueType::Bool]);
 		let test_instance = batch(vec![
 			factory::identity_id("id_col", Vec::<IdentityId>::new()),
 			factory::bool("bool_col", Vec::<bool>::new()),
@@ -2799,7 +2796,7 @@ mod row {
 	fn test_fallback_blob() {
 		let blob = Blob::new(vec![10, 20, 30]);
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Blob, ValueType::Boolean]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Blob, ValueType::Bool]);
 		let test_instance = batch(vec![
 			factory::blob("blob_col", Vec::<Blob>::new()),
 			factory::bool("bool_col", Vec::<bool>::new()),

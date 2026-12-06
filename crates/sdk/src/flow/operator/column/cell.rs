@@ -78,7 +78,7 @@ impl_cell!(i64, ValueKind::Int64, 0, i64_column, |v| v);
 impl_cell!(i128, ValueKind::Int128, 0, i128_column, |v| v);
 impl_cell!(f32, ValueKind::Float4, 0, f32_column, |v| v);
 impl_cell!(f64, ValueKind::Float64, 0, f64_column, |v| v);
-impl_cell!(bool, ValueKind::Boolean, 0, bool_column, |v| v);
+impl_cell!(bool, ValueKind::Bool, 0, bool_column, |v| v);
 impl_cell!(String, ValueKind::Utf8, 24, utf8_column, String::as_str);
 impl_cell!(Arc<str>, ValueKind::Utf8, 24, utf8_column, |v: &Arc<str>| v.as_ref());
 impl_cell!(Vec<u8>, ValueKind::Blob, 32, blob_column, Vec::as_slice);

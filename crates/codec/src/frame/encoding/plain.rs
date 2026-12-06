@@ -62,7 +62,7 @@ pub fn encode_plain(col: &ColumnView<'_>) -> Result<PlainEncoded, EncodeError> {
 		ViewData::Bool(c) => PlainEncoded {
 			data: encode_bitvec(c.values()),
 			offsets: vec![],
-			type_code: ValueKind::Boolean.byte(),
+			type_code: ValueKind::Bool.byte(),
 		},
 		ViewData::Float4(c) => encode_fixed!(c, ValueType::Float4, f32),
 		ViewData::Float64(c) => encode_fixed!(c, ValueType::Float64, f64),

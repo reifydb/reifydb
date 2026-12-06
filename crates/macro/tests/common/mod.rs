@@ -78,7 +78,7 @@ pub fn float4_column(name: &str, values: Vec<f32>) -> (FieldRef, ArrayRef) {
 }
 
 pub fn bool_column(name: &str, values: Vec<bool>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Boolean, Arc::new(BooleanArray::from(values)))
+	column(name, ValueType::Bool, Arc::new(BooleanArray::from(values)))
 }
 
 pub fn utf8_column(name: &str, values: Vec<&str>) -> (FieldRef, ArrayRef) {

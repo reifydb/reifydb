@@ -95,7 +95,7 @@ fn versioned_uuid(n: u128, version: u128) -> Uuid {
 
 fn ascending_samples() -> Vec<(&'static str, Vec<Value>)> {
 	vec![
-		("Boolean", vec![Value::Boolean(false), Value::Boolean(true)]),
+		("Bool", vec![Value::Bool(false), Value::Bool(true)]),
 		(
 			"Float4",
 			[-1e30f32, -1.5, -0.0, 1.5, 1e30]

@@ -21,8 +21,8 @@ fn every_constant_shape_lowers_to_the_field_and_array_of_the_old_path() {
 	let env = Env::new();
 	let shapes = [
 		none(),
-		boolean("true"),
-		boolean("false"),
+		bool("true"),
+		bool("false"),
 		number("42"),
 		number("300"),
 		number("70000"),
@@ -51,7 +51,7 @@ fn a_constant_is_expanded_to_the_row_count_of_the_batch() {
 	// A filter mask shorter than the batch would drop or panic on every row past the first.
 	let env = Env::new();
 
-	let result = env.lowered(&boolean("true"), rows(3)).unwrap();
+	let result = env.lowered(&bool("true"), rows(3)).unwrap();
 
 	assert_eq!(result.1.len(), 3);
 }

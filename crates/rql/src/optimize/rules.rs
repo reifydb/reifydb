@@ -426,7 +426,7 @@ fn user_column_below(tree: &QueryTree<'_>, name: &str) -> Option<bool> {
 }
 
 fn is_true(condition: &Expression) -> bool {
-	matches!(condition, Expression::Constant(constant @ ConstantExpression::Bool { .. }) if matches!(constant.to_value(), Ok(Value::Boolean(true))))
+	matches!(condition, Expression::Constant(constant @ ConstantExpression::Bool { .. }) if matches!(constant.to_value(), Ok(Value::Bool(true))))
 }
 
 fn is_system_column(name: &str) -> bool {

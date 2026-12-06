@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
     Float4Value, Float64Value,
     Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
@@ -44,7 +44,7 @@ export interface PrimitiveTSMap {
 
 export interface PrimitiveValueMap {
     Blob: BlobValue;
-    Boolean: BooleanValue;
+    Boolean: BoolValue;
     Decimal: DecimalValue;
     Float4: Float4Value;
     Float64: Float64Value;

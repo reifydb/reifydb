@@ -33,7 +33,7 @@ fn test_mixed_type_stress() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Boolean,
+			ValueType::Bool,
 			ValueType::Int1,
 			ValueType::Int2,
 			ValueType::Int4,

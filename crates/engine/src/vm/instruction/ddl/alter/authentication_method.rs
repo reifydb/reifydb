@@ -35,5 +35,5 @@ pub(crate) fn alter_authentication_method(
 
 	services.catalog.alter_authentication_method(txn, method)?;
 
-	single_row([("method", Value::Utf8(name.to_string())), ("altered", Value::Boolean(true))])
+	single_row([("method", Value::Utf8(name.to_string())), ("altered", Value::Bool(true))])
 }

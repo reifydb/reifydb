@@ -77,7 +77,7 @@ fn a_comparison_with_none_stays_an_optional_boolean_in_either_order() {
 
 	for op in ["==", "!="] {
 		for rql in [format!("map {{ v: 2 {op} none }}"), format!("map {{ v: none {op} 2 }}")] {
-			assert_eq!(column_v(&t, &rql).0, "Option(Boolean)", "{rql}");
+			assert_eq!(column_v(&t, &rql).0, "Option(Bool)", "{rql}");
 		}
 	}
 }

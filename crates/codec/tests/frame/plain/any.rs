@@ -15,7 +15,7 @@ crate::plain_tests! {
 	typical: vec![
 		Value::Int4(42),
 		Value::Utf8("hello".to_string()),
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Float64(OrderedF64::try_from(PI).unwrap()),
 	],
 	boundary: vec![

@@ -118,7 +118,7 @@ fn new_rejects_accuracy_outside_range() {
 fn new_rejects_inner_types_outside_ints_floats_and_duration() {
 	let rejected = [
 		ValueType::Utf8,
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Date,
 		ValueType::DateTime,
 		ValueType::Time,

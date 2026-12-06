@@ -9,8 +9,8 @@ use crate::value::{
 
 #[test]
 fn test_into_value_primitives() {
-	assert_eq!(true.into_value(), Value::Boolean(true));
-	assert_eq!(false.into_value(), Value::Boolean(false));
+	assert_eq!(true.into_value(), Value::Bool(true));
+	assert_eq!(false.into_value(), Value::Bool(false));
 
 	assert_eq!(42i8.into_value(), Value::Int1(42));
 	assert_eq!(1234i16.into_value(), Value::Int2(1234));

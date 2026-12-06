@@ -41,8 +41,8 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 fn test_any_boolean() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
-	shape.set_any(&mut row, 0, &Value::Boolean(true));
-	assert_eq!(shape.get_any(&row, 0), Value::Boolean(true));
+	shape.set_any(&mut row, 0, &Value::Bool(true));
+	assert_eq!(shape.get_any(&row, 0), Value::Bool(true));
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn test_any_roundtrip_via_set_get_value() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 
 	let cases: &[Value] =
-		&[Value::Boolean(false), Value::Int4(42), Value::Utf8("test".to_string()), Value::Uint64(1234567890)];
+		&[Value::Bool(false), Value::Int4(42), Value::Utf8("test".to_string()), Value::Uint64(1234567890)];
 
 	for inner in cases {
 		let wrapped = Value::any(inner.clone());
@@ -175,11 +175,11 @@ fn test_any_multiple_fields() {
 
 	shape.set_any(&mut row, 0, &Value::Utf8("first".to_string()));
 	shape.set::<i32>(&mut row, 1, 99i32);
-	shape.set_any(&mut row, 2, &Value::Boolean(true));
+	shape.set_any(&mut row, 2, &Value::Bool(true));
 
 	assert_eq!(shape.get_any(&row, 0), Value::Utf8("first".to_string()));
 	assert_eq!(shape.get::<i32>(&row, 1), 99);
-	assert_eq!(shape.get_any(&row, 2), Value::Boolean(true));
+	assert_eq!(shape.get_any(&row, 2), Value::Bool(true));
 }
 
 #[test]
@@ -195,8 +195,8 @@ fn test_update_any() {
 	shape.set_any(&mut row, 0, &Value::Utf8("hello".to_string()));
 	assert_eq!(shape.get_any(&row, 0), Value::Utf8("hello".to_string()));
 
-	shape.set_any(&mut row, 0, &Value::Boolean(true));
-	assert_eq!(shape.get_any(&row, 0), Value::Boolean(true));
+	shape.set_any(&mut row, 0, &Value::Bool(true));
+	assert_eq!(shape.get_any(&row, 0), Value::Bool(true));
 }
 
 #[test]
@@ -206,14 +206,14 @@ fn test_update_any_with_other_dynamic_fields() {
 
 	shape.set_any(&mut row, 0, &Value::Int4(1));
 	shape.set_utf8(&mut row, 1, "middle");
-	shape.set_any(&mut row, 2, &Value::Boolean(false));
+	shape.set_any(&mut row, 2, &Value::Bool(false));
 
 	// Growing the first dynamic field must shift the later ones' offsets, not corrupt them.
 	shape.set_any(&mut row, 0, &Value::Utf8("a long string value".to_string()));
 
 	assert_eq!(shape.get_any(&row, 0), Value::Utf8("a long string value".to_string()));
 	assert_eq!(shape.get_utf8(&row, 1), "middle");
-	assert_eq!(shape.get_any(&row, 2), Value::Boolean(false));
+	assert_eq!(shape.get_any(&row, 2), Value::Bool(false));
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn test_encode_decode_none_various_inner_types() {
 	// A none is a stored value carrying its inner type, so the Any tag must round-trip that
 	// type as well as the absence itself.
 	let cases: &[ValueType] = &[
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Int4,
 		ValueType::Uint64,
 		ValueType::Utf8,

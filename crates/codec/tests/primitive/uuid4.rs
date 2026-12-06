@@ -64,7 +64,7 @@ fn test_version_check() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Uuid4, ValueType::Boolean, ValueType::Uuid4, ValueType::Int4],
+		&[ValueType::Uuid4, ValueType::Bool, ValueType::Uuid4, ValueType::Int4],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -188,7 +188,7 @@ fn test_byte_level_storage() {
 
 #[test]
 fn test_try_get_uuid4_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

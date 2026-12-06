@@ -304,7 +304,7 @@ fn utf8_offset_beyond_i64_is_a_marshal_error() {
 
 #[test]
 fn guest_bool_column_serializes_like_an_equal_host_column() {
-	let guest = finalize_buffer(ValueKind::Boolean, None, vec![5, 0, 0], None, None, 3).expect("a Bool column");
+	let guest = finalize_buffer(ValueKind::Bool, None, vec![5, 0, 0], None, None, 3).expect("a Bool column");
 	let host = factory::bool("", [true, false, true]);
 	assert_eq!(guest, host);
 	assert_eq!(guest.1.to_data().buffers(), host.1.to_data().buffers());

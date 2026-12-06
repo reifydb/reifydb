@@ -126,8 +126,8 @@ impl GateOperator {
 			for (row_idx, mask_val) in mask.iter_mut().enumerate() {
 				if *mask_val {
 					match result_col.get_value(row_idx) {
-						Value::Boolean(true) => {}
-						Value::Boolean(false) => *mask_val = false,
+						Value::Bool(true) => {}
+						Value::Bool(false) => *mask_val = false,
 						_ => *mask_val = false,
 					}
 				}

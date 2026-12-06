@@ -58,7 +58,7 @@ fn number(value: &str) -> Expression {
 	})
 }
 
-fn boolean(value: &str) -> Expression {
+fn bool(value: &str) -> Expression {
 	Expression::Constant(ConstantExpression::Bool {
 		fragment: Fragment::internal(value),
 	})
@@ -155,11 +155,11 @@ fn prunes_uint64() {
 
 #[test]
 fn prunes_boolean() {
-	let columns = vec![col("active", ValueType::Boolean)];
-	let condition = eq(column_ref("active"), boolean("true"));
+	let columns = vec![col("active", ValueType::Bool)];
+	let condition = eq(column_ref("active"), bool("true"));
 	assert_eq!(
 		extract_partition(&condition, &columns, &by(&["active"])),
-		Some(Partition::of(&[Value::Boolean(true)]))
+		Some(Partition::of(&[Value::Bool(true)]))
 	);
 }
 

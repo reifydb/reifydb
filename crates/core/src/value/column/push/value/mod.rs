@@ -62,7 +62,7 @@ impl ColumnBuilder {
 			Value::Enum(_) => {
 				unreachable!("enum columns are only made at the result edge or from one value")
 			}
-			Value::Boolean(v) => match &mut self.inner {
+			Value::Bool(v) => match &mut self.inner {
 				TypedBuilder::Bool(builder) => builder.append_value(v),
 				_ => unimplemented!(),
 			},

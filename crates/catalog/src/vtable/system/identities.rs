@@ -51,7 +51,7 @@ impl BaseVTable for SystemIdentities {
 
 		let mut ids = ColumnBuilder::with_capacity(ValueType::IdentityId, identities.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, identities.len());
-		let mut enabled_flags = ColumnBuilder::with_capacity(ValueType::Boolean, identities.len());
+		let mut enabled_flags = ColumnBuilder::with_capacity(ValueType::Bool, identities.len());
 		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, identities.len());
 
 		for u in identities {

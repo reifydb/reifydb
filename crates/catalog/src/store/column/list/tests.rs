@@ -38,7 +38,7 @@ fn test_ok() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "a_col".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+			constraint: TypeConstraint::unconstrained(ValueType::Bool),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,

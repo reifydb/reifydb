@@ -54,7 +54,7 @@ pub fn operator_libraries() -> Arc<VTable> {
 				Column {
 					id: CAN_INSERT,
 					name: "can_insert".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+					constraint: TypeConstraint::unconstrained(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -63,7 +63,7 @@ pub fn operator_libraries() -> Arc<VTable> {
 				Column {
 					id: CAN_UPDATE,
 					name: "can_update".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+					constraint: TypeConstraint::unconstrained(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,
@@ -72,7 +72,7 @@ pub fn operator_libraries() -> Arc<VTable> {
 				Column {
 					id: CAN_DELETE,
 					name: "can_delete".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Boolean),
+					constraint: TypeConstraint::unconstrained(ValueType::Bool),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,

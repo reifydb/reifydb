@@ -21,7 +21,7 @@ use crate::{
 	duration::{DurationBound, compile_duration},
 	plan::logical::{
 		Compiler,
-		operator_with::{boolean, entries, exact_or_default, literal, literal_boolean, unknown_key},
+		operator_with::{bool, entries, exact_or_default, literal, literal_boolean, unknown_key},
 	},
 };
 
@@ -56,7 +56,7 @@ impl<'bump> Compiler<'bump> {
 					forget_key = Some(entry.key.fragment());
 				}
 				Some("emit") => join.emit = compile_join_emit(entry)?,
-				Some("exact") => exact = Some((boolean(entry)?, entry)),
+				Some("exact") => exact = Some((bool(entry)?, entry)),
 				Some(keyword @ ("latest" | "earliest")) => {
 					if picked {
 						return Err(unknown_key(entry, "one of 'latest' or 'earliest'"));
@@ -130,7 +130,7 @@ fn compile_join_pick(
 	let columns = match &entry.value {
 		Some(AstOperatorWithValue::Block(columns)) => columns,
 		_ => {
-			return Ok(match boolean(entry)? {
+			return Ok(match bool(entry)? {
 				true => Some(JoinPick::by_time(direction_default)),
 				false => None,
 			});

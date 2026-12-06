@@ -199,7 +199,7 @@ fn set_bool_value_into_utf8_attribute_casts() {
 		&t,
 		&mut Transaction::Admin(&mut txn),
 		IdentityId::system(),
-		vec![utf8("rp_alice_o"), utf8("rp_org_o"), Value::Boolean(true)],
+		vec![utf8("rp_alice_o"), utf8("rp_org_o"), Value::Bool(true)],
 	)
 	.unwrap();
 	assert_eq!(
@@ -501,7 +501,7 @@ fn remove_unsets_value_and_reports_columns() {
 	.unwrap();
 	assert_eq!(column_value(&columns, 0), utf8("rp_alice_i"));
 	assert_eq!(column_value(&columns, 1), utf8("rp_org_i"));
-	assert_eq!(column_value(&columns, 2), Value::Boolean(true));
+	assert_eq!(column_value(&columns, 2), Value::Bool(true));
 
 	assert_eq!(
 		stored_value(&t, &mut Transaction::Admin(&mut txn), "rp_alice_i", "rp_org_i"),
@@ -544,7 +544,7 @@ fn remove_unset_attribute_is_noop_success() {
 		vec![utf8("rp_alice_k"), utf8("rp_org_k")],
 	)
 	.unwrap();
-	assert_eq!(column_value(&columns, 2), Value::Boolean(true));
+	assert_eq!(column_value(&columns, 2), Value::Bool(true));
 }
 
 #[test]

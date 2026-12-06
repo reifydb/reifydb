@@ -44,7 +44,7 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		Value::None {
 			inner,
 		} => encode_value_type(inner, buf)?,
-		Value::Boolean(b) => buf.push(*b as u8),
+		Value::Bool(b) => buf.push(*b as u8),
 		Value::Float4(f) => buf.extend_from_slice(&f.to_le_bytes()),
 		Value::Float64(f) => buf.extend_from_slice(&f.to_le_bytes()),
 		Value::Int1(v) => buf.extend_from_slice(&v.to_le_bytes()),
@@ -137,7 +137,7 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::None => Ok(Value::None {
 			inner: decode_value_type(r)?,
 		}),
-		ValueKind::Boolean => Ok(Value::Boolean(r.u8()? != 0)),
+		ValueKind::Bool => Ok(Value::Bool(r.u8()? != 0)),
 		ValueKind::Float4 => OrderedF32::try_from(r.f32()?)
 			.map(Value::Float4)
 			.map_err(|e| DecodeError::InvalidData(format!("invalid float4: {e}"))),

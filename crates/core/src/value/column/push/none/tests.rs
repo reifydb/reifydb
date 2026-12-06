@@ -208,7 +208,7 @@ fn test_dictionary_id() {
 
 #[test]
 fn test_none_on_option() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Boolean, 5));
+	let mut col = builder_of(factory::none_typed("c", ValueType::Bool, 5));
 	col.push_none();
 	let col = col.finish("c");
 	let col = view(&col);

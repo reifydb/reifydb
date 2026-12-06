@@ -105,7 +105,7 @@ fn test_mixed_with_other_types() {
 	let (mock, clock, rng) = test_clock_and_rng();
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Uuid7, ValueType::Boolean, ValueType::Uuid7, ValueType::Int4],
+		&[ValueType::Uuid7, ValueType::Bool, ValueType::Uuid7, ValueType::Int4],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -260,7 +260,7 @@ fn test_time_based_properties() {
 
 #[test]
 fn test_try_get_uuid7_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

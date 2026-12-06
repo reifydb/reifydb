@@ -18,7 +18,7 @@ pub(crate) fn drop_queue(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("queue", Value::Utf8(plan.queue_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -29,6 +29,6 @@ pub(crate) fn drop_queue(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("queue", Value::Utf8(plan.queue_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

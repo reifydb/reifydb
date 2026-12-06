@@ -111,7 +111,7 @@ fn parent() -> SchemaRef {
 	Arc::new(Schema::new(vec![
 		to_field("a", &FieldType::from(ValueType::Utf8)),
 		to_field("b", &FieldType::from(ValueType::Utf8)),
-		to_field("flag", &FieldType::from(ValueType::Boolean)),
+		to_field("flag", &FieldType::from(ValueType::Bool)),
 	]))
 }
 

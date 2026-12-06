@@ -50,7 +50,7 @@ pub(crate) fn create_namespace(
 		return single_row([
 			("id", Value::Uint64(existing.id().0)),
 			("namespace", Value::Utf8(full_name)),
-			("created", Value::Boolean(false)),
+			("created", Value::Bool(false)),
 		]);
 	}
 
@@ -70,7 +70,7 @@ pub(crate) fn create_namespace(
 	single_row([
 		("id", Value::Uint64(result.id().0)),
 		("namespace", Value::Utf8(result.name().to_string())),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }
 

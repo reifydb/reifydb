@@ -53,5 +53,5 @@ pub(crate) fn create_identity_attribute(
 
 	services.catalog.create_identity_attribute(txn, name, plan.value_type)?;
 
-	single_row([("attribute", Value::Utf8(name.to_string())), ("created", Value::Boolean(true))])
+	single_row([("attribute", Value::Utf8(name.to_string())), ("created", Value::Bool(true))])
 }

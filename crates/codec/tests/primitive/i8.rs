@@ -54,7 +54,7 @@ fn test_negative_positive() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1, ValueType::Boolean, ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1, ValueType::Bool, ValueType::Int1]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i8>(&mut row, 0, -50i8);
@@ -82,7 +82,7 @@ fn test_undefined_handling() {
 
 #[test]
 fn test_try_get_i8_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

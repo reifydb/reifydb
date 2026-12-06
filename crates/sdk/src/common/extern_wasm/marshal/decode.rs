@@ -70,7 +70,7 @@ pub(crate) fn unmarshal_column_data(
 	}
 
 	let column = match type_code {
-		ValueKind::Boolean => {
+		ValueKind::Bool => {
 			if data.len() * 8 < row_count {
 				return Err(malformed(format!(
 					"guest sent {} boolean bytes for {row_count} rows",

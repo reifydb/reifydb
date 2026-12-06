@@ -53,7 +53,7 @@ fn a_cast_of_a_constant_already_of_the_target_type_is_not_cast() {
 	let env = Env::new();
 	let none_type = ColumnView::try_from(&recorded.old(&env, &none(), rows(1)).unwrap()).unwrap().get_type();
 
-	for expression in [cast(boolean("true"), ValueType::Boolean), cast(none(), none_type)] {
+	for expression in [cast(bool("true"), ValueType::Bool), cast(none(), none_type)] {
 		let lowered = env.lowered(&expression, rows(2)).unwrap();
 		let old = recorded.old(&env, &expression, rows(2)).unwrap();
 		assert_eq!(lowered, old);
@@ -109,7 +109,7 @@ fn a_cast_of_all_none_matches_the_old_path() {
 	let env = Env::new();
 	let input = batch(vec![factory::none_typed("a", ValueType::Int4, 3)]);
 
-	for to in [ValueType::Utf8, ValueType::Int64, ValueType::Boolean] {
+	for to in [ValueType::Utf8, ValueType::Int64, ValueType::Bool] {
 		let expression = cast(column("a"), to.clone());
 		let lowered = env.lowered(&expression, input.clone());
 		let old = recorded.old(&env, &expression, input.clone());

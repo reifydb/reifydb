@@ -112,7 +112,7 @@ fn carry_chains_across_windows() {
 		.oracle_table
 		.rows
 		.values()
-		.filter(|r| matches!(r.columns.get("has_carry"), Some(Value::Boolean(true))))
+		.filter(|r| matches!(r.columns.get("has_carry"), Some(Value::Bool(true))))
 		.count();
 	assert!(carried > 0, "expected at least one window to carry a prior close");
 }

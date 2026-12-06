@@ -121,7 +121,7 @@ impl TypedBuilder {
 
 	pub fn get_type(&self) -> ValueType {
 		match self {
-			TypedBuilder::Bool(_) => ValueType::Boolean,
+			TypedBuilder::Bool(_) => ValueType::Bool,
 			TypedBuilder::Int1(_) => ValueType::Int1,
 			TypedBuilder::Int2(_) => ValueType::Int2,
 			TypedBuilder::Int4(_) => ValueType::Int4,

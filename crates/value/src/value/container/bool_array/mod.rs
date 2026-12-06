@@ -13,9 +13,9 @@ use crate::{
 
 pub fn get_value(array: &BooleanArray, index: usize) -> Value {
 	if index < array.len() {
-		Value::Boolean(array.value(index))
+		Value::Bool(array.value(index))
 	} else {
-		Value::none_of(ValueType::Boolean)
+		Value::none_of(ValueType::Bool)
 	}
 }
 

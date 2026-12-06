@@ -202,7 +202,7 @@ impl<'bump> Ast<'bump> {
 			Ast::Skip(node) => &node.token,
 			Ast::List(node) => &node.token,
 			Ast::Literal(node) => match node {
-				AstLiteral::Boolean(node) => &node.0,
+				AstLiteral::Bool(node) => &node.0,
 				AstLiteral::Number(node) => &node.0,
 				AstLiteral::Temporal(node) => &node.0,
 				AstLiteral::Duration(node) => &node.0,

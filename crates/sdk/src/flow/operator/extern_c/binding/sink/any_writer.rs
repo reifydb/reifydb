@@ -77,7 +77,7 @@ impl<'a> AnyWriter<'a> {
 			ValueKind::DateTime => AnyWriter::DateTime(builder.datetime_writer(row_capacity)?),
 			ValueKind::Time => AnyWriter::Time(builder.time_writer(row_capacity)?),
 			ValueKind::Duration => AnyWriter::Duration(builder.duration_writer(row_capacity)?),
-			ValueKind::Boolean => AnyWriter::Bool(builder.bool_writer(row_capacity)?),
+			ValueKind::Bool => AnyWriter::Bool(builder.bool_writer(row_capacity)?),
 			ValueKind::Utf8 => AnyWriter::Utf8(builder.utf8_writer(row_capacity, var_bytes_hint)?),
 			ValueKind::Blob => AnyWriter::Blob(builder.blob_writer(row_capacity, var_bytes_hint)?),
 			ValueKind::DictionaryId => AnyWriter::DictionaryId(builder.dictionary_id_writer(row_capacity)?),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 export {BlobValue} from './blob';
-export {BooleanValue} from './boolean';
+export {BoolValue} from './bool';
 export {DateValue} from './date';
 export {DateTimeValue} from './datetime';
 export {DecimalValue} from './decimal';
@@ -39,7 +39,7 @@ export {typeToWire, typeFromWire, columnsFromWire, framesFromWire, envelopeToCol
 
 export type BaseType =
     | "Blob"
-    | "Boolean"
+    | "Bool"
     | "Decimal"
     | "Float4" | "Float64"
     | "Int1" | "Int2" | "Int4" | "Int64" | "Int128"

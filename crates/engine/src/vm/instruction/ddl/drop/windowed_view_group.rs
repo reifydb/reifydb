@@ -30,7 +30,7 @@ pub(crate) fn drop_windowed_view_group(
 			return single_row([
 				("namespace", Value::Utf8(plan.namespace.name().to_string())),
 				("group", Value::Utf8(plan.group.text().to_string())),
-				("dropped", Value::Boolean(false)),
+				("dropped", Value::Bool(false)),
 			]);
 		}
 		return Err(CatalogError::NotFound {
@@ -104,6 +104,6 @@ pub(crate) fn drop_windowed_view_group(
 		("id", Value::Uint64(group_id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("group", Value::Utf8(plan.group.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

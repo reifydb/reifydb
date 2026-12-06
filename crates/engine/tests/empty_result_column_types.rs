@@ -118,7 +118,7 @@ fn assert_notes_types(frames: &[Frame]) {
 #[test]
 fn filter_matching_nothing_keeps_the_declared_types() {
 	// The filter consumed a typed batch and dropped every row; the fallback that types every
-	// column Option(Boolean) must not be what reaches the client.
+	// column Option(Bool) must not be what reaches the client.
 	let t = notes();
 
 	assert_notes_types(&t.query("FROM test::notes | filter id == 3"));

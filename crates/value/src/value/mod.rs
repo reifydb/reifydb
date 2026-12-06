@@ -66,7 +66,7 @@ pub enum Value {
 		inner: ValueType,
 	},
 
-	Boolean(bool),
+	Bool(bool),
 
 	Float4(OrderedF32),
 
@@ -165,7 +165,7 @@ impl Value {
 	}
 
 	pub fn bool(v: impl Into<bool>) -> Self {
-		Value::Boolean(v.into())
+		Value::Bool(v.into())
 	}
 
 	pub fn float4(v: impl Into<f32>) -> Self {
@@ -342,7 +342,7 @@ impl Value {
 			Value::None {
 				inner,
 			} => ValueType::Option(Box::new(inner.clone())),
-			Value::Boolean(_) => ValueType::Boolean,
+			Value::Bool(_) => ValueType::Bool,
 			Value::Float4(_) => ValueType::Float4,
 			Value::Float64(_) => ValueType::Float64,
 			Value::Int1(_) => ValueType::Int1,

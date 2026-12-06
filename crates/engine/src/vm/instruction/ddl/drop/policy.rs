@@ -22,14 +22,11 @@ pub(crate) fn drop_policy(
 	match policy {
 		Some(policy) => {
 			services.catalog.drop_policy(txn, policy.id)?;
-			single_row([("policy", Value::Utf8(name.to_string())), ("dropped", Value::Boolean(true))])
+			single_row([("policy", Value::Utf8(name.to_string())), ("dropped", Value::Bool(true))])
 		}
 		None => {
 			if plan.if_exists {
-				single_row([
-					("policy", Value::Utf8(name.to_string())),
-					("dropped", Value::Boolean(false)),
-				])
+				single_row([("policy", Value::Utf8(name.to_string())), ("dropped", Value::Bool(false))])
 			} else {
 				Err(CatalogError::NotFound {
 					kind: CatalogObjectKind::Policy,

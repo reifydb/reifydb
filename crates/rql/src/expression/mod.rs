@@ -65,7 +65,7 @@ impl ExpressionCompiler {
 	pub fn compile(ast: Ast<'_>) -> Result<Expression, ValueError> {
 		match ast {
 			Ast::Literal(literal) => match literal {
-				AstLiteral::Boolean(_) => Ok(Expression::Constant(ConstantExpression::Bool {
+				AstLiteral::Bool(_) => Ok(Expression::Constant(ConstantExpression::Bool {
 					fragment: literal.fragment().to_owned(),
 				})),
 				AstLiteral::Number(_) => Ok(Expression::Constant(ConstantExpression::Number {

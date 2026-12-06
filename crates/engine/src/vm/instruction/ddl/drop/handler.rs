@@ -18,7 +18,7 @@ pub(crate) fn drop_handler(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("handler", Value::Utf8(plan.handler_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	}
 
@@ -33,6 +33,6 @@ pub(crate) fn drop_handler(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("handler", Value::Utf8(plan.handler_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

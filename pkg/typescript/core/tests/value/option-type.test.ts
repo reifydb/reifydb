@@ -6,7 +6,7 @@ import {isOptionType, unwrapOptionType, optionDepth, innerOfOption, BaseType, Op
 describe('isOptionType', () => {
     it('should return false for BaseType string', () => {
         const baseTypes: BaseType[] = [
-            'Blob', 'Boolean', 'Decimal', 'Float4', 'Float64',
+            'Blob', 'Bool', 'Decimal', 'Float4', 'Float64',
             'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
             'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128',
             'Utf8', 'Date', 'DateTime', 'Time', 'Duration',
@@ -27,8 +27,8 @@ describe('isOptionType', () => {
         expect(isOptionType(nested)).toBe(true);
     });
 
-    it('should return true for {Option: "Boolean"}', () => {
-        expect(isOptionType({Option: 'Boolean'})).toBe(true);
+    it('should return true for {Option: "Bool"}', () => {
+        expect(isOptionType({Option: 'Bool'})).toBe(true);
     });
 
     it('should return true for {Option: "Utf8"}', () => {
@@ -39,7 +39,7 @@ describe('isOptionType', () => {
 describe('unwrapOptionType', () => {
     it('should return BaseType unchanged', () => {
         const baseTypes: BaseType[] = [
-            'Blob', 'Boolean', 'Decimal', 'Float4', 'Float64',
+            'Blob', 'Bool', 'Decimal', 'Float4', 'Float64',
             'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
             'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128',
             'Utf8', 'Date', 'DateTime', 'Time', 'Duration',
@@ -54,8 +54,8 @@ describe('unwrapOptionType', () => {
         expect(unwrapOptionType({Option: 'Int4'})).toBe('Int4');
     });
 
-    it('should unwrap {Option: "Boolean"} to "Boolean"', () => {
-        expect(unwrapOptionType({Option: 'Boolean'})).toBe('Boolean');
+    it('should unwrap {Option: "Bool"} to "Bool"', () => {
+        expect(unwrapOptionType({Option: 'Bool'})).toBe('Bool');
     });
 
     it('should unwrap {Option: "Utf8"} to "Utf8"', () => {

@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_boolean_values() {
-	let cfg = config(vec![("t", Value::Boolean(true)), ("f", Value::Boolean(false))]);
+	let cfg = config(vec![("t", Value::Bool(true)), ("f", Value::Bool(false))]);
 	assert_eq!(cfg.bool("t").unwrap(), Some(true));
 	assert_eq!(cfg.bool("f").unwrap(), Some(false));
 }
@@ -27,7 +27,7 @@ fn rejects_non_boolean_values() {
 
 #[test]
 fn or_and_require_behavior() {
-	let cfg = config(vec![("present", Value::Boolean(true))]);
+	let cfg = config(vec![("present", Value::Bool(true))]);
 	assert!(cfg.bool_or("present", false).unwrap(), "present value wins over default");
 	assert!(cfg.bool_or("absent", true).unwrap(), "default returned when absent");
 	assert!(cfg.require_bool("present").unwrap());

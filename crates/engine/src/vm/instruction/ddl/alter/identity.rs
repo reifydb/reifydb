@@ -45,5 +45,5 @@ pub(crate) fn alter_identity(
 		services.catalog.set_identity_attribute_value(txn, identity.id, &attribute, value)?;
 	}
 
-	single_row([("identity", Value::Utf8(name.to_string())), ("altered", Value::Boolean(true))])
+	single_row([("identity", Value::Utf8(name.to_string())), ("altered", Value::Bool(true))])
 }

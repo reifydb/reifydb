@@ -71,12 +71,9 @@ pub(crate) fn create_procedure(
 		single_row([
 			("namespace", Value::Utf8(plan.namespace.name().to_string())),
 			("handler", Value::Utf8(procedure.name().to_string())),
-			("created", Value::Boolean(true)),
+			("created", Value::Bool(true)),
 		])
 	} else {
-		single_row([
-			("procedure", Value::Utf8(procedure.name().to_string())),
-			("created", Value::Boolean(true)),
-		])
+		single_row([("procedure", Value::Utf8(procedure.name().to_string())), ("created", Value::Bool(true))])
 	}
 }

@@ -204,7 +204,7 @@ fn test_none_with_same_inner_type_are_equal() {
 
 #[test]
 fn test_none_with_different_inner_type_are_not_equal() {
-	assert_ne!(Value::none_of(ValueType::Duration), Value::none_of(ValueType::Boolean));
+	assert_ne!(Value::none_of(ValueType::Duration), Value::none_of(ValueType::Bool));
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn test_value_every_arm_round_trips() {
 		Value::None {
 			inner: ValueType::Utf8,
 		},
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-2.25f64).unwrap()),
 		Value::Int1(-8),
@@ -250,13 +250,13 @@ fn test_value_every_arm_round_trips() {
 		Value::Uuid7(Uuid7(StdUuid::from_u128(77))),
 		Value::Blob(Blob::new(vec![1, 2, 3])),
 		Value::Decimal(Decimal::from_parts(i256::from_i128(-12345), 3).unwrap()),
-		Value::Any(Box::new(Value::Boolean(false))),
+		Value::Any(Box::new(Value::Bool(false))),
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
 		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int4)])),
 		Value::List(vec![Value::Int4(1), Value::Utf8("x".to_string())]),
 		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
 		Value::Tuple(vec![
-			Value::Boolean(true),
+			Value::Bool(true),
 			Value::None {
 				inner: ValueType::Any,
 			},

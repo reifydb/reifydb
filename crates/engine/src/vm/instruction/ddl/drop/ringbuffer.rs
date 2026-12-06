@@ -23,7 +23,7 @@ pub(crate) fn drop_ringbuffer(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("ringbuffer", Value::Utf8(plan.ringbuffer_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -52,6 +52,6 @@ pub(crate) fn drop_ringbuffer(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("ringbuffer", Value::Utf8(plan.ringbuffer_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

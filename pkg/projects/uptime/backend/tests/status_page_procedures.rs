@@ -152,7 +152,7 @@ fn monitor(db: &Database, caller: IdentityId) -> Uuid7 {
 			("keyword", Value::none()),
 			("expected_ip", Value::none()),
 			("failure_threshold", Value::Int2(1)),
-			("enabled", Value::Boolean(true)),
+			("enabled", Value::Bool(true)),
 		]),
 	)
 	.expect("create_monitor");

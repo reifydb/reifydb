@@ -58,7 +58,7 @@ pub(crate) fn base_column(
 ) -> Result<(ValueType, ArrayRef), DecodeError> {
 	let array: ArrayRef = match base {
 		ValueType::Option(inner) => return base_column(name, inner, rows),
-		ValueType::Boolean => Arc::new(BooleanArray::from(cells(name, base, rows, false, |s| s.parse().ok())?)),
+		ValueType::Bool => Arc::new(BooleanArray::from(cells(name, base, rows, false, |s| s.parse().ok())?)),
 		ValueType::Float4 => Arc::new(Float32Array::from(cells(name, base, rows, 0.0f32, |s| {
 			s.parse().ok().map(OrderedF32::canonical)
 		})?)),

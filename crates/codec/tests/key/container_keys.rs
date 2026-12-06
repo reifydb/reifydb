@@ -41,16 +41,16 @@ fn empty_containers_roundtrip() {
 fn single_element_containers_roundtrip() {
 	roundtrip(Value::List(vec![Value::Int4(7)]));
 	roundtrip(Value::Tuple(vec![utf8("a")]));
-	roundtrip(Value::Record(vec![("f".to_string(), Value::Boolean(true))]));
+	roundtrip(Value::Record(vec![("f".to_string(), Value::Bool(true))]));
 }
 
 #[test]
 fn mixed_element_types_roundtrip() {
-	roundtrip(Value::List(vec![Value::Int4(-1), utf8("two"), Value::Boolean(false), Value::Uint64(9)]));
+	roundtrip(Value::List(vec![Value::Int4(-1), utf8("two"), Value::Bool(false), Value::Uint64(9)]));
 	roundtrip(Value::Record(vec![
 		("id".to_string(), Value::Int64(42)),
 		("name".to_string(), utf8("reify")),
-		("ok".to_string(), Value::Boolean(true)),
+		("ok".to_string(), Value::Bool(true)),
 	]));
 }
 
@@ -126,11 +126,9 @@ fn a_prefix_list_sorts_after_the_list_that_extends_it() {
 #[test]
 fn the_empty_list_sorts_after_every_non_empty_list() {
 	let empty = encode(&Value::List(vec![]));
-	for other in [
-		Value::List(vec![Value::Int4(0)]),
-		Value::List(vec![utf8("")]),
-		Value::List(vec![Value::Boolean(false)]),
-	] {
+	for other in
+		[Value::List(vec![Value::Int4(0)]), Value::List(vec![utf8("")]), Value::List(vec![Value::Bool(false)])]
+	{
 		assert!(empty > encode(&other), "the empty list must sort after {other:?} under the prefix convention");
 	}
 }

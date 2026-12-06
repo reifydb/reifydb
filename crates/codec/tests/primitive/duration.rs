@@ -96,7 +96,7 @@ fn test_complex_parts() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Duration, ValueType::Boolean, ValueType::Duration, ValueType::Int64],
+		&[ValueType::Duration, ValueType::Bool, ValueType::Duration, ValueType::Int64],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -217,7 +217,7 @@ fn test_boundary_values() {
 
 #[test]
 fn test_try_get_duration_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

@@ -190,7 +190,7 @@ fn test_clone_on_write() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Boolean, decimal(38, 2), ValueType::Utf8, decimal(76, 9), ValueType::Int4],
+		&[ValueType::Bool, decimal(38, 2), ValueType::Utf8, decimal(76, 9), ValueType::Int4],
 	);
 	let mut row = shape.allocate_pod();
 

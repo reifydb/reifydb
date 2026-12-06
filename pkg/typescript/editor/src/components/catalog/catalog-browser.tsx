@@ -112,7 +112,7 @@ function typeColorClass(typeName: string): string | undefined {
       return 'rdb-catalog__node-type--numeric';
     case 'Utf8': case 'Blob':
       return 'rdb-catalog__node-type--string';
-    case 'Boolean':
+    case 'Bool':
       return 'rdb-catalog__node-type--boolean';
     case 'Date': case 'DateTime': case 'Time': case 'Duration':
       return 'rdb-catalog__node-type--temporal';

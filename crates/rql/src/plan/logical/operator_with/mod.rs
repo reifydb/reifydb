@@ -94,7 +94,7 @@ pub(crate) fn is_number(token: &Token<'_>) -> bool {
 	token.kind == TokenKind::Literal(Literal::Number)
 }
 
-pub(crate) fn boolean(entry: &AstOperatorWithEntry<'_>) -> Result<bool, ValueError> {
+pub(crate) fn bool(entry: &AstOperatorWithEntry<'_>) -> Result<bool, ValueError> {
 	let token = literal(entry)?;
 	literal_boolean(token).ok_or_else(|| {
 		AstError::UnexpectedToken {

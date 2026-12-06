@@ -40,7 +40,7 @@ pub enum AstValue<'bump> {
 	Int(Token<'bump>),
 	Float(Token<'bump>),
 	String(Token<'bump>),
-	Boolean(Token<'bump>),
+	Bool(Token<'bump>),
 	Enum(Token<'bump>),
 	List(BumpVec<'bump, AstValue<'bump>>),
 	Object(BumpVec<'bump, AstObjectField<'bump>>),

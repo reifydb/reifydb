@@ -34,7 +34,7 @@ impl<'a> Routine<FunctionContext<'a>> for IsType {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Boolean
+		ValueType::Bool
 	}
 
 	fn propagates_options(&self) -> bool {

@@ -157,7 +157,7 @@ fn choose_encoding_peels_the_option_wrapper_before_applying_the_heuristic() {
 
 #[test]
 fn choose_encoding_falls_back_to_plain_for_types_with_no_dedicated_heuristic() {
-	let data = column(ValueType::Boolean, Arc::new(BooleanArray::from(vec![true, false, true, false, true])));
+	let data = column(ValueType::Bool, Arc::new(BooleanArray::from(vec![true, false, true, false, true])));
 	assert_eq!(choose_encoding(&view(&data), CompressionLevel::Fast), Encoding::Plain);
 }
 

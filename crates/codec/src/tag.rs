@@ -15,7 +15,7 @@ pub const EXTENDED_TYPE_TAG: u8 = 0xFF;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ValueKind {
 	None = 0,
-	Boolean = 1,
+	Bool = 1,
 	Float4 = 2,
 	Float64 = 3,
 	Int1 = 4,
@@ -51,7 +51,7 @@ pub enum ValueKind {
 impl ValueKind {
 	pub const ALL: [ValueKind; 32] = [
 		ValueKind::None,
-		ValueKind::Boolean,
+		ValueKind::Bool,
 		ValueKind::Float4,
 		ValueKind::Float64,
 		ValueKind::Int1,
@@ -101,7 +101,7 @@ impl ValueKind {
 			Value::None {
 				..
 			} => ValueKind::None,
-			Value::Boolean(_) => ValueKind::Boolean,
+			Value::Bool(_) => ValueKind::Bool,
 			Value::Float4(_) => ValueKind::Float4,
 			Value::Float64(_) => ValueKind::Float64,
 			Value::Int1(_) => ValueKind::Int1,
@@ -138,7 +138,7 @@ impl ValueKind {
 	pub fn of_type(ty: &ValueType) -> ValueKind {
 		match ty {
 			ValueType::Option(inner) => Self::of_type(inner),
-			ValueType::Boolean => ValueKind::Boolean,
+			ValueType::Bool => ValueKind::Bool,
 			ValueType::Float4 => ValueKind::Float4,
 			ValueType::Float64 => ValueKind::Float64,
 			ValueType::Int1 => ValueKind::Int1,
@@ -254,7 +254,7 @@ impl TypeTag {
 						.to_string(),
 				));
 			}
-			ValueKind::Boolean => ValueType::Boolean,
+			ValueKind::Bool => ValueType::Bool,
 			ValueKind::Float4 => ValueType::Float4,
 			ValueKind::Float64 => ValueType::Float64,
 			ValueKind::Int1 => ValueType::Int1,

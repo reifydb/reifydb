@@ -50,7 +50,7 @@ pub(crate) fn create_authentication(
 	let mut row: Vec<(&str, Value)> = vec![
 		("user", Value::Utf8(user_name.to_string())),
 		("method", Value::Utf8(method.to_string())),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	];
 	if let Some(token) = token_value {
 		row.push(("token", Value::Utf8(token)));

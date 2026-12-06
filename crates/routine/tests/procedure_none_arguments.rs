@@ -23,7 +23,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ReportsNoneArguments {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Boolean
+		ValueType::Bool
 	}
 
 	fn execute(
@@ -83,7 +83,7 @@ fn a_procedure_with_an_all_none_argument_runs_and_sees_the_none() {
 	);
 	assert_eq!(
 		rows(&column_at(&result, 0)),
-		vec![Value::Boolean(true)],
+		vec![Value::Bool(true)],
 		"the body must run and see the none argument"
 	);
 }
@@ -94,10 +94,10 @@ fn a_procedure_sees_a_none_row_and_its_answer_for_that_row_is_not_masked() {
 	let result = call_with(factory::int4_optional("arg", [Some(1), None]));
 	assert_eq!(result.num_columns(), 1, "the procedure returns exactly the one column its body builds");
 	let column = column_at(&result, 0);
-	assert_eq!(column.get_type(), ValueType::Boolean, "the output must carry no none layer the body did not add");
+	assert_eq!(column.get_type(), ValueType::Bool, "the output must carry no none layer the body did not add");
 	assert_eq!(
 		rows(&column),
-		vec![Value::Boolean(false), Value::Boolean(true)],
+		vec![Value::Bool(false), Value::Bool(true)],
 		"the body must see row 1 as none and its answer there must reach the caller"
 	);
 }

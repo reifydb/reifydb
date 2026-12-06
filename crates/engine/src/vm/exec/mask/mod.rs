@@ -15,8 +15,8 @@ use crate::vm::vm::Vm;
 
 pub(crate) fn value_is_truthy(value: &Value) -> bool {
 	match value {
-		Value::Boolean(true) => true,
-		Value::Boolean(false) => false,
+		Value::Bool(true) => true,
+		Value::Bool(false) => false,
 		Value::None {
 			..
 		} => false,

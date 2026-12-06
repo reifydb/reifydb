@@ -159,7 +159,7 @@ fn monitor_input(id: Uuid7) -> Input {
 		("keyword", Value::none()),
 		("expected_ip", Value::none()),
 		("failure_threshold", Value::Int2(3)),
-		("enabled", Value::Boolean(true)),
+		("enabled", Value::Bool(true)),
 	]
 }
 
@@ -263,7 +263,7 @@ fn owner_updates_only_the_editable_fields() {
 	let edited = with(edited, "keyword", text("welcome"));
 	let edited = with(edited, "expected_ip", text("192.0.2.1"));
 	let edited = with(edited, "failure_threshold", Value::Int2(5));
-	let edited = with(edited, "enabled", Value::Boolean(false));
+	let edited = with(edited, "enabled", Value::Bool(false));
 	command_as(&db, alice, UPDATE, params(&edited)).expect("owner update");
 
 	let row = monitor_row(&db, id);
@@ -277,7 +277,7 @@ fn owner_updates_only_the_editable_fields() {
 	assert_eq!(column(&row, "keyword"), text("welcome"));
 	assert_eq!(column(&row, "expected_ip"), text("192.0.2.1"));
 	assert_eq!(column(&row, "failure_threshold"), Value::Int2(5));
-	assert_eq!(column(&row, "enabled"), Value::Boolean(false));
+	assert_eq!(column(&row, "enabled"), Value::Bool(false));
 	assert_eq!(column(&row, "owner"), Value::IdentityId(alice), "owner must not change");
 	assert_eq!(column(&row, "created_at"), created_at, "created_at must not change");
 	assert_eq!(column(&row, "status"), text("up"), "status must not change");

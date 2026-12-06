@@ -134,13 +134,13 @@ impl<'bump> Parser<'bump> {
 			TokenKind::IntLiteral => Ok(AstValue::Int(self.consume())),
 			TokenKind::FloatLiteral => Ok(AstValue::Float(self.consume())),
 			TokenKind::StringLiteral => Ok(AstValue::String(self.consume())),
-			TokenKind::BooleanLiteral => Ok(AstValue::Boolean(self.consume())),
+			TokenKind::BooleanLiteral => Ok(AstValue::Bool(self.consume())),
 			TokenKind::Name => {
 				let t = self.consume();
 				if t.value() == "null" {
 					Ok(AstValue::Null(t))
 				} else if t.value() == "true" || t.value() == "false" {
-					Ok(AstValue::Boolean(t))
+					Ok(AstValue::Bool(t))
 				} else {
 					Ok(AstValue::Enum(t))
 				}

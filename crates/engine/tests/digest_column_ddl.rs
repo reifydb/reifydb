@@ -113,7 +113,7 @@ fn an_unsupported_digest_input_type_is_rejected_at_the_input_type() {
 		("datetime", "DateTime"),
 		("date", "Date"),
 		("time", "Time"),
-		("boolean", "Boolean"),
+		("boolean", "Bool"),
 		("uuid7", "Uuid7"),
 		("blob", "Blob"),
 		("identity_id", "IdentityId"),

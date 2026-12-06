@@ -18,5 +18,5 @@ pub(crate) fn create_role(
 
 	services.catalog.create_role(txn, name)?;
 
-	single_row([("role", Value::Utf8(name.to_string())), ("created", Value::Boolean(true))])
+	single_row([("role", Value::Utf8(name.to_string())), ("created", Value::Bool(true))])
 }

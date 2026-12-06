@@ -16,7 +16,7 @@ impl PartialEq for Value {
 					inner: r,
 				},
 			) => l == r,
-			(Value::Boolean(l), Value::Boolean(r)) => l == r,
+			(Value::Bool(l), Value::Bool(r)) => l == r,
 			(Value::Float4(l), Value::Float4(r)) => l == r,
 			(Value::Float64(l), Value::Float64(r)) => l == r,
 			(Value::Int1(l), Value::Int1(r)) => l == r,
@@ -61,7 +61,7 @@ impl hash::Hash for Value {
 			Value::None {
 				..
 			} => {}
-			Value::Boolean(v) => v.hash(state),
+			Value::Bool(v) => v.hash(state),
 			Value::Float4(v) => v.hash(state),
 			Value::Float64(v) => v.hash(state),
 			Value::Int1(v) => v.hash(state),
@@ -130,7 +130,7 @@ impl Ord for Value {
 					..
 				},
 			) => Ordering::Less,
-			(Value::Boolean(l), Value::Boolean(r)) => l.cmp(r),
+			(Value::Bool(l), Value::Bool(r)) => l.cmp(r),
 			(Value::Float4(l), Value::Float4(r)) => l.cmp(r),
 			(Value::Float64(l), Value::Float64(r)) => l.cmp(r),
 			(Value::Int1(l), Value::Int1(r)) => l.cmp(r),

@@ -32,6 +32,6 @@ pub(crate) fn create_binding(
 		("binding", Value::Utf8(plan.name.text().to_string())),
 		("protocol", Value::Utf8(binding.protocol.protocol_str().to_string())),
 		("format", Value::Utf8(binding.format.as_str().to_string())),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }

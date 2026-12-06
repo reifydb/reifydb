@@ -33,8 +33,8 @@ fn test_coerce_numeric() {
 
 #[test]
 fn test_coerce_bool() {
-	assert_eq!(coerce_str_to_value("true", ValueType::Boolean).unwrap(), Value::Boolean(true));
-	assert!(coerce_str_to_value("maybe", ValueType::Boolean).is_err());
+	assert_eq!(coerce_str_to_value("true", ValueType::Bool).unwrap(), Value::Bool(true));
+	assert!(coerce_str_to_value("maybe", ValueType::Bool).is_err());
 }
 
 #[test]

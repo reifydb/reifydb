@@ -18,7 +18,7 @@ pub(crate) fn drop_test(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("test", Value::Utf8(plan.test_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -27,6 +27,6 @@ pub(crate) fn drop_test(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("test", Value::Utf8(plan.test_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

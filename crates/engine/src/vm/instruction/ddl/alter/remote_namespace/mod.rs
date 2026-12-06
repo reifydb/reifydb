@@ -20,7 +20,7 @@ pub(crate) fn alter_remote_namespace(
 
 	services.catalog.update_namespace_grpc(txn, ns_def.id(), Some(grpc_text))?;
 
-	single_row([("namespace", Value::Utf8(ns_name.to_string())), ("altered", Value::Boolean(true))])
+	single_row([("namespace", Value::Utf8(ns_name.to_string())), ("altered", Value::Bool(true))])
 }
 
 #[cfg(test)]

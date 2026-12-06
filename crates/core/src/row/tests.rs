@@ -62,7 +62,7 @@ mod from_column {
 		let columns = vec![
 			make_column(1, "first", ValueType::Utf8, 0),
 			make_column(2, "second", ValueType::Int4, 1),
-			make_column(3, "third", ValueType::Boolean, 2),
+			make_column(3, "third", ValueType::Bool, 2),
 		];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());
@@ -72,7 +72,7 @@ mod from_column {
 		assert_eq!(shape.fields()[1].name, "second");
 		assert_eq!(shape.fields()[1].constraint.get_type(), ValueType::Int4);
 		assert_eq!(shape.fields()[2].name, "third");
-		assert_eq!(shape.fields()[2].constraint.get_type(), ValueType::Boolean);
+		assert_eq!(shape.fields()[2].constraint.get_type(), ValueType::Bool);
 	}
 
 	#[test]
@@ -122,7 +122,7 @@ mod from_column {
 	#[test]
 	fn test_from_column_nine_fields() {
 		let columns = vec![
-			make_column(1, "f0", ValueType::Boolean, 0),
+			make_column(1, "f0", ValueType::Bool, 0),
 			make_column(2, "f1", ValueType::Int1, 1),
 			make_column(3, "f2", ValueType::Int2, 2),
 			make_column(4, "f3", ValueType::Int4, 3),

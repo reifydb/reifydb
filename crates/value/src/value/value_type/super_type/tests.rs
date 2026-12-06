@@ -17,7 +17,7 @@ fn empty_input_returns_any() {
 #[test]
 fn single_element_passes_through_for_all_representative_types() {
 	let cases = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,
@@ -90,15 +90,15 @@ fn pair_grid() {
 		(ValueType::Float4, ValueType::Int64, ValueType::Float64),
 		(ValueType::Float4, ValueType::Uint4, ValueType::Float64),
 		(ValueType::Float64, ValueType::Int128, ValueType::Float64),
-		(ValueType::Boolean, ValueType::Boolean, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Int4, ValueType::Boolean),
-		(ValueType::Int4, ValueType::Boolean, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Float4, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Float64, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Uint64, ValueType::Boolean),
+		(ValueType::Bool, ValueType::Bool, ValueType::Bool),
+		(ValueType::Bool, ValueType::Int4, ValueType::Bool),
+		(ValueType::Int4, ValueType::Bool, ValueType::Bool),
+		(ValueType::Bool, ValueType::Float4, ValueType::Bool),
+		(ValueType::Bool, ValueType::Float64, ValueType::Bool),
+		(ValueType::Bool, ValueType::Uint64, ValueType::Bool),
 		(ValueType::Utf8, ValueType::Utf8, ValueType::Utf8),
-		(ValueType::Utf8, ValueType::Boolean, ValueType::Utf8),
-		(ValueType::Boolean, ValueType::Utf8, ValueType::Utf8),
+		(ValueType::Utf8, ValueType::Bool, ValueType::Utf8),
+		(ValueType::Bool, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Utf8, ValueType::Int4, ValueType::Utf8),
 		(ValueType::Int4, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Utf8, ValueType::Float64, ValueType::Utf8),
@@ -117,7 +117,7 @@ fn triple_fold() {
 		(ValueType::Int1, ValueType::Int2, ValueType::Int4, ValueType::Int64),
 		(ValueType::Int1, ValueType::Int4, ValueType::Int64, ValueType::Int128),
 		(ValueType::Int1, ValueType::Utf8, ValueType::Int4, ValueType::Utf8),
-		(ValueType::Int4, ValueType::Boolean, ValueType::Float64, ValueType::Boolean),
+		(ValueType::Int4, ValueType::Bool, ValueType::Float64, ValueType::Bool),
 		(ValueType::Int2, ValueType::Int2, ValueType::Int2, ValueType::Int64),
 		(ValueType::Uint1, ValueType::Uint1, ValueType::Uint1, ValueType::Uint4),
 		(ValueType::Float4, ValueType::Int4, ValueType::Int2, ValueType::Float64),
@@ -250,31 +250,28 @@ fn utf8_presence_dominates() {
 #[test]
 fn boolean_presence_dominates_over_numeric() {
 	let cases: &[Vec<ValueType>] = &[
-		vec![ValueType::Boolean, ValueType::Int1, ValueType::Int2],
-		vec![ValueType::Int1, ValueType::Boolean, ValueType::Int4],
-		vec![ValueType::Boolean, ValueType::Boolean, ValueType::Boolean],
+		vec![ValueType::Bool, ValueType::Int1, ValueType::Int2],
+		vec![ValueType::Int1, ValueType::Bool, ValueType::Int4],
+		vec![ValueType::Bool, ValueType::Bool, ValueType::Bool],
 	];
 	for input in cases {
 		let got = ValueType::super_type_of(input.iter().cloned());
-		assert_eq!(got, ValueType::Boolean, "input {:?} expected Boolean got {:?}", input, got);
+		assert_eq!(got, ValueType::Bool, "input {:?} expected Boolean got {:?}", input, got);
 	}
 }
 
 #[test]
 fn utf8_dominates_boolean() {
-	assert_eq!(ValueType::super_type_of([ValueType::Boolean, ValueType::Utf8, ValueType::Int4]), ValueType::Utf8);
-	assert_eq!(ValueType::super_type_of([ValueType::Int4, ValueType::Boolean, ValueType::Utf8]), ValueType::Utf8);
-	assert_eq!(
-		ValueType::super_type_of([ValueType::Utf8, ValueType::Boolean, ValueType::Boolean]),
-		ValueType::Utf8
-	);
+	assert_eq!(ValueType::super_type_of([ValueType::Bool, ValueType::Utf8, ValueType::Int4]), ValueType::Utf8);
+	assert_eq!(ValueType::super_type_of([ValueType::Int4, ValueType::Bool, ValueType::Utf8]), ValueType::Utf8);
+	assert_eq!(ValueType::super_type_of([ValueType::Utf8, ValueType::Bool, ValueType::Bool]), ValueType::Utf8);
 }
 
 #[test]
 fn option_on_left_short_circuits() {
 	assert_eq!(ValueType::super_type_of([opt(ValueType::Int4), ValueType::Int1]), opt(ValueType::Int4));
 	assert_eq!(ValueType::super_type_of([opt(ValueType::Int4), ValueType::Int128]), opt(ValueType::Int4));
-	assert_eq!(ValueType::super_type_of([opt(ValueType::Utf8), ValueType::Boolean]), opt(ValueType::Utf8));
+	assert_eq!(ValueType::super_type_of([opt(ValueType::Utf8), ValueType::Bool]), opt(ValueType::Utf8));
 	assert_eq!(ValueType::super_type_of([opt(opt(ValueType::Int4)), ValueType::Int1]), opt(opt(ValueType::Int4)));
 	assert_eq!(
 		ValueType::super_type_of([opt(ValueType::Int4), ValueType::Int1, ValueType::Int2]),
@@ -286,7 +283,7 @@ fn option_on_left_short_circuits() {
 fn option_on_right_short_circuits_to_left() {
 	assert_eq!(ValueType::super_type_of([ValueType::Int1, opt(ValueType::Int4)]), ValueType::Int1);
 	assert_eq!(ValueType::super_type_of([ValueType::Int128, opt(ValueType::Int4)]), ValueType::Int128);
-	assert_eq!(ValueType::super_type_of([ValueType::Boolean, opt(ValueType::Utf8)]), ValueType::Boolean);
+	assert_eq!(ValueType::super_type_of([ValueType::Bool, opt(ValueType::Utf8)]), ValueType::Bool);
 	assert_eq!(ValueType::super_type_of([ValueType::Utf8, opt(ValueType::Int4)]), ValueType::Utf8);
 }
 
@@ -324,7 +321,7 @@ fn any_is_absorbing() {
 		ValueType::Int4,
 		ValueType::Uint64,
 		ValueType::Utf8,
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Date,

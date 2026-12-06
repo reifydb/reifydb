@@ -54,5 +54,5 @@ pub(crate) fn create_policy(
 
 	let display_name = def.name.unwrap_or_else(|| format!("policy_{}", def.id));
 
-	single_row([("policy", Value::Utf8(display_name)), ("created", Value::Boolean(true))])
+	single_row([("policy", Value::Utf8(display_name)), ("created", Value::Bool(true))])
 }

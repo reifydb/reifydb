@@ -25,7 +25,7 @@ pub(crate) fn create_dictionary(
 			("id", Value::Uint64(existing.id.0)),
 			("namespace", Value::Utf8(plan.namespace.name().to_string())),
 			("dictionary", Value::Utf8(plan.dictionary.text().to_string())),
-			("created", Value::Boolean(false)),
+			("created", Value::Bool(false)),
 		]);
 	}
 
@@ -45,7 +45,7 @@ pub(crate) fn create_dictionary(
 		("id", Value::Uint64(id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("dictionary", Value::Utf8(plan.dictionary.text().to_string())),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }
 

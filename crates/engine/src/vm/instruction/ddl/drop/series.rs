@@ -18,7 +18,7 @@ pub(crate) fn drop_series(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("series", Value::Utf8(plan.series_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -29,6 +29,6 @@ pub(crate) fn drop_series(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("series", Value::Utf8(plan.series_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

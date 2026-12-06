@@ -170,7 +170,7 @@ fn test_multiline_inline() {
 
 	let active_keyed_value = &inline[2];
 	assert_eq!(active_keyed_value.key.text(), "active");
-	assert!(matches!(*active_keyed_value.value, Ast::Literal(AstLiteral::Boolean(_))));
+	assert!(matches!(*active_keyed_value.value, Ast::Literal(AstLiteral::Bool(_))));
 }
 
 #[test]

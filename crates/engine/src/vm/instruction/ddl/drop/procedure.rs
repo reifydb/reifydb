@@ -18,7 +18,7 @@ pub(crate) fn drop_procedure(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("procedure", Value::Utf8(plan.procedure_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -37,6 +37,6 @@ pub(crate) fn drop_procedure(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("procedure", Value::Utf8(plan.procedure_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

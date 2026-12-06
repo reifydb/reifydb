@@ -32,7 +32,7 @@ pub(crate) fn column_data_to_type_code(view: &ColumnView<'_>) -> ValueKind {
 		ViewData::Enum {
 			..
 		} => unreachable!("enum columns are only made at the result edge"),
-		ViewData::Bool(_) => ValueKind::Boolean,
+		ViewData::Bool(_) => ValueKind::Bool,
 		ViewData::Float4(_) => ValueKind::Float4,
 		ViewData::Float64(_) => ValueKind::Float64,
 		ViewData::Int1(_) => ValueKind::Int1,

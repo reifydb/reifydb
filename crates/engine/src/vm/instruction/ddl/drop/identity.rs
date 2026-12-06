@@ -39,13 +39,13 @@ pub(crate) fn drop_identity(
 				.into());
 			}
 			services.catalog.drop_identity(txn, identity.id)?;
-			single_row([("identity", Value::Utf8(name.to_string())), ("dropped", Value::Boolean(true))])
+			single_row([("identity", Value::Utf8(name.to_string())), ("dropped", Value::Bool(true))])
 		}
 		None => {
 			if plan.if_exists {
 				single_row([
 					("identity", Value::Utf8(name.to_string())),
-					("dropped", Value::Boolean(false)),
+					("dropped", Value::Bool(false)),
 				])
 			} else {
 				Err(CatalogError::NotFound {

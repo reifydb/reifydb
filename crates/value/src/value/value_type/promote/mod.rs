@@ -22,8 +22,8 @@ impl ValueType {
 			return ValueType::Utf8;
 		}
 
-		if left == ValueType::Boolean || right == ValueType::Boolean {
-			return ValueType::Boolean;
+		if left == ValueType::Bool || right == ValueType::Bool {
+			return ValueType::Bool;
 		}
 
 		if matches!(left, ValueType::Decimal { .. }) || matches!(right, ValueType::Decimal { .. }) {

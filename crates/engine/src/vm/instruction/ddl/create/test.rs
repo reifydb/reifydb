@@ -25,5 +25,5 @@ pub(crate) fn create_test(
 		},
 	)?;
 
-	single_row([("test", Value::Utf8(test.name)), ("created", Value::Boolean(true))])
+	single_row([("test", Value::Utf8(test.name)), ("created", Value::Bool(true))])
 }

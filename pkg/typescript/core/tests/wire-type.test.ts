@@ -37,7 +37,7 @@ describe('typeFromWire', () => {
     });
 
     it('round trips every option depth the client can build', () => {
-        for (const type of ['Int4', {Option: 'Int4'}, {Option: {Option: 'Utf8'}}, {Option: {Option: {Option: 'Boolean'}}}] as const) {
+        for (const type of ['Int4', {Option: 'Int4'}, {Option: {Option: 'Utf8'}}, {Option: {Option: {Option: 'Bool'}}}] as const) {
             expect(typeFromWire(typeToWire(type as any))).toEqual(type);
         }
     });

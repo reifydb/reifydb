@@ -6,7 +6,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_boolean_bit_patterns() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);
@@ -26,14 +26,14 @@ fn test_boolean_field_independence() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Boolean,
-			ValueType::Boolean,
-			ValueType::Boolean,
-			ValueType::Boolean,
-			ValueType::Boolean,
-			ValueType::Boolean,
-			ValueType::Boolean,
-			ValueType::Boolean,
+			ValueType::Bool,
+			ValueType::Bool,
+			ValueType::Bool,
+			ValueType::Bool,
+			ValueType::Bool,
+			ValueType::Bool,
+			ValueType::Bool,
+			ValueType::Bool,
 		],
 	);
 	let mut row = shape.allocate_pod();

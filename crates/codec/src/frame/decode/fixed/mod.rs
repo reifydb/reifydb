@@ -62,7 +62,7 @@ pub(crate) fn decode_fixed_plain(
 
 	let result =
 		match ty {
-			ValueType::Boolean => match packed_bits(data, row_count) {
+			ValueType::Bool => match packed_bits(data, row_count) {
 				Ok(()) => {
 					let bits = BooleanBuffer::collect_bool(row_count, |i| get_bit(data, i));
 					Ok(array_ref(BooleanArray::from(bits)))

@@ -47,7 +47,7 @@ describe('widens', () => {
     it('refuses to cross families entirely', () => {
         expect(widens('Utf8', 'Int4')).toBe(false);
         expect(widens('Int4', 'Utf8')).toBe(false);
-        expect(widens('Boolean', 'Int1')).toBe(false);
+        expect(widens('Bool', 'Int1')).toBe(false);
     });
 
     it('refuses an option on either side, since an option layer is not a width', () => {

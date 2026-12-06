@@ -23,7 +23,7 @@ pub(crate) fn drop_table(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("table", Value::Utf8(plan.table_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -52,6 +52,6 @@ pub(crate) fn drop_table(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("table", Value::Utf8(plan.table_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

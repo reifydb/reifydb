@@ -75,6 +75,6 @@ pub(crate) fn create_series(
 		("id", Value::Uint64(result.id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("series", Value::Utf8(plan.series.text().to_string())),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }

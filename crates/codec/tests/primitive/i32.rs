@@ -59,7 +59,7 @@ fn test_large_values() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Int4, ValueType::Boolean, ValueType::Int4, ValueType::Float4],
+		&[ValueType::Int4, ValueType::Bool, ValueType::Int4, ValueType::Float4],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -90,7 +90,7 @@ fn test_undefined_handling() {
 
 #[test]
 fn test_try_get_i32_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

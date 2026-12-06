@@ -27,7 +27,7 @@ fn a_scalar_type_is_an_object_naming_it_and_never_a_bare_string() {
 	// instead of branching on whether the type happens to wrap something.
 	assert_eq!(to_json(&ValueType::Utf8), json!({"id": "Utf8"}));
 	assert_eq!(to_json(&ValueType::Int4), json!({"id": "Int4"}));
-	assert_eq!(to_json(&ValueType::Boolean), json!({"id": "Boolean"}));
+	assert_eq!(to_json(&ValueType::Bool), json!({"id": "Bool"}));
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn a_list_carries_its_element_type_as_a_single_underlying_object() {
 
 #[test]
 fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
-	let ty = ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8, option(ValueType::Boolean)]);
+	let ty = ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8, option(ValueType::Bool)]);
 	assert_eq!(
 		to_json(&ty),
 		json!({
@@ -76,7 +76,7 @@ fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
 			"underlying": [
 				{"id": "Int4"},
 				{"id": "Utf8"},
-				{"id": "Option", "underlying": {"id": "Boolean"}}
+				{"id": "Option", "underlying": {"id": "Bool"}}
 			]
 		})
 	);
@@ -103,7 +103,7 @@ fn a_record_carries_named_fields_so_the_order_and_the_names_both_survive() {
 #[test]
 fn every_type_the_wire_can_carry_survives_a_round_trip() {
 	for ty in [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,

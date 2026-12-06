@@ -51,7 +51,7 @@ fn test_create_view() {
 	assert_eq!(value_at(frame, 0), Value::Uint64(16387));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Boolean(true));
+	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
 	let r = instance.admin(
 		&mut txn,
@@ -126,7 +126,7 @@ fn test_create_same_view_in_different_shape() {
 	assert_eq!(value_at(frame, 0), Value::Uint64(16388));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Boolean(true));
+	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
 	let r = instance.admin(
 		&mut txn,
@@ -142,7 +142,7 @@ fn test_create_same_view_in_different_shape() {
 	assert_eq!(value_at(frame, 0), Value::Uint64(16389));
 	assert_eq!(value_at(frame, 1), Value::Utf8("another_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Boolean(true));
+	assert_eq!(value_at(frame, 3), Value::Bool(true));
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {

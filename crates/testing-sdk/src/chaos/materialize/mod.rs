@@ -81,9 +81,9 @@ fn row_to_materialized(row: &Row) -> MaterializedRow {
 		let size = field.size as usize;
 		let buf = &row.encoded.as_slice()[off..off + size];
 		let v = match field.constraint.get_type() {
-			ValueType::Boolean => {
+			ValueType::Bool => {
 				let b = buf[0] != 0;
-				Value::Boolean(b)
+				Value::Bool(b)
 			}
 			ValueType::Int1 => Value::int64(buf[0] as i8 as i64),
 			ValueType::Int2 => Value::int64(i16::from_le_bytes([buf[0], buf[1]]) as i64),

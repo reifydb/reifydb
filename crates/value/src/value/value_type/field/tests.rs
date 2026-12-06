@@ -30,7 +30,7 @@ fn container(value_type: ValueType) -> FieldType {
 
 fn every_bare_field_type() -> Vec<FieldType> {
 	let mut field_types: Vec<FieldType> = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,

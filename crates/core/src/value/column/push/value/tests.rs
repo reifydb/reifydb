@@ -48,7 +48,7 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 #[test]
 fn test_bool() {
 	let mut col = builder_of(factory::bool("c", vec![true]));
-	col.push_value(Value::Boolean(false));
+	col.push_value(Value::Bool(false));
 	let col = col.finish("c");
 	let col = view(&col);
 	let ViewData::Bool(container) = col.data else {
@@ -71,15 +71,15 @@ fn test_undefined_bool() {
 
 #[test]
 fn test_push_value_to_none_bool() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Boolean, 2));
-	col.push_value(Value::Boolean(true));
+	let mut col = builder_of(factory::none_typed("c", ValueType::Bool, 2));
+	col.push_value(Value::Bool(true));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 3);
 	assert!(!col.is_defined(0));
 	assert!(!col.is_defined(1));
 	assert!(col.is_defined(2));
-	assert_eq!(col.get_value(2), Value::Boolean(true));
+	assert_eq!(col.get_value(2), Value::Bool(true));
 }
 
 #[test]

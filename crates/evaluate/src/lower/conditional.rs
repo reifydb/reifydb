@@ -194,7 +194,7 @@ fn layout(
 }
 
 fn truthy(node: Node) -> Result<Expr, ValueError> {
-	if !is_untyped_none(&node.field)? && inner_type(&node.field)? == ValueType::Boolean {
+	if !is_untyped_none(&node.field)? && inner_type(&node.field)? == ValueType::Bool {
 		return Ok(node.expr);
 	}
 	Ok(udf(

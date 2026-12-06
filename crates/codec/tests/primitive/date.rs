@@ -77,7 +77,7 @@ fn test_boundaries() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Date, ValueType::Boolean, ValueType::Date, ValueType::Int4],
+		&[ValueType::Date, ValueType::Bool, ValueType::Date, ValueType::Int4],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -148,7 +148,7 @@ fn test_special_years() {
 
 #[test]
 fn test_try_get_date_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

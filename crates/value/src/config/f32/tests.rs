@@ -28,7 +28,7 @@ fn casts_integer_widths() {
 
 #[test]
 fn rejects_non_numeric_values() {
-	let cfg = config(vec![("s", Value::utf8("1.5")), ("b", Value::Boolean(true))]);
+	let cfg = config(vec![("s", Value::utf8("1.5")), ("b", Value::Bool(true))]);
 	assert_eq!(rejected(cfg.f32("s"), "s"), "CONV_006", "strings are not numbers");
 	assert_eq!(rejected(cfg.f32("b"), "b"), "CONV_006", "booleans are not numbers");
 }

@@ -9,7 +9,7 @@ pub fn literal(value: &Value) -> String {
 			..
 		} => "none".to_string(),
 		Value::Utf8(text) => quote(text),
-		Value::Boolean(_)
+		Value::Bool(_)
 		| Value::Float4(_)
 		| Value::Float64(_)
 		| Value::Int1(_)

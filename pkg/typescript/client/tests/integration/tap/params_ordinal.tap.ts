@@ -41,7 +41,7 @@ describe('Ordinal Parameters - Primitive Types', () => {
             const frames = await wsClient.command(
                 "MAP {result: $1}",
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: true}]);
@@ -183,7 +183,7 @@ describe('Ordinal Parameters - Primitive Types', () => {
             const frames = await wsClient.query(
                 "MAP {result: $1}",
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: true}]);

@@ -21,7 +21,7 @@ fn rejects_out_of_range_and_negative() {
 
 #[test]
 fn rejects_non_integer() {
-	let cfg = config(vec![("f", Value::float64(1.0)), ("b", Value::Boolean(false))]);
+	let cfg = config(vec![("f", Value::float64(1.0)), ("b", Value::Bool(false))]);
 	assert_eq!(rejected(cfg.u16("f"), "f"), "CONV_006");
 	assert_eq!(rejected(cfg.u16("b"), "b"), "CONV_006");
 }

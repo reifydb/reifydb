@@ -73,7 +73,7 @@ fn an_if_lowers_with_the_rest_of_its_expression() {
 	let env = Env::new();
 	let expression = and(
 		between(column("n"), number("0"), number("10")),
-		conditional(column("c"), boolean("true"), vec![], Some(boolean("false"))),
+		conditional(column("c"), bool("true"), vec![], Some(bool("false"))),
 	);
 
 	let lowered = env.lowered(&expression, input()).unwrap();
@@ -106,7 +106,7 @@ fn a_branch_of_another_type_errors_even_when_no_row_picks_it() {
 		"RUNTIME_012 \"if\" conditional branches produce different columns [\"first branch yields: [a: Int4]\", \"this branch yields: [\\\"x\\\": Utf8]\"]",
 	]);
 	let env = Env::new();
-	let never = conditional(boolean("true"), column("a"), vec![], Some(text("x")));
+	let never = conditional(bool("true"), column("a"), vec![], Some(text("x")));
 	let sometimes = conditional(column("c"), column("a"), vec![], Some(text("x")));
 
 	assert_eq!(env.lowered(&never, input()).unwrap_err().code, "RUNTIME_012");

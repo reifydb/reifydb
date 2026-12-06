@@ -106,6 +106,6 @@ pub(crate) fn lower_is_variant(ctx: &EvalContext, operator: &str, e: &IsVariantE
 			});
 		}
 	}
-	let (field, array) = factory::none_typed(name, ValueType::Boolean, 1);
+	let (field, array) = factory::none_typed(name, ValueType::Bool, 1);
 	literal::row_zero(operator, &field, &array)
 }

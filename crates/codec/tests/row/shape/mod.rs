@@ -14,7 +14,7 @@ fn test_shape_creation() {
 	let fields = vec![
 		RowShapeField::unconstrained("id", ValueType::Int64),
 		RowShapeField::unconstrained("name", ValueType::Utf8),
-		RowShapeField::unconstrained("active", ValueType::Boolean),
+		RowShapeField::unconstrained("active", ValueType::Bool),
 	];
 
 	let shape = RowShape::new(RowFamily::Table, fields);

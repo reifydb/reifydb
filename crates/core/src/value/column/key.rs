@@ -142,7 +142,7 @@ fn for_each_cell<'a>(
 	mut visit: impl FnMut(usize, Cell<'a>) -> Result<(), ValueError>,
 ) -> Result<(), ValueError> {
 	match &view.data {
-		ViewData::Bool(array) => cells(view, rows, &mut visit, |i| Cell::Value(Value::Boolean(array.value(i)))),
+		ViewData::Bool(array) => cells(view, rows, &mut visit, |i| Cell::Value(Value::Bool(array.value(i)))),
 		ViewData::Float4(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Float64(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int1(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),

@@ -11,12 +11,12 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Blob'};
     }
 
-    static bool(): PrimitiveShapeNode<'Boolean'> {
-        return {kind: 'primitive', type: 'Boolean'};
+    static bool(): PrimitiveShapeNode<'Bool'> {
+        return {kind: 'primitive', type: 'Bool'};
     }
 
-    static boolean(): PrimitiveShapeNode<'Boolean'> {
-        return {kind: 'primitive', type: 'Boolean'};
+    static bool(): PrimitiveShapeNode<'Bool'> {
+        return {kind: 'primitive', type: 'Bool'};
     }
 
     static decimal(): PrimitiveShapeNode<'Decimal'> {
@@ -147,8 +147,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Float64'};
     }
 
-    static booleanValue(): ValueShapeNode<'Boolean'> {
-        return {kind: 'value', type: 'Boolean'};
+    static booleanValue(): ValueShapeNode<'Bool'> {
+        return {kind: 'value', type: 'Bool'};
     }
 
     static decimalValue(): ValueShapeNode<'Decimal'> {

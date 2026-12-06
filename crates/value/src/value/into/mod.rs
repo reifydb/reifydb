@@ -27,7 +27,7 @@ impl IntoValue for Value {
 
 impl IntoValue for bool {
 	fn into_value(self) -> Value {
-		Value::Boolean(self)
+		Value::Bool(self)
 	}
 }
 

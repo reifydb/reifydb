@@ -100,7 +100,7 @@ fn create_params(id: Uuid7, region_a: Uuid7, region_b: Uuid7) -> Params {
 		("keyword", Value::none()),
 		("expected_ip", Value::none()),
 		("failure_threshold", Value::Int2(3)),
-		("enabled", Value::Boolean(true)),
+		("enabled", Value::Bool(true)),
 		("region_ids", Value::List(vec![region_a.into_value(), region_b.into_value()])),
 	])
 }

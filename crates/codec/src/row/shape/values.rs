@@ -47,9 +47,9 @@ impl RowShape {
 		};
 
 		match (field_type, val) {
-			(ValueType::Boolean, Value::Boolean(v)) => self.set::<bool>(row, index, *v),
+			(ValueType::Bool, Value::Bool(v)) => self.set::<bool>(row, index, *v),
 			(
-				ValueType::Boolean,
+				ValueType::Bool,
 				Value::None {
 					..
 				},
@@ -285,7 +285,7 @@ impl RowShape {
 		};
 
 		match field_type {
-			ValueType::Boolean => Value::Boolean(self.get::<bool>(row, index)),
+			ValueType::Bool => Value::Bool(self.get::<bool>(row, index)),
 			ValueType::Float4 => OrderedF32::try_from(self.get::<f32>(row, index))
 				.map(Value::Float4)
 				.unwrap_or(Value::none()),

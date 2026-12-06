@@ -54,7 +54,7 @@ describe('WebSocket enums', () => {
         const frames = await wsClient.command(
             `let $t = from ${ns}::t filter { id == 1 } map { id, status }; MAP { got: $t.status, same: $t.status == 'DOING', other: $t.status in ['todo', 'done'] }`,
             null,
-            [Shape.object({ got: Shape.string(), same: Shape.boolean(), other: Shape.boolean() })]
+            [Shape.object({ got: Shape.string(), same: Shape.bool(), other: Shape.bool() })]
         );
         expect(frames[frames.length - 1][0]).toEqual({ got: 'doing', same: true, other: false });
     }, 10000);

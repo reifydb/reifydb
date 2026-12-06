@@ -33,7 +33,7 @@ fn cross_codec_values() -> Vec<Value> {
 	vec![
 		Value::none_of(ValueType::Duration),
 		Value::none_of(ValueType::Option(Box::new(ValueType::Duration))),
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Int4(-7),
 		Value::Int64(i64::MAX),
 		Value::Utf8("cross".to_string()),
@@ -136,7 +136,7 @@ fn constraint_extern_c_round_trips_base_types() {
 	};
 
 	let types = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Int4,
 		ValueType::Utf8,
 		ValueType::Option(Box::new(ValueType::Duration)),

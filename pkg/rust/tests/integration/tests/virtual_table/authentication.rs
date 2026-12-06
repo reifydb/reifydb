@@ -37,13 +37,13 @@ fn methods_lists_each_declared_method_with_its_settings() {
 	let token = "FROM system::authentication::methods FILTER { name == \"token\" }";
 	assert_eq!(db.row_count("FROM system::authentication::methods"), 2);
 	assert_eq!(single(&db, github, "ttl"), Value::duration(Duration::from_days(30).unwrap()));
-	assert_eq!(single(&db, github, "promote_guest"), Value::Boolean(true));
+	assert_eq!(single(&db, github, "promote_guest"), Value::Bool(true));
 	assert_eq!(
 		single(&db, github, "properties"),
 		Value::Utf8(r#"{"client_id":"abc","redirect_uri":"x"}"#.to_string())
 	);
 	assert!(matches!(single(&db, token, "ttl"), Value::None { .. }), "a forever ttl has no duration");
-	assert_eq!(single(&db, token, "promote_guest"), Value::Boolean(false));
+	assert_eq!(single(&db, token, "promote_guest"), Value::Bool(false));
 }
 
 #[test]

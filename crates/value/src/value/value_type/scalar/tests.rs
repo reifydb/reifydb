@@ -17,7 +17,7 @@ fn digest() -> ValueType {
 #[test]
 fn every_scalar_type_and_its_option_is_scalar() {
 	let scalars = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,

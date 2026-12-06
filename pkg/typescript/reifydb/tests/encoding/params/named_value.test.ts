@@ -4,7 +4,7 @@ import {beforeAll, describe, expect, it} from "vitest";
 import {Reifydb} from "../../../src/index";
 import type {Db} from "../../../src/db";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
+    BoolValue, Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
     Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
     Float4Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
@@ -22,14 +22,14 @@ describe('Named Parameters (value)', () => {
 
     describe('admin', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
-                { value: new BooleanValue(true) },
+                { value: new BoolValue(true) },
                 [Shape.object({result: Shape.booleanValue()})]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         });
 
         it('Int1', async () => {
@@ -273,14 +273,14 @@ describe('Named Parameters (value)', () => {
 
     describe('command', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
-                { value: new BooleanValue(true) },
+                { value: new BoolValue(true) },
                 [Shape.object({result: Shape.booleanValue()})]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         });
 
         it('Int1', async () => {
@@ -524,14 +524,14 @@ describe('Named Parameters (value)', () => {
 
     describe('query', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
-                { value: new BooleanValue(true) },
+                { value: new BoolValue(true) },
                 [Shape.object({result: Shape.booleanValue()})]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         });
 
         it('Int1', async () => {

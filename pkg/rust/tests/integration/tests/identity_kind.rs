@@ -130,5 +130,5 @@ fn root_can_still_be_given_credentials() {
 
 	let frame = frames.first().expect("authentication frame");
 	let created = frame.column("created").expect("the column reads").expect("created column");
-	assert_eq!(created.get_value(0), Value::Boolean(true));
+	assert_eq!(created.get_value(0), Value::Bool(true));
 }

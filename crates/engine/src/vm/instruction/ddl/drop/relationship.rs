@@ -17,9 +17,9 @@ pub(crate) fn drop_relationship(
 	let name = plan.name.text().to_string();
 
 	match services.catalog.drop_relationship(txn, plan.namespace, plan.source_table, &name) {
-		Ok(()) => single_row([("name", Value::Utf8(name)), ("dropped", Value::Boolean(true))]),
+		Ok(()) => single_row([("name", Value::Utf8(name)), ("dropped", Value::Bool(true))]),
 		Err(e) if plan.if_exists && e.0.code == "CA_024" => {
-			single_row([("name", Value::Utf8(name)), ("dropped", Value::Boolean(false))])
+			single_row([("name", Value::Utf8(name)), ("dropped", Value::Bool(false))])
 		}
 		Err(e) => Err(e),
 	}

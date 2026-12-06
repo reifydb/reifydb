@@ -18,7 +18,7 @@ pub trait GetType {
 
 impl GetType for bool {
 	fn get_type() -> ValueType {
-		ValueType::Boolean
+		ValueType::Bool
 	}
 }
 

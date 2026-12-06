@@ -75,7 +75,7 @@ fn a_deferred_view_testing_a_name_in_a_map_serves_the_result_for_each_row() {
 	assert_eq!(db.await_row_count("FROM s::v", 2, TIMEOUT), 2, "both rows must reach the view");
 	assert_eq!(
 		column_values(&db.query("FROM s::v | sort { id: ASC }"), "active"),
-		vec![Value::Boolean(true), Value::Boolean(false)],
+		vec![Value::Bool(true), Value::Bool(false)],
 		"each row must say whether it holds the Active variant"
 	);
 }

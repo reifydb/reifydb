@@ -40,7 +40,7 @@ impl From<WireValueType> for ValueType {
 
 fn scalar_id(ty: &ValueType) -> Option<&'static str> {
 	Some(match ty {
-		ValueType::Boolean => "Boolean",
+		ValueType::Bool => "Bool",
 		ValueType::Float4 => "Float4",
 		ValueType::Float64 => "Float64",
 		ValueType::Int1 => "Int1",
@@ -82,7 +82,7 @@ fn scalar_id(ty: &ValueType) -> Option<&'static str> {
 
 fn scalar_from_id(id: &str) -> Option<ValueType> {
 	Some(match id {
-		"Boolean" => ValueType::Boolean,
+		"Bool" => ValueType::Bool,
 		"Float4" => ValueType::Float4,
 		"Float64" => ValueType::Float64,
 		"Int1" => ValueType::Int1,

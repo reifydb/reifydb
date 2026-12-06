@@ -128,7 +128,7 @@ fn view_data<'a>(array: &'a ArrayRef, field: &'a Field) -> Result<ViewData<'a>, 
 		other => other,
 	};
 	Ok(match bare {
-		ValueType::Boolean => ViewData::Bool(downcast(array, field)?),
+		ValueType::Bool => ViewData::Bool(downcast(array, field)?),
 		ValueType::Float4 => ViewData::Float4(downcast(array, field)?),
 		ValueType::Float64 => ViewData::Float64(downcast(array, field)?),
 		ValueType::Int1 => ViewData::Int1(downcast(array, field)?),

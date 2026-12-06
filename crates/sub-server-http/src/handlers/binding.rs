@@ -155,9 +155,9 @@ pub(crate) fn match_http_path(template: &str, request: &str) -> Option<HashMap<S
 
 pub(crate) fn coerce_str_to_value(s: &str, ty: ValueType) -> Result<Value, String> {
 	match ty {
-		ValueType::Boolean => match s {
-			"true" | "1" => Ok(Value::Boolean(true)),
-			"false" | "0" => Ok(Value::Boolean(false)),
+		ValueType::Bool => match s {
+			"true" | "1" => Ok(Value::Bool(true)),
+			"false" | "0" => Ok(Value::Bool(false)),
 			_ => Err("expected `true`/`false`".into()),
 		},
 		ValueType::Utf8 => Ok(Value::Utf8(s.to_string())),

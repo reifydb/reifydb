@@ -72,7 +72,7 @@ fn test_multiple_fields() {
 fn test_mixed_with_static_fields() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Boolean, ValueType::Utf8, ValueType::Int4, ValueType::Utf8],
+		&[ValueType::Bool, ValueType::Utf8, ValueType::Int4, ValueType::Utf8],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -166,7 +166,7 @@ fn test_undefined_handling() {
 
 #[test]
 fn test_try_get_utf8_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

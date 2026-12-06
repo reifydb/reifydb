@@ -183,6 +183,6 @@ pub(crate) fn create_deferred_windowed_view_group(
 		("group", Value::Utf8(plan.group.text().to_string())),
 		("flow", Value::Uint64(flow.id.0)),
 		("members", Value::Uint64(member_count as u64)),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }

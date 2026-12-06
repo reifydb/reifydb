@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest';
 import {parseValue} from '../../src/shape/parser';
 import {ShapeNode} from '../../src/shape';
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
     Float4Value, Float64Value,
     Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
@@ -16,7 +16,7 @@ import {ForeignOption} from '../foreign-option';
 describe('parseValue', () => {
     describe('primitive kind', () => {
         const primitiveTests: Array<{type: string, value: any, expectedClass: any}> = [
-            {type: 'Boolean', value: true, expectedClass: BooleanValue},
+            {type: 'Bool', value: true, expectedClass: BoolValue},
             {type: 'Int1', value: 42, expectedClass: Int1Value},
             {type: 'Int2', value: 1000, expectedClass: Int2Value},
             {type: 'Int4', value: 100000, expectedClass: Int4Value},
@@ -71,7 +71,7 @@ describe('parseValue', () => {
 
     describe('value kind', () => {
         const valueTests: Array<{type: string, value: any, expectedClass: any}> = [
-            {type: 'Boolean', value: true, expectedClass: BooleanValue},
+            {type: 'Bool', value: true, expectedClass: BoolValue},
             {type: 'Int1', value: 42, expectedClass: Int1Value},
             {type: 'Int2', value: 1000, expectedClass: Int2Value},
             {type: 'Int4', value: 100000, expectedClass: Int4Value},

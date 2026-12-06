@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
     Float4Value, Float64Value,
     Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
@@ -18,8 +18,8 @@ function createValueInstance<T extends BaseType>(type: T, value: any): Primitive
     switch (type) {
         case 'Blob':
             return new BlobValue(value) as PrimitiveToValue<T>;
-        case 'Boolean':
-            return new BooleanValue(value) as PrimitiveToValue<T>;
+        case 'Bool':
+            return new BoolValue(value) as PrimitiveToValue<T>;
         case 'Float4':
             return new Float4Value(value) as PrimitiveToValue<T>;
         case 'Float64':

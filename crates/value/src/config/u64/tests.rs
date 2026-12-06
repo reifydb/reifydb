@@ -52,7 +52,7 @@ fn rejects_uint128_above_u64_max() {
 
 #[test]
 fn rejects_non_integer_values() {
-	let cfg = config(vec![("f", Value::float64(1.0)), ("s", Value::utf8("3")), ("b", Value::Boolean(true))]);
+	let cfg = config(vec![("f", Value::float64(1.0)), ("s", Value::utf8("3")), ("b", Value::Bool(true))]);
 	assert_eq!(rejected(cfg.u64("f"), "f"), "CONV_006", "floats do not coerce to u64");
 	assert_eq!(rejected(cfg.u64("s"), "s"), "CONV_006", "strings are not integers");
 	assert_eq!(rejected(cfg.u64("b"), "b"), "CONV_006", "booleans are not integers");

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     BlobValue,
-    BooleanValue,
+    BoolValue,
     DateValue,
     DateTimeValue,
     DecimalValue,
@@ -102,9 +102,9 @@ describe('toJSON', () => {
     });
 
     describe('non-numeric types serialize naturally', () => {
-        it('BooleanValue returns boolean', () => {
-            expect(new BooleanValue(true).toJSON()).toBe(true);
-            expect(new BooleanValue(false).toJSON()).toBe(false);
+        it('BoolValue returns boolean', () => {
+            expect(new BoolValue(true).toJSON()).toBe(true);
+            expect(new BoolValue(false).toJSON()).toBe(false);
         });
 
         it('Utf8Value returns the string', () => {
@@ -178,7 +178,7 @@ describe('toJSON', () => {
 
         it('mixed-type row produces uniform string numerics, native booleans, null for unset', () => {
             const row = {
-                flag: new BooleanValue(true),
+                flag: new BoolValue(true),
                 count: new Uint4Value(128),
                 big: new Uint64Value(BigInt('18446744073709551615')),
                 ratio: new Float64Value(34.244235695986326),

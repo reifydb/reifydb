@@ -202,7 +202,7 @@ impl MaterializedView {
 			let mut values: Vec<Value> = key
 				.columns
 				.iter()
-				.map(|name| row.get(name).cloned().unwrap_or(Value::Boolean(false)))
+				.map(|name| row.get(name).cloned().unwrap_or(Value::Bool(false)))
 				.collect();
 
 			if key.include_time {

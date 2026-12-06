@@ -81,7 +81,7 @@ impl<'a> BorrowedCell<'a> for &'a [u8] {
 
 impl<'a> BorrowedCell<'a> for bool {
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
-		if col.type_code() != ValueKind::Boolean {
+		if col.type_code() != ValueKind::Bool {
 			return Err(read_error::<bool>(col, ColumnReadReason::WrongType));
 		}
 		bitvec_len(col.data_bytes().len(), col.row_count(), col.name())?;

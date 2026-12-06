@@ -230,7 +230,7 @@ impl RowSink for InProcessRowSink {
 		self.scalar(col, ValueKind::Duration, "duration")
 	}
 	fn bool_column(&mut self, col: usize) -> Result<impl ColumnWriter<bool> + '_, SdkError> {
-		self.scalar(col, ValueKind::Boolean, "bool")
+		self.scalar(col, ValueKind::Bool, "bool")
 	}
 	fn utf8_column(&mut self, col: usize) -> Result<impl ColumnWriter<str> + '_, SdkError> {
 		Ok(Text(self.column(col, ValueKind::Utf8, "utf8")?))

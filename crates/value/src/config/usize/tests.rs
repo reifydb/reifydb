@@ -14,7 +14,7 @@ fn casts_integer_widths_that_fit() {
 
 #[test]
 fn rejects_negative_and_mistyped() {
-	let cfg = config(vec![("neg", Value::Int4(-3)), ("b", Value::Boolean(false))]);
+	let cfg = config(vec![("neg", Value::Int4(-3)), ("b", Value::Bool(false))]);
 	assert_eq!(rejected(cfg.usize("neg"), "neg"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.usize("b"), "b"), "CONV_006", "boolean is not an integer");
 }

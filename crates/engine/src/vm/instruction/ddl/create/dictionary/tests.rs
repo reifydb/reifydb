@@ -39,7 +39,7 @@ fn test_create_dictionary() {
 	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Boolean(true));
+	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
 	let r = instance.admin(
 		&mut txn,
@@ -55,7 +55,7 @@ fn test_create_dictionary() {
 	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Boolean(false));
+	assert_eq!(value_at(frame, 3), Value::Bool(false));
 
 	let r = instance.admin(
 		&mut txn,
@@ -108,7 +108,7 @@ fn test_create_same_dictionary_in_different_shape() {
 	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Boolean(true));
+	assert_eq!(value_at(frame, 3), Value::Bool(true));
 
 	let r = instance.admin(
 		&mut txn,
@@ -124,7 +124,7 @@ fn test_create_same_dictionary_in_different_shape() {
 	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
 	assert_eq!(value_at(frame, 1), Value::Utf8("another_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Boolean(true));
+	assert_eq!(value_at(frame, 3), Value::Bool(true));
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {

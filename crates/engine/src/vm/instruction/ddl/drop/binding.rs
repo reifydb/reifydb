@@ -26,7 +26,7 @@ pub(crate) fn drop_binding(
 			return single_row([
 				("namespace", Value::Utf8(plan.namespace.name().to_string())),
 				("binding", Value::Utf8(plan.name.text().to_string())),
-				("dropped", Value::Boolean(false)),
+				("dropped", Value::Bool(false)),
 			]);
 		}
 		return Err(CatalogError::NotFound {
@@ -43,6 +43,6 @@ pub(crate) fn drop_binding(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("binding", Value::Utf8(plan.name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

@@ -26,7 +26,7 @@ pub(crate) fn drop_source(
 			return single_row([
 				("namespace", Value::Utf8(plan.namespace.name().to_string())),
 				("source", Value::Utf8(plan.name.text().to_string())),
-				("dropped", Value::Boolean(false)),
+				("dropped", Value::Bool(false)),
 			]);
 		}
 		return Err(CatalogError::NotFound {
@@ -43,6 +43,6 @@ pub(crate) fn drop_source(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("source", Value::Utf8(plan.name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

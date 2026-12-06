@@ -13,7 +13,7 @@ fn test_large_row() {
 	for count in field_counts {
 		let types: Vec<ValueType> = (0..count)
 			.map(|i| match i % 10 {
-				0 => ValueType::Boolean,
+				0 => ValueType::Bool,
 				1 => ValueType::Int1,
 				2 => ValueType::Int2,
 				3 => ValueType::Int4,
@@ -117,7 +117,7 @@ fn test_memory_efficiency() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Boolean, // 1 bit validity + 1 byte
+			ValueType::Bool,    // 1 bit validity + 1 byte
 			ValueType::Int4,    // 1 bit validity + 4 bytes
 			ValueType::Float64, // 1 bit validity + 8 bytes
 		],

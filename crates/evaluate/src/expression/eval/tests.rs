@@ -194,7 +194,7 @@ fn test_cast_string_to_bool() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Boolean,
+				ty: ValueType::Bool,
 				constraint: None,
 			},
 		}),
@@ -216,7 +216,7 @@ fn test_cast_string_neg_one_to_bool_should_fail() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Boolean,
+				ty: ValueType::Bool,
 				constraint: None,
 			},
 		}),

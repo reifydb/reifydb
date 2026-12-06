@@ -140,7 +140,7 @@ pub(crate) fn create_sumtype(
 			("id", Value::Uint64(existing.id.0)),
 			("namespace", Value::Utf8(plan.namespace.name().to_string())),
 			("enum", Value::Utf8(plan.name.text().to_string())),
-			("created", Value::Boolean(false)),
+			("created", Value::Bool(false)),
 		]);
 	}
 
@@ -174,6 +174,6 @@ pub(crate) fn create_sumtype(
 		("id", Value::Uint64(result.id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("enum", Value::Utf8(plan.name.text().to_string())),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }

@@ -19,11 +19,11 @@ describe('Ordinal Parameters (primitive)', () => {
 
     describe('admin', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
 
             expectSingleResult(frames, true, 'boolean');
@@ -265,11 +265,11 @@ describe('Ordinal Parameters (primitive)', () => {
 
     describe('command', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
 
             expectSingleResult(frames, true, 'boolean');
@@ -511,11 +511,11 @@ describe('Ordinal Parameters (primitive)', () => {
 
     describe('query', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
                 [true],
-                [Shape.object({result: Shape.boolean()})]
+                [Shape.object({result: Shape.bool()})]
             );
 
             expectSingleResult(frames, true, 'boolean');

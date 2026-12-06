@@ -606,7 +606,7 @@ fn test_extend_value() {
 	assert_eq!(result, vec![0x00, 0x06]); // marker + Int4 inner type marker
 
 	let mut serializer = KeySerializer::new();
-	serializer.extend_value(&Value::Boolean(true));
+	serializer.extend_value(&Value::Bool(true));
 	let result = serializer.finish();
 	assert_eq!(result[0], 0x01); // Boolean marker
 	assert_eq!(result.len(), 2); // marker + encoded bool
@@ -648,7 +648,7 @@ fn test_roundtrip_none_typed() {
 
 #[test]
 fn test_roundtrip_boolean_true() {
-	let value = Value::Boolean(true);
+	let value = Value::Bool(true);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -659,7 +659,7 @@ fn test_roundtrip_boolean_true() {
 
 #[test]
 fn test_roundtrip_boolean_false() {
-	let value = Value::Boolean(false);
+	let value = Value::Bool(false);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -973,8 +973,8 @@ fn test_roundtrip_all() {
 	let values = vec![
 		Value::none(),
 		Value::none_of(ValueType::Int4),
-		Value::Boolean(true),
-		Value::Boolean(false),
+		Value::Bool(true),
+		Value::Bool(false),
 		Value::Float4(OrderedF32::try_from(PI).unwrap()),
 		Value::Float64(OrderedF64::try_from(f64::consts::PI).unwrap()),
 		Value::Int1(-42),
@@ -1029,7 +1029,7 @@ fn test_roundtrip_exhaustiveness_guard() {
 		Value::None {
 			..
 		} => {}
-		Value::Boolean(_) => {}
+		Value::Bool(_) => {}
 		Value::Float4(_) => {}
 		Value::Float64(_) => {}
 		Value::Int1(_) => {}

@@ -251,7 +251,7 @@ fn fold_compare(left: &Expression, right: &Expression, op: CmpOp) -> Option<Expr
 	let lv = lc.to_value().ok()?;
 	let rv = rc.to_value().ok()?;
 	let ord = match (&lv, &rv) {
-		(Value::Boolean(a), Value::Boolean(b)) => (*a as u8).cmp(&(*b as u8)),
+		(Value::Bool(a), Value::Bool(b)) => (*a as u8).cmp(&(*b as u8)),
 		(Value::Utf8(a), Value::Utf8(b)) => a.cmp(b),
 		_ => {
 			let li = value_as_i128(&lv)?;
@@ -309,7 +309,7 @@ fn is_boolean_shape(expr: &Expression) -> bool {
 fn fold_prefix(e: &PrefixExpression) -> Option<Expression> {
 	let v = as_constant(&e.expression)?.to_value().ok()?;
 	match (&e.operator, v) {
-		(PrefixOperator::Not(_), Value::Boolean(b)) => Some(bool_constant(!b)),
+		(PrefixOperator::Not(_), Value::Bool(b)) => Some(bool_constant(!b)),
 		(PrefixOperator::Minus(_), val) => {
 			let i = value_as_i128(&val)?;
 			let neg = i.checked_neg()?;
@@ -354,7 +354,7 @@ fn as_constant(expr: &Expression) -> Option<&ConstantExpression> {
 
 fn as_bool_constant(expr: &Expression) -> Option<bool> {
 	match as_constant(expr)?.to_value().ok()? {
-		Value::Boolean(b) => Some(b),
+		Value::Bool(b) => Some(b),
 		_ => None,
 	}
 }

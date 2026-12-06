@@ -159,7 +159,7 @@ fn a_bool_operand_errors_like_the_old_path() {
 	let env = Env::new();
 
 	for op in ARITH_OPS {
-		let expression = arith(op, boolean("true"), number("1"));
+		let expression = arith(op, bool("true"), number("1"));
 		let lowered = env.lowered(&expression, rows(1)).unwrap_err();
 		assert_eq!(lowered, recorded.old(&env, &expression, rows(1)).unwrap_err(), "{op}");
 	}

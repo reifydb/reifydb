@@ -101,12 +101,12 @@ fn is_zero_per_variant() {
 	assert!(SafeDiv::is_zero(&dec(0)));
 	assert!(!SafeDiv::is_zero(&dec(5)));
 	assert!(!SafeDiv::is_zero(&Value::none_of(ValueType::Int4)));
-	assert!(!SafeDiv::is_zero(&Value::Boolean(true)));
+	assert!(!SafeDiv::is_zero(&Value::Bool(true)));
 }
 
 #[test]
 fn non_numeric_operand_is_none() {
-	assert_eq!(int4(3).checked_add(&Value::Boolean(true)), None);
+	assert_eq!(int4(3).checked_add(&Value::Bool(true)), None);
 	assert_eq!(Value::Utf8("x".into()).checked_add(&int4(3)), None);
 }
 

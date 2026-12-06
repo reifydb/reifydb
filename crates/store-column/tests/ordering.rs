@@ -88,7 +88,7 @@ fn decimal(text: &str) -> Value {
 
 fn fixtures() -> Vec<(ValueType, Vec<Value>)> {
 	vec![
-		(ValueType::Boolean, vec![Value::Boolean(false), Value::Boolean(true)]),
+		(ValueType::Bool, vec![Value::Bool(false), Value::Bool(true)]),
 		(ValueType::Int1, [i8::MIN, -1, 0, 1, i8::MAX].map(Value::Int1).to_vec()),
 		(ValueType::Int2, [i16::MIN, -1, 0, 1, i16::MAX].map(Value::Int2).to_vec()),
 		(ValueType::Int4, [i32::MIN, -1, 0, 1, i32::MAX].map(Value::Int4).to_vec()),
@@ -283,7 +283,7 @@ fn the_fixtures_cover_every_ordered_type() {
 	// A new ordered type without a fixture would skip the differential check silently.
 	let covered: Vec<ValueType> = fixtures().into_iter().map(|(ty, _)| ty).collect();
 	let ordered = [
-		ValueType::Boolean,
+		ValueType::Bool,
 		ValueType::Float4,
 		ValueType::Float64,
 		ValueType::Int1,

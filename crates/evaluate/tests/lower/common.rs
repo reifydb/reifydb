@@ -135,7 +135,7 @@ pub fn none() -> Expression {
 	})
 }
 
-pub fn boolean(text: &str) -> Expression {
+pub fn bool(text: &str) -> Expression {
 	Expression::Constant(ConstantExpression::Bool {
 		fragment: frag(text),
 	})

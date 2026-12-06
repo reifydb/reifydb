@@ -24,7 +24,7 @@ pub(crate) fn drop_authentication(
 				return single_row([
 					("user", Value::Utf8(user_name.to_string())),
 					("method", Value::Utf8(method.to_string())),
-					("dropped", Value::Boolean(false)),
+					("dropped", Value::Bool(false)),
 				]);
 			}
 		}
@@ -37,6 +37,6 @@ pub(crate) fn drop_authentication(
 	single_row([
 		("user", Value::Utf8(user_name.to_string())),
 		("method", Value::Utf8(method.to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

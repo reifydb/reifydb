@@ -10,7 +10,7 @@ mod bool {
 
 	#[test]
 	fn test_asc() {
-		let layout = IndexShape::new(&[ValueType::Boolean], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Bool], &[SortDirection::Asc]).unwrap();
 		let mut key_false = layout.allocate_key();
 		let mut key_true = layout.allocate_key();
 
@@ -29,7 +29,7 @@ mod bool {
 
 	#[test]
 	fn test_desc() {
-		let layout = IndexShape::new(&[ValueType::Boolean], &[SortDirection::Desc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Bool], &[SortDirection::Desc]).unwrap();
 		let mut key_false = layout.allocate_key();
 		let mut key_true = layout.allocate_key();
 

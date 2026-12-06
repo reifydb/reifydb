@@ -21,7 +21,7 @@ tags: [types, comparison, params]
 ```yaml
 operation: query
 setup: "DROP NAMESPACE IF EXISTS cmp_bool CASCADE; CREATE NAMESPACE cmp_bool; CREATE TABLE cmp_bool::o { id: int4, v: Option(bool) }; INSERT cmp_bool::o [{ id: 1, v: true }, { id: 2, v: false }, { id: 3, v: true }, { id: 9, v: none }]; OUTPUT FROM cmp_bool::o SORT { id: asc }"
-param: { p: BooleanValue.parse('false') }
+param: { p: BoolValue.parse('false') }
 expected:
   'v == $p': [2]
   'v != $p': [1, 3]

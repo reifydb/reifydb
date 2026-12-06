@@ -22,14 +22,11 @@ pub(crate) fn drop_role(
 	match role {
 		Some(role) => {
 			services.catalog.drop_role(txn, role.id)?;
-			single_row([("role", Value::Utf8(name.to_string())), ("dropped", Value::Boolean(true))])
+			single_row([("role", Value::Utf8(name.to_string())), ("dropped", Value::Bool(true))])
 		}
 		None => {
 			if plan.if_exists {
-				single_row([
-					("role", Value::Utf8(name.to_string())),
-					("dropped", Value::Boolean(false)),
-				])
+				single_row([("role", Value::Utf8(name.to_string())), ("dropped", Value::Bool(false))])
 			} else {
 				Err(CatalogError::NotFound {
 					kind: CatalogObjectKind::Role,

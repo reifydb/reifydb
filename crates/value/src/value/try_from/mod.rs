@@ -92,9 +92,9 @@ impl TryFromValue for Value {
 impl TryFromValue for bool {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Boolean(v) => Ok(*v),
+			Value::Bool(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Boolean,
+				expected: ValueType::Bool,
 				found: value.get_type(),
 			}),
 		}

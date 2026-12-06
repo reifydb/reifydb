@@ -67,7 +67,7 @@ describe.each([
             const shape = Shape.object({
                 str_val: Shape.string(),
                 int_val: Shape.int4(),
-                bool_val: Shape.boolean(),
+                bool_val: Shape.bool(),
                 float_val: Shape.float64()
             });
 

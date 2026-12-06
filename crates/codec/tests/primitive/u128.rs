@@ -115,7 +115,7 @@ fn test_uuid_values() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128, ValueType::Boolean, ValueType::Uint128]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128, ValueType::Bool, ValueType::Uint128]);
 	let mut row = shape.allocate_pod();
 
 	let large_value1 = 200000000000000000000000000000000000000u128;
@@ -147,7 +147,7 @@ fn test_undefined_handling() {
 
 #[test]
 fn test_try_get_u128_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

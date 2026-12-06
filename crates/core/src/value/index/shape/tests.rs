@@ -51,9 +51,8 @@ fn test_reject_variable_length_types() {
 
 #[test]
 fn test_allocate_key() {
-	let layout =
-		IndexShape::new(&[ValueType::Boolean, ValueType::Int4], &[SortDirection::Asc, SortDirection::Desc])
-			.unwrap();
+	let layout = IndexShape::new(&[ValueType::Bool, ValueType::Int4], &[SortDirection::Asc, SortDirection::Desc])
+		.unwrap();
 
 	let key = layout.allocate_key();
 	assert_eq!(key.len(), layout.total_size);

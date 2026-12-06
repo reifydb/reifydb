@@ -36,6 +36,6 @@ pub(crate) fn create_source(
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("source", Value::Utf8(plan.name.text().to_string())),
 		("connector", Value::Utf8(result.connector)),
-		("created", Value::Boolean(true)),
+		("created", Value::Bool(true)),
 	])
 }

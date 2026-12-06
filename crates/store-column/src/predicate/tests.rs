@@ -26,10 +26,10 @@ fn mkblock(rows: [(i32, bool); 5]) -> BlockData {
 	let ids = factory::int4("id", rows.map(|(v, _)| v).to_vec());
 	let flags = factory::bool("flag", rows.map(|(_, v)| v).to_vec());
 	let id_col = chunks(ValueType::Int4, false, &[ids]);
-	let flag_col = chunks(ValueType::Boolean, false, &[flags]);
+	let flag_col = chunks(ValueType::Bool, false, &[flags]);
 	let schema = Arc::new(vec![
 		("id".to_string(), ValueType::Int4, false),
-		("flag".to_string(), ValueType::Boolean, false),
+		("flag".to_string(), ValueType::Bool, false),
 	]);
 	BlockData::new(schema, vec![id_col, flag_col])
 }
@@ -65,7 +65,7 @@ fn evaluate_and_combines_with_intersection() {
 	let t = mkblock([(1, true), (2, false), (3, true), (4, false), (5, true)]);
 	let p = Predicate::And(vec![
 		Predicate::Gt(ColRef::from("id"), Value::Int4(1)),
-		Predicate::Eq(ColRef::from("flag"), Value::Boolean(true)),
+		Predicate::Eq(ColRef::from("flag"), Value::Bool(true)),
 	]);
 	let Selection::Mask(m) = run(&t, &p) else {
 		panic!("expected Mask selection");

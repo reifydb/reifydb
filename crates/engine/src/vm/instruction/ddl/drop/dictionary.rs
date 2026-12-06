@@ -20,7 +20,7 @@ pub(crate) fn drop_dictionary(
 		return single_row([
 			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 			("dictionary", Value::Utf8(plan.dictionary_name.text().to_string())),
-			("dropped", Value::Boolean(false)),
+			("dropped", Value::Bool(false)),
 		]);
 	};
 
@@ -47,6 +47,6 @@ pub(crate) fn drop_dictionary(
 	single_row([
 		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
 		("dictionary", Value::Utf8(plan.dictionary_name.text().to_string())),
-		("dropped", Value::Boolean(true)),
+		("dropped", Value::Bool(true)),
 	])
 }

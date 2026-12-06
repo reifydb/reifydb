@@ -46,7 +46,7 @@ fn left_columns() -> Vec<(&'static str, ValueType)> {
 }
 
 fn right_columns() -> Vec<(&'static str, ValueType)> {
-	vec![("rid", ValueType::Int64), ("flag", ValueType::Boolean)]
+	vec![("rid", ValueType::Int64), ("flag", ValueType::Bool)]
 }
 
 fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
@@ -116,7 +116,7 @@ fn joined_rows(engine: &TestEngine, operator: &mut JoinOperator) -> usize {
 	let mut txn = engine.flow_txn().deferred();
 	operator.apply(
 		&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
-		insert(row(&right_columns(), 100, vec![Value::Int64(100), Value::Boolean(true)]), RIGHT_OPERATOR),
+		insert(row(&right_columns(), 100, vec![Value::Int64(100), Value::Bool(true)]), RIGHT_OPERATOR),
 	)
 	.expect("the right row is stored");
 	let joined = operator

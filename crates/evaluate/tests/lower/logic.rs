@@ -75,10 +75,10 @@ fn an_untyped_none_operand_acts_as_a_none_bool() {
 	let mut recorded = Recorded::load("an_untyped_none_operand_acts_as_a_none_bool");
 	let env = Env::new();
 	let cases = [
-		(and(none(), boolean("true")), "none"),
-		(and(boolean("false"), none()), "false"),
-		(or(none(), boolean("true")), "true"),
-		(or(boolean("false"), none()), "none"),
+		(and(none(), bool("true")), "none"),
+		(and(bool("false"), none()), "false"),
+		(or(none(), bool("true")), "true"),
+		(or(bool("false"), none()), "none"),
 		(not(none()), "none"),
 	];
 
@@ -99,7 +99,7 @@ fn a_number_operand_fails_with_the_same_error_as_the_old_path() {
 	]);
 	let env = Env::new();
 
-	for expression in [and(number("1"), boolean("true")), or(boolean("false"), number("1")), not(number("1"))] {
+	for expression in [and(number("1"), bool("true")), or(bool("false"), number("1")), not(number("1"))] {
 		let lowered = env.lowered(&expression, rows(1)).unwrap_err();
 		let old = recorded.old(&env, &expression, rows(1)).unwrap_err();
 		assert_eq!(lowered.code, old.code, "{expression:?}");
@@ -114,8 +114,8 @@ fn a_type_error_on_the_right_is_raised_even_when_the_left_decides() {
 	let env = Env::new();
 
 	let cases = [
-		(or(boolean("true"), number("1")), or(number("1"), boolean("true")), "true"),
-		(and(boolean("false"), number("1")), and(number("1"), boolean("false")), "false"),
+		(or(bool("true"), number("1")), or(number("1"), bool("true")), "true"),
+		(and(bool("false"), number("1")), and(number("1"), bool("false")), "false"),
 	];
 
 	for (expression, _swapped, today) in cases {
@@ -131,8 +131,8 @@ fn a_typed_operand_that_is_all_none_fails_at_lowering() {
 	let env = Env::new();
 	let input = batch(vec![factory::int4_optional("n", [None, None])]);
 
-	let lowered = env.lowered(&and(column("n"), boolean("true")), input.clone()).unwrap_err();
-	let typed = env.lowered(&and(number("1"), boolean("true")), input).unwrap_err();
+	let lowered = env.lowered(&and(column("n"), bool("true")), input.clone()).unwrap_err();
+	let typed = env.lowered(&and(number("1"), bool("true")), input).unwrap_err();
 
 	assert_eq!(lowered.code, typed.code);
 }

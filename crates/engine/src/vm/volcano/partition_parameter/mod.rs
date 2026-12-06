@@ -266,7 +266,7 @@ fn exact_partition_value(value: Value, ty: &ValueType) -> Option<Value> {
 		return None;
 	}
 	match value {
-		Value::Boolean(_)
+		Value::Bool(_)
 		| Value::Utf8(_)
 		| Value::Date(_)
 		| Value::DateTime(_)

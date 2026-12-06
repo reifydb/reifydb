@@ -51,12 +51,12 @@ fn test_set_utf8_with_dynamic_content() {
 fn test_set_values_with_mixed_dynamic_content() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Boolean, ValueType::Utf8, ValueType::Float4, ValueType::Utf8, ValueType::Int2],
+		&[ValueType::Bool, ValueType::Utf8, ValueType::Float4, ValueType::Utf8, ValueType::Int2],
 	);
 	let mut row = shape.allocate_pod();
 
 	let values = vec![
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Utf8("first_string".to_string()),
 		Value::Float4(OrderedF32::try_from(PI).unwrap()),
 		Value::Utf8("second_string".to_string()),
@@ -120,11 +120,11 @@ fn test_get_from_dynamic_content() {
 
 #[test]
 fn test_set_none_with_utf8_fields() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Boolean, ValueType::Utf8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Bool, ValueType::Utf8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set_value(&mut row, 0, &Value::Utf8("hello".to_string()));
-	shape.set_value(&mut row, 1, &Value::Boolean(true));
+	shape.set_value(&mut row, 1, &Value::Bool(true));
 	shape.set_value(&mut row, 2, &Value::Utf8("world".to_string()));
 
 	assert!(row.is_defined(0));
@@ -146,7 +146,7 @@ fn test_get_all_types_including_utf8() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Boolean,
+			ValueType::Bool,
 			ValueType::Int1,
 			ValueType::Int2,
 			ValueType::Int4,
@@ -177,7 +177,7 @@ fn test_get_all_types_including_utf8() {
 
 	let values: Vec<Value> = (0..12).map(|i| shape.get_value(&row, i)).collect();
 
-	assert_eq!(values[0], Value::Boolean(true));
+	assert_eq!(values[0], Value::Bool(true));
 	assert_eq!(values[1], Value::Int1(-42));
 	assert_eq!(values[2], Value::Int2(-1000));
 	assert_eq!(values[3], Value::Int4(-50000));
@@ -229,10 +229,10 @@ fn test_set_values_unicode_strings() {
 
 #[test]
 fn test_static_fields_only_no_dynamic_with_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Float64]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int4, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
-	let values = vec![Value::Boolean(false), Value::Int4(999), Value::Float64(OrderedF64::try_from(E).unwrap())];
+	let values = vec![Value::Bool(false), Value::Int4(999), Value::Float64(OrderedF64::try_from(E).unwrap())];
 
 	shape.set_values(&mut row, &values);
 
@@ -302,7 +302,7 @@ fn test_mixed_temporal_and_regular_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Boolean,
+			ValueType::Bool,
 			ValueType::Date,
 			ValueType::Utf8,
 			ValueType::DateTime,
@@ -314,7 +314,7 @@ fn test_mixed_temporal_and_regular_types() {
 	let mut row = shape.allocate_pod();
 
 	let values = vec![
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Date(Date::new(1985, 10, 26).unwrap()),
 		Value::Utf8("time travel".to_string()),
 		Value::DateTime(DateTime::new(2015, 10, 21, 16, 29, 0, 0).unwrap()),
@@ -479,7 +479,7 @@ fn test_all_types_comprehensive() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Boolean,
+			ValueType::Bool,
 			ValueType::Int1,
 			ValueType::Int2,
 			ValueType::Int4,
@@ -505,7 +505,7 @@ fn test_all_types_comprehensive() {
 	let mut row = shape.allocate_pod();
 
 	let values = vec![
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Int1(-128),
 		Value::Int2(-32768),
 		Value::Int4(-2147483648),

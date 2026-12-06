@@ -126,7 +126,7 @@ fn test_not_false() {
 	};
 	assert!(matches!(*operator, AstPrefixOperator::Not(_)));
 
-	let Ast::Literal(AstLiteral::Boolean(node)) = node.deref() else {
+	let Ast::Literal(AstLiteral::Bool(node)) = node.deref() else {
 		panic!()
 	};
 	assert!(!node.value());
@@ -149,7 +149,7 @@ fn test_not_word_false() {
 	};
 	assert!(matches!(*operator, AstPrefixOperator::Not(_)));
 
-	let Ast::Literal(AstLiteral::Boolean(node)) = node.deref() else {
+	let Ast::Literal(AstLiteral::Bool(node)) = node.deref() else {
 		panic!()
 	};
 	assert!(!node.value());

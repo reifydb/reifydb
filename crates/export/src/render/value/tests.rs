@@ -14,8 +14,8 @@ fn none_renders_as_none() {
 
 #[test]
 fn booleans_render_unquoted() {
-	assert_eq!(render_value(&Value::Boolean(true)).unwrap(), "true");
-	assert_eq!(render_value(&Value::Boolean(false)).unwrap(), "false");
+	assert_eq!(render_value(&Value::Bool(true)).unwrap(), "true");
+	assert_eq!(render_value(&Value::Bool(false)).unwrap(), "false");
 }
 
 #[test]

@@ -106,7 +106,7 @@ impl<'a> ColumnBuilder<'a> {
 
 	pub(crate) fn write_bool(self, values: &[bool]) -> Result<CommittedColumn, SdkError> {
 		reifydb_assertions! {
-			assert_eq!(self.type_code, ValueKind::Boolean, "write_bool requires a Bool ColumnBuilder");
+			assert_eq!(self.type_code, ValueKind::Bool, "write_bool requires a Bool ColumnBuilder");
 		}
 
 		let byte_count = values.len().div_ceil(8);

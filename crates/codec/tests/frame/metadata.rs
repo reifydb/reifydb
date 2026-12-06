@@ -218,7 +218,7 @@ fn mixed_types_frame() {
 				]),
 			),
 		),
-		("active", data(ValueType::Boolean, BooleanArray::from(vec![true, false, true]))),
+		("active", data(ValueType::Bool, BooleanArray::from(vec![true, false, true]))),
 		(
 			"email",
 			optional(

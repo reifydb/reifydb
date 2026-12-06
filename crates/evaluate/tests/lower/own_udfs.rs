@@ -13,7 +13,7 @@ fn xor_follows_the_old_truth_table_with_none() {
 	// Xor has no DataFusion twin, so ours must answer every pair, none included, exactly as today.
 	let mut recorded = Recorded::load("xor_follows_the_old_truth_table_with_none");
 	let env = Env::new();
-	let values = [boolean("true"), boolean("false"), none()];
+	let values = [bool("true"), bool("false"), none()];
 	for left in &values {
 		for right in &values {
 			let expression = xor(left.clone(), right.clone());
@@ -52,7 +52,7 @@ fn xor_over_a_non_boolean_errors_like_the_old_path() {
 	]);
 	let env = Env::new();
 	let input = batch(vec![factory::int4("v", [1])]);
-	let expression = xor(column("v"), boolean("true"));
+	let expression = xor(column("v"), bool("true"));
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
 
@@ -114,9 +114,7 @@ fn every_own_udf_kind_lowers_with_the_rest_of_its_expression() {
 		factory::any("l", [Value::List(vec![Value::Int4(1)]), Value::List(vec![])]),
 	]);
 	let guard = || between(column("n"), number("0"), number("10"));
-	for kind in
-		[xor(column("b"), boolean("true")), contains(column("l"), vec![number("1")]), is_variant("shape", 0)]
-	{
+	for kind in [xor(column("b"), bool("true")), contains(column("l"), vec![number("1")]), is_variant("shape", 0)] {
 		let expression = and(guard(), kind.clone());
 		let lowered = env.lowered(&expression, input.clone()).unwrap();
 		assert_eq!(strings(&lowered)[0], strings(&env.lowered(&kind, input.clone()).unwrap())[0], "{kind:?}");

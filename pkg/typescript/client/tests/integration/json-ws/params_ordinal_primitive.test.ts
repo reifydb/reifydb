@@ -5,7 +5,7 @@ import {waitForDatabase} from "../setup";
 import {Client, JsonWsClient} from "../../../src";
 import {expectSingleValueResult} from "./test-helper";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int64Value,
+    BoolValue, Int1Value, Int2Value, Int4Value, Int64Value,
     Uint1Value, Uint128Value, Float64Value, Utf8Value, BlobValue,
     DateTimeValue, Uuid4Value, Uuid7Value
 } from "@reifydb/core";
@@ -38,13 +38,13 @@ describe('Ordinal Parameters (Primitive)', () => {
 
     describe('admin', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
                 [true]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {
@@ -256,13 +256,13 @@ describe('Ordinal Parameters (Primitive)', () => {
 
     describe('command', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
                 [true]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {
@@ -474,13 +474,13 @@ describe('Ordinal Parameters (Primitive)', () => {
 
     describe('query', () => {
 
-        it('Boolean', async () => {
+        it('Bool', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
                 [true]
             );
 
-            expectSingleValueResult(frames, new BooleanValue(true));
+            expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
         it('Int1', async () => {

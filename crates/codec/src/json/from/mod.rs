@@ -197,7 +197,7 @@ fn strip_options(ty: &ValueType, layers: u32) -> ValueType {
 
 fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 	match base {
-		ValueType::Boolean => text.parse().ok().map(Value::Boolean),
+		ValueType::Bool => text.parse().ok().map(Value::Bool),
 		ValueType::Float4 => parse_float4(text).map(Value::Float4),
 		ValueType::Float64 => parse_float64(text).map(Value::Float64),
 		ValueType::Int1 => text.parse().ok().map(Value::Int1),

@@ -1014,7 +1014,7 @@ pub fn carry_out_shape() -> RowShape {
 			field("window_start", ValueType::Uint64),
 			field("sum", ValueType::Float64),
 			field("carry_in", ValueType::Float64),
-			field("has_carry", ValueType::Boolean),
+			field("has_carry", ValueType::Bool),
 		],
 	)
 }

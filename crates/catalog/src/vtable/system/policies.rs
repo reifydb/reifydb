@@ -54,7 +54,7 @@ impl BaseVTable for SystemPolicies {
 		let mut target_types = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
 		let mut target_namespaces = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
 		let mut target_objects = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
-		let mut enabled_flags = ColumnBuilder::with_capacity(ValueType::Boolean, policies.len());
+		let mut enabled_flags = ColumnBuilder::with_capacity(ValueType::Bool, policies.len());
 
 		for p in policies {
 			ids.push(p.id);

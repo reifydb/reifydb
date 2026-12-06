@@ -464,7 +464,7 @@ fn empty_of(field: &FieldRef) -> (FieldRef, ArrayRef) {
 }
 
 fn bool_field(name: &str, nullable: bool) -> FieldRef {
-	typed_field(name, ValueType::Boolean, nullable)
+	typed_field(name, ValueType::Bool, nullable)
 }
 
 fn typed_field(name: &str, value_type: ValueType, nullable: bool) -> FieldRef {

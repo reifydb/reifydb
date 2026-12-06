@@ -22,8 +22,8 @@ use reifydb_value::{
 
 pub(crate) fn bool_column(name: &str, values: BooleanArray, nullable: bool) -> (FieldRef, ArrayRef) {
 	let ty = match nullable || values.null_count() > 0 {
-		true => ValueType::Option(Box::new(ValueType::Boolean)),
-		false => ValueType::Boolean,
+		true => ValueType::Option(Box::new(ValueType::Bool)),
+		false => ValueType::Bool,
 	};
 	named(name, FieldType::from(ty), Arc::new(values))
 }

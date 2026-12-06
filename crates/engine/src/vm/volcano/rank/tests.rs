@@ -119,13 +119,8 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 	let decimal = |text: &str| Value::Decimal(Decimal::from_str(text).unwrap());
 	let columns = vec![
 		column_of(
-			ValueType::Boolean,
-			vec![
-				Value::Boolean(true),
-				none(ValueType::Boolean),
-				Value::Boolean(false),
-				Value::Boolean(true),
-			],
+			ValueType::Bool,
+			vec![Value::Bool(true), none(ValueType::Bool), Value::Bool(false), Value::Bool(true)],
 		),
 		raw_floats(ValueType::Float4),
 		raw_floats(ValueType::Float64),

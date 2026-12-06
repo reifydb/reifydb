@@ -23,7 +23,7 @@ crate::nones_tests! {
 	values: vec![
 		Value::Int4(42),
 		Value::Utf8("hello".to_string()),
-		Value::Boolean(true),
+		Value::Bool(true),
 		Value::Float64(OrderedF64::try_from(PI).unwrap()),
 		Value::Int64(i64::MIN),
 	],
@@ -49,7 +49,7 @@ fn any_cell_mixed_concrete_and_none_of_different_types_round_trips() {
 				Value::Int4(1),
 				Value::List(vec![Value::none_of(ValueType::Duration)]),
 				Value::Utf8("hello".to_string()),
-				Value::List(vec![Value::none_of(ValueType::Boolean)]),
+				Value::List(vec![Value::none_of(ValueType::Bool)]),
 				Value::Blob(Blob::new(vec![1, 2, 3])),
 				Value::List(vec![Value::none()]),
 				Value::Date(Date::from_days_since_epoch(0).unwrap()),

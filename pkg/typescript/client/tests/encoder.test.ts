@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {encodeValue, encodeParams} from '../src/encoder';
 import {
-    NONE_VALUE, NoneValue, Int4Value, BooleanValue, Utf8Value, Float64Value, Option, noneMarker
+    NONE_VALUE, NoneValue, Int4Value, BoolValue, Utf8Value, Float64Value, Option, noneMarker
 } from '@reifydb/core';
 
 describe('encodeValue', () => {
@@ -28,7 +28,7 @@ describe('encodeValue', () => {
     it('should encode Option.some over base types with the type wrapped in one Option layer', () => {
         expect(encodeValue(Option.some(new Int4Value(42)))).toEqual({type: {Option: 'Int4'}, value: '42'});
         expect(encodeValue(Option.some(new Utf8Value('hello')))).toEqual({type: {Option: 'Utf8'}, value: 'hello'});
-        expect(encodeValue(Option.some(new BooleanValue(true)))).toEqual({type: {Option: 'Boolean'}, value: 'true'});
+        expect(encodeValue(Option.some(new BoolValue(true)))).toEqual({type: {Option: 'Bool'}, value: 'true'});
         expect(encodeValue(Option.some(new Float64Value(3.14)))).toEqual({type: {Option: 'Float64'}, value: '3.14'});
     });
 
@@ -56,22 +56,22 @@ describe('encodeValue', () => {
         expect(result.value).toBe('42');
     });
 
-    it('should encode BooleanValue via .encode()', () => {
-        const result = encodeValue(new BooleanValue(true));
-        expect(result.type).toBe('Boolean');
+    it('should encode BoolValue via .encode()', () => {
+        const result = encodeValue(new BoolValue(true));
+        expect(result.type).toBe('Bool');
         expect(result.value).toBe('true');
     });
 
     it('should encode a none Boolean as an option carrying NONE_VALUE', () => {
         // a none travels as an option type, so a bare Boolean can never carry the marker
-        const result = encodeValue(new NoneValue('Boolean'));
-        expect(result.type).toEqual({Option: 'Boolean'});
+        const result = encodeValue(new NoneValue('Bool'));
+        expect(result.type).toEqual({Option: 'Bool'});
         expect(result.value).toBe(NONE_VALUE);
     });
 
     it('should encode raw boolean', () => {
         const result = encodeValue(true);
-        expect(result.type).toBe('Boolean');
+        expect(result.type).toBe('Bool');
         expect(result.value).toBe('true');
     });
 
@@ -177,7 +177,7 @@ describe('encodeParams', () => {
         expect(arr).toHaveLength(3);
         expect(arr[0].type).toEqual({id: 'Int1'});
         expect(arr[1].type).toEqual({id: 'Utf8'});
-        expect(arr[2].type).toEqual({id: 'Boolean'});
+        expect(arr[2].type).toEqual({id: 'Bool'});
         expect(() => encodeParams([42, 'hello', true, null])).toThrow('parameter $4 is null or undefined, use Option.none(inner)');
     });
 
@@ -186,7 +186,7 @@ describe('encodeParams', () => {
         const obj = result as Record<string, any>;
         expect(obj.count.type).toEqual({id: 'Int1'});
         expect(obj.name.type).toEqual({id: 'Utf8'});
-        expect(obj.active.type).toEqual({id: 'Boolean'});
+        expect(obj.active.type).toEqual({id: 'Bool'});
     });
 
     it('should throw for invalid params type', () => {

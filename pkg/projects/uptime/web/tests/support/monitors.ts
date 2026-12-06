@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 import {
-  BooleanValue,
+  BoolValue,
   DateTimeValue,
   DurationValue,
   IdentityIdValue,
@@ -159,7 +159,7 @@ export async function insertResults(db: TestDb, results: InsertedResults): Promi
       region_id: new Uuid7Value(results.regionId),
       probe: new NoneValue('IdentityId'),
       checked_at: new DateTimeValue(results.checkedAt),
-      success: new BooleanValue(true),
+      success: new BoolValue(true),
       response_time: new NoneValue('Duration'),
       status_code: new Int2Value(results.statusCode),
       error: new NoneValue('Utf8'),

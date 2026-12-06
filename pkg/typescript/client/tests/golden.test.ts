@@ -47,7 +47,7 @@ describe("RBCF golden vectors", () => {
         expect(frames).toHaveLength(1);
         expect(Object.keys(frames[0])).toEqual(["columns"]);
         expect(frames[0].columns).toEqual([
-            { name: "bools", type: "Boolean", payload: ["true", "false", "true"] },
+            { name: "bools", type: "Bool", payload: ["true", "false", "true"] },
             { name: "ints", type: "Int4", payload: ["1", "2", "3"] },
             { name: "texts", type: "Utf8", payload: ["a", "bb", "ccc"] },
             { name: "anys", type: { Option: "Any" }, payload: ["9", NONE_VALUE, "x"] },

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue, DigestValue, Float4Value, Float64Value,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue, DigestValue, Float4Value, Float64Value,
     Int1Value, Int2Value, Int4Value, Int64Value, Int128Value, DurationValue,
     TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, EnumVariant, Uuid4Value, Uuid7Value, IdentityIdValue,
@@ -71,8 +71,8 @@ export function decode(pair: TypeValuePair): Value {
         return new RecordValue(fields);
     }
 
-    if (pair.type === 'Boolean' && typeof pair.value === 'boolean') {
-        return new BooleanValue(pair.value);
+    if (pair.type === 'Bool' && typeof pair.value === 'boolean') {
+        return new BoolValue(pair.value);
     }
 
     if (typeof pair.value !== 'string') {
@@ -83,8 +83,8 @@ export function decode(pair: TypeValuePair): Value {
     switch (pair.type) {
         case "Blob":
             return BlobValue.parse(value);
-        case "Boolean":
-            return BooleanValue.parse(value);
+        case "Bool":
+            return BoolValue.parse(value);
         case "Date":
             return DateValue.parse(value);
         case "DateTime":

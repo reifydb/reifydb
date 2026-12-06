@@ -421,7 +421,7 @@ impl<'a> ColumnsBuilder<'a> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Duration, capacity)?, capacity))
 	}
 	pub fn bool_writer(&mut self, capacity: usize) -> Result<BoolWriter<'_>, SdkError> {
-		Ok(BoolWriter::new(self.acquire(ValueKind::Boolean, capacity)?, capacity))
+		Ok(BoolWriter::new(self.acquire(ValueKind::Bool, capacity)?, capacity))
 	}
 	pub fn utf8_writer(&mut self, capacity: usize, expected_bytes: usize) -> Result<Utf8Writer<'_>, SdkError> {
 		Ok(Utf8Writer(VarLenWriter::new(self.acquire(ValueKind::Utf8, capacity)?, capacity, expected_bytes)?))

@@ -25,6 +25,6 @@ pub(crate) fn grant(
 	single_row([
 		("role", Value::Utf8(role_name.to_string())),
 		("identity", Value::Utf8(user_name.to_string())),
-		("granted", Value::Boolean(true)),
+		("granted", Value::Bool(true)),
 	])
 }

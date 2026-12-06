@@ -110,7 +110,7 @@ impl<'a> ColumnView<'a> {
 
 	pub fn base_type(&self) -> ValueType {
 		match &self.data {
-			ViewData::Bool(_) => ValueType::Boolean,
+			ViewData::Bool(_) => ValueType::Bool,
 			ViewData::Float4(_) => ValueType::Float4,
 			ViewData::Float64(_) => ValueType::Float64,
 			ViewData::Int1(_) => ValueType::Int1,
@@ -203,7 +203,7 @@ impl<'a> ColumnView<'a> {
 	}
 
 	pub fn is_bool(&self) -> bool {
-		self.get_type() == ValueType::Boolean
+		self.get_type() == ValueType::Bool
 	}
 
 	pub fn is_utf8(&self) -> bool {

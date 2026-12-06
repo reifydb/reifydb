@@ -359,13 +359,13 @@ fn test_fingerprint_mixed_constrained_and_unconstrained() {
 			"name",
 			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(100))),
 		),
-		make_field("active", ValueType::Boolean),
+		make_field("active", ValueType::Bool),
 	];
 
 	let fields2 = vec![
 		make_field("id", ValueType::Int64),
 		make_field("name", ValueType::Utf8), // Unconstrained
-		make_field("active", ValueType::Boolean),
+		make_field("active", ValueType::Bool),
 	];
 
 	assert_ne!(

@@ -150,7 +150,7 @@ fn stamp(i: usize) -> DateTime {
 fn value_sets(rows: usize) -> Vec<(&'static str, ValueType, Vec<Value>)> {
 	let values = |f: fn(usize) -> Value| (0..rows).map(f).collect::<Vec<_>>();
 	vec![
-		("bool", ValueType::Boolean, values(|i| Value::Boolean(mix(i) & 1 == 0))),
+		("bool", ValueType::Bool, values(|i| Value::Bool(mix(i) & 1 == 0))),
 		("int4", ValueType::Int4, values(|i| Value::Int4(mix(i) as i32))),
 		("int64", ValueType::Int64, values(|i| Value::Int64(mix(i) as i64))),
 		("float64", ValueType::Float64, values(|i| Value::float64(unit(i)))),

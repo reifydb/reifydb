@@ -1,6 +1,6 @@
 {
 	"None": 0,
-	"Boolean": 1,
+	"Bool": 1,
 	"Float4": 2,
 	"Float64": 3,
 	"Int1": 4,

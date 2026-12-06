@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue, Float4Value, Float64Value,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue, Float4Value, Float64Value,
     Int1Value, Int2Value, Int4Value, Int64Value, Int128Value, DurationValue,
     TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, decode
@@ -10,12 +10,12 @@ import {
 import {NONE_VALUE} from '../../src/constant';
 
 describe('Value encode method', () => {
-    describe('BooleanValue', () => {
+    describe('BoolValue', () => {
         it('should encode true and be parseable', () => {
-            const value = new BooleanValue(true);
+            const value = new BoolValue(true);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Boolean');
+            expect(encoded.type).toBe('Bool');
             expect(encoded.value).toBe('true');
 
             const decoded = decode(encoded);
@@ -23,10 +23,10 @@ describe('Value encode method', () => {
         });
 
         it('should encode false and be parseable', () => {
-            const value = new BooleanValue(false);
+            const value = new BoolValue(false);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Boolean');
+            expect(encoded.type).toBe('Bool');
             expect(encoded.value).toBe('false');
 
             const decoded = decode(encoded);
@@ -35,9 +35,9 @@ describe('Value encode method', () => {
 
         it('should encode a none Boolean through NoneValue', () => {
             // a none travels as an option type, so a bare Boolean can never carry the marker
-            const encoded = new NoneValue('Boolean').encode();
+            const encoded = new NoneValue('Bool').encode();
 
-            expect(encoded.type).toEqual({Option: 'Boolean'});
+            expect(encoded.type).toEqual({Option: 'Bool'});
             expect(encoded.value).toBe(NONE_VALUE);
 
             const decoded = decode(encoded);

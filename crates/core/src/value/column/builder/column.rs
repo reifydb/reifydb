@@ -49,7 +49,7 @@ impl ColumnBuilder {
 					..ColumnBuilder::with_capacity(*inner, capacity)
 				};
 			}
-			ValueType::Boolean => TypedBuilder::Bool(BooleanBuilder::with_capacity(capacity)),
+			ValueType::Bool => TypedBuilder::Bool(BooleanBuilder::with_capacity(capacity)),
 			ValueType::Int1 => TypedBuilder::Int1(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Int2 => TypedBuilder::Int2(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Int4 => TypedBuilder::Int4(PrimitiveBuilder::with_capacity(capacity)),

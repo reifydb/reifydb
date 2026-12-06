@@ -96,7 +96,7 @@ impl KeyStrategy {
 
 fn hash_value<H: Hasher>(v: &Value, hasher: &mut H) {
 	match v {
-		Value::Boolean(b) => {
+		Value::Bool(b) => {
 			hasher.write_u8(1);
 			b.hash(hasher);
 		}

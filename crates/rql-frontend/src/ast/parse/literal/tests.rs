@@ -47,7 +47,7 @@ fn test_true() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Ast::Literal(AstLiteral::Boolean(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Bool(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert!(node.value());
@@ -61,7 +61,7 @@ fn test_false() {
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
 
-	let Some(Ast::Literal(AstLiteral::Boolean(node))) = result[0].nodes.first() else {
+	let Some(Ast::Literal(AstLiteral::Bool(node))) = result[0].nodes.first() else {
 		panic!()
 	};
 	assert!(!node.value());

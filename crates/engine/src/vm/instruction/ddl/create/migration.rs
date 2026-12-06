@@ -24,5 +24,5 @@ pub(crate) fn create_migration(
 		},
 	)?;
 
-	single_row([("migration", Value::Utf8(migration.name)), ("created", Value::Boolean(true))])
+	single_row([("migration", Value::Utf8(migration.name)), ("created", Value::Bool(true))])
 }
