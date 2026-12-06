@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use datafusion_common::tree_node::{TreeNode, TreeNodeRecursion};
 use reifydb_value::fragment::Fragment;
 
 use crate::{
@@ -284,15 +283,11 @@ fn constant_label(c: &ConstantExpression) -> Fragment {
 
 pub fn column_refs(expr: &Expression) -> Vec<&ColumnIdentifier> {
 	let mut refs = Vec::new();
-	expr.apply(|e| {
-		match e {
-			Expression::Column(col) => refs.push(&col.0),
-			Expression::AccessSource(access) => refs.push(&access.column),
-			_ => {}
-		}
-		Ok(TreeNodeRecursion::Continue)
-	})
-	.expect("traversal is infallible");
+	expr.visit(|e| match e {
+		Expression::Column(col) => refs.push(&col.0),
+		Expression::AccessSource(access) => refs.push(&access.column),
+		_ => {}
+	});
 	refs
 }
 

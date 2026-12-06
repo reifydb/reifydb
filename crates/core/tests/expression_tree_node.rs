@@ -3,10 +3,6 @@
 
 use std::sync::Arc;
 
-use datafusion_common::{
-	Result,
-	tree_node::{Transformed, TreeNode},
-};
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -80,27 +76,17 @@ fn if_else(condition: Expression, then_expr: Expression, else_expr: Expression) 
 	})
 }
 
-fn rename(from: &'static str, to: &'static str) -> impl FnMut(Expression) -> Result<Transformed<Expression>> {
-	move |e| match &e {
-		Expression::Column(c) if c.0.name.text() == from => Ok(Transformed::yes(col(to))),
-		_ => Ok(Transformed::no(e)),
-	}
-}
-
 #[test]
-fn transform_up_rewrites_a_column_in_every_branch() {
-	// A rewrite that skips one child kind would leave a stale column behind, so every branch must be reached.
-	let before = if_else(gt(sub(col("a"), num("1")), num("0")), col("a"), neg(col("a")));
-	let after = before.transform_up(rename("a", "b")).unwrap();
-	assert!(after.transformed);
-	assert_eq!(after.data, if_else(gt(sub(col("b"), num("1")), num("0")), col("b"), neg(col("b"))));
-}
-
-#[test]
-fn transform_up_keeps_operand_order() {
-	// Swapping operands of a non-commutative operator would silently change answers.
-	let after = sub(col("a"), col("c")).transform_up(rename("a", "b")).unwrap();
-	assert_eq!(after.data, sub(col("b"), col("c")));
+fn visit_reaches_a_column_in_every_branch() {
+	// A walk that skips one child kind would hide a column from push-down, so every branch must be reached.
+	let expr = if_else(gt(sub(col("a"), num("1")), num("0")), col("b"), neg(col("c")));
+	let mut seen = Vec::new();
+	expr.visit(|e| {
+		if let Expression::Column(c) = e {
+			seen.push(c.0.name.text().to_string());
+		}
+	});
+	assert_eq!(seen, vec!["a", "b", "c"]);
 }
 
 #[test]
@@ -125,13 +111,13 @@ fn column_refs_keeps_the_qualifier() {
 }
 
 #[test]
-fn transform_down_stops_at_the_first_rewrite() {
-	// A rule that asks to stop must leave every later node untouched.
-	let after = sub(col("a"), col("a"))
-		.transform_down(|e| match &e {
-			Expression::Column(_) => Ok(Transformed::complete(col("b"))),
-			_ => Ok(Transformed::no(e)),
-		})
-		.unwrap();
-	assert_eq!(after.data, sub(col("b"), col("a")));
+fn exists_stops_at_the_first_match() {
+	// A search that asks to stop must leave every later node unvisited.
+	let mut visited = 0;
+	let found = sub(col("a"), col("a")).exists(|e| {
+		visited += 1;
+		matches!(e, Expression::Column(_))
+	});
+	assert!(found);
+	assert_eq!(visited, 2);
 }

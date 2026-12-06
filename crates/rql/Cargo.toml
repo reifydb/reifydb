@@ -18,7 +18,6 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 bumpalo = { workspace = true }
-datafusion-common = { workspace = true }
 reifydb-core = {workspace = true}
 reifydb-rql-frontend = { workspace = true }
 reifydb-catalog = { workspace = true }

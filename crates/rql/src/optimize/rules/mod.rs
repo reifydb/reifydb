@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use bumpalo::Bump;
-use datafusion_common::tree_node::TreeNode;
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -84,10 +83,7 @@ impl<'a, 'bump> Rules<'a, 'bump> {
 	}
 
 	fn blocks_moving(&self, filter: &FilterNode) -> bool {
-		let qualified = filter
-			.condition
-			.exists(|e| Ok(matches!(e, Expression::AccessSource(_))))
-			.expect("traversal is infallible");
+		let qualified = filter.condition.exists(|e| matches!(e, Expression::AccessSource(_)));
 		qualified || self.changes_row_count(&filter.condition)
 	}
 
@@ -112,12 +108,11 @@ impl<'a, 'bump> Rules<'a, 'bump> {
 
 	fn changes_row_count(&self, expr: &Expression) -> bool {
 		expr.exists(|e| {
-			Ok(matches!(e, Expression::Call(call) if self
+			matches!(e, Expression::Call(call) if self
 				.routines
 				.get_scalar_function(call.func.0.text())
-				.is_some_and(|function| function.changes_row_count())))
+				.is_some_and(|function| function.changes_row_count()))
 		})
-		.expect("traversal is infallible")
 	}
 
 	fn boxed(&self, tree: QueryTree<'bump>) -> Input<'bump> {
@@ -433,3 +428,6 @@ fn is_system_column(name: &str) -> bool {
 	let bare = name.strip_prefix('#').unwrap_or(name);
 	SystemColumn::ALL.iter().any(|c| &c.name()[1..] == bare)
 }
+
+#[cfg(test)]
+mod tests;
