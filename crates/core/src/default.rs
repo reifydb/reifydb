@@ -195,7 +195,7 @@ pub mod metrics {
 	pub const SNAPSHOT_INTERVAL: Option<Duration> = None;
 	pub const SNAPSHOT_INTERVAL_TESTING: Option<Duration> = None;
 
-	pub const SNAPSHOT_TTL: Duration = Duration::from_seconds_const(3600);
+	pub const SNAPSHOT_TTL: Duration = Duration::from_hours_const(168);
 	pub const SNAPSHOT_TTL_TESTING: Duration = Duration::from_seconds_const(3600);
 
 	pub const SMAPS_INTERVAL: Duration = Duration::from_seconds_const(60);
