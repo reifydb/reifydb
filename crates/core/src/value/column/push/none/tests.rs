@@ -107,8 +107,8 @@ fn test_int8() {
 }
 
 #[test]
-fn test_int16() {
-	let mut col = builder_of(factory::int16("c", vec![1]));
+fn test_int128() {
+	let mut col = builder_of(factory::int128("c", vec![1]));
 	col.push_none();
 	let col = col.finish("c");
 	let col = view(&col);
@@ -173,8 +173,8 @@ fn test_uint8() {
 }
 
 #[test]
-fn test_uint16() {
-	let mut col = builder_of(factory::uint16("c", vec![1]));
+fn test_uint128() {
+	let mut col = builder_of(factory::uint128("c", vec![1]));
 	col.push_none();
 	let col = col.finish("c");
 	let col = view(&col);

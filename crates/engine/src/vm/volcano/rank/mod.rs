@@ -138,12 +138,12 @@ fn comparator<'a>(data: &'a ColumnView<'a>) -> Comparator<'a> {
 		ViewData::Int2(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int4(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int8(a) => by(data, move |i| Some(a.value(i))),
-		ViewData::Int16(a) => by(data, move |i| wide_at::<i128>(a, i)),
+		ViewData::Int128(a) => by(data, move |i| wide_at::<i128>(a, i)),
 		ViewData::Uint1(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint2(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint4(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint8(a) => by(data, move |i| Some(a.value(i))),
-		ViewData::Uint16(a) => by(data, move |i| wide_at::<u128>(a, i)),
+		ViewData::Uint128(a) => by(data, move |i| wide_at::<u128>(a, i)),
 		ViewData::Utf8 {
 			container,
 			..

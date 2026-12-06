@@ -50,12 +50,12 @@ pub(crate) fn marshal_column_data_bytes_to_buf(buf: &mut Vec<u8>, view: &ColumnV
 		ViewData::Int2(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Int4(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Int8(container) => marshal_numeric_to_buf(buf, container.values()),
-		ViewData::Int16(container) => marshal_numeric_to_buf(buf, &wides::<i128>(container)),
+		ViewData::Int128(container) => marshal_numeric_to_buf(buf, &wides::<i128>(container)),
 		ViewData::Uint1(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Uint2(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Uint4(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Uint8(container) => marshal_numeric_to_buf(buf, container.values()),
-		ViewData::Uint16(container) => marshal_numeric_to_buf(buf, &wides::<u128>(container)),
+		ViewData::Uint128(container) => marshal_numeric_to_buf(buf, &wides::<u128>(container)),
 
 		ViewData::Date(container) => {
 			let encoded: Vec<i32> = dates(container).iter().map(|d| d.to_days_since_epoch()).collect();

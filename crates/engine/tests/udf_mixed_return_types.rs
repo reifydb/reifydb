@@ -79,7 +79,7 @@ fn an_untyped_udf_returning_int1_for_one_row_and_int2_for_another_behaves_the_sa
 
 #[test]
 fn an_untyped_udf_returning_an_int4_on_every_row_gives_an_int4_column_whatever_the_row_count() {
-	// The column must stay int4, otherwise the widening fold turns two int4 rows into int8 and three into int16.
+	// The column must stay int4, otherwise the widening fold turns two int4 rows into int8 and three into int128.
 	let t = engine();
 	t.command("INSERT test::t [{ a: 20 }]");
 	let body = "IF $x > 7 { RETURN $x }; RETURN $x";

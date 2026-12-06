@@ -149,14 +149,14 @@ fn for_each_cell<'a>(
 		ViewData::Int2(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int4(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int8(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
-		ViewData::Int16(array) => {
+		ViewData::Int128(array) => {
 			cells(view, rows, &mut visit, |i| Cell::Value(wide_int_array::get_value::<i128>(array, i)))
 		}
 		ViewData::Uint1(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint2(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint4(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint8(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
-		ViewData::Uint16(array) => {
+		ViewData::Uint128(array) => {
 			cells(view, rows, &mut visit, |i| Cell::Value(wide_int_array::get_value::<u128>(array, i)))
 		}
 		ViewData::Utf8 {

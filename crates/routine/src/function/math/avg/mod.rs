@@ -239,7 +239,7 @@ fn execute_decimal<'a>(
 			ViewData::Int8(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
-			ViewData::Int16(container) => {
+			ViewData::Int128(container) => {
 				let values = wides::<i128>(container);
 				exec_int_arm!(values, row_count, sums, counts, overflow)
 			}
@@ -255,7 +255,7 @@ fn execute_decimal<'a>(
 			ViewData::Uint8(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
-			ViewData::Uint16(container) => {
+			ViewData::Uint128(container) => {
 				let values = wides::<u128>(container);
 				exec_int_arm!(values, row_count, sums, counts, overflow)
 			}

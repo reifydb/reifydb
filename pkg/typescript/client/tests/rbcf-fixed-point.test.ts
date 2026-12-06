@@ -119,7 +119,7 @@ describe("RBCF fixed-point columns", () => {
     });
 
     it("reads delta with an i128 baseline for a narrow column", () => {
-        // A narrow column must use the int16 delta layout with a 16 byte baseline, never 32.
+        // A narrow column must use the int128 delta layout with a 16 byte baseline, never 32.
         const col = decodeColumn({
             kind: TYPE_CODE.Decimal,
             encoding: ColumnEncoding.Delta,

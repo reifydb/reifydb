@@ -73,10 +73,10 @@ fn number_value(fragment: &Fragment, name: &str, row_count: usize) -> Result<(Fi
 		return Ok(factory::int8(name, vec![v; row_count]));
 	}
 	if let Ok(v) = parse_primitive_int::<i128>(fragment.clone()) {
-		return Ok(factory::int16(name, vec![v; row_count]));
+		return Ok(factory::int128(name, vec![v; row_count]));
 	}
 	if let Ok(v) = parse_primitive_uint::<u128>(fragment.clone()) {
-		return Ok(factory::uint16(name, vec![v; row_count]));
+		return Ok(factory::uint128(name, vec![v; row_count]));
 	}
 	let value = parse_decimal(fragment.clone())?;
 	let precision = Precision::new(value.digits().max(value.scale()));

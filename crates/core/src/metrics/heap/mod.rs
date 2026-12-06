@@ -371,8 +371,8 @@ impl HeapSize for ColumnView<'_> {
 			ViewData::IdentityId(u)
 			| ViewData::Uuid4(u)
 			| ViewData::Uuid7(u)
-			| ViewData::Int16(u)
-			| ViewData::Uint16(u)
+			| ViewData::Int128(u)
+			| ViewData::Uint128(u)
 			| ViewData::DictionaryId {
 				container: u,
 				..

@@ -22,12 +22,12 @@ const INNER_TAGS: [(u8, ValueType); 13] = [
 	(5, ValueType::Int2),
 	(6, ValueType::Int4),
 	(7, ValueType::Int8),
-	(8, ValueType::Int16),
+	(8, ValueType::Int128),
 	(10, ValueType::Uint1),
 	(11, ValueType::Uint2),
 	(12, ValueType::Uint4),
 	(13, ValueType::Uint8),
-	(14, ValueType::Uint16),
+	(14, ValueType::Uint128),
 	(18, ValueType::Duration),
 ];
 
@@ -285,12 +285,12 @@ impl Digest {
 			(ValueType::Int2, Value::Int2(v)) => Ok(f64::from(*v)),
 			(ValueType::Int4, Value::Int4(v)) => Ok(f64::from(*v)),
 			(ValueType::Int8, Value::Int8(v)) => Ok(*v as f64),
-			(ValueType::Int16, Value::Int16(v)) => Ok(*v as f64),
+			(ValueType::Int128, Value::Int128(v)) => Ok(*v as f64),
 			(ValueType::Uint1, Value::Uint1(v)) => Ok(f64::from(*v)),
 			(ValueType::Uint2, Value::Uint2(v)) => Ok(f64::from(*v)),
 			(ValueType::Uint4, Value::Uint4(v)) => Ok(f64::from(*v)),
 			(ValueType::Uint8, Value::Uint8(v)) => Ok(*v as f64),
-			(ValueType::Uint16, Value::Uint16(v)) => Ok(*v as f64),
+			(ValueType::Uint128, Value::Uint128(v)) => Ok(*v as f64),
 			(ValueType::Duration, Value::Duration(v)) if v.get_months() != 0 => {
 				Err(DigestError::DurationMonthPart)
 			}

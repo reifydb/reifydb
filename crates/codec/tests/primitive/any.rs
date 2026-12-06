@@ -54,12 +54,12 @@ fn test_any_integers() {
 		Value::Int2(-1000),
 		Value::Int4(-100000),
 		Value::Int8(i64::MIN),
-		Value::Int16(i128::MAX),
+		Value::Int128(i128::MAX),
 		Value::Uint1(255),
 		Value::Uint2(65535),
 		Value::Uint4(u32::MAX),
 		Value::Uint8(u64::MAX),
-		Value::Uint16(u128::MAX),
+		Value::Uint128(u128::MAX),
 	];
 
 	for case in cases {

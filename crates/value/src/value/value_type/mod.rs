@@ -44,7 +44,7 @@ pub enum ValueType {
 
 	Int8,
 
-	Int16,
+	Int128,
 
 	Utf8,
 
@@ -56,7 +56,7 @@ pub enum ValueType {
 
 	Uint8,
 
-	Uint16,
+	Uint128,
 
 	Date,
 
@@ -144,9 +144,9 @@ impl ValueType {
 					self,
 					ValueType::Float4
 						| ValueType::Float8 | ValueType::Int1 | ValueType::Int2
-						| ValueType::Int4 | ValueType::Int8 | ValueType::Int16
+						| ValueType::Int4 | ValueType::Int8 | ValueType::Int128
 						| ValueType::Uint1 | ValueType::Uint2 | ValueType::Uint4
-						| ValueType::Uint8 | ValueType::Uint16 | ValueType::Decimal { .. }
+						| ValueType::Uint8 | ValueType::Uint128 | ValueType::Decimal { .. }
 				)
 			}
 		}
@@ -166,7 +166,7 @@ impl ValueType {
 				self,
 				ValueType::Int1
 					| ValueType::Int2 | ValueType::Int4 | ValueType::Int8
-					| ValueType::Int16
+					| ValueType::Int128
 			),
 		}
 	}
@@ -178,7 +178,7 @@ impl ValueType {
 				self,
 				ValueType::Uint1
 					| ValueType::Uint2 | ValueType::Uint4
-					| ValueType::Uint8 | ValueType::Uint16
+					| ValueType::Uint8 | ValueType::Uint128
 			),
 		}
 	}
@@ -242,9 +242,9 @@ impl ValueType {
 			ValueType::Uint2 => DictionaryEntryId::U2(0),
 			ValueType::Uint4 => DictionaryEntryId::U4(0),
 			ValueType::Uint8 => DictionaryEntryId::U8(0),
-			ValueType::Uint16 => DictionaryEntryId::U16(0),
+			ValueType::Uint128 => DictionaryEntryId::U16(0),
 			_ => unimplemented!(
-				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint4, Uint8, or Uint16",
+				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint4, Uint8, or Uint128",
 				self
 			),
 		}
@@ -261,13 +261,13 @@ impl ValueType {
 			ValueType::Int2 => 2,
 			ValueType::Int4 => 4,
 			ValueType::Int8 => 8,
-			ValueType::Int16 => 16,
+			ValueType::Int128 => 16,
 			ValueType::Utf8 | ValueType::Enum(_) => 8,
 			ValueType::Uint1 => 1,
 			ValueType::Uint2 => 2,
 			ValueType::Uint4 => 4,
 			ValueType::Uint8 => 8,
-			ValueType::Uint16 => 16,
+			ValueType::Uint128 => 16,
 			ValueType::Date => Date::ENCODED_SIZE,
 			ValueType::DateTime => DateTime::ENCODED_SIZE,
 			ValueType::Time => Time::ENCODED_SIZE,
@@ -307,13 +307,13 @@ impl ValueType {
 			ValueType::Int2 => 2,
 			ValueType::Int4 => 4,
 			ValueType::Int8 => 8,
-			ValueType::Int16 => 16,
+			ValueType::Int128 => 16,
 			ValueType::Utf8 | ValueType::Enum(_) => 4,
 			ValueType::Uint1 => 1,
 			ValueType::Uint2 => 2,
 			ValueType::Uint4 => 4,
 			ValueType::Uint8 => 8,
-			ValueType::Uint16 => 16,
+			ValueType::Uint128 => 16,
 			ValueType::Date => 4,
 			ValueType::DateTime => DateTime::ALIGNMENT,
 			ValueType::Time => 8,

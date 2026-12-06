@@ -6,7 +6,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_u128() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 	let mut row = shape.allocate_pod();
 	shape.set::<u128>(&mut row, 0, 340282366920938463463374607431768211455u128);
 	assert_eq!(shape.get::<u128>(&row, 0), 340282366920938463463374607431768211455u128);
@@ -14,7 +14,7 @@ fn test_set_get_u128() {
 
 #[test]
 fn test_try_get_u128() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<u128>(&row, 0), None);
@@ -25,7 +25,7 @@ fn test_try_get_u128() {
 
 #[test]
 fn test_extremes() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<u128>(&mut row, 0, u128::MAX);
@@ -42,7 +42,7 @@ fn test_extremes() {
 
 #[test]
 fn test_very_large_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 
 	let test_values = [
 		0u128,
@@ -64,7 +64,7 @@ fn test_very_large_values() {
 
 #[test]
 fn test_powers_of_two() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 
 	let powers = [
 		1u128, 2u128, 4u128, 8u128, 16u128, 32u128, 64u128, 128u128, 256u128, 512u128, 1024u128, 2048u128,
@@ -80,7 +80,7 @@ fn test_powers_of_two() {
 
 #[test]
 fn test_ipv6_addresses() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 
 	let ipv6_values = [
 		0u128,                                       // ::0
@@ -98,7 +98,7 @@ fn test_ipv6_addresses() {
 
 #[test]
 fn test_uuid_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 
 	let uuid_values = [
 		123456789012345678901234567890123456789u128,
@@ -115,7 +115,7 @@ fn test_uuid_values() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16, ValueType::Boolean, ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128, ValueType::Boolean, ValueType::Uint128]);
 	let mut row = shape.allocate_pod();
 
 	let large_value1 = 200000000000000000000000000000000000000u128;
@@ -132,7 +132,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16, ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128, ValueType::Uint128]);
 	let mut row = shape.allocate_pod();
 
 	let value = 340282366920938463463374607431768211455u128;

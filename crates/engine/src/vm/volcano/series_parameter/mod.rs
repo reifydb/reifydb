@@ -82,21 +82,22 @@ fn resolve_series_bound(bound: &SeriesBound, key: &SeriesKey, symbols: &SymbolTa
 		return None;
 	}
 	let value = scalar_value(batch).ok()?;
-	let fits_key =
-		match key {
-			SeriesKey::DateTime {
-				..
-			} => matches!(value, Value::DateTime(_)),
-			SeriesKey::Integer {
-				..
-			} => matches!(
-				value,
-				Value::Int1(_)
-					| Value::Int2(_) | Value::Int4(_) | Value::Int8(_)
-					| Value::Int16(_) | Value::Uint1(_) | Value::Uint2(_)
-					| Value::Uint4(_) | Value::Uint8(_) | Value::Uint16(_)
-			),
-		};
+	let fits_key = match key {
+		SeriesKey::DateTime {
+			..
+		} => matches!(value, Value::DateTime(_)),
+		SeriesKey::Integer {
+			..
+		} => matches!(
+			value,
+			Value::Int1(_)
+				| Value::Int2(_) | Value::Int4(_)
+				| Value::Int8(_) | Value::Int128(_)
+				| Value::Uint1(_) | Value::Uint2(_)
+				| Value::Uint4(_) | Value::Uint8(_)
+				| Value::Uint128(_)
+		),
+	};
 	if !fits_key {
 		return None;
 	}

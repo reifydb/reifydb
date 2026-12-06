@@ -235,12 +235,12 @@ fn resolve_row_key(key: &RqlRowKey, symbols: &SymbolTable) -> Option<u64> {
 		Value::Uint2(v) => Some(u64::from(v)),
 		Value::Uint4(v) => Some(u64::from(v)),
 		Value::Uint8(v) => Some(v),
-		Value::Uint16(v) => u64::try_from(v).ok(),
+		Value::Uint128(v) => u64::try_from(v).ok(),
 		Value::Int1(v) => u64::try_from(v).ok(),
 		Value::Int2(v) => u64::try_from(v).ok(),
 		Value::Int4(v) => u64::try_from(v).ok(),
 		Value::Int8(v) => u64::try_from(v).ok(),
-		Value::Int16(v) => u64::try_from(v).ok(),
+		Value::Int128(v) => u64::try_from(v).ok(),
 		_ => None,
 	}
 }

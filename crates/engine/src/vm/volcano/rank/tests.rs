@@ -146,13 +146,13 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 			vec![Value::Int8(3), Value::Int8(-1), none(ValueType::Int8), Value::Int8(3), Value::Int8(0)],
 		),
 		column_of(
-			ValueType::Int16,
+			ValueType::Int128,
 			vec![
-				Value::Int16(3),
-				Value::Int16(-1),
-				none(ValueType::Int16),
-				Value::Int16(3),
-				Value::Int16(0),
+				Value::Int128(3),
+				Value::Int128(-1),
+				none(ValueType::Int128),
+				Value::Int128(3),
+				Value::Int128(0),
 			],
 		),
 		column_of(
@@ -196,13 +196,13 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 			],
 		),
 		column_of(
-			ValueType::Uint16,
+			ValueType::Uint128,
 			vec![
-				Value::Uint16(3),
-				Value::Uint16(1),
-				none(ValueType::Uint16),
-				Value::Uint16(3),
-				Value::Uint16(0),
+				Value::Uint128(3),
+				Value::Uint128(1),
+				none(ValueType::Uint128),
+				Value::Uint128(3),
+				Value::Uint128(0),
 			],
 		),
 		column_of(

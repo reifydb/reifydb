@@ -110,7 +110,7 @@ expected:
     +----------------------+
 ```
 
-### int16_param
+### int128_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"
@@ -200,7 +200,7 @@ expected:
     +-----------------------+
 ```
 
-### uint16_param
+### uint128_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"

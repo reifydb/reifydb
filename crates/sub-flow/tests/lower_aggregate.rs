@@ -195,7 +195,7 @@ fn a_flow_sum_and_avg_report_the_types_the_flow_slots_emit() {
 	};
 	let optional = |value_type: ValueType| Some(ValueType::Option(Box::new(value_type)));
 
-	assert_eq!(output_type("s: math::sum(n)"), optional(ValueType::Int16), "a sum over int4 is widened to int16");
+	assert_eq!(output_type("s: math::sum(n)"), optional(ValueType::Int128), "a sum over int4 is widened to int128");
 	assert_eq!(
 		output_type("v: math::avg(n)"),
 		optional(ValueType::decimal(Precision::MAX, Scale::new(6))),

@@ -61,7 +61,7 @@ impl FromColumnView for i128 {
 			ViewData::Int2(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
 			ViewData::Int4(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
 			ViewData::Int8(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
-			ViewData::Int16(c) => Ok(wide_at::<i128>(c, index)),
+			ViewData::Int128(c) => Ok(wide_at::<i128>(c, index)),
 			_ => wrong_type(),
 		}
 	}
@@ -74,7 +74,7 @@ impl FromColumnView for u128 {
 			ViewData::Uint2(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
 			ViewData::Uint4(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
 			ViewData::Uint8(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
-			ViewData::Uint16(c) => Ok(wide_at::<u128>(c, index)),
+			ViewData::Uint128(c) => Ok(wide_at::<u128>(c, index)),
 			_ => wrong_type(),
 		}
 	}

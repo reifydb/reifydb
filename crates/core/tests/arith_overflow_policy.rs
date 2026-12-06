@@ -27,9 +27,9 @@ fn policy(overflow: Overflow) -> ArithContext {
 
 #[test]
 fn the_none_policy_turns_an_overflowing_row_into_none_and_keeps_the_rest() {
-	// Integers add in the widest type, so only int16 can overflow; the none strategies rely on a none row there.
-	let left = factory::int16("l", [i128::MAX, 1]);
-	let right = factory::int16("r", [1, 1]);
+	// Integers add in the widest type, so only int128 can overflow; the none strategies rely on a none row there.
+	let left = factory::int128("l", [i128::MAX, 1]);
+	let right = factory::int128("r", [1, 1]);
 
 	let result = add_columns(&policy(Overflow::None), &left, &right, || Fragment::internal("add")).unwrap();
 
@@ -50,8 +50,8 @@ fn the_none_policy_turns_a_division_by_zero_into_none() {
 #[test]
 fn the_error_policy_raises_out_of_range_on_overflow() {
 	// The default strategy must fail loudly on overflow instead of wrapping or dropping the row.
-	let left = factory::int16("l", [i128::MAX]);
-	let right = factory::int16("r", [1]);
+	let left = factory::int128("l", [i128::MAX]);
+	let right = factory::int128("r", [1]);
 
 	let err = add_columns(&policy(Overflow::Error), &left, &right, || Fragment::internal("add")).unwrap_err();
 
@@ -61,8 +61,8 @@ fn the_error_policy_raises_out_of_range_on_overflow() {
 #[test]
 fn the_saturate_and_wrap_policies_clamp_and_wrap_an_overflowing_row() {
 	// math::add_saturate and math::add_wrap answer through these two policies on the shared kernel.
-	let left = factory::int16("l", [i128::MAX]);
-	let right = factory::int16("r", [1]);
+	let left = factory::int128("l", [i128::MAX]);
+	let right = factory::int128("r", [1]);
 
 	let saturated = add_columns(&policy(Overflow::Saturate), &left, &right, || Fragment::internal("add")).unwrap();
 	let wrapped = add_columns(&policy(Overflow::Wrap), &left, &right, || Fragment::internal("add")).unwrap();

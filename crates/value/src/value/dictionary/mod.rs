@@ -73,10 +73,10 @@ impl DictionaryEntryId {
 				}
 				Ok(Self::U8(value as u64))
 			}
-			ValueType::Uint16 => Ok(Self::U16(value)),
+			ValueType::Uint128 => Ok(Self::U16(value)),
 			// FIXME replace me with error
 			_ => unimplemented!(
-				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint4, Uint8, or Uint16",
+				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint4, Uint8, or Uint128",
 				id_type
 			),
 		}
@@ -98,7 +98,7 @@ impl DictionaryEntryId {
 			Self::U2(_) => ValueType::Uint2,
 			Self::U4(_) => ValueType::Uint4,
 			Self::U8(_) => ValueType::Uint8,
-			Self::U16(_) => ValueType::Uint16,
+			Self::U16(_) => ValueType::Uint128,
 		}
 	}
 
@@ -113,7 +113,7 @@ impl DictionaryEntryId {
 			Value::Uint2(v) => Some(Self::U2(*v)),
 			Value::Uint4(v) => Some(Self::U4(*v)),
 			Value::Uint8(v) => Some(Self::U8(*v)),
-			Value::Uint16(v) => Some(Self::U16(*v)),
+			Value::Uint128(v) => Some(Self::U16(*v)),
 			_ => None,
 		}
 	}

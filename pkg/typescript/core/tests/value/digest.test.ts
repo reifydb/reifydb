@@ -90,8 +90,8 @@ describe('DigestValue', () => {
     it('maps every stable inner type tag to its type name', () => {
         // Tags are stored type numbers, otherwise a Duration digest reads back as another type.
         const pinned: Array<[string, bigint]> = [
-            ['Float4', 2n], ['Float8', 3n], ['Int1', 4n], ['Int2', 5n], ['Int4', 6n], ['Int8', 7n], ['Int16', 8n],
-            ['Uint1', 10n], ['Uint2', 11n], ['Uint4', 12n], ['Uint8', 13n], ['Uint16', 14n], ['Duration', 18n],
+            ['Float4', 2n], ['Float8', 3n], ['Int1', 4n], ['Int2', 5n], ['Int4', 6n], ['Int8', 7n], ['Int128', 8n],
+            ['Uint1', 10n], ['Uint2', 11n], ['Uint4', 12n], ['Uint8', 13n], ['Uint128', 14n], ['Duration', 18n],
         ];
         for (const [inner, tag] of pinned) {
             const digest = new DigestValue(new Uint8Array(varints([1n, tag, 10_000n, 0n, 0n, 0n, 0n, 0n])));

@@ -15,14 +15,14 @@ import {
     Int2Value,
     Int4Value,
     Int8Value,
-    Int16Value,
+    Int128Value,
     NoneValue,
     TimeValue,
     Uint1Value,
     Uint2Value,
     Uint4Value,
     Uint8Value,
-    Uint16Value,
+    Uint128Value,
     Utf8Value,
     Uuid4Value,
     Uuid7Value,
@@ -51,8 +51,8 @@ describe('toJSON', () => {
             expect(new Int8Value(BigInt('-9223372036854775808')).toJSON()).toBe('-9223372036854775808');
         });
 
-        it('Int16Value', () => {
-            expect(new Int16Value(BigInt('170141183460469231731687303715884105727')).toJSON()).toBe(
+        it('Int128Value', () => {
+            expect(new Int128Value(BigInt('170141183460469231731687303715884105727')).toJSON()).toBe(
                 '170141183460469231731687303715884105727',
             );
         });
@@ -77,8 +77,8 @@ describe('toJSON', () => {
             expect(new Uint8Value(BigInt(0)).toJSON()).toBe('0');
         });
 
-        it('Uint16Value', () => {
-            expect(new Uint16Value(BigInt('340282366920938463463374607431768211455')).toJSON()).toBe(
+        it('Uint128Value', () => {
+            expect(new Uint128Value(BigInt('340282366920938463463374607431768211455')).toJSON()).toBe(
                 '340282366920938463463374607431768211455',
             );
         });

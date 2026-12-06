@@ -8,7 +8,7 @@ use reifydb_core::value::{
 	batch::batch,
 	column::{
 		builder::ColumnBuilder,
-		factory::{blob, bool, date, datetime, duration, time, uint16, uint16_with_bitvec, utf8},
+		factory::{blob, bool, date, datetime, duration, time, uint128, uint128_with_bitvec, utf8},
 	},
 };
 use reifydb_value::value::{
@@ -102,11 +102,11 @@ fn sliced_bool_column_starts_at_bit_zero() {
 }
 
 #[test]
-fn uint16_rows_reach_the_guest_16_aligned() {
+fn uint128_rows_reach_the_guest_16_aligned() {
 	let values = [1u128 << 64, u128::MAX, 0, (1u128 << 64) - 1];
 	let inputs = [
-		uint16("c", values),
-		uint16_with_bitvec("c", values.iter().copied().chain([0]), vec![true, true, true, true, false]),
+		uint128("c", values),
+		uint128_with_bitvec("c", values.iter().copied().chain([0]), vec![true, true, true, true, false]),
 	];
 	for padding in [0usize, 8, 16, 24] {
 		for input in inputs.clone() {
@@ -127,7 +127,7 @@ fn uint16_rows_reach_the_guest_16_aligned() {
 			for (row, value) in values.iter().enumerate() {
 				assert_eq!(data[row * 16..(row + 1) * 16], value.to_le_bytes(), "padding {padding}");
 				assert!(
-					column.type_code() == ValueKind::Uint16 && column.defined_at(row).unwrap(),
+					column.type_code() == ValueKind::Uint128 && column.defined_at(row).unwrap(),
 					"padding {padding}"
 				);
 				// SAFETY: asserted above: 16-aligned rows, `row_count` u128 cells long.

@@ -65,7 +65,7 @@ impl PipelineOracle {
 				OutputKey::new(vec![Value::Int4(group)]),
 				MaterializedRow::from_pairs(vec![
 					("g".to_string(), Value::Int4(group)),
-					("total".to_string(), Value::Int16(total)),
+					("total".to_string(), Value::Int128(total)),
 				]),
 			);
 		}

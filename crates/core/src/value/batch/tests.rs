@@ -201,8 +201,8 @@ fn extract_by_indices_preserves_int8_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_int16_values() {
-	assert_extract_preserves_values(factory::int16("c", [-1i128, 2, -3, 4]), &[3, 1, 2]);
+fn extract_by_indices_preserves_int128_values() {
+	assert_extract_preserves_values(factory::int128("c", [-1i128, 2, -3, 4]), &[3, 1, 2]);
 }
 
 #[test]
@@ -226,8 +226,8 @@ fn extract_by_indices_preserves_uint8_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_uint16_values() {
-	assert_extract_preserves_values(factory::uint16("c", [1u128, 2, 3, 4]), &[3, 1, 2]);
+fn extract_by_indices_preserves_uint128_values() {
+	assert_extract_preserves_values(factory::uint128("c", [1u128, 2, 3, 4]), &[3, 1, 2]);
 }
 
 #[test]
@@ -852,12 +852,12 @@ mod take {
 	}
 
 	#[test]
-	fn test_int16_column() {
-		let test_instance = batch(vec![factory::int16_with_bitvec("a", [1, 2], vec![true, true])]).unwrap();
+	fn test_int128_column() {
+		let test_instance = batch(vec![factory::int128_with_bitvec("a", [1, 2], vec![true, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
-		assert_eq!(column(&test_instance, 0), factory::int16_with_bitvec("a", [1], vec![true]));
+		assert_eq!(column(&test_instance, 0), factory::int128_with_bitvec("a", [1], vec![true]));
 	}
 
 	#[test]
@@ -905,16 +905,16 @@ mod take {
 	}
 
 	#[test]
-	fn test_uint16_column() {
+	fn test_uint128_column() {
 		let test_instance =
-			batch(vec![factory::uint16_with_bitvec("a", [100, 200, 300], vec![true, false, true])])
+			batch(vec![factory::uint128_with_bitvec("a", [100, 200, 300], vec![true, false, true])])
 				.unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
 		assert_eq!(
 			column(&test_instance, 0),
-			with_nulls(factory::uint16("a", [100]), NullBuffer::new_valid(1)).unwrap()
+			with_nulls(factory::uint128("a", [100]), NullBuffer::new_valid(1)).unwrap()
 		);
 	}
 
@@ -1603,16 +1603,16 @@ mod columns {
 	}
 
 	#[test]
-	fn test_int16() {
-		let test_instance1 = batch(vec![factory::int16("id", [1, 2])]).unwrap();
+	fn test_int128() {
+		let test_instance1 = batch(vec![factory::int128("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int16_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![factory::int128_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int16_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			factory::int128_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
 		);
 	}
 
@@ -1701,16 +1701,17 @@ mod columns {
 	}
 
 	#[test]
-	fn test_uint16() {
-		let test_instance1 = batch(vec![factory::uint16("id", [1, 2])]).unwrap();
+	fn test_uint128() {
+		let test_instance1 = batch(vec![factory::uint128("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::uint16_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 =
+			batch(vec![factory::uint128_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uint16_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			factory::uint128_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
 		);
 	}
 
@@ -1965,16 +1966,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_int16() {
+	fn test_before_undefined_int128() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Int16(123456789012345678901234567890i128)]);
+		shape.set_values(&mut row, &[Value::Int128(123456789012345678901234567890i128)]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int16_with_bitvec(
+			factory::int128_with_bitvec(
 				"test_col",
 				[0, 0, 123456789012345678901234567890i128],
 				BooleanBuffer::from(vec![false, false, true])
@@ -2073,16 +2074,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_uint16() {
+	fn test_before_undefined_uint128() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint128]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Uint16(340282366920938463463374607431768211455u128)]);
+		shape.set_values(&mut row, &[Value::Uint128(340282366920938463463374607431768211455u128)]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint16_with_bitvec(
+			factory::uint128_with_bitvec(
 				"test_col",
 				[0, 0, 340282366920938463463374607431768211455u128],
 				BooleanBuffer::from(vec![false, false, true])
@@ -2232,19 +2233,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_int16() {
-		let test_instance = batch(vec![factory::int16("test_col", Vec::<i128>::new())]).unwrap();
+	fn test_all_defined_int128() {
+		let test_instance = batch(vec![factory::int128("test_col", Vec::<i128>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int16]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int128]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Int16(1000)]);
+		shape.set_values(&mut row_one, &[Value::Int128(1000)]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Int16(2000)]);
+		shape.set_values(&mut row_two, &[Value::Int128(2000)]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int16("test_col", [1000, 2000]));
+		assert_eq!(column(&test_instance, 0), factory::int128("test_col", [1000, 2000]));
 	}
 
 	#[test]
@@ -2328,19 +2329,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_uint16() {
-		let test_instance = batch(vec![factory::uint16("test_col", Vec::<u128>::new())]).unwrap();
+	fn test_all_defined_uint128() {
+		let test_instance = batch(vec![factory::uint128("test_col", Vec::<u128>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint16]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint128]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Uint16(1000)]);
+		shape.set_values(&mut row_one, &[Value::Uint128(1000)]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Uint16(2000)]);
+		shape.set_values(&mut row_two, &[Value::Uint128(2000)]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::uint16("test_col", [1000, 2000]));
+		assert_eq!(column(&test_instance, 0), factory::uint128("test_col", [1000, 2000]));
 	}
 
 	#[test]
@@ -2520,14 +2521,14 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_int16() {
+	fn test_fallback_int128() {
 		let test_instance = batch(vec![
-			factory::int16("test_col", Vec::<i128>::new()),
-			factory::int16("none", Vec::<i128>::new()),
+			factory::int128("test_col", Vec::<i128>::new()),
+			factory::int128("none", Vec::<i128>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int16, ValueType::Int16]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int128, ValueType::Int128]);
 		let mut row = shape.allocate_table();
 		shape.set::<i128>(&mut row, 0, 123456789012345678901234567890i128);
 		shape.set_none(&mut row, 1);
@@ -2536,9 +2537,9 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int16_with_bitvec("test_col", [123456789012345678901234567890i128], vec![true])
+			factory::int128_with_bitvec("test_col", [123456789012345678901234567890i128], vec![true])
 		);
-		assert_eq!(column(&test_instance, 1), factory::int16_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 1), factory::int128_with_bitvec("none", [0], vec![false]));
 	}
 
 	#[test]
@@ -2643,14 +2644,14 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_uint16() {
+	fn test_fallback_uint128() {
 		let test_instance = batch(vec![
-			factory::uint16("test_col", Vec::<u128>::new()),
-			factory::uint16("none", Vec::<u128>::new()),
+			factory::uint128("test_col", Vec::<u128>::new()),
+			factory::uint128("none", Vec::<u128>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint16, ValueType::Uint16]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint128, ValueType::Uint128]);
 		let mut row = shape.allocate_table();
 		shape.set::<u128>(&mut row, 0, 340282366920938463463374607431768211455u128);
 		shape.set_none(&mut row, 1);
@@ -2659,13 +2660,13 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint16_with_bitvec(
+			factory::uint128_with_bitvec(
 				"test_col",
 				[340282366920938463463374607431768211455u128],
 				vec![true]
 			)
 		);
-		assert_eq!(column(&test_instance, 1), factory::uint16_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 1), factory::uint128_with_bitvec("none", [0], vec![false]));
 	}
 
 	#[test]

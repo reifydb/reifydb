@@ -365,12 +365,12 @@ fn value_as_i128(v: &Value) -> Option<i128> {
 		Value::Int2(x) => Some(*x as i128),
 		Value::Int4(x) => Some(*x as i128),
 		Value::Int8(x) => Some(*x as i128),
-		Value::Int16(x) => Some(*x),
+		Value::Int128(x) => Some(*x),
 		Value::Uint1(x) => Some(*x as i128),
 		Value::Uint2(x) => Some(*x as i128),
 		Value::Uint4(x) => Some(*x as i128),
 		Value::Uint8(x) => Some(*x as i128),
-		Value::Uint16(x) if *x <= i128::MAX as u128 => Some(*x as i128),
+		Value::Uint128(x) if *x <= i128::MAX as u128 => Some(*x as i128),
 		_ => None,
 	}
 }

@@ -7,8 +7,8 @@ use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	factory::{
 		decimal_with_bitvec, float4_with_bitvec, float8_with_bitvec, int1_with_bitvec, int2_with_bitvec,
-		int4_with_bitvec, int8_with_bitvec, int16_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
-		uint4_with_bitvec, uint8_with_bitvec, uint16_with_bitvec,
+		int4_with_bitvec, int8_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
+		uint4_with_bitvec, uint8_with_bitvec, uint128_with_bitvec,
 	},
 	nulls::split_nulls,
 };
@@ -177,8 +177,8 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 			ValueType::Int2 => run!(Int2, int2_with_bitvec, signed_pow_op!()),
 			ValueType::Int4 => run!(Int4, int4_with_bitvec, signed_pow_op!()),
 			ValueType::Int8 => run!(Int8, int8_with_bitvec, signed_pow_op!()),
-			ValueType::Int16 => {
-				let (ViewData::Int16(b), ViewData::Int16(e)) = (&base_inner.data, &exp_inner.data)
+			ValueType::Int128 => {
+				let (ViewData::Int128(b), ViewData::Int128(e)) = (&base_inner.data, &exp_inner.data)
 				else {
 					unreachable!()
 				};
@@ -191,14 +191,14 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 					signed_pow_op!(),
 					&overflow,
 				)?;
-				int16_with_bitvec(ctx.fragment.text(), values, bits)
+				int128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Uint1 => run!(Uint1, uint1_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint2 => run!(Uint2, uint2_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint4 => run!(Uint4, uint4_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint8 => run!(Uint8, uint8_with_bitvec, unsigned_pow_op!()),
-			ValueType::Uint16 => {
-				let (ViewData::Uint16(b), ViewData::Uint16(e)) = (&base_inner.data, &exp_inner.data)
+			ValueType::Uint128 => {
+				let (ViewData::Uint128(b), ViewData::Uint128(e)) = (&base_inner.data, &exp_inner.data)
 				else {
 					unreachable!()
 				};
@@ -211,7 +211,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 					unsigned_pow_op!(),
 					&overflow,
 				)?;
-				uint16_with_bitvec(ctx.fragment.text(), values, bits)
+				uint128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Float4 => run!(Float4, float4_with_bitvec, |b: &f32, e: &f32| Some(b.powf(*e))),
 			ValueType::Float8 => run!(Float8, float8_with_bitvec, |b: &f64, e: &f64| Some(b.powf(*e))),

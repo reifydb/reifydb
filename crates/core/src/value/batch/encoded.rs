@@ -318,7 +318,7 @@ fn append_encoded(
 		(TypedBuilder::Int8(builder), ValueType::Int8) => {
 			builder.append_value(shape.get::<i64>(bytes, index));
 		}
-		(TypedBuilder::Int16(builder), ValueType::Int16) => {
+		(TypedBuilder::Int128(builder), ValueType::Int128) => {
 			builder.append_value(shape.get::<i128>(bytes, index));
 		}
 		(
@@ -342,7 +342,7 @@ fn append_encoded(
 		(TypedBuilder::Uint8(builder), ValueType::Uint8) => {
 			builder.append_value(shape.get::<u64>(bytes, index));
 		}
-		(TypedBuilder::Uint16(builder), ValueType::Uint16) => {
+		(TypedBuilder::Uint128(builder), ValueType::Uint128) => {
 			builder.append_value(shape.get::<u128>(bytes, index));
 		}
 		(TypedBuilder::Date(builder), ValueType::Date) => {

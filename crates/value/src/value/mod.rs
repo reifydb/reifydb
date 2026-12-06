@@ -80,7 +80,7 @@ pub enum Value {
 
 	Int8(i64),
 
-	Int16(i128),
+	Int128(i128),
 
 	Utf8(String),
 
@@ -92,7 +92,7 @@ pub enum Value {
 
 	Uint8(u64),
 
-	Uint16(u128),
+	Uint128(u128),
 
 	Date(Date),
 
@@ -142,12 +142,12 @@ impl Value {
 			ValueType::Int2 => Value::Int2(0),
 			ValueType::Int4 => Value::Int4(0),
 			ValueType::Int8 => Value::Int8(0),
-			ValueType::Int16 => Value::Int16(0),
+			ValueType::Int128 => Value::Int128(0),
 			ValueType::Uint1 => Value::Uint1(0),
 			ValueType::Uint2 => Value::Uint2(0),
 			ValueType::Uint4 => Value::Uint4(0),
 			ValueType::Uint8 => Value::Uint8(0),
-			ValueType::Uint16 => Value::Uint16(0),
+			ValueType::Uint128 => Value::Uint128(0),
 			ValueType::Float4 => Value::Float4(OrderedF32::zero()),
 			ValueType::Float8 => Value::Float8(OrderedF64::zero()),
 			ValueType::Decimal {
@@ -196,8 +196,8 @@ impl Value {
 		Value::Int8(v.into())
 	}
 
-	pub fn int16(v: impl Into<i128>) -> Self {
-		Value::Int16(v.into())
+	pub fn int128(v: impl Into<i128>) -> Self {
+		Value::Int128(v.into())
 	}
 
 	pub fn utf8(v: impl Into<String>) -> Self {
@@ -220,8 +220,8 @@ impl Value {
 		Value::Uint8(v.into())
 	}
 
-	pub fn uint16(v: impl Into<u128>) -> Self {
-		Value::Uint16(v.into())
+	pub fn uint128(v: impl Into<u128>) -> Self {
+		Value::Uint128(v.into())
 	}
 
 	pub fn date(v: impl Into<Date>) -> Self {
@@ -294,12 +294,12 @@ impl Value {
 			Value::Uint2(v) => Some(*v as usize),
 			Value::Uint4(v) => Some(*v as usize),
 			Value::Uint8(v) => usize::try_from(*v).ok(),
-			Value::Uint16(v) => usize::try_from(*v).ok(),
+			Value::Uint128(v) => usize::try_from(*v).ok(),
 			Value::Int1(v) => usize::try_from(*v).ok(),
 			Value::Int2(v) => usize::try_from(*v).ok(),
 			Value::Int4(v) => usize::try_from(*v).ok(),
 			Value::Int8(v) => usize::try_from(*v).ok(),
-			Value::Int16(v) => usize::try_from(*v).ok(),
+			Value::Int128(v) => usize::try_from(*v).ok(),
 			Value::Float4(v) => {
 				let f = v.value();
 				if f >= 0.0 {
@@ -349,13 +349,13 @@ impl Value {
 			Value::Int2(_) => ValueType::Int2,
 			Value::Int4(_) => ValueType::Int4,
 			Value::Int8(_) => ValueType::Int8,
-			Value::Int16(_) => ValueType::Int16,
+			Value::Int128(_) => ValueType::Int128,
 			Value::Utf8(_) => ValueType::Utf8,
 			Value::Uint1(_) => ValueType::Uint1,
 			Value::Uint2(_) => ValueType::Uint2,
 			Value::Uint4(_) => ValueType::Uint4,
 			Value::Uint8(_) => ValueType::Uint8,
-			Value::Uint16(_) => ValueType::Uint16,
+			Value::Uint128(_) => ValueType::Uint128,
 			Value::Date(_) => ValueType::Date,
 			Value::DateTime(_) => ValueType::DateTime,
 			Value::Time(_) => ValueType::Time,

@@ -39,12 +39,12 @@ pub(crate) fn column_data_to_type_code(view: &ColumnView<'_>) -> ValueKind {
 		ViewData::Int2(_) => ValueKind::Int2,
 		ViewData::Int4(_) => ValueKind::Int4,
 		ViewData::Int8(_) => ValueKind::Int8,
-		ViewData::Int16(_) => ValueKind::Int16,
+		ViewData::Int128(_) => ValueKind::Int128,
 		ViewData::Uint1(_) => ValueKind::Uint1,
 		ViewData::Uint2(_) => ValueKind::Uint2,
 		ViewData::Uint4(_) => ValueKind::Uint4,
 		ViewData::Uint8(_) => ValueKind::Uint8,
-		ViewData::Uint16(_) => ValueKind::Uint16,
+		ViewData::Uint128(_) => ValueKind::Uint128,
 		ViewData::Utf8 {
 			..
 		} => ValueKind::Utf8,

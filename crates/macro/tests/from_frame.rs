@@ -477,12 +477,12 @@ struct AllIntegerTypes {
 	int2: i16,
 	int4: i32,
 	int8: i64,
-	int16: i128,
+	int128: i128,
 	uint1: u8,
 	uint2: u16,
 	uint4: u32,
 	uint8: u64,
-	uint16: u128,
+	uint128: u128,
 }
 
 #[test]
@@ -492,12 +492,12 @@ fn test_all_integer_types() {
 		int2_column("int2", vec![2i16]),
 		int4_column("int4", vec![3i32]),
 		int8_column("int8", vec![4i64]),
-		int16_column("int16", vec![5i128]),
+		int128_column("int128", vec![5i128]),
 		uint1_column("uint1", vec![6u8]),
 		uint2_column("uint2", vec![7u16]),
 		uint4_column("uint4", vec![8u32]),
 		uint8_column("uint8", vec![9u64]),
-		uint16_column("uint16", vec![10u128]),
+		uint128_column("uint128", vec![10u128]),
 	]);
 
 	let items: Vec<AllIntegerTypes> = AllIntegerTypes::from_frame(&frame).unwrap();
@@ -507,12 +507,12 @@ fn test_all_integer_types() {
 	assert_eq!(items[0].int2, 2);
 	assert_eq!(items[0].int4, 3);
 	assert_eq!(items[0].int8, 4);
-	assert_eq!(items[0].int16, 5);
+	assert_eq!(items[0].int128, 5);
 	assert_eq!(items[0].uint1, 6);
 	assert_eq!(items[0].uint2, 7);
 	assert_eq!(items[0].uint4, 8);
 	assert_eq!(items[0].uint8, 9);
-	assert_eq!(items[0].uint16, 10);
+	assert_eq!(items[0].uint128, 10);
 }
 
 #[derive(FromFrame, Debug, Clone)]

@@ -165,7 +165,7 @@ function encodePlainData(base: TypeName, cells: string[]): EncodedData {
         case "Int8":
             for (const s of cells) w.i64(BigInt(s));
             return empty(w);
-        case "Int16":
+        case "Int128":
             for (const s of cells) w.i128(BigInt(s));
             return empty(w);
         case "Uint1":
@@ -180,7 +180,7 @@ function encodePlainData(base: TypeName, cells: string[]): EncodedData {
         case "Uint8":
             for (const s of cells) w.u64(BigInt(s));
             return empty(w);
-        case "Uint16":
+        case "Uint128":
             for (const s of cells) w.u128(BigInt(s));
             return empty(w);
         case "Float4":

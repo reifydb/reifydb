@@ -140,7 +140,7 @@ pub(crate) fn elem_size_for(type_code: ValueKind) -> usize {
 		ValueKind::Int1 | ValueKind::Uint1 | ValueKind::Enum => 1,
 		ValueKind::Int2 | ValueKind::Uint2 => 2,
 		ValueKind::Float8 | ValueKind::Int8 | ValueKind::Uint8 | ValueKind::DateTime | ValueKind::Time => 8,
-		ValueKind::Int16 | ValueKind::Uint16 => 16,
+		ValueKind::Int128 | ValueKind::Uint128 => 16,
 		ValueKind::Duration => 16,
 		ValueKind::IdentityId | ValueKind::Uuid4 | ValueKind::Uuid7 => 16,
 		ValueKind::Utf8 | ValueKind::Blob => 1,

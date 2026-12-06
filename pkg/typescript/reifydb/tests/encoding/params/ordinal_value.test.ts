@@ -4,8 +4,8 @@ import {beforeAll, describe, expect, it} from "vitest";
 import {Reifydb} from "../../../src/index";
 import type {Db} from "../../../src/db";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int8Value, Int16Value,
-    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint16Value,
+    BooleanValue, Int1Value, Int2Value, Int4Value, Int8Value, Int128Value,
+    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint128Value,
     Float4Value, Float8Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
     Uuid4Value, Uuid7Value, NoneValue, IdentityIdValue,
@@ -71,14 +71,14 @@ describe('Ordinal Parameters (value)', () => {
             expectSingleValueResult(frames, new Int8Value(BigInt("9223372036854775807")));
         });
 
-        it('Int16', async () => {
+        it('Int128', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
-                [new Int16Value(BigInt("170141183460469231731687303715884105727"))],
-                [Shape.object({result: Shape.int16Value()})]
+                [new Int128Value(BigInt("170141183460469231731687303715884105727"))],
+                [Shape.object({result: Shape.int128Value()})]
             );
 
-            expectSingleValueResult(frames, new Int16Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         });
 
         it('Uint1', async () => {
@@ -121,14 +121,14 @@ describe('Ordinal Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint8Value(BigInt("18446744073709551615")));
         });
 
-        it('Uint16', async () => {
+        it('Uint128', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
-                [new Uint16Value(BigInt("340282366920938463463374607431768211455"))],
-                [Shape.object({result: Shape.uint16Value()})]
+                [new Uint128Value(BigInt("340282366920938463463374607431768211455"))],
+                [Shape.object({result: Shape.uint128Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint16Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         });
 
         it('Float4', async () => {
@@ -321,14 +321,14 @@ describe('Ordinal Parameters (value)', () => {
             expectSingleValueResult(frames, new Int8Value(BigInt("9223372036854775807")));
         });
 
-        it('Int16', async () => {
+        it('Int128', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
-                [new Int16Value(BigInt("170141183460469231731687303715884105727"))],
-                [Shape.object({result: Shape.int16Value()})]
+                [new Int128Value(BigInt("170141183460469231731687303715884105727"))],
+                [Shape.object({result: Shape.int128Value()})]
             );
 
-            expectSingleValueResult(frames, new Int16Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         });
 
         it('Uint1', async () => {
@@ -371,14 +371,14 @@ describe('Ordinal Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint8Value(BigInt("18446744073709551615")));
         });
 
-        it('Uint16', async () => {
+        it('Uint128', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
-                [new Uint16Value(BigInt("340282366920938463463374607431768211455"))],
-                [Shape.object({result: Shape.uint16Value()})]
+                [new Uint128Value(BigInt("340282366920938463463374607431768211455"))],
+                [Shape.object({result: Shape.uint128Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint16Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         });
 
         it('Float4', async () => {
@@ -571,14 +571,14 @@ describe('Ordinal Parameters (value)', () => {
             expectSingleValueResult(frames, new Int8Value(BigInt("9223372036854775807")));
         });
 
-        it('Int16', async () => {
+        it('Int128', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
-                [new Int16Value(BigInt("170141183460469231731687303715884105727"))],
-                [Shape.object({result: Shape.int16Value()})]
+                [new Int128Value(BigInt("170141183460469231731687303715884105727"))],
+                [Shape.object({result: Shape.int128Value()})]
             );
 
-            expectSingleValueResult(frames, new Int16Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         });
 
         it('Uint1', async () => {
@@ -621,14 +621,14 @@ describe('Ordinal Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint8Value(BigInt("18446744073709551615")));
         });
 
-        it('Uint16', async () => {
+        it('Uint128', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
-                [new Uint16Value(BigInt("340282366920938463463374607431768211455"))],
-                [Shape.object({result: Shape.uint16Value()})]
+                [new Uint128Value(BigInt("340282366920938463463374607431768211455"))],
+                [Shape.object({result: Shape.uint128Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint16Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         });
 
         it('Float4', async () => {

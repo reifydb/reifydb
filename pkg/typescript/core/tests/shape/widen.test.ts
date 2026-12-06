@@ -13,7 +13,7 @@ import {Float4Value, Float8Value, Int1Value, Int2Value, Int4Value, Int8Value, No
 describe('widens', () => {
     it('accepts a narrower signed source', () => {
         expect(widens('Int4', 'Int1')).toBe(true);
-        expect(widens('Int16', 'Int8')).toBe(true);
+        expect(widens('Int128', 'Int8')).toBe(true);
     });
 
     it('accepts the same type, so an exact shape is unaffected', () => {
@@ -41,7 +41,7 @@ describe('widens', () => {
 
     it('refuses an unsigned target for a signed source, since a negative has nowhere to go', () => {
         expect(widens('Uint8', 'Int1')).toBe(false);
-        expect(widens('Uint16', 'Int4')).toBe(false);
+        expect(widens('Uint128', 'Int4')).toBe(false);
     });
 
     it('refuses to cross families entirely', () => {

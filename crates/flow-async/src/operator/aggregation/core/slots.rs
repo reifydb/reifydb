@@ -130,7 +130,7 @@ impl Aggregation {
 				ViewData::Int2(a) => Some(SlotColumn::Int2(a.clone())),
 				ViewData::Int4(a) => Some(SlotColumn::Int4(a.clone())),
 				ViewData::Int8(a) => Some(SlotColumn::Int8(a.clone())),
-				ViewData::Int16(a) => Some(SlotColumn::Int16(a.clone())),
+				ViewData::Int128(a) => Some(SlotColumn::Int128(a.clone())),
 				_ => None,
 			};
 			Ok(typed.unwrap_or(SlotColumn::Array(field, array)))

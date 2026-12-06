@@ -41,7 +41,7 @@ impl RowShape {
 				ValueType::Uint8 => {
 					u64::try_from(raw).map(|v| ptr::write_unaligned(ptr as *mut u64, v))
 				}
-				ValueType::Uint16 => {
+				ValueType::Uint128 => {
 					ptr::write_unaligned(ptr as *mut u128, raw);
 					Ok(())
 				}
@@ -77,7 +77,7 @@ impl RowShape {
 				ValueType::Uint2 => (ptr as *const u16).read_unaligned() as u128,
 				ValueType::Uint4 => (ptr as *const u32).read_unaligned() as u128,
 				ValueType::Uint8 => (ptr as *const u64).read_unaligned() as u128,
-				ValueType::Uint16 => (ptr as *const u128).read_unaligned(),
+				ValueType::Uint128 => (ptr as *const u128).read_unaligned(),
 				_ => (ptr as *const u32).read_unaligned() as u128,
 			};
 			DictionaryEntryId::from_u128(raw, id_type).unwrap()

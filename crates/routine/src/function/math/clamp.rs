@@ -9,8 +9,8 @@ use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	factory::{
 		decimal_with_bitvec, float4_with_bitvec, float8_with_bitvec, int1_with_bitvec, int2_with_bitvec,
-		int4_with_bitvec, int8_with_bitvec, int16_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
-		uint4_with_bitvec, uint8_with_bitvec, uint16_with_bitvec,
+		int4_with_bitvec, int8_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
+		uint4_with_bitvec, uint8_with_bitvec, uint128_with_bitvec,
 	},
 	nulls::split_nulls,
 };
@@ -149,8 +149,8 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				let (values, bits) = run!(Int8);
 				int8_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Int16 => {
-				let (ViewData::Int16(v), ViewData::Int16(lo), ViewData::Int16(hi)) =
+			ValueType::Int128 => {
+				let (ViewData::Int128(v), ViewData::Int128(lo), ViewData::Int128(hi)) =
 					(&v_inner.data, &lo_inner.data, &hi_inner.data)
 				else {
 					unreachable!()
@@ -164,7 +164,7 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 					&wides::<i128>(hi),
 					hi_bv,
 				)?;
-				int16_with_bitvec(ctx.fragment.text(), values, bits)
+				int128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Uint1 => {
 				let (values, bits) = run!(Uint1);
@@ -182,8 +182,8 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				let (values, bits) = run!(Uint8);
 				uint8_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Uint16 => {
-				let (ViewData::Uint16(v), ViewData::Uint16(lo), ViewData::Uint16(hi)) =
+			ValueType::Uint128 => {
+				let (ViewData::Uint128(v), ViewData::Uint128(lo), ViewData::Uint128(hi)) =
 					(&v_inner.data, &lo_inner.data, &hi_inner.data)
 				else {
 					unreachable!()
@@ -197,7 +197,7 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 					&wides::<u128>(hi),
 					hi_bv,
 				)?;
-				uint16_with_bitvec(ctx.fragment.text(), values, bits)
+				uint128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Float4 => {
 				let (values, bits) = run!(Float4);

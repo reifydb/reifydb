@@ -86,9 +86,9 @@ pub fn extend_column_with_direction(
 			row.extend_kind(ValueKind::Int8).extend_i64(a.value(i));
 			Ok(Cell::Written)
 		}),
-		ViewData::Int16(a) => typed(view, rows, ascending, |row, i, _| match wide_at::<i128>(a, i) {
+		ViewData::Int128(a) => typed(view, rows, ascending, |row, i, _| match wide_at::<i128>(a, i) {
 			Some(value) => {
-				row.extend_kind(ValueKind::Int16).extend_i128(value);
+				row.extend_kind(ValueKind::Int128).extend_i128(value);
 				Ok(Cell::Written)
 			}
 			None => Ok(Cell::Value(view.get_value(i))),
@@ -109,9 +109,9 @@ pub fn extend_column_with_direction(
 			row.extend_kind(ValueKind::Uint8).extend_u64(a.value(i));
 			Ok(Cell::Written)
 		}),
-		ViewData::Uint16(a) => typed(view, rows, ascending, |row, i, _| match wide_at::<u128>(a, i) {
+		ViewData::Uint128(a) => typed(view, rows, ascending, |row, i, _| match wide_at::<u128>(a, i) {
 			Some(value) => {
-				row.extend_kind(ValueKind::Uint16).extend_u128(value);
+				row.extend_kind(ValueKind::Uint128).extend_u128(value);
 				Ok(Cell::Written)
 			}
 			None => Ok(Cell::Value(view.get_value(i))),

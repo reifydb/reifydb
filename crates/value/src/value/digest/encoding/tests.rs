@@ -67,12 +67,12 @@ fn inner_type_tags_are_the_stable_type_numbers() {
 		(ValueType::Int2, 5),
 		(ValueType::Int4, 6),
 		(ValueType::Int8, 7),
-		(ValueType::Int16, 8),
+		(ValueType::Int128, 8),
 		(ValueType::Uint1, 10),
 		(ValueType::Uint2, 11),
 		(ValueType::Uint4, 12),
 		(ValueType::Uint8, 13),
-		(ValueType::Uint16, 14),
+		(ValueType::Uint128, 14),
 		(ValueType::Duration, 18),
 	];
 	for (inner, tag) in pinned {

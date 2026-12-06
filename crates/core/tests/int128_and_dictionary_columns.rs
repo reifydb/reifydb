@@ -90,19 +90,19 @@ fn head_column(column: &(FieldRef, ArrayRef), n: usize) -> (FieldRef, ArrayRef) 
 	only_column(&head(&one_column(column), n))
 }
 
-fn assert_int16(column: &(FieldRef, ArrayRef), expected: &[i128]) {
+fn assert_int128(column: &(FieldRef, ArrayRef), expected: &[i128]) {
 	let column = view(column);
 	match &column.data {
-		ViewData::Int16(array) => assert_eq!(wides::<i128>(array), expected),
-		_ => panic!("expected an int16 column, got {:?}", column.get_type()),
+		ViewData::Int128(array) => assert_eq!(wides::<i128>(array), expected),
+		_ => panic!("expected an int128 column, got {:?}", column.get_type()),
 	}
 }
 
-fn assert_uint16(column: &(FieldRef, ArrayRef), expected: &[u128]) {
+fn assert_uint128(column: &(FieldRef, ArrayRef), expected: &[u128]) {
 	let column = view(column);
 	match &column.data {
-		ViewData::Uint16(array) => assert_eq!(wides::<u128>(array), expected),
-		_ => panic!("expected a uint16 column, got {:?}", column.get_type()),
+		ViewData::Uint128(array) => assert_eq!(wides::<u128>(array), expected),
+		_ => panic!("expected a uint128 column, got {:?}", column.get_type()),
 	}
 }
 
@@ -212,96 +212,96 @@ fn shared_or_offset_dictionary_buffer_copies_whole_rows_into_the_builder() {
 }
 
 #[test]
-fn int16_keeps_its_values_and_data_type_through_every_op() {
+fn int128_keeps_its_values_and_data_type_through_every_op() {
 	// Every op must keep the ordered rows exact; a zero filler row would read back as i128::MIN.
-	let buffer = factory::int16("c", INTS);
-	assert_int16(&buffer, &INTS);
+	let buffer = factory::int128("c", INTS);
+	assert_int128(&buffer, &INTS);
 
-	assert_int16(&filter_column(&buffer, vec![true, false, true]), &[i128::MIN, i128::MAX]);
+	assert_int128(&filter_column(&buffer, vec![true, false, true]), &[i128::MIN, i128::MAX]);
 
-	assert_int16(&take_column(&buffer, &[2, 0]), &[i128::MAX, i128::MIN]);
+	assert_int128(&take_column(&buffer, &[2, 0]), &[i128::MAX, i128::MIN]);
 	let error = take_rows(&one_column(&buffer), &[2, 0, 7]).unwrap_err();
 	assert_eq!(error.diagnostic().message, "row index 7 out of range for a column of 3 rows");
 
-	assert_int16(&slice_column(&buffer, 1, 3), &INTS[1..]);
-	assert_int16(&head_column(&buffer, 1), &INTS[..1]);
-	assert_int16(&take_column(&buffer, &[2, 2]), &[i128::MAX, i128::MAX]);
+	assert_int128(&slice_column(&buffer, 1, 3), &INTS[1..]);
+	assert_int128(&head_column(&buffer, 1), &INTS[..1]);
+	assert_int128(&take_column(&buffer, &[2, 2]), &[i128::MAX, i128::MAX]);
 
 	let mut extended = ColumnBuilder::from_view(&view(&buffer));
-	extended.extend(&view(&factory::int16("c", [1]))).unwrap();
-	assert_int16(&extended.finish("c"), &[i128::MIN, 0, i128::MAX, 1]);
+	extended.extend(&view(&factory::int128("c", [1]))).unwrap();
+	assert_int128(&extended.finish("c"), &[i128::MIN, 0, i128::MAX, 1]);
 
 	let merged = scatter_merge(
 		&view(&buffer),
-		&view(&factory::int16("c", [1, 2, 3])),
+		&view(&factory::int128("c", [1, 2, 3])),
 		&BooleanBuffer::from(vec![true, false, true]),
 		&BooleanBuffer::from(vec![false, true, false]),
 		3,
 		"c",
 	)
 	.unwrap();
-	assert_int16(&merged, &[i128::MIN, 2, i128::MAX]);
+	assert_int128(&merged, &[i128::MIN, 2, i128::MAX]);
 
 	let mut builder = ColumnBuilder::from_view(&view(&buffer));
-	builder.push_value(Value::Int16(5));
+	builder.push_value(Value::Int128(5));
 	builder.push(7i8);
 	builder.push(9u64);
-	assert_int16(&builder.finish("c"), &[i128::MIN, 0, i128::MAX, 5, 7, 9]);
+	assert_int128(&builder.finish("c"), &[i128::MIN, 0, i128::MAX, 5, 7, 9]);
 
-	let mut fresh = ColumnBuilder::with_capacity(ValueType::Int16, 1);
+	let mut fresh = ColumnBuilder::with_capacity(ValueType::Int128, 1);
 	fresh.push(i128::MIN);
-	assert_int16(&fresh.finish("c"), &[i128::MIN]);
+	assert_int128(&fresh.finish("c"), &[i128::MIN]);
 
-	assert_int16(&factory::none_typed("c", ValueType::Int16, 2), &[0, 0]);
-	assert_int16(&factory::int16_with_bitvec("c", [4, 0], vec![true, false]), &[4, 0]);
+	assert_int128(&factory::none_typed("c", ValueType::Int128, 2), &[0, 0]);
+	assert_int128(&factory::int128_with_bitvec("c", [4, 0], vec![true, false]), &[4, 0]);
 	assert_eq!(view(&buffer).get_as::<i128>(2), Ok(Some(i128::MAX)));
-	assert_eq!(view(&buffer).get_value(0), Value::Int16(i128::MIN));
+	assert_eq!(view(&buffer).get_value(0), Value::Int128(i128::MIN));
 }
 
 #[test]
-fn uint16_keeps_values_above_i128_max_and_its_data_type() {
+fn uint128_keeps_values_above_i128_max_and_its_data_type() {
 	// Values at and above 2^127 must never pick up a sign on any op.
-	let buffer = factory::uint16("c", UINTS);
-	assert_uint16(&buffer, &UINTS);
+	let buffer = factory::uint128("c", UINTS);
+	assert_uint128(&buffer, &UINTS);
 
-	assert_uint16(&filter_column(&buffer, vec![false, true, false, true]), &[1 << 64, u128::MAX]);
+	assert_uint128(&filter_column(&buffer, vec![false, true, false, true]), &[1 << 64, u128::MAX]);
 
-	assert_uint16(&take_column(&buffer, &[3, 2]), &[u128::MAX, 1 << 127]);
+	assert_uint128(&take_column(&buffer, &[3, 2]), &[u128::MAX, 1 << 127]);
 	let error = take_rows(&one_column(&buffer), &[3, 2, 8]).unwrap_err();
 	assert_eq!(error.diagnostic().message, "row index 8 out of range for a column of 4 rows");
 
-	assert_uint16(&slice_column(&buffer, 2, 4), &UINTS[2..]);
-	assert_uint16(&head_column(&buffer, 2), &UINTS[..2]);
-	assert_uint16(&take_column(&buffer, &[3, 0]), &[u128::MAX, 0]);
+	assert_uint128(&slice_column(&buffer, 2, 4), &UINTS[2..]);
+	assert_uint128(&head_column(&buffer, 2), &UINTS[..2]);
+	assert_uint128(&take_column(&buffer, &[3, 0]), &[u128::MAX, 0]);
 
 	let mut extended = ColumnBuilder::from_view(&view(&buffer));
-	extended.extend(&view(&factory::uint16("c", [u128::MAX - 1]))).unwrap();
-	assert_uint16(&extended.finish("c"), &[0, 1 << 64, 1 << 127, u128::MAX, u128::MAX - 1]);
+	extended.extend(&view(&factory::uint128("c", [u128::MAX - 1]))).unwrap();
+	assert_uint128(&extended.finish("c"), &[0, 1 << 64, 1 << 127, u128::MAX, u128::MAX - 1]);
 
 	let merged = scatter_merge(
 		&view(&buffer),
-		&view(&factory::uint16("c", [5, 6, 7, 8])),
+		&view(&factory::uint128("c", [5, 6, 7, 8])),
 		&BooleanBuffer::from(vec![false, true, false, true]),
 		&BooleanBuffer::from(vec![true, false, true, false]),
 		4,
 		"c",
 	)
 	.unwrap();
-	assert_uint16(&merged, &[5, 1 << 64, 7, u128::MAX]);
+	assert_uint128(&merged, &[5, 1 << 64, 7, u128::MAX]);
 
 	let mut builder = ColumnBuilder::from_view(&view(&buffer));
-	builder.push_value(Value::Uint16(u128::MAX));
+	builder.push_value(Value::Uint128(u128::MAX));
 	builder.push(3u8);
 	builder.push(-1i8);
-	assert_uint16(&builder.finish("c"), &[0, 1 << 64, 1 << 127, u128::MAX, u128::MAX, 3, 0]);
+	assert_uint128(&builder.finish("c"), &[0, 1 << 64, 1 << 127, u128::MAX, u128::MAX, 3, 0]);
 
-	let mut fresh = ColumnBuilder::with_capacity(ValueType::Uint16, 1);
+	let mut fresh = ColumnBuilder::with_capacity(ValueType::Uint128, 1);
 	fresh.push(u128::MAX);
-	assert_uint16(&fresh.finish("c"), &[u128::MAX]);
+	assert_uint128(&fresh.finish("c"), &[u128::MAX]);
 
-	assert_uint16(&factory::none_typed("c", ValueType::Uint16, 2), &[0, 0]);
-	assert_uint16(&factory::uint16_with_bitvec("c", [u128::MAX, 0], vec![true, false]), &[u128::MAX, 0]);
-	assert_eq!(view(&buffer).get_value(3), Value::Uint16(u128::MAX));
+	assert_uint128(&factory::none_typed("c", ValueType::Uint128, 2), &[0, 0]);
+	assert_uint128(&factory::uint128_with_bitvec("c", [u128::MAX, 0], vec![true, false]), &[u128::MAX, 0]);
+	assert_eq!(view(&buffer).get_value(3), Value::Uint128(u128::MAX));
 	assert_eq!(view(&buffer).get_as::<u128>(3), Ok(Some(u128::MAX)));
 	assert_eq!(view(&buffer).get_as::<i128>(3).unwrap_err().code, "CONV_004");
 	assert_eq!(view(&buffer).get_as::<u64>(1).unwrap_err().code, "CONV_004");

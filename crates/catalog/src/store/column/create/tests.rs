@@ -254,7 +254,7 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 		"optional",
 		1,
 		ValueType::Option(Box::new(ValueType::Digest {
-			inner: Box::new(ValueType::Uint16),
+			inner: Box::new(ValueType::Uint128),
 			accuracy: 100_000,
 		})),
 	);

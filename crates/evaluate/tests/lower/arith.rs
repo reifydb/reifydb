@@ -54,7 +54,7 @@ fn an_overflow_errors_with_the_same_span_as_the_old_path() {
 		"NUMBER_002 \"l+r\" number out of range [\"valid range: -170_141_183_460_469_231_731_687_303_715_884_105_728 to 170_141_183_460_469_231_731_687_303_715_884_105_727\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int16("l", [i128::MAX]), factory::int16("r", [1])]);
+	let input = batch(vec![factory::int128("l", [i128::MAX]), factory::int128("r", [1])]);
 	let expression = arith("+", column("l"), column("r"));
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -85,15 +85,15 @@ fn a_division_by_zero_errors_like_the_old_path() {
 fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 	// The target column rides inside the lowered call, so its policy must still turn an overflow into none.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"l + r\", data_type: FixedSizeBinary(16), nullable: true, metadata: {\"ARROW:extension:name\": \"reifydb.int16\"} } [\"none\"]",
+		"Field { name: \"l + r\", data_type: FixedSizeBinary(16), nullable: true, metadata: {\"ARROW:extension:name\": \"reifydb.int128\"} } [\"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int16("l", [i128::MAX]), factory::int16("r", [1])]);
+	let input = batch(vec![factory::int128("l", [i128::MAX]), factory::int128("r", [1])]);
 	let expression = arith("+", column("l"), column("r"));
 	let target = TargetColumn::Partial {
 		source_name: None,
 		column_name: None,
-		column_type: ValueType::Int16,
+		column_type: ValueType::Int128,
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
 	let mut ctx = env.ctx(input);

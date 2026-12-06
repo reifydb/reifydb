@@ -130,7 +130,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Int16(c) => match wide_at::<i128>(c, 0) {
+				ViewData::Int128(c) => match wide_at::<i128>(c, 0) {
 					Some(value) => result.push::<i128>(value),
 					None => result.push_none(),
 				},
@@ -162,7 +162,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Uint16(c) => match wide_at::<u128>(c, 0) {
+				ViewData::Uint128(c) => match wide_at::<u128>(c, 0) {
 					Some(value) => result.push::<u128>(value),
 					None => result.push_none(),
 				},

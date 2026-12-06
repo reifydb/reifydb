@@ -82,7 +82,7 @@ mod from_column {
 			make_column(2, "f1", ValueType::Uint2, 1),
 			make_column(3, "f2", ValueType::Uint4, 2),
 			make_column(4, "f3", ValueType::Uint8, 3),
-			make_column(5, "f4", ValueType::Uint16, 4),
+			make_column(5, "f4", ValueType::Uint128, 4),
 		];
 
 		let shape_from_columns = row_shape_from_columns(RowFamily::Table, columns.as_slice());
@@ -93,7 +93,7 @@ mod from_column {
 				RowShapeField::unconstrained("f1", ValueType::Uint2),
 				RowShapeField::unconstrained("f2", ValueType::Uint4),
 				RowShapeField::unconstrained("f3", ValueType::Uint8),
-				RowShapeField::unconstrained("f4", ValueType::Uint16),
+				RowShapeField::unconstrained("f4", ValueType::Uint128),
 			],
 		);
 

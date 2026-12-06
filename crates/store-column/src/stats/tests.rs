@@ -181,20 +181,20 @@ fn wide_int_columns_report_no_bounds_so_the_block_is_kept() {
 	let t = data(vec![
 		(
 			"u",
-			ValueType::Uint16,
+			ValueType::Uint128,
 			chunks(
-				ValueType::Uint16,
+				ValueType::Uint128,
 				false,
-				vec![factory::uint16("u", [u128::MAX, (1u128 << 64) + 1, 1u128 << 64])],
+				vec![factory::uint128("u", [u128::MAX, (1u128 << 64) + 1, 1u128 << 64])],
 			),
 		),
 		(
 			"i",
-			ValueType::Int16,
+			ValueType::Int128,
 			chunks(
-				ValueType::Int16,
+				ValueType::Int128,
 				false,
-				vec![factory::int16("i", [0i128, i128::MAX, -1, i128::MIN, 1])],
+				vec![factory::int128("i", [0i128, i128::MAX, -1, i128::MIN, 1])],
 			),
 		),
 	]);

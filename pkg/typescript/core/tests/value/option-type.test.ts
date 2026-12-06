@@ -7,8 +7,8 @@ describe('isOptionType', () => {
     it('should return false for BaseType string', () => {
         const baseTypes: BaseType[] = [
             'Blob', 'Boolean', 'Decimal', 'Float4', 'Float8',
-            'Int1', 'Int2', 'Int4', 'Int8', 'Int16',
-            'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint16',
+            'Int1', 'Int2', 'Int4', 'Int8', 'Int128',
+            'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint128',
             'Utf8', 'Date', 'DateTime', 'Time', 'Duration',
             'Uuid4', 'Uuid7', 'IdentityId', 'None'
         ];
@@ -40,8 +40,8 @@ describe('unwrapOptionType', () => {
     it('should return BaseType unchanged', () => {
         const baseTypes: BaseType[] = [
             'Blob', 'Boolean', 'Decimal', 'Float4', 'Float8',
-            'Int1', 'Int2', 'Int4', 'Int8', 'Int16',
-            'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint16',
+            'Int1', 'Int2', 'Int4', 'Int8', 'Int128',
+            'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint128',
             'Utf8', 'Date', 'DateTime', 'Time', 'Duration',
             'Uuid4', 'Uuid7', 'IdentityId', 'None'
         ];

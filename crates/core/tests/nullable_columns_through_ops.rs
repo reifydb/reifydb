@@ -262,8 +262,8 @@ macro_rules! matrix {
 matrix! {
 	int4 => ValueType::Int4, |rows| factory::int4("c", rows.iter().map(|&row| [10, 99, 30, 40][row]));
 	float8 => ValueType::Float8, |rows| factory::float8("c", rows.iter().map(|&row| [1.5, 99.25, -3.0, 4.0][row]));
-	int16 => ValueType::Int16, |rows| factory::int16("c", rows.iter().map(|&row| [1, 99, -3, i128::MAX][row]));
-	uint16 => ValueType::Uint16, |rows| factory::uint16("c", rows.iter().map(|&row| [1, 99, 3, u128::MAX][row]));
+	int128 => ValueType::Int128, |rows| factory::int128("c", rows.iter().map(|&row| [1, 99, -3, i128::MAX][row]));
+	uint128 => ValueType::Uint128, |rows| factory::uint128("c", rows.iter().map(|&row| [1, 99, 3, u128::MAX][row]));
 	boolean => ValueType::Boolean, |rows| {
 		factory::bool("c", rows.iter().map(|&row| [false, true, false, true][row]))
 	};

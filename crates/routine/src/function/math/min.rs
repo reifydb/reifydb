@@ -192,9 +192,9 @@ impl Accumulator for MinAccumulator {
 				min_arm!(self, column, groups, container.values(), Int8);
 				Ok(())
 			}
-			ViewData::Int16(container) => {
+			ViewData::Int128(container) => {
 				let values = wides::<i128>(container);
-				min_arm!(self, column, groups, values, Int16);
+				min_arm!(self, column, groups, values, Int128);
 				Ok(())
 			}
 			ViewData::Uint1(container) => {
@@ -213,9 +213,9 @@ impl Accumulator for MinAccumulator {
 				min_arm!(self, column, groups, container.values(), Uint8);
 				Ok(())
 			}
-			ViewData::Uint16(container) => {
+			ViewData::Uint128(container) => {
 				let values = wides::<u128>(container);
-				min_arm!(self, column, groups, values, Uint16);
+				min_arm!(self, column, groups, values, Uint128);
 				Ok(())
 			}
 			ViewData::Float4(container) => {

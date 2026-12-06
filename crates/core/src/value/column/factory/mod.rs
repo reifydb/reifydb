@@ -142,8 +142,8 @@ native_factory!(uint2, uint2_with_bitvec, UInt16Type, u16, ValueType::Uint2);
 native_factory!(uint4, uint4_with_bitvec, UInt32Type, u32, ValueType::Uint4);
 native_factory!(uint8, uint8_with_bitvec, UInt64Type, u64, ValueType::Uint8);
 
-built_factory!(int16, int16_with_bitvec, i128, ValueType::Int16, wide_array, fixed_array::attach_nulls);
-built_factory!(uint16, uint16_with_bitvec, u128, ValueType::Uint16, wide_array, fixed_array::attach_nulls);
+built_factory!(int128, int128_with_bitvec, i128, ValueType::Int128, wide_array, fixed_array::attach_nulls);
+built_factory!(uint128, uint128_with_bitvec, u128, ValueType::Uint128, wide_array, fixed_array::attach_nulls);
 built_factory!(date, date_with_bitvec, Date, ValueType::Date, date_array, primitive::attach_nulls);
 built_factory!(datetime, datetime_with_bitvec, DateTime, ValueType::DateTime, datetime_array, primitive::attach_nulls);
 built_factory!(time, time_with_bitvec, Time, ValueType::Time, time_array, primitive::attach_nulls);
@@ -291,13 +291,13 @@ pub fn typed_default(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayR
 		ValueType::Int2 => int2(name, vec![0i16; len]),
 		ValueType::Int4 => int4(name, vec![0i32; len]),
 		ValueType::Int8 => int8(name, vec![0i64; len]),
-		ValueType::Int16 => int16(name, vec![0i128; len]),
+		ValueType::Int128 => int128(name, vec![0i128; len]),
 		ValueType::Utf8 => utf8(name, vec![String::new(); len]),
 		ValueType::Uint1 => uint1(name, vec![0u8; len]),
 		ValueType::Uint2 => uint2(name, vec![0u16; len]),
 		ValueType::Uint4 => uint4(name, vec![0u32; len]),
 		ValueType::Uint8 => uint8(name, vec![0u64; len]),
-		ValueType::Uint16 => uint16(name, vec![0u128; len]),
+		ValueType::Uint128 => uint128(name, vec![0u128; len]),
 		ValueType::Date => date(name, vec![Date::default(); len]),
 		ValueType::DateTime => datetime(name, vec![DateTime::default(); len]),
 		ValueType::Time => time(name, vec![Time::default(); len]),
@@ -346,7 +346,7 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 		Value::Int2(v) => int2(name, vec![v; row_count]),
 		Value::Int4(v) => int4(name, vec![v; row_count]),
 		Value::Int8(v) => int8(name, vec![v; row_count]),
-		Value::Int16(v) => int16(name, vec![v; row_count]),
+		Value::Int128(v) => int128(name, vec![v; row_count]),
 		Value::Utf8(v) => utf8(name, vec![v; row_count]),
 		Value::Enum(v) => column(
 			name,
@@ -357,7 +357,7 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 		Value::Uint2(v) => uint2(name, vec![v; row_count]),
 		Value::Uint4(v) => uint4(name, vec![v; row_count]),
 		Value::Uint8(v) => uint8(name, vec![v; row_count]),
-		Value::Uint16(v) => uint16(name, vec![v; row_count]),
+		Value::Uint128(v) => uint128(name, vec![v; row_count]),
 		Value::Date(v) => date(name, vec![v; row_count]),
 		Value::DateTime(v) => datetime(name, vec![v; row_count]),
 		Value::Time(v) => time(name, vec![v; row_count]),

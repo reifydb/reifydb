@@ -5,8 +5,8 @@ import {waitForDatabase} from "../setup";
 import {Client, JsonWsClient} from "../../../src";
 import {expectSingleValueResult} from "./test-helper";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int8Value, Int16Value,
-    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint16Value,
+    BooleanValue, Int1Value, Int2Value, Int4Value, Int8Value, Int128Value,
+    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint128Value,
     Float4Value, Float8Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
     Uuid4Value, Uuid7Value, NoneValue, IdentityIdValue
@@ -85,13 +85,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Int8Value(BigInt("42")));
         }, 1000);
 
-        it('Int16', async () => {
+        it('Int128', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
-                { value: new Int16Value(BigInt("170141183460469231731687303715884105727")) }
+                { value: new Int128Value(BigInt("170141183460469231731687303715884105727")) }
             );
 
-            expectSingleValueResult(frames, new Int16Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
         it('Uint1', async () => {
@@ -130,13 +130,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Uint8Value(BigInt("255")));
         }, 1000);
 
-        it('Uint16', async () => {
+        it('Uint128', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
-                { value: new Uint16Value(BigInt("340282366920938463463374607431768211455")) }
+                { value: new Uint128Value(BigInt("340282366920938463463374607431768211455")) }
             );
 
-            expectSingleValueResult(frames, new Uint16Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
         it('Float4', async () => {
@@ -311,13 +311,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Int8Value(BigInt("42")));
         }, 1000);
 
-        it('Int16', async () => {
+        it('Int128', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $value}',
-                { value: new Int16Value(BigInt("170141183460469231731687303715884105727")) }
+                { value: new Int128Value(BigInt("170141183460469231731687303715884105727")) }
             );
 
-            expectSingleValueResult(frames, new Int16Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
         it('Uint1', async () => {
@@ -356,13 +356,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Uint8Value(BigInt("255")));
         }, 1000);
 
-        it('Uint16', async () => {
+        it('Uint128', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $value}',
-                { value: new Uint16Value(BigInt("340282366920938463463374607431768211455")) }
+                { value: new Uint128Value(BigInt("340282366920938463463374607431768211455")) }
             );
 
-            expectSingleValueResult(frames, new Uint16Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
         it('Float4', async () => {
@@ -537,13 +537,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Int8Value(BigInt("42")));
         }, 1000);
 
-        it('Int16', async () => {
+        it('Int128', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $value}',
-                { value: new Int16Value(BigInt("170141183460469231731687303715884105727")) }
+                { value: new Int128Value(BigInt("170141183460469231731687303715884105727")) }
             );
 
-            expectSingleValueResult(frames, new Int16Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
         it('Uint1', async () => {
@@ -582,13 +582,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Uint8Value(BigInt("255")));
         }, 1000);
 
-        it('Uint16', async () => {
+        it('Uint128', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $value}',
-                { value: new Uint16Value(BigInt("340282366920938463463374607431768211455")) }
+                { value: new Uint128Value(BigInt("340282366920938463463374607431768211455")) }
             );
 
-            expectSingleValueResult(frames, new Uint16Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
         it('Float4', async () => {

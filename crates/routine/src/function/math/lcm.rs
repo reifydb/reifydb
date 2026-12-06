@@ -46,7 +46,7 @@ fn numeric_to_i128(data: &ColumnView, i: usize) -> Option<i128> {
 		ViewData::Int2(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int4(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int8(c) => c.values().get(i).map(|&v| v as i128),
-		ViewData::Int16(c) => wide_at::<i128>(c, i),
+		ViewData::Int128(c) => wide_at::<i128>(c, i),
 		ViewData::Uint1(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint2(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint4(c) => c.values().get(i).map(|&v| v as i128),

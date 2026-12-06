@@ -411,7 +411,7 @@ impl_generator!(
 	module: u128,
 	name: GeneratorU128,
 	type: u128,
-	type_enum: ValueType::Uint16,
+	type_enum: ValueType::Uint128,
 	start_value: 1u128,
 	max_value: u128::MAX
 );
@@ -456,7 +456,7 @@ impl_generator!(
 	module: i128,
 	name: GeneratorI128,
 	type: i128,
-	type_enum: ValueType::Int16,
+	type_enum: ValueType::Int128,
 	start_value: 1i128,
 	max_value: i128::MAX
 );

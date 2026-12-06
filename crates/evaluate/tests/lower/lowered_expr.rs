@@ -95,7 +95,7 @@ fn a_lowering_error_is_returned_on_every_evaluate() {
 #[test]
 fn an_expression_on_a_batch_with_no_columns_answers_row_count_rows() {
 	// A map with no input runs on an empty batch, so its row count must come from the context, never the batch.
-	let mut recorded = Recorded::inline(&["Field { name: \"1 + 2\", data_type: Int16 } [\"3\"]"]);
+	let mut recorded = Recorded::inline(&["Field { name: \"1 + 2\", data_type: Int128 } [\"3\"]"]);
 	let env = Env::new();
 	let expression = arith("+", number("1"), number("2"));
 	let mut ctx = env.ctx(empty_batch());

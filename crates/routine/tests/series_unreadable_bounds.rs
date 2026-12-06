@@ -36,8 +36,8 @@ fn series_bounds_of_an_unread_type_give_the_asked_series_or_an_error_never_one_t
 	let t = TestEngine::new();
 	let cases = [
 		"gen::series(cast('2', uint8), cast('3', uint8))",
-		"gen::series(cast('2', int16), cast('3', int16))",
-		"gen::series(cast('2', uint16), cast('3', uint16))",
+		"gen::series(cast('2', int128), cast('3', int128))",
+		"gen::series(cast('2', uint128), cast('3', uint128))",
 	];
 
 	let mut wrong = Vec::new();

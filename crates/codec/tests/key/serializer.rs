@@ -735,8 +735,8 @@ fn test_roundtrip_int8() {
 }
 
 #[test]
-fn test_roundtrip_int16() {
-	let value = Value::Int16(123_456_789);
+fn test_roundtrip_int128() {
+	let value = Value::Int128(123_456_789);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -801,8 +801,8 @@ fn test_roundtrip_uint8() {
 }
 
 #[test]
-fn test_roundtrip_uint16() {
-	let value = Value::Uint16(u128::MAX);
+fn test_roundtrip_uint128() {
+	let value = Value::Uint128(u128::MAX);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -981,13 +981,13 @@ fn test_roundtrip_all() {
 		Value::Int2(-1000),
 		Value::Int4(42),
 		Value::Int8(-1_000_000),
-		Value::Int16(123_456_789),
+		Value::Int128(123_456_789),
 		Value::Utf8("hello world".to_string()),
 		Value::Uint1(255),
 		Value::Uint2(65535),
 		Value::Uint4(100_000),
 		Value::Uint8(999),
-		Value::Uint16(u128::MAX),
+		Value::Uint128(u128::MAX),
 		Value::Date(Date::from_ymd(2024, 6, 15).unwrap()),
 		Value::DateTime(DateTime::from_ymd_hms(2024, 6, 15, 12, 30, 45).unwrap()),
 		Value::Time(Time::from_hms(12, 30, 45).unwrap()),
@@ -1036,13 +1036,13 @@ fn test_roundtrip_exhaustiveness_guard() {
 		Value::Int2(_) => {}
 		Value::Int4(_) => {}
 		Value::Int8(_) => {}
-		Value::Int16(_) => {}
+		Value::Int128(_) => {}
 		Value::Utf8(_) => {}
 		Value::Uint1(_) => {}
 		Value::Uint2(_) => {}
 		Value::Uint4(_) => {}
 		Value::Uint8(_) => {}
-		Value::Uint16(_) => {}
+		Value::Uint128(_) => {}
 		Value::Date(_) => {}
 		Value::DateTime(_) => {}
 		Value::Time(_) => {}

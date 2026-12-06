@@ -116,7 +116,7 @@ fn hash_value<H: Hasher>(v: &Value, hasher: &mut H) {
 			hasher.write_u8(5);
 			x.hash(hasher);
 		}
-		Value::Int16(x) => {
+		Value::Int128(x) => {
 			hasher.write_u8(6);
 			x.hash(hasher);
 		}
@@ -136,7 +136,7 @@ fn hash_value<H: Hasher>(v: &Value, hasher: &mut H) {
 			hasher.write_u8(10);
 			x.hash(hasher);
 		}
-		Value::Uint16(x) => {
+		Value::Uint128(x) => {
 			hasher.write_u8(11);
 			x.hash(hasher);
 		}

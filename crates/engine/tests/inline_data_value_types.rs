@@ -274,12 +274,12 @@ fn integer_rows_that_do_not_fit_a_narrow_type_keep_the_wide_type() {
 
 	let params = Params::from(HashMap::from([
 		("a".to_string(), Value::Int1(1)),
-		("b".to_string(), Value::Int16(i128::MAX)),
+		("b".to_string(), Value::Int128(i128::MAX)),
 	]));
 	let frames = query("from [{ v: $a }, { v: $b }]", params);
 	let (ty, values) = column(&frames, "v");
-	assert_eq!(ty, ValueType::Int16);
-	assert_eq!(values, vec![Value::Int16(1), Value::Int16(i128::MAX)]);
+	assert_eq!(ty, ValueType::Int128);
+	assert_eq!(values, vec![Value::Int128(1), Value::Int128(i128::MAX)]);
 }
 
 #[test]
@@ -357,7 +357,7 @@ fn integer_beyond_float8_precision_after_a_float_row_is_an_error_with_its_fragme
 }
 
 #[test]
-fn int16_sized_integer_with_a_decimal_row_widens_to_decimal_and_keeps_every_digit() {
+fn int128_sized_integer_with_a_decimal_row_widens_to_decimal_and_keeps_every_digit() {
 	// The largest fixed integer must survive widening to decimal digit for digit.
 	let frames = query("from [{ v: 170141183460469231731687303715884105727 }, { v: 1.5 }]", Params::None);
 
@@ -371,7 +371,7 @@ fn int16_sized_integer_with_a_decimal_row_widens_to_decimal_and_keeps_every_digi
 }
 
 #[test]
-fn int16_sized_integer_with_a_float_row_is_an_error_with_its_fragment() {
+fn int128_sized_integer_with_a_float_row_is_an_error_with_its_fragment() {
 	// A float8 cannot hold i128::MAX exactly, so the row must fail loud instead of rounding.
 	let err = query_err(
 		"from [{ v: 170141183460469231731687303715884105727 }, { v: cast(1.5, float8) }]",

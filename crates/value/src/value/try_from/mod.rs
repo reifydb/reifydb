@@ -152,9 +152,9 @@ impl TryFromValue for i64 {
 impl TryFromValue for i128 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Int16(v) => Ok(*v),
+			Value::Int128(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Int16,
+				expected: ValueType::Int128,
 				found: value.get_type(),
 			}),
 		}
@@ -212,9 +212,9 @@ impl TryFromValue for u64 {
 impl TryFromValue for u128 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Uint16(v) => Ok(*v),
+			Value::Uint128(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Uint16,
+				expected: ValueType::Uint128,
 				found: value.get_type(),
 			}),
 		}

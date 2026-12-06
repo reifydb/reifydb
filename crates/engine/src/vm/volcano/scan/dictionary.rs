@@ -14,7 +14,7 @@ use reifydb_core::{
 		batch::batch,
 		column::{
 			builder::ColumnBuilder,
-			factory::{none_typed, uint1, uint2, uint4, uint8, uint16},
+			factory::{none_typed, uint1, uint2, uint4, uint8, uint128},
 			headers::ColumnHeaders,
 		},
 	},
@@ -171,9 +171,9 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 			let vals: Vec<u64> = ids.iter().map(|id| id.to_u128() as u64).collect();
 			uint8("id", vals)
 		}
-		ValueType::Uint16 => {
+		ValueType::Uint128 => {
 			let vals: Vec<u128> = ids.iter().map(|id| id.to_u128()).collect();
-			uint16("id", vals)
+			uint128("id", vals)
 		}
 		_ => return Err(internal_error!("Invalid dictionary id_type: {:?}", id_type)),
 	};

@@ -38,10 +38,10 @@ fn is_integer_type(data: &ColumnView) -> bool {
 		&data.data,
 		ViewData::Int1(_)
 			| ViewData::Int2(_) | ViewData::Int4(_)
-			| ViewData::Int8(_) | ViewData::Int16(_)
+			| ViewData::Int8(_) | ViewData::Int128(_)
 			| ViewData::Uint1(_) | ViewData::Uint2(_)
 			| ViewData::Uint4(_) | ViewData::Uint8(_)
-			| ViewData::Uint16(_)
+			| ViewData::Uint128(_)
 	)
 }
 
@@ -71,12 +71,12 @@ impl<'a> Routine<FunctionContext<'a>> for DurationSeconds {
 					ValueType::Int2,
 					ValueType::Int4,
 					ValueType::Int8,
-					ValueType::Int16,
+					ValueType::Int128,
 					ValueType::Uint1,
 					ValueType::Uint2,
 					ValueType::Uint4,
 					ValueType::Uint8,
-					ValueType::Uint16,
+					ValueType::Uint128,
 				],
 				actual: data.get_type(),
 			});

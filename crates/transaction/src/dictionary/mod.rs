@@ -65,7 +65,7 @@ enum Counter {
 impl Counter {
 	fn new(id_type: &ValueType) -> Self {
 		match id_type {
-			ValueType::Uint16 => Counter::Wide(Mutex::new(0u128)),
+			ValueType::Uint128 => Counter::Wide(Mutex::new(0u128)),
 			_ => Counter::Narrow(AtomicU64::new(0)),
 		}
 	}

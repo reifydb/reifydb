@@ -29,9 +29,9 @@ const FIRST_COLUMN_ENCODING_BYTE: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZ
 
 const NUMERIC_ENCODINGS: [Encoding; 4] = [Encoding::Plain, Encoding::Rle, Encoding::Delta, Encoding::DeltaRle];
 
-const INT16_EXTREMES: [i128; 4] = [i128::MIN, -1, 0, i128::MAX];
+const INT128_EXTREMES: [i128; 4] = [i128::MIN, -1, 0, i128::MAX];
 
-const UINT16_BOUNDARIES: [u128; 4] = [0, 1 << 64, 1 << 127, u128::MAX];
+const UINT128_BOUNDARIES: [u128; 4] = [0, 1 << 64, 1 << 127, u128::MAX];
 
 const PAD: usize = 3;
 
@@ -64,27 +64,27 @@ fn padded<T: Copy>(pad: T, values: &[T]) -> Vec<T> {
 	rows
 }
 
-fn int16_shapes(encoding: Encoding) -> Vec<Vec<i128>> {
+fn int128_shapes(encoding: Encoding) -> Vec<Vec<i128>> {
 	// Each shape must be one the forced encoding accepts, otherwise the round trip refuses the fallback.
 	match encoding {
-		Encoding::Rle => vec![repeat_each(&INT16_EXTREMES, 4)],
+		Encoding::Rle => vec![repeat_each(&INT128_EXTREMES, 4)],
 		Encoding::Delta | Encoding::DeltaRle => {
 			vec![vec![i128::MAX - 1, i128::MAX, i128::MIN, i128::MIN + 1], vec![-2, -1, 0, 1]]
 		}
-		_ => vec![INT16_EXTREMES.to_vec()],
+		_ => vec![INT128_EXTREMES.to_vec()],
 	}
 }
 
-fn uint16_shapes(encoding: Encoding) -> Vec<Vec<u128>> {
+fn uint128_shapes(encoding: Encoding) -> Vec<Vec<u128>> {
 	// Each shape must be one the forced encoding accepts, otherwise the round trip refuses the fallback.
 	match encoding {
-		Encoding::Rle => vec![repeat_each(&UINT16_BOUNDARIES, 4)],
+		Encoding::Rle => vec![repeat_each(&UINT128_BOUNDARIES, 4)],
 		Encoding::Delta | Encoding::DeltaRle => vec![
 			vec![u128::MAX - 1, u128::MAX, 0, 1],
 			vec![(1 << 64) - 1, 1 << 64, (1 << 64) + 1, (1 << 64) + 2],
 			vec![(1 << 127) - 1, 1 << 127, (1 << 127) + 1, (1 << 127) + 2],
 		],
-		_ => vec![UINT16_BOUNDARIES.to_vec()],
+		_ => vec![UINT128_BOUNDARIES.to_vec()],
 	}
 }
 
@@ -94,12 +94,12 @@ fn fixed(frame: &Frame, expected: ValueType) -> &FixedSizeBinaryArray {
 	frame.batch.column(0).as_any().downcast_ref::<FixedSizeBinaryArray>().expect("a fixed size binary array")
 }
 
-fn int16s(frame: &Frame) -> &FixedSizeBinaryArray {
-	fixed(frame, ValueType::Int16)
+fn int128s(frame: &Frame) -> &FixedSizeBinaryArray {
+	fixed(frame, ValueType::Int128)
 }
 
-fn uint16s(frame: &Frame) -> &FixedSizeBinaryArray {
-	fixed(frame, ValueType::Uint16)
+fn uint128s(frame: &Frame) -> &FixedSizeBinaryArray {
+	fixed(frame, ValueType::Uint128)
 }
 
 fn dictionary_column(container: FixedSizeBinaryArray) -> Frame {
@@ -122,25 +122,25 @@ fn row_values(frame: &Frame) -> Vec<Value> {
 }
 
 #[test]
-fn int16_extremes_round_trip_through_every_encoding() {
+fn int128_extremes_round_trip_through_every_encoding() {
 	// A narrowing or wrapping encoder would change a value only a 128 bit column can hold.
 	for encoding in NUMERIC_ENCODINGS {
-		for values in int16_shapes(encoding) {
+		for values in int128_shapes(encoding) {
 			let decoded =
-				round_trip(&frame(ValueType::Int16, Arc::new(wide_array(values.clone()))), encoding);
-			assert_eq!(wides::<i128>(int16s(&decoded)), values, "{encoding:?}");
+				round_trip(&frame(ValueType::Int128, Arc::new(wide_array(values.clone()))), encoding);
+			assert_eq!(wides::<i128>(int128s(&decoded)), values, "{encoding:?}");
 		}
 	}
 }
 
 #[test]
-fn uint16_width_boundaries_round_trip_through_every_encoding() {
+fn uint128_width_boundaries_round_trip_through_every_encoding() {
 	// Rows at 2^64, 2^127 or u128::MAX would be clipped or pick up a sign through the signed 256 bit native.
 	for encoding in NUMERIC_ENCODINGS {
-		for values in uint16_shapes(encoding) {
+		for values in uint128_shapes(encoding) {
 			let decoded =
-				round_trip(&frame(ValueType::Uint16, Arc::new(wide_array(values.clone()))), encoding);
-			assert_eq!(wides::<u128>(uint16s(&decoded)), values, "{encoding:?}");
+				round_trip(&frame(ValueType::Uint128, Arc::new(wide_array(values.clone()))), encoding);
+			assert_eq!(wides::<u128>(uint128s(&decoded)), values, "{encoding:?}");
 		}
 	}
 }
@@ -188,13 +188,13 @@ fn mixed_width_dictionary_ids_keep_every_value_at_the_widest_width() {
 fn option_wrapped_columns_keep_their_none_row_through_every_encoding() {
 	// Dropping the none row, or losing its inner type, would shift a value or return an untyped none.
 	for encoding in NUMERIC_ENCODINGS {
-		for values in int16_shapes(encoding) {
-			let column = with_none_at_row_one(ValueType::Int16, wide_array(values));
+		for values in int128_shapes(encoding) {
+			let column = with_none_at_row_one(ValueType::Int128, wide_array(values));
 			let decoded = round_trip(&column, encoding);
 			assert_eq!(row_values(&decoded), row_values(&column), "{encoding:?}");
 		}
-		for values in uint16_shapes(encoding) {
-			let column = with_none_at_row_one(ValueType::Uint16, wide_array(values));
+		for values in uint128_shapes(encoding) {
+			let column = with_none_at_row_one(ValueType::Uint128, wide_array(values));
 			let decoded = round_trip(&column, encoding);
 			assert_eq!(row_values(&decoded), row_values(&column), "{encoding:?}");
 		}
@@ -209,15 +209,15 @@ fn option_wrapped_columns_keep_their_none_row_through_every_encoding() {
 fn sliced_columns_round_trip_only_their_window() {
 	// An encoder reading from the start of the shared buffer instead of the slice offset would emit the padding.
 	for encoding in NUMERIC_ENCODINGS {
-		for values in int16_shapes(encoding) {
+		for values in int128_shapes(encoding) {
 			let sliced = fixed_array::slice(&wide_array(padded(42, &values)), PAD, PAD + values.len());
-			let decoded = round_trip(&frame(ValueType::Int16, Arc::new(sliced)), encoding);
-			assert_eq!(wides::<i128>(int16s(&decoded)), values, "{encoding:?}");
+			let decoded = round_trip(&frame(ValueType::Int128, Arc::new(sliced)), encoding);
+			assert_eq!(wides::<i128>(int128s(&decoded)), values, "{encoding:?}");
 		}
-		for values in uint16_shapes(encoding) {
+		for values in uint128_shapes(encoding) {
 			let sliced = fixed_array::slice(&wide_array(padded(42, &values)), PAD, PAD + values.len());
-			let decoded = round_trip(&frame(ValueType::Uint16, Arc::new(sliced)), encoding);
-			assert_eq!(wides::<u128>(uint16s(&decoded)), values, "{encoding:?}");
+			let decoded = round_trip(&frame(ValueType::Uint128, Arc::new(sliced)), encoding);
+			assert_eq!(wides::<u128>(uint128s(&decoded)), values, "{encoding:?}");
 		}
 	}
 	let entries = [DictionaryEntryId::U1(0), DictionaryEntryId::U1(u8::MAX), DictionaryEntryId::U1(7)];

@@ -65,7 +65,7 @@ fn width_switches_from_sixteen_to_thirty_two_bytes_past_precision_thirty_eight()
 fn precision_and_scale_are_read_from_the_family_only() {
 	assert_eq!(ValueType::DECIMAL.precision(), Some(Precision::MAX));
 	assert_eq!(ValueType::DECIMAL.scale(), Some(Scale::new(10)));
-	assert_eq!(ValueType::Int16.precision(), None);
+	assert_eq!(ValueType::Int128.precision(), None);
 	assert_eq!(ValueType::Float8.scale(), None);
 }
 

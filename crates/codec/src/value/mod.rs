@@ -51,7 +51,7 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		Value::Int2(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int4(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int8(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Int16(v) => buf.extend_from_slice(&v.to_le_bytes()),
+		Value::Int128(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Utf8(s) => encode_len_prefixed(s.as_bytes(), buf),
 		Value::Enum(value) => {
 			encode_len_prefixed(value.r#enum.as_bytes(), buf);
@@ -61,7 +61,7 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		Value::Uint2(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint4(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint8(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Uint16(v) => buf.extend_from_slice(&v.to_le_bytes()),
+		Value::Uint128(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Date(d) => buf.extend_from_slice(d.to_le_bytes().as_ref()),
 		Value::DateTime(dt) => buf.extend_from_slice(dt.to_le_bytes().as_ref()),
 		Value::Time(t) => buf.extend_from_slice(t.to_le_bytes().as_ref()),
@@ -148,13 +148,13 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::Int2 => Ok(Value::Int2(r.i16()?)),
 		ValueKind::Int4 => Ok(Value::Int4(r.i32()?)),
 		ValueKind::Int8 => Ok(Value::Int8(r.i64()?)),
-		ValueKind::Int16 => Ok(Value::Int16(r.i128()?)),
+		ValueKind::Int128 => Ok(Value::Int128(r.i128()?)),
 		ValueKind::Utf8 => Ok(Value::Utf8(decode_len_prefixed_str(r)?.to_string())),
 		ValueKind::Uint1 => Ok(Value::Uint1(r.u8()?)),
 		ValueKind::Uint2 => Ok(Value::Uint2(r.u16()?)),
 		ValueKind::Uint4 => Ok(Value::Uint4(r.u32()?)),
 		ValueKind::Uint8 => Ok(Value::Uint8(r.u64()?)),
-		ValueKind::Uint16 => Ok(Value::Uint16(r.u128()?)),
+		ValueKind::Uint128 => Ok(Value::Uint128(r.u128()?)),
 		ValueKind::Date => {
 			let days = r.i32()?;
 			Date::from_days_since_epoch(days)

@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::ColumnSequenceKey,
 	value::column::factory::{
-		int1, int2, int4, int8, int16, none_typed, typed_default, uint1, uint2, uint4, uint8, uint16,
+		int1, int2, int4, int8, int128, none_typed, typed_default, uint1, uint2, uint4, uint8, uint128,
 	},
 };
 use reifydb_value::{
@@ -49,12 +49,12 @@ impl ColumnSequence {
 			ValueType::Int2 => int2(name, GeneratorI16::next_run(txn, &key, count)?),
 			ValueType::Int4 => int4(name, GeneratorI32::next_run(txn, &key, count)?),
 			ValueType::Int8 => int8(name, GeneratorI64::next_run(txn, &key, count)?),
-			ValueType::Int16 => int16(name, GeneratorI128::next_run(txn, &key, count)?),
+			ValueType::Int128 => int128(name, GeneratorI128::next_run(txn, &key, count)?),
 			ValueType::Uint1 => uint1(name, GeneratorU8::next_run(txn, &key, count)?),
 			ValueType::Uint2 => uint2(name, GeneratorU16::next_run(txn, &key, count)?),
 			ValueType::Uint4 => uint4(name, GeneratorU32::next_run(txn, &key, count)?),
 			ValueType::Uint8 => uint8(name, GeneratorU64::next_run(txn, &key, count)?),
-			ValueType::Uint16 => uint16(name, GeneratorU128::next_run(txn, &key, count)?),
+			ValueType::Uint128 => uint128(name, GeneratorU128::next_run(txn, &key, count)?),
 			_ => none_typed(name, ty, count.get() as usize),
 		})
 	}
@@ -81,12 +81,12 @@ impl ColumnSequence {
 			Value::Int2(v) => GeneratorI16::set(txn, &key, v),
 			Value::Int4(v) => GeneratorI32::set(txn, &key, v),
 			Value::Int8(v) => GeneratorI64::set(txn, &key, v),
-			Value::Int16(v) => GeneratorI128::set(txn, &key, v),
+			Value::Int128(v) => GeneratorI128::set(txn, &key, v),
 			Value::Uint1(v) => GeneratorU8::set(txn, &key, v),
 			Value::Uint2(v) => GeneratorU16::set(txn, &key, v),
 			Value::Uint4(v) => GeneratorU32::set(txn, &key, v),
 			Value::Uint8(v) => GeneratorU64::set(txn, &key, v),
-			Value::Uint16(v) => GeneratorU128::set(txn, &key, v),
+			Value::Uint128(v) => GeneratorU128::set(txn, &key, v),
 			_ => unreachable!(),
 		}
 	}

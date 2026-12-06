@@ -251,12 +251,12 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Int8(container) => {
-				sum_arm!(self, column, groups, container.values(), i128, Int16);
+				sum_arm!(self, column, groups, container.values(), i128, Int128);
 				Ok(())
 			}
-			ViewData::Int16(container) => {
+			ViewData::Int128(container) => {
 				let values = wides::<i128>(container);
-				sum_arm!(self, column, groups, values, i128, Int16);
+				sum_arm!(self, column, groups, values, i128, Int128);
 				Ok(())
 			}
 			ViewData::Uint1(container) => {
@@ -272,12 +272,12 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint8(container) => {
-				sum_arm!(self, column, groups, container.values(), u128, Uint16);
+				sum_arm!(self, column, groups, container.values(), u128, Uint128);
 				Ok(())
 			}
-			ViewData::Uint16(container) => {
+			ViewData::Uint128(container) => {
 				let values = wides::<u128>(container);
-				sum_arm!(self, column, groups, values, u128, Uint16);
+				sum_arm!(self, column, groups, values, u128, Uint128);
 				Ok(())
 			}
 			ViewData::Float4(container) => {
@@ -344,12 +344,12 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Int8(container) => {
-				sub_arm!(self, column, groups, container.values(), i128, Int16);
+				sub_arm!(self, column, groups, container.values(), i128, Int128);
 				Ok(())
 			}
-			ViewData::Int16(container) => {
+			ViewData::Int128(container) => {
 				let values = wides::<i128>(container);
-				sub_arm!(self, column, groups, values, i128, Int16);
+				sub_arm!(self, column, groups, values, i128, Int128);
 				Ok(())
 			}
 			ViewData::Uint1(container) => {
@@ -365,12 +365,12 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint8(container) => {
-				sub_arm!(self, column, groups, container.values(), u128, Uint16);
+				sub_arm!(self, column, groups, container.values(), u128, Uint128);
 				Ok(())
 			}
-			ViewData::Uint16(container) => {
+			ViewData::Uint128(container) => {
 				let values = wides::<u128>(container);
-				sub_arm!(self, column, groups, values, u128, Uint16);
+				sub_arm!(self, column, groups, values, u128, Uint128);
 				Ok(())
 			}
 			ViewData::Float4(container) => {

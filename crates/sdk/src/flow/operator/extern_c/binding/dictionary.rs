@@ -118,7 +118,7 @@ pub(crate) fn raw_find(
 		2 => ValueType::Uint2,
 		4 => ValueType::Uint4,
 		8 => ValueType::Uint8,
-		16 => ValueType::Uint16,
+		16 => ValueType::Uint128,
 		width => return Err(SdkError::Other(format!("host returned dictionary id width {}", width))),
 	};
 	ids.iter()
@@ -180,7 +180,7 @@ pub(crate) fn raw_intern(
 		2 => ValueType::Uint2,
 		4 => ValueType::Uint4,
 		8 => ValueType::Uint8,
-		16 => ValueType::Uint16,
+		16 => ValueType::Uint128,
 		width => return Err(SdkError::Other(format!("host returned dictionary id width {}", width))),
 	};
 	ids.into_iter()

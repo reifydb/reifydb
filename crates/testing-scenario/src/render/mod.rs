@@ -16,12 +16,12 @@ pub fn literal(value: &Value) -> String {
 		| Value::Int2(_)
 		| Value::Int4(_)
 		| Value::Int8(_)
-		| Value::Int16(_)
+		| Value::Int128(_)
 		| Value::Uint1(_)
 		| Value::Uint2(_)
 		| Value::Uint4(_)
 		| Value::Uint8(_)
-		| Value::Uint16(_)
+		| Value::Uint128(_)
 		| Value::Decimal(_) => value.to_string(),
 		other => panic!("scenario rows cannot render a {:?} literal", other.get_type()),
 	}

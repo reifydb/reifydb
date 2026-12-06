@@ -22,7 +22,7 @@ use reifydb_core::{
 	},
 	value::{
 		batch::batch,
-		column::{builder::ColumnBuilder, factory::uint16, headers::ColumnHeaders},
+		column::{builder::ColumnBuilder, factory::uint128, headers::ColumnHeaders},
 	},
 };
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
@@ -99,7 +99,7 @@ pub(crate) fn empty_scan(user: Vec<(FieldRef, ArrayRef)>, system: &[SystemColumn
 }
 
 pub(crate) fn partition_array(partitions: &[Partition]) -> ArrayRef {
-	uint16(SystemColumn::Partitions.name(), partitions.iter().map(|partition| partition.0)).1
+	uint128(SystemColumn::Partitions.name(), partitions.iter().map(|partition| partition.0)).1
 }
 
 pub(crate) fn storage_row(row: MultiVersionRow<TaggedKey>) -> Result<MultiVersionRow<StorageRowKey>, ValueError> {

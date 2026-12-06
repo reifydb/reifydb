@@ -93,12 +93,12 @@ fn fixtures() -> Vec<(ValueType, Vec<Value>)> {
 		(ValueType::Int2, [i16::MIN, -1, 0, 1, i16::MAX].map(Value::Int2).to_vec()),
 		(ValueType::Int4, [i32::MIN, -1, 0, 1, i32::MAX].map(Value::Int4).to_vec()),
 		(ValueType::Int8, [i64::MIN, -1, 0, 1, i64::MAX].map(Value::Int8).to_vec()),
-		(ValueType::Int16, [i128::MIN, -128, -1, 0, 5, i128::MAX].map(Value::Int16).to_vec()),
+		(ValueType::Int128, [i128::MIN, -128, -1, 0, 5, i128::MAX].map(Value::Int128).to_vec()),
 		(ValueType::Uint1, [0, 1, u8::MAX].map(Value::Uint1).to_vec()),
 		(ValueType::Uint2, [0, 1, u16::MAX].map(Value::Uint2).to_vec()),
 		(ValueType::Uint4, [0, 1, u32::MAX].map(Value::Uint4).to_vec()),
 		(ValueType::Uint8, [0, 1, u64::MAX].map(Value::Uint8).to_vec()),
-		(ValueType::Uint16, [0, 1, 255, 256, u128::MAX].map(Value::Uint16).to_vec()),
+		(ValueType::Uint128, [0, 1, 255, 256, u128::MAX].map(Value::Uint128).to_vec()),
 		(ValueType::Float4, [f32::NEG_INFINITY, -1.5, 0.0, 1.5, f32::INFINITY].map(Value::float4).to_vec()),
 		(ValueType::Float8, [f64::NEG_INFINITY, -1.5, 0.0, 1.5, f64::INFINITY].map(Value::float8).to_vec()),
 		(
@@ -209,8 +209,8 @@ fn selected(selection: Selection, rows: usize) -> Vec<bool> {
 fn has_no_vortex_bounds(ty: &ValueType) -> bool {
 	matches!(
 		ty,
-		ValueType::Int16
-			| ValueType::Uint16 | ValueType::Uuid4
+		ValueType::Int128
+			| ValueType::Uint128 | ValueType::Uuid4
 			| ValueType::Uuid7 | ValueType::IdentityId
 			| ValueType::DictionaryId
 			| ValueType::Duration
@@ -290,13 +290,13 @@ fn the_fixtures_cover_every_ordered_type() {
 		ValueType::Int2,
 		ValueType::Int4,
 		ValueType::Int8,
-		ValueType::Int16,
+		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
 		ValueType::Uint8,
-		ValueType::Uint16,
+		ValueType::Uint128,
 		ValueType::Date,
 		ValueType::DateTime,
 		ValueType::Time,

@@ -6,15 +6,15 @@ use crate::value::Value;
 
 #[test]
 fn casts_every_unsigned_width() {
-	let cfg = config(vec![("a", Value::Uint1(1)), ("b", Value::Uint16(u128::MAX)), ("c", Value::Int8(7))]);
+	let cfg = config(vec![("a", Value::Uint1(1)), ("b", Value::Uint128(u128::MAX)), ("c", Value::Int8(7))]);
 	assert_eq!(cfg.u128("a").unwrap(), Some(1));
-	assert_eq!(cfg.u128("b").unwrap(), Some(u128::MAX), "Uint16 round-trips through u128");
+	assert_eq!(cfg.u128("b").unwrap(), Some(u128::MAX), "Uint128 round-trips through u128");
 	assert_eq!(cfg.u128("c").unwrap(), Some(7), "non-negative signed coerces to u128");
 }
 
 #[test]
 fn rejects_negative() {
-	let cfg = config(vec![("neg", Value::Int16(-1))]);
+	let cfg = config(vec![("neg", Value::Int128(-1))]);
 	assert_eq!(rejected(cfg.u128("neg"), "neg"), "CONV_007", "negative does not coerce to unsigned");
 }
 
@@ -27,7 +27,7 @@ fn rejects_non_integer() {
 
 #[test]
 fn or_and_require_behavior() {
-	let cfg = config(vec![("present", Value::Uint16(9))]);
+	let cfg = config(vec![("present", Value::Uint128(9))]);
 	assert_eq!(cfg.u128_or("present", 1).unwrap(), 9);
 	assert_eq!(cfg.u128_or("absent", 1).unwrap(), 1);
 	assert_eq!(cfg.require_u128("present").unwrap(), 9);

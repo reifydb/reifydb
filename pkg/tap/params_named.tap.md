@@ -109,14 +109,14 @@ expected:
     +----------------------+
 ```
 
-### int16_param
+### int128_param
 ```yaml
 operation: command
-statement: "MAP $int16_val as result"
+statement: "MAP $int128_val as result"
 params:
   type: named
   values:
-    int16_val: "170141183460469231731687303715884105727"
+    int128_val: "170141183460469231731687303715884105727"
 expected:
   status: success
   output: |
@@ -199,14 +199,14 @@ expected:
     +-----------------------+
 ```
 
-### uint16_param
+### uint128_param
 ```yaml
 operation: command
-statement: "MAP $uint16_val as result"
+statement: "MAP $uint128_val as result"
 params:
   type: named
   values:
-    uint16_val: "340282366920938463463374607431768211455"
+    uint128_val: "340282366920938463463374607431768211455"
 expected:
   status: success
   output: |

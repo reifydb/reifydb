@@ -13,7 +13,7 @@ fn casts_dictionary_id_values() {
 
 #[test]
 fn maps_unsigned_integers_by_width() {
-	let cfg = config(vec![("u1", Value::Uint1(7)), ("u4", Value::Uint4(42)), ("u16", Value::Uint16(99))]);
+	let cfg = config(vec![("u1", Value::Uint1(7)), ("u4", Value::Uint4(42)), ("u16", Value::Uint128(99))]);
 	assert_eq!(cfg.dictionary_id("u1").unwrap(), Some(DictionaryEntryId::U1(7)));
 	assert_eq!(cfg.dictionary_id("u4").unwrap(), Some(DictionaryEntryId::U4(42)));
 	assert_eq!(

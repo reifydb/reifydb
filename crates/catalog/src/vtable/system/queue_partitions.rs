@@ -53,7 +53,7 @@ impl BaseVTable for SystemQueuePartitions {
 		let queues = CatalogStore::list_queues(txn)?;
 
 		let mut queue_ids = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
-		let mut partitions = ColumnBuilder::with_capacity(ValueType::Uint16, queues.len());
+		let mut partitions = ColumnBuilder::with_capacity(ValueType::Uint128, queues.len());
 		let mut depths = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
 		let mut in_flights = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
 		let mut blocked_keys = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());

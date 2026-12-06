@@ -385,7 +385,7 @@ impl<'a> ColumnsBuilder<'a> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Uint8, capacity)?, capacity))
 	}
 	pub fn u128_writer(&mut self, capacity: usize) -> Result<U128Writer<'_>, SdkError> {
-		Ok(ScalarWriter::new(self.acquire(ValueKind::Uint16, capacity)?, capacity))
+		Ok(ScalarWriter::new(self.acquire(ValueKind::Uint128, capacity)?, capacity))
 	}
 	pub fn i8_writer(&mut self, capacity: usize) -> Result<I8Writer<'_>, SdkError> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Int1, capacity)?, capacity))
@@ -400,7 +400,7 @@ impl<'a> ColumnsBuilder<'a> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Int8, capacity)?, capacity))
 	}
 	pub fn i128_writer(&mut self, capacity: usize) -> Result<I128Writer<'_>, SdkError> {
-		Ok(ScalarWriter::new(self.acquire(ValueKind::Int16, capacity)?, capacity))
+		Ok(ScalarWriter::new(self.acquire(ValueKind::Int128, capacity)?, capacity))
 	}
 	pub fn f32_writer(&mut self, capacity: usize) -> Result<F32Writer<'_>, SdkError> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Float4, capacity)?, capacity))

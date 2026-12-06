@@ -114,12 +114,12 @@ fn ascending_samples() -> Vec<(&'static str, Vec<Value>)> {
 		("Int2", [i16::MIN, -1, 0, 1, i16::MAX].into_iter().map(Value::Int2).collect()),
 		("Int4", [i32::MIN, -1, 0, 1, i32::MAX].into_iter().map(Value::Int4).collect()),
 		("Int8", [i64::MIN, -1, 0, 1, i64::MAX].into_iter().map(Value::Int8).collect()),
-		("Int16", [i128::MIN, -1, 0, 1, i128::MAX].into_iter().map(Value::Int16).collect()),
+		("Int128", [i128::MIN, -1, 0, 1, i128::MAX].into_iter().map(Value::Int128).collect()),
 		("Uint1", [0u8, 1, u8::MAX].into_iter().map(Value::Uint1).collect()),
 		("Uint2", [0u16, 1, 255, 256, u16::MAX].into_iter().map(Value::Uint2).collect()),
 		("Uint4", [0u32, 1, 255, 256, u32::MAX].into_iter().map(Value::Uint4).collect()),
 		("Uint8", [0u64, 1, 255, 256, u64::MAX].into_iter().map(Value::Uint8).collect()),
-		("Uint16", [0u128, 1, 255, 256, u128::MAX].into_iter().map(Value::Uint16).collect()),
+		("Uint128", [0u128, 1, 255, 256, u128::MAX].into_iter().map(Value::Uint128).collect()),
 		(
 			"Utf8",
 			["", "a", "ab", "abc", "b", "z", "\u{1f600}"]

@@ -24,12 +24,12 @@ fn single_element_passes_through_for_all_representative_types() {
 		ValueType::Int2,
 		ValueType::Int4,
 		ValueType::Int8,
-		ValueType::Int16,
+		ValueType::Int128,
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
 		ValueType::Uint8,
-		ValueType::Uint16,
+		ValueType::Uint128,
 		ValueType::Utf8,
 		ValueType::Date,
 		ValueType::DateTime,
@@ -57,31 +57,31 @@ fn pair_grid() {
 		(ValueType::Int1, ValueType::Int1, ValueType::Int2),
 		(ValueType::Int2, ValueType::Int2, ValueType::Int4),
 		(ValueType::Int4, ValueType::Int4, ValueType::Int8),
-		(ValueType::Int8, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int16, ValueType::Int16, ValueType::Int16),
+		(ValueType::Int8, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int128, ValueType::Int128, ValueType::Int128),
 		(ValueType::Int1, ValueType::Int2, ValueType::Int4),
 		(ValueType::Int1, ValueType::Int4, ValueType::Int8),
-		(ValueType::Int1, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int1, ValueType::Int16, ValueType::Int16),
+		(ValueType::Int1, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int1, ValueType::Int128, ValueType::Int128),
 		(ValueType::Int2, ValueType::Int4, ValueType::Int8),
-		(ValueType::Int2, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int4, ValueType::Int8, ValueType::Int16),
+		(ValueType::Int2, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int4, ValueType::Int8, ValueType::Int128),
 		(ValueType::Uint1, ValueType::Uint1, ValueType::Uint2),
 		(ValueType::Uint2, ValueType::Uint2, ValueType::Uint4),
 		(ValueType::Uint4, ValueType::Uint4, ValueType::Uint8),
-		(ValueType::Uint8, ValueType::Uint8, ValueType::Uint16),
-		(ValueType::Uint16, ValueType::Uint16, ValueType::Uint16),
+		(ValueType::Uint8, ValueType::Uint8, ValueType::Uint128),
+		(ValueType::Uint128, ValueType::Uint128, ValueType::Uint128),
 		(ValueType::Uint1, ValueType::Uint4, ValueType::Uint8),
-		(ValueType::Uint4, ValueType::Uint8, ValueType::Uint16),
+		(ValueType::Uint4, ValueType::Uint8, ValueType::Uint128),
 		(ValueType::Uint1, ValueType::Int1, ValueType::Int2),
 		(ValueType::Int1, ValueType::Uint1, ValueType::Int2),
 		(ValueType::Uint4, ValueType::Int4, ValueType::Int8),
 		(ValueType::Int4, ValueType::Uint4, ValueType::Int8),
-		(ValueType::Uint4, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int4, ValueType::Uint8, ValueType::Int16),
-		(ValueType::Int8, ValueType::Uint4, ValueType::Int16),
-		(ValueType::Uint16, ValueType::Int1, ValueType::Int16),
-		(ValueType::Int1, ValueType::Uint16, ValueType::Int16),
+		(ValueType::Uint4, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int4, ValueType::Uint8, ValueType::Int128),
+		(ValueType::Int8, ValueType::Uint4, ValueType::Int128),
+		(ValueType::Uint128, ValueType::Int1, ValueType::Int128),
+		(ValueType::Int1, ValueType::Uint128, ValueType::Int128),
 		(ValueType::Float4, ValueType::Float4, ValueType::Float8),
 		(ValueType::Float4, ValueType::Float8, ValueType::Float8),
 		(ValueType::Float8, ValueType::Float4, ValueType::Float8),
@@ -89,7 +89,7 @@ fn pair_grid() {
 		(ValueType::Float4, ValueType::Int1, ValueType::Float8),
 		(ValueType::Float4, ValueType::Int8, ValueType::Float8),
 		(ValueType::Float4, ValueType::Uint4, ValueType::Float8),
-		(ValueType::Float8, ValueType::Int16, ValueType::Float8),
+		(ValueType::Float8, ValueType::Int128, ValueType::Float8),
 		(ValueType::Boolean, ValueType::Boolean, ValueType::Boolean),
 		(ValueType::Boolean, ValueType::Int4, ValueType::Boolean),
 		(ValueType::Int4, ValueType::Boolean, ValueType::Boolean),
@@ -102,7 +102,7 @@ fn pair_grid() {
 		(ValueType::Utf8, ValueType::Int4, ValueType::Utf8),
 		(ValueType::Int4, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Utf8, ValueType::Float8, ValueType::Utf8),
-		(ValueType::Utf8, ValueType::Uint16, ValueType::Utf8),
+		(ValueType::Utf8, ValueType::Uint128, ValueType::Utf8),
 	];
 	for (l, r, expected) in cases {
 		let got = ValueType::super_type_of([l.clone(), r.clone()]);
@@ -115,7 +115,7 @@ fn triple_fold() {
 	let cases: &[(ValueType, ValueType, ValueType, ValueType)] = &[
 		(ValueType::Int1, ValueType::Int1, ValueType::Int1, ValueType::Int4),
 		(ValueType::Int1, ValueType::Int2, ValueType::Int4, ValueType::Int8),
-		(ValueType::Int1, ValueType::Int4, ValueType::Int8, ValueType::Int16),
+		(ValueType::Int1, ValueType::Int4, ValueType::Int8, ValueType::Int128),
 		(ValueType::Int1, ValueType::Utf8, ValueType::Int4, ValueType::Utf8),
 		(ValueType::Int4, ValueType::Boolean, ValueType::Float8, ValueType::Boolean),
 		(ValueType::Int2, ValueType::Int2, ValueType::Int2, ValueType::Int8),
@@ -147,7 +147,7 @@ fn signed_progressive_widening() {
 		(vec![ValueType::Int1, ValueType::Int1, ValueType::Int1, ValueType::Int1], ValueType::Int8),
 		(
 			vec![ValueType::Int1, ValueType::Int1, ValueType::Int1, ValueType::Int1, ValueType::Int1],
-			ValueType::Int16,
+			ValueType::Int128,
 		),
 		(
 			vec![
@@ -158,7 +158,7 @@ fn signed_progressive_widening() {
 				ValueType::Int1,
 				ValueType::Int1,
 			],
-			ValueType::Int16,
+			ValueType::Int128,
 		),
 	];
 	for (input, expected) in cases {
@@ -174,7 +174,7 @@ fn unsigned_progressive_widening() {
 		(vec![ValueType::Uint1, ValueType::Uint1, ValueType::Uint1, ValueType::Uint1], ValueType::Uint8),
 		(
 			vec![ValueType::Uint1, ValueType::Uint1, ValueType::Uint1, ValueType::Uint1, ValueType::Uint1],
-			ValueType::Uint16,
+			ValueType::Uint128,
 		),
 		(
 			vec![
@@ -185,7 +185,7 @@ fn unsigned_progressive_widening() {
 				ValueType::Uint1,
 				ValueType::Uint1,
 			],
-			ValueType::Uint16,
+			ValueType::Uint128,
 		),
 	];
 	for (input, expected) in cases {
@@ -195,11 +195,11 @@ fn unsigned_progressive_widening() {
 }
 
 #[test]
-fn widening_saturates_at_int16() {
+fn widening_saturates_at_int128() {
 	let cases: &[(Vec<ValueType>, ValueType)] = &[
-		(vec![ValueType::Int16, ValueType::Int1, ValueType::Int4, ValueType::Int8], ValueType::Int16),
-		(vec![ValueType::Int16, ValueType::Int16, ValueType::Int16], ValueType::Int16),
-		(vec![ValueType::Int8, ValueType::Int8, ValueType::Int8, ValueType::Int8], ValueType::Int16),
+		(vec![ValueType::Int128, ValueType::Int1, ValueType::Int4, ValueType::Int8], ValueType::Int128),
+		(vec![ValueType::Int128, ValueType::Int128, ValueType::Int128], ValueType::Int128),
+		(vec![ValueType::Int8, ValueType::Int8, ValueType::Int8, ValueType::Int8], ValueType::Int128),
 	];
 	for (input, expected) in cases {
 		let got = ValueType::super_type_of(input.iter().cloned());
@@ -208,11 +208,11 @@ fn widening_saturates_at_int16() {
 }
 
 #[test]
-fn widening_saturates_at_uint16() {
+fn widening_saturates_at_uint128() {
 	let cases: &[(Vec<ValueType>, ValueType)] = &[
-		(vec![ValueType::Uint16, ValueType::Uint1, ValueType::Uint4, ValueType::Uint8], ValueType::Uint16),
-		(vec![ValueType::Uint16, ValueType::Uint16, ValueType::Uint16], ValueType::Uint16),
-		(vec![ValueType::Uint8, ValueType::Uint8, ValueType::Uint8, ValueType::Uint8], ValueType::Uint16),
+		(vec![ValueType::Uint128, ValueType::Uint1, ValueType::Uint4, ValueType::Uint8], ValueType::Uint128),
+		(vec![ValueType::Uint128, ValueType::Uint128, ValueType::Uint128], ValueType::Uint128),
+		(vec![ValueType::Uint8, ValueType::Uint8, ValueType::Uint8, ValueType::Uint8], ValueType::Uint128),
 	];
 	for (input, expected) in cases {
 		let got = ValueType::super_type_of(input.iter().cloned());
@@ -239,7 +239,7 @@ fn utf8_presence_dominates() {
 		vec![ValueType::Int1, ValueType::Int2, ValueType::Utf8],
 		vec![ValueType::Utf8, ValueType::Int1, ValueType::Int2],
 		vec![ValueType::Utf8, ValueType::Utf8, ValueType::Utf8],
-		vec![ValueType::Uint16, ValueType::Utf8, ValueType::Int4],
+		vec![ValueType::Uint128, ValueType::Utf8, ValueType::Int4],
 	];
 	for input in cases {
 		let got = ValueType::super_type_of(input.iter().cloned());
@@ -273,7 +273,7 @@ fn utf8_dominates_boolean() {
 #[test]
 fn option_on_left_short_circuits() {
 	assert_eq!(ValueType::super_type_of([opt(ValueType::Int4), ValueType::Int1]), opt(ValueType::Int4));
-	assert_eq!(ValueType::super_type_of([opt(ValueType::Int4), ValueType::Int16]), opt(ValueType::Int4));
+	assert_eq!(ValueType::super_type_of([opt(ValueType::Int4), ValueType::Int128]), opt(ValueType::Int4));
 	assert_eq!(ValueType::super_type_of([opt(ValueType::Utf8), ValueType::Boolean]), opt(ValueType::Utf8));
 	assert_eq!(ValueType::super_type_of([opt(opt(ValueType::Int4)), ValueType::Int1]), opt(opt(ValueType::Int4)));
 	assert_eq!(
@@ -285,7 +285,7 @@ fn option_on_left_short_circuits() {
 #[test]
 fn option_on_right_short_circuits_to_left() {
 	assert_eq!(ValueType::super_type_of([ValueType::Int1, opt(ValueType::Int4)]), ValueType::Int1);
-	assert_eq!(ValueType::super_type_of([ValueType::Int16, opt(ValueType::Int4)]), ValueType::Int16);
+	assert_eq!(ValueType::super_type_of([ValueType::Int128, opt(ValueType::Int4)]), ValueType::Int128);
 	assert_eq!(ValueType::super_type_of([ValueType::Boolean, opt(ValueType::Utf8)]), ValueType::Boolean);
 	assert_eq!(ValueType::super_type_of([ValueType::Utf8, opt(ValueType::Int4)]), ValueType::Utf8);
 }
@@ -314,8 +314,8 @@ fn non_numeric_pass_through() {
 
 #[test]
 fn mixed_integer_widths_regression() {
-	let input = [ValueType::Int16, ValueType::Int16, ValueType::Int16, ValueType::Int8, ValueType::Int1];
-	assert_eq!(ValueType::super_type_of(input), ValueType::Int16);
+	let input = [ValueType::Int128, ValueType::Int128, ValueType::Int128, ValueType::Int8, ValueType::Int1];
+	assert_eq!(ValueType::super_type_of(input), ValueType::Int128);
 }
 
 #[test]
@@ -344,5 +344,5 @@ fn any_is_absorbing() {
 #[test]
 fn large_input_stable() {
 	let input: Vec<ValueType> = iter::repeat_n(ValueType::Int1, 1000).collect();
-	assert_eq!(ValueType::super_type_of(input), ValueType::Int16);
+	assert_eq!(ValueType::super_type_of(input), ValueType::Int128);
 }

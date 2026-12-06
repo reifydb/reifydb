@@ -46,7 +46,7 @@ export function checkFrame(columns: Column[], shape: ShapeNode): void {
 // none payload decodes to NoneValue whatever the inner type is.
 const FAMILIES: readonly (readonly string[])[] = [
     ['Boolean'],
-    ['Int1', 'Int2', 'Int4', 'Int8', 'Int16', 'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint16', 'Float4', 'Float8'],
+    ['Int1', 'Int2', 'Int4', 'Int8', 'Int128', 'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint128', 'Float4', 'Float8'],
     ['Utf8', 'Decimal', 'Duration', 'Uuid4', 'Uuid7', 'IdentityId'],
     ['Date', 'DateTime', 'Time'],
     ['Blob'],

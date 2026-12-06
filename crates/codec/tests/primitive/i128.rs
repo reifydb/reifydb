@@ -6,7 +6,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_i128() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128]);
 	let mut row = shape.allocate_pod();
 	shape.set::<i128>(&mut row, 0, 123456789012345678901234567890i128);
 	assert_eq!(shape.get::<i128>(&row, 0), 123456789012345678901234567890i128);
@@ -14,7 +14,7 @@ fn test_set_get_i128() {
 
 #[test]
 fn test_try_get_i128() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<i128>(&row, 0), None);
@@ -25,7 +25,7 @@ fn test_try_get_i128() {
 
 #[test]
 fn test_extremes() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i128>(&mut row, 0, i128::MAX);
@@ -42,7 +42,7 @@ fn test_extremes() {
 
 #[test]
 fn test_very_large_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128]);
 
 	let test_values = [
 		-170141183460469231731687303715884105728i128, // i128::MIN
@@ -63,7 +63,7 @@ fn test_very_large_values() {
 
 #[test]
 fn test_powers_of_ten() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128]);
 
 	let powers = [
 		1i128,
@@ -93,7 +93,7 @@ fn test_powers_of_ten() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16, ValueType::Boolean, ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128, ValueType::Boolean, ValueType::Int128]);
 	let mut row = shape.allocate_pod();
 
 	let large_negative = -12345678901234567890123456789012345i128;
@@ -110,7 +110,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16, ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int128, ValueType::Int128]);
 	let mut row = shape.allocate_pod();
 
 	let value = 170141183460469231731687303715884105727i128; // Max i128

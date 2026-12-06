@@ -19,7 +19,7 @@ pub trait WideInt: Copy + Default + ToValue {
 
 impl WideInt for i128 {
 	const WIDTH: usize = 16;
-	const VALUE_TYPE: ValueType = ValueType::Int16;
+	const VALUE_TYPE: ValueType = ValueType::Int128;
 
 	fn to_ordered(self, row: &mut [u8]) {
 		row.copy_from_slice(&self.to_be_bytes());
@@ -36,7 +36,7 @@ impl WideInt for i128 {
 
 impl WideInt for u128 {
 	const WIDTH: usize = 16;
-	const VALUE_TYPE: ValueType = ValueType::Uint16;
+	const VALUE_TYPE: ValueType = ValueType::Uint128;
 
 	fn to_ordered(self, row: &mut [u8]) {
 		row.copy_from_slice(&self.to_be_bytes());

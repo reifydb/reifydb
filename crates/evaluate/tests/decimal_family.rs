@@ -239,8 +239,8 @@ fn a_decimal_literal_takes_precision_and_scale_from_its_text() {
 fn an_integer_literal_takes_the_narrowest_type_then_u128_then_int() {
 	// I8 .. i128, then u128, then decimal; a negative past i128 must become a decimal, not an error.
 	assert_eq!(type_of(&literal("127").unwrap()), ValueType::Int1);
-	assert_eq!(type_of(&literal("170141183460469231731687303715884105727").unwrap()), ValueType::Int16);
-	assert_eq!(type_of(&literal("170141183460469231731687303715884105728").unwrap()), ValueType::Uint16);
+	assert_eq!(type_of(&literal("170141183460469231731687303715884105727").unwrap()), ValueType::Int128);
+	assert_eq!(type_of(&literal("170141183460469231731687303715884105728").unwrap()), ValueType::Uint128);
 	assert_eq!(
 		type_of(&literal("340282366920938463463374607431768211456").unwrap()),
 		ValueType::decimal(Precision::new(39), Scale::new(0))

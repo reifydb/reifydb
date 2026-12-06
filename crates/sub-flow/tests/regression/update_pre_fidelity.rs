@@ -128,8 +128,8 @@ fn an_aggregate_update_retracts_the_total_it_previously_published() {
 	retracts_the_previous_row(
 		"aggregate",
 		&out,
-		&[Value::Int4(1), Value::Int16(15)],
-		&[Value::Int4(1), Value::Int16(45)],
+		&[Value::Int4(1), Value::Int128(15)],
+		&[Value::Int4(1), Value::Int128(45)],
 	);
 }
 
@@ -235,8 +235,8 @@ fn a_map_update_retracts_the_projection_it_previously_published() {
 	retracts_the_previous_row(
 		"map",
 		&out,
-		&[Value::Int4(1), Value::Int16(120)],
-		&[Value::Int4(1), Value::Int16(160)],
+		&[Value::Int4(1), Value::Int128(120)],
+		&[Value::Int4(1), Value::Int128(160)],
 	);
 }
 
@@ -262,8 +262,8 @@ fn an_extend_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"extend",
 		&out,
-		&[Value::Int4(1), Value::Int8(60), Value::Int16(120)],
-		&[Value::Int4(1), Value::Int8(80), Value::Int16(160)],
+		&[Value::Int4(1), Value::Int8(60), Value::Int128(120)],
+		&[Value::Int4(1), Value::Int8(80), Value::Int128(160)],
 	);
 }
 
@@ -294,8 +294,8 @@ fn a_window_update_retracts_the_total_it_previously_published() {
 	retracts_the_previous_row(
 		"window",
 		&out,
-		&[Value::Int4(1), Value::Int16(15)],
-		&[Value::Int4(1), Value::Int16(45)],
+		&[Value::Int4(1), Value::Int128(15)],
+		&[Value::Int4(1), Value::Int128(45)],
 	);
 }
 

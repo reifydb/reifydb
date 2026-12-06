@@ -132,7 +132,7 @@ fn test_row_accumulator_archived_round_trip() {
 	assert_eq!(restored.finalize(), acc.finalize());
 	assert_eq!(
 		restored.finalize().unwrap(),
-		vec![Value::Int8(3), Value::Int16(17), Value::Int4(3), Value::Int4(5)]
+		vec![Value::Int8(3), Value::Int128(17), Value::Int4(3), Value::Int4(5)]
 	);
 }
 
@@ -314,11 +314,11 @@ fn sum_has_stable_widened_type_and_inverts() {
 	let mut a = accumulator(&[SlotKind::Sum]);
 	add(&mut a, 0, vec![i4(5)]);
 
-	assert_eq!(a.finalize(), Some(vec![Value::Int16(5)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int128(5)]));
 	add(&mut a, 1, vec![i4(3)]);
-	assert_eq!(a.finalize(), Some(vec![Value::Int16(8)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int128(8)]));
 	remove(&mut a, 1, vec![i4(3)]);
-	assert_eq!(a.finalize(), Some(vec![Value::Int16(5)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int128(5)]));
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn sum_skips_none() {
 	let mut a = accumulator(&[SlotKind::Sum]);
 	add(&mut a, 0, vec![i4(10)]);
 	add(&mut a, 1, vec![Some(Value::none())]);
-	assert_eq!(a.finalize(), Some(vec![Value::Int16(10)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int128(10)]));
 }
 
 #[test]
@@ -337,10 +337,10 @@ fn avg_is_decimal_and_inverts() {
 
 	let got = a.finalize().unwrap();
 	assert!(matches!(got[0], Value::Decimal(_)), "avg is Decimal, got {:?}", got[0]);
-	let expected = Value::Int16(5).checked_div(&Value::Int8(2)).unwrap();
+	let expected = Value::Int128(5).checked_div(&Value::Int8(2)).unwrap();
 	assert_eq!(got[0], expected);
 	remove(&mut a, 1, vec![i4(3)]);
-	assert_eq!(a.finalize().unwrap()[0], Value::Int16(2).checked_div(&Value::Int8(1)).unwrap());
+	assert_eq!(a.finalize().unwrap()[0], Value::Int128(2).checked_div(&Value::Int8(1)).unwrap());
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn merge_into_empty_takes_other_widened_sum() {
 	add(&mut other, 0, vec![i4(5)]);
 	empty.merge(&other);
 
-	assert_eq!(empty.finalize(), Some(vec![Value::Int16(5)]));
+	assert_eq!(empty.finalize(), Some(vec![Value::Int128(5)]));
 }
 
 #[test]

@@ -135,8 +135,8 @@ fn test_partition_rows_sum_to_the_queue_row_and_cover_every_partition() {
 	let partitions: BTreeSet<u128> = column(&rows, "partition")
 		.into_iter()
 		.map(|v| match v {
-			Value::Uint16(n) => n,
-			other => panic!("partition must be Uint16, got {other:?}"),
+			Value::Uint128(n) => n,
+			other => panic!("partition must be Uint128, got {other:?}"),
 		})
 		.collect();
 	assert_eq!(partitions.len(), 5, "every partition holding work must appear exactly once");

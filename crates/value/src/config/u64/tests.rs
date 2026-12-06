@@ -11,13 +11,13 @@ fn casts_every_unsigned_width() {
 		("b", Value::Uint2(2)),
 		("c", Value::Uint4(3)),
 		("d", Value::Uint8(4)),
-		("e", Value::Uint16(5)),
+		("e", Value::Uint128(5)),
 	]);
 	assert_eq!(cfg.u64("a").unwrap(), Some(1));
 	assert_eq!(cfg.u64("b").unwrap(), Some(2));
 	assert_eq!(cfg.u64("c").unwrap(), Some(3));
 	assert_eq!(cfg.u64("d").unwrap(), Some(4));
-	assert_eq!(cfg.u64("e").unwrap(), Some(5), "Uint16 within range coerces to u64");
+	assert_eq!(cfg.u64("e").unwrap(), Some(5), "Uint128 within range coerces to u64");
 }
 
 #[test]
@@ -27,27 +27,27 @@ fn casts_non_negative_signed_width() {
 		("b", Value::Int2(2)),
 		("c", Value::Int4(3)),
 		("d", Value::Int8(4)),
-		("e", Value::Int16(5)),
+		("e", Value::Int128(5)),
 	]);
 	assert_eq!(cfg.u64("a").unwrap(), Some(1));
 	assert_eq!(cfg.u64("b").unwrap(), Some(2));
 	assert_eq!(cfg.u64("c").unwrap(), Some(3));
 	assert_eq!(cfg.u64("d").unwrap(), Some(4));
-	assert_eq!(cfg.u64("e").unwrap(), Some(5), "non-negative Int16 coerces to u64");
+	assert_eq!(cfg.u64("e").unwrap(), Some(5), "non-negative Int128 coerces to u64");
 }
 
 #[test]
 fn rejects_negative_signed() {
-	let cfg = config(vec![("a", Value::Int1(-1)), ("b", Value::Int4(-3)), ("c", Value::Int16(-7))]);
+	let cfg = config(vec![("a", Value::Int1(-1)), ("b", Value::Int4(-3)), ("c", Value::Int128(-7))]);
 	assert_eq!(rejected(cfg.u64("a"), "a"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.u64("b"), "b"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.u64("c"), "c"), "CONV_007", "negative does not coerce to unsigned");
 }
 
 #[test]
-fn rejects_uint16_above_u64_max() {
-	let cfg = config(vec![("a", Value::Uint16(u64::MAX as u128 + 1))]);
-	assert_eq!(rejected(cfg.u64("a"), "a"), "CONV_007", "Uint16 above u64::MAX is range-checked and rejected");
+fn rejects_uint128_above_u64_max() {
+	let cfg = config(vec![("a", Value::Uint128(u64::MAX as u128 + 1))]);
+	assert_eq!(rejected(cfg.u64("a"), "a"), "CONV_007", "Uint128 above u64::MAX is range-checked and rejected");
 }
 
 #[test]

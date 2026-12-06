@@ -175,7 +175,7 @@ fn system_column_buffer(
 					values.push(partition.0);
 				}
 			}
-			Ok(factory::uint16(sc.name(), values))
+			Ok(factory::uint128(sc.name(), values))
 		}
 		SystemColumn::CreatedAt => {
 			let mut values = Vec::new();

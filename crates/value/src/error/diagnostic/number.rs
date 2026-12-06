@@ -18,12 +18,12 @@ pub(crate) fn invalid_number_format(target: ValueType, fragment: Fragment) -> Di
 		| ValueType::Int2
 		| ValueType::Int4
 		| ValueType::Int8
-		| ValueType::Int16
+		| ValueType::Int128
 		| ValueType::Uint1
 		| ValueType::Uint2
 		| ValueType::Uint4
 		| ValueType::Uint8
-		| ValueType::Uint16 => (
+		| ValueType::Uint128 => (
 			"use integer format (e.g., 123, -456) or decimal that can be truncated".to_string(),
 			vec!["valid: 123".to_string(), "valid: -456".to_string(), "truncated: 123.7 → 123".to_string()],
 		),

@@ -21,12 +21,12 @@ const EXPECTED_SET_TYPES: &[ValueType] = &[
 	ValueType::Int2,
 	ValueType::Int4,
 	ValueType::Int8,
-	ValueType::Int16,
+	ValueType::Int128,
 	ValueType::Uint1,
 	ValueType::Uint2,
 	ValueType::Uint4,
 	ValueType::Uint8,
-	ValueType::Uint16,
+	ValueType::Uint128,
 ];
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("clock::set"));
@@ -129,12 +129,12 @@ pub fn extract_millis(value: &Value) -> Option<u64> {
 		Value::Int2(v) => Some(*v as u64),
 		Value::Int4(v) => Some(*v as u64),
 		Value::Int8(v) => Some(*v as u64),
-		Value::Int16(v) => Some(*v as u64),
+		Value::Int128(v) => Some(*v as u64),
 		Value::Uint1(v) => Some(*v as u64),
 		Value::Uint2(v) => Some(*v as u64),
 		Value::Uint4(v) => Some(*v as u64),
 		Value::Uint8(v) => Some(*v),
-		Value::Uint16(v) => Some(*v as u64),
+		Value::Uint128(v) => Some(*v as u64),
 		_ => None,
 	}
 }

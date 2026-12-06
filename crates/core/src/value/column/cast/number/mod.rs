@@ -115,7 +115,7 @@ fn boolean_to_primitive(
 				ValueType::Int8 => {
 					boolean_to_number!(i64, 1i64, 0i64)
 				}
-				ValueType::Int16 => {
+				ValueType::Int128 => {
 					boolean_to_number!(i128, 1i128, 0i128)
 				}
 				ValueType::Uint1 => boolean_to_number!(u8, 1u8, 0u8),
@@ -128,7 +128,7 @@ fn boolean_to_primitive(
 				ValueType::Uint8 => {
 					boolean_to_number!(u64, 1u64, 0u64)
 				}
-				ValueType::Uint16 => {
+				ValueType::Uint128 => {
 					boolean_to_number!(u128, 1u128, 0u128)
 				}
 				ValueType::Float4 => {

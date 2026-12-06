@@ -163,9 +163,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"i16",
-			ValueType::Int16,
-			ValueType::Int16,
-			vec![Value::Int16(i128::MIN), Value::Int16(0), Value::Int16(5), Value::Int16(i128::MAX)],
+			ValueType::Int128,
+			ValueType::Int128,
+			vec![Value::Int128(i128::MIN), Value::Int128(0), Value::Int128(5), Value::Int128(i128::MAX)],
 		),
 		spec(
 			"u1",
@@ -187,13 +187,13 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"u16",
-			option(ValueType::Uint16),
-			option(ValueType::Uint16),
+			option(ValueType::Uint128),
+			option(ValueType::Uint128),
 			vec![
-				Value::Uint16(u128::MAX),
-				none(ValueType::Uint16),
-				Value::Uint16(1),
-				none(ValueType::Uint16),
+				Value::Uint128(u128::MAX),
+				none(ValueType::Uint128),
+				Value::Uint128(1),
+				none(ValueType::Uint128),
 			],
 		),
 		spec(

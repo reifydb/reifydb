@@ -20,10 +20,10 @@ fn casts_a_decimal() {
 
 #[test]
 fn casts_integer_widths() {
-	let cfg = config(vec![("u", Value::Uint8(4)), ("i", Value::Int2(-3)), ("big", Value::Uint16(5))]);
+	let cfg = config(vec![("u", Value::Uint8(4)), ("i", Value::Int2(-3)), ("big", Value::Uint128(5))]);
 	assert_eq!(cfg.f32("u").unwrap(), Some(4.0));
 	assert_eq!(cfg.f32("i").unwrap(), Some(-3.0));
-	assert_eq!(cfg.f32("big").unwrap(), Some(5.0), "Uint16 coerces to f32");
+	assert_eq!(cfg.f32("big").unwrap(), Some(5.0), "Uint128 coerces to f32");
 }
 
 #[test]

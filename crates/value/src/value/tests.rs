@@ -43,8 +43,8 @@ fn to_usize_uint8() {
 }
 
 #[test]
-fn to_usize_uint16() {
-	assert_eq!(Value::Uint16(500u128).to_usize(), Some(500));
+fn to_usize_uint128() {
+	assert_eq!(Value::Uint128(500u128).to_usize(), Some(500));
 }
 
 #[test]
@@ -68,8 +68,8 @@ fn to_usize_int8() {
 }
 
 #[test]
-fn to_usize_int16() {
-	assert_eq!(Value::Int16(999i128).to_usize(), Some(999));
+fn to_usize_int128() {
+	assert_eq!(Value::Int128(999i128).to_usize(), Some(999));
 }
 
 #[test]
@@ -108,8 +108,8 @@ fn to_usize_int8_negative() {
 }
 
 #[test]
-fn to_usize_int16_negative() {
-	assert_eq!(Value::Int16(-1i128).to_usize(), None);
+fn to_usize_int128_negative() {
+	assert_eq!(Value::Int128(-1i128).to_usize(), None);
 }
 
 #[test]
@@ -232,13 +232,13 @@ fn test_value_every_arm_round_trips() {
 		Value::Int2(-1_600),
 		Value::Int4(-320_000),
 		Value::Int8(-64_000_000_000),
-		Value::Int16(i128::MIN),
+		Value::Int128(i128::MIN),
 		Value::Utf8("state".to_string()),
 		Value::Uint1(8),
 		Value::Uint2(1_600),
 		Value::Uint4(320_000),
 		Value::Uint8(64_000_000_000),
-		Value::Uint16(u128::MAX),
+		Value::Uint128(u128::MAX),
 		Value::Date(Date::new(2026, 7, 20).unwrap()),
 		Value::DateTime(DateTime::new(2026, 7, 20, 12, 34, 56, 789).unwrap()),
 		Value::Time(Time::new(23, 59, 59, 1).unwrap()),

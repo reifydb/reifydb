@@ -85,13 +85,13 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
             } else if (value <= BigInt('18446744073709551615')) {
                 return { type: 'Uint8', value: value.toString() };
             } else {
-                return { type: 'Uint16', value: value.toString() };
+                return { type: 'Uint128', value: value.toString() };
             }
         } else {
             if (value >= BigInt('-9223372036854775808')) {
                 return { type: 'Int8', value: value.toString() };
             } else {
-                return { type: 'Int16', value: value.toString() };
+                return { type: 'Int128', value: value.toString() };
             }
         }
     }

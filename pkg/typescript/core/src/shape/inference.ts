@@ -3,9 +3,9 @@
 import {
     BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
     Float4Value, Float8Value,
-    Int1Value, Int2Value, Int4Value, Int8Value, Int16Value,
+    Int1Value, Int2Value, Int4Value, Int8Value, Int128Value,
     DurationValue, TimeValue,
-    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint16Value,
+    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint128Value,
     NoneValue, Utf8Value,
     Uuid4Value, Uuid7Value, IdentityIdValue,
     Option, BaseType
@@ -25,12 +25,12 @@ export interface PrimitiveTSMap {
     Int2: number;
     Int4: number;
     Int8: bigint;
-    Int16: bigint;
+    Int128: bigint;
     Uint1: number;
     Uint2: number;
     Uint4: number;
     Uint8: bigint;
-    Uint16: bigint;
+    Uint128: bigint;
     Utf8: string;
     Date: Date;
     DateTime: Date;
@@ -52,12 +52,12 @@ export interface PrimitiveValueMap {
     Int2: Int2Value;
     Int4: Int4Value;
     Int8: Int8Value;
-    Int16: Int16Value;
+    Int128: Int128Value;
     Uint1: Uint1Value;
     Uint2: Uint2Value;
     Uint4: Uint4Value;
     Uint8: Uint8Value;
-    Uint16: Uint16Value;
+    Uint128: Uint128Value;
     Utf8: Utf8Value;
     Date: DateValue;
     DateTime: DateTimeValue;

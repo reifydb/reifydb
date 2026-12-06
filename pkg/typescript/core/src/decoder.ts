@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 import {
     BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue, DigestValue, Float4Value, Float8Value,
-    Int1Value, Int2Value, Int4Value, Int8Value, Int16Value, DurationValue,
+    Int1Value, Int2Value, Int4Value, Int8Value, Int128Value, DurationValue,
     TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint8Value,
-    Uint16Value, NoneValue, Utf8Value, EnumVariant, Uuid4Value, Uuid7Value, IdentityIdValue,
+    Uint128Value, NoneValue, Utf8Value, EnumVariant, Uuid4Value, Uuid7Value, IdentityIdValue,
     ListValue, RecordValue,
     Value, TypeValuePair, Type, WireCellValue, isDigestType, isEnumType, isListType, isOptionType, isRecordType, unwrapOptionType, optionDepth, innerOfOption,
     fixedPointTypeName, isFixedPointType
@@ -103,8 +103,8 @@ export function decode(pair: TypeValuePair): Value {
             return Int4Value.parse(value);
         case "Int8":
             return Int8Value.parse(value);
-        case "Int16":
-            return Int16Value.parse(value);
+        case "Int128":
+            return Int128Value.parse(value);
         case "Duration":
             return DurationValue.parse(value);
         case "Time":
@@ -117,8 +117,8 @@ export function decode(pair: TypeValuePair): Value {
             return Uint4Value.parse(value);
         case "Uint8":
             return Uint8Value.parse(value);
-        case "Uint16":
-            return Uint16Value.parse(value);
+        case "Uint128":
+            return Uint128Value.parse(value);
         case "None":
             return NoneValue.parse(value);
         case "Utf8":

@@ -130,7 +130,7 @@ impl Accumulator for AvgAccumulator {
 			(AvgState::Int(sums), ViewData::Int8(container)) => {
 				acc_int_arm!(sums, self.counts, column, groups, container.values(), overflow);
 			}
-			(AvgState::Int(sums), ViewData::Int16(container)) => {
+			(AvgState::Int(sums), ViewData::Int128(container)) => {
 				let values = wides::<i128>(container);
 				acc_int_arm!(sums, self.counts, column, groups, values, overflow);
 			}
@@ -146,7 +146,7 @@ impl Accumulator for AvgAccumulator {
 			(AvgState::Int(sums), ViewData::Uint8(container)) => {
 				acc_int_arm!(sums, self.counts, column, groups, container.values(), overflow);
 			}
-			(AvgState::Int(sums), ViewData::Uint16(container)) => {
+			(AvgState::Int(sums), ViewData::Uint128(container)) => {
 				let values = wides::<u128>(container);
 				acc_int_arm!(sums, self.counts, column, groups, values, overflow);
 			}

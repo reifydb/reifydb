@@ -89,8 +89,8 @@ pub fn to_field(name: &str, field_type: &FieldType) -> Field {
 		ValueType::DateTime => field(datetime_data_type()),
 		ValueType::Time => field(DataType::Time64(TimeUnit::Nanosecond)),
 		ValueType::Duration => field(DataType::Interval(IntervalUnit::MonthDayNano)),
-		ValueType::Int16 => field(wide).with_extension_type(Int16Tag(())),
-		ValueType::Uint16 => field(wide).with_extension_type(Uint16Tag(())),
+		ValueType::Int128 => field(wide).with_extension_type(Int128Tag(())),
+		ValueType::Uint128 => field(wide).with_extension_type(Uint128Tag(())),
 		ValueType::Uuid4 => field(wide).with_extension_type(Uuid4Tag(())),
 		ValueType::Uuid7 => field(wide).with_extension_type(Uuid7Tag(())),
 		ValueType::IdentityId => field(wide).with_extension_type(IdentityIdTag(())),
@@ -127,8 +127,8 @@ pub fn from_field(field: &Field) -> Result<FieldType, ValueError> {
 	let bare = match field.extension_type_name() {
 		None if *field.data_type() == DataType::Null => return Ok(field_type),
 		None => untagged(field)?,
-		Some(Int16Tag::NAME) => tagged::<Int16Tag>(field).map(|_| ValueType::Int16)?,
-		Some(Uint16Tag::NAME) => tagged::<Uint16Tag>(field).map(|_| ValueType::Uint16)?,
+		Some(Int128Tag::NAME) => tagged::<Int128Tag>(field).map(|_| ValueType::Int128)?,
+		Some(Uint128Tag::NAME) => tagged::<Uint128Tag>(field).map(|_| ValueType::Uint128)?,
 		Some(Uuid4Tag::NAME) => tagged::<Uuid4Tag>(field).map(|_| ValueType::Uuid4)?,
 		Some(Uuid7Tag::NAME) => tagged::<Uuid7Tag>(field).map(|_| ValueType::Uuid7)?,
 		Some(IdentityIdTag::NAME) => tagged::<IdentityIdTag>(field).map(|_| ValueType::IdentityId)?,
@@ -290,8 +290,8 @@ macro_rules! tag {
 	};
 }
 
-tag!(Int16Tag, "reifydb.int16", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
-tag!(Uint16Tag, "reifydb.uint16", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
+tag!(Int128Tag, "reifydb.int128", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
+tag!(Uint128Tag, "reifydb.uint128", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
 tag!(Uuid4Tag, "reifydb.uuid4", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
 tag!(Uuid7Tag, "reifydb.uuid7", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
 tag!(IdentityIdTag, "reifydb.identity_id", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);

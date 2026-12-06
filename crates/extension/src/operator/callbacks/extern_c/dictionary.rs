@@ -227,7 +227,7 @@ fn id_width(id_type: &ValueType) -> Option<u8> {
 		ValueType::Uint2 => Some(2),
 		ValueType::Uint4 => Some(4),
 		ValueType::Uint8 => Some(8),
-		ValueType::Uint16 => Some(16),
+		ValueType::Uint128 => Some(16),
 		_ => None,
 	}
 }

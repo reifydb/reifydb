@@ -31,7 +31,7 @@ pub(crate) fn is_negative(v: &Value) -> bool {
 		Value::Int2(i) => *i < 0,
 		Value::Int4(i) => *i < 0,
 		Value::Int8(i) => *i < 0,
-		Value::Int16(i) => *i < 0,
+		Value::Int128(i) => *i < 0,
 		_ => false,
 	}
 }

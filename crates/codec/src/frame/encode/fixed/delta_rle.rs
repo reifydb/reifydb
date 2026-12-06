@@ -142,10 +142,10 @@ pub(crate) fn try_delta_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn
 				row_count: 0,
 			})
 		}
-		ViewData::Int16(c) => {
+		ViewData::Int128(c) => {
 			let encoded = try_delta_rle_i128(&wides::<i128>(c))?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Int16.byte(),
+				type_code: ValueKind::Int128.byte(),
 				encoding: Encoding::DeltaRle,
 				flags: 0,
 				nones: vec![],
@@ -155,10 +155,10 @@ pub(crate) fn try_delta_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn
 				row_count: 0,
 			})
 		}
-		ViewData::Uint16(c) => {
+		ViewData::Uint128(c) => {
 			let encoded = try_delta_rle_u128(&wides::<u128>(c))?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Uint16.byte(),
+				type_code: ValueKind::Uint128.byte(),
 				encoding: Encoding::DeltaRle,
 				flags: 0,
 				nones: vec![],

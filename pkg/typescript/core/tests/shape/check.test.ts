@@ -133,7 +133,7 @@ describe('checkFrames', () => {
     });
 
     it('lets a numeric primitive shape accept every numeric wire type, since the decoder yields a number or bigint for all of them', () => {
-        const numeric = ['Int1', 'Int2', 'Int4', 'Int8', 'Int16', 'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint16', 'Float4', 'Float8'];
+        const numeric = ['Int1', 'Int2', 'Int4', 'Int8', 'Int128', 'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint128', 'Float4', 'Float8'];
         for (const type of numeric) {
             const frame: Frame = {columns: [{name: 'n', type: type as Column['type'], payload: ['1']}]};
             expect(() => checkFrames([frame], [Shape.object({n: Shape.number()})])).not.toThrow();

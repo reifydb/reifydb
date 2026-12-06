@@ -57,7 +57,7 @@ impl IntoValue for i64 {
 
 impl IntoValue for i128 {
 	fn into_value(self) -> Value {
-		Value::Int16(self)
+		Value::Int128(self)
 	}
 }
 
@@ -87,7 +87,7 @@ impl IntoValue for u64 {
 
 impl IntoValue for u128 {
 	fn into_value(self) -> Value {
-		Value::Uint16(self)
+		Value::Uint128(self)
 	}
 }
 

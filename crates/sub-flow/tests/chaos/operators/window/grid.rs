@@ -37,12 +37,12 @@ impl Fold {
 	}
 
 	/// The published value, stated in Rust rather than through the monoid the operator uses. Sum
-	/// promotes an int8 input to int16; min and max hand the input width back. Pinned by
+	/// promotes an int8 input to int128; min and max hand the input width back. Pinned by
 	/// `the_window_folds_are_stated_independently_of_the_slots_they_check`.
 	pub fn apply(self, values: &[i64]) -> Value {
 		assert!(!values.is_empty(), "a window with no live contributions publishes nothing to fold");
 		match self {
-			Fold::Sum => Value::Int16(values.iter().map(|v| *v as i128).sum()),
+			Fold::Sum => Value::Int128(values.iter().map(|v| *v as i128).sum()),
 			Fold::Min => Value::Int8(*values.iter().min().expect("non-empty")),
 			Fold::Max => Value::Int8(*values.iter().max().expect("non-empty")),
 			Fold::Percentile | Fold::PercentileNextToMin => median(values),

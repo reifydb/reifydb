@@ -32,7 +32,7 @@ fn narrow<T>(
 	fit: impl Fn(i128) -> Option<T>,
 ) -> Result<Option<T>, RoutineError> {
 	let row = row_of(data.len(), row);
-	if let ViewData::Uint16(container) = &data.data {
+	if let ViewData::Uint128(container) = &data.data {
 		return match wide_int_array::wide_at::<u128>(container, row) {
 			None => Ok(None),
 			Some(value) => i128::try_from(value)
@@ -54,7 +54,7 @@ fn wide_at(data: &ColumnView, row: usize) -> Option<i128> {
 		ViewData::Int2(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int4(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int8(c) => c.values().get(row).map(|&v| v as i128),
-		ViewData::Int16(c) => wide_int_array::wide_at::<i128>(c, row),
+		ViewData::Int128(c) => wide_int_array::wide_at::<i128>(c, row),
 		ViewData::Uint1(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint2(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint4(c) => c.values().get(row).map(|&v| v as i128),

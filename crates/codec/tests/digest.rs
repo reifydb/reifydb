@@ -38,12 +38,12 @@ const SUPPORTED_INNER: [ValueType; 13] = [
 	ValueType::Int2,
 	ValueType::Int4,
 	ValueType::Int8,
-	ValueType::Int16,
+	ValueType::Int128,
 	ValueType::Uint1,
 	ValueType::Uint2,
 	ValueType::Uint4,
 	ValueType::Uint8,
-	ValueType::Uint16,
+	ValueType::Uint128,
 	ValueType::Duration,
 ];
 

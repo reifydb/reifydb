@@ -26,12 +26,12 @@ pub fn to_boolean(data: &ColumnView, lazy_fragment: impl LazyFragment) -> Result
 		ViewData::Int2(container) => from_int2(container.values(), name, lazy_fragment),
 		ViewData::Int4(container) => from_int4(container.values(), name, lazy_fragment),
 		ViewData::Int8(container) => from_int8(container.values(), name, lazy_fragment),
-		ViewData::Int16(container) => from_int16(&wides::<i128>(container), name, lazy_fragment),
+		ViewData::Int128(container) => from_int128(&wides::<i128>(container), name, lazy_fragment),
 		ViewData::Uint1(container) => from_uint1(container.values(), name, lazy_fragment),
 		ViewData::Uint2(container) => from_uint2(container.values(), name, lazy_fragment),
 		ViewData::Uint4(container) => from_uint4(container.values(), name, lazy_fragment),
 		ViewData::Uint8(container) => from_uint8(container.values(), name, lazy_fragment),
-		ViewData::Uint16(container) => from_uint16(&wides::<u128>(container), name, lazy_fragment),
+		ViewData::Uint128(container) => from_uint128(&wides::<u128>(container), name, lazy_fragment),
 		ViewData::Float4(container) => from_float4(container.values(), name, lazy_fragment),
 		ViewData::Float8(container) => from_float8(container.values(), name, lazy_fragment),
 		ViewData::Utf8 {
@@ -122,12 +122,12 @@ impl_integer_to_bool!(from_int1, i8);
 impl_integer_to_bool!(from_int2, i16);
 impl_integer_to_bool!(from_int4, i32);
 impl_integer_to_bool!(from_int8, i64);
-impl_integer_to_bool!(from_int16, i128);
+impl_integer_to_bool!(from_int128, i128);
 impl_integer_to_bool!(from_uint1, u8);
 impl_integer_to_bool!(from_uint2, u16);
 impl_integer_to_bool!(from_uint4, u32);
 impl_integer_to_bool!(from_uint8, u64);
-impl_integer_to_bool!(from_uint16, u128);
+impl_integer_to_bool!(from_uint128, u128);
 impl_float_to_bool!(from_float4, f32);
 impl_float_to_bool!(from_float8, f64);
 

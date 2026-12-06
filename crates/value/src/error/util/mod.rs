@@ -61,13 +61,13 @@ fn fixed_max(value: ValueType) -> &'static str {
 		ValueType::Int2 => "32_767",
 		ValueType::Int4 => "2_147_483_647",
 		ValueType::Int8 => "9_223_372_036_854_775_807",
-		ValueType::Int16 => "170_141_183_460_469_231_731_687_303_715_884_105_727",
+		ValueType::Int128 => "170_141_183_460_469_231_731_687_303_715_884_105_727",
 		ValueType::Utf8 => unreachable!(),
 		ValueType::Uint1 => "255",
 		ValueType::Uint2 => "65_535",
 		ValueType::Uint4 => "4_294_967_295",
 		ValueType::Uint8 => "18_446_744_073_709_551_615",
-		ValueType::Uint16 => "340_282_366_920_938_463_463_374_607_431_768_211_455",
+		ValueType::Uint128 => "340_282_366_920_938_463_463_374_607_431_768_211_455",
 		ValueType::Date => unreachable!(),
 		ValueType::DateTime => unreachable!(),
 		ValueType::Time => unreachable!(),
@@ -100,7 +100,7 @@ fn fixed_range(value: ValueType) -> &'static str {
 		ValueType::Int2 => "-32_768 to 32_767",
 		ValueType::Int4 => "-2_147_483_648 to 2_147_483_647",
 		ValueType::Int8 => "-9_223_372_036_854_775_808 to 9_223_372_036_854_775_807",
-		ValueType::Int16 => {
+		ValueType::Int128 => {
 			"-170_141_183_460_469_231_731_687_303_715_884_105_728 to 170_141_183_460_469_231_731_687_303_715_884_105_727"
 		}
 		ValueType::Utf8 => unreachable!(),
@@ -108,7 +108,7 @@ fn fixed_range(value: ValueType) -> &'static str {
 		ValueType::Uint2 => "0 to 65_535",
 		ValueType::Uint4 => "0 to 4_294_967_295",
 		ValueType::Uint8 => "0 to 18_446_744_073_709_551_615",
-		ValueType::Uint16 => "0 to 340_282_366_920_938_463_463_374_607_431_768_211_455",
+		ValueType::Uint128 => "0 to 340_282_366_920_938_463_463_374_607_431_768_211_455",
 		ValueType::Date => unreachable!(),
 		ValueType::DateTime => unreachable!(),
 		ValueType::Time => unreachable!(),

@@ -114,8 +114,8 @@ fn every_dictionary_value_type_reports_and_stores_the_inserted_value_in_that_typ
 	// A value type without its own result column arm must still come back typed, never as debug text.
 	let cases = [
 		("float8", "2.5", ValueType::Float8, "2.5"),
-		("int16", "5", ValueType::Int16, "5"),
-		("uint16", "5", ValueType::Uint16, "5"),
+		("int128", "5", ValueType::Int128, "5"),
+		("uint128", "5", ValueType::Uint128, "5"),
 		("bool", "true", ValueType::Boolean, "true"),
 		("date", "cast('2024-01-02', date)", ValueType::Date, "2024-01-02"),
 		(

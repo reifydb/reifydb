@@ -180,23 +180,23 @@ fn growing_a_builder_also_grows_its_bitvec_and_offsets_capacity() {
 }
 
 #[test]
-fn int16_extremes_round_trip_through_the_host_builder() {
+fn int128_extremes_round_trip_through_the_host_builder() {
 	let values = [i128::MIN, i128::MAX, 0, -1];
-	let output = host_to_guest_to_host(factory::int16("c", values));
+	let output = host_to_guest_to_host(factory::int128("c", values));
 	let view = ColumnView::try_from(&output).unwrap();
-	let ViewData::Int16(array) = view.data else {
-		panic!("expected a plain Int16 column, got {:?}", view.get_type())
+	let ViewData::Int128(array) = view.data else {
+		panic!("expected a plain Int128 column, got {:?}", view.get_type())
 	};
 	assert_eq!(wides::<i128>(array), values);
 }
 
 #[test]
-fn uint16_past_64_bits_round_trip_through_the_host_builder() {
+fn uint128_past_64_bits_round_trip_through_the_host_builder() {
 	let values = [1u128 << 64, u128::MAX, (1u128 << 64) - 1, 1u128 << 127, 0];
-	let output = host_to_guest_to_host(factory::uint16("c", values));
+	let output = host_to_guest_to_host(factory::uint128("c", values));
 	let view = ColumnView::try_from(&output).unwrap();
-	let ViewData::Uint16(array) = view.data else {
-		panic!("expected a plain Uint16 column, got {:?}", view.get_type())
+	let ViewData::Uint128(array) = view.data else {
+		panic!("expected a plain Uint128 column, got {:?}", view.get_type())
 	};
 	assert_eq!(wides::<u128>(array), values);
 }
@@ -316,7 +316,7 @@ fn guest_bool_column_serializes_like_an_equal_host_column() {
 }
 
 #[test]
-fn int16_rows_copy_out_of_a_byte_buffer_at_any_alignment() {
+fn int128_rows_copy_out_of_a_byte_buffer_at_any_alignment() {
 	let values = [i128::MIN, 1, i128::MAX];
 	let bytes: Vec<u8> = [0u8].into_iter().chain(values.iter().flat_map(|v| v.to_ne_bytes())).collect();
 	assert_eq!(numeric_bytes_to_vec::<i128>(&bytes[1..], values.len()), Some(values.to_vec()));

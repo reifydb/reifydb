@@ -18,14 +18,14 @@ fn dec(v: i64) -> Value {
 }
 
 #[test]
-fn add_int_pair_promotes_to_int16() {
-	assert_eq!(int2(3).checked_add(&int4(4)), Some(Value::Int16(7)));
-	assert_eq!(int4(3).checked_add(&int4(4)), Some(Value::Int16(7)));
+fn add_int_pair_promotes_to_int128() {
+	assert_eq!(int2(3).checked_add(&int4(4)), Some(Value::Int128(7)));
+	assert_eq!(int4(3).checked_add(&int4(4)), Some(Value::Int128(7)));
 }
 
 #[test]
-fn add_uint_pair_promotes_to_uint16() {
-	assert_eq!(uint4(3).checked_add(&uint4(4)), Some(Value::Uint16(7)));
+fn add_uint_pair_promotes_to_uint128() {
+	assert_eq!(uint4(3).checked_add(&uint4(4)), Some(Value::Uint128(7)));
 }
 
 #[test]
@@ -78,11 +78,11 @@ fn none_propagates_with_promoted_inner() {
 
 #[test]
 fn overflow_checked_saturating_wrapping() {
-	let max = Value::Int16(i128::MAX);
-	let one = Value::Int16(1);
+	let max = Value::Int128(i128::MAX);
+	let one = Value::Int128(1);
 	assert_eq!(max.checked_add(&one), None);
-	assert_eq!(max.saturating_add(&one), Value::Int16(i128::MAX));
-	assert_eq!(max.wrapping_add(&one), Value::Int16(i128::MIN));
+	assert_eq!(max.saturating_add(&one), Value::Int128(i128::MAX));
+	assert_eq!(max.wrapping_add(&one), Value::Int128(i128::MIN));
 }
 
 #[test]

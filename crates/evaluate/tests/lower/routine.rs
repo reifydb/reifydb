@@ -65,7 +65,7 @@ impl Function for WrongReturnType {
 fn routine_error_carries_the_name_token_fragment() {
 	// The error must point at the routine name, not the whole call, otherwise every routine error moves its caret.
 	let mut recorded = Recorded::inline(&[
-		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int2, Int4, Int8, Int16, Uint1, Uint2, Uint4, Uint8, Uint16, Float4, Float8, Decimal], got Utf8 []",
+		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int2, Int4, Int8, Int128, Uint1, Uint2, Uint4, Uint8, Uint128, Float4, Float8, Decimal], got Utf8 []",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![factory::utf8("a", ["x"])]);
@@ -438,9 +438,9 @@ fn numeric_samples() -> Vec<(Value, Value)> {
 				value.get_type(),
 				ValueType::Int1
 					| ValueType::Int2 | ValueType::Int4 | ValueType::Int8
-					| ValueType::Int16 | ValueType::Uint1
+					| ValueType::Int128 | ValueType::Uint1
 					| ValueType::Uint2 | ValueType::Uint4
-					| ValueType::Uint8 | ValueType::Uint16
+					| ValueType::Uint8 | ValueType::Uint128
 					| ValueType::Float4 | ValueType::Float8
 					| ValueType::Decimal { .. }
 			)

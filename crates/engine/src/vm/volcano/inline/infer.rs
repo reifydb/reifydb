@@ -152,7 +152,7 @@ impl InlineDataNode {
 		} else {
 			first_value_type.map(|fvt| {
 				let first = match fvt {
-					_ if fvt.is_integer() => ValueType::Int16,
+					_ if fvt.is_integer() => ValueType::Int128,
 					_ if fvt.is_floating_point() => ValueType::Float8,
 					_ => fvt,
 				};

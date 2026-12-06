@@ -110,7 +110,7 @@ fn the_i256_key_layout_is_pinned() {
 
 #[test]
 fn a_narrow_int_key_is_the_precision_byte_then_the_i128_encoding() {
-	// Precision 38 must reuse the int16 key bytes, so the header is the only difference from an Int16 key.
+	// Precision 38 must reuse the int128 key bytes, so the header is the only difference from an Int128 key.
 	let key = decimal_key(&Decimal::parse("1.5").unwrap(), 76, 1);
 	let mut expected = vec![!76u8, !1u8];
 	expected.extend_from_slice(&reifydb_codec::key::encode_i256(i256::from_i128(15)));

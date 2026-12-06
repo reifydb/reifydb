@@ -16,13 +16,13 @@ fn test_promote_bool() {
 		(ValueType::Boolean, ValueType::Int2, ValueType::Boolean),
 		(ValueType::Boolean, ValueType::Int4, ValueType::Boolean),
 		(ValueType::Boolean, ValueType::Int8, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Int16, ValueType::Boolean),
+		(ValueType::Boolean, ValueType::Int128, ValueType::Boolean),
 		(ValueType::Boolean, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Boolean, ValueType::Uint1, ValueType::Boolean),
 		(ValueType::Boolean, ValueType::Uint2, ValueType::Boolean),
 		(ValueType::Boolean, ValueType::Uint4, ValueType::Boolean),
 		(ValueType::Boolean, ValueType::Uint8, ValueType::Boolean),
-		(ValueType::Boolean, ValueType::Uint16, ValueType::Boolean),
+		(ValueType::Boolean, ValueType::Uint128, ValueType::Boolean),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -39,13 +39,13 @@ fn test_promote_float4() {
 		(ValueType::Float4, ValueType::Int2, ValueType::Float8),
 		(ValueType::Float4, ValueType::Int4, ValueType::Float8),
 		(ValueType::Float4, ValueType::Int8, ValueType::Float8),
-		(ValueType::Float4, ValueType::Int16, ValueType::Float8),
+		(ValueType::Float4, ValueType::Int128, ValueType::Float8),
 		(ValueType::Float4, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Float4, ValueType::Uint1, ValueType::Float8),
 		(ValueType::Float4, ValueType::Uint2, ValueType::Float8),
 		(ValueType::Float4, ValueType::Uint4, ValueType::Float8),
 		(ValueType::Float4, ValueType::Uint8, ValueType::Float8),
-		(ValueType::Float4, ValueType::Uint16, ValueType::Float8),
+		(ValueType::Float4, ValueType::Uint128, ValueType::Float8),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -62,13 +62,13 @@ fn test_promote_float8() {
 		(ValueType::Float8, ValueType::Int2, ValueType::Float8),
 		(ValueType::Float8, ValueType::Int4, ValueType::Float8),
 		(ValueType::Float8, ValueType::Int8, ValueType::Float8),
-		(ValueType::Float8, ValueType::Int16, ValueType::Float8),
+		(ValueType::Float8, ValueType::Int128, ValueType::Float8),
 		(ValueType::Float8, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Float8, ValueType::Uint1, ValueType::Float8),
 		(ValueType::Float8, ValueType::Uint2, ValueType::Float8),
 		(ValueType::Float8, ValueType::Uint4, ValueType::Float8),
 		(ValueType::Float8, ValueType::Uint8, ValueType::Float8),
-		(ValueType::Float8, ValueType::Uint16, ValueType::Float8),
+		(ValueType::Float8, ValueType::Uint128, ValueType::Float8),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -84,14 +84,14 @@ fn test_promote_int1() {
 		(ValueType::Int1, ValueType::Int1, ValueType::Int2),
 		(ValueType::Int1, ValueType::Int2, ValueType::Int4),
 		(ValueType::Int1, ValueType::Int4, ValueType::Int8),
-		(ValueType::Int1, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int1, ValueType::Int16, ValueType::Int16),
+		(ValueType::Int1, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int1, ValueType::Int128, ValueType::Int128),
 		(ValueType::Int1, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Int1, ValueType::Uint1, ValueType::Int2),
 		(ValueType::Int1, ValueType::Uint2, ValueType::Int4),
 		(ValueType::Int1, ValueType::Uint4, ValueType::Int8),
-		(ValueType::Int1, ValueType::Uint8, ValueType::Int16),
-		(ValueType::Int1, ValueType::Uint16, ValueType::Int16),
+		(ValueType::Int1, ValueType::Uint8, ValueType::Int128),
+		(ValueType::Int1, ValueType::Uint128, ValueType::Int128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -107,14 +107,14 @@ fn test_promote_int2() {
 		(ValueType::Int2, ValueType::Int1, ValueType::Int4),
 		(ValueType::Int2, ValueType::Int2, ValueType::Int4),
 		(ValueType::Int2, ValueType::Int4, ValueType::Int8),
-		(ValueType::Int2, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int2, ValueType::Int16, ValueType::Int16),
+		(ValueType::Int2, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int2, ValueType::Int128, ValueType::Int128),
 		(ValueType::Int2, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Int2, ValueType::Uint1, ValueType::Int4),
 		(ValueType::Int2, ValueType::Uint2, ValueType::Int4),
 		(ValueType::Int2, ValueType::Uint4, ValueType::Int8),
-		(ValueType::Int2, ValueType::Uint8, ValueType::Int16),
-		(ValueType::Int2, ValueType::Uint16, ValueType::Int16),
+		(ValueType::Int2, ValueType::Uint8, ValueType::Int128),
+		(ValueType::Int2, ValueType::Uint128, ValueType::Int128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -130,14 +130,14 @@ fn test_promote_int4() {
 		(ValueType::Int4, ValueType::Int1, ValueType::Int8),
 		(ValueType::Int4, ValueType::Int2, ValueType::Int8),
 		(ValueType::Int4, ValueType::Int4, ValueType::Int8),
-		(ValueType::Int4, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int4, ValueType::Int16, ValueType::Int16),
+		(ValueType::Int4, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int4, ValueType::Int128, ValueType::Int128),
 		(ValueType::Int4, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Int4, ValueType::Uint1, ValueType::Int8),
 		(ValueType::Int4, ValueType::Uint2, ValueType::Int8),
 		(ValueType::Int4, ValueType::Uint4, ValueType::Int8),
-		(ValueType::Int4, ValueType::Uint8, ValueType::Int16),
-		(ValueType::Int4, ValueType::Uint16, ValueType::Int16),
+		(ValueType::Int4, ValueType::Uint8, ValueType::Int128),
+		(ValueType::Int4, ValueType::Uint128, ValueType::Int128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -150,17 +150,17 @@ fn test_promote_int8() {
 		(ValueType::Int8, ValueType::Boolean, ValueType::Boolean),
 		(ValueType::Int8, ValueType::Float4, ValueType::Float8),
 		(ValueType::Int8, ValueType::Float8, ValueType::Float8),
-		(ValueType::Int8, ValueType::Int1, ValueType::Int16),
-		(ValueType::Int8, ValueType::Int2, ValueType::Int16),
-		(ValueType::Int8, ValueType::Int4, ValueType::Int16),
-		(ValueType::Int8, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int8, ValueType::Int16, ValueType::Int16),
+		(ValueType::Int8, ValueType::Int1, ValueType::Int128),
+		(ValueType::Int8, ValueType::Int2, ValueType::Int128),
+		(ValueType::Int8, ValueType::Int4, ValueType::Int128),
+		(ValueType::Int8, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int8, ValueType::Int128, ValueType::Int128),
 		(ValueType::Int8, ValueType::Utf8, ValueType::Utf8),
-		(ValueType::Int8, ValueType::Uint1, ValueType::Int16),
-		(ValueType::Int8, ValueType::Uint2, ValueType::Int16),
-		(ValueType::Int8, ValueType::Uint4, ValueType::Int16),
-		(ValueType::Int8, ValueType::Uint8, ValueType::Int16),
-		(ValueType::Int8, ValueType::Uint16, ValueType::Int16),
+		(ValueType::Int8, ValueType::Uint1, ValueType::Int128),
+		(ValueType::Int8, ValueType::Uint2, ValueType::Int128),
+		(ValueType::Int8, ValueType::Uint4, ValueType::Int128),
+		(ValueType::Int8, ValueType::Uint8, ValueType::Int128),
+		(ValueType::Int8, ValueType::Uint128, ValueType::Int128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -168,22 +168,22 @@ fn test_promote_int8() {
 }
 
 #[test]
-fn test_promote_int16() {
+fn test_promote_int128() {
 	let cases = [
-		(ValueType::Int16, ValueType::Boolean, ValueType::Boolean),
-		(ValueType::Int16, ValueType::Float4, ValueType::Float8),
-		(ValueType::Int16, ValueType::Float8, ValueType::Float8),
-		(ValueType::Int16, ValueType::Int1, ValueType::Int16),
-		(ValueType::Int16, ValueType::Int2, ValueType::Int16),
-		(ValueType::Int16, ValueType::Int4, ValueType::Int16),
-		(ValueType::Int16, ValueType::Int8, ValueType::Int16),
-		(ValueType::Int16, ValueType::Int16, ValueType::Int16),
-		(ValueType::Int16, ValueType::Utf8, ValueType::Utf8),
-		(ValueType::Int16, ValueType::Uint1, ValueType::Int16),
-		(ValueType::Int16, ValueType::Uint2, ValueType::Int16),
-		(ValueType::Int16, ValueType::Uint4, ValueType::Int16),
-		(ValueType::Int16, ValueType::Uint8, ValueType::Int16),
-		(ValueType::Int16, ValueType::Uint16, ValueType::Int16),
+		(ValueType::Int128, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Int128, ValueType::Float4, ValueType::Float8),
+		(ValueType::Int128, ValueType::Float8, ValueType::Float8),
+		(ValueType::Int128, ValueType::Int1, ValueType::Int128),
+		(ValueType::Int128, ValueType::Int2, ValueType::Int128),
+		(ValueType::Int128, ValueType::Int4, ValueType::Int128),
+		(ValueType::Int128, ValueType::Int8, ValueType::Int128),
+		(ValueType::Int128, ValueType::Int128, ValueType::Int128),
+		(ValueType::Int128, ValueType::Utf8, ValueType::Utf8),
+		(ValueType::Int128, ValueType::Uint1, ValueType::Int128),
+		(ValueType::Int128, ValueType::Uint2, ValueType::Int128),
+		(ValueType::Int128, ValueType::Uint4, ValueType::Int128),
+		(ValueType::Int128, ValueType::Uint8, ValueType::Int128),
+		(ValueType::Int128, ValueType::Uint128, ValueType::Int128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -200,13 +200,13 @@ fn test_promote_string() {
 		ValueType::Int2,
 		ValueType::Int4,
 		ValueType::Int8,
-		ValueType::Int16,
+		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
 		ValueType::Uint8,
-		ValueType::Uint16,
+		ValueType::Uint128,
 	];
 	for ty in kinds {
 		assert_eq!(ValueType::promote(ValueType::Utf8, ty), ValueType::Utf8);
@@ -222,14 +222,14 @@ fn test_promote_uint1() {
 		(ValueType::Uint1, ValueType::Int1, ValueType::Int2),
 		(ValueType::Uint1, ValueType::Int2, ValueType::Int4),
 		(ValueType::Uint1, ValueType::Int4, ValueType::Int8),
-		(ValueType::Uint1, ValueType::Int8, ValueType::Int16),
-		(ValueType::Uint1, ValueType::Int16, ValueType::Int16),
+		(ValueType::Uint1, ValueType::Int8, ValueType::Int128),
+		(ValueType::Uint1, ValueType::Int128, ValueType::Int128),
 		(ValueType::Uint1, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Uint1, ValueType::Uint1, ValueType::Uint2),
 		(ValueType::Uint1, ValueType::Uint2, ValueType::Uint4),
 		(ValueType::Uint1, ValueType::Uint4, ValueType::Uint8),
-		(ValueType::Uint1, ValueType::Uint8, ValueType::Uint16),
-		(ValueType::Uint1, ValueType::Uint16, ValueType::Uint16),
+		(ValueType::Uint1, ValueType::Uint8, ValueType::Uint128),
+		(ValueType::Uint1, ValueType::Uint128, ValueType::Uint128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -245,14 +245,14 @@ fn test_promote_uint2() {
 		(ValueType::Uint2, ValueType::Int1, ValueType::Int4),
 		(ValueType::Uint2, ValueType::Int2, ValueType::Int4),
 		(ValueType::Uint2, ValueType::Int4, ValueType::Int8),
-		(ValueType::Uint2, ValueType::Int8, ValueType::Int16),
-		(ValueType::Uint2, ValueType::Int16, ValueType::Int16),
+		(ValueType::Uint2, ValueType::Int8, ValueType::Int128),
+		(ValueType::Uint2, ValueType::Int128, ValueType::Int128),
 		(ValueType::Uint2, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Uint2, ValueType::Uint1, ValueType::Uint4),
 		(ValueType::Uint2, ValueType::Uint2, ValueType::Uint4),
 		(ValueType::Uint2, ValueType::Uint4, ValueType::Uint8),
-		(ValueType::Uint2, ValueType::Uint8, ValueType::Uint16),
-		(ValueType::Uint2, ValueType::Uint16, ValueType::Uint16),
+		(ValueType::Uint2, ValueType::Uint8, ValueType::Uint128),
+		(ValueType::Uint2, ValueType::Uint128, ValueType::Uint128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -268,14 +268,14 @@ fn test_promote_uint4() {
 		(ValueType::Uint4, ValueType::Int1, ValueType::Int8),
 		(ValueType::Uint4, ValueType::Int2, ValueType::Int8),
 		(ValueType::Uint4, ValueType::Int4, ValueType::Int8),
-		(ValueType::Uint4, ValueType::Int8, ValueType::Int16),
-		(ValueType::Uint4, ValueType::Int16, ValueType::Int16),
+		(ValueType::Uint4, ValueType::Int8, ValueType::Int128),
+		(ValueType::Uint4, ValueType::Int128, ValueType::Int128),
 		(ValueType::Uint4, ValueType::Utf8, ValueType::Utf8),
 		(ValueType::Uint4, ValueType::Uint1, ValueType::Uint8),
 		(ValueType::Uint4, ValueType::Uint2, ValueType::Uint8),
 		(ValueType::Uint4, ValueType::Uint4, ValueType::Uint8),
-		(ValueType::Uint4, ValueType::Uint8, ValueType::Uint16),
-		(ValueType::Uint4, ValueType::Uint16, ValueType::Uint16),
+		(ValueType::Uint4, ValueType::Uint8, ValueType::Uint128),
+		(ValueType::Uint4, ValueType::Uint128, ValueType::Uint128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -288,17 +288,17 @@ fn test_promote_uint8() {
 		(ValueType::Uint8, ValueType::Boolean, ValueType::Boolean),
 		(ValueType::Uint8, ValueType::Float4, ValueType::Float8),
 		(ValueType::Uint8, ValueType::Float8, ValueType::Float8),
-		(ValueType::Uint8, ValueType::Int1, ValueType::Int16),
-		(ValueType::Uint8, ValueType::Int2, ValueType::Int16),
-		(ValueType::Uint8, ValueType::Int4, ValueType::Int16),
-		(ValueType::Uint8, ValueType::Int8, ValueType::Int16),
-		(ValueType::Uint8, ValueType::Int16, ValueType::Int16),
+		(ValueType::Uint8, ValueType::Int1, ValueType::Int128),
+		(ValueType::Uint8, ValueType::Int2, ValueType::Int128),
+		(ValueType::Uint8, ValueType::Int4, ValueType::Int128),
+		(ValueType::Uint8, ValueType::Int8, ValueType::Int128),
+		(ValueType::Uint8, ValueType::Int128, ValueType::Int128),
 		(ValueType::Uint8, ValueType::Utf8, ValueType::Utf8),
-		(ValueType::Uint8, ValueType::Uint1, ValueType::Uint16),
-		(ValueType::Uint8, ValueType::Uint2, ValueType::Uint16),
-		(ValueType::Uint8, ValueType::Uint4, ValueType::Uint16),
-		(ValueType::Uint8, ValueType::Uint8, ValueType::Uint16),
-		(ValueType::Uint8, ValueType::Uint16, ValueType::Uint16),
+		(ValueType::Uint8, ValueType::Uint1, ValueType::Uint128),
+		(ValueType::Uint8, ValueType::Uint2, ValueType::Uint128),
+		(ValueType::Uint8, ValueType::Uint4, ValueType::Uint128),
+		(ValueType::Uint8, ValueType::Uint8, ValueType::Uint128),
+		(ValueType::Uint8, ValueType::Uint128, ValueType::Uint128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);
@@ -315,12 +315,12 @@ fn test_promote_any_is_absorbing() {
 		ValueType::Int2,
 		ValueType::Int4,
 		ValueType::Int8,
-		ValueType::Int16,
+		ValueType::Int128,
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
 		ValueType::Uint8,
-		ValueType::Uint16,
+		ValueType::Uint128,
 		ValueType::Utf8,
 		ValueType::Date,
 		ValueType::DateTime,
@@ -348,22 +348,22 @@ fn test_promote_any_is_absorbing() {
 }
 
 #[test]
-fn test_promote_uint16() {
+fn test_promote_uint128() {
 	let cases = [
-		(ValueType::Uint16, ValueType::Boolean, ValueType::Boolean),
-		(ValueType::Uint16, ValueType::Float4, ValueType::Float8),
-		(ValueType::Uint16, ValueType::Float8, ValueType::Float8),
-		(ValueType::Uint16, ValueType::Int1, ValueType::Int16),
-		(ValueType::Uint16, ValueType::Int2, ValueType::Int16),
-		(ValueType::Uint16, ValueType::Int4, ValueType::Int16),
-		(ValueType::Uint16, ValueType::Int8, ValueType::Int16),
-		(ValueType::Uint16, ValueType::Int16, ValueType::Int16),
-		(ValueType::Uint16, ValueType::Utf8, ValueType::Utf8),
-		(ValueType::Uint16, ValueType::Uint1, ValueType::Uint16),
-		(ValueType::Uint16, ValueType::Uint2, ValueType::Uint16),
-		(ValueType::Uint16, ValueType::Uint4, ValueType::Uint16),
-		(ValueType::Uint16, ValueType::Uint8, ValueType::Uint16),
-		(ValueType::Uint16, ValueType::Uint16, ValueType::Uint16),
+		(ValueType::Uint128, ValueType::Boolean, ValueType::Boolean),
+		(ValueType::Uint128, ValueType::Float4, ValueType::Float8),
+		(ValueType::Uint128, ValueType::Float8, ValueType::Float8),
+		(ValueType::Uint128, ValueType::Int1, ValueType::Int128),
+		(ValueType::Uint128, ValueType::Int2, ValueType::Int128),
+		(ValueType::Uint128, ValueType::Int4, ValueType::Int128),
+		(ValueType::Uint128, ValueType::Int8, ValueType::Int128),
+		(ValueType::Uint128, ValueType::Int128, ValueType::Int128),
+		(ValueType::Uint128, ValueType::Utf8, ValueType::Utf8),
+		(ValueType::Uint128, ValueType::Uint1, ValueType::Uint128),
+		(ValueType::Uint128, ValueType::Uint2, ValueType::Uint128),
+		(ValueType::Uint128, ValueType::Uint4, ValueType::Uint128),
+		(ValueType::Uint128, ValueType::Uint8, ValueType::Uint128),
+		(ValueType::Uint128, ValueType::Uint128, ValueType::Uint128),
 	];
 	for (left, right, expected) in cases {
 		assert_eq!(ValueType::promote(left, right), expected);

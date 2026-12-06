@@ -70,12 +70,12 @@ pub fn encode_plain(col: &ColumnView<'_>) -> Result<PlainEncoded, EncodeError> {
 		ViewData::Int2(c) => encode_fixed!(c, ValueType::Int2, i16),
 		ViewData::Int4(c) => encode_fixed!(c, ValueType::Int4, i32),
 		ViewData::Int8(c) => encode_fixed!(c, ValueType::Int8, i64),
-		ViewData::Int16(c) => encode_fixed!(slice: &wides::<i128>(c), ValueType::Int16, i128),
+		ViewData::Int128(c) => encode_fixed!(slice: &wides::<i128>(c), ValueType::Int128, i128),
 		ViewData::Uint1(c) => encode_fixed!(c, ValueType::Uint1, u8),
 		ViewData::Uint2(c) => encode_fixed!(c, ValueType::Uint2, u16),
 		ViewData::Uint4(c) => encode_fixed!(c, ValueType::Uint4, u32),
 		ViewData::Uint8(c) => encode_fixed!(c, ValueType::Uint8, u64),
-		ViewData::Uint16(c) => encode_fixed!(slice: &wides::<u128>(c), ValueType::Uint16, u128),
+		ViewData::Uint128(c) => encode_fixed!(slice: &wides::<u128>(c), ValueType::Uint128, u128),
 		ViewData::Date(c) => {
 			let slice: &[Date] = dates(c);
 			let mut buf = Vec::with_capacity(slice.len() * Date::ENCODED_SIZE);

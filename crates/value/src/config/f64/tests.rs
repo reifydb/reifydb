@@ -25,13 +25,13 @@ fn casts_every_unsigned_width() {
 		("b", Value::Uint2(2)),
 		("c", Value::Uint4(3)),
 		("d", Value::Uint8(4)),
-		("e", Value::Uint16(5)),
+		("e", Value::Uint128(5)),
 	]);
 	assert_eq!(cfg.f64("a").unwrap(), Some(1.0));
 	assert_eq!(cfg.f64("b").unwrap(), Some(2.0));
 	assert_eq!(cfg.f64("c").unwrap(), Some(3.0));
 	assert_eq!(cfg.f64("d").unwrap(), Some(4.0));
-	assert_eq!(cfg.f64("e").unwrap(), Some(5.0), "Uint16 coerces to f64");
+	assert_eq!(cfg.f64("e").unwrap(), Some(5.0), "Uint128 coerces to f64");
 }
 
 #[test]
@@ -41,13 +41,13 @@ fn casts_every_signed_width() {
 		("b", Value::Int2(-2)),
 		("c", Value::Int4(-3)),
 		("d", Value::Int8(-4)),
-		("e", Value::Int16(-5)),
+		("e", Value::Int128(-5)),
 	]);
 	assert_eq!(cfg.f64("a").unwrap(), Some(-1.0));
 	assert_eq!(cfg.f64("b").unwrap(), Some(-2.0));
 	assert_eq!(cfg.f64("c").unwrap(), Some(-3.0));
 	assert_eq!(cfg.f64("d").unwrap(), Some(-4.0));
-	assert_eq!(cfg.f64("e").unwrap(), Some(-5.0), "Int16 coerces to f64");
+	assert_eq!(cfg.f64("e").unwrap(), Some(-5.0), "Int128 coerces to f64");
 }
 
 #[test]

@@ -86,8 +86,8 @@ pub(crate) fn try_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 		ViewData::Uint2(c) => try_rle_fixed!(c, ValueType::Uint2, 2),
 		ViewData::Uint4(c) => try_rle_fixed!(c, ValueType::Uint4, 4),
 		ViewData::Uint8(c) => try_rle_fixed!(c, ValueType::Uint8, 8),
-		ViewData::Int16(c) => try_rle_fixed!(slice: &wides::<i128>(c), ValueType::Int16, 16),
-		ViewData::Uint16(c) => try_rle_fixed!(slice: &wides::<u128>(c), ValueType::Uint16, 16),
+		ViewData::Int128(c) => try_rle_fixed!(slice: &wides::<i128>(c), ValueType::Int128, 16),
+		ViewData::Uint128(c) => try_rle_fixed!(slice: &wides::<u128>(c), ValueType::Uint128, 16),
 		ViewData::Float4(c) => try_rle_fixed!(c, ValueType::Float4, 4),
 		ViewData::Float8(c) => try_rle_fixed!(c, ValueType::Float8, 8),
 		ViewData::Date(c) => {

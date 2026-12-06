@@ -92,7 +92,7 @@ impl RowShape {
 				(ValueType::Int8, ViewData::Int8(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<i64>(row, index, a.value(i)))
 				}
-				(ValueType::Int16, ViewData::Int16(a)) => {
+				(ValueType::Int128, ViewData::Int128(a)) => {
 					typed(self, rows, index, view, |row, i| match wide_at::<i128>(a, i) {
 						Some(value) => self.set::<i128>(row, index, value),
 						None => self.set_none(row, index),
@@ -110,7 +110,7 @@ impl RowShape {
 				(ValueType::Uint8, ViewData::Uint8(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<u64>(row, index, a.value(i)))
 				}
-				(ValueType::Uint16, ViewData::Uint16(a)) => {
+				(ValueType::Uint128, ViewData::Uint128(a)) => {
 					typed(self, rows, index, view, |row, i| match wide_at::<u128>(a, i) {
 						Some(value) => self.set::<u128>(row, index, value),
 						None => self.set_none(row, index),

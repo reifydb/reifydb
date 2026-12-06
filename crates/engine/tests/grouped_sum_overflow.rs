@@ -24,11 +24,11 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 
 #[test]
 fn an_overflowing_grouped_sum_fails_like_overflowing_addition_instead_of_wrapping() {
-	// int16 has no wider fixed type, so under the default error mode an overflowing sum must be an error.
+	// int128 has no wider fixed type, so under the default error mode an overflowing sum must be an error.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { a: int16, b: int16 }");
-	t.admin("CREATE TABLE test::t { g: int4, a: int16 }");
+	t.admin("CREATE TABLE test::p { a: int128, b: int128 }");
+	t.admin("CREATE TABLE test::t { g: int4, a: int128 }");
 	t.command("INSERT test::p [{ a: 170141183460469231731687303715884105727, b: 1 }]");
 	t.command("INSERT test::t [{ g: 1, a: 170141183460469231731687303715884105727 }, { g: 1, a: 1 }]");
 

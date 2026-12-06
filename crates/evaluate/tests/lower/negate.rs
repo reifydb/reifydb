@@ -26,7 +26,7 @@ fn every_signed_and_float_type_negates_like_the_old_path() {
 			value_type,
 			ValueType::Int1
 				| ValueType::Int2 | ValueType::Int4
-				| ValueType::Int8 | ValueType::Int16
+				| ValueType::Int8 | ValueType::Int128
 				| ValueType::Float4 | ValueType::Float8
 				| ValueType::Decimal { .. }
 		)
@@ -51,7 +51,7 @@ fn an_unsigned_column_negates_into_the_signed_type_of_its_width() {
 		(ValueType::Uint2, ValueType::Int2),
 		(ValueType::Uint4, ValueType::Int4),
 		(ValueType::Uint8, ValueType::Int8),
-		(ValueType::Uint16, ValueType::Int16),
+		(ValueType::Uint128, ValueType::Int128),
 	];
 
 	for (unsigned, signed) in widths {

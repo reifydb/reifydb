@@ -60,7 +60,7 @@ impl GetType for i64 {
 
 impl GetType for i128 {
 	fn get_type() -> ValueType {
-		ValueType::Int16
+		ValueType::Int128
 	}
 }
 
@@ -96,7 +96,7 @@ impl GetType for u64 {
 
 impl GetType for u128 {
 	fn get_type() -> ValueType {
-		ValueType::Uint16
+		ValueType::Uint128
 	}
 }
 

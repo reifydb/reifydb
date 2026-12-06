@@ -87,11 +87,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("9223372036854775807")}]);
         });
 
-        it('int16_param', async () => {
+        it('int128_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $int16_val}",
-                {int16_val: BigInt("170141183460469231731687303715884105727")},
-                [Shape.object({result: Shape.int16()})]
+                "MAP {result: $int128_val}",
+                {int128_val: BigInt("170141183460469231731687303715884105727")},
+                [Shape.object({result: Shape.int128()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("170141183460469231731687303715884105727")}]);
@@ -137,11 +137,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("18446744073709551615")}]);
         });
 
-        it('uint16_param', async () => {
+        it('uint128_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $uint16_val}",
-                {uint16_val: BigInt("340282366920938463463374607431768211455")},
-                [Shape.object({result: Shape.uint16()})]
+                "MAP {result: $uint128_val}",
+                {uint128_val: BigInt("340282366920938463463374607431768211455")},
+                [Shape.object({result: Shape.uint128()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("340282366920938463463374607431768211455")}]);
@@ -230,11 +230,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("9223372036854775807")}]);
         });
 
-        it('int16_param', async () => {
+        it('int128_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $int16_val}",
-                {int16_val: BigInt("170141183460469231731687303715884105727")},
-                [Shape.object({result: Shape.int16()})]
+                "MAP {result: $int128_val}",
+                {int128_val: BigInt("170141183460469231731687303715884105727")},
+                [Shape.object({result: Shape.int128()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("170141183460469231731687303715884105727")}]);
@@ -280,11 +280,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("18446744073709551615")}]);
         });
 
-        it('uint16_param', async () => {
+        it('uint128_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $uint16_val}",
-                {uint16_val: BigInt("340282366920938463463374607431768211455")},
-                [Shape.object({result: Shape.uint16()})]
+                "MAP {result: $uint128_val}",
+                {uint128_val: BigInt("340282366920938463463374607431768211455")},
+                [Shape.object({result: Shape.uint128()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("340282366920938463463374607431768211455")}]);

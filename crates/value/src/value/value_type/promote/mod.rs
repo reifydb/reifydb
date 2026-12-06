@@ -40,9 +40,9 @@ impl ValueType {
 		}
 
 		let signed_order =
-			[ValueType::Int1, ValueType::Int2, ValueType::Int4, ValueType::Int8, ValueType::Int16];
+			[ValueType::Int1, ValueType::Int2, ValueType::Int4, ValueType::Int8, ValueType::Int128];
 		let unsigned_order =
-			[ValueType::Uint1, ValueType::Uint2, ValueType::Uint4, ValueType::Uint8, ValueType::Uint16];
+			[ValueType::Uint1, ValueType::Uint2, ValueType::Uint4, ValueType::Uint8, ValueType::Uint128];
 
 		let is_signed = |k: &ValueType| signed_order.contains(k);
 		let is_unsigned = |k: &ValueType| unsigned_order.contains(k);
@@ -52,7 +52,7 @@ impl ValueType {
 			ValueType::Int2 | ValueType::Uint2 => 1,
 			ValueType::Int4 | ValueType::Uint4 => 2,
 			ValueType::Int8 | ValueType::Uint8 => 3,
-			ValueType::Int16 | ValueType::Uint16 => 4,
+			ValueType::Int128 | ValueType::Uint128 => 4,
 			_ => usize::MAX,
 		};
 
@@ -70,8 +70,8 @@ impl ValueType {
 				1 => ValueType::Int2,
 				2 => ValueType::Int4,
 				3 => ValueType::Int8,
-				4 => ValueType::Int16,
-				_ => ValueType::Int16,
+				4 => ValueType::Int128,
+				_ => ValueType::Int128,
 			};
 		}
 

@@ -90,7 +90,7 @@ impl Agg {
 	pub fn fold(self, values: &[i64]) -> Value {
 		assert!(!values.is_empty(), "a group with no live rows has no fold; the oracle must not publish one");
 		match self {
-			Agg::Sum => Value::Int16(values.iter().map(|v| *v as i128).sum()),
+			Agg::Sum => Value::Int128(values.iter().map(|v| *v as i128).sum()),
 			Agg::Count => Value::Int8(values.len() as i64),
 			Agg::Min => Value::Int8(*values.iter().min().expect("non-empty")),
 			Agg::Max => Value::Int8(*values.iter().max().expect("non-empty")),

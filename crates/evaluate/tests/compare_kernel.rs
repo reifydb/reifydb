@@ -136,8 +136,8 @@ fn signed_vs_unsigned_never_wraps() {
 fn i128_vs_u128_extremes() {
 	// Neither i128 nor u128 holds both sides; only the 256-bit storage target orders them right.
 	let result = compare::<LessThan>(
-		factory::int16("", [i128::MIN, i128::MAX]),
-		factory::uint16("", [u128::MAX, u128::MAX]),
+		factory::int128("", [i128::MIN, i128::MAX]),
+		factory::uint128("", [u128::MAX, u128::MAX]),
 	);
 	assert_eq!(bools(result), vec![Some(true), Some(true)]);
 }

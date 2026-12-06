@@ -90,7 +90,7 @@ pub(crate) fn decode_fixed_plain(
 				.map(|values| array_ref(Int32Array::from(values))),
 			ValueType::Int8 => decode_le_array::<i64>(data, row_count)
 				.map(|values| array_ref(Int64Array::from(values))),
-			ValueType::Int16 => {
+			ValueType::Int128 => {
 				decode_le_array::<i128>(data, row_count).map(|values| array_ref(wide_array(values)))
 			}
 			ValueType::Uint1 => {
@@ -102,7 +102,7 @@ pub(crate) fn decode_fixed_plain(
 				.map(|values| array_ref(UInt32Array::from(values))),
 			ValueType::Uint8 => decode_le_array::<u64>(data, row_count)
 				.map(|values| array_ref(UInt64Array::from(values))),
-			ValueType::Uint16 => {
+			ValueType::Uint128 => {
 				decode_le_array::<u128>(data, row_count).map(|values| array_ref(wide_array(values)))
 			}
 			ValueType::Date => decode_date_plain(data, row_count),

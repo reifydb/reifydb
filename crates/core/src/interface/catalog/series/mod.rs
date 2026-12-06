@@ -71,12 +71,12 @@ impl SeriesKey {
 			Value::Int2(v) => u64::try_from(v).ok(),
 			Value::Int4(v) => u64::try_from(v).ok(),
 			Value::Int8(v) => u64::try_from(v).ok(),
-			Value::Int16(v) => u64::try_from(v).ok(),
+			Value::Int128(v) => u64::try_from(v).ok(),
 			Value::Uint1(v) => Some(v as u64),
 			Value::Uint2(v) => Some(v as u64),
 			Value::Uint4(v) => Some(v as u64),
 			Value::Uint8(v) => Some(v),
-			Value::Uint16(v) => u64::try_from(v).ok(),
+			Value::Uint128(v) => u64::try_from(v).ok(),
 			Value::DateTime(dt) => self.datetime_key(dt),
 			_ => None,
 		}
@@ -111,14 +111,14 @@ impl SeriesKey {
 					ViewData::Int2(array) => u64::try_from(array.value(row)).ok(),
 					ViewData::Int4(array) => u64::try_from(array.value(row)).ok(),
 					ViewData::Int8(array) => u64::try_from(array.value(row)).ok(),
-					ViewData::Int16(array) => {
+					ViewData::Int128(array) => {
 						wide_at::<i128>(array, row).and_then(|v| u64::try_from(v).ok())
 					}
 					ViewData::Uint1(array) => Some(array.value(row) as u64),
 					ViewData::Uint2(array) => Some(array.value(row) as u64),
 					ViewData::Uint4(array) => Some(array.value(row) as u64),
 					ViewData::Uint8(array) => Some(array.value(row)),
-					ViewData::Uint16(array) => {
+					ViewData::Uint128(array) => {
 						wide_at::<u128>(array, row).and_then(|v| u64::try_from(v).ok())
 					}
 					ViewData::DateTime(array) => {
@@ -140,8 +140,8 @@ impl SeriesKey {
 			Some(ValueType::Uint2) => Value::Uint2(v as u16),
 			Some(ValueType::Uint4) => Value::Uint4(v as u32),
 			Some(ValueType::Uint8) => Value::Uint8(v),
-			Some(ValueType::Uint16) => Value::Uint16(v as u128),
-			Some(ValueType::Int16) => Value::Int16(v as i128),
+			Some(ValueType::Uint128) => Value::Uint128(v as u128),
+			Some(ValueType::Int128) => Value::Int128(v as i128),
 			Some(ValueType::DateTime) => {
 				let nanos: i128 = match self {
 					SeriesKey::DateTime {

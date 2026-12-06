@@ -104,7 +104,7 @@ impl PrimaryKeyEncoder {
 					let val = shape.get::<i64>(row, *table_idx);
 					self.shape.set_i64(&mut index_key, pk_idx, val);
 				}
-				ValueType::Int16 => {
+				ValueType::Int128 => {
 					let val = shape.get::<i128>(row, *table_idx);
 					self.shape.set_i128(&mut index_key, pk_idx, val);
 				}
@@ -124,7 +124,7 @@ impl PrimaryKeyEncoder {
 					let val = shape.get::<u64>(row, *table_idx);
 					self.shape.set_u64(&mut index_key, pk_idx, val);
 				}
-				ValueType::Uint16 => {
+				ValueType::Uint128 => {
 					let val = shape.get::<u128>(row, *table_idx);
 					self.shape.set_u128(&mut index_key, pk_idx, val);
 				}

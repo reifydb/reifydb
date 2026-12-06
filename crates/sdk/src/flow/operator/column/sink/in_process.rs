@@ -194,7 +194,7 @@ impl RowSink for InProcessRowSink {
 		self.scalar(col, ValueKind::Uint8, "u64")
 	}
 	fn u128_column(&mut self, col: usize) -> Result<impl ColumnWriter<u128> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint16, "u128")
+		self.scalar(col, ValueKind::Uint128, "u128")
 	}
 	fn i8_column(&mut self, col: usize) -> Result<impl ColumnWriter<i8> + '_, SdkError> {
 		self.scalar(col, ValueKind::Int1, "i8")
@@ -209,7 +209,7 @@ impl RowSink for InProcessRowSink {
 		self.scalar(col, ValueKind::Int8, "i64")
 	}
 	fn i128_column(&mut self, col: usize) -> Result<impl ColumnWriter<i128> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int16, "i128")
+		self.scalar(col, ValueKind::Int128, "i128")
 	}
 	fn f32_column(&mut self, col: usize) -> Result<impl ColumnWriter<f32> + '_, SdkError> {
 		Ok(NoneOnNan(self.scalar::<f32>(col, ValueKind::Float4, "f32")?))

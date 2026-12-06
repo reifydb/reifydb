@@ -30,18 +30,18 @@ fn repeat(args: Vec<(FieldRef, ArrayRef)>, row_count: usize) -> Result<(FieldRef
 
 #[test]
 fn text_repeat_takes_every_integer_type_as_its_count() {
-	// A sum over int4 answers int16; a count type left out fails every view that repeats by a sum.
+	// A sum over int4 answers int128; a count type left out fails every view that repeats by a sum.
 	let counts = [
 		Value::int1(3i8),
 		Value::int2(3i16),
 		Value::int4(3i32),
 		Value::int8(3i64),
-		Value::int16(3i128),
+		Value::int128(3i128),
 		Value::uint1(3u8),
 		Value::uint2(3u16),
 		Value::uint4(3u32),
 		Value::uint8(3u64),
-		Value::uint16(3u128),
+		Value::uint128(3u128),
 	];
 	for count in counts {
 		let ty = count.get_type();
@@ -55,7 +55,7 @@ fn text_repeat_takes_every_integer_type_as_its_count() {
 #[test]
 fn text_repeat_count_past_i64_is_out_of_range() {
 	// A wide count narrowed by a plain cast wraps around and repeats a wrong number of times.
-	let count = Value::int16(i64::MAX as i128 + 1);
+	let count = Value::int128(i64::MAX as i128 + 1);
 	let err = repeat(vec![utf8("arg0", ["x"]), from_many("arg1", count, 1)], 1)
 		.expect_err("a count past i64 must be refused");
 	match err {
@@ -82,7 +82,7 @@ fn text_repeat_rejects_a_non_integer_count_even_with_no_rows() {
 			assert_eq!(argument_index, 1);
 			assert_eq!(actual, ValueType::Utf8);
 			assert_eq!(expected.len(), 10, "every integer type is named: {expected:?}");
-			assert!(expected.contains(&ValueType::Int16), "int16 is named: {expected:?}");
+			assert!(expected.contains(&ValueType::Int128), "int128 is named: {expected:?}");
 		}
 		other => panic!("expected an argument type error, got {other:?}"),
 	}

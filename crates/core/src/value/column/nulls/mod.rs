@@ -55,7 +55,7 @@ pub fn with_nulls(column: (FieldRef, ArrayRef), nulls: NullBuffer) -> Result<(Fi
 
 pub fn none_filler(ty: &ValueType, data_type: &DataType) -> ArrayRef {
 	match ty.inner_type() {
-		ValueType::Int16 => {
+		ValueType::Int128 => {
 			Arc::new(fixed_array::attach_nulls(wide_array([0i128]), Some(NullBuffer::new_null(1))))
 		}
 		_ => new_null_array(data_type, 1),

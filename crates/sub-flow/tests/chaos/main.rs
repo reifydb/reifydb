@@ -286,8 +286,8 @@ chaos_test!(window_tumbling_max_drop_chaos, |seed| {
 fn the_window_folds_are_stated_independently_of_the_slots_they_check() {
 	// Same role as the aggregate's width pin: a mismatch between what the slot emits and what the
 	// oracle renders shows up as a divergence whose two sides print identically. Sum promotes an int8
-	// input to int16; min and max hand the input width back.
-	assert_eq!(Fold::Sum.apply(&[1, 2, 3]), Value::Int16(6));
+	// input to int128; min and max hand the input width back.
+	assert_eq!(Fold::Sum.apply(&[1, 2, 3]), Value::Int128(6));
 	assert_eq!(Fold::Min.apply(&[3, 1, 2]), Value::Int8(1));
 	assert_eq!(Fold::Max.apply(&[3, 1, 2]), Value::Int8(3));
 }
@@ -621,15 +621,15 @@ fn an_aggregate_operator_can_be_built_and_driven() {
 #[test]
 fn the_aggregate_fold_is_stated_independently_of_the_monoid_it_checks() {
 	// The oracle's whole value rests on not being the operator's own arithmetic, so what it computes
-	// is worth stating outright: sum promotes an int8 input to int16, count reports int8 whatever it
+	// is worth stating outright: sum promotes an int8 input to int128, count reports int8 whatever it
 	// counted, and min and max hand the input width back.
-	assert_eq!(Agg::Sum.fold(&[1, 2, 3]), Value::Int16(6));
+	assert_eq!(Agg::Sum.fold(&[1, 2, 3]), Value::Int128(6));
 	assert_eq!(Agg::Count.fold(&[1, 2, 3]), Value::Int8(3));
 	assert_eq!(Agg::Min.fold(&[3, 1, 2]), Value::Int8(1));
 	assert_eq!(Agg::Max.fold(&[3, 1, 2]), Value::Int8(3));
 
 	// Sum must not overflow the way an int8 accumulator would, which is the reason for the promotion.
-	assert_eq!(Agg::Sum.fold(&[i64::MAX, i64::MAX]), Value::Int16(i64::MAX as i128 * 2));
+	assert_eq!(Agg::Sum.fold(&[i64::MAX, i64::MAX]), Value::Int128(i64::MAX as i128 * 2));
 }
 
 #[test]
@@ -847,7 +847,7 @@ fn a_filter_publishes_a_crossing_as_an_insert_or_a_remove_not_an_update() {
 fn the_rowwise_operators_emit_what_their_oracles_render() {
 	// The bridge between each shape's RQL and its hand-written Rust answer, asserted on one row so a
 	// disagreement reports as a type or arithmetic mismatch here rather than as a divergent view
-	// inside a sweep. Widths matter: `values_match` compares Values, so an Int8 and an Int16 holding
+	// inside a sweep. Widths matter: `values_match` compares Values, so an Int8 and an Int128 holding
 	// the same number are a divergence whose two sides print identically.
 	for shape in operators::rowwise::MATRIX {
 		let mut harness = Harness::new(|runtime| operators::rowwise::build(shape, runtime));
@@ -2152,7 +2152,7 @@ fn a_rolling_update_dropped_past_the_immutable_line_then_removed_publishes_the_s
 		.next_back()
 		.and_then(|diff| diff.post())
 		.expect("the remove must republish the window");
-	assert_eq!(user_values(post, 0)[1], Value::Int16(15), "the sum must be that of the remaining rows");
+	assert_eq!(user_values(post, 0)[1], Value::Int128(15), "the sum must be that of the remaining rows");
 }
 
 #[test]
@@ -2231,7 +2231,7 @@ fn a_rolling_update_moved_across_panes_and_dropped_then_removed_publishes_the_su
 		.next_back()
 		.and_then(|diff| diff.post())
 		.expect("the remove must republish the window");
-	assert_eq!(user_values(post, 0)[1], Value::Int16(22), "the sum must be that of the remaining rows");
+	assert_eq!(user_values(post, 0)[1], Value::Int128(22), "the sum must be that of the remaining rows");
 }
 
 #[test]
