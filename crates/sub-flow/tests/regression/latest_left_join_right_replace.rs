@@ -10,29 +10,29 @@ fn make_db(partitioned: bool) -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
-	db.admin("CREATE TABLE app::price { k: utf8, p: int8 }");
+	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
 	let partition = if partitioned {
 		", partition: { by: { k } }"
 	} else {
 		""
 	};
 	db.admin(&format!(
-		"CREATE DEFERRED RINGBUFFER VIEW app::current {{ k: utf8, p: int8 }} WITH {{ capacity: 1{partition} }} AS {{ FROM app::price }}"
+		"CREATE DEFERRED RINGBUFFER VIEW app::current {{ k: utf8, p: int64 }} WITH {{ capacity: 1{partition} }} AS {{ FROM app::price }}"
 	));
-	db.admin("CREATE DEFERRED VIEW app::total { total: Option(int8), rows: int8, priced: int8 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::total { total: Option(int64), rows: int64, priced: int64 } AS { \
 		 FROM app::bar \
 		 LEFT JOIN { FROM app::current } AS c USING (k, c.k) WITH { latest: true } \
 		 AGGREGATE { total: math::sum(c_p), rows: math::count(n), priced: math::count(c_p) } BY {} }");
 	db
 }
 
-fn int8(value: Value) -> Option<i64> {
+fn int64(value: Value) -> Option<i64> {
 	match value {
-		Value::Int8(v) => Some(v),
+		Value::Int64(v) => Some(v),
 		Value::None {
 			..
 		} => None,
-		other => panic!("expected an int8 or none, got {other:?}"),
+		other => panic!("expected an int64 or none, got {other:?}"),
 	}
 }
 
@@ -47,7 +47,7 @@ fn totals(db: &TestDb) -> (Option<i64>, i64, i64) {
 		})
 		.collect();
 	let [total, rows, priced] = <[Value; 3]>::try_from(values).expect("the total view has three columns");
-	(int8(total), int8(rows).expect("rows is never none"), int8(priced).expect("priced is never none"))
+	(int64(total), int64(rows).expect("rows is never none"), int64(priced).expect("priced is never none"))
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn a_right_replace_inside_one_command_ends_on_the_newest_price() {
 	let (field, array) = user_columns(batch).nth(1).expect("the ring view has a price column");
 	let column = ColumnView::try_from((array, field.as_ref())).expect("the price column reads");
 	assert_eq!(column.len(), 1, "a capacity one ring keeps exactly one price per key");
-	let newest = int8(column.get_value(0)).expect("the kept price is never none");
+	let newest = int64(column.get_value(0)).expect("the kept price is never none");
 	assert_eq!(totals(&db), (Some(2 * newest), 2, 2));
 }
 
@@ -131,8 +131,8 @@ fn make_picked_db() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
-	db.admin("CREATE TABLE app::quote { id: int4, k: utf8, p: int8 }");
-	db.admin("CREATE DEFERRED VIEW app::total { total: Option(int8), rows: int8, priced: int8 } AS { \
+	db.admin("CREATE TABLE app::quote { id: int4, k: utf8, p: int64 }");
+	db.admin("CREATE DEFERRED VIEW app::total { total: Option(int64), rows: int64, priced: int64 } AS { \
 		 FROM app::bar \
 		 LEFT JOIN { FROM app::quote } AS c USING (k, c.k) WITH { latest: { c.p: desc } } \
 		 AGGREGATE { total: math::sum(c_p), rows: math::count(n), priced: math::count(c_p) } BY {} }");
@@ -167,11 +167,11 @@ fn a_ring_eviction_that_moves_the_winner_slot_to_another_key_leaves_one_fresh_wi
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
-	db.admin("CREATE TABLE app::price { k: utf8, p: int8 }");
+	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
 	db.admin(
-		"CREATE DEFERRED RINGBUFFER VIEW app::current { k: utf8, p: int8 } WITH { capacity: 2 } AS { FROM app::price }",
+		"CREATE DEFERRED RINGBUFFER VIEW app::current { k: utf8, p: int64 } WITH { capacity: 2 } AS { FROM app::price }",
 	);
-	db.admin("CREATE DEFERRED VIEW app::total { total: Option(int8), rows: int8, priced: int8 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::total { total: Option(int64), rows: int64, priced: int64 } AS { \
 		 FROM app::bar \
 		 LEFT JOIN { FROM app::current } AS c USING (k, c.k) WITH { latest: { c.p: desc } } \
 		 AGGREGATE { total: math::sum(c_p), rows: math::count(n), priced: math::count(c_p) } BY {} }");
@@ -196,10 +196,10 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE DICTIONARY app::keys FOR utf8 AS uint4");
 	db.admin("CREATE TABLE app::bar { k: utf8 WITH { dictionary: app::keys }, n: int4 }");
-	db.admin("CREATE TABLE app::price { k: utf8 WITH { dictionary: app::keys }, p: int8 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW app::current { k: utf8 WITH { dictionary: app::keys }, p: int8 } \
+	db.admin("CREATE TABLE app::price { k: utf8 WITH { dictionary: app::keys }, p: int64 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW app::current { k: utf8 WITH { dictionary: app::keys }, p: int64 } \
 		 WITH { capacity: 1, partition: { by: { k } } } AS { FROM app::price }");
-	db.admin("CREATE DEFERRED VIEW app::joined { k: utf8, rk: Option(utf8), p: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::joined { k: utf8, rk: Option(utf8), p: Option(int64) } AS { \
 		 FROM app::bar LEFT JOIN { FROM app::current } AS c USING (k, c.k) WITH { latest: true } \
 		 MAP { k: k, rk: c_k, p: c_p } }");
 	db.command("INSERT app::bar [{ k: 'a', n: 1 }, { k: 'b', n: 2 }]");
@@ -224,8 +224,8 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	assert_eq!(
 		rows,
 		vec![
-			(Value::Utf8("a".into()), Value::Utf8("a".into()), Value::Int8(11)),
-			(Value::Utf8("b".into()), Value::Utf8("b".into()), Value::Int8(21)),
+			(Value::Utf8("a".into()), Value::Utf8("a".into()), Value::Int64(11)),
+			(Value::Utf8("b".into()), Value::Utf8("b".into()), Value::Int64(21)),
 		],
 		"both keys must join their replaced price with left and right keys decoded to text"
 	);

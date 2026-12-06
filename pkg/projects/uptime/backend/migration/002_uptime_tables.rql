@@ -24,7 +24,7 @@ CREATE MIGRATION 'uptime_tables' {
         monitor_id: uuid7,
         owner: identity_id,
         region_id: uuid7,
-        probe: Option(identity_id),
+        probe: Option(identityid),
         checked_at: datetime,
         success: bool,
         response_time: Option(duration),

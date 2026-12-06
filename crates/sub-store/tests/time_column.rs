@@ -176,9 +176,9 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 	// The series schema is built on a separate path, so without this pin it can regress while tables stay green.
 	let mut db = db();
 	db.admin(
-		"CREATE SERIES test::timed { k: uint8, at: datetime, value: float8 } WITH { key: k, time: event(at) }",
+		"CREATE SERIES test::timed { k: uint64, at: datetime, value: float64 } WITH { key: k, time: event(at) }",
 	);
-	db.admin("CREATE SERIES test::timeless { k: uint8, at: datetime, value: float8 } WITH { key: k }");
+	db.admin("CREATE SERIES test::timeless { k: uint64, at: datetime, value: float64 } WITH { key: k }");
 	let rows: Vec<String> =
 		(0u64..=11).map(|k| format!("{{k: {k}, at: @2020-01-01T00:00:{k:02}Z, value: {k}.0}}")).collect();
 	for series in ["timed", "timeless"] {
@@ -233,8 +233,8 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 					.expect("k column")
 					.get_value(row)
 				{
-					Value::Uint8(v) => v,
-					other => panic!("row {row}: expected Uint8, got {other:?}"),
+					Value::Uint64(v) => v,
+					other => panic!("row {row}: expected Uint64, got {other:?}"),
 				};
 				assert_eq!(datetime_at(&batch, "at", row), at(k), "row {row}: populator value");
 				if timed {
@@ -260,7 +260,7 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 
 fn stamped(created: DateTime, timed: bool) -> RecordBatch {
 	let columns = batch::batch(vec![factory::int4("id", [1, 2])]).expect("id batch");
-	let columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint8("#rownum", [1u64, 2]).1)
+	let columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1)
 		.expect("#rownum");
 	let columns =
 		with_system_column(columns, SystemColumn::CreatedAt, factory::datetime("#created_at", [created; 2]).1)

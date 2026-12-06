@@ -52,7 +52,7 @@ fn engine() -> TestEngine {
 
 #[test]
 fn a_left_join_that_matches_nothing_keeps_the_declared_type_of_the_right_columns() {
-	// Every right cell is none, so a type read off the values reports Option(boolean) instead of int4.
+	// Every right cell is none, so a type read off the values reports Option(bool) instead of int4.
 	let t = engine();
 	t.command("INSERT test::l [{ k: 1, v: 10 }, { k: 2, v: 20 }]");
 	t.command("INSERT test::r [{ k: 8, w: 80 }]");

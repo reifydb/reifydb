@@ -55,12 +55,12 @@ impl BaseVTable for SystemViews {
 
 		let views = CatalogStore::list_views_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, views.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint8, views.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, views.len());
+		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, views.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, views.len());
 		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, views.len());
 		let mut storages = ColumnBuilder::with_capacity(ValueType::Utf8, views.len());
-		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint8, views.len());
+		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint64, views.len());
 
 		for view in views {
 			ids.push(view.id().0);
@@ -79,8 +79,8 @@ impl BaseVTable for SystemViews {
 			primary_keys.push_value(
 				view.primary_key()
 					.map(|pk| pk.id.0)
-					.map(Value::Uint8)
-					.unwrap_or(Value::none_of(ValueType::Uint8)),
+					.map(Value::Uint64)
+					.unwrap_or(Value::none_of(ValueType::Uint64)),
 			);
 		}
 

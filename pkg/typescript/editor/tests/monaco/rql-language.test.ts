@@ -289,8 +289,8 @@ describe('RQL Monarch tokenization', () => {
             expect(tokens[0].type).toBe('type.rql');
         });
 
-        it('float8 is type', () => {
-            const tokens = tokenizeLine(lexer, 'float8');
+        it('float64 is type', () => {
+            const tokens = tokenizeLine(lexer, 'float64');
             expect(tokens[0].type).toBe('type.rql');
         });
 
@@ -485,11 +485,11 @@ describe('RQL Monarch tokenization', () => {
             expect(types).toContain('type.rql');           // datetime, duration
         });
 
-        it('cast with boolean alias', () => {
-            const tokens = tokenizeLine(lexer, 'cast(x, boolean)');
+        it('cast with bool type', () => {
+            const tokens = tokenizeLine(lexer, 'cast(x, bool)');
             const types = tokens.map(t => t.type);
             expect(types).toContain('keyword.rql');        // cast
-            expect(types).toContain('type.rql');           // boolean
+            expect(types).toContain('type.rql');           // bool
         });
 
         it('Option(decimal) container type', () => {

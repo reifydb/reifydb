@@ -12,11 +12,11 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
-	t.admin("CREATE ENUM s::shape { Circle { radius: float8 }, Square { side: float8 } }");
-	t.admin("CREATE TABLE s::t { a: int8, b: int4 }");
-	t.admin("CREATE RINGBUFFER s::r { a: int8, b: int4 } WITH { capacity: 10 }");
-	t.admin("CREATE QUEUE s::q { a: int8, b: int4 } WITH { fifo: {} }");
-	t.admin("CREATE SERIES s::x { a: int8, b: int4 } WITH { key: a }");
+	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Square { side: float64 } }");
+	t.admin("CREATE TABLE s::t { a: int64, b: int4 }");
+	t.admin("CREATE RINGBUFFER s::r { a: int64, b: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE QUEUE s::q { a: int64, b: int4 } WITH { fifo: {} }");
+	t.admin("CREATE SERIES s::x { a: int64, b: int4 } WITH { key: a }");
 	t.admin("CREATE SERIES s::m { ts: datetime, val: int4 } WITH { key: ts, tag: s::status }");
 	t.admin("CREATE DICTIONARY s::d FOR utf8 AS uint4");
 	t.admin("CREATE TABLE s::g { id: int4, shape: s::shape }");

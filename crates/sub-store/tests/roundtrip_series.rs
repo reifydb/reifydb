@@ -31,7 +31,7 @@ fn series_materialization_populates_block_store() {
 	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 
 	db.command(
 		"INSERT test::s [\
@@ -106,12 +106,12 @@ fn series_materialization_populates_block_store() {
 
 		for i in 0..data.len() {
 			let k = match k_col.get_value(i) {
-				Value::Uint8(v) => v,
-				other => panic!("row {i}: expected Uint8, got {other:?}"),
+				Value::Uint64(v) => v,
+				other => panic!("row {i}: expected Uint64, got {other:?}"),
 			};
 			let v = match v_col.get_value(i) {
-				Value::Float8(v) => f64::from(v),
-				other => panic!("row {i}: expected Float8, got {other:?}"),
+				Value::Float64(v) => f64::from(v),
+				other => panic!("row {i}: expected Float64, got {other:?}"),
 			};
 			assert_eq!(v, k as f64, "value should equal key for k={k}");
 			assert!(all_keys.insert(k), "duplicate key {k} across blocks");

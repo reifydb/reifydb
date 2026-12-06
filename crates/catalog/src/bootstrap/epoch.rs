@@ -61,11 +61,11 @@ pub fn bootstrap_epoch(
 fn epoch_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 	vec![
 		series_col("ts", ValueType::DateTime),
-		series_col("samples", ValueType::Uint8),
-		series_col("durable_samples", ValueType::Uint8),
+		series_col("samples", ValueType::Uint64),
+		series_col("durable_samples", ValueType::Uint64),
 		series_col("coverage", ValueType::Duration),
 		series_col("guaranteed_coverage", ValueType::Duration),
-		series_col("pruned", ValueType::Uint8),
-		series_col("unresolved_lookups", ValueType::Uint8),
+		series_col("pruned", ValueType::Uint64),
+		series_col("unresolved_lookups", ValueType::Uint64),
 	]
 }

@@ -68,7 +68,7 @@ struct StubConfig;
 impl GetConfig for StubConfig {
 	fn get_config(&self, key: ConfigKey) -> Value {
 		match key {
-			ConfigKey::HistoricalGcBatchSize => Value::Uint8(1024),
+			ConfigKey::HistoricalGcBatchSize => Value::Uint64(1024),
 			other => panic!("historical gc must not read config key {other}"),
 		}
 	}

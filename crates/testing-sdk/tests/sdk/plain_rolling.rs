@@ -192,14 +192,14 @@ sum_operator!(SumTumblingOnly, NoRolling);
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
 		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("ts", ValueType::Uint8),
-		RowShapeField::unconstrained("value", ValueType::Float8),
+		RowShapeField::unconstrained("ts", ValueType::Uint64),
+		RowShapeField::unconstrained("value", ValueType::Float64),
 	]
 }
 
 pub(crate) fn input_row(rn: u64, group: &str, ts: u64, value: f64) -> CoreRow {
 	TestOperatorRowBuilder::new(rn)
-		.with_values(vec![Value::Utf8(group.into()), Value::Uint8(ts), Value::float8(value)])
+		.with_values(vec![Value::Utf8(group.into()), Value::Uint64(ts), Value::float64(value)])
 		.with_fields(input_fields())
 		.with_time(DateTime::from_millis(ts as i64))
 		.build()

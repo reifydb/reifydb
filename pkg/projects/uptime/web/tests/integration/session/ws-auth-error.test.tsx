@@ -500,7 +500,7 @@ class ScriptedSocket {
     const frame = {
       op: 1,
       columns: [
-        { name: '#rownum', type: { id: 'Uint8' }, payload: [String(rownum)] },
+        { name: '#rownum', type: { id: 'Uint64' }, payload: [String(rownum)] },
         { name: 'id', type: { id: 'Uuid7' }, payload: [Uuid7Value.generate().toString()] },
         { name: 'label', type: { id: 'Utf8' }, payload: [label] },
       ],

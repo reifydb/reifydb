@@ -18,7 +18,7 @@ fn main() {
 			product: utf8,
 			category: utf8,
 			quantity: int4,
-			price: float8,
+			price: float64,
 			region: utf8,
 			month: int2
 		}

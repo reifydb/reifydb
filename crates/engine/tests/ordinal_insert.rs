@@ -29,7 +29,7 @@ fn test_ordinal_insert_single_row() {
 	let t = TestEngine::new();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::items { id: int4, value: float8 }");
+	t.admin("CREATE TABLE test::items { id: int4, value: float64 }");
 
 	t.command(r#"INSERT test::items [(1, 10.5)]"#);
 

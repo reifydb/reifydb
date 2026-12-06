@@ -52,22 +52,22 @@ fn assert_merge_mismatch(result: Result<(), RoutineError>, message: &str) {
 fn merging_digests_with_different_accuracy_fails() {
 	// One output column can never hold two digest types, so a second accuracy into the same group must be rejected.
 	let mut acc = accumulator();
-	acc.update(&digest_column(ValueType::Float8, 10_000, Value::float8(1.5)), &one_group()).unwrap();
+	acc.update(&digest_column(ValueType::Float64, 10_000, Value::float64(1.5)), &one_group()).unwrap();
 
 	assert_merge_mismatch(
-		acc.update(&digest_column(ValueType::Float8, 50_000, Value::float8(7.0)), &one_group()),
-		"cannot merge Digest(Float8, 0.01) with Digest(Float8, 0.05)",
+		acc.update(&digest_column(ValueType::Float64, 50_000, Value::float64(7.0)), &one_group()),
+		"cannot merge Digest(Float64, 0.01) with Digest(Float64, 0.05)",
 	);
 }
 
 #[test]
 fn merging_digests_with_different_input_types_fails() {
-	// An int4 digest and a float8 digest must not merge, or the output column would hold two digest types.
+	// An int4 digest and a float64 digest must not merge, or the output column would hold two digest types.
 	let mut acc = accumulator();
 	acc.update(&digest_column(ValueType::Int4, 10_000, Value::Int4(3)), &one_group()).unwrap();
 
 	assert_merge_mismatch(
-		acc.update(&digest_column(ValueType::Float8, 10_000, Value::float8(7.0)), &one_group()),
-		"cannot merge Digest(Int4, 0.01) with Digest(Float8, 0.01)",
+		acc.update(&digest_column(ValueType::Float64, 10_000, Value::float64(7.0)), &one_group()),
+		"cannot merge Digest(Int4, 0.01) with Digest(Float64, 0.01)",
 	);
 }

@@ -119,11 +119,11 @@ impl SubscriptionReader {
 	}
 
 	fn budget(&self) -> ByteSize {
-		ByteSize::from_bytes(self.engine.catalog().get_config_uint8(ConfigKey::FlowPullBatchBytes))
+		ByteSize::from_bytes(self.engine.catalog().get_config_uint64(ConfigKey::FlowPullBatchBytes))
 	}
 
 	fn load_budget(&self) -> ByteSize {
-		ByteSize::from_bytes(self.engine.catalog().get_config_uint8(ConfigKey::SubscriptionLoadBatchBytes))
+		ByteSize::from_bytes(self.engine.catalog().get_config_uint64(ConfigKey::SubscriptionLoadBatchBytes))
 	}
 
 	fn wait_timeout(&self) -> Duration {

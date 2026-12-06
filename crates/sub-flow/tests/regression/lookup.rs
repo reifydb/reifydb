@@ -46,25 +46,25 @@ fn create_level(db: &TestDb) {
 }
 
 fn create_price_table(db: &TestDb) {
-	db.admin("CREATE TABLE app::price { k: utf8, v: int8 } WITH { partition: { by: { k } } }");
+	db.admin("CREATE TABLE app::price { k: utf8, v: int64 } WITH { partition: { by: { k } } }");
 }
 
 fn create_price_view(db: &TestDb, body: &str) {
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int8 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ FROM app::src {body} }}"
+		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int64 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ FROM app::src {body} }}"
 	));
 }
 
 fn create_cost(db: &TestDb, form: &str) {
-	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int4, usd: Option(int8) }} AS {{ \
+	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int4, usd: Option(int64) }} AS {{ \
 		 FROM app::level \
 		 {form} LOOKUP {{ FROM app::price }} AS p USING (k, p.k) WITH {{ emit: false, forget: {{ left: 10s }} }} \
 		 MAP {{ id, usd: p_v }} }}"));
 }
 
 fn create_total(db: &TestDb) {
-	db.admin("CREATE DEFERRED VIEW app::total { total: int8 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::total { total: int64 } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false, forget: { left: 10s } } \
 		 AGGREGATE { total: math::sum(p_v) } BY {} }");
@@ -93,11 +93,11 @@ fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 				other => panic!("id must be int4, got {other:?}"),
 			};
 			let usd = match usds.get_value(row) {
-				Value::Int8(usd) => Some(usd),
+				Value::Int64(usd) => Some(usd),
 				Value::None {
 					..
 				} => None,
-				other => panic!("usd must be int8 or none, got {other:?}"),
+				other => panic!("usd must be int64 or none, got {other:?}"),
 			};
 			rows.push((id, usd));
 		}
@@ -113,8 +113,8 @@ fn total(db: &TestDb) -> Option<i64> {
 	match column.len() {
 		0 => None,
 		1 => match column.get_value(0) {
-			Value::Int8(v) => Some(v),
-			other => panic!("total must be int8, got {other:?}"),
+			Value::Int64(v) => Some(v),
+			other => panic!("total must be int64, got {other:?}"),
 		},
 		n => panic!("the ungrouped total must hold at most one row, got {n}"),
 	}
@@ -201,11 +201,11 @@ fn a_dictionary_partitioned_table_matches_on_both_keys_and_a_miss_does_not_grow_
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint4");
 	db.admin(
-		"CREATE TABLE app::pool { pool: utf8 with { dictionary: app::tokens }, pair: utf8 with { dictionary: app::tokens }, fee: int8 } \
+		"CREATE TABLE app::pool { pool: utf8 with { dictionary: app::tokens }, pair: utf8 with { dictionary: app::tokens }, fee: int64 } \
 		 WITH { partition: { by: { pool, pair } } }",
 	);
 	db.admin("CREATE TABLE app::level { id: int4, pool: utf8, pair: utf8, at: datetime } WITH { time: event(at) }");
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::pool } AS info USING (pair, info.pair) and (pool, info.pool) \
 		 WITH { emit: false, forget: { left: 10s } } \
@@ -237,13 +237,13 @@ fn a_lookup_keyed_on_an_extend_computed_over_dictionary_columns_registers_and_ma
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint4");
 	db.admin(
-		"CREATE TABLE app::price { k: utf8 with { dictionary: app::tokens }, v: int8 } WITH { partition: { by: { k } } }",
+		"CREATE TABLE app::price { k: utf8 with { dictionary: app::tokens }, v: int64 } WITH { partition: { by: { k } } }",
 	);
 	db.admin(
 		"CREATE TABLE app::level { id: int4, a: utf8 with { dictionary: app::tokens }, b: Option(utf8) with { dictionary: app::tokens }, at: datetime } \
 		 WITH { time: event(at) }",
 	);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 EXTEND { k: if is::none(b) { a } else { b } } \
 		 LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false } \

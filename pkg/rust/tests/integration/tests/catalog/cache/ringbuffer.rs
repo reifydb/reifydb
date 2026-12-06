@@ -8,7 +8,7 @@ fn create_ringbuffer_propagates_to_materialized_cache() {
 	let db = TestDb::memory();
 
 	db.admin("create namespace demo");
-	db.admin("create ringbuffer demo::rb { id: uint8 } with { capacity: 10 }");
+	db.admin("create ringbuffer demo::rb { id: uint64 } with { capacity: 10 }");
 
 	let cat = db.catalog();
 	let mat = cat.cache();

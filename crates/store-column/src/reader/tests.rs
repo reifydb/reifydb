@@ -32,14 +32,14 @@ fn multi(ty: ValueType, nullable: bool, parts: &[(FieldRef, ArrayRef)]) -> Colum
 }
 
 fn system_chunked(rows: usize) -> Vec<((String, ValueType, bool), ColumnChunks)> {
-	let row_numbers = factory::uint8(SystemColumn::RowNumbers.name(), (0..rows as u64).collect::<Vec<_>>());
+	let row_numbers = factory::uint64(SystemColumn::RowNumbers.name(), (0..rows as u64).collect::<Vec<_>>());
 	let ts = factory::datetime("ts", vec![DateTime::default(); rows]);
-	let row_number_chunk = single(ValueType::Uint8, &row_numbers);
+	let row_number_chunk = single(ValueType::Uint64, &row_numbers);
 	let created_chunk = single(ValueType::DateTime, &ts);
 	let updated_chunk = single(ValueType::DateTime, &ts);
 	let time_chunk = single(ValueType::DateTime, &ts);
 	vec![
-		((SystemColumn::RowNumbers.name().to_string(), ValueType::Uint8, false), row_number_chunk),
+		((SystemColumn::RowNumbers.name().to_string(), ValueType::Uint64, false), row_number_chunk),
 		((SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false), created_chunk),
 		((SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false), updated_chunk),
 		((SystemColumn::Time.name().to_string(), ValueType::DateTime, false), time_chunk),

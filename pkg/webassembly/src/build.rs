@@ -153,10 +153,10 @@ impl WasmDB {
 			.map_err(|e| JsError::from_error(&e))?;
 
 		let commit_queue = CommitQueue::new(
-			ByteSize::from_bytes(multi.config().get_config_uint8(ConfigKey::CommitQueueBytes)),
+			ByteSize::from_bytes(multi.config().get_config_uint64(ConfigKey::CommitQueueBytes)),
 			true,
 			multi.current_version().map_err(|e| JsError::from_error(&e))?,
-			multi.config().get_config_uint8(ConfigKey::FlowLookupTrackerEntries) as usize,
+			multi.config().get_config_uint64(ConfigKey::FlowLookupTrackerEntries) as usize,
 			clock.clone(),
 		);
 		ioc = ioc.register(FlowQueuePosition(commit_queue.position("flow")));

@@ -27,8 +27,8 @@ fn test_match_http_path_mismatch_length() {
 
 #[test]
 fn test_coerce_numeric() {
-	assert_eq!(coerce_str_to_value("42", ValueType::Int8).unwrap(), Value::Int8(42));
-	assert!(coerce_str_to_value("xx", ValueType::Int8).is_err());
+	assert_eq!(coerce_str_to_value("42", ValueType::Int64).unwrap(), Value::Int64(42));
+	assert!(coerce_str_to_value("xx", ValueType::Int64).is_err());
 }
 
 #[test]

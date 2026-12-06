@@ -55,9 +55,9 @@ fn in_an_empty_list_parameter_keeps_nothing_and_not_in_keeps_everything() {
 
 #[test]
 fn list_items_of_a_wider_integer_type_still_match() {
-	// clients send plain integers, so an int8 list must still find uint2 keys.
+	// clients send plain integers, so an int64 list must still find uint2 keys.
 	let t = engine();
-	let got = keys(&t, "FROM test::p FILTER { k in $ks } MAP { k }", vec![Value::Int8(2), Value::Int8(4)]);
+	let got = keys(&t, "FROM test::p FILTER { k in $ks } MAP { k }", vec![Value::Int64(2), Value::Int64(4)]);
 	assert_eq!(got, vec![2, 4]);
 }
 

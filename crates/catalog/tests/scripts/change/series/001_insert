@@ -1,7 +1,7 @@
 # Create a series, replicate, verify
 
 admin 'CREATE NAMESPACE si'
-admin 'CREATE SERIES si::metrics { timestamp: datetime, value: float8 } WITH { key: timestamp }'
+admin 'CREATE SERIES si::metrics { timestamp: datetime, value: float64 } WITH { key: timestamp }'
 replicate
 ---
 version: 2

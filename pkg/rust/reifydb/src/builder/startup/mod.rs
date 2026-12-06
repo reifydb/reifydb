@@ -73,10 +73,10 @@ pub(crate) fn resolve_startup_configs(
 		}
 	};
 
-	let uint8 = |key: ConfigKey| -> u64 {
+	let uint64 = |key: ConfigKey| -> u64 {
 		match resolve(key) {
-			Value::Uint8(v) => v,
-			other => panic!("config key {key} expected Uint8, got {other:?}"),
+			Value::Uint64(v) => v,
+			other => panic!("config key {key} expected Uint64, got {other:?}"),
 		}
 	};
 
@@ -94,13 +94,13 @@ pub(crate) fn resolve_startup_configs(
 		}
 	};
 
-	let uint8_opt = |key: ConfigKey| -> Option<u64> {
+	let uint64_opt = |key: ConfigKey| -> Option<u64> {
 		match resolve(key) {
-			Value::Uint8(v) => Some(v),
+			Value::Uint64(v) => Some(v),
 			Value::None {
 				..
 			} => None,
-			other => panic!("config key {key} expected Uint8 or none, got {other:?}"),
+			other => panic!("config key {key} expected Uint64 or none, got {other:?}"),
 		}
 	};
 
@@ -115,7 +115,7 @@ pub(crate) fn resolve_startup_configs(
 
 	let split = |total_key: ConfigKey, shards_key: ConfigKey| -> Result<Option<(ByteSize, usize)>, ValueError> {
 		let shards = shard_count(shards_key);
-		let Some(total) = uint8_opt(total_key) else {
+		let Some(total) = uint64_opt(total_key) else {
 			return Ok(None);
 		};
 		if total < shards as u64 {
@@ -143,7 +143,7 @@ pub(crate) fn resolve_startup_configs(
 		},
 	);
 
-	let operator_range = uint8_opt(ConfigKey::OperatorRangeTierBytes).map(|tier_bytes| OperatorRangeConfig {
+	let operator_range = uint64_opt(ConfigKey::OperatorRangeTierBytes).map(|tier_bytes| OperatorRangeConfig {
 		tier_bytes: Some(ByteSize::from_bytes(tier_bytes)),
 		gap_guard: GapGuard::DEFAULT,
 	});
@@ -153,11 +153,11 @@ pub(crate) fn resolve_startup_configs(
 		multi_point,
 		multi_range,
 		operator_range,
-		multi_wal_autocheckpoint: uint8(ConfigKey::MultiWalAutocheckpoint) as u32,
-		operator_wal_autocheckpoint: uint8(ConfigKey::OperatorWalAutocheckpoint) as u32,
+		multi_wal_autocheckpoint: uint64(ConfigKey::MultiWalAutocheckpoint) as u32,
+		operator_wal_autocheckpoint: uint64(ConfigKey::OperatorWalAutocheckpoint) as u32,
 		operator_resident: ResidentLimits {
-			budget: ByteSize::from_bytes(uint8(ConfigKey::OperatorResidentBytes)),
-			dirty_budget: ByteSize::from_bytes(uint8(ConfigKey::OperatorDirtyBytes)),
+			budget: ByteSize::from_bytes(uint64(ConfigKey::OperatorResidentBytes)),
+			dirty_budget: ByteSize::from_bytes(uint64(ConfigKey::OperatorDirtyBytes)),
 			..ResidentLimits::default()
 		},
 		operator_flush_interval: duration(ConfigKey::OperatorResidentFlushEvery),

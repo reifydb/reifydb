@@ -44,7 +44,7 @@ fn commit_a_version(engine: &StandardEngine, consumer: &str, at: u64) {
 	if !exists {
 		let created = engine.admin_as(
 			IdentityId::system(),
-			"CREATE NAMESPACE epoch; CREATE TABLE epoch::ticks { consumer: utf8, at: uint8 }",
+			"CREATE NAMESPACE epoch; CREATE TABLE epoch::ticks { consumer: utf8, at: uint64 }",
 			Params::None,
 		);
 		assert!(created.error.is_none(), "the tick table must be created: {:?}", created.error);

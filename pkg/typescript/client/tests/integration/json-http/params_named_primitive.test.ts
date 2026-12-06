@@ -3,9 +3,9 @@
 import {beforeAll, describe, expect, it} from "vitest";
 import {Client, JsonHttpClient} from "../../../src";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int8Value,
+    BooleanValue, Int1Value, Int2Value, Int4Value, Int64Value,
     Uint1Value, Uint128Value,
-    Float8Value, Utf8Value, BlobValue,
+    Float64Value, Utf8Value, BlobValue,
     DateTimeValue, Uuid4Value, Uuid7Value
 } from "@reifydb/core";
 import {expectSingleValueResult} from "./test-helper";
@@ -42,7 +42,7 @@ describe('Named Parameters (primitive)', () => {
             expectSingleValueResult(frames, new Int4Value(12345678));
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await httpClient.admin('MAP {result: $value}', { value: BigInt("42") });
             expectSingleValueResult(frames, new Uint1Value(42));
         }, 1000);
@@ -64,10 +64,10 @@ describe('Named Parameters (primitive)', () => {
 
         it('Uint4', async () => {
             const frames = await httpClient.admin('MAP {result: $value}', { value: 4294967295 });
-            expectSingleValueResult(frames, new Int8Value(BigInt("4294967295")));
+            expectSingleValueResult(frames, new Int64Value(BigInt("4294967295")));
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await httpClient.admin('MAP {result: $value}', { value: BigInt("255") });
             expectSingleValueResult(frames, new Uint1Value(255));
         }, 1000);
@@ -79,12 +79,12 @@ describe('Named Parameters (primitive)', () => {
 
         it('Float4', async () => {
             const frames = await httpClient.admin('MAP {result: $value}', { value: 3.14 });
-            expectSingleValueResult(frames, new Float8Value(3.14));
+            expectSingleValueResult(frames, new Float64Value(3.14));
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await httpClient.admin('MAP {result: $value}', { value: 3.141592653589793 });
-            expectSingleValueResult(frames, new Float8Value(3.141592653589793));
+            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {
@@ -170,7 +170,7 @@ describe('Named Parameters (primitive)', () => {
             expectSingleValueResult(frames, new Int4Value(12345678));
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await httpClient.command('MAP {result: $value}', { value: BigInt("42") });
             expectSingleValueResult(frames, new Uint1Value(42));
         }, 1000);
@@ -192,10 +192,10 @@ describe('Named Parameters (primitive)', () => {
 
         it('Uint4', async () => {
             const frames = await httpClient.command('MAP {result: $value}', { value: 4294967295 });
-            expectSingleValueResult(frames, new Int8Value(BigInt("4294967295")));
+            expectSingleValueResult(frames, new Int64Value(BigInt("4294967295")));
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await httpClient.command('MAP {result: $value}', { value: BigInt("255") });
             expectSingleValueResult(frames, new Uint1Value(255));
         }, 1000);
@@ -207,12 +207,12 @@ describe('Named Parameters (primitive)', () => {
 
         it('Float4', async () => {
             const frames = await httpClient.command('MAP {result: $value}', { value: 3.14 });
-            expectSingleValueResult(frames, new Float8Value(3.14));
+            expectSingleValueResult(frames, new Float64Value(3.14));
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await httpClient.command('MAP {result: $value}', { value: 3.141592653589793 });
-            expectSingleValueResult(frames, new Float8Value(3.141592653589793));
+            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {
@@ -298,7 +298,7 @@ describe('Named Parameters (primitive)', () => {
             expectSingleValueResult(frames, new Int4Value(12345678));
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await httpClient.query('MAP {result: $value}', { value: BigInt("42") });
             expectSingleValueResult(frames, new Uint1Value(42));
         }, 1000);
@@ -320,10 +320,10 @@ describe('Named Parameters (primitive)', () => {
 
         it('Uint4', async () => {
             const frames = await httpClient.query('MAP {result: $value}', { value: 4294967295 });
-            expectSingleValueResult(frames, new Int8Value(BigInt("4294967295")));
+            expectSingleValueResult(frames, new Int64Value(BigInt("4294967295")));
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await httpClient.query('MAP {result: $value}', { value: BigInt("255") });
             expectSingleValueResult(frames, new Uint1Value(255));
         }, 1000);
@@ -335,12 +335,12 @@ describe('Named Parameters (primitive)', () => {
 
         it('Float4', async () => {
             const frames = await httpClient.query('MAP {result: $value}', { value: 3.14 });
-            expectSingleValueResult(frames, new Float8Value(3.14));
+            expectSingleValueResult(frames, new Float64Value(3.14));
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await httpClient.query('MAP {result: $value}', { value: 3.141592653589793 });
-            expectSingleValueResult(frames, new Float8Value(3.141592653589793));
+            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {

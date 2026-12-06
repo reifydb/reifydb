@@ -26,18 +26,18 @@ fn column(frames: &[Frame], name: &str) -> Vec<Value> {
 	(0..frame.row_count()).map(|i| column.get_value(i)).collect()
 }
 
-fn uint8s(frames: &[Frame], name: &str) -> Vec<u64> {
+fn uint64s(frames: &[Frame], name: &str) -> Vec<u64> {
 	column(frames, name)
 		.into_iter()
 		.map(|v| match v {
-			Value::Uint8(n) => n,
-			other => panic!("column {name} must be Uint8, got {other:?}"),
+			Value::Uint64(n) => n,
+			other => panic!("column {name} must be Uint64, got {other:?}"),
 		})
 		.collect()
 }
 
-fn only_uint8(frames: &[Frame], name: &str) -> u64 {
-	let values = uint8s(frames, name);
+fn only_uint64(frames: &[Frame], name: &str) -> u64 {
+	let values = uint64s(frames, name);
 	assert_eq!(values.len(), 1, "expected exactly one row");
 	values[0]
 }
@@ -51,7 +51,7 @@ fn partition_rows(t: &TestEngine, queue_id: u64) -> Vec<Frame> {
 }
 
 fn queue_id(t: &TestEngine, name: &str) -> u64 {
-	only_uint8(&queue_row(t, name), "id")
+	only_uint64(&queue_row(t, name), "id")
 }
 
 fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<Frame> {
@@ -79,22 +79,22 @@ fn test_depth_and_in_flight_follow_every_transition() {
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let row = queue_row(&t, "jobs");
-	assert_eq!(only_uint8(&row, "depth"), 3, "every enqueued item must be counted as waiting");
-	assert_eq!(only_uint8(&row, "in_flight"), 0, "nothing is claimed yet");
+	assert_eq!(only_uint64(&row, "depth"), 3, "every enqueued item must be counted as waiting");
+	assert_eq!(only_uint64(&row, "in_flight"), 0, "nothing is claimed yet");
 
 	let claimed = claim(&t, "w1", 2);
 	let tokens = tokens(&claimed);
 	assert_eq!(tokens.len(), 2);
 
 	let row = queue_row(&t, "jobs");
-	assert_eq!(only_uint8(&row, "depth"), 1, "a claim must move items out of the waiting count");
-	assert_eq!(only_uint8(&row, "in_flight"), 2, "a claim must move them into the in-flight count");
+	assert_eq!(only_uint64(&row, "depth"), 1, "a claim must move items out of the waiting count");
+	assert_eq!(only_uint64(&row, "in_flight"), 2, "a claim must move them into the in-flight count");
 
 	t.command(&format!(r#"CALL queue::ack("{}")"#, tokens[0]));
 
 	let row = queue_row(&t, "jobs");
-	assert_eq!(only_uint8(&row, "depth"), 1, "an ack must not touch the waiting count");
-	assert_eq!(only_uint8(&row, "in_flight"), 1, "a completed item must leave the in-flight count");
+	assert_eq!(only_uint64(&row, "depth"), 1, "an ack must not touch the waiting count");
+	assert_eq!(only_uint64(&row, "in_flight"), 1, "a completed item must leave the in-flight count");
 }
 
 #[test]
@@ -111,15 +111,15 @@ fn test_blocked_keys_counts_parked_siblings_only_on_ordered_queues() {
 	);
 
 	let row = queue_row(&t, "jobs");
-	assert_eq!(only_uint8(&row, "depth"), 4, "parked siblings are still waiting work");
-	assert_eq!(only_uint8(&row, "blocked_keys"), 1, "tenant a is blocked, tenant b is not");
+	assert_eq!(only_uint64(&row, "depth"), 4, "parked siblings are still waiting work");
+	assert_eq!(only_uint64(&row, "blocked_keys"), 1, "tenant a is blocked, tenant b is not");
 
 	let t = engine_with_queue("CREATE QUEUE test::plain { id: int4 } WITH { fifo: {} }");
 	t.command("INSERT test::plain [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let row = queue_row(&t, "plain");
-	assert_eq!(only_uint8(&row, "depth"), 3);
-	assert_eq!(only_uint8(&row, "blocked_keys"), 0, "an unkeyed queue can never block a key");
+	assert_eq!(only_uint64(&row, "depth"), 3);
+	assert_eq!(only_uint64(&row, "blocked_keys"), 0, "an unkeyed queue can never block a key");
 }
 
 #[test]
@@ -142,10 +142,10 @@ fn test_partition_rows_sum_to_the_queue_row_and_cover_every_partition() {
 	assert_eq!(partitions.len(), 5, "every partition holding work must appear exactly once");
 
 	let queue = queue_row(&t, "jobs");
-	assert_eq!(uint8s(&rows, "depth").iter().sum::<u64>(), only_uint8(&queue, "depth"));
-	assert_eq!(uint8s(&rows, "in_flight").iter().sum::<u64>(), only_uint8(&queue, "in_flight"));
-	assert_eq!(uint8s(&rows, "blocked_keys").iter().sum::<u64>(), only_uint8(&queue, "blocked_keys"));
-	assert_eq!(only_uint8(&queue, "in_flight"), 2, "the claim must be visible in the aggregate");
+	assert_eq!(uint64s(&rows, "depth").iter().sum::<u64>(), only_uint64(&queue, "depth"));
+	assert_eq!(uint64s(&rows, "in_flight").iter().sum::<u64>(), only_uint64(&queue, "in_flight"));
+	assert_eq!(uint64s(&rows, "blocked_keys").iter().sum::<u64>(), only_uint64(&queue, "blocked_keys"));
+	assert_eq!(only_uint64(&queue, "in_flight"), 2, "the claim must be visible in the aggregate");
 }
 
 #[test]
@@ -184,9 +184,9 @@ fn test_an_empty_queue_reports_zero_counters_and_no_oldest_due_at() {
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
 
 	let row = queue_row(&t, "jobs");
-	assert_eq!(only_uint8(&row, "depth"), 0);
-	assert_eq!(only_uint8(&row, "in_flight"), 0);
-	assert_eq!(only_uint8(&row, "blocked_keys"), 0);
+	assert_eq!(only_uint64(&row, "depth"), 0);
+	assert_eq!(only_uint64(&row, "in_flight"), 0);
+	assert_eq!(only_uint64(&row, "blocked_keys"), 0);
 	assert_eq!(
 		column(&row, "oldest_due_at")[0],
 		Value::none_of(ValueType::DateTime),
@@ -194,7 +194,7 @@ fn test_an_empty_queue_reports_zero_counters_and_no_oldest_due_at() {
 	);
 
 	let rows = partition_rows(&t, queue_id(&t, "jobs"));
-	assert!(uint8s(&rows, "depth").is_empty(), "a partition exists only once it has taken work");
+	assert!(uint64s(&rows, "depth").is_empty(), "a partition exists only once it has taken work");
 }
 
 #[test]
@@ -205,9 +205,9 @@ fn test_a_dropped_queue_leaves_no_partition_rows_behind() {
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
 	let id = queue_id(&t, "jobs");
-	assert_eq!(uint8s(&partition_rows(&t, id), "depth").len(), 1);
+	assert_eq!(uint64s(&partition_rows(&t, id), "depth").len(), 1);
 
 	t.admin("DROP QUEUE test::jobs");
 
-	assert!(uint8s(&partition_rows(&t, id), "depth").is_empty(), "partition rows must not outlive the queue");
+	assert!(uint64s(&partition_rows(&t, id), "depth").is_empty(), "partition rows must not outlive the queue");
 }

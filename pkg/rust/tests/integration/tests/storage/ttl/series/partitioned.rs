@@ -5,7 +5,7 @@ use reifydb::testing::db::TempDbPath;
 
 use crate::storage::ttl::{STRADDLE_TTL_SECS, age_past, age_past_ttl, await_evicted, await_survivor, ttl_db};
 
-const DDL: &str = "create series test::s { ts: int8, region: utf8, n: int4 } with { time: processing, key: ts, row: { ttl: 1s }, partition: { by: { region } } }";
+const DDL: &str = "create series test::s { ts: int64, region: utf8, n: int4 } with { time: processing, key: ts, row: { ttl: 1s }, partition: { by: { region } } }";
 
 #[test]
 fn expired_rows_are_evicted_from_every_partition_and_stay_gone_after_reopen() {
@@ -40,7 +40,7 @@ fn a_partition_written_after_the_cutoff_survives_while_the_older_one_is_evicted(
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
-	db.admin("create series test::s { ts: int8, region: utf8, n: int4 } with { time: processing, key: ts, row: { ttl: 10s }, partition: { by: { region } } }");
+	db.admin("create series test::s { ts: int64, region: utf8, n: int4 } with { time: processing, key: ts, row: { ttl: 10s }, partition: { by: { region } } }");
 	db.command("insert test::s [{ ts: 1, region: \"old\", n: 1 }, { ts: 2, region: \"old\", n: 2 }]");
 
 	age_past(STRADDLE_TTL_SECS);

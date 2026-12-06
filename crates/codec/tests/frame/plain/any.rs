@@ -16,12 +16,12 @@ crate::plain_tests! {
 		Value::Int4(42),
 		Value::Utf8("hello".to_string()),
 		Value::Boolean(true),
-		Value::Float8(OrderedF64::try_from(PI).unwrap()),
+		Value::Float64(OrderedF64::try_from(PI).unwrap()),
 	],
 	boundary: vec![
-		Value::Int8(i64::MAX),
-		Value::Int8(i64::MIN),
-		Value::Uint8(u64::MAX),
+		Value::Int64(i64::MAX),
+		Value::Int64(i64::MIN),
+		Value::Uint64(u64::MAX),
 	],
 	single: Value::Int4(1),
 }

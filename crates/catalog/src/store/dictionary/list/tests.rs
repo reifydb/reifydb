@@ -74,7 +74,7 @@ fn test_list_dictionaries_different_namespaces() {
 		let to_create = DictionaryToCreate {
 			namespace: namespace2.id(),
 			name: Fragment::internal(format!("ns2_dict_{}", i)),
-			value_type: ValueType::Uint8,
+			value_type: ValueType::Uint64,
 			id_type: ValueType::Uint4,
 		};
 		CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
@@ -119,7 +119,7 @@ fn test_list_all_dictionaries() {
 		let to_create = DictionaryToCreate {
 			namespace: namespace2.id(),
 			name: Fragment::internal(format!("ns2_dict_{}", i)),
-			value_type: ValueType::Uint8,
+			value_type: ValueType::Uint64,
 			id_type: ValueType::Uint4,
 		};
 		CatalogStore::create_dictionary(&mut txn, to_create).unwrap();

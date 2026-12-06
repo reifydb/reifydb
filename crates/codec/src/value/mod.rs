@@ -46,11 +46,11 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		} => encode_value_type(inner, buf)?,
 		Value::Boolean(b) => buf.push(*b as u8),
 		Value::Float4(f) => buf.extend_from_slice(&f.to_le_bytes()),
-		Value::Float8(f) => buf.extend_from_slice(&f.to_le_bytes()),
+		Value::Float64(f) => buf.extend_from_slice(&f.to_le_bytes()),
 		Value::Int1(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int2(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int4(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Int8(v) => buf.extend_from_slice(&v.to_le_bytes()),
+		Value::Int64(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int128(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Utf8(s) => encode_len_prefixed(s.as_bytes(), buf),
 		Value::Enum(value) => {
@@ -60,7 +60,7 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		Value::Uint1(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint2(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint4(v) => buf.extend_from_slice(&v.to_le_bytes()),
-		Value::Uint8(v) => buf.extend_from_slice(&v.to_le_bytes()),
+		Value::Uint64(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint128(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Date(d) => buf.extend_from_slice(d.to_le_bytes().as_ref()),
 		Value::DateTime(dt) => buf.extend_from_slice(dt.to_le_bytes().as_ref()),
@@ -141,19 +141,19 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::Float4 => OrderedF32::try_from(r.f32()?)
 			.map(Value::Float4)
 			.map_err(|e| DecodeError::InvalidData(format!("invalid float4: {e}"))),
-		ValueKind::Float8 => OrderedF64::try_from(r.f64()?)
-			.map(Value::Float8)
-			.map_err(|e| DecodeError::InvalidData(format!("invalid float8: {e}"))),
+		ValueKind::Float64 => OrderedF64::try_from(r.f64()?)
+			.map(Value::Float64)
+			.map_err(|e| DecodeError::InvalidData(format!("invalid float64: {e}"))),
 		ValueKind::Int1 => Ok(Value::Int1(r.i8()?)),
 		ValueKind::Int2 => Ok(Value::Int2(r.i16()?)),
 		ValueKind::Int4 => Ok(Value::Int4(r.i32()?)),
-		ValueKind::Int8 => Ok(Value::Int8(r.i64()?)),
+		ValueKind::Int64 => Ok(Value::Int64(r.i64()?)),
 		ValueKind::Int128 => Ok(Value::Int128(r.i128()?)),
 		ValueKind::Utf8 => Ok(Value::Utf8(decode_len_prefixed_str(r)?.to_string())),
 		ValueKind::Uint1 => Ok(Value::Uint1(r.u8()?)),
 		ValueKind::Uint2 => Ok(Value::Uint2(r.u16()?)),
 		ValueKind::Uint4 => Ok(Value::Uint4(r.u32()?)),
-		ValueKind::Uint8 => Ok(Value::Uint8(r.u64()?)),
+		ValueKind::Uint64 => Ok(Value::Uint64(r.u64()?)),
 		ValueKind::Uint128 => Ok(Value::Uint128(r.u128()?)),
 		ValueKind::Date => {
 			let days = r.i32()?;

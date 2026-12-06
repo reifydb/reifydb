@@ -89,10 +89,10 @@ fn a_series_view_places_a_dictionary_partition_value_where_its_source_series_doe
 	// A view must hash the dictionary id like its source series, otherwise one value lives in two partitions and a
 	// lookup can match only one.
 	let db = make_db();
-	db.admin("CREATE SERIES test::src { ts: int8, pool: utf8 with { dictionary: test::pools }, n: int4 } \
+	db.admin("CREATE SERIES test::src { ts: int64, pool: utf8 with { dictionary: test::pools }, n: int4 } \
 		 WITH { key: ts, partition: { by: { pool } } }");
 	db.admin(
-		"CREATE DEFERRED SERIES VIEW test::v { ts: int8, pool: utf8 with { dictionary: test::pools }, n: int4 } \
+		"CREATE DEFERRED SERIES VIEW test::v { ts: int64, pool: utf8 with { dictionary: test::pools }, n: int4 } \
 		 WITH { key: ts, partition: { by: { pool } } } AS { FROM test::src }",
 	);
 	db.command("INSERT test::src [{ ts: 1, pool: 'aa', n: 1 }]");

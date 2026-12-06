@@ -395,13 +395,13 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 	let declared_before_key = RowShape::new(
 		RowFamily::Series,
 		vec![
-			RowShapeField::unconstrained("k", ValueType::Int8),
+			RowShapeField::unconstrained("k", ValueType::Int64),
 			RowShapeField::unconstrained("at", ValueType::DateTime),
 			RowShapeField::unconstrained("v", ValueType::Int4),
 		],
 	);
 	let columns = [
-		column_of("k", ValueType::Int8, vec![Value::Int8(1), Value::Int8(2)]),
+		column_of("k", ValueType::Int64, vec![Value::Int64(1), Value::Int64(2)]),
 		datetimes_of("at", &[Some(BLOCK_TIME), Some(CORRECTED_TIME)]),
 		column_of("v", ValueType::Int4, vec![Value::Int4(7), Value::Int4(8)]),
 	];

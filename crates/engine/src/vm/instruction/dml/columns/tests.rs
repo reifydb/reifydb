@@ -115,7 +115,7 @@ fn specs() -> Vec<Spec> {
 		Spec {
 			name: "seq",
 			input: None,
-			target: ValueType::Uint8,
+			target: ValueType::Uint64,
 			values: vec![],
 			auto_increment: true,
 			dictionary: false,
@@ -146,7 +146,7 @@ fn specs() -> Vec<Spec> {
 		spec(
 			"i2",
 			ValueType::Int2,
-			ValueType::Int8,
+			ValueType::Int64,
 			vec![Value::Int2(7), Value::Int2(-3), Value::Int2(0), Value::Int2(i16::MAX)],
 		),
 		spec(
@@ -157,9 +157,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"i8",
-			ValueType::Int8,
-			option(ValueType::Int8),
-			vec![Value::Int8(i64::MIN), Value::Int8(1), Value::Int8(2), Value::Int8(i64::MAX)],
+			ValueType::Int64,
+			option(ValueType::Int64),
+			vec![Value::Int64(i64::MIN), Value::Int64(1), Value::Int64(2), Value::Int64(i64::MAX)],
 		),
 		spec(
 			"i16",
@@ -181,9 +181,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"u8",
-			ValueType::Uint8,
-			ValueType::Uint8,
-			vec![Value::Uint8(0), Value::Uint8(u64::MAX), Value::Uint8(1), Value::Uint8(2)],
+			ValueType::Uint64,
+			ValueType::Uint64,
+			vec![Value::Uint64(0), Value::Uint64(u64::MAX), Value::Uint64(1), Value::Uint64(2)],
 		),
 		spec(
 			"u16",
@@ -209,15 +209,15 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"f8",
-			option(ValueType::Float8),
-			option(ValueType::Float8),
-			vec![none(ValueType::Float8), Value::float8(0.5), Value::float8(-2.5), Value::float8(1e10)],
+			option(ValueType::Float64),
+			option(ValueType::Float64),
+			vec![none(ValueType::Float64), Value::float64(0.5), Value::float64(-2.5), Value::float64(1e10)],
 		),
 		spec(
 			"f84",
-			ValueType::Float8,
+			ValueType::Float64,
 			ValueType::Float4,
-			vec![Value::float8(1.5), Value::float8(-0.25), Value::float8(2.0), Value::float8(8.0)],
+			vec![Value::float64(1.5), Value::float64(-0.25), Value::float64(2.0), Value::float64(8.0)],
 		),
 		spec(
 			"s",

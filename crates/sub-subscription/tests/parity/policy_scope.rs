@@ -41,8 +41,8 @@ fn setup() -> (TestDb, IdentityId, IdentityId) {
 
 fn insert_docs(db: &TestDb, alice: IdentityId, bob: IdentityId) {
 	db.command(&format!("insert app::docs [\
-		 {{ owner_id: cast('{alice}', identity_id), content: 'alice-doc' }}, \
-		 {{ owner_id: cast('{bob}', identity_id), content: 'bob-doc' }}]"));
+		 {{ owner_id: cast('{alice}', identityid), content: 'alice-doc' }}, \
+		 {{ owner_id: cast('{bob}', identityid), content: 'bob-doc' }}]"));
 }
 
 fn contents(batches: &[StagedBatch]) -> Vec<String> {
@@ -149,7 +149,7 @@ fn non_matching_subscriber_receives_no_diffs() {
 		.expect("subscribe as bob failed");
 	let sub_id = extract_sub_id(outcome);
 
-	db.command(&format!("insert app::docs [{{ owner_id: cast('{alice}', identity_id), content: 'alice-doc' }}]"));
+	db.command(&format!("insert app::docs [{{ owner_id: cast('{alice}', identityid), content: 'alice-doc' }}]"));
 
 	let batches = drain_after_consumer_caught_up(&db, sub_id);
 	assert_eq!(contents(&batches), Vec::<String>::new(), "bob must not receive alice's diffs");

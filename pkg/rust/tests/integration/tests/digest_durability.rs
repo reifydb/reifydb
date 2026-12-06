@@ -13,7 +13,7 @@ const PERCENTILES: &str = "from test::t | sort { k } | map { k, d, p: stats::app
 
 fn populate(db: &TestDb) {
 	db.admin("create namespace test");
-	db.admin("create table test::src { k: int4, v: float8 }");
+	db.admin("create table test::src { k: int4, v: float64 }");
 	let rows: Vec<String> = (0..400)
 		.map(|i| {
 			let magnitude = 1.02f64.powi(i % 250);
@@ -26,7 +26,7 @@ fn populate(db: &TestDb) {
 		})
 		.collect();
 	db.command(&format!("insert test::src [{}]", rows.join(", ")));
-	db.admin("create table test::t { k: int4, d: digest(float8, 0.01) }");
+	db.admin("create table test::t { k: int4, d: digest(float64, 0.01) }");
 	db.command(&format!("let $agg = {AGGREGATE}; insert test::t $agg"));
 }
 
@@ -46,7 +46,7 @@ fn a_stored_digest_gives_the_same_percentile_after_a_reopen() {
 		let before = columns(&db.query(PERCENTILES));
 		assert_eq!(before.0.len(), 3, "precondition: one stored digest per key");
 		assert!(
-			before.2.iter().all(|p| matches!(p, Value::Float8(_))),
+			before.2.iter().all(|p| matches!(p, Value::Float64(_))),
 			"precondition: every stored digest yields a percentile, got {:?}",
 			before.2
 		);

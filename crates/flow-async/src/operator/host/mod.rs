@@ -77,7 +77,7 @@ pub trait HostContext: WindowStore + Resolve {
 
 	fn join_due_page(&mut self, at: DateTime, budget: usize, start: &DueStart) -> Result<JoinDuePage, ValueError>;
 
-	fn config_uint8(&self, key: ConfigKey) -> u64;
+	fn config_uint64(&self, key: ConfigKey) -> u64;
 
 	fn row_shape_cache(&mut self) -> &mut HashMap<EncodedKey, RowShape>;
 

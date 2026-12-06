@@ -17,16 +17,16 @@ pub mod literal;
 
 const INNER_TAGS: [(u8, ValueType); 13] = [
 	(2, ValueType::Float4),
-	(3, ValueType::Float8),
+	(3, ValueType::Float64),
 	(4, ValueType::Int1),
 	(5, ValueType::Int2),
 	(6, ValueType::Int4),
-	(7, ValueType::Int8),
+	(7, ValueType::Int64),
 	(8, ValueType::Int128),
 	(10, ValueType::Uint1),
 	(11, ValueType::Uint2),
 	(12, ValueType::Uint4),
-	(13, ValueType::Uint8),
+	(13, ValueType::Uint64),
 	(14, ValueType::Uint128),
 	(18, ValueType::Duration),
 ];
@@ -251,9 +251,9 @@ impl Digest {
 		let is_duration = self.inner == ValueType::Duration;
 		match (self.percentile(p), is_duration) {
 			(None, true) => Ok(Value::none_of(ValueType::Duration)),
-			(None, false) => Ok(Value::none_of(ValueType::Float8)),
+			(None, false) => Ok(Value::none_of(ValueType::Float64)),
 			(Some(value), true) => Ok(Value::Duration(Duration::from_nanoseconds(value.round() as i64)?)),
-			(Some(value), false) => Ok(Value::float8(value)),
+			(Some(value), false) => Ok(Value::float64(value)),
 		}
 	}
 
@@ -280,16 +280,16 @@ impl Digest {
 	fn input(&self, value: &Value) -> Result<f64, DigestError> {
 		match (&self.inner, value) {
 			(ValueType::Float4, Value::Float4(v)) => Ok(f64::from(v.value())),
-			(ValueType::Float8, Value::Float8(v)) => Ok(v.value()),
+			(ValueType::Float64, Value::Float64(v)) => Ok(v.value()),
 			(ValueType::Int1, Value::Int1(v)) => Ok(f64::from(*v)),
 			(ValueType::Int2, Value::Int2(v)) => Ok(f64::from(*v)),
 			(ValueType::Int4, Value::Int4(v)) => Ok(f64::from(*v)),
-			(ValueType::Int8, Value::Int8(v)) => Ok(*v as f64),
+			(ValueType::Int64, Value::Int64(v)) => Ok(*v as f64),
 			(ValueType::Int128, Value::Int128(v)) => Ok(*v as f64),
 			(ValueType::Uint1, Value::Uint1(v)) => Ok(f64::from(*v)),
 			(ValueType::Uint2, Value::Uint2(v)) => Ok(f64::from(*v)),
 			(ValueType::Uint4, Value::Uint4(v)) => Ok(f64::from(*v)),
-			(ValueType::Uint8, Value::Uint8(v)) => Ok(*v as f64),
+			(ValueType::Uint64, Value::Uint64(v)) => Ok(*v as f64),
 			(ValueType::Uint128, Value::Uint128(v)) => Ok(*v as f64),
 			(ValueType::Duration, Value::Duration(v)) if v.get_months() != 0 => {
 				Err(DigestError::DurationMonthPart)

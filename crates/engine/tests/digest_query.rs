@@ -21,9 +21,9 @@ fn engine() -> TestEngine {
 }
 
 fn float_digest() -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, ACCURACY).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, ACCURACY).unwrap();
 	for value in [10.0, 20.0, 30.0] {
-		digest.add_value(&Value::float8(value)).unwrap();
+		digest.add_value(&Value::float64(value)).unwrap();
 	}
 	digest
 }
@@ -123,7 +123,7 @@ fn a_digest_parameter_reaches_the_result_and_renders_as_its_count() {
 }
 
 #[test]
-fn approx_percentile_in_map_reads_p_from_each_row_of_a_float8_digest() {
+fn approx_percentile_in_map_reads_p_from_each_row_of_a_float64_digest() {
 	// p comes from a column here, so each row must use its own p against the same digest.
 	let t = engine();
 	let digest = float_digest();

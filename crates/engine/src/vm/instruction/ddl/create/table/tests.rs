@@ -36,7 +36,7 @@ fn test_create_table() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_table".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));
@@ -89,7 +89,7 @@ fn test_create_same_table_in_different_shape() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_table".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));
@@ -105,7 +105,7 @@ fn test_create_same_table_in_different_shape() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16386));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
 	assert_eq!(value_at(frame, 1), Value::Utf8("another_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_table".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));
@@ -130,7 +130,7 @@ fn test_create_table_with_sumtype_column() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE ENUM app::Object { Circle { radius: Float8 }, Rectangle { width: Float8, height: Float8 } }",
+			rql: "CREATE ENUM app::Object { Circle { radius: Float64 }, Rectangle { width: Float64, height: Float64 } }",
 			params: Params::default(),
 		},
 	);
@@ -149,7 +149,7 @@ fn test_create_table_with_sumtype_column() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16386));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));
 }
 
@@ -191,7 +191,7 @@ fn test_create_table_with_unit_sumtype_column() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16386));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));
 }
 
@@ -214,7 +214,7 @@ fn test_insert_with_sumtype_name_and_fields() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE ENUM app::Object { Circle { radius: Float8 }, Rectangle { width: Float8, height: Float8 } }",
+			rql: "CREATE ENUM app::Object { Circle { radius: Float64 }, Rectangle { width: Float64, height: Float64 } }",
 			params: Params::default(),
 		},
 	);
@@ -244,7 +244,7 @@ fn test_insert_with_sumtype_name_and_fields() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 2), Value::Uint8(1));
+	assert_eq!(value_at(frame, 2), Value::Uint64(1));
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn test_insert_with_unit_sumtype_name() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 2), Value::Uint8(1));
+	assert_eq!(value_at(frame, 2), Value::Uint64(1));
 }
 
 #[test]
@@ -318,7 +318,7 @@ fn test_filter_by_variant_name() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE ENUM app::Object { Circle { radius: Float8 }, Rectangle { width: Float8, height: Float8 } }",
+			rql: "CREATE ENUM app::Object { Circle { radius: Float64 }, Rectangle { width: Float64, height: Float64 } }",
 			params: Params::default(),
 		},
 	);

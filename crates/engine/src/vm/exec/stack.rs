@@ -281,7 +281,7 @@ fn enum_names(
 	let tags = array
 		.as_any()
 		.downcast_ref::<UInt8Array>()
-		.ok_or_else(|| internal_error!("sumtype tag column {} is not uint8", field.name()))?;
+		.ok_or_else(|| internal_error!("sumtype tag column {} is not uint64", field.name()))?;
 	let names = tags
 		.iter()
 		.map(|tag| {

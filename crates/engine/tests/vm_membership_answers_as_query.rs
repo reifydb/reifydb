@@ -4,7 +4,7 @@
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::params::Params;
 
-const OPERANDS: [&str; 7] = ["2", "300", "cast(2, float8)", "\"a\"", "true", "none", "cast(none, int4)"];
+const OPERANDS: [&str; 7] = ["2", "300", "cast(2, float64)", "\"a\"", "true", "none", "cast(none, int4)"];
 
 fn lists() -> Vec<String> {
 	let mut lists = vec![String::new()];

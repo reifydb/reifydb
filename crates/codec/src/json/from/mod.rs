@@ -199,18 +199,18 @@ fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 	match base {
 		ValueType::Boolean => text.parse().ok().map(Value::Boolean),
 		ValueType::Float4 => parse_float4(text).map(Value::Float4),
-		ValueType::Float8 => parse_float8(text).map(Value::Float8),
+		ValueType::Float64 => parse_float64(text).map(Value::Float64),
 		ValueType::Int1 => text.parse().ok().map(Value::Int1),
 		ValueType::Int2 => text.parse().ok().map(Value::Int2),
 		ValueType::Int4 => text.parse().ok().map(Value::Int4),
-		ValueType::Int8 => text.parse().ok().map(Value::Int8),
+		ValueType::Int64 => text.parse().ok().map(Value::Int64),
 		ValueType::Int128 => text.parse().ok().map(Value::Int128),
 		ValueType::Utf8 => Some(Value::Utf8(text.to_string())),
 		ValueType::Enum(name) => Some(Value::Enum(EnumVariant::new(name.clone(), text))),
 		ValueType::Uint1 => text.parse().ok().map(Value::Uint1),
 		ValueType::Uint2 => text.parse().ok().map(Value::Uint2),
 		ValueType::Uint4 => text.parse().ok().map(Value::Uint4),
-		ValueType::Uint8 => text.parse().ok().map(Value::Uint8),
+		ValueType::Uint64 => text.parse().ok().map(Value::Uint64),
 		ValueType::Uint128 => text.parse().ok().map(Value::Uint128),
 		ValueType::Date => parse_date_text(text).map(Value::Date),
 		ValueType::DateTime => parse_datetime_text(text).map(Value::DateTime),
@@ -241,7 +241,7 @@ fn parse_float4(text: &str) -> Option<OrderedF32> {
 	OrderedF32::try_from(text.parse::<f32>().ok()?).ok()
 }
 
-fn parse_float8(text: &str) -> Option<OrderedF64> {
+fn parse_float64(text: &str) -> Option<OrderedF64> {
 	OrderedF64::try_from(text.parse::<f64>().ok()?).ok()
 }
 

@@ -19,21 +19,21 @@ const CUSTOMERS_COLUMNS: &[&str] = &["id", "name"];
 const ORDERS_COLUMNS: &[&str] = &["id", "customer_id", "amount"];
 
 fn create_customers() -> String {
-	format!("create table {}::customers {{ id: int8, name: utf8 }}", NAMESPACE)
+	format!("create table {}::customers {{ id: int64, name: utf8 }}", NAMESPACE)
 }
 
 fn create_orders() -> String {
-	format!("create table {}::orders {{ id: int8, customer_id: int8, amount: int4 }}", NAMESPACE)
+	format!("create table {}::orders {{ id: int64, customer_id: int64, amount: int4 }}", NAMESPACE)
 }
 
 fn customer_row(index: u64, _scale: u64) -> Vec<Value> {
-	vec![Value::Int8(index as i64), Value::Utf8(format!("customer_{}", index))]
+	vec![Value::Int64(index as i64), Value::Utf8(format!("customer_{}", index))]
 }
 
 fn order_row(index: u64, scale: u64) -> Vec<Value> {
 	vec![
-		Value::Int8(index as i64),
-		Value::Int8((index % scale.max(1)) as i64),
+		Value::Int64(index as i64),
+		Value::Int64((index % scale.max(1)) as i64),
 		Value::Int4(((index.wrapping_mul(17)) % 10_000) as i32),
 	]
 }

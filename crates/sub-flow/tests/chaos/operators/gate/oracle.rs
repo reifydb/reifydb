@@ -61,7 +61,7 @@ impl GateOracle {
 					.live
 					.get(number)
 					.expect("a visible row must still be live; removal clears visibility");
-				vec![Value::Int4(row.identity()), Value::Int8(row.value)]
+				vec![Value::Int4(row.identity()), Value::Int64(row.value)]
 			})
 			.collect();
 		rows.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));

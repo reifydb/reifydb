@@ -25,7 +25,7 @@ fn test_get_table_pk_id_with_primary_key() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "id".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+			constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,

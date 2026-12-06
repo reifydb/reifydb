@@ -48,7 +48,7 @@ fn table_materialization_populates_block_store() {
 	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float8 }");
+	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
 	db.command(
 		"INSERT test::t [{id: 1, name: \"alpha\", score: 1.5},\
 		 {id: 2, name: \"bravo\", score: 2.5},\
@@ -90,8 +90,8 @@ fn table_materialization_populates_block_store() {
 			other => panic!("row {i}: expected Utf8, got {other:?}"),
 		};
 		let score = match score_col.get_value(i) {
-			Value::Float8(v) => f64::from(v),
-			other => panic!("row {i}: expected Float8, got {other:?}"),
+			Value::Float64(v) => f64::from(v),
+			other => panic!("row {i}: expected Float64, got {other:?}"),
 		};
 		actual.insert(id, (name, score));
 	}

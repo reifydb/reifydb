@@ -29,13 +29,13 @@ mod from_column {
 
 	#[test]
 	fn test_from_column_single_field() {
-		let columns = vec![make_column(1, "id", ValueType::Int8, 0)];
+		let columns = vec![make_column(1, "id", ValueType::Int64, 0)];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());
 
 		assert_eq!(shape.fields().len(), 1);
 		assert_eq!(shape.fields()[0].name, "id");
-		assert_eq!(shape.fields()[0].constraint.get_type(), ValueType::Int8);
+		assert_eq!(shape.fields()[0].constraint.get_type(), ValueType::Int64);
 	}
 
 	#[test]
@@ -81,7 +81,7 @@ mod from_column {
 			make_column(1, "f0", ValueType::Uint1, 0),
 			make_column(2, "f1", ValueType::Uint2, 1),
 			make_column(3, "f2", ValueType::Uint4, 2),
-			make_column(4, "f3", ValueType::Uint8, 3),
+			make_column(4, "f3", ValueType::Uint64, 3),
 			make_column(5, "f4", ValueType::Uint128, 4),
 		];
 
@@ -92,7 +92,7 @@ mod from_column {
 				RowShapeField::unconstrained("f0", ValueType::Uint1),
 				RowShapeField::unconstrained("f1", ValueType::Uint2),
 				RowShapeField::unconstrained("f2", ValueType::Uint4),
-				RowShapeField::unconstrained("f3", ValueType::Uint8),
+				RowShapeField::unconstrained("f3", ValueType::Uint64),
 				RowShapeField::unconstrained("f4", ValueType::Uint128),
 			],
 		);
@@ -126,11 +126,11 @@ mod from_column {
 			make_column(2, "f1", ValueType::Int1, 1),
 			make_column(3, "f2", ValueType::Int2, 2),
 			make_column(4, "f3", ValueType::Int4, 3),
-			make_column(5, "f4", ValueType::Int8, 4),
+			make_column(5, "f4", ValueType::Int64, 4),
 			make_column(6, "f5", ValueType::Uint1, 5),
 			make_column(7, "f6", ValueType::Uint2, 6),
 			make_column(8, "f7", ValueType::Uint4, 7),
-			make_column(9, "f8", ValueType::Uint8, 8),
+			make_column(9, "f8", ValueType::Uint64, 8),
 		];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());

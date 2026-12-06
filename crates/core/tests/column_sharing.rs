@@ -16,8 +16,8 @@ fn ints(n: usize) -> Vec<i64> {
 	(0..n as i64).map(|i| i * 31 - 7).collect()
 }
 
-fn int8_values(array: &ArrayRef) -> &[i64] {
-	array.as_any().downcast_ref::<Int64Array>().expect("expected an int8 array").values()
+fn int64_values(array: &ArrayRef) -> &[i64] {
+	array.as_any().downcast_ref::<Int64Array>().expect("expected an int64 array").values()
 }
 
 fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
@@ -27,21 +27,21 @@ fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
 #[test]
 fn push_on_a_shared_buffer_never_leaks_into_another_handle() {
 	// A builder from a clone or a head slice must copy first, never write rows another handle reads.
-	let column = factory::int8("c", ints(ROWS));
+	let column = factory::int64("c", ints(ROWS));
 	let shared = column.clone();
 	let mut copy = ColumnBuilder::from_view(&view(&shared));
-	copy.push_value(Value::Int8(i64::MIN));
+	copy.push_value(Value::Int64(i64::MIN));
 	let copy = copy.finish("c");
 	assert_eq!(column.1.len(), ROWS);
-	assert_eq!(int8_values(&column.1), &ints(ROWS)[..]);
-	assert_eq!(view(&copy).get_value(ROWS), Value::Int8(i64::MIN));
+	assert_eq!(int64_values(&column.1), &ints(ROWS)[..]);
+	assert_eq!(view(&copy).get_value(ROWS), Value::Int64(i64::MIN));
 
 	let head = (column.0.clone(), column.1.slice(0, 10));
 	let mut head = ColumnBuilder::from_view(&view(&head));
-	head.push_value(Value::Int8(i64::MAX));
+	head.push_value(Value::Int64(i64::MAX));
 	let head = head.finish("c");
-	assert_eq!(int8_values(&head.1)[10], i64::MAX);
-	assert_eq!(int8_values(&column.1)[10], ints(ROWS)[10], "a head slice push must never write the parent row");
+	assert_eq!(int64_values(&head.1)[10], i64::MAX);
+	assert_eq!(int64_values(&column.1)[10], ints(ROWS)[10], "a head slice push must never write the parent row");
 }
 
 fn pattern(len: usize, seed: u64) -> Vec<bool> {

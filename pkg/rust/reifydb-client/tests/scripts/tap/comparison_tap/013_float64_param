@@ -1,0 +1,37 @@
+# Generated from: comparison.tap.md#float64_param
+# Test: == != and not == with a float64 param
+
+admin 'DROP NAMESPACE IF EXISTS cmp_float64 CASCADE; CREATE NAMESPACE cmp_float64; CREATE TABLE cmp_float64::o { id: int4, v: Option(float64) }; INSERT cmp_float64::o [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 9, v: none }]; OUTPUT FROM cmp_float64::o SORT { id: asc }'
+query_named 'FROM cmp_float64::o FILTER { v == $p } SORT { id: asc }' 'p=-0.0::float64'
+query_named 'FROM cmp_float64::o FILTER { v != $p } SORT { id: asc }' 'p=-0.0::float64'
+query_named 'FROM cmp_float64::o FILTER { not (v == $p) } SORT { id: asc }' 'p=-0.0::float64'
+---
+> +-----------+------+------------------+
+> |  #rownum  |  id  |        v         |
+> +-----------+------+------------------+
+> |     1     |  1   |       0.5        |
+> |     2     |  2   |        0         |
+> |     3     |  3   |  0.000000000001  |
+> |     4     |  9   |       none       |
+> +-----------+------+------------------+
+>
+> +-----------+------+-----+
+> |  #rownum  |  id  |  v  |
+> +-----------+------+-----+
+> |     2     |  2   |  0  |
+> +-----------+------+-----+
+>
+> +-----------+------+------------------+
+> |  #rownum  |  id  |        v         |
+> +-----------+------+------------------+
+> |     1     |  1   |       0.5        |
+> |     3     |  3   |  0.000000000001  |
+> +-----------+------+------------------+
+>
+> +-----------+------+------------------+
+> |  #rownum  |  id  |        v         |
+> +-----------+------+------------------+
+> |     1     |  1   |       0.5        |
+> |     3     |  3   |  0.000000000001  |
+> +-----------+------+------------------+
+>

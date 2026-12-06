@@ -78,15 +78,15 @@ fn test_harness_multiple_operations() {
 		.expect("Failed to build harness");
 
 	let input1 = TestChangeBuilder::new()
-		.insert_row(1, vec![Value::Int8(10i64)])
-		.insert_row(2, vec![Value::Int8(20i64)])
+		.insert_row(1, vec![Value::Int64(10i64)])
+		.insert_row(2, vec![Value::Int64(20i64)])
 		.build();
 
 	harness.apply(input1).expect("First apply failed");
 
 	assert_eq!(harness.snapshot_state().len(), 2);
 
-	let input2 = TestChangeBuilder::new().insert_row(RowNumber(3), vec![Value::Int8(30i64)]).build();
+	let input2 = TestChangeBuilder::new().insert_row(RowNumber(3), vec![Value::Int64(30i64)]).build();
 
 	harness.apply(input2).expect("Second apply failed");
 
@@ -101,8 +101,8 @@ fn test_harness_multiple_operations() {
 fn counting_records_every_host_call_of_an_apply_and_leaves_its_result_unchanged() {
 	let input = || {
 		TestChangeBuilder::new()
-			.insert_row(1, vec![Value::Int8(10i64)])
-			.insert_row(2, vec![Value::Int8(20i64)])
+			.insert_row(1, vec![Value::Int64(10i64)])
+			.insert_row(2, vec![Value::Int64(20i64)])
 			.build()
 	};
 	let mut plain = InProcessOperatorHarnessBuilder::<UnmanagedMount<StatefulTestOperator>>::new()

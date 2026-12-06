@@ -59,13 +59,13 @@ impl BaseVTable for SystemProcedureRql {
 			.filter(|p| matches!(p, Procedure::Rql { .. }))
 			.collect();
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, procs.len());
-		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint8, procs.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
+		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut return_types = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut bodies = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut trigger_kinds = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
-		let mut event_sumtypes = ColumnBuilder::with_capacity(ValueType::Uint8, procs.len());
+		let mut event_sumtypes = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
 		let mut event_indexes = ColumnBuilder::with_capacity(ValueType::Uint2, procs.len());
 		let mut run_ases = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 
@@ -95,14 +95,14 @@ impl BaseVTable for SystemProcedureRql {
 			match trigger {
 				RqlTrigger::Call => {
 					trigger_kinds.push("call");
-					event_sumtypes.push_value(Value::none_of(ValueType::Uint8));
+					event_sumtypes.push_value(Value::none_of(ValueType::Uint64));
 					event_indexes.push_value(Value::none_of(ValueType::Uint2));
 				}
 				RqlTrigger::Event {
 					variant,
 				} => {
 					trigger_kinds.push("event");
-					event_sumtypes.push_value(Value::Uint8(variant.sumtype_id.0));
+					event_sumtypes.push_value(Value::Uint64(variant.sumtype_id.0));
 					event_indexes.push_value(Value::Uint2(variant.variant_tag as u16));
 				}
 			}

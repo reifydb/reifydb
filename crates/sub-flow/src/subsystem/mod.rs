@@ -156,9 +156,9 @@ impl FlowSubsystem {
 		let loader_handle =
 			flow_scope.spawn_flow("flow-loader", CommitLoader::new(flow_wal.log.clone(), loader_metrics));
 		let pull_batch_bytes =
-			ByteSize::from_bytes(engine.catalog().get_config_uint8(ConfigKey::FlowPullBatchBytes));
+			ByteSize::from_bytes(engine.catalog().get_config_uint64(ConfigKey::FlowPullBatchBytes));
 		let load_batch_bytes =
-			ByteSize::from_bytes(engine.catalog().get_config_uint8(ConfigKey::FlowLoadBatchBytes));
+			ByteSize::from_bytes(engine.catalog().get_config_uint64(ConfigKey::FlowLoadBatchBytes));
 
 		let supervisor_handle = flow_scope.spawn_flow(
 			"flow-supervisor",

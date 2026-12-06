@@ -36,7 +36,7 @@ fn test_create_dictionary() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));
@@ -52,7 +52,7 @@ fn test_create_dictionary() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Boolean(false));
@@ -105,7 +105,7 @@ fn test_create_same_dictionary_in_different_shape() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));
@@ -121,7 +121,7 @@ fn test_create_same_dictionary_in_different_shape() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16386));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
 	assert_eq!(value_at(frame, 1), Value::Utf8("another_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Utf8("test_dictionary".to_string()));
 	assert_eq!(value_at(frame, 3), Value::Boolean(true));

@@ -15,8 +15,8 @@ fn make_db() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
-	db.admin("CREATE TABLE app::price { k: utf8, p: int8 }");
-	db.admin("CREATE DEFERRED VIEW app::total { total: int8 } AS { \
+	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
+	db.admin("CREATE DEFERRED VIEW app::total { total: int64 } AS { \
 		 FROM app::bar \
 		 INNER JOIN { FROM app::price } AS pr USING (k, pr.k) WITH { emit: false, latest: true } \
 		 AGGREGATE { total: math::sum(pr_p) } BY {} }");
@@ -30,8 +30,8 @@ fn total(db: &TestDb) -> i64 {
 	let column = ColumnView::try_from((array, field.as_ref())).expect("the total column reads");
 	assert_eq!(column.len(), 1, "the ungrouped aggregate must hold exactly one row");
 	match column.get_value(0) {
-		Value::Int8(v) => v,
-		other => panic!("total must be an int8, got {other:?}"),
+		Value::Int64(v) => v,
+		other => panic!("total must be an int64, got {other:?}"),
 	}
 }
 

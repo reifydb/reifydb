@@ -1,0 +1,40 @@
+# Copyright (c) reifydb.com 2026
+# This file is licensed under the Apache-2.0, see license.md file
+
+command 'map {cast(cast(0, uint128), float64)}'
+---
+> +---------------------------------+
+> |  cast(cast(0, uint128), float64)  |
+> +---------------------------------+
+> |                0                |
+> +---------------------------------+
+>
+
+command 'map {cast(cast(9007199254740992, uint128), float64)}'
+---
+> +------------------------------------------------+
+> |  cast(cast(9007199254740992, uint128), float64)  |
+> +------------------------------------------------+
+> |                9007199254740992                |
+> +------------------------------------------------+
+>
+
+!command 'map {cast(cast(9007199254740993, uint128), float64)}'
+---
+>  Error CAST_002: failed to cast to Float64
+>   at "9007199254740993" (line 1, column 16)
+>
+>   1 │ map {cast(cast(9007199254740993, uint128), float64)}
+>     │                ~~~~~~~~~~~~~~~~
+>     │            failed to cast to Float64
+>
+>   ↳  Error NUMBER_004: too large for precise float conversion
+>     at "9007199254740993" (line 1, column 16)
+>
+>     1 │ map {cast(cast(9007199254740993, uint128), float64)}
+>       │                ~~~~~~~~~~~~~~~~
+>       │ converting '9007199254740993' from Uint128 to Float64 would lose precision
+>
+>     note: Float64 can only represent from 0 to 9_007_199_254_740_992 (2^53) precisely
+>     note: consider using a different numeric type if exact precision is required
+>

@@ -328,7 +328,7 @@ fn collect_completeness(change: &Change, asserted: &mut BTreeMap<u64, DateTime>)
 			continue;
 		};
 		for row in 0..columns.num_rows() {
-			let (Value::Uint8(object), Value::DateTime(at)) =
+			let (Value::Uint64(object), Value::DateTime(at)) =
 				(objects.get_value(row), instants.get_value(row))
 			else {
 				continue;

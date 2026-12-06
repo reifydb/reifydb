@@ -40,7 +40,7 @@ pub fn ttl_db(path: impl AsRef<std::path::Path>, extra: impl IntoIterator<Item =
 }
 
 pub fn one_row_per_tick() -> [(ConfigKey, Value); 2] {
-	[(ConfigKey::ExpireBatchSize, Value::Uint8(1)), (ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(1))]
+	[(ConfigKey::ExpireBatchSize, Value::Uint64(1)), (ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1))]
 }
 
 pub fn backlog(target: &str, prefix: &str) -> String {

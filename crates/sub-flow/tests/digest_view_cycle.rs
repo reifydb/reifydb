@@ -23,7 +23,7 @@ type Summary<'a> = Vec<(&'a [String], Option<(&'a ValueType, u32, u64, usize)>)>
 
 #[derive(Clone, Copy)]
 enum Latency {
-	Float8,
+	Float64,
 	Int4,
 	Duration,
 }
@@ -31,7 +31,7 @@ enum Latency {
 impl Latency {
 	fn ddl(self) -> &'static str {
 		match self {
-			Latency::Float8 => "float8",
+			Latency::Float64 => "float64",
 			Latency::Int4 => "int4",
 			Latency::Duration => "duration",
 		}
@@ -42,7 +42,7 @@ impl Latency {
 			return "none".to_string();
 		}
 		match self {
-			Latency::Float8 => {
+			Latency::Float64 => {
 				let magnitude =
 					rng.random_range(1..1_000_000i64) as f64 / 10f64.powi(rng.random_range(0..5));
 				let sign = if rng.random_range(0..4) == 0 {
@@ -59,7 +59,7 @@ impl Latency {
 
 	fn edges(self) -> [&'static str; 4] {
 		match self {
-			Latency::Float8 => ["-2.5", "0.0", "none", "7.25"],
+			Latency::Float64 => ["-2.5", "0.0", "none", "7.25"],
 			Latency::Int4 => ["-3", "0", "none", "12"],
 			Latency::Duration => ["0ms", "0ms", "none", "90000000ms"],
 		}
@@ -67,7 +67,7 @@ impl Latency {
 
 	fn moved(self) -> &'static str {
 		match self {
-			Latency::Float8 => "123456.5",
+			Latency::Float64 => "123456.5",
 			Latency::Int4 => "-777",
 			Latency::Duration => "42ms",
 		}
@@ -102,7 +102,7 @@ fn declare(db: &TestDb, latency: Latency) {
 	let ty = latency.ddl();
 	db.admin("CREATE NAMESPACE app");
 	db.admin(&format!(
-		"CREATE TABLE app::t {{ id: int4, g: int4, ws: datetime, ts: datetime, weight: float8, latency: Option({ty}) }} with {{ time: event(ts) }}"
+		"CREATE TABLE app::t {{ id: int4, g: int4, ws: datetime, ts: datetime, weight: float64, latency: Option({ty}) }} with {{ time: event(ts) }}"
 	));
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW app::windowed {{ g: int4, s: datetime, d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::t | window tumbling {{ s: window::start(), d: {DIGEST} }} by {{ g }} with {{ duration: 60s, drop: 3600s }} }}"
@@ -117,7 +117,7 @@ fn declare(db: &TestDb, latency: Latency) {
 		"CREATE DEFERRED VIEW app::merged {{ d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::grouped | aggregate {{ d: stats::digest(d) }} }}"
 	));
 	db.admin(
-		"CREATE DEFERRED VIEW app::sums { g: int4, s: Option(float8) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
+		"CREATE DEFERRED VIEW app::sums { g: int4, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
 	);
 }
 
@@ -352,9 +352,9 @@ fn restart(latency: Latency) {
 }
 
 #[test]
-fn a_float8_digest_view_equals_a_batch_rebuild_through_inserts_deletes_and_updates() {
+fn a_float64_digest_view_equals_a_batch_rebuild_through_inserts_deletes_and_updates() {
 	// Every retraction must leave the stored digest equal to a rebuild, otherwise percentiles drift.
-	cycle(Latency::Float8);
+	cycle(Latency::Float64);
 }
 
 #[test]
@@ -370,9 +370,9 @@ fn a_duration_digest_view_equals_a_batch_rebuild_through_inserts_deletes_and_upd
 }
 
 #[test]
-fn a_float8_digest_view_keeps_its_slot_state_across_a_restart() {
+fn a_float64_digest_view_keeps_its_slot_state_across_a_restart() {
 	// A retraction of a row stored before the restart must find it in the reloaded slot, otherwise it panics.
-	restart(Latency::Float8);
+	restart(Latency::Float64);
 }
 
 #[test]
@@ -394,9 +394,9 @@ fn a_reopened_database_whose_flows_are_caught_up_reports_them_caught_up() {
 	{
 		let mut db = sqlite(&path);
 		db.admin("CREATE NAMESPACE app");
-		db.admin("CREATE TABLE app::t { id: int4, g: int4, weight: float8 }");
+		db.admin("CREATE TABLE app::t { id: int4, g: int4, weight: float64 }");
 		db.admin(
-			"CREATE DEFERRED VIEW app::sums { g: int4, s: Option(float8) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
+			"CREATE DEFERRED VIEW app::sums { g: int4, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
 		);
 		db.command("INSERT app::t [{ id: 1, g: 1, weight: 1.0 }]");
 		assert!(db.await_all_flows(TIMEOUT), "precondition: the flow catches up before the restart");

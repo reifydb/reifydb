@@ -30,7 +30,7 @@ fn a_join_pick_on_a_column_an_aggregate_right_side_lacks_poisons_the_flow_naming
 	// An aggregate right side has no column list at create, so the step must fail with an error, never panic.
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_n: int8 } AS { FROM app::t INNER JOIN { FROM app::w | aggregate { n: math::count(e) } by { a } } AS s USING (a, s.a) WITH { emit: false, latest: { no_such } } }",
+		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_n: int64 } AS { FROM app::t INNER JOIN { FROM app::w | aggregate { n: math::count(e) } by { a } } AS s USING (a, s.a) WITH { emit: false, latest: { no_such } } }",
 	);
 	insert_matching_rows(&db);
 

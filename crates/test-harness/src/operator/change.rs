@@ -12,8 +12,8 @@ use reifydb_value::value::{
 
 pub fn ts_row(row_number: u64, timestamp: i64) -> Row {
 	TestOperatorRowBuilder::new(RowNumber(row_number))
-		.with_fields(vec![RowShapeField::unconstrained("timestamp", ValueType::Int8)])
-		.with_values(vec![Value::Int8(timestamp)])
+		.with_fields(vec![RowShapeField::unconstrained("timestamp", ValueType::Int64)])
+		.with_values(vec![Value::Int64(timestamp)])
 		.build()
 }
 
@@ -22,7 +22,7 @@ pub fn window_change(row_number: u64, timestamp: i64) -> Change {
 }
 
 pub fn trigger() -> Change {
-	TestChangeBuilder::new().insert_row(1u64, vec![Value::Int8(0)]).build()
+	TestChangeBuilder::new().insert_row(1u64, vec![Value::Int64(0)]).build()
 }
 
 pub fn row_ints(change: &Change) -> Vec<i64> {
@@ -33,8 +33,8 @@ pub fn row_ints(change: &Change) -> Vec<i64> {
 			ColumnView::try_from((array, field.as_ref())).expect("an emitted column reads").get_value(0)
 		})
 		.map(|v| match v {
-			Value::Int8(n) => n,
-			other => panic!("expected Int8 emitted value, got {other:?}"),
+			Value::Int64(n) => n,
+			other => panic!("expected Int64 emitted value, got {other:?}"),
 		})
 		.collect()
 }

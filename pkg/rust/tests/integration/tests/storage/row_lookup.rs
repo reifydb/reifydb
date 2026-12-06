@@ -9,7 +9,7 @@ const ROWS: &str = "insert test::src [{ ts: 10, region: 'us', n: 1 }, { ts: 20, 
 fn db_with(ddl: &[&str]) -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().unwrap());
 	db.admin("create namespace test");
-	db.admin("create table test::src { ts: int8, region: utf8, n: int4 }");
+	db.admin("create table test::src { ts: int64, region: utf8, n: int4 }");
 	for statement in ddl {
 		db.admin(statement);
 	}
@@ -73,7 +73,7 @@ fn a_table_backed_view_folds_rownum_into_a_point_lookup() {
 	// The control. An unpartitioned table-backed view is the one shape whose rows really do live
 	// under the plain row key, so the rewrite is allowed to skip the scan entirely. If this stops
 	// being a lookup the guards below have been widened too far and the optimisation is gone.
-	let db = db_with(&["create deferred view test::v { ts: int8, region: utf8, n: int4 } as { from test::src }"]);
+	let db = db_with(&["create deferred view test::v { ts: int64, region: utf8, n: int4 } as { from test::src }"]);
 
 	assert_eq!(
 		plan_kinds(&db, "from test::v filter #rownum == 1"),
@@ -90,7 +90,7 @@ fn a_series_backed_view_answers_a_rownum_lookup() {
 	// key, so no row key can be built from a row number alone. The rewrite has to decline and let
 	// the scan plus filter answer, which is what the full scan already does correctly.
 	let db = db_with(&[
-		"create deferred series view test::v { ts: int8, region: utf8, n: int4 } with { key: ts } as { from test::src }",
+		"create deferred series view test::v { ts: int64, region: utf8, n: int4 } with { key: ts } as { from test::src }",
 	]);
 
 	assert_every_row_is_addressable(&db, "test::v");
@@ -108,7 +108,7 @@ fn a_partitioned_series_backed_view_answers_a_rownum_lookup() {
 	// Both reasons to decline at once: the partition sits ahead of the series key, and the row
 	// number sits behind it.
 	let db = db_with(&[
-		"create deferred series view test::v { ts: int8, region: utf8, n: int4 } with { key: ts, partition: { by: { region } } } as { from test::src }",
+		"create deferred series view test::v { ts: int64, region: utf8, n: int4 } with { key: ts, partition: { by: { region } } } as { from test::src }",
 	]);
 
 	assert_every_row_is_addressable(&db, "test::v");
@@ -125,7 +125,7 @@ fn a_partitioned_view_answers_a_rownum_lookup() {
 	// A partitioned key prefixes the row number with the partition value, which a row number does
 	// not carry, so the one key the lookup could build is the wrong one.
 	let db = db_with(&[
-		"create deferred view test::v { ts: int8, region: utf8, n: int4 } with { partition: { by: { region } } } as { from test::src }",
+		"create deferred view test::v { ts: int64, region: utf8, n: int4 } with { partition: { by: { region } } } as { from test::src }",
 	]);
 
 	assert_every_row_is_addressable(&db, "test::v");
@@ -141,7 +141,7 @@ fn a_partitioned_view_answers_a_rownum_lookup() {
 fn a_partitioned_table_answers_a_rownum_lookup() {
 	// Same partition prefix, reached through the table arm, which had no guard at all.
 	let db = db_with(&[]);
-	db.admin("create table test::pt { ts: int8, region: utf8, n: int4 } with { partition: { by: { region } } }");
+	db.admin("create table test::pt { ts: int64, region: utf8, n: int4 } with { partition: { by: { region } } }");
 	db.command(
 		"insert test::pt [{ ts: 10, region: 'us', n: 1 }, { ts: 20, region: 'us', n: 2 }, \
 		 { ts: 30, region: 'eu', n: 3 }]",
@@ -161,7 +161,7 @@ fn a_series_backed_view_answers_a_rownum_list_lookup() {
 	// The list rewrite shares the same source guard as the point rewrite, so it has to decline on
 	// the same keyspaces; a list that silently returns nothing is the identical defect.
 	let db = db_with(&[
-		"create deferred series view test::v { ts: int8, region: utf8, n: int4 } with { key: ts } as { from test::src }",
+		"create deferred series view test::v { ts: int64, region: utf8, n: int4 } with { key: ts } as { from test::src }",
 	]);
 
 	let mut got = Vec::new();

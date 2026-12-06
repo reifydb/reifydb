@@ -17,7 +17,7 @@ use reifydb_value::{
 };
 
 pub(crate) fn read_i64(function: &Fragment, data: &ColumnView, row: usize) -> Result<Option<i64>, RoutineError> {
-	narrow(function, data, row, ValueType::Int8, |value| i64::try_from(value).ok())
+	narrow(function, data, row, ValueType::Int64, |value| i64::try_from(value).ok())
 }
 
 pub(crate) fn read_i32(function: &Fragment, data: &ColumnView, row: usize) -> Result<Option<i32>, RoutineError> {
@@ -53,12 +53,12 @@ fn wide_at(data: &ColumnView, row: usize) -> Option<i128> {
 		ViewData::Int1(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int2(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int4(c) => c.values().get(row).map(|&v| v as i128),
-		ViewData::Int8(c) => c.values().get(row).map(|&v| v as i128),
+		ViewData::Int64(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int128(c) => wide_int_array::wide_at::<i128>(c, row),
 		ViewData::Uint1(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint2(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint4(c) => c.values().get(row).map(|&v| v as i128),
-		ViewData::Uint8(c) => c.values().get(row).map(|&v| v as i128),
+		ViewData::Uint64(c) => c.values().get(row).map(|&v| v as i128),
 		_ => None,
 	}
 }
@@ -115,7 +115,7 @@ pub(crate) fn promote_pair(left: ValueType, right: ValueType) -> ValueType {
 }
 
 pub(crate) fn promote_all(types: impl IntoIterator<Item = ValueType>) -> ValueType {
-	types.into_iter().reduce(promote_pair).unwrap_or(ValueType::Float8)
+	types.into_iter().reduce(promote_pair).unwrap_or(ValueType::Float64)
 }
 
 pub(crate) fn option_if_any_nullable(value_type: ValueType, args: &[(ValueType, bool)]) -> ValueType {

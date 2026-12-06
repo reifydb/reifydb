@@ -6,7 +6,7 @@ import {JsonHttpClient} from '../src/json-http';
 import {mockFetchSuccess} from './helpers/abort-test-utils';
 
 const INVALID_PARAMS_BODY = {
-    error: "parameter $1: invalid data: cannot parse '0x0103904e0000000002000123' as Digest(Float8, 0.01)",
+    error: "parameter $1: invalid data: cannot parse '0x0103904e0000000002000123' as Digest(Float64, 0.01)",
     code: 'INVALID_PARAMS',
 };
 

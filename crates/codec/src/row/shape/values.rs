@@ -63,9 +63,9 @@ impl RowShape {
 				},
 			) => self.set_none(row, index),
 
-			(ValueType::Float8, Value::Float8(v)) => self.set::<f64>(row, index, v.value()),
+			(ValueType::Float64, Value::Float64(v)) => self.set::<f64>(row, index, v.value()),
 			(
-				ValueType::Float8,
+				ValueType::Float64,
 				Value::None {
 					..
 				},
@@ -95,9 +95,9 @@ impl RowShape {
 				},
 			) => self.set_none(row, index),
 
-			(ValueType::Int8, Value::Int8(v)) => self.set::<i64>(row, index, *v),
+			(ValueType::Int64, Value::Int64(v)) => self.set::<i64>(row, index, *v),
 			(
-				ValueType::Int8,
+				ValueType::Int64,
 				Value::None {
 					..
 				},
@@ -143,9 +143,9 @@ impl RowShape {
 				},
 			) => self.set_none(row, index),
 
-			(ValueType::Uint8, Value::Uint8(v)) => self.set::<u64>(row, index, *v),
+			(ValueType::Uint64, Value::Uint64(v)) => self.set::<u64>(row, index, *v),
 			(
-				ValueType::Uint8,
+				ValueType::Uint64,
 				Value::None {
 					..
 				},
@@ -289,13 +289,13 @@ impl RowShape {
 			ValueType::Float4 => OrderedF32::try_from(self.get::<f32>(row, index))
 				.map(Value::Float4)
 				.unwrap_or(Value::none()),
-			ValueType::Float8 => OrderedF64::try_from(self.get::<f64>(row, index))
-				.map(Value::Float8)
+			ValueType::Float64 => OrderedF64::try_from(self.get::<f64>(row, index))
+				.map(Value::Float64)
 				.unwrap_or(Value::none()),
 			ValueType::Int1 => Value::Int1(self.get::<i8>(row, index)),
 			ValueType::Int2 => Value::Int2(self.get::<i16>(row, index)),
 			ValueType::Int4 => Value::Int4(self.get::<i32>(row, index)),
-			ValueType::Int8 => Value::Int8(self.get::<i64>(row, index)),
+			ValueType::Int64 => Value::Int64(self.get::<i64>(row, index)),
 			ValueType::Int128 => Value::Int128(self.get::<i128>(row, index)),
 			ValueType::Utf8 => Value::Utf8(self.get_utf8(row, index).to_string()),
 			ValueType::Enum(_) => {
@@ -304,7 +304,7 @@ impl RowShape {
 			ValueType::Uint1 => Value::Uint1(self.get::<u8>(row, index)),
 			ValueType::Uint2 => Value::Uint2(self.get::<u16>(row, index)),
 			ValueType::Uint4 => Value::Uint4(self.get::<u32>(row, index)),
-			ValueType::Uint8 => Value::Uint8(self.get::<u64>(row, index)),
+			ValueType::Uint64 => Value::Uint64(self.get::<u64>(row, index)),
 			ValueType::Uint128 => Value::Uint128(self.get::<u128>(row, index)),
 			ValueType::Date => Value::Date(self.get::<Date>(row, index)),
 			ValueType::DateTime => Value::DateTime(self.get::<DateTime>(row, index)),

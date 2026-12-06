@@ -27,7 +27,7 @@ pub(crate) fn create_ringbuffer(
 	)? && plan.if_not_exists
 	{
 		return single_row([
-			("id", Value::Uint8(existing.id.0)),
+			("id", Value::Uint64(existing.id.0)),
 			("namespace", Value::Utf8(plan.namespace.name().to_string())),
 			("ringbuffer", Value::Utf8(plan.ringbuffer.text().to_string())),
 			("created", Value::Boolean(false)),
@@ -64,7 +64,7 @@ pub(crate) fn create_ringbuffer(
 	txn.track_ringbuffer_created(result)?;
 
 	single_row([
-		("id", Value::Uint8(id.0)),
+		("id", Value::Uint64(id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("ringbuffer", Value::Utf8(plan.ringbuffer.text().to_string())),
 		("created", Value::Boolean(true)),

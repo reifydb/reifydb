@@ -28,7 +28,7 @@ fn a_system_column_named_without_its_hash_reads_the_system_column() {
 	// Without the system column rule, rownum would resolve to a user column or not resolve at all.
 	let mut recorded = Recorded::inline(&["Field { name: \"rownum\", data_type: UInt64 } [\"7\", \"8\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::uint8("#rownum", [7, 8]), factory::int4("a", [1, 2])]);
+	let input = batch(vec![factory::uint64("#rownum", [7, 8]), factory::int4("a", [1, 2])]);
 
 	let lowered = env.lowered(&column("rownum"), input.clone()).unwrap();
 	let old = recorded.old(&env, &column("rownum"), input).unwrap();
@@ -106,7 +106,7 @@ fn a_qualified_access_skips_system_columns_but_keeps_their_index() {
 	// The index must count the system columns it skips, or the lowered column points one slot early.
 	let mut recorded = Recorded::inline(&["Field { name: \"t.a\", data_type: Int32 } [\"3\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::uint8("#rownum", [9]), factory::int4("t.a", [3])]);
+	let input = batch(vec![factory::uint64("#rownum", [9]), factory::int4("t.a", [3])]);
 	let expr = access(ColumnObject::Alias(frag("t")), "a");
 
 	let lowered = env.lowered(&expr, input.clone()).unwrap();

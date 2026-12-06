@@ -22,9 +22,9 @@ fn engine() -> TestEngine {
 }
 
 fn digest() -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in [1.0, 2.0, 3.0] {
-		digest.add_value(&Value::float8(value)).unwrap();
+		digest.add_value(&Value::float64(value)).unwrap();
 	}
 	digest
 }

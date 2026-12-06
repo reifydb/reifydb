@@ -8,9 +8,9 @@ use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	factory::{
-		decimal_with_bitvec, float4_with_bitvec, float8_with_bitvec, int1_with_bitvec, int2_with_bitvec,
-		int4_with_bitvec, int8_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
-		uint4_with_bitvec, uint8_with_bitvec, uint128_with_bitvec,
+		decimal_with_bitvec, float4_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec,
+		int4_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
+		uint4_with_bitvec, uint64_with_bitvec, uint128_with_bitvec,
 	},
 	nulls::split_nulls,
 };
@@ -65,7 +65,7 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 		{
 			promote_all(input_types.iter().take(3).cloned())
 		} else {
-			ValueType::Float8
+			ValueType::Float64
 		}
 	}
 
@@ -145,9 +145,9 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				let (values, bits) = run!(Int4);
 				int4_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Int8 => {
-				let (values, bits) = run!(Int8);
-				int8_with_bitvec(ctx.fragment.text(), values, bits)
+			ValueType::Int64 => {
+				let (values, bits) = run!(Int64);
+				int64_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Int128 => {
 				let (ViewData::Int128(v), ViewData::Int128(lo), ViewData::Int128(hi)) =
@@ -178,9 +178,9 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				let (values, bits) = run!(Uint4);
 				uint4_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Uint8 => {
-				let (values, bits) = run!(Uint8);
-				uint8_with_bitvec(ctx.fragment.text(), values, bits)
+			ValueType::Uint64 => {
+				let (values, bits) = run!(Uint64);
+				uint64_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Uint128 => {
 				let (ViewData::Uint128(v), ViewData::Uint128(lo), ViewData::Uint128(hi)) =
@@ -203,9 +203,9 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				let (values, bits) = run!(Float4);
 				float4_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Float8 => {
-				let (values, bits) = run!(Float8);
-				float8_with_bitvec(ctx.fragment.text(), values, bits)
+			ValueType::Float64 => {
+				let (values, bits) = run!(Float64);
+				float64_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Decimal {
 				precision,

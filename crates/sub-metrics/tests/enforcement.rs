@@ -23,7 +23,7 @@ impl UserVTable for CounterTable {
 	fn vtable(&self) -> Vec<UserVTableColumn> {
 		vec![
 			UserVTableColumn::new("ts", ValueType::DateTime),
-			UserVTableColumn::measure("evictions", ValueType::Uint8, MetricKind::Counter),
+			UserVTableColumn::measure("evictions", ValueType::Uint64, MetricKind::Counter),
 		]
 	}
 

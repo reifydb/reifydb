@@ -302,7 +302,7 @@ fn append_encoded(
 			value if value.is_nan() => column.push_none(),
 			value => builder.append_value(OrderedF32::canonical(value)),
 		},
-		(TypedBuilder::Float8(builder), ValueType::Float8) => match shape.get::<f64>(bytes, index) {
+		(TypedBuilder::Float64(builder), ValueType::Float64) => match shape.get::<f64>(bytes, index) {
 			value if value.is_nan() => column.push_none(),
 			value => builder.append_value(OrderedF64::canonical(value)),
 		},
@@ -315,7 +315,7 @@ fn append_encoded(
 		(TypedBuilder::Int4(builder), ValueType::Int4) => {
 			builder.append_value(shape.get::<i32>(bytes, index));
 		}
-		(TypedBuilder::Int8(builder), ValueType::Int8) => {
+		(TypedBuilder::Int64(builder), ValueType::Int64) => {
 			builder.append_value(shape.get::<i64>(bytes, index));
 		}
 		(TypedBuilder::Int128(builder), ValueType::Int128) => {
@@ -339,7 +339,7 @@ fn append_encoded(
 		(TypedBuilder::Uint4(builder), ValueType::Uint4) => {
 			builder.append_value(shape.get::<u32>(bytes, index));
 		}
-		(TypedBuilder::Uint8(builder), ValueType::Uint8) => {
+		(TypedBuilder::Uint64(builder), ValueType::Uint64) => {
 			builder.append_value(shape.get::<u64>(bytes, index));
 		}
 		(TypedBuilder::Uint128(builder), ValueType::Uint128) => {

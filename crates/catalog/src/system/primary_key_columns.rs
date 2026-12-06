@@ -24,7 +24,7 @@ pub fn primary_key_columns() -> Arc<VTable> {
 				Column {
 					id: PRIMARY_KEY_ID,
 					name: "primary_key_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn primary_key_columns() -> Arc<VTable> {
 				Column {
 					id: COLUMN_ID,
 					name: "column_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

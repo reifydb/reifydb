@@ -24,7 +24,7 @@ pub fn flow_positions() -> Arc<VTable> {
 				Column {
 					id: FLOW_ID,
 					name: "flow_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn flow_positions() -> Arc<VTable> {
 				Column {
 					id: OBJECT_ID,
 					name: "object_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn flow_positions() -> Arc<VTable> {
 				Column {
 					id: LAG,
 					name: "lag".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn flow_positions() -> Arc<VTable> {
 				Column {
 					id: OUTSTANDING,
 					name: "outstanding".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,

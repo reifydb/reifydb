@@ -35,7 +35,7 @@ fn a_lagged_subscription_is_closed_with_its_diagnostic_and_no_pending_rows() {
 		Duration::zero(),
 		Duration::zero(),
 	);
-	registry.try_deliver(&id, DiffType::Insert, single_row([("v", Value::Int8(1))]).unwrap());
+	registry.try_deliver(&id, DiffType::Insert, single_row([("v", Value::Int64(1))]).unwrap());
 	let diagnostic = subscription_lagged(7, 1024, 3);
 
 	registry.terminate(&id, diagnostic.clone());

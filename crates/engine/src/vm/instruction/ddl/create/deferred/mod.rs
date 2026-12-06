@@ -117,7 +117,7 @@ pub(crate) fn create_deferred_view(
 	)?;
 
 	single_row([
-		("id", Value::Uint8(result.id().0)),
+		("id", Value::Uint64(result.id().0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("view", Value::Utf8(plan.view.text().to_string())),
 		("created", Value::Boolean(true)),

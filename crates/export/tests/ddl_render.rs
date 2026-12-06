@@ -223,7 +223,7 @@ fn series_integer_key_has_no_precision() {
 		namespace: NamespaceId(NS),
 		name: "seq".to_string(),
 		columns: vec![
-			column(0, "k", TypeConstraint::unconstrained(ValueType::Int8)),
+			column(0, "k", TypeConstraint::unconstrained(ValueType::Int64)),
 			column(1, "value", TypeConstraint::unconstrained(ValueType::Int4)),
 		],
 		tag: None,
@@ -237,7 +237,7 @@ fn series_integer_key_has_no_precision() {
 	};
 	assert_eq!(
 		render_series(&series, None, None, &resolver()).unwrap(),
-		"CREATE SERIES sales::seq { k: int8, value: int4 } WITH { key: k };"
+		"CREATE SERIES sales::seq { k: int64, value: int4 } WITH { key: k };"
 	);
 }
 
@@ -393,14 +393,14 @@ fn enum_plain_and_with_fields() {
 			name: "Circle".to_string(),
 			fields: vec![Field {
 				name: "radius".to_string(),
-				field_type: TypeConstraint::unconstrained(ValueType::Float8),
+				field_type: TypeConstraint::unconstrained(ValueType::Float64),
 			}],
 		}],
 		kind: SumTypeKind::Enum,
 	};
 	assert_eq!(
 		render_enum(&shaped, &resolver(), false).unwrap(),
-		"CREATE ENUM sales::shape { Circle { radius: float8 } };"
+		"CREATE ENUM sales::shape { Circle { radius: float64 } };"
 	);
 }
 
@@ -438,7 +438,7 @@ fn enum_structured_column_absorbs_field_columns() {
 	// A structured-variant enum column expands to a `_tag` column plus one Option column per
 	// variant field (`shape_circle_radius`, ...); export must absorb the field columns and emit
 	// only the single logical `shape: sales::shape`.
-	let opt_f8 = || TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Float8)));
+	let opt_f8 = || TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Float64)));
 	let t = table(
 		"t",
 		vec![

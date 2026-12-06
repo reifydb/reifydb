@@ -47,7 +47,7 @@ fn dropping_a_ring_or_queue_view_removes_its_side_row() {
 				columns: vec![ViewColumnToCreate {
 					name: Fragment::internal("k"),
 					fragment: Fragment::None,
-					constraint: TypeConstraint::unconstrained(ValueType::Int8),
+					constraint: TypeConstraint::unconstrained(ValueType::Int64),
 					dictionary_id: None,
 				}],
 				storage,

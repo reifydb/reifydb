@@ -16,7 +16,7 @@ fn rejects_non_boolean_values() {
 	let cfg = config(vec![
 		("n", Value::Uint4(1)),
 		("z", Value::Uint4(0)),
-		("f", Value::float8(1.0)),
+		("f", Value::float64(1.0)),
 		("s", Value::utf8("true")),
 	]);
 	assert_eq!(rejected(cfg.bool("n"), "n"), "CONV_006", "integers do not coerce to bool");

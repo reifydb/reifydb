@@ -48,7 +48,7 @@ pub(crate) fn create_namespace(
 		&& plan.if_not_exists
 	{
 		return single_row([
-			("id", Value::Uint8(existing.id().0)),
+			("id", Value::Uint64(existing.id().0)),
 			("namespace", Value::Utf8(full_name)),
 			("created", Value::Boolean(false)),
 		]);
@@ -68,7 +68,7 @@ pub(crate) fn create_namespace(
 	txn.track_namespace_created(result.clone())?;
 
 	single_row([
-		("id", Value::Uint8(result.id().0)),
+		("id", Value::Uint64(result.id().0)),
 		("namespace", Value::Utf8(result.name().to_string())),
 		("created", Value::Boolean(true)),
 	])

@@ -247,10 +247,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Int4(container) => {
-				sum_arm!(self, column, groups, container.values(), i64, Int8);
+				sum_arm!(self, column, groups, container.values(), i64, Int64);
 				Ok(())
 			}
-			ViewData::Int8(container) => {
+			ViewData::Int64(container) => {
 				sum_arm!(self, column, groups, container.values(), i128, Int128);
 				Ok(())
 			}
@@ -268,10 +268,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint4(container) => {
-				sum_arm!(self, column, groups, container.values(), u64, Uint8);
+				sum_arm!(self, column, groups, container.values(), u64, Uint64);
 				Ok(())
 			}
-			ViewData::Uint8(container) => {
+			ViewData::Uint64(container) => {
 				sum_arm!(self, column, groups, container.values(), u128, Uint128);
 				Ok(())
 			}
@@ -284,8 +284,8 @@ impl Accumulator for SumAccumulator {
 				sum_arm_float!(self, column, groups, container.values(), f32, Float4, Value::float4);
 				Ok(())
 			}
-			ViewData::Float8(container) => {
-				sum_arm_float!(self, column, groups, container.values(), f64, Float8, Value::float8);
+			ViewData::Float64(container) => {
+				sum_arm_float!(self, column, groups, container.values(), f64, Float64, Value::float64);
 				Ok(())
 			}
 			ViewData::Decimal(container) => {
@@ -305,7 +305,7 @@ impl Accumulator for SumAccumulator {
 
 	fn finalize(&mut self) -> Result<(Vec<GroupId>, (FieldRef, ArrayRef)), RoutineError> {
 		let sums: Vec<(GroupId, Value)> = mem::take(&mut self.sums).into_iter().collect();
-		let ty = sum_type(self.input_type.take().unwrap_or(ValueType::Int8), sums.iter().map(|(_, sum)| sum));
+		let ty = sum_type(self.input_type.take().unwrap_or(ValueType::Int64), sums.iter().map(|(_, sum)| sum));
 		let mut keys = Vec::with_capacity(sums.len());
 		let mut data = ColumnBuilder::with_capacity(ty, sums.len());
 
@@ -340,10 +340,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Int4(container) => {
-				sub_arm!(self, column, groups, container.values(), i64, Int8);
+				sub_arm!(self, column, groups, container.values(), i64, Int64);
 				Ok(())
 			}
-			ViewData::Int8(container) => {
+			ViewData::Int64(container) => {
 				sub_arm!(self, column, groups, container.values(), i128, Int128);
 				Ok(())
 			}
@@ -361,10 +361,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint4(container) => {
-				sub_arm!(self, column, groups, container.values(), u64, Uint8);
+				sub_arm!(self, column, groups, container.values(), u64, Uint64);
 				Ok(())
 			}
-			ViewData::Uint8(container) => {
+			ViewData::Uint64(container) => {
 				sub_arm!(self, column, groups, container.values(), u128, Uint128);
 				Ok(())
 			}
@@ -377,8 +377,8 @@ impl Accumulator for SumAccumulator {
 				sub_arm_float!(self, column, groups, container.values(), f32, Float4, Value::float4);
 				Ok(())
 			}
-			ViewData::Float8(container) => {
-				sub_arm_float!(self, column, groups, container.values(), f64, Float8, Value::float8);
+			ViewData::Float64(container) => {
+				sub_arm_float!(self, column, groups, container.values(), f64, Float64, Value::float64);
 				Ok(())
 			}
 			ViewData::Decimal(container) => {

@@ -154,8 +154,8 @@ fn a_distinct_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"distinct",
 		&out,
-		&[Value::Int4(1), Value::Int8(20)],
-		&[Value::Int4(1), Value::Int8(30)],
+		&[Value::Int4(1), Value::Int64(20)],
+		&[Value::Int4(1), Value::Int64(30)],
 	);
 }
 
@@ -167,7 +167,12 @@ fn a_take_update_retracts_the_row_it_previously_published() {
 	harness.apply(generator::insert(vec![row(1, 1, 10)])).expect("seed applies");
 	let out = harness.apply(generator::update(vec![(row(1, 1, 10), row(1, 1, 70))])).expect("update applies");
 
-	retracts_the_previous_row("take", &out, &[Value::Int4(1), Value::Int8(10)], &[Value::Int4(1), Value::Int8(70)]);
+	retracts_the_previous_row(
+		"take",
+		&out,
+		&[Value::Int4(1), Value::Int64(10)],
+		&[Value::Int4(1), Value::Int64(70)],
+	);
 }
 
 #[test]
@@ -188,7 +193,12 @@ fn a_gate_update_retracts_the_row_it_previously_published() {
 	harness.apply(generator::insert(vec![row(1, 1, 60)])).expect("seed applies");
 	let out = harness.apply(generator::update(vec![(row(1, 1, 60), row(1, 1, 80))])).expect("update applies");
 
-	retracts_the_previous_row("gate", &out, &[Value::Int4(1), Value::Int8(60)], &[Value::Int4(1), Value::Int8(80)]);
+	retracts_the_previous_row(
+		"gate",
+		&out,
+		&[Value::Int4(1), Value::Int64(60)],
+		&[Value::Int4(1), Value::Int64(80)],
+	);
 }
 
 #[test]
@@ -213,8 +223,8 @@ fn a_filter_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"filter",
 		&out,
-		&[Value::Int4(1), Value::Int8(60)],
-		&[Value::Int4(1), Value::Int8(80)],
+		&[Value::Int4(1), Value::Int64(60)],
+		&[Value::Int4(1), Value::Int64(80)],
 	);
 }
 
@@ -262,8 +272,8 @@ fn an_extend_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"extend",
 		&out,
-		&[Value::Int4(1), Value::Int8(60), Value::Int128(120)],
-		&[Value::Int4(1), Value::Int8(80), Value::Int128(160)],
+		&[Value::Int4(1), Value::Int64(60), Value::Int128(120)],
+		&[Value::Int4(1), Value::Int64(80), Value::Int128(160)],
 	);
 }
 
@@ -338,9 +348,9 @@ mod join {
 	const JOIN: OperatorId = OperatorId(3);
 
 	const LEFT_COLUMNS: [(&str, ValueType); 3] =
-		[("lid", ValueType::Int8), ("k", ValueType::Int4), ("lv", ValueType::Int8)];
+		[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
 	const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-		[("rid", ValueType::Int8), ("k", ValueType::Int4), ("rv", ValueType::Int8)];
+		[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
 
 	// The left payload's index in the joined row. Computing it from the side widths is how the
 	// first version of this silently asserted against the right side's key column instead.
@@ -369,15 +379,15 @@ mod join {
 	fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> RecordBatch {
 		let mut buffers: Vec<ColumnBuilder> =
 			spec.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), 1)).collect();
-		buffers[0].push_value(Value::Int8(number as i64));
+		buffers[0].push_value(Value::Int64(number as i64));
 		buffers[1].push_value(Value::Int4(key));
-		buffers[2].push_value(Value::Int8(value));
+		buffers[2].push_value(Value::Int64(value));
 		let columns = spec.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
 		let at = DateTime::from_millis(
 			1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"),
 		);
 		let system = [
-			(SystemColumn::RowNumbers, factory::uint8("#rownum", [number]).1),
+			(SystemColumn::RowNumbers, factory::uint64("#rownum", [number]).1),
 			(SystemColumn::CreatedAt, factory::datetime("#created_at", [at]).1),
 			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
 			(SystemColumn::Time, factory::datetime("#time", [at]).1),
@@ -493,10 +503,14 @@ mod join {
 		for (outer, latest, snapshot) in MATRIX {
 			let who = label(outer, latest, snapshot);
 			let (published, updated) = drive(outer, latest, snapshot);
-			assert_eq!(published[LV], Value::Int8(7), "{who}: fixture - the left payload must sit at {LV}");
+			assert_eq!(
+				published[LV],
+				Value::Int64(7),
+				"{who}: fixture - the left payload must sit at {LV}"
+			);
 
 			let mut expected = published.clone();
-			expected[LV] = Value::Int8(8);
+			expected[LV] = Value::Int64(8);
 
 			let (retracted, republished) = retraction_and_publication(&updated, &who);
 			assert_eq!(
@@ -653,7 +667,7 @@ mod source {
 		let symbols = symbols.finish("sym");
 		let at = DateTime::from_millis(1_000_000);
 		let system = [
-			(SystemColumn::RowNumbers, factory::uint8("#rownum", [1u64]).1),
+			(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64]).1),
 			(SystemColumn::CreatedAt, factory::datetime("#created_at", [at]).1),
 			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
 			(SystemColumn::Time, factory::datetime("#time", [at]).1),

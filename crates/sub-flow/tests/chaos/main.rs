@@ -285,11 +285,11 @@ chaos_test!(window_tumbling_max_drop_chaos, |seed| {
 #[test]
 fn the_window_folds_are_stated_independently_of_the_slots_they_check() {
 	// Same role as the aggregate's width pin: a mismatch between what the slot emits and what the
-	// oracle renders shows up as a divergence whose two sides print identically. Sum promotes an int8
+	// oracle renders shows up as a divergence whose two sides print identically. Sum promotes an int64
 	// input to int128; min and max hand the input width back.
 	assert_eq!(Fold::Sum.apply(&[1, 2, 3]), Value::Int128(6));
-	assert_eq!(Fold::Min.apply(&[3, 1, 2]), Value::Int8(1));
-	assert_eq!(Fold::Max.apply(&[3, 1, 2]), Value::Int8(3));
+	assert_eq!(Fold::Min.apply(&[3, 1, 2]), Value::Int64(1));
+	assert_eq!(Fold::Max.apply(&[3, 1, 2]), Value::Int64(3));
 }
 
 fn rolling_fold_params(drop_secs: u64) -> operators::window::rolling::Params {
@@ -621,25 +621,25 @@ fn an_aggregate_operator_can_be_built_and_driven() {
 #[test]
 fn the_aggregate_fold_is_stated_independently_of_the_monoid_it_checks() {
 	// The oracle's whole value rests on not being the operator's own arithmetic, so what it computes
-	// is worth stating outright: sum promotes an int8 input to int128, count reports int8 whatever it
+	// is worth stating outright: sum promotes an int64 input to int128, count reports int64 whatever it
 	// counted, and min and max hand the input width back.
 	assert_eq!(Agg::Sum.fold(&[1, 2, 3]), Value::Int128(6));
-	assert_eq!(Agg::Count.fold(&[1, 2, 3]), Value::Int8(3));
-	assert_eq!(Agg::Min.fold(&[3, 1, 2]), Value::Int8(1));
-	assert_eq!(Agg::Max.fold(&[3, 1, 2]), Value::Int8(3));
+	assert_eq!(Agg::Count.fold(&[1, 2, 3]), Value::Int64(3));
+	assert_eq!(Agg::Min.fold(&[3, 1, 2]), Value::Int64(1));
+	assert_eq!(Agg::Max.fold(&[3, 1, 2]), Value::Int64(3));
 
-	// Sum must not overflow the way an int8 accumulator would, which is the reason for the promotion.
+	// Sum must not overflow the way an int64 accumulator would, which is the reason for the promotion.
 	assert_eq!(Agg::Sum.fold(&[i64::MAX, i64::MAX]), Value::Int128(i64::MAX as i128 * 2));
 }
 
 #[test]
 fn the_operator_emits_the_value_widths_the_oracle_renders() {
-	// `values_match` falls through to `a == b`, so an Int8 and a Uint8 holding the same number are a
+	// `values_match` falls through to `a == b`, so an Int64 and a Uint64 holding the same number are a
 	// divergence whose two sides print identically - "oracle 1, operator 1, diff +0", which reads as
 	// a framework defect rather than a width mismatch. This is the bridge between the oracle's fold
 	// and the operator, asserted on the type rather than the number so it fails legibly.
 	//
-	// Notably these are NOT the widths `Monoid::state_type` declares: it says Uint8 for count. The
+	// Notably these are NOT the widths `Monoid::state_type` declares: it says Uint64 for count. The
 	// aggregate engine routes representable shapes through `SlotKind` and never consults the monoid,
 	// so `state_type` has no callers anywhere in the workspace and its answer is stale.
 	for agg in operators::aggregate::MATRIX {
@@ -847,7 +847,7 @@ fn a_filter_publishes_a_crossing_as_an_insert_or_a_remove_not_an_update() {
 fn the_rowwise_operators_emit_what_their_oracles_render() {
 	// The bridge between each shape's RQL and its hand-written Rust answer, asserted on one row so a
 	// disagreement reports as a type or arithmetic mismatch here rather than as a divergent view
-	// inside a sweep. Widths matter: `values_match` compares Values, so an Int8 and an Int128 holding
+	// inside a sweep. Widths matter: `values_match` compares Values, so an Int64 and an Int128 holding
 	// the same number are a divergence whose two sides print identically.
 	for shape in operators::rowwise::MATRIX {
 		let mut harness = Harness::new(|runtime| operators::rowwise::build(shape, runtime));
@@ -1405,8 +1405,8 @@ fn payload(columns: &RecordBatch, idx: usize) -> i64 {
 		.position(|name| name == "v")
 		.unwrap_or_else(|| panic!("the published row must carry the payload column, got {names:?}"));
 	match column_view(columns, &names[at]).expect("the payload reads").expect("the payload column").get_value(idx) {
-		Value::Int8(v) => v,
-		other => panic!("the payload must be an int8, got {other:?}"),
+		Value::Int64(v) => v,
+		other => panic!("the payload must be an int64, got {other:?}"),
 	}
 }
 
@@ -1907,8 +1907,8 @@ fn the_percentile_oracle_reads_the_bucket_of_the_value_at_the_nearest_rank() {
 	assert_eq!(percentile::median(&[9, 1, 5]), percentile::bucketed(5));
 	assert_eq!(percentile::median(&[7]), percentile::bucketed(7));
 	for value in 1..100i64 {
-		let Value::Float8(read) = percentile::bucketed(value) else {
-			panic!("a percentile of an int8 input must read back as a float8");
+		let Value::Float64(read) = percentile::bucketed(value) else {
+			panic!("a percentile of an int64 input must read back as a float64");
 		};
 		assert!(
 			(read.value() - value as f64).abs() <= value as f64 * 0.001 + 1e-12,
@@ -2059,7 +2059,7 @@ fn a_retraction_older_than_immutable_leaves_the_percentile_but_not_the_immutable
 			);
 			assert_eq!(
 				lo,
-				Value::Int8(10),
+				Value::Int64(10),
 				"{kind}: the immutable min must keep the row retracted past immutable"
 			);
 		}
@@ -2099,7 +2099,7 @@ fn a_rolling_retraction_inside_immutable_rebuilds_the_percentile_and_the_min_and
 	assert!(out.diffs.is_empty(), "a retraction past immutable must not republish the row");
 
 	let out = harness.apply(generator::remove(vec![window_row(4, 12, 16_000)])).expect("apply must succeed");
-	assert_eq!(totals_and_mins(&out), vec![(percentile::median(&[10, 20, 15]), Value::Int8(10))]);
+	assert_eq!(totals_and_mins(&out), vec![(percentile::median(&[10, 20, 15]), Value::Int64(10))]);
 }
 
 fn rolling_immutable_spec(aggregations: &'static str) -> WindowSpec {
@@ -2129,7 +2129,7 @@ fn a_rolling_update_dropped_past_the_immutable_line_then_removed_takes_the_row_o
 		.expect("apply must succeed");
 
 	let out = harness.apply(generator::remove(vec![window_row(2, 50, 17_000)])).expect("apply must succeed");
-	assert_eq!(totals_and_mins(&out), vec![(percentile::median(&[10]), Value::Int8(10))]);
+	assert_eq!(totals_and_mins(&out), vec![(percentile::median(&[10]), Value::Int64(10))]);
 }
 
 #[test]
@@ -2204,7 +2204,7 @@ fn a_rolling_update_moved_across_panes_and_dropped_then_removed_takes_the_row_ou
 		.expect("apply must succeed");
 
 	let out = harness.apply(generator::remove(vec![window_row(2, 50, 19_000)])).expect("apply must succeed");
-	assert_eq!(totals_and_mins(&out), vec![(percentile::median(&[5, 7, 10]), Value::Int8(5))]);
+	assert_eq!(totals_and_mins(&out), vec![(percentile::median(&[5, 7, 10]), Value::Int64(5))]);
 }
 
 #[test]

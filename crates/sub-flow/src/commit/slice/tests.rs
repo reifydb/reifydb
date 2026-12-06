@@ -117,7 +117,7 @@ fn completeness_change(objects: &[u64]) -> Change {
 			from_rows(
 				&["object_id", "complete_through"],
 				&objects.iter()
-					.map(|o| vec![Value::Uint8(*o), Value::DateTime(DateTime::default())])
+					.map(|o| vec![Value::Uint64(*o), Value::DateTime(DateTime::default())])
 					.collect::<Vec<_>>(),
 			)
 			.unwrap()
@@ -171,7 +171,7 @@ fn a_retracted_assertion_carries_no_post_image_and_wakes_nothing() {
 	let admitted: BTreeSet<u64> = [1].into_iter().collect();
 	let pre = from_rows(
 		&["object_id", "complete_through"],
-		&[vec![Value::Uint8(1), Value::DateTime(DateTime::default())]],
+		&[vec![Value::Uint64(1), Value::DateTime(DateTime::default())]],
 	)
 	.unwrap();
 	let retraction = Change {
@@ -700,7 +700,7 @@ fn a_flow_never_commits_a_key_it_would_later_read_through_the_pinned_query() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
 	te.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
-	te.admin("CREATE DEFERRED VIEW app::v { g: int4, total: int8 } \
+	te.admin("CREATE DEFERRED VIEW app::v { g: int4, total: int64 } \
 		 AS { FROM app::t AGGREGATE { total: math::count(id) } BY { g } }");
 	te.command(
 		r#"INSERT app::t [{id: 1, g: 1, ts: "1970-01-01T00:00:00Z"},
@@ -1172,7 +1172,7 @@ fn a_step_that_writes_only_operator_state_still_commits() {
 	te.admin("CREATE NAMESPACE app");
 	te.admin("CREATE TABLE app::t { id: int4, g: int4 }");
 	te.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, n: int8 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } | filter { n > 1000 } }",
+		"CREATE DEFERRED VIEW app::v { g: int4, n: int64 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } | filter { n > 1000 } }",
 	);
 	te.command("INSERT app::t [{id: 1, g: 1}, {id: 2, g: 1}]");
 

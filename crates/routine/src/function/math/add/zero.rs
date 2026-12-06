@@ -45,7 +45,7 @@ impl<'a> Routine<FunctionContext<'a>> for AddZero {
 		if input_types.len() >= 2 {
 			promote_pair(input_types[0].clone(), input_types[1].clone())
 		} else {
-			input_types.first().cloned().unwrap_or(ValueType::Float8)
+			input_types.first().cloned().unwrap_or(ValueType::Float64)
 		}
 	}
 

@@ -65,8 +65,8 @@ impl BaseVTable for SystemProcedureInProcess {
 		}
 
 		let len = ids.len();
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint8, len);
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint8, len);
+		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
+		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
 		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut handler_col = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 

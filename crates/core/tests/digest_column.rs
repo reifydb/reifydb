@@ -27,9 +27,9 @@ fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
 }
 
 fn float_digest(values: impl IntoIterator<Item = f64>) -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, ACCURACY).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, ACCURACY).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(value)).unwrap();
+		digest.add_value(&Value::float64(value)).unwrap();
 	}
 	digest
 }
@@ -78,7 +78,7 @@ fn expected(rows: &[Option<Digest>]) -> Vec<Value> {
 	rows.iter()
 		.map(|row| match row {
 			Some(digest) => digest_value(digest),
-			None => Value::none_of(digest_type(ValueType::Float8, ACCURACY)),
+			None => Value::none_of(digest_type(ValueType::Float64, ACCURACY)),
 		})
 		.collect()
 }
@@ -87,18 +87,18 @@ fn expected(rows: &[Option<Digest>]) -> Vec<Value> {
 fn push_keeps_every_digest_and_none_with_the_column_type() {
 	// A digest column that loses its inner type or accuracy can no longer be merged or encoded.
 	let rows = rows();
-	let column = column_of(digest_type(ValueType::Float8, ACCURACY), &rows);
+	let column = column_of(digest_type(ValueType::Float64, ACCURACY), &rows);
 	let column_view = view(&column);
 
 	assert_eq!(values(&column), expected(&rows));
-	assert_eq!(column_view.get_type(), ValueType::Option(Box::new(digest_type(ValueType::Float8, ACCURACY))));
+	assert_eq!(column_view.get_type(), ValueType::Option(Box::new(digest_type(ValueType::Float64, ACCURACY))));
 	assert!(column_view.is_defined(0) && !column_view.is_defined(1) && column_view.is_defined(2));
 }
 
 #[test]
 fn take_slice_gather_filter_and_reorder_keep_digests_equal() {
 	let rows = rows();
-	let column = column_of(digest_type(ValueType::Float8, ACCURACY), &rows);
+	let column = column_of(digest_type(ValueType::Float64, ACCURACY), &rows);
 	let rows_batch = batch(vec![column.clone()]).unwrap();
 	let all = expected(&rows);
 
@@ -122,10 +122,10 @@ fn take_slice_gather_filter_and_reorder_keep_digests_equal() {
 fn extend_appends_digests_from_a_column_with_the_same_params() {
 	let first = vec![Some(float_digest([1.0]))];
 	let second = rows();
-	let column = column_of(digest_type(ValueType::Float8, ACCURACY), &first);
+	let column = column_of(digest_type(ValueType::Float64, ACCURACY), &first);
 	let mut builder = ColumnBuilder::from_view(&view(&column));
 
-	builder.extend(&view(&column_of(digest_type(ValueType::Float8, ACCURACY), &second))).unwrap();
+	builder.extend(&view(&column_of(digest_type(ValueType::Float64, ACCURACY), &second))).unwrap();
 	let column = builder.finish("d");
 
 	let mut all = first.clone();
@@ -136,11 +136,11 @@ fn extend_appends_digests_from_a_column_with_the_same_params() {
 #[test]
 fn extend_refuses_a_digest_column_with_another_accuracy_or_inner_type() {
 	// Mixing params in one column would make a later merge combine incompatible buckets.
-	let column = column_of(digest_type(ValueType::Float8, ACCURACY), &[Some(float_digest([1.0]))]);
+	let column = column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(float_digest([1.0]))]);
 	let mut builder = ColumnBuilder::from_view(&view(&column));
-	let mut coarse = Digest::new(ValueType::Float8, 50_000).unwrap();
-	coarse.add_value(&Value::float8(1.0)).unwrap();
-	let other_accuracy = column_of(digest_type(ValueType::Float8, 50_000), &[Some(coarse)]);
+	let mut coarse = Digest::new(ValueType::Float64, 50_000).unwrap();
+	coarse.add_value(&Value::float64(1.0)).unwrap();
+	let other_accuracy = column_of(digest_type(ValueType::Float64, 50_000), &[Some(coarse)]);
 	assert!(builder.extend(&view(&other_accuracy)).is_err());
 
 	let other_inner = column_of(digest_type(ValueType::Duration, ACCURACY), &[Some(duration_digest([1]))]);
@@ -149,10 +149,10 @@ fn extend_refuses_a_digest_column_with_another_accuracy_or_inner_type() {
 }
 
 #[test]
-#[should_panic(expected = "cannot push a Digest(Duration, 10000) into a Digest(Float8, 10000) column")]
+#[should_panic(expected = "cannot push a Digest(Duration, 10000) into a Digest(Float64, 10000) column")]
 fn a_digest_pushed_into_a_column_with_other_params_panics_with_both_types() {
 	// Pushing silently would store a digest the column type misdescribes.
-	let mut builder = ColumnBuilder::with_capacity(digest_type(ValueType::Float8, ACCURACY), 1);
+	let mut builder = ColumnBuilder::with_capacity(digest_type(ValueType::Float64, ACCURACY), 1);
 	builder.push_value(digest_value(&duration_digest([1])));
 }
 
@@ -168,12 +168,12 @@ fn from_many_repeats_one_digest_for_every_row() {
 #[test]
 fn data_size_grows_with_occupied_buckets_not_only_with_rows() {
 	// Query memory limits count this, so a digest holding many buckets must cost more than one holding few.
-	let few =
-		batch(vec![column_of(digest_type(ValueType::Float8, ACCURACY), &[Some(float_digest([1.0]))])]).unwrap();
+	let few = batch(vec![column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(float_digest([1.0]))])])
+		.unwrap();
 	let many_digest = float_digest((1..=5000).map(|v| f64::from(v) * 1.5));
 	assert!(many_digest.bucket_count() > 100);
-	let many =
-		batch(vec![column_of(digest_type(ValueType::Float8, ACCURACY), &[Some(many_digest.clone())])]).unwrap();
+	let many = batch(vec![column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(many_digest.clone())])])
+		.unwrap();
 
 	let few_size = data_size(&few).unwrap();
 	let many_size = data_size(&many).unwrap();
@@ -189,7 +189,7 @@ fn data_size_grows_with_occupied_buckets_not_only_with_rows() {
 #[test]
 fn frame_conversion_keeps_digests_nones_and_params_in_both_directions() {
 	let rows = rows();
-	let columns = batch(vec![column_of(digest_type(ValueType::Float8, ACCURACY), &rows)]).unwrap();
+	let columns = batch(vec![column_of(digest_type(ValueType::Float64, ACCURACY), &rows)]).unwrap();
 
 	let frame = Frame::from(columns.clone());
 	let column = frame.try_column("d").unwrap();
@@ -213,7 +213,7 @@ fn a_digest_renders_as_its_count_in_display_and_as_string() {
 	let digest = float_digest([1.0, 2.0, 3.0]);
 	assert_eq!(digest_value(&digest).to_string(), "digest(n: 3)");
 
-	let column = column_of(digest_type(ValueType::Float8, ACCURACY), &[Some(digest), None]);
+	let column = column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(digest), None]);
 	assert_eq!(view(&column).as_string(0), "digest(n: 3)");
 
 	let rendered = Frame::from(batch(vec![column]).unwrap()).to_string();
@@ -224,7 +224,7 @@ fn a_digest_renders_as_its_count_in_display_and_as_string() {
 fn grouping_by_a_digest_column_is_an_error_not_a_panic() {
 	// A digest has no key encoding, so grouping must stop with an error the query can report.
 	let columns = batch(vec![column_of(
-		digest_type(ValueType::Float8, ACCURACY),
+		digest_type(ValueType::Float64, ACCURACY),
 		&[Some(float_digest([1.0])), Some(float_digest([2.0]))],
 	)])
 	.unwrap();
@@ -233,7 +233,7 @@ fn grouping_by_a_digest_column_is_an_error_not_a_panic() {
 
 	// The none row takes the typed-none key path, which must fail the same way.
 	let with_none =
-		batch(vec![column_of(digest_type(ValueType::Float8, ACCURACY), &[None, Some(float_digest([2.0]))])])
+		batch(vec![column_of(digest_type(ValueType::Float64, ACCURACY), &[None, Some(float_digest([2.0]))])])
 			.unwrap();
 	let err = group_by(&with_none, &["d"], &mut GroupKeyDict::new()).unwrap_err();
 	assert_eq!(err.diagnostic().code, "SERDE_003");

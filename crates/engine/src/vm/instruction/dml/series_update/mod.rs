@@ -442,6 +442,6 @@ fn update_series_result(namespace: &str, series: &str, updated: u64) -> Result<R
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("series", Value::Utf8(series.to_string())),
-		("updated", Value::Uint8(updated)),
+		("updated", Value::Uint64(updated)),
 	])
 }

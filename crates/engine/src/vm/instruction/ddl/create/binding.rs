@@ -27,7 +27,7 @@ pub(crate) fn create_binding(
 	)?;
 
 	single_row([
-		("id", Value::Uint8(binding.id.0)),
+		("id", Value::Uint64(binding.id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("binding", Value::Utf8(plan.name.text().to_string())),
 		("protocol", Value::Utf8(binding.protocol.protocol_str().to_string())),

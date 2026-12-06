@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int8_with_bitvec;
+use reifydb_core::value::column::factory::int64_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
@@ -38,7 +38,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeEpochMillis {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int8
+		ValueType::Int64
 	}
 
 	fn execute(
@@ -65,7 +65,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeEpochMillis {
 					}
 				}
 
-				int8_with_bitvec(ctx.fragment.text(), result, res_bitvec)
+				int64_with_bitvec(ctx.fragment.text(), result, res_bitvec)
 			}
 			_ => {
 				return Err(RoutineError::FunctionInvalidArgumentType {

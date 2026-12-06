@@ -27,7 +27,7 @@ pub fn spans_columns(records: &mut [AggregateRecord], now: DateTime) -> Result<R
 	let mut span_name = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
 	let mut dimension_1 = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
 	let mut dimension_2 = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-	let mut calls = ColumnBuilder::with_capacity(ValueType::Uint8, capacity);
+	let mut calls = ColumnBuilder::with_capacity(ValueType::Uint64, capacity);
 	let mut total = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
 	let mut p50 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
 	let mut p75 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
@@ -35,8 +35,8 @@ pub fn spans_columns(records: &mut [AggregateRecord], now: DateTime) -> Result<R
 	let mut p95 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
 	let mut p98 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
 	let mut p100 = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
-	let mut input_rows = ColumnBuilder::with_capacity(ValueType::Uint8, capacity);
-	let mut output_rows = ColumnBuilder::with_capacity(ValueType::Uint8, capacity);
+	let mut input_rows = ColumnBuilder::with_capacity(ValueType::Uint64, capacity);
+	let mut output_rows = ColumnBuilder::with_capacity(ValueType::Uint64, capacity);
 	let mut lock_wait = ColumnBuilder::with_capacity(ValueType::Duration, capacity);
 
 	for record in records.iter() {

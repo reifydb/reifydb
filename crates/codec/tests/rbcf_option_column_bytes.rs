@@ -102,9 +102,9 @@ fn int4(values: &[i32]) -> Column {
 }
 
 fn float_digest(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	digest
 }
@@ -170,7 +170,7 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 			option(
 				(
 					ValueType::Digest {
-						inner: Box::new(ValueType::Float8),
+						inner: Box::new(ValueType::Float64),
 						accuracy: 10_000,
 					},
 					Arc::new(digest_array(vec![

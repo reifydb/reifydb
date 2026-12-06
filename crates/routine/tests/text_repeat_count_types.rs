@@ -35,12 +35,12 @@ fn text_repeat_takes_every_integer_type_as_its_count() {
 		Value::int1(3i8),
 		Value::int2(3i16),
 		Value::int4(3i32),
-		Value::int8(3i64),
+		Value::int64(3i64),
 		Value::int128(3i128),
 		Value::uint1(3u8),
 		Value::uint2(3u16),
 		Value::uint4(3u32),
-		Value::uint8(3u64),
+		Value::uint64(3u64),
 		Value::uint128(3u128),
 	];
 	for count in counts {

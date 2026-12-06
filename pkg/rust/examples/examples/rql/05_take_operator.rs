@@ -47,7 +47,7 @@ take 3"#,
 		create table demo::events {
 			id: int4,
 			event_type: utf8,
-			timestamp: int8,
+			timestamp: int64,
 			severity: utf8,
 			message: utf8
 		}

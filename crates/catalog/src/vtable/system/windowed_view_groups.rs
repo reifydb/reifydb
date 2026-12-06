@@ -62,10 +62,10 @@ impl BaseVTable for SystemWindowedViewGroups {
 		}
 
 		let columns = vec![
-			factory::uint8("id", ids),
-			factory::uint8("namespace_id", namespace_ids),
+			factory::uint64("id", ids),
+			factory::uint64("namespace_id", namespace_ids),
 			factory::utf8("name", names),
-			factory::uint8("flow_id", flow_ids),
+			factory::uint64("flow_id", flow_ids),
 		];
 
 		self.exhausted = true;

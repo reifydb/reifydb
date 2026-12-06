@@ -113,7 +113,7 @@ fn rejects_invalid_persisted_value_and_falls_back_to_default() {
 fn unrequested_keys_are_ignored() {
 	let buffer = CommitStore::new();
 	write_config(&buffer, ConfigKey::ThreadsTask, Value::Uint2(8), CommitVersion(1));
-	write_config(&buffer, ConfigKey::OracleWindowSize, Value::Uint8(999), CommitVersion(1));
+	write_config(&buffer, ConfigKey::OracleWindowSize, Value::Uint64(999), CommitVersion(1));
 
 	let out = read_configs(&system_ctx(), Some(&buffer), None, &[ConfigKey::ThreadsTask]).unwrap();
 

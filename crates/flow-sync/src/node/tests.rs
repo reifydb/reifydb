@@ -22,7 +22,7 @@ use reifydb_core::{
 	},
 	value::{
 		batch::batch,
-		column::{builder::ColumnBuilder, factory::int8},
+		column::{builder::ColumnBuilder, factory::int64},
 	},
 };
 use reifydb_flow::{
@@ -76,7 +76,7 @@ fn trades_table() -> Table {
 		namespace: NamespaceId(1),
 		name: "trades".to_string(),
 		columns: vec![
-			column(0, "qty", TypeConstraint::unconstrained(ValueType::Int8), None),
+			column(0, "qty", TypeConstraint::unconstrained(ValueType::Int64), None),
 			column(1, "symbol", TypeConstraint::dictionary(SYMBOLS, ValueType::Uint2), Some(SYMBOLS)),
 		],
 		primary_key: None,
@@ -92,7 +92,7 @@ fn trades(rows: &[(u64, i64, DictionaryEntryId)]) -> RecordBatch {
 		symbol.push_value(entry.to_value());
 	}
 	symbol.set_dictionary_id(SYMBOLS);
-	let user = batch(vec![int8("qty", rows.iter().map(|(_, qty, _)| *qty)), symbol.finish("symbol")]).unwrap();
+	let user = batch(vec![int64("qty", rows.iter().map(|(_, qty, _)| *qty)), symbol.finish("symbol")]).unwrap();
 	let system: [(SystemColumn, ArrayRef); 4] = [
 		(
 			SystemColumn::RowNumbers,
@@ -154,7 +154,7 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 		panic!("the insert must stay an insert: {:?}", out.diffs[0]);
 	};
 	assert_eq!(values(post, 1), vec![Value::DictionaryId(sol), Value::DictionaryId(eth)]);
-	assert_eq!(values(post, 0), vec![Value::Int8(10), Value::Int8(20)]);
+	assert_eq!(values(post, 0), vec![Value::Int64(10), Value::Int64(20)]);
 	assert_eq!(row_numbers(post).unwrap(), &[RowNumber(1), RowNumber(2)]);
 	let Diff::Update {
 		pre,

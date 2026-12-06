@@ -55,10 +55,10 @@ fn settle(db: &TestDb) {
 
 fn create_price(db: &TestDb, from: &str, gate: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
-	db.admin("CREATE TABLE app::src2 { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
+	db.admin("CREATE TABLE app::src2 { k: utf8, v: int64 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int8 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
+		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int64 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
 		 FROM {from} APPLY gated_pass_through {{ gate: '{gate}' }} }}"
 	));
 }
@@ -123,7 +123,7 @@ fn price_view(db: &TestDb) -> ObjectId {
 	let ids = frame.column("id").expect("id reads").expect("system::views must expose an id column");
 	assert_eq!(ids.len(), 1, "'price' must name exactly one view");
 	match ids.get_value(0) {
-		Value::Uint8(id) => ObjectId::View(ViewId(id)),
+		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'price' has no numeric id in system::views, got {other:?}"),
 	}
 }
@@ -150,8 +150,8 @@ fn a_view_read_only_by_from_folds_its_backlog_into_one_commit() {
 	// A plain reader reads the folded state fine, so it must not hold its producer to one commit per version.
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_e1");
-	db.admin("CREATE DEFERRED VIEW app::r1 { k: utf8, v: int8 } AS { FROM app::price }");
-	db.admin("CREATE DEFERRED VIEW app::r2 { k: utf8, v: int8 } AS { FROM app::price }");
+	db.admin("CREATE DEFERRED VIEW app::r1 { k: utf8, v: int64 } AS { FROM app::price }");
+	db.admin("CREATE DEFERRED VIEW app::r2 { k: utf8, v: int64 } AS { FROM app::price }");
 	settle(&db);
 
 	let written = backlog(&db, "backlog_commit_e1", ROUNDS);
@@ -166,7 +166,7 @@ fn a_looked_up_view_read_with_emit_after_folds_its_backlog() {
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_e2");
 	create_level(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: 1s, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
@@ -183,7 +183,7 @@ fn a_view_on_the_right_of_a_latest_emit_on_join_folds() {
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_e3");
 	create_level(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: int8 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: int64 } AS { \
 		 FROM app::level \
 		 INNER JOIN { FROM app::price } AS p USING (k, p.k) WITH { emit: true, latest: true } \
 		 MAP { id, usd: p_v } }");
@@ -214,7 +214,7 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	create_price(&db, "app::src", "backlog_commit_e5");
 	create_level(&db);
 	settle(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
@@ -238,14 +238,14 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	let rows: Vec<(Value, Value)> = (0..ids.len()).map(|row| (ids.get_value(row), usd.get_value(row))).collect();
 	assert_eq!(
 		rows,
-		vec![(Value::Int4(1), Value::Int8(10)), (Value::Int4(2), Value::Int8(20))],
+		vec![(Value::Int4(1), Value::Int64(10)), (Value::Int4(2), Value::Int64(20))],
 		"each left row must pair with the price committed at or below its own source"
 	);
 }
 
 fn create_cost(db: &TestDb, view: &str) {
 	create_level(db);
-	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int4, usd: Option(int8) }} AS {{ \
+	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int4, usd: Option(int64) }} AS {{ \
 		 FROM app::level \
 		 LEFT LOOKUP {{ FROM {view} }} AS p USING (k, p.k) WITH {{ emit: false, forget: {{ left: 10s }} }} \
 		 MAP {{ id, usd: p_v }} }}"));
@@ -280,8 +280,8 @@ fn an_aggregate_behind_a_backlog_is_read_at_each_source() {
 	// otherwise the reader at the first source sees the final total, or the second total misses the first row.
 	let db = memory_db();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
-	db.admin("CREATE DEFERRED VIEW app::price { k: utf8, v: int8 } WITH { partition: { by: { k } } } AS { \
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
+	db.admin("CREATE DEFERRED VIEW app::price { k: utf8, v: int64 } WITH { partition: { by: { k } } } AS { \
 		 FROM app::src APPLY gated_pass_through { gate: 'backlog_commit_b1_3' } \
 		 AGGREGATE { v: math::sum(v) } BY { k } }");
 	create_cost(&db, "app::price");
@@ -300,17 +300,17 @@ fn an_aggregate_behind_a_backlog_is_read_at_each_source() {
 	assert!(price_commits_after(&db, first) < 2, "the producer must fold its backlog behind the lookup");
 	assert_eq!(
 		cost_rows(&db),
-		vec![(Value::Int4(1), Some(Value::Int8(10))), (Value::Int4(2), Some(Value::Int8(15)))],
+		vec![(Value::Int4(1), Some(Value::Int64(10))), (Value::Int4(2), Some(Value::Int64(15)))],
 		"each left row must read the total as of its own source"
 	);
 }
 
 fn pair_script(db: &TestDb, gate_name: &str, held: bool) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
-	db.admin("CREATE TABLE app::src2 { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
+	db.admin("CREATE TABLE app::src2 { k: utf8, v: int64 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::pair {{ k: utf8, v: int8 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
+		"CREATE DEFERRED VIEW app::pair {{ k: utf8, v: int64 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
 		 FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} \
 		 INNER JOIN {{ FROM app::src2 }} AS y USING (k, y.k) \
 		 MAP {{ k, v: v + y_v }} }}"
@@ -352,9 +352,9 @@ fn a_two_source_hash_join_with_a_backlog_pairs_each_source_as_per_version_did() 
 
 	let expected = vec![
 		(Value::Int4(1), None),
-		(Value::Int4(2), Some(Value::Int8(101))),
-		(Value::Int4(3), Some(Value::Int8(201))),
-		(Value::Int4(4), Some(Value::Int8(202))),
+		(Value::Int4(2), Some(Value::Int64(101))),
+		(Value::Int4(3), Some(Value::Int64(201))),
+		(Value::Int4(4), Some(Value::Int64(202))),
 	];
 	assert_eq!(cost_rows(&reference), expected, "precondition: the reference pairs each source with its own sum");
 	assert_eq!(cost_rows(&backlogged), expected, "the backlog must pair exactly as the reference");
@@ -362,23 +362,23 @@ fn a_two_source_hash_join_with_a_backlog_pairs_each_source_as_per_version_did() 
 
 fn paced_left_script(db: &TestDb, gate_name: &str, read: &str, chained: bool) -> Vec<CommitVersion> {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::price { k: utf8, v: int8 } WITH { partition: { by: { k } } } AS { FROM app::src }",
+		"CREATE DEFERRED VIEW app::price { k: utf8, v: int64 } WITH { partition: { by: { k } } } AS { FROM app::src }",
 	);
-	db.admin("CREATE TABLE app::lsrc { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::lsrc { k: utf8, v: int64 }");
 	let gated = if chained {
 		"app::left0"
 	} else {
 		"app::left"
 	};
-	db.admin(&format!("CREATE DEFERRED VIEW {gated} {{ k: utf8, v: int8 }} AS {{ \
+	db.admin(&format!("CREATE DEFERRED VIEW {gated} {{ k: utf8, v: int64 }} AS {{ \
 		 FROM app::lsrc APPLY gated_pass_through {{ gate: '{gate_name}' }} }}"));
 	if chained {
-		db.admin("CREATE DEFERRED VIEW app::left { k: utf8, v: int8 } AS { FROM app::left0 }");
+		db.admin("CREATE DEFERRED VIEW app::left { k: utf8, v: int64 } AS { FROM app::left0 }");
 	}
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::cost {{ id: int8, usd: Option(int8) }} AS {{ FROM app::left {read} MAP {{ id: v, usd: p_v }} }}"
+		"CREATE DEFERRED VIEW app::cost {{ id: int64, usd: Option(int64) }} AS {{ FROM app::left {read} MAP {{ id: v, usd: p_v }} }}"
 	));
 	write_src(db, "a", 0, true);
 	settle(db);
@@ -406,7 +406,7 @@ fn left_commits_after(db: &TestDb, from: CommitVersion) -> usize {
 	let frame = frames.first().expect("system catalog frame");
 	let ids = frame.column("id").expect("id reads").expect("system::views must expose an id column");
 	let left = match ids.get_value(0) {
-		Value::Uint8(id) => ObjectId::View(ViewId(id)),
+		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'left' has no numeric id in system::views, got {other:?}"),
 	};
 	db.commit_history()
@@ -419,9 +419,9 @@ fn left_commits_after(db: &TestDb, from: CommitVersion) -> usize {
 fn assert_each_left_row_reads_its_own_price(db: &TestDb, written: &[CommitVersion]) {
 	assert_backlog_formed(written);
 	let expected: Vec<(Value, Option<Value>)> =
-		(1..=ROUNDS as i64).map(|id| (Value::Int8(id), Some(Value::Int8(id * 10)))).collect();
+		(1..=ROUNDS as i64).map(|id| (Value::Int64(id), Some(Value::Int64(id * 10)))).collect();
 	let rows: Vec<(Value, Option<Value>)> =
-		cost_rows(db).into_iter().filter(|(id, _)| *id != Value::Int8(0)).collect();
+		cost_rows(db).into_iter().filter(|(id, _)| *id != Value::Int64(0)).collect();
 	assert_eq!(rows, expected, "each left row must read the price written just before it, never a later one");
 }
 
@@ -480,7 +480,7 @@ fn a_view_two_flows_above_the_right_of_an_emit_off_lookup_reads_each_left_row_at
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_r1");
 	db.admin(
-		"CREATE DEFERRED VIEW app::price2 { k: utf8, v: int8 } WITH { partition: { by: { k } } } AS { FROM app::price }",
+		"CREATE DEFERRED VIEW app::price2 { k: utf8, v: int64 } WITH { partition: { by: { k } } } AS { FROM app::price }",
 	);
 	create_cost(&db, "app::price2");
 	settle(&db);
@@ -496,7 +496,7 @@ fn a_view_two_flows_above_the_right_of_an_emit_off_lookup_reads_each_left_row_at
 	assert!(first < second, "precondition: each price is its own source commit");
 	assert_eq!(
 		cost_rows(&db),
-		vec![(Value::Int4(1), Some(Value::Int8(10))), (Value::Int4(2), Some(Value::Int8(20)))],
+		vec![(Value::Int4(1), Some(Value::Int64(10))), (Value::Int4(2), Some(Value::Int64(20)))],
 		"each left row must read the price as of its own source through the chain"
 	);
 }
@@ -535,14 +535,14 @@ fn a_lookup_fused_under_its_left_view_reads_each_left_row_at_its_own_source() {
 	let db = memory_db();
 	let gate_name = "backlog_commit_u1";
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::price { k: utf8, v: int8 } WITH { partition: { by: { k } } } AS { FROM app::src }",
+		"CREATE DEFERRED VIEW app::price { k: utf8, v: int64 } WITH { partition: { by: { k } } } AS { FROM app::src }",
 	);
-	db.admin("CREATE TABLE app::lsrc { k: utf8, v: int8 }");
-	db.admin(&format!("CREATE DEFERRED VIEW app::left {{ k: utf8, v: int8 }} AS {{ \
+	db.admin("CREATE TABLE app::lsrc { k: utf8, v: int64 }");
+	db.admin(&format!("CREATE DEFERRED VIEW app::left {{ k: utf8, v: int64 }} AS {{ \
 		 FROM app::lsrc APPLY gated_pass_through {{ gate: '{gate_name}' }} }}"));
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int8, usd: Option(int8) } AS { FROM app::left \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int64, usd: Option(int64) } AS { FROM app::left \
 		 LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false } MAP { id: v, usd: p_v } }");
 	write_src(&db, "a", 0, true);
 	settle(&db);
@@ -566,9 +566,9 @@ fn a_lookup_fused_under_its_left_view_reads_each_left_row_at_its_own_source() {
 
 	assert_backlog_formed(&written);
 	let expected: Vec<(Value, Option<Value>)> =
-		(1..=ROUNDS as i64).map(|id| (Value::Int8(id), Some(Value::Int8(id * 10)))).collect();
+		(1..=ROUNDS as i64).map(|id| (Value::Int64(id), Some(Value::Int64(id * 10)))).collect();
 	let rows: Vec<(Value, Option<Value>)> =
-		cost_rows(&db).into_iter().filter(|(id, _)| *id != Value::Int8(0)).collect();
+		cost_rows(&db).into_iter().filter(|(id, _)| *id != Value::Int64(0)).collect();
 	assert_eq!(rows, expected, "each left row must read the price written just before it, never a later one");
 }
 
@@ -579,7 +579,7 @@ fn a_lookup_reader_takes_a_layered_backlog_from_below_its_cursor_and_keeps_the_h
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_f1");
 	create_level(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: 1s, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
@@ -593,11 +593,11 @@ fn a_lookup_reader_takes_a_layered_backlog_from_below_its_cursor_and_keeps_the_h
 		poll_until(
 			|| {
 				let rows = cost_rows(&db);
-				(rows == vec![(Value::Int4(1), Some(Value::Int8(ROUNDS as i64 - 1)))]).then_some(rows)
+				(rows == vec![(Value::Int4(1), Some(Value::Int64(ROUNDS as i64 - 1)))]).then_some(rows)
 			},
 			SETTLE
 		),
-		Some(vec![(Value::Int4(1), Some(Value::Int8(ROUNDS as i64 - 1)))]),
+		Some(vec![(Value::Int4(1), Some(Value::Int64(ROUNDS as i64 - 1)))]),
 		"the left row must end on the newest price once the folded backlog is read"
 	);
 }
@@ -609,13 +609,13 @@ fn a_re_emitting_lookup_matches_every_left_row_when_its_right_view_folds_a_backl
 	let db = memory_db();
 	let gate_name = "backlog_commit_r2";
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t1 { k: utf8, v: int8 }");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
-	db.admin("CREATE DEFERRED VIEW app::a { k: utf8, v: int8 } AS { FROM app::t1 }");
+	db.admin("CREATE TABLE app::t1 { k: utf8, v: int64 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
+	db.admin("CREATE DEFERRED VIEW app::a { k: utf8, v: int64 } AS { FROM app::t1 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::b {{ k: utf8, v: int8 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} }}"
+		"CREATE DEFERRED VIEW app::b {{ k: utf8, v: int64 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} }}"
 	));
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int8, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int64, usd: Option(int64) } AS { \
 		 FROM app::a LEFT LOOKUP { FROM app::b } AS p USING (k, p.k) WITH { emit: true } MAP { id: v, usd: p_v } }");
 	settle(&db);
 
@@ -629,7 +629,7 @@ fn a_re_emitting_lookup_matches_every_left_row_when_its_right_view_folds_a_backl
 	settle(&db);
 
 	let expected: Vec<(Value, Option<Value>)> =
-		(1..=ROUNDS as i64).map(|id| (Value::Int8(id), Some(Value::Int8(id * 10)))).collect();
+		(1..=ROUNDS as i64).map(|id| (Value::Int64(id), Some(Value::Int64(id * 10)))).collect();
 	assert_eq!(cost_rows(&db), expected, "every left row must end matched to the right row written before it");
 }
 
@@ -638,7 +638,7 @@ fn view_commits_after(db: &TestDb, name: &str, from: CommitVersion) -> usize {
 	let frame = frames.first().expect("system catalog frame");
 	let ids = frame.column("id").expect("id reads").expect("system::views must expose an id column");
 	let view = match ids.get_value(0) {
-		Value::Uint8(id) => ObjectId::View(ViewId(id)),
+		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'{name}' has no numeric id in system::views, got {other:?}"),
 	};
 	db.commit_history()
@@ -655,13 +655,13 @@ fn a_latest_emit_off_join_matches_every_left_row_when_its_right_view_folds_a_bac
 	let db = memory_db();
 	let gate_name = "backlog_commit_j2";
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t1 { k: utf8, v: int8 }");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
-	db.admin("CREATE DEFERRED VIEW app::a { k: utf8, v: int8 } AS { FROM app::t1 }");
+	db.admin("CREATE TABLE app::t1 { k: utf8, v: int64 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
+	db.admin("CREATE DEFERRED VIEW app::a { k: utf8, v: int64 } AS { FROM app::t1 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::b {{ k: utf8, v: int8 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} }}"
+		"CREATE DEFERRED VIEW app::b {{ k: utf8, v: int64 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} }}"
 	));
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int8, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int64, usd: Option(int64) } AS { \
 		 FROM app::a LEFT JOIN { FROM app::b } AS p USING (k, p.k) WITH { emit: false, latest: true } MAP { id: v, usd: p_v } }");
 	settle(&db);
 
@@ -681,7 +681,7 @@ fn a_latest_emit_off_join_matches_every_left_row_when_its_right_view_folds_a_bac
 	settle(&db);
 
 	let expected: Vec<(Value, Option<Value>)> =
-		(1..=ROUNDS as i64).map(|id| (Value::Int8(id), Some(Value::Int8(id * 10)))).collect();
+		(1..=ROUNDS as i64).map(|id| (Value::Int64(id), Some(Value::Int64(id * 10)))).collect();
 	assert_eq!(cost_rows(&db), expected, "every left row must end matched to the right row written before it");
 	assert!(view_commits_after(&db, "b", from) < ROUNDS, "the right producer of a join must fold its backlog");
 }
@@ -712,9 +712,9 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view() {
 	assert_eq!(
 		cost_rows(&db),
 		vec![
-			(Value::Int4(1), Some(Value::Int8(10))),
-			(Value::Int4(2), Some(Value::Int8(20))),
-			(Value::Int4(3), Some(Value::Int8(30))),
+			(Value::Int4(1), Some(Value::Int64(10))),
+			(Value::Int4(2), Some(Value::Int64(20))),
+			(Value::Int4(3), Some(Value::Int64(30))),
 			(Value::Int4(4), None),
 		],
 		"each left row must read the price as of its own source, and a removed price must read as none"
@@ -748,9 +748,9 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view_without_a_c
 	assert_eq!(
 		cost_rows(&db),
 		vec![
-			(Value::Int4(1), Some(Value::Int8(10))),
-			(Value::Int4(2), Some(Value::Int8(20))),
-			(Value::Int4(3), Some(Value::Int8(30))),
+			(Value::Int4(1), Some(Value::Int64(10))),
+			(Value::Int4(2), Some(Value::Int64(20))),
+			(Value::Int4(3), Some(Value::Int64(30))),
 			(Value::Int4(4), None),
 		],
 		"each left row must read the price as of its own source, and a removed price must read as none"
@@ -765,9 +765,9 @@ fn a_lookup_reads_a_folded_commit_whose_only_output_came_before_the_left_row() {
 	let db = memory_db();
 	let gate_name = "backlog_commit_x3";
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int8 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
+		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int64 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
 		 FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} FILTER {{ k == 'a' }} }}"
 	));
 	create_cost(&db, "app::price");
@@ -782,7 +782,7 @@ fn a_lookup_reads_a_folded_commit_whose_only_output_came_before_the_left_row() {
 
 	assert_eq!(
 		cost_rows(&db),
-		vec![(Value::Int4(1), Some(Value::Int8(10)))],
+		vec![(Value::Int4(1), Some(Value::Int64(10)))],
 		"the left row must read the price written just before it, even when the fold ends on a source with no output"
 	);
 }

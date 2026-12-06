@@ -52,7 +52,7 @@ fn main() {
 			id: int4,
 			name: utf8,
 			category: utf8,
-			price: float8,
+			price: float64,
 			in_stock: bool,
 			on_sale: bool,
 			featured: bool,

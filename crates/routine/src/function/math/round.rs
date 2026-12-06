@@ -4,7 +4,7 @@
 use arrow_array::ArrayRef;
 use arrow_buffer::i256;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{decimal, float4_with_bitvec, float8_with_bitvec, from_many, rename};
+use reifydb_core::value::column::factory::{decimal, float4_with_bitvec, float64_with_bitvec, from_many, rename};
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo,
 	broadcast::{is_constant, row_of},
@@ -61,7 +61,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 	}
 
 	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
-		input_types.first().cloned().unwrap_or(ValueType::Float8)
+		input_types.first().cloned().unwrap_or(ValueType::Float64)
 	}
 
 	fn execute(
@@ -84,12 +84,12 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 					ValueType::Int1,
 					ValueType::Int2,
 					ValueType::Int4,
-					ValueType::Int8,
+					ValueType::Int64,
 					ValueType::Int128,
 					ValueType::Uint1,
 					ValueType::Uint2,
 					ValueType::Uint4,
-					ValueType::Uint8,
+					ValueType::Uint64,
 					ValueType::Uint128,
 				],
 				actual: prec_col.get_type(),
@@ -122,7 +122,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 				}
 				float4_with_bitvec(ctx.fragment.text(), result, bitvec)
 			}
-			ViewData::Float8(container) => {
+			ViewData::Float64(container) => {
 				let mut result = Vec::with_capacity(row_count);
 				let mut bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -137,7 +137,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 						bitvec.push(false);
 					}
 				}
-				float8_with_bitvec(ctx.fragment.text(), result, bitvec)
+				float64_with_bitvec(ctx.fragment.text(), result, bitvec)
 			}
 			ViewData::Decimal(container) => {
 				let precision = container.precision();

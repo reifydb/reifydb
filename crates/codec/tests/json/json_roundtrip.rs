@@ -50,7 +50,7 @@ fn primitives() {
 	round_trip(frame(vec![
 		("b", ValueType::Boolean, Arc::new(BooleanArray::from(vec![true, false, true]))),
 		("i4", ValueType::Int4, Arc::new(Int32Array::from(vec![-1, 0, i32::MAX]))),
-		("u8", ValueType::Uint8, Arc::new(UInt64Array::from(vec![0, 1, u64::MAX]))),
+		("u8", ValueType::Uint64, Arc::new(UInt64Array::from(vec![0, 1, u64::MAX]))),
 		(
 			"s",
 			ValueType::Utf8,

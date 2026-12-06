@@ -12,18 +12,18 @@ export {
     isFixedPointType,
 } from './fixed-point';
 export {Float4Value} from './float4';
-export {Float8Value} from './float8';
+export {Float64Value} from './float64';
 export {Int1Value} from './int1';
 export {Int2Value} from './int2';
 export {Int4Value} from './int4';
-export {Int8Value} from './int8';
+export {Int64Value} from './int64';
 export {Int128Value} from './int128';
 export {DurationValue} from './duration';
 export {TimeValue} from './time';
 export {Uint1Value} from './uint1';
 export {Uint2Value} from './uint2';
 export {Uint4Value} from './uint4';
-export {Uint8Value} from './uint8';
+export {Uint64Value} from './uint64';
 export {Uint128Value} from './uint128';
 export {NoneValue, noneDepth} from './none';
 export {Option, isOption} from './option';
@@ -41,9 +41,9 @@ export type BaseType =
     | "Blob"
     | "Boolean"
     | "Decimal"
-    | "Float4" | "Float8"
-    | "Int1" | "Int2" | "Int4" | "Int8" | "Int128"
-    | "Uint1" | "Uint2" | "Uint4" | "Uint8" | "Uint128"
+    | "Float4" | "Float64"
+    | "Int1" | "Int2" | "Int4" | "Int64" | "Int128"
+    | "Uint1" | "Uint2" | "Uint4" | "Uint64" | "Uint128"
     | "Utf8"
     | "Date" | "DateTime" | "Time" | "Duration"
     | "Uuid4" | "Uuid7"
@@ -52,9 +52,9 @@ export type BaseType =
 
 export interface OptionType { Option: Type }
 export type DigestInnerType =
-    | "Float4" | "Float8"
-    | "Int1" | "Int2" | "Int4" | "Int8" | "Int128"
-    | "Uint1" | "Uint2" | "Uint4" | "Uint8" | "Uint128"
+    | "Float4" | "Float64"
+    | "Int1" | "Int2" | "Int4" | "Int64" | "Int128"
+    | "Uint1" | "Uint2" | "Uint4" | "Uint64" | "Uint128"
     | "Duration";
 
 export interface DigestType { Digest: { inner: DigestInnerType; accuracy: number } }

@@ -213,7 +213,7 @@ fn test_ringbuffer_update_take_with_returning() {
 fn test_series_update_take() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command(
 		"INSERT test::s [{ ts: 1000, val: 10 }, { ts: 2000, val: 10 }, { ts: 3000, val: 10 }, { ts: 4000, val: 10 }, { ts: 5000, val: 10 }]",
 	);
@@ -243,7 +243,7 @@ fn test_series_update_take() {
 fn test_series_delete_take() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command(
 		"INSERT test::s [{ ts: 1000, val: 10 }, { ts: 2000, val: 10 }, { ts: 3000, val: 10 }, { ts: 4000, val: 10 }, { ts: 5000, val: 10 }]",
 	);
@@ -267,7 +267,7 @@ fn test_series_delete_take() {
 fn test_series_delete_take_zero() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command("INSERT test::s [{ ts: 1000, val: 10 }, { ts: 2000, val: 10 }, { ts: 3000, val: 10 }]");
 
 	let frames = t.command("DELETE test::s FILTER { ts > 0 } TAKE 0 RETURNING { ts }");
@@ -286,7 +286,7 @@ fn test_series_delete_take_zero() {
 fn test_series_update_take_with_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command(
 		"INSERT test::s [{ ts: 1000, val: 10 }, { ts: 2000, val: 10 }, { ts: 3000, val: 10 }, { ts: 4000, val: 10 }, { ts: 5000, val: 10 }]",
 	);

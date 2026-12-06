@@ -39,7 +39,7 @@ pub(crate) fn stream_join_blocks_encoded<F>(
 where
 	F: FnMut(&mut dyn HostContext, &RecordBatch, &[(RowNumber, EncodedBytes)]) -> Result<Vec<Diff>, ValueError>,
 {
-	let limit = host.config_uint8(ConfigKey::FlowJoinProbeBlockSize) as usize;
+	let limit = host.config_uint64(ConfigKey::FlowJoinProbeBlockSize) as usize;
 	let mut out = Vec::new();
 	let mut after: Option<RowNumber> = None;
 	let mut blocks = 0u64;
@@ -213,7 +213,7 @@ pub(crate) fn for_each_left_block<F>(
 where
 	F: FnMut(&mut dyn HostContext, &RecordBatch) -> Result<(), ValueError>,
 {
-	let limit = host.config_uint8(ConfigKey::FlowJoinProbeBlockSize) as usize;
+	let limit = host.config_uint64(ConfigKey::FlowJoinProbeBlockSize) as usize;
 	let mut after: Option<RowNumber> = None;
 	loop {
 		let block = left_store.rows_for_key(host, key_hash, after.as_ref(), limit)?;

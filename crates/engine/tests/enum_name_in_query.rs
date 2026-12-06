@@ -11,7 +11,7 @@ fn engine() -> TestEngine {
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
 	t.admin("CREATE ENUM s::other { Active, Gone }");
-	t.admin("CREATE ENUM s::shape { Circle { radius: float8 }, Dot }");
+	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Dot }");
 	t.admin("CREATE TABLE s::t { a: int4 }");
 	t.admin("CREATE TABLE s::e { id: int4, status: s::status }");
 	t.command("INSERT s::t [{ a: 1 }]");

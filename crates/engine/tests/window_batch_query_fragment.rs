@@ -11,7 +11,7 @@ use reifydb_value::{
 fn setup() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, v: float8, ts: datetime } with { time: event(ts) }");
+	t.admin("CREATE TABLE test::t { g: int4, v: float64, ts: datetime } with { time: event(ts) }");
 	t.command("INSERT test::t [{ g: 1, v: 1.0, ts: \"2026-01-01T00:00:00Z\" }]");
 	t
 }

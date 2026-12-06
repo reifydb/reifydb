@@ -67,7 +67,7 @@ fn create_ringbuffer_rejects_a_hash_column() {
 fn create_series_rejects_a_hash_column() {
 	// A series column named #x would be read back as a system column.
 	let t = seeded();
-	admin_reserved(&t, "CREATE SERIES test::s { ts: int8, `#x`: int8 } WITH { key: ts }", "#x");
+	admin_reserved(&t, "CREATE SERIES test::s { ts: int64, `#x`: int64 } WITH { key: ts }", "#x");
 }
 
 #[test]

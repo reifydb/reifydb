@@ -67,8 +67,8 @@ impl BaseVTable for SystemFunctions {
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, len);
-		let mut args_min = ColumnBuilder::with_capacity(ValueType::Uint8, len);
-		let mut args_max = ColumnBuilder::with_capacity(ValueType::Uint8, len);
+		let mut args_min = ColumnBuilder::with_capacity(ValueType::Uint64, len);
+		let mut args_max = ColumnBuilder::with_capacity(ValueType::Uint64, len);
 		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut alias_ofs = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 
@@ -78,8 +78,8 @@ impl BaseVTable for SystemFunctions {
 			kinds.push(row.kind);
 			args_min.push(row.args_min.count() as u64);
 			args_max.push_value(match row.args_max {
-				Some(n) => Value::Uint8(n.count() as u64),
-				None => Value::none_of(ValueType::Uint8),
+				Some(n) => Value::Uint64(n.count() as u64),
+				None => Value::none_of(ValueType::Uint64),
 			});
 			descriptions.push_value(optional_utf8(&row.description));
 			alias_ofs.push_value(optional_utf8(&row.alias_of));

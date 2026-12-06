@@ -51,7 +51,7 @@ impl BlockEncoding for DeltaEncoding {
 			.find(|field| field.name() == &column)
 			.ok_or_else(|| invalid(format!("`{column}` is not a column of the series")))?;
 		if field.data_type() != &DataType::Int64 || field.is_nullable() {
-			return Err(invalid(format!("`{column}` must be int8, found {}", field.data_type())).into());
+			return Err(invalid(format!("`{column}` must be int64, found {}", field.data_type())).into());
 		}
 		let stored_name = format!("{column}_delta");
 		if user.iter().any(|field| field.name() == &stored_name) {
@@ -117,7 +117,7 @@ fn reshape(
 	let source = batch
 		.column_by_name(from)
 		.and_then(|array| array.as_any().downcast_ref::<Int64Array>())
-		.ok_or_else(|| invalid(format!("block has no int8 column `{from}`")))?;
+		.ok_or_else(|| invalid(format!("block has no int64 column `{from}`")))?;
 	let changed: ArrayRef = Arc::new(Int64Array::from(step(source.values())));
 	let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
 	let index = batch.schema().index_of(from).map_err(|e| invalid(e.to_string()))?;

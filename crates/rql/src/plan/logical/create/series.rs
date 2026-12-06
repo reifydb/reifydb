@@ -181,12 +181,12 @@ impl<'bump> Compiler<'bump> {
 			ValueType::Int1
 			| ValueType::Int2
 			| ValueType::Int4
-			| ValueType::Int8
+			| ValueType::Int64
 			| ValueType::Int128
 			| ValueType::Uint1
 			| ValueType::Uint2
 			| ValueType::Uint4
-			| ValueType::Uint8
+			| ValueType::Uint64
 			| ValueType::Uint128 => {
 				if ast.precision.is_some() {
 					return Err(TypeError::Ast {

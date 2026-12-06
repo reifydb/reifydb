@@ -27,9 +27,9 @@ const SOURCE_OPERATOR: OperatorId = OperatorId(41);
 const AGGREGATE_OPERATOR: OperatorId = OperatorId(42);
 
 fn digest(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	Value::Digest(Box::new(digest))
 }
@@ -48,7 +48,7 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 	)
 	.expect("the aggregate operator must build");
 	let ty = ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	};
 	let mut digests = ColumnBuilder::with_capacity(ty, 2);
@@ -57,7 +57,7 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 	let digests = digests.finish("d");
 	let at = DateTime::from_millis(1_000_000);
 	let system = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", [1u64, 2]).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at; 2]).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at; 2]).1),
 		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),

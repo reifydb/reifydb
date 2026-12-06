@@ -68,7 +68,7 @@ fn test_various_timestamps() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::DateTime, ValueType::Boolean, ValueType::DateTime, ValueType::Int8],
+		&[ValueType::DateTime, ValueType::Boolean, ValueType::DateTime, ValueType::Int64],
 	);
 	let mut row = shape.allocate_pod();
 

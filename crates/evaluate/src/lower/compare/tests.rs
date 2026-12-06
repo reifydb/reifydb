@@ -8,7 +8,7 @@ use crate::lower::volatile;
 
 fn cast_at(column: u32) -> CompareCast {
 	CompareCast {
-		target: ValueType::Int8,
+		target: ValueType::Int64,
 		fragment: Fragment::statement("a", 1, column),
 		signature: volatile(),
 	}

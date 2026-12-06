@@ -10,7 +10,7 @@ fn casts_every_signed_width() {
 		("a", Value::Int1(-1)),
 		("b", Value::Int2(-2)),
 		("c", Value::Int4(-3)),
-		("d", Value::Int8(-4)),
+		("d", Value::Int64(-4)),
 		("e", Value::Int128(-5)),
 	]);
 	assert_eq!(cfg.i64("a").unwrap(), Some(-1));
@@ -26,7 +26,7 @@ fn casts_unsigned_widths_within_range() {
 		("a", Value::Uint1(1)),
 		("b", Value::Uint2(2)),
 		("c", Value::Uint4(3)),
-		("d", Value::Uint8(4)),
+		("d", Value::Uint64(4)),
 		("e", Value::Uint128(5)),
 	]);
 	assert_eq!(cfg.i64("a").unwrap(), Some(1));
@@ -38,14 +38,14 @@ fn casts_unsigned_widths_within_range() {
 
 #[test]
 fn rejects_unsigned_above_i64_max() {
-	let cfg = config(vec![("u8", Value::Uint8(u64::MAX)), ("u16", Value::Uint128(i64::MAX as u128 + 1))]);
-	assert_eq!(rejected(cfg.i64("u8"), "u8"), "CONV_007", "Uint8 above i64::MAX is range-checked and rejected");
+	let cfg = config(vec![("u8", Value::Uint64(u64::MAX)), ("u16", Value::Uint128(i64::MAX as u128 + 1))]);
+	assert_eq!(rejected(cfg.i64("u8"), "u8"), "CONV_007", "Uint64 above i64::MAX is range-checked and rejected");
 	assert_eq!(rejected(cfg.i64("u16"), "u16"), "CONV_007", "Uint128 above i64::MAX is range-checked and rejected");
 }
 
 #[test]
 fn rejects_non_integer_values() {
-	let cfg = config(vec![("f", Value::float8(2.0)), ("s", Value::utf8("1"))]);
+	let cfg = config(vec![("f", Value::float64(2.0)), ("s", Value::utf8("1"))]);
 	assert_eq!(rejected(cfg.i64("f"), "f"), "CONV_006", "floats do not coerce to i64");
 	assert_eq!(rejected(cfg.i64("s"), "s"), "CONV_006", "strings are not integers");
 }

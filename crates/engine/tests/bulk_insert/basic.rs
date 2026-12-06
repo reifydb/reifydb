@@ -39,7 +39,7 @@ fn test_table_insert_ordinal_params() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::items { id: int4, value: float8 }");
+	t.admin("CREATE TABLE test::items { id: int4, value: float64 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::items").row(params![1, 10.5]).row(params![2, 20.5]).row(params![3, 30.5]).done();

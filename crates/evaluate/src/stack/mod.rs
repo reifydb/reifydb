@@ -275,7 +275,7 @@ impl SymbolTable {
 		let tags = array
 			.as_any()
 			.downcast_ref::<UInt8Array>()
-			.ok_or_else(|| error!(internal!("enum tag column {} is not uint8", field.name())))?;
+			.ok_or_else(|| error!(internal!("enum tag column {} is not uint64", field.name())))?;
 		if tags.is_null(row) {
 			return Ok(Some(Value::None {
 				inner: ValueType::Enum(names.name.clone()),

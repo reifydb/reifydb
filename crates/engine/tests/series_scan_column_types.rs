@@ -21,8 +21,8 @@ fn a_series_scan_reads_every_column_type_back_as_a_table_scan_does() {
 	// A column type without its own scan arm must still read back typed, never as debug text.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
-	t.admin(&format!("CREATE TABLE s::t {{ k: int8, {COLUMNS} }}"));
-	t.admin(&format!("CREATE SERIES s::x {{ k: int8, {COLUMNS} }} WITH {{ key: k }}"));
+	t.admin(&format!("CREATE TABLE s::t {{ k: int64, {COLUMNS} }}"));
+	t.admin(&format!("CREATE SERIES s::x {{ k: int64, {COLUMNS} }} WITH {{ key: k }}"));
 	t.command(&format!("INSERT s::t [{{ k: 1, {ROW} }}]"));
 	t.command(&format!("INSERT s::x [{{ k: 1, {ROW} }}]"));
 

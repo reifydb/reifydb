@@ -12,9 +12,9 @@ use reifydb_core::{interface::catalog::binding::Binding, value::column::builder:
 use reifydb_value::value::value_type::ValueType;
 
 pub(crate) fn common_vtable_columns(bindings: &[Binding]) -> Vec<(FieldRef, ArrayRef)> {
-	let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, bindings.len());
-	let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint8, bindings.len());
-	let mut procedure_ids = ColumnBuilder::with_capacity(ValueType::Uint8, bindings.len());
+	let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, bindings.len());
+	let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint64, bindings.len());
+	let mut procedure_ids = ColumnBuilder::with_capacity(ValueType::Uint64, bindings.len());
 	let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, bindings.len());
 
 	for b in bindings {

@@ -62,9 +62,9 @@ fn assert_values_between_none_rows_keep_type(first: Value, second: Value, expect
 }
 
 fn digest_of(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	Value::Digest(Box::new(digest))
 }
@@ -252,8 +252,8 @@ fn uuid_column_with_an_uncastable_text_row_is_an_error_with_its_fragment() {
 #[test]
 fn digest_rows_with_different_accuracy_are_an_error_with_the_second_fragment() {
 	// Two digests of different accuracy cannot share a column, so the second must fail loud, not become none.
-	let mut other = Digest::new(ValueType::Float8, 20_000).unwrap();
-	other.add_value(&Value::float8(2.0)).unwrap();
+	let mut other = Digest::new(ValueType::Float64, 20_000).unwrap();
+	other.add_value(&Value::float64(2.0)).unwrap();
 	let params = Params::from(HashMap::from([
 		("a".to_string(), digest_of(&[1.0])),
 		("b".to_string(), Value::Digest(Box::new(other))),
@@ -269,8 +269,8 @@ fn integer_rows_that_do_not_fit_a_narrow_type_keep_the_wide_type() {
 	// Mixed integer rows widen like +, so a large row must keep a type at least as wide as its own and its value.
 	let frames = query("from [{ v: 1 }, { v: 100000 }]", Params::None);
 	let (ty, values) = column(&frames, "v");
-	assert_eq!(ty, ValueType::Int8);
-	assert_eq!(values, vec![Value::Int8(1), Value::Int8(100_000)]);
+	assert_eq!(ty, ValueType::Int64);
+	assert_eq!(values, vec![Value::Int64(1), Value::Int64(100_000)]);
 
 	let params = Params::from(HashMap::from([
 		("a".to_string(), Value::Int1(1)),
@@ -323,34 +323,34 @@ fn decimal_then_integer_rows_widen_to_decimal_and_keep_both_values() {
 }
 
 #[test]
-fn integer_then_float_rows_widen_to_float8_and_keep_both_values() {
+fn integer_then_float_rows_widen_to_float64_and_keep_both_values() {
 	// An integer first row must not truncate a later float row to an integer.
-	let frames = query("from [{ v: 1 }, { v: cast(1.5, float8) }]", Params::None);
+	let frames = query("from [{ v: 1 }, { v: cast(1.5, float64) }]", Params::None);
 
-	assert_eq!(column(&frames, "v"), (ValueType::Float8, vec![Value::float8(1.0), Value::float8(1.5)]));
+	assert_eq!(column(&frames, "v"), (ValueType::Float64, vec![Value::float64(1.0), Value::float64(1.5)]));
 }
 
 #[test]
-fn float_then_integer_rows_widen_to_float8_and_keep_both_values() {
+fn float_then_integer_rows_widen_to_float64_and_keep_both_values() {
 	// A float first row must keep a later integer row at its exact value.
-	let frames = query("from [{ v: cast(1.5, float8) }, { v: 1 }]", Params::None);
+	let frames = query("from [{ v: cast(1.5, float64) }, { v: 1 }]", Params::None);
 
-	assert_eq!(column(&frames, "v"), (ValueType::Float8, vec![Value::float8(1.5), Value::float8(1.0)]));
+	assert_eq!(column(&frames, "v"), (ValueType::Float64, vec![Value::float64(1.5), Value::float64(1.0)]));
 }
 
 #[test]
-fn integer_beyond_float8_precision_before_a_float_row_is_an_error_with_its_fragment() {
-	// 2^53 + 1 has no exact float8, so widening must fail loud instead of storing 2^53.
-	let err = query_err("from [{ v: 9007199254740993 }, { v: cast(1.5, float8) }]", Params::None);
+fn integer_beyond_float64_precision_before_a_float_row_is_an_error_with_its_fragment() {
+	// 2^53 + 1 has no exact float64, so widening must fail loud instead of storing 2^53.
+	let err = query_err("from [{ v: 9007199254740993 }, { v: cast(1.5, float64) }]", Params::None);
 
 	assert_eq!(err.code, "NUMBER_004", "got: {err:?}");
 	assert_eq!(err.fragment.text(), "9007199254740993", "got: {err:?}");
 }
 
 #[test]
-fn integer_beyond_float8_precision_after_a_float_row_is_an_error_with_its_fragment() {
+fn integer_beyond_float64_precision_after_a_float_row_is_an_error_with_its_fragment() {
 	// The precision check must run for a late integer row too, not only for the first row.
-	let err = query_err("from [{ v: cast(1.5, float8) }, { v: 9007199254740993 }]", Params::None);
+	let err = query_err("from [{ v: cast(1.5, float64) }, { v: 9007199254740993 }]", Params::None);
 
 	assert_eq!(err.code, "NUMBER_004", "got: {err:?}");
 	assert_eq!(err.fragment.text(), "9007199254740993", "got: {err:?}");
@@ -372,9 +372,9 @@ fn int128_sized_integer_with_a_decimal_row_widens_to_decimal_and_keeps_every_dig
 
 #[test]
 fn int128_sized_integer_with_a_float_row_is_an_error_with_its_fragment() {
-	// A float8 cannot hold i128::MAX exactly, so the row must fail loud instead of rounding.
+	// A float64 cannot hold i128::MAX exactly, so the row must fail loud instead of rounding.
 	let err = query_err(
-		"from [{ v: 170141183460469231731687303715884105727 }, { v: cast(1.5, float8) }]",
+		"from [{ v: 170141183460469231731687303715884105727 }, { v: cast(1.5, float64) }]",
 		Params::None,
 	);
 
@@ -384,8 +384,8 @@ fn int128_sized_integer_with_a_float_row_is_an_error_with_its_fragment() {
 
 #[test]
 fn decimal_then_float_rows_widen_to_decimal_and_keep_both_values() {
-	// Decimal must absorb a float row instead of the float row forcing a lossy float8 column.
-	let frames = query("from [{ v: 1.00000000000000000001 }, { v: cast(0.25, float8) }]", Params::None);
+	// Decimal must absorb a float row instead of the float row forcing a lossy float64 column.
+	let frames = query("from [{ v: 1.00000000000000000001 }, { v: cast(0.25, float64) }]", Params::None);
 
 	assert_eq!(
 		column_text(&frames, "v"),
@@ -398,8 +398,8 @@ fn decimal_then_float_rows_widen_to_decimal_and_keep_both_values() {
 
 #[test]
 fn float_then_decimal_rows_widen_to_decimal_and_keep_every_digit() {
-	// A float first row must not round a later high precision decimal row to float8.
-	let frames = query("from [{ v: cast(0.25, float8) }, { v: 1.00000000000000000001 }]", Params::None);
+	// A float first row must not round a later high precision decimal row to float64.
+	let frames = query("from [{ v: cast(0.25, float64) }, { v: 1.00000000000000000001 }]", Params::None);
 
 	assert_eq!(
 		column_text(&frames, "v"),
@@ -412,10 +412,10 @@ fn float_then_decimal_rows_widen_to_decimal_and_keep_every_digit() {
 
 #[test]
 fn float4_then_integer_beyond_float4_precision_keeps_the_integer_exact() {
-	// 2^24 + 1 has no exact float4, so the column must widen to float8 rather than stay float4.
+	// 2^24 + 1 has no exact float4, so the column must widen to float64 rather than stay float4.
 	let frames = query("from [{ v: cast(1.5, float4) }, { v: 16777217 }]", Params::None);
 
-	assert_eq!(column(&frames, "v"), (ValueType::Float8, vec![Value::float8(1.5), Value::float8(16_777_217.0)]));
+	assert_eq!(column(&frames, "v"), (ValueType::Float64, vec![Value::float64(1.5), Value::float64(16_777_217.0)]));
 }
 
 #[test]

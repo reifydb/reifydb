@@ -5,7 +5,7 @@ use std::f64::consts::PI;
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::float8;
+use reifydb_core::value::column::factory::float64;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -35,7 +35,7 @@ impl<'a> Routine<FunctionContext<'a>> for Pi {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Float8
+		ValueType::Float64
 	}
 
 	fn execute(
@@ -43,7 +43,7 @@ impl<'a> Routine<FunctionContext<'a>> for Pi {
 		ctx: &mut FunctionContext<'a>,
 		_args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		Ok(float8(ctx.fragment.text(), vec![PI; ctx.row_count]))
+		Ok(float64(ctx.fragment.text(), vec![PI; ctx.row_count]))
 	}
 }
 

@@ -25,7 +25,7 @@ fn call(function: impl Function, args: Vec<(FieldRef, ArrayRef)>) -> Result<(Fie
 	function.call(&mut ctx(row_count), &args)
 }
 
-fn raw_float8(values: Vec<f64>) -> (FieldRef, ArrayRef) {
+fn raw_float64(values: Vec<f64>) -> (FieldRef, ArrayRef) {
 	// The factory would turn a -0.0 input into 0.0, so the input is built raw to reach the routine as -0.0.
 	(Arc::new(Field::new("arg0", DataType::Float64, false)), Arc::new(Float64Array::from(values)))
 }
@@ -37,7 +37,7 @@ fn f64_bits(array: &ArrayRef) -> Vec<u64> {
 #[test]
 fn sin_of_negative_zero_gives_positive_zero() {
 	// IEEE sin keeps the sign of -0.0, so the routine output must canonicalize or compare splits zero.
-	let (_, out) = call(Sin::new(), vec![raw_float8(vec![-0.0])]).unwrap();
+	let (_, out) = call(Sin::new(), vec![raw_float64(vec![-0.0])]).unwrap();
 	assert_eq!(out.null_count(), 0);
 	assert_eq!(f64_bits(&out), vec![0.0f64.to_bits()]);
 }
@@ -45,7 +45,7 @@ fn sin_of_negative_zero_gives_positive_zero() {
 #[test]
 fn sqrt_of_negative_one_gives_the_canonical_nan() {
 	// The CPU picks the sign of the NaN from sqrt of a negative, so the routine output must still be the one NaN.
-	let (_, out) = call(Sqrt::new(), vec![raw_float8(vec![-1.0])]).unwrap();
+	let (_, out) = call(Sqrt::new(), vec![raw_float64(vec![-1.0])]).unwrap();
 	assert_eq!(out.null_count(), 0);
 	assert_eq!(f64_bits(&out), vec![f64::NAN.to_bits()]);
 }

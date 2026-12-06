@@ -21,10 +21,10 @@ fn distinct_in_join_subquery_deduplicates() {
 	// distinct has to collapse them so exactly 1 row is emitted.
 	let mut db = setup();
 	db.admin("create namespace test");
-	db.admin("create table test::prices { mint: utf8, slot: uint8, price: float8 }");
-	db.admin("create table test::swaps { swap_id: uint8, quote_mint: utf8 }");
+	db.admin("create table test::prices { mint: utf8, slot: uint64, price: float64 }");
+	db.admin("create table test::swaps { swap_id: uint64, quote_mint: utf8 }");
 	db.admin("create view test::result \
-         { swap_id: uint8, quote_mint: utf8, p_mint: utf8, p_price: float8 } as { \
+         { swap_id: uint64, quote_mint: utf8, p_mint: utf8, p_price: float64 } as { \
              from test::swaps \
              inner join { from test::prices | map { mint, price } | distinct { mint } } as p \
              using (quote_mint, p.mint) \
@@ -55,10 +55,10 @@ fn map_in_join_subquery_executes() {
 	// A map inside the join subquery must be compiled and run, not dropped.
 	let mut db = setup();
 	db.admin("create namespace test2");
-	db.admin("create table test2::prices { mint: utf8, slot: uint8, price: float8 }");
-	db.admin("create table test2::swaps { swap_id: uint8, quote_mint: utf8 }");
+	db.admin("create table test2::prices { mint: utf8, slot: uint64, price: float64 }");
+	db.admin("create table test2::swaps { swap_id: uint64, quote_mint: utf8 }");
 	db.admin("create view test2::result \
-         { swap_id: uint8, quote_mint: utf8, p_mint: utf8 } as { \
+         { swap_id: uint64, quote_mint: utf8, p_mint: utf8 } as { \
              from test2::swaps \
              inner join { from test2::prices | map { mint } } as p \
              using (quote_mint, p.mint) \
@@ -83,10 +83,10 @@ fn plain_join_subquery_without_pipeline_unchanged() {
 	// The pipeline-free subquery form must keep working alongside the pipelined one.
 	let mut db = setup();
 	db.admin("create namespace test3");
-	db.admin("create table test3::a { id: uint8, val: utf8 }");
-	db.admin("create table test3::b { id: uint8, name: utf8 }");
+	db.admin("create table test3::a { id: uint64, val: utf8 }");
+	db.admin("create table test3::b { id: uint64, name: utf8 }");
 	db.admin("create view test3::result \
-         { id: uint8, val: utf8, b_id: uint8, b_name: utf8 } as { \
+         { id: uint64, val: utf8, b_id: uint64, b_name: utf8 } as { \
              from test3::a \
              inner join { from test3::b } as b \
              using (id, b.id) \

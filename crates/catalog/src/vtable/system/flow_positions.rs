@@ -48,10 +48,10 @@ impl BaseVTable for SystemFlowPositions {
 			None => vec![],
 		};
 
-		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
-		let mut object_ids = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
-		let mut lags = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
-		let mut outstanding = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
+		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
+		let mut object_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
+		let mut lags = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
+		let mut outstanding = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
 
 		for row in rows {
 			flow_ids.push(row.flow_id.0);

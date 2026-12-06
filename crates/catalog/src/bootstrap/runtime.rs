@@ -136,7 +136,7 @@ fn runtime_columns() -> Vec<SeriesColumnToCreate> {
 		runtime_col("ts", ValueType::DateTime),
 		runtime_col("scope", ValueType::Utf8),
 		runtime_col("metric", ValueType::Utf8),
-		runtime_col("value", ValueType::Float8),
+		runtime_col("value", ValueType::Float64),
 		runtime_col("unit", ValueType::Utf8),
 		runtime_col("kind", ValueType::Utf8),
 	]

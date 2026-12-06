@@ -70,7 +70,7 @@ pub enum Value {
 
 	Float4(OrderedF32),
 
-	Float8(OrderedF64),
+	Float64(OrderedF64),
 
 	Int1(i8),
 
@@ -78,7 +78,7 @@ pub enum Value {
 
 	Int4(i32),
 
-	Int8(i64),
+	Int64(i64),
 
 	Int128(i128),
 
@@ -90,7 +90,7 @@ pub enum Value {
 
 	Uint4(u32),
 
-	Uint8(u64),
+	Uint64(u64),
 
 	Uint128(u128),
 
@@ -141,15 +141,15 @@ impl Value {
 			ValueType::Int1 => Value::Int1(0),
 			ValueType::Int2 => Value::Int2(0),
 			ValueType::Int4 => Value::Int4(0),
-			ValueType::Int8 => Value::Int8(0),
+			ValueType::Int64 => Value::Int64(0),
 			ValueType::Int128 => Value::Int128(0),
 			ValueType::Uint1 => Value::Uint1(0),
 			ValueType::Uint2 => Value::Uint2(0),
 			ValueType::Uint4 => Value::Uint4(0),
-			ValueType::Uint8 => Value::Uint8(0),
+			ValueType::Uint64 => Value::Uint64(0),
 			ValueType::Uint128 => Value::Uint128(0),
 			ValueType::Float4 => Value::Float4(OrderedF32::zero()),
-			ValueType::Float8 => Value::Float8(OrderedF64::zero()),
+			ValueType::Float64 => Value::Float64(OrderedF64::zero()),
 			ValueType::Decimal {
 				scale,
 				..
@@ -174,9 +174,9 @@ impl Value {
 		})
 	}
 
-	pub fn float8(v: impl Into<f64>) -> Self {
-		OrderedF64::try_from(v.into()).map(Value::Float8).unwrap_or(Value::None {
-			inner: ValueType::Float8,
+	pub fn float64(v: impl Into<f64>) -> Self {
+		OrderedF64::try_from(v.into()).map(Value::Float64).unwrap_or(Value::None {
+			inner: ValueType::Float64,
 		})
 	}
 
@@ -192,8 +192,8 @@ impl Value {
 		Value::Int4(v.into())
 	}
 
-	pub fn int8(v: impl Into<i64>) -> Self {
-		Value::Int8(v.into())
+	pub fn int64(v: impl Into<i64>) -> Self {
+		Value::Int64(v.into())
 	}
 
 	pub fn int128(v: impl Into<i128>) -> Self {
@@ -216,8 +216,8 @@ impl Value {
 		Value::Uint4(v.into())
 	}
 
-	pub fn uint8(v: impl Into<u64>) -> Self {
-		Value::Uint8(v.into())
+	pub fn uint64(v: impl Into<u64>) -> Self {
+		Value::Uint64(v.into())
 	}
 
 	pub fn uint128(v: impl Into<u128>) -> Self {
@@ -293,12 +293,12 @@ impl Value {
 			Value::Uint1(v) => Some(*v as usize),
 			Value::Uint2(v) => Some(*v as usize),
 			Value::Uint4(v) => Some(*v as usize),
-			Value::Uint8(v) => usize::try_from(*v).ok(),
+			Value::Uint64(v) => usize::try_from(*v).ok(),
 			Value::Uint128(v) => usize::try_from(*v).ok(),
 			Value::Int1(v) => usize::try_from(*v).ok(),
 			Value::Int2(v) => usize::try_from(*v).ok(),
 			Value::Int4(v) => usize::try_from(*v).ok(),
-			Value::Int8(v) => usize::try_from(*v).ok(),
+			Value::Int64(v) => usize::try_from(*v).ok(),
 			Value::Int128(v) => usize::try_from(*v).ok(),
 			Value::Float4(v) => {
 				let f = v.value();
@@ -308,7 +308,7 @@ impl Value {
 					None
 				}
 			}
-			Value::Float8(v) => {
+			Value::Float64(v) => {
 				let f = v.value();
 				if f >= 0.0 {
 					Some(f as usize)
@@ -344,17 +344,17 @@ impl Value {
 			} => ValueType::Option(Box::new(inner.clone())),
 			Value::Boolean(_) => ValueType::Boolean,
 			Value::Float4(_) => ValueType::Float4,
-			Value::Float8(_) => ValueType::Float8,
+			Value::Float64(_) => ValueType::Float64,
 			Value::Int1(_) => ValueType::Int1,
 			Value::Int2(_) => ValueType::Int2,
 			Value::Int4(_) => ValueType::Int4,
-			Value::Int8(_) => ValueType::Int8,
+			Value::Int64(_) => ValueType::Int64,
 			Value::Int128(_) => ValueType::Int128,
 			Value::Utf8(_) => ValueType::Utf8,
 			Value::Uint1(_) => ValueType::Uint1,
 			Value::Uint2(_) => ValueType::Uint2,
 			Value::Uint4(_) => ValueType::Uint4,
-			Value::Uint8(_) => ValueType::Uint8,
+			Value::Uint64(_) => ValueType::Uint64,
 			Value::Uint128(_) => ValueType::Uint128,
 			Value::Date(_) => ValueType::Date,
 			Value::DateTime(_) => ValueType::DateTime,

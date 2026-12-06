@@ -8,7 +8,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_i64() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64]);
 	let mut row = shape.allocate_pod();
 	shape.set::<i64>(&mut row, 0, -987654321i64);
 	assert_eq!(shape.get::<i64>(&row, 0), -987654321i64);
@@ -16,7 +16,7 @@ fn test_set_get_i64() {
 
 #[test]
 fn test_try_get_i64() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<i64>(&row, 0), None);
@@ -27,7 +27,7 @@ fn test_try_get_i64() {
 
 #[test]
 fn test_extremes() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i64>(&mut row, 0, i64::MAX);
@@ -44,7 +44,7 @@ fn test_extremes() {
 
 #[test]
 fn test_large_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64]);
 
 	let test_values = [
 		-9_223_372_036_854_775_808i64,
@@ -65,7 +65,7 @@ fn test_large_values() {
 
 #[test]
 fn test_timestamp_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64]);
 
 	let timestamps = [
 		0i64,           // Unix epoch
@@ -83,7 +83,7 @@ fn test_timestamp_values() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8, ValueType::Float8, ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64, ValueType::Float64, ValueType::Int64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i64>(&mut row, 0, -9_000_000_000_000_000i64);
@@ -97,7 +97,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8, ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64, ValueType::Int64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i64>(&mut row, 0, 1234567890123456789i64);

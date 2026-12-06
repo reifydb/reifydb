@@ -119,8 +119,8 @@ fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<(u64, String)> {
 	(0..frame.row_count())
 		.map(|i| {
 			let item = match items.get_value(i) {
-				Value::Uint8(n) => n,
-				other => panic!("item column must be Uint8, got {other:?}"),
+				Value::Uint64(n) => n,
+				other => panic!("item column must be Uint64, got {other:?}"),
 			};
 			let token = match tokens.get_value(i) {
 				Value::Utf8(t) => t,

@@ -31,7 +31,7 @@ fn test_get_view_pk_id_with_primary_key() {
 			columns: vec![ViewColumnToCreate {
 				name: Fragment::internal("id"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+				constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 				dictionary_id: None,
 			}],
 			storage: ViewStorage::default(),
@@ -71,7 +71,7 @@ fn test_get_view_pk_id_without_primary_key() {
 			columns: vec![ViewColumnToCreate {
 				name: Fragment::internal("id"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+				constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 				dictionary_id: None,
 			}],
 			storage: ViewStorage::default(),

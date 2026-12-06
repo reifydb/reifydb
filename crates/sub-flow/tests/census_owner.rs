@@ -159,7 +159,7 @@ fn each_census_row_names_its_apply_owner_and_only_an_unmanaged_owner_says_why() 
 	db.admin("CREATE DEFERRED VIEW app::m { g: int4 } AS { FROM app::t APPLY tally{} WITH { forget: 1h } }");
 	db.admin("CREATE DEFERRED VIEW app::u { g: int4 } AS { FROM app::t APPLY keeper{} }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::a { g: int4, n: int8 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } }",
+		"CREATE DEFERRED VIEW app::a { g: int4, n: int64 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } }",
 	);
 	db.command(
 		r#"INSERT app::t [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }]"#,

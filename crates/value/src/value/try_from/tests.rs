@@ -13,12 +13,12 @@ fn test_try_from_value_primitives() {
 	assert_eq!(i8::try_from_value(&Value::Int1(42)), Ok(42i8));
 	assert_eq!(i16::try_from_value(&Value::Int2(1234)), Ok(1234i16));
 	assert_eq!(i32::try_from_value(&Value::Int4(123456)), Ok(123456i32));
-	assert_eq!(i64::try_from_value(&Value::Int8(1234567890)), Ok(1234567890i64));
+	assert_eq!(i64::try_from_value(&Value::Int64(1234567890)), Ok(1234567890i64));
 
 	assert_eq!(u8::try_from_value(&Value::Uint1(42)), Ok(42u8));
 	assert_eq!(u16::try_from_value(&Value::Uint2(1234)), Ok(1234u16));
 	assert_eq!(u32::try_from_value(&Value::Uint4(123456)), Ok(123456u32));
-	assert_eq!(u64::try_from_value(&Value::Uint8(1234567890)), Ok(1234567890u64));
+	assert_eq!(u64::try_from_value(&Value::Uint64(1234567890)), Ok(1234567890u64));
 
 	assert_eq!(String::try_from_value(&Value::Utf8("hello".to_string())), Ok("hello".to_string()));
 }
@@ -38,10 +38,10 @@ fn test_try_from_value_coerce_i64() {
 	assert_eq!(i64::try_from_value_coerce(&Value::Int1(42)), Ok(42i64));
 	assert_eq!(i64::try_from_value_coerce(&Value::Int2(1234)), Ok(1234i64));
 	assert_eq!(i64::try_from_value_coerce(&Value::Int4(123456)), Ok(123456i64));
-	assert_eq!(i64::try_from_value_coerce(&Value::Int8(1234567890)), Ok(1234567890i64));
+	assert_eq!(i64::try_from_value_coerce(&Value::Int64(1234567890)), Ok(1234567890i64));
 	assert_eq!(i64::try_from_value_coerce(&Value::Uint4(42)), Ok(42i64));
 
-	assert!(i64::try_from_value_coerce(&Value::Uint8(u64::MAX)).is_err());
+	assert!(i64::try_from_value_coerce(&Value::Uint64(u64::MAX)).is_err());
 	assert!(i64::try_from_value_coerce(&Value::Boolean(true)).is_err());
 }
 
@@ -50,7 +50,7 @@ fn test_try_from_value_coerce_u64() {
 	assert_eq!(u64::try_from_value_coerce(&Value::Uint1(42)), Ok(42u64));
 	assert_eq!(u64::try_from_value_coerce(&Value::Uint2(1234)), Ok(1234u64));
 	assert_eq!(u64::try_from_value_coerce(&Value::Uint4(123456)), Ok(123456u64));
-	assert_eq!(u64::try_from_value_coerce(&Value::Uint8(1234567890)), Ok(1234567890u64));
+	assert_eq!(u64::try_from_value_coerce(&Value::Uint64(1234567890)), Ok(1234567890u64));
 
 	assert_eq!(u64::try_from_value_coerce(&Value::Int4(42)), Ok(42u64));
 
@@ -62,7 +62,7 @@ fn test_try_from_value_coerce_f64() {
 	let f4 = OrderedF32::try_from(3.14f32).unwrap();
 	let f8 = OrderedF64::try_from(3.14159f64).unwrap();
 	assert!((f64::try_from_value_coerce(&Value::Float4(f4)).unwrap() - 3.14).abs() < 0.01);
-	assert!((f64::try_from_value_coerce(&Value::Float8(f8)).unwrap() - 3.14159).abs() < 0.00001);
+	assert!((f64::try_from_value_coerce(&Value::Float64(f8)).unwrap() - 3.14159).abs() < 0.00001);
 
 	assert_eq!(f64::try_from_value_coerce(&Value::Int4(42)), Ok(42.0f64));
 	assert_eq!(f64::try_from_value_coerce(&Value::Uint4(42)), Ok(42.0f64));
@@ -109,7 +109,7 @@ fn test_try_from_value_coerce_temporal_parses_strings() {
 
 #[test]
 fn test_try_from_value_coerce_temporal_rejects_non_literals() {
-	assert!(Duration::try_from_value_coerce(&Value::Uint8(60)).is_err());
+	assert!(Duration::try_from_value_coerce(&Value::Uint64(60)).is_err());
 	assert!(Duration::try_from_value_coerce(&Value::Int4(1)).is_err());
 
 	assert!(Duration::try_from_value_coerce(&Value::Utf8("notaduration".to_string())).is_err());

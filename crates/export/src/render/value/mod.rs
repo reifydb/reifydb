@@ -23,7 +23,7 @@ pub fn render_value(value: &Value) -> Result<String, RenderError> {
 				Err(RenderError::NonFiniteFloat)
 			}
 		}
-		Value::Float8(f) => {
+		Value::Float64(f) => {
 			if f.value().is_finite() {
 				Ok(f.to_string())
 			} else {
@@ -33,12 +33,12 @@ pub fn render_value(value: &Value) -> Result<String, RenderError> {
 		Value::Int1(v) => Ok(v.to_string()),
 		Value::Int2(v) => Ok(v.to_string()),
 		Value::Int4(v) => Ok(v.to_string()),
-		Value::Int8(v) => Ok(v.to_string()),
+		Value::Int64(v) => Ok(v.to_string()),
 		Value::Int128(v) => Ok(v.to_string()),
 		Value::Uint1(v) => Ok(v.to_string()),
 		Value::Uint2(v) => Ok(v.to_string()),
 		Value::Uint4(v) => Ok(v.to_string()),
-		Value::Uint8(v) => Ok(v.to_string()),
+		Value::Uint64(v) => Ok(v.to_string()),
 		Value::Uint128(v) => Ok(v.to_string()),
 		Value::Decimal(d) => Ok(format!("'{}'", d)),
 		Value::Utf8(s) => render_text(s),

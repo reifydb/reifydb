@@ -37,7 +37,7 @@ fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
 fn sliding_window(db: &TestDb, size: &str, slide: &str, drop_span: &str) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(&format!(r#"CREATE DEFERRED VIEW app::w {{ g: int4, total: int8 }} AS {{
+	db.admin(&format!(r#"CREATE DEFERRED VIEW app::w {{ g: int4, total: int64 }} AS {{
 				FROM app::t
 					| window sliding {{ total: math::sum(v) }}
 						with {{ duration: {size}, slide: {slide}, drop: {drop_span} }}
@@ -68,7 +68,7 @@ fn a_row_lands_in_every_window_that_covers_it() {
 	let frames = db.query_as_root("FROM app::w | map { total }", ()).expect("query view");
 	assert_eq!(
 		column_values(&frames[0], "total"),
-		vec![Value::Int8(7); 4],
+		vec![Value::Int64(7); 4],
 		"every covering window holds the same single contribution"
 	);
 }
@@ -129,14 +129,14 @@ fn a_sliding_window_seals_size_plus_drop_after_its_start() {
 	assert_eq!(
 		totals,
 		vec![
-			Value::Int8(107),
-			Value::Int8(107),
-			Value::Int8(5),
-			Value::Int8(5),
-			Value::Int8(5),
-			Value::Int8(5),
-			Value::Int8(7),
-			Value::Int8(7)
+			Value::Int64(107),
+			Value::Int64(107),
+			Value::Int64(5),
+			Value::Int64(5),
+			Value::Int64(5),
+			Value::Int64(5),
+			Value::Int64(7),
+			Value::Int64(7)
 		],
 		"two of the first row's four windows must still admit a row at T0 while the other two refuse it, \
 		 because their starts are 30s apart and the flow watermark landed between their seal instants"

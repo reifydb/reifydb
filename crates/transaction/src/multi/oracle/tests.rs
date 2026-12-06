@@ -104,7 +104,7 @@ struct PinnedWindowConfig;
 impl GetConfig for PinnedWindowConfig {
 	fn get_config(&self, key: ConfigKey) -> Value {
 		match key {
-			ConfigKey::OracleWindowSize => Value::Uint8(PINNED_WINDOW_SIZE),
+			ConfigKey::OracleWindowSize => Value::Uint64(PINNED_WINDOW_SIZE),
 			other => other.value_default(),
 		}
 	}
@@ -119,7 +119,7 @@ struct SmallStepConfig;
 impl GetConfig for SmallStepConfig {
 	fn get_config(&self, key: ConfigKey) -> Value {
 		match key {
-			ConfigKey::OracleLsnStep => Value::Uint8(8),
+			ConfigKey::OracleLsnStep => Value::Uint64(8),
 			other => other.value_default(),
 		}
 	}

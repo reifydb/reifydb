@@ -89,14 +89,14 @@ expected:
     +-----------+------+---------------+
 ```
 
-### int8_bounds
+### int64_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_int8_bounds CASCADE; CREATE NAMESPACE vt_int8_bounds; CREATE TABLE vt_int8_bounds::t { id: int4, v: int8 }; INSERT vt_int8_bounds::t [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 9223372036854775807 }]; OUTPUT FROM vt_int8_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_int64_bounds CASCADE; CREATE NAMESPACE vt_int64_bounds; CREATE TABLE vt_int64_bounds::t { id: int4, v: int64 }; INSERT vt_int64_bounds::t [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 9223372036854775807 }]; OUTPUT FROM vt_int64_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.int8()
+  shape: Shape.int64()
   values: [-9223372036854775808n, 9223372036854775807n]
   output: |
     +-----------+------+------------------------+
@@ -179,14 +179,14 @@ expected:
     +-----------+------+--------------+
 ```
 
-### uint8_bounds
+### uint64_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uint8_bounds CASCADE; CREATE NAMESPACE vt_uint8_bounds; CREATE TABLE vt_uint8_bounds::t { id: int4, v: uint8 }; INSERT vt_uint8_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 18446744073709551615 }]; OUTPUT FROM vt_uint8_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uint64_bounds CASCADE; CREATE NAMESPACE vt_uint64_bounds; CREATE TABLE vt_uint64_bounds::t { id: int4, v: uint64 }; INSERT vt_uint64_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 18446744073709551615 }]; OUTPUT FROM vt_uint64_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.uint8()
+  shape: Shape.uint64()
   values: [0n, 18446744073709551615n]
   output: |
     +-----------+------+------------------------+
@@ -235,14 +235,14 @@ expected:
     +-----------+------+-------------------------------------------+
 ```
 
-### float8_values
+### float64_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_float8_values CASCADE; CREATE NAMESPACE vt_float8_values; CREATE TABLE vt_float8_values::t { id: int4, v: float8 }; INSERT vt_float8_values::t [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 4, v: 1000000000000000000000.0 }]; OUTPUT FROM vt_float8_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_float64_values CASCADE; CREATE NAMESPACE vt_float64_values; CREATE TABLE vt_float64_values::t { id: int4, v: float64 }; INSERT vt_float64_values::t [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 4, v: 1000000000000000000000.0 }]; OUTPUT FROM vt_float64_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.float8()
+  shape: Shape.float64()
   values: [0.5, 0, 1e-12, 1e21]
   output: |
     +-----------+------+--------------------------+
@@ -492,7 +492,7 @@ expected:
 ### all_types
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_all_types CASCADE; CREATE NAMESPACE vt_all_types; CREATE TABLE vt_all_types::t { id: int4, cbool: bool, cint1: int1, cint2: int2, cint4: int4, cint8: int8, cint16: int128, cuint1: uint1, cuint2: uint2, cuint4: uint4, cuint8: uint8, cuint16: uint128, cfloat4: float4, cfloat8: float8, cdecimal: decimal, cdecimalscaled: decimal(30, 3), cutf8: utf8, cblob: blob, cdate: date, ctime: time, cdatetime: datetime, cduration: duration, cuuid4: uuid4, cuuid7: uuid7, cidentityid: identity_id, coptint4: Option(int4), coptutf8: Option(utf8) }; INSERT vt_all_types::t [{ id: 1, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 1.5, cfloat8: 0.5, cdecimal: '12345678901234567890.123456789', cdecimalscaled: '12345678901234567890.123', cutf8: '', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }, { id: 2, cbool: false, cint1: 127, cint2: 32767, cint4: 2147483647, cint8: 9223372036854775807, cint16: 170141183460469231731687303715884105727, cuint1: 255, cuint2: 65535, cuint4: 4294967295, cuint8: 18446744073709551615, cuint16: 340282366920938463463374607431768211455, cfloat4: -0.0, cfloat8: -0.0, cdecimal: '1.500', cdecimalscaled: '1.500', cutf8: 'héllo wörld', cblob: blob::hex('00ff10'), cdate: '1970-01-01', ctime: '23:59:59.999999999', cdatetime: '1970-01-01T00:00:00Z', cduration: '0s', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: none, coptutf8: 'x' }, { id: 3, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 0.000001, cfloat8: 0.000000000001, cdecimal: '-0.25', cdecimalscaled: '-0.25', cutf8: '日本語', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }]; OUTPUT FROM vt_all_types::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_all_types CASCADE; CREATE NAMESPACE vt_all_types; CREATE TABLE vt_all_types::t { id: int4, cbool: bool, cint1: int1, cint2: int2, cint4: int4, cint8: int64, cint16: int128, cuint1: uint1, cuint2: uint2, cuint4: uint4, cuint8: uint64, cuint16: uint128, cfloat4: float4, cfloat8: float64, cdecimal: decimal, cdecimalscaled: decimal(30, 3), cutf8: utf8, cblob: blob, cdate: date, ctime: time, cdatetime: datetime, cduration: duration, cuuid4: uuid4, cuuid7: uuid7, cidentityid: identity_id, coptint4: Option(int4), coptutf8: Option(utf8) }; INSERT vt_all_types::t [{ id: 1, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 1.5, cfloat8: 0.5, cdecimal: '12345678901234567890.123456789', cdecimalscaled: '12345678901234567890.123', cutf8: '', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }, { id: 2, cbool: false, cint1: 127, cint2: 32767, cint4: 2147483647, cint8: 9223372036854775807, cint16: 170141183460469231731687303715884105727, cuint1: 255, cuint2: 65535, cuint4: 4294967295, cuint8: 18446744073709551615, cuint16: 340282366920938463463374607431768211455, cfloat4: -0.0, cfloat8: -0.0, cdecimal: '1.500', cdecimalscaled: '1.500', cutf8: 'héllo wörld', cblob: blob::hex('00ff10'), cdate: '1970-01-01', ctime: '23:59:59.999999999', cdatetime: '1970-01-01T00:00:00Z', cduration: '0s', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: none, coptutf8: 'x' }, { id: 3, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 0.000001, cfloat8: 0.000000000001, cdecimal: '-0.25', cdecimalscaled: '-0.25', cutf8: '日本語', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }]; OUTPUT FROM vt_all_types::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -549,11 +549,11 @@ expected:
 ### enum_with_fields
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_enum_with_fields CASCADE; CREATE NAMESPACE vt_enum_with_fields; CREATE ENUM vt_enum_with_fields::shape { Point, Circle { radius: float8 }, Rect { w: float8, h: float8 } }; CREATE TABLE vt_enum_with_fields::t { id: int4, v: vt_enum_with_fields::shape }; INSERT vt_enum_with_fields::t [{ id: 1, v: 'point' }, { id: 2, v: 'circle', v_circle_radius: 1.5 }, { id: 3, v: 'rect', v_rect_w: 2.0, v_rect_h: 3.0 }]; OUTPUT FROM vt_enum_with_fields::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_enum_with_fields CASCADE; CREATE NAMESPACE vt_enum_with_fields; CREATE ENUM vt_enum_with_fields::shape { Point, Circle { radius: float64 }, Rect { w: float64, h: float64 } }; CREATE TABLE vt_enum_with_fields::t { id: int4, v: vt_enum_with_fields::shape }; INSERT vt_enum_with_fields::t [{ id: 1, v: 'point' }, { id: 2, v: 'circle', v_circle_radius: 1.5 }, { id: 3, v: 'rect', v_rect_w: 2.0, v_rect_h: 3.0 }]; OUTPUT FROM vt_enum_with_fields::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: split: v Shape.utf8() (the variant name), fields Shape.option(Shape.float8())
+  shape: split: v Shape.utf8() (the variant name), fields Shape.option(Shape.float64())
   values: see the TS row objects
   output: |
     +-----------+------+----------+-------------------+------------+------------+

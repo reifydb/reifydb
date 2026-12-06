@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{Database, Params, WithSubsystem, embedded};
-use reifydb_examples::{command, query, uint8_column, utf8_column};
+use reifydb_examples::{command, query, uint64_column, utf8_column};
 use tracing::info;
 
 fn main() {
@@ -24,8 +24,9 @@ fn main() {
 		(1..=12).map(|i| format!(r#"{{ tenant: "tenant-{}", image: "photo-{i}.jpg" }}"#, i % 4)).collect();
 	command(&db, &format!("INSERT jobs::thumbs [{}]", rows.join(", ")));
 
-	let queue_id = uint8_column(&query(&db, r#"FROM system::queues FILTER { name == "thumbs" } MAP { id }"#), "id")
-		.remove(0);
+	let queue_id =
+		uint64_column(&query(&db, r#"FROM system::queues FILTER { name == "thumbs" } MAP { id }"#), "id")
+			.remove(0);
 
 	info!("Each item lands in the FIFO of its tenant, so no single FIFO holds them all...");
 	partitions(&db, queue_id);
@@ -34,8 +35,8 @@ fn main() {
 	let first = command(&db, r#"CALL queue::claim("worker-1", "jobs::thumbs", 4, duration::seconds(30))"#);
 	let second = command(&db, r#"CALL queue::claim("worker-2", "jobs::thumbs", 4, duration::seconds(30))"#);
 
-	let mine = uint8_column(&first, "item");
-	let theirs = uint8_column(&second, "item");
+	let mine = uint64_column(&first, "item");
+	let theirs = uint64_column(&second, "item");
 	let overlap: Vec<u64> = mine.iter().copied().filter(|item| theirs.contains(item)).collect();
 	info!("worker-1 got items {mine:?}, worker-2 got {theirs:?}, overlap {overlap:?}");
 	assert!(overlap.is_empty(), "a live lease must never hand the same item to two workers");

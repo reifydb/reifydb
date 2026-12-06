@@ -33,7 +33,7 @@ impl u64::GeneratorU64 {
 					current_value.checked_add(incr).filter(|next| *next != current_value)
 				else {
 					return Err(CoreError::SequenceExhausted {
-						value_type: ValueType::Uint8,
+						value_type: ValueType::Uint64,
 					}
 					.into());
 				};
@@ -52,7 +52,7 @@ impl u64::GeneratorU64 {
 
 					if first == last && incr > 1 {
 						return Err(CoreError::SequenceExhausted {
-							value_type: ValueType::Uint8,
+							value_type: ValueType::Uint64,
 						}
 						.into());
 					}

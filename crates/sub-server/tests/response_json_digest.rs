@@ -12,9 +12,9 @@ use serde_json::{Value as JsonValue, from_str};
 const ACCURACY: u32 = 10_000;
 
 fn float_digest(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, ACCURACY).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, ACCURACY).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	digest
 }
@@ -25,7 +25,7 @@ fn hex_of(digest: &Digest) -> JsonValue {
 
 fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
 	let digest_type = ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: ACCURACY,
 	};
 	let mut builder = ColumnBuilder::with_capacity(digest_type, rows.len());

@@ -27,7 +27,7 @@ fn main() {
     id: int4,
     name: utf8,
     age: int1,
-    salary: float8,
+    salary: float64,
     is_active: bool,
     department: utf8
 }"#,
@@ -38,7 +38,7 @@ fn main() {
 			id: int4,
 			name: utf8,
 			age: int1,
-			salary: float8,
+			salary: float64,
 			is_active: bool,
 			department: utf8
 		};

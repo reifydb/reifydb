@@ -77,8 +77,8 @@ fn bounds_over_every_native_integer_width_reach_the_type_extremes() {
 		(Some(Value::Int4(i32::MIN)), Some(Value::Int4(i32::MAX)))
 	);
 	assert_eq!(
-		bounds(ValueType::Int8, factory::int8("id", [0i64, i64::MAX, -1, i64::MIN, 1])),
-		(Some(Value::Int8(i64::MIN)), Some(Value::Int8(i64::MAX)))
+		bounds(ValueType::Int64, factory::int64("id", [0i64, i64::MAX, -1, i64::MIN, 1])),
+		(Some(Value::Int64(i64::MIN)), Some(Value::Int64(i64::MAX)))
 	);
 	assert_eq!(
 		bounds(ValueType::Uint1, factory::uint1("id", [1u8, u8::MAX, 0, 7])),
@@ -93,8 +93,8 @@ fn bounds_over_every_native_integer_width_reach_the_type_extremes() {
 		(Some(Value::Uint4(0)), Some(Value::Uint4(u32::MAX)))
 	);
 	assert_eq!(
-		bounds(ValueType::Uint8, factory::uint8("id", [1u64, u64::MAX, 0, 7])),
-		(Some(Value::Uint8(0)), Some(Value::Uint8(u64::MAX)))
+		bounds(ValueType::Uint64, factory::uint64("id", [1u64, u64::MAX, 0, 7])),
+		(Some(Value::Uint64(0)), Some(Value::Uint64(u64::MAX)))
 	);
 }
 
@@ -108,8 +108,8 @@ fn signed_bounds_ignore_none_rows() {
 #[test]
 fn unsigned_bounds_ignore_none_rows() {
 	// The masked rows sit at both ends here, so ignoring validity takes over both bounds at once.
-	let buffer = factory::uint8_with_bitvec("id", [7u64, u64::MAX, 9, 0, 8], vec![true, false, true, false, true]);
-	assert_eq!(bounds(ValueType::Uint8, buffer), (Some(Value::Uint8(7)), Some(Value::Uint8(9))));
+	let buffer = factory::uint64_with_bitvec("id", [7u64, u64::MAX, 9, 0, 8], vec![true, false, true, false, true]);
+	assert_eq!(bounds(ValueType::Uint64, buffer), (Some(Value::Uint64(7)), Some(Value::Uint64(9))));
 }
 
 #[test]

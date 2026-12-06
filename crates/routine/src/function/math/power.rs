@@ -6,9 +6,9 @@ use arrow_buffer::{BooleanBuffer, NullBuffer, i256};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	factory::{
-		decimal_with_bitvec, float4_with_bitvec, float8_with_bitvec, int1_with_bitvec, int2_with_bitvec,
-		int4_with_bitvec, int8_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
-		uint4_with_bitvec, uint8_with_bitvec, uint128_with_bitvec,
+		decimal_with_bitvec, float4_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec,
+		int4_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
+		uint4_with_bitvec, uint64_with_bitvec, uint128_with_bitvec,
 	},
 	nulls::split_nulls,
 };
@@ -63,7 +63,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 		if input_types.len() >= 2 {
 			promote_pair(input_types[0].clone(), input_types[1].clone())
 		} else {
-			ValueType::Float8
+			ValueType::Float64
 		}
 	}
 
@@ -176,7 +176,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 			ValueType::Int1 => run!(Int1, int1_with_bitvec, signed_pow_op!()),
 			ValueType::Int2 => run!(Int2, int2_with_bitvec, signed_pow_op!()),
 			ValueType::Int4 => run!(Int4, int4_with_bitvec, signed_pow_op!()),
-			ValueType::Int8 => run!(Int8, int8_with_bitvec, signed_pow_op!()),
+			ValueType::Int64 => run!(Int64, int64_with_bitvec, signed_pow_op!()),
 			ValueType::Int128 => {
 				let (ViewData::Int128(b), ViewData::Int128(e)) = (&base_inner.data, &exp_inner.data)
 				else {
@@ -196,7 +196,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 			ValueType::Uint1 => run!(Uint1, uint1_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint2 => run!(Uint2, uint2_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint4 => run!(Uint4, uint4_with_bitvec, unsigned_pow_op!()),
-			ValueType::Uint8 => run!(Uint8, uint8_with_bitvec, unsigned_pow_op!()),
+			ValueType::Uint64 => run!(Uint64, uint64_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint128 => {
 				let (ViewData::Uint128(b), ViewData::Uint128(e)) = (&base_inner.data, &exp_inner.data)
 				else {
@@ -214,7 +214,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				uint128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Float4 => run!(Float4, float4_with_bitvec, |b: &f32, e: &f32| Some(b.powf(*e))),
-			ValueType::Float8 => run!(Float8, float8_with_bitvec, |b: &f64, e: &f64| Some(b.powf(*e))),
+			ValueType::Float64 => run!(Float64, float64_with_bitvec, |b: &f64, e: &f64| Some(b.powf(*e))),
 			ValueType::Decimal {
 				precision,
 				scale,

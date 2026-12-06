@@ -133,10 +133,10 @@ impl DatabaseBuilder {
 		let resumed_at = multi.current_version()?;
 
 		let commit_queue = CommitQueue::new(
-			ByteSize::from_bytes(multi.config().get_config_uint8(ConfigKey::CommitQueueBytes)),
+			ByteSize::from_bytes(multi.config().get_config_uint64(ConfigKey::CommitQueueBytes)),
 			multi.wal().mode() != WalMode::Off,
 			resumed_at,
-			multi.config().get_config_uint8(ConfigKey::FlowLookupTrackerEntries) as usize,
+			multi.config().get_config_uint64(ConfigKey::FlowLookupTrackerEntries) as usize,
 			clock.clone(),
 		);
 		self.ioc = self.ioc.register(commit_queue.clone());

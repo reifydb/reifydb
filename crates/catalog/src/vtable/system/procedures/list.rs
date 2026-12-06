@@ -54,8 +54,8 @@ impl BaseVTable for SystemProcedures {
 			.filter_map(|entry| entry.value().get_latest())
 			.filter(|p| !p.is_persistent()));
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, procs.len());
-		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint8, procs.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
+		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 

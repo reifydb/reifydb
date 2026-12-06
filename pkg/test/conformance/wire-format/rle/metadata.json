@@ -19,7 +19,7 @@
               "2",
               "3"
             ],
-            "type": "Uint8"
+            "type": "Uint64"
           },
           {
             "name": "#created_at",

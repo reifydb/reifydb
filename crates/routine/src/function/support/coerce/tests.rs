@@ -54,6 +54,6 @@ fn promote_all_folds_canonically() {
 		promote_all([ValueType::Int1, ValueType::Int1]),
 		ValueType::promote(ValueType::Int1, ValueType::Int1)
 	);
-	assert_eq!(promote_all([ValueType::Float4, ValueType::Float8]), ValueType::Float8);
-	assert_eq!(promote_all(Vec::<ValueType>::new()), ValueType::Float8);
+	assert_eq!(promote_all([ValueType::Float4, ValueType::Float64]), ValueType::Float64);
+	assert_eq!(promote_all(Vec::<ValueType>::new()), ValueType::Float64);
 }

@@ -42,11 +42,11 @@ const RIGHT_OPERATOR: OperatorId = OperatorId(2);
 const JOIN_OPERATOR: OperatorId = OperatorId(3);
 
 fn left_columns() -> Vec<(&'static str, ValueType)> {
-	vec![("lid", ValueType::Int8), ("a", ValueType::Option(Box::new(ValueType::Int4)))]
+	vec![("lid", ValueType::Int64), ("a", ValueType::Option(Box::new(ValueType::Int4)))]
 }
 
 fn right_columns() -> Vec<(&'static str, ValueType)> {
-	vec![("rid", ValueType::Int8), ("flag", ValueType::Boolean)]
+	vec![("rid", ValueType::Int64), ("flag", ValueType::Boolean)]
 }
 
 fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
@@ -69,7 +69,7 @@ fn row(spec: &[(&str, ValueType)], number: u64, values: Vec<Value>) -> RecordBat
 		.collect();
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
 	let system = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", [number]).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", [number]).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at]).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
 		(SystemColumn::Time, factory::datetime("#time", [at]).1),
@@ -116,13 +116,13 @@ fn joined_rows(engine: &TestEngine, operator: &mut JoinOperator) -> usize {
 	let mut txn = engine.flow_txn().deferred();
 	operator.apply(
 		&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
-		insert(row(&right_columns(), 100, vec![Value::Int8(100), Value::Boolean(true)]), RIGHT_OPERATOR),
+		insert(row(&right_columns(), 100, vec![Value::Int64(100), Value::Boolean(true)]), RIGHT_OPERATOR),
 	)
 	.expect("the right row is stored");
 	let joined = operator
 		.apply(
 			&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
-			insert(row(&left_columns(), 1, vec![Value::Int8(1), Value::Int4(5)]), LEFT_OPERATOR),
+			insert(row(&left_columns(), 1, vec![Value::Int64(1), Value::Int4(5)]), LEFT_OPERATOR),
 		)
 		.expect("the left row is keyed without error");
 	joined.diffs

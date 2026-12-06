@@ -154,7 +154,7 @@ fn long_columns() -> Vec<UserVTableColumn> {
 		UserVTableColumn::new("ts", ValueType::DateTime),
 		UserVTableColumn::new("scope", ValueType::Utf8),
 		UserVTableColumn::new("metric", ValueType::Utf8),
-		UserVTableColumn::measure("value", ValueType::Float8, MetricKind::Level),
+		UserVTableColumn::measure("value", ValueType::Float64, MetricKind::Level),
 		UserVTableColumn::new("unit", ValueType::Utf8),
 		UserVTableColumn::new("kind", ValueType::Utf8),
 	]

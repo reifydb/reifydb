@@ -10,7 +10,7 @@ fn uncommitted_drop_is_reflected_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_drop_a");
-	t.admin("CREATE SERIES sens_drop_a::s { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_drop_a::s { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -37,7 +37,7 @@ fn rolled_back_drop_leaves_series_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_drop_b");
-	t.admin("CREATE SERIES sens_drop_b::s { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_drop_b::s { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -64,7 +64,7 @@ fn committed_drop_is_invisible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_drop_c");
-	t.admin("CREATE SERIES sens_drop_c::s { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_drop_c::s { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -91,7 +91,7 @@ fn uncommitted_drop_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_drop_d");
-	t.admin("CREATE SERIES sens_drop_d::s { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_drop_d::s { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();

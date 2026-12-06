@@ -14,7 +14,7 @@ fn engine() -> TestEngine {
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
 	t.admin("CREATE TABLE s::t { a: int4 }");
 	t.admin("CREATE RINGBUFFER s::r { a: int4 } WITH { capacity: 10 }");
-	t.admin("CREATE SERIES s::x { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES s::x { ts: datetime, val: float64 } WITH { key: ts }");
 	t.admin("CREATE SERIES s::m { ts: datetime, val: int4 } WITH { key: ts, tag: s::status }");
 	t
 }
@@ -216,7 +216,7 @@ fn queue_insert_from_a_query_with_a_column_not_in_the_queue_is_column_not_found(
 fn series_insert_from_a_query_with_a_column_not_in_the_series_is_column_not_found() {
 	// A query source extra column must fail loud at the series instead of being dropped.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { ts: datetime, val: float8, extra: int4 }");
+	t.admin("CREATE TABLE s::src { ts: datetime, val: float64, extra: int4 }");
 	t.command("INSERT s::src [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 1.0, extra: 5 }]");
 
 	let err = command_err(&t, "INSERT s::x FROM s::src");
@@ -379,7 +379,7 @@ fn table_insert_with_an_unknown_name_is_an_error_with_its_fragment() {
 fn table_insert_with_a_field_of_another_variant_is_refused() {
 	// side belongs to Square, so a Circle carrying it must fail loud instead of losing the value.
 	let t = engine();
-	t.admin("CREATE ENUM s::shape { Circle { radius: float8 }, Square { side: float8 } }");
+	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Square { side: float64 } }");
 	t.admin("CREATE TABLE s::g { id: int4, shape: s::shape }");
 
 	let err = command_err(
@@ -392,7 +392,7 @@ fn table_insert_with_a_field_of_another_variant_is_refused() {
 }
 
 #[test]
-fn series_insert_from_a_query_with_an_int4_value_for_a_float8_column_stores_it_as_float8() {
+fn series_insert_from_a_query_with_an_int4_value_for_a_float64_column_stores_it_as_float64() {
 	// Tables coerce a query value to the column type, so a series must store 7.0 instead of panicking on int4.
 	let t = engine();
 	t.admin("CREATE TABLE s::src { ts: datetime, val: int4 }");
@@ -400,7 +400,7 @@ fn series_insert_from_a_query_with_an_int4_value_for_a_float8_column_stores_it_a
 
 	command_ok(&t, "INSERT s::x FROM s::src");
 
-	assert_eq!(column_values(&t.query("FROM s::x"), "val"), vec![Value::float8(7.0)]);
+	assert_eq!(column_values(&t.query("FROM s::x"), "val"), vec![Value::float64(7.0)]);
 }
 
 #[test]
@@ -418,7 +418,7 @@ fn table_insert_with_a_duplicate_column_in_a_row_is_an_error() {
 fn table_insert_with_a_duplicate_flat_field_is_an_error() {
 	// Two values for radius are ambiguous, so the first must not be dropped in favour of the last.
 	let t = engine();
-	t.admin("CREATE ENUM s::shape { Circle { radius: float8 }, Square { side: float8 } }");
+	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Square { side: float64 } }");
 	t.admin("CREATE TABLE s::g { id: int4, shape: s::shape }");
 
 	let err = command_err(

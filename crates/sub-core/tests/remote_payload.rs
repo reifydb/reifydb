@@ -50,7 +50,7 @@ impl WireSink for OpenSink {
 }
 
 fn encoded_change() -> Vec<u8> {
-	let frames = vec![Frame::from(single_row([("v", Value::Int8(99))]).unwrap()).with_op(DiffType::Insert)];
+	let frames = vec![Frame::from(single_row([("v", Value::Int64(99))]).unwrap()).with_op(DiffType::Insert)];
 	encode_frames(&frames, &EncodeOptions::fast()).unwrap()
 }
 

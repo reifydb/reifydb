@@ -18,7 +18,7 @@ use crate::{
 #[test]
 fn describe_query() {
 	let bump = Bump::new();
-	let source = "describe { map {cast(9924, int8)} }";
+	let source = "describe { map {cast(9924, int64)} }";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);
@@ -48,7 +48,7 @@ fn describe_query() {
 				panic!("not number")
 			};
 			assert_eq!(expression_number.value(), "9924");
-			assert!(matches!(ty, AstType::Unconstrained(name) if name.text() == "int8"));
+			assert!(matches!(ty, AstType::Unconstrained(name) if name.text() == "int64"));
 		}
 	};
 }

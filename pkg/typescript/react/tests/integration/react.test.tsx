@@ -10,7 +10,7 @@ import {connect, namespace, poll, readSpec, writeSpec} from './setup';
 
 const ns = namespace('react_it');
 const items = Shape.object({id: Shape.int4(), name: Shape.string()});
-const subscriptionRow = Shape.object({id: Shape.uint8()});
+const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 let counter = 0;
 

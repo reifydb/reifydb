@@ -1,7 +1,7 @@
 CREATE MIGRATION 'canvas_commit_requires_ready_canvas' {
     create table canvas::state { key: utf8, ready: bool };
     drop procedure canvas::commit;
-    create procedure canvas::commit { pixels: list(uint8) } as {
+    create procedure canvas::commit { pixels: list(uint64) } as {
         let $state = from canvas::state filter { key == "canvas" } map { key, ready };
         assert { is::some($state.ready) and $state.ready } "canvas not ready";
         let $n = 0;

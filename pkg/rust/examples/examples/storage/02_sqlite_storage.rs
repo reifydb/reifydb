@@ -43,7 +43,7 @@ fn main() {
 			create table store::products {
 				id: int4,
 				name: utf8,
-				price: float8,
+				price: float64,
 				in_stock: bool
 			}
 			"#,

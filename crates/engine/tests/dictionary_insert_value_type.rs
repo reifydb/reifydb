@@ -63,18 +63,18 @@ fn text_that_is_not_a_number_is_refused_by_an_int4_dictionary_with_the_error_an_
 }
 
 #[test]
-fn a_small_integer_and_the_same_int8_value_share_one_int8_dictionary_entry() {
+fn a_small_integer_and_the_same_int64_value_share_one_int64_dictionary_entry() {
 	// Without conversion the literal is stored under its own width, so equal values get two entries.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
-	t.admin("CREATE DICTIONARY s::d FOR int8 AS uint4");
+	t.admin("CREATE DICTIONARY s::d FOR int64 AS uint4");
 
-	let first = command(&t, "INSERT s::d [{ value: 5 }]").expect("an int8 dictionary must accept 5");
-	let second =
-		command(&t, "INSERT s::d [{ value: cast(5, int8) }]").expect("an int8 dictionary must accept int8 5");
+	let first = command(&t, "INSERT s::d [{ value: 5 }]").expect("an int64 dictionary must accept 5");
+	let second = command(&t, "INSERT s::d [{ value: cast(5, int64) }]")
+		.expect("an int64 dictionary must accept int64 5");
 
 	assert_eq!(column_values(&first, "id"), column_values(&second, "id"));
-	assert_eq!(column_values(&t.query("FROM s::d"), "value"), vec![Value::Int8(5)]);
+	assert_eq!(column_values(&t.query("FROM s::d"), "value"), vec![Value::Int64(5)]);
 }
 
 #[test]
@@ -82,12 +82,12 @@ fn the_insert_result_reports_the_value_in_the_dictionary_value_type() {
 	// The result must carry the stored value, never a debug rendering of it as text.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
-	t.admin("CREATE DICTIONARY s::d FOR float8 AS uint4");
+	t.admin("CREATE DICTIONARY s::d FOR float64 AS uint4");
 
-	let frames = command(&t, "INSERT s::d [{ value: 1.5 }]").expect("a float8 dictionary must accept 1.5");
+	let frames = command(&t, "INSERT s::d [{ value: 1.5 }]").expect("a float64 dictionary must accept 1.5");
 
-	assert_eq!(column_values(&frames, "value"), vec![Value::float8(1.5)]);
-	assert_eq!(column_values(&t.query("FROM s::d"), "value"), vec![Value::float8(1.5)]);
+	assert_eq!(column_values(&frames, "value"), vec![Value::float64(1.5)]);
+	assert_eq!(column_values(&t.query("FROM s::d"), "value"), vec![Value::float64(1.5)]);
 }
 
 #[test]
@@ -97,8 +97,8 @@ fn a_digest_is_refused_by_a_utf8_dictionary_with_the_error_a_utf8_table_column_g
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE TABLE s::tu { value: utf8 }");
 	t.admin("CREATE DICTIONARY s::d FOR utf8 AS uint4");
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
-	digest.add_value(&Value::float8(1.5)).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	digest.add_value(&Value::float64(1.5)).unwrap();
 	let params = || Params::from(HashMap::from([("d".to_string(), Value::Digest(Box::new(digest.clone())))]));
 	let run = |rql: &str| t.inner().command_as(TestEngine::identity(), rql, params()).error.map(|e| e.diagnostic());
 
@@ -113,7 +113,7 @@ fn a_digest_is_refused_by_a_utf8_dictionary_with_the_error_a_utf8_table_column_g
 fn every_dictionary_value_type_reports_and_stores_the_inserted_value_in_that_type() {
 	// A value type without its own result column arm must still come back typed, never as debug text.
 	let cases = [
-		("float8", "2.5", ValueType::Float8, "2.5"),
+		("float64", "2.5", ValueType::Float64, "2.5"),
 		("int128", "5", ValueType::Int128, "5"),
 		("uint128", "5", ValueType::Uint128, "5"),
 		("bool", "true", ValueType::Boolean, "true"),

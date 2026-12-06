@@ -11,9 +11,9 @@ fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE DEFERRED VIEW app::agg { g: int4, n: int8, top: int4 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }");
+	db.admin("CREATE DEFERRED VIEW app::agg { g: int4, n: int64, top: int4 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::w { s: datetime, n: int8 } AS { FROM app::agg | window tumbling { s: window::start(), n: math::count() } with { duration: 60s, drop: 1h } }",
+		"CREATE DEFERRED VIEW app::w { s: datetime, n: int64 } AS { FROM app::agg | window tumbling { s: window::start(), n: math::count() } with { duration: 60s, drop: 1h } }",
 	);
 	db
 }
@@ -40,7 +40,7 @@ fn a_grouped_row_carries_the_event_time_of_its_rows_into_the_next_window() {
 	insert(&db, 1, 1, 5, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 
-	assert_eq!(buckets(&db), vec![("2026-01-01T00:01:00.000000000Z".to_string(), Value::Int8(1))]);
+	assert_eq!(buckets(&db), vec![("2026-01-01T00:01:00.000000000Z".to_string(), Value::Int64(1))]);
 }
 
 #[test]
@@ -54,11 +54,11 @@ fn a_later_row_moves_the_grouped_row_to_its_own_newer_time() {
 
 	let buckets = buckets(&db);
 	assert!(
-		buckets.contains(&("2026-01-01T00:03:00.000000000Z".to_string(), Value::Int8(1))),
+		buckets.contains(&("2026-01-01T00:03:00.000000000Z".to_string(), Value::Int64(1))),
 		"the group now sits in the 00:03 bucket: {buckets:?}"
 	);
 	assert!(
-		!buckets.iter().any(|(s, n)| s.starts_with("2026-01-01T00:01") && *n == Value::Int8(1)),
+		!buckets.iter().any(|(s, n)| s.starts_with("2026-01-01T00:01") && *n == Value::Int64(1)),
 		"the group left the 00:01 bucket: {buckets:?}"
 	);
 }
@@ -74,8 +74,8 @@ fn two_groups_keep_their_own_event_times() {
 	assert_eq!(
 		buckets(&db),
 		vec![
-			("2026-01-01T00:01:00.000000000Z".to_string(), Value::Int8(1)),
-			("2026-01-01T00:02:00.000000000Z".to_string(), Value::Int8(1)),
+			("2026-01-01T00:01:00.000000000Z".to_string(), Value::Int64(1)),
+			("2026-01-01T00:02:00.000000000Z".to_string(), Value::Int64(1)),
 		]
 	);
 }

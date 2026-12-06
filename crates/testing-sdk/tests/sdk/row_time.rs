@@ -21,7 +21,7 @@ use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 fn fields() -> Vec<RowShapeField> {
 	vec![
 		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("price", ValueType::Float8),
+		RowShapeField::unconstrained("price", ValueType::Float64),
 	]
 }
 
@@ -31,7 +31,7 @@ fn decoded(row: &Row) -> RecordBatch {
 
 fn row(rn: u64, group: &str, price: f64) -> TestOperatorRowBuilder {
 	TestOperatorRowBuilder::new(rn)
-		.with_values(vec![Value::Utf8(group.into()), Value::float8(price)])
+		.with_values(vec![Value::Utf8(group.into()), Value::float64(price)])
 		.with_fields(fields())
 }
 

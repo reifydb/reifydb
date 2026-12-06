@@ -44,7 +44,7 @@ impl Actor {
 
 	#[inline]
 	fn batch_size(&self) -> usize {
-		self.config.get_config_uint8(ConfigKey::HistoricalGcBatchSize) as usize
+		self.config.get_config_uint64(ConfigKey::HistoricalGcBatchSize) as usize
 	}
 
 	#[inline]

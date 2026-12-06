@@ -324,6 +324,6 @@ fn insert_table_result(namespace: &str, table: &str, inserted: u64) -> Result<Re
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("table", Value::Utf8(table.to_string())),
-		("inserted", Value::Uint8(inserted)),
+		("inserted", Value::Uint64(inserted)),
 	])
 }

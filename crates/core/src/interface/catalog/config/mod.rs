@@ -249,11 +249,11 @@ pub trait GetConfig: Send + Sync {
 
 	fn get_config_at(&self, key: ConfigKey, version: CommitVersion) -> Value;
 
-	fn get_config_uint8(&self, key: ConfigKey) -> u64 {
+	fn get_config_uint64(&self, key: ConfigKey) -> u64 {
 		let val = self.get_config(key);
 		match val {
-			Value::Uint8(v) => v,
-			v => panic!("config key '{}' expected Uint8, got {:?}", key, v),
+			Value::Uint64(v) => v,
+			v => panic!("config key '{}' expected Uint64, got {:?}", key, v),
 		}
 	}
 
@@ -291,13 +291,13 @@ pub trait GetConfig: Send + Sync {
 		}
 	}
 
-	fn get_config_uint8_opt(&self, key: ConfigKey) -> Option<u64> {
+	fn get_config_uint64_opt(&self, key: ConfigKey) -> Option<u64> {
 		match self.get_config(key) {
 			Value::None {
 				..
 			} => None,
-			Value::Uint8(v) => Some(v),
-			v => panic!("config key '{}' expected Uint8 or None, got {:?}", key, v),
+			Value::Uint64(v) => Some(v),
+			v => panic!("config key '{}' expected Uint64 or None, got {:?}", key, v),
 		}
 	}
 }

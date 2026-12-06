@@ -48,7 +48,7 @@ impl RowContent {
 
 	pub fn f64(&self, name: &str) -> Option<f64> {
 		match self.fields.get(name)? {
-			Value::Float8(of) => Some(of.value()),
+			Value::Float64(of) => Some(of.value()),
 			Value::Float4(of) => Some(of.value() as f64),
 			_ => None,
 		}
@@ -56,7 +56,7 @@ impl RowContent {
 
 	pub fn u64(&self, name: &str) -> Option<u64> {
 		match self.fields.get(name)? {
-			Value::Uint8(v) => Some(*v),
+			Value::Uint64(v) => Some(*v),
 			Value::Uint4(v) => Some(*v as u64),
 			Value::Uint2(v) => Some(*v as u64),
 			Value::Uint1(v) => Some(*v as u64),
@@ -66,7 +66,7 @@ impl RowContent {
 
 	pub fn i64(&self, name: &str) -> Option<i64> {
 		match self.fields.get(name)? {
-			Value::Int8(v) => Some(*v),
+			Value::Int64(v) => Some(*v),
 			Value::Int4(v) => Some(*v as i64),
 			Value::Int2(v) => Some(*v as i64),
 			Value::Int1(v) => Some(*v as i64),
@@ -172,12 +172,12 @@ fn row_time(schema: &ChaosSchema, content: &RowContent, column: &str) -> DateTim
 		.and_then(|i| schema.input_shape.get_field(i))
 		.unwrap_or_else(|| panic!("time column `{column}` is absent from the scenario's input shape"));
 	match content.get(&field.name) {
-		Some(Value::Uint8(millis)) => DateTime::from_millis(
-			i64::try_from(*millis).expect("sampled Uint8 time column fits in i64 milliseconds"),
+		Some(Value::Uint64(millis)) => DateTime::from_millis(
+			i64::try_from(*millis).expect("sampled Uint64 time column fits in i64 milliseconds"),
 		),
 		Some(Value::DateTime(at)) => *at,
 		other => panic!(
-			"time column `{column}` must sample to Uint8 milliseconds or DateTime, but yielded {other:?}"
+			"time column `{column}` must sample to Uint64 milliseconds or DateTime, but yielded {other:?}"
 		),
 	}
 }
@@ -195,11 +195,11 @@ pub mod samplers {
 	}
 
 	pub fn u64_range(range: Range<u64>) -> ColumnSampler {
-		Arc::new(move |rng| Value::uint8(rng.random_range(range.clone())))
+		Arc::new(move |rng| Value::uint64(rng.random_range(range.clone())))
 	}
 
 	pub fn i64_range(range: Range<i64>) -> ColumnSampler {
-		Arc::new(move |rng| Value::int8(rng.random_range(range.clone())))
+		Arc::new(move |rng| Value::int64(rng.random_range(range.clone())))
 	}
 
 	pub fn u32_range(range: Range<u32>) -> ColumnSampler {
@@ -233,7 +233,7 @@ pub mod samplers {
 		let span = range.end - range.start;
 		Arc::new(move |rng| {
 			let r: f64 = rng.random_range(0.0..1.0);
-			Value::float8(start + r * span)
+			Value::float64(start + r * span)
 		})
 	}
 

@@ -1,0 +1,11 @@
+# Generated from: params_ordinal.tap.md#int64_param
+# Test: Ordinal parameter with INT64 type
+
+command_ordinal 'MAP {result: $1}' '9223372036854775807'
+---
+> +-----------------------+
+> |        result         |
+> +-----------------------+
+> |  9223372036854775807  |
+> +-----------------------+
+>

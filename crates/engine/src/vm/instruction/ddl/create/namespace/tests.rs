@@ -26,7 +26,7 @@ fn test_create_namespace() {
 	}
 	let frame = &r[0];
 
-	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Boolean(true));
 
@@ -41,7 +41,7 @@ fn test_create_namespace() {
 		panic!("{e:?}");
 	}
 	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint8(16385));
+	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
 	assert_eq!(value_at(frame, 1), Value::Utf8("my_shape".to_string()));
 	assert_eq!(value_at(frame, 2), Value::Boolean(false));
 

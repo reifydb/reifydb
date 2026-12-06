@@ -11,7 +11,7 @@ import {connect, namespace, poll, readSpec} from './setup';
 
 const ns = namespace('use_sub_it');
 const items = Shape.object({id: Shape.int4(), name: Shape.utf8()});
-const subscriptionRow = Shape.object({id: Shape.uint8()});
+const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 let counter = 0;
 
@@ -146,9 +146,9 @@ describe('useSubscription against a live server', () => {
     });
 
     it('primitive and value object shapes both decode through the hook', async () => {
-        const name = await table('shapes', 'id: int4, big: int8');
-        const primitive = Shape.object({id: Shape.int4(), big: Shape.int8()});
-        const wrapped = Shape.object({id: Shape.int4(), big: Shape.int8Value()});
+        const name = await table('shapes', 'id: int4, big: int64');
+        const primitive = Shape.object({id: Shape.int4(), big: Shape.int64()});
+        const wrapped = Shape.object({id: Shape.int4(), big: Shape.int64Value()});
         function View() {
             const plain = useSubscription(readSpec(primitive, `from ${name}`), null);
             const value = useSubscription(readSpec(wrapped, `from ${name}`), null);
@@ -163,7 +163,7 @@ describe('useSubscription against a live server', () => {
         await client.command(`insert ${name} [{ id: 1, big: 9007199254740993 }]`, null, []);
         await waitFor(() => {
             expect(screen.getByTestId('plain').textContent).toBe('bigint');
-            expect(screen.getByTestId('value').textContent).toBe('Int8');
+            expect(screen.getByTestId('value').textContent).toBe('Int64');
         });
     });
 });

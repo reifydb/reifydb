@@ -12,9 +12,9 @@ fn persistent_false_rows_are_not_durable_after_reopen() {
 		let mut db = TestDb::sqlite_at(&path);
 
 		db.admin("create namespace demo");
-		db.admin("create table demo::keep { id: uint8 }");
+		db.admin("create table demo::keep { id: uint64 }");
 		db.admin(
-			"create table demo::transient { id: uint8 } with { time: processing, row: { ttl: 1h, persistent: false } }",
+			"create table demo::transient { id: uint64 } with { time: processing, row: { ttl: 1h, persistent: false } }",
 		);
 
 		db.command("insert demo::keep [{ id: 1 }, { id: 2 }]");

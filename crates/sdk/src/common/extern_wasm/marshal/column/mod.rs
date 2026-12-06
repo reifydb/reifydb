@@ -195,16 +195,16 @@ impl Arena {
 			}
 
 			ViewData::Float4(container) => self.marshal_numeric_slice::<f32>(container.values()),
-			ViewData::Float8(container) => self.marshal_numeric_slice::<f64>(container.values()),
+			ViewData::Float64(container) => self.marshal_numeric_slice::<f64>(container.values()),
 			ViewData::Int1(container) => self.marshal_numeric_slice::<i8>(container.values()),
 			ViewData::Int2(container) => self.marshal_numeric_slice::<i16>(container.values()),
 			ViewData::Int4(container) => self.marshal_numeric_slice::<i32>(container.values()),
-			ViewData::Int8(container) => self.marshal_numeric_slice::<i64>(container.values()),
+			ViewData::Int64(container) => self.marshal_numeric_slice::<i64>(container.values()),
 			ViewData::Int128(container) => self.marshal_copied(&wides::<i128>(container)),
 			ViewData::Uint1(container) => self.marshal_numeric_slice::<u8>(container.values()),
 			ViewData::Uint2(container) => self.marshal_numeric_slice::<u16>(container.values()),
 			ViewData::Uint4(container) => self.marshal_numeric_slice::<u32>(container.values()),
-			ViewData::Uint8(container) => self.marshal_numeric_slice::<u64>(container.values()),
+			ViewData::Uint64(container) => self.marshal_numeric_slice::<u64>(container.values()),
 			ViewData::Uint128(container) => self.marshal_copied(&wides::<u128>(container)),
 			ViewData::Decimal(array) => self.marshal_unscaled(array),
 

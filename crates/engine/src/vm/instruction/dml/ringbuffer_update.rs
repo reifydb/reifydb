@@ -298,6 +298,6 @@ fn update_ringbuffer_result(namespace: &str, ringbuffer: &str, updated: u64) -> 
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("ringbuffer", Value::Utf8(ringbuffer.to_string())),
-		("updated", Value::Uint8(updated)),
+		("updated", Value::Uint64(updated)),
 	])
 }

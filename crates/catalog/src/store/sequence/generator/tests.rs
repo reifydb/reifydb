@@ -44,7 +44,7 @@ fn test_exhaustion() {
 	assert_eq!(
 		err.diagnostic(),
 		CoreError::SequenceExhausted {
-			value_type: ValueType::Uint8
+			value_type: ValueType::Uint64
 		}
 		.into_diagnostic()
 	);
@@ -141,7 +141,7 @@ fn test_batched_exhaustion() {
 	assert_eq!(
 		err.diagnostic(),
 		CoreError::SequenceExhausted {
-			value_type: ValueType::Uint8
+			value_type: ValueType::Uint64
 		}
 		.into_diagnostic()
 	);
@@ -158,7 +158,7 @@ fn a_batch_past_the_end_takes_nothing_and_leaves_the_tail_to_a_batch_that_fits()
 	assert_eq!(
 		err.diagnostic(),
 		CoreError::SequenceExhausted {
-			value_type: ValueType::Uint8
+			value_type: ValueType::Uint64
 		}
 		.into_diagnostic()
 	);

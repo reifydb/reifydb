@@ -66,7 +66,7 @@ pub fn bootstrap_completeness(
 				name: Fragment::internal("completeness"),
 				namespace: ns,
 				columns: vec![
-					table_col("object_id", ValueType::Uint8),
+					table_col("object_id", ValueType::Uint64),
 					table_col("complete_through", ValueType::DateTime),
 				],
 				primary_key_columns: Some(vec!["object_id".to_string()]),

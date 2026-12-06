@@ -24,7 +24,7 @@ pub fn policy_operations() -> Arc<VTable> {
 				Column {
 					id: POLICY_ID,
 					name: "policy_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,

@@ -16,7 +16,7 @@ fn set_query_memory_limit(t: &TestEngine, bytes: u64) {
 	t.inner()
 		.catalog()
 		.cache()
-		.set_config(ConfigKey::QueryBytes, CommitVersion(1), Value::Uint8(bytes))
+		.set_config(ConfigKey::QueryBytes, CommitVersion(1), Value::Uint64(bytes))
 		.expect("failed to set QUERY_BYTES");
 }
 

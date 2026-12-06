@@ -92,7 +92,7 @@ expected:
     +-------------+
 ```
 
-### int8_param
+### int64_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"
@@ -182,7 +182,7 @@ expected:
     +-------------+
 ```
 
-### uint8_param
+### uint64_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"
@@ -236,7 +236,7 @@ expected:
     +----------+
 ```
 
-### float8_param
+### float64_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"

@@ -447,14 +447,14 @@ fn varint_rejects_a_truncated_encoding() {
 
 #[test]
 fn a_directed_column_flips_the_encoded_order() {
-	let values = [Value::Uint8(1), Value::Uint8(2), Value::Uint8(3)];
+	let values = [Value::Uint64(1), Value::Uint64(2), Value::Uint64(3)];
 
 	let encode = |value: &Value, direction: SortOrder| {
-		let Value::Uint8(raw) = value else {
-			panic!("the samples must stay Uint8");
+		let Value::Uint64(raw) = value else {
+			panic!("the samples must stay Uint64");
 		};
 		let array: ArrayRef = Arc::new(UInt64Array::from(vec![*raw]));
-		let field = to_field("value", &FieldType::from(ValueType::Uint8));
+		let field = to_field("value", &FieldType::from(ValueType::Uint64));
 		let view = ColumnView::try_from((&array, &field)).unwrap();
 		let mut rows = [KeySerializer::new()];
 		extend_column_with_direction(&view, direction, &mut rows).unwrap();

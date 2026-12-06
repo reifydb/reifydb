@@ -77,7 +77,7 @@ fn test_drive_with_negative_zero_panics() {
 		namespace: &namespace,
 		ringbuffer: &ringbuffer,
 	};
-	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Float64]);
 	let symbols = SymbolTable::new();
 	let context = build_insert_ringbuffer_query_context(
 		&services,

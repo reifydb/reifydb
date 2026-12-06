@@ -10,7 +10,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE srf_ns_a");
-	t.admin("CREATE SERIES srf_ns_a::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES srf_ns_a::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let (ns_id, keep_id) = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -28,7 +28,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE SERIES srf_ns_a::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn.rql("CREATE SERIES srf_ns_a::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn.rql("DROP SERIES srf_ns_a::keep", Params::None);
 
 	let new_series = catalog
@@ -56,7 +56,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE srf_ns_b");
-	t.admin("CREATE SERIES srf_ns_b::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES srf_ns_b::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let (ns_id, keep_id) = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -74,7 +74,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE SERIES srf_ns_b::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn.rql("CREATE SERIES srf_ns_b::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn.rql("DROP SERIES srf_ns_b::keep", Params::None);
 	txn.rollback().unwrap();
 
@@ -89,7 +89,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE srf_ns_c");
-	t.admin("CREATE SERIES srf_ns_c::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES srf_ns_c::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let (ns_id, keep_id) = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -107,7 +107,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE SERIES srf_ns_c::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn.rql("CREATE SERIES srf_ns_c::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn.rql("DROP SERIES srf_ns_c::keep", Params::None);
 	txn.commit().unwrap();
 
@@ -127,7 +127,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE srf_ns_d");
-	t.admin("CREATE SERIES srf_ns_d::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES srf_ns_d::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let (ns_id, keep_id) = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -145,7 +145,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	};
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
-	txn1.rql("CREATE SERIES srf_ns_d::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn1.rql("CREATE SERIES srf_ns_d::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn1.rql("DROP SERIES srf_ns_d::keep", Params::None);
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();

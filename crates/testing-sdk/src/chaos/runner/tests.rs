@@ -26,8 +26,8 @@ fn outcome_match_does_not_panic() {
 fn outcome_mismatch_panics_with_seed() {
 	let mut op = MaterializedView::empty();
 	op.insert(
-		OutputKey::new(vec![Value::uint8(1u64)]),
-		MaterializedRow::from_pairs(vec![("v".to_string(), Value::float8(2.0_f64))]),
+		OutputKey::new(vec![Value::uint64(1u64)]),
+		MaterializedRow::from_pairs(vec![("v".to_string(), Value::float64(2.0_f64))]),
 	);
 	let oracle = MaterializedView::empty();
 	let outcome = ChaosOutcome {

@@ -51,7 +51,7 @@ fn every_source_object_kind_validates_its_populator() {
 	let db = db();
 	for rql in [
 		"CREATE TABLE st::a { id: int4 } with { time: event(nope) }",
-		"CREATE SERIES st::b { k: int8, id: int4 } with { key: k, time: event(nope) }",
+		"CREATE SERIES st::b { k: int64, id: int4 } with { key: k, time: event(nope) }",
 		"CREATE RINGBUFFER st::c { id: int4 } with { capacity: 8, time: event(nope) }",
 		"CREATE QUEUE st::d { id: int4 } with { fifo: {}, time: event(nope) }",
 	] {

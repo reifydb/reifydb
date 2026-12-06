@@ -15,17 +15,17 @@ fn test_into_value_primitives() {
 	assert_eq!(42i8.into_value(), Value::Int1(42));
 	assert_eq!(1234i16.into_value(), Value::Int2(1234));
 	assert_eq!(123456i32.into_value(), Value::Int4(123456));
-	assert_eq!(1234567890i64.into_value(), Value::Int8(1234567890));
+	assert_eq!(1234567890i64.into_value(), Value::Int64(1234567890));
 	assert_eq!(12345678901234567890i128.into_value(), Value::Int128(12345678901234567890));
 
 	assert_eq!(42u8.into_value(), Value::Uint1(42));
 	assert_eq!(1234u16.into_value(), Value::Uint2(1234));
 	assert_eq!(123456u32.into_value(), Value::Uint4(123456));
-	assert_eq!(1234567890u64.into_value(), Value::Uint8(1234567890));
+	assert_eq!(1234567890u64.into_value(), Value::Uint64(1234567890));
 	assert_eq!(12345678901234567890u128.into_value(), Value::Uint128(12345678901234567890));
 
 	assert_eq!(3.14f32.into_value(), Value::Float4(OrderedF32::try_from(3.14f32).unwrap()));
-	assert_eq!(PI.into_value(), Value::Float8(OrderedF64::try_from(PI).unwrap()));
+	assert_eq!(PI.into_value(), Value::Float64(OrderedF64::try_from(PI).unwrap()));
 
 	assert_eq!(
 		f32::NAN.into_value(),
@@ -36,7 +36,7 @@ fn test_into_value_primitives() {
 	assert_eq!(
 		f64::NAN.into_value(),
 		Value::None {
-			inner: ValueType::Float8
+			inner: ValueType::Float64
 		}
 	);
 }

@@ -22,7 +22,7 @@ pub(crate) fn create_dictionary(
 	)? && plan.if_not_exists
 	{
 		return single_row([
-			("id", Value::Uint8(existing.id.0)),
+			("id", Value::Uint64(existing.id.0)),
 			("namespace", Value::Utf8(plan.namespace.name().to_string())),
 			("dictionary", Value::Utf8(plan.dictionary.text().to_string())),
 			("created", Value::Boolean(false)),
@@ -42,7 +42,7 @@ pub(crate) fn create_dictionary(
 	txn.track_dictionary_created(result)?;
 
 	single_row([
-		("id", Value::Uint8(id.0)),
+		("id", Value::Uint64(id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("dictionary", Value::Utf8(plan.dictionary.text().to_string())),
 		("created", Value::Boolean(true)),

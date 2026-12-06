@@ -140,9 +140,9 @@ impl TryFromValue for i32 {
 impl TryFromValue for i64 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Int8(v) => Ok(*v),
+			Value::Int64(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Int8,
+				expected: ValueType::Int64,
 				found: value.get_type(),
 			}),
 		}
@@ -200,9 +200,9 @@ impl TryFromValue for u32 {
 impl TryFromValue for u64 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Uint8(v) => Ok(*v),
+			Value::Uint64(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Uint8,
+				expected: ValueType::Uint64,
 				found: value.get_type(),
 			}),
 		}
@@ -236,9 +236,9 @@ impl TryFromValue for f32 {
 impl TryFromValue for f64 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Float8(v) => Ok(v.value()),
+			Value::Float64(v) => Ok(v.value()),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Float8,
+				expected: ValueType::Float64,
 				found: value.get_type(),
 			}),
 		}
@@ -272,9 +272,9 @@ impl TryFromValue for OrderedF32 {
 impl TryFromValue for OrderedF64 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Float8(v) => Ok(*v),
+			Value::Float64(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Float8,
+				expected: ValueType::Float64,
 				found: value.get_type(),
 			}),
 		}

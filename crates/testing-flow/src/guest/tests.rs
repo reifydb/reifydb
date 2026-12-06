@@ -54,7 +54,7 @@ fn a_managed_operator_can_write_state_through_the_harness() {
 		.build()
 		.expect("harness build");
 
-	harness.insert(TestRowBuilder::new(1u64).with_values(vec![Value::Int8(1)]).build());
+	harness.insert(TestRowBuilder::new(1u64).with_values(vec![Value::Int64(1)]).build());
 
 	assert_eq!(harness.history_len(), 1, "the managed write must complete and be recorded");
 }

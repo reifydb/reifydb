@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use arrow_array::{ArrayRef, UInt64Array};
-use reifydb_core::value::{batch::batch, column::factory::int8};
+use reifydb_core::value::{batch::batch, column::factory::int64};
 use reifydb_value::value::{
 	container::temporal_array::datetime_array, datetime::DateTime, system_columns::with_system_column,
 };
@@ -13,7 +13,7 @@ use super::*;
 
 fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> RecordBatch {
 	let changed_at = DateTime::from_nanos(1_000);
-	let user = batch(vec![int8("v", [10, 20])]).unwrap();
+	let user = batch(vec![int64("v", [10, 20])]).unwrap();
 	let mut system: Vec<(SystemColumn, ArrayRef)> = vec![
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(row_numbers.to_vec()))),
 		(SystemColumn::CreatedAt, Arc::new(datetime_array([changed_at, changed_at]))),

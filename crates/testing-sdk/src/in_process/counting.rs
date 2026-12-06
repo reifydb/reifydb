@@ -280,8 +280,8 @@ impl<T: FlowTransaction + Intern> HostContext for CountingHost<'_, T> {
 		self.inner.join_due_page(at, budget, start)
 	}
 
-	fn config_uint8(&self, key: ConfigKey) -> u64 {
-		self.inner.config_uint8(key)
+	fn config_uint64(&self, key: ConfigKey) -> u64 {
+		self.inner.config_uint64(key)
 	}
 
 	fn row_shape_cache(&mut self) -> &mut HashMap<EncodedKey, RowShape> {

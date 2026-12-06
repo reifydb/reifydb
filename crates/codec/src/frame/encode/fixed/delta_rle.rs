@@ -77,10 +77,10 @@ pub(crate) fn try_delta_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn
 				row_count: 0,
 			})
 		}
-		ViewData::Int8(c) => {
+		ViewData::Int64(c) => {
 			let encoded = try_delta_rle_i64(c.values())?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Int8.byte(),
+				type_code: ValueKind::Int64.byte(),
 				encoding: Encoding::DeltaRle,
 				flags: 0,
 				nones: vec![],
@@ -129,10 +129,10 @@ pub(crate) fn try_delta_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn
 				row_count: 0,
 			})
 		}
-		ViewData::Uint8(c) => {
+		ViewData::Uint64(c) => {
 			let encoded = try_delta_rle_u64(c.values())?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Uint8.byte(),
+				type_code: ValueKind::Uint64.byte(),
 				encoding: Encoding::DeltaRle,
 				flags: 0,
 				nones: vec![],
@@ -181,10 +181,10 @@ pub(crate) fn try_delta_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn
 				row_count: 0,
 			})
 		}
-		ViewData::Float8(c) => {
+		ViewData::Float64(c) => {
 			let encoded = try_delta_rle_f64(c.values())?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Float8.byte(),
+				type_code: ValueKind::Float64.byte(),
 				encoding: Encoding::DeltaRle,
 				flags: 0,
 				nones: vec![],

@@ -154,7 +154,7 @@ fn a_computed_column_reports_the_type_its_expression_produces() {
 	let cases = [
 		("k: cast(n, utf8)", ValueType::Utf8),
 		("k: if flag { a } else { b }", ValueType::Utf8),
-		("k: n + 1", ValueType::Int8),
+		("k: n + 1", ValueType::Int64),
 		("k: n > 1", ValueType::Boolean),
 		("k: text::lower(a)", ValueType::Utf8),
 	];

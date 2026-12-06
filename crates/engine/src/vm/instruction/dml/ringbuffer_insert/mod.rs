@@ -361,7 +361,7 @@ fn insert_ringbuffer_result(namespace: &str, ringbuffer: &str, inserted: u64) ->
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("ringbuffer", Value::Utf8(ringbuffer.to_string())),
-		("inserted", Value::Uint8(inserted)),
+		("inserted", Value::Uint64(inserted)),
 	])
 }
 

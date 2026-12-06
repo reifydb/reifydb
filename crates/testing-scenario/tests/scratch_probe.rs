@@ -10,7 +10,7 @@ const WINDOW: u64 = 100;
 
 fn seed(db: &TestDb) {
 	db.try_admin("create namespace bench").unwrap();
-	db.try_admin("create table bench::users { id: int8, name: utf8, email: utf8 }").unwrap();
+	db.try_admin("create table bench::users { id: int64, name: utf8, email: utf8 }").unwrap();
 
 	for chunk in (0..ROWS).collect::<Vec<u64>>().chunks(200) {
 		let rows: Vec<String> = chunk
@@ -52,10 +52,10 @@ fn range_scan_take_returns_only_rows_past_the_filter_bound() {
 
 	println!("returned_rows={} first={:?} last={:?}", ids.len(), ids.first(), ids.last());
 	assert_eq!(ids.len() as u64, WINDOW, "take should yield exactly WINDOW rows");
-	assert_eq!(ids.first().map(String::as_str), Some("Int8(999)"), "scan yields the newest row first");
+	assert_eq!(ids.first().map(String::as_str), Some("Int64(999)"), "scan yields the newest row first");
 	assert_eq!(
 		ids.last().map(String::as_str),
-		Some("Int8(900)"),
+		Some("Int64(900)"),
 		"take fills from the newest WINDOW rows, so the scan never reaches the filter bound"
 	);
 }

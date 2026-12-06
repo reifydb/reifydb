@@ -447,15 +447,15 @@ fn test_any_cycle_all_types() {
 		Value::Int1(-42),
 		Value::Int2(-1000),
 		Value::Int4(-100000),
-		Value::Int8(-9999999999i64),
+		Value::Int64(-9999999999i64),
 		Value::Int128(i128::MAX),
 		Value::Uint1(255),
 		Value::Uint2(65535),
 		Value::Uint4(u32::MAX),
-		Value::Uint8(u64::MAX),
+		Value::Uint64(u64::MAX),
 		Value::Uint128(u128::MAX),
 		Value::Float4(OrderedF32::try_from(PI).unwrap()),
-		Value::Float8(OrderedF64::try_from(E).unwrap()),
+		Value::Float64(OrderedF64::try_from(E).unwrap()),
 		Value::Date(Date::new(2025, 12, 31).unwrap()),
 		Value::DateTime(DateTime::new(2025, 7, 15, 14, 30, 45, 0).unwrap()),
 		Value::Time(Time::new(23, 59, 59, 999999999).unwrap()),
@@ -570,7 +570,7 @@ fn test_any_update_with_other_dynamic_fields() {
 fn test_update_dynamic_preserves_static() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Boolean, ValueType::Int4, ValueType::Utf8, ValueType::Float8, ValueType::Blob],
+		&[ValueType::Boolean, ValueType::Int4, ValueType::Utf8, ValueType::Float64, ValueType::Blob],
 	);
 	let mut row = shape.allocate_pod();
 

@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
-	factory::{int8, int128, uint1, uint4},
+	factory::{int64, int128, uint1, uint4},
 	view::group_by::GroupId,
 };
 use reifydb_routine::function::math::sum::Sum;
@@ -74,8 +74,8 @@ fn a_retract_batch_whose_delta_overflows_is_an_error() {
 fn a_retract_within_range_still_subtracts() {
 	// The checks must not reject a retract that leaves a valid sum, including one at the type's edge.
 	let mut acc = accumulator();
-	acc.update(&columns(int8("v", [i64::MAX, -5])), &rows(2)).unwrap();
-	acc.retract(&columns(int8("v", [-5])), &rows(1)).unwrap();
+	acc.update(&columns(int64("v", [i64::MAX, -5])), &rows(2)).unwrap();
+	acc.retract(&columns(int64("v", [-5])), &rows(1)).unwrap();
 	let (_, out) = acc.finalize().unwrap();
 	assert_eq!(ColumnView::try_from(&out).unwrap().get_value(0), Value::Int128(i64::MAX.into()));
 }

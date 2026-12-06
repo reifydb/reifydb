@@ -55,10 +55,10 @@ impl BaseVTable for SystemSeries {
 
 		let all_series = CatalogStore::list_series(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, all_series.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint8, all_series.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, all_series.len());
+		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, all_series.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
-		let mut tag_ids = ColumnBuilder::with_capacity(ValueType::Uint8, all_series.len());
+		let mut tag_ids = ColumnBuilder::with_capacity(ValueType::Uint64, all_series.len());
 		let mut key_columns = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
 		let mut key_kinds = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
 		let mut times = ColumnBuilder::with_capacity(ValueType::Utf8, all_series.len());
@@ -69,7 +69,7 @@ impl BaseVTable for SystemSeries {
 			namespaces.push(s.namespace.0);
 			names.push(s.name.as_str());
 			tag_ids.push_value(
-				s.tag.map(|t| Value::Uint8(t.0)).unwrap_or(Value::none_of(ValueType::Uint8)),
+				s.tag.map(|t| Value::Uint64(t.0)).unwrap_or(Value::none_of(ValueType::Uint64)),
 			);
 			key_columns.push(s.key.column());
 			key_kinds.push(match &s.key {

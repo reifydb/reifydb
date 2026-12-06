@@ -33,7 +33,7 @@ fn test_from_u128_u4() {
 
 #[test]
 fn test_from_u128_u8() {
-	let id = DictionaryEntryId::from_u128(10_000_000_000, ValueType::Uint8).unwrap();
+	let id = DictionaryEntryId::from_u128(10_000_000_000, ValueType::Uint64).unwrap();
 	assert_eq!(id, DictionaryEntryId::U8(10_000_000_000));
 	assert_eq!(id.to_u128(), 10_000_000_000);
 }

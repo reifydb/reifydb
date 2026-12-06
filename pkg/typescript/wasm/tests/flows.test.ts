@@ -7,8 +7,8 @@ import { createWasmDb, type WasmDB } from '../src/index';
 async function createChain(): Promise<WasmDB> {
   const db = await createWasmDb();
   db.admin(`create namespace fl;
-create table fl::orders { id: int4, customer: utf8, total: int8 };
-create deferred view fl::spend { customer: utf8, total: int8 } as {
+create table fl::orders { id: int4, customer: utf8, total: int64 };
+create deferred view fl::spend { customer: utf8, total: int64 } as {
   from fl::orders
   aggregate { total: math::sum(total) } by { customer }
 };
@@ -34,7 +34,7 @@ describe('awaitAllFlows', () => {
     // A db with no views must never wait for a flow that does not exist.
     const db = await createWasmDb();
     db.admin(`create namespace fl;
-create table fl::orders { id: int4, customer: utf8, total: int8 };
+create table fl::orders { id: int4, customer: utf8, total: int64 };
 insert fl::orders [{ id: 1, customer: "grace", total: 75 }]`);
 
     await expect(db.awaitAllFlows({ timeoutMs: 0 })).resolves.toBeUndefined();

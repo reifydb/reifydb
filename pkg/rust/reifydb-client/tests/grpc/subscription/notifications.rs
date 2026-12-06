@@ -93,7 +93,7 @@ fn test_recv_multiple_rows() {
 #[test]
 fn test_recv_preserves_data_types() {
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("types", "id: int4, value: int8, name: utf8").await?;
+		let table = ctx.create_table("types", "id: int4, value: int64, name: utf8").await?;
 		let mut sub = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 42, value: 9999999999, name: 'test' }").await?;
@@ -106,8 +106,8 @@ fn test_recv_preserves_data_types() {
 		assert_eq!(id_col.get_type(), ValueType::Int4, "id should be Int4");
 
 		let value_col = find_column(frame, "value").unwrap();
-		assert_eq!(value_col.get_value(0), Value::Int8(9999999999));
-		assert_eq!(value_col.get_type(), ValueType::Int8, "value should be Int8");
+		assert_eq!(value_col.get_value(0), Value::Int64(9999999999));
+		assert_eq!(value_col.get_type(), ValueType::Int64, "value should be Int64");
 
 		let name_col = find_column(frame, "name").unwrap();
 		assert_eq!(name_col.get_value(0), Value::Utf8("test".to_string()));

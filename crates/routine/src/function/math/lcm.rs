@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int8_with_bitvec;
+use reifydb_core::value::column::factory::int64_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
@@ -45,12 +45,12 @@ fn numeric_to_i128(data: &ColumnView, i: usize) -> Option<i128> {
 		ViewData::Int1(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int2(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int4(c) => c.values().get(i).map(|&v| v as i128),
-		ViewData::Int8(c) => c.values().get(i).map(|&v| v as i128),
+		ViewData::Int64(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int128(c) => wide_at::<i128>(c, i),
 		ViewData::Uint1(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint2(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint4(c) => c.values().get(i).map(|&v| v as i128),
-		ViewData::Uint8(c) => c.values().get(i).map(|&v| v as i128),
+		ViewData::Uint64(c) => c.values().get(i).map(|&v| v as i128),
 		_ => None,
 	}
 }
@@ -79,7 +79,7 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int8
+		ValueType::Int64
 	}
 
 	fn execute(
@@ -95,11 +95,11 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 			ValueType::Int1,
 			ValueType::Int2,
 			ValueType::Int4,
-			ValueType::Int8,
+			ValueType::Int64,
 			ValueType::Uint1,
 			ValueType::Uint2,
 			ValueType::Uint4,
-			ValueType::Uint8,
+			ValueType::Uint64,
 		];
 		if !a_data.get_type().is_number() {
 			return Err(RoutineError::FunctionInvalidArgumentType {
@@ -131,7 +131,7 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 								ctx,
 								format!(
 									"the least common multiple of {a} and {b} is out of range for {}",
-									ValueType::Int8
+									ValueType::Int64
 								),
 							)
 						})?;
@@ -145,7 +145,7 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 			}
 		}
 
-		Ok(int8_with_bitvec(ctx.fragment.text(), result, res_bitvec))
+		Ok(int64_with_bitvec(ctx.fragment.text(), result, res_bitvec))
 	}
 }
 

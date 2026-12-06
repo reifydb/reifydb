@@ -139,7 +139,7 @@ fn column(id: u64, name: &str, ty: ValueType, index: u8) -> Column {
 // Matches generator::shape so a corpus row coerces without conversion. No dictionary column: those
 // need a catalog-backed harness, and are recorded as uncovered rather than faked here.
 fn columns() -> Vec<Column> {
-	vec![column(1, GROUP_COLUMN, ValueType::Int4, 0), column(2, VALUE_COLUMN, ValueType::Int8, 1)]
+	vec![column(1, GROUP_COLUMN, ValueType::Int4, 0), column(2, VALUE_COLUMN, ValueType::Int64, 1)]
 }
 
 fn namespace() -> Namespace {

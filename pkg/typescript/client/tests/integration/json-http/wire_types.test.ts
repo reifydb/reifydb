@@ -26,8 +26,8 @@ describe('Wire types [json-http]', () => {
         expect(rows[0].v).toBe(1);
     }, 10000);
 
-    it('decodes an int8 as a bigint so a value past 2^53 survives', async () => {
-        const shape = Shape.object({v: Shape.int8()});
+    it('decodes an int64 as a bigint so a value past 2^53 survives', async () => {
+        const shape = Shape.object({v: Shape.int64()});
         const [rows] = await client.query('MAP {v: 9007199254740993}', null, [shape]);
         expect(typeof rows[0].v).toBe('bigint');
         expect(rows[0].v).toBe(BigInt('9007199254740993'));
@@ -81,7 +81,7 @@ describe('Wire types [json-http]', () => {
         expect(rows[0].v.value).toBe(1);
     }, 10000);
 
-    it('keeps an int8 past 2^53 exact without a shape, which a JSON number could not', async () => {
+    it('keeps an int64 past 2^53 exact without a shape, which a JSON number could not', async () => {
         const [rows] = await client.query('MAP {v: 9007199254740993}');
 
         expect(rows[0].v.value).toBe(BigInt('9007199254740993'));

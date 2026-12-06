@@ -61,7 +61,7 @@ impl BaseVTable for SystemIdentityAttributeValues {
 		rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.value.cmp(&b.1.value)));
 
 		let mut identities = ColumnBuilder::with_capacity(ValueType::IdentityId, rows.len());
-		let mut attribute_ids = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
+		let mut attribute_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
 		let mut attributes = ColumnBuilder::with_capacity(ValueType::Utf8, rows.len());
 		let mut values = ColumnBuilder::with_capacity(ValueType::Any, rows.len());
 

@@ -91,14 +91,14 @@ expected:
     +-------------+
 ```
 
-### int8_param
+### int64_param
 ```yaml
 operation: command
-statement: "MAP $int8_val as result"
+statement: "MAP $int64_val as result"
 params:
   type: named
   values:
-    int8_val: "9223372036854775807"
+    int64_val: "9223372036854775807"
 expected:
   status: success
   output: |
@@ -181,14 +181,14 @@ expected:
     +-------------+
 ```
 
-### uint8_param
+### uint64_param
 ```yaml
 operation: command
-statement: "MAP $uint8_val as result"
+statement: "MAP $uint64_val as result"
 params:
   type: named
   values:
-    uint8_val: "18446744073709551615"
+    uint64_val: "18446744073709551615"
 expected:
   status: success
   output: |
@@ -235,14 +235,14 @@ expected:
     +----------+
 ```
 
-### float8_param
+### float64_param
 ```yaml
 operation: command
-statement: "MAP $float8_val as result"
+statement: "MAP $float64_val as result"
 params:
   type: named
   values:
-    float8_val: 3.141592653589793
+    float64_val: 3.141592653589793
 expected:
   status: success
   output: |

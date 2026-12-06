@@ -10,7 +10,7 @@ fn create_table_with_row_settings_propagates_to_materialized_cache() {
 	let db = TestDb::memory();
 
 	db.admin("create namespace demo");
-	db.admin("create table demo::t { id: uint8 } with { time: processing, row: { ttl: 1m } }");
+	db.admin("create table demo::t { id: uint64 } with { time: processing, row: { ttl: 1m } }");
 
 	let cat = db.catalog();
 	let mat = cat.cache();
@@ -27,7 +27,7 @@ fn create_table_persistent_false_propagates_to_materialized_cache() {
 	let db = TestDb::memory();
 
 	db.admin("create namespace demo");
-	db.admin("create table demo::t { id: uint8 } with { time: processing, row: { ttl: 1m, persistent: false } }");
+	db.admin("create table demo::t { id: uint64 } with { time: processing, row: { ttl: 1m, persistent: false } }");
 
 	let cat = db.catalog();
 	let mat = cat.cache();
@@ -44,6 +44,6 @@ fn create_table_persistent_false_without_ttl_is_rejected() {
 
 	db.admin("create namespace demo");
 	let result = db
-		.admin_as_root("create table demo::t { id: uint8 } with { row: { persistent: false } }", Params::None);
+		.admin_as_root("create table demo::t { id: uint64 } with { row: { persistent: false } }", Params::None);
 	assert!(result.is_err(), "persistent: false without a ttl must be rejected");
 }

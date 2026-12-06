@@ -49,8 +49,8 @@ impl BaseVTable for SystemFlowFlows {
 
 		let flows = CatalogStore::list_flows_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, flows.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint8, flows.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, flows.len());
+		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, flows.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, flows.len());
 		let mut statuses = ColumnBuilder::with_capacity(ValueType::Utf8, flows.len());
 		let mut reasons = ColumnBuilder::with_capacity(ValueType::Utf8, flows.len());

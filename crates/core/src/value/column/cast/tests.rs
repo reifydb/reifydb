@@ -50,7 +50,7 @@ fn a_nullable_column_cast_to_its_own_type_is_not_copied() {
 fn a_nullable_column_cast_to_a_wider_type_is_still_converted() {
 	let input = optional_int4_with_a_gap();
 	let view = ColumnView::try_from(&input).unwrap();
-	let target = ValueType::Option(Box::new(ValueType::Int8));
+	let target = ValueType::Option(Box::new(ValueType::Int64));
 	let (field, array) = cast_column_data(
 		TargetConvert {
 			target: None,
@@ -62,7 +62,7 @@ fn a_nullable_column_cast_to_a_wider_type_is_still_converted() {
 	.unwrap();
 
 	let cast = ColumnView::try_from((&array, field.as_ref())).unwrap();
-	assert_eq!(cast.get_value(0), Value::Int8(7));
+	assert_eq!(cast.get_value(0), Value::Int64(7));
 	assert!(cast.none_at(1), "the gap must survive the cast");
-	assert_eq!(cast.get_value(2), Value::Int8(9));
+	assert_eq!(cast.get_value(2), Value::Int64(9));
 }

@@ -85,16 +85,16 @@ impl BaseVTable for SystemRelationships {
 		}
 
 		let columns = vec![
-			factory::uint8("id", ids),
-			factory::uint8("namespace_id", namespace_ids),
+			factory::uint64("id", ids),
+			factory::uint64("namespace_id", namespace_ids),
 			factory::utf8("name", names),
-			factory::uint8("source_table_id", source_table_ids),
-			factory::uint8("source_column_id", source_column_ids),
-			factory::uint8("target_table_id", target_table_ids),
-			factory::uint8("target_column_id", target_column_ids),
-			factory::uint8("junction_table_id", junction_table_ids),
-			factory::uint8("junction_source_column_id", junction_source_column_ids),
-			factory::uint8("junction_target_column_id", junction_target_column_ids),
+			factory::uint64("source_table_id", source_table_ids),
+			factory::uint64("source_column_id", source_column_ids),
+			factory::uint64("target_table_id", target_table_ids),
+			factory::uint64("target_column_id", target_column_ids),
+			factory::uint64("junction_table_id", junction_table_ids),
+			factory::uint64("junction_source_column_id", junction_source_column_ids),
+			factory::uint64("junction_target_column_id", junction_target_column_ids),
 			factory::utf8("cardinality", cardinalities),
 		];
 

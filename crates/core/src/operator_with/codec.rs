@@ -94,9 +94,9 @@ pub fn decode_apply_with(bytes: &[u8]) -> Result<ApplyWith, ValueError> {
 		match (key.as_str(), value) {
 			("window", Value::Utf8(name)) => window_name = Some(name.clone()),
 			("duration", Value::Duration(d)) => duration = Some(*d),
-			("slots", Value::Uint8(n)) => slots = Some(*n),
+			("slots", Value::Uint64(n)) => slots = Some(*n),
 			("slide", Value::Duration(d)) => slide = Some(WindowSize::Duration(*d)),
-			("slide", Value::Uint8(n)) => slide = Some(WindowSize::Slots(*n)),
+			("slide", Value::Uint64(n)) => slide = Some(WindowSize::Slots(*n)),
 			("gap", Value::Duration(d)) => gap = Some(*d),
 			("lag", Value::Duration(d)) => lag = Some(*d),
 			("pane", Value::Duration(d)) => pane = Some(*d),
@@ -202,7 +202,7 @@ fn insert_window_size(values: &mut HashMap<String, Value>, size: &WindowSize) {
 			values.insert("duration".to_string(), Value::Duration(*d));
 		}
 		WindowSize::Slots(n) => {
-			values.insert("slots".to_string(), Value::Uint8(*n));
+			values.insert("slots".to_string(), Value::Uint64(*n));
 		}
 	}
 }
@@ -210,21 +210,21 @@ fn insert_window_size(values: &mut HashMap<String, Value>, size: &WindowSize) {
 fn window_size_value(size: &WindowSize) -> Value {
 	match size {
 		WindowSize::Duration(d) => Value::Duration(*d),
-		WindowSize::Slots(n) => Value::Uint8(*n),
+		WindowSize::Slots(n) => Value::Uint64(*n),
 	}
 }
 
 fn span_value(span: WithSpan) -> Value {
 	match span {
 		WithSpan::Duration(duration) => Value::Duration(duration),
-		WithSpan::Slots(count) => Value::Uint8(count),
+		WithSpan::Slots(count) => Value::Uint64(count),
 	}
 }
 
 fn value_span(key: &str, value: &Value) -> Result<WithSpan, ValueError> {
 	match value {
 		Value::Duration(duration) => Ok(WithSpan::Duration(*duration)),
-		Value::Uint8(count) => Ok(WithSpan::Slots(*count)),
+		Value::Uint64(count) => Ok(WithSpan::Slots(*count)),
 		_ => Err(internal_error!("unexpected apply with entry {}: {:?}", key, value)),
 	}
 }

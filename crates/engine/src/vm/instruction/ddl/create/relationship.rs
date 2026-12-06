@@ -36,8 +36,8 @@ pub(crate) fn create_relationship(
 	)?;
 
 	single_row([
-		("id", Value::Uint8(rel.id.0)),
-		("namespace_id", Value::Uint8(rel.namespace.0)),
+		("id", Value::Uint64(rel.id.0)),
+		("namespace_id", Value::Uint64(rel.namespace.0)),
 		("name", Value::Utf8(rel.name)),
 		("cardinality", Value::Utf8(rel.cardinality.as_str().to_string())),
 		("created", Value::Boolean(true)),

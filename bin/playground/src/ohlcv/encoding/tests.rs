@@ -102,7 +102,7 @@ fn ohlcv_round_trips_a_bar_that_opens_away_from_the_previous_close() {
 
 #[test]
 fn ohlcv_bind_rejects_a_decimal_price() {
-	// A decimal price would be read as raw int8 words and decode to garbage.
+	// A decimal price would be read as raw int64 words and decode to garbage.
 	let mut fields = fields();
 	fields[1] = Arc::new(Field::new("open", DataType::Decimal128(38, 4), false));
 	let err = OhlcvEncoding.bind(&fields, &config()).err().expect("bind must reject a decimal open");

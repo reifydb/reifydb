@@ -83,7 +83,7 @@ fn dataset(pool: &Pool, end: u64, width: u64) -> Result<Dataset, String> {
 	Ok(Dataset {
 		name: "solana1s",
 		key_name: "ts",
-		key_type: KeyType::Uint8,
+		key_type: KeyType::Uint64,
 		series: vec![Series {
 			pool: pool.pool_id,
 			key,

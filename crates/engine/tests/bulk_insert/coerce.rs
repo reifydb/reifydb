@@ -10,7 +10,7 @@ fn test_type_coercion_int_to_larger_int() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::coerce { val: int8 }");
+	t.admin("CREATE TABLE test::coerce { val: int64 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::coerce").row(params! { val: 42i32 }).row(params! { val: -100i32 }).done();
@@ -33,7 +33,7 @@ fn test_type_coercion_int_to_float() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::coerce { val: float8 }");
+	t.admin("CREATE TABLE test::coerce { val: float64 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::coerce").row(params! { val: 42i32 }).row(params! { val: -100i32 }).done();
@@ -100,7 +100,7 @@ fn test_coercion_batch_multiple_rows() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::batch { val: int8 }");
+	t.admin("CREATE TABLE test::batch { val: int64 }");
 
 	// 100 rows so the batched coercion path is exercised, not the single-row one.
 	let rows: Vec<_> = (1..=100).map(|n| params! { val: n }).collect();
@@ -122,12 +122,12 @@ fn test_coercion_batch_multiple_rows() {
 
 #[test]
 #[allow(clippy::approx_constant)]
-fn test_coercion_float4_to_float8() {
+fn test_coercion_float4_to_float64() {
 	let t = TestEngine::new();
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::floats { val: float8 }");
+	t.admin("CREATE TABLE test::floats { val: float64 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::floats").row(params! { val: 3.14f32 }).row(params! { val: 2.71f32 }).done();

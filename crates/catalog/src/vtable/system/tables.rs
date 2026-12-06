@@ -52,10 +52,10 @@ impl BaseVTable for SystemTables {
 
 		let tables = CatalogStore::list_tables(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, tables.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint8, tables.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, tables.len());
+		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, tables.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, tables.len());
-		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint8, tables.len());
+		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint64, tables.len());
 		let mut times = ColumnBuilder::with_capacity(ValueType::Utf8, tables.len());
 		let mut timestamps = ColumnBuilder::with_capacity(ValueType::Utf8, tables.len());
 
@@ -66,8 +66,8 @@ impl BaseVTable for SystemTables {
 			primary_keys.push_value(
 				table.primary_key
 					.map(|pk| pk.id.0)
-					.map(Value::Uint8)
-					.unwrap_or(Value::none_of(ValueType::Uint8)),
+					.map(Value::Uint64)
+					.unwrap_or(Value::none_of(ValueType::Uint64)),
 			);
 			times.push(table.time.domain().as_str());
 			match table.time.ts() {

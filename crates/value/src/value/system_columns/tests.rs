@@ -177,7 +177,7 @@ fn column_view_finds_a_column_by_its_exact_name() {
 	let user_view = column_view(&base, "rownum").unwrap().unwrap();
 	assert_eq!(user_view.get_value(0), Value::Int4(5));
 	let system_view = column_view(&base, "#rownum").unwrap().unwrap();
-	assert_eq!(system_view.get_value(0), Value::Uint8(9));
+	assert_eq!(system_view.get_value(0), Value::Uint64(9));
 	assert!(column_view(&base, "missing").unwrap().is_none());
 }
 

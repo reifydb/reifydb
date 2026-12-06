@@ -367,9 +367,9 @@ mod join {
 	const JOIN: OperatorId = OperatorId(12);
 
 	const LEFT_COLUMNS: [(&str, ValueType); 3] =
-		[("lid", ValueType::Int8), ("k", ValueType::Int4), ("lv", ValueType::Int8)];
+		[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
 	const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-		[("rid", ValueType::Int8), ("k", ValueType::Int4), ("rv", ValueType::Int8)];
+		[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
 
 	const ALL: &[usize] = &[12];
 	const ONE_BY_ONE: &[usize] = &[1; 12];
@@ -422,7 +422,7 @@ mod join {
 
 	fn columns_of(spec: Spec) -> RecordBatch {
 		let shape = spec.side.spec();
-		let values = [Value::Int8(spec.rn as i64), Value::Int4(spec.k), Value::Int8(spec.v)];
+		let values = [Value::Int64(spec.rn as i64), Value::Int4(spec.k), Value::Int64(spec.v)];
 		let columns = shape
 			.iter()
 			.zip(values)
@@ -434,7 +434,7 @@ mod join {
 			.collect();
 		let time = at_millis(spec.ms);
 		let system = [
-			(SystemColumn::RowNumbers, factory::uint8("#rownum", [spec.rn]).1),
+			(SystemColumn::RowNumbers, factory::uint64("#rownum", [spec.rn]).1),
 			(SystemColumn::CreatedAt, factory::datetime("#created_at", [time]).1),
 			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [time]).1),
 			(SystemColumn::Time, factory::datetime("#time", [time]).1),

@@ -65,10 +65,10 @@ impl BaseVTable for SystemSequences {
 		}
 
 		let columns = vec![
-			factory::uint8("id", sequence_ids),
-			factory::uint8("namespace_id", namespace_ids),
+			factory::uint64("id", sequence_ids),
+			factory::uint64("namespace_id", namespace_ids),
 			factory::utf8("name", sequence_names),
-			factory::uint8("value", current_values),
+			factory::uint64("value", current_values),
 		];
 
 		self.exhausted = true;

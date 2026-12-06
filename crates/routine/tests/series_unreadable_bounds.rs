@@ -35,7 +35,7 @@ fn series_bounds_of_an_unread_type_give_the_asked_series_or_an_error_never_one_t
 	// Falling back to 1..10 when a bound is unreadable returns ten rows nobody asked for.
 	let t = TestEngine::new();
 	let cases = [
-		"gen::series(cast('2', uint8), cast('3', uint8))",
+		"gen::series(cast('2', uint64), cast('3', uint64))",
 		"gen::series(cast('2', int128), cast('3', int128))",
 		"gen::series(cast('2', uint128), cast('3', uint128))",
 	];

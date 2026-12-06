@@ -4,7 +4,7 @@
 use std::{mem, sync::LazyLock};
 
 use reifydb_core::value::column::{
-	factory::{float8, from_many},
+	factory::{float64, from_many},
 	view::group_by::GroupId,
 };
 use reifydb_routine::function::stats::digest::StatsDigest;
@@ -35,7 +35,7 @@ fn accumulator() -> Box<dyn Accumulator> {
 }
 
 fn add(accumulator: &mut Box<dyn Accumulator>, value: f64) -> usize {
-	let column = float8("x", vec![value]);
+	let column = float64("x", vec![value]);
 	accumulator.update(&[column], &vec![(GroupId(0), vec![0])]).unwrap();
 	accumulator.heap_size()
 }
@@ -74,21 +74,21 @@ fn merging_digests_with_different_accuracy_fails() {
 	// One output column can never hold two digest types, so the second accuracy must be refused by name.
 	let mut accumulator = merging_accumulator();
 
-	merge(&mut accumulator, digest(ValueType::Float8, 10_000, Value::float8(1.0))).unwrap();
-	let err = merge(&mut accumulator, digest(ValueType::Float8, 50_000, Value::float8(2.0))).unwrap_err();
+	merge(&mut accumulator, digest(ValueType::Float64, 10_000, Value::float64(1.0))).unwrap();
+	let err = merge(&mut accumulator, digest(ValueType::Float64, 50_000, Value::float64(2.0))).unwrap_err();
 
 	assert_eq!(err.0.code, "AGGREGATE_017", "got: {err:?}");
-	assert_eq!(err.0.message, "cannot merge Digest(Float8, 0.01) with Digest(Float8, 0.05)");
+	assert_eq!(err.0.message, "cannot merge Digest(Float64, 0.01) with Digest(Float64, 0.05)");
 }
 
 #[test]
 fn merging_digests_with_different_input_types_fails() {
-	// An int4 digest and a float8 digest must not merge, or the output column would hold two digest types.
+	// An int4 digest and a float64 digest must not merge, or the output column would hold two digest types.
 	let mut accumulator = merging_accumulator();
 
 	merge(&mut accumulator, digest(ValueType::Int4, 10_000, Value::Int4(1))).unwrap();
-	let err = merge(&mut accumulator, digest(ValueType::Float8, 10_000, Value::float8(2.0))).unwrap_err();
+	let err = merge(&mut accumulator, digest(ValueType::Float64, 10_000, Value::float64(2.0))).unwrap_err();
 
 	assert_eq!(err.0.code, "AGGREGATE_017", "got: {err:?}");
-	assert_eq!(err.0.message, "cannot merge Digest(Int4, 0.01) with Digest(Float8, 0.01)");
+	assert_eq!(err.0.message, "cannot merge Digest(Int4, 0.01) with Digest(Float64, 0.01)");
 }

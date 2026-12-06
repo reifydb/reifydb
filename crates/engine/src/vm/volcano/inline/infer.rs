@@ -45,7 +45,7 @@ impl InlineDataNode {
 			ValueType::Int1 | ValueType::Uint1 => 0,
 			ValueType::Int2 | ValueType::Uint2 => 1,
 			ValueType::Int4 | ValueType::Uint4 => 2,
-			ValueType::Int8 | ValueType::Uint8 => 3,
+			ValueType::Int64 | ValueType::Uint64 => 3,
 			_ => 4,
 		};
 		types.sort_by_key(|ty| (rank(ty), ty.is_unsigned_integer()));
@@ -153,7 +153,7 @@ impl InlineDataNode {
 			first_value_type.map(|fvt| {
 				let first = match fvt {
 					_ if fvt.is_integer() => ValueType::Int128,
-					_ if fvt.is_floating_point() => ValueType::Float8,
+					_ if fvt.is_floating_point() => ValueType::Float64,
 					_ => fvt,
 				};
 				all_values

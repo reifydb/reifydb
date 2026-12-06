@@ -26,7 +26,7 @@ const AGGREGATE_OPERATOR: OperatorId = OperatorId(62);
 fn keyed_by(key: (FieldRef, ArrayRef)) -> Change {
 	let at = DateTime::from_millis(1_000_000);
 	let system = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", [1u64, 2]).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at; 2]).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at; 2]).1),
 		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),

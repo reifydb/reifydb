@@ -121,12 +121,12 @@ fn chunks(column: &(FieldRef, Arc<dyn Array>)) -> ColumnChunks {
 
 pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> BlockData {
 	let rows = keys.len();
-	let user = vec![factory::int8("ts", keys), factory::int8("value", values)];
+	let user = vec![factory::int64("ts", keys), factory::int64("value", values)];
 	let user_columns = user
 		.iter()
 		.map(|(field, _)| BlockUserColumn {
 			name: field.name().clone(),
-			ty: ValueType::Int8,
+			ty: ValueType::Int64,
 			nullable: field.is_nullable(),
 			field_type: from_field(field).unwrap(),
 		})
@@ -138,13 +138,13 @@ pub(crate) fn encoded_block(keys: Vec<i64>, values: Vec<i64>, version: u32) -> B
 	let mut columns = Vec::new();
 	for (field, array) in stored.schema().fields().iter().zip(stored.columns()) {
 		columns.push(chunks(&(field.clone(), array.clone())));
-		schema.push((field.name().clone(), ValueType::Int8, false));
+		schema.push((field.name().clone(), ValueType::Int64, false));
 	}
 	let system = [
-		factory::uint8(SystemColumn::RowNumbers.name(), (1..=rows as u64).collect::<Vec<_>>()),
+		factory::uint64(SystemColumn::RowNumbers.name(), (1..=rows as u64).collect::<Vec<_>>()),
 		factory::datetime(SystemColumn::CreatedAt.name(), vec![DateTime::default(); rows]),
 		factory::datetime(SystemColumn::UpdatedAt.name(), vec![DateTime::default(); rows]),
-		factory::uint8(SystemColumn::CommitVersion.name(), vec![7u64; rows]),
+		factory::uint64(SystemColumn::CommitVersion.name(), vec![7u64; rows]),
 	];
 	for column in &system {
 		columns.push(chunks(column));
@@ -179,7 +179,7 @@ fn read_all(data: BlockData, predicate: Option<Predicate>) -> Vec<RecordBatch> {
 	reader.collect::<Result<Vec<_>, ValueError>>().unwrap()
 }
 
-fn int8_values(batches: &[RecordBatch], name: &str) -> Vec<i64> {
+fn int64_values(batches: &[RecordBatch], name: &str) -> Vec<i64> {
 	batches.iter()
 		.flat_map(|batch| {
 			batch.column_by_name(name)
@@ -213,7 +213,7 @@ fn none_selection_skips_decode() {
 		new_session(),
 	);
 	let data = encoded_block(vec![1, 2, 3, 4], vec![10, 20, 30, 40], 1);
-	let outcome = decoder.decode(data, Some(&Predicate::Gt("ts".into(), Value::Int8(1000)))).unwrap();
+	let outcome = decoder.decode(data, Some(&Predicate::Gt("ts".into(), Value::Int64(1000)))).unwrap();
 	assert!(matches!(outcome, Decoded::Skip(_)), "a block with no matching row must be skipped");
 	assert_eq!(decodes.load(Ordering::SeqCst), 0, "a skipped block must never reach decode");
 }
@@ -221,13 +221,13 @@ fn none_selection_skips_decode() {
 #[test]
 fn mask_decodes_the_whole_block() {
 	let data = encoded_block(vec![1, 2, 3, 4], vec![10, 25, 31, 47], 1);
-	let predicate = Predicate::Gt("ts".into(), Value::Int8(2));
+	let predicate = Predicate::Gt("ts".into(), Value::Int64(2));
 	let data = decoded(delta_decoder().decode(data, Some(&predicate)));
 	assert_eq!(data.len(), 4, "the decoder must return every row of the block, not a cut");
-	assert_eq!(int8_values(&read_all(data.clone(), None), "value"), vec![10, 25, 31, 47]);
+	assert_eq!(int64_values(&read_all(data.clone(), None), "value"), vec![10, 25, 31, 47]);
 	let kept = read_all(data, Some(predicate));
-	assert_eq!(int8_values(&kept, "ts"), vec![3, 4]);
-	assert_eq!(int8_values(&kept, "value"), vec![31, 47]);
+	assert_eq!(int64_values(&kept, "ts"), vec![3, 4]);
+	assert_eq!(int64_values(&kept, "value"), vec![31, 47]);
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn a_decode_that_drops_a_user_column_fails() {
 #[test]
 fn skipped_block_schema_matches_a_decoded_block() {
 	let skipped = match delta_decoder()
-		.decode(encoded_block(vec![1, 2], vec![5, 6], 1), Some(&Predicate::Gt("ts".into(), Value::Int8(1000))))
+		.decode(encoded_block(vec![1, 2], vec![5, 6], 1), Some(&Predicate::Gt("ts".into(), Value::Int64(1000))))
 		.unwrap()
 	{
 		Decoded::Skip(schema) => schema,
@@ -286,12 +286,12 @@ fn system_columns_rejoin_in_order() {
 	assert_eq!(
 		schema,
 		vec![
-			("ts", ValueType::Int8),
-			("value", ValueType::Int8),
-			(SystemColumn::RowNumbers.name(), ValueType::Uint8),
+			("ts", ValueType::Int64),
+			("value", ValueType::Int64),
+			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
 			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-			(SystemColumn::CommitVersion.name(), ValueType::Uint8),
+			(SystemColumn::CommitVersion.name(), ValueType::Uint64),
 		]
 	);
 	assert!(data.block_encoding.is_none(), "a decoded block must not carry the header into the reader");

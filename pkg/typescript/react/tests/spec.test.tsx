@@ -8,7 +8,7 @@ import {flush} from './fake-client';
 import {setup} from './support';
 
 const item = Shape.object({id: Shape.int4(), name: Shape.utf8()});
-const total = Shape.object({total: Shape.int8()});
+const total = Shape.object({total: Shape.int64()});
 const config = {linger: DurationValue.parse('5s')};
 const byId = rql(item)<{id: number}>`from test::items filter { id == $id }`;
 const pair = rql([item, total])`output from test::items; output from test::totals`;

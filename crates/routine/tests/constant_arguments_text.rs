@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{from_many, int4, int8, none_typed, utf8};
+use reifydb_core::value::column::factory::{from_many, int4, int64, none_typed, utf8};
 use reifydb_routine::function::text::{
 	ascii::TextAscii, char::TextChar, concat::TextConcat, contains::TextContains, count::TextCount,
 	ends_with::TextEndsWith, format_bytes::FormatBytes, format_bytes_si::FormatBytesSi, index_of::TextIndexOf,
@@ -135,37 +135,37 @@ fn cases() -> Vec<Case> {
 		case(
 			"text::format_bytes",
 			FormatBytes::new(),
-			vec![int8(&arg(0), [1i64, 2048, 5_000_000])],
-			vec![Value::Int8(1536)],
+			vec![int64(&arg(0), [1i64, 2048, 5_000_000])],
+			vec![Value::Int64(1536)],
 		),
 		case(
 			"text::format_bytes",
 			FormatBytes::new(),
-			vec![int8(&arg(0), [1i64, 2048, 5_000_000])],
-			vec![Value::float8(1536.5)],
+			vec![int64(&arg(0), [1i64, 2048, 5_000_000])],
+			vec![Value::float64(1536.5)],
 		),
 		case(
 			"text::format_bytes",
 			FormatBytes::new(),
-			vec![int8(&arg(0), [1i64, 2048, 5_000_000])],
+			vec![int64(&arg(0), [1i64, 2048, 5_000_000])],
 			vec![Value::Decimal("2048.7".parse().unwrap())],
 		),
 		case(
 			"text::format_bytes_si",
 			FormatBytesSi::new(),
-			vec![int8(&arg(0), [1i64, 2048, 5_000_000])],
-			vec![Value::Int8(1536)],
+			vec![int64(&arg(0), [1i64, 2048, 5_000_000])],
+			vec![Value::Int64(1536)],
 		),
 		case(
 			"text::format_bytes_si",
 			FormatBytesSi::new(),
-			vec![int8(&arg(0), [1i64, 2048, 5_000_000])],
-			vec![Value::float8(1536.5)],
+			vec![int64(&arg(0), [1i64, 2048, 5_000_000])],
+			vec![Value::float64(1536.5)],
 		),
 		case(
 			"text::format_bytes_si",
 			FormatBytesSi::new(),
-			vec![int8(&arg(0), [1i64, 2048, 5_000_000])],
+			vec![int64(&arg(0), [1i64, 2048, 5_000_000])],
 			vec![Value::Decimal("2048.7".parse().unwrap())],
 		),
 		case(
@@ -233,10 +233,10 @@ fn cases() -> Vec<Case> {
 			TextSubstring::new(),
 			vec![
 				words(0, ["hello", "world", "abc"]),
-				int8(&arg(1), [0i64, 1, -2]),
-				int8(&arg(2), [2i64, 3, 1]),
+				int64(&arg(1), [0i64, 1, -2]),
+				int64(&arg(2), [2i64, 3, 1]),
 			],
-			vec![Value::utf8("constant"), Value::Int8(1), Value::Int8(3)],
+			vec![Value::utf8("constant"), Value::Int64(1), Value::Int64(3)],
 		),
 	]
 }

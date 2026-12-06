@@ -13,7 +13,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(10);
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, latency: float8 }");
+	db.admin("CREATE TABLE app::t { g: int4, latency: float64 }");
 	db
 }
 
@@ -40,9 +40,9 @@ fn poisoned_flows(db: &TestDb, expected: usize) -> String {
 fn a_view_sorted_by_a_digest_column_fails_its_sink_write_instead_of_panicking() {
 	// A digest has no key encoding, so the sort key must fail the flow with SERDE_003, never panic the worker.
 	let db = setup();
-	db.admin("CREATE DEFERRED VIEW app::sorted { g: int4, d: digest(float8, 0.01) } \
+	db.admin("CREATE DEFERRED VIEW app::sorted { g: int4, d: digest(float64, 0.01) } \
 		 AS { FROM app::t | aggregate { d: stats::digest(latency, 0.01) } by { g } | sort { d } }");
-	db.admin("CREATE DEFERRED VIEW app::partitioned { g: int4, d: digest(float8, 0.01) } \
+	db.admin("CREATE DEFERRED VIEW app::partitioned { g: int4, d: digest(float64, 0.01) } \
 		 WITH { partition: { by: { g } } } \
 		 AS { FROM app::t | aggregate { d: stats::digest(latency, 0.01) } by { g } | sort { d } }");
 	db.command("INSERT app::t [{ g: 1, latency: 1.5 }, { g: 2, latency: 3.0 }]");

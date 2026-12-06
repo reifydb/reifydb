@@ -10,7 +10,7 @@ fn casts_every_unsigned_width() {
 		("a", Value::Uint1(1)),
 		("b", Value::Uint2(2)),
 		("c", Value::Uint4(3)),
-		("d", Value::Uint8(4)),
+		("d", Value::Uint64(4)),
 		("e", Value::Uint128(5)),
 	]);
 	assert_eq!(cfg.u64("a").unwrap(), Some(1));
@@ -26,7 +26,7 @@ fn casts_non_negative_signed_width() {
 		("a", Value::Int1(1)),
 		("b", Value::Int2(2)),
 		("c", Value::Int4(3)),
-		("d", Value::Int8(4)),
+		("d", Value::Int64(4)),
 		("e", Value::Int128(5)),
 	]);
 	assert_eq!(cfg.u64("a").unwrap(), Some(1));
@@ -52,7 +52,7 @@ fn rejects_uint128_above_u64_max() {
 
 #[test]
 fn rejects_non_integer_values() {
-	let cfg = config(vec![("f", Value::float8(1.0)), ("s", Value::utf8("3")), ("b", Value::Boolean(true))]);
+	let cfg = config(vec![("f", Value::float64(1.0)), ("s", Value::utf8("3")), ("b", Value::Boolean(true))]);
 	assert_eq!(rejected(cfg.u64("f"), "f"), "CONV_006", "floats do not coerce to u64");
 	assert_eq!(rejected(cfg.u64("s"), "s"), "CONV_006", "strings are not integers");
 	assert_eq!(rejected(cfg.u64("b"), "b"), "CONV_006", "booleans are not integers");
@@ -68,7 +68,7 @@ fn opt_and_or_handle_absent() {
 
 #[test]
 fn require_returns_value_when_present() {
-	let cfg = config(vec![("window_duration", Value::Uint8(60))]);
+	let cfg = config(vec![("window_duration", Value::Uint64(60))]);
 	assert_eq!(cfg.require_u64("window_duration").unwrap(), 60);
 }
 

@@ -95,7 +95,7 @@ fn test_set_multiple_fields() {
 
 #[test]
 fn test_set_all_fields() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, false);
@@ -118,7 +118,7 @@ fn test_set_all_fields() {
 
 #[test]
 fn test_set_reuse_field() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i64>(&mut row, 0, 100i64);

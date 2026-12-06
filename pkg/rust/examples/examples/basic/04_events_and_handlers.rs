@@ -20,12 +20,12 @@ fn main() {
 
 	info!("Creating order_event with two variants...");
 	log_query(
-		"CREATE EVENT shop::order_event { OrderPlaced { id: Int4, amount: Float8 }, OrderShipped { id: Int4, tracking_code: Utf8 } }",
+		"CREATE EVENT shop::order_event { OrderPlaced { id: Int4, amount: Float64 }, OrderShipped { id: Int4, tracking_code: Utf8 } }",
 	);
 	db.admin_as_root(
 		r#"
 		CREATE EVENT shop::order_event {
-			OrderPlaced { id: Int4, amount: Float8 },
+			OrderPlaced { id: Int4, amount: Float64 },
 			OrderShipped { id: Int4, tracking_code: Utf8 }
 		};
 		"#,
@@ -34,12 +34,12 @@ fn main() {
 	.unwrap();
 
 	info!("Creating orders table...");
-	log_query("CREATE TABLE shop::orders { id: Int4, amount: Float8 }");
+	log_query("CREATE TABLE shop::orders { id: Int4, amount: Float64 }");
 	db.admin_as_root(
 		r#"
 		CREATE TABLE shop::orders {
 			id: Int4,
-			amount: Float8
+			amount: Float64
 		};
 		"#,
 		Params::None,

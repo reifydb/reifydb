@@ -14,7 +14,7 @@ const AGGREGATE: &str = "FROM test::src | aggregate { d: stats::digest(v, 0.01) 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { k: int4, v: float8, n: int4 }");
+	t.admin("CREATE TABLE test::src { k: int4, v: float64, n: int4 }");
 	let rows: Vec<String> = (0..300)
 		.map(|i| {
 			let magnitude = 1.03f64.powi(i % 200);
@@ -58,7 +58,7 @@ fn column_type(frames: &[Frame], name: &str) -> ValueType {
 
 fn digest_type() -> ValueType {
 	ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	}
 }
@@ -67,7 +67,7 @@ fn digest_type() -> ValueType {
 fn a_digest_inserted_from_a_query_reads_back_equal_to_the_query_result() {
 	// A stored digest that differs from the one the query built would move every later percentile.
 	let t = engine();
-	t.admin("CREATE TABLE test::t { k: int4, d: digest(float8, 0.01) }");
+	t.admin("CREATE TABLE test::t { k: int4, d: digest(float64, 0.01) }");
 	let expected = t.query(&format!("{AGGREGATE} | sort {{ k }}"));
 
 	command(&t, &format!("LET $agg = {AGGREGATE}; INSERT test::t $agg")).unwrap();
@@ -89,7 +89,7 @@ fn a_digest_inserted_from_a_query_reads_back_equal_to_the_query_result() {
 fn inserting_a_digest_of_another_accuracy_or_inner_type_is_an_error_not_a_panic() {
 	// A mismatched digest must be refused on the write, never reach the row encoder that panics on it.
 	let t = engine();
-	t.admin("CREATE TABLE test::t { k: int4, d: digest(float8, 0.01) }");
+	t.admin("CREATE TABLE test::t { k: int4, d: digest(float64, 0.01) }");
 	let mismatches = [
 		"FROM test::src | aggregate { d: stats::digest(v, 0.05) } by { k }",
 		"FROM test::src | aggregate { d: stats::digest(n, 0.01) } by { k }",
@@ -107,7 +107,7 @@ fn partitioning_a_ringbuffer_by_a_digest_column_is_an_error_not_a_panic() {
 	let t = engine();
 	let created = admin(
 		&t,
-		"CREATE RINGBUFFER test::rb { d: digest(float8, 0.01) } WITH { capacity: 2, partition: { by: { d } } }",
+		"CREATE RINGBUFFER test::rb { d: digest(float64, 0.01) } WITH { capacity: 2, partition: { by: { d } } }",
 	);
 	let inserted = created
 		.and_then(|_| command(&t, &format!("LET $agg = {AGGREGATE} | map {{ d }}; INSERT test::rb $agg")));
@@ -121,14 +121,14 @@ fn partitioning_a_ringbuffer_by_a_digest_column_is_an_error_not_a_panic() {
 fn every_partitioned_storage_kind_rejects_a_digest_partition_column_at_create_time() {
 	// A kind that let a digest partition through would build a partition from a value with no equality.
 	let cases = [
-		"CREATE TABLE test::x { d: digest(float8, 0.01) } WITH { partition: { by: { d } } }",
+		"CREATE TABLE test::x { d: digest(float64, 0.01) } WITH { partition: { by: { d } } }",
 		"CREATE TABLE test::x { n: int4, d: Option(digest(int4, 0.05)) } WITH { partition: { by: { n, d } } }",
-		"CREATE SERIES test::x { ts: int8, d: digest(float8, 0.01) } WITH { key: ts, partition: { by: { d } } }",
+		"CREATE SERIES test::x { ts: int64, d: digest(float64, 0.01) } WITH { key: ts, partition: { by: { d } } }",
 		"CREATE RINGBUFFER test::x { d: digest(duration, 0.01) } WITH { capacity: 2, partition: { by: { d } } }",
-		"CREATE DEFERRED VIEW test::x { k: int4, d: digest(float8, 0.01) } WITH { partition: { by: { d } } } AS { FROM test::src | aggregate { d: stats::digest(v, 0.01) } by { k } }",
-		"CREATE DEFERRED RINGBUFFER VIEW test::x { k: int4, d: digest(float8, 0.01) } WITH { capacity: 2, partition: { by: { d } } } AS { FROM test::src | aggregate { d: stats::digest(v, 0.01) } by { k } }",
-		"CREATE DEFERRED SERIES VIEW test::x { ts: int8, d: digest(float8, 0.01) } WITH { key: ts, partition: { by: { d } } } AS { FROM test::src | map { ts: k, d: v } }",
-		"CREATE TRANSACTIONAL RINGBUFFER VIEW test::x { k: int4, d: digest(float8, 0.01) } WITH { capacity: 2, partition: { by: { d } } } AS { FROM test::src | aggregate { d: stats::digest(v, 0.01) } by { k } }",
+		"CREATE DEFERRED VIEW test::x { k: int4, d: digest(float64, 0.01) } WITH { partition: { by: { d } } } AS { FROM test::src | aggregate { d: stats::digest(v, 0.01) } by { k } }",
+		"CREATE DEFERRED RINGBUFFER VIEW test::x { k: int4, d: digest(float64, 0.01) } WITH { capacity: 2, partition: { by: { d } } } AS { FROM test::src | aggregate { d: stats::digest(v, 0.01) } by { k } }",
+		"CREATE DEFERRED SERIES VIEW test::x { ts: int64, d: digest(float64, 0.01) } WITH { key: ts, partition: { by: { d } } } AS { FROM test::src | map { ts: k, d: v } }",
+		"CREATE TRANSACTIONAL RINGBUFFER VIEW test::x { k: int4, d: digest(float64, 0.01) } WITH { capacity: 2, partition: { by: { d } } } AS { FROM test::src | aggregate { d: stats::digest(v, 0.01) } by { k } }",
 	];
 	for rql in cases {
 		let t = engine();
@@ -143,7 +143,7 @@ fn a_digest_column_next_to_a_partition_column_is_still_allowed() {
 	// The check must look at the partition columns only, or every partitioned table loses digest columns.
 	let t = engine();
 	t.admin(
-		"CREATE RINGBUFFER test::rb { k: int4, d: digest(float8, 0.01) } WITH { capacity: 4, partition: { by: { k } } }",
+		"CREATE RINGBUFFER test::rb { k: int4, d: digest(float64, 0.01) } WITH { capacity: 4, partition: { by: { k } } }",
 	);
 
 	command(&t, &format!("LET $agg = {AGGREGATE}; INSERT test::rb $agg")).unwrap();

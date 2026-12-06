@@ -71,14 +71,14 @@ impl BaseVTable for SystemColumnsTable {
 		}
 
 		let columns = vec![
-			factory::uint8("id", column_ids),
-			factory::uint8("object_id", object_ids),
+			factory::uint64("id", column_ids),
+			factory::uint64("object_id", object_ids),
 			factory::utf8("object_kind", object_types),
 			factory::utf8("name", column_names),
 			factory::utf8("type", column_types),
 			factory::uint2("ordinal", ordinals),
 			factory::bool("auto_increment", auto_increments),
-			factory::uint8_with_bitvec("dictionary_id", dictionary_ids, dictionary_present),
+			factory::uint64_with_bitvec("dictionary_id", dictionary_ids, dictionary_present),
 		];
 
 		self.exhausted = true;

@@ -6,7 +6,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn root_literal() -> String {
-	format!("cast('{}', identity_id)", IdentityId::root())
+	format!("cast('{}', identityid)", IdentityId::root())
 }
 
 fn guarded_engine() -> (TestEngine, IdentityId) {

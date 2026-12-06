@@ -49,7 +49,7 @@ fn sort_none_placement_by_direction() {
 fn sort_float_total_order() {
 	// Floats are ordered by the total order of their values, so the raw sign bit must not lift negatives to the
 	// top.
-	let values = vec![Value::float8(2.5), Value::float8(-1.5), Value::float8(0.0), Value::float8(-0.25)];
+	let values = vec![Value::float64(2.5), Value::float64(-1.5), Value::float64(0.0), Value::float64(-0.25)];
 
 	assert_eq!(sorted_ids(values, "sort { v: ASC }"), vec!["1", "3", "2", "0"]);
 }

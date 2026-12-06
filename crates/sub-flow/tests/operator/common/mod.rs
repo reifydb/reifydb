@@ -28,30 +28,30 @@ pub const WINDOW_SIZE: i64 = 100;
 
 const WINDOW_INPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "timestamp",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 	description: "Event timestamp",
 }];
 const WINDOW_OUTPUT_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "window_start",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "Window start time",
 	},
 	OperatorColumn {
 		name: "count",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "Event count in window",
 	},
 ];
 const PROBE_OUTPUT_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "row_number",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "Allocated row number for the fixed key",
 	},
 	OperatorColumn {
 		name: "is_new",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "1 if the key was freshly allocated on this apply",
 	},
 ];

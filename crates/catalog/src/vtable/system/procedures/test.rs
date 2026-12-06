@@ -56,8 +56,8 @@ impl BaseVTable for SystemProcedureTest {
 			.filter(|p| matches!(p, Procedure::Test { .. }))
 			.collect();
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, procs.len());
-		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint8, procs.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
+		let mut namespace_ids = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut return_types = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut bodies = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());

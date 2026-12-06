@@ -8,9 +8,9 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::value_type::ValueType};
 
-const GROUP: &str = "create deferred windowed view group test::g { c: int8 } with { members: [ { view: test::g::m1, duration: 5s, pane: 1s }, { view: test::g::m2, duration: 10s, pane: 1s } ] } as { from test::events window rolling { c: math::count(id) } }";
+const GROUP: &str = "create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g::m1, duration: 5s, pane: 1s }, { view: test::g::m2, duration: 10s, pane: 1s } ] } as { from test::events window rolling { c: math::count(id) } }";
 
-const OWN_GROUP: &str = "create deferred windowed view group test::g { c: int8 } with { members: [ { view: test::g_1, duration: 5s, pane: 1s }, { view: test::g_2, duration: 10s, pane: 1s } ] } as { from test::events window rolling { c: math::count(id) } }";
+const OWN_GROUP: &str = "create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g_1, duration: 5s, pane: 1s }, { view: test::g_2, duration: 10s, pane: 1s } ] } as { from test::events window rolling { c: math::count(id) } }";
 
 #[derive(Clone)]
 struct PlainTable;
@@ -126,7 +126,7 @@ fn dropping_a_group_drops_its_namespace_and_a_non_member_object_inside() {
 fn dropping_a_group_is_refused_while_its_namespace_holds_what_the_drop_cannot_remove() {
 	// Without the refusal the drop goes through and leaves an object the namespace drop cannot remove.
 	let cases: [(&str, &[&str], &str, &str); 8] = [
-		("series", &["create series test::g::s { k: int8, v: int4 } with { key: k }"], "series", "s"),
+		("series", &["create series test::g::s { k: int64, v: int4 } with { key: k }"], "series", "s"),
 		("procedure", &["create procedure test::g::p as { \"A\" }"], "procedure", "p"),
 		(
 			"handler",

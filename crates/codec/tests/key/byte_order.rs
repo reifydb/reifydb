@@ -104,21 +104,21 @@ fn ascending_samples() -> Vec<(&'static str, Vec<Value>)> {
 				.collect(),
 		),
 		(
-			"Float8",
+			"Float64",
 			[-1e300f64, -1.5, -0.0, 1.5, 1e300]
 				.into_iter()
-				.map(|f| Value::Float8(OrderedF64::try_from(f).unwrap()))
+				.map(|f| Value::Float64(OrderedF64::try_from(f).unwrap()))
 				.collect(),
 		),
 		("Int1", [i8::MIN, -1, 0, 1, i8::MAX].into_iter().map(Value::Int1).collect()),
 		("Int2", [i16::MIN, -1, 0, 1, i16::MAX].into_iter().map(Value::Int2).collect()),
 		("Int4", [i32::MIN, -1, 0, 1, i32::MAX].into_iter().map(Value::Int4).collect()),
-		("Int8", [i64::MIN, -1, 0, 1, i64::MAX].into_iter().map(Value::Int8).collect()),
+		("Int64", [i64::MIN, -1, 0, 1, i64::MAX].into_iter().map(Value::Int64).collect()),
 		("Int128", [i128::MIN, -1, 0, 1, i128::MAX].into_iter().map(Value::Int128).collect()),
 		("Uint1", [0u8, 1, u8::MAX].into_iter().map(Value::Uint1).collect()),
 		("Uint2", [0u16, 1, 255, 256, u16::MAX].into_iter().map(Value::Uint2).collect()),
 		("Uint4", [0u32, 1, 255, 256, u32::MAX].into_iter().map(Value::Uint4).collect()),
-		("Uint8", [0u64, 1, 255, 256, u64::MAX].into_iter().map(Value::Uint8).collect()),
+		("Uint64", [0u64, 1, 255, 256, u64::MAX].into_iter().map(Value::Uint64).collect()),
 		("Uint128", [0u128, 1, 255, 256, u128::MAX].into_iter().map(Value::Uint128).collect()),
 		(
 			"Utf8",

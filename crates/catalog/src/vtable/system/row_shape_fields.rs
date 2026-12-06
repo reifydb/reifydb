@@ -47,7 +47,7 @@ impl BaseVTable for SystemRowShapeFields {
 
 		let total_fields: usize = shapes.iter().map(|s| s.field_count()).sum();
 
-		let mut fingerprints = ColumnBuilder::with_capacity(ValueType::Uint8, total_fields);
+		let mut fingerprints = ColumnBuilder::with_capacity(ValueType::Uint64, total_fields);
 		let mut field_indices = ColumnBuilder::with_capacity(ValueType::Uint2, total_fields);
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, total_fields);
 		let mut types = ColumnBuilder::with_capacity(ValueType::Utf8, total_fields);

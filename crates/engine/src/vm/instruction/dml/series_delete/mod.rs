@@ -383,7 +383,7 @@ fn delete_series_result(namespace: &str, series: &str, deleted: u64) -> Result<R
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("series", Value::Utf8(series.to_string())),
-		("deleted", Value::Uint8(deleted)),
+		("deleted", Value::Uint64(deleted)),
 	])
 }
 

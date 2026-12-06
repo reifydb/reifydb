@@ -14,9 +14,9 @@ use reifydb_value::value::{datetime::DateTime, system_columns::with_system_colum
 use super::*;
 
 fn columns(numbers: &[u64]) -> RecordBatch {
-	let mut buffer = ColumnBuilder::with_capacity(ValueType::Int8, numbers.len());
+	let mut buffer = ColumnBuilder::with_capacity(ValueType::Int64, numbers.len());
 	for number in numbers {
-		buffer.push_value(Value::Int8(*number as i64));
+		buffer.push_value(Value::Int64(*number as i64));
 	}
 	let values = batch(vec![buffer.finish("v")]).unwrap();
 	with_system_column(values, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers.to_vec()))).unwrap()
@@ -84,7 +84,7 @@ fn projecting_keeps_duplicates_rather_than_collapsing_them() {
 	view.columns = vec!["g".to_string(), "total".to_string()];
 	for number in 1..=2u64 {
 		view.insert(
-			OutputKey::new(vec![Value::Uint8(number)]),
+			OutputKey::new(vec![Value::Uint64(number)]),
 			row(&[("g", Value::Int4(1)), ("total", Value::Int4(5))]),
 		);
 	}
@@ -102,8 +102,8 @@ fn rekeying_reports_two_rows_that_share_a_key_rather_than_collapsing_them() {
 	view.columns = vec!["lid".to_string(), "v".to_string()];
 	for number in 1..=2u64 {
 		view.insert(
-			OutputKey::new(vec![Value::Uint8(number)]),
-			row(&[("lid", Value::Int8(7)), ("v", Value::Int8(number as i64))]),
+			OutputKey::new(vec![Value::Uint64(number)]),
+			row(&[("lid", Value::Int64(7)), ("v", Value::Int64(number as i64))]),
 		);
 	}
 
@@ -122,7 +122,7 @@ fn rekeying_carries_the_source_views_incoherence_forward() {
 	let mut view = MaterializedView::empty();
 	view.columns = vec!["lid".to_string()];
 	view.incoherent.push("remove of absent row".to_string());
-	view.insert(OutputKey::new(vec![Value::Uint8(1)]), row(&[("lid", Value::Int8(1))]));
+	view.insert(OutputKey::new(vec![Value::Uint64(1)]), row(&[("lid", Value::Int64(1))]));
 
 	let rekeyed = view.rekey(&RowKey::columns(["lid"]));
 
@@ -138,7 +138,7 @@ fn rekeying_a_view_whose_keys_are_distinct_reports_nothing() {
 	let mut view = MaterializedView::empty();
 	view.columns = vec!["lid".to_string()];
 	for number in 1..=2u64 {
-		view.insert(OutputKey::new(vec![Value::Uint8(number)]), row(&[("lid", Value::Int8(number as i64))]));
+		view.insert(OutputKey::new(vec![Value::Uint64(number)]), row(&[("lid", Value::Int64(number as i64))]));
 	}
 
 	let rekeyed = view.rekey(&RowKey::columns(["lid"]));

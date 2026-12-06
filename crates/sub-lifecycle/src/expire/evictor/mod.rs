@@ -130,8 +130,8 @@ impl Evictor {
 		state.running = true;
 
 		let catalog = self.engine.catalog();
-		let batch_size = catalog.get_config_uint8(ConfigKey::ExpireBatchSize) as usize;
-		let mut budget = catalog.get_config_uint8(ConfigKey::ExpireMaxBatchesPerTick);
+		let batch_size = catalog.get_config_uint64(ConfigKey::ExpireBatchSize) as usize;
+		let mut budget = catalog.get_config_uint64(ConfigKey::ExpireMaxBatchesPerTick);
 		let mut stats = TickStats::default();
 
 		let mut tally = ClassTally::default();

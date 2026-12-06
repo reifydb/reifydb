@@ -402,7 +402,7 @@ impl_generator!(
 	module: u64,
 	name: GeneratorU64,
 	type: u64,
-	type_enum: ValueType::Uint8,
+	type_enum: ValueType::Uint64,
 	start_value: 1u64,
 	max_value: u64::MAX
 );
@@ -447,7 +447,7 @@ impl_generator!(
 	module: i64,
 	name: GeneratorI64,
 	type: i64,
-	type_enum: ValueType::Int8,
+	type_enum: ValueType::Int64,
 	start_value: 1i64,
 	max_value: i64::MAX
 );

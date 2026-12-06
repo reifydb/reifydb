@@ -21,7 +21,7 @@ fn bulk_inserted_partitioned_series_rows_are_reachable_through_the_partitioned_r
 
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE SERIES test::s { ts: int8, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
 	);
 
 	let mut builder = t.bulk_insert(identity);
@@ -51,7 +51,7 @@ fn bulk_inserted_partitioned_series_rows_answer_a_pushed_key_span() {
 
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE SERIES test::s { ts: int8, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
 	);
 
 	let mut builder = t.bulk_insert(identity);
@@ -83,7 +83,7 @@ fn bulk_inserted_unpartitioned_series_rows_stay_reachable() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, n: int4 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, n: int4 } WITH { key: ts }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.series("test::s").row(params! { ts: 10, n: 1 }).row(params! { ts: 20, n: 2 }).done();

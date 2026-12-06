@@ -271,6 +271,6 @@ fn delete_ringbuffer_result(namespace: &str, ringbuffer: &str, deleted: u64) -> 
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("ringbuffer", Value::Utf8(ringbuffer.to_string())),
-		("deleted", Value::Uint8(deleted)),
+		("deleted", Value::Uint64(deleted)),
 	])
 }

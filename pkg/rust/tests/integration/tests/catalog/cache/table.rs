@@ -8,7 +8,7 @@ fn create_table_propagates_to_materialized_cache() {
 	let db = TestDb::memory();
 
 	db.admin("create namespace demo");
-	db.admin("create table demo::t { id: uint8 }");
+	db.admin("create table demo::t { id: uint64 }");
 
 	let cat = db.catalog();
 	let mat = cat.cache();

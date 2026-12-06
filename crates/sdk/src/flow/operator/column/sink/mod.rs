@@ -183,11 +183,11 @@ pub(crate) fn column_type(kind: ValueKind) -> Result<ValueType, SdkError> {
 		kind,
 		ValueKind::Boolean
 			| ValueKind::Uint1 | ValueKind::Uint2
-			| ValueKind::Uint4 | ValueKind::Uint8
+			| ValueKind::Uint4 | ValueKind::Uint64
 			| ValueKind::Uint128 | ValueKind::Int1
 			| ValueKind::Int2 | ValueKind::Int4
-			| ValueKind::Int8 | ValueKind::Int128
-			| ValueKind::Float4 | ValueKind::Float8
+			| ValueKind::Int64 | ValueKind::Int128
+			| ValueKind::Float4 | ValueKind::Float64
 			| ValueKind::Date | ValueKind::DateTime
 			| ValueKind::Time | ValueKind::Duration
 			| ValueKind::Utf8 | ValueKind::Blob

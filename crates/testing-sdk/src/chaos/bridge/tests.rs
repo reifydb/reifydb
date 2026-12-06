@@ -108,8 +108,8 @@ fn shape(fields: &[(&str, ValueType)]) -> RowShape {
 
 fn schema_with(key_strategy: KeyStrategy) -> Arc<ChaosSchema> {
 	Arc::new(ChaosSchema {
-		input_shape: shape(&[("k", ValueType::Uint8), ("v", ValueType::Float8)]),
-		output_shape: shape(&[("k", ValueType::Uint8), ("v", ValueType::Float8)]),
+		input_shape: shape(&[("k", ValueType::Uint64), ("v", ValueType::Float64)]),
+		output_shape: shape(&[("k", ValueType::Uint64), ("v", ValueType::Float64)]),
 		key_strategy,
 		output_key_columns: vec!["k".into()],
 		time_column: None,

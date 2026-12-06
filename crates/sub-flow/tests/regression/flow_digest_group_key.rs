@@ -42,7 +42,7 @@ const SUBJECT: OperatorId = OperatorId(52);
 
 fn digest_type() -> ValueType {
 	ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	}
 }
@@ -50,9 +50,9 @@ fn digest_type() -> ValueType {
 fn filled_key() -> (FieldRef, ArrayRef) {
 	let mut buffer = ColumnBuilder::with_capacity(digest_type(), 2);
 	for values in [[1.0, 2.0], [3.0, 4.0]] {
-		let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 		for value in values {
-			digest.add_value(&Value::float8(value)).unwrap();
+			digest.add_value(&Value::float64(value)).unwrap();
 		}
 		buffer.push_value(Value::Digest(Box::new(digest)));
 	}
@@ -66,7 +66,7 @@ fn all_none_key() -> (FieldRef, ArrayRef) {
 fn keyed_by(key: (FieldRef, ArrayRef)) -> Change {
 	let at = DateTime::from_millis(1_000_000);
 	let system = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", [1u64, 2]).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at; 2]).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at; 2]).1),
 		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),

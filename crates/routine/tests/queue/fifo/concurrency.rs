@@ -64,8 +64,8 @@ fn claim(t: &TestEngine, worker: &str, count_max: usize) -> Vec<Delivery> {
 	(0..frame.row_count())
 		.map(|i| {
 			let item = match items.get_value(i) {
-				Value::Uint8(n) => n,
-				other => panic!("item must be Uint8, got {other:?}"),
+				Value::Uint64(n) => n,
+				other => panic!("item must be Uint64, got {other:?}"),
 			};
 			Delivery {
 				item,

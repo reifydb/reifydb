@@ -144,11 +144,11 @@ fn bare_slot(output: &Expression, slot_count: usize) -> Option<usize> {
 #[derive(Debug)]
 pub enum SlotColumn {
 	Absent,
-	Float8(Float64Array),
+	Float64(Float64Array),
 	Int1(Int8Array),
 	Int2(Int16Array),
 	Int4(Int32Array),
-	Int8(Int64Array),
+	Int64(Int64Array),
 	Int128(FixedSizeBinaryArray),
 	Array(FieldRef, ArrayRef),
 	EventTime,
@@ -191,8 +191,8 @@ impl SlotRow {
 	pub fn cell(&self, slot: usize) -> Option<Cow<'_, Value>> {
 		match &self.columns.0[slot] {
 			SlotColumn::Absent => None,
-			SlotColumn::Float8(a) => {
-				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Float8, || {
+			SlotColumn::Float64(a) => {
+				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Float64, || {
 					primitive::get_value(a, self.row)
 				})))
 			}
@@ -205,9 +205,11 @@ impl SlotRow {
 			SlotColumn::Int4(a) => Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int4, || {
 				primitive::get_value(a, self.row)
 			}))),
-			SlotColumn::Int8(a) => Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int8, || {
-				primitive::get_value(a, self.row)
-			}))),
+			SlotColumn::Int64(a) => {
+				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int64, || {
+					primitive::get_value(a, self.row)
+				})))
+			}
 			SlotColumn::Int128(a) => {
 				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int128, || {
 					wide_int_array::get_value::<i128>(a, self.row)
@@ -292,7 +294,7 @@ fn declared_slot_type(
 	match kind {
 		SlotKind::Count {
 			..
-		} => Some(ValueType::Int8),
+		} => Some(ValueType::Int64),
 		SlotKind::WindowStart | SlotKind::WindowEnd | SlotKind::WindowLast => Some(ValueType::DateTime),
 		SlotKind::WindowDuration => Some(ValueType::Duration),
 		SlotKind::Min | SlotKind::Max | SlotKind::First | SlotKind::Last => {

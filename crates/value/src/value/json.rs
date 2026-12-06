@@ -16,12 +16,12 @@ impl Value {
 			Value::Int1(i) => JsonValue::String(i.to_string()),
 			Value::Int2(i) => JsonValue::String(i.to_string()),
 			Value::Int4(i) => JsonValue::String(i.to_string()),
-			Value::Int8(i) => JsonValue::String(i.to_string()),
+			Value::Int64(i) => JsonValue::String(i.to_string()),
 			Value::Int128(i) => JsonValue::String(i.to_string()),
 			Value::Uint1(u) => JsonValue::String(u.to_string()),
 			Value::Uint2(u) => JsonValue::String(u.to_string()),
 			Value::Uint4(u) => JsonValue::String(u.to_string()),
-			Value::Uint8(u) => JsonValue::String(u.to_string()),
+			Value::Uint64(u) => JsonValue::String(u.to_string()),
 			Value::Uint128(u) => JsonValue::String(u.to_string()),
 			Value::Float4(f) => {
 				let v: f32 = **f;
@@ -31,7 +31,7 @@ impl Value {
 					JsonValue::Null
 				}
 			}
-			Value::Float8(f) => {
+			Value::Float64(f) => {
 				let v: f64 = **f;
 				if v.is_finite() {
 					JsonValue::String(f.to_string())

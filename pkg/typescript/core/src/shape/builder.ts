@@ -27,16 +27,16 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Float4'};
     }
 
-    static float8(): PrimitiveShapeNode<'Float8'> {
-        return {kind: 'primitive', type: 'Float8'};
+    static float64(): PrimitiveShapeNode<'Float64'> {
+        return {kind: 'primitive', type: 'Float64'};
     }
 
-    static float(): PrimitiveShapeNode<'Float8'> {
-        return {kind: 'primitive', type: 'Float8'};
+    static float(): PrimitiveShapeNode<'Float64'> {
+        return {kind: 'primitive', type: 'Float64'};
     }
 
-    static double(): PrimitiveShapeNode<'Float8'> {
-        return {kind: 'primitive', type: 'Float8'};
+    static double(): PrimitiveShapeNode<'Float64'> {
+        return {kind: 'primitive', type: 'Float64'};
     }
 
     static int1(): PrimitiveShapeNode<'Int1'> {
@@ -51,8 +51,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Int4'};
     }
 
-    static int8(): PrimitiveShapeNode<'Int8'> {
-        return {kind: 'primitive', type: 'Int8'};
+    static int64(): PrimitiveShapeNode<'Int64'> {
+        return {kind: 'primitive', type: 'Int64'};
     }
 
     static int128(): PrimitiveShapeNode<'Int128'> {
@@ -63,8 +63,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Int4'};
     }
 
-    static bigint(): PrimitiveShapeNode<'Int8'> {
-        return {kind: 'primitive', type: 'Int8'};
+    static bigint(): PrimitiveShapeNode<'Int64'> {
+        return {kind: 'primitive', type: 'Int64'};
     }
 
     static uint1(): PrimitiveShapeNode<'Uint1'> {
@@ -79,8 +79,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Uint4'};
     }
 
-    static uint8(): PrimitiveShapeNode<'Uint8'> {
-        return {kind: 'primitive', type: 'Uint8'};
+    static uint64(): PrimitiveShapeNode<'Uint64'> {
+        return {kind: 'primitive', type: 'Uint64'};
     }
 
     static uint128(): PrimitiveShapeNode<'Uint128'> {
@@ -143,8 +143,8 @@ export class ShapeBuilder {
         return {kind: 'option', inner};
     }
 
-    static number(): PrimitiveShapeNode<'Float8'> {
-        return {kind: 'primitive', type: 'Float8'};
+    static number(): PrimitiveShapeNode<'Float64'> {
+        return {kind: 'primitive', type: 'Float64'};
     }
 
     static booleanValue(): ValueShapeNode<'Boolean'> {
@@ -167,8 +167,8 @@ export class ShapeBuilder {
         return {kind: 'value', type: 'Int4'};
     }
 
-    static int8Value(): ValueShapeNode<'Int8'> {
-        return {kind: 'value', type: 'Int8'};
+    static int64Value(): ValueShapeNode<'Int64'> {
+        return {kind: 'value', type: 'Int64'};
     }
 
     static int128Value(): ValueShapeNode<'Int128'> {
@@ -187,8 +187,8 @@ export class ShapeBuilder {
         return {kind: 'value', type: 'Uint4'};
     }
 
-    static uint8Value(): ValueShapeNode<'Uint8'> {
-        return {kind: 'value', type: 'Uint8'};
+    static uint64Value(): ValueShapeNode<'Uint64'> {
+        return {kind: 'value', type: 'Uint64'};
     }
 
     static uint128Value(): ValueShapeNode<'Uint128'> {
@@ -199,8 +199,8 @@ export class ShapeBuilder {
         return {kind: 'value', type: 'Float4'};
     }
 
-    static float8Value(): ValueShapeNode<'Float8'> {
-        return {kind: 'value', type: 'Float8'};
+    static float64Value(): ValueShapeNode<'Float64'> {
+        return {kind: 'value', type: 'Float64'};
     }
 
     static utf8Value(): ValueShapeNode<'Utf8'> {

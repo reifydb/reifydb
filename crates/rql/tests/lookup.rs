@@ -12,7 +12,7 @@ fn engine() -> TestEngine {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE lk");
 	engine.admin("CREATE TABLE lk::level { id: int4, mint: utf8 }");
-	engine.admin("CREATE TABLE lk::price { mint: utf8, usd: float8 } WITH { partition: { by: { mint } } }");
+	engine.admin("CREATE TABLE lk::price { mint: utf8, usd: float64 } WITH { partition: { by: { mint } } }");
 	engine
 }
 
@@ -52,7 +52,7 @@ fn lookup_in_a_transactional_view_is_lookup_004() {
 	// A transactional view has no producer flow and no lease, so it cannot host a lookup.
 	let engine = engine();
 	let rql = format!(
-		"CREATE TRANSACTIONAL VIEW lk::v {{ id: int4, p_usd: float8 }} AS {{ {} MAP {{ id, p_usd }} }}",
+		"CREATE TRANSACTIONAL VIEW lk::v {{ id: int4, p_usd: float64 }} AS {{ {} MAP {{ id, p_usd }} }}",
 		lookup(BLOCK, USING, WITH)
 	);
 	assert_code(&engine.admin_err(&rql), "LOOKUP_004");

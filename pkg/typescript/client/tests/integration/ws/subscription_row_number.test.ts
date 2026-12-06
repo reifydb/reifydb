@@ -251,7 +251,7 @@ describe('WebSocket Subscription Row Numbers', () => {
                         frames: [{
                             op: 1,
                             columns: [
-                                {name: '#rownum', type: {id: 'Uint8'}, payload: ['7', '8']},
+                                {name: '#rownum', type: {id: 'Uint64'}, payload: ['7', '8']},
                                 {name: 'id', type: {id: 'Int4'}, payload: ['1', '2']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['alice', 'bob']}
                             ]

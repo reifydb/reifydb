@@ -7,7 +7,7 @@ use reifydb_core::{
 		compound::{PrefixExpression, PrefixOperator},
 		constant::{CastExpression, ConstantExpression, TypeExpression},
 	},
-	value::column::factory::{bool, float4, float8, int1, int4},
+	value::column::factory::{bool, float4, float64, int1, int4},
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -106,14 +106,14 @@ fn test_cast_float_8() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Float8,
+				ty: ValueType::Float64,
 				constraint: None,
 			},
 		}),
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float8("", [4.2]).1.as_ref());
+	assert_eq!(result.1.as_ref(), float64("", [4.2]).1.as_ref());
 }
 
 #[test]
@@ -172,14 +172,14 @@ fn test_cast_negative_float_8() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Float8,
+				ty: ValueType::Float64,
 				constraint: None,
 			},
 		}),
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float8("", [-1.1]).1.as_ref());
+	assert_eq!(result.1.as_ref(), float64("", [-1.1]).1.as_ref());
 }
 
 #[test]

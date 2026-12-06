@@ -91,11 +91,11 @@ pub(crate) fn text_to_integer(
 								base_fragment
 							)
 						}
-						ValueType::Int8 => {
+						ValueType::Int64 => {
 							parse_and_push!(
 								parse_int,
 								i64,
-								ValueType::Int8,
+								ValueType::Int64,
 								out,
 								temp_fragment,
 								base_fragment
@@ -141,11 +141,11 @@ pub(crate) fn text_to_integer(
 								base_fragment
 							)
 						}
-						ValueType::Uint8 => {
+						ValueType::Uint64 => {
 							parse_and_push!(
 								parse_uint,
 								u64,
-								ValueType::Uint8,
+								ValueType::Uint64,
 								out,
 								temp_fragment,
 								base_fragment
@@ -219,12 +219,12 @@ pub(crate) fn text_to_float(
 						})?,
 					),
 
-					ValueType::Float8 => out.push::<f64>(
+					ValueType::Float64 => out.push::<f64>(
 						parse_float::<f64>(temp_fragment).map_err(|mut e| {
 							e.0.with_fragment(base_fragment.clone());
 							ValueError::from(CastError::InvalidNumber {
 								fragment: base_fragment.clone(),
-								target: ValueType::Float8,
+								target: ValueType::Float64,
 								cause: e.diagnostic(),
 							})
 						})?,

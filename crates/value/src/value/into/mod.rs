@@ -51,7 +51,7 @@ impl IntoValue for i32 {
 
 impl IntoValue for i64 {
 	fn into_value(self) -> Value {
-		Value::Int8(self)
+		Value::Int64(self)
 	}
 }
 
@@ -81,7 +81,7 @@ impl IntoValue for u32 {
 
 impl IntoValue for u64 {
 	fn into_value(self) -> Value {
-		Value::Uint8(self)
+		Value::Uint64(self)
 	}
 }
 
@@ -101,8 +101,8 @@ impl IntoValue for f32 {
 
 impl IntoValue for f64 {
 	fn into_value(self) -> Value {
-		OrderedF64::try_from(self).map(Value::Float8).unwrap_or(Value::None {
-			inner: ValueType::Float8,
+		OrderedF64::try_from(self).map(Value::Float64).unwrap_or(Value::None {
+			inner: ValueType::Float64,
 		})
 	}
 }
@@ -127,7 +127,7 @@ impl IntoValue for OrderedF32 {
 
 impl IntoValue for OrderedF64 {
 	fn into_value(self) -> Value {
-		Value::Float8(self)
+		Value::Float64(self)
 	}
 }
 

@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
-use factory::{float8, uint8};
+use factory::{float64, uint64};
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -100,10 +100,10 @@ fn decimal_compares_against_int4_through_the_kernel() {
 }
 
 #[test]
-fn decimal_compares_against_uint8_including_u64_max() {
+fn decimal_compares_against_uint64_including_u64_max() {
 	// u64::MAX has 20 digits, so a target narrower than decimal(22, 2) would wrap it negative.
 	let left = || decimal(10, 2, &["1.50", "0.00", "3.00", "99999999.99"]);
-	let right = || uint8("", [1, 0, 3, u64::MAX]);
+	let right = || uint64("", [1, 0, 3, u64::MAX]);
 
 	assert_eq!(compare::<GreaterThan>(left(), right()), [Some(true), Some(false), Some(false), Some(false)]);
 	assert_eq!(compare::<Equal>(left(), right()), [Some(false), Some(true), Some(true), Some(false)]);
@@ -111,10 +111,10 @@ fn decimal_compares_against_uint8_including_u64_max() {
 }
 
 #[test]
-fn decimal_compares_against_float8() {
+fn decimal_compares_against_float64() {
 	// The unscaled value must be divided by 10^scale, otherwise 1.50 would read as 150.0.
 	let left = || decimal(10, 2, &["1.50", "-2.25", "3.00", "0.10"]);
-	let right = || float8("", [1.5, -2.25, 2.99, 0.1]);
+	let right = || float64("", [1.5, -2.25, 2.99, 0.1]);
 
 	assert_eq!(compare::<Equal>(left(), right()), [Some(true), Some(true), Some(false), Some(true)]);
 	assert_eq!(compare::<GreaterThan>(left(), right()), [Some(false), Some(false), Some(true), Some(false)]);

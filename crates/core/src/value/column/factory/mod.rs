@@ -132,15 +132,15 @@ pub fn bool_with_bitvec(
 }
 
 native_factory!(float4, float4_with_bitvec, Float32Type, f32, ValueType::Float4, OrderedF32::canonical);
-native_factory!(float8, float8_with_bitvec, Float64Type, f64, ValueType::Float8, OrderedF64::canonical);
+native_factory!(float64, float64_with_bitvec, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
 native_factory!(int1, int1_with_bitvec, Int8Type, i8, ValueType::Int1);
 native_factory!(int2, int2_with_bitvec, Int16Type, i16, ValueType::Int2);
 native_factory!(int4, int4_with_bitvec, Int32Type, i32, ValueType::Int4);
-native_factory!(int8, int8_with_bitvec, Int64Type, i64, ValueType::Int8);
+native_factory!(int64, int64_with_bitvec, Int64Type, i64, ValueType::Int64);
 native_factory!(uint1, uint1_with_bitvec, UInt8Type, u8, ValueType::Uint1);
 native_factory!(uint2, uint2_with_bitvec, UInt16Type, u16, ValueType::Uint2);
 native_factory!(uint4, uint4_with_bitvec, UInt32Type, u32, ValueType::Uint4);
-native_factory!(uint8, uint8_with_bitvec, UInt64Type, u64, ValueType::Uint8);
+native_factory!(uint64, uint64_with_bitvec, UInt64Type, u64, ValueType::Uint64);
 
 built_factory!(int128, int128_with_bitvec, i128, ValueType::Int128, wide_array, fixed_array::attach_nulls);
 built_factory!(uint128, uint128_with_bitvec, u128, ValueType::Uint128, wide_array, fixed_array::attach_nulls);
@@ -286,17 +286,17 @@ pub fn typed_default(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayR
 		ValueType::Enum(_) => unreachable!("enum columns are only made at the result edge"),
 		ValueType::Boolean => bool(name, vec![false; len]),
 		ValueType::Float4 => float4(name, vec![0.0f32; len]),
-		ValueType::Float8 => float8(name, vec![0.0f64; len]),
+		ValueType::Float64 => float64(name, vec![0.0f64; len]),
 		ValueType::Int1 => int1(name, vec![0i8; len]),
 		ValueType::Int2 => int2(name, vec![0i16; len]),
 		ValueType::Int4 => int4(name, vec![0i32; len]),
-		ValueType::Int8 => int8(name, vec![0i64; len]),
+		ValueType::Int64 => int64(name, vec![0i64; len]),
 		ValueType::Int128 => int128(name, vec![0i128; len]),
 		ValueType::Utf8 => utf8(name, vec![String::new(); len]),
 		ValueType::Uint1 => uint1(name, vec![0u8; len]),
 		ValueType::Uint2 => uint2(name, vec![0u16; len]),
 		ValueType::Uint4 => uint4(name, vec![0u32; len]),
-		ValueType::Uint8 => uint8(name, vec![0u64; len]),
+		ValueType::Uint64 => uint64(name, vec![0u64; len]),
 		ValueType::Uint128 => uint128(name, vec![0u128; len]),
 		ValueType::Date => date(name, vec![Date::default(); len]),
 		ValueType::DateTime => datetime(name, vec![DateTime::default(); len]),
@@ -341,11 +341,11 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 	match value {
 		Value::Boolean(v) => bool(name, vec![v; row_count]),
 		Value::Float4(v) => float4(name, vec![v.value(); row_count]),
-		Value::Float8(v) => float8(name, vec![v.value(); row_count]),
+		Value::Float64(v) => float64(name, vec![v.value(); row_count]),
 		Value::Int1(v) => int1(name, vec![v; row_count]),
 		Value::Int2(v) => int2(name, vec![v; row_count]),
 		Value::Int4(v) => int4(name, vec![v; row_count]),
-		Value::Int8(v) => int8(name, vec![v; row_count]),
+		Value::Int64(v) => int64(name, vec![v; row_count]),
 		Value::Int128(v) => int128(name, vec![v; row_count]),
 		Value::Utf8(v) => utf8(name, vec![v; row_count]),
 		Value::Enum(v) => column(
@@ -356,7 +356,7 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 		Value::Uint1(v) => uint1(name, vec![v; row_count]),
 		Value::Uint2(v) => uint2(name, vec![v; row_count]),
 		Value::Uint4(v) => uint4(name, vec![v; row_count]),
-		Value::Uint8(v) => uint8(name, vec![v; row_count]),
+		Value::Uint64(v) => uint64(name, vec![v; row_count]),
 		Value::Uint128(v) => uint128(name, vec![v; row_count]),
 		Value::Date(v) => date(name, vec![v; row_count]),
 		Value::DateTime(v) => datetime(name, vec![v; row_count]),

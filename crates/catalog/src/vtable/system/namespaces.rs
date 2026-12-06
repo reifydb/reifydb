@@ -61,10 +61,10 @@ impl BaseVTable for SystemNamespaces {
 		}
 
 		let columns = vec![
-			factory::uint8("id", namespace_ids),
+			factory::uint64("id", namespace_ids),
 			factory::utf8("name", namespace_names),
 			factory::utf8("local_name", namespace_local_names),
-			factory::uint8("parent_id", namespace_parent_ids),
+			factory::uint64("parent_id", namespace_parent_ids),
 		];
 
 		self.exhausted = true;

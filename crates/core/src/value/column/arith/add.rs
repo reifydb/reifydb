@@ -174,12 +174,12 @@ fn can_promote_to_string(data: &ViewData) -> bool {
 	matches!(
 		data,
 		ViewData::Bool(_)
-			| ViewData::Float4(_) | ViewData::Float8(_)
+			| ViewData::Float4(_) | ViewData::Float64(_)
 			| ViewData::Int1(_) | ViewData::Int2(_)
-			| ViewData::Int4(_) | ViewData::Int8(_)
+			| ViewData::Int4(_) | ViewData::Int64(_)
 			| ViewData::Int128(_) | ViewData::Uint1(_)
 			| ViewData::Uint2(_) | ViewData::Uint4(_)
-			| ViewData::Uint8(_) | ViewData::Uint128(_)
+			| ViewData::Uint64(_) | ViewData::Uint128(_)
 			| ViewData::Date(_) | ViewData::DateTime(_)
 			| ViewData::Time(_) | ViewData::Duration(_)
 			| ViewData::Uuid4(_) | ViewData::Uuid7(_)

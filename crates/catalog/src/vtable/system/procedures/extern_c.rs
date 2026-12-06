@@ -43,8 +43,8 @@ impl BaseVTable for SystemProcedureExternC {
 			return Ok(None);
 		}
 
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint8, 0);
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint8, 0);
+		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
+		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
 		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
 		let mut handler_col = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
 		let mut library_col = ColumnBuilder::with_capacity(ValueType::Utf8, 0);

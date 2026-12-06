@@ -162,7 +162,7 @@ pub(crate) fn record_outcome(
 
 	Ok(single_row([
 		("status", Value::Utf8(status.to_string())),
-		("item", Value::Uint8(token.row.0)),
+		("item", Value::Uint64(token.row.0)),
 		("attempt", Value::Uint4(token.attempt)),
 	])?)
 }

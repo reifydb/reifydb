@@ -10,7 +10,7 @@ macro_rules! dispatch_arith {
 	) => {
 		dispatch_arith!(@rows
 			($left, $right) $fh $ah ($ctx, $target, $fragment)
-			[Float4 Float8 Int1 Int2 Int4 Int8 Int128 Uint1 Uint2 Uint4 Uint8 Uint128]
+			[Float4 Float64 Int1 Int2 Int4 Int64 Int128 Uint1 Uint2 Uint4 Uint64 Uint128]
 			{$($extra)*}
 			{}
 		)
@@ -30,16 +30,16 @@ macro_rules! dispatch_arith {
 			{
 				$($acc)*
 				(ViewData::$L(l), ViewData::Float4(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
-				(ViewData::$L(l), ViewData::Float8(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
+				(ViewData::$L(l), ViewData::Float64(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
 				(ViewData::$L(l), ViewData::Int1(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
 				(ViewData::$L(l), ViewData::Int2(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
 				(ViewData::$L(l), ViewData::Int4(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
-				(ViewData::$L(l), ViewData::Int8(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
+				(ViewData::$L(l), ViewData::Int64(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
 				(ViewData::$L(l), ViewData::Int128(r)) => $fh($ctx, dispatch_arith!(@values $L l), &wides::<i128>(r), $target, $fragment),
 				(ViewData::$L(l), ViewData::Uint1(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
 				(ViewData::$L(l), ViewData::Uint2(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
 				(ViewData::$L(l), ViewData::Uint4(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
-				(ViewData::$L(l), ViewData::Uint8(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
+				(ViewData::$L(l), ViewData::Uint64(r)) => $fh($ctx, dispatch_arith!(@values $L l), r.values(), $target, $fragment),
 				(ViewData::$L(l), ViewData::Uint128(r)) => $fh($ctx, dispatch_arith!(@values $L l), &wides::<u128>(r), $target, $fragment),
 				(ViewData::$L(l), ViewData::Decimal(r)) => $ah($ctx, dispatch_arith!(@values $L l), &decimals(r), $target, $fragment),
 			}
@@ -61,16 +61,16 @@ macro_rules! dispatch_arith {
 
 
 			(ViewData::Decimal(l), ViewData::Float4(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
-			(ViewData::Decimal(l), ViewData::Float8(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
+			(ViewData::Decimal(l), ViewData::Float64(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Int1(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Int2(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Int4(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
-			(ViewData::Decimal(l), ViewData::Int8(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
+			(ViewData::Decimal(l), ViewData::Int64(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Int128(r)) => $ah($ctx, &decimals(l), &wides::<i128>(r), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Uint1(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Uint2(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Uint4(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
-			(ViewData::Decimal(l), ViewData::Uint8(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
+			(ViewData::Decimal(l), ViewData::Uint64(r)) => $ah($ctx, &decimals(l), r.values(), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Uint128(r)) => $ah($ctx, &decimals(l), &wides::<u128>(r), $target, $fragment),
 			(ViewData::Decimal(l), ViewData::Decimal(r)) => $ah($ctx, &decimals(l), &decimals(r), $target, $fragment),
 
@@ -161,8 +161,8 @@ fn integer_digits(ty: &ValueType) -> Option<u8> {
 		ValueType::Int1 | ValueType::Uint1 => Some(3),
 		ValueType::Int2 | ValueType::Uint2 => Some(5),
 		ValueType::Int4 | ValueType::Uint4 => Some(10),
-		ValueType::Int8 => Some(19),
-		ValueType::Uint8 => Some(20),
+		ValueType::Int64 => Some(19),
+		ValueType::Uint64 => Some(20),
 		ValueType::Int128 | ValueType::Uint128 => Some(39),
 		_ => None,
 	}

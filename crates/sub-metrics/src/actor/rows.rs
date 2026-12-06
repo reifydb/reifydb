@@ -60,7 +60,7 @@ pub(crate) fn flow_state_rows(
 				.and_then(|info| info.unmanaged_because);
 			MetricsRow {
 				dimensions: vec![
-					Value::Uint8(entry.operator.0),
+					Value::Uint64(entry.operator.0),
 					utf8_or_none(name),
 					utf8_or_none(unmanaged_because),
 					Value::Utf8(entry.keyspace.name().to_string()),
@@ -124,8 +124,8 @@ fn storage_row(
 	MetricsRow {
 		dimensions: vec![
 			Value::Utf8(object_kind.to_string()),
-			Value::Uint8(id),
-			Value::Uint8(namespace_id),
+			Value::Uint64(id),
+			Value::Uint64(namespace_id),
 			Value::Utf8(tier_name(tier).to_string()),
 		],
 		measures: vec![

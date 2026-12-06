@@ -29,10 +29,10 @@ fn add_uint_pair_promotes_to_uint128() {
 }
 
 #[test]
-fn add_float_pair_is_float8() {
-	let out = Value::Float8(OrderedF64::try_from(1.5).unwrap())
+fn add_float_pair_is_float64() {
+	let out = Value::Float64(OrderedF64::try_from(1.5).unwrap())
 		.checked_add(&Value::Float4(OrderedF32::try_from(2.5f32).unwrap()));
-	assert_eq!(out, Some(Value::Float8(OrderedF64::try_from(4.0).unwrap())));
+	assert_eq!(out, Some(Value::Float64(OrderedF64::try_from(4.0).unwrap())));
 }
 
 #[test]
@@ -53,10 +53,10 @@ fn int_div_is_decimal_exact() {
 }
 
 #[test]
-fn float_div_stays_float8() {
-	let three = Value::Float8(OrderedF64::try_from(3.0).unwrap());
-	let two = Value::Float8(OrderedF64::try_from(2.0).unwrap());
-	assert_eq!(three.checked_div(&two), Some(Value::Float8(OrderedF64::try_from(1.5).unwrap())));
+fn float_div_stays_float64() {
+	let three = Value::Float64(OrderedF64::try_from(3.0).unwrap());
+	let two = Value::Float64(OrderedF64::try_from(2.0).unwrap());
+	assert_eq!(three.checked_div(&two), Some(Value::Float64(OrderedF64::try_from(1.5).unwrap())));
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn none_propagates_with_promoted_inner() {
 	assert!(matches!(got, Some(Value::None { .. })));
 	assert!(matches!(int4(5).checked_add(&Value::none_of(ValueType::Int4)), Some(Value::None { .. })));
 	assert!(matches!(
-		Value::none_of(ValueType::Int4).checked_add(&Value::none_of(ValueType::Int8)),
+		Value::none_of(ValueType::Int4).checked_add(&Value::none_of(ValueType::Int64)),
 		Some(Value::None { .. })
 	));
 }
@@ -89,8 +89,8 @@ fn overflow_checked_saturating_wrapping() {
 fn div_by_zero_is_none() {
 	assert_eq!(int4(3).checked_div(&int4(0)), None);
 	assert_eq!(dec(3).checked_div(&dec(0)), None);
-	let one = Value::Float8(OrderedF64::try_from(1.0).unwrap());
-	let zero = Value::Float8(OrderedF64::try_from(0.0).unwrap());
+	let one = Value::Float64(OrderedF64::try_from(1.0).unwrap());
+	let zero = Value::Float64(OrderedF64::try_from(0.0).unwrap());
 	assert_eq!(one.checked_div(&zero), None);
 }
 
@@ -124,18 +124,18 @@ fn retraction_invariant_exact_for_integers() {
 
 #[test]
 fn retraction_float_within_tolerance() {
-	let r = Value::Float8(OrderedF64::try_from(0.1).unwrap());
-	let x = Value::Float8(OrderedF64::try_from(0.2).unwrap());
+	let r = Value::Float64(OrderedF64::try_from(0.1).unwrap());
+	let x = Value::Float64(OrderedF64::try_from(0.2).unwrap());
 	let restored = r.checked_add(&x).unwrap().checked_sub(&x).unwrap();
-	if let Value::Float8(v) = restored {
+	if let Value::Float64(v) = restored {
 		assert!((v.value() - 0.1).abs() < 1e-9, "float retraction drift too large: {}", v.value());
 	} else {
-		panic!("expected Float8, got {restored:?}");
+		panic!("expected Float64, got {restored:?}");
 	}
 }
 
 #[test]
-fn nan_result_is_none_float8() {
-	let inf = Value::Float8(OrderedF64::try_from(f64::MAX).unwrap());
+fn nan_result_is_none_float64() {
+	let inf = Value::Float64(OrderedF64::try_from(f64::MAX).unwrap());
 	assert_eq!(inf.checked_mul(&inf), None);
 }

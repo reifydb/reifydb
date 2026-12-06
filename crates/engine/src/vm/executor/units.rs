@@ -191,7 +191,7 @@ pub(crate) fn extract_rows_affected(result: &[Frame]) -> Result<u64, ValueError>
 			match field.name().as_str() {
 				"inserted" | "updated" | "deleted" => {
 					if array.len() == 1
-						&& let Value::Uint8(n) =
+						&& let Value::Uint64(n) =
 							ColumnView::try_from((array, field.as_ref()))?.get_value(0)
 					{
 						return Ok(n);

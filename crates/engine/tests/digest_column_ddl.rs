@@ -19,7 +19,7 @@ use reifydb_value::{
 const DIGEST_TABLE: &str = "CREATE TABLE test::latency { \
 	service: utf8, \
 	lat: digest(duration, 0.01), \
-	opt: Option(digest(float8, 0.0125)), \
+	opt: Option(digest(float64, 0.0125)), \
 	padded: digest(int4, 0.010) \
 }";
 
@@ -79,7 +79,7 @@ fn expected_digest_table() -> Vec<(String, ValueType)> {
 	vec![
 		("service".to_string(), ValueType::Utf8),
 		("lat".to_string(), digest(ValueType::Duration, 10_000)),
-		("opt".to_string(), optional(digest(ValueType::Float8, 12_500))),
+		("opt".to_string(), optional(digest(ValueType::Float64, 12_500))),
 		("padded".to_string(), digest(ValueType::Int4, 10_000)),
 	]
 }
@@ -130,13 +130,13 @@ fn an_unsupported_digest_input_type_is_rejected_at_the_input_type() {
 #[test]
 fn a_wrapped_digest_input_type_is_rejected() {
 	// Option and digest inputs are not values a digest can count, so they must fail like any unsupported input.
-	let err = create_table_err("digest(Option(float8), 0.01)");
+	let err = create_table_err("digest(Option(float64), 0.01)");
 	assert_eq!(err.code, "AST_013", "{err:?}");
-	assert_eq!(err.message, "digest not supported for Option(Float8)");
+	assert_eq!(err.message, "digest not supported for Option(Float64)");
 
-	let err = create_table_err("digest(digest(float8, 0.01), 0.01)");
+	let err = create_table_err("digest(digest(float64, 0.01), 0.01)");
 	assert_eq!(err.code, "AST_013", "{err:?}");
-	assert_eq!(err.message, "digest not supported for Digest(Float8, 0.01)");
+	assert_eq!(err.message, "digest not supported for Digest(Float64, 0.01)");
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn a_constrained_digest_input_type_is_rejected() {
 fn an_accuracy_outside_the_range_is_rejected_at_the_accuracy() {
 	// An accuracy outside 0.001 to 0.1 must never reach the catalog, where no digest could be built for it (D20).
 	for accuracy in ["0.5", "0.0009", "0", "1", "0.100001"] {
-		let err = create_table_err(&format!("digest(float8, {accuracy})"));
+		let err = create_table_err(&format!("digest(float64, {accuracy})"));
 
 		assert_eq!(err.code, "AST_014", "accuracy {accuracy}: {err:?}");
 		assert_eq!(err.message, "accuracy must be between 0.001 and 0.1");
@@ -163,7 +163,7 @@ fn an_accuracy_outside_the_range_is_rejected_at_the_accuracy() {
 #[test]
 fn an_accuracy_that_is_not_a_whole_ppm_is_rejected_at_the_accuracy() {
 	// Rounding 0.0100005 to a whole ppm would store an accuracy nobody wrote (D46).
-	let err = create_table_err("digest(float8, 0.0100005)");
+	let err = create_table_err("digest(float64, 0.0100005)");
 
 	assert_eq!(err.code, "AST_015", "{err:?}");
 	assert_eq!(err.message, "accuracy must be a whole number of parts per million");
@@ -173,8 +173,8 @@ fn an_accuracy_that_is_not_a_whole_ppm_is_rejected_at_the_accuracy() {
 #[test]
 fn an_accuracy_that_is_not_a_number_is_rejected_at_the_accuracy() {
 	// A quoted, hex or type accuracy must not be read as a number the user never wrote.
-	for (accuracy, fragment) in [("0x10", "0x10"), ("float8", "float8"), ("true", "true"), ("'0.01'", "0.01")] {
-		let err = create_table_err(&format!("digest(float8, {accuracy})"));
+	for (accuracy, fragment) in [("0x10", "0x10"), ("float64", "float64"), ("true", "true"), ("'0.01'", "0.01")] {
+		let err = create_table_err(&format!("digest(float64, {accuracy})"));
 
 		assert_eq!(err.code, "AST_016", "accuracy {accuracy}: {err:?}");
 		assert_eq!(err.message, "accuracy must be a number");
@@ -186,10 +186,10 @@ fn an_accuracy_that_is_not_a_number_is_rejected_at_the_accuracy() {
 fn a_digest_without_an_accuracy_is_rejected() {
 	// A digest column with a default accuracy would contradict the rule that accuracy is always written, never
 	// assumed.
-	let err = create_table_err("digest(float8)");
+	let err = create_table_err("digest(float64)");
 	assert_eq!(err.code, "AST_017", "{err:?}");
 	assert_eq!(err.message, "digest needs an input type and an accuracy");
-	assert_eq!(err.fragment.text(), "float8");
+	assert_eq!(err.fragment.text(), "float64");
 
 	let err = create_table_err("digest");
 	assert_eq!(err.code, "AST_017", "{err:?}");
@@ -199,7 +199,7 @@ fn a_digest_without_an_accuracy_is_rejected() {
 #[test]
 fn a_digest_with_an_extra_parameter_is_rejected_at_the_extra_parameter() {
 	// Ignoring a third parameter would accept a type the user did not mean.
-	let err = create_table_err("digest(float8, 0.01, 3)");
+	let err = create_table_err("digest(float64, 0.01, 3)");
 
 	assert_eq!(err.code, "AST_018", "{err:?}");
 	assert_eq!(err.message, "digest takes an input type and an accuracy only");
@@ -230,11 +230,11 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 	// Each object kind stores columns on its own path; any that drops inner type or accuracy changes the type.
 	let t = engine();
 	for rql in [
-		"CREATE TABLE test::src { lat: digest(float8, 0.01) }",
+		"CREATE TABLE test::src { lat: digest(float64, 0.01) }",
 		"ALTER TABLE test::src ADD COLUMN opt: Option(digest(uint2, 0.001))",
-		"CREATE DEFERRED VIEW test::dv { lat: digest(float8, 0.01) } AS { FROM test::src }",
-		"CREATE RINGBUFFER test::rb { lat: digest(int8, 0.05) } WITH { capacity: 10 }",
-		"CREATE SERIES test::s { ts: int8, lat: digest(duration, 0.1) } WITH { key: ts }",
+		"CREATE DEFERRED VIEW test::dv { lat: digest(float64, 0.01) } AS { FROM test::src }",
+		"CREATE RINGBUFFER test::rb { lat: digest(int64, 0.05) } WITH { capacity: 10 }",
+		"CREATE SERIES test::s { ts: int64, lat: digest(duration, 0.1) } WITH { key: ts }",
 		"CREATE QUEUE test::q { lat: digest(float4, 0.02) } WITH { fifo: {} }",
 	] {
 		admin(&t, rql).unwrap_or_else(|e| panic!("{rql}: {e:?}"));
@@ -245,12 +245,12 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 	for catalog in [t.catalog().cache(), &cold] {
 		let ns = test_namespace(catalog);
 		let table = catalog.find_table_by_name(ns, "src").unwrap();
-		assert_eq!(column_type(&table.columns, "lat"), digest(ValueType::Float8, 10_000));
+		assert_eq!(column_type(&table.columns, "lat"), digest(ValueType::Float64, 10_000));
 		assert_eq!(column_type(&table.columns, "opt"), optional(digest(ValueType::Uint2, 1_000)));
 		let view = catalog.find_view_by_name(ns, "dv").unwrap();
-		assert_eq!(column_type(view.columns(), "lat"), digest(ValueType::Float8, 10_000));
+		assert_eq!(column_type(view.columns(), "lat"), digest(ValueType::Float64, 10_000));
 		let ringbuffer = catalog.find_ringbuffer_by_name(ns, "rb").unwrap();
-		assert_eq!(column_type(&ringbuffer.columns, "lat"), digest(ValueType::Int8, 50_000));
+		assert_eq!(column_type(&ringbuffer.columns, "lat"), digest(ValueType::Int64, 50_000));
 		let series = catalog.find_series_by_name(ns, "s").unwrap();
 		assert_eq!(column_type(&series.columns, "lat"), digest(ValueType::Duration, 100_000));
 		let queue = catalog.find_queue_by_name(ns, "q").unwrap();
@@ -263,9 +263,9 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 	// Procedure params and sum type fields persist types outside the column store and must round trip too.
 	let t = engine();
 	for rql in [
-		"CREATE PROCEDURE test::p { d: digest(float8, 0.01) } AS { map { n: 1 } }",
+		"CREATE PROCEDURE test::p { d: digest(float64, 0.01) } AS { map { n: 1 } }",
 		"CREATE ENUM test::e { A { d: digest(int4, 0.02) } }",
-		"CREATE EVENT test::ev { Happened { d: digest(uint8, 0.03) } }",
+		"CREATE EVENT test::ev { Happened { d: digest(uint64, 0.03) } }",
 		"CREATE ENUM test::tg { Marked { d: Option(digest(duration, 0.04)) } }",
 	] {
 		admin(&t, rql).unwrap_or_else(|e| panic!("{rql}: {e:?}"));
@@ -278,11 +278,11 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 		let procedure = catalog.find_procedure_by_name(ns, "p").unwrap();
 		assert_eq!(
 			procedure.params()[0].param_type,
-			TypeConstraint::unconstrained(digest(ValueType::Float8, 10_000))
+			TypeConstraint::unconstrained(digest(ValueType::Float64, 10_000))
 		);
 		for (sumtype, expected) in [
 			("e", digest(ValueType::Int4, 20_000)),
-			("ev", digest(ValueType::Uint8, 30_000)),
+			("ev", digest(ValueType::Uint64, 30_000)),
 			("tg", optional(digest(ValueType::Duration, 40_000))),
 		] {
 			let found = catalog.find_sumtype_by_name(ns, sumtype).unwrap();
@@ -297,7 +297,7 @@ fn a_function_parameter_accepts_a_digest_type() {
 	let t = engine();
 	let r = t.inner().query_as(
 		TestEngine::identity(),
-		"UDF keep ($d: digest(float8, 0.01)) { RETURN 1 }; MAP { x: 1 }",
+		"UDF keep ($d: digest(float64, 0.01)) { RETURN 1 }; MAP { x: 1 }",
 		Params::None,
 	);
 
@@ -308,8 +308,11 @@ fn a_function_parameter_accepts_a_digest_type() {
 fn a_dictionary_over_a_digest_type_is_rejected_at_the_type() {
 	// A dictionary stores its types as a bare tag byte, so accepting a digest panics every later catalog read.
 	for (rql, shown) in [
-		("CREATE DICTIONARY test::d FOR digest(float8, 0.01) AS uint4", "Digest(Float8, 0.01)"),
-		("CREATE DICTIONARY test::d FOR Option(digest(float8, 0.01)) AS uint4", "Option(Digest(Float8, 0.01))"),
+		("CREATE DICTIONARY test::d FOR digest(float64, 0.01) AS uint4", "Digest(Float64, 0.01)"),
+		(
+			"CREATE DICTIONARY test::d FOR Option(digest(float64, 0.01)) AS uint4",
+			"Option(Digest(Float64, 0.01))",
+		),
 		("CREATE DICTIONARY test::d FOR utf8 AS digest(uint4, 0.01)", "Digest(Uint4, 0.01)"),
 	] {
 		let t = engine();
@@ -326,10 +329,10 @@ fn a_dictionary_over_a_digest_type_is_rejected_at_the_type() {
 fn a_user_attribute_of_a_digest_type_is_rejected() {
 	// A user attribute persists its type as a bare tag, so accepting a digest panics the next catalog load.
 	let t = engine();
-	let err = admin(&t, "CREATE USER ATTRIBUTE lat: digest(float8, 0.01)").expect_err("digest user attribute");
+	let err = admin(&t, "CREATE USER ATTRIBUTE lat: digest(float64, 0.01)").expect_err("digest user attribute");
 
 	assert_eq!(err.code, "CA_092", "{err:?}");
-	assert_eq!(err.message, "user attribute `lat` has unsupported type `Digest(Float8, 0.01)`");
+	assert_eq!(err.message, "user attribute `lat` has unsupported type `Digest(Float64, 0.01)`");
 	reloaded_catalog(&t);
 }
 

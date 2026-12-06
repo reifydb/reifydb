@@ -1,0 +1,47 @@
+# Copyright (c) reifydb.com 2026
+# This file is licensed under the Apache-2.0, see license.md file
+(admin 'create namespace test')
+
+(admin 'create table test::conversion{col: float64}')
+
+(command 'INSERT test::conversion [{ col: cast(cast(0, uint128), float64) }]')
+command 'from test::conversion map {col}'
+---
+> +-----------+-------+
+> |  #rownum  |  col  |
+> +-----------+-------+
+> |     1     |   0   |
+> +-----------+-------+
+>
+
+(command 'INSERT test::conversion [{ col: cast(cast(9007199254740992, uint128), float64) }]')
+command 'from test::conversion map {col}'
+---
+> +-----------+--------------------+
+> |  #rownum  |        col         |
+> +-----------+--------------------+
+> |     2     |  9007199254740992  |
+> |     1     |         0          |
+> +-----------+--------------------+
+>
+
+(admin 'create table test::float64_test10{col: float64}')
+!command 'INSERT test::float64_test10 [{ col: cast(cast(9007199254740993, uint128), float64) }]'
+---
+>  Error CAST_002: failed to cast to Float64
+>   at "9007199254740993" (line 1, column 46)
+>
+>   1 │ INSERT test::float64_test10 [{ col: cast(cast(9007199254740993, uint128), float64) }]
+>     │                                              ~~~~~~~~~~~~~~~~
+>     │                                          failed to cast to Float64
+>
+>   ↳  Error NUMBER_004: too large for precise float conversion
+>     at "9007199254740993" (line 1, column 46)
+>
+>     1 │ INSERT test::float64_test10 [{ col: cast(cast(9007199254740993, uint128), float64) }]
+>       │                                              ~~~~~~~~~~~~~~~~
+>       │                  converting '9007199254740993' from Uint128 to Float64 would lose precision
+>
+>     note: Float64 can only represent from 0 to 9_007_199_254_740_992 (2^53) precisely
+>     note: consider using a different numeric type if exact precision is required
+>

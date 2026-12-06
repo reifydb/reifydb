@@ -41,7 +41,7 @@ fn asserted(t: &TestEngine) -> Vec<(u64, String)> {
 
 	let mut rows: Vec<(u64, String)> = (0..objects.len())
 		.filter_map(|row| match (objects.get_value(row), instants.get_value(row)) {
-			(Value::Uint8(object), Value::DateTime(at)) => Some((object, at.to_string())),
+			(Value::Uint64(object), Value::DateTime(at)) => Some((object, at.to_string())),
 			_ => None,
 		})
 		.collect();
@@ -54,7 +54,7 @@ fn object_id(t: &TestEngine, name: &str) -> u64 {
 	let frame = frames.first().expect("system::tables frame");
 	let ids = frame.column("id").unwrap().expect("id column");
 	match ids.get_value(0) {
-		Value::Uint8(id) => id,
+		Value::Uint64(id) => id,
 		other => panic!("table '{name}' has no numeric id: {other:?}"),
 	}
 }
@@ -294,7 +294,7 @@ fn a_privileged_identity_asserts_through_the_same_path() {
 	.expect("a privileged identity must be able to assert completeness");
 
 	let ids = column_view(&columns, "object_id").unwrap().expect("object_id column");
-	assert_eq!(ids.get_value(0), Value::Uint8(trades), "the returned frame must name the asserted object");
+	assert_eq!(ids.get_value(0), Value::Uint64(trades), "the returned frame must name the asserted object");
 }
 
 fn advance_in(

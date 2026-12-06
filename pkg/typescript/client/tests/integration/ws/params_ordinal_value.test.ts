@@ -4,9 +4,9 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it} from "vitest";
 import {Client, WsClient} from "../../../src";
 import {waitForDatabase} from "../setup";
 import {
-    BooleanValue, Int1Value, Int2Value, Int4Value, Int8Value, Int128Value,
-    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint128Value,
-    Float4Value, Float8Value, DecimalValue, Utf8Value, BlobValue,
+    BooleanValue, Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
+    Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
+    Float4Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
     Uuid4Value, Uuid7Value, NoneValue, IdentityIdValue,
     Shape
@@ -89,14 +89,14 @@ describe.each([
             expectSingleValueResult(frames, new Int4Value(12345678));
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
-                [new Int8Value(BigInt("9223372036854775807"))],
-                [Shape.object({result: Shape.int8Value()})]
+                [new Int64Value(BigInt("9223372036854775807"))],
+                [Shape.object({result: Shape.int64Value()})]
             );
 
-            expectSingleValueResult(frames, new Int8Value(BigInt("9223372036854775807")));
+            expectSingleValueResult(frames, new Int64Value(BigInt("9223372036854775807")));
         }, 1000);
 
         it('Int128', async () => {
@@ -139,14 +139,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint4Value(4294967295));
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
-                [new Uint8Value(BigInt("18446744073709551615"))],
-                [Shape.object({result: Shape.uint8Value()})]
+                [new Uint64Value(BigInt("18446744073709551615"))],
+                [Shape.object({result: Shape.uint64Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint8Value(BigInt("18446744073709551615")));
+            expectSingleValueResult(frames, new Uint64Value(BigInt("18446744073709551615")));
         }, 1000);
 
         it('Uint128', async () => {
@@ -169,14 +169,14 @@ describe.each([
             expectSingleValueResult(frames, new Float4Value(3.14));
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
-                [new Float8Value(3.141592653589793)],
-                [Shape.object({result: Shape.float8Value()})]
+                [new Float64Value(3.141592653589793)],
+                [Shape.object({result: Shape.float64Value()})]
             );
 
-            expectSingleValueResult(frames, new Float8Value(3.141592653589793));
+            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {
@@ -338,14 +338,14 @@ describe.each([
             expectSingleValueResult(frames, new Int4Value(12345678));
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
-                [new Int8Value(BigInt("9223372036854775807"))],
-                [Shape.object({result: Shape.int8Value()})]
+                [new Int64Value(BigInt("9223372036854775807"))],
+                [Shape.object({result: Shape.int64Value()})]
             );
 
-            expectSingleValueResult(frames, new Int8Value(BigInt("9223372036854775807")));
+            expectSingleValueResult(frames, new Int64Value(BigInt("9223372036854775807")));
         }, 1000);
 
         it('Int128', async () => {
@@ -388,14 +388,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint4Value(4294967295));
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
-                [new Uint8Value(BigInt("18446744073709551615"))],
-                [Shape.object({result: Shape.uint8Value()})]
+                [new Uint64Value(BigInt("18446744073709551615"))],
+                [Shape.object({result: Shape.uint64Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint8Value(BigInt("18446744073709551615")));
+            expectSingleValueResult(frames, new Uint64Value(BigInt("18446744073709551615")));
         }, 1000);
 
         it('Uint128', async () => {
@@ -418,14 +418,14 @@ describe.each([
             expectSingleValueResult(frames, new Float4Value(3.14));
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
-                [new Float8Value(3.141592653589793)],
-                [Shape.object({result: Shape.float8Value()})]
+                [new Float64Value(3.141592653589793)],
+                [Shape.object({result: Shape.float64Value()})]
             );
 
-            expectSingleValueResult(frames, new Float8Value(3.141592653589793));
+            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {
@@ -587,14 +587,14 @@ describe.each([
             expectSingleValueResult(frames, new Int4Value(12345678));
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
-                [new Int8Value(BigInt("9223372036854775807"))],
-                [Shape.object({result: Shape.int8Value()})]
+                [new Int64Value(BigInt("9223372036854775807"))],
+                [Shape.object({result: Shape.int64Value()})]
             );
 
-            expectSingleValueResult(frames, new Int8Value(BigInt("9223372036854775807")));
+            expectSingleValueResult(frames, new Int64Value(BigInt("9223372036854775807")));
         }, 1000);
 
         it('Int128', async () => {
@@ -637,14 +637,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint4Value(4294967295));
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
-                [new Uint8Value(BigInt("18446744073709551615"))],
-                [Shape.object({result: Shape.uint8Value()})]
+                [new Uint64Value(BigInt("18446744073709551615"))],
+                [Shape.object({result: Shape.uint64Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint8Value(BigInt("18446744073709551615")));
+            expectSingleValueResult(frames, new Uint64Value(BigInt("18446744073709551615")));
         }, 1000);
 
         it('Uint128', async () => {
@@ -667,14 +667,14 @@ describe.each([
             expectSingleValueResult(frames, new Float4Value(3.14));
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
-                [new Float8Value(3.141592653589793)],
-                [Shape.object({result: Shape.float8Value()})]
+                [new Float64Value(3.141592653589793)],
+                [Shape.object({result: Shape.float64Value()})]
             );
 
-            expectSingleValueResult(frames, new Float8Value(3.141592653589793));
+            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {

@@ -266,7 +266,7 @@ fn digest_kind() -> SlotKind {
 }
 
 fn inputs(kinds: &[SlotKind], latency: Option<f64>) -> SlotRow {
-	let value = latency.map(Value::float8).unwrap_or_else(Value::none);
+	let value = latency.map(Value::float64).unwrap_or_else(Value::none);
 	slot_row(kinds.iter().map(|_| Some(value.clone())).collect())
 }
 
@@ -277,9 +277,9 @@ fn assert_frame(kinds: &[SlotKind], output: &[Value], frame: &[Option<f64>], con
 			SlotKind::Digest {
 				..
 			} => {
-				let mut digest = Digest::new(ValueType::Float8, PPM).unwrap();
+				let mut digest = Digest::new(ValueType::Float64, PPM).unwrap();
 				for v in &present {
-					digest.add_value(&Value::float8(*v)).unwrap();
+					digest.add_value(&Value::float64(*v)).unwrap();
 				}
 				if present.is_empty() {
 					Value::none()
@@ -288,7 +288,7 @@ fn assert_frame(kinds: &[SlotKind], output: &[Value], frame: &[Option<f64>], con
 				}
 			}
 			SlotKind::Min => {
-				present.iter().copied().reduce(f64::min).map(Value::float8).unwrap_or_else(Value::none)
+				present.iter().copied().reduce(f64::min).map(Value::float64).unwrap_or_else(Value::none)
 			}
 			other => panic!("the frame oracle has no answer for {other:?}"),
 		};
@@ -576,22 +576,22 @@ fn a_zero_row_is_count_zero_typed_sum_zero_kept_last_time_and_none_for_the_rest(
 		SlotKind::Avg,
 		SlotKind::Last,
 	];
-	let types = [None, Some(ValueType::Float8), None, None, None, None, None];
+	let types = [None, Some(ValueType::Float64), None, None, None, None, None];
 	let prior = vec![
-		Value::Int8(3),
-		Value::float8(2.5),
+		Value::Int64(3),
+		Value::float64(2.5),
 		Value::Int4(9),
 		Value::DateTime(at),
 		Value::Int4(1),
-		Value::float8(4.0),
+		Value::float64(4.0),
 		Value::Int4(7),
 	];
 	let zero = zero_rolling(&kinds, &types, &prior).unwrap().expect("a non-zero row must change");
 	assert_eq!(
 		zero,
 		vec![
-			Value::Int8(0),
-			Value::float8(0.0),
+			Value::Int64(0),
+			Value::float64(0.0),
 			Value::Int4(0),
 			Value::DateTime(at),
 			Value::none(),

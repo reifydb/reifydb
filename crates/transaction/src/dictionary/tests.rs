@@ -86,7 +86,7 @@ fn entry_key_of(d: &Dictionary, value: &Value) -> EncodedKey {
 fn intern_commits_the_entry_before_returning_the_id() {
 	let store = MockStore::default();
 	let registry = registry_on(&store);
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 	let value = utf8("wsol");
 
 	assert!(!store.contains(&entry_key_of(&d, &value)), "precondition: nothing is durable yet");
@@ -105,7 +105,7 @@ fn intern_commits_the_entry_before_returning_the_id() {
 fn same_value_shares_one_id_distinct_values_differ() {
 	let store = MockStore::default();
 	let registry = registry_on(&store);
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 
 	let a = registry.intern_batch(&d, &[utf8("wsol")]).unwrap().remove(0);
 	let b = registry.intern_batch(&d, &[utf8("wsol")]).unwrap().remove(0);
@@ -123,7 +123,7 @@ fn same_value_shares_one_id_distinct_values_differ() {
 #[test]
 fn a_cold_registry_resolves_a_durable_value_without_reminting() {
 	let store = MockStore::default();
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 
 	let first = registry_on(&store).intern_batch(&d, &[utf8("wsol")]).unwrap().remove(0);
 
@@ -138,7 +138,7 @@ fn a_cold_registry_resolves_a_durable_value_without_reminting() {
 #[test]
 fn restart_reseeds_the_counter_above_every_issued_id() {
 	let store = MockStore::default();
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 
 	let ids: Vec<u128> = ["a", "b", "c"]
 		.iter()
@@ -160,7 +160,7 @@ fn restart_reseeds_the_counter_above_every_issued_id() {
 fn a_batch_of_new_values_produces_exactly_one_commit() {
 	let store = MockStore::default();
 	let registry = registry_on(&store);
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 
 	let values: Vec<Value> = (0..8).map(|i| utf8(&format!("mint-{i}"))).collect();
 	let outcomes = registry.intern_batch(&d, &values).unwrap();
@@ -174,7 +174,7 @@ fn a_batch_of_new_values_produces_exactly_one_commit() {
 fn a_batch_dedupes_a_repeated_value_to_one_id() {
 	let store = MockStore::default();
 	let registry = registry_on(&store);
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 
 	let outcomes = registry.intern_batch(&d, &[utf8("wsol"), utf8("usdc"), utf8("wsol")]).unwrap();
 
@@ -187,7 +187,7 @@ fn a_batch_dedupes_a_repeated_value_to_one_id() {
 fn two_threads_interning_the_same_new_value_agree_on_one_id() {
 	let store = MockStore::default();
 	let registry = registry_on(&store);
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 
 	let ids: Vec<u128> = thread::scope(|scope| {
 		let handles: Vec<_> = (0..8)
@@ -210,7 +210,7 @@ fn two_threads_interning_the_same_new_value_agree_on_one_id() {
 fn a_hash_collision_is_refused_not_aliased() {
 	let store = MockStore::default();
 	let registry = registry_on(&store);
-	let d = dict(ValueType::Uint8);
+	let d = dict(ValueType::Uint64);
 
 	let value = utf8("wsol");
 	let bytes = to_stdvec(&value).unwrap();

@@ -122,7 +122,7 @@ impl Shape {
 	/// The output row, column for column, in the order the operator publishes them.
 	///
 	/// The widths are measured from the operator rather than assumed, and the derived column is where
-	/// that matters: arithmetic promotes, so an int8 payload times a literal comes out int128 - the same
+	/// that matters: arithmetic promotes, so an int64 payload times a literal comes out int128 - the same
 	/// promotion `math::sum` applies. A column that merely passes through keeps its width.
 	/// `the_rowwise_operators_emit_what_their_oracles_render` is what pins this.
 	pub fn render(self, row: &RowwiseRow) -> Vec<Value> {
@@ -130,9 +130,9 @@ impl Shape {
 		match self {
 			Shape::Filter {
 				..
-			} => vec![Value::Int4(row.identity()), Value::Int8(row.value)],
+			} => vec![Value::Int4(row.identity()), Value::Int64(row.value)],
 			Shape::Map => vec![Value::Int4(row.identity()), derived],
-			Shape::Extend => vec![Value::Int4(row.identity()), Value::Int8(row.value), derived],
+			Shape::Extend => vec![Value::Int4(row.identity()), Value::Int64(row.value), derived],
 		}
 	}
 }

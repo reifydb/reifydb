@@ -49,10 +49,10 @@ impl BaseVTable for SystemFlowEdges {
 
 		let edges = CatalogStore::list_flow_edges_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, edges.len());
-		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint8, edges.len());
-		let mut sources = ColumnBuilder::with_capacity(ValueType::Uint8, edges.len());
-		let mut targets = ColumnBuilder::with_capacity(ValueType::Uint8, edges.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
+		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
+		let mut sources = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
+		let mut targets = ColumnBuilder::with_capacity(ValueType::Uint64, edges.len());
 
 		for edge in edges {
 			ids.push(edge.id.0);

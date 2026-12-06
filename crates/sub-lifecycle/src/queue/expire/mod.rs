@@ -285,7 +285,7 @@ impl LifecycleTask for QueueExpireTask {
 	#[instrument(name = "queue::expire::slice", level = "debug", skip_all, fields(scanned = Empty, deleted = Empty))]
 	fn run_slice(&mut self) -> Progress {
 		let now = self.clock.now();
-		let budget = (self.config.get_config_uint8(ConfigKey::QueueExpireBatchSize) as usize).max(1);
+		let budget = (self.config.get_config_uint64(ConfigKey::QueueExpireBatchSize) as usize).max(1);
 
 		let queues = match self.queues() {
 			Ok(queues) => queues,

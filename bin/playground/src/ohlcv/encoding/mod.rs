@@ -45,9 +45,8 @@ impl BlockEncoding for OhlcvEncoding {
 				.find(|field| field.name() == &column)
 				.ok_or_else(|| invalid(format!("`{column}` is not a column of the series")))?;
 			if field.data_type() != &DataType::Int64 || field.is_nullable() {
-				return Err(
-					invalid(format!("`{column}` must be int8, found {}", field.data_type())).into()
-				);
+				return Err(invalid(format!("`{column}` must be int64, found {}", field.data_type()))
+					.into());
 			}
 			columns.push(column);
 		}
@@ -190,7 +189,7 @@ fn copied(batch: &RecordBatch, name: &str) -> Result<ArrayRef, ValueError> {
 fn int64(batch: &RecordBatch, name: &str) -> Result<Vec<i64>, ValueError> {
 	let array = copied(batch, name)?;
 	let values =
-		array.as_any().downcast_ref::<Int64Array>().ok_or_else(|| invalid(format!("`{name}` is not int8")))?;
+		array.as_any().downcast_ref::<Int64Array>().ok_or_else(|| invalid(format!("`{name}` is not int64")))?;
 	Ok(values.values().to_vec())
 }
 
@@ -199,7 +198,7 @@ fn uint64(batch: &RecordBatch, name: &str) -> Result<Vec<u64>, ValueError> {
 	let values = array
 		.as_any()
 		.downcast_ref::<UInt64Array>()
-		.ok_or_else(|| invalid(format!("`{name}` is not uint8")))?;
+		.ok_or_else(|| invalid(format!("`{name}` is not uint64")))?;
 	Ok(values.values().to_vec())
 }
 

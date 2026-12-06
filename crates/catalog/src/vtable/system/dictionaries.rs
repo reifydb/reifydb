@@ -63,8 +63,8 @@ impl BaseVTable for SystemDictionaries {
 		}
 
 		let columns = vec![
-			factory::uint8("id", ids),
-			factory::uint8("namespace_id", namespace_ids),
+			factory::uint64("id", ids),
+			factory::uint64("namespace_id", namespace_ids),
 			factory::utf8("name", names),
 			factory::utf8("value_type", value_types),
 			factory::utf8("id_type", id_types),

@@ -74,14 +74,14 @@ fn int4_slice<'a>(view: &ColumnView<'a>) -> &'a [i32] {
 
 fn schema() -> Vec<(String, ValueType, bool)> {
 	vec![
-		(SystemColumn::RowNumbers.name().to_string(), ValueType::Uint8, false),
+		(SystemColumn::RowNumbers.name().to_string(), ValueType::Uint64, false),
 		("value".to_string(), ValueType::Int4, false),
 		(SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false),
 		("label".to_string(), ValueType::Utf8, false),
 		(SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false),
 		("maybe".to_string(), ValueType::Int4, true),
 		(SystemColumn::Time.name().to_string(), ValueType::DateTime, false),
-		(SystemColumn::CommitVersion.name().to_string(), ValueType::Uint8, false),
+		(SystemColumn::CommitVersion.name().to_string(), ValueType::Uint64, false),
 	]
 }
 
@@ -92,7 +92,7 @@ fn fixture(bounds: &[usize]) -> Arc<BlockData> {
 	for window in bounds.windows(2) {
 		let rows = window[0]..window[1];
 		let buffers = [
-			factory::uint8(SystemColumn::RowNumbers.name(), rows.clone().map(row_number)),
+			factory::uint64(SystemColumn::RowNumbers.name(), rows.clone().map(row_number)),
 			factory::int4("value", rows.clone().map(value)),
 			factory::datetime(SystemColumn::CreatedAt.name(), rows.clone().map(created_at)),
 			factory::utf8("label", rows.clone().map(label)),
@@ -103,7 +103,7 @@ fn fixture(bounds: &[usize]) -> Arc<BlockData> {
 				rows.clone().map(defined).collect::<Vec<_>>(),
 			),
 			factory::datetime(SystemColumn::Time.name(), rows.clone().map(time)),
-			factory::uint8(SystemColumn::CommitVersion.name(), rows.clone().map(commit_version)),
+			factory::uint64(SystemColumn::CommitVersion.name(), rows.clone().map(commit_version)),
 		];
 		for ((slot, buffer), (_, ty, _)) in per_column.iter_mut().zip(buffers).zip(&schema) {
 			let compressed = compressor.compress(ty.clone(), &buffer).unwrap();

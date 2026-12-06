@@ -97,10 +97,10 @@ pub fn full_chaos(steps: u32) -> Scenario {
 /// skipping rows whose measured column is missing.
 pub fn maybe_none_f64(lo: f64, hi: f64) -> ColumnSampler {
 	samplers::select(&[
-		Value::float8(lo),
-		Value::float8((lo + hi) / 2.0),
-		Value::float8(hi),
-		Value::none_of(ValueType::Float8),
+		Value::float64(lo),
+		Value::float64((lo + hi) / 2.0),
+		Value::float64(hi),
+		Value::none_of(ValueType::Float64),
 	])
 }
 
@@ -890,8 +890,8 @@ pub fn tumbling_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("slot", ValueType::Uint8),
-			RowShapeField::unconstrained("size", ValueType::Float8),
+			RowShapeField::unconstrained("slot", ValueType::Uint64),
+			RowShapeField::unconstrained("size", ValueType::Float64),
 		],
 	)
 }
@@ -901,8 +901,8 @@ pub fn ohlcv_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("slot", ValueType::Uint8),
-			RowShapeField::unconstrained("price", ValueType::Float8),
+			RowShapeField::unconstrained("slot", ValueType::Uint64),
+			RowShapeField::unconstrained("price", ValueType::Float64),
 		],
 	)
 }
@@ -912,8 +912,8 @@ pub fn rolling_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("ts", ValueType::Uint8),
-			RowShapeField::unconstrained("value", ValueType::Float8),
+			RowShapeField::unconstrained("ts", ValueType::Uint64),
+			RowShapeField::unconstrained("value", ValueType::Float64),
 		],
 	)
 }
@@ -923,9 +923,9 @@ pub fn rolling_top_k_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("ts", ValueType::Uint8),
-			RowShapeField::unconstrained("trader", ValueType::Uint8),
-			RowShapeField::unconstrained("volume", ValueType::Float8),
+			RowShapeField::unconstrained("ts", ValueType::Uint64),
+			RowShapeField::unconstrained("trader", ValueType::Uint64),
+			RowShapeField::unconstrained("volume", ValueType::Float64),
 		],
 	)
 }
@@ -935,8 +935,8 @@ pub fn carry_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("ts", ValueType::Uint8),
-			RowShapeField::unconstrained("price", ValueType::Float8),
+			RowShapeField::unconstrained("ts", ValueType::Uint64),
+			RowShapeField::unconstrained("price", ValueType::Float64),
 		],
 	)
 }
@@ -952,8 +952,8 @@ pub fn volume_out_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			field("group", ValueType::Utf8),
-			field("window_start", ValueType::Uint8),
-			field("volume", ValueType::Float8),
+			field("window_start", ValueType::Uint64),
+			field("volume", ValueType::Float64),
 		],
 	)
 }
@@ -963,8 +963,8 @@ pub fn minimum_out_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			field("group", ValueType::Utf8),
-			field("window_start", ValueType::Uint8),
-			field("min", ValueType::Float8),
+			field("window_start", ValueType::Uint64),
+			field("min", ValueType::Float64),
 		],
 	)
 }
@@ -974,11 +974,11 @@ pub fn ohlcv_out_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			field("group", ValueType::Utf8),
-			field("window_start", ValueType::Uint8),
-			field("open", ValueType::Float8),
-			field("high", ValueType::Float8),
-			field("low", ValueType::Float8),
-			field("close", ValueType::Float8),
+			field("window_start", ValueType::Uint64),
+			field("open", ValueType::Float64),
+			field("high", ValueType::Float64),
+			field("low", ValueType::Float64),
+			field("close", ValueType::Float64),
 		],
 	)
 }
@@ -988,7 +988,7 @@ pub fn rolling_out_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			field("group", ValueType::Utf8),
-			field("rolling_sum", ValueType::Float8),
+			field("rolling_sum", ValueType::Float64),
 			field("windows", ValueType::Uint4),
 		],
 	)
@@ -1000,8 +1000,8 @@ pub fn top_out_shape() -> RowShape {
 		vec![
 			field("group", ValueType::Utf8),
 			field("rank", ValueType::Uint4),
-			field("trader", ValueType::Uint8),
-			field("volume", ValueType::Float8),
+			field("trader", ValueType::Uint64),
+			field("volume", ValueType::Float64),
 		],
 	)
 }
@@ -1011,9 +1011,9 @@ pub fn carry_out_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			field("group", ValueType::Utf8),
-			field("window_start", ValueType::Uint8),
-			field("sum", ValueType::Float8),
-			field("carry_in", ValueType::Float8),
+			field("window_start", ValueType::Uint64),
+			field("sum", ValueType::Float64),
+			field("carry_in", ValueType::Float64),
 			field("has_carry", ValueType::Boolean),
 		],
 	)
@@ -1024,8 +1024,8 @@ pub fn velocity_out_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			field("group", ValueType::Utf8),
-			field("recent", ValueType::Float8),
-			field("baseline", ValueType::Float8),
+			field("recent", ValueType::Float64),
+			field("baseline", ValueType::Float64),
 			field("windows", ValueType::Uint4),
 		],
 	)

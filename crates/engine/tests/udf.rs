@@ -56,7 +56,7 @@ fn ints(frames: &[Frame]) -> Vec<i64> {
 			Value::Int1(v) => v as i64,
 			Value::Int2(v) => v as i64,
 			Value::Int4(v) => v as i64,
-			Value::Int8(v) => v,
+			Value::Int64(v) => v,
 			Value::Int128(v) => v as i64,
 			other => panic!("expected integer, got {:?}", other),
 		})

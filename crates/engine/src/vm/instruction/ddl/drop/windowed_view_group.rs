@@ -101,7 +101,7 @@ pub(crate) fn drop_windowed_view_group(
 	}
 
 	single_row([
-		("id", Value::Uint8(group_id.0)),
+		("id", Value::Uint64(group_id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("group", Value::Utf8(plan.group.text().to_string())),
 		("dropped", Value::Boolean(true)),

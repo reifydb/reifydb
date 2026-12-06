@@ -10,7 +10,7 @@ use arrow_array::{Array, ArrayRef};
 use arrow_buffer::NullBuffer;
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
-	factory::{from_many, int8, int8_with_bitvec, none, utf8_repeated},
+	factory::{from_many, int64, int64_with_bitvec, none, utf8_repeated},
 	nulls::with_nulls,
 };
 use reifydb_routine::function::math::{
@@ -67,7 +67,7 @@ impl Constant {
 		match self {
 			Constant::Value(value) => from_many("constant", value.clone(), len),
 			Constant::Some(value) => {
-				with_nulls(int8("constant", vec![*value; len]), NullBuffer::new_valid(len)).unwrap()
+				with_nulls(int64("constant", vec![*value; len]), NullBuffer::new_valid(len)).unwrap()
 			}
 			Constant::None => none("constant", len),
 			Constant::Text(text) => utf8_repeated("constant", text, len),
@@ -76,11 +76,11 @@ impl Constant {
 }
 
 fn left_column() -> (FieldRef, ArrayRef) {
-	int8_with_bitvec("left", [i64::MAX, i64::MIN, 7, -3, 0], vec![true, true, false, true, true])
+	int64_with_bitvec("left", [i64::MAX, i64::MIN, 7, -3, 0], vec![true, true, false, true, true])
 }
 
 fn right_column() -> (FieldRef, ArrayRef) {
-	int8("right", [i64::MAX, -1, 2, 0, 5])
+	int64("right", [i64::MAX, -1, 2, 0, 5])
 }
 
 fn outcome<F: Function>(function: &F, args: &[(FieldRef, ArrayRef)]) -> Result<Result<ArrayRef, String>, String> {
@@ -146,11 +146,11 @@ fn describe(constant: &Constant) -> String {
 
 fn operands() -> Vec<Constant> {
 	vec![
-		Constant::Value(Value::Int8(i64::MAX)),
-		Constant::Value(Value::Int8(i64::MIN)),
-		Constant::Value(Value::Int8(-1)),
-		Constant::Value(Value::Int8(2)),
-		Constant::Value(Value::Int8(0)),
+		Constant::Value(Value::Int64(i64::MAX)),
+		Constant::Value(Value::Int64(i64::MIN)),
+		Constant::Value(Value::Int64(-1)),
+		Constant::Value(Value::Int64(2)),
+		Constant::Value(Value::Int64(0)),
 		Constant::Some(i64::MAX),
 		Constant::Some(3),
 		Constant::None,
@@ -195,7 +195,7 @@ fn check_three<F: Function>(name: &str, function: F, third: Vec<Constant>, wrong
 }
 
 fn fallbacks() -> Vec<Constant> {
-	vec![Constant::Value(Value::Int8(5)), Constant::Some(6), Constant::None]
+	vec![Constant::Value(Value::Int64(5)), Constant::Some(6), Constant::None]
 }
 
 fn messages() -> Vec<Constant> {

@@ -34,7 +34,7 @@ fn partitioned_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("create namespace test");
 	db.admin(
-		"create series test::s { ts: int8, region: utf8, n: int4 } with { key: ts, partition: { by: { region } } }",
+		"create series test::s { ts: int64, region: utf8, n: int4 } with { key: ts, partition: { by: { region } } }",
 	);
 	db.command(
 		"insert test::s [{ ts: 10, region: \"us\", n: 1 }, { ts: 20, region: \"us\", n: 2 }, \
@@ -88,7 +88,7 @@ fn tagged_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("create namespace test");
 	db.admin("create enum test::kind { Alpha, Beta }");
-	db.admin("create series test::t { ts: int8, n: int4 } with { key: ts, tag: test::kind }");
+	db.admin("create series test::t { ts: int64, n: int4 } with { key: ts, tag: test::kind }");
 	db.command(
 		"insert test::t [{ ts: 10, tag: 0, n: 1 }, { ts: 20, tag: 0, n: 2 }, \
 		 { ts: 20, tag: 1, n: 3 }, { ts: 30, tag: 1, n: 4 }]",

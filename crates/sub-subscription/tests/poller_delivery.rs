@@ -78,8 +78,8 @@ impl WireSink for RecordingSink {
 fn first_value(columns: &RecordBatch) -> i64 {
 	match ColumnView::try_from((columns.column(0), columns.schema_ref().field(0))).expect("one column").get_value(0)
 	{
-		Value::Int8(value) => value,
-		other => panic!("expected Int8, got {other:?}"),
+		Value::Int64(value) => value,
+		other => panic!("expected Int64, got {other:?}"),
 	}
 }
 
@@ -89,7 +89,7 @@ fn stage(id: SubscriptionId, values: &[i64]) -> HashMap<SubscriptionId, Vec<Stag
 		id,
 		values.iter()
 			.copied()
-			.map(|value| (DiffType::Insert, single_row([("v", Value::Int8(value))]).unwrap()))
+			.map(|value| (DiffType::Insert, single_row([("v", Value::Int64(value))]).unwrap()))
 			.collect(),
 	);
 	staged

@@ -37,14 +37,14 @@ fn every_type_pair_computes_like_the_old_path() {
 }
 
 #[test]
-fn int4_plus_int4_declares_an_int8_field() {
+fn int4_plus_int4_declares_an_int64_field() {
 	// The declared field is what every node above reads, so it must be the promoted type, not the left type.
 	let env = Env::new();
 	let input = batch(vec![factory::int4("l", [1]), factory::int4("r", [2])]);
 
 	let lowered = env.lowered(&arith("+", column("l"), column("r")), input).unwrap();
 
-	assert_eq!(from_field(&lowered.0).unwrap().value_type, Some(ValueType::Int8));
+	assert_eq!(from_field(&lowered.0).unwrap().value_type, Some(ValueType::Int64));
 }
 
 #[test]

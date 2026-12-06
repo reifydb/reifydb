@@ -21,15 +21,15 @@ const NUMERIC: Readonly<Record<string, Numeric>> = {
     Int1: {kind: 'int', bits: 8},
     Int2: {kind: 'int', bits: 16},
     Int4: {kind: 'int', bits: 32},
-    Int8: {kind: 'int', bits: 64},
+    Int64: {kind: 'int', bits: 64},
     Int128: {kind: 'int', bits: 128},
     Uint1: {kind: 'uint', bits: 8},
     Uint2: {kind: 'uint', bits: 16},
     Uint4: {kind: 'uint', bits: 32},
-    Uint8: {kind: 'uint', bits: 64},
+    Uint64: {kind: 'uint', bits: 64},
     Uint128: {kind: 'uint', bits: 128},
     Float4: {kind: 'float', bits: 32},
-    Float8: {kind: 'float', bits: 64},
+    Float64: {kind: 'float', bits: 64},
 };
 
 /** Whether every value of `actual` is representable as `target`, the type a value shape names. */

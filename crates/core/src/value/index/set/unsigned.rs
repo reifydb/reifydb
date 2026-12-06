@@ -66,7 +66,7 @@ impl IndexShape {
 	pub fn set_u64(&self, key: &mut EncodedIndexKey, index: usize, value: impl Into<u64>) {
 		let field = &self.fields[index];
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint8);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint64);
 		}
 		key.set_valid(index, true);
 
@@ -102,7 +102,7 @@ impl IndexShape {
 	pub fn set_row_number(&self, key: &mut EncodedIndexKey, index: usize, value: impl Into<u64>) {
 		let field = &self.fields[index];
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint8);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint64);
 		}
 		key.set_valid(index, true);
 

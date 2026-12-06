@@ -29,7 +29,7 @@ fn scalar_targets() -> Vec<ValueType> {
 	vec![
 		ValueType::Utf8,
 		ValueType::Int4,
-		ValueType::Float8,
+		ValueType::Float64,
 		ValueType::DECIMAL,
 		ValueType::Boolean,
 		ValueType::Blob,

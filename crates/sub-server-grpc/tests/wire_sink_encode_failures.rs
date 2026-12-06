@@ -44,7 +44,7 @@ fn unencodable_digest() -> (FieldRef, ArrayRef) {
 	named(
 		"a",
 		FieldType::from(digest_type),
-		Arc::new(digest_array([Some(Digest::new(ValueType::Float8, 10_000).unwrap())])),
+		Arc::new(digest_array([Some(Digest::new(ValueType::Float64, 10_000).unwrap())])),
 	)
 }
 

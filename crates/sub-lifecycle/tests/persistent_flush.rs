@@ -93,7 +93,7 @@ struct StubConfig(u64);
 impl GetConfig for StubConfig {
 	fn get_config(&self, key: ConfigKey) -> Value {
 		match key {
-			ConfigKey::MultiFlushSliceBytes => Value::Uint8(self.0),
+			ConfigKey::MultiFlushSliceBytes => Value::Uint64(self.0),
 			other => panic!("the persistent flush task must not read config key {other}"),
 		}
 	}
@@ -164,7 +164,7 @@ fn the_catalog_default_budget_matches_the_engine_compiled_fallback() {
 	// silently different sizes.
 	assert_eq!(
 		ConfigKey::MultiFlushSliceBytes.value_default(),
-		Value::Uint8(FLUSH_BYTE_BUDGET.as_bytes()),
+		Value::Uint64(FLUSH_BYTE_BUDGET.as_bytes()),
 		"the catalog default and the engine fallback must be the same number of bytes"
 	);
 	assert_eq!(

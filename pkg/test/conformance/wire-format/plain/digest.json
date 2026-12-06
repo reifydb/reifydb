@@ -13,7 +13,7 @@
             "type": {
               "Digest": {
                 "accuracy": 10000,
-                "inner": "Float8"
+                "inner": "Float64"
               }
             }
           }
@@ -38,7 +38,7 @@
               "Option": {
                 "Digest": {
                   "accuracy": 1000,
-                  "inner": "Float8"
+                  "inner": "Float64"
                 }
               }
             }
@@ -106,7 +106,7 @@
             "type": {
               "Digest": {
                 "accuracy": 50000,
-                "inner": "Float8"
+                "inner": "Float64"
               }
             }
           }
@@ -124,7 +124,7 @@
             "type": {
               "Digest": {
                 "accuracy": 10000,
-                "inner": "Float8"
+                "inner": "Float64"
               }
             }
           }
@@ -145,7 +145,7 @@
               "Option": {
                 "Digest": {
                   "accuracy": 10000,
-                  "inner": "Float8"
+                  "inner": "Float64"
                 }
               }
             }
@@ -181,7 +181,7 @@
               "Option": {
                 "Digest": {
                   "accuracy": 1000,
-                  "inner": "Float8"
+                  "inner": "Float64"
                 }
               }
             }

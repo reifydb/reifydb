@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue, Float4Value, Float8Value,
-    Int1Value, Int2Value, Int4Value, Int8Value, Int128Value, DurationValue,
-    TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint8Value,
+    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue, Float4Value, Float64Value,
+    Int1Value, Int2Value, Int4Value, Int64Value, Int128Value, DurationValue,
+    TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, decode
 } from '../../src';
 import {NONE_VALUE} from '../../src/constant';
@@ -256,12 +256,12 @@ describe('Value encode method', () => {
         const intTypes = [
             {name: 'Int1Value', constructor: Int1Value, testValue: 42, expectBigInt: false},
             {name: 'Int2Value', constructor: Int2Value, testValue: 1000, expectBigInt: false},
-            {name: 'Int8Value', constructor: Int8Value, testValue: 123456789, expectBigInt: true},
+            {name: 'Int64Value', constructor: Int64Value, testValue: 123456789, expectBigInt: true},
             {name: 'Int128Value', constructor: Int128Value, testValue: 12345, expectBigInt: true},
             {name: 'Uint1Value', constructor: Uint1Value, testValue: 42, expectBigInt: false},
             {name: 'Uint2Value', constructor: Uint2Value, testValue: 1000, expectBigInt: false},
             {name: 'Uint4Value', constructor: Uint4Value, testValue: 123456789, expectBigInt: false},
-            {name: 'Uint8Value', constructor: Uint8Value, testValue: 123456789, expectBigInt: true},
+            {name: 'Uint64Value', constructor: Uint64Value, testValue: 123456789, expectBigInt: true},
             {name: 'Uint128Value', constructor: Uint128Value, testValue: 12345, expectBigInt: true}
         ] as const;
 
@@ -283,11 +283,11 @@ describe('Value encode method', () => {
     });
 
     describe('All float types', () => {
-        it('should encode Float8Value and be parseable', () => {
-            const value = new Float8Value(3.141592653589793);
+        it('should encode Float64Value and be parseable', () => {
+            const value = new Float64Value(3.141592653589793);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Float8');
+            expect(encoded.type).toBe('Float64');
             expect(encoded.value).toBe('3.141592653589793');
 
             const decoded = decode(encoded);
@@ -336,10 +336,10 @@ describe('Value encode method', () => {
             expect(decoded.valueOf()).toBeUndefined();
         });
 
-        it('should encode a none Float8 through NoneValue', () => {
-            // a none travels as an option type, so a bare Float8 can never carry the marker
-            const encoded = new NoneValue('Float8').encode();
-            expect(encoded.type).toEqual({Option: 'Float8'});
+        it('should encode a none Float64 through NoneValue', () => {
+            // a none travels as an option type, so a bare Float64 can never carry the marker
+            const encoded = new NoneValue('Float64').encode();
+            expect(encoded.type).toEqual({Option: 'Float64'});
             expect(encoded.value).toBe(NONE_VALUE);
             const decoded = decode(encoded);
             expect(decoded).toBeInstanceOf(NoneValue);
@@ -417,8 +417,8 @@ describe('Value encode method', () => {
         });
 
         const allIntTypes = [
-            'Int1', 'Int2', 'Int4', 'Int8', 'Int128',
-            'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint128'
+            'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
+            'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128'
         ] as const;
 
         allIntTypes.forEach(name => {

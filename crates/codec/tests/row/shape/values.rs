@@ -91,7 +91,7 @@ fn test_set_with_empty_and_large_utf8() {
 
 #[test]
 fn test_get_from_dynamic_content() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int8, ValueType::Utf8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int64, ValueType::Utf8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set_utf8(&mut row, 0, "test_string");
@@ -108,8 +108,8 @@ fn test_get_from_dynamic_content() {
 	}
 
 	match value1 {
-		Value::Int8(i) => assert_eq!(i, 9876543210),
-		_ => panic!("Expected Int8 value"),
+		Value::Int64(i) => assert_eq!(i, 9876543210),
+		_ => panic!("Expected Int64 value"),
 	}
 
 	match value2 {
@@ -150,13 +150,13 @@ fn test_get_all_types_including_utf8() {
 			ValueType::Int1,
 			ValueType::Int2,
 			ValueType::Int4,
-			ValueType::Int8,
+			ValueType::Int64,
 			ValueType::Uint1,
 			ValueType::Uint2,
 			ValueType::Uint4,
-			ValueType::Uint8,
+			ValueType::Uint64,
 			ValueType::Float4,
-			ValueType::Float8,
+			ValueType::Float64,
 			ValueType::Utf8,
 		],
 	);
@@ -181,13 +181,13 @@ fn test_get_all_types_including_utf8() {
 	assert_eq!(values[1], Value::Int1(-42));
 	assert_eq!(values[2], Value::Int2(-1000));
 	assert_eq!(values[3], Value::Int4(-50000));
-	assert_eq!(values[4], Value::Int8(-3000000000));
+	assert_eq!(values[4], Value::Int64(-3000000000));
 	assert_eq!(values[5], Value::Uint1(200));
 	assert_eq!(values[6], Value::Uint2(50000));
 	assert_eq!(values[7], Value::Uint4(3000000000));
-	assert_eq!(values[8], Value::Uint8(15000000000000000000));
+	assert_eq!(values[8], Value::Uint64(15000000000000000000));
 	assert_eq!(values[9], Value::Float4(OrderedF32::try_from(2.5f32).unwrap()));
-	assert_eq!(values[10], Value::Float8(OrderedF64::try_from(123.456789f64).unwrap()));
+	assert_eq!(values[10], Value::Float64(OrderedF64::try_from(123.456789f64).unwrap()));
 	assert_eq!(values[11], Value::Utf8("dynamic_string".to_string()));
 }
 
@@ -229,10 +229,10 @@ fn test_set_values_unicode_strings() {
 
 #[test]
 fn test_static_fields_only_no_dynamic_with_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Boolean, ValueType::Int4, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
-	let values = vec![Value::Boolean(false), Value::Int4(999), Value::Float8(OrderedF64::try_from(E).unwrap())];
+	let values = vec![Value::Boolean(false), Value::Int4(999), Value::Float64(OrderedF64::try_from(E).unwrap())];
 
 	shape.set_values(&mut row, &values);
 
@@ -483,15 +483,15 @@ fn test_all_types_comprehensive() {
 			ValueType::Int1,
 			ValueType::Int2,
 			ValueType::Int4,
-			ValueType::Int8,
+			ValueType::Int64,
 			ValueType::Int128,
 			ValueType::Uint1,
 			ValueType::Uint2,
 			ValueType::Uint4,
-			ValueType::Uint8,
+			ValueType::Uint64,
 			ValueType::Uint128,
 			ValueType::Float4,
-			ValueType::Float8,
+			ValueType::Float64,
 			ValueType::Utf8,
 			ValueType::Date,
 			ValueType::DateTime,
@@ -509,15 +509,15 @@ fn test_all_types_comprehensive() {
 		Value::Int1(-128),
 		Value::Int2(-32768),
 		Value::Int4(-2147483648),
-		Value::Int8(-9223372036854775808),
+		Value::Int64(-9223372036854775808),
 		Value::Int128(-170141183460469231731687303715884105728),
 		Value::Uint1(255),
 		Value::Uint2(65535),
 		Value::Uint4(4294967295),
-		Value::Uint8(18446744073709551615),
+		Value::Uint64(18446744073709551615),
 		Value::Uint128(340282366920938463463374607431768211455),
 		Value::Float4(OrderedF32::try_from(PI).unwrap()),
-		Value::Float8(OrderedF64::try_from(E).unwrap()),
+		Value::Float64(OrderedF64::try_from(E).unwrap()),
 		Value::Utf8("comprehensive test".to_string()),
 		Value::Date(Date::new(2025, 12, 31).unwrap()),
 		Value::DateTime(DateTime::new(2025, 1, 1, 0, 0, 0, 0).unwrap()),
@@ -571,7 +571,7 @@ fn test_dictionary_id_roundtrip_u2() {
 
 #[test]
 fn test_dictionary_id_roundtrip_u8() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(99u64), ValueType::Uint8);
+	let constraint = TypeConstraint::dictionary(DictionaryId::from(99u64), ValueType::Uint64);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("tag", constraint)]);
 
 	let mut row = shape.allocate_table();

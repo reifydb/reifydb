@@ -79,28 +79,28 @@ fn bools(column: (FieldRef, ArrayRef)) -> Vec<Option<bool>> {
 #[test]
 fn nan_equals_nan() {
 	// IEEE says NaN != NaN, so without the NaN rule a NaN value would never equal itself.
-	let result = compare::<Equal>(factory::float8("", [f64::NAN]), factory::float8("", [f64::NAN]));
+	let result = compare::<Equal>(factory::float64("", [f64::NAN]), factory::float64("", [f64::NAN]));
 	assert_eq!(bools(result), vec![Some(true)]);
 }
 
 #[test]
 fn nan_above_every_number() {
 	// IEEE leaves NaN unordered, so without the NaN rule sort and filter would disagree on it.
-	let result = compare::<GreaterThan>(factory::float8("", [f64::NAN]), factory::float8("", [1.0]));
+	let result = compare::<GreaterThan>(factory::float64("", [f64::NAN]), factory::float64("", [1.0]));
 	assert_eq!(bools(result), vec![Some(true)]);
 }
 
 #[test]
 fn negative_zero_equals_zero() {
 	// A bitwise or total-order compare splits -0.0 from 0.0; the compare must never do that.
-	let result = compare::<Equal>(factory::float8("", [-0.0]), factory::float8("", [0.0]));
+	let result = compare::<Equal>(factory::float64("", [-0.0]), factory::float64("", [0.0]));
 	assert_eq!(bools(result), vec![Some(true)]);
 }
 
 #[test]
-fn float4_nan_equals_float8_nan() {
-	// The float4 to float8 cast must keep a NaN a NaN, otherwise mixed-width NaNs differ.
-	let result = compare::<Equal>(factory::float4("", [f32::NAN]), factory::float8("", [f64::NAN]));
+fn float4_nan_equals_float64_nan() {
+	// The float4 to float64 cast must keep a NaN a NaN, otherwise mixed-width NaNs differ.
+	let result = compare::<Equal>(factory::float4("", [f32::NAN]), factory::float64("", [f64::NAN]));
 	assert_eq!(bools(result), vec![Some(true)]);
 }
 
@@ -128,7 +128,7 @@ fn one_row_left_side() {
 #[test]
 fn signed_vs_unsigned_never_wraps() {
 	// Casting -1 into u64 or u64::MAX into i64 would flip this; the common type must hold both.
-	let result = compare::<LessThan>(factory::int8("", [-1]), factory::uint8("", [u64::MAX]));
+	let result = compare::<LessThan>(factory::int64("", [-1]), factory::uint64("", [u64::MAX]));
 	assert_eq!(bools(result), vec![Some(true)]);
 }
 
@@ -204,7 +204,7 @@ fn length_mismatch() {
 }
 
 fn floats<Op: CompareOp>(left: &[f64], right: &[f64]) -> Vec<Option<bool>> {
-	bools(compare::<Op>(factory::float8("", left.to_vec()), factory::float8("", right.to_vec())))
+	bools(compare::<Op>(factory::float64("", left.to_vec()), factory::float64("", right.to_vec())))
 }
 
 #[test]
@@ -244,8 +244,8 @@ fn negative_zero_is_neither_below_nor_above_zero() {
 #[test]
 fn a_one_row_float_side_is_compared_against_every_row() {
 	// A one-row side is broadcast, so it must be read once per row on either side, never only at row 0.
-	let column = || factory::float8("", [1.0, f64::NAN, 3.0]);
-	let one = || factory::float8("", [f64::NAN]);
+	let column = || factory::float64("", [1.0, f64::NAN, 3.0]);
+	let one = || factory::float64("", [f64::NAN]);
 	assert_eq!(bools(compare::<Equal>(column(), one())), vec![Some(false), Some(true), Some(false)]);
 	assert_eq!(bools(compare::<LessThan>(one(), column())), vec![Some(false), Some(false), Some(false)]);
 	assert_eq!(bools(compare::<LessThan>(column(), one())), vec![Some(true), Some(false), Some(true)]);
@@ -254,20 +254,20 @@ fn a_one_row_float_side_is_compared_against_every_row() {
 #[test]
 fn a_none_float_row_gives_none_on_either_side_and_with_a_one_row_side() {
 	// The float loop builds its own result, so it must carry the none mask the Arrow kernel used to.
-	let with_none = || factory::float8_with_bitvec("", [1.0, f64::NAN], vec![true, false]);
-	let result = compare::<Equal>(with_none(), factory::float8("", [1.0, f64::NAN]));
+	let with_none = || factory::float64_with_bitvec("", [1.0, f64::NAN], vec![true, false]);
+	let result = compare::<Equal>(with_none(), factory::float64("", [1.0, f64::NAN]));
 	assert_eq!(bools(result), vec![Some(true), None]);
-	let result = compare::<Equal>(factory::float8("", [1.0, f64::NAN]), with_none());
+	let result = compare::<Equal>(factory::float64("", [1.0, f64::NAN]), with_none());
 	assert_eq!(bools(result), vec![Some(true), None]);
-	let result = compare::<Equal>(with_none(), factory::float8("", [1.0]));
+	let result = compare::<Equal>(with_none(), factory::float64("", [1.0]));
 	assert_eq!(bools(result), vec![Some(true), None]);
-	let result = compare::<Equal>(factory::float8("", [1.0]), with_none());
+	let result = compare::<Equal>(factory::float64("", [1.0]), with_none());
 	assert_eq!(bools(result), vec![Some(true), None]);
 }
 
 #[test]
 fn float4_columns_follow_the_same_rules_without_a_cast() {
-	// Two float4 columns skip the float8 cast, so the float4 path needs its own pin.
+	// Two float4 columns skip the float64 cast, so the float4 path needs its own pin.
 	let left = factory::float4("", [-0.0, f32::NAN, 1.0]);
 	let right = factory::float4("", [0.0, f32::NAN, f32::NAN]);
 	assert_eq!(bools(compare::<Equal>(left.clone(), right.clone())), vec![Some(true), Some(true), Some(false)]);
@@ -276,8 +276,8 @@ fn float4_columns_follow_the_same_rules_without_a_cast() {
 
 #[test]
 fn an_int_against_a_float_uses_the_float_rules() {
-	// A mixed pair is cast to float8 first, so NaN must still rank above the int.
-	let result = compare::<LessThan>(factory::int4("", [1, 2]), factory::float8("", [f64::NAN, 1.5]));
+	// A mixed pair is cast to float64 first, so NaN must still rank above the int.
+	let result = compare::<LessThan>(factory::int4("", [1, 2]), factory::float64("", [f64::NAN, 1.5]));
 	assert_eq!(bools(result), vec![Some(true), Some(false)]);
 }
 
@@ -301,18 +301,18 @@ fn assert_matches_kernel(ty: ValueType, left: ArrayRef, right: ArrayRef) {
 }
 
 #[test]
-fn raw_float8_columns_compare_exactly_like_the_arrow_kernel() {
+fn raw_float64_columns_compare_exactly_like_the_arrow_kernel() {
 	// Floats must compare like the arrow kernel DataFusion calls, otherwise the engines split on -0.0 and NaN.
 	let left: ArrayRef =
 		Arc::new(Float64Array::from(vec![-0.0, 0.0, NEGATIVE_NAN, NEGATIVE_NAN, -0.0, NEGATIVE_NAN]));
 	let right: ArrayRef =
 		Arc::new(Float64Array::from(vec![0.0, -0.0, f64::NAN, f64::NEG_INFINITY, -0.0, NEGATIVE_NAN]));
-	assert_matches_kernel(ValueType::Float8, left, right);
+	assert_matches_kernel(ValueType::Float64, left, right);
 }
 
 #[test]
 fn raw_float4_columns_compare_exactly_like_the_arrow_kernel() {
-	// Two float4 columns skip the float8 cast, so they must match the arrow kernel on their own path too.
+	// Two float4 columns skip the float64 cast, so they must match the arrow kernel on their own path too.
 	let left: ArrayRef = Arc::new(Float32Array::from(vec![
 		-0.0,
 		0.0,
@@ -327,9 +327,9 @@ fn raw_float4_columns_compare_exactly_like_the_arrow_kernel() {
 }
 
 #[test]
-fn a_raw_float4_negative_nan_equals_a_float8_nan() {
-	// The float4 to float8 widen must canonicalize, otherwise a raw negative NaN ranks below the float8 NaN.
+fn a_raw_float4_negative_nan_equals_a_float64_nan() {
+	// The float4 to float64 widen must canonicalize, otherwise a raw negative NaN ranks below the float64 NaN.
 	let float4 = raw(ValueType::Float4, Arc::new(Float32Array::from(vec![NEGATIVE_NAN_F32])));
-	let result = compare::<Equal>(float4, factory::float8("", [f64::NAN]));
+	let result = compare::<Equal>(float4, factory::float64("", [f64::NAN]));
 	assert_eq!(bools(result), vec![Some(true)]);
 }

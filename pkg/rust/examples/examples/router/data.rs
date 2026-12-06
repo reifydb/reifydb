@@ -26,7 +26,7 @@ fn main() {
 		CREATE TABLE store::products {
 			id: int4,
 			name: utf8,
-			price: float8
+			price: float64
 		};
 		"#,
 		Params::None,

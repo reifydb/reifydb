@@ -321,6 +321,6 @@ fn delete_table_result(namespace: &str, table: &str, deleted: u64) -> Result<Rec
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("table", Value::Utf8(table.to_string())),
-		("deleted", Value::Uint8(deleted)),
+		("deleted", Value::Uint64(deleted)),
 	])
 }

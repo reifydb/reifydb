@@ -34,7 +34,7 @@ pub enum ValueType {
 
 	Float4,
 
-	Float8,
+	Float64,
 
 	Int1,
 
@@ -42,7 +42,7 @@ pub enum ValueType {
 
 	Int4,
 
-	Int8,
+	Int64,
 
 	Int128,
 
@@ -54,7 +54,7 @@ pub enum ValueType {
 
 	Uint4,
 
-	Uint8,
+	Uint64,
 
 	Uint128,
 
@@ -143,10 +143,10 @@ impl ValueType {
 				matches!(
 					self,
 					ValueType::Float4
-						| ValueType::Float8 | ValueType::Int1 | ValueType::Int2
-						| ValueType::Int4 | ValueType::Int8 | ValueType::Int128
+						| ValueType::Float64 | ValueType::Int1 | ValueType::Int2
+						| ValueType::Int4 | ValueType::Int64 | ValueType::Int128
 						| ValueType::Uint1 | ValueType::Uint2 | ValueType::Uint4
-						| ValueType::Uint8 | ValueType::Uint128 | ValueType::Decimal { .. }
+						| ValueType::Uint64 | ValueType::Uint128 | ValueType::Decimal { .. }
 				)
 			}
 		}
@@ -165,7 +165,7 @@ impl ValueType {
 			_ => matches!(
 				self,
 				ValueType::Int1
-					| ValueType::Int2 | ValueType::Int4 | ValueType::Int8
+					| ValueType::Int2 | ValueType::Int4 | ValueType::Int64
 					| ValueType::Int128
 			),
 		}
@@ -178,7 +178,7 @@ impl ValueType {
 				self,
 				ValueType::Uint1
 					| ValueType::Uint2 | ValueType::Uint4
-					| ValueType::Uint8 | ValueType::Uint128
+					| ValueType::Uint64 | ValueType::Uint128
 			),
 		}
 	}
@@ -190,7 +190,7 @@ impl ValueType {
 	pub fn is_floating_point(&self) -> bool {
 		match self {
 			ValueType::Option(inner) => inner.is_floating_point(),
-			_ => matches!(self, ValueType::Float4 | ValueType::Float8),
+			_ => matches!(self, ValueType::Float4 | ValueType::Float64),
 		}
 	}
 
@@ -241,10 +241,10 @@ impl ValueType {
 			ValueType::Uint1 => DictionaryEntryId::U1(0),
 			ValueType::Uint2 => DictionaryEntryId::U2(0),
 			ValueType::Uint4 => DictionaryEntryId::U4(0),
-			ValueType::Uint8 => DictionaryEntryId::U8(0),
+			ValueType::Uint64 => DictionaryEntryId::U8(0),
 			ValueType::Uint128 => DictionaryEntryId::U16(0),
 			_ => unimplemented!(
-				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint4, Uint8, or Uint128",
+				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint4, Uint64, or Uint128",
 				self
 			),
 		}
@@ -256,17 +256,17 @@ impl ValueType {
 		match self {
 			ValueType::Boolean => 1,
 			ValueType::Float4 => 4,
-			ValueType::Float8 => 8,
+			ValueType::Float64 => 8,
 			ValueType::Int1 => 1,
 			ValueType::Int2 => 2,
 			ValueType::Int4 => 4,
-			ValueType::Int8 => 8,
+			ValueType::Int64 => 8,
 			ValueType::Int128 => 16,
 			ValueType::Utf8 | ValueType::Enum(_) => 8,
 			ValueType::Uint1 => 1,
 			ValueType::Uint2 => 2,
 			ValueType::Uint4 => 4,
-			ValueType::Uint8 => 8,
+			ValueType::Uint64 => 8,
 			ValueType::Uint128 => 16,
 			ValueType::Date => Date::ENCODED_SIZE,
 			ValueType::DateTime => DateTime::ENCODED_SIZE,
@@ -302,17 +302,17 @@ impl ValueType {
 		match self {
 			ValueType::Boolean => 1,
 			ValueType::Float4 => 4,
-			ValueType::Float8 => 8,
+			ValueType::Float64 => 8,
 			ValueType::Int1 => 1,
 			ValueType::Int2 => 2,
 			ValueType::Int4 => 4,
-			ValueType::Int8 => 8,
+			ValueType::Int64 => 8,
 			ValueType::Int128 => 16,
 			ValueType::Utf8 | ValueType::Enum(_) => 4,
 			ValueType::Uint1 => 1,
 			ValueType::Uint2 => 2,
 			ValueType::Uint4 => 4,
-			ValueType::Uint8 => 8,
+			ValueType::Uint64 => 8,
 			ValueType::Uint128 => 16,
 			ValueType::Date => 4,
 			ValueType::DateTime => DateTime::ALIGNMENT,

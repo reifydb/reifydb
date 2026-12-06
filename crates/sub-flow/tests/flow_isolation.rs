@@ -35,7 +35,7 @@ const SLOW_APPLY: Duration = Duration::from_seconds_const(5);
 
 const COUNT_OUTPUT_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "seen",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 	description: "Rows seen so far (emitted only after a deliberate delay)",
 }];
 
@@ -102,7 +102,7 @@ fn slow_flow_does_not_stall_fast_flow() {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int4 }");
 	db.admin("CREATE DEFERRED VIEW app::fast { id: int4 } AS { FROM app::t MAP { id } }");
-	db.admin("CREATE DEFERRED VIEW app::slow { seen: int8 } AS { FROM app::t APPLY slow_counter{} }");
+	db.admin("CREATE DEFERRED VIEW app::slow { seen: int64 } AS { FROM app::t APPLY slow_counter{} }");
 
 	db.command("INSERT app::t [{ id: 1 }, { id: 2 }, { id: 3 }]");
 

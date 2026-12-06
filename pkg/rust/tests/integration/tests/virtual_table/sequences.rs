@@ -13,8 +13,8 @@ fn counter(db: &TestDb, name: &str) -> u64 {
 	let frames = db.query(&format!("FROM system::sequences FILTER {{ name == \"{name}\" }} MAP {{ value }}"));
 	let values = column_values(frames.first().expect("system::sequences returned no frame"), "value");
 	match values.as_slice() {
-		[Value::Uint8(value)] => *value,
-		other => panic!("expected exactly one uint8 value for sequence {name}, found {other:?}"),
+		[Value::Uint64(value)] => *value,
+		other => panic!("expected exactly one uint64 value for sequence {name}, found {other:?}"),
 	}
 }
 

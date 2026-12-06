@@ -10,9 +10,9 @@ use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 fn make_db() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::orders { id: int4, total: int8 }");
+	db.admin("CREATE TABLE app::orders { id: int4, total: int64 }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::revenue { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
+		"CREATE DEFERRED VIEW app::revenue { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
 	);
 	db
 }
@@ -47,7 +47,7 @@ fn read_after_upstream_write_in_one_admin_fails_with_txn_015() {
 fn view_on_view_transitive_read_fails_with_txn_015() {
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::revenue_squared { squared: int8 } AS { FROM app::revenue MAP { squared: revenue * revenue } }",
+		"CREATE DEFERRED VIEW app::revenue_squared { squared: int64 } AS { FROM app::revenue MAP { squared: revenue * revenue } }",
 	);
 
 	let err = db.try_command("INSERT app::orders [{ id: 1, total: 40 }]; FROM app::revenue_squared").unwrap_err();
@@ -69,7 +69,7 @@ fn read_before_write_is_allowed() {
 fn deferred_view_read_after_write_fails_with_txn_015() {
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
+		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
 	);
 
 	let err = db.try_command("INSERT app::orders [{ id: 1, total: 40 }]; FROM app::deferred_revenue").unwrap_err();
@@ -91,10 +91,10 @@ fn deferred_view_read_after_write_fails_with_txn_015() {
 fn deferred_over_deferred_chain_fails_with_txn_015() {
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
+		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
 	);
 	db.admin(
-		"CREATE DEFERRED VIEW app::deferred_doubled { doubled: int8 } AS { FROM app::deferred_revenue MAP { doubled: revenue * 2 } }",
+		"CREATE DEFERRED VIEW app::deferred_doubled { doubled: int64 } AS { FROM app::deferred_revenue MAP { doubled: revenue * 2 } }",
 	);
 
 	let err = db.try_command("INSERT app::orders [{ id: 1, total: 40 }]; FROM app::deferred_doubled").unwrap_err();
@@ -106,7 +106,7 @@ fn deferred_over_deferred_chain_fails_with_txn_015() {
 fn read_before_write_on_deferred_is_allowed() {
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
+		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
 	);
 
 	db.command("FROM app::deferred_revenue; INSERT app::orders [{ id: 1, total: 40 }]");
@@ -116,7 +116,7 @@ fn read_before_write_on_deferred_is_allowed() {
 fn deferred_view_read_in_separate_request_is_allowed() {
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
+		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
 	);
 
 	db.command("INSERT app::orders [{ id: 1, total: 40 }]");
@@ -129,7 +129,7 @@ fn deferred_view_read_in_separate_request_is_allowed() {
 fn freshly_created_deferred_view_is_guarded_in_next_request() {
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
+		"CREATE DEFERRED VIEW app::deferred_revenue { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
 	);
 
 	// The lineage snapshot is published by the commit-log-driven supervisor, which lags the CREATE, so
@@ -147,7 +147,7 @@ fn deferred_view_created_and_written_in_one_request_is_guarded() {
 	// CREATE, rather than read a snapshot miss as "this view has no upstreams".
 	let err = db
 		.try_admin(
-			"CREATE DEFERRED VIEW app::fresh { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} };
+			"CREATE DEFERRED VIEW app::fresh { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} };
 			 INSERT app::orders [{ id: 1, total: 40 }];
 			 FROM app::fresh",
 		)
@@ -170,7 +170,7 @@ fn view_created_in_one_request_without_reading_it_is_allowed() {
 	// The fallback must not over-fire: creating a view and writing its upstream in one request is
 	// legal so long as the view is never read, or every bootstrap script breaks.
 	db.admin(
-		"CREATE DEFERRED VIEW app::fresh { revenue: int8 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} };
+		"CREATE DEFERRED VIEW app::fresh { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} };
 		 INSERT app::orders [{ id: 1, total: 40 }]",
 	);
 }

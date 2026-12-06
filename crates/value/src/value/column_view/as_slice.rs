@@ -53,15 +53,15 @@ macro_rules! impl_as_slice {
 }
 
 impl_as_slice!(f32, Float4 native);
-impl_as_slice!(f64, Float8 native);
+impl_as_slice!(f64, Float64 native);
 impl_as_slice!(i8, Int1 native);
 impl_as_slice!(i16, Int2 native);
 impl_as_slice!(i32, Int4 native);
-impl_as_slice!(i64, Int8 native);
+impl_as_slice!(i64, Int64 native);
 impl_as_slice!(u8, Uint1 native);
 impl_as_slice!(u16, Uint2 native);
 impl_as_slice!(u32, Uint4 native);
-impl_as_slice!(u64, Uint8 native);
+impl_as_slice!(u64, Uint64 native);
 impl_as_slice!(Date, Date typed dates);
 impl_as_slice!(DateTime, DateTime typed datetimes);
 impl_as_slice!(Time, Time typed times);

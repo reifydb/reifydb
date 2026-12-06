@@ -5,10 +5,10 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
-const CREATE_A: &str = "CREATE SERIES sens_create_a::s { ts: datetime, val: float8 } WITH { key: ts }";
-const CREATE_B: &str = "CREATE SERIES sens_create_b::s { ts: datetime, val: float8 } WITH { key: ts }";
-const CREATE_C: &str = "CREATE SERIES sens_create_c::s { ts: datetime, val: float8 } WITH { key: ts }";
-const CREATE_D: &str = "CREATE SERIES sens_create_d::s { ts: datetime, val: float8 } WITH { key: ts }";
+const CREATE_A: &str = "CREATE SERIES sens_create_a::s { ts: datetime, val: float64 } WITH { key: ts }";
+const CREATE_B: &str = "CREATE SERIES sens_create_b::s { ts: datetime, val: float64 } WITH { key: ts }";
+const CREATE_C: &str = "CREATE SERIES sens_create_c::s { ts: datetime, val: float64 } WITH { key: ts }";
+const CREATE_D: &str = "CREATE SERIES sens_create_d::s { ts: datetime, val: float64 } WITH { key: ts }";
 
 #[test]
 fn uncommitted_create_is_visible_within_txn() {

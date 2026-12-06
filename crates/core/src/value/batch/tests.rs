@@ -176,8 +176,8 @@ fn extract_by_indices_preserves_float4_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_float8_values() {
-	assert_extract_preserves_values(factory::float8("c", [1.0f64, 2.5, -3.0, 4.25]), &[3, 1, 2]);
+fn extract_by_indices_preserves_float64_values() {
+	assert_extract_preserves_values(factory::float64("c", [1.0f64, 2.5, -3.0, 4.25]), &[3, 1, 2]);
 }
 
 #[test]
@@ -196,8 +196,8 @@ fn extract_by_indices_preserves_int4_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_int8_values() {
-	assert_extract_preserves_values(factory::int8("c", [-1i64, 2, -3, 4]), &[3, 1, 2]);
+fn extract_by_indices_preserves_int64_values() {
+	assert_extract_preserves_values(factory::int64("c", [-1i64, 2, -3, 4]), &[3, 1, 2]);
 }
 
 #[test]
@@ -221,8 +221,8 @@ fn extract_by_indices_preserves_uint4_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_uint8_values() {
-	assert_extract_preserves_values(factory::uint8("c", [1u64, 2, 3, 4]), &[3, 1, 2]);
+fn extract_by_indices_preserves_uint64_values() {
+	assert_extract_preserves_values(factory::uint64("c", [1u64, 2, 3, 4]), &[3, 1, 2]);
 }
 
 #[test]
@@ -430,7 +430,7 @@ fn extract_by_indices_extracts_system_columns_in_order() {
 	];
 	let time = created_at.clone();
 	let mut original = batch(vec![factory::int4("id", [10, 20, 30, 40])]).unwrap();
-	let row_numbers = factory::uint8("", row_numbers.iter().map(|row_number| row_number.0)).1;
+	let row_numbers = factory::uint64("", row_numbers.iter().map(|row_number| row_number.0)).1;
 	original = with_system_column(original, SystemColumn::RowNumbers, row_numbers).unwrap();
 	original = with_system_column(original, SystemColumn::CreatedAt, factory::datetime("", created_at).1).unwrap();
 	original = with_system_column(original, SystemColumn::UpdatedAt, factory::datetime("", updated_at).1).unwrap();
@@ -666,7 +666,7 @@ fn with_row_numbers_leaves_an_absent_sidecar_absent() {
 	let columns = with_system_column(
 		batch(vec![factory::int4("v", [1, 2, 3])]).unwrap(),
 		SystemColumn::RowNumbers,
-		factory::uint8("", [1u64, 2, 3]).1,
+		factory::uint64("", [1u64, 2, 3]).1,
 	)
 	.unwrap();
 
@@ -680,10 +680,10 @@ fn with_row_numbers_leaves_an_absent_sidecar_absent() {
 fn with_row_numbers_keeps_a_populated_sidecar() {
 	let stamps = vec![DateTime::from_nanos(10), DateTime::from_nanos(20)];
 	let mut columns = batch(vec![factory::int4("v", [1, 2])]).unwrap();
-	columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint8("", [7u64, 8]).1).unwrap();
+	columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("", [7u64, 8]).1).unwrap();
 	columns = with_system_column(columns, SystemColumn::Time, factory::datetime("", stamps.clone()).1).unwrap();
 
-	let columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint8("", [1u64, 2]).1).unwrap();
+	let columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("", [1u64, 2]).1).unwrap();
 
 	assert_eq!(system_columns::time(&columns).unwrap(), stamps.as_slice());
 	assert_eq!(system_columns::row_numbers(&columns).unwrap(), &[RowNumber(1), RowNumber(2)]);
@@ -693,7 +693,7 @@ fn with_row_numbers_keeps_a_populated_sidecar() {
 fn with_row_numbers_fails_on_a_partial_sidecar() {
 	let columns = batch(vec![factory::int4("v", [1, 2, 3])]).unwrap();
 	let columns =
-		with_system_column(columns, SystemColumn::RowNumbers, factory::uint8("", [1u64, 2, 3]).1).unwrap();
+		with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("", [1u64, 2, 3]).1).unwrap();
 	let columns = with_system_column(
 		columns,
 		SystemColumn::Time,
@@ -701,7 +701,7 @@ fn with_row_numbers_fails_on_a_partial_sidecar() {
 	)
 	.unwrap();
 
-	let short = factory::uint8("", [1u64, 2]).1;
+	let short = factory::uint64("", [1u64, 2]).1;
 	assert!(with_system_column(columns, SystemColumn::RowNumbers, short).is_err());
 }
 
@@ -789,8 +789,8 @@ mod take {
 	}
 
 	#[test]
-	fn test_float8_column() {
-		let test_instance = batch(vec![factory::float8_with_bitvec(
+	fn test_float64_column() {
+		let test_instance = batch(vec![factory::float64_with_bitvec(
 			"a",
 			[1f64, 2.0, 3.0, 4.0],
 			vec![true, true, false, true],
@@ -801,7 +801,7 @@ mod take {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			with_nulls(factory::float8("a", [1.0, 2.0]), NullBuffer::new_valid(2)).unwrap()
+			with_nulls(factory::float64("a", [1.0, 2.0]), NullBuffer::new_valid(2)).unwrap()
 		);
 	}
 
@@ -842,13 +842,13 @@ mod take {
 	}
 
 	#[test]
-	fn test_int8_column() {
+	fn test_int64_column() {
 		let test_instance =
-			batch(vec![factory::int8_with_bitvec("a", [1, 2, 3], vec![false, true, true])]).unwrap();
+			batch(vec![factory::int64_with_bitvec("a", [1, 2, 3], vec![false, true, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
-		assert_eq!(column(&test_instance, 0), factory::int8_with_bitvec("a", [1, 2], vec![false, true]));
+		assert_eq!(column(&test_instance, 0), factory::int64_with_bitvec("a", [1, 2], vec![false, true]));
 	}
 
 	#[test]
@@ -892,15 +892,15 @@ mod take {
 	}
 
 	#[test]
-	fn test_uint8_column() {
+	fn test_uint64_column() {
 		let test_instance =
-			batch(vec![factory::uint8_with_bitvec("a", [10, 20, 30], vec![true, true, false])]).unwrap();
+			batch(vec![factory::uint64_with_bitvec("a", [10, 20, 30], vec![true, true, false])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
 		assert_eq!(
 			column(&test_instance, 0),
-			with_nulls(factory::uint8("a", [10, 20]), NullBuffer::new_valid(2)).unwrap()
+			with_nulls(factory::uint64("a", [10, 20]), NullBuffer::new_valid(2)).unwrap()
 		);
 	}
 
@@ -1257,7 +1257,7 @@ mod filter {
 	fn filter_applies_one_mask_to_every_column_of_the_batch() {
 		let columns = batch(vec![factory::int4("a", [1, 2, 3]), factory::utf8("b", ["x", "y", "z"])]).unwrap();
 		let columns =
-			with_system_column(columns, SystemColumn::RowNumbers, factory::uint8("", [10u64, 20, 30]).1)
+			with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("", [10u64, 20, 30]).1)
 				.unwrap();
 
 		let col = filter(&columns, &BooleanBuffer::from(vec![false, true, true])).unwrap();
@@ -1532,17 +1532,17 @@ mod columns {
 	}
 
 	#[test]
-	fn test_float8() {
-		let test_instance1 = batch(vec![factory::float8("id", [1.0f64, 2.0])]).unwrap();
+	fn test_float64() {
+		let test_instance1 = batch(vec![factory::float64("id", [1.0f64, 2.0])]).unwrap();
 
 		let test_instance2 =
-			batch(vec![factory::float8_with_bitvec("id", [3.0f64, 4.0], vec![true, false])]).unwrap();
+			batch(vec![factory::float64_with_bitvec("id", [3.0f64, 4.0], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::float8_with_bitvec("id", [1.0f64, 2.0, 3.0, 4.0], vec![true, true, true, false])
+			factory::float64_with_bitvec("id", [1.0f64, 2.0, 3.0, 4.0], vec![true, true, true, false])
 		);
 	}
 
@@ -1589,16 +1589,16 @@ mod columns {
 	}
 
 	#[test]
-	fn test_int8() {
-		let test_instance1 = batch(vec![factory::int8("id", [1, 2])]).unwrap();
+	fn test_int64() {
+		let test_instance1 = batch(vec![factory::int64("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int8_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![factory::int64_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int8_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			factory::int64_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
 		);
 	}
 
@@ -1687,16 +1687,16 @@ mod columns {
 	}
 
 	#[test]
-	fn test_uint8() {
-		let test_instance1 = batch(vec![factory::uint8("id", [1, 2])]).unwrap();
+	fn test_uint64() {
+		let test_instance1 = batch(vec![factory::uint64("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::uint8_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![factory::uint64_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uint8_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			factory::uint64_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
 		);
 	}
 
@@ -1876,16 +1876,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_float8() {
+	fn test_before_undefined_float64() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Float8(OrderedF64::try_from(2.25).unwrap())]);
+		shape.set_values(&mut row, &[Value::Float64(OrderedF64::try_from(2.25).unwrap())]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::float8_with_bitvec(
+			factory::float64_with_bitvec(
 				"test_col",
 				[0.0, 0.0, 2.25],
 				BooleanBuffer::from(vec![false, false, true])
@@ -1948,16 +1948,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_int8() {
+	fn test_before_undefined_int64() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int64]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Int8(-987654321)]);
+		shape.set_values(&mut row, &[Value::Int64(-987654321)]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int8_with_bitvec(
+			factory::int64_with_bitvec(
 				"test_col",
 				[0, 0, -987654321],
 				BooleanBuffer::from(vec![false, false, true])
@@ -2056,16 +2056,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_uint8() {
+	fn test_before_undefined_uint64() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint8]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint64]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Uint8(18446744073709551615)]);
+		shape.set_values(&mut row, &[Value::Uint64(18446744073709551615)]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint8_with_bitvec(
+			factory::uint64_with_bitvec(
 				"test_col",
 				[0, 0, 18446744073709551615],
 				BooleanBuffer::from(vec![false, false, true])
@@ -2153,19 +2153,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_float8() {
-		let test_instance = batch(vec![factory::float8("test_col", Vec::<f64>::new())]).unwrap();
+	fn test_all_defined_float64() {
+		let test_instance = batch(vec![factory::float64("test_col", Vec::<f64>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float8]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float64]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Float8(OrderedF64::try_from(1.0).unwrap())]);
+		shape.set_values(&mut row_one, &[Value::Float64(OrderedF64::try_from(1.0).unwrap())]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Float8(OrderedF64::try_from(2.0).unwrap())]);
+		shape.set_values(&mut row_two, &[Value::Float64(OrderedF64::try_from(2.0).unwrap())]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::float8("test_col", [1.0, 2.0]));
+		assert_eq!(column(&test_instance, 0), factory::float64("test_col", [1.0, 2.0]));
 	}
 
 	#[test]
@@ -2217,19 +2217,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_int8() {
-		let test_instance = batch(vec![factory::int8("test_col", Vec::<i64>::new())]).unwrap();
+	fn test_all_defined_int64() {
+		let test_instance = batch(vec![factory::int64("test_col", Vec::<i64>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int8]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int64]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Int8(10000)]);
+		shape.set_values(&mut row_one, &[Value::Int64(10000)]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Int8(20000)]);
+		shape.set_values(&mut row_two, &[Value::Int64(20000)]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int8("test_col", [10000, 20000]));
+		assert_eq!(column(&test_instance, 0), factory::int64("test_col", [10000, 20000]));
 	}
 
 	#[test]
@@ -2313,19 +2313,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_uint8() {
-		let test_instance = batch(vec![factory::uint8("test_col", Vec::<u64>::new())]).unwrap();
+	fn test_all_defined_uint64() {
+		let test_instance = batch(vec![factory::uint64("test_col", Vec::<u64>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint8]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint64]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Uint8(10000)]);
+		shape.set_values(&mut row_one, &[Value::Uint64(10000)]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Uint8(20000)]);
+		shape.set_values(&mut row_two, &[Value::Uint64(20000)]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::uint8("test_col", [10000, 20000]));
+		assert_eq!(column(&test_instance, 0), factory::uint64("test_col", [10000, 20000]));
 	}
 
 	#[test]
@@ -2426,22 +2426,22 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_float8() {
+	fn test_fallback_float64() {
 		let test_instance = batch(vec![
-			factory::float8("test_col", Vec::<f64>::new()),
-			factory::float8("none", Vec::<f64>::new()),
+			factory::float64("test_col", Vec::<f64>::new()),
+			factory::float64("none", Vec::<f64>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float8, ValueType::Float8]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float64, ValueType::Float64]);
 		let mut row = shape.allocate_table();
 		shape.set::<f64>(&mut row, 0, 2.5f64);
 		shape.set_none(&mut row, 1);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::float8_with_bitvec("test_col", [2.5], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::float8_with_bitvec("none", [0.0], vec![false]));
+		assert_eq!(column(&test_instance, 0), factory::float64_with_bitvec("test_col", [2.5], vec![true]));
+		assert_eq!(column(&test_instance, 1), factory::float64_with_bitvec("none", [0.0], vec![false]));
 	}
 
 	#[test]
@@ -2502,22 +2502,22 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_int8() {
+	fn test_fallback_int64() {
 		let test_instance = batch(vec![
-			factory::int8("test_col", Vec::<i64>::new()),
-			factory::int8("none", Vec::<i64>::new()),
+			factory::int64("test_col", Vec::<i64>::new()),
+			factory::int64("none", Vec::<i64>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int8, ValueType::Int8]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int64, ValueType::Int64]);
 		let mut row = shape.allocate_table();
 		shape.set::<i64>(&mut row, 0, -987654321i64);
 		shape.set_none(&mut row, 1);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int8_with_bitvec("test_col", [-987654321], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::int8_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), factory::int64_with_bitvec("test_col", [-987654321], vec![true]));
+		assert_eq!(column(&test_instance, 1), factory::int64_with_bitvec("none", [0], vec![false]));
 	}
 
 	#[test]
@@ -2622,14 +2622,14 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_uint8() {
+	fn test_fallback_uint64() {
 		let test_instance = batch(vec![
-			factory::uint8("test_col", Vec::<u64>::new()),
-			factory::uint8("none", Vec::<u64>::new()),
+			factory::uint64("test_col", Vec::<u64>::new()),
+			factory::uint64("none", Vec::<u64>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint8, ValueType::Uint8]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint64, ValueType::Uint64]);
 		let mut row = shape.allocate_table();
 		shape.set::<u64>(&mut row, 0, 18446744073709551615u64);
 		shape.set_none(&mut row, 1);
@@ -2638,9 +2638,9 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint8_with_bitvec("test_col", [18446744073709551615], vec![true])
+			factory::uint64_with_bitvec("test_col", [18446744073709551615], vec![true])
 		);
-		assert_eq!(column(&test_instance, 1), factory::uint8_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 1), factory::uint64_with_bitvec("none", [0], vec![false]));
 	}
 
 	#[test]

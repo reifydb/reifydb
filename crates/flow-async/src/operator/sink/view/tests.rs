@@ -23,7 +23,7 @@ use reifydb_core::{
 		store::SingleVersionGet,
 	},
 	key::{any::TaggedKey, catalog::dictionary::DictionaryEntryIndexKey, row::RowKey},
-	value::{batch::batch, column::factory::float8},
+	value::{batch::batch, column::factory::float64},
 };
 use reifydb_flow::operator::sink::table::TableSink;
 use reifydb_runtime::context::{
@@ -64,7 +64,7 @@ fn test_view_def() -> View {
 		columns: vec![CatalogColumn {
 			id: ColumnId(1),
 			name: "v".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Float8),
+			constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,
@@ -85,7 +85,7 @@ fn test_sink() -> TableSink {
 }
 
 fn one_row(v: f64, ts_nanos: i64) -> RecordBatch {
-	let user = batch(vec![float8("v", [v])]).unwrap();
+	let user = batch(vec![float64("v", [v])]).unwrap();
 	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(ts_nanos)])) };
 	let system: [(SystemColumn, ArrayRef); 4] = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),

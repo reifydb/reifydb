@@ -12,15 +12,15 @@ fn engine() -> TestEngine {
 	engine.admin(
 		"CREATE TABLE lk::level { id: int4, at: datetime, mint: utf8, pool: utf8 } WITH { time: event(at) }",
 	);
-	engine.admin("CREATE TABLE lk::price { mint: utf8, usd: float8 } WITH { partition: { by: { mint } } }");
+	engine.admin("CREATE TABLE lk::price { mint: utf8, usd: float64 } WITH { partition: { by: { mint } } }");
 	engine.admin(
-		"CREATE TABLE lk::pool { pool: utf8, pair: utf8, fee: float8 } WITH { partition: { by: { pool, pair } } }",
+		"CREATE TABLE lk::pool { pool: utf8, pair: utf8, fee: float64 } WITH { partition: { by: { pool, pair } } }",
 	);
 	engine
 }
 
 fn view(name: &str, block: &str, using: &str, with: &str) -> String {
-	format!("CREATE DEFERRED VIEW lk::{name} {{ id: int4, usd: float8 }} AS {{ \
+	format!("CREATE DEFERRED VIEW lk::{name} {{ id: int4, usd: float64 }} AS {{ \
 		 FROM lk::level \
 		 INNER LOOKUP {block} AS p USING {using} WITH {{ {with} }} \
 		 MAP {{ id: id, usd: p_usd }} }}")
@@ -41,7 +41,7 @@ fn a_lookup_on_a_partitioned_table_is_accepted() {
 fn a_lookup_without_forget_is_accepted() {
 	// Forget is optional like the join's, so a lookup with no with clause must still build its view.
 	let engine = engine();
-	engine.admin("CREATE DEFERRED VIEW lk::ok { id: int4, usd: float8 } AS { \
+	engine.admin("CREATE DEFERRED VIEW lk::ok { id: int4, usd: float64 } AS { \
 		 FROM lk::level \
 		 INNER LOOKUP { FROM lk::price } AS p USING (mint, p.mint) \
 		 MAP { id: id, usd: p_usd } }");
@@ -52,7 +52,7 @@ fn a_lookup_on_an_unsorted_partitioned_view_is_accepted() {
 	// A table-backed view is the other allowed right side (MD2), so it must not be caught by LOOKUP_001.
 	let engine = engine();
 	engine.admin(
-		"CREATE DEFERRED VIEW lk::pv { mint: utf8, usd: float8 } WITH { partition: { by: { mint } } } AS { FROM lk::price }",
+		"CREATE DEFERRED VIEW lk::pv { mint: utf8, usd: float64 } WITH { partition: { by: { mint } } } AS { FROM lk::price }",
 	);
 	engine.admin(&view("ok", "{ FROM lk::pv }", "(mint, p.mint)", FORGET));
 }
@@ -61,7 +61,7 @@ fn a_lookup_on_an_unsorted_partitioned_view_is_accepted() {
 fn an_unpartitioned_ringbuffer_right_side_is_lookup_002() {
 	// The ring buffer is not partitioned by the lookup key, so no partition read can answer it.
 	let engine = engine();
-	engine.admin("CREATE RINGBUFFER lk::rb { mint: utf8, usd: float8 } WITH { capacity: 10 }");
+	engine.admin("CREATE RINGBUFFER lk::rb { mint: utf8, usd: float64 } WITH { capacity: 10 }");
 	assert_code(&engine.admin_err(&view("v", "{ FROM lk::rb }", "(mint, p.mint)", FORGET)), "LOOKUP_002");
 }
 
@@ -69,7 +69,7 @@ fn an_unpartitioned_ringbuffer_right_side_is_lookup_002() {
 fn a_series_right_side_is_lookup_001() {
 	// A series is keyed by its series key, not by a partition, so a partition read would miss its rows.
 	let engine = engine();
-	engine.admin("CREATE SERIES lk::s { ts: int8, mint: utf8, usd: float8 } WITH { key: ts }");
+	engine.admin("CREATE SERIES lk::s { ts: int64, mint: utf8, usd: float64 } WITH { key: ts }");
 	assert_code(&engine.admin_err(&view("v", "{ FROM lk::s }", "(mint, p.mint)", FORGET)), "LOOKUP_001");
 }
 
@@ -78,7 +78,7 @@ fn a_sorted_view_right_side_is_lookup_001() {
 	// A sorted view is keyed by its sort columns, so the partition key prefix does not hold its rows.
 	let engine = engine();
 	engine.admin(
-		"CREATE DEFERRED VIEW lk::sv { mint: utf8, usd: float8 } WITH { partition: { by: { mint } } } AS { FROM lk::price SORT { usd } }",
+		"CREATE DEFERRED VIEW lk::sv { mint: utf8, usd: float64 } WITH { partition: { by: { mint } } } AS { FROM lk::price SORT { usd } }",
 	);
 	assert_code(&engine.admin_err(&view("v", "{ FROM lk::sv }", "(mint, p.mint)", FORGET)), "LOOKUP_001");
 }
@@ -101,7 +101,7 @@ fn using_only_part_of_the_partition_is_lookup_002() {
 fn using_an_unpartitioned_table_is_lookup_002() {
 	// An unpartitioned table has no partition columns, so no using clause can equal them.
 	let engine = engine();
-	engine.admin("CREATE TABLE lk::flat { mint: utf8, usd: float8 }");
+	engine.admin("CREATE TABLE lk::flat { mint: utf8, usd: float64 }");
 	assert_code(&engine.admin_err(&view("v", "{ FROM lk::flat }", "(mint, p.mint)", FORGET)), "LOOKUP_002");
 }
 
@@ -166,7 +166,7 @@ fn dropping_a_view_a_lookup_reads_is_refused() {
 	// LT12 (MD35): the table-backed view case, like price::usd.
 	let engine = engine();
 	engine.admin(
-		"CREATE DEFERRED VIEW lk::pv { mint: utf8, usd: float8 } WITH { partition: { by: { mint } } } AS { FROM lk::price }",
+		"CREATE DEFERRED VIEW lk::pv { mint: utf8, usd: float64 } WITH { partition: { by: { mint } } } AS { FROM lk::price }",
 	);
 	engine.admin(&view("v", "{ FROM lk::pv }", "(mint, p.mint)", FORGET));
 	assert_code(&engine.admin_err("DROP VIEW lk::pv"), "CA_036");
@@ -186,7 +186,7 @@ fn dropping_the_right_namespace_while_another_namespace_looks_it_up_is_refused()
 	// LT12 through a namespace drop: the lookup's right table dies with its namespace.
 	let engine = engine();
 	engine.admin("CREATE NAMESPACE rn");
-	engine.admin("CREATE TABLE rn::price { mint: utf8, usd: float8 } WITH { partition: { by: { mint } } }");
+	engine.admin("CREATE TABLE rn::price { mint: utf8, usd: float64 } WITH { partition: { by: { mint } } }");
 	engine.admin(&view("v", "{ FROM rn::price }", "(mint, p.mint)", FORGET));
 	let err = engine.admin_err("DROP NAMESPACE rn");
 	assert!(err.contains("CA_"), "expected a catalog in-use error, got: {err}");

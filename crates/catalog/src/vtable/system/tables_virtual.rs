@@ -62,8 +62,8 @@ impl BaseVTable for SystemTablesVirtual {
 			kinds.push("user".to_string());
 		}
 
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint8, ids.len());
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint8, namespaces.len());
+		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, ids.len());
+		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, namespaces.len());
 		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, names.len());
 		let mut kind_col = ColumnBuilder::with_capacity(ValueType::Utf8, kinds.len());
 

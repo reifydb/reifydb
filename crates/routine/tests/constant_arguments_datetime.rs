@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{date, datetime, duration, from_many, int8, none_typed, time, utf8};
+use reifydb_core::value::column::factory::{date, datetime, duration, from_many, int64, none_typed, time, utf8};
 use reifydb_routine::function::datetime::{
 	add::DateTimeAdd, age::DateTimeAge, date::DateTimeDate, day::DateTimeDay, day_of_week::DateTimeDayOfWeek,
 	day_of_year::DateTimeDayOfYear, diff::DateTimeDiff, epoch::DateTimeEpoch, epoch_millis::DateTimeEpochMillis,
@@ -136,11 +136,11 @@ fn single_datetime_argument_functions_broadcast_a_constant() {
 #[test]
 fn from_epoch_functions_broadcast_a_constant() {
 	// read_i64 maps the row, but the output length came from the 1 row argument.
-	let epochs = || int8("arg", [0i64, 1_700_000_000, 86_400, 951_782_400]);
-	let constants = || vec![vec![Constant::Some(Value::Int8(1_600_000_000)), Constant::None(ValueType::Int8)]];
+	let epochs = || int64("arg", [0i64, 1_700_000_000, 86_400, 951_782_400]);
+	let constants = || vec![vec![Constant::Some(Value::Int64(1_600_000_000)), Constant::None(ValueType::Int64)]];
 	assert_eq!(check("from_epoch", &DateTimeFromEpoch::new(), vec![epochs()], constants()), 2);
-	let millis = int8("arg", [0i64, 1_700_000_000_123, 86_400_000, 951_782_400_999]);
-	let constants = vec![vec![Constant::Some(Value::Int8(1_600_000_000_456)), Constant::None(ValueType::Int8)]];
+	let millis = int64("arg", [0i64, 1_700_000_000_123, 86_400_000, 951_782_400_999]);
+	let constants = vec![vec![Constant::Some(Value::Int64(1_600_000_000_456)), Constant::None(ValueType::Int64)]];
 	assert_eq!(check("from_epoch_millis", &DateTimeFromEpochMillis::new(), vec![millis], constants), 2);
 }
 

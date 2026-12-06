@@ -330,7 +330,7 @@ fn reading_value(reading: &Reading, target: &ValueType) -> Result<Value, ValueEr
 	match target {
 		ValueType::Uint2 => Ok(Value::Uint2(reading.as_f64() as u16)),
 		ValueType::Uint4 => Ok(Value::Uint4(reading.as_f64() as u32)),
-		ValueType::Uint8 => Ok(Value::Uint8(reading.as_f64() as u64)),
+		ValueType::Uint64 => Ok(Value::Uint64(reading.as_f64() as u64)),
 		ValueType::Duration => match reading {
 			Reading::Duration(duration) => Ok(Value::Duration(*duration)),
 			other => Ok(Value::Duration(micros_duration(other.as_f64())?)),
@@ -345,7 +345,7 @@ fn reading_value(reading: &Reading, target: &ValueType) -> Result<Value, ValueEr
 				target
 			)),
 		},
-		_ => Ok(Value::float8(reading.as_f64())),
+		_ => Ok(Value::float64(reading.as_f64())),
 	}
 }
 
@@ -353,7 +353,7 @@ fn zero_value(target: &ValueType) -> Result<Value, ValueError> {
 	Ok(match target {
 		ValueType::Uint2 => Value::Uint2(0),
 		ValueType::Uint4 => Value::Uint4(0),
-		ValueType::Uint8 => Value::Uint8(0),
+		ValueType::Uint64 => Value::Uint64(0),
 		ValueType::Duration => Value::Duration(Duration::zero()),
 		ValueType::Utf8 => Value::Utf8(String::new()),
 		ValueType::Digest {
@@ -364,7 +364,7 @@ fn zero_value(target: &ValueType) -> Result<Value, ValueError> {
 				.map_err(|cause| internal_error!("an empty {} has no zero: {}", target, cause))?;
 			Value::Digest(Box::new(empty))
 		}
-		_ => Value::float8(0.0),
+		_ => Value::float64(0.0),
 	})
 }
 

@@ -55,8 +55,8 @@ impl BaseVTable for SystemQueueQueues {
 
 		let queues = CatalogStore::list_queues(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
+		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
 		let mut partition_by = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
 		let mut ordered_by = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
@@ -64,9 +64,9 @@ impl BaseVTable for SystemQueueQueues {
 		let mut deduplicate_ttl = ColumnBuilder::with_capacity(ValueType::Duration, queues.len());
 		let mut times = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
 		let mut timestamps = ColumnBuilder::with_capacity(ValueType::Utf8, queues.len());
-		let mut depths = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
-		let mut in_flights = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
-		let mut blocked_keys = ColumnBuilder::with_capacity(ValueType::Uint8, queues.len());
+		let mut depths = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
+		let mut in_flights = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
+		let mut blocked_keys = ColumnBuilder::with_capacity(ValueType::Uint64, queues.len());
 		let mut oldest_due_at = ColumnBuilder::with_capacity(ValueType::DateTime, queues.len());
 
 		for queue in queues {
@@ -114,9 +114,9 @@ impl BaseVTable for SystemQueueQueues {
 				blocked += partition.counters.blocked_keys;
 				oldest = earliest(oldest, partition.oldest_due_at);
 			}
-			depths.push_value(Value::Uint8(depth));
-			in_flights.push_value(Value::Uint8(in_flight));
-			blocked_keys.push_value(Value::Uint8(blocked));
+			depths.push_value(Value::Uint64(depth));
+			in_flights.push_value(Value::Uint64(in_flight));
+			blocked_keys.push_value(Value::Uint64(blocked));
 			oldest_due_at
 				.push_value(oldest.map(Value::DateTime).unwrap_or(Value::none_of(ValueType::DateTime)));
 		}

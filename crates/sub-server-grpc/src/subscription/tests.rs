@@ -15,7 +15,7 @@ use super::*;
 type Events = mpsc::UnboundedReceiver<Result<SubscriptionEvent, Status>>;
 
 fn single_int_columns(name: &str, value: i64) -> RecordBatch {
-	single_row([(name, Value::Int8(value))]).unwrap()
+	single_row([(name, Value::Int64(value))]).unwrap()
 }
 
 fn registry_with_sink() -> (SubscriptionRegistry, Uuid7, GrpcWireSink, Events) {

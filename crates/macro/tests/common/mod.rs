@@ -29,8 +29,8 @@ fn column(name: &str, ty: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
 	named(name, FieldType::from(ty), array)
 }
 
-pub fn int8_column(name: &str, values: Vec<i64>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Int8, Arc::new(Int64Array::from(values)))
+pub fn int64_column(name: &str, values: Vec<i64>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Int64, Arc::new(Int64Array::from(values)))
 }
 
 pub fn int4_column(name: &str, values: Vec<i32>) -> (FieldRef, ArrayRef) {
@@ -49,8 +49,8 @@ pub fn int128_column(name: &str, values: Vec<i128>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Int128, Arc::new(wide_array(values)))
 }
 
-pub fn uint8_column(name: &str, values: Vec<u64>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Uint8, Arc::new(UInt64Array::from(values)))
+pub fn uint64_column(name: &str, values: Vec<u64>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Uint64, Arc::new(UInt64Array::from(values)))
 }
 
 pub fn uint4_column(name: &str, values: Vec<u32>) -> (FieldRef, ArrayRef) {
@@ -69,8 +69,8 @@ pub fn uint128_column(name: &str, values: Vec<u128>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Uint128, Arc::new(wide_array(values)))
 }
 
-pub fn float8_column(name: &str, values: Vec<f64>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Float8, Arc::new(Float64Array::from(values)))
+pub fn float64_column(name: &str, values: Vec<f64>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Float64, Arc::new(Float64Array::from(values)))
 }
 
 pub fn float4_column(name: &str, values: Vec<f32>) -> (FieldRef, ArrayRef) {
@@ -113,8 +113,8 @@ pub fn uuid7_column(name: &str, values: Vec<Uuid7>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Uuid7, Arc::new(uuid7_array(values)))
 }
 
-pub fn optional_int8_column(name: &str, values: Vec<Option<i64>>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Option(Box::new(ValueType::Int8)), Arc::new(Int64Array::from(values)))
+pub fn optional_int64_column(name: &str, values: Vec<Option<i64>>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Option(Box::new(ValueType::Int64)), Arc::new(Int64Array::from(values)))
 }
 
 pub fn optional_utf8_column(name: &str, values: Vec<Option<&str>>) -> (FieldRef, ArrayRef) {

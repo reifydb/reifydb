@@ -117,20 +117,20 @@ fn test_push_value_to_none_float4() {
 }
 
 #[test]
-fn test_float8() {
-	let mut col = builder_of(factory::float8("c", vec![1.0]));
-	col.push_value(Value::Float8(OrderedF64::try_from(2.0).unwrap()));
+fn test_float64() {
+	let mut col = builder_of(factory::float64("c", vec![1.0]));
+	col.push_value(Value::Float64(OrderedF64::try_from(2.0).unwrap()));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Float8(container) = col.data else {
-		panic!("Expected Float8");
+	let ViewData::Float64(container) = col.data else {
+		panic!("Expected Float64");
 	};
 	assert_eq!(&container.values()[..], &[1.0, 2.0]);
 }
 
 #[test]
-fn test_undefined_float8() {
-	let mut col = builder_of(factory::float8("c", vec![1.0]));
+fn test_undefined_float64() {
+	let mut col = builder_of(factory::float64("c", vec![1.0]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -140,9 +140,9 @@ fn test_undefined_float8() {
 }
 
 #[test]
-fn test_push_value_to_none_float8() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Float8, 1));
-	col.push_value(Value::Float8(OrderedF64::try_from(2.718).unwrap()));
+fn test_push_value_to_none_float64() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Float64, 1));
+	col.push_value(Value::Float64(OrderedF64::try_from(2.718).unwrap()));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
@@ -256,20 +256,20 @@ fn test_push_value_to_none_int4() {
 }
 
 #[test]
-fn test_int8() {
-	let mut col = builder_of(factory::int8("c", vec![100]));
-	col.push_value(Value::Int8(200));
+fn test_int64() {
+	let mut col = builder_of(factory::int64("c", vec![100]));
+	col.push_value(Value::Int64(200));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Int8(container) = col.data else {
-		panic!("Expected Int8");
+	let ViewData::Int64(container) = col.data else {
+		panic!("Expected Int64");
 	};
 	assert_eq!(&container.values()[..], &[100, 200]);
 }
 
 #[test]
-fn test_undefined_int8() {
-	let mut col = builder_of(factory::int8("c", vec![100]));
+fn test_undefined_int64() {
+	let mut col = builder_of(factory::int64("c", vec![100]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -279,15 +279,15 @@ fn test_undefined_int8() {
 }
 
 #[test]
-fn test_push_value_to_none_int8() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Int8, 1));
-	col.push_value(Value::Int8(30));
+fn test_push_value_to_none_int64() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Int64, 1));
+	col.push_value(Value::Int64(30));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
 	assert!(!col.is_defined(0));
 	assert!(col.is_defined(1));
-	assert_eq!(col.get_value(1), Value::Int8(30));
+	assert_eq!(col.get_value(1), Value::Int64(30));
 }
 
 #[test]
@@ -431,20 +431,20 @@ fn test_push_value_to_none_uint4() {
 }
 
 #[test]
-fn test_uint8() {
-	let mut col = builder_of(factory::uint8("c", vec![1000]));
-	col.push_value(Value::Uint8(2000));
+fn test_uint64() {
+	let mut col = builder_of(factory::uint64("c", vec![1000]));
+	col.push_value(Value::Uint64(2000));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Uint8(container) = col.data else {
-		panic!("Expected Uint8");
+	let ViewData::Uint64(container) = col.data else {
+		panic!("Expected Uint64");
 	};
 	assert_eq!(&container.values()[..], &[1000, 2000]);
 }
 
 #[test]
-fn test_undefined_uint8() {
-	let mut col = builder_of(factory::uint8("c", vec![1000]));
+fn test_undefined_uint64() {
+	let mut col = builder_of(factory::uint64("c", vec![1000]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -454,15 +454,15 @@ fn test_undefined_uint8() {
 }
 
 #[test]
-fn test_push_value_to_none_uint8() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Uint8, 1));
-	col.push_value(Value::Uint8(4));
+fn test_push_value_to_none_uint64() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Uint64, 1));
+	col.push_value(Value::Uint64(4));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
 	assert!(!col.is_defined(0));
 	assert!(col.is_defined(1));
-	assert_eq!(col.get_value(1), Value::Uint8(4));
+	assert_eq!(col.get_value(1), Value::Uint64(4));
 }
 
 #[test]

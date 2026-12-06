@@ -9,8 +9,8 @@ use reifydb_value::{params::Params, value::Value};
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
-	t.admin("CREATE SERIES s::k { k: int8, val: float8 } WITH { key: k }");
-	t.admin("CREATE SERIES s::x { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES s::k { k: int64, val: float64 } WITH { key: k }");
+	t.admin("CREATE SERIES s::x { ts: datetime, val: float64 } WITH { key: ts }");
 	t
 }
 
@@ -33,8 +33,8 @@ fn bulk_inserting_a_negative_integer_key_into_a_series_stores_it_or_fails_never_
 	let mut builder = t.bulk_insert(TestEngine::identity());
 	builder.series("s::k")
 		.row(Params::from(HashMap::from([
-			("k".to_string(), Value::Int8(-3)),
-			("val".to_string(), Value::float8(1.0)),
+			("k".to_string(), Value::Int64(-3)),
+			("val".to_string(), Value::float64(1.0)),
 		])))
 		.done();
 

@@ -30,8 +30,11 @@ fn hash_of_collides_on_matching_keys() {
 	let c1 = content(&[("base", Value::utf8("SOL")), ("quote", Value::utf8("USDC"))]);
 	let c2 = content(&[("base", Value::utf8("SOL")), ("quote", Value::utf8("USDC"))]);
 
-	let c3 =
-		content(&[("base", Value::utf8("SOL")), ("quote", Value::utf8("USDC")), ("slot", Value::uint8(99u64))]);
+	let c3 = content(&[
+		("base", Value::utf8("SOL")),
+		("quote", Value::utf8("USDC")),
+		("slot", Value::uint64(99u64)),
+	]);
 
 	assert_eq!(s.derive(&c1, 0), s.derive(&c2, 0));
 	assert_eq!(s.derive(&c1, 0), s.derive(&c3, 0));
@@ -49,7 +52,7 @@ fn hash_of_distinguishes_different_keys() {
 fn hash_of_never_yields_zero() {
 	let s = KeyStrategy::hash_of(["x"]);
 	for i in 0..256u64 {
-		let c = content(&[("x", Value::uint8(i))]);
+		let c = content(&[("x", Value::uint64(i))]);
 		assert_ne!(s.derive(&c, 0), RowNumber(0));
 	}
 }
@@ -60,15 +63,15 @@ fn custom_strategy_passes_through() {
 		let v = content.u64("slot").unwrap_or(0);
 		RowNumber(v * 10)
 	});
-	let c = content(&[("slot", Value::uint8(7u64))]);
+	let c = content(&[("slot", Value::uint64(7u64))]);
 	assert_eq!(s.derive(&c, 0), RowNumber(70));
 }
 
 #[test]
 fn schema_validate_catches_missing_output_key_columns() {
 	let schema = ChaosSchema {
-		input_shape: shape(&[("a", ValueType::Int8)]),
-		output_shape: shape(&[("a", ValueType::Int8), ("b", ValueType::Int8)]),
+		input_shape: shape(&[("a", ValueType::Int64)]),
+		output_shape: shape(&[("a", ValueType::Int64), ("b", ValueType::Int64)]),
 		key_strategy: KeyStrategy::Sequential,
 		output_key_columns: vec!["a".into(), "missing".into()],
 		time_column: None,
@@ -80,8 +83,8 @@ fn schema_validate_catches_missing_output_key_columns() {
 #[test]
 fn schema_validate_accepts_well_formed() {
 	let schema = ChaosSchema {
-		input_shape: shape(&[("a", ValueType::Int8)]),
-		output_shape: shape(&[("a", ValueType::Int8), ("b", ValueType::Int8)]),
+		input_shape: shape(&[("a", ValueType::Int64)]),
+		output_shape: shape(&[("a", ValueType::Int64), ("b", ValueType::Int64)]),
 		key_strategy: KeyStrategy::Sequential,
 		output_key_columns: vec!["a".into(), "b".into()],
 		time_column: None,

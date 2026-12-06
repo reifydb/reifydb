@@ -19,7 +19,7 @@ fn test_distinct_values_distinct_partition() {
 
 #[test]
 fn test_multi_column() {
-	let a = Partition::of(&[Value::Utf8("us".to_string()), Value::Uint8(1)]);
-	let b = Partition::of(&[Value::Utf8("us".to_string()), Value::Uint8(2)]);
+	let a = Partition::of(&[Value::Utf8("us".to_string()), Value::Uint64(1)]);
+	let b = Partition::of(&[Value::Utf8("us".to_string()), Value::Uint64(2)]);
 	assert_ne!(a, b);
 }

@@ -8,9 +8,9 @@ use std::{
 
 use arrow_array::{Array, ArrayRef, Float64Array};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{decimal, float8, from_many, int4};
+use reifydb_core::value::column::factory::{decimal, float64, from_many, int4};
 use reifydb_routine::function::math::{
-	abs::Abs, acos::Acos, approx_float8::ApproxFloat8, asin::Asin, atan::Atan, atan2::Atan2, avg::Avg, ceil::Ceil,
+	abs::Abs, acos::Acos, approx_float64::ApproxFloat8, asin::Asin, atan::Atan, atan2::Atan2, avg::Avg, ceil::Ceil,
 	clamp::Clamp, cos::Cos, count::Count, euler::Euler, exp::Exp, floor::Floor, gcd::Gcd, lcm::Lcm, log::Log,
 	log2::Log2, log10::Log10, max::Max, min::Min, modulo::Modulo, pi::Pi, power::Power, round::Round, sign::Sign,
 	sin::Sin, sqrt::Sqrt, sum::Sum, tan::Tan, truncate::Truncate,
@@ -66,7 +66,7 @@ fn ints() -> (FieldRef, ArrayRef) {
 }
 
 fn floats() -> (FieldRef, ArrayRef) {
-	float8("floats", [0.5, -0.25, 0.75, 0.1])
+	float64("floats", [0.5, -0.25, 0.75, 0.1])
 }
 
 fn decimals() -> (FieldRef, ArrayRef) {
@@ -103,7 +103,7 @@ fn assert_none_wrong(wrong: Vec<String>) {
 #[test]
 fn unary_constant_fills_every_row() {
 	// Otherwise a 1-row constant answers 1 row, or reads past its end and turns rows 1.. into none.
-	let float_constants = [Value::float8(0.5), Value::Int4(1), none_of(ValueType::Float8)];
+	let float_constants = [Value::float64(0.5), Value::Int4(1), none_of(ValueType::Float64)];
 	let mut wrong = Vec::new();
 	for constant in &float_constants {
 		let c = std::slice::from_ref(constant);
@@ -121,7 +121,7 @@ fn unary_constant_fills_every_row() {
 		wrong.extend(mismatches("log10", &Log10::new(), &cols, c));
 		wrong.extend(mismatches("sqrt", &Sqrt::new(), &cols, c));
 		wrong.extend(mismatches("sign", &Sign::new(), &cols, c));
-		wrong.extend(mismatches("approx_float8", &ApproxFloat8::new(), &cols, c));
+		wrong.extend(mismatches("approx_float64", &ApproxFloat8::new(), &cols, c));
 		wrong.extend(mismatches("ceil", &Ceil::new(), &cols, c));
 		wrong.extend(mismatches("floor", &Floor::new(), &cols, c));
 		wrong.extend(mismatches("truncate", &Truncate::new(), &cols, c));
@@ -150,9 +150,9 @@ fn unary_decimal_and_integer_constant_fills_every_row() {
 fn binary_constant_in_either_argument_matches_repeated() {
 	// A row loop bounded by the first argument's length, or reading the second past its end, breaks here.
 	let mut wrong = Vec::new();
-	let floats2 = [floats(), float8("x", [2.0, -1.5, 0.25, 3.0])];
-	wrong.extend(mismatches("atan2", &Atan2::new(), &floats2, &[Value::float8(1.5), Value::float8(-0.5)]));
-	wrong.extend(mismatches("atan2", &Atan2::new(), &floats2, &nones(ValueType::Float8, 2)));
+	let floats2 = [floats(), float64("x", [2.0, -1.5, 0.25, 3.0])];
+	wrong.extend(mismatches("atan2", &Atan2::new(), &floats2, &[Value::float64(1.5), Value::float64(-0.5)]));
+	wrong.extend(mismatches("atan2", &Atan2::new(), &floats2, &nones(ValueType::Float64, 2)));
 	let ints2 = [ints(), int4("b", [6, 4, 9, 10])];
 	let int_constants = [Value::Int4(12), Value::Int4(8)];
 	wrong.extend(mismatches("gcd", &Gcd::new(), &ints2, &int_constants));
@@ -164,7 +164,7 @@ fn binary_constant_in_either_argument_matches_repeated() {
 	let pow_ints = [ints(), int4("e", [0, 1, 2, 3])];
 	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &[Value::Int4(3), Value::Int4(2)]));
 	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &nones(ValueType::Int4, 2)));
-	wrong.extend(mismatches("power", &Power::new(), &floats2, &[Value::float8(2.0), Value::float8(0.5)]));
+	wrong.extend(mismatches("power", &Power::new(), &floats2, &[Value::float64(2.0), Value::float64(0.5)]));
 	let pow_decimals =
 		[decimals(), decimal("e", Precision::new(6), Scale::new(2), [dec("1"), dec("2"), dec("0"), dec("3")])];
 	wrong.extend(mismatches(
@@ -183,12 +183,12 @@ fn clamp_constant_in_any_argument_matches_repeated() {
 	let int_cols = [int4("v", [1, 5, 9, -3]), int4("lo", [0, 1, 2, -5]), int4("hi", [10, 8, 9, 3])];
 	wrong.extend(mismatches("clamp", &Clamp::new(), &int_cols, &[Value::Int4(4), Value::Int4(2), Value::Int4(6)]));
 	wrong.extend(mismatches("clamp", &Clamp::new(), &int_cols, &nones(ValueType::Int4, 3)));
-	let float_cols = [floats(), float8("lo", [0.0, -1.0, 0.5, 0.0]), float8("hi", [1.0, 0.0, 0.6, 0.2])];
+	let float_cols = [floats(), float64("lo", [0.0, -1.0, 0.5, 0.0]), float64("hi", [1.0, 0.0, 0.6, 0.2])];
 	wrong.extend(mismatches(
 		"clamp",
 		&Clamp::new(),
 		&float_cols,
-		&[Value::float8(0.3), Value::float8(-0.5), Value::float8(0.55)],
+		&[Value::float64(0.3), Value::float64(-0.5), Value::float64(0.55)],
 	));
 	let none_cols = [int_cols[0].clone(), int_cols[1].clone(), int_cols[2].clone()];
 	wrong.extend(mismatches("clamp", &Clamp::new(), &none_cols, &nones(ValueType::Any, 3)));
@@ -204,7 +204,7 @@ fn round_constant_value_or_digits_matches_repeated() {
 		"round",
 		&Round::new(),
 		&[floats(), digits.clone()],
-		&[Value::float8(1.23456), Value::Int4(2)],
+		&[Value::float64(1.23456), Value::Int4(2)],
 	));
 	wrong.extend(mismatches(
 		"round",
@@ -217,7 +217,7 @@ fn round_constant_value_or_digits_matches_repeated() {
 		"round",
 		&Round::new(),
 		&[floats(), digits],
-		&[none_of(ValueType::Float8), none_of(ValueType::Int4)],
+		&[none_of(ValueType::Float64), none_of(ValueType::Int4)],
 	));
 	assert_none_wrong(wrong);
 }
@@ -236,8 +236,8 @@ fn variadic_constant_in_any_argument_matches_repeated() {
 		wrong.extend(mismatches("count", &Count::new(), &ints2, constants));
 		wrong.extend(mismatches("sum", &Sum::new(), &ints2[..1], &constants[..1]));
 	}
-	let floats2 = [floats(), float8("y", [1.0, 2.0, -3.0, 0.0])];
-	wrong.extend(mismatches("avg", &Avg::new(), &floats2, &[Value::float8(0.5), Value::float8(4.0)]));
+	let floats2 = [floats(), float64("y", [1.0, 2.0, -3.0, 0.0])];
+	wrong.extend(mismatches("avg", &Avg::new(), &floats2, &[Value::float64(0.5), Value::float64(4.0)]));
 	let decimals2 =
 		[decimals(), decimal("e", Precision::new(6), Scale::new(2), [dec("1"), dec("2"), dec("0"), dec("3")])];
 	wrong.extend(mismatches(

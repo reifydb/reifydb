@@ -547,8 +547,7 @@ fn hydrate_bounds_a_policy_scoped_param_filtered_take_by_its_limit() {
 		} else {
 			"b"
 		};
-		insert_stmt
-			.push_str(&format!("{{id: {i}, monitor: '{monitor}', owner: cast('{owner}', identity_id)}}"));
+		insert_stmt.push_str(&format!("{{id: {i}, monitor: '{monitor}', owner: cast('{owner}', identityid)}}"));
 	}
 	insert_stmt.push(']');
 	db.command(&insert_stmt);
@@ -585,8 +584,8 @@ fn hydrate_refuses_an_identity_other_than_the_subscriber() {
 	let bob = lookup_identity(&db, "bob");
 	assert_ne!(alice, bob, "the test needs two distinct identities");
 	db.command(&format!(
-		"INSERT app::checks [{{id: 1, owner: cast('{alice}', identity_id)}}, {{id: 2, owner: cast('{bob}', identity_id)}}, \
-		 {{id: 3, owner: cast('{alice}', identity_id)}}, {{id: 4, owner: cast('{bob}', identity_id)}}]"
+		"INSERT app::checks [{{id: 1, owner: cast('{alice}', identityid)}}, {{id: 2, owner: cast('{bob}', identityid)}}, \
+		 {{id: 3, owner: cast('{alice}', identityid)}}, {{id: 4, owner: cast('{bob}', identityid)}}]"
 	));
 
 	let (sub_id, lease, sub_service) =

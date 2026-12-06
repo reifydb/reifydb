@@ -330,7 +330,7 @@ fn rows_for_key_stitches_full_and_partial_blocks_without_loss() {
 	let operator = OperatorId(31);
 	let store = Store::new(JoinSide::Right);
 
-	let block_size = txn.catalog().get_config_uint8(ConfigKey::FlowJoinProbeBlockSize);
+	let block_size = txn.catalog().get_config_uint64(ConfigKey::FlowJoinProbeBlockSize);
 	let total = block_size + 3;
 	for i in 1..=total {
 		store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xCCC)), rn(i), row(0x01))])

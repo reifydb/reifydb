@@ -10,19 +10,19 @@ use crate::{
 pub(crate) fn invalid_number_format(target: ValueType, fragment: Fragment) -> Diagnostic {
 	let label = Some(format!("'{}' is not a valid {} number", fragment.text(), target));
 	let (help, notes) = match target {
-		ValueType::Float4 | ValueType::Float8 => (
+		ValueType::Float4 | ValueType::Float64 => (
 			"use decimal format (e.g., 123.45, -67.89, 1.23e-4)".to_string(),
 			vec!["valid: 123.45".to_string(), "valid: -67.89".to_string(), "valid: 1.23e-4".to_string()],
 		),
 		ValueType::Int1
 		| ValueType::Int2
 		| ValueType::Int4
-		| ValueType::Int8
+		| ValueType::Int64
 		| ValueType::Int128
 		| ValueType::Uint1
 		| ValueType::Uint2
 		| ValueType::Uint4
-		| ValueType::Uint8
+		| ValueType::Uint64
 		| ValueType::Uint128 => (
 			"use integer format (e.g., 123, -456) or decimal that can be truncated".to_string(),
 			vec!["valid: 123".to_string(), "valid: -456".to_string(), "truncated: 123.7 → 123".to_string()],
@@ -111,7 +111,7 @@ pub(crate) fn integer_precision_loss(object_type: ValueType, target: ValueType, 
 				("0", "16_777_216 (2^24)")
 			}
 		}
-		ValueType::Float8 => {
+		ValueType::Float64 => {
 			if is_signed {
 				("-9_007_199_254_740_992 (-2^53)", "9_007_199_254_740_992 (2^53)")
 			} else {

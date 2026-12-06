@@ -21,7 +21,7 @@ pub fn keyspace_keys(db: &TestDb, keyspace: &str) -> u64 {
 		.iter()
 		.flat_map(|frame| column_values(frame, "keys"))
 		.map(|value| match value {
-			Value::Uint8(keys) => keys,
+			Value::Uint64(keys) => keys,
 			other => panic!("the keys measure must be an unsigned count, found {other:?}"),
 		})
 		.sum()

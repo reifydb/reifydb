@@ -51,7 +51,7 @@ fn test_optional_duration_accept_rejects_negative() {
 
 #[test]
 fn test_other_keys_accept_in_type_values() {
-	assert!(ConfigKey::OracleWindowSize.accept(Value::Uint8(0)).is_ok());
+	assert!(ConfigKey::OracleWindowSize.accept(Value::Uint64(0)).is_ok());
 }
 
 #[test]
@@ -68,8 +68,8 @@ fn test_optional_duration_in_all() {
 
 #[test]
 fn test_query_memory_limit_defaults_and_round_trips() {
-	assert_eq!(ConfigKey::QueryBytes.production_value(), Value::Uint8(1024 * 1024 * 1024));
-	assert_eq!(ConfigKey::QueryBytes.expected_types(), &[ValueType::Uint8]);
+	assert_eq!(ConfigKey::QueryBytes.production_value(), Value::Uint64(1024 * 1024 * 1024));
+	assert_eq!(ConfigKey::QueryBytes.expected_types(), &[ValueType::Uint64]);
 	let key: ConfigKey = "QUERY_BYTES".parse().unwrap();
 	assert_eq!(key, ConfigKey::QueryBytes);
 	assert_eq!(format!("{}", ConfigKey::QueryBytes), "QUERY_BYTES");
@@ -77,8 +77,8 @@ fn test_query_memory_limit_defaults_and_round_trips() {
 
 #[test]
 fn test_query_memory_limit_rejects_zero() {
-	assert!(ConfigKey::QueryBytes.accept(Value::Uint8(0)).is_err());
-	assert_eq!(ConfigKey::QueryBytes.accept(Value::Uint8(1)).unwrap(), Value::Uint8(1));
+	assert!(ConfigKey::QueryBytes.accept(Value::Uint64(0)).is_err());
+	assert_eq!(ConfigKey::QueryBytes.accept(Value::Uint64(1)).unwrap(), Value::Uint64(1));
 }
 
 #[test]
@@ -402,20 +402,20 @@ fn test_query_row_batch_size_rejects_mismatched_type() {
 }
 
 #[test]
-fn test_accept_rejects_int4_for_uint8_key() {
+fn test_accept_rejects_int4_for_uint64_key() {
 	assert!(matches!(
 		ConfigKey::FlowLoadBatchBytes.accept(Value::Int4(1024)),
 		Err(AcceptError::TypeMismatch { .. })
 	));
 	assert!(matches!(
-		ConfigKey::FlowLoadBatchBytes.accept(Value::Int8(2048)),
+		ConfigKey::FlowLoadBatchBytes.accept(Value::Int64(2048)),
 		Err(AcceptError::TypeMismatch { .. })
 	));
 }
 
 #[test]
 fn test_accept_rejects_zero_of_canonical_type() {
-	match ConfigKey::FlowLoadBatchBytes.accept(Value::Uint8(0)).unwrap_err() {
+	match ConfigKey::FlowLoadBatchBytes.accept(Value::Uint64(0)).unwrap_err() {
 		AcceptError::InvalidValue(reason) => {
 			assert!(reason.contains("greater than zero"));
 		}
@@ -424,7 +424,7 @@ fn test_accept_rejects_zero_of_canonical_type() {
 }
 
 #[test]
-fn test_accept_rejects_negative_int_for_uint8_key() {
+fn test_accept_rejects_negative_int_for_uint64_key() {
 	assert!(matches!(ConfigKey::FlowLoadBatchBytes.accept(Value::Int4(-1)), Err(AcceptError::TypeMismatch { .. })));
 }
 
@@ -434,8 +434,8 @@ fn test_accept_rejects_int_for_duration_key() {
 }
 
 #[test]
-fn test_accept_idempotent_on_canonical_uint8() {
-	let canonical = Value::Uint8(42);
+fn test_accept_idempotent_on_canonical_uint64() {
+	let canonical = Value::Uint64(42);
 	assert_eq!(ConfigKey::OracleWindowSize.accept(canonical.clone()).unwrap(), canonical);
 }
 
@@ -449,7 +449,7 @@ fn test_accept_idempotent_on_canonical_duration() {
 fn test_accept_rejects_typed_none_for_non_optional_key() {
 	let err = ConfigKey::FlowLoadBatchBytes
 		.accept(Value::None {
-			inner: ValueType::Uint8,
+			inner: ValueType::Uint64,
 		})
 		.unwrap_err();
 	assert!(matches!(err, AcceptError::TypeMismatch { .. }));
@@ -467,7 +467,7 @@ fn test_accept_passes_typed_none_for_optional_key() {
 fn test_accept_rejects_wrong_inner_type_typed_none_for_optional_key() {
 	let err = ConfigKey::MetricsSnapshotInterval
 		.accept(Value::None {
-			inner: ValueType::Uint8,
+			inner: ValueType::Uint64,
 		})
 		.unwrap_err();
 	assert!(matches!(err, AcceptError::TypeMismatch { .. }));
@@ -483,13 +483,13 @@ fn test_historical_gc_keys_round_trip() {
 
 #[test]
 fn test_historical_gc_defaults() {
-	assert_eq!(ConfigKey::HistoricalGcBatchSize.production_value(), Value::Uint8(50_000));
+	assert_eq!(ConfigKey::HistoricalGcBatchSize.production_value(), Value::Uint64(50_000));
 	assert!(matches!(ConfigKey::HistoricalGcInterval.production_value(), Value::Duration(_)));
 }
 
 #[test]
 fn test_historical_gc_batch_size_rejects_zero() {
-	match ConfigKey::HistoricalGcBatchSize.accept(Value::Uint8(0)).unwrap_err() {
+	match ConfigKey::HistoricalGcBatchSize.accept(Value::Uint64(0)).unwrap_err() {
 		AcceptError::InvalidValue(reason) => {
 			assert!(reason.contains("greater than zero"), "unexpected reason: {reason}");
 		}
@@ -510,8 +510,8 @@ fn test_historical_gc_interval_rejects_zero() {
 
 #[test]
 fn test_operator_flush_budget_bytes_metadata() {
-	assert_eq!(ConfigKey::OperatorResidentBytes.production_value(), Value::Uint8(128 * 1024 * 1024));
-	assert_eq!(ConfigKey::OperatorResidentBytes.expected_types(), &[ValueType::Uint8]);
+	assert_eq!(ConfigKey::OperatorResidentBytes.production_value(), Value::Uint64(128 * 1024 * 1024));
+	assert_eq!(ConfigKey::OperatorResidentBytes.expected_types(), &[ValueType::Uint64]);
 	assert!(!ConfigKey::OperatorResidentBytes.is_optional());
 	assert!(
 		ConfigKey::OperatorResidentBytes.requires_restart(),
@@ -522,13 +522,13 @@ fn test_operator_flush_budget_bytes_metadata() {
 
 #[test]
 fn test_operator_flush_budget_bytes_rejects_zero() {
-	match ConfigKey::OperatorResidentBytes.accept(Value::Uint8(0)).unwrap_err() {
+	match ConfigKey::OperatorResidentBytes.accept(Value::Uint64(0)).unwrap_err() {
 		AcceptError::InvalidValue(reason) => {
 			assert!(reason.contains("greater than zero"), "unexpected reason: {reason}");
 		}
 		other => panic!("expected InvalidValue, got {other:?}"),
 	}
-	assert_eq!(ConfigKey::OperatorResidentBytes.accept(Value::Uint8(1)).unwrap(), Value::Uint8(1));
+	assert_eq!(ConfigKey::OperatorResidentBytes.accept(Value::Uint64(1)).unwrap(), Value::Uint64(1));
 }
 
 #[test]
@@ -539,21 +539,21 @@ fn test_operator_flush_budget_bytes_round_trips_through_display_and_from_str() {
 
 #[test]
 fn test_operator_wal_autocheckpoint_metadata() {
-	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.production_value(), Value::Uint8(1000000));
-	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.expected_types(), &[ValueType::Uint8]);
+	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.production_value(), Value::Uint64(1000000));
+	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.expected_types(), &[ValueType::Uint64]);
 	assert!(!ConfigKey::OperatorWalAutocheckpoint.is_optional());
 	assert!(ConfigKey::OperatorWalAutocheckpoint.requires_restart());
 }
 
 #[test]
 fn test_operator_wal_autocheckpoint_rejects_zero() {
-	match ConfigKey::OperatorWalAutocheckpoint.accept(Value::Uint8(0)).unwrap_err() {
+	match ConfigKey::OperatorWalAutocheckpoint.accept(Value::Uint64(0)).unwrap_err() {
 		AcceptError::InvalidValue(reason) => {
 			assert!(reason.contains("greater than zero"), "unexpected reason: {reason}");
 		}
 		other => panic!("expected InvalidValue, got {other:?}"),
 	}
-	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.accept(Value::Uint8(1)).unwrap(), Value::Uint8(1));
+	assert_eq!(ConfigKey::OperatorWalAutocheckpoint.accept(Value::Uint64(1)).unwrap(), Value::Uint64(1));
 }
 
 #[test]
@@ -565,14 +565,14 @@ fn test_operator_wal_autocheckpoint_round_trips_through_display_and_from_str() {
 #[test]
 fn test_oracle_lsn_step_defaults_round_trips_and_rejects_zero() {
 	let key = ConfigKey::OracleLsnStep;
-	assert_eq!(key.production_value(), Value::Uint8(4096));
-	assert_eq!(key.testing_value(), Value::Uint8(4096));
+	assert_eq!(key.production_value(), Value::Uint64(4096));
+	assert_eq!(key.testing_value(), Value::Uint64(4096));
 	assert_eq!(key.to_string().parse::<ConfigKey>().unwrap(), key);
 	assert_eq!(key.to_string(), "ORACLE_LSN_STEP");
 	assert!(!key.requires_restart());
-	match key.accept(Value::Uint8(0)).unwrap_err() {
+	match key.accept(Value::Uint64(0)).unwrap_err() {
 		AcceptError::InvalidValue(reason) => assert!(reason.contains("greater than zero")),
 		other => panic!("expected InvalidValue, got {other:?}"),
 	}
-	assert_eq!(key.accept(Value::Uint8(1)).unwrap(), Value::Uint8(1));
+	assert_eq!(key.accept(Value::Uint64(1)).unwrap(), Value::Uint64(1));
 }

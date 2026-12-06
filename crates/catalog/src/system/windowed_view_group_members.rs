@@ -24,7 +24,7 @@ pub fn windowed_view_group_members() -> Arc<VTable> {
 				Column {
 					id: GROUP_ID,
 					name: "group_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn windowed_view_group_members() -> Arc<VTable> {
 				Column {
 					id: VIEW_ID,
 					name: "view_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

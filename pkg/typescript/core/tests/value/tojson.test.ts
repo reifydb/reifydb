@@ -9,19 +9,19 @@ import {
     DecimalValue,
     DurationValue,
     Float4Value,
-    Float8Value,
+    Float64Value,
     IdentityIdValue,
     Int1Value,
     Int2Value,
     Int4Value,
-    Int8Value,
+    Int64Value,
     Int128Value,
     NoneValue,
     TimeValue,
     Uint1Value,
     Uint2Value,
     Uint4Value,
-    Uint8Value,
+    Uint64Value,
     Uint128Value,
     Utf8Value,
     Uuid4Value,
@@ -46,9 +46,9 @@ describe('toJSON', () => {
             expect(new Int4Value(-2147483648).toJSON()).toBe('-2147483648');
         });
 
-        it('Int8Value', () => {
-            expect(new Int8Value(BigInt('9223372036854775807')).toJSON()).toBe('9223372036854775807');
-            expect(new Int8Value(BigInt('-9223372036854775808')).toJSON()).toBe('-9223372036854775808');
+        it('Int64Value', () => {
+            expect(new Int64Value(BigInt('9223372036854775807')).toJSON()).toBe('9223372036854775807');
+            expect(new Int64Value(BigInt('-9223372036854775808')).toJSON()).toBe('-9223372036854775808');
         });
 
         it('Int128Value', () => {
@@ -71,10 +71,10 @@ describe('toJSON', () => {
             expect(new Uint4Value(128).toJSON()).toBe('128');
         });
 
-        it('Uint8Value', () => {
-            expect(new Uint8Value(BigInt('18446744073709551615')).toJSON()).toBe('18446744073709551615');
-            expect(new Uint8Value(BigInt(2200180)).toJSON()).toBe('2200180');
-            expect(new Uint8Value(BigInt(0)).toJSON()).toBe('0');
+        it('Uint64Value', () => {
+            expect(new Uint64Value(BigInt('18446744073709551615')).toJSON()).toBe('18446744073709551615');
+            expect(new Uint64Value(BigInt(2200180)).toJSON()).toBe('2200180');
+            expect(new Uint64Value(BigInt(0)).toJSON()).toBe('0');
         });
 
         it('Uint128Value', () => {
@@ -88,10 +88,10 @@ describe('toJSON', () => {
             expect(new Float4Value(0).toJSON()).toBe('0');
         });
 
-        it('Float8Value', () => {
-            expect(new Float8Value(34.244235695986326).toJSON()).toBe('34.244235695986326');
-            expect(new Float8Value(0).toJSON()).toBe('0');
-            expect(new Float8Value(-0).toJSON()).toBe('0');
+        it('Float64Value', () => {
+            expect(new Float64Value(34.244235695986326).toJSON()).toBe('34.244235695986326');
+            expect(new Float64Value(0).toJSON()).toBe('0');
+            expect(new Float64Value(-0).toJSON()).toBe('0');
         });
 
         it('DecimalValue', () => {
@@ -160,14 +160,14 @@ describe('toJSON', () => {
     });
 
     describe('JSON.stringify integration', () => {
-        it('Uint8Value (bigint-backed) does not throw and emits a quoted string', () => {
-            expect(JSON.stringify({ x: new Uint8Value(BigInt('18446744073709551615')) })).toBe(
+        it('Uint64Value (bigint-backed) does not throw and emits a quoted string', () => {
+            expect(JSON.stringify({ x: new Uint64Value(BigInt('18446744073709551615')) })).toBe(
                 '{"x":"18446744073709551615"}',
             );
         });
 
-        it('Float8Value emits a quoted string, not a JSON number', () => {
-            expect(JSON.stringify({ x: new Float8Value(34.244235695986326) })).toBe(
+        it('Float64Value emits a quoted string, not a JSON number', () => {
+            expect(JSON.stringify({ x: new Float64Value(34.244235695986326) })).toBe(
                 '{"x":"34.244235695986326"}',
             );
         });
@@ -180,10 +180,10 @@ describe('toJSON', () => {
             const row = {
                 flag: new BooleanValue(true),
                 count: new Uint4Value(128),
-                big: new Uint8Value(BigInt('18446744073709551615')),
-                ratio: new Float8Value(34.244235695986326),
-                zero: new Float8Value(0),
-                nothing: new NoneValue('Uint8'),
+                big: new Uint64Value(BigInt('18446744073709551615')),
+                ratio: new Float64Value(34.244235695986326),
+                zero: new Float64Value(0),
+                nothing: new NoneValue('Uint64'),
                 label: new Utf8Value('hello'),
             };
             expect(JSON.stringify(row)).toBe(
@@ -193,8 +193,8 @@ describe('toJSON', () => {
 
         it('arrays of rows roundtrip without bigint errors', () => {
             const rows = [
-                { id: new Uint8Value(BigInt(1)), score: new Float8Value(1.1) },
-                { id: new Uint8Value(BigInt(2)), score: new Float8Value(2.2) },
+                { id: new Uint64Value(BigInt(1)), score: new Float64Value(1.1) },
+                { id: new Uint64Value(BigInt(2)), score: new Float64Value(2.2) },
             ];
             expect(JSON.stringify(rows)).toBe(
                 '[{"id":"1","score":"1.1"},{"id":"2","score":"2.2"}]',

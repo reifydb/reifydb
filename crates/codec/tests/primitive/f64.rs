@@ -8,7 +8,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_f64() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 	shape.set::<f64>(&mut row, 0, 2.5f64);
 	assert_eq!(shape.get::<f64>(&row, 0), 2.5f64);
@@ -16,7 +16,7 @@ fn test_set_get_f64() {
 
 #[test]
 fn test_try_get_f64() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<f64>(&row, 0), None);
@@ -27,7 +27,7 @@ fn test_try_get_f64() {
 
 #[test]
 fn test_special_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f64>(&mut row, 0, 0.0f64);
@@ -52,7 +52,7 @@ fn test_special_values() {
 
 #[test]
 fn test_extreme_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f64>(&mut row, 0, f64::MAX);
@@ -69,7 +69,7 @@ fn test_extreme_values() {
 
 #[test]
 fn test_high_precision() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	let pi = PI;
@@ -84,7 +84,7 @@ fn test_high_precision() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8, ValueType::Int8, ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64, ValueType::Int64, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f64>(&mut row, 0, PI);
@@ -98,7 +98,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float8, ValueType::Float8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float64, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f64>(&mut row, 0, E);

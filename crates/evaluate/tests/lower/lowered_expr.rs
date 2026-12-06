@@ -112,7 +112,7 @@ fn an_expression_on_a_batch_with_no_columns_answers_row_count_rows() {
 fn a_field_that_holds_a_none_is_widened_to_an_option() {
 	// A map builds a batch from the field, and a non-nullable field holding a none is refused there.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"cast(a, type)\", data_type: Int8, nullable: true } [\"1\", \"none\"]",
+		"Field { name: \"cast(a, type)\", data_type: Int64, nullable: true } [\"1\", \"none\"]",
 	]);
 	let env = Env::new();
 	let expression = cast(column("a"), ValueType::Int1);

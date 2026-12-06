@@ -164,21 +164,21 @@ pub(crate) fn coerce_str_to_value(s: &str, ty: ValueType) -> Result<Value, Strin
 		ValueType::Int1 => s.parse::<i8>().map(Value::Int1).map_err(|e| e.to_string()),
 		ValueType::Int2 => s.parse::<i16>().map(Value::Int2).map_err(|e| e.to_string()),
 		ValueType::Int4 => s.parse::<i32>().map(Value::Int4).map_err(|e| e.to_string()),
-		ValueType::Int8 => s.parse::<i64>().map(Value::Int8).map_err(|e| e.to_string()),
+		ValueType::Int64 => s.parse::<i64>().map(Value::Int64).map_err(|e| e.to_string()),
 		ValueType::Int128 => s.parse::<i128>().map(Value::Int128).map_err(|e| e.to_string()),
 		ValueType::Uint1 => s.parse::<u8>().map(Value::Uint1).map_err(|e| e.to_string()),
 		ValueType::Uint2 => s.parse::<u16>().map(Value::Uint2).map_err(|e| e.to_string()),
 		ValueType::Uint4 => s.parse::<u32>().map(Value::Uint4).map_err(|e| e.to_string()),
-		ValueType::Uint8 => s.parse::<u64>().map(Value::Uint8).map_err(|e| e.to_string()),
+		ValueType::Uint64 => s.parse::<u64>().map(Value::Uint64).map_err(|e| e.to_string()),
 		ValueType::Uint128 => s.parse::<u128>().map(Value::Uint128).map_err(|e| e.to_string()),
 		ValueType::Float4 => s
 			.parse::<f32>()
 			.map_err(|e| e.to_string())
 			.and_then(|v| v.try_into().map(Value::Float4).map_err(|_| "invalid f32".to_string())),
-		ValueType::Float8 => s
+		ValueType::Float64 => s
 			.parse::<f64>()
 			.map_err(|e| e.to_string())
-			.and_then(|v| v.try_into().map(Value::Float8).map_err(|_| "invalid f64".to_string())),
+			.and_then(|v| v.try_into().map(Value::Float64).map_err(|_| "invalid f64".to_string())),
 		other => Err(format!("coercion to {:?} not supported from URL strings", other)),
 	}
 }

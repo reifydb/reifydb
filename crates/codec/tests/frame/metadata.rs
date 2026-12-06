@@ -206,7 +206,7 @@ fn empty_column_name() {
 #[test]
 fn mixed_types_frame() {
 	let frame = frame_of(vec![
-		("id", data(ValueType::Int8, Int64Array::from(vec![1, 2, 3]))),
+		("id", data(ValueType::Int64, Int64Array::from(vec![1, 2, 3]))),
 		(
 			"name",
 			data(

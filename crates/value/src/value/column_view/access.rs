@@ -30,16 +30,16 @@ impl<'a> ColumnView<'a> {
 		match &self.data {
 			ViewData::Bool(a) => *a,
 			ViewData::Float4(a) => *a,
-			ViewData::Float8(a) => *a,
+			ViewData::Float64(a) => *a,
 			ViewData::Int1(a) => *a,
 			ViewData::Int2(a) => *a,
 			ViewData::Int4(a) => *a,
-			ViewData::Int8(a) => *a,
+			ViewData::Int64(a) => *a,
 			ViewData::Int128(a) => *a,
 			ViewData::Uint1(a) => *a,
 			ViewData::Uint2(a) => *a,
 			ViewData::Uint4(a) => *a,
-			ViewData::Uint8(a) => *a,
+			ViewData::Uint64(a) => *a,
 			ViewData::Uint128(a) => *a,
 			ViewData::Utf8 {
 				container,
@@ -112,16 +112,16 @@ impl<'a> ColumnView<'a> {
 		match &self.data {
 			ViewData::Bool(_) => ValueType::Boolean,
 			ViewData::Float4(_) => ValueType::Float4,
-			ViewData::Float8(_) => ValueType::Float8,
+			ViewData::Float64(_) => ValueType::Float64,
 			ViewData::Int1(_) => ValueType::Int1,
 			ViewData::Int2(_) => ValueType::Int2,
 			ViewData::Int4(_) => ValueType::Int4,
-			ViewData::Int8(_) => ValueType::Int8,
+			ViewData::Int64(_) => ValueType::Int64,
 			ViewData::Int128(_) => ValueType::Int128,
 			ViewData::Uint1(_) => ValueType::Uint1,
 			ViewData::Uint2(_) => ValueType::Uint2,
 			ViewData::Uint4(_) => ValueType::Uint4,
-			ViewData::Uint8(_) => ValueType::Uint8,
+			ViewData::Uint64(_) => ValueType::Uint64,
 			ViewData::Uint128(_) => ValueType::Uint128,
 			ViewData::Utf8 {
 				..
@@ -214,11 +214,11 @@ impl<'a> ColumnView<'a> {
 		matches!(
 			self.get_type(),
 			ValueType::Float4
-				| ValueType::Float8 | ValueType::Int1
+				| ValueType::Float64 | ValueType::Int1
 				| ValueType::Int2 | ValueType::Int4
-				| ValueType::Int8 | ValueType::Int128
+				| ValueType::Int64 | ValueType::Int128
 				| ValueType::Uint1 | ValueType::Uint2
-				| ValueType::Uint4 | ValueType::Uint8
+				| ValueType::Uint4 | ValueType::Uint64
 				| ValueType::Uint128 | ValueType::Decimal { .. }
 		)
 	}
@@ -244,16 +244,16 @@ impl<'a> ColumnView<'a> {
 		match &self.data {
 			ViewData::Bool(a) => bool_array::get_value(a, index),
 			ViewData::Float4(a) => primitive::get_value(*a, index),
-			ViewData::Float8(a) => primitive::get_value(*a, index),
+			ViewData::Float64(a) => primitive::get_value(*a, index),
 			ViewData::Int1(a) => primitive::get_value(*a, index),
 			ViewData::Int2(a) => primitive::get_value(*a, index),
 			ViewData::Int4(a) => primitive::get_value(*a, index),
-			ViewData::Int8(a) => primitive::get_value(*a, index),
+			ViewData::Int64(a) => primitive::get_value(*a, index),
 			ViewData::Int128(a) => wide_int_array::get_value::<i128>(a, index),
 			ViewData::Uint1(a) => primitive::get_value(*a, index),
 			ViewData::Uint2(a) => primitive::get_value(*a, index),
 			ViewData::Uint4(a) => primitive::get_value(*a, index),
-			ViewData::Uint8(a) => primitive::get_value(*a, index),
+			ViewData::Uint64(a) => primitive::get_value(*a, index),
 			ViewData::Uint128(a) => wide_int_array::get_value::<u128>(a, index),
 			ViewData::Utf8 {
 				container,
@@ -316,16 +316,16 @@ impl<'a> ColumnView<'a> {
 		match &self.data {
 			ViewData::Bool(a) => collect!(|i| bool_array::get_value(a, i)),
 			ViewData::Float4(a) => collect!(|i| primitive::get_value(*a, i)),
-			ViewData::Float8(a) => collect!(|i| primitive::get_value(*a, i)),
+			ViewData::Float64(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int1(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int2(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int4(a) => collect!(|i| primitive::get_value(*a, i)),
-			ViewData::Int8(a) => collect!(|i| primitive::get_value(*a, i)),
+			ViewData::Int64(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int128(a) => collect!(|i| wide_int_array::get_value::<i128>(a, i)),
 			ViewData::Uint1(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Uint2(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Uint4(a) => collect!(|i| primitive::get_value(*a, i)),
-			ViewData::Uint8(a) => collect!(|i| primitive::get_value(*a, i)),
+			ViewData::Uint64(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Uint128(a) => collect!(|i| wide_int_array::get_value::<u128>(a, i)),
 			ViewData::Utf8 {
 				container,
@@ -395,18 +395,18 @@ impl<'a> ColumnView<'a> {
 			ViewData::Float4(a) => {
 				a.values().get(index).map_or_else(|| "none".to_string(), |&v| format_f32(v))
 			}
-			ViewData::Float8(a) => {
+			ViewData::Float64(a) => {
 				a.values().get(index).map_or_else(|| "none".to_string(), |&v| format_f64(v))
 			}
 			ViewData::Int1(a) => primitive::as_string(*a, index),
 			ViewData::Int2(a) => primitive::as_string(*a, index),
 			ViewData::Int4(a) => primitive::as_string(*a, index),
-			ViewData::Int8(a) => primitive::as_string(*a, index),
+			ViewData::Int64(a) => primitive::as_string(*a, index),
 			ViewData::Int128(a) => wide_int_array::as_string::<i128>(a, index),
 			ViewData::Uint1(a) => primitive::as_string(*a, index),
 			ViewData::Uint2(a) => primitive::as_string(*a, index),
 			ViewData::Uint4(a) => primitive::as_string(*a, index),
-			ViewData::Uint8(a) => primitive::as_string(*a, index),
+			ViewData::Uint64(a) => primitive::as_string(*a, index),
 			ViewData::Uint128(a) => wide_int_array::as_string::<u128>(a, index),
 			ViewData::Utf8 {
 				container,

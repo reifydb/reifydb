@@ -53,12 +53,12 @@ fn test_any_integers() {
 		Value::Int1(-42),
 		Value::Int2(-1000),
 		Value::Int4(-100000),
-		Value::Int8(i64::MIN),
+		Value::Int64(i64::MIN),
 		Value::Int128(i128::MAX),
 		Value::Uint1(255),
 		Value::Uint2(65535),
 		Value::Uint4(u32::MAX),
-		Value::Uint8(u64::MAX),
+		Value::Uint64(u64::MAX),
 		Value::Uint128(u128::MAX),
 	];
 
@@ -78,7 +78,7 @@ fn test_any_floats() {
 	shape.set_any(&mut row, 0, &f4);
 	assert_eq!(shape.get_any(&row, 0), f4);
 
-	let f8 = Value::Float8(OrderedF64::try_from(E).unwrap());
+	let f8 = Value::Float64(OrderedF64::try_from(E).unwrap());
 	let mut row2 = shape.allocate_pod();
 	shape.set_any(&mut row2, 0, &f8);
 	assert_eq!(shape.get_any(&row2, 0), f8);
@@ -157,7 +157,7 @@ fn test_any_roundtrip_via_set_get_value() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 
 	let cases: &[Value] =
-		&[Value::Boolean(false), Value::Int4(42), Value::Utf8("test".to_string()), Value::Uint8(1234567890)];
+		&[Value::Boolean(false), Value::Int4(42), Value::Utf8("test".to_string()), Value::Uint64(1234567890)];
 
 	for inner in cases {
 		let wrapped = Value::any(inner.clone());
@@ -223,7 +223,7 @@ fn test_encode_decode_none_various_inner_types() {
 	let cases: &[ValueType] = &[
 		ValueType::Boolean,
 		ValueType::Int4,
-		ValueType::Uint8,
+		ValueType::Uint64,
 		ValueType::Utf8,
 		ValueType::Blob,
 		ValueType::Date,

@@ -89,11 +89,11 @@ describe.each([
                 str_val: Shape.string(),
                 int_val: Shape.int4(),
                 bool_val: Shape.boolean(),
-                float_val: Shape.float8()
+                float_val: Shape.float64()
             });
 
             const result = await wsClient.admin(
-                "MAP { str_val: 'test', int_val: 42, bool_val: true, float_val: cast(3.14, float8) }",
+                "MAP { str_val: 'test', int_val: 42, bool_val: true, float_val: cast(3.14, float64) }",
                 null,
                 [shape]
             );
@@ -119,8 +119,8 @@ describe.each([
 
         it('should handle bigint types correctly', async () => {
             const shape = Shape.object({
-                big_val: Shape.int8(),
-                another_val: Shape.int8()
+                big_val: Shape.int64(),
+                another_val: Shape.int64()
             });
 
             const result = await wsClient.admin(

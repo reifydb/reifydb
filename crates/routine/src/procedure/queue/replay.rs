@@ -118,7 +118,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueReplay {
 
 		Ok(single_row([
 			("queue", Value::Utf8(queue_name)),
-			("item", Value::Uint8(row.0)),
+			("item", Value::Uint64(row.0)),
 			("state", Value::Utf8(state.to_string())),
 		])?)
 	}
@@ -129,16 +129,16 @@ fn row_number_arg(value: &Value, argument_index: usize) -> Result<RowNumber, Rou
 		Value::Int1(v) => i128::from(*v),
 		Value::Int2(v) => i128::from(*v),
 		Value::Int4(v) => i128::from(*v),
-		Value::Int8(v) => i128::from(*v),
+		Value::Int64(v) => i128::from(*v),
 		Value::Uint1(v) => i128::from(*v),
 		Value::Uint2(v) => i128::from(*v),
 		Value::Uint4(v) => i128::from(*v),
-		Value::Uint8(v) => i128::from(*v),
+		Value::Uint64(v) => i128::from(*v),
 		other => {
 			return Err(RoutineError::ProcedureInvalidArgumentType {
 				procedure: Fragment::internal(PROCEDURE),
 				argument_index,
-				expected: vec![ValueType::Int4, ValueType::Int8, ValueType::Uint8],
+				expected: vec![ValueType::Int4, ValueType::Int64, ValueType::Uint64],
 				actual: other.get_type(),
 			});
 		}

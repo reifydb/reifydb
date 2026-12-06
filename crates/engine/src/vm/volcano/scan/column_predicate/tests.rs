@@ -59,7 +59,7 @@ fn a_lone_start_bound_is_not_wrapped_in_and() {
 	match predicate {
 		Predicate::GtEq(column, value) => {
 			assert_eq!(column, ColRef::from("k"));
-			assert_eq!(value, Value::Uint8(10));
+			assert_eq!(value, Value::Uint64(10));
 		}
 		other => panic!("expected a bare GtEq, got {other:?}"),
 	}
@@ -84,7 +84,7 @@ fn the_end_bound_is_exclusive() {
 	let series = series_with(integer_key(), vec![], None);
 	let predicate = series_scan_predicate(&series, None, Some(20), None).unwrap();
 	match predicate {
-		Predicate::Lt(_, value) => assert_eq!(value, Value::Uint8(20)),
+		Predicate::Lt(_, value) => assert_eq!(value, Value::Uint64(20)),
 		other => panic!("expected Lt, got {other:?}"),
 	}
 }
@@ -113,12 +113,12 @@ fn the_key_clause_carries_the_declared_key_type() {
 }
 
 #[test]
-fn an_undeclared_key_column_still_filters_as_uint8() {
+fn an_undeclared_key_column_still_filters_as_uint64() {
 	let series = series_with(integer_key(), vec![column("other", ValueType::Utf8)], None);
 	let predicate = series_scan_predicate(&series, Some(10), None, None).unwrap();
 	match predicate {
-		Predicate::GtEq(_, value) => assert_eq!(value, Value::Uint8(10)),
-		other => panic!("expected GtEq carrying a Uint8, got {other:?}"),
+		Predicate::GtEq(_, value) => assert_eq!(value, Value::Uint64(10)),
+		other => panic!("expected GtEq carrying a Uint64, got {other:?}"),
 	}
 }
 

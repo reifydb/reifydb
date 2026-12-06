@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 import {
     BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
-    Float4Value, Float8Value,
-    Int1Value, Int2Value, Int4Value, Int8Value, Int128Value,
+    Float4Value, Float64Value,
+    Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
-    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint128Value,
+    Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
     NoneValue, Utf8Value,
     Uuid4Value, Uuid7Value, IdentityIdValue,
     Option, BaseType
@@ -20,16 +20,16 @@ export interface PrimitiveTSMap {
     Boolean: boolean;
     Decimal: string;
     Float4: number;
-    Float8: number;
+    Float64: number;
     Int1: number;
     Int2: number;
     Int4: number;
-    Int8: bigint;
+    Int64: bigint;
     Int128: bigint;
     Uint1: number;
     Uint2: number;
     Uint4: number;
-    Uint8: bigint;
+    Uint64: bigint;
     Uint128: bigint;
     Utf8: string;
     Date: Date;
@@ -47,16 +47,16 @@ export interface PrimitiveValueMap {
     Boolean: BooleanValue;
     Decimal: DecimalValue;
     Float4: Float4Value;
-    Float8: Float8Value;
+    Float64: Float64Value;
     Int1: Int1Value;
     Int2: Int2Value;
     Int4: Int4Value;
-    Int8: Int8Value;
+    Int64: Int64Value;
     Int128: Int128Value;
     Uint1: Uint1Value;
     Uint2: Uint2Value;
     Uint4: Uint4Value;
-    Uint8: Uint8Value;
+    Uint64: Uint64Value;
     Uint128: Uint128Value;
     Utf8: Utf8Value;
     Date: DateValue;

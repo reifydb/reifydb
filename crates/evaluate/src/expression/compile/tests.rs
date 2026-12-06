@@ -181,10 +181,10 @@ fn four_row_ctx(extra: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
 fn branches_of_different_types_are_rejected_instead_of_aborting() {
 	let base = EvalContext::testing();
 	let ctx = base
-		.with_eval(four_row_ctx(vec![ints("small", [1, 2, 3, 4]), factory::int8("wide", [5i64, 6, 7, 8])]), 4);
+		.with_eval(four_row_ctx(vec![ints("small", [1, 2, 3, 4]), factory::int64("wide", [5i64, 6, 7, 8])]), 4);
 
 	let err = evaluate(&ctx, &conditional(column("flag"), column("small"), vec![], Some(column("wide"))))
-		.expect_err("int4 and int8 branches must not be accepted");
+		.expect_err("int4 and int64 branches must not be accepted");
 
 	assert_eq!(err.0.code, "RUNTIME_012");
 }
@@ -258,7 +258,7 @@ fn a_mismatched_branch_no_row_selects_is_rejected() {
 		batch(vec![
 			bools("flag", [true, true, true, true]),
 			ints("small", [1, 2, 3, 4]),
-			factory::int8("wide", [5i64, 6, 7, 8]),
+			factory::int64("wide", [5i64, 6, 7, 8]),
 		])
 		.unwrap(),
 		4,
@@ -271,12 +271,12 @@ fn a_mismatched_branch_no_row_selects_is_rejected() {
 }
 
 #[test]
-fn decimal_and_float8_branches_unify_to_float8_in_either_order() {
+fn decimal_and_float64_branches_unify_to_float64_in_either_order() {
 	let base = EvalContext::testing();
 	let decimals = ["10.5", "20.5", "30.5", "40.5"].map(|text| Decimal::from_str(text).unwrap());
 	let ctx = base.with_eval(
 		four_row_ctx(vec![
-			factory::float8("f", [1.5, 2.5, 3.5, 4.5]),
+			factory::float64("f", [1.5, 2.5, 3.5, 4.5]),
 			factory::decimal("d", Precision::new(3), Scale::new(1), decimals),
 		]),
 		4,
@@ -285,20 +285,20 @@ fn decimal_and_float8_branches_unify_to_float8_in_either_order() {
 	let float_then = evaluate(&ctx, &conditional(column("flag"), column("f"), vec![], Some(column("d"))))
 		.expect("a float then branch must unify with a decimal else branch");
 	let view = ColumnView::try_from(&float_then).unwrap();
-	assert_eq!(*view.get_type().inner_type(), ValueType::Float8);
-	assert_eq!(view.get_value(0), Value::float8(1.5));
-	assert_eq!(view.get_value(1), Value::float8(20.5));
-	assert_eq!(view.get_value(2), Value::float8(30.5));
-	assert_eq!(view.get_value(3), Value::float8(4.5));
+	assert_eq!(*view.get_type().inner_type(), ValueType::Float64);
+	assert_eq!(view.get_value(0), Value::float64(1.5));
+	assert_eq!(view.get_value(1), Value::float64(20.5));
+	assert_eq!(view.get_value(2), Value::float64(30.5));
+	assert_eq!(view.get_value(3), Value::float64(4.5));
 
 	let decimal_then = evaluate(&ctx, &conditional(column("flag"), column("d"), vec![], Some(column("f"))))
 		.expect("a decimal then branch must unify with a float else branch");
 	let view = ColumnView::try_from(&decimal_then).unwrap();
-	assert_eq!(*view.get_type().inner_type(), ValueType::Float8);
-	assert_eq!(view.get_value(0), Value::float8(10.5));
-	assert_eq!(view.get_value(1), Value::float8(2.5));
-	assert_eq!(view.get_value(2), Value::float8(3.5));
-	assert_eq!(view.get_value(3), Value::float8(40.5));
+	assert_eq!(*view.get_type().inner_type(), ValueType::Float64);
+	assert_eq!(view.get_value(0), Value::float64(10.5));
+	assert_eq!(view.get_value(1), Value::float64(2.5));
+	assert_eq!(view.get_value(2), Value::float64(3.5));
+	assert_eq!(view.get_value(3), Value::float64(40.5));
 }
 
 #[test]

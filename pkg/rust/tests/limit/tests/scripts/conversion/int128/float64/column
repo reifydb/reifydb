@@ -1,0 +1,60 @@
+# Copyright (c) reifydb.com 2026
+# This file is licensed under the Apache-2.0, see license.md file
+
+(admin 'create namespace test')
+
+(admin 'create table test::conversion{col: int128}')
+(command 'INSERT test::conversion [{ col: 0 }]')
+command 'from test::conversion map {cast(col, float64)}'
+---
+> +-----------+---------------------+
+> |  #rownum  |  cast(col, float64)  |
+> +-----------+---------------------+
+> |     1     |          0          |
+> +-----------+---------------------+
+>
+
+
+(command 'INSERT test::conversion [{ col: 9007199254740992 }]')
+command 'from test::conversion map {cast(col, float64)}'
+---
+> +-----------+---------------------+
+> |  #rownum  |  cast(col, float64)  |
+> +-----------+---------------------+
+> |     2     |  9007199254740992   |
+> |     1     |          0          |
+> +-----------+---------------------+
+>
+
+(command 'INSERT test::conversion [{ col: -9007199254740992 }]')
+command 'from test::conversion map {cast(col, float64)}'
+---
+> +-----------+---------------------+
+> |  #rownum  |  cast(col, float64)  |
+> +-----------+---------------------+
+> |     3     |  -9007199254740992  |
+> |     2     |  9007199254740992   |
+> |     1     |          0          |
+> +-----------+---------------------+
+>
+
+(command 'INSERT test::conversion [{ col: 9007199254740993 }]')
+!command 'from test::conversion map {cast(col, float64)}'
+---
+>  Error CAST_002: failed to cast to Float64
+>   at "col" (line 1, column 33)
+>
+>   1 │ from test::conversion map {cast(col, float64)}
+>     │                                 ~~~
+>     │                      failed to cast to Float64
+>
+>   ↳  Error NUMBER_004: too large for precise float conversion
+>     at "col" (line 1, column 33)
+>
+>     1 │ from test::conversion map {cast(col, float64)}
+>       │                                 ~~~
+>       │     converting 'col' from Int128 to Float64 would lose precision
+>
+>     note: Float64 can only represent from -9_007_199_254_740_992 (-2^53) to 9_007_199_254_740_992 (2^53) precisely
+>     note: consider using a different numeric type if exact precision is required
+>

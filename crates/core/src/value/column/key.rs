@@ -54,14 +54,14 @@ pub fn extend_keys(view: &ColumnView, rows: &mut [KeySerializer]) -> Result<(), 
 				}
 			}
 		}
-		ViewData::Float8(array) => {
+		ViewData::Float64(array) => {
 			let none = none_bytes(view);
 			for (index, row) in rows.iter_mut().enumerate() {
 				let value = array.value(index);
 				if view.none_at(index) || value.is_nan() {
 					row.extend_raw(&none);
 				} else {
-					row.extend_kind(ValueKind::Float8).extend_f64(if value == 0.0 {
+					row.extend_kind(ValueKind::Float64).extend_f64(if value == 0.0 {
 						0.0
 					} else {
 						value
@@ -144,18 +144,18 @@ fn for_each_cell<'a>(
 	match &view.data {
 		ViewData::Bool(array) => cells(view, rows, &mut visit, |i| Cell::Value(Value::Boolean(array.value(i)))),
 		ViewData::Float4(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
-		ViewData::Float8(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
+		ViewData::Float64(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int1(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int2(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int4(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
-		ViewData::Int8(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
+		ViewData::Int64(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int128(array) => {
 			cells(view, rows, &mut visit, |i| Cell::Value(wide_int_array::get_value::<i128>(array, i)))
 		}
 		ViewData::Uint1(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint2(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint4(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
-		ViewData::Uint8(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
+		ViewData::Uint64(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint128(array) => {
 			cells(view, rows, &mut visit, |i| Cell::Value(wide_int_array::get_value::<u128>(array, i)))
 		}

@@ -190,7 +190,7 @@ fn uuid4_at(row: usize) -> Uuid4 {
 
 fn digest_type() -> ValueType {
 	ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	}
 }
@@ -199,9 +199,9 @@ fn digests(rows: &[usize]) -> Pair {
 	let samples: [&[f64]; 4] = [&[1.0], &[99.0, 98.0], &[3.0], &[4.0, 5.0]];
 	let mut builder = ColumnBuilder::with_capacity(digest_type(), rows.len());
 	for &row in rows {
-		let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 		for &sample in samples[row] {
-			digest.add_value(&Value::float8(sample)).unwrap();
+			digest.add_value(&Value::float64(sample)).unwrap();
 		}
 		builder.push_value(Value::Digest(Box::new(digest)));
 	}
@@ -261,7 +261,7 @@ macro_rules! matrix {
 
 matrix! {
 	int4 => ValueType::Int4, |rows| factory::int4("c", rows.iter().map(|&row| [10, 99, 30, 40][row]));
-	float8 => ValueType::Float8, |rows| factory::float8("c", rows.iter().map(|&row| [1.5, 99.25, -3.0, 4.0][row]));
+	float64 => ValueType::Float64, |rows| factory::float64("c", rows.iter().map(|&row| [1.5, 99.25, -3.0, 4.0][row]));
 	int128 => ValueType::Int128, |rows| factory::int128("c", rows.iter().map(|&row| [1, 99, -3, i128::MAX][row]));
 	uint128 => ValueType::Uint128, |rows| factory::uint128("c", rows.iter().map(|&row| [1, 99, 3, u128::MAX][row]));
 	boolean => ValueType::Boolean, |rows| {
@@ -308,7 +308,7 @@ matrix! {
 	};
 	any => ValueType::Any, |rows| {
 		factory::any("c", rows.iter().map(|&row| {
-			[Value::Int4(1), Value::Utf8("placeholder".to_string()), Value::Boolean(true), Value::Int8(4)][row]
+			[Value::Int4(1), Value::Utf8("placeholder".to_string()), Value::Boolean(true), Value::Int64(4)][row]
 				.clone()
 		}))
 	};

@@ -65,7 +65,7 @@ fn ordering_values(columns: &RecordBatch, pick_column: &Fragment) -> Result<Vec<
 		if let Some(values) = instant_values(columns)? {
 			return Ok(values);
 		}
-		return Ok(require_row_numbers(columns)?.iter().map(|number| Value::Uint8(number.value())).collect());
+		return Ok(require_row_numbers(columns)?.iter().map(|number| Value::Uint64(number.value())).collect());
 	}
 	Err(error!(join_pick_column_not_found(pick_column.clone(), "the right side")))
 }

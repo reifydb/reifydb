@@ -189,7 +189,7 @@ impl MaterializedView {
 				let values = views.iter().map(|view| view.get_value(i));
 				let row = MaterializedRow::from_pairs(names.iter().cloned().zip(values))
 					.at(times.get(i).copied());
-				(OutputKey::new(vec![Value::Uint8(number.0)]), row)
+				(OutputKey::new(vec![Value::Uint64(number.0)]), row)
 			})
 			.collect()
 	}

@@ -26,7 +26,7 @@ fn system_ctx() -> Arc<TransactionContext> {
 }
 
 fn u64_shape() -> RowShape {
-	RowShape::testing(RowFamily::Pod, &[ValueType::Uint8])
+	RowShape::testing(RowFamily::Pod, &[ValueType::Uint64])
 }
 
 #[test]

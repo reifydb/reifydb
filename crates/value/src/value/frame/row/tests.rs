@@ -25,7 +25,7 @@ fn column(name: &str, value_type: ValueType, array: ArrayRef) -> (FieldRef, Arra
 
 fn make_test_frame() -> Frame {
 	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = vec![
-		column("id", ValueType::Int8, Arc::new(Int64Array::from(vec![1i64, 2, 3]))),
+		column("id", ValueType::Int64, Arc::new(Int64Array::from(vec![1i64, 2, 3]))),
 		column(
 			"name",
 			ValueType::Utf8,

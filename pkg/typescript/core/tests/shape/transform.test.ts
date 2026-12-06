@@ -6,7 +6,7 @@ import {ShapeMismatch} from '../../src/shape/check';
 import {Shape} from '../../src/shape/builder';
 import {columnsToRows} from '../../src/decoder';
 import {NONE_VALUE, noneMarker} from '../../src/constant';
-import {Int4Value, Int8Value, NoneValue, Option} from '../../src/value';
+import {Int4Value, Int64Value, NoneValue, Option} from '../../src/value';
 import {Frame} from '../../src/types';
 
 describe('transformResult with option shapes', () => {
@@ -37,8 +37,8 @@ describe('transformResult with option shapes', () => {
     });
 
     it('coerces to bigint under a bigint primitive shape inside an option', () => {
-        const shape = Shape.object({n: Shape.option(Shape.int8())});
-        const out = transformResult({n: new Int8Value(5n)}, shape);
+        const shape = Shape.object({n: Shape.option(Shape.int64())});
+        const out = transformResult({n: new Int64Value(5n)}, shape);
         expect(out.n.unwrap()).toBe(5n);
     });
 

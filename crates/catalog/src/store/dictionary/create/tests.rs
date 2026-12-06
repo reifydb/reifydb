@@ -68,7 +68,7 @@ fn test_dictionary_linked_to_namespace() {
 	let to_create2 = DictionaryToCreate {
 		namespace: test_namespace.id(),
 		name: Fragment::internal("dict2"),
-		value_type: ValueType::Uint8,
+		value_type: ValueType::Uint64,
 		id_type: ValueType::Uint2,
 	};
 
@@ -112,9 +112,9 @@ fn test_create_dictionary_with_various_types() {
 		namespace: test_namespace.id(),
 		name: Fragment::internal("large_dict"),
 		value_type: ValueType::Blob,
-		id_type: ValueType::Uint8,
+		id_type: ValueType::Uint64,
 	};
 	let result = CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
-	assert_eq!(result.id_type, ValueType::Uint8);
+	assert_eq!(result.id_type, ValueType::Uint64);
 	assert_eq!(result.value_type, ValueType::Blob);
 }

@@ -81,7 +81,7 @@ fn series_block_records_sealed_at_commit_version() {
 	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 
 	db.command(
 		"INSERT test::s [\
@@ -138,7 +138,7 @@ fn series_block_system_columns_match_row_metadata() {
 	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 
 	db.command(
 		"INSERT test::s [\

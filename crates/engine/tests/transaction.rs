@@ -25,7 +25,7 @@ fn extract_rows(frames: &[Frame]) -> Vec<(i64, String)> {
 fn test_identity_propagates_to_all_transaction_types() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+	t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 
 	let identity = IdentityId::system();
 
@@ -55,7 +55,7 @@ fn test_identity_propagates_to_all_transaction_types() {
 fn test_rql_select_through_all_transaction_types() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+	t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 	t.command(r#"INSERT ns::t [{ id: 1, name: "alice" }]"#);
 
 	let expected = vec![(1i64, "alice".to_string())];
@@ -90,7 +90,7 @@ fn test_rql_insert_and_commit() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		let r = txn.rql(r#"INSERT ns::t [{ id: 1, name: "alice" }]"#, Params::None);
 		if let Some(e) = r.error {
@@ -103,7 +103,7 @@ fn test_rql_insert_and_commit() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_command(IdentityId::system()).unwrap();
 		let r = txn.rql(r#"INSERT ns::t [{ id: 2, name: "bob" }]"#, Params::None);
 		if let Some(e) = r.error {
@@ -116,7 +116,7 @@ fn test_rql_insert_and_commit() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		let r = txn.rql(r#"INSERT ns::t [{ id: 3, name: "charlie" }]"#, Params::None);
 		if let Some(e) = r.error {
@@ -132,7 +132,7 @@ fn test_rql_error_poisons_transaction() {
 	for label in ["admin", "command", "subscription"] {
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 
 		match label {
 			"admin" => {
@@ -181,7 +181,7 @@ fn test_drop_without_commit_rolls_back() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		let r = txn.rql(r#"INSERT ns::t [{ id: 1, name: "alice" }]"#, Params::None);
 		if let Some(e) = r.error {
@@ -194,7 +194,7 @@ fn test_drop_without_commit_rolls_back() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_command(IdentityId::system()).unwrap();
 		let r = txn.rql(r#"INSERT ns::t [{ id: 1, name: "bob" }]"#, Params::None);
 		if let Some(e) = r.error {
@@ -207,7 +207,7 @@ fn test_drop_without_commit_rolls_back() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		let r = txn.rql(r#"INSERT ns::t [{ id: 1, name: "charlie" }]"#, Params::None);
 		if let Some(e) = r.error {
@@ -223,7 +223,7 @@ fn test_rql_after_commit_errors() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		txn.commit().unwrap();
 		assert!(txn.rql("FROM ns::t", Params::None).is_err());
@@ -232,7 +232,7 @@ fn test_rql_after_commit_errors() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_command(IdentityId::system()).unwrap();
 		txn.commit().unwrap();
 		assert!(txn.rql("FROM ns::t", Params::None).is_err());
@@ -241,7 +241,7 @@ fn test_rql_after_commit_errors() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		txn.commit().unwrap();
 		assert!(txn.rql("FROM ns::t", Params::None).is_err());
@@ -253,7 +253,7 @@ fn test_rql_after_rollback_errors() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		txn.rollback().unwrap();
 		assert!(txn.rql("FROM ns::t", Params::None).is_err());
@@ -262,7 +262,7 @@ fn test_rql_after_rollback_errors() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_command(IdentityId::system()).unwrap();
 		txn.rollback().unwrap();
 		assert!(txn.rql("FROM ns::t", Params::None).is_err());
@@ -271,7 +271,7 @@ fn test_rql_after_rollback_errors() {
 	{
 		let t = TestEngine::new();
 		t.admin("CREATE NAMESPACE ns");
-		t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+		t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 		txn.rollback().unwrap();
 		assert!(txn.rql("FROM ns::t", Params::None).is_err());
@@ -282,7 +282,7 @@ fn test_rql_after_rollback_errors() {
 fn test_rql_syntax_error_returns_err() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+	t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	assert!(txn.rql("INVALID GIBBERISH", Params::None).is_err());
@@ -305,7 +305,7 @@ fn test_rql_syntax_error_returns_err() {
 fn test_transaction_enum_rql() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::t { id: int8, name: utf8 }");
+	t.admin("CREATE TABLE ns::t { id: int64, name: utf8 }");
 	t.command(r#"INSERT ns::t [{ id: 1, name: "alice" }]"#);
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();

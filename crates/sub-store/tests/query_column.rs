@@ -83,8 +83,8 @@ fn rows_by_id(frames: &[Frame]) -> BTreeMap<i32, (String, f64)> {
 				other => panic!("row {i}: expected Utf8, got {other:?}"),
 			};
 			let score = match &scores[i] {
-				Value::Float8(v) => f64::from(*v),
-				other => panic!("row {i}: expected Float8, got {other:?}"),
+				Value::Float64(v) => f64::from(*v),
+				other => panic!("row {i}: expected Float64, got {other:?}"),
 			};
 			out.insert(id, (name, score));
 		}
@@ -110,7 +110,7 @@ fn latest_block_version(db: &TestDb, table: &str) -> u64 {
 fn column_scan_returns_the_same_rows_as_the_row_scan() {
 	// The row store is the source of truth, so the column store must reproduce it row for row.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float8 }");
+	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
 	db.command(INSERT_THREE);
 
 	let column = await_column_rows(&db, "from test::t", 3);
@@ -125,7 +125,7 @@ fn column_scan_returns_the_same_rows_as_the_row_scan() {
 fn column_scan_headers_are_the_row_scan_headers() {
 	// A drifting header would make the two entry points return differently shaped frames.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float8 }");
+	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
 	db.command(INSERT_THREE);
 
 	let column = await_column_rows(&db, "from test::t", 3);
@@ -138,7 +138,7 @@ fn column_scan_headers_are_the_row_scan_headers() {
 fn commit_version_column_equals_the_block_read_version() {
 	// The column names the version the rows reflect; any other value makes staleness invisible.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float8 }");
+	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
 	db.command(INSERT_THREE);
 
 	let column = await_column_rows(&db, "from test::t map { id, #commit_version }", 3);
@@ -147,7 +147,7 @@ fn commit_version_column_equals_the_block_read_version() {
 	let versions = cells(&column.frames[0], "commit_version");
 	assert_eq!(versions.len(), 3);
 	for (i, v) in versions.iter().enumerate() {
-		assert_eq!(v, &Value::Uint8(recorded), "row {i} carries a version other than the block's");
+		assert_eq!(v, &Value::Uint64(recorded), "row {i} carries a version other than the block's");
 	}
 }
 
@@ -155,7 +155,7 @@ fn commit_version_column_equals_the_block_read_version() {
 fn empty_table_keeps_its_headers_on_the_column_path() {
 	// The row path emits one empty typed batch so headers survive; the column path must agree.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float8 }");
+	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
 
 	let column = await_column_rows(&db, "from test::t", 0);
 	let row = db.query("from test::t");
@@ -168,7 +168,7 @@ fn empty_table_keeps_its_headers_on_the_column_path() {
 fn an_empty_column_table_scan_keeps_rownum() {
 	// A never-written table must show #rownum on the column path as the row path does, or layouts disagree.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float8 }");
+	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
 
 	let column = await_column_rows(&db, "from test::t", 0);
 	let row = db.query("from test::t");
@@ -221,7 +221,7 @@ fn a_never_written_series_reads_as_empty_on_the_column_path() {
 	// A never-written series has no rows, so the column path must answer empty like the row path.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 
 	let result = column_query(&db, "from test::s");
 
@@ -240,7 +240,7 @@ fn partition_scan_is_rejected_because_blocks_hold_every_partition() {
 	// The block was built with no partition filter, so honouring one would silently return other partitions' rows.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::pt { ts: int8, region: utf8, n: int4 } WITH { partition: { by: { region } } }");
+	db.admin("CREATE TABLE test::pt { ts: int64, region: utf8, n: int4 } WITH { partition: { by: { region } } }");
 	db.command("INSERT test::pt [{ ts: 10, region: 'us', n: 1 }, { ts: 30, region: 'eu', n: 3 }]");
 
 	let err = column_query(&db, "from test::pt filter region == 'us'")
@@ -298,12 +298,12 @@ fn insert_partition_keys(db: &TestDb, target: &str, region: &str, keys: impl Int
 	db.command(&format!("INSERT {target} [{}]", rows.join(", ")));
 }
 
-fn uint8_cells(frames: &[Frame], name: &str) -> Vec<u64> {
+fn uint64_cells(frames: &[Frame], name: &str) -> Vec<u64> {
 	frames.iter()
 		.flat_map(|frame| cells(frame, name))
 		.map(|value| match value {
-			Value::Uint8(k) => k,
-			other => panic!("column {name}: expected Uint8, got {other:?}"),
+			Value::Uint64(k) => k,
+			other => panic!("column {name}: expected Uint64, got {other:?}"),
 		})
 		.collect()
 }
@@ -319,7 +319,7 @@ fn utf8_cells(frames: &[Frame], name: &str) -> Vec<String> {
 }
 
 fn plain_series(db: &TestDb) {
-	db.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 }
 
 #[test]
@@ -332,7 +332,7 @@ fn sealed_series_buckets_come_back_in_key_order() {
 	insert_keys(&db, "test::s", 1..=25);
 
 	let result = await_column_rows(&db, "from test::s", 19);
-	let keys = uint8_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.frames, "k");
 
 	assert_eq!(keys, (1..=19).rev().collect::<Vec<u64>>());
 }
@@ -347,7 +347,7 @@ fn the_open_series_bucket_is_absent_from_the_column_path() {
 	insert_keys(&db, "test::s", 1..=25);
 
 	let result = await_column_rows(&db, "from test::s", 19);
-	let keys = uint8_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.frames, "k");
 
 	assert!(keys.contains(&19), "the last key of the sealed bucket must be present");
 	for open in 20..=25 {
@@ -446,7 +446,7 @@ fn a_tagged_series_puts_the_tag_column_after_the_key() {
 	// data column with the wrong name.
 	let db = series_db();
 	db.admin("CREATE ENUM test::status { Active, Inactive }");
-	db.admin("CREATE SERIES test::tg { k: uint8, value: float8 } WITH { key: k, tag: test::status }");
+	db.admin("CREATE SERIES test::tg { k: uint64, value: float64 } WITH { key: k, tag: test::status }");
 	let rows: Vec<String> = (1..=25)
 		.map(|k| {
 			format!(
@@ -472,7 +472,7 @@ fn a_variant_tag_filter_returns_only_that_tag() {
 	// type instead finds no column, and the scan then returns every variant.
 	let db = series_db();
 	db.admin("CREATE ENUM test::status { Active, Inactive }");
-	db.admin("CREATE SERIES test::tg { k: uint8, value: float8 } WITH { key: k, tag: test::status }");
+	db.admin("CREATE SERIES test::tg { k: uint64, value: float64 } WITH { key: k, tag: test::status }");
 	let rows: Vec<String> = (1..=25)
 		.map(|k| {
 			format!(
@@ -489,7 +489,7 @@ fn a_variant_tag_filter_returns_only_that_tag() {
 	await_column_rows(&db, "from test::tg", 19);
 
 	let result = await_column_rows(&db, "from test::tg filter tag == 0", 10);
-	let keys = uint8_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.frames, "k");
 
 	assert_eq!(keys, vec![19, 17, 15, 13, 11, 9, 7, 5, 3, 1]);
 }
@@ -505,7 +505,7 @@ fn a_key_range_trims_rows_inside_the_edge_bucket() {
 	await_column_rows(&db, "from test::s", 19);
 
 	let result = await_column_rows(&db, "from test::s filter k >= 15", 5);
-	let keys = uint8_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.frames, "k");
 
 	assert_eq!(keys, vec![19, 18, 17, 16, 15]);
 }
@@ -520,7 +520,7 @@ fn a_key_range_prunes_the_buckets_outside_it() {
 	await_column_rows(&db, "from test::s", 19);
 
 	let result = await_column_rows(&db, "from test::s filter k >= 12 and k < 16", 4);
-	let keys = uint8_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.frames, "k");
 
 	assert_eq!(keys, vec![15, 14, 13, 12]);
 }
@@ -532,7 +532,7 @@ fn a_partition_filter_returns_only_that_partition() {
 	// carries values that are obviously wrong if they appear.
 	let db = series_db();
 	db.admin(
-		"CREATE SERIES test::p { k: uint8, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
+		"CREATE SERIES test::p { k: uint64, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
 	);
 	insert_partition_keys(&db, "test::p", "us", 1..=25);
 	insert_partition_keys(&db, "test::p", "eu", 1..=25);
@@ -552,7 +552,7 @@ fn a_quiet_partition_seals_once_the_seal_delay_elapses() {
 	// forever, which is the failure this design introduced.
 	let db = series_db();
 	db.admin(
-		"CREATE SERIES test::p { k: uint8, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
+		"CREATE SERIES test::p { k: uint64, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
 	);
 	insert_partition_keys(&db, "test::p", "us", 1..=5);
 
@@ -563,7 +563,7 @@ fn a_quiet_partition_seals_once_the_seal_delay_elapses() {
 	db.mock_clock().advance_millis((SERIES_SEAL_DELAY_MS * 2) as u64);
 
 	let result = await_column_rows(&db, "from test::p", 5);
-	assert_eq!(uint8_cells(&result.frames, "k"), vec![5, 4, 3, 2, 1]);
+	assert_eq!(uint64_cells(&result.frames, "k"), vec![5, 4, 3, 2, 1]);
 }
 
 #[test]
@@ -574,7 +574,7 @@ fn a_fast_partition_does_not_seal_a_slow_one() {
 	// seal through that bug.
 	let db = series_db();
 	db.admin(
-		"CREATE SERIES test::p { k: uint8, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
+		"CREATE SERIES test::p { k: uint64, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
 	);
 	insert_partition_keys(&db, "test::p", "us", 1..=25);
 	insert_partition_keys(&db, "test::p", "eu", 1..=5);

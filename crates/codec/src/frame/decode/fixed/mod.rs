@@ -75,7 +75,7 @@ pub(crate) fn decode_fixed_plain(
 				}
 				array_ref(Float32Array::from(values))
 			}),
-			ValueType::Float8 => decode_le_array::<f64>(data, row_count).map(|mut values| {
+			ValueType::Float64 => decode_le_array::<f64>(data, row_count).map(|mut values| {
 				for v in values.iter_mut() {
 					*v = OrderedF64::canonical(*v);
 				}
@@ -88,7 +88,7 @@ pub(crate) fn decode_fixed_plain(
 				.map(|values| array_ref(Int16Array::from(values))),
 			ValueType::Int4 => decode_le_array::<i32>(data, row_count)
 				.map(|values| array_ref(Int32Array::from(values))),
-			ValueType::Int8 => decode_le_array::<i64>(data, row_count)
+			ValueType::Int64 => decode_le_array::<i64>(data, row_count)
 				.map(|values| array_ref(Int64Array::from(values))),
 			ValueType::Int128 => {
 				decode_le_array::<i128>(data, row_count).map(|values| array_ref(wide_array(values)))
@@ -100,7 +100,7 @@ pub(crate) fn decode_fixed_plain(
 				.map(|values| array_ref(UInt16Array::from(values))),
 			ValueType::Uint4 => decode_le_array::<u32>(data, row_count)
 				.map(|values| array_ref(UInt32Array::from(values))),
-			ValueType::Uint8 => decode_le_array::<u64>(data, row_count)
+			ValueType::Uint64 => decode_le_array::<u64>(data, row_count)
 				.map(|values| array_ref(UInt64Array::from(values))),
 			ValueType::Uint128 => {
 				decode_le_array::<u128>(data, row_count).map(|values| array_ref(wide_array(values)))

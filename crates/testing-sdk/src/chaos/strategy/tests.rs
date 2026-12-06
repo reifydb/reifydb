@@ -22,13 +22,13 @@ fn schema_basic() -> ChaosSchema {
 		input_shape: shape(&[
 			("base", ValueType::Utf8),
 			("quote", ValueType::Utf8),
-			("slot", ValueType::Uint8),
-			("price", ValueType::Float8),
+			("slot", ValueType::Uint64),
+			("price", ValueType::Float64),
 		]),
 		output_shape: shape(&[
 			("base", ValueType::Utf8),
 			("quote", ValueType::Utf8),
-			("slot", ValueType::Uint8),
+			("slot", ValueType::Uint64),
 		]),
 		key_strategy: KeyStrategy::hash_of(["base", "quote", "slot"]),
 		output_key_columns: vec!["base".into(), "quote".into(), "slot".into()],
@@ -85,7 +85,7 @@ fn hash_of_collides_on_same_key_columns() {
 	let mut reg = ColumnRegistry::new();
 	reg.register("base", samplers::constant(Value::utf8("A")));
 	reg.register("quote", samplers::constant(Value::utf8("SOL")));
-	reg.register("slot", samplers::constant(Value::uint8(42u64)));
+	reg.register("slot", samplers::constant(Value::uint64(42u64)));
 	reg.register("price", samplers::f64_range(0.0..1000.0));
 
 	let mut rng = StdRng::seed_from_u64(1);
@@ -101,24 +101,24 @@ fn hash_of_collides_on_same_key_columns() {
 fn row_constraint_overrides_sampled_values() {
 	let schema = ChaosSchema {
 		input_shape: shape(&[
-			("base_volume", ValueType::Float8),
-			("price", ValueType::Float8),
-			("quote_volume", ValueType::Float8),
+			("base_volume", ValueType::Float64),
+			("price", ValueType::Float64),
+			("quote_volume", ValueType::Float64),
 		]),
-		output_shape: shape(&[("base_volume", ValueType::Float8)]),
+		output_shape: shape(&[("base_volume", ValueType::Float64)]),
 		key_strategy: KeyStrategy::Sequential,
 		output_key_columns: vec!["base_volume".into()],
 		time_column: None,
 	};
 	let mut reg = ColumnRegistry::new();
-	reg.register("base_volume", samplers::constant(Value::float8(2.0_f64)));
-	reg.register("price", samplers::constant(Value::float8(3.0_f64)));
+	reg.register("base_volume", samplers::constant(Value::float64(2.0_f64)));
+	reg.register("price", samplers::constant(Value::float64(3.0_f64)));
 
-	reg.register("quote_volume", samplers::constant(Value::float8(0.0_f64)));
+	reg.register("quote_volume", samplers::constant(Value::float64(0.0_f64)));
 	reg.set_constraint(Arc::new(|content| {
 		let bv = content.f64("base_volume").unwrap();
 		let p = content.f64("price").unwrap();
-		content.set("quote_volume", Value::float8(bv * p));
+		content.set("quote_volume", Value::float64(bv * p));
 	}));
 
 	let mut rng = StdRng::seed_from_u64(0);
@@ -138,9 +138,9 @@ fn row_constraint_overrides_sampled_values() {
 
 #[test]
 fn registry_validate_catches_missing_sampler() {
-	let s = shape(&[("a", ValueType::Int8), ("b", ValueType::Int8)]);
+	let s = shape(&[("a", ValueType::Int64), ("b", ValueType::Int64)]);
 	let mut reg = ColumnRegistry::new();
-	reg.register("a", samplers::constant(Value::int8(0_i64)));
+	reg.register("a", samplers::constant(Value::int64(0_i64)));
 
 	let missing = reg.validate(&s).expect_err("should reject");
 	assert_eq!(missing, vec!["b".to_string()]);
@@ -148,7 +148,7 @@ fn registry_validate_catches_missing_sampler() {
 
 #[test]
 fn registry_validate_reports_all_missing_columns() {
-	let s = shape(&[("a", ValueType::Int8), ("b", ValueType::Int8), ("c", ValueType::Int8)]);
+	let s = shape(&[("a", ValueType::Int64), ("b", ValueType::Int64), ("c", ValueType::Int64)]);
 	let reg = ColumnRegistry::new();
 	let missing = reg.validate(&s).expect_err("should reject");
 
@@ -157,15 +157,15 @@ fn registry_validate_reports_all_missing_columns() {
 
 #[test]
 fn registry_validate_accepts_full_coverage() {
-	let s = shape(&[("a", ValueType::Int8)]);
+	let s = shape(&[("a", ValueType::Int64)]);
 	let mut reg = ColumnRegistry::new();
-	reg.register("a", samplers::constant(Value::int8(0_i64)));
+	reg.register("a", samplers::constant(Value::int64(0_i64)));
 	assert!(reg.validate(&s).is_ok());
 }
 
 #[test]
 fn samplers_select_picks_from_set() {
-	let s = samplers::select(&[Value::int8(1_i64), Value::int8(2_i64), Value::int8(3_i64)]);
+	let s = samplers::select(&[Value::int64(1_i64), Value::int64(2_i64), Value::int64(3_i64)]);
 	let mut rng = StdRng::seed_from_u64(0);
 	let mut seen = HashSet::new();
 	for _ in 0..100 {
@@ -181,8 +181,8 @@ fn samplers_f64_range_is_in_bounds() {
 	for _ in 0..1000 {
 		let v = s(&mut rng);
 		let f = match v {
-			Value::Float8(of) => of.value(),
-			_ => panic!("expected Float8"),
+			Value::Float64(of) => of.value(),
+			_ => panic!("expected Float64"),
 		};
 		assert!((5.0..10.0).contains(&f), "out of range: {f}");
 	}
@@ -219,9 +219,9 @@ fn samplers_duration_range_is_in_bounds() {
 #[test]
 fn row_content_typed_accessors() {
 	let mut c = RowContent::new();
-	c.set("f", Value::float8(1.5_f64));
-	c.set("u", Value::uint8(42u64));
-	c.set("i", Value::int8(-7_i64));
+	c.set("f", Value::float64(1.5_f64));
+	c.set("u", Value::uint64(42u64));
+	c.set("i", Value::int64(-7_i64));
 	c.set("s", Value::utf8("hello"));
 	c.set("b", Value::Boolean(true));
 

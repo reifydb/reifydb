@@ -146,12 +146,12 @@ impl OperatorMetadata for GuestCarry {
 		},
 		OperatorColumn {
 			name: "total",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "Window sum",
 		},
 		OperatorColumn {
 			name: "carried_in",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "Running total of the earlier windows",
 		},
 	];
@@ -176,7 +176,7 @@ fn a_carry_guest_registers_and_carries_across_windows() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int8, carried_in: int8 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64, carried_in: int64 } AS {
 				FROM app::t
 					| apply tumbling_carry_guest{} with { window: tumbling, duration: 1s }
 			}"#);

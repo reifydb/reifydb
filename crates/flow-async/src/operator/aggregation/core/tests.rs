@@ -56,7 +56,7 @@ use super::{check_digest_input, typed_column};
 
 fn column(values: Vec<Value>) -> (FieldRef, ArrayRef) {
 	let first_type = values.iter().find(|value| !matches!(value, Value::None { .. })).map(Value::get_type);
-	let mut builder = ColumnBuilder::with_capacity(first_type.unwrap_or(ValueType::Float8), values.len());
+	let mut builder = ColumnBuilder::with_capacity(first_type.unwrap_or(ValueType::Float64), values.len());
 	for value in values {
 		builder.push_value(value);
 	}
@@ -64,9 +64,9 @@ fn column(values: Vec<Value>) -> (FieldRef, ArrayRef) {
 }
 
 fn digest_of(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float8, PPM).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, PPM).unwrap();
 	for v in values {
-		digest.add_value(&Value::float8(*v)).unwrap();
+		digest.add_value(&Value::float64(*v)).unwrap();
 	}
 	Value::Digest(Box::new(digest))
 }
@@ -80,7 +80,7 @@ fn code(accuracy: Option<u32>, values: Vec<Value>) -> String {
 
 #[test]
 fn raw_values_without_an_accuracy_are_refused_before_they_reach_the_slot() {
-	assert_eq!(code(None, vec![Value::none(), Value::float8(1.5)]), "FLOW_055");
+	assert_eq!(code(None, vec![Value::none(), Value::float64(1.5)]), "FLOW_055");
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn a_value_the_digest_cannot_hold_is_refused_even_after_valid_rows() {
 #[test]
 fn accepted_inputs_and_all_none_columns_pass_the_check() {
 	for (accuracy, values) in [
-		(Some(PPM), vec![Value::float8(1.5), Value::none(), Value::float8(-3.0)]),
+		(Some(PPM), vec![Value::float64(1.5), Value::none(), Value::float64(-3.0)]),
 		(None, vec![digest_of(&[1.0]), Value::none(), digest_of(&[4.0, 9.0])]),
 		(None, vec![Value::none(), Value::none()]),
 		(Some(PPM), vec![Value::none()]),

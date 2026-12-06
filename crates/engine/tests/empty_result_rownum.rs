@@ -49,7 +49,7 @@ fn a_table_scan_keeps_rownum_when_empty() {
 fn a_series_scan_keeps_rownum_when_empty() {
 	// Series take a separate scan node, so its empty batch must be marked on its own.
 	let t = engine();
-	t.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+	t.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 	assert_rownum_both_ways(&t, "FROM test::s", "INSERT test::s [{k: 1, value: 1.5}]", true);
 }
 

@@ -2,8 +2,8 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 (admin 'CREATE NAMESPACE test')
-(admin 'CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }')
-(admin 'CREATE TABLE test::src { ts: int8, val: int8 }')
+(admin 'CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }')
+(admin 'CREATE TABLE test::src { ts: int64, val: int64 }')
 (command 'INSERT test::src [{ ts: 1000, val: 42 }]')
 command 'LET $x = FROM test::src; INSERT test::s $x RETURNING { ts, val }'
 ---

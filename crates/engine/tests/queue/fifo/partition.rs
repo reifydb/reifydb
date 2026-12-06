@@ -73,8 +73,8 @@ fn items(frames: &[Frame]) -> Vec<u64> {
 	column(frames, "item")
 		.into_iter()
 		.map(|v| match v {
-			Value::Uint8(n) => n,
-			other => panic!("item must be Uint8, got {other:?}"),
+			Value::Uint64(n) => n,
+			other => panic!("item must be Uint64, got {other:?}"),
 		})
 		.collect()
 }

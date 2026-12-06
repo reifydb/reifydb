@@ -43,11 +43,11 @@ impl BaseVTable for SystemProcedureExternWasm {
 			return Ok(None);
 		}
 
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint8, 0);
-		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint8, 0);
+		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
+		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
 		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
 		let mut handler_col = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-		let mut module_col = ColumnBuilder::with_capacity(ValueType::Uint8, 0);
+		let mut module_col = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
 
 		for entry in self.catalog.cache.procedures.iter() {
 			if let Some(Procedure::ExternWasm {

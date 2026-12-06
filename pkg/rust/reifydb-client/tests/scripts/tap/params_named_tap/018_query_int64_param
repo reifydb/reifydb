@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#int64_param
+# Test: Query with named INT64 parameter
+
+query_named 'MAP {result: $int64_val}' 'int64_val=9223372036854775807'
+---
+> +-----------------------+
+> |        result         |
+> +-----------------------+
+> |  9223372036854775807  |
+> +-----------------------+
+>

@@ -38,7 +38,7 @@ const PROBE_OUTPUT: &[OperatorColumn] = &[
 	},
 	OperatorColumn {
 		name: "seen",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "the #rownum the operator was handed, or -1 when it was handed none",
 	},
 ];
@@ -118,7 +118,7 @@ fn a_guest_apply_is_handed_the_row_numbers_of_its_input() {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int4 }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { id: int4, seen: int8 } AS { FROM app::t MAP {id} APPLY rownum_probe{} }",
+		"CREATE DEFERRED VIEW app::v { id: int4, seen: int64 } AS { FROM app::t MAP {id} APPLY rownum_probe{} }",
 	);
 
 	db.command("INSERT app::t [{ id: 10 }, { id: 20 }]");

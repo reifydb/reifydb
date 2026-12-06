@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{duration, from_many, int8, none_typed, utf8};
+use reifydb_core::value::column::factory::{duration, from_many, int64, none_typed, utf8};
 use reifydb_routine::function::duration::{
 	add::DurationAdd, days::DurationDays, format::DurationFormat, get_days::DurationGetDays,
 	get_months::DurationGetMonths, get_nanos::DurationGetNanos, hours::DurationHours, millis::DurationMillis,
@@ -77,7 +77,7 @@ fn duration_arg() -> Arg {
 }
 
 fn integer_arg() -> Arg {
-	constant(Value::Int8(3), int8("arg", vec![1, -2, 5, 0]))
+	constant(Value::Int64(3), int64("arg", vec![1, -2, 5, 0]))
 }
 
 fn call<F: Function>(function: &F, args: &[Column]) -> Column {
@@ -129,7 +129,7 @@ fn duration_constructors_broadcast_a_one_row_integer() {
 #[test]
 fn duration_constructors_broadcast_a_one_row_none() {
 	// A none constant must answer none on every row, not on one.
-	let none = || none_constant(ValueType::Int8, int8("arg", vec![1, -2, 5, 0]));
+	let none = || none_constant(ValueType::Int64, int64("arg", vec![1, -2, 5, 0]));
 	check("days", DurationDays::new(), vec![none()]);
 	check("hours", DurationHours::new(), vec![none()]);
 	check("millis", DurationMillis::new(), vec![none()]);
@@ -166,7 +166,7 @@ fn duration_arithmetic_broadcasts_a_one_row_operand_on_either_side() {
 	check(
 		"scale none",
 		DurationScale::new(),
-		vec![duration_arg(), none_constant(ValueType::Int8, int8("arg", vec![1, -2, 5, 0]))],
+		vec![duration_arg(), none_constant(ValueType::Int64, int64("arg", vec![1, -2, 5, 0]))],
 	);
 }
 

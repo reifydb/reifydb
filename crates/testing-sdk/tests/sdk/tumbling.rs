@@ -391,8 +391,8 @@ impl Emit for TestMin {
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
 		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("slot", ValueType::Uint8),
-		RowShapeField::unconstrained("size", ValueType::Float8),
+		RowShapeField::unconstrained("slot", ValueType::Uint64),
+		RowShapeField::unconstrained("size", ValueType::Float64),
 	]
 }
 
@@ -405,7 +405,7 @@ fn input_row(rn: u64, group: &str, slot: u64, size: f64) -> CoreRow {
 	// the same thing before and after the window coordinate moves onto #time. Leaving it
 	// unstamped would park every row at the epoch and collapse all windows into one bucket.
 	TestOperatorRowBuilder::new(rn)
-		.with_values(vec![Value::Utf8(group.into()), Value::Uint8(slot), Value::float8(size)])
+		.with_values(vec![Value::Utf8(group.into()), Value::Uint64(slot), Value::float64(size)])
 		.with_fields(input_fields())
 		.with_time(DateTime::from_millis(slot as i64))
 		.build()

@@ -3,7 +3,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it} from "vitest";
 import {Client, JsonWsClient, WsClient} from "../../../src";
 import {waitForDatabase} from "../setup";
-import {DigestValue, DurationValue, Float8Value, NoneValue, Option, digestType} from "@reifydb/core";
+import {DigestValue, DurationValue, Float64Value, NoneValue, Option, digestType} from "@reifydb/core";
 
 const ns = `digest_json_ws_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -11,7 +11,7 @@ const DIGESTS = `from ${ns}::samples aggregate { amounts: stats::digest(amount, 
 
 const PERCENTILES = `from ${ns}::samples aggregate { amounts: stats::digest(amount, 0.01), coarse: stats::digest(amount, 0.05), hits: stats::digest(hit, 0.05), latencies: stats::digest(latency, 0.001) } by { grp } map { grp, p99: stats::approx_percentile(amounts, 0.99), p50: stats::approx_percentile(amounts, 0.5), coarse_p99: stats::approx_percentile(coarse, 0.99), hits_p99: stats::approx_percentile(hits, 0.99), latency_p99: stats::approx_percentile(latencies, 0.99) } sort { grp: asc }`;
 
-const FLOAT8_DIGEST = digestType("Float8", 10_000);
+const FLOAT64_DIGEST = digestType("Float64", 10_000);
 
 async function connect(): Promise<JsonWsClient> {
     return Client.connectJsonWs(process.env.REIFYDB_WS_URL, {
@@ -25,7 +25,7 @@ beforeAll(async () => {
     const client = await connect();
     try {
         await client.admin(`create namespace ${ns}`, null, []);
-        await client.admin(`create table ${ns}::samples { grp: utf8, amount: float8, hit: int4, latency: duration, maybe: Option(float8) }`, null, []);
+        await client.admin(`create table ${ns}::samples { grp: utf8, amount: float64, hit: int4, latency: duration, maybe: Option(float64) }`, null, []);
         await client.command(`insert ${ns}::samples [
             { grp: 'a', amount: 1.0, hit: 10, latency: 5ms, maybe: none },
             { grp: 'a', amount: 2.0, hit: 20, latency: 50ms, maybe: none },
@@ -61,8 +61,8 @@ describe('Digest [json-ws]', () => {
         const [a, b] = rows as any[];
 
         expect(a.amounts).toBeInstanceOf(DigestValue);
-        expect(a.amounts.type).toEqual(FLOAT8_DIGEST);
-        expect(a.amounts.inner).toBe("Float8");
+        expect(a.amounts.type).toEqual(FLOAT64_DIGEST);
+        expect(a.amounts.inner).toBe("Float64");
         expect(a.amounts.accuracy).toBe(10_000);
         expect(a.amounts.count).toBe(5n);
         expect(a.amounts.toString()).toBe("digest(n: 5)");
@@ -78,7 +78,7 @@ describe('Digest [json-ws]', () => {
         expect(b.amounts.count).toBe(2n);
         expect(b.amounts.toString()).toBe("digest(n: 2)");
         expect(b.maybes).toBeInstanceOf(DigestValue);
-        expect(b.maybes.type).toEqual(FLOAT8_DIGEST);
+        expect(b.maybes.type).toEqual(FLOAT64_DIGEST);
         expect(b.maybes.count).toBe(2n);
     }, 10000);
 
@@ -124,7 +124,7 @@ describe('Digest [json-ws]', () => {
                     'map { p99: stats::approx_percentile($1, 0.99), p50: stats::approx_percentile($1, 0.5) }',
                     [param], []
                 );
-                expect(read.p99).toBeInstanceOf(Float8Value);
+                expect(read.p99).toBeInstanceOf(Float64Value);
                 expect(read.p99.value).toBe(truth[i].p99.value);
                 expect(read.p50.value).toBe(truth[i].p50.value);
             }
@@ -145,13 +145,13 @@ describe('Digest [json-ws]', () => {
             );
             expect(read.p99.value).toBe(truth[i].p99.value);
             expect(read.p50.value).toBe(truth[i].p50.value);
-            expect(read.hits_p99).toBeInstanceOf(Float8Value);
+            expect(read.hits_p99).toBeInstanceOf(Float64Value);
             expect(read.hits_p99.value).toBe(truth[i].hits_p99.value);
         }
     }, 10000);
 
     it('reads a percentile of a duration digest parameter back as a duration', async () => {
-        // A duration digest must answer in Duration, never in the Float8 nanoseconds its buckets hold.
+        // A duration digest must answer in Duration, never in the Float64 nanoseconds its buckets hold.
         const [rows] = await client.query(DIGESTS, null, []);
         const [truth] = await client.query(PERCENTILES, null, []);
 
@@ -177,19 +177,19 @@ describe('Digest [json-ws]', () => {
         const [rows] = await client.query(DIGESTS, null, []);
         const none = rows[0].maybes;
         expect(none).toBeInstanceOf(NoneValue);
-        expect(none.innerType).toEqual(FLOAT8_DIGEST);
+        expect(none.innerType).toEqual(FLOAT64_DIGEST);
 
         const sent = [
             {rql: 'map { p99: stats::approx_percentile($1, 0.99), echoed: $1 }', params: [none]},
-            {rql: 'map { p99: stats::approx_percentile($1, 0.99), echoed: $1 }', params: [Option.none(FLOAT8_DIGEST)]},
+            {rql: 'map { p99: stats::approx_percentile($1, 0.99), echoed: $1 }', params: [Option.none(FLOAT64_DIGEST)]},
             {rql: 'map { p99: stats::approx_percentile($d, 0.99), echoed: $d }', params: {d: none}},
         ];
         for (const {rql, params} of sent) {
             const [[read]] = await client.query(rql, params, []);
             expect(read.p99).toBeInstanceOf(NoneValue);
-            expect(read.p99.innerType).toBe("Float8");
+            expect(read.p99.innerType).toBe("Float64");
             expect(read.echoed).toBeInstanceOf(NoneValue);
-            expect(read.echoed.innerType).toEqual(FLOAT8_DIGEST);
+            expect(read.echoed.innerType).toEqual(FLOAT64_DIGEST);
         }
     }, 10000);
 
@@ -200,12 +200,12 @@ describe('Digest [json-ws]', () => {
         const rql = 'map { p99: stats::approx_percentile($1, 0.99) }';
 
         const [[control]] = await client.query(rql, [rows[0].amounts], []);
-        expect(control.p99).toBeInstanceOf(Float8Value);
+        expect(control.p99).toBeInstanceOf(Float64Value);
 
         const truncatedHex = good.value.slice(0, -2);
         const cases = [
-            {param: {encode: () => ({type: good.type, value: truncatedHex})}, text: `cannot parse '${truncatedHex}' as Digest(Float8, 0.01)`},
-            {param: {encode: () => ({type: digestType("Float8", 50_000), value: good.value})}, text: `cannot parse '${good.value}' as Digest(Float8, 0.05)`},
+            {param: {encode: () => ({type: good.type, value: truncatedHex})}, text: `cannot parse '${truncatedHex}' as Digest(Float64, 0.01)`},
+            {param: {encode: () => ({type: digestType("Float64", 50_000), value: good.value})}, text: `cannot parse '${good.value}' as Digest(Float64, 0.05)`},
         ];
         for (const {param, text} of cases) {
             await expect(client.query(rql, [param], [])).rejects.toMatchObject({

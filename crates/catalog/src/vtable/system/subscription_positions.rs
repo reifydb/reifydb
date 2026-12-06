@@ -48,9 +48,9 @@ impl BaseVTable for SystemSubscriptionPositions {
 			None => vec![],
 		};
 
-		let mut subscription_ids = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
-		let mut object_ids = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
-		let mut lags = ColumnBuilder::with_capacity(ValueType::Uint8, rows.len());
+		let mut subscription_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
+		let mut object_ids = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
+		let mut lags = ColumnBuilder::with_capacity(ValueType::Uint64, rows.len());
 
 		for row in rows {
 			subscription_ids.push(row.subscription_id.0);

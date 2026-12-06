@@ -87,7 +87,7 @@ fn test_create_column_with_auto_increment() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "id".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+			constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,
@@ -100,7 +100,7 @@ fn test_create_column_with_auto_increment() {
 
 	assert_eq!(column.id, ColumnId(16385));
 	assert_eq!(column.name, "id");
-	assert_eq!(column.constraint.get_type(), ValueType::Uint8);
+	assert_eq!(column.constraint.get_type(), ValueType::Uint64);
 	assert!(column.auto_increment);
 }
 
@@ -157,7 +157,7 @@ fn test_auto_increment_invalid_type() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "price".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Float8),
+			constraint: TypeConstraint::unconstrained(ValueType::Float64),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: true,

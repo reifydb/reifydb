@@ -47,9 +47,9 @@ fn test_from_many_float4_repeats_for_every_row() {
 }
 
 #[test]
-fn test_from_many_float8_repeats_for_every_row() {
-	let col = from_many("c", Value::Float8(OrderedF64::try_from(2.5).unwrap()), 3);
+fn test_from_many_float64_repeats_for_every_row() {
+	let col = from_many("c", Value::Float64(OrderedF64::try_from(2.5).unwrap()), 3);
 	let col = ColumnView::try_from(&col).unwrap();
 	assert_eq!(col.len(), 3);
-	assert_eq!(col.get_value(2), Value::Float8(OrderedF64::try_from(2.5).unwrap()));
+	assert_eq!(col.get_value(2), Value::Float64(OrderedF64::try_from(2.5).unwrap()));
 }

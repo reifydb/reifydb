@@ -27,10 +27,10 @@ fn frame(name: &str, value_type: ValueType, array: ArrayRef) -> Frame {
 }
 
 fn digest_frame() -> Frame {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
-	digest.add_value(&Value::float8(1.0)).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	digest.add_value(&Value::float64(1.0)).unwrap();
 	let value_type = ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	};
 	frame("d", value_type, Arc::new(digest_array([Some(digest)])))

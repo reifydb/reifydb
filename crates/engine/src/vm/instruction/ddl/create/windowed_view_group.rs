@@ -178,11 +178,11 @@ pub(crate) fn create_deferred_windowed_view_group(
 	)?;
 
 	single_row([
-		("id", Value::Uint8(group.id.0)),
+		("id", Value::Uint64(group.id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("group", Value::Utf8(plan.group.text().to_string())),
-		("flow", Value::Uint8(flow.id.0)),
-		("members", Value::Uint8(member_count as u64)),
+		("flow", Value::Uint64(flow.id.0)),
+		("members", Value::Uint64(member_count as u64)),
 		("created", Value::Boolean(true)),
 	])
 }

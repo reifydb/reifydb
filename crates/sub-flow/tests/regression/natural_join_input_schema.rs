@@ -98,7 +98,7 @@ fn a_deferred_view_with_a_natural_join_on_a_joined_left_side_fills_in() -> Resul
 fn a_deferred_view_with_a_natural_join_on_an_aggregate_output_fills_in() -> Result<(), String> {
 	// Key names read from the aggregate's parent schema include b, which the aggregate output lacks.
 	assert_view_fills_in(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_n: int8 } AS { FROM app::t NATURAL JOIN { FROM app::x | aggregate { n: math::count(g) } by { a } } AS s }",
+		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_n: int64 } AS { FROM app::t NATURAL JOIN { FROM app::x | aggregate { n: math::count(g) } by { a } } AS s }",
 	)
 }
 
@@ -106,9 +106,9 @@ fn a_deferred_view_with_a_natural_join_on_an_aggregate_output_fills_in() -> Resu
 fn a_deferred_view_with_a_natural_join_on_a_rolling_window_output_fills_in() -> Result<(), String> {
 	// Key names read from the window's parent schema include b, which the window output lacks.
 	let db = make_db();
-	db.admin("CREATE TABLE app::p { a: int4, b: int4, v: float8 } with { time: processing }");
+	db.admin("CREATE TABLE app::p { a: int4, b: int4, v: float64 } with { time: processing }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_total: float8 } AS { FROM app::t NATURAL JOIN { FROM app::p | window rolling { total: math::sum(v) } with { duration: 1h, pane: 1ms, drop: 5m } by { a } } AS s }",
+		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_total: float64 } AS { FROM app::t NATURAL JOIN { FROM app::p | window rolling { total: math::sum(v) } with { duration: 1h, pane: 1ms, drop: 5m } by { a } } AS s }",
 	);
 	db.command("INSERT app::t [{ a: 2, b: 20 }]");
 	db.command("INSERT app::p [{ a: 2, b: 99, v: 1.5 }]");
@@ -124,7 +124,7 @@ fn a_deferred_view_with_a_natural_join_on_a_tumbling_window_output_fills_in() ->
 	let db = make_db();
 	db.admin("CREATE TABLE app::q { a: int4, b: int4, v: int4, ts: datetime } with { time: event(ts) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_n: int8, s_opened: datetime } AS { FROM app::t NATURAL JOIN { FROM app::q | window tumbling { n: math::count(), opened: window::start() } by { a } with { duration: 60s, drop: 0s } } AS s }",
+		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_n: int64, s_opened: datetime } AS { FROM app::t NATURAL JOIN { FROM app::q | window tumbling { n: math::count(), opened: window::start() } by { a } with { duration: 60s, drop: 0s } } AS s }",
 	);
 	db.command("INSERT app::t [{ a: 2, b: 20 }]");
 	db.command(r#"INSERT app::q [{ a: 2, b: 99, v: 7, ts: "2026-01-01T00:01:10Z" }]"#);
@@ -138,9 +138,9 @@ fn a_deferred_view_with_a_natural_join_on_a_tumbling_window_output_fills_in() ->
 fn a_deferred_view_with_a_natural_join_on_a_sliding_window_output_fills_in() -> Result<(), String> {
 	// Key names read from the window's parent schema include b, which the window output lacks.
 	let db = make_db();
-	db.admin("CREATE TABLE app::q { a: int4, b: int4, v: float8, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::q { a: int4, b: int4, v: float64, ts: datetime } with { time: event(ts) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_total: float8 } AS { FROM app::t NATURAL JOIN { FROM app::q | window sliding { total: math::sum(v) } with { duration: 60s, slide: 15s, drop: 0s } by { a } } AS s }",
+		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_total: float64 } AS { FROM app::t NATURAL JOIN { FROM app::q | window sliding { total: math::sum(v) } with { duration: 60s, slide: 15s, drop: 0s } by { a } } AS s }",
 	);
 	db.command("INSERT app::t [{ a: 2, b: 20 }]");
 	db.command(r#"INSERT app::q [{ a: 2, b: 99, v: 1.5, ts: "2026-01-01T00:01:10Z" }]"#);
@@ -154,7 +154,7 @@ fn a_deferred_view_with_a_natural_join_on_a_sliding_window_output_fills_in() -> 
 fn a_deferred_view_with_a_natural_join_on_a_series_source_fills_in() -> Result<(), String> {
 	// A series source with an empty output schema gives a natural join no key, so every row is dropped.
 	let db = make_db();
-	db.admin("CREATE SERIES app::s { ts: int8, a: int4, e: int4 } WITH { key: ts }");
+	db.admin("CREATE SERIES app::s { ts: int64, a: int4, e: int4 } WITH { key: ts }");
 	db.admin(
 		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, r_e: int4 } AS { FROM app::t NATURAL JOIN { FROM app::s } AS r }",
 	);
@@ -170,9 +170,9 @@ fn a_deferred_view_with_a_natural_join_on_a_series_source_fills_in() -> Result<(
 fn a_deferred_view_with_a_natural_join_on_a_series_without_a_shared_column_is_an_error() -> Result<(), String> {
 	// A series side the create check cannot see through leaves a view that stays empty forever.
 	let db = make_db();
-	db.admin("CREATE SERIES app::s { ts: int8, e: int4 } WITH { key: ts }");
+	db.admin("CREATE SERIES app::s { ts: int64, e: int4 } WITH { key: ts }");
 	let created = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, r_ts: int8, r_e: int4 } AS { FROM app::t NATURAL JOIN { FROM app::s } AS r }",
+		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, r_ts: int64, r_e: int4 } AS { FROM app::t NATURAL JOIN { FROM app::s } AS r }",
 	);
 	match created {
 		Err(err) if err.0.code == "JOIN_002" => Ok(()),

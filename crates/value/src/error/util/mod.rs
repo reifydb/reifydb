@@ -56,17 +56,17 @@ fn fixed_max(value: ValueType) -> &'static str {
 	match value {
 		ValueType::Boolean | ValueType::Enum(_) => unreachable!(),
 		ValueType::Float4 => "+3.4e38",
-		ValueType::Float8 => "+1.8e308",
+		ValueType::Float64 => "+1.8e308",
 		ValueType::Int1 => "127",
 		ValueType::Int2 => "32_767",
 		ValueType::Int4 => "2_147_483_647",
-		ValueType::Int8 => "9_223_372_036_854_775_807",
+		ValueType::Int64 => "9_223_372_036_854_775_807",
 		ValueType::Int128 => "170_141_183_460_469_231_731_687_303_715_884_105_727",
 		ValueType::Utf8 => unreachable!(),
 		ValueType::Uint1 => "255",
 		ValueType::Uint2 => "65_535",
 		ValueType::Uint4 => "4_294_967_295",
-		ValueType::Uint8 => "18_446_744_073_709_551_615",
+		ValueType::Uint64 => "18_446_744_073_709_551_615",
 		ValueType::Uint128 => "340_282_366_920_938_463_463_374_607_431_768_211_455",
 		ValueType::Date => unreachable!(),
 		ValueType::DateTime => unreachable!(),
@@ -95,11 +95,11 @@ fn fixed_range(value: ValueType) -> &'static str {
 	match value {
 		ValueType::Boolean | ValueType::Enum(_) => unreachable!(),
 		ValueType::Float4 => "-3.4e38 to +3.4e38",
-		ValueType::Float8 => "-1.8e308 to +1.8e308",
+		ValueType::Float64 => "-1.8e308 to +1.8e308",
 		ValueType::Int1 => "-128 to 127",
 		ValueType::Int2 => "-32_768 to 32_767",
 		ValueType::Int4 => "-2_147_483_648 to 2_147_483_647",
-		ValueType::Int8 => "-9_223_372_036_854_775_808 to 9_223_372_036_854_775_807",
+		ValueType::Int64 => "-9_223_372_036_854_775_808 to 9_223_372_036_854_775_807",
 		ValueType::Int128 => {
 			"-170_141_183_460_469_231_731_687_303_715_884_105_728 to 170_141_183_460_469_231_731_687_303_715_884_105_727"
 		}
@@ -107,7 +107,7 @@ fn fixed_range(value: ValueType) -> &'static str {
 		ValueType::Uint1 => "0 to 255",
 		ValueType::Uint2 => "0 to 65_535",
 		ValueType::Uint4 => "0 to 4_294_967_295",
-		ValueType::Uint8 => "0 to 18_446_744_073_709_551_615",
+		ValueType::Uint64 => "0 to 18_446_744_073_709_551_615",
 		ValueType::Uint128 => "0 to 340_282_366_920_938_463_463_374_607_431_768_211_455",
 		ValueType::Date => unreachable!(),
 		ValueType::DateTime => unreachable!(),

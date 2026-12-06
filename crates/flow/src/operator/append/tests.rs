@@ -17,7 +17,7 @@ use reifydb_core::{
 	operator_with::DistinctWith,
 	value::{
 		batch::batch,
-		column::{builder::ColumnBuilder, factory::uint8},
+		column::{builder::ColumnBuilder, factory::uint64},
 	},
 };
 use reifydb_value::value::{
@@ -37,7 +37,7 @@ fn op(bits: u32, stamps: [Option<u64>; 2]) -> AppendOperator {
 }
 
 fn rows(source_rows: &[u64]) -> RecordBatch {
-	let values = batch(vec![uint8("v", source_rows.iter().copied())]).unwrap();
+	let values = batch(vec![uint64("v", source_rows.iter().copied())]).unwrap();
 	with_system_column(values, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(source_rows.to_vec()))).unwrap()
 }
 

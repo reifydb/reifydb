@@ -6,9 +6,9 @@ use crate::value::Value;
 
 #[test]
 fn casts_both_float_widths() {
-	let cfg = config(vec![("f4", Value::float4(0.5f32)), ("f8", Value::float8(0.25))]);
+	let cfg = config(vec![("f4", Value::float4(0.5f32)), ("f8", Value::float64(0.25))]);
 	assert_eq!(cfg.f32("f4").unwrap(), Some(0.5));
-	assert_eq!(cfg.f32("f8").unwrap(), Some(0.25), "Float8 narrows to f32");
+	assert_eq!(cfg.f32("f8").unwrap(), Some(0.25), "Float64 narrows to f32");
 }
 
 #[test]
@@ -20,7 +20,7 @@ fn casts_a_decimal() {
 
 #[test]
 fn casts_integer_widths() {
-	let cfg = config(vec![("u", Value::Uint8(4)), ("i", Value::Int2(-3)), ("big", Value::Uint128(5))]);
+	let cfg = config(vec![("u", Value::Uint64(4)), ("i", Value::Int2(-3)), ("big", Value::Uint128(5))]);
 	assert_eq!(cfg.f32("u").unwrap(), Some(4.0));
 	assert_eq!(cfg.f32("i").unwrap(), Some(-3.0));
 	assert_eq!(cfg.f32("big").unwrap(), Some(5.0), "Uint128 coerces to f32");

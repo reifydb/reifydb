@@ -77,11 +77,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 12345678}]);
         });
 
-        it('int8_param', async () => {
+        it('int64_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $int8_val}",
-                {int8_val: BigInt("9223372036854775807")},
-                [Shape.object({result: Shape.int8()})]
+                "MAP {result: $int64_val}",
+                {int64_val: BigInt("9223372036854775807")},
+                [Shape.object({result: Shape.int64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("9223372036854775807")}]);
@@ -127,11 +127,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 4294967295n}]);
         });
 
-        it('uint8_param', async () => {
+        it('uint64_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $uint8_val}",
-                {uint8_val: BigInt("18446744073709551615")},
-                [Shape.object({result: Shape.uint8()})]
+                "MAP {result: $uint64_val}",
+                {uint64_val: BigInt("18446744073709551615")},
+                [Shape.object({result: Shape.uint64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("18446744073709551615")}]);
@@ -158,11 +158,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0][0].result).toBeCloseTo(3.14, 2);
         });
 
-        it('float8_param', async () => {
+        it('float64_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $float8_val}",
-                {float8_val: 3.141592653589793},
-                [Shape.object({result: Shape.float8()})]
+                "MAP {result: $float64_val}",
+                {float64_val: 3.141592653589793},
+                [Shape.object({result: Shape.float64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0][0].result).toBeCloseTo(3.141592653589793, 10);
@@ -220,11 +220,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 12345678}]);
         });
 
-        it('int8_param', async () => {
+        it('int64_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $int8_val}",
-                {int8_val: BigInt("9223372036854775807")},
-                [Shape.object({result: Shape.int8()})]
+                "MAP {result: $int64_val}",
+                {int64_val: BigInt("9223372036854775807")},
+                [Shape.object({result: Shape.int64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("9223372036854775807")}]);
@@ -270,11 +270,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 4294967295n}]);
         });
 
-        it('uint8_param', async () => {
+        it('uint64_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $uint8_val}",
-                {uint8_val: BigInt("18446744073709551615")},
-                [Shape.object({result: Shape.uint8()})]
+                "MAP {result: $uint64_val}",
+                {uint64_val: BigInt("18446744073709551615")},
+                [Shape.object({result: Shape.uint64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("18446744073709551615")}]);
@@ -300,11 +300,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0][0].result).toBeCloseTo(3.14, 2);
         });
 
-        it('float8_param', async () => {
+        it('float64_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $float8_val}",
-                {float8_val: 3.141592653589793},
-                [Shape.object({result: Shape.float8()})]
+                "MAP {result: $float64_val}",
+                {float64_val: 3.141592653589793},
+                [Shape.object({result: Shape.float64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0][0].result).toBeCloseTo(3.141592653589793, 10);

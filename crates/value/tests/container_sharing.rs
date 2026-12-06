@@ -185,7 +185,7 @@ encoded_row_suite!(
 	|i| if i % 3 == 0 {
 		Value::Utf8(format!("row-{i}"))
 	} else {
-		Value::Int8(i as i64)
+		Value::Int64(i as i64)
 	},
 	any_array::any_array,
 	any_array::values,
@@ -195,8 +195,8 @@ encoded_row_suite!(
 	digest,
 	Option<Digest>,
 	|i| (i % 4 != 0).then(|| {
-		let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
-		digest.add_value(&Value::float8(i as f64)).unwrap();
+		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+		digest.add_value(&Value::float64(i as f64)).unwrap();
 		digest
 	}),
 	digest_array::digest_array,

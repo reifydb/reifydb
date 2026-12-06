@@ -44,7 +44,7 @@ fn test_digest_column_type_round_trips() {
 		accuracy: 10_000,
 	};
 	let optional = ValueType::Option(Box::new(ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 12_500,
 	}));
 	create_test_column(&mut txn, "plain", TypeConstraint::unconstrained(plain.clone()), vec![]);

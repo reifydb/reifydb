@@ -24,7 +24,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: ID,
 					name: "id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: NAMESPACE_ID,
 					name: "namespace_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -105,7 +105,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: DEPTH,
 					name: "depth".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(9),
 					auto_increment: false,
@@ -114,7 +114,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: IN_FLIGHT,
 					name: "in_flight".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(10),
 					auto_increment: false,
@@ -123,7 +123,7 @@ pub fn queues() -> Arc<VTable> {
 				Column {
 					id: BLOCKED_KEYS,
 					name: "blocked_keys".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(11),
 					auto_increment: false,

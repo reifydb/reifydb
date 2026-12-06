@@ -45,9 +45,9 @@ const RIGHT_OPERATOR: OperatorId = OperatorId(2);
 const JOIN_OPERATOR: OperatorId = OperatorId(3);
 
 const LEFT_COLUMNS: [(&str, ValueType); 3] =
-	[("lid", ValueType::Int8), ("k", ValueType::Int4), ("lv", ValueType::Int8)];
+	[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
 const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-	[("rid", ValueType::Int8), ("k", ValueType::Int4), ("rv", ValueType::Int8)];
+	[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
 
 fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 	Arc::new(Schema::new(
@@ -60,13 +60,13 @@ fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> RecordBatch {
 	let mut buffers: Vec<ColumnBuilder> =
 		spec.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), 1)).collect();
-	buffers[0].push_value(Value::Int8(number as i64));
+	buffers[0].push_value(Value::Int64(number as i64));
 	buffers[1].push_value(Value::Int4(key));
-	buffers[2].push_value(Value::Int8(value));
+	buffers[2].push_value(Value::Int64(value));
 	let columns = spec.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
 	let system = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", [number]).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", [number]).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", [at]).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
 		(SystemColumn::Time, factory::datetime("#time", [at]).1),
@@ -123,8 +123,8 @@ fn right_value(columns: &RecordBatch) -> i64 {
 		.position(|name| name.ends_with("rv"))
 		.unwrap_or_else(|| panic!("the joined row must carry the right side's rv column; got {names:?}"));
 	match column_view(columns, &names[idx]).expect("rv reads").expect("the rv column").get_value(0) {
-		Value::Int8(v) => v,
-		other => panic!("rv must be an int8, got {other:?}"),
+		Value::Int64(v) => v,
+		other => panic!("rv must be an int64, got {other:?}"),
 	}
 }
 

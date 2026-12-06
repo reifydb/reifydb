@@ -92,10 +92,10 @@ fn main() {
 		create table shop::products {
 			id: int4,
 			name: utf8,
-			price: float8,
+			price: float64,
 			quantity: int4,
-			discount_percent: float8,
-			tax_rate: float8
+			discount_percent: float64,
+			tax_rate: float64
 		}
 		"#,
 		Params::None,

@@ -207,7 +207,7 @@ impl AggregateSlot {
 			AggregateSlot::Count {
 				n,
 				..
-			} => Value::Int8(*n),
+			} => Value::Int64(*n),
 			AggregateSlot::Sum {
 				accumulator,
 				compensation,
@@ -220,7 +220,7 @@ impl AggregateSlot {
 				compensation,
 				seen_negative,
 			} => finalize_compensated(sum, *compensation, *seen_negative)
-				.checked_div(&Value::Int8(*n))
+				.checked_div(&Value::Int64(*n))
 				.unwrap_or_else(Value::none),
 			AggregateSlot::Min(set) => set.min().cloned().unwrap_or_else(Value::none),
 			AggregateSlot::Max(set) => set.max().cloned().unwrap_or_else(Value::none),

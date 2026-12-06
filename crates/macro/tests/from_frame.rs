@@ -27,7 +27,8 @@ struct BasicUser {
 
 #[test]
 fn test_basic_derivation() {
-	let frame = frame(vec![int8_column("id", vec![1, 2, 3]), utf8_column("name", vec!["Alice", "Bob", "Charlie"])]);
+	let frame =
+		frame(vec![int64_column("id", vec![1, 2, 3]), utf8_column("name", vec!["Alice", "Bob", "Charlie"])]);
 
 	let users: Vec<BasicUser> = BasicUser::from_frame(&frame).unwrap();
 
@@ -57,7 +58,7 @@ fn test_basic_derivation() {
 
 #[test]
 fn test_single_row() {
-	let frame = frame(vec![int8_column("id", vec![42]), utf8_column("name", vec!["Solo"])]);
+	let frame = frame(vec![int64_column("id", vec![42]), utf8_column("name", vec!["Solo"])]);
 
 	let users: Vec<BasicUser> = BasicUser::from_frame(&frame).unwrap();
 
@@ -73,7 +74,7 @@ fn test_single_row() {
 
 #[test]
 fn test_empty_frame() {
-	let frame = frame(vec![int8_column("id", vec![]), utf8_column("name", vec![])]);
+	let frame = frame(vec![int64_column("id", vec![]), utf8_column("name", vec![])]);
 
 	let users: Vec<BasicUser> = BasicUser::from_frame(&frame).unwrap();
 
@@ -91,8 +92,8 @@ struct MultiTypeStruct {
 #[test]
 fn test_multiple_field_types() {
 	let frame = frame(vec![
-		int8_column("int_val", vec![100, 200]),
-		float8_column("float_val", vec![1.5, 2.5]),
+		int64_column("int_val", vec![100, 200]),
+		float64_column("float_val", vec![1.5, 2.5]),
 		bool_column("bool_val", vec![true, false]),
 		utf8_column("text_val", vec!["hello", "world"]),
 	]);
@@ -130,7 +131,7 @@ struct RenamedColumns {
 
 #[test]
 fn test_column_rename() {
-	let frame = frame(vec![int8_column("user_id", vec![1, 2]), utf8_column("user_name", vec!["Alice", "Bob"])]);
+	let frame = frame(vec![int64_column("user_id", vec![1, 2]), utf8_column("user_name", vec!["Alice", "Bob"])]);
 
 	let users: Vec<RenamedColumns> = RenamedColumns::from_frame(&frame).unwrap();
 
@@ -155,7 +156,7 @@ struct MixedRename {
 #[test]
 fn test_partial_column_rename() {
 	let frame = frame(vec![
-		int8_column("id", vec![1]),
+		int64_column("id", vec![1]),
 		utf8_column("display_name", vec!["Test"]),
 		bool_column("active", vec![true]),
 	]);
@@ -192,7 +193,7 @@ struct RawIdentifier {
 
 #[test]
 fn test_raw_identifier_column_name() {
-	let frame = frame(vec![int8_column("id", vec![1]), utf8_column("type", vec!["admin"])]);
+	let frame = frame(vec![int64_column("id", vec![1]), utf8_column("type", vec!["admin"])]);
 
 	let items: Vec<RawIdentifier> = RawIdentifier::from_frame(&frame).unwrap();
 
@@ -215,7 +216,7 @@ struct OptionalFields {
 
 #[test]
 fn test_optional_with_existing_column() {
-	let frame = frame(vec![int8_column("id", vec![1, 2]), utf8_column("email", vec!["a@test.com", "b@test.com"])]);
+	let frame = frame(vec![int64_column("id", vec![1, 2]), utf8_column("email", vec!["a@test.com", "b@test.com"])]);
 
 	let items: Vec<OptionalFields> = OptionalFields::from_frame(&frame).unwrap();
 
@@ -231,7 +232,7 @@ fn test_optional_with_existing_column() {
 
 #[test]
 fn test_optional_with_missing_column() {
-	let frame = frame(vec![int8_column("id", vec![1, 2])]);
+	let frame = frame(vec![int64_column("id", vec![1, 2])]);
 
 	let items: Vec<OptionalFields> = OptionalFields::from_frame(&frame).unwrap();
 
@@ -255,7 +256,7 @@ fn test_optional_with_missing_column() {
 #[test]
 fn test_optional_with_undefined_values() {
 	let frame = frame(vec![
-		int8_column("id", vec![1, 2, 3]),
+		int64_column("id", vec![1, 2, 3]),
 		optional_utf8_column("email", vec![Some("a@test.com"), None, Some("c@test.com")]),
 	]);
 
@@ -280,9 +281,9 @@ struct MixedOptional {
 #[test]
 fn test_mixed_required_and_optional() {
 	let frame = frame(vec![
-		int8_column("id", vec![1, 2]),
+		int64_column("id", vec![1, 2]),
 		utf8_column("required_name", vec!["First", "Second"]),
-		optional_int8_column("optional_score", vec![Some(100), None]),
+		optional_int64_column("optional_score", vec![Some(100), None]),
 	]);
 
 	let items: Vec<MixedOptional> = MixedOptional::from_frame(&frame).unwrap();
@@ -311,14 +312,14 @@ fn test_mixed_required_and_optional() {
 #[derive(FromFrame, Debug, PartialEq, Clone)]
 struct CoercedFields {
 	#[frame(coerce)]
-	int_val: i64, // Can accept Int1, Int2, Int4, Int8
+	int_val: i64, // Can accept Int1, Int2, Int4, Int64
 	#[frame(coerce)]
-	float_val: f64, // Can accept Float4, Float8, or integers
+	float_val: f64, // Can accept Float4, Float64, or integers
 }
 
 #[test]
-fn test_coerce_int4_to_int8() {
-	let frame = frame(vec![int4_column("int_val", vec![100, 200]), float8_column("float_val", vec![1.5, 2.5])]);
+fn test_coerce_int4_to_int64() {
+	let frame = frame(vec![int4_column("int_val", vec![100, 200]), float64_column("float_val", vec![1.5, 2.5])]);
 
 	let items: Vec<CoercedFields> = CoercedFields::from_frame(&frame).unwrap();
 
@@ -329,7 +330,7 @@ fn test_coerce_int4_to_int8() {
 
 #[test]
 fn test_coerce_int_to_float() {
-	let frame = frame(vec![int8_column("int_val", vec![42]), int4_column("float_val", vec![100])]);
+	let frame = frame(vec![int64_column("int_val", vec![42]), int4_column("float_val", vec![100])]);
 
 	let items: Vec<CoercedFields> = CoercedFields::from_frame(&frame).unwrap();
 
@@ -339,8 +340,8 @@ fn test_coerce_int_to_float() {
 }
 
 #[test]
-fn test_coerce_float4_to_float8() {
-	let frame = frame(vec![int8_column("int_val", vec![1]), float4_column("float_val", vec![3.14f32])]);
+fn test_coerce_float4_to_float64() {
+	let frame = frame(vec![int64_column("int_val", vec![1]), float4_column("float_val", vec![3.14f32])]);
 
 	let items: Vec<CoercedFields> = CoercedFields::from_frame(&frame).unwrap();
 
@@ -350,14 +351,14 @@ fn test_coerce_float4_to_float8() {
 
 #[derive(FromFrame, Debug, PartialEq, Clone)]
 struct MixedCoerce {
-	strict_int: i64, // strict - requires Int8
+	strict_int: i64, // strict - requires Int64
 	#[frame(coerce)]
 	coerced_int: i64, // coerced - accepts any int
 }
 
 #[test]
 fn test_mixed_strict_and_coerced() {
-	let frame = frame(vec![int8_column("strict_int", vec![100]), int4_column("coerced_int", vec![200i32])]);
+	let frame = frame(vec![int64_column("strict_int", vec![100]), int4_column("coerced_int", vec![200i32])]);
 
 	let items: Vec<MixedCoerce> = MixedCoerce::from_frame(&frame).unwrap();
 
@@ -376,7 +377,7 @@ struct WithSkipped {
 
 #[test]
 fn test_skip_field() {
-	let frame = frame(vec![int8_column("id", vec![1, 2]), utf8_column("name", vec!["Alice", "Bob"])]);
+	let frame = frame(vec![int64_column("id", vec![1, 2]), utf8_column("name", vec!["Alice", "Bob"])]);
 
 	let items: Vec<WithSkipped> = WithSkipped::from_frame(&frame).unwrap();
 
@@ -395,7 +396,7 @@ struct WithSkippedNumeric {
 
 #[test]
 fn test_skip_numeric_field() {
-	let frame = frame(vec![int8_column("id", vec![1])]);
+	let frame = frame(vec![int64_column("id", vec![1])]);
 
 	let items: Vec<WithSkippedNumeric> = WithSkippedNumeric::from_frame(&frame).unwrap();
 
@@ -413,7 +414,7 @@ struct WithSkippedOptional {
 
 #[test]
 fn test_skip_optional_field() {
-	let frame = frame(vec![int8_column("id", vec![1, 2])]);
+	let frame = frame(vec![int64_column("id", vec![1, 2])]);
 
 	let items: Vec<WithSkippedOptional> = WithSkippedOptional::from_frame(&frame).unwrap();
 
@@ -426,7 +427,7 @@ fn test_skip_optional_field() {
 
 #[test]
 fn test_missing_required_column() {
-	let frame = frame(vec![int8_column("id", vec![1, 2])]);
+	let frame = frame(vec![int64_column("id", vec![1, 2])]);
 	// Missing "name" column
 
 	let result = BasicUser::from_frame(&frame);
@@ -452,7 +453,7 @@ struct StrictInt {
 
 #[test]
 fn test_type_mismatch_error() {
-	let frame = frame(vec![int8_column("value", vec![42])]); // Int8, not Int4
+	let frame = frame(vec![int64_column("value", vec![42])]); // Int64, not Int4
 
 	let result = StrictInt::from_frame(&frame);
 
@@ -476,12 +477,12 @@ struct AllIntegerTypes {
 	int1: i8,
 	int2: i16,
 	int4: i32,
-	int8: i64,
+	int64: i64,
 	int128: i128,
 	uint1: u8,
 	uint2: u16,
 	uint4: u32,
-	uint8: u64,
+	uint64: u64,
 	uint128: u128,
 }
 
@@ -491,12 +492,12 @@ fn test_all_integer_types() {
 		int1_column("int1", vec![1i8]),
 		int2_column("int2", vec![2i16]),
 		int4_column("int4", vec![3i32]),
-		int8_column("int8", vec![4i64]),
+		int64_column("int64", vec![4i64]),
 		int128_column("int128", vec![5i128]),
 		uint1_column("uint1", vec![6u8]),
 		uint2_column("uint2", vec![7u16]),
 		uint4_column("uint4", vec![8u32]),
-		uint8_column("uint8", vec![9u64]),
+		uint64_column("uint64", vec![9u64]),
 		uint128_column("uint128", vec![10u128]),
 	]);
 
@@ -506,30 +507,30 @@ fn test_all_integer_types() {
 	assert_eq!(items[0].int1, 1);
 	assert_eq!(items[0].int2, 2);
 	assert_eq!(items[0].int4, 3);
-	assert_eq!(items[0].int8, 4);
+	assert_eq!(items[0].int64, 4);
 	assert_eq!(items[0].int128, 5);
 	assert_eq!(items[0].uint1, 6);
 	assert_eq!(items[0].uint2, 7);
 	assert_eq!(items[0].uint4, 8);
-	assert_eq!(items[0].uint8, 9);
+	assert_eq!(items[0].uint64, 9);
 	assert_eq!(items[0].uint128, 10);
 }
 
 #[derive(FromFrame, Debug, Clone)]
 struct FloatTypes {
 	float4: f32,
-	float8: f64,
+	float64: f64,
 }
 
 #[test]
 fn test_float_types() {
-	let frame = frame(vec![float4_column("float4", vec![3.14f32]), float8_column("float8", vec![2.71828f64])]);
+	let frame = frame(vec![float4_column("float4", vec![3.14f32]), float64_column("float64", vec![2.71828f64])]);
 
 	let items: Vec<FloatTypes> = FloatTypes::from_frame(&frame).unwrap();
 
 	assert_eq!(items.len(), 1);
 	assert!((items[0].float4 - 3.14).abs() < 0.001);
-	assert!((items[0].float8 - 2.71828).abs() < 0.00001);
+	assert!((items[0].float64 - 2.71828).abs() < 0.00001);
 }
 
 #[derive(FromFrame, Debug, PartialEq, Clone)]
@@ -541,7 +542,7 @@ struct WithDate {
 #[test]
 fn test_date_type() {
 	let date = Date::from_ymd(2024, 3, 15).unwrap();
-	let frame = frame(vec![int8_column("id", vec![1]), date_column("created", vec![date])]);
+	let frame = frame(vec![int64_column("id", vec![1]), date_column("created", vec![date])]);
 
 	let items: Vec<WithDate> = WithDate::from_frame(&frame).unwrap();
 
@@ -559,7 +560,7 @@ struct WithTime {
 #[test]
 fn test_time_type() {
 	let time = Time::from_hms(14, 30, 0).unwrap();
-	let frame = frame(vec![int8_column("id", vec![1]), time_column("scheduled", vec![time])]);
+	let frame = frame(vec![int64_column("id", vec![1]), time_column("scheduled", vec![time])]);
 
 	let items: Vec<WithTime> = WithTime::from_frame(&frame).unwrap();
 
@@ -577,7 +578,7 @@ struct WithDateTime {
 #[test]
 fn test_datetime_type() {
 	let dt = DateTime::from_epoch_secs(1700000000).unwrap();
-	let frame = frame(vec![int8_column("id", vec![1]), datetime_column("timestamp", vec![dt])]);
+	let frame = frame(vec![int64_column("id", vec![1]), datetime_column("timestamp", vec![dt])]);
 
 	let items: Vec<WithDateTime> = WithDateTime::from_frame(&frame).unwrap();
 
@@ -595,7 +596,7 @@ struct WithUuid4 {
 #[test]
 fn test_uuid4_type() {
 	let uuid = Uuid4::generate();
-	let frame = frame(vec![int8_column("id", vec![1]), uuid4_column("uuid", vec![uuid])]);
+	let frame = frame(vec![int64_column("id", vec![1]), uuid4_column("uuid", vec![uuid])]);
 
 	let items: Vec<WithUuid4> = WithUuid4::from_frame(&frame).unwrap();
 
@@ -616,7 +617,7 @@ fn test_uuid7_type() {
 	let clock = Clock::Mock(mock.clone());
 	let rng = Rng::seeded(42);
 	let uuid = Uuid7::generate(&clock, &rng);
-	let frame = frame(vec![int8_column("id", vec![1]), uuid7_column("uuid", vec![uuid])]);
+	let frame = frame(vec![int64_column("id", vec![1]), uuid7_column("uuid", vec![uuid])]);
 
 	let items: Vec<WithUuid7> = WithUuid7::from_frame(&frame).unwrap();
 
@@ -639,7 +640,7 @@ struct CombinedAttributes {
 #[test]
 fn test_combined_attributes() {
 	let frame = frame(vec![
-		int8_column("id", vec![1, 2]),
+		int64_column("id", vec![1, 2]),
 		optional_utf8_column("display_name", vec![Some("Test"), None]),
 		int4_column("score", vec![100, 200]),
 	]);
@@ -673,7 +674,7 @@ fn test_large_dataset() {
 	let ids: Vec<i64> = (0..count).collect();
 	let names: Vec<String> = (0..count).map(|i| format!("User_{}", i)).collect();
 
-	let frame = frame(vec![int8_column("id", ids.clone()), utf8_column_owned("name", names.clone())]);
+	let frame = frame(vec![int64_column("id", ids.clone()), utf8_column_owned("name", names.clone())]);
 
 	let users: Vec<BasicUser> = BasicUser::from_frame(&frame).unwrap();
 

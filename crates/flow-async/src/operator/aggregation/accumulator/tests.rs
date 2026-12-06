@@ -132,7 +132,7 @@ fn test_row_accumulator_archived_round_trip() {
 	assert_eq!(restored.finalize(), acc.finalize());
 	assert_eq!(
 		restored.finalize().unwrap(),
-		vec![Value::Int8(3), Value::Int128(17), Value::Int4(3), Value::Int4(5)]
+		vec![Value::Int64(3), Value::Int128(17), Value::Int4(3), Value::Int4(5)]
 	);
 }
 
@@ -219,7 +219,7 @@ fn a_span_slot_does_not_make_a_populated_window_look_empty() {
 	]);
 	a.add(one_row((at_time(10, 1), slot_row(vec![None, None]))).slice());
 	assert!(!a.is_empty());
-	assert_eq!(a.finalize().unwrap()[0], Value::Int8(1));
+	assert_eq!(a.finalize().unwrap()[0], Value::Int64(1));
 }
 
 #[test]
@@ -291,7 +291,7 @@ fn count_counts_rows_and_resets_on_empty() {
 	assert!(a.is_empty());
 	add(&mut a, 0, vec![None]);
 	add(&mut a, 1, vec![None]);
-	assert_eq!(a.finalize(), Some(vec![Value::Int8(2)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int64(2)]));
 	remove(&mut a, 0, vec![None]);
 	remove(&mut a, 1, vec![None]);
 	assert!(a.is_empty());
@@ -306,7 +306,7 @@ fn count_col_ignores_none() {
 	add(&mut a, 0, vec![i4(5)]);
 	add(&mut a, 1, vec![Some(Value::none())]);
 	add(&mut a, 2, vec![i4(7)]);
-	assert_eq!(a.finalize(), Some(vec![Value::Int8(2)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int64(2)]));
 }
 
 #[test]
@@ -337,10 +337,10 @@ fn avg_is_decimal_and_inverts() {
 
 	let got = a.finalize().unwrap();
 	assert!(matches!(got[0], Value::Decimal(_)), "avg is Decimal, got {:?}", got[0]);
-	let expected = Value::Int128(5).checked_div(&Value::Int8(2)).unwrap();
+	let expected = Value::Int128(5).checked_div(&Value::Int64(2)).unwrap();
 	assert_eq!(got[0], expected);
 	remove(&mut a, 1, vec![i4(3)]);
-	assert_eq!(a.finalize().unwrap()[0], Value::Int128(2).checked_div(&Value::Int8(1)).unwrap());
+	assert_eq!(a.finalize().unwrap()[0], Value::Int128(2).checked_div(&Value::Int64(1)).unwrap());
 }
 
 #[test]
@@ -484,18 +484,18 @@ fn immutable_merge_matches_one_combined_accumulator() {
 #[test]
 fn finalize_clamps_negative_dust_to_exact_zero_for_nonnegative_data() {
 	assert_eq!(
-		finalize_compensated(&Value::float8(-1e-13f64), 0.0, false),
-		Value::float8(0.0f64),
+		finalize_compensated(&Value::float64(-1e-13f64), 0.0, false),
+		Value::float64(0.0f64),
 		"negative dust with all-nonnegative history must clamp to exact 0"
 	);
 	assert_eq!(
-		finalize_compensated(&Value::float8(-1e-13f64), 0.0, true),
-		Value::float8(-1e-13f64),
+		finalize_compensated(&Value::float64(-1e-13f64), 0.0, true),
+		Value::float64(-1e-13f64),
 		"seen_negative must disable the clamp"
 	);
 	assert_eq!(
-		finalize_compensated(&Value::float8(1.0f64), -2.0, false),
-		Value::float8(0.0f64),
+		finalize_compensated(&Value::float64(1.0f64), -2.0, false),
+		Value::float64(0.0f64),
 		"the compensation term participates in the sign check"
 	);
 }
@@ -508,15 +508,15 @@ fn nonnegative_churn_never_finalizes_negative() {
 	for round in 0..2_000u64 {
 		state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
 		let dollars = ((state >> 16) % 1_000_000_000) as f64 / 100.0;
-		a.add(one_row((at(round), slot_row(vec![Some(Value::float8(dollars))]))).slice());
+		a.add(one_row((at(round), slot_row(vec![Some(Value::float64(dollars))]))).slice());
 		pending.push((round, dollars));
 		if round % 2 == 1 {
 			let (old_seq, old_dollars) = pending.remove(0);
-			a.remove(one_row((at(old_seq), slot_row(vec![Some(Value::float8(old_dollars))]))).slice());
+			a.remove(one_row((at(old_seq), slot_row(vec![Some(Value::float64(old_dollars))]))).slice());
 		}
 		if let Some(out) = a.finalize() {
-			let Value::Float8(got) = &out[0] else {
-				panic!("sum of Float8 must stay Float8, got {:?}", out[0]);
+			let Value::Float64(got) = &out[0] else {
+				panic!("sum of Float64 must stay Float64, got {:?}", out[0]);
 			};
 			assert!(
 				got.value() >= 0.0,
@@ -530,31 +530,31 @@ fn nonnegative_churn_never_finalizes_negative() {
 #[test]
 fn seen_negative_disables_the_zero_clamp() {
 	let mut a = accumulator(&[SlotKind::Sum]);
-	add(&mut a, 0, vec![Some(Value::float8(3.0f64))]);
-	add(&mut a, 1, vec![Some(Value::float8(-5.0f64))]);
+	add(&mut a, 0, vec![Some(Value::float64(3.0f64))]);
+	add(&mut a, 1, vec![Some(Value::float64(-5.0f64))]);
 	let out = a.finalize().expect("two contributions");
-	assert_eq!(out, vec![Value::float8(-2.0f64)], "genuinely negative sums must not be clamped");
+	assert_eq!(out, vec![Value::float64(-2.0f64)], "genuinely negative sums must not be clamped");
 }
 
 #[test]
 #[allow(clippy::approx_constant)]
 fn kahan_compensation_preserves_small_terms_across_cancellation() {
 	let mut a = accumulator(&[SlotKind::Sum]);
-	add(&mut a, 0, vec![Some(Value::float8(1e16f64))]);
-	add(&mut a, 1, vec![Some(Value::float8(3.14f64))]);
-	remove(&mut a, 0, vec![Some(Value::float8(1e16f64))]);
+	add(&mut a, 0, vec![Some(Value::float64(1e16f64))]);
+	add(&mut a, 1, vec![Some(Value::float64(3.14f64))]);
+	remove(&mut a, 0, vec![Some(Value::float64(1e16f64))]);
 	let out = a.finalize().expect("one contribution remains");
-	assert_eq!(out, vec![Value::float8(3.14f64)], "compensation must preserve the small term exactly");
+	assert_eq!(out, vec![Value::float64(3.14f64)], "compensation must preserve the small term exactly");
 }
 
 #[test]
 #[allow(clippy::approx_constant)]
 fn sum_returns_none_after_float_churn_empties_it() {
 	let mut a = counted(&[SlotKind::Sum]);
-	add(&mut a, 0, vec![Some(Value::float8(1e16f64))]);
-	add(&mut a, 1, vec![Some(Value::float8(3.14f64))]);
-	remove(&mut a, 0, vec![Some(Value::float8(1e16f64))]);
-	remove(&mut a, 1, vec![Some(Value::float8(3.14f64))]);
+	add(&mut a, 0, vec![Some(Value::float64(1e16f64))]);
+	add(&mut a, 1, vec![Some(Value::float64(3.14f64))]);
+	remove(&mut a, 0, vec![Some(Value::float64(1e16f64))]);
+	remove(&mut a, 1, vec![Some(Value::float64(3.14f64))]);
 	assert!(a.is_empty());
 	assert_eq!(a.finalize(), None, "an emptied sum must be none, not float dust");
 }
@@ -569,19 +569,19 @@ fn kahan_sum_tracks_an_exact_cents_oracle_through_mixed_magnitude_churn() {
 		state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
 		let cents = ((state >> 16) % 1_000_000_000) as i64 + 1;
 		let dollars = cents as f64 / 100.0;
-		add(&mut a, seq, vec![Some(Value::float8(dollars))]);
+		add(&mut a, seq, vec![Some(Value::float64(dollars))]);
 		oracle_cents += cents as i128;
 		pending.push((seq, cents));
 		if round % 3 == 2 {
 			let (old_seq, old_cents) = pending.remove(0);
 			let old_dollars = old_cents as f64 / 100.0;
-			remove(&mut a, old_seq, vec![Some(Value::float8(old_dollars))]);
+			remove(&mut a, old_seq, vec![Some(Value::float64(old_dollars))]);
 			oracle_cents -= old_cents as i128;
 		}
 	}
 	let out = a.finalize().expect("pending contributions remain");
-	let Value::Float8(got) = &out[0] else {
-		panic!("sum of Float8 must stay Float8, got {:?}", out[0]);
+	let Value::Float64(got) = &out[0] else {
+		panic!("sum of Float64 must stay Float64, got {:?}", out[0]);
 	};
 	let expected = oracle_cents as f64 / 100.0;
 	let tolerance = expected.abs() * 1e-12;
@@ -635,8 +635,8 @@ fn unmerge_to_empty_resets_sum_exactly() {
 	let kinds = [SlotKind::Sum];
 	let mut running = counted(&kinds);
 	let mut coord_state = counted(&kinds);
-	add(&mut coord_state, 0, vec![Some(Value::float8(0.1f64))]);
-	add(&mut coord_state, 1, vec![Some(Value::float8(0.2f64))]);
+	add(&mut coord_state, 0, vec![Some(Value::float64(0.1f64))]);
+	add(&mut coord_state, 1, vec![Some(Value::float64(0.2f64))]);
 	running.merge(&coord_state);
 	running.unmerge(&coord_state);
 	assert!(running.is_empty(), "unmerging the only coord must empty the running accumulator");
@@ -658,7 +658,7 @@ fn digest_kind(accuracy: Option<u32>) -> SlotKind {
 }
 
 fn f8(v: f64) -> Option<Value> {
-	Some(Value::float8(v))
+	Some(Value::float64(v))
 }
 
 fn oracle(inner: ValueType, accuracy: u32, values: &[Value]) -> Digest {
@@ -693,7 +693,7 @@ fn a_digest_slot_is_none_until_a_value_and_add_then_remove_restores_the_empty_st
 	let mut a = fresh.clone();
 	let probe = (at(0), slot_row(vec![f8(5.0)]));
 	drive(&mut a, &[Op::Add(probe.clone())]);
-	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ValueType::Float8, PPM, &[Value::float8(5.0)]))]));
+	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ValueType::Float64, PPM, &[Value::float64(5.0)]))]));
 	drive(&mut a, &[Op::Remove(probe)]);
 	assert!(a.is_empty());
 	assert_eq!(a.finalize(), None);
@@ -729,11 +729,11 @@ fn a_digest_slot_skips_none_and_equals_an_oracle_through_seeded_add_remove_churn
 			live.push((seq, v));
 		}
 		if seq % 97 == 0 {
-			let values: Vec<Value> = live.iter().map(|(_, v)| Value::float8(*v)).collect();
+			let values: Vec<Value> = live.iter().map(|(_, v)| Value::float64(*v)).collect();
 			let expected = if values.is_empty() {
 				Value::none()
 			} else {
-				digest_value(oracle(ValueType::Float8, PPM, &values))
+				digest_value(oracle(ValueType::Float64, PPM, &values))
 			};
 			assert_eq!(a.slots[0].finalize(), expected, "digest diverged from the live rows at step {seq}");
 		}
@@ -792,17 +792,17 @@ fn a_digest_input_merges_on_add_and_unmerges_on_remove() {
 }
 
 #[test]
-#[should_panic(expected = "cannot merge digest(Float8, 10000 ppm) with digest(Float8, 50000 ppm)")]
+#[should_panic(expected = "cannot merge digest(Float64, 10000 ppm) with digest(Float64, 50000 ppm)")]
 fn merging_digests_of_different_accuracy_in_one_slot_is_a_named_failure() {
 	let mut a = accumulator(&[digest_kind(None)]);
 	a.add(one_row((
 		at(0),
-		slot_row(vec![Some(digest_value(oracle(ValueType::Float8, PPM, &[Value::float8(1.0)])))]),
+		slot_row(vec![Some(digest_value(oracle(ValueType::Float64, PPM, &[Value::float64(1.0)])))]),
 	))
 	.slice());
 	a.add(one_row((
 		at(1),
-		slot_row(vec![Some(digest_value(oracle(ValueType::Float8, 50_000, &[Value::float8(1.0)])))]),
+		slot_row(vec![Some(digest_value(oracle(ValueType::Float64, 50_000, &[Value::float64(1.0)])))]),
 	))
 	.slice());
 }
@@ -837,7 +837,7 @@ fn a_row_of_only_none_values_keeps_its_group_until_the_row_is_retracted() {
 	let row = (at(0), slot_row(vec![Some(Value::none()), Some(Value::none()), Some(Value::none())]));
 	a.add(one_row(row.clone()).slice());
 	assert!(!a.is_empty(), "a group holding a row must not report empty");
-	assert_eq!(a.finalize(), Some(vec![Value::none(), Value::Int8(0), Value::none()]));
+	assert_eq!(a.finalize(), Some(vec![Value::none(), Value::Int64(0), Value::none()]));
 	let mut running = counted(&kinds);
 	running.merge(&a);
 	assert_eq!(running.finalize(), a.finalize(), "a merged all-none part must keep the running group");
@@ -911,7 +911,7 @@ fn applying_a_random_event_list_at_once_leaves_the_state_bit_identical_to_one_ev
 						(0..width)
 							.map(|_| match rng.next() % 5 {
 								0 => Value::none(),
-								_ => Value::float8(
+								_ => Value::float64(
 									magnitudes[(rng.next() % 7) as usize]
 										* (1 + rng.next() % 9) as f64,
 								),

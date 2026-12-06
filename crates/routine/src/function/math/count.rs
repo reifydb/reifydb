@@ -9,7 +9,7 @@ use reifydb_core::{
 	metrics::heap::HeapSize,
 	value::column::{
 		builder::ColumnBuilder,
-		factory::int8,
+		factory::int64,
 		view::group_by::{GroupId, GroupRows, GroupSlots},
 	},
 };
@@ -49,7 +49,7 @@ impl<'a> Routine<FunctionContext<'a>> for Count {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int8
+		ValueType::Int64
 	}
 
 	fn propagates_options(&self) -> bool {
@@ -92,7 +92,7 @@ impl<'a> Routine<FunctionContext<'a>> for Count {
 			}
 		}
 
-		Ok(int8(ctx.fragment.text(), counts))
+		Ok(int64(ctx.fragment.text(), counts))
 	}
 }
 
@@ -157,11 +157,11 @@ impl Accumulator for CountAccumulator {
 
 	fn finalize(&mut self) -> Result<(Vec<GroupId>, (FieldRef, ArrayRef)), RoutineError> {
 		let mut keys = Vec::with_capacity(self.counts.len());
-		let mut data = ColumnBuilder::with_capacity(ValueType::Int8, self.counts.len());
+		let mut data = ColumnBuilder::with_capacity(ValueType::Int64, self.counts.len());
 
 		for (key, count) in mem::take(&mut self.counts) {
 			keys.push(key);
-			data.push_value(Value::Int8(count));
+			data.push_value(Value::Int64(count));
 		}
 
 		Ok((keys, data.finish(self.kind_name())))

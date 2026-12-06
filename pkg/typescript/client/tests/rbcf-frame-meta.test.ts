@@ -10,7 +10,7 @@ const META_BYTE_AT = MESSAGE_HEADER_SIZE + 6;
 function rownumFrame(): WireFrame {
     return {
         columns: [
-            { name: "#rownum", type: "Uint8", payload: ["1", "2"] },
+            { name: "#rownum", type: "Uint64", payload: ["1", "2"] },
             { name: "id", type: "Int4", payload: ["10", "20"] },
         ],
     };

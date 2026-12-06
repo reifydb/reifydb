@@ -55,15 +55,15 @@ fn a_deferred_view_calling_a_script_udf_is_refused_in_every_expression_place() {
 		),
 		(
 			"aggregate input",
-			"CREATE DEFERRED VIEW app::v { g: int4, s: int8 } AS { FROM app::t | aggregate { s: math::sum(twice(a)) } by { g } }",
+			"CREATE DEFERRED VIEW app::v { g: int4, s: int64 } AS { FROM app::t | aggregate { s: math::sum(twice(a)) } by { g } }",
 		),
 		(
 			"aggregate by",
-			"CREATE DEFERRED VIEW app::v { g: int4, s: int8 } AS { FROM app::t | aggregate { s: math::sum(a) } by { twice(g) } }",
+			"CREATE DEFERRED VIEW app::v { g: int4, s: int64 } AS { FROM app::t | aggregate { s: math::sum(a) } by { twice(g) } }",
 		),
 		(
 			"window aggregation",
-			"CREATE DEFERRED VIEW app::v { g: int4, total: int8 } AS { FROM app::e | window tumbling { total: math::sum(twice(v)) } with { duration: 1s, drop: 0s } by { g } }",
+			"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } AS { FROM app::e | window tumbling { total: math::sum(twice(v)) } with { duration: 1s, drop: 0s } by { g } }",
 		),
 		(
 			"joined side",

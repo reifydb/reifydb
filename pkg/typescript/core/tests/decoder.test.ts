@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { columnsToRows, decode } from '../src/decoder';
 import {
     BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
-    Float4Value, Float8Value,
+    Float4Value, Float64Value,
     Int4Value, DurationValue, TimeValue,
     NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue
 } from '../src/value';
@@ -425,20 +425,20 @@ describe('decode', () => {
             expect((result as NoneValue).innerType).toBe('Float4');
         });
 
-        it('should decode Option<Float8> with value', () => {
-            const pair = { type: { Option: 'Float8' as const }, value: '3.141592653589793' };
+        it('should decode Option<Float64> with value', () => {
+            const pair = { type: { Option: 'Float64' as const }, value: '3.141592653589793' };
             const result = decode(pair);
 
-            expect(result).toBeInstanceOf(Float8Value);
+            expect(result).toBeInstanceOf(Float64Value);
             expect(result.valueOf()).toBeCloseTo(3.141592653589793);
         });
 
-        it('should decode Option<Float8> with none value', () => {
-            const pair = { type: { Option: 'Float8' as const }, value: NONE_VALUE };
+        it('should decode Option<Float64> with none value', () => {
+            const pair = { type: { Option: 'Float64' as const }, value: NONE_VALUE };
             const result = decode(pair);
 
             expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toBe('Float8');
+            expect((result as NoneValue).innerType).toBe('Float64');
         });
 
         it('should decode Option<Boolean> with none value and preserve innerType', () => {

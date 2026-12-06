@@ -42,8 +42,8 @@ const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
 const CHAIN: [&str; 3] = [
 	"CREATE DEFERRED VIEW fu::a { id: int4, g: int4, v: int4 } AS { FROM fu::src | filter { v > 10 } }",
-	"CREATE DEFERRED VIEW fu::b { g: int4, n: int8, total: int4 } AS { FROM fu::a | aggregate { n: math::count(id), total: math::sum(v) } by { g } }",
-	"CREATE DEFERRED VIEW fu::c { g: int4, n: int8, total: int4 } AS { FROM fu::b | filter { total < 1000 } }",
+	"CREATE DEFERRED VIEW fu::b { g: int4, n: int64, total: int4 } AS { FROM fu::a | aggregate { n: math::count(id), total: math::sum(v) } by { g } }",
+	"CREATE DEFERRED VIEW fu::c { g: int4, n: int64, total: int4 } AS { FROM fu::b | filter { total < 1000 } }",
 ];
 
 fn open(path: &TempDbPath, flow: bool) -> TestDb {
@@ -260,7 +260,7 @@ impl OperatorMetadata for SymIds {
 		},
 		OperatorColumn {
 			name: "sym",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "the dictionary entry id read from the input",
 		},
 	];
@@ -339,7 +339,7 @@ fn a_fused_child_reads_a_dictionary_column_its_parent_got_as_text_as_entry_ids()
 		db.admin(
 			"CREATE DEFERRED VIEW fu::a { id: int4, sym: utf8 with { dictionary: fu::syms } } AS { FROM fu::src }",
 		);
-		db.admin("CREATE DEFERRED VIEW fu::b { id: int4, sym: int8 } AS { FROM fu::a | APPLY sym_ids{} }");
+		db.admin("CREATE DEFERRED VIEW fu::b { id: int4, sym: int64 } AS { FROM fu::a | APPLY sym_ids{} }");
 		db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
 		settle(&db);
 		db.stop();
@@ -371,7 +371,7 @@ fn a_fused_child_of_a_series_view_reads_its_dictionary_column_as_entry_ids() {
 		db.admin(
 			"CREATE DEFERRED SERIES VIEW fu::a { id: int4, sym: utf8 with { dictionary: fu::syms } } WITH { key: id } AS { FROM fu::src }",
 		);
-		db.admin("CREATE DEFERRED VIEW fu::b { id: int4, sym: int8 } AS { FROM fu::a | APPLY sym_ids{} }");
+		db.admin("CREATE DEFERRED VIEW fu::b { id: int4, sym: int64 } AS { FROM fu::a | APPLY sym_ids{} }");
 		db.command("INSERT fu::src [{ id: 1, sym: 'red' }, { id: 2, sym: 'green' }]");
 		settle(&db);
 		db.stop();
@@ -454,7 +454,7 @@ fn a_view_created_at_runtime_joins_its_parents_unit() {
 	let path = fresh_chain("fused_chain_runtime_join");
 	let mut db = open(&path, true);
 	settle(&db);
-	db.admin("CREATE DEFERRED VIEW fu::d { g: int4, n: int8, total: int4 } AS { FROM fu::c | filter { n > 0 } }");
+	db.admin("CREATE DEFERRED VIEW fu::d { g: int4, n: int64, total: int4 } AS { FROM fu::c | filter { n > 0 } }");
 	settle(&db);
 	await_groups(&db, "fu::d", &[(1, 1, 20), (2, 1, 30)], "after its backfill");
 	let want = under(&db, "a", &["a", "b", "c", "d"]);
@@ -483,7 +483,7 @@ fn a_view_created_at_runtime_on_a_middle_member_reads_it_and_the_unit_splits_at_
 		settle(&db);
 		assert_eq!(units(&db), under(&db, "a", &["a", "b", "c"]), "the chain must start fused");
 		db.admin(
-			"CREATE DEFERRED VIEW fu::side { g: int4, n: int8, total: int4 } AS { FROM fu::b | filter { n > 0 } }",
+			"CREATE DEFERRED VIEW fu::side { g: int4, n: int64, total: int4 } AS { FROM fu::b | filter { n > 0 } }",
 		);
 		settle(&db);
 		await_groups(&db, "fu::side", &[(1, 1, 20), (2, 1, 30)], "after its backfill");

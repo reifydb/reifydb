@@ -160,9 +160,9 @@ impl Emit for TestTopVolume {
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
 		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("window_start", ValueType::Uint8),
-		RowShapeField::unconstrained("trader", ValueType::Uint8),
-		RowShapeField::unconstrained("volume", ValueType::Float8),
+		RowShapeField::unconstrained("window_start", ValueType::Uint64),
+		RowShapeField::unconstrained("trader", ValueType::Uint64),
+		RowShapeField::unconstrained("volume", ValueType::Float64),
 	]
 }
 
@@ -173,9 +173,9 @@ fn input_row(rn: u64, group: &str, window_start: u64, trader: u64, volume: f64) 
 	TestOperatorRowBuilder::new(rn)
 		.with_values(vec![
 			Value::Utf8(group.into()),
-			Value::Uint8(window_start),
-			Value::Uint8(trader),
-			Value::float8(volume),
+			Value::Uint64(window_start),
+			Value::Uint64(trader),
+			Value::float64(volume),
 		])
 		.with_fields(input_fields())
 		.with_time(DateTime::from_millis(window_start as i64))

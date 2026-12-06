@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int8_with_bitvec;
+use reifydb_core::value::column::factory::int64_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -33,7 +33,7 @@ impl<'a> Routine<FunctionContext<'a>> for Now {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int8
+		ValueType::Int64
 	}
 
 	fn execute(
@@ -46,7 +46,7 @@ impl<'a> Routine<FunctionContext<'a>> for Now {
 		let data = vec![millis; row_count];
 		let bitvec = vec![true; row_count];
 
-		Ok(int8_with_bitvec(ctx.fragment.text(), data, bitvec))
+		Ok(int64_with_bitvec(ctx.fragment.text(), data, bitvec))
 	}
 }
 

@@ -12,11 +12,11 @@ use reifydb_value::{
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, v: int4 } WITH { key: ts }");
-	t.admin("CREATE SERIES test::u { k: uint8, v: int4 } WITH { key: k }");
+	t.admin("CREATE SERIES test::s { ts: int64, v: int4 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::u { k: uint64, v: int4 } WITH { key: k }");
 	t.admin("CREATE SERIES test::d { ts: datetime, v: int4 } WITH { key: ts }");
 	t.admin(
-		"CREATE SERIES test::p { ts: int8, region: utf8, v: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::p { ts: int64, region: utf8, v: int4 } WITH { key: ts, partition: { by: { region } } }",
 	);
 	t.command("INSERT test::s [{ ts: 1, v: 1 }, { ts: 2, v: 2 }, { ts: 3, v: 3 }, { ts: 4, v: 4 }, { ts: 5, v: 5 }, { ts: 6, v: 6 }]");
 	t.command(
@@ -44,13 +44,13 @@ fn a_series_parameter_bound_answers_exactly_what_the_plain_filter_answers() {
 	let integers = || {
 		vec![
 			vec![Value::Int4(3)],
-			vec![Value::Int8(0)],
-			vec![Value::Uint8(6)],
+			vec![Value::Int64(0)],
+			vec![Value::Uint64(6)],
 			vec![Value::Int4(-1)],
-			vec![Value::Uint8(u64::MAX)],
+			vec![Value::Uint64(u64::MAX)],
 			vec![Value::Utf8("3".to_string())],
 			vec![Value::none()],
-			vec![Value::float8(3.5)],
+			vec![Value::float64(3.5)],
 		]
 	};
 	let cases: Vec<(&str, &str, Vec<Vec<Value>>)> = vec![
@@ -61,8 +61,8 @@ fn a_series_parameter_bound_answers_exactly_what_the_plain_filter_answers() {
 		("test::s", "$1 < ts", integers()),
 		("test::s", "ts between $1 and 4", integers()),
 		("test::s", "ts > 2 and ts < $1", integers()),
-		("test::u", "k >= $1", vec![vec![Value::Uint8(u64::MAX)], vec![Value::Uint8(u64::MAX - 1)]]),
-		("test::u", "k <= $1", vec![vec![Value::Uint8(u64::MAX)], vec![Value::Uint8(u64::MAX - 1)]]),
+		("test::u", "k >= $1", vec![vec![Value::Uint64(u64::MAX)], vec![Value::Uint64(u64::MAX - 1)]]),
+		("test::u", "k <= $1", vec![vec![Value::Uint64(u64::MAX)], vec![Value::Uint64(u64::MAX - 1)]]),
 		(
 			"test::d",
 			"ts > $1",
@@ -136,7 +136,7 @@ fn a_series_range_with_no_room_answers_no_rows() {
 	let constants = "FROM test::s | filter { ts > 5 and ts < 2 } | map { out: v }";
 	let parameters = "FROM test::s | filter { ts > 2 and ts < $1 } | map { out: v }";
 	assert_eq!(run(&t, constants, Params::None), rows(&[]));
-	assert_eq!(run(&t, parameters, ordinal(vec![Value::Int8(0)])), rows(&[]));
+	assert_eq!(run(&t, parameters, ordinal(vec![Value::Int64(0)])), rows(&[]));
 }
 
 #[test]

@@ -71,11 +71,11 @@ fn credentials_are_listed_under_identity_and_methods_under_authentication() {
 	let names = column_values(db.query(authentication).first().expect("no frame"), "name");
 	let ids = column_values(db.query(authentication).first().expect("no frame"), "id");
 	assert_eq!(names, vec![Value::Utf8("methods".to_string())], "{names:?}");
-	assert_eq!(ids, vec![Value::Uint8(66)], "{ids:?}");
+	assert_eq!(ids, vec![Value::Uint64(66)], "{ids:?}");
 
 	let identity = "FROM system::virtual_tables FILTER { namespace_id == 50 }";
 	let names = column_values(db.query(identity).first().expect("no frame"), "name");
 	let ids = column_values(db.query(identity).first().expect("no frame"), "id");
 	assert!(names.contains(&Value::Utf8("credentials".to_string())), "{names:?}");
-	assert!(ids.contains(&Value::Uint8(44)), "{ids:?}");
+	assert!(ids.contains(&Value::Uint64(44)), "{ids:?}");
 }

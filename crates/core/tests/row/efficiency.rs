@@ -17,9 +17,9 @@ fn test_large_row() {
 				1 => ValueType::Int1,
 				2 => ValueType::Int2,
 				3 => ValueType::Int4,
-				4 => ValueType::Int8,
+				4 => ValueType::Int64,
 				5 => ValueType::Float4,
-				6 => ValueType::Float8,
+				6 => ValueType::Float64,
 				7 => ValueType::Date,
 				8 => ValueType::Uuid4,
 				_ => ValueType::Utf8,
@@ -119,7 +119,7 @@ fn test_memory_efficiency() {
 		&[
 			ValueType::Boolean, // 1 bit validity + 1 byte
 			ValueType::Int4,    // 1 bit validity + 4 bytes
-			ValueType::Float8,  // 1 bit validity + 8 bytes
+			ValueType::Float64, // 1 bit validity + 8 bytes
 		],
 	);
 	let row = shape.allocate_pod();

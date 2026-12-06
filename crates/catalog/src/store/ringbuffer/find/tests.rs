@@ -197,7 +197,7 @@ fn test_find_ringbuffer_with_columns_and_primary_key() {
 			RingBufferColumnToCreate {
 				name: Fragment::internal("id"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+				constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 				properties: vec![],
 				auto_increment: true,
 				dictionary_id: None,
@@ -205,7 +205,7 @@ fn test_find_ringbuffer_with_columns_and_primary_key() {
 			RingBufferColumnToCreate {
 				name: Fragment::internal("value"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Float8),
+				constraint: TypeConstraint::unconstrained(ValueType::Float64),
 				properties: vec![],
 				auto_increment: false,
 				dictionary_id: None,

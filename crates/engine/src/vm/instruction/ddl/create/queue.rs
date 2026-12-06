@@ -22,7 +22,7 @@ pub(crate) fn create_queue(
 	)? && plan.if_not_exists
 	{
 		return single_row([
-			("id", Value::Uint8(existing.id.0)),
+			("id", Value::Uint64(existing.id.0)),
 			("namespace", Value::Utf8(plan.namespace.name().to_string())),
 			("queue", Value::Utf8(plan.queue.text().to_string())),
 			("created", Value::Boolean(false)),
@@ -45,7 +45,7 @@ pub(crate) fn create_queue(
 	)?;
 
 	single_row([
-		("id", Value::Uint8(result.id.0)),
+		("id", Value::Uint64(result.id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("queue", Value::Utf8(plan.queue.text().to_string())),
 		("created", Value::Boolean(true)),

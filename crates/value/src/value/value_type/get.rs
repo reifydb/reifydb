@@ -30,7 +30,7 @@ impl GetType for f32 {
 
 impl GetType for f64 {
 	fn get_type() -> ValueType {
-		ValueType::Float8
+		ValueType::Float64
 	}
 }
 
@@ -54,7 +54,7 @@ impl GetType for i32 {
 
 impl GetType for i64 {
 	fn get_type() -> ValueType {
-		ValueType::Int8
+		ValueType::Int64
 	}
 }
 
@@ -90,7 +90,7 @@ impl GetType for u32 {
 
 impl GetType for u64 {
 	fn get_type() -> ValueType {
-		ValueType::Uint8
+		ValueType::Uint64
 	}
 }
 

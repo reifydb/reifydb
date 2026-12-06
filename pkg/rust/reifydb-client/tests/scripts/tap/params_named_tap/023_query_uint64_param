@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#uint64_param
+# Test: Query with named UINT64 parameter
+
+query_named 'MAP {result: $uint64_val}' 'uint64_val=18446744073709551615'
+---
+> +------------------------+
+> |         result         |
+> +------------------------+
+> |  18446744073709552000  |
+> +------------------------+
+>

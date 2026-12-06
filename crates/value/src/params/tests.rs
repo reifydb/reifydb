@@ -68,15 +68,15 @@ fn test_params_macro_empty() {
 
 #[test]
 fn test_params_macro_with_values() {
-	let v1 = Value::Int8(100);
+	let v1 = Value::Int64(100);
 	let v2 = 200i64.into_value();
 
 	let params = params![v1, v2, 300];
 	match params {
 		Params::Ordinal(values) => {
 			assert_eq!(values.len(), 3);
-			assert_eq!(values[0], Value::Int8(100));
-			assert_eq!(values[1], Value::Int8(200));
+			assert_eq!(values[0], Value::Int64(100));
+			assert_eq!(values[1], Value::Int64(200));
 			assert_eq!(values[2], Value::Int4(300));
 		}
 		_ => panic!("Expected ordinal params"),

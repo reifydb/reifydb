@@ -36,7 +36,7 @@ fn create_events_table(db: &TestDb) {
 }
 
 fn create_agg_over_rb(db: &TestDb) {
-	db.admin("CREATE DEFERRED VIEW test::agg { region: utf8, c: int8, s: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::agg { region: utf8, c: int64, s: int4 } \
 		 AS { FROM test::rb AGGREGATE { c: math::count(region), s: math::sum(n) } BY { region } }");
 }
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {
-    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue, DigestValue, Float4Value, Float8Value,
-    Int1Value, Int2Value, Int4Value, Int8Value, Int128Value, DurationValue,
-    TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint8Value,
+    BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue, DigestValue, Float4Value, Float64Value,
+    Int1Value, Int2Value, Int4Value, Int64Value, Int128Value, DurationValue,
+    TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, EnumVariant, Uuid4Value, Uuid7Value, IdentityIdValue,
     ListValue, RecordValue,
     Value, TypeValuePair, Type, WireCellValue, isDigestType, isEnumType, isListType, isOptionType, isRecordType, unwrapOptionType, optionDepth, innerOfOption,
@@ -93,16 +93,16 @@ export function decode(pair: TypeValuePair): Value {
             return DecimalValue.parse(value);
         case "Float4":
             return Float4Value.parse(value);
-        case "Float8":
-            return Float8Value.parse(value);
+        case "Float64":
+            return Float64Value.parse(value);
         case "Int1":
             return Int1Value.parse(value);
         case "Int2":
             return Int2Value.parse(value);
         case "Int4":
             return Int4Value.parse(value);
-        case "Int8":
-            return Int8Value.parse(value);
+        case "Int64":
+            return Int64Value.parse(value);
         case "Int128":
             return Int128Value.parse(value);
         case "Duration":
@@ -115,8 +115,8 @@ export function decode(pair: TypeValuePair): Value {
             return Uint2Value.parse(value);
         case "Uint4":
             return Uint4Value.parse(value);
-        case "Uint8":
-            return Uint8Value.parse(value);
+        case "Uint64":
+            return Uint64Value.parse(value);
         case "Uint128":
             return Uint128Value.parse(value);
         case "None":

@@ -152,8 +152,8 @@ fn value_sets(rows: usize) -> Vec<(&'static str, ValueType, Vec<Value>)> {
 	vec![
 		("bool", ValueType::Boolean, values(|i| Value::Boolean(mix(i) & 1 == 0))),
 		("int4", ValueType::Int4, values(|i| Value::Int4(mix(i) as i32))),
-		("int8", ValueType::Int8, values(|i| Value::Int8(mix(i) as i64))),
-		("float8", ValueType::Float8, values(|i| Value::float8(unit(i)))),
+		("int64", ValueType::Int64, values(|i| Value::Int64(mix(i) as i64))),
+		("float64", ValueType::Float64, values(|i| Value::float64(unit(i)))),
 		(
 			"datetime",
 			ValueType::DateTime,
@@ -177,9 +177,9 @@ fn value_sets(rows: usize) -> Vec<(&'static str, ValueType, Vec<Value>)> {
 fn columns_fixture(start: usize, end: usize) -> RecordBatch {
 	let rows = start..end;
 	batch(vec![
-		factory::int8("id", rows.clone().map(|i| i as i64)),
+		factory::int64("id", rows.clone().map(|i| i as i64)),
 		factory::int4("g", rows.clone().map(group)),
-		factory::float8("v", rows.clone().map(unit)),
+		factory::float64("v", rows.clone().map(unit)),
 		factory::utf8("name", rows.clone().map(name)),
 		factory::int4_optional("maybe", rows.clone().map(maybe)),
 		factory::uuid7("uid", rows.map(uuid7)),
@@ -189,12 +189,12 @@ fn columns_fixture(start: usize, end: usize) -> RecordBatch {
 
 fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 	let schema = vec![
-		(SystemColumn::RowNumbers.name().to_string(), ValueType::Uint8, false),
+		(SystemColumn::RowNumbers.name().to_string(), ValueType::Uint64, false),
 		(SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false),
 		(SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false),
-		("id".to_string(), ValueType::Int8, false),
+		("id".to_string(), ValueType::Int64, false),
 		("g".to_string(), ValueType::Int4, false),
-		("v".to_string(), ValueType::Float8, false),
+		("v".to_string(), ValueType::Float64, false),
 		("name".to_string(), ValueType::Utf8, false),
 		("maybe".to_string(), ValueType::Int4, true),
 	];
@@ -202,12 +202,12 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 	for start in (0..rows).step_by(CHUNK_ROWS) {
 		let chunk = start..(start + CHUNK_ROWS).min(rows);
 		let parts = [
-			factory::uint8(SystemColumn::RowNumbers.name(), chunk.clone().map(|i| i as u64 + 1)),
+			factory::uint64(SystemColumn::RowNumbers.name(), chunk.clone().map(|i| i as u64 + 1)),
 			factory::datetime(SystemColumn::CreatedAt.name(), chunk.clone().map(stamp)),
 			factory::datetime(SystemColumn::UpdatedAt.name(), chunk.clone().map(stamp)),
-			factory::int8("id", chunk.clone().map(|i| i as i64)),
+			factory::int64("id", chunk.clone().map(|i| i as i64)),
 			factory::int4("g", chunk.clone().map(group)),
-			factory::float8("v", chunk.clone().map(unit)),
+			factory::float64("v", chunk.clone().map(unit)),
 			factory::utf8("name", chunk.clone().map(name)),
 			factory::int4_optional("maybe", chunk.map(maybe)),
 		];
@@ -325,7 +325,7 @@ fn seeded_database(report: &mut BenchReport, rows: usize) -> Database {
 	let db = embedded::memory().build().expect("embedded database builds");
 	db.admin_as_root("create namespace bench", ()).expect("namespace is created");
 	db.admin_as_root(
-		"create table bench::facts { id: int8, g: int4, v: float8, name: utf8, maybe: Option(int4) }",
+		"create table bench::facts { id: int64, g: int4, v: float64, name: utf8, maybe: Option(int4) }",
 		(),
 	)
 	.expect("table is created");

@@ -30,7 +30,8 @@ use reifydb_value::value::{
 
 pub const APPEND_OPERATOR: OperatorId = OperatorId(20);
 
-pub const COLUMNS: [(&str, ValueType); 3] = [("src", ValueType::Int4), ("id", ValueType::Int8), ("v", ValueType::Int8)];
+pub const COLUMNS: [(&str, ValueType); 3] =
+	[("src", ValueType::Int4), ("id", ValueType::Int64), ("v", ValueType::Int64)];
 
 pub fn input(index: usize) -> OperatorId {
 	OperatorId(21 + index as u64)
@@ -52,12 +53,12 @@ fn columns_of(rows: &[&AppendRow]) -> RecordBatch {
 		COLUMNS.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), rows.len())).collect();
 	for row in rows {
 		buffers[0].push_value(Value::Int4(row.input as i32));
-		buffers[1].push_value(Value::Int8(row.source.0 as i64));
-		buffers[2].push_value(Value::Int8(row.value));
+		buffers[1].push_value(Value::Int64(row.source.0 as i64));
+		buffers[2].push_value(Value::Int64(row.value));
 	}
 	let columns = COLUMNS.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
 	let columns = batch(columns).expect("the append columns form a batch");
-	let numbers = factory::uint8(SystemColumn::RowNumbers.name(), rows.iter().map(|row| row.source.0)).1;
+	let numbers = factory::uint64(SystemColumn::RowNumbers.name(), rows.iter().map(|row| row.source.0)).1;
 	with_system_column(columns, SystemColumn::RowNumbers, numbers).expect("#rownum attaches")
 }
 
@@ -110,7 +111,7 @@ impl Workload for AppendWorkload {
 
 	fn identity(&self, row: &AppendRow) -> Option<OutputKey> {
 		// The input must be part of the identity; without it half the corpus collapses into updates.
-		Some(OutputKey::new(vec![Value::Int4(row.input as i32), Value::Uint8(row.source.0)]))
+		Some(OutputKey::new(vec![Value::Int4(row.input as i32), Value::Uint64(row.source.0)]))
 	}
 
 	fn insert(&self, rows: &[AppendRow]) -> Change {

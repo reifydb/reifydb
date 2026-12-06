@@ -29,7 +29,7 @@ fn window_operator(db: &TestDb) -> u64 {
 	let frames = db.query(rql);
 	let values = column_values(frames.first().expect("system::flow::operators returned no frame"), "id");
 	match values.as_slice() {
-		[Value::Uint8(id)] => *id,
+		[Value::Uint64(id)] => *id,
 		other => panic!("expected exactly one window operator, found {other:?}"),
 	}
 }
@@ -56,7 +56,7 @@ fn assert_only_bounded_bookkeeping_survives(db: &TestDb, operator: u64) {
 	);
 	assert_eq!(
 		column_values(frame, "keys"),
-		vec![Value::Uint8(1), Value::Uint8(1)],
+		vec![Value::Uint64(1), Value::Uint64(1)],
 		"one row number counter and one ledger row, but never a key per window; surface now: {:?}",
 		db.query(&state_of(operator))
 	);
@@ -65,7 +65,7 @@ fn assert_only_bounded_bookkeeping_survives(db: &TestDb, operator: u64) {
 fn tumbling_window(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int8 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 1s }

@@ -63,7 +63,7 @@ fn instruments_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 		series_col("ts", ValueType::DateTime),
 		series_col("scope", ValueType::Utf8),
 		series_col("metric", ValueType::Utf8),
-		series_col("value", ValueType::Float8),
+		series_col("value", ValueType::Float64),
 		series_col("unit", ValueType::Utf8),
 		series_col("kind", ValueType::Utf8),
 	]

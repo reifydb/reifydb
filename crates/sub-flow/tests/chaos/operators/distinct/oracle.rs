@@ -55,7 +55,7 @@ impl DistinctOracle {
 				OutputKey::new(vec![Value::Int4(group)]),
 				MaterializedRow::from_pairs(vec![
 					(KEY_COLUMN.to_string(), Value::Int4(group)),
-					(PAYLOAD_COLUMN.to_string(), Value::Int8(row.value)),
+					(PAYLOAD_COLUMN.to_string(), Value::Int64(row.value)),
 				]),
 			);
 		}

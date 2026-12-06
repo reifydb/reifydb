@@ -11,7 +11,7 @@ use crate::value::digest::{
 	tests::{Rng, any_value, built, float_digest},
 };
 
-const EMPTY_FLOAT8: [u64; 8] = [1, 3, 10_000, 0, 0, 0, 0, 0];
+const EMPTY_FLOAT64: [u64; 8] = [1, 3, 10_000, 0, 0, 0, 0, 0];
 
 fn varints(values: &[u64]) -> Vec<u8> {
 	let mut out = Vec::new();
@@ -22,17 +22,17 @@ fn varints(values: &[u64]) -> Vec<u8> {
 }
 
 fn header_with(index: usize, value: u64) -> Vec<u64> {
-	let mut fields = EMPTY_FLOAT8[..6].to_vec();
+	let mut fields = EMPTY_FLOAT64[..6].to_vec();
 	fields[index] = value;
 	fields
 }
 
 fn with_positive(positive: &[u64]) -> Vec<u8> {
-	varints(&[&EMPTY_FLOAT8[..7], positive].concat())
+	varints(&[&EMPTY_FLOAT64[..7], positive].concat())
 }
 
 fn with_negative(negative: &[u64]) -> Vec<u8> {
-	varints(&[&EMPTY_FLOAT8[..6], negative, &[0]].concat())
+	varints(&[&EMPTY_FLOAT64[..6], negative, &[0]].concat())
 }
 
 fn sample() -> Digest {
@@ -55,23 +55,23 @@ fn canonical_bytes_are_pinned() {
 		]
 	);
 	assert_eq!(Digest::decode(&sample().encode()).unwrap(), sample());
-	assert_eq!(Digest::decode(&varints(&EMPTY_FLOAT8)).unwrap(), float_digest(10_000));
+	assert_eq!(Digest::decode(&varints(&EMPTY_FLOAT64)).unwrap(), float_digest(10_000));
 }
 
 #[test]
 fn inner_type_tags_are_the_stable_type_numbers() {
 	let pinned = [
 		(ValueType::Float4, 2),
-		(ValueType::Float8, 3),
+		(ValueType::Float64, 3),
 		(ValueType::Int1, 4),
 		(ValueType::Int2, 5),
 		(ValueType::Int4, 6),
-		(ValueType::Int8, 7),
+		(ValueType::Int64, 7),
 		(ValueType::Int128, 8),
 		(ValueType::Uint1, 10),
 		(ValueType::Uint2, 11),
 		(ValueType::Uint4, 12),
-		(ValueType::Uint8, 13),
+		(ValueType::Uint64, 13),
 		(ValueType::Uint128, 14),
 		(ValueType::Duration, 18),
 	];
@@ -232,8 +232,8 @@ fn decode_rejects_zero_bucket_count() {
 fn decode_rejects_non_minimal_varints() {
 	let padded_version = [&[0x81, 0x00][..], &varints(&[3, 10_000, 0, 0, 0, 0, 0])].concat();
 	let padded_accuracy = [&varints(&[1, 3])[..], &[0x90, 0xce, 0x00], &varints(&[0, 0, 0, 0, 0])].concat();
-	let padded_count = [&varints(&EMPTY_FLOAT8[..7])[..], &[0x01, 0x00, 0x81, 0x00]].concat();
-	let padded_delta = [&varints(&EMPTY_FLOAT8[..7])[..], &[0x02, 0x00, 0x01, 0x81, 0x00, 0x01]].concat();
+	let padded_count = [&varints(&EMPTY_FLOAT64[..7])[..], &[0x01, 0x00, 0x81, 0x00]].concat();
+	let padded_delta = [&varints(&EMPTY_FLOAT64[..7])[..], &[0x02, 0x00, 0x01, 0x81, 0x00, 0x01]].concat();
 	for bytes in [padded_version, padded_accuracy, padded_count, padded_delta] {
 		assert!(matches!(Digest::decode(&bytes), Err(DigestError::NonMinimalVarint)), "{bytes:02x?}");
 	}
@@ -241,7 +241,7 @@ fn decode_rejects_non_minimal_varints() {
 
 #[test]
 fn decode_rejects_varints_above_u64() {
-	let fields = varints(&EMPTY_FLOAT8[..3]);
+	let fields = varints(&EMPTY_FLOAT64[..3]);
 	let ten_continued = [&fields[..], &[0xff; 10], &[0x01]].concat();
 	let tenth_too_high = [&fields[..], &[0xff; 9], &[0x02]].concat();
 	for bytes in [ten_continued, tenth_too_high] {

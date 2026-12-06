@@ -354,7 +354,7 @@ mod item_state_shape {
 				RowShapeField::unconstrained("status", ValueType::Uint1),
 				RowShapeField::unconstrained("attempt", ValueType::Uint4),
 				RowShapeField::unconstrained("budget_base", ValueType::Uint4),
-				RowShapeField::unconstrained("key_hash", ValueType::Uint8),
+				RowShapeField::unconstrained("key_hash", ValueType::Uint64),
 				RowShapeField::unconstrained("not_before", ValueType::DateTime),
 				RowShapeField::unconstrained("lease_deadline", ValueType::DateTime),
 				RowShapeField::unconstrained("backoff_until", ValueType::DateTime),
@@ -374,9 +374,9 @@ mod partition_counters_shape {
 		RowShape::new(
 			RowFamily::Pod,
 			vec![
-				RowShapeField::unconstrained("depth", ValueType::Uint8),
-				RowShapeField::unconstrained("in_flight", ValueType::Uint8),
-				RowShapeField::unconstrained("blocked_keys", ValueType::Uint8),
+				RowShapeField::unconstrained("depth", ValueType::Uint64),
+				RowShapeField::unconstrained("in_flight", ValueType::Uint64),
+				RowShapeField::unconstrained("blocked_keys", ValueType::Uint64),
 			],
 		)
 	});

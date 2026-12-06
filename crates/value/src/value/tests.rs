@@ -38,8 +38,8 @@ fn to_usize_uint4() {
 }
 
 #[test]
-fn to_usize_uint8() {
-	assert_eq!(Value::uint8(1_000_000u64).to_usize(), Some(1_000_000));
+fn to_usize_uint64() {
+	assert_eq!(Value::uint64(1_000_000u64).to_usize(), Some(1_000_000));
 }
 
 #[test]
@@ -63,8 +63,8 @@ fn to_usize_int4() {
 }
 
 #[test]
-fn to_usize_int8() {
-	assert_eq!(Value::int8(1_000_000i64).to_usize(), Some(1_000_000));
+fn to_usize_int64() {
+	assert_eq!(Value::int64(1_000_000i64).to_usize(), Some(1_000_000));
 }
 
 #[test]
@@ -78,8 +78,8 @@ fn to_usize_float4() {
 }
 
 #[test]
-fn to_usize_float8() {
-	assert_eq!(Value::float8(42.0f64).to_usize(), Some(42));
+fn to_usize_float64() {
+	assert_eq!(Value::float64(42.0f64).to_usize(), Some(42));
 }
 
 #[test]
@@ -103,8 +103,8 @@ fn to_usize_int4_negative() {
 }
 
 #[test]
-fn to_usize_int8_negative() {
-	assert_eq!(Value::int8(-1i64).to_usize(), None);
+fn to_usize_int64_negative() {
+	assert_eq!(Value::int64(-1i64).to_usize(), None);
 }
 
 #[test]
@@ -118,8 +118,8 @@ fn to_usize_float4_negative() {
 }
 
 #[test]
-fn to_usize_float8_negative() {
-	assert_eq!(Value::float8(-1.0f64).to_usize(), None);
+fn to_usize_float64_negative() {
+	assert_eq!(Value::float64(-1.0f64).to_usize(), None);
 }
 
 #[test]
@@ -188,8 +188,8 @@ fn to_usize_none_none() {
 }
 
 #[test]
-fn to_usize_float8_fractional() {
-	assert_eq!(Value::float8(3.7f64).to_usize(), Some(3));
+fn to_usize_float64_fractional() {
+	assert_eq!(Value::float64(3.7f64).to_usize(), Some(3));
 }
 
 #[test]
@@ -227,17 +227,17 @@ fn test_value_every_arm_round_trips() {
 		},
 		Value::Boolean(true),
 		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
-		Value::Float8(OrderedF64::try_from(-2.25f64).unwrap()),
+		Value::Float64(OrderedF64::try_from(-2.25f64).unwrap()),
 		Value::Int1(-8),
 		Value::Int2(-1_600),
 		Value::Int4(-320_000),
-		Value::Int8(-64_000_000_000),
+		Value::Int64(-64_000_000_000),
 		Value::Int128(i128::MIN),
 		Value::Utf8("state".to_string()),
 		Value::Uint1(8),
 		Value::Uint2(1_600),
 		Value::Uint4(320_000),
-		Value::Uint8(64_000_000_000),
+		Value::Uint64(64_000_000_000),
 		Value::Uint128(u128::MAX),
 		Value::Date(Date::new(2026, 7, 20).unwrap()),
 		Value::DateTime(DateTime::new(2026, 7, 20, 12, 34, 56, 789).unwrap()),
@@ -254,7 +254,7 @@ fn test_value_every_arm_round_trips() {
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
 		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int4)])),
 		Value::List(vec![Value::Int4(1), Value::Utf8("x".to_string())]),
-		Value::Record(vec![("k".to_string(), Value::Int8(9))]),
+		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
 		Value::Tuple(vec![
 			Value::Boolean(true),
 			Value::None {

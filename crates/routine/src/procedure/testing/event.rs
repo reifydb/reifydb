@@ -105,7 +105,7 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 		return Ok(empty_batch());
 	}
 
-	let mut seq_data = ColumnBuilder::with_capacity(ValueType::Uint8, events.len());
+	let mut seq_data = ColumnBuilder::with_capacity(ValueType::Uint64, events.len());
 	let mut ns_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
 	let mut event_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
 	let mut variant_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());

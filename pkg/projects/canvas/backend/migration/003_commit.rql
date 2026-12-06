@@ -1,5 +1,5 @@
 CREATE MIGRATION 'canvas_commit' {
-    create procedure canvas::commit { pixels: list(uint8) } as {
+    create procedure canvas::commit { pixels: list(uint64) } as {
         let $n = 0;
         for $p in $pixels { $n = $n + 1 };
         assert { $n <= 1024 } "too many pixels";

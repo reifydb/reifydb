@@ -22,8 +22,11 @@ fn hex_of(digest: &Digest) -> JsonValue {
 #[test]
 fn a_float_digest_json_value_is_the_hex_of_its_canonical_bytes() {
 	// A rendered count such as digest(n: 3) cannot be decoded back, so the JSON cell must carry the bytes.
-	let digest =
-		digest(ValueType::Float8, 10_000, vec![Value::float8(1.0), Value::float8(2.0), Value::float8(100.0)]);
+	let digest = digest(
+		ValueType::Float64,
+		10_000,
+		vec![Value::float64(1.0), Value::float64(2.0), Value::float64(100.0)],
+	);
 	let expected = hex_of(&digest);
 
 	assert_eq!(Value::Digest(Box::new(digest)).to_json_value(), expected);

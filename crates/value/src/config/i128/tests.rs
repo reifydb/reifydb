@@ -8,7 +8,7 @@ use crate::value::Value;
 fn casts_every_width_that_fits() {
 	let cfg = config(vec![
 		("a", Value::Int128(-170141183460469231731687303715884105728)),
-		("b", Value::Uint8(u64::MAX)),
+		("b", Value::Uint64(u64::MAX)),
 		("c", Value::Int4(-3)),
 	]);
 	assert_eq!(cfg.i128("a").unwrap(), Some(i128::MIN), "Int128 round-trips through i128");
@@ -24,7 +24,7 @@ fn rejects_uint128_above_i128_max() {
 
 #[test]
 fn rejects_non_integer() {
-	let cfg = config(vec![("f", Value::float8(1.0)), ("b", Value::Boolean(true))]);
+	let cfg = config(vec![("f", Value::float64(1.0)), ("b", Value::Boolean(true))]);
 	assert_eq!(rejected(cfg.i128("f"), "f"), "CONV_006");
 	assert_eq!(rejected(cfg.i128("b"), "b"), "CONV_006");
 }

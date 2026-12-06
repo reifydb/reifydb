@@ -166,7 +166,7 @@ fn system_column_buffer(
 					values.push(rn.0);
 				}
 			}
-			Ok(factory::uint8(sc.name(), values))
+			Ok(factory::uint64(sc.name(), values))
 		}
 		SystemColumn::Partitions => {
 			let mut values = Vec::new();
@@ -206,7 +206,7 @@ fn system_column_buffer(
 		}
 		SystemColumn::CommitVersion => {
 			let total: usize = batches.iter().map(|b| b.num_rows()).sum();
-			Ok(factory::uint8(sc.name(), vec![version.0; total]))
+			Ok(factory::uint64(sc.name(), vec![version.0; total]))
 		}
 		SystemColumn::Sequence => {
 			panic!("the column store materialises tables and series, whose rows carry no {}", sc.name())

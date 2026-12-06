@@ -49,8 +49,8 @@ impl BaseVTable for SystemOperators {
 
 		let operators = CatalogStore::list_operators_all(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, operators.len());
-		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint8, operators.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, operators.len());
+		let mut flow_ids = ColumnBuilder::with_capacity(ValueType::Uint64, operators.len());
 		let mut kinds = ColumnBuilder::with_capacity(ValueType::Utf8, operators.len());
 
 		for (flow, operator) in operators {

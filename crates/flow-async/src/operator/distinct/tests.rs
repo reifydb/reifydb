@@ -16,7 +16,7 @@ use reifydb_core::{
 	},
 	metrics::heap::DropCounts,
 	state::timer::StateStore,
-	value::{batch::batch, column::factory::int8},
+	value::{batch::batch, column::factory::int64},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
@@ -51,7 +51,7 @@ fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'
 }
 
 fn keyed_row(value: i64, row_num: u64, changed_at: DateTime) -> RecordBatch {
-	let user = batch(vec![int8("k", [value])]).unwrap();
+	let user = batch(vec![int64("k", [value])]).unwrap();
 	let system: [(SystemColumn, ArrayRef); 4] = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![row_num]))),
 		(SystemColumn::CreatedAt, Arc::new(datetime_array([changed_at]))),

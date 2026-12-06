@@ -24,7 +24,7 @@ pub fn queue_partitions() -> Arc<VTable> {
 				Column {
 					id: QUEUE_ID,
 					name: "queue_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -42,7 +42,7 @@ pub fn queue_partitions() -> Arc<VTable> {
 				Column {
 					id: DEPTH,
 					name: "depth".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn queue_partitions() -> Arc<VTable> {
 				Column {
 					id: IN_FLIGHT,
 					name: "in_flight".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn queue_partitions() -> Arc<VTable> {
 				Column {
 					id: BLOCKED_KEYS,
 					name: "blocked_keys".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,

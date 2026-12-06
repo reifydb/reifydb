@@ -155,7 +155,7 @@ fn test_table_insert_without_returning() {
 fn test_series_insert_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 
 	let frames = t.command("INSERT test::s [{ ts: 1000, val: 42 }] RETURNING { ts, val }");
 	let frame = &frames[0];
@@ -170,7 +170,7 @@ fn test_series_insert_returning() {
 fn test_series_update_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command("INSERT test::s [{ ts: 1000, val: 42 }]");
 
 	let frames = t.command("UPDATE test::s { val: 99 } FILTER { ts == 1000 } RETURNING { ts, val }");
@@ -186,7 +186,7 @@ fn test_series_update_returning() {
 fn test_series_delete_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command("INSERT test::s [{ ts: 1000, val: 42 }]");
 
 	let frames = t.command("DELETE test::s FILTER { ts == 1000 } RETURNING { ts, val }");
@@ -202,7 +202,7 @@ fn test_series_delete_returning() {
 fn test_dictionary_insert_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::d FOR Utf8 AS Uint8");
+	t.admin("CREATE DICTIONARY test::d FOR Utf8 AS Uint64");
 
 	let frames = t.command(r#"INSERT test::d [{ value: "hello" }] RETURNING { id, value }"#);
 	let frame = &frames[0];
@@ -290,7 +290,7 @@ fn test_series_update_returning_decodes_dictionary_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
-	t.admin("CREATE SERIES test::s { ts: int8, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
 	t.command(r#"INSERT test::s [{ ts: 1000, sym: "alpha" }]"#);
 
 	let frames = t.command(r#"UPDATE test::s { sym: "beta" } FILTER { ts == 1000 } RETURNING { ts, sym }"#);
@@ -314,7 +314,7 @@ fn test_series_update_returning_reports_the_stored_row() {
 	// the row that is now in the series, exactly as the table path does.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int8, val: int8 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command("INSERT test::s [{ ts: 1000, val: 42 }]");
 
 	t.mock_clock().advance_millis(5_000);
@@ -337,7 +337,7 @@ fn test_table_update_returning_reports_the_stored_row() {
 	// and must keep doing so.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, val: int8 }");
+	t.admin("CREATE TABLE test::t { id: int4, val: int64 }");
 	t.command("INSERT test::t [{ id: 1, val: 42 }]");
 
 	t.mock_clock().advance_millis(5_000);
@@ -359,7 +359,7 @@ fn test_series_delete_filtered_returning_decodes_dictionary_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
-	t.admin("CREATE SERIES test::s { ts: int8, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
 	t.command(r#"INSERT test::s [{ ts: 1000, sym: "alpha" }]"#);
 
 	let frames = t.command(r#"DELETE test::s FILTER { ts == 1000 } RETURNING { ts, sym }"#);

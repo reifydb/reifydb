@@ -380,7 +380,7 @@ fn test_the_insert_result_column_set_is_pinned() {
 	assert_eq!(names, vec!["namespace", "queue", "inserted", "duplicates"]);
 
 	let row = frames[0].rows().next().unwrap();
-	assert_eq!(row.get::<Value>("inserted").unwrap().unwrap(), Value::Uint8(1));
+	assert_eq!(row.get::<Value>("inserted").unwrap().unwrap(), Value::Uint64(1));
 }
 
 #[test]

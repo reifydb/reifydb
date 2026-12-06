@@ -165,8 +165,8 @@ pub fn simple_kv_shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("k", ValueType::Uint8),
-			RowShapeField::unconstrained("v", ValueType::Float8),
+			RowShapeField::unconstrained("k", ValueType::Uint64),
+			RowShapeField::unconstrained("v", ValueType::Float64),
 		],
 	)
 }
@@ -177,9 +177,9 @@ pub fn wide_shape() -> RowShape {
 		vec![
 			RowShapeField::unconstrained("base", ValueType::Utf8),
 			RowShapeField::unconstrained("quote", ValueType::Utf8),
-			RowShapeField::unconstrained("slot", ValueType::Uint8),
-			RowShapeField::unconstrained("vol", ValueType::Float8),
-			RowShapeField::unconstrained("price", ValueType::Float8),
+			RowShapeField::unconstrained("slot", ValueType::Uint64),
+			RowShapeField::unconstrained("vol", ValueType::Float64),
+			RowShapeField::unconstrained("price", ValueType::Float64),
 		],
 	)
 }

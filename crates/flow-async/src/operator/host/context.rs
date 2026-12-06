@@ -249,8 +249,8 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		self.txn.join_due_page(self.operator, at, budget, start)
 	}
 
-	fn config_uint8(&self, key: ConfigKey) -> u64 {
-		self.txn.catalog().get_config_uint8(key)
+	fn config_uint64(&self, key: ConfigKey) -> u64 {
+		self.txn.catalog().get_config_uint64(key)
 	}
 
 	fn state_range(&mut self, range: GroupStateRange) -> Result<Vec<(GroupStateKey, EncodedPodRow)>, ValueError> {

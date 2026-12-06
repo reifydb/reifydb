@@ -24,7 +24,7 @@ pub fn procedures_rql() -> Arc<VTable> {
 				Column {
 					id: ID,
 					name: "id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn procedures_rql() -> Arc<VTable> {
 				Column {
 					id: NAMESPACE_ID,
 					name: "namespace_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -78,7 +78,7 @@ pub fn procedures_rql() -> Arc<VTable> {
 				Column {
 					id: EVENT_SUMTYPE_ID,
 					name: "event_sumtype_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(6),
 					auto_increment: false,

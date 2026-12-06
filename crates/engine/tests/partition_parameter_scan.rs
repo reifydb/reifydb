@@ -56,12 +56,12 @@ fn a_partition_parameter_answers_exactly_what_the_plain_filter_answers() {
 			"k == $1",
 			vec![
 				Value::Int4(2),
-				Value::Int8(2),
+				Value::Int64(2),
 				Value::Uint1(2),
 				Value::Int1(-1),
-				Value::Int8(5_000_000_000),
+				Value::Int64(5_000_000_000),
 				Value::Utf8("2".to_string()),
-				Value::float8(2.0),
+				Value::float64(2.0),
 				Value::none(),
 			],
 		),
@@ -101,7 +101,7 @@ fn a_partition_parameter_answers_the_rows_of_its_partition() {
 	// A pruned scan must still read every row of the named partition, never a different partition.
 	let t = engine();
 	let rows = "FROM test::k | filter { k == $1 } | sort { id: ASC } | map { v: id }";
-	assert_eq!(run(&t, rows, ordinal(vec![Value::Int8(2)])), ids(&["1", "3"]));
+	assert_eq!(run(&t, rows, ordinal(vec![Value::Int64(2)])), ids(&["1", "3"]));
 	assert_eq!(run(&t, rows, ordinal(vec![Value::Int4(3)])), ids(&["2"]));
 
 	let view = "FROM test::v | filter { region == $1 } | sort { id: ASC } | map { v: id }";

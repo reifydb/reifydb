@@ -56,7 +56,7 @@ impl BaseVTable for SystemPrimaryKeys {
 			object_ids.push(pk_info.object_id);
 		}
 
-		let columns = vec![factory::uint8("id", pk_ids), factory::uint8("object_id", object_ids)];
+		let columns = vec![factory::uint64("id", pk_ids), factory::uint64("object_id", object_ids)];
 
 		self.exhausted = true;
 		Ok(Some(Batch {

@@ -26,8 +26,8 @@ fn memory() -> TestDb {
 }
 
 fn bucketed(value: f64) -> Value {
-	let mut one = Digest::new(ValueType::Float8, PPM).expect("the accuracy is in range");
-	one.add_value(&Value::float8(value)).expect("a float8 is a digest input");
+	let mut one = Digest::new(ValueType::Float64, PPM).expect("the accuracy is in range");
+	one.add_value(&Value::float64(value)).expect("a float64 is a digest input");
 	one.percentile_value(1.0).expect("a one-value digest has a percentile")
 }
 
@@ -39,12 +39,12 @@ fn median(values: &[f64]) -> Value {
 
 fn declare(db: &TestDb, views: &[(&str, &str, &str, &str)]) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float8, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
 	for (name, kind, calls, with) in views {
 		let columns = if calls.contains("lo:") {
-			"p50: Option(float8), lo: Option(float8)"
+			"p50: Option(float64), lo: Option(float64)"
 		} else {
-			"p50: Option(float8)"
+			"p50: Option(float64)"
 		};
 		db.admin(&format!(
 			"CREATE DEFERRED VIEW app::{name} {{ g: int4, {columns} }} AS {{ FROM app::t | window {kind} {{ {calls} }} with {{ {with} }} by {{ g }} }}"
@@ -194,7 +194,7 @@ fn a_retraction_older_than_immutable_leaves_the_percentile_but_not_the_immutable
 		("session", "session", calls, "gap: 30m, drop: 1h, immutable: 5m", 1),
 	];
 	declare(&db, &views.map(|(name, kind, calls, with, _)| (name, kind, calls, with)));
-	let expect = |p50: Value, lo: f64, windows: usize| vec![vec![Value::Int4(1), p50, Value::float8(lo)]; windows];
+	let expect = |p50: Value, lo: f64, windows: usize| vec![vec![Value::Int4(1), p50, Value::float64(lo)]; windows];
 
 	insert(&db, &[(1, 1, 0, 1.0), (2, 1, 1, 50.0)]);
 	insert(&db, &[(3, 1, 10, 20.0), (4, 1, 10, 30.0)]);

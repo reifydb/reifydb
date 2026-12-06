@@ -646,7 +646,7 @@ fn a_late_subscription_over_an_aggregate_view_equals_an_early_one() {
 	late_equals_early(Case {
 		flows: true,
 		ddl: &[
-			"CREATE DEFERRED VIEW app::totals { grp: int4, total: int4, n: int8 } AS { FROM app::t | aggregate { total: math::sum(qty), n: math::count(qty) } by { grp } }",
+			"CREATE DEFERRED VIEW app::totals { grp: int4, total: int4, n: int64 } AS { FROM app::t | aggregate { total: math::sum(qty), n: math::count(qty) } by { grp } }",
 		],
 		rql: "from app::totals",
 		history: HISTORY,
@@ -1206,7 +1206,7 @@ fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
 }
 
 fn owner(id: IdentityId) -> String {
-	format!("cast('{id}', identity_id)")
+	format!("cast('{id}', identityid)")
 }
 
 #[test]

@@ -162,10 +162,10 @@ impl Emit for ReadsSizeAsInt {
 
 fn float_size_row() -> CoreRow {
 	TestOperatorRowBuilder::new(1)
-		.with_values(vec![Value::Utf8("BTC".into()), Value::float8(10.0)])
+		.with_values(vec![Value::Utf8("BTC".into()), Value::float64(10.0)])
 		.with_fields(vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("size", ValueType::Float8),
+			RowShapeField::unconstrained("size", ValueType::Float64),
 		])
 		.with_time(DateTime::from_millis(0))
 		.build()
@@ -199,7 +199,7 @@ fn a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row() {
 		.expect("spawn child");
 
 	let stderr = String::from_utf8_lossy(&output.stderr);
-	assert!(!output.status.success(), "reading a float8 column as i32 must fail the apply; stderr={stderr:?}");
+	assert!(!output.status.success(), "reading a float64 column as i32 must fail the apply; stderr={stderr:?}");
 	let reason = stderr.lines().find(|line| line.starts_with("reason:")).unwrap_or_default();
 	assert!(reason.contains("size"), "the error must name the column, got {reason:?}");
 }

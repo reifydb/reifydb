@@ -9,7 +9,7 @@ fn opt(inner: ValueType) -> ValueType {
 
 fn digest() -> ValueType {
 	ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	}
 }
@@ -19,17 +19,17 @@ fn every_scalar_type_and_its_option_is_scalar() {
 	let scalars = [
 		ValueType::Boolean,
 		ValueType::Float4,
-		ValueType::Float8,
+		ValueType::Float64,
 		ValueType::Int1,
 		ValueType::Int2,
 		ValueType::Int4,
-		ValueType::Int8,
+		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
-		ValueType::Uint8,
+		ValueType::Uint64,
 		ValueType::Uint128,
 		ValueType::Date,
 		ValueType::DateTime,

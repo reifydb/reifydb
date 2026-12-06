@@ -49,7 +49,7 @@ impl BaseVTable for SystemIdentityAttributes {
 
 		let attributes = CatalogStore::list_all_identity_attributes(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, attributes.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, attributes.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, attributes.len());
 		let mut value_types = ColumnBuilder::with_capacity(ValueType::Utf8, attributes.len());
 

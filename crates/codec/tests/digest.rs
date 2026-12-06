@@ -33,16 +33,16 @@ const ACCURACY: u32 = 10_000;
 
 const SUPPORTED_INNER: [ValueType; 13] = [
 	ValueType::Float4,
-	ValueType::Float8,
+	ValueType::Float64,
 	ValueType::Int1,
 	ValueType::Int2,
 	ValueType::Int4,
-	ValueType::Int8,
+	ValueType::Int64,
 	ValueType::Int128,
 	ValueType::Uint1,
 	ValueType::Uint2,
 	ValueType::Uint4,
-	ValueType::Uint8,
+	ValueType::Uint64,
 	ValueType::Uint128,
 	ValueType::Duration,
 ];
@@ -55,9 +55,9 @@ fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
 }
 
 fn float_digest(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, ACCURACY).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, ACCURACY).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	digest
 }
@@ -116,7 +116,7 @@ fn digest_kind_is_appended_last_as_tag_30() {
 	assert_eq!(ValueKind::ALL[30], ValueKind::Digest);
 	assert_eq!(ValueKind::from_byte(30), Some(ValueKind::Digest));
 	assert_eq!(ValueKind::from_byte(32), None);
-	assert_eq!(ValueKind::of_type(&digest_type(ValueType::Float8, ACCURACY)), ValueKind::Digest);
+	assert_eq!(ValueKind::of_type(&digest_type(ValueType::Float64, ACCURACY)), ValueKind::Digest);
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn typeinfo_carries_inner_kind_and_accuracy_ppm_little_endian() {
 	assert_eq!(buf, vec![30, 18, 0x39, 0x30, 0, 0]);
 
 	let mut buf = Vec::new();
-	encode_value_type(&ValueType::Option(Box::new(digest_type(ValueType::Float8, ACCURACY))), &mut buf).unwrap();
+	encode_value_type(&ValueType::Option(Box::new(digest_type(ValueType::Float64, ACCURACY))), &mut buf).unwrap();
 	assert_eq!(buf, vec![(1 << 6) | 30, 3, 0x10, 0x27, 0, 0]);
 }
 
@@ -160,7 +160,7 @@ fn typeinfo_rejects_an_unsupported_inner_type_or_accuracy_in_both_directions() {
 	// A digest type that cannot be built must never be written or accepted from the wire.
 	let mut buf = Vec::new();
 	assert!(encode_value_type(&digest_type(ValueType::Utf8, ACCURACY), &mut buf).is_err());
-	assert!(encode_value_type(&digest_type(ValueType::Float8, 999), &mut Vec::new()).is_err());
+	assert!(encode_value_type(&digest_type(ValueType::Float64, 999), &mut Vec::new()).is_err());
 
 	let utf8_inner = [32, 9, 0x10, 0x27, 0, 0];
 	assert!(decode_value_type(&mut Reader::new(&utf8_inner)).is_err());
@@ -186,7 +186,7 @@ fn value_codec_round_trips_a_digest_and_a_typed_none_of_digest() {
 #[test]
 fn frame_round_trip_keeps_digests_nones_and_column_params_for_every_compression() {
 	// Every compression level ends in plain for a digest; none of them may drop a row or the params.
-	let data = frame(digest_column(sample_rows(), ValueType::Float8));
+	let data = frame(digest_column(sample_rows(), ValueType::Float64));
 	for options in [
 		EncodeOptions::default(),
 		EncodeOptions::none(),
@@ -210,7 +210,7 @@ fn frame_round_trip_keeps_digests_nones_and_column_params_for_every_compression(
 		);
 		assert_eq!(
 			column.get_type(),
-			ValueType::Option(Box::new(digest_type(ValueType::Float8, ACCURACY))),
+			ValueType::Option(Box::new(digest_type(ValueType::Float64, ACCURACY))),
 			"the inner column must stay a digest column"
 		);
 	}
@@ -231,7 +231,7 @@ fn frame_round_trip_keeps_a_duration_digest_column_without_nones() {
 #[test]
 fn a_decoded_frame_renders_a_digest_as_its_count() {
 	// Rendering must show the count only, never the raw buckets.
-	let data = digest_column(vec![Some(float_digest(&[1.0, 2.0, 3.0])), None], ValueType::Float8);
+	let data = digest_column(vec![Some(float_digest(&[1.0, 2.0, 3.0])), None], ValueType::Float64);
 	let bytes = encode_frames(&[frame(data)], &EncodeOptions::default()).unwrap();
 	let rendered = decode_frames(&bytes).unwrap()[0].to_string();
 	assert!(rendered.contains("digest(n: 3)"), "rendered frame lacks the digest count:\n{rendered}");
@@ -241,7 +241,7 @@ fn a_decoded_frame_renders_a_digest_as_its_count() {
 #[test]
 fn frame_decode_rejects_a_row_digest_whose_params_differ_from_the_column() {
 	// A row digest with another accuracy would merge wrongly later, so decode must refuse it.
-	let data = digest_column(vec![Some(float_digest(&[1.0]))], ValueType::Float8);
+	let data = digest_column(vec![Some(float_digest(&[1.0]))], ValueType::Float64);
 	let mut bytes = encode_frames(&[frame(data)], &EncodeOptions::default()).unwrap();
 	let column_params = [3, 0x10, 0x27, 0, 0];
 	let at = find(&bytes, &column_params);
@@ -252,7 +252,7 @@ fn frame_decode_rejects_a_row_digest_whose_params_differ_from_the_column() {
 
 #[test]
 fn frame_decode_rejects_digest_column_params_that_are_not_a_valid_digest_type() {
-	let data = digest_column(vec![Some(float_digest(&[1.0]))], ValueType::Float8);
+	let data = digest_column(vec![Some(float_digest(&[1.0]))], ValueType::Float64);
 	let mut bytes = encode_frames(&[frame(data)], &EncodeOptions::default()).unwrap();
 	let at = find(&bytes, &[3, 0x10, 0x27, 0, 0]);
 	assert_eq!(at.len(), 1);
@@ -263,7 +263,7 @@ fn frame_decode_rejects_digest_column_params_that_are_not_a_valid_digest_type() 
 
 #[test]
 fn json_round_trip_keeps_digests_nones_and_column_params() {
-	let data = frame(digest_column(sample_rows(), ValueType::Float8));
+	let data = frame(digest_column(sample_rows(), ValueType::Float64));
 	let json = frames_to_json(from_ref(&data)).unwrap();
 	let decoded = frames_from_json(&json).unwrap();
 	let column = view(&decoded[0]);
@@ -285,12 +285,12 @@ fn json_wire_type_names_digest_with_inner_type_and_accuracy() {
 #[test]
 fn json_wire_type_rejects_a_digest_without_valid_params() {
 	// Without accuracy the reader cannot rebuild the type, so it must fail rather than guess one.
-	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float8"}})).is_err());
-	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float8"}, "accuracy": -1})).is_err());
-	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float8"}, "accuracy": 5_000_000_000u64}))
+	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float64"}})).is_err());
+	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float64"}, "accuracy": -1})).is_err());
+	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float64"}, "accuracy": 5_000_000_000u64}))
 		.is_err());
 	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Utf8"}, "accuracy": 10000})).is_err());
-	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float8"}, "accuracy": 500_000})).is_err());
+	assert!(from_json(&json!({"id": "Digest", "underlying": {"id": "Float64"}, "accuracy": 500_000})).is_err());
 }
 
 #[test]
@@ -301,7 +301,7 @@ fn key_serializer_returns_an_error_for_a_digest_instead_of_panicking() {
 	assert_eq!(err.diagnostic().code, "SERDE_003");
 
 	let mut serializer = KeySerializer::new();
-	let none = Value::none_of(digest_type(ValueType::Float8, ACCURACY));
+	let none = Value::none_of(digest_type(ValueType::Float64, ACCURACY));
 	let err = serializer.try_extend_value(&none).err().unwrap();
 	assert_eq!(err.diagnostic().code, "SERDE_003");
 

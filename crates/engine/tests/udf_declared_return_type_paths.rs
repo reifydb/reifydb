@@ -179,11 +179,11 @@ fn a_udf_value_that_does_not_fit_its_declared_return_type_in_a_script_is_an_erro
 		diagnostic(&t, "UDF narrow ($x: int4): int1 { RETURN $x * 100 }; let $v = narrow(10); map { v: $v }");
 	let vectorized_callee = diagnostic(
 		&t,
-		"UDF shrink ($x: int4): int1 { RETURN $x * 100 }; UDF outer ($x: int4): int8 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
+		"UDF shrink ($x: int4): int1 { RETURN $x * 100 }; UDF outer ($x: int4): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
 	);
 	let per_row_callee = diagnostic(
 		&t,
-		"UDF shrink ($x: int4): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; UDF outer ($x: int4): int8 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
+		"UDF shrink ($x: int4): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; UDF outer ($x: int4): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
 	);
 
 	assert_names_function_and_declared_type(&direct, "narrow", "Int1");

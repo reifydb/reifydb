@@ -22,9 +22,9 @@ use crate::value::{
 };
 
 fn digest() -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in [1.0, 2.5, -4.0] {
-		digest.add_value(&Value::float8(value)).unwrap();
+		digest.add_value(&Value::float64(value)).unwrap();
 	}
 	digest
 }
@@ -33,17 +33,17 @@ fn every_variant() -> Vec<Value> {
 	vec![
 		Value::Boolean(true),
 		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
-		Value::Float8(OrderedF64::try_from(-0.0f64).unwrap()),
+		Value::Float64(OrderedF64::try_from(-0.0f64).unwrap()),
 		Value::Int1(-8),
 		Value::Int2(-1_600),
 		Value::Int4(-320_000),
-		Value::Int8(-64_000_000_000),
+		Value::Int64(-64_000_000_000),
 		Value::Int128(i128::MIN),
 		Value::Utf8("state".to_string()),
 		Value::Uint1(8),
 		Value::Uint2(1_600),
 		Value::Uint4(320_000),
-		Value::Uint8(64_000_000_000),
+		Value::Uint64(64_000_000_000),
 		Value::Uint128(u128::MAX),
 		Value::Date(Date::new(2026, 7, 20).unwrap()),
 		Value::DateTime(DateTime::new(2026, 7, 20, 12, 34, 56, 789).unwrap()),
@@ -60,7 +60,7 @@ fn every_variant() -> Vec<Value> {
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
 		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int4)])),
 		Value::List(vec![Value::Int4(1), Value::none_of(ValueType::Int4)]),
-		Value::Record(vec![("k".to_string(), Value::Int8(9))]),
+		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
 		Value::Tuple(vec![Value::Boolean(true), Value::none()]),
 		Value::Digest(Box::new(digest())),
 	]

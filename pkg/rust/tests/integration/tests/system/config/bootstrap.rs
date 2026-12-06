@@ -19,14 +19,14 @@ fn test_with_config_applied_at_bootstrap() {
 fn test_with_configs_applies_multiple() {
 	let db = embedded::memory()
 		.with_configs([
-			(ConfigKey::OracleWindowSize, Value::Uint8(1000)),
+			(ConfigKey::OracleWindowSize, Value::Uint64(1000)),
 			(ConfigKey::MetricsSnapshotInterval, Value::duration_hours(2)),
 		])
 		.build()
 		.unwrap();
 
 	let catalog = db.catalog();
-	assert!(matches!(catalog.get_config(ConfigKey::OracleWindowSize), Value::Uint8(1000)));
+	assert!(matches!(catalog.get_config(ConfigKey::OracleWindowSize), Value::Uint64(1000)));
 	assert!(matches!(
 		catalog.get_config(ConfigKey::MetricsSnapshotInterval),
 		Value::Duration(d) if d == Duration::from_hours(2).unwrap()

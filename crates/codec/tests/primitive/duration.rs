@@ -96,7 +96,7 @@ fn test_complex_parts() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Duration, ValueType::Boolean, ValueType::Duration, ValueType::Int8],
+		&[ValueType::Duration, ValueType::Boolean, ValueType::Duration, ValueType::Int64],
 	);
 	let mut row = shape.allocate_pod();
 

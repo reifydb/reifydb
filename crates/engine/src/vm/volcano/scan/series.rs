@@ -299,7 +299,7 @@ pub(crate) fn empty_series_columns(series: &Series) -> Vec<(FieldRef, ArrayRef)>
 		.iter()
 		.find(|c| c.name == series.key.column())
 		.map(|c| c.constraint.get_type())
-		.unwrap_or(ValueType::Int8);
+		.unwrap_or(ValueType::Int64);
 
 	let mut result_columns = Vec::new();
 	result_columns.push(none_typed(series.key.column(), key_type, 0));

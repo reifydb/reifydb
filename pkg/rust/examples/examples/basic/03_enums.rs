@@ -19,12 +19,14 @@ fn main() {
 	.unwrap();
 
 	info!("Creating Object enum with structured variants...");
-	log_query("CREATE ENUM art::Object { Circle { radius: Float8 }, Rectangle { width: Float8, height: Float8 } }");
+	log_query(
+		"CREATE ENUM art::Object { Circle { radius: Float64 }, Rectangle { width: Float64, height: Float64 } }",
+	);
 	db.admin_as_root(
 		r#"
 		CREATE ENUM art::Object {
-			Circle { radius: Float8 },
-			Rectangle { width: Float8, height: Float8 }
+			Circle { radius: Float64 },
+			Rectangle { width: Float64, height: Float64 }
 		};
 		"#,
 		Params::None,

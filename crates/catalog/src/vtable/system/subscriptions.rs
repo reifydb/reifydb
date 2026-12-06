@@ -48,7 +48,7 @@ impl BaseVTable for SystemSubscriptions {
 			None => vec![],
 		};
 
-		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint8, subscriptions.len());
+		let mut id_col = ColumnBuilder::with_capacity(ValueType::Uint64, subscriptions.len());
 
 		for id in subscriptions {
 			id_col.push(id.0);

@@ -286,7 +286,7 @@ impl Catalog {
 		let key_col = series.columns.iter().find(|c| c.name == key_column);
 		let key_type = key_col
 			.map(|c| c.constraint.clone())
-			.unwrap_or_else(|| TypeConstraint::unconstrained(ValueType::Int8));
+			.unwrap_or_else(|| TypeConstraint::unconstrained(ValueType::Int64));
 		fields.push(RowShapeField::new(key_column.to_string(), key_type));
 		fields.extend(self.column_shape_fields(txn, series.data_columns())?);
 		Ok(fields)

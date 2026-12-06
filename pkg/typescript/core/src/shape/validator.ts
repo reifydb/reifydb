@@ -14,14 +14,14 @@ export function validateShape(shape: ShapeNode, value: any): boolean {
             case 'Boolean':
                 return typeof value === 'boolean';
             case 'Float4':
-            case 'Float8':
+            case 'Float64':
             case 'Int1':
             case 'Int2':
             case 'Int4':
                 return typeof value === 'number';
-            case 'Int8':
+            case 'Int64':
             case 'Int128':
-            case 'Uint8':
+            case 'Uint64':
             case 'Uint128':
                 return typeof value === 'bigint' || typeof value === 'number';
             case 'Uint1':

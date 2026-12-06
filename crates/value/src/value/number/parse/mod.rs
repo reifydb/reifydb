@@ -123,7 +123,7 @@ impl TypeInfo for i32 {
 }
 impl TypeInfo for i64 {
 	fn type_enum() -> ValueType {
-		ValueType::Int8
+		ValueType::Int64
 	}
 }
 impl TypeInfo for i128 {
@@ -148,7 +148,7 @@ impl TypeInfo for u32 {
 }
 impl TypeInfo for u64 {
 	fn type_enum() -> ValueType {
-		ValueType::Uint8
+		ValueType::Uint64
 	}
 }
 impl TypeInfo for u128 {
@@ -163,7 +163,7 @@ impl TypeInfo for f32 {
 }
 impl TypeInfo for f64 {
 	fn type_enum() -> ValueType {
-		ValueType::Float8
+		ValueType::Float64
 	}
 }
 
@@ -216,7 +216,7 @@ where
 						ValueType::Int4 => {
 							truncated >= i32::MIN as f64 && truncated <= i32::MAX as f64
 						}
-						ValueType::Int8 => {
+						ValueType::Int64 => {
 							truncated >= i64::MIN as f64 && truncated <= i64::MAX as f64
 						}
 						ValueType::Int128 => {
@@ -315,7 +315,7 @@ where
 						ValueType::Uint1 => truncated >= 0.0 && truncated <= u8::MAX as f64,
 						ValueType::Uint2 => truncated >= 0.0 && truncated <= u16::MAX as f64,
 						ValueType::Uint4 => truncated >= 0.0 && truncated <= u32::MAX as f64,
-						ValueType::Uint8 => truncated >= 0.0 && truncated <= u64::MAX as f64,
+						ValueType::Uint64 => truncated >= 0.0 && truncated <= u64::MAX as f64,
 						ValueType::Uint128 => truncated >= 0.0 && truncated <= u128::MAX as f64,
 						_ => false,
 					};

@@ -49,7 +49,7 @@ impl BaseVTable for SystemPolicies {
 
 		let policies = CatalogStore::list_all_policies(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, policies.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, policies.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
 		let mut target_types = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());
 		let mut target_namespaces = ColumnBuilder::with_capacity(ValueType::Utf8, policies.len());

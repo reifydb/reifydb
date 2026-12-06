@@ -49,7 +49,7 @@ impl BaseVTable for SystemRoles {
 
 		let roles = CatalogStore::list_all_roles(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, roles.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, roles.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, roles.len());
 
 		for r in roles {

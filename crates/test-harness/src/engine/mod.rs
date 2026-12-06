@@ -378,7 +378,7 @@ pub fn create_test_admin_transaction_with_internal_shape() -> AdminTransaction {
 				TableColumnToCreate {
 					name: Fragment::internal("id"),
 					fragment: Fragment::None,
-					constraint: TypeConstraint::unconstrained(ValueType::Int8),
+					constraint: TypeConstraint::unconstrained(ValueType::Int64),
 					properties: vec![],
 					auto_increment: true,
 					dictionary_id: None,

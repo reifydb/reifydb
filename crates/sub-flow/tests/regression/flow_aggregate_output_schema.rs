@@ -31,7 +31,7 @@ fn parent() -> SchemaRef {
 	Arc::new(Schema::new(vec![
 		ColumnBuilder::with_capacity(ValueType::Int4, 0).finish("a").0,
 		ColumnBuilder::with_capacity(ValueType::Int4, 0).finish("b").0,
-		ColumnBuilder::with_capacity(ValueType::Float8, 0).finish("latency").0,
+		ColumnBuilder::with_capacity(ValueType::Float64, 0).finish("latency").0,
 	]))
 }
 

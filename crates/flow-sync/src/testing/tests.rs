@@ -23,7 +23,7 @@ use reifydb_core::{
 	},
 	value::{
 		batch::{batch, empty_batch},
-		column::factory::int8,
+		column::factory::int64,
 	},
 };
 use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Intern, Resolve};
@@ -282,7 +282,7 @@ fn a_crash_at_the_third_call_keeps_the_first_two_writes_and_stops_before_the_thi
 fn no_faults_over_a_memory_transaction_behaves_exactly_like_the_bare_memory_transaction() {
 	let mut bare = catalog();
 	let mut txn = TestingTxn::over(catalog(), Arc::new(NoFaults));
-	let diff = Diff::insert(batch(vec![int8("qty", vec![10])]).unwrap());
+	let diff = Diff::insert(batch(vec![int64("qty", vec![10])]).unwrap());
 
 	assert_eq!(txn.get(&[key(1)]), bare.get(&[key(1)]));
 	assert_eq!(txn.set(vec![key(1)], vec![row(1)]), bare.set(vec![key(1)], vec![row(1)]));

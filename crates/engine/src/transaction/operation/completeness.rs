@@ -66,7 +66,7 @@ impl CompletenessWriter for CompletenessWriterImpl {
 				return Err(internal_error!("{} advances {:?} twice in one batch", table.name, object));
 			}
 			let mut row = shape.allocate_table();
-			shape.set_value(&mut row, object_column, &Value::Uint8(object.to_u64()));
+			shape.set_value(&mut row, object_column, &Value::Uint64(object.to_u64()));
 			shape.set_value(&mut row, through, &Value::DateTime(at));
 			let index_key = encoder.encode(&shape, &row);
 			entries.push(IndexEntryKey::new(table.id, IndexId::primary(pk.id), index_key.clone()).into());

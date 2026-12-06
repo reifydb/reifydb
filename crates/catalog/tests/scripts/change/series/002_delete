@@ -1,7 +1,7 @@
 # Create series, verify, delete, verify gone
 
 admin 'CREATE NAMESPACE si'
-admin 'CREATE SERIES si::temps { timestamp: datetime, celsius: float8 } WITH { key: timestamp }'
+admin 'CREATE SERIES si::temps { timestamp: datetime, celsius: float64 } WITH { key: timestamp }'
 replicate
 ---
 version: 2

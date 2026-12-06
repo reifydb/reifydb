@@ -111,7 +111,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		("id", TypeConstraint::unconstrained(ValueType::Uuid7)),
 		("maybe", TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Int4)))),
 	];
-	let mut columns = vec![column(0, "ts", TypeConstraint::unconstrained(ValueType::Int8), None)];
+	let mut columns = vec![column(0, "ts", TypeConstraint::unconstrained(ValueType::Int64), None)];
 	for (i, (name, constraint)) in data.iter().enumerate() {
 		let dictionary = (*name == "region").then_some(DictionaryId(3));
 		columns.push(column(i as u8 + 1, name, constraint.clone(), dictionary));

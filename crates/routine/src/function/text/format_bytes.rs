@@ -99,7 +99,7 @@ macro_rules! process_decimal_column {
 			let bytes = value.trunc().to_i128().and_then(|bytes| i64::try_from(bytes).ok()).ok_or_else(
 				|| RoutineError::FunctionExecutionFailed {
 					function: $ctx.fragment.clone(),
-					reason: format!("{value} is out of range for {}", ValueType::Int8),
+					reason: format!("{value} is out of range for {}", ValueType::Int64),
 				},
 			)?;
 			result_data.push(format_bytes_internal(bytes, $base, $units));
@@ -148,15 +148,15 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytes {
 			ViewData::Int1(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Int2(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Int4(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
-			ViewData::Int8(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
+			ViewData::Int64(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint1(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint2(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint4(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
-			ViewData::Uint8(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
+			ViewData::Uint64(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Float4(container) => {
 				process_float_column!(container, row_count, 1024.0, &IEC_UNITS)
 			}
-			ViewData::Float8(container) => {
+			ViewData::Float64(container) => {
 				process_float_column!(container, row_count, 1024.0, &IEC_UNITS)
 			}
 			ViewData::Decimal(container) => {
@@ -170,13 +170,13 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytes {
 						ValueType::Int1,
 						ValueType::Int2,
 						ValueType::Int4,
-						ValueType::Int8,
+						ValueType::Int64,
 						ValueType::Uint1,
 						ValueType::Uint2,
 						ValueType::Uint4,
-						ValueType::Uint8,
+						ValueType::Uint64,
 						ValueType::Float4,
-						ValueType::Float8,
+						ValueType::Float64,
 						ValueType::DECIMAL,
 					],
 					actual: data.get_type(),

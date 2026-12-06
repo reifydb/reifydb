@@ -59,15 +59,15 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytesSi {
 			ViewData::Int1(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
 			ViewData::Int2(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
 			ViewData::Int4(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
-			ViewData::Int8(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
+			ViewData::Int64(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
 			ViewData::Uint1(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
 			ViewData::Uint2(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
 			ViewData::Uint4(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
-			ViewData::Uint8(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
+			ViewData::Uint64(container) => process_int_column!(container, row_count, 1000.0, &SI_UNITS),
 			ViewData::Float4(container) => {
 				process_float_column!(container, row_count, 1000.0, &SI_UNITS)
 			}
-			ViewData::Float8(container) => {
+			ViewData::Float64(container) => {
 				process_float_column!(container, row_count, 1000.0, &SI_UNITS)
 			}
 			ViewData::Decimal(container) => {
@@ -81,13 +81,13 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytesSi {
 						ValueType::Int1,
 						ValueType::Int2,
 						ValueType::Int4,
-						ValueType::Int8,
+						ValueType::Int64,
 						ValueType::Uint1,
 						ValueType::Uint2,
 						ValueType::Uint4,
-						ValueType::Uint8,
+						ValueType::Uint64,
 						ValueType::Float4,
-						ValueType::Float8,
+						ValueType::Float64,
 						ValueType::DECIMAL,
 					],
 					actual: data.get_type(),

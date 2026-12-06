@@ -12,7 +12,7 @@ fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Catalog,
 		vec![
-			RowShapeField::unconstrained("id", ValueType::Uint8),
+			RowShapeField::unconstrained("id", ValueType::Uint64),
 			RowShapeField::unconstrained("name", ValueType::Utf8),
 		],
 	)
@@ -116,7 +116,7 @@ fn set_fingerprint_rewrites_the_header_without_touching_the_body() {
 	let mut catalog_row = EncodedCatalogRow::try_from(bytes).expect("a full catalog row is long enough");
 
 	let replacement =
-		RowShape::new(RowFamily::Catalog, vec![RowShapeField::unconstrained("other", ValueType::Uint8)])
+		RowShape::new(RowFamily::Catalog, vec![RowShapeField::unconstrained("other", ValueType::Uint64)])
 			.fingerprint();
 	catalog_row.set_fingerprint(replacement);
 
@@ -151,5 +151,5 @@ fn thawing_a_frozen_row_is_the_only_way_to_rewrite_its_variable_length_field() {
 #[should_panic(expected = "allocate_catalog on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_catalog_row() {
 	// A table shape starts its bitvec at 33, so a catalog reader would probe byte 8 and find dead header space.
-	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("id", ValueType::Uint8)]).allocate_catalog();
+	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("id", ValueType::Uint64)]).allocate_catalog();
 }

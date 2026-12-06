@@ -163,8 +163,8 @@ fn digest_slot(ppm: Option<u32>, input: &str) -> (SlotKind, String) {
 }
 
 fn single(ppm: u32, value: f64) -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, ppm).unwrap();
-	digest.add_value(&Value::float8(value)).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, ppm).unwrap();
+	digest.add_value(&Value::float64(value)).unwrap();
 	digest
 }
 
@@ -191,8 +191,8 @@ fn outputs(core: &mut Aggregation, slot_values: Vec<Value>) -> Vec<Value> {
 
 fn float(value: &Value) -> f64 {
 	match value {
-		Value::Float8(v) => v.value(),
-		other => panic!("expected a float8 percentile, got {other:?}"),
+		Value::Float64(v) => v.value(),
+		other => panic!("expected a float64 percentile, got {other:?}"),
 	}
 }
 
@@ -264,20 +264,20 @@ fn the_stable_sharing_rule_maps_a_fixed_call_set_to_a_pinned_slot_layout_in_ever
 		}
 		assert_eq!(layout(&core), want, "{operator}");
 		let mut values: Vec<Value> = slots.iter().map(|slot| Value::Digest(Box::new(slot.clone()))).collect();
-		values[1] = Value::float8(7.0);
+		values[1] = Value::float64(7.0);
 		let outputs = outputs(&mut core, values);
 		assert_eq!(
 			outputs,
 			vec![
 				read(&slots[0], 0.5),
-				Value::float8(7.0),
+				Value::float64(7.0),
 				read(&slots[2], 0.9),
 				read(&slots[3], 0.9),
 				read(&slots[4], 0.5),
 				read(&slots[5], 0.99),
 				read(&slots[4], 0.99),
 				Value::Digest(Box::new(slots[6].clone())),
-				Value::float8(float(&read(&slots[0], 0.99)) + float(&read(&slots[7], 0.99))),
+				Value::float64(float(&read(&slots[0], 0.99)) + float(&read(&slots[7], 0.99))),
 				read(&slots[2], 0.75),
 			],
 			"{operator}: each output must read its pinned slot"
@@ -287,7 +287,7 @@ fn the_stable_sharing_rule_maps_a_fixed_call_set_to_a_pinned_slot_layout_in_ever
 
 fn create_error(db: &TestDb, call: &str) -> String {
 	db.try_admin(&format!(
-		"CREATE DEFERRED VIEW app::bad {{ g: int4, p: Option(float8) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::bad {{ g: int4, p: Option(float64) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
 	))
 	.expect_err("a bad percentile call must be refused when the view is created")
 	.to_string()
@@ -298,7 +298,7 @@ fn every_bad_percentile_call_is_refused_at_view_create_with_its_code_and_the_fun
 	// A bad literal accepted at create only fails on the first row, long after the view went live.
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime, weight: float8, latency: Option(float8) }");
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime, weight: float64, latency: Option(float64) }");
 	let cases = [
 		("stats::approx_percentile(latency)", "FLOW_058", "with 1 arguments"),
 		("stats::approx_percentile(latency, 0.5, 0.01, 0.1)", "FLOW_058", "with 4 arguments"),
@@ -330,7 +330,7 @@ fn every_bad_percentile_call_is_refused_at_view_create_with_its_code_and_the_fun
 
 	let window = db
 		.try_admin(
-			"CREATE DEFERRED VIEW app::bad { g: int4, p: Option(float8) } AS { FROM app::t | window tumbling { p: stats::approx_percentile(latency, 0.5, 0.2) } by { g } with { duration: 60s } }",
+			"CREATE DEFERRED VIEW app::bad { g: int4, p: Option(float64) } AS { FROM app::t | window tumbling { p: stats::approx_percentile(latency, 0.5, 0.2) } by { g } with { duration: 60s } }",
 		)
 		.expect_err("a bad accuracy in a window must be refused at create")
 		.to_string();
@@ -341,7 +341,7 @@ fn every_bad_percentile_call_is_refused_at_view_create_with_its_code_and_the_fun
 fn a_digest_input_error_at_runtime_names_the_percentile_function_the_user_wrote() {
 	// An error naming stats::digest sends a user who wrote stats::approx_percentile after a call that is not there.
 	for (operator, core) in cores(&[("p", "stats::approx_percentile(latency, 0.5)")]) {
-		let columns = single_row([("latency", Value::float8(1.5))]).expect("one row");
+		let columns = single_row([("latency", Value::float64(1.5))]).expect("one row");
 		let error = core
 			.evaluate_slot_inputs(&columns)
 			.expect_err("a raw input without an accuracy must be refused");
@@ -357,10 +357,10 @@ fn a_digest_input_error_at_runtime_names_the_percentile_function_the_user_wrote(
 #[test]
 fn every_runtime_digest_input_error_names_the_function_written_for_the_slot_that_failed() {
 	// One node mixes both functions, so naming by node or by a fixed slot blames the call that did not fail.
-	let float = || Value::float8(1.5);
+	let float = || Value::float64(1.5);
 	let digest = || {
-		let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
-		digest.add_value(&Value::float8(1.5)).unwrap();
+		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+		digest.add_value(&Value::float64(1.5)).unwrap();
 		Value::Digest(Box::new(digest))
 	};
 	let instant = || Value::DateTime(DateTime::from_millis(1_000_000));
@@ -439,7 +439,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 	];
 	for (call, help) in runtime {
 		for (operator, core) in cores(&[("p", call)]) {
-			let columns = single_row([("latency", Value::float8(1.5))]).expect("one row");
+			let columns = single_row([("latency", Value::float64(1.5))]).expect("one row");
 			let error = core
 				.evaluate_slot_inputs(&columns)
 				.expect_err("a raw input without an accuracy must fail");
@@ -450,7 +450,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, latency: Option(float8) }");
+	db.admin("CREATE TABLE app::t { g: int4, latency: Option(float64) }");
 	let create = [
 		(
 			"stats::approx_percentile(latency, 0.5, '0.01')",
@@ -466,7 +466,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 	for (call, help) in create {
 		let error = db
 			.try_admin(&format!(
-				"CREATE DEFERRED VIEW app::bad {{ g: int4, p: Option(float8) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
+				"CREATE DEFERRED VIEW app::bad {{ g: int4, p: Option(float64) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
 			))
 			.expect_err("an accuracy that is not a number literal must be refused at create");
 		assert_eq!(error.0.code, "FLOW_052", "{call}: {}", error.0.message);
@@ -476,7 +476,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 
 #[derive(Clone, Copy)]
 enum Latency {
-	Float8,
+	Float64,
 	Int4,
 	Duration,
 }
@@ -484,7 +484,7 @@ enum Latency {
 impl Latency {
 	fn ddl(self) -> &'static str {
 		match self {
-			Latency::Float8 => "float8",
+			Latency::Float64 => "float64",
 			Latency::Int4 => "int4",
 			Latency::Duration => "duration",
 		}
@@ -493,7 +493,7 @@ impl Latency {
 	fn output(self) -> &'static str {
 		match self {
 			Latency::Duration => "duration",
-			_ => "float8",
+			_ => "float64",
 		}
 	}
 
@@ -502,7 +502,7 @@ impl Latency {
 			return "none".to_string();
 		}
 		match self {
-			Latency::Float8 => {
+			Latency::Float64 => {
 				let magnitude =
 					rng.random_range(1..1_000_000i64) as f64 / 10f64.powi(rng.random_range(0..5));
 				let sign = if rng.random_range(0..4) == 0 {
@@ -519,7 +519,7 @@ impl Latency {
 
 	fn moved(self) -> &'static str {
 		match self {
-			Latency::Float8 => "123456.5",
+			Latency::Float64 => "123456.5",
 			Latency::Int4 => "-777",
 			Latency::Duration => "42ms",
 		}
@@ -637,14 +637,14 @@ fn percentile_cycle(latency: Latency) {
 }
 
 #[test]
-fn a_float8_percentile_view_equals_batch_through_inserts_deletes_and_updates() {
+fn a_float64_percentile_view_equals_batch_through_inserts_deletes_and_updates() {
 	// A shared slot that drifts on retraction gives every percentile read from it a wrong answer.
-	percentile_cycle(Latency::Float8);
+	percentile_cycle(Latency::Float64);
 }
 
 #[test]
 fn an_int4_percentile_view_equals_batch_through_inserts_deletes_and_updates() {
-	// An int4 input must read back as float8 percentiles exactly as the batch query reads them.
+	// An int4 input must read back as float64 percentiles exactly as the batch query reads them.
 	percentile_cycle(Latency::Int4);
 }
 
@@ -656,15 +656,15 @@ fn a_duration_percentile_view_equals_batch_through_inserts_deletes_and_updates()
 
 fn declare_fixed_view(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, latency: Option(float8), queue: Option(float8) }");
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, latency: Option(float64), queue: Option(float64) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::src { id: int4, g: int4, latency: Option(float8), queue: Option(float8), lat: Option(digest(float8, 0.01)) } AS { FROM app::t | aggregate { latency: math::max(latency), queue: math::max(queue), lat: stats::digest(latency, 0.01) } by { id, g } }",
+		"CREATE DEFERRED VIEW app::src { id: int4, g: int4, latency: Option(float64), queue: Option(float64), lat: Option(digest(float64, 0.01)) } AS { FROM app::t | aggregate { latency: math::max(latency), queue: math::max(queue), lat: stats::digest(latency, 0.01) } by { id, g } }",
 	);
 	let columns = FIXED_CALLS
 		.iter()
 		.map(|(name, _)| match *name {
-			"d" => "d: Option(digest(float8, 0.01))".to_string(),
-			name => format!("{name}: Option(float8)"),
+			"d" => "d: Option(digest(float64, 0.01))".to_string(),
+			name => format!("{name}: Option(float64)"),
 		})
 		.collect::<Vec<_>>()
 		.join(", ");
@@ -790,11 +790,11 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin(
-		"CREATE TABLE app::s { id: int4, g: int4, __aggregate0: Option(float8), __aggregate1: Option(float8) }",
+		"CREATE TABLE app::s { id: int4, g: int4, __aggregate0: Option(float64), __aggregate1: Option(float64) }",
 	);
 	let map = "__aggregate0: stats::approx_percentile(__aggregate1, 0.99, 0.01), __aggregate1: math::sum(__aggregate0), p50: stats::approx_percentile(__aggregate1, 0.5, 0.01)";
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::clash {{ g: int4, __aggregate0: Option(float8), __aggregate1: Option(float8), p50: Option(float8) }} AS {{ FROM app::s | aggregate {{ {map} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::clash {{ g: int4, __aggregate0: Option(float64), __aggregate1: Option(float64), p50: Option(float64) }} AS {{ FROM app::s | aggregate {{ {map} }} by {{ g }} }}"
 	));
 	let rows: Vec<String> = (0..300)
 		.map(|id| {

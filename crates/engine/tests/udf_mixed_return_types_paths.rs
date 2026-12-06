@@ -281,7 +281,7 @@ fn a_masked_store_of_another_type_is_the_conditional_error_under_the_function_na
 
 #[test]
 fn a_typed_udf_storing_a_wider_int_into_a_variable_returns_its_declared_type_on_every_path() {
-	// A declared return type casts the result, so the store check must not reject int8 over int4 there.
+	// A declared return type casts the result, so the store check must not reject int64 over int4 there.
 	let t = engine(&[5, 10]);
 
 	for (path, rql) in paths(": utf8", "LET $v = $x; IF $x > 7 { $v = $x + 1 }; RETURN $v") {

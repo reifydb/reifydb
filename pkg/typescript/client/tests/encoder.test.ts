@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {encodeValue, encodeParams} from '../src/encoder';
 import {
-    NONE_VALUE, NoneValue, Int4Value, BooleanValue, Utf8Value, Float8Value, Option, noneMarker
+    NONE_VALUE, NoneValue, Int4Value, BooleanValue, Utf8Value, Float64Value, Option, noneMarker
 } from '@reifydb/core';
 
 describe('encodeValue', () => {
@@ -29,7 +29,7 @@ describe('encodeValue', () => {
         expect(encodeValue(Option.some(new Int4Value(42)))).toEqual({type: {Option: 'Int4'}, value: '42'});
         expect(encodeValue(Option.some(new Utf8Value('hello')))).toEqual({type: {Option: 'Utf8'}, value: 'hello'});
         expect(encodeValue(Option.some(new BooleanValue(true)))).toEqual({type: {Option: 'Boolean'}, value: 'true'});
-        expect(encodeValue(Option.some(new Float8Value(3.14)))).toEqual({type: {Option: 'Float8'}, value: '3.14'});
+        expect(encodeValue(Option.some(new Float64Value(3.14)))).toEqual({type: {Option: 'Float64'}, value: '3.14'});
     });
 
     it('should encode Option.none as the Option of the inner type with the bare none marker', () => {
@@ -87,9 +87,9 @@ describe('encodeValue', () => {
         expect(result.value).toBe('100000');
     });
 
-    it('should encode float as Float8', () => {
+    it('should encode float as Float64', () => {
         const result = encodeValue(3.14);
-        expect(result.type).toBe('Float8');
+        expect(result.type).toBe('Float64');
         expect(result.value).toBe('3.14');
     });
 

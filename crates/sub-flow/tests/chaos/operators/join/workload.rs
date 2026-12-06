@@ -34,10 +34,10 @@ pub const RIGHT_OPERATOR: OperatorId = OperatorId(11);
 pub const JOIN_OPERATOR: OperatorId = OperatorId(12);
 
 pub const LEFT_COLUMNS: [(&str, ValueType); 3] =
-	[("lid", ValueType::Int8), ("k", ValueType::Int4), ("lv", ValueType::Int8)];
+	[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
 
 pub const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-	[("rid", ValueType::Int8), ("k", ValueType::Int4), ("rv", ValueType::Int8)];
+	[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
@@ -101,19 +101,19 @@ fn columns_of(rows: &[&JoinRow]) -> RecordBatch {
 	let mut buffers: Vec<ColumnBuilder> =
 		spec.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), rows.len())).collect();
 	for row in rows {
-		buffers[0].push_value(Value::Int8(row.number.0 as i64));
+		buffers[0].push_value(Value::Int64(row.number.0 as i64));
 		buffers[1].push_value(match row.key {
 			Some(key) => Value::Int4(key),
 			None => Value::none(),
 		});
-		buffers[2].push_value(Value::Int8(row.value));
+		buffers[2].push_value(Value::Int64(row.value));
 	}
 	let columns = spec.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
 
 	// Row numbers alone leave every system time empty, so the times must be written alongside the numbers.
 	let times: Vec<DateTime> = rows.iter().map(|row| row.at()).collect();
 	let stamps = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", rows.iter().map(|row| row.number.0)).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", rows.iter().map(|row| row.number.0)).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", times.clone()).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", times.clone()).1),
 		(SystemColumn::Time, factory::datetime("#time", times).1),

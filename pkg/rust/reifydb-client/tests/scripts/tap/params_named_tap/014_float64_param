@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#float64_param
+# Test: Named parameter with FLOAT64 type
+
+command_named 'MAP {result: $float64_val}' 'float64_val=3.141592653589793'
+---
+> +--------------------+
+> |       result       |
+> +--------------------+
+> |  3.14159265358979  |
+> +--------------------+
+>

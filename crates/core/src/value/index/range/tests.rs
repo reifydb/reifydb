@@ -8,7 +8,7 @@ use crate::{sort::SortDirection, value::index::shape::IndexShape};
 
 #[test]
 fn test_start_end() {
-	let layout = IndexShape::new(&[ValueType::Uint8], &[SortDirection::Asc]).unwrap();
+	let layout = IndexShape::new(&[ValueType::Uint64], &[SortDirection::Asc]).unwrap();
 
 	let mut key1 = layout.allocate_key();
 	layout.set_u64(&mut key1, 0, 100u64);
@@ -89,7 +89,7 @@ fn test_prefix_all_ff() {
 
 #[test]
 fn test_to_encoded_key_range() {
-	let layout = IndexShape::new(&[ValueType::Uint8], &[SortDirection::Asc]).unwrap();
+	let layout = IndexShape::new(&[ValueType::Uint64], &[SortDirection::Asc]).unwrap();
 
 	let mut key = layout.allocate_key();
 	layout.set_u64(&mut key, 0, 100u64);

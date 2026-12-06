@@ -52,12 +52,12 @@ fn settle(db: &TestDb) {
 
 fn create_base(db: &TestDb, gate_name: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8 }");
-	db.admin("CREATE TABLE app::src2 { k: utf8, v: int8 }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64 }");
+	db.admin("CREATE TABLE app::src2 { k: utf8, v: int64 }");
 	db.admin("CREATE TABLE app::level { id: int4, k: utf8, at: datetime } WITH { time: event(at) }");
-	db.admin("CREATE RINGBUFFER app::ring { k: utf8, v: int8 } WITH { capacity: 16 }");
+	db.admin("CREATE RINGBUFFER app::ring { k: utf8, v: int64 } WITH { capacity: 16 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int8 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
+		"CREATE DEFERRED VIEW app::price {{ k: utf8, v: int64 }} WITH {{ partition: {{ by: {{ k }} }} }} AS {{ \
 		 FROM app::src APPLY gated_pass_through {{ gate: '{gate_name}' }} }}"
 	));
 	db.command("INSERT app::src2 [{ k: 'c', v: 7 }]");
@@ -103,7 +103,7 @@ fn view_object(db: &TestDb, name: &str) -> ObjectId {
 	let ids = frame.column("id").expect("id reads").expect("system::views must expose an id column");
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one view");
 	match ids.get_value(0) {
-		Value::Uint8(id) => ObjectId::View(ViewId(id)),
+		Value::Uint64(id) => ObjectId::View(ViewId(id)),
 		other => panic!("'{name}' has no numeric id in system::views, got {other:?}"),
 	}
 }
@@ -233,7 +233,7 @@ fn a_table_source_reader_collapses_its_backlog_to_the_reference_state() {
 	// A table read straight from storage must fold its pending writes to their net change and still end exact.
 	one_view_case(
 		"source_table",
-		"k: utf8, v: int8, pv: Option(int8)",
+		"k: utf8, v: int64, pv: Option(int64)",
 		"FROM app::src LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) MAP { k, v, pv: p_v }",
 		&["k", "v", "pv"],
 	);
@@ -242,7 +242,7 @@ fn a_table_source_reader_collapses_its_backlog_to_the_reference_state() {
 #[test]
 fn a_view_source_reader_collapses_its_backlog_to_the_reference_state() {
 	// A chain of updates, an insert then remove, and a remove then insert must leave only their net effect.
-	one_view_case("source_view", "k: utf8, v: int8", "FROM app::price", &["k", "v"]);
+	one_view_case("source_view", "k: utf8, v: int64", "FROM app::price", &["k", "v"]);
 }
 
 #[test]
@@ -250,7 +250,7 @@ fn a_ring_buffer_source_reader_collapses_its_backlog_to_the_reference_state() {
 	// Ring buffer rows arrive as appends, and folding them must keep every appended row.
 	one_view_case(
 		"source_ring",
-		"k: utf8, v: int8, pv: Option(int8)",
+		"k: utf8, v: int64, pv: Option(int64)",
 		"FROM app::ring LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) MAP { k, v, pv: p_v }",
 		&["k", "v", "pv"],
 	);
@@ -259,19 +259,19 @@ fn a_ring_buffer_source_reader_collapses_its_backlog_to_the_reference_state() {
 #[test]
 fn a_filter_reader_collapses_its_backlog_to_the_reference_state() {
 	// A row filtered out at one source and in at a later one must end in the view exactly as per source.
-	one_view_case("filter", "k: utf8, v: int8", "FROM app::price FILTER { v != 1 }", &["k", "v"]);
+	one_view_case("filter", "k: utf8, v: int64", "FROM app::price FILTER { v != 1 }", &["k", "v"]);
 }
 
 #[test]
 fn a_map_reader_collapses_its_backlog_to_the_reference_state() {
 	// A mapped row must be computed from the row's last value, never an earlier one in the fold.
-	one_view_case("map", "k: utf8, w: int8", "FROM app::price MAP { k, w: v * 2 }", &["k", "w"]);
+	one_view_case("map", "k: utf8, w: int64", "FROM app::price MAP { k, w: v * 2 }", &["k", "w"]);
 }
 
 #[test]
 fn an_extend_reader_collapses_its_backlog_to_the_reference_state() {
 	// An extended column must follow the row's last value inside the fold.
-	one_view_case("extend", "k: utf8, v: int8, w: int8", "FROM app::price EXTEND { w: v + 1 }", &["k", "v", "w"]);
+	one_view_case("extend", "k: utf8, v: int64, w: int64", "FROM app::price EXTEND { w: v + 1 }", &["k", "v", "w"]);
 }
 
 #[test]
@@ -279,7 +279,7 @@ fn a_hash_join_reader_collapses_its_backlog_to_the_reference_state() {
 	// A hash join keeps both sides in state, so a folded right side must still pair every left row once.
 	one_view_case(
 		"hash_join",
-		"id: int4, pv: int8",
+		"id: int4, pv: int64",
 		"FROM app::level INNER JOIN { FROM app::price } AS p USING (k, p.k) MAP { id, pv: p_v }",
 		&["id", "pv"],
 	);
@@ -290,7 +290,7 @@ fn a_latest_join_reader_collapses_its_backlog_to_the_reference_state() {
 	// The latest right row after the fold must be the one each left row ends paired with.
 	one_view_case(
 		"latest_join",
-		"id: int4, pv: int8",
+		"id: int4, pv: int64",
 		"FROM app::level INNER JOIN { FROM app::price } AS p USING (k, p.k) WITH { latest: true } MAP { id, pv: p_v }",
 		&["id", "pv"],
 	);
@@ -301,7 +301,7 @@ fn a_latest_left_join_reader_collapses_its_backlog_to_the_reference_state() {
 	// A fold must leave every left row, paired or not, with exactly the row id and value of the no-backlog run.
 	one_view_case(
 		"latest_left_join",
-		"id: int4, pv: Option(int8)",
+		"id: int4, pv: Option(int64)",
 		"FROM app::level LEFT JOIN { FROM app::price } AS p USING (k, p.k) WITH { latest: true } MAP { id, pv: p_v }",
 		&["#rownum", "id", "pv"],
 	);
@@ -312,7 +312,7 @@ fn an_earliest_join_reader_collapses_its_backlog_to_the_reference_state() {
 	// The earliest pick runs over the same right state, so a fold must not change its winner.
 	one_view_case(
 		"earliest_join",
-		"id: int4, pv: int8",
+		"id: int4, pv: int64",
 		"FROM app::level INNER JOIN { FROM app::price } AS p USING (k, p.k) WITH { earliest: true } MAP { id, pv: p_v }",
 		&["id", "pv"],
 	);
@@ -323,7 +323,7 @@ fn a_column_pick_join_reader_collapses_its_backlog_to_the_reference_state() {
 	// A pick by a column must choose its winner from the final right rows, the same as per source.
 	one_view_case(
 		"column_pick_join",
-		"id: int4, pv: int8",
+		"id: int4, pv: int64",
 		"FROM app::level INNER JOIN { FROM app::price } AS p USING (k, p.k) WITH { latest: { p.v } } MAP { id, pv: p_v }",
 		&["id", "pv"],
 	);
@@ -334,7 +334,7 @@ fn an_emit_on_lookup_reader_collapses_its_backlog_to_the_reference_state() {
 	// A re-emitting lookup must end on the right side's final value for every left row.
 	one_view_case(
 		"lookup_on",
-		"id: int4, pv: Option(int8)",
+		"id: int4, pv: Option(int64)",
 		"FROM app::level LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) MAP { id, pv: p_v }",
 		&["id", "pv"],
 	);
@@ -344,7 +344,7 @@ fn an_emit_on_lookup_reader_collapses_its_backlog_to_the_reference_state() {
 fn an_emit_after_lookup_reader_collapses_its_backlog_to_the_reference_state() {
 	// A paced lookup's timer flush is its own commit, so collapse shows as no commit holding more than one layer.
 	let view = reader(
-		"id: int4, pv: Option(int8)",
+		"id: int4, pv: Option(int64)",
 		"FROM app::level LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: 1s } MAP { id, pv: p_v }",
 	);
 	let (held, written) = assert_matches_reference(&Case {
@@ -360,8 +360,8 @@ fn an_emit_after_lookup_reader_collapses_its_backlog_to_the_reference_state() {
 #[test]
 fn a_producer_read_by_an_emit_on_lookup_in_an_aggregate_collapses_and_the_aggregate_stays_exact() {
 	// A non-collapsing reader re-reads on each right change, so its producer's net change must keep its totals.
-	let mid = "CREATE DEFERRED VIEW app::mid { k: utf8, v: int8 } WITH { partition: { by: { k } } } AS { FROM app::price }".to_string();
-	let agg = "CREATE DEFERRED VIEW app::agg { k: utf8, total: int8 } AS { FROM app::level \
+	let mid = "CREATE DEFERRED VIEW app::mid { k: utf8, v: int64 } WITH { partition: { by: { k } } } AS { FROM app::price }".to_string();
+	let agg = "CREATE DEFERRED VIEW app::agg { k: utf8, total: int64 } AS { FROM app::level \
 	           INNER LOOKUP { FROM app::mid } AS m USING (k, m.k) AGGREGATE { total: math::sum(m_v) } BY { k } }"
 		.to_string();
 	let case = Case {
@@ -378,8 +378,8 @@ fn a_producer_read_by_an_emit_on_lookup_in_an_aggregate_collapses_and_the_aggreg
 #[test]
 fn a_live_created_emit_off_reader_keeps_its_producer_one_layer_per_source() {
 	// A producer that stays collapsed after an exact reader appears pairs the reader's rows with a later price.
-	let mid = "CREATE DEFERRED VIEW app::mid { k: utf8, v: int8 } WITH { partition: { by: { k } } } AS { FROM app::price }".to_string();
-	let cost = "CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int8) } AS { FROM app::level \
+	let mid = "CREATE DEFERRED VIEW app::mid { k: utf8, v: int64 } WITH { partition: { by: { k } } } AS { FROM app::price }".to_string();
+	let cost = "CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { FROM app::level \
 	            LEFT LOOKUP { FROM app::mid } AS p USING (k, p.k) WITH { emit: false, forget: { left: 10s } } \
 	            MAP { id, usd: p_v } }"
 		.to_string();
@@ -400,7 +400,7 @@ fn a_collapsed_backlog_holding_a_completeness_assertion_still_ends_exact() {
 	// A completeness change inside a collapsed step must not crash, stall or split the step; its flow watermark
 	// effect is unobservable here.
 	let view = reader(
-		"id: int4, pv: int8",
+		"id: int4, pv: int64",
 		"FROM app::level INNER JOIN { FROM app::price } AS p USING (k, p.k) WITH { latest: true } MAP { id, pv: p_v }",
 	);
 	assert_collapsed(&Case {

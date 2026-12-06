@@ -52,7 +52,7 @@ impl BaseVTable for SystemEnumVariants {
 			.filter(|st| st.kind == SumTypeKind::Enum)
 			.collect();
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, 0);
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, 0);
 		let mut variant_tags = ColumnBuilder::with_capacity(ValueType::Uint1, 0);
 		let mut variant_names = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
 		let mut field_counts = ColumnBuilder::with_capacity(ValueType::Uint2, 0);

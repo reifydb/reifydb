@@ -87,10 +87,10 @@ fn uint128_compare_orders_rows_at_2_pow_64_and_u128_max() {
 }
 
 #[test]
-fn uint128_compare_against_uint8_on_either_side() {
+fn uint128_compare_against_uint64_on_either_side() {
 	// The left and right Uint128 reads are separate dispatch paths; either one losing the high bits breaks here.
 	let wide = || factory::uint128("", [TWO_POW_64, u64::MAX as u128, u128::MAX]);
-	let narrow = || factory::uint8("", [u64::MAX, u64::MAX, 0]);
+	let narrow = || factory::uint64("", [u64::MAX, u64::MAX, 0]);
 
 	assert_eq!(
 		compare::<GreaterThan>(wide(), narrow()).as_ref(),
@@ -114,10 +114,10 @@ fn uint128_add_keeps_u128_max_and_2_pow_64_exact() {
 }
 
 #[test]
-fn uint128_add_with_uint8_on_either_side() {
+fn uint128_add_with_uint64_on_either_side() {
 	// Each side of the dispatch reads Uint128 rows separately; the result must still be a (39, 0) Uint128 column.
 	let wide = || factory::uint128("", [u128::MAX - u64::MAX as u128, TWO_POW_64]);
-	let narrow = || factory::uint8("", [u64::MAX, 1]);
+	let narrow = || factory::uint64("", [u64::MAX, 1]);
 
 	assert_eq!(uint128_rows(&add(wide(), narrow()).unwrap()), [u128::MAX, TWO_POW_64 + 1]);
 	assert_eq!(uint128_rows(&add(narrow(), wide()).unwrap()), [u128::MAX, TWO_POW_64 + 1]);
@@ -152,10 +152,10 @@ fn int128_compare_orders_i128_min_and_max() {
 }
 
 #[test]
-fn int128_compare_against_int8_on_either_side() {
+fn int128_compare_against_int64_on_either_side() {
 	// i128 extremes lie outside i64, so a narrowing read on either side would make them equal to the i64 bounds.
 	let wide = || factory::int128("", [i128::MIN, i128::MAX, i64::MAX as i128]);
-	let narrow = || factory::int8("", [i64::MIN, i64::MAX, i64::MAX]);
+	let narrow = || factory::int64("", [i64::MIN, i64::MAX, i64::MAX]);
 
 	assert_eq!(compare::<LessThan>(wide(), narrow()).as_ref(), factory::bool("", [true, false, false]).1.as_ref());
 	assert_eq!(
@@ -176,7 +176,7 @@ fn int128_add_keeps_i128_min_and_max_exact() {
 		.unwrap();
 	assert_eq!(int128_rows(&sum), [i128::MIN, i128::MAX, i128::MIN]);
 
-	let mixed = add(factory::int8("", [i64::MAX]), factory::int128("", [i128::MAX - i64::MAX as i128])).unwrap();
+	let mixed = add(factory::int64("", [i64::MAX]), factory::int128("", [i128::MAX - i64::MAX as i128])).unwrap();
 	assert_eq!(int128_rows(&mixed), [i128::MAX]);
 }
 

@@ -9,7 +9,7 @@ import {readSpec, writeSpec} from './subscription-helpers';
 
 const ns = namespace('store_it');
 const items = Shape.object({id: Shape.int4(), name: Shape.string()});
-const subscriptionRow = Shape.object({id: Shape.uint8()});
+const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 async function subscriptionCount(client: WsClient): Promise<number> {
     const [rows] = await client.query('from system::subscriptions', null, [subscriptionRow]);
@@ -96,7 +96,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
     });
 
     it('a command with two output statements returns two frames typed by two shapes', async () => {
-        const count = Shape.object({n: Shape.int8()});
+        const count = Shape.object({n: Shape.int64()});
         const [rows, counts] = await store.command(
             writeSpec([items, count], `insert ${table} [{ id: 10, name: 'ten' }]; output from ${table} filter id == 10; output from ${table} filter id == 10 aggregate { n: math::count(id) }`),
             null

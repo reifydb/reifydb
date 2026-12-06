@@ -32,7 +32,7 @@ pub(crate) fn create_sink(
 	)?;
 
 	single_row([
-		("id", Value::Uint8(result.id.0)),
+		("id", Value::Uint64(result.id.0)),
 		("namespace", Value::Utf8(plan.namespace.name().to_string())),
 		("sink", Value::Utf8(plan.name.text().to_string())),
 		("connector", Value::Utf8(result.connector)),

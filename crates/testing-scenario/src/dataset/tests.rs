@@ -10,7 +10,7 @@ fn seed(count: RowCount) -> TableSeed {
 		table: "bench::t",
 		columns: &["id", "peer"],
 		count,
-		row: |index, scale| vec![Value::Int8(index as i64), Value::Int8((index % scale.max(1)) as i64)],
+		row: |index, scale| vec![Value::Int64(index as i64), Value::Int64((index % scale.max(1)) as i64)],
 	}
 }
 
@@ -41,14 +41,14 @@ fn generated_rows_see_both_index_and_scale() {
 	let rows: Vec<Vec<Value>> = seed.rows(2).collect();
 
 	assert_eq!(rows.len(), 3);
-	assert_eq!(rows[2][0], Value::Int8(2));
-	assert_eq!(rows[2][1], Value::Int8(0));
+	assert_eq!(rows[2][0], Value::Int64(2));
+	assert_eq!(rows[2][1], Value::Int64(0));
 }
 
 #[test]
 fn manual_dataset_row_count_is_its_literal_statement_count() {
 	let dataset = Dataset::manual(
-		vec!["create table bench::t { id: int8 }".to_string()],
+		vec!["create table bench::t { id: int64 }".to_string()],
 		vec!["INSERT bench::t [{ id: 1 }]".to_string()],
 	);
 

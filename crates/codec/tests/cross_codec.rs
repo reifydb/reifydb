@@ -35,9 +35,9 @@ fn cross_codec_values() -> Vec<Value> {
 		Value::none_of(ValueType::Option(Box::new(ValueType::Duration))),
 		Value::Boolean(true),
 		Value::Int4(-7),
-		Value::Int8(i64::MAX),
+		Value::Int64(i64::MAX),
 		Value::Utf8("cross".to_string()),
-		Value::Float8(OrderedF64::try_from(1.5).unwrap()),
+		Value::Float64(OrderedF64::try_from(1.5).unwrap()),
 		Value::Date(Date::from_days_since_epoch(19_000).unwrap()),
 		Value::Blob(Blob::new(vec![9, 8, 7])),
 	]
@@ -140,7 +140,7 @@ fn constraint_extern_c_round_trips_base_types() {
 		ValueType::Int4,
 		ValueType::Utf8,
 		ValueType::Option(Box::new(ValueType::Duration)),
-		ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Int8)))),
+		ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Int64)))),
 	];
 	for ty in types {
 		let tc = TypeConstraint::unconstrained(ty.clone());

@@ -20,7 +20,7 @@ fn test_single_field_int() {
 #[test]
 fn test_multiple_fields_mixed_directions() {
 	let layout = IndexShape::new(
-		&[ValueType::Int4, ValueType::Int8, ValueType::Uint8],
+		&[ValueType::Int4, ValueType::Int64, ValueType::Uint64],
 		&[SortDirection::Desc, SortDirection::Asc, SortDirection::Asc],
 	)
 	.unwrap();
@@ -31,10 +31,10 @@ fn test_multiple_fields_mixed_directions() {
 	assert_eq!(layout.fields[0].value, ValueType::Int4);
 	assert_eq!(layout.fields[0].direction, SortDirection::Desc);
 
-	assert_eq!(layout.fields[1].value, ValueType::Int8);
+	assert_eq!(layout.fields[1].value, ValueType::Int64);
 	assert_eq!(layout.fields[1].direction, SortDirection::Asc);
 
-	assert_eq!(layout.fields[2].value, ValueType::Uint8);
+	assert_eq!(layout.fields[2].value, ValueType::Uint64);
 	assert_eq!(layout.fields[2].direction, SortDirection::Asc);
 
 	assert_eq!(layout.alignment, 8);

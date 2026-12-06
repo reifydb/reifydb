@@ -54,8 +54,8 @@ fn long_value(columns: &RecordBatch, scope: &str, metric: &str) -> Option<(f64, 
 	let kinds = column_values(columns, "kind");
 	for i in 0..scopes.len() {
 		if scopes[i] == Value::Utf8(scope.to_string()) && metrics[i] == Value::Utf8(metric.to_string()) {
-			let Value::Float8(v) = values[i] else {
-				panic!("value column must be float8")
+			let Value::Float64(v) = values[i] else {
+				panic!("value column must be float64")
 			};
 			let Value::Utf8(k) = kinds[i].clone() else {
 				panic!("kind column must be utf8")
@@ -217,11 +217,11 @@ fn wide_pivot_keeps_dimensions_aligned_with_measures() {
 
 	let current = surface(&published, MetricsDomain::StoreMultiRange, Surface::Current);
 	assert_eq!(column_values(current, "shard"), vec![Value::Uint2(0), Value::Uint2(1)]);
-	assert_eq!(column_values(current, "used"), vec![Value::Uint8(100), Value::Uint8(200)]);
-	assert_eq!(column_values(current, "materializes"), vec![Value::Uint8(3), Value::Uint8(9)]);
+	assert_eq!(column_values(current, "used"), vec![Value::Uint64(100), Value::Uint64(200)]);
+	assert_eq!(column_values(current, "materializes"), vec![Value::Uint64(3), Value::Uint64(9)]);
 
 	let total = surface(&published, MetricsDomain::StoreMultiRange, Surface::Total);
-	assert_eq!(column_values(total, "materializes"), vec![Value::Uint8(3), Value::Uint8(9)]);
+	assert_eq!(column_values(total, "materializes"), vec![Value::Uint64(3), Value::Uint64(9)]);
 	assert!(
 		!total.schema_ref().fields().iter().any(|field| field.name() == "used"),
 		"levels must not appear in a wide ::total surface"
@@ -234,8 +234,8 @@ fn a_census_drops_rows_that_stop_being_reported() {
 	let storage_row = |id: u64, bytes: u64| MetricsRow {
 		dimensions: vec![
 			Value::Utf8("table".to_string()),
-			Value::Uint8(id),
-			Value::Uint8(1),
+			Value::Uint64(id),
+			Value::Uint64(1),
 			Value::Utf8("buffer".to_string()),
 		],
 		measures: vec![Measure {
@@ -248,15 +248,15 @@ fn a_census_drops_rows_that_stop_being_reported() {
 	acc.push(MetricsDomain::Storage, Surface::Current, vec![storage_row(1, 100), storage_row(2, 200)]);
 	let published = acc.roll(now(1_000)).unwrap();
 	let current = surface(&published, MetricsDomain::Storage, Surface::Current);
-	assert_eq!(column_values(current, "object_id"), vec![Value::Uint8(1), Value::Uint8(2)]);
-	assert_eq!(column_values(current, "estimated_live_bytes"), vec![Value::Uint8(100), Value::Uint8(200)]);
+	assert_eq!(column_values(current, "object_id"), vec![Value::Uint64(1), Value::Uint64(2)]);
+	assert_eq!(column_values(current, "estimated_live_bytes"), vec![Value::Uint64(100), Value::Uint64(200)]);
 
 	acc.push(MetricsDomain::Storage, Surface::Current, vec![storage_row(2, 200)]);
 	let published = acc.roll(now(2_000)).unwrap();
 	let current = surface(&published, MetricsDomain::Storage, Surface::Current);
 	assert_eq!(
 		column_values(current, "object_id"),
-		vec![Value::Uint8(2)],
+		vec![Value::Uint64(2)],
 		"a gauge row that stops being reported must not survive the next push"
 	);
 }
@@ -266,8 +266,8 @@ fn a_surviving_census_row_keeps_measures_the_new_push_omits() {
 	let mut acc = MetricsAccumulator::new([MetricsDomain::Storage.spec()]);
 	let dimensions = vec![
 		Value::Utf8("table".to_string()),
-		Value::Uint8(1),
-		Value::Uint8(1),
+		Value::Uint64(1),
+		Value::Uint64(1),
 		Value::Utf8("buffer".to_string()),
 	];
 	let measure = |metric: &'static str, bytes: u64| Measure {
@@ -296,10 +296,10 @@ fn a_surviving_census_row_keeps_measures_the_new_push_omits() {
 	);
 	let published = acc.roll(now(2_000)).unwrap();
 	let current = surface(&published, MetricsDomain::Storage, Surface::Current);
-	assert_eq!(column_values(current, "estimated_live_bytes"), vec![Value::Uint8(150)]);
+	assert_eq!(column_values(current, "estimated_live_bytes"), vec![Value::Uint64(150)]);
 	assert_eq!(
 		column_values(current, "estimated_total_bytes"),
-		vec![Value::Uint8(300)],
+		vec![Value::Uint64(300)],
 		"a wipe would republish this as zero; only per-row eviction keeps it"
 	);
 }

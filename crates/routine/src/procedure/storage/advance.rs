@@ -263,7 +263,7 @@ fn output(asserted: &[(String, ObjectId)], at: DateTime) -> Result<RecordBatch, 
 	let rows: Vec<Vec<Value>> = asserted
 		.iter()
 		.map(|(name, object)| {
-			vec![Value::Utf8(name.clone()), Value::Uint8(object.to_u64()), Value::DateTime(at)]
+			vec![Value::Utf8(name.clone()), Value::Uint64(object.to_u64()), Value::DateTime(at)]
 		})
 		.collect();
 	Ok(from_rows(&names, &rows)?)

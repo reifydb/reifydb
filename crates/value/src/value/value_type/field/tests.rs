@@ -32,18 +32,18 @@ fn every_bare_field_type() -> Vec<FieldType> {
 	let mut field_types: Vec<FieldType> = [
 		ValueType::Boolean,
 		ValueType::Float4,
-		ValueType::Float8,
+		ValueType::Float64,
 		ValueType::Int1,
 		ValueType::Int2,
 		ValueType::Int4,
-		ValueType::Int8,
+		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Enum("s::status".to_string()),
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
-		ValueType::Uint8,
+		ValueType::Uint64,
 		ValueType::Uint128,
 		ValueType::Date,
 		ValueType::DateTime,
@@ -64,7 +64,7 @@ fn every_bare_field_type() -> Vec<FieldType> {
 		ValueType::Any,
 		ValueType::DictionaryId,
 		ValueType::Digest {
-			inner: Box::new(ValueType::Float8),
+			inner: Box::new(ValueType::Float64),
 			accuracy: 10_000,
 		},
 	]
@@ -181,12 +181,12 @@ fn tags_and_metadata_match_the_type_map() {
 		),
 		(
 			plain(ValueType::Digest {
-				inner: Box::new(ValueType::Float8),
+				inner: Box::new(ValueType::Float64),
 				accuracy: 10_000,
 			}),
 			DataType::LargeBinary,
 			Some("reifydb.digest"),
-			Some(r#"{"accuracy":10000,"inner":"Float8"}"#),
+			Some(r#"{"accuracy":10000,"inner":"Float64"}"#),
 		),
 		(
 			plain(ValueType::DateTime),

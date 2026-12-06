@@ -27,7 +27,7 @@ use reifydb_core::{
 		change::Diff,
 	},
 	row::row_shape_from_columns,
-	value::{batch::batch, column::factory::int8},
+	value::{batch::batch, column::factory::int64},
 };
 use reifydb_flow::operator::sink::view::row_key;
 use reifydb_routine_abi::registry::Routines;
@@ -60,7 +60,7 @@ fn columns() -> Vec<Column> {
 	vec![Column {
 		id: ColumnId(1),
 		name: "v".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		properties: Vec::new(),
 		index: ColumnIndex(0),
 		auto_increment: false,
@@ -162,7 +162,7 @@ fn runtime_context() -> RuntimeContext {
 
 fn rows(rows: &[(u64, i64)]) -> RecordBatch {
 	let n = rows.len();
-	let user = batch(vec![int8("v", rows.iter().map(|(_, v)| *v))]).unwrap();
+	let user = batch(vec![int64("v", rows.iter().map(|(_, v)| *v))]).unwrap();
 	let system: [(SystemColumn, ArrayRef); 3] = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from_iter_values(rows.iter().map(|(row, _)| *row)))),
 		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![at_millis(10); n]))),
@@ -201,8 +201,8 @@ fn table_inserts_updates_and_removes_reach_the_view_through_a_filter_as_rows_and
 	run_all(&mut txn);
 
 	assert_eq!(txn.rows.len(), 2);
-	assert_eq!(stored(&txn, VIEW, 2), Some(Value::Int8(60)));
-	assert_eq!(stored(&txn, VIEW, 3), Some(Value::Int8(70)));
+	assert_eq!(stored(&txn, VIEW, 2), Some(Value::Int64(60)));
+	assert_eq!(stored(&txn, VIEW, 3), Some(Value::Int64(70)));
 	assert_eq!(txn.emitted.len(), 1);
 	assert!(matches!(txn.emitted[0].1, Diff::Insert { .. }));
 	assert_eq!(row_numbers(&txn.emitted[0].1), vec![RowNumber(2), RowNumber(3)]);
@@ -213,7 +213,7 @@ fn table_inserts_updates_and_removes_reach_the_view_through_a_filter_as_rows_and
 	run_all(&mut txn);
 
 	assert_eq!(txn.rows.len(), 1);
-	assert_eq!(stored(&txn, VIEW, 2), Some(Value::Int8(65)));
+	assert_eq!(stored(&txn, VIEW, 2), Some(Value::Int64(65)));
 	assert_eq!(stored(&txn, VIEW, 3), None);
 	let second_pass: Vec<&Diff> = txn.emitted[1..].iter().map(|(_, diff)| diff).collect();
 	assert_eq!(second_pass.len(), 2);
@@ -233,7 +233,7 @@ fn a_view_reading_another_transactional_view_is_maintained_in_the_same_pass_even
 	run_all(&mut txn);
 
 	assert_eq!(txn.emitted.iter().map(|(view, _)| *view).collect::<Vec<_>>(), vec![VIEW, DOWNSTREAM]);
-	assert_eq!(stored(&txn, DOWNSTREAM, 3), Some(Value::Int8(70)));
+	assert_eq!(stored(&txn, DOWNSTREAM, 3), Some(Value::Int64(70)));
 	assert_eq!(stored(&txn, DOWNSTREAM, 2), None);
 	assert_eq!(row_numbers(emitted_to(&txn, DOWNSTREAM)[0]), vec![RowNumber(3)]);
 }
@@ -279,7 +279,7 @@ fn run_reads_only_entries_past_the_cursor_and_leaves_it_past_the_view_diffs_it_e
 	assert_eq!(txn.entries[2].0, ObjectId::view(VIEW));
 	assert_eq!(txn.cursor, 3);
 	assert_eq!(stored(&txn, VIEW, 9), None);
-	assert_eq!(stored(&txn, VIEW, 1), Some(Value::Int8(60)));
+	assert_eq!(stored(&txn, VIEW, 1), Some(Value::Int64(60)));
 }
 
 #[test]

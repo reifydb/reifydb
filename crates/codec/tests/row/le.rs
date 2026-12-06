@@ -18,12 +18,12 @@ fn one_generic_path_writes_every_width_into_its_own_slot() {
 	let shape = RowShape::testing(
 		RowFamily::Table,
 		&[
-			ValueType::Uint8,
+			ValueType::Uint64,
 			ValueType::Boolean,
 			ValueType::Date,
 			ValueType::DateTime,
 			ValueType::Duration,
-			ValueType::Uint8,
+			ValueType::Uint64,
 		],
 	);
 	let mut row = shape.allocate_table();

@@ -9,7 +9,7 @@ import {createTable, readSpec, rowsOf, tableName, waitForReady, waitForRows} fro
 
 const ns = namespace('sub_life');
 const items = Shape.object({id: Shape.int4(), name: Shape.utf8()});
-const subscriptionRow = Shape.object({id: Shape.uint8()});
+const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 describe('subscription cycle against a live server', () => {
     let client: WsClient;

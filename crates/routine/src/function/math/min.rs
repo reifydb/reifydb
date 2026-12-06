@@ -54,7 +54,7 @@ impl<'a> Routine<FunctionContext<'a>> for Min {
 	}
 
 	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
-		input_types.first().cloned().unwrap_or(ValueType::Float8)
+		input_types.first().cloned().unwrap_or(ValueType::Float64)
 	}
 
 	fn execute(
@@ -188,8 +188,8 @@ impl Accumulator for MinAccumulator {
 				min_arm!(self, column, groups, container.values(), Int4);
 				Ok(())
 			}
-			ViewData::Int8(container) => {
-				min_arm!(self, column, groups, container.values(), Int8);
+			ViewData::Int64(container) => {
+				min_arm!(self, column, groups, container.values(), Int64);
 				Ok(())
 			}
 			ViewData::Int128(container) => {
@@ -209,8 +209,8 @@ impl Accumulator for MinAccumulator {
 				min_arm!(self, column, groups, container.values(), Uint4);
 				Ok(())
 			}
-			ViewData::Uint8(container) => {
-				min_arm!(self, column, groups, container.values(), Uint8);
+			ViewData::Uint64(container) => {
+				min_arm!(self, column, groups, container.values(), Uint64);
 				Ok(())
 			}
 			ViewData::Uint128(container) => {
@@ -243,7 +243,7 @@ impl Accumulator for MinAccumulator {
 				}
 				Ok(())
 			}
-			ViewData::Float8(container) => {
+			ViewData::Float64(container) => {
 				for &(group, ref indices) in groups.iter() {
 					let mut min: Option<f64> = None;
 					for &i in indices {
@@ -258,10 +258,10 @@ impl Accumulator for MinAccumulator {
 					}
 					if let Some(v) = min {
 						let merged = match self.mins.remove(group) {
-							Some(Value::Float8(prev)) => f64::min(prev.value(), v),
+							Some(Value::Float64(prev)) => f64::min(prev.value(), v),
 							_ => v,
 						};
-						self.mins.insert(group, Value::float8(merged));
+						self.mins.insert(group, Value::float64(merged));
 					} else {
 						self.mins.or_insert(group, Value::none());
 					}
@@ -330,7 +330,7 @@ impl Accumulator for MinAccumulator {
 	}
 
 	fn finalize(&mut self) -> Result<(Vec<GroupId>, (FieldRef, ArrayRef)), RoutineError> {
-		let ty = self.input_type.take().unwrap_or(ValueType::Float8);
+		let ty = self.input_type.take().unwrap_or(ValueType::Float64);
 		let mut keys = Vec::with_capacity(self.mins.len());
 		let mut data = ColumnBuilder::with_capacity(ty, self.mins.len());
 

@@ -323,7 +323,7 @@ pub mod helpers {
 	use super::*;
 
 	pub fn int_row(row_number: impl Into<RowNumber>, value: i8) -> Row {
-		TestRowBuilder::new(row_number).with_values(vec![Value::Int8(value as i64)]).build()
+		TestRowBuilder::new(row_number).with_values(vec![Value::Int64(value as i64)]).build()
 	}
 
 	pub fn insert_change(row: Row) -> Change {

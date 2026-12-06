@@ -34,7 +34,7 @@ fn a_writer_racing_the_evictor_never_stops_the_process() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin("CREATE RINGBUFFER test::rb { v: int4 } WITH { time: processing, capacity: 64, row: { ttl: 1h } }");
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(128));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(128));
 
 	let engine: &StandardEngine = test.inner();
 	let plane = LifecyclePlane::for_engine(engine, LifecycleMetrics::new());

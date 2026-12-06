@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{Params, WithSubsystem, embedded};
-use reifydb_examples::{command, query, uint8_column, utf8_column};
+use reifydb_examples::{command, query, uint64_column, utf8_column};
 use tracing::info;
 
 fn main() {
@@ -57,7 +57,7 @@ fn main() {
 	info!("system::queue::partitions breaks the same counters down per partition...");
 	info!("An even total hiding one hot partition is invisible in the summary above.");
 	let queue_id =
-		uint8_column(&query(&db, r#"FROM system::queues FILTER { name == "webhooks" } MAP { id }"#), "id")
+		uint64_column(&query(&db, r#"FROM system::queues FILTER { name == "webhooks" } MAP { id }"#), "id")
 			.remove(0);
 	query(
 		&db,

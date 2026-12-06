@@ -68,7 +68,7 @@ fn load(bytes: &[u8], session: &VortexSession) -> Result<BlockData, ValueError> 
 
 fn system_columns(rows: usize) -> Vec<Column> {
 	vec![
-		factory::uint8(SystemColumn::RowNumbers.name(), (1..=rows as u64).collect::<Vec<_>>()),
+		factory::uint64(SystemColumn::RowNumbers.name(), (1..=rows as u64).collect::<Vec<_>>()),
 		factory::datetime(SystemColumn::CreatedAt.name(), vec![DateTime::from_nanos(1); rows]),
 		factory::datetime(SystemColumn::UpdatedAt.name(), vec![DateTime::from_nanos(2); rows]),
 	]
@@ -167,15 +167,15 @@ fn sliced(column: Column, start: usize, end: usize) -> Column {
 
 fn digest_type() -> ValueType {
 	ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	}
 }
 
 fn digest_of(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	digest
 }
@@ -245,16 +245,16 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
 		("bool", factory::bool("c", [true, false, true])),
 		("float4", factory::float4("c", [f32::MIN, -0.0, 1.5, f32::MAX])),
-		("float8", factory::float8("c", [f64::MIN, -0.0, 2.25, f64::MAX])),
+		("float64", factory::float64("c", [f64::MIN, -0.0, 2.25, f64::MAX])),
 		("int1", factory::int1("c", [i8::MIN, 0, i8::MAX])),
 		("int2", factory::int2("c", [i16::MIN, 0, i16::MAX])),
 		("int4", factory::int4("c", [i32::MIN, 0, i32::MAX])),
-		("int8", factory::int8("c", [i64::MIN, 0, i64::MAX])),
+		("int64", factory::int64("c", [i64::MIN, 0, i64::MAX])),
 		("int128", factory::int128("c", [i128::MIN, 0, i128::MAX])),
 		("uint1", factory::uint1("c", [0, 1, u8::MAX])),
 		("uint2", factory::uint2("c", [0, 1, u16::MAX])),
 		("uint4", factory::uint4("c", [0, 1, u32::MAX])),
-		("uint8", factory::uint8("c", [0, 1, u64::MAX])),
+		("uint64", factory::uint64("c", [0, 1, u64::MAX])),
 		("uint128", factory::uint128("c", [0, 1, u128::MAX])),
 		("utf8", factory::utf8("c", ["a", "", "h\u{e9}llo"])),
 		(
@@ -329,7 +329,7 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 		("dictionary_id_u16", factory::dictionary_id("c", [DictionaryEntryId::U16(u128::MAX)])),
 		("option_int4", factory::int4_optional("c", [Some(1), None, Some(-3)])),
 		("option_utf8", factory::utf8_with_bitvec("c", ["a".to_string(), String::new()], vec![true, false])),
-		("none_typed_int8", factory::none_typed("c", ValueType::Int8, 2)),
+		("none_typed_int64", factory::none_typed("c", ValueType::Int64, 2)),
 		("digest", digest_column()),
 		("sliced_int4", sliced(factory::int4("c", [1, 2, 3, 4, 5]), 1, 4)),
 		("sliced_utf8", sliced(factory::utf8("c", ["a", "bb", "ccc", "dddd"]), 1, 3)),
@@ -379,7 +379,7 @@ fn all_none_fixtures() -> Vec<(&'static str, Column)> {
 		("all_none_datetime", factory::none_typed("c", ValueType::DateTime, 3)),
 		("all_none_time", factory::none_typed("c", ValueType::Time, 3)),
 		("all_none_duration", factory::none_typed("c", ValueType::Duration, 3)),
-		("all_none_float8", factory::none_typed("c", ValueType::Float8, 3)),
+		("all_none_float64", factory::none_typed("c", ValueType::Float64, 3)),
 		("all_none_blob", factory::none_typed("c", ValueType::Blob, 3)),
 	]
 }
@@ -388,14 +388,14 @@ fn option_kind_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
 		("option_bool", factory::bool_with_bitvec("c", [true, false, true], vec![true, false, true])),
 		("option_float4", factory::float4_with_bitvec("c", [1.5, 0.0, f32::MIN], vec![true, false, true])),
-		("option_float8", factory::float8_with_bitvec("c", [-2.25, 0.0, f64::MAX], vec![true, false, true])),
+		("option_float64", factory::float64_with_bitvec("c", [-2.25, 0.0, f64::MAX], vec![true, false, true])),
 		("option_int1", factory::int1_with_bitvec("c", [i8::MIN, 0, i8::MAX], vec![true, false, true])),
 		("option_int2", factory::int2_with_bitvec("c", [i16::MIN, 0, i16::MAX], vec![true, false, true])),
-		("option_int8", factory::int8_with_bitvec("c", [i64::MIN, 0, i64::MAX], vec![true, false, true])),
+		("option_int64", factory::int64_with_bitvec("c", [i64::MIN, 0, i64::MAX], vec![true, false, true])),
 		("option_uint1", factory::uint1_with_bitvec("c", [1, 0, u8::MAX], vec![true, false, true])),
 		("option_uint2", factory::uint2_with_bitvec("c", [1, 0, u16::MAX], vec![true, false, true])),
 		("option_uint4", factory::uint4_with_bitvec("c", [1, 0, u32::MAX], vec![true, false, true])),
-		("option_uint8", factory::uint8_with_bitvec("c", [1, 0, u64::MAX], vec![true, false, true])),
+		("option_uint64", factory::uint64_with_bitvec("c", [1, 0, u64::MAX], vec![true, false, true])),
 		(
 			"option_date",
 			factory::date_with_bitvec(
@@ -546,7 +546,7 @@ fn sliced_fixtures() -> Vec<(&'static str, Column)> {
 						Some(Value::Utf8("c".to_string())),
 						None,
 						Some(Value::Boolean(true)),
-						Some(Value::Int8(6)),
+						Some(Value::Int64(6)),
 					],
 				),
 				3,
@@ -783,17 +783,17 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 					Value::List(vec![Value::none_of(ValueType::Utf8)]),
 					Value::Boolean(true),
 					Value::float4(1.5f32),
-					Value::float8(-0.0),
+					Value::float64(-0.0),
 					Value::Int1(i8::MIN),
 					Value::Int2(i16::MIN),
 					Value::Int4(i32::MIN),
-					Value::Int8(i64::MIN),
+					Value::Int64(i64::MIN),
 					Value::Int128(i128::MIN),
 					Value::Utf8("h\u{e9}llo".to_string()),
 					Value::Uint1(u8::MAX),
 					Value::Uint2(u16::MAX),
 					Value::Uint4(u32::MAX),
-					Value::Uint8(u64::MAX),
+					Value::Uint64(u64::MAX),
 					Value::Uint128(u128::MAX),
 					Value::Date(Date::from_ymd(2026, 9, 22).unwrap()),
 					Value::DateTime(DateTime::from_nanos(1_758_500_000_123_456_789)),
@@ -908,7 +908,7 @@ fn nullable_blocks_round_trip() {
 fn a_multi_column_block_round_trips() {
 	// A column that mis-sizes its bytes would shift every column stored after it.
 	let cases = [
-		("id_and_name", vec![factory::uint8("id", vec![1u64, 2, 3]), factory::utf8("name", ["x", "y", "z"])]),
+		("id_and_name", vec![factory::uint64("id", vec![1u64, 2, 3]), factory::utf8("name", ["x", "y", "z"])]),
 		(
 			"untyped_any_then_int4",
 			vec![

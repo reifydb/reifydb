@@ -94,8 +94,8 @@ fn tolerant_containment_accepts_float_drift_and_still_rejects_a_wrong_value() {
 	use reifydb_testing_chaos::operator::compare::contains_all;
 	use reifydb_value::value::Value;
 
-	let actual = vec![vec![Value::Int4(1), Value::float8(10.000_000_1_f64)]];
-	let wanted = vec![vec![Value::Int4(1), Value::float8(10.0_f64)]];
+	let actual = vec![vec![Value::Int4(1), Value::float64(10.000_000_1_f64)]];
+	let wanted = vec![vec![Value::Int4(1), Value::float64(10.0_f64)]];
 
 	assert!(!contains_all(&actual, &wanted, &[]), "with no tolerance the drift must be a mismatch");
 	assert!(
@@ -107,7 +107,7 @@ fn tolerant_containment_accepts_float_drift_and_still_rejects_a_wrong_value() {
 		"a tolerance tighter than the drift must still reject"
 	);
 
-	let wrong_group = vec![vec![Value::Int4(2), Value::float8(10.0_f64)]];
+	let wrong_group = vec![vec![Value::Int4(2), Value::float64(10.0_f64)]];
 	assert!(
 		!contains_all(&wrong_group, &wanted, &[None, Some(1.0)]),
 		"a tolerance on one column must not excuse a mismatch in another"

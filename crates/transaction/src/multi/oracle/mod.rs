@@ -264,8 +264,8 @@ where
 		deltas: CowVec<Delta>,
 		prepared: Option<Prepared>,
 	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
-		let window_size = self.shared.config.get_config_uint8(ConfigKey::OracleWindowSize);
-		let lsn_step = self.shared.config.get_config_uint8(ConfigKey::OracleLsnStep);
+		let window_size = self.shared.config.get_config_uint64(ConfigKey::OracleWindowSize);
+		let lsn_step = self.shared.config.get_config_uint64(ConfigKey::OracleLsnStep);
 		self.shared.commit(version, conflicts, deltas, None, prepared, window_size, lsn_step)
 	}
 
@@ -289,8 +289,8 @@ where
 		rebase: CommitRebase,
 		prepared: Option<Prepared>,
 	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
-		let window_size = self.shared.config.get_config_uint8(ConfigKey::OracleWindowSize);
-		let lsn_step = self.shared.config.get_config_uint8(ConfigKey::OracleLsnStep);
+		let window_size = self.shared.config.get_config_uint64(ConfigKey::OracleWindowSize);
+		let lsn_step = self.shared.config.get_config_uint64(ConfigKey::OracleLsnStep);
 		self.shared.commit(version, conflicts, deltas, Some(rebase), prepared, window_size, lsn_step)
 	}
 	pub(crate) fn bootstrapping_completed(&self) {
@@ -341,7 +341,7 @@ where
 		mut deltas: CowVec<Delta>,
 		rebase: Option<CommitRebase>,
 	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
-		let lsn_step = self.config.get_config_uint8(ConfigKey::OracleLsnStep);
+		let lsn_step = self.config.get_config_uint64(ConfigKey::OracleLsnStep);
 		let mut inner = self.inner.write();
 		if let Some(rebase) = rebase {
 			rebase(&mut deltas, self.versions.current()?)?;
@@ -378,7 +378,7 @@ where
 				"commit_deferred_flow got no encoded record while the WAL is on: the record would be encoded under the commit lock while every user commit waits"
 			);
 		}
-		let lsn_step = self.config.get_config_uint8(ConfigKey::OracleLsnStep);
+		let lsn_step = self.config.get_config_uint64(ConfigKey::OracleLsnStep);
 		let mut inner = self.inner.write();
 		let (version, lsn, at) = self.allocate_commit_version(
 			&inner,

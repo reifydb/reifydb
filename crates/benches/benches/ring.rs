@@ -53,9 +53,9 @@ fn speed_up_evictor(db: &Database) {
 	let interval = ValueDuration::from_milliseconds(EVICT_INTERVAL_MILLIS).expect("interval is representable");
 	catalog.set_config(&mut admin, ConfigKey::ExpireInterval, Value::Duration(interval))
 		.expect("evict interval is settable");
-	catalog.set_config(&mut admin, ConfigKey::ExpireBatchSize, Value::Uint8(EVICT_BATCH_SIZE))
+	catalog.set_config(&mut admin, ConfigKey::ExpireBatchSize, Value::Uint64(EVICT_BATCH_SIZE))
 		.expect("evict batch size is settable");
-	catalog.set_config(&mut admin, ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(EVICT_MAX_BATCHES_PER_TICK))
+	catalog.set_config(&mut admin, ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(EVICT_MAX_BATCHES_PER_TICK))
 		.expect("evict batches per tick is settable");
 	admin.commit().expect("evictor config commits");
 }
@@ -72,7 +72,7 @@ fn create_ring(db: &Database, ring: &str, workload: Workload, cap: u64) {
 		}
 		Workload::Append | Workload::Delete => format!("capacity: {cap}"),
 	};
-	db.admin_as_root(&format!("create ringbuffer bench::{ring} {{ id: int8 }} with {{ {options} }}"), ())
+	db.admin_as_root(&format!("create ringbuffer bench::{ring} {{ id: int64 }} with {{ {options} }}"), ())
 		.expect("bench ring is creatable");
 }
 

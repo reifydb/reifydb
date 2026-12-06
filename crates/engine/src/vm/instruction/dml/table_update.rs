@@ -461,6 +461,6 @@ fn update_table_result(namespace: &str, table: &str, updated: u64) -> Result<Rec
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("table", Value::Utf8(table.to_string())),
-		("updated", Value::Uint8(updated)),
+		("updated", Value::Uint64(updated)),
 	])
 }

@@ -34,7 +34,7 @@ const KEY_VALUE_COLUMNS: &[OperatorColumn] = &[
 	},
 	OperatorColumn {
 		name: "v",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "value, copied from the input",
 	},
 ];
@@ -46,7 +46,7 @@ const KEY_VALUE_TIME_COLUMNS: &[OperatorColumn] = &[
 	},
 	OperatorColumn {
 		name: "v",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "value, copied from the input",
 	},
 	OperatorColumn {

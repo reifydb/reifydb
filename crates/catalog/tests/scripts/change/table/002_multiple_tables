@@ -3,7 +3,7 @@
 admin 'CREATE NAMESPACE ns1'
 admin 'CREATE NAMESPACE ns2'
 admin 'CREATE TABLE ns1::users { id: int4, name: utf8 }'
-admin 'CREATE TABLE ns1::orders { id: int4, total: float8 }'
+admin 'CREATE TABLE ns1::orders { id: int4, total: float64 }'
 admin 'CREATE TABLE ns2::products { id: int4, sku: utf8 }'
 replicate
 ---

@@ -165,7 +165,7 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 	for (b, rows) in layout.blocks.iter().enumerate() {
 		let mut cols = columns(ds, rows, variant, layout.with_pool);
 		if layout.with_rownum {
-			cols.push(factory::uint8("#rownum", rows.iter().map(|&(_, i)| i as u64 + 1)));
+			cols.push(factory::uint64("#rownum", rows.iter().map(|&(_, i)| i as u64 + 1)));
 		}
 		names = cols.iter().map(|c| c.0.name().to_string()).collect();
 		let mut schema = Vec::with_capacity(cols.len());

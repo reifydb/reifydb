@@ -7,12 +7,12 @@ fn engine_with_source(time: &str) -> TestEngine {
 	// The column list is identical across domains so only the `with { time: ... }` clause varies.
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE td");
-	engine.admin(&format!("CREATE TABLE td::src {{ id: int4, at: datetime, v: float8 }} with {{ time: {time} }}"));
+	engine.admin(&format!("CREATE TABLE td::src {{ id: int4, at: datetime, v: float64 }} with {{ time: {time} }}"));
 	engine
 }
 
 fn rolling_view(window: &str) -> String {
-	format!("CREATE DEFERRED VIEW td::v {{ id: int4, total: float8 }} AS {{ \
+	format!("CREATE DEFERRED VIEW td::v {{ id: int4, total: float64 }} AS {{ \
 		 FROM td::src | window rolling {{ total: math::sum(v) }} with {{ {window} }} by {{ id }} }}")
 }
 

@@ -147,7 +147,7 @@ fn a_deferred_aggregate_over_a_transactional_view_counts_right() {
 	// A stateful reader keeps counts across commits; a lost retraction or a double insert skews them for good.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW ns::n { v: int4, n: int8 } AS { FROM ns::t | aggregate { n: math::count(id) } by { v } }",
+		"CREATE DEFERRED VIEW ns::n { v: int4, n: int64 } AS { FROM ns::t | aggregate { n: math::count(id) } by { v } }",
 	);
 	let counts = || -> Vec<(i32, i64)> {
 		let mut counts: Vec<(i32, i64)> = db

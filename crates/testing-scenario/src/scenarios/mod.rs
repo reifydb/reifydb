@@ -22,12 +22,12 @@ pub fn drop_namespace() -> String {
 }
 
 pub fn create_users() -> String {
-	format!("create table {}::users {{ id: int8, name: utf8, email: utf8 }}", NAMESPACE)
+	format!("create table {}::users {{ id: int64, name: utf8, email: utf8 }}", NAMESPACE)
 }
 
 pub fn user_row(index: u64, _scale: u64) -> Vec<Value> {
 	vec![
-		Value::Int8(index as i64),
+		Value::Int64(index as i64),
 		Value::Utf8(format!("user_{}", index)),
 		Value::Utf8(format!("user_{}@bench.test", index)),
 	]

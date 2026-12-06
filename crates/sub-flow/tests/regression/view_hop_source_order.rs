@@ -67,29 +67,31 @@ fn settle(db: &TestDb) {
 
 fn create_tables(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::level { pool: utf8, px: int8 }");
+	db.admin("CREATE TABLE app::level { pool: utf8, px: int64 }");
 	db.admin("CREATE TABLE app::snap { pool: utf8 }");
 }
 
 fn create_curve(db: &TestDb) {
 	db.admin(
-		"CREATE DEFERRED VIEW app::curve { pool: utf8, usd: int8 } AS { FROM app::level MAP { pool, usd: px * 2 } }",
+		"CREATE DEFERRED VIEW app::curve { pool: utf8, usd: int64 } AS { FROM app::level MAP { pool, usd: px * 2 } }",
 	);
 }
 
 fn create_second_hop(db: &TestDb) {
-	db.admin("CREATE DEFERRED VIEW app::curve2 { pool: utf8, usd: int8 } AS { FROM app::curve MAP { pool, usd } }");
+	db.admin(
+		"CREATE DEFERRED VIEW app::curve2 { pool: utf8, usd: int64 } AS { FROM app::curve MAP { pool, usd } }",
+	);
 }
 
 fn create_cost(db: &TestDb, curve: &str) {
-	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ pool: utf8, usd: int8 }} AS {{ \
+	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ pool: utf8, usd: int64 }} AS {{ \
 		 FROM app::snap \
 		 INNER JOIN {{ FROM app::{curve} }} AS c USING (pool, c.pool) WITH {{ emit: false, latest: true }} \
 		 MAP {{ pool, usd: c_usd }} }}"));
 }
 
 fn create_left_cost(db: &TestDb) {
-	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: Option(int8) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: Option(int64) } AS { \
 		 FROM app::snap \
 		 LEFT JOIN { FROM app::curve } AS c USING (pool, c.pool) WITH { emit: false, latest: true } \
 		 MAP { pool, usd: c_usd } }");
@@ -101,12 +103,12 @@ fn create_head(db: &TestDb) {
 
 fn create_depth(db: &TestDb) {
 	db.admin(
-		"CREATE DEFERRED VIEW app::depth { pool: utf8, qty: int8 } AS { FROM app::level MAP { pool, qty: px } }",
+		"CREATE DEFERRED VIEW app::depth { pool: utf8, qty: int64 } AS { FROM app::level MAP { pool, qty: px } }",
 	);
 }
 
 fn create_diamond_cost(db: &TestDb) {
-	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int8 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int64 } AS { \
 		 FROM app::depth \
 		 INNER JOIN { FROM app::curve } AS c USING (pool, c.pool) WITH { emit: false, latest: true } \
 		 MAP { pool, usd: c_usd } }");
@@ -139,11 +141,11 @@ fn cost_rows(db: &TestDb) -> Vec<(String, Option<i64>)> {
 				other => panic!("pool must be utf8, got {other:?}"),
 			};
 			let usd = match usds.get_value(row) {
-				Value::Int8(usd) => Some(usd),
+				Value::Int64(usd) => Some(usd),
 				Value::None {
 					..
 				} => None,
-				other => panic!("usd must be int8 or none, got {other:?}"),
+				other => panic!("usd must be int64 or none, got {other:?}"),
 			};
 			rows.push((pool, usd));
 		}
@@ -162,7 +164,7 @@ fn catalog_id(db: &TestDb, system: &str, name: &str) -> u64 {
 	let ids = frame.column("id").expect("id reads").expect("system catalog must expose an id column");
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one entry in system::{system}");
 	match ids.get_value(0) {
-		Value::Uint8(id) => id,
+		Value::Uint64(id) => id,
 		other => panic!("'{name}' has no numeric id in system::{system}, got {other:?}"),
 	}
 }
@@ -197,8 +199,8 @@ fn await_level_commits(db: &TestDb, want: usize) -> Vec<ChangeVersion> {
 
 fn create_curve_and_cost(db: &TestDb) {
 	db.admin(
-		"CREATE DEFERRED VIEW app::curve { pool: utf8, usd: int8 } AS { FROM app::level MAP { pool, usd: px * 2 } }; \
-		 CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int8 } AS { \
+		"CREATE DEFERRED VIEW app::curve { pool: utf8, usd: int64 } AS { FROM app::level MAP { pool, usd: px * 2 } }; \
+		 CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int64 } AS { \
 		 FROM app::snap \
 		 INNER JOIN { FROM app::curve } AS c USING (pool, c.pool) WITH { emit: false, latest: true } \
 		 MAP { pool, usd: c_usd } }",
@@ -579,7 +581,7 @@ fn two_tables_in_one_commit_pair_through_a_snapshot_join() {
 	// nothing.
 	let db = memory_db();
 	create_tables(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int8 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int64 } AS { \
 		 FROM app::snap \
 		 INNER JOIN { FROM app::level } AS l USING (pool, l.pool) WITH { emit: false, latest: true } \
 		 MAP { pool, usd: l_px } }");
@@ -595,7 +597,7 @@ fn a_view_on_the_left_and_a_table_on_the_right_in_one_commit_pair_through_an_emi
 	let db = memory_db();
 	create_tables(&db);
 	create_head(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int8 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { pool: utf8, usd: int64 } AS { \
 		 FROM app::head \
 		 INNER JOIN { FROM app::level } AS l USING (pool, l.pool) WITH { emit: false, latest: true } \
 		 MAP { pool, usd: l_px } }");

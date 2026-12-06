@@ -90,7 +90,7 @@ fn updating_another_column_of_a_tagged_series_updates_the_row_and_keeps_its_tag(
 
 	let frames = command(&t, "UPDATE s::m { val: 5 } FILTER { val == 1 }").unwrap_or_else(|e| panic!("{e:?}"));
 
-	assert_eq!(column_values(&frames, "updated"), vec![Value::Uint8(1)]);
+	assert_eq!(column_values(&frames, "updated"), vec![Value::Uint64(1)]);
 	assert_eq!(column_values(&t.query("FROM s::m"), "val"), vec![Value::Int4(5)]);
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),

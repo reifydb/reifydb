@@ -25,7 +25,7 @@ fn materialize_off_keeps_series_rows_and_writes_no_block() {
 	let mut db = TestDb::from(db_embedded::memory().with_storage_config(config).build().expect("build"));
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 
 	db.command(
 		"INSERT test::s [\

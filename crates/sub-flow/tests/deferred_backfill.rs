@@ -69,9 +69,9 @@ const COLUMNS: &str = "id: int4, g: int4, sym: utf8, v: int4";
 
 const SIX_COLUMNS: &str = "id: int4, g: int4, v: int4";
 
-const SERIES_COLUMNS: &str = "ts: int8, id: int4, g: int4";
+const SERIES_COLUMNS: &str = "ts: int64, id: int4, g: int4";
 
-const AGGREGATE_COLUMNS: &str = "g: int4, n: int8, total: Option(int4), hi: Option(int4)";
+const AGGREGATE_COLUMNS: &str = "g: int4, n: int64, total: Option(int4), hi: Option(int4)";
 
 const AGGREGATE: &str =
 	"FROM bf::src | aggregate { n: math::count(id), total: math::sum(v), hi: math::max(v) } by { g }";
@@ -1142,7 +1142,7 @@ fn a_late_ungrouped_aggregate_over_a_snapshot_join_equals_an_early_one() {
 	left_before_right(&db);
 	late_equals_early(
 		&db,
-		"n: int8, total: Option(int4)",
+		"n: int64, total: Option(int4)",
 		"FROM bf::src INNER JOIN { FROM bf::src2 } AS r USING (id, r.id) WITH { emit: false, latest: true } | aggregate { n: math::count(id), total: math::sum(r_v) } by {}",
 		Cols::User,
 		&snapshot_join_history(),
@@ -1381,21 +1381,21 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 	);
 	db.hold_commits();
 	tables(&db);
-	db.admin("CREATE TABLE bf::level { pool: utf8, px: int8 }");
+	db.admin("CREATE TABLE bf::level { pool: utf8, px: int64 }");
 	db.admin("CREATE TABLE bf::snap { pool: utf8 }");
 	let curve = |name: &str| {
 		format!(
-			"CREATE DEFERRED VIEW bf::{name} {{ pool: utf8, usd: int8 }} AS {{ FROM bf::level MAP {{ pool, usd: px * 2 }} }}"
+			"CREATE DEFERRED VIEW bf::{name} {{ pool: utf8, usd: int64 }} AS {{ FROM bf::level MAP {{ pool, usd: px * 2 }} }}"
 		)
 	};
 	let hop = |name: &str, over: &str| {
 		format!(
-			"CREATE DEFERRED VIEW bf::{name} {{ pool: utf8, usd: int8 }} AS {{ FROM bf::{over} MAP {{ pool, usd }} }}"
+			"CREATE DEFERRED VIEW bf::{name} {{ pool: utf8, usd: int64 }} AS {{ FROM bf::{over} MAP {{ pool, usd }} }}"
 		)
 	};
 	let cost = |name: &str, over: &str| {
 		format!(
-			"CREATE DEFERRED VIEW bf::{name} {{ pool: utf8, usd: int8 }} AS {{ FROM bf::snap INNER JOIN {{ FROM bf::{over} }} AS c USING (pool, c.pool) WITH {{ emit: false, latest: true }} MAP {{ pool, usd: c_usd }} }}"
+			"CREATE DEFERRED VIEW bf::{name} {{ pool: utf8, usd: int64 }} AS {{ FROM bf::snap INNER JOIN {{ FROM bf::{over} }} AS c USING (pool, c.pool) WITH {{ emit: false, latest: true }} MAP {{ pool, usd: c_usd }} }}"
 		)
 	};
 	let paired = sorted(&["pool=a,usd=20"]);
@@ -1461,7 +1461,7 @@ fn follows_the_source(db: &TestDb, view: &str, source: &str, cols: Cols, step: &
 
 fn rolling(name: &str, table: &str) -> String {
 	format!(
-		"CREATE DEFERRED VIEW {name} {{ g: int4, total: float8 }} AS {{ FROM {table} | window rolling {{ total: math::sum(v) }} with {{ duration: 1h, pane: 1ms, drop: 5m }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW {name} {{ g: int4, total: float64 }} AS {{ FROM {table} | window rolling {{ total: math::sum(v) }} with {{ duration: 1h, pane: 1ms, drop: 5m }} by {{ g }} }}"
 	)
 }
 
@@ -1469,7 +1469,7 @@ fn rolling(name: &str, table: &str) -> String {
 fn a_late_event_time_rolling_view_leaves_rows_older_than_the_window_out() {
 	// One chunk holds old and recent rows, so only each row's own event time can age the old ones out.
 	let db = memory_with(64);
-	db.admin("CREATE TABLE bf::ev { id: int4, g: int4, v: float8, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE bf::ev { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
 	db.admin(&rolling("bf::early", "bf::ev"));
 	db.command(
 		r#"INSERT bf::ev [{ id: 1, g: 1, v: 1.0, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 1, v: 2.0, ts: "2026-01-01T00:30:00Z" }]"#,
@@ -1501,7 +1501,7 @@ fn a_late_processing_time_rolling_view_leaves_rows_older_than_the_window_out() {
 			.expect("build memory db with flow and a mock clock"),
 	);
 	db.admin("CREATE NAMESPACE bf");
-	db.admin("CREATE TABLE bf::pt { id: int4, g: int4, v: float8 } with { time: processing }");
+	db.admin("CREATE TABLE bf::pt { id: int4, g: int4, v: float64 } with { time: processing }");
 	db.admin(&rolling("bf::early", "bf::pt"));
 	db.command("INSERT bf::pt [{ id: 1, g: 1, v: 1.0 }, { id: 2, g: 1, v: 2.0 }]");
 	settle(&db);

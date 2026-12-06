@@ -7,13 +7,13 @@ import {
     DateValue,
     DateTimeValue,
     Float4Value,
-    Float8Value, Int128Value,
+    Float64Value, Int128Value,
     Int1Value,
     Int2Value,
-    Int4Value, Int8Value,
+    Int4Value, Int64Value,
     DurationValue,
     TimeValue,
-    Uint128Value, Uint1Value, Uint2Value, Uint4Value, Uint8Value,
+    Uint128Value, Uint1Value, Uint2Value, Uint4Value, Uint64Value,
     NoneValue,
     Utf8Value,
     Uuid4Value,
@@ -44,9 +44,9 @@ describe('NONE_VALUE parsing', () => {
         expect(() => Float4Value.parse(noneString)).toThrow();
     });
 
-    it('should reject NONE_VALUE for Float8', () => {
-        // a non-option Float8 must always be defined, so the none marker is not a Float8 value
-        expect(() => Float8Value.parse(noneString)).toThrow();
+    it('should reject NONE_VALUE for Float64', () => {
+        // a non-option Float64 must always be defined, so the none marker is not a Float64 value
+        expect(() => Float64Value.parse(noneString)).toThrow();
     });
 
     it('should reject NONE_VALUE for Int1', () => {
@@ -64,9 +64,9 @@ describe('NONE_VALUE parsing', () => {
         expect(() => Int4Value.parse(noneString)).toThrow();
     });
 
-    it('should reject NONE_VALUE for Int8', () => {
-        // a non-option Int8 must always be defined, so the none marker is not a Int8 value
-        expect(() => Int8Value.parse(noneString)).toThrow();
+    it('should reject NONE_VALUE for Int64', () => {
+        // a non-option Int64 must always be defined, so the none marker is not a Int64 value
+        expect(() => Int64Value.parse(noneString)).toThrow();
     });
 
     it('should reject NONE_VALUE for Int128', () => {
@@ -89,9 +89,9 @@ describe('NONE_VALUE parsing', () => {
         expect(() => Uint4Value.parse(noneString)).toThrow();
     });
 
-    it('should reject NONE_VALUE for Uint8', () => {
-        // a non-option Uint8 must always be defined, so the none marker is not a Uint8 value
-        expect(() => Uint8Value.parse(noneString)).toThrow();
+    it('should reject NONE_VALUE for Uint64', () => {
+        // a non-option Uint64 must always be defined, so the none marker is not a Uint64 value
+        expect(() => Uint64Value.parse(noneString)).toThrow();
     });
 
     it('should reject NONE_VALUE for Uint128', () => {

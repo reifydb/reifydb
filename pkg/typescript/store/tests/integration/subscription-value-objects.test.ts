@@ -45,24 +45,24 @@ describe.each(['frames', 'rbcf'] as const)('subscription value object shapes (%s
             expect(row.value.value).toBe(42);
         });
 
-        it('Int8 keeps full precision inside the value object', async () => {
-            const shape = Shape.object({id: Shape.int4(), value: Shape.int8Value()});
-            const row = await roundTrip('vo_int8', 'id: int4, value: int8', shape, '{ id: 1, value: 9007199254740993 }');
-            expect(row.value.type).toBe('Int8');
+        it('Int64 keeps full precision inside the value object', async () => {
+            const shape = Shape.object({id: Shape.int4(), value: Shape.int64Value()});
+            const row = await roundTrip('vo_int64', 'id: int4, value: int64', shape, '{ id: 1, value: 9007199254740993 }');
+            expect(row.value.type).toBe('Int64');
             expect(row.value.value).toBe(9007199254740993n);
         });
 
-        it('Uint4 and Uint8 arrive as their own value object types', async () => {
-            const shape = Shape.object({id: Shape.int4(), u4: Shape.uint4Value(), u8: Shape.uint8Value()});
+        it('Uint4 and Uint64 arrive as their own value object types', async () => {
+            const shape = Shape.object({id: Shape.int4(), u4: Shape.uint4Value(), u8: Shape.uint64Value()});
             const row = await roundTrip(
                 'vo_uints',
-                'id: int4, u4: uint4, u8: uint8',
+                'id: int4, u4: uint4, u8: uint64',
                 shape,
                 '{ id: 1, u4: 4294967295, u8: 18446744073709551615 }'
             );
             expect(row.u4.type).toBe('Uint4');
             expect(row.u4.value).toBe(4294967295);
-            expect(row.u8.type).toBe('Uint8');
+            expect(row.u8.type).toBe('Uint64');
             expect(row.u8.value).toBe(18446744073709551615n);
         });
 
@@ -82,17 +82,17 @@ describe.each(['frames', 'rbcf'] as const)('subscription value object shapes (%s
     });
 
     describe('float value objects', () => {
-        it('Float4 and Float8 arrive as their own value object types', async () => {
-            const shape = Shape.object({id: Shape.int4(), f4: Shape.float4Value(), f8: Shape.float8Value()});
+        it('Float4 and Float64 arrive as their own value object types', async () => {
+            const shape = Shape.object({id: Shape.int4(), f4: Shape.float4Value(), f8: Shape.float64Value()});
             const row = await roundTrip(
                 'vo_floats',
-                'id: int4, f4: float4, f8: float8',
+                'id: int4, f4: float4, f8: float64',
                 shape,
                 '{ id: 1, f4: 1.5, f8: 3.25 }'
             );
             expect(row.f4.type).toBe('Float4');
             expect(row.f4.value).toBeCloseTo(1.5, 5);
-            expect(row.f8.type).toBe('Float8');
+            expect(row.f8.type).toBe('Float64');
             expect(row.f8.value).toBeCloseTo(3.25, 10);
         });
     });

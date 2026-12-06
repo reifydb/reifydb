@@ -66,7 +66,7 @@ export type ResultRow = InferShape<typeof results.shape>
 const dailyShape = Shape.object({
   monitor_id: Shape.uuid7(),
   day: Shape.date(),
-  n: Shape.int8(),
+  n: Shape.int64(),
 })
 
 export type DailyRow = InferShape<typeof dailyShape>

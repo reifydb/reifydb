@@ -25,7 +25,7 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{batch::batch, column::factory::int8},
+	value::{batch::batch, column::factory::int64},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
@@ -57,7 +57,7 @@ fn columns() -> Vec<Column> {
 	vec![Column {
 		id: ColumnId(1),
 		name: "v".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int8),
+		constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		properties: Vec::new(),
 		index: ColumnIndex(0),
 		auto_increment: false,
@@ -142,7 +142,7 @@ fn sink() -> OperatorDef {
 
 fn rows(rows: &[(u64, i64)]) -> RecordBatch {
 	let n = rows.len();
-	let user = batch(vec![int8("v", rows.iter().map(|(_, v)| *v))]).unwrap();
+	let user = batch(vec![int64("v", rows.iter().map(|(_, v)| *v))]).unwrap();
 	let system: [(SystemColumn, ArrayRef); 4] = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from_iter_values(rows.iter().map(|(row, _)| *row)))),
 		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![at_millis(10); n]))),

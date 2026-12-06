@@ -7,13 +7,13 @@ fn engine_with_sources(time: &str) -> TestEngine {
 	// Both sides declare the same domain so only the `with { time: ... }` clause varies across the cases.
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE js");
-	engine.admin(&format!("CREATE TABLE js::lhs {{ id: int4, at: datetime, v: float8 }} with {{ time: {time} }}"));
-	engine.admin(&format!("CREATE TABLE js::rhs {{ id: int4, at: datetime, w: float8 }} with {{ time: {time} }}"));
+	engine.admin(&format!("CREATE TABLE js::lhs {{ id: int4, at: datetime, v: float64 }} with {{ time: {time} }}"));
+	engine.admin(&format!("CREATE TABLE js::rhs {{ id: int4, at: datetime, w: float64 }} with {{ time: {time} }}"));
 	engine
 }
 
 fn join_view(clause: &str) -> String {
-	format!("CREATE DEFERRED VIEW js::v {{ id: int4, w: float8 }} AS {{ \
+	format!("CREATE DEFERRED VIEW js::v {{ id: int4, w: float64 }} AS {{ \
 		 FROM js::lhs \
 		 LEFT JOIN {{ FROM js::rhs }} AS r USING (id, r.id) WITH {{ {clause} }} \
 		 MAP {{ id: id, w: r_w }} }}")

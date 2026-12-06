@@ -847,7 +847,7 @@ fn test_create_dictionary_qualified() {
 #[test]
 fn test_create_dictionary_blob_value() {
 	let bump = Bump::new();
-	let source = "CREATE DICTIONARY hashes FOR Blob AS Uint8";
+	let source = "CREATE DICTIONARY hashes FOR Blob AS Uint64";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -867,7 +867,7 @@ fn test_create_dictionary_blob_value() {
 				_ => panic!("Expected unconstrained type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint8"),
+				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint64"),
 				_ => panic!("Expected unconstrained type"),
 			}
 		}
@@ -948,7 +948,7 @@ fn test_create_enum_basic() {
 #[test]
 fn test_create_enum_with_fields() {
 	let bump = Bump::new();
-	let source = "CREATE ENUM Object { Circle { radius: Float8 }, Rectangle { width: Float8, height: Float8 } }";
+	let source = "CREATE ENUM Object { Circle { radius: Float64 }, Rectangle { width: Float64, height: Float64 } }";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -1246,7 +1246,7 @@ fn test_create_series_with_encoding_keeps_name_and_param_order() {
 	let bump = Bump::new();
 	let series = parse_series(
 		&bump,
-		"create series ns::s { ts: int8, open: int8, high: int8, low: int8, close: int8 } with { key: ts, column: { encoding: { ohlcv: { open: o, high: h, low: l, close: c } } } }",
+		"create series ns::s { ts: int64, open: int64, high: int64, low: int64, close: int64 } with { key: ts, column: { encoding: { ohlcv: { open: o, high: h, low: l, close: c } } } }",
 	)
 	.unwrap();
 	let encoding = series.column.unwrap().encoding.unwrap();
@@ -1259,7 +1259,7 @@ fn test_create_series_with_encoding_keeps_name_and_param_order() {
 #[test]
 fn test_create_series_encoding_with_two_names_fails() {
 	let message = series_error(
-		"create series ns::s { ts: int8, v: int8 } with { key: ts, column: { encoding: { a: {}, b: {} } } }",
+		"create series ns::s { ts: int64, v: int64 } with { key: ts, column: { encoding: { a: {}, b: {} } } }",
 	);
 	assert!(message.contains("exactly one encoding name"), "{message}");
 }
@@ -1267,7 +1267,7 @@ fn test_create_series_encoding_with_two_names_fails() {
 #[test]
 fn test_create_series_encoding_duplicate_param_fails() {
 	let message = series_error(
-		"create series ns::s { ts: int8, v: int8 } with { key: ts, column: { encoding: { d: { column: a, column: b } } } }",
+		"create series ns::s { ts: int64, v: int64 } with { key: ts, column: { encoding: { d: { column: a, column: b } } } }",
 	);
 	assert!(message.contains("unique encoding parameter names"), "{message}");
 }
@@ -1275,36 +1275,36 @@ fn test_create_series_encoding_duplicate_param_fails() {
 #[test]
 fn test_create_series_encoding_rejects_non_identifier_value() {
 	series_error(
-		"create series ns::s { ts: int8, v: int8 } with { key: ts, column: { encoding: { d: { column: 1 } } } }",
+		"create series ns::s { ts: int64, v: int64 } with { key: ts, column: { encoding: { d: { column: 1 } } } }",
 	);
 }
 
 #[test]
 fn test_create_series_without_encoding_has_none() {
 	let bump = Bump::new();
-	let series = parse_series(&bump, "create series ns::s { ts: int8, v: int8 } with { key: ts }").unwrap();
+	let series = parse_series(&bump, "create series ns::s { ts: int64, v: int64 } with { key: ts }").unwrap();
 	assert!(series.column.is_none());
 }
 
 #[test]
 fn test_create_series_with_empty_column_block_has_no_encoding() {
 	let bump = Bump::new();
-	let series =
-		parse_series(&bump, "create series ns::s { ts: int8, v: int8 } with { key: ts, column: {} }").unwrap();
+	let series = parse_series(&bump, "create series ns::s { ts: int64, v: int64 } with { key: ts, column: {} }")
+		.unwrap();
 	assert!(series.column.unwrap().encoding.is_none());
 }
 
 #[test]
 fn test_create_series_with_empty_encoding_fails() {
 	let message =
-		series_error("create series ns::s { ts: int8, v: int8 } with { key: ts, column: { encoding: {} } }");
+		series_error("create series ns::s { ts: int64, v: int64 } with { key: ts, column: { encoding: {} } }");
 	assert!(message.contains("exactly one encoding name"), "{message}");
 }
 
 #[test]
 fn test_create_series_column_given_twice_fails() {
 	let message = series_error(
-		"create series ns::s { ts: int8, v: int8 } with { key: ts, column: {}, column: { encoding: { d: { column: v } } } }",
+		"create series ns::s { ts: int64, v: int64 } with { key: ts, column: {}, column: { encoding: { d: { column: v } } } }",
 	);
 	assert!(message.contains("'column' given once"), "{message}");
 }
@@ -1312,20 +1312,21 @@ fn test_create_series_column_given_twice_fails() {
 #[test]
 fn test_create_series_encoding_given_twice_in_column_fails() {
 	let message = series_error(
-		"create series ns::s { ts: int8, v: int8 } with { key: ts, column: { encoding: { a: {} }, encoding: { b: {} } } }",
+		"create series ns::s { ts: int64, v: int64 } with { key: ts, column: { encoding: { a: {} }, encoding: { b: {} } } }",
 	);
 	assert!(message.contains("'encoding' given once"), "{message}");
 }
 
 #[test]
 fn test_create_series_column_block_rejects_unknown_key() {
-	let message = series_error("create series ns::s { ts: int8, v: int8 } with { key: ts, column: { stats: x } }");
+	let message =
+		series_error("create series ns::s { ts: int64, v: int64 } with { key: ts, column: { stats: x } }");
 	assert!(message.contains("'encoding'"), "{message}");
 }
 
 #[test]
 fn test_create_series_non_identifier_with_key_names_all_seven_keys() {
-	let message = series_error("create series ns::s { ts: int8, v: int8 } with { 1: x }");
+	let message = series_error("create series ns::s { ts: int64, v: int64 } with { 1: x }");
 	assert!(
 		message.contains("'key', 'tag', 'precision', 'partition', 'row', 'time', 'eviction', or 'column'"),
 		"{message}"

@@ -38,47 +38,47 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::QueryBytes => match value {
-				Value::Uint8(0) => Err("QUERY_BYTES must be greater than zero".to_string()),
+				Value::Uint64(0) => Err("QUERY_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::OracleLsnStep => match value {
-				Value::Uint8(0) => Err("ORACLE_LSN_STEP must be greater than zero".to_string()),
+				Value::Uint64(0) => Err("ORACLE_LSN_STEP must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::CommitQueueBytes => match value {
-				Value::Uint8(0) => {
+				Value::Uint64(0) => {
 					Err("COMMIT_QUEUE_BYTES must be greater than zero".to_string())
 				}
 				_ => Ok(()),
 			},
 			ConfigKey::FlowPullBatchBytes => match value {
-				Value::Uint8(0) => Err("FLOW_PULL_BATCH_BYTES must be greater than zero".to_string()),
+				Value::Uint64(0) => Err("FLOW_PULL_BATCH_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::FlowLoadBatchBytes => match value {
-				Value::Uint8(0) => Err("FLOW_LOAD_BATCH_BYTES must be greater than zero".to_string()),
+				Value::Uint64(0) => Err("FLOW_LOAD_BATCH_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::SubscriptionLoadBatchBytes => match value {
-				Value::Uint8(0) => Err("SUBSCRIPTION_LOAD_BATCH_BYTES must be greater than zero".to_string()),
+				Value::Uint64(0) => Err("SUBSCRIPTION_LOAD_BATCH_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::MultiPointBufferTotalBytes => match value {
-				Value::Uint8(0) => Err(
+				Value::Uint64(0) => Err(
 					"MULTI_POINT_BUFFER_TOTAL_BYTES must be greater than zero; use none to disable the point cache"
 						.to_string(),
 				),
 				_ => Ok(()),
 			},
 			ConfigKey::MultiRangeBufferTotalBytes => match value {
-				Value::Uint8(0) => Err(
+				Value::Uint64(0) => Err(
 					"MULTI_RANGE_BUFFER_TOTAL_BYTES must be greater than zero; use none to disable the range cache"
 						.to_string(),
 				),
 				_ => Ok(()),
 			},
 			ConfigKey::OperatorRangeTierBytes => match value {
-				Value::Uint8(0) => Err(
+				Value::Uint64(0) => Err(
 					"OPERATOR_RANGE_TIER_BYTES must be greater than zero; use none to disable the range cache"
 						.to_string(),
 				),
@@ -103,26 +103,26 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::MultiFlushSliceBytes => match value {
-				Value::Uint8(n) if *n > 0 => Ok(()),
-				Value::Uint8(_) => Err("MULTI_FLUSH_SLICE_BYTES must be greater than zero".to_string()),
+				Value::Uint64(n) if *n > 0 => Ok(()),
+				Value::Uint64(_) => Err("MULTI_FLUSH_SLICE_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::MultiWalAutocheckpoint => match value {
-				Value::Uint8(0) => {
+				Value::Uint64(0) => {
 					Err("MULTI_WAL_AUTOCHECKPOINT must be greater than zero".to_string())
 				}
 				_ => Ok(()),
 			},
 			ConfigKey::OperatorResidentBytes => match value {
-				Value::Uint8(n) if *n > 0 => Ok(()),
-				Value::Uint8(_) => {
+				Value::Uint64(n) if *n > 0 => Ok(()),
+				Value::Uint64(_) => {
 					Err("OPERATOR_RESIDENT_BYTES must be greater than zero".to_string())
 				}
 				_ => Ok(()),
 			},
 			ConfigKey::OperatorDirtyBytes => match value {
-				Value::Uint8(n) if *n > 0 => Ok(()),
-				Value::Uint8(_) => Err("OPERATOR_DIRTY_BYTES must be greater than zero".to_string()),
+				Value::Uint64(n) if *n > 0 => Ok(()),
+				Value::Uint64(_) => Err("OPERATOR_DIRTY_BYTES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::OperatorResidentFlushEvery => match value {
@@ -131,13 +131,13 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::OperatorWalAutocheckpoint => match value {
-				Value::Uint8(0) => {
+				Value::Uint64(0) => {
 					Err("OPERATOR_WAL_AUTOCHECKPOINT must be greater than zero".to_string())
 				}
 				_ => Ok(()),
 			},
 			ConfigKey::HistoricalGcBatchSize => match value {
-				Value::Uint8(0) => {
+				Value::Uint64(0) => {
 					Err("HISTORICAL_GC_BATCH_SIZE must be greater than zero".to_string())
 				}
 				_ => Ok(()),
@@ -204,19 +204,19 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::FlowJoinProbeBlockSize => match value {
-				Value::Uint8(0) => {
+				Value::Uint64(0) => {
 					Err("FLOW_JOIN_PROBE_BLOCK_SIZE must be greater than zero".to_string())
 				}
 				_ => Ok(()),
 			},
 			ConfigKey::FlowLookupTrackerEntries => match value {
-				Value::Uint8(0) => {
+				Value::Uint64(0) => {
 					Err("FLOW_LOOKUP_TRACKER_ENTRIES must be greater than zero".to_string())
 				}
 				_ => Ok(()),
 			},
 			ConfigKey::FlowLookupCacheEntries => match value {
-				Value::Uint8(0) => Err("FLOW_LOOKUP_CACHE_ENTRIES must be greater than zero".to_string()),
+				Value::Uint64(0) => Err("FLOW_LOOKUP_CACHE_ENTRIES must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsAsync => match value {

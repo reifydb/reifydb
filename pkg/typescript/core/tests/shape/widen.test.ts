@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from "vitest";
 import {widen, widens} from "../../src/shape/widen";
-import {Float4Value, Float8Value, Int1Value, Int2Value, Int4Value, Int8Value, NoneValue, Uint1Value, Uint2Value, Utf8Value} from "../../src/value";
+import {Float4Value, Float64Value, Int1Value, Int2Value, Int4Value, Int64Value, NoneValue, Uint1Value, Uint2Value, Utf8Value} from "../../src/value";
 
 // A value shape names the type the caller wants to hold. The server picks the narrowest type a literal
 // fits, so a caller asking for an Int4Value must still get one for a column the server sent as Int1.
@@ -13,7 +13,7 @@ import {Float4Value, Float8Value, Int1Value, Int2Value, Int4Value, Int8Value, No
 describe('widens', () => {
     it('accepts a narrower signed source', () => {
         expect(widens('Int4', 'Int1')).toBe(true);
-        expect(widens('Int128', 'Int8')).toBe(true);
+        expect(widens('Int128', 'Int64')).toBe(true);
     });
 
     it('accepts the same type, so an exact shape is unaffected', () => {
@@ -23,24 +23,24 @@ describe('widens', () => {
 
     it('refuses a wider source, since the target would drop range', () => {
         expect(widens('Int1', 'Int4')).toBe(false);
-        expect(widens('Float4', 'Float8')).toBe(false);
-        expect(widens('Uint2', 'Uint8')).toBe(false);
+        expect(widens('Float4', 'Float64')).toBe(false);
+        expect(widens('Uint2', 'Uint64')).toBe(false);
     });
 
     it('refuses to cross between integer and float, since neither holds the other in full', () => {
-        expect(widens('Float8', 'Int4')).toBe(false);
-        expect(widens('Int8', 'Float4')).toBe(false);
+        expect(widens('Float64', 'Int4')).toBe(false);
+        expect(widens('Int64', 'Float4')).toBe(false);
     });
 
     it('takes a signed target for an unsigned source only when strictly wider, since Uint1 reaches 255', () => {
         expect(widens('Int1', 'Uint1')).toBe(false);
         expect(widens('Int2', 'Uint1')).toBe(true);
-        expect(widens('Int8', 'Uint4')).toBe(true);
-        expect(widens('Int8', 'Uint8')).toBe(false);
+        expect(widens('Int64', 'Uint4')).toBe(true);
+        expect(widens('Int64', 'Uint64')).toBe(false);
     });
 
     it('refuses an unsigned target for a signed source, since a negative has nowhere to go', () => {
-        expect(widens('Uint8', 'Int1')).toBe(false);
+        expect(widens('Uint64', 'Int1')).toBe(false);
         expect(widens('Uint128', 'Int4')).toBe(false);
     });
 
@@ -63,9 +63,9 @@ describe('widen', () => {
         expect(widened.value).toBe(42);
     });
 
-    it('crosses the number/bigint boundary, since Int8 and wider are bigints', () => {
-        const widened = widen(new Int4Value(42), 'Int8');
-        expect(widened).toBeInstanceOf(Int8Value);
+    it('crosses the number/bigint boundary, since Int64 and wider are bigints', () => {
+        const widened = widen(new Int4Value(42), 'Int64');
+        expect(widened).toBeInstanceOf(Int64Value);
         expect(widened.value).toBe(BigInt(42));
     });
 
@@ -76,8 +76,8 @@ describe('widen', () => {
     });
 
     it('widens a float without disturbing the value', () => {
-        const widened = widen(new Float4Value(1.5), 'Float8');
-        expect(widened).toBeInstanceOf(Float8Value);
+        const widened = widen(new Float4Value(1.5), 'Float64');
+        expect(widened).toBeInstanceOf(Float64Value);
         expect(widened.value).toBe(1.5);
     });
 

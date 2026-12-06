@@ -142,7 +142,7 @@ fn a_flow_output_keeps_its_type_and_value() {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { g: int4, a: Option(int4) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, v: Option(int8) } AS { FROM app::t | aggregate { v: math::sum(a) + 1 } by { g } }",
+		"CREATE DEFERRED VIEW app::v { g: int4, v: Option(int64) } AS { FROM app::t | aggregate { v: math::sum(a) + 1 } by { g } }",
 	);
 
 	db.command("INSERT app::t [{ g: 1, a: 5 }, { g: 1, a: none }, { g: 1, a: 20 }]");

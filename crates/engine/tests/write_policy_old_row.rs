@@ -20,24 +20,24 @@ fn owned_rows(kind: &str, create: &str) -> (TestEngine, IdentityId, IdentityId) 
 	let alice = user(&t, "alice");
 	let bob = user(&t, "bob");
 	assert_ne!(alice, bob, "the fixture needs two distinct owners");
-	t.command(&format!("INSERT test::t [{{ k: 1, owner: cast('{alice}', identity_id), data: 'a' }}, \
-		 {{ k: 2, owner: cast('{bob}', identity_id), data: 'b' }}]"));
+	t.command(&format!("INSERT test::t [{{ k: 1, owner: cast('{alice}', identityid), data: 'a' }}, \
+		 {{ k: 2, owner: cast('{bob}', identityid), data: 'b' }}]"));
 	(t, alice, bob)
 }
 
 fn owned_table() -> (TestEngine, IdentityId, IdentityId) {
-	owned_rows("TABLE", "CREATE TABLE test::t { k: int8, owner: identity_id, data: utf8 }")
+	owned_rows("TABLE", "CREATE TABLE test::t { k: int64, owner: identity_id, data: utf8 }")
 }
 
 fn owned_ringbuffer() -> (TestEngine, IdentityId, IdentityId) {
 	owned_rows(
 		"RINGBUFFER",
-		"CREATE RINGBUFFER test::t { k: int8, owner: identity_id, data: utf8 } WITH { capacity: 10 }",
+		"CREATE RINGBUFFER test::t { k: int64, owner: identity_id, data: utf8 } WITH { capacity: 10 }",
 	)
 }
 
 fn owned_series() -> (TestEngine, IdentityId, IdentityId) {
-	owned_rows("SERIES", "CREATE SERIES test::t { k: int8, owner: identity_id, data: utf8 } WITH { key: k }")
+	owned_rows("SERIES", "CREATE SERIES test::t { k: int64, owner: identity_id, data: utf8 } WITH { key: k }")
 }
 
 fn owner_of(t: &TestEngine, k: i64) -> IdentityId {
@@ -70,7 +70,7 @@ fn a_user_cannot_take_over_another_owners_table_row() {
 fn a_user_cannot_give_its_own_table_row_away() {
 	// the new row must pass the update policy too, otherwise a writer pushes rows onto an owner that never agreed.
 	let (t, alice, bob) = owned_table();
-	let give = format!("UPDATE test::t {{ owner: cast('{bob}', identity_id) }} FILTER {{ k == 1 }}");
+	let give = format!("UPDATE test::t {{ owner: cast('{bob}', identityid) }} FILTER {{ k == 1 }}");
 	let r = t.inner().command_as(alice, &give, Params::None);
 	assert!(r.error.is_some(), "alice gave her row to bob");
 	assert_eq!(owner_of(&t, 1), alice, "alice's row changed owner");
@@ -113,11 +113,11 @@ fn a_user_cannot_take_over_another_owners_series_row() {
 fn anonymous_only_table() -> (TestEngine, IdentityId) {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { k: int8, owner: identity_id, data: utf8 }");
+	t.admin("CREATE TABLE test::t { k: int64, owner: identity_id, data: utf8 }");
 	t.admin("CREATE TABLE POLICY anon ON test::t { from: { filter { true } }, \
 		 update: { filter { $identity.kind == 'anonymous' } } }");
 	let alice = user(&t, "alice");
-	t.command(&format!("INSERT test::t [{{ k: 1, owner: cast('{alice}', identity_id), data: 'a' }}]"));
+	t.command(&format!("INSERT test::t [{{ k: 1, owner: cast('{alice}', identityid), data: 'a' }}]"));
 	(t, alice)
 }
 

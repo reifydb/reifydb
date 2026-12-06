@@ -6,7 +6,7 @@ import {Store, rql} from '../src';
 import {FakeClient, flush} from './fake-client';
 
 const shape = Shape.object({id: Shape.int4(), name: Shape.string()});
-const other = Shape.object({total: Shape.int8()});
+const other = Shape.object({total: Shape.int64()});
 const items = rql(shape)`from test::items`;
 
 describe('query', () => {

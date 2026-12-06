@@ -96,7 +96,7 @@ function coerceToPrimitiveType(value: any, valueType: string): any {
         return value;
     }
 
-    const bigintTypes = ['Int8', 'Int128', 'Uint8', 'Uint128'];
+    const bigintTypes = ['Int64', 'Int128', 'Uint64', 'Uint128'];
     if (bigintTypes.includes(valueType)) {
         if (typeof value === 'bigint') {
             return value;

@@ -28,7 +28,7 @@ fn build_long(state: &DomainState, now: DateTime, surface: Surface) -> Result<Re
 	let mut ts = ColumnBuilder::with_capacity(ValueType::DateTime, 0);
 	let mut scope = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
 	let mut metric = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
-	let mut value = ColumnBuilder::with_capacity(ValueType::Float8, 0);
+	let mut value = ColumnBuilder::with_capacity(ValueType::Float64, 0);
 	let mut unit = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
 	let mut kind = ColumnBuilder::with_capacity(ValueType::Utf8, 0);
 

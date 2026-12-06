@@ -11,7 +11,7 @@ fn view(rows: &[(u64, &[(&str, Value)])], columns: &[&str]) -> MaterializedView 
 	v.columns = columns.iter().map(|c| c.to_string()).collect();
 	for (key, pairs) in rows {
 		v.insert(
-			OutputKey::new(vec![Value::Uint8(*key)]),
+			OutputKey::new(vec![Value::Uint64(*key)]),
 			MaterializedRow::from_pairs(pairs.iter().map(|(k, x)| (k.to_string(), x.clone()))),
 		);
 	}
@@ -68,7 +68,7 @@ fn windowed(rows: &[(u64, i32, i32, i64)]) -> MaterializedView {
 	v.columns = vec!["g".to_string(), "total".to_string()];
 	for (number, g, total, at) in rows {
 		v.insert(
-			OutputKey::new(vec![Value::Uint8(*number)]),
+			OutputKey::new(vec![Value::Uint64(*number)]),
 			MaterializedRow::from_pairs(vec![
 				("g".to_string(), Value::Int4(*g)),
 				("total".to_string(), Value::Int4(*total)),
@@ -105,7 +105,7 @@ fn a_second_row_for_one_window_is_caught_even_when_the_multiset_permits_its_valu
 fn a_row_carrying_no_event_time_is_reported_rather_than_folded_onto_one_key() {
 	let mut timeless = windowed(&[(1, 1, 5, 1_000)]);
 	timeless.insert(
-		OutputKey::new(vec![Value::Uint8(2)]),
+		OutputKey::new(vec![Value::Uint64(2)]),
 		MaterializedRow::from_pairs(vec![
 			("g".to_string(), Value::Int4(2)),
 			("total".to_string(), Value::Int4(7)),
@@ -209,18 +209,18 @@ fn a_view_claim_honours_its_own_named_tolerances_not_the_workloads() {
 		OutputKey::new(vec![Value::Int4(1)]),
 		MaterializedRow::from_pairs(vec![
 			("g".to_string(), Value::Int4(1)),
-			("total".to_string(), Value::float8(1.0_f64)),
+			("total".to_string(), Value::float64(1.0_f64)),
 		]),
 	);
 	let claim = ViewClaim::new(oracle, vec!["g".to_string()], Tolerances::new().with("total", 0.5));
 
-	let within = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::float8(1.4_f64))])], &["g", "total"]);
+	let within = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::float64(1.4_f64))])], &["g", "total"]);
 	assert!(
 		claim.check(&within, &[0, 1], &[None, None], Bound::Exactly).is_ok(),
 		"a drift inside the claim's own tolerance must pass even though the workload allows none"
 	);
 
-	let beyond = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::float8(1.6_f64))])], &["g", "total"]);
+	let beyond = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::float64(1.6_f64))])], &["g", "total"]);
 	assert!(
 		claim.check(&beyond, &[0, 1], &[None, None], Bound::Exactly).is_err(),
 		"a drift past the claim's tolerance must still fail"

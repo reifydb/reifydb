@@ -100,7 +100,7 @@ fn build_invocations(invocations: &[CapturedInvocation], filter_name: Option<&st
 		return Ok(empty_batch());
 	}
 
-	let mut seq_data = ColumnBuilder::with_capacity(ValueType::Uint8, invocations.len());
+	let mut seq_data = ColumnBuilder::with_capacity(ValueType::Uint64, invocations.len());
 	let mut ns_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
 	let mut handler_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
 	let mut event_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());

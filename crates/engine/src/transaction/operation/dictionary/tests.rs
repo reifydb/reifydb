@@ -29,7 +29,7 @@ fn test_dictionary() -> Dictionary {
 		namespace: NamespaceId::SYSTEM,
 		name: "test_dict".to_string(),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint8,
+		id_type: ValueType::Uint64,
 	}
 }
 

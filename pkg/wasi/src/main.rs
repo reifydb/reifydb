@@ -159,10 +159,10 @@ impl Bridge {
 		apply_bootstrap_configs(&multi, &single, &catalog_cache, &eventbus, configs, &runtime_context)?;
 
 		let commit_queue = CommitQueue::new(
-			ByteSize::from_bytes(multi.config().get_config_uint8(ConfigKey::CommitQueueBytes)),
+			ByteSize::from_bytes(multi.config().get_config_uint64(ConfigKey::CommitQueueBytes)),
 			true,
 			multi.current_version()?,
-			multi.config().get_config_uint8(ConfigKey::FlowLookupTrackerEntries) as usize,
+			multi.config().get_config_uint64(ConfigKey::FlowLookupTrackerEntries) as usize,
 			clock.clone(),
 		);
 		ioc = ioc.register(FlowQueuePosition(commit_queue.position("flow")));
@@ -278,7 +278,7 @@ fn parse_configs(msg: &JsonValue) -> Result<Vec<(ConfigKey, Value)>, Box<dyn Err
 		let n = raw.as_u64().ok_or_else(|| format!("config {name} must be an unsigned number"))?;
 		let value = match key.expected_types().first() {
 			Some(ValueType::Uint2) => Value::Uint2(u16::try_from(n)?),
-			Some(ValueType::Uint8) => Value::Uint8(n),
+			Some(ValueType::Uint64) => Value::Uint64(n),
 			other => return Err(format!("config {name} has unsupported type {other:?}").into()),
 		};
 		configs.push((key, value));

@@ -154,15 +154,15 @@ fn parse_typed_param(s: &str) -> Option<Value> {
 		"int1" => "Int1",
 		"int2" => "Int2",
 		"int4" => "Int4",
-		"int8" => "Int8",
+		"int64" => "Int64",
 		"int128" => "Int128",
 		"uint1" => "Uint1",
 		"uint2" => "Uint2",
 		"uint4" => "Uint4",
-		"uint8" => "Uint8",
+		"uint64" => "Uint64",
 		"uint128" => "Uint128",
 		"float4" => "Float4",
-		"float8" => "Float8",
+		"float64" => "Float64",
 		"decimal" => "Decimal",
 		"utf8" => "Utf8",
 		"blob" => "Blob",
@@ -198,12 +198,12 @@ fn parse_param_value(s: &str) -> Value {
 		return Value::Int4(i);
 	}
 	if let Ok(i) = s.parse::<i64>() {
-		return Value::Int8(i);
+		return Value::Int64(i);
 	}
 	if let Ok(f) = s.parse::<f64>()
 		&& let Ok(ordered) = reifydb_client::OrderedF64::try_from(f)
 	{
-		return Value::Float8(ordered);
+		return Value::Float64(ordered);
 	}
 
 	if s == "true" {
@@ -247,9 +247,9 @@ fn json_scalar_to_value(json: serde_json::Value) -> Value {
 		serde_json::Value::Bool(b) => Value::Boolean(b),
 		serde_json::Value::Number(n) => {
 			if let Some(i) = n.as_i64() {
-				Value::Int8(i)
+				Value::Int64(i)
 			} else {
-				Value::Float8(
+				Value::Float64(
 					reifydb_client::OrderedF64::try_from(n.as_f64().unwrap())
 						.expect("param literal float is not NaN"),
 				)

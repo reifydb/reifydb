@@ -952,7 +952,7 @@ fn a_released_through_overshoot_does_not_stall_or_overrun_the_pull() {
 fn a_tick_that_commits_must_still_drain_afterwards() {
 	let h = harness_with(
 		"CREATE TABLE app::t { id: int4, g: int4, v: int4 } with { time: processing }",
-		r#"CREATE DEFERRED VIEW app::v { g: int4, total: int8 } AS {
+		r#"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -1013,7 +1013,7 @@ fn a_tick_that_commits_must_still_drain_afterwards() {
 fn a_tick_commit_must_not_pass_itself_off_as_a_checkpoint() {
 	let h = harness_with(
 		"CREATE TABLE app::t { id: int4, g: int4, v: int4 } with { time: processing }",
-		r#"CREATE DEFERRED VIEW app::v { g: int4, total: int8 } AS {
+		r#"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -1423,7 +1423,7 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store() {
 	let h = harness_with(
 		"CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }",
-		"CREATE DEFERRED VIEW app::v { g: int4, total: int8 } \
+		"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } \
 		 AS { FROM app::t AGGREGATE { total: math::count(id) } BY { g } }",
 	);
 	let v0 = h.engine.current_version().expect("current version");

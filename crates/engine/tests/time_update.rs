@@ -101,7 +101,7 @@ fn a_ringbuffer_update_follows_the_same_life_as_a_table() {
 fn a_series_update_follows_the_same_life_as_a_table() {
 	// An update must keep #time from the populator, never from the series key or the clock.
 	let t = engine();
-	t.admin("CREATE SERIES test::metrics { ts: int8, note: utf8 } WITH { key: ts, time: processing }");
+	t.admin("CREATE SERIES test::metrics { ts: int64, note: utf8 } WITH { key: ts, time: processing }");
 	t.command(r#"INSERT test::metrics [{ ts: 1000, note: "before" }]"#);
 	let inserted_time = only_time(&t, "FROM test::metrics");
 
@@ -110,7 +110,7 @@ fn a_series_update_follows_the_same_life_as_a_table() {
 	assert_eq!(only_time(&t, "FROM test::metrics"), inserted_time, "processing-time series");
 
 	let t = engine();
-	t.admin("CREATE SERIES test::readings { ts: int8, at: datetime, v: int4 } WITH { key: ts, time: event(at) }");
+	t.admin("CREATE SERIES test::readings { ts: int64, at: datetime, v: int4 } WITH { key: ts, time: event(at) }");
 	t.command(&format!(r#"INSERT test::readings [{{ ts: 1000, at: {BLOCK_TIME}, v: 1 }}]"#));
 
 	t.mock_clock().advance_secs(365 * 24 * 60 * 60);

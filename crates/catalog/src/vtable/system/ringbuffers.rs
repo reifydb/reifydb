@@ -52,11 +52,11 @@ impl BaseVTable for SystemRingBuffers {
 
 		let ringbuffers = CatalogStore::list_ringbuffers(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, ringbuffers.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint8, ringbuffers.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, ringbuffers.len());
+		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, ringbuffers.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, ringbuffers.len());
-		let mut capacities = ColumnBuilder::with_capacity(ValueType::Uint8, ringbuffers.len());
-		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint8, ringbuffers.len());
+		let mut capacities = ColumnBuilder::with_capacity(ValueType::Uint64, ringbuffers.len());
+		let mut primary_keys = ColumnBuilder::with_capacity(ValueType::Uint64, ringbuffers.len());
 		let mut times = ColumnBuilder::with_capacity(ValueType::Utf8, ringbuffers.len());
 		let mut timestamps = ColumnBuilder::with_capacity(ValueType::Utf8, ringbuffers.len());
 
@@ -69,8 +69,8 @@ impl BaseVTable for SystemRingBuffers {
 				ringbuffer
 					.primary_key
 					.map(|pk| pk.id.0)
-					.map(Value::Uint8)
-					.unwrap_or(Value::none_of(ValueType::Uint8)),
+					.map(Value::Uint64)
+					.unwrap_or(Value::none_of(ValueType::Uint64)),
 			);
 			times.push(ringbuffer.time.domain().as_str());
 			match ringbuffer.time.ts() {

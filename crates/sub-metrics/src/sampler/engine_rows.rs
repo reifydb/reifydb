@@ -107,7 +107,7 @@ pub(crate) fn latency_rows(engine: &StandardEngine) -> Result<Vec<MetricsRow>, V
 		};
 		rows.push(MetricsRow {
 			dimensions: vec![
-				Value::Uint8(view.id().0),
+				Value::Uint64(view.id().0),
 				Value::Utf8(format!("{}::{}", namespace.name(), view.name())),
 			],
 			measures,

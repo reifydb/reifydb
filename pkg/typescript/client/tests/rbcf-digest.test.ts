@@ -9,7 +9,7 @@ import { decodeTypeInfo } from "../src/rbcf/typeinfo";
 import { decodeAnyValue } from "../src/rbcf/encoding/plain";
 import { decodeJsonResponse } from "../src/json-decode";
 
-const FLOAT8: DigestType = { Digest: { inner: "Float8", accuracy: 10_000 } };
+const FLOAT64: DigestType = { Digest: { inner: "Float64", accuracy: 10_000 } };
 const DURATION: DigestType = { Digest: { inner: "Duration", accuracy: 100_000 } };
 
 const SAMPLE = [
@@ -38,7 +38,7 @@ const OFFSETS_AT = 87;
 const EXTRA_AT = 103;
 
 const RUST_FRAME_COLUMNS: WireFrame[] = [
-    { columns: [{ name: "d", type: { Option: FLOAT8 }, payload: [SAMPLE_HEX, NONE_VALUE, EMPTY_HEX] }] },
+    { columns: [{ name: "d", type: { Option: FLOAT64 }, payload: [SAMPLE_HEX, NONE_VALUE, EMPTY_HEX] }] },
 ];
 
 function patched(at: number, bytes: number[]): Uint8Array {
@@ -58,7 +58,7 @@ describe("RBCF digest column", () => {
         expect((rows[0].d as DigestValue).count).toBe(7n);
         expect(rows[0].d.toString()).toBe("digest(n: 7)");
         expect(rows[1].d).toBeInstanceOf(NoneValue);
-        expect((rows[1].d as NoneValue).innerType).toEqual(FLOAT8);
+        expect((rows[1].d as NoneValue).innerType).toEqual(FLOAT64);
         expect((rows[2].d as DigestValue).count).toBe(0n);
     });
 
@@ -81,7 +81,7 @@ describe("RBCF digest column", () => {
         // A row digest with another accuracy would merge wrongly later, so decode must refuse it.
         const bytes = patched(EXTRA_AT + 1, [0x20, 0x4e, 0x00, 0x00]);
         expect(() => rbcf.decode(bytes))
-            .toThrow("digest in row 0 is Digest(Float8, 0.01) but the column is Digest(Float8, 0.02)");
+            .toThrow("digest in row 0 is Digest(Float64, 0.01) but the column is Digest(Float64, 0.02)");
     });
 
     it("rejects column params that are not a valid digest type", () => {
@@ -106,9 +106,9 @@ describe("RBCF digest column", () => {
 
     it("refuses to encode a present row that is not a digest of the column type", () => {
         // An empty or mismatched present row would otherwise be written as a none or a wrong digest.
-        const column = (payload: string[]): WireFrame[] => [{ columns: [{ name: "d", type: FLOAT8, payload }] }];
-        expect(() => rbcf.encode(column([""]))).toThrow("as Digest(Float8, 0.01)");
-        expect(() => rbcf.encode(column([DURATION_MS_HEX]))).toThrow("but the type is Digest(Float8, 0.01)");
+        const column = (payload: string[]): WireFrame[] => [{ columns: [{ name: "d", type: FLOAT64, payload }] }];
+        expect(() => rbcf.encode(column([""]))).toThrow("as Digest(Float64, 0.01)");
+        expect(() => rbcf.encode(column([DURATION_MS_HEX]))).toThrow("but the type is Digest(Float64, 0.01)");
         expect(() => rbcf.encode(column(["0x01"]))).toThrow("digest encoding ends early");
     });
 });
@@ -118,7 +118,7 @@ describe("RBCF digest typeinfo", () => {
         expect(decodeTypeInfo(new Uint8Array([30, 18, 0x39, 0x30, 0, 0]), 0))
             .toEqual({ name: "Digest(Duration, 0.012345)", nextPos: 6 });
         expect(decodeTypeInfo(new Uint8Array([(1 << 6) | 30, 3, 0x10, 0x27, 0, 0]), 0))
-            .toEqual({ name: "Option(Digest(Float8, 0.01))", nextPos: 6 });
+            .toEqual({ name: "Option(Digest(Float64, 0.01))", nextPos: 6 });
     });
 
     it("rejects an unsupported inner type, an accuracy out of range and truncated params", () => {
@@ -144,7 +144,7 @@ describe("RBCF digest inside an Any value", () => {
 describe("JSON digest response", () => {
     it("decodes digest rows through the envelope types", () => {
         const response = [{
-            types: { d: { id: "Option", underlying: { id: "Digest", underlying: { id: "Float8" }, accuracy: 10000 } } },
+            types: { d: { id: "Option", underlying: { id: "Digest", underlying: { id: "Float64" }, accuracy: 10000 } } },
             rows: [{ d: SAMPLE_HEX }, { d: null }],
         }];
         const [rows] = decodeJsonResponse(response);

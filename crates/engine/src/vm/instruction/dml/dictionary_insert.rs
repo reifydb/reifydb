@@ -124,7 +124,7 @@ pub(crate) fn insert_dictionary(
 		return batch(vec![
 			factory::utf8("namespace", vec![namespace.name()]),
 			factory::utf8("dictionary", vec![dictionary.name.clone()]),
-			factory::uint8("inserted", vec![0]),
+			factory::uint64("inserted", vec![0]),
 		]);
 	}
 
@@ -205,7 +205,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 				.collect();
 			factory::uint4("id", vals)
 		}
-		ValueType::Uint8 => {
+		ValueType::Uint64 => {
 			let vals: Vec<u64> = ids
 				.iter()
 				.map(|id| match id {
@@ -213,7 +213,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 					_ => 0,
 				})
 				.collect();
-			factory::uint8("id", vals)
+			factory::uint64("id", vals)
 		}
 		ValueType::Uint128 => {
 			let vals: Vec<u128> = ids
@@ -233,7 +233,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 					_ => 0,
 				})
 				.collect();
-			factory::uint8("id", vals)
+			factory::uint64("id", vals)
 		}
 	};
 

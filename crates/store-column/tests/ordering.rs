@@ -69,15 +69,15 @@ fn ids(version: u128) -> [Uuid; 4] {
 
 fn digest_type() -> ValueType {
 	ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	}
 }
 
 fn digest(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	Value::Digest(Box::new(digest))
 }
@@ -92,15 +92,15 @@ fn fixtures() -> Vec<(ValueType, Vec<Value>)> {
 		(ValueType::Int1, [i8::MIN, -1, 0, 1, i8::MAX].map(Value::Int1).to_vec()),
 		(ValueType::Int2, [i16::MIN, -1, 0, 1, i16::MAX].map(Value::Int2).to_vec()),
 		(ValueType::Int4, [i32::MIN, -1, 0, 1, i32::MAX].map(Value::Int4).to_vec()),
-		(ValueType::Int8, [i64::MIN, -1, 0, 1, i64::MAX].map(Value::Int8).to_vec()),
+		(ValueType::Int64, [i64::MIN, -1, 0, 1, i64::MAX].map(Value::Int64).to_vec()),
 		(ValueType::Int128, [i128::MIN, -128, -1, 0, 5, i128::MAX].map(Value::Int128).to_vec()),
 		(ValueType::Uint1, [0, 1, u8::MAX].map(Value::Uint1).to_vec()),
 		(ValueType::Uint2, [0, 1, u16::MAX].map(Value::Uint2).to_vec()),
 		(ValueType::Uint4, [0, 1, u32::MAX].map(Value::Uint4).to_vec()),
-		(ValueType::Uint8, [0, 1, u64::MAX].map(Value::Uint8).to_vec()),
+		(ValueType::Uint64, [0, 1, u64::MAX].map(Value::Uint64).to_vec()),
 		(ValueType::Uint128, [0, 1, 255, 256, u128::MAX].map(Value::Uint128).to_vec()),
 		(ValueType::Float4, [f32::NEG_INFINITY, -1.5, 0.0, 1.5, f32::INFINITY].map(Value::float4).to_vec()),
-		(ValueType::Float8, [f64::NEG_INFINITY, -1.5, 0.0, 1.5, f64::INFINITY].map(Value::float8).to_vec()),
+		(ValueType::Float64, [f64::NEG_INFINITY, -1.5, 0.0, 1.5, f64::INFINITY].map(Value::float64).to_vec()),
 		(
 			ValueType::Decimal {
 				precision: Precision::MAX,
@@ -285,17 +285,17 @@ fn the_fixtures_cover_every_ordered_type() {
 	let ordered = [
 		ValueType::Boolean,
 		ValueType::Float4,
-		ValueType::Float8,
+		ValueType::Float64,
 		ValueType::Int1,
 		ValueType::Int2,
 		ValueType::Int4,
-		ValueType::Int8,
+		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
-		ValueType::Uint8,
+		ValueType::Uint64,
 		ValueType::Uint128,
 		ValueType::Date,
 		ValueType::DateTime,

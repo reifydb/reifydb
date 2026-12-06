@@ -1,4 +1,4 @@
-Field { name: "-a", data_type: Int8, nullable: true } ["-1", "-2", "none"]
+Field { name: "-a", data_type: Int64, nullable: true } ["-1", "-2", "none"]
 Field { name: "-a", data_type: Int128, nullable: true } ["-1", "-2", "none"]
 Field { name: "-a", data_type: Int32, nullable: true } ["-1", "-2", "none"]
 Field { name: "-a", data_type: Int64, nullable: true } ["-1", "-2", "none"]

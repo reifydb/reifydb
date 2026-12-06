@@ -13,7 +13,7 @@ fn casts_duration_values() {
 
 #[test]
 fn rejects_other_temporal_and_numeric() {
-	let cfg = config(vec![("t", Value::Time(Time::midnight())), ("n", Value::Uint8(60))]);
+	let cfg = config(vec![("t", Value::Time(Time::midnight())), ("n", Value::Uint64(60))]);
 	assert_eq!(rejected(cfg.duration("t"), "t"), "CONV_006", "a time does not coerce to a duration");
 	assert_eq!(rejected(cfg.duration("n"), "n"), "CONV_006", "a raw integer does not coerce to a duration");
 }

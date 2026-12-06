@@ -80,7 +80,7 @@ fn request_history_batch(pending: &[RequestExecutedEvent]) -> Result<RecordBatch
 		factory::duration("total", pending.iter().map(|event| *event.total())),
 		factory::duration("compute", pending.iter().map(|event| *event.compute())),
 		factory::bool("success", pending.iter().map(|event| *event.success())),
-		factory::uint8("statement_count", parts.iter().map(|(_, _, statements)| statements.len() as u64)),
+		factory::uint64("statement_count", parts.iter().map(|(_, _, statements)| statements.len() as u64)),
 		factory::utf8(
 			"normalized_rql",
 			parts.iter().map(|(_, _, statements)| {
@@ -101,11 +101,11 @@ fn statement_metrics_batch(
 			"normalized_rql",
 			snapshot.iter().map(|(_, aggregate)| aggregate.normalized_rql().to_string()),
 		),
-		factory::uint8("calls", snapshot.iter().map(|(_, aggregate)| aggregate.calls())),
+		factory::uint64("calls", snapshot.iter().map(|(_, aggregate)| aggregate.calls())),
 		factory::duration("total", snapshot.iter().map(|(_, aggregate)| aggregate.total_duration())),
 		factory::duration("mean", snapshot.iter().map(|(_, aggregate)| aggregate.mean_duration())),
 		factory::duration("max", snapshot.iter().map(|(_, aggregate)| aggregate.duration_max())),
-		factory::uint8("total_rows", snapshot.iter().map(|(_, aggregate)| aggregate.total_rows())),
-		factory::uint8("errors", snapshot.iter().map(|(_, aggregate)| aggregate.errors())),
+		factory::uint64("total_rows", snapshot.iter().map(|(_, aggregate)| aggregate.total_rows())),
+		factory::uint64("errors", snapshot.iter().map(|(_, aggregate)| aggregate.errors())),
 	])
 }

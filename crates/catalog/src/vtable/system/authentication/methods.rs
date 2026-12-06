@@ -51,7 +51,7 @@ impl BaseVTable for SystemAuthenticationMethods {
 
 		let methods = CatalogStore::list_all_authentication_methods(txn)?;
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, methods.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, methods.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, methods.len());
 		let mut ttls = ColumnBuilder::with_capacity(ValueType::Duration, methods.len());
 		let mut promote_guests = ColumnBuilder::with_capacity(ValueType::Boolean, methods.len());

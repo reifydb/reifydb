@@ -71,16 +71,16 @@ pub fn to_field(name: &str, field_type: &FieldType) -> Field {
 		ValueType::Int1 => field(DataType::Int8),
 		ValueType::Int2 => field(DataType::Int16),
 		ValueType::Int4 => field(DataType::Int32),
-		ValueType::Int8 => field(DataType::Int64),
+		ValueType::Int64 => field(DataType::Int64),
 		ValueType::Uint1 => match field_type.sumtype {
 			Some(id) => field(DataType::UInt8).with_extension_type(SumTypeTag(id)),
 			None => field(DataType::UInt8),
 		},
 		ValueType::Uint2 => field(DataType::UInt16),
 		ValueType::Uint4 => field(DataType::UInt32),
-		ValueType::Uint8 => field(DataType::UInt64),
+		ValueType::Uint64 => field(DataType::UInt64),
 		ValueType::Float4 => field(DataType::Float32),
-		ValueType::Float8 => field(DataType::Float64),
+		ValueType::Float64 => field(DataType::Float64),
 		ValueType::Decimal {
 			precision,
 			scale,
@@ -190,13 +190,13 @@ fn untagged(field: &Field) -> Result<ValueType, ValueError> {
 		DataType::Int8 => ValueType::Int1,
 		DataType::Int16 => ValueType::Int2,
 		DataType::Int32 => ValueType::Int4,
-		DataType::Int64 => ValueType::Int8,
+		DataType::Int64 => ValueType::Int64,
 		DataType::UInt8 => ValueType::Uint1,
 		DataType::UInt16 => ValueType::Uint2,
 		DataType::UInt32 => ValueType::Uint4,
-		DataType::UInt64 => ValueType::Uint8,
+		DataType::UInt64 => ValueType::Uint64,
 		DataType::Float32 => ValueType::Float4,
-		DataType::Float64 => ValueType::Float8,
+		DataType::Float64 => ValueType::Float64,
 		DataType::Decimal128(precision, scale) | DataType::Decimal256(precision, scale) => {
 			decimal(*precision, *scale)?
 		}

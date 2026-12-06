@@ -45,7 +45,7 @@ impl<'a> Routine<FunctionContext<'a>> for Sum {
 	}
 
 	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
-		sum_type(input_types.first().cloned().unwrap_or(ValueType::Int8), iter::empty())
+		sum_type(input_types.first().cloned().unwrap_or(ValueType::Int64), iter::empty())
 	}
 
 	fn execute(
@@ -104,12 +104,12 @@ fn sum_type<'a>(input: ValueType, sums: impl Iterator<Item = &'a Value>) -> Valu
 		ValueType::Int1
 		| ValueType::Int2
 		| ValueType::Int4
-		| ValueType::Int8
+		| ValueType::Int64
 		| ValueType::Int128
 		| ValueType::Uint1
 		| ValueType::Uint2
 		| ValueType::Uint4
-		| ValueType::Uint8
+		| ValueType::Uint64
 		| ValueType::Uint128 => ValueType::promote(input.clone(), input),
 		other => other,
 	}
@@ -119,12 +119,12 @@ fn widen(value: Value) -> Value {
 	match value {
 		Value::Int1(v) => Value::Int2(v.into()),
 		Value::Int2(v) => Value::Int4(v.into()),
-		Value::Int4(v) => Value::Int8(v.into()),
-		Value::Int8(v) => Value::Int128(v.into()),
+		Value::Int4(v) => Value::Int64(v.into()),
+		Value::Int64(v) => Value::Int128(v.into()),
 		Value::Uint1(v) => Value::Uint2(v.into()),
 		Value::Uint2(v) => Value::Uint4(v.into()),
-		Value::Uint4(v) => Value::Uint8(v.into()),
-		Value::Uint8(v) => Value::Uint128(v.into()),
+		Value::Uint4(v) => Value::Uint64(v.into()),
+		Value::Uint64(v) => Value::Uint128(v.into()),
 		other => other,
 	}
 }

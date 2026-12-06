@@ -91,7 +91,7 @@ fn a_system_timestamp_key_is_rejected_by_name() {
 #[test]
 fn a_bare_digest_column_still_reads_an_empty_slot_marker_as_none() {
 	// RBCF keeps empty slots in a bare digest column, so rejecting the JSON marker splits the formats.
-	let ty = json!({"id": "Digest", "underlying": {"id": "Float8"}, "accuracy": 10000});
+	let ty = json!({"id": "Digest", "underlying": {"id": "Float64"}, "accuracy": 10000});
 
 	let frames = decode(one_column(ty, vec![NONE_MARKER.to_string()])).expect("an empty digest slot must decode");
 

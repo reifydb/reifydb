@@ -50,7 +50,7 @@ impl BaseVTable for SystemGrantedRoles {
 		let granted_roles = CatalogStore::list_all_granted_roles(txn)?;
 
 		let mut identities = ColumnBuilder::with_capacity(ValueType::IdentityId, granted_roles.len());
-		let mut role_ids = ColumnBuilder::with_capacity(ValueType::Uint8, granted_roles.len());
+		let mut role_ids = ColumnBuilder::with_capacity(ValueType::Uint64, granted_roles.len());
 
 		for ir in granted_roles {
 			identities.push(ir.identity);

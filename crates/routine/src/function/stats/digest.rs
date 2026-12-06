@@ -273,7 +273,7 @@ impl Accumulator for DigestAccumulator {
 		let digests = mem::take(&mut self.digests);
 		let output = match (self.seen.take(), self.accuracy) {
 			(Some((inner, accuracy)), _) => digest_type(inner, accuracy),
-			(None, Some(accuracy)) => digest_type(ValueType::Float8, accuracy),
+			(None, Some(accuracy)) => digest_type(ValueType::Float64, accuracy),
 			(None, None) => {
 				let keys: Vec<GroupId> = digests.into_iter().map(|(group, _)| group).collect();
 				let data = none(self.kind_name(), keys.len());

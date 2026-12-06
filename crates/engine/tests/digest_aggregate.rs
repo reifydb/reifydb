@@ -102,7 +102,7 @@ fn text<T: ToString>(value: Option<T>) -> String {
 fn create_table(t: &TestEngine) {
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE TABLE test::t { g: int4, f: Option(float8), i: Option(int4), d: Option(duration), a: int4, b: Option(int4), c: Option(int8) }",
+		"CREATE TABLE test::t { g: int4, f: Option(float64), i: Option(int4), d: Option(duration), a: int4, b: Option(int4), c: Option(int64) }",
 	);
 }
 
@@ -139,7 +139,7 @@ fn in_group(row: &Row, group: Option<i32>) -> bool {
 }
 
 fn float_values(group: Option<i32>) -> Vec<Value> {
-	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.f.map(Value::float8)).collect()
+	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.f.map(Value::float64)).collect()
 }
 
 fn int_values(group: Option<i32>) -> Vec<Value> {
@@ -233,17 +233,17 @@ fn a_digest_without_by_equals_the_oracle_and_renders_its_count() {
 
 	let frames = query(&t, "FROM test::t | aggregate { d: stats::digest(f, 0.01) }").unwrap();
 
-	let expected = oracle(ValueType::Float8, 10_000, &float_values(None)).unwrap();
+	let expected = oracle(ValueType::Float64, 10_000, &float_values(None)).unwrap();
 	assert_eq!(column_values(&frames, "d"), vec![Value::Digest(Box::new(expected))]);
 	assert!(frames[0].to_string().contains("digest(n: 6)"), "rendered:\n{}", frames[0]);
 }
 
 #[test]
-fn float8_digests_by_group_read_like_the_oracle() {
+fn float64_digests_by_group_read_like_the_oracle() {
 	// A value routed to the wrong group or a none counted as zero moves p99 or the digest away from the oracle.
 	assert_groups_match_oracle(
 		"FROM test::t | aggregate { d: stats::digest(f, 0.01) } by { g } | map { g, d, p: stats::approx_percentile(d, 0.99) }",
-		ValueType::Float8,
+		ValueType::Float64,
 		float_values,
 	);
 }
@@ -293,13 +293,13 @@ fn merging_group_digests_equals_one_digest_built_from_every_raw_value() {
 	)
 	.unwrap();
 
-	let expected = oracle(ValueType::Float8, 10_000, &float_values(None)).unwrap();
+	let expected = oracle(ValueType::Float64, 10_000, &float_values(None)).unwrap();
 	assert_eq!(column_values(&frames, "m"), vec![Value::Digest(Box::new(expected))]);
 }
 
 #[test]
 fn a_digest_over_an_expression_equals_a_digest_over_a_column_holding_it() {
-	// c must equal a - b as int8, otherwise the digests differ by input type instead of by the rows read.
+	// c must equal a - b as int64, otherwise the digests differ by input type instead of by the rows read.
 	let t = engine();
 
 	let frames = query(
@@ -326,8 +326,8 @@ fn two_accuracies_give_different_answers_that_each_match_their_own_oracle() {
 	)
 	.unwrap();
 
-	let fine = oracle(ValueType::Float8, 1_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
-	let coarse = oracle(ValueType::Float8, 100_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
+	let fine = oracle(ValueType::Float64, 1_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
+	let coarse = oracle(ValueType::Float64, 100_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
 	assert_ne!(fine, coarse, "the chosen values must separate the two accuracies");
 	assert_eq!(column_values(&frames, "fine"), vec![fine]);
 	assert_eq!(column_values(&frames, "coarse"), vec![coarse]);
@@ -345,7 +345,7 @@ fn an_accuracy_with_a_trailing_zero_builds_the_same_digest_type() {
 	assert_eq!(
 		column_type(&frames, "y"),
 		ValueType::Digest {
-			inner: Box::new(ValueType::Float8),
+			inner: Box::new(ValueType::Float64),
 			accuracy: 10_000
 		}
 	);
@@ -471,8 +471,8 @@ fn a_duration_with_a_month_part_fails_the_query() {
 }
 
 #[test]
-fn an_empty_raw_input_gives_a_float8_digest_column() {
-	// With no value seen the input type is unknown, so the column must still be a digest with a float8 inner type.
+fn an_empty_raw_input_gives_a_float64_digest_column() {
+	// With no value seen the input type is unknown, so the column must still be a digest with a float64 inner type.
 	let t = engine();
 	let empty = empty_engine();
 
@@ -482,13 +482,13 @@ fn an_empty_raw_input_gives_a_float8_digest_column() {
 	assert_eq!(column_values(&frames, "d").len(), 1, "one group of none values must give one row");
 	assert!(matches!(column_values(&frames, "d")[0], Value::None { .. }), "an all-none group must give none");
 	let expected = ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 50_000,
 	};
 	for (ty, input) in [(column_type(&frames, "d"), "an all-none group"), (column_type(&no_rows, "d"), "no rows")] {
 		assert!(
 			ty == expected || ty == ValueType::Option(Box::new(expected.clone())),
-			"{input} must give a digest of float8 at the written accuracy, got {ty:?}"
+			"{input} must give a digest of float64 at the written accuracy, got {ty:?}"
 		);
 	}
 }

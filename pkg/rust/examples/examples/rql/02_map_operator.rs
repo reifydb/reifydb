@@ -148,8 +148,8 @@ map {
 		create table sales::orders {
 			id: int4,
 			customer: utf8,
-			subtotal: float8,
-			discount_percent: float8
+			subtotal: float64,
+			discount_percent: float64
 		}
 		"#,
 		Params::None,

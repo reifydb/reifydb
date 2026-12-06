@@ -105,9 +105,9 @@ async function resolveProcedureKinds(executor: Executor): Promise<readonly strin
 function typeColorClass(typeName: string): string | undefined {
   const base = typeName.replace(/\?$/, '');
   switch (base) {
-    case 'Float4': case 'Float8':
-    case 'Int1': case 'Int2': case 'Int4': case 'Int8': case 'Int128':
-    case 'Uint1': case 'Uint2': case 'Uint4': case 'Uint8': case 'Uint128':
+    case 'Float4': case 'Float64':
+    case 'Int1': case 'Int2': case 'Int4': case 'Int64': case 'Int128':
+    case 'Uint1': case 'Uint2': case 'Uint4': case 'Uint64': case 'Uint128':
     case 'Decimal':
       return 'rdb-catalog__node-type--numeric';
     case 'Utf8': case 'Blob':

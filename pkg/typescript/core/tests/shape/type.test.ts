@@ -9,7 +9,7 @@ describe('shapeType', () => {
     it('gives the wire type of primitive, value and nested option shapes', () => {
         expect(shapeType(Shape.int4())).toBe('Int4');
         expect(shapeType(Shape.utf8Value())).toBe('Utf8');
-        expect(shapeType(Shape.option(Shape.option(Shape.int8())))).toEqual({Option: {Option: 'Int8'}});
+        expect(shapeType(Shape.option(Shape.option(Shape.int64())))).toEqual({Option: {Option: 'Int64'}});
     });
 
     it('throws for object and array shapes, since a None typed from them would carry no real wire type', () => {

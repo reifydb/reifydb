@@ -70,8 +70,8 @@ impl BaseVTable for SystemVirtualTableColumns {
 		}
 
 		let columns = vec![
-			factory::uint8("id", column_ids),
-			factory::uint8("vtable_id", vtable_ids),
+			factory::uint64("id", column_ids),
+			factory::uint64("vtable_id", vtable_ids),
 			factory::utf8("name", names),
 			factory::utf8("type", types),
 			factory::uint2("ordinal", ordinals),

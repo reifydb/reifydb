@@ -118,8 +118,8 @@ fn empty_supported_ops_is_unreachable() {
 
 fn well_formed_builder() -> ChaosHarnessBuilder<NostateMount<NoOpOperator>> {
 	ChaosHarness::<NostateMount<NoOpOperator>>::builder()
-		.with_input_shape(shape(&[("k", ValueType::Uint8), ("v", ValueType::Float8)]))
-		.with_output_shape(shape(&[("k", ValueType::Uint8), ("v", ValueType::Float8)]))
+		.with_input_shape(shape(&[("k", ValueType::Uint64), ("v", ValueType::Float64)]))
+		.with_output_shape(shape(&[("k", ValueType::Uint64), ("v", ValueType::Float64)]))
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["k"])
 		.with_column("k", samplers::u64_range(1..1000))
@@ -152,11 +152,11 @@ fn build_rejects_typoed_output_key() {
 fn build_rejects_input_columns_without_samplers() {
 	let result = ChaosHarness::<NostateMount<NoOpOperator>>::builder()
 		.with_input_shape(shape(&[
-			("k", ValueType::Uint8),
-			("v", ValueType::Float8),
-			("missing", ValueType::Int8),
+			("k", ValueType::Uint64),
+			("v", ValueType::Float64),
+			("missing", ValueType::Int64),
 		]))
-		.with_output_shape(shape(&[("k", ValueType::Uint8)]))
+		.with_output_shape(shape(&[("k", ValueType::Uint64)]))
 		.with_key_strategy(KeyStrategy::Sequential)
 		.with_output_key(["k"])
 		.with_column("k", samplers::u64_range(1..1000))
@@ -178,7 +178,7 @@ fn build_rejects_missing_required_fields() {
 
 	let err = expect_build_err(
 		ChaosHarness::<NostateMount<NoOpOperator>>::builder()
-			.with_input_shape(shape(&[("k", ValueType::Uint8)]))
+			.with_input_shape(shape(&[("k", ValueType::Uint64)]))
 			.build(),
 		"no output_shape",
 	);
@@ -186,8 +186,8 @@ fn build_rejects_missing_required_fields() {
 
 	let err = expect_build_err(
 		ChaosHarness::<NostateMount<NoOpOperator>>::builder()
-			.with_input_shape(shape(&[("k", ValueType::Uint8)]))
-			.with_output_shape(shape(&[("k", ValueType::Uint8)]))
+			.with_input_shape(shape(&[("k", ValueType::Uint64)]))
+			.with_output_shape(shape(&[("k", ValueType::Uint64)]))
 			.build(),
 		"no key_strategy",
 	);
@@ -195,8 +195,8 @@ fn build_rejects_missing_required_fields() {
 
 	let err = expect_build_err(
 		ChaosHarness::<NostateMount<NoOpOperator>>::builder()
-			.with_input_shape(shape(&[("k", ValueType::Uint8)]))
-			.with_output_shape(shape(&[("k", ValueType::Uint8)]))
+			.with_input_shape(shape(&[("k", ValueType::Uint64)]))
+			.with_output_shape(shape(&[("k", ValueType::Uint64)]))
 			.with_key_strategy(KeyStrategy::Sequential)
 			.build(),
 		"no output_key",
@@ -205,8 +205,8 @@ fn build_rejects_missing_required_fields() {
 
 	let err = expect_build_err(
 		ChaosHarness::<NostateMount<NoOpOperator>>::builder()
-			.with_input_shape(shape(&[("k", ValueType::Uint8)]))
-			.with_output_shape(shape(&[("k", ValueType::Uint8)]))
+			.with_input_shape(shape(&[("k", ValueType::Uint64)]))
+			.with_output_shape(shape(&[("k", ValueType::Uint64)]))
 			.with_key_strategy(KeyStrategy::Sequential)
 			.with_output_key(["k"])
 			.with_column("k", samplers::u64_range(1..1000))

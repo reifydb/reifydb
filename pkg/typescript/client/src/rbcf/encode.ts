@@ -131,7 +131,7 @@ function placeholderFor(base: TypeName): string {
         case "Blob":
         case "Any": return "";
         case "Float4":
-        case "Float8": return "0";
+        case "Float64": return "0";
         case "Date": return "1970-01-01";
         case "DateTime": return "1970-01-01T00:00:00.000000000Z";
         case "Time": return "00:00:00.000000000";
@@ -162,7 +162,7 @@ function encodePlainData(base: TypeName, cells: string[]): EncodedData {
         case "Int4":
             for (const s of cells) w.i32(parseIntStrict(s));
             return empty(w);
-        case "Int8":
+        case "Int64":
             for (const s of cells) w.i64(BigInt(s));
             return empty(w);
         case "Int128":
@@ -177,7 +177,7 @@ function encodePlainData(base: TypeName, cells: string[]): EncodedData {
         case "Uint4":
             for (const s of cells) w.u32(Number(s));
             return empty(w);
-        case "Uint8":
+        case "Uint64":
             for (const s of cells) w.u64(BigInt(s));
             return empty(w);
         case "Uint128":
@@ -186,7 +186,7 @@ function encodePlainData(base: TypeName, cells: string[]): EncodedData {
         case "Float4":
             for (const s of cells) w.f32(parseFloatStrict(s));
             return empty(w);
-        case "Float8":
+        case "Float64":
             for (const s of cells) w.f64(parseFloatStrict(s));
             return empty(w);
         case "Utf8": {

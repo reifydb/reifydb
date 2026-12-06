@@ -636,8 +636,8 @@ fn budget_bounds_the_tick_and_cursor_resumes_on_the_next() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(2));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(2));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }, { v: 5 }]");
 	age_past_ttl(&test);
 
@@ -736,9 +736,9 @@ fn a_row_expiry_floor_the_clock_cannot_place_evicts_nothing() {
 fn series_eviction_never_loses_the_count_of_an_unchecked_bulk_landing_mid_batch() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create series test::s { k: int8, v: int4 } WITH { time: processing, key: k, row: { ttl: 1h } }");
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(50));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(1_000));
+	test.admin("create series test::s { k: int64, v: int4 } WITH { time: processing, key: k, row: { ttl: 1h } }");
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(50));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1_000));
 	let expired: Vec<String> = (0..4_000).map(|k| format!("{{ k: {k}, v: 1 }}")).collect();
 	test.command(&format!("INSERT test::s [{}]", expired.join(", ")));
 	age_past_ttl(&test);
@@ -912,8 +912,8 @@ fn budget_exhausted_with_a_live_cursor_yields_for_catchup() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(2));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(2));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }, { v: 5 }, { v: 6 }]");
 	age_past_ttl(&test);
 
@@ -938,8 +938,8 @@ fn budget_exhausted_at_an_object_boundary_yields_on_unvisited_work() {
 	test.admin("create namespace test;");
 	test.admin("create table test::t1 { v: int4 } with { time: processing, row: { ttl: 1h } }");
 	test.admin("create table test::t2 { v: int4 } with { time: processing, row: { ttl: 1h } }");
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(2));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(1));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1));
 	test.command("INSERT test::t1 [{ v: 1 }, { v: 2 }]");
 	test.command("INSERT test::t2 [{ v: 1 }, { v: 2 }]");
 	age_past_ttl(&test);
@@ -968,8 +968,8 @@ fn a_pass_over_objects_with_nothing_to_evict_reports_exhausted() {
 			"create table test::{name} {{ v: int4 }} with {{ time: processing, row: {{ ttl: 1h }} }}"
 		));
 	}
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(2));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(2));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
 	age_past_ttl(&test);
 	for name in ["t1", "t2", "t3", "t4"] {
 		test.command(&format!("INSERT test::{name} [{{ v: 1 }}, {{ v: 2 }}]"));
@@ -1005,8 +1005,8 @@ fn every_object_is_visited_across_ticks_when_backlog_exceeds_the_budget() {
 			"INSERT test::{name} [{{ v: 1 }}, {{ v: 2 }}, {{ v: 3 }}, {{ v: 4 }}, {{ v: 5 }}, {{ v: 6 }}]"
 		));
 	}
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(2));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(2));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
 	age_past_ttl(&test);
 
 	let mut state = EvictorState::default();
@@ -1030,8 +1030,8 @@ fn the_reported_floor_spans_every_eligible_object_not_only_the_visited_ones() {
 	test.admin("create namespace test;");
 	test.admin("create table test::short { v: int4 } with { time: processing, row: { ttl: 1h } }");
 	test.admin("create table test::long { v: int4 } with { time: processing, row: { ttl: 4h } }");
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(2));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(1));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1));
 
 	test.mock_clock().advance_secs(FOUR_HOURS.seconds() + HOUR.seconds());
 	test.command("INSERT test::short [{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }]");
@@ -1066,8 +1066,8 @@ fn the_reported_floor_does_not_regress_when_the_rotation_reaches_a_longer_ttl() 
 	test.admin("create namespace test;");
 	test.admin("create table test::short { v: int4 } with { time: processing, row: { ttl: 1h } }");
 	test.admin("create table test::long { v: int4 } with { time: processing, row: { ttl: 4h } }");
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(2));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(1));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1));
 
 	test.mock_clock().advance_secs(FOUR_HOURS.seconds() + HOUR.seconds());
 	test.command("INSERT test::short [{ v: 1 }, { v: 2 }]");
@@ -1181,7 +1181,7 @@ fn a_view_group_member_registers_its_own_persistent_flag() {
 	test.admin("create namespace test;");
 	test.admin("create table test::events { id: int4, ts: datetime } with { time: event(ts) }");
 	test.admin(
-		"create deferred windowed view group test::g { c: int8 } with { members: [ { view: test::g1, duration: 1s, row: { ttl: 1h, persistent: false } }, { view: test::g2, duration: 1m, row: { ttl: 2h } } ] } as { from test::events window tumbling { c: math::count(id) } }",
+		"create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g1, duration: 1s, row: { ttl: 1h, persistent: false } }, { view: test::g2, duration: 1m, row: { ttl: 2h } } ] } as { from test::events window tumbling { c: math::count(id) } }",
 	);
 
 	let registered = registered_row_ttls(&test);
@@ -1345,8 +1345,8 @@ fn a_view_with_no_flow_and_no_expired_rows_reports_no_backlog() {
 #[test]
 fn a_table_backlog_still_yields_next_to_handed_off_views() {
 	let (test, bytes) = view_test();
-	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint8(1));
-	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint8(2));
+	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(1));
+	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
 	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }, { v: 3 }]");
 	let view = ttl_view(&test, "v", "", 3, &bytes);

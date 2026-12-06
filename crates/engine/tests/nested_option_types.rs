@@ -61,7 +61,7 @@ fn a_column_nested_past_the_type_tag_is_refused_at_create() {
 	for rql in [
 		format!("CREATE TABLE test::t {{ v: {d} }}"),
 		format!("CREATE RINGBUFFER test::rb {{ v: {d} }} WITH {{ capacity: 4 }}"),
-		format!("CREATE SERIES test::s {{ ts: int8, v: {d} }} WITH {{ key: ts }}"),
+		format!("CREATE SERIES test::s {{ ts: int64, v: {d} }} WITH {{ key: ts }}"),
 		format!("CREATE QUEUE test::q {{ v: {d} }} WITH {{ fifo: {{}} }}"),
 		format!("CREATE DEFERRED VIEW test::v {{ v: {d} }} AS {{ MAP {{ v: 1 }} }}"),
 		format!("CREATE DICTIONARY test::d FOR {d} AS uint4"),

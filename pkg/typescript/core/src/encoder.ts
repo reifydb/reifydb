@@ -54,11 +54,11 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
             } else if (value >= -2147483648 && value <= 2147483647) {
                 return { type: 'Int4', value: value.toString() };
             } else {
-                return { type: 'Int8', value: value.toString() };
+                return { type: 'Int64', value: value.toString() };
             }
         } else {
             // Floating point number
-            return { type: 'Float8', value: value.toString() };
+            return { type: 'Float64', value: value.toString() };
         }
     }
 
@@ -83,13 +83,13 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
             } else if (value <= BigInt(4294967295)) {
                 return { type: 'Uint4', value: value.toString() };
             } else if (value <= BigInt('18446744073709551615')) {
-                return { type: 'Uint8', value: value.toString() };
+                return { type: 'Uint64', value: value.toString() };
             } else {
                 return { type: 'Uint128', value: value.toString() };
             }
         } else {
             if (value >= BigInt('-9223372036854775808')) {
-                return { type: 'Int8', value: value.toString() };
+                return { type: 'Int64', value: value.toString() };
             } else {
                 return { type: 'Int128', value: value.toString() };
             }

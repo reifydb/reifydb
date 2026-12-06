@@ -87,22 +87,22 @@ export const RQL_KEYWORDS: readonly string[] = [
 
 export const RQL_LITERALS: readonly string[] = ['none', 'true', 'false'];
 
-const SIGNED_INTEGERS = ['int1', 'int2', 'int4', 'int8', 'int128', 'int'];
+const SIGNED_INTEGERS = ['int1', 'int2', 'int4', 'int64', 'int128', 'int'];
 
-const UNSIGNED_INTEGERS = ['uint1', 'uint2', 'uint4', 'uint8', 'uint128', 'uint'];
+const UNSIGNED_INTEGERS = ['uint1', 'uint2', 'uint4', 'uint64', 'uint128', 'uint'];
 
-const FLOATING_POINT = ['float4', 'float8'];
+const FLOATING_POINT = ['float4', 'float64'];
 
-const TEXT_AND_BINARY = ['utf8', 'blob', 'text'];
+const TEXT_AND_BINARY = ['utf8', 'blob'];
 
-const BOOLEAN = ['bool', 'boolean'];
+const BOOLEAN = ['bool'];
 
 const NUMERIC = ['decimal'];
 
-const TEMPORAL = ['date', 'datetime', 'time', 'duration', 'interval'];
+const TEMPORAL = ['date', 'datetime', 'time', 'duration'];
 
 const IDENTIFIERS_AND_UUIDS = [
-    'uuid4', 'uuid7', 'identityid', 'identity_id', 'dictionaryid', 'dictionary_id',
+    'uuid4', 'uuid7', 'identityid',
 ];
 
 const CONTAINERS = ['Option', 'List', 'Record', 'Tuple'];

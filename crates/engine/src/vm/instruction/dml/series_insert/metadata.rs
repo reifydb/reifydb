@@ -83,6 +83,6 @@ pub(crate) fn insert_series_result(namespace: &str, series: &str, inserted: u64)
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("series", Value::Utf8(series.to_string())),
-		("inserted", Value::Uint8(inserted)),
+		("inserted", Value::Uint64(inserted)),
 	])
 }

@@ -85,9 +85,9 @@ fn utf8(text: &str) -> Value {
 fn a_value_of_another_integer_width_hashes_as_the_declared_type() {
 	let keys = [key("$1", ValueType::Int4)];
 
-	assert_eq!(chosen(&keys, vec![("1", Value::Int8(3))]), ScanPartitions::One(Partition::of(&[Value::Int4(3)])));
+	assert_eq!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int4(3)])));
 	assert_eq!(chosen(&keys, vec![("1", Value::Uint1(3))]), ScanPartitions::One(Partition::of(&[Value::Int4(3)])));
-	assert_ne!(chosen(&keys, vec![("1", Value::Int8(3))]), ScanPartitions::One(Partition::of(&[Value::Int8(3)])));
+	assert_ne!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int64(3)])));
 }
 
 #[test]
@@ -95,9 +95,9 @@ fn a_value_that_cannot_be_the_declared_type_exactly_is_not_pruned() {
 	let int4 = [key("$1", ValueType::Int4)];
 	let utf8 = [key("$1", ValueType::Utf8)];
 
-	assert_eq!(chosen(&int4, vec![("1", Value::Int8(5_000_000_000))]), ScanPartitions::All);
+	assert_eq!(chosen(&int4, vec![("1", Value::Int64(5_000_000_000))]), ScanPartitions::All);
 	assert_eq!(chosen(&int4, vec![("1", Value::Utf8("3".to_string()))]), ScanPartitions::All);
-	assert_eq!(chosen(&int4, vec![("1", Value::float8(3.0))]), ScanPartitions::All);
+	assert_eq!(chosen(&int4, vec![("1", Value::float64(3.0))]), ScanPartitions::All);
 	assert_eq!(chosen(&int4, vec![("1", Value::none())]), ScanPartitions::All);
 	assert_eq!(chosen(&int4, vec![]), ScanPartitions::All);
 	assert_eq!(chosen(&utf8, vec![("1", Value::Int4(3))]), ScanPartitions::All);
@@ -157,7 +157,7 @@ fn a_dictionary_key_never_stored_scans_nothing_not_everything() {
 	admin.intern_values(&dictionary, vec![utf8("pool-a")]).unwrap();
 	let miss = [through(&dictionary, key("$pool", ValueType::Utf8))];
 	let with_other = [through(&dictionary, key("$pool", ValueType::Utf8)), key("$tier", ValueType::Int4)];
-	let symbols = symbols(vec![("pool", utf8("never")), ("tier", Value::Int8(5_000_000_000))]);
+	let symbols = symbols(vec![("pool", utf8("never")), ("tier", Value::Int64(5_000_000_000))]);
 	let mut txn = Transaction::Admin(&mut admin);
 
 	assert_eq!(choose_partition(&miss, &catalog, &mut txn, &symbols).unwrap(), ScanPartitions::Nothing);

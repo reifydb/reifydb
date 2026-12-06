@@ -87,11 +87,11 @@ describe.each([
             expectSingleResult(frames, 12345678, 'number');
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
                 { value: BigInt("9223372036854775807") },
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
 
             expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
@@ -137,11 +137,11 @@ describe.each([
             expectSingleResult(frames, BigInt(4294967295), 'bigint');
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
                 { value: BigInt("18446744073709551615") },
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
 
             expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
@@ -167,11 +167,11 @@ describe.each([
             expectSingleResult(frames, 3.14, 'number');
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
                 { value: 3.141592653589793 },
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(frames).toHaveLength(1);
@@ -333,11 +333,11 @@ describe.each([
             expectSingleResult(frames, 12345678, 'number');
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $value}',
                 { value: BigInt("9223372036854775807") },
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
 
             expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
@@ -383,11 +383,11 @@ describe.each([
             expectSingleResult(frames, BigInt(4294967295), 'bigint');
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $value}',
                 { value: BigInt("18446744073709551615") },
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
 
             expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
@@ -413,11 +413,11 @@ describe.each([
             expectSingleResult(frames, 3.14, 'number');
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $value}',
                 { value: 3.141592653589793 },
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(frames).toHaveLength(1);
@@ -579,11 +579,11 @@ describe.each([
             expectSingleResult(frames, 12345678, 'number');
         }, 1000);
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $value}',
                 { value: BigInt("9223372036854775807") },
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
 
             expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
@@ -629,11 +629,11 @@ describe.each([
             expectSingleResult(frames, BigInt(4294967295), 'bigint');
         }, 1000);
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $value}',
                 { value: BigInt("18446744073709551615") },
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
 
             expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
@@ -659,11 +659,11 @@ describe.each([
             expectSingleResult(frames, 3.14, 'number');
         }, 1000);
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $value}',
                 { value: 3.141592653589793 },
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(frames).toHaveLength(1);

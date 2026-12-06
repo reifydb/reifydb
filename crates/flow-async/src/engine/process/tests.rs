@@ -48,7 +48,7 @@ const SOURCE: OperatorId = OperatorId(1);
 fn completeness_change(rows: &[(u64, DateTime)]) -> Change {
 	let post = from_rows(
 		&["object_id", "complete_through"],
-		&rows.iter().map(|(o, at)| vec![Value::Uint8(*o), Value::DateTime(*at)]).collect::<Vec<_>>(),
+		&rows.iter().map(|(o, at)| vec![Value::Uint64(*o), Value::DateTime(*at)]).collect::<Vec<_>>(),
 	)
 	.unwrap();
 	Change {
@@ -94,7 +94,7 @@ fn an_assertion_is_read_from_the_post_image() {
 fn a_deleted_completeness_row_asserts_nothing() {
 	let pre = from_rows(
 		&["object_id", "complete_through"],
-		&[vec![Value::Uint8(7), Value::DateTime(at_millis(9_000))]],
+		&[vec![Value::Uint64(7), Value::DateTime(at_millis(9_000))]],
 	)
 	.unwrap();
 	let change = Change {
@@ -592,7 +592,7 @@ fn recorder(id: OperatorId, order: InputOrder) -> (Box<Recorder>, Arc<Mutex<Vec<
 }
 
 fn one_row_change(origin: ObjectId) -> Change {
-	let post = from_rows(&["k"], &[vec![Value::Uint8(1)]]).unwrap();
+	let post = from_rows(&["k"], &[vec![Value::Uint64(1)]]).unwrap();
 	Change {
 		origin: ChangeOrigin::Object(origin),
 		version: ChangeVersion::from(CommitVersion(5)),

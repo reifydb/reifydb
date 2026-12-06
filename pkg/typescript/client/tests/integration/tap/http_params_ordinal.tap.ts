@@ -56,11 +56,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 12345678}]);
         });
 
-        it('int8_param', async () => {
+        it('int64_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [BigInt("9223372036854775807")],
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("9223372036854775807")}]);
@@ -106,11 +106,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 4294967295n}]);
         });
 
-        it('uint8_param', async () => {
+        it('uint64_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [BigInt("18446744073709551615")],
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("18446744073709551615")}]);
@@ -136,11 +136,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0][0].result).toBeCloseTo(3.14, 2);
         });
 
-        it('float8_param', async () => {
+        it('float64_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [3.141592653589793],
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0][0].result).toBeCloseTo(3.141592653589793, 10);
@@ -198,11 +198,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 12345678}]);
         });
 
-        it('int8_param', async () => {
+        it('int64_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [BigInt("9223372036854775807")],
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("9223372036854775807")}]);
@@ -248,11 +248,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 4294967295n}]);
         });
 
-        it('uint8_param', async () => {
+        it('uint64_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [BigInt("18446744073709551615")],
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: BigInt("18446744073709551615")}]);
@@ -278,11 +278,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0][0].result).toBeCloseTo(3.14, 2);
         });
 
-        it('float8_param', async () => {
+        it('float64_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [3.141592653589793],
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0][0].result).toBeCloseTo(3.141592653589793, 10);

@@ -65,7 +65,7 @@ impl Function for WrongReturnType {
 fn routine_error_carries_the_name_token_fragment() {
 	// The error must point at the routine name, not the whole call, otherwise every routine error moves its caret.
 	let mut recorded = Recorded::inline(&[
-		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int2, Int4, Int8, Int128, Uint1, Uint2, Uint4, Uint8, Uint128, Float4, Float8, Decimal], got Utf8 []",
+		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int2, Int4, Int64, Int128, Uint1, Uint2, Uint4, Uint64, Uint128, Float4, Float64, Decimal], got Utf8 []",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![factory::utf8("a", ["x"])]);
@@ -397,7 +397,7 @@ fn a_row_changing_routine_falls_back_and_keeps_its_rows() {
 
 #[test]
 fn an_all_none_call_into_a_non_propagating_routine_declares_the_old_type() {
-	// clamp declares float8 for untyped nones but answers an untyped none, so its field must never be declared.
+	// clamp declares float64 for untyped nones but answers an untyped none, so its field must never be declared.
 	let mut recorded = Recorded::inline(&[
 		"Field { name: \"math::clamp(none, none, none)\", data_type: Null, nullable: true } [\"none\", \"none\"]",
 	]);
@@ -437,11 +437,11 @@ fn numeric_samples() -> Vec<(Value, Value)> {
 			matches!(
 				value.get_type(),
 				ValueType::Int1
-					| ValueType::Int2 | ValueType::Int4 | ValueType::Int8
+					| ValueType::Int2 | ValueType::Int4 | ValueType::Int64
 					| ValueType::Int128 | ValueType::Uint1
 					| ValueType::Uint2 | ValueType::Uint4
-					| ValueType::Uint8 | ValueType::Uint128
-					| ValueType::Float4 | ValueType::Float8
+					| ValueType::Uint64 | ValueType::Uint128
+					| ValueType::Float4 | ValueType::Float64
 					| ValueType::Decimal { .. }
 			)
 		})
@@ -547,7 +547,7 @@ fn an_untyped_none_first_argument_takes_the_other_arguments_type() {
 		"Field { name: \"math::power(none, cast(3, type))\", data_type: UInt64, nullable: true } [\"none\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let expression = call("math::power", vec![none(), cast(number("3"), ValueType::Uint8)]);
+	let expression = call("math::power", vec![none(), cast(number("3"), ValueType::Uint64)]);
 
 	let lowered = env.lowered(&expression, rows(1));
 	let old = recorded.old(&env, &expression, rows(1));

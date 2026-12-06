@@ -46,9 +46,9 @@ fn single_element_containers_roundtrip() {
 
 #[test]
 fn mixed_element_types_roundtrip() {
-	roundtrip(Value::List(vec![Value::Int4(-1), utf8("two"), Value::Boolean(false), Value::Uint8(9)]));
+	roundtrip(Value::List(vec![Value::Int4(-1), utf8("two"), Value::Boolean(false), Value::Uint64(9)]));
 	roundtrip(Value::Record(vec![
-		("id".to_string(), Value::Int8(42)),
+		("id".to_string(), Value::Int64(42)),
 		("name".to_string(), utf8("reify")),
 		("ok".to_string(), Value::Boolean(true)),
 	]));
@@ -71,7 +71,7 @@ fn element_payload_containing_the_terminator_byte_roundtrips() {
 	assert!(encode(&Value::Uint1(0)).contains(&0xff), "Uint1(0) must encode a literal 0xff or this proves nothing");
 
 	roundtrip(Value::List(vec![Value::Uint1(0), Value::Uint1(1), Value::Uint1(0)]));
-	roundtrip(Value::List(vec![Value::Uint2(0), Value::Uint4(0), Value::Uint8(0)]));
+	roundtrip(Value::List(vec![Value::Uint2(0), Value::Uint4(0), Value::Uint64(0)]));
 	roundtrip(Value::Tuple(vec![Value::Int1(-1), Value::Int4(-1)]));
 }
 

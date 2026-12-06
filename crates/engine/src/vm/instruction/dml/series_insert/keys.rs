@@ -229,7 +229,7 @@ pub(crate) fn generate_series_key(
 				ValueType::Int1 => i8::MAX as u64,
 				ValueType::Int2 => i16::MAX as u64,
 				ValueType::Int4 => i32::MAX as u64,
-				ValueType::Int8 => i64::MAX as u64,
+				ValueType::Int64 => i64::MAX as u64,
 				ValueType::Uint1 => u8::MAX as u64,
 				ValueType::Uint2 => u16::MAX as u64,
 				ValueType::Uint4 => u32::MAX as u64,

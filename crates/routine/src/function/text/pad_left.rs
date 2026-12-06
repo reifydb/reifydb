@@ -86,7 +86,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 						ViewData::Int4(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
-						ViewData::Int8(c) => {
+						ViewData::Int64(c) => {
 							c.values().get(row_of(c.values().len(), i)).copied()
 						}
 						ViewData::Uint1(c) => {
@@ -106,7 +106,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 									ValueType::Int1,
 									ValueType::Int2,
 									ValueType::Int4,
-									ValueType::Int8,
+									ValueType::Int64,
 								],
 								actual: len_data.get_type(),
 							});

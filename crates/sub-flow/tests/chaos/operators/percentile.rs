@@ -19,7 +19,7 @@ pub fn median(values: &[i64]) -> Value {
 
 pub fn bucketed(value: i64) -> Value {
 	// One value in a fresh digest reads back its bucket representative with no merge, unmerge or remove.
-	let mut one = Digest::new(ValueType::Int8, PPM).expect("the oracle accuracy is in range");
-	one.add_value(&Value::Int8(value)).expect("an int8 is a digest input");
+	let mut one = Digest::new(ValueType::Int64, PPM).expect("the oracle accuracy is in range");
+	one.add_value(&Value::Int64(value)).expect("an int64 is a digest input");
 	one.percentile_value(1.0).expect("a one-value digest has a percentile")
 }

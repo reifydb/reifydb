@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest';
 import {validateShape} from '../../src/shape/validator';
 import {ShapeNode} from '../../src/shape';
 import {
-    BooleanValue, Int4Value, Float8Value, Utf8Value,
+    BooleanValue, Int4Value, Float64Value, Utf8Value,
     DateValue, DateTimeValue, TimeValue, DurationValue,
     Uuid4Value, Uuid7Value, BlobValue, NoneValue, DecimalValue, Option,
 } from '../../src/value';
@@ -18,14 +18,14 @@ describe('validateShape', () => {
         });
 
         it('should validate numeric types with number value', () => {
-            const numericTypes = ['Float4', 'Float8', 'Int1', 'Int2', 'Int4'];
+            const numericTypes = ['Float4', 'Float64', 'Int1', 'Int2', 'Int4'];
             for (const type of numericTypes) {
                 expect(validateShape({kind: 'primitive', type}, 42)).toBe(true);
             }
         });
 
         it('should validate bigint types with bigint or number', () => {
-            const bigint_types = ['Int8', 'Int128', 'Uint8', 'Uint128'];
+            const bigint_types = ['Int64', 'Int128', 'Uint64', 'Uint128'];
             for (const type of bigint_types) {
                 expect(validateShape({kind: 'primitive', type}, BigInt(42))).toBe(true);
                 expect(validateShape({kind: 'primitive', type}, 42)).toBe(true);
@@ -109,7 +109,7 @@ describe('validateShape', () => {
             expect(validateShape({kind: 'value', type: 'Int4'}, new Int4Value(42))).toBe(true);
             expect(validateShape({kind: 'value', type: 'Boolean'}, new BooleanValue(true))).toBe(true);
             expect(validateShape({kind: 'value', type: 'Utf8'}, new Utf8Value('hello'))).toBe(true);
-            expect(validateShape({kind: 'value', type: 'Float8'}, new Float8Value(3.14))).toBe(true);
+            expect(validateShape({kind: 'value', type: 'Float64'}, new Float64Value(3.14))).toBe(true);
         });
 
         it('should reject Value instance with wrong type', () => {

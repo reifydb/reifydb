@@ -62,7 +62,7 @@ fn a_well_formed_cast_still_works() {
 	// The guards above must not reject the shape the language actually supports.
 	let t = TestEngine::new();
 
-	let frames = t.query("MAP { value: cast(1, int8) }");
+	let frames = t.query("MAP { value: cast(1, int64) }");
 
 	assert_eq!(TestEngine::row_count(&frames), 1);
 }

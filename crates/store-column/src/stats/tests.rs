@@ -161,11 +161,11 @@ fn a_boolean_column_gets_min_and_max() {
 
 #[test]
 fn a_float_column_gets_min_and_max() {
-	let chunks = chunks(ValueType::Float8, false, vec![factory::float8("v", vec![2.5f64, -1.5f64, 9.0f64])]);
-	let t = data(vec![("v", ValueType::Float8, chunks)]);
+	let chunks = chunks(ValueType::Float64, false, vec![factory::float64("v", vec![2.5f64, -1.5f64, 9.0f64])]);
+	let t = data(vec![("v", ValueType::Float64, chunks)]);
 	let stats = stats_of(&t);
-	assert_eq!(stats[0].min, Some(Value::float8(-1.5)));
-	assert_eq!(stats[0].max, Some(Value::float8(9.0)));
+	assert_eq!(stats[0].min, Some(Value::float64(-1.5)));
+	assert_eq!(stats[0].max, Some(Value::float64(9.0)));
 }
 
 #[test]

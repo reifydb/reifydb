@@ -171,11 +171,11 @@ impl TestEngineBuilder {
 		if self.commit_queue {
 			let commit_queue = CommitQueue::new(
 				ByteSize::from_bytes(
-					engine.multi().config().get_config_uint8(ConfigKey::CommitQueueBytes),
+					engine.multi().config().get_config_uint64(ConfigKey::CommitQueueBytes),
 				),
 				wal_enabled,
 				queue_seed.0,
-				engine.multi().config().get_config_uint8(ConfigKey::FlowLookupTrackerEntries) as usize,
+				engine.multi().config().get_config_uint64(ConfigKey::FlowLookupTrackerEntries) as usize,
 				clock.clone(),
 			);
 			ioc_for_queue.register_service(FlowQueuePosition(commit_queue.position("flow")));

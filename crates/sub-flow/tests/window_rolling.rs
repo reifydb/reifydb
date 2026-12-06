@@ -30,8 +30,8 @@ fn setup() -> TestDb {
 fn rolling_sum_accumulates_correctly_across_separate_commits() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float8, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -80,8 +80,8 @@ fn a_processing_domain_rolling_window_rolls_up_over_the_rows_own_times() {
 	// Without this the processing domain has no rolling coverage, so a carry-over or double-merge fault ships.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float8 } with { time: processing }");
-	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { g: int4, v: float64 } with { time: processing }");
+	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -135,8 +135,8 @@ fn an_event_view_over_an_event_source_buckets_by_the_declared_column_not_by_arri
 	// while asserting something false. A green test that cannot fail is worse than none.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float8, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::e { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::e { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -173,8 +173,8 @@ fn a_processing_view_over_a_processing_source_keeps_its_rows_live() {
 	// assertion that the rows stay live.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float8 } with { time: processing }");
-	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { g: int4, v: float64 } with { time: processing }");
+	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -205,8 +205,8 @@ fn a_row_too_late_to_admit_does_not_delete_the_group_it_belongs_to() {
 	// drop follows the flow watermark, so without the 14:00 row nothing is late and refusal is never reached.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float8, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -244,8 +244,8 @@ fn retracting_a_row_that_has_already_left_the_window_leaves_the_group_intact() {
 	// window. Retracting one changes nothing, and that silence must not withdraw the group.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float8, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -280,8 +280,8 @@ fn retracting_a_row_that_has_already_left_the_window_leaves_the_group_intact() {
 }
 
 fn bucketed(value: f64) -> Value {
-	let mut one = Digest::new(ValueType::Float8, PPM).expect("the accuracy is in range");
-	one.add_value(&Value::float8(value)).expect("a float8 is a digest input");
+	let mut one = Digest::new(ValueType::Float64, PPM).expect("the accuracy is in range");
+	one.add_value(&Value::float64(value)).expect("a float64 is a digest input");
 	one.percentile_value(1.0).expect("a one-value digest has a percentile")
 }
 
@@ -319,7 +319,7 @@ fn await_group(db: &TestDb, view: &str, g: i32, columns: &[&str], want: Vec<Vec<
 
 fn percentile_view(db: &TestDb, calls: &str, columns: &str, with: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float8, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW app::r {{ g: int4, {columns} }} AS {{ FROM app::t | window rolling {{ {calls} }} with {{ {with} }} by {{ g }} }}"
 	));
@@ -340,7 +340,7 @@ fn a_rolling_percentile_across_separate_commits_reads_one_digest_over_every_row_
 	percentile_view(
 		&db,
 		"p50: stats::approx_percentile(v, 0.5, 0.01)",
-		"p50: Option(float8)",
+		"p50: Option(float64)",
 		"duration: 1h, pane: 1ms, drop: 5m",
 	);
 
@@ -386,7 +386,7 @@ fn a_row_too_late_to_admit_leaves_the_rolling_percentile_intact() {
 	percentile_view(
 		&db,
 		"p50: stats::approx_percentile(v, 0.5, 0.01)",
-		"p50: Option(float8)",
+		"p50: Option(float64)",
 		"duration: 1h, pane: 1ms, drop: 5m",
 	);
 
@@ -410,7 +410,7 @@ fn retracting_a_row_that_already_left_the_frame_leaves_the_rolling_percentile_in
 	percentile_view(
 		&db,
 		"p50: stats::approx_percentile(v, 0.5, 0.01)",
-		"p50: Option(float8)",
+		"p50: Option(float64)",
 		"duration: 1h, pane: 1ms, drop: 5m",
 	);
 
@@ -435,7 +435,7 @@ fn a_retraction_inside_immutable_applies_to_a_rolling_percentile_and_the_min_bes
 	percentile_view(
 		&db,
 		"p50: stats::approx_percentile(v, 0.5, 0.01), lo: math::min(v)",
-		"p50: Option(float8), lo: Option(float8)",
+		"p50: Option(float64), lo: Option(float64)",
 		"duration: 1h, pane: 1ms, drop: 1h, immutable: 5m",
 	);
 	let columns = ["p50", "lo"];
@@ -448,7 +448,7 @@ fn a_retraction_inside_immutable_applies_to_a_rolling_percentile_and_the_min_bes
 		"app::r",
 		1,
 		&columns,
-		vec![vec![median(&[1.0, 50.0, 20.0, 30.0]), Value::float8(1.0)]],
+		vec![vec![median(&[1.0, 50.0, 20.0, 30.0]), Value::float64(1.0)]],
 		"four rows two minutes apart",
 	);
 
@@ -458,7 +458,7 @@ fn a_retraction_inside_immutable_applies_to_a_rolling_percentile_and_the_min_bes
 		"app::r",
 		1,
 		&columns,
-		vec![vec![median(&[50.0, 20.0, 30.0]), Value::float8(20.0)]],
+		vec![vec![median(&[50.0, 20.0, 30.0]), Value::float64(20.0)]],
 		"a delete four minutes older than the newest row",
 	);
 
@@ -468,7 +468,7 @@ fn a_retraction_inside_immutable_applies_to_a_rolling_percentile_and_the_min_bes
 		"app::r",
 		1,
 		&columns,
-		vec![vec![median(&[2.0, 20.0, 30.0]), Value::float8(2.0)]],
+		vec![vec![median(&[2.0, 20.0, 30.0]), Value::float64(2.0)]],
 		"an update four minutes older than the newest row",
 	);
 
@@ -478,7 +478,7 @@ fn a_retraction_inside_immutable_applies_to_a_rolling_percentile_and_the_min_bes
 		"app::r",
 		1,
 		&columns,
-		vec![vec![median(&[2.0, 20.0, 30.0, 40.0]), Value::float8(2.0)]],
+		vec![vec![median(&[2.0, 20.0, 30.0, 40.0]), Value::float64(2.0)]],
 		"a row forty minutes later",
 	);
 
@@ -489,7 +489,7 @@ fn a_retraction_inside_immutable_applies_to_a_rolling_percentile_and_the_min_bes
 		"app::r",
 		1,
 		&columns,
-		vec![vec![median(&[2.0, 20.0, 30.0, 40.0]), Value::float8(2.0)]],
+		vec![vec![median(&[2.0, 20.0, 30.0, 40.0]), Value::float64(2.0)]],
 		"a delete thirty eight minutes older than the newest row",
 	);
 }
@@ -499,8 +499,8 @@ fn a_row_behind_the_flow_watermark_reaches_no_subscriber_of_a_rolling_view() {
 	// a refused late row must emit nothing, otherwise a subscriber sees an update for a row the window never took.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float8, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -533,8 +533,8 @@ fn a_rolling_group_whose_newest_row_was_removed_frees_its_meta_once_the_rest_age
 	// a group whose newest row was removed must free its high water row once the rest ages out, otherwise it leaks.
 	let db = setup_with_metrics();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float8, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float8 } AS {
+	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms }

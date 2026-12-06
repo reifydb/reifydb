@@ -142,8 +142,8 @@ fn reconstructs_structured_enum_value_from_tag_and_fields() {
 			"shape_rectangle_height".to_string(),
 		],
 		rows: vec![
-			vec![Value::Int4(1), Value::Uint1(0), Value::float8(5.0), Value::none(), Value::none()],
-			vec![Value::Int4(2), Value::Uint1(1), Value::none(), Value::float8(3.0), Value::float8(4.0)],
+			vec![Value::Int4(1), Value::Uint1(0), Value::float64(5.0), Value::none(), Value::none()],
+			vec![Value::Int4(2), Value::Uint1(1), Value::none(), Value::float64(3.0), Value::float64(4.0)],
 		],
 	};
 	let out = render_inserts("shop::shapes", &rows, 500, &layout).unwrap();

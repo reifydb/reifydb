@@ -54,7 +54,7 @@ describe("RBCF Conformance", () => {
                                         payload: c.payload.map((v: string) => v === "⟪none⟫" ? v : Math.fround(Number(v)))
                                     };
                                 }
-                                if (c.type === "Float8" || c.type?.Option === "Float8") {
+                                if (c.type === "Float64" || c.type?.Option === "Float64") {
                                     return {
                                         ...c,
                                         payload: c.payload.map((v: string) => v === "⟪none⟫" ? v : Number(v))

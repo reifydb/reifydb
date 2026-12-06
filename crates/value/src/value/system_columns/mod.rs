@@ -66,13 +66,13 @@ impl SystemColumn {
 
 	pub const fn ty(self) -> ValueType {
 		match self {
-			SystemColumn::RowNumbers => ValueType::Uint8,
+			SystemColumn::RowNumbers => ValueType::Uint64,
 			SystemColumn::Partitions => ValueType::Uint128,
 			SystemColumn::CreatedAt => ValueType::DateTime,
 			SystemColumn::UpdatedAt => ValueType::DateTime,
 			SystemColumn::Time => ValueType::DateTime,
-			SystemColumn::CommitVersion => ValueType::Uint8,
-			SystemColumn::Sequence => ValueType::Uint8,
+			SystemColumn::CommitVersion => ValueType::Uint64,
+			SystemColumn::Sequence => ValueType::Uint64,
 		}
 	}
 

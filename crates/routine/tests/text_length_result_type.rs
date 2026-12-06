@@ -34,7 +34,7 @@ fn call(
 }
 
 #[test]
-fn text_length_over_a_large_utf8_column_answers_int4_not_int8() {
+fn text_length_over_a_large_utf8_column_answers_int4_not_int64() {
 	// A 64 bit byte length left unnarrowed changes the declared column type and the wire bytes.
 	let routine = TextLength::new();
 

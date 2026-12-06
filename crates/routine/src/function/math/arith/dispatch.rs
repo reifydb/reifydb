@@ -112,7 +112,7 @@ pub(crate) fn arith_target(op: CoreArithOp, a: &ValueType, b: &ValueType, fallba
 
 pub(crate) fn arith_return_type_of(args: &[(ValueType, bool)], op: CoreArithOp, shape: ArithShape) -> ValueType {
 	let (Some((a, a_nullable)), Some((b, b_nullable))) = (args.first(), args.get(1)) else {
-		return ValueType::Float8;
+		return ValueType::Float64;
 	};
 	let fallback = match shape {
 		ArithShape::Fallback => args.get(2),

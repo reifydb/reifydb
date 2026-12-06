@@ -221,7 +221,7 @@ fn insert_queue_result(
 	single_row([
 		("namespace", Value::Utf8(namespace.to_string())),
 		("queue", Value::Utf8(queue.to_string())),
-		("inserted", Value::Uint8(inserted)),
-		("duplicates", Value::Uint8(duplicates)),
+		("inserted", Value::Uint64(inserted)),
+		("duplicates", Value::Uint64(duplicates)),
 	])
 }

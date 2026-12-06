@@ -57,12 +57,12 @@ pub fn utf8_column(frames: &[Frame], name: &str) -> Vec<String> {
 		.collect()
 }
 
-pub fn uint8_column(frames: &[Frame], name: &str) -> Vec<u64> {
+pub fn uint64_column(frames: &[Frame], name: &str) -> Vec<u64> {
 	column(frames, name)
 		.into_iter()
 		.map(|v| match v {
-			Value::Uint8(n) => n,
-			other => panic!("column {name} must be Uint8, got {other:?}"),
+			Value::Uint64(n) => n,
+			other => panic!("column {name} must be Uint64, got {other:?}"),
 		})
 		.collect()
 }

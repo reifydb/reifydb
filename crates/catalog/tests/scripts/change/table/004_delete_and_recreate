@@ -35,7 +35,7 @@ query 'FROM system::tables FILTER {name == "config"}'
 +------+----------------+--------+------------------+--------+------+
 +------+----------------+--------+------------------+--------+------+
 
-admin 'CREATE TABLE test_ns::config { id: int8, key: utf8, val: utf8, updated_at: int8 }'
+admin 'CREATE TABLE test_ns::config { id: int64, key: utf8, val: utf8, updated_at: int64 }'
 replicate
 ---
 version: 4

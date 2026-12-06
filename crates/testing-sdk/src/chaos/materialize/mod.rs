@@ -50,7 +50,7 @@ pub fn materialize_batches(batches: &[ChaosBatch], output_key_columns: &[String]
 }
 
 fn identity_key(row_number: RowNumber) -> OutputKey {
-	OutputKey::new(vec![Value::Uint8(row_number.0)])
+	OutputKey::new(vec![Value::Uint64(row_number.0)])
 }
 
 fn row_to_materialized(row: &Row) -> MaterializedRow {
@@ -85,31 +85,31 @@ fn row_to_materialized(row: &Row) -> MaterializedRow {
 				let b = buf[0] != 0;
 				Value::Boolean(b)
 			}
-			ValueType::Int1 => Value::int8(buf[0] as i8 as i64),
-			ValueType::Int2 => Value::int8(i16::from_le_bytes([buf[0], buf[1]]) as i64),
-			ValueType::Int4 => Value::int8(i32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as i64),
-			ValueType::Int8 => {
+			ValueType::Int1 => Value::int64(buf[0] as i8 as i64),
+			ValueType::Int2 => Value::int64(i16::from_le_bytes([buf[0], buf[1]]) as i64),
+			ValueType::Int4 => Value::int64(i32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as i64),
+			ValueType::Int64 => {
 				let mut b = [0u8; 8];
 				b.copy_from_slice(&buf[..8]);
-				Value::int8(i64::from_le_bytes(b))
+				Value::int64(i64::from_le_bytes(b))
 			}
-			ValueType::Uint1 => Value::uint8(buf[0] as u64),
-			ValueType::Uint2 => Value::uint8(u16::from_le_bytes([buf[0], buf[1]]) as u64),
-			ValueType::Uint4 => Value::uint8(u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as u64),
-			ValueType::Uint8 => {
+			ValueType::Uint1 => Value::uint64(buf[0] as u64),
+			ValueType::Uint2 => Value::uint64(u16::from_le_bytes([buf[0], buf[1]]) as u64),
+			ValueType::Uint4 => Value::uint64(u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as u64),
+			ValueType::Uint64 => {
 				let mut b = [0u8; 8];
 				b.copy_from_slice(&buf[..8]);
-				Value::uint8(u64::from_le_bytes(b))
+				Value::uint64(u64::from_le_bytes(b))
 			}
 			ValueType::Float4 => {
 				let mut b = [0u8; 4];
 				b.copy_from_slice(&buf[..4]);
 				Value::float4(f32::from_le_bytes(b))
 			}
-			ValueType::Float8 => {
+			ValueType::Float64 => {
 				let mut b = [0u8; 8];
 				b.copy_from_slice(&buf[..8]);
-				Value::float8(f64::from_le_bytes(b))
+				Value::float64(f64::from_le_bytes(b))
 			}
 			ValueType::DateTime => {
 				let mut b = [0u8; 8];

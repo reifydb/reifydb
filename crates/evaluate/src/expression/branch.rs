@@ -57,7 +57,7 @@ impl BranchLayout {
 						None if (is_family(slot) && ty.is_floating_point())
 							|| (slot.is_floating_point() && is_family(ty)) =>
 						{
-							*slot = ValueType::Float8
+							*slot = ValueType::Float64
 						}
 						None => {
 							disagrees = true;

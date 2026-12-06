@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_widths_that_fit() {
-	let cfg = config(vec![("a", Value::Int2(-1000)), ("b", Value::Int8(2147483647)), ("c", Value::Uint4(5))]);
+	let cfg = config(vec![("a", Value::Int2(-1000)), ("b", Value::Int64(2147483647)), ("c", Value::Uint4(5))]);
 	assert_eq!(cfg.i32("a").unwrap(), Some(-1000));
 	assert_eq!(cfg.i32("b").unwrap(), Some(2147483647));
 	assert_eq!(cfg.i32("c").unwrap(), Some(5), "unsigned within range coerces to i32");
@@ -14,14 +14,14 @@ fn casts_widths_that_fit() {
 
 #[test]
 fn rejects_out_of_range() {
-	let cfg = config(vec![("hi", Value::Int8(2147483648)), ("u", Value::Uint8(u32::MAX as u64))]);
+	let cfg = config(vec![("hi", Value::Int64(2147483648)), ("u", Value::Uint64(u32::MAX as u64))]);
 	assert_eq!(rejected(cfg.i32("hi"), "hi"), "CONV_007", "2147483648 exceeds i32::MAX");
 	assert_eq!(rejected(cfg.i32("u"), "u"), "CONV_007", "u32::MAX exceeds i32::MAX");
 }
 
 #[test]
 fn rejects_non_integer() {
-	let cfg = config(vec![("f", Value::float8(1.0)), ("s", Value::utf8("1"))]);
+	let cfg = config(vec![("f", Value::float64(1.0)), ("s", Value::utf8("1"))]);
 	assert_eq!(rejected(cfg.i32("f"), "f"), "CONV_006");
 	assert_eq!(rejected(cfg.i32("s"), "s"), "CONV_006");
 }

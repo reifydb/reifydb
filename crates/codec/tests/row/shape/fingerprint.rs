@@ -45,7 +45,7 @@ fn test_fingerprint_different_names() {
 #[test]
 fn test_fingerprint_different_types() {
 	let fields1 = vec![make_field("a", ValueType::Int4)];
-	let fields2 = vec![make_field("a", ValueType::Int8)];
+	let fields2 = vec![make_field("a", ValueType::Int64)];
 
 	assert_ne!(compute_fingerprint(RowFamily::Table, &fields1), compute_fingerprint(RowFamily::Table, &fields2));
 }
@@ -354,7 +354,7 @@ fn test_fingerprint_multiple_fields_one_constraint_differs() {
 #[test]
 fn test_fingerprint_mixed_constrained_and_unconstrained() {
 	let fields1 = vec![
-		make_field("id", ValueType::Int8),
+		make_field("id", ValueType::Int64),
 		make_constrained_field(
 			"name",
 			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(100))),
@@ -363,7 +363,7 @@ fn test_fingerprint_mixed_constrained_and_unconstrained() {
 	];
 
 	let fields2 = vec![
-		make_field("id", ValueType::Int8),
+		make_field("id", ValueType::Int64),
 		make_field("name", ValueType::Utf8), // Unconstrained
 		make_field("active", ValueType::Boolean),
 	];

@@ -53,8 +53,8 @@ pub fn extract_sub_id(outcome: SubscribeOutcome) -> SubscriptionId {
 pub fn make_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, qty: int4, ts_ms: int8 }");
-	db.admin("CREATE TABLE app::other { id: int4, qty: int4, ts_ms: int8 }");
+	db.admin("CREATE TABLE app::t { id: int4, qty: int4, ts_ms: int64 }");
+	db.admin("CREATE TABLE app::other { id: int4, qty: int4, ts_ms: int64 }");
 	db
 }
 
@@ -129,8 +129,8 @@ pub fn normalize(batches: Vec<StagedBatch>) -> Vec<(i32, i32, i64)> {
 				other => panic!("expected Int4 qty, got {:?}", other),
 			};
 			let ts = match ts_col.get_value(i) {
-				Value::Int8(v) => v,
-				other => panic!("expected Int8 ts_ms, got {:?}", other),
+				Value::Int64(v) => v,
+				other => panic!("expected Int64 ts_ms, got {:?}", other),
 			};
 			let rn = if row_numbers(&cols).unwrap().is_empty() {
 				RowNumber(0)

@@ -266,7 +266,7 @@ impl HostContext for RecordingHost {
 		})
 	}
 
-	fn config_uint8(&self, _key: ConfigKey) -> u64 {
+	fn config_uint64(&self, _key: ConfigKey) -> u64 {
 		0
 	}
 

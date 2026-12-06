@@ -200,7 +200,7 @@ fn identity_inject_is_denied_before_it_can_reach_its_own_guard() {
 
 	let r = t.inner().command_as(
 		alice,
-		&format!("CALL identity::inject(cast('{}', identity_id))", IdentityId::root()),
+		&format!("CALL identity::inject(cast('{}', identityid))", IdentityId::root()),
 		Params::None,
 	);
 

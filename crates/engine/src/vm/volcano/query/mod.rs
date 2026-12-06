@@ -29,7 +29,7 @@ use reifydb_value::{
 use crate::vm::services::Services;
 
 pub fn query_budget(services: &Services) -> Arc<MemoryBudget> {
-	let limit = services.catalog.get_config_uint8(ConfigKey::QueryBytes);
+	let limit = services.catalog.get_config_uint64(ConfigKey::QueryBytes);
 	Arc::new(MemoryBudget::new(ByteSize::from_bytes(limit)))
 }
 

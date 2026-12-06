@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::float8_with_bitvec;
+use reifydb_core::value::column::factory::float64_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -38,7 +38,7 @@ impl<'a> Routine<FunctionContext<'a>> for Sqrt {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Float8
+		ValueType::Float64
 	}
 
 	fn execute(
@@ -74,7 +74,7 @@ impl<'a> Routine<FunctionContext<'a>> for Sqrt {
 			}
 		}
 
-		Ok(float8_with_bitvec(ctx.fragment.text(), result, res_bitvec))
+		Ok(float64_with_bitvec(ctx.fragment.text(), result, res_bitvec))
 	}
 }
 

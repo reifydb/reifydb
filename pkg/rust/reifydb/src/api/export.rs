@@ -395,8 +395,8 @@ impl Database {
 		}
 		if let (false, Some(idx)) = (ring, columns.iter().position(|c| c == "#rownum")) {
 			rows.sort_by_key(|row| match &row[idx] {
-				Value::Uint8(n) => *n,
-				other => panic!("#rownum must be uint8 in export, got {:?}", other),
+				Value::Uint64(n) => *n,
+				other => panic!("#rownum must be uint64 in export, got {:?}", other),
 			});
 		}
 		Ok(ObjectRows {

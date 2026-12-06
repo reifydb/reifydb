@@ -13,7 +13,7 @@ fn casts_identity_id_values() {
 
 #[test]
 fn rejects_other_values() {
-	let cfg = config(vec![("n", Value::Uint8(1)), ("s", Value::utf8("root"))]);
+	let cfg = config(vec![("n", Value::Uint64(1)), ("s", Value::utf8("root"))]);
 	assert_eq!(rejected(cfg.identity_id("n"), "n"), "CONV_006", "an integer is not an identity id");
 	assert_eq!(rejected(cfg.identity_id("s"), "s"), "CONV_006", "a string is not an identity id");
 }

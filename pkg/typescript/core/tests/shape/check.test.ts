@@ -102,8 +102,8 @@ describe('checkFrames', () => {
 
     it('rejects an Option column whose base type is a sibling under a value shape inside an option', () => {
         const shape = Shape.object({id: Shape.option(Shape.int4Value())});
-        const drifted: Frame = {columns: [{name: 'id', type: {Option: 'Int8'}, payload: ['1']}]};
-        expect(() => checkFrames([drifted], [shape])).toThrow('column "id": expected Option(Int4), got Option(Int8)');
+        const drifted: Frame = {columns: [{name: 'id', type: {Option: 'Int64'}, payload: ['1']}]};
+        expect(() => checkFrames([drifted], [shape])).toThrow('column "id": expected Option(Int4), got Option(Int64)');
     });
 
     it('lets a None shape under an option accept a None column and any deeper Option column, since only nones can come out of it', () => {
@@ -133,18 +133,18 @@ describe('checkFrames', () => {
     });
 
     it('lets a numeric primitive shape accept every numeric wire type, since the decoder yields a number or bigint for all of them', () => {
-        const numeric = ['Int1', 'Int2', 'Int4', 'Int8', 'Int128', 'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint128', 'Float4', 'Float8'];
+        const numeric = ['Int1', 'Int2', 'Int4', 'Int64', 'Int128', 'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128', 'Float4', 'Float64'];
         for (const type of numeric) {
             const frame: Frame = {columns: [{name: 'n', type: type as Column['type'], payload: ['1']}]};
             expect(() => checkFrames([frame], [Shape.object({n: Shape.number()})])).not.toThrow();
-            expect(() => checkFrames([frame], [Shape.object({n: Shape.int8()})])).not.toThrow();
+            expect(() => checkFrames([frame], [Shape.object({n: Shape.int64()})])).not.toThrow();
         }
     });
 
     it('rejects a text column under a numeric primitive shape', () => {
         const text: Frame = {columns: [{name: 'n', type: 'Utf8', payload: ['1']}]};
-        expect(() => checkFrames([text], [Shape.object({n: Shape.number()})])).toThrow('column "n": expected Float8, got Utf8');
-        expect(() => checkFrames([text], [Shape.object({n: Shape.int8()})])).toThrow('column "n": expected Int8, got Utf8');
+        expect(() => checkFrames([text], [Shape.object({n: Shape.number()})])).toThrow('column "n": expected Float64, got Utf8');
+        expect(() => checkFrames([text], [Shape.object({n: Shape.int64()})])).toThrow('column "n": expected Int64, got Utf8');
     });
 
     it('lets text, temporal and boolean shapes accept their own family only', () => {
@@ -159,7 +159,7 @@ describe('checkFrames', () => {
     it('lets a value shape accept a narrower numeric type, since the requested type can hold every value of it', () => {
         const shape = Shape.object({id: Shape.int4Value(), name: Shape.utf8Value()});
         expect(() => checkFrames([users], [shape])).not.toThrow();
-        const wider = Shape.object({id: Shape.int8Value()});
+        const wider = Shape.object({id: Shape.int64Value()});
         expect(() => checkFrames([users], [wider])).not.toThrow();
     });
 
@@ -171,10 +171,10 @@ describe('checkFrames', () => {
     it('rejects a value shape whose type crosses a family, since widening never changes what a value means', () => {
         // Both directions: a float target does not accept an integer column even though the two share a
         // family for primitive shapes, and an unsigned target never accepts a signed column.
-        expect(() => checkFrames([users], [Shape.object({id: Shape.float8Value()})]))
-            .toThrow('column "id": expected Float8, got Int4');
-        expect(() => checkFrames([users], [Shape.object({id: Shape.uint8Value()})]))
-            .toThrow('column "id": expected Uint8, got Int4');
+        expect(() => checkFrames([users], [Shape.object({id: Shape.float64Value()})]))
+            .toThrow('column "id": expected Float64, got Int4');
+        expect(() => checkFrames([users], [Shape.object({id: Shape.uint64Value()})]))
+            .toThrow('column "id": expected Uint64, got Int4');
         expect(() => checkFrames([users], [Shape.object({id: Shape.utf8Value()})]))
             .toThrow('column "id": expected Utf8, got Int4');
     });

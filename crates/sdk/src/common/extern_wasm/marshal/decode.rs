@@ -15,8 +15,8 @@ use reifydb_codec::{
 };
 use reifydb_core::value::column::{
 	factory::{
-		bool, dictionary_id, float4, float8, int1, int2, int4, int8, int128, none, uint1, uint2, uint4, uint8,
-		uint128,
+		bool, dictionary_id, float4, float64, int1, int2, int4, int64, int128, none, uint1, uint2, uint4,
+		uint64, uint128,
 	},
 	nulls::with_nulls,
 };
@@ -81,16 +81,16 @@ pub(crate) fn unmarshal_column_data(
 			bool(name, values)
 		}
 		ValueKind::Float4 => float4(name, unmarshal_numeric::<f32>(data, row_count)?),
-		ValueKind::Float8 => float8(name, unmarshal_numeric::<f64>(data, row_count)?),
+		ValueKind::Float64 => float64(name, unmarshal_numeric::<f64>(data, row_count)?),
 		ValueKind::Int1 => int1(name, unmarshal_numeric::<i8>(data, row_count)?),
 		ValueKind::Int2 => int2(name, unmarshal_numeric::<i16>(data, row_count)?),
 		ValueKind::Int4 => int4(name, unmarshal_numeric::<i32>(data, row_count)?),
-		ValueKind::Int8 => int8(name, unmarshal_numeric::<i64>(data, row_count)?),
+		ValueKind::Int64 => int64(name, unmarshal_numeric::<i64>(data, row_count)?),
 		ValueKind::Int128 => int128(name, unmarshal_numeric::<i128>(data, row_count)?),
 		ValueKind::Uint1 => uint1(name, unmarshal_numeric::<u8>(data, row_count)?),
 		ValueKind::Uint2 => uint2(name, unmarshal_numeric::<u16>(data, row_count)?),
 		ValueKind::Uint4 => uint4(name, unmarshal_numeric::<u32>(data, row_count)?),
-		ValueKind::Uint8 => uint8(name, unmarshal_numeric::<u64>(data, row_count)?),
+		ValueKind::Uint64 => uint64(name, unmarshal_numeric::<u64>(data, row_count)?),
 		ValueKind::Uint128 => uint128(name, unmarshal_numeric::<u128>(data, row_count)?),
 		ValueKind::Utf8 => typed(name, ValueType::Utf8, unmarshal_utf8(data, row_count, offsets_bytes)?),
 		ValueKind::Date => typed(name, ValueType::Date, unmarshal_date(data, row_count)?),

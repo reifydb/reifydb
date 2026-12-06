@@ -15,7 +15,7 @@ const DIGEST: &str = "aggregate { d: stats::digest(latency, 0.01) }";
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { ts: int8, g: int4, latency: float8 }");
+	db.admin("CREATE TABLE app::t { ts: int64, g: int4, latency: float64 }");
 	db
 }
 
@@ -53,7 +53,7 @@ fn a_table_view_column_of_another_digest_or_a_scalar_type_fails_the_sink_write_n
 	// Without a sink check the digest reaches the row encoder, or fails as a cast the view never asked for (N17).
 	let db = setup();
 	for (view, column) in
-		[("accuracy", "digest(float8, 0.05)"), ("inner", "digest(int4, 0.01)"), ("scalar", "Option(float8)")]
+		[("accuracy", "digest(float64, 0.05)"), ("inner", "digest(int4, 0.01)"), ("scalar", "Option(float64)")]
 	{
 		db.admin(&format!(
 			"CREATE DEFERRED VIEW app::{view} {{ g: int4, d: {column} }} AS {{ FROM app::t | {DIGEST} by {{ g }} }}"
@@ -63,9 +63,9 @@ fn a_table_view_column_of_another_digest_or_a_scalar_type_fails_the_sink_write_n
 
 	let description = failed_sink_writes(&db, 3);
 
-	assert_names_both_types(&description, "Digest(Float8, 0.05)", "Digest(Float8, 0.01)");
-	assert_names_both_types(&description, "Digest(Int4, 0.01)", "Digest(Float8, 0.01)");
-	assert_names_both_types(&description, "Option(Float8)", "Digest(Float8, 0.01)");
+	assert_names_both_types(&description, "Digest(Float64, 0.05)", "Digest(Float64, 0.01)");
+	assert_names_both_types(&description, "Digest(Int4, 0.01)", "Digest(Float64, 0.01)");
+	assert_names_both_types(&description, "Option(Float64)", "Digest(Float64, 0.01)");
 	for view in ["accuracy", "inner", "scalar"] {
 		let refused =
 			db.try_query(&format!("FROM app::{view}")).expect_err("a read of a poisoned view must fail");
@@ -81,17 +81,17 @@ fn ringbuffer_and_series_view_columns_of_another_digest_fail_the_sink_write_nami
 	// Ring buffer and series sinks encode rows on their own paths, so each must refuse the mismatch too.
 	let db = setup();
 	db.admin(&format!(
-		"CREATE DEFERRED RINGBUFFER VIEW app::rb {{ g: int4, d: digest(float8, 0.02) }} WITH {{ capacity: 10 }} AS {{ FROM app::t | {DIGEST} by {{ g }} }}"
+		"CREATE DEFERRED RINGBUFFER VIEW app::rb {{ g: int4, d: digest(float64, 0.02) }} WITH {{ capacity: 10 }} AS {{ FROM app::t | {DIGEST} by {{ g }} }}"
 	));
 	db.admin(&format!(
-		"CREATE DEFERRED SERIES VIEW app::sv {{ ts: int8, d: Option(digest(uint8, 0.01)) }} WITH {{ key: ts }} AS {{ FROM app::t | {DIGEST} by {{ ts }} }}"
+		"CREATE DEFERRED SERIES VIEW app::sv {{ ts: int64, d: Option(digest(uint64, 0.01)) }} WITH {{ key: ts }} AS {{ FROM app::t | {DIGEST} by {{ ts }} }}"
 	));
 	insert_rows(&db);
 
 	let description = failed_sink_writes(&db, 2);
 
-	assert_names_both_types(&description, "Digest(Float8, 0.02)", "Digest(Float8, 0.01)");
-	assert_names_both_types(&description, "Option(Digest(Uint8, 0.01))", "Digest(Float8, 0.01)");
+	assert_names_both_types(&description, "Digest(Float64, 0.02)", "Digest(Float64, 0.01)");
+	assert_names_both_types(&description, "Option(Digest(Uint64, 0.01))", "Digest(Float64, 0.01)");
 	let refused = db.try_query("FROM app::rb").expect_err("a read of a poisoned view must fail");
 	assert_eq!(
 		refused.0.code, "FLOW_094",

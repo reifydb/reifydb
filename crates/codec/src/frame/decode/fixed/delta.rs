@@ -51,7 +51,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_i32(data, row_count)?;
 			Ok(array_ref(Int32Array::from(values)))
 		}
-		ValueType::Int8 => {
+		ValueType::Int64 => {
 			let values = decode_delta_i64(data, row_count)?;
 			Ok(array_ref(Int64Array::from(values)))
 		}
@@ -67,7 +67,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_u32(data, row_count)?;
 			Ok(array_ref(UInt32Array::from(values)))
 		}
-		ValueType::Uint8 => {
+		ValueType::Uint64 => {
 			let values = decode_delta_u64(data, row_count)?;
 			Ok(array_ref(UInt64Array::from(values)))
 		}
@@ -86,7 +86,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			}
 			Ok(array_ref(Float32Array::from(values)))
 		}
-		ValueType::Float8 => {
+		ValueType::Float64 => {
 			let mut values = decode_delta_f64(data, row_count)?;
 			for v in values.iter_mut() {
 				*v = OrderedF64::canonical(*v);
@@ -141,7 +141,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_i32(data, row_count)?;
 			Ok(array_ref(Int32Array::from(values)))
 		}
-		ValueType::Int8 => {
+		ValueType::Int64 => {
 			let values = decode_delta_rle_i64(data, row_count)?;
 			Ok(array_ref(Int64Array::from(values)))
 		}
@@ -157,7 +157,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_u32(data, row_count)?;
 			Ok(array_ref(UInt32Array::from(values)))
 		}
-		ValueType::Uint8 => {
+		ValueType::Uint64 => {
 			let values = decode_delta_rle_u64(data, row_count)?;
 			Ok(array_ref(UInt64Array::from(values)))
 		}
@@ -176,7 +176,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			}
 			Ok(array_ref(Float32Array::from(values)))
 		}
-		ValueType::Float8 => {
+		ValueType::Float64 => {
 			let mut values = decode_delta_rle_f64(data, row_count)?;
 			for v in values.iter_mut() {
 				*v = OrderedF64::canonical(*v);

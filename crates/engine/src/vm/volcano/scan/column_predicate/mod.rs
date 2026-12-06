@@ -30,7 +30,7 @@ pub(crate) fn series_scan_predicate(
 }
 
 fn key_value(series: &Series, raw: u64) -> Option<Value> {
-	let expected = series.key_column_type().unwrap_or(ValueType::Uint8);
+	let expected = series.key_column_type().unwrap_or(ValueType::Uint64);
 	let value = series.key_from_u64(raw);
 	(value.get_type() == expected).then_some(value)
 }

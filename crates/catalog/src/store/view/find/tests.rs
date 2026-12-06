@@ -98,7 +98,7 @@ fn create(txn: &mut AdminTransaction, name: &str, storage: ViewStorage) -> View 
 			columns: vec![ViewColumnToCreate {
 				name: Fragment::internal("k"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Int8),
+				constraint: TypeConstraint::unconstrained(ValueType::Int64),
 				dictionary_id: None,
 			}],
 			storage,

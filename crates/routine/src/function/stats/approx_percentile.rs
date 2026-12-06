@@ -43,7 +43,7 @@ fn output_type(input: &ValueType) -> ValueType {
 			inner,
 			..
 		} if **inner == ValueType::Duration => ValueType::Duration,
-		_ => ValueType::Float8,
+		_ => ValueType::Float64,
 	}
 }
 
@@ -58,16 +58,16 @@ fn percentile_at(ctx: &FunctionContext, p: &ColumnView, row: usize) -> Result<f6
 	let value = p.get_value(row);
 	let number = match &value {
 		Value::Float4(v) => Some(f64::from(v.value())),
-		Value::Float8(v) => Some(v.value()),
+		Value::Float64(v) => Some(v.value()),
 		Value::Int1(v) => Some(f64::from(*v)),
 		Value::Int2(v) => Some(f64::from(*v)),
 		Value::Int4(v) => Some(f64::from(*v)),
-		Value::Int8(v) => Some(*v as f64),
+		Value::Int64(v) => Some(*v as f64),
 		Value::Int128(v) => Some(*v as f64),
 		Value::Uint1(v) => Some(f64::from(*v)),
 		Value::Uint2(v) => Some(f64::from(*v)),
 		Value::Uint4(v) => Some(f64::from(*v)),
-		Value::Uint8(v) => Some(*v as f64),
+		Value::Uint64(v) => Some(*v as f64),
 		Value::Uint128(v) => Some(*v as f64),
 		Value::Decimal(v) => Some(v.to_f64()),
 		_ => None,
@@ -85,7 +85,7 @@ impl<'a> Routine<FunctionContext<'a>> for ApproxPercentile {
 	}
 
 	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
-		input_types.first().map(output_type).unwrap_or(ValueType::Float8)
+		input_types.first().map(output_type).unwrap_or(ValueType::Float64)
 	}
 
 	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
@@ -116,7 +116,7 @@ impl<'a> Routine<FunctionContext<'a>> for ApproxPercentile {
 				..
 			} => container,
 			_ if args.len() == 2 && digest_column.is_untyped_none() => {
-				return Ok(none_typed(ctx.fragment.text(), ValueType::Float8, row_count));
+				return Ok(none_typed(ctx.fragment.text(), ValueType::Float64, row_count));
 			}
 			_ => {
 				return Err(failed(

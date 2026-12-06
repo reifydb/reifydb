@@ -25,7 +25,7 @@ fn scalar_i64(frames: &[Frame]) -> i64 {
 		Value::Int1(v) => v as i64,
 		Value::Int2(v) => v as i64,
 		Value::Int4(v) => v as i64,
-		Value::Int8(v) => v,
+		Value::Int64(v) => v,
 		other => panic!("Expected integer value, got {:?}", other),
 	}
 }

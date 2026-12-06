@@ -73,7 +73,7 @@ fn join_operator(db: &TestDb) -> u64 {
 	let frames = db.query(rql);
 	let values = column_values(frames.first().expect("system::flow::operators returned no frame"), "id");
 	match values.as_slice() {
-		[Value::Uint8(id)] => *id,
+		[Value::Uint64(id)] => *id,
 		other => panic!("expected exactly one join operator, found {other:?}"),
 	}
 }
@@ -107,7 +107,7 @@ fn assert_only_bounded_bookkeeping_survives(db: &TestDb, operator: u64, schemas:
 	);
 	assert_eq!(
 		column_values(frame, "keys"),
-		vec![Value::Uint8(schemas), Value::Uint8(1), Value::Uint8(1)],
+		vec![Value::Uint64(schemas), Value::Uint64(1), Value::Uint64(1)],
 		"one schema per side that saw rows and one row number counter, never a key per row; surface now: {:?}",
 		db.query(&state_of(operator))
 	);

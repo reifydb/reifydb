@@ -11,16 +11,16 @@ pub fn literal(value: &Value) -> String {
 		Value::Utf8(text) => quote(text),
 		Value::Boolean(_)
 		| Value::Float4(_)
-		| Value::Float8(_)
+		| Value::Float64(_)
 		| Value::Int1(_)
 		| Value::Int2(_)
 		| Value::Int4(_)
-		| Value::Int8(_)
+		| Value::Int64(_)
 		| Value::Int128(_)
 		| Value::Uint1(_)
 		| Value::Uint2(_)
 		| Value::Uint4(_)
-		| Value::Uint8(_)
+		| Value::Uint64(_)
 		| Value::Uint128(_)
 		| Value::Decimal(_) => value.to_string(),
 		other => panic!("scenario rows cannot render a {:?} literal", other.get_type()),

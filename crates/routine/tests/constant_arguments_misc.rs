@@ -110,9 +110,9 @@ fn int4_rows() -> Arg {
 }
 
 fn digest(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 	for value in values {
-		digest.add_value(&Value::float8(*value)).unwrap();
+		digest.add_value(&Value::float64(*value)).unwrap();
 	}
 	digest
 }
@@ -233,18 +233,18 @@ fn approx_percentile_broadcasts_a_constant_percentile_and_digest() {
 	// A constant p must apply to every digest row, and a constant digest must answer every p row.
 	let digests = Arg::Rows(
 		ValueType::Digest {
-			inner: Box::new(ValueType::Float8),
+			inner: Box::new(ValueType::Float64),
 			accuracy: 10_000,
 		},
 		(1..=ROWS).map(|n| Value::Digest(Box::new(digest(&[1.0, 10.0 * n as f64])))).collect(),
 	);
-	check("stats::approx_percentile", ApproxPercentile::new(), vec![digests, Arg::Constant(Value::float8(0.9))]);
+	check("stats::approx_percentile", ApproxPercentile::new(), vec![digests, Arg::Constant(Value::float64(0.9))]);
 	check(
 		"stats::approx_percentile",
 		ApproxPercentile::new(),
 		vec![
 			Arg::Constant(Value::Digest(Box::new(digest(&[1.0, 2.0, 3.0, 4.0])))),
-			Arg::Rows(ValueType::Float8, [0.0, 0.25, 0.5, 1.0].map(Value::float8).to_vec()),
+			Arg::Rows(ValueType::Float64, [0.0, 0.25, 0.5, 1.0].map(Value::float64).to_vec()),
 		],
 	);
 	check(
@@ -252,7 +252,7 @@ fn approx_percentile_broadcasts_a_constant_percentile_and_digest() {
 		ApproxPercentile::new(),
 		vec![
 			Arg::Constant(Value::Digest(Box::new(digest(&[1.0, 2.0])))),
-			Arg::Constant(none_of(ValueType::Float8)),
+			Arg::Constant(none_of(ValueType::Float64)),
 		],
 	);
 }

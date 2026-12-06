@@ -86,7 +86,7 @@ fn dml_on_plain_objects_still_works_next_to_a_view() {
 	let t = prepared(VIEWS[0].1);
 	t.admin("create table test::t { id: int4 }");
 	t.admin("create ringbuffer test::r { id: int4 } with { capacity: 4 }");
-	t.admin("create series test::s { k: int8, v: int4 } with { key: k }");
+	t.admin("create series test::s { k: int64, v: int4 } with { key: k }");
 	t.admin("create queue test::q { id: int4 } with { fifo: {} }");
 
 	t.command("INSERT test::t [{ id: 1 }]");

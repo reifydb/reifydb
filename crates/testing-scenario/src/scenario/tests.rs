@@ -13,12 +13,12 @@ use crate::{
 
 fn generated_dataset() -> Dataset {
 	Dataset::generated(
-		vec!["create table bench::users { id: int8, name: utf8 }".to_string()],
+		vec!["create table bench::users { id: int64, name: utf8 }".to_string()],
 		vec![TableSeed {
 			table: "bench::users",
 			columns: &["id", "name"],
 			count: RowCount::Scaled,
-			row: |index, _| vec![Value::Int8(index as i64), Value::Utf8(format!("user_{}", index))],
+			row: |index, _| vec![Value::Int64(index as i64), Value::Utf8(format!("user_{}", index))],
 		}],
 	)
 }
@@ -39,7 +39,7 @@ fn generated_setup_emits_ddl_then_batched_inserts() {
 	let scenario = scenario(generated_dataset(), vec![Profile::scaled(1, 10_000, StopCondition::Iterations(1))]);
 	let statements = scenario.setup_statements(2500);
 
-	assert_eq!(statements[0].rql, "create table bench::users { id: int8, name: utf8 }");
+	assert_eq!(statements[0].rql, "create table bench::users { id: int64, name: utf8 }");
 	assert_eq!(statements[0].kind, OperationKind::Admin);
 	assert_eq!(statements[1].kind, OperationKind::Command);
 
@@ -58,7 +58,7 @@ fn generated_setup_row_count_tracks_the_requested_scale() {
 #[test]
 fn manual_setup_passes_hand_written_rows_through_verbatim() {
 	let dataset = Dataset::manual(
-		vec!["create table bench::t { id: int8 }".to_string()],
+		vec!["create table bench::t { id: int64 }".to_string()],
 		vec!["INSERT bench::t [{ id: 1 }, { id: 2 }]".to_string()],
 	);
 	let scenario = scenario(dataset, vec![Profile::fixed(1, StopCondition::Iterations(1))]);

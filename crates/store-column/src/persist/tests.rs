@@ -101,11 +101,11 @@ fn round_trips_varlen_column() {
 #[test]
 fn round_trips_multi_column_block() {
 	let schema = Arc::new(vec![
-		("id".to_string(), ValueType::Uint8, false),
+		("id".to_string(), ValueType::Uint64, false),
 		("name".to_string(), ValueType::Utf8, false),
 	]);
 	let columns = vec![
-		chunks(ValueType::Uint8, false, &factory::uint8("id", vec![1u64, 2, 3])),
+		chunks(ValueType::Uint64, false, &factory::uint64("id", vec![1u64, 2, 3])),
 		chunks(ValueType::Utf8, false, &factory::utf8("name", ["x", "y", "z"])),
 	];
 	assert_round_trips(BlockData::new(schema, columns));
@@ -209,12 +209,12 @@ fn a_column_read_touches_only_that_columns_byte_ranges() {
 	let schema = Arc::new(vec![
 		("a".to_string(), ValueType::Int4, false),
 		("b".to_string(), ValueType::Utf8, false),
-		("c".to_string(), ValueType::Uint8, false),
+		("c".to_string(), ValueType::Uint64, false),
 	]);
 	let columns = vec![
 		chunks(ValueType::Int4, false, &factory::int4("a", [1i32, 2, 3])),
 		chunks(ValueType::Utf8, false, &factory::utf8("b", ["x", "y", "z"])),
-		chunks(ValueType::Uint8, false, &factory::uint8("c", vec![7u64, 8, 9])),
+		chunks(ValueType::Uint64, false, &factory::uint64("c", vec![7u64, 8, 9])),
 	];
 	let data = BlockData::new(schema, columns);
 	let session = new_session();
@@ -252,16 +252,16 @@ fn encoded_header() -> BlockEncodingHeader {
 		config: vec![1, 2, 3],
 		user: vec![BlockUserColumn {
 			name: "value".to_string(),
-			ty: ValueType::Int8,
+			ty: ValueType::Int64,
 			nullable: false,
-			field_type: from_field(&factory::int8("value", [0i64]).0).unwrap(),
+			field_type: from_field(&factory::int64("value", [0i64]).0).unwrap(),
 		}],
 	}
 }
 
-fn int8_block() -> BlockData {
-	let schema = Arc::new(vec![("value_delta".to_string(), ValueType::Int8, false)]);
-	BlockData::new(schema, vec![chunks(ValueType::Int8, false, &factory::int8("value_delta", [5i64, 1, 1]))])
+fn int64_block() -> BlockData {
+	let schema = Arc::new(vec![("value_delta".to_string(), ValueType::Int64, false)]);
+	BlockData::new(schema, vec![chunks(ValueType::Int64, false, &factory::int64("value_delta", [5i64, 1, 1]))])
 }
 
 fn stored_header(data: &BlockData) -> BlockFileHeader {
@@ -275,19 +275,19 @@ fn stored_header(data: &BlockData) -> BlockFileHeader {
 
 #[test]
 fn block_encoding_survives_serialize_and_read() {
-	let restored = round_trip(&int8_block().with_block_encoding(Some(encoded_header())));
+	let restored = round_trip(&int64_block().with_block_encoding(Some(encoded_header())));
 	assert_eq!(restored.block_encoding, Some(encoded_header()));
 }
 
 #[test]
 fn a_block_without_encoding_reads_back_none() {
-	assert_eq!(round_trip(&int8_block()).block_encoding, None);
+	assert_eq!(round_trip(&int64_block()).block_encoding, None);
 }
 
 #[test]
 fn encodings_field_still_holds_only_vortex_ids() {
-	let plain = stored_header(&int8_block());
-	let encoded = stored_header(&int8_block().with_block_encoding(Some(encoded_header())));
+	let plain = stored_header(&int64_block());
+	let encoded = stored_header(&int64_block().with_block_encoding(Some(encoded_header())));
 	assert_eq!(plain.encodings, encoded.encodings);
 	assert!(!encoded.encodings.iter().any(|id| id == "delta"));
 }

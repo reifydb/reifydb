@@ -52,8 +52,8 @@ impl BaseVTable for SystemEnums {
 			.filter(|st| st.kind == SumTypeKind::Enum)
 			.collect();
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, sumtypes.len());
-		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint8, sumtypes.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint64, sumtypes.len());
+		let mut namespaces = ColumnBuilder::with_capacity(ValueType::Uint64, sumtypes.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, sumtypes.len());
 
 		for st in sumtypes {

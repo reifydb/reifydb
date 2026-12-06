@@ -37,7 +37,7 @@ impl SourceOracle {
 				let id = interned
 					.get(row.symbol)
 					.expect("the workload interned every symbol it emitted");
-				vec![Value::DictionaryId(*id), Value::Int8(row.value)]
+				vec![Value::DictionaryId(*id), Value::Int64(row.value)]
 			})
 			.collect();
 		rows.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));

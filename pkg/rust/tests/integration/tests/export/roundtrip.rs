@@ -20,7 +20,7 @@ fn primitives_and_temporals_roundtrip() {
 	let setup = r#"
 CREATE NAMESPACE rt;
 CREATE TABLE rt::prims {
-    id: int4, f4: float4, f8: float8, big: int128, txt: utf8, flag: bool,
+    id: int4, f4: float4, f8: float64, big: int128, txt: utf8, flag: bool,
     d: date, t: time, dt: datetime, dur: duration, bl: blob, dec: decimal(12,3),
     note: option(utf8)
 };
@@ -146,7 +146,7 @@ fn enum_structured_column_roundtrip() {
 	// A variant with fields must round-trip its name and flat fields, not just the tag.
 	let setup = r#"
 CREATE NAMESPACE rt;
-CREATE ENUM rt::shape { Circle { radius: float8 }, Rectangle { width: float8, height: float8 } };
+CREATE ENUM rt::shape { Circle { radius: float64 }, Rectangle { width: float64, height: float64 } };
 CREATE TABLE rt::shapes { id: int4, shape: rt::shape };
 INSERT rt::shapes [
     { id: 1, shape: 'circle', shape_circle_radius: 5.0 },

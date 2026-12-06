@@ -112,7 +112,7 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE TABLE test::t { g: int4, f: Option(float8), i: Option(int4), d: Option(duration), a: int4, b: Option(int4), c: Option(int8) }",
+		"CREATE TABLE test::t { g: int4, f: Option(float64), i: Option(int4), d: Option(duration), a: int4, b: Option(int4), c: Option(int64) }",
 	);
 	let rows: Vec<String> = ROWS
 		.iter()
@@ -138,7 +138,7 @@ fn in_group(row: &Row, group: Option<i32>) -> bool {
 }
 
 fn float_values(group: Option<i32>) -> Vec<Value> {
-	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.f.map(Value::float8)).collect()
+	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.f.map(Value::float64)).collect()
 }
 
 fn int_values(group: Option<i32>) -> Vec<Value> {
@@ -153,7 +153,7 @@ fn duration_values(group: Option<i32>) -> Vec<Value> {
 }
 
 fn difference_values(group: Option<i32>) -> Vec<Value> {
-	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.c.map(Value::Int8)).collect()
+	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.c.map(Value::Int64)).collect()
 }
 
 fn oracle(inner: ValueType, accuracy: u32, values: &[Value]) -> Option<Digest> {
@@ -232,23 +232,23 @@ fn assert_p50_and_p99_by_group_match_the_oracle(input: &str, inner: ValueType, v
 }
 
 #[test]
-fn float8_percentiles_with_and_without_by_equal_the_oracle() {
+fn float64_percentiles_with_and_without_by_equal_the_oracle() {
 	// A row routed to the wrong group or a none counted as a value moves a read away from the oracle.
-	assert_p50_and_p99_by_group_match_the_oracle("f", ValueType::Float8, float_values);
+	assert_p50_and_p99_by_group_match_the_oracle("f", ValueType::Float64, float_values);
 }
 
 #[test]
 fn int4_percentiles_with_and_without_by_equal_the_oracle() {
-	// Negative and zero ints must reach the digest as values, and the read must come back as float8.
+	// Negative and zero ints must reach the digest as values, and the read must come back as float64.
 	assert_p50_and_p99_by_group_match_the_oracle("i", ValueType::Int4, int_values);
 	let t = engine();
 	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(i, 0.5, 0.01) }");
-	assert!(matches!(column_values(&frames, "p")[0], Value::Float8(_)), "an int read must be float8");
+	assert!(matches!(column_values(&frames, "p")[0], Value::Float64(_)), "an int read must be float64");
 }
 
 #[test]
 fn duration_percentiles_with_and_without_by_read_back_as_duration() {
-	// A duration read as float8 nanoseconds would lose its unit, so the oracle compare pins the type too.
+	// A duration read as float64 nanoseconds would lose its unit, so the oracle compare pins the type too.
 	assert_p50_and_p99_by_group_match_the_oracle("d", ValueType::Duration, duration_values);
 	let t = engine();
 	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(d, 1, 0.01) }");
@@ -265,9 +265,9 @@ fn p_and_accuracy_each_change_the_answer() {
 	);
 
 	let values = float_values(Some(1));
-	let fine_p40 = expected_read(ValueType::Float8, 10_000, &values, 0.4).unwrap();
-	let fine_p60 = expected_read(ValueType::Float8, 10_000, &values, 0.6).unwrap();
-	let coarse_p40 = expected_read(ValueType::Float8, 100_000, &values, 0.4).unwrap();
+	let fine_p40 = expected_read(ValueType::Float64, 10_000, &values, 0.4).unwrap();
+	let fine_p60 = expected_read(ValueType::Float64, 10_000, &values, 0.6).unwrap();
+	let coarse_p40 = expected_read(ValueType::Float64, 100_000, &values, 0.4).unwrap();
 	assert_ne!(fine_p40, fine_p60, "the chosen p values must separate the answers");
 	assert_ne!(fine_p40, coarse_p40, "the chosen accuracies must separate the answers");
 	assert_eq!(column_values(&frames, "fine_p40"), vec![fine_p40]);
@@ -290,7 +290,7 @@ fn a_percentile_over_an_expression_equals_one_over_a_column_holding_it() {
 	for group in [1, 2] {
 		assert_eq!(
 			x[&group],
-			expected_read(ValueType::Int8, 10_000, &difference_values(Some(group)), 0.9).unwrap(),
+			expected_read(ValueType::Int64, 10_000, &difference_values(Some(group)), 0.9).unwrap(),
 			"group {group}"
 		);
 	}
@@ -338,15 +338,15 @@ fn a_percentile_read_combines_with_other_aggregates_in_one_map_entry() {
 	let count = by_group(&frames, "n");
 	let values = int_values(Some(1));
 	let high = match expected_read(ValueType::Int4, 10_000, &values, 1.0).unwrap() {
-		Value::Float8(v) => v.value(),
-		other => panic!("expected a float8 read, got {other:?}"),
+		Value::Float64(v) => v.value(),
+		other => panic!("expected a float64 read, got {other:?}"),
 	};
 	let low = match expected_read(ValueType::Int4, 10_000, &values, 0.0).unwrap() {
-		Value::Float8(v) => v.value(),
-		other => panic!("expected a float8 read, got {other:?}"),
+		Value::Float64(v) => v.value(),
+		other => panic!("expected a float64 read, got {other:?}"),
 	};
-	assert_eq!(spread[&1], Value::float8(high - low));
-	assert_eq!(count[&1], Value::Int8(4), "the count next to the reads must still count group 1");
+	assert_eq!(spread[&1], Value::float64(high - low));
+	assert_eq!(count[&1], Value::Int64(4), "the count next to the reads must still count group 1");
 }
 
 #[test]
@@ -354,7 +354,7 @@ fn slot_columns_never_reach_the_output_and_never_clash_with_user_columns() {
 	// User columns and aliases named like slots must read their own data, and no slot column may leak out.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::s { __aggregate0: float8, __aggregate1: float8 }");
+	t.admin("CREATE TABLE test::s { __aggregate0: float64, __aggregate1: float64 }");
 	t.command(
 		"INSERT test::s [{ __aggregate0: 1.0, __aggregate1: 10.0 }, { __aggregate0: 2.0, __aggregate1: 20.0 }, { __aggregate0: 4.0, __aggregate1: 40.0 }]",
 	);
@@ -363,14 +363,14 @@ fn slot_columns_never_reach_the_output_and_never_clash_with_user_columns() {
 		"FROM test::s | aggregate { __aggregate0: stats::approx_percentile(__aggregate1, 0.99, 0.01), __aggregate1: math::sum(__aggregate0), p50: stats::approx_percentile(__aggregate1, 0.5, 0.01) }",
 	);
 
-	let tens = [10.0, 20.0, 40.0].map(Value::float8);
+	let tens = [10.0, 20.0, 40.0].map(Value::float64);
 	assert_eq!(column_names(&frames), vec!["__aggregate0", "__aggregate1", "p50"]);
 	assert_eq!(
 		column_values(&frames, "__aggregate0"),
-		vec![expected_read(ValueType::Float8, 10_000, &tens, 0.99).unwrap()]
+		vec![expected_read(ValueType::Float64, 10_000, &tens, 0.99).unwrap()]
 	);
-	assert_eq!(column_values(&frames, "__aggregate1"), vec![Value::float8(7.0)]);
-	assert_eq!(column_values(&frames, "p50"), vec![expected_read(ValueType::Float8, 10_000, &tens, 0.5).unwrap()]);
+	assert_eq!(column_values(&frames, "__aggregate1"), vec![Value::float64(7.0)]);
+	assert_eq!(column_values(&frames, "p50"), vec![expected_read(ValueType::Float64, 10_000, &tens, 0.5).unwrap()]);
 
 	let grouped = engine().query(
 		"FROM test::t | aggregate { p50: stats::approx_percentile(f, 0.5, 0.01), p99: stats::approx_percentile(f, 0.99, 0.01), total: math::sum(a) } by { g }",
@@ -385,7 +385,7 @@ fn spread_values() -> Vec<i64> {
 fn wide_engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::w { v: int8 }");
+	t.admin("CREATE TABLE test::w { v: int64 }");
 	let rows: Vec<String> = spread_values().iter().map(|v| format!("{{ v: {v} }}")).collect();
 	t.command(&format!("INSERT test::w [{}]", rows.join(", ")));
 	t
@@ -395,22 +395,22 @@ fn set_query_memory_limit(t: &TestEngine, bytes: usize) {
 	t.inner()
 		.catalog()
 		.cache()
-		.set_config(ConfigKey::QueryBytes, CommitVersion(1), Value::Uint8(bytes as u64))
+		.set_config(ConfigKey::QueryBytes, CommitVersion(1), Value::Uint64(bytes as u64))
 		.expect("failed to set QUERY_BYTES");
 }
 
 fn one_digest_heap_size() -> usize {
-	let values: Vec<Value> = spread_values().into_iter().map(Value::Int8).collect();
-	let digest = oracle(ValueType::Int8, 1_000, &values).unwrap();
+	let values: Vec<Value> = spread_values().into_iter().map(Value::Int64).collect();
+	let digest = oracle(ValueType::Int64, 1_000, &values).unwrap();
 	assert_eq!(digest.bucket_count(), 4000, "every value must occupy its own bucket to make the state large");
 	digest.heap_size()
 }
 
 fn wide_reads(values: &[i64]) -> (Value, Value) {
-	let values: Vec<Value> = values.iter().copied().map(Value::Int8).collect();
+	let values: Vec<Value> = values.iter().copied().map(Value::Int64).collect();
 	(
-		expected_read(ValueType::Int8, 1_000, &values, 0.5).unwrap(),
-		expected_read(ValueType::Int8, 1_000, &values, 0.99).unwrap(),
+		expected_read(ValueType::Int64, 1_000, &values, 0.5).unwrap(),
+		expected_read(ValueType::Int64, 1_000, &values, 0.99).unwrap(),
 	)
 }
 

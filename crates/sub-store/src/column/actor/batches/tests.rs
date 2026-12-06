@@ -112,7 +112,7 @@ fn series(key: &str, tagged: bool, encoding: Option<(&str, Vec<(String, Value)>)
 		id: SeriesId(1),
 		namespace: NamespaceId(1),
 		name: "prices".into(),
-		columns: vec![column("ts", ValueType::Int8), column("value", ValueType::Int8)],
+		columns: vec![column("ts", ValueType::Int64), column("value", ValueType::Int64)],
 		tag: tagged.then_some(SumTypeId(1)),
 		key: SeriesKey::Integer {
 			column: key.into(),
@@ -132,28 +132,28 @@ fn delta_on(column: &str) -> Option<(&'static str, Vec<(String, Value)>)> {
 }
 
 fn schema(series: &Series) -> Vec<(String, ValueType)> {
-	let mut schema = vec![("ts".to_string(), ValueType::Int8)];
+	let mut schema = vec![("ts".to_string(), ValueType::Int64)];
 	if series.tag.is_some() {
 		schema.push(("tag".to_string(), ValueType::Uint1));
 	}
-	schema.push(("value".to_string(), ValueType::Int8));
+	schema.push(("value".to_string(), ValueType::Int64));
 	schema.extend(system_column_schema(&series.time, false));
 	schema
 }
 
 fn batches(series: &Series, keys: Vec<i64>, values: Vec<i64>) -> Vec<RecordBatch> {
 	let rows = keys.len();
-	let mut user = vec![factory::int8("ts", keys)];
+	let mut user = vec![factory::int64("ts", keys)];
 	if series.tag.is_some() {
 		user.push(factory::uint1("tag", vec![1u8; rows]));
 	}
-	user.push(factory::int8("value", values));
+	user.push(factory::int64("value", values));
 	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = user.into_iter().unzip();
 	let batch = RecordBatch::try_new(Arc::new(Schema::new(fields)), arrays).unwrap();
 	let stamped = stamp_system_columns(
 		batch,
 		vec![
-			(SystemColumn::RowNumbers, factory::uint8("r", (1..=rows as u64).collect::<Vec<_>>()).1),
+			(SystemColumn::RowNumbers, factory::uint64("r", (1..=rows as u64).collect::<Vec<_>>()).1),
 			(SystemColumn::CreatedAt, factory::datetime("c", vec![DateTime::default(); rows]).1),
 			(SystemColumn::UpdatedAt, factory::datetime("u", vec![DateTime::default(); rows]).1),
 		],

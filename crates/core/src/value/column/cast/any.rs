@@ -123,7 +123,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Int8(c) => {
+				ViewData::Int64(c) => {
 					if !c.is_empty() {
 						result.push::<i64>(c.value(0));
 					} else {
@@ -155,7 +155,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Uint8(c) => {
+				ViewData::Uint64(c) => {
 					if !c.is_empty() {
 						result.push::<u64>(c.value(0));
 					} else {
@@ -173,7 +173,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Float8(c) => {
+				ViewData::Float64(c) => {
 					if !c.is_empty() {
 						result.push::<f64>(c.value(0));
 					} else {

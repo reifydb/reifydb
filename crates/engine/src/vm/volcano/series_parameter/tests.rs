@@ -72,7 +72,7 @@ fn range(start: Option<u64>, end: Option<u64>) -> Option<SeriesRange> {
 
 #[test]
 fn variable_bounds_narrow_to_a_start_and_an_exclusive_end() {
-	let values = symbols(vec![("1", Value::Int4(3)), ("2", Value::Uint8(9))]);
+	let values = symbols(vec![("1", Value::Int4(3)), ("2", Value::Uint64(9))]);
 	let chosen = ranged(&[bound("$1")], &[bound("$2")], None, &integer_key(), ScanLayout::Row, &values);
 
 	assert_eq!(chosen, range(Some(3), Some(10)));
@@ -96,7 +96,7 @@ fn the_tightest_of_several_bounds_wins() {
 #[test]
 fn a_bound_that_is_not_a_key_value_is_dropped() {
 	let starts = [bound("$1")];
-	for value in [Value::Int4(-1), Value::Utf8("3".to_string()), Value::none(), Value::float8(3.0)] {
+	for value in [Value::Int4(-1), Value::Utf8("3".to_string()), Value::none(), Value::float64(3.0)] {
 		let chosen = ranged(
 			&starts,
 			&[],
@@ -113,7 +113,7 @@ fn a_bound_that_is_not_a_key_value_is_dropped() {
 		None,
 		&integer_key(),
 		ScanLayout::Row,
-		&symbols(vec![("1", Value::Uint8(u64::MAX))]),
+		&symbols(vec![("1", Value::Uint64(u64::MAX))]),
 	);
 	assert_eq!(end_max, range(None, None));
 }

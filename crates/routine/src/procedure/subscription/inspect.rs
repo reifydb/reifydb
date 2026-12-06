@@ -48,7 +48,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for InspectSubscription {
 	) -> Result<RecordBatch, RoutineError> {
 		let subscription_id_value = match ctx.params {
 			Params::Ordinal(args) if args.len() == 1 => match &args[0] {
-				Value::Uint8(id) => *id,
+				Value::Uint64(id) => *id,
 				Value::Utf8(s) => {
 					s.parse::<u64>().map_err(|_| RoutineError::ProcedureExecutionFailed {
 						procedure: Fragment::internal("subscription::inspect"),

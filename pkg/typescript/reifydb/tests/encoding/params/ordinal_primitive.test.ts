@@ -59,11 +59,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, 12345678, 'number');
         });
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
                 [BigInt("9223372036854775807")],
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
 
             expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
@@ -109,11 +109,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, BigInt(4294967295), 'bigint');
         });
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
                 [BigInt("18446744073709551615")],
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
 
             expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
@@ -139,11 +139,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, 3.14, 'number');
         });
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
                 [3.141592653589793],
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(frames).toHaveLength(1);
@@ -305,11 +305,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, 12345678, 'number');
         });
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
                 [BigInt("9223372036854775807")],
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
 
             expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
@@ -355,11 +355,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, BigInt(4294967295), 'bigint');
         });
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
                 [BigInt("18446744073709551615")],
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
 
             expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
@@ -385,11 +385,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, 3.14, 'number');
         });
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
                 [3.141592653589793],
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(frames).toHaveLength(1);
@@ -551,11 +551,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, 12345678, 'number');
         });
 
-        it('Int8', async () => {
+        it('Int64', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
                 [BigInt("9223372036854775807")],
-                [Shape.object({result: Shape.int8()})]
+                [Shape.object({result: Shape.int64()})]
             );
 
             expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
@@ -601,11 +601,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, BigInt(4294967295), 'bigint');
         });
 
-        it('Uint8', async () => {
+        it('Uint64', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
                 [BigInt("18446744073709551615")],
-                [Shape.object({result: Shape.uint8()})]
+                [Shape.object({result: Shape.uint64()})]
             );
 
             expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
@@ -631,11 +631,11 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleResult(frames, 3.14, 'number');
         });
 
-        it('Float8', async () => {
+        it('Float64', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
                 [3.141592653589793],
-                [Shape.object({result: Shape.float8()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(frames).toHaveLength(1);

@@ -46,7 +46,7 @@ const JOIN_OPERATOR: OperatorId = OperatorId(33);
 fn columns_numbered(named: Vec<(FieldRef, ArrayRef)>, numbers: &[u64]) -> RecordBatch {
 	let at = DateTime::from_millis(1_000_000);
 	let system = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", numbers.iter().copied()).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", numbers.iter().copied()).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", vec![at; numbers.len()]).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", vec![at; numbers.len()]).1),
 		(SystemColumn::Time, factory::datetime("#time", vec![at; numbers.len()]).1),
@@ -64,14 +64,14 @@ fn columns(named: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
 
 fn digest_buffer(name: &str, rows: &[&[f64]]) -> (FieldRef, ArrayRef) {
 	let ty = ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	};
 	let mut buffer = ColumnBuilder::with_capacity(ty, rows.len());
 	for values in rows {
-		let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 		for value in *values {
-			digest.add_value(&Value::float8(*value)).unwrap();
+			digest.add_value(&Value::float64(*value)).unwrap();
 		}
 		buffer.push_value(Value::Digest(Box::new(digest)));
 	}
@@ -292,7 +292,7 @@ fn flow_join_on_an_all_none_digest_key_is_an_error_like_the_batch_join() {
 	// Batch refuses the key by its type, so a digest column holding only nones must not join silently in flow.
 	let engine = TestEngine::new();
 	let ty = ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	};
 	let schema =

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{Params, WithSubsystem, embedded};
-use reifydb_examples::{command, query, uint8_column, utf8_column};
+use reifydb_examples::{command, query, uint64_column, utf8_column};
 use tracing::info;
 
 fn main() {
@@ -18,7 +18,7 @@ fn main() {
 
 	let claimed = command(&db, r#"CALL queue::claim("importer-1", "jobs::imports", 1, duration::seconds(30))"#);
 	let token = utf8_column(&claimed, "token").remove(0);
-	let item = uint8_column(&claimed, "item").remove(0);
+	let item = uint64_column(&claimed, "item").remove(0);
 
 	info!("The file is malformed - retrying will not help, so the worker buries it with kill...");
 	info!("kill spends the whole retry budget at once, fail would have spent one attempt of it.");

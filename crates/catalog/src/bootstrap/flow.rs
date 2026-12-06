@@ -111,24 +111,24 @@ pub fn bootstrap_flow(
 fn flow_state_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 	vec![
 		series_col("ts", ValueType::DateTime),
-		series_col("operator_id", ValueType::Uint8),
+		series_col("operator_id", ValueType::Uint64),
 		series_col("name", ValueType::Utf8),
 		series_col("unmanaged_because", ValueType::Utf8),
 		series_col("keyspace", ValueType::Utf8),
 		series_col("phase", ValueType::Utf8),
-		series_col("keys", ValueType::Uint8),
-		series_col("key_bytes", ValueType::Uint8),
-		series_col("value_bytes", ValueType::Uint8),
-		series_col("total_bytes", ValueType::Uint8),
+		series_col("keys", ValueType::Uint64),
+		series_col("key_bytes", ValueType::Uint64),
+		series_col("value_bytes", ValueType::Uint64),
+		series_col("total_bytes", ValueType::Uint64),
 	]
 }
 
 fn flow_latency_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 	vec![
 		series_col("ts", ValueType::DateTime),
-		series_col("view_id", ValueType::Uint8),
+		series_col("view_id", ValueType::Uint64),
 		series_col("name", ValueType::Utf8),
-		series_col("samples", ValueType::Uint8),
+		series_col("samples", ValueType::Uint64),
 		series_col("p50", ValueType::Duration),
 		series_col("p90", ValueType::Duration),
 		series_col("p100", ValueType::Duration),

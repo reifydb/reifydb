@@ -61,7 +61,7 @@ export class ScriptedSocket {
         const frame = {
             op: 1,
             columns: [
-                {name: '#rownum', type: {id: 'Uint8'}, payload: rows.map(([rownum]) => String(rownum))},
+                {name: '#rownum', type: {id: 'Uint64'}, payload: rows.map(([rownum]) => String(rownum))},
                 {name: 'id', type: {id: 'Int4'}, payload: rows.map(([, id]) => String(id))},
                 {name: 'name', type: {id: 'Utf8'}, payload: rows.map(([, , name]) => name)},
             ],

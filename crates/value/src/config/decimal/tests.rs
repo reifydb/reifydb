@@ -13,7 +13,7 @@ fn casts_decimal_values() {
 
 #[test]
 fn fixed_width_number_does_not_satisfy_decimal() {
-	let cfg = config(vec![("f", Value::float8(50.0)), ("i", Value::Int8(50))]);
+	let cfg = config(vec![("f", Value::float64(50.0)), ("i", Value::Int64(50))]);
 	assert_eq!(rejected(cfg.decimal("f"), "f"), "CONV_006", "a float is a distinct variant from a decimal");
 	assert_eq!(rejected(cfg.decimal("i"), "i"), "CONV_006", "a fixed-width integer is not a decimal");
 }

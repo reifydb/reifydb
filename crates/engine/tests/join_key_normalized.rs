@@ -20,8 +20,8 @@ fn query(t: &TestEngine, rql: &str, params: Params) -> Vec<Frame> {
 fn zeros() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::f { id: int4, z: float8, sign: float8 }");
-	t.admin("CREATE TABLE test::g { k: float8 }");
+	t.admin("CREATE TABLE test::f { id: int4, z: float64, sign: float64 }");
+	t.admin("CREATE TABLE test::g { k: float64 }");
 	t.command("INSERT test::f [{ id: 1, z: 0.0, sign: 1.0 }, { id: 2, z: 0.0, sign: -1.0 }]");
 	t.command("INSERT test::g [{ k: 0.0 }]");
 	t

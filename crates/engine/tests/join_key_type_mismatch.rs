@@ -14,7 +14,7 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::l { k: int4, a: int4 }");
-	t.admin("CREATE TABLE test::r { k: int8, b: int4 }");
+	t.admin("CREATE TABLE test::r { k: int64, b: int4 }");
 	t.command("INSERT test::l [{ k: 1, a: 10 }, { k: 2, a: 20 }]");
 	t.command("INSERT test::r [{ k: 1, b: 100 }, { k: 2, b: 200 }]");
 	t
@@ -38,18 +38,18 @@ fn assert_names_both_types(err: &Diagnostic, left: ValueType, right: ValueType) 
 }
 
 #[test]
-fn inner_join_on_int4_against_int8_reports_join_004() {
+fn inner_join_on_int4_against_int64_reports_join_004() {
 	// Equal numbers in different widths used to hash apart and silently return no rows.
 	let t = engine();
 
 	let err = query(&t, "FROM test::l INNER JOIN { FROM test::r } AS s USING (k, s.k)", Params::None).unwrap_err();
 
 	assert_eq!(err.code, "JOIN_004", "got: {err:?}");
-	assert_names_both_types(&err, ValueType::Int4, ValueType::Int8);
+	assert_names_both_types(&err, ValueType::Int4, ValueType::Int64);
 }
 
 #[test]
-fn left_join_on_int4_against_int8_reports_join_004() {
+fn left_join_on_int4_against_int64_reports_join_004() {
 	// A left join keeps every probe row, so a mismatch would pass as a join where nothing matched.
 	let t = engine();
 
@@ -66,7 +66,7 @@ fn natural_join_sharing_a_column_of_different_types_reports_join_004() {
 	let err = query(&t, "FROM test::l NATURAL JOIN { FROM test::r } AS s", Params::None).unwrap_err();
 
 	assert_eq!(err.code, "JOIN_004", "got: {err:?}");
-	assert_names_both_types(&err, ValueType::Int4, ValueType::Int8);
+	assert_names_both_types(&err, ValueType::Int4, ValueType::Int64);
 }
 
 #[test]

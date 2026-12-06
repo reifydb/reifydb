@@ -24,8 +24,8 @@ crate::nones_tests! {
 		Value::Int4(42),
 		Value::Utf8("hello".to_string()),
 		Value::Boolean(true),
-		Value::Float8(OrderedF64::try_from(PI).unwrap()),
-		Value::Int8(i64::MIN),
+		Value::Float64(OrderedF64::try_from(PI).unwrap()),
+		Value::Int64(i64::MIN),
 	],
 	inner_type: ValueType::Any,
 }

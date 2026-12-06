@@ -27,7 +27,7 @@ fn test_mixed_static_dynamic_stress() {
 	let types: Vec<ValueType> = (0..100)
 		.map(|i| {
 			if i % 2 == 0 {
-				ValueType::Int8
+				ValueType::Int64
 			} else {
 				ValueType::Utf8
 			}
@@ -39,7 +39,7 @@ fn test_mixed_static_dynamic_stress() {
 	let mut row = shape.allocate_pod();
 
 	// A dynamic field can only be set once, so the odd (Utf8) indices are written up front and the
-	// loop below only rewrites the even (Int8) static ones.
+	// loop below only rewrites the even (Int64) static ones.
 	for i in (1..100).step_by(2) {
 		let text = format!("field_{}", i);
 		shape.set_utf8(&mut row, i, &text);
@@ -198,7 +198,7 @@ fn test_concurrent_field_updates() {
 	// different rows since dynamic fields can only be set once per encoded
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Int8, ValueType::Utf8, ValueType::Int8, ValueType::Utf8],
+		&[ValueType::Int64, ValueType::Utf8, ValueType::Int64, ValueType::Utf8],
 	);
 
 	let iterations = 1000;

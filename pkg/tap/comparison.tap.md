@@ -61,11 +61,11 @@ expected:
   'not (v == $p)': [1, 3]
 ```
 
-### int8_param
+### int64_param
 ```yaml
 operation: query
-setup: "DROP NAMESPACE IF EXISTS cmp_int8 CASCADE; CREATE NAMESPACE cmp_int8; CREATE TABLE cmp_int8::o { id: int4, v: Option(int8) }; INSERT cmp_int8::o [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 0 }, { id: 3, v: 9223372036854775807 }, { id: 9, v: none }]; OUTPUT FROM cmp_int8::o SORT { id: asc }"
-param: { p: Int8Value.parse('0') }
+setup: "DROP NAMESPACE IF EXISTS cmp_int64 CASCADE; CREATE NAMESPACE cmp_int64; CREATE TABLE cmp_int64::o { id: int4, v: Option(int64) }; INSERT cmp_int64::o [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 0 }, { id: 3, v: 9223372036854775807 }, { id: 9, v: none }]; OUTPUT FROM cmp_int64::o SORT { id: asc }"
+param: { p: Int64Value.parse('0') }
 expected:
   'v == $p': [2]
   'v != $p': [1, 3]
@@ -116,11 +116,11 @@ expected:
   'not (v == $p)': [1, 3]
 ```
 
-### uint8_param
+### uint64_param
 ```yaml
 operation: query
-setup: "DROP NAMESPACE IF EXISTS cmp_uint8 CASCADE; CREATE NAMESPACE cmp_uint8; CREATE TABLE cmp_uint8::o { id: int4, v: Option(uint8) }; INSERT cmp_uint8::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 18446744073709551615 }, { id: 9, v: none }]; OUTPUT FROM cmp_uint8::o SORT { id: asc }"
-param: { p: Uint8Value.parse('1') }
+setup: "DROP NAMESPACE IF EXISTS cmp_uint64 CASCADE; CREATE NAMESPACE cmp_uint64; CREATE TABLE cmp_uint64::o { id: int4, v: Option(uint64) }; INSERT cmp_uint64::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 18446744073709551615 }, { id: 9, v: none }]; OUTPUT FROM cmp_uint64::o SORT { id: asc }"
+param: { p: Uint64Value.parse('1') }
 expected:
   'v == $p': [2]
   'v != $p': [1, 3]
@@ -149,11 +149,11 @@ expected:
   'not (v == $p)': [1, 3]
 ```
 
-### float8_param
+### float64_param
 ```yaml
 operation: query
-setup: "DROP NAMESPACE IF EXISTS cmp_float8 CASCADE; CREATE NAMESPACE cmp_float8; CREATE TABLE cmp_float8::o { id: int4, v: Option(float8) }; INSERT cmp_float8::o [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 9, v: none }]; OUTPUT FROM cmp_float8::o SORT { id: asc }"
-param: { p: Float8Value.parse('-0.0') }
+setup: "DROP NAMESPACE IF EXISTS cmp_float64 CASCADE; CREATE NAMESPACE cmp_float64; CREATE TABLE cmp_float64::o { id: int4, v: Option(float64) }; INSERT cmp_float64::o [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 9, v: none }]; OUTPUT FROM cmp_float64::o SORT { id: asc }"
+param: { p: Float64Value.parse('-0.0') }
 expected:
   'v == $p': [2]
   'v != $p': [1, 3]
@@ -273,7 +273,7 @@ expected:
 ### identity_id_param
 ```yaml
 operation: query
-setup: "DROP NAMESPACE IF EXISTS cmp_identity_id CASCADE; CREATE NAMESPACE cmp_identity_id; CREATE TABLE cmp_identity_id::o { id: int4, v: Option(identity_id) }; INSERT cmp_identity_id::o [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }, { id: 2, v: '018fad5d-f37a-7c94-a716-446655440001' }, { id: 3, v: '018fad5d-f37a-7c94-a716-446655440002' }, { id: 9, v: none }]; OUTPUT FROM cmp_identity_id::o SORT { id: asc }"
+setup: "DROP NAMESPACE IF EXISTS cmp_identity_id CASCADE; CREATE NAMESPACE cmp_identity_id; CREATE TABLE cmp_identity_id::o { id: int4, v: Option(identityid) }; INSERT cmp_identity_id::o [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }, { id: 2, v: '018fad5d-f37a-7c94-a716-446655440001' }, { id: 3, v: '018fad5d-f37a-7c94-a716-446655440002' }, { id: 9, v: none }]; OUTPUT FROM cmp_identity_id::o SORT { id: asc }"
 param: { p: IdentityIdValue.parse('018fad5d-f37a-7c94-a716-446655440001') }
 expected:
   'v == $p': [2]

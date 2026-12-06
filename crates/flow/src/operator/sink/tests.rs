@@ -125,11 +125,11 @@ fn a_matching_column_is_reused_not_rebuilt() {
 fn a_column_of_another_type_is_still_cast_to_the_target() {
 	let columns = n_with_an_extra_pool_column();
 	let coerced =
-		coerce_columns(&columns, &[target("n", ValueType::Int8)], &RuntimeContext::testing(0, 0)).unwrap();
+		coerce_columns(&columns, &[target("n", ValueType::Int64)], &RuntimeContext::testing(0, 0)).unwrap();
 
 	let n = coerced.schema_ref().index_of("n").unwrap();
 	let view = ColumnView::try_from((coerced.column(n), coerced.schema_ref().field(n))).unwrap();
-	assert_eq!(view.get_type(), ValueType::Int8, "the source must be cast to the target type");
-	assert_eq!(view.get_value(0), Value::Int8(7));
-	assert_eq!(view.get_value(1), Value::Int8(8));
+	assert_eq!(view.get_type(), ValueType::Int64, "the source must be cast to the target type");
+	assert_eq!(view.get_value(0), Value::Int64(7));
+	assert_eq!(view.get_value(1), Value::Int64(8));
 }

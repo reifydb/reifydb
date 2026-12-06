@@ -141,7 +141,7 @@ impl OperatorMetadata for GuestTumbling {
 		},
 		OperatorColumn {
 			name: "total",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "Window sum",
 		},
 	];
@@ -165,7 +165,7 @@ fn guest_operator(db: &TestDb) -> u64 {
 	let frames = db.query(rql);
 	let values = column_values(frames.first().expect("system::flow::operators returned no frame"), "id");
 	match values.as_slice() {
-		[Value::Uint8(id)] => *id,
+		[Value::Uint64(id)] => *id,
 		other => panic!("expected exactly one applied guest operator, found {other:?}"),
 	}
 }
@@ -182,7 +182,7 @@ fn per_window_state_of(operator: u64) -> String {
 fn guest_window(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int8 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64 } AS {
 				FROM app::t
 					| apply tumbling_guest{} with { window: tumbling, duration: 1s }
 			}"#);

@@ -394,7 +394,7 @@ fn test_a_backlog_deeper_than_the_budget_drains_across_slices() {
 	for worker in 1..=6 {
 		claim_one(&t, &format!("doomed-{worker}"), 30);
 	}
-	t.set_config(ConfigKey::QueueLeaseTimeoutBatchSize, Value::Uint8(2));
+	t.set_config(ConfigKey::QueueLeaseTimeoutBatchSize, Value::Uint64(2));
 
 	t.mock_clock().set_millis(31_000);
 	let mut task = lease_timeout(&t);

@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 import {
     BlobValue, BooleanValue, DateValue, DateTimeValue, DecimalValue,
-    Float4Value, Float8Value,
-    Int1Value, Int2Value, Int4Value, Int8Value, Int128Value,
+    Float4Value, Float64Value,
+    Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
-    Uint1Value, Uint2Value, Uint4Value, Uint8Value, Uint128Value,
+    Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
     NoneValue, Utf8Value,
     Uuid4Value, Uuid7Value, IdentityIdValue,
     Option, BaseType, isOption
@@ -22,16 +22,16 @@ function createValueInstance<T extends BaseType>(type: T, value: any): Primitive
             return new BooleanValue(value) as PrimitiveToValue<T>;
         case 'Float4':
             return new Float4Value(value) as PrimitiveToValue<T>;
-        case 'Float8':
-            return new Float8Value(value) as PrimitiveToValue<T>;
+        case 'Float64':
+            return new Float64Value(value) as PrimitiveToValue<T>;
         case 'Int1':
             return new Int1Value(value) as PrimitiveToValue<T>;
         case 'Int2':
             return new Int2Value(value) as PrimitiveToValue<T>;
         case 'Int4':
             return new Int4Value(value) as PrimitiveToValue<T>;
-        case 'Int8':
-            return new Int8Value(value) as PrimitiveToValue<T>;
+        case 'Int64':
+            return new Int64Value(value) as PrimitiveToValue<T>;
         case 'Int128':
             return new Int128Value(value) as PrimitiveToValue<T>;
         case 'Uint1':
@@ -40,8 +40,8 @@ function createValueInstance<T extends BaseType>(type: T, value: any): Primitive
             return new Uint2Value(value) as PrimitiveToValue<T>;
         case 'Uint4':
             return new Uint4Value(value) as PrimitiveToValue<T>;
-        case 'Uint8':
-            return new Uint8Value(value) as PrimitiveToValue<T>;
+        case 'Uint64':
+            return new Uint64Value(value) as PrimitiveToValue<T>;
         case 'Uint128':
             return new Uint128Value(value) as PrimitiveToValue<T>;
         case 'Utf8':

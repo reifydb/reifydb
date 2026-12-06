@@ -81,10 +81,10 @@ impl SourceWorkload {
 
 	fn columns(&self, rows: &[SourceRow]) -> RecordBatch {
 		let mut symbols = ColumnBuilder::with_capacity(ValueType::DictionaryId, rows.len());
-		let mut values = ColumnBuilder::with_capacity(ValueType::Int8, rows.len());
+		let mut values = ColumnBuilder::with_capacity(ValueType::Int64, rows.len());
 		for row in rows {
 			symbols.push_value(self.entry_id(row.symbol).to_value());
-			values.push_value(Value::Int8(row.value));
+			values.push_value(Value::Int64(row.value));
 		}
 		symbols.set_dictionary_id(self.dictionary.id);
 		let symbols = symbols.finish(SYMBOL_COLUMN);
@@ -92,7 +92,7 @@ impl SourceWorkload {
 
 		let stamps: Vec<DateTime> = rows.iter().map(|row| row.at()).collect();
 		let system = [
-			(SystemColumn::RowNumbers, factory::uint8("#rownum", rows.iter().map(|row| row.number.0)).1),
+			(SystemColumn::RowNumbers, factory::uint64("#rownum", rows.iter().map(|row| row.number.0)).1),
 			(SystemColumn::CreatedAt, factory::datetime("#created_at", stamps.clone()).1),
 			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", stamps.clone()).1),
 			(SystemColumn::Time, factory::datetime("#time", stamps).1),

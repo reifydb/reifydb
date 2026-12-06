@@ -118,7 +118,7 @@ fn spans_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 		series_col("span_name", ValueType::Utf8),
 		series_col("dimension_1", ValueType::Utf8),
 		series_col("dimension_2", ValueType::Utf8),
-		series_col("calls", ValueType::Uint8),
+		series_col("calls", ValueType::Uint64),
 		series_col("total", ValueType::Duration),
 		series_col("p50", ValueType::Duration),
 		series_col("p75", ValueType::Duration),
@@ -126,8 +126,8 @@ fn spans_snapshot_columns() -> Vec<SeriesColumnToCreate> {
 		series_col("p95", ValueType::Duration),
 		series_col("p98", ValueType::Duration),
 		series_col("p100", ValueType::Duration),
-		series_col("input_rows", ValueType::Uint8),
-		series_col("output_rows", ValueType::Uint8),
+		series_col("input_rows", ValueType::Uint64),
+		series_col("output_rows", ValueType::Uint64),
 		series_col("lock_wait", ValueType::Duration),
 	]
 }

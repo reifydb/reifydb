@@ -8,8 +8,8 @@ fn create_view_propagates_flow_to_materialized_cache() {
 	let db = TestDb::memory();
 
 	db.admin("create namespace demo");
-	db.admin("create table demo::t { id: uint8 }");
-	db.admin("create view demo::v { id: uint8 } as { from demo::t }");
+	db.admin("create table demo::t { id: uint64 }");
+	db.admin("create view demo::v { id: uint64 } as { from demo::t }");
 
 	let cat = db.catalog();
 	let mat = cat.cache();

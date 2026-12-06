@@ -1,7 +1,7 @@
 # Drop table and recreate with completely different columns, verify columns change
 
 admin 'CREATE NAMESPACE app'
-admin 'CREATE TABLE app::events { ts: int8, msg: utf8 }'
+admin 'CREATE TABLE app::events { ts: int64, msg: utf8 }'
 replicate
 ---
 version: 2
@@ -20,7 +20,7 @@ replicate
 ---
 version: 3
 
-admin 'CREATE TABLE app::events { id: int4, kind: utf8, payload: utf8, created_at: int8, priority: int4 }'
+admin 'CREATE TABLE app::events { id: int4, kind: utf8, payload: utf8, created_at: int64, priority: int4 }'
 replicate
 ---
 version: 4

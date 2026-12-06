@@ -137,20 +137,20 @@ fn prunes_int4_as_declared_type_not_smallest_fitting() {
 }
 
 #[test]
-fn prunes_int8() {
-	let columns = vec![col("tenant", ValueType::Int8)];
+fn prunes_int64() {
+	let columns = vec![col("tenant", ValueType::Int64)];
 	let condition = eq(column_ref("tenant"), number("9000000000"));
 	assert_eq!(
 		extract_partition(&condition, &columns, &by(&["tenant"])),
-		Some(Partition::of(&[Value::Int8(9_000_000_000)]))
+		Some(Partition::of(&[Value::Int64(9_000_000_000)]))
 	);
 }
 
 #[test]
-fn prunes_uint8() {
-	let columns = vec![col("tenant", ValueType::Uint8)];
+fn prunes_uint64() {
+	let columns = vec![col("tenant", ValueType::Uint64)];
 	let condition = eq(column_ref("tenant"), number("7"));
-	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Uint8(7)])));
+	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Uint64(7)])));
 }
 
 #[test]
@@ -218,8 +218,8 @@ fn declines_partial_predicate_on_multi_column_partition() {
 }
 
 #[test]
-fn declines_float8() {
-	let columns = vec![col("f", ValueType::Float8)];
+fn declines_float64() {
+	let columns = vec![col("f", ValueType::Float64)];
 	let condition = eq(column_ref("f"), number("0.0"));
 	assert_eq!(extract_partition(&condition, &columns, &by(&["f"])), None);
 }
@@ -249,7 +249,7 @@ fn declines_dictionary_encoded_column() {
 #[test]
 fn declines_cast_to_mismatched_type() {
 	let columns = vec![col("tenant", ValueType::Int4)];
-	let condition = eq(column_ref("tenant"), cast(text("1"), ValueType::Int8));
+	let condition = eq(column_ref("tenant"), cast(text("1"), ValueType::Int64));
 	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), None);
 }
 

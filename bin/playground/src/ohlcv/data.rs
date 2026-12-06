@@ -36,8 +36,8 @@ pub struct Series {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum KeyType {
-	Int8,
-	Uint8,
+	Int64,
+	Uint64,
 }
 
 pub struct Dataset {
@@ -104,7 +104,7 @@ pub fn equity(cfg: &equity::EquityConfig) -> Result<Dataset, String> {
 	Ok(Dataset {
 		name: "equity",
 		key_name: "ts",
-		key_type: KeyType::Int8,
+		key_type: KeyType::Int64,
 		series: vec![Series {
 			pool: 0,
 			key: bars.ts,
@@ -143,7 +143,7 @@ pub fn solana(cfg: &SolanaConfig, pools: Vec<solana::Pool>) -> Result<Dataset, S
 	Ok(Dataset {
 		name: "solana",
 		key_name: "slot",
-		key_type: KeyType::Uint8,
+		key_type: KeyType::Uint64,
 		series,
 	})
 }
@@ -170,7 +170,7 @@ fn price(name: &str, variant: Variant, values: Vec<i64>) -> Column {
 			Scale::new(2),
 			values.into_iter().map(decimal).collect::<Vec<_>>(),
 		),
-		_ => factory::int8(name, values),
+		_ => factory::int64(name, values),
 	}
 }
 
@@ -182,18 +182,18 @@ pub fn columns(ds: &Dataset, rows: &[RowRef], variant: Variant, with_pool: bool)
 	let key = i64s(&|s, i| s.key[i]);
 	let mut out = vec![match (variant, ds.key_type) {
 		(Variant::Datetime, _) => factory::datetime(ds.key_name, key.into_iter().map(DateTime::from_nanos)),
-		(_, KeyType::Int8) => factory::int8(ds.key_name, key),
-		(_, KeyType::Uint8) => factory::uint8(ds.key_name, key.into_iter().map(|k| k as u64)),
+		(_, KeyType::Int64) => factory::int64(ds.key_name, key),
+		(_, KeyType::Uint64) => factory::uint64(ds.key_name, key.into_iter().map(|k| k as u64)),
 	}];
 	if with_pool {
 		out.push(factory::uint4("pool", rows.iter().map(|&(s, _)| ds.series[s].pool)));
 	}
 	match variant {
 		Variant::Derived => {
-			out.push(factory::int8("close", i64s(&|s, i| s.derived.close[i])));
-			out.push(factory::int8("gap", i64s(&|s, i| s.derived.gap[i])));
-			out.push(factory::uint8("upper", u64s(&|s, i| s.derived.upper[i])));
-			out.push(factory::uint8("lower", u64s(&|s, i| s.derived.lower[i])));
+			out.push(factory::int64("close", i64s(&|s, i| s.derived.close[i])));
+			out.push(factory::int64("gap", i64s(&|s, i| s.derived.gap[i])));
+			out.push(factory::uint64("upper", u64s(&|s, i| s.derived.upper[i])));
+			out.push(factory::uint64("lower", u64s(&|s, i| s.derived.lower[i])));
 		}
 		_ => {
 			out.push(price("open", variant, i64s(&|s, i| s.ohlc.open[i])));
@@ -202,7 +202,7 @@ pub fn columns(ds: &Dataset, rows: &[RowRef], variant: Variant, with_pool: bool)
 			out.push(price("close", variant, i64s(&|s, i| s.ohlc.close[i])));
 		}
 	}
-	out.push(factory::uint8("volume", u64s(&|s, i| s.volume[i])));
+	out.push(factory::uint64("volume", u64s(&|s, i| s.volume[i])));
 	out
 }
 

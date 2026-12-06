@@ -102,12 +102,12 @@ fn sqrt_reads_uint128_and_int128_rows_above_64_bits_as_numbers() {
 	// A lossy cast gives none above 64 bits, which would turn these rows into none instead of a root.
 	let out = call(Sqrt::new(), vec![uint128("arg0", vec![u128::MAX, TWO_POW_64])]).unwrap();
 	let view = ColumnView::try_from(&out).unwrap();
-	assert_eq!(view.get_value(0), Value::float8((u128::MAX as f64).sqrt()));
-	assert_eq!(view.get_value(1), Value::float8(4_294_967_296.0));
+	assert_eq!(view.get_value(0), Value::float64((u128::MAX as f64).sqrt()));
+	assert_eq!(view.get_value(1), Value::float64(4_294_967_296.0));
 
 	let out = call(Sqrt::new(), vec![int128("arg0", vec![i128::MAX])]).unwrap();
 	let view = ColumnView::try_from(&out).unwrap();
-	assert_eq!(view.get_value(0), Value::float8((i128::MAX as f64).sqrt()));
+	assert_eq!(view.get_value(0), Value::float64((i128::MAX as f64).sqrt()));
 }
 
 #[test]

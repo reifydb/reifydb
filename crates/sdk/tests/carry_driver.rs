@@ -177,11 +177,11 @@ fn insert(rn: u64, ts: u64, price: f64) -> Change {
 
 fn insert_group(rn: u64, group: &str, ts: u64, price: f64) -> Change {
 	let row = TestOperatorRowBuilder::new(rn)
-		.with_values(vec![Value::Utf8(group.into()), Value::Uint8(ts), Value::float8(price)])
+		.with_values(vec![Value::Utf8(group.into()), Value::Uint64(ts), Value::float64(price)])
 		.with_fields(vec![
 			RowShapeField::unconstrained("group", ValueType::Utf8),
-			RowShapeField::unconstrained("ts", ValueType::Uint8),
-			RowShapeField::unconstrained("price", ValueType::Float8),
+			RowShapeField::unconstrained("ts", ValueType::Uint64),
+			RowShapeField::unconstrained("price", ValueType::Float64),
 		])
 		.with_time(DateTime::from_millis(ts as i64))
 		.build();

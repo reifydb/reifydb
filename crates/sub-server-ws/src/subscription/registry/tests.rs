@@ -31,12 +31,12 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 }
 
 fn single_int_columns(name: &str, value: i64) -> RecordBatch {
-	single_row([(name, Value::Int8(value))]).unwrap()
+	single_row([(name, Value::Int64(value))]).unwrap()
 }
 
 fn columns_with_row_number(id: i64, row_number: u64) -> RecordBatch {
 	with_system_column(
-		single_row([("id", Value::Int8(id))]).unwrap(),
+		single_row([("id", Value::Int64(id))]).unwrap(),
 		SystemColumn::RowNumbers,
 		Arc::new(UInt64Array::from(vec![row_number])),
 	)

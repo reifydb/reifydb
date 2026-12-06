@@ -157,7 +157,7 @@ impl OperatorMetadata for FoldWindowProbe {
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "counted and summed value",
 		},
 	];
@@ -174,12 +174,12 @@ impl OperatorMetadata for FoldWindowProbe {
 		},
 		OperatorColumn {
 			name: "n",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "rows in the window",
 		},
 		OperatorColumn {
 			name: "total",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int8),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "window sum",
 		},
 	];
@@ -225,9 +225,9 @@ fn window_body(window: Window, drop_span: &str) -> String {
 
 fn create(db: &TestDb, gate_name: &str, window: Window, timing: &Timing) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::src { k: utf8, v: int8, ts: datetime } WITH { time: event(ts) }");
+	db.admin("CREATE TABLE app::src { k: utf8, v: int64, ts: datetime } WITH { time: event(ts) }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::mid {{ k: utf8, v: int8, ts: datetime }} WITH {{ partition: {{ by: {{ k }} }} }} \
+		"CREATE DEFERRED VIEW app::mid {{ k: utf8, v: int64, ts: datetime }} WITH {{ partition: {{ by: {{ k }} }} }} \
 		 AS {{ FROM app::src APPLY gated_pass_through_timed {{ gate: '{gate_name}' }} }}"
 	));
 	let columns =
@@ -258,7 +258,7 @@ fn column_type(name: &str) -> &'static str {
 	match name {
 		"k" => "utf8",
 		"start" => "datetime",
-		_ => "int8",
+		_ => "int64",
 	}
 }
 

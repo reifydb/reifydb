@@ -130,14 +130,14 @@ describe('WebSocket Subscription Error Reporting', () => {
                         {
                             op: 1,
                             columns: [
-                                {name: '#rownum', type: {id: 'Uint8'}, payload: ['1']},
+                                {name: '#rownum', type: {id: 'Uint64'}, payload: ['1']},
                                 {name: 'unexpected', type: {id: 'Int4'}, payload: ['1']}
                             ]
                         },
                         {
                             op: 1,
                             columns: [
-                                {name: '#rownum', type: {id: 'Uint8'}, payload: ['2']},
+                                {name: '#rownum', type: {id: 'Uint64'}, payload: ['2']},
                                 {name: 'id', type: {id: 'Int4'}, payload: ['2']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['bob']}
                             ]
@@ -145,7 +145,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                         {
                             op: 2,
                             columns: [
-                                {name: '#rownum', type: {id: 'Uint8'}, payload: ['3']},
+                                {name: '#rownum', type: {id: 'Uint64'}, payload: ['3']},
                                 {name: 'id', type: {id: 'Int4'}, payload: ['3']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['carol']}
                             ]
@@ -265,7 +265,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                         {
                             op: 1,
                             columns: [
-                                {name: '#rownum', type: {id: 'Uint8'}, payload: ['1']},
+                                {name: '#rownum', type: {id: 'Uint64'}, payload: ['1']},
                                 {name: 'id', type: 'Int4', payload: ['1']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['alice']}
                             ]
@@ -273,7 +273,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                         {
                             op: 1,
                             columns: [
-                                {name: '#rownum', type: {id: 'Uint8'}, payload: ['2']},
+                                {name: '#rownum', type: {id: 'Uint64'}, payload: ['2']},
                                 {name: 'id', type: {id: 'Int4'}, payload: ['2']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['bob']}
                             ]
@@ -281,7 +281,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                         {
                             op: 2,
                             columns: [
-                                {name: '#rownum', type: {id: 'Uint8'}, payload: ['3']},
+                                {name: '#rownum', type: {id: 'Uint64'}, payload: ['3']},
                                 {name: 'id', type: {id: 'Int4'}, payload: ['3']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['carol']}
                             ]

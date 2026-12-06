@@ -9,7 +9,7 @@ use reifydb_core::{
 	metrics::heap::HeapSize,
 	value::column::{
 		builder::ColumnBuilder,
-		factory::{float4_with_bitvec, float8_with_bitvec},
+		factory::{float4_with_bitvec, float64_with_bitvec},
 		nulls::split_nulls,
 		view::group_by::{GroupId, GroupRows, GroupSlots},
 	},
@@ -69,7 +69,7 @@ enum AvgState {
 	Unset,
 	Int(GroupSlots<Decimal>),
 	Float4(GroupSlots<f32>),
-	Float8(GroupSlots<f64>),
+	Float64(GroupSlots<f64>),
 	Decimal(GroupSlots<Decimal>),
 }
 
@@ -90,7 +90,7 @@ impl Accumulator for AvgAccumulator {
 			AvgState::Unset => 0,
 			AvgState::Int(sums) | AvgState::Decimal(sums) => sums.heap_size(),
 			AvgState::Float4(sums) => sums.heap_size(),
-			AvgState::Float8(sums) => sums.heap_size(),
+			AvgState::Float64(sums) => sums.heap_size(),
 		};
 		state + self.counts.heap_size()
 	}
@@ -105,7 +105,7 @@ impl Accumulator for AvgAccumulator {
 			self.input_type = Some(input_type.clone());
 			self.state = match input_type {
 				ValueType::Float4 => AvgState::Float4(GroupSlots::new()),
-				ValueType::Float8 => AvgState::Float8(GroupSlots::new()),
+				ValueType::Float64 => AvgState::Float64(GroupSlots::new()),
 				ValueType::Decimal {
 					..
 				} => AvgState::Decimal(GroupSlots::new()),
@@ -127,7 +127,7 @@ impl Accumulator for AvgAccumulator {
 			(AvgState::Int(sums), ViewData::Int4(container)) => {
 				acc_int_arm!(sums, self.counts, column, groups, container.values(), overflow);
 			}
-			(AvgState::Int(sums), ViewData::Int8(container)) => {
+			(AvgState::Int(sums), ViewData::Int64(container)) => {
 				acc_int_arm!(sums, self.counts, column, groups, container.values(), overflow);
 			}
 			(AvgState::Int(sums), ViewData::Int128(container)) => {
@@ -143,7 +143,7 @@ impl Accumulator for AvgAccumulator {
 			(AvgState::Int(sums), ViewData::Uint4(container)) => {
 				acc_int_arm!(sums, self.counts, column, groups, container.values(), overflow);
 			}
-			(AvgState::Int(sums), ViewData::Uint8(container)) => {
+			(AvgState::Int(sums), ViewData::Uint64(container)) => {
 				acc_int_arm!(sums, self.counts, column, groups, container.values(), overflow);
 			}
 			(AvgState::Int(sums), ViewData::Uint128(container)) => {
@@ -176,7 +176,7 @@ impl Accumulator for AvgAccumulator {
 					}
 				}
 			}
-			(AvgState::Float8(sums), ViewData::Float8(container)) => {
+			(AvgState::Float64(sums), ViewData::Float64(container)) => {
 				for &(group, ref indices) in groups.iter() {
 					let mut delta = 0.0f64;
 					let mut count = 0u64;
@@ -254,7 +254,7 @@ impl Accumulator for AvgAccumulator {
 				}
 				Ok((keys, float4_with_bitvec(self.kind_name(), out, valids)))
 			}
-			AvgState::Float8(sums) => {
+			AvgState::Float64(sums) => {
 				let mut keys = Vec::with_capacity(sums.len());
 				let mut out = Vec::with_capacity(sums.len());
 				let mut valids = Vec::with_capacity(sums.len());
@@ -269,7 +269,7 @@ impl Accumulator for AvgAccumulator {
 						valids.push(false);
 					}
 				}
-				Ok((keys, float8_with_bitvec(self.kind_name(), out, valids)))
+				Ok((keys, float64_with_bitvec(self.kind_name(), out, valids)))
 			}
 		}
 	}

@@ -13,7 +13,7 @@ fn casts_time_values() {
 
 #[test]
 fn rejects_other_temporal_and_numeric() {
-	let cfg = config(vec![("d", Value::Date(Date::new(2024, 1, 1).unwrap())), ("n", Value::Uint8(48600))]);
+	let cfg = config(vec![("d", Value::Date(Date::new(2024, 1, 1).unwrap())), ("n", Value::Uint64(48600))]);
 	assert_eq!(rejected(cfg.time("d"), "d"), "CONV_006", "a date does not coerce to a time");
 	assert_eq!(rejected(cfg.time("n"), "n"), "CONV_006", "an integer does not coerce to a time");
 }

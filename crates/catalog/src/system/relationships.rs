@@ -24,7 +24,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: ID,
 					name: "id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(0),
 					auto_increment: false,
@@ -33,7 +33,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: NAMESPACE_ID,
 					name: "namespace_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,
@@ -51,7 +51,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: SOURCE_TABLE_ID,
 					name: "source_table_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(3),
 					auto_increment: false,
@@ -60,7 +60,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: SOURCE_COLUMN_ID,
 					name: "source_column_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,
@@ -69,7 +69,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: TARGET_TABLE_ID,
 					name: "target_table_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,
@@ -78,7 +78,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: TARGET_COLUMN_ID,
 					name: "target_column_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(6),
 					auto_increment: false,
@@ -87,7 +87,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: JUNCTION_TABLE_ID,
 					name: "junction_table_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(7),
 					auto_increment: false,
@@ -96,7 +96,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: JUNCTION_SOURCE_COLUMN_ID,
 					name: "junction_source_column_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(8),
 					auto_increment: false,
@@ -105,7 +105,7 @@ pub fn relationships() -> Arc<VTable> {
 				Column {
 					id: JUNCTION_TARGET_COLUMN_ID,
 					name: "junction_target_column_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(9),
 					auto_increment: false,

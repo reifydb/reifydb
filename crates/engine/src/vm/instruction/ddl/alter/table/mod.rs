@@ -192,9 +192,9 @@ pub(crate) fn execute_alter_table(
 				if let Some(partition) = partition {
 					txn.remove(vec![(PartitionKey::new(object, partition).into(), None)])?;
 				}
-				("DROP PARTITION", Value::Uint8(dropped))
+				("DROP PARTITION", Value::Uint64(dropped))
 			} else {
-				("TRUNCATE PARTITION", Value::Uint8(dropped))
+				("TRUNCATE PARTITION", Value::Uint64(dropped))
 			}
 		}
 	};

@@ -6,9 +6,9 @@ import { envelopesToFrames, Type } from '../src/value';
 import { NONE_VALUE } from '../src/constant';
 
 const NON_OPTION_TYPES: Type[] = [
-    'Int1', 'Int2', 'Int4', 'Int8', 'Int128',
-    'Uint1', 'Uint2', 'Uint4', 'Uint8', 'Uint128',
-    'Float4', 'Float8', 'Decimal', 'Boolean',
+    'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
+    'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128',
+    'Float4', 'Float64', 'Decimal', 'Boolean',
     'Date', 'DateTime', 'Time', 'Duration',
     'Uuid4', 'Uuid7', 'IdentityId', 'Blob',
 ];
@@ -86,9 +86,9 @@ describe('envelopesToFrames rejects malformed envelopes', () => {
         expect(() => decodeEnvelopes(envelopes)).toThrow();
     });
 
-    it('rejects a JSON number in an Int8 column', () => {
+    it('rejects a JSON number in an Int64 column', () => {
         // JSON.parse already rounded a number cell, so only a text cell can be exact
-        const envelopes = JSON.parse('[{"types":{"a":{"id":"Int8"}},"rows":[{"a":9007199254740993}]}]');
+        const envelopes = JSON.parse('[{"types":{"a":{"id":"Int64"}},"rows":[{"a":9007199254740993}]}]');
         expect(() => decodeEnvelopes(envelopes)).toThrow();
     });
 });

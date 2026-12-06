@@ -115,13 +115,13 @@ impl WireSink for RecordingSink {
 fn first_value(columns: &RecordBatch) -> i64 {
 	match ColumnView::try_from((columns.column(0), columns.schema_ref().field(0))).expect("one column").get_value(0)
 	{
-		Value::Int8(value) => value,
-		other => panic!("expected Int8, got {other:?}"),
+		Value::Int64(value) => value,
+		other => panic!("expected Int64, got {other:?}"),
 	}
 }
 
 fn row(value: i64) -> RecordBatch {
-	single_row([("v", Value::Int8(value))]).unwrap()
+	single_row([("v", Value::Int64(value))]).unwrap()
 }
 
 fn frame(value: i64) -> Frame {

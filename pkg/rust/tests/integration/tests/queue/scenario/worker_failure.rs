@@ -70,10 +70,10 @@ fn uint4(frames: &[Frame], name: &str) -> u32 {
 	}
 }
 
-fn uint8(frames: &[Frame], name: &str) -> u64 {
+fn uint64(frames: &[Frame], name: &str) -> u64 {
 	match column(frames, name) {
-		Value::Uint8(v) => v,
-		other => panic!("{name} must be Uint8, got {other:?}"),
+		Value::Uint64(v) => v,
+		other => panic!("{name} must be Uint64, got {other:?}"),
 	}
 }
 
@@ -104,7 +104,7 @@ fn extend(db: &TestDb, token: &str, ttl_ms: u64) {
 
 fn depth_and_in_flight(db: &TestDb) -> (u64, u64) {
 	let frames = db.query(r#"FROM system::queues FILTER { name == "jobs" } MAP { depth, in_flight }"#);
-	(uint8(&frames, "depth"), uint8(&frames, "in_flight"))
+	(uint64(&frames, "depth"), uint64(&frames, "in_flight"))
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn repeated_crashes_exhaust_the_retry_budget_and_an_operator_replays_the_dead_it
 
 	// attempt 1 crashes; the lease timeout task must redeliver it as attempt 2, spending one unit of budget.
 	let first = try_claim(&db, "doomed-1", 100).expect("must claim the only item");
-	let item = uint8(&first, "item");
+	let item = uint64(&first, "item");
 	assert_eq!(uint4(&first, "attempt"), 1);
 	let second = poll_until(|| try_claim(&db, "doomed-2", 100), Duration::from_seconds_const(5))
 		.expect("the first crash must time out and be redelivered");

@@ -36,7 +36,7 @@ pub fn identity_attribute_values() -> Arc<VTable> {
 				Column {
 					id: ATTRIBUTE_ID,
 					name: "attribute_id".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint64),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

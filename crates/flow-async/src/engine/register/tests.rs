@@ -42,9 +42,9 @@ const SECOND_SOURCE: OperatorId = OperatorId(5);
 fn registering_an_aggregate_with_a_bad_percentile_literal_returns_the_create_error_instead_of_panicking() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::t { g: int4, latency: Option(float8) }");
+	engine.admin("CREATE TABLE s::t { g: int4, latency: Option(float64) }");
 	let create = engine.admin_err(
-		"CREATE DEFERRED VIEW s::bad { g: int4, p: Option(float8) } AS { FROM s::t | aggregate { p: stats::approx_percentile(latency, 1.5, 0.01) } by { g } }",
+		"CREATE DEFERRED VIEW s::bad { g: int4, p: Option(float64) } AS { FROM s::t | aggregate { p: stats::approx_percentile(latency, 1.5, 0.01) } by { g } }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -208,10 +208,10 @@ fn a_lookup_whose_left_key_is_text_against_an_int4_partition_column_fails_regist
 }
 
 #[test]
-fn a_lookup_whose_int8_left_key_meets_an_int4_partition_column_registers() {
+fn a_lookup_whose_int64_left_key_meets_an_int4_partition_column_registers() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::l { k: int8, a: int4 }");
+	engine.admin("CREATE TABLE s::l { k: int64, a: int4 }");
 	engine.admin("CREATE TABLE s::r { k: int4, b: int4 } WITH { partition: { by: { k } } }");
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -220,7 +220,7 @@ fn a_lookup_whose_int8_left_key_meets_an_int4_partition_column_registers() {
 
 	lookup_engine_inner(&engine)
 		.register(&mut txn, lookup_flow(left, LookupObject::Table(right), "k"))
-		.expect("an int8 key against an int4 partition column must register");
+		.expect("an int64 key against an int4 partition column must register");
 }
 
 #[test]

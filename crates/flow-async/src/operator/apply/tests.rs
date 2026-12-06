@@ -526,7 +526,7 @@ fn parent(dictionaries: &[DictionaryId]) -> Option<SchemaRef> {
 			builder.set_dictionary_id(*dictionary);
 			builder.finish(&format!("in{index}")).0
 		})
-		.chain([ColumnBuilder::with_capacity(ValueType::Uint8, 0).finish("amount").0])
+		.chain([ColumnBuilder::with_capacity(ValueType::Uint64, 0).finish("amount").0])
 		.collect();
 	Some(Arc::new(Schema::new(fields)))
 }
@@ -534,7 +534,7 @@ fn parent(dictionaries: &[DictionaryId]) -> Option<SchemaRef> {
 fn declared() -> Option<SchemaRef> {
 	let id = TypeConstraint::unconstrained(ValueType::DictionaryId);
 	let maybe = TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::DictionaryId)));
-	let n = TypeConstraint::unconstrained(ValueType::Uint8);
+	let n = TypeConstraint::unconstrained(ValueType::Uint64);
 	declared_schema([("base", &id), ("quote", &maybe), ("n", &n)])
 }
 
@@ -569,7 +569,7 @@ fn a_declared_id_takes_the_one_dictionary_its_input_ids_share() {
 		vec![
 			Some(ValueType::DictionaryId),
 			Some(ValueType::Option(Box::new(ValueType::DictionaryId))),
-			Some(ValueType::Uint8)
+			Some(ValueType::Uint64)
 		],
 		"the declared types, optionality included, are what the apply emits"
 	);

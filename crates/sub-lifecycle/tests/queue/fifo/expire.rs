@@ -407,7 +407,7 @@ fn test_a_backlog_deeper_than_the_budget_drains_across_slices() {
 		finish(&t);
 	}
 	let queue = queue_id(&t, "jobs");
-	t.set_config(ConfigKey::QueueExpireBatchSize, Value::Uint8(2));
+	t.set_config(ConfigKey::QueueExpireBatchSize, Value::Uint64(2));
 
 	t.mock_clock().set_millis(3_600_001);
 	let mut task = sweeper(&t);

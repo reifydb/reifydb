@@ -583,7 +583,7 @@ fn a_series_backfill_equals_from_after_updates_and_deletes() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE SERIES ns::s { ts: int8, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
 		"INSERT ns::s [{ ts: 1, val: 1 }, { ts: 2, val: 2 }, { ts: 3, val: 3 }, { ts: 4, val: 4 }]",
 	]);
 	db.commit(&["UPDATE ns::s { val: 20 } FILTER { ts == 2 }", "DELETE ns::s FILTER { ts == 3 }"]);
@@ -595,7 +595,7 @@ fn a_series_backfill_equals_from_after_updates_and_deletes() {
 	assert_matches_from(&changes, s, v, &from, &DROPPED);
 	let expected: Vec<Vec<Value>> = [(1, 1), (2, 20), (4, 4), (5, 5)]
 		.iter()
-		.map(|&(ts, val)| vec![Value::Int8(ts), Value::Int4(val)])
+		.map(|&(ts, val)| vec![Value::Int64(ts), Value::Int4(val)])
 		.collect();
 	assert_eq!(user_values(&changes), expected);
 }
@@ -684,7 +684,7 @@ fn several_sources_are_scanned_one_after_another_in_object_id_order_at_one_versi
 		"CREATE TABLE ns::t { id: int4, v: int4 }",
 		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::t }",
 		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int8, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 		"INSERT ns::rb [{ a: 1 }, { a: 2 }, { a: 3 }]",
 		"INSERT ns::s [{ ts: 1, val: 1 }, { ts: 2, val: 2 }, { ts: 3, val: 3 }]",
@@ -907,7 +907,7 @@ fn chunks_stay_within_batch_size_and_union_to_the_source_exactly() {
 		"CREATE TABLE ns::t { id: int4, v: int4 }",
 		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::t }",
 		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int8, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }, { id: 4, v: 40 }, { id: 5, v: 50 }, { id: 6, v: 60 }]",
 		"INSERT ns::rb [{ a: 1 }, { a: 2 }, { a: 3 }, { a: 4 }, { a: 5 }, { a: 6 }]",
 		"INSERT ns::s [{ ts: 1, val: 1 }, { ts: 2, val: 2 }, { ts: 3, val: 3 }, { ts: 4, val: 4 }, { ts: 5, val: 5 }, { ts: 6, val: 6 }]",
@@ -1018,7 +1018,7 @@ fn dictionary_columns_hand_over_ids_that_decode_to_what_from_shows() {
 		"CREATE TABLE ns::t { id: int4, sym: utf8 with { dictionary: ns::syms } }",
 		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::t }",
 		"CREATE RINGBUFFER ns::rb { id: int4, sym: utf8 with { dictionary: ns::syms } } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { id: int8, sym: utf8 with { dictionary: ns::syms } } WITH { key: id }",
+		"CREATE SERIES ns::s { id: int64, sym: utf8 with { dictionary: ns::syms } } WITH { key: id }",
 		"INSERT ns::t [{ id: 1, sym: 'sol' }, { id: 2, sym: 'eth' }, { id: 3, sym: 'sol' }]",
 		"INSERT ns::rb [{ id: 1, sym: 'sol' }, { id: 2, sym: 'eth' }, { id: 3, sym: 'sol' }]",
 		"INSERT ns::s [{ id: 1, sym: 'sol' }, { id: 2, sym: 'eth' }, { id: 3, sym: 'sol' }]",
@@ -1043,7 +1043,7 @@ fn dictionary_columns_hand_over_ids_that_decode_to_what_from_shows() {
 		(t, "ns::t", Value::Int4 as fn(i32) -> Value),
 		(v_, "ns::v", Value::Int4 as fn(i32) -> Value),
 		(rb, "ns::rb", Value::Int4 as fn(i32) -> Value),
-		(s, "ns::s", (|id| Value::Int8(id as i64)) as fn(i32) -> Value),
+		(s, "ns::s", (|id| Value::Int64(id as i64)) as fn(i32) -> Value),
 	] {
 		let own: Vec<Change> = changes
 			.iter()
@@ -1098,7 +1098,7 @@ fn an_unscannable_source_stops_the_run_after_the_sources_before_it() {
 		"CREATE TABLE ns::t { id: int4, v: int4 }",
 		"CREATE QUEUE ns::q { id: int4 } WITH { fifo: {} }",
 		"CREATE DICTIONARY ns::syms FOR utf8 AS uint2",
-		"CREATE SERIES ns::s { ts: int8, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 		"INSERT ns::s [{ ts: 1, val: 1 }]",
 	]);
@@ -1165,7 +1165,7 @@ fn empty_sources_give_no_changes_and_still_return_v() {
 		"CREATE DEFERRED VIEW ns::dv { id: int4 } AS { FROM ns::t }",
 		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
 		"CREATE RINGBUFFER ns::drained { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int8, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
 		"INSERT ns::cleared [{ id: 1 }, { id: 2 }]",
 		"INSERT ns::drained [{ a: 1 }, { a: 2 }]",
 	]);
@@ -1199,7 +1199,7 @@ fn a_raw_scan_of_an_empty_source_ends_after_at_most_one_empty_chunk() {
 		"CREATE TABLE ns::t { id: int4 }",
 		"CREATE TRANSACTIONAL VIEW ns::v { id: int4 } AS { FROM ns::t }",
 		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int8, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
 	]);
 	let mut q = db.query();
 	let sources = [

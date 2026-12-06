@@ -84,16 +84,16 @@ impl Agg {
 	///
 	/// The widths are measured from what the operator emits, not read off `Monoid::state_type` - the
 	/// aggregate engine routes representable shapes through `SlotKind` and never consults the monoid,
-	/// so `state_type` has no callers and says `Uint8` for count where the engine emits `Int8`. A
+	/// so `state_type` has no callers and says `Uint64` for count where the engine emits `Int64`. A
 	/// width mismatch surfaces as a divergent value whose two sides print identically, which is
 	/// unreadable, so the widths are pinned by name in a test of their own.
 	pub fn fold(self, values: &[i64]) -> Value {
 		assert!(!values.is_empty(), "a group with no live rows has no fold; the oracle must not publish one");
 		match self {
 			Agg::Sum => Value::Int128(values.iter().map(|v| *v as i128).sum()),
-			Agg::Count => Value::Int8(values.len() as i64),
-			Agg::Min => Value::Int8(*values.iter().min().expect("non-empty")),
-			Agg::Max => Value::Int8(*values.iter().max().expect("non-empty")),
+			Agg::Count => Value::Int64(values.len() as i64),
+			Agg::Min => Value::Int64(*values.iter().min().expect("non-empty")),
+			Agg::Max => Value::Int64(*values.iter().max().expect("non-empty")),
 			Agg::Percentile => median(values),
 		}
 	}

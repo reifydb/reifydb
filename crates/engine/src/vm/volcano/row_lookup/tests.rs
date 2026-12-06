@@ -31,11 +31,11 @@ fn an_integer_variable_resolves_to_a_row_lookup() {
 
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Int4(2))])), Some(RowPredicate::Point(2)));
 	assert_eq!(
-		resolve_row_keys(&list, &symbols(vec![("1", Value::Uint8(3))])),
+		resolve_row_keys(&list, &symbols(vec![("1", Value::Uint64(3))])),
 		Some(RowPredicate::List(vec![3, 7]))
 	);
 	assert_eq!(
-		resolve_row_keys(&range, &symbols(vec![("1", Value::Int8(2)), ("2", Value::Uint1(4))])),
+		resolve_row_keys(&range, &symbols(vec![("1", Value::Int64(2)), ("2", Value::Uint1(4))])),
 		Some(RowPredicate::Range {
 			start: 2,
 			end: 4
@@ -62,9 +62,9 @@ fn a_value_that_is_not_a_row_number_falls_back() {
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Int4(-1))])), None);
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Utf8("abc".to_string()))])), None);
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::none())])), None);
-	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::float8(5.0))])), None);
+	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::float64(5.0))])), None);
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![])), None);
-	assert_eq!(resolve_row_keys(&range, &symbols(vec![("1", Value::Uint8(5))])), None);
+	assert_eq!(resolve_row_keys(&range, &symbols(vec![("1", Value::Uint64(5))])), None);
 }
 
 #[test]

@@ -43,7 +43,7 @@ fn columns(named: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
 	let row_count = named.first().map(|(_, array)| array.len()).unwrap_or(0);
 	let at = DateTime::from_millis(1_000_000);
 	let system = [
-		(SystemColumn::RowNumbers, factory::uint8("#rownum", 1..=row_count as u64).1),
+		(SystemColumn::RowNumbers, factory::uint64("#rownum", 1..=row_count as u64).1),
 		(SystemColumn::CreatedAt, factory::datetime("#created_at", vec![at; row_count]).1),
 		(SystemColumn::UpdatedAt, factory::datetime("#updated_at", vec![at; row_count]).1),
 		(SystemColumn::Time, factory::datetime("#time", vec![at; row_count]).1),
@@ -55,14 +55,14 @@ fn columns(named: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
 
 fn digest_buffer(name: &str, rows: &[&[f64]]) -> (FieldRef, ArrayRef) {
 	let ty = ValueType::Digest {
-		inner: Box::new(ValueType::Float8),
+		inner: Box::new(ValueType::Float64),
 		accuracy: 10_000,
 	};
 	let mut buffer = ColumnBuilder::with_capacity(ty, rows.len());
 	for values in rows {
-		let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
+		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
 		for value in *values {
-			digest.add_value(&Value::float8(*value)).unwrap();
+			digest.add_value(&Value::float64(*value)).unwrap();
 		}
 		buffer.push_value(Value::Digest(Box::new(digest)));
 	}

@@ -33,11 +33,11 @@ impl AppendOracle {
 		view.columns = COLUMNS.iter().map(|(name, _)| (*name).to_string()).collect();
 		for row in self.live.values() {
 			view.insert(
-				OutputKey::new(vec![Value::Int4(row.input as i32), Value::Int8(row.source.0 as i64)]),
+				OutputKey::new(vec![Value::Int4(row.input as i32), Value::Int64(row.source.0 as i64)]),
 				MaterializedRow::from_pairs(vec![
 					("src".to_string(), Value::Int4(row.input as i32)),
-					("id".to_string(), Value::Int8(row.source.0 as i64)),
-					("v".to_string(), Value::Int8(row.value)),
+					("id".to_string(), Value::Int64(row.source.0 as i64)),
+					("v".to_string(), Value::Int64(row.value)),
 				]),
 			);
 		}

@@ -56,9 +56,9 @@ fn volumes(rows: usize, seed: u64) -> Vec<u64> {
 fn columns(rows: usize) -> Vec<(ValueType, Column)> {
 	let ts: Vec<i64> = (0..rows as i64).map(|i| 1_735_828_200_000_000_000 + i * 60_000_000_000).collect();
 	vec![
-		(ValueType::Int8, factory::int8("ts", ts)),
-		(ValueType::Int8, factory::int8("close", random_walk(rows, 1))),
-		(ValueType::Uint8, factory::uint8("volume", volumes(rows, 2))),
+		(ValueType::Int64, factory::int64("ts", ts)),
+		(ValueType::Int64, factory::int64("close", random_walk(rows, 1))),
+		(ValueType::Uint64, factory::uint64("volume", volumes(rows, 2))),
 	]
 }
 
@@ -158,10 +158,10 @@ fn the_compact_profile_round_trips_losslessly() {
 	extremes[0] = i64::MIN;
 	extremes[8_191] = i64::MAX;
 	extremes[8_192] = 0;
-	rows.push((ValueType::Int8, factory::int8("extremes", extremes)));
+	rows.push((ValueType::Int64, factory::int64("extremes", extremes)));
 	let mut big = volumes(20_000, 4);
 	big[19_999] = u64::MAX;
-	rows.push((ValueType::Uint8, factory::uint8("big", big)));
+	rows.push((ValueType::Uint64, factory::uint64("big", big)));
 	let times: Vec<DateTime> = random_walk(20_000, 5)
 		.into_iter()
 		.enumerate()

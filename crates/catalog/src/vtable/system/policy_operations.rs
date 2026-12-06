@@ -49,7 +49,7 @@ impl BaseVTable for SystemPolicyOperations {
 
 		let ops = CatalogStore::list_all_policy_operations(txn)?;
 
-		let mut policy_ids = ColumnBuilder::with_capacity(ValueType::Uint8, ops.len());
+		let mut policy_ids = ColumnBuilder::with_capacity(ValueType::Uint64, ops.len());
 		let mut operations = ColumnBuilder::with_capacity(ValueType::Utf8, ops.len());
 		let mut body_sources = ColumnBuilder::with_capacity(ValueType::Utf8, ops.len());
 

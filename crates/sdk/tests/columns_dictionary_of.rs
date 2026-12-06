@@ -26,12 +26,12 @@ fn batch() -> RecordBatch {
 		.with_values(vec![
 			Value::DictionaryId(DictionaryEntryId::U4(3)),
 			Value::DictionaryId(DictionaryEntryId::U4(4)),
-			Value::float8(1.5),
+			Value::float64(1.5),
 		])
 		.with_fields(vec![
 			RowShapeField::new("quote", TypeConstraint::dictionary(MINTS, ValueType::Uint4)),
 			RowShapeField::unconstrained("loose", ValueType::DictionaryId),
-			RowShapeField::unconstrained("price", ValueType::Float8),
+			RowShapeField::unconstrained("price", ValueType::Float64),
 		])
 		.build();
 	from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded)).unwrap()

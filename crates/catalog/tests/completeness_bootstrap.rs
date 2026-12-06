@@ -80,7 +80,7 @@ fn a_store_whose_completeness_table_predates_the_primary_key_refuses_to_start() 
 				name: Fragment::internal("completeness"),
 				namespace: namespace.id(),
 				columns: vec![
-					column("object_id", ValueType::Uint8),
+					column("object_id", ValueType::Uint64),
 					column("complete_through", ValueType::DateTime),
 				],
 				primary_key_columns: None,

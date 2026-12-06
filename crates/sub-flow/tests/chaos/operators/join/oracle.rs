@@ -45,25 +45,25 @@ fn output_columns() -> Vec<String> {
 
 fn left_pairs(left: &JoinRow) -> Vec<(String, Value)> {
 	vec![
-		("lid".to_string(), Value::Int8(left.number.0 as i64)),
+		("lid".to_string(), Value::Int64(left.number.0 as i64)),
 		("k".to_string(), key_value(left.key)),
-		("lv".to_string(), Value::Int8(left.value)),
+		("lv".to_string(), Value::Int64(left.value)),
 	]
 }
 
 fn joined(left: &JoinRow, right: &JoinRow) -> MaterializedRow {
 	let mut pairs = left_pairs(left);
-	pairs.push(("other_rid".to_string(), Value::Int8(right.number.0 as i64)));
+	pairs.push(("other_rid".to_string(), Value::Int64(right.number.0 as i64)));
 	pairs.push(("other_k".to_string(), key_value(right.key)));
-	pairs.push(("other_rv".to_string(), Value::Int8(right.value)));
+	pairs.push(("other_rv".to_string(), Value::Int64(right.value)));
 	MaterializedRow::from_pairs(pairs)
 }
 
 fn unmatched(left: &JoinRow) -> MaterializedRow {
 	let mut pairs = left_pairs(left);
-	pairs.push(("other_rid".to_string(), absent(ValueType::Int8)));
+	pairs.push(("other_rid".to_string(), absent(ValueType::Int64)));
 	pairs.push(("other_k".to_string(), absent(ValueType::Int4)));
-	pairs.push(("other_rv".to_string(), absent(ValueType::Int8)));
+	pairs.push(("other_rv".to_string(), absent(ValueType::Int64)));
 	MaterializedRow::from_pairs(pairs)
 }
 
@@ -140,8 +140,8 @@ impl HashOracle {
 				if self.left_outer {
 					out.push((
 						OutputKey::new(vec![
-							Value::Int8(left.number.0 as i64),
-							absent(ValueType::Int8),
+							Value::Int64(left.number.0 as i64),
+							absent(ValueType::Int64),
 						]),
 						unmatched(left),
 						gone([left, left]),
@@ -152,8 +152,8 @@ impl HashOracle {
 			for right in matches {
 				out.push((
 					OutputKey::new(vec![
-						Value::Int8(left.number.0 as i64),
-						Value::Int8(right.number.0 as i64),
+						Value::Int64(left.number.0 as i64),
+						Value::Int64(right.number.0 as i64),
 					]),
 					joined(left, right),
 					gone([left, right]),
@@ -215,7 +215,7 @@ impl Model<JoinRow> for HashOracle {
 			.left
 			.values()
 			.filter(|left| self.exposed.contains(&left.number.0))
-			.map(|left| OutputKey::new(vec![Value::Int8(left.number.0 as i64), absent(ValueType::Int8)]))
+			.map(|left| OutputKey::new(vec![Value::Int64(left.number.0 as i64), absent(ValueType::Int64)]))
 			.collect();
 		self.unconstrained.extend(stranded);
 	}
@@ -276,7 +276,7 @@ impl LatestOracle {
 	fn claim(&self) -> ViewClaim {
 		let mut view = empty_view();
 		for left in self.left.values() {
-			let key = OutputKey::new(vec![Value::Int8(left.number.0 as i64)]);
+			let key = OutputKey::new(vec![Value::Int64(left.number.0 as i64)]);
 			match left.key.and_then(|key| winner(&self.right, key)) {
 				Some(right) => view.insert(key, joined(left, right)),
 				None if self.left_outer => view.insert(key, unmatched(left)),
@@ -370,14 +370,14 @@ impl SnapshotOracle {
 	}
 
 	fn output_key(&self, left: &JoinRow, right: Option<&JoinRow>) -> OutputKey {
-		let lid = Value::Int8(left.number.0 as i64);
+		let lid = Value::Int64(left.number.0 as i64);
 		match self.latest {
 			true => OutputKey::new(vec![lid]),
 			false => OutputKey::new(vec![
 				lid,
 				match right {
-					Some(right) => Value::Int8(right.number.0 as i64),
-					None => absent(ValueType::Int8),
+					Some(right) => Value::Int64(right.number.0 as i64),
+					None => absent(ValueType::Int64),
 				},
 			]),
 		}
@@ -394,7 +394,7 @@ impl SnapshotOracle {
 	}
 
 	fn withdraw(&mut self, left: &JoinRow) {
-		let lid = Value::Int8(left.number.0 as i64);
+		let lid = Value::Int64(left.number.0 as i64);
 		self.published.retain(|key, _| key.as_slice().first() != Some(&lid));
 	}
 

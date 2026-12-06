@@ -233,13 +233,13 @@ fn mint_token(db: &Database, serve: bool) -> Option<String> {
 fn create_queue_rql(queue: &str, partitions: usize, keys: u64) -> String {
 	let (shard_column, shard_option) = match partitions {
 		0 | 1 => ("", ""),
-		_ => (", shard: int8", "partition: { by: { shard } }, "),
+		_ => (", shard: int64", "partition: { by: { shard } }, "),
 	};
 	if keys == 0 {
-		format!("CREATE QUEUE {queue} {{ seq: int8{shard_column} }} WITH {{ {shard_option}fifo: {{}} }}")
+		format!("CREATE QUEUE {queue} {{ seq: int64{shard_column} }} WITH {{ {shard_option}fifo: {{}} }}")
 	} else {
 		format!(
-			"CREATE QUEUE {queue} {{ seq: int8, tenant: utf8{shard_column} }} WITH {{ {shard_option}fifo: {{ ordered_by: tenant }} }}"
+			"CREATE QUEUE {queue} {{ seq: int64, tenant: utf8{shard_column} }} WITH {{ {shard_option}fifo: {{ ordered_by: tenant }} }}"
 		)
 	}
 }
@@ -278,7 +278,7 @@ fn parse_claim(frames: &[Frame], keyed: bool) -> Vec<ClaimedRow> {
 			for (name, value) in row {
 				match (name.as_str(), value) {
 					("token", Value::Utf8(value)) => token = Some(value),
-					("seq", Value::Int8(value)) => seq = Some(value as u64),
+					("seq", Value::Int64(value)) => seq = Some(value as u64),
 					("tenant", Value::Utf8(value)) => key = Some(value),
 					_ => {}
 				}

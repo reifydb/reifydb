@@ -100,7 +100,7 @@ fn a_failed_series_materialization_stops_the_process_and_names_the_series() {
 			Duration::from_milliseconds(50).unwrap(),
 		);
 		db.admin("CREATE NAMESPACE test");
-		db.admin("CREATE SERIES test::s { k: uint8, value: float8 } WITH { key: k }");
+		db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 		let rows: Vec<String> = (0u64..=11).map(|k| format!("{{k: {k}, value: {k}.0}}")).collect();
 		db.command(&format!("INSERT test::s [{}]", rows.join(", ")));
 		stay_alive_then_stop(db);

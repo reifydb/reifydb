@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_both_float_widths() {
-	let cfg = config(vec![("f8", Value::float8(0.70)), ("f4", Value::float4(0.5f32))]);
+	let cfg = config(vec![("f8", Value::float64(0.70)), ("f4", Value::float4(0.5f32))]);
 	assert_eq!(cfg.f64("f8").unwrap(), Some(0.70));
 	assert_eq!(cfg.f64("f4").unwrap(), Some(0.5), "Float4 widens to f64");
 }
@@ -24,7 +24,7 @@ fn casts_every_unsigned_width() {
 		("a", Value::Uint1(1)),
 		("b", Value::Uint2(2)),
 		("c", Value::Uint4(3)),
-		("d", Value::Uint8(4)),
+		("d", Value::Uint64(4)),
 		("e", Value::Uint128(5)),
 	]);
 	assert_eq!(cfg.f64("a").unwrap(), Some(1.0));
@@ -40,7 +40,7 @@ fn casts_every_signed_width() {
 		("a", Value::Int1(-1)),
 		("b", Value::Int2(-2)),
 		("c", Value::Int4(-3)),
-		("d", Value::Int8(-4)),
+		("d", Value::Int64(-4)),
 		("e", Value::Int128(-5)),
 	]);
 	assert_eq!(cfg.f64("a").unwrap(), Some(-1.0));
@@ -59,7 +59,7 @@ fn rejects_non_numeric_values() {
 
 #[test]
 fn or_and_require_behavior() {
-	let cfg = config(vec![("present", Value::float8(0.70))]);
+	let cfg = config(vec![("present", Value::float64(0.70))]);
 	assert_eq!(cfg.f64_or("present", 1.0).unwrap(), 0.70);
 	assert_eq!(cfg.f64_or("absent", 0.70).unwrap(), 0.70);
 	assert_eq!(cfg.require_f64("present").unwrap(), 0.70);

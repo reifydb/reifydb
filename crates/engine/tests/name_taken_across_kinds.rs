@@ -20,7 +20,7 @@ const RECIPES: [(&str, &str, &str); 13] = [
 	("ring buffer", "ring buffer", "CREATE RINGBUFFER test::x { id: int4 } WITH { capacity: 4 }"),
 	("deferred view", "view", "CREATE DEFERRED VIEW test::x { id: int4 } AS { FROM test::dep_src }"),
 	("dictionary", "dictionary", "CREATE DICTIONARY test::x FOR utf8 AS uint4"),
-	("series", "series", "CREATE SERIES test::x { k: int8, v: int4 } WITH { key: k }"),
+	("series", "series", "CREATE SERIES test::x { k: int64, v: int4 } WITH { key: k }"),
 	("queue", "queue", "CREATE QUEUE test::x { id: int4 } WITH { fifo: {} }"),
 	("enum", "enum or event", "CREATE ENUM test::x { Active, Gone }"),
 	("event", "enum or event", "CREATE EVENT test::x { Fired { n: int4 } }"),
@@ -166,7 +166,7 @@ fn a_queue_view_name_is_refused_for_other_kinds_and_takes_none_of_theirs() {
 	for rql in [
 		"CREATE TABLE test::q { id: int4 }",
 		"CREATE RINGBUFFER test::q { id: int4 } WITH { capacity: 4 }",
-		"CREATE SERIES test::q { k: int8, v: int4 } WITH { key: k }",
+		"CREATE SERIES test::q { k: int64, v: int4 } WITH { key: k }",
 		"CREATE DICTIONARY test::q FOR utf8 AS uint4",
 	] {
 		assert_taken_by(&t, rql, "view");
@@ -182,7 +182,7 @@ fn a_queue_view_name_is_refused_for_other_kinds_and_takes_none_of_theirs() {
 fn a_same_kind_duplicate_keeps_its_own_error() {
 	// A cross-kind check that does not skip its own kind replaces the same-kind code.
 	let t = prepared();
-	let group = "create deferred windowed view group test::win { c: int8 } with { members: [ { view: test::w5, duration: 5s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }";
+	let group = "create deferred windowed view group test::win { c: int64 } with { members: [ { view: test::w5, duration: 5s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }";
 	for (first, second, code) in [
 		("CREATE TABLE test::x { id: int4 }", "CREATE TABLE test::x { id: int4 }", "CA_003"),
 		(
@@ -224,7 +224,7 @@ fn a_handler_still_creates_its_procedure_and_a_view_its_flow() {
 	t.admin("CREATE DEFERRED VIEW test::d { id: int4 } AS { FROM test::dep_src }");
 	t.admin("CREATE TRANSACTIONAL VIEW test::tv { id: int4 } AS { FROM test::dep_src }");
 	t.admin(QUEUE_VIEW);
-	t.admin("create deferred windowed view group test::g { c: int8 } with { members: [ { view: test::g::m1, duration: 5s, pane: 1s }, { view: test::g::m2, duration: 10s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }");
+	t.admin("create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g::m1, duration: 5s, pane: 1s }, { view: test::g::m2, duration: 10s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }");
 	for name in ["d", "tv", "q", "g"] {
 		assert_eq!(count(&t, &format!("from system::flows filter {{name == '{name}'}}")), 1, "flow {name}");
 	}
@@ -260,7 +260,7 @@ fn a_group_member_named_like_its_group_is_refused() {
 	let t = prepared();
 	assert_taken_by(
 		&t,
-		"create deferred windowed view group test::g { c: int8 } with { members: [ { view: test::g, duration: 5s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }",
+		"create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g, duration: 5s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }",
 		"view",
 	);
 	assert_eq!(count(&t, "from system::windowed_view_groups filter {name == 'g'}"), 0, "no group g");

@@ -49,7 +49,7 @@ pub(crate) fn enum_name_ranks(
 		let tags = array
 			.as_any()
 			.downcast_ref::<UInt8Array>()
-			.ok_or_else(|| internal_error!("sumtype tag column {} is not uint8", field.name()))?;
+			.ok_or_else(|| internal_error!("sumtype tag column {} is not uint64", field.name()))?;
 		let ranked: ArrayRef = Arc::new(tags.unary::<_, UInt8Type>(|tag| rank[usize::from(tag)]));
 		columns.push((field.clone(), ranked));
 	}
@@ -133,16 +133,16 @@ fn comparator<'a>(data: &'a ColumnView<'a>) -> Comparator<'a> {
 	match &data.data {
 		ViewData::Bool(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Float4(a) => by(data, move |i| OrderedF32::try_from(a.value(i)).ok()),
-		ViewData::Float8(a) => by(data, move |i| OrderedF64::try_from(a.value(i)).ok()),
+		ViewData::Float64(a) => by(data, move |i| OrderedF64::try_from(a.value(i)).ok()),
 		ViewData::Int1(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int2(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int4(a) => by(data, move |i| Some(a.value(i))),
-		ViewData::Int8(a) => by(data, move |i| Some(a.value(i))),
+		ViewData::Int64(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int128(a) => by(data, move |i| wide_at::<i128>(a, i)),
 		ViewData::Uint1(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint2(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint4(a) => by(data, move |i| Some(a.value(i))),
-		ViewData::Uint8(a) => by(data, move |i| Some(a.value(i))),
+		ViewData::Uint64(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint128(a) => by(data, move |i| wide_at::<u128>(a, i)),
 		ViewData::Utf8 {
 			container,

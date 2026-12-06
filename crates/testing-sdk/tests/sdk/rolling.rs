@@ -183,8 +183,8 @@ impl Emit for TestRollingSum {
 fn input_fields() -> Vec<RowShapeField> {
 	vec![
 		RowShapeField::unconstrained("group", ValueType::Utf8),
-		RowShapeField::unconstrained("window_start", ValueType::Uint8),
-		RowShapeField::unconstrained("value", ValueType::Float8),
+		RowShapeField::unconstrained("window_start", ValueType::Uint64),
+		RowShapeField::unconstrained("value", ValueType::Float64),
 	]
 }
 
@@ -193,7 +193,7 @@ fn input_row(rn: u64, group: &str, window_start: u64, value: f64) -> CoreRow {
 	// the same thing before and after the window coordinate moves onto #time. Leaving it
 	// unstamped would park every row at the epoch and collapse all windows into one bucket.
 	TestOperatorRowBuilder::new(rn)
-		.with_values(vec![Value::Utf8(group.into()), Value::Uint8(window_start), Value::float8(value)])
+		.with_values(vec![Value::Utf8(group.into()), Value::Uint64(window_start), Value::float64(value)])
 		.with_fields(input_fields())
 		.with_time(DateTime::from_millis(window_start as i64))
 		.build()

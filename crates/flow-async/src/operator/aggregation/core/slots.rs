@@ -125,11 +125,11 @@ impl Aggregation {
 		}
 		let array = |(field, array): (FieldRef, ArrayRef)| -> Result<SlotColumn, ValueError> {
 			let typed = match ColumnView::try_from((&array, field.as_ref()))?.data {
-				ViewData::Float8(a) => Some(SlotColumn::Float8(a.clone())),
+				ViewData::Float64(a) => Some(SlotColumn::Float64(a.clone())),
 				ViewData::Int1(a) => Some(SlotColumn::Int1(a.clone())),
 				ViewData::Int2(a) => Some(SlotColumn::Int2(a.clone())),
 				ViewData::Int4(a) => Some(SlotColumn::Int4(a.clone())),
-				ViewData::Int8(a) => Some(SlotColumn::Int8(a.clone())),
+				ViewData::Int64(a) => Some(SlotColumn::Int64(a.clone())),
 				ViewData::Int128(a) => Some(SlotColumn::Int128(a.clone())),
 				_ => None,
 			};

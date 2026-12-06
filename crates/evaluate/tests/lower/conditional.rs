@@ -18,7 +18,7 @@ fn input() -> RecordBatch {
 		factory::int4("v", [0, 1, 2, 0]),
 		factory::utf8("s", ["", "x", "y", ""]),
 		factory::int4("a", [10, 20, 30, 40]),
-		factory::int8("b", [100, 200, 300, 400]),
+		factory::int64("b", [100, 200, 300, 400]),
 		factory::int4_optional("n", [Some(5), None, Some(20), Some(5)]),
 	])
 }

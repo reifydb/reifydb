@@ -27,7 +27,7 @@ pub(crate) fn unsupported_type_parameters(fragment: Fragment) -> Diagnostic {
 			message: format!("type `{}` does not accept these parameters", &type_name),
 			fragment,
 			label: Some("unsupported type parameters".to_string()),
-			help: Some("Only utf8 and blob take a byte limit, e.g. utf8(255), decimal takes precision and scale, e.g. decimal(10,2), and digest takes an input type and an accuracy, e.g. digest(float8, 0.01)".to_string()),
+			help: Some("Only utf8 and blob take a byte limit, e.g. utf8(255), decimal takes precision and scale, e.g. decimal(10,2), and digest takes an input type and an accuracy, e.g. digest(float64, 0.01)".to_string()),
 			column: None,
 			notes: vec![],
 			cause: None,
@@ -43,7 +43,7 @@ pub(crate) fn digest_input_type_unsupported(inner: ValueType, fragment: Fragment
 		fragment,
 		label: Some("unsupported digest input type".to_string()),
 		help: Some(
-			"A digest takes an int, uint, float or duration input, e.g. digest(float8, 0.01)".to_string()
+			"A digest takes an int, uint, float or duration input, e.g. digest(float64, 0.01)".to_string()
 		),
 		column: None,
 		notes: vec![],
@@ -59,7 +59,7 @@ pub(crate) fn digest_accuracy_out_of_range(fragment: Fragment) -> Diagnostic {
 		message: "accuracy must be between 0.001 and 0.1".to_string(),
 		fragment,
 		label: Some("accuracy out of range".to_string()),
-		help: Some("Write an accuracy from 0.001 to 0.1, e.g. digest(float8, 0.01)".to_string()),
+		help: Some("Write an accuracy from 0.001 to 0.1, e.g. digest(float64, 0.01)".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,
@@ -75,7 +75,7 @@ pub(crate) fn digest_accuracy_not_whole_ppm(fragment: Fragment) -> Diagnostic {
 		fragment,
 		label: Some("accuracy has too many decimal places".to_string()),
 		help: Some(
-			"Write the accuracy with at most six decimal places, e.g. digest(float8, 0.0125)".to_string()
+			"Write the accuracy with at most six decimal places, e.g. digest(float64, 0.0125)".to_string()
 		),
 		column: None,
 		notes: vec![],
@@ -91,7 +91,7 @@ pub(crate) fn digest_accuracy_not_a_number(fragment: Fragment) -> Diagnostic {
 		message: "accuracy must be a number".to_string(),
 		fragment,
 		label: Some("not a number".to_string()),
-		help: Some("Write the accuracy as a number literal, e.g. digest(float8, 0.01)".to_string()),
+		help: Some("Write the accuracy as a number literal, e.g. digest(float64, 0.01)".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,
@@ -106,7 +106,7 @@ pub(crate) fn digest_accuracy_missing(fragment: Fragment) -> Diagnostic {
 		message: "digest needs an input type and an accuracy".to_string(),
 		fragment,
 		label: Some("accuracy missing".to_string()),
-		help: Some("Write digest(<input type>, <accuracy>), e.g. digest(float8, 0.01)".to_string()),
+		help: Some("Write digest(<input type>, <accuracy>), e.g. digest(float64, 0.01)".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,
@@ -121,7 +121,7 @@ pub(crate) fn digest_too_many_parameters(fragment: Fragment) -> Diagnostic {
 		message: "digest takes an input type and an accuracy only".to_string(),
 		fragment,
 		label: Some("unexpected parameter".to_string()),
-		help: Some("Remove the extra parameter, e.g. digest(float8, 0.01)".to_string()),
+		help: Some("Remove the extra parameter, e.g. digest(float64, 0.01)".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,
@@ -136,7 +136,7 @@ pub(crate) fn digest_input_not_a_type(fragment: Fragment) -> Diagnostic {
 		message: "digest input must be a type".to_string(),
 		fragment,
 		label: Some("not a type".to_string()),
-		help: Some("Write the input type first, e.g. digest(float8, 0.01)".to_string()),
+		help: Some("Write the input type first, e.g. digest(float64, 0.01)".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,

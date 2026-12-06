@@ -19,8 +19,8 @@ fn engine() -> TestEngine {
 }
 
 fn with_digest() -> Params {
-	let mut digest = Digest::new(ValueType::Float8, 10_000).unwrap();
-	digest.add_value(&Value::float8(1.0)).unwrap();
+	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	digest.add_value(&Value::float64(1.0)).unwrap();
 	Params::from(HashMap::from([("d".to_string(), Value::Digest(Box::new(digest)))]))
 }
 

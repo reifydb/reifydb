@@ -98,9 +98,9 @@ fn row(number: u64, slot_ms: i64, value: i64) -> Row {
 }
 
 fn frame_percentile(frame: &BTreeMap<u64, (i64, i64)>, p: f64) -> Value {
-	let mut digest = Digest::new(ValueType::Int8, PPM).unwrap();
+	let mut digest = Digest::new(ValueType::Int64, PPM).unwrap();
 	for (_, value) in frame.values() {
-		digest.add_value(&Value::Int8(*value)).unwrap();
+		digest.add_value(&Value::Int64(*value)).unwrap();
 	}
 	digest.percentile_value(p).unwrap()
 }
@@ -109,11 +109,11 @@ fn median_of_slot_medians(frame: &BTreeMap<u64, (i64, i64)>) -> Value {
 	let mut slots: BTreeMap<i64, Digest> = BTreeMap::new();
 	for (slot, value) in frame.values() {
 		slots.entry(*slot)
-			.or_insert_with(|| Digest::new(ValueType::Int8, PPM).unwrap())
-			.add_value(&Value::Int8(*value))
+			.or_insert_with(|| Digest::new(ValueType::Int64, PPM).unwrap())
+			.add_value(&Value::Int64(*value))
 			.unwrap();
 	}
-	let mut outer = Digest::new(ValueType::Float8, PPM).unwrap();
+	let mut outer = Digest::new(ValueType::Float64, PPM).unwrap();
 	for slot in slots.values() {
 		outer.add_value(&slot.percentile_value(0.5).unwrap()).unwrap();
 	}
@@ -144,7 +144,7 @@ fn assert_reads_the_frame(changes: &[Change], frame: &BTreeMap<u64, (i64, i64)>,
 	assert_eq!(published(changes, "p99"), frame_percentile(frame, 0.99), "{step}: p99 over the whole frame");
 	if with_min {
 		let min = frame.values().map(|(_, value)| *value).min().expect("the frame holds rows");
-		assert_eq!(published(changes, "lo"), Value::Int8(min), "{step}: min over the whole frame");
+		assert_eq!(published(changes, "lo"), Value::Int64(min), "{step}: min over the whole frame");
 	}
 }
 
@@ -365,15 +365,15 @@ fn keyed(frames: &[Frame], values: &[&str]) -> Vec<(String, Vec<Value>)> {
 fn declare(db: &TestDb, kind: FrameKind) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin(
-		"CREATE TABLE app::t { id: int4, g: int4, step: int4, ts: datetime, latency: Option(float8) } with { time: event(ts) }",
+		"CREATE TABLE app::t { id: int4, g: int4, step: int4, ts: datetime, latency: Option(float64) } with { time: event(ts) }",
 	);
 	for view in VIEWS.iter().filter(|view| view.kind == kind) {
 		let columns = view
 			.names()
 			.iter()
 			.map(|name| match *name {
-				"n" => "n: int8".to_string(),
-				name => format!("{name}: Option(float8)"),
+				"n" => "n: int64".to_string(),
+				name => format!("{name}: Option(float64)"),
 			})
 			.collect::<Vec<_>>()
 			.join(", ");

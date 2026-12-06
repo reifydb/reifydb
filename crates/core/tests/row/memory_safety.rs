@@ -16,15 +16,15 @@ fn test_unaligned_access_all_types() {
 		ValueType::Int1,
 		ValueType::Int2,
 		ValueType::Int4,
-		ValueType::Int8,
+		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Uint1,
 		ValueType::Uint2,
 		ValueType::Uint4,
-		ValueType::Uint8,
+		ValueType::Uint64,
 		ValueType::Uint128,
 		ValueType::Float4,
-		ValueType::Float8,
+		ValueType::Float64,
 		ValueType::Date,
 		ValueType::DateTime,
 		ValueType::Time,
@@ -70,7 +70,7 @@ fn test_unaligned_access_all_types() {
 				shape.set::<i32>(&mut row, 1, 123456i32);
 				assert_eq!(shape.get::<i32>(&row, 1), 123456);
 			}
-			ValueType::Int8 => {
+			ValueType::Int64 => {
 				shape.set::<i64>(&mut row, 1, 1234567890i64);
 				assert_eq!(shape.get::<i64>(&row, 1), 1234567890);
 			}
@@ -78,7 +78,7 @@ fn test_unaligned_access_all_types() {
 				shape.set::<f32>(&mut row, 1, PI);
 				assert!((shape.get::<f32>(&row, 1) - PI).abs() < f32::EPSILON);
 			}
-			ValueType::Float8 => {
+			ValueType::Float64 => {
 				shape.set::<f64>(&mut row, 1, f64::consts::PI);
 				assert!((shape.get::<f64>(&row, 1) - f64::consts::PI).abs() < <f64>::EPSILON);
 			}
@@ -102,10 +102,10 @@ fn test_repeated_overwrites_no_memory_leak() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Int4,   // Static
-			ValueType::Float8, // Static
-			ValueType::Utf8,   // Dynamic
-			ValueType::Blob,   // Dynamic
+			ValueType::Int4,    // Static
+			ValueType::Float64, // Static
+			ValueType::Utf8,    // Dynamic
+			ValueType::Blob,    // Dynamic
 		],
 	);
 
@@ -155,7 +155,7 @@ fn test_maximum_field_count() {
 		.map(|i| match i % 5 {
 			0 => ValueType::Boolean,
 			1 => ValueType::Int4,
-			2 => ValueType::Float8,
+			2 => ValueType::Float64,
 			3 => ValueType::Utf8,
 			_ => ValueType::Date,
 		})

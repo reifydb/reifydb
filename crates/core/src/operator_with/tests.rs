@@ -169,7 +169,7 @@ fn an_unknown_apply_with_key_fails_to_decode() {
 
 #[test]
 fn a_span_of_the_wrong_type_fails_to_decode() {
-	let values = HashMap::from([("drop".to_string(), Value::Int8(5))]);
+	let values = HashMap::from([("drop".to_string(), Value::Int64(5))]);
 	let bytes = encode_params(&Params::Named(Arc::new(values))).unwrap();
 	assert!(decode_apply_with(&bytes).is_err());
 }

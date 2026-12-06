@@ -15,8 +15,8 @@ const SAMPLE = [
     0x01, 0x03, 0x90, 0x4e, 0x01, 0x00, 0x01, 0x01, 0x46, 0x01, 0x03, 0x43, 0x01, 0x22, 0x02, 0x23, 0x01,
 ];
 const SAMPLE_HEX = '0x0103904e01000101460103430122022301';
-const EMPTY_FLOAT8 = [1n, 3n, 10_000n, 0n, 0n, 0n, 0n, 0n];
-const FLOAT8: DigestType = {Digest: {inner: 'Float8', accuracy: 10_000}};
+const EMPTY_FLOAT64 = [1n, 3n, 10_000n, 0n, 0n, 0n, 0n, 0n];
+const FLOAT64: DigestType = {Digest: {inner: 'Float64', accuracy: 10_000}};
 
 function varints(values: bigint[]): number[] {
     const out: number[] = [];
@@ -35,17 +35,17 @@ function zigzag(index: bigint): bigint {
 }
 
 function headerWith(index: number, value: bigint): bigint[] {
-    const fields = EMPTY_FLOAT8.slice(0, 6);
+    const fields = EMPTY_FLOAT64.slice(0, 6);
     fields[index] = value;
     return fields;
 }
 
 function withPositive(positive: bigint[]): Uint8Array {
-    return new Uint8Array(varints([...EMPTY_FLOAT8.slice(0, 7), ...positive]));
+    return new Uint8Array(varints([...EMPTY_FLOAT64.slice(0, 7), ...positive]));
 }
 
 function withNegative(negative: bigint[]): Uint8Array {
-    return new Uint8Array(varints([...EMPTY_FLOAT8.slice(0, 6), ...negative, 0n]));
+    return new Uint8Array(varints([...EMPTY_FLOAT64.slice(0, 6), ...negative, 0n]));
 }
 
 function bytes(values: number[]): Uint8Array {
@@ -74,15 +74,15 @@ describe('DigestValue', () => {
         // Every store and special count must add up: -2, 0, 0.5, 1, 1, 2 and +inf give exactly 7.
         const digest = new DigestValue(bytes(SAMPLE));
         expect(digest.count).toBe(7n);
-        expect(digest.inner).toBe('Float8');
+        expect(digest.inner).toBe('Float64');
         expect(digest.accuracy).toBe(10_000);
-        expect(digest.type).toEqual(FLOAT8);
+        expect(digest.type).toEqual(FLOAT64);
         expect(digest.asBytes()).toEqual(bytes(SAMPLE));
         expect(digest.toString()).toBe('digest(n: 7)');
     });
 
     it('reads an empty digest as count 0', () => {
-        const digest = new DigestValue(new Uint8Array(varints(EMPTY_FLOAT8)));
+        const digest = new DigestValue(new Uint8Array(varints(EMPTY_FLOAT64)));
         expect(digest.count).toBe(0n);
         expect(digest.toString()).toBe('digest(n: 0)');
     });
@@ -90,8 +90,8 @@ describe('DigestValue', () => {
     it('maps every stable inner type tag to its type name', () => {
         // Tags are stored type numbers, otherwise a Duration digest reads back as another type.
         const pinned: Array<[string, bigint]> = [
-            ['Float4', 2n], ['Float8', 3n], ['Int1', 4n], ['Int2', 5n], ['Int4', 6n], ['Int8', 7n], ['Int128', 8n],
-            ['Uint1', 10n], ['Uint2', 11n], ['Uint4', 12n], ['Uint8', 13n], ['Uint128', 14n], ['Duration', 18n],
+            ['Float4', 2n], ['Float64', 3n], ['Int1', 4n], ['Int2', 5n], ['Int4', 6n], ['Int64', 7n], ['Int128', 8n],
+            ['Uint1', 10n], ['Uint2', 11n], ['Uint4', 12n], ['Uint64', 13n], ['Uint128', 14n], ['Duration', 18n],
         ];
         for (const [inner, tag] of pinned) {
             const digest = new DigestValue(new Uint8Array(varints([1n, tag, 10_000n, 0n, 0n, 0n, 0n, 0n])));
@@ -120,7 +120,7 @@ describe('DigestValue', () => {
         const out = digest.asBytes();
         out[1] = 18;
         expect(digest.asBytes()).toEqual(bytes(SAMPLE));
-        expect(digest.inner).toBe('Float8');
+        expect(digest.inner).toBe('Float64');
     });
 
     it('rejects an unknown version', () => {
@@ -169,8 +169,8 @@ describe('DigestValue', () => {
     it('rejects non-minimal varints', () => {
         const paddedVersion = [0x81, 0x00, ...varints([3n, 10_000n, 0n, 0n, 0n, 0n, 0n])];
         const paddedAccuracy = [...varints([1n, 3n]), 0x90, 0xce, 0x00, ...varints([0n, 0n, 0n, 0n, 0n])];
-        const paddedCount = [...varints(EMPTY_FLOAT8.slice(0, 7)), 0x01, 0x00, 0x81, 0x00];
-        const paddedDelta = [...varints(EMPTY_FLOAT8.slice(0, 7)), 0x02, 0x00, 0x01, 0x81, 0x00, 0x01];
+        const paddedCount = [...varints(EMPTY_FLOAT64.slice(0, 7)), 0x01, 0x00, 0x81, 0x00];
+        const paddedDelta = [...varints(EMPTY_FLOAT64.slice(0, 7)), 0x02, 0x00, 0x01, 0x81, 0x00, 0x01];
         for (const input of [paddedVersion, paddedAccuracy, paddedCount, paddedDelta]) {
             expect(() => new DigestValue(bytes(input)), JSON.stringify(input))
                 .toThrow('digest encoding has a varint that is not minimal');
@@ -178,7 +178,7 @@ describe('DigestValue', () => {
     });
 
     it('rejects varints above u64', () => {
-        const fields = varints(EMPTY_FLOAT8.slice(0, 3));
+        const fields = varints(EMPTY_FLOAT64.slice(0, 3));
         const tenContinued = [...fields, ...new Array(10).fill(0xff), 0x01];
         const tenthTooHigh = [...fields, ...new Array(9).fill(0xff), 0x02];
         for (const input of [tenContinued, tenthTooHigh]) {
@@ -220,7 +220,7 @@ describe('DigestValue', () => {
     it('compares by canonical bytes', () => {
         // Equal digests must have equal bytes, so a byte compare is exact equality.
         expect(new DigestValue(bytes(SAMPLE)).equals(new DigestValue(bytes(SAMPLE)))).toBe(true);
-        expect(new DigestValue(bytes(SAMPLE)).equals(new DigestValue(new Uint8Array(varints(EMPTY_FLOAT8))))).toBe(false);
+        expect(new DigestValue(bytes(SAMPLE)).equals(new DigestValue(new Uint8Array(varints(EMPTY_FLOAT64))))).toBe(false);
         expect(new DigestValue(bytes(SAMPLE)).equals(new BlobValue(bytes(SAMPLE)))).toBe(false);
     });
 
@@ -231,30 +231,30 @@ describe('DigestValue', () => {
 
 describe('DigestValue.parse', () => {
     it('reads the 0x hex payload of the JSON wire', () => {
-        const digest = DigestValue.parse(SAMPLE_HEX, FLOAT8);
+        const digest = DigestValue.parse(SAMPLE_HEX, FLOAT64);
         expect(digest.asBytes()).toEqual(bytes(SAMPLE));
-        expect(DigestValue.parse(SAMPLE_HEX.toUpperCase().replace('0X', '0x'), FLOAT8).count).toBe(7n);
+        expect(DigestValue.parse(SAMPLE_HEX.toUpperCase().replace('0X', '0x'), FLOAT64).count).toBe(7n);
     });
 
     it('rejects a digest whose inner type or accuracy differs from the column type', () => {
         // A digest of another accuracy would merge wrongly later, so the column type must match exactly.
-        expect(() => DigestValue.parse(SAMPLE_HEX, {Digest: {inner: 'Float8', accuracy: 20_000}}))
-            .toThrow('digest is Digest(Float8, 0.01) but the type is Digest(Float8, 0.02)');
+        expect(() => DigestValue.parse(SAMPLE_HEX, {Digest: {inner: 'Float64', accuracy: 20_000}}))
+            .toThrow('digest is Digest(Float64, 0.01) but the type is Digest(Float64, 0.02)');
         expect(() => DigestValue.parse(SAMPLE_HEX, {Digest: {inner: 'Duration', accuracy: 10_000}}))
-            .toThrow('digest is Digest(Float8, 0.01) but the type is Digest(Duration, 0.01)');
+            .toThrow('digest is Digest(Float64, 0.01) but the type is Digest(Duration, 0.01)');
     });
 
     it('rejects text that is not 0x hex instead of reading it as an empty digest', () => {
         for (const text of ['', 'none', '0103904e0000000000', '0x0', '0xzz', `0x${'0'.repeat(3)}`]) {
-            expect(() => DigestValue.parse(text, FLOAT8), text).toThrow(`as Digest(Float8, 0.01)`);
+            expect(() => DigestValue.parse(text, FLOAT64), text).toThrow(`as Digest(Float64, 0.01)`);
         }
-        expect(() => DigestValue.parse('0x', FLOAT8)).toThrow('digest encoding ends early');
+        expect(() => DigestValue.parse('0x', FLOAT64)).toThrow('digest encoding ends early');
     });
 });
 
 describe('digest type', () => {
     it('renders like the Rust type display', () => {
-        expect(digestTypeName({Digest: {inner: 'Float8', accuracy: 10_000}})).toBe('Digest(Float8, 0.01)');
+        expect(digestTypeName({Digest: {inner: 'Float64', accuracy: 10_000}})).toBe('Digest(Float64, 0.01)');
         expect(digestTypeName({Digest: {inner: 'Duration', accuracy: 12_345}})).toBe('Digest(Duration, 0.012345)');
         expect(digestTypeName({Digest: {inner: 'Int4', accuracy: 1_000}})).toBe('Digest(Int4, 0.001)');
     });
@@ -263,9 +263,9 @@ describe('digest type', () => {
         expect(() => digestType('Utf8', 10_000)).toThrow('digest does not support Utf8 input');
         expect(() => digestType('Option', 10_000)).toThrow('digest does not support Option input');
         for (const accuracy of [999, 100_001, 10_000.5, NaN]) {
-            expect(() => digestType('Float8', accuracy), `${accuracy}`).toThrow('digest accuracy must be a whole number of ppm');
+            expect(() => digestType('Float64', accuracy), `${accuracy}`).toThrow('digest accuracy must be a whole number of ppm');
         }
-        expect(digestType('Float8', 10_000)).toEqual(FLOAT8);
+        expect(digestType('Float64', 10_000)).toEqual(FLOAT64);
     });
 
     it('names a digest on the JSON wire with its inner type and accuracy', () => {
@@ -278,59 +278,59 @@ describe('digest type', () => {
     });
 
     it('rejects a digest wire descriptor without valid params', () => {
-        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float8'}})).toThrow('numeric accuracy');
+        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float64'}})).toThrow('numeric accuracy');
         expect(() => typeFromWire({id: 'Digest', accuracy: 10000})).toThrow('underlying type');
-        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float8'}, accuracy: -1})).toThrow('whole number of ppm');
-        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float8'}, accuracy: 5_000_000_000})).toThrow('whole number of ppm');
+        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float64'}, accuracy: -1})).toThrow('whole number of ppm');
+        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float64'}, accuracy: 5_000_000_000})).toThrow('whole number of ppm');
         expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Utf8'}, accuracy: 10000})).toThrow('does not support Utf8');
-        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float8'}, accuracy: 500_000})).toThrow('whole number of ppm');
+        expect(() => typeFromWire({id: 'Digest', underlying: {id: 'Float64'}, accuracy: 500_000})).toThrow('whole number of ppm');
     });
 });
 
 describe('digest decode and encode', () => {
     it('decodes a digest payload and a typed none under an option', () => {
-        const value = decode({type: FLOAT8, value: SAMPLE_HEX});
+        const value = decode({type: FLOAT64, value: SAMPLE_HEX});
         expect(value).toBeInstanceOf(DigestValue);
         expect(value.toString()).toBe('digest(n: 7)');
 
-        const none = decode({type: {Option: FLOAT8}, value: noneMarker(0)});
+        const none = decode({type: {Option: FLOAT64}, value: noneMarker(0)});
         expect(none).toBeInstanceOf(NoneValue);
-        expect((none as NoneValue).innerType).toEqual(FLOAT8);
+        expect((none as NoneValue).innerType).toEqual(FLOAT64);
     });
 
     it('rejects a none payload in a digest column that is not an option', () => {
         // Other legacy types turn this into an empty value; a digest must never pretend to hold count 0.
-        expect(() => decode({type: FLOAT8, value: noneMarker(0)})).toThrow('as Digest(Float8, 0.01)');
+        expect(() => decode({type: FLOAT64, value: noneMarker(0)})).toThrow('as Digest(Float64, 0.01)');
     });
 
     it('decodes the rows of a JSON envelope', () => {
         const envelope = {
-            types: {d: {id: 'Option', underlying: {id: 'Digest', underlying: {id: 'Float8'}, accuracy: 10000}}},
+            types: {d: {id: 'Option', underlying: {id: 'Digest', underlying: {id: 'Float64'}, accuracy: 10000}}},
             rows: [{d: SAMPLE_HEX}, {d: null}],
         };
         const rows = columnsToRows(envelopeToColumns(envelope));
         expect(rows[0].d).toBeInstanceOf(DigestValue);
         expect((rows[0].d as DigestValue).count).toBe(7n);
         expect(rows[1].d).toBeInstanceOf(NoneValue);
-        expect((rows[1].d as NoneValue).innerType).toEqual(FLOAT8);
+        expect((rows[1].d as NoneValue).innerType).toEqual(FLOAT64);
     });
 
     it('encodes a digest parameter so it round trips through decode', () => {
         const digest = new DigestValue(bytes(SAMPLE));
         const pair = encodeValue(digest);
-        expect(pair).toEqual({type: FLOAT8, value: SAMPLE_HEX});
+        expect(pair).toEqual({type: FLOAT64, value: SAMPLE_HEX});
         expect(decode(pair).equals(digest)).toBe(true);
     });
 
     it('sends a digest parameter with the wire descriptor the server reads', () => {
         const digest = new DigestValue(bytes(SAMPLE));
-        const wireType = {id: 'Digest', underlying: {id: 'Float8'}, accuracy: 10000};
+        const wireType = {id: 'Digest', underlying: {id: 'Float64'}, accuracy: 10000};
         expect(encodeParams([digest])).toEqual([{type: wireType, value: SAMPLE_HEX}]);
         expect(encodeParams({d: Option.some(digest)})).toEqual({d: {type: {id: 'Option', underlying: wireType}, value: SAMPLE_HEX}});
-        expect(encodeParams([Option.none(FLOAT8)])).toEqual([{type: {id: 'Option', underlying: wireType}, value: noneMarker(0)}]);
+        expect(encodeParams([Option.none(FLOAT64)])).toEqual([{type: {id: 'Option', underlying: wireType}, value: noneMarker(0)}]);
     });
 
     it('names the digest type when an option of digest is unwrapped as none', () => {
-        expect(() => Option.none(FLOAT8).unwrap()).toThrow('unwrap on a None of type Digest(Float8, 0.01)');
+        expect(() => Option.none(FLOAT64).unwrap()).toThrow('unwrap on a None of type Digest(Float64, 0.01)');
     });
 });

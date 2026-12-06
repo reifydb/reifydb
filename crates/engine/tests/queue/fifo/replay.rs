@@ -189,8 +189,8 @@ fn test_replay_reports_what_it_did() {
 	assert_eq!(utf8_of(&frames, "queue"), "test::jobs");
 	assert_eq!(utf8_of(&frames, "state"), "ready");
 	match frames[0].column("item").unwrap().unwrap().get_value(0) {
-		Value::Uint8(v) => assert_eq!(v, item.0),
-		other => panic!("item must be Uint8, got {other:?}"),
+		Value::Uint64(v) => assert_eq!(v, item.0),
+		other => panic!("item must be Uint64, got {other:?}"),
 	}
 }
 

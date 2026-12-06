@@ -322,12 +322,12 @@ fn series_backed_partitioned_view_stores_and_prunes() {
 	// A partitioned series view must round-trip through the partitioned series keyspace, never the plain row one.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::ticks { ts: int8, region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int4 }");
 	db.command(
 		"INSERT test::ticks [{ ts: 1, region: \"us\", n: 1 }, { ts: 2, region: \"eu\", n: 2 }, \
 		 { ts: 3, region: \"us\", n: 3 }]",
 	);
-	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int8, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int64, region: utf8, n: int4 } \
 		 WITH { key: ts, partition: { by: { region } } } AS { FROM test::ticks }");
 
 	assert_eq!(
@@ -349,12 +349,12 @@ fn series_backed_partitioned_view_rows_keep_distinct_row_numbers() {
 	// every downstream consumer.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::ticks { ts: int8, region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int4 }");
 	db.command(
 		"INSERT test::ticks [{ ts: 1, region: \"us\", n: 1 }, { ts: 2, region: \"eu\", n: 2 }, \
 		 { ts: 3, region: \"us\", n: 3 }]",
 	);
-	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int8, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int64, region: utf8, n: int4 } \
 		 WITH { key: ts, partition: { by: { region } } } AS { FROM test::ticks }");
 
 	assert_eq!(db.await_row_count("FROM test::s", 3, Duration::from_seconds_const(5)), 3);
@@ -435,7 +435,7 @@ fn series_own_partition_column_update_rejected() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
 	db.admin(
-		"CREATE SERIES test::s { ts: int8, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
 	);
 	db.command("INSERT test::s [{ ts: 1, region: \"us\", n: 1 }]");
 
@@ -451,7 +451,7 @@ fn series_own_partition_column_same_value_reassignment_allowed() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
 	db.admin(
-		"CREATE SERIES test::s { ts: int8, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
 	);
 	db.command("INSERT test::s [{ ts: 1, region: \"us\", n: 1 }]");
 
@@ -554,9 +554,9 @@ fn table_source_feeds_series_view_partition_column_update_moves_row() {
 	// A downstream partitioned view must move the row with its source, or it files the row under a stale value.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::ticks { ts: int8, region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int4 }");
 	db.command("INSERT test::ticks [{ ts: 1, region: \"us\", n: 1 }]");
-	db.admin("CREATE DEFERRED SERIES VIEW test::sv { ts: int8, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED SERIES VIEW test::sv { ts: int64, region: utf8, n: int4 } \
 		 WITH { key: ts, partition: { by: { region } } } AS { FROM test::ticks }");
 	db.await_row_count("FROM test::sv", 1, Duration::from_seconds_const(5));
 
@@ -580,9 +580,9 @@ fn series_source_feeds_table_view_partition_column_update_moves_row() {
 	// A downstream partitioned view must move the row with its source, or it files the row under a stale value.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE SERIES test::s { ts: int8, region: utf8, n: int4 } WITH { key: ts }");
+	db.admin("CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts }");
 	db.command("INSERT test::s [{ ts: 1, region: \"us\", n: 1 }]");
-	db.admin("CREATE DEFERRED VIEW test::v { ts: int8, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::v { ts: int64, region: utf8, n: int4 } \
 		 WITH { partition: { by: { region } } } AS { FROM test::s }");
 	db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5));
 

@@ -35,6 +35,6 @@ fn an_alias_over_arithmetic_keeps_the_arith_type_and_takes_the_alias_name() {
 
 	assert_eq!(lowered, old);
 	assert_eq!(lowered.0.name(), "total");
-	assert_eq!(from_field(&lowered.0).unwrap().value_type, Some(ValueType::Int8));
+	assert_eq!(from_field(&lowered.0).unwrap().value_type, Some(ValueType::Int64));
 	assert_eq!(strings(&lowered), vec!["3"]);
 }

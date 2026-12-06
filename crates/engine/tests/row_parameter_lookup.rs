@@ -26,13 +26,13 @@ fn a_rownum_parameter_answers_the_rows_its_value_names() {
 	for source in SOURCES {
 		let rows = format!("FROM {source} | filter {{ #rownum == $1 }} | sort {{ id: ASC }} | map {{ v: id }}");
 		assert_eq!(run(&t, &rows, ordinal(vec![Value::Int4(2)])), ids(&["20"]), "{source}");
-		assert_eq!(run(&t, &rows, ordinal(vec![Value::Uint8(4)])), ids(&["40"]), "{source}");
-		assert_eq!(run(&t, &rows, ordinal(vec![Value::Uint8(9)])), ids(&[]), "{source}");
+		assert_eq!(run(&t, &rows, ordinal(vec![Value::Uint64(4)])), ids(&["40"]), "{source}");
+		assert_eq!(run(&t, &rows, ordinal(vec![Value::Uint64(9)])), ids(&[]), "{source}");
 
 		let list = format!(
 			"FROM {source} | filter {{ #rownum in [$1, 3] }} | sort {{ id: ASC }} | map {{ v: id }}"
 		);
-		assert_eq!(run(&t, &list, ordinal(vec![Value::Int8(1)])), ids(&["10", "30"]), "{source}");
+		assert_eq!(run(&t, &list, ordinal(vec![Value::Int64(1)])), ids(&["10", "30"]), "{source}");
 
 		let range = format!(
 			"FROM {source} | filter {{ #rownum between $1 and $2 }} | sort {{ id: ASC }} | map {{ v: id }}"
@@ -65,8 +65,8 @@ fn a_rownum_parameter_answers_exactly_what_the_plain_filter_answers() {
 		Value::Int4(0),
 		Value::Utf8("abc".to_string()),
 		Value::none(),
-		Value::float8(2.0),
-		Value::Uint8(u64::MAX),
+		Value::float64(2.0),
+		Value::Uint64(u64::MAX),
 	];
 	for source in SOURCES {
 		for value in &cases {

@@ -67,7 +67,7 @@ impl testscript::runner::Runner for Runner {
 				let value_arg = command.args.get(1).ok_or("set_config requires a VALUE argument")?;
 				let key = ConfigKey::from_str(key_arg.value.as_str())?;
 				let value = match key.expected_types().first() {
-					Some(ValueType::Uint8) => Value::Uint8(value_arg.value.parse::<u64>()?),
+					Some(ValueType::Uint64) => Value::Uint64(value_arg.value.parse::<u64>()?),
 					Some(ValueType::Uint4) => Value::Uint4(value_arg.value.parse::<u32>()?),
 					Some(ValueType::Uint2) => Value::Uint2(value_arg.value.parse::<u16>()?),
 					Some(ValueType::Uint1) => Value::Uint1(value_arg.value.parse::<u8>()?),

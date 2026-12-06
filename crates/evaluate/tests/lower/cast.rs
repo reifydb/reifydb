@@ -78,7 +78,7 @@ fn a_failed_cast_keeps_the_old_error_code_and_fragment() {
 fn a_cast_under_a_saturating_target_matches_the_old_path() {
 	// The target column rides inside the lowered cast, so its none policy must still turn an overflow into none.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"cast(a, type)\", data_type: Int8, nullable: true } [\"1\", \"none\"]",
+		"Field { name: \"cast(a, type)\", data_type: Int64, nullable: true } [\"1\", \"none\"]",
 	]);
 	let env = Env::new();
 	let expression = cast(column("a"), ValueType::Int1);
@@ -109,7 +109,7 @@ fn a_cast_of_all_none_matches_the_old_path() {
 	let env = Env::new();
 	let input = batch(vec![factory::none_typed("a", ValueType::Int4, 3)]);
 
-	for to in [ValueType::Utf8, ValueType::Int8, ValueType::Boolean] {
+	for to in [ValueType::Utf8, ValueType::Int64, ValueType::Boolean] {
 		let expression = cast(column("a"), to.clone());
 		let lowered = env.lowered(&expression, input.clone());
 		let old = recorded.old(&env, &expression, input.clone());

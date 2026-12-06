@@ -23,9 +23,9 @@ fn assert_read_error<T: std::fmt::Debug>(read: Result<Option<T>, ValueError>, re
 fn a_float_no_decimal_holds_is_an_error_not_none() {
 	// Otherwise a caller cannot tell NaN or an overflow from a none row.
 	for value in [f64::NAN, f64::INFINITY, 1e300] {
-		assert_read_error(view(&factory::float8("c", [value])).get_as::<Decimal>(0), "does not fit");
+		assert_read_error(view(&factory::float64("c", [value])).get_as::<Decimal>(0), "does not fit");
 	}
-	assert_eq!(view(&factory::float8("c", [1.5])).get_as::<Decimal>(0), Ok(Some(Decimal::parse("1.5").unwrap())));
+	assert_eq!(view(&factory::float64("c", [1.5])).get_as::<Decimal>(0), Ok(Some(Decimal::parse("1.5").unwrap())));
 }
 
 #[test]
@@ -55,9 +55,9 @@ fn a_narrow_column_widens_but_a_wide_one_never_narrows() {
 	assert_eq!(unsigned.get_as::<u64>(0), Ok(Some(u8::MAX as u64)));
 	assert_eq!(unsigned.get_as::<u128>(0), Ok(Some(u8::MAX as u128)));
 	assert_eq!(view(&factory::float4("c", [1.5])).get_as::<f64>(0), Ok(Some(1.5)));
-	assert_read_error(view(&factory::int8("c", [1])).get_as::<i32>(0), "wrong type");
+	assert_read_error(view(&factory::int64("c", [1])).get_as::<i32>(0), "wrong type");
 	assert_read_error(view(&factory::uint128("c", [1])).get_as::<u64>(0), "wrong type");
-	assert_read_error(view(&factory::float8("c", [1.5])).get_as::<f32>(0), "wrong type");
+	assert_read_error(view(&factory::float64("c", [1.5])).get_as::<f32>(0), "wrong type");
 }
 
 #[test]

@@ -10,7 +10,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_list_a");
-	t.admin("CREATE SERIES sens_list_a::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_list_a::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -24,7 +24,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE SERIES sens_list_a::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn.rql("CREATE SERIES sens_list_a::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn.rql("DROP SERIES sens_list_a::keep", Params::None);
 
 	let all = catalog.list_series(&mut Transaction::Admin(&mut txn)).unwrap();
@@ -37,7 +37,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_list_b");
-	t.admin("CREATE SERIES sens_list_b::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_list_b::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -51,7 +51,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE SERIES sens_list_b::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn.rql("CREATE SERIES sens_list_b::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn.rql("DROP SERIES sens_list_b::keep", Params::None);
 	txn.rollback().unwrap();
 
@@ -66,7 +66,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_list_c");
-	t.admin("CREATE SERIES sens_list_c::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_list_c::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -80,7 +80,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE SERIES sens_list_c::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn.rql("CREATE SERIES sens_list_c::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn.rql("DROP SERIES sens_list_c::keep", Params::None);
 	txn.commit().unwrap();
 
@@ -95,7 +95,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE sens_list_d");
-	t.admin("CREATE SERIES sens_list_d::keep { ts: datetime, val: float8 } WITH { key: ts }");
+	t.admin("CREATE SERIES sens_list_d::keep { ts: datetime, val: float64 } WITH { key: ts }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -109,7 +109,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	};
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
-	txn1.rql("CREATE SERIES sens_list_d::new { ts: datetime, val: float8 } WITH { key: ts }", Params::None);
+	txn1.rql("CREATE SERIES sens_list_d::new { ts: datetime, val: float64 } WITH { key: ts }", Params::None);
 	txn1.rql("DROP SERIES sens_list_d::keep", Params::None);
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();

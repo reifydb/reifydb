@@ -9,7 +9,7 @@ const READ: &str = "FROM test::items MAP { id }";
 fn seeded() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::items { id: int8 }");
+	t.admin("CREATE TABLE test::items { id: int64 }");
 	t.command("INSERT test::items [{ id: 1 }, { id: 2 }]");
 	t
 }
@@ -58,7 +58,7 @@ fn a_plan_cached_before_ddl_is_not_reused_after_it() {
 	assert_eq!(rows_as(&t, IdentityId::system()), 2, "the read must be cached against the first table");
 
 	t.admin("DROP TABLE test::items");
-	t.admin("CREATE TABLE test::items { id: int8 }");
+	t.admin("CREATE TABLE test::items { id: int64 }");
 	t.command("INSERT test::items [{ id: 7 }, { id: 8 }, { id: 9 }]");
 
 	assert_eq!(

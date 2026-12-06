@@ -94,7 +94,7 @@ fn test_primary_key_versioning() {
 	let mut pk_v2 = pk_v1.clone();
 	pk_v2.columns[0].name = "pk_id".to_string();
 	let mut pk_v3 = pk_v2.clone();
-	pk_v3.columns[0].constraint = TypeConstraint::unconstrained(ValueType::Int8);
+	pk_v3.columns[0].constraint = TypeConstraint::unconstrained(ValueType::Int64);
 
 	catalog.set_primary_key(pk_id, CommitVersion(10), Some(pk_v1.clone()));
 	catalog.set_primary_key(pk_id, CommitVersion(20), Some(pk_v2.clone()));

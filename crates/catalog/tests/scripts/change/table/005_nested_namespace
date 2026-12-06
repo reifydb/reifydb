@@ -1,7 +1,7 @@
 # Create table in a nested namespace
 
 admin 'CREATE NAMESPACE org::team'
-admin 'CREATE TABLE org::team::metrics { ts: int8, val: float8 }'
+admin 'CREATE TABLE org::team::metrics { ts: int64, val: float64 }'
 replicate
 ---
 version: 2

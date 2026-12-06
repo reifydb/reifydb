@@ -225,15 +225,15 @@ fn format_value(v: &Value) -> String {
 		Value::Int1(x) => x.to_string(),
 		Value::Int2(x) => x.to_string(),
 		Value::Int4(x) => x.to_string(),
-		Value::Int8(x) => x.to_string(),
+		Value::Int64(x) => x.to_string(),
 		Value::Int128(x) => x.to_string(),
 		Value::Uint1(x) => x.to_string(),
 		Value::Uint2(x) => x.to_string(),
 		Value::Uint4(x) => x.to_string(),
-		Value::Uint8(x) => x.to_string(),
+		Value::Uint64(x) => x.to_string(),
 		Value::Uint128(x) => x.to_string(),
 		Value::Float4(f) => f.value().to_string(),
-		Value::Float8(f) => f.value().to_string(),
+		Value::Float64(f) => f.value().to_string(),
 		Value::Utf8(s) => s.clone(),
 		other => format!("{other:?}"),
 	}
@@ -273,16 +273,16 @@ fn format_diff(oracle: &Option<Value>, operator: &Option<Value>) -> String {
 
 fn value_to_f64(v: &Value) -> Option<f64> {
 	match v {
-		Value::Float8(f) => Some(f.value()),
+		Value::Float64(f) => Some(f.value()),
 		Value::Float4(f) => Some(f.value() as f64),
 		Value::Int1(x) => Some(*x as f64),
 		Value::Int2(x) => Some(*x as f64),
 		Value::Int4(x) => Some(*x as f64),
-		Value::Int8(x) => Some(*x as f64),
+		Value::Int64(x) => Some(*x as f64),
 		Value::Uint1(x) => Some(*x as f64),
 		Value::Uint2(x) => Some(*x as f64),
 		Value::Uint4(x) => Some(*x as f64),
-		Value::Uint8(x) => Some(*x as f64),
+		Value::Uint64(x) => Some(*x as f64),
 		_ => None,
 	}
 }
@@ -292,9 +292,9 @@ fn is_integer_value(v: &Value) -> bool {
 		v,
 		Value::Int1(_)
 			| Value::Int2(_) | Value::Int4(_)
-			| Value::Int8(_) | Value::Uint1(_)
+			| Value::Int64(_) | Value::Uint1(_)
 			| Value::Uint2(_) | Value::Uint4(_)
-			| Value::Uint8(_)
+			| Value::Uint64(_)
 	)
 }
 
@@ -358,7 +358,7 @@ pub(crate) fn values_match(a: Option<&Value>, b: Option<&Value>, tol: Option<f64
 	match (a, b) {
 		(None, None) => true,
 		(Some(a), Some(b)) => match (a, b) {
-			(Value::Float8(x), Value::Float8(y)) => match tol {
+			(Value::Float64(x), Value::Float64(y)) => match tol {
 				Some(t) => (x.value() - y.value()).abs() <= t,
 				None => x == y,
 			},

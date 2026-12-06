@@ -52,8 +52,8 @@ fn test_float4() {
 }
 
 #[test]
-fn test_float8() {
-	let mut col = builder_of(factory::float8("c", vec![1.0]));
+fn test_float64() {
+	let mut col = builder_of(factory::float64("c", vec![1.0]));
 	col.push_none();
 	let col = col.finish("c");
 	let col = view(&col);
@@ -96,8 +96,8 @@ fn test_int4() {
 }
 
 #[test]
-fn test_int8() {
-	let mut col = builder_of(factory::int8("c", vec![1]));
+fn test_int64() {
+	let mut col = builder_of(factory::int64("c", vec![1]));
 	col.push_none();
 	let col = col.finish("c");
 	let col = view(&col);
@@ -162,8 +162,8 @@ fn test_uint4() {
 }
 
 #[test]
-fn test_uint8() {
-	let mut col = builder_of(factory::uint8("c", vec![1]));
+fn test_uint64() {
+	let mut col = builder_of(factory::uint64("c", vec![1]));
 	col.push_none();
 	let col = col.finish("c");
 	let col = view(&col);

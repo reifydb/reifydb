@@ -61,8 +61,8 @@ impl BaseVTable for SystemColumnProperties {
 		}
 
 		let columns = vec![
-			factory::uint8("id", property_ids),
-			factory::uint8("column_id", column_ids),
+			factory::uint64("id", property_ids),
+			factory::uint64("column_id", column_ids),
 			factory::utf8("kind", property_types),
 			factory::utf8("value", property_values),
 		];

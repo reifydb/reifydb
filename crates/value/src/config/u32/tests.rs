@@ -10,7 +10,7 @@ fn casts_integer_widths_that_fit() {
 		("a", Value::Uint1(1)),
 		("b", Value::Uint4(60)),
 		("c", Value::Int2(7)),
-		("d", Value::Uint8(120)),
+		("d", Value::Uint64(120)),
 	]);
 	assert_eq!(cfg.u32("a").unwrap(), Some(1));
 	assert_eq!(cfg.u32("b").unwrap(), Some(60));
@@ -20,7 +20,7 @@ fn casts_integer_widths_that_fit() {
 
 #[test]
 fn rejects_value_above_u32_max() {
-	let cfg = config(vec![("a", Value::Uint8(u32::MAX as u64 + 1))]);
+	let cfg = config(vec![("a", Value::Uint64(u32::MAX as u64 + 1))]);
 	assert_eq!(
 		rejected(cfg.u32("a"), "a"),
 		"CONV_007",
