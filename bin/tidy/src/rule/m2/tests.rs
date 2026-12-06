@@ -26,7 +26,6 @@ fn every_other_test_only_item_breaks_m2() {
 	// M2 allows only a hook that marks a point, so a renamed module or a lone item must never pass.
 	assert_eq!(rules("#[cfg(test)]\nmod fixtures;"), ["M2"]);
 	assert_eq!(rules("#[cfg(test)]\nmod fixtures { fn store() {} }"), ["M2"]);
-	assert_eq!(rules("#[cfg(test)]\nuse crate::store::Store;"), ["M2"]);
 	assert_eq!(rules("impl Cache { #[cfg(test)] fn reset(&mut self) {} }"), ["M2"]);
 	assert_eq!(rules("#[cfg(test)]\nimpl Cache { fn reset(&mut self) {} }"), ["M2"]);
 	assert_eq!(rules("#[test]\nfn scan_runs() {}"), ["M2"]);
@@ -49,6 +48,14 @@ fn a_test_only_trait_item_passes_m2() {
 	assert!(rules("trait Bucket {\n#[cfg(test)]\nfn len(&self) -> usize;\n}").is_empty());
 	assert!(rules("impl Bucket for Map {\n#[cfg(test)]\nfn len(&self) -> usize { 0 }\n}").is_empty());
 	assert_eq!(rules("impl Map {\n#[cfg(test)]\nfn len(&self) -> usize { 0 }\n}"), ["M2"]);
+}
+
+#[test]
+fn a_test_only_import_passes_m2() {
+	// A hook outside its module's tests reaches them only through an import, so the import must pass.
+	assert!(rules("#[cfg(test)]\nuse crate::store::multi::tests;\nfn scan() {}").is_empty());
+	assert!(rules("#[cfg(test)]\nuse super::Staged;\nfn scan() {}").is_empty());
+	assert_eq!(rules("#[cfg(test)]\nmod fixtures {\n#[cfg(test)]\nuse super::Staged;\n}"), ["M2"]);
 }
 
 #[test]

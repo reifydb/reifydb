@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Meta, Stmt, Token,
-	TraitItemFn,
+	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, ItemUse, Meta, Stmt,
+	Token, TraitItemFn,
 	punctuated::Punctuated,
 	visit::{self, Visit},
 };
@@ -150,6 +150,8 @@ impl<'ast> Visit<'ast> for Finder {
 		visit::visit_item_impl(self, item);
 		self.in_trait_impl = outer;
 	}
+
+	fn visit_item_use(&mut self, _: &'ast ItemUse) {}
 
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
 		if let Some(line) = item.attrs.find_marker_line() {

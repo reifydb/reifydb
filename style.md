@@ -714,7 +714,8 @@ mod tests;
 
 **Exception.** A `#[cfg(test)]` statement, struct field or field value stays in the source
 file, since it marks a point in the code. Whatever the hook calls or holds lives in `tests.rs`
-and is named through `tests::`.
+and is named through `tests::`. So does a `#[cfg(test)]` import, for a hook that reaches `tests`
+or a test-only item from outside its module.
 
 **Enforced by.** `tidy`.
 
