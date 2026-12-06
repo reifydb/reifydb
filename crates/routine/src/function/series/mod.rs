@@ -41,6 +41,10 @@ impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
 		ValueType::Any
 	}
 
+	fn propagates_options(&self) -> bool {
+		false
+	}
+
 	fn execute(
 		&self,
 		ctx: &mut FunctionContext<'a>,
@@ -48,7 +52,15 @@ impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		let start = ColumnView::try_from(&args[0])?;
 		let start_value = match &start.data {
-			ViewData::Int32(container) => container.values().first().copied().unwrap_or(1),
+			ViewData::Int32(container) => match container.values().first() {
+				Some(value) if !start.none_at(0) => *value,
+				_ => {
+					return Err(RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: "start parameter must not be none".to_string(),
+					});
+				}
+			},
 			_ => {
 				return Err(RoutineError::FunctionExecutionFailed {
 					function: ctx.fragment.clone(),
@@ -59,7 +71,15 @@ impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
 
 		let end = ColumnView::try_from(&args[1])?;
 		let end_value = match &end.data {
-			ViewData::Int32(container) => container.values().first().copied().unwrap_or(10),
+			ViewData::Int32(container) => match container.values().first() {
+				Some(value) if !end.none_at(0) => *value,
+				_ => {
+					return Err(RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: "end parameter must not be none".to_string(),
+					});
+				}
+			},
 			_ => {
 				return Err(RoutineError::FunctionExecutionFailed {
 					function: ctx.fragment.clone(),
