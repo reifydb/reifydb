@@ -39,7 +39,7 @@ export function decodeRle(typeName: TypeName, rowCount: number, data: Uint8Array
                 const v = b[p];
                 return (v > 0x7f ? v - 0x100 : v).toString();
             });
-        case "Int2":
+        case "Int16":
             return decodeRleFixed(data, rowCount, 2, (b, p) => readI16(b, p).toString());
         case "Int32":
             return decodeRleFixed(data, rowCount, 4, (b, p) => readI32(b, p).toString());
@@ -49,7 +49,7 @@ export function decodeRle(typeName: TypeName, rowCount: number, data: Uint8Array
             return decodeRleFixed(data, rowCount, 16, (b, p) => readI128(b, p).toString());
         case "Uint1":
             return decodeRleFixed(data, rowCount, 1, (b, p) => b[p].toString());
-        case "Uint2":
+        case "Uint16":
             return decodeRleFixed(data, rowCount, 2, (b, p) => readU16(b, p).toString());
         case "Uint32":
             return decodeRleFixed(data, rowCount, 4, (b, p) => readU32(b, p).toString());

@@ -117,12 +117,12 @@ expected:
 |----------|------------|------|----------|-------|
 | bool | boolean | bool | BOOL | true/false |
 | int1 | number | i8 | INT1 | -128 to 127 |
-| int2 | number | i16 | INT2 | -32,768 to 32,767 |
+| int16 | number | i16 | INT16 | -32,768 to 32,767 |
 | int32 | number | i32 | INT32 | -2,147,483,648 to 2,147,483,647 |
 | int64 | bigint | i64 | INT64 | Requires BigInt in TypeScript |
 | int128 | bigint | i128 | INT128 | Requires BigInt in TypeScript |
 | uint1 | number | u8 | UINT1 | 0 to 255 |
-| uint2 | number | u16 | UINT2 | 0 to 65,535 |
+| uint16 | number | u16 | UINT16 | 0 to 65,535 |
 | uint32 | number/bigint | u32 | UINT32 | >2^31 requires BigInt in TypeScript |
 | uint64 | bigint | u64 | UINT64 | Requires BigInt in TypeScript |
 | uint128 | bigint | u128 | UINT128 | Requires BigInt in TypeScript |
@@ -230,7 +230,7 @@ describe('Named Parameters - Primitive Types', () => {
 ├── params_named_primitive_tap/
 │   ├── 001_bool_param
 │   ├── 002_int1_param
-│   ├── 003_int2_param
+│   ├── 003_int16_param
 │   └── ...
 ├── params_ordinal_primitive_tap/
 │   ├── 001_bool_param
@@ -282,7 +282,7 @@ pkg/rust/reifydb-client/tests/scripts/
 │   ├── params_named_primitive_tap/          # Note _tap suffix
 │   │   ├── 001_bool_param
 │   │   ├── 002_int1_param
-│   │   ├── 003_int2_param
+│   │   ├── 003_int16_param
 │   │   └── ...
 │   ├── params_ordinal_primitive_tap/
 │   │   ├── 001_bool_param

@@ -15,7 +15,7 @@ fn test_large_row() {
 			.map(|i| match i % 10 {
 				0 => ValueType::Bool,
 				1 => ValueType::Int1,
-				2 => ValueType::Int2,
+				2 => ValueType::Int16,
 				3 => ValueType::Int32,
 				4 => ValueType::Int64,
 				5 => ValueType::Float32,

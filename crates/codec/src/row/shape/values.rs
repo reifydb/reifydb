@@ -79,9 +79,9 @@ impl RowShape {
 				},
 			) => self.set_none(row, index),
 
-			(ValueType::Int2, Value::Int2(v)) => self.set::<i16>(row, index, *v),
+			(ValueType::Int16, Value::Int16(v)) => self.set::<i16>(row, index, *v),
 			(
-				ValueType::Int2,
+				ValueType::Int16,
 				Value::None {
 					..
 				},
@@ -127,9 +127,9 @@ impl RowShape {
 				},
 			) => self.set_none(row, index),
 
-			(ValueType::Uint2, Value::Uint2(v)) => self.set::<u16>(row, index, *v),
+			(ValueType::Uint16, Value::Uint16(v)) => self.set::<u16>(row, index, *v),
 			(
-				ValueType::Uint2,
+				ValueType::Uint16,
 				Value::None {
 					..
 				},
@@ -293,7 +293,7 @@ impl RowShape {
 				.map(Value::Float64)
 				.unwrap_or(Value::none()),
 			ValueType::Int1 => Value::Int1(self.get::<i8>(row, index)),
-			ValueType::Int2 => Value::Int2(self.get::<i16>(row, index)),
+			ValueType::Int16 => Value::Int16(self.get::<i16>(row, index)),
 			ValueType::Int32 => Value::Int32(self.get::<i32>(row, index)),
 			ValueType::Int64 => Value::Int64(self.get::<i64>(row, index)),
 			ValueType::Int128 => Value::Int128(self.get::<i128>(row, index)),
@@ -302,7 +302,7 @@ impl RowShape {
 				unreachable!("an enum is stored as its tag and fields, never as one value")
 			}
 			ValueType::Uint1 => Value::Uint1(self.get::<u8>(row, index)),
-			ValueType::Uint2 => Value::Uint2(self.get::<u16>(row, index)),
+			ValueType::Uint16 => Value::Uint16(self.get::<u16>(row, index)),
 			ValueType::Uint32 => Value::Uint32(self.get::<u32>(row, index)),
 			ValueType::Uint64 => Value::Uint64(self.get::<u64>(row, index)),
 			ValueType::Uint128 => Value::Uint128(self.get::<u128>(row, index)),

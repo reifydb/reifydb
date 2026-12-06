@@ -156,7 +156,7 @@ fn main() {
 
 	let batch_size = env_u64("BATCH_SIZE", BATCH_SIZE_DEFAULT) as u16;
 	let db = embedded::memory()
-		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(batch_size))
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch_size))
 		.build()
 		.expect("embedded database builds");
 	seed(&db, &scenario, scale);

@@ -111,15 +111,15 @@ macro_rules! widening_cell {
 }
 
 widening_cell!(u8 => [Uint1: u8]);
-widening_cell!(u16 => [Uint1: u8, Uint2: u16]);
-widening_cell!(u32 => [Uint1: u8, Uint2: u16, Uint32: u32]);
-widening_cell!(u64 => [Uint1: u8, Uint2: u16, Uint32: u32, Uint64: u64]);
-widening_cell!(u128 => [Uint1: u8, Uint2: u16, Uint32: u32, Uint64: u64, Uint128: u128]);
+widening_cell!(u16 => [Uint1: u8, Uint16: u16]);
+widening_cell!(u32 => [Uint1: u8, Uint16: u16, Uint32: u32]);
+widening_cell!(u64 => [Uint1: u8, Uint16: u16, Uint32: u32, Uint64: u64]);
+widening_cell!(u128 => [Uint1: u8, Uint16: u16, Uint32: u32, Uint64: u64, Uint128: u128]);
 widening_cell!(i8 => [Int1: i8]);
-widening_cell!(i16 => [Int1: i8, Int2: i16]);
-widening_cell!(i32 => [Int1: i8, Int2: i16, Int32: i32]);
-widening_cell!(i64 => [Int1: i8, Int2: i16, Int32: i32, Int64: i64]);
-widening_cell!(i128 => [Int1: i8, Int2: i16, Int32: i32, Int64: i64, Int128: i128]);
+widening_cell!(i16 => [Int1: i8, Int16: i16]);
+widening_cell!(i32 => [Int1: i8, Int16: i16, Int32: i32]);
+widening_cell!(i64 => [Int1: i8, Int16: i16, Int32: i32, Int64: i64]);
+widening_cell!(i128 => [Int1: i8, Int16: i16, Int32: i32, Int64: i64, Int128: i128]);
 widening_cell!(f32 => [Float32: f32]);
 widening_cell!(f64 => [Float32: f32, Float64: f64]);
 

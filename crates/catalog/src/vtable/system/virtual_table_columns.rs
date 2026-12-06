@@ -74,7 +74,7 @@ impl BaseVTable for SystemVirtualTableColumns {
 			factory::uint64("vtable_id", vtable_ids),
 			factory::utf8("name", names),
 			factory::utf8("type", types),
-			factory::uint2("ordinal", ordinals),
+			factory::uint16("ordinal", ordinals),
 		];
 
 		self.exhausted = true;

@@ -10,7 +10,7 @@ fn uncommitted_drop_is_reflected_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_drop_a");
-	t.admin("CREATE DICTIONARY dns_drop_a::d FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_drop_a::d FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -37,7 +37,7 @@ fn rolled_back_drop_leaves_dictionary_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_drop_b");
-	t.admin("CREATE DICTIONARY dns_drop_b::d FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_drop_b::d FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -64,7 +64,7 @@ fn committed_drop_is_invisible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_drop_c");
-	t.admin("CREATE DICTIONARY dns_drop_c::d FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_drop_c::d FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -91,7 +91,7 @@ fn uncommitted_drop_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_drop_d");
-	t.admin("CREATE DICTIONARY dns_drop_d::d FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_drop_d::d FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();

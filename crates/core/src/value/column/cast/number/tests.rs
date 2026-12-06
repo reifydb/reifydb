@@ -21,11 +21,15 @@ mod convert {
 		let data = [1i8, 2i8];
 		let ctx = TestCtx::new();
 
-		let column =
-			convert_vec::<i8, i16>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int2, |col, v| {
-				col.push::<i16>(v)
-			})
-			.unwrap();
+		let column = convert_vec::<i8, i16>(
+			&data,
+			"x",
+			&ctx,
+			Fragment::testing_empty,
+			ValueType::Int16,
+			|col, v| col.push::<i16>(v),
+		)
+		.unwrap();
 		let result = ColumnView::try_from(&column).unwrap();
 
 		let slice: &[i16] = result.as_slice();
@@ -37,11 +41,15 @@ mod convert {
 		let data = [42i8];
 		let ctx = TestCtx::new();
 
-		let column =
-			convert_vec::<i8, i16>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int2, |col, v| {
-				col.push::<i16>(v)
-			})
-			.unwrap();
+		let column = convert_vec::<i8, i16>(
+			&data,
+			"x",
+			&ctx,
+			Fragment::testing_empty,
+			ValueType::Int16,
+			|col, v| col.push::<i16>(v),
+		)
+		.unwrap();
 		let result = ColumnView::try_from(&column).unwrap();
 
 		assert!(!result.is_defined(0));
@@ -52,11 +60,15 @@ mod convert {
 		let data = [1i8];
 		let ctx = TestCtx::new();
 
-		let column =
-			convert_vec::<i8, i16>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int2, |col, v| {
-				col.push::<i16>(v)
-			})
-			.unwrap();
+		let column = convert_vec::<i8, i16>(
+			&data,
+			"x",
+			&ctx,
+			Fragment::testing_empty,
+			ValueType::Int16,
+			|col, v| col.push::<i16>(v),
+		)
+		.unwrap();
 		let result = ColumnView::try_from(&column).unwrap();
 
 		assert!(result.is_defined(0));
@@ -69,11 +81,15 @@ mod convert {
 		let data = [1i8, 42i8, 3i8, 4i8];
 		let ctx = TestCtx::new();
 
-		let column =
-			convert_vec::<i8, i16>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int2, |col, v| {
-				col.push::<i16>(v)
-			})
-			.unwrap();
+		let column = convert_vec::<i8, i16>(
+			&data,
+			"x",
+			&ctx,
+			Fragment::testing_empty,
+			ValueType::Int16,
+			|col, v| col.push::<i16>(v),
+		)
+		.unwrap();
 		let result = ColumnView::try_from(&column).unwrap();
 
 		let slice = result.as_slice::<i16>();

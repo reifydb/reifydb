@@ -31,12 +31,12 @@ pub fn render_value(value: &Value) -> Result<String, RenderError> {
 			}
 		}
 		Value::Int1(v) => Ok(v.to_string()),
-		Value::Int2(v) => Ok(v.to_string()),
+		Value::Int16(v) => Ok(v.to_string()),
 		Value::Int32(v) => Ok(v.to_string()),
 		Value::Int64(v) => Ok(v.to_string()),
 		Value::Int128(v) => Ok(v.to_string()),
 		Value::Uint1(v) => Ok(v.to_string()),
-		Value::Uint2(v) => Ok(v.to_string()),
+		Value::Uint16(v) => Ok(v.to_string()),
 		Value::Uint32(v) => Ok(v.to_string()),
 		Value::Uint64(v) => Ok(v.to_string()),
 		Value::Uint128(v) => Ok(v.to_string()),

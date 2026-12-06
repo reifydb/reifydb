@@ -277,7 +277,7 @@ fn parse_configs(msg: &JsonValue) -> Result<Vec<(ConfigKey, Value)>, Box<dyn Err
 		let key: ConfigKey = name.parse()?;
 		let n = raw.as_u64().ok_or_else(|| format!("config {name} must be an unsigned number"))?;
 		let value = match key.expected_types().first() {
-			Some(ValueType::Uint2) => Value::Uint2(u16::try_from(n)?),
+			Some(ValueType::Uint16) => Value::Uint16(u16::try_from(n)?),
 			Some(ValueType::Uint64) => Value::Uint64(n),
 			other => return Err(format!("config {name} has unsupported type {other:?}").into()),
 		};

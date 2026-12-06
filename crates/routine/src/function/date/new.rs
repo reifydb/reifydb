@@ -18,12 +18,12 @@ use crate::function::support::coerce::{CoerceMode, bare_type, coerce_column, opt
 
 const INTEGER_TYPES: [ValueType; 10] = [
 	ValueType::Int1,
-	ValueType::Int2,
+	ValueType::Int16,
 	ValueType::Int32,
 	ValueType::Int64,
 	ValueType::Int128,
 	ValueType::Uint1,
-	ValueType::Uint2,
+	ValueType::Uint16,
 	ValueType::Uint32,
 	ValueType::Uint64,
 	ValueType::Uint128,

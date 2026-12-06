@@ -27,7 +27,7 @@ impl ToValue for i8 {
 
 impl ToValue for i16 {
 	fn to_value(&self) -> Value {
-		Value::Int2(*self)
+		Value::Int16(*self)
 	}
 }
 
@@ -57,7 +57,7 @@ impl ToValue for u8 {
 
 impl ToValue for u16 {
 	fn to_value(&self) -> Value {
-		Value::Uint2(*self)
+		Value::Uint16(*self)
 	}
 }
 

@@ -9,7 +9,7 @@ use reifydb_value::value::value_type::ValueType;
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<u16>) -> ColumnData {
-	data(ValueType::Uint2, UInt16Array::from(v))
+	data(ValueType::Uint16, UInt16Array::from(v))
 }
 
 crate::rle_tests! {

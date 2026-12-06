@@ -14,14 +14,14 @@ export {
 export {Float32Value} from './float32';
 export {Float64Value} from './float64';
 export {Int1Value} from './int1';
-export {Int2Value} from './int2';
+export {Int16Value} from './int16';
 export {Int32Value} from './int32';
 export {Int64Value} from './int64';
 export {Int128Value} from './int128';
 export {DurationValue} from './duration';
 export {TimeValue} from './time';
 export {Uint1Value} from './uint1';
-export {Uint2Value} from './uint2';
+export {Uint16Value} from './uint16';
 export {Uint32Value} from './uint32';
 export {Uint64Value} from './uint64';
 export {Uint128Value} from './uint128';
@@ -42,8 +42,8 @@ export type BaseType =
     | "Bool"
     | "Decimal"
     | "Float32" | "Float64"
-    | "Int1" | "Int2" | "Int32" | "Int64" | "Int128"
-    | "Uint1" | "Uint2" | "Uint32" | "Uint64" | "Uint128"
+    | "Int1" | "Int16" | "Int32" | "Int64" | "Int128"
+    | "Uint1" | "Uint16" | "Uint32" | "Uint64" | "Uint128"
     | "Utf8"
     | "Date" | "DateTime" | "Time" | "Duration"
     | "Uuid4" | "Uuid7"
@@ -53,8 +53,8 @@ export type BaseType =
 export interface OptionType { Option: Type }
 export type DigestInnerType =
     | "Float32" | "Float64"
-    | "Int1" | "Int2" | "Int32" | "Int64" | "Int128"
-    | "Uint1" | "Uint2" | "Uint32" | "Uint64" | "Uint128"
+    | "Int1" | "Int16" | "Int32" | "Int64" | "Int128"
+    | "Uint1" | "Uint16" | "Uint32" | "Uint64" | "Uint128"
     | "Duration";
 
 export interface DigestType { Digest: { inner: DigestInnerType; accuracy: number } }

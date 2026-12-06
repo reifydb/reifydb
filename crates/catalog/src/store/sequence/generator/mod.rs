@@ -384,7 +384,7 @@ impl_generator!(
 	module: u16,
 	name: GeneratorU16,
 	type: u16,
-	type_enum: ValueType::Uint2,
+	type_enum: ValueType::Uint16,
 	start_value: 1u16,
 	max_value: u16::MAX
 );
@@ -429,7 +429,7 @@ impl_generator!(
 	module: i16,
 	name: GeneratorI16,
 	type: i16,
-	type_enum: ValueType::Int2,
+	type_enum: ValueType::Int16,
 	start_value: 1i16,
 	max_value: i16::MAX
 );

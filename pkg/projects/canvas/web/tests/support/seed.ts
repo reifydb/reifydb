@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { BlobValue, Uint2Value } from '@reifydb/core'
+import { BlobValue, Uint16Value } from '@reifydb/core'
 import type { TestDb } from '@reifydb/reifydb'
 import { bytes } from '@/client'
 import { TILE_BYTES, decodeTile, transform } from '@/pixels'
@@ -14,7 +14,7 @@ export async function seedTile(db: TestDb, tx: number, ty: number): Promise<void
   const blank = await encodeTile(new Uint8Array(TILE_BYTES))
   await db.commandRoot(
     'insert canvas::tile [{ tile: $tile, pixels: $pixels }]',
-    { tile: new Uint2Value(ty * 128 + tx), pixels: new BlobValue(blank) },
+    { tile: new Uint16Value(ty * 128 + tx), pixels: new BlobValue(blank) },
     [],
   )
 }

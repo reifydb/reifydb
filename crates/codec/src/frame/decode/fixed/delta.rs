@@ -43,7 +43,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_i8(data, row_count)?;
 			Ok(array_ref(Int8Array::from(values)))
 		}
-		ValueType::Int2 => {
+		ValueType::Int16 => {
 			let values = decode_delta_i16(data, row_count)?;
 			Ok(array_ref(Int16Array::from(values)))
 		}
@@ -59,7 +59,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_u8(data, row_count)?;
 			Ok(array_ref(UInt8Array::from(values)))
 		}
-		ValueType::Uint2 => {
+		ValueType::Uint16 => {
 			let values = decode_delta_u16(data, row_count)?;
 			Ok(array_ref(UInt16Array::from(values)))
 		}
@@ -133,7 +133,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_i8(data, row_count)?;
 			Ok(array_ref(Int8Array::from(values)))
 		}
-		ValueType::Int2 => {
+		ValueType::Int16 => {
 			let values = decode_delta_rle_i16(data, row_count)?;
 			Ok(array_ref(Int16Array::from(values)))
 		}
@@ -149,7 +149,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_u8(data, row_count)?;
 			Ok(array_ref(UInt8Array::from(values)))
 		}
-		ValueType::Uint2 => {
+		ValueType::Uint16 => {
 			let values = decode_delta_rle_u16(data, row_count)?;
 			Ok(array_ref(UInt16Array::from(values)))
 		}

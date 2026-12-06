@@ -106,7 +106,7 @@ fn boolean_to_primitive(
 		ViewData::Bool(container) => {
 			let converter = match &target {
 				ValueType::Int1 => boolean_to_number!(i8, 1i8, 0i8),
-				ValueType::Int2 => {
+				ValueType::Int16 => {
 					boolean_to_number!(i16, 1i16, 0i16)
 				}
 				ValueType::Int32 => {
@@ -119,7 +119,7 @@ fn boolean_to_primitive(
 					boolean_to_number!(i128, 1i128, 0i128)
 				}
 				ValueType::Uint1 => boolean_to_number!(u8, 1u8, 0u8),
-				ValueType::Uint2 => {
+				ValueType::Uint16 => {
 					boolean_to_number!(u16, 1u16, 0u16)
 				}
 				ValueType::Uint32 => {

@@ -39,11 +39,11 @@ describe('Named Parameters (primitive)', () => {
             expectSingleResult(frames, 42, 'number');
         });
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
                 { value: 1234 },
-                [Shape.object({result: Shape.int2()})]
+                [Shape.object({result: Shape.int16()})]
             );
 
             expectSingleResult(frames, 1234, 'number');
@@ -89,11 +89,11 @@ describe('Named Parameters (primitive)', () => {
             expectSingleResult(frames, 255, 'number');
         });
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
                 { value: 65535 },
-                [Shape.object({result: Shape.uint2()})]
+                [Shape.object({result: Shape.uint16()})]
             );
 
             expectSingleResult(frames, 65535, 'number');
@@ -285,11 +285,11 @@ describe('Named Parameters (primitive)', () => {
             expectSingleResult(frames, 42, 'number');
         });
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
                 { value: 1234 },
-                [Shape.object({result: Shape.int2()})]
+                [Shape.object({result: Shape.int16()})]
             );
 
             expectSingleResult(frames, 1234, 'number');
@@ -335,11 +335,11 @@ describe('Named Parameters (primitive)', () => {
             expectSingleResult(frames, 255, 'number');
         });
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
                 { value: 65535 },
-                [Shape.object({result: Shape.uint2()})]
+                [Shape.object({result: Shape.uint16()})]
             );
 
             expectSingleResult(frames, 65535, 'number');
@@ -531,11 +531,11 @@ describe('Named Parameters (primitive)', () => {
             expectSingleResult(frames, 42, 'number');
         });
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
                 { value: 1234 },
-                [Shape.object({result: Shape.int2()})]
+                [Shape.object({result: Shape.int16()})]
             );
 
             expectSingleResult(frames, 1234, 'number');
@@ -581,11 +581,11 @@ describe('Named Parameters (primitive)', () => {
             expectSingleResult(frames, 255, 'number');
         });
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
                 { value: 65535 },
-                [Shape.object({result: Shape.uint2()})]
+                [Shape.object({result: Shape.uint16()})]
             );
 
             expectSingleResult(frames, 65535, 'number');

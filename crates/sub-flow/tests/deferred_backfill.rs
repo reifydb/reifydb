@@ -118,7 +118,7 @@ fn memory_with(batch: u16) -> TestDb {
 	let mut db = TestDb::from(
 		embedded::memory()
 			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(batch))
+			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
 			.with_flow(|f| f)
 			.build()
 			.expect("build memory db with flow"),
@@ -132,7 +132,7 @@ fn open(path: &TempDbPath, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> Tes
 	let mut builder = embedded::sqlite(SqliteConfig::new(path))
 		.with_runtime_config(runtime())
 		.with_wal(|wal| wal.mode(WalMode::default()))
-		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(4));
+		.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4));
 	if let Some(hooks) = hooks {
 		builder = builder.with_dependency(InstalledScanHooks(hooks));
 	}
@@ -1300,7 +1300,7 @@ fn a_late_view_reads_a_producer_past_v_when_the_producer_commits_a_write_at_or_b
 	let mut db = TestDb::from(
 		embedded::memory()
 			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(4))
+			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_routines(move |routines| routines.register_function(function))
 			.with_flow(|f| f)
 			.build()
@@ -1373,7 +1373,7 @@ fn a_late_snapshot_join_over_a_late_view_whose_backfill_retried_keeps_v_and_equa
 	let mut db = TestDb::from(
 		embedded::memory()
 			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(4))
+			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_dependency(InstalledScanHooks(hook.clone()))
 			.with_flow(|f| f)
 			.build()
@@ -1495,7 +1495,7 @@ fn a_late_processing_time_rolling_view_leaves_rows_older_than_the_window_out() {
 	let db = TestDb::from(
 		embedded::memory()
 			.with_runtime_config(runtime().clock(Clock::Mock(clock.clone())))
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(64))
+			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(64))
 			.with_flow(|f| f)
 			.build()
 			.expect("build memory db with flow and a mock clock"),
@@ -2215,7 +2215,7 @@ fn managed_memory(batch: u16) -> TestDb {
 	let db = TestDb::from(
 		embedded::memory()
 			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(batch))
+			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch))
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_flow(|f| f.register_managed_operator::<Tally>())
@@ -2230,7 +2230,7 @@ fn managed_sqlite(path: &TempDbPath) -> TestDb {
 	TestDb::from(
 		embedded::sqlite(SqliteConfig::new(path))
 			.with_runtime_config(runtime())
-			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint2(4))
+			.with_config(ConfigKey::QueryRowBatchSize, Value::Uint16(4))
 			.with_config(ConfigKey::MetricsFlushInterval, Value::duration_milliseconds(10))
 			.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 			.with_flow(|f| f.register_managed_operator::<Tally>())

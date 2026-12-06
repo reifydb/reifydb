@@ -25,7 +25,7 @@ fn every_signed_and_float_type_negates_like_the_old_path() {
 		matches!(
 			value_type,
 			ValueType::Int1
-				| ValueType::Int2 | ValueType::Int32
+				| ValueType::Int16 | ValueType::Int32
 				| ValueType::Int64 | ValueType::Int128
 				| ValueType::Float32 | ValueType::Float64
 				| ValueType::Decimal { .. }
@@ -48,7 +48,7 @@ fn an_unsigned_column_negates_into_the_signed_type_of_its_width() {
 	let env = Env::new();
 	let widths = [
 		(ValueType::Uint1, ValueType::Int1),
-		(ValueType::Uint2, ValueType::Int2),
+		(ValueType::Uint16, ValueType::Int16),
 		(ValueType::Uint32, ValueType::Int32),
 		(ValueType::Uint64, ValueType::Int64),
 		(ValueType::Uint128, ValueType::Int128),

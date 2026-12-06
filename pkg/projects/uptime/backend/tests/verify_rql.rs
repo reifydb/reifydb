@@ -3,7 +3,7 @@
 //
 // Regression guard for the RQL procedure constructs that uptime::report_result
 // depends on: IF/ELSE branch return, MATCH-as-expression via LET, block-scoped
-// LET, Option-typed params accepting none, int arithmetic + int32>=int2, and the
+// LET, Option-typed params accepting none, int arithmetic + int32>=int16, and the
 // sum-of-0/1-flag rollup pattern. These parse and compile in reifydb but had no
 // runnable test there, so this pins the runtime behavior report_result relies on.
 // If a reifydb change breaks any of these, report_result breaks with it.
@@ -143,7 +143,7 @@ fn multi_arm_match_rollup_and_count_on_empty() {
 fn field_arithmetic_and_int_comparison() {
 	let db = build();
 	admin(&db, "create namespace test");
-	admin(&db, "create table test::mon { id: int32, thr: int2 }");
+	admin(&db, "create table test::mon { id: int32, thr: int16 }");
 	admin(&db, "insert test::mon [{ id: 1, thr: 2 }]");
 	admin(&db, r#"create table test::rs { id: int32, cf: int32, status: utf8 }"#);
 	admin(&db, r#"insert test::rs [{ id: 1, cf: 1, status: "up" }]"#);

@@ -20,11 +20,11 @@ const pages = rql(
   Shape.object({ id: Shape.uuid7(), slug: Shape.utf8(), title: Shape.utf8() }),
 )`from uptime::status_pages map { id, slug, title }`
 
-const membersOfPage = rql(Shape.object({ monitor_id: Shape.uuid7(), position: Shape.int2() }))<{
+const membersOfPage = rql(Shape.object({ monitor_id: Shape.uuid7(), position: Shape.int16() }))<{
   id: Uuid7Value
 }>`from uptime::status_page_monitors filter { status_page_id == $id } map { monitor_id, position }`
 
-const memberPositions = rql(Shape.object({ position: Shape.int2() }))`from uptime::status_page_monitors map { position }`
+const memberPositions = rql(Shape.object({ position: Shape.int16() }))`from uptime::status_page_monitors map { position }`
 
 export async function createStatusPage(
   db: TestDb,

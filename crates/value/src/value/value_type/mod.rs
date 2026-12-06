@@ -38,7 +38,7 @@ pub enum ValueType {
 
 	Int1,
 
-	Int2,
+	Int16,
 
 	Int32,
 
@@ -50,7 +50,7 @@ pub enum ValueType {
 
 	Uint1,
 
-	Uint2,
+	Uint16,
 
 	Uint32,
 
@@ -143,9 +143,9 @@ impl ValueType {
 				matches!(
 					self,
 					ValueType::Float32
-						| ValueType::Float64 | ValueType::Int1 | ValueType::Int2
+						| ValueType::Float64 | ValueType::Int1 | ValueType::Int16
 						| ValueType::Int32 | ValueType::Int64 | ValueType::Int128
-						| ValueType::Uint1 | ValueType::Uint2 | ValueType::Uint32
+						| ValueType::Uint1 | ValueType::Uint16 | ValueType::Uint32
 						| ValueType::Uint64 | ValueType::Uint128 | ValueType::Decimal { .. }
 				)
 			}
@@ -165,7 +165,7 @@ impl ValueType {
 			_ => matches!(
 				self,
 				ValueType::Int1
-					| ValueType::Int2 | ValueType::Int32
+					| ValueType::Int16 | ValueType::Int32
 					| ValueType::Int64 | ValueType::Int128
 			),
 		}
@@ -177,7 +177,7 @@ impl ValueType {
 			_ => matches!(
 				self,
 				ValueType::Uint1
-					| ValueType::Uint2 | ValueType::Uint32
+					| ValueType::Uint16 | ValueType::Uint32
 					| ValueType::Uint64 | ValueType::Uint128
 			),
 		}
@@ -239,12 +239,12 @@ impl ValueType {
 	pub fn none(&self) -> DictionaryEntryId {
 		match self {
 			ValueType::Uint1 => DictionaryEntryId::U1(0),
-			ValueType::Uint2 => DictionaryEntryId::U2(0),
+			ValueType::Uint16 => DictionaryEntryId::U2(0),
 			ValueType::Uint32 => DictionaryEntryId::U4(0),
 			ValueType::Uint64 => DictionaryEntryId::U8(0),
 			ValueType::Uint128 => DictionaryEntryId::U16(0),
 			_ => unimplemented!(
-				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint32, Uint64, or Uint128",
+				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint16, Uint32, Uint64, or Uint128",
 				self
 			),
 		}
@@ -258,13 +258,13 @@ impl ValueType {
 			ValueType::Float32 => 4,
 			ValueType::Float64 => 8,
 			ValueType::Int1 => 1,
-			ValueType::Int2 => 2,
+			ValueType::Int16 => 2,
 			ValueType::Int32 => 4,
 			ValueType::Int64 => 8,
 			ValueType::Int128 => 16,
 			ValueType::Utf8 | ValueType::Enum(_) => 8,
 			ValueType::Uint1 => 1,
-			ValueType::Uint2 => 2,
+			ValueType::Uint16 => 2,
 			ValueType::Uint32 => 4,
 			ValueType::Uint64 => 8,
 			ValueType::Uint128 => 16,
@@ -304,13 +304,13 @@ impl ValueType {
 			ValueType::Float32 => 4,
 			ValueType::Float64 => 8,
 			ValueType::Int1 => 1,
-			ValueType::Int2 => 2,
+			ValueType::Int16 => 2,
 			ValueType::Int32 => 4,
 			ValueType::Int64 => 8,
 			ValueType::Int128 => 16,
 			ValueType::Utf8 | ValueType::Enum(_) => 4,
 			ValueType::Uint1 => 1,
-			ValueType::Uint2 => 2,
+			ValueType::Uint16 => 2,
 			ValueType::Uint32 => 4,
 			ValueType::Uint64 => 8,
 			ValueType::Uint128 => 16,

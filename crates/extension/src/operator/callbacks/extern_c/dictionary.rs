@@ -224,7 +224,7 @@ pub(crate) extern "C" fn host_dictionary_intern(
 fn id_width(id_type: &ValueType) -> Option<u8> {
 	match id_type {
 		ValueType::Uint1 => Some(1),
-		ValueType::Uint2 => Some(2),
+		ValueType::Uint16 => Some(2),
 		ValueType::Uint32 => Some(4),
 		ValueType::Uint64 => Some(8),
 		ValueType::Uint128 => Some(16),

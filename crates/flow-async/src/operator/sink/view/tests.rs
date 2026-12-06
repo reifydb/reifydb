@@ -206,7 +206,7 @@ fn update_preserves_created_at_from_the_operator_cache_and_falls_back_after_rebu
 fn a_cold_registry_seeds_past_every_durable_id_and_never_clobbers() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 
 	let engine = t.inner();
 	let catalog = engine.catalog();

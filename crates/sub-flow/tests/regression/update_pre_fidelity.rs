@@ -657,7 +657,7 @@ mod source {
 
 	fn declare(engine: &TestEngine) {
 		engine.admin("CREATE NAMESPACE chaos");
-		engine.admin("CREATE DICTIONARY chaos::syms FOR utf8 AS uint2");
+		engine.admin("CREATE DICTIONARY chaos::syms FOR utf8 AS uint16");
 	}
 
 	fn encoded(dictionary_id: DictionaryId, entry: &DictionaryEntryId) -> RecordBatch {

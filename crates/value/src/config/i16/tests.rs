@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_widths_that_fit() {
-	let cfg = config(vec![("a", Value::Int1(-100)), ("b", Value::Int32(32767)), ("c", Value::Uint2(300))]);
+	let cfg = config(vec![("a", Value::Int1(-100)), ("b", Value::Int32(32767)), ("c", Value::Uint16(300))]);
 	assert_eq!(cfg.i16("a").unwrap(), Some(-100));
 	assert_eq!(cfg.i16("b").unwrap(), Some(32767));
 	assert_eq!(cfg.i16("c").unwrap(), Some(300), "unsigned within range coerces to i16");
@@ -28,7 +28,7 @@ fn rejects_non_integer() {
 
 #[test]
 fn or_and_require_behavior() {
-	let cfg = config(vec![("present", Value::Int2(-9))]);
+	let cfg = config(vec![("present", Value::Int16(-9))]);
 	assert_eq!(cfg.i16_or("present", 1).unwrap(), -9);
 	assert_eq!(cfg.i16_or("absent", 1).unwrap(), 1);
 	assert_eq!(cfg.require_i16("present").unwrap(), -9);

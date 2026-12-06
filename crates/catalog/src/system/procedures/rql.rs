@@ -87,7 +87,7 @@ pub fn procedures_rql() -> Arc<VTable> {
 				Column {
 					id: EVENT_VARIANT_INDEX,
 					name: "event_variant_index".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint2),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint16),
 					properties: vec![],
 					index: ColumnIndex(7),
 					auto_increment: false,

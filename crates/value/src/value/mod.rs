@@ -74,7 +74,7 @@ pub enum Value {
 
 	Int1(i8),
 
-	Int2(i16),
+	Int16(i16),
 
 	Int32(i32),
 
@@ -86,7 +86,7 @@ pub enum Value {
 
 	Uint1(u8),
 
-	Uint2(u16),
+	Uint16(u16),
 
 	Uint32(u32),
 
@@ -139,12 +139,12 @@ impl Value {
 	pub fn zero_of(value_type: &ValueType) -> Option<Self> {
 		Some(match value_type {
 			ValueType::Int1 => Value::Int1(0),
-			ValueType::Int2 => Value::Int2(0),
+			ValueType::Int16 => Value::Int16(0),
 			ValueType::Int32 => Value::Int32(0),
 			ValueType::Int64 => Value::Int64(0),
 			ValueType::Int128 => Value::Int128(0),
 			ValueType::Uint1 => Value::Uint1(0),
-			ValueType::Uint2 => Value::Uint2(0),
+			ValueType::Uint16 => Value::Uint16(0),
 			ValueType::Uint32 => Value::Uint32(0),
 			ValueType::Uint64 => Value::Uint64(0),
 			ValueType::Uint128 => Value::Uint128(0),
@@ -184,8 +184,8 @@ impl Value {
 		Value::Int1(v.into())
 	}
 
-	pub fn int2(v: impl Into<i16>) -> Self {
-		Value::Int2(v.into())
+	pub fn int16(v: impl Into<i16>) -> Self {
+		Value::Int16(v.into())
 	}
 
 	pub fn int32(v: impl Into<i32>) -> Self {
@@ -208,8 +208,8 @@ impl Value {
 		Value::Uint1(v.into())
 	}
 
-	pub fn uint2(v: impl Into<u16>) -> Self {
-		Value::Uint2(v.into())
+	pub fn uint16(v: impl Into<u16>) -> Self {
+		Value::Uint16(v.into())
 	}
 
 	pub fn uint32(v: impl Into<u32>) -> Self {
@@ -291,12 +291,12 @@ impl Value {
 	pub fn to_usize(&self) -> Option<usize> {
 		match self {
 			Value::Uint1(v) => Some(*v as usize),
-			Value::Uint2(v) => Some(*v as usize),
+			Value::Uint16(v) => Some(*v as usize),
 			Value::Uint32(v) => Some(*v as usize),
 			Value::Uint64(v) => usize::try_from(*v).ok(),
 			Value::Uint128(v) => usize::try_from(*v).ok(),
 			Value::Int1(v) => usize::try_from(*v).ok(),
-			Value::Int2(v) => usize::try_from(*v).ok(),
+			Value::Int16(v) => usize::try_from(*v).ok(),
 			Value::Int32(v) => usize::try_from(*v).ok(),
 			Value::Int64(v) => usize::try_from(*v).ok(),
 			Value::Int128(v) => usize::try_from(*v).ok(),
@@ -346,13 +346,13 @@ impl Value {
 			Value::Float32(_) => ValueType::Float32,
 			Value::Float64(_) => ValueType::Float64,
 			Value::Int1(_) => ValueType::Int1,
-			Value::Int2(_) => ValueType::Int2,
+			Value::Int16(_) => ValueType::Int16,
 			Value::Int32(_) => ValueType::Int32,
 			Value::Int64(_) => ValueType::Int64,
 			Value::Int128(_) => ValueType::Int128,
 			Value::Utf8(_) => ValueType::Utf8,
 			Value::Uint1(_) => ValueType::Uint1,
-			Value::Uint2(_) => ValueType::Uint2,
+			Value::Uint16(_) => ValueType::Uint16,
 			Value::Uint32(_) => ValueType::Uint32,
 			Value::Uint64(_) => ValueType::Uint64,
 			Value::Uint128(_) => ValueType::Uint128,

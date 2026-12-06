@@ -18,7 +18,7 @@ fn test_create_simple_dictionary() {
 		namespace: test_namespace.id(),
 		name: Fragment::internal("token_mints"),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint2,
+		id_type: ValueType::Uint16,
 	};
 
 	let result = CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
@@ -27,7 +27,7 @@ fn test_create_simple_dictionary() {
 	assert_eq!(result.namespace, test_namespace.id());
 	assert_eq!(result.name, "token_mints");
 	assert_eq!(result.value_type, ValueType::Utf8);
-	assert_eq!(result.id_type, ValueType::Uint2);
+	assert_eq!(result.id_type, ValueType::Uint16);
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn test_dictionary_linked_to_namespace() {
 		namespace: test_namespace.id(),
 		name: Fragment::internal("dict2"),
 		value_type: ValueType::Uint64,
-		id_type: ValueType::Uint2,
+		id_type: ValueType::Uint16,
 	};
 
 	CatalogStore::create_dictionary(&mut txn, to_create2).unwrap();

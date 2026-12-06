@@ -113,7 +113,7 @@ impl TypeInfo for i8 {
 }
 impl TypeInfo for i16 {
 	fn type_enum() -> ValueType {
-		ValueType::Int2
+		ValueType::Int16
 	}
 }
 impl TypeInfo for i32 {
@@ -138,7 +138,7 @@ impl TypeInfo for u8 {
 }
 impl TypeInfo for u16 {
 	fn type_enum() -> ValueType {
-		ValueType::Uint2
+		ValueType::Uint16
 	}
 }
 impl TypeInfo for u32 {
@@ -210,7 +210,7 @@ where
 						ValueType::Int1 => {
 							truncated >= i8::MIN as f64 && truncated <= i8::MAX as f64
 						}
-						ValueType::Int2 => {
+						ValueType::Int16 => {
 							truncated >= i16::MIN as f64 && truncated <= i16::MAX as f64
 						}
 						ValueType::Int32 => {
@@ -313,7 +313,7 @@ where
 					let type_enum = T::type_enum();
 					let in_range = match type_enum {
 						ValueType::Uint1 => truncated >= 0.0 && truncated <= u8::MAX as f64,
-						ValueType::Uint2 => truncated >= 0.0 && truncated <= u16::MAX as f64,
+						ValueType::Uint16 => truncated >= 0.0 && truncated <= u16::MAX as f64,
 						ValueType::Uint32 => truncated >= 0.0 && truncated <= u32::MAX as f64,
 						ValueType::Uint64 => truncated >= 0.0 && truncated <= u64::MAX as f64,
 						ValueType::Uint128 => truncated >= 0.0 && truncated <= u128::MAX as f64,

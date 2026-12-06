@@ -158,7 +158,7 @@ function dispatchDelta(typeName: TypeName, rowCount: number, data: Uint8Array, r
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapSigned(v, 8));
             return vs.map((v) => v.toString());
         }
-        case "Int2": {
+        case "Int16": {
             const h = readHeader16(data, true);
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapSigned(v, 16));
             return vs.map((v) => v.toString());
@@ -178,7 +178,7 @@ function dispatchDelta(typeName: TypeName, rowCount: number, data: Uint8Array, r
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapUnsigned(v, 8));
             return vs.map((v) => v.toString());
         }
-        case "Uint2": {
+        case "Uint16": {
             const h = readHeader16(data, false);
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapUnsigned(v, 16));
             return vs.map((v) => v.toString());

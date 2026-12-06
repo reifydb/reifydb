@@ -71,7 +71,7 @@ fn create_monitor(db: &Database, owner: IdentityId, name: &str) -> Uuid7 {
 			("expected_status", Value::none()),
 			("keyword", Value::none()),
 			("expected_ip", Value::none()),
-			("failure_threshold", Value::Int2(1)),
+			("failure_threshold", Value::Int16(1)),
 			("enabled", Value::Bool(true)),
 		]),
 	);

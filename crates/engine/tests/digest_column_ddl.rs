@@ -231,7 +231,7 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 	let t = engine();
 	for rql in [
 		"CREATE TABLE test::src { lat: digest(float64, 0.01) }",
-		"ALTER TABLE test::src ADD COLUMN opt: Option(digest(uint2, 0.001))",
+		"ALTER TABLE test::src ADD COLUMN opt: Option(digest(uint16, 0.001))",
 		"CREATE DEFERRED VIEW test::dv { lat: digest(float64, 0.01) } AS { FROM test::src }",
 		"CREATE RINGBUFFER test::rb { lat: digest(int64, 0.05) } WITH { capacity: 10 }",
 		"CREATE SERIES test::s { ts: int64, lat: digest(duration, 0.1) } WITH { key: ts }",
@@ -246,7 +246,7 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 		let ns = test_namespace(catalog);
 		let table = catalog.find_table_by_name(ns, "src").unwrap();
 		assert_eq!(column_type(&table.columns, "lat"), digest(ValueType::Float64, 10_000));
-		assert_eq!(column_type(&table.columns, "opt"), optional(digest(ValueType::Uint2, 1_000)));
+		assert_eq!(column_type(&table.columns, "opt"), optional(digest(ValueType::Uint16, 1_000)));
 		let view = catalog.find_view_by_name(ns, "dv").unwrap();
 		assert_eq!(column_type(view.columns(), "lat"), digest(ValueType::Float64, 10_000));
 		let ringbuffer = catalog.find_ringbuffer_by_name(ns, "rb").unwrap();

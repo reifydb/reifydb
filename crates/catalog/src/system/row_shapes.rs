@@ -33,7 +33,7 @@ pub fn row_shapes() -> Arc<VTable> {
 				Column {
 					id: FIELD_COUNT,
 					name: "field_count".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint2),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint16),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

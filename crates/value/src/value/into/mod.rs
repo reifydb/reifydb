@@ -39,7 +39,7 @@ impl IntoValue for i8 {
 
 impl IntoValue for i16 {
 	fn into_value(self) -> Value {
-		Value::Int2(self)
+		Value::Int16(self)
 	}
 }
 
@@ -69,7 +69,7 @@ impl IntoValue for u8 {
 
 impl IntoValue for u16 {
 	fn into_value(self) -> Value {
-		Value::Uint2(self)
+		Value::Uint16(self)
 	}
 }
 

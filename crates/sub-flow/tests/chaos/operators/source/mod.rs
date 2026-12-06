@@ -179,7 +179,7 @@ pub fn build(kind: Kind) -> SourceOp {
 
 fn declare(engine: &TestEngine) {
 	engine.admin(&format!("CREATE NAMESPACE {NAMESPACE}"));
-	engine.admin(&format!("CREATE DICTIONARY {NAMESPACE}::{DICTIONARY} FOR utf8 AS uint2"));
+	engine.admin(&format!("CREATE DICTIONARY {NAMESPACE}::{DICTIONARY} FOR utf8 AS uint16"));
 }
 
 #[derive(Debug, Clone)]

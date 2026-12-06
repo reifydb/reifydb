@@ -213,7 +213,7 @@ fn a_typed_udf_returning_text_and_an_int_casts_both_to_its_declared_type_on_ever
 
 #[test]
 fn a_typed_udf_adding_to_a_conditional_with_mixed_branch_types_never_panics_on_any_path() {
-	// A declared return type must not skip the branch check, otherwise the batch merge of int1 and int2 panics.
+	// A declared return type must not skip the branch check, otherwise the batch merge of int1 and int16 panics.
 	let t = engine(&[5, 10]);
 
 	for (path, rql) in paths(": int32", "RETURN 2 + (if $x > 7 { 1 } else { 300 })") {
@@ -244,7 +244,7 @@ fn an_untyped_udf_whose_variable_holds_text_on_one_row_and_an_int_on_another_fai
 
 #[test]
 fn a_variable_assigned_one_type_under_a_condition_keeps_that_type_on_every_path() {
-	// A masked store must merge by the value types, never widen int1 to int2 or fail to pair a none with an int.
+	// A masked store must merge by the value types, never widen int1 to int16 or fail to pair a none with an int.
 	let t = engine(&[5, 10]);
 
 	for (body, expected) in [

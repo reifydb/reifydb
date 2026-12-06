@@ -23,7 +23,7 @@ fn uncommitted_create_is_visible_within_txn() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn.rql("CREATE DICTIONARY dns_create_a::d FOR utf8 AS uint2", Params::None);
+	let r = txn.rql("CREATE DICTIONARY dns_create_a::d FOR utf8 AS uint16", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 
 	assert!(catalog.find_dictionary_by_name(&mut Transaction::Admin(&mut txn), ns_id, "d").unwrap().is_some());
@@ -49,7 +49,7 @@ fn rolled_back_create_is_not_visible() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn.rql("CREATE DICTIONARY dns_create_b::d FOR utf8 AS uint2", Params::None);
+	let r = txn.rql("CREATE DICTIONARY dns_create_b::d FOR utf8 AS uint16", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 	txn.rollback().unwrap();
 
@@ -75,7 +75,7 @@ fn committed_create_is_visible_in_new_txn() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn.rql("CREATE DICTIONARY dns_create_c::d FOR utf8 AS uint2", Params::None);
+	let r = txn.rql("CREATE DICTIONARY dns_create_c::d FOR utf8 AS uint16", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 	txn.commit().unwrap();
 
@@ -101,7 +101,7 @@ fn uncommitted_create_is_isolated_from_concurrent_txn() {
 	};
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn1.rql("CREATE DICTIONARY dns_create_d::d FOR utf8 AS uint2", Params::None);
+	let r = txn1.rql("CREATE DICTIONARY dns_create_d::d FOR utf8 AS uint16", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
@@ -127,7 +127,7 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 		.unwrap()
 		.unwrap()
 		.id();
-	let r = txn.rql("CREATE DICTIONARY dns_create_rec::d FOR utf8 AS uint2", Params::None);
+	let r = txn.rql("CREATE DICTIONARY dns_create_rec::d FOR utf8 AS uint16", Params::None);
 	assert!(r.error.is_none(), "first create failed: {:?}", r.error);
 	let first = catalog
 		.find_dictionary_by_name(&mut Transaction::Admin(&mut txn), ns_id, "d")
@@ -140,7 +140,7 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 		catalog.find_dictionary_by_name(&mut Transaction::Admin(&mut txn), ns_id, "d").unwrap().is_none(),
 		"in-txn drop must hide the in-txn create"
 	);
-	let r = txn.rql("CREATE DICTIONARY dns_create_rec::d FOR utf8 AS uint2", Params::None);
+	let r = txn.rql("CREATE DICTIONARY dns_create_rec::d FOR utf8 AS uint16", Params::None);
 	assert!(r.error.is_none(), "recreate after in-txn drop failed: {:?}", r.error);
 	let second = catalog
 		.find_dictionary_by_name(&mut Transaction::Admin(&mut txn), ns_id, "d")

@@ -151,7 +151,7 @@ fn monitor(db: &Database, caller: IdentityId) -> Uuid7 {
 			("expected_status", Value::none()),
 			("keyword", Value::none()),
 			("expected_ip", Value::none()),
-			("failure_threshold", Value::Int2(1)),
+			("failure_threshold", Value::Int16(1)),
 			("enabled", Value::Bool(true)),
 		]),
 	)
@@ -386,7 +386,7 @@ fn owner_adds_its_monitors_as_members_it_owns() {
 
 	assert_eq!(
 		members(&db, page),
-		vec![(Value::Int2(0), second.into_value()), (Value::Int2(1), first.into_value())],
+		vec![(Value::Int16(0), second.into_value()), (Value::Int16(1), first.into_value())],
 		"members must keep the positions the caller gave"
 	);
 	assert!(
@@ -449,7 +449,7 @@ fn guest_adds_its_monitor_to_its_page() {
 
 	add(&db, guest, page, &[m]);
 
-	assert_eq!(members(&db, page), vec![(Value::Int2(0), m.into_value())]);
+	assert_eq!(members(&db, page), vec![(Value::Int16(0), m.into_value())]);
 }
 
 #[test]
@@ -495,7 +495,7 @@ fn owner_clears_only_the_members_of_one_page() {
 	command_as(&db, alice, CLEAR, page_id_params(page)).expect("owner clear");
 
 	assert!(members(&db, page).is_empty(), "the cleared page must have no members");
-	assert_eq!(members(&db, other), vec![(Value::Int2(0), m.into_value())], "the other page must keep its member");
+	assert_eq!(members(&db, other), vec![(Value::Int16(0), m.into_value())], "the other page must keep its member");
 	assert_eq!(rows(&page_row(&db, page)), 1, "clearing must not delete the page itself");
 }
 
@@ -521,7 +521,7 @@ fn another_owner_cannot_clear_a_page() {
 		"denied delete",
 	);
 
-	assert_eq!(members(&db, page), vec![(Value::Int2(0), m.into_value())], "alice's member must survive");
+	assert_eq!(members(&db, page), vec![(Value::Int16(0), m.into_value())], "alice's member must survive");
 }
 
 #[test]
@@ -553,7 +553,11 @@ fn owner_deletes_one_page_with_its_members_only() {
 	assert_eq!(rows(&page_row(&db, page)), 0, "the page must be gone");
 	assert!(members(&db, page).is_empty(), "its members must be gone");
 	assert_eq!(rows(&page_row(&db, other)), 1, "the other page must survive");
-	assert_eq!(members(&db, other), vec![(Value::Int2(0), m.into_value())], "the other page's member must survive");
+	assert_eq!(
+		members(&db, other),
+		vec![(Value::Int16(0), m.into_value())],
+		"the other page's member must survive"
+	);
 	let monitors = root_query(&db, "from uptime::monitors filter { id == $id } map { id }", id_params(m));
 	assert_eq!(rows(&monitors), 1, "deleting a page must not delete the monitors on it");
 }
@@ -721,7 +725,7 @@ fn a_page_edit_in_one_command_replaces_members_or_changes_nothing() {
 	assert_eq!(column(&page_row(&db, page), "slug"), text("status"), "the failed save must not rename the page");
 	assert_eq!(
 		members(&db, page),
-		vec![(Value::Int2(0), old.into_value())],
+		vec![(Value::Int16(0), old.into_value())],
 		"the failed save must keep old members"
 	);
 
@@ -729,7 +733,7 @@ fn a_page_edit_in_one_command_replaces_members_or_changes_nothing() {
 	assert_eq!(column(&page_row(&db, page), "slug"), text("renamed"));
 	assert_eq!(
 		members(&db, page),
-		vec![(Value::Int2(0), second.into_value()), (Value::Int2(1), first.into_value())],
+		vec![(Value::Int16(0), second.into_value()), (Value::Int16(1), first.into_value())],
 		"the save must replace the members in the given order"
 	);
 }
@@ -757,7 +761,7 @@ fn service_is_denied_every_status_page_procedure() {
 
 	let pages = root_query(&db, "from uptime::status_pages map { slug }", Params::None);
 	assert_eq!(values(&pages, "slug"), vec![text("status")], "no page must be created or changed");
-	assert_eq!(members(&db, page), vec![(Value::Int2(0), m.into_value())]);
+	assert_eq!(members(&db, page), vec![(Value::Int16(0), m.into_value())]);
 }
 
 #[test]
@@ -912,7 +916,7 @@ fn a_page_command_ending_in_the_member_check_rolls_back_without_members() {
 		"a status page must contain at least one monitor",
 	);
 	assert_eq!(column(&page_row(&db, page), "slug"), text("status"), "the edit must be rolled back");
-	assert_eq!(members(&db, page), vec![(Value::Int2(0), m.into_value())], "the cleared member must be restored");
+	assert_eq!(members(&db, page), vec![(Value::Int16(0), m.into_value())], "the cleared member must be restored");
 }
 
 #[test]

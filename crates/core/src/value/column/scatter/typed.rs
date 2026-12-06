@@ -96,12 +96,12 @@ pub(crate) fn scatter_merge_typed(
 	native_kernel!(Float32, f32, factory::float32);
 	native_kernel!(Float64, f64, factory::float64);
 	native_kernel!(Int1, i8, factory::int1);
-	native_kernel!(Int2, i16, factory::int2);
+	native_kernel!(Int16, i16, factory::int16);
 	native_kernel!(Int32, i32, factory::int32);
 	native_kernel!(Int64, i64, factory::int64);
 	number_kernel!(Int128, i128, wides::<i128>, factory::int128);
 	native_kernel!(Uint1, u8, factory::uint1);
-	native_kernel!(Uint2, u16, factory::uint2);
+	native_kernel!(Uint16, u16, factory::uint16);
 	native_kernel!(Uint32, u32, factory::uint32);
 	native_kernel!(Uint64, u64, factory::uint64);
 	number_kernel!(Uint128, u128, wides::<u128>, factory::uint128);

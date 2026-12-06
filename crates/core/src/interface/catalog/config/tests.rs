@@ -237,11 +237,11 @@ fn test_flow_full_wake_interval_keeps_production_at_the_old_constant_and_rejects
 #[test]
 fn test_flow_latency_knobs_default_to_the_behaviour_they_replaced() {
 	assert_eq!(ConfigKey::FlowWakeCoalesce.value_default(), Value::duration_milliseconds(20));
-	assert_eq!(ConfigKey::FlowActorBatchSize.value_default(), Value::Uint2(8));
-	assert_eq!(ConfigKey::FlowCommitterShards.value_default(), Value::Uint2(1));
+	assert_eq!(ConfigKey::FlowActorBatchSize.value_default(), Value::Uint16(8));
+	assert_eq!(ConfigKey::FlowCommitterShards.value_default(), Value::Uint16(1));
 	assert_eq!(ConfigKey::FlowWakeCoalesce.expected_types(), &[ValueType::Duration]);
-	assert_eq!(ConfigKey::FlowActorBatchSize.expected_types(), &[ValueType::Uint2]);
-	assert_eq!(ConfigKey::FlowCommitterShards.expected_types(), &[ValueType::Uint2]);
+	assert_eq!(ConfigKey::FlowActorBatchSize.expected_types(), &[ValueType::Uint16]);
+	assert_eq!(ConfigKey::FlowCommitterShards.expected_types(), &[ValueType::Uint16]);
 	for key in [ConfigKey::FlowWakeCoalesce, ConfigKey::FlowActorBatchSize, ConfigKey::FlowCommitterShards] {
 		assert!(key.requires_restart(), "{key} is read once when the flow subsystem starts");
 		assert!(!key.is_optional(), "{key} has no off state");
@@ -268,10 +268,10 @@ fn test_flow_latency_knobs_reject_values_that_stall_or_break_the_flows() {
 		ConfigKey::FlowWakeCoalesce.accept(Value::duration_milliseconds(-1)),
 		Err(AcceptError::InvalidValue(_))
 	));
-	assert!(matches!(ConfigKey::FlowActorBatchSize.accept(Value::Uint2(0)), Err(AcceptError::InvalidValue(_))));
-	assert!(matches!(ConfigKey::FlowCommitterShards.accept(Value::Uint2(0)), Err(AcceptError::InvalidValue(_))));
-	assert_eq!(ConfigKey::FlowActorBatchSize.accept(Value::Uint2(1)).unwrap(), Value::Uint2(1));
-	assert_eq!(ConfigKey::FlowCommitterShards.accept(Value::Uint2(4)).unwrap(), Value::Uint2(4));
+	assert!(matches!(ConfigKey::FlowActorBatchSize.accept(Value::Uint16(0)), Err(AcceptError::InvalidValue(_))));
+	assert!(matches!(ConfigKey::FlowCommitterShards.accept(Value::Uint16(0)), Err(AcceptError::InvalidValue(_))));
+	assert_eq!(ConfigKey::FlowActorBatchSize.accept(Value::Uint16(1)).unwrap(), Value::Uint16(1));
+	assert_eq!(ConfigKey::FlowCommitterShards.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
 }
 
 #[test]
@@ -315,12 +315,12 @@ fn test_threads_keys_round_trip() {
 
 #[test]
 fn test_threads_defaults() {
-	assert_eq!(ConfigKey::ThreadsAsync.production_value(), Value::Uint2(1));
-	assert_eq!(ConfigKey::ThreadsCoordination.production_value(), Value::Uint2(2));
-	assert_eq!(ConfigKey::ThreadsFlow.production_value(), Value::Uint2(2));
-	assert_eq!(ConfigKey::ThreadsTask.production_value(), Value::Uint2(2));
-	assert_eq!(ConfigKey::ThreadsCompute.production_value(), Value::Uint2(2));
-	assert_eq!(ConfigKey::ThreadsMaintenance.production_value(), Value::Uint2(1));
+	assert_eq!(ConfigKey::ThreadsAsync.production_value(), Value::Uint16(1));
+	assert_eq!(ConfigKey::ThreadsCoordination.production_value(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsFlow.production_value(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsTask.production_value(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsCompute.production_value(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsMaintenance.production_value(), Value::Uint16(1));
 }
 
 #[test]
@@ -333,7 +333,7 @@ fn test_threads_reject_zero() {
 		ConfigKey::ThreadsCompute,
 		ConfigKey::ThreadsMaintenance,
 	] {
-		match key.accept(Value::Uint2(0)).unwrap_err() {
+		match key.accept(Value::Uint16(0)).unwrap_err() {
 			AcceptError::InvalidValue(reason) => {
 				assert!(reason.contains("greater than zero"), "{key}: unexpected reason: {reason}");
 			}
@@ -344,16 +344,16 @@ fn test_threads_reject_zero() {
 
 #[test]
 fn test_threads_accept_positive() {
-	assert_eq!(ConfigKey::ThreadsAsync.accept(Value::Uint2(4)).unwrap(), Value::Uint2(4));
-	assert_eq!(ConfigKey::ThreadsCoordination.accept(Value::Uint2(8)).unwrap(), Value::Uint2(8));
-	assert_eq!(ConfigKey::ThreadsFlow.accept(Value::Uint2(16)).unwrap(), Value::Uint2(16));
-	assert_eq!(ConfigKey::ThreadsTask.accept(Value::Uint2(4)).unwrap(), Value::Uint2(4));
-	assert_eq!(ConfigKey::ThreadsCompute.accept(Value::Uint2(2)).unwrap(), Value::Uint2(2));
-	assert_eq!(ConfigKey::ThreadsMaintenance.accept(Value::Uint2(4)).unwrap(), Value::Uint2(4));
+	assert_eq!(ConfigKey::ThreadsAsync.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
+	assert_eq!(ConfigKey::ThreadsCoordination.accept(Value::Uint16(8)).unwrap(), Value::Uint16(8));
+	assert_eq!(ConfigKey::ThreadsFlow.accept(Value::Uint16(16)).unwrap(), Value::Uint16(16));
+	assert_eq!(ConfigKey::ThreadsTask.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
+	assert_eq!(ConfigKey::ThreadsCompute.accept(Value::Uint16(2)).unwrap(), Value::Uint16(2));
+	assert_eq!(ConfigKey::ThreadsMaintenance.accept(Value::Uint16(4)).unwrap(), Value::Uint16(4));
 }
 
 #[test]
-fn test_threads_reject_int32_for_uint2_key() {
+fn test_threads_reject_int32_for_uint16_key() {
 	assert!(matches!(ConfigKey::ThreadsTask.accept(Value::Int32(8)), Err(AcceptError::TypeMismatch { .. })));
 }
 
@@ -368,8 +368,8 @@ fn test_threads_require_restart() {
 }
 
 #[test]
-fn test_query_row_batch_size_default_is_uint2_128() {
-	assert_eq!(ConfigKey::QueryRowBatchSize.production_value(), Value::Uint2(128));
+fn test_query_row_batch_size_default_is_uint16_128() {
+	assert_eq!(ConfigKey::QueryRowBatchSize.production_value(), Value::Uint16(128));
 }
 
 #[test]
@@ -381,7 +381,7 @@ fn test_query_row_batch_size_round_trips_through_display_and_from_str() {
 
 #[test]
 fn test_query_row_batch_size_accept_rejects_zero() {
-	match ConfigKey::QueryRowBatchSize.accept(Value::Uint2(0)).unwrap_err() {
+	match ConfigKey::QueryRowBatchSize.accept(Value::Uint16(0)).unwrap_err() {
 		AcceptError::InvalidValue(reason) => {
 			assert!(reason.contains("greater than zero"), "unexpected reason: {reason}");
 		}
@@ -391,8 +391,8 @@ fn test_query_row_batch_size_accept_rejects_zero() {
 
 #[test]
 fn test_query_row_batch_size_accept_passes_positive() {
-	assert_eq!(ConfigKey::QueryRowBatchSize.accept(Value::Uint2(1)).unwrap(), Value::Uint2(1));
-	assert_eq!(ConfigKey::QueryRowBatchSize.accept(Value::Uint2(1024)).unwrap(), Value::Uint2(1024));
+	assert_eq!(ConfigKey::QueryRowBatchSize.accept(Value::Uint16(1)).unwrap(), Value::Uint16(1));
+	assert_eq!(ConfigKey::QueryRowBatchSize.accept(Value::Uint16(1024)).unwrap(), Value::Uint16(1024));
 }
 
 #[test]

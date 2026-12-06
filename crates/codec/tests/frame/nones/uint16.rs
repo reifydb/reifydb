@@ -7,11 +7,10 @@ use reifydb_value::value::value_type::ValueType;
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<u16>) -> ColumnData {
-	data(ValueType::Uint2, UInt16Array::from(v))
+	data(ValueType::Uint16, UInt16Array::from(v))
 }
 
-crate::plain_tests! {
-	typical: vec![0u16, 1, 1000, 65000],
-	boundary: vec![u16::MIN, 1, u16::MAX],
-	single: 0u16,
+crate::nones_tests! {
+	values: vec![0u16, 1, 42, 40_000, u16::MAX],
+	inner_type: ValueType::Uint16,
 }

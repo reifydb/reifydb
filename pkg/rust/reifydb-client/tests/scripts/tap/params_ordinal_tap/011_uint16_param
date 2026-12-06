@@ -1,5 +1,5 @@
-# Generated from: params_ordinal.tap.md#uint2_param
-# Test: Ordinal parameter with UINT2 type
+# Generated from: params_ordinal.tap.md#uint16_param
+# Test: Ordinal parameter with UINT16 type
 
 command_ordinal 'MAP {result: $1}' '65535'
 ---

@@ -22,9 +22,13 @@ fn test_subscription_int_types() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_int_types");
-		create_test_table(&client, &table, &[("i1", "int1"), ("i2", "int2"), ("i4", "int32"), ("i8", "int64")])
-			.await
-			.unwrap();
+		create_test_table(
+			&client,
+			&table,
+			&[("i1", "int1"), ("i2", "int16"), ("i4", "int32"), ("i8", "int64")],
+		)
+		.await
+		.unwrap();
 
 		let mut sub = client
 			.subscribe(&[SubscribeItem::new(
@@ -50,7 +54,7 @@ fn test_subscription_int_types() {
 
 		let frame = &change.unwrap().changes[0].frame;
 		assert_eq!(find_column(frame, "i1").unwrap().get_value(0), Value::Int1(127));
-		assert_eq!(find_column(frame, "i2").unwrap().get_value(0), Value::Int2(32767));
+		assert_eq!(find_column(frame, "i2").unwrap().get_value(0), Value::Int16(32767));
 		assert_eq!(find_column(frame, "i4").unwrap().get_value(0), Value::Int32(2147483647));
 		assert_eq!(find_column(frame, "i8").unwrap().get_value(0), Value::Int64(9223372036854775807));
 
@@ -76,7 +80,7 @@ fn test_subscription_uint_types() {
 		create_test_table(
 			&client,
 			&table,
-			&[("u1", "uint1"), ("u2", "uint2"), ("u4", "uint32"), ("u8", "uint64")],
+			&[("u1", "uint1"), ("u2", "uint16"), ("u4", "uint32"), ("u8", "uint64")],
 		)
 		.await
 		.unwrap();
@@ -105,7 +109,7 @@ fn test_subscription_uint_types() {
 
 		let frame = &change.unwrap().changes[0].frame;
 		assert_eq!(find_column(frame, "u1").unwrap().get_value(0), Value::Uint1(255));
-		assert_eq!(find_column(frame, "u2").unwrap().get_value(0), Value::Uint2(65535));
+		assert_eq!(find_column(frame, "u2").unwrap().get_value(0), Value::Uint16(65535));
 		assert_eq!(find_column(frame, "u4").unwrap().get_value(0), Value::Uint32(4294967295));
 		assert_eq!(find_column(frame, "u8").unwrap().get_value(0), Value::Uint64(18446744073709551615));
 

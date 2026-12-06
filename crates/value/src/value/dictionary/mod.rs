@@ -40,10 +40,10 @@ impl DictionaryEntryId {
 				}
 				Ok(Self::U1(value as u8))
 			}
-			ValueType::Uint2 => {
+			ValueType::Uint16 => {
 				if value > u16::MAX as u128 {
 					return Err(TypeError::DictionaryCapacityExceeded {
-						id_type: ValueType::Uint2,
+						id_type: ValueType::Uint16,
 						value,
 						value_max: DictionaryCapacity::new(u16::MAX as u128),
 					}
@@ -76,7 +76,7 @@ impl DictionaryEntryId {
 			ValueType::Uint128 => Ok(Self::U16(value)),
 			// FIXME replace me with error
 			_ => unimplemented!(
-				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint2, Uint32, Uint64, or Uint128",
+				"Invalid dictionary id_type: {:?}. Must be Uint1, Uint16, Uint32, Uint64, or Uint128",
 				id_type
 			),
 		}
@@ -95,7 +95,7 @@ impl DictionaryEntryId {
 	pub fn id_type(&self) -> ValueType {
 		match self {
 			Self::U1(_) => ValueType::Uint1,
-			Self::U2(_) => ValueType::Uint2,
+			Self::U2(_) => ValueType::Uint16,
 			Self::U4(_) => ValueType::Uint32,
 			Self::U8(_) => ValueType::Uint64,
 			Self::U16(_) => ValueType::Uint128,
@@ -110,7 +110,7 @@ impl DictionaryEntryId {
 		match value {
 			Value::DictionaryId(id) => Some(*id),
 			Value::Uint1(v) => Some(Self::U1(*v)),
-			Value::Uint2(v) => Some(Self::U2(*v)),
+			Value::Uint16(v) => Some(Self::U2(*v)),
 			Value::Uint32(v) => Some(Self::U4(*v)),
 			Value::Uint64(v) => Some(Self::U8(*v)),
 			Value::Uint128(v) => Some(Self::U16(*v)),

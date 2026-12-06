@@ -115,61 +115,61 @@ impl_temporal_push!(Duration, Duration, duration_to_native);
 impl_numeric_push!(
 	i8,
 	Int1,
-	native [(Float32, f32), (Float64, f64), (Int2, i16), (Int32, i32), (Int64, i64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
+	native [(Float32, f32), (Float64, f64), (Int16, i16), (Int32, i32), (Int64, i64), (Uint1, u8), (Uint16, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	i16,
-	Int2,
-	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int32, i32), (Int64, i64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
+	Int16,
+	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int32, i32), (Int64, i64), (Uint1, u8), (Uint16, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	i32,
 	Int32,
-	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int64, i64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
+	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int16, i16), (Int64, i64), (Uint1, u8), (Uint16, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	i64,
 	Int64,
-	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
+	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int16, i16), (Int32, i32), (Uint1, u8), (Uint16, u16), (Uint32, u32), (Uint64, u64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	i128,
 	Int128,
-	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)]
+	native [(Float32, f32), (Float64, f64), (Int1, i8), (Int16, i16), (Int32, i32), (Int64, i64), (Uint1, u8), (Uint16, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	u8,
 	Uint1,
-	native [(Float32, f32), (Float64, f64), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
+	native [(Float32, f32), (Float64, f64), (Uint16, u16), (Uint32, u32), (Uint64, u64), (Int1, i8), (Int16, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	u16,
-	Uint2,
-	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint32, u32), (Uint64, u64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
+	Uint16,
+	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint32, u32), (Uint64, u64), (Int1, i8), (Int16, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	u32,
 	Uint32,
-	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint64, u64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
+	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint16, u16), (Uint64, u64), (Int1, i8), (Int16, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	u64,
 	Uint64,
-	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
+	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint16, u16), (Uint32, u32), (Int1, i8), (Int16, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint128, u128)]
 );
 
 impl_numeric_push!(
 	u128,
 	Uint128,
-	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128)]
+	native [(Float32, f32), (Float64, f64), (Uint1, u8), (Uint16, u16), (Uint32, u32), (Uint64, u64), (Int1, i8), (Int16, i16), (Int32, i32), (Int64, i64), (Int128, i128)]
 );
 
 impl Push<Blob> for ColumnBuilder {

@@ -47,7 +47,7 @@ impl BaseVTable for SystemOperatorLibraryOutputs {
 		let capacity: usize = infos.iter().map(|op| op.output_columns.len()).sum();
 
 		let mut operators = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-		let mut ordinals = ColumnBuilder::with_capacity(ValueType::Uint2, capacity);
+		let mut ordinals = ColumnBuilder::with_capacity(ValueType::Uint16, capacity);
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
 		let mut column_types = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
 		let mut descriptions = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);

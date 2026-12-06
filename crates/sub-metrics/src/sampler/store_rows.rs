@@ -20,7 +20,7 @@ pub(crate) fn multi_range_rows(store: &MultiStore) -> Vec<MetricsRow> {
 
 fn multi_range_row(metrics: &MultiRangeShardMetrics) -> MetricsRow {
 	MetricsRow {
-		dimensions: vec![Value::Uint2(metrics.shard as u16)],
+		dimensions: vec![Value::Uint16(metrics.shard as u16)],
 		measures: vec![
 			level_bytes("used", metrics.used),
 			level_bytes("limit", metrics.limit),
@@ -49,7 +49,7 @@ pub(crate) fn multi_point_rows(store: &MultiStore) -> Vec<MetricsRow> {
 
 fn multi_point_row(metrics: &MultiPointShardMetrics) -> MetricsRow {
 	MetricsRow {
-		dimensions: vec![Value::Uint2(metrics.shard as u16)],
+		dimensions: vec![Value::Uint16(metrics.shard as u16)],
 		measures: vec![
 			level_bytes("used", metrics.used),
 			level_bytes("limit", metrics.limit),

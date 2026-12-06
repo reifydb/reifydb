@@ -46,9 +46,9 @@ fn is_integer_type(data: &ColumnView) -> bool {
 	matches!(
 		data.data,
 		ViewData::Int1(_)
-			| ViewData::Int2(_) | ViewData::Int32(_)
+			| ViewData::Int16(_) | ViewData::Int32(_)
 			| ViewData::Int64(_) | ViewData::Int128(_)
-			| ViewData::Uint1(_) | ViewData::Uint2(_)
+			| ViewData::Uint1(_) | ViewData::Uint16(_)
 			| ViewData::Uint32(_) | ViewData::Uint64(_)
 			| ViewData::Uint128(_)
 	)
@@ -83,12 +83,12 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 				argument_index: 0,
 				expected: vec![
 					ValueType::Int1,
-					ValueType::Int2,
+					ValueType::Int16,
 					ValueType::Int32,
 					ValueType::Int64,
 					ValueType::Int128,
 					ValueType::Uint1,
-					ValueType::Uint2,
+					ValueType::Uint16,
 					ValueType::Uint32,
 					ValueType::Uint64,
 					ValueType::Uint128,
@@ -102,12 +102,12 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 				argument_index: 1,
 				expected: vec![
 					ValueType::Int1,
-					ValueType::Int2,
+					ValueType::Int16,
 					ValueType::Int32,
 					ValueType::Int64,
 					ValueType::Int128,
 					ValueType::Uint1,
-					ValueType::Uint2,
+					ValueType::Uint16,
 					ValueType::Uint32,
 					ValueType::Uint64,
 					ValueType::Uint128,
@@ -121,12 +121,12 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 				argument_index: 2,
 				expected: vec![
 					ValueType::Int1,
-					ValueType::Int2,
+					ValueType::Int16,
 					ValueType::Int32,
 					ValueType::Int64,
 					ValueType::Int128,
 					ValueType::Uint1,
-					ValueType::Uint2,
+					ValueType::Uint16,
 					ValueType::Uint32,
 					ValueType::Uint64,
 					ValueType::Uint128,
@@ -142,12 +142,12 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 				argument_index: 3,
 				expected: vec![
 					ValueType::Int1,
-					ValueType::Int2,
+					ValueType::Int16,
 					ValueType::Int32,
 					ValueType::Int64,
 					ValueType::Int128,
 					ValueType::Uint1,
-					ValueType::Uint2,
+					ValueType::Uint16,
 					ValueType::Uint32,
 					ValueType::Uint64,
 					ValueType::Uint128,

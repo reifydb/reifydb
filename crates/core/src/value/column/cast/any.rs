@@ -109,7 +109,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Int2(c) => {
+				ViewData::Int16(c) => {
 					if !c.is_empty() {
 						result.push::<i16>(c.value(0));
 					} else {
@@ -141,7 +141,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Uint2(c) => {
+				ViewData::Uint16(c) => {
 					if !c.is_empty() {
 						result.push::<u16>(c.value(0));
 					} else {

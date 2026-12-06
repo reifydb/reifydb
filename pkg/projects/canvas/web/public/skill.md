@@ -251,12 +251,12 @@ from canvas::tile filter { tile in $keys } aggregate { png: canvas::png(canvas::
 
 ```ts
 import { writeFileSync } from 'node:fs'
-import { ListValue, Uint2Value } from '@reifydb/core'
+import { ListValue, Uint16Value } from '@reifydb/core'
 const keys = []
-for (let ty = 0; ty < 16; ty++) for (let tx = 0; tx < 16; tx++) keys.push(new Uint2Value(ty * 128 + tx))
+for (let ty = 0; ty < 16; ty++) for (let tx = 0; tx < 16; tx++) keys.push(new Uint16Value(ty * 128 + tx))
 const frames = await client.query(
   'from canvas::tile filter { tile in $keys } aggregate { png: canvas::png(canvas::pack(tile, pixels), 4) }',
-  { keys: new ListValue(keys, 'Uint2') },
+  { keys: new ListValue(keys, 'Uint16') },
   [],
 )
 writeFileSync('view.png', Buffer.from(frames[0][0].png.value))
@@ -275,7 +275,7 @@ from canvas::tile filter { tile in $keys } map { tile, pixels, #commit_version }
 
 Run it as a query to read once, or subscribe to get every change live. Order updates by `#commit_version`.
 
-- `tile` is `ty * 128 + tx`. `$keys` is a `ListValue` of `Uint2Value`, tagged `'Uint2'`.
+- `tile` is `ty * 128 + tx`. `$keys` is a `ListValue` of `Uint16Value`, tagged `'Uint16'`.
 - `pixels` is the 64 x 64 tile, raw deflate. Inflate it (`zlib.inflateRawSync` or `DecompressionStream('deflate-raw')`) to exactly 4096 bytes: one color index per pixel, row by row. Pixel `(x, y)` is `bytes[(y % 64) * 64 + (x % 64)]`.
 - Pass `[]` as the third argument to `query`, same as `command`. Leaving it out crashes inside the client.
 - The result is a list of frames; `frames[0]` holds the rows. Each field is a wrapped value: use `.value`.

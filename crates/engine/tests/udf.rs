@@ -54,7 +54,7 @@ fn ints(frames: &[Frame]) -> Vec<i64> {
 	(0..out_col.len())
 		.map(|i| match out_col.get_value(i) {
 			Value::Int1(v) => v as i64,
-			Value::Int2(v) => v as i64,
+			Value::Int16(v) => v as i64,
 			Value::Int32(v) => v as i64,
 			Value::Int64(v) => v,
 			Value::Int128(v) => v as i64,
@@ -146,7 +146,7 @@ fn test_batch_udf_calls_non_vectorizable_udf() {
 	// BREAK is not vectorizable, so the columnar Call path must fall back to per-row scalar
 	// execution instead of producing a wrong batch answer.
 	let frames = t.query(r#"
-			UDF helper ($x: int32) : int2 {
+			UDF helper ($x: int32) : int16 {
 				LET $i = 0;
 				WHILE $i < 100 {
 					IF $i >= $x { BREAK };
@@ -154,7 +154,7 @@ fn test_batch_udf_calls_non_vectorizable_udf() {
 				};
 				RETURN $i
 			};
-			UDF outer ($x: int32) : int2 { RETURN helper($x) };
+			UDF outer ($x: int32) : int16 { RETURN helper($x) };
 			FROM test::nums MAP { id, r: outer(v) } SORT { id: ASC }
 		"#);
 	assert_eq!(ints(&frames), vec![0, 3, 5, 7, 10]);
@@ -179,7 +179,7 @@ fn test_batch_udf_if_branches() {
 fn test_batch_udf_if_else_if_else_chain() {
 	let t = setup();
 	let frames = t.query(r#"
-			UDF classify ($x: int32) : int2 {
+			UDF classify ($x: int32) : int16 {
 				IF $x < 3 {
 					RETURN 1
 				}
@@ -199,7 +199,7 @@ fn test_batch_udf_if_else_if_else_chain() {
 fn test_batch_udf_match_returns_without_else() {
 	let t = setup();
 	let frames = t.query(r#"
-			UDF classify ($x: int32) : int2 {
+			UDF classify ($x: int32) : int16 {
 				MATCH {
 					$x < 3 => { RETURN 1 },
 					$x < 8 => { RETURN 2 }
@@ -232,7 +232,7 @@ fn test_batch_udf_match_value_without_else_is_none() {
 fn test_batch_udf_nested_if_returns() {
 	let t = setup();
 	let frames = t.query(r#"
-			UDF classify ($x: int32) : int2 {
+			UDF classify ($x: int32) : int16 {
 				IF $x < 3 {
 					RETURN 1
 				}
@@ -257,7 +257,7 @@ fn test_batch_udf_nested_if_returns() {
 fn test_batch_udf_return_inside_while() {
 	let t = setup();
 	let frames = t.query(r#"
-			UDF first_at_least ($x: int32) : int2 {
+			UDF first_at_least ($x: int32) : int16 {
 				LET $i = 0;
 				WHILE $i < 10 {
 					IF $i >= $x {
@@ -279,7 +279,7 @@ fn test_batch_udf_return_inside_while() {
 fn test_batch_udf_if_else_chain_single_line() {
 	let t = setup();
 	let frames = t.query(r#"
-			UDF classify ($x: int32) : int2 {
+			UDF classify ($x: int32) : int16 {
 				IF $x < 3 { RETURN 1 } ELSE IF $x < 8 { RETURN 2 } ELSE { RETURN 3 }
 			};
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }

@@ -8,7 +8,7 @@ fn create_series_propagates_to_materialized_cache() {
 	let db = TestDb::memory();
 
 	db.admin("create namespace demo");
-	db.admin("create series demo::s { ts: datetime, v: int2 } with { key: ts }");
+	db.admin("create series demo::s { ts: datetime, v: int16 } with { key: ts }");
 
 	let cat = db.catalog();
 	let mat = cat.cache();

@@ -230,7 +230,7 @@ fn execute_decimal<'a>(
 			ViewData::Int1(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
-			ViewData::Int2(container) => {
+			ViewData::Int16(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
 			ViewData::Int32(container) => {
@@ -246,7 +246,7 @@ fn execute_decimal<'a>(
 			ViewData::Uint1(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
-			ViewData::Uint2(container) => {
+			ViewData::Uint16(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
 			ViewData::Uint32(container) => {

@@ -18,7 +18,7 @@ export const statusPageMonitors = rql(
   Shape.object({
     status_page_id: Shape.uuid7(),
     monitor_id: Shape.uuid7(),
-    position: Shape.int2(),
+    position: Shape.int16(),
   }),
 )`from uptime::status_page_monitors`.options({ config: { hydration: { enabled: true, maxRows: 10000 } } })
 

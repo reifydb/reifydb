@@ -42,7 +42,7 @@ impl GetType for i8 {
 
 impl GetType for i16 {
 	fn get_type() -> ValueType {
-		ValueType::Int2
+		ValueType::Int16
 	}
 }
 
@@ -78,7 +78,7 @@ impl GetType for u8 {
 
 impl GetType for u16 {
 	fn get_type() -> ValueType {
-		ValueType::Uint2
+		ValueType::Uint16
 	}
 }
 

@@ -56,7 +56,7 @@ fn main() {
 			in_stock: bool,
 			on_sale: bool,
 			featured: bool,
-			min_age: int2
+			min_age: int16
 		}
 		"#,
 		Params::None,

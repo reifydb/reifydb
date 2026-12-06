@@ -63,7 +63,7 @@ fn test_drop_namespace_cascades_to_children() {
 			namespace: ns.id(),
 			name: Fragment::internal("child_dict"),
 			value_type: ValueType::Utf8,
-			id_type: ValueType::Uint2,
+			id_type: ValueType::Uint16,
 		},
 	)
 	.unwrap();

@@ -68,7 +68,7 @@ fn symbols() -> Dictionary {
 		namespace: NamespaceId(1),
 		name: "symbols".to_string(),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint2,
+		id_type: ValueType::Uint16,
 	}
 }
 
@@ -328,7 +328,7 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_value() {
 	let symbol = column(
 		0,
 		"sym",
-		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::Dictionary(SYMBOLS, ValueType::Uint2)),
+		TypeConstraint::with_constraint(ValueType::Utf8, Constraint::Dictionary(SYMBOLS, ValueType::Uint16)),
 		Some(SYMBOLS),
 	);
 	let view = view(symbol, Vec::new(), &[]);

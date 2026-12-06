@@ -25,7 +25,7 @@ fn test_ok() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "with_policy".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int2),
+			constraint: TypeConstraint::unconstrained(ValueType::Int16),
 			properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 			index: ColumnIndex(0),
 			auto_increment: false,

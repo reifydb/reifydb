@@ -20,7 +20,7 @@ fn main() {
 			quantity: int32,
 			price: float64,
 			region: utf8,
-			month: int2
+			month: int16
 		}
 		"#,
 		Params::None,

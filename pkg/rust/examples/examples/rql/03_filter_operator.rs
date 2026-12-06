@@ -19,7 +19,7 @@ fn main() {
 			name: utf8,
 			department: utf8,
 			salary: int32,
-			years_experience: int2,
+			years_experience: int16,
 			is_manager: bool
 		}
 		"#,

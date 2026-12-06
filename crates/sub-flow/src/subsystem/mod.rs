@@ -123,7 +123,7 @@ impl FlowSubsystem {
 			substrate.operators.clone().expect("the flow substrate is built with an operator store"),
 		)
 		.with_markers(markers.clone());
-		let shards = engine.catalog().get_config_uint2(ConfigKey::FlowCommitterShards).max(1) as usize;
+		let shards = engine.catalog().get_config_uint16(ConfigKey::FlowCommitterShards).max(1) as usize;
 		let mut committer_handles = Vec::with_capacity(shards * 2);
 		let mut committer_refs = Vec::with_capacity(shards);
 		let mut terminal_committer_refs = Vec::with_capacity(shards);

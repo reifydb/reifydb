@@ -23,7 +23,7 @@ let create: TestFactory
 const optionalsByName = rql(
   Shape.object({
     http_method: Shape.option(Shape.string()),
-    expected_status: Shape.option(Shape.int2()),
+    expected_status: Shape.option(Shape.int16()),
     keyword: Shape.option(Shape.string()),
     expected_ip: Shape.option(Shape.string()),
   }),
@@ -106,7 +106,7 @@ describe('create monitor flow', () => {
       {
         '#rownum': 1,
         httpMethod: Option.none('Utf8'),
-        expectedStatus: Option.none('Int2'),
+        expectedStatus: Option.none('Int16'),
         keyword: Option.none('Utf8'),
         expectedIp: Option.none('Utf8'),
       },
@@ -151,7 +151,7 @@ describe('create monitor flow', () => {
       {
         '#rownum': 1,
         httpMethod: Option.none('Utf8'),
-        expectedStatus: Option.none('Int2'),
+        expectedStatus: Option.none('Int16'),
         keyword: Option.none('Utf8'),
         expectedIp: Option.some('93.184.216.34'),
       },

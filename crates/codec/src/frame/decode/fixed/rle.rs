@@ -33,7 +33,7 @@ pub(crate) fn decode_rle_column(type_code: u8, row_count: usize, data: &[u8]) ->
 			let values = decode_rle(data, row_count, 1, |b| b[0] as i8)?;
 			Ok(array_ref(Int8Array::from(values)))
 		}
-		ValueType::Int2 => {
+		ValueType::Int16 => {
 			let values = decode_rle(data, row_count, 2, |b| i16::from_le_bytes([b[0], b[1]]))?;
 			Ok(array_ref(Int16Array::from(values)))
 		}
@@ -49,7 +49,7 @@ pub(crate) fn decode_rle_column(type_code: u8, row_count: usize, data: &[u8]) ->
 			let values = decode_rle(data, row_count, 1, |b| b[0])?;
 			Ok(array_ref(UInt8Array::from(values)))
 		}
-		ValueType::Uint2 => {
+		ValueType::Uint16 => {
 			let values = decode_rle(data, row_count, 2, |b| u16::from_le_bytes([b[0], b[1]]))?;
 			Ok(array_ref(UInt16Array::from(values)))
 		}

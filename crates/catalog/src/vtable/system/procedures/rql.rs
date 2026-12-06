@@ -66,7 +66,7 @@ impl BaseVTable for SystemProcedureRql {
 		let mut bodies = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut trigger_kinds = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 		let mut event_sumtypes = ColumnBuilder::with_capacity(ValueType::Uint64, procs.len());
-		let mut event_indexes = ColumnBuilder::with_capacity(ValueType::Uint2, procs.len());
+		let mut event_indexes = ColumnBuilder::with_capacity(ValueType::Uint16, procs.len());
 		let mut run_ases = ColumnBuilder::with_capacity(ValueType::Utf8, procs.len());
 
 		for p in procs {
@@ -96,14 +96,14 @@ impl BaseVTable for SystemProcedureRql {
 				RqlTrigger::Call => {
 					trigger_kinds.push("call");
 					event_sumtypes.push_value(Value::none_of(ValueType::Uint64));
-					event_indexes.push_value(Value::none_of(ValueType::Uint2));
+					event_indexes.push_value(Value::none_of(ValueType::Uint16));
 				}
 				RqlTrigger::Event {
 					variant,
 				} => {
 					trigger_kinds.push("event");
 					event_sumtypes.push_value(Value::Uint64(variant.sumtype_id.0));
-					event_indexes.push_value(Value::Uint2(variant.variant_tag as u16));
+					event_indexes.push_value(Value::Uint16(variant.variant_tag as u16));
 				}
 			}
 		}

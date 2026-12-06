@@ -87,7 +87,7 @@ fn u64c(row: &[(String, Value)], col: &str) -> Option<u64> {
 	match cell(row, col)? {
 		Value::Uint64(v) => Some(*v),
 		Value::Uint32(v) => Some(*v as u64),
-		Value::Uint2(v) => Some(*v as u64),
+		Value::Uint16(v) => Some(*v as u64),
 		Value::Uint1(v) => Some(*v as u64),
 		Value::Int64(v) if *v >= 0 => Some(*v as u64),
 		_ => None,

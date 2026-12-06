@@ -33,12 +33,12 @@ fn text_repeat_takes_every_integer_type_as_its_count() {
 	// A sum over int32 answers int128; a count type left out fails every view that repeats by a sum.
 	let counts = [
 		Value::int1(3i8),
-		Value::int2(3i16),
+		Value::int16(3i16),
 		Value::int32(3i32),
 		Value::int64(3i64),
 		Value::int128(3i128),
 		Value::uint1(3u8),
-		Value::uint2(3u16),
+		Value::uint16(3u16),
 		Value::uint32(3u32),
 		Value::uint64(3u64),
 		Value::uint128(3u128),

@@ -112,7 +112,7 @@ fn a_join_keeps_an_all_valid_optional_column_optional() {
 fn a_hash_join_output_spanning_several_probe_batches_keeps_every_matched_row() {
 	// An output batch fills from several probe batches, so reading only the last one loses earlier rows.
 	let t = engine();
-	t.set_config(ConfigKey::QueryRowBatchSize, Value::Uint2(2));
+	t.set_config(ConfigKey::QueryRowBatchSize, Value::Uint16(2));
 	t.command(
 		"INSERT test::l [{ k: 1, v: 10 }, { k: 2, v: 20 }, { k: 3, v: 30 }, { k: 4, v: 40 }, { k: 5, v: \
 		 50 }, { k: 6, v: 60 }]",

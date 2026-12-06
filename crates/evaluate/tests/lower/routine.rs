@@ -65,7 +65,7 @@ impl Function for WrongReturnType {
 fn routine_error_carries_the_name_token_fragment() {
 	// The error must point at the routine name, not the whole call, otherwise every routine error moves its caret.
 	let mut recorded = Recorded::inline(&[
-		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int2, Int32, Int64, Int128, Uint1, Uint2, Uint32, Uint64, Uint128, Float32, Float64, Decimal], got Utf8 []",
+		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int16, Int32, Int64, Int128, Uint1, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal], got Utf8 []",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![factory::utf8("a", ["x"])]);
@@ -233,7 +233,7 @@ impl<'a> Routine<FunctionContext<'a>> for ListOfKeys {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::List(Box::new(ValueType::Uint2))
+		ValueType::List(Box::new(ValueType::Uint16))
 	}
 
 	fn execute(
@@ -241,11 +241,11 @@ impl<'a> Routine<FunctionContext<'a>> for ListOfKeys {
 		ctx: &mut FunctionContext<'a>,
 		_args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let keys = Value::List(vec![Value::Uint2(1), Value::Uint2(7)]);
+		let keys = Value::List(vec![Value::Uint16(1), Value::Uint16(7)]);
 		Ok(factory::any_typed(
 			ctx.fragment.text(),
 			(0..ctx.row_count).map(|_| keys.clone()),
-			ValueType::List(Box::new(ValueType::Uint2)),
+			ValueType::List(Box::new(ValueType::Uint16)),
 		))
 	}
 }
@@ -274,7 +274,7 @@ fn a_routine_returning_a_typed_list_plans_and_keeps_its_list_type() {
 	let (field, array) = env.lowered(&call("test::keys", vec![]), rows(3)).unwrap();
 
 	assert_eq!(array.len(), 3);
-	assert_eq!(from_field(&field).unwrap().value_type, Some(ValueType::List(Box::new(ValueType::Uint2))));
+	assert_eq!(from_field(&field).unwrap().value_type, Some(ValueType::List(Box::new(ValueType::Uint16))));
 }
 
 struct CountedPrepare {
@@ -437,9 +437,9 @@ fn numeric_samples() -> Vec<(Value, Value)> {
 			matches!(
 				value.get_type(),
 				ValueType::Int1
-					| ValueType::Int2 | ValueType::Int32
+					| ValueType::Int16 | ValueType::Int32
 					| ValueType::Int64 | ValueType::Int128
-					| ValueType::Uint1 | ValueType::Uint2
+					| ValueType::Uint1 | ValueType::Uint16
 					| ValueType::Uint32 | ValueType::Uint64
 					| ValueType::Uint128 | ValueType::Float32
 					| ValueType::Float64 | ValueType::Decimal { .. }
@@ -583,7 +583,7 @@ fn a_none_argument_reaches_meta_type_through_every_other_override() {
 fn a_non_propagating_routine_reports_the_same_type_with_and_without_a_none_in_the_column() {
 	// The column type, not the rows, must decide the declared type; otherwise one inserted none changes meta::type.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"meta::type(math::add_none(a, a))\", data_type: LargeUtf8 } [\"Int2\", \"Int2\", \"Int2\"]",
+		"Field { name: \"meta::type(math::add_none(a, a))\", data_type: LargeUtf8 } [\"Int16\", \"Int16\", \"Int16\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("meta::type", vec![call("math::add_none", vec![column("a"), column("a")])]);

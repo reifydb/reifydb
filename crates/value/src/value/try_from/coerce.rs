@@ -54,12 +54,12 @@ macro_rules! coerce_int {
 				};
 				match value {
 					Value::Int1(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
-					Value::Int2(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
+					Value::Int16(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
 					Value::Int32(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
 					Value::Int64(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
 					Value::Int128(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
 					Value::Uint1(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
-					Value::Uint2(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
+					Value::Uint16(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
 					Value::Uint32(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
 					Value::Uint64(v) => <$t>::try_from(*v).map_err(|_| out_of_range(v.to_string())),
 					Value::Uint128(v) => {
@@ -76,12 +76,12 @@ macro_rules! coerce_int {
 }
 
 coerce_int!(i8, ValueType::Int1, "i8");
-coerce_int!(i16, ValueType::Int2, "i16");
+coerce_int!(i16, ValueType::Int16, "i16");
 coerce_int!(i32, ValueType::Int32, "i32");
 coerce_int!(i64, ValueType::Int64, "i64");
 coerce_int!(i128, ValueType::Int128, "i128");
 coerce_int!(u8, ValueType::Uint1, "u8");
-coerce_int!(u16, ValueType::Uint2, "u16");
+coerce_int!(u16, ValueType::Uint16, "u16");
 coerce_int!(u32, ValueType::Uint32, "u32");
 coerce_int!(u64, ValueType::Uint64, "u64");
 coerce_int!(u128, ValueType::Uint128, "u128");
@@ -95,12 +95,12 @@ impl TryFromValueCoerce for f32 {
 			Value::Decimal(v) => Ok(v.to_f32()),
 
 			Value::Int1(v) => Ok(*v as f32),
-			Value::Int2(v) => Ok(*v as f32),
+			Value::Int16(v) => Ok(*v as f32),
 			Value::Int32(v) => Ok(*v as f32),
 			Value::Int64(v) => Ok(*v as f32),
 			Value::Int128(v) => Ok(*v as f32),
 			Value::Uint1(v) => Ok(*v as f32),
-			Value::Uint2(v) => Ok(*v as f32),
+			Value::Uint16(v) => Ok(*v as f32),
 			Value::Uint32(v) => Ok(*v as f32),
 			Value::Uint64(v) => Ok(*v as f32),
 			Value::Uint128(v) => Ok(*v as f32),
@@ -120,12 +120,12 @@ impl TryFromValueCoerce for f64 {
 			Value::Decimal(v) => Ok(v.to_f64()),
 
 			Value::Int1(v) => Ok(*v as f64),
-			Value::Int2(v) => Ok(*v as f64),
+			Value::Int16(v) => Ok(*v as f64),
 			Value::Int32(v) => Ok(*v as f64),
 			Value::Int64(v) => Ok(*v as f64),
 			Value::Int128(v) => Ok(*v as f64),
 			Value::Uint1(v) => Ok(*v as f64),
-			Value::Uint2(v) => Ok(*v as f64),
+			Value::Uint16(v) => Ok(*v as f64),
 			Value::Uint32(v) => Ok(*v as f64),
 			Value::Uint64(v) => Ok(*v as f64),
 			Value::Uint128(v) => Ok(*v as f64),

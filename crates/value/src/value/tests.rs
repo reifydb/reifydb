@@ -28,8 +28,8 @@ fn to_usize_uint1() {
 }
 
 #[test]
-fn to_usize_uint2() {
-	assert_eq!(Value::uint2(1000u16).to_usize(), Some(1000));
+fn to_usize_uint16() {
+	assert_eq!(Value::uint16(1000u16).to_usize(), Some(1000));
 }
 
 #[test]
@@ -53,8 +53,8 @@ fn to_usize_int1() {
 }
 
 #[test]
-fn to_usize_int2() {
-	assert_eq!(Value::int2(5000i16).to_usize(), Some(5000));
+fn to_usize_int16() {
+	assert_eq!(Value::int16(5000i16).to_usize(), Some(5000));
 }
 
 #[test]
@@ -93,8 +93,8 @@ fn to_usize_int1_negative() {
 }
 
 #[test]
-fn to_usize_int2_negative() {
-	assert_eq!(Value::int2(-100i16).to_usize(), None);
+fn to_usize_int16_negative() {
+	assert_eq!(Value::int16(-100i16).to_usize(), None);
 }
 
 #[test]
@@ -229,13 +229,13 @@ fn test_value_every_arm_round_trips() {
 		Value::Float32(OrderedF32::try_from(1.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-2.25f64).unwrap()),
 		Value::Int1(-8),
-		Value::Int2(-1_600),
+		Value::Int16(-1_600),
 		Value::Int32(-320_000),
 		Value::Int64(-64_000_000_000),
 		Value::Int128(i128::MIN),
 		Value::Utf8("state".to_string()),
 		Value::Uint1(8),
-		Value::Uint2(1_600),
+		Value::Uint16(1_600),
 		Value::Uint32(320_000),
 		Value::Uint64(64_000_000_000),
 		Value::Uint128(u128::MAX),

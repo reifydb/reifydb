@@ -146,14 +146,14 @@ fn for_each_cell<'a>(
 		ViewData::Float32(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Float64(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int1(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
-		ViewData::Int2(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
+		ViewData::Int16(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int32(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int64(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Int128(array) => {
 			cells(view, rows, &mut visit, |i| Cell::Value(wide_int_array::get_value::<i128>(array, i)))
 		}
 		ViewData::Uint1(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
-		ViewData::Uint2(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
+		ViewData::Uint16(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint32(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint64(array) => cells(view, rows, &mut visit, |i| Cell::Value(array.value(i).to_value())),
 		ViewData::Uint128(array) => {

@@ -10,7 +10,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_list_a");
-	t.admin("CREATE DICTIONARY dns_list_a::keep FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_list_a::keep FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -24,7 +24,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE DICTIONARY dns_list_a::new FOR utf8 AS uint2", Params::None);
+	txn.rql("CREATE DICTIONARY dns_list_a::new FOR utf8 AS uint16", Params::None);
 	txn.rql("DROP DICTIONARY dns_list_a::keep", Params::None);
 
 	let in_ns = catalog.list_dictionaries(&mut Transaction::Admin(&mut txn), ns_id).unwrap();
@@ -41,7 +41,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_list_b");
-	t.admin("CREATE DICTIONARY dns_list_b::keep FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_list_b::keep FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -55,7 +55,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE DICTIONARY dns_list_b::new FOR utf8 AS uint2", Params::None);
+	txn.rql("CREATE DICTIONARY dns_list_b::new FOR utf8 AS uint16", Params::None);
 	txn.rql("DROP DICTIONARY dns_list_b::keep", Params::None);
 	txn.rollback().unwrap();
 
@@ -74,7 +74,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_list_c");
-	t.admin("CREATE DICTIONARY dns_list_c::keep FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_list_c::keep FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -88,7 +88,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	txn.rql("CREATE DICTIONARY dns_list_c::new FOR utf8 AS uint2", Params::None);
+	txn.rql("CREATE DICTIONARY dns_list_c::new FOR utf8 AS uint16", Params::None);
 	txn.rql("DROP DICTIONARY dns_list_c::keep", Params::None);
 	txn.commit().unwrap();
 
@@ -107,7 +107,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE dns_list_d");
-	t.admin("CREATE DICTIONARY dns_list_d::keep FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY dns_list_d::keep FOR utf8 AS uint16");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -121,7 +121,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	};
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
-	txn1.rql("CREATE DICTIONARY dns_list_d::new FOR utf8 AS uint2", Params::None);
+	txn1.rql("CREATE DICTIONARY dns_list_d::new FOR utf8 AS uint16", Params::None);
 	txn1.rql("DROP DICTIONARY dns_list_d::keep", Params::None);
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();

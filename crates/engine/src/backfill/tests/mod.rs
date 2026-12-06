@@ -1014,7 +1014,7 @@ fn dictionary_columns_hand_over_ids_that_decode_to_what_from_shows() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE DICTIONARY ns::syms FOR utf8 AS uint2",
+		"CREATE DICTIONARY ns::syms FOR utf8 AS uint16",
 		"CREATE TABLE ns::t { id: int32, sym: utf8 with { dictionary: ns::syms } }",
 		"CREATE TRANSACTIONAL VIEW ns::v { id: int32, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::t }",
 		"CREATE RINGBUFFER ns::rb { id: int32, sym: utf8 with { dictionary: ns::syms } } WITH { capacity: 10 }",
@@ -1075,7 +1075,7 @@ fn a_source_kind_without_a_scan_node_is_an_error_not_a_panic() {
 	db.commit(&[
 		"CREATE NAMESPACE ns",
 		"CREATE QUEUE ns::q { id: int32 } WITH { fifo: {} }",
-		"CREATE DICTIONARY ns::syms FOR utf8 AS uint2",
+		"CREATE DICTIONARY ns::syms FOR utf8 AS uint16",
 	]);
 	let mut q = db.query();
 	let queue = db.id(&mut Transaction::Query(&mut q), Kind::Queue, "q");
@@ -1097,7 +1097,7 @@ fn an_unscannable_source_stops_the_run_after_the_sources_before_it() {
 		"CREATE NAMESPACE ns",
 		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"CREATE QUEUE ns::q { id: int32 } WITH { fifo: {} }",
-		"CREATE DICTIONARY ns::syms FOR utf8 AS uint2",
+		"CREATE DICTIONARY ns::syms FOR utf8 AS uint16",
 		"CREATE SERIES ns::s { ts: int64, val: int32 } WITH { key: ts }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 		"INSERT ns::s [{ ts: 1, val: 1 }]",

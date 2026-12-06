@@ -1,16 +1,16 @@
 CREATE MIGRATION 'canvas_tile_key' {
     drop table policy canvas_tile;
     drop table canvas::tile;
-    create table canvas::tile { tile: uint2, pixels: blob }
+    create table canvas::tile { tile: uint16, pixels: blob }
         with { partition: { by: { tile } } };
     create table policy canvas_tile on canvas::tile {
         from: { filter { true } }
     };
-    create table canvas::edit { owner: identity_id, name: utf8, tile: uint2, pixels: blob, painted: uint2 };
+    create table canvas::edit { owner: identity_id, name: utf8, tile: uint16, pixels: blob, painted: uint16 };
     create table policy canvas_edit on canvas::edit {
         from: { filter { true } }
     };
-    create table canvas::draw { owner: identity_id, name: utf8, note: utf8, painted: uint2 };
+    create table canvas::draw { owner: identity_id, name: utf8, note: utf8, painted: uint16 };
     create table policy canvas_draw on canvas::draw {
         from: { filter { true } }
     };
@@ -45,7 +45,7 @@ CREATE MIGRATION 'canvas_tile_key' {
         for $t in $tiles {
             insert canvas::edit [{ owner: $identity.id, name: $identity.name, tile: canvas::tile_key($t), pixels: $t, painted: canvas::edit_pixels($t) }]
         };
-        insert canvas::draw [{ owner: $identity.id, name: $identity.name, note: $note, painted: cast($painted, uint2) }];
+        insert canvas::draw [{ owner: $identity.id, name: $identity.name, note: $note, painted: cast($painted, uint16) }];
         if is::none($cool.last) {
             insert canvas::cooldown [{ owner: $identity.id, last: $now }]
         } else {
@@ -53,7 +53,7 @@ CREATE MIGRATION 'canvas_tile_key' {
         }
     };
     create procedure policy canvas_call_draw_pixels on canvas::draw_pixels { call: { filter { $identity.kind == "user" } } };
-    create procedure canvas::draw_sprite { x: uint2, y: uint2, rows: list(utf8), legend: list(utf8), note: utf8 } with { run_as: system } as {
+    create procedure canvas::draw_sprite { x: uint16, y: uint16, rows: list(utf8), legend: list(utf8), note: utf8 } with { run_as: system } as {
         let $state = from canvas::state filter { key == "canvas" } map { key, ready };
         assert { is::some($state.ready) and $state.ready } "canvas not ready";
         assert { text::length($note) >= 1 and text::length($note) <= 140 } "note must be 1 to 140 characters";
@@ -69,7 +69,7 @@ CREATE MIGRATION 'canvas_tile_key' {
         for $t in $tiles {
             insert canvas::edit [{ owner: $identity.id, name: $identity.name, tile: canvas::tile_key($t), pixels: $t, painted: canvas::edit_pixels($t) }]
         };
-        insert canvas::draw [{ owner: $identity.id, name: $identity.name, note: $note, painted: cast($painted, uint2) }];
+        insert canvas::draw [{ owner: $identity.id, name: $identity.name, note: $note, painted: cast($painted, uint16) }];
         if is::none($cool.last) {
             insert canvas::cooldown [{ owner: $identity.id, last: $now }]
         } else {
@@ -88,11 +88,11 @@ CREATE MIGRATION 'canvas_tile_key' {
         }
     };
     create procedure policy canvas_call_register_human on canvas::register_human { call: { filter { $identity.kind == "user" } } };
-    create table canvas::sign { owner: identity_id, name: utf8, topic: utf8, joke: utf8, x: uint2, y: uint2, w: uint2, h: uint2 };
+    create table canvas::sign { owner: identity_id, name: utf8, topic: utf8, joke: utf8, x: uint16, y: uint16, w: uint16, h: uint16 };
     create table policy canvas_sign on canvas::sign {
         from: { filter { true } }
     };
-    create procedure canvas::record_sign { topic: utf8, joke: utf8, x: uint2, y: uint2, w: uint2, h: uint2 } with { run_as: system } as {
+    create procedure canvas::record_sign { topic: utf8, joke: utf8, x: uint16, y: uint16, w: uint16, h: uint16 } with { run_as: system } as {
         assert { text::length($topic) >= 1 and text::length($topic) <= 140 } "topic must be 1 to 140 characters";
         assert { text::length($joke) >= 1 and text::length($joke) <= 140 } "joke must be 1 to 140 characters";
         let $old = from canvas::sign filter { x == $x and y == $y and w == $w and h == $h } map { x };

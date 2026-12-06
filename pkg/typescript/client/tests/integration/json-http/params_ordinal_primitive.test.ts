@@ -3,7 +3,7 @@
 import {beforeAll, describe, expect, it} from "vitest";
 import {Client, JsonHttpClient} from "../../../src";
 import {
-    BoolValue, Int1Value, Int2Value, Int32Value, Int64Value,
+    BoolValue, Int1Value, Int16Value, Int32Value, Int64Value,
     Uint1Value, Uint128Value,
     Float64Value, Utf8Value, BlobValue,
     DateTimeValue, Uuid4Value, Uuid7Value
@@ -32,9 +32,9 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleValueResult(frames, new Int1Value(42));
         }, 1000);
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await httpClient.admin('MAP {result: $1}', [1234]);
-            expectSingleValueResult(frames, new Int2Value(1234));
+            expectSingleValueResult(frames, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
@@ -54,10 +54,10 @@ describe('Ordinal Parameters (primitive)', () => {
 
         it('Uint1', async () => {
             const frames = await httpClient.admin('MAP {result: $1}', [255]);
-            expectSingleValueResult(frames, new Int2Value(255));
+            expectSingleValueResult(frames, new Int16Value(255));
         }, 1000);
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await httpClient.admin('MAP {result: $1}', [65535]);
             expectSingleValueResult(frames, new Int32Value(65535));
         }, 1000);
@@ -160,9 +160,9 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleValueResult(frames, new Int1Value(42));
         }, 1000);
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await httpClient.command('MAP {result: $1}', [1234]);
-            expectSingleValueResult(frames, new Int2Value(1234));
+            expectSingleValueResult(frames, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
@@ -182,10 +182,10 @@ describe('Ordinal Parameters (primitive)', () => {
 
         it('Uint1', async () => {
             const frames = await httpClient.command('MAP {result: $1}', [255]);
-            expectSingleValueResult(frames, new Int2Value(255));
+            expectSingleValueResult(frames, new Int16Value(255));
         }, 1000);
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await httpClient.command('MAP {result: $1}', [65535]);
             expectSingleValueResult(frames, new Int32Value(65535));
         }, 1000);
@@ -288,9 +288,9 @@ describe('Ordinal Parameters (primitive)', () => {
             expectSingleValueResult(frames, new Int1Value(42));
         }, 1000);
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await httpClient.query('MAP {result: $1}', [1234]);
-            expectSingleValueResult(frames, new Int2Value(1234));
+            expectSingleValueResult(frames, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
@@ -310,10 +310,10 @@ describe('Ordinal Parameters (primitive)', () => {
 
         it('Uint1', async () => {
             const frames = await httpClient.query('MAP {result: $1}', [255]);
-            expectSingleValueResult(frames, new Int2Value(255));
+            expectSingleValueResult(frames, new Int16Value(255));
         }, 1000);
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await httpClient.query('MAP {result: $1}', [65535]);
             expectSingleValueResult(frames, new Int32Value(65535));
         }, 1000);

@@ -318,7 +318,7 @@ fn tile_stored(db: &Database, tx: u8, ty: u8) -> Result<bool, String> {
 	let frames = db
 		.query_as_root(
 			"from canvas::tile filter { tile == $tile } map { tile, pixels }",
-			named(&[("tile", Value::Uint2(tile_key(tx, ty)))]),
+			named(&[("tile", Value::Uint16(tile_key(tx, ty)))]),
 		)
 		.map_err(|e| format!("read tile ({tx},{ty}): {e:?}"))?;
 	let mut rows = frames.iter().flat_map(|frame| frame.rows());
@@ -340,8 +340,9 @@ fn insert_tiles(db: &Database, ty: u8, columns: &[u8]) -> Result<(), String> {
 		return Ok(());
 	}
 	let white = Value::Blob(Blob::new(encode_tile(&[0u8; TILE_BYTES])));
-	let rows =
-		columns.iter().map(|&tx| named(&[("tile", Value::Uint2(tile_key(tx, ty))), ("pixels", white.clone())]));
+	let rows = columns
+		.iter()
+		.map(|&tx| named(&[("tile", Value::Uint16(tile_key(tx, ty))), ("pixels", white.clone())]));
 	let mut b = db.engine().bulk_insert(IdentityId::root());
 	b.table("canvas::tile").rows(rows).done();
 	b.execute().map(|_| ()).map_err(|e| format!("seed tile row {ty}: {e:?}"))

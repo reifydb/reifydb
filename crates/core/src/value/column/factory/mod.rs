@@ -134,11 +134,11 @@ pub fn bool_with_bitvec(
 native_factory!(float32, float32_with_bitvec, Float32Type, f32, ValueType::Float32, OrderedF32::canonical);
 native_factory!(float64, float64_with_bitvec, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
 native_factory!(int1, int1_with_bitvec, Int8Type, i8, ValueType::Int1);
-native_factory!(int2, int2_with_bitvec, Int16Type, i16, ValueType::Int2);
+native_factory!(int16, int16_with_bitvec, Int16Type, i16, ValueType::Int16);
 native_factory!(int32, int32_with_bitvec, Int32Type, i32, ValueType::Int32);
 native_factory!(int64, int64_with_bitvec, Int64Type, i64, ValueType::Int64);
 native_factory!(uint1, uint1_with_bitvec, UInt8Type, u8, ValueType::Uint1);
-native_factory!(uint2, uint2_with_bitvec, UInt16Type, u16, ValueType::Uint2);
+native_factory!(uint16, uint16_with_bitvec, UInt16Type, u16, ValueType::Uint16);
 native_factory!(uint32, uint32_with_bitvec, UInt32Type, u32, ValueType::Uint32);
 native_factory!(uint64, uint64_with_bitvec, UInt64Type, u64, ValueType::Uint64);
 
@@ -288,13 +288,13 @@ pub fn typed_default(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayR
 		ValueType::Float32 => float32(name, vec![0.0f32; len]),
 		ValueType::Float64 => float64(name, vec![0.0f64; len]),
 		ValueType::Int1 => int1(name, vec![0i8; len]),
-		ValueType::Int2 => int2(name, vec![0i16; len]),
+		ValueType::Int16 => int16(name, vec![0i16; len]),
 		ValueType::Int32 => int32(name, vec![0i32; len]),
 		ValueType::Int64 => int64(name, vec![0i64; len]),
 		ValueType::Int128 => int128(name, vec![0i128; len]),
 		ValueType::Utf8 => utf8(name, vec![String::new(); len]),
 		ValueType::Uint1 => uint1(name, vec![0u8; len]),
-		ValueType::Uint2 => uint2(name, vec![0u16; len]),
+		ValueType::Uint16 => uint16(name, vec![0u16; len]),
 		ValueType::Uint32 => uint32(name, vec![0u32; len]),
 		ValueType::Uint64 => uint64(name, vec![0u64; len]),
 		ValueType::Uint128 => uint128(name, vec![0u128; len]),
@@ -343,7 +343,7 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 		Value::Float32(v) => float32(name, vec![v.value(); row_count]),
 		Value::Float64(v) => float64(name, vec![v.value(); row_count]),
 		Value::Int1(v) => int1(name, vec![v; row_count]),
-		Value::Int2(v) => int2(name, vec![v; row_count]),
+		Value::Int16(v) => int16(name, vec![v; row_count]),
 		Value::Int32(v) => int32(name, vec![v; row_count]),
 		Value::Int64(v) => int64(name, vec![v; row_count]),
 		Value::Int128(v) => int128(name, vec![v; row_count]),
@@ -354,7 +354,7 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 			Arc::new(LargeStringArray::new_repeated(v.variant, row_count)),
 		),
 		Value::Uint1(v) => uint1(name, vec![v; row_count]),
-		Value::Uint2(v) => uint2(name, vec![v; row_count]),
+		Value::Uint16(v) => uint16(name, vec![v; row_count]),
 		Value::Uint32(v) => uint32(name, vec![v; row_count]),
 		Value::Uint64(v) => uint64(name, vec![v; row_count]),
 		Value::Uint128(v) => uint128(name, vec![v; row_count]),

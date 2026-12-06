@@ -227,7 +227,7 @@ fn a_lookup_whose_int64_left_key_meets_an_int32_partition_column_registers() {
 fn a_lookup_whose_text_left_key_meets_a_dictionary_partition_column_registers() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE DICTIONARY s::syms FOR utf8 AS uint2");
+	engine.admin("CREATE DICTIONARY s::syms FOR utf8 AS uint16");
 	engine.admin("CREATE TABLE s::l { mint: utf8, a: int32 }");
 	engine.admin(
 		"CREATE TABLE s::r { mint: utf8 with { dictionary: s::syms }, b: int32 } WITH { partition: { by: { mint } } }",

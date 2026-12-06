@@ -10,7 +10,7 @@ use reifydb_value::{params::Params, value::Value};
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { k: uint2, v: int32 } WITH { partition: { by: { k } } }");
+	t.admin("CREATE TABLE test::p { k: uint16, v: int32 } WITH { partition: { by: { k } } }");
 	t.command(
 		"INSERT test::p [{ k: 1, v: 10 }, { k: 2, v: 20 }, { k: 3, v: 30 }, { k: 4, v: 40 }, { k: 5, v: 50 }, \
 		 { k: 6, v: 60 }]",
@@ -19,7 +19,7 @@ fn engine() -> TestEngine {
 }
 
 fn keys(ks: &[u16]) -> Params {
-	Params::from(HashMap::from([("ks".to_string(), Value::List(ks.iter().copied().map(Value::Uint2).collect()))]))
+	Params::from(HashMap::from([("ks".to_string(), Value::List(ks.iter().copied().map(Value::Uint16).collect()))]))
 }
 
 fn open(t: &TestEngine, rql: &str, params: Params) -> CommandTransaction {
@@ -80,7 +80,7 @@ fn an_update_over_an_empty_list_reads_nothing() {
 fn a_literal_list_with_a_variable_item_is_pruned_too() {
 	// the bracket form must take the same pruned path as a list variable.
 	let t = engine();
-	let params = Params::from(HashMap::from([("one".to_string(), Value::Uint2(2))]));
+	let params = Params::from(HashMap::from([("one".to_string(), Value::Uint16(2))]));
 	let mut update = open(&t, "UPDATE test::p { v: 0 } FILTER { k in [6, $one] }", params);
 	t.command("UPDATE test::p { v: 99 } FILTER { k == 3 }");
 	update.commit().expect("the update touched only keys 2 and 6, so a write to 3 must not conflict");
@@ -124,7 +124,7 @@ fn many_keys_fill_batches_across_partitions() {
 	// the scan carries a batch across partition boundaries, so every listed row must arrive exactly once.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { k: uint2, v: int32 } WITH { partition: { by: { k } } }");
+	t.admin("CREATE TABLE test::p { k: uint16, v: int32 } WITH { partition: { by: { k } } }");
 	let rows: Vec<String> = (0..3000).map(|k| format!("{{ k: {k}, v: {k} }}")).collect();
 	t.command(&format!("INSERT test::p [{}]", rows.join(", ")));
 	let wanted: Vec<u16> = (0..3000).filter(|k| k % 3 == 0).collect();

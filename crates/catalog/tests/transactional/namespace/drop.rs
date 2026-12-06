@@ -104,7 +104,7 @@ fn uncommitted_drop_hides_committed_children_within_txn() {
 	t.admin("CREATE NAMESPACE ns_drop_kids");
 	t.admin("CREATE TABLE ns_drop_kids::t { id: int32 }");
 	t.admin("CREATE DEFERRED VIEW ns_drop_kids::v { id: int32 } AS { FROM ns_drop_kids::t MAP { id: id } }");
-	t.admin("CREATE DICTIONARY ns_drop_kids::d FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY ns_drop_kids::d FOR utf8 AS uint16");
 	t.admin("CREATE ENUM ns_drop_kids::status { Active, Inactive }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();

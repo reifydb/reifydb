@@ -5,7 +5,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{frame::frame::Frame, value_type::ValueType};
 
 const LOOPY: &str = "UDF loopy ($x: int32): int32 { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; ";
-const TWICE: &str = "UDF twice ($x: int32): int2 { RETURN $x * 2 }; ";
+const TWICE: &str = "UDF twice ($x: int32): int16 { RETURN $x * 2 }; ";
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -34,7 +34,7 @@ fn a_udf_result_in_a_query_map_has_the_declared_return_type() {
 	let per_row = column_type(&t.query(&format!("{LOOPY}FROM test::t | map {{ x: loopy(a) }}")), "x");
 	let vectorized = column_type(&t.query(&format!("{TWICE}FROM test::t | map {{ x: twice(a) }}")), "x");
 
-	assert_eq!((per_row, vectorized), (ValueType::Int32, ValueType::Int2), "(per-row udf, vectorized udf)");
+	assert_eq!((per_row, vectorized), (ValueType::Int32, ValueType::Int16), "(per-row udf, vectorized udf)");
 }
 
 #[test]

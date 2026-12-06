@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { act, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IdentityIdValue, Int2Value, Store, StoreProvider, Uuid7Value, rql, type StoreClient } from '@reifydb/react'
+import { IdentityIdValue, Int16Value, Store, StoreProvider, Uuid7Value, rql, type StoreClient } from '@reifydb/react'
 import type { BridgeClient, TestDb, TestFactory } from '@reifydb/reifydb'
 import { useCreateStatusPage, useUpdateStatusPage } from '@/hooks/use-status-pages'
 import { StatusPageEditPage } from '@/pages/status-pages/form.tsx'
@@ -29,7 +29,7 @@ const PLANT_MEMBER = rql.write([])<{
   id: string
   owner: IdentityIdValue
   monitor_id: string
-  position: Int2Value
+  position: Int16Value
 }>`INSERT uptime::status_page_monitors [{ status_page_id: $id, owner: $owner, monitor_id: $monitor_id, position: $position }]`
 
 const DELETE_MONITOR = rql.write([])<{ id: Uuid7Value }>`CALL uptime::delete_monitor($id)`
@@ -97,9 +97,9 @@ describe('edit status page flow', () => {
     // Members read in arrival order instead of by position would silently reorder the public page on save.
     const id = await createStatusPage(db, identity, 'acme', 'Acme', [])
     const owner = new IdentityIdValue(await identityOf(db, 'tester'))
-    await commandRoot(db, PLANT_MEMBER, { id, owner, monitor_id: gamma, position: new Int2Value(1) })
-    await commandRoot(db, PLANT_MEMBER, { id, owner, monitor_id: alpha, position: new Int2Value(0) })
-    await commandRoot(db, PLANT_MEMBER, { id, owner, monitor_id: beta, position: new Int2Value(2) })
+    await commandRoot(db, PLANT_MEMBER, { id, owner, monitor_id: gamma, position: new Int16Value(1) })
+    await commandRoot(db, PLANT_MEMBER, { id, owner, monitor_id: alpha, position: new Int16Value(0) })
+    await commandRoot(db, PLANT_MEMBER, { id, owner, monitor_id: beta, position: new Int16Value(2) })
     await renderPage(id)
 
     await userEvent.click(await screen.findByRole('button', { name: /save changes/i }))

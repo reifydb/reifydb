@@ -198,7 +198,7 @@ fn an_optional_dimension_publishes_one_type_whatever_order_its_rows_arrive_in() 
 fn wide_pivot_keeps_dimensions_aligned_with_measures() {
 	let mut acc = MetricsAccumulator::new([MetricsDomain::StoreMultiRange.spec()]);
 	let shard_row = |shard: u16, used: u64, materializes: u64| MetricsRow {
-		dimensions: vec![Value::Uint2(shard)],
+		dimensions: vec![Value::Uint16(shard)],
 		measures: vec![
 			Measure {
 				metric: "used",
@@ -216,7 +216,7 @@ fn wide_pivot_keeps_dimensions_aligned_with_measures() {
 	let published = acc.roll(now(1_000)).unwrap();
 
 	let current = surface(&published, MetricsDomain::StoreMultiRange, Surface::Current);
-	assert_eq!(column_values(current, "shard"), vec![Value::Uint2(0), Value::Uint2(1)]);
+	assert_eq!(column_values(current, "shard"), vec![Value::Uint16(0), Value::Uint16(1)]);
 	assert_eq!(column_values(current, "used"), vec![Value::Uint64(100), Value::Uint64(200)]);
 	assert_eq!(column_values(current, "materializes"), vec![Value::Uint64(3), Value::Uint64(9)]);
 

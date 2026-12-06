@@ -51,10 +51,10 @@ pub(crate) fn try_delta_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 				row_count: 0,
 			})
 		}
-		ViewData::Int2(c) => {
+		ViewData::Int16(c) => {
 			let encoded = try_delta_i16(c.values())?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Int2.byte(),
+				type_code: ValueKind::Int16.byte(),
 				encoding: Encoding::Delta,
 				flags: 0,
 				nones: vec![],
@@ -103,10 +103,10 @@ pub(crate) fn try_delta_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 				row_count: 0,
 			})
 		}
-		ViewData::Uint2(c) => {
+		ViewData::Uint16(c) => {
 			let encoded = try_delta_u16(c.values())?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Uint2.byte(),
+				type_code: ValueKind::Uint16.byte(),
 				encoding: Encoding::Delta,
 				flags: 0,
 				nones: vec![],

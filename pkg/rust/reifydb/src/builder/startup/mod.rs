@@ -68,8 +68,8 @@ pub(crate) fn resolve_startup_configs(
 
 	let threads = |key: ConfigKey| -> usize {
 		match resolve(key) {
-			Value::Uint2(v) => v as usize,
-			other => panic!("config key {key} expected Uint2, got {other:?}"),
+			Value::Uint16(v) => v as usize,
+			other => panic!("config key {key} expected Uint16, got {other:?}"),
 		}
 	};
 
@@ -82,8 +82,8 @@ pub(crate) fn resolve_startup_configs(
 
 	let shard_count = |key: ConfigKey| -> usize {
 		match resolve(key) {
-			Value::Uint2(v) => v as usize,
-			other => panic!("config key {key} expected Uint2, got {other:?}"),
+			Value::Uint16(v) => v as usize,
+			other => panic!("config key {key} expected Uint16, got {other:?}"),
 		}
 	};
 

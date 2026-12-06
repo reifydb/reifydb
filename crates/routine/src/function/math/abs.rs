@@ -4,8 +4,8 @@
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::factory::{
-	decimal, float32_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec, int32_with_bitvec,
-	int64_with_bitvec, int128_with_bitvec, uint1_with_bitvec, uint2_with_bitvec, uint32_with_bitvec,
+	decimal, float32_with_bitvec, float64_with_bitvec, int1_with_bitvec, int16_with_bitvec, int32_with_bitvec,
+	int64_with_bitvec, int128_with_bitvec, uint1_with_bitvec, uint16_with_bitvec, uint32_with_bitvec,
 	uint64_with_bitvec, uint128_with_bitvec,
 };
 use reifydb_routine_abi::{
@@ -83,7 +83,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 				}
 				int1_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
-			ViewData::Int2(container) => {
+			ViewData::Int16(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -102,7 +102,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 						res_bitvec.push(false);
 					}
 				}
-				int2_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				int16_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Int32(container) => {
 				let mut data = Vec::with_capacity(row_count);
@@ -181,7 +181,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 				}
 				uint1_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
-			ViewData::Uint2(container) => {
+			ViewData::Uint16(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -193,7 +193,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 						res_bitvec.push(false);
 					}
 				}
-				uint2_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				uint16_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Uint32(container) => {
 				let mut data = Vec::with_capacity(row_count);
@@ -280,12 +280,12 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 					argument_index: 0,
 					expected: vec![
 						ValueType::Int1,
-						ValueType::Int2,
+						ValueType::Int16,
 						ValueType::Int32,
 						ValueType::Int64,
 						ValueType::Int128,
 						ValueType::Uint1,
-						ValueType::Uint2,
+						ValueType::Uint16,
 						ValueType::Uint32,
 						ValueType::Uint64,
 						ValueType::Uint128,

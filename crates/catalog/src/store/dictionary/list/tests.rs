@@ -32,7 +32,7 @@ fn test_list_dictionaries_multiple() {
 			namespace: namespace.id(),
 			name: Fragment::internal(format!("dict_{}", i)),
 			value_type: ValueType::Utf8,
-			id_type: ValueType::Uint2,
+			id_type: ValueType::Uint16,
 		};
 		CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
 	}
@@ -65,7 +65,7 @@ fn test_list_dictionaries_different_namespaces() {
 			namespace: namespace1.id(),
 			name: Fragment::internal(format!("ns1_dict_{}", i)),
 			value_type: ValueType::Utf8,
-			id_type: ValueType::Uint2,
+			id_type: ValueType::Uint16,
 		};
 		CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
 	}
@@ -110,7 +110,7 @@ fn test_list_all_dictionaries() {
 			namespace: namespace1.id(),
 			name: Fragment::internal(format!("ns1_dict_{}", i)),
 			value_type: ValueType::Utf8,
-			id_type: ValueType::Uint2,
+			id_type: ValueType::Uint16,
 		};
 		CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
 	}

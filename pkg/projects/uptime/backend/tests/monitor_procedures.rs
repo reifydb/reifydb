@@ -155,10 +155,10 @@ fn monitor_input(id: Uuid7) -> Input {
 		("interval", secs(60)),
 		("timeout", secs(10)),
 		("http_method", text("GET")),
-		("expected_status", Value::Int2(200)),
+		("expected_status", Value::Int16(200)),
 		("keyword", Value::none()),
 		("expected_ip", Value::none()),
-		("failure_threshold", Value::Int2(3)),
+		("failure_threshold", Value::Int16(3)),
 		("enabled", Value::Bool(true)),
 	]
 }
@@ -262,7 +262,7 @@ fn owner_updates_only_the_editable_fields() {
 	let edited = with(edited, "expected_status", Value::none());
 	let edited = with(edited, "keyword", text("welcome"));
 	let edited = with(edited, "expected_ip", text("192.0.2.1"));
-	let edited = with(edited, "failure_threshold", Value::Int2(5));
+	let edited = with(edited, "failure_threshold", Value::Int16(5));
 	let edited = with(edited, "enabled", Value::Bool(false));
 	command_as(&db, alice, UPDATE, params(&edited)).expect("owner update");
 
@@ -276,7 +276,7 @@ fn owner_updates_only_the_editable_fields() {
 	assert!(matches!(column(&row, "expected_status"), Value::None { .. }), "expected_status must be cleared");
 	assert_eq!(column(&row, "keyword"), text("welcome"));
 	assert_eq!(column(&row, "expected_ip"), text("192.0.2.1"));
-	assert_eq!(column(&row, "failure_threshold"), Value::Int2(5));
+	assert_eq!(column(&row, "failure_threshold"), Value::Int16(5));
 	assert_eq!(column(&row, "enabled"), Value::Bool(false));
 	assert_eq!(column(&row, "owner"), Value::IdentityId(alice), "owner must not change");
 	assert_eq!(column(&row, "created_at"), created_at, "created_at must not change");
@@ -565,14 +565,14 @@ fn out_of_range_monitor_input_is_rejected_by_create_and_update() {
 			"timeout must not exceed the interval",
 			Box::new(|i| with(with(i, "interval", secs(10)), "timeout", secs(11))),
 		),
-		("failure threshold must be at least 1", Box::new(|i| with(i, "failure_threshold", Value::Int2(0)))),
+		("failure threshold must be at least 1", Box::new(|i| with(i, "failure_threshold", Value::Int16(0)))),
 		(
 			"expected status must be a valid HTTP status code",
-			Box::new(|i| with(i, "expected_status", Value::Int2(99))),
+			Box::new(|i| with(i, "expected_status", Value::Int16(99))),
 		),
 		(
 			"expected status must be a valid HTTP status code",
-			Box::new(|i| with(i, "expected_status", Value::Int2(600))),
+			Box::new(|i| with(i, "expected_status", Value::Int16(600))),
 		),
 		("kind must be one of http, tcp, ping, dns", Box::new(|i| with(i, "kind", text("smtp")))),
 		("http method must be GET or HEAD", Box::new(|i| with(i, "http_method", text("POST")))),
@@ -601,9 +601,9 @@ fn boundary_monitor_input_is_accepted() {
 		("500 character target", Box::new(|i| with(i, "target", text(&"t".repeat(500))))),
 		("5s interval equal to timeout", Box::new(|i| with(with(i, "interval", secs(5)), "timeout", secs(5)))),
 		("1s timeout", Box::new(|i| with(i, "timeout", secs(1)))),
-		("threshold 1", Box::new(|i| with(i, "failure_threshold", Value::Int2(1)))),
-		("status 100", Box::new(|i| with(i, "expected_status", Value::Int2(100)))),
-		("status 599", Box::new(|i| with(i, "expected_status", Value::Int2(599)))),
+		("threshold 1", Box::new(|i| with(i, "failure_threshold", Value::Int16(1)))),
+		("status 100", Box::new(|i| with(i, "expected_status", Value::Int16(100)))),
+		("status 599", Box::new(|i| with(i, "expected_status", Value::Int16(599)))),
 		("no expected status", Box::new(|i| with(i, "expected_status", Value::none()))),
 		("HEAD", Box::new(|i| with(i, "http_method", text("HEAD")))),
 		("no method", Box::new(|i| with(i, "http_method", Value::none()))),

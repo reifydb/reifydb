@@ -390,7 +390,7 @@ fn test_create_namespace_with_backtick() {
 fn test_create_series() {
 	let bump = Bump::new();
 	let source = r#"
-            create series test::metrics{ts: datetime, value: Int2} WITH { key: ts }
+            create series test::metrics{ts: datetime, value: Int16} WITH { key: ts }
         "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
@@ -426,7 +426,7 @@ fn test_create_series() {
 			assert_eq!(columns[1].name.text(), "value");
 			match &columns[1].ty {
 				AstType::Unconstrained(ident) => {
-					assert_eq!(ident.text(), "Int2")
+					assert_eq!(ident.text(), "Int16")
 				}
 				_ => panic!("Expected simple type"),
 			}
@@ -443,7 +443,7 @@ fn test_create_series() {
 fn test_create_table() {
 	let bump = Bump::new();
 	let source = r#"
-        create table test::users{id: int2, name: text, is_premium: bool}
+        create table test::users{id: int16, name: text, is_premium: bool}
     "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
@@ -471,7 +471,7 @@ fn test_create_table() {
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
 					AstType::Unconstrained(ident) => {
-						assert_eq!(ident.text(), "int2")
+						assert_eq!(ident.text(), "int16")
 					}
 					_ => panic!("Expected simple type"),
 				}
@@ -566,7 +566,7 @@ fn test_create_table_with_auto_increment() {
 fn test_create_deferred_view() {
 	let bump = Bump::new();
 	let source = r#"
-        create deferred view test::views{field: int2}
+        create deferred view test::views{field: int16}
     "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
@@ -593,7 +593,7 @@ fn test_create_deferred_view() {
 			assert_eq!(col.name.text(), "field");
 			match &col.ty {
 				AstType::Unconstrained(ident) => {
-					assert_eq!(ident.text(), "int2")
+					assert_eq!(ident.text(), "int16")
 				}
 				_ => panic!("Expected simple type"),
 			}
@@ -607,7 +607,7 @@ fn test_create_deferred_view() {
 fn test_bare_create_view_defaults_to_deferred() {
 	let bump = Bump::new();
 	let source = r#"
-        create view test::views{field: int2}
+        create view test::views{field: int16}
     "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
@@ -783,7 +783,7 @@ fn test_create_transactional_view_with_query() {
 #[test]
 fn test_create_dictionary_basic() {
 	let bump = Bump::new();
-	let source = "CREATE DICTIONARY token_mints FOR Utf8 AS Uint2";
+	let source = "CREATE DICTIONARY token_mints FOR Utf8 AS Uint16";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -804,7 +804,7 @@ fn test_create_dictionary_basic() {
 				_ => panic!("Expected unconstrained type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint2"),
+				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint16"),
 				_ => panic!("Expected unconstrained type"),
 			}
 		}

@@ -1,7 +1,7 @@
 # Create dictionary, delete, recreate
 
 admin 'CREATE NAMESPACE di'
-admin 'CREATE DICTIONARY di::colors FOR utf8 AS uint2'
+admin 'CREATE DICTIONARY di::colors FOR utf8 AS uint16'
 replicate
 ---
 version: 2
@@ -11,7 +11,7 @@ query 'FROM system::dictionaries FILTER {name == "colors"}'
 +---------+----------------+----------+--------------+-----------+
 |   id    |  namespace_id  |   name   |  value_type  |  id_type  |
 +---------+----------------+----------+--------------+-----------+
-|  16385  |     16385      |  colors  |     Utf8     |   Uint2   |
+|  16385  |     16385      |  colors  |     Utf8     |   Uint16   |
 +---------+----------------+----------+--------------+-----------+
 
 (admin 'DROP DICTIONARY di::colors')

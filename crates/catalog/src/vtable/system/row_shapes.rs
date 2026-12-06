@@ -46,7 +46,7 @@ impl BaseVTable for SystemRowShapes {
 		let shapes = self.catalog.cache.list_row_shapes();
 
 		let mut fingerprints = ColumnBuilder::with_capacity(ValueType::Uint64, shapes.len());
-		let mut field_counts = ColumnBuilder::with_capacity(ValueType::Uint2, shapes.len());
+		let mut field_counts = ColumnBuilder::with_capacity(ValueType::Uint16, shapes.len());
 
 		for shape in shapes {
 			fingerprints.push(*shape.fingerprint());

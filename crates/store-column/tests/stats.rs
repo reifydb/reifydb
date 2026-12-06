@@ -69,8 +69,8 @@ fn bounds_over_every_native_integer_width_reach_the_type_extremes() {
 		(Some(Value::Int1(i8::MIN)), Some(Value::Int1(i8::MAX)))
 	);
 	assert_eq!(
-		bounds(ValueType::Int2, factory::int2("id", [0i16, i16::MAX, -1, i16::MIN, 1])),
-		(Some(Value::Int2(i16::MIN)), Some(Value::Int2(i16::MAX)))
+		bounds(ValueType::Int16, factory::int16("id", [0i16, i16::MAX, -1, i16::MIN, 1])),
+		(Some(Value::Int16(i16::MIN)), Some(Value::Int16(i16::MAX)))
 	);
 	assert_eq!(
 		bounds(ValueType::Int32, factory::int32("id", [0i32, i32::MAX, -1, i32::MIN, 1])),
@@ -85,8 +85,8 @@ fn bounds_over_every_native_integer_width_reach_the_type_extremes() {
 		(Some(Value::Uint1(0)), Some(Value::Uint1(u8::MAX)))
 	);
 	assert_eq!(
-		bounds(ValueType::Uint2, factory::uint2("id", [1u16, u16::MAX, 0, 7])),
-		(Some(Value::Uint2(0)), Some(Value::Uint2(u16::MAX)))
+		bounds(ValueType::Uint16, factory::uint16("id", [1u16, u16::MAX, 0, 7])),
+		(Some(Value::Uint16(0)), Some(Value::Uint16(u16::MAX)))
 	);
 	assert_eq!(
 		bounds(ValueType::Uint32, factory::uint32("id", [1u32, u32::MAX, 0, 7])),

@@ -19,7 +19,7 @@ fn test_get_dictionary_exists() {
 		namespace: test_namespace.id(),
 		name: Fragment::internal("test_dict"),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint2,
+		id_type: ValueType::Uint16,
 	};
 
 	let created = CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
@@ -29,7 +29,7 @@ fn test_get_dictionary_exists() {
 	assert_eq!(result.id, created.id);
 	assert_eq!(result.name, "test_dict");
 	assert_eq!(result.value_type, ValueType::Utf8);
-	assert_eq!(result.id_type, ValueType::Uint2);
+	assert_eq!(result.id_type, ValueType::Uint16);
 }
 
 #[test]

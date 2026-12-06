@@ -55,9 +55,9 @@ fn text(value: &Value) -> Result<String, String> {
 
 pub(crate) fn coordinate(value: &Value) -> Result<u32, String> {
 	match value {
-		Value::Uint2(v) => Ok(u32::from(*v)),
+		Value::Uint16(v) => Ok(u32::from(*v)),
 		Value::Any(inner) => coordinate(inner),
-		other => Err(format!("expected a uint2 coordinate, got {:?}", other.get_type())),
+		other => Err(format!("expected a uint16 coordinate, got {:?}", other.get_type())),
 	}
 }
 

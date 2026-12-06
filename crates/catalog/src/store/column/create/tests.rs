@@ -50,7 +50,7 @@ fn test_create_column() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "col_2".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int2),
+			constraint: TypeConstraint::unconstrained(ValueType::Int16),
 			properties: vec![],
 			index: ColumnIndex(1),
 			auto_increment: false,
@@ -70,7 +70,7 @@ fn test_create_column() {
 
 	assert_eq!(column_2.id, 16386);
 	assert_eq!(column_2.name, "col_2");
-	assert_eq!(column_2.constraint.get_type(), ValueType::Int2);
+	assert_eq!(column_2.constraint.get_type(), ValueType::Int16);
 	assert!(!column_2.auto_increment);
 }
 
@@ -279,7 +279,7 @@ fn a_created_column_reports_exactly_the_properties_stored_for_it() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "saturating".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int2),
+			constraint: TypeConstraint::unconstrained(ValueType::Int16),
 			properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::Error)],
 			index: ColumnIndex(0),
 			auto_increment: false,

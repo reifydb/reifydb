@@ -116,7 +116,7 @@ fn first_value(columns: &RecordBatch) -> Value {
 fn dictionary_decode_is_served_from_the_cache_across_transactions() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE test");
-	engine.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	engine.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	let catalog = engine.inner().catalog();
 	let namespace = catalog.cache().find_namespace_by_name("test").expect("namespace");
 	let dictionary = catalog.cache().find_dictionary_by_name(namespace.id(), "syms").expect("dictionary syms");
@@ -239,7 +239,7 @@ fn stored(txn: &DeferredTransaction) -> Vec<EncodedBytes> {
 }
 
 fn syms(engine: &TestEngine, name: &str) -> Dictionary {
-	engine.admin(&format!("CREATE DICTIONARY test::{name} FOR utf8 AS uint2"));
+	engine.admin(&format!("CREATE DICTIONARY test::{name} FOR utf8 AS uint16"));
 	let catalog = engine.inner().catalog();
 	let namespace = catalog.cache().find_namespace_by_name("test").expect("namespace");
 	catalog.cache().find_dictionary_by_name(namespace.id(), name).expect("dictionary")

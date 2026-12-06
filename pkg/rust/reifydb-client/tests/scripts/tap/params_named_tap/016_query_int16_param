@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#int16_param
+# Test: Query with named INT16 parameter
+
+query_named 'MAP {result: $int16_val}' 'int16_val=1234'
+---
+> +----------+
+> |  result  |
+> +----------+
+> |   1234   |
+> +----------+
+>

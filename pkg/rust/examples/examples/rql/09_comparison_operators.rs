@@ -102,7 +102,7 @@ fn main() {
 			id: int32,
 			student: utf8,
 			subject: utf8,
-			score: int2,
+			score: int16,
 			grade: utf8,
 			passed: bool
 		}

@@ -30,7 +30,7 @@ function monitorParams(id: Uuid7Value, input: MonitorInput) {
     interval: DurationValue.fromMilliseconds(input.interval_ms),
     timeout: DurationValue.fromMilliseconds(input.timeout_ms),
     http_method: optionalUtf8(input.http_method),
-    expected_status: input.expected_status === undefined ? Option.none('Int2') : Option.some(input.expected_status),
+    expected_status: input.expected_status === undefined ? Option.none('Int16') : Option.some(input.expected_status),
     keyword: optionalUtf8(input.keyword),
     expected_ip: optionalUtf8(input.expected_ip),
     failure_threshold: input.failure_threshold,

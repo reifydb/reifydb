@@ -96,10 +96,10 @@ fn create_params(id: Uuid7, region_a: Uuid7, region_b: Uuid7) -> Params {
 		("interval", Duration::from_seconds(60).unwrap().into_value()),
 		("timeout", Duration::from_seconds(10).unwrap().into_value()),
 		("http_method", Value::Utf8("GET".to_string())),
-		("expected_status", Value::Int2(200)),
+		("expected_status", Value::Int16(200)),
 		("keyword", Value::none()),
 		("expected_ip", Value::none()),
-		("failure_threshold", Value::Int2(3)),
+		("failure_threshold", Value::Int16(3)),
 		("enabled", Value::Bool(true)),
 		("region_ids", Value::List(vec![region_a.into_value(), region_b.into_value()])),
 	])

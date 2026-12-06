@@ -164,7 +164,7 @@ impl MetricsDomain {
 				domain: self,
 				namespace: NamespaceId::SYSTEM_METRIC_STORE_MULTI_RANGE,
 				shape: DomainShape::Wide,
-				dimensions: vec![dim("shard", ValueType::Uint2)],
+				dimensions: vec![dim("shard", ValueType::Uint16)],
 				measures: vec![
 					level("used", ValueType::Uint64),
 					level("limit", ValueType::Uint64),
@@ -190,7 +190,7 @@ impl MetricsDomain {
 				domain: self,
 				namespace: NamespaceId::SYSTEM_METRIC_STORE_MULTI_POINT,
 				shape: DomainShape::Wide,
-				dimensions: vec![dim("shard", ValueType::Uint2)],
+				dimensions: vec![dim("shard", ValueType::Uint16)],
 				measures: vec![
 					level("used", ValueType::Uint64),
 					level("limit", ValueType::Uint64),

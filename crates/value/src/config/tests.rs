@@ -42,7 +42,7 @@ fn a_wrong_typed_param_is_refused_and_never_replaced_by_the_default() {
 
 #[test]
 fn an_out_of_range_param_is_refused_and_never_replaced_by_the_default() {
-	let cfg = config(vec![("depth", Value::Uint2(300))]);
+	let cfg = config(vec![("depth", Value::Uint16(300))]);
 	let error = cfg.u8_or("depth", 10).unwrap_err();
 	assert_eq!(error.code, "CONV_007");
 	assert_eq!(error.message, "test_op: param 'depth' value 300 is out of range for u8");

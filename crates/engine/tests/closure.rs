@@ -23,7 +23,7 @@ fn scalar_i64(frames: &[Frame]) -> i64 {
 	let val = ColumnView::try_from((array, field.as_ref())).unwrap().get_value(0);
 	match val {
 		Value::Int1(v) => v as i64,
-		Value::Int2(v) => v as i64,
+		Value::Int16(v) => v as i64,
 		Value::Int32(v) => v as i64,
 		Value::Int64(v) => v,
 		other => panic!("Expected integer value, got {:?}", other),

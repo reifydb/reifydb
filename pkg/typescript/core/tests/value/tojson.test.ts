@@ -12,14 +12,14 @@ import {
     Float64Value,
     IdentityIdValue,
     Int1Value,
-    Int2Value,
+    Int16Value,
     Int32Value,
     Int64Value,
     Int128Value,
     NoneValue,
     TimeValue,
     Uint1Value,
-    Uint2Value,
+    Uint16Value,
     Uint32Value,
     Uint64Value,
     Uint128Value,
@@ -36,9 +36,9 @@ describe('toJSON', () => {
             expect(new Int1Value(0).toJSON()).toBe('0');
         });
 
-        it('Int2Value', () => {
-            expect(new Int2Value(1234).toJSON()).toBe('1234');
-            expect(new Int2Value(-32768).toJSON()).toBe('-32768');
+        it('Int16Value', () => {
+            expect(new Int16Value(1234).toJSON()).toBe('1234');
+            expect(new Int16Value(-32768).toJSON()).toBe('-32768');
         });
 
         it('Int32Value', () => {
@@ -62,8 +62,8 @@ describe('toJSON', () => {
             expect(new Uint1Value(0).toJSON()).toBe('0');
         });
 
-        it('Uint2Value', () => {
-            expect(new Uint2Value(65535).toJSON()).toBe('65535');
+        it('Uint16Value', () => {
+            expect(new Uint16Value(65535).toJSON()).toBe('65535');
         });
 
         it('Uint32Value', () => {

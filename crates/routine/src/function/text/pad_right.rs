@@ -80,7 +80,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadRight {
 						ViewData::Int1(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
-						ViewData::Int2(c) => {
+						ViewData::Int16(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
 						ViewData::Int32(c) => {
@@ -92,7 +92,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadRight {
 						ViewData::Uint1(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
-						ViewData::Uint2(c) => {
+						ViewData::Uint16(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
 						ViewData::Uint32(c) => {
@@ -104,7 +104,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadRight {
 								argument_index: 1,
 								expected: vec![
 									ValueType::Int1,
-									ValueType::Int2,
+									ValueType::Int16,
 									ValueType::Int32,
 									ValueType::Int64,
 								],

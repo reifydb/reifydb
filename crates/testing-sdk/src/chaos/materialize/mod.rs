@@ -86,7 +86,7 @@ fn row_to_materialized(row: &Row) -> MaterializedRow {
 				Value::Bool(b)
 			}
 			ValueType::Int1 => Value::int64(buf[0] as i8 as i64),
-			ValueType::Int2 => Value::int64(i16::from_le_bytes([buf[0], buf[1]]) as i64),
+			ValueType::Int16 => Value::int64(i16::from_le_bytes([buf[0], buf[1]]) as i64),
 			ValueType::Int32 => Value::int64(i32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as i64),
 			ValueType::Int64 => {
 				let mut b = [0u8; 8];
@@ -94,7 +94,7 @@ fn row_to_materialized(row: &Row) -> MaterializedRow {
 				Value::int64(i64::from_le_bytes(b))
 			}
 			ValueType::Uint1 => Value::uint64(buf[0] as u64),
-			ValueType::Uint2 => Value::uint64(u16::from_le_bytes([buf[0], buf[1]]) as u64),
+			ValueType::Uint16 => Value::uint64(u16::from_le_bytes([buf[0], buf[1]]) as u64),
 			ValueType::Uint32 => Value::uint64(u32::from_le_bytes([buf[0], buf[1], buf[2], buf[3]]) as u64),
 			ValueType::Uint64 => {
 				let mut b = [0u8; 8];

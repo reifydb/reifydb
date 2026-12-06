@@ -21,9 +21,13 @@ fn test_subscription_int_types() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_int_types");
-		create_test_table(&client, &table, &[("i1", "int1"), ("i2", "int2"), ("i4", "int32"), ("i8", "int64")])
-			.await
-			.unwrap();
+		create_test_table(
+			&client,
+			&table,
+			&[("i1", "int1"), ("i2", "int16"), ("i4", "int32"), ("i8", "int64")],
+		)
+		.await
+		.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let mut sub = client
@@ -73,7 +77,7 @@ fn test_subscription_uint_types() {
 		create_test_table(
 			&client,
 			&table,
-			&[("u1", "uint1"), ("u2", "uint2"), ("u4", "uint32"), ("u8", "uint64")],
+			&[("u1", "uint1"), ("u2", "uint16"), ("u4", "uint32"), ("u8", "uint64")],
 		)
 		.await
 		.unwrap();

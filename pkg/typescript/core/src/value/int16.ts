@@ -3,39 +3,39 @@
 import {Type, Value, TypeValuePair} from ".";
 import {NONE_VALUE} from "../constant";
 
-export class Uint2Value implements Value {
-    readonly type: Type = "Uint2" as const;
+export class Int16Value implements Value {
+    readonly type: Type = "Int16" as const;
     public readonly value: number;
 
-    private static readonly MIN_VALUE = 0;
-    private static readonly MAX_VALUE = 65535;
+    private static readonly MIN_VALUE = -32768;
+    private static readonly MAX_VALUE = 32767;
 
     constructor(value: number) {
         if (value === undefined) {
-            throw new Error(`Uint2 value must be defined, a none is carried by NoneValue`);
+            throw new Error(`Int16 value must be defined, a none is carried by NoneValue`);
         }
         if (!Number.isInteger(value)) {
-            throw new Error(`Uint2 value must be an integer, got ${value}`);
+            throw new Error(`Int16 value must be an integer, got ${value}`);
         }
-        if (value < Uint2Value.MIN_VALUE || value > Uint2Value.MAX_VALUE) {
-            throw new Error(`Uint2 value must be between ${Uint2Value.MIN_VALUE} and ${Uint2Value.MAX_VALUE}, got ${value}`);
+        if (value < Int16Value.MIN_VALUE || value > Int16Value.MAX_VALUE) {
+            throw new Error(`Int16 value must be between ${Int16Value.MIN_VALUE} and ${Int16Value.MAX_VALUE}, got ${value}`);
         }
         this.value = value;
     }
 
-    static parse(str: string): Uint2Value {
+    static parse(str: string): Int16Value {
         const trimmed = str.trim();
         if (trimmed === '' || trimmed === NONE_VALUE) {
-            throw new Error(`Cannot parse "${str}" as Uint2`);
+            throw new Error(`Cannot parse "${str}" as Int16`);
         }
         
         const num = Number(trimmed);
         
         if (isNaN(num)) {
-            throw new Error(`Cannot parse "${str}" as Uint2`);
+            throw new Error(`Cannot parse "${str}" as Int16`);
         }
         
-        return new Uint2Value(num);
+        return new Int16Value(num);
     }
 
     valueOf(): number {
@@ -47,15 +47,15 @@ export class Uint2Value implements Value {
     }
 
     /**
-     * Compare two Uint2 values for equality
+     * Compare two Int16 values for equality
      */
     equals(other: Value): boolean {
         if (other.type !== this.type) {
             return false;
         }
         
-        const otherUint = other as Uint2Value;
-        return this.value === otherUint.value;
+        const otherInt = other as Int16Value;
+        return this.value === otherInt.value;
     }
 
     toJSON(): string {

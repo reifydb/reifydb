@@ -47,8 +47,8 @@ fn an_integer_variable_resolves_to_a_row_lookup() {
 fn a_key_resolves_by_its_own_name() {
 	let point = RowKeyPredicate::Point(key("$id"));
 
-	assert_eq!(resolve_row_keys(&point, &symbols(vec![("id", Value::Uint2(9))])), Some(RowPredicate::Point(9)));
-	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Uint2(9))])), None);
+	assert_eq!(resolve_row_keys(&point, &symbols(vec![("id", Value::Uint16(9))])), Some(RowPredicate::Point(9)));
+	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Uint16(9))])), None);
 }
 
 #[test]

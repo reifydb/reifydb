@@ -181,7 +181,7 @@ impl SubscriptionWorkerActor {
 }
 
 fn row_batch_size(catalog: &Catalog) -> Result<NonZeroU64, ValueError> {
-	match NonZeroU64::new(u64::from(catalog.get_config_uint2(ConfigKey::QueryRowBatchSize))) {
+	match NonZeroU64::new(u64::from(catalog.get_config_uint16(ConfigKey::QueryRowBatchSize))) {
 		Some(batch_size) => Ok(batch_size),
 		None => internal_err!("QUERY_ROW_BATCH_SIZE is 0, which its config validation rejects"),
 	}

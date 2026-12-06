@@ -2,7 +2,7 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 (admin 'create namespace test')
-(admin 'create table test::arith{id: int2, value: int2, num: int2}')
+(admin 'create table test::arith{id: int16, value: int16, num: int16}')
 (command '
   INSERT test::arith [
     { id: 1, value: 1, num: 5  },

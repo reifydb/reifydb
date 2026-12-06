@@ -76,7 +76,7 @@ impl BaseVTable for SystemColumnsTable {
 			factory::utf8("object_kind", object_types),
 			factory::utf8("name", column_names),
 			factory::utf8("type", column_types),
-			factory::uint2("ordinal", ordinals),
+			factory::uint16("ordinal", ordinals),
 			factory::bool("auto_increment", auto_increments),
 			factory::uint64_with_bitvec("dictionary_id", dictionary_ids, dictionary_present),
 		];

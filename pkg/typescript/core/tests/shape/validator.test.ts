@@ -18,7 +18,7 @@ describe('validateShape', () => {
         });
 
         it('should validate numeric types with number value', () => {
-            const numericTypes = ['Float32', 'Float64', 'Int1', 'Int2', 'Int32'];
+            const numericTypes = ['Float32', 'Float64', 'Int1', 'Int16', 'Int32'];
             for (const type of numericTypes) {
                 expect(validateShape({kind: 'primitive', type}, 42)).toBe(true);
             }
@@ -33,7 +33,7 @@ describe('validateShape', () => {
         });
 
         it('should validate unsigned types with non-negative number', () => {
-            const unsignedTypes = ['Uint1', 'Uint2', 'Uint32'];
+            const unsignedTypes = ['Uint1', 'Uint16', 'Uint32'];
             for (const type of unsignedTypes) {
                 expect(validateShape({kind: 'primitive', type}, 42)).toBe(true);
             }
@@ -93,7 +93,7 @@ describe('validateShape', () => {
 
         it('should reject unsigned types with negative values', () => {
             expect(validateShape({kind: 'primitive', type: 'Uint1'}, -1)).toBe(false);
-            expect(validateShape({kind: 'primitive', type: 'Uint2'}, -100)).toBe(false);
+            expect(validateShape({kind: 'primitive', type: 'Uint16'}, -100)).toBe(false);
             expect(validateShape({kind: 'primitive', type: 'Uint32'}, -1)).toBe(false);
         });
 

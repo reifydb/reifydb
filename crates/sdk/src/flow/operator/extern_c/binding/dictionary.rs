@@ -115,7 +115,7 @@ pub(crate) fn raw_find(
 	}
 	let id_type = match id_width {
 		1 => ValueType::Uint1,
-		2 => ValueType::Uint2,
+		2 => ValueType::Uint16,
 		4 => ValueType::Uint32,
 		8 => ValueType::Uint64,
 		16 => ValueType::Uint128,
@@ -177,7 +177,7 @@ pub(crate) fn raw_intern(
 	}
 	let id_type = match id_width {
 		1 => ValueType::Uint1,
-		2 => ValueType::Uint2,
+		2 => ValueType::Uint16,
 		4 => ValueType::Uint32,
 		8 => ValueType::Uint64,
 		16 => ValueType::Uint128,

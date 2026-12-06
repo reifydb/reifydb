@@ -365,7 +365,7 @@ fn tile_keys_of_a_constant_tiles_list_answers_every_row() {
 	if let Some(e) = r.error {
 		panic!("tile keys query failed: {e:?}");
 	}
-	let expected = Value::List(vec![Value::Uint2(tile_key(0, 0)), Value::Uint2(tile_key(1, 0))]);
+	let expected = Value::List(vec![Value::Uint16(tile_key(0, 0)), Value::Uint16(tile_key(1, 0))]);
 	let keys: Vec<Value> =
 		r.frames.iter().flat_map(|f| f.rows()).map(|row| row.get::<Value>("k").unwrap().unwrap()).collect();
 	assert_eq!(keys.len(), 3, "one key list per tile row");
@@ -433,7 +433,7 @@ fn a_prepared_paint_still_refuses_ragged_arguments() {
 	assert!(prepared.is_some(), "paint must prepare from a constant tiles list");
 	let blank = Blob::new(encode_tile(&[0u8; TILE_BYTES]));
 	let args =
-		vec![factory::blob("pixels", vec![blank.clone(), blank]), factory::uint2("tile", [0u16, 0, 0]), list];
+		vec![factory::blob("pixels", vec![blank.clone(), blank]), factory::uint16("tile", [0u16, 0, 0]), list];
 
 	match paint.execute_prepared(&mut ctx, &args, prepared.as_ref()) {
 		Err(RoutineError::FunctionExecutionFailed {

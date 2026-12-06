@@ -5,8 +5,8 @@ import {waitForDatabase} from "../setup";
 import {Client, JsonWsClient} from "../../../src";
 import {expectSingleValueResult} from "./test-helper";
 import {
-    BoolValue, Int1Value, Int2Value, Int32Value, Int64Value, Int128Value,
-    Uint1Value, Uint2Value, Uint32Value, Uint64Value, Uint128Value,
+    BoolValue, Int1Value, Int16Value, Int32Value, Int64Value, Int128Value,
+    Uint1Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
     Float32Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
     Uuid4Value, Uuid7Value, NoneValue, IdentityIdValue
@@ -58,13 +58,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Int1Value(42));
         }, 1000);
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
-                { value: new Int2Value(1234) }
+                { value: new Int16Value(1234) }
             );
 
-            expectSingleValueResult(frames, new Int2Value(1234));
+            expectSingleValueResult(frames, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
@@ -103,13 +103,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Uint1Value(255));
         }, 1000);
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
-                { value: new Uint2Value(65535) }
+                { value: new Uint16Value(65535) }
             );
 
-            expectSingleValueResult(frames, new Uint2Value(65535));
+            expectSingleValueResult(frames, new Uint16Value(65535));
         }, 1000);
 
         it('Uint32', async () => {
@@ -284,13 +284,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Int1Value(42));
         }, 1000);
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $value}',
-                { value: new Int2Value(1234) }
+                { value: new Int16Value(1234) }
             );
 
-            expectSingleValueResult(frames, new Int2Value(1234));
+            expectSingleValueResult(frames, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
@@ -329,13 +329,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Uint1Value(255));
         }, 1000);
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $value}',
-                { value: new Uint2Value(65535) }
+                { value: new Uint16Value(65535) }
             );
 
-            expectSingleValueResult(frames, new Uint2Value(65535));
+            expectSingleValueResult(frames, new Uint16Value(65535));
         }, 1000);
 
         it('Uint32', async () => {
@@ -510,13 +510,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Int1Value(42));
         }, 1000);
 
-        it('Int2', async () => {
+        it('Int16', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $value}',
-                { value: new Int2Value(1234) }
+                { value: new Int16Value(1234) }
             );
 
-            expectSingleValueResult(frames, new Int2Value(1234));
+            expectSingleValueResult(frames, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
@@ -555,13 +555,13 @@ describe('Named Parameters (Value)', () => {
             expectSingleValueResult(frames, new Uint1Value(255));
         }, 1000);
 
-        it('Uint2', async () => {
+        it('Uint16', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $value}',
-                { value: new Uint2Value(65535) }
+                { value: new Uint16Value(65535) }
             );
 
-            expectSingleValueResult(frames, new Uint2Value(65535));
+            expectSingleValueResult(frames, new Uint16Value(65535));
         }, 1000);
 
         it('Uint32', async () => {

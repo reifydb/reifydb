@@ -282,12 +282,12 @@ fn exact_partition_value(value: Value, ty: &ValueType) -> Option<Value> {
 fn integer_of(value: &Value) -> Option<i128> {
 	match value {
 		Value::Int1(v) => Some(i128::from(*v)),
-		Value::Int2(v) => Some(i128::from(*v)),
+		Value::Int16(v) => Some(i128::from(*v)),
 		Value::Int32(v) => Some(i128::from(*v)),
 		Value::Int64(v) => Some(i128::from(*v)),
 		Value::Int128(v) => Some(*v),
 		Value::Uint1(v) => Some(i128::from(*v)),
-		Value::Uint2(v) => Some(i128::from(*v)),
+		Value::Uint16(v) => Some(i128::from(*v)),
 		Value::Uint32(v) => Some(i128::from(*v)),
 		Value::Uint64(v) => Some(i128::from(*v)),
 		Value::Uint128(v) => i128::try_from(*v).ok(),
@@ -298,12 +298,12 @@ fn integer_of(value: &Value) -> Option<i128> {
 fn integer_as(integer: i128, ty: &ValueType) -> Option<Value> {
 	match ty {
 		ValueType::Int1 => i8::try_from(integer).ok().map(Value::Int1),
-		ValueType::Int2 => i16::try_from(integer).ok().map(Value::Int2),
+		ValueType::Int16 => i16::try_from(integer).ok().map(Value::Int16),
 		ValueType::Int32 => i32::try_from(integer).ok().map(Value::Int32),
 		ValueType::Int64 => i64::try_from(integer).ok().map(Value::Int64),
 		ValueType::Int128 => Some(Value::Int128(integer)),
 		ValueType::Uint1 => u8::try_from(integer).ok().map(Value::Uint1),
-		ValueType::Uint2 => u16::try_from(integer).ok().map(Value::Uint2),
+		ValueType::Uint16 => u16::try_from(integer).ok().map(Value::Uint16),
 		ValueType::Uint32 => u32::try_from(integer).ok().map(Value::Uint32),
 		ValueType::Uint64 => u64::try_from(integer).ok().map(Value::Uint64),
 		ValueType::Uint128 => u128::try_from(integer).ok().map(Value::Uint128),

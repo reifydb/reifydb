@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { inflateRawSync, inflateSync } from 'node:zlib'
 import { Resvg } from '@resvg/resvg-js'
 import { Client } from '@reifydb/client'
-import { BlobValue, ListValue, Uint2Value, Utf8Value } from '@reifydb/core'
+import { BlobValue, ListValue, Uint16Value, Utf8Value } from '@reifydb/core'
 
 export const PALETTE = [
   0xffffff, 0x6d001a, 0xbe0039, 0xff4500, 0xffa800, 0xffd635, 0xfff8b8, 0x00a368, 0x00cc78, 0x7eed56, 0x00756f,
@@ -267,7 +267,7 @@ async function paint(client, area, shade, options = {}) {
   return stats
 }
 
-const keysOf = (box) => new ListValue(tilesOf(box).map(([tx, ty]) => new Uint2Value(ty * TILES + tx)), 'Uint2')
+const keysOf = (box) => new ListValue(tilesOf(box).map(([tx, ty]) => new Uint16Value(ty * TILES + tx)), 'Uint16')
 
 async function png(client, box, scale) {
   const frames = await client.query(
@@ -512,10 +512,10 @@ async function svg(client, area, markup, sign) {
     {
       topic: new Utf8Value(sign.topic),
       joke: new Utf8Value(sign.joke),
-      x: new Uint2Value(area.x),
-      y: new Uint2Value(area.y),
-      w: new Uint2Value(area.w),
-      h: new Uint2Value(area.h),
+      x: new Uint16Value(area.x),
+      y: new Uint16Value(area.y),
+      w: new Uint16Value(area.w),
+      h: new Uint16Value(area.h),
     },
     [],
   )

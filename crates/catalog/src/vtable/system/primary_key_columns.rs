@@ -61,7 +61,7 @@ impl BaseVTable for SystemPrimaryKeyColumns {
 		let columns = vec![
 			factory::uint64("primary_key_id", pk_ids),
 			factory::uint64("column_id", column_ids),
-			factory::uint2("ordinal", ordinals),
+			factory::uint16("ordinal", ordinals),
 		];
 
 		self.exhausted = true;

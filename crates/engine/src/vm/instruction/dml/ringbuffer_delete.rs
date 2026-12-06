@@ -152,7 +152,7 @@ fn collect_rows_for_ringbuffer_delete(
 	let mut rows_to_delete = Vec::new();
 	let partitioned = !target.ringbuffer.partition_by.is_empty();
 
-	let batch_size = exec.services.catalog.get_config_uint2(ConfigKey::QueryRowBatchSize) as u64;
+	let batch_size = exec.services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64;
 	let mut input_node = compile(
 		input_plan,
 		txn,

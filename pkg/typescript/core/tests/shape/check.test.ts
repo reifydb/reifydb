@@ -133,7 +133,7 @@ describe('checkFrames', () => {
     });
 
     it('lets a numeric primitive shape accept every numeric wire type, since the decoder yields a number or bigint for all of them', () => {
-        const numeric = ['Int1', 'Int2', 'Int32', 'Int64', 'Int128', 'Uint1', 'Uint2', 'Uint32', 'Uint64', 'Uint128', 'Float32', 'Float64'];
+        const numeric = ['Int1', 'Int16', 'Int32', 'Int64', 'Int128', 'Uint1', 'Uint16', 'Uint32', 'Uint64', 'Uint128', 'Float32', 'Float64'];
         for (const type of numeric) {
             const frame: Frame = {columns: [{name: 'n', type: type as Column['type'], payload: ['1']}]};
             expect(() => checkFrames([frame], [Shape.object({n: Shape.number()})])).not.toThrow();
@@ -164,8 +164,8 @@ describe('checkFrames', () => {
     });
 
     it('rejects a wider numeric type under a value shape, since the requested type would drop range', () => {
-        const narrower = Shape.object({id: Shape.int2Value()});
-        expect(() => checkFrames([users], [narrower])).toThrow('column "id": expected Int2, got Int32');
+        const narrower = Shape.object({id: Shape.int16Value()});
+        expect(() => checkFrames([users], [narrower])).toThrow('column "id": expected Int16, got Int32');
     });
 
     it('rejects a value shape whose type crosses a family, since widening never changes what a value means', () => {
@@ -183,7 +183,7 @@ describe('checkFrames', () => {
         const counter: Frame = {columns: [{name: 'id', type: 'Uint1', payload: ['255']}]};
         expect(() => checkFrames([counter], [Shape.object({id: Shape.int1Value()})]))
             .toThrow('column "id": expected Int1, got Uint1');
-        expect(() => checkFrames([counter], [Shape.object({id: Shape.int2Value()})])).not.toThrow();
+        expect(() => checkFrames([counter], [Shape.object({id: Shape.int16Value()})])).not.toThrow();
     });
 
     it('lets a None shape accept an Option column, since a none payload decodes to NoneValue whatever the inner type', () => {

@@ -265,7 +265,7 @@ fn build_update_ringbuffer_query_context(
 	QueryContext {
 		services: services.clone(),
 		source: Some(ResolvedObject::RingBuffer(resolved_rb)),
-		batch_size: services.catalog.get_config_uint2(ConfigKey::QueryRowBatchSize) as u64,
+		batch_size: services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
 		params: params.clone(),
 		symbols: symbols.clone(),
 		identity,

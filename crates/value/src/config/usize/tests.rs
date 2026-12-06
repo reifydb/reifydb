@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_integer_widths_that_fit() {
-	let cfg = config(vec![("a", Value::Uint2(2)), ("b", Value::Uint64(120)), ("c", Value::Int32(7))]);
+	let cfg = config(vec![("a", Value::Uint16(2)), ("b", Value::Uint64(120)), ("c", Value::Int32(7))]);
 	assert_eq!(cfg.usize("a").unwrap(), Some(2));
 	assert_eq!(cfg.usize("b").unwrap(), Some(120));
 	assert_eq!(cfg.usize("c").unwrap(), Some(7), "non-negative signed coerces to usize");

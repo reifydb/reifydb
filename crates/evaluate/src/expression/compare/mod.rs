@@ -105,7 +105,7 @@ fn arrow_result<E: Display>(result: Result<BooleanArray, E>) -> Result<BooleanAr
 fn signed_rank(ty: &ValueType) -> Option<u8> {
 	match ty {
 		ValueType::Int1 => Some(1),
-		ValueType::Int2 => Some(2),
+		ValueType::Int16 => Some(2),
 		ValueType::Int32 => Some(3),
 		ValueType::Int64 => Some(4),
 		ValueType::Int128 => Some(5),
@@ -116,7 +116,7 @@ fn signed_rank(ty: &ValueType) -> Option<u8> {
 fn unsigned_rank(ty: &ValueType) -> Option<u8> {
 	match ty {
 		ValueType::Uint1 => Some(1),
-		ValueType::Uint2 => Some(2),
+		ValueType::Uint16 => Some(2),
 		ValueType::Uint32 => Some(3),
 		ValueType::Uint64 => Some(4),
 		ValueType::Uint128 => Some(5),
@@ -127,7 +127,7 @@ fn unsigned_rank(ty: &ValueType) -> Option<u8> {
 fn signed_of_rank(rank: u8) -> ValueType {
 	match rank {
 		1 => ValueType::Int1,
-		2 => ValueType::Int2,
+		2 => ValueType::Int16,
 		3 => ValueType::Int32,
 		4 => ValueType::Int64,
 		5 => ValueType::Int128,
@@ -138,7 +138,7 @@ fn signed_of_rank(rank: u8) -> ValueType {
 fn unsigned_of_rank(rank: u8) -> ValueType {
 	match rank {
 		1 => ValueType::Uint1,
-		2 => ValueType::Uint2,
+		2 => ValueType::Uint16,
 		3 => ValueType::Uint32,
 		4 => ValueType::Uint64,
 		_ => ValueType::Uint128,
@@ -161,10 +161,10 @@ pub(crate) fn compare_target(left: &ValueType, right: &ValueType) -> Option<Valu
 			left,
 			ValueType::Bool
 				| ValueType::Float32 | ValueType::Float64
-				| ValueType::Int1 | ValueType::Int2
+				| ValueType::Int1 | ValueType::Int16
 				| ValueType::Int32 | ValueType::Int64
 				| ValueType::Int128 | ValueType::Uint1
-				| ValueType::Uint2 | ValueType::Uint32
+				| ValueType::Uint16 | ValueType::Uint32
 				| ValueType::Uint64 | ValueType::Uint128
 				| ValueType::Utf8 | ValueType::Blob
 				| ValueType::Date | ValueType::DateTime
@@ -229,45 +229,45 @@ pub(crate) fn cast_to(column: &(FieldRef, ArrayRef), target: &ValueType) -> Resu
 			widen!(a, Float64Type, |v| OrderedF64::canonical(v as f64))
 		}
 		(ValueType::Float64, ViewData::Int1(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Int2(a)) => widen!(a, Float64Type, |v| v as f64),
+		(ValueType::Float64, ViewData::Int16(a)) => widen!(a, Float64Type, |v| v as f64),
 		(ValueType::Float64, ViewData::Int32(a)) => widen!(a, Float64Type, |v| v as f64),
 		(ValueType::Float64, ViewData::Int64(a)) => widen!(a, Float64Type, |v| v as f64),
 		(ValueType::Float64, ViewData::Int128(a)) => Arc::new(wide_unary::<i128, Float64Type>(a, |v| v as f64)),
 		(ValueType::Float64, ViewData::Uint1(a)) => widen!(a, Float64Type, |v| v as f64),
-		(ValueType::Float64, ViewData::Uint2(a)) => widen!(a, Float64Type, |v| v as f64),
+		(ValueType::Float64, ViewData::Uint16(a)) => widen!(a, Float64Type, |v| v as f64),
 		(ValueType::Float64, ViewData::Uint32(a)) => widen!(a, Float64Type, |v| v as f64),
 		(ValueType::Float64, ViewData::Uint64(a)) => widen!(a, Float64Type, |v| v as f64),
 		(ValueType::Float64, ViewData::Uint128(a)) => {
 			Arc::new(wide_unary::<u128, Float64Type>(a, |v| v as f64))
 		}
-		(ValueType::Int2, ViewData::Int1(a)) => widen!(a, Int16Type, |v| v as i16),
-		(ValueType::Int2, ViewData::Uint1(a)) => widen!(a, Int16Type, |v| v as i16),
+		(ValueType::Int16, ViewData::Int1(a)) => widen!(a, Int16Type, |v| v as i16),
+		(ValueType::Int16, ViewData::Uint1(a)) => widen!(a, Int16Type, |v| v as i16),
 		(ValueType::Int32, ViewData::Int1(a)) => widen!(a, Int32Type, |v| v as i32),
-		(ValueType::Int32, ViewData::Int2(a)) => widen!(a, Int32Type, |v| v as i32),
+		(ValueType::Int32, ViewData::Int16(a)) => widen!(a, Int32Type, |v| v as i32),
 		(ValueType::Int32, ViewData::Uint1(a)) => widen!(a, Int32Type, |v| v as i32),
-		(ValueType::Int32, ViewData::Uint2(a)) => widen!(a, Int32Type, |v| v as i32),
+		(ValueType::Int32, ViewData::Uint16(a)) => widen!(a, Int32Type, |v| v as i32),
 		(ValueType::Int64, ViewData::Int1(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Int64, ViewData::Int2(a)) => widen!(a, Int64Type, |v| v as i64),
+		(ValueType::Int64, ViewData::Int16(a)) => widen!(a, Int64Type, |v| v as i64),
 		(ValueType::Int64, ViewData::Int32(a)) => widen!(a, Int64Type, |v| v as i64),
 		(ValueType::Int64, ViewData::Uint1(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Int64, ViewData::Uint2(a)) => widen!(a, Int64Type, |v| v as i64),
+		(ValueType::Int64, ViewData::Uint16(a)) => widen!(a, Int64Type, |v| v as i64),
 		(ValueType::Int64, ViewData::Uint32(a)) => widen!(a, Int64Type, |v| v as i64),
-		(ValueType::Uint2, ViewData::Uint1(a)) => widen!(a, UInt16Type, |v| v as u16),
+		(ValueType::Uint16, ViewData::Uint1(a)) => widen!(a, UInt16Type, |v| v as u16),
 		(ValueType::Uint32, ViewData::Uint1(a)) => widen!(a, UInt32Type, |v| v as u32),
-		(ValueType::Uint32, ViewData::Uint2(a)) => widen!(a, UInt32Type, |v| v as u32),
+		(ValueType::Uint32, ViewData::Uint16(a)) => widen!(a, UInt32Type, |v| v as u32),
 		(ValueType::Uint64, ViewData::Uint1(a)) => widen!(a, UInt64Type, |v| v as u64),
-		(ValueType::Uint64, ViewData::Uint2(a)) => widen!(a, UInt64Type, |v| v as u64),
+		(ValueType::Uint64, ViewData::Uint16(a)) => widen!(a, UInt64Type, |v| v as u64),
 		(ValueType::Uint64, ViewData::Uint32(a)) => widen!(a, UInt64Type, |v| v as u64),
 		(ValueType::Int128, ViewData::Int1(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Int2(a)) => Arc::new(to_wide(a, |v| v as i128)),
+		(ValueType::Int128, ViewData::Int16(a)) => Arc::new(to_wide(a, |v| v as i128)),
 		(ValueType::Int128, ViewData::Int32(a)) => Arc::new(to_wide(a, |v| v as i128)),
 		(ValueType::Int128, ViewData::Int64(a)) => Arc::new(to_wide(a, |v| v as i128)),
 		(ValueType::Int128, ViewData::Uint1(a)) => Arc::new(to_wide(a, |v| v as i128)),
-		(ValueType::Int128, ViewData::Uint2(a)) => Arc::new(to_wide(a, |v| v as i128)),
+		(ValueType::Int128, ViewData::Uint16(a)) => Arc::new(to_wide(a, |v| v as i128)),
 		(ValueType::Int128, ViewData::Uint32(a)) => Arc::new(to_wide(a, |v| v as i128)),
 		(ValueType::Int128, ViewData::Uint64(a)) => Arc::new(to_wide(a, |v| v as i128)),
 		(ValueType::Uint128, ViewData::Uint1(a)) => Arc::new(to_wide(a, |v| v as u128)),
-		(ValueType::Uint128, ViewData::Uint2(a)) => Arc::new(to_wide(a, |v| v as u128)),
+		(ValueType::Uint128, ViewData::Uint16(a)) => Arc::new(to_wide(a, |v| v as u128)),
 		(ValueType::Uint128, ViewData::Uint32(a)) => Arc::new(to_wide(a, |v| v as u128)),
 		(ValueType::Uint128, ViewData::Uint64(a)) => Arc::new(to_wide(a, |v| v as u128)),
 		(ValueType::Float64, ViewData::Decimal(a)) => family_to_float(a),
@@ -346,11 +346,11 @@ fn family_array(column: &ArrayRef, view: &ColumnView, precision: Precision, scal
 		let factor = 10i128.pow(u32::from(by));
 		let array = match &view.data {
 			ViewData::Int1(a) => rescale128!(a, factor),
-			ViewData::Int2(a) => rescale128!(a, factor),
+			ViewData::Int16(a) => rescale128!(a, factor),
 			ViewData::Int32(a) => rescale128!(a, factor),
 			ViewData::Int64(a) => rescale128!(a, factor),
 			ViewData::Uint1(a) => rescale128!(a, factor),
-			ViewData::Uint2(a) => rescale128!(a, factor),
+			ViewData::Uint16(a) => rescale128!(a, factor),
 			ViewData::Uint32(a) => rescale128!(a, factor),
 			ViewData::Uint64(a) => rescale128!(a, factor),
 			ViewData::Decimal(DecimalView::Decimal128(a)) => rescale128!(a, factor),
@@ -360,14 +360,14 @@ fn family_array(column: &ArrayRef, view: &ColumnView, precision: Precision, scal
 	} else {
 		let array = match &view.data {
 			ViewData::Int1(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Int2(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
+			ViewData::Int16(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
 			ViewData::Int32(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
 			ViewData::Int64(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
 			ViewData::Int128(a) => {
 				wide_unary::<i128, Decimal256Type>(a, |v| upscale_or_beyond(i256::from_i128(v), by))
 			}
 			ViewData::Uint1(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Uint2(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
+			ViewData::Uint16(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
 			ViewData::Uint32(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
 			ViewData::Uint64(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
 			ViewData::Uint128(a) => {

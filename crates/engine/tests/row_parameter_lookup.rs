@@ -50,7 +50,7 @@ fn a_named_rownum_parameter_answers_its_own_value() {
 	// A named parameter must resolve by name, otherwise it reads the wrong value or none.
 	let t = engine();
 	let rows = "FROM test::t | filter { #rownum == $id } | sort { id: ASC } | map { v: id }";
-	let named = Params::Named(Arc::new(HashMap::from([("id".to_string(), Value::Uint2(3))])));
+	let named = Params::Named(Arc::new(HashMap::from([("id".to_string(), Value::Uint16(3))])));
 	assert_eq!(run(&t, rows, named), ids(&["30"]));
 }
 

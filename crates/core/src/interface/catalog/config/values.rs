@@ -87,7 +87,7 @@ impl ConfigKey {
 		match self {
 			ConfigKey::OracleWindowSize => Value::Uint64(default::query::ORACLE_WINDOW_SIZE),
 			ConfigKey::OracleLsnStep => Value::Uint64(default::query::ORACLE_LSN_STEP),
-			ConfigKey::QueryRowBatchSize => Value::Uint2(default::query::ROW_BATCH_SIZE),
+			ConfigKey::QueryRowBatchSize => Value::Uint16(default::query::ROW_BATCH_SIZE),
 			ConfigKey::QueryBytes => Value::Uint64(default::query::MEMORY_LIMIT.as_bytes()),
 			ConfigKey::ExpireInterval => Value::Duration(default::lifecycle::EVICT_INTERVAL),
 			ConfigKey::ExpireBatchSize => Value::Uint64(default::lifecycle::EVICT_BATCH_SIZE),
@@ -108,8 +108,8 @@ impl ConfigKey {
 			ConfigKey::OperatorRangeTierBytes => {
 				Value::Uint64(default::store::OPERATOR_RANGE_TIER.as_bytes())
 			}
-			ConfigKey::MultiPointBufferShards => Value::Uint2(default::store::MULTI_POINT_BUFFER_SHARDS),
-			ConfigKey::MultiRangeBufferShards => Value::Uint2(default::store::MULTI_RANGE_BUFFER_SHARDS),
+			ConfigKey::MultiPointBufferShards => Value::Uint16(default::store::MULTI_POINT_BUFFER_SHARDS),
+			ConfigKey::MultiRangeBufferShards => Value::Uint16(default::store::MULTI_RANGE_BUFFER_SHARDS),
 			ConfigKey::MultiFlushInterval => Value::Duration(default::store::MULTI_FLUSH_INTERVAL),
 			ConfigKey::MultiFlushSliceBytes => Value::Uint64(default::store::MULTI_FLUSH_BUDGET.as_bytes()),
 			ConfigKey::MultiWalAutocheckpoint => {
@@ -131,8 +131,8 @@ impl ConfigKey {
 			ConfigKey::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL),
 			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE),
 			ConfigKey::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL),
-			ConfigKey::FlowActorBatchSize => Value::Uint2(default::flow::ACTOR_BATCH_SIZE),
-			ConfigKey::FlowCommitterShards => Value::Uint2(default::flow::COMMITTER_SHARDS),
+			ConfigKey::FlowActorBatchSize => Value::Uint16(default::flow::ACTOR_BATCH_SIZE),
+			ConfigKey::FlowCommitterShards => Value::Uint16(default::flow::COMMITTER_SHARDS),
 			ConfigKey::CommitQueueBytes => Value::Uint64(default::commit::QUEUE_MEMORY_LIMIT.as_bytes()),
 			ConfigKey::FlowPullBatchBytes => Value::Uint64(default::flow::PULL_BATCH.as_bytes()),
 			ConfigKey::FlowLoadBatchBytes => Value::Uint64(default::flow::LOAD_BATCH.as_bytes()),
@@ -143,13 +143,13 @@ impl ConfigKey {
 			ConfigKey::FlowJoinProbeBlockSize => Value::Uint64(default::flow::JOIN_PROBE_BLOCK_SIZE),
 			ConfigKey::FlowLookupTrackerEntries => Value::Uint64(default::flow::LOOKUP_TRACKER_ENTRIES),
 			ConfigKey::FlowLookupCacheEntries => Value::Uint64(default::flow::LOOKUP_CACHE_ENTRIES),
-			ConfigKey::ThreadsAsync => Value::Uint2(default::threads::ASYNC),
-			ConfigKey::ThreadsCoordination => Value::Uint2(default::threads::COORDINATION),
-			ConfigKey::ThreadsFlow => Value::Uint2(default::threads::FLOW),
-			ConfigKey::ThreadsTask => Value::Uint2(default::threads::TASK),
-			ConfigKey::ThreadsCompute => Value::Uint2(default::threads::COMPUTE),
-			ConfigKey::ThreadsMaintenance => Value::Uint2(default::threads::MAINTENANCE),
-			ConfigKey::SubscriptionWorkerThreads => Value::Uint2(default::threads::SUBSCRIPTION_WORKER),
+			ConfigKey::ThreadsAsync => Value::Uint16(default::threads::ASYNC),
+			ConfigKey::ThreadsCoordination => Value::Uint16(default::threads::COORDINATION),
+			ConfigKey::ThreadsFlow => Value::Uint16(default::threads::FLOW),
+			ConfigKey::ThreadsTask => Value::Uint16(default::threads::TASK),
+			ConfigKey::ThreadsCompute => Value::Uint16(default::threads::COMPUTE),
+			ConfigKey::ThreadsMaintenance => Value::Uint16(default::threads::MAINTENANCE),
+			ConfigKey::SubscriptionWorkerThreads => Value::Uint16(default::threads::SUBSCRIPTION_WORKER),
 			ConfigKey::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL),
 			ConfigKey::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL),
 			ConfigKey::MetricsSnapshotInterval => {
@@ -170,7 +170,7 @@ impl ConfigKey {
 		match self {
 			ConfigKey::OracleWindowSize => Value::Uint64(default::query::ORACLE_WINDOW_SIZE_TESTING),
 			ConfigKey::OracleLsnStep => Value::Uint64(default::query::ORACLE_LSN_STEP),
-			ConfigKey::QueryRowBatchSize => Value::Uint2(default::query::ROW_BATCH_SIZE_TESTING),
+			ConfigKey::QueryRowBatchSize => Value::Uint16(default::query::ROW_BATCH_SIZE_TESTING),
 			ConfigKey::QueryBytes => Value::Uint64(default::query::MEMORY_LIMIT_TESTING.as_bytes()),
 			ConfigKey::ExpireInterval => Value::Duration(default::lifecycle::EVICT_INTERVAL_TESTING),
 			ConfigKey::ExpireBatchSize => Value::Uint64(default::lifecycle::EVICT_BATCH_SIZE_TESTING),
@@ -200,10 +200,10 @@ impl ConfigKey {
 				Value::Uint64(default::store::OPERATOR_RANGE_TIER_TESTING.as_bytes())
 			}
 			ConfigKey::MultiPointBufferShards => {
-				Value::Uint2(default::store::MULTI_POINT_BUFFER_SHARDS_TESTING)
+				Value::Uint16(default::store::MULTI_POINT_BUFFER_SHARDS_TESTING)
 			}
 			ConfigKey::MultiRangeBufferShards => {
-				Value::Uint2(default::store::MULTI_RANGE_BUFFER_SHARDS_TESTING)
+				Value::Uint16(default::store::MULTI_RANGE_BUFFER_SHARDS_TESTING)
 			}
 			ConfigKey::MultiFlushInterval => Value::Duration(default::store::MULTI_FLUSH_INTERVAL_TESTING),
 			ConfigKey::MultiFlushSliceBytes => {
@@ -228,8 +228,8 @@ impl ConfigKey {
 			ConfigKey::FlowSampleInterval => Value::Duration(default::flow::SAMPLE_INTERVAL_TESTING),
 			ConfigKey::FlowWakeCoalesce => Value::Duration(default::flow::WAKE_COALESCE_TESTING),
 			ConfigKey::FlowFullWakeInterval => Value::Duration(default::flow::FULL_WAKE_INTERVAL_TESTING),
-			ConfigKey::FlowActorBatchSize => Value::Uint2(default::flow::ACTOR_BATCH_SIZE_TESTING),
-			ConfigKey::FlowCommitterShards => Value::Uint2(default::flow::COMMITTER_SHARDS_TESTING),
+			ConfigKey::FlowActorBatchSize => Value::Uint16(default::flow::ACTOR_BATCH_SIZE_TESTING),
+			ConfigKey::FlowCommitterShards => Value::Uint16(default::flow::COMMITTER_SHARDS_TESTING),
 			ConfigKey::CommitQueueBytes => {
 				Value::Uint64(default::commit::QUEUE_MEMORY_LIMIT_TESTING.as_bytes())
 			}
@@ -248,14 +248,14 @@ impl ConfigKey {
 				Value::Uint64(default::flow::LOOKUP_TRACKER_ENTRIES_TESTING)
 			}
 			ConfigKey::FlowLookupCacheEntries => Value::Uint64(default::flow::LOOKUP_CACHE_ENTRIES_TESTING),
-			ConfigKey::ThreadsAsync => Value::Uint2(default::threads::ASYNC_TESTING),
-			ConfigKey::ThreadsCoordination => Value::Uint2(default::threads::COORDINATION_TESTING),
-			ConfigKey::ThreadsFlow => Value::Uint2(default::threads::FLOW_TESTING),
-			ConfigKey::ThreadsTask => Value::Uint2(default::threads::TASK_TESTING),
-			ConfigKey::ThreadsCompute => Value::Uint2(default::threads::COMPUTE_TESTING),
-			ConfigKey::ThreadsMaintenance => Value::Uint2(default::threads::MAINTENANCE_TESTING),
+			ConfigKey::ThreadsAsync => Value::Uint16(default::threads::ASYNC_TESTING),
+			ConfigKey::ThreadsCoordination => Value::Uint16(default::threads::COORDINATION_TESTING),
+			ConfigKey::ThreadsFlow => Value::Uint16(default::threads::FLOW_TESTING),
+			ConfigKey::ThreadsTask => Value::Uint16(default::threads::TASK_TESTING),
+			ConfigKey::ThreadsCompute => Value::Uint16(default::threads::COMPUTE_TESTING),
+			ConfigKey::ThreadsMaintenance => Value::Uint16(default::threads::MAINTENANCE_TESTING),
 			ConfigKey::SubscriptionWorkerThreads => {
-				Value::Uint2(default::threads::SUBSCRIPTION_WORKER_TESTING)
+				Value::Uint16(default::threads::SUBSCRIPTION_WORKER_TESTING)
 			}
 			ConfigKey::MetricsFlushInterval => Value::Duration(default::metrics::FLUSH_INTERVAL_TESTING),
 			ConfigKey::MetricsSampleInterval => Value::Duration(default::metrics::SAMPLE_INTERVAL_TESTING),

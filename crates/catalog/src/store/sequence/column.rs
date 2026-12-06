@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::ColumnSequenceKey,
 	value::column::factory::{
-		int1, int2, int32, int64, int128, none_typed, typed_default, uint1, uint2, uint32, uint64, uint128,
+		int1, int16, int32, int64, int128, none_typed, typed_default, uint1, uint16, uint32, uint64, uint128,
 	},
 };
 use reifydb_value::{
@@ -46,12 +46,12 @@ impl ColumnSequence {
 
 		Ok(match ty {
 			ValueType::Int1 => int1(name, GeneratorI8::next_run(txn, &key, count)?),
-			ValueType::Int2 => int2(name, GeneratorI16::next_run(txn, &key, count)?),
+			ValueType::Int16 => int16(name, GeneratorI16::next_run(txn, &key, count)?),
 			ValueType::Int32 => int32(name, GeneratorI32::next_run(txn, &key, count)?),
 			ValueType::Int64 => int64(name, GeneratorI64::next_run(txn, &key, count)?),
 			ValueType::Int128 => int128(name, GeneratorI128::next_run(txn, &key, count)?),
 			ValueType::Uint1 => uint1(name, GeneratorU8::next_run(txn, &key, count)?),
-			ValueType::Uint2 => uint2(name, GeneratorU16::next_run(txn, &key, count)?),
+			ValueType::Uint16 => uint16(name, GeneratorU16::next_run(txn, &key, count)?),
 			ValueType::Uint32 => uint32(name, GeneratorU32::next_run(txn, &key, count)?),
 			ValueType::Uint64 => uint64(name, GeneratorU64::next_run(txn, &key, count)?),
 			ValueType::Uint128 => uint128(name, GeneratorU128::next_run(txn, &key, count)?),
@@ -78,12 +78,12 @@ impl ColumnSequence {
 		let key = ColumnSequenceKey::new(object, column.id);
 		match value {
 			Value::Int1(v) => GeneratorI8::set(txn, &key, v),
-			Value::Int2(v) => GeneratorI16::set(txn, &key, v),
+			Value::Int16(v) => GeneratorI16::set(txn, &key, v),
 			Value::Int32(v) => GeneratorI32::set(txn, &key, v),
 			Value::Int64(v) => GeneratorI64::set(txn, &key, v),
 			Value::Int128(v) => GeneratorI128::set(txn, &key, v),
 			Value::Uint1(v) => GeneratorU8::set(txn, &key, v),
-			Value::Uint2(v) => GeneratorU16::set(txn, &key, v),
+			Value::Uint16(v) => GeneratorU16::set(txn, &key, v),
 			Value::Uint32(v) => GeneratorU32::set(txn, &key, v),
 			Value::Uint64(v) => GeneratorU64::set(txn, &key, v),
 			Value::Uint128(v) => GeneratorU128::set(txn, &key, v),

@@ -30,7 +30,7 @@ impl IndexShape {
 	pub fn set_u16(&self, key: &mut EncodedIndexKey, index: usize, value: impl Into<u16>) {
 		let field = &self.fields[index];
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint2);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint16);
 		}
 		key.set_valid(index, true);
 

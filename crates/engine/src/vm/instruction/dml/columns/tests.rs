@@ -140,9 +140,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"i2",
-			ValueType::Int2,
+			ValueType::Int16,
 			ValueType::Int64,
-			vec![Value::Int2(7), Value::Int2(-3), Value::Int2(0), Value::Int2(i16::MAX)],
+			vec![Value::Int16(7), Value::Int16(-3), Value::Int16(0), Value::Int16(i16::MAX)],
 		),
 		spec(
 			"i4",
@@ -170,9 +170,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"u2",
-			ValueType::Uint2,
+			ValueType::Uint16,
 			ValueType::Uint32,
-			vec![Value::Uint2(0), Value::Uint2(u16::MAX), Value::Uint2(1), Value::Uint2(2)],
+			vec![Value::Uint16(0), Value::Uint16(u16::MAX), Value::Uint16(1), Value::Uint16(2)],
 		),
 		spec(
 			"u8",
@@ -343,7 +343,7 @@ fn fixture(specs: &[Spec]) -> Fixture {
 				name: Fragment::internal("d"),
 				namespace: namespace.id(),
 				value_type: ValueType::Utf8,
-				id_type: ValueType::Uint2,
+				id_type: ValueType::Uint16,
 			},
 		)
 		.unwrap();

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from "vitest";
 import {widen, widens} from "../../src/shape/widen";
-import {Float32Value, Float64Value, Int1Value, Int2Value, Int32Value, Int64Value, NoneValue, Uint1Value, Uint2Value, Utf8Value} from "../../src/value";
+import {Float32Value, Float64Value, Int1Value, Int16Value, Int32Value, Int64Value, NoneValue, Uint1Value, Uint16Value, Utf8Value} from "../../src/value";
 
 // A value shape names the type the caller wants to hold. The server picks the narrowest type a literal
 // fits, so a caller asking for an Int32Value must still get one for a column the server sent as Int1.
@@ -24,7 +24,7 @@ describe('widens', () => {
     it('refuses a wider source, since the target would drop range', () => {
         expect(widens('Int1', 'Int32')).toBe(false);
         expect(widens('Float32', 'Float64')).toBe(false);
-        expect(widens('Uint2', 'Uint64')).toBe(false);
+        expect(widens('Uint16', 'Uint64')).toBe(false);
     });
 
     it('refuses to cross between integer and float, since neither holds the other in full', () => {
@@ -34,7 +34,7 @@ describe('widens', () => {
 
     it('takes a signed target for an unsigned source only when strictly wider, since Uint1 reaches 255', () => {
         expect(widens('Int1', 'Uint1')).toBe(false);
-        expect(widens('Int2', 'Uint1')).toBe(true);
+        expect(widens('Int16', 'Uint1')).toBe(true);
         expect(widens('Int64', 'Uint32')).toBe(true);
         expect(widens('Int64', 'Uint64')).toBe(false);
     });
@@ -70,8 +70,8 @@ describe('widen', () => {
     });
 
     it('widens an unsigned source into a strictly wider signed target', () => {
-        const widened = widen(new Uint1Value(255), 'Int2');
-        expect(widened).toBeInstanceOf(Int2Value);
+        const widened = widen(new Uint1Value(255), 'Int16');
+        expect(widened).toBeInstanceOf(Int16Value);
         expect(widened.value).toBe(255);
     });
 
@@ -91,7 +91,7 @@ describe('widen', () => {
         expect(widen(wide, 'Int1')).toBe(wide);
         const text = new Utf8Value('7');
         expect(widen(text, 'Int32')).toBe(text);
-        const unsigned = new Uint2Value(7);
+        const unsigned = new Uint16Value(7);
         expect(widen(unsigned, 'Int1')).toBe(unsigned);
     });
 

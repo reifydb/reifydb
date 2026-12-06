@@ -51,7 +51,7 @@ fn test_set_utf8_with_dynamic_content() {
 fn test_set_values_with_mixed_dynamic_content() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Bool, ValueType::Utf8, ValueType::Float32, ValueType::Utf8, ValueType::Int2],
+		&[ValueType::Bool, ValueType::Utf8, ValueType::Float32, ValueType::Utf8, ValueType::Int16],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -60,7 +60,7 @@ fn test_set_values_with_mixed_dynamic_content() {
 		Value::Utf8("first_string".to_string()),
 		Value::Float32(OrderedF32::try_from(PI).unwrap()),
 		Value::Utf8("second_string".to_string()),
-		Value::Int2(-100),
+		Value::Int16(-100),
 	];
 
 	shape.set_values(&mut row, &values);
@@ -148,11 +148,11 @@ fn test_get_all_types_including_utf8() {
 		&[
 			ValueType::Bool,
 			ValueType::Int1,
-			ValueType::Int2,
+			ValueType::Int16,
 			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Uint1,
-			ValueType::Uint2,
+			ValueType::Uint16,
 			ValueType::Uint32,
 			ValueType::Uint64,
 			ValueType::Float32,
@@ -179,11 +179,11 @@ fn test_get_all_types_including_utf8() {
 
 	assert_eq!(values[0], Value::Bool(true));
 	assert_eq!(values[1], Value::Int1(-42));
-	assert_eq!(values[2], Value::Int2(-1000));
+	assert_eq!(values[2], Value::Int16(-1000));
 	assert_eq!(values[3], Value::Int32(-50000));
 	assert_eq!(values[4], Value::Int64(-3000000000));
 	assert_eq!(values[5], Value::Uint1(200));
-	assert_eq!(values[6], Value::Uint2(50000));
+	assert_eq!(values[6], Value::Uint16(50000));
 	assert_eq!(values[7], Value::Uint32(3000000000));
 	assert_eq!(values[8], Value::Uint64(15000000000000000000));
 	assert_eq!(values[9], Value::Float32(OrderedF32::try_from(2.5f32).unwrap()));
@@ -334,13 +334,13 @@ fn test_mixed_temporal_and_regular_types() {
 fn test_roundtrip_with_dynamic_content() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Utf8, ValueType::Int2, ValueType::Utf8, ValueType::Float32],
+		&[ValueType::Utf8, ValueType::Int16, ValueType::Utf8, ValueType::Float32],
 	);
 	let mut row = shape.allocate_pod();
 
 	let original_values = vec![
 		Value::Utf8("roundtrip_test".to_string()),
-		Value::Int2(32000),
+		Value::Int16(32000),
 		Value::Utf8("".to_string()),
 		Value::Float32(OrderedF32::try_from(1.5f32).unwrap()),
 	];
@@ -481,12 +481,12 @@ fn test_all_types_comprehensive() {
 		&[
 			ValueType::Bool,
 			ValueType::Int1,
-			ValueType::Int2,
+			ValueType::Int16,
 			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Int128,
 			ValueType::Uint1,
-			ValueType::Uint2,
+			ValueType::Uint16,
 			ValueType::Uint32,
 			ValueType::Uint64,
 			ValueType::Uint128,
@@ -507,12 +507,12 @@ fn test_all_types_comprehensive() {
 	let values = vec![
 		Value::Bool(true),
 		Value::Int1(-128),
-		Value::Int2(-32768),
+		Value::Int16(-32768),
 		Value::Int32(-2147483648),
 		Value::Int64(-9223372036854775808),
 		Value::Int128(-170141183460469231731687303715884105728),
 		Value::Uint1(255),
-		Value::Uint2(65535),
+		Value::Uint16(65535),
 		Value::Uint32(4294967295),
 		Value::Uint64(18446744073709551615),
 		Value::Uint128(340282366920938463463374607431768211455),
@@ -557,7 +557,7 @@ fn test_dictionary_id_roundtrip_u4() {
 
 #[test]
 fn test_dictionary_id_roundtrip_u2() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(10u64), ValueType::Uint2);
+	let constraint = TypeConstraint::dictionary(DictionaryId::from(10u64), ValueType::Uint16);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("category", constraint)]);
 
 	let mut row = shape.allocate_table();

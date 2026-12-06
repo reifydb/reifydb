@@ -19,7 +19,7 @@ fn test_from_u128_u1_overflow() {
 
 #[test]
 fn test_from_u128_u2() {
-	let id = DictionaryEntryId::from_u128(1000, ValueType::Uint2).unwrap();
+	let id = DictionaryEntryId::from_u128(1000, ValueType::Uint16).unwrap();
 	assert_eq!(id, DictionaryEntryId::U2(1000));
 	assert_eq!(id.to_u128(), 1000);
 }

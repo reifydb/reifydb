@@ -7,7 +7,7 @@ use reifydb_value::params::Params;
 fn setup() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
-	t.admin("CREATE DICTIONARY s::colors FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY s::colors FOR utf8 AS uint16");
 	t
 }
 

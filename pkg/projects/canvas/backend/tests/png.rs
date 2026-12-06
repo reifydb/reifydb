@@ -35,7 +35,7 @@ fn put_tile(db: &Database, tx: u8, ty: u8, pixels: &[u8]) {
 }
 
 fn png_of(db: &Database, tiles: &[(u8, u8)], scale: &str) -> Result<Vec<u8>, String> {
-	let keys = Value::List(tiles.iter().map(|&(tx, ty)| Value::Uint2(tile_key(tx, ty))).collect());
+	let keys = Value::List(tiles.iter().map(|&(tx, ty)| Value::Uint16(tile_key(tx, ty))).collect());
 	let mut map = HashMap::new();
 	map.insert("keys".to_string(), keys);
 	let rql = format!(

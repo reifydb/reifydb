@@ -7,7 +7,7 @@ use reifydb::{
 	Value,
 	arrow_array::{Array, ArrayRef},
 	arrow_schema::FieldRef,
-	core::value::column::factory::{any_typed, blob, int32, uint2},
+	core::value::column::factory::{any_typed, blob, int32, uint16},
 	routine::abi::{
 		Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo,
 		broadcast::row_of,
@@ -54,8 +54,8 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
 		match self.function {
-			TileFunction::TileKey | TileFunction::EditPixels => ValueType::Uint2,
-			TileFunction::TileKeys => ValueType::List(Box::new(ValueType::Uint2)),
+			TileFunction::TileKey | TileFunction::EditPixels => ValueType::Uint16,
+			TileFunction::TileKeys => ValueType::List(Box::new(ValueType::Uint16)),
 			TileFunction::PixelCount => ValueType::Int32,
 			TileFunction::Paint | TileFunction::Pack => ValueType::Blob,
 			TileFunction::ParsePixels | TileFunction::ParseSprite => edit_list_type(),
@@ -77,11 +77,11 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 				let mut keys: Vec<u16> = edits.iter().map(|edit| tile_key(edit.tx, edit.ty)).collect();
 				keys.sort_unstable();
 				keys.dedup();
-				let list = Value::List(keys.into_iter().map(Value::Uint2).collect());
+				let list = Value::List(keys.into_iter().map(Value::Uint16).collect());
 				Ok(any_typed(
 					ctx.fragment.text(),
 					(0..rows).map(|_| list.clone()),
-					ValueType::List(Box::new(ValueType::Uint2)),
+					ValueType::List(Box::new(ValueType::Uint16)),
 				))
 			}
 			TileFunction::PixelCount => {
@@ -139,7 +139,7 @@ fn edit_rows(
 		let edit = decode_edit(edits.value(row_of(edits.len(), row))).map_err(|reason| failed(ctx, reason))?;
 		keys.push(value(&edit));
 	}
-	Ok(uint2(ctx.fragment.text(), keys))
+	Ok(uint16(ctx.fragment.text(), keys))
 }
 
 fn group_by_tile(edits: Vec<TileEdit>) -> EditsByTile {
@@ -159,12 +159,12 @@ fn paint_rows(
 	let tiles = blobs(ctx, 0, &tiles_view)?;
 	let keys_view = ColumnView::try_from(&args[1])?;
 	let keys = match &keys_view.data {
-		ViewData::Uint2(keys) => keys,
+		ViewData::Uint16(keys) => keys,
 		_ => {
 			return Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 1,
-				expected: vec![ValueType::Uint2],
+				expected: vec![ValueType::Uint16],
 				actual: keys_view.get_type(),
 			});
 		}
@@ -185,11 +185,11 @@ fn paint_rows(
 
 fn pack_rows(ctx: &FunctionContext<'_>, args: &[(FieldRef, ArrayRef)]) -> Result<(FieldRef, ArrayRef), RoutineError> {
 	let keys_view = ColumnView::try_from(&args[0])?;
-	let ViewData::Uint2(keys) = &keys_view.data else {
+	let ViewData::Uint16(keys) = &keys_view.data else {
 		return Err(RoutineError::FunctionInvalidArgumentType {
 			function: ctx.fragment.clone(),
 			argument_index: 0,
-			expected: vec![ValueType::Uint2],
+			expected: vec![ValueType::Uint16],
 			actual: keys_view.get_type(),
 		});
 	};

@@ -12,14 +12,14 @@ use crate::{CatalogStore, test_utils::create_test_column};
 fn test_ok() {
 	let mut txn = create_test_admin_transaction();
 	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int1), vec![]);
-	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int2), vec![]);
+	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int16), vec![]);
 	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int32), vec![]);
 
 	let result = CatalogStore::get_column(&mut Transaction::Admin(&mut txn), ColumnId(16386)).unwrap();
 
 	assert_eq!(result.id, ColumnId(16386));
 	assert_eq!(result.name, "col_2");
-	assert_eq!(result.constraint.get_type(), ValueType::Int2);
+	assert_eq!(result.constraint.get_type(), ValueType::Int16);
 	assert!(!result.auto_increment);
 }
 
@@ -27,7 +27,7 @@ fn test_ok() {
 fn test_not_found() {
 	let mut txn = create_test_admin_transaction();
 	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int1), vec![]);
-	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int2), vec![]);
+	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int16), vec![]);
 	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int32), vec![]);
 
 	let err = CatalogStore::get_column(&mut Transaction::Admin(&mut txn), ColumnId(4)).unwrap_err();

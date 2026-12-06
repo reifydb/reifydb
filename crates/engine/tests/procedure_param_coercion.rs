@@ -15,8 +15,8 @@ const ADD: &str = "CALL test::add($id, $note, $count)";
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::rows { id: int32, note: Option(utf8), count: Option(int2) }");
-	t.admin("CREATE PROCEDURE test::add { id: int32, note: Option(utf8), count: Option(int2) } AS { \
+	t.admin("CREATE TABLE test::rows { id: int32, note: Option(utf8), count: Option(int16) }");
+	t.admin("CREATE PROCEDURE test::add { id: int32, note: Option(utf8), count: Option(int16) } AS { \
 		 INSERT test::rows [{ id: $id, note: $note, count: $count }]; map { note: $note, count: $count } }");
 	t
 }
@@ -52,7 +52,7 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 		named(vec![
 			("id", Value::Int32(1)),
 			("note", Value::none_of(ValueType::Utf8)),
-			("count", Value::none_of(ValueType::Int2)),
+			("count", Value::none_of(ValueType::Int16)),
 		]),
 	)
 	.expect("typed none into Option(utf8)");
@@ -76,7 +76,7 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 	assert_eq!(
 		column(&stored, "count").get_value(0),
 		Value::None {
-			inner: ValueType::Int2
+			inner: ValueType::Int16
 		}
 	);
 }
@@ -102,7 +102,7 @@ fn an_untyped_none_binds_as_a_none_of_the_parameter_type() {
 	assert_eq!(
 		column(&frames, "count").get_value(0),
 		Value::None {
-			inner: ValueType::Int2
+			inner: ValueType::Int16
 		}
 	);
 }
@@ -117,17 +117,17 @@ fn a_value_binds_as_the_parameter_type_and_is_stored() {
 		named(vec![
 			("id", Value::Int32(1)),
 			("note", Value::Utf8("hello".to_string())),
-			("count", Value::Int2(3)),
+			("count", Value::Int16(3)),
 		]),
 	)
 	.expect("value into Option(utf8)");
 
 	assert_eq!(column(&frames, "note").get_value(0), Value::Utf8("hello".to_string()));
-	assert_eq!(column(&frames, "count").get_value(0), Value::Int2(3));
+	assert_eq!(column(&frames, "count").get_value(0), Value::Int16(3));
 
 	let stored = t.query("FROM test::rows");
 	assert_eq!(column(&stored, "note").get_value(0), Value::Utf8("hello".to_string()));
-	assert_eq!(column(&stored, "count").get_value(0), Value::Int2(3));
+	assert_eq!(column(&stored, "count").get_value(0), Value::Int16(3));
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn a_wrong_typed_argument_is_a_cast_error_naming_the_parameter() {
 			("count", Value::Utf8("abc".to_string())),
 		]),
 	)
-	.expect_err("utf8 into Option(int2) must fail");
+	.expect_err("utf8 into Option(int16) must fail");
 
 	assert_eq!(err.code, "CAST_002", "{err:?}");
 	assert_eq!(err.fragment.text(), "count", "the cast error must name the parameter: {err:?}");
@@ -188,7 +188,7 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 	let frames = call(
 		&t,
 		"CALL test::add()",
-		named(vec![("id", Value::Int32(1)), ("note", Value::none()), ("count", Value::Int2(7))]),
+		named(vec![("id", Value::Int32(1)), ("note", Value::none()), ("count", Value::Int16(7))]),
 	)
 	.expect("named params bound by name");
 
@@ -200,7 +200,7 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 			inner: ValueType::Utf8
 		}
 	);
-	assert_eq!(column(&frames, "count").get_value(0), Value::Int2(7));
+	assert_eq!(column(&frames, "count").get_value(0), Value::Int16(7));
 
 	let stored = t.query("FROM test::rows");
 	assert_eq!(
@@ -209,7 +209,7 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 			inner: ValueType::Utf8
 		}
 	);
-	assert_eq!(column(&stored, "count").get_value(0), Value::Int2(7));
+	assert_eq!(column(&stored, "count").get_value(0), Value::Int16(7));
 }
 
 #[test]
@@ -237,8 +237,8 @@ fn parity_engine() -> TestEngine {
 	t.admin(
 		"CREATE PROCEDURE test::text_opt { v: Option(utf8) } AS { INSERT test::text_opt_rows [{ v: $v }]; map { v: $v } }",
 	);
-	t.admin("CREATE PROCEDURE test::int2_plain { v: int2 } AS { map { v: $v } }");
-	t.admin("CREATE PROCEDURE test::int2_opt { v: Option(int2) } AS { map { v: $v } }");
+	t.admin("CREATE PROCEDURE test::int16_plain { v: int16 } AS { map { v: $v } }");
+	t.admin("CREATE PROCEDURE test::int16_opt { v: Option(int16) } AS { map { v: $v } }");
 	t.admin("CREATE PROCEDURE test::int32_plain { v: int32 } AS { map { v: $v } }");
 	t.admin("CREATE PROCEDURE test::int32_opt { v: Option(int32) } AS { map { v: $v } }");
 	t
@@ -269,13 +269,13 @@ fn int32_into_utf8_and_into_option_utf8_both_bind_the_text() {
 }
 
 #[test]
-fn text_into_int2_and_into_option_int2_both_fail_with_the_same_cast_error() {
+fn text_into_int16_and_into_option_int16_both_fail_with_the_same_cast_error() {
 	let t = parity_engine();
 
-	let plain = call(&t, "CALL test::int2_plain($v)", named(vec![("v", Value::Utf8("abc".to_string()))]))
-		.expect_err("utf8 into int2 must fail");
-	let opt = call(&t, "CALL test::int2_opt($v)", named(vec![("v", Value::Utf8("abc".to_string()))]))
-		.expect_err("utf8 into Option(int2) must fail");
+	let plain = call(&t, "CALL test::int16_plain($v)", named(vec![("v", Value::Utf8("abc".to_string()))]))
+		.expect_err("utf8 into int16 must fail");
+	let opt = call(&t, "CALL test::int16_opt($v)", named(vec![("v", Value::Utf8("abc".to_string()))]))
+		.expect_err("utf8 into Option(int16) must fail");
 
 	assert_eq!(plain.code, "CAST_002", "{plain:?}");
 	assert_eq!(opt.code, plain.code, "{opt:?}");

@@ -8,10 +8,10 @@ CREATE MIGRATION 'uptime_tables' {
         interval: duration,
         timeout: duration,
         http_method: Option(utf8),
-        expected_status: Option(int2),
+        expected_status: Option(int16),
         keyword: Option(utf8),
         expected_ip: Option(utf8),
-        failure_threshold: int2,
+        failure_threshold: int16,
         enabled: bool,
         created_at: datetime,
         last_checked_at: Option(datetime),
@@ -28,7 +28,7 @@ CREATE MIGRATION 'uptime_tables' {
         checked_at: datetime,
         success: bool,
         response_time: Option(duration),
-        status_code: Option(int2),
+        status_code: Option(int16),
         error: Option(utf8)
     };
     create table uptime::monitor_regions {
@@ -55,7 +55,7 @@ CREATE MIGRATION 'uptime_tables' {
         status_page_id: uuid7,
         owner: identity_id,
         monitor_id: uuid7,
-        position: int2
+        position: int16
     };
     create table uptime::probes {
         id: identity_id,

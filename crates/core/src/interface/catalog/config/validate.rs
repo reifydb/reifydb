@@ -34,7 +34,7 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::QueryRowBatchSize => match value {
-				Value::Uint2(0) => Err("QUERY_ROW_BATCH_SIZE must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("QUERY_ROW_BATCH_SIZE must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::QueryBytes => match value {
@@ -85,11 +85,11 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::MultiPointBufferShards => match value {
-				Value::Uint2(0) => Err("MULTI_POINT_BUFFER_SHARDS must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("MULTI_POINT_BUFFER_SHARDS must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::MultiRangeBufferShards => match value {
-				Value::Uint2(0) => Err("MULTI_RANGE_BUFFER_SHARDS must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("MULTI_RANGE_BUFFER_SHARDS must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::MultiFlushInterval => match value {
@@ -186,11 +186,11 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::FlowActorBatchSize => match value {
-				Value::Uint2(0) => Err("FLOW_ACTOR_BATCH_SIZE must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("FLOW_ACTOR_BATCH_SIZE must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::FlowCommitterShards => match value {
-				Value::Uint2(0) => Err("FLOW_COMMITTER_SHARDS must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("FLOW_COMMITTER_SHARDS must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::SubscriptionWaitTimeout => match value {
@@ -220,27 +220,27 @@ impl ConfigKey {
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsAsync => match value {
-				Value::Uint2(0) => Err("THREADS_ASYNC must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("THREADS_ASYNC must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsCoordination => match value {
-				Value::Uint2(0) => Err("THREADS_COORDINATION must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("THREADS_COORDINATION must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsFlow => match value {
-				Value::Uint2(0) => Err("THREADS_FLOW must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("THREADS_FLOW must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsTask => match value {
-				Value::Uint2(0) => Err("THREADS_TASK must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("THREADS_TASK must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsCompute => match value {
-				Value::Uint2(0) => Err("THREADS_COMPUTE must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("THREADS_COMPUTE must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::ThreadsMaintenance => match value {
-				Value::Uint2(0) => Err("THREADS_MAINTENANCE must be greater than zero".to_string()),
+				Value::Uint16(0) => Err("THREADS_MAINTENANCE must be greater than zero".to_string()),
 				_ => Ok(()),
 			},
 			ConfigKey::SubscriptionWorkerThreads => Ok(()),

@@ -24,7 +24,7 @@ fn test_find_dictionary_exists() {
 		namespace: test_namespace.id(),
 		name: Fragment::internal("test_dict"),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint2,
+		id_type: ValueType::Uint16,
 	};
 
 	let created = CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
@@ -37,7 +37,7 @@ fn test_find_dictionary_exists() {
 	assert_eq!(found.name, created.name);
 	assert_eq!(found.namespace, created.namespace);
 	assert_eq!(found.value_type, ValueType::Utf8);
-	assert_eq!(found.id_type, ValueType::Uint2);
+	assert_eq!(found.id_type, ValueType::Uint16);
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn test_find_dictionary_by_name_different_namespace() {
 		namespace: namespace1.id(),
 		name: Fragment::internal("shared_name"),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint2,
+		id_type: ValueType::Uint16,
 	};
 
 	CatalogStore::create_dictionary(&mut txn, to_create).unwrap();

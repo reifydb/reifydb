@@ -19,7 +19,7 @@ use crate::{
 fn test_ok() {
 	let mut txn = create_test_admin_transaction();
 	ensure_test_table(&mut txn);
-	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int2), vec![]);
+	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int16), vec![]);
 
 	let policy = ColumnPropertyKind::Saturation(ColumnSaturationStrategy::Error);
 
@@ -41,7 +41,7 @@ fn test_create_column_property_duplicate_error() {
 			namespace_name: "namespace".to_string(),
 			object_name: "table".to_string(),
 			column: "col1".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int2),
+			constraint: TypeConstraint::unconstrained(ValueType::Int16),
 			properties: vec![],
 			index: ColumnIndex(0),
 			auto_increment: false,

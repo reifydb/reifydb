@@ -14,7 +14,7 @@ fn casts_widths_that_fit() {
 
 #[test]
 fn rejects_out_of_range_and_negative() {
-	let cfg = config(vec![("hi", Value::Uint2(256)), ("neg", Value::Int1(-1))]);
+	let cfg = config(vec![("hi", Value::Uint16(256)), ("neg", Value::Int1(-1))]);
 	assert_eq!(rejected(cfg.u8("hi"), "hi"), "CONV_007", "256 exceeds u8::MAX");
 	assert_eq!(rejected(cfg.u8("neg"), "neg"), "CONV_007", "negative does not coerce to unsigned");
 }

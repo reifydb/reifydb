@@ -4,7 +4,7 @@
 use std::sync::LazyLock;
 
 use arrow_buffer::{BooleanBuffer, NullBuffer};
-use reifydb_core::value::column::{factory::int2, nulls::with_nulls};
+use reifydb_core::value::column::{factory::int16, nulls::with_nulls};
 use reifydb_routine_abi::context::FunctionContext;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
@@ -28,7 +28,7 @@ fn ctx() -> FunctionContext<'static> {
 #[test]
 fn error_policy_raises_number_out_of_range() {
 	let ctx = ctx();
-	let data = int2("value", [300]);
+	let data = int16("value", [300]);
 	let input = ColumnView::try_from(&data).unwrap();
 	let err = coerce_column(&ctx, &input, ValueType::Int1, CoerceMode::Error).unwrap_err();
 	assert_eq!(err.into_diagnostic().code, "NUMBER_002");
@@ -37,7 +37,7 @@ fn error_policy_raises_number_out_of_range() {
 #[test]
 fn option_shape_and_nones_are_preserved() {
 	let ctx = ctx();
-	let inner = int2("value", [1, 2, 3]);
+	let inner = int16("value", [1, 2, 3]);
 	let data = with_nulls(inner, NullBuffer::new(BooleanBuffer::from(vec![true, false, true]))).unwrap();
 	let input = ColumnView::try_from(&data).unwrap();
 	let cast = coerce_column(&ctx, &input, ValueType::Int32, CoerceMode::Error).unwrap();

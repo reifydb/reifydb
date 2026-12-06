@@ -19,12 +19,12 @@ interface Numeric {
 
 const NUMERIC: Readonly<Record<string, Numeric>> = {
     Int1: {kind: 'int', bits: 8},
-    Int2: {kind: 'int', bits: 16},
+    Int16: {kind: 'int', bits: 16},
     Int32: {kind: 'int', bits: 32},
     Int64: {kind: 'int', bits: 64},
     Int128: {kind: 'int', bits: 128},
     Uint1: {kind: 'uint', bits: 8},
-    Uint2: {kind: 'uint', bits: 16},
+    Uint16: {kind: 'uint', bits: 16},
     Uint32: {kind: 'uint', bits: 32},
     Uint64: {kind: 'uint', bits: 64},
     Uint128: {kind: 'uint', bits: 128},
@@ -49,7 +49,7 @@ export function widens(target: string, actual: Type): boolean {
         return a.kind === 'uint' && t.bits >= a.bits;
     }
     // A signed target holds an unsigned source only when it is strictly wider: Uint1 reaches 255,
-    // which an Int1 cannot hold, but an Int2 can.
+    // which an Int1 cannot hold, but an Int16 can.
     return a.kind === 'int' ? t.bits >= a.bits : t.bits > a.bits;
 }
 

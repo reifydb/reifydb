@@ -43,7 +43,7 @@ fn engine() -> TestEngine {
 
 fn engine_with_batch(batch: u16) -> TestEngine {
 	let t = engine();
-	t.set_config(ConfigKey::QueryRowBatchSize, Value::Uint2(batch));
+	t.set_config(ConfigKey::QueryRowBatchSize, Value::Uint16(batch));
 	t
 }
 

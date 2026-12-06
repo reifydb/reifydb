@@ -37,10 +37,10 @@ pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
 		ty,
 		ValueType::Bool
 			| ValueType::Float32 | ValueType::Float64
-			| ValueType::Int1 | ValueType::Int2
+			| ValueType::Int1 | ValueType::Int16
 			| ValueType::Int32 | ValueType::Int64
 			| ValueType::Int128 | ValueType::Uint1
-			| ValueType::Uint2 | ValueType::Uint32
+			| ValueType::Uint16 | ValueType::Uint32
 			| ValueType::Uint64 | ValueType::Uint128
 			| ValueType::Date | ValueType::DateTime
 			| ValueType::Time | ValueType::Duration
@@ -292,8 +292,8 @@ impl KeySerializer {
 				self.buffer.push(ValueKind::Int1.byte());
 				self.extend_i8(*i);
 			}
-			Value::Int2(i) => {
-				self.buffer.push(ValueKind::Int2.byte());
+			Value::Int16(i) => {
+				self.buffer.push(ValueKind::Int16.byte());
 				self.extend_i16(*i);
 			}
 			Value::Int32(i) => {
@@ -317,8 +317,8 @@ impl KeySerializer {
 				self.buffer.push(ValueKind::Uint1.byte());
 				self.extend_u8(*u);
 			}
-			Value::Uint2(u) => {
-				self.buffer.push(ValueKind::Uint2.byte());
+			Value::Uint16(u) => {
+				self.buffer.push(ValueKind::Uint16.byte());
 				self.extend_u16(*u);
 			}
 			Value::Uint32(u) => {

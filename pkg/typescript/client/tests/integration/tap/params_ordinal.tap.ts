@@ -57,11 +57,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 42}]);
         });
 
-        it('int2_param', async () => {
+        it('int16_param', async () => {
             const frames = await wsClient.command(
                 "MAP {result: $1}",
                 [1234],
-                [Shape.object({result: Shape.int2()})]
+                [Shape.object({result: Shape.int16()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 1234}]);
@@ -107,11 +107,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 255}]);
         });
 
-        it('uint2_param', async () => {
+        it('uint16_param', async () => {
             const frames = await wsClient.command(
                 "MAP {result: $1}",
                 [65535],
-                [Shape.object({result: Shape.uint2()})]
+                [Shape.object({result: Shape.uint16()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 65535}]);
@@ -199,11 +199,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 42}]);
         });
 
-        it('int2_param', async () => {
+        it('int16_param', async () => {
             const frames = await wsClient.query(
                 "MAP {result: $1}",
                 [1234],
-                [Shape.object({result: Shape.int2()})]
+                [Shape.object({result: Shape.int16()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 1234}]);
@@ -249,11 +249,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 255}]);
         });
 
-        it('uint2_param', async () => {
+        it('uint16_param', async () => {
             const frames = await wsClient.query(
                 "MAP {result: $1}",
                 [65535],
-                [Shape.object({result: Shape.uint2()})]
+                [Shape.object({result: Shape.uint16()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 65535}]);

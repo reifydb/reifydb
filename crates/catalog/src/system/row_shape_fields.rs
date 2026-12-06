@@ -33,7 +33,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: FIELD_INDEX,
 					name: "field_index".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint2),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint16),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

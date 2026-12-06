@@ -66,7 +66,7 @@ pub(crate) fn run_query_plan(
 	let context = Arc::new(QueryContext {
 		services: services.clone(),
 		source: None,
-		batch_size: services.catalog.get_config_uint2(ConfigKey::QueryRowBatchSize) as u64,
+		batch_size: services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
 		params,
 		symbols: symbols.clone(),
 		identity,

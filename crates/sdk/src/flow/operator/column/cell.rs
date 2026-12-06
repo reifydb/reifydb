@@ -67,12 +67,12 @@ macro_rules! impl_cell {
 }
 
 impl_cell!(u8, ValueKind::Uint1, 0, u8_column, |v| v);
-impl_cell!(u16, ValueKind::Uint2, 0, u16_column, |v| v);
+impl_cell!(u16, ValueKind::Uint16, 0, u16_column, |v| v);
 impl_cell!(u32, ValueKind::Uint32, 0, u32_column, |v| v);
 impl_cell!(u64, ValueKind::Uint64, 0, u64_column, |v| v);
 impl_cell!(u128, ValueKind::Uint128, 0, u128_column, |v| v);
 impl_cell!(i8, ValueKind::Int1, 0, i8_column, |v| v);
-impl_cell!(i16, ValueKind::Int2, 0, i16_column, |v| v);
+impl_cell!(i16, ValueKind::Int16, 0, i16_column, |v| v);
 impl_cell!(i32, ValueKind::Int32, 0, i32_column, |v| v);
 impl_cell!(i64, ValueKind::Int64, 0, i64_column, |v| v);
 impl_cell!(i128, ValueKind::Int128, 0, i128_column, |v| v);

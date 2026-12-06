@@ -66,7 +66,7 @@ fn symbols() -> Dictionary {
 		namespace: NamespaceId(1),
 		name: "symbols".to_string(),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint2,
+		id_type: ValueType::Uint16,
 	}
 }
 

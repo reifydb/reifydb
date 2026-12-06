@@ -79,11 +79,11 @@ pub(crate) fn try_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 	}
 	match &view.data {
 		ViewData::Int1(c) => try_rle_fixed!(c, ValueType::Int1, 1),
-		ViewData::Int2(c) => try_rle_fixed!(c, ValueType::Int2, 2),
+		ViewData::Int16(c) => try_rle_fixed!(c, ValueType::Int16, 2),
 		ViewData::Int32(c) => try_rle_fixed!(c, ValueType::Int32, 4),
 		ViewData::Int64(c) => try_rle_fixed!(c, ValueType::Int64, 8),
 		ViewData::Uint1(c) => try_rle_fixed!(c, ValueType::Uint1, 1),
-		ViewData::Uint2(c) => try_rle_fixed!(c, ValueType::Uint2, 2),
+		ViewData::Uint16(c) => try_rle_fixed!(c, ValueType::Uint16, 2),
 		ViewData::Uint32(c) => try_rle_fixed!(c, ValueType::Uint32, 4),
 		ViewData::Uint64(c) => try_rle_fixed!(c, ValueType::Uint64, 8),
 		ViewData::Int128(c) => try_rle_fixed!(slice: &wides::<i128>(c), ValueType::Int128, 16),

@@ -182,10 +182,10 @@ pub(crate) fn column_type(kind: ValueKind) -> Result<ValueType, SdkError> {
 	if !matches!(
 		kind,
 		ValueKind::Bool
-			| ValueKind::Uint1 | ValueKind::Uint2
+			| ValueKind::Uint1 | ValueKind::Uint16
 			| ValueKind::Uint32 | ValueKind::Uint64
 			| ValueKind::Uint128 | ValueKind::Int1
-			| ValueKind::Int2 | ValueKind::Int32
+			| ValueKind::Int16 | ValueKind::Int32
 			| ValueKind::Int64 | ValueKind::Int128
 			| ValueKind::Float32 | ValueKind::Float64
 			| ValueKind::Date | ValueKind::DateTime

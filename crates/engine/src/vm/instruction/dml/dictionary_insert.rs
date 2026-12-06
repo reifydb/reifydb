@@ -75,7 +75,7 @@ pub(crate) fn insert_dictionary(
 	let execution_context = Arc::new(QueryContext {
 		services: services.clone(),
 		source: None,
-		batch_size: services.catalog.get_config_uint2(ConfigKey::QueryRowBatchSize) as u64,
+		batch_size: services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
 		params: Params::None,
 		symbols: symbols.clone(),
 		identity: caller,
@@ -185,7 +185,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 				.collect();
 			factory::uint1("id", vals)
 		}
-		ValueType::Uint2 => {
+		ValueType::Uint16 => {
 			let vals: Vec<u16> = ids
 				.iter()
 				.map(|id| match id {
@@ -193,7 +193,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 					_ => 0,
 				})
 				.collect();
-			factory::uint2("id", vals)
+			factory::uint16("id", vals)
 		}
 		ValueType::Uint32 => {
 			let vals: Vec<u32> = ids

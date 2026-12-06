@@ -71,11 +71,11 @@ pub(crate) fn text_to_integer(
 								base_fragment
 							)
 						}
-						ValueType::Int2 => {
+						ValueType::Int16 => {
 							parse_and_push!(
 								parse_int,
 								i16,
-								ValueType::Int2,
+								ValueType::Int16,
 								out,
 								temp_fragment,
 								base_fragment
@@ -121,11 +121,11 @@ pub(crate) fn text_to_integer(
 								base_fragment
 							)
 						}
-						ValueType::Uint2 => {
+						ValueType::Uint16 => {
 							parse_and_push!(
 								parse_uint,
 								u16,
-								ValueType::Uint2,
+								ValueType::Uint16,
 								out,
 								temp_fragment,
 								base_fragment

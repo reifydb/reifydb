@@ -34,12 +34,12 @@ fn none_inner(l: &Value, r: &Value) -> Option<ValueType> {
 fn value_is_zero(v: &Value) -> bool {
 	match v {
 		Value::Int1(x) => SafeDiv::is_zero(x),
-		Value::Int2(x) => SafeDiv::is_zero(x),
+		Value::Int16(x) => SafeDiv::is_zero(x),
 		Value::Int32(x) => SafeDiv::is_zero(x),
 		Value::Int64(x) => SafeDiv::is_zero(x),
 		Value::Int128(x) => SafeDiv::is_zero(x),
 		Value::Uint1(x) => SafeDiv::is_zero(x),
-		Value::Uint2(x) => SafeDiv::is_zero(x),
+		Value::Uint16(x) => SafeDiv::is_zero(x),
 		Value::Uint32(x) => SafeDiv::is_zero(x),
 		Value::Uint64(x) => SafeDiv::is_zero(x),
 		Value::Uint128(x) => SafeDiv::is_zero(x),
@@ -173,12 +173,12 @@ macro_rules! right_arms {
 	($r:expr, $la:expr, $op:ident, $fallback:expr) => {
 		match $r {
 			Value::Int1(b) => $op($la, b),
-			Value::Int2(b) => $op($la, b),
+			Value::Int16(b) => $op($la, b),
 			Value::Int32(b) => $op($la, b),
 			Value::Int64(b) => $op($la, b),
 			Value::Int128(b) => $op($la, b),
 			Value::Uint1(b) => $op($la, b),
-			Value::Uint2(b) => $op($la, b),
+			Value::Uint16(b) => $op($la, b),
 			Value::Uint32(b) => $op($la, b),
 			Value::Uint64(b) => $op($la, b),
 			Value::Uint128(b) => $op($la, b),
@@ -194,12 +194,12 @@ macro_rules! value_arith_dispatch {
 	($l:expr, $r:expr, $op:ident, $fallback:expr) => {
 		match $l {
 			Value::Int1(a) => right_arms!($r, a, $op, $fallback),
-			Value::Int2(a) => right_arms!($r, a, $op, $fallback),
+			Value::Int16(a) => right_arms!($r, a, $op, $fallback),
 			Value::Int32(a) => right_arms!($r, a, $op, $fallback),
 			Value::Int64(a) => right_arms!($r, a, $op, $fallback),
 			Value::Int128(a) => right_arms!($r, a, $op, $fallback),
 			Value::Uint1(a) => right_arms!($r, a, $op, $fallback),
-			Value::Uint2(a) => right_arms!($r, a, $op, $fallback),
+			Value::Uint16(a) => right_arms!($r, a, $op, $fallback),
 			Value::Uint32(a) => right_arms!($r, a, $op, $fallback),
 			Value::Uint64(a) => right_arms!($r, a, $op, $fallback),
 			Value::Uint128(a) => right_arms!($r, a, $op, $fallback),

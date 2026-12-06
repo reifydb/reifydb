@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { Uint2Value } from '@reifydb/core'
+import { Uint16Value } from '@reifydb/core'
 import type { CanvasClient } from './client'
 import { bytes, numeric, version } from './client'
 import { TILES_PER_SIDE } from './geometry'
@@ -72,6 +72,6 @@ export class TileStream {
   }
 }
 
-function chunkKeys(firstRow: number): Uint2Value[] {
-  return Array.from({ length: CHUNK_ROWS * TILES_PER_SIDE }, (_, i) => new Uint2Value(firstRow * TILES_PER_SIDE + i))
+function chunkKeys(firstRow: number): Uint16Value[] {
+  return Array.from({ length: CHUNK_ROWS * TILES_PER_SIDE }, (_, i) => new Uint16Value(firstRow * TILES_PER_SIDE + i))
 }

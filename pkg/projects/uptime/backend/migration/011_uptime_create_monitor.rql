@@ -1,8 +1,8 @@
 CREATE MIGRATION 'uptime_create_monitor' {
     create procedure uptime::create_monitor {
         id: uuid7, name: utf8, kind: utf8, target: utf8, interval: duration, timeout: duration,
-        http_method: Option(utf8), expected_status: Option(int2), keyword: Option(utf8),
-        expected_ip: Option(utf8), failure_threshold: int2, enabled: bool
+        http_method: Option(utf8), expected_status: Option(int16), keyword: Option(utf8),
+        expected_ip: Option(utf8), failure_threshold: int16, enabled: bool
     } as {
         assert { text::length(text::trim($name)) > 0 and text::length(text::trim($name)) <= 200 }
             "name must be between 1 and 200 characters";

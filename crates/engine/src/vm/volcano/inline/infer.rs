@@ -43,7 +43,7 @@ impl InlineDataNode {
 	fn shared_integer_type(mut types: Vec<ValueType>) -> ValueType {
 		let rank = |ty: &ValueType| match ty {
 			ValueType::Int1 | ValueType::Uint1 => 0,
-			ValueType::Int2 | ValueType::Uint2 => 1,
+			ValueType::Int16 | ValueType::Uint16 => 1,
 			ValueType::Int32 | ValueType::Uint32 => 2,
 			ValueType::Int64 | ValueType::Uint64 => 3,
 			_ => 4,

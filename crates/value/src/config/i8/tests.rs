@@ -14,7 +14,7 @@ fn casts_widths_that_fit() {
 
 #[test]
 fn rejects_out_of_range() {
-	let cfg = config(vec![("hi", Value::Int2(128)), ("lo", Value::Int2(-129)), ("u", Value::Uint1(200))]);
+	let cfg = config(vec![("hi", Value::Int16(128)), ("lo", Value::Int16(-129)), ("u", Value::Uint1(200))]);
 	assert_eq!(rejected(cfg.i8("hi"), "hi"), "CONV_007", "128 exceeds i8::MAX");
 	assert_eq!(rejected(cfg.i8("lo"), "lo"), "CONV_007", "-129 below i8::MIN");
 	assert_eq!(rejected(cfg.i8("u"), "u"), "CONV_007", "200 exceeds i8::MAX");

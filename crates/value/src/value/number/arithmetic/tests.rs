@@ -7,8 +7,8 @@ use crate::value::{ordered_f32::OrderedF32, ordered_f64::OrderedF64};
 fn int32(v: i32) -> Value {
 	Value::Int32(v)
 }
-fn int2(v: i16) -> Value {
-	Value::Int2(v)
+fn int16(v: i16) -> Value {
+	Value::Int16(v)
 }
 fn uint32(v: u32) -> Value {
 	Value::Uint32(v)
@@ -19,7 +19,7 @@ fn dec(v: i64) -> Value {
 
 #[test]
 fn add_int_pair_promotes_to_int128() {
-	assert_eq!(int2(3).checked_add(&int32(4)), Some(Value::Int128(7)));
+	assert_eq!(int16(3).checked_add(&int32(4)), Some(Value::Int128(7)));
 	assert_eq!(int32(3).checked_add(&int32(4)), Some(Value::Int128(7)));
 }
 
@@ -112,7 +112,7 @@ fn non_numeric_operand_is_none() {
 
 #[test]
 fn retraction_invariant_exact_for_integers() {
-	let cases = [(int32(100), int32(7)), (int2(30), int32(9)), (uint32(50), uint32(8)), (dec(1000), dec(123))];
+	let cases = [(int32(100), int32(7)), (int16(30), int32(9)), (uint32(50), uint32(8)), (dec(1000), dec(123))];
 	for (r, x) in cases {
 		let added = r.checked_add(&x).unwrap();
 		let restored = added.checked_sub(&x).unwrap();

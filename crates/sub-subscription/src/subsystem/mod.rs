@@ -185,7 +185,7 @@ impl SubscriptionSubsystem {
 		if cfg!(reifydb_single_threaded) {
 			return 1;
 		}
-		let configured = catalog.get_config_uint2(ConfigKey::SubscriptionWorkerThreads) as usize;
+		let configured = catalog.get_config_uint16(ConfigKey::SubscriptionWorkerThreads) as usize;
 		if configured == 0 {
 			spawner.pools().coordination_thread_count()
 		} else {

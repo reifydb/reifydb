@@ -28,7 +28,7 @@ fn every_displayed_type_parses_back_to_itself() {
 		ValueType::Tuple(Vec::new()),
 		ValueType::Record(vec![
 			("a".to_string(), ValueType::Utf8),
-			("b".to_string(), ValueType::List(Box::new(ValueType::Uint2))),
+			("b".to_string(), ValueType::List(Box::new(ValueType::Uint16))),
 		]),
 		ValueType::Record(Vec::new()),
 		ValueType::Digest {

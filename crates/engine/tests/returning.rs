@@ -220,7 +220,7 @@ fn test_table_update_returning_decodes_dictionary_column() {
 	// different things depending on which statement produced the row.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 	t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }]"#);
 
@@ -237,7 +237,7 @@ fn test_table_delete_returning_decodes_dictionary_column() {
 	// so a caller can act on it without a second lookup against the dictionary.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 	t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }]"#);
 
@@ -254,7 +254,7 @@ fn test_ringbuffer_update_returning_decodes_dictionary_column() {
 	// reports the dictionary value, exactly as a table update does.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin(
 		"CREATE RINGBUFFER test::rb { a: int32, sym: utf8 with { dictionary: test::syms } } WITH { capacity: 10 }",
 	);
@@ -271,7 +271,7 @@ fn test_ringbuffer_update_returning_decodes_dictionary_column() {
 fn test_ringbuffer_delete_returning_decodes_dictionary_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin(
 		"CREATE RINGBUFFER test::rb { a: int32, sym: utf8 with { dictionary: test::syms } } WITH { capacity: 10 }",
 	);
@@ -289,7 +289,7 @@ fn test_series_update_returning_decodes_dictionary_column() {
 	// Parity with the table and ringbuffer paths: the dictionary value, not the entry id.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE SERIES test::s { ts: int64, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
 	t.command(r#"INSERT test::s [{ ts: 1000, sym: "alpha" }]"#);
 
@@ -358,7 +358,7 @@ fn test_series_delete_filtered_returning_decodes_dictionary_column() {
 	// The filtered delete evaluates RETURNING against the input pipeline columns.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE SERIES test::s { ts: int64, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
 	t.command(r#"INSERT test::s [{ ts: 1000, sym: "alpha" }]"#);
 
@@ -374,7 +374,7 @@ fn test_queue_insert_returning_decodes_dictionary_column() {
 	// Queues are insert-only, so this is the whole RETURNING surface for the kind.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE QUEUE test::q { id: int32, sym: utf8 with { dictionary: test::syms } } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::q [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);
@@ -390,7 +390,7 @@ fn test_table_insert_returning_decodes_dictionary_column() {
 	// delete fixes cannot drift away from it again.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
+	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 
 	let frames = t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);

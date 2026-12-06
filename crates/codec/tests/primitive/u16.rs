@@ -6,7 +6,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_u16() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint2]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
 	let mut row = shape.allocate_pod();
 	shape.set::<u16>(&mut row, 0, 65535u16);
 	assert_eq!(shape.get::<u16>(&row, 0), 65535u16);
@@ -14,7 +14,7 @@ fn test_set_get_u16() {
 
 #[test]
 fn test_try_get_u16() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint2]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<u16>(&row, 0), None);
@@ -25,7 +25,7 @@ fn test_try_get_u16() {
 
 #[test]
 fn test_extremes() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint2]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<u16>(&mut row, 0, u16::MAX);
@@ -42,7 +42,7 @@ fn test_extremes() {
 
 #[test]
 fn test_various_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint2]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
 
 	let test_values = [0u16, 1u16, 255u16, 256u16, 32767u16, 32768u16, 65534u16, 65535u16];
 
@@ -55,7 +55,7 @@ fn test_various_values() {
 
 #[test]
 fn test_port_numbers() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint2]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16]);
 
 	let ports = [80u16, 443u16, 8080u16, 3000u16, 5432u16, 27017u16];
 
@@ -68,7 +68,7 @@ fn test_port_numbers() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint2, ValueType::Uint1, ValueType::Uint2]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16, ValueType::Uint1, ValueType::Uint16]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<u16>(&mut row, 0, 60000u16);
@@ -82,7 +82,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint2, ValueType::Uint2]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16, ValueType::Uint16]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<u16>(&mut row, 0, 12345u16);

@@ -127,11 +127,11 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueReplay {
 fn row_number_arg(value: &Value, argument_index: usize) -> Result<RowNumber, RoutineError> {
 	let item = match value {
 		Value::Int1(v) => i128::from(*v),
-		Value::Int2(v) => i128::from(*v),
+		Value::Int16(v) => i128::from(*v),
 		Value::Int32(v) => i128::from(*v),
 		Value::Int64(v) => i128::from(*v),
 		Value::Uint1(v) => i128::from(*v),
-		Value::Uint2(v) => i128::from(*v),
+		Value::Uint16(v) => i128::from(*v),
 		Value::Uint32(v) => i128::from(*v),
 		Value::Uint64(v) => i128::from(*v),
 		other => {

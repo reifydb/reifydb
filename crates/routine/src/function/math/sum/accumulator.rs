@@ -239,10 +239,10 @@ impl Accumulator for SumAccumulator {
 
 		match &data.data {
 			ViewData::Int1(container) => {
-				sum_arm!(self, column, groups, container.values(), i16, Int2);
+				sum_arm!(self, column, groups, container.values(), i16, Int16);
 				Ok(())
 			}
-			ViewData::Int2(container) => {
+			ViewData::Int16(container) => {
 				sum_arm!(self, column, groups, container.values(), i32, Int32);
 				Ok(())
 			}
@@ -260,10 +260,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint1(container) => {
-				sum_arm!(self, column, groups, container.values(), u16, Uint2);
+				sum_arm!(self, column, groups, container.values(), u16, Uint16);
 				Ok(())
 			}
-			ViewData::Uint2(container) => {
+			ViewData::Uint16(container) => {
 				sum_arm!(self, column, groups, container.values(), u32, Uint32);
 				Ok(())
 			}
@@ -332,10 +332,10 @@ impl Accumulator for SumAccumulator {
 
 		match &data.data {
 			ViewData::Int1(container) => {
-				sub_arm!(self, column, groups, container.values(), i16, Int2);
+				sub_arm!(self, column, groups, container.values(), i16, Int16);
 				Ok(())
 			}
-			ViewData::Int2(container) => {
+			ViewData::Int16(container) => {
 				sub_arm!(self, column, groups, container.values(), i32, Int32);
 				Ok(())
 			}
@@ -353,10 +353,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint1(container) => {
-				sub_arm!(self, column, groups, container.values(), u16, Uint2);
+				sub_arm!(self, column, groups, container.values(), u16, Uint16);
 				Ok(())
 			}
-			ViewData::Uint2(container) => {
+			ViewData::Uint16(container) => {
 				sub_arm!(self, column, groups, container.values(), u32, Uint32);
 				Ok(())
 			}

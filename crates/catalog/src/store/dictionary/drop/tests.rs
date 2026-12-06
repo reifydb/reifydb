@@ -31,7 +31,7 @@ fn test_drop_dictionary() {
 			namespace: namespace.id(),
 			name: Fragment::internal("test_dict"),
 			value_type: ValueType::Utf8,
-			id_type: ValueType::Uint2,
+			id_type: ValueType::Uint16,
 		},
 	)
 	.unwrap();
@@ -65,7 +65,7 @@ fn test_drop_dictionary_keeps_entries_until_commit() {
 			namespace: namespace.id(),
 			name: Fragment::internal("entry_dict"),
 			value_type: ValueType::Utf8,
-			id_type: ValueType::Uint2,
+			id_type: ValueType::Uint16,
 		},
 	)
 	.unwrap();

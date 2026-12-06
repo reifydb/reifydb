@@ -14,12 +14,12 @@ fn test_unaligned_access_all_types() {
 	let types_to_test = vec![
 		ValueType::Bool,
 		ValueType::Int1,
-		ValueType::Int2,
+		ValueType::Int16,
 		ValueType::Int32,
 		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Uint1,
-		ValueType::Uint2,
+		ValueType::Uint16,
 		ValueType::Uint32,
 		ValueType::Uint64,
 		ValueType::Uint128,
@@ -62,7 +62,7 @@ fn test_unaligned_access_all_types() {
 				shape.set::<i8>(&mut row, 1, 42i8);
 				assert_eq!(shape.get::<i8>(&row, 1), 42);
 			}
-			ValueType::Int2 => {
+			ValueType::Int16 => {
 				shape.set::<i16>(&mut row, 1, 1234i16);
 				assert_eq!(shape.get::<i16>(&row, 1), 1234);
 			}

@@ -245,7 +245,7 @@ fn build_insert_table_query_context(
 	Arc::new(QueryContext {
 		services: services.clone(),
 		source: Some(ResolvedObject::Table(resolved_table)),
-		batch_size: services.catalog.get_config_uint2(ConfigKey::QueryRowBatchSize) as u64,
+		batch_size: services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64,
 		params: Params::None,
 		symbols: symbols.clone(),
 		identity,

@@ -3,9 +3,9 @@
 import {
     BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
     Float32Value, Float64Value,
-    Int1Value, Int2Value, Int32Value, Int64Value, Int128Value,
+    Int1Value, Int16Value, Int32Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
-    Uint1Value, Uint2Value, Uint32Value, Uint64Value, Uint128Value,
+    Uint1Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
     NoneValue, Utf8Value,
     Uuid4Value, Uuid7Value, IdentityIdValue,
     Option, BaseType, isOption
@@ -26,8 +26,8 @@ function createValueInstance<T extends BaseType>(type: T, value: any): Primitive
             return new Float64Value(value) as PrimitiveToValue<T>;
         case 'Int1':
             return new Int1Value(value) as PrimitiveToValue<T>;
-        case 'Int2':
-            return new Int2Value(value) as PrimitiveToValue<T>;
+        case 'Int16':
+            return new Int16Value(value) as PrimitiveToValue<T>;
         case 'Int32':
             return new Int32Value(value) as PrimitiveToValue<T>;
         case 'Int64':
@@ -36,8 +36,8 @@ function createValueInstance<T extends BaseType>(type: T, value: any): Primitive
             return new Int128Value(value) as PrimitiveToValue<T>;
         case 'Uint1':
             return new Uint1Value(value) as PrimitiveToValue<T>;
-        case 'Uint2':
-            return new Uint2Value(value) as PrimitiveToValue<T>;
+        case 'Uint16':
+            return new Uint16Value(value) as PrimitiveToValue<T>;
         case 'Uint32':
             return new Uint32Value(value) as PrimitiveToValue<T>;
         case 'Uint64':

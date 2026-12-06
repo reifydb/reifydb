@@ -39,7 +39,7 @@ fn a_total_below_the_shard_count_is_rejected() {
 		(ConfigKey::MultiPointBufferTotalBytes, ConfigKey::MultiPointBufferShards),
 		(ConfigKey::MultiRangeBufferTotalBytes, ConfigKey::MultiRangeBufferShards),
 	] {
-		let overrides = [(total_key, Value::Uint64(1)), (shards_key, Value::Uint2(2))];
+		let overrides = [(total_key, Value::Uint64(1)), (shards_key, Value::Uint16(2))];
 		let Err(err) = resolve_startup_configs(&system_ctx(), &buffer, None, &overrides) else {
 			panic!("{total_key} below {shards_key} must be rejected");
 		};
@@ -56,7 +56,7 @@ fn a_total_equal_to_the_shard_count_is_accepted() {
 
 	let overrides = [
 		(ConfigKey::MultiPointBufferTotalBytes, Value::Uint64(2)),
-		(ConfigKey::MultiPointBufferShards, Value::Uint2(2)),
+		(ConfigKey::MultiPointBufferShards, Value::Uint16(2)),
 	];
 	let resolved = resolve_startup_configs(&system_ctx(), &buffer, None, &overrides).unwrap();
 	assert_eq!(resolved.multi_point.unwrap().total_bytes, Some(ByteSize::from_bytes(2)));
@@ -69,9 +69,9 @@ fn the_totals_and_shard_counts_resolve_from_the_catalog() {
 
 	let overrides = [
 		(ConfigKey::MultiPointBufferTotalBytes, Value::Uint64(ByteSize::from_mib(64).as_bytes())),
-		(ConfigKey::MultiPointBufferShards, Value::Uint2(16)),
+		(ConfigKey::MultiPointBufferShards, Value::Uint16(16)),
 		(ConfigKey::MultiRangeBufferTotalBytes, Value::Uint64(ByteSize::from_mib(32).as_bytes())),
-		(ConfigKey::MultiRangeBufferShards, Value::Uint2(8)),
+		(ConfigKey::MultiRangeBufferShards, Value::Uint16(8)),
 	];
 	let resolved = resolve_startup_configs(&system_ctx(), &buffer, None, &overrides).unwrap();
 

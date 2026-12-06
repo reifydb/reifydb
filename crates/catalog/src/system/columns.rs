@@ -69,7 +69,7 @@ pub fn columns() -> Arc<VTable> {
 				Column {
 					id: ORDINAL,
 					name: "ordinal".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint2),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint16),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,

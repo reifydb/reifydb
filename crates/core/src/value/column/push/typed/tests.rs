@@ -63,8 +63,8 @@ fn a_none_of_the_wrong_inner_type_is_refused() {
 
 #[test]
 fn a_required_column_accepts_its_own_type() {
-	let mut buffer = ColumnBuilder::with_capacity(ValueType::Uint2, 0);
-	buffer.push_typed(Value::Uint2(3), &ValueType::Uint2).unwrap();
-	assert_eq!(buffer.get_type(), ValueType::Uint2);
+	let mut buffer = ColumnBuilder::with_capacity(ValueType::Uint16, 0);
+	buffer.push_typed(Value::Uint16(3), &ValueType::Uint16).unwrap();
+	assert_eq!(buffer.get_type(), ValueType::Uint16);
 	assert_eq!(buffer.len(), 1);
 }

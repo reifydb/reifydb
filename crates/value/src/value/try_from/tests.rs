@@ -11,12 +11,12 @@ fn test_try_from_value_primitives() {
 	assert!(bool::try_from_value(&Value::Int32(42)).is_err());
 
 	assert_eq!(i8::try_from_value(&Value::Int1(42)), Ok(42i8));
-	assert_eq!(i16::try_from_value(&Value::Int2(1234)), Ok(1234i16));
+	assert_eq!(i16::try_from_value(&Value::Int16(1234)), Ok(1234i16));
 	assert_eq!(i32::try_from_value(&Value::Int32(123456)), Ok(123456i32));
 	assert_eq!(i64::try_from_value(&Value::Int64(1234567890)), Ok(1234567890i64));
 
 	assert_eq!(u8::try_from_value(&Value::Uint1(42)), Ok(42u8));
-	assert_eq!(u16::try_from_value(&Value::Uint2(1234)), Ok(1234u16));
+	assert_eq!(u16::try_from_value(&Value::Uint16(1234)), Ok(1234u16));
 	assert_eq!(u32::try_from_value(&Value::Uint32(123456)), Ok(123456u32));
 	assert_eq!(u64::try_from_value(&Value::Uint64(1234567890)), Ok(1234567890u64));
 
@@ -36,7 +36,7 @@ fn test_from_value_undefined() {
 #[test]
 fn test_try_from_value_coerce_i64() {
 	assert_eq!(i64::try_from_value_coerce(&Value::Int1(42)), Ok(42i64));
-	assert_eq!(i64::try_from_value_coerce(&Value::Int2(1234)), Ok(1234i64));
+	assert_eq!(i64::try_from_value_coerce(&Value::Int16(1234)), Ok(1234i64));
 	assert_eq!(i64::try_from_value_coerce(&Value::Int32(123456)), Ok(123456i64));
 	assert_eq!(i64::try_from_value_coerce(&Value::Int64(1234567890)), Ok(1234567890i64));
 	assert_eq!(i64::try_from_value_coerce(&Value::Uint32(42)), Ok(42i64));
@@ -48,7 +48,7 @@ fn test_try_from_value_coerce_i64() {
 #[test]
 fn test_try_from_value_coerce_u64() {
 	assert_eq!(u64::try_from_value_coerce(&Value::Uint1(42)), Ok(42u64));
-	assert_eq!(u64::try_from_value_coerce(&Value::Uint2(1234)), Ok(1234u64));
+	assert_eq!(u64::try_from_value_coerce(&Value::Uint16(1234)), Ok(1234u64));
 	assert_eq!(u64::try_from_value_coerce(&Value::Uint32(123456)), Ok(123456u64));
 	assert_eq!(u64::try_from_value_coerce(&Value::Uint64(1234567890)), Ok(1234567890u64));
 

@@ -185,7 +185,7 @@ impl RowSink for InProcessRowSink {
 		self.scalar(col, ValueKind::Uint1, "u8")
 	}
 	fn u16_column(&mut self, col: usize) -> Result<impl ColumnWriter<u16> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint2, "u16")
+		self.scalar(col, ValueKind::Uint16, "u16")
 	}
 	fn u32_column(&mut self, col: usize) -> Result<impl ColumnWriter<u32> + '_, SdkError> {
 		self.scalar(col, ValueKind::Uint32, "u32")
@@ -200,7 +200,7 @@ impl RowSink for InProcessRowSink {
 		self.scalar(col, ValueKind::Int1, "i8")
 	}
 	fn i16_column(&mut self, col: usize) -> Result<impl ColumnWriter<i16> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int2, "i16")
+		self.scalar(col, ValueKind::Int16, "i16")
 	}
 	fn i32_column(&mut self, col: usize) -> Result<impl ColumnWriter<i32> + '_, SdkError> {
 		self.scalar(col, ValueKind::Int32, "i32")

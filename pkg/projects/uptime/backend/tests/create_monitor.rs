@@ -97,10 +97,10 @@ fn create_params(id: Uuid7, name: &str, target: &str) -> Params {
 		("interval", Duration::from_seconds(60).unwrap().into_value()),
 		("timeout", Duration::from_seconds(10).unwrap().into_value()),
 		("http_method", Value::Utf8("GET".to_string())),
-		("expected_status", Value::Int2(200)),
+		("expected_status", Value::Int16(200)),
 		("keyword", Value::none()),
 		("expected_ip", Value::none()),
-		("failure_threshold", Value::Int2(3)),
+		("failure_threshold", Value::Int16(3)),
 		("enabled", Value::Bool(true)),
 	])
 }
@@ -146,10 +146,10 @@ fn user_creates_monitor_with_client_id_and_server_time_and_initial_state() {
 	assert_eq!(column(&row, "target"), Value::Utf8("https://example.com".to_string()), "target must be trimmed");
 	assert_eq!(column(&row, "kind"), Value::Utf8("http".to_string()));
 	assert_eq!(column(&row, "http_method"), Value::Utf8("GET".to_string()));
-	assert_eq!(column(&row, "expected_status"), Value::Int2(200));
+	assert_eq!(column(&row, "expected_status"), Value::Int16(200));
 	assert!(matches!(column(&row, "keyword"), Value::None { .. }), "an absent keyword must stay none");
 	assert!(matches!(column(&row, "expected_ip"), Value::None { .. }), "an absent expected_ip must stay none");
-	assert_eq!(column(&row, "failure_threshold"), Value::Int2(3));
+	assert_eq!(column(&row, "failure_threshold"), Value::Int16(3));
 	assert_eq!(column(&row, "enabled"), Value::Bool(true));
 	assert_eq!(column(&row, "status"), Value::Utf8("unknown".to_string()), "a new monitor is unchecked");
 	assert!(matches!(column(&row, "last_checked_at"), Value::None { .. }), "a new monitor has never been checked");

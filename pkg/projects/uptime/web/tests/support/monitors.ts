@@ -6,7 +6,7 @@ import {
   DateTimeValue,
   DurationValue,
   IdentityIdValue,
-  Int2Value,
+  Int16Value,
   ListValue,
   NoneValue,
   Option,
@@ -106,7 +106,7 @@ export async function createMonitor(
     interval: DurationValue.fromMilliseconds(60_000),
     timeout: DurationValue.fromMilliseconds(10_000),
     http_method: Option.some('GET'),
-    expected_status: Option.none('Int2'),
+    expected_status: Option.none('Int16'),
     keyword: Option.none('Utf8'),
     expected_ip: Option.none('Utf8'),
     failure_threshold: 3,
@@ -161,7 +161,7 @@ export async function insertResults(db: TestDb, results: InsertedResults): Promi
       checked_at: new DateTimeValue(results.checkedAt),
       success: new BoolValue(true),
       response_time: new NoneValue('Duration'),
-      status_code: new Int2Value(results.statusCode),
+      status_code: new Int16Value(results.statusCode),
       error: new NoneValue('Utf8'),
     })
   await commandRoot(db, INSERT_RESULTS, { rows: new ListValue(Array.from({ length: results.count }, row)) })

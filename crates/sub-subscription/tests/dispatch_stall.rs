@@ -168,8 +168,8 @@ fn run_stall_child() -> ! {
 	let db = TestDb::from(
 		embedded::memory()
 			.with_routines(move |routines| routines.register_function(function))
-			.with_config(ConfigKey::ThreadsCoordination, Value::Uint2(2))
-			.with_config(ConfigKey::SubscriptionWorkerThreads, Value::Uint2(WORKERS as u16))
+			.with_config(ConfigKey::ThreadsCoordination, Value::Uint16(2))
+			.with_config(ConfigKey::SubscriptionWorkerThreads, Value::Uint16(WORKERS as u16))
 			.with_config(
 				ConfigKey::SubscriptionWaitTimeout,
 				Value::Duration(Duration::from_seconds(1).unwrap()),

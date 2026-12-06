@@ -51,12 +51,12 @@ fn test_any_integers() {
 
 	let cases: &[Value] = &[
 		Value::Int1(-42),
-		Value::Int2(-1000),
+		Value::Int16(-1000),
 		Value::Int32(-100000),
 		Value::Int64(i64::MIN),
 		Value::Int128(i128::MAX),
 		Value::Uint1(255),
-		Value::Uint2(65535),
+		Value::Uint16(65535),
 		Value::Uint32(u32::MAX),
 		Value::Uint64(u64::MAX),
 		Value::Uint128(u128::MAX),

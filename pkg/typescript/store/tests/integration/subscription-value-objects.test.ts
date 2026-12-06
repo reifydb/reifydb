@@ -66,17 +66,17 @@ describe.each(['frames', 'rbcf'] as const)('subscription value object shapes (%s
             expect(row.u8.value).toBe(18446744073709551615n);
         });
 
-        it('Int1 and Int2 arrive as their own value object types', async () => {
-            const shape = Shape.object({id: Shape.int32(), i1: Shape.int1Value(), i2: Shape.int2Value()});
+        it('Int1 and Int16 arrive as their own value object types', async () => {
+            const shape = Shape.object({id: Shape.int32(), i1: Shape.int1Value(), i2: Shape.int16Value()});
             const row = await roundTrip(
                 'vo_small',
-                'id: int32, i1: int1, i2: int2',
+                'id: int32, i1: int1, i2: int16',
                 shape,
                 '{ id: 1, i1: -128, i2: 32767 }'
             );
             expect(row.i1.type).toBe('Int1');
             expect(row.i1.value).toBe(-128);
-            expect(row.i2.type).toBe('Int2');
+            expect(row.i2.type).toBe('Int16');
             expect(row.i2.value).toBe(32767);
         });
     });

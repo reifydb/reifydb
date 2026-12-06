@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#uint16_param
+# Test: Query with named UINT16 parameter
+
+query_named 'MAP {result: $uint16_val}' 'uint16_val=65535'
+---
+> +----------+
+> |  result  |
+> +----------+
+> |  65535   |
+> +----------+
+>

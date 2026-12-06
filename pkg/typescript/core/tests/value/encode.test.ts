@@ -3,8 +3,8 @@
 import {describe, expect, it} from 'vitest';
 import {
     BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue, Float32Value, Float64Value,
-    Int1Value, Int2Value, Int32Value, Int64Value, Int128Value, DurationValue,
-    TimeValue, Uint1Value, Uint2Value, Uint32Value, Uint64Value,
+    Int1Value, Int16Value, Int32Value, Int64Value, Int128Value, DurationValue,
+    TimeValue, Uint1Value, Uint16Value, Uint32Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, decode
 } from '../../src';
 import {NONE_VALUE} from '../../src/constant';
@@ -255,11 +255,11 @@ describe('Value encode method', () => {
     describe('All integer types', () => {
         const intTypes = [
             {name: 'Int1Value', constructor: Int1Value, testValue: 42, expectBigInt: false},
-            {name: 'Int2Value', constructor: Int2Value, testValue: 1000, expectBigInt: false},
+            {name: 'Int16Value', constructor: Int16Value, testValue: 1000, expectBigInt: false},
             {name: 'Int64Value', constructor: Int64Value, testValue: 123456789, expectBigInt: true},
             {name: 'Int128Value', constructor: Int128Value, testValue: 12345, expectBigInt: true},
             {name: 'Uint1Value', constructor: Uint1Value, testValue: 42, expectBigInt: false},
-            {name: 'Uint2Value', constructor: Uint2Value, testValue: 1000, expectBigInt: false},
+            {name: 'Uint16Value', constructor: Uint16Value, testValue: 1000, expectBigInt: false},
             {name: 'Uint32Value', constructor: Uint32Value, testValue: 123456789, expectBigInt: false},
             {name: 'Uint64Value', constructor: Uint64Value, testValue: 123456789, expectBigInt: true},
             {name: 'Uint128Value', constructor: Uint128Value, testValue: 12345, expectBigInt: true}
@@ -417,8 +417,8 @@ describe('Value encode method', () => {
         });
 
         const allIntTypes = [
-            'Int1', 'Int2', 'Int32', 'Int64', 'Int128',
-            'Uint1', 'Uint2', 'Uint32', 'Uint64', 'Uint128'
+            'Int1', 'Int16', 'Int32', 'Int64', 'Int128',
+            'Uint1', 'Uint16', 'Uint32', 'Uint64', 'Uint128'
         ] as const;
 
         allIntTypes.forEach(name => {
