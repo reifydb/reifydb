@@ -163,8 +163,8 @@ describe.each([
             
             // Check that values are Value objects
             expect(row.name).toBeInstanceOf(Utf8Value);
-            // The server sends 42 as Int1, the narrowest type it fits. The value shape names the
-            // type the caller wants to hold, and Int32 holds every Int1, so the shape is honoured.
+            // The server sends 42 as Int8, the narrowest type it fits. The value shape names the
+            // type the caller wants to hold, and Int32 holds every Int8, so the shape is honoured.
             expect(row.count).toBeInstanceOf(Int32Value);
             expect(row.count.type).toBe('Int32');
             

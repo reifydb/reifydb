@@ -39,7 +39,7 @@ use crate::{
 pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) -> Result<ArrayRef, DecodeError> {
 	let ty = column_type_from_code(type_code)?;
 	match ty {
-		ValueType::Int1 => {
+		ValueType::Int8 => {
 			let values = decode_delta_i8(data, row_count)?;
 			Ok(array_ref(Int8Array::from(values)))
 		}
@@ -55,7 +55,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_i64(data, row_count)?;
 			Ok(array_ref(Int64Array::from(values)))
 		}
-		ValueType::Uint1 => {
+		ValueType::Uint8 => {
 			let values = decode_delta_u8(data, row_count)?;
 			Ok(array_ref(UInt8Array::from(values)))
 		}
@@ -129,7 +129,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u8]) -> Result<ArrayRef, DecodeError> {
 	let ty = column_type_from_code(type_code)?;
 	match ty {
-		ValueType::Int1 => {
+		ValueType::Int8 => {
 			let values = decode_delta_rle_i8(data, row_count)?;
 			Ok(array_ref(Int8Array::from(values)))
 		}
@@ -145,7 +145,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_i64(data, row_count)?;
 			Ok(array_ref(Int64Array::from(values)))
 		}
-		ValueType::Uint1 => {
+		ValueType::Uint8 => {
 			let values = decode_delta_rle_u8(data, row_count)?;
 			Ok(array_ref(UInt8Array::from(values)))
 		}

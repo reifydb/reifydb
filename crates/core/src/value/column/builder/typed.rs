@@ -24,12 +24,12 @@ impl TypedBuilder {
 	pub(crate) fn append_null(&mut self) {
 		match self {
 			TypedBuilder::Bool(b) => b.append_null(),
-			TypedBuilder::Int1(b) => b.append_null(),
+			TypedBuilder::Int8(b) => b.append_null(),
 			TypedBuilder::Int16(b) => b.append_null(),
 			TypedBuilder::Int32(b) => b.append_null(),
 			TypedBuilder::Int64(b) => b.append_null(),
 			TypedBuilder::Int128(b) => b.append_null(),
-			TypedBuilder::Uint1(b) => b.append_null(),
+			TypedBuilder::Uint8(b) => b.append_null(),
 			TypedBuilder::Uint16(b) => b.append_null(),
 			TypedBuilder::Uint32(b) => b.append_null(),
 			TypedBuilder::Uint64(b) => b.append_null(),
@@ -71,12 +71,12 @@ impl TypedBuilder {
 	pub fn len(&self) -> usize {
 		match self {
 			TypedBuilder::Bool(b) => b.len(),
-			TypedBuilder::Int1(b) => b.len(),
+			TypedBuilder::Int8(b) => b.len(),
 			TypedBuilder::Int16(b) => b.len(),
 			TypedBuilder::Int32(b) => b.len(),
 			TypedBuilder::Int64(b) => b.len(),
 			TypedBuilder::Int128(b) => b.len(),
-			TypedBuilder::Uint1(b) => b.len(),
+			TypedBuilder::Uint8(b) => b.len(),
 			TypedBuilder::Uint16(b) => b.len(),
 			TypedBuilder::Uint32(b) => b.len(),
 			TypedBuilder::Uint64(b) => b.len(),
@@ -122,12 +122,12 @@ impl TypedBuilder {
 	pub fn get_type(&self) -> ValueType {
 		match self {
 			TypedBuilder::Bool(_) => ValueType::Bool,
-			TypedBuilder::Int1(_) => ValueType::Int1,
+			TypedBuilder::Int8(_) => ValueType::Int8,
 			TypedBuilder::Int16(_) => ValueType::Int16,
 			TypedBuilder::Int32(_) => ValueType::Int32,
 			TypedBuilder::Int64(_) => ValueType::Int64,
 			TypedBuilder::Int128(_) => ValueType::Int128,
-			TypedBuilder::Uint1(_) => ValueType::Uint1,
+			TypedBuilder::Uint8(_) => ValueType::Uint8,
 			TypedBuilder::Uint16(_) => ValueType::Uint16,
 			TypedBuilder::Uint32(_) => ValueType::Uint32,
 			TypedBuilder::Uint64(_) => ValueType::Uint64,
@@ -180,12 +180,12 @@ impl TypedBuilder {
 		};
 		match self {
 			TypedBuilder::Bool(mut b) => bare(Arc::new(b.finish())),
-			TypedBuilder::Int1(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Int8(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::Int16(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::Int32(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::Int64(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::Int128(mut b) => bare(Arc::new(b.finish())),
-			TypedBuilder::Uint1(mut b) => bare(Arc::new(b.finish())),
+			TypedBuilder::Uint8(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::Uint16(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::Uint32(mut b) => bare(Arc::new(b.finish())),
 			TypedBuilder::Uint64(mut b) => bare(Arc::new(b.finish())),
@@ -262,12 +262,12 @@ impl TypedBuilder {
 				builder.append_array(a);
 				TypedBuilder::Bool(builder)
 			}
-			ViewData::Int1(a) => TypedBuilder::Int1(primitive_builder((*a).clone())),
+			ViewData::Int8(a) => TypedBuilder::Int8(primitive_builder((*a).clone())),
 			ViewData::Int16(a) => TypedBuilder::Int16(primitive_builder((*a).clone())),
 			ViewData::Int32(a) => TypedBuilder::Int32(primitive_builder((*a).clone())),
 			ViewData::Int64(a) => TypedBuilder::Int64(primitive_builder((*a).clone())),
 			ViewData::Int128(a) => TypedBuilder::Int128(WideBuilder::from_array(a)),
-			ViewData::Uint1(a) => TypedBuilder::Uint1(primitive_builder((*a).clone())),
+			ViewData::Uint8(a) => TypedBuilder::Uint8(primitive_builder((*a).clone())),
 			ViewData::Uint16(a) => TypedBuilder::Uint16(primitive_builder((*a).clone())),
 			ViewData::Uint32(a) => TypedBuilder::Uint32(primitive_builder((*a).clone())),
 			ViewData::Uint64(a) => TypedBuilder::Uint64(primitive_builder((*a).clone())),

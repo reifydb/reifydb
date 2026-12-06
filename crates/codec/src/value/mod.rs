@@ -47,7 +47,7 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 		Value::Bool(b) => buf.push(*b as u8),
 		Value::Float32(f) => buf.extend_from_slice(&f.to_le_bytes()),
 		Value::Float64(f) => buf.extend_from_slice(&f.to_le_bytes()),
-		Value::Int1(v) => buf.extend_from_slice(&v.to_le_bytes()),
+		Value::Int8(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int16(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int32(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Int64(v) => buf.extend_from_slice(&v.to_le_bytes()),
@@ -57,7 +57,7 @@ pub fn encode_value_into(value: &Value, buf: &mut Vec<u8>) -> Result<(), EncodeE
 			encode_len_prefixed(value.r#enum.as_bytes(), buf);
 			encode_len_prefixed(value.variant.as_bytes(), buf);
 		}
-		Value::Uint1(v) => buf.extend_from_slice(&v.to_le_bytes()),
+		Value::Uint8(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint16(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint32(v) => buf.extend_from_slice(&v.to_le_bytes()),
 		Value::Uint64(v) => buf.extend_from_slice(&v.to_le_bytes()),
@@ -144,13 +144,13 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::Float64 => OrderedF64::try_from(r.f64()?)
 			.map(Value::Float64)
 			.map_err(|e| DecodeError::InvalidData(format!("invalid float64: {e}"))),
-		ValueKind::Int1 => Ok(Value::Int1(r.i8()?)),
+		ValueKind::Int8 => Ok(Value::Int8(r.i8()?)),
 		ValueKind::Int16 => Ok(Value::Int16(r.i16()?)),
 		ValueKind::Int32 => Ok(Value::Int32(r.i32()?)),
 		ValueKind::Int64 => Ok(Value::Int64(r.i64()?)),
 		ValueKind::Int128 => Ok(Value::Int128(r.i128()?)),
 		ValueKind::Utf8 => Ok(Value::Utf8(decode_len_prefixed_str(r)?.to_string())),
-		ValueKind::Uint1 => Ok(Value::Uint1(r.u8()?)),
+		ValueKind::Uint8 => Ok(Value::Uint8(r.u8()?)),
 		ValueKind::Uint16 => Ok(Value::Uint16(r.u16()?)),
 		ValueKind::Uint32 => Ok(Value::Uint32(r.u32()?)),
 		ValueKind::Uint64 => Ok(Value::Uint64(r.u64()?)),

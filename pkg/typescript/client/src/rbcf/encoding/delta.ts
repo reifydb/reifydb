@@ -153,7 +153,7 @@ function dispatchDelta(typeName: TypeName, rowCount: number, data: Uint8Array, r
     const go = rle ? decodeDeltaRleGeneric : decodeDeltaGeneric;
 
     switch (typeName) {
-        case "Int1": {
+        case "Int8": {
             const h = readHeader8(data, true);
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapSigned(v, 8));
             return vs.map((v) => v.toString());
@@ -173,7 +173,7 @@ function dispatchDelta(typeName: TypeName, rowCount: number, data: Uint8Array, r
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapSigned(v, 64));
             return vs.map((v) => v.toString());
         }
-        case "Uint1": {
+        case "Uint8": {
             const h = readHeader8(data, false);
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapUnsigned(v, 8));
             return vs.map((v) => v.toString());

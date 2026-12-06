@@ -25,7 +25,7 @@ fn extend_parity() {
 
 fn as_i64(value: Value) -> i64 {
 	match value {
-		Value::Int1(v) => v as i64,
+		Value::Int8(v) => v as i64,
 		Value::Int16(v) => v as i64,
 		Value::Int32(v) => v as i64,
 		Value::Int64(v) => v,

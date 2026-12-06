@@ -115,7 +115,7 @@ impl IndexShape {
 	pub fn set_i8(&self, key: &mut EncodedIndexKey, index: usize, value: impl Into<i8>) {
 		let field = &self.fields[index];
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Int1);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Int8);
 		}
 		key.set_valid(index, true);
 

@@ -84,7 +84,7 @@ impl RowShape {
 						}
 					})
 				}
-				(ValueType::Int1, ViewData::Int1(a)) => {
+				(ValueType::Int8, ViewData::Int8(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<i8>(row, index, a.value(i)))
 				}
 				(ValueType::Int16, ViewData::Int16(a)) => {
@@ -102,7 +102,7 @@ impl RowShape {
 						None => self.set_none(row, index),
 					})
 				}
-				(ValueType::Uint1, ViewData::Uint1(a)) => {
+				(ValueType::Uint8, ViewData::Uint8(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<u8>(row, index, a.value(i)))
 				}
 				(ValueType::Uint16, ViewData::Uint16(a)) => {

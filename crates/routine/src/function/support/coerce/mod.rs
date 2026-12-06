@@ -50,12 +50,12 @@ fn narrow<T>(
 
 fn wide_at(data: &ColumnView, row: usize) -> Option<i128> {
 	match &data.data {
-		ViewData::Int1(c) => c.values().get(row).map(|&v| v as i128),
+		ViewData::Int8(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int16(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int32(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int64(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int128(c) => wide_int_array::wide_at::<i128>(c, row),
-		ViewData::Uint1(c) => c.values().get(row).map(|&v| v as i128),
+		ViewData::Uint8(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint16(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint32(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint64(c) => c.values().get(row).map(|&v| v as i128),

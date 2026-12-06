@@ -53,7 +53,7 @@ When working with TAP test specifications:
 1. Place tests in `/pkg/rust/reifydb-client/tests/scripts/tap/` directory
 2. Create a DIRECTORY per TAP suite with `_tap` suffix (e.g., `params_named_primitive.tap.md` → `params_named_primitive_tap/`)
 3. Create ONE FILE per test case within that directory
-4. Use numeric prefixes for file ordering (e.g., `001_bool_param`, `002_int1_param`)
+4. Use numeric prefixes for file ordering (e.g., `001_bool_param`, `002_int8_param`)
 5. Each file should contain:
    - Header comments with source reference and description
    - The appropriate testscript command (`command`, `query`, `command_named`, etc.)
@@ -116,12 +116,12 @@ expected:
 | TAP Type | TypeScript | Rust | RQL Type | Notes |
 |----------|------------|------|----------|-------|
 | bool | boolean | bool | BOOL | true/false |
-| int1 | number | i8 | INT1 | -128 to 127 |
+| int8 | number | i8 | INT8 | -128 to 127 |
 | int16 | number | i16 | INT16 | -32,768 to 32,767 |
 | int32 | number | i32 | INT32 | -2,147,483,648 to 2,147,483,647 |
 | int64 | bigint | i64 | INT64 | Requires BigInt in TypeScript |
 | int128 | bigint | i128 | INT128 | Requires BigInt in TypeScript |
-| uint1 | number | u8 | UINT1 | 0 to 255 |
+| uint8 | number | u8 | UINT8 | 0 to 255 |
 | uint16 | number | u16 | UINT16 | 0 to 65,535 |
 | uint32 | number/bigint | u32 | UINT32 | >2^31 requires BigInt in TypeScript |
 | uint64 | bigint | u64 | UINT64 | Requires BigInt in TypeScript |
@@ -203,11 +203,11 @@ describe('Named Parameters - Primitive Types', () => {
         expectSingleResult(frames, true, 'boolean');
     });
 
-    it('int1_param', async () => {
+    it('int8_param', async () => {
         const frames = await client.command(
-            'MAP $int1_val as result',
-            {int1_val: 42},
-            [Schema.object({result: Schema.int1()})]
+            'MAP $int8_val as result',
+            {int8_val: 42},
+            [Schema.object({result: Schema.int8()})]
         );
         expectSingleResult(frames, 42, 'number');
     });
@@ -229,12 +229,12 @@ describe('Named Parameters - Primitive Types', () => {
 /pkg/rust/reifydb-client/tests/scripts/tap/
 ├── params_named_primitive_tap/
 │   ├── 001_bool_param
-│   ├── 002_int1_param
+│   ├── 002_int8_param
 │   ├── 003_int16_param
 │   └── ...
 ├── params_ordinal_primitive_tap/
 │   ├── 001_bool_param
-│   ├── 002_int1_param
+│   ├── 002_int8_param
 │   └── ...
 └── basic_queries_tap/
     ├── 001_simple_map
@@ -281,12 +281,12 @@ pkg/rust/reifydb-client/tests/scripts/
 ├── tap/                                      # TAP-generated tests
 │   ├── params_named_primitive_tap/          # Note _tap suffix
 │   │   ├── 001_bool_param
-│   │   ├── 002_int1_param
+│   │   ├── 002_int8_param
 │   │   ├── 003_int16_param
 │   │   └── ...
 │   ├── params_ordinal_primitive_tap/
 │   │   ├── 001_bool_param
-│   │   ├── 002_int1_param
+│   │   ├── 002_int8_param
 │   │   └── ...
 │   ├── basic_queries_tap/
 │   │   ├── 001_simple_map
@@ -386,7 +386,7 @@ command_ordinal 'RQL' '42' 'hello' 'true'
 - **Naming**: Standard test naming for each language (`.test.ts` for TypeScript, numbered files for Rust)
 - **Content**: Hand-written tests for language-specific features
 - **Examples**:
-  - TypeScript: Value type wrappers (`BoolValue`, `Int1Value`, etc.)
+  - TypeScript: Value type wrappers (`BoolValue`, `Int8Value`, etc.)
   - Rust: Specific error handling, performance tests
   - Language-specific API features
 

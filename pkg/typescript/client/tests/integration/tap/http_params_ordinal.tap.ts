@@ -26,11 +26,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: true}]);
         });
 
-        it('int1_param', async () => {
+        it('int8_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [42],
-                [Shape.object({result: Shape.int1()})]
+                [Shape.object({result: Shape.int8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 42}]);
@@ -76,11 +76,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("170141183460469231731687303715884105727")}]);
         });
 
-        it('uint1_param', async () => {
+        it('uint8_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [255],
-                [Shape.object({result: Shape.uint1()})]
+                [Shape.object({result: Shape.uint8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 255}]);
@@ -168,11 +168,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: true}]);
         });
 
-        it('int1_param', async () => {
+        it('int8_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [42],
-                [Shape.object({result: Shape.int1()})]
+                [Shape.object({result: Shape.int8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 42}]);
@@ -218,11 +218,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("170141183460469231731687303715884105727")}]);
         });
 
-        it('uint1_param', async () => {
+        it('uint8_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [255],
-                [Shape.object({result: Shape.uint1()})]
+                [Shape.object({result: Shape.uint8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 255}]);

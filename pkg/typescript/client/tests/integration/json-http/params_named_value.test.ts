@@ -3,8 +3,8 @@
 import {beforeAll, describe, expect, it} from "vitest";
 import {Client, JsonHttpClient} from "../../../src";
 import {
-    BoolValue, Int1Value, Int16Value, Int32Value, Int64Value, Int128Value,
-    Uint1Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
+    BoolValue, Int8Value, Int16Value, Int32Value, Int64Value, Int128Value,
+    Uint8Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
     Float32Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
     Uuid4Value, Uuid7Value, NoneValue, IdentityIdValue
@@ -28,9 +28,9 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
-        it('Int1', async () => {
-            const frames = await httpClient.admin('MAP {result: $value}', { value: new Int1Value(42) });
-            expectSingleValueResult(frames, new Int1Value(42));
+        it('Int8', async () => {
+            const frames = await httpClient.admin('MAP {result: $value}', { value: new Int8Value(42) });
+            expectSingleValueResult(frames, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
@@ -53,9 +53,9 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
-        it('Uint1', async () => {
-            const frames = await httpClient.admin('MAP {result: $value}', { value: new Uint1Value(255) });
-            expectSingleValueResult(frames, new Uint1Value(255));
+        it('Uint8', async () => {
+            const frames = await httpClient.admin('MAP {result: $value}', { value: new Uint8Value(255) });
+            expectSingleValueResult(frames, new Uint8Value(255));
         }, 1000);
 
         it('Uint16', async () => {
@@ -158,9 +158,9 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
-        it('Int1', async () => {
-            const frames = await httpClient.command('MAP {result: $value}', { value: new Int1Value(42) });
-            expectSingleValueResult(frames, new Int1Value(42));
+        it('Int8', async () => {
+            const frames = await httpClient.command('MAP {result: $value}', { value: new Int8Value(42) });
+            expectSingleValueResult(frames, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
@@ -183,9 +183,9 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
-        it('Uint1', async () => {
-            const frames = await httpClient.command('MAP {result: $value}', { value: new Uint1Value(255) });
-            expectSingleValueResult(frames, new Uint1Value(255));
+        it('Uint8', async () => {
+            const frames = await httpClient.command('MAP {result: $value}', { value: new Uint8Value(255) });
+            expectSingleValueResult(frames, new Uint8Value(255));
         }, 1000);
 
         it('Uint16', async () => {
@@ -288,9 +288,9 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
-        it('Int1', async () => {
-            const frames = await httpClient.query('MAP {result: $value}', { value: new Int1Value(42) });
-            expectSingleValueResult(frames, new Int1Value(42));
+        it('Int8', async () => {
+            const frames = await httpClient.query('MAP {result: $value}', { value: new Int8Value(42) });
+            expectSingleValueResult(frames, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
@@ -313,9 +313,9 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
-        it('Uint1', async () => {
-            const frames = await httpClient.query('MAP {result: $value}', { value: new Uint1Value(255) });
-            expectSingleValueResult(frames, new Uint1Value(255));
+        it('Uint8', async () => {
+            const frames = await httpClient.query('MAP {result: $value}', { value: new Uint8Value(255) });
+            expectSingleValueResult(frames, new Uint8Value(255));
         }, 1000);
 
         it('Uint16', async () => {

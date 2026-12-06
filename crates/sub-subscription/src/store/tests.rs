@@ -4,13 +4,13 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use arrow_array::RecordBatch;
-use reifydb_core::value::{batch::batch, column::factory::uint1};
+use reifydb_core::value::{batch::batch, column::factory::uint8};
 use reifydb_value::value::diff_type::DiffType;
 
 use super::{batches::Batches, store_capacity::StoreCapacity, *};
 
 fn test_columns(value: u8) -> RecordBatch {
-	batch(vec![uint1("test", vec![value])]).unwrap()
+	batch(vec![uint8("test", vec![value])]).unwrap()
 }
 
 fn stage(id: SubscriptionId, values: &[u8]) -> HashMap<SubscriptionId, Vec<StagedBatch>> {

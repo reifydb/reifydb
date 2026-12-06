@@ -55,8 +55,8 @@ pub fn mark_tag_columns(batch: RecordBatch, sumtypes: &HashMap<String, SumTypeId
 
 pub fn mark_field(field: &FieldRef, id: SumTypeId) -> Result<FieldRef, ValueError> {
 	let mut field_type = from_field(field)?;
-	if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint1) {
-		return Err(internal_error!("sumtype tag column {} is not uint1", field.name()));
+	if field_type.value_type.as_ref().map(ValueType::inner_type) != Some(&ValueType::Uint8) {
+		return Err(internal_error!("sumtype tag column {} is not uint8", field.name()));
 	}
 	field_type.sumtype = Some(id);
 	Ok(Arc::new(to_field(field.name(), &field_type).with_nullable(field.is_nullable())))

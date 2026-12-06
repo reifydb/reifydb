@@ -102,7 +102,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Int1(c) => {
+				ViewData::Int8(c) => {
 					if !c.is_empty() {
 						result.push::<i8>(c.value(0));
 					} else {
@@ -134,7 +134,7 @@ pub fn from_any(
 					Some(value) => result.push::<i128>(value),
 					None => result.push_none(),
 				},
-				ViewData::Uint1(c) => {
+				ViewData::Uint8(c) => {
 					if !c.is_empty() {
 						result.push::<u8>(c.value(0));
 					} else {

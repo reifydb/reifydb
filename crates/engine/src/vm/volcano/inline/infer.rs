@@ -42,7 +42,7 @@ type EvaluatedColumnValues = (Vec<(Value, ValueType, Fragment)>, Option<ValueTyp
 impl InlineDataNode {
 	fn shared_integer_type(mut types: Vec<ValueType>) -> ValueType {
 		let rank = |ty: &ValueType| match ty {
-			ValueType::Int1 | ValueType::Uint1 => 0,
+			ValueType::Int8 | ValueType::Uint8 => 0,
 			ValueType::Int16 | ValueType::Uint16 => 1,
 			ValueType::Int32 | ValueType::Uint32 => 2,
 			ValueType::Int64 | ValueType::Uint64 => 3,
@@ -53,7 +53,7 @@ impl InlineDataNode {
 		match types.as_slice() {
 			[only] => only.clone(),
 			[.., second, widest] => ValueType::promote(widest.clone(), second.clone()),
-			[] => ValueType::Int1,
+			[] => ValueType::Int8,
 		}
 	}
 
@@ -380,7 +380,7 @@ impl InlineDataNode {
 		let mut column_data = if let Some(tc) = table_column {
 			ColumnBuilder::with_capacity(tc.constraint.get_type(), rows_data.len())
 		} else {
-			ColumnBuilder::with_capacity(ValueType::Uint1, 0)
+			ColumnBuilder::with_capacity(ValueType::Uint8, 0)
 		};
 
 		for row_data in rows_data {
@@ -415,7 +415,7 @@ impl InlineDataNode {
 						let sumtype = series_tag.expect(
 							"the only inline column outside the schema is the series tag",
 						);
-						column_data.push_value(Value::Uint1(resolve_variant_tag(
+						column_data.push_value(Value::Uint8(resolve_variant_tag(
 							sumtype,
 							&value,
 							alias_expr.expression.full_fragment_owned(),

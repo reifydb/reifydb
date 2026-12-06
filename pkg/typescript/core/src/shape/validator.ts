@@ -15,7 +15,7 @@ export function validateShape(shape: ShapeNode, value: any): boolean {
                 return typeof value === 'boolean';
             case 'Float32':
             case 'Float64':
-            case 'Int1':
+            case 'Int8':
             case 'Int16':
             case 'Int32':
                 return typeof value === 'number';
@@ -24,7 +24,7 @@ export function validateShape(shape: ShapeNode, value: any): boolean {
             case 'Uint64':
             case 'Uint128':
                 return typeof value === 'bigint' || typeof value === 'number';
-            case 'Uint1':
+            case 'Uint8':
             case 'Uint16':
             case 'Uint32':
                 return typeof value === 'number' && value >= 0;

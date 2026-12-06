@@ -21,7 +21,7 @@ pub trait ToValue {
 
 impl ToValue for i8 {
 	fn to_value(&self) -> Value {
-		Value::Int1(*self)
+		Value::Int8(*self)
 	}
 }
 
@@ -51,7 +51,7 @@ impl ToValue for i128 {
 
 impl ToValue for u8 {
 	fn to_value(&self) -> Value {
-		Value::Uint1(*self)
+		Value::Uint8(*self)
 	}
 }
 

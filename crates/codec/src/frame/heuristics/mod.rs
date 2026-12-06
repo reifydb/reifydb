@@ -36,7 +36,7 @@ pub fn choose_encoding(data: &ColumnView<'_>, compression: CompressionLevel) -> 
 			DecimalView::Decimal256(array) => try_numeric_heuristic_i256(array.values()),
 		},
 
-		ViewData::Int1(c) => {
+		ViewData::Int8(c) => {
 			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
 		}
 		ViewData::Int16(c) => {
@@ -45,7 +45,7 @@ pub fn choose_encoding(data: &ColumnView<'_>, compression: CompressionLevel) -> 
 		ViewData::Int32(c) => try_numeric_heuristic_i32(c.values()),
 		ViewData::Int64(c) => try_numeric_heuristic_i64(c.values()),
 		ViewData::Int128(c) => try_numeric_heuristic_i128(&wides::<i128>(c)),
-		ViewData::Uint1(c) => {
+		ViewData::Uint8(c) => {
 			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
 		}
 		ViewData::Uint16(c) => {

@@ -40,14 +40,14 @@ fn a_signed_column_never_reads_as_unsigned() {
 #[test]
 fn a_narrow_column_widens_but_a_wide_one_never_narrows() {
 	// Widening is always lossless; narrowing could drop bits, so it must be a type error.
-	let signed = factory::int1("c", [i8::MIN]);
+	let signed = factory::int8("c", [i8::MIN]);
 	let signed = view(&signed);
 	assert_eq!(signed.get_as::<i8>(0), Ok(Some(i8::MIN)));
 	assert_eq!(signed.get_as::<i16>(0), Ok(Some(i8::MIN as i16)));
 	assert_eq!(signed.get_as::<i32>(0), Ok(Some(i8::MIN as i32)));
 	assert_eq!(signed.get_as::<i64>(0), Ok(Some(i8::MIN as i64)));
 	assert_eq!(signed.get_as::<i128>(0), Ok(Some(i8::MIN as i128)));
-	let unsigned = factory::uint1("c", [u8::MAX]);
+	let unsigned = factory::uint8("c", [u8::MAX]);
 	let unsigned = view(&unsigned);
 	assert_eq!(unsigned.get_as::<u8>(0), Ok(Some(u8::MAX)));
 	assert_eq!(unsigned.get_as::<u16>(0), Ok(Some(u8::MAX as u16)));

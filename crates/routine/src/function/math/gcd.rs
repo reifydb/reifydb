@@ -42,12 +42,12 @@ fn failed(ctx: &FunctionContext, reason: String) -> RoutineError {
 fn numeric_to_i128(data: &ColumnView, i: usize) -> Option<i128> {
 	let i = row_of(data.len(), i);
 	match &data.data {
-		ViewData::Int1(c) => c.values().get(i).map(|&v| v as i128),
+		ViewData::Int8(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int16(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int32(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int64(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int128(c) => wide_at::<i128>(c, i),
-		ViewData::Uint1(c) => c.values().get(i).map(|&v| v as i128),
+		ViewData::Uint8(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint16(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint32(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint64(c) => c.values().get(i).map(|&v| v as i128),
@@ -83,11 +83,11 @@ impl<'a> Routine<FunctionContext<'a>> for Gcd {
 		let row_count = ctx.row_count;
 
 		let expected_types = vec![
-			ValueType::Int1,
+			ValueType::Int8,
 			ValueType::Int16,
 			ValueType::Int32,
 			ValueType::Int64,
-			ValueType::Uint1,
+			ValueType::Uint8,
 			ValueType::Uint16,
 			ValueType::Uint32,
 			ValueType::Uint64,

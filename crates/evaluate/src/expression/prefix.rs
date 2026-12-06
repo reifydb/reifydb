@@ -154,14 +154,14 @@ pub fn prefix_apply(
 			prefix_float!(column, container, operator, fragment.clone(), 0.0f64, float64)
 		}
 
-		ViewData::Int1(container) => {
+		ViewData::Int8(container) => {
 			prefix_signed_int!(
 				column,
 				container.values(),
 				operator,
 				fragment.clone(),
-				int1,
-				ValueType::Int1
+				int8,
+				ValueType::Int8
 			)
 		}
 
@@ -227,15 +227,15 @@ pub fn prefix_apply(
 			.into()),
 		},
 
-		ViewData::Uint1(container) => {
+		ViewData::Uint8(container) => {
 			prefix_unsigned_int!(
 				column,
 				container.values(),
 				operator,
 				fragment.clone(),
 				i8,
-				int1,
-				ValueType::Int1
+				int8,
+				ValueType::Int8
 			)
 		}
 

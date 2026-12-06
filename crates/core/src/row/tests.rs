@@ -41,7 +41,7 @@ mod from_column {
 	#[test]
 	fn test_from_column_multiple_fields() {
 		let columns = vec![
-			make_column(1, "a", ValueType::Int1, 0),
+			make_column(1, "a", ValueType::Int8, 0),
 			make_column(2, "b", ValueType::Int16, 1),
 			make_column(3, "c", ValueType::Int32, 2),
 		];
@@ -50,7 +50,7 @@ mod from_column {
 
 		assert_eq!(shape.fields().len(), 3);
 		assert_eq!(shape.fields()[0].name, "a");
-		assert_eq!(shape.fields()[0].constraint.get_type(), ValueType::Int1);
+		assert_eq!(shape.fields()[0].constraint.get_type(), ValueType::Int8);
 		assert_eq!(shape.fields()[1].name, "b");
 		assert_eq!(shape.fields()[1].constraint.get_type(), ValueType::Int16);
 		assert_eq!(shape.fields()[2].name, "c");
@@ -78,7 +78,7 @@ mod from_column {
 	#[test]
 	fn test_from_column_equivalence_with_direct_construction() {
 		let columns = vec![
-			make_column(1, "f0", ValueType::Uint1, 0),
+			make_column(1, "f0", ValueType::Uint8, 0),
 			make_column(2, "f1", ValueType::Uint16, 1),
 			make_column(3, "f2", ValueType::Uint32, 2),
 			make_column(4, "f3", ValueType::Uint64, 3),
@@ -89,7 +89,7 @@ mod from_column {
 		let shape_direct = RowShape::new(
 			RowFamily::Table,
 			vec![
-				RowShapeField::unconstrained("f0", ValueType::Uint1),
+				RowShapeField::unconstrained("f0", ValueType::Uint8),
 				RowShapeField::unconstrained("f1", ValueType::Uint16),
 				RowShapeField::unconstrained("f2", ValueType::Uint32),
 				RowShapeField::unconstrained("f3", ValueType::Uint64),
@@ -123,11 +123,11 @@ mod from_column {
 	fn test_from_column_nine_fields() {
 		let columns = vec![
 			make_column(1, "f0", ValueType::Bool, 0),
-			make_column(2, "f1", ValueType::Int1, 1),
+			make_column(2, "f1", ValueType::Int8, 1),
 			make_column(3, "f2", ValueType::Int16, 2),
 			make_column(4, "f3", ValueType::Int32, 3),
 			make_column(5, "f4", ValueType::Int64, 4),
-			make_column(6, "f5", ValueType::Uint1, 5),
+			make_column(6, "f5", ValueType::Uint8, 5),
 			make_column(7, "f6", ValueType::Uint16, 6),
 			make_column(8, "f7", ValueType::Uint32, 7),
 			make_column(9, "f8", ValueType::Uint64, 8),

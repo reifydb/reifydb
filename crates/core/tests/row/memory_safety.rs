@@ -13,12 +13,12 @@ fn test_unaligned_access_all_types() {
 
 	let types_to_test = vec![
 		ValueType::Bool,
-		ValueType::Int1,
+		ValueType::Int8,
 		ValueType::Int16,
 		ValueType::Int32,
 		ValueType::Int64,
 		ValueType::Int128,
-		ValueType::Uint1,
+		ValueType::Uint8,
 		ValueType::Uint16,
 		ValueType::Uint32,
 		ValueType::Uint64,
@@ -38,13 +38,13 @@ fn test_unaligned_access_all_types() {
 	];
 
 	for target_type in types_to_test {
-		// A leading Int1 pushes the target type to an odd offset.
+		// A leading Int8 pushes the target type to an odd offset.
 		let shape = RowShape::testing(
 			RowFamily::Pod,
 			&[
-				ValueType::Int1,     // 1 byte - creates odd alignment
+				ValueType::Int8,     // 1 byte - creates odd alignment
 				target_type.clone(), // At offset 1 (odd)
-				ValueType::Int1,     // Another 1 byte
+				ValueType::Int8,     // Another 1 byte
 				target_type.clone(), // At another odd offset
 			],
 		);
@@ -58,7 +58,7 @@ fn test_unaligned_access_all_types() {
 				shape.set::<bool>(&mut row, 3, false);
 				assert!(!shape.get::<bool>(&row, 3));
 			}
-			ValueType::Int1 => {
+			ValueType::Int8 => {
 				shape.set::<i8>(&mut row, 1, 42i8);
 				assert_eq!(shape.get::<i8>(&row, 1), 42);
 			}

@@ -176,8 +176,8 @@ impl Accumulator for MinAccumulator {
 		}
 
 		match &data.data {
-			ViewData::Int1(container) => {
-				min_arm!(self, column, groups, container.values(), Int1);
+			ViewData::Int8(container) => {
+				min_arm!(self, column, groups, container.values(), Int8);
 				Ok(())
 			}
 			ViewData::Int16(container) => {
@@ -197,8 +197,8 @@ impl Accumulator for MinAccumulator {
 				min_arm!(self, column, groups, values, Int128);
 				Ok(())
 			}
-			ViewData::Uint1(container) => {
-				min_arm!(self, column, groups, container.values(), Uint1);
+			ViewData::Uint8(container) => {
+				min_arm!(self, column, groups, container.values(), Uint8);
 				Ok(())
 			}
 			ViewData::Uint16(container) => {

@@ -10,12 +10,12 @@ use reifydb_value::value::{
 pub(crate) fn numeric_to_f64(data: &ColumnView, i: usize) -> Option<f64> {
 	let i = row_of(data.len(), i);
 	match &data.data {
-		ViewData::Int1(c) => c.values().get(i).map(|&v| v as f64),
+		ViewData::Int8(c) => c.values().get(i).map(|&v| v as f64),
 		ViewData::Int16(c) => c.values().get(i).map(|&v| v as f64),
 		ViewData::Int32(c) => c.values().get(i).map(|&v| v as f64),
 		ViewData::Int64(c) => c.values().get(i).map(|&v| v as f64),
 		ViewData::Int128(c) => wide_at::<i128>(c, i).map(|v| v as f64),
-		ViewData::Uint1(c) => c.values().get(i).map(|&v| v as f64),
+		ViewData::Uint8(c) => c.values().get(i).map(|&v| v as f64),
 		ViewData::Uint16(c) => c.values().get(i).map(|&v| v as f64),
 		ViewData::Uint32(c) => c.values().get(i).map(|&v| v as f64),
 		ViewData::Uint64(c) => c.values().get(i).map(|&v| v as f64),

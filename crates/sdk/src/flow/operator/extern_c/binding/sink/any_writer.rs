@@ -61,12 +61,12 @@ impl<'a> AnyWriter<'a> {
 			return Ok(AnyWriter::Decimal(builder.decimal_writer(row_capacity, precision, scale)?));
 		}
 		Ok(match type_code {
-			ValueKind::Uint1 => AnyWriter::U8(builder.u8_writer(row_capacity)?),
+			ValueKind::Uint8 => AnyWriter::U8(builder.u8_writer(row_capacity)?),
 			ValueKind::Uint16 => AnyWriter::U16(builder.u16_writer(row_capacity)?),
 			ValueKind::Uint32 => AnyWriter::U32(builder.u32_writer(row_capacity)?),
 			ValueKind::Uint64 => AnyWriter::U64(builder.u64_writer(row_capacity)?),
 			ValueKind::Uint128 => AnyWriter::U128(builder.u128_writer(row_capacity)?),
-			ValueKind::Int1 => AnyWriter::I8(builder.i8_writer(row_capacity)?),
+			ValueKind::Int8 => AnyWriter::I8(builder.i8_writer(row_capacity)?),
 			ValueKind::Int16 => AnyWriter::I16(builder.i16_writer(row_capacity)?),
 			ValueKind::Int32 => AnyWriter::I32(builder.i32_writer(row_capacity)?),
 			ValueKind::Int64 => AnyWriter::I64(builder.i64_writer(row_capacity)?),

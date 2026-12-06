@@ -37,14 +37,14 @@ expected:
     +----------+
 ```
 
-### int1_param
+### int8_param
 ```yaml
 operation: command
-statement: "MAP $int1_val as result"
+statement: "MAP $int8_val as result"
 params:
   type: named
   values:
-    int1_val: 42
+    int8_val: 42
 expected:
   status: success
   output: |
@@ -127,14 +127,14 @@ expected:
     +-------------------------------------------+
 ```
 
-### uint1_param
+### uint8_param
 ```yaml
 operation: command
-statement: "MAP $uint1_val as result"
+statement: "MAP $uint8_val as result"
 params:
   type: named
   values:
-    uint1_val: 255
+    uint8_val: 255
 expected:
   status: success
   output: |

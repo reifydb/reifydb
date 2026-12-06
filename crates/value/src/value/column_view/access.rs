@@ -31,12 +31,12 @@ impl<'a> ColumnView<'a> {
 			ViewData::Bool(a) => *a,
 			ViewData::Float32(a) => *a,
 			ViewData::Float64(a) => *a,
-			ViewData::Int1(a) => *a,
+			ViewData::Int8(a) => *a,
 			ViewData::Int16(a) => *a,
 			ViewData::Int32(a) => *a,
 			ViewData::Int64(a) => *a,
 			ViewData::Int128(a) => *a,
-			ViewData::Uint1(a) => *a,
+			ViewData::Uint8(a) => *a,
 			ViewData::Uint16(a) => *a,
 			ViewData::Uint32(a) => *a,
 			ViewData::Uint64(a) => *a,
@@ -113,12 +113,12 @@ impl<'a> ColumnView<'a> {
 			ViewData::Bool(_) => ValueType::Bool,
 			ViewData::Float32(_) => ValueType::Float32,
 			ViewData::Float64(_) => ValueType::Float64,
-			ViewData::Int1(_) => ValueType::Int1,
+			ViewData::Int8(_) => ValueType::Int8,
 			ViewData::Int16(_) => ValueType::Int16,
 			ViewData::Int32(_) => ValueType::Int32,
 			ViewData::Int64(_) => ValueType::Int64,
 			ViewData::Int128(_) => ValueType::Int128,
-			ViewData::Uint1(_) => ValueType::Uint1,
+			ViewData::Uint8(_) => ValueType::Uint8,
 			ViewData::Uint16(_) => ValueType::Uint16,
 			ViewData::Uint32(_) => ValueType::Uint32,
 			ViewData::Uint64(_) => ValueType::Uint64,
@@ -214,10 +214,10 @@ impl<'a> ColumnView<'a> {
 		matches!(
 			self.get_type(),
 			ValueType::Float32
-				| ValueType::Float64 | ValueType::Int1
+				| ValueType::Float64 | ValueType::Int8
 				| ValueType::Int16 | ValueType::Int32
 				| ValueType::Int64 | ValueType::Int128
-				| ValueType::Uint1 | ValueType::Uint16
+				| ValueType::Uint8 | ValueType::Uint16
 				| ValueType::Uint32 | ValueType::Uint64
 				| ValueType::Uint128 | ValueType::Decimal { .. }
 		)
@@ -245,12 +245,12 @@ impl<'a> ColumnView<'a> {
 			ViewData::Bool(a) => bool_array::get_value(a, index),
 			ViewData::Float32(a) => primitive::get_value(*a, index),
 			ViewData::Float64(a) => primitive::get_value(*a, index),
-			ViewData::Int1(a) => primitive::get_value(*a, index),
+			ViewData::Int8(a) => primitive::get_value(*a, index),
 			ViewData::Int16(a) => primitive::get_value(*a, index),
 			ViewData::Int32(a) => primitive::get_value(*a, index),
 			ViewData::Int64(a) => primitive::get_value(*a, index),
 			ViewData::Int128(a) => wide_int_array::get_value::<i128>(a, index),
-			ViewData::Uint1(a) => primitive::get_value(*a, index),
+			ViewData::Uint8(a) => primitive::get_value(*a, index),
 			ViewData::Uint16(a) => primitive::get_value(*a, index),
 			ViewData::Uint32(a) => primitive::get_value(*a, index),
 			ViewData::Uint64(a) => primitive::get_value(*a, index),
@@ -317,12 +317,12 @@ impl<'a> ColumnView<'a> {
 			ViewData::Bool(a) => collect!(|i| bool_array::get_value(a, i)),
 			ViewData::Float32(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Float64(a) => collect!(|i| primitive::get_value(*a, i)),
-			ViewData::Int1(a) => collect!(|i| primitive::get_value(*a, i)),
+			ViewData::Int8(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int16(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int32(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int64(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Int128(a) => collect!(|i| wide_int_array::get_value::<i128>(a, i)),
-			ViewData::Uint1(a) => collect!(|i| primitive::get_value(*a, i)),
+			ViewData::Uint8(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Uint16(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Uint32(a) => collect!(|i| primitive::get_value(*a, i)),
 			ViewData::Uint64(a) => collect!(|i| primitive::get_value(*a, i)),
@@ -398,12 +398,12 @@ impl<'a> ColumnView<'a> {
 			ViewData::Float64(a) => {
 				a.values().get(index).map_or_else(|| "none".to_string(), |&v| format_f64(v))
 			}
-			ViewData::Int1(a) => primitive::as_string(*a, index),
+			ViewData::Int8(a) => primitive::as_string(*a, index),
 			ViewData::Int16(a) => primitive::as_string(*a, index),
 			ViewData::Int32(a) => primitive::as_string(*a, index),
 			ViewData::Int64(a) => primitive::as_string(*a, index),
 			ViewData::Int128(a) => wide_int_array::as_string::<i128>(a, index),
-			ViewData::Uint1(a) => primitive::as_string(*a, index),
+			ViewData::Uint8(a) => primitive::as_string(*a, index),
 			ViewData::Uint16(a) => primitive::as_string(*a, index),
 			ViewData::Uint32(a) => primitive::as_string(*a, index),
 			ViewData::Uint64(a) => primitive::as_string(*a, index),

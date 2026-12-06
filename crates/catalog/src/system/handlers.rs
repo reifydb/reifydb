@@ -60,7 +60,7 @@ pub fn handlers() -> Arc<VTable> {
 				Column {
 					id: VARIANT_TAG,
 					name: "variant_tag".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint1),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,

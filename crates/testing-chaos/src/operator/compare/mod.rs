@@ -222,12 +222,12 @@ fn format_value(v: &Value) -> String {
 			..
 		} => "<none>".into(),
 		Value::Bool(b) => b.to_string(),
-		Value::Int1(x) => x.to_string(),
+		Value::Int8(x) => x.to_string(),
 		Value::Int16(x) => x.to_string(),
 		Value::Int32(x) => x.to_string(),
 		Value::Int64(x) => x.to_string(),
 		Value::Int128(x) => x.to_string(),
-		Value::Uint1(x) => x.to_string(),
+		Value::Uint8(x) => x.to_string(),
 		Value::Uint16(x) => x.to_string(),
 		Value::Uint32(x) => x.to_string(),
 		Value::Uint64(x) => x.to_string(),
@@ -275,11 +275,11 @@ fn value_to_f64(v: &Value) -> Option<f64> {
 	match v {
 		Value::Float64(f) => Some(f.value()),
 		Value::Float32(f) => Some(f.value() as f64),
-		Value::Int1(x) => Some(*x as f64),
+		Value::Int8(x) => Some(*x as f64),
 		Value::Int16(x) => Some(*x as f64),
 		Value::Int32(x) => Some(*x as f64),
 		Value::Int64(x) => Some(*x as f64),
-		Value::Uint1(x) => Some(*x as f64),
+		Value::Uint8(x) => Some(*x as f64),
 		Value::Uint16(x) => Some(*x as f64),
 		Value::Uint32(x) => Some(*x as f64),
 		Value::Uint64(x) => Some(*x as f64),
@@ -290,9 +290,9 @@ fn value_to_f64(v: &Value) -> Option<f64> {
 fn is_integer_value(v: &Value) -> bool {
 	matches!(
 		v,
-		Value::Int1(_)
+		Value::Int8(_)
 			| Value::Int16(_) | Value::Int32(_)
-			| Value::Int64(_) | Value::Uint1(_)
+			| Value::Int64(_) | Value::Uint8(_)
 			| Value::Uint16(_) | Value::Uint32(_)
 			| Value::Uint64(_)
 	)

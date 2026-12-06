@@ -14,12 +14,12 @@ pub(crate) fn invalid_number_format(target: ValueType, fragment: Fragment) -> Di
 			"use decimal format (e.g., 123.45, -67.89, 1.23e-4)".to_string(),
 			vec!["valid: 123.45".to_string(), "valid: -67.89".to_string(), "valid: 1.23e-4".to_string()],
 		),
-		ValueType::Int1
+		ValueType::Int8
 		| ValueType::Int16
 		| ValueType::Int32
 		| ValueType::Int64
 		| ValueType::Int128
-		| ValueType::Uint1
+		| ValueType::Uint8
 		| ValueType::Uint16
 		| ValueType::Uint32
 		| ValueType::Uint64

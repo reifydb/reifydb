@@ -108,7 +108,7 @@ trait TypeInfo {
 
 impl TypeInfo for i8 {
 	fn type_enum() -> ValueType {
-		ValueType::Int1
+		ValueType::Int8
 	}
 }
 impl TypeInfo for i16 {
@@ -133,7 +133,7 @@ impl TypeInfo for i128 {
 }
 impl TypeInfo for u8 {
 	fn type_enum() -> ValueType {
-		ValueType::Uint1
+		ValueType::Uint8
 	}
 }
 impl TypeInfo for u16 {
@@ -207,7 +207,7 @@ where
 					let truncated = f.trunc();
 					let type_enum = T::type_enum();
 					let in_range = match type_enum {
-						ValueType::Int1 => {
+						ValueType::Int8 => {
 							truncated >= i8::MIN as f64 && truncated <= i8::MAX as f64
 						}
 						ValueType::Int16 => {
@@ -312,7 +312,7 @@ where
 					let truncated = f.trunc();
 					let type_enum = T::type_enum();
 					let in_range = match type_enum {
-						ValueType::Uint1 => truncated >= 0.0 && truncated <= u8::MAX as f64,
+						ValueType::Uint8 => truncated >= 0.0 && truncated <= u8::MAX as f64,
 						ValueType::Uint16 => truncated >= 0.0 && truncated <= u16::MAX as f64,
 						ValueType::Uint32 => truncated >= 0.0 && truncated <= u32::MAX as f64,
 						ValueType::Uint64 => truncated >= 0.0 && truncated <= u64::MAX as f64,

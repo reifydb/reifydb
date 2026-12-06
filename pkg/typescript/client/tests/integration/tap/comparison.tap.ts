@@ -5,7 +5,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 import {waitForDatabase} from "../setup";
 import {Client, WsClient} from "../../../src";
-import {Option, Shape, BlobValue, BoolValue, DateTimeValue, DateValue, DecimalValue, DurationValue, Float32Value, Float64Value, IdentityIdValue, Int128Value, Int1Value, Int16Value, Int32Value, Int64Value, TimeValue, Uint128Value, Uint1Value, Uint16Value, Uint32Value, Uint64Value, Utf8Value, Uuid4Value, Uuid7Value} from "@reifydb/core";
+import {Option, Shape, BlobValue, BoolValue, DateTimeValue, DateValue, DecimalValue, DurationValue, Float32Value, Float64Value, IdentityIdValue, Int128Value, Int8Value, Int16Value, Int32Value, Int64Value, TimeValue, Uint128Value, Uint8Value, Uint16Value, Uint32Value, Uint64Value, Utf8Value, Uuid4Value, Uuid7Value} from "@reifydb/core";
 
 describe('Comparison', () => {
     let client: WsClient;
@@ -58,31 +58,31 @@ describe('Comparison', () => {
         expect(not_eq[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(true)}, {'#rownum': 3, id: 3, v: Option.some(true)}]);
     });
 
-    it('int1_param', async () => {
+    it('int8_param', async () => {
         await client.admin(
-            "DROP NAMESPACE IF EXISTS cmp_ws_int1 CASCADE; CREATE NAMESPACE cmp_ws_int1; CREATE TABLE cmp_ws_int1::o { id: int32, v: Option(int1) }; INSERT cmp_ws_int1::o [{ id: 1, v: -128 }, { id: 2, v: 0 }, { id: 3, v: 127 }, { id: 9, v: none }]; OUTPUT FROM cmp_ws_int1::o SORT { id: asc }",
+            "DROP NAMESPACE IF EXISTS cmp_ws_int8 CASCADE; CREATE NAMESPACE cmp_ws_int8; CREATE TABLE cmp_ws_int8::o { id: int32, v: Option(int8) }; INSERT cmp_ws_int8::o [{ id: 1, v: -128 }, { id: 2, v: 0 }, { id: 3, v: 127 }, { id: 9, v: none }]; OUTPUT FROM cmp_ws_int8::o SORT { id: asc }",
             null,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int8())})]
         );
-        const params = {p: Int1Value.parse('0')};
+        const params = {p: Int8Value.parse('0')};
         const eq = await client.query(
-            "FROM cmp_ws_int1::o FILTER { v == $p } SORT { id: asc }",
+            "FROM cmp_ws_int8::o FILTER { v == $p } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int8())})]
         );
         expect(eq).toHaveLength(1);
         expect(eq[0]).toEqual([{'#rownum': 2, id: 2, v: Option.some(0)}]);
         const ne = await client.query(
-            "FROM cmp_ws_int1::o FILTER { v != $p } SORT { id: asc }",
+            "FROM cmp_ws_int8::o FILTER { v != $p } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int8())})]
         );
         expect(ne).toHaveLength(1);
         expect(ne[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(-128)}, {'#rownum': 3, id: 3, v: Option.some(127)}]);
         const not_eq = await client.query(
-            "FROM cmp_ws_int1::o FILTER { not (v == $p) } SORT { id: asc }",
+            "FROM cmp_ws_int8::o FILTER { not (v == $p) } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.int8())})]
         );
         expect(not_eq).toHaveLength(1);
         expect(not_eq[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(-128)}, {'#rownum': 3, id: 3, v: Option.some(127)}]);
@@ -208,31 +208,31 @@ describe('Comparison', () => {
         expect(not_eq[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(-170141183460469231731687303715884105728n)}, {'#rownum': 3, id: 3, v: Option.some(170141183460469231731687303715884105727n)}]);
     });
 
-    it('uint1_param', async () => {
+    it('uint8_param', async () => {
         await client.admin(
-            "DROP NAMESPACE IF EXISTS cmp_ws_uint1 CASCADE; CREATE NAMESPACE cmp_ws_uint1; CREATE TABLE cmp_ws_uint1::o { id: int32, v: Option(uint1) }; INSERT cmp_ws_uint1::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 255 }, { id: 9, v: none }]; OUTPUT FROM cmp_ws_uint1::o SORT { id: asc }",
+            "DROP NAMESPACE IF EXISTS cmp_ws_uint8 CASCADE; CREATE NAMESPACE cmp_ws_uint8; CREATE TABLE cmp_ws_uint8::o { id: int32, v: Option(uint8) }; INSERT cmp_ws_uint8::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 255 }, { id: 9, v: none }]; OUTPUT FROM cmp_ws_uint8::o SORT { id: asc }",
             null,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint8())})]
         );
-        const params = {p: Uint1Value.parse('1')};
+        const params = {p: Uint8Value.parse('1')};
         const eq = await client.query(
-            "FROM cmp_ws_uint1::o FILTER { v == $p } SORT { id: asc }",
+            "FROM cmp_ws_uint8::o FILTER { v == $p } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint8())})]
         );
         expect(eq).toHaveLength(1);
         expect(eq[0]).toEqual([{'#rownum': 2, id: 2, v: Option.some(1)}]);
         const ne = await client.query(
-            "FROM cmp_ws_uint1::o FILTER { v != $p } SORT { id: asc }",
+            "FROM cmp_ws_uint8::o FILTER { v != $p } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint8())})]
         );
         expect(ne).toHaveLength(1);
         expect(ne[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(0)}, {'#rownum': 3, id: 3, v: Option.some(255)}]);
         const not_eq = await client.query(
-            "FROM cmp_ws_uint1::o FILTER { not (v == $p) } SORT { id: asc }",
+            "FROM cmp_ws_uint8::o FILTER { not (v == $p) } SORT { id: asc }",
             params,
-            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint1())})]
+            [Shape.object({id: Shape.int32(), v: Shape.option(Shape.uint8())})]
         );
         expect(not_eq).toHaveLength(1);
         expect(not_eq[0]).toEqual([{'#rownum': 1, id: 1, v: Option.some(0)}, {'#rownum': 3, id: 3, v: Option.some(255)}]);

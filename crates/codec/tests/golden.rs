@@ -79,13 +79,13 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 		("value/boolean_true.bin", Value::Bool(true)),
 		("value/float32.bin", Value::Float32(OrderedF32::try_from(3.5f32).unwrap())),
 		("value/float64.bin", Value::Float64(OrderedF64::try_from(-2.25f64).unwrap())),
-		("value/int1_min.bin", Value::Int1(i8::MIN)),
+		("value/int8_min.bin", Value::Int8(i8::MIN)),
 		("value/int16.bin", Value::Int16(-2)),
 		("value/int32.bin", Value::Int32(42)),
 		("value/int64_min.bin", Value::Int64(i64::MIN)),
 		("value/int128_max.bin", Value::Int128(i128::MAX)),
 		("value/utf8.bin", Value::Utf8("reify".to_string())),
-		("value/uint1.bin", Value::Uint1(1)),
+		("value/uint8.bin", Value::Uint8(1)),
 		("value/uint16.bin", Value::Uint16(2)),
 		("value/uint32.bin", Value::Uint32(4)),
 		("value/uint64.bin", Value::Uint64(8)),
@@ -112,7 +112,7 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 			]),
 		),
 		("value/record.bin", Value::Record(vec![("k".to_string(), Value::Bool(false))])),
-		("value/tuple.bin", Value::Tuple(vec![Value::Int1(1), Value::Uint1(2)])),
+		("value/tuple.bin", Value::Tuple(vec![Value::Int8(1), Value::Uint8(2)])),
 	]
 }
 

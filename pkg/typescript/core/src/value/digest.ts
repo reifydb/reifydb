@@ -12,8 +12,8 @@ const I32_MAX = 0x7fff_ffffn;
 
 const INNER_TYPES: readonly DigestInnerType[] = [
     "Float32", "Float64",
-    "Int1", "Int16", "Int32", "Int64", "Int128",
-    "Uint1", "Uint16", "Uint32", "Uint64", "Uint128",
+    "Int8", "Int16", "Int32", "Int64", "Int128",
+    "Uint8", "Uint16", "Uint32", "Uint64", "Uint128",
     "Duration",
 ];
 

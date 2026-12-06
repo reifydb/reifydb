@@ -109,7 +109,7 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 	let mut ns_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
 	let mut event_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
 	let mut variant_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
-	let mut depth_data = ColumnBuilder::with_capacity(ValueType::Uint1, events.len());
+	let mut depth_data = ColumnBuilder::with_capacity(ValueType::Uint8, events.len());
 
 	let mut field_names: Vec<String> = Vec::new();
 	for event in &events {

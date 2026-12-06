@@ -34,7 +34,7 @@ function decodeRleFixed<T>(
 
 export function decodeRle(typeName: TypeName, rowCount: number, data: Uint8Array): string[] {
     switch (typeName) {
-        case "Int1":
+        case "Int8":
             return decodeRleFixed(data, rowCount, 1, (b, p) => {
                 const v = b[p];
                 return (v > 0x7f ? v - 0x100 : v).toString();
@@ -47,7 +47,7 @@ export function decodeRle(typeName: TypeName, rowCount: number, data: Uint8Array
             return decodeRleFixed(data, rowCount, 8, (b, p) => readI64(b, p).toString());
         case "Int128":
             return decodeRleFixed(data, rowCount, 16, (b, p) => readI128(b, p).toString());
-        case "Uint1":
+        case "Uint8":
             return decodeRleFixed(data, rowCount, 1, (b, p) => b[p].toString());
         case "Uint16":
             return decodeRleFixed(data, rowCount, 2, (b, p) => readU16(b, p).toString());

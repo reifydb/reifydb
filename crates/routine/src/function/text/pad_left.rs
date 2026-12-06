@@ -77,7 +77,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 
 				for i in 0..row_count {
 					let target_len = match &len_data.data {
-						ViewData::Int1(c) => {
+						ViewData::Int8(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
 						ViewData::Int16(c) => {
@@ -89,7 +89,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 						ViewData::Int64(c) => {
 							c.values().get(row_of(c.values().len(), i)).copied()
 						}
-						ViewData::Uint1(c) => {
+						ViewData::Uint8(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
 						ViewData::Uint16(c) => {
@@ -103,7 +103,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 								function: ctx.fragment.clone(),
 								argument_index: 1,
 								expected: vec![
-									ValueType::Int1,
+									ValueType::Int8,
 									ValueType::Int16,
 									ValueType::Int32,
 									ValueType::Int64,

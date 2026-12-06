@@ -50,12 +50,12 @@ impl ColumnBuilder {
 				};
 			}
 			ValueType::Bool => TypedBuilder::Bool(BooleanBuilder::with_capacity(capacity)),
-			ValueType::Int1 => TypedBuilder::Int1(PrimitiveBuilder::with_capacity(capacity)),
+			ValueType::Int8 => TypedBuilder::Int8(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Int16 => TypedBuilder::Int16(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Int32 => TypedBuilder::Int32(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Int64 => TypedBuilder::Int64(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Int128 => TypedBuilder::Int128(WideBuilder::with_capacity(capacity)),
-			ValueType::Uint1 => TypedBuilder::Uint1(PrimitiveBuilder::with_capacity(capacity)),
+			ValueType::Uint8 => TypedBuilder::Uint8(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Uint16 => TypedBuilder::Uint16(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Uint32 => TypedBuilder::Uint32(PrimitiveBuilder::with_capacity(capacity)),
 			ValueType::Uint64 => TypedBuilder::Uint64(PrimitiveBuilder::with_capacity(capacity)),
@@ -278,12 +278,12 @@ impl ColumnBuilder {
 	fn append_view(&mut self, other: &ColumnView) -> Result<(), ValueError> {
 		match (&mut self.inner, &other.data) {
 			(TypedBuilder::Bool(l), ViewData::Bool(r)) => l.append_array(r),
-			(TypedBuilder::Int1(l), ViewData::Int1(r)) => l.append_array(r),
+			(TypedBuilder::Int8(l), ViewData::Int8(r)) => l.append_array(r),
 			(TypedBuilder::Int16(l), ViewData::Int16(r)) => l.append_array(r),
 			(TypedBuilder::Int32(l), ViewData::Int32(r)) => l.append_array(r),
 			(TypedBuilder::Int64(l), ViewData::Int64(r)) => l.append_array(r),
 			(TypedBuilder::Int128(l), ViewData::Int128(r)) => l.append_array(r)?,
-			(TypedBuilder::Uint1(l), ViewData::Uint1(r)) => l.append_array(r),
+			(TypedBuilder::Uint8(l), ViewData::Uint8(r)) => l.append_array(r),
 			(TypedBuilder::Uint16(l), ViewData::Uint16(r)) => l.append_array(r),
 			(TypedBuilder::Uint32(l), ViewData::Uint32(r)) => l.append_array(r),
 			(TypedBuilder::Uint64(l), ViewData::Uint64(r)) => l.append_array(r),

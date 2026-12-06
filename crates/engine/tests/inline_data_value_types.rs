@@ -273,7 +273,7 @@ fn integer_rows_that_do_not_fit_a_narrow_type_keep_the_wide_type() {
 	assert_eq!(values, vec![Value::Int64(1), Value::Int64(100_000)]);
 
 	let params = Params::from(HashMap::from([
-		("a".to_string(), Value::Int1(1)),
+		("a".to_string(), Value::Int8(1)),
 		("b".to_string(), Value::Int128(i128::MAX)),
 	]));
 	let frames = query("from [{ v: $a }, { v: $b }]", params);

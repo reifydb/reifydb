@@ -26,7 +26,7 @@ fn main() {
 		r#"create table company::employees {
     id: int32,
     name: utf8,
-    age: int1,
+    age: int8,
     salary: float64,
     is_active: bool,
     department: utf8
@@ -37,7 +37,7 @@ fn main() {
 		create table company::employees {
 			id: int32,
 			name: utf8,
-			age: int1,
+			age: int8,
 			salary: float64,
 			is_active: bool,
 			department: utf8

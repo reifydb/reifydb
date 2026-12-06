@@ -37,7 +37,7 @@ impl LeBytes for TokenKind {
 }
 
 impl RowField for TokenKind {
-	const VALUE_TYPE: ValueType = ValueType::Uint1;
+	const VALUE_TYPE: ValueType = ValueType::Uint8;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

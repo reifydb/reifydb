@@ -22,12 +22,12 @@ use crate::value::column::builder::ColumnBuilder;
 pub fn to_boolean(data: &ColumnView, lazy_fragment: impl LazyFragment) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let name = data.field.name();
 	match &data.data {
-		ViewData::Int1(container) => from_int1(container.values(), name, lazy_fragment),
+		ViewData::Int8(container) => from_int8(container.values(), name, lazy_fragment),
 		ViewData::Int16(container) => from_int16(container.values(), name, lazy_fragment),
 		ViewData::Int32(container) => from_int32(container.values(), name, lazy_fragment),
 		ViewData::Int64(container) => from_int64(container.values(), name, lazy_fragment),
 		ViewData::Int128(container) => from_int128(&wides::<i128>(container), name, lazy_fragment),
-		ViewData::Uint1(container) => from_uint1(container.values(), name, lazy_fragment),
+		ViewData::Uint8(container) => from_uint8(container.values(), name, lazy_fragment),
 		ViewData::Uint16(container) => from_uint16(container.values(), name, lazy_fragment),
 		ViewData::Uint32(container) => from_uint32(container.values(), name, lazy_fragment),
 		ViewData::Uint64(container) => from_uint64(container.values(), name, lazy_fragment),
@@ -118,12 +118,12 @@ macro_rules! impl_float_to_bool {
 	};
 }
 
-impl_integer_to_bool!(from_int1, i8);
+impl_integer_to_bool!(from_int8, i8);
 impl_integer_to_bool!(from_int16, i16);
 impl_integer_to_bool!(from_int32, i32);
 impl_integer_to_bool!(from_int64, i64);
 impl_integer_to_bool!(from_int128, i128);
-impl_integer_to_bool!(from_uint1, u8);
+impl_integer_to_bool!(from_uint8, u8);
 impl_integer_to_bool!(from_uint16, u16);
 impl_integer_to_bool!(from_uint32, u32);
 impl_integer_to_bool!(from_uint64, u64);

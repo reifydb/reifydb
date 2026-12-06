@@ -51,7 +51,7 @@ mod i8 {
 
 	#[test]
 	fn test_asc() {
-		let layout = IndexShape::new(&[ValueType::Int1], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Int8], &[SortDirection::Asc]).unwrap();
 		let mut key_neg = layout.allocate_key();
 		let mut key_zero = layout.allocate_key();
 		let mut key_pos = layout.allocate_key();
@@ -74,7 +74,7 @@ mod i8 {
 
 	#[test]
 	fn test_desc() {
-		let layout = IndexShape::new(&[ValueType::Int1], &[SortDirection::Desc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Int8], &[SortDirection::Desc]).unwrap();
 		let mut key_neg = layout.allocate_key();
 		let mut key_zero = layout.allocate_key();
 		let mut key_pos = layout.allocate_key();
@@ -185,7 +185,7 @@ mod u8 {
 
 	#[test]
 	fn test_asc() {
-		let layout = IndexShape::new(&[ValueType::Uint1], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Uint8], &[SortDirection::Asc]).unwrap();
 		let mut key_min = layout.allocate_key();
 		let mut key_mid = layout.allocate_key();
 		let mut key_max = layout.allocate_key();
@@ -205,7 +205,7 @@ mod u8 {
 
 	#[test]
 	fn test_desc() {
-		let layout = IndexShape::new(&[ValueType::Uint1], &[SortDirection::Desc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Uint8], &[SortDirection::Desc]).unwrap();
 		let mut key_min = layout.allocate_key();
 		let mut key_mid = layout.allocate_key();
 		let mut key_max = layout.allocate_key();

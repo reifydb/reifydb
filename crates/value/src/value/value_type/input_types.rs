@@ -13,12 +13,12 @@ impl InputTypes {
 
 	pub fn numeric() -> Self {
 		Self::single(vec![
-			ValueType::Int1,
+			ValueType::Int8,
 			ValueType::Int16,
 			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Int128,
-			ValueType::Uint1,
+			ValueType::Uint8,
 			ValueType::Uint16,
 			ValueType::Uint32,
 			ValueType::Uint64,

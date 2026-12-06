@@ -85,7 +85,7 @@ pub(crate) fn dictionary_capacity_exceeded(
 		fragment: Fragment::None,
 		label: Some(format!("{} capacity exceeded", id_type)),
 		help: Some(
-			"use a larger ID type (e.g., Uint16 instead of Uint1) when creating the dictionary".to_string()
+			"use a larger ID type (e.g., Uint16 instead of Uint8) when creating the dictionary".to_string()
 		),
 		notes: vec![],
 		cause: None,

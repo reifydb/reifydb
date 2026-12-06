@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#int8_param
+# Test: Named parameter with INT8 type
+
+command_named 'MAP {result: $int8_val}' 'int8_val=42'
+---
+> +----------+
+> |  result  |
+> +----------+
+> |    42    |
+> +----------+
+>

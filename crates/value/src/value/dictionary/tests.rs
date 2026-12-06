@@ -5,15 +5,15 @@ use super::*;
 
 #[test]
 fn test_from_u128_u1() {
-	let id = DictionaryEntryId::from_u128(42, ValueType::Uint1).unwrap();
+	let id = DictionaryEntryId::from_u128(42, ValueType::Uint8).unwrap();
 	assert_eq!(id, DictionaryEntryId::U1(42));
 	assert_eq!(id.to_u128(), 42);
-	assert_eq!(id.id_type(), ValueType::Uint1);
+	assert_eq!(id.id_type(), ValueType::Uint8);
 }
 
 #[test]
 fn test_from_u128_u1_overflow() {
-	let err = DictionaryEntryId::from_u128(256, ValueType::Uint1).unwrap_err();
+	let err = DictionaryEntryId::from_u128(256, ValueType::Uint8).unwrap_err();
 	assert!(err.to_string().contains("DICT_001"));
 }
 

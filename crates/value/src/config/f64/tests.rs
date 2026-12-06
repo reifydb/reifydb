@@ -21,7 +21,7 @@ fn casts_a_decimal() {
 #[test]
 fn casts_every_unsigned_width() {
 	let cfg = config(vec![
-		("a", Value::Uint1(1)),
+		("a", Value::Uint8(1)),
 		("b", Value::Uint16(2)),
 		("c", Value::Uint32(3)),
 		("d", Value::Uint64(4)),
@@ -37,7 +37,7 @@ fn casts_every_unsigned_width() {
 #[test]
 fn casts_every_signed_width() {
 	let cfg = config(vec![
-		("a", Value::Int1(-1)),
+		("a", Value::Int8(-1)),
 		("b", Value::Int16(-2)),
 		("c", Value::Int32(-3)),
 		("d", Value::Int64(-4)),

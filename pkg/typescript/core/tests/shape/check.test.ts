@@ -133,7 +133,7 @@ describe('checkFrames', () => {
     });
 
     it('lets a numeric primitive shape accept every numeric wire type, since the decoder yields a number or bigint for all of them', () => {
-        const numeric = ['Int1', 'Int16', 'Int32', 'Int64', 'Int128', 'Uint1', 'Uint16', 'Uint32', 'Uint64', 'Uint128', 'Float32', 'Float64'];
+        const numeric = ['Int8', 'Int16', 'Int32', 'Int64', 'Int128', 'Uint8', 'Uint16', 'Uint32', 'Uint64', 'Uint128', 'Float32', 'Float64'];
         for (const type of numeric) {
             const frame: Frame = {columns: [{name: 'n', type: type as Column['type'], payload: ['1']}]};
             expect(() => checkFrames([frame], [Shape.object({n: Shape.number()})])).not.toThrow();
@@ -179,10 +179,10 @@ describe('checkFrames', () => {
             .toThrow('column "id": expected Utf8, got Int32');
     });
 
-    it('takes a signed value shape for an unsigned column only when it is strictly wider, since Uint1 reaches 255', () => {
-        const counter: Frame = {columns: [{name: 'id', type: 'Uint1', payload: ['255']}]};
-        expect(() => checkFrames([counter], [Shape.object({id: Shape.int1Value()})]))
-            .toThrow('column "id": expected Int1, got Uint1');
+    it('takes a signed value shape for an unsigned column only when it is strictly wider, since Uint8 reaches 255', () => {
+        const counter: Frame = {columns: [{name: 'id', type: 'Uint8', payload: ['255']}]};
+        expect(() => checkFrames([counter], [Shape.object({id: Shape.int8Value()})]))
+            .toThrow('column "id": expected Int8, got Uint8');
         expect(() => checkFrames([counter], [Shape.object({id: Shape.int16Value()})])).not.toThrow();
     });
 

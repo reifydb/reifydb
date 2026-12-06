@@ -226,11 +226,11 @@ pub(crate) fn generate_series_key(
 				return Err(internal_error!("series {} has no key column type", series.name));
 			};
 			let max = match key_type {
-				ValueType::Int1 => i8::MAX as u64,
+				ValueType::Int8 => i8::MAX as u64,
 				ValueType::Int16 => i16::MAX as u64,
 				ValueType::Int32 => i32::MAX as u64,
 				ValueType::Int64 => i64::MAX as u64,
-				ValueType::Uint1 => u8::MAX as u64,
+				ValueType::Uint8 => u8::MAX as u64,
 				ValueType::Uint16 => u16::MAX as u64,
 				ValueType::Uint32 => u32::MAX as u64,
 				_ => u64::MAX,

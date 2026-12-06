@@ -68,11 +68,11 @@ pub fn to_field(name: &str, field_type: &FieldType) -> Field {
 	let wide = DataType::FixedSizeBinary(16);
 	match bare {
 		ValueType::Bool => field(DataType::Boolean),
-		ValueType::Int1 => field(DataType::Int8),
+		ValueType::Int8 => field(DataType::Int8),
 		ValueType::Int16 => field(DataType::Int16),
 		ValueType::Int32 => field(DataType::Int32),
 		ValueType::Int64 => field(DataType::Int64),
-		ValueType::Uint1 => match field_type.sumtype {
+		ValueType::Uint8 => match field_type.sumtype {
 			Some(id) => field(DataType::UInt8).with_extension_type(SumTypeTag(id)),
 			None => field(DataType::UInt8),
 		},
@@ -158,7 +158,7 @@ pub fn from_field(field: &Field) -> Result<FieldType, ValueError> {
 		Some(EnumTag::NAME) => ValueType::Enum(tagged::<EnumTag>(field)?.0),
 		Some(SumTypeTag::NAME) => {
 			field_type.sumtype = Some(tagged::<SumTypeTag>(field)?.0);
-			ValueType::Uint1
+			ValueType::Uint8
 		}
 		Some(name) => {
 			return Err(field_error(format!("field {} has unknown extension type {name}", field.name())));
@@ -174,7 +174,7 @@ pub fn from_field(field: &Field) -> Result<FieldType, ValueError> {
 
 fn details_fit(bare: Option<&ValueType>, field_type: &FieldType) -> bool {
 	let dictionary_fit = field_type.dictionary_id.is_none() || matches!(bare, Some(ValueType::DictionaryId));
-	let sumtype_fit = field_type.sumtype.is_none() || matches!(bare, Some(ValueType::Uint1));
+	let sumtype_fit = field_type.sumtype.is_none() || matches!(bare, Some(ValueType::Uint8));
 	let declared_fit = match bare {
 		Some(any @ (ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_))) => {
 			field_type.declared_type.as_ref().unwrap_or(&ValueType::Any) == any
@@ -187,11 +187,11 @@ fn details_fit(bare: Option<&ValueType>, field_type: &FieldType) -> bool {
 fn untagged(field: &Field) -> Result<ValueType, ValueError> {
 	Ok(match field.data_type() {
 		DataType::Boolean => ValueType::Bool,
-		DataType::Int8 => ValueType::Int1,
+		DataType::Int8 => ValueType::Int8,
 		DataType::Int16 => ValueType::Int16,
 		DataType::Int32 => ValueType::Int32,
 		DataType::Int64 => ValueType::Int64,
-		DataType::UInt8 => ValueType::Uint1,
+		DataType::UInt8 => ValueType::Uint8,
 		DataType::UInt16 => ValueType::Uint16,
 		DataType::UInt32 => ValueType::Uint32,
 		DataType::UInt64 => ValueType::Uint64,

@@ -30,7 +30,7 @@ fn error_policy_raises_number_out_of_range() {
 	let ctx = ctx();
 	let data = int16("value", [300]);
 	let input = ColumnView::try_from(&data).unwrap();
-	let err = coerce_column(&ctx, &input, ValueType::Int1, CoerceMode::Error).unwrap_err();
+	let err = coerce_column(&ctx, &input, ValueType::Int8, CoerceMode::Error).unwrap_err();
 	assert_eq!(err.into_diagnostic().code, "NUMBER_002");
 }
 
@@ -51,8 +51,8 @@ fn option_shape_and_nones_are_preserved() {
 #[test]
 fn promote_all_folds_canonically() {
 	assert_eq!(
-		promote_all([ValueType::Int1, ValueType::Int1]),
-		ValueType::promote(ValueType::Int1, ValueType::Int1)
+		promote_all([ValueType::Int8, ValueType::Int8]),
+		ValueType::promote(ValueType::Int8, ValueType::Int8)
 	);
 	assert_eq!(promote_all([ValueType::Float32, ValueType::Float64]), ValueType::Float64);
 	assert_eq!(promote_all(Vec::<ValueType>::new()), ValueType::Float64);

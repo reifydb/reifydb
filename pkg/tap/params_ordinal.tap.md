@@ -38,7 +38,7 @@ expected:
     +----------+
 ```
 
-### int1_param
+### int8_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"
@@ -128,7 +128,7 @@ expected:
     +-------------------------------------------+
 ```
 
-### uint1_param
+### uint8_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"

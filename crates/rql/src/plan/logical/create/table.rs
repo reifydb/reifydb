@@ -228,7 +228,7 @@ impl<'bump> Compiler<'bump> {
 
 		Ok(match optional {
 			true => TypeConstraint::with_constraint(
-				ValueType::Option(Box::new(ValueType::Uint1)),
+				ValueType::Option(Box::new(ValueType::Uint8)),
 				Constraint::SumType(def.id),
 			),
 			false => TypeConstraint::sumtype(def.id),

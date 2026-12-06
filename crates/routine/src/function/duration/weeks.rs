@@ -36,10 +36,10 @@ impl DurationWeeks {
 fn is_integer_type(data: &ColumnView) -> bool {
 	matches!(
 		&data.data,
-		ViewData::Int1(_)
+		ViewData::Int8(_)
 			| ViewData::Int16(_) | ViewData::Int32(_)
 			| ViewData::Int64(_) | ViewData::Int128(_)
-			| ViewData::Uint1(_) | ViewData::Uint16(_)
+			| ViewData::Uint8(_) | ViewData::Uint16(_)
 			| ViewData::Uint32(_) | ViewData::Uint64(_)
 			| ViewData::Uint128(_)
 	)
@@ -67,12 +67,12 @@ impl<'a> Routine<FunctionContext<'a>> for DurationWeeks {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
 				expected: vec![
-					ValueType::Int1,
+					ValueType::Int8,
 					ValueType::Int16,
 					ValueType::Int32,
 					ValueType::Int64,
 					ValueType::Int128,
-					ValueType::Uint1,
+					ValueType::Uint8,
 					ValueType::Uint16,
 					ValueType::Uint32,
 					ValueType::Uint64,

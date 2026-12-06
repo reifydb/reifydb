@@ -151,20 +151,20 @@ fn test_push_value_to_none_float64() {
 }
 
 #[test]
-fn test_int1() {
-	let mut col = builder_of(factory::int1("c", vec![1]));
-	col.push_value(Value::Int1(2));
+fn test_int8() {
+	let mut col = builder_of(factory::int8("c", vec![1]));
+	col.push_value(Value::Int8(2));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Int1(container) = col.data else {
-		panic!("Expected Int1");
+	let ViewData::Int8(container) = col.data else {
+		panic!("Expected Int8");
 	};
 	assert_eq!(&container.values()[..], &[1, 2]);
 }
 
 #[test]
-fn test_undefined_int1() {
-	let mut col = builder_of(factory::int1("c", vec![1]));
+fn test_undefined_int8() {
+	let mut col = builder_of(factory::int8("c", vec![1]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -174,15 +174,15 @@ fn test_undefined_int1() {
 }
 
 #[test]
-fn test_push_value_to_none_int1() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Int1, 1));
-	col.push_value(Value::Int1(5));
+fn test_push_value_to_none_int8() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Int8, 1));
+	col.push_value(Value::Int8(5));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
 	assert!(!col.is_defined(0));
 	assert!(col.is_defined(1));
-	assert_eq!(col.get_value(1), Value::Int1(5));
+	assert_eq!(col.get_value(1), Value::Int8(5));
 }
 
 #[test]
@@ -326,20 +326,20 @@ fn test_push_value_to_none_int128() {
 }
 
 #[test]
-fn test_uint1() {
-	let mut col = builder_of(factory::uint1("c", vec![1]));
-	col.push_value(Value::Uint1(2));
+fn test_uint8() {
+	let mut col = builder_of(factory::uint8("c", vec![1]));
+	col.push_value(Value::Uint8(2));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Uint1(container) = col.data else {
-		panic!("Expected Uint1");
+	let ViewData::Uint8(container) = col.data else {
+		panic!("Expected Uint8");
 	};
 	assert_eq!(&container.values()[..], &[1, 2]);
 }
 
 #[test]
-fn test_undefined_uint1() {
-	let mut col = builder_of(factory::uint1("c", vec![1]));
+fn test_undefined_uint8() {
+	let mut col = builder_of(factory::uint8("c", vec![1]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -349,15 +349,15 @@ fn test_undefined_uint1() {
 }
 
 #[test]
-fn test_push_value_to_none_uint1() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Uint1, 1));
-	col.push_value(Value::Uint1(1));
+fn test_push_value_to_none_uint8() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Uint8, 1));
+	col.push_value(Value::Uint8(1));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
 	assert!(!col.is_defined(0));
 	assert!(col.is_defined(1));
-	assert_eq!(col.get_value(1), Value::Uint1(1));
+	assert_eq!(col.get_value(1), Value::Uint8(1));
 }
 
 #[test]

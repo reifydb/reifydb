@@ -66,13 +66,13 @@ fn nested_containers_roundtrip() {
 
 #[test]
 fn element_payload_containing_the_terminator_byte_roundtrips() {
-	// encode_u8 inverts, so Uint1(0) writes a literal 0xff, the same byte as CONTAINER_END. A
+	// encode_u8 inverts, so Uint8(0) writes a literal 0xff, the same byte as CONTAINER_END. A
 	// decoder that scanned for that byte instead of stepping element by element would truncate.
-	assert!(encode(&Value::Uint1(0)).contains(&0xff), "Uint1(0) must encode a literal 0xff or this proves nothing");
+	assert!(encode(&Value::Uint8(0)).contains(&0xff), "Uint8(0) must encode a literal 0xff or this proves nothing");
 
-	roundtrip(Value::List(vec![Value::Uint1(0), Value::Uint1(1), Value::Uint1(0)]));
+	roundtrip(Value::List(vec![Value::Uint8(0), Value::Uint8(1), Value::Uint8(0)]));
 	roundtrip(Value::List(vec![Value::Uint16(0), Value::Uint32(0), Value::Uint64(0)]));
-	roundtrip(Value::Tuple(vec![Value::Int1(-1), Value::Int32(-1)]));
+	roundtrip(Value::Tuple(vec![Value::Int8(-1), Value::Int32(-1)]));
 }
 
 #[test]

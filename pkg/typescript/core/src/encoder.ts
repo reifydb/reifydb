@@ -48,7 +48,7 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
         if (Number.isInteger(value)) {
             // Choose appropriate integer type based on value range
             if (value >= -128 && value <= 127) {
-                return { type: 'Int1', value: value.toString() };
+                return { type: 'Int8', value: value.toString() };
             } else if (value >= -32768 && value <= 32767) {
                 return { type: 'Int16', value: value.toString() };
             } else if (value >= -2147483648 && value <= 2147483647) {
@@ -77,7 +77,7 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
     if (typeof value === 'bigint') {
         if (value >= BigInt(0)) {
             if (value <= BigInt(255)) {
-                return { type: 'Uint1', value: value.toString() };
+                return { type: 'Uint8', value: value.toString() };
             } else if (value <= BigInt(65535)) {
                 return { type: 'Uint16', value: value.toString() };
             } else if (value <= BigInt(4294967295)) {

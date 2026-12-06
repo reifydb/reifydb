@@ -64,12 +64,12 @@ pub(crate) fn parse_type(s: &str) -> Result<ValueType, ValueError> {
 	}
 	let ty = match s.to_lowercase().as_str() {
 		"bool" => ValueType::Bool,
-		"int1" => ValueType::Int1,
+		"int8" => ValueType::Int8,
 		"int16" => ValueType::Int16,
 		"int32" => ValueType::Int32,
 		"int64" => ValueType::Int64,
 		"int128" => ValueType::Int128,
-		"uint1" => ValueType::Uint1,
+		"uint8" => ValueType::Uint8,
 		"uint16" => ValueType::Uint16,
 		"uint32" => ValueType::Uint32,
 		"uint64" => ValueType::Uint64,

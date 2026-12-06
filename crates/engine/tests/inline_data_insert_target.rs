@@ -322,7 +322,7 @@ fn tagged_series_insert_with_a_variant_name_in_a_data_column_is_column_not_found
 fn tagged_series_insert_from_a_query_with_a_tag_that_is_no_variant_is_an_error() {
 	// A tag read from a query must pass the same variant check as an inline tag, or 7 is stored as is.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { ts: datetime, val: int32, tag: uint1 }");
+	t.admin("CREATE TABLE s::src { ts: datetime, val: int32, tag: uint8 }");
 	t.command("INSERT s::src [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 1, tag: 7 }]");
 
 	let err = command_err(&t, "INSERT s::m FROM s::src");

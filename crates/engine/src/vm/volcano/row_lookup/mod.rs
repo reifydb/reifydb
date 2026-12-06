@@ -231,12 +231,12 @@ fn resolve_row_key(key: &RqlRowKey, symbols: &SymbolTable) -> Option<u64> {
 		return None;
 	}
 	match scalar_value(batch).ok()? {
-		Value::Uint1(v) => Some(u64::from(v)),
+		Value::Uint8(v) => Some(u64::from(v)),
 		Value::Uint16(v) => Some(u64::from(v)),
 		Value::Uint32(v) => Some(u64::from(v)),
 		Value::Uint64(v) => Some(v),
 		Value::Uint128(v) => u64::try_from(v).ok(),
-		Value::Int1(v) => u64::try_from(v).ok(),
+		Value::Int8(v) => u64::try_from(v).ok(),
 		Value::Int16(v) => u64::try_from(v).ok(),
 		Value::Int32(v) => u64::try_from(v).ok(),
 		Value::Int64(v) => u64::try_from(v).ok(),

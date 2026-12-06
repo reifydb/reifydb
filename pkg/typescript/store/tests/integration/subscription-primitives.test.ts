@@ -58,11 +58,11 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
             expect(row.value).toBe(9007199254740993n);
         });
 
-        it('Int1 and Int16 arrive as numbers at their bounds', async () => {
-            const shape = Shape.object({id: Shape.int32(), small: Shape.int1(), medium: Shape.int16()});
+        it('Int8 and Int16 arrive as numbers at their bounds', async () => {
+            const shape = Shape.object({id: Shape.int32(), small: Shape.int8(), medium: Shape.int16()});
             const row = await roundTrip(
                 'int12',
-                'id: int32, small: int1, medium: int16',
+                'id: int32, small: int8, medium: int16',
                 shape,
                 '{ id: 1, small: -128, medium: 32767 }'
             );

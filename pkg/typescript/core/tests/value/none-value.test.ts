@@ -8,12 +8,12 @@ import {
     DateTimeValue,
     Float32Value,
     Float64Value, Int128Value,
-    Int1Value,
+    Int8Value,
     Int16Value,
     Int32Value, Int64Value,
     DurationValue,
     TimeValue,
-    Uint128Value, Uint1Value, Uint16Value, Uint32Value, Uint64Value,
+    Uint128Value, Uint8Value, Uint16Value, Uint32Value, Uint64Value,
     NoneValue,
     Utf8Value,
     Uuid4Value,
@@ -49,9 +49,9 @@ describe('NONE_VALUE parsing', () => {
         expect(() => Float64Value.parse(noneString)).toThrow();
     });
 
-    it('should reject NONE_VALUE for Int1', () => {
-        // a non-option Int1 must always be defined, so the none marker is not a Int1 value
-        expect(() => Int1Value.parse(noneString)).toThrow();
+    it('should reject NONE_VALUE for Int8', () => {
+        // a non-option Int8 must always be defined, so the none marker is not a Int8 value
+        expect(() => Int8Value.parse(noneString)).toThrow();
     });
 
     it('should reject NONE_VALUE for Int16', () => {
@@ -74,9 +74,9 @@ describe('NONE_VALUE parsing', () => {
         expect(() => Int128Value.parse(noneString)).toThrow();
     });
 
-    it('should reject NONE_VALUE for Uint1', () => {
-        // a non-option Uint1 must always be defined, so the none marker is not a Uint1 value
-        expect(() => Uint1Value.parse(noneString)).toThrow();
+    it('should reject NONE_VALUE for Uint8', () => {
+        // a non-option Uint8 must always be defined, so the none marker is not a Uint8 value
+        expect(() => Uint8Value.parse(noneString)).toThrow();
     });
 
     it('should reject NONE_VALUE for Uint16', () => {

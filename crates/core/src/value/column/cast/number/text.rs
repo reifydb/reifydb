@@ -61,11 +61,11 @@ pub(crate) fn text_to_integer(
 					let temp_fragment = Fragment::internal(val);
 
 					match target.clone() {
-						ValueType::Int1 => {
+						ValueType::Int8 => {
 							parse_and_push!(
 								parse_int,
 								i8,
-								ValueType::Int1,
+								ValueType::Int8,
 								out,
 								temp_fragment,
 								base_fragment
@@ -111,11 +111,11 @@ pub(crate) fn text_to_integer(
 								base_fragment
 							)
 						}
-						ValueType::Uint1 => {
+						ValueType::Uint8 => {
 							parse_and_push!(
 								parse_uint,
 								u8,
-								ValueType::Uint1,
+								ValueType::Uint8,
 								out,
 								temp_fragment,
 								base_fragment

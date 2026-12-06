@@ -1,10 +1,10 @@
-# Generated from: comparison.tap.md#uint1_param
-# Test: == != and not == with a uint1 param
+# Generated from: comparison.tap.md#uint8_param
+# Test: == != and not == with a uint8 param
 
-admin 'DROP NAMESPACE IF EXISTS cmp_uint1 CASCADE; CREATE NAMESPACE cmp_uint1; CREATE TABLE cmp_uint1::o { id: int32, v: Option(uint1) }; INSERT cmp_uint1::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 255 }, { id: 9, v: none }]; OUTPUT FROM cmp_uint1::o SORT { id: asc }'
-query_named 'FROM cmp_uint1::o FILTER { v == $p } SORT { id: asc }' 'p=1::uint1'
-query_named 'FROM cmp_uint1::o FILTER { v != $p } SORT { id: asc }' 'p=1::uint1'
-query_named 'FROM cmp_uint1::o FILTER { not (v == $p) } SORT { id: asc }' 'p=1::uint1'
+admin 'DROP NAMESPACE IF EXISTS cmp_uint8 CASCADE; CREATE NAMESPACE cmp_uint8; CREATE TABLE cmp_uint8::o { id: int32, v: Option(uint8) }; INSERT cmp_uint8::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 255 }, { id: 9, v: none }]; OUTPUT FROM cmp_uint8::o SORT { id: asc }'
+query_named 'FROM cmp_uint8::o FILTER { v == $p } SORT { id: asc }' 'p=1::uint8'
+query_named 'FROM cmp_uint8::o FILTER { v != $p } SORT { id: asc }' 'p=1::uint8'
+query_named 'FROM cmp_uint8::o FILTER { not (v == $p) } SORT { id: asc }' 'p=1::uint8'
 ---
 > +-----------+------+--------+
 > |  #rownum  |  id  |   v    |

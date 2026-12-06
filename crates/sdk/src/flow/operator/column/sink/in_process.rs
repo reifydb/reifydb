@@ -182,7 +182,7 @@ impl ColumnWriter<Decimal> for Fitted<'_> {
 
 impl RowSink for InProcessRowSink {
 	fn u8_column(&mut self, col: usize) -> Result<impl ColumnWriter<u8> + '_, SdkError> {
-		self.scalar(col, ValueKind::Uint1, "u8")
+		self.scalar(col, ValueKind::Uint8, "u8")
 	}
 	fn u16_column(&mut self, col: usize) -> Result<impl ColumnWriter<u16> + '_, SdkError> {
 		self.scalar(col, ValueKind::Uint16, "u16")
@@ -197,7 +197,7 @@ impl RowSink for InProcessRowSink {
 		self.scalar(col, ValueKind::Uint128, "u128")
 	}
 	fn i8_column(&mut self, col: usize) -> Result<impl ColumnWriter<i8> + '_, SdkError> {
-		self.scalar(col, ValueKind::Int1, "i8")
+		self.scalar(col, ValueKind::Int8, "i8")
 	}
 	fn i16_column(&mut self, col: usize) -> Result<impl ColumnWriter<i16> + '_, SdkError> {
 		self.scalar(col, ValueKind::Int16, "i16")

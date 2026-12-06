@@ -12,13 +12,13 @@ fn test_into_value_primitives() {
 	assert_eq!(true.into_value(), Value::Bool(true));
 	assert_eq!(false.into_value(), Value::Bool(false));
 
-	assert_eq!(42i8.into_value(), Value::Int1(42));
+	assert_eq!(42i8.into_value(), Value::Int8(42));
 	assert_eq!(1234i16.into_value(), Value::Int16(1234));
 	assert_eq!(123456i32.into_value(), Value::Int32(123456));
 	assert_eq!(1234567890i64.into_value(), Value::Int64(1234567890));
 	assert_eq!(12345678901234567890i128.into_value(), Value::Int128(12345678901234567890));
 
-	assert_eq!(42u8.into_value(), Value::Uint1(42));
+	assert_eq!(42u8.into_value(), Value::Uint8(42));
 	assert_eq!(1234u16.into_value(), Value::Uint16(1234));
 	assert_eq!(123456u32.into_value(), Value::Uint32(123456));
 	assert_eq!(1234567890u64.into_value(), Value::Uint64(1234567890));

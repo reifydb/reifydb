@@ -7,11 +7,10 @@ use reifydb_value::value::value_type::ValueType;
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<i8>) -> ColumnData {
-	data(ValueType::Int1, Int8Array::from(v))
+	data(ValueType::Int8, Int8Array::from(v))
 }
 
-crate::plain_tests! {
-	typical: vec![-10i8, 0, 42, 100],
-	boundary: vec![i8::MIN, -1, 0, 1, i8::MAX],
-	single: 0i8,
+crate::nones_tests! {
+	values: vec![-10i8, 0, 42, 100, i8::MIN],
+	inner_type: ValueType::Int8,
 }

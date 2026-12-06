@@ -114,7 +114,7 @@ pub(crate) fn raw_find(
 		return Err(SdkError::Other(format!("host_dictionary_find failed with code {}", result)));
 	}
 	let id_type = match id_width {
-		1 => ValueType::Uint1,
+		1 => ValueType::Uint8,
 		2 => ValueType::Uint16,
 		4 => ValueType::Uint32,
 		8 => ValueType::Uint64,
@@ -176,7 +176,7 @@ pub(crate) fn raw_intern(
 		return Err(SdkError::Other(format!("host_dictionary_intern failed with code {}", result)));
 	}
 	let id_type = match id_width {
-		1 => ValueType::Uint1,
+		1 => ValueType::Uint8,
 		2 => ValueType::Uint16,
 		4 => ValueType::Uint32,
 		8 => ValueType::Uint64,

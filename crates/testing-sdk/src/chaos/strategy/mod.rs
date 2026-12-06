@@ -59,7 +59,7 @@ impl RowContent {
 			Value::Uint64(v) => Some(*v),
 			Value::Uint32(v) => Some(*v as u64),
 			Value::Uint16(v) => Some(*v as u64),
-			Value::Uint1(v) => Some(*v as u64),
+			Value::Uint8(v) => Some(*v as u64),
 			_ => None,
 		}
 	}
@@ -69,7 +69,7 @@ impl RowContent {
 			Value::Int64(v) => Some(*v),
 			Value::Int32(v) => Some(*v as i64),
 			Value::Int16(v) => Some(*v as i64),
-			Value::Int1(v) => Some(*v as i64),
+			Value::Int8(v) => Some(*v as i64),
 			_ => None,
 		}
 	}

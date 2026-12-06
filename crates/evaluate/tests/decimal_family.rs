@@ -123,7 +123,7 @@ fn decimal_compares_against_float64() {
 #[test]
 fn decimal_against_one_row_int_goes_through_the_scalar_path() {
 	// A one-row side must broadcast, not fail on a length mismatch or compare only the first row.
-	let result = compare::<LessThan>(decimal(10, 2, &["0.99", "1.00", "1.01"]), factory::int1("", [1]));
+	let result = compare::<LessThan>(decimal(10, 2, &["0.99", "1.00", "1.01"]), factory::int8("", [1]));
 	assert_eq!(result, [Some(true), Some(false), Some(false)]);
 }
 
@@ -238,7 +238,7 @@ fn a_decimal_literal_takes_precision_and_scale_from_its_text() {
 #[test]
 fn an_integer_literal_takes_the_narrowest_type_then_u128_then_int() {
 	// I8 .. i128, then u128, then decimal; a negative past i128 must become a decimal, not an error.
-	assert_eq!(type_of(&literal("127").unwrap()), ValueType::Int1);
+	assert_eq!(type_of(&literal("127").unwrap()), ValueType::Int8);
 	assert_eq!(type_of(&literal("170141183460469231731687303715884105727").unwrap()), ValueType::Int128);
 	assert_eq!(type_of(&literal("170141183460469231731687303715884105728").unwrap()), ValueType::Uint128);
 	assert_eq!(

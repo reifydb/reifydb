@@ -362,7 +362,7 @@ fn scan_output_schema(series: &Series) -> Vec<(String, ValueType)> {
 	let mut schema = Vec::with_capacity(series.columns.len() + 1 + system.len());
 	schema.push((key_name.clone(), key_ty));
 	if series.tag.is_some() {
-		schema.push(("tag".to_string(), ValueType::Uint1));
+		schema.push(("tag".to_string(), ValueType::Uint8));
 	}
 	for col in series.data_columns() {
 		schema.push((col.name.clone(), col.constraint.get_type()));

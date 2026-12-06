@@ -36,11 +36,11 @@ describe.each([
             expectSingleResult(frames, true, 'boolean');
         }, 1000);
 
-        it('Int1', async () => {
+        it('Int8', async () => {
             const frames = await httpClient.admin(
                 'MAP {result: $value}',
                 { value: 42 },
-                [Shape.object({result: Shape.int1()})]
+                [Shape.object({result: Shape.int8()})]
             );
 
             expectSingleResult(frames, 42, 'number');
@@ -86,11 +86,11 @@ describe.each([
             expectSingleResult(frames, BigInt("170141183460469231731687303715884105727"), 'bigint');
         }, 1000);
 
-        it('Uint1', async () => {
+        it('Uint8', async () => {
             const frames = await httpClient.admin(
                 'MAP {result: $value}',
                 { value: 255 },
-                [Shape.object({result: Shape.uint1()})]
+                [Shape.object({result: Shape.uint8()})]
             );
 
             expectSingleResult(frames, 255, 'number');
@@ -282,11 +282,11 @@ describe.each([
             expectSingleResult(frames, true, 'boolean');
         }, 1000);
 
-        it('Int1', async () => {
+        it('Int8', async () => {
             const frames = await httpClient.command(
                 'MAP {result: $value}',
                 { value: 42 },
-                [Shape.object({result: Shape.int1()})]
+                [Shape.object({result: Shape.int8()})]
             );
 
             expectSingleResult(frames, 42, 'number');
@@ -332,11 +332,11 @@ describe.each([
             expectSingleResult(frames, BigInt("170141183460469231731687303715884105727"), 'bigint');
         }, 1000);
 
-        it('Uint1', async () => {
+        it('Uint8', async () => {
             const frames = await httpClient.command(
                 'MAP {result: $value}',
                 { value: 255 },
-                [Shape.object({result: Shape.uint1()})]
+                [Shape.object({result: Shape.uint8()})]
             );
 
             expectSingleResult(frames, 255, 'number');
@@ -528,11 +528,11 @@ describe.each([
             expectSingleResult(frames, true, 'boolean');
         }, 1000);
 
-        it('Int1', async () => {
+        it('Int8', async () => {
             const frames = await httpClient.query(
                 'MAP {result: $value}',
                 { value: 42 },
-                [Shape.object({result: Shape.int1()})]
+                [Shape.object({result: Shape.int8()})]
             );
 
             expectSingleResult(frames, 42, 'number');
@@ -578,11 +578,11 @@ describe.each([
             expectSingleResult(frames, BigInt("170141183460469231731687303715884105727"), 'bigint');
         }, 1000);
 
-        it('Uint1', async () => {
+        it('Uint8', async () => {
             const frames = await httpClient.query(
                 'MAP {result: $value}',
                 { value: 255 },
-                [Shape.object({result: Shape.uint1()})]
+                [Shape.object({result: Shape.uint8()})]
             );
 
             expectSingleResult(frames, 255, 'number');

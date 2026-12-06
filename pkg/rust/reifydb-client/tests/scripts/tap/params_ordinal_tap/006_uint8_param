@@ -1,5 +1,5 @@
-# Generated from: params_ordinal.tap.md#uint1_param
-# Test: Ordinal parameter with UINT1 type
+# Generated from: params_ordinal.tap.md#uint8_param
+# Test: Ordinal parameter with UINT8 type
 
 command_ordinal 'MAP {result: $1}' '255'
 ---

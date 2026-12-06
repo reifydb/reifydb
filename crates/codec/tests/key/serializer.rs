@@ -691,8 +691,8 @@ fn test_roundtrip_float64() {
 }
 
 #[test]
-fn test_roundtrip_int1() {
-	let value = Value::Int1(-42);
+fn test_roundtrip_int8() {
+	let value = Value::Int8(-42);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -757,8 +757,8 @@ fn test_roundtrip_utf8() {
 }
 
 #[test]
-fn test_roundtrip_uint1() {
-	let value = Value::Uint1(255);
+fn test_roundtrip_uint8() {
+	let value = Value::Uint8(255);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -977,13 +977,13 @@ fn test_roundtrip_all() {
 		Value::Bool(false),
 		Value::Float32(OrderedF32::try_from(PI).unwrap()),
 		Value::Float64(OrderedF64::try_from(f64::consts::PI).unwrap()),
-		Value::Int1(-42),
+		Value::Int8(-42),
 		Value::Int16(-1000),
 		Value::Int32(42),
 		Value::Int64(-1_000_000),
 		Value::Int128(123_456_789),
 		Value::Utf8("hello world".to_string()),
-		Value::Uint1(255),
+		Value::Uint8(255),
 		Value::Uint16(65535),
 		Value::Uint32(100_000),
 		Value::Uint64(999),
@@ -1032,13 +1032,13 @@ fn test_roundtrip_exhaustiveness_guard() {
 		Value::Bool(_) => {}
 		Value::Float32(_) => {}
 		Value::Float64(_) => {}
-		Value::Int1(_) => {}
+		Value::Int8(_) => {}
 		Value::Int16(_) => {}
 		Value::Int32(_) => {}
 		Value::Int64(_) => {}
 		Value::Int128(_) => {}
 		Value::Utf8(_) => {}
-		Value::Uint1(_) => {}
+		Value::Uint8(_) => {}
 		Value::Uint16(_) => {}
 		Value::Uint32(_) => {}
 		Value::Uint64(_) => {}

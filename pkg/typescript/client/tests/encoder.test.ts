@@ -77,7 +77,7 @@ describe('encodeValue', () => {
 
     it('should encode raw number as integer', () => {
         const result = encodeValue(42);
-        expect(result.type).toBe('Int1');
+        expect(result.type).toBe('Int8');
         expect(result.value).toBe('42');
     });
 
@@ -119,7 +119,7 @@ describe('encodeValue', () => {
 
     it('should encode bigint as appropriate uint type', () => {
         const result = encodeValue(BigInt(42));
-        expect(result.type).toBe('Uint1');
+        expect(result.type).toBe('Uint8');
         expect(result.value).toBe('42');
     });
 
@@ -175,7 +175,7 @@ describe('encodeParams', () => {
         const result = encodeParams([42, 'hello', true]);
         const arr = result as any[];
         expect(arr).toHaveLength(3);
-        expect(arr[0].type).toEqual({id: 'Int1'});
+        expect(arr[0].type).toEqual({id: 'Int8'});
         expect(arr[1].type).toEqual({id: 'Utf8'});
         expect(arr[2].type).toEqual({id: 'Bool'});
         expect(() => encodeParams([42, 'hello', true, null])).toThrow('parameter $4 is null or undefined, use Option.none(inner)');
@@ -184,7 +184,7 @@ describe('encodeParams', () => {
     it('should encode mixed named params', () => {
         const result = encodeParams({count: 42, name: 'test', active: true});
         const obj = result as Record<string, any>;
-        expect(obj.count.type).toEqual({id: 'Int1'});
+        expect(obj.count.type).toEqual({id: 'Int8'});
         expect(obj.name.type).toEqual({id: 'Utf8'});
         expect(obj.active.type).toEqual({id: 'Bool'});
     });

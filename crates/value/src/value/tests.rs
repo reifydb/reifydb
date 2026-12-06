@@ -23,8 +23,8 @@ use crate::value::{
 };
 
 #[test]
-fn to_usize_uint1() {
-	assert_eq!(Value::uint1(42u8).to_usize(), Some(42));
+fn to_usize_uint8() {
+	assert_eq!(Value::uint8(42u8).to_usize(), Some(42));
 }
 
 #[test]
@@ -48,8 +48,8 @@ fn to_usize_uint128() {
 }
 
 #[test]
-fn to_usize_int1() {
-	assert_eq!(Value::int1(100i8).to_usize(), Some(100));
+fn to_usize_int8() {
+	assert_eq!(Value::int8(100i8).to_usize(), Some(100));
 }
 
 #[test]
@@ -88,8 +88,8 @@ fn to_usize_decimal() {
 }
 
 #[test]
-fn to_usize_int1_negative() {
-	assert_eq!(Value::int1(-1i8).to_usize(), None);
+fn to_usize_int8_negative() {
+	assert_eq!(Value::int8(-1i8).to_usize(), None);
 }
 
 #[test]
@@ -124,12 +124,12 @@ fn to_usize_float64_negative() {
 
 #[test]
 fn to_usize_zero() {
-	assert_eq!(Value::uint1(0u8).to_usize(), Some(0));
+	assert_eq!(Value::uint8(0u8).to_usize(), Some(0));
 }
 
 #[test]
-fn to_usize_int1_zero() {
-	assert_eq!(Value::int1(0i8).to_usize(), Some(0));
+fn to_usize_int8_zero() {
+	assert_eq!(Value::int8(0i8).to_usize(), Some(0));
 }
 
 #[test]
@@ -228,13 +228,13 @@ fn test_value_every_arm_round_trips() {
 		Value::Bool(true),
 		Value::Float32(OrderedF32::try_from(1.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-2.25f64).unwrap()),
-		Value::Int1(-8),
+		Value::Int8(-8),
 		Value::Int16(-1_600),
 		Value::Int32(-320_000),
 		Value::Int64(-64_000_000_000),
 		Value::Int128(i128::MIN),
 		Value::Utf8("state".to_string()),
-		Value::Uint1(8),
+		Value::Uint8(8),
 		Value::Uint16(1_600),
 		Value::Uint32(320_000),
 		Value::Uint64(64_000_000_000),

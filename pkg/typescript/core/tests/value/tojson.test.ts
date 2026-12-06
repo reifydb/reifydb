@@ -11,14 +11,14 @@ import {
     Float32Value,
     Float64Value,
     IdentityIdValue,
-    Int1Value,
+    Int8Value,
     Int16Value,
     Int32Value,
     Int64Value,
     Int128Value,
     NoneValue,
     TimeValue,
-    Uint1Value,
+    Uint8Value,
     Uint16Value,
     Uint32Value,
     Uint64Value,
@@ -30,10 +30,10 @@ import {
 
 describe('toJSON', () => {
     describe('numeric types serialize as strings', () => {
-        it('Int1Value', () => {
-            expect(new Int1Value(42).toJSON()).toBe('42');
-            expect(new Int1Value(-128).toJSON()).toBe('-128');
-            expect(new Int1Value(0).toJSON()).toBe('0');
+        it('Int8Value', () => {
+            expect(new Int8Value(42).toJSON()).toBe('42');
+            expect(new Int8Value(-128).toJSON()).toBe('-128');
+            expect(new Int8Value(0).toJSON()).toBe('0');
         });
 
         it('Int16Value', () => {
@@ -57,9 +57,9 @@ describe('toJSON', () => {
             );
         });
 
-        it('Uint1Value', () => {
-            expect(new Uint1Value(255).toJSON()).toBe('255');
-            expect(new Uint1Value(0).toJSON()).toBe('0');
+        it('Uint8Value', () => {
+            expect(new Uint8Value(255).toJSON()).toBe('255');
+            expect(new Uint8Value(0).toJSON()).toBe('0');
         });
 
         it('Uint16Value', () => {

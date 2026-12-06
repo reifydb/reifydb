@@ -373,7 +373,7 @@ pub type DecimalWriter<'a> = FamilyWriter<'a, Decimal>;
 
 impl<'a> ColumnsBuilder<'a> {
 	pub fn u8_writer(&mut self, capacity: usize) -> Result<U8Writer<'_>, SdkError> {
-		Ok(ScalarWriter::new(self.acquire(ValueKind::Uint1, capacity)?, capacity))
+		Ok(ScalarWriter::new(self.acquire(ValueKind::Uint8, capacity)?, capacity))
 	}
 	pub fn u16_writer(&mut self, capacity: usize) -> Result<U16Writer<'_>, SdkError> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Uint16, capacity)?, capacity))
@@ -388,7 +388,7 @@ impl<'a> ColumnsBuilder<'a> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Uint128, capacity)?, capacity))
 	}
 	pub fn i8_writer(&mut self, capacity: usize) -> Result<I8Writer<'_>, SdkError> {
-		Ok(ScalarWriter::new(self.acquire(ValueKind::Int1, capacity)?, capacity))
+		Ok(ScalarWriter::new(self.acquire(ValueKind::Int8, capacity)?, capacity))
 	}
 	pub fn i16_writer(&mut self, capacity: usize) -> Result<I16Writer<'_>, SdkError> {
 		Ok(ScalarWriter::new(self.acquire(ValueKind::Int16, capacity)?, capacity))

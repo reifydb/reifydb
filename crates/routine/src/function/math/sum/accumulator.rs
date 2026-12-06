@@ -238,7 +238,7 @@ impl Accumulator for SumAccumulator {
 		}
 
 		match &data.data {
-			ViewData::Int1(container) => {
+			ViewData::Int8(container) => {
 				sum_arm!(self, column, groups, container.values(), i16, Int16);
 				Ok(())
 			}
@@ -259,7 +259,7 @@ impl Accumulator for SumAccumulator {
 				sum_arm!(self, column, groups, values, i128, Int128);
 				Ok(())
 			}
-			ViewData::Uint1(container) => {
+			ViewData::Uint8(container) => {
 				sum_arm!(self, column, groups, container.values(), u16, Uint16);
 				Ok(())
 			}
@@ -331,7 +331,7 @@ impl Accumulator for SumAccumulator {
 		}
 
 		match &data.data {
-			ViewData::Int1(container) => {
+			ViewData::Int8(container) => {
 				sub_arm!(self, column, groups, container.values(), i16, Int16);
 				Ok(())
 			}
@@ -352,7 +352,7 @@ impl Accumulator for SumAccumulator {
 				sub_arm!(self, column, groups, values, i128, Int128);
 				Ok(())
 			}
-			ViewData::Uint1(container) => {
+			ViewData::Uint8(container) => {
 				sub_arm!(self, column, groups, container.values(), u16, Uint16);
 				Ok(())
 			}

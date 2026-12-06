@@ -103,7 +103,7 @@ fn reconstructs_unit_enum_value_from_tag() {
 	let layout = vec![LayoutColumn::Plain(&id_cols[0]), LayoutColumn::Enum(enum_col)];
 	let rows = ObjectRows {
 		columns: vec!["id".to_string(), "state_tag".to_string()],
-		rows: vec![vec![Value::Int32(1), Value::Uint1(0)], vec![Value::Int32(2), Value::Uint1(1)]],
+		rows: vec![vec![Value::Int32(1), Value::Uint8(0)], vec![Value::Int32(2), Value::Uint8(1)]],
 	};
 	let out = render_inserts("shop::items", &rows, 500, &layout).unwrap();
 	assert_eq!(out, "INSERT shop::items [\n  { id: 1, state: 'active' },\n  { id: 2, state: 'inactive' }\n];\n");
@@ -142,8 +142,8 @@ fn reconstructs_structured_enum_value_from_tag_and_fields() {
 			"shape_rectangle_height".to_string(),
 		],
 		rows: vec![
-			vec![Value::Int32(1), Value::Uint1(0), Value::float64(5.0), Value::none(), Value::none()],
-			vec![Value::Int32(2), Value::Uint1(1), Value::none(), Value::float64(3.0), Value::float64(4.0)],
+			vec![Value::Int32(1), Value::Uint8(0), Value::float64(5.0), Value::none(), Value::none()],
+			vec![Value::Int32(2), Value::Uint8(1), Value::none(), Value::float64(3.0), Value::float64(4.0)],
 		],
 	};
 	let out = render_inserts("shop::shapes", &rows, 500, &layout).unwrap();

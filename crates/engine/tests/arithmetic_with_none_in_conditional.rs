@@ -42,8 +42,8 @@ fn a_number_and_none_under_every_arithmetic_operator_is_that_number_type_in_eith
 				|n: &str| format!("{} {op} {}", left.replace("{n}", n), right.replace("{n}", n));
 			let cases = [
 				(format!("FROM test::t | map {{ v: {} }}", expression("a")), "Option(Int32)"),
-				(format!("map {{ v: {} }}", expression("2")), "Option(Int1)"),
-				(format!("LET $r = {}; map {{ v: $r }}", expression("2")), "Option(Int1)"),
+				(format!("map {{ v: {} }}", expression("2")), "Option(Int8)"),
+				(format!("LET $r = {}; map {{ v: $r }}", expression("2")), "Option(Int8)"),
 				(
 					format!(
 						"UDF m ($x) {{ RETURN {} }}; FROM test::t | map {{ v: m(a) }}",

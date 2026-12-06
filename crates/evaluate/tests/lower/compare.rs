@@ -27,12 +27,12 @@ use crate::common::{
 pub fn samples() -> Vec<(Value, Value)> {
 	vec![
 		(Value::Bool(false), Value::Bool(true)),
-		(Value::Int1(1), Value::Int1(2)),
+		(Value::Int8(1), Value::Int8(2)),
 		(Value::Int16(1), Value::Int16(2)),
 		(Value::Int32(1), Value::Int32(2)),
 		(Value::Int64(1), Value::Int64(2)),
 		(Value::Int128(1), Value::Int128(2)),
-		(Value::Uint1(1), Value::Uint1(2)),
+		(Value::Uint8(1), Value::Uint8(2)),
 		(Value::Uint16(1), Value::Uint16(2)),
 		(Value::Uint32(1), Value::Uint32(2)),
 		(Value::Uint64(1), Value::Uint64(2)),
@@ -168,7 +168,7 @@ fn between_with_a_none_bound_follows_kleene_where_today_it_errors() {
 fn between_over_a_nullable_column_keeps_its_defined_rows() {
 	// Today a nullable value errors outright; the lowered between answers per row and leaves none rows unknown.
 	let mut recorded = Recorded::inline(&[
-		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int1 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int1\", \"BETWEEN comparison is only supported between compatible types\"]",
+		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int8 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
 	let input = batch(vec![factory::int32_optional("v", [Some(1), Some(5), None])]);

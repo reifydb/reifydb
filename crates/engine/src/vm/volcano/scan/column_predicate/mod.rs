@@ -20,7 +20,7 @@ pub(crate) fn series_scan_predicate(
 		clauses.push(Predicate::Lt(key, value));
 	}
 	if let Some(tag) = variant_tag {
-		clauses.push(Predicate::Eq(ColRef::from("tag"), Value::Uint1(tag)));
+		clauses.push(Predicate::Eq(ColRef::from("tag"), Value::Uint8(tag)));
 	}
 	match clauses.len() {
 		0 => None,

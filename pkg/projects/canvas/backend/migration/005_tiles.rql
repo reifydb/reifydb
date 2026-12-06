@@ -1,5 +1,5 @@
 CREATE MIGRATION 'canvas_tiles' {
-    create table canvas::tile { tile_x: uint1, tile_y: uint1, pixels: blob }
+    create table canvas::tile { tile_x: uint8, tile_y: uint8, pixels: blob }
         with { partition: { by: { tile_x, tile_y } } };
     drop procedure canvas::commit;
     create procedure canvas::commit { tiles: list(blob) } as {

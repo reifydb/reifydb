@@ -112,16 +112,16 @@ fn false_below_true() {
 }
 
 #[test]
-fn int32_column_vs_one_row_int1() {
-	// A one-row right side must broadcast to every row after widening int1 to int32.
-	let result = compare::<Equal>(factory::int32("", [4, 5, 6]), factory::int1("", [5]));
+fn int32_column_vs_one_row_int8() {
+	// A one-row right side must broadcast to every row after widening int8 to int32.
+	let result = compare::<Equal>(factory::int32("", [4, 5, 6]), factory::int8("", [5]));
 	assert_eq!(bools(result), vec![Some(false), Some(true), Some(false)]);
 }
 
 #[test]
 fn one_row_left_side() {
 	// A one-row left side must broadcast too, and keep the operand order for a non-symmetric op.
-	let result = compare::<LessThan>(factory::int1("", [5]), factory::int32("", [4, 5, 6]));
+	let result = compare::<LessThan>(factory::int8("", [5]), factory::int32("", [4, 5, 6]));
 	assert_eq!(bools(result), vec![Some(false), Some(false), Some(true)]);
 }
 

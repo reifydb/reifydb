@@ -20,7 +20,7 @@ fn create_test_view(id: ViewId, namespace: NamespaceId, name: &str) -> View {
 			Column {
 				id: ColumnId(1),
 				name: "id".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Int1),
+				constraint: TypeConstraint::unconstrained(ValueType::Int8),
 				properties: vec![],
 				index: ColumnIndex(0),
 				auto_increment: false,

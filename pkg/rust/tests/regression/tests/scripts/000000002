@@ -2,7 +2,7 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 (admin 'create namespace test')
-(admin 'create table test::item{field: int1}')
+(admin 'create table test::item{field: int8}')
 (command 'INSERT test::item [{field: -1 -2}]')
 command 'from test::item map {field}'
 ---

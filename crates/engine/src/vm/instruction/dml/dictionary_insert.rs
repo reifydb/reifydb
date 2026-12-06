@@ -175,7 +175,7 @@ fn coerce_value_to_dictionary_type(value: Value, target_type: &ValueType) -> Res
 
 fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let data = match id_type {
-		ValueType::Uint1 => {
+		ValueType::Uint8 => {
 			let vals: Vec<u8> = ids
 				.iter()
 				.map(|id| match id {
@@ -183,7 +183,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 					_ => 0,
 				})
 				.collect();
-			factory::uint1("id", vals)
+			factory::uint8("id", vals)
 		}
 		ValueType::Uint16 => {
 			let vals: Vec<u16> = ids

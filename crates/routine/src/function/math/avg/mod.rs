@@ -227,7 +227,7 @@ fn execute_decimal<'a>(
 
 	for (col_idx, data) in columns.iter().enumerate() {
 		match &data.data {
-			ViewData::Int1(container) => {
+			ViewData::Int8(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
 			ViewData::Int16(container) => {
@@ -243,7 +243,7 @@ fn execute_decimal<'a>(
 				let values = wides::<i128>(container);
 				exec_int_arm!(values, row_count, sums, counts, overflow)
 			}
-			ViewData::Uint1(container) => {
+			ViewData::Uint8(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
 			ViewData::Uint16(container) => {

@@ -55,7 +55,7 @@ fn test_various_values() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16, ValueType::Int1, ValueType::Int16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int16, ValueType::Int8, ValueType::Int16]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i16>(&mut row, 0, -30000i16);

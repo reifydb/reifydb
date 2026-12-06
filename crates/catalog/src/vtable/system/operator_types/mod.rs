@@ -72,7 +72,7 @@ impl BaseVTable for SystemOperatorTypes {
 			return Ok(None);
 		}
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint1, OPERATOR_TYPE_NAMES.len());
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, OPERATOR_TYPE_NAMES.len());
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, OPERATOR_TYPE_NAMES.len());
 
 		for (i, name) in OPERATOR_TYPE_NAMES.iter().enumerate() {

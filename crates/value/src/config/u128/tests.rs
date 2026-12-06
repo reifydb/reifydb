@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_every_unsigned_width() {
-	let cfg = config(vec![("a", Value::Uint1(1)), ("b", Value::Uint128(u128::MAX)), ("c", Value::Int64(7))]);
+	let cfg = config(vec![("a", Value::Uint8(1)), ("b", Value::Uint128(u128::MAX)), ("c", Value::Int64(7))]);
 	assert_eq!(cfg.u128("a").unwrap(), Some(1));
 	assert_eq!(cfg.u128("b").unwrap(), Some(u128::MAX), "Uint128 round-trips through u128");
 	assert_eq!(cfg.u128("c").unwrap(), Some(7), "non-negative signed coerces to u128");

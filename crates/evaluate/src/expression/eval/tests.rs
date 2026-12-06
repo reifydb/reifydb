@@ -7,7 +7,7 @@ use reifydb_core::{
 		compound::{PrefixExpression, PrefixOperator},
 		constant::{CastExpression, ConstantExpression, TypeExpression},
 	},
-	value::column::factory::{bool, float32, float64, int1, int32},
+	value::column::factory::{bool, float32, float64, int8, int32},
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -84,14 +84,14 @@ fn test_cast_negative_min() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Int1,
+				ty: ValueType::Int8,
 				constraint: None,
 			},
 		}),
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), int1("", [-128]).1.as_ref());
+	assert_eq!(result.1.as_ref(), int8("", [-128]).1.as_ref());
 }
 
 #[test]

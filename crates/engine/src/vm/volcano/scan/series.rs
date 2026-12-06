@@ -22,7 +22,7 @@ use reifydb_core::{
 		batch::{batch, batch_with, encoded::decode_cells},
 		column::{
 			builder::ColumnBuilder,
-			factory::{datetime, none_typed, uint1},
+			factory::{datetime, none_typed, uint8},
 			headers::ColumnHeaders,
 		},
 	},
@@ -213,7 +213,7 @@ impl SeriesScanNode {
 		result_columns.push(series.key_column_data(scanned.key_values));
 
 		if has_tag {
-			result_columns.push(uint1("tag", scanned.tags));
+			result_columns.push(uint8("tag", scanned.tags));
 		}
 
 		for (col_idx, col_def) in series.data_columns().enumerate() {
@@ -304,7 +304,7 @@ pub(crate) fn empty_series_columns(series: &Series) -> Vec<(FieldRef, ArrayRef)>
 	let mut result_columns = Vec::new();
 	result_columns.push(none_typed(series.key.column(), key_type, 0));
 	if series.tag.is_some() {
-		result_columns.push(none_typed("tag", ValueType::Uint1, 0));
+		result_columns.push(none_typed("tag", ValueType::Uint8, 0));
 	}
 	for col_def in series.data_columns() {
 		result_columns.push(none_typed(&col_def.name, col_def.constraint.get_type(), 0));

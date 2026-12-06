@@ -7,7 +7,7 @@ use std::{
 };
 
 use arrow_array::RecordBatch;
-use reifydb_core::value::{batch::batch, column::factory::uint1};
+use reifydb_core::value::{batch::batch, column::factory::uint8};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{Value, column_view::ColumnView, diff_type::DiffType},
@@ -57,14 +57,14 @@ impl SubscriptionDelivery for RecordingDelivery {
 }
 
 fn columns(value: u8) -> RecordBatch {
-	batch(vec![uint1("test", vec![value])]).unwrap()
+	batch(vec![uint8("test", vec![value])]).unwrap()
 }
 
 fn first_value(columns: &RecordBatch) -> u8 {
 	let first = ColumnView::try_from((columns.column(0), columns.schema_ref().field(0))).expect("one column");
 	match first.get_value(0) {
-		Value::Uint1(value) => value,
-		other => panic!("expected Uint1, got {other:?}"),
+		Value::Uint8(value) => value,
+		other => panic!("expected Uint8, got {other:?}"),
 	}
 }
 

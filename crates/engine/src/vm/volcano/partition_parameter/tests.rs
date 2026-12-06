@@ -86,7 +86,7 @@ fn a_value_of_another_integer_width_hashes_as_the_declared_type() {
 	let keys = [key("$1", ValueType::Int32)];
 
 	assert_eq!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int32(3)])));
-	assert_eq!(chosen(&keys, vec![("1", Value::Uint1(3))]), ScanPartitions::One(Partition::of(&[Value::Int32(3)])));
+	assert_eq!(chosen(&keys, vec![("1", Value::Uint8(3))]), ScanPartitions::One(Partition::of(&[Value::Int32(3)])));
 	assert_ne!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int64(3)])));
 }
 

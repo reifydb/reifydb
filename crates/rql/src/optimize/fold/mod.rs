@@ -361,12 +361,12 @@ fn as_bool_constant(expr: &Expression) -> Option<bool> {
 
 fn value_as_i128(v: &Value) -> Option<i128> {
 	match v {
-		Value::Int1(x) => Some(*x as i128),
+		Value::Int8(x) => Some(*x as i128),
 		Value::Int16(x) => Some(*x as i128),
 		Value::Int32(x) => Some(*x as i128),
 		Value::Int64(x) => Some(*x as i128),
 		Value::Int128(x) => Some(*x),
-		Value::Uint1(x) => Some(*x as i128),
+		Value::Uint8(x) => Some(*x as i128),
 		Value::Uint16(x) => Some(*x as i128),
 		Value::Uint32(x) => Some(*x as i128),
 		Value::Uint64(x) => Some(*x as i128),

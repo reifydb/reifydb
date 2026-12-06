@@ -90,12 +90,12 @@ pub(crate) fn lower_is_variant(ctx: &EvalContext, operator: &str, e: &IsVariantE
 		let field = &ctx.batch.schema_ref().fields()[index];
 		let value_type = from_field(field)?.value_type;
 		let nullable = field.is_nullable();
-		let uint1 = match value_type {
-			Some(ValueType::Uint1) => true,
-			Some(ValueType::Option(inner)) => *inner == ValueType::Uint1,
+		let uint8 = match value_type {
+			Some(ValueType::Uint8) => true,
+			Some(ValueType::Option(inner)) => *inner == ValueType::Uint8,
 			_ => false,
 		};
-		if uint1 {
+		if uint8 {
 			return Ok(Node {
 				expr: Expr::BinaryExpr(BinaryExpr::new(
 					Box::new(ordinal(index)),

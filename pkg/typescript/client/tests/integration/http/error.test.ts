@@ -23,14 +23,14 @@ describe.each([
         it('out of range', async () => {
             await expect(
                 httpClient.admin(
-                    "MAP {result: cast(129, int1)};",
+                    "MAP {result: cast(129, int8)};",
                     {},
-                    [Shape.object({result: Shape.int1Value()})]
+                    [Shape.object({result: Shape.int8Value()})]
                 )
             ).rejects.toMatchObject({
                 name: 'ReifyError',
                 code: 'CAST_002',
-                rql: "MAP {result: cast(129, int1)};",
+                rql: "MAP {result: cast(129, int8)};",
                 fragment: {
                     Statement: expect.objectContaining({
                         text: "129",
@@ -40,7 +40,7 @@ describe.each([
                 },
                 cause: expect.objectContaining({
                     code: expect.stringContaining('NUMBER_002'),
-                    label: expect.stringContaining("value '129' exceeds the valid range for type Int1 (-128 to 127)"),
+                    label: expect.stringContaining("value '129' exceeds the valid range for type Int8 (-128 to 127)"),
                     message: expect.stringContaining('number out of range')
                 })
             });
@@ -52,14 +52,14 @@ describe.each([
         it('out of range', async () => {
             await expect(
                 httpClient.command(
-                    "MAP {result: cast(129, int1)};",
+                    "MAP {result: cast(129, int8)};",
                     {},
-                    [Shape.object({result: Shape.int1Value()})]
+                    [Shape.object({result: Shape.int8Value()})]
                 )
             ).rejects.toMatchObject({
                 name: 'ReifyError',
                 code: 'CAST_002',
-                rql: "MAP {result: cast(129, int1)};",
+                rql: "MAP {result: cast(129, int8)};",
                 fragment: {
                     Statement: expect.objectContaining({
                         text: "129",
@@ -69,7 +69,7 @@ describe.each([
                 },
                 cause: expect.objectContaining({
                     code: expect.stringContaining('NUMBER_002'),
-                    label: expect.stringContaining("value '129' exceeds the valid range for type Int1 (-128 to 127)"),
+                    label: expect.stringContaining("value '129' exceeds the valid range for type Int8 (-128 to 127)"),
                     message: expect.stringContaining('number out of range')
                 })
             });
@@ -82,14 +82,14 @@ describe.each([
         it('out of range', async () => {
             await expect(
                 httpClient.query(
-                    "MAP {result: cast(129, int1)};",
+                    "MAP {result: cast(129, int8)};",
                     {},
-                    [Shape.object({result: Shape.int1Value()})]
+                    [Shape.object({result: Shape.int8Value()})]
                 )
             ).rejects.toMatchObject({
                 name: 'ReifyError',
                 code: 'CAST_002',
-                rql: "MAP {result: cast(129, int1)};",
+                rql: "MAP {result: cast(129, int8)};",
                 fragment: {
                     Statement: expect.objectContaining({
                         text: "129",
@@ -99,7 +99,7 @@ describe.each([
                 },
                 cause: expect.objectContaining({
                     code: expect.stringContaining('NUMBER_002'),
-                    label: expect.stringContaining("value '129' exceeds the valid range for type Int1 (-128 to 127)"),
+                    label: expect.stringContaining("value '129' exceeds the valid range for type Int8 (-128 to 127)"),
                     message: expect.stringContaining('number out of range')
                 })
             });

@@ -1,5 +1,5 @@
-# Generated from: params_ordinal.tap.md#uint1_param
-# Test: Query with ordinal UINT1 parameter
+# Generated from: params_ordinal.tap.md#uint8_param
+# Test: Query with ordinal UINT8 parameter
 
 query_ordinal 'MAP {result: $1}' '255'
 ---

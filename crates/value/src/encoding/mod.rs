@@ -238,12 +238,12 @@ row_field!(
 	bool => Bool,
 	f32 => Float32,
 	f64 => Float64,
-	i8 => Int1,
+	i8 => Int8,
 	i16 => Int16,
 	i32 => Int32,
 	i64 => Int64,
 	i128 => Int128,
-	u8 => Uint1,
+	u8 => Uint8,
 	u16 => Uint16,
 	u32 => Uint32,
 	u64 => Uint64,
@@ -255,7 +255,7 @@ row_field!(
 	Uuid4 => Uuid4,
 	Uuid7 => Uuid7,
 	IdentityId => IdentityId,
-	IdentityKind => Uint1,
+	IdentityKind => Uint8,
 );
 
 #[cfg(test)]

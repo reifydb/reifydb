@@ -88,7 +88,7 @@ fn render_enum_value(
 				}
 			})?
 		}
-		Some(Value::Uint1(tag)) => column.variants.iter().find(|v| v.tag == *tag).ok_or_else(|| {
+		Some(Value::Uint8(tag)) => column.variants.iter().find(|v| v.tag == *tag).ok_or_else(|| {
 			ExportError::UnresolvedReference {
 				kind: "sumtype variant",
 				id: *tag as u64,
@@ -99,7 +99,7 @@ fn render_enum_value(
 			return Err(ExportError::UnsupportedValue {
 				object: object.to_string(),
 				column: column.logical_name.clone(),
-				value_type: "enum (expected a variant name or a uint1 tag)".to_string(),
+				value_type: "enum (expected a variant name or a uint8 tag)".to_string(),
 			});
 		}
 	};

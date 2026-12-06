@@ -72,7 +72,7 @@ pub enum Value {
 
 	Float64(OrderedF64),
 
-	Int1(i8),
+	Int8(i8),
 
 	Int16(i16),
 
@@ -84,7 +84,7 @@ pub enum Value {
 
 	Utf8(String),
 
-	Uint1(u8),
+	Uint8(u8),
 
 	Uint16(u16),
 
@@ -138,12 +138,12 @@ impl Value {
 
 	pub fn zero_of(value_type: &ValueType) -> Option<Self> {
 		Some(match value_type {
-			ValueType::Int1 => Value::Int1(0),
+			ValueType::Int8 => Value::Int8(0),
 			ValueType::Int16 => Value::Int16(0),
 			ValueType::Int32 => Value::Int32(0),
 			ValueType::Int64 => Value::Int64(0),
 			ValueType::Int128 => Value::Int128(0),
-			ValueType::Uint1 => Value::Uint1(0),
+			ValueType::Uint8 => Value::Uint8(0),
 			ValueType::Uint16 => Value::Uint16(0),
 			ValueType::Uint32 => Value::Uint32(0),
 			ValueType::Uint64 => Value::Uint64(0),
@@ -180,8 +180,8 @@ impl Value {
 		})
 	}
 
-	pub fn int1(v: impl Into<i8>) -> Self {
-		Value::Int1(v.into())
+	pub fn int8(v: impl Into<i8>) -> Self {
+		Value::Int8(v.into())
 	}
 
 	pub fn int16(v: impl Into<i16>) -> Self {
@@ -204,8 +204,8 @@ impl Value {
 		Value::Utf8(v.into())
 	}
 
-	pub fn uint1(v: impl Into<u8>) -> Self {
-		Value::Uint1(v.into())
+	pub fn uint8(v: impl Into<u8>) -> Self {
+		Value::Uint8(v.into())
 	}
 
 	pub fn uint16(v: impl Into<u16>) -> Self {
@@ -290,12 +290,12 @@ impl Value {
 
 	pub fn to_usize(&self) -> Option<usize> {
 		match self {
-			Value::Uint1(v) => Some(*v as usize),
+			Value::Uint8(v) => Some(*v as usize),
 			Value::Uint16(v) => Some(*v as usize),
 			Value::Uint32(v) => Some(*v as usize),
 			Value::Uint64(v) => usize::try_from(*v).ok(),
 			Value::Uint128(v) => usize::try_from(*v).ok(),
-			Value::Int1(v) => usize::try_from(*v).ok(),
+			Value::Int8(v) => usize::try_from(*v).ok(),
 			Value::Int16(v) => usize::try_from(*v).ok(),
 			Value::Int32(v) => usize::try_from(*v).ok(),
 			Value::Int64(v) => usize::try_from(*v).ok(),
@@ -345,13 +345,13 @@ impl Value {
 			Value::Bool(_) => ValueType::Bool,
 			Value::Float32(_) => ValueType::Float32,
 			Value::Float64(_) => ValueType::Float64,
-			Value::Int1(_) => ValueType::Int1,
+			Value::Int8(_) => ValueType::Int8,
 			Value::Int16(_) => ValueType::Int16,
 			Value::Int32(_) => ValueType::Int32,
 			Value::Int64(_) => ValueType::Int64,
 			Value::Int128(_) => ValueType::Int128,
 			Value::Utf8(_) => ValueType::Utf8,
-			Value::Uint1(_) => ValueType::Uint1,
+			Value::Uint8(_) => ValueType::Uint8,
 			Value::Uint16(_) => ValueType::Uint16,
 			Value::Uint32(_) => ValueType::Uint32,
 			Value::Uint64(_) => ValueType::Uint64,

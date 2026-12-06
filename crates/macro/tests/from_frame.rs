@@ -312,7 +312,7 @@ fn test_mixed_required_and_optional() {
 #[derive(FromFrame, Debug, PartialEq, Clone)]
 struct CoercedFields {
 	#[frame(coerce)]
-	int_val: i64, // Can accept Int1, Int16, Int32, Int64
+	int_val: i64, // Can accept Int8, Int16, Int32, Int64
 	#[frame(coerce)]
 	float_val: f64, // Can accept Float32, Float64, or integers
 }
@@ -474,12 +474,12 @@ fn test_type_mismatch_error() {
 
 #[derive(FromFrame, Debug, Clone)]
 struct AllIntegerTypes {
-	int1: i8,
+	int8: i8,
 	int16: i16,
 	int32: i32,
 	int64: i64,
 	int128: i128,
-	uint1: u8,
+	uint8: u8,
 	uint16: u16,
 	uint32: u32,
 	uint64: u64,
@@ -489,12 +489,12 @@ struct AllIntegerTypes {
 #[test]
 fn test_all_integer_types() {
 	let frame = frame(vec![
-		int1_column("int1", vec![1i8]),
+		int8_column("int8", vec![1i8]),
 		int16_column("int16", vec![2i16]),
 		int32_column("int32", vec![3i32]),
 		int64_column("int64", vec![4i64]),
 		int128_column("int128", vec![5i128]),
-		uint1_column("uint1", vec![6u8]),
+		uint8_column("uint8", vec![6u8]),
 		uint16_column("uint16", vec![7u16]),
 		uint32_column("uint32", vec![8u32]),
 		uint64_column("uint64", vec![9u64]),
@@ -504,12 +504,12 @@ fn test_all_integer_types() {
 	let items: Vec<AllIntegerTypes> = AllIntegerTypes::from_frame(&frame).unwrap();
 
 	assert_eq!(items.len(), 1);
-	assert_eq!(items[0].int1, 1);
+	assert_eq!(items[0].int8, 1);
 	assert_eq!(items[0].int16, 2);
 	assert_eq!(items[0].int32, 3);
 	assert_eq!(items[0].int64, 4);
 	assert_eq!(items[0].int128, 5);
-	assert_eq!(items[0].uint1, 6);
+	assert_eq!(items[0].uint8, 6);
 	assert_eq!(items[0].uint16, 7);
 	assert_eq!(items[0].uint32, 8);
 	assert_eq!(items[0].uint64, 9);

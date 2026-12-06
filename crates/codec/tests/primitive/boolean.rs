@@ -62,7 +62,7 @@ fn test_undefined_handling() {
 
 #[test]
 fn test_try_get_bool_wrong_type() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i8>(&mut row, 0, 42i8);

@@ -351,7 +351,7 @@ mod item_state_shape {
 		RowShape::new(
 			RowFamily::Pod,
 			vec![
-				RowShapeField::unconstrained("status", ValueType::Uint1),
+				RowShapeField::unconstrained("status", ValueType::Uint8),
 				RowShapeField::unconstrained("attempt", ValueType::Uint32),
 				RowShapeField::unconstrained("budget_base", ValueType::Uint32),
 				RowShapeField::unconstrained("key_hash", ValueType::Uint64),

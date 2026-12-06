@@ -96,7 +96,7 @@ fn is_variant_reads_the_tag_column_like_the_old_path() {
 		"Field { name: \"is circle\", data_type: Boolean, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let tagged = batch(vec![factory::uint1("shape_tag", [0, 1, 0])]);
+	let tagged = batch(vec![factory::uint8("shape_tag", [0, 1, 0])]);
 	let untagged = batch(vec![factory::int32("other", [1, 2, 3])]);
 	let expression = is_variant("shape", 0);
 	for input in [tagged, untagged] {
@@ -114,7 +114,7 @@ fn every_own_udf_kind_lowers_with_the_rest_of_its_expression() {
 	let input = batch(vec![
 		factory::int32_optional("n", [Some(5), None]),
 		factory::bool("b", [true, false]),
-		factory::uint1("shape_tag", [0, 1]),
+		factory::uint8("shape_tag", [0, 1]),
 		factory::any("l", [Value::List(vec![Value::Int32(1)]), Value::List(vec![])]),
 	]);
 	let guard = || between(column("n"), number("0"), number("10"));

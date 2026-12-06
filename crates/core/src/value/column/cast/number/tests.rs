@@ -139,7 +139,7 @@ mod convert {
 		let ctx = TestCtx::new();
 
 		let column =
-			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int1, |col, v| {
+			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int8, |col, v| {
 				col.push::<i8>(v)
 			})
 			.unwrap();
@@ -157,7 +157,7 @@ mod convert {
 		let ctx = TestCtx::new();
 
 		let column =
-			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int1, |col, v| {
+			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int8, |col, v| {
 				col.push::<i8>(v)
 			})
 			.unwrap();
@@ -172,7 +172,7 @@ mod convert {
 		let ctx = TestCtx::new();
 
 		let column =
-			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int1, |col, v| {
+			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int8, |col, v| {
 				col.push::<i8>(v)
 			})
 			.unwrap();
@@ -189,7 +189,7 @@ mod convert {
 		let ctx = TestCtx::new();
 
 		let column =
-			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int1, |col, v| {
+			convert_vec::<i16, i8>(&data, "x", &ctx, Fragment::testing_empty, ValueType::Int8, |col, v| {
 				col.push::<i8>(v)
 			})
 			.unwrap();

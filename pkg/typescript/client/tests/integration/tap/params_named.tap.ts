@@ -47,11 +47,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: true}]);
         });
 
-        it('int1_param', async () => {
+        it('int8_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $int1_val}",
-                {int1_val: 42},
-                [Shape.object({result: Shape.int1()})]
+                "MAP {result: $int8_val}",
+                {int8_val: 42},
+                [Shape.object({result: Shape.int8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 42}]);
@@ -97,11 +97,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("170141183460469231731687303715884105727")}]);
         });
 
-        it('uint1_param', async () => {
+        it('uint8_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $uint1_val}",
-                {uint1_val: 255},
-                [Shape.object({result: Shape.uint1()})]
+                "MAP {result: $uint8_val}",
+                {uint8_val: 255},
+                [Shape.object({result: Shape.uint8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 255}]);
@@ -190,11 +190,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: true}]);
         });
 
-        it('int1_param', async () => {
+        it('int8_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $int1_val}",
-                {int1_val: 42},
-                [Shape.object({result: Shape.int1()})]
+                "MAP {result: $int8_val}",
+                {int8_val: 42},
+                [Shape.object({result: Shape.int8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 42}]);
@@ -240,11 +240,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("170141183460469231731687303715884105727")}]);
         });
 
-        it('uint1_param', async () => {
+        it('uint8_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $uint1_val}",
-                {uint1_val: 255},
-                [Shape.object({result: Shape.uint1()})]
+                "MAP {result: $uint8_val}",
+                {uint8_val: 255},
+                [Shape.object({result: Shape.uint8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 255}]);

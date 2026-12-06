@@ -104,9 +104,9 @@ impl TryFromValue for bool {
 impl TryFromValue for i8 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Int1(v) => Ok(*v),
+			Value::Int8(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Int1,
+				expected: ValueType::Int8,
 				found: value.get_type(),
 			}),
 		}
@@ -164,9 +164,9 @@ impl TryFromValue for i128 {
 impl TryFromValue for u8 {
 	fn try_from_value(value: &Value) -> Result<Self, FromValueError> {
 		match value {
-			Value::Uint1(v) => Ok(*v),
+			Value::Uint8(v) => Ok(*v),
 			_ => Err(FromValueError::TypeMismatch {
-				expected: ValueType::Uint1,
+				expected: ValueType::Uint8,
 				found: value.get_type(),
 			}),
 		}

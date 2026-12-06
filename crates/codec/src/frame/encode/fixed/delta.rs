@@ -38,10 +38,10 @@ pub(crate) fn try_delta_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 		return Some(family_column(kind, Encoding::Delta, data));
 	}
 	match &view.data {
-		ViewData::Int1(c) => {
+		ViewData::Int8(c) => {
 			let encoded = try_delta_i8(c.values())?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Int1.byte(),
+				type_code: ValueKind::Int8.byte(),
 				encoding: Encoding::Delta,
 				flags: 0,
 				nones: vec![],
@@ -90,10 +90,10 @@ pub(crate) fn try_delta_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn> {
 				row_count: 0,
 			})
 		}
-		ViewData::Uint1(c) => {
+		ViewData::Uint8(c) => {
 			let encoded = try_delta_u8(c.values())?;
 			Some(EncodedColumn {
-				type_code: ValueKind::Uint1.byte(),
+				type_code: ValueKind::Uint8.byte(),
 				encoding: Encoding::Delta,
 				flags: 0,
 				nones: vec![],

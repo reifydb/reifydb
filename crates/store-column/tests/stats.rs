@@ -65,8 +65,8 @@ fn an_empty_and_an_all_none_utf8_column_both_report_no_bounds() {
 fn bounds_over_every_native_integer_width_reach_the_type_extremes() {
 	// A reduction that widens or re-signs the native values clamps the extremes to the wrong bound.
 	assert_eq!(
-		bounds(ValueType::Int1, factory::int1("id", [0i8, i8::MAX, -1, i8::MIN, 1])),
-		(Some(Value::Int1(i8::MIN)), Some(Value::Int1(i8::MAX)))
+		bounds(ValueType::Int8, factory::int8("id", [0i8, i8::MAX, -1, i8::MIN, 1])),
+		(Some(Value::Int8(i8::MIN)), Some(Value::Int8(i8::MAX)))
 	);
 	assert_eq!(
 		bounds(ValueType::Int16, factory::int16("id", [0i16, i16::MAX, -1, i16::MIN, 1])),
@@ -81,8 +81,8 @@ fn bounds_over_every_native_integer_width_reach_the_type_extremes() {
 		(Some(Value::Int64(i64::MIN)), Some(Value::Int64(i64::MAX)))
 	);
 	assert_eq!(
-		bounds(ValueType::Uint1, factory::uint1("id", [1u8, u8::MAX, 0, 7])),
-		(Some(Value::Uint1(0)), Some(Value::Uint1(u8::MAX)))
+		bounds(ValueType::Uint8, factory::uint8("id", [1u8, u8::MAX, 0, 7])),
+		(Some(Value::Uint8(0)), Some(Value::Uint8(u8::MAX)))
 	);
 	assert_eq!(
 		bounds(ValueType::Uint16, factory::uint16("id", [1u16, u16::MAX, 0, 7])),

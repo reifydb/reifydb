@@ -102,7 +102,7 @@ pub(crate) fn auto_increment_invalid_type(column: String, ty: ValueType, fragmen
 		fragment,
 		label: Some("invalid auto increment usage".to_string()),
 		help: Some(format!(
-			"auto increment is only supported for integer types (int1-16, uint1-16), column `{}` has type `{}`",
+			"auto increment is only supported for integer types (int8-16, uint8-16), column `{}` has type `{}`",
 			column, ty
 		)),
 		column: None,

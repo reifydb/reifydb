@@ -1,4 +1,4 @@
 CREATE MIGRATION 'canvas_tables' {
-    create table canvas::live { tile_x: uint1, tile_y: uint1, x: uint16, y: uint16, color: uint1 }
+    create table canvas::live { tile_x: uint8, tile_y: uint8, x: uint16, y: uint16, color: uint8 }
         with { partition: { by: { tile_x, tile_y } } }
 };

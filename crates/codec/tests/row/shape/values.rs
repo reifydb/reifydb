@@ -147,11 +147,11 @@ fn test_get_all_types_including_utf8() {
 		RowFamily::Pod,
 		&[
 			ValueType::Bool,
-			ValueType::Int1,
+			ValueType::Int8,
 			ValueType::Int16,
 			ValueType::Int32,
 			ValueType::Int64,
-			ValueType::Uint1,
+			ValueType::Uint8,
 			ValueType::Uint16,
 			ValueType::Uint32,
 			ValueType::Uint64,
@@ -178,11 +178,11 @@ fn test_get_all_types_including_utf8() {
 	let values: Vec<Value> = (0..12).map(|i| shape.get_value(&row, i)).collect();
 
 	assert_eq!(values[0], Value::Bool(true));
-	assert_eq!(values[1], Value::Int1(-42));
+	assert_eq!(values[1], Value::Int8(-42));
 	assert_eq!(values[2], Value::Int16(-1000));
 	assert_eq!(values[3], Value::Int32(-50000));
 	assert_eq!(values[4], Value::Int64(-3000000000));
-	assert_eq!(values[5], Value::Uint1(200));
+	assert_eq!(values[5], Value::Uint8(200));
 	assert_eq!(values[6], Value::Uint16(50000));
 	assert_eq!(values[7], Value::Uint32(3000000000));
 	assert_eq!(values[8], Value::Uint64(15000000000000000000));
@@ -480,12 +480,12 @@ fn test_all_types_comprehensive() {
 		RowFamily::Pod,
 		&[
 			ValueType::Bool,
-			ValueType::Int1,
+			ValueType::Int8,
 			ValueType::Int16,
 			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Int128,
-			ValueType::Uint1,
+			ValueType::Uint8,
 			ValueType::Uint16,
 			ValueType::Uint32,
 			ValueType::Uint64,
@@ -506,12 +506,12 @@ fn test_all_types_comprehensive() {
 
 	let values = vec![
 		Value::Bool(true),
-		Value::Int1(-128),
+		Value::Int8(-128),
 		Value::Int16(-32768),
 		Value::Int32(-2147483648),
 		Value::Int64(-9223372036854775808),
 		Value::Int128(-170141183460469231731687303715884105728),
-		Value::Uint1(255),
+		Value::Uint8(255),
 		Value::Uint16(65535),
 		Value::Uint32(4294967295),
 		Value::Uint64(18446744073709551615),

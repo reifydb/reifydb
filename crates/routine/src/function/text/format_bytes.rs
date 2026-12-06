@@ -145,11 +145,11 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytes {
 		let row_count = ctx.row_count;
 
 		let result_data = match &data.data {
-			ViewData::Int1(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
+			ViewData::Int8(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Int16(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Int32(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Int64(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
-			ViewData::Uint1(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
+			ViewData::Uint8(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint16(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint32(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint64(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
@@ -167,11 +167,11 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytes {
 					function: ctx.fragment.clone(),
 					argument_index: 0,
 					expected: vec![
-						ValueType::Int1,
+						ValueType::Int8,
 						ValueType::Int16,
 						ValueType::Int32,
 						ValueType::Int64,
-						ValueType::Uint1,
+						ValueType::Uint8,
 						ValueType::Uint16,
 						ValueType::Uint32,
 						ValueType::Uint64,

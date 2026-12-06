@@ -72,7 +72,7 @@ fn test_single_alias_number() {
 	let result = evaluate_operator_params(&expressions, &routines, &runtime_context).unwrap();
 
 	assert_eq!(result.len(), 1);
-	assert_eq!(result.get("count"), Some(&Value::Int1(42)));
+	assert_eq!(result.get("count"), Some(&Value::Int8(42)));
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn test_multiple_aliases() {
 
 	assert_eq!(result.len(), 3);
 	assert_eq!(result.get("key1"), Some(&Value::Utf8("value1".into())));
-	assert_eq!(result.get("key2"), Some(&Value::Int1(100)));
+	assert_eq!(result.get("key2"), Some(&Value::Int8(100)));
 	assert_eq!(result.get("key3"), Some(&Value::Bool(false)));
 }
 

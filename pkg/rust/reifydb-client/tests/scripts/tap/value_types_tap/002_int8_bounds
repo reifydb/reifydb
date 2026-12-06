@@ -1,0 +1,12 @@
+# Generated from: value_types.tap.md#int8_bounds
+# Test: store and read back int8
+
+admin 'DROP NAMESPACE IF EXISTS vt_int8_bounds CASCADE; CREATE NAMESPACE vt_int8_bounds; CREATE TABLE vt_int8_bounds::t { id: int32, v: int8 }; INSERT vt_int8_bounds::t [{ id: 1, v: -128 }, { id: 2, v: 127 }]; OUTPUT FROM vt_int8_bounds::t SORT { id: asc }'
+---
+> +-----------+------+--------+
+> |  #rownum  |  id  |   v    |
+> +-----------+------+--------+
+> |     1     |  1   |  -128  |
+> |     2     |  2   |  127   |
+> +-----------+------+--------+
+>

@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
-	factory::{int64, int128, uint1, uint32},
+	factory::{int64, int128, uint8, uint32},
 	view::group_by::GroupId,
 };
 use reifydb_routine::function::math::sum::Sum;
@@ -66,8 +66,8 @@ fn retracting_below_the_signed_minimum_is_an_error() {
 fn a_retract_batch_whose_delta_overflows_is_an_error() {
 	// The rows of one retract batch are summed before the subtraction, so that sum must be checked too.
 	let mut acc = accumulator();
-	acc.update(&columns(uint1("v", [200])), &rows(1)).unwrap();
-	assert_out_of_range(acc.retract(&columns(uint1("v", [200, 200])), &rows(2)));
+	acc.update(&columns(uint8("v", [200])), &rows(1)).unwrap();
+	assert_out_of_range(acc.retract(&columns(uint8("v", [200, 200])), &rows(2)));
 }
 
 #[test]

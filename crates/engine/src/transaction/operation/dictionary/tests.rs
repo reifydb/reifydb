@@ -114,19 +114,19 @@ fn test_find_nonexistent_value() {
 }
 
 #[test]
-fn test_dictionary_with_uint1_id() {
+fn test_dictionary_with_uint8_id() {
 	let mut txn = create_test_admin_transaction();
 	let dict = Dictionary {
 		id: DictionaryId(2),
 		namespace: NamespaceId::SYSTEM,
 		name: "dict_u1".to_string(),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint1,
+		id_type: ValueType::Uint8,
 	};
 
 	let id = txn.intern_values(&dict, vec![Value::Utf8("test".to_string())]).unwrap()[0];
 	assert_eq!(id, DictionaryEntryId::U1(1));
-	assert_eq!(id.id_type(), ValueType::Uint1);
+	assert_eq!(id.id_type(), ValueType::Uint8);
 }
 
 #[test]

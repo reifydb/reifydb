@@ -24,7 +24,7 @@ fn test_subscription_int_types() {
 		create_test_table(
 			&client,
 			&table,
-			&[("i1", "int1"), ("i2", "int16"), ("i4", "int32"), ("i8", "int64")],
+			&[("i1", "int8"), ("i2", "int16"), ("i4", "int32"), ("i8", "int64")],
 		)
 		.await
 		.unwrap();
@@ -77,7 +77,7 @@ fn test_subscription_uint_types() {
 		create_test_table(
 			&client,
 			&table,
-			&[("u1", "uint1"), ("u2", "uint16"), ("u4", "uint32"), ("u8", "uint64")],
+			&[("u1", "uint8"), ("u2", "uint16"), ("u4", "uint32"), ("u8", "uint64")],
 		)
 		.await
 		.unwrap();

@@ -233,5 +233,5 @@ fn fire_handlers(
 	}
 
 	let total_fired = handler_count + native_count;
-	single_row([("handlers_fired", Value::Uint1(total_fired as u8))])
+	single_row([("handlers_fired", Value::Uint8(total_fired as u8))])
 }

@@ -33,7 +33,7 @@ impl IntoValue for bool {
 
 impl IntoValue for i8 {
 	fn into_value(self) -> Value {
-		Value::Int1(self)
+		Value::Int8(self)
 	}
 }
 
@@ -63,7 +63,7 @@ impl IntoValue for i128 {
 
 impl IntoValue for u8 {
 	fn into_value(self) -> Value {
-		Value::Uint1(self)
+		Value::Uint8(self)
 	}
 }
 

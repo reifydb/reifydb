@@ -257,11 +257,11 @@ pub trait GetConfig: Send + Sync {
 		}
 	}
 
-	fn get_config_uint1(&self, key: ConfigKey) -> u8 {
+	fn get_config_uint8(&self, key: ConfigKey) -> u8 {
 		let val = self.get_config(key);
 		match val {
-			Value::Uint1(v) => v,
-			v => panic!("config key '{}' expected Uint1, got {:?}", key, v),
+			Value::Uint8(v) => v,
+			v => panic!("config key '{}' expected Uint8, got {:?}", key, v),
 		}
 	}
 

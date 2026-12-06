@@ -306,7 +306,7 @@ fn append_encoded(
 			value if value.is_nan() => column.push_none(),
 			value => builder.append_value(OrderedF64::canonical(value)),
 		},
-		(TypedBuilder::Int1(builder), ValueType::Int1) => {
+		(TypedBuilder::Int8(builder), ValueType::Int8) => {
 			builder.append_value(shape.get::<i8>(bytes, index));
 		}
 		(TypedBuilder::Int16(builder), ValueType::Int16) => {
@@ -330,7 +330,7 @@ fn append_encoded(
 		) => {
 			builder.append_value(shape.get_utf8(bytes, index));
 		}
-		(TypedBuilder::Uint1(builder), ValueType::Uint1) => {
+		(TypedBuilder::Uint8(builder), ValueType::Uint8) => {
 			builder.append_value(shape.get::<u8>(bytes, index));
 		}
 		(TypedBuilder::Uint16(builder), ValueType::Uint16) => {

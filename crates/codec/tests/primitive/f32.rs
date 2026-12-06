@@ -202,9 +202,9 @@ pub fn create_unaligned_layout(target_type: ValueType) -> RowShape {
 	RowShape::testing(
 		RowFamily::Pod,
 		&[
-			ValueType::Int1,     // 1 byte offset
+			ValueType::Int8,     // 1 byte offset
 			target_type.clone(), // Now at odd offset
-			ValueType::Int1,     // Another odd-sized field
+			ValueType::Int8,     // Another odd-sized field
 			target_type,         /* Another instance at different odd
 			                      * offset */
 		],

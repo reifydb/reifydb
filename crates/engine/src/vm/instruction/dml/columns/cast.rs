@@ -206,7 +206,7 @@ impl ColumnPipeline<'_> {
 	}
 
 	fn tag_out_of_range(&self, column: &Column, value: &Value) -> Option<ValueError> {
-		let (Some(Constraint::SumType(id)), Value::Uint1(tag)) = (column.constraint.constraint(), value) else {
+		let (Some(Constraint::SumType(id)), Value::Uint8(tag)) = (column.constraint.constraint(), value) else {
 			return None;
 		};
 		let Some(valid) = self.variant_tags.get(id) else {

@@ -53,7 +53,7 @@ fn ints(frames: &[Frame]) -> Vec<i64> {
 	let out_col = ColumnView::try_from((array, field.as_ref())).unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col.get_value(i) {
-			Value::Int1(v) => v as i64,
+			Value::Int8(v) => v as i64,
 			Value::Int16(v) => v as i64,
 			Value::Int32(v) => v as i64,
 			Value::Int64(v) => v,

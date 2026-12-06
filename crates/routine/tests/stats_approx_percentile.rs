@@ -165,7 +165,7 @@ fn an_integer_p_column_is_read_as_a_number() {
 
 	let result = call(vec![
 		digest_column(ValueType::Float64, &digests),
-		column([Value::Int1(0), Value::Int1(1)], ValueType::Int1),
+		column([Value::Int8(0), Value::Int8(1)], ValueType::Int8),
 	])
 	.unwrap();
 	let out = ColumnView::try_from(&result).unwrap();
@@ -187,7 +187,7 @@ fn p_outside_zero_to_one_is_an_error_not_a_clamp() {
 		assert_eq!(reason(err), "p must be between 0 and 1", "p {bad}");
 	}
 	let err =
-		call(vec![digest_column(ValueType::Float64, &digests[..1]), column([Value::Int1(2)], ValueType::Int1)])
+		call(vec![digest_column(ValueType::Float64, &digests[..1]), column([Value::Int8(2)], ValueType::Int8)])
 			.unwrap_err();
 	assert_eq!(reason(err), "p must be between 0 and 1");
 }

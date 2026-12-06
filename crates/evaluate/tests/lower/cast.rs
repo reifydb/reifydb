@@ -81,11 +81,11 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 		"Field { name: \"cast(a, type)\", data_type: Int64, nullable: true } [\"1\", \"none\"]",
 	]);
 	let env = Env::new();
-	let expression = cast(column("a"), ValueType::Int1);
+	let expression = cast(column("a"), ValueType::Int8);
 	let target = TargetColumn::Partial {
 		source_name: None,
 		column_name: None,
-		column_type: ValueType::Int1,
+		column_type: ValueType::Int8,
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
 	let mut ctx = env.ctx(batch(vec![factory::int32("a", [1, 300])]));

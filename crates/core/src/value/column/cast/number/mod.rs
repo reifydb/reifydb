@@ -77,7 +77,7 @@ fn boolean_to_number(
 	if !matches!(target, ValueType::Decimal { .. }) {
 		return boolean_to_primitive(data, target, lazy_fragment);
 	}
-	let (ones, nulls) = split_nulls(boolean_to_primitive(data, ValueType::Int1, || lazy_fragment.fragment())?)?;
+	let (ones, nulls) = split_nulls(boolean_to_primitive(data, ValueType::Int8, || lazy_fragment.fragment())?)?;
 	let cast = number_to_number(&ColumnView::try_from(&ones)?, target, ctx, lazy_fragment)?;
 	match nulls {
 		Some(nulls) => with_nulls(cast, nulls),
@@ -105,7 +105,7 @@ fn boolean_to_primitive(
 	match &data.data {
 		ViewData::Bool(container) => {
 			let converter = match &target {
-				ValueType::Int1 => boolean_to_number!(i8, 1i8, 0i8),
+				ValueType::Int8 => boolean_to_number!(i8, 1i8, 0i8),
 				ValueType::Int16 => {
 					boolean_to_number!(i16, 1i16, 0i16)
 				}
@@ -118,7 +118,7 @@ fn boolean_to_primitive(
 				ValueType::Int128 => {
 					boolean_to_number!(i128, 1i128, 0i128)
 				}
-				ValueType::Uint1 => boolean_to_number!(u8, 1u8, 0u8),
+				ValueType::Uint8 => boolean_to_number!(u8, 1u8, 0u8),
 				ValueType::Uint16 => {
 					boolean_to_number!(u16, 1u16, 0u16)
 				}

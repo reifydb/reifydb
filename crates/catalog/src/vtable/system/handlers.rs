@@ -80,7 +80,7 @@ impl BaseVTable for SystemHandlers {
 		let mut ns_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
 		let mut name_col = ColumnBuilder::with_capacity(ValueType::Utf8, len);
 		let mut sumtype_col = ColumnBuilder::with_capacity(ValueType::Uint64, len);
-		let mut tag_col = ColumnBuilder::with_capacity(ValueType::Uint1, len);
+		let mut tag_col = ColumnBuilder::with_capacity(ValueType::Uint8, len);
 
 		for id in &ids {
 			id_col.push(*id);

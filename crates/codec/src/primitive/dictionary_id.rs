@@ -34,7 +34,7 @@ impl RowShape {
 		let written = unsafe {
 			let ptr = row.as_mut_slice().as_mut_ptr().add(field.offset as usize);
 			match id_type {
-				ValueType::Uint1 => u8::try_from(raw).map(|v| ptr.write_unaligned(v)),
+				ValueType::Uint8 => u8::try_from(raw).map(|v| ptr.write_unaligned(v)),
 				ValueType::Uint16 => {
 					u16::try_from(raw).map(|v| ptr::write_unaligned(ptr as *mut u16, v))
 				}
@@ -73,7 +73,7 @@ impl RowShape {
 		unsafe {
 			let ptr = row.as_ptr().add(field.offset as usize);
 			let raw: u128 = match id_type {
-				ValueType::Uint1 => ptr.read_unaligned() as u128,
+				ValueType::Uint8 => ptr.read_unaligned() as u128,
 				ValueType::Uint16 => (ptr as *const u16).read_unaligned() as u128,
 				ValueType::Uint32 => (ptr as *const u32).read_unaligned() as u128,
 				ValueType::Uint64 => (ptr as *const u64).read_unaligned() as u128,

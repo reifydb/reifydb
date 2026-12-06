@@ -65,12 +65,12 @@ pub(crate) fn base_column(
 		ValueType::Float64 => Arc::new(Float64Array::from(cells(name, base, rows, 0.0f64, |s| {
 			s.parse().ok().map(OrderedF64::canonical)
 		})?)),
-		ValueType::Int1 => Arc::new(Int8Array::from(cells(name, base, rows, 0i8, |s| s.parse().ok())?)),
+		ValueType::Int8 => Arc::new(Int8Array::from(cells(name, base, rows, 0i8, |s| s.parse().ok())?)),
 		ValueType::Int16 => Arc::new(Int16Array::from(cells(name, base, rows, 0i16, |s| s.parse().ok())?)),
 		ValueType::Int32 => Arc::new(Int32Array::from(cells(name, base, rows, 0i32, |s| s.parse().ok())?)),
 		ValueType::Int64 => Arc::new(Int64Array::from(cells(name, base, rows, 0i64, |s| s.parse().ok())?)),
 		ValueType::Int128 => Arc::new(wide_array(cells(name, base, rows, 0i128, |s| s.parse().ok())?)),
-		ValueType::Uint1 => Arc::new(UInt8Array::from(cells(name, base, rows, 0u8, |s| s.parse().ok())?)),
+		ValueType::Uint8 => Arc::new(UInt8Array::from(cells(name, base, rows, 0u8, |s| s.parse().ok())?)),
 		ValueType::Uint16 => Arc::new(UInt16Array::from(cells(name, base, rows, 0u16, |s| s.parse().ok())?)),
 		ValueType::Uint32 => Arc::new(UInt32Array::from(cells(name, base, rows, 0u32, |s| s.parse().ok())?)),
 		ValueType::Uint64 => Arc::new(UInt64Array::from(cells(name, base, rows, 0u64, |s| s.parse().ok())?)),

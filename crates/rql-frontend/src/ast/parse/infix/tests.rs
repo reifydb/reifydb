@@ -62,7 +62,7 @@ fn test_add() {
 #[test]
 fn test_cast_infix() {
 	let bump = Bump::new();
-	let source = "cast(-1, int1) < cast(1, int128)";
+	let source = "cast(-1, int8) < cast(1, int128)";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let result = parse(&bump, source, tokens).unwrap();
 	assert_eq!(result.len(), 1);

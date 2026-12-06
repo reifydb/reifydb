@@ -91,9 +91,9 @@ describe('Shape Type Conversion [json-ws]', () => {
 
             const row = result[0][0];
             expect(row.name).toBeInstanceOf(Utf8Value);
-            // 42 fits in Int1 range, so the server sends it as Int1
-            // The server sends 42 as Int1, the narrowest type it fits. The value shape names the
-            // type the caller wants to hold, and Int32 holds every Int1, so the shape is honoured.
+            // 42 fits in Int8 range, so the server sends it as Int8
+            // The server sends 42 as Int8, the narrowest type it fits. The value shape names the
+            // type the caller wants to hold, and Int32 holds every Int8, so the shape is honoured.
             expect(row.count).toBeInstanceOf(Int32Value);
             expect(row.count.type).toBe('Int32');
             expect(row.name.valueOf()).toBe('test');

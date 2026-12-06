@@ -423,13 +423,13 @@ impl<'a> KeyDeserializer<'a> {
 				})?))
 			}
 			ValueKind::Bool => Ok(Value::Bool(self.read_bool()?)),
-			ValueKind::Int1 => Ok(Value::Int1(self.read_i8()?)),
+			ValueKind::Int8 => Ok(Value::Int8(self.read_i8()?)),
 			ValueKind::Int16 => Ok(Value::Int16(self.read_i16()?)),
 			ValueKind::Int32 => Ok(Value::Int32(self.read_i32()?)),
 			ValueKind::Int64 => Ok(Value::Int64(self.read_i64()?)),
 			ValueKind::Int128 => Ok(Value::Int128(self.read_i128()?)),
 			ValueKind::Utf8 => Ok(Value::Utf8(self.read_str()?)),
-			ValueKind::Uint1 => Ok(Value::Uint1(self.read_u8()?)),
+			ValueKind::Uint8 => Ok(Value::Uint8(self.read_u8()?)),
 			ValueKind::Uint16 => Ok(Value::Uint16(self.read_u16()?)),
 			ValueKind::Uint32 => Ok(Value::Uint32(self.read_u32()?)),
 			ValueKind::Uint64 => Ok(Value::Uint64(self.read_u64()?)),

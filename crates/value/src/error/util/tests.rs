@@ -6,7 +6,7 @@ mod value_max {
 
 	#[test]
 	fn test_signed_ints() {
-		assert_eq!(value_max(ValueType::Int1), "127");
+		assert_eq!(value_max(ValueType::Int8), "127");
 		assert_eq!(value_max(ValueType::Int16), "32_767");
 		assert_eq!(value_max(ValueType::Int32), "2_147_483_647");
 		assert_eq!(value_max(ValueType::Int64), "9_223_372_036_854_775_807");
@@ -15,7 +15,7 @@ mod value_max {
 
 	#[test]
 	fn test_unsigned_ints() {
-		assert_eq!(value_max(ValueType::Uint1), "255");
+		assert_eq!(value_max(ValueType::Uint8), "255");
 		assert_eq!(value_max(ValueType::Uint16), "65_535");
 		assert_eq!(value_max(ValueType::Uint32), "4_294_967_295");
 		assert_eq!(value_max(ValueType::Uint64), "18_446_744_073_709_551_615");
@@ -34,7 +34,7 @@ mod value_range {
 
 	#[test]
 	fn test_signed_ints() {
-		assert_eq!(value_range(ValueType::Int1), "-128 to 127");
+		assert_eq!(value_range(ValueType::Int8), "-128 to 127");
 		assert_eq!(value_range(ValueType::Int16), "-32_768 to 32_767");
 		assert_eq!(value_range(ValueType::Int32), "-2_147_483_648 to 2_147_483_647");
 		assert_eq!(value_range(ValueType::Int64), "-9_223_372_036_854_775_808 to 9_223_372_036_854_775_807");
@@ -46,7 +46,7 @@ mod value_range {
 
 	#[test]
 	fn test_unsigned_ints() {
-		assert_eq!(value_range(ValueType::Uint1), "0 to 255");
+		assert_eq!(value_range(ValueType::Uint8), "0 to 255");
 		assert_eq!(value_range(ValueType::Uint16), "0 to 65_535");
 		assert_eq!(value_range(ValueType::Uint32), "0 to 4_294_967_295");
 		assert_eq!(value_range(ValueType::Uint64), "0 to 18_446_744_073_709_551_615");

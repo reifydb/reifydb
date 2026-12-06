@@ -50,12 +50,12 @@ fn test_any_integers() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 
 	let cases: &[Value] = &[
-		Value::Int1(-42),
+		Value::Int8(-42),
 		Value::Int16(-1000),
 		Value::Int32(-100000),
 		Value::Int64(i64::MIN),
 		Value::Int128(i128::MAX),
-		Value::Uint1(255),
+		Value::Uint8(255),
 		Value::Uint16(65535),
 		Value::Uint32(u32::MAX),
 		Value::Uint64(u64::MAX),

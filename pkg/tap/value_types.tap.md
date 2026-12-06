@@ -35,14 +35,14 @@ expected:
     +-----------+------+---------+
 ```
 
-### int1_bounds
+### int8_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_int1_bounds CASCADE; CREATE NAMESPACE vt_int1_bounds; CREATE TABLE vt_int1_bounds::t { id: int32, v: int1 }; INSERT vt_int1_bounds::t [{ id: 1, v: -128 }, { id: 2, v: 127 }]; OUTPUT FROM vt_int1_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_int8_bounds CASCADE; CREATE NAMESPACE vt_int8_bounds; CREATE TABLE vt_int8_bounds::t { id: int32, v: int8 }; INSERT vt_int8_bounds::t [{ id: 1, v: -128 }, { id: 2, v: 127 }]; OUTPUT FROM vt_int8_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.int1()
+  shape: Shape.int8()
   values: [-128, 127]
   output: |
     +-----------+------+--------+
@@ -125,14 +125,14 @@ expected:
     +-----------+------+--------------------------------------------+
 ```
 
-### uint1_bounds
+### uint8_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uint1_bounds CASCADE; CREATE NAMESPACE vt_uint1_bounds; CREATE TABLE vt_uint1_bounds::t { id: int32, v: uint1 }; INSERT vt_uint1_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 255 }]; OUTPUT FROM vt_uint1_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uint8_bounds CASCADE; CREATE NAMESPACE vt_uint8_bounds; CREATE TABLE vt_uint8_bounds::t { id: int32, v: uint8 }; INSERT vt_uint8_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 255 }]; OUTPUT FROM vt_uint8_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.uint1()
+  shape: Shape.uint8()
   values: [0, 255]
   output: |
     +-----------+------+-------+
@@ -492,7 +492,7 @@ expected:
 ### all_types
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_all_types CASCADE; CREATE NAMESPACE vt_all_types; CREATE TABLE vt_all_types::t { id: int32, cbool: bool, cint1: int1, cint2: int16, cint4: int32, cint8: int64, cint16: int128, cuint1: uint1, cuint2: uint16, cuint4: uint32, cuint8: uint64, cuint16: uint128, cfloat4: float32, cfloat8: float64, cdecimal: decimal, cdecimalscaled: decimal(30, 3), cutf8: utf8, cblob: blob, cdate: date, ctime: time, cdatetime: datetime, cduration: duration, cuuid4: uuid4, cuuid7: uuid7, cidentityid: identity_id, coptint4: Option(int32), coptutf8: Option(utf8) }; INSERT vt_all_types::t [{ id: 1, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 1.5, cfloat8: 0.5, cdecimal: '12345678901234567890.123456789', cdecimalscaled: '12345678901234567890.123', cutf8: '', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }, { id: 2, cbool: false, cint1: 127, cint2: 32767, cint4: 2147483647, cint8: 9223372036854775807, cint16: 170141183460469231731687303715884105727, cuint1: 255, cuint2: 65535, cuint4: 4294967295, cuint8: 18446744073709551615, cuint16: 340282366920938463463374607431768211455, cfloat4: -0.0, cfloat8: -0.0, cdecimal: '1.500', cdecimalscaled: '1.500', cutf8: 'héllo wörld', cblob: blob::hex('00ff10'), cdate: '1970-01-01', ctime: '23:59:59.999999999', cdatetime: '1970-01-01T00:00:00Z', cduration: '0s', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: none, coptutf8: 'x' }, { id: 3, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 0.000001, cfloat8: 0.000000000001, cdecimal: '-0.25', cdecimalscaled: '-0.25', cutf8: '日本語', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }]; OUTPUT FROM vt_all_types::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_all_types CASCADE; CREATE NAMESPACE vt_all_types; CREATE TABLE vt_all_types::t { id: int32, cbool: bool, cint1: int8, cint2: int16, cint4: int32, cint8: int64, cint16: int128, cuint1: uint8, cuint2: uint16, cuint4: uint32, cuint8: uint64, cuint16: uint128, cfloat4: float32, cfloat8: float64, cdecimal: decimal, cdecimalscaled: decimal(30, 3), cutf8: utf8, cblob: blob, cdate: date, ctime: time, cdatetime: datetime, cduration: duration, cuuid4: uuid4, cuuid7: uuid7, cidentityid: identity_id, coptint4: Option(int32), coptutf8: Option(utf8) }; INSERT vt_all_types::t [{ id: 1, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 1.5, cfloat8: 0.5, cdecimal: '12345678901234567890.123456789', cdecimalscaled: '12345678901234567890.123', cutf8: '', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }, { id: 2, cbool: false, cint1: 127, cint2: 32767, cint4: 2147483647, cint8: 9223372036854775807, cint16: 170141183460469231731687303715884105727, cuint1: 255, cuint2: 65535, cuint4: 4294967295, cuint8: 18446744073709551615, cuint16: 340282366920938463463374607431768211455, cfloat4: -0.0, cfloat8: -0.0, cdecimal: '1.500', cdecimalscaled: '1.500', cutf8: 'héllo wörld', cblob: blob::hex('00ff10'), cdate: '1970-01-01', ctime: '23:59:59.999999999', cdatetime: '1970-01-01T00:00:00Z', cduration: '0s', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: none, coptutf8: 'x' }, { id: 3, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 0.000001, cfloat8: 0.000000000001, cdecimal: '-0.25', cdecimalscaled: '-0.25', cutf8: '日本語', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }]; OUTPUT FROM vt_all_types::t SORT { id: asc }"
 params: null
 expected:
   status: success

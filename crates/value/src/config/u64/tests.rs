@@ -7,7 +7,7 @@ use crate::value::Value;
 #[test]
 fn casts_every_unsigned_width() {
 	let cfg = config(vec![
-		("a", Value::Uint1(1)),
+		("a", Value::Uint8(1)),
 		("b", Value::Uint16(2)),
 		("c", Value::Uint32(3)),
 		("d", Value::Uint64(4)),
@@ -23,7 +23,7 @@ fn casts_every_unsigned_width() {
 #[test]
 fn casts_non_negative_signed_width() {
 	let cfg = config(vec![
-		("a", Value::Int1(1)),
+		("a", Value::Int8(1)),
 		("b", Value::Int16(2)),
 		("c", Value::Int32(3)),
 		("d", Value::Int64(4)),
@@ -38,7 +38,7 @@ fn casts_non_negative_signed_width() {
 
 #[test]
 fn rejects_negative_signed() {
-	let cfg = config(vec![("a", Value::Int1(-1)), ("b", Value::Int32(-3)), ("c", Value::Int128(-7))]);
+	let cfg = config(vec![("a", Value::Int8(-1)), ("b", Value::Int32(-3)), ("c", Value::Int128(-7))]);
 	assert_eq!(rejected(cfg.u64("a"), "a"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.u64("b"), "b"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.u64("c"), "c"), "CONV_007", "negative does not coerce to unsigned");

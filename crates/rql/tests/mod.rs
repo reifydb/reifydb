@@ -70,7 +70,7 @@ impl testscript::runner::Runner for Runner {
 					Some(ValueType::Uint64) => Value::Uint64(value_arg.value.parse::<u64>()?),
 					Some(ValueType::Uint32) => Value::Uint32(value_arg.value.parse::<u32>()?),
 					Some(ValueType::Uint16) => Value::Uint16(value_arg.value.parse::<u16>()?),
-					Some(ValueType::Uint1) => Value::Uint1(value_arg.value.parse::<u8>()?),
+					Some(ValueType::Uint8) => Value::Uint8(value_arg.value.parse::<u8>()?),
 					other => {
 						return Err(format!(
 							"set_config: unsupported config value type {other:?}"

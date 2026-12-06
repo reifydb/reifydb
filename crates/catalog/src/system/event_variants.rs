@@ -33,7 +33,7 @@ pub fn event_variants() -> Arc<VTable> {
 				Column {
 					id: VARIANT_TAG,
 					name: "variant_tag".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint1),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint8),
 					properties: vec![],
 					index: ColumnIndex(1),
 					auto_increment: false,

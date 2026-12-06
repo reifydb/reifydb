@@ -14,7 +14,7 @@ use reifydb_core::{
 		batch::batch,
 		column::{
 			builder::ColumnBuilder,
-			factory::{none_typed, uint1, uint16, uint32, uint64, uint128},
+			factory::{none_typed, uint8, uint16, uint32, uint64, uint128},
 			headers::ColumnHeaders,
 		},
 	},
@@ -155,9 +155,9 @@ impl QueryNode for DictionaryScanNode {
 
 fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let data = match id_type {
-		ValueType::Uint1 => {
+		ValueType::Uint8 => {
 			let vals: Vec<u8> = ids.iter().map(|id| id.to_u128() as u8).collect();
-			uint1("id", vals)
+			uint8("id", vals)
 		}
 		ValueType::Uint16 => {
 			let vals: Vec<u16> = ids.iter().map(|id| id.to_u128() as u16).collect();

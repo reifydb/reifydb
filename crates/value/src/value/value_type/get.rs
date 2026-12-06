@@ -36,7 +36,7 @@ impl GetType for f64 {
 
 impl GetType for i8 {
 	fn get_type() -> ValueType {
-		ValueType::Int1
+		ValueType::Int8
 	}
 }
 
@@ -72,7 +72,7 @@ impl GetType for String {
 
 impl GetType for u8 {
 	fn get_type() -> ValueType {
-		ValueType::Uint1
+		ValueType::Uint8
 	}
 }
 

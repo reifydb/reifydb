@@ -32,12 +32,12 @@ fn repeat(args: Vec<(FieldRef, ArrayRef)>, row_count: usize) -> Result<(FieldRef
 fn text_repeat_takes_every_integer_type_as_its_count() {
 	// A sum over int32 answers int128; a count type left out fails every view that repeats by a sum.
 	let counts = [
-		Value::int1(3i8),
+		Value::int8(3i8),
 		Value::int16(3i16),
 		Value::int32(3i32),
 		Value::int64(3i64),
 		Value::int128(3i128),
-		Value::uint1(3u8),
+		Value::uint8(3u8),
 		Value::uint16(3u16),
 		Value::uint32(3u32),
 		Value::uint64(3u64),

@@ -57,8 +57,8 @@ fn a_partition_parameter_answers_exactly_what_the_plain_filter_answers() {
 			vec![
 				Value::Int32(2),
 				Value::Int64(2),
-				Value::Uint1(2),
-				Value::Int1(-1),
+				Value::Uint8(2),
+				Value::Int8(-1),
 				Value::Int64(5_000_000_000),
 				Value::Utf8("2".to_string()),
 				Value::float64(2.0),

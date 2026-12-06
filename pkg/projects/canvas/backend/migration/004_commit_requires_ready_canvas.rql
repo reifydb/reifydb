@@ -10,10 +10,10 @@ CREATE MIGRATION 'canvas_commit_requires_ready_canvas' {
         for $p in $pixels {
             let $x = cast($p / 2097152, uint16);
             let $y = cast(($p / 256) % 8192, uint16);
-            let $c = cast($p % 256, uint1);
+            let $c = cast($p % 256, uint8);
             assert { $x < 2048 and $y < 2048 } "pixel out of bounds";
-            let $tx = cast($x / 64, uint1);
-            let $ty = cast($y / 64, uint1);
+            let $tx = cast($x / 64, uint8);
+            let $ty = cast($y / 64, uint8);
             update canvas::live { color: $c } filter { tile_x == $tx and tile_y == $ty and x == $x and y == $y }
         }
     };

@@ -6,8 +6,8 @@ use arrow_buffer::{BooleanBuffer, NullBuffer, i256};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	factory::{
-		decimal_with_bitvec, float32_with_bitvec, float64_with_bitvec, int1_with_bitvec, int16_with_bitvec,
-		int32_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint16_with_bitvec,
+		decimal_with_bitvec, float32_with_bitvec, float64_with_bitvec, int8_with_bitvec, int16_with_bitvec,
+		int32_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint8_with_bitvec, uint16_with_bitvec,
 		uint32_with_bitvec, uint64_with_bitvec, uint128_with_bitvec,
 	},
 	nulls::split_nulls,
@@ -173,7 +173,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 		}
 
 		let result = match promoted {
-			ValueType::Int1 => run!(Int1, int1_with_bitvec, signed_pow_op!()),
+			ValueType::Int8 => run!(Int8, int8_with_bitvec, signed_pow_op!()),
 			ValueType::Int16 => run!(Int16, int16_with_bitvec, signed_pow_op!()),
 			ValueType::Int32 => run!(Int32, int32_with_bitvec, signed_pow_op!()),
 			ValueType::Int64 => run!(Int64, int64_with_bitvec, signed_pow_op!()),
@@ -193,7 +193,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				)?;
 				int128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Uint1 => run!(Uint1, uint1_with_bitvec, unsigned_pow_op!()),
+			ValueType::Uint8 => run!(Uint8, uint8_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint16 => run!(Uint16, uint16_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint32 => run!(Uint32, uint32_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint64 => run!(Uint64, uint64_with_bitvec, unsigned_pow_op!()),

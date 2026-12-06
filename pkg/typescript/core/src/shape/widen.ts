@@ -5,7 +5,7 @@ import {Type, Value} from '../value';
 
 // A value shape names the type the caller wants to hold, so it has to accept a column whose type the
 // requested one can represent in full. The server picks the narrowest type a literal fits, so
-// `MAP {n: 1}` arrives as Int1 and a caller asking for an Int32Value would otherwise be refused a
+// `MAP {n: 1}` arrives as Int8 and a caller asking for an Int32Value would otherwise be refused a
 // value that fits with room to spare. A primitive shape has always tolerated the whole numeric
 // family and coerced into it; this is the same tolerance for value shapes.
 //
@@ -18,12 +18,12 @@ interface Numeric {
 }
 
 const NUMERIC: Readonly<Record<string, Numeric>> = {
-    Int1: {kind: 'int', bits: 8},
+    Int8: {kind: 'int', bits: 8},
     Int16: {kind: 'int', bits: 16},
     Int32: {kind: 'int', bits: 32},
     Int64: {kind: 'int', bits: 64},
     Int128: {kind: 'int', bits: 128},
-    Uint1: {kind: 'uint', bits: 8},
+    Uint8: {kind: 'uint', bits: 8},
     Uint16: {kind: 'uint', bits: 16},
     Uint32: {kind: 'uint', bits: 32},
     Uint64: {kind: 'uint', bits: 64},
@@ -48,8 +48,8 @@ export function widens(target: string, actual: Type): boolean {
     if (t.kind === 'uint') {
         return a.kind === 'uint' && t.bits >= a.bits;
     }
-    // A signed target holds an unsigned source only when it is strictly wider: Uint1 reaches 255,
-    // which an Int1 cannot hold, but an Int16 can.
+    // A signed target holds an unsigned source only when it is strictly wider: Uint8 reaches 255,
+    // which an Int8 cannot hold, but an Int16 can.
     return a.kind === 'int' ? t.bits >= a.bits : t.bits > a.bits;
 }
 

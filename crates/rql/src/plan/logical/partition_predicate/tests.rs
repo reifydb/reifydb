@@ -131,8 +131,8 @@ fn prunes_int32_as_declared_type_not_smallest_fitting() {
 	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int32(1)])));
 	assert_ne!(
 		extract_partition(&condition, &columns, &by(&["tenant"])),
-		Some(Partition::of(&[Value::Int1(1)])),
-		"an Int1 hash would point at a partition the writer never wrote"
+		Some(Partition::of(&[Value::Int8(1)])),
+		"an Int8 hash would point at a partition the writer never wrote"
 	);
 }
 
@@ -255,7 +255,7 @@ fn declines_cast_to_mismatched_type() {
 
 #[test]
 fn declines_out_of_range_numeric_literal() {
-	let columns = vec![col("tenant", ValueType::Int1)];
+	let columns = vec![col("tenant", ValueType::Int8)];
 	let condition = eq(column_ref("tenant"), number("300"));
 	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), None);
 }

@@ -61,7 +61,7 @@ fn number_value(fragment: &Fragment, name: &str, row_count: usize) -> Result<(Fi
 		return Ok(factory::decimal(name, precision, scale, vec![value; row_count]));
 	}
 	if let Ok(v) = parse_primitive_int::<i8>(fragment.clone()) {
-		return Ok(factory::int1(name, vec![v; row_count]));
+		return Ok(factory::int8(name, vec![v; row_count]));
 	}
 	if let Ok(v) = parse_primitive_int::<i16>(fragment.clone()) {
 		return Ok(factory::int16(name, vec![v; row_count]));

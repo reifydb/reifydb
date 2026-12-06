@@ -56,7 +56,7 @@ impl TypeConstraint {
 
 	pub fn sumtype(id: SumTypeId) -> Self {
 		Self {
-			base_type: ValueType::Uint1,
+			base_type: ValueType::Uint8,
 			constraint: Some(Constraint::SumType(id)),
 		}
 	}

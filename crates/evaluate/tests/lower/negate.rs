@@ -24,7 +24,7 @@ fn every_signed_and_float_type_negates_like_the_old_path() {
 	let signed = |value_type: ValueType| {
 		matches!(
 			value_type,
-			ValueType::Int1
+			ValueType::Int8
 				| ValueType::Int16 | ValueType::Int32
 				| ValueType::Int64 | ValueType::Int128
 				| ValueType::Float32 | ValueType::Float64
@@ -43,11 +43,11 @@ fn every_signed_and_float_type_negates_like_the_old_path() {
 
 #[test]
 fn an_unsigned_column_negates_into_the_signed_type_of_its_width() {
-	// The old path answers -uint1 as int1, so a lowered field that keeps the unsigned type changes every consumer.
+	// The old path answers -uint8 as int8, so a lowered field that keeps the unsigned type changes every consumer.
 	let mut recorded = Recorded::load("an_unsigned_column_negates_into_the_signed_type_of_its_width");
 	let env = Env::new();
 	let widths = [
-		(ValueType::Uint1, ValueType::Int1),
+		(ValueType::Uint8, ValueType::Int8),
 		(ValueType::Uint16, ValueType::Int16),
 		(ValueType::Uint32, ValueType::Int32),
 		(ValueType::Uint64, ValueType::Int64),
@@ -68,10 +68,10 @@ fn an_unsigned_column_negates_into_the_signed_type_of_its_width() {
 
 #[test]
 fn negating_the_smallest_signed_value_errors_with_the_prefix_fragment() {
-	// Negation must never wrap, otherwise -int1::MIN silently stays negative.
+	// Negation must never wrap, otherwise -int8::MIN silently stays negative.
 	let mut recorded = Recorded::inline(&["NUMBER_002 \"-a\" number out of range [\"valid range: -128 to 127\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::int1("a", [i8::MIN])]);
+	let input = batch(vec![factory::int8("a", [i8::MIN])]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone());
 	let old = recorded.old(&env, &minus(column("a")), input);
@@ -82,10 +82,10 @@ fn negating_the_smallest_signed_value_errors_with_the_prefix_fragment() {
 
 #[test]
 fn an_unsigned_value_beyond_the_signed_range_errors_like_the_old_path() {
-	// A uint1 of 200 has no int1 negation, so it must error rather than wrap into the signed range.
+	// A uint8 of 200 has no int8 negation, so it must error rather than wrap into the signed range.
 	let mut recorded = Recorded::inline(&["NUMBER_002 \"-a\" number out of range [\"valid range: -128 to 127\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::uint1("a", [200u8])]);
+	let input = batch(vec![factory::uint8("a", [200u8])]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone());
 	let old = recorded.old(&env, &minus(column("a")), input);

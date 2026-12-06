@@ -16,7 +16,7 @@ pub fn create_env_columns() -> Result<RecordBatch, ValueError> {
 	values.push(Value::Utf8("0.0.1".to_string()));
 
 	keys.push("answer");
-	values.push(Value::uint1(42));
+	values.push(Value::uint8(42));
 
 	let name_column = utf8("key", keys);
 

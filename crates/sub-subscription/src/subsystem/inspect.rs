@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::{id::subscription::SubscriptionId, subscription::SubscriptionInspector},
 	value::{
 		batch::{batch, combine::concat, from_rows},
-		column::factory::uint1,
+		column::factory::uint8,
 	},
 };
 use reifydb_value::{
@@ -29,7 +29,7 @@ impl SubscriptionInspectorImpl {
 	fn with_op(input: &RecordBatch, ops: Vec<u8>) -> Result<RecordBatch, ValueError> {
 		let mut columns: Vec<(FieldRef, ArrayRef)> =
 			user_columns(input).map(|(field, array)| (field.clone(), array.clone())).collect();
-		columns.push(uint1(OP_COLUMN, ops));
+		columns.push(uint8(OP_COLUMN, ops));
 		columns.extend(input
 			.schema_ref()
 			.fields()

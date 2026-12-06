@@ -14,7 +14,7 @@ fn test_large_row() {
 		let types: Vec<ValueType> = (0..count)
 			.map(|i| match i % 10 {
 				0 => ValueType::Bool,
-				1 => ValueType::Int1,
+				1 => ValueType::Int8,
 				2 => ValueType::Int16,
 				3 => ValueType::Int32,
 				4 => ValueType::Int64,

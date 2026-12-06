@@ -134,9 +134,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"i1",
-			ValueType::Int1,
-			ValueType::Int1,
-			vec![Value::Int1(-128), Value::Int1(0), Value::Int1(7), Value::Int1(127)],
+			ValueType::Int8,
+			ValueType::Int8,
+			vec![Value::Int8(-128), Value::Int8(0), Value::Int8(7), Value::Int8(127)],
 		),
 		spec(
 			"i2",
@@ -164,9 +164,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"u1",
-			ValueType::Uint1,
-			option(ValueType::Uint1),
-			vec![Value::Uint1(0), Value::Uint1(255), Value::Uint1(1), Value::Uint1(2)],
+			ValueType::Uint8,
+			option(ValueType::Uint8),
+			vec![Value::Uint8(0), Value::Uint8(255), Value::Uint8(1), Value::Uint8(2)],
 		),
 		spec(
 			"u2",

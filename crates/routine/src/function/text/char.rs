@@ -58,7 +58,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextChar {
 		let row_count = ctx.row_count;
 
 		let result_data = match &data.data {
-			ViewData::Int1(c) => convert_to_char(ctx, row_count, |i| {
+			ViewData::Int8(c) => convert_to_char(ctx, row_count, |i| {
 				c.values().get(row_of(c.values().len(), i)).map(|&v| v as i128)
 			})?,
 			ViewData::Int16(c) => convert_to_char(ctx, row_count, |i| {
@@ -70,7 +70,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextChar {
 			ViewData::Int64(c) => convert_to_char(ctx, row_count, |i| {
 				c.values().get(row_of(c.values().len(), i)).map(|&v| v as i128)
 			})?,
-			ViewData::Uint1(c) => convert_to_char(ctx, row_count, |i| {
+			ViewData::Uint8(c) => convert_to_char(ctx, row_count, |i| {
 				c.values().get(row_of(c.values().len(), i)).map(|&v| v as i128)
 			})?,
 			ViewData::Uint16(c) => convert_to_char(ctx, row_count, |i| {
@@ -84,11 +84,11 @@ impl<'a> Routine<FunctionContext<'a>> for TextChar {
 					function: ctx.fragment.clone(),
 					argument_index: 0,
 					expected: vec![
-						ValueType::Int1,
+						ValueType::Int8,
 						ValueType::Int16,
 						ValueType::Int32,
 						ValueType::Int64,
-						ValueType::Uint1,
+						ValueType::Uint8,
 						ValueType::Uint16,
 						ValueType::Uint32,
 					],

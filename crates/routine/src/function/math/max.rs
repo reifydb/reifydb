@@ -176,8 +176,8 @@ impl Accumulator for MaxAccumulator {
 		}
 
 		match &data.data {
-			ViewData::Int1(container) => {
-				max_arm!(self, column, groups, container.values(), Int1);
+			ViewData::Int8(container) => {
+				max_arm!(self, column, groups, container.values(), Int8);
 				Ok(())
 			}
 			ViewData::Int16(container) => {
@@ -197,8 +197,8 @@ impl Accumulator for MaxAccumulator {
 				max_arm!(self, column, groups, values, Int128);
 				Ok(())
 			}
-			ViewData::Uint1(container) => {
-				max_arm!(self, column, groups, container.values(), Uint1);
+			ViewData::Uint8(container) => {
+				max_arm!(self, column, groups, container.values(), Uint8);
 				Ok(())
 			}
 			ViewData::Uint16(container) => {

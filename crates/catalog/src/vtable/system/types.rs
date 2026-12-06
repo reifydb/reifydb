@@ -49,7 +49,7 @@ impl BaseVTable for SystemTypes {
 			return Ok(None);
 		}
 
-		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint1, TYPE_COUNT);
+		let mut ids = ColumnBuilder::with_capacity(ValueType::Uint8, TYPE_COUNT);
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, TYPE_COUNT);
 
 		for i in 1..=TYPE_COUNT as u8 {

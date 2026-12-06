@@ -6,8 +6,8 @@ import { envelopesToFrames, Type } from '../src/value';
 import { NONE_VALUE } from '../src/constant';
 
 const NON_OPTION_TYPES: Type[] = [
-    'Int1', 'Int16', 'Int32', 'Int64', 'Int128',
-    'Uint1', 'Uint16', 'Uint32', 'Uint64', 'Uint128',
+    'Int8', 'Int16', 'Int32', 'Int64', 'Int128',
+    'Uint8', 'Uint16', 'Uint32', 'Uint64', 'Uint128',
     'Float32', 'Float64', 'Decimal', 'Bool',
     'Date', 'DateTime', 'Time', 'Duration',
     'Uuid4', 'Uuid7', 'IdentityId', 'Blob',

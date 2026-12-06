@@ -11,7 +11,7 @@ use crate::{CatalogStore, test_utils::create_test_column};
 #[test]
 fn test_ok() {
 	let mut txn = create_test_admin_transaction();
-	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int1), vec![]);
+	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int8), vec![]);
 	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int16), vec![]);
 	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int32), vec![]);
 
@@ -28,7 +28,7 @@ fn test_ok() {
 #[test]
 fn test_not_found() {
 	let mut txn = create_test_admin_transaction();
-	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int1), vec![]);
+	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int8), vec![]);
 
 	let result =
 		CatalogStore::find_column_by_name(&mut Transaction::Admin(&mut txn), TableId(1), "not_found").unwrap();

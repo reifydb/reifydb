@@ -342,7 +342,7 @@ fn series_delete_tags(columns: &RecordBatch, has_tag: bool, rows: usize) -> Resu
 	}
 	Ok(match column_view(columns, "tag")? {
 		Some(view) => match &view.data {
-			ViewData::Uint1(array) => {
+			ViewData::Uint8(array) => {
 				(0..rows).map(|row| (!view.none_at(row)).then(|| array.value(row))).collect()
 			}
 			_ => vec![None; rows],

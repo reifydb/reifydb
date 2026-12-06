@@ -5,8 +5,8 @@ import {waitForDatabase} from "../setup";
 import {Client, JsonWsClient} from "../../../src";
 import {expectSingleValueResult} from "./test-helper";
 import {
-    BoolValue, Int1Value, Int16Value, Int32Value, Int64Value,
-    Uint1Value, Uint128Value, Float64Value, Utf8Value, BlobValue,
+    BoolValue, Int8Value, Int16Value, Int32Value, Int64Value,
+    Uint8Value, Uint128Value, Float64Value, Utf8Value, BlobValue,
     DateTimeValue, Uuid4Value, Uuid7Value
 } from "@reifydb/core";
 
@@ -47,13 +47,13 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
-        it('Int1', async () => {
+        it('Int8', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
                 [42]
             );
 
-            expectSingleValueResult(frames, new Int1Value(42));
+            expectSingleValueResult(frames, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
@@ -80,7 +80,7 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [BigInt("42")]
             );
 
-            expectSingleValueResult(frames, new Uint1Value(42));
+            expectSingleValueResult(frames, new Uint8Value(42));
         }, 1000);
 
         it('Int128', async () => {
@@ -92,7 +92,7 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
-        it('Uint1', async () => {
+        it('Uint8', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
                 [255]
@@ -125,7 +125,7 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [BigInt("255")]
             );
 
-            expectSingleValueResult(frames, new Uint1Value(255));
+            expectSingleValueResult(frames, new Uint8Value(255));
         }, 1000);
 
         it('Uint128', async () => {
@@ -265,13 +265,13 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
-        it('Int1', async () => {
+        it('Int8', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
                 [42]
             );
 
-            expectSingleValueResult(frames, new Int1Value(42));
+            expectSingleValueResult(frames, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
@@ -298,7 +298,7 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [BigInt("42")]
             );
 
-            expectSingleValueResult(frames, new Uint1Value(42));
+            expectSingleValueResult(frames, new Uint8Value(42));
         }, 1000);
 
         it('Int128', async () => {
@@ -310,7 +310,7 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
-        it('Uint1', async () => {
+        it('Uint8', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
                 [255]
@@ -343,7 +343,7 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [BigInt("255")]
             );
 
-            expectSingleValueResult(frames, new Uint1Value(255));
+            expectSingleValueResult(frames, new Uint8Value(255));
         }, 1000);
 
         it('Uint128', async () => {
@@ -483,13 +483,13 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new BoolValue(true));
         }, 1000);
 
-        it('Int1', async () => {
+        it('Int8', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
                 [42]
             );
 
-            expectSingleValueResult(frames, new Int1Value(42));
+            expectSingleValueResult(frames, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
@@ -516,7 +516,7 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [BigInt("42")]
             );
 
-            expectSingleValueResult(frames, new Uint1Value(42));
+            expectSingleValueResult(frames, new Uint8Value(42));
         }, 1000);
 
         it('Int128', async () => {
@@ -528,7 +528,7 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
-        it('Uint1', async () => {
+        it('Uint8', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
                 [255]
@@ -561,7 +561,7 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [BigInt("255")]
             );
 
-            expectSingleValueResult(frames, new Uint1Value(255));
+            expectSingleValueResult(frames, new Uint8Value(255));
         }, 1000);
 
         it('Uint128', async () => {

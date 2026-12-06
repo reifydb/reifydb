@@ -17,12 +17,12 @@ use reifydb_value::value::{
 use crate::function::support::coerce::{CoerceMode, bare_type, coerce_column, option_if_any_nullable};
 
 const INTEGER_TYPES: [ValueType; 10] = [
-	ValueType::Int1,
+	ValueType::Int8,
 	ValueType::Int16,
 	ValueType::Int32,
 	ValueType::Int64,
 	ValueType::Int128,
-	ValueType::Uint1,
+	ValueType::Uint8,
 	ValueType::Uint16,
 	ValueType::Uint32,
 	ValueType::Uint64,

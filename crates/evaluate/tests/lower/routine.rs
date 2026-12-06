@@ -65,7 +65,7 @@ impl Function for WrongReturnType {
 fn routine_error_carries_the_name_token_fragment() {
 	// The error must point at the routine name, not the whole call, otherwise every routine error moves its caret.
 	let mut recorded = Recorded::inline(&[
-		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int16, Int32, Int64, Int128, Uint1, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal], got Utf8 []",
+		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal], got Utf8 []",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![factory::utf8("a", ["x"])]);
@@ -415,7 +415,7 @@ fn an_all_none_call_into_a_non_propagating_routine_declares_the_old_type() {
 fn a_fixed_type_routine_lowers_with_the_rest_of_its_expression() {
 	// A fixed-type routine must keep the between beside it answering per row over a nullable column.
 	let mut recorded = Recorded::inline(&[
-		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int1 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int1\", \"BETWEEN comparison is only supported between compatible types\"]",
+		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int8 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![factory::int32("a", [1, 2, 3]), factory::int32_optional("v", [Some(1), Some(5), None])]);
@@ -436,10 +436,10 @@ fn numeric_samples() -> Vec<(Value, Value)> {
 		.filter(|(value, _)| {
 			matches!(
 				value.get_type(),
-				ValueType::Int1
+				ValueType::Int8
 					| ValueType::Int16 | ValueType::Int32
 					| ValueType::Int64 | ValueType::Int128
-					| ValueType::Uint1 | ValueType::Uint16
+					| ValueType::Uint8 | ValueType::Uint16
 					| ValueType::Uint32 | ValueType::Uint64
 					| ValueType::Uint128 | ValueType::Float32
 					| ValueType::Float64 | ValueType::Decimal { .. }
@@ -587,9 +587,9 @@ fn a_non_propagating_routine_reports_the_same_type_with_and_without_a_none_in_th
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let expression = call("meta::type", vec![call("math::add_none", vec![column("a"), column("a")])]);
-	let (field, array) = factory::from_many("a", Value::Int1(1), 3);
+	let (field, array) = factory::from_many("a", Value::Int8(1), 3);
 	let without_none = batch(vec![(Arc::new(field.as_ref().clone().with_nullable(true)), array)]);
-	let with_none = batch(vec![nullable_column("a", (Value::Int1(1), Value::Int1(2)))]);
+	let with_none = batch(vec![nullable_column("a", (Value::Int8(1), Value::Int8(2)))]);
 
 	let without = strings(&env.lowered(&expression, without_none).unwrap());
 	let with = strings(&env.lowered(&expression, with_none).unwrap());

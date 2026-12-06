@@ -18,12 +18,12 @@ use super::set::extract_millis;
 
 const EXPECTED_ADVANCE_TYPES: &[ValueType] = &[
 	ValueType::Duration,
-	ValueType::Int1,
+	ValueType::Int8,
 	ValueType::Int16,
 	ValueType::Int32,
 	ValueType::Int64,
 	ValueType::Int128,
-	ValueType::Uint1,
+	ValueType::Uint8,
 	ValueType::Uint16,
 	ValueType::Uint32,
 	ValueType::Uint64,

@@ -6,7 +6,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_i8() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
 	let mut row = shape.allocate_pod();
 	shape.set::<i8>(&mut row, 0, 42i8);
 	assert_eq!(shape.get::<i8>(&row, 0), 42i8);
@@ -14,7 +14,7 @@ fn test_set_get_i8() {
 
 #[test]
 fn test_try_get_i8() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<i8>(&row, 0), None);
@@ -25,7 +25,7 @@ fn test_try_get_i8() {
 
 #[test]
 fn test_extremes() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i8>(&mut row, 0, i8::MAX);
@@ -42,7 +42,7 @@ fn test_extremes() {
 
 #[test]
 fn test_negative_positive() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1, ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8, ValueType::Int8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i8>(&mut row, 0, -100i8);
@@ -54,7 +54,7 @@ fn test_negative_positive() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1, ValueType::Bool, ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8, ValueType::Bool, ValueType::Int8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i8>(&mut row, 0, -50i8);
@@ -68,7 +68,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int1, ValueType::Int1]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int8, ValueType::Int8]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i8>(&mut row, 0, 42i8);

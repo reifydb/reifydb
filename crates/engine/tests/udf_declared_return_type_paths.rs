@@ -153,8 +153,8 @@ fn a_udf_declared_to_return_an_option_gives_an_optional_column_when_every_row_ha
 fn a_udf_value_that_does_not_fit_its_declared_return_type_in_a_query_is_an_error_naming_the_function() {
 	// Handing back the body's wider value instead would silently break the declared type every caller relies on.
 	let t = engine();
-	let vectorized = "UDF narrow ($x: int32): int1 { RETURN $x * 100 }; ";
-	let per_row = "UDF narrow ($x: int32): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; ";
+	let vectorized = "UDF narrow ($x: int32): int8 { RETURN $x * 100 }; ";
+	let per_row = "UDF narrow ($x: int32): int8 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; ";
 
 	for rql in [
 		format!("{vectorized}FROM test::t | map {{ x: narrow(a) }}"),
@@ -162,7 +162,7 @@ fn a_udf_value_that_does_not_fit_its_declared_return_type_in_a_query_is_an_error
 		format!("{vectorized}FROM test::t | filter {{ narrow(a) > 0 }}"),
 		format!("{per_row}FROM test::t | extend {{ x: narrow(a) }}"),
 	] {
-		assert_names_function_and_declared_type(&diagnostic(&t, &rql), "narrow", "Int1");
+		assert_names_function_and_declared_type(&diagnostic(&t, &rql), "narrow", "Int8");
 	}
 
 	let text = diagnostic(&t, "UDF bad ($x: int32): int32 { RETURN 'abc' }; FROM test::t | map { x: bad(a) }");
@@ -175,17 +175,17 @@ fn a_udf_value_that_does_not_fit_its_declared_return_type_in_a_script_is_an_erro
 	let t = engine();
 
 	let direct =
-		diagnostic(&t, "UDF narrow ($x: int32): int1 { RETURN $x * 100 }; let $v = narrow(10); map { v: $v }");
+		diagnostic(&t, "UDF narrow ($x: int32): int8 { RETURN $x * 100 }; let $v = narrow(10); map { v: $v }");
 	let vectorized_callee = diagnostic(
 		&t,
-		"UDF shrink ($x: int32): int1 { RETURN $x * 100 }; UDF outer ($x: int32): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
+		"UDF shrink ($x: int32): int8 { RETURN $x * 100 }; UDF outer ($x: int32): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
 	);
 	let per_row_callee = diagnostic(
 		&t,
-		"UDF shrink ($x: int32): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; UDF outer ($x: int32): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
+		"UDF shrink ($x: int32): int8 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; UDF outer ($x: int32): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
 	);
 
-	assert_names_function_and_declared_type(&direct, "narrow", "Int1");
-	assert_names_function_and_declared_type(&vectorized_callee, "shrink", "Int1");
-	assert_names_function_and_declared_type(&per_row_callee, "shrink", "Int1");
+	assert_names_function_and_declared_type(&direct, "narrow", "Int8");
+	assert_names_function_and_declared_type(&vectorized_callee, "shrink", "Int8");
+	assert_names_function_and_declared_type(&per_row_callee, "shrink", "Int8");
 }

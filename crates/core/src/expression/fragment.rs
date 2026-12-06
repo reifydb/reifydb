@@ -167,7 +167,7 @@ impl ConstantExpression {
 			return Ok(Value::Decimal(parse_decimal(fragment.clone())?));
 		}
 		parse_primitive_int::<i8>(fragment.clone())
-			.map(Value::Int1)
+			.map(Value::Int8)
 			.or_else(|_| parse_primitive_int::<i16>(fragment.clone()).map(Value::Int16))
 			.or_else(|_| parse_primitive_int::<i32>(fragment.clone()).map(Value::Int32))
 			.or_else(|_| parse_primitive_int::<i64>(fragment.clone()).map(Value::Int64))

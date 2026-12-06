@@ -70,8 +70,8 @@ pub fn extend_column_with_direction(
 			}
 			Ok(Cell::Written)
 		}),
-		ViewData::Int1(a) => typed(view, rows, ascending, |row, i, _| {
-			row.extend_kind(ValueKind::Int1).extend_i8(a.value(i));
+		ViewData::Int8(a) => typed(view, rows, ascending, |row, i, _| {
+			row.extend_kind(ValueKind::Int8).extend_i8(a.value(i));
 			Ok(Cell::Written)
 		}),
 		ViewData::Int16(a) => typed(view, rows, ascending, |row, i, _| {
@@ -93,8 +93,8 @@ pub fn extend_column_with_direction(
 			}
 			None => Ok(Cell::Value(view.get_value(i))),
 		}),
-		ViewData::Uint1(a) => typed(view, rows, ascending, |row, i, _| {
-			row.extend_kind(ValueKind::Uint1).extend_u8(a.value(i));
+		ViewData::Uint8(a) => typed(view, rows, ascending, |row, i, _| {
+			row.extend_kind(ValueKind::Uint8).extend_u8(a.value(i));
 			Ok(Cell::Written)
 		}),
 		ViewData::Uint16(a) => typed(view, rows, ascending, |row, i, _| {

@@ -38,7 +38,7 @@ fn a_rownum_parameter_answers_the_rows_its_value_names() {
 			"FROM {source} | filter {{ #rownum between $1 and $2 }} | sort {{ id: ASC }} | map {{ v: id }}"
 		);
 		assert_eq!(
-			run(&t, &range, ordinal(vec![Value::Uint1(2), Value::Uint1(3)])),
+			run(&t, &range, ordinal(vec![Value::Uint8(2), Value::Uint8(3)])),
 			ids(&["20", "30"]),
 			"{source}"
 		);

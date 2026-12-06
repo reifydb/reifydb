@@ -41,8 +41,8 @@ pub fn int16_column(name: &str, values: Vec<i16>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Int16, Arc::new(Int16Array::from(values)))
 }
 
-pub fn int1_column(name: &str, values: Vec<i8>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Int1, Arc::new(Int8Array::from(values)))
+pub fn int8_column(name: &str, values: Vec<i8>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Int8, Arc::new(Int8Array::from(values)))
 }
 
 pub fn int128_column(name: &str, values: Vec<i128>) -> (FieldRef, ArrayRef) {
@@ -61,8 +61,8 @@ pub fn uint16_column(name: &str, values: Vec<u16>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Uint16, Arc::new(UInt16Array::from(values)))
 }
 
-pub fn uint1_column(name: &str, values: Vec<u8>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Uint1, Arc::new(UInt8Array::from(values)))
+pub fn uint8_column(name: &str, values: Vec<u8>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Uint8, Arc::new(UInt8Array::from(values)))
 }
 
 pub fn uint128_column(name: &str, values: Vec<u128>) -> (FieldRef, ArrayRef) {

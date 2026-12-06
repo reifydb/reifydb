@@ -153,7 +153,7 @@ function encodePlainData(base: TypeName, cells: string[]): EncodedData {
             const bits = cells.map((s) => s === "true");
             return { data: encodeBitvec(bits), offsets: new Uint8Array(0) };
         }
-        case "Int1":
+        case "Int8":
             for (const s of cells) w.i8(parseIntStrict(s));
             return empty(w);
         case "Int16":
@@ -168,7 +168,7 @@ function encodePlainData(base: TypeName, cells: string[]): EncodedData {
         case "Int128":
             for (const s of cells) w.i128(BigInt(s));
             return empty(w);
-        case "Uint1":
+        case "Uint8":
             for (const s of cells) w.u8(Number(s));
             return empty(w);
         case "Uint16":

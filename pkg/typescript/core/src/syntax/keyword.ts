@@ -87,9 +87,9 @@ export const RQL_KEYWORDS: readonly string[] = [
 
 export const RQL_LITERALS: readonly string[] = ['none', 'true', 'false'];
 
-const SIGNED_INTEGERS = ['int1', 'int16', 'int32', 'int64', 'int128', 'int'];
+const SIGNED_INTEGERS = ['int8', 'int16', 'int32', 'int64', 'int128', 'int'];
 
-const UNSIGNED_INTEGERS = ['uint1', 'uint16', 'uint32', 'uint64', 'uint128', 'uint'];
+const UNSIGNED_INTEGERS = ['uint8', 'uint16', 'uint32', 'uint64', 'uint128', 'uint'];
 
 const FLOATING_POINT = ['float32', 'float64'];
 

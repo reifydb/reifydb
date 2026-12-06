@@ -75,7 +75,7 @@ impl BoundBlockEncoding for BoundFaulty {
 			Fault::RewriteTag => {
 				let index = user.schema().index_of("tag").unwrap();
 				let mut columns = user.columns().to_vec();
-				columns[index] = factory::uint1("tag", vec![9u8; user.num_rows()]).1;
+				columns[index] = factory::uint8("tag", vec![9u8; user.num_rows()]).1;
 				Ok(RecordBatch::try_new(user.schema(), columns).unwrap())
 			}
 			Fault::Lossy => Ok(user),
@@ -134,7 +134,7 @@ fn delta_on(column: &str) -> Option<(&'static str, Vec<(String, Value)>)> {
 fn schema(series: &Series) -> Vec<(String, ValueType)> {
 	let mut schema = vec![("ts".to_string(), ValueType::Int64)];
 	if series.tag.is_some() {
-		schema.push(("tag".to_string(), ValueType::Uint1));
+		schema.push(("tag".to_string(), ValueType::Uint8));
 	}
 	schema.push(("value".to_string(), ValueType::Int64));
 	schema.extend(system_column_schema(&series.time, false));
@@ -145,7 +145,7 @@ fn batches(series: &Series, keys: Vec<i64>, values: Vec<i64>) -> Vec<RecordBatch
 	let rows = keys.len();
 	let mut user = vec![factory::int64("ts", keys)];
 	if series.tag.is_some() {
-		user.push(factory::uint1("tag", vec![1u8; rows]));
+		user.push(factory::uint8("tag", vec![1u8; rows]));
 	}
 	user.push(factory::int64("value", values));
 	let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = user.into_iter().unzip();

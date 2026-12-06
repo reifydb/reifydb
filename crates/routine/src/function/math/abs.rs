@@ -4,8 +4,8 @@
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::factory::{
-	decimal, float32_with_bitvec, float64_with_bitvec, int1_with_bitvec, int16_with_bitvec, int32_with_bitvec,
-	int64_with_bitvec, int128_with_bitvec, uint1_with_bitvec, uint16_with_bitvec, uint32_with_bitvec,
+	decimal, float32_with_bitvec, float64_with_bitvec, int8_with_bitvec, int16_with_bitvec, int32_with_bitvec,
+	int64_with_bitvec, int128_with_bitvec, uint8_with_bitvec, uint16_with_bitvec, uint32_with_bitvec,
 	uint64_with_bitvec, uint128_with_bitvec,
 };
 use reifydb_routine_abi::{
@@ -62,7 +62,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 		let column_type = data.get_type();
 
 		let result_data = match &data.data {
-			ViewData::Int1(container) => {
+			ViewData::Int8(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -81,7 +81,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 						res_bitvec.push(false);
 					}
 				}
-				int1_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				int8_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Int16(container) => {
 				let mut data = Vec::with_capacity(row_count);
@@ -167,7 +167,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 				}
 				int128_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
-			ViewData::Uint1(container) => {
+			ViewData::Uint8(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -179,7 +179,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 						res_bitvec.push(false);
 					}
 				}
-				uint1_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				uint8_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Uint16(container) => {
 				let mut data = Vec::with_capacity(row_count);
@@ -279,12 +279,12 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 					function: ctx.fragment.clone(),
 					argument_index: 0,
 					expected: vec![
-						ValueType::Int1,
+						ValueType::Int8,
 						ValueType::Int16,
 						ValueType::Int32,
 						ValueType::Int64,
 						ValueType::Int128,
-						ValueType::Uint1,
+						ValueType::Uint8,
 						ValueType::Uint16,
 						ValueType::Uint32,
 						ValueType::Uint64,

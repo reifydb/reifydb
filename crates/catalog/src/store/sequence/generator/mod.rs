@@ -375,7 +375,7 @@ impl_generator!(
 	module: u8,
 	name: GeneratorU8,
 	type: u8,
-	type_enum: ValueType::Uint1,
+	type_enum: ValueType::Uint8,
 	start_value: 1u8,
 	max_value: u8::MAX
 );
@@ -420,7 +420,7 @@ impl_generator!(
 	module: i8,
 	name: GeneratorI8,
 	type: i8,
-	type_enum: ValueType::Int1,
+	type_enum: ValueType::Int8,
 	start_value: 1i8,
 	max_value: i8::MAX
 );

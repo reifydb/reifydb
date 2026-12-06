@@ -169,7 +169,7 @@ fn first_tag_failure(
 		return Err(internal_error!("bulk column {} has no variant tags for sumtype {}", column.name, id));
 	};
 	Ok((0..limit).find_map(|row| match view.get_value(row) {
-		Value::Uint1(tag) if !valid.contains(&tag) => Some((
+		Value::Uint8(tag) if !valid.contains(&tag) => Some((
 			row,
 			CoreError::SumTypeTagOutOfRange {
 				fragment: Fragment::internal(&column.name),

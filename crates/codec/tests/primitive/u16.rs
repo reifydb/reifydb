@@ -68,7 +68,7 @@ fn test_port_numbers() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16, ValueType::Uint1, ValueType::Uint16]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint16, ValueType::Uint8, ValueType::Uint16]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<u16>(&mut row, 0, 60000u16);

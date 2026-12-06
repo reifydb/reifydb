@@ -418,7 +418,7 @@ fn namespace_definition() {
 
 #[test]
 fn enum_unit_column_collapses_tag_to_logical() {
-	// An enum column is stored physically as `<col>_tag` (Uint1 + SumType constraint);
+	// An enum column is stored physically as `<col>_tag` (Uint8 + SumType constraint);
 	// export must collapse it back to the logical `state: sales::status`.
 	let t = table(
 		"t",

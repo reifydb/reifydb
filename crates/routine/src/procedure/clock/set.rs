@@ -17,12 +17,12 @@ use reifydb_value::{
 const EXPECTED_SET_TYPES: &[ValueType] = &[
 	ValueType::DateTime,
 	ValueType::Duration,
-	ValueType::Int1,
+	ValueType::Int8,
 	ValueType::Int16,
 	ValueType::Int32,
 	ValueType::Int64,
 	ValueType::Int128,
-	ValueType::Uint1,
+	ValueType::Uint8,
 	ValueType::Uint16,
 	ValueType::Uint32,
 	ValueType::Uint64,
@@ -125,12 +125,12 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 
 pub fn extract_millis(value: &Value) -> Option<u64> {
 	match value {
-		Value::Int1(v) => Some(*v as u64),
+		Value::Int8(v) => Some(*v as u64),
 		Value::Int16(v) => Some(*v as u64),
 		Value::Int32(v) => Some(*v as u64),
 		Value::Int64(v) => Some(*v as u64),
 		Value::Int128(v) => Some(*v as u64),
-		Value::Uint1(v) => Some(*v as u64),
+		Value::Uint8(v) => Some(*v as u64),
 		Value::Uint16(v) => Some(*v as u64),
 		Value::Uint32(v) => Some(*v as u64),
 		Value::Uint64(v) => Some(*v),

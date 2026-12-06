@@ -35,7 +35,7 @@ fn an_integer_variable_resolves_to_a_row_lookup() {
 		Some(RowPredicate::List(vec![3, 7]))
 	);
 	assert_eq!(
-		resolve_row_keys(&range, &symbols(vec![("1", Value::Int64(2)), ("2", Value::Uint1(4))])),
+		resolve_row_keys(&range, &symbols(vec![("1", Value::Int64(2)), ("2", Value::Uint8(4))])),
 		Some(RowPredicate::Range {
 			start: 2,
 			end: 4

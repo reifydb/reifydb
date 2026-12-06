@@ -24,7 +24,7 @@ fn every_displayed_type_parses_back_to_itself() {
 		ValueType::Option(Box::new(ValueType::decimal(Precision::new(12), Scale::new(4)))),
 		ValueType::List(Box::new(ValueType::Option(Box::new(ValueType::Int64)))),
 		ValueType::Enum("color".to_string()),
-		ValueType::Tuple(vec![ValueType::Int1, ValueType::decimal(Precision::new(5), Scale::new(1))]),
+		ValueType::Tuple(vec![ValueType::Int8, ValueType::decimal(Precision::new(5), Scale::new(1))]),
 		ValueType::Tuple(Vec::new()),
 		ValueType::Record(vec![
 			("a".to_string(), ValueType::Utf8),

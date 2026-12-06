@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#uint8_param
+# Test: Query with named UINT8 parameter
+
+query_named 'MAP {result: $uint8_val}' 'uint8_val=255'
+---
+> +----------+
+> |  result  |
+> +----------+
+> |   255    |
+> +----------+
+>

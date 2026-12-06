@@ -145,7 +145,7 @@ fn bare_slot(output: &Expression, slot_count: usize) -> Option<usize> {
 pub enum SlotColumn {
 	Absent,
 	Float64(Float64Array),
-	Int1(Int8Array),
+	Int8(Int8Array),
 	Int16(Int16Array),
 	Int32(Int32Array),
 	Int64(Int64Array),
@@ -196,7 +196,7 @@ impl SlotRow {
 					primitive::get_value(a, self.row)
 				})))
 			}
-			SlotColumn::Int1(a) => Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int1, || {
+			SlotColumn::Int8(a) => Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int8, || {
 				primitive::get_value(a, self.row)
 			}))),
 			SlotColumn::Int16(a) => {

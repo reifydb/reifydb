@@ -28,11 +28,11 @@ expected:
   'not (v == $p)': [1, 3]
 ```
 
-### int1_param
+### int8_param
 ```yaml
 operation: query
-setup: "DROP NAMESPACE IF EXISTS cmp_int1 CASCADE; CREATE NAMESPACE cmp_int1; CREATE TABLE cmp_int1::o { id: int32, v: Option(int1) }; INSERT cmp_int1::o [{ id: 1, v: -128 }, { id: 2, v: 0 }, { id: 3, v: 127 }, { id: 9, v: none }]; OUTPUT FROM cmp_int1::o SORT { id: asc }"
-param: { p: Int1Value.parse('0') }
+setup: "DROP NAMESPACE IF EXISTS cmp_int8 CASCADE; CREATE NAMESPACE cmp_int8; CREATE TABLE cmp_int8::o { id: int32, v: Option(int8) }; INSERT cmp_int8::o [{ id: 1, v: -128 }, { id: 2, v: 0 }, { id: 3, v: 127 }, { id: 9, v: none }]; OUTPUT FROM cmp_int8::o SORT { id: asc }"
+param: { p: Int8Value.parse('0') }
 expected:
   'v == $p': [2]
   'v != $p': [1, 3]
@@ -83,11 +83,11 @@ expected:
   'not (v == $p)': [1, 3]
 ```
 
-### uint1_param
+### uint8_param
 ```yaml
 operation: query
-setup: "DROP NAMESPACE IF EXISTS cmp_uint1 CASCADE; CREATE NAMESPACE cmp_uint1; CREATE TABLE cmp_uint1::o { id: int32, v: Option(uint1) }; INSERT cmp_uint1::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 255 }, { id: 9, v: none }]; OUTPUT FROM cmp_uint1::o SORT { id: asc }"
-param: { p: Uint1Value.parse('1') }
+setup: "DROP NAMESPACE IF EXISTS cmp_uint8 CASCADE; CREATE NAMESPACE cmp_uint8; CREATE TABLE cmp_uint8::o { id: int32, v: Option(uint8) }; INSERT cmp_uint8::o [{ id: 1, v: 0 }, { id: 2, v: 1 }, { id: 3, v: 255 }, { id: 9, v: none }]; OUTPUT FROM cmp_uint8::o SORT { id: asc }"
+param: { p: Uint8Value.parse('1') }
 expected:
   'v == $p': [2]
   'v != $p': [1, 3]

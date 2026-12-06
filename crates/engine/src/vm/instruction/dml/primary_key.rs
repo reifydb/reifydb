@@ -88,7 +88,7 @@ impl PrimaryKeyEncoder {
 					let val = shape.get::<bool>(row, *table_idx);
 					self.shape.set_bool(&mut index_key, pk_idx, val);
 				}
-				ValueType::Int1 => {
+				ValueType::Int8 => {
 					let val = shape.get::<i8>(row, *table_idx);
 					self.shape.set_i8(&mut index_key, pk_idx, val);
 				}
@@ -108,7 +108,7 @@ impl PrimaryKeyEncoder {
 					let val = shape.get::<i128>(row, *table_idx);
 					self.shape.set_i128(&mut index_key, pk_idx, val);
 				}
-				ValueType::Uint1 => {
+				ValueType::Uint8 => {
 					let val = shape.get::<u8>(row, *table_idx);
 					self.shape.set_u8(&mut index_key, pk_idx, val);
 				}

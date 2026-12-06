@@ -65,7 +65,7 @@ fn an_untyped_udf_returning_text_for_one_row_and_an_int_for_another_fails_like_a
 }
 
 #[test]
-fn an_untyped_udf_returning_int1_for_one_row_and_int16_for_another_behaves_the_same_on_every_path() {
+fn an_untyped_udf_returning_int8_for_one_row_and_int16_for_another_behaves_the_same_on_every_path() {
 	// A width difference must never crash a path, and the result must not depend on the path or on branch order.
 	let t = engine();
 

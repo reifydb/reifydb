@@ -32,12 +32,12 @@ pub struct ColumnBuilder {
 #[derive(Debug)]
 pub enum TypedBuilder {
 	Bool(BooleanBuilder),
-	Int1(PrimitiveBuilder<Int8Type>),
+	Int8(PrimitiveBuilder<Int8Type>),
 	Int16(PrimitiveBuilder<Int16Type>),
 	Int32(PrimitiveBuilder<Int32Type>),
 	Int64(PrimitiveBuilder<Int64Type>),
 	Int128(WideBuilder<i128>),
-	Uint1(PrimitiveBuilder<UInt8Type>),
+	Uint8(PrimitiveBuilder<UInt8Type>),
 	Uint16(PrimitiveBuilder<UInt16Type>),
 	Uint32(PrimitiveBuilder<UInt32Type>),
 	Uint64(PrimitiveBuilder<UInt64Type>),

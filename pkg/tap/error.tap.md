@@ -24,11 +24,11 @@ tags: [errors, casting, type-safety]
 
 ### command_out_of_range
 
-Tests casting a value that exceeds the positive range of INT1 type in a command operation.
+Tests casting a value that exceeds the positive range of INT8 type in a command operation.
 
 ```yaml
 operation: command
-statement: "MAP cast(129, int1) as result;"
+statement: "MAP cast(129, int8) as result;"
 params:
   type: none
 expected:
@@ -37,7 +37,7 @@ expected:
   error_pattern: "cast error"
   cause:
     error_code: "NUMBER_002"
-    error_pattern: "value '129' exceeds the valid range for type Int1 \\(-128 to 127\\)"
+    error_pattern: "value '129' exceeds the valid range for type Int8 \\(-128 to 127\\)"
   fragment:
     text: "129"
     has_location: true
@@ -45,11 +45,11 @@ expected:
 
 ### query_out_of_range
 
-Tests casting a value that exceeds the positive range of INT1 type in a query operation.
+Tests casting a value that exceeds the positive range of INT8 type in a query operation.
 
 ```yaml
 operation: query
-statement: "MAP cast(129, int1) as result;"
+statement: "MAP cast(129, int8) as result;"
 params:
   type: none
 expected:
@@ -58,7 +58,7 @@ expected:
   error_pattern: "cast error"
   cause:
     error_code: "NUMBER_002"
-    error_pattern: "value '129' exceeds the valid range for type Int1 \\(-128 to 127\\)"
+    error_pattern: "value '129' exceeds the valid range for type Int8 \\(-128 to 127\\)"
   fragment:
     text: "129"
     has_location: true

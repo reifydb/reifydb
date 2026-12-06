@@ -27,7 +27,7 @@ pub(crate) fn is_negative(v: &Value) -> bool {
 	match v {
 		Value::Float64(f) => f.value() < 0.0,
 		Value::Float32(f) => f.value() < 0.0,
-		Value::Int1(i) => *i < 0,
+		Value::Int8(i) => *i < 0,
 		Value::Int16(i) => *i < 0,
 		Value::Int32(i) => *i < 0,
 		Value::Int64(i) => *i < 0,

@@ -96,7 +96,7 @@ fn the_tag_clause_names_the_block_column() {
 	match predicate {
 		Predicate::Eq(column, value) => {
 			assert_eq!(column, ColRef::from("tag"));
-			assert_eq!(value, Value::Uint1(3));
+			assert_eq!(value, Value::Uint8(3));
 		}
 		other => panic!("expected Eq on tag, got {other:?}"),
 	}
@@ -129,7 +129,7 @@ fn an_unconvertible_key_type_drops_the_key_clause_but_keeps_the_tag() {
 	match predicate {
 		Predicate::Eq(column, value) => {
 			assert_eq!(column, ColRef::from("tag"));
-			assert_eq!(value, Value::Uint1(3));
+			assert_eq!(value, Value::Uint8(3));
 		}
 		other => panic!("expected only the tag clause to survive, got {other:?}"),
 	}

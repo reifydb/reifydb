@@ -7,7 +7,7 @@ use crate::value::Value;
 #[test]
 fn casts_integer_widths_that_fit() {
 	let cfg = config(vec![
-		("a", Value::Uint1(1)),
+		("a", Value::Uint8(1)),
 		("b", Value::Uint32(60)),
 		("c", Value::Int16(7)),
 		("d", Value::Uint64(120)),

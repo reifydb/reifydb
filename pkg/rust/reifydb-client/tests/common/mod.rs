@@ -151,12 +151,12 @@ fn parse_typed_param(s: &str) -> Option<Value> {
 	let (text, ty) = s.rsplit_once("::")?;
 	let id = match ty {
 		"bool" => "Bool",
-		"int1" => "Int1",
+		"int8" => "Int8",
 		"int16" => "Int16",
 		"int32" => "Int32",
 		"int64" => "Int64",
 		"int128" => "Int128",
-		"uint1" => "Uint1",
+		"uint8" => "Uint8",
 		"uint16" => "Uint16",
 		"uint32" => "Uint32",
 		"uint64" => "Uint64",

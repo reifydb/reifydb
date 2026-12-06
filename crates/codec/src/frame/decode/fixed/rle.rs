@@ -29,7 +29,7 @@ use crate::{
 pub(crate) fn decode_rle_column(type_code: u8, row_count: usize, data: &[u8]) -> Result<ArrayRef, DecodeError> {
 	let ty = column_type_from_code(type_code)?;
 	match ty {
-		ValueType::Int1 => {
+		ValueType::Int8 => {
 			let values = decode_rle(data, row_count, 1, |b| b[0] as i8)?;
 			Ok(array_ref(Int8Array::from(values)))
 		}
@@ -45,7 +45,7 @@ pub(crate) fn decode_rle_column(type_code: u8, row_count: usize, data: &[u8]) ->
 			let values = decode_rle_i64(data, row_count)?;
 			Ok(array_ref(Int64Array::from(values)))
 		}
-		ValueType::Uint1 => {
+		ValueType::Uint8 => {
 			let values = decode_rle(data, row_count, 1, |b| b[0])?;
 			Ok(array_ref(UInt8Array::from(values)))
 		}

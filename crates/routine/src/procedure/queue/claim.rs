@@ -141,11 +141,11 @@ fn non_empty_utf8(value: &Value, argument_index: usize) -> Result<String, Routin
 
 fn positive_count(value: &Value, argument_index: usize) -> Result<ClaimCount, RoutineError> {
 	let count = match value {
-		Value::Int1(v) => i128::from(*v),
+		Value::Int8(v) => i128::from(*v),
 		Value::Int16(v) => i128::from(*v),
 		Value::Int32(v) => i128::from(*v),
 		Value::Int64(v) => i128::from(*v),
-		Value::Uint1(v) => i128::from(*v),
+		Value::Uint8(v) => i128::from(*v),
 		Value::Uint16(v) => i128::from(*v),
 		Value::Uint32(v) => i128::from(*v),
 		Value::Uint64(v) => i128::from(*v),

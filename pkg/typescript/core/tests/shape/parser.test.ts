@@ -6,9 +6,9 @@ import {ShapeNode} from '../../src/shape';
 import {
     BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
     Float32Value, Float64Value,
-    Int1Value, Int16Value, Int32Value, Int64Value, Int128Value,
+    Int8Value, Int16Value, Int32Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
-    Uint1Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
+    Uint8Value, Uint16Value, Uint32Value, Uint64Value, Uint128Value,
     NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, Option, isOption
 } from '../../src/value';
 import {ForeignOption} from '../foreign-option';
@@ -17,12 +17,12 @@ describe('parseValue', () => {
     describe('primitive kind', () => {
         const primitiveTests: Array<{type: string, value: any, expectedClass: any}> = [
             {type: 'Bool', value: true, expectedClass: BoolValue},
-            {type: 'Int1', value: 42, expectedClass: Int1Value},
+            {type: 'Int8', value: 42, expectedClass: Int8Value},
             {type: 'Int16', value: 1000, expectedClass: Int16Value},
             {type: 'Int32', value: 100000, expectedClass: Int32Value},
             {type: 'Int64', value: 123456789, expectedClass: Int64Value},
             {type: 'Int128', value: 12345, expectedClass: Int128Value},
-            {type: 'Uint1', value: 42, expectedClass: Uint1Value},
+            {type: 'Uint8', value: 42, expectedClass: Uint8Value},
             {type: 'Uint16', value: 1000, expectedClass: Uint16Value},
             {type: 'Uint32', value: 100000, expectedClass: Uint32Value},
             {type: 'Uint64', value: 123456789, expectedClass: Uint64Value},
@@ -72,12 +72,12 @@ describe('parseValue', () => {
     describe('value kind', () => {
         const valueTests: Array<{type: string, value: any, expectedClass: any}> = [
             {type: 'Bool', value: true, expectedClass: BoolValue},
-            {type: 'Int1', value: 42, expectedClass: Int1Value},
+            {type: 'Int8', value: 42, expectedClass: Int8Value},
             {type: 'Int16', value: 1000, expectedClass: Int16Value},
             {type: 'Int32', value: 100000, expectedClass: Int32Value},
             {type: 'Int64', value: 123456789, expectedClass: Int64Value},
             {type: 'Int128', value: 12345, expectedClass: Int128Value},
-            {type: 'Uint1', value: 42, expectedClass: Uint1Value},
+            {type: 'Uint8', value: 42, expectedClass: Uint8Value},
             {type: 'Uint16', value: 1000, expectedClass: Uint16Value},
             {type: 'Uint32', value: 100000, expectedClass: Uint32Value},
             {type: 'Uint64', value: 123456789, expectedClass: Uint64Value},

@@ -245,12 +245,12 @@ fn constant_fragment(constant: &ConstantExpression, value_type: &ValueType) -> O
 fn partition_value(value_type: &ValueType, fragment: Fragment) -> Option<Value> {
 	match value_type {
 		ValueType::Bool => parse_bool(fragment).ok().map(Value::Bool),
-		ValueType::Int1 => parse_primitive_int::<i8>(fragment).ok().map(Value::Int1),
+		ValueType::Int8 => parse_primitive_int::<i8>(fragment).ok().map(Value::Int8),
 		ValueType::Int16 => parse_primitive_int::<i16>(fragment).ok().map(Value::Int16),
 		ValueType::Int32 => parse_primitive_int::<i32>(fragment).ok().map(Value::Int32),
 		ValueType::Int64 => parse_primitive_int::<i64>(fragment).ok().map(Value::Int64),
 		ValueType::Int128 => parse_primitive_int::<i128>(fragment).ok().map(Value::Int128),
-		ValueType::Uint1 => parse_primitive_uint::<u8>(fragment).ok().map(Value::Uint1),
+		ValueType::Uint8 => parse_primitive_uint::<u8>(fragment).ok().map(Value::Uint8),
 		ValueType::Uint16 => parse_primitive_uint::<u16>(fragment).ok().map(Value::Uint16),
 		ValueType::Uint32 => parse_primitive_uint::<u32>(fragment).ok().map(Value::Uint32),
 		ValueType::Uint64 => parse_primitive_uint::<u64>(fragment).ok().map(Value::Uint64),
