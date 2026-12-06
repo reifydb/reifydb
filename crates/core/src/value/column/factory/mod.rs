@@ -151,8 +151,8 @@ built_factory!(duration, duration_with_bitvec, Duration, ValueType::Duration, du
 built_factory!(uuid4, uuid4_with_bitvec, Uuid4, ValueType::Uuid4, uuid4_array, fixed_array::attach_nulls);
 built_factory!(uuid7, uuid7_with_bitvec, Uuid7, ValueType::Uuid7, uuid7_array, fixed_array::attach_nulls);
 built_factory!(
-	identity_id,
-	identity_id_with_bitvec,
+	identityid,
+	identityid_with_bitvec,
 	IdentityId,
 	ValueType::IdentityId,
 	identity_id_array,
@@ -305,7 +305,7 @@ pub fn typed_default(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayR
 		ValueType::Blob => blob(name, vec![Blob::new(vec![]); len]),
 		ValueType::Uuid4 => uuid4(name, vec![Uuid4::default(); len]),
 		ValueType::Uuid7 => uuid7(name, vec![Uuid7::default(); len]),
-		ValueType::IdentityId => identity_id(name, vec![IdentityId::default(); len]),
+		ValueType::IdentityId => identityid(name, vec![IdentityId::default(); len]),
 		ValueType::Decimal {
 			precision,
 			scale,
@@ -362,7 +362,7 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 		Value::DateTime(v) => datetime(name, vec![v; row_count]),
 		Value::Time(v) => time(name, vec![v; row_count]),
 		Value::Duration(v) => duration(name, vec![v; row_count]),
-		Value::IdentityId(v) => identity_id(name, vec![v; row_count]),
+		Value::IdentityId(v) => identityid(name, vec![v; row_count]),
 		Value::Uuid4(v) => uuid4(name, vec![v; row_count]),
 		Value::Uuid7(v) => uuid7(name, vec![v; row_count]),
 		Value::Blob(v) => blob(name, vec![v; row_count]),

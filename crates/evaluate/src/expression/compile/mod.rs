@@ -357,7 +357,7 @@ fn build_homogeneous_buffer(items: &[Value], name: &str) -> Option<(FieldRef, Ar
 		Value::Duration(_) => collect!(Duration, duration, |x| *x),
 		Value::Uuid4(_) => collect!(Uuid4, uuid4, |x| *x),
 		Value::Uuid7(_) => collect!(Uuid7, uuid7, |x| *x),
-		Value::IdentityId(_) => collect!(IdentityId, identity_id, |x| *x),
+		Value::IdentityId(_) => collect!(IdentityId, identityid, |x| *x),
 		Value::Blob(_) => collect!(Blob, blob, |x| x.clone()),
 		Value::Decimal(_) => {
 			let scale = items

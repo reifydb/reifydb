@@ -294,7 +294,7 @@ tag!(Int128Tag, "reifydb.int128", (), DataType::FixedSizeBinary(16), write_nothi
 tag!(Uint128Tag, "reifydb.uint128", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
 tag!(Uuid4Tag, "reifydb.uuid4", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
 tag!(Uuid7Tag, "reifydb.uuid7", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
-tag!(IdentityIdTag, "reifydb.identity_id", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
+tag!(IdentityIdTag, "reifydb.identityid", (), DataType::FixedSizeBinary(16), write_nothing, read_nothing);
 tag!(
 	DictionaryIdTag,
 	"reifydb.dictionary_id",

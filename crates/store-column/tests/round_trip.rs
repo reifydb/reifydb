@@ -298,7 +298,7 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 		),
 		(
 			"identity_id",
-			factory::identity_id("c", [IdentityId(Uuid7(uuid7_bits(0))), IdentityId(Uuid7(uuid7_bits(1)))]),
+			factory::identityid("c", [IdentityId(Uuid7(uuid7_bits(0))), IdentityId(Uuid7(uuid7_bits(1)))]),
 		),
 		("uuid4", factory::uuid4("c", [Uuid4(Uuid::from_u128(0x0123_4567_89ab_4cde_8f01_2345_6789_abcd))])),
 		("uuid7", factory::uuid7("c", [Uuid7(uuid7_bits(2)), Uuid7(uuid7_bits(3))])),
@@ -458,7 +458,7 @@ fn option_kind_fixtures() -> Vec<(&'static str, Column)> {
 		),
 		(
 			"option_identity_id",
-			factory::identity_id_with_bitvec(
+			factory::identityid_with_bitvec(
 				"c",
 				[
 					IdentityId(Uuid7(Uuid::from_u128(0x0000_0000_0001_7000_8000_0000_0000_0000))),

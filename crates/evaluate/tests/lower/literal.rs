@@ -10,7 +10,7 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, between, boolean, call, closure, column, compare, duration, field_access, frag,
+	Env, Recorded, and, batch, between, bool, call, closure, column, compare, duration, field_access, frag,
 	none, number, registry, rows, strings, symbols, temporal, text, values_of, variable,
 };
 

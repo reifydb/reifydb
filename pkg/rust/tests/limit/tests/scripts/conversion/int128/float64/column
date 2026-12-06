@@ -7,35 +7,35 @@
 (command 'INSERT test::conversion [{ col: 0 }]')
 command 'from test::conversion map {cast(col, float64)}'
 ---
-> +-----------+---------------------+
+> +-----------+----------------------+
 > |  #rownum  |  cast(col, float64)  |
-> +-----------+---------------------+
-> |     1     |          0          |
-> +-----------+---------------------+
+> +-----------+----------------------+
+> |     1     |          0           |
+> +-----------+----------------------+
 >
 
 
 (command 'INSERT test::conversion [{ col: 9007199254740992 }]')
 command 'from test::conversion map {cast(col, float64)}'
 ---
-> +-----------+---------------------+
+> +-----------+----------------------+
 > |  #rownum  |  cast(col, float64)  |
-> +-----------+---------------------+
-> |     2     |  9007199254740992   |
-> |     1     |          0          |
-> +-----------+---------------------+
+> +-----------+----------------------+
+> |     2     |   9007199254740992   |
+> |     1     |          0           |
+> +-----------+----------------------+
 >
 
 (command 'INSERT test::conversion [{ col: -9007199254740992 }]')
 command 'from test::conversion map {cast(col, float64)}'
 ---
-> +-----------+---------------------+
+> +-----------+----------------------+
 > |  #rownum  |  cast(col, float64)  |
-> +-----------+---------------------+
-> |     3     |  -9007199254740992  |
-> |     2     |  9007199254740992   |
-> |     1     |          0          |
-> +-----------+---------------------+
+> +-----------+----------------------+
+> |     3     |  -9007199254740992   |
+> |     2     |   9007199254740992   |
+> |     1     |          0           |
+> +-----------+----------------------+
 >
 
 (command 'INSERT test::conversion [{ col: 9007199254740993 }]')
@@ -53,7 +53,7 @@ command 'from test::conversion map {cast(col, float64)}'
 >
 >     1 │ from test::conversion map {cast(col, float64)}
 >       │                                 ~~~
->       │     converting 'col' from Int128 to Float64 would lose precision
+>       │    converting 'col' from Int128 to Float64 would lose precision
 >
 >     note: Float64 can only represent from -9_007_199_254_740_992 (-2^53) to 9_007_199_254_740_992 (2^53) precisely
 >     note: consider using a different numeric type if exact precision is required

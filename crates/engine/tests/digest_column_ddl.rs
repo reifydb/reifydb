@@ -113,10 +113,10 @@ fn an_unsupported_digest_input_type_is_rejected_at_the_input_type() {
 		("datetime", "DateTime"),
 		("date", "Date"),
 		("time", "Time"),
-		("boolean", "Bool"),
+		("bool", "Bool"),
 		("uuid7", "Uuid7"),
 		("blob", "Blob"),
-		("identity_id", "IdentityId"),
+		("identityid", "IdentityId"),
 		("decimal", "Decimal"),
 	] {
 		let err = create_table_err(&format!("digest({input}, 0.01)"));

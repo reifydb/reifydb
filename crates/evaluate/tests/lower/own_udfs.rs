@@ -5,7 +5,7 @@ use reifydb_core::value::column::factory;
 use reifydb_value::value::Value;
 
 use crate::common::{
-	Env, Recorded, and, batch, between, boolean, column, contains, is_variant, none, number, strings, xor,
+	Env, Recorded, and, batch, between, bool, column, contains, is_variant, none, number, strings, xor,
 };
 
 #[test]

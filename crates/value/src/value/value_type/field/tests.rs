@@ -141,7 +141,7 @@ fn tags_and_metadata_match_the_type_map() {
 		(plain(ValueType::Uint128), DataType::FixedSizeBinary(16), Some("reifydb.uint128"), None),
 		(plain(ValueType::Uuid4), DataType::FixedSizeBinary(16), Some("reifydb.uuid4"), None),
 		(plain(ValueType::Uuid7), DataType::FixedSizeBinary(16), Some("reifydb.uuid7"), None),
-		(plain(ValueType::IdentityId), DataType::FixedSizeBinary(16), Some("reifydb.identity_id"), None),
+		(plain(ValueType::IdentityId), DataType::FixedSizeBinary(16), Some("reifydb.identityid"), None),
 		(plain(ValueType::DictionaryId), DataType::FixedSizeBinary(17), Some("reifydb.dictionary_id"), None),
 		(
 			FieldType {

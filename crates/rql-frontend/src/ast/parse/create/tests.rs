@@ -483,7 +483,7 @@ fn test_create_table() {
 				assert_eq!(col.name.text(), "name");
 				match &col.ty {
 					AstType::Unconstrained(ident) => {
-						assert_eq!(ident.text(), "text")
+						assert_eq!(ident.text(), "utf8")
 					}
 					_ => panic!("Expected simple type"),
 				}

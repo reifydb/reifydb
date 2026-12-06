@@ -282,7 +282,7 @@ fn extract_by_indices_preserves_duration_values() {
 #[test]
 fn extract_by_indices_preserves_identity_id_values() {
 	let data = [IdentityId::root(), IdentityId::system(), IdentityId::anonymous(), IdentityId::root()];
-	assert_extract_preserves_values(factory::identity_id("c", data), &[3, 1, 2]);
+	assert_extract_preserves_values(factory::identityid("c", data), &[3, 1, 2]);
 }
 
 #[test]
@@ -1150,7 +1150,7 @@ mod filter {
 		mock.advance_millis(1);
 		let id4 = IdentityId::generate(&clock, &rng);
 
-		let col = filtered(factory::identity_id("c", [id1, id2, id3, id4]), vec![true, false, true, false]);
+		let col = filtered(factory::identityid("c", [id1, id2, id3, id4]), vec![true, false, true, false]);
 
 		assert_eq!(col.num_rows(), 2);
 		assert_eq!(view(&col, "c").get_value(0), Value::IdentityId(id1));
@@ -1358,7 +1358,7 @@ mod reorder {
 		mock.advance_millis(1);
 		let id3 = IdentityId::generate(&clock, &rng);
 
-		let col = take_rows(&batch(vec![factory::identity_id("c", [id1, id2, id3])]).unwrap(), &[2, 0, 1])
+		let col = take_rows(&batch(vec![factory::identityid("c", [id1, id2, id3])]).unwrap(), &[2, 0, 1])
 			.unwrap();
 
 		assert_eq!(col.num_rows(), 3);
@@ -2742,7 +2742,7 @@ mod row {
 		let id2 = IdentityId::root();
 
 		let shape = RowShape::testing(RowFamily::Table, &[ValueType::IdentityId]);
-		let test_instance = batch(vec![factory::identity_id("id_col", Vec::<IdentityId>::new())]).unwrap();
+		let test_instance = batch(vec![factory::identityid("id_col", Vec::<IdentityId>::new())]).unwrap();
 
 		let mut row_one = shape.allocate_table();
 		shape.set::<IdentityId>(&mut row_one, 0, id1);
@@ -2762,7 +2762,7 @@ mod row {
 
 		let shape = RowShape::testing(RowFamily::Table, &[ValueType::IdentityId, ValueType::Bool]);
 		let test_instance = batch(vec![
-			factory::identity_id("id_col", Vec::<IdentityId>::new()),
+			factory::identityid("id_col", Vec::<IdentityId>::new()),
 			factory::bool("bool_col", Vec::<bool>::new()),
 		])
 		.unwrap();

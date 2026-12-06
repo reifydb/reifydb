@@ -12,7 +12,7 @@ use reifydb_codec::{
 };
 use reifydb_core::value::column::{
 	factory::{
-		date, datetime, dictionary_id, duration, float32, float64, identity_id, int8, int16, int32, int64,
+		date, datetime, dictionary_id, duration, float32, float64, identityid, int8, int16, int32, int64,
 		int128, time, uint8, uint16, uint32, uint64, uint128, uuid4, uuid7,
 	},
 	nulls::with_nulls,
@@ -139,7 +139,7 @@ pub(crate) fn finalize_buffer(
 		ValueKind::IdentityId => {
 			let v = numeric_bytes_to_vec::<IdentityId>(&data, written_count)
 				.ok_or(BuilderFailure::Code(EXTERN_C_ERROR_INTERNAL))?;
-			identity_id("", v)
+			identityid("", v)
 		}
 		ValueKind::Uuid4 => {
 			let v = numeric_bytes_to_vec::<Uuid4>(&data, written_count)

@@ -713,7 +713,7 @@ fn test_identity_id() {
 	let id1 = IdentityId::generate(&clock, &rng);
 	mock.advance_millis(1);
 	let id2 = IdentityId::generate(&clock, &rng);
-	let mut col = builder_of(factory::identity_id("c", vec![id1]));
+	let mut col = builder_of(factory::identityid("c", vec![id1]));
 	col.push_value(Value::IdentityId(id2));
 	let col = col.finish("c");
 	let col = view(&col);
@@ -727,7 +727,7 @@ fn test_identity_id() {
 fn test_undefined_identity_id() {
 	let (_, clock, rng) = test_clock_and_rng();
 	let id1 = IdentityId::generate(&clock, &rng);
-	let mut col = builder_of(factory::identity_id("c", vec![id1]));
+	let mut col = builder_of(factory::identityid("c", vec![id1]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);

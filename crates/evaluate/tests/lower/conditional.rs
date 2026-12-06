@@ -7,7 +7,7 @@ use arrow_array::RecordBatch;
 use reifydb_core::value::column::factory;
 
 use crate::common::{
-	Env, Recorded, and, arith, batch, between, boolean, code_of, column, compare, conditional, describe, name_of,
+	Env, Recorded, and, arith, batch, between, bool, code_of, column, compare, conditional, describe, name_of,
 	none, number, strings, text,
 };
 

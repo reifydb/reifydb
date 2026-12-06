@@ -41,17 +41,17 @@ command 'from test::conversion map {col}'
 !command 'INSERT test::float64_test10 [{ col: cast(cast(9007199254740993, int128), float64) }]'
 ---
 >  Error CAST_002: failed to cast to Float64
->   at "9007199254740993" (line 1, column 46)
+>   at "9007199254740993" (line 1, column 47)
 >
 >   1 │ INSERT test::float64_test10 [{ col: cast(cast(9007199254740993, int128), float64) }]
->     │                                              ~~~~~~~~~~~~~~~~
->     │                                          failed to cast to Float64
+>     │                                               ~~~~~~~~~~~~~~~~
+>     │                                           failed to cast to Float64
 >
 >   ↳  Error NUMBER_004: too large for precise float conversion
->     at "9007199254740993" (line 1, column 46)
+>     at "9007199254740993" (line 1, column 47)
 >
 >     1 │ INSERT test::float64_test10 [{ col: cast(cast(9007199254740993, int128), float64) }]
->       │                                              ~~~~~~~~~~~~~~~~
+>       │                                               ~~~~~~~~~~~~~~~~
 >       │                   converting '9007199254740993' from Int128 to Float64 would lose precision
 >
 >     note: Float64 can only represent from -9_007_199_254_740_992 (-2^53) to 9_007_199_254_740_992 (2^53) precisely

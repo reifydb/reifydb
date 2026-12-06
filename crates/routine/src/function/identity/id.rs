@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{identity_id, none_typed};
+use reifydb_core::value::column::factory::{identityid, none_typed};
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -47,7 +47,7 @@ impl<'a> Routine<FunctionContext<'a>> for Id {
 			return Ok(none_typed(ctx.fragment.text(), ValueType::IdentityId, row_count));
 		}
 
-		Ok(identity_id(ctx.fragment.text(), vec![identity; row_count]))
+		Ok(identityid(ctx.fragment.text(), vec![identity; row_count]))
 	}
 }
 

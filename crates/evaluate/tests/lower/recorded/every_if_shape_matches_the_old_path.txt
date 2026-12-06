@@ -1,4 +1,4 @@
-Field { name: "1", data_type: Int64 } ["1", "2", "1", "2"]
+Field { name: "1", data_type: Int8 } ["1", "2", "1", "2"]
 Field { name: "a", data_type: Int32 } ["10", "20", "30", "40"]
 Field { name: "a", data_type: Int32, nullable: true } ["10", "none", "30", "none"]
 Field { name: "a", data_type: Int32 } ["10", "20", "30", "40"]

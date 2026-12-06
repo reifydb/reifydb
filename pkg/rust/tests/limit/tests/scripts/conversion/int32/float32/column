@@ -7,35 +7,35 @@
 (command 'INSERT test::conversion [{ col: 0 }]')
 command 'from test::conversion map {cast(col, float32)}'
 ---
-> +-----------+---------------------+
+> +-----------+----------------------+
 > |  #rownum  |  cast(col, float32)  |
-> +-----------+---------------------+
-> |     1     |          0          |
-> +-----------+---------------------+
+> +-----------+----------------------+
+> |     1     |          0           |
+> +-----------+----------------------+
 >
 
 
 (command 'INSERT test::conversion [{ col: 16777216 }]')
 command 'from test::conversion map {cast(col, float32)}'
 ---
-> +-----------+---------------------+
+> +-----------+----------------------+
 > |  #rownum  |  cast(col, float32)  |
-> +-----------+---------------------+
-> |     2     |      16777216       |
-> |     1     |          0          |
-> +-----------+---------------------+
+> +-----------+----------------------+
+> |     2     |       16777216       |
+> |     1     |          0           |
+> +-----------+----------------------+
 >
 
 (command 'INSERT test::conversion [{ col: -16777216 }]')
 command 'from test::conversion map {cast(col, float32)}'
 ---
-> +-----------+---------------------+
+> +-----------+----------------------+
 > |  #rownum  |  cast(col, float32)  |
-> +-----------+---------------------+
-> |     3     |      -16777216      |
-> |     2     |      16777216       |
-> |     1     |          0          |
-> +-----------+---------------------+
+> +-----------+----------------------+
+> |     3     |      -16777216       |
+> |     2     |       16777216       |
+> |     1     |          0           |
+> +-----------+----------------------+
 >
 
 (admin 'create table test::conversion_fail{col: int32}')
@@ -54,7 +54,7 @@ command 'from test::conversion map {cast(col, float32)}'
 >
 >     1 │ from test::conversion_fail map {cast(col, float32)}
 >       │                                      ~~~
->       │           converting 'col' from Int32 to Float32 would lose precision
+>       │          converting 'col' from Int32 to Float32 would lose precision
 >
 >     note: Float32 can only represent from -16_777_216 (-2^24) to 16_777_216 (2^24) precisely
 >     note: consider using a different numeric type if exact precision is required
@@ -75,7 +75,7 @@ command 'from test::conversion map {cast(col, float32)}'
 >
 >     1 │ from test::conversion_fail map {cast(col, float32)}
 >       │                                      ~~~
->       │           converting 'col' from Int32 to Float32 would lose precision
+>       │          converting 'col' from Int32 to Float32 would lose precision
 >
 >     note: Float32 can only represent from -16_777_216 (-2^24) to 16_777_216 (2^24) precisely
 >     note: consider using a different numeric type if exact precision is required

@@ -186,7 +186,7 @@ fn test_uint128() {
 #[test]
 fn test_identity_id() {
 	let (_, clock, rng) = test_clock_and_rng();
-	let mut col = builder_of(factory::identity_id("c", vec![IdentityId::generate(&clock, &rng)]));
+	let mut col = builder_of(factory::identityid("c", vec![IdentityId::generate(&clock, &rng)]));
 	col.push_none();
 	let col = col.finish("c");
 	let col = view(&col);

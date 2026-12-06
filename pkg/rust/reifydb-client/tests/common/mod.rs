@@ -172,7 +172,7 @@ fn parse_typed_param(s: &str) -> Option<Value> {
 		"duration" => "Duration",
 		"uuid4" => "Uuid4",
 		"uuid7" => "Uuid7",
-		"identity_id" => "IdentityId",
+		"identityid" => "IdentityId",
 		_ => return None,
 	};
 	let text_json = serde_json::Value::String(text.to_string());

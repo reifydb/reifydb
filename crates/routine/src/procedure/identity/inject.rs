@@ -79,7 +79,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for IdentityInject {
 			}
 		};
 
-		let col = factory::identity_id("identity_id", vec![identity_id]);
+		let col = factory::identityid("identity_id", vec![identity_id]);
 		Ok(batch(vec![col])?)
 	}
 }

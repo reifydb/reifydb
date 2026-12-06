@@ -7,7 +7,7 @@ use arrow_schema::FieldRef;
 use reifydb_core::value::column::factory;
 
 use crate::common::{
-	Env, Recorded, and, batch, boolean, code_of, column, none, not, number, or, rows, strings, values_of,
+	Env, Recorded, and, batch, bool, code_of, column, none, not, number, or, rows, strings, values_of,
 };
 
 fn operands() -> RecordBatch {

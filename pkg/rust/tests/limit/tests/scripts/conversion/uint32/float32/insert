@@ -39,7 +39,7 @@ command 'from test::conversion map {col}'
 >
 >     1 │ INSERT test::conversion [{ col: cast(cast(16777217, uint32), float32) }]
 >       │                                           ~~~~~~~~
->       │                converting '16777217' from Uint32 to Float32 would lose precision
+>       │               converting '16777217' from Uint32 to Float32 would lose precision
 >
 >     note: Float32 can only represent from 0 to 16_777_216 (2^24) precisely
 >     note: consider using a different numeric type if exact precision is required

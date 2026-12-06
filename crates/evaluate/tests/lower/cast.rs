@@ -78,7 +78,7 @@ fn a_failed_cast_keeps_the_old_error_code_and_fragment() {
 fn a_cast_under_a_saturating_target_matches_the_old_path() {
 	// The target column rides inside the lowered cast, so its none policy must still turn an overflow into none.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"cast(a, type)\", data_type: Int64, nullable: true } [\"1\", \"none\"]",
+		"Field { name: \"cast(a, type)\", data_type: Int8, nullable: true } [\"1\", \"none\"]",
 	]);
 	let env = Env::new();
 	let expression = cast(column("a"), ValueType::Int8);

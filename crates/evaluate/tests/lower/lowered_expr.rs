@@ -12,7 +12,7 @@ use reifydb_evaluate::lower::LoweredExpr;
 use reifydb_value::value::value_type::ValueType;
 
 use crate::common::{
-	Env, Recorded, and, arith, batch, between, boolean, cast, column, compare, field_access, number, rows, strings,
+	Env, Recorded, and, arith, batch, between, bool, cast, column, compare, field_access, number, rows, strings,
 };
 
 #[test]
@@ -95,7 +95,7 @@ fn a_lowering_error_is_returned_on_every_evaluate() {
 #[test]
 fn an_expression_on_a_batch_with_no_columns_answers_row_count_rows() {
 	// A map with no input runs on an empty batch, so its row count must come from the context, never the batch.
-	let mut recorded = Recorded::inline(&["Field { name: \"1 + 2\", data_type: Int128 } [\"3\"]"]);
+	let mut recorded = Recorded::inline(&["Field { name: \"1 + 2\", data_type: Int16 } [\"3\"]"]);
 	let env = Env::new();
 	let expression = arith("+", number("1"), number("2"));
 	let mut ctx = env.ctx(empty_batch());
@@ -112,7 +112,7 @@ fn an_expression_on_a_batch_with_no_columns_answers_row_count_rows() {
 fn a_field_that_holds_a_none_is_widened_to_an_option() {
 	// A map builds a batch from the field, and a non-nullable field holding a none is refused there.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"cast(a, type)\", data_type: Int64, nullable: true } [\"1\", \"none\"]",
+		"Field { name: \"cast(a, type)\", data_type: Int8, nullable: true } [\"1\", \"none\"]",
 	]);
 	let env = Env::new();
 	let expression = cast(column("a"), ValueType::Int8);
