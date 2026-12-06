@@ -57,8 +57,8 @@ describe('WebSocket Subscription Error Reporting', () => {
         // The shape names a column the table does not have, so every frame the server sends for this
         // subscription fails the shape check on the way in.
         const shape = Shape.object({
-            id: Shape.number(),
-            missing: Shape.string()
+            id: Shape.float64(),
+            missing: Shape.utf8()
         });
 
         const errors: Error[] = [];
@@ -99,8 +99,8 @@ describe('WebSocket Subscription Error Reporting', () => {
         ]);
 
         const shape = Shape.object({
-            id: Shape.number(),
-            name: Shape.string()
+            id: Shape.float64(),
+            name: Shape.utf8()
         });
 
         const errors: Error[] = [];
@@ -180,8 +180,8 @@ describe('WebSocket Subscription Error Reporting', () => {
         ]);
 
         const shape = Shape.object({
-            id: Shape.number(),
-            missing: Shape.string()
+            id: Shape.float64(),
+            missing: Shape.utf8()
         });
 
         const insertTracker = createCallbackTracker();
@@ -215,7 +215,7 @@ describe('WebSocket Subscription Error Reporting', () => {
         const result = await wsClient.query(
             `from test::${tableName}`,
             null,
-            [Shape.object({id: Shape.number(), name: Shape.string()})]
+            [Shape.object({id: Shape.float64(), name: Shape.utf8()})]
         );
         expect(result[0].length).toBe(1);
         expect(result[0][0].id).toBe(1);
@@ -233,8 +233,8 @@ describe('WebSocket Subscription Error Reporting', () => {
         ]);
 
         const shape = Shape.object({
-            id: Shape.number(),
-            name: Shape.string()
+            id: Shape.float64(),
+            name: Shape.utf8()
         });
 
         const errors: Error[] = [];

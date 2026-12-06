@@ -45,8 +45,8 @@ describe('WebSocket Subscription Row Numbers', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             // The frame is what the stamping reads, so the test has to see it too; wrapping the
@@ -104,8 +104,8 @@ describe('WebSocket Subscription Row Numbers', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const insertTracker = createCallbackTracker(shape);
@@ -167,8 +167,8 @@ describe('WebSocket Subscription Row Numbers', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const shapedTracker = createCallbackTracker(shape);
@@ -228,8 +228,8 @@ describe('WebSocket Subscription Row Numbers', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const tracker = createCallbackTracker(shape);
@@ -279,8 +279,8 @@ describe('WebSocket Subscription Row Numbers', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const tracker = createCallbackTracker(shape);

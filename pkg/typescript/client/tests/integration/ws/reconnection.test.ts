@@ -43,7 +43,7 @@ describe.each([
             const firstResult = await wsClient.query(
                 'MAP {result: 42}',
                 {},
-                [Shape.object({result: Shape.number()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(firstResult[0][0].result).toBe(42);
@@ -56,7 +56,7 @@ describe.each([
             const secondResult = await wsClient.query(
                 'MAP {result: 84}',
                 {},
-                [Shape.object({result: Shape.number()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect(secondResult[0][0].result).toBe(84);
@@ -135,7 +135,7 @@ describe.each([
             const queryPromise = wsClient.query(
                 'MAP {result: 42}',
                 {},
-                [Shape.object({result: Shape.number()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             await expect(queryPromise).rejects.toThrow();
@@ -183,7 +183,7 @@ describe.each([
                 const result = await wsClient.query(
                     `MAP {result: ${i}}`,
                     {},
-                    [Shape.object({result: Shape.number()})]
+                    [Shape.object({result: Shape.float64()})]
                 );
                 results.push(result[0][0].result);
             }
@@ -208,7 +208,7 @@ describe.each([
             await wsClient.query(
                 'MAP {result: 1}',
                 {},
-                [Shape.object({result: Shape.number()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect((wsClient as any).reconnectAttempts).toBe(0);
@@ -221,7 +221,7 @@ describe.each([
             await wsClient.query(
                 'MAP {result: 2}',
                 {},
-                [Shape.object({result: Shape.number()})]
+                [Shape.object({result: Shape.float64()})]
             );
 
             expect((wsClient as any).reconnectAttempts).toBe(0);

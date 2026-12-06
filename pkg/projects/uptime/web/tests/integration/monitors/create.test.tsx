@@ -22,10 +22,10 @@ let create: TestFactory
 
 const optionalsByName = rql(
   Shape.object({
-    http_method: Shape.option(Shape.string()),
+    http_method: Shape.option(Shape.utf8()),
     expected_status: Shape.option(Shape.int16()),
-    keyword: Shape.option(Shape.string()),
-    expected_ip: Shape.option(Shape.string()),
+    keyword: Shape.option(Shape.utf8()),
+    expected_ip: Shape.option(Shape.utf8()),
   }),
 )<{ name: string }>`from uptime::monitors filter { name == $name } map { http_method, expected_status, keyword, expected_ip }`
 

@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest';
 import {Shape} from '@reifydb/core';
 import {entryKey} from '../src';
 
-const shape = Shape.object({id: Shape.int32(), name: Shape.string()});
+const shape = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const rql = 'from test::items';
 
 describe('entryKey', () => {
@@ -25,7 +25,7 @@ describe('entryKey', () => {
     });
 
     it('a different shape produces a different key', () => {
-        const other = Shape.object({id: Shape.int32(), name: Shape.option(Shape.string())});
+        const other = Shape.object({id: Shape.int32(), name: Shape.option(Shape.utf8())});
         expect(entryKey(rql, null, shape)).not.toBe(entryKey(rql, null, other));
     });
 });

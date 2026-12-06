@@ -8,7 +8,7 @@ import {connect, namespace, poll, waitFor} from './setup';
 import {readSpec, writeSpec} from './subscription-helpers';
 
 const ns = namespace('store_it');
-const items = Shape.object({id: Shape.int32(), name: Shape.string()});
+const items = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 async function subscriptionCount(client: WsClient): Promise<number> {
@@ -178,7 +178,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
     });
 
     it('a shape with a wrong column type against real data throws ShapeMismatch', async () => {
-        const wrong = Shape.object({id: Shape.string(), name: Shape.string()});
+        const wrong = Shape.object({id: Shape.utf8(), name: Shape.utf8()});
         await store.command(writeSpec([], `insert ${table} [{ id: 12, name: 'twelve' }]`), null);
         const promise = store.query(readSpec(wrong, `from ${table} filter id == 12`), null);
         await expect(promise).rejects.toMatchObject({name: 'ShapeMismatch'});

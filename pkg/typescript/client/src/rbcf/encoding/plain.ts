@@ -185,7 +185,7 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
             const inner = decodeTypeInfo(data, pos);
             return { value: NONE_VALUE, nextPos: inner.nextPos };
         }
-        case TYPE_CODE.Boolean:
+        case TYPE_CODE.Bool:
             return { value: data[pos] !== 0 ? "true" : "false", nextPos: pos + 1 };
         case TYPE_CODE.Float32:
             return { value: formatF32(readF32(data, pos)), nextPos: pos + 4 };

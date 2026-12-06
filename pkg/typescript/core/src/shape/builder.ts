@@ -15,10 +15,6 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Bool'};
     }
 
-    static bool(): PrimitiveShapeNode<'Bool'> {
-        return {kind: 'primitive', type: 'Bool'};
-    }
-
     static decimal(): PrimitiveShapeNode<'Decimal'> {
         return {kind: 'primitive', type: 'Decimal'};
     }
@@ -28,14 +24,6 @@ export class ShapeBuilder {
     }
 
     static float64(): PrimitiveShapeNode<'Float64'> {
-        return {kind: 'primitive', type: 'Float64'};
-    }
-
-    static float(): PrimitiveShapeNode<'Float64'> {
-        return {kind: 'primitive', type: 'Float64'};
-    }
-
-    static double(): PrimitiveShapeNode<'Float64'> {
         return {kind: 'primitive', type: 'Float64'};
     }
 
@@ -59,14 +47,6 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Int128'};
     }
 
-    static int(): PrimitiveShapeNode<'Int32'> {
-        return {kind: 'primitive', type: 'Int32'};
-    }
-
-    static bigint(): PrimitiveShapeNode<'Int64'> {
-        return {kind: 'primitive', type: 'Int64'};
-    }
-
     static uint8(): PrimitiveShapeNode<'Uint8'> {
         return {kind: 'primitive', type: 'Uint8'};
     }
@@ -88,10 +68,6 @@ export class ShapeBuilder {
     }
 
     static utf8(): PrimitiveShapeNode<'Utf8'> {
-        return {kind: 'primitive', type: 'Utf8'};
-    }
-
-    static string(): PrimitiveShapeNode<'Utf8'> {
         return {kind: 'primitive', type: 'Utf8'};
     }
 
@@ -119,10 +95,6 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Uuid7'};
     }
 
-    static uuid(): PrimitiveShapeNode<'Uuid7'> {
-        return {kind: 'primitive', type: 'Uuid7'};
-    }
-
     static none(): PrimitiveShapeNode<'None'> {
         return {kind: 'primitive', type: 'None'};
     }
@@ -143,11 +115,7 @@ export class ShapeBuilder {
         return {kind: 'option', inner};
     }
 
-    static number(): PrimitiveShapeNode<'Float64'> {
-        return {kind: 'primitive', type: 'Float64'};
-    }
-
-    static booleanValue(): ValueShapeNode<'Bool'> {
+    static boolValue(): ValueShapeNode<'Bool'> {
         return {kind: 'value', type: 'Bool'};
     }
 

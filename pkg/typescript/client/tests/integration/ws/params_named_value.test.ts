@@ -54,7 +54,7 @@ describe.each([
             const frames = await wsClient.admin(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -304,7 +304,7 @@ describe.each([
             const frames = await wsClient.command(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -554,7 +554,7 @@ describe.each([
             const frames = await wsClient.query(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));

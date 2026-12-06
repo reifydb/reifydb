@@ -7,7 +7,7 @@ import type { SubscriptionRow } from '@reifydb/client'
 import { Reifydb } from '../src/reifydb'
 import { storeClient } from '../src/store-client'
 
-const rowShape = Shape.object({ id: Shape.int32(), owner: Shape.string() })
+const rowShape = Shape.object({ id: Shape.int32(), owner: Shape.utf8() })
 const rql = 'from app::v filter { owner == $owner } map { id, owner }'
 
 function build() {

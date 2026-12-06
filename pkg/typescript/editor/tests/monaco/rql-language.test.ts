@@ -311,15 +311,15 @@ describe('RQL Monarch tokenization', () => {
 
         it.each([
             'int', 'uint', 'uuid4', 'blob', 'decimal',
-            'datetime', 'time', 'duration', 'interval',
-            'identityid', 'identity_id', 'dictionaryid', 'dictionary_id',
-            'any', 'boolean', 'List', 'Record', 'Tuple',
+            'datetime', 'time', 'duration',
+            'identityid',
+            'any', 'List', 'Record', 'Tuple',
         ])('%s is type', (type) => {
             const tokens = tokenizeLine(lexer, type);
             expect(tokens[0].type).toBe('type.rql');
         });
 
-        it.each(['date', 'text'])('bare %s used as a type annotation is type, not keyword', (type) => {
+        it.each(['date', 'utf8'])('bare %s used as a type annotation is type, not keyword', (type) => {
             const tokens = tokenizeLine(lexer, type);
             expect(tokens[0].type).toBe('type.rql');
         });

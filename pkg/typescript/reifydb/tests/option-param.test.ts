@@ -8,7 +8,7 @@ import type { Db } from '../src/db'
 
 const ADD = 'CALL notes::add($id, $label)'
 const STORED = 'from notes::rows filter { id == $id } map { label }'
-const LABEL = Shape.object({ label: Shape.option(Shape.string()) })
+const LABEL = Shape.object({ label: Shape.option(Shape.utf8()) })
 
 async function setup(): Promise<Db> {
   const db = Reifydb.memory().build()

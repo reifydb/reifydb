@@ -39,7 +39,7 @@ describe('WS wire-format adherence', () => {
     it('a frames client decodes a JSON-format binding', async () => {
         const client = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: AUTH_TOKEN, format: 'frames'});
         try {
-            const frames = await client.call(jsonBinding, {}, [Shape.object({result: Shape.number()})]);
+            const frames = await client.call(jsonBinding, {}, [Shape.object({result: Shape.float64()})]);
             expect(frames[0][0].result).toBe(42);
         } finally {
             client.disconnect();
@@ -52,7 +52,7 @@ describe('WS wire-format adherence', () => {
             // The json wire writes every number as text so nothing is rounded on the way, and the
             // response carries the column types alongside the rows. The client reads both, so a shape
             // resolves here to the same value the frames and rbcf paths produce.
-            const frames = await client.call(framesBinding, {}, [Shape.object({result: Shape.number()})]);
+            const frames = await client.call(framesBinding, {}, [Shape.object({result: Shape.float64()})]);
             expect(frames[0][0].result).toBe(42);
         } finally {
             client.disconnect();
@@ -62,7 +62,7 @@ describe('WS wire-format adherence', () => {
     it('an rbcf client decodes a JSON-format binding via the binary path', async () => {
         const client = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: AUTH_TOKEN, format: 'rbcf'});
         try {
-            const frames = await client.call(jsonBinding, {}, [Shape.object({result: Shape.number()})]);
+            const frames = await client.call(jsonBinding, {}, [Shape.object({result: Shape.float64()})]);
             expect(frames[0][0].result).toBe(42);
         } finally {
             client.disconnect();

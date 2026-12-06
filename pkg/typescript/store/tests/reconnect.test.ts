@@ -8,7 +8,7 @@ import {Store, rql} from '../src';
 import {flush} from './fake-client';
 import {ScriptedSocket} from './scripted-socket';
 
-const shape = Shape.object({id: Shape.int32(), name: Shape.string()});
+const shape = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const items = rql(shape)`from test::items`;
 const other = rql(shape)`from test::others`;
 const tuned: SubscriptionConfig = {hydration: {enabled: true, maxRows: 50}, throttle: DurationValue.fromMilliseconds(250), linger: DurationValue.fromMilliseconds(100)};

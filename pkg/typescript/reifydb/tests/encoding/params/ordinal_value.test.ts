@@ -25,7 +25,7 @@ describe('Ordinal Parameters (value)', () => {
             const frames = await db.adminRoot(
                 'MAP {result: $1}',
                 [new BoolValue(true)],
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -275,7 +275,7 @@ describe('Ordinal Parameters (value)', () => {
             const frames = await db.commandRoot(
                 'MAP {result: $1}',
                 [new BoolValue(true)],
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -525,7 +525,7 @@ describe('Ordinal Parameters (value)', () => {
             const frames = await db.queryRoot(
                 'MAP {result: $1}',
                 [new BoolValue(true)],
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));

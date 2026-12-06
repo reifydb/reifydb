@@ -43,7 +43,7 @@ describe('WebSocket enums', () => {
         await wsClient.command(`INSERT ${ns}::t [{ id: 1, status: 'doing' }]`, null, []);
         const raw = await wsClient.query(`FROM ${ns}::t MAP { status }`, null, []);
         expect(raw[0][0].status).toEqual(new EnumVariant(`${ns}::status`, 'doing'));
-        const shaped = await wsClient.query(`FROM ${ns}::t MAP { status }`, null, [Shape.object({ status: Shape.string() })]);
+        const shaped = await wsClient.query(`FROM ${ns}::t MAP { status }`, null, [Shape.object({ status: Shape.utf8() })]);
         expect(shaped[0][0].status).toBe('doing');
     }, 10000);
 
@@ -54,7 +54,7 @@ describe('WebSocket enums', () => {
         const frames = await wsClient.command(
             `let $t = from ${ns}::t filter { id == 1 } map { id, status }; MAP { got: $t.status, same: $t.status == 'DOING', other: $t.status in ['todo', 'done'] }`,
             null,
-            [Shape.object({ got: Shape.string(), same: Shape.bool(), other: Shape.bool() })]
+            [Shape.object({ got: Shape.utf8(), same: Shape.bool(), other: Shape.bool() })]
         );
         expect(frames[frames.length - 1][0]).toEqual({ got: 'doing', same: true, other: false });
     }, 10000);
@@ -62,7 +62,7 @@ describe('WebSocket enums', () => {
     it('a_subscription_delivers_enum_names_for_inserts_and_updates', async () => {
         // A live client reads the same status column a query gives; a tag column would leave it empty.
         const ns = await enumTable('enum_sub');
-        const shape = Shape.object({ id: Shape.number(), status: Shape.string() });
+        const shape = Shape.object({ id: Shape.float64(), status: Shape.utf8() });
         const inserts = createCallbackTracker(shape);
         const updates = createCallbackTracker(shape);
         const [subscriptionId] = await wsClient.subscribe([{

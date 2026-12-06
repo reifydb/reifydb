@@ -26,7 +26,7 @@ describe('Named Parameters (value)', () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -277,7 +277,7 @@ describe('Named Parameters (value)', () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -528,7 +528,7 @@ describe('Named Parameters (value)', () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));

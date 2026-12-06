@@ -36,7 +36,7 @@ describe('JsonWs caller identity', () => {
         // the server encodes the call response per the binding's format, not the client's.
         await root.admin(`CREATE WS BINDING ${ns}::whoami_jsonws FOR ${ns}::whoami WITH { name: "${binding}", format: "json" }`, {}, []);
 
-        const idShape = [Shape.object({id: Shape.string()})];
+        const idShape = [Shape.object({id: Shape.utf8()})];
         aliceId = (await root.query(`from system::identities filter { name == 'alice_${suffix}' } map { id }`, {}, idShape))[0][0].id;
         bobId = (await root.query(`from system::identities filter { name == 'bob_${suffix}' } map { id }`, {}, idShape))[0][0].id;
     }, 30000);

@@ -106,7 +106,7 @@ describe.each(['frames', 'rbcf'] as const)('subscription value object shapes (%s
         });
 
         it('Boolean arrives as a value object wrapping the boolean', async () => {
-            const shape = Shape.object({id: Shape.int32(), value: Shape.booleanValue()});
+            const shape = Shape.object({id: Shape.int32(), value: Shape.boolValue()});
             const row = await roundTrip('vo_bool', 'id: int32, value: bool', shape, '{ id: 1, value: true }');
             expect(row.value.type).toBe('Bool');
             expect(row.value.value).toBe(true);

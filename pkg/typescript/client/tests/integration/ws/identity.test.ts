@@ -35,7 +35,7 @@ describe('WS caller identity', () => {
         // Default (frames) binding format matches the WsClient's default wire format.
         await root.admin(`CREATE WS BINDING ${ns}::whoami_ws FOR ${ns}::whoami WITH { name: "${binding}" }`, {}, []);
 
-        const idShape = [Shape.object({id: Shape.string()})];
+        const idShape = [Shape.object({id: Shape.utf8()})];
         aliceId = (await root.query(`from system::identities filter { name == 'alice_${suffix}' } map { id }`, {}, idShape))[0][0].id;
         bobId = (await root.query(`from system::identities filter { name == 'bob_${suffix}' } map { id }`, {}, idShape))[0][0].id;
     }, 30000);
@@ -53,7 +53,7 @@ describe('WS caller identity', () => {
     it('a called procedure observes the authenticated caller (alice)', async () => {
         const alice = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: aliceToken});
         try {
-            const frames = await alice.call(binding, {}, [Shape.object({caller: Shape.string()})]);
+            const frames = await alice.call(binding, {}, [Shape.object({caller: Shape.utf8()})]);
             // The observed caller must be alice specifically, not root/anonymous and not bob.
             expect(frames[0][0].caller).toBe(aliceId);
             expect(frames[0][0].caller).not.toBe(bobId);
@@ -65,7 +65,7 @@ describe('WS caller identity', () => {
     it('the same binding observes a different caller (bob)', async () => {
         const bob = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: bobToken});
         try {
-            const frames = await bob.call(binding, {}, [Shape.object({caller: Shape.string()})]);
+            const frames = await bob.call(binding, {}, [Shape.object({caller: Shape.utf8()})]);
             expect(frames[0][0].caller).toBe(bobId);
         } finally {
             bob.disconnect();
@@ -86,7 +86,7 @@ describe('WS caller identity', () => {
         await root.admin(`CREATE TABLE POLICY deny_${suffix} ON ${ns}::${denied} { from: { filter { false } } }`, {}, []);
         await root.command(`INSERT ${ns}::${denied} [{ id: 1 }]`, {}, []);
 
-        const control = await root.query(`from ${ns}::${denied}`, {}, [Shape.object({id: Shape.number()})]);
+        const control = await root.query(`from ${ns}::${denied}`, {}, [Shape.object({id: Shape.float64()})]);
         expect(control[0]).toHaveLength(1);
 
         const rogue = await Client.connectWs(WS_URL, {timeoutMs: 10000});
@@ -101,7 +101,7 @@ describe('WS caller identity', () => {
             await expect(rogue.subscribe([{
                 rql: `from ${ns}::${denied}`,
                 params: null,
-                shape: Shape.object({id: Shape.number()}),
+                shape: Shape.object({id: Shape.float64()}),
                 callbacks: {onInsert: sink, onUpdate: sink, onRemove: sink}
             }])).rejects.toThrow('SESSION_001');
             await new Promise(resolve => setTimeout(resolve, 2000));

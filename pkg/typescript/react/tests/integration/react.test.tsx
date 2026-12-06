@@ -9,7 +9,7 @@ import {StoreProvider, useSubscription} from '../../src';
 import {connect, namespace, poll, readSpec, writeSpec} from './setup';
 
 const ns = namespace('react_it');
-const items = Shape.object({id: Shape.int32(), name: Shape.string()});
+const items = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 let counter = 0;

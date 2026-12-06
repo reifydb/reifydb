@@ -32,7 +32,7 @@ describe.each([
             const frames = await httpClient.admin(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -282,7 +282,7 @@ describe.each([
             const frames = await httpClient.command(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));
@@ -532,7 +532,7 @@ describe.each([
             const frames = await httpClient.query(
                 'MAP {result: $value}',
                 { value: new BoolValue(true) },
-                [Shape.object({result: Shape.booleanValue()})]
+                [Shape.object({result: Shape.boolValue()})]
             );
 
             expectSingleValueResult(frames, new BoolValue(true));

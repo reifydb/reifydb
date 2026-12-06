@@ -3,7 +3,7 @@
 
 export const TYPE_CODE = {
     None: 0,
-    Boolean: 1,
+    Bool: 1,
     Float32: 2,
     Float64: 3,
     Int8: 4,

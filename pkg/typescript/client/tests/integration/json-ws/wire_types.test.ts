@@ -66,7 +66,7 @@ describe('Wire types [json-ws]', () => {
     }, 10000);
 
     it('raises on a shape that does not describe the data instead of resolving silently', async () => {
-        const wrong = Shape.object({v: Shape.booleanValue()});
+        const wrong = Shape.object({v: Shape.boolValue()});
         await expect(client.query('MAP {v: cast(1, int32)}', null, [wrong])).rejects.toBeInstanceOf(ShapeMismatch);
     }, 10000);
 

@@ -136,24 +136,24 @@ describe('checkFrames', () => {
         const numeric = ['Int8', 'Int16', 'Int32', 'Int64', 'Int128', 'Uint8', 'Uint16', 'Uint32', 'Uint64', 'Uint128', 'Float32', 'Float64'];
         for (const type of numeric) {
             const frame: Frame = {columns: [{name: 'n', type: type as Column['type'], payload: ['1']}]};
-            expect(() => checkFrames([frame], [Shape.object({n: Shape.number()})])).not.toThrow();
+            expect(() => checkFrames([frame], [Shape.object({n: Shape.float64()})])).not.toThrow();
             expect(() => checkFrames([frame], [Shape.object({n: Shape.int64()})])).not.toThrow();
         }
     });
 
     it('rejects a text column under a numeric primitive shape', () => {
         const text: Frame = {columns: [{name: 'n', type: 'Utf8', payload: ['1']}]};
-        expect(() => checkFrames([text], [Shape.object({n: Shape.number()})])).toThrow('column "n": expected Float64, got Utf8');
+        expect(() => checkFrames([text], [Shape.object({n: Shape.float64()})])).toThrow('column "n": expected Float64, got Utf8');
         expect(() => checkFrames([text], [Shape.object({n: Shape.int64()})])).toThrow('column "n": expected Int64, got Utf8');
     });
 
     it('lets text, temporal and boolean shapes accept their own family only', () => {
         const at: Frame = {columns: [{name: 'at', type: 'DateTime', payload: ['2024-03-15T14:30:00.123Z']}]};
         expect(() => checkFrames([at], [Shape.object({at: Shape.time()})])).not.toThrow();
-        expect(() => checkFrames([at], [Shape.object({at: Shape.string()})])).toThrow('column "at": expected Utf8, got DateTime');
+        expect(() => checkFrames([at], [Shape.object({at: Shape.utf8()})])).toThrow('column "at": expected Utf8, got DateTime');
         const label: Frame = {columns: [{name: 'label', type: 'Utf8', payload: ['x']}]};
         expect(() => checkFrames([label], [Shape.object({label: Shape.decimal()})])).not.toThrow();
-        expect(() => checkFrames([label], [Shape.object({label: Shape.bool()})])).toThrow('column "label": expected Boolean, got Utf8');
+        expect(() => checkFrames([label], [Shape.object({label: Shape.bool()})])).toThrow('column "label": expected Bool, got Utf8');
     });
 
     it('lets a value shape accept a narrower numeric type, since the requested type can hold every value of it', () => {

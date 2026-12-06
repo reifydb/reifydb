@@ -44,7 +44,7 @@ describe('ReifyDB Client Integration Tests', () => {
                 'MAP {result: 42}',
                 {},
                 [
-                    Shape.object({result: Shape.number()}),
+                    Shape.object({result: Shape.float64()}),
                 ]
             );
 
@@ -59,7 +59,7 @@ describe('ReifyDB Client Integration Tests', () => {
                 'MAP {result: 42}',
                 {},
                 [
-                    Shape.object({result: Shape.number()}),
+                    Shape.object({result: Shape.float64()}),
                 ]
             );
 

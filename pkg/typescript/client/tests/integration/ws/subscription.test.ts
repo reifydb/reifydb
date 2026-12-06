@@ -48,9 +48,9 @@ describe('WebSocket Subscriptions', () => {
                 rql: `from test::${tableName}`,
                 params: null,
                 shape: Shape.object({
-                    id: Shape.number(),
-                    name: Shape.string(),
-                    value: Shape.number()
+                    id: Shape.float64(),
+                    name: Shape.utf8(),
+                    value: Shape.float64()
                 }),
                 callbacks: {
                     onInsert: tracker.callback
@@ -80,8 +80,8 @@ describe('WebSocket Subscriptions', () => {
                 rql: `from test::${tableName}`,
                 params: null,
                 shape: Shape.object({
-                    id: Shape.number(),
-                    name: Shape.string()
+                    id: Shape.float64(),
+                    name: Shape.utf8()
                 }),
                 callbacks: {
                     onInsert: tracker.callback
@@ -106,9 +106,9 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string(),
-                value: Shape.number()
+                id: Shape.float64(),
+                name: Shape.utf8(),
+                value: Shape.float64()
             });
 
             const { promise, callback } = waitForCallback(shape);
@@ -155,8 +155,8 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const insertTracker = createCallbackTracker(shape);
@@ -207,8 +207,8 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const insertTracker = createCallbackTracker(shape);
@@ -273,8 +273,8 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const insertTracker = createCallbackTracker(shape);
@@ -339,8 +339,8 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const insertTracker = createCallbackTracker(shape);
@@ -418,8 +418,8 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const insertTracker = createCallbackTracker(shape);
@@ -469,9 +469,9 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string(),
-                value: Shape.number()
+                id: Shape.float64(),
+                name: Shape.utf8(),
+                value: Shape.float64()
             });
 
             const { promise, callback } = waitForCallback(shape);
@@ -555,13 +555,13 @@ describe('WebSocket Subscriptions', () => {
             await createTestTable(wsClient, table2, ['id Int32', 'value Int32']);
 
             const shape1 = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const shape2 = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const tracker1 = createCallbackTracker(shape1);
@@ -616,8 +616,8 @@ describe('WebSocket Subscriptions', () => {
             );
 
             const shape = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const trackers = tables.map(() => createCallbackTracker(shape));
@@ -667,8 +667,8 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                name: Shape.string()
+                id: Shape.float64(),
+                name: Shape.utf8()
             });
 
             const tracker = createCallbackTracker(shape);
@@ -717,8 +717,8 @@ describe('WebSocket Subscriptions', () => {
             ]);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const tracker = createCallbackTracker(shape);
@@ -784,8 +784,8 @@ describe('WebSocket Subscriptions', () => {
             );
 
             const shape = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const trackers = tables.map(() => createCallbackTracker(shape));
@@ -882,7 +882,7 @@ describe('WebSocket Subscriptions', () => {
             await createTestTable(wsClient, tableName, ['id Int32']);
 
             const shape = Shape.object({
-                id: Shape.number()
+                id: Shape.float64()
             });
 
             const tracker = createCallbackTracker(shape);
@@ -908,8 +908,8 @@ describe('WebSocket Subscriptions', () => {
             await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const tracker = createCallbackTracker(shape);
@@ -945,8 +945,8 @@ describe('WebSocket Subscriptions', () => {
             await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const tracker = createCallbackTracker(shape);
@@ -995,8 +995,8 @@ describe('WebSocket Subscriptions', () => {
             await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const tracker = createCallbackTracker(shape);
@@ -1050,8 +1050,8 @@ describe('WebSocket Subscriptions', () => {
             await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
-                id: Shape.number(),
-                value: Shape.number()
+                id: Shape.float64(),
+                value: Shape.float64()
             });
 
             const tracker = createCallbackTracker(shape);

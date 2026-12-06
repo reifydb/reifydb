@@ -27,7 +27,7 @@ export type ValueRole =
 
 const ROLE_BY_TYPE: Record<string, ValueRole> = {
     None: 'none',
-    Boolean: 'boolean',
+    Bool: 'boolean',
     Int8: 'number',
     Int16: 'number',
     Int32: 'number',

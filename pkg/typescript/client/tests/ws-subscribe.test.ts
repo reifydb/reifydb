@@ -8,7 +8,7 @@ import {rbcf} from '../src/rbcf';
 import type {SubscribeItem, SubscriptionCallbacks} from '../src/types';
 import {ScriptedSocket} from './helpers/scripted-socket';
 
-const shape = Shape.object({id: Shape.number()});
+const shape = Shape.object({id: Shape.float64()});
 
 let sockets: ScriptedSocket[] = [];
 let client: WsClient | undefined;

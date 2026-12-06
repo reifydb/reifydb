@@ -7,10 +7,10 @@ import {Shape, Utf8Value, Int32Value, InferShape} from "@reifydb/core";
 
 // Define the shape once
 const versionShape = Shape.object({
-    name: Shape.string(),
-    kind: Shape.string(),
-    version: Shape.string(),
-    description: Shape.string()
+    name: Shape.utf8(),
+    kind: Shape.utf8(),
+    version: Shape.utf8(),
+    description: Shape.utf8()
 });
 
 // Infer the TypeScript type from the shape
@@ -86,7 +86,7 @@ describe.each([
 
         it('should handle mixed primitive types correctly', async () => {
             const shape = Shape.object({
-                str_val: Shape.string(),
+                str_val: Shape.utf8(),
                 int_val: Shape.int32(),
                 bool_val: Shape.bool(),
                 float_val: Shape.float64()

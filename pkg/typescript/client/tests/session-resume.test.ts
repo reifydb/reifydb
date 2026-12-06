@@ -82,7 +82,7 @@ describe('ws session resume', () => {
         await flush();
         last().ackAuth();
         const client = await connecting;
-        const subscribing = client.subscribe([{rql: 'from test::t', shape: Shape.object({id: Shape.number()}), callbacks: {}}]);
+        const subscribing = client.subscribe([{rql: 'from test::t', shape: Shape.object({id: Shape.float64()}), callbacks: {}}]);
         last().ackSubscribe(['s1']);
         await subscribing;
 

@@ -38,7 +38,7 @@ describe('WS call RPC', () => {
 
     it('invokes a zero-parameter binding and returns the procedure frame', async () => {
         const frames = await client.call(greetBinding, {}, [
-            Shape.object({result: Shape.number()}),
+            Shape.object({result: Shape.float64()}),
         ]);
 
         expect(frames).toHaveLength(1);
@@ -50,7 +50,7 @@ describe('WS call RPC', () => {
         // A wrong result here means the client dropped/renamed params on the wire,
         // not merely that call returned something.
         const frames = await client.call(echoBinding, {n: 7}, [
-            Shape.object({out: Shape.number()}),
+            Shape.object({out: Shape.float64()}),
         ]);
 
         expect(frames[0][0].out).toBe(7);
@@ -58,7 +58,7 @@ describe('WS call RPC', () => {
 
     it('decodes an rbcf-format binding response via the binary path', async () => {
         const frames = await client.call(greetRbcfBinding, {}, [
-            Shape.object({result: Shape.number()}),
+            Shape.object({result: Shape.float64()}),
         ]);
 
         expect(frames[0][0].result).toBe(42);
@@ -66,7 +66,7 @@ describe('WS call RPC', () => {
 
     it('returns server meta alongside frames', async () => {
         const {frames, meta} = await client.callWithMeta(greetBinding, {}, [
-            Shape.object({result: Shape.number()}),
+            Shape.object({result: Shape.float64()}),
         ]);
 
         expect(frames[0][0].result).toBe(42);
@@ -76,7 +76,7 @@ describe('WS call RPC', () => {
 
     it('rejects a missing required param with INVALID_PARAMS', async () => {
         await expect(
-            client.call(echoBinding, {}, [Shape.object({out: Shape.number()})])
+            client.call(echoBinding, {}, [Shape.object({out: Shape.float64()})])
         ).rejects.toMatchObject({
             name: 'ReifyError',
             code: 'INVALID_PARAMS',

@@ -7,10 +7,10 @@ import {Shape, Utf8Value, Int32Value, InferShape} from "@reifydb/core";
 // The JSON transports decode from text payloads rather than the binary frame, so the
 // shape has to be honoured on a separate code path from the http/ws suites.
 const versionShape = Shape.object({
-    name: Shape.string(),
-    kind: Shape.string(),
-    version: Shape.string(),
-    description: Shape.string()
+    name: Shape.utf8(),
+    kind: Shape.utf8(),
+    version: Shape.utf8(),
+    description: Shape.utf8()
 });
 
 type VersionRow = InferShape<typeof versionShape>;
@@ -43,7 +43,7 @@ describe('Shape Type Conversion [json-ws]', () => {
 
         it('should handle mixed primitive types correctly', async () => {
             const shape = Shape.object({
-                str_val: Shape.string(),
+                str_val: Shape.utf8(),
                 int_val: Shape.int32(),
                 bool_val: Shape.bool(),
                 float_val: Shape.float64()
@@ -127,7 +127,7 @@ describe('Shape Type Conversion [json-ws]', () => {
         }, 10000);
 
         it('a shape that disagrees with the column type is rejected rather than decoded wrong', async () => {
-            const wrong = Shape.object({id: Shape.string()});
+            const wrong = Shape.object({id: Shape.utf8()});
 
             await expect(client.query(`from ${ns}::opt`, null, [wrong]))
                 .rejects.toMatchObject({name: 'ShapeMismatch'});

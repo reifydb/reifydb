@@ -17,7 +17,7 @@ import {
 
 export interface PrimitiveTSMap {
     Blob: Uint8Array;
-    Boolean: boolean;
+    Bool: boolean;
     Decimal: string;
     Float32: number;
     Float64: number;
@@ -44,7 +44,7 @@ export interface PrimitiveTSMap {
 
 export interface PrimitiveValueMap {
     Blob: BlobValue;
-    Boolean: BoolValue;
+    Bool: BoolValue;
     Decimal: DecimalValue;
     Float32: Float32Value;
     Float64: Float64Value;

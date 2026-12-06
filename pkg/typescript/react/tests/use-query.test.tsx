@@ -7,7 +7,7 @@ import {rql, useQuery} from '../src';
 import {flush} from './fake-client';
 import {setup} from './support';
 
-const shape = Shape.object({id: Shape.int32(), name: Shape.string()});
+const shape = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const items = rql(shape)`from test::items`;
 
 describe('useQuery', () => {

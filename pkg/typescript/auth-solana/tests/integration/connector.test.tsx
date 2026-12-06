@@ -107,7 +107,7 @@ describe("useSolanaWalletConnector — end-to-end with mock wallet adapter", () 
       const frames = await authed.query(
         "MAP {v: 42}",
         {},
-        [Shape.object({ v: Shape.number() })],
+        [Shape.object({ v: Shape.float64() })],
       );
       expect(frames[0][0].v).toBe(42);
     } finally {

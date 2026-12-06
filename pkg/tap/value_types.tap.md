@@ -436,10 +436,10 @@ expected:
     +-----------+------+----------------------------------------+
 ```
 
-### identity_id_values
+### identityid_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_identity_id_values CASCADE; CREATE NAMESPACE vt_identity_id_values; CREATE TABLE vt_identity_id_values::t { id: int32, v: identityid }; INSERT vt_identity_id_values::t [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440001' }]; OUTPUT FROM vt_identity_id_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_identityid_values CASCADE; CREATE NAMESPACE vt_identityid_values; CREATE TABLE vt_identityid_values::t { id: int32, v: identityid }; INSERT vt_identityid_values::t [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440001' }]; OUTPUT FROM vt_identityid_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
