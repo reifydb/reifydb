@@ -27,7 +27,7 @@ fn test_no_changes_after_unsubscribe() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_after_unsub");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let mut sub = client
@@ -61,7 +61,7 @@ fn test_close_cleans_up_subscriptions() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_close");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let _sub = client
@@ -88,7 +88,7 @@ fn test_rapid_subscribe_unsubscribe() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_rapid");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		for _ in 0..10 {
 			let rql = format!("from test::{}", table);
@@ -237,7 +237,7 @@ fn another_connection_cannot_unsubscribe_a_subscription_it_does_not_own() {
 		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_foreign_unsub");
-		create_test_table(&setup, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = raw_connect(&url).await;
 		let rql = format!("from test::{}", table);
@@ -283,7 +283,7 @@ fn a_foreign_list_unsubscribe_leaves_every_listed_subscription_streaming() {
 		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_foreign_list_unsub");
-		create_test_table(&setup, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = raw_connect(&url).await;
 		let rql = format!("from test::{}", table);
@@ -321,7 +321,7 @@ fn a_grpc_unsubscribe_cannot_end_a_websocket_subscription() {
 		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_grpc_unsub_ws");
-		create_test_table(&setup, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = raw_connect(&url).await;
 		let rql = format!("from test::{}", table);
@@ -365,8 +365,8 @@ fn one_subscribe_frame_opens_every_item_in_index_order() {
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table_a = unique_table_name("sub_frame_order_a");
 		let table_b = unique_table_name("sub_frame_order_b");
-		create_test_table(&setup, &table_a, &[("id", "int4")]).await.unwrap();
-		create_test_table(&setup, &table_b, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table_a, &[("id", "int32")]).await.unwrap();
+		create_test_table(&setup, &table_b, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = raw_connect(&url).await;
 		let rql_a = format!("from test::{}", table_a);
@@ -406,7 +406,7 @@ fn one_change_push_carries_every_ready_subscription() {
 		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_one_push");
-		create_test_table(&setup, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = raw_connect(&url).await;
 		let rql = format!("from test::{}", table);
@@ -440,7 +440,7 @@ fn one_unsubscribe_frame_ends_every_listed_subscription_and_no_other() {
 		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_list_unsub");
-		create_test_table(&setup, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = raw_connect(&url).await;
 		let rql = format!("from test::{}", table);
@@ -480,7 +480,7 @@ fn a_subscribe_with_one_bad_query_opens_none() {
 		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_bad_item");
-		create_test_table(&setup, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = raw_connect(&url).await;
 		let valid = format!("from test::{}", table);

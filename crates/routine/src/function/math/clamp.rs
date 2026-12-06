@@ -8,9 +8,9 @@ use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	factory::{
-		decimal_with_bitvec, float4_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec,
-		int4_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
-		uint4_with_bitvec, uint64_with_bitvec, uint128_with_bitvec,
+		decimal_with_bitvec, float32_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec,
+		int32_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
+		uint32_with_bitvec, uint64_with_bitvec, uint128_with_bitvec,
 	},
 	nulls::split_nulls,
 };
@@ -141,9 +141,9 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				let (values, bits) = run!(Int2);
 				int2_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Int4 => {
-				let (values, bits) = run!(Int4);
-				int4_with_bitvec(ctx.fragment.text(), values, bits)
+			ValueType::Int32 => {
+				let (values, bits) = run!(Int32);
+				int32_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Int64 => {
 				let (values, bits) = run!(Int64);
@@ -174,9 +174,9 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				let (values, bits) = run!(Uint2);
 				uint2_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Uint4 => {
-				let (values, bits) = run!(Uint4);
-				uint4_with_bitvec(ctx.fragment.text(), values, bits)
+			ValueType::Uint32 => {
+				let (values, bits) = run!(Uint32);
+				uint32_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Uint64 => {
 				let (values, bits) = run!(Uint64);
@@ -199,9 +199,9 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 				)?;
 				uint128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Float4 => {
-				let (values, bits) = run!(Float4);
-				float4_with_bitvec(ctx.fragment.text(), values, bits)
+			ValueType::Float32 => {
+				let (values, bits) = run!(Float32);
+				float32_with_bitvec(ctx.fragment.text(), values, bits)
 			}
 			ValueType::Float64 => {
 				let (values, bits) = run!(Float64);

@@ -45,9 +45,9 @@ fn an_event_time_source_propagates_its_stamp_through_a_chain_of_views() {
 	// buckets by wall clock while looking perfectly healthy.
 	let db = setup();
 	db.admin("CREATE NAMESPACE cv");
-	db.admin("CREATE TABLE cv::src { id: int4, at: datetime } with { time: event(at) }");
-	db.admin("CREATE DEFERRED VIEW cv::upstream { id: int4, at: datetime } AS { FROM cv::src }");
-	db.admin("CREATE DEFERRED VIEW cv::downstream { id: int4, at: datetime } AS { FROM cv::upstream }");
+	db.admin("CREATE TABLE cv::src { id: int32, at: datetime } with { time: event(at) }");
+	db.admin("CREATE DEFERRED VIEW cv::upstream { id: int32, at: datetime } AS { FROM cv::src }");
+	db.admin("CREATE DEFERRED VIEW cv::downstream { id: int32, at: datetime } AS { FROM cv::upstream }");
 
 	db.command(&format!(r#"INSERT cv::src [{{ id: 1, at: "{BLOCK_TIME}" }}]"#));
 	db.await_row_count("FROM cv::downstream", 1, TIMEOUT);
@@ -68,9 +68,9 @@ fn a_processing_time_source_propagates_its_arrival_stamp_unchanged() {
 	// coordinate and a flow watermark taken from the same row can never disagree.
 	let db = setup();
 	db.admin("CREATE NAMESPACE cv");
-	db.admin("CREATE TABLE cv::src { id: int4, at: datetime } with { time: processing }");
-	db.admin("CREATE DEFERRED VIEW cv::upstream { id: int4, at: datetime } AS { FROM cv::src }");
-	db.admin("CREATE DEFERRED VIEW cv::downstream { id: int4, at: datetime } AS { FROM cv::upstream }");
+	db.admin("CREATE TABLE cv::src { id: int32, at: datetime } with { time: processing }");
+	db.admin("CREATE DEFERRED VIEW cv::upstream { id: int32, at: datetime } AS { FROM cv::src }");
+	db.admin("CREATE DEFERRED VIEW cv::downstream { id: int32, at: datetime } AS { FROM cv::upstream }");
 
 	db.command(&format!(r#"INSERT cv::src [{{ id: 1, at: "{BLOCK_TIME}" }}]"#));
 	db.await_row_count("FROM cv::downstream", 1, TIMEOUT);

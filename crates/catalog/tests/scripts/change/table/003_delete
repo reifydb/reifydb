@@ -1,7 +1,7 @@
 # Create table, verify, drop, verify gone
 
 admin 'CREATE NAMESPACE test_ns'
-admin 'CREATE TABLE test_ns::users { id: int4, name: utf8 }'
+admin 'CREATE TABLE test_ns::users { id: int32, name: utf8 }'
 replicate
 ---
 version: 2

@@ -29,17 +29,17 @@ pub fn samples() -> Vec<(Value, Value)> {
 		(Value::Bool(false), Value::Bool(true)),
 		(Value::Int1(1), Value::Int1(2)),
 		(Value::Int2(1), Value::Int2(2)),
-		(Value::Int4(1), Value::Int4(2)),
+		(Value::Int32(1), Value::Int32(2)),
 		(Value::Int64(1), Value::Int64(2)),
 		(Value::Int128(1), Value::Int128(2)),
 		(Value::Uint1(1), Value::Uint1(2)),
 		(Value::Uint2(1), Value::Uint2(2)),
-		(Value::Uint4(1), Value::Uint4(2)),
+		(Value::Uint32(1), Value::Uint32(2)),
 		(Value::Uint64(1), Value::Uint64(2)),
 		(Value::Uint128(1), Value::Uint128(2)),
 		(
-			Value::Float4(OrderedF32::try_from(1.0f32).unwrap()),
-			Value::Float4(OrderedF32::try_from(2.5f32).unwrap()),
+			Value::Float32(OrderedF32::try_from(1.0f32).unwrap()),
+			Value::Float32(OrderedF32::try_from(2.5f32).unwrap()),
 		),
 		(
 			Value::Float64(OrderedF64::try_from(1.0f64).unwrap()),
@@ -97,7 +97,7 @@ fn an_untyped_none_side_gives_none_on_every_row() {
 	// A bare none compared with anything is unknown, never false, or a negated filter would keep the row.
 	let mut recorded = Recorded::load("an_untyped_none_side_gives_none_on_every_row");
 	let env = Env::new();
-	let input = batch(vec![factory::int4("l", [1, 2])]);
+	let input = batch(vec![factory::int32("l", [1, 2])]);
 
 	for op in COMPARE_OPS {
 		for expression in [compare(op, none(), column("l")), compare(op, column("l"), none())] {
@@ -116,7 +116,7 @@ fn a_type_mismatch_errors_even_when_the_batch_is_all_none() {
 	// The type check reads the field, so an all none int column against text still reports the mismatch.
 	let mut recorded = Recorded::load("a_type_mismatch_errors_even_when_the_batch_is_all_none");
 	let env = Env::new();
-	let input = batch(vec![factory::none_typed("l", ValueType::Int4, 2)]);
+	let input = batch(vec![factory::none_typed("l", ValueType::Int32, 2)]);
 
 	for op in COMPARE_OPS {
 		let expression = compare(op, column("l"), text("x"));
@@ -136,7 +136,7 @@ fn between_matches_the_old_path_on_columns_without_none() {
 		"Field { name: \"between\", data_type: Boolean } [\"false\", \"false\", \"false\", \"false\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4("v", [1, 5, 10, 11])]);
+	let input = batch(vec![factory::int32("v", [1, 5, 10, 11])]);
 
 	for expression in [
 		between(column("v"), number("5"), number("10")),
@@ -152,10 +152,10 @@ fn between_matches_the_old_path_on_columns_without_none() {
 fn between_with_a_none_bound_follows_kleene_where_today_it_errors() {
 	// A none bound leaves its side unknown, so the other bound alone can still make the row false.
 	let mut recorded = Recorded::inline(&[
-		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int4 with range of Option(Any) [\"Value is of type: Int4\", \"Range bounds are of type: Option(Any)\", \"BETWEEN comparison is only supported between compatible types\"]",
+		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int32 with range of Option(Any) [\"Value is of type: Int32\", \"Range bounds are of type: Option(Any)\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4("v", [1, 5])]);
+	let input = batch(vec![factory::int32("v", [1, 5])]);
 	let expression = between(column("v"), none(), number("3"));
 
 	let lowered = env.lowered(&expression, input).unwrap();
@@ -168,10 +168,10 @@ fn between_with_a_none_bound_follows_kleene_where_today_it_errors() {
 fn between_over_a_nullable_column_keeps_its_defined_rows() {
 	// Today a nullable value errors outright; the lowered between answers per row and leaves none rows unknown.
 	let mut recorded = Recorded::inline(&[
-		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int4) with range of Int1 [\"Value is of type: Option(Int4)\", \"Range bounds are of type: Int1\", \"BETWEEN comparison is only supported between compatible types\"]",
+		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int1 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int1\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4_optional("v", [Some(1), Some(5), None])]);
+	let input = batch(vec![factory::int32_optional("v", [Some(1), Some(5), None])]);
 	let expression = between(column("v"), number("2"), number("10"));
 
 	let lowered = env.lowered(&expression, input).unwrap();
@@ -184,11 +184,11 @@ fn between_over_a_nullable_column_keeps_its_defined_rows() {
 fn between_with_a_bound_of_another_type_errors_like_the_old_path() {
 	// The mismatch must name between and its own fragment, the same as today.
 	let mut recorded = Recorded::inline(&[
-		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int4 with range of Utf8 [\"Value is of type: Int4\", \"Range bounds are of type: Utf8\", \"BETWEEN comparison is only supported between compatible types\"]",
-		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int4 with range of Utf8 [\"Value is of type: Int4\", \"Range bounds are of type: Utf8\", \"BETWEEN comparison is only supported between compatible types\"]",
+		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int32 with range of Utf8 [\"Value is of type: Int32\", \"Range bounds are of type: Utf8\", \"BETWEEN comparison is only supported between compatible types\"]",
+		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Int32 with range of Utf8 [\"Value is of type: Int32\", \"Range bounds are of type: Utf8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4("v", [1, 5])]);
+	let input = batch(vec![factory::int32("v", [1, 5])]);
 
 	for expression in [between(column("v"), text("a"), number("3")), between(column("v"), number("1"), text("z"))] {
 		let lowered = env.lowered(&expression, input.clone()).unwrap_err();

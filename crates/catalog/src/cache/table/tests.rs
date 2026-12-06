@@ -21,7 +21,7 @@ fn create_test_table(id: TableId, namespace: NamespaceId, name: &str) -> Table {
 			Column {
 				id: ColumnId(1),
 				name: "id".to_string(),
-				constraint: TypeConstraint::unconstrained(ValueType::Int4),
+				constraint: TypeConstraint::unconstrained(ValueType::Int32),
 				properties: vec![],
 				index: ColumnIndex(0),
 				auto_increment: true,

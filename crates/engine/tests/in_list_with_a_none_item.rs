@@ -18,7 +18,7 @@ fn in_with_a_none_item_gives_the_same_kleene_answer_on_the_compiled_and_the_vm_p
 	// An in list is an or of equalities, so a match must win over a none item and a miss must stay none.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 1 }, { a: 2 }]");
 
 	let cases = [("1", "", "true"), ("2", "", "none"), ("1", "not ", "false"), ("2", "not ", "none")];

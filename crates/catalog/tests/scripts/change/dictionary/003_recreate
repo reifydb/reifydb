@@ -26,7 +26,7 @@ query 'FROM system::dictionaries FILTER {name == "colors"}'
 +------+----------------+--------+--------------+-----------+
 +------+----------------+--------+--------------+-----------+
 
-admin 'CREATE DICTIONARY di::colors FOR utf8 AS uint4'
+admin 'CREATE DICTIONARY di::colors FOR utf8 AS uint32'
 replicate
 ---
 version: 4
@@ -36,5 +36,5 @@ query 'FROM system::dictionaries FILTER {name == "colors"}'
 +---------+----------------+----------+--------------+-----------+
 |   id    |  namespace_id  |   name   |  value_type  |  id_type  |
 +---------+----------------+----------+--------------+-----------+
-|  16386  |     16385      |  colors  |     Utf8     |   Uint4   |
+|  16386  |     16385      |  colors  |     Utf8     |   Uint32   |
 +---------+----------------+----------+--------------+-----------+

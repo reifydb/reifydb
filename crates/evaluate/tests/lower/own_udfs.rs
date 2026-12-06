@@ -17,8 +17,8 @@ fn xor_follows_the_old_truth_table_with_none() {
 	for left in &values {
 		for right in &values {
 			let expression = xor(left.clone(), right.clone());
-			let lowered = env.lowered(&expression, batch(vec![factory::int4("r", [1])])).unwrap();
-			let old = recorded.old(&env, &expression, batch(vec![factory::int4("r", [1])])).unwrap();
+			let lowered = env.lowered(&expression, batch(vec![factory::int32("r", [1])])).unwrap();
+			let old = recorded.old(&env, &expression, batch(vec![factory::int32("r", [1])])).unwrap();
 			assert_eq!(lowered.0, old.0, "field of {expression:?}");
 			assert_eq!(strings(&lowered), strings(&old), "values of {expression:?}");
 		}
@@ -51,7 +51,7 @@ fn xor_over_a_non_boolean_errors_like_the_old_path() {
 		"OPERATOR_013 \"vxortrue\" Cannot apply XOR operator to number [\"XOR is a logical operator that performs exclusive or on boolean values\", \"To convert numbers to boolean, use comparison operators like: value != 0\", \"For bitwise operations on integers, use the bitwise XOR (^) operator instead\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4("v", [1])]);
+	let input = batch(vec![factory::int32("v", [1])]);
 	let expression = xor(column("v"), bool("true"));
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -70,7 +70,11 @@ fn contains_matches_the_old_path_on_list_rows() {
 	let env = Env::new();
 	let input = batch(vec![factory::any(
 		"l",
-		[Value::List(vec![Value::Int4(1), Value::Int4(2)]), Value::List(vec![Value::Int4(2)]), Value::Int4(1)],
+		[
+			Value::List(vec![Value::Int32(1), Value::Int32(2)]),
+			Value::List(vec![Value::Int32(2)]),
+			Value::Int32(1),
+		],
 	)]);
 	for expression in [
 		contains(column("l"), vec![number("1")]),
@@ -93,7 +97,7 @@ fn is_variant_reads_the_tag_column_like_the_old_path() {
 	]);
 	let env = Env::new();
 	let tagged = batch(vec![factory::uint1("shape_tag", [0, 1, 0])]);
-	let untagged = batch(vec![factory::int4("other", [1, 2, 3])]);
+	let untagged = batch(vec![factory::int32("other", [1, 2, 3])]);
 	let expression = is_variant("shape", 0);
 	for input in [tagged, untagged] {
 		let lowered = env.lowered(&expression, input.clone()).unwrap();
@@ -108,10 +112,10 @@ fn every_own_udf_kind_lowers_with_the_rest_of_its_expression() {
 	// Each own udf must keep the between beside it answering per row over a nullable column.
 	let env = Env::new();
 	let input = batch(vec![
-		factory::int4_optional("n", [Some(5), None]),
+		factory::int32_optional("n", [Some(5), None]),
 		factory::bool("b", [true, false]),
 		factory::uint1("shape_tag", [0, 1]),
-		factory::any("l", [Value::List(vec![Value::Int4(1)]), Value::List(vec![])]),
+		factory::any("l", [Value::List(vec![Value::Int32(1)]), Value::List(vec![])]),
 	]);
 	let guard = || between(column("n"), number("0"), number("10"));
 	for kind in [xor(column("b"), bool("true")), contains(column("l"), vec![number("1")]), is_variant("shape", 0)] {

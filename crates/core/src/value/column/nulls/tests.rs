@@ -5,26 +5,26 @@ use arrow_buffer::{BooleanBuffer, NullBuffer};
 use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
 
 use super::{split_nulls, with_nulls};
-use crate::value::column::factory::{any_optional, int4, int4_with_bitvec, none};
+use crate::value::column::factory::{any_optional, int32, int32_with_bitvec, none};
 
 #[test]
 fn split_then_with_nulls_round_trips_an_optional_column() {
-	let column = int4_with_bitvec("a", [1, 2], BooleanBuffer::from(vec![true, false]));
+	let column = int32_with_bitvec("a", [1, 2], BooleanBuffer::from(vec![true, false]));
 
 	let (bare, nulls) = split_nulls(column).unwrap();
 	assert!(!bare.0.is_nullable());
-	assert_eq!(ColumnView::try_from(&bare).unwrap().get_type(), ValueType::Int4);
+	assert_eq!(ColumnView::try_from(&bare).unwrap().get_type(), ValueType::Int32);
 
 	let restored = with_nulls(bare, nulls.unwrap()).unwrap();
 	let view = ColumnView::try_from(&restored).unwrap();
-	assert_eq!(view.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
-	assert_eq!(view.get_value(0), Value::Int4(1));
-	assert_eq!(view.get_value(1), Value::none_of(ValueType::Int4));
+	assert_eq!(view.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!(view.get_value(0), Value::Int32(1));
+	assert_eq!(view.get_value(1), Value::none_of(ValueType::Int32));
 }
 
 #[test]
 fn split_keeps_the_nulls_inside_an_any_column() {
-	let column = any_optional("a", [Some(Value::Int4(1)), None]);
+	let column = any_optional("a", [Some(Value::Int32(1)), None]);
 
 	let (kept, nulls) = split_nulls(column).unwrap();
 
@@ -34,7 +34,7 @@ fn split_keeps_the_nulls_inside_an_any_column() {
 
 #[test]
 fn split_reports_all_valid_nulls_for_a_nullable_column_without_a_buffer() {
-	let column = with_nulls(int4("a", [1, 2]), NullBuffer::new_valid(2)).unwrap();
+	let column = with_nulls(int32("a", [1, 2]), NullBuffer::new_valid(2)).unwrap();
 
 	let (bare, nulls) = split_nulls(column).unwrap();
 
@@ -44,14 +44,14 @@ fn split_reports_all_valid_nulls_for_a_nullable_column_without_a_buffer() {
 
 #[test]
 fn with_nulls_keeps_existing_none_rows() {
-	let column = int4_with_bitvec("a", [1, 2, 3], BooleanBuffer::from(vec![false, true, true]));
+	let column = int32_with_bitvec("a", [1, 2, 3], BooleanBuffer::from(vec![false, true, true]));
 
 	let merged = with_nulls(column, NullBuffer::new(BooleanBuffer::from(vec![true, true, false]))).unwrap();
 
 	let view = ColumnView::try_from(&merged).unwrap();
-	assert_eq!(view.get_value(0), Value::none_of(ValueType::Int4));
-	assert_eq!(view.get_value(1), Value::Int4(2));
-	assert_eq!(view.get_value(2), Value::none_of(ValueType::Int4));
+	assert_eq!(view.get_value(0), Value::none_of(ValueType::Int32));
+	assert_eq!(view.get_value(1), Value::Int32(2));
+	assert_eq!(view.get_value(2), Value::none_of(ValueType::Int32));
 }
 
 #[test]

@@ -10,7 +10,7 @@ fn engine() -> TestEngine {
 	// Two rows, otherwise a udf body calling another udf falls back to the scalar path, never the batch paths.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 1 }, { a: 2 }]");
 	t
 }

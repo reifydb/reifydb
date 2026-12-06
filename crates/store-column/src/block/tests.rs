@@ -10,45 +10,45 @@ use crate::{
 	session::new_session,
 };
 
-fn chunked_int4(parts: &[&[i32]]) -> ColumnChunks {
+fn chunked_int32(parts: &[&[i32]]) -> ColumnChunks {
 	let session = new_session();
-	let chunks = parts.iter().map(|p| to_vortex(&session, &factory::int4("c", p.to_vec())).unwrap()).collect();
-	ColumnChunks::new(ValueType::Int4, false, FieldType::from(ValueType::Int4), chunks)
+	let chunks = parts.iter().map(|p| to_vortex(&session, &factory::int32("c", p.to_vec())).unwrap()).collect();
+	ColumnChunks::new(ValueType::Int32, false, FieldType::from(ValueType::Int32), chunks)
 }
 
 #[test]
 fn iter_range_chunks_single_chunk_covers_range() {
-	let ch = chunked_int4(&[&[1, 2, 3, 4, 5]]);
+	let ch = chunked_int32(&[&[1, 2, 3, 4, 5]]);
 	assert_eq!(ch.iter_range_chunks(1, 4), vec![(0, 1, 4)]);
 }
 
 #[test]
 fn iter_range_chunks_spans_two_chunks() {
-	let ch = chunked_int4(&[&[1, 2, 3], &[4, 5, 6]]);
+	let ch = chunked_int32(&[&[1, 2, 3], &[4, 5, 6]]);
 	assert_eq!(ch.iter_range_chunks(2, 5), vec![(0, 2, 3), (1, 0, 2)]);
 }
 
 #[test]
 fn iter_range_chunks_skips_chunks_outside_range() {
-	let ch = chunked_int4(&[&[1, 2], &[3, 4], &[5, 6]]);
+	let ch = chunked_int32(&[&[1, 2], &[3, 4], &[5, 6]]);
 	assert_eq!(ch.iter_range_chunks(2, 4), vec![(1, 0, 2)]);
 }
 
 #[test]
 fn iter_range_chunks_empty_range_yields_nothing() {
-	let ch = chunked_int4(&[&[1, 2, 3]]);
+	let ch = chunked_int32(&[&[1, 2, 3]]);
 	assert!(ch.iter_range_chunks(2, 2).is_empty());
 }
 
 #[test]
 fn iter_range_chunks_full_block_walks_every_chunk() {
-	let ch = chunked_int4(&[&[1, 2], &[3, 4, 5], &[6]]);
+	let ch = chunked_int32(&[&[1, 2], &[3, 4, 5], &[6]]);
 	assert_eq!(ch.iter_range_chunks(0, 6), vec![(0, 0, 2), (1, 0, 3), (2, 0, 1)]);
 }
 
 fn block_with_columns(named: &[(&str, &[&[i32]])]) -> BlockData {
-	let schema: Schema = Arc::new(named.iter().map(|(n, _)| ((*n).to_string(), ValueType::Int4, false)).collect());
-	let cols = named.iter().map(|(_, parts)| chunked_int4(parts)).collect();
+	let schema: Schema = Arc::new(named.iter().map(|(n, _)| ((*n).to_string(), ValueType::Int32, false)).collect());
+	let cols = named.iter().map(|(_, parts)| chunked_int32(parts)).collect();
 	BlockData::new(schema, cols)
 }
 
@@ -102,14 +102,14 @@ fn view_range_keeps_the_block_encoding() {
 		config: vec![7],
 		user: vec![BlockUserColumn {
 			name: "c".to_string(),
-			ty: ValueType::Int4,
+			ty: ValueType::Int32,
 			nullable: false,
-			field_type: FieldType::from(ValueType::Int4),
+			field_type: FieldType::from(ValueType::Int32),
 		}],
 	};
 	let data = BlockData::new(
-		Arc::new(vec![("c".to_string(), ValueType::Int4, false)]),
-		vec![chunked_int4(&[&[1, 2, 3], &[4, 5]])],
+		Arc::new(vec![("c".to_string(), ValueType::Int32, false)]),
+		vec![chunked_int32(&[&[1, 2, 3], &[4, 5]])],
 	)
 	.with_block_encoding(Some(header.clone()));
 	assert_eq!(data.view_range(1, 4).unwrap().block_encoding, Some(header));

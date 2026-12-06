@@ -21,7 +21,7 @@ fn epoch_current_reports_the_durable_sample_count_over_the_event_bus() {
 	);
 
 	db.admin("create namespace test");
-	db.admin("create table test::t { id: int4 }");
+	db.admin("create table test::t { id: int32 }");
 	db.command("insert test::t [{ id: 1 }]");
 
 	let rows = db.await_row_count("from system::metric::epoch::current filter { durable_samples > 0 }", 1, TIMEOUT);

@@ -41,7 +41,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextLength {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -78,7 +78,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextLength {
 					lengths
 				};
 				let result_data: Arc<Int32Array> = Arc::new(result_data);
-				Ok(array_column(ctx.fragment.text(), ValueType::Int4, result_data))
+				Ok(array_column(ctx.fragment.text(), ValueType::Int32, result_data))
 			}
 			_ => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),

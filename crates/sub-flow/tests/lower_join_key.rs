@@ -42,7 +42,7 @@ const RIGHT_OPERATOR: OperatorId = OperatorId(2);
 const JOIN_OPERATOR: OperatorId = OperatorId(3);
 
 fn left_columns() -> Vec<(&'static str, ValueType)> {
-	vec![("lid", ValueType::Int64), ("a", ValueType::Option(Box::new(ValueType::Int4)))]
+	vec![("lid", ValueType::Int64), ("a", ValueType::Option(Box::new(ValueType::Int32)))]
 }
 
 fn right_columns() -> Vec<(&'static str, ValueType)> {
@@ -122,7 +122,7 @@ fn joined_rows(engine: &TestEngine, operator: &mut JoinOperator) -> usize {
 	let joined = operator
 		.apply(
 			&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
-			insert(row(&left_columns(), 1, vec![Value::Int64(1), Value::Int4(5)]), LEFT_OPERATOR),
+			insert(row(&left_columns(), 1, vec![Value::Int64(1), Value::Int32(5)]), LEFT_OPERATOR),
 		)
 		.expect("the left row is keyed without error");
 	joined.diffs

@@ -37,9 +37,9 @@ fn setup() -> TestDb {
 
 fn snapshot_left_join(db: &TestDb, tail: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::lhs { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(&format!(r#"CREATE DEFERRED VIEW app::j {{ k: int4, lv: int4, rv: Option(int4) }} AS {{
+	db.admin("CREATE TABLE app::lhs { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(&format!(r#"CREATE DEFERRED VIEW app::j {{ k: int32, lv: int32, rv: Option(int32) }} AS {{
 			FROM app::lhs
 				| left join {{ from app::rhs }} as r using (k, r.k)
 					with {{ forget: {{ left: 1s }}, emit: false }}

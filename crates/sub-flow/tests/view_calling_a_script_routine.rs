@@ -10,14 +10,14 @@ use reifydb_value::value::duration::Duration;
 
 const SETTLE: Duration = Duration::from_seconds_const(5);
 
-const TWICE: &str = "UDF twice ($x: int4): int4 { RETURN $x * 2 }";
+const TWICE: &str = "UDF twice ($x: int32): int32 { RETURN $x * 2 }";
 
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, a: int4 }");
-	db.admin("CREATE TABLE app::u { g: int4, c: int4 }");
-	db.admin("CREATE TABLE app::e { g: int4, v: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { g: int32, a: int32 }");
+	db.admin("CREATE TABLE app::u { g: int32, c: int32 }");
+	db.admin("CREATE TABLE app::e { g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db
 }
 
@@ -43,35 +43,35 @@ fn a_deferred_view_calling_a_script_udf_is_refused_in_every_expression_place() {
 	let places = [
 		(
 			"extend",
-			"CREATE DEFERRED VIEW app::v { g: int4, a: int4, x: int4 } AS { FROM app::t | extend { x: twice(a) } }",
+			"CREATE DEFERRED VIEW app::v { g: int32, a: int32, x: int32 } AS { FROM app::t | extend { x: twice(a) } }",
 		),
 		(
 			"filter",
-			"CREATE DEFERRED VIEW app::v { g: int4, a: int4 } AS { FROM app::t | filter { twice(a) > 2 } }",
+			"CREATE DEFERRED VIEW app::v { g: int32, a: int32 } AS { FROM app::t | filter { twice(a) > 2 } }",
 		),
 		(
 			"nested in map",
-			"CREATE DEFERRED VIEW app::v { g: int4, x: int4 } AS { FROM app::t | map { g, x: twice(a) + 1 } }",
+			"CREATE DEFERRED VIEW app::v { g: int32, x: int32 } AS { FROM app::t | map { g, x: twice(a) + 1 } }",
 		),
 		(
 			"aggregate input",
-			"CREATE DEFERRED VIEW app::v { g: int4, s: int64 } AS { FROM app::t | aggregate { s: math::sum(twice(a)) } by { g } }",
+			"CREATE DEFERRED VIEW app::v { g: int32, s: int64 } AS { FROM app::t | aggregate { s: math::sum(twice(a)) } by { g } }",
 		),
 		(
 			"aggregate by",
-			"CREATE DEFERRED VIEW app::v { g: int4, s: int64 } AS { FROM app::t | aggregate { s: math::sum(a) } by { twice(g) } }",
+			"CREATE DEFERRED VIEW app::v { g: int32, s: int64 } AS { FROM app::t | aggregate { s: math::sum(a) } by { twice(g) } }",
 		),
 		(
 			"window aggregation",
-			"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } AS { FROM app::e | window tumbling { total: math::sum(twice(v)) } with { duration: 1s, drop: 0s } by { g } }",
+			"CREATE DEFERRED VIEW app::v { g: int32, total: int64 } AS { FROM app::e | window tumbling { total: math::sum(twice(v)) } with { duration: 1s, drop: 0s } by { g } }",
 		),
 		(
 			"joined side",
-			"CREATE DEFERRED VIEW app::v { g: int4, a: int4, s_g: int4, s_x: int4 } AS { FROM app::t INNER JOIN { FROM app::u | map { g, x: twice(c) } } AS s USING (g, s.g) }",
+			"CREATE DEFERRED VIEW app::v { g: int32, a: int32, s_g: int32, s_x: int32 } AS { FROM app::t INNER JOIN { FROM app::u | map { g, x: twice(c) } } AS s USING (g, s.g) }",
 		),
 		(
 			"appended side",
-			"CREATE DEFERRED VIEW app::v { g: int4, a: int4 } AS { FROM app::t APPEND { FROM app::u | map { g, a: twice(c) } } }",
+			"CREATE DEFERRED VIEW app::v { g: int32, a: int32 } AS { FROM app::t APPEND { FROM app::u | map { g, a: twice(c) } } }",
 		),
 	];
 	let misses: Vec<String> = places
@@ -86,7 +86,7 @@ fn a_deferred_view_calling_a_builtin_function_is_accepted_and_fills_in() {
 	// The udf refusal must never catch a builtin call, which the flow can run.
 	let db = setup();
 	db.admin(&format!(
-		"{TWICE}; CREATE DEFERRED VIEW app::v {{ g: int4, x: int4 }} AS {{ FROM app::t | map {{ g, x: math::abs(a) }} }}"
+		"{TWICE}; CREATE DEFERRED VIEW app::v {{ g: int32, x: int32 }} AS {{ FROM app::t | map {{ g, x: math::abs(a) }} }}"
 	));
 	db.command("INSERT app::t [{ g: 1, a: -4 }]");
 	assert_eq!(db.await_row_count("FROM app::v", 1, SETTLE), 1, "the builtin call must fill the view");
@@ -129,7 +129,7 @@ fn unknown_function_fails_loud(view: &str) {
 fn a_deferred_view_mapping_an_unknown_function_fails_loud_without_a_panic() {
 	// An unknown name in map must end as a named error, never as a panic that takes down the flow worker.
 	unknown_function_fails_loud(
-		"CREATE DEFERRED VIEW app::v { g: int4, x: int4 } AS { FROM app::t | map { g, x: no_such_fn(a) } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, x: int32 } AS { FROM app::t | map { g, x: no_such_fn(a) } }",
 	);
 }
 
@@ -137,6 +137,6 @@ fn a_deferred_view_mapping_an_unknown_function_fails_loud_without_a_panic() {
 fn a_deferred_view_extending_with_an_unknown_function_fails_loud_without_a_panic() {
 	// An unknown name in extend must end as a named error, never as a panic that takes down the flow worker.
 	unknown_function_fails_loud(
-		"CREATE DEFERRED VIEW app::v { g: int4, a: int4, x: int4 } AS { FROM app::t | extend { x: no_such_fn(a) } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, a: int32, x: int32 } AS { FROM app::t | extend { x: no_such_fn(a) } }",
 	);
 }

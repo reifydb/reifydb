@@ -65,7 +65,7 @@ fn empty_frame() {
 
 #[test]
 fn frame_with_metadata() {
-	let frame = frame_of(vec![("x", data(ValueType::Int4, Int32Array::from(vec![10, 20, 30])))]);
+	let frame = frame_of(vec![("x", data(ValueType::Int32, Int32Array::from(vec![10, 20, 30])))]);
 	let frame = with_system(frame, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1, 2, 3])));
 	let frame =
 		with_system(frame, SystemColumn::CreatedAt, datetimes(&[1_000_000_000, 2_000_000_000, 3_000_000_000]));
@@ -77,7 +77,7 @@ fn frame_with_metadata() {
 
 #[test]
 fn multi_frame() {
-	let frame1 = frame_of(vec![("a", data(ValueType::Int4, Int32Array::from(vec![1, 2])))]);
+	let frame1 = frame_of(vec![("a", data(ValueType::Int32, Int32Array::from(vec![1, 2])))]);
 	let frame2 = frame_of(vec![(
 		"b",
 		data(ValueType::Utf8, LargeStringArray::from(vec!["x".to_string(), "y".to_string()])),
@@ -93,7 +93,7 @@ fn multi_frame() {
 #[test]
 fn empty_columns() {
 	let frame = frame_of(vec![
-		("empty_ints", data(ValueType::Int4, Int32Array::from(Vec::<i32>::new()))),
+		("empty_ints", data(ValueType::Int32, Int32Array::from(Vec::<i32>::new()))),
 		("empty_strings", data(ValueType::Utf8, LargeStringArray::from(Vec::<String>::new()))),
 	]);
 	round_trip(frame);
@@ -102,7 +102,7 @@ fn empty_columns() {
 #[test]
 fn empty_frame_keeps_the_row_numbers_flag() {
 	// A client must see #rownum on an empty answer too, so the flag cannot be derived from a non-empty list.
-	let frame = frame_of(vec![("x", data(ValueType::Int4, Int32Array::from(Vec::<i32>::new())))]);
+	let frame = frame_of(vec![("x", data(ValueType::Int32, Int32Array::from(Vec::<i32>::new())))]);
 	let frame = with_system(frame, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(Vec::<u64>::new())));
 
 	let encoded = encode_frames(from_ref(&frame), &EncodeOptions::default()).expect("encode failed");
@@ -186,11 +186,11 @@ fn unexpected_eof_msg_header() {
 fn metadata_combinations() {
 	// Each metadata array is independently present, so the flag byte has to be read per array
 	// rather than as all-or-nothing.
-	let frame1 = frame_of(vec![("v", data(ValueType::Int4, Int32Array::from(vec![10])))]);
+	let frame1 = frame_of(vec![("v", data(ValueType::Int32, Int32Array::from(vec![10])))]);
 	let frame1 = with_system(frame1, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1])));
 	round_trip(frame1);
 
-	let frame2 = frame_of(vec![("v", data(ValueType::Int4, Int32Array::from(vec![10])))]);
+	let frame2 = frame_of(vec![("v", data(ValueType::Int32, Int32Array::from(vec![10])))]);
 	let frame2 = with_system(frame2, SystemColumn::CreatedAt, datetimes(&[100]));
 	let frame2 = with_system(frame2, SystemColumn::UpdatedAt, datetimes(&[200]));
 	let frame2 = with_system(frame2, SystemColumn::Time, datetimes(&[300]));
@@ -199,7 +199,7 @@ fn metadata_combinations() {
 
 #[test]
 fn empty_column_name() {
-	let frame = frame_of(vec![("", data(ValueType::Int4, Int32Array::from(vec![1, 2, 3])))]);
+	let frame = frame_of(vec![("", data(ValueType::Int32, Int32Array::from(vec![1, 2, 3])))]);
 	round_trip(frame);
 }
 
@@ -242,7 +242,7 @@ fn heuristics_threshold_small_columns() {
 	// Below Rows::MIN the heuristic refuses every compressed encoding, since the per-encoding
 	// overhead would exceed the saving.
 	let values: Vec<i32> = (1..=3).collect();
-	let frame = frame_of(vec![("small", data(ValueType::Int4, Int32Array::from(values)))]);
+	let frame = frame_of(vec![("small", data(ValueType::Int32, Int32Array::from(values)))]);
 	let encoded = encode_frames(&[frame], &EncodeOptions::default()).expect("encode failed");
 	// Byte 29 is the first column's encoding byte: msg header 16 + frame header 12 + type code 1.
 	assert_eq!(encoded[29], Encoding::Plain as u8);
@@ -251,7 +251,7 @@ fn heuristics_threshold_small_columns() {
 #[test]
 fn compression_none_forces_plain() {
 	let values: Vec<i32> = (1..=500).collect();
-	let frame = frame_of(vec![("seq", data(ValueType::Int4, Int32Array::from(values)))]);
+	let frame = frame_of(vec![("seq", data(ValueType::Int32, Int32Array::from(values)))]);
 	let encoded = encode_frames(from_ref(&frame), &EncodeOptions::none()).expect("encode failed");
 	// A sequence this regular would delta-encode to a fraction of its size, so exceeding the raw
 	// 500 * 4 bytes proves compression really was disabled.
@@ -264,7 +264,7 @@ fn compression_none_forces_plain() {
 #[test]
 fn compression_max_round_trip() {
 	let values: Vec<i32> = (1..=500).collect();
-	let frame = frame_of(vec![("seq", data(ValueType::Int4, Int32Array::from(values)))]);
+	let frame = frame_of(vec![("seq", data(ValueType::Int32, Int32Array::from(values)))]);
 	let encoded = encode_frames(from_ref(&frame), &EncodeOptions::max()).expect("encode failed");
 	let decoded = decode_frames(&encoded).expect("decode failed");
 	assert_eq!(decoded.len(), 1);

@@ -29,7 +29,7 @@ fn batch() -> RecordBatch {
 			Value::float64(1.5),
 		])
 		.with_fields(vec![
-			RowShapeField::new("quote", TypeConstraint::dictionary(MINTS, ValueType::Uint4)),
+			RowShapeField::new("quote", TypeConstraint::dictionary(MINTS, ValueType::Uint32)),
 			RowShapeField::unconstrained("loose", ValueType::DictionaryId),
 			RowShapeField::unconstrained("price", ValueType::Float64),
 		])

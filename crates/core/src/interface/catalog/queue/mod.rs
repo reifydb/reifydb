@@ -352,8 +352,8 @@ mod item_state_shape {
 			RowFamily::Pod,
 			vec![
 				RowShapeField::unconstrained("status", ValueType::Uint1),
-				RowShapeField::unconstrained("attempt", ValueType::Uint4),
-				RowShapeField::unconstrained("budget_base", ValueType::Uint4),
+				RowShapeField::unconstrained("attempt", ValueType::Uint32),
+				RowShapeField::unconstrained("budget_base", ValueType::Uint32),
 				RowShapeField::unconstrained("key_hash", ValueType::Uint64),
 				RowShapeField::unconstrained("not_before", ValueType::DateTime),
 				RowShapeField::unconstrained("lease_deadline", ValueType::DateTime),

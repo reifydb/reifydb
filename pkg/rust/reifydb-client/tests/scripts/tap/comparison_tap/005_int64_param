@@ -1,7 +1,7 @@
 # Generated from: comparison.tap.md#int64_param
 # Test: == != and not == with a int64 param
 
-admin 'DROP NAMESPACE IF EXISTS cmp_int64 CASCADE; CREATE NAMESPACE cmp_int64; CREATE TABLE cmp_int64::o { id: int4, v: Option(int64) }; INSERT cmp_int64::o [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 0 }, { id: 3, v: 9223372036854775807 }, { id: 9, v: none }]; OUTPUT FROM cmp_int64::o SORT { id: asc }'
+admin 'DROP NAMESPACE IF EXISTS cmp_int64 CASCADE; CREATE NAMESPACE cmp_int64; CREATE TABLE cmp_int64::o { id: int32, v: Option(int64) }; INSERT cmp_int64::o [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 0 }, { id: 3, v: 9223372036854775807 }, { id: 9, v: none }]; OUTPUT FROM cmp_int64::o SORT { id: asc }'
 query_named 'FROM cmp_int64::o FILTER { v == $p } SORT { id: asc }' 'p=0::int64'
 query_named 'FROM cmp_int64::o FILTER { v != $p } SORT { id: asc }' 'p=0::int64'
 query_named 'FROM cmp_int64::o FILTER { not (v == $p) } SORT { id: asc }' 'p=0::int64'

@@ -42,9 +42,9 @@ const SECOND_SOURCE: OperatorId = OperatorId(5);
 fn registering_an_aggregate_with_a_bad_percentile_literal_returns_the_create_error_instead_of_panicking() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::t { g: int4, latency: Option(float64) }");
+	engine.admin("CREATE TABLE s::t { g: int32, latency: Option(float64) }");
 	let create = engine.admin_err(
-		"CREATE DEFERRED VIEW s::bad { g: int4, p: Option(float64) } AS { FROM s::t | aggregate { p: stats::approx_percentile(latency, 1.5, 0.01) } by { g } }",
+		"CREATE DEFERRED VIEW s::bad { g: int32, p: Option(float64) } AS { FROM s::t | aggregate { p: stats::approx_percentile(latency, 1.5, 0.01) } by { g } }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -185,11 +185,11 @@ fn lookup_flow(left: TableId, right: LookupObject, key: &str) -> FlowDag {
 }
 
 #[test]
-fn a_lookup_whose_left_key_is_text_against_an_int4_partition_column_fails_registration_with_lookup_003() {
+fn a_lookup_whose_left_key_is_text_against_an_int32_partition_column_fails_registration_with_lookup_003() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::l { k: utf8, a: int4 }");
-	engine.admin("CREATE TABLE s::r { k: int4, b: int4 } WITH { partition: { by: { k } } }");
+	engine.admin("CREATE TABLE s::l { k: utf8, a: int32 }");
+	engine.admin("CREATE TABLE s::r { k: int32, b: int32 } WITH { partition: { by: { k } } }");
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
 	let left = table_id(&engine, &mut txn, "l");
@@ -197,22 +197,22 @@ fn a_lookup_whose_left_key_is_text_against_an_int4_partition_column_fails_regist
 
 	let diagnostic = lookup_engine_inner(&engine)
 		.register(&mut txn, lookup_flow(left, LookupObject::Table(right), "k"))
-		.expect_err("a text key against an int4 partition column must fail registration")
+		.expect_err("a text key against an int32 partition column must fail registration")
 		.diagnostic();
 	assert_eq!(diagnostic.code, "LOOKUP_003", "got: {diagnostic:?}");
 	assert!(
 		diagnostic.message.contains(&ValueType::Utf8.to_string())
-			&& diagnostic.message.contains(&ValueType::Int4.to_string()),
+			&& diagnostic.message.contains(&ValueType::Int32.to_string()),
 		"the message must name both types: {diagnostic:?}"
 	);
 }
 
 #[test]
-fn a_lookup_whose_int64_left_key_meets_an_int4_partition_column_registers() {
+fn a_lookup_whose_int64_left_key_meets_an_int32_partition_column_registers() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::l { k: int64, a: int4 }");
-	engine.admin("CREATE TABLE s::r { k: int4, b: int4 } WITH { partition: { by: { k } } }");
+	engine.admin("CREATE TABLE s::l { k: int64, a: int32 }");
+	engine.admin("CREATE TABLE s::r { k: int32, b: int32 } WITH { partition: { by: { k } } }");
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
 	let left = table_id(&engine, &mut txn, "l");
@@ -220,7 +220,7 @@ fn a_lookup_whose_int64_left_key_meets_an_int4_partition_column_registers() {
 
 	lookup_engine_inner(&engine)
 		.register(&mut txn, lookup_flow(left, LookupObject::Table(right), "k"))
-		.expect("an int64 key against an int4 partition column must register");
+		.expect("an int64 key against an int32 partition column must register");
 }
 
 #[test]
@@ -228,9 +228,9 @@ fn a_lookup_whose_text_left_key_meets_a_dictionary_partition_column_registers() 
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
 	engine.admin("CREATE DICTIONARY s::syms FOR utf8 AS uint2");
-	engine.admin("CREATE TABLE s::l { mint: utf8, a: int4 }");
+	engine.admin("CREATE TABLE s::l { mint: utf8, a: int32 }");
 	engine.admin(
-		"CREATE TABLE s::r { mint: utf8 with { dictionary: s::syms }, b: int4 } WITH { partition: { by: { mint } } }",
+		"CREATE TABLE s::r { mint: utf8 with { dictionary: s::syms }, b: int32 } WITH { partition: { by: { mint } } }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -246,10 +246,10 @@ fn a_lookup_whose_text_left_key_meets_a_dictionary_partition_column_registers() 
 fn a_lookup_whose_text_left_key_meets_a_dictionary_ringbuffer_partition_column_registers() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE DICTIONARY s::keys FOR utf8 AS uint4");
-	engine.admin("CREATE TABLE s::l { pool: utf8, a: int4 }");
+	engine.admin("CREATE DICTIONARY s::keys FOR utf8 AS uint32");
+	engine.admin("CREATE TABLE s::l { pool: utf8, a: int32 }");
 	engine.admin(
-		"CREATE RINGBUFFER s::info { pool: utf8 with { dictionary: s::keys }, b: int4 } WITH { capacity: 1, partition: { by: { pool } } }",
+		"CREATE RINGBUFFER s::info { pool: utf8 with { dictionary: s::keys }, b: int32 } WITH { capacity: 1, partition: { by: { pool } } }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -262,11 +262,11 @@ fn a_lookup_whose_text_left_key_meets_a_dictionary_ringbuffer_partition_column_r
 }
 
 #[test]
-fn a_lookup_whose_text_left_key_meets_an_int4_ringbuffer_partition_column_fails_registration_with_lookup_003() {
+fn a_lookup_whose_text_left_key_meets_an_int32_ringbuffer_partition_column_fails_registration_with_lookup_003() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::l { k: utf8, a: int4 }");
-	engine.admin("CREATE RINGBUFFER s::r { k: int4, b: int4 } WITH { capacity: 1, partition: { by: { k } } }");
+	engine.admin("CREATE TABLE s::l { k: utf8, a: int32 }");
+	engine.admin("CREATE RINGBUFFER s::r { k: int32, b: int32 } WITH { capacity: 1, partition: { by: { k } } }");
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
 	let left = table_id(&engine, &mut txn, "l");
@@ -274,7 +274,7 @@ fn a_lookup_whose_text_left_key_meets_an_int4_ringbuffer_partition_column_fails_
 
 	let diagnostic = lookup_engine_inner(&engine)
 		.register(&mut txn, lookup_flow(left, LookupObject::RingBuffer(right), "k"))
-		.expect_err("a text key against an int4 ring buffer partition column must fail registration")
+		.expect_err("a text key against an int32 ring buffer partition column must fail registration")
 		.diagnostic();
 	assert_eq!(diagnostic.code, "LOOKUP_003", "got: {diagnostic:?}");
 }
@@ -283,10 +283,10 @@ fn a_lookup_whose_text_left_key_meets_an_int4_ringbuffer_partition_column_fails_
 fn a_lookup_on_a_sorted_view_fails_registration_with_lookup_001() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::l { k: int4, a: int4 }");
-	engine.admin("CREATE TABLE s::src { k: int4, b: int4 }");
+	engine.admin("CREATE TABLE s::l { k: int32, a: int32 }");
+	engine.admin("CREATE TABLE s::src { k: int32, b: int32 }");
 	engine.admin(
-		"CREATE DEFERRED VIEW s::sorted { k: int4, b: int4 } WITH { partition: { by: { k } } } AS { FROM s::src SORT { b } }",
+		"CREATE DEFERRED VIEW s::sorted { k: int32, b: int32 } WITH { partition: { by: { k } } } AS { FROM s::src SORT { b } }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -304,10 +304,10 @@ fn a_lookup_on_a_sorted_view_fails_registration_with_lookup_001() {
 fn a_lookup_on_a_ringbuffer_view_fails_registration_with_lookup_001() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::l { k: int4, a: int4 }");
-	engine.admin("CREATE TABLE s::src { k: int4, b: int4 }");
+	engine.admin("CREATE TABLE s::l { k: int32, a: int32 }");
+	engine.admin("CREATE TABLE s::src { k: int32, b: int32 }");
 	engine.admin(
-		"CREATE DEFERRED RINGBUFFER VIEW s::rb { k: int4, b: int4 } WITH { capacity: 10, partition: { by: { k } } } AS { FROM s::src }",
+		"CREATE DEFERRED RINGBUFFER VIEW s::rb { k: int32, b: int32 } WITH { capacity: 10, partition: { by: { k } } } AS { FROM s::src }",
 	);
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
@@ -325,8 +325,8 @@ fn a_lookup_on_a_ringbuffer_view_fails_registration_with_lookup_001() {
 fn a_lookup_with_two_inputs_fails_registration_instead_of_reading_the_second_as_a_side() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE s");
-	engine.admin("CREATE TABLE s::l { k: int4, a: int4 }");
-	engine.admin("CREATE TABLE s::r { k: int4, b: int4 } WITH { partition: { by: { k } } }");
+	engine.admin("CREATE TABLE s::l { k: int32, a: int32 }");
+	engine.admin("CREATE TABLE s::r { k: int32, b: int32 } WITH { partition: { by: { k } } }");
 
 	let mut txn = engine.begin_command(IdentityId::system()).expect("a command transaction must open");
 	let left = table_id(&engine, &mut txn, "l");

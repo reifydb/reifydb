@@ -28,7 +28,7 @@ fn test_create_view() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE test_namespace::src { id: Int4 }",
+			rql: "CREATE TABLE test_namespace::src { id: Int32 }",
 			params: Params::default(),
 		},
 	);
@@ -39,7 +39,7 @@ fn test_create_view() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int4 } AS { FROM test_namespace::src }",
+			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
 			params: Params::default(),
 		},
 	);
@@ -56,7 +56,7 @@ fn test_create_view() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int4 } AS { FROM test_namespace::src }",
+			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
 			params: Params::default(),
 		},
 	);
@@ -93,7 +93,7 @@ fn test_create_same_view_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE test_namespace::src { id: Int4 }",
+			rql: "CREATE TABLE test_namespace::src { id: Int32 }",
 			params: Params::default(),
 		},
 	);
@@ -103,7 +103,7 @@ fn test_create_same_view_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE another_shape::src { id: Int4 }",
+			rql: "CREATE TABLE another_shape::src { id: Int32 }",
 			params: Params::default(),
 		},
 	);
@@ -114,7 +114,7 @@ fn test_create_same_view_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int4 } AS { FROM test_namespace::src }",
+			rql: "CREATE DEFERRED VIEW test_namespace::test_view { id: Int32 } AS { FROM test_namespace::src }",
 			params: Params::default(),
 		},
 	);
@@ -131,7 +131,7 @@ fn test_create_same_view_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE DEFERRED VIEW another_shape::test_view { id: Int4 } AS { FROM another_shape::src }",
+			rql: "CREATE DEFERRED VIEW another_shape::test_view { id: Int32 } AS { FROM another_shape::src }",
 			params: Params::default(),
 		},
 	);

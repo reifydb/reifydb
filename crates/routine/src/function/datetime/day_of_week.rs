@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int4_with_bitvec;
+use reifydb_core::value::column::factory::int32_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
@@ -38,7 +38,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeDayOfWeek {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -69,7 +69,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeDayOfWeek {
 					}
 				}
 
-				int4_with_bitvec(ctx.fragment.text(), result, res_bitvec)
+				int32_with_bitvec(ctx.fragment.text(), result, res_bitvec)
 			}
 			_ => {
 				return Err(RoutineError::FunctionInvalidArgumentType {

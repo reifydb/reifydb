@@ -6,9 +6,9 @@ use arrow_buffer::{BooleanBuffer, NullBuffer, i256};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
 	factory::{
-		decimal_with_bitvec, float4_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec,
-		int4_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
-		uint4_with_bitvec, uint64_with_bitvec, uint128_with_bitvec,
+		decimal_with_bitvec, float32_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec,
+		int32_with_bitvec, int64_with_bitvec, int128_with_bitvec, none, uint1_with_bitvec, uint2_with_bitvec,
+		uint32_with_bitvec, uint64_with_bitvec, uint128_with_bitvec,
 	},
 	nulls::split_nulls,
 };
@@ -175,7 +175,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 		let result = match promoted {
 			ValueType::Int1 => run!(Int1, int1_with_bitvec, signed_pow_op!()),
 			ValueType::Int2 => run!(Int2, int2_with_bitvec, signed_pow_op!()),
-			ValueType::Int4 => run!(Int4, int4_with_bitvec, signed_pow_op!()),
+			ValueType::Int32 => run!(Int32, int32_with_bitvec, signed_pow_op!()),
 			ValueType::Int64 => run!(Int64, int64_with_bitvec, signed_pow_op!()),
 			ValueType::Int128 => {
 				let (ViewData::Int128(b), ViewData::Int128(e)) = (&base_inner.data, &exp_inner.data)
@@ -195,7 +195,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 			}
 			ValueType::Uint1 => run!(Uint1, uint1_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint2 => run!(Uint2, uint2_with_bitvec, unsigned_pow_op!()),
-			ValueType::Uint4 => run!(Uint4, uint4_with_bitvec, unsigned_pow_op!()),
+			ValueType::Uint32 => run!(Uint32, uint32_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint64 => run!(Uint64, uint64_with_bitvec, unsigned_pow_op!()),
 			ValueType::Uint128 => {
 				let (ViewData::Uint128(b), ViewData::Uint128(e)) = (&base_inner.data, &exp_inner.data)
@@ -213,7 +213,7 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				)?;
 				uint128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Float4 => run!(Float4, float4_with_bitvec, |b: &f32, e: &f32| Some(b.powf(*e))),
+			ValueType::Float32 => run!(Float32, float32_with_bitvec, |b: &f32, e: &f32| Some(b.powf(*e))),
 			ValueType::Float64 => run!(Float64, float64_with_bitvec, |b: &f64, e: &f64| Some(b.powf(*e))),
 			ValueType::Decimal {
 				precision,

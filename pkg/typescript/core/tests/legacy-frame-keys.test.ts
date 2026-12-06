@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { columnsToRows } from '../src/decoder';
 import { envelopesToFrames, framesFromWire } from '../src/value';
 
-const COLUMNS = [{ name: 'id', type: { id: 'Int4' }, payload: ['1'] }];
+const COLUMNS = [{ name: 'id', type: { id: 'Int32' }, payload: ['1'] }];
 
 describe('framesFromWire rejects the legacy frame keys', () => {
     it.each(['row_numbers', 'created_at', 'updated_at', 'time'])('rejects a non-empty %s', (key) => {
@@ -23,7 +23,7 @@ describe('#rownum keeps travelling as a column', () => {
     it('envelopesToFrames still turns a #rownum cell into the row number of the row', () => {
         // #rownum is the one system column that is always sent, so rejecting legacy keys must not break it
         const [frame] = envelopesToFrames([{
-            types: { id: { id: 'Int4' } },
+            types: { id: { id: 'Int32' } },
             rows: [{ id: '7', '#rownum': 1 }, { id: '8', '#rownum': 2 }],
         }]);
         const rows = columnsToRows(frame.columns, frame.row_numbers);

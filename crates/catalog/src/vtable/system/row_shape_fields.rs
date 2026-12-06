@@ -51,8 +51,8 @@ impl BaseVTable for SystemRowShapeFields {
 		let mut field_indices = ColumnBuilder::with_capacity(ValueType::Uint2, total_fields);
 		let mut names = ColumnBuilder::with_capacity(ValueType::Utf8, total_fields);
 		let mut types = ColumnBuilder::with_capacity(ValueType::Utf8, total_fields);
-		let mut offsets = ColumnBuilder::with_capacity(ValueType::Uint4, total_fields);
-		let mut sizes = ColumnBuilder::with_capacity(ValueType::Uint4, total_fields);
+		let mut offsets = ColumnBuilder::with_capacity(ValueType::Uint32, total_fields);
+		let mut sizes = ColumnBuilder::with_capacity(ValueType::Uint32, total_fields);
 
 		for shape in shapes {
 			let fingerprint = *shape.fingerprint();

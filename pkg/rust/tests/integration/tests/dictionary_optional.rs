@@ -32,8 +32,8 @@ fn an_optional_dictionary_column_round_trips_values_and_absences() {
 	// string where the caller expects nothing.
 	let db = TestDb::memory();
 	db.admin("create namespace app");
-	db.admin("create dictionary app::codes for utf8 as uint4");
-	db.admin("create table app::t { id: int4, code: Option(utf8) with { dictionary: app::codes } }");
+	db.admin("create dictionary app::codes for utf8 as uint32");
+	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
 	db.command("insert app::t [{ id: 1, code: 'aa' }, { id: 2, code: none }, { id: 3, code: 'bb' }, { id: 4 }]");
 
 	assert_eq!(
@@ -45,14 +45,14 @@ fn an_optional_dictionary_column_round_trips_values_and_absences() {
 
 #[test]
 fn an_absent_value_does_not_consume_a_dictionary_id() {
-	// A dictionary keyed on uint4 has a finite id space. If every absence interned a sentinel the
+	// A dictionary keyed on uint32 has a finite id space. If every absence interned a sentinel the
 	// space would burn down on a column that is mostly none, and the sentinel could later decode
 	// into a row as a real value. The dictionary must hold the distinct present values and nothing
 	// else.
 	let db = TestDb::memory();
 	db.admin("create namespace app");
-	db.admin("create dictionary app::codes for utf8 as uint4");
-	db.admin("create table app::t { id: int4, code: Option(utf8) with { dictionary: app::codes } }");
+	db.admin("create dictionary app::codes for utf8 as uint32");
+	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
 	db.command(
 		"insert app::t [{ id: 1, code: none }, { id: 2, code: 'aa' }, { id: 3, code: none }, \
 		 { id: 4, code: 'aa' }, { id: 5 }]",
@@ -75,8 +75,8 @@ fn two_optional_columns_sharing_one_dictionary_intern_one_id_per_value() {
 	// allocating a second.
 	let db = TestDb::memory();
 	db.admin("create namespace app");
-	db.admin("create dictionary app::syms for utf8 as uint4");
-	db.admin("create table app::t { id: int4, base: Option(utf8) with { dictionary: app::syms }, \
+	db.admin("create dictionary app::syms for utf8 as uint32");
+	db.admin("create table app::t { id: int32, base: Option(utf8) with { dictionary: app::syms }, \
 		 quote: Option(utf8) with { dictionary: app::syms } }");
 	db.command("insert app::t [{ id: 1, base: 'sol', quote: 'usdc' }, { id: 2, base: 'usdc', quote: none }]");
 
@@ -103,8 +103,8 @@ fn a_filter_on_an_optional_dictionary_column_matches_by_decoded_value() {
 	// satisfy an equality test.
 	let db = TestDb::memory();
 	db.admin("create namespace app");
-	db.admin("create dictionary app::codes for utf8 as uint4");
-	db.admin("create table app::t { id: int4, code: Option(utf8) with { dictionary: app::codes } }");
+	db.admin("create dictionary app::codes for utf8 as uint32");
+	db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
 	db.command(
 		"insert app::t [{ id: 1, code: 'aa' }, { id: 2, code: 'bb' }, { id: 3, code: none }, \
 		 { id: 4, code: 'aa' }]",
@@ -113,7 +113,7 @@ fn a_filter_on_an_optional_dictionary_column_matches_by_decoded_value() {
 	let hit = db.query("from app::t | filter { code == 'aa' } | sort { id: asc }");
 	assert_eq!(
 		column_values(&hit[0], "id"),
-		vec![Value::Int4(1), Value::Int4(4)],
+		vec![Value::Int32(1), Value::Int32(4)],
 		"equality must select the two rows holding 'aa' and neither 'bb' nor the absence"
 	);
 
@@ -135,8 +135,8 @@ fn optional_dictionary_entries_and_absences_survive_a_reopen() {
 	{
 		let mut db = TestDb::sqlite_at(&path);
 		db.admin("create namespace app");
-		db.admin("create dictionary app::codes for utf8 as uint4");
-		db.admin("create table app::t { id: int4, code: Option(utf8) with { dictionary: app::codes } }");
+		db.admin("create dictionary app::codes for utf8 as uint32");
+		db.admin("create table app::t { id: int32, code: Option(utf8) with { dictionary: app::codes } }");
 		db.command("insert app::t [{ id: 1, code: 'aa' }, { id: 2, code: none }, { id: 3, code: 'bb' }]");
 
 		assert_eq!(

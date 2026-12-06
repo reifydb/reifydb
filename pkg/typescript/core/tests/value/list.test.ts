@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
-import {Int4Value, ListValue, Utf8Value} from '../../src';
+import {Int32Value, ListValue, Utf8Value} from '../../src';
 
 describe('ListValue', () => {
     describe('constructor', () => {
         it('should create instance with a non-empty array', () => {
-            const list = new ListValue([new Int4Value(1), new Int4Value(2)]);
-            expect(list.items).toEqual([new Int4Value(1), new Int4Value(2)]);
+            const list = new ListValue([new Int32Value(1), new Int32Value(2)]);
+            expect(list.items).toEqual([new Int32Value(1), new Int32Value(2)]);
         });
 
         it('should reject a non-array', () => {
@@ -19,15 +19,15 @@ describe('ListValue', () => {
         });
 
         it('should accept an empty array with an explicit element type', () => {
-            const list = new ListValue([], 'Int4');
+            const list = new ListValue([], 'Int32');
             expect(list.items).toEqual([]);
         });
     });
 
     describe('type', () => {
         it('should infer the element type from the first item', () => {
-            const list = new ListValue([new Int4Value(1), new Int4Value(2)]);
-            expect(list.type).toEqual({List: 'Int4'});
+            const list = new ListValue([new Int32Value(1), new Int32Value(2)]);
+            expect(list.type).toEqual({List: 'Int32'});
         });
 
         it('should use the explicit element type for an empty list', () => {
@@ -38,26 +38,26 @@ describe('ListValue', () => {
 
     describe('equals', () => {
         it('should be equal for the same items in the same order', () => {
-            const a = new ListValue([new Int4Value(1), new Int4Value(2)]);
-            const b = new ListValue([new Int4Value(1), new Int4Value(2)]);
+            const a = new ListValue([new Int32Value(1), new Int32Value(2)]);
+            const b = new ListValue([new Int32Value(1), new Int32Value(2)]);
             expect(a.equals(b)).toBe(true);
         });
 
         it('should not be equal for items in a different order', () => {
-            const a = new ListValue([new Int4Value(1), new Int4Value(2)]);
-            const b = new ListValue([new Int4Value(2), new Int4Value(1)]);
+            const a = new ListValue([new Int32Value(1), new Int32Value(2)]);
+            const b = new ListValue([new Int32Value(2), new Int32Value(1)]);
             expect(a.equals(b)).toBe(false);
         });
 
         it('should not be equal for a different length', () => {
-            const a = new ListValue([new Int4Value(1)]);
-            const b = new ListValue([new Int4Value(1), new Int4Value(2)]);
+            const a = new ListValue([new Int32Value(1)]);
+            const b = new ListValue([new Int32Value(1), new Int32Value(2)]);
             expect(a.equals(b)).toBe(false);
         });
 
         it('should not be equal to a non-ListValue', () => {
-            const a = new ListValue([new Int4Value(1)]);
-            expect(a.equals(new Int4Value(1))).toBe(false);
+            const a = new ListValue([new Int32Value(1)]);
+            expect(a.equals(new Int32Value(1))).toBe(false);
         });
     });
 
@@ -77,8 +77,8 @@ describe('ListValue', () => {
 
     describe('encode', () => {
         it('should encode as a List type with a real JSON array of item values', () => {
-            const list = new ListValue([new Int4Value(1), new Int4Value(2)]);
-            expect(list.encode()).toEqual({type: {List: 'Int4'}, value: ['1', '2']});
+            const list = new ListValue([new Int32Value(1), new Int32Value(2)]);
+            expect(list.encode()).toEqual({type: {List: 'Int32'}, value: ['1', '2']});
         });
     });
 });

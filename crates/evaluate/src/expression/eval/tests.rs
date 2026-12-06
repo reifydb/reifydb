@@ -7,7 +7,7 @@ use reifydb_core::{
 		compound::{PrefixExpression, PrefixOperator},
 		constant::{CastExpression, ConstantExpression, TypeExpression},
 	},
-	value::column::factory::{bool, float4, float64, int1, int4},
+	value::column::factory::{bool, float32, float64, int1, int32},
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -32,14 +32,14 @@ fn test_cast_integer() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Int4,
+				ty: ValueType::Int32,
 				constraint: None,
 			},
 		}),
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), int4("", [42]).1.as_ref());
+	assert_eq!(result.1.as_ref(), int32("", [42]).1.as_ref());
 }
 
 #[test]
@@ -58,14 +58,14 @@ fn test_cast_negative_integer() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Int4,
+				ty: ValueType::Int32,
 				constraint: None,
 			},
 		}),
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), int4("", [-42]).1.as_ref());
+	assert_eq!(result.1.as_ref(), int32("", [-42]).1.as_ref());
 }
 
 #[test]
@@ -128,14 +128,14 @@ fn test_cast_float_4() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Float4,
+				ty: ValueType::Float32,
 				constraint: None,
 			},
 		}),
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float4("", [4.2]).1.as_ref());
+	assert_eq!(result.1.as_ref(), float32("", [4.2]).1.as_ref());
 }
 
 #[test]
@@ -150,14 +150,14 @@ fn test_cast_negative_float_4() {
 			})),
 			to: TypeExpression {
 				fragment: Fragment::testing_empty(),
-				ty: ValueType::Float4,
+				ty: ValueType::Float32,
 				constraint: None,
 			},
 		}),
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), float4("", [-1.1]).1.as_ref());
+	assert_eq!(result.1.as_ref(), float32("", [-1.1]).1.as_ref());
 }
 
 #[test]

@@ -13,7 +13,7 @@ fn test_ok() {
 	let mut txn = create_test_admin_transaction();
 	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int1), vec![]);
 	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int2), vec![]);
-	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int4), vec![]);
+	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int32), vec![]);
 
 	let result = CatalogStore::find_column_by_name(&mut Transaction::Admin(&mut txn), TableId(1), "col_3")
 		.unwrap()
@@ -21,7 +21,7 @@ fn test_ok() {
 
 	assert_eq!(result.id, ColumnId(16387));
 	assert_eq!(result.name, "col_3");
-	assert_eq!(result.constraint.get_type(), ValueType::Int4);
+	assert_eq!(result.constraint.get_type(), ValueType::Int32);
 	assert!(!result.auto_increment);
 }
 

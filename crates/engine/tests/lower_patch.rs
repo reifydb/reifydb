@@ -7,7 +7,7 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE TABLE test::t { id: int4, a: Option(int4), b: Option(bool), g: Option(float64), f: Option(float64) }",
+		"CREATE TABLE test::t { id: int32, a: Option(int32), b: Option(bool), g: Option(float64), f: Option(float64) }",
 	);
 	t.command(
 		"INSERT test::t [{ id: 1, a: 1, b: none, g: 1.5, f: none }, { id: 2, a: 5, b: none, g: none, f: none }, { id: 3, a: none, b: none, g: -2.0, f: none }]",

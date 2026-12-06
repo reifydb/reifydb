@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{decimal, float4_with_bitvec, float64_with_bitvec, from_many, rename};
+use reifydb_core::value::column::factory::{decimal, float32_with_bitvec, float64_with_bitvec, from_many, rename};
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo,
 	broadcast::{is_constant, row_of},
@@ -53,7 +53,7 @@ impl<'a> Routine<FunctionContext<'a>> for Truncate {
 		let row_count = ctx.row_count;
 
 		let result_data = match &data.data {
-			ViewData::Float4(container) => {
+			ViewData::Float32(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -65,7 +65,7 @@ impl<'a> Routine<FunctionContext<'a>> for Truncate {
 						res_bitvec.push(false);
 					}
 				}
-				float4_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				float32_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Float64(container) => {
 				let mut data = Vec::with_capacity(row_count);

@@ -21,7 +21,7 @@ describe('JsonWs call RPC', () => {
 
         await client.admin(`CREATE NAMESPACE ${ns}`);
         await client.admin(`CREATE PROCEDURE ${ns}::greet AS { MAP { result: 42 } }`);
-        await client.admin(`CREATE PROCEDURE ${ns}::echo { n: int4 } AS { MAP { out: $n } }`);
+        await client.admin(`CREATE PROCEDURE ${ns}::echo { n: int32 } AS { MAP { out: $n } }`);
         // JsonWsClient decodes json only, so the bindings must be json-format.
         await client.admin(`CREATE WS BINDING ${ns}::greet_ws FOR ${ns}::greet WITH { name: "${greetBinding}", format: "json" }`);
         await client.admin(`CREATE WS BINDING ${ns}::echo_ws FOR ${ns}::echo WITH { name: "${echoBinding}", format: "json" }`);

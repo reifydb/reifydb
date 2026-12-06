@@ -24,9 +24,9 @@ MAP { name, age }`,
 CREATE NAMESPACE demo;
 
 CREATE TABLE demo.users {
-  id: int4,
+  id: int32,
   name: utf8,
-  age: int4,
+  age: int32,
   city: utf8
 };
 
@@ -80,14 +80,14 @@ AGGREGATE {
 CREATE NAMESPACE demo;
 
 CREATE TABLE demo.users {
-  id: int4,
+  id: int32,
   name: utf8
 };
 
 CREATE TABLE demo.orders {
-  id: int4,
-  user_id: int4,
-  total: int4
+  id: int32,
+  user_id: int32,
+  total: int32
 };
 
 INSERT demo.users [

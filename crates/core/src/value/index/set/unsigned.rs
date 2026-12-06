@@ -48,7 +48,7 @@ impl IndexShape {
 	pub fn set_u32(&self, key: &mut EncodedIndexKey, index: usize, value: impl Into<u32>) {
 		let field = &self.fields[index];
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint4);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Uint32);
 		}
 		key.set_valid(index, true);
 

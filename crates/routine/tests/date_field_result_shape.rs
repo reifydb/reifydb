@@ -67,7 +67,7 @@ fn answers(routine: &dyn Routine<FunctionContext<'static>>, name: &str, arg: (Fi
 }
 
 #[test]
-fn date_and_time_field_functions_answer_a_non_nullable_int4() {
+fn date_and_time_field_functions_answer_a_non_nullable_int32() {
 	// The extraction kernel always attaches a null buffer; keeping it turns every field into an optional type.
 	let dates = date("arg0", [Date::new(2024, 3, 17).unwrap(), Date::new(1970, 1, 1).unwrap()]);
 	let times = time("arg0", [Time::new(13, 45, 6, 123_456_789).unwrap(), Time::new(0, 0, 0, 0).unwrap()]);
@@ -75,13 +75,13 @@ fn date_and_time_field_functions_answer_a_non_nullable_int4() {
 	for (name, routine) in date_fields() {
 		let result = call(routine.as_ref(), name, dates.clone()).unwrap();
 		let view = ColumnView::try_from(&result).unwrap();
-		assert_eq!(view.get_type(), ValueType::Int4, "{name} over a non nullable date column");
+		assert_eq!(view.get_type(), ValueType::Int32, "{name} over a non nullable date column");
 	}
 
 	for (name, routine) in time_fields() {
 		let result = call(routine.as_ref(), name, times.clone()).unwrap();
 		let view = ColumnView::try_from(&result).unwrap();
-		assert_eq!(view.get_type(), ValueType::Int4, "{name} over a non nullable time column");
+		assert_eq!(view.get_type(), ValueType::Int32, "{name} over a non nullable time column");
 	}
 }
 
@@ -110,7 +110,7 @@ fn date_day_of_week_numbers_monday_one_through_sunday_seven_across_the_epoch() {
 
 #[test]
 fn time_fields_answer_the_part_of_their_own_unit_not_of_the_whole_day() {
-	// A nanosecond of the day rather than of the second overflows an int4 and answers a negative number.
+	// A nanosecond of the day rather than of the second overflows an int32 and answers a negative number.
 	let times = time("arg0", [Time::new(13, 45, 6, 123_456_789).unwrap()]);
 
 	assert_eq!(answers(&TimeHour::new(), "time::hour", times.clone()), vec!["13"]);
@@ -151,6 +151,6 @@ fn a_date_column_mixing_an_in_range_and_an_out_of_range_row_answers_both() {
 	let result = call(&DateYear::new(), "date::year", dates).unwrap();
 	let view = ColumnView::try_from(&result).unwrap();
 
-	assert_eq!(view.get_type(), ValueType::Int4);
+	assert_eq!(view.get_type(), ValueType::Int32);
 	assert_eq!((0..3).map(|i| view.as_string(i)).collect::<Vec<_>>(), expected);
 }

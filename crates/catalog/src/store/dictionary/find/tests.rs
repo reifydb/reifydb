@@ -58,7 +58,7 @@ fn test_find_dictionary_by_name_exists() {
 		namespace: namespace.id(),
 		name: Fragment::internal("token_mints"),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint4,
+		id_type: ValueType::Uint32,
 	};
 
 	let created = CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
@@ -71,7 +71,7 @@ fn test_find_dictionary_by_name_exists() {
 	assert_eq!(found.id, created.id);
 	assert_eq!(found.name, "token_mints");
 	assert_eq!(found.value_type, ValueType::Utf8);
-	assert_eq!(found.id_type, ValueType::Uint4);
+	assert_eq!(found.id_type, ValueType::Uint32);
 }
 
 #[test]

@@ -146,19 +146,19 @@ fn test_dictionary_with_uint2_id() {
 }
 
 #[test]
-fn test_dictionary_with_uint4_id() {
+fn test_dictionary_with_uint32_id() {
 	let mut txn = create_test_admin_transaction();
 	let dict = Dictionary {
 		id: DictionaryId(4),
 		namespace: NamespaceId::SYSTEM,
 		name: "dict_u4".to_string(),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint4,
+		id_type: ValueType::Uint32,
 	};
 
 	let id = txn.intern_values(&dict, vec![Value::Utf8("test".to_string())]).unwrap()[0];
 	assert_eq!(id, DictionaryEntryId::U4(1));
-	assert_eq!(id.id_type(), ValueType::Uint4);
+	assert_eq!(id.id_type(), ValueType::Uint32);
 }
 
 #[test]

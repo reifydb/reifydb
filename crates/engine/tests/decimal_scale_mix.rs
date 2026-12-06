@@ -27,7 +27,7 @@ fn texts(frames: &[Frame], name: &str) -> Vec<String> {
 fn table_of_two_rows() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 5 }, { a: 10 }]");
 	t
 }

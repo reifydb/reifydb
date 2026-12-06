@@ -26,17 +26,17 @@ const ENCODING_AT: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
 
 const PINS: &[Pin] = &[
 	Pin {
-		name: "plain_option_int4",
+		name: "plain_option_int32",
 		encoding: Encoding::Plain,
 		bytes: "52424346010000000100000049000000030000000100000039000000460001000100000003000000010000000c00000000000000000000006300000005010000006300000003000000",
 	},
 	Pin {
-		name: "plain_option_int4_zero_nones",
+		name: "plain_option_int32_zero_nones",
 		encoding: Encoding::Plain,
 		bytes: "52424346010000000100000049000000030000000100000039000000460001000100000003000000010000000c00000000000000000000006300000007010000000200000003000000",
 	},
 	Pin {
-		name: "plain_option_int4_bitmap_at_a_bit_offset",
+		name: "plain_option_int32_bitmap_at_a_bit_offset",
 		encoding: Encoding::Plain,
 		bytes: "524243460100000001000000620000000900000001000000520000004600010001000000090000000200000024000000000000000000000063000000b601030000000400000005000000060000000700000008000000090000000a0000000b000000",
 	},
@@ -46,12 +46,12 @@ const PINS: &[Pin] = &[
 		bytes: "5242434601000000010000005b00000008000000010000004b0000004901010001000000080000000100000008000000000000001600000063000000b7000100020100020003000000000000000100000002000000020000007879",
 	},
 	Pin {
-		name: "rle_option_int4",
+		name: "rle_option_int32",
 		encoding: Encoding::Rle,
 		bytes: "524243460100000001000000550000000800000001000000450000004602010001000000080000000100000018000000000000000000000063000000e7050000000300000000000000020000000700000003000000",
 	},
 	Pin {
-		name: "delta_option_int4",
+		name: "delta_option_int32",
 		encoding: Encoding::Delta,
 		bytes: "52424346010000000100000049000000080000000100000039000000460301000100000008000000010000000c000000000000000000000063000000f7010a0000000101f40e010101",
 	},
@@ -73,12 +73,12 @@ const PINS: &[Pin] = &[
 ];
 const REJECTED_PINS: &[(&str, usize, &str)] = &[
 	(
-		"plain_option_option_int4",
+		"plain_option_option_int32",
 		2,
 		"5242434601000000010000004a00000003000000010000003a000000860001000100000003000000020000000c0000000000000000000000630000000305070000000000000009000000",
 	),
 	(
-		"plain_option_option_option_int4",
+		"plain_option_option_option_int32",
 		3,
 		"5242434601000000010000004f00000004000000010000003f000000c600010001000000040000000300000010000000000000000000000063000000070b0d01000000000000000000000004000000",
 	),
@@ -97,8 +97,8 @@ fn option((value_type, array): Column, defined: &[bool]) -> Column {
 	(ValueType::Option(Box::new(value_type)), make_array(data))
 }
 
-fn int4(values: &[i32]) -> Column {
-	(ValueType::Int4, Arc::new(Int32Array::from(values.to_vec())))
+fn int32(values: &[i32]) -> Column {
+	(ValueType::Int32, Arc::new(Int32Array::from(values.to_vec())))
 }
 
 fn float_digest(values: &[f64]) -> Digest {
@@ -109,21 +109,25 @@ fn float_digest(values: &[f64]) -> Digest {
 	digest
 }
 
-fn option_int4_bitmap_at_a_bit_offset() -> Column {
+fn option_int32_bitmap_at_a_bit_offset() -> Column {
 	let values: Vec<i32> = (0..16).collect();
 	let defined: Vec<bool> = (0..16).map(|i| !(3..12).contains(&i) || i % 3 != 0).collect();
-	let (value_type, array) = option((ValueType::Int4, Arc::new(Int32Array::from(values))), &defined);
+	let (value_type, array) = option((ValueType::Int32, Arc::new(Int32Array::from(values))), &defined);
 	(value_type, array.slice(3, 9))
 }
 
 fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 	vec![
-		("plain_option_int4", EncodeOptions::none(), option(int4(&[1, 99, 3]), &[true, false, true])),
-		("plain_option_int4_zero_nones", EncodeOptions::none(), option(int4(&[1, 2, 3]), &[true, true, true])),
+		("plain_option_int32", EncodeOptions::none(), option(int32(&[1, 99, 3]), &[true, false, true])),
 		(
-			"plain_option_int4_bitmap_at_a_bit_offset",
+			"plain_option_int32_zero_nones",
 			EncodeOptions::none(),
-			option_int4_bitmap_at_a_bit_offset(),
+			option(int32(&[1, 2, 3]), &[true, true, true]),
+		),
+		(
+			"plain_option_int32_bitmap_at_a_bit_offset",
+			EncodeOptions::none(),
+			option_int32_bitmap_at_a_bit_offset(),
 		),
 		(
 			"dict_option_utf8",
@@ -137,15 +141,15 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 			),
 		),
 		(
-			"rle_option_int4",
+			"rle_option_int32",
 			EncodeOptions::forced(Encoding::Rle),
-			option(int4(&[5, 5, 5, 0, 0, 7, 7, 7]), &[true, true, true, false, false, true, true, true]),
+			option(int32(&[5, 5, 5, 0, 0, 7, 7, 7]), &[true, true, true, false, false, true, true, true]),
 		),
 		(
-			"delta_option_int4",
+			"delta_option_int32",
 			EncodeOptions::forced(Encoding::Delta),
 			option(
-				int4(&[10, 11, 12, 0, 14, 15, 16, 17]),
+				int32(&[10, 11, 12, 0, 14, 15, 16, 17]),
 				&[true, true, true, false, true, true, true, true],
 			),
 		),
@@ -156,7 +160,7 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, Column)> {
 				(
 					ValueType::Any,
 					Arc::new(any_array_optional([
-						Some(Value::Int4(9)),
+						Some(Value::Int32(9)),
 						None,
 						Some(Value::Utf8("x".to_string())),
 					])),

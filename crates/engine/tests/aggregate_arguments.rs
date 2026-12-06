@@ -7,7 +7,7 @@ use reifydb_value::value::frame::frame::Frame;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, a: int4, b: Option(int4), c: Option(int4), d: Option(int4) }");
+	t.admin("CREATE TABLE test::t { g: int32, a: int32, b: Option(int32), c: Option(int32), d: Option(int32) }");
 	t.command(
 		"INSERT test::t [
 			{ g: 1, a: 10, b: 3, c: 7, d: 7 },
@@ -22,7 +22,7 @@ fn engine() -> TestEngine {
 fn empty_engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, a: int4, b: int4 }");
+	t.admin("CREATE TABLE test::t { g: int32, a: int32, b: int32 }");
 	t
 }
 
@@ -98,7 +98,7 @@ fn an_expression_input_that_calls_a_udf_is_hoisted_and_evaluated_per_row() {
 	let t = engine();
 
 	let frames = t.query(r#"
-			UDF twice ($x: int4) { RETURN $x * 2 };
+			UDF twice ($x: int32) { RETURN $x * 2 };
 			FROM test::t | aggregate { x: math::sum(twice(a)), y: math::sum(a) } by { g }
 		"#);
 
@@ -141,7 +141,7 @@ fn a_udf_expression_input_after_a_filter_that_removes_every_row_gives_no_groups(
 	let t = engine();
 
 	let frames = t.query(r#"
-			UDF twice ($x: int4) { RETURN $x * 2 };
+			UDF twice ($x: int32) { RETURN $x * 2 };
 			FROM test::t | filter { a > 1000 } | aggregate { x: math::sum(twice(a)) } by { g }
 		"#);
 
@@ -153,7 +153,7 @@ fn an_expression_over_an_operand_that_is_none_in_every_row_matches_a_column_that
 	// An all-none batch must still carry the expression's type, or sum rejects it while sum over the column works.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::n { g: int4, a: int4, b: Option(int4), c: Option(int4) }");
+	t.admin("CREATE TABLE test::n { g: int32, a: int32, b: Option(int32), c: Option(int32) }");
 	t.command("INSERT test::n [{ g: 1, a: 10, b: none, c: none }, { g: 1, a: 5, b: none, c: none }]");
 
 	let frames = t.query(

@@ -28,7 +28,7 @@ fn an_overflowing_grouped_sum_fails_like_overflowing_addition_instead_of_wrappin
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::p { a: int128, b: int128 }");
-	t.admin("CREATE TABLE test::t { g: int4, a: int128 }");
+	t.admin("CREATE TABLE test::t { g: int32, a: int128 }");
 	t.command("INSERT test::p [{ a: 170141183460469231731687303715884105727, b: 1 }]");
 	t.command("INSERT test::t [{ g: 1, a: 170141183460469231731687303715884105727 }, { g: 1, a: 1 }]");
 

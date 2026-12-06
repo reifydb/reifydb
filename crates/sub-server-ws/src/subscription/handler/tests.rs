@@ -74,7 +74,7 @@ fn a_lease_failure_names_no_item_in_the_frame() {
 #[test]
 fn a_bad_param_names_its_item_in_the_frame() {
 	let request = from_str::<Request>(
-		r#"{"id":"s","type":"Subscribe","payload":{"subscriptions":[{"rql":"from a"},{"rql":"from b","params":{"n":{"type":{"id":"Int4"},"value":"abc"}}}]}}"#,
+		r#"{"id":"s","type":"Subscribe","payload":{"subscriptions":[{"rql":"from a"},{"rql":"from b","params":{"n":{"type":{"id":"Int32"},"value":"abc"}}}]}}"#,
 	)
 	.expect("a subscribe request should deserialise");
 	let RequestPayload::Subscribe(subscribe) = request.payload else {

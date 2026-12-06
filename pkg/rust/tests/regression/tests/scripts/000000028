@@ -6,9 +6,9 @@
 # FROM namespace::dictionary queries remain supported.
 
 (admin 'CREATE NAMESPACE test')
-(admin 'CREATE DICTIONARY test::syms FOR utf8 AS uint4')
+(admin 'CREATE DICTIONARY test::syms FOR utf8 AS uint32')
 
-!admin 'CREATE DEFERRED VIEW test::dv { id: uint4, value: utf8 } AS { FROM test::syms }'
+!admin 'CREATE DEFERRED VIEW test::dv { id: uint32, value: utf8 } AS { FROM test::syms }'
 ---
 > Error FLOW_038
 >   dictionaries cannot source deferred or transactional views

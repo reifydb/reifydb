@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::factory::{
-	date, date_with_bitvec, duration, from_many, from_one, int4, time, time_with_bitvec, utf8,
+	date, date_with_bitvec, duration, from_many, from_one, int32, time, time_with_bitvec, utf8,
 };
 use reifydb_routine::function::{date as d, time as t};
 use reifydb_routine_abi::{Function, context::FunctionContext};
@@ -298,14 +298,14 @@ fn date_new_reads_a_constant_year_month_or_day() {
 		"date::new",
 		&d::new::DateNew::new(),
 		vec![
-			int4("year", [2024, 1999, 2000, 2023]),
-			int4("month", [1, 2, 3, 12]),
-			int4("day", [1, 15, 28, 31]),
+			int32("year", [2024, 1999, 2000, 2023]),
+			int32("month", [1, 2, 3, 12]),
+			int32("day", [1, 15, 28, 31]),
 		],
 		vec![
-			vec![Value::Int4(2021), none_of(ValueType::Int4)],
-			vec![Value::Int4(6), none_of(ValueType::Int4)],
-			vec![Value::Int4(9), none_of(ValueType::Int4)],
+			vec![Value::Int32(2021), none_of(ValueType::Int32)],
+			vec![Value::Int32(6), none_of(ValueType::Int32)],
+			vec![Value::Int32(9), none_of(ValueType::Int32)],
 		],
 	));
 	assert_none_wrong(wrong);
@@ -359,11 +359,11 @@ fn binary_time_functions_read_a_constant_in_every_argument() {
 #[test]
 fn time_new_reads_a_constant_part_in_every_argument() {
 	// A 1-row part must apply to every row, otherwise later rows read past the end of the part.
-	let hours = int4("hour", [0, 5, 13, 23]);
-	let minutes = int4("minute", [0, 15, 30, 59]);
-	let seconds = int4("second", [1, 2, 3, 59]);
-	let nanos = int4("nano", [0, 7, 999, 1_000_000]);
-	let part = |value: i32| vec![Value::Int4(value), none_of(ValueType::Int4)];
+	let hours = int32("hour", [0, 5, 13, 23]);
+	let minutes = int32("minute", [0, 15, 30, 59]);
+	let seconds = int32("second", [1, 2, 3, 59]);
+	let nanos = int32("nano", [0, 7, 999, 1_000_000]);
+	let part = |value: i32| vec![Value::Int32(value), none_of(ValueType::Int32)];
 	let mut wrong = Vec::new();
 	wrong.extend(check(
 		"time::new",

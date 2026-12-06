@@ -39,7 +39,7 @@ fn spread_values(inner: &ValueType, count: i32) -> Vec<Value> {
 			let magnitude = 1.03f64.powi(i % 400);
 			match inner {
 				ValueType::Float64 => Value::float64(sign * magnitude),
-				ValueType::Int4 => Value::Int4((sign * magnitude * 1_000.0) as i32),
+				ValueType::Int32 => Value::Int32((sign * magnitude * 1_000.0) as i32),
 				ValueType::Duration => Value::Duration(
 					Duration::from_milliseconds((sign * magnitude * 10.0) as i64).unwrap(),
 				),
@@ -84,7 +84,7 @@ fn digest_slot(shape: &RowShape, row: &[u8], index: usize) -> (usize, usize) {
 #[test]
 fn digest_fields_round_trip_for_each_inner_type_accuracy_and_size() {
 	// Every stored digest must read back equal, so a percentile from a table matches the one that was written.
-	for inner in [ValueType::Float64, ValueType::Int4, ValueType::Duration] {
+	for inner in [ValueType::Float64, ValueType::Int32, ValueType::Duration] {
 		for accuracy in [1_000, 10_000, 12_345, 100_000] {
 			let shape = shape_of(&[digest_type(inner.clone(), accuracy)]);
 			let empty = Digest::new(inner.clone(), accuracy).unwrap();
@@ -108,8 +108,8 @@ fn digest_fields_round_trip_for_each_inner_type_accuracy_and_size() {
 fn a_digest_field_stores_the_canonical_bytes_behind_an_offset_and_length_slot() {
 	// Without the canonical bytes verbatim, stored digests would depend on a second encoding that is not versioned.
 	let digest = digest_of(ValueType::Float64, 10_000, [1.0, 2.0, 2.0, -3.5].map(Value::float64));
-	let shape = shape_of(&[ValueType::Int4, digest_type(ValueType::Float64, 10_000)]);
-	let row = write_row(&shape, &[Value::Int4(7), Value::Digest(Box::new(digest.clone()))]);
+	let shape = shape_of(&[ValueType::Int32, digest_type(ValueType::Float64, 10_000)]);
+	let row = write_row(&shape, &[Value::Int32(7), Value::Digest(Box::new(digest.clone()))]);
 
 	assert_eq!(shape.fields()[1].size, 8, "a digest slot must be the 8-byte offset and length pair");
 	let (start, length) = digest_slot(&shape, &row, 1);
@@ -173,10 +173,10 @@ fn two_digest_columns_next_to_fixed_size_columns_survive_every_rewrite() {
 
 #[test]
 fn a_none_digest_reads_back_as_none_and_holds_no_dynamic_bytes() {
-	let shape = shape_of(&[option(digest_type(ValueType::Int4, 1_000)), ValueType::Int4]);
-	let row = write_row(&shape, &[Value::none_of(digest_type(ValueType::Int4, 1_000)), Value::Int4(3)]);
+	let shape = shape_of(&[option(digest_type(ValueType::Int32, 1_000)), ValueType::Int32]);
+	let row = write_row(&shape, &[Value::none_of(digest_type(ValueType::Int32, 1_000)), Value::Int32(3)]);
 	assert!(matches!(shape.get_value(&row, 0), Value::None { .. }));
-	assert_eq!(shape.get_value(&row, 1), Value::Int4(3));
+	assert_eq!(shape.get_value(&row, 1), Value::Int32(3));
 	assert_eq!(row.len(), shape.total_static_size(), "a none digest must not leave bytes behind");
 }
 
@@ -184,8 +184,8 @@ fn a_none_digest_reads_back_as_none_and_holds_no_dynamic_bytes() {
 fn a_corrupt_digest_payload_panics_naming_the_column() {
 	// A silently skipped digest would drop every value it holds from the percentile.
 	let digest = digest_of(ValueType::Float64, 10_000, [1.0, 2.0].map(Value::float64));
-	let shape = shape_of(&[ValueType::Int4, digest_type(ValueType::Float64, 10_000)]);
-	let row = write_row(&shape, &[Value::Int4(1), Value::Digest(Box::new(digest))]);
+	let shape = shape_of(&[ValueType::Int32, digest_type(ValueType::Float64, 10_000)]);
+	let row = write_row(&shape, &[Value::Int32(1), Value::Digest(Box::new(digest))]);
 	let (start, length) = digest_slot(&shape, &row, 1);
 
 	let mut unknown_version = row.clone();
@@ -217,7 +217,7 @@ fn a_corrupt_digest_payload_panics_naming_the_column() {
 fn a_stored_digest_of_another_accuracy_or_inner_type_panics_naming_the_column() {
 	// A digest read under the wrong accuracy would merge into another digest and return wrong percentiles.
 	let declared = shape_of(&[digest_type(ValueType::Float64, 10_000)]);
-	for (inner, accuracy) in [(ValueType::Float64, 20_000), (ValueType::Int4, 10_000)] {
+	for (inner, accuracy) in [(ValueType::Float64, 20_000), (ValueType::Int32, 10_000)] {
 		let writer = shape_of(&[digest_type(inner.clone(), accuracy)]);
 		let digest = digest_of(inner.clone(), accuracy, spread_values(&inner, 4));
 		let row = write_row(&writer, &[Value::Digest(Box::new(digest))]);
@@ -232,10 +232,10 @@ fn a_stored_digest_of_another_accuracy_or_inner_type_panics_naming_the_column() 
 #[test]
 fn writing_a_digest_of_another_type_into_a_digest_field_panics_naming_the_column() {
 	// Writing it would store bytes that every later read rejects as corrupt.
-	let shape = shape_of(&[ValueType::Int4, digest_type(ValueType::Duration, 10_000)]);
+	let shape = shape_of(&[ValueType::Int32, digest_type(ValueType::Duration, 10_000)]);
 	let wrong = digest_of(ValueType::Duration, 20_000, spread_values(&ValueType::Duration, 2));
 	let message = panic_message(|| {
-		write_row(&shape, &[Value::Int4(1), Value::Digest(Box::new(wrong))]);
+		write_row(&shape, &[Value::Int32(1), Value::Digest(Box::new(wrong))]);
 	});
 	assert!(message.contains("column \"c1\""), "{message}");
 	assert!(message.contains("Digest(Duration, 0.02)"), "{message}");
@@ -250,8 +250,8 @@ fn a_digest_field_fingerprint_is_stable_and_tracks_inner_type_and_accuracy() {
 	assert_eq!(base, fingerprint(digest_type(ValueType::Float64, 10_000)));
 	for other in [
 		digest_type(ValueType::Float64, 10_001),
-		digest_type(ValueType::Float4, 10_000),
-		digest_type(ValueType::Int4, 10_000),
+		digest_type(ValueType::Float32, 10_000),
+		digest_type(ValueType::Int32, 10_000),
 		option(digest_type(ValueType::Float64, 10_000)),
 		ValueType::Blob,
 	] {

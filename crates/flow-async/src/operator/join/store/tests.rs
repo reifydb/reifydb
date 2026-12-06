@@ -230,7 +230,7 @@ fn get_row_shape_round_trips_written_shape() {
 	let operator = OperatorId(20);
 	let store = Store::new(JoinSide::Left);
 
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int4, ValueType::Utf8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32, ValueType::Utf8]);
 	store.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
 
 	let got = store.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap();
@@ -242,7 +242,7 @@ fn get_row_shape_loads_from_state_when_cache_is_cold() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(21);
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int4)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
 
 	let writer = Store::new(JoinSide::Left);
 	writer.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
@@ -260,7 +260,7 @@ fn each_side_keeps_its_own_shape_under_one_root_group_keyspace() {
 	let left = Store::new(JoinSide::Left);
 	let right = Store::new(JoinSide::Right);
 
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int4)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
 	left.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
 
 	let cold_right = Store::new(JoinSide::Right);
@@ -283,7 +283,7 @@ fn one_operator_writing_a_shape_does_not_stand_in_for_another_operators_write() 
 	let second = OperatorId(61);
 	let store = Store::new(JoinSide::Left);
 
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int4)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
 	store.set_row_shape(&mut b(&mut txn, first), &shape).unwrap();
 	store.set_row_shape(&mut b(&mut txn, second), &shape).unwrap();
 
@@ -360,7 +360,7 @@ fn get_row_shape_returns_none_when_shape_absent() {
 	let operator = OperatorId(22);
 	let store = Store::new(JoinSide::Right);
 
-	let fp = RowShape::testing(RowFamily::Pod, &[ValueType::Int4]).fingerprint();
+	let fp = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]).fingerprint();
 	assert_eq!(store.get_row_shape(&mut b(&mut txn, operator), fp).unwrap(), None);
 }
 
@@ -371,8 +371,8 @@ fn set_row_shape_persists_a_second_distinct_shape_on_the_same_instance() {
 	let operator = OperatorId(23);
 	let store = Store::new(JoinSide::Right);
 
-	let narrow = RowShape::testing(RowFamily::Pod, &[ValueType::Int4]);
-	let wide = RowShape::testing(RowFamily::Pod, &[ValueType::Int4, ValueType::Utf8]);
+	let narrow = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
+	let wide = RowShape::testing(RowFamily::Pod, &[ValueType::Int32, ValueType::Utf8]);
 
 	store.set_row_shape(&mut b(&mut txn, operator), &narrow).unwrap();
 	store.set_row_shape(&mut b(&mut txn, operator), &wide).unwrap();
@@ -394,11 +394,11 @@ fn set_row_shape_second_distinct_shape_survives_a_cold_instance() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(24);
-	let narrow = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int4)]);
+	let narrow = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
 	let wide = RowShape::new(
 		RowFamily::Pod,
 		vec![
-			RowShapeField::unconstrained("f0", ValueType::Int4),
+			RowShapeField::unconstrained("f0", ValueType::Int32),
 			RowShapeField::unconstrained("f1", ValueType::Utf8),
 		],
 	);

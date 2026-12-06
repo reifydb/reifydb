@@ -44,7 +44,7 @@ where
 		client.admin(&format!("CREATE PROCEDURE {ns}::greet AS {{ MAP {{ result: 42 }} }}"), None)
 			.await
 			.unwrap();
-		client.admin(&format!("CREATE PROCEDURE {ns}::echo {{ n: int4 }} AS {{ MAP {{ out: $n }} }}"), None)
+		client.admin(&format!("CREATE PROCEDURE {ns}::echo {{ n: int32 }} AS {{ MAP {{ out: $n }} }}"), None)
 			.await
 			.unwrap();
 		client.admin(
@@ -73,7 +73,7 @@ where
 }
 
 fn named_n(n: i32) -> Params {
-	Params::Named(Arc::new(HashMap::from([("n".to_string(), Value::Int4(n))])))
+	Params::Named(Arc::new(HashMap::from([("n".to_string(), Value::Int32(n))])))
 }
 
 #[test]

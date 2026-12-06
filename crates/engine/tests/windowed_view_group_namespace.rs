@@ -17,7 +17,7 @@ struct PlainTable;
 
 impl UserVTable for PlainTable {
 	fn vtable(&self) -> Vec<UserVTableColumn> {
-		vec![UserVTableColumn::new("id", ValueType::Int4)]
+		vec![UserVTableColumn::new("id", ValueType::Int32)]
 	}
 
 	fn get(&self) -> RecordBatch {
@@ -28,8 +28,8 @@ impl UserVTable for PlainTable {
 fn prepared() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("create namespace test");
-	t.admin("create table test::events { id: int4, ts: datetime, value: int4 } with { time: event(ts) }");
-	t.admin("create table test::src { id: int4 } with { time: processing }");
+	t.admin("create table test::events { id: int32, ts: datetime, value: int32 } with { time: event(ts) }");
+	t.admin("create table test::src { id: int32 } with { time: processing }");
 	t
 }
 
@@ -113,7 +113,7 @@ fn a_group_with_members_in_its_own_namespace_creates_no_namespace() {
 fn dropping_a_group_drops_its_namespace_and_a_non_member_object_inside() {
 	// A group drop that skips its namespace leaves test::g and what is inside it behind.
 	let t = with_group();
-	t.admin("create table test::g::extra { id: int4 }");
+	t.admin("create table test::g::extra { id: int32 }");
 	t.admin("drop windowed view group test::g");
 	assert_eq!(namespaces(&t, "test::g"), 0, "namespace test::g is gone");
 	assert_eq!(views(&t, "m1"), 0, "member m1 is gone");
@@ -126,12 +126,12 @@ fn dropping_a_group_drops_its_namespace_and_a_non_member_object_inside() {
 fn dropping_a_group_is_refused_while_its_namespace_holds_what_the_drop_cannot_remove() {
 	// Without the refusal the drop goes through and leaves an object the namespace drop cannot remove.
 	let cases: [(&str, &[&str], &str, &str); 8] = [
-		("series", &["create series test::g::s { k: int64, v: int4 } with { key: k }"], "series", "s"),
+		("series", &["create series test::g::s { k: int64, v: int32 } with { key: k }"], "series", "s"),
 		("procedure", &["create procedure test::g::p as { \"A\" }"], "procedure", "p"),
 		(
 			"handler",
 			&[
-				"create event test::evt { Fired { n: int4 } }",
+				"create event test::evt { Fired { n: int32 } }",
 				"create handler test::g::h on test::evt::Fired { from test::src }",
 			],
 			"procedure",
@@ -198,8 +198,8 @@ fn assert_refused_while_holding(t: &TestEngine, case: &str, kind: &str, name: &s
 fn dropping_a_group_is_refused_while_another_flow_reads_a_table_in_its_namespace() {
 	// A group drop through the catalog namespace drop skips the in-use check and strands the reader.
 	let t = with_group();
-	t.admin("create table test::g::extra { id: int4 } with { time: processing }");
-	t.admin("create deferred view test::reader { id: int4 } as { from test::g::extra }");
+	t.admin("create table test::g::extra { id: int32 } with { time: processing }");
+	t.admin("create deferred view test::reader { id: int32 } as { from test::g::extra }");
 	let (code, message) = refused(&t, "drop windowed view group test::g");
 	assert_eq!(code, "CA_034", "{message}");
 	assert_group_intact(&t, "reader");
@@ -213,7 +213,7 @@ fn dropping_a_group_that_created_no_namespace_drops_no_namespace() {
 	// A drop that removes the group's parent namespace, or fails on a missing test::g, breaks here.
 	let t = prepared();
 	t.admin(OWN_GROUP);
-	t.admin("create table test::keep { id: int4 }");
+	t.admin("create table test::keep { id: int32 }");
 	t.admin("drop windowed view group test::g");
 	assert_eq!(namespaces(&t, "test::g"), 0, "no namespace test::g");
 	assert_eq!(namespaces(&t, "test"), 1, "namespace test stays");
@@ -226,7 +226,7 @@ fn dropping_a_group_that_created_no_namespace_drops_no_namespace() {
 fn dropping_a_group_drops_a_non_member_deferred_view_inside_its_namespace_together_with_its_flow() {
 	// A namespace drop that skips flows leaves the flow of other running over a view that is gone.
 	let t = with_group();
-	t.admin("create deferred view test::g::other { id: int4 } as { from test::src }");
+	t.admin("create deferred view test::g::other { id: int32 } as { from test::src }");
 	t.admin("drop windowed view group test::g");
 	assert_eq!(views(&t, "other"), 0, "view other is gone");
 	assert_eq!(count(&t, "from system::flows filter {name == 'other'}"), 0, "flow other is gone");

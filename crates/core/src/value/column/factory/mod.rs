@@ -131,15 +131,15 @@ pub fn bool_with_bitvec(
 	column(name, ValueType::Bool, Arc::new(bool_array::attach_nulls(BooleanArray::from(values), nulls)))
 }
 
-native_factory!(float4, float4_with_bitvec, Float32Type, f32, ValueType::Float4, OrderedF32::canonical);
+native_factory!(float32, float32_with_bitvec, Float32Type, f32, ValueType::Float32, OrderedF32::canonical);
 native_factory!(float64, float64_with_bitvec, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
 native_factory!(int1, int1_with_bitvec, Int8Type, i8, ValueType::Int1);
 native_factory!(int2, int2_with_bitvec, Int16Type, i16, ValueType::Int2);
-native_factory!(int4, int4_with_bitvec, Int32Type, i32, ValueType::Int4);
+native_factory!(int32, int32_with_bitvec, Int32Type, i32, ValueType::Int32);
 native_factory!(int64, int64_with_bitvec, Int64Type, i64, ValueType::Int64);
 native_factory!(uint1, uint1_with_bitvec, UInt8Type, u8, ValueType::Uint1);
 native_factory!(uint2, uint2_with_bitvec, UInt16Type, u16, ValueType::Uint2);
-native_factory!(uint4, uint4_with_bitvec, UInt32Type, u32, ValueType::Uint4);
+native_factory!(uint32, uint32_with_bitvec, UInt32Type, u32, ValueType::Uint32);
 native_factory!(uint64, uint64_with_bitvec, UInt64Type, u64, ValueType::Uint64);
 
 built_factory!(int128, int128_with_bitvec, i128, ValueType::Int128, wide_array, fixed_array::attach_nulls);
@@ -175,11 +175,11 @@ built_factory!(
 	varlen_array::attach_nulls
 );
 
-pub fn int4_optional(name: &str, data: impl IntoIterator<Item = Option<i32>>) -> (FieldRef, ArrayRef) {
+pub fn int32_optional(name: &str, data: impl IntoIterator<Item = Option<i32>>) -> (FieldRef, ArrayRef) {
 	let (values, valid): (Vec<i32>, Vec<bool>) =
 		data.into_iter().map(|value| (value.unwrap_or_default(), value.is_some())).unzip();
 	let nulls = validity(values.len(), BooleanBuffer::from(valid));
-	column(name, ValueType::Int4, native::<Int32Type>(values, nulls))
+	column(name, ValueType::Int32, native::<Int32Type>(values, nulls))
 }
 
 pub fn utf8(name: &str, data: impl IntoIterator<Item = impl Into<String>>) -> (FieldRef, ArrayRef) {
@@ -285,17 +285,17 @@ pub fn typed_default(name: &str, ty: ValueType, len: usize) -> (FieldRef, ArrayR
 	match ty {
 		ValueType::Enum(_) => unreachable!("enum columns are only made at the result edge"),
 		ValueType::Bool => bool(name, vec![false; len]),
-		ValueType::Float4 => float4(name, vec![0.0f32; len]),
+		ValueType::Float32 => float32(name, vec![0.0f32; len]),
 		ValueType::Float64 => float64(name, vec![0.0f64; len]),
 		ValueType::Int1 => int1(name, vec![0i8; len]),
 		ValueType::Int2 => int2(name, vec![0i16; len]),
-		ValueType::Int4 => int4(name, vec![0i32; len]),
+		ValueType::Int32 => int32(name, vec![0i32; len]),
 		ValueType::Int64 => int64(name, vec![0i64; len]),
 		ValueType::Int128 => int128(name, vec![0i128; len]),
 		ValueType::Utf8 => utf8(name, vec![String::new(); len]),
 		ValueType::Uint1 => uint1(name, vec![0u8; len]),
 		ValueType::Uint2 => uint2(name, vec![0u16; len]),
-		ValueType::Uint4 => uint4(name, vec![0u32; len]),
+		ValueType::Uint32 => uint32(name, vec![0u32; len]),
 		ValueType::Uint64 => uint64(name, vec![0u64; len]),
 		ValueType::Uint128 => uint128(name, vec![0u128; len]),
 		ValueType::Date => date(name, vec![Date::default(); len]),
@@ -340,11 +340,11 @@ pub fn from_one(name: &str, value: Value) -> (FieldRef, ArrayRef) {
 pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, ArrayRef) {
 	match value {
 		Value::Bool(v) => bool(name, vec![v; row_count]),
-		Value::Float4(v) => float4(name, vec![v.value(); row_count]),
+		Value::Float32(v) => float32(name, vec![v.value(); row_count]),
 		Value::Float64(v) => float64(name, vec![v.value(); row_count]),
 		Value::Int1(v) => int1(name, vec![v; row_count]),
 		Value::Int2(v) => int2(name, vec![v; row_count]),
-		Value::Int4(v) => int4(name, vec![v; row_count]),
+		Value::Int32(v) => int32(name, vec![v; row_count]),
 		Value::Int64(v) => int64(name, vec![v; row_count]),
 		Value::Int128(v) => int128(name, vec![v; row_count]),
 		Value::Utf8(v) => utf8(name, vec![v; row_count]),
@@ -355,7 +355,7 @@ pub fn from_many(name: &str, value: Value, row_count: usize) -> (FieldRef, Array
 		),
 		Value::Uint1(v) => uint1(name, vec![v; row_count]),
 		Value::Uint2(v) => uint2(name, vec![v; row_count]),
-		Value::Uint4(v) => uint4(name, vec![v; row_count]),
+		Value::Uint32(v) => uint32(name, vec![v; row_count]),
 		Value::Uint64(v) => uint64(name, vec![v; row_count]),
 		Value::Uint128(v) => uint128(name, vec![v; row_count]),
 		Value::Date(v) => date(name, vec![v; row_count]),

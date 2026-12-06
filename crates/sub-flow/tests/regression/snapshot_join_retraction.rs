@@ -45,9 +45,9 @@ const RIGHT_OPERATOR: OperatorId = OperatorId(2);
 const JOIN_OPERATOR: OperatorId = OperatorId(3);
 
 const LEFT_COLUMNS: [(&str, ValueType); 3] =
-	[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
+	[("lid", ValueType::Int64), ("k", ValueType::Int32), ("lv", ValueType::Int64)];
 const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-	[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
+	[("rid", ValueType::Int64), ("k", ValueType::Int32), ("rv", ValueType::Int64)];
 
 fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 	Arc::new(Schema::new(
@@ -61,7 +61,7 @@ fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> Reco
 	let mut buffers: Vec<ColumnBuilder> =
 		spec.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), 1)).collect();
 	buffers[0].push_value(Value::Int64(number as i64));
-	buffers[1].push_value(Value::Int4(key));
+	buffers[1].push_value(Value::Int32(key));
 	buffers[2].push_value(Value::Int64(value));
 	let columns = spec.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));

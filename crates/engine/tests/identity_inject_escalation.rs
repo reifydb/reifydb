@@ -13,7 +13,7 @@ fn guarded_engine() -> (TestEngine, IdentityId) {
 	// Every policy here denies alice, so any row she reads or writes proves the identity check was skipped.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::secret { id: int4, data: utf8 }");
+	t.admin("CREATE TABLE test::secret { id: int32, data: utf8 }");
 	t.admin(
 		"CREATE TABLE POLICY p ON test::secret { from: { filter { false } }, insert: { filter { false } }, update: { filter { false } }, delete: { filter { false } } }",
 	);

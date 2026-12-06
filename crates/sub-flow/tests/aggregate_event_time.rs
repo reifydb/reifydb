@@ -10,8 +10,8 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE DEFERRED VIEW app::agg { g: int4, n: int64, top: int4 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE DEFERRED VIEW app::agg { g: int32, n: int64, top: int32 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }");
 	db.admin(
 		"CREATE DEFERRED VIEW app::w { s: datetime, n: int64 } AS { FROM app::agg | window tumbling { s: window::start(), n: math::count() } with { duration: 60s, drop: 1h } }",
 	);

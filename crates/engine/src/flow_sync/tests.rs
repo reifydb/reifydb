@@ -40,7 +40,7 @@ fn an_emitted_view_diff_lands_after_the_cursor_and_moving_the_cursor_skips_it() 
 		runtime_context: &executor.runtime_context,
 	};
 	let at = sync.cursor();
-	let diff = Diff::insert(single_row([("id", Value::Int4(1))]).unwrap());
+	let diff = Diff::insert(single_row([("id", Value::Int32(1))]).unwrap());
 	sync.emit(ViewId(7), diff.clone()).unwrap();
 	assert_eq!(sync.entries_from(at), vec![(ObjectId::view(ViewId(7)), diff)]);
 	sync.set_cursor(at + 1);
@@ -52,9 +52,9 @@ fn a_transactional_view_created_in_the_same_txn_is_listed_and_a_deferred_one_is_
 	let executor = Executor::testing();
 	let mut txn = create_test_admin_transaction();
 	admin(&executor, &mut txn, "CREATE NAMESPACE ns");
-	admin(&executor, &mut txn, "CREATE TABLE ns::src { id: int4 }");
-	admin(&executor, &mut txn, "CREATE DEFERRED VIEW ns::d { id: int4 } AS { FROM ns::src }");
-	admin(&executor, &mut txn, "CREATE TRANSACTIONAL VIEW ns::v { id: int4 } AS { FROM ns::src }");
+	admin(&executor, &mut txn, "CREATE TABLE ns::src { id: int32 }");
+	admin(&executor, &mut txn, "CREATE DEFERRED VIEW ns::d { id: int32 } AS { FROM ns::src }");
+	admin(&executor, &mut txn, "CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::src }");
 	let mut sync = FlowTransaction {
 		tx: Transaction::Admin(&mut txn),
 		catalog: &executor.catalog,

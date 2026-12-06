@@ -81,7 +81,7 @@ describe('WS caller identity', () => {
     it('a failed authentication must not subscribe as root', async () => {
         // A failed resume on an open socket clears the server identity to none, which must never fall back to root.
         const denied = `denied_${suffix}`;
-        await root.admin(`CREATE TABLE ${ns}::${denied} { id: int4 }`, {}, []);
+        await root.admin(`CREATE TABLE ${ns}::${denied} { id: int32 }`, {}, []);
         // Denies every non-privileged read, so any row reaching the subscriber proves it ran privileged.
         await root.admin(`CREATE TABLE POLICY deny_${suffix} ON ${ns}::${denied} { from: { filter { false } } }`, {}, []);
         await root.command(`INSERT ${ns}::${denied} [{ id: 1 }]`, {}, []);

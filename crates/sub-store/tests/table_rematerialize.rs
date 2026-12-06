@@ -60,7 +60,7 @@ fn an_unchanged_table_is_not_rematerialized_again_on_every_tick() {
 	};
 	let mut db = TestDb::from(db_embedded::memory().with_storage_config(config).build().expect("build"));
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4 }");
+	db.admin("CREATE TABLE test::t { id: int32 }");
 	db.command("INSERT test::t [{id: 1}]");
 
 	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
@@ -108,7 +108,7 @@ fn a_new_table_block_drops_the_previous_row_and_its_file() {
 			.expect("build"),
 	);
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4 }");
+	db.admin("CREATE TABLE test::t { id: int32 }");
 	db.command("INSERT test::t [{id: 1}]");
 	let first = poll_until(
 		|| table_blocks(&db, "t").into_iter().find(|block| block.row_count == 1),

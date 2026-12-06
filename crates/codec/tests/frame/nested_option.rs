@@ -20,8 +20,8 @@ fn option(inner: ColumnData, defined: &[bool]) -> ColumnData {
 	optional(inner, defined)
 }
 
-fn int4(values: Vec<i32>) -> ColumnData {
-	data(ValueType::Int4, Int32Array::from(values))
+fn int32(values: Vec<i32>) -> ColumnData {
+	data(ValueType::Int32, Int32Array::from(values))
 }
 
 fn frame(input: ColumnData) -> Frame {
@@ -98,29 +98,29 @@ fn assert_depth_two_rejected(bytes: &[u8]) {
 }
 
 #[test]
-fn option_int4_writes_one_bitmap_and_depth_one_in_the_type_code() {
-	let bytes = encode(option(int4(vec![1, 0, 3]), &[true, false, true]), &EncodeOptions::none());
+fn option_int32_writes_one_bitmap_and_depth_one_in_the_type_code() {
+	let bytes = encode(option(int32(vec![1, 0, 3]), &[true, false, true]), &EncodeOptions::none());
 	let d = descriptor(&bytes);
-	assert_eq!(d.type_code, 0x46, "Int4 kind 6 under option depth 1");
+	assert_eq!(d.type_code, 0x46, "Int32 kind 6 under option depth 1");
 	assert_eq!(d.flags, 0x01, "has-nones flag");
 	assert_eq!(d.row_count, 3);
 	assert_eq!(d.nones, vec![0b0000_0101]);
 
 	let decoded = decode_single(&bytes);
 	let decoded = view_at(&decoded, 0);
-	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	assert_eq!(layers(&decoded), vec![vec![true, false, true]]);
-	assert_eq!(decoded.get_value(1), Value::none_of(ValueType::Int4));
-	assert_eq!(decoded.get_value(2), Value::Int4(3));
+	assert_eq!(decoded.get_value(1), Value::none_of(ValueType::Int32));
+	assert_eq!(decoded.get_value(2), Value::Int32(3));
 }
 
 #[test]
-fn option_option_int4_bytes_with_outer_then_inner_bitmap_are_rejected() {
+fn option_option_int32_bytes_with_outer_then_inner_bitmap_are_rejected() {
 	// A column holds at most one option layer, so depth-two bytes must be refused, never flattened.
-	let column = option(int4(vec![0, 0, 7]), &[false, false, true]);
+	let column = option(int32(vec![0, 0, 7]), &[false, false, true]);
 	let bytes = with_outer_layer(encode(column, &EncodeOptions::none()), &[false, true, true]);
 	let d = descriptor(&bytes);
-	assert_eq!(d.type_code, 0x86, "Int4 kind 6 under option depth 2");
+	assert_eq!(d.type_code, 0x86, "Int32 kind 6 under option depth 2");
 	assert_eq!(d.flags, 0x01);
 	assert_eq!(d.nones, vec![0b0000_0110, 0b0000_0100]);
 
@@ -132,7 +132,7 @@ fn a_depth_two_column_with_ceil_rows_over_eight_byte_layers_is_rejected() {
 	// Layers of ceil(rows / 8) bytes must not shift the depth check, so the refusal holds past one byte.
 	let outer: Vec<bool> = (0..9).map(|i| i != 0 && i != 8).collect();
 	let inner: Vec<bool> = (0..9).map(|i| outer[i] && i % 2 == 1).collect();
-	let column = option(int4((0..9).collect()), &inner);
+	let column = option(int32((0..9).collect()), &inner);
 	let bytes = with_outer_layer(encode(column, &EncodeOptions::none()), &outer);
 	let d = descriptor(&bytes);
 	assert_eq!(d.row_count, 9);
@@ -142,14 +142,14 @@ fn a_depth_two_column_with_ceil_rows_over_eight_byte_layers_is_rejected() {
 
 #[test]
 fn a_fully_populated_option_column_keeps_its_option_type() {
-	let bytes = encode(option(int4(vec![1, 2, 3]), &[true, true, true]), &EncodeOptions::none());
+	let bytes = encode(option(int32(vec![1, 2, 3]), &[true, true, true]), &EncodeOptions::none());
 	let d = descriptor(&bytes);
 	assert_eq!(d.type_code, 0x46);
 	assert_eq!(d.flags, 0x01);
 	assert_eq!(d.nones, vec![0b0000_0111]);
 	let decoded = decode_single(&bytes);
 	let decoded = view_at(&decoded, 0);
-	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	assert_eq!(layers(&decoded), vec![vec![true, true, true]]);
 }
 
@@ -171,7 +171,7 @@ fn option_option_utf8_is_rejected_under_every_encoding_choice() {
 
 #[test]
 fn a_nones_length_that_disagrees_with_the_depth_is_rejected() {
-	let column = option(int4(vec![0, 0, 7]), &[false, false, true]);
+	let column = option(int32(vec![0, 0, 7]), &[false, false, true]);
 	let mut bytes = with_outer_layer(encode(column, &EncodeOptions::none()), &[false, true, true]);
 	assert_eq!(bytes[TYPE_CODE_AT], 0x86);
 	bytes[TYPE_CODE_AT] = 0x46;
@@ -181,7 +181,7 @@ fn a_nones_length_that_disagrees_with_the_depth_is_rejected() {
 
 #[test]
 fn an_option_column_without_the_has_nones_flag_is_rejected() {
-	let mut bytes = encode(option(int4(vec![1, 0, 3]), &[true, false, true]), &EncodeOptions::none());
+	let mut bytes = encode(option(int32(vec![1, 0, 3]), &[true, false, true]), &EncodeOptions::none());
 	assert_eq!(bytes[FLAGS_AT], 0x01);
 	bytes[FLAGS_AT] = 0x00;
 	let err = decode_frames(&bytes).unwrap_err().to_string();
@@ -190,7 +190,7 @@ fn an_option_column_without_the_has_nones_flag_is_rejected() {
 
 #[test]
 fn a_has_nones_flag_on_a_plain_column_type_is_rejected() {
-	let mut bytes = encode(option(int4(vec![1, 0, 3]), &[true, false, true]), &EncodeOptions::none());
+	let mut bytes = encode(option(int32(vec![1, 0, 3]), &[true, false, true]), &EncodeOptions::none());
 	bytes[TYPE_CODE_AT] = 0x06;
 	let err = decode_frames(&bytes).unwrap_err().to_string();
 	assert!(err.contains("option depth 0 but the has-nones flag is set"), "{err}");

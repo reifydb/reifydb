@@ -6,7 +6,7 @@ use reifydb_test_harness::engine::TestEngine;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4, b: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32, b: int32 }");
 	t.command("INSERT test::t [{ a: 2, b: 1 }, { a: 1, b: 2 }]");
 	t
 }

@@ -19,9 +19,10 @@ const KEY: BlockFileKey = BlockFileKey {
 };
 
 fn data(values: &[i32]) -> BlockData {
-	let column =
-		Compressor::new(new_session()).compress(ValueType::Int4, &factory::int4("a", values.to_vec())).unwrap();
-	BlockData::new(StdArc::new(vec![("a".to_string(), ValueType::Int4, false)]), vec![column])
+	let column = Compressor::new(new_session())
+		.compress(ValueType::Int32, &factory::int32("a", values.to_vec()))
+		.unwrap();
+	BlockData::new(StdArc::new(vec![("a".to_string(), ValueType::Int32, false)]), vec![column])
 }
 
 fn injected() -> ValueError {

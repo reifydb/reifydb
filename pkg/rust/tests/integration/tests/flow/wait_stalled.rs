@@ -108,7 +108,7 @@ impl OperatorMetadata for Wedged {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "id",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		description: "Never emitted",
 	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -138,8 +138,8 @@ fn waiting_on_a_flow_wedged_inside_an_operator_fails_fast_naming_the_stall() {
 	);
 	let _open = OpenOnDrop;
 	db.admin("create namespace test");
-	db.admin("create table test::src { id: int4 }");
-	db.admin("create deferred view test::wedged { id: int4 } as { from test::src apply wedged{} }");
+	db.admin("create table test::src { id: int32 }");
+	db.admin("create deferred view test::wedged { id: int32 } as { from test::src apply wedged{} }");
 	db.command("insert test::src [{ id: 1 }]");
 	assert!(
 		GATE.await_entered(ValueDuration::from_seconds(10).unwrap()),

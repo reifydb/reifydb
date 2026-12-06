@@ -12,8 +12,8 @@ fn waiting_on_a_poisoned_flow_fails_fast_naming_the_cause() {
 	// timeout.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().unwrap());
 	db.admin("create namespace test");
-	db.admin("create table test::src { id: int4 }");
-	db.admin("create deferred view test::broken { v: int4 } as { from test::src map { v: missing } }");
+	db.admin("create table test::src { id: int32 }");
+	db.admin("create deferred view test::broken { v: int32 } as { from test::src map { v: missing } }");
 	db.command("insert test::src [{ id: 1 }]");
 	let target = db.progress().tx().current().unwrap();
 	let started = Clock::Real.instant();

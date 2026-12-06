@@ -61,7 +61,7 @@ fn materialized_columns_persist_to_disk_and_reload_after_restart() {
 		);
 
 		db.admin("CREATE NAMESPACE test");
-		db.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+		db.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 		db.command(
 			"INSERT test::t [{id: 1, name: \"alpha\"}, {id: 2, name: \"bravo\"}, {id: 3, name: \"charlie\"}]",
 		);
@@ -98,8 +98,8 @@ fn materialized_columns_persist_to_disk_and_reload_after_restart() {
 	let mut rows: Vec<(i32, String)> = Vec::new();
 	for i in 0..3 {
 		let id = match id_col.get_value(i) {
-			Value::Int4(v) => v,
-			other => panic!("row {i}: expected Int4, got {other:?}"),
+			Value::Int32(v) => v,
+			other => panic!("row {i}: expected Int32, got {other:?}"),
 		};
 		let name = match name_col.get_value(i) {
 			Value::Utf8(s) => s,

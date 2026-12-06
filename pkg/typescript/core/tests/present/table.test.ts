@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
 import {formatValue, inferColumns, planTable, valueRole} from '../../src/present';
-import {Int4Value, NoneValue, Utf8Value} from '../../src/value';
+import {Int32Value, NoneValue, Utf8Value} from '../../src/value';
 
 describe('formatValue', () => {
     it('renders a missing value as none, never as undefined or null', () => {
@@ -19,7 +19,7 @@ describe('formatValue', () => {
 
 describe('valueRole', () => {
     it('reads the role from the value type, not the javascript type', () => {
-        expect(valueRole(new Int4Value(4))).toBe('number');
+        expect(valueRole(new Int32Value(4))).toBe('number');
         expect(valueRole(new Utf8Value('4'))).toBe('string');
     });
 
@@ -31,7 +31,7 @@ describe('valueRole', () => {
 
 describe('inferColumns', () => {
     it('right-aligns numeric columns and left-aligns the rest', () => {
-        const columns = inferColumns([{age: new Int4Value(34), name: new Utf8Value('alice')}]);
+        const columns = inferColumns([{age: new Int32Value(34), name: new Utf8Value('alice')}]);
         expect(columns.map((c) => [c.name, c.align])).toEqual([
             ['age', 'right'],
             ['name', 'left'],
@@ -42,7 +42,7 @@ describe('inferColumns', () => {
         // one missing value at the top must not flip the whole column to left-aligned text
         const columns = inferColumns([
             {age: new NoneValue()},
-            {age: new Int4Value(34)},
+            {age: new Int32Value(34)},
         ]);
         expect(columns[0].align).toBe('right');
         expect(columns[0].role).toBe('number');

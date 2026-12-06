@@ -7,7 +7,7 @@ fn engine() -> TestEngine {
 	// One row divides by zero, so any map that sees it must fail.
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE pd");
-	engine.admin("CREATE TABLE pd::t { id: int4, a: int4 }");
+	engine.admin("CREATE TABLE pd::t { id: int32, a: int32 }");
 	engine.command("INSERT pd::t [{ id: 1, a: 0 }, { id: 2, a: 5 }]");
 	engine
 }
@@ -56,7 +56,7 @@ fn a_dropped_user_column_named_like_a_system_column_is_still_not_found() {
 	// The map drops the user column time, so a later filter on it must fail instead of reading it below the map.
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE sc");
-	engine.admin("CREATE TABLE sc::t { id: int4, time: int4 }");
+	engine.admin("CREATE TABLE sc::t { id: int32, time: int32 }");
 	engine.command("INSERT sc::t [{ id: 1, time: 5 }, { id: 2, time: 0 }]");
 	let err = engine.query_err("FROM sc::t MAP { id } FILTER { time > 1 }");
 	assert!(err.contains("QUERY_001"), "expected QUERY_001, got: {err}");

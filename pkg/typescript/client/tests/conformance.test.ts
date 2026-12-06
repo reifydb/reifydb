@@ -48,7 +48,7 @@ describe("RBCF Conformance", () => {
                         // Normalize frames for comparison (handle row_numbers stringification, empty metadata arrays, and float precision)
                         const normalize = (frames: any[]) => frames.map((f: any) => ({
                             columns: f.columns.map((c: any) => {
-                                if (c.type === "Float4" || c.type?.Option === "Float4") {
+                                if (c.type === "Float32" || c.type?.Option === "Float32") {
                                     return {
                                         ...c,
                                         payload: c.payload.map((v: string) => v === "⟪none⟫" ? v : Math.fround(Number(v)))

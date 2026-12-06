@@ -4,7 +4,7 @@
 # Mixed insert+update+delete mutation tracking
 
 CREATE NAMESPACE tmo;
-CREATE TABLE tmo::items { id: int4, name: text };
+CREATE TABLE tmo::items { id: int32, name: text };
 
 CREATE TEST tmo::mixed_ops_tracking {
     INSERT tmo::items [{ id: 1, name: "Alice" }];

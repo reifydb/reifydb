@@ -44,7 +44,7 @@ const DELAY_MS: i64 = 1_000;
 const ALARM_COLUMNS: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "g",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		description: "group key carried through the timer key",
 	},
 	OperatorColumn {
@@ -152,9 +152,9 @@ fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
 
 fn declare(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, fired_at: int64 } AS { FROM app::t APPLY alarm{} WITH { drop: 1h } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, fired_at: int64 } AS { FROM app::t APPLY alarm{} WITH { drop: 1h } }",
 	);
 }
 
@@ -253,9 +253,9 @@ fn interning_inside_a_callback_stamps_the_firing_instant_not_the_change_that_wok
 	// A group with no further input of its own must still fire on another group's flow watermark.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, fired_at: int64 } AS { FROM app::t APPLY alarm{} WITH { drop: 1s } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, fired_at: int64 } AS { FROM app::t APPLY alarm{} WITH { drop: 1s } }",
 	);
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }]"#);
@@ -364,9 +364,9 @@ fn setup_snooze() -> TestDb {
 
 fn declare_snooze(db: &TestDb, config: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::v {{ g: int4, fired_at: int64 }} AS {{ FROM app::t APPLY snooze{{{}}} WITH {{ drop: 1h }} }}",
+		"CREATE DEFERRED VIEW app::v {{ g: int32, fired_at: int64 }} AS {{ FROM app::t APPLY snooze{{{}}} WITH {{ drop: 1h }} }}",
 		config
 	));
 }
@@ -439,7 +439,7 @@ fn a_parent_timer_emission_reaches_its_fused_child() {
 		let mut db = open_with_alarm(&path);
 		declare(&db);
 		db.admin(
-			"CREATE DEFERRED VIEW app::c { g: int4, fired_at: int64 } AS { FROM app::v | filter { g != 9 } }",
+			"CREATE DEFERRED VIEW app::c { g: int32, fired_at: int64 } AS { FROM app::v | filter { g != 9 } }",
 		);
 		assert!(db.await_all_flows(TIMEOUT), "the creates must settle before the stop");
 		db.stop();

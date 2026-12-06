@@ -11,7 +11,7 @@ fn a_query_that_ends_where_an_expression_is_expected_reports_an_error_instead_of
 	// A query cut short by a trailing '#' comment must be a diagnostic, never a panic.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32 }");
 	t.command("INSERT test::t [{ id: 1 }]");
 
 	let rql = "FROM test::t | map { id, #foo }";

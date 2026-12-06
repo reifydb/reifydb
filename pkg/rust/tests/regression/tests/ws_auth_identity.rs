@@ -24,7 +24,7 @@ fn failed_auth_must_not_subscribe_as_root() {
 	instance.admin_as_root("CREATE AUTHENTICATION FOR root { method: token; token: 'goodtoken' }", Params::None)
 		.unwrap();
 	instance.admin_as_root("CREATE NAMESPACE test", Params::None).unwrap();
-	instance.admin_as_root("CREATE TABLE test::t { id: int4 }", Params::None).unwrap();
+	instance.admin_as_root("CREATE TABLE test::t { id: int32 }", Params::None).unwrap();
 	// Denies every non-privileged read, so any row reaching the client proves the caller was privileged.
 	instance.admin_as_root("CREATE TABLE POLICY deny ON test::t { from: { filter { false } } }", Params::None)
 		.unwrap();

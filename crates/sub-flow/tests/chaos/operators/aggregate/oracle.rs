@@ -45,9 +45,9 @@ impl AggregateOracle {
 		view.columns = vec![GROUP_COLUMN.to_string(), self.agg.column().to_string()];
 		for (group, values) in per_group {
 			view.insert(
-				OutputKey::new(vec![Value::Int4(group)]),
+				OutputKey::new(vec![Value::Int32(group)]),
 				MaterializedRow::from_pairs(vec![
-					(GROUP_COLUMN.to_string(), Value::Int4(group)),
+					(GROUP_COLUMN.to_string(), Value::Int32(group)),
 					(self.agg.column().to_string(), self.agg.fold(&values)),
 				]),
 			);

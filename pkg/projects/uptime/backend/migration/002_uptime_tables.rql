@@ -15,7 +15,7 @@ CREATE MIGRATION 'uptime_tables' {
         enabled: bool,
         created_at: datetime,
         last_checked_at: Option(datetime),
-        consecutive_failures: int4,
+        consecutive_failures: int32,
         status: utf8
     };
     create primary key on uptime::monitors { id };
@@ -37,7 +37,7 @@ CREATE MIGRATION 'uptime_tables' {
         region_id: uuid7,
         status: utf8,
         last_checked_at: Option(datetime),
-        consecutive_failures: int4
+        consecutive_failures: int32
     };
     create table uptime::regions {
         id: uuid7,

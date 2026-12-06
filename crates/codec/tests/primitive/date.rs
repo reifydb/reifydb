@@ -77,7 +77,7 @@ fn test_boundaries() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Date, ValueType::Bool, ValueType::Date, ValueType::Int4],
+		&[ValueType::Date, ValueType::Bool, ValueType::Date, ValueType::Int32],
 	);
 	let mut row = shape.allocate_pod();
 

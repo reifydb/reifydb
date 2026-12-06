@@ -14,7 +14,7 @@ fn make_db() -> TestDb {
 	// own diffs, so a wrong pre shows up as a drifted total.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
+	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
 	db.admin("CREATE DEFERRED VIEW app::total { total: int64 } AS { \
 		 FROM app::bar \

@@ -14,8 +14,8 @@ fn a_cast_to_an_option_type_keeps_none_and_types_the_column_option() {
 	let t = TestEngine::new();
 
 	for (rql, expected) in [
-		("MAP { value: cast(none, Option(int4)) }", Value::none_of(ValueType::Int4)),
-		("MAP { value: cast(5, Option(int4)) }", Value::Int4(5)),
+		("MAP { value: cast(none, Option(int32)) }", Value::none_of(ValueType::Int32)),
+		("MAP { value: cast(5, Option(int32)) }", Value::Int32(5)),
 	] {
 		let result = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 		if let Some(err) = result.error {
@@ -25,12 +25,12 @@ fn a_cast_to_an_option_type_keeps_none_and_types_the_column_option() {
 			result.frames[0].column("value").unwrap().unwrap_or_else(|| panic!("{rql}: no value column"));
 		assert_eq!(
 			(column.get_type(), column.get_value(0)),
-			(ValueType::Option(Box::new(ValueType::Int4)), expected),
+			(ValueType::Option(Box::new(ValueType::Int32)), expected),
 			"{rql}"
 		);
 	}
 
-	let err = t.query_err("MAP { value: cast(none, Option(Option(int4))) }");
+	let err = t.query_err("MAP { value: cast(none, Option(Option(int32))) }");
 	assert!(err.contains("AST_020"), "a cast to a nested Option must report AST_020, got: {err}");
 }
 

@@ -21,7 +21,7 @@ fn test_ok() {
 			namespace_name: "test_namespace".to_string(),
 			object_name: "test_table".to_string(),
 			column: "b_col".to_string(),
-			constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			properties: vec![],
 			index: ColumnIndex(1),
 			auto_increment: true,

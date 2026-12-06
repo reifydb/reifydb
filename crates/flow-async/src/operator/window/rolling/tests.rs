@@ -580,11 +580,11 @@ fn a_zero_row_is_count_zero_typed_sum_zero_kept_last_time_and_none_for_the_rest(
 	let prior = vec![
 		Value::Int64(3),
 		Value::float64(2.5),
-		Value::Int4(9),
+		Value::Int32(9),
 		Value::DateTime(at),
-		Value::Int4(1),
+		Value::Int32(1),
 		Value::float64(4.0),
-		Value::Int4(7),
+		Value::Int32(7),
 	];
 	let zero = zero_rolling(&kinds, &types, &prior).unwrap().expect("a non-zero row must change");
 	assert_eq!(
@@ -592,7 +592,7 @@ fn a_zero_row_is_count_zero_typed_sum_zero_kept_last_time_and_none_for_the_rest(
 		vec![
 			Value::Int64(0),
 			Value::float64(0.0),
-			Value::Int4(0),
+			Value::Int32(0),
 			Value::DateTime(at),
 			Value::none(),
 			Value::none(),

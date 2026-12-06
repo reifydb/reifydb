@@ -37,8 +37,8 @@ fn a_none_divisor_yields_none_for_its_row_in_every_saturation_mode() {
 	// A none slot holds a zero placeholder, so dividing by it must give none, never a division by zero error.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::e { id: int4, x: int4, y: Option(int4) }");
-	t.admin("CREATE TABLE test::n { id: int4, x: int4, y: Option(int4), q: Option(int4) }");
+	t.admin("CREATE TABLE test::e { id: int32, x: int32, y: Option(int32) }");
+	t.admin("CREATE TABLE test::n { id: int32, x: int32, y: Option(int32), q: Option(int32) }");
 	t.admin("CREATE COLUMN PROPERTY ON test::n.q { saturation: none }");
 	t.command("INSERT test::e [{ id: 1, x: 10, y: 2 }, { id: 2, x: 10, y: none }]");
 	t.command(

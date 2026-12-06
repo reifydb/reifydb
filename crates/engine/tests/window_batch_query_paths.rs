@@ -12,7 +12,7 @@ const WINDOW: &str = "FROM test::t | window rolling { total: math::sum(v) } with
 fn setup() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	t.admin("CREATE TABLE test::t { g: int32, v: float64, ts: datetime } with { time: event(ts) }");
 	t.command("INSERT test::t [{ g: 1, v: 1.0, ts: \"2026-01-01T00:00:00Z\" }]");
 	t
 }
@@ -100,7 +100,7 @@ fn a_window_in_a_udf_body_reports_an_error_instead_of_panicking() {
 	assert_window_rejected(
 		&t,
 		&format!(
-			"UDF windowed ($x: int4) {{ let $w = {WINDOW}; RETURN $x }}; FROM test::t MAP {{ r: windowed(g) }}"
+			"UDF windowed ($x: int32) {{ let $w = {WINDOW}; RETURN $x }}; FROM test::t MAP {{ r: windowed(g) }}"
 		),
 	);
 }

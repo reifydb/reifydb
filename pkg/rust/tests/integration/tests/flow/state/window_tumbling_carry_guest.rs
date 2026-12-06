@@ -129,19 +129,19 @@ impl OperatorMetadata for GuestCarry {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "g",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Summed value",
 		},
 	];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "g",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
 		},
 		OperatorColumn {
@@ -175,8 +175,8 @@ fn a_carry_guest_registers_and_carries_across_windows() {
 	// A carry guest resolved as a plain one would publish every window with no carry in.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64, carried_in: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, total: int64, carried_in: int64 } AS {
 				FROM app::t
 					| apply tumbling_carry_guest{} with { window: tumbling, duration: 1s }
 			}"#);

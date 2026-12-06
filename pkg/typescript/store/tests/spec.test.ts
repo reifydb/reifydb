@@ -5,7 +5,7 @@ import {DurationValue, Shape} from '@reifydb/core';
 import {Store, rql} from '../src';
 import {FakeClient, flush} from './fake-client';
 
-const item = Shape.object({id: Shape.int4(), name: Shape.utf8()});
+const item = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const total = Shape.object({total: Shape.int64()});
 const config = {linger: DurationValue.parse('5s')};
 

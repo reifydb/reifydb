@@ -24,7 +24,7 @@ fn test_filtered_subscription() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_filter");
-		create_test_table(&client, &table, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 
 		let mut sub = client
 			.subscribe(&[SubscribeItem::new(
@@ -42,7 +42,7 @@ fn test_filtered_subscription() {
 
 		let change = change.unwrap();
 		let id_col = find_column(&change.changes[0].frame, "id").unwrap();
-		assert_eq!(id_col.get_value(0), Value::Int4(15));
+		assert_eq!(id_col.get_value(0), Value::Int32(15));
 
 		drop(sub);
 	});
@@ -63,7 +63,7 @@ fn test_no_callback_for_non_matching() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_no_match");
-		create_test_table(&client, &table, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 
 		let mut sub = client
 			.subscribe(&[SubscribeItem::new(

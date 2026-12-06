@@ -24,12 +24,12 @@ describe.each([
                 httpClient.admin(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 httpClient.admin(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 httpClient.admin(
                     "MAP {result: 'ReifyDB'};",
@@ -51,12 +51,12 @@ describe.each([
                 httpClient.command(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 httpClient.command(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 httpClient.command(
                     "MAP {result: 'ReifyDB'};",
@@ -79,12 +79,12 @@ describe.each([
                 httpClient.query(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 httpClient.query(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 httpClient.query(
                     "MAP {result: 'ReifyDB'};",
@@ -106,12 +106,12 @@ describe.each([
                 httpClient.admin(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 httpClient.query(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 httpClient.admin(
                     "MAP {result: 'ReifyDB'};",
@@ -133,12 +133,12 @@ describe.each([
                 httpClient.command(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 httpClient.query(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 httpClient.command(
                     "MAP {result: 'ReifyDB'};",

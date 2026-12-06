@@ -312,14 +312,14 @@ fn test_mixed_required_and_optional() {
 #[derive(FromFrame, Debug, PartialEq, Clone)]
 struct CoercedFields {
 	#[frame(coerce)]
-	int_val: i64, // Can accept Int1, Int2, Int4, Int64
+	int_val: i64, // Can accept Int1, Int2, Int32, Int64
 	#[frame(coerce)]
-	float_val: f64, // Can accept Float4, Float64, or integers
+	float_val: f64, // Can accept Float32, Float64, or integers
 }
 
 #[test]
-fn test_coerce_int4_to_int64() {
-	let frame = frame(vec![int4_column("int_val", vec![100, 200]), float64_column("float_val", vec![1.5, 2.5])]);
+fn test_coerce_int32_to_int64() {
+	let frame = frame(vec![int32_column("int_val", vec![100, 200]), float64_column("float_val", vec![1.5, 2.5])]);
 
 	let items: Vec<CoercedFields> = CoercedFields::from_frame(&frame).unwrap();
 
@@ -330,7 +330,7 @@ fn test_coerce_int4_to_int64() {
 
 #[test]
 fn test_coerce_int_to_float() {
-	let frame = frame(vec![int64_column("int_val", vec![42]), int4_column("float_val", vec![100])]);
+	let frame = frame(vec![int64_column("int_val", vec![42]), int32_column("float_val", vec![100])]);
 
 	let items: Vec<CoercedFields> = CoercedFields::from_frame(&frame).unwrap();
 
@@ -340,8 +340,8 @@ fn test_coerce_int_to_float() {
 }
 
 #[test]
-fn test_coerce_float4_to_float64() {
-	let frame = frame(vec![int64_column("int_val", vec![1]), float4_column("float_val", vec![3.14f32])]);
+fn test_coerce_float32_to_float64() {
+	let frame = frame(vec![int64_column("int_val", vec![1]), float32_column("float_val", vec![3.14f32])]);
 
 	let items: Vec<CoercedFields> = CoercedFields::from_frame(&frame).unwrap();
 
@@ -358,7 +358,7 @@ struct MixedCoerce {
 
 #[test]
 fn test_mixed_strict_and_coerced() {
-	let frame = frame(vec![int64_column("strict_int", vec![100]), int4_column("coerced_int", vec![200i32])]);
+	let frame = frame(vec![int64_column("strict_int", vec![100]), int32_column("coerced_int", vec![200i32])]);
 
 	let items: Vec<MixedCoerce> = MixedCoerce::from_frame(&frame).unwrap();
 
@@ -448,12 +448,12 @@ fn test_missing_required_column() {
 
 #[derive(FromFrame, Debug, PartialEq, Clone)]
 struct StrictInt {
-	value: i32, // strict - requires Int4
+	value: i32, // strict - requires Int32
 }
 
 #[test]
 fn test_type_mismatch_error() {
-	let frame = frame(vec![int64_column("value", vec![42])]); // Int64, not Int4
+	let frame = frame(vec![int64_column("value", vec![42])]); // Int64, not Int32
 
 	let result = StrictInt::from_frame(&frame);
 
@@ -476,12 +476,12 @@ fn test_type_mismatch_error() {
 struct AllIntegerTypes {
 	int1: i8,
 	int2: i16,
-	int4: i32,
+	int32: i32,
 	int64: i64,
 	int128: i128,
 	uint1: u8,
 	uint2: u16,
-	uint4: u32,
+	uint32: u32,
 	uint64: u64,
 	uint128: u128,
 }
@@ -491,12 +491,12 @@ fn test_all_integer_types() {
 	let frame = frame(vec![
 		int1_column("int1", vec![1i8]),
 		int2_column("int2", vec![2i16]),
-		int4_column("int4", vec![3i32]),
+		int32_column("int32", vec![3i32]),
 		int64_column("int64", vec![4i64]),
 		int128_column("int128", vec![5i128]),
 		uint1_column("uint1", vec![6u8]),
 		uint2_column("uint2", vec![7u16]),
-		uint4_column("uint4", vec![8u32]),
+		uint32_column("uint32", vec![8u32]),
 		uint64_column("uint64", vec![9u64]),
 		uint128_column("uint128", vec![10u128]),
 	]);
@@ -506,30 +506,30 @@ fn test_all_integer_types() {
 	assert_eq!(items.len(), 1);
 	assert_eq!(items[0].int1, 1);
 	assert_eq!(items[0].int2, 2);
-	assert_eq!(items[0].int4, 3);
+	assert_eq!(items[0].int32, 3);
 	assert_eq!(items[0].int64, 4);
 	assert_eq!(items[0].int128, 5);
 	assert_eq!(items[0].uint1, 6);
 	assert_eq!(items[0].uint2, 7);
-	assert_eq!(items[0].uint4, 8);
+	assert_eq!(items[0].uint32, 8);
 	assert_eq!(items[0].uint64, 9);
 	assert_eq!(items[0].uint128, 10);
 }
 
 #[derive(FromFrame, Debug, Clone)]
 struct FloatTypes {
-	float4: f32,
+	float32: f32,
 	float64: f64,
 }
 
 #[test]
 fn test_float_types() {
-	let frame = frame(vec![float4_column("float4", vec![3.14f32]), float64_column("float64", vec![2.71828f64])]);
+	let frame = frame(vec![float32_column("float32", vec![3.14f32]), float64_column("float64", vec![2.71828f64])]);
 
 	let items: Vec<FloatTypes> = FloatTypes::from_frame(&frame).unwrap();
 
 	assert_eq!(items.len(), 1);
-	assert!((items[0].float4 - 3.14).abs() < 0.001);
+	assert!((items[0].float32 - 3.14).abs() < 0.001);
 	assert!((items[0].float64 - 2.71828).abs() < 0.00001);
 }
 
@@ -642,7 +642,7 @@ fn test_combined_attributes() {
 	let frame = frame(vec![
 		int64_column("id", vec![1, 2]),
 		optional_utf8_column("display_name", vec![Some("Test"), None]),
-		int4_column("score", vec![100, 200]),
+		int32_column("score", vec![100, 200]),
 	]);
 
 	let items: Vec<CombinedAttributes> = CombinedAttributes::from_frame(&frame).unwrap();

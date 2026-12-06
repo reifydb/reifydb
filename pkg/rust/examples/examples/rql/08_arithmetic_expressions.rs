@@ -90,10 +90,10 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table shop::products {
-			id: int4,
+			id: int32,
 			name: utf8,
 			price: float64,
-			quantity: int4,
+			quantity: int32,
 			discount_percent: float64,
 			tax_rate: float64
 		}

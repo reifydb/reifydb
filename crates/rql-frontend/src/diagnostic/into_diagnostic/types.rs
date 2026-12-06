@@ -151,7 +151,7 @@ pub(crate) fn nested_option(fragment: Fragment) -> Diagnostic {
 		message: "Option cannot wrap another Option".to_string(),
 		fragment,
 		label: Some("already optional".to_string()),
-		help: Some("Write a single Option, e.g. Option(int4); none is the only missing value".to_string()),
+		help: Some("Write a single Option, e.g. Option(int32); none is the only missing value".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,

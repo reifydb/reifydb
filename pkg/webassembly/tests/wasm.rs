@@ -47,7 +47,7 @@ fn test_create_table() {
 	let result = db.command(
 		r#"
         CREATE TABLE test::users {
-            id: int4,
+            id: int32,
             name: utf8
         }
     "#,
@@ -63,7 +63,7 @@ fn test_insert_and_query() {
 	db.command(
 		r#"
         CREATE TABLE test::users {
-            id: int4,
+            id: int32,
             name: utf8
         }
     "#,
@@ -108,7 +108,7 @@ fn test_create_view_with_inline_data_returns_error() {
 
 	db.admin("CREATE NAMESPACE ns2").expect("CREATE NAMESPACE failed");
 
-	let result = db.admin(r#"CREATE DEFERRED VIEW ns2::v { id: int4 } AS { FROM [{ id: 1 }] }"#);
+	let result = db.admin(r#"CREATE DEFERRED VIEW ns2::v { id: int32 } AS { FROM [{ id: 1 }] }"#);
 
 	assert!(result.is_err(), "Creating a view with only inline data should return an error, not panic");
 }

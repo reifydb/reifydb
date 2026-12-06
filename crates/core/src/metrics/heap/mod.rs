@@ -354,15 +354,15 @@ impl HeapSize for ColumnView<'_> {
 			ViewData::None {
 				..
 			} => 0,
-			ViewData::Float4(a) => primitive::heap_size(*a),
+			ViewData::Float32(a) => primitive::heap_size(*a),
 			ViewData::Float64(a) => primitive::heap_size(*a),
 			ViewData::Int1(a) => primitive::heap_size(*a),
 			ViewData::Int2(a) => primitive::heap_size(*a),
-			ViewData::Int4(a) => primitive::heap_size(*a),
+			ViewData::Int32(a) => primitive::heap_size(*a),
 			ViewData::Int64(a) => primitive::heap_size(*a),
 			ViewData::Uint1(a) => primitive::heap_size(*a),
 			ViewData::Uint2(a) => primitive::heap_size(*a),
-			ViewData::Uint4(a) => primitive::heap_size(*a),
+			ViewData::Uint32(a) => primitive::heap_size(*a),
 			ViewData::Uint64(a) => primitive::heap_size(*a),
 			ViewData::Date(t) => primitive::heap_size(*t),
 			ViewData::DateTime(t) => primitive::heap_size(*t),

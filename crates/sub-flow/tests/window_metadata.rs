@@ -27,7 +27,7 @@ fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
 
 fn source(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 }
 
 fn insert(db: &TestDb, id: i32, g: i32, v: i32, ts: &str) {
@@ -46,7 +46,7 @@ fn start_and_end_report_the_bucket_the_rows_fell_into() {
 	// no overlap - a boundary that drifts to the data would leave holes between consecutive buckets.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime } AS {
 			FROM app::t
 				| window tumbling { n: math::count(), s: window::start(), e: window::end() }
 					by { g } with { duration: 60s, drop: 0s }
@@ -90,7 +90,7 @@ fn a_partial_window_reports_its_whole_span_not_the_part_it_has_filled() {
 	// pre-seal read report a shorter bucket, and a consumer bucketing on it would double-count.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime } AS {
 			FROM app::t
 				| window tumbling { n: math::count(), s: window::start(), e: window::end() }
 					by { g } with { duration: 60s, drop: 300s }
@@ -110,7 +110,7 @@ fn duration_is_measured_from_the_boundary_not_read_from_the_configured_size() {
 	// identical here and be wrong for a session window, whose length is decided by its data.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, d: duration } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, d: duration } AS {
 			FROM app::t
 				| window tumbling { n: math::count(), d: window::duration() }
 					by { g } with { duration: 45s, drop: 0s }
@@ -136,7 +136,7 @@ fn window_last_reports_the_newest_event_in_the_bucket_not_the_boundary() {
 	// whole reason to ask for it, and it must never run past the end.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, l: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime } AS {
 			FROM app::t
 				| window tumbling { n: math::count(), l: window::last() }
 					by { g } with { duration: 60s, drop: 300s }
@@ -162,7 +162,7 @@ fn time_still_stamps_the_window_start() {
 	// Threading the span through the emit path must not change what lands in the stamp.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window tumbling { n: math::count(), s: window::start() }
 					by { g } with { duration: 60s, drop: 0s }
@@ -186,7 +186,7 @@ fn a_rolling_window_is_refused_a_boundary_at_define_time() {
 	source(&db);
 	let err = db
 		.try_admin(
-			r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+			r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 				FROM app::t
 					| window rolling { n: math::count(), s: window::start() }
 						by { g } with { duration: 60s, pane: 1ms }
@@ -202,7 +202,7 @@ fn a_rolling_window_still_answers_window_last() {
 	// window::last needs an event time, not a boundary, so the rolling rejection must not swallow it.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, l: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime } AS {
 			FROM app::t
 				| window rolling { n: math::count(), l: window::last() }
 					by { g } with { duration: 60s, pane: 1ms }
@@ -223,7 +223,7 @@ fn a_grouped_aggregate_is_refused_a_window_function() {
 	source(&db);
 	let err = db
 		.try_admin(
-			r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+			r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 				FROM app::t | aggregate { n: math::count(), s: window::start() } by { g }
 			}"#,
 		)
@@ -237,7 +237,7 @@ fn a_session_window_starts_at_its_first_event_and_ends_one_gap_past_its_last() {
 	// A session span must come from its events, never from the internal session ordinal near the epoch.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime, d: duration } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime, d: duration } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start(), e: window::end(), d: window::duration() }
 					by { g } with { gap: 30s, drop: 0s }
@@ -260,7 +260,7 @@ fn a_late_event_that_extends_a_session_backwards_moves_its_start() {
 	// An out-of-order event inside the gap must pull the start back, otherwise the span omits a row it counts.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start(), e: window::end() }
 					by { g } with { gap: 30s, drop: 0s }
@@ -283,7 +283,7 @@ fn two_sessions_of_one_group_each_report_their_own_span() {
 	// A rotation must not let the closed session take the new session's bounds or lose its own.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start(), e: window::end() }
 					by { g } with { gap: 30s, drop: 0s }
@@ -313,7 +313,7 @@ fn a_session_touched_only_by_a_removal_shrinks_its_published_span_to_the_rows_le
 	// A span that kept the removed row's end would disagree with a fresh run over the rows that are left.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start(), e: window::end() }
 					by { g } with { gap: 30s, drop: 0s }
@@ -336,7 +336,7 @@ fn an_update_moving_time_back_inside_a_sliding_window_takes_back_the_old_time() 
 	// Taking the old row back under its new time misses the stored entry, so 01:20 and v 9 would linger.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, l: datetime, x: int4 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::t
 				| window sliding { n: math::count(), l: window::last(), x: math::last(v) }
 					by { g } with { duration: 60s, slide: 30s, drop: 0s }
@@ -362,12 +362,12 @@ fn an_aggregate_moving_time_inside_a_sliding_window_takes_back_the_old_time() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
 	db.admin(
-		"CREATE TABLE app::raw { id: int4, g: int4, k: int4, v: int4, ts: datetime } with { time: event(ts) }",
+		"CREATE TABLE app::raw { id: int32, g: int32, k: int32, v: int32, ts: datetime } with { time: event(ts) }",
 	);
 	db.admin(
-		"CREATE DEFERRED VIEW app::a { g: int4, k: int4, v: int4 } AS { FROM app::raw | aggregate { v: math::max(v) } by { g, k } }",
+		"CREATE DEFERRED VIEW app::a { g: int32, k: int32, v: int32 } AS { FROM app::raw | aggregate { v: math::max(v) } by { g, k } }",
 	);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, l: datetime, x: int4 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::a
 				| window sliding { n: math::count(), l: window::last(), x: math::last(v) }
 					by { g } with { duration: 60s, slide: 30s, drop: 0s }
@@ -391,7 +391,7 @@ fn an_update_moving_time_out_of_a_sliding_window_leaves_it_and_joins_the_new_one
 	// Without re-routing the moved row stays counted in 00:30 and 01:00 and never reaches 02:00 or 02:30.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window sliding { n: math::count(), s: window::start() }
 					by { g } with { duration: 60s, slide: 30s, drop: 1h }
@@ -428,7 +428,7 @@ fn an_update_moving_time_back_inside_a_session_takes_back_the_old_time() {
 	// Taking the old row back under its new time misses the stored entry, so 01:20 and v 9 would linger.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, l: datetime, x: int4 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::t
 				| window session { n: math::count(), l: window::last(), x: math::last(v) }
 					by { g } with { gap: 30s, drop: 0s }
@@ -454,12 +454,12 @@ fn an_aggregate_moving_time_inside_a_session_takes_back_the_old_time() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
 	db.admin(
-		"CREATE TABLE app::raw { id: int4, g: int4, k: int4, v: int4, ts: datetime } with { time: event(ts) }",
+		"CREATE TABLE app::raw { id: int32, g: int32, k: int32, v: int32, ts: datetime } with { time: event(ts) }",
 	);
 	db.admin(
-		"CREATE DEFERRED VIEW app::a { g: int4, k: int4, v: int4 } AS { FROM app::raw | aggregate { v: math::max(v) } by { g, k } }",
+		"CREATE DEFERRED VIEW app::a { g: int32, k: int32, v: int32 } AS { FROM app::raw | aggregate { v: math::max(v) } by { g, k } }",
 	);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, l: datetime, x: int4 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::a
 				| window session { n: math::count(), l: window::last(), x: math::last(v) }
 					by { g } with { gap: 30s, drop: 0s }
@@ -483,7 +483,7 @@ fn an_update_moving_time_out_of_a_session_leaves_it_and_opens_a_new_one() {
 	// Without re-routing the moved row stays counted in the 01:10 session and no 03:00 session ever opens.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start(), e: window::end() }
 					by { g } with { gap: 30s, drop: 1h }
@@ -524,7 +524,7 @@ fn an_update_moving_time_forward_past_the_gap_from_the_remaining_row_splits_off_
 	// 01:45 is 35s after the only row left at 01:10, so a fresh run holds two sessions, not one stretched one.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, e: datetime, x: int4 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, e: datetime, x: int32 } AS {
 			FROM app::t
 				| window session { n: math::count(), e: window::end(), x: math::last(v) }
 					by { g } with { gap: 30s, drop: 1h }
@@ -560,7 +560,7 @@ fn an_update_moving_a_row_alone_in_its_session_moves_that_session_to_the_new_tim
 	// The 01:10 session holds only this row, so after the move a fresh run starts it at 01:15, not 01:10.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, x: int4 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, x: int32 } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start(), x: math::sum(v) }
 					by { g } with { gap: 10s, drop: 1h }
@@ -596,7 +596,7 @@ fn an_update_changing_the_group_moves_a_row_to_the_new_groups_sliding_windows() 
 	// Looking the row up under its old group only would count it in g 1 twice over and never in g 2.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window sliding { n: math::count(), s: window::start() }
 					by { g } with { duration: 60s, slide: 30s, drop: 1h }
@@ -636,7 +636,7 @@ fn an_update_changing_the_group_moves_a_row_into_the_new_groups_session() {
 	// Only the new group's tracker can stretch g 2 back to 01:20; the old group's session must lose the row.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start() }
 					by { g } with { gap: 30s, drop: 1h }
@@ -671,7 +671,7 @@ fn an_update_changing_the_group_opens_a_session_in_the_new_group_at_the_row_time
 	// Keeping the row in its old group would count a g 2 row under g 1; dropping it loses a row a fresh run keeps.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start() }
 					by { g } with { gap: 10s, drop: 1h }
@@ -705,7 +705,7 @@ fn a_row_moved_to_another_group_and_back_leaves_no_stale_sliding_windows() {
 	// A stale old-group index would still name 00:30 and 01:00, so the delete would empty row 1's windows.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window sliding { n: math::count(), s: window::start() }
 					by { g } with { duration: 60s, slide: 30s, drop: 1h }
@@ -741,7 +741,7 @@ fn a_row_moved_to_another_group_and_back_leaves_no_stale_session() {
 	// A stale old-group index would still name the 01:10 session, so the delete would empty it.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start() }
 					by { g } with { gap: 30s, drop: 1h }
@@ -771,7 +771,7 @@ fn a_row_moved_to_another_group_and_back_then_deleted_leaves_no_stale_session() 
 	// A stale old-group index would still name row 1's old session, so the delete would empty row 3's session.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start() }
 					by { g } with { gap: 10s, drop: 1h }
@@ -809,7 +809,7 @@ fn late_rows_within_the_gap_of_a_closed_session_are_refused_and_leave_both_spans
 	// Closed means final: admitting the late rows would merge them into the open session across the closed one.
 	let db = setup();
 	source(&db);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, n: int64, s: datetime, e: datetime } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, s: datetime, e: datetime } AS {
 			FROM app::t
 				| window session { n: math::count(), s: window::start(), e: window::end() }
 					by { g } with { gap: 10s, drop: 0s }

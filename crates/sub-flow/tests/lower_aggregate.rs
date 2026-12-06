@@ -43,8 +43,8 @@ fn rows() -> RecordBatch {
 	let spec: Vec<(&str, ValueType, Vec<Value>)> = vec![
 		(
 			"a",
-			ValueType::Option(Box::new(ValueType::Int4)),
-			vec![Value::Int4(5), Value::none(), Value::Int4(20)],
+			ValueType::Option(Box::new(ValueType::Int32)),
+			vec![Value::Int32(5), Value::none(), Value::Int32(20)],
 		),
 		("s", ValueType::Utf8, vec![Value::Utf8("x".into()), Value::Utf8("y".into()), Value::Utf8("z".into())]),
 		(
@@ -140,9 +140,9 @@ fn a_flow_output_keeps_its_type_and_value() {
 	// Every node an output allows answers alike on both paths, so this pins what the view stores, not the path.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, a: Option(int4) }");
+	db.admin("CREATE TABLE app::t { g: int32, a: Option(int32) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, v: Option(int64) } AS { FROM app::t | aggregate { v: math::sum(a) + 1 } by { g } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, v: Option(int64) } AS { FROM app::t | aggregate { v: math::sum(a) + 1 } by { g } }",
 	);
 
 	db.command("INSERT app::t [{ g: 1, a: 5 }, { g: 1, a: none }, { g: 1, a: 20 }]");
@@ -156,7 +156,7 @@ fn a_flow_output_keeps_its_type_and_value() {
 fn typed_parent() -> SchemaRef {
 	Arc::new(Schema::new(vec![
 		to_field("a", &FieldType::from(ValueType::Utf8)),
-		to_field("n", &FieldType::from(ValueType::Int4)),
+		to_field("n", &FieldType::from(ValueType::Int32)),
 	]))
 }
 
@@ -187,7 +187,7 @@ fn a_computed_group_key_and_a_min_over_a_computed_value_report_their_types() {
 
 #[test]
 fn a_flow_sum_and_avg_report_the_types_the_flow_slots_emit() {
-	// The flow sum widens each value, so the batch routine type Int4 would describe values that never arrive.
+	// The flow sum widens each value, so the batch routine type Int32 would describe values that never arrive.
 	let engine = TestEngine::new();
 	let output_type = |aggregation: &str| {
 		let aggregation = typed_grouped(&engine, "a", aggregation);
@@ -195,10 +195,14 @@ fn a_flow_sum_and_avg_report_the_types_the_flow_slots_emit() {
 	};
 	let optional = |value_type: ValueType| Some(ValueType::Option(Box::new(value_type)));
 
-	assert_eq!(output_type("s: math::sum(n)"), optional(ValueType::Int128), "a sum over int4 is widened to int128");
+	assert_eq!(
+		output_type("s: math::sum(n)"),
+		optional(ValueType::Int128),
+		"a sum over int32 is widened to int128"
+	);
 	assert_eq!(
 		output_type("v: math::avg(n)"),
 		optional(ValueType::decimal(Precision::MAX, Scale::new(6))),
-		"an avg over int4 is a decimal at scale 6"
+		"an avg over int32 is a decimal at scale 6"
 	);
 }

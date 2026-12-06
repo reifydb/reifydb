@@ -112,9 +112,9 @@ fn a_flow_step_that_panics_leaves_the_flow_subsystem_not_healthy_and_names_the_f
 			.expect("build memory db with a flow subsystem holding a panicking operator"),
 	);
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { a: int4 }");
+	db.admin("CREATE TABLE app::t { a: int32 }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::v {{ a: int4 }} AS {{ FROM app::t APPLY {PANICKING_OPERATOR}{{}} }}"
+		"CREATE DEFERRED VIEW app::v {{ a: int32 }} AS {{ FROM app::t APPLY {PANICKING_OPERATOR}{{}} }}"
 	));
 	db.command("INSERT app::t [{ a: 1 }]");
 

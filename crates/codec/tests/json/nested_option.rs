@@ -14,9 +14,9 @@ use reifydb_value::value::{
 };
 use serde_json::{json, to_string, to_value};
 
-fn option_int4(values: Vec<Option<i32>>) -> Frame {
+fn option_int32(values: Vec<Option<i32>>) -> Frame {
 	let (field, array) =
-		named("c", ValueType::Option(Box::new(ValueType::Int4)).into(), Arc::new(Int32Array::from(values)));
+		named("c", ValueType::Option(Box::new(ValueType::Int32)).into(), Arc::new(Int32Array::from(values)));
 	Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap())
 }
 
@@ -44,43 +44,43 @@ fn assert_depth_two_rejected(json: &str) {
 }
 
 #[test]
-fn option_int4_writes_the_bare_marker_at_the_outer_layer() {
-	let response = convert_frames(&[option_int4(vec![Some(1), None, Some(3)])]).unwrap();
+fn option_int32_writes_the_bare_marker_at_the_outer_layer() {
+	let response = convert_frames(&[option_int32(vec![Some(1), None, Some(3)])]).unwrap();
 	let column = &response[0].columns[0];
-	assert_eq!(to_value(&column.r#type).unwrap(), json!({"id": "Option", "underlying": {"id": "Int4"}}));
+	assert_eq!(to_value(&column.r#type).unwrap(), json!({"id": "Option", "underlying": {"id": "Int32"}}));
 	assert_eq!(column.payload, vec!["1", "\u{27EA}none\u{27EB}", "3"]);
 
 	let frame = decode_single(&to_string(&response).unwrap());
 	let decoded = view(&frame);
-	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	assert_eq!(layers(&decoded), vec![vec![true, false, true]]);
-	assert_eq!(decoded.get_value(0), Value::Int4(1));
-	assert_eq!(decoded.get_value(1), Value::none_of(ValueType::Int4));
-	assert_eq!(decoded.get_value(2), Value::Int4(3));
+	assert_eq!(decoded.get_value(0), Value::Int32(1));
+	assert_eq!(decoded.get_value(1), Value::none_of(ValueType::Int32));
+	assert_eq!(decoded.get_value(2), Value::Int32(3));
 }
 
 #[test]
-fn option_option_int4_markers_are_rejected() {
+fn option_option_int32_markers_are_rejected() {
 	// A column holds at most one option layer, so depth two markers must never decode.
-	let json = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Option","underlying":{"id":"Int4"}}},"payload":["⟪none⟫","⟪none:1⟫","7"]}]}]"#;
+	let json = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Option","underlying":{"id":"Int32"}}},"payload":["⟪none⟫","⟪none:1⟫","7"]}]}]"#;
 	assert_depth_two_rejected(json);
 }
 
 #[test]
 fn hand_written_depth_two_markers_are_rejected() {
 	// A second option layer must never decode, since no column can hold that nesting.
-	let json = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Option","underlying":{"id":"Int4"}}},"payload":["⟪none⟫","⟪none:1⟫","7","⟪none⟫"]}]}]"#;
+	let json = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Option","underlying":{"id":"Int32"}}},"payload":["⟪none⟫","⟪none:1⟫","7","⟪none⟫"]}]}]"#;
 	assert_depth_two_rejected(json);
 }
 
 #[test]
 fn a_marker_deeper_than_the_column_is_a_decode_error() {
 	// Clamping a deeper marker to the innermost none would hand back a value the server never sent.
-	let json = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Int4"}},"payload":["⟪none:3⟫","5"]}]}]"#;
+	let json = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Int32"}},"payload":["⟪none:3⟫","5"]}]}]"#;
 	let result = frames_from_json(json).map(|frames| frames.len());
 	let message = result.expect_err("a marker deeper than the column must not decode").to_string();
 	assert!(
-		message.contains("none marker depth 3 exceeds the 1 Option layers of type Option(Int4)"),
+		message.contains("none marker depth 3 exceeds the 1 Option layers of type Option(Int32)"),
 		"unexpected error: {message}"
 	);
 	assert!(
@@ -91,16 +91,16 @@ fn a_marker_deeper_than_the_column_is_a_decode_error() {
 
 #[test]
 fn a_fully_populated_option_column_keeps_its_option_type() {
-	let response = convert_frames(&[option_int4(vec![Some(1), Some(2), Some(3)])]).unwrap();
+	let response = convert_frames(&[option_int32(vec![Some(1), Some(2), Some(3)])]).unwrap();
 	assert_eq!(response[0].columns[0].payload, vec!["1", "2", "3"]);
 
 	let frame = decode_single(&to_string(&response).unwrap());
 	let decoded = view(&frame);
-	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(decoded.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	assert_eq!(layers(&decoded), vec![vec![true, true, true]]);
 
 	// A fully populated depth two column must be rejected too, never flattened to one layer.
-	let nested = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Option","underlying":{"id":"Int4"}}},"payload":["1","2"]}]}]"#;
+	let nested = r#"[{"columns":[{"name":"c","type":{"id":"Option","underlying":{"id":"Option","underlying":{"id":"Int32"}}},"payload":["1","2"]}]}]"#;
 	assert_depth_two_rejected(nested);
 }
 

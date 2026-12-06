@@ -30,16 +30,16 @@ fn repeat(args: Vec<(FieldRef, ArrayRef)>, row_count: usize) -> Result<(FieldRef
 
 #[test]
 fn text_repeat_takes_every_integer_type_as_its_count() {
-	// A sum over int4 answers int128; a count type left out fails every view that repeats by a sum.
+	// A sum over int32 answers int128; a count type left out fails every view that repeats by a sum.
 	let counts = [
 		Value::int1(3i8),
 		Value::int2(3i16),
-		Value::int4(3i32),
+		Value::int32(3i32),
 		Value::int64(3i64),
 		Value::int128(3i128),
 		Value::uint1(3u8),
 		Value::uint2(3u16),
-		Value::uint4(3u32),
+		Value::uint32(3u32),
 		Value::uint64(3u64),
 		Value::uint128(3u128),
 	];
@@ -91,13 +91,13 @@ fn text_repeat_rejects_a_non_integer_count_even_with_no_rows() {
 #[test]
 fn text_repeat_negative_count_is_empty() {
 	// A negative count cast to usize would try to allocate an absurd string instead of answering empty.
-	let negative = repeat(vec![utf8("arg0", ["x"]), from_many("arg1", Value::int4(-1), 1)], 1).unwrap();
+	let negative = repeat(vec![utf8("arg0", ["x"]), from_many("arg1", Value::int32(-1), 1)], 1).unwrap();
 	assert_eq!(ColumnView::try_from(&negative).unwrap().get_value(0).to_string(), "");
 }
 
 #[test]
 fn text_repeat_none_count_answers_none() {
 	// A none count answered as an empty string would turn a missing value into a present one.
-	let none = repeat(vec![utf8("arg0", ["x"]), none_typed("arg1", ValueType::Int4, 1)], 1).unwrap();
+	let none = repeat(vec![utf8("arg0", ["x"]), none_typed("arg1", ValueType::Int32, 1)], 1).unwrap();
 	assert_eq!(ColumnView::try_from(&none).unwrap().get_value(0), Value::none_of(ValueType::Utf8));
 }

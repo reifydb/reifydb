@@ -12,7 +12,7 @@ fn casts_utf8_values() {
 
 #[test]
 fn rejects_non_string_values() {
-	let cfg = config(vec![("n", Value::Uint4(1)), ("f", Value::float64(1.0)), ("b", Value::Bool(true))]);
+	let cfg = config(vec![("n", Value::Uint32(1)), ("f", Value::float64(1.0)), ("b", Value::Bool(true))]);
 	assert_eq!(rejected(cfg.str("n"), "n"), "CONV_006", "integers are not strings");
 	assert_eq!(rejected(cfg.str("f"), "f"), "CONV_006", "floats are not strings");
 	assert_eq!(rejected(cfg.str("b"), "b"), "CONV_006", "booleans are not strings");
@@ -20,7 +20,7 @@ fn rejects_non_string_values() {
 
 #[test]
 fn str_or_returns_default_on_absent_and_refuses_mistyped() {
-	let cfg = config(vec![("present", Value::utf8("vwap")), ("wrong", Value::Uint4(1))]);
+	let cfg = config(vec![("present", Value::utf8("vwap")), ("wrong", Value::Uint32(1))]);
 	assert_eq!(cfg.str_or("present", "base_mint").unwrap(), "vwap");
 	assert_eq!(cfg.str_or("absent", "base_mint").unwrap(), "base_mint");
 	assert_eq!(
@@ -38,6 +38,6 @@ fn require_returns_value_when_present() {
 
 #[test]
 fn require_str_errors_on_wrong_type() {
-	let cfg = config(vec![("k", Value::Uint4(1))]);
+	let cfg = config(vec![("k", Value::Uint32(1))]);
 	assert_eq!(rejected(cfg.require_str("k"), "k"), "CONV_006");
 }

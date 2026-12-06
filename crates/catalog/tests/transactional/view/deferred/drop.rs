@@ -5,17 +5,17 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
-const SETUP_V_A: &str = "CREATE DEFERRED VIEW vns_drop_a::v { id: int4 } AS { FROM vns_drop_a::src MAP { id: id } }";
-const SETUP_V_B: &str = "CREATE DEFERRED VIEW vns_drop_b::v { id: int4 } AS { FROM vns_drop_b::src MAP { id: id } }";
-const SETUP_V_C: &str = "CREATE DEFERRED VIEW vns_drop_c::v { id: int4 } AS { FROM vns_drop_c::src MAP { id: id } }";
-const SETUP_V_D: &str = "CREATE DEFERRED VIEW vns_drop_d::v { id: int4 } AS { FROM vns_drop_d::src MAP { id: id } }";
+const SETUP_V_A: &str = "CREATE DEFERRED VIEW vns_drop_a::v { id: int32 } AS { FROM vns_drop_a::src MAP { id: id } }";
+const SETUP_V_B: &str = "CREATE DEFERRED VIEW vns_drop_b::v { id: int32 } AS { FROM vns_drop_b::src MAP { id: id } }";
+const SETUP_V_C: &str = "CREATE DEFERRED VIEW vns_drop_c::v { id: int32 } AS { FROM vns_drop_c::src MAP { id: id } }";
+const SETUP_V_D: &str = "CREATE DEFERRED VIEW vns_drop_d::v { id: int32 } AS { FROM vns_drop_d::src MAP { id: id } }";
 
 #[test]
 fn uncommitted_drop_is_reflected_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_drop_a");
-	t.admin("CREATE TABLE vns_drop_a::src { id: int4 }");
+	t.admin("CREATE TABLE vns_drop_a::src { id: int32 }");
 	t.admin(SETUP_V_A);
 
 	let ns_id = {
@@ -45,7 +45,7 @@ fn rolled_back_drop_leaves_view_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_drop_b");
-	t.admin("CREATE TABLE vns_drop_b::src { id: int4 }");
+	t.admin("CREATE TABLE vns_drop_b::src { id: int32 }");
 	t.admin(SETUP_V_B);
 
 	let ns_id = {
@@ -74,7 +74,7 @@ fn committed_drop_is_invisible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_drop_c");
-	t.admin("CREATE TABLE vns_drop_c::src { id: int4 }");
+	t.admin("CREATE TABLE vns_drop_c::src { id: int32 }");
 	t.admin(SETUP_V_C);
 
 	let ns_id = {
@@ -103,7 +103,7 @@ fn uncommitted_drop_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_drop_d");
-	t.admin("CREATE TABLE vns_drop_d::src { id: int4 }");
+	t.admin("CREATE TABLE vns_drop_d::src { id: int32 }");
 	t.admin(SETUP_V_D);
 
 	let ns_id = {

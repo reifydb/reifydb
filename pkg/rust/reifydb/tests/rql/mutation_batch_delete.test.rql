@@ -4,7 +4,7 @@
 # Batch delete mutation tracking — DELETE affecting multiple rows generates one record per row
 
 CREATE NAMESPACE tbd;
-CREATE TABLE tbd::items { id: int4, active: int4 };
+CREATE TABLE tbd::items { id: int32, active: int32 };
 INSERT tbd::items [{ id: 1, active: 0 }, { id: 2, active: 0 }, { id: 3, active: 1 }];
 
 CREATE TEST tbd::batch_delete_tracking {

@@ -68,9 +68,9 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlTokenize {
 		}
 
 		Ok(batch(vec![
-			factory::int4("idx", idx_col),
-			factory::int4("line", line_col),
-			factory::int4("column", column_col),
+			factory::int32("idx", idx_col),
+			factory::int32("line", line_col),
+			factory::int32("column", column_col),
 			factory::utf8("kind", kind_col),
 			factory::utf8("value", value_col),
 		])?)

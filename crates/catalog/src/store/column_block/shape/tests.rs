@@ -8,7 +8,7 @@ use super::{deserialize_partition_values, deserialize_stats, serialize_partition
 
 #[test]
 fn test_partition_values_round_trip_preserves_value_types() {
-	let original = vec![Value::Utf8("us".to_string()), Value::Uint64(1), Value::Int4(-1)];
+	let original = vec![Value::Utf8("us".to_string()), Value::Uint64(1), Value::Int32(-1)];
 	let decoded = deserialize_partition_values(&serialize_partition_values(&original));
 	assert_eq!(decoded, original);
 }
@@ -24,8 +24,8 @@ fn test_stats_round_trip_preserves_none_min_max() {
 	let original = vec![
 		ColumnStats {
 			column: "value".to_string(),
-			min: Some(Value::Int4(-5)),
-			max: Some(Value::Int4(9)),
+			min: Some(Value::Int32(-5)),
+			max: Some(Value::Int32(9)),
 			none_count: 2,
 		},
 		ColumnStats {

@@ -106,9 +106,9 @@ fn specs() -> Vec<Spec> {
 	vec![
 		Spec {
 			name: "id",
-			input: Some(option(ValueType::Int4)),
-			target: ValueType::Int4,
-			values: vec![Value::Int4(1), none(ValueType::Int4), Value::Int4(3), none(ValueType::Int4)],
+			input: Some(option(ValueType::Int32)),
+			target: ValueType::Int32,
+			values: vec![Value::Int32(1), none(ValueType::Int32), Value::Int32(3), none(ValueType::Int32)],
 			auto_increment: true,
 			dictionary: false,
 		},
@@ -146,9 +146,9 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"i4",
-			option(ValueType::Int4),
-			option(ValueType::Int4),
-			vec![none(ValueType::Int4), Value::Int4(2), none(ValueType::Int4), Value::Int4(-4)],
+			option(ValueType::Int32),
+			option(ValueType::Int32),
+			vec![none(ValueType::Int32), Value::Int32(2), none(ValueType::Int32), Value::Int32(-4)],
 		),
 		spec(
 			"i8",
@@ -171,7 +171,7 @@ fn specs() -> Vec<Spec> {
 		spec(
 			"u2",
 			ValueType::Uint2,
-			ValueType::Uint4,
+			ValueType::Uint32,
 			vec![Value::Uint2(0), Value::Uint2(u16::MAX), Value::Uint2(1), Value::Uint2(2)],
 		),
 		spec(
@@ -193,13 +193,13 @@ fn specs() -> Vec<Spec> {
 		),
 		spec(
 			"f4",
-			ValueType::Float4,
-			ValueType::Float4,
+			ValueType::Float32,
+			ValueType::Float32,
 			vec![
-				Value::float4(1.5_f32),
-				Value::float4(-2.5_f32),
-				Value::float4(0.0_f32),
-				Value::float4(3.25_f32),
+				Value::float32(1.5_f32),
+				Value::float32(-2.5_f32),
+				Value::float32(0.0_f32),
+				Value::float32(3.25_f32),
 			],
 		),
 		spec(
@@ -211,7 +211,7 @@ fn specs() -> Vec<Spec> {
 		spec(
 			"f84",
 			ValueType::Float64,
-			ValueType::Float4,
+			ValueType::Float32,
 			vec![Value::float64(1.5), Value::float64(-0.25), Value::float64(2.0), Value::float64(8.0)],
 		),
 		spec(
@@ -284,7 +284,7 @@ fn specs() -> Vec<Spec> {
 		spec(
 			"txt",
 			ValueType::Utf8,
-			ValueType::Int4,
+			ValueType::Int32,
 			vec![
 				Value::Utf8("12".into()),
 				Value::Utf8("-7".into()),
@@ -295,7 +295,7 @@ fn specs() -> Vec<Spec> {
 		Spec {
 			name: "gone",
 			input: None,
-			target: option(ValueType::Int4),
+			target: option(ValueType::Int32),
 			values: vec![],
 			auto_increment: false,
 			dictionary: false,

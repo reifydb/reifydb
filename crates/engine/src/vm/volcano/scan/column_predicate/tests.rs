@@ -104,11 +104,11 @@ fn the_tag_clause_names_the_block_column() {
 
 #[test]
 fn the_key_clause_carries_the_declared_key_type() {
-	let series = series_with(integer_key(), vec![column("k", ValueType::Int4)], None);
+	let series = series_with(integer_key(), vec![column("k", ValueType::Int32)], None);
 	let predicate = series_scan_predicate(&series, Some(10), None, None).unwrap();
 	match predicate {
-		Predicate::GtEq(_, value) => assert_eq!(value, Value::Int4(10)),
-		other => panic!("expected GtEq carrying an Int4, got {other:?}"),
+		Predicate::GtEq(_, value) => assert_eq!(value, Value::Int32(10)),
+		other => panic!("expected GtEq carrying an Int32, got {other:?}"),
 	}
 }
 

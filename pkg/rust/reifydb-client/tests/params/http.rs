@@ -30,40 +30,40 @@ where
 }
 
 #[test]
-fn a_present_int4_param_echoes_as_int4() {
+fn a_present_int32_param_echoes_as_int32() {
 	run(|client| async move {
-		let frames = client.query("MAP { v: $1 }", Some(ordinal(Value::Int4(5)))).await.unwrap();
-		assert_echoed(&frames, ValueType::Int4, Value::Int4(5));
+		let frames = client.query("MAP { v: $1 }", Some(ordinal(Value::Int32(5)))).await.unwrap();
+		assert_echoed(&frames, ValueType::Int32, Value::Int32(5));
 
-		let frames = client.query("MAP { v: $v }", Some(named(Value::Int4(5)))).await.unwrap();
-		assert_echoed(&frames, ValueType::Int4, Value::Int4(5));
+		let frames = client.query("MAP { v: $v }", Some(named(Value::Int32(5)))).await.unwrap();
+		assert_echoed(&frames, ValueType::Int32, Value::Int32(5));
 	});
 }
 
 #[test]
-fn a_none_of_int4_param_echoes_as_a_none_of_int4() {
+fn a_none_of_int32_param_echoes_as_a_none_of_int32() {
 	run(|client| async move {
-		let none = Value::none_of(ValueType::Int4);
+		let none = Value::none_of(ValueType::Int32);
 		let frames = client.query("MAP { v: $1 }", Some(ordinal(none.clone()))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int4), none.clone());
+		assert_echoed(&frames, option(ValueType::Int32), none.clone());
 
 		let frames = client.query("MAP { v: $v }", Some(named(none.clone()))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int4), none);
+		assert_echoed(&frames, option(ValueType::Int32), none);
 	});
 }
 
 #[test]
-fn a_none_of_option_int4_param_echoes_as_a_none_of_int4() {
-	// The wire carries the two-layer type Option(Option(Int4)), and the server decodes it into
-	// a none of Option(Int4); the engine then folds the outer none into the column, so the
-	// echoed column is a single-layer Option(Int4) holding a none of Int4.
+fn a_none_of_option_int32_param_echoes_as_a_none_of_int32() {
+	// The wire carries the two-layer type Option(Option(Int32)), and the server decodes it into
+	// a none of Option(Int32); the engine then folds the outer none into the column, so the
+	// echoed column is a single-layer Option(Int32) holding a none of Int32.
 	run(|client| async move {
-		let none = Value::none_of(option(ValueType::Int4));
+		let none = Value::none_of(option(ValueType::Int32));
 		let frames = client.query("MAP { v: $1 }", Some(ordinal(none.clone()))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int4), Value::none_of(ValueType::Int4));
+		assert_echoed(&frames, option(ValueType::Int32), Value::none_of(ValueType::Int32));
 
 		let frames = client.query("MAP { v: $v }", Some(named(none))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int4), Value::none_of(ValueType::Int4));
+		assert_echoed(&frames, option(ValueType::Int32), Value::none_of(ValueType::Int32));
 	});
 }
 

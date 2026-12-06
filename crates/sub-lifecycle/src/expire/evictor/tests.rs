@@ -197,7 +197,7 @@ fn put_partitioned_row(
 fn two_rows_a_millisecond_apart_expire_independently() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 
 	test.command("INSERT test::t [{ v: 1 }]");
 	let first_write = test.mock_clock().now();
@@ -227,7 +227,7 @@ fn two_rows_a_millisecond_apart_expire_independently() {
 fn a_row_one_nanosecond_inside_its_ttl_survives_the_boundary_tick() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 
 	test.command("INSERT test::t [{ v: 1 }]");
 	let first_write = test.mock_clock().now();
@@ -257,7 +257,7 @@ fn a_row_one_nanosecond_inside_its_ttl_survives_the_boundary_tick() {
 fn an_expired_primary_key_row_frees_its_key_for_a_new_insert() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { id: int4, v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { id: int32, v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.admin("CREATE PRIMARY KEY ON test::t { id }");
 	test.command("INSERT test::t [{ id: 1, v: 1 }]");
 	age_past_ttl(&test);
@@ -274,7 +274,7 @@ fn an_expired_primary_key_row_frees_its_key_for_a_new_insert() {
 fn an_expired_primary_key_row_frees_its_key_without_a_commit_entry() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { id: int4, v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { id: int32, v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.admin("CREATE PRIMARY KEY ON test::t { id }");
 	test.command("INSERT test::t [{ id: 1, v: 1 }]");
 	age_past_ttl(&test);
@@ -391,7 +391,7 @@ fn table_with_eviction(eviction: &str) -> TestEngine {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin(&format!(
-		"create table test::t {{ v: int4 }} with {{ time: processing, row: {{ ttl: 1h }}{eviction} }}"
+		"create table test::t {{ v: int32 }} with {{ time: processing, row: {{ ttl: 1h }}{eviction} }}"
 	));
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }]");
 	test
@@ -420,7 +420,7 @@ fn ttl_visible_primary_key_removal_is_announced_like_a_delete() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin(
-		"create table test::t { id: int4, v: int4 } with { time: processing, row: { ttl: 1h }, eviction: { ttl: visible } }",
+		"create table test::t { id: int32, v: int32 } with { time: processing, row: { ttl: 1h }, eviction: { ttl: visible } }",
 	);
 	test.admin("CREATE PRIMARY KEY ON test::t { id }");
 	test.command("INSERT test::t [{ id: 1, v: 1 }]");
@@ -444,12 +444,12 @@ fn ttl_visible_primary_key_removal_is_announced_like_a_delete() {
 fn a_table_backed_view_expiry_with_no_running_flow_is_left_in_place() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::src { n: int4 } with { time: processing }");
-	test.admin("create table test::stamped { n: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::src { n: int32 } with { time: processing }");
+	test.admin("create table test::stamped { n: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.admin(
-		"create deferred view test::v { n: int4 } with { row: { ttl: 1h }, eviction: { ttl: visible } } as { from test::src }",
+		"create deferred view test::v { n: int32 } with { row: { ttl: 1h }, eviction: { ttl: visible } } as { from test::src }",
 	);
-	test.admin("create deferred view test::d { n: int4 } with { row: { ttl: 1h } } as { from test::src }");
+	test.admin("create deferred view test::d { n: int32 } with { row: { ttl: 1h } } as { from test::src }");
 	test.command("INSERT test::stamped [{ n: 1 }]");
 	let seeded = storage_rows(&test, table_storage_by_name(&test, "stamped"), false);
 	assert_eq!(seeded.len(), 1, "precondition: one stamped row");
@@ -495,7 +495,7 @@ fn ttl_visible_ringbuffer_expiry_announces_each_old_row() {
 		let test = TestEngine::new();
 		test.admin("create namespace test;");
 		test.admin(&format!(
-			"CREATE RINGBUFFER test::rb {{ v: int4 }} WITH {{ time: processing, capacity: 100, row: {{ ttl: 1h }}{eviction} }}"
+			"CREATE RINGBUFFER test::rb {{ v: int32 }} WITH {{ time: processing, capacity: 100, row: {{ ttl: 1h }}{eviction} }}"
 		));
 		test.command("INSERT test::rb [{ v: 1 }, { v: 2 }]");
 		let storage = StorageId::RingBuffer(ringbuffer_by_name(&test, "rb").id);
@@ -517,7 +517,7 @@ fn ttl_visible_series_expiry_announces_each_old_row_and_keeps_the_count() {
 		let test = TestEngine::new();
 		test.admin("create namespace test;");
 		test.admin(&format!(
-			"create series test::s {{ ts: datetime, v: int4 }} WITH {{ time: processing, key: ts, row: {{ ttl: 1h }}{eviction} }}"
+			"create series test::s {{ ts: datetime, v: int32 }} WITH {{ time: processing, key: ts, row: {{ ttl: 1h }}{eviction} }}"
 		));
 		test.command(
 			"INSERT test::s [{ ts: datetime::from_epoch_millis(1000), v: 1 }, { ts: datetime::from_epoch_millis(2000), v: 2 }]",
@@ -536,7 +536,7 @@ fn ttl_visible_series_expiry_announces_each_old_row_and_keeps_the_count() {
 fn table_drop_mode_evicts_rows_silently_without_a_commit_entry() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }]");
 	age_past_ttl(&test);
 
@@ -562,7 +562,7 @@ fn partitioned_ringbuffer_delete_mode_maintains_partition_metadata() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin(
-		"CREATE RINGBUFFER test::rb { a: utf8, v: int4 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { a } } }",
+		"CREATE RINGBUFFER test::rb { a: utf8, v: int32 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { a } } }",
 	);
 	test.command("INSERT test::rb [{ a: \"us\", v: 1 }, { a: \"us\", v: 2 }, { a: \"us\", v: 3 }]");
 	test.command("INSERT test::rb [{ a: \"eu\", v: 10 }, { a: \"eu\", v: 20 }]");
@@ -589,7 +589,9 @@ fn partitioned_ringbuffer_delete_mode_maintains_partition_metadata() {
 fn plain_ringbuffer_delete_mode_evicts_and_keeps_its_drained_metadata() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("CREATE RINGBUFFER test::rb { v: int4 } WITH { time: processing, capacity: 100, row: { ttl: 1h } }");
+	test.admin(
+		"CREATE RINGBUFFER test::rb { v: int32 } WITH { time: processing, capacity: 100, row: { ttl: 1h } }",
+	);
 	test.command("INSERT test::rb [{ v: 1 }, { v: 2 }]");
 	age_past_ttl(&test);
 	test.command("INSERT test::rb [{ v: 3 }]");
@@ -616,7 +618,9 @@ fn plain_ringbuffer_delete_mode_evicts_and_keeps_its_drained_metadata() {
 fn plain_ringbuffer_drop_mode_evicts_and_maintains_metadata() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("CREATE RINGBUFFER test::rb { v: int4 } WITH { time: processing, capacity: 100, row: { ttl: 1h } }");
+	test.admin(
+		"CREATE RINGBUFFER test::rb { v: int32 } WITH { time: processing, capacity: 100, row: { ttl: 1h } }",
+	);
 	test.command("INSERT test::rb [{ v: 1 }, { v: 2 }]");
 	age_past_ttl(&test);
 	test.command("INSERT test::rb [{ v: 3 }]");
@@ -635,7 +639,7 @@ fn plain_ringbuffer_drop_mode_evicts_and_maintains_metadata() {
 fn budget_bounds_the_tick_and_cursor_resumes_on_the_next() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
 	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }, { v: 5 }]");
@@ -717,7 +721,7 @@ fn a_conflict_reports_backlog_spends_budget_and_clears_cursors() {
 fn a_row_expiry_floor_the_clock_cannot_place_evicts_nothing() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }]");
 
 	let now = DateTime::MIN.checked_add(ValueDuration::from_milliseconds(1).unwrap()).unwrap();
@@ -736,7 +740,7 @@ fn a_row_expiry_floor_the_clock_cannot_place_evicts_nothing() {
 fn series_eviction_never_loses_the_count_of_an_unchecked_bulk_landing_mid_batch() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create series test::s { k: int64, v: int4 } WITH { time: processing, key: k, row: { ttl: 1h } }");
+	test.admin("create series test::s { k: int64, v: int32 } WITH { time: processing, key: k, row: { ttl: 1h } }");
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(50));
 	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1_000));
 	let expired: Vec<String> = (0..4_000).map(|k| format!("{{ k: {k}, v: 1 }}")).collect();
@@ -774,7 +778,7 @@ fn series_delete_mode_evicts_rows_and_decrements_row_count() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin(
-		"create series test::s { ts: datetime, v: int4 } WITH { time: processing, key: ts, row: { ttl: 1h } }",
+		"create series test::s { ts: datetime, v: int32 } WITH { time: processing, key: ts, row: { ttl: 1h } }",
 	);
 	test.command(
 		"INSERT test::s [{ ts: datetime::from_epoch_millis(1000), v: 1 }, { ts: datetime::from_epoch_millis(2000), v: 2 }]",
@@ -798,9 +802,11 @@ fn series_delete_mode_evicts_rows_and_decrements_row_count() {
 fn dml_delete_and_evictor_produce_identical_ringbuffer_metadata() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("CREATE RINGBUFFER test::dml { a: utf8, v: int4 } WITH { capacity: 100, partition: { by: { a } } }");
 	test.admin(
-		"CREATE RINGBUFFER test::evicted { a: utf8, v: int4 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { a } } }",
+		"CREATE RINGBUFFER test::dml { a: utf8, v: int32 } WITH { capacity: 100, partition: { by: { a } } }",
+	);
+	test.admin(
+		"CREATE RINGBUFFER test::evicted { a: utf8, v: int32 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { a } } }",
 	);
 	for rql in [
 		"INSERT test::dml [{ a: \"us\", v: 0 }, { a: \"us\", v: 1 }, { a: \"us\", v: 2 }]",
@@ -837,13 +843,13 @@ fn dml_delete_and_evictor_produce_identical_ringbuffer_metadata() {
 fn ring_buffer_backed_views_are_skipped_they_are_owned_by_the_sink_operator() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::src { base: utf8, n: int4 }");
+	test.admin("create table test::src { base: utf8, n: int32 }");
 
 	test.admin(
-		"create deferred ringbuffer view test::rb { base: utf8, n: int4 } WITH { capacity: 100, row: { ttl: 1h }, partition: { by: { base } } } as { from test::src }",
+		"create deferred ringbuffer view test::rb { base: utf8, n: int32 } WITH { capacity: 100, row: { ttl: 1h }, partition: { by: { base } } } as { from test::src }",
 	);
 	test.admin(
-		"CREATE RINGBUFFER test::standalone { base: utf8, n: int4 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { base } } }",
+		"CREATE RINGBUFFER test::standalone { base: utf8, n: int32 } WITH { time: processing, capacity: 100, row: { ttl: 1h }, partition: { by: { base } } }",
 	);
 	test.command("INSERT test::standalone [{ base: \"us\", n: 1 }]");
 
@@ -882,9 +888,9 @@ fn ring_buffer_backed_views_are_skipped_they_are_owned_by_the_sink_operator() {
 fn table_backed_view_rows_with_no_running_flow_are_left_in_place() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::src { n: int4 } with { time: processing }");
-	test.admin("create table test::stamped { n: int4 } with { time: processing, row: { ttl: 1h } }");
-	test.admin("create deferred view test::v { n: int4 } with { row: { ttl: 1h } } as { from test::src }");
+	test.admin("create table test::src { n: int32 } with { time: processing }");
+	test.admin("create table test::stamped { n: int32 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create deferred view test::v { n: int32 } with { row: { ttl: 1h } } as { from test::src }");
 	test.command("INSERT test::stamped [{ n: 1 }]");
 
 	let view = StorageId::View(view_by_name(&test, "v").id());
@@ -911,7 +917,7 @@ fn table_backed_view_rows_with_no_running_flow_are_left_in_place() {
 fn budget_exhausted_with_a_live_cursor_yields_for_catchup() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
 	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }, { v: 5 }, { v: 6 }]");
@@ -936,8 +942,8 @@ fn budget_exhausted_with_a_live_cursor_yields_for_catchup() {
 fn budget_exhausted_at_an_object_boundary_yields_on_unvisited_work() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t1 { v: int4 } with { time: processing, row: { ttl: 1h } }");
-	test.admin("create table test::t2 { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t1 { v: int32 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t2 { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
 	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1));
 	test.command("INSERT test::t1 [{ v: 1 }, { v: 2 }]");
@@ -965,7 +971,7 @@ fn a_pass_over_objects_with_nothing_to_evict_reports_exhausted() {
 	test.admin("create namespace test;");
 	for name in ["t1", "t2", "t3", "t4"] {
 		test.admin(&format!(
-			"create table test::{name} {{ v: int4 }} with {{ time: processing, row: {{ ttl: 1h }} }}"
+			"create table test::{name} {{ v: int32 }} with {{ time: processing, row: {{ ttl: 1h }} }}"
 		));
 	}
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
@@ -999,7 +1005,7 @@ fn every_object_is_visited_across_ticks_when_backlog_exceeds_the_budget() {
 	test.admin("create namespace test;");
 	for name in ["t1", "t2", "t3", "t4"] {
 		test.admin(&format!(
-			"create table test::{name} {{ v: int4 }} with {{ time: processing, row: {{ ttl: 1h }} }}"
+			"create table test::{name} {{ v: int32 }} with {{ time: processing, row: {{ ttl: 1h }} }}"
 		));
 		test.command(&format!(
 			"INSERT test::{name} [{{ v: 1 }}, {{ v: 2 }}, {{ v: 3 }}, {{ v: 4 }}, {{ v: 5 }}, {{ v: 6 }}]"
@@ -1028,8 +1034,8 @@ fn every_object_is_visited_across_ticks_when_backlog_exceeds_the_budget() {
 fn the_reported_floor_spans_every_eligible_object_not_only_the_visited_ones() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::short { v: int4 } with { time: processing, row: { ttl: 1h } }");
-	test.admin("create table test::long { v: int4 } with { time: processing, row: { ttl: 4h } }");
+	test.admin("create table test::short { v: int32 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::long { v: int32 } with { time: processing, row: { ttl: 4h } }");
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
 	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1));
 
@@ -1064,8 +1070,8 @@ fn the_reported_floor_spans_every_eligible_object_not_only_the_visited_ones() {
 fn the_reported_floor_does_not_regress_when_the_rotation_reaches_a_longer_ttl() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::short { v: int4 } with { time: processing, row: { ttl: 1h } }");
-	test.admin("create table test::long { v: int4 } with { time: processing, row: { ttl: 4h } }");
+	test.admin("create table test::short { v: int32 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::long { v: int32 } with { time: processing, row: { ttl: 4h } }");
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(2));
 	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(1));
 
@@ -1115,7 +1121,7 @@ fn the_reported_floor_does_not_regress_when_the_rotation_reaches_a_longer_ttl() 
 fn unresolvable_floor_returns_exhausted_not_yielded() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }]");
 
 	let now = DateTime::MIN.checked_add(ValueDuration::from_milliseconds(1).unwrap()).unwrap();
@@ -1155,12 +1161,12 @@ fn object_with_row_ttl(engine: &StandardEngine, nanos: i64) -> StorageId {
 fn a_deferred_view_registers_its_row_ttl_whether_or_not_it_declares_persistence() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::src { base: utf8, n: int4 } with { time: processing }");
+	test.admin("create table test::src { base: utf8, n: int32 } with { time: processing }");
 	test.admin(
-		"create deferred view test::implicit { base: utf8, n: int4 } with { row: { ttl: 1h } } as { from test::src }",
+		"create deferred view test::implicit { base: utf8, n: int32 } with { row: { ttl: 1h } } as { from test::src }",
 	);
 	test.admin(
-		"create deferred view test::explicit { base: utf8, n: int4 } with { row: { ttl: 2h, persistent: false } } as { from test::src }",
+		"create deferred view test::explicit { base: utf8, n: int32 } with { row: { ttl: 2h, persistent: false } } as { from test::src }",
 	);
 
 	let registered = registered_row_ttls(&test);
@@ -1179,7 +1185,7 @@ fn a_deferred_view_registers_its_row_ttl_whether_or_not_it_declares_persistence(
 fn a_view_group_member_registers_its_own_persistent_flag() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::events { id: int4, ts: datetime } with { time: event(ts) }");
+	test.admin("create table test::events { id: int32, ts: datetime } with { time: event(ts) }");
 	test.admin(
 		"create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g1, duration: 1s, row: { ttl: 1h, persistent: false } }, { view: test::g2, duration: 1m, row: { ttl: 2h } } ] } as { from test::events window tumbling { c: math::count(id) } }",
 	);
@@ -1200,9 +1206,9 @@ fn a_view_group_member_registers_its_own_persistent_flag() {
 fn a_cold_catalog_cache_recovers_a_declared_row_ttl_from_storage() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::src { base: utf8, n: int4 } with { time: processing }");
+	test.admin("create table test::src { base: utf8, n: int32 } with { time: processing }");
 	test.admin(
-		"create deferred view test::implicit { base: utf8, n: int4 } with { row: { ttl: 1h } } as { from test::src }",
+		"create deferred view test::implicit { base: utf8, n: int32 } with { row: { ttl: 1h } } as { from test::src }",
 	);
 
 	let object = object_with_row_ttl(&test, HOUR_NANOS);
@@ -1278,7 +1284,7 @@ fn no_handoff(received: &Handoffs) -> bool {
 }
 
 fn stamped_bytes(test: &TestEngine) -> EncodedBytes {
-	test.admin("create table test::stamped { n: int4 } with { time: processing }");
+	test.admin("create table test::stamped { n: int32 } with { time: processing }");
 	test.command("INSERT test::stamped [{ n: 1 }]");
 	let seeded = storage_rows(test, table_storage_by_name(test, "stamped"), false);
 	assert_eq!(seeded.len(), 1, "precondition: the insert must have produced exactly one stamped row");
@@ -1287,7 +1293,7 @@ fn stamped_bytes(test: &TestEngine) -> EncodedBytes {
 
 fn ttl_view(test: &TestEngine, name: &str, with: &str, rows: u64, bytes: &EncodedBytes) -> ViewId {
 	test.admin(&format!(
-		"create deferred view test::{name} {{ n: int4 }} with {{ row: {{ ttl: 1h }}{with} }} as {{ from test::src }}"
+		"create deferred view test::{name} {{ n: int32 }} with {{ row: {{ ttl: 1h }}{with} }} as {{ from test::src }}"
 	));
 	let view = view_by_name(test, name).id();
 	for row in 1..=rows {
@@ -1299,7 +1305,7 @@ fn ttl_view(test: &TestEngine, name: &str, with: &str, rows: u64, bytes: &Encode
 fn view_test() -> (TestEngine, EncodedBytes) {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("create table test::src { n: int4 } with { time: processing }");
+	test.admin("create table test::src { n: int32 } with { time: processing }");
 	let bytes = stamped_bytes(&test);
 	(test, bytes)
 }
@@ -1347,7 +1353,7 @@ fn a_table_backlog_still_yields_next_to_handed_off_views() {
 	let (test, bytes) = view_test();
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(1));
 	test.set_config(ConfigKey::ExpireMaxBatchesPerTick, Value::Uint64(2));
-	test.admin("create table test::t { v: int4 } with { time: processing, row: { ttl: 1h } }");
+	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test.command("INSERT test::t [{ v: 1 }, { v: 2 }, { v: 3 }]");
 	let view = ttl_view(&test, "v", "", 3, &bytes);
 	let _received = record_handoffs(&test, view);

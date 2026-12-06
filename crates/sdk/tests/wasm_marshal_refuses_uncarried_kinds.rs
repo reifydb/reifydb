@@ -10,7 +10,7 @@ use reifydb_sdk::common::extern_wasm::{
 
 fn guest_bytes_of_kind(kind: ValueKind) -> Vec<u8> {
 	// Only the type code may differ from valid guest bytes, otherwise the error could come from bad data instead.
-	let mut bytes = marshal_columns_to_bytes(&[factory::int4("c", [1, 2])], 2, &[]).unwrap();
+	let mut bytes = marshal_columns_to_bytes(&[factory::int32("c", [1, 2])], 2, &[]).unwrap();
 	let mut descriptor = ExternWasmColumn::read_from_bytes(&bytes[EXTERN_WASM_COLUMNS_HEADER_SIZE..]);
 	descriptor.type_code = kind.byte();
 	descriptor.write_at(&mut bytes, EXTERN_WASM_COLUMNS_HEADER_SIZE);

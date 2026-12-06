@@ -2,7 +2,7 @@
 # This file is licensed under the Apache-2.0, see license.md file
 
 (admin 'CREATE NAMESPACE test')
-(admin 'CREATE TABLE test::t { id: int4, name: utf8, team_id: Option(int64) }')
+(admin 'CREATE TABLE test::t { id: int32, name: utf8, team_id: Option(int64) }')
 (command 'INSERT test::t [{ id: 1, name: "alice" }]')
 command 'from test::t'
 ---

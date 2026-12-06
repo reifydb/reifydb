@@ -130,9 +130,9 @@ impl Shape {
 		match self {
 			Shape::Filter {
 				..
-			} => vec![Value::Int4(row.identity()), Value::Int64(row.value)],
-			Shape::Map => vec![Value::Int4(row.identity()), derived],
-			Shape::Extend => vec![Value::Int4(row.identity()), Value::Int64(row.value), derived],
+			} => vec![Value::Int32(row.identity()), Value::Int64(row.value)],
+			Shape::Map => vec![Value::Int32(row.identity()), derived],
+			Shape::Extend => vec![Value::Int32(row.identity()), Value::Int64(row.value), derived],
 		}
 	}
 }

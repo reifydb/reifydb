@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
-import {Int4Value, ListValue, NoneValue, RecordValue, Utf8Value} from '../../src';
+import {Int32Value, ListValue, NoneValue, RecordValue, Utf8Value} from '../../src';
 
 function region(): RecordValue {
     return new RecordValue({id: new Utf8Value('us'), label: new Utf8Value('US')});
@@ -49,7 +49,7 @@ describe('RecordValue', () => {
         });
 
         it('should not be equal to a non-RecordValue', () => {
-            expect(region().equals(new Int4Value(1))).toBe(false);
+            expect(region().equals(new Int32Value(1))).toBe(false);
         });
     });
 
@@ -77,8 +77,8 @@ describe('RecordValue', () => {
     describe('none fields', () => {
         it('types a none field as its option, not None, so the server can decode it', () => {
             // The server has no None type id; a record param carrying one is refused outright.
-            const record = new RecordValue({id: new Int4Value(1), note: new NoneValue('Utf8')});
-            expect(record.type).toEqual({Record: [{name: 'id', type: 'Int4'}, {name: 'note', type: {Option: 'Utf8'}}]});
+            const record = new RecordValue({id: new Int32Value(1), note: new NoneValue('Utf8')});
+            expect(record.type).toEqual({Record: [{name: 'id', type: 'Int32'}, {name: 'note', type: {Option: 'Utf8'}}]});
             expect(record.encode().type).toEqual(record.type);
         });
 

@@ -63,7 +63,7 @@ fn dictionary_fixture() -> (Catalog, AdminTransaction, Dictionary) {
 				name: Fragment::internal("pools"),
 				namespace: namespace.id(),
 				value_type: ValueType::Utf8,
-				id_type: ValueType::Uint4,
+				id_type: ValueType::Uint32,
 			},
 		)
 		.unwrap();
@@ -83,24 +83,24 @@ fn utf8(text: &str) -> Value {
 
 #[test]
 fn a_value_of_another_integer_width_hashes_as_the_declared_type() {
-	let keys = [key("$1", ValueType::Int4)];
+	let keys = [key("$1", ValueType::Int32)];
 
-	assert_eq!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int4(3)])));
-	assert_eq!(chosen(&keys, vec![("1", Value::Uint1(3))]), ScanPartitions::One(Partition::of(&[Value::Int4(3)])));
+	assert_eq!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int32(3)])));
+	assert_eq!(chosen(&keys, vec![("1", Value::Uint1(3))]), ScanPartitions::One(Partition::of(&[Value::Int32(3)])));
 	assert_ne!(chosen(&keys, vec![("1", Value::Int64(3))]), ScanPartitions::One(Partition::of(&[Value::Int64(3)])));
 }
 
 #[test]
 fn a_value_that_cannot_be_the_declared_type_exactly_is_not_pruned() {
-	let int4 = [key("$1", ValueType::Int4)];
+	let int32 = [key("$1", ValueType::Int32)];
 	let utf8 = [key("$1", ValueType::Utf8)];
 
-	assert_eq!(chosen(&int4, vec![("1", Value::Int64(5_000_000_000))]), ScanPartitions::All);
-	assert_eq!(chosen(&int4, vec![("1", Value::Utf8("3".to_string()))]), ScanPartitions::All);
-	assert_eq!(chosen(&int4, vec![("1", Value::float64(3.0))]), ScanPartitions::All);
-	assert_eq!(chosen(&int4, vec![("1", Value::none())]), ScanPartitions::All);
-	assert_eq!(chosen(&int4, vec![]), ScanPartitions::All);
-	assert_eq!(chosen(&utf8, vec![("1", Value::Int4(3))]), ScanPartitions::All);
+	assert_eq!(chosen(&int32, vec![("1", Value::Int64(5_000_000_000))]), ScanPartitions::All);
+	assert_eq!(chosen(&int32, vec![("1", Value::Utf8("3".to_string()))]), ScanPartitions::All);
+	assert_eq!(chosen(&int32, vec![("1", Value::float64(3.0))]), ScanPartitions::All);
+	assert_eq!(chosen(&int32, vec![("1", Value::none())]), ScanPartitions::All);
+	assert_eq!(chosen(&int32, vec![]), ScanPartitions::All);
+	assert_eq!(chosen(&utf8, vec![("1", Value::Int32(3))]), ScanPartitions::All);
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn same_type_keys_and_constants_hash_together_in_column_order() {
 
 #[test]
 fn a_column_layout_never_prunes() {
-	let keys = [key("$1", ValueType::Int4)];
+	let keys = [key("$1", ValueType::Int32)];
 	let admin = create_test_admin_transaction();
 	let mut query = QueryTransaction::new(
 		admin.multi.begin_query(admin.multi.generate_transaction_id()).unwrap(),
@@ -129,7 +129,7 @@ fn a_column_layout_never_prunes() {
 			&keys,
 			&Catalog::testing(),
 			&mut Transaction::Query(&mut query),
-			&symbols(vec![("1", Value::Int4(3))])
+			&symbols(vec![("1", Value::Int32(3))])
 		)
 		.unwrap(),
 		ScanPartitions::All
@@ -156,7 +156,7 @@ fn a_dictionary_key_never_stored_scans_nothing_not_everything() {
 	let (catalog, mut admin, dictionary) = dictionary_fixture();
 	admin.intern_values(&dictionary, vec![utf8("pool-a")]).unwrap();
 	let miss = [through(&dictionary, key("$pool", ValueType::Utf8))];
-	let with_other = [through(&dictionary, key("$pool", ValueType::Utf8)), key("$tier", ValueType::Int4)];
+	let with_other = [through(&dictionary, key("$pool", ValueType::Utf8)), key("$tier", ValueType::Int32)];
 	let symbols = symbols(vec![("pool", utf8("never")), ("tier", Value::Int64(5_000_000_000))]);
 	let mut txn = Transaction::Admin(&mut admin);
 
@@ -172,7 +172,7 @@ fn an_unresolved_dictionary_key_reads_every_partition() {
 
 	assert_eq!(choose_partition(&keys, &catalog, &mut txn, &symbols(vec![])).unwrap(), ScanPartitions::All);
 	assert_eq!(
-		choose_partition(&keys, &catalog, &mut txn, &symbols(vec![("pool", Value::Int4(3))])).unwrap(),
+		choose_partition(&keys, &catalog, &mut txn, &symbols(vec![("pool", Value::Int32(3))])).unwrap(),
 		ScanPartitions::All
 	);
 }

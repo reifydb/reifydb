@@ -33,7 +33,7 @@ fn an_append_with_an_empty_block_is_query_015() {
 	// An empty append block has nothing to add on the right, so it must be refused instead of panicking the engine.
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE mi");
-	engine.admin("CREATE TABLE mi::t { id: int4 }");
+	engine.admin("CREATE TABLE mi::t { id: int32 }");
 	assert_code(&engine.query_err("FROM mi::t APPEND { }"), "QUERY_015");
 }
 
@@ -43,6 +43,6 @@ fn a_join_with_an_empty_block_is_query_015() {
 	// engine.
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE mi");
-	engine.admin("CREATE TABLE mi::t { id: int4 }");
+	engine.admin("CREATE TABLE mi::t { id: int32 }");
 	assert_code(&engine.query_err("FROM mi::t INNER JOIN { } AS j USING (id, j.id)"), "QUERY_015");
 }

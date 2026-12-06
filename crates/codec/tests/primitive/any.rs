@@ -52,12 +52,12 @@ fn test_any_integers() {
 	let cases: &[Value] = &[
 		Value::Int1(-42),
 		Value::Int2(-1000),
-		Value::Int4(-100000),
+		Value::Int32(-100000),
 		Value::Int64(i64::MIN),
 		Value::Int128(i128::MAX),
 		Value::Uint1(255),
 		Value::Uint2(65535),
-		Value::Uint4(u32::MAX),
+		Value::Uint32(u32::MAX),
 		Value::Uint64(u64::MAX),
 		Value::Uint128(u128::MAX),
 	];
@@ -73,7 +73,7 @@ fn test_any_integers() {
 fn test_any_floats() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 
-	let f4 = Value::Float4(OrderedF32::try_from(PI).unwrap());
+	let f4 = Value::Float32(OrderedF32::try_from(PI).unwrap());
 	let mut row = shape.allocate_pod();
 	shape.set_any(&mut row, 0, &f4);
 	assert_eq!(shape.get_any(&row, 0), f4);
@@ -157,7 +157,7 @@ fn test_any_roundtrip_via_set_get_value() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 
 	let cases: &[Value] =
-		&[Value::Bool(false), Value::Int4(42), Value::Utf8("test".to_string()), Value::Uint64(1234567890)];
+		&[Value::Bool(false), Value::Int32(42), Value::Utf8("test".to_string()), Value::Uint64(1234567890)];
 
 	for inner in cases {
 		let wrapped = Value::any(inner.clone());
@@ -170,7 +170,7 @@ fn test_any_roundtrip_via_set_get_value() {
 
 #[test]
 fn test_any_multiple_fields() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any, ValueType::Int4, ValueType::Any]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any, ValueType::Int32, ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
 	shape.set_any(&mut row, 0, &Value::Utf8("first".to_string()));
@@ -187,8 +187,8 @@ fn test_update_any() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_any(&mut row, 0, &Value::Int4(42));
-	assert_eq!(shape.get_any(&row, 0), Value::Int4(42));
+	shape.set_any(&mut row, 0, &Value::Int32(42));
+	assert_eq!(shape.get_any(&row, 0), Value::Int32(42));
 
 	// An Any field is dynamic, so overwriting it with a different type must resize the
 	// stored slice rather than reinterpret the old bytes.
@@ -204,7 +204,7 @@ fn test_update_any_with_other_dynamic_fields() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any, ValueType::Utf8, ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	shape.set_any(&mut row, 0, &Value::Int4(1));
+	shape.set_any(&mut row, 0, &Value::Int32(1));
 	shape.set_utf8(&mut row, 1, "middle");
 	shape.set_any(&mut row, 2, &Value::Bool(false));
 
@@ -222,7 +222,7 @@ fn test_encode_decode_none_various_inner_types() {
 	// type as well as the absence itself.
 	let cases: &[ValueType] = &[
 		ValueType::Bool,
-		ValueType::Int4,
+		ValueType::Int32,
 		ValueType::Uint64,
 		ValueType::Utf8,
 		ValueType::Blob,

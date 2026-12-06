@@ -1,6 +1,6 @@
 # Every literal error on stats::approx_percentile must fire on an empty table, so it runs before any row is read.
 
-admin 'create table test::empty { g: int4, f: Option(float64), a: int4 }'
+admin 'create table test::empty { g: int32, f: Option(float64), a: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

@@ -10,7 +10,7 @@ fn test_commit_on_success() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::commits { id: int4, val: utf8 }");
+	t.admin("CREATE TABLE test::commits { id: int32, val: utf8 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::commits")
@@ -39,7 +39,7 @@ fn test_rollback_on_error_namespace_not_found() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::data { id: int4 }");
+	t.admin("CREATE TABLE test::data { id: int32 }");
 
 	// The valid insert is staged first, so a per-target commit would leak it past the failure.
 	let mut builder = t.bulk_insert(identity);
@@ -59,7 +59,7 @@ fn test_rollback_on_error_table_not_found() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::real { x: int4 }");
+	t.admin("CREATE TABLE test::real { x: int32 }");
 
 	// A missing table inside an existing namespace must roll the batch back like a missing
 	// namespace does; the two resolve on different paths.
@@ -80,9 +80,9 @@ fn test_multiple_tables_all_succeed() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t1 { a: int4 }");
-	t.admin("CREATE TABLE test::t2 { b: int4 }");
-	t.admin("CREATE TABLE test::t3 { c: int4 }");
+	t.admin("CREATE TABLE test::t1 { a: int32 }");
+	t.admin("CREATE TABLE test::t2 { b: int32 }");
+	t.admin("CREATE TABLE test::t3 { c: int32 }");
 
 	// Per-target counts must stay attributed to their own target, not summed across the batch.
 	let mut builder = t.bulk_insert(identity);
@@ -110,8 +110,8 @@ fn test_mixed_tables_and_ringbuffers_atomic() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::atomic_table { id: int4 }");
-	t.admin("CREATE RINGBUFFER test::atomic_rb { seq: int4 } WITH { capacity: 100 }");
+	t.admin("CREATE TABLE test::atomic_table { id: int32 }");
+	t.admin("CREATE RINGBUFFER test::atomic_rb { seq: int32 } WITH { capacity: 100 }");
 
 	// Tables and ringbuffers write through different paths but must share one transaction.
 	let mut builder = t.bulk_insert(identity);
@@ -134,8 +134,8 @@ fn test_rollback_mixed_batch_on_error() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::rollback_tbl { val: int4 }");
-	t.admin("CREATE RINGBUFFER test::rollback_rb { data: int4 } WITH { capacity: 100 }");
+	t.admin("CREATE TABLE test::rollback_tbl { val: int32 }");
+	t.admin("CREATE RINGBUFFER test::rollback_rb { data: int32 } WITH { capacity: 100 }");
 
 	// A ringbuffer write must roll back with the batch; its capacity eviction is destructive,
 	// so a partial commit would be unrecoverable.

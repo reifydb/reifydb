@@ -8,7 +8,7 @@ import {connect, namespace, waitFor} from './setup';
 import {createTable, readSpec, rowsOf, tableName, waitForReady, waitForRows} from './subscription-helpers';
 
 const ns = namespace('sub_opt');
-const optional = Shape.object({id: Shape.int4(), value: Shape.option(Shape.int4())});
+const optional = Shape.object({id: Shape.int32(), value: Shape.option(Shape.int32())});
 
 describe.each(['frames', 'rbcf'] as const)('subscription option shapes (%s)', format => {
     let client: WsClient;
@@ -27,7 +27,7 @@ describe.each(['frames', 'rbcf'] as const)('subscription option shapes (%s)', fo
 
     async function optionalTable(prefix: string): Promise<string> {
         const name = `${ns}::${tableName(`${prefix}_${format}`)}`;
-        await createTable(client, name, 'id: int4, value: Option(int4)');
+        await createTable(client, name, 'id: int32, value: Option(int32)');
         return name;
     }
 
@@ -106,8 +106,8 @@ describe.each(['frames', 'rbcf'] as const)('subscription option shapes (%s)', fo
 
     it('an optional utf8 column tells an absent value apart from an empty string', async () => {
         const name = `${ns}::${tableName(`optstr_${format}`)}`;
-        await createTable(client, name, 'id: int4, value: Option(utf8)');
-        const shape = Shape.object({id: Shape.int4(), value: Shape.option(Shape.utf8())});
+        await createTable(client, name, 'id: int32, value: Option(utf8)');
+        const shape = Shape.object({id: Shape.int32(), value: Shape.option(Shape.utf8())});
         const rql = `from ${name}`;
         const release = store.subscribe(readSpec(shape, rql), null);
         await waitForReady(store, rql, shape);

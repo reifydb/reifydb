@@ -100,8 +100,8 @@ fn setup() -> TestDb {
 fn slow_flow_does_not_stall_fast_flow() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
-	db.admin("CREATE DEFERRED VIEW app::fast { id: int4 } AS { FROM app::t MAP { id } }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
+	db.admin("CREATE DEFERRED VIEW app::fast { id: int32 } AS { FROM app::t MAP { id } }");
 	db.admin("CREATE DEFERRED VIEW app::slow { seen: int64 } AS { FROM app::t APPLY slow_counter{} }");
 
 	db.command("INSERT app::t [{ id: 1 }, { id: 2 }, { id: 3 }]");

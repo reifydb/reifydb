@@ -9,8 +9,8 @@ fn an_insert_value_written_as_undefined_reports_column_not_found_and_stores_noth
 	// undefined is not RQL, so it must fail as an unknown name rather than silently store a none.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::codes FOR utf8 AS uint4");
-	t.admin("CREATE TABLE test::t { id: int4, code: Option(utf8) with { dictionary: test::codes } }");
+	t.admin("CREATE DICTIONARY test::codes FOR utf8 AS uint32");
+	t.admin("CREATE TABLE test::t { id: int32, code: Option(utf8) with { dictionary: test::codes } }");
 	let rql = "INSERT test::t [{ id: 1, code: undefined }]";
 
 	let result = t.inner().command_as(TestEngine::identity(), rql, Params::None);

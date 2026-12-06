@@ -9,7 +9,7 @@ use reifydb_value::value::{blob::Blob, decimal::Decimal, value_type::ValueType};
 #[test]
 fn test_massive_field_count() {
 	let field_count = 10000;
-	let types: Vec<ValueType> = vec![ValueType::Int4; field_count];
+	let types: Vec<ValueType> = vec![ValueType::Int32; field_count];
 	let shape = RowShape::testing(RowFamily::Pod, &types);
 	let mut row = shape.allocate_pod();
 
@@ -120,7 +120,7 @@ fn test_repeated_clone_stability() {
 fn test_validity_bit_stress() {
 	// Test validity bit handling under stress
 	let field_count = 1000;
-	let types: Vec<ValueType> = vec![ValueType::Int4; field_count];
+	let types: Vec<ValueType> = vec![ValueType::Int32; field_count];
 	let shape = RowShape::testing(RowFamily::Pod, &types);
 	let mut row = shape.allocate_pod();
 

@@ -8,7 +8,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_f32() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 	shape.set::<f32>(&mut row, 0, 1.25f32);
 	assert_eq!(shape.get::<f32>(&row, 0), 1.25f32);
@@ -16,7 +16,7 @@ fn test_set_get_f32() {
 
 #[test]
 fn test_try_get_f32() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<f32>(&row, 0), None);
@@ -27,7 +27,7 @@ fn test_try_get_f32() {
 
 #[test]
 fn test_special_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f32>(&mut row, 0, 0.0f32);
@@ -52,7 +52,7 @@ fn test_special_values() {
 
 #[test]
 fn test_extreme_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f32>(&mut row, 0, f32::MAX);
@@ -69,7 +69,7 @@ fn test_extreme_values() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4, ValueType::Int4, ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Int32, ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f32>(&mut row, 0, PI);
@@ -83,7 +83,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4, ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f32>(&mut row, 0, PI);
@@ -107,7 +107,7 @@ fn test_try_get_f32_wrong_type() {
 
 #[test]
 fn test_subnormal_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	// Bit comparison, not value comparison: subnormals must survive the slot bit-exact.
@@ -126,7 +126,7 @@ fn test_subnormal_values() {
 
 #[test]
 fn test_nan_payload_preservation() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	// The slot stores raw bits, so the NaN payload and sign must come back unchanged.
@@ -145,7 +145,7 @@ fn test_nan_payload_preservation() {
 
 #[test]
 fn test_repeated_operations() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 	let initial_len = row.len();
 
@@ -161,7 +161,7 @@ fn test_repeated_operations() {
 
 #[test]
 fn test_unaligned_access() {
-	let shape = create_unaligned_layout(ValueType::Float4);
+	let shape = create_unaligned_layout(ValueType::Float32);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<f32>(&mut row, 1, PI);
@@ -176,7 +176,7 @@ fn test_unaligned_access() {
 
 #[test]
 fn test_denormalized_transitions() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 	let mut row = shape.allocate_pod();
 
 	let values = [

@@ -74,16 +74,16 @@ pub fn seed_demo(db: &Database) {
 		r#"
 		create namespace shop;
 		create enum shop::status { Active, Inactive };
-		create dictionary shop::tokens for utf8 as uint4;
+		create dictionary shop::tokens for utf8 as uint32;
 		create table shop::products {
-			id: int4,
+			id: int32,
 			name: utf8,
 			sym: utf8 with { dictionary: shop::tokens },
 			state: shop::status
 		};
 		create namespace metrics;
-		create series metrics::events { ts: datetime, v: int4 } with { key: ts, precision: millisecond };
-		create ringbuffer metrics::recent { id: int4, msg: utf8 } with { capacity: 3 };
+		create series metrics::events { ts: datetime, v: int32 } with { key: ts, precision: millisecond };
+		create ringbuffer metrics::recent { id: int32, msg: utf8 } with { capacity: 3 };
 		"#,
 		Params::None,
 	)

@@ -7,7 +7,7 @@ use reifydb_value::value::frame::frame::Frame;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::latency { g: int4, duration: int4 }");
+	t.admin("CREATE TABLE test::latency { g: int32, duration: int32 }");
 	t.command("INSERT test::latency [{ g: 1, duration: 5 }, { g: 1, duration: 7 }]");
 	t
 }
@@ -37,13 +37,13 @@ fn a_type_argument_stays_a_type_next_to_a_column_of_the_same_name() {
 	let t = engine();
 
 	let frames = t.query(
-		"FROM test::latency | map { is_int: is::type(duration, int4), is_dur: is::type(duration, duration) }",
+		"FROM test::latency | map { is_int: is::type(duration, int32), is_dur: is::type(duration, duration) }",
 	);
 
 	assert_eq!(
 		column_text(&frames, "is_int"),
 		vec!["true", "true"],
-		"the first argument must read the int4 column"
+		"the first argument must read the int32 column"
 	);
 	assert_eq!(
 		column_text(&frames, "is_dur"),

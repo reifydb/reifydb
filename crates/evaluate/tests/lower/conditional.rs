@@ -15,11 +15,11 @@ fn input() -> RecordBatch {
 	batch(vec![
 		factory::bool("c", [true, false, true, false]),
 		factory::bool_with_bitvec("o", [true, false, false, true], vec![true, false, true, true]),
-		factory::int4("v", [0, 1, 2, 0]),
+		factory::int32("v", [0, 1, 2, 0]),
 		factory::utf8("s", ["", "x", "y", ""]),
-		factory::int4("a", [10, 20, 30, 40]),
+		factory::int32("a", [10, 20, 30, 40]),
 		factory::int64("b", [100, 200, 300, 400]),
-		factory::int4_optional("n", [Some(5), None, Some(20), Some(5)]),
+		factory::int32_optional("n", [Some(5), None, Some(20), Some(5)]),
 	])
 }
 
@@ -103,7 +103,7 @@ fn a_branch_runs_only_on_the_rows_that_pick_it() {
 fn a_branch_of_another_type_errors_even_when_no_row_picks_it() {
 	// A branch type must never depend on which rows pick it, otherwise the same query fails only on some batches.
 	let mut recorded = Recorded::inline(&[
-		"RUNTIME_012 \"if\" conditional branches produce different columns [\"first branch yields: [a: Int4]\", \"this branch yields: [\\\"x\\\": Utf8]\"]",
+		"RUNTIME_012 \"if\" conditional branches produce different columns [\"first branch yields: [a: Int32]\", \"this branch yields: [\\\"x\\\": Utf8]\"]",
 	]);
 	let env = Env::new();
 	let never = conditional(bool("true"), column("a"), vec![], Some(text("x")));

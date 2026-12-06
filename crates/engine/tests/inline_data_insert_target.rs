@@ -12,10 +12,10 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
-	t.admin("CREATE TABLE s::t { a: int4 }");
-	t.admin("CREATE RINGBUFFER s::r { a: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE TABLE s::t { a: int32 }");
+	t.admin("CREATE RINGBUFFER s::r { a: int32 } WITH { capacity: 10 }");
 	t.admin("CREATE SERIES s::x { ts: datetime, val: float64 } WITH { key: ts }");
-	t.admin("CREATE SERIES s::m { ts: datetime, val: int4 } WITH { key: ts, tag: s::status }");
+	t.admin("CREATE SERIES s::m { ts: datetime, val: int32 } WITH { key: ts, tag: s::status }");
 	t
 }
 
@@ -166,7 +166,7 @@ fn assert_diagnostic(err: &Diagnostic, code: &str, fragment: &str) {
 fn queue_insert_with_a_column_not_in_the_queue_is_column_not_found() {
 	// A value for a column the queue does not have must fail loud instead of being dropped.
 	let t = engine();
-	t.admin("CREATE QUEUE s::q { a: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE s::q { a: int32 } WITH { fifo: {} }");
 
 	let err = command_err(&t, "INSERT s::q [{ a: 1, extra: 5 }]");
 
@@ -177,7 +177,7 @@ fn queue_insert_with_a_column_not_in_the_queue_is_column_not_found() {
 fn table_insert_from_a_query_with_a_column_not_in_the_table_is_column_not_found() {
 	// A query source is not inline data, so its extra column needs the same check at the write target.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { a: int4, extra: int4 }");
+	t.admin("CREATE TABLE s::src { a: int32, extra: int32 }");
 	t.command("INSERT s::src [{ a: 1, extra: 5 }]");
 
 	let err = command_err(&t, "INSERT s::t FROM s::src");
@@ -190,7 +190,7 @@ fn table_insert_from_a_query_with_a_column_not_in_the_table_is_column_not_found(
 fn ringbuffer_insert_from_a_query_with_a_column_not_in_the_ringbuffer_is_column_not_found() {
 	// A query source extra column must fail loud at the ring buffer instead of being dropped.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { a: int4, extra: int4 }");
+	t.admin("CREATE TABLE s::src { a: int32, extra: int32 }");
 	t.command("INSERT s::src [{ a: 1, extra: 5 }]");
 
 	let err = command_err(&t, "INSERT s::r FROM s::src");
@@ -203,8 +203,8 @@ fn ringbuffer_insert_from_a_query_with_a_column_not_in_the_ringbuffer_is_column_
 fn queue_insert_from_a_query_with_a_column_not_in_the_queue_is_column_not_found() {
 	// A query source extra column must fail loud at the queue instead of being dropped.
 	let t = engine();
-	t.admin("CREATE QUEUE s::q { a: int4 } WITH { fifo: {} }");
-	t.admin("CREATE TABLE s::src { a: int4, extra: int4 }");
+	t.admin("CREATE QUEUE s::q { a: int32 } WITH { fifo: {} }");
+	t.admin("CREATE TABLE s::src { a: int32, extra: int32 }");
 	t.command("INSERT s::src [{ a: 1, extra: 5 }]");
 
 	let err = command_err(&t, "INSERT s::q FROM s::src");
@@ -216,7 +216,7 @@ fn queue_insert_from_a_query_with_a_column_not_in_the_queue_is_column_not_found(
 fn series_insert_from_a_query_with_a_column_not_in_the_series_is_column_not_found() {
 	// A query source extra column must fail loud at the series instead of being dropped.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { ts: datetime, val: float64, extra: int4 }");
+	t.admin("CREATE TABLE s::src { ts: datetime, val: float64, extra: int32 }");
 	t.command("INSERT s::src [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 1.0, extra: 5 }]");
 
 	let err = command_err(&t, "INSERT s::x FROM s::src");
@@ -240,8 +240,8 @@ fn untagged_series_insert_from_a_tagged_series_is_column_not_found() {
 fn view_insert_is_an_error_with_the_view_fragment() {
 	// A view has no storage of its own, so an insert must fail loud instead of reporting rows inserted.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { a: int4 }");
-	t.admin("CREATE DEFERRED VIEW s::v { a: int4 } AS { FROM s::src | map { a } }");
+	t.admin("CREATE TABLE s::src { a: int32 }");
+	t.admin("CREATE DEFERRED VIEW s::v { a: int32 } AS { FROM s::src | map { a } }");
 
 	let err = command_err(&t, "INSERT s::v [{ a: 1 }]");
 
@@ -322,7 +322,7 @@ fn tagged_series_insert_with_a_variant_name_in_a_data_column_is_column_not_found
 fn tagged_series_insert_from_a_query_with_a_tag_that_is_no_variant_is_an_error() {
 	// A tag read from a query must pass the same variant check as an inline tag, or 7 is stored as is.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { ts: datetime, val: int4, tag: uint1 }");
+	t.admin("CREATE TABLE s::src { ts: datetime, val: int32, tag: uint1 }");
 	t.command("INSERT s::src [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 1, tag: 7 }]");
 
 	let err = command_err(&t, "INSERT s::m FROM s::src");
@@ -368,7 +368,7 @@ fn series_insert_without_a_value_for_a_non_optional_column_is_an_error() {
 fn table_insert_with_an_unknown_name_is_an_error_with_its_fragment() {
 	// A name that is no variant of the column enum must fail loud and name the value.
 	let t = engine();
-	t.admin("CREATE TABLE s::e { id: int4, status: s::status }");
+	t.admin("CREATE TABLE s::e { id: int32, status: s::status }");
 
 	let err = command_err(&t, "INSERT s::e [{ id: 1, status: 'nope' }]");
 
@@ -380,7 +380,7 @@ fn table_insert_with_a_field_of_another_variant_is_refused() {
 	// side belongs to Square, so a Circle carrying it must fail loud instead of losing the value.
 	let t = engine();
 	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Square { side: float64 } }");
-	t.admin("CREATE TABLE s::g { id: int4, shape: s::shape }");
+	t.admin("CREATE TABLE s::g { id: int32, shape: s::shape }");
 
 	let err = command_err(
 		&t,
@@ -392,10 +392,10 @@ fn table_insert_with_a_field_of_another_variant_is_refused() {
 }
 
 #[test]
-fn series_insert_from_a_query_with_an_int4_value_for_a_float64_column_stores_it_as_float64() {
-	// Tables coerce a query value to the column type, so a series must store 7.0 instead of panicking on int4.
+fn series_insert_from_a_query_with_an_int32_value_for_a_float64_column_stores_it_as_float64() {
+	// Tables coerce a query value to the column type, so a series must store 7.0 instead of panicking on int32.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { ts: datetime, val: int4 }");
+	t.admin("CREATE TABLE s::src { ts: datetime, val: int32 }");
 	t.command("INSERT s::src [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 7 }]");
 
 	command_ok(&t, "INSERT s::x FROM s::src");
@@ -419,7 +419,7 @@ fn table_insert_with_a_duplicate_flat_field_is_an_error() {
 	// Two values for radius are ambiguous, so the first must not be dropped in favour of the last.
 	let t = engine();
 	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Square { side: float64 } }");
-	t.admin("CREATE TABLE s::g { id: int4, shape: s::shape }");
+	t.admin("CREATE TABLE s::g { id: int32, shape: s::shape }");
 
 	let err = command_err(
 		&t,

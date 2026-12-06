@@ -12,7 +12,7 @@ fn ringbuffer_scans_after_sqlite_reopen() {
 
 	let before = {
 		let mut db = TestDb::sqlite_at(&path);
-		db.admin("create namespace p; create ringbuffer p::rb { id: int4, msg: utf8 } with { capacity: 3 };");
+		db.admin("create namespace p; create ringbuffer p::rb { id: int32, msg: utf8 } with { capacity: 3 };");
 		db.command("insert p::rb [{ id: 1, msg: 'a' }, { id: 2, msg: 'b' }, { id: 3, msg: 'c' }];");
 		let before = rows(&db.query("from p::rb"));
 		db.stop();
@@ -34,7 +34,7 @@ fn series_scans_after_sqlite_reopen() {
 	let before = {
 		let mut db = TestDb::sqlite_at(&path);
 		db.admin(
-			"create namespace p; create series p::s { ts: datetime, v: int4 } with { key: ts, precision: millisecond };",
+			"create namespace p; create series p::s { ts: datetime, v: int32 } with { key: ts, precision: millisecond };",
 		);
 		db.command("insert p::s [{ ts: @2024-01-01T00:00:00Z, v: 1 }, { ts: @2024-01-01T00:00:01Z, v: 2 }];");
 		let before = rows(&db.query("from p::s"));
@@ -60,7 +60,7 @@ fn queue_definition_survives_sqlite_reopen() {
 	let before = {
 		let mut db = TestDb::sqlite_at(&path);
 		db.admin(
-			"create namespace p; create queue p::jobs { id: int4, msg: utf8 } with { fifo: { ordered_by: msg } };",
+			"create namespace p; create queue p::jobs { id: int32, msg: utf8 } with { fifo: { ordered_by: msg } };",
 		);
 		let before = rows(&db.query("from system::queues"));
 		db.stop();
@@ -82,7 +82,7 @@ fn dropped_queue_stays_gone_after_sqlite_reopen() {
 
 	{
 		let mut db = TestDb::sqlite_at(&path);
-		db.admin("create namespace p; create queue p::jobs { id: int4 } with { fifo: {} };");
+		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
 		db.admin("drop queue p::jobs;");
 		assert_eq!(rows(&db.query("from system::queues")).len(), 0);
 		db.stop();

@@ -29,7 +29,7 @@ fn stored_metadata(engine: &StandardEngine) -> SeriesPartitionMetadata {
 fn race_unchecked_bulks(mark: impl Fn(&SeriesMaterializationActor, &StandardEngine, &Series)) {
 	let test = TestEngine::new();
 	test.admin("CREATE NAMESPACE test");
-	test.admin("CREATE SERIES test::s { k: int64, v: int4 } WITH { key: k }");
+	test.admin("CREATE SERIES test::s { k: int64, v: int32 } WITH { key: k }");
 	test.command("INSERT test::s [{ k: 0, v: 0 }]");
 	let engine = test.inner().clone();
 	let store = ColumnStore::memory().unwrap();

@@ -1,6 +1,6 @@
 # Until the typed plan pass exists, a type error on stats::approx_percentile fires once the first value arrives.
 
-admin 'create table test::rows { g: int4, f: Option(float64), d: Option(duration), ts: Option(datetime) }'
+admin 'create table test::rows { g: int32, f: Option(float64), d: Option(duration), ts: Option(datetime) }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

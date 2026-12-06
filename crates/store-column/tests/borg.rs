@@ -25,9 +25,10 @@ fn load(bytes: &[u8], session: &VortexSession) -> Result<BlockData, ValueError> 
 
 fn one_chunk_bytes() -> Vec<u8> {
 	let session = new_session();
-	let column =
-		Compressor::new(session.clone()).compress(ValueType::Int4, &factory::int4("a", [1, 5, 2, 9])).unwrap();
-	let data = BlockData::new(Arc::new(vec![("a".to_string(), ValueType::Int4, false)]), vec![column]);
+	let column = Compressor::new(session.clone())
+		.compress(ValueType::Int32, &factory::int32("a", [1, 5, 2, 9]))
+		.unwrap();
+	let data = BlockData::new(Arc::new(vec![("a".to_string(), ValueType::Int32, false)]), vec![column]);
 	serialize_block(&data, &session).unwrap()
 }
 
@@ -90,10 +91,10 @@ fn a_cut_file_fails_at_open_even_when_the_damaged_column_is_not_read() {
 	// Otherwise a cut file reads cleanly whenever a query skips the damaged column.
 	let session = new_session();
 	let compressor = Compressor::new(session.clone());
-	let schema = vec![("a".to_string(), ValueType::Int4, false), ("b".to_string(), ValueType::Int4, false)];
+	let schema = vec![("a".to_string(), ValueType::Int32, false), ("b".to_string(), ValueType::Int32, false)];
 	let columns = vec![
-		compressor.compress(ValueType::Int4, &factory::int4("a", [1, 5, 2, 9])).unwrap(),
-		compressor.compress(ValueType::Int4, &factory::int4("b", [3, 4, 6, 7])).unwrap(),
+		compressor.compress(ValueType::Int32, &factory::int32("a", [1, 5, 2, 9])).unwrap(),
+		compressor.compress(ValueType::Int32, &factory::int32("b", [3, 4, 6, 7])).unwrap(),
 	];
 	let bytes = serialize_block(&BlockData::new(Arc::new(schema), columns), &session).unwrap();
 	let cut = &bytes[..bytes.len() - 1];

@@ -64,13 +64,13 @@ fn field_types(batch: &RecordBatch) -> Vec<FieldType> {
 
 #[test]
 fn gather_keeps_pick_order_across_sources_of_one_schema() {
-	let first = batch(vec![factory::int4("v", [1, 2, 3])]).unwrap();
-	let second = batch(vec![factory::int4("v", [4, 5])]).unwrap();
-	let third = batch(vec![factory::int4("v", [6])]).unwrap();
+	let first = batch(vec![factory::int32("v", [1, 2, 3])]).unwrap();
+	let second = batch(vec![factory::int32("v", [4, 5])]).unwrap();
+	let third = batch(vec![factory::int32("v", [6])]).unwrap();
 	let gathered = gather(&[&first, &second, &third], &[(1, 1), (0, 2), (2, 0), (0, 0)]).unwrap();
 	assert_eq!(
 		cells(&gathered),
-		vec![vec![Value::Int4(5)], vec![Value::Int4(3)], vec![Value::Int4(6)], vec![Value::Int4(1)]]
+		vec![vec![Value::Int32(5)], vec![Value::Int32(3)], vec![Value::Int32(6)], vec![Value::Int32(1)]]
 	);
 	assert!(
 		Arc::ptr_eq(gathered.schema_ref(), first.schema_ref()),
@@ -80,8 +80,8 @@ fn gather_keeps_pick_order_across_sources_of_one_schema() {
 
 #[test]
 fn gather_over_mixed_nullability_equals_the_one_row_append_chain() {
-	let optional = batch(vec![factory::int4_optional("v", [Some(4), None, Some(6)])]).unwrap();
-	let plain = batch(vec![factory::int4("v", [1, 2, 3])]).unwrap();
+	let optional = batch(vec![factory::int32_optional("v", [Some(4), None, Some(6)])]).unwrap();
+	let plain = batch(vec![factory::int32("v", [1, 2, 3])]).unwrap();
 	let sources = [&optional, &plain];
 	let picks = [(0, 1), (1, 2), (0, 0), (1, 0)];
 	let gathered = gather(&sources, &picks).unwrap();
@@ -117,7 +117,7 @@ fn gather_over_mixed_decimals_widens_only_for_picked_rows() {
 
 #[test]
 fn gather_over_any_columns_with_nones_equals_the_one_row_append_chain() {
-	let first = batch(vec![factory::any_optional("x", [Some(Value::Int4(5)), None])]).unwrap();
+	let first = batch(vec![factory::any_optional("x", [Some(Value::Int32(5)), None])]).unwrap();
 	let second = batch(vec![factory::any_optional("x", [None, Some(Value::Utf8("w".to_string()))])]).unwrap();
 	let sources = [&first, &second];
 	let picks = [(0, 1), (1, 0), (1, 1)];
@@ -171,8 +171,8 @@ fn extract_by_indices_preserves_bool_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_float4_values() {
-	assert_extract_preserves_values(factory::float4("c", [1.0f32, 2.5, -3.0, 4.25]), &[3, 1, 2]);
+fn extract_by_indices_preserves_float32_values() {
+	assert_extract_preserves_values(factory::float32("c", [1.0f32, 2.5, -3.0, 4.25]), &[3, 1, 2]);
 }
 
 #[test]
@@ -191,8 +191,8 @@ fn extract_by_indices_preserves_int2_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_int4_values() {
-	assert_extract_preserves_values(factory::int4("c", [-1i32, 2, -3, 4]), &[3, 1, 2]);
+fn extract_by_indices_preserves_int32_values() {
+	assert_extract_preserves_values(factory::int32("c", [-1i32, 2, -3, 4]), &[3, 1, 2]);
 }
 
 #[test]
@@ -216,8 +216,8 @@ fn extract_by_indices_preserves_uint2_values() {
 }
 
 #[test]
-fn extract_by_indices_preserves_uint4_values() {
-	assert_extract_preserves_values(factory::uint4("c", [1u32, 2, 3, 4]), &[3, 1, 2]);
+fn extract_by_indices_preserves_uint32_values() {
+	assert_extract_preserves_values(factory::uint32("c", [1u32, 2, 3, 4]), &[3, 1, 2]);
 }
 
 #[test]
@@ -316,7 +316,7 @@ fn extract_by_indices_preserves_decimal_values() {
 
 #[test]
 fn extract_by_indices_preserves_any_values() {
-	let data = [Some(Value::Int4(1)), Some(Value::Utf8("two".to_string())), Some(Value::Bool(true)), None];
+	let data = [Some(Value::Int32(1)), Some(Value::Utf8("two".to_string())), Some(Value::Bool(true)), None];
 	assert_extract_preserves_values(factory::any_optional("c", data), &[3, 1, 2]);
 }
 
@@ -333,10 +333,10 @@ fn extract_by_indices_preserves_dictionary_id_values() {
 
 #[test]
 fn extract_by_indices_preserves_option_values_including_none() {
-	let mut builder = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Int4)), 0);
-	builder.push_value(Value::Int4(1));
+	let mut builder = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Int32)), 0);
+	builder.push_value(Value::Int32(1));
 	builder.push_value(Value::none());
-	builder.push_value(Value::Int4(3));
+	builder.push_value(Value::Int32(3));
 	builder.push_value(Value::none());
 	let column = builder.finish("c");
 	assert_extract_preserves_values(column, &[3, 1, 2, 0]);
@@ -344,7 +344,7 @@ fn extract_by_indices_preserves_option_values_including_none() {
 
 #[test]
 fn extract_by_indices_empty_indices_yields_empty_columns() {
-	let original = batch(vec![factory::int4("c", [1, 2, 3])]).unwrap();
+	let original = batch(vec![factory::int32("c", [1, 2, 3])]).unwrap();
 	let extracted = take_rows(&original, &[]).unwrap();
 	assert_eq!(extracted.num_rows(), 0);
 	assert_eq!(extracted.schema(), original.schema());
@@ -352,13 +352,13 @@ fn extract_by_indices_empty_indices_yields_empty_columns() {
 
 #[test]
 fn extract_by_indices_full_identity_reproduces_all_rows() {
-	assert_extract_preserves_values(factory::int4("c", [10, 20, 30, 40]), &[0, 1, 2, 3]);
+	assert_extract_preserves_values(factory::int32("c", [10, 20, 30, 40]), &[0, 1, 2, 3]);
 }
 
 #[test]
 fn data_size_grows_with_row_count() {
-	let small = data_size(&batch(vec![factory::int4("c", [1i32, 2, 3, 4])]).unwrap()).unwrap();
-	let large = data_size(&batch(vec![factory::int4("c", 0..4000i32)]).unwrap()).unwrap();
+	let small = data_size(&batch(vec![factory::int32("c", [1i32, 2, 3, 4])]).unwrap()).unwrap();
+	let large = data_size(&batch(vec![factory::int32("c", 0..4000i32)]).unwrap()).unwrap();
 	assert!(
 		large > small + 4000,
 		"data_size must scale with the number of buffered rows (small={}, large={})",
@@ -385,18 +385,18 @@ fn data_size_counts_utf8_payload_not_just_row_count() {
 
 #[test]
 fn extract_by_indices_duplicate_index_duplicates_row() {
-	let original = batch(vec![factory::int4("c", [10, 20, 30])]).unwrap();
+	let original = batch(vec![factory::int32("c", [10, 20, 30])]).unwrap();
 	let extracted = take_rows(&original, &[1, 1, 1]).unwrap();
 	assert_eq!(extracted.num_rows(), 3);
-	assert_eq!(view(&extracted, "c").get_value(0), Value::Int4(20));
-	assert_eq!(view(&extracted, "c").get_value(1), Value::Int4(20));
-	assert_eq!(view(&extracted, "c").get_value(2), Value::Int4(20));
+	assert_eq!(view(&extracted, "c").get_value(0), Value::Int32(20));
+	assert_eq!(view(&extracted, "c").get_value(1), Value::Int32(20));
+	assert_eq!(view(&extracted, "c").get_value(2), Value::Int32(20));
 }
 
 #[test]
 fn extract_by_indices_extracts_multiple_columns_consistently() {
 	let original = batch(vec![
-		factory::int4("id", [1, 2, 3, 4]),
+		factory::int32("id", [1, 2, 3, 4]),
 		factory::utf8("name", ["a".to_string(), "b".to_string(), "c".to_string(), "d".to_string()]),
 		factory::bool("flag", [true, false, true, false]),
 	])
@@ -405,8 +405,8 @@ fn extract_by_indices_extracts_multiple_columns_consistently() {
 
 	assert_eq!(extracted.num_columns(), 3);
 	assert_eq!(extracted.num_rows(), 2);
-	assert_eq!(view(&extracted, "id").get_value(0), Value::Int4(3));
-	assert_eq!(view(&extracted, "id").get_value(1), Value::Int4(1));
+	assert_eq!(view(&extracted, "id").get_value(0), Value::Int32(3));
+	assert_eq!(view(&extracted, "id").get_value(1), Value::Int32(1));
 	assert_eq!(view(&extracted, "name").get_value(0), Value::Utf8("c".to_string()));
 	assert_eq!(view(&extracted, "name").get_value(1), Value::Utf8("a".to_string()));
 	assert_eq!(view(&extracted, "flag").get_value(0), Value::Bool(true));
@@ -429,7 +429,7 @@ fn extract_by_indices_extracts_system_columns_in_order() {
 		DateTime::from_epoch_secs(4400).unwrap(),
 	];
 	let time = created_at.clone();
-	let mut original = batch(vec![factory::int4("id", [10, 20, 30, 40])]).unwrap();
+	let mut original = batch(vec![factory::int32("id", [10, 20, 30, 40])]).unwrap();
 	let row_numbers = factory::uint64("", row_numbers.iter().map(|row_number| row_number.0)).1;
 	original = with_system_column(original, SystemColumn::RowNumbers, row_numbers).unwrap();
 	original = with_system_column(original, SystemColumn::CreatedAt, factory::datetime("", created_at).1).unwrap();
@@ -579,7 +579,7 @@ fn test_single_row_mixed_types() {
 
 	let columns = single_row([
 		("bool_col", Value::Bool(true)),
-		("int_col", Value::Int4(42)),
+		("int_col", Value::Int32(42)),
 		("str_col", Value::Utf8("hello".to_string())),
 		("date_col", Value::Date(date)),
 		("time_col", Value::Time(time)),
@@ -591,7 +591,7 @@ fn test_single_row_mixed_types() {
 	assert_eq!((columns.num_rows(), columns.num_columns()), (1, 6));
 
 	assert_eq!(view(&columns, "bool_col").get_value(0), Value::Bool(true));
-	assert_eq!(view(&columns, "int_col").get_value(0), Value::Int4(42));
+	assert_eq!(view(&columns, "int_col").get_value(0), Value::Int32(42));
 	assert_eq!(view(&columns, "str_col").get_value(0), Value::Utf8("hello".to_string()));
 	assert_eq!(view(&columns, "date_col").get_value(0), Value::Date(date));
 	assert_eq!(view(&columns, "time_col").get_value(0), Value::Time(time));
@@ -599,12 +599,12 @@ fn test_single_row_mixed_types() {
 }
 
 #[test]
-fn test_single_row_none_of_int4_is_int4_typed() {
-	let columns = single_row([("n", Value::none_of(ValueType::Int4))]).unwrap();
+fn test_single_row_none_of_int32_is_int32_typed() {
+	let columns = single_row([("n", Value::none_of(ValueType::Int32))]).unwrap();
 	match view(&columns, "n").get_value(0) {
 		Value::None {
 			inner,
-		} => assert_eq!(inner, ValueType::Int4),
+		} => assert_eq!(inner, ValueType::Int32),
 		other => panic!("expected Value::None, got {other:?}"),
 	}
 }
@@ -656,15 +656,15 @@ fn test_single_row_none_of_boolean_is_boolean_typed() {
 
 #[test]
 fn test_single_row_normal_column_names_work() {
-	let columns = single_row([("normal_column", Value::Int4(42))]).unwrap();
+	let columns = single_row([("normal_column", Value::Int32(42))]).unwrap();
 	assert_eq!(columns.num_columns(), 1);
-	assert_eq!(view(&columns, "normal_column").get_value(0), Value::Int4(42));
+	assert_eq!(view(&columns, "normal_column").get_value(0), Value::Int32(42));
 }
 
 #[test]
 fn with_row_numbers_leaves_an_absent_sidecar_absent() {
 	let columns = with_system_column(
-		batch(vec![factory::int4("v", [1, 2, 3])]).unwrap(),
+		batch(vec![factory::int32("v", [1, 2, 3])]).unwrap(),
 		SystemColumn::RowNumbers,
 		factory::uint64("", [1u64, 2, 3]).1,
 	)
@@ -679,7 +679,7 @@ fn with_row_numbers_leaves_an_absent_sidecar_absent() {
 #[test]
 fn with_row_numbers_keeps_a_populated_sidecar() {
 	let stamps = vec![DateTime::from_nanos(10), DateTime::from_nanos(20)];
-	let mut columns = batch(vec![factory::int4("v", [1, 2])]).unwrap();
+	let mut columns = batch(vec![factory::int32("v", [1, 2])]).unwrap();
 	columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("", [7u64, 8]).1).unwrap();
 	columns = with_system_column(columns, SystemColumn::Time, factory::datetime("", stamps.clone()).1).unwrap();
 
@@ -691,7 +691,7 @@ fn with_row_numbers_keeps_a_populated_sidecar() {
 
 #[test]
 fn with_row_numbers_fails_on_a_partial_sidecar() {
-	let columns = batch(vec![factory::int4("v", [1, 2, 3])]).unwrap();
+	let columns = batch(vec![factory::int32("v", [1, 2, 3])]).unwrap();
 	let columns =
 		with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("", [1u64, 2, 3]).1).unwrap();
 	let columns = with_system_column(
@@ -709,7 +709,7 @@ fn with_row_numbers_fails_on_a_partial_sidecar() {
 fn extract_by_indices_keeps_an_all_valid_column_nullable() {
 	let columns = batch(vec![named(
 		"c",
-		FieldType::from(ValueType::Option(Box::new(ValueType::Int4))),
+		FieldType::from(ValueType::Option(Box::new(ValueType::Int32))),
 		Arc::new(Int32Array::from(vec![1, 2, 3])),
 	)])
 	.unwrap();
@@ -717,8 +717,8 @@ fn extract_by_indices_keeps_an_all_valid_column_nullable() {
 	let extracted = take_rows(&columns, &[2, 0]).unwrap();
 
 	assert!(extracted.schema_ref().field(0).is_nullable());
-	assert_eq!(view(&extracted, "c").get_type(), ValueType::Option(Box::new(ValueType::Int4)));
-	assert_eq!(view(&extracted, "c").get_value(0), Value::Int4(3));
+	assert_eq!(view(&extracted, "c").get_type(), ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!(view(&extracted, "c").get_value(0), Value::Int32(3));
 }
 
 #[test]
@@ -739,7 +739,7 @@ fn extract_by_indices_writes_the_type_default_under_a_none_row() {
 
 #[test]
 fn extract_by_indices_out_of_range_index_fails() {
-	let columns = batch(vec![factory::int4("c", [1, 2])]).unwrap();
+	let columns = batch(vec![factory::int32("c", [1, 2])]).unwrap();
 
 	let error = take_rows(&columns, &[1, 7]).unwrap_err();
 
@@ -748,7 +748,7 @@ fn extract_by_indices_out_of_range_index_fails() {
 
 #[test]
 fn extract_by_indices_with_no_indices_keeps_the_schema() {
-	let columns = batch(vec![factory::int4("c", [1, 2])]).unwrap();
+	let columns = batch(vec![factory::int32("c", [1, 2])]).unwrap();
 
 	let extracted = take_rows(&columns, &[]).unwrap();
 
@@ -778,14 +778,14 @@ mod take {
 	}
 
 	#[test]
-	fn test_float4_column() {
+	fn test_float32_column() {
 		let test_instance =
-			batch(vec![factory::float4_with_bitvec("a", [1.0, 2.0, 3.0], vec![true, false, true])])
+			batch(vec![factory::float32_with_bitvec("a", [1.0, 2.0, 3.0], vec![true, false, true])])
 				.unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
-		assert_eq!(column(&test_instance, 0), factory::float4_with_bitvec("a", [1.0, 2.0], vec![true, false]));
+		assert_eq!(column(&test_instance, 0), factory::float32_with_bitvec("a", [1.0, 2.0], vec![true, false]));
 	}
 
 	#[test]
@@ -830,14 +830,14 @@ mod take {
 	}
 
 	#[test]
-	fn test_int4_column() {
-		let test_instance = batch(vec![factory::int4_with_bitvec("a", [1, 2], vec![true, false])]).unwrap();
+	fn test_int32_column() {
+		let test_instance = batch(vec![factory::int32_with_bitvec("a", [1, 2], vec![true, false])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
 		assert_eq!(
 			column(&test_instance, 0),
-			with_nulls(factory::int4("a", [1]), NullBuffer::new_valid(1)).unwrap()
+			with_nulls(factory::int32("a", [1]), NullBuffer::new_valid(1)).unwrap()
 		);
 	}
 
@@ -883,12 +883,12 @@ mod take {
 	}
 
 	#[test]
-	fn test_uint4_column() {
-		let test_instance = batch(vec![factory::uint4_with_bitvec("a", [10, 20], vec![false, true])]).unwrap();
+	fn test_uint32_column() {
+		let test_instance = batch(vec![factory::uint32_with_bitvec("a", [10, 20], vec![false, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
-		assert_eq!(column(&test_instance, 0), factory::uint4_with_bitvec("a", [10], vec![false]));
+		assert_eq!(column(&test_instance, 0), factory::uint32_with_bitvec("a", [10], vec![false]));
 	}
 
 	#[test]
@@ -981,7 +981,7 @@ mod extract_rows {
 
 	#[test]
 	fn extract_rows_past_the_end_fails() {
-		let columns = batch(vec![factory::int4("c", [1, 2])]).unwrap();
+		let columns = batch(vec![factory::int32("c", [1, 2])]).unwrap();
 
 		let error = take_rows(&columns, &[0, 2]).unwrap_err();
 
@@ -990,30 +990,30 @@ mod extract_rows {
 
 	#[test]
 	fn extract_rows_keeps_a_none_row_at_a_valid_index() {
-		let columns = batch(vec![factory::int4_with_bitvec("c", [1, 2], vec![false, true])]).unwrap();
+		let columns = batch(vec![factory::int32_with_bitvec("c", [1, 2], vec![false, true])]).unwrap();
 
 		let extracted = take_rows(&columns, &[1, 0]).unwrap();
 
-		assert_eq!(view(&extracted, "c").get_value(0), Value::Int4(2));
-		assert_eq!(view(&extracted, "c").get_value(1), Value::none_of(ValueType::Int4));
+		assert_eq!(view(&extracted, "c").get_value(0), Value::Int32(2));
+		assert_eq!(view(&extracted, "c").get_value(1), Value::none_of(ValueType::Int32));
 	}
 
 	#[test]
 	fn extract_rows_or_none_gives_a_none_row_for_no_pick() {
-		let columns = batch(vec![factory::int4("c", [7, 8])]).unwrap();
+		let columns = batch(vec![factory::int32("c", [7, 8])]).unwrap();
 
 		let extracted = take_rows_or_none(&columns, &[Some(1), None, Some(0)]).unwrap();
 
 		assert_eq!(extracted.num_rows(), 3);
-		assert_eq!(view(&extracted, "c").get_type(), ValueType::Option(Box::new(ValueType::Int4)));
-		assert_eq!(view(&extracted, "c").get_value(0), Value::Int4(8));
-		assert_eq!(view(&extracted, "c").get_value(1), Value::none_of(ValueType::Int4));
-		assert_eq!(view(&extracted, "c").get_value(2), Value::Int4(7));
+		assert_eq!(view(&extracted, "c").get_type(), ValueType::Option(Box::new(ValueType::Int32)));
+		assert_eq!(view(&extracted, "c").get_value(0), Value::Int32(8));
+		assert_eq!(view(&extracted, "c").get_value(1), Value::none_of(ValueType::Int32));
+		assert_eq!(view(&extracted, "c").get_value(2), Value::Int32(7));
 	}
 
 	#[test]
 	fn extract_rows_or_none_fails_on_a_pick_past_the_end() {
-		let columns = batch(vec![factory::int4("c", [7, 8])]).unwrap();
+		let columns = batch(vec![factory::int32("c", [7, 8])]).unwrap();
 
 		let error = take_rows_or_none(&columns, &[None, Some(2)]).unwrap_err();
 
@@ -1022,12 +1022,12 @@ mod extract_rows {
 
 	#[test]
 	fn extract_rows_or_none_with_every_pick_keeps_a_bare_column_bare() {
-		let columns = batch(vec![factory::int4("c", [7, 8])]).unwrap();
+		let columns = batch(vec![factory::int32("c", [7, 8])]).unwrap();
 
 		let extracted = take_rows_or_none(&columns, &[Some(1), Some(0)]).unwrap();
 
 		assert_eq!(extracted.schema(), columns.schema());
-		assert_eq!(view(&extracted, "c").get_value(0), Value::Int4(8));
+		assert_eq!(view(&extracted, "c").get_value(0), Value::Int32(8));
 	}
 }
 
@@ -1080,27 +1080,27 @@ mod filter {
 	}
 
 	#[test]
-	fn test_filter_int4() {
-		let col = filtered(factory::int4("c", [1, 2, 3, 4, 5]), vec![true, false, true, false, true]);
+	fn test_filter_int32() {
+		let col = filtered(factory::int32("c", [1, 2, 3, 4, 5]), vec![true, false, true, false, true]);
 
 		assert_eq!(col.num_rows(), 3);
-		assert_eq!(view(&col, "c").get_value(0), Value::Int4(1));
-		assert_eq!(view(&col, "c").get_value(1), Value::Int4(3));
-		assert_eq!(view(&col, "c").get_value(2), Value::Int4(5));
+		assert_eq!(view(&col, "c").get_value(0), Value::Int32(1));
+		assert_eq!(view(&col, "c").get_value(1), Value::Int32(3));
+		assert_eq!(view(&col, "c").get_value(2), Value::Int32(5));
 	}
 
 	#[test]
-	fn test_filter_float4() {
-		let col = filtered(factory::float4("c", [1.0, 2.0, 3.0, 4.0]), vec![false, true, false, true]);
+	fn test_filter_float32() {
+		let col = filtered(factory::float32("c", [1.0, 2.0, 3.0, 4.0]), vec![false, true, false, true]);
 
 		assert_eq!(col.num_rows(), 2);
 		match view(&col, "c").get_value(0) {
-			Value::Float4(v) => assert_eq!(v.value(), 2.0),
-			_ => panic!("Expected Float4"),
+			Value::Float32(v) => assert_eq!(v.value(), 2.0),
+			_ => panic!("Expected Float32"),
 		}
 		match view(&col, "c").get_value(1) {
-			Value::Float4(v) => assert_eq!(v.value(), 4.0),
-			_ => panic!("Expected Float4"),
+			Value::Float32(v) => assert_eq!(v.value(), 4.0),
+			_ => panic!("Expected Float32"),
 		}
 	}
 
@@ -1124,19 +1124,19 @@ mod filter {
 
 	#[test]
 	fn test_filter_empty_mask() {
-		let col = filtered(factory::int4("c", [1, 2, 3]), vec![false, false, false]);
+		let col = filtered(factory::int32("c", [1, 2, 3]), vec![false, false, false]);
 
 		assert_eq!(col.num_rows(), 0);
 	}
 
 	#[test]
 	fn test_filter_all_true_mask() {
-		let col = filtered(factory::int4("c", [1, 2, 3]), vec![true, true, true]);
+		let col = filtered(factory::int32("c", [1, 2, 3]), vec![true, true, true]);
 
 		assert_eq!(col.num_rows(), 3);
-		assert_eq!(view(&col, "c").get_value(0), Value::Int4(1));
-		assert_eq!(view(&col, "c").get_value(1), Value::Int4(2));
-		assert_eq!(view(&col, "c").get_value(2), Value::Int4(3));
+		assert_eq!(view(&col, "c").get_value(0), Value::Int32(1));
+		assert_eq!(view(&col, "c").get_value(1), Value::Int32(2));
+		assert_eq!(view(&col, "c").get_value(2), Value::Int32(3));
 	}
 
 	#[test]
@@ -1194,34 +1194,34 @@ mod filter {
 
 	#[test]
 	fn filter_with_a_mask_longer_than_the_column_ignores_the_extra_bits() {
-		let col = filtered(factory::int4("c", [1, 2, 3]), vec![true, false, true, true, true]);
+		let col = filtered(factory::int32("c", [1, 2, 3]), vec![true, false, true, true, true]);
 
 		assert_eq!(col.num_rows(), 2);
-		assert_eq!(view(&col, "c").get_value(0), Value::Int4(1));
-		assert_eq!(view(&col, "c").get_value(1), Value::Int4(3));
+		assert_eq!(view(&col, "c").get_value(0), Value::Int32(1));
+		assert_eq!(view(&col, "c").get_value(1), Value::Int32(3));
 	}
 
 	#[test]
 	fn filter_with_a_mask_shorter_than_the_column_drops_the_tail() {
-		let col = filtered(factory::int4("c", [1, 2, 3, 4]), vec![true, true]);
+		let col = filtered(factory::int32("c", [1, 2, 3, 4]), vec![true, true]);
 
 		assert_eq!(col.num_rows(), 2);
-		assert_eq!(view(&col, "c").get_value(0), Value::Int4(1));
-		assert_eq!(view(&col, "c").get_value(1), Value::Int4(2));
+		assert_eq!(view(&col, "c").get_value(0), Value::Int32(1));
+		assert_eq!(view(&col, "c").get_value(1), Value::Int32(2));
 	}
 
 	#[test]
 	fn filter_keeps_an_all_valid_column_nullable() {
 		let column = named(
 			"c",
-			FieldType::from(ValueType::Option(Box::new(ValueType::Int4))),
+			FieldType::from(ValueType::Option(Box::new(ValueType::Int32))),
 			Arc::new(Int32Array::from(vec![1, 2, 3])),
 		);
 
 		let col = filtered(column, vec![true, false, true]);
 
 		assert!(col.schema_ref().field(0).is_nullable());
-		assert_eq!(view(&col, "c").get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+		assert_eq!(view(&col, "c").get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	}
 
 	#[test]
@@ -1252,14 +1252,14 @@ mod filter {
 
 	#[test]
 	fn filter_applies_one_mask_to_every_column_of_the_batch() {
-		let columns = batch(vec![factory::int4("a", [1, 2, 3]), factory::utf8("b", ["x", "y", "z"])]).unwrap();
+		let columns = batch(vec![factory::int32("a", [1, 2, 3]), factory::utf8("b", ["x", "y", "z"])]).unwrap();
 		let columns =
 			with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("", [10u64, 20, 30]).1)
 				.unwrap();
 
 		let col = filter(&columns, &BooleanBuffer::from(vec![false, true, true])).unwrap();
 
-		assert_eq!(view(&col, "a").get_value(0), Value::Int4(2));
+		assert_eq!(view(&col, "a").get_value(0), Value::Int32(2));
 		assert_eq!(view(&col, "b").get_value(1), Value::Utf8("z".to_string()));
 		assert_eq!(row_numbers(&col).unwrap(), &[RowNumber(20), RowNumber(30)]);
 	}
@@ -1297,32 +1297,32 @@ mod reorder {
 	}
 
 	#[test]
-	fn test_reorder_float4() {
-		let col = take_rows(&batch(vec![factory::float4("c", [1.0, 2.0, 3.0])]).unwrap(), &[2, 0, 1]).unwrap();
+	fn test_reorder_float32() {
+		let col = take_rows(&batch(vec![factory::float32("c", [1.0, 2.0, 3.0])]).unwrap(), &[2, 0, 1]).unwrap();
 
 		assert_eq!(col.num_rows(), 3);
 		match view(&col, "c").get_value(0) {
-			Value::Float4(v) => assert_eq!(v.value(), 3.0),
-			_ => panic!("Expected Float4"),
+			Value::Float32(v) => assert_eq!(v.value(), 3.0),
+			_ => panic!("Expected Float32"),
 		}
 		match view(&col, "c").get_value(1) {
-			Value::Float4(v) => assert_eq!(v.value(), 1.0),
-			_ => panic!("Expected Float4"),
+			Value::Float32(v) => assert_eq!(v.value(), 1.0),
+			_ => panic!("Expected Float32"),
 		}
 		match view(&col, "c").get_value(2) {
-			Value::Float4(v) => assert_eq!(v.value(), 2.0),
-			_ => panic!("Expected Float4"),
+			Value::Float32(v) => assert_eq!(v.value(), 2.0),
+			_ => panic!("Expected Float32"),
 		}
 	}
 
 	#[test]
-	fn test_reorder_int4() {
-		let col = take_rows(&batch(vec![factory::int4("c", [1, 2, 3])]).unwrap(), &[2, 0, 1]).unwrap();
+	fn test_reorder_int32() {
+		let col = take_rows(&batch(vec![factory::int32("c", [1, 2, 3])]).unwrap(), &[2, 0, 1]).unwrap();
 
 		assert_eq!(col.num_rows(), 3);
-		assert_eq!(view(&col, "c").get_value(0), Value::Int4(3));
-		assert_eq!(view(&col, "c").get_value(1), Value::Int4(1));
-		assert_eq!(view(&col, "c").get_value(2), Value::Int4(2));
+		assert_eq!(view(&col, "c").get_value(0), Value::Int32(3));
+		assert_eq!(view(&col, "c").get_value(1), Value::Int32(1));
+		assert_eq!(view(&col, "c").get_value(2), Value::Int32(2));
 	}
 
 	#[test]
@@ -1411,36 +1411,36 @@ mod concat {
 
 	#[test]
 	fn concat_matches_a_chain_of_appends() {
-		let a = batch(vec![factory::int4("c", [1, 2])]).unwrap();
-		let b = batch(vec![factory::int4_optional("c", [None, Some(4)])]).unwrap();
-		let c = batch(vec![factory::int4("c", [5])]).unwrap();
+		let a = batch(vec![factory::int32("c", [1, 2])]).unwrap();
+		let b = batch(vec![factory::int32_optional("c", [None, Some(4)])]).unwrap();
+		let c = batch(vec![factory::int32("c", [5])]).unwrap();
 
 		let merged = concat(&[a.clone(), b.clone(), c.clone()]).unwrap();
 
 		assert_eq!(merged, append(&append(&a, &b).unwrap(), &c).unwrap());
-		assert_eq!(view(&merged, "c").get_type(), ValueType::Option(Box::new(ValueType::Int4)));
-		assert_eq!(view(&merged, "c").get_value(2), Value::none_of(ValueType::Int4));
-		assert_eq!(view(&merged, "c").get_value(4), Value::Int4(5));
+		assert_eq!(view(&merged, "c").get_type(), ValueType::Option(Box::new(ValueType::Int32)));
+		assert_eq!(view(&merged, "c").get_value(2), Value::none_of(ValueType::Int32));
+		assert_eq!(view(&merged, "c").get_value(4), Value::Int32(5));
 	}
 
 	#[test]
 	fn concat_skips_empty_batches_and_replaces_a_columnless_lead() {
 		let columnless = RecordBatch::new_empty(Arc::new(Schema::empty()));
-		let a = batch(vec![factory::int4("c", [1])]).unwrap();
+		let a = batch(vec![factory::int32("c", [1])]).unwrap();
 		let other = batch(vec![factory::utf8("x", Vec::<String>::new())]).unwrap();
-		let b = batch(vec![factory::int4("c", [2])]).unwrap();
+		let b = batch(vec![factory::int32("c", [2])]).unwrap();
 
 		let merged = concat(&[columnless, a, other, b]).unwrap();
 
 		assert_eq!(merged.num_rows(), 2);
-		assert_eq!(view(&merged, "c").get_value(1), Value::Int4(2));
+		assert_eq!(view(&merged, "c").get_value(1), Value::Int32(2));
 	}
 
 	#[test]
 	fn concat_rejects_a_name_mismatch_in_any_part() {
-		let a = batch(vec![factory::int4("c", [1])]).unwrap();
-		let b = batch(vec![factory::int4("c", [2])]).unwrap();
-		let c = batch(vec![factory::int4("d", [3])]).unwrap();
+		let a = batch(vec![factory::int32("c", [1])]).unwrap();
+		let b = batch(vec![factory::int32("c", [2])]).unwrap();
+		let c = batch(vec![factory::int32("d", [3])]).unwrap();
 
 		let error = concat(&[a, b, c]).unwrap_err();
 
@@ -1462,16 +1462,16 @@ mod concat {
 
 	#[test]
 	fn concat_columns_unifies_a_bare_and_an_optional_part() {
-		let parts = [factory::int4("c", [1, 2]), factory::int4_optional("c", [None, Some(4)])];
+		let parts = [factory::int32("c", [1, 2]), factory::int32_optional("c", [None, Some(4)])];
 
 		let (field, array) = concat_columns(&parts).unwrap();
 
 		assert_eq!(field.name(), "c");
 		assert!(field.is_nullable());
 		let merged = batch(vec![(field, array)]).unwrap();
-		assert_eq!(view(&merged, "c").get_value(1), Value::Int4(2));
-		assert_eq!(view(&merged, "c").get_value(2), Value::none_of(ValueType::Int4));
-		assert_eq!(view(&merged, "c").get_value(3), Value::Int4(4));
+		assert_eq!(view(&merged, "c").get_value(1), Value::Int32(2));
+		assert_eq!(view(&merged, "c").get_value(2), Value::none_of(ValueType::Int32));
+		assert_eq!(view(&merged, "c").get_value(3), Value::Int32(4));
 	}
 
 	#[test]
@@ -1514,17 +1514,17 @@ mod columns {
 	}
 
 	#[test]
-	fn test_float4() {
-		let test_instance1 = batch(vec![factory::float4("id", [1.0f32, 2.0])]).unwrap();
+	fn test_float32() {
+		let test_instance1 = batch(vec![factory::float32("id", [1.0f32, 2.0])]).unwrap();
 
 		let test_instance2 =
-			batch(vec![factory::float4_with_bitvec("id", [3.0f32, 4.0], vec![true, false])]).unwrap();
+			batch(vec![factory::float32_with_bitvec("id", [3.0f32, 4.0], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::float4_with_bitvec("id", [1.0f32, 2.0, 3.0, 4.0], vec![true, true, true, false])
+			factory::float32_with_bitvec("id", [1.0f32, 2.0, 3.0, 4.0], vec![true, true, true, false])
 		);
 	}
 
@@ -1572,16 +1572,16 @@ mod columns {
 	}
 
 	#[test]
-	fn test_int4() {
-		let test_instance1 = batch(vec![factory::int4("id", [1, 2])]).unwrap();
+	fn test_int32() {
+		let test_instance1 = batch(vec![factory::int32("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int4_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![factory::int32_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int4_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			factory::int32_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
 		);
 	}
 
@@ -1670,16 +1670,16 @@ mod columns {
 	}
 
 	#[test]
-	fn test_uint4() {
-		let test_instance1 = batch(vec![factory::uint4("id", [1, 2])]).unwrap();
+	fn test_uint32() {
+		let test_instance1 = batch(vec![factory::uint32("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::uint4_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![factory::uint32_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uint4_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			factory::uint32_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
 		);
 	}
 
@@ -1855,16 +1855,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_float4() {
+	fn test_before_undefined_float32() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Float4(OrderedF32::try_from(1.5).unwrap())]);
+		shape.set_values(&mut row, &[Value::Float32(OrderedF32::try_from(1.5).unwrap())]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::float4_with_bitvec(
+			factory::float32_with_bitvec(
 				"test_col",
 				[0.0, 0.0, 1.5],
 				BooleanBuffer::from(vec![false, false, true])
@@ -1927,16 +1927,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_int4() {
+	fn test_before_undefined_int32() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int4]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Int4(56789)]);
+		shape.set_values(&mut row, &[Value::Int32(56789)]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int4_with_bitvec(
+			factory::int32_with_bitvec(
 				"test_col",
 				[0, 0, 56789],
 				BooleanBuffer::from(vec![false, false, true])
@@ -2035,16 +2035,16 @@ mod row {
 	}
 
 	#[test]
-	fn test_before_undefined_uint4() {
+	fn test_before_undefined_uint32() {
 		let test_instance = batch(vec![factory::none("test_col", 2)]).unwrap();
-		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint4]);
+		let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uint32]);
 		let mut row = shape.allocate_pod();
-		shape.set_values(&mut row, &[Value::Uint4(4294967295)]);
+		shape.set_values(&mut row, &[Value::Uint32(4294967295)]);
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint4_with_bitvec(
+			factory::uint32_with_bitvec(
 				"test_col",
 				[0, 0, 4294967295],
 				BooleanBuffer::from(vec![false, false, true])
@@ -2134,19 +2134,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_float4() {
-		let test_instance = batch(vec![factory::float4("test_col", Vec::<f32>::new())]).unwrap();
+	fn test_all_defined_float32() {
+		let test_instance = batch(vec![factory::float32("test_col", Vec::<f32>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float4]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float32]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Float4(OrderedF32::try_from(1.0).unwrap())]);
+		shape.set_values(&mut row_one, &[Value::Float32(OrderedF32::try_from(1.0).unwrap())]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Float4(OrderedF32::try_from(2.0).unwrap())]);
+		shape.set_values(&mut row_two, &[Value::Float32(OrderedF32::try_from(2.0).unwrap())]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::float4("test_col", [1.0, 2.0]));
+		assert_eq!(column(&test_instance, 0), factory::float32("test_col", [1.0, 2.0]));
 	}
 
 	#[test]
@@ -2198,19 +2198,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_int4() {
-		let test_instance = batch(vec![factory::int4("test_col", Vec::<i32>::new())]).unwrap();
+	fn test_all_defined_int32() {
+		let test_instance = batch(vec![factory::int32("test_col", Vec::<i32>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int4]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int32]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Int4(1000)]);
+		shape.set_values(&mut row_one, &[Value::Int32(1000)]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Int4(2000)]);
+		shape.set_values(&mut row_two, &[Value::Int32(2000)]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int4("test_col", [1000, 2000]));
+		assert_eq!(column(&test_instance, 0), factory::int32("test_col", [1000, 2000]));
 	}
 
 	#[test]
@@ -2294,19 +2294,19 @@ mod row {
 	}
 
 	#[test]
-	fn test_all_defined_uint4() {
-		let test_instance = batch(vec![factory::uint4("test_col", Vec::<u32>::new())]).unwrap();
+	fn test_all_defined_uint32() {
+		let test_instance = batch(vec![factory::uint32("test_col", Vec::<u32>::new())]).unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint4]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint32]);
 		let mut row_one = shape.allocate_table();
-		shape.set_values(&mut row_one, &[Value::Uint4(1000)]);
+		shape.set_values(&mut row_one, &[Value::Uint32(1000)]);
 		let mut row_two = shape.allocate_table();
-		shape.set_values(&mut row_two, &[Value::Uint4(2000)]);
+		shape.set_values(&mut row_two, &[Value::Uint32(2000)]);
 
 		let test_instance =
 			append_rows(test_instance, &shape, [row_one.freeze(), row_two.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::uint4("test_col", [1000, 2000]));
+		assert_eq!(column(&test_instance, 0), factory::uint32("test_col", [1000, 2000]));
 	}
 
 	#[test]
@@ -2404,22 +2404,22 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_float4() {
+	fn test_fallback_float32() {
 		let test_instance = batch(vec![
-			factory::float4("test_col", Vec::<f32>::new()),
-			factory::float4("none", Vec::<f32>::new()),
+			factory::float32("test_col", Vec::<f32>::new()),
+			factory::float32("none", Vec::<f32>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float4, ValueType::Float4]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float32, ValueType::Float32]);
 		let mut row = shape.allocate_table();
 		shape.set::<f32>(&mut row, 0, 1.5f32);
 		shape.set_none(&mut row, 1);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::float4_with_bitvec("test_col", [1.5], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::float4_with_bitvec("none", [0.0], vec![false]));
+		assert_eq!(column(&test_instance, 0), factory::float32_with_bitvec("test_col", [1.5], vec![true]));
+		assert_eq!(column(&test_instance, 1), factory::float32_with_bitvec("none", [0.0], vec![false]));
 	}
 
 	#[test]
@@ -2480,22 +2480,22 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_int4() {
+	fn test_fallback_int32() {
 		let test_instance = batch(vec![
-			factory::int4("test_col", Vec::<i32>::new()),
-			factory::int4("none", Vec::<i32>::new()),
+			factory::int32("test_col", Vec::<i32>::new()),
+			factory::int32("none", Vec::<i32>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int4, ValueType::Int4]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Int32, ValueType::Int32]);
 		let mut row = shape.allocate_table();
 		shape.set::<i32>(&mut row, 0, 56789i32);
 		shape.set_none(&mut row, 1);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int4_with_bitvec("test_col", [56789], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::int4_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), factory::int32_with_bitvec("test_col", [56789], vec![true]));
+		assert_eq!(column(&test_instance, 1), factory::int32_with_bitvec("none", [0], vec![false]));
 	}
 
 	#[test]
@@ -2600,22 +2600,25 @@ mod row {
 	}
 
 	#[test]
-	fn test_fallback_uint4() {
+	fn test_fallback_uint32() {
 		let test_instance = batch(vec![
-			factory::uint4("test_col", Vec::<u32>::new()),
-			factory::uint4("none", Vec::<u32>::new()),
+			factory::uint32("test_col", Vec::<u32>::new()),
+			factory::uint32("none", Vec::<u32>::new()),
 		])
 		.unwrap();
 
-		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint4, ValueType::Uint4]);
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Uint32, ValueType::Uint32]);
 		let mut row = shape.allocate_table();
 		shape.set::<u32>(&mut row, 0, 4294967295u32);
 		shape.set_none(&mut row, 1);
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::uint4_with_bitvec("test_col", [4294967295], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::uint4_with_bitvec("none", [0], vec![false]));
+		assert_eq!(
+			column(&test_instance, 0),
+			factory::uint32_with_bitvec("test_col", [4294967295], vec![true])
+		);
+		assert_eq!(column(&test_instance, 1), factory::uint32_with_bitvec("none", [0], vec![false]));
 	}
 
 	#[test]
@@ -2668,7 +2671,7 @@ mod row {
 
 	#[test]
 	fn test_all_defined_dictionary_id() {
-		let constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint4);
+		let constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint32);
 		let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("status", constraint)]);
 
 		let test_instance =
@@ -2688,7 +2691,7 @@ mod row {
 
 	#[test]
 	fn test_fallback_dictionary_id() {
-		let dict_constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint4);
+		let dict_constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint32);
 		let shape = RowShape::new(
 			RowFamily::Table,
 			vec![
@@ -2714,7 +2717,7 @@ mod row {
 
 	#[test]
 	fn test_before_undefined_dictionary_id() {
-		let constraint = TypeConstraint::dictionary(DictionaryId::from(2u64), ValueType::Uint4);
+		let constraint = TypeConstraint::dictionary(DictionaryId::from(2u64), ValueType::Uint32);
 		let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::new("tag", constraint)]);
 
 		let test_instance = batch(vec![factory::none("tag", 2)]).unwrap();

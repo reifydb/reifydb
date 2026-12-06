@@ -11,7 +11,7 @@
 
 (admin 'CREATE NAMESPACE foo')
 (admin 'CREATE NAMESPACE foo::bar')
-(admin 'CREATE TABLE foo::bar::t { id: int4 }')
+(admin 'CREATE TABLE foo::bar::t { id: int32 }')
 (admin 'CREATE TABLE POLICY p ON foo::bar { from: { filter { true } } }')
 query 'from system::policies filter { name == "p" } map { target_namespace, target_object }'
 ---

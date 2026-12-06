@@ -11,7 +11,7 @@ const LOOP: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i +
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 5 }, { a: 10 }]");
 	t
 }
@@ -78,8 +78,9 @@ fn an_untyped_udf_returning_int1_for_one_row_and_int2_for_another_behaves_the_sa
 }
 
 #[test]
-fn an_untyped_udf_returning_an_int4_on_every_row_gives_an_int4_column_whatever_the_row_count() {
-	// The column must stay int4, otherwise the widening fold turns two int4 rows into int64 and three into int128.
+fn an_untyped_udf_returning_an_int32_on_every_row_gives_an_int32_column_whatever_the_row_count() {
+	// The column must stay int32, otherwise the widening fold turns two int32 rows into int64 and three into
+	// int128.
 	let t = engine();
 	t.command("INSERT test::t [{ a: 20 }]");
 	let body = "IF $x > 7 { RETURN $x }; RETURN $x";
@@ -97,7 +98,7 @@ fn an_untyped_udf_returning_an_int4_on_every_row_gives_an_int4_column_whatever_t
 	let outcomes: Vec<(&str, String)> = queries.iter().map(|(path, rql)| (*path, outcome(&t, rql))).collect();
 
 	assert!(
-		outcomes.iter().all(|(_, o)| o == "ok Some(Int4)"),
-		"every path must keep the int4 the body returns, got {outcomes:#?}"
+		outcomes.iter().all(|(_, o)| o == "ok Some(Int32)"),
+		"every path must keep the int32 the body returns, got {outcomes:#?}"
 	);
 }

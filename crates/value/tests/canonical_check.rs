@@ -48,9 +48,9 @@ fn panics_on_negative_nan_f64() {
 #[test]
 fn passes_the_canonical_nan() {
 	// The canonical NaN is valid data, so the check must never flag it.
-	let float4: ArrayRef = Arc::new(Float32Array::from(vec![f32::NAN]));
+	let float32: ArrayRef = Arc::new(Float32Array::from(vec![f32::NAN]));
 	let float64: ArrayRef = Arc::new(Float64Array::from(vec![f64::NAN]));
-	assert_canonical_floats(&batch(vec![("a", float4), ("b", float64)]), "test");
+	assert_canonical_floats(&batch(vec![("a", float32), ("b", float64)]), "test");
 }
 
 #[test]

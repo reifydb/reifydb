@@ -32,17 +32,17 @@ fn uuid7() -> reifydb_value::value::uuid::Uuid7 {
 fn base_values() -> Vec<Value> {
 	vec![
 		Value::Bool(true),
-		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
+		Value::Float32(OrderedF32::try_from(1.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-2.25f64).unwrap()),
 		Value::Int1(-8),
 		Value::Int2(-16),
-		Value::Int4(-32),
+		Value::Int32(-32),
 		Value::Int64(-64),
 		Value::Int128(-128),
 		Value::Utf8("hello".to_string()),
 		Value::Uint1(8),
 		Value::Uint2(16),
-		Value::Uint4(32),
+		Value::Uint32(32),
 		Value::Uint64(64),
 		Value::Uint128(128),
 		Value::Date(Date::from_ymd(2024, 3, 5).unwrap()),
@@ -75,41 +75,41 @@ fn every_base_type_round_trips_through_its_frame_text() {
 
 #[test]
 fn a_present_value_on_an_option_type_is_the_base_value() {
-	assert_eq!(parse_value(&option(ValueType::Int4), "7"), Ok(Value::Int4(7)));
+	assert_eq!(parse_value(&option(ValueType::Int32), "7"), Ok(Value::Int32(7)));
 	assert_eq!(parse_value(&option(option(ValueType::Utf8)), "seven"), Ok(Value::Utf8("seven".to_string())));
 }
 
 #[test]
-fn a_none_at_each_layer_of_option_option_int4_names_what_it_is_a_none_of() {
-	let ty = option(option(ValueType::Int4));
-	assert_eq!(parse_value(&ty, &none_marker(0)), Ok(Value::none_of(option(ValueType::Int4))));
-	assert_eq!(parse_value(&ty, &none_marker(1)), Ok(Value::none_of(ValueType::Int4)));
+fn a_none_at_each_layer_of_option_option_int32_names_what_it_is_a_none_of() {
+	let ty = option(option(ValueType::Int32));
+	assert_eq!(parse_value(&ty, &none_marker(0)), Ok(Value::none_of(option(ValueType::Int32))));
+	assert_eq!(parse_value(&ty, &none_marker(1)), Ok(Value::none_of(ValueType::Int32)));
 }
 
 #[test]
 fn a_none_marker_on_a_non_option_type_is_rejected() {
-	let err = parse_value(&ValueType::Int4, &none_marker(0)).unwrap_err().to_string();
-	assert!(err.contains("none") && err.contains("Int4"), "{err}");
+	let err = parse_value(&ValueType::Int32, &none_marker(0)).unwrap_err().to_string();
+	assert!(err.contains("none") && err.contains("Int32"), "{err}");
 	let err = parse_value(&ValueType::Utf8, &none_marker(1)).unwrap_err().to_string();
 	assert!(err.contains("none") && err.contains("Utf8"), "{err}");
 }
 
 #[test]
 fn a_none_marker_at_or_beyond_the_option_depth_is_rejected() {
-	let err = parse_value(&option(ValueType::Int4), &none_marker(1)).unwrap_err().to_string();
-	assert!(err.contains("none") && err.contains("Option(Int4)"), "{err}");
-	let err = parse_value(&option(option(ValueType::Int4)), &none_marker(2)).unwrap_err().to_string();
-	assert!(err.contains("none") && err.contains("Option(Option(Int4))"), "{err}");
+	let err = parse_value(&option(ValueType::Int32), &none_marker(1)).unwrap_err().to_string();
+	assert!(err.contains("none") && err.contains("Option(Int32)"), "{err}");
+	let err = parse_value(&option(option(ValueType::Int32)), &none_marker(2)).unwrap_err().to_string();
+	assert!(err.contains("none") && err.contains("Option(Option(Int32))"), "{err}");
 }
 
 #[test]
 fn garbage_text_is_rejected_with_the_type_in_the_message() {
 	let cases = [
 		(ValueType::Bool, "yes"),
-		(ValueType::Int4, "abc"),
+		(ValueType::Int32, "abc"),
 		(ValueType::Int1, "200"),
 		(ValueType::Uint2, "-1"),
-		(ValueType::Float4, "NaN"),
+		(ValueType::Float32, "NaN"),
 		(ValueType::Date, "2024-13-40"),
 		(ValueType::DateTime, "yesterday"),
 		(ValueType::Time, "25:61:00"),
@@ -121,7 +121,7 @@ fn garbage_text_is_rejected_with_the_type_in_the_message() {
 		(ValueType::DECIMAL, "twelve"),
 		(ValueType::decimal(Precision::new(5), Scale::new(1)), "1.25"),
 		(ValueType::decimal(Precision::new(3), Scale::new(1)), "100.0"),
-		(option(ValueType::Int4), "abc"),
+		(option(ValueType::Int32), "abc"),
 	];
 	for (ty, text) in cases {
 		let err = parse_value(&ty, text).unwrap_err().to_string();

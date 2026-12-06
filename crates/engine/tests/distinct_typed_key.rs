@@ -41,7 +41,7 @@ fn query_error(t: &TestEngine, rql: &str) -> Diagnostic {
 #[test]
 fn distinct_keeps_int_rows_whose_digits_only_match_when_concatenated() {
 	// (1, 23) and (12, 3) render to the same digits once joined, but are different rows.
-	let t = engine("{ a: int4, b: int4 }", "[{ a: 1, b: 23 }, { a: 12, b: 3 }]");
+	let t = engine("{ a: int32, b: int32 }", "[{ a: 1, b: 23 }, { a: 12, b: 3 }]");
 
 	assert_eq!(row_count(&t.query("FROM test::s | distinct {}")), 2, "all-columns key merged two rows");
 	assert_eq!(row_count(&t.query("FROM test::s | distinct { a, b }")), 2, "named key merged two rows");
@@ -50,7 +50,7 @@ fn distinct_keeps_int_rows_whose_digits_only_match_when_concatenated() {
 #[test]
 fn distinct_keeps_mixed_type_rows_whose_text_only_matches_when_concatenated() {
 	// An int next to a text renders "1" + "23" and "12" + "3" alike, so the key must carry each value's bounds.
-	let t = engine("{ a: int4, b: utf8 }", r#"[{ a: 1, b: "23" }, { a: 12, b: "3" }]"#);
+	let t = engine("{ a: int32, b: utf8 }", r#"[{ a: 1, b: "23" }, { a: 12, b: "3" }]"#);
 
 	assert_eq!(row_count(&t.query("FROM test::s | distinct { a, b }")), 2);
 }
@@ -59,7 +59,7 @@ fn distinct_keeps_mixed_type_rows_whose_text_only_matches_when_concatenated() {
 fn distinct_merges_nones_into_one_row_exactly_as_group_by_groups_them() {
 	// Distinct and `by` must agree on key identity, or a none splits into several rows in one and not the other.
 	let t = engine(
-		"{ id: int4, x: Option(utf8) }",
+		"{ id: int32, x: Option(utf8) }",
 		r#"[{ id: 1, x: none }, { id: 2, x: none }, { id: 3, x: "none" }]"#,
 	);
 
@@ -74,7 +74,7 @@ fn distinct_merges_nones_into_one_row_exactly_as_group_by_groups_them() {
 fn distinct_keeps_the_first_row_of_each_key_in_input_order() {
 	// Keying by typed values must not change which duplicate survives or the order rows come out in.
 	let t = engine(
-		"{ x: utf8, y: int4 }",
+		"{ x: utf8, y: int32 }",
 		r#"[{ x: "a", y: 1 }, { x: "b", y: 2 }, { x: "a", y: 3 }, { x: "c", y: 4 }, { x: "b", y: 5 }]"#,
 	);
 	let input = t.query("FROM test::s");

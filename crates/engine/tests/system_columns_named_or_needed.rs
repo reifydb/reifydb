@@ -15,7 +15,7 @@ use reifydb_value::{
 fn seeded() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, kind: utf8 }");
+	t.admin("CREATE TABLE test::t { id: int32, kind: utf8 }");
 	t.command("INSERT test::t [{ id: 1, kind: 'a' }, { id: 2, kind: 'b' }]");
 	t
 }
@@ -23,7 +23,9 @@ fn seeded() -> TestEngine {
 fn stamped() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::s { id: int4, kind: utf8 } WITH { partition: { by: { kind } }, time: processing }");
+	t.admin(
+		"CREATE TABLE test::s { id: int32, kind: utf8 } WITH { partition: { by: { kind } }, time: processing }",
+	);
 	t.command("INSERT test::s [{ id: 1, kind: 'a' }, { id: 2, kind: 'a' }]");
 	t
 }
@@ -208,7 +210,7 @@ fn commit_version_from_a_ringbuffer_fails_at_planning() {
 	// An empty ringbuffer never evaluates the filter, so only a planning-time check reports the missing column.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::r { id: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::r { id: int32 } WITH { capacity: 10 }");
 	let err = t.query_err("FROM test::r | filter { #commit_version > 0 }");
 	assert!(err.contains("QUERY_001"), "a system column the source lacks is a column not found, got {err}");
 	assert!(err.contains("ringbuffers have no #commit_version"), "the note must say why, got {err}");
@@ -219,7 +221,7 @@ fn commit_version_from_a_filled_ringbuffer_carries_the_note() {
 	// With rows the evaluator would also fail, but without the note naming why.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::r { id: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::r { id: int32 } WITH { capacity: 10 }");
 	t.command("INSERT test::r [{ id: 1 }]");
 	let err = t.query_err("FROM test::r | map { v: #commit_version }");
 	assert!(err.contains("QUERY_001"), "a system column the source lacks is a column not found, got {err}");
@@ -244,7 +246,7 @@ fn update_and_delete_on_a_partitioned_table_still_address_their_rows() {
 	// A partitioned row key also needs #partition; without it update and delete report a missing partition address.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { id: int4, region: utf8, n: int4 } WITH { partition: { by: { region } } }");
+	t.admin("CREATE TABLE test::p { id: int32, region: utf8, n: int32 } WITH { partition: { by: { region } } }");
 	t.command("INSERT test::p [{ id: 1, region: 'eu', n: 1 }, { id: 2, region: 'us', n: 2 }]");
 	t.command("INSERT test::p [{ id: 3, region: 'eu', n: 3 }]");
 	t.command("UPDATE test::p { n: 10 } FILTER { id == 1 }");
@@ -261,7 +263,7 @@ fn update_and_delete_on_a_ringbuffer_still_address_their_rows() {
 	// A ringbuffer addresses rows by #rownum like a table does, through its own write path.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::r { id: int4, n: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::r { id: int32, n: int32 } WITH { capacity: 10 }");
 	t.command("INSERT test::r [{ id: 1, n: 1 }, { id: 2, n: 2 }, { id: 3, n: 3 }]");
 	t.command("UPDATE test::r { n: 10 } FILTER { id == 1 }");
 	t.command("DELETE test::r FILTER { id == 3 }");
@@ -277,7 +279,7 @@ fn queue_claim_keeps_the_row_numbers_of_the_claimed_items() {
 	// Claimed items are stored rows; dropping their row numbers leaves ack and kill nothing to address.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }]");
 	let frames = t.command(r#"CALL queue::claim("w1", "test::jobs", 2, duration::seconds(30))"#);
 	let frame = only_frame(&frames);

@@ -63,7 +63,7 @@ impl Oracle {
 			.groups()
 			.map(|(group, held)| {
 				let values: Vec<i64> = held.into_iter().map(|(_, value)| *value).collect();
-				vec![Value::Int4(*group), self.fold.apply(&values)]
+				vec![Value::Int32(*group), self.fold.apply(&values)]
 			})
 			.collect();
 		out.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));

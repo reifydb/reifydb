@@ -365,7 +365,7 @@ fn keyed(frames: &[Frame], values: &[&str]) -> Vec<(String, Vec<Value>)> {
 fn declare(db: &TestDb, kind: FrameKind) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin(
-		"CREATE TABLE app::t { id: int4, g: int4, step: int4, ts: datetime, latency: Option(float64) } with { time: event(ts) }",
+		"CREATE TABLE app::t { id: int32, g: int32, step: int32, ts: datetime, latency: Option(float64) } with { time: event(ts) }",
 	);
 	for view in VIEWS.iter().filter(|view| view.kind == kind) {
 		let columns = view
@@ -378,7 +378,7 @@ fn declare(db: &TestDb, kind: FrameKind) {
 			.collect::<Vec<_>>()
 			.join(", ");
 		db.admin(&format!(
-			"CREATE DEFERRED VIEW app::{} {{ g: int4, {columns} }} AS {{ FROM app::t | window rolling {{ {} }} with {{ {} }} by {{ g }} }}",
+			"CREATE DEFERRED VIEW app::{} {{ g: int32, {columns} }} AS {{ FROM app::t | window rolling {{ {} }} with {{ {} }} by {{ g }} }}",
 			view.name,
 			view.calls(),
 			view.with

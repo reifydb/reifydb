@@ -1,7 +1,7 @@
 # Generated from: value_types.tap.md#float64_values
 # Test: store and read back float64
 
-admin 'DROP NAMESPACE IF EXISTS vt_float64_values CASCADE; CREATE NAMESPACE vt_float64_values; CREATE TABLE vt_float64_values::t { id: int4, v: float64 }; INSERT vt_float64_values::t [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 4, v: 1000000000000000000000.0 }]; OUTPUT FROM vt_float64_values::t SORT { id: asc }'
+admin 'DROP NAMESPACE IF EXISTS vt_float64_values CASCADE; CREATE NAMESPACE vt_float64_values; CREATE TABLE vt_float64_values::t { id: int32, v: float64 }; INSERT vt_float64_values::t [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 4, v: 1000000000000000000000.0 }]; OUTPUT FROM vt_float64_values::t SORT { id: asc }'
 ---
 > +-----------+------+--------------------------+
 > |  #rownum  |  id  |            v             |

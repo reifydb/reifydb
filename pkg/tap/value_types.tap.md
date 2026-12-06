@@ -20,7 +20,7 @@ tags: [types, storage, roundtrip]
 ### bool_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_bool_values CASCADE; CREATE NAMESPACE vt_bool_values; CREATE TABLE vt_bool_values::t { id: int4, v: bool }; INSERT vt_bool_values::t [{ id: 1, v: true }, { id: 2, v: false }]; OUTPUT FROM vt_bool_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_bool_values CASCADE; CREATE NAMESPACE vt_bool_values; CREATE TABLE vt_bool_values::t { id: int32, v: bool }; INSERT vt_bool_values::t [{ id: 1, v: true }, { id: 2, v: false }]; OUTPUT FROM vt_bool_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -38,7 +38,7 @@ expected:
 ### int1_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_int1_bounds CASCADE; CREATE NAMESPACE vt_int1_bounds; CREATE TABLE vt_int1_bounds::t { id: int4, v: int1 }; INSERT vt_int1_bounds::t [{ id: 1, v: -128 }, { id: 2, v: 127 }]; OUTPUT FROM vt_int1_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_int1_bounds CASCADE; CREATE NAMESPACE vt_int1_bounds; CREATE TABLE vt_int1_bounds::t { id: int32, v: int1 }; INSERT vt_int1_bounds::t [{ id: 1, v: -128 }, { id: 2, v: 127 }]; OUTPUT FROM vt_int1_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -56,7 +56,7 @@ expected:
 ### int2_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_int2_bounds CASCADE; CREATE NAMESPACE vt_int2_bounds; CREATE TABLE vt_int2_bounds::t { id: int4, v: int2 }; INSERT vt_int2_bounds::t [{ id: 1, v: -32768 }, { id: 2, v: 32767 }]; OUTPUT FROM vt_int2_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_int2_bounds CASCADE; CREATE NAMESPACE vt_int2_bounds; CREATE TABLE vt_int2_bounds::t { id: int32, v: int2 }; INSERT vt_int2_bounds::t [{ id: 1, v: -32768 }, { id: 2, v: 32767 }]; OUTPUT FROM vt_int2_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -71,14 +71,14 @@ expected:
     +-----------+------+----------+
 ```
 
-### int4_bounds
+### int32_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_int4_bounds CASCADE; CREATE NAMESPACE vt_int4_bounds; CREATE TABLE vt_int4_bounds::t { id: int4, v: int4 }; INSERT vt_int4_bounds::t [{ id: 1, v: -2147483648 }, { id: 2, v: 2147483647 }]; OUTPUT FROM vt_int4_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_int32_bounds CASCADE; CREATE NAMESPACE vt_int32_bounds; CREATE TABLE vt_int32_bounds::t { id: int32, v: int32 }; INSERT vt_int32_bounds::t [{ id: 1, v: -2147483648 }, { id: 2, v: 2147483647 }]; OUTPUT FROM vt_int32_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.int4()
+  shape: Shape.int32()
   values: [-2147483648, 2147483647]
   output: |
     +-----------+------+---------------+
@@ -92,7 +92,7 @@ expected:
 ### int64_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_int64_bounds CASCADE; CREATE NAMESPACE vt_int64_bounds; CREATE TABLE vt_int64_bounds::t { id: int4, v: int64 }; INSERT vt_int64_bounds::t [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 9223372036854775807 }]; OUTPUT FROM vt_int64_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_int64_bounds CASCADE; CREATE NAMESPACE vt_int64_bounds; CREATE TABLE vt_int64_bounds::t { id: int32, v: int64 }; INSERT vt_int64_bounds::t [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 9223372036854775807 }]; OUTPUT FROM vt_int64_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -110,7 +110,7 @@ expected:
 ### int128_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_int128_bounds CASCADE; CREATE NAMESPACE vt_int128_bounds; CREATE TABLE vt_int128_bounds::t { id: int4, v: int128 }; INSERT vt_int128_bounds::t [{ id: 1, v: -170141183460469231731687303715884105728 }, { id: 2, v: 170141183460469231731687303715884105727 }]; OUTPUT FROM vt_int128_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_int128_bounds CASCADE; CREATE NAMESPACE vt_int128_bounds; CREATE TABLE vt_int128_bounds::t { id: int32, v: int128 }; INSERT vt_int128_bounds::t [{ id: 1, v: -170141183460469231731687303715884105728 }, { id: 2, v: 170141183460469231731687303715884105727 }]; OUTPUT FROM vt_int128_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -128,7 +128,7 @@ expected:
 ### uint1_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uint1_bounds CASCADE; CREATE NAMESPACE vt_uint1_bounds; CREATE TABLE vt_uint1_bounds::t { id: int4, v: uint1 }; INSERT vt_uint1_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 255 }]; OUTPUT FROM vt_uint1_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uint1_bounds CASCADE; CREATE NAMESPACE vt_uint1_bounds; CREATE TABLE vt_uint1_bounds::t { id: int32, v: uint1 }; INSERT vt_uint1_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 255 }]; OUTPUT FROM vt_uint1_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -146,7 +146,7 @@ expected:
 ### uint2_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uint2_bounds CASCADE; CREATE NAMESPACE vt_uint2_bounds; CREATE TABLE vt_uint2_bounds::t { id: int4, v: uint2 }; INSERT vt_uint2_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 65535 }]; OUTPUT FROM vt_uint2_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uint2_bounds CASCADE; CREATE NAMESPACE vt_uint2_bounds; CREATE TABLE vt_uint2_bounds::t { id: int32, v: uint2 }; INSERT vt_uint2_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 65535 }]; OUTPUT FROM vt_uint2_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -161,14 +161,14 @@ expected:
     +-----------+------+---------+
 ```
 
-### uint4_bounds
+### uint32_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uint4_bounds CASCADE; CREATE NAMESPACE vt_uint4_bounds; CREATE TABLE vt_uint4_bounds::t { id: int4, v: uint4 }; INSERT vt_uint4_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 4294967295 }]; OUTPUT FROM vt_uint4_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uint32_bounds CASCADE; CREATE NAMESPACE vt_uint32_bounds; CREATE TABLE vt_uint32_bounds::t { id: int32, v: uint32 }; INSERT vt_uint32_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 4294967295 }]; OUTPUT FROM vt_uint32_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.uint4()
+  shape: Shape.uint32()
   values: [0, 4294967295]
   output: |
     +-----------+------+--------------+
@@ -182,7 +182,7 @@ expected:
 ### uint64_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uint64_bounds CASCADE; CREATE NAMESPACE vt_uint64_bounds; CREATE TABLE vt_uint64_bounds::t { id: int4, v: uint64 }; INSERT vt_uint64_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 18446744073709551615 }]; OUTPUT FROM vt_uint64_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uint64_bounds CASCADE; CREATE NAMESPACE vt_uint64_bounds; CREATE TABLE vt_uint64_bounds::t { id: int32, v: uint64 }; INSERT vt_uint64_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 18446744073709551615 }]; OUTPUT FROM vt_uint64_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -200,7 +200,7 @@ expected:
 ### uint128_bounds
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uint128_bounds CASCADE; CREATE NAMESPACE vt_uint128_bounds; CREATE TABLE vt_uint128_bounds::t { id: int4, v: uint128 }; INSERT vt_uint128_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 340282366920938463463374607431768211455 }]; OUTPUT FROM vt_uint128_bounds::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uint128_bounds CASCADE; CREATE NAMESPACE vt_uint128_bounds; CREATE TABLE vt_uint128_bounds::t { id: int32, v: uint128 }; INSERT vt_uint128_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 340282366920938463463374607431768211455 }]; OUTPUT FROM vt_uint128_bounds::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -215,14 +215,14 @@ expected:
     +-----------+------+-------------------------------------------+
 ```
 
-### float4_values
+### float32_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_float4_values CASCADE; CREATE NAMESPACE vt_float4_values; CREATE TABLE vt_float4_values::t { id: int4, v: float4 }; INSERT vt_float4_values::t [{ id: 1, v: 1.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000001 }, { id: 4, v: 300000000000000000000000000000000000000.0 }]; OUTPUT FROM vt_float4_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_float32_values CASCADE; CREATE NAMESPACE vt_float32_values; CREATE TABLE vt_float32_values::t { id: int32, v: float32 }; INSERT vt_float32_values::t [{ id: 1, v: 1.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000001 }, { id: 4, v: 300000000000000000000000000000000000000.0 }]; OUTPUT FROM vt_float32_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.float4()
+  shape: Shape.float32()
   values: [1.5, 0, Math.fround(0.000001), Math.fround(3e38)]
   output: |
     +-----------+------+-------------------------------------------+
@@ -238,7 +238,7 @@ expected:
 ### float64_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_float64_values CASCADE; CREATE NAMESPACE vt_float64_values; CREATE TABLE vt_float64_values::t { id: int4, v: float64 }; INSERT vt_float64_values::t [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 4, v: 1000000000000000000000.0 }]; OUTPUT FROM vt_float64_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_float64_values CASCADE; CREATE NAMESPACE vt_float64_values; CREATE TABLE vt_float64_values::t { id: int32, v: float64 }; INSERT vt_float64_values::t [{ id: 1, v: 0.5 }, { id: 2, v: -0.0 }, { id: 3, v: 0.000000000001 }, { id: 4, v: 1000000000000000000000.0 }]; OUTPUT FROM vt_float64_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -258,7 +258,7 @@ expected:
 ### decimal_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_decimal_values CASCADE; CREATE NAMESPACE vt_decimal_values; CREATE TABLE vt_decimal_values::t { id: int4, v: decimal }; INSERT vt_decimal_values::t [{ id: 1, v: '12345678901234567890.123456789' }, { id: 2, v: '1.500' }, { id: 3, v: '-0.25' }]; OUTPUT FROM vt_decimal_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_decimal_values CASCADE; CREATE NAMESPACE vt_decimal_values; CREATE TABLE vt_decimal_values::t { id: int32, v: decimal }; INSERT vt_decimal_values::t [{ id: 1, v: '12345678901234567890.123456789' }, { id: 2, v: '1.500' }, { id: 3, v: '-0.25' }]; OUTPUT FROM vt_decimal_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -277,7 +277,7 @@ expected:
 ### decimal_declared_scale
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_decimal_declared_scale CASCADE; CREATE NAMESPACE vt_decimal_declared_scale; CREATE TABLE vt_decimal_declared_scale::t { id: int4, v: decimal(30, 3) }; INSERT vt_decimal_declared_scale::t [{ id: 1, v: '12345678901234567890.123' }, { id: 2, v: '1.500' }, { id: 3, v: '-0.25' }]; OUTPUT FROM vt_decimal_declared_scale::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_decimal_declared_scale CASCADE; CREATE NAMESPACE vt_decimal_declared_scale; CREATE TABLE vt_decimal_declared_scale::t { id: int32, v: decimal(30, 3) }; INSERT vt_decimal_declared_scale::t [{ id: 1, v: '12345678901234567890.123' }, { id: 2, v: '1.500' }, { id: 3, v: '-0.25' }]; OUTPUT FROM vt_decimal_declared_scale::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -296,7 +296,7 @@ expected:
 ### utf8_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_utf8_values CASCADE; CREATE NAMESPACE vt_utf8_values; CREATE TABLE vt_utf8_values::t { id: int4, v: utf8 }; INSERT vt_utf8_values::t [{ id: 1, v: '' }, { id: 2, v: 'héllo wörld' }, { id: 3, v: '日本語' }]; OUTPUT FROM vt_utf8_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_utf8_values CASCADE; CREATE NAMESPACE vt_utf8_values; CREATE TABLE vt_utf8_values::t { id: int32, v: utf8 }; INSERT vt_utf8_values::t [{ id: 1, v: '' }, { id: 2, v: 'héllo wörld' }, { id: 3, v: '日本語' }]; OUTPUT FROM vt_utf8_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -315,7 +315,7 @@ expected:
 ### blob_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_blob_values CASCADE; CREATE NAMESPACE vt_blob_values; CREATE TABLE vt_blob_values::t { id: int4, v: blob }; INSERT vt_blob_values::t [{ id: 1, v: blob::hex('') }, { id: 2, v: blob::hex('00ff10') }]; OUTPUT FROM vt_blob_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_blob_values CASCADE; CREATE NAMESPACE vt_blob_values; CREATE TABLE vt_blob_values::t { id: int32, v: blob }; INSERT vt_blob_values::t [{ id: 1, v: blob::hex('') }, { id: 2, v: blob::hex('00ff10') }]; OUTPUT FROM vt_blob_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -333,7 +333,7 @@ expected:
 ### date_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_date_values CASCADE; CREATE NAMESPACE vt_date_values; CREATE TABLE vt_date_values::t { id: int4, v: date }; INSERT vt_date_values::t [{ id: 1, v: '2024-02-29' }, { id: 2, v: '1970-01-01' }]; OUTPUT FROM vt_date_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_date_values CASCADE; CREATE NAMESPACE vt_date_values; CREATE TABLE vt_date_values::t { id: int32, v: date }; INSERT vt_date_values::t [{ id: 1, v: '2024-02-29' }, { id: 2, v: '1970-01-01' }]; OUTPUT FROM vt_date_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -351,7 +351,7 @@ expected:
 ### time_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_time_values CASCADE; CREATE NAMESPACE vt_time_values; CREATE TABLE vt_time_values::t { id: int4, v: time }; INSERT vt_time_values::t [{ id: 1, v: '00:00:00' }, { id: 2, v: '23:59:59.999999999' }]; OUTPUT FROM vt_time_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_time_values CASCADE; CREATE NAMESPACE vt_time_values; CREATE TABLE vt_time_values::t { id: int32, v: time }; INSERT vt_time_values::t [{ id: 1, v: '00:00:00' }, { id: 2, v: '23:59:59.999999999' }]; OUTPUT FROM vt_time_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -369,7 +369,7 @@ expected:
 ### datetime_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_datetime_values CASCADE; CREATE NAMESPACE vt_datetime_values; CREATE TABLE vt_datetime_values::t { id: int4, v: datetime }; INSERT vt_datetime_values::t [{ id: 1, v: '2024-02-29T12:34:56.789Z' }, { id: 2, v: '1970-01-01T00:00:00Z' }]; OUTPUT FROM vt_datetime_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_datetime_values CASCADE; CREATE NAMESPACE vt_datetime_values; CREATE TABLE vt_datetime_values::t { id: int32, v: datetime }; INSERT vt_datetime_values::t [{ id: 1, v: '2024-02-29T12:34:56.789Z' }, { id: 2, v: '1970-01-01T00:00:00Z' }]; OUTPUT FROM vt_datetime_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -387,7 +387,7 @@ expected:
 ### duration_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_duration_values CASCADE; CREATE NAMESPACE vt_duration_values; CREATE TABLE vt_duration_values::t { id: int4, v: duration }; INSERT vt_duration_values::t [{ id: 1, v: '1d2h30m' }, { id: 2, v: '0s' }]; OUTPUT FROM vt_duration_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_duration_values CASCADE; CREATE NAMESPACE vt_duration_values; CREATE TABLE vt_duration_values::t { id: int32, v: duration }; INSERT vt_duration_values::t [{ id: 1, v: '1d2h30m' }, { id: 2, v: '0s' }]; OUTPUT FROM vt_duration_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -405,7 +405,7 @@ expected:
 ### uuid4_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uuid4_values CASCADE; CREATE NAMESPACE vt_uuid4_values; CREATE TABLE vt_uuid4_values::t { id: int4, v: uuid4 }; INSERT vt_uuid4_values::t [{ id: 1, v: '550e8400-e29b-41d4-a716-446655440000' }]; OUTPUT FROM vt_uuid4_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uuid4_values CASCADE; CREATE NAMESPACE vt_uuid4_values; CREATE TABLE vt_uuid4_values::t { id: int32, v: uuid4 }; INSERT vt_uuid4_values::t [{ id: 1, v: '550e8400-e29b-41d4-a716-446655440000' }]; OUTPUT FROM vt_uuid4_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -422,7 +422,7 @@ expected:
 ### uuid7_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_uuid7_values CASCADE; CREATE NAMESPACE vt_uuid7_values; CREATE TABLE vt_uuid7_values::t { id: int4, v: uuid7 }; INSERT vt_uuid7_values::t [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }]; OUTPUT FROM vt_uuid7_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_uuid7_values CASCADE; CREATE NAMESPACE vt_uuid7_values; CREATE TABLE vt_uuid7_values::t { id: int32, v: uuid7 }; INSERT vt_uuid7_values::t [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440000' }]; OUTPUT FROM vt_uuid7_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -439,7 +439,7 @@ expected:
 ### identity_id_values
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_identity_id_values CASCADE; CREATE NAMESPACE vt_identity_id_values; CREATE TABLE vt_identity_id_values::t { id: int4, v: identity_id }; INSERT vt_identity_id_values::t [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440001' }]; OUTPUT FROM vt_identity_id_values::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_identity_id_values CASCADE; CREATE NAMESPACE vt_identity_id_values; CREATE TABLE vt_identity_id_values::t { id: int32, v: identity_id }; INSERT vt_identity_id_values::t [{ id: 1, v: '018fad5d-f37a-7c94-a716-446655440001' }]; OUTPUT FROM vt_identity_id_values::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -453,15 +453,15 @@ expected:
     +-----------+------+----------------------------------------+
 ```
 
-### option_int4_none
+### option_int32_none
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_option_int4_none CASCADE; CREATE NAMESPACE vt_option_int4_none; CREATE TABLE vt_option_int4_none::t { id: int4, v: Option(int4) }; INSERT vt_option_int4_none::t [{ id: 1, v: 7 }, { id: 2, v: none }]; OUTPUT FROM vt_option_int4_none::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_option_int32_none CASCADE; CREATE NAMESPACE vt_option_int32_none; CREATE TABLE vt_option_int32_none::t { id: int32, v: Option(int32) }; INSERT vt_option_int32_none::t [{ id: 1, v: 7 }, { id: 2, v: none }]; OUTPUT FROM vt_option_int32_none::t SORT { id: asc }"
 params: null
 expected:
   status: success
-  shape: Shape.option(Shape.int4())
-  values: [Option.some(7), Option.none('Int4')]
+  shape: Shape.option(Shape.int32())
+  values: [Option.some(7), Option.none('Int32')]
   output: |
     +-----------+------+--------+
     |  #rownum  |  id  |   v    |
@@ -474,7 +474,7 @@ expected:
 ### option_utf8_none
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_option_utf8_none CASCADE; CREATE NAMESPACE vt_option_utf8_none; CREATE TABLE vt_option_utf8_none::t { id: int4, v: Option(utf8) }; INSERT vt_option_utf8_none::t [{ id: 1, v: none }, { id: 2, v: 'x' }]; OUTPUT FROM vt_option_utf8_none::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_option_utf8_none CASCADE; CREATE NAMESPACE vt_option_utf8_none; CREATE TABLE vt_option_utf8_none::t { id: int32, v: Option(utf8) }; INSERT vt_option_utf8_none::t [{ id: 1, v: none }, { id: 2, v: 'x' }]; OUTPUT FROM vt_option_utf8_none::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -492,7 +492,7 @@ expected:
 ### all_types
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_all_types CASCADE; CREATE NAMESPACE vt_all_types; CREATE TABLE vt_all_types::t { id: int4, cbool: bool, cint1: int1, cint2: int2, cint4: int4, cint8: int64, cint16: int128, cuint1: uint1, cuint2: uint2, cuint4: uint4, cuint8: uint64, cuint16: uint128, cfloat4: float4, cfloat8: float64, cdecimal: decimal, cdecimalscaled: decimal(30, 3), cutf8: utf8, cblob: blob, cdate: date, ctime: time, cdatetime: datetime, cduration: duration, cuuid4: uuid4, cuuid7: uuid7, cidentityid: identity_id, coptint4: Option(int4), coptutf8: Option(utf8) }; INSERT vt_all_types::t [{ id: 1, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 1.5, cfloat8: 0.5, cdecimal: '12345678901234567890.123456789', cdecimalscaled: '12345678901234567890.123', cutf8: '', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }, { id: 2, cbool: false, cint1: 127, cint2: 32767, cint4: 2147483647, cint8: 9223372036854775807, cint16: 170141183460469231731687303715884105727, cuint1: 255, cuint2: 65535, cuint4: 4294967295, cuint8: 18446744073709551615, cuint16: 340282366920938463463374607431768211455, cfloat4: -0.0, cfloat8: -0.0, cdecimal: '1.500', cdecimalscaled: '1.500', cutf8: 'héllo wörld', cblob: blob::hex('00ff10'), cdate: '1970-01-01', ctime: '23:59:59.999999999', cdatetime: '1970-01-01T00:00:00Z', cduration: '0s', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: none, coptutf8: 'x' }, { id: 3, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 0.000001, cfloat8: 0.000000000001, cdecimal: '-0.25', cdecimalscaled: '-0.25', cutf8: '日本語', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }]; OUTPUT FROM vt_all_types::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_all_types CASCADE; CREATE NAMESPACE vt_all_types; CREATE TABLE vt_all_types::t { id: int32, cbool: bool, cint1: int1, cint2: int2, cint4: int32, cint8: int64, cint16: int128, cuint1: uint1, cuint2: uint2, cuint4: uint32, cuint8: uint64, cuint16: uint128, cfloat4: float32, cfloat8: float64, cdecimal: decimal, cdecimalscaled: decimal(30, 3), cutf8: utf8, cblob: blob, cdate: date, ctime: time, cdatetime: datetime, cduration: duration, cuuid4: uuid4, cuuid7: uuid7, cidentityid: identity_id, coptint4: Option(int32), coptutf8: Option(utf8) }; INSERT vt_all_types::t [{ id: 1, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 1.5, cfloat8: 0.5, cdecimal: '12345678901234567890.123456789', cdecimalscaled: '12345678901234567890.123', cutf8: '', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }, { id: 2, cbool: false, cint1: 127, cint2: 32767, cint4: 2147483647, cint8: 9223372036854775807, cint16: 170141183460469231731687303715884105727, cuint1: 255, cuint2: 65535, cuint4: 4294967295, cuint8: 18446744073709551615, cuint16: 340282366920938463463374607431768211455, cfloat4: -0.0, cfloat8: -0.0, cdecimal: '1.500', cdecimalscaled: '1.500', cutf8: 'héllo wörld', cblob: blob::hex('00ff10'), cdate: '1970-01-01', ctime: '23:59:59.999999999', cdatetime: '1970-01-01T00:00:00Z', cduration: '0s', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: none, coptutf8: 'x' }, { id: 3, cbool: true, cint1: -128, cint2: -32768, cint4: -2147483648, cint8: -9223372036854775808, cint16: -170141183460469231731687303715884105728, cuint1: 0, cuint2: 0, cuint4: 0, cuint8: 0, cuint16: 0, cfloat4: 0.000001, cfloat8: 0.000000000001, cdecimal: '-0.25', cdecimalscaled: '-0.25', cutf8: '日本語', cblob: blob::hex(''), cdate: '2024-02-29', ctime: '00:00:00', cdatetime: '2024-02-29T12:34:56.789Z', cduration: '1d2h30m', cuuid4: '550e8400-e29b-41d4-a716-446655440000', cuuid7: '018fad5d-f37a-7c94-a716-446655440000', cidentityid: '018fad5d-f37a-7c94-a716-446655440001', coptint4: 7, coptutf8: none }]; OUTPUT FROM vt_all_types::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -510,7 +510,7 @@ expected:
 ### enum_unit_variants
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_enum_unit_variants CASCADE; CREATE NAMESPACE vt_enum_unit_variants; CREATE ENUM vt_enum_unit_variants::status { Todo, Doing, Done }; CREATE TABLE vt_enum_unit_variants::t { id: int4, v: vt_enum_unit_variants::status }; INSERT vt_enum_unit_variants::t [{ id: 1, v: 'todo' }, { id: 2, v: 'doing' }, { id: 3, v: 'done' }, { id: 4, v: 'todo' }]; OUTPUT FROM vt_enum_unit_variants::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_enum_unit_variants CASCADE; CREATE NAMESPACE vt_enum_unit_variants; CREATE ENUM vt_enum_unit_variants::status { Todo, Doing, Done }; CREATE TABLE vt_enum_unit_variants::t { id: int32, v: vt_enum_unit_variants::status }; INSERT vt_enum_unit_variants::t [{ id: 1, v: 'todo' }, { id: 2, v: 'doing' }, { id: 3, v: 'done' }, { id: 4, v: 'todo' }]; OUTPUT FROM vt_enum_unit_variants::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -530,7 +530,7 @@ expected:
 ### enum_unit_optional
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_enum_unit_optional CASCADE; CREATE NAMESPACE vt_enum_unit_optional; CREATE ENUM vt_enum_unit_optional::status { Todo, Doing, Done }; CREATE TABLE vt_enum_unit_optional::t { id: int4, v: Option(vt_enum_unit_optional::status) }; INSERT vt_enum_unit_optional::t [{ id: 1, v: 'doing' }, { id: 2, v: none }, { id: 3, v: 'done' }]; OUTPUT FROM vt_enum_unit_optional::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_enum_unit_optional CASCADE; CREATE NAMESPACE vt_enum_unit_optional; CREATE ENUM vt_enum_unit_optional::status { Todo, Doing, Done }; CREATE TABLE vt_enum_unit_optional::t { id: int32, v: Option(vt_enum_unit_optional::status) }; INSERT vt_enum_unit_optional::t [{ id: 1, v: 'doing' }, { id: 2, v: none }, { id: 3, v: 'done' }]; OUTPUT FROM vt_enum_unit_optional::t SORT { id: asc }"
 params: null
 expected:
   status: success
@@ -549,7 +549,7 @@ expected:
 ### enum_with_fields
 ```yaml
 operation: admin
-statement: "DROP NAMESPACE IF EXISTS vt_enum_with_fields CASCADE; CREATE NAMESPACE vt_enum_with_fields; CREATE ENUM vt_enum_with_fields::shape { Point, Circle { radius: float64 }, Rect { w: float64, h: float64 } }; CREATE TABLE vt_enum_with_fields::t { id: int4, v: vt_enum_with_fields::shape }; INSERT vt_enum_with_fields::t [{ id: 1, v: 'point' }, { id: 2, v: 'circle', v_circle_radius: 1.5 }, { id: 3, v: 'rect', v_rect_w: 2.0, v_rect_h: 3.0 }]; OUTPUT FROM vt_enum_with_fields::t SORT { id: asc }"
+statement: "DROP NAMESPACE IF EXISTS vt_enum_with_fields CASCADE; CREATE NAMESPACE vt_enum_with_fields; CREATE ENUM vt_enum_with_fields::shape { Point, Circle { radius: float64 }, Rect { w: float64, h: float64 } }; CREATE TABLE vt_enum_with_fields::t { id: int32, v: vt_enum_with_fields::shape }; INSERT vt_enum_with_fields::t [{ id: 1, v: 'point' }, { id: 2, v: 'circle', v_circle_radius: 1.5 }, { id: 3, v: 'rect', v_rect_w: 2.0, v_rect_h: 3.0 }]; OUTPUT FROM vt_enum_with_fields::t SORT { id: asc }"
 params: null
 expected:
   status: success

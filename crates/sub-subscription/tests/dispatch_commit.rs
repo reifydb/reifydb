@@ -97,8 +97,8 @@ fn drained_ids(subsystem: &SubscriptionSubsystem, sub_id: SubscriptionId) -> Vec
 		let id_col = column_view(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {
-				Value::Int4(v) => out.push(v),
-				other => panic!("expected Int4 id, got {:?}", other),
+				Value::Int32(v) => out.push(v),
+				other => panic!("expected Int32 id, got {:?}", other),
 			}
 		}
 	}
@@ -123,7 +123,7 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 		embedded::memory().with_routines(move |routines| routines.register_function(function)).build().unwrap(),
 	);
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, v: int4 }");
+	db.admin("CREATE TABLE app::t { id: int32, v: int32 }");
 
 	let held = subscribe(&db, "from app::t filter { latch::pass(v) > 0 }");
 	let free = subscribe(&db, "from app::t");

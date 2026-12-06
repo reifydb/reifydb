@@ -601,9 +601,9 @@ fn test_extend_value() {
 	assert_eq!(result, vec![0x00, 0x18]); // none marker + Any type tag (ValueKind::Any = 24)
 
 	let mut serializer = KeySerializer::new();
-	serializer.extend_value(&Value::none_of(ValueType::Int4));
+	serializer.extend_value(&Value::none_of(ValueType::Int32));
 	let result = serializer.finish();
-	assert_eq!(result, vec![0x00, 0x06]); // marker + Int4 inner type marker
+	assert_eq!(result, vec![0x00, 0x06]); // marker + Int32 inner type marker
 
 	let mut serializer = KeySerializer::new();
 	serializer.extend_value(&Value::Bool(true));
@@ -612,9 +612,9 @@ fn test_extend_value() {
 	assert_eq!(result.len(), 2); // marker + encoded bool
 
 	let mut serializer = KeySerializer::new();
-	serializer.extend_value(&Value::Int4(42));
+	serializer.extend_value(&Value::Int32(42));
 	let result = serializer.finish();
-	assert_eq!(result[0], 0x06); // Int4 marker
+	assert_eq!(result[0], 0x06); // Int32 marker
 	assert_eq!(result.len(), 5); // marker + 4 bytes
 
 	let mut serializer = KeySerializer::new();
@@ -637,7 +637,7 @@ fn test_roundtrip_none() {
 
 #[test]
 fn test_roundtrip_none_typed() {
-	let value = Value::none_of(ValueType::Int4);
+	let value = Value::none_of(ValueType::Int32);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -669,8 +669,8 @@ fn test_roundtrip_boolean_false() {
 }
 
 #[test]
-fn test_roundtrip_float4() {
-	let value = Value::Float4(OrderedF32::try_from(PI).unwrap());
+fn test_roundtrip_float32() {
+	let value = Value::Float32(OrderedF32::try_from(PI).unwrap());
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -713,8 +713,8 @@ fn test_roundtrip_int2() {
 }
 
 #[test]
-fn test_roundtrip_int4() {
-	let value = Value::Int4(42);
+fn test_roundtrip_int32() {
+	let value = Value::Int32(42);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -779,8 +779,8 @@ fn test_roundtrip_uint2() {
 }
 
 #[test]
-fn test_roundtrip_uint4() {
-	let value = Value::Uint4(100_000);
+fn test_roundtrip_uint32() {
+	let value = Value::Uint32(100_000);
 	let mut ser = KeySerializer::new();
 	ser.extend_value(&value);
 	let bytes = ser.finish();
@@ -972,20 +972,20 @@ fn test_roundtrip_all() {
 	let (_, clock, rng) = test_clock_and_rng();
 	let values = vec![
 		Value::none(),
-		Value::none_of(ValueType::Int4),
+		Value::none_of(ValueType::Int32),
 		Value::Bool(true),
 		Value::Bool(false),
-		Value::Float4(OrderedF32::try_from(PI).unwrap()),
+		Value::Float32(OrderedF32::try_from(PI).unwrap()),
 		Value::Float64(OrderedF64::try_from(f64::consts::PI).unwrap()),
 		Value::Int1(-42),
 		Value::Int2(-1000),
-		Value::Int4(42),
+		Value::Int32(42),
 		Value::Int64(-1_000_000),
 		Value::Int128(123_456_789),
 		Value::Utf8("hello world".to_string()),
 		Value::Uint1(255),
 		Value::Uint2(65535),
-		Value::Uint4(100_000),
+		Value::Uint32(100_000),
 		Value::Uint64(999),
 		Value::Uint128(u128::MAX),
 		Value::Date(Date::from_ymd(2024, 6, 15).unwrap()),
@@ -1030,17 +1030,17 @@ fn test_roundtrip_exhaustiveness_guard() {
 			..
 		} => {}
 		Value::Bool(_) => {}
-		Value::Float4(_) => {}
+		Value::Float32(_) => {}
 		Value::Float64(_) => {}
 		Value::Int1(_) => {}
 		Value::Int2(_) => {}
-		Value::Int4(_) => {}
+		Value::Int32(_) => {}
 		Value::Int64(_) => {}
 		Value::Int128(_) => {}
 		Value::Utf8(_) => {}
 		Value::Uint1(_) => {}
 		Value::Uint2(_) => {}
-		Value::Uint4(_) => {}
+		Value::Uint32(_) => {}
 		Value::Uint64(_) => {}
 		Value::Uint128(_) => {}
 		Value::Date(_) => {}

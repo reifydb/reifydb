@@ -38,9 +38,9 @@ describe('WebSocket Subscriptions', () => {
         it('should successfully subscribe to a query', async () => {
             const tableName = createTestTableName('sub_basic');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8',
-                'value Int4'
+                'value Int32'
             ]);
 
             const tracker = createCallbackTracker();
@@ -71,7 +71,7 @@ describe('WebSocket Subscriptions', () => {
         it('should successfully unsubscribe from a subscription', async () => {
             const tableName = createTestTableName('sub_unsub');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -100,9 +100,9 @@ describe('WebSocket Subscriptions', () => {
         it('should receive INSERT notifications', async () => {
             const tableName = createTestTableName('sub_insert');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8',
-                'value Int4'
+                'value Int32'
             ]);
 
             const shape = Shape.object({
@@ -150,7 +150,7 @@ describe('WebSocket Subscriptions', () => {
         it('should invoke onInsert callback for INSERT operations', async () => {
             const tableName = createTestTableName('sub_op_insert');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -202,7 +202,7 @@ describe('WebSocket Subscriptions', () => {
         it('should invoke onUpdate callback for UPDATE operations', async () => {
             const tableName = createTestTableName('sub_op_update');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -268,7 +268,7 @@ describe('WebSocket Subscriptions', () => {
         it('should invoke onRemove callback for REMOVE operations', async () => {
             const tableName = createTestTableName('sub_op_remove');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -334,7 +334,7 @@ describe('WebSocket Subscriptions', () => {
         it('should handle multiple operation types in sequence', async () => {
             const tableName = createTestTableName('sub_op_multi');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -413,7 +413,7 @@ describe('WebSocket Subscriptions', () => {
         it('should batch consecutive rows of same operation type', async () => {
             const tableName = createTestTableName('sub_op_batch');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -463,9 +463,9 @@ describe('WebSocket Subscriptions', () => {
         it('should transform rows using provided shape', async () => {
             const tableName = createTestTableName('sub_shape_prim');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8',
-                'value Int4'
+                'value Int32'
             ]);
 
             const shape = Shape.object({
@@ -510,12 +510,12 @@ describe('WebSocket Subscriptions', () => {
         it('should handle value shape types', async () => {
             const tableName = createTestTableName('sub_shape_val');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
             const shape = Shape.object({
-                id: Shape.int4Value(),
+                id: Shape.int32Value(),
                 name: Shape.utf8Value()
             });
 
@@ -551,8 +551,8 @@ describe('WebSocket Subscriptions', () => {
             const table1 = createTestTableName('sub_conc_1');
             const table2 = createTestTableName('sub_conc_2');
 
-            await createTestTable(wsClient, table1, ['id Int4', 'name Utf8']);
-            await createTestTable(wsClient, table2, ['id Int4', 'value Int4']);
+            await createTestTable(wsClient, table1, ['id Int32', 'name Utf8']);
+            await createTestTable(wsClient, table2, ['id Int32', 'value Int32']);
 
             const shape1 = Shape.object({
                 id: Shape.number(),
@@ -611,7 +611,7 @@ describe('WebSocket Subscriptions', () => {
             // Create all tables
             await Promise.all(
                 tables.map(table =>
-                    createTestTable(wsClient, table, ['id Int4', 'value Int4'])
+                    createTestTable(wsClient, table, ['id Int32', 'value Int32'])
                 )
             );
 
@@ -662,7 +662,7 @@ describe('WebSocket Subscriptions', () => {
         it('should resubscribe to active subscriptions after reconnection', async () => {
             const tableName = createTestTableName('sub_reconn');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -712,8 +712,8 @@ describe('WebSocket Subscriptions', () => {
         it('should maintain callback references after reconnection', async () => {
             const tableName = createTestTableName('sub_reconn_cb');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
-                'value Int4'
+                'id Int32',
+                'value Int32'
             ]);
 
             const shape = Shape.object({
@@ -779,7 +779,7 @@ describe('WebSocket Subscriptions', () => {
 
             await Promise.all(
                 tables.map(table =>
-                    createTestTable(wsClient, table, ['id Int4', 'value Int4'])
+                    createTestTable(wsClient, table, ['id Int32', 'value Int32'])
                 )
             );
 
@@ -879,7 +879,7 @@ describe('WebSocket Subscriptions', () => {
     describe('Cleanup', () => {
         it('should clean up subscriptions on disconnect', async () => {
             const tableName = createTestTableName('sub_cleanup');
-            await createTestTable(wsClient, tableName, ['id Int4']);
+            await createTestTable(wsClient, tableName, ['id Int32']);
 
             const shape = Shape.object({
                 id: Shape.number()
@@ -905,7 +905,7 @@ describe('WebSocket Subscriptions', () => {
 
         it('should not receive callbacks after unsubscribe', async () => {
             const tableName = createTestTableName('sub_no_cb');
-            await createTestTable(wsClient, tableName, ['id Int4', 'value Int4']);
+            await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
                 id: Shape.number(),
@@ -942,7 +942,7 @@ describe('WebSocket Subscriptions', () => {
     describe('Edge Cases', () => {
         it('should handle empty result sets', async () => {
             const tableName = createTestTableName('sub_empty');
-            await createTestTable(wsClient, tableName, ['id Int4', 'value Int4']);
+            await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
                 id: Shape.number(),
@@ -992,7 +992,7 @@ describe('WebSocket Subscriptions', () => {
 
         it('should handle large batch of changes', async () => {
             const tableName = createTestTableName('sub_large');
-            await createTestTable(wsClient, tableName, ['id Int4', 'value Int4']);
+            await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
                 id: Shape.number(),
@@ -1047,7 +1047,7 @@ describe('WebSocket Subscriptions', () => {
 
         it('should handle rapid successive changes', async () => {
             const tableName = createTestTableName('sub_rapid');
-            await createTestTable(wsClient, tableName, ['id Int4', 'value Int4']);
+            await createTestTable(wsClient, tableName, ['id Int32', 'value Int32']);
 
             const shape = Shape.object({
                 id: Shape.number(),

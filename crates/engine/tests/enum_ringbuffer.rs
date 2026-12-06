@@ -9,8 +9,8 @@ fn engine() -> TestEngine {
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
 	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Dot }");
-	t.admin("CREATE TABLE s::t { id: int4, status: s::status }");
-	t.admin("CREATE RINGBUFFER s::r { id: int4, status: s::status } WITH { capacity: 2 }");
+	t.admin("CREATE TABLE s::t { id: int32, status: s::status }");
+	t.admin("CREATE RINGBUFFER s::r { id: int32, status: s::status } WITH { capacity: 2 }");
 	t
 }
 
@@ -50,7 +50,7 @@ fn a_ringbuffer_enum_column_reads_back_exactly_as_a_table_enum_column_does() {
 fn a_ringbuffer_enum_field_is_stored_in_its_own_typed_column() {
 	// Without the field columns the variant's data has nowhere to go and the insert must not pass silently.
 	let t = engine();
-	t.admin("CREATE RINGBUFFER s::g { id: int4, shape: s::shape } WITH { capacity: 2 }");
+	t.admin("CREATE RINGBUFFER s::g { id: int32, shape: s::shape } WITH { capacity: 2 }");
 	t.command("INSERT s::g [{ id: 1, shape: 'circle', shape_circle_radius: 0.5 }]");
 
 	let rows = column_rows(&t.query("FROM s::g"), "shape_circle_radius");
@@ -63,7 +63,7 @@ fn a_ringbuffer_enum_field_is_stored_in_its_own_typed_column() {
 fn an_optional_ringbuffer_enum_column_holds_a_variant_and_a_none() {
 	// Option must resolve the enum as the plain form does, and a none must read back as none.
 	let t = engine();
-	t.admin("CREATE RINGBUFFER s::o { id: int4, status: Option(s::status) } WITH { capacity: 2 }");
+	t.admin("CREATE RINGBUFFER s::o { id: int32, status: Option(s::status) } WITH { capacity: 2 }");
 	t.command("INSERT s::o [{ id: 1, status: 'inactive' }, { id: 2, status: none }]");
 
 	let rows = column_rows(&t.query("FROM s::o | sort { id: ASC }"), "status");
@@ -103,7 +103,7 @@ fn creating_a_ringbuffer_with_an_unknown_enum_is_refused() {
 	// A missing enum must fail the create, never fall through to an untyped column.
 	let t = engine();
 
-	let error = t.admin_err("CREATE RINGBUFFER s::u { id: int4, status: s::missing } WITH { capacity: 2 }");
+	let error = t.admin_err("CREATE RINGBUFFER s::u { id: int32, status: s::missing } WITH { capacity: 2 }");
 
 	assert!(error.contains("missing"), "the error must name the missing enum, got {error}");
 }

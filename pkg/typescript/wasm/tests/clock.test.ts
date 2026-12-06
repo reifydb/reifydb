@@ -56,7 +56,7 @@ describe('createTestingWasmDb', () => {
     // Queue backoff must end when the test clock passes it, otherwise a failed item never comes back.
     const db = await createTestingWasmDb({ seed: 0 });
     db.admin(`create namespace qc;
-create queue qc::jobs { id: int4 } with { fifo: {}, retry: { attempts: 3, backoff: 2s } };
+create queue qc::jobs { id: int32 } with { fifo: {}, retry: { attempts: 3, backoff: 2s } };
 insert qc::jobs [{ id: 1 }]`);
     const claim = 'call queue::claim("w1", "qc::jobs", 1, duration::seconds(30))';
     const first = rows(db, claim);

@@ -10,7 +10,7 @@ fn engine() -> TestEngine {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE lk");
 	engine.admin(
-		"CREATE TABLE lk::level { id: int4, at: datetime, mint: utf8, pool: utf8 } WITH { time: event(at) }",
+		"CREATE TABLE lk::level { id: int32, at: datetime, mint: utf8, pool: utf8 } WITH { time: event(at) }",
 	);
 	engine.admin("CREATE TABLE lk::price { mint: utf8, usd: float64 } WITH { partition: { by: { mint } } }");
 	engine.admin(
@@ -20,7 +20,7 @@ fn engine() -> TestEngine {
 }
 
 fn view(name: &str, block: &str, using: &str, with: &str) -> String {
-	format!("CREATE DEFERRED VIEW lk::{name} {{ id: int4, usd: float64 }} AS {{ \
+	format!("CREATE DEFERRED VIEW lk::{name} {{ id: int32, usd: float64 }} AS {{ \
 		 FROM lk::level \
 		 INNER LOOKUP {block} AS p USING {using} WITH {{ {with} }} \
 		 MAP {{ id: id, usd: p_usd }} }}")
@@ -41,7 +41,7 @@ fn a_lookup_on_a_partitioned_table_is_accepted() {
 fn a_lookup_without_forget_is_accepted() {
 	// Forget is optional like the join's, so a lookup with no with clause must still build its view.
 	let engine = engine();
-	engine.admin("CREATE DEFERRED VIEW lk::ok { id: int4, usd: float64 } AS { \
+	engine.admin("CREATE DEFERRED VIEW lk::ok { id: int32, usd: float64 } AS { \
 		 FROM lk::level \
 		 INNER LOOKUP { FROM lk::price } AS p USING (mint, p.mint) \
 		 MAP { id: id, usd: p_usd } }");

@@ -1,8 +1,8 @@
 # Drop namespace cascades to tables within it
 
 admin 'CREATE NAMESPACE cascade_ns'
-admin 'CREATE TABLE cascade_ns::t1 { id: int4 }'
-admin 'CREATE TABLE cascade_ns::t2 { id: int4 }'
+admin 'CREATE TABLE cascade_ns::t1 { id: int32 }'
+admin 'CREATE TABLE cascade_ns::t2 { id: int32 }'
 replicate
 ---
 version: 2

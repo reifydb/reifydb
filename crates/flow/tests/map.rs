@@ -73,7 +73,7 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_flow_map_names_each_column_by_its_label() {
 	// Each column must carry its label, and between must answer per row over a nullable column.
-	let rows = batch(vec![factory::int4_optional("a", [Some(1), None, Some(5)])]).unwrap();
+	let rows = batch(vec![factory::int32_optional("a", [Some(1), None, Some(5)])]).unwrap();
 
 	let out = map(&["a", "b: a between 2 and 10"]).apply(&mut NoDictionaries, insert(rows)).unwrap();
 
@@ -85,7 +85,7 @@ fn the_flow_map_names_each_column_by_its_label() {
 fn a_type_mismatch_builds_the_map_and_fails_every_apply() {
 	// The error must come back on every apply, otherwise a later batch projects through a broken map.
 	let mut operator = map(&["b: a > 'x'"]);
-	let rows = batch(vec![factory::int4("a", [1, 2])]).unwrap();
+	let rows = batch(vec![factory::int32("a", [1, 2])]).unwrap();
 
 	let first = operator.apply(&mut NoDictionaries, insert(rows.clone())).unwrap_err();
 	let second = operator.apply(&mut NoDictionaries, insert(rows)).unwrap_err();
@@ -98,8 +98,8 @@ fn a_type_mismatch_builds_the_map_and_fails_every_apply() {
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	// Without lowering again the moved column is read by its old index and the wrong value comes out.
 	let mut operator = map(&["b: a + 1"]);
-	let first = batch(vec![factory::int4("a", [2]), factory::int4("b", [0])]).unwrap();
-	let moved = batch(vec![factory::int4("b", [0]), factory::int4("a", [5])]).unwrap();
+	let first = batch(vec![factory::int32("a", [2]), factory::int32("b", [0])]).unwrap();
+	let moved = batch(vec![factory::int32("b", [0]), factory::int32("a", [5])]).unwrap();
 
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(first)).unwrap(), "b"), vec!["3"]);
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(moved)).unwrap(), "b"), vec!["6"]);
@@ -111,7 +111,7 @@ fn parent() -> SchemaRef {
 		to_field("b", &FieldType::from(ValueType::Utf8)),
 		to_field("flag", &FieldType::from(ValueType::Bool)),
 		to_field("oflag", &FieldType::from(ValueType::Option(Box::new(ValueType::Bool)))),
-		to_field("n", &FieldType::from(ValueType::Int4)),
+		to_field("n", &FieldType::from(ValueType::Int32)),
 	]))
 }
 

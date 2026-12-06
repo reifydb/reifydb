@@ -34,10 +34,10 @@ pub const RIGHT_OPERATOR: OperatorId = OperatorId(11);
 pub const JOIN_OPERATOR: OperatorId = OperatorId(12);
 
 pub const LEFT_COLUMNS: [(&str, ValueType); 3] =
-	[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
+	[("lid", ValueType::Int64), ("k", ValueType::Int32), ("lv", ValueType::Int64)];
 
 pub const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-	[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
+	[("rid", ValueType::Int64), ("k", ValueType::Int32), ("rv", ValueType::Int64)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
@@ -103,7 +103,7 @@ fn columns_of(rows: &[&JoinRow]) -> RecordBatch {
 	for row in rows {
 		buffers[0].push_value(Value::Int64(row.number.0 as i64));
 		buffers[1].push_value(match row.key {
-			Some(key) => Value::Int4(key),
+			Some(key) => Value::Int32(key),
 			None => Value::none(),
 		});
 		buffers[2].push_value(Value::Int64(row.value));

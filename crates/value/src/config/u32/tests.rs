@@ -8,7 +8,7 @@ use crate::value::Value;
 fn casts_integer_widths_that_fit() {
 	let cfg = config(vec![
 		("a", Value::Uint1(1)),
-		("b", Value::Uint4(60)),
+		("b", Value::Uint32(60)),
 		("c", Value::Int2(7)),
 		("d", Value::Uint64(120)),
 	]);
@@ -30,14 +30,14 @@ fn rejects_value_above_u32_max() {
 
 #[test]
 fn rejects_negative_and_mistyped() {
-	let cfg = config(vec![("neg", Value::Int4(-3)), ("s", Value::utf8("x"))]);
+	let cfg = config(vec![("neg", Value::Int32(-3)), ("s", Value::utf8("x"))]);
 	assert_eq!(rejected(cfg.u32("neg"), "neg"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.u32("s"), "s"), "CONV_006", "string is not an integer");
 }
 
 #[test]
 fn or_and_require_behavior() {
-	let cfg = config(vec![("present", Value::Uint4(9))]);
+	let cfg = config(vec![("present", Value::Uint32(9))]);
 	assert_eq!(cfg.u32_or("present", 1).unwrap(), 9);
 	assert_eq!(cfg.u32_or("absent", 1).unwrap(), 1);
 	assert_eq!(cfg.require_u32("present").unwrap(), 9);

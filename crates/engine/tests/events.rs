@@ -7,7 +7,7 @@ use reifydb_test_harness::engine::TestEngine;
 fn test_create_event_basic() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	let frames = t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 } }");
+	let frames = t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 
 	let frame = &frames[0];
 	assert_eq!(frame.get::<String>("namespace", 0).unwrap().unwrap(), "ns");
@@ -19,7 +19,7 @@ fn test_create_event_basic() {
 fn test_create_event_multiple_variants() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	let frames = t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 }, OrderShipped { id: int4 } }");
+	let frames = t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 }, OrderShipped { id: int32 } }");
 
 	let frame = &frames[0];
 	assert_eq!(frame.get::<String>("event", 0).unwrap().unwrap(), "order_event");
@@ -46,7 +46,7 @@ fn test_create_handler_basic() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::audit { kind: utf8 }");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 
 	let frames = t.admin("CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ kind: \"placed\" }] }");
@@ -61,7 +61,7 @@ fn test_create_handler_basic() {
 fn test_create_handler_unknown_variant() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 
 	let msg = t.admin_err("CREATE HANDLER ns::h ON ns::order_event::NonExistent { }");
 	assert!(
@@ -77,7 +77,7 @@ fn test_dispatch_no_handlers() {
 	// An unhandled dispatch is a no-op, not a fault.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 
 	let frames = t.command("DISPATCH ns::order_event::OrderPlaced { id: 1 }");
 	let fired: u8 = frames[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
@@ -90,7 +90,7 @@ fn test_dispatch_single_handler() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::audit { kind: utf8 }");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 	t.admin("CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ kind: \"placed\" }] }");
 
@@ -110,7 +110,7 @@ fn test_dispatch_fanout_two_handlers() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::audit { kind: utf8 }");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 	t.admin("CREATE HANDLER ns::handler_a ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ kind: \"a\" }] }");
 	t.admin("CREATE HANDLER ns::handler_b ON ns::order_event::OrderPlaced \
@@ -130,7 +130,7 @@ fn test_dispatch_only_matching_variant() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::audit { kind: utf8 }");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 }, OrderShipped { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 }, OrderShipped { id: int32 } }");
 	t.admin("CREATE HANDLER ns::on_shipped ON ns::order_event::OrderShipped \
 		 { INSERT ns::audit [{ kind: \"shipped\" }] }");
 
@@ -149,7 +149,7 @@ fn test_dispatch_chained_events() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::audit { kind: utf8 }");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 }, OrderShipped { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 }, OrderShipped { id: int32 } }");
 
 	t.admin("CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ kind: \"placed\" }]; DISPATCH ns::order_event::OrderShipped { id: 1 } }");
@@ -171,8 +171,8 @@ fn test_dispatch_chained_events() {
 fn test_dispatch_handler_accesses_event_fields() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::audit { order_id: int4, note: utf8 }");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4, note: utf8 } }");
+	t.admin("CREATE TABLE ns::audit { order_id: int32, note: utf8 }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32, note: utf8 } }");
 	t.admin("CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ order_id: event_id, note: event_note }] }");
 

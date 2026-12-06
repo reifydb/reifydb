@@ -19,7 +19,7 @@ fn engine() -> TestEngine {
 	// Two rows, otherwise a udf body calling another udf falls back to the scalar path, never the batch paths.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 1 }, { a: 2 }]");
 	t
 }
@@ -149,25 +149,25 @@ fn an_int_for_a_utf8_parameter_binds_as_its_text_on_every_path() {
 }
 
 #[test]
-fn a_numeric_text_for_an_int4_parameter_binds_as_the_parsed_int4_on_every_path() {
-	// Without the cast the body would see the text '5' instead of the int4 the parameter declares.
+fn a_numeric_text_for_an_int32_parameter_binds_as_the_parsed_int32_on_every_path() {
+	// Without the cast the body would see the text '5' instead of the int32 the parameter declares.
 	let t = engine();
 
-	for path in paths("int4", "'5'") {
+	for path in paths("int32", "'5'") {
 		let (ty, value) = bound(&t, &path);
 
-		assert_eq!((ty.as_str(), value.as_str()), ("Int4", "5"), "{}", path.name);
+		assert_eq!((ty.as_str(), value.as_str()), ("Int32", "5"), "{}", path.name);
 	}
 }
 
 #[test]
-fn a_non_numeric_text_for_an_int4_parameter_is_the_cast_error_naming_the_parameter_on_every_path() {
+fn a_non_numeric_text_for_an_int32_parameter_is_the_cast_error_naming_the_parameter_on_every_path() {
 	// The cast failure must surface as the parameter's error with the parse error kept as cause, never as a none.
 	let t = engine();
 
-	for path in paths("int4", "'abc'") {
+	for path in paths("int32", "'abc'") {
 		let err = run(&t, &path.value)
-			.expect_err(&format!("{}: 'abc' is not an int4, so the call must fail", path.name));
+			.expect_err(&format!("{}: 'abc' is not an int32, so the call must fail", path.name));
 
 		assert_eq!((err.code.as_str(), err.fragment.text()), ("CAST_002", "x"), "{}: {err:?}", path.name);
 		assert_eq!(err.cause.as_ref().map(|c| c.code.as_str()), Some("NUMBER_001"), "{}: {err:?}", path.name);
@@ -175,26 +175,26 @@ fn a_non_numeric_text_for_an_int4_parameter_is_the_cast_error_naming_the_paramet
 }
 
 #[test]
-fn none_for_a_non_option_int4_parameter_binds_as_a_none_of_int4_on_every_path() {
+fn none_for_a_non_option_int32_parameter_binds_as_a_none_of_int32_on_every_path() {
 	// Procedures bind none into a plain T as a none of T, so a UDF must not leak an untyped none or reject it.
 	let t = engine();
 
-	for path in paths("int4", "none") {
+	for path in paths("int32", "none") {
 		let (ty, value) = bound(&t, &path);
 
-		assert_eq!((ty.as_str(), value.as_str()), ("Option(Int4)", "none"), "{}", path.name);
+		assert_eq!((ty.as_str(), value.as_str()), ("Option(Int32)", "none"), "{}", path.name);
 	}
 }
 
 #[test]
-fn none_for_an_option_int4_parameter_binds_as_a_none_of_int4_on_every_path() {
+fn none_for_an_option_int32_parameter_binds_as_a_none_of_int32_on_every_path() {
 	// Option(T) must accept none and type it exactly like plain T; closures cannot parse Option(T) yet.
 	let t = engine();
 
-	for path in paths("Option(int4)", "none").into_iter().filter(|p| !p.name.starts_with("closure")) {
+	for path in paths("Option(int32)", "none").into_iter().filter(|p| !p.name.starts_with("closure")) {
 		let (ty, value) = bound(&t, &path);
 
-		assert_eq!((ty.as_str(), value.as_str()), ("Option(Int4)", "none"), "{}", path.name);
+		assert_eq!((ty.as_str(), value.as_str()), ("Option(Int32)", "none"), "{}", path.name);
 	}
 }
 

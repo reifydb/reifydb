@@ -169,7 +169,7 @@ impl ConstantExpression {
 		parse_primitive_int::<i8>(fragment.clone())
 			.map(Value::Int1)
 			.or_else(|_| parse_primitive_int::<i16>(fragment.clone()).map(Value::Int2))
-			.or_else(|_| parse_primitive_int::<i32>(fragment.clone()).map(Value::Int4))
+			.or_else(|_| parse_primitive_int::<i32>(fragment.clone()).map(Value::Int32))
 			.or_else(|_| parse_primitive_int::<i64>(fragment.clone()).map(Value::Int64))
 			.or_else(|_| parse_primitive_int::<i128>(fragment.clone()).map(Value::Int128))
 			.or_else(|_| parse_primitive_uint::<u128>(fragment.clone()).map(Value::Uint128))

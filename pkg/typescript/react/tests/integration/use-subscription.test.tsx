@@ -10,7 +10,7 @@ import {StoreProvider, useSubscription} from '../../src';
 import {connect, namespace, poll, readSpec} from './setup';
 
 const ns = namespace('use_sub_it');
-const items = Shape.object({id: Shape.int4(), name: Shape.utf8()});
+const items = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 let counter = 0;
@@ -19,7 +19,7 @@ describe('useSubscription against a live server', () => {
     let client: WsClient;
     let store: Store;
 
-    async function table(prefix: string, columns = 'id: int4, name: utf8'): Promise<string> {
+    async function table(prefix: string, columns = 'id: int32, name: utf8'): Promise<string> {
         counter += 1;
         const name = `${ns}::${prefix}_${counter}`;
         await client.admin(`create table ${name} { ${columns} }`, null, []);
@@ -146,9 +146,9 @@ describe('useSubscription against a live server', () => {
     });
 
     it('primitive and value object shapes both decode through the hook', async () => {
-        const name = await table('shapes', 'id: int4, big: int64');
-        const primitive = Shape.object({id: Shape.int4(), big: Shape.int64()});
-        const wrapped = Shape.object({id: Shape.int4(), big: Shape.int64Value()});
+        const name = await table('shapes', 'id: int32, big: int64');
+        const primitive = Shape.object({id: Shape.int32(), big: Shape.int64()});
+        const wrapped = Shape.object({id: Shape.int32(), big: Shape.int64Value()});
         function View() {
             const plain = useSubscription(readSpec(primitive, `from ${name}`), null);
             const value = useSubscription(readSpec(wrapped, `from ${name}`), null);

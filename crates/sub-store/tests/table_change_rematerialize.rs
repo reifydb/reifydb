@@ -23,7 +23,7 @@ fn db() -> TestDb {
 	};
 	let db = TestDb::from(db_embedded::memory().with_storage_config(config).build().expect("build"));
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4, v: int4 }");
+	db.admin("CREATE TABLE test::t { id: int32, v: int32 }");
 	db
 }
 
@@ -59,12 +59,12 @@ fn latest_rows(db: &TestDb, store: &ColumnStore) -> Option<BTreeMap<i32, i32>> {
 	let batch = reader.next().expect("batch present").expect("read batch");
 	for row in 0..batch.num_rows() {
 		let id = match column_view(&batch, "id").expect("id view").expect("id column").get_value(row) {
-			Value::Int4(v) => v,
-			other => panic!("row {row}: expected Int4 id, got {other:?}"),
+			Value::Int32(v) => v,
+			other => panic!("row {row}: expected Int32 id, got {other:?}"),
 		};
 		let v = match column_view(&batch, "v").expect("v view").expect("v column").get_value(row) {
-			Value::Int4(v) => v,
-			other => panic!("row {row}: expected Int4 v, got {other:?}"),
+			Value::Int32(v) => v,
+			other => panic!("row {row}: expected Int32 v, got {other:?}"),
 		};
 		rows.insert(id, v);
 	}

@@ -13,9 +13,9 @@ const LABEL = Shape.object({ label: Shape.option(Shape.string()) })
 async function setup(): Promise<Db> {
   const db = Reifydb.memory().build()
   await db.adminRoot('create namespace notes', {}, [])
-  await db.adminRoot('create table notes::rows { id: int4, label: Option(utf8) }', {}, [])
+  await db.adminRoot('create table notes::rows { id: int32, label: Option(utf8) }', {}, [])
   await db.adminRoot(
-    'create procedure notes::add { id: int4, label: Option(utf8) } as { insert notes::rows [{ id: $id, label: $label }] returning { id } }',
+    'create procedure notes::add { id: int32, label: Option(utf8) } as { insert notes::rows [{ id: $id, label: $label }] returning { id } }',
     {},
     [],
   )
@@ -51,14 +51,14 @@ describe('procedure with an Option(utf8) parameter', () => {
 })
 
 const ECHO = 'MAP { v: $v }'
-const ONE = Shape.object({ v: Shape.option(Shape.int4()) })
+const ONE = Shape.object({ v: Shape.option(Shape.int32()) })
 
 describe('Option parameters echoed through the bridge', () => {
-  it('echoes a none of Int4', async () => {
+  it('echoes a none of Int32', async () => {
     const db = Reifydb.memory().build()
 
-    const [rows] = await db.queryRoot(ECHO, { v: Option.none('Int4') }, [ONE])
+    const [rows] = await db.queryRoot(ECHO, { v: Option.none('Int32') }, [ONE])
 
-    expect(rows).toEqual([{ v: Option.none('Int4') }])
+    expect(rows).toEqual([{ v: Option.none('Int32') }])
   })
 })

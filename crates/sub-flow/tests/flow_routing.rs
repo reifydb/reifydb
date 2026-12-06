@@ -28,11 +28,11 @@ fn setup() -> TestDb {
 fn unrelated_write_advances_idle_flow_without_tick() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::a { id: int4 }");
-	db.admin("CREATE TABLE app::b { id: int4 }");
+	db.admin("CREATE TABLE app::a { id: int32 }");
+	db.admin("CREATE TABLE app::b { id: int32 }");
 	// Two independent deferred views over disjoint source tables.
-	db.admin("CREATE DEFERRED VIEW app::va { id: int4 } AS { FROM app::a MAP { id } }");
-	db.admin("CREATE DEFERRED VIEW app::vb { id: int4 } AS { FROM app::b MAP { id } }");
+	db.admin("CREATE DEFERRED VIEW app::va { id: int32 } AS { FROM app::a MAP { id } }");
+	db.admin("CREATE DEFERRED VIEW app::vb { id: int32 } AS { FROM app::b MAP { id } }");
 
 	// Establish vb's flow: a write to its own source table pushes it and it materializes. Waiting
 	// for that also fully drains the view-creation batches, so the later write to `a` is a clean,
@@ -77,8 +77,8 @@ fn sequential_writes_materialize_exactly_via_push() {
 	// nothing else can advance it, so a dropped or duplicated boundary version surfaces here.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
-	db.admin("CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t MAP { id } }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
+	db.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }");
 
 	for id in 1..=6i32 {
 		db.command(&format!("INSERT app::t [{{ id: {id} }}]"));
@@ -97,10 +97,10 @@ fn every_later_unrelated_write_advances_the_idle_flow_again() {
 	// The full wake must fire after every round, or an idle flow advances once and pins commit log compaction.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::a { id: int4 }");
-	db.admin("CREATE TABLE app::b { id: int4 }");
-	db.admin("CREATE DEFERRED VIEW app::va { id: int4 } AS { FROM app::a MAP { id } }");
-	db.admin("CREATE DEFERRED VIEW app::vb { id: int4 } AS { FROM app::b MAP { id } }");
+	db.admin("CREATE TABLE app::a { id: int32 }");
+	db.admin("CREATE TABLE app::b { id: int32 }");
+	db.admin("CREATE DEFERRED VIEW app::va { id: int32 } AS { FROM app::a MAP { id } }");
+	db.admin("CREATE DEFERRED VIEW app::vb { id: int32 } AS { FROM app::b MAP { id } }");
 
 	db.command("INSERT app::b [{ id: 100 }]");
 	let vb_rows = db.await_row_count("FROM app::vb", 1, Duration::from_seconds_const(5));

@@ -56,7 +56,7 @@ fn test_drop_ringbuffer_cleans_up_metadata() {
 			RingBufferColumnToCreate {
 				name: Fragment::internal("col_a"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Int4),
+				constraint: TypeConstraint::unconstrained(ValueType::Int32),
 				properties: vec![],
 				auto_increment: false,
 				dictionary_id: None,

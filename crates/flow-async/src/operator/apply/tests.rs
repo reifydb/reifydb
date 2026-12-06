@@ -601,7 +601,7 @@ use reifydb_core::{
 	common::ChangeVersion,
 	interface::change::Diff,
 	metrics::heap::DropCounts,
-	value::{batch::batch, column::factory::int4},
+	value::{batch::batch, column::factory::int32},
 };
 use reifydb_value::{
 	factory::time::at_millis,
@@ -693,7 +693,7 @@ fn seal_txn(engine: &TestEngine, watermark_millis: i64) -> DeferredTransaction {
 }
 
 fn rows(keys: &[i32], times: &[Option<i64>]) -> RecordBatch {
-	let columns = batch(vec![int4("k", keys.to_vec())]).unwrap();
+	let columns = batch(vec![int32("k", keys.to_vec())]).unwrap();
 	let numbers: Vec<u64> = keys.iter().map(|k| *k as u64).collect();
 	let columns =
 		with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers))).unwrap();

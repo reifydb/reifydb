@@ -125,10 +125,10 @@ fn prunes_utf8_with_reversed_operands() {
 }
 
 #[test]
-fn prunes_int4_as_declared_type_not_smallest_fitting() {
-	let columns = vec![col("tenant", ValueType::Int4)];
+fn prunes_int32_as_declared_type_not_smallest_fitting() {
+	let columns = vec![col("tenant", ValueType::Int32)];
 	let condition = eq(column_ref("tenant"), number("1"));
-	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int4(1)])));
+	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), Some(Partition::of(&[Value::Int32(1)])));
 	assert_ne!(
 		extract_partition(&condition, &columns, &by(&["tenant"])),
 		Some(Partition::of(&[Value::Int1(1)])),
@@ -191,8 +191,8 @@ fn prunes_uuid4_via_cast() {
 
 #[test]
 fn prunes_multi_column_in_partition_by_order() {
-	let columns = vec![col("region", ValueType::Utf8), col("tenant", ValueType::Int4)];
-	let expected = Partition::of(&[Value::Utf8("east".to_string()), Value::Int4(1)]);
+	let columns = vec![col("region", ValueType::Utf8), col("tenant", ValueType::Int32)];
+	let expected = Partition::of(&[Value::Utf8("east".to_string()), Value::Int32(1)]);
 
 	let forward = and(eq(column_ref("region"), text("east")), eq(column_ref("tenant"), number("1")));
 	assert_eq!(extract_partition(&forward, &columns, &by(&["region", "tenant"])), Some(expected));
@@ -248,7 +248,7 @@ fn declines_dictionary_encoded_column() {
 
 #[test]
 fn declines_cast_to_mismatched_type() {
-	let columns = vec![col("tenant", ValueType::Int4)];
+	let columns = vec![col("tenant", ValueType::Int32)];
 	let condition = eq(column_ref("tenant"), cast(text("1"), ValueType::Int64));
 	assert_eq!(extract_partition(&condition, &columns, &by(&["tenant"])), None);
 }
@@ -288,7 +288,7 @@ fn declines_disjunction() {
 
 #[test]
 fn declines_non_equality_predicate() {
-	let columns = vec![col("tenant", ValueType::Int4)];
+	let columns = vec![col("tenant", ValueType::Int32)];
 	let condition = Expression::GreaterThan(GreaterThanExpression {
 		left: Box::new(column_ref("tenant")),
 		right: Box::new(number("1")),

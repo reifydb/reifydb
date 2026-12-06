@@ -106,7 +106,7 @@ fn test_mixed_with_other_types() {
 	let (mock, clock, rng) = test_clock_and_rng();
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::IdentityId, ValueType::Bool, ValueType::IdentityId, ValueType::Int4],
+		&[ValueType::IdentityId, ValueType::Bool, ValueType::IdentityId, ValueType::Int32],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -270,7 +270,7 @@ fn test_as_primary_key() {
 		&[
 			ValueType::IdentityId, // Primary key
 			ValueType::Utf8,       // Name field
-			ValueType::Int4,       // Age field
+			ValueType::Int32,      // Age field
 		],
 	);
 	let mut row = shape.allocate_pod();

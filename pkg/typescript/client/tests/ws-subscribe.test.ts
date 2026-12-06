@@ -218,7 +218,7 @@ describe('pushes are routed per subscription', () => {
         const a = item('a', {onInsert: vi.fn(), onError: vi.fn()});
         const b = item('b', {onInsert: vi.fn(), onError: vi.fn()});
         await subscribed([a, b], ['s1', 's2']);
-        const valid = rbcf.encode([{op: 1, columns: [{name: 'id', type: 'Int4', payload: ['7']}]}]);
+        const valid = rbcf.encode([{op: 1, columns: [{name: 'id', type: 'Int32', payload: ['7']}]}]);
         const garbage = new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
 
         sockets[0].changeList([['s2', garbage], ['s1', valid]]);

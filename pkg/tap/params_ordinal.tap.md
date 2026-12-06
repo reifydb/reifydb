@@ -74,7 +74,7 @@ expected:
     +----------+
 ```
 
-### int4_param
+### int32_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"
@@ -164,7 +164,7 @@ expected:
     +----------+
 ```
 
-### uint4_param
+### uint32_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"
@@ -218,7 +218,7 @@ expected:
     +--------------------------------------------+
 ```
 
-### float4_param
+### float32_param
 ```yaml
 operation: command
 statement: "MAP $1 as result"

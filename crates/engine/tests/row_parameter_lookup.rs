@@ -11,8 +11,8 @@ const SOURCES: [&str; 2] = ["test::t", "test::r"];
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4 }");
-	t.admin("CREATE RINGBUFFER test::r { id: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE TABLE test::t { id: int32 }");
+	t.admin("CREATE RINGBUFFER test::r { id: int32 } WITH { capacity: 10 }");
 	for source in SOURCES {
 		t.command(&format!("INSERT {source} [{{ id: 10 }}, {{ id: 20 }}, {{ id: 30 }}, {{ id: 40 }}]"));
 	}
@@ -25,7 +25,7 @@ fn a_rownum_parameter_answers_the_rows_its_value_names() {
 	let t = engine();
 	for source in SOURCES {
 		let rows = format!("FROM {source} | filter {{ #rownum == $1 }} | sort {{ id: ASC }} | map {{ v: id }}");
-		assert_eq!(run(&t, &rows, ordinal(vec![Value::Int4(2)])), ids(&["20"]), "{source}");
+		assert_eq!(run(&t, &rows, ordinal(vec![Value::Int32(2)])), ids(&["20"]), "{source}");
 		assert_eq!(run(&t, &rows, ordinal(vec![Value::Uint64(4)])), ids(&["40"]), "{source}");
 		assert_eq!(run(&t, &rows, ordinal(vec![Value::Uint64(9)])), ids(&[]), "{source}");
 
@@ -60,9 +60,9 @@ fn a_rownum_parameter_answers_exactly_what_the_plain_filter_answers() {
 	// error.
 	let t = engine();
 	let cases: [Value; 7] = [
-		Value::Int4(2),
-		Value::Int4(-1),
-		Value::Int4(0),
+		Value::Int32(2),
+		Value::Int32(-1),
+		Value::Int32(0),
 		Value::Utf8("abc".to_string()),
 		Value::none(),
 		Value::float64(2.0),
@@ -118,7 +118,7 @@ fn a_negated_rownum_list_excludes_the_listed_rows() {
 			"FROM {source} | filter {{ #rownum not in [$1, 2] }} | sort {{ id: ASC }} | map {{ v: id }}"
 		);
 		assert_eq!(run(&t, &constants, Params::None), ids(&["30", "40"]), "{source}");
-		assert_eq!(run(&t, &parameters, ordinal(vec![Value::Int4(1)])), ids(&["30", "40"]), "{source}");
+		assert_eq!(run(&t, &parameters, ordinal(vec![Value::Int32(1)])), ids(&["30", "40"]), "{source}");
 	}
 }
 

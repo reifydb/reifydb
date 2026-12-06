@@ -53,8 +53,8 @@ pub fn extract_sub_id(outcome: SubscribeOutcome) -> SubscriptionId {
 pub fn make_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, qty: int4, ts_ms: int64 }");
-	db.admin("CREATE TABLE app::other { id: int4, qty: int4, ts_ms: int64 }");
+	db.admin("CREATE TABLE app::t { id: int32, qty: int32, ts_ms: int64 }");
+	db.admin("CREATE TABLE app::other { id: int32, qty: int32, ts_ms: int64 }");
 	db
 }
 
@@ -121,12 +121,12 @@ pub fn normalize(batches: Vec<StagedBatch>) -> Vec<(i32, i32, i64)> {
 		};
 		for i in 0..cols.num_rows() {
 			let id = match id_col.get_value(i) {
-				Value::Int4(v) => v,
-				other => panic!("expected Int4 id, got {:?}", other),
+				Value::Int32(v) => v,
+				other => panic!("expected Int32 id, got {:?}", other),
 			};
 			let qty = match qty_col.get_value(i) {
-				Value::Int4(v) => v,
-				other => panic!("expected Int4 qty, got {:?}", other),
+				Value::Int32(v) => v,
+				other => panic!("expected Int32 qty, got {:?}", other),
 			};
 			let ts = match ts_col.get_value(i) {
 				Value::Int64(v) => v,
@@ -252,8 +252,8 @@ fn announced_ids(batches: &[StagedBatch], want_op: DiffType) -> Vec<i32> {
 		let id_col = column_view(cols, "id").unwrap().expect("id column");
 		for i in 0..cols.num_rows() {
 			match id_col.get_value(i) {
-				Value::Int4(v) => out.push(v),
-				other => panic!("expected Int4 id, got {:?}", other),
+				Value::Int32(v) => out.push(v),
+				other => panic!("expected Int32 id, got {:?}", other),
 			}
 		}
 	}

@@ -29,7 +29,7 @@ fn an_integer_variable_resolves_to_a_row_lookup() {
 		end: key("$2"),
 	};
 
-	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Int4(2))])), Some(RowPredicate::Point(2)));
+	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Int32(2))])), Some(RowPredicate::Point(2)));
 	assert_eq!(
 		resolve_row_keys(&list, &symbols(vec![("1", Value::Uint64(3))])),
 		Some(RowPredicate::List(vec![3, 7]))
@@ -59,7 +59,7 @@ fn a_value_that_is_not_a_row_number_falls_back() {
 		end: RqlRowKey::Constant(2),
 	};
 
-	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Int4(-1))])), None);
+	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Int32(-1))])), None);
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::Utf8("abc".to_string()))])), None);
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::none())])), None);
 	assert_eq!(resolve_row_keys(&point, &symbols(vec![("1", Value::float64(5.0))])), None);
@@ -70,7 +70,7 @@ fn a_value_that_is_not_a_row_number_falls_back() {
 #[test]
 fn a_row_layout_takes_the_lookup_and_a_column_layout_never_does() {
 	let point = RowKeyPredicate::Point(key("$1"));
-	let values = symbols(vec![("1", Value::Int4(2))]);
+	let values = symbols(vec![("1", Value::Int32(2))]);
 
 	assert_eq!(choose_row_lookup(&point, ScanLayout::Row, &values), Some(RowPredicate::Point(2)));
 	assert_eq!(choose_row_lookup(&point, ScanLayout::Column, &values), None);

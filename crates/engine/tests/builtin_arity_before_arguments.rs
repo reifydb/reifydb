@@ -7,7 +7,7 @@ use reifydb_value::{error::Diagnostic, params::Params};
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: -1 }, { a: 2 }]");
 	t
 }
@@ -30,7 +30,7 @@ fn an_extra_type_name_argument_reports_the_argument_count() {
 	// A type name past the type slots reads as a column, so an argument-first check reports a missing column
 	// instead of the wrong count.
 	let t = engine();
-	assert_arity_mismatch(&query_err(&t, "map {is::type(42, int4, int4)}"), "is::type");
+	assert_arity_mismatch(&query_err(&t, "map {is::type(42, int32, int32)}"), "is::type");
 }
 
 #[test]

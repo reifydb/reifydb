@@ -37,8 +37,8 @@ fn open(path: &TempDbPath) -> TestDb {
 
 fn declare(db: &TestDb) {
 	db.admin("CREATE NAMESPACE fsd");
-	db.admin("CREATE TABLE fsd::src { id: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE DEFERRED VIEW fsd::out { id: int4, v: int4, ts: datetime } AS { FROM fsd::src }");
+	db.admin("CREATE TABLE fsd::src { id: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE DEFERRED VIEW fsd::out { id: int32, v: int32, ts: datetime } AS { FROM fsd::src }");
 }
 
 /// The stamp is the trailing eight big-endian bytes of the output watermark value; only the version is read

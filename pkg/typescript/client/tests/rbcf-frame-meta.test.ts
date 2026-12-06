@@ -11,7 +11,7 @@ function rownumFrame(): WireFrame {
     return {
         columns: [
             { name: "#rownum", type: "Uint64", payload: ["1", "2"] },
-            { name: "id", type: "Int4", payload: ["10", "20"] },
+            { name: "id", type: "Int32", payload: ["10", "20"] },
         ],
     };
 }

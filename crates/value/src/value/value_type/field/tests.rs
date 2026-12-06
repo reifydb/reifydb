@@ -31,18 +31,18 @@ fn container(value_type: ValueType) -> FieldType {
 fn every_bare_field_type() -> Vec<FieldType> {
 	let mut field_types: Vec<FieldType> = [
 		ValueType::Bool,
-		ValueType::Float4,
+		ValueType::Float32,
 		ValueType::Float64,
 		ValueType::Int1,
 		ValueType::Int2,
-		ValueType::Int4,
+		ValueType::Int32,
 		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Enum("s::status".to_string()),
 		ValueType::Uint1,
 		ValueType::Uint2,
-		ValueType::Uint4,
+		ValueType::Uint32,
 		ValueType::Uint64,
 		ValueType::Uint128,
 		ValueType::Date,
@@ -84,12 +84,12 @@ fn every_bare_field_type() -> Vec<FieldType> {
 			dictionary_id: Some(DictionaryId(7)),
 			..plain(ValueType::DictionaryId)
 		},
-		container(ValueType::List(Box::new(ValueType::Int4))),
+		container(ValueType::List(Box::new(ValueType::Int32))),
 		container(ValueType::Record(vec![
-			("a".to_string(), ValueType::Int4),
+			("a".to_string(), ValueType::Int32),
 			("b".to_string(), ValueType::Utf8),
 		])),
-		container(ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8])),
+		container(ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8])),
 	]);
 	field_types
 }
@@ -136,7 +136,7 @@ fn an_untyped_none_and_an_optional_any_stay_distinct() {
 #[test]
 fn tags_and_metadata_match_the_type_map() {
 	let cases = [
-		(plain(ValueType::Int4), DataType::Int32, None, None),
+		(plain(ValueType::Int32), DataType::Int32, None, None),
 		(plain(ValueType::Int128), DataType::FixedSizeBinary(16), Some("reifydb.int128"), None),
 		(plain(ValueType::Uint128), DataType::FixedSizeBinary(16), Some("reifydb.uint128"), None),
 		(plain(ValueType::Uuid4), DataType::FixedSizeBinary(16), Some("reifydb.uuid4"), None),
@@ -174,10 +174,10 @@ fn tags_and_metadata_match_the_type_map() {
 		),
 		(plain(ValueType::Any), DataType::LargeBinary, Some("reifydb.any"), None),
 		(
-			container(ValueType::List(Box::new(ValueType::Int4))),
+			container(ValueType::List(Box::new(ValueType::Int32))),
 			DataType::LargeBinary,
 			Some("reifydb.any"),
-			Some(r#"{"declared_type":{"List":"Int4"}}"#),
+			Some(r#"{"declared_type":{"List":"Int32"}}"#),
 		),
 		(
 			plain(ValueType::Digest {
@@ -228,9 +228,9 @@ fn tags_and_metadata_match_the_type_map() {
 #[test]
 fn list_record_and_tuple_ride_in_any_with_their_declared_type() {
 	for value_type in [
-		ValueType::List(Box::new(ValueType::Int4)),
-		ValueType::Record(vec![("a".to_string(), ValueType::Int4)]),
-		ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8]),
+		ValueType::List(Box::new(ValueType::Int32)),
+		ValueType::Record(vec![("a".to_string(), ValueType::Int32)]),
+		ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8]),
 	] {
 		let field = to_field("c", &container(value_type.clone()));
 		assert_eq!(field.data_type(), &DataType::LargeBinary);
@@ -275,7 +275,7 @@ fn a_detail_that_does_not_fit_its_type_panics() {
 		"c",
 		&FieldType {
 			bytes_max: Some(FieldBytes::new(8)),
-			..plain(ValueType::Int4)
+			..plain(ValueType::Int32)
 		},
 	);
 }
@@ -283,7 +283,7 @@ fn a_detail_that_does_not_fit_its_type_panics() {
 #[test]
 #[should_panic(expected = "a nested Option has no arrow field")]
 fn a_nested_option_panics() {
-	to_field("c", &plain(ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Int4))))));
+	to_field("c", &plain(ValueType::Option(Box::new(ValueType::Option(Box::new(ValueType::Int32))))));
 }
 
 #[test]
@@ -299,5 +299,5 @@ fn from_a_value_type_sets_only_the_value_type() {
 			sumtype: None,
 		}
 	);
-	assert_eq!(FieldType::from(ValueType::Int4), plain(ValueType::Int4));
+	assert_eq!(FieldType::from(ValueType::Int32), plain(ValueType::Int32));
 }

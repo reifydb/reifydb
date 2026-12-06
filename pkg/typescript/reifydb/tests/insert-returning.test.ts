@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 import { describe, expect, it } from 'vitest'
-import { Int4Value, ListValue, RecordValue, Shape, Utf8Value } from '@reifydb/core'
+import { Int32Value, ListValue, RecordValue, Shape, Utf8Value } from '@reifydb/core'
 import { Reifydb } from '../src/reifydb'
 import { storeClient } from '../src/store-client'
 
-const orderShape = Shape.object({ id: Shape.int4(), customer_id: Shape.int4() })
-const lineShape = Shape.object({ order_id: Shape.int4(), sku: Shape.utf8(), qty: Shape.int4() })
+const orderShape = Shape.object({ id: Shape.int32(), customer_id: Shape.int32() })
+const lineShape = Shape.object({ order_id: Shape.int32(), sku: Shape.utf8(), qty: Shape.int32() })
 
 function build() {
   return Reifydb.memory()
@@ -15,15 +15,15 @@ function build() {
       name: 'init',
       statements: [
         'create namespace shop',
-        'create table shop::orders { id: int4, customer_id: int4 }',
-        'create table shop::order_lines { order_id: int4, sku: utf8, qty: int4 }',
+        'create table shop::orders { id: int32, customer_id: int32 }',
+        'create table shop::order_lines { order_id: int32, sku: utf8, qty: int32 }',
       ],
     })
     .build()
 }
 
 function line(sku: string, qty: number): RecordValue {
-  return new RecordValue({ order_id: new Int4Value(1), sku: new Utf8Value(sku), qty: new Int4Value(qty) })
+  return new RecordValue({ order_id: new Int32Value(1), sku: new Utf8Value(sku), qty: new Int32Value(qty) })
 }
 
 describe('insert returning over the native bridge', () => {

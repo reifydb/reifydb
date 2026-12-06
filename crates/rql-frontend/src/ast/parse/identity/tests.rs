@@ -297,7 +297,7 @@ fn test_create_user_attribute() {
 #[test]
 fn test_create_user_attribute_lowercase() {
 	let bump = Bump::new();
-	let source = "create user attribute org_id: int4";
+	let source = "create user attribute org_id: int32";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let stmts = parser.parse().unwrap();
@@ -313,7 +313,7 @@ fn test_create_user_attribute_lowercase() {
 	let AstType::Unconstrained(ty) = &attribute.value_type else {
 		panic!("expected unconstrained type")
 	};
-	assert_eq!(ty.text(), "int4");
+	assert_eq!(ty.text(), "int32");
 }
 
 #[test]

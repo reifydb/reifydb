@@ -52,13 +52,13 @@ impl SessionOracle {
 			for (coord, value) in points {
 				if previous.is_some_and(|previous| coord > previous && coord - previous >= self.gap_ms)
 				{
-					out.push(vec![Value::Int4(group), self.fold.apply(&session)]);
+					out.push(vec![Value::Int32(group), self.fold.apply(&session)]);
 					session.clear();
 				}
 				session.push(value);
 				previous = Some(coord);
 			}
-			out.push(vec![Value::Int4(group), self.fold.apply(&session)]);
+			out.push(vec![Value::Int32(group), self.fold.apply(&session)]);
 		}
 		out.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
 		out

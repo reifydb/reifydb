@@ -4,7 +4,7 @@
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::params::Params;
 
-const OPERANDS: [&str; 7] = ["2", "300", "cast(2, float64)", "\"a\"", "true", "none", "cast(none, int4)"];
+const OPERANDS: [&str; 7] = ["2", "300", "cast(2, float64)", "\"a\"", "true", "none", "cast(none, int32)"];
 
 fn lists() -> Vec<String> {
 	let mut lists = vec![String::new()];
@@ -14,7 +14,7 @@ fn lists() -> Vec<String> {
 			lists.push(format!("{first}, {second}"));
 		}
 	}
-	lists.extend(["2, 300, none", "\"a\", 2, true", "none, cast(none, int4), 300"].map(String::from));
+	lists.extend(["2, 300, none", "\"a\", 2, true", "none, cast(none, int32), 300"].map(String::from));
 	lists
 }
 
@@ -51,7 +51,7 @@ fn a_between_or_in_in_a_function_over_rows_answers_as_the_query_does_on_every_ro
 	// Every operand must cover every row, otherwise the answer covers one row or errors on length.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, a: Option(int4) }");
+	t.admin("CREATE TABLE test::t { id: int32, a: Option(int32) }");
 	t.command("INSERT test::t [{ id: 1, a: 1 }, { id: 2, a: 5 }, { id: 3, a: none }, { id: 4, a: 9 }]");
 	let rows = "FROM test::t | sort { id: ASC } | map";
 	for body in [
@@ -76,7 +76,7 @@ fn in_and_not_in_with_the_same_count_in_one_script_each_keep_their_own_answer() 
 	// One cached plan per count must still tell in from not in, otherwise the second reuses the first's answer.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, a: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, a: int32 }");
 	t.command("INSERT test::t [{ id: 1, a: 1 }, { id: 2, a: 5 }]");
 	let script = "LET $a = 2; LET $r = $a in [1, 2]; LET $s = $a not in [1, 2]; map { v: [$r, $s] }";
 	assert_eq!(run(&t, script), Answer::Column("Any".to_string(), vec!["[true, false]".to_string()]), "{script}");

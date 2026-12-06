@@ -9,7 +9,7 @@ fn a_procedure_body_accepts_a_pipe_like_a_test_body() {
 	// A piped query parses at top level and in a test body, so a procedure body must not reject the pipe.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4 }");
+	t.admin("CREATE TABLE test::t { g: int32 }");
 	t.command("INSERT test::t [{ g: 1 }, { g: 2 }]");
 
 	let create = "CREATE PROCEDURE test::piped AS { FROM test::t | filter { g == 2 } }";

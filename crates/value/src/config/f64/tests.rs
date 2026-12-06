@@ -6,9 +6,9 @@ use crate::value::Value;
 
 #[test]
 fn casts_both_float_widths() {
-	let cfg = config(vec![("f8", Value::float64(0.70)), ("f4", Value::float4(0.5f32))]);
+	let cfg = config(vec![("f8", Value::float64(0.70)), ("f4", Value::float32(0.5f32))]);
 	assert_eq!(cfg.f64("f8").unwrap(), Some(0.70));
-	assert_eq!(cfg.f64("f4").unwrap(), Some(0.5), "Float4 widens to f64");
+	assert_eq!(cfg.f64("f4").unwrap(), Some(0.5), "Float32 widens to f64");
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn casts_every_unsigned_width() {
 	let cfg = config(vec![
 		("a", Value::Uint1(1)),
 		("b", Value::Uint2(2)),
-		("c", Value::Uint4(3)),
+		("c", Value::Uint32(3)),
 		("d", Value::Uint64(4)),
 		("e", Value::Uint128(5)),
 	]);
@@ -39,7 +39,7 @@ fn casts_every_signed_width() {
 	let cfg = config(vec![
 		("a", Value::Int1(-1)),
 		("b", Value::Int2(-2)),
-		("c", Value::Int4(-3)),
+		("c", Value::Int32(-3)),
 		("d", Value::Int64(-4)),
 		("e", Value::Int128(-5)),
 	]);

@@ -107,8 +107,8 @@ struct Harness {
 
 fn harness() -> Harness {
 	harness_with(
-		"CREATE TABLE app::t { id: int4 }",
-		"CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t MAP { id } }",
+		"CREATE TABLE app::t { id: int32 }",
+		"CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }",
 	)
 }
 
@@ -639,7 +639,7 @@ fn a_flow_behind_the_backlog_recovers_through_the_loader() {
 #[test]
 fn a_gated_reader_resumes_from_its_published_position_after_the_backlog_is_evicted_there() {
 	let h = harness();
-	h.te.admin("CREATE DEFERRED VIEW app::w { id: int4 } AS { FROM app::v MAP { id } }");
+	h.te.admin("CREATE DEFERRED VIEW app::w { id: int32 } AS { FROM app::v MAP { id } }");
 	let (reader, reader_sources, upstreams) = h.reader_flow();
 	let reader_id = reader.id;
 	assert!(
@@ -708,7 +708,7 @@ fn a_gated_reader_resumes_from_its_published_position_after_the_backlog_is_evict
 #[test]
 fn a_gated_reader_held_below_its_safe_bound_wakes_its_lagging_producer() {
 	let h = harness();
-	h.te.admin("CREATE DEFERRED VIEW app::w { id: int4 } AS { FROM app::v MAP { id } }");
+	h.te.admin("CREATE DEFERRED VIEW app::w { id: int32 } AS { FROM app::v MAP { id } }");
 	let (reader, reader_sources, upstreams) = h.reader_flow();
 	let reader_id = reader.id;
 	assert!(
@@ -771,7 +771,7 @@ fn a_held_reader_wakes_its_lagging_producer_once_per_safe_bound() {
 	}
 
 	let h = harness();
-	h.te.admin("CREATE DEFERRED VIEW app::w { id: int4 } AS { FROM app::v MAP { id } }");
+	h.te.admin("CREATE DEFERRED VIEW app::w { id: int32 } AS { FROM app::v MAP { id } }");
 	let (reader, reader_sources, upstreams) = h.reader_flow();
 	let reader_id = reader.id;
 	assert!(
@@ -820,10 +820,10 @@ fn a_held_reader_wakes_its_lagging_producer_once_per_safe_bound() {
 #[test]
 fn a_gated_reader_far_behind_the_backlog_converges_through_the_loader() {
 	let h = harness_with(
-		"CREATE TABLE app::t { id: int4, pad: utf8 }",
-		"CREATE DEFERRED VIEW app::v { id: int4, pad: utf8 } AS { FROM app::t MAP { id, pad } }",
+		"CREATE TABLE app::t { id: int32, pad: utf8 }",
+		"CREATE DEFERRED VIEW app::v { id: int32, pad: utf8 } AS { FROM app::t MAP { id, pad } }",
 	);
-	h.te.admin("CREATE DEFERRED VIEW app::w { id: int4, pad: utf8 } AS { FROM app::v MAP { id, pad } }");
+	h.te.admin("CREATE DEFERRED VIEW app::w { id: int32, pad: utf8 } AS { FROM app::v MAP { id, pad } }");
 	let (reader, reader_sources, upstreams) = h.reader_flow();
 	let reader_id = reader.id;
 	h.tracker.set_upstreams(reader_id, upstreams);
@@ -951,8 +951,8 @@ fn a_released_through_overshoot_does_not_stall_or_overrun_the_pull() {
 #[test]
 fn a_tick_that_commits_must_still_drain_afterwards() {
 	let h = harness_with(
-		"CREATE TABLE app::t { id: int4, g: int4, v: int4 } with { time: processing }",
-		r#"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } AS {
+		"CREATE TABLE app::t { id: int32, g: int32, v: int32 } with { time: processing }",
+		r#"CREATE DEFERRED VIEW app::v { g: int32, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -960,7 +960,7 @@ fn a_tick_that_commits_must_still_drain_afterwards() {
 		}"#,
 	);
 	assert!(h.flow.ticks(), "a flow whose operators never tick would skip on_tick's body entirely");
-	h.te.admin("CREATE TABLE app::unrelated { id: int4 }");
+	h.te.admin("CREATE TABLE app::unrelated { id: int32 }");
 
 	let Clock::Mock(clock) = h.engine.clock() else {
 		panic!("this test separates arrival stamps by hand and needs the mock clock")
@@ -1012,8 +1012,8 @@ fn a_tick_that_commits_must_still_drain_afterwards() {
 #[test]
 fn a_tick_commit_must_not_pass_itself_off_as_a_checkpoint() {
 	let h = harness_with(
-		"CREATE TABLE app::t { id: int4, g: int4, v: int4 } with { time: processing }",
-		r#"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } AS {
+		"CREATE TABLE app::t { id: int32, g: int32, v: int32 } with { time: processing }",
+		r#"CREATE DEFERRED VIEW app::v { g: int32, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -1021,7 +1021,7 @@ fn a_tick_commit_must_not_pass_itself_off_as_a_checkpoint() {
 		}"#,
 	);
 	assert!(h.flow.ticks(), "a flow whose operators never tick can never commit a tick");
-	h.te.admin("CREATE TABLE app::unrelated { id: int4 }");
+	h.te.admin("CREATE TABLE app::unrelated { id: int32 }");
 
 	let v0 = h.engine.current_version().expect("current version");
 	let actor = h.spawn_actor(v0);
@@ -1080,8 +1080,8 @@ fn a_tick_commit_must_not_pass_itself_off_as_a_checkpoint() {
 
 fn ring_harness() -> Harness {
 	harness_with(
-		"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",
-		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int4, v: int4 } \
+		"CREATE TABLE app::t { id: int32, v: int32, ts: datetime } with { time: event(ts) }",
+		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int32, v: int32 } \
 		 WITH { capacity: 1000, row: { ttl: 1s } } \
 		 AS { FROM app::t map { id, v } }",
 	)
@@ -1189,8 +1189,8 @@ fn a_tick_evictions_storage_delete_carries_the_slice_paths_pre_image() {
 #[test]
 fn a_tick_evicts_an_expired_row_of_a_ttl_view_sink() {
 	let h = harness_with(
-		"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",
-		"CREATE DEFERRED VIEW app::v { id: int4, v: int4 } \
+		"CREATE TABLE app::t { id: int32, v: int32, ts: datetime } with { time: event(ts) }",
+		"CREATE DEFERRED VIEW app::v { id: int32, v: int32 } \
 		 WITH { row: { ttl: 1s } } \
 		 AS { FROM app::t map { id, v } }",
 	);
@@ -1228,8 +1228,8 @@ fn a_tick_evicts_an_expired_row_of_a_ttl_view_sink() {
 #[test]
 fn a_tick_that_evicts_the_owed_row_lifts_the_view_output_watermark() {
 	let h = harness_with(
-		"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",
-		"CREATE DEFERRED VIEW app::v { id: int4, v: int4 } \
+		"CREATE TABLE app::t { id: int32, v: int32, ts: datetime } with { time: event(ts) }",
+		"CREATE DEFERRED VIEW app::v { id: int32, v: int32 } \
 		 WITH { row: { ttl: 1s } } \
 		 AS { FROM app::t map { id, v } }",
 	);
@@ -1273,8 +1273,8 @@ fn a_tick_that_evicts_the_owed_row_lifts_the_view_output_watermark() {
 
 fn capacity_ring_harness() -> Harness {
 	harness_with(
-		"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",
-		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int4, v: int4 } \
+		"CREATE TABLE app::t { id: int32, v: int32, ts: datetime } with { time: event(ts) }",
+		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int32, v: int32 } \
 		 WITH { capacity: 2, row: { ttl: 1h } } \
 		 AS { FROM app::t map { id, v } }",
 	)
@@ -1422,8 +1422,8 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 #[test]
 fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store() {
 	let h = harness_with(
-		"CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }",
-		"CREATE DEFERRED VIEW app::v { g: int4, total: int64 } \
+		"CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }",
+		"CREATE DEFERRED VIEW app::v { g: int32, total: int64 } \
 		 AS { FROM app::t AGGREGATE { total: math::count(id) } BY { g } }",
 	);
 	let v0 = h.engine.current_version().expect("current version");
@@ -1568,8 +1568,8 @@ fn operator_state_lives_in_the_operator_store_and_never_reaches_the_multi_store(
 #[test]
 fn the_ring_sink_metadata_mirror_tracks_the_mvcc_row() {
 	let h = harness_with(
-		"CREATE TABLE app::t { id: int4, v: int4, ts: datetime } with { time: event(ts) }",
-		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int4, v: int4 } \
+		"CREATE TABLE app::t { id: int32, v: int32, ts: datetime } with { time: event(ts) }",
+		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int32, v: int32 } \
 		 WITH { capacity: 3 } AS { FROM app::t map { id, v } }",
 	);
 	let v0 = h.engine.current_version().expect("current version");
@@ -1654,7 +1654,7 @@ use reifydb_core::{
 	key::row::RowKey,
 	operator_with::ApplyWith,
 	state::timer::TimerKind,
-	value::{batch::batch, column::factory::int4},
+	value::{batch::batch, column::factory::int32},
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
@@ -1759,7 +1759,7 @@ impl HostOperator for Ring {
 	}
 
 	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
-		let user = batch(vec![int4("id", [1])]).unwrap();
+		let user = batch(vec![int32("id", [1])]).unwrap();
 		let system: [(SystemColumn, ArrayRef); 4] = [
 			(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),
 			(SystemColumn::CreatedAt, Arc::new(datetime_array([timer.due]))),
@@ -2065,10 +2065,10 @@ fn unit_actor_with(
 	let engine = te.inner().clone();
 
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t MAP { id } }");
-	te.admin("CREATE DEFERRED VIEW app::w { id: int4 } AS { FROM app::v MAP { id } }");
-	te.admin("CREATE DEFERRED VIEW app::x { id: int4 } AS { FROM app::w MAP { id } }");
+	te.admin("CREATE TABLE app::t { id: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }");
+	te.admin("CREATE DEFERRED VIEW app::w { id: int32 } AS { FROM app::v MAP { id } }");
+	te.admin("CREATE DEFERRED VIEW app::x { id: int32 } AS { FROM app::w MAP { id } }");
 	let v = view_named(&engine, "v");
 	let w = view_named(&engine, "w");
 
@@ -2179,9 +2179,9 @@ fn expire_actor() -> (TestEngine, FlowActor, ViewId, mpsc::Receiver<Pending>) {
 	let engine = te.inner().clone();
 
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t MAP { id } }");
-	te.admin("CREATE DEFERRED VIEW app::w { id: int4 } AS { FROM app::v MAP { id } }");
+	te.admin("CREATE TABLE app::t { id: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }");
+	te.admin("CREATE DEFERRED VIEW app::w { id: int32 } AS { FROM app::v MAP { id } }");
 	let v = view_named(&engine, "v");
 	let w = view_named(&engine, "w");
 
@@ -2355,8 +2355,8 @@ fn actor_with(
 	let engine = te.inner().clone();
 
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t MAP { id } }");
+	te.admin("CREATE TABLE app::t { id: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }");
 
 	let substrate = FlowSubstrate::with_dictionary(
 		engine.dictionary_allocators(),

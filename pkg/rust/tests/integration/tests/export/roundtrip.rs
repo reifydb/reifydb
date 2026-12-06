@@ -20,7 +20,7 @@ fn primitives_and_temporals_roundtrip() {
 	let setup = r#"
 CREATE NAMESPACE rt;
 CREATE TABLE rt::prims {
-    id: int4, f4: float4, f8: float64, big: int128, txt: utf8, flag: bool,
+    id: int32, f4: float32, f8: float64, big: int128, txt: utf8, flag: bool,
     d: date, t: time, dt: datetime, dur: duration, bl: blob, dec: decimal(12,3),
     note: option(utf8)
 };
@@ -43,12 +43,12 @@ INSERT rt::prims [
 fn dictionary_column_roundtrip() {
 	let setup = r#"
 CREATE NAMESPACE rt;
-CREATE DICTIONARY rt::tokens FOR utf8 AS uint4;
-CREATE TABLE rt::events { id: int4, sym: utf8 with { dictionary: rt::tokens } };
+CREATE DICTIONARY rt::tokens FOR utf8 AS uint32;
+CREATE TABLE rt::events { id: int32, sym: utf8 with { dictionary: rt::tokens } };
 INSERT rt::events [{ id: 1, sym: 'AAPL' }, { id: 2, sym: 'AAPL' }, { id: 3, sym: 'MSFT' }];
 "#;
 	let (a, b, dump) = prepare(setup);
-	assert!(dump.contains("CREATE DICTIONARY rt::tokens FOR utf8 AS uint4"), "dump:\n{dump}");
+	assert!(dump.contains("CREATE DICTIONARY rt::tokens FOR utf8 AS uint32"), "dump:\n{dump}");
 	assert!(dump.contains("dictionary: rt::tokens"), "dump:\n{dump}");
 	assert_same_rows(&a.query("from rt::events"), &b.query("from rt::events"));
 }
@@ -57,7 +57,7 @@ INSERT rt::events [{ id: 1, sym: 'AAPL' }, { id: 2, sym: 'AAPL' }, { id: 3, sym:
 fn ringbuffer_wrap_roundtrip() {
 	let setup = r#"
 CREATE NAMESPACE rt;
-CREATE RINGBUFFER rt::rb { id: int4, msg: utf8 } WITH { capacity: 3 };
+CREATE RINGBUFFER rt::rb { id: int32, msg: utf8 } WITH { capacity: 3 };
 INSERT rt::rb [{ id: 1, msg: 'a' }, { id: 2, msg: 'b' }, { id: 3, msg: 'c' }, { id: 4, msg: 'd' }, { id: 5, msg: 'e' }];
 "#;
 	let (a, b, dump) = prepare(setup);
@@ -71,7 +71,7 @@ fn a_wrapped_ringbuffer_pushes_out_the_same_oldest_row_after_a_roundtrip() {
 	// Export must write ring rows oldest first, otherwise the re-imported ring evicts its newest row next.
 	let setup = r#"
 CREATE NAMESPACE rt;
-CREATE RINGBUFFER rt::rb { id: int4, msg: utf8 } WITH { capacity: 3 };
+CREATE RINGBUFFER rt::rb { id: int32, msg: utf8 } WITH { capacity: 3 };
 INSERT rt::rb [{ id: 1, msg: 'a' }, { id: 2, msg: 'b' }, { id: 3, msg: 'c' }, { id: 4, msg: 'd' }, { id: 5, msg: 'e' }];
 "#;
 	let (a, b, dump) = prepare(setup);
@@ -86,7 +86,7 @@ INSERT rt::rb [{ id: 1, msg: 'a' }, { id: 2, msg: 'b' }, { id: 3, msg: 'c' }, { 
 fn series_datetime_roundtrip() {
 	let setup = r#"
 CREATE NAMESPACE rt;
-CREATE SERIES rt::metrics { ts: datetime, v: int4 } WITH { key: ts, precision: millisecond };
+CREATE SERIES rt::metrics { ts: datetime, v: int32 } WITH { key: ts, precision: millisecond };
 INSERT rt::metrics [
     { ts: @2024-01-01T00:00:00Z, v: 10 },
     { ts: @2024-01-01T00:00:01Z, v: 20 },
@@ -119,7 +119,7 @@ fn enum_column_roundtrip() {
 	let setup = r#"
 CREATE NAMESPACE rt;
 CREATE ENUM rt::status { Active, Inactive };
-CREATE TABLE rt::items { id: int4, state: rt::status };
+CREATE TABLE rt::items { id: int32, state: rt::status };
 INSERT rt::items [
     { id: 1, state: 'active' },
     { id: 2, state: 'inactive' },
@@ -147,7 +147,7 @@ fn enum_structured_column_roundtrip() {
 	let setup = r#"
 CREATE NAMESPACE rt;
 CREATE ENUM rt::shape { Circle { radius: float64 }, Rectangle { width: float64, height: float64 } };
-CREATE TABLE rt::shapes { id: int4, shape: rt::shape };
+CREATE TABLE rt::shapes { id: int32, shape: rt::shape };
 INSERT rt::shapes [
     { id: 1, shape: 'circle', shape_circle_radius: 5.0 },
     { id: 2, shape: 'rectangle', shape_rectangle_width: 3.0, shape_rectangle_height: 4.0 },
@@ -171,7 +171,7 @@ INSERT rt::shapes [
 fn schema_only_and_data_only() {
 	let setup = r#"
 CREATE NAMESPACE rt;
-CREATE TABLE rt::t { id: int4, name: utf8 };
+CREATE TABLE rt::t { id: int32, name: utf8 };
 INSERT rt::t [{ id: 1, name: 'x' }];
 "#;
 	let a = TestDb::memory();
@@ -195,8 +195,8 @@ INSERT rt::t [{ id: 1, name: 'x' }];
 fn selection_by_kind_excludes_other_kinds() {
 	let setup = r#"
 CREATE NAMESPACE rt;
-CREATE TABLE rt::t { id: int4 };
-CREATE RINGBUFFER rt::rb { id: int4 } WITH { capacity: 4 };
+CREATE TABLE rt::t { id: int32 };
+CREATE RINGBUFFER rt::rb { id: int32 } WITH { capacity: 4 };
 "#;
 	let a = TestDb::memory();
 	a.admin(setup);

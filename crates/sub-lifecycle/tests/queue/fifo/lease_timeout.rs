@@ -35,7 +35,7 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{Value, frame::frame::Frame, identity::IdentityId, row_number::RowNumber};
 
-const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 2 } }";
+const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 2 } }";
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -419,7 +419,7 @@ fn test_a_backlog_deeper_than_the_budget_drains_across_slices() {
 fn test_the_lease_timeout_reaches_an_expired_lease_in_every_partition() {
 	// Partitions have no fixed range, so a lease timeout that missed one would strand its leases forever.
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, region: utf8 } WITH { partition: { by: { region } }, fifo: {}, retry: { attempts: 2 } }",
+		"CREATE QUEUE test::jobs { id: int32, region: utf8 } WITH { partition: { by: { region } }, fifo: {}, retry: { attempts: 2 } }",
 	);
 	t.mock_clock().set_millis(0);
 	t.command(r#"INSERT test::jobs [{ id: 1, region: "eu" }, { id: 2, region: "us" }, { id: 3, region: "ap" }]"#);

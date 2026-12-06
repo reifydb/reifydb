@@ -18,8 +18,8 @@ fn a_failed_worker_registration_leaves_no_subscription_behind() {
 	// A failed subscribe returns no id, so any store entry it leaves can never be unregistered by anyone.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::keep { id: int4 }");
-	db.admin("CREATE TABLE app::gone { id: int4 }");
+	db.admin("CREATE TABLE app::keep { id: int32 }");
+	db.admin("CREATE TABLE app::gone { id: int32 }");
 
 	let engine = db.engine();
 	let store = db.subsystem::<SubscriptionSubsystem>().expect("subscription subsystem present").store().clone();

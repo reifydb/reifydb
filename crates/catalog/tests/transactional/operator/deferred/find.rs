@@ -15,8 +15,8 @@ fn deferred_view_flow_loads_with_a_connected_sink() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fn_d");
-	t.admin("CREATE TABLE fn_d::src { id: int4, name: utf8 }");
-	t.admin("CREATE DEFERRED VIEW fn_d::v { id: int4, name: utf8 } AS { FROM fn_d::src }");
+	t.admin("CREATE TABLE fn_d::src { id: int32, name: utf8 }");
+	t.admin("CREATE DEFERRED VIEW fn_d::v { id: int32, name: utf8 } AS { FROM fn_d::src }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let ns = catalog.find_namespace_by_name(&mut Transaction::Admin(&mut txn), "fn_d").unwrap().unwrap();

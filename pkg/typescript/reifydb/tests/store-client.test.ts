@@ -38,7 +38,7 @@ function fakeDb(calls: Call[], overrides: Partial<Db> = {}): Db {
   }
 }
 
-const shape = Shape.object({ id: Shape.int4() })
+const shape = Shape.object({ id: Shape.int32() })
 
 describe('storeClient', () => {
   it('routes query to queryRoot with rql, params and shapes unchanged', async () => {
@@ -55,8 +55,8 @@ describe('storeClient', () => {
 
   it('routes admin to adminRoot with rql, params and shapes unchanged', async () => {
     const calls: Call[] = []
-    await storeClient(fakeDb(calls)).admin('create table t { id: int4 }', null, [shape])
-    expect(calls).toEqual([{ method: 'adminRoot', rql: 'create table t { id: int4 }', params: null, shapes: [shape] }])
+    await storeClient(fakeDb(calls)).admin('create table t { id: int32 }', null, [shape])
+    expect(calls).toEqual([{ method: 'adminRoot', rql: 'create table t { id: int32 }', params: null, shapes: [shape] }])
   })
 
   it('tells only the closed subscription that the server closed it, exactly once', async () => {

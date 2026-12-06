@@ -10,7 +10,7 @@ fn uncommitted_create_is_visible_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_create_a");
-	t.admin("CREATE TABLE vns_create_a::src { id: int4 }");
+	t.admin("CREATE TABLE vns_create_a::src { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -25,7 +25,7 @@ fn uncommitted_create_is_visible_within_txn() {
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
-		"CREATE DEFERRED VIEW vns_create_a::v { id: int4 } AS { FROM vns_create_a::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_create_a::v { id: int32 } AS { FROM vns_create_a::src MAP { id: id } }",
 		Params::None,
 	);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
@@ -42,7 +42,7 @@ fn rolled_back_create_is_not_visible() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_create_b");
-	t.admin("CREATE TABLE vns_create_b::src { id: int4 }");
+	t.admin("CREATE TABLE vns_create_b::src { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -57,7 +57,7 @@ fn rolled_back_create_is_not_visible() {
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
-		"CREATE DEFERRED VIEW vns_create_b::v { id: int4 } AS { FROM vns_create_b::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_create_b::v { id: int32 } AS { FROM vns_create_b::src MAP { id: id } }",
 		Params::None,
 	);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
@@ -73,7 +73,7 @@ fn committed_create_is_visible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_create_c");
-	t.admin("CREATE TABLE vns_create_c::src { id: int4 }");
+	t.admin("CREATE TABLE vns_create_c::src { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -88,7 +88,7 @@ fn committed_create_is_visible_in_new_txn() {
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
-		"CREATE DEFERRED VIEW vns_create_c::v { id: int4 } AS { FROM vns_create_c::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_create_c::v { id: int32 } AS { FROM vns_create_c::src MAP { id: id } }",
 		Params::None,
 	);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
@@ -104,7 +104,7 @@ fn uncommitted_create_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_create_d");
-	t.admin("CREATE TABLE vns_create_d::src { id: int4 }");
+	t.admin("CREATE TABLE vns_create_d::src { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -119,7 +119,7 @@ fn uncommitted_create_is_isolated_from_concurrent_txn() {
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn1.rql(
-		"CREATE DEFERRED VIEW vns_create_d::v { id: int4 } AS { FROM vns_create_d::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_create_d::v { id: int32 } AS { FROM vns_create_d::src MAP { id: id } }",
 		Params::None,
 	);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
@@ -141,11 +141,11 @@ fn create_with_non_query_body_is_rejected_with_query_005() {
 	// Views must keep QUERY_005 for a non-query body, otherwise the subscription-only SUBS_010 leaked into views.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE vns_create_e");
-	t.admin("CREATE TABLE vns_create_e::src { id: int4 }");
+	t.admin("CREATE TABLE vns_create_e::src { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
-		"CREATE DEFERRED VIEW vns_create_e::v { id: int4 } AS { CREATE TABLE vns_create_e::other { id: int4 } }",
+		"CREATE DEFERRED VIEW vns_create_e::v { id: int32 } AS { CREATE TABLE vns_create_e::other { id: int32 } }",
 		Params::None,
 	);
 	let diagnostic = r.error.expect("a deferred view whose AS body is DDL must be rejected").diagnostic();
@@ -158,18 +158,18 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_create_f");
-	t.admin("CREATE TABLE vns_create_f::src { id: int4 }");
+	t.admin("CREATE TABLE vns_create_f::src { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
-		"CREATE DEFERRED VIEW vns_create_f::v { id: int4 } AS { FROM vns_create_f::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_create_f::v { id: int32 } AS { FROM vns_create_f::src MAP { id: id } }",
 		Params::None,
 	);
 	assert!(r.error.is_none(), "first create failed: {:?}", r.error);
 	let r = txn.rql("DROP VIEW vns_create_f::v", Params::None);
 	assert!(r.error.is_none(), "drop failed: {:?}", r.error);
 	let r = txn.rql(
-		"CREATE DEFERRED VIEW vns_create_f::v { id: int4 } AS { FROM vns_create_f::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_create_f::v { id: int32 } AS { FROM vns_create_f::src MAP { id: id } }",
 		Params::None,
 	);
 	assert!(r.error.is_none(), "recreate after in-txn drop failed: {:?}", r.error);
@@ -195,10 +195,10 @@ fn migrate_applies_create_then_drop_and_recreate_across_migrations() {
 	// MIGRATE applies all pending migrations in one txn, so a recreate must not see the earlier create.
 	let t = TestEngine::new();
 	t.admin(
-		"CREATE MIGRATION '001_create' { CREATE NAMESPACE vns_create_g; CREATE TABLE vns_create_g::src { id: int4 }; CREATE DEFERRED VIEW vns_create_g::v { id: int4 } AS { FROM vns_create_g::src MAP { id: id } }; }",
+		"CREATE MIGRATION '001_create' { CREATE NAMESPACE vns_create_g; CREATE TABLE vns_create_g::src { id: int32 }; CREATE DEFERRED VIEW vns_create_g::v { id: int32 } AS { FROM vns_create_g::src MAP { id: id } }; }",
 	);
 	t.admin(
-		"CREATE MIGRATION '002_recreate' { DROP VIEW vns_create_g::v; CREATE DEFERRED VIEW vns_create_g::v { id: int4 } AS { FROM vns_create_g::src MAP { id: id } }; }",
+		"CREATE MIGRATION '002_recreate' { DROP VIEW vns_create_g::v; CREATE DEFERRED VIEW vns_create_g::v { id: int32 } AS { FROM vns_create_g::src MAP { id: id } }; }",
 	);
 	t.admin("MIGRATE");
 
@@ -211,7 +211,7 @@ fn single_migration_create_drop_create_succeeds() {
 	// One migration body runs in one txn, so create, drop and recreate of a name must not raise CA_003.
 	let t = TestEngine::new();
 	t.admin(
-		"CREATE MIGRATION '001_all' { CREATE NAMESPACE vns_create_h; CREATE TABLE vns_create_h::src { id: int4 }; CREATE DEFERRED VIEW vns_create_h::v { id: int4 } AS { FROM vns_create_h::src MAP { id: id } }; DROP VIEW vns_create_h::v; CREATE DEFERRED VIEW vns_create_h::v { id: int4 } AS { FROM vns_create_h::src MAP { id: id } }; }",
+		"CREATE MIGRATION '001_all' { CREATE NAMESPACE vns_create_h; CREATE TABLE vns_create_h::src { id: int32 }; CREATE DEFERRED VIEW vns_create_h::v { id: int32 } AS { FROM vns_create_h::src MAP { id: id } }; DROP VIEW vns_create_h::v; CREATE DEFERRED VIEW vns_create_h::v { id: int32 } AS { FROM vns_create_h::src MAP { id: id } }; }",
 	);
 	t.admin("MIGRATE");
 

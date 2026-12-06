@@ -19,7 +19,7 @@ use crate::{
 	},
 	value::{
 		batch::{batch, empty_batch},
-		column::factory::int4,
+		column::factory::int32,
 	},
 };
 
@@ -27,7 +27,7 @@ fn cols(rows: &[(u64, i32)]) -> RecordBatch {
 	let rns: Vec<u64> = rows.iter().map(|&(rn, _)| rn).collect();
 	let vals: Vec<i32> = rows.iter().map(|&(_, v)| v).collect();
 	with_system_column(
-		batch(vec![int4("v", vals)]).unwrap(),
+		batch(vec![int32("v", vals)]).unwrap(),
 		SystemColumn::RowNumbers,
 		Arc::new(UInt64Array::from(rns)),
 	)
@@ -51,8 +51,8 @@ fn rows_of(columns: &RecordBatch) -> Vec<(u64, i32)> {
 		.map(|i| {
 			let rn = row_numbers(columns).unwrap()[i].value();
 			let val = match column_view(columns, "v").unwrap().unwrap().get_value(i) {
-				Value::Int4(v) => v,
-				other => panic!("expected Int4, got {:?}", other),
+				Value::Int32(v) => v,
+				other => panic!("expected Int32, got {:?}", other),
 			};
 			(rn, val)
 		})
@@ -273,7 +273,7 @@ fn wide(rows: &[(u64, i32)]) -> RecordBatch {
 	let rns: Vec<u64> = rows.iter().map(|&(rn, _)| rn).collect();
 	let vals: Vec<i32> = rows.iter().map(|&(_, v)| v).collect();
 	with_system_column(
-		batch(vec![int4("v", vals.clone()), int4("w", vals)]).unwrap(),
+		batch(vec![int32("v", vals.clone()), int32("w", vals)]).unwrap(),
 		SystemColumn::RowNumbers,
 		Arc::new(UInt64Array::from(rns)),
 	)

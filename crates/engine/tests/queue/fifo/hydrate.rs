@@ -159,7 +159,7 @@ fn test_hydration_recreates_a_lost_handoff() {
 	// committed while the handoff was lost has no scheduling state at all. Without hydration that
 	// work is durable but permanently invisible: the row is queryable and nobody will ever claim
 	// it.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let queue = find_queue(&t, "jobs");
@@ -184,7 +184,7 @@ fn test_hydration_recovers_not_before_from_the_stored_row() {
 	// not_before lives in the item row precisely so a crash cannot lose it. If hydration admitted
 	// crash-window items at epoch instead, a job scheduled for next week would run at the next
 	// boot, which is the one failure mode a delayed enqueue must never have.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { not_before: datetime::from_epoch_millis(1700000000000) }"#);
 
 	let queue = find_queue(&t, "jobs");
@@ -204,7 +204,7 @@ fn test_hydration_admits_only_the_items_that_are_missing() {
 	// Create-if-absent is what makes hydration safe to run beside a live interceptor. If it
 	// re-admitted an item that already had state, the depth counter would double-count and the
 	// due index would hold two entries for one item, delivering it twice.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let queue = find_queue(&t, "jobs");
@@ -224,7 +224,7 @@ fn test_hydration_is_idempotent() {
 	// Hydration runs on every boot, including boots that never crashed. A second pass that
 	// admitted anything would inflate depth on every restart until the queue reported work it
 	// does not hold.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let queue = find_queue(&t, "jobs");
@@ -243,7 +243,7 @@ fn test_hydration_does_not_re_admit_an_item_that_reached_a_terminal_status() {
 	// An acked item keeps its state record and loses its due entry. Hydration keys off the state
 	// record alone, so a rule that looked for a missing due entry instead would resurrect
 	// finished work on every boot - the exact duplicate-delivery ack exists to prevent.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }]");
 
 	let queue = find_queue(&t, "jobs");
@@ -281,7 +281,7 @@ fn test_hydration_recovers_a_queue_that_outgrows_one_scan_batch() {
 	// single batch never moves the cursor, so this is the only test that fails if paging stalls or
 	// drops the tail - and a real queue would then come back from a crash with its first batch
 	// recovered and every later item permanently unclaimable.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	for chunk in 0..11 {
 		let rows: Vec<String> = (0..100).map(|i| format!("{{ id: {} }}", chunk * 100 + i)).collect();
@@ -311,7 +311,7 @@ fn test_hydration_recomputes_the_original_partition_of_an_ordered_item() {
 	// recovered item in a different partition, per-key FIFO would break: two items of one key
 	// would sit in two partitions and could be worked concurrently and out of order.
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { partition: { by: { tenant } }, fifo: { ordered_by: tenant } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { partition: { by: { tenant } }, fifo: { ordered_by: tenant } }",
 	);
 	t.command(
 		r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "b" }, { id: 3, tenant: "c" }, { id: 4, tenant: "a" }]"#,

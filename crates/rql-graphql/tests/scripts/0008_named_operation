@@ -3,7 +3,7 @@
 
 # Scenario: Named GraphQL operation
 # Why: Ensures the parser correctly handles the 'query Name' syntax.
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8 }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8 }')
 query 'CALL graphql::explain("query GetTxs { transactions { hash } }")'
 ---
 > +-------+------------+-----------------------------------+

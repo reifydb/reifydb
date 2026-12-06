@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_both_float_widths() {
-	let cfg = config(vec![("f4", Value::float4(0.5f32)), ("f8", Value::float64(0.25))]);
+	let cfg = config(vec![("f4", Value::float32(0.5f32)), ("f8", Value::float64(0.25))]);
 	assert_eq!(cfg.f32("f4").unwrap(), Some(0.5));
 	assert_eq!(cfg.f32("f8").unwrap(), Some(0.25), "Float64 narrows to f32");
 }
@@ -35,7 +35,7 @@ fn rejects_non_numeric_values() {
 
 #[test]
 fn or_and_require_behavior() {
-	let cfg = config(vec![("present", Value::float4(0.5f32))]);
+	let cfg = config(vec![("present", Value::float32(0.5f32))]);
 	assert_eq!(cfg.f32_or("present", 1.0).unwrap(), 0.5);
 	assert_eq!(cfg.f32_or("absent", 0.25).unwrap(), 0.25);
 	assert_eq!(cfg.require_f32("present").unwrap(), 0.5);

@@ -12,8 +12,8 @@ use reifydb_value::{
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4, b: int4 }");
-	t.admin("CREATE TABLE test::u { c: int4, e: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32, b: int32 }");
+	t.admin("CREATE TABLE test::u { c: int32, e: int32 }");
 	t.command("INSERT test::t [{ a: 1, b: 10 }, { a: 2, b: 20 }]");
 	t.command("INSERT test::u [{ c: 2, e: 200 }, { c: 3, e: 300 }]");
 	t
@@ -31,8 +31,8 @@ fn rows(frames: &[Frame], names: &[&str]) -> Vec<Vec<Value>> {
 }
 
 fn empty_tables(t: &TestEngine) {
-	t.admin("CREATE TABLE test::et { a: int4, b: int4 }");
-	t.admin("CREATE TABLE test::eu { c: int4, e: int4 }");
+	t.admin("CREATE TABLE test::et { a: int32, b: int32 }");
+	t.admin("CREATE TABLE test::eu { c: int32, e: int32 }");
 }
 
 fn error_of(t: &TestEngine, rql: &str) -> Diagnostic {
@@ -62,7 +62,8 @@ fn natural_join_on_a_column_written_in_two_places_matches_the_equivalent_using_j
 		"FROM test::t | extend { k: a } INNER JOIN { FROM test::u | extend { k: c } } AS s USING (k, s.k)",
 	);
 
-	let expected = vec![vec![Value::Int4(2), Value::Int4(20), Value::Int4(2), Value::Int4(2), Value::Int4(200)]];
+	let expected =
+		vec![vec![Value::Int32(2), Value::Int32(20), Value::Int32(2), Value::Int32(2), Value::Int32(200)]];
 	assert_eq!(rows(&using, &names), expected, "using join:\n{}", using[0]);
 	assert_eq!(rows(&natural, &names), expected, "natural join:\n{}", natural[0]);
 	assert!(

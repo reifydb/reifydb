@@ -25,7 +25,7 @@ describe('WS call RPC', () => {
 
         await client.admin(`CREATE NAMESPACE ${ns}`, {}, []);
         await client.admin(`CREATE PROCEDURE ${ns}::greet AS { MAP { result: 42 } }`, {}, []);
-        await client.admin(`CREATE PROCEDURE ${ns}::echo { n: int4 } AS { MAP { out: $n } }`, {}, []);
+        await client.admin(`CREATE PROCEDURE ${ns}::echo { n: int32 } AS { MAP { out: $n } }`, {}, []);
         // Default binding format is frames; the rbcf binding exercises the binary response path.
         await client.admin(`CREATE WS BINDING ${ns}::greet_ws FOR ${ns}::greet WITH { name: "${greetBinding}" }`, {}, []);
         await client.admin(`CREATE WS BINDING ${ns}::greet_rbcf_ws FOR ${ns}::greet WITH { name: "${greetRbcfBinding}", format: "rbcf" }`, {}, []);

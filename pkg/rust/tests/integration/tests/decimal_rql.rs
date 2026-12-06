@@ -14,7 +14,7 @@ fn decimal(text: &str) -> Value {
 fn equal_decimals_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("create namespace app");
-	db.admin("create table app::t { id: int4, d: decimal }");
+	db.admin("create table app::t { id: int32, d: decimal }");
 	db.command("insert app::t [{ id: 1, d: 1.5 }, { id: 2, d: 1.50 }]");
 	db
 }

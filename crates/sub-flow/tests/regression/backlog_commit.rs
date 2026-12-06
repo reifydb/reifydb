@@ -64,7 +64,7 @@ fn create_price(db: &TestDb, from: &str, gate: &str) {
 }
 
 fn create_level(db: &TestDb) {
-	db.admin("CREATE TABLE app::level { id: int4, k: utf8, at: datetime } WITH { time: event(at) }");
+	db.admin("CREATE TABLE app::level { id: int32, k: utf8, at: datetime } WITH { time: event(at) }");
 }
 
 fn insert_level(db: &TestDb, id: i32, k: &str) {
@@ -166,7 +166,7 @@ fn a_looked_up_view_read_with_emit_after_folds_its_backlog() {
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_e2");
 	create_level(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int32, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: 1s, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
@@ -183,7 +183,7 @@ fn a_view_on_the_right_of_a_latest_emit_on_join_folds() {
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_e3");
 	create_level(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: int64 } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int32, usd: int64 } AS { \
 		 FROM app::level \
 		 INNER JOIN { FROM app::price } AS p USING (k, p.k) WITH { emit: true, latest: true } \
 		 MAP { id, usd: p_v } }");
@@ -214,7 +214,7 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	create_price(&db, "app::src", "backlog_commit_e5");
 	create_level(&db);
 	settle(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int32, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
@@ -238,14 +238,14 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 	let rows: Vec<(Value, Value)> = (0..ids.len()).map(|row| (ids.get_value(row), usd.get_value(row))).collect();
 	assert_eq!(
 		rows,
-		vec![(Value::Int4(1), Value::Int64(10)), (Value::Int4(2), Value::Int64(20))],
+		vec![(Value::Int32(1), Value::Int64(10)), (Value::Int32(2), Value::Int64(20))],
 		"each left row must pair with the price committed at or below its own source"
 	);
 }
 
 fn create_cost(db: &TestDb, view: &str) {
 	create_level(db);
-	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int4, usd: Option(int64) }} AS {{ \
+	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int32, usd: Option(int64) }} AS {{ \
 		 FROM app::level \
 		 LEFT LOOKUP {{ FROM {view} }} AS p USING (k, p.k) WITH {{ emit: false, forget: {{ left: 10s }} }} \
 		 MAP {{ id, usd: p_v }} }}"));
@@ -300,7 +300,7 @@ fn an_aggregate_behind_a_backlog_is_read_at_each_source() {
 	assert!(price_commits_after(&db, first) < 2, "the producer must fold its backlog behind the lookup");
 	assert_eq!(
 		cost_rows(&db),
-		vec![(Value::Int4(1), Some(Value::Int64(10))), (Value::Int4(2), Some(Value::Int64(15)))],
+		vec![(Value::Int32(1), Some(Value::Int64(10))), (Value::Int32(2), Some(Value::Int64(15)))],
 		"each left row must read the total as of its own source"
 	);
 }
@@ -351,10 +351,10 @@ fn a_two_source_hash_join_with_a_backlog_pairs_each_source_as_per_version_did() 
 	pair_script(&reference, "backlog_commit_b1_4_ref", false);
 
 	let expected = vec![
-		(Value::Int4(1), None),
-		(Value::Int4(2), Some(Value::Int64(101))),
-		(Value::Int4(3), Some(Value::Int64(201))),
-		(Value::Int4(4), Some(Value::Int64(202))),
+		(Value::Int32(1), None),
+		(Value::Int32(2), Some(Value::Int64(101))),
+		(Value::Int32(3), Some(Value::Int64(201))),
+		(Value::Int32(4), Some(Value::Int64(202))),
 	];
 	assert_eq!(cost_rows(&reference), expected, "precondition: the reference pairs each source with its own sum");
 	assert_eq!(cost_rows(&backlogged), expected, "the backlog must pair exactly as the reference");
@@ -496,7 +496,7 @@ fn a_view_two_flows_above_the_right_of_an_emit_off_lookup_reads_each_left_row_at
 	assert!(first < second, "precondition: each price is its own source commit");
 	assert_eq!(
 		cost_rows(&db),
-		vec![(Value::Int4(1), Some(Value::Int64(10))), (Value::Int4(2), Some(Value::Int64(20)))],
+		vec![(Value::Int32(1), Some(Value::Int64(10))), (Value::Int32(2), Some(Value::Int64(20)))],
 		"each left row must read the price as of its own source through the chain"
 	);
 }
@@ -579,7 +579,7 @@ fn a_lookup_reader_takes_a_layered_backlog_from_below_its_cursor_and_keeps_the_h
 	let db = memory_db();
 	create_price(&db, "app::src", "backlog_commit_f1");
 	create_level(&db);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int32, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: 1s, forget: { left: 10s } } \
 		 MAP { id, usd: p_v } }");
@@ -593,11 +593,11 @@ fn a_lookup_reader_takes_a_layered_backlog_from_below_its_cursor_and_keeps_the_h
 		poll_until(
 			|| {
 				let rows = cost_rows(&db);
-				(rows == vec![(Value::Int4(1), Some(Value::Int64(ROUNDS as i64 - 1)))]).then_some(rows)
+				(rows == vec![(Value::Int32(1), Some(Value::Int64(ROUNDS as i64 - 1)))]).then_some(rows)
 			},
 			SETTLE
 		),
-		Some(vec![(Value::Int4(1), Some(Value::Int64(ROUNDS as i64 - 1)))]),
+		Some(vec![(Value::Int32(1), Some(Value::Int64(ROUNDS as i64 - 1)))]),
 		"the left row must end on the newest price once the folded backlog is read"
 	);
 }
@@ -712,10 +712,10 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view() {
 	assert_eq!(
 		cost_rows(&db),
 		vec![
-			(Value::Int4(1), Some(Value::Int64(10))),
-			(Value::Int4(2), Some(Value::Int64(20))),
-			(Value::Int4(3), Some(Value::Int64(30))),
-			(Value::Int4(4), None),
+			(Value::Int32(1), Some(Value::Int64(10))),
+			(Value::Int32(2), Some(Value::Int64(20))),
+			(Value::Int32(3), Some(Value::Int64(30))),
+			(Value::Int32(4), None),
 		],
 		"each left row must read the price as of its own source, and a removed price must read as none"
 	);
@@ -748,10 +748,10 @@ fn an_emit_off_lookup_reads_each_source_inside_its_folded_right_view_without_a_c
 	assert_eq!(
 		cost_rows(&db),
 		vec![
-			(Value::Int4(1), Some(Value::Int64(10))),
-			(Value::Int4(2), Some(Value::Int64(20))),
-			(Value::Int4(3), Some(Value::Int64(30))),
-			(Value::Int4(4), None),
+			(Value::Int32(1), Some(Value::Int64(10))),
+			(Value::Int32(2), Some(Value::Int64(20))),
+			(Value::Int32(3), Some(Value::Int64(30))),
+			(Value::Int32(4), None),
 		],
 		"each left row must read the price as of its own source, and a removed price must read as none"
 	);
@@ -782,7 +782,7 @@ fn a_lookup_reads_a_folded_commit_whose_only_output_came_before_the_left_row() {
 
 	assert_eq!(
 		cost_rows(&db),
-		vec![(Value::Int4(1), Some(Value::Int64(10)))],
+		vec![(Value::Int32(1), Some(Value::Int64(10)))],
 		"the left row must read the price written just before it, even when the fold ends on a source with no output"
 	);
 }

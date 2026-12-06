@@ -8,9 +8,9 @@ use crate::storage::ttl::{
 	ttl_db,
 };
 
-const TWO_COL: &str = "create ringbuffer test::rb { a: utf8, b: utf8, n: int4 } with { time: processing, capacity: 100, row: { ttl: %TTL%s }, partition: { by: { a, b } } }";
+const TWO_COL: &str = "create ringbuffer test::rb { a: utf8, b: utf8, n: int32 } with { time: processing, capacity: 100, row: { ttl: %TTL%s }, partition: { by: { a, b } } }";
 
-const FOUR_COL: &str = "create ringbuffer test::rb { a: utf8, b: utf8, c: utf8, d: utf8, n: int4 } with { time: processing, capacity: 100, row: { ttl: %TTL%s }, partition: { by: { a, b, c, d } } }";
+const FOUR_COL: &str = "create ringbuffer test::rb { a: utf8, b: utf8, c: utf8, d: utf8, n: int32 } with { time: processing, capacity: 100, row: { ttl: %TTL%s }, partition: { by: { a, b, c, d } } }";
 
 const TWO_COL_ROWS: &str =
 	"insert test::rb [{ a: \"x\", b: \"1\", n: 1 }, { a: \"x\", b: \"2\", n: 2 }, { a: \"y\", b: \"1\", n: 3 }]";

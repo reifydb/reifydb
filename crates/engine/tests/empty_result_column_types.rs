@@ -16,20 +16,20 @@ fn column_type(frames: &[Frame], name: &str) -> ValueType {
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::items { id: int4 }");
-	t.admin("CREATE TABLE test::optional { x: Option(int4) }");
+	t.admin("CREATE TABLE test::items { id: int32 }");
+	t.admin("CREATE TABLE test::optional { x: Option(int32) }");
 	t
 }
 
 #[test]
 fn empty_table_scan_keeps_the_declared_plain_type() {
-	// A client checks the wire type against the schema, so an empty result must not widen int4 to Option(int4).
+	// A client checks the wire type against the schema, so an empty result must not widen int32 to Option(int32).
 	let t = engine();
 
 	let frames = t.query("FROM test::items");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int4);
+	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
 }
 
 #[test]
@@ -40,43 +40,43 @@ fn map_over_an_empty_table_keeps_the_declared_plain_type() {
 	let frames = t.query("FROM test::items | map { id }");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int4);
+	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
 }
 
 #[test]
 fn empty_deferred_view_scan_keeps_the_declared_plain_type() {
 	// Views take a different empty-batch constructor than tables and must agree with them.
 	let t = engine();
-	t.admin("CREATE DEFERRED VIEW test::v { id: int4 } AS { FROM test::items }");
+	t.admin("CREATE DEFERRED VIEW test::v { id: int32 } AS { FROM test::items }");
 
 	let frames = t.query("FROM test::v");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int4);
+	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
 }
 
 #[test]
 fn empty_ringbuffer_scan_keeps_the_declared_plain_type() {
 	// The ring buffer scan builds its empty batch the same way the table scan does.
 	let t = engine();
-	t.admin("CREATE RINGBUFFER test::rb { id: int4 } WITH { capacity: 4 }");
+	t.admin("CREATE RINGBUFFER test::rb { id: int32 } WITH { capacity: 4 }");
 
 	let frames = t.query("FROM test::rb");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int4);
+	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
 }
 
 #[test]
 fn empty_queue_scan_keeps_the_declared_plain_type() {
 	// The queue scan has its own copy of the empty-batch helper and must agree with the table scan.
 	let t = engine();
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let frames = t.query("FROM test::jobs");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int4);
+	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn empty_table_scan_keeps_an_optional_column_optional() {
 	let frames = t.query("FROM test::optional");
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "x"), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(column_type(&frames, "x"), ValueType::Option(Box::new(ValueType::Int32)));
 }
 
 #[test]
@@ -97,21 +97,21 @@ fn populated_table_scan_reports_the_same_types_as_the_empty_one() {
 	t.command("INSERT test::items [{id: 1}]");
 	t.command("INSERT test::optional [{x: 1}]");
 
-	assert_eq!(column_type(&t.query("FROM test::items"), "id"), ValueType::Int4);
-	assert_eq!(column_type(&t.query("FROM test::optional"), "x"), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(column_type(&t.query("FROM test::items"), "id"), ValueType::Int32);
+	assert_eq!(column_type(&t.query("FROM test::optional"), "x"), ValueType::Option(Box::new(ValueType::Int32)));
 }
 
 fn notes() -> TestEngine {
 	// A populated table so every empty result below comes from a node dropping rows, not from an empty scan.
 	let t = engine();
-	t.admin("CREATE TABLE test::notes { id: int4, label: Option(utf8) }");
+	t.admin("CREATE TABLE test::notes { id: int32, label: Option(utf8) }");
 	t.command("INSERT test::notes [{id: 1, label: 'one'}, {id: 2, label: 'two'}]");
 	t
 }
 
 fn assert_notes_types(frames: &[Frame]) {
 	assert_eq!(TestEngine::row_count(frames), 0);
-	assert_eq!(column_type(frames, "id"), ValueType::Int4);
+	assert_eq!(column_type(frames, "id"), ValueType::Int32);
 	assert_eq!(column_type(frames, "label"), ValueType::Option(Box::new(ValueType::Utf8)));
 }
 
@@ -128,7 +128,7 @@ fn filter_matching_nothing_keeps_the_declared_types() {
 fn filter_over_an_empty_table_keeps_the_declared_types() {
 	// The scan hands the filter one empty typed batch; the filter must forward it, not swallow it.
 	let t = engine();
-	t.admin("CREATE TABLE test::notes { id: int4, label: Option(utf8) }");
+	t.admin("CREATE TABLE test::notes { id: int32, label: Option(utf8) }");
 
 	assert_notes_types(&t.query("FROM test::notes | filter id == 3"));
 }
@@ -229,9 +229,9 @@ fn udf_in_a_map_after_a_filter_matching_nothing_evaluates_on_zero_rows() {
 	let t = notes();
 
 	let frames = t.query(
-		"UDF twice ($x: int4) { RETURN $x * 2 }; FROM test::notes | filter id == 3 | map { id, r: twice(id) }",
+		"UDF twice ($x: int32) { RETURN $x * 2 }; FROM test::notes | filter id == 3 | map { id, r: twice(id) }",
 	);
 
 	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), ValueType::Int4);
+	assert_eq!(column_type(&frames, "id"), ValueType::Int32);
 }

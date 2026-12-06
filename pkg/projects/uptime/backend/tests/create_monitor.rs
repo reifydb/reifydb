@@ -153,7 +153,7 @@ fn user_creates_monitor_with_client_id_and_server_time_and_initial_state() {
 	assert_eq!(column(&row, "enabled"), Value::Bool(true));
 	assert_eq!(column(&row, "status"), Value::Utf8("unknown".to_string()), "a new monitor is unchecked");
 	assert!(matches!(column(&row, "last_checked_at"), Value::None { .. }), "a new monitor has never been checked");
-	assert_eq!(column(&row, "consecutive_failures"), Value::Int4(0));
+	assert_eq!(column(&row, "consecutive_failures"), Value::Int32(0));
 
 	// datetime::now() carries millisecond precision, so compare on milliseconds.
 	let created_ms = match column(&row, "created_at") {

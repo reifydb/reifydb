@@ -13,10 +13,10 @@ fn engine() -> TestEngine {
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
 	t.admin("CREATE ENUM s::other { Active, Gone }");
 	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Dot }");
-	t.admin("CREATE TABLE s::t { a: int4 }");
-	t.admin("CREATE TABLE s::e { id: int4, status: s::status }");
-	t.admin("CREATE TABLE s::g { id: int4, shape: s::shape }");
-	t.admin("CREATE RINGBUFFER s::r { a: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE TABLE s::t { a: int32 }");
+	t.admin("CREATE TABLE s::e { id: int32, status: s::status }");
+	t.admin("CREATE TABLE s::g { id: int32, shape: s::shape }");
+	t.admin("CREATE RINGBUFFER s::r { a: int32 } WITH { capacity: 10 }");
 	t.command("INSERT s::t [{ a: 1 }]");
 	t.command("INSERT s::e [{ id: 1, status: 'active' }]");
 	t.command("INSERT s::g [{ id: 1, shape: 'dot' }]");

@@ -31,8 +31,8 @@ fn dropping_a_subscription_leaves_a_views_operator_state_intact() {
 	let timeout = Duration::from_seconds_const(10);
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
-	db.admin("CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t TAKE 2 MAP { id } }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
+	db.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t TAKE 2 MAP { id } }");
 
 	db.command("INSERT app::t [{id: 1}, {id: 2}]");
 	assert!(db.await_all_flows(timeout), "the view must catch up before the subscription exists");

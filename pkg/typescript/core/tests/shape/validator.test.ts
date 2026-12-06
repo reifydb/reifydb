@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest';
 import {validateShape} from '../../src/shape/validator';
 import {ShapeNode} from '../../src/shape';
 import {
-    BoolValue, Int4Value, Float64Value, Utf8Value,
+    BoolValue, Int32Value, Float64Value, Utf8Value,
     DateValue, DateTimeValue, TimeValue, DurationValue,
     Uuid4Value, Uuid7Value, BlobValue, NoneValue, DecimalValue, Option,
 } from '../../src/value';
@@ -18,7 +18,7 @@ describe('validateShape', () => {
         });
 
         it('should validate numeric types with number value', () => {
-            const numericTypes = ['Float4', 'Float64', 'Int1', 'Int2', 'Int4'];
+            const numericTypes = ['Float32', 'Float64', 'Int1', 'Int2', 'Int32'];
             for (const type of numericTypes) {
                 expect(validateShape({kind: 'primitive', type}, 42)).toBe(true);
             }
@@ -33,7 +33,7 @@ describe('validateShape', () => {
         });
 
         it('should validate unsigned types with non-negative number', () => {
-            const unsignedTypes = ['Uint1', 'Uint2', 'Uint4'];
+            const unsignedTypes = ['Uint1', 'Uint2', 'Uint32'];
             for (const type of unsignedTypes) {
                 expect(validateShape({kind: 'primitive', type}, 42)).toBe(true);
             }
@@ -76,9 +76,9 @@ describe('validateShape', () => {
             expect(validateShape({kind: 'primitive', type: 'Bool'}, 'true')).toBe(false);
         });
 
-        it('should reject Int4 with non-number', () => {
-            expect(validateShape({kind: 'primitive', type: 'Int4'}, 'hello')).toBe(false);
-            expect(validateShape({kind: 'primitive', type: 'Int4'}, true)).toBe(false);
+        it('should reject Int32 with non-number', () => {
+            expect(validateShape({kind: 'primitive', type: 'Int32'}, 'hello')).toBe(false);
+            expect(validateShape({kind: 'primitive', type: 'Int32'}, true)).toBe(false);
         });
 
         it('should reject Utf8 with non-string', () => {
@@ -94,7 +94,7 @@ describe('validateShape', () => {
         it('should reject unsigned types with negative values', () => {
             expect(validateShape({kind: 'primitive', type: 'Uint1'}, -1)).toBe(false);
             expect(validateShape({kind: 'primitive', type: 'Uint2'}, -100)).toBe(false);
-            expect(validateShape({kind: 'primitive', type: 'Uint4'}, -1)).toBe(false);
+            expect(validateShape({kind: 'primitive', type: 'Uint32'}, -1)).toBe(false);
         });
 
         it('should reject None with any non-null/undefined value', () => {
@@ -106,19 +106,19 @@ describe('validateShape', () => {
 
     describe('value kind', () => {
         it('should validate Value instance with matching type', () => {
-            expect(validateShape({kind: 'value', type: 'Int4'}, new Int4Value(42))).toBe(true);
+            expect(validateShape({kind: 'value', type: 'Int32'}, new Int32Value(42))).toBe(true);
             expect(validateShape({kind: 'value', type: 'Bool'}, new BoolValue(true))).toBe(true);
             expect(validateShape({kind: 'value', type: 'Utf8'}, new Utf8Value('hello'))).toBe(true);
             expect(validateShape({kind: 'value', type: 'Float64'}, new Float64Value(3.14))).toBe(true);
         });
 
         it('should reject Value instance with wrong type', () => {
-            expect(validateShape({kind: 'value', type: 'Int4'}, new Utf8Value('hello'))).toBe(false);
-            expect(validateShape({kind: 'value', type: 'Bool'}, new Int4Value(42))).toBe(false);
+            expect(validateShape({kind: 'value', type: 'Int32'}, new Utf8Value('hello'))).toBe(false);
+            expect(validateShape({kind: 'value', type: 'Bool'}, new Int32Value(42))).toBe(false);
         });
 
         it('should reject raw JS values', () => {
-            expect(validateShape({kind: 'value', type: 'Int4'}, 42)).toBe(false);
+            expect(validateShape({kind: 'value', type: 'Int32'}, 42)).toBe(false);
             expect(validateShape({kind: 'value', type: 'Bool'}, true)).toBe(false);
             expect(validateShape({kind: 'value', type: 'Utf8'}, 'hello')).toBe(false);
         });
@@ -129,8 +129,8 @@ describe('validateShape', () => {
         });
 
         it('should reject null/undefined for non-None value kind', () => {
-            expect(validateShape({kind: 'value', type: 'Int4'}, null)).toBe(false);
-            expect(validateShape({kind: 'value', type: 'Int4'}, undefined)).toBe(false);
+            expect(validateShape({kind: 'value', type: 'Int32'}, null)).toBe(false);
+            expect(validateShape({kind: 'value', type: 'Int32'}, undefined)).toBe(false);
         });
 
         it('should validate NoneValue instance for None value kind', () => {
@@ -139,10 +139,10 @@ describe('validateShape', () => {
     });
 
     describe('option kind', () => {
-        const shape: ShapeNode = {kind: 'option', inner: {kind: 'primitive', type: 'Int4'}};
+        const shape: ShapeNode = {kind: 'option', inner: {kind: 'primitive', type: 'Int32'}};
 
         it('should accept a None of any type, since the shape says nothing about which layer is missing', () => {
-            expect(validateShape(shape, Option.none('Int4'))).toBe(true);
+            expect(validateShape(shape, Option.none('Int32'))).toBe(true);
             expect(validateShape(shape, Option.none('Utf8'))).toBe(true);
         });
 
@@ -162,7 +162,7 @@ describe('validateShape', () => {
 
         it('should accept an Option from another copy of the module and still check its value', () => {
             expect(validateShape(shape, ForeignOption.some(42))).toBe(true);
-            expect(validateShape(shape, ForeignOption.none('Int4'))).toBe(true);
+            expect(validateShape(shape, ForeignOption.none('Int32'))).toBe(true);
             expect(validateShape(shape, ForeignOption.some('hello'))).toBe(false);
         });
 
@@ -173,7 +173,7 @@ describe('validateShape', () => {
         it('should check every layer of a nested option', () => {
             const nested: ShapeNode = {kind: 'option', inner: shape};
             expect(validateShape(nested, Option.some(Option.some(1)))).toBe(true);
-            expect(validateShape(nested, Option.some(Option.none('Int4')))).toBe(true);
+            expect(validateShape(nested, Option.some(Option.none('Int32')))).toBe(true);
             expect(validateShape(nested, Option.some(Option.some('x')))).toBe(false);
             expect(validateShape(nested, Option.some(1))).toBe(false);
         });
@@ -185,7 +185,7 @@ describe('validateShape', () => {
                 kind: 'object',
                 properties: {
                     name: {kind: 'primitive', type: 'Utf8'},
-                    age: {kind: 'primitive', type: 'Int4'},
+                    age: {kind: 'primitive', type: 'Int32'},
                 }
             };
             expect(validateShape(shape, {name: 'Alice', age: 30})).toBe(true);
@@ -196,7 +196,7 @@ describe('validateShape', () => {
                 kind: 'object',
                 properties: {
                     name: {kind: 'primitive', type: 'Utf8'},
-                    age: {kind: 'primitive', type: 'Int4'},
+                    age: {kind: 'primitive', type: 'Int32'},
                 }
             };
             expect(validateShape(shape, {name: 'Alice', age: 'not a number'})).toBe(false);
@@ -234,22 +234,22 @@ describe('validateShape', () => {
 
     describe('array kind', () => {
         it('should validate array with correct item types', () => {
-            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int32'}};
             expect(validateShape(shape, [1, 2, 3])).toBe(true);
         });
 
         it('should reject array with wrong item types', () => {
-            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int32'}};
             expect(validateShape(shape, [1, 'two', 3])).toBe(false);
         });
 
         it('should reject non-array', () => {
-            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int32'}};
             expect(validateShape(shape, 'not an array')).toBe(false);
         });
 
         it('should validate empty array', () => {
-            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int32'}};
             expect(validateShape(shape, [])).toBe(true);
         });
     });

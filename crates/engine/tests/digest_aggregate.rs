@@ -102,7 +102,7 @@ fn text<T: ToString>(value: Option<T>) -> String {
 fn create_table(t: &TestEngine) {
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE TABLE test::t { g: int4, f: Option(float64), i: Option(int4), d: Option(duration), a: int4, b: Option(int4), c: Option(int64) }",
+		"CREATE TABLE test::t { g: int32, f: Option(float64), i: Option(int32), d: Option(duration), a: int32, b: Option(int32), c: Option(int64) }",
 	);
 }
 
@@ -143,7 +143,7 @@ fn float_values(group: Option<i32>) -> Vec<Value> {
 }
 
 fn int_values(group: Option<i32>) -> Vec<Value> {
-	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.i.map(Value::Int4)).collect()
+	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.i.map(Value::Int32)).collect()
 }
 
 fn duration_values(group: Option<i32>) -> Vec<Value> {
@@ -193,8 +193,8 @@ fn by_group(frames: &[Frame], name: &str) -> BTreeMap<i32, Value> {
 	groups.into_iter()
 		.zip(values)
 		.map(|(group, value)| match group {
-			Value::Int4(g) => (g, value),
-			other => panic!("group key {other:?} is not an int4"),
+			Value::Int32(g) => (g, value),
+			other => panic!("group key {other:?} is not an int32"),
 		})
 		.collect()
 }
@@ -249,11 +249,11 @@ fn float64_digests_by_group_read_like_the_oracle() {
 }
 
 #[test]
-fn int4_digests_by_group_read_like_the_oracle() {
+fn int32_digests_by_group_read_like_the_oracle() {
 	// Negative and zero ints must land in the negative store and the zero count, not be dropped or mirrored.
 	assert_groups_match_oracle(
 		"FROM test::t | aggregate { d: stats::digest(i, 0.01) } by { g } | map { g, d, p: stats::approx_percentile(d, 0.99) }",
-		ValueType::Int4,
+		ValueType::Int32,
 		int_values,
 	);
 }
@@ -519,7 +519,7 @@ fn a_merge_over_an_all_none_group_keeps_the_input_digest_type_and_reads_as_none(
 	let read = query(&t, &format!("{merge} | map {{ p: stats::approx_percentile(m, 0.5) }}")).unwrap();
 
 	let expected = ValueType::Digest {
-		inner: Box::new(ValueType::Int4),
+		inner: Box::new(ValueType::Int32),
 		accuracy: 20_000,
 	};
 	let ty = column_type(&frames, "m");

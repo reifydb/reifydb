@@ -74,7 +74,7 @@ pub fn await_evicted(db: &TestDb, rql: &str, want: usize) {
 }
 
 pub fn seed_canary(db: &TestDb) {
-	db.admin("create table test::canary { n: int4 } with { time: processing, row: { ttl: 1s } }");
+	db.admin("create table test::canary { n: int32 } with { time: processing, row: { ttl: 1s } }");
 	db.command("insert test::canary [{ n: 1 }]");
 }
 

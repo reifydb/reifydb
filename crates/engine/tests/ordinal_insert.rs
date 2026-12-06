@@ -9,7 +9,7 @@ fn test_ordinal_insert_basic() {
 	let t = TestEngine::new();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::users { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::users { id: int32, name: utf8 }");
 
 	t.command(r#"INSERT test::users [(1, "Alice"), (2, "Bob")]"#);
 
@@ -29,7 +29,7 @@ fn test_ordinal_insert_single_row() {
 	let t = TestEngine::new();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::items { id: int4, value: float64 }");
+	t.admin("CREATE TABLE test::items { id: int32, value: float64 }");
 
 	t.command(r#"INSERT test::items [(1, 10.5)]"#);
 
@@ -46,7 +46,7 @@ fn test_ordinal_insert_wrong_column_count() {
 	let t = TestEngine::new();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::data { id: int4, name: utf8, active: bool }");
+	t.admin("CREATE TABLE test::data { id: int32, name: utf8, active: bool }");
 
 	let result = t.command_as(IdentityId::system(), r#"INSERT test::data [(1, "Alice")]"#, Default::default());
 	assert!(result.is_err());
@@ -57,7 +57,7 @@ fn test_ordinal_insert_multiline() {
 	let t = TestEngine::new();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::records { id: int4, name: utf8, active: bool }");
+	t.admin("CREATE TABLE test::records { id: int32, name: utf8, active: bool }");
 
 	t.command(
 		r#"
@@ -78,7 +78,7 @@ fn test_keyed_insert_still_works() {
 	let t = TestEngine::new();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::users { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::users { id: int32, name: utf8 }");
 
 	t.command(r#"INSERT test::users [{ id: 1, name: "Alice" }]"#);
 

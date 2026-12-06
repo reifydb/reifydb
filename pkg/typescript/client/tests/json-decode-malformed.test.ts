@@ -20,7 +20,7 @@ import {
     teardownWindowWebSocket,
 } from './helpers/abort-test-utils';
 
-const INT4 = {id: 'Int4'};
+const INT32 = {id: 'Int32'};
 const UINT64 = {id: 'Uint64'};
 
 function deliver(body: any) {
@@ -73,21 +73,21 @@ describe('dispatchChange rejects malformed change bodies', () => {
 
     it('does not deliver a frame with an unknown op as an insert', () => {
         // only ops 1, 2 and 3 exist, so an unknown op must never fall through to onInsert
-        const seen = deliver({frames: [{op: 7, columns: [{name: 'a', type: INT4, payload: ['1']}]}]});
+        const seen = deliver({frames: [{op: 7, columns: [{name: 'a', type: INT32, payload: ['1']}]}]});
         expect(seen.inserts).toEqual([]);
         expect(seen.errors.length).toBeGreaterThan(0);
     });
 
     it('does not deliver a row number that is not a number', () => {
         // a garbage row number must not reach the caller as NaN
-        const seen = deliver({frames: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['abc']}, {name: 'a', type: INT4, payload: ['1']}]}]});
+        const seen = deliver({frames: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['abc']}, {name: 'a', type: INT32, payload: ['1']}]}]});
         expect(seen.inserts).toEqual([]);
         expect(seen.errors.length).toBeGreaterThan(0);
     });
 
     it('does not deliver rows when row numbers are fewer than rows', () => {
         // row numbers must cover every row, otherwise some rows silently lose their identity
-        const seen = deliver({frames: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['5']}, {name: 'a', type: INT4, payload: ['1', '2']}]}]});
+        const seen = deliver({frames: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['5']}, {name: 'a', type: INT32, payload: ['1', '2']}]}]});
         expect(seen.inserts).toEqual([]);
         expect(seen.errors.length).toBeGreaterThan(0);
     });
@@ -180,7 +180,7 @@ describe('frameToRows rejects ragged columns', () => {
             frames: [{
                 op: 1,
                 columns: [
-                    {name: 'a', type: INT4, payload: ['1', '2']},
+                    {name: 'a', type: INT32, payload: ['1', '2']},
                     {name: 'b', type: UTF8, payload: ['x']},
                 ],
             }],
@@ -195,8 +195,8 @@ describe('frameToRows rejects ragged columns', () => {
             frames: [{
                 op: 1,
                 columns: [
-                    {name: 'a', type: INT4, payload: ['1']},
-                    {name: 'b', type: INT4, payload: ['1', '2']},
+                    {name: 'a', type: INT32, payload: ['1']},
+                    {name: 'b', type: INT32, payload: ['1', '2']},
                 ],
             }],
         });

@@ -147,13 +147,13 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytes {
 		let result_data = match &data.data {
 			ViewData::Int1(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Int2(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
-			ViewData::Int4(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
+			ViewData::Int32(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Int64(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint1(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint2(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
-			ViewData::Uint4(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
+			ViewData::Uint32(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
 			ViewData::Uint64(container) => process_int_column!(container, row_count, 1024.0, &IEC_UNITS),
-			ViewData::Float4(container) => {
+			ViewData::Float32(container) => {
 				process_float_column!(container, row_count, 1024.0, &IEC_UNITS)
 			}
 			ViewData::Float64(container) => {
@@ -169,13 +169,13 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytes {
 					expected: vec![
 						ValueType::Int1,
 						ValueType::Int2,
-						ValueType::Int4,
+						ValueType::Int32,
 						ValueType::Int64,
 						ValueType::Uint1,
 						ValueType::Uint2,
-						ValueType::Uint4,
+						ValueType::Uint32,
 						ValueType::Uint64,
-						ValueType::Float4,
+						ValueType::Float32,
 						ValueType::Float64,
 						ValueType::DECIMAL,
 					],

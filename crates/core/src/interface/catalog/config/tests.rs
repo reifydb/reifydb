@@ -353,8 +353,8 @@ fn test_threads_accept_positive() {
 }
 
 #[test]
-fn test_threads_reject_int4_for_uint2_key() {
-	assert!(matches!(ConfigKey::ThreadsTask.accept(Value::Int4(8)), Err(AcceptError::TypeMismatch { .. })));
+fn test_threads_reject_int32_for_uint2_key() {
+	assert!(matches!(ConfigKey::ThreadsTask.accept(Value::Int32(8)), Err(AcceptError::TypeMismatch { .. })));
 }
 
 #[test]
@@ -397,14 +397,14 @@ fn test_query_row_batch_size_accept_passes_positive() {
 
 #[test]
 fn test_query_row_batch_size_rejects_mismatched_type() {
-	assert!(matches!(ConfigKey::QueryRowBatchSize.accept(Value::Int4(64)), Err(AcceptError::TypeMismatch { .. })));
-	assert!(matches!(ConfigKey::QueryRowBatchSize.accept(Value::Int4(0)), Err(AcceptError::TypeMismatch { .. })));
+	assert!(matches!(ConfigKey::QueryRowBatchSize.accept(Value::Int32(64)), Err(AcceptError::TypeMismatch { .. })));
+	assert!(matches!(ConfigKey::QueryRowBatchSize.accept(Value::Int32(0)), Err(AcceptError::TypeMismatch { .. })));
 }
 
 #[test]
-fn test_accept_rejects_int4_for_uint64_key() {
+fn test_accept_rejects_int32_for_uint64_key() {
 	assert!(matches!(
-		ConfigKey::FlowLoadBatchBytes.accept(Value::Int4(1024)),
+		ConfigKey::FlowLoadBatchBytes.accept(Value::Int32(1024)),
 		Err(AcceptError::TypeMismatch { .. })
 	));
 	assert!(matches!(
@@ -425,12 +425,15 @@ fn test_accept_rejects_zero_of_canonical_type() {
 
 #[test]
 fn test_accept_rejects_negative_int_for_uint64_key() {
-	assert!(matches!(ConfigKey::FlowLoadBatchBytes.accept(Value::Int4(-1)), Err(AcceptError::TypeMismatch { .. })));
+	assert!(matches!(
+		ConfigKey::FlowLoadBatchBytes.accept(Value::Int32(-1)),
+		Err(AcceptError::TypeMismatch { .. })
+	));
 }
 
 #[test]
 fn test_accept_rejects_int_for_duration_key() {
-	assert!(matches!(ConfigKey::MinHistoryHorizon.accept(Value::Int4(60)), Err(AcceptError::TypeMismatch { .. })));
+	assert!(matches!(ConfigKey::MinHistoryHorizon.accept(Value::Int32(60)), Err(AcceptError::TypeMismatch { .. })));
 }
 
 #[test]

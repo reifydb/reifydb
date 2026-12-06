@@ -12,7 +12,7 @@ use reifydb_value::{
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { k: uint2, v: int4 } WITH { partition: { by: { k } } }");
+	t.admin("CREATE TABLE test::p { k: uint2, v: int32 } WITH { partition: { by: { k } } }");
 	t.command("INSERT test::p [{ k: 1, v: 10 }, { k: 2, v: 20 }, { k: 3, v: 30 }, { k: 4, v: 40 }]");
 	t
 }

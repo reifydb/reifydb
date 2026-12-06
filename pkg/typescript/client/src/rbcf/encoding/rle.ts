@@ -41,7 +41,7 @@ export function decodeRle(typeName: TypeName, rowCount: number, data: Uint8Array
             });
         case "Int2":
             return decodeRleFixed(data, rowCount, 2, (b, p) => readI16(b, p).toString());
-        case "Int4":
+        case "Int32":
             return decodeRleFixed(data, rowCount, 4, (b, p) => readI32(b, p).toString());
         case "Int64":
             return decodeRleFixed(data, rowCount, 8, (b, p) => readI64(b, p).toString());
@@ -51,13 +51,13 @@ export function decodeRle(typeName: TypeName, rowCount: number, data: Uint8Array
             return decodeRleFixed(data, rowCount, 1, (b, p) => b[p].toString());
         case "Uint2":
             return decodeRleFixed(data, rowCount, 2, (b, p) => readU16(b, p).toString());
-        case "Uint4":
+        case "Uint32":
             return decodeRleFixed(data, rowCount, 4, (b, p) => readU32(b, p).toString());
         case "Uint64":
             return decodeRleFixed(data, rowCount, 8, (b, p) => readU64(b, p).toString());
         case "Uint128":
             return decodeRleFixed(data, rowCount, 16, (b, p) => readU128(b, p).toString());
-        case "Float4":
+        case "Float32":
             return decodeRleFixed(data, rowCount, 4, (b, p) => formatF32(readF32(b, p)));
         case "Float64":
             return decodeRleFixed(data, rowCount, 8, (b, p) => formatF64(readF64(b, p)));

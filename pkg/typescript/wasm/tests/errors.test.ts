@@ -45,7 +45,7 @@ describe('statement errors', () => {
   it('keeps the cause chain of a wrapped error', async () => {
     // A flattened diagnostic would report CAST_002 alone and never name the NUMBER_001 it wraps.
     const db = await createWasmDb();
-    const diagnostic = diagnosticOf(thrown(() => db.admin('map { cast("abc", int4) }')));
+    const diagnostic = diagnosticOf(thrown(() => db.admin('map { cast("abc", int32) }')));
     expect(diagnostic?.code).toBe('CAST_002');
     expect(diagnostic?.cause?.code).toBe('NUMBER_001');
     db.free();

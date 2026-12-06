@@ -17,7 +17,7 @@ fn bare_names_are_the_widest_defaults() {
 #[test]
 fn every_displayed_type_parses_back_to_itself() {
 	let types = vec![
-		ValueType::Int4,
+		ValueType::Int32,
 		ValueType::DECIMAL,
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
 		ValueType::Option(Box::new(ValueType::Utf8)),
@@ -47,7 +47,7 @@ fn every_displayed_type_parses_back_to_itself() {
 
 #[test]
 fn a_malformed_composite_is_rejected_not_guessed() {
-	assert_eq!(ValueType::from_str("Option(Int4, Int64)"), Err(()));
+	assert_eq!(ValueType::from_str("Option(Int32, Int64)"), Err(()));
 	assert_eq!(ValueType::from_str("Decimal(10)"), Err(()));
 	assert_eq!(ValueType::from_str("Decimal(10, x)"), Err(()));
 	assert_eq!(ValueType::from_str("Digest(Float64, 0.1234567)"), Err(()));

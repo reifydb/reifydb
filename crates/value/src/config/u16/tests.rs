@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_widths_that_fit() {
-	let cfg = config(vec![("a", Value::Uint2(65535)), ("b", Value::Uint64(1000)), ("c", Value::Int4(7))]);
+	let cfg = config(vec![("a", Value::Uint2(65535)), ("b", Value::Uint64(1000)), ("c", Value::Int32(7))]);
 	assert_eq!(cfg.u16("a").unwrap(), Some(65535));
 	assert_eq!(cfg.u16("b").unwrap(), Some(1000));
 	assert_eq!(cfg.u16("c").unwrap(), Some(7), "non-negative signed coerces to u16");
@@ -14,7 +14,7 @@ fn casts_widths_that_fit() {
 
 #[test]
 fn rejects_out_of_range_and_negative() {
-	let cfg = config(vec![("hi", Value::Uint4(65536)), ("neg", Value::Int2(-1))]);
+	let cfg = config(vec![("hi", Value::Uint32(65536)), ("neg", Value::Int2(-1))]);
 	assert_eq!(rejected(cfg.u16("hi"), "hi"), "CONV_007", "65536 exceeds u16::MAX");
 	assert_eq!(rejected(cfg.u16("neg"), "neg"), "CONV_007", "negative does not coerce to unsigned");
 }

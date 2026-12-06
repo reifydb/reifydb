@@ -72,7 +72,7 @@ fn keyed_by(key: (FieldRef, ArrayRef)) -> Change {
 		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),
 	];
 	let input = system.into_iter().fold(
-		batch(vec![factory::int4("k", [1, 2]), key]).expect("user columns form a batch"),
+		batch(vec![factory::int32("k", [1, 2]), key]).expect("user columns form a batch"),
 		|columns, (column, array)| {
 			with_system_column(columns, column, array).expect("a system column attaches")
 		},

@@ -15,7 +15,7 @@ fn table_builder_creates_a_working_table() {
 
 	// The builder must create both the namespace (auto-ensured) and the typed columns,
 	// so a subsequent insert + query round-trips through the real catalog.
-	table("shop::orders").column("id", ValueType::Int4).column("total", ValueType::Float64).create(&db);
+	table("shop::orders").column("id", ValueType::Int32).column("total", ValueType::Float64).create(&db);
 
 	db.command("insert shop::orders [{ id: 1, total: 9.99 }]");
 	db.query("from shop::orders").assert().row_count(1);

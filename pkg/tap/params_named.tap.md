@@ -73,14 +73,14 @@ expected:
     +----------+
 ```
 
-### int4_param
+### int32_param
 ```yaml
 operation: command
-statement: "MAP $int4_val as result"
+statement: "MAP $int32_val as result"
 params:
   type: named
   values:
-    int4_val: 12345678
+    int32_val: 12345678
 expected:
   status: success
   output: |
@@ -163,14 +163,14 @@ expected:
     +----------+
 ```
 
-### uint4_param
+### uint32_param
 ```yaml
 operation: command
-statement: "MAP $uint4_val as result"
+statement: "MAP $uint32_val as result"
 params:
   type: named
   values:
-    uint4_val: 4294967295
+    uint32_val: 4294967295
 expected:
   status: success
   output: |
@@ -217,14 +217,14 @@ expected:
     +--------------------------------------------+
 ```
 
-### float4_param
+### float32_param
 ```yaml
 operation: command
-statement: "MAP $float4_val as result"
+statement: "MAP $float32_val as result"
 params:
   type: named
   values:
-    float4_val: 3.14
+    float32_val: 3.14
 expected:
   status: success
   output: |

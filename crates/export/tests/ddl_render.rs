@@ -119,7 +119,7 @@ fn table_with_plain_and_constrained_columns() {
 	let t = table(
 		"orders",
 		vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
 			column(
 				1,
 				"name",
@@ -133,17 +133,17 @@ fn table_with_plain_and_constrained_columns() {
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::orders { id: int4, name: utf8(50), note: option(utf8) };"
+		"CREATE TABLE sales::orders { id: int32, name: utf8(50), note: option(utf8) };"
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), true).unwrap(),
-		"CREATE TABLE IF NOT EXISTS sales::orders { id: int4, name: utf8(50), note: option(utf8) };"
+		"CREATE TABLE IF NOT EXISTS sales::orders { id: int32, name: utf8(50), note: option(utf8) };"
 	);
 }
 
 #[test]
 fn table_with_dictionary_column_via_constraint() {
-	let t = table("t", vec![column(0, "code", TypeConstraint::dictionary(DictionaryId(DICT), ValueType::Uint4))]);
+	let t = table("t", vec![column(0, "code", TypeConstraint::dictionary(DictionaryId(DICT), ValueType::Uint32))]);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
 		"CREATE TABLE sales::t { code: utf8 with { dictionary: sales::tokens } };"
@@ -176,7 +176,7 @@ fn ring_buffer_with_partition_by() {
 		namespace: NamespaceId(NS),
 		name: "events".to_string(),
 		columns: vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
 			column(1, "region", TypeConstraint::unconstrained(ValueType::Utf8)),
 		],
 		capacity: 1000,
@@ -186,7 +186,7 @@ fn ring_buffer_with_partition_by() {
 	};
 	assert_eq!(
 		render_ringbuffer(&rb, None, &resolver()).unwrap(),
-		"CREATE RINGBUFFER sales::events { id: int4, region: utf8 } WITH { capacity: 1000, partition: { by: { region } } };"
+		"CREATE RINGBUFFER sales::events { id: int32, region: utf8 } WITH { capacity: 1000, partition: { by: { region } } };"
 	);
 }
 
@@ -198,7 +198,7 @@ fn series_datetime_key_with_precision_and_tag() {
 		name: "metrics".to_string(),
 		columns: vec![
 			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
 		],
 		tag: Some(SumTypeId(SUM)),
 		key: SeriesKey::DateTime {
@@ -212,7 +212,7 @@ fn series_datetime_key_with_precision_and_tag() {
 	};
 	assert_eq!(
 		render_series(&series, None, None, &resolver()).unwrap(),
-		"CREATE SERIES sales::metrics { ts: datetime, value: int4 } WITH { key: ts, tag: sales::status, precision: millisecond };"
+		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, tag: sales::status, precision: millisecond };"
 	);
 }
 
@@ -224,7 +224,7 @@ fn series_integer_key_has_no_precision() {
 		name: "seq".to_string(),
 		columns: vec![
 			column(0, "k", TypeConstraint::unconstrained(ValueType::Int64)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::Integer {
@@ -237,7 +237,7 @@ fn series_integer_key_has_no_precision() {
 	};
 	assert_eq!(
 		render_series(&series, None, None, &resolver()).unwrap(),
-		"CREATE SERIES sales::seq { k: int64, value: int4 } WITH { key: k };"
+		"CREATE SERIES sales::seq { k: int64, value: int32 } WITH { key: k };"
 	);
 }
 
@@ -253,11 +253,11 @@ fn one_hour_ttl(persistent: bool) -> RowSettings {
 #[test]
 fn table_with_processing_time_and_row_ttl() {
 	// A table without other WITH keys must still gain a WITH block, else time and ttl are lost on re-import.
-	let mut t = table("t", vec![column(0, "id", TypeConstraint::unconstrained(ValueType::Int4))]);
+	let mut t = table("t", vec![column(0, "id", TypeConstraint::unconstrained(ValueType::Int32))]);
 	t.time = TimeSource::Processing;
 	assert_eq!(
 		render_table(&t, Some(&one_hour_ttl(true)), &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { id: int4 } WITH { time: processing, row: { ttl: 1h } };"
+		"CREATE TABLE sales::t { id: int32 } WITH { time: processing, row: { ttl: 1h } };"
 	);
 }
 
@@ -269,7 +269,7 @@ fn ring_buffer_with_partition_time_and_row_ttl() {
 		namespace: NamespaceId(NS),
 		name: "events".to_string(),
 		columns: vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
 			column(1, "region", TypeConstraint::unconstrained(ValueType::Utf8)),
 		],
 		capacity: 1000,
@@ -279,7 +279,7 @@ fn ring_buffer_with_partition_time_and_row_ttl() {
 	};
 	assert_eq!(
 		render_ringbuffer(&rb, Some(&one_hour_ttl(true)), &resolver()).unwrap(),
-		"CREATE RINGBUFFER sales::events { id: int4, region: utf8 } WITH { capacity: 1000, partition: { by: { region } }, time: processing, row: { ttl: 1h } };"
+		"CREATE RINGBUFFER sales::events { id: int32, region: utf8 } WITH { capacity: 1000, partition: { by: { region } }, time: processing, row: { ttl: 1h } };"
 	);
 }
 
@@ -292,7 +292,7 @@ fn series_with_event_time_and_full_row_settings() {
 		name: "metrics".to_string(),
 		columns: vec![
 			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::DateTime {
@@ -308,7 +308,7 @@ fn series_with_event_time_and_full_row_settings() {
 	};
 	assert_eq!(
 		render_series(&series, Some(&one_hour_ttl(false)), None, &resolver()).unwrap(),
-		"CREATE SERIES sales::metrics { ts: datetime, value: int4 } WITH { key: ts, precision: millisecond, time: event(ts), row: { ttl: 1h, persistent: false } };"
+		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, precision: millisecond, time: event(ts), row: { ttl: 1h, persistent: false } };"
 	);
 }
 
@@ -322,7 +322,7 @@ fn series_with_column_encoding_keeps_name_and_param_order() {
 		name: "metrics".to_string(),
 		columns: vec![
 			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::DateTime {
@@ -343,7 +343,7 @@ fn series_with_column_encoding_keeps_name_and_param_order() {
 	];
 	assert_eq!(
 		render_series(&series, None, Some(&config), &resolver()).unwrap(),
-		"CREATE SERIES sales::metrics { ts: datetime, value: int4 } WITH { key: ts, precision: millisecond, column: { encoding: { delta: { column: value, base: first } } } };"
+		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, precision: millisecond, column: { encoding: { delta: { column: value, base: first } } } };"
 	);
 }
 
@@ -354,11 +354,11 @@ fn dictionary_definition() {
 		namespace: NamespaceId(NS),
 		name: "tokens".to_string(),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint4,
+		id_type: ValueType::Uint32,
 	};
 	assert_eq!(
 		render_dictionary(&dict, &resolver(), false).unwrap(),
-		"CREATE DICTIONARY sales::tokens FOR utf8 AS uint4;"
+		"CREATE DICTIONARY sales::tokens FOR utf8 AS uint32;"
 	);
 }
 
@@ -423,13 +423,13 @@ fn enum_unit_column_collapses_tag_to_logical() {
 	let t = table(
 		"t",
 		vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
 			column(1, "state_tag", TypeConstraint::sumtype(SumTypeId(SUM))),
 		],
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { id: int4, state: sales::status };"
+		"CREATE TABLE sales::t { id: int32, state: sales::status };"
 	);
 }
 
@@ -442,7 +442,7 @@ fn enum_structured_column_absorbs_field_columns() {
 	let t = table(
 		"t",
 		vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
 			column(1, "shape_tag", TypeConstraint::sumtype(SumTypeId(SUM2))),
 			column(2, "shape_circle_radius", opt_f8()),
 			column(3, "shape_rectangle_width", opt_f8()),
@@ -451,7 +451,7 @@ fn enum_structured_column_absorbs_field_columns() {
 	);
 	assert_eq!(
 		render_table(&t, None, &resolver(), false).unwrap(),
-		"CREATE TABLE sales::t { id: int4, shape: sales::shape };"
+		"CREATE TABLE sales::t { id: int32, shape: sales::shape };"
 	);
 }
 
@@ -461,7 +461,7 @@ fn queue(done: QueueDone, retry: QueueRetry, partition_by: &[&str], ordered_by: 
 		namespace: NamespaceId(NS),
 		name: "jobs".to_string(),
 		columns: vec![
-			column(1, "id", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(1, "id", TypeConstraint::unconstrained(ValueType::Int32)),
 			column(2, "kind", TypeConstraint::unconstrained(ValueType::Utf8)),
 		],
 		partition_by: partition_by.iter().map(|s| s.to_string()).collect(),
@@ -492,7 +492,7 @@ fn queue_with_all_options() {
 
 	assert_eq!(
 		render_queue(&q, &resolver()).unwrap(),
-		"CREATE QUEUE sales::jobs { id: int4, kind: utf8 } WITH { partition: { by: { kind } }, fifo: { ordered_by: id }, retention: { done: 7d }, retry: { attempts: 9, backoff: 30s } };"
+		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { partition: { by: { kind } }, fifo: { ordered_by: id }, retention: { done: 7d }, retry: { attempts: 9, backoff: 30s } };"
 	);
 }
 
@@ -504,7 +504,7 @@ fn queue_with_only_defaults_still_renders_the_dispatch_block() {
 
 	assert_eq!(
 		render_queue(&q, &resolver()).unwrap(),
-		"CREATE QUEUE sales::jobs { id: int4, kind: utf8 } WITH { fifo: {} };"
+		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { fifo: {} };"
 	);
 }
 
@@ -515,7 +515,7 @@ fn queue_renders_every_partition_column_in_order() {
 
 	assert_eq!(
 		render_queue(&q, &resolver()).unwrap(),
-		"CREATE QUEUE sales::jobs { id: int4, kind: utf8 } WITH { partition: { by: { kind, id } }, fifo: {} };"
+		"CREATE QUEUE sales::jobs { id: int32, kind: utf8 } WITH { partition: { by: { kind, id } }, fifo: {} };"
 	);
 }
 
@@ -527,7 +527,7 @@ fn ring_buffer_with_visible_ttl_eviction_keeps_partition_before_and_time_and_row
 		namespace: NamespaceId(NS),
 		name: "events".to_string(),
 		columns: vec![
-			column(0, "id", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(0, "id", TypeConstraint::unconstrained(ValueType::Int32)),
 			column(1, "region", TypeConstraint::unconstrained(ValueType::Utf8)),
 		],
 		capacity: 1000,
@@ -542,7 +542,7 @@ fn ring_buffer_with_visible_ttl_eviction_keeps_partition_before_and_time_and_row
 			&resolver_with_visible_ttl(StorageId::RingBuffer(rb.id))
 		)
 		.unwrap(),
-		"CREATE RINGBUFFER sales::events { id: int4, region: utf8 } WITH { capacity: 1000, partition: { by: { region } }, eviction: { ttl: visible }, time: processing, row: { ttl: 1h } };"
+		"CREATE RINGBUFFER sales::events { id: int32, region: utf8 } WITH { capacity: 1000, partition: { by: { region } }, eviction: { ttl: visible }, time: processing, row: { ttl: 1h } };"
 	);
 }
 
@@ -555,15 +555,15 @@ fn resolver_with_visible_ttl(storage: StorageId) -> NameResolver {
 #[test]
 fn table_with_visible_ttl_eviction() {
 	// Dropping the key on export would re-import the table with silent expiry and stop downstream retractions.
-	let t = table("orders", vec![column(0, "id", TypeConstraint::unconstrained(ValueType::Int4))]);
+	let t = table("orders", vec![column(0, "id", TypeConstraint::unconstrained(ValueType::Int32))]);
 	assert_eq!(
 		render_table(&t, Some(&one_hour_ttl(true)), &resolver_with_visible_ttl(StorageId::Table(t.id)), false)
 			.unwrap(),
-		"CREATE TABLE sales::orders { id: int4 } WITH { row: { ttl: 1h }, eviction: { ttl: visible } };"
+		"CREATE TABLE sales::orders { id: int32 } WITH { row: { ttl: 1h }, eviction: { ttl: visible } };"
 	);
 	assert_eq!(
 		render_table(&t, Some(&one_hour_ttl(true)), &resolver(), false).unwrap(),
-		"CREATE TABLE sales::orders { id: int4 } WITH { row: { ttl: 1h } };",
+		"CREATE TABLE sales::orders { id: int32 } WITH { row: { ttl: 1h } };",
 		"the silent default must never be printed"
 	);
 }
@@ -577,7 +577,7 @@ fn series_with_visible_ttl_eviction() {
 		name: "metrics".to_string(),
 		columns: vec![
 			column(0, "ts", TypeConstraint::unconstrained(ValueType::DateTime)),
-			column(1, "value", TypeConstraint::unconstrained(ValueType::Int4)),
+			column(1, "value", TypeConstraint::unconstrained(ValueType::Int32)),
 		],
 		tag: None,
 		key: SeriesKey::DateTime {
@@ -597,6 +597,6 @@ fn series_with_visible_ttl_eviction() {
 			&resolver_with_visible_ttl(StorageId::Series(series.id))
 		)
 		.unwrap(),
-		"CREATE SERIES sales::metrics { ts: datetime, value: int4 } WITH { key: ts, precision: millisecond, time: processing, row: { ttl: 1h }, eviction: { ttl: visible } };"
+		"CREATE SERIES sales::metrics { ts: datetime, value: int32 } WITH { key: ts, precision: millisecond, time: processing, row: { ttl: 1h }, eviction: { ttl: visible } };"
 	);
 }

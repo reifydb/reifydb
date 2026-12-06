@@ -15,7 +15,7 @@ pub fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("g".to_string(), ValueType::Int4),
+			RowShapeField::unconstrained("g".to_string(), ValueType::Int32),
 			RowShapeField::unconstrained("v".to_string(), ValueType::Int64),
 		],
 	)
@@ -24,7 +24,7 @@ pub fn shape() -> RowShape {
 pub fn row(number: RowNumber, group: i32, value: i64, at: DateTime) -> Row {
 	let mut row = TestRowBuilder::new(number)
 		.with_shape(shape())
-		.with_values(vec![Value::Int4(group), Value::Int64(value)])
+		.with_values(vec![Value::Int32(group), Value::Int64(value)])
 		.build();
 	let mut builder = EncodedTableRow::from(row.encoded).thaw();
 	builder.set_timestamps(at, at);

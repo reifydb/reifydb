@@ -23,8 +23,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Decimal'};
     }
 
-    static float4(): PrimitiveShapeNode<'Float4'> {
-        return {kind: 'primitive', type: 'Float4'};
+    static float32(): PrimitiveShapeNode<'Float32'> {
+        return {kind: 'primitive', type: 'Float32'};
     }
 
     static float64(): PrimitiveShapeNode<'Float64'> {
@@ -47,8 +47,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Int2'};
     }
 
-    static int4(): PrimitiveShapeNode<'Int4'> {
-        return {kind: 'primitive', type: 'Int4'};
+    static int32(): PrimitiveShapeNode<'Int32'> {
+        return {kind: 'primitive', type: 'Int32'};
     }
 
     static int64(): PrimitiveShapeNode<'Int64'> {
@@ -59,8 +59,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Int128'};
     }
 
-    static int(): PrimitiveShapeNode<'Int4'> {
-        return {kind: 'primitive', type: 'Int4'};
+    static int(): PrimitiveShapeNode<'Int32'> {
+        return {kind: 'primitive', type: 'Int32'};
     }
 
     static bigint(): PrimitiveShapeNode<'Int64'> {
@@ -75,8 +75,8 @@ export class ShapeBuilder {
         return {kind: 'primitive', type: 'Uint2'};
     }
 
-    static uint4(): PrimitiveShapeNode<'Uint4'> {
-        return {kind: 'primitive', type: 'Uint4'};
+    static uint32(): PrimitiveShapeNode<'Uint32'> {
+        return {kind: 'primitive', type: 'Uint32'};
     }
 
     static uint64(): PrimitiveShapeNode<'Uint64'> {
@@ -163,8 +163,8 @@ export class ShapeBuilder {
         return {kind: 'value', type: 'Int2'};
     }
 
-    static int4Value(): ValueShapeNode<'Int4'> {
-        return {kind: 'value', type: 'Int4'};
+    static int32Value(): ValueShapeNode<'Int32'> {
+        return {kind: 'value', type: 'Int32'};
     }
 
     static int64Value(): ValueShapeNode<'Int64'> {
@@ -183,8 +183,8 @@ export class ShapeBuilder {
         return {kind: 'value', type: 'Uint2'};
     }
 
-    static uint4Value(): ValueShapeNode<'Uint4'> {
-        return {kind: 'value', type: 'Uint4'};
+    static uint32Value(): ValueShapeNode<'Uint32'> {
+        return {kind: 'value', type: 'Uint32'};
     }
 
     static uint64Value(): ValueShapeNode<'Uint64'> {
@@ -195,8 +195,8 @@ export class ShapeBuilder {
         return {kind: 'value', type: 'Uint128'};
     }
 
-    static float4Value(): ValueShapeNode<'Float4'> {
-        return {kind: 'value', type: 'Float4'};
+    static float32Value(): ValueShapeNode<'Float32'> {
+        return {kind: 'value', type: 'Float32'};
     }
 
     static float64Value(): ValueShapeNode<'Float64'> {

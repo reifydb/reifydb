@@ -10,7 +10,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, a: int4, b: Option(int4), c: Option(int4) }");
+	db.admin("CREATE TABLE app::t { g: int32, a: int32, b: Option(int32), c: Option(int32) }");
 	db
 }
 
@@ -31,10 +31,10 @@ fn a_view_sum_over_an_expression_whose_operand_is_none_in_every_row_matches_a_vi
 	// An all-none operand that breaks the expression stalls the flow, so populated group 2 never lands.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW app::by_expr { g: int4, x: Option(int64), n: int64 } AS { FROM app::t | aggregate { x: math::sum(a - b), n: math::count(a - b) } by { g } }",
+		"CREATE DEFERRED VIEW app::by_expr { g: int32, x: Option(int64), n: int64 } AS { FROM app::t | aggregate { x: math::sum(a - b), n: math::count(a - b) } by { g } }",
 	);
 	db.admin(
-		"CREATE DEFERRED VIEW app::by_col { g: int4, x: Option(int4), n: int64 } AS { FROM app::t | aggregate { x: math::sum(c), n: math::count(c) } by { g } }",
+		"CREATE DEFERRED VIEW app::by_col { g: int32, x: Option(int32), n: int64 } AS { FROM app::t | aggregate { x: math::sum(c), n: math::count(c) } by { g } }",
 	);
 
 	db.command("INSERT app::t [{ g: 1, a: 10, b: none, c: none }, { g: 1, a: 5, b: none, c: none }]");
@@ -51,7 +51,7 @@ fn a_view_sum_over_an_expression_after_a_filter_that_removes_every_row_keeps_ser
 	// A flow that fails on the emptied batch never applies the later passing row, so the view stays empty.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, x: Option(int64) } AS { FROM app::t | filter { a > 1000 } | aggregate { x: math::sum(a - b) } by { g } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, x: Option(int64) } AS { FROM app::t | filter { a > 1000 } | aggregate { x: math::sum(a - b) } by { g } }",
 	);
 
 	db.command("INSERT app::t [{ g: 1, a: 10, b: 3, c: none }, { g: 2, a: 5, b: none, c: none }]");

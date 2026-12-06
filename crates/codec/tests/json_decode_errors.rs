@@ -36,8 +36,8 @@ fn digest_frame() -> Frame {
 	frame("d", value_type, Arc::new(digest_array([Some(digest)])))
 }
 
-fn int4_frame() -> Frame {
-	frame("a", ValueType::Int4, Arc::new(Int32Array::from(vec![7])))
+fn int32_frame() -> Frame {
+	frame("a", ValueType::Int32, Arc::new(Int32Array::from(vec![7])))
 }
 
 fn with_first_cell(frame: Frame, cell: &str) -> String {
@@ -58,8 +58,8 @@ fn a_digest_cell_that_is_not_a_digest_is_a_decode_error_not_a_panic() {
 
 #[test]
 fn a_scalar_cell_that_does_not_parse_is_a_decode_error_not_a_default_value() {
-	// Replacing an unparsable int4 with 0 hands the caller a value the server never sent.
-	let json = with_first_cell(int4_frame(), "not a number");
+	// Replacing an unparsable int32 with 0 hands the caller a value the server never sent.
+	let json = with_first_cell(int32_frame(), "not a number");
 
 	let result = frames_from_json(&json).map(|frames| {
 		ColumnView::try_from((frames[0].batch.column(0), frames[0].batch.schema_ref().field(0)))
@@ -73,7 +73,7 @@ fn a_scalar_cell_that_does_not_parse_is_a_decode_error_not_a_default_value() {
 #[test]
 fn a_system_timestamp_that_does_not_parse_is_a_decode_error_not_a_dropped_entry() {
 	// Dropping one created_at entry shifts every later timestamp onto the wrong row.
-	let (a, a_array) = named("a", ValueType::Int4.into(), Arc::new(Int32Array::from(vec![7])));
+	let (a, a_array) = named("a", ValueType::Int32.into(), Arc::new(Int32Array::from(vec![7])));
 	let (created, created_array) = named(
 		SystemColumn::CreatedAt.name(),
 		ValueType::DateTime.into(),

@@ -24,8 +24,8 @@ use reifydb_transaction::{queue::scheduling::queue_partition_counters, transacti
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
 
 const BY_REGION: &str =
-	"CREATE QUEUE test::jobs { id: int4, region: utf8 } WITH { partition: { by: { region } }, fifo: {} }";
-const ORDERED_BY_REGION: &str = "CREATE QUEUE test::jobs { id: int4, region: utf8, tenant: utf8 } WITH { partition: { by: { region } }, fifo: { ordered_by: tenant } }";
+	"CREATE QUEUE test::jobs { id: int32, region: utf8 } WITH { partition: { by: { region } }, fifo: {} }";
+const ORDERED_BY_REGION: &str = "CREATE QUEUE test::jobs { id: int32, region: utf8, tenant: utf8 } WITH { partition: { by: { region } }, fifo: { ordered_by: tenant } }";
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -83,8 +83,8 @@ fn ids(frames: &[Frame]) -> BTreeSet<i32> {
 	column(frames, "id")
 		.into_iter()
 		.map(|v| match v {
-			Value::Int4(n) => n,
-			other => panic!("id must be Int4, got {other:?}"),
+			Value::Int32(n) => n,
+			other => panic!("id must be Int32, got {other:?}"),
 		})
 		.collect()
 }
@@ -135,7 +135,7 @@ fn test_two_partitions_keep_their_scheduling_state_apart() {
 #[test]
 fn test_an_unpartitioned_queue_stays_one_fifo_across_every_transition() {
 	// Any key landing outside the one partition would strand work where claim and drop never look.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }]");
 	let queue = queue_id(&t);
 
@@ -267,7 +267,7 @@ fn test_hydration_places_a_partitioned_row_where_the_insert_did() {
 fn test_a_none_partition_value_is_one_partition_and_hydrates_in_place() {
 	// A none cell must hash the same from the batch path and the stored row, or hydration splits its FIFO.
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, region: Option(utf8) } WITH { partition: { by: { region } }, fifo: {} }",
+		"CREATE QUEUE test::jobs { id: int32, region: Option(utf8) } WITH { partition: { by: { region } }, fifo: {} }",
 	);
 	t.command(r#"INSERT test::jobs [{ id: 1, region: none }, { id: 2, region: none }, { id: 3, region: "eu" }]"#);
 	let queue = queue_id(&t);

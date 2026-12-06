@@ -128,8 +128,8 @@ fn an_aggregate_update_retracts_the_total_it_previously_published() {
 	retracts_the_previous_row(
 		"aggregate",
 		&out,
-		&[Value::Int4(1), Value::Int128(15)],
-		&[Value::Int4(1), Value::Int128(45)],
+		&[Value::Int32(1), Value::Int128(15)],
+		&[Value::Int32(1), Value::Int128(45)],
 	);
 }
 
@@ -154,8 +154,8 @@ fn a_distinct_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"distinct",
 		&out,
-		&[Value::Int4(1), Value::Int64(20)],
-		&[Value::Int4(1), Value::Int64(30)],
+		&[Value::Int32(1), Value::Int64(20)],
+		&[Value::Int32(1), Value::Int64(30)],
 	);
 }
 
@@ -170,8 +170,8 @@ fn a_take_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"take",
 		&out,
-		&[Value::Int4(1), Value::Int64(10)],
-		&[Value::Int4(1), Value::Int64(70)],
+		&[Value::Int32(1), Value::Int64(10)],
+		&[Value::Int32(1), Value::Int64(70)],
 	);
 }
 
@@ -196,8 +196,8 @@ fn a_gate_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"gate",
 		&out,
-		&[Value::Int4(1), Value::Int64(60)],
-		&[Value::Int4(1), Value::Int64(80)],
+		&[Value::Int32(1), Value::Int64(60)],
+		&[Value::Int32(1), Value::Int64(80)],
 	);
 }
 
@@ -223,8 +223,8 @@ fn a_filter_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"filter",
 		&out,
-		&[Value::Int4(1), Value::Int64(60)],
-		&[Value::Int4(1), Value::Int64(80)],
+		&[Value::Int32(1), Value::Int64(60)],
+		&[Value::Int32(1), Value::Int64(80)],
 	);
 }
 
@@ -245,8 +245,8 @@ fn a_map_update_retracts_the_projection_it_previously_published() {
 	retracts_the_previous_row(
 		"map",
 		&out,
-		&[Value::Int4(1), Value::Int128(120)],
-		&[Value::Int4(1), Value::Int128(160)],
+		&[Value::Int32(1), Value::Int128(120)],
+		&[Value::Int32(1), Value::Int128(160)],
 	);
 }
 
@@ -272,8 +272,8 @@ fn an_extend_update_retracts_the_row_it_previously_published() {
 	retracts_the_previous_row(
 		"extend",
 		&out,
-		&[Value::Int4(1), Value::Int64(60), Value::Int128(120)],
-		&[Value::Int4(1), Value::Int64(80), Value::Int128(160)],
+		&[Value::Int32(1), Value::Int64(60), Value::Int128(120)],
+		&[Value::Int32(1), Value::Int64(80), Value::Int128(160)],
 	);
 }
 
@@ -304,8 +304,8 @@ fn a_window_update_retracts_the_total_it_previously_published() {
 	retracts_the_previous_row(
 		"window",
 		&out,
-		&[Value::Int4(1), Value::Int128(15)],
-		&[Value::Int4(1), Value::Int128(45)],
+		&[Value::Int32(1), Value::Int128(15)],
+		&[Value::Int32(1), Value::Int128(45)],
 	);
 }
 
@@ -348,9 +348,9 @@ mod join {
 	const JOIN: OperatorId = OperatorId(3);
 
 	const LEFT_COLUMNS: [(&str, ValueType); 3] =
-		[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
+		[("lid", ValueType::Int64), ("k", ValueType::Int32), ("lv", ValueType::Int64)];
 	const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-		[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
+		[("rid", ValueType::Int64), ("k", ValueType::Int32), ("rv", ValueType::Int64)];
 
 	// The left payload's index in the joined row. Computing it from the side widths is how the
 	// first version of this silently asserted against the right side's key column instead.
@@ -380,7 +380,7 @@ mod join {
 		let mut buffers: Vec<ColumnBuilder> =
 			spec.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), 1)).collect();
 		buffers[0].push_value(Value::Int64(number as i64));
-		buffers[1].push_value(Value::Int4(key));
+		buffers[1].push_value(Value::Int32(key));
 		buffers[2].push_value(Value::Int64(value));
 		let columns = spec.iter().zip(buffers).map(|((name, _), buffer)| buffer.finish(name)).collect();
 		let at = DateTime::from_millis(

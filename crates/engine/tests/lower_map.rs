@@ -8,7 +8,7 @@ fn between_over_a_nullable_column_answers_per_row_in_a_map() {
 	// A map over a table must answer between per row, otherwise a none row fails the whole batch.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: Option(int4) }");
+	t.admin("CREATE TABLE test::t { a: Option(int32) }");
 	t.command("INSERT test::t [{ a: 1 }, { a: 5 }, { a: none }]");
 
 	let frames = t.query("FROM test::t | map { a, b: a between 2 and 10 }");

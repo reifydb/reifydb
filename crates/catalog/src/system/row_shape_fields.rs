@@ -60,7 +60,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: OFFSET,
 					name: "offset".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint4),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 					properties: vec![],
 					index: ColumnIndex(4),
 					auto_increment: false,
@@ -69,7 +69,7 @@ pub fn row_shape_fields() -> Arc<VTable> {
 				Column {
 					id: SIZE,
 					name: "size".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint4),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 					properties: vec![],
 					index: ColumnIndex(5),
 					auto_increment: false,

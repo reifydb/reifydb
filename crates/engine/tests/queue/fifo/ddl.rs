@@ -58,7 +58,7 @@ fn test_create_queue_rejects_the_removed_partitions_key() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let refused = t.admin_err("CREATE QUEUE test::a { id: int4 } WITH { fifo: { partitions: 4 } }");
+	let refused = t.admin_err("CREATE QUEUE test::a { id: int32 } WITH { fifo: { partitions: 4 } }");
 	assert!(refused.contains("ordered_by"), "error should name the valid fifo key, got: {refused}");
 
 	assert!(find_queue(&t, "test", "a").is_none());
@@ -70,7 +70,7 @@ fn test_create_queue_rejects_an_unknown_partition_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let refused = t.admin_err("CREATE QUEUE test::a { id: int4 } WITH { partition: { by: { nope } }, fifo: {} }");
+	let refused = t.admin_err("CREATE QUEUE test::a { id: int32 } WITH { partition: { by: { nope } }, fifo: {} }");
 	assert!(refused.contains("nope"), "error should name the column, got: {refused}");
 
 	assert!(find_queue(&t, "test", "a").is_none());
@@ -82,7 +82,7 @@ fn test_create_queue_rejects_unknown_ordered_by_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let err = t.admin_err("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: { ordered_by: missing } }");
+	let err = t.admin_err("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: { ordered_by: missing } }");
 
 	assert!(err.contains("missing"), "error should carry the column fragment, got: {err}");
 	assert!(find_queue(&t, "test", "jobs").is_none());
@@ -94,10 +94,10 @@ fn test_create_queue_rejects_degenerate_retry() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let attempts = t.admin_err("CREATE QUEUE test::a { id: int4 } WITH { fifo: {}, retry: { attempts: 0 } }");
+	let attempts = t.admin_err("CREATE QUEUE test::a { id: int32 } WITH { fifo: {}, retry: { attempts: 0 } }");
 	assert!(attempts.contains("attempts"), "error should name the option, got: {attempts}");
 
-	let backoff = t.admin_err(r#"CREATE QUEUE test::b { id: int4 } WITH { fifo: {}, retry: { backoff: 0s } }"#);
+	let backoff = t.admin_err(r#"CREATE QUEUE test::b { id: int32 } WITH { fifo: {}, retry: { backoff: 0s } }"#);
 	assert!(backoff.contains("positive"), "error should explain the positivity rule, got: {backoff}");
 }
 
@@ -107,10 +107,10 @@ fn test_create_queue_requires_admin() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	t.command_err("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.command_err("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	assert!(find_queue(&t, "test", "jobs").is_none());
 
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	assert!(find_queue(&t, "test", "jobs").is_some());
 }
 
@@ -118,9 +118,9 @@ fn test_create_queue_requires_admin() {
 fn test_create_queue_duplicate_name_rejected() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
-	let err = t.admin_err("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let err = t.admin_err("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	assert!(err.contains("CA_116"), "duplicate queue should use the queue-specific code, got: {err}");
 }
@@ -130,8 +130,8 @@ fn test_system_queues_lists_definitions() {
 	// An undeclared ordered_by must render as none, not as an empty column name.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::plain { id: int4 } WITH { fifo: {} }");
-	t.admin("CREATE QUEUE test::keyed { id: int4 } WITH { partition: { by: { id } }, fifo: { ordered_by: id } }");
+	t.admin("CREATE QUEUE test::plain { id: int32 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::keyed { id: int32 } WITH { partition: { by: { id } }, fifo: { ordered_by: id } }");
 
 	let frames = t.query("FROM system::queues SORT { name: asc }");
 	let rows: Vec<_> = frames[0].rows().collect();
@@ -151,7 +151,7 @@ fn test_system_queues_lists_definitions() {
 fn test_drop_queue_removes_the_definition() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let frames = t.admin("DROP QUEUE test::jobs");
 	assert!(frames[0].rows().next().unwrap().get::<bool>("dropped").unwrap().unwrap());
@@ -165,11 +165,11 @@ fn test_dropped_queue_name_can_be_recreated() {
 	// A surviving namespace link row would leave the name permanently taken.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	let first = find_queue(&t, "test", "jobs").unwrap().id;
 
 	t.admin("DROP QUEUE test::jobs");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { partition: { by: { id } }, fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { partition: { by: { id } }, fifo: {} }");
 
 	let second = find_queue(&t, "test", "jobs").unwrap();
 	assert_ne!(second.id, first);
@@ -194,8 +194,8 @@ fn test_drop_namespace_cascades_to_queues() {
 	// A surviving definition is unreachable by name yet still occupies its id and columns.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
-	t.admin("CREATE QUEUE test::other { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::other { id: int32 } WITH { fifo: {} }");
 
 	assert_eq!(TestEngine::row_count(&t.query("FROM system::queues")), 2);
 
@@ -211,7 +211,7 @@ fn test_queue_resolves_as_a_queue_not_another_primitive() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::decoy { other: utf8 }");
-	t.admin("CREATE QUEUE test::jobs { id: int4, payload: utf8 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32, payload: utf8 } WITH { fifo: {} }");
 
 	let frames = t.query("FROM test::jobs");
 	let names: Vec<&str> = user_columns(&frames[0].batch).map(|(field, _)| field.name().as_str()).collect();
@@ -225,7 +225,7 @@ fn test_done_ttl_only_queue_keeps_its_duration() {
 	// Covers the codec path for an optional Duration that only the WITH block supplies.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	t.admin(r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#);
 
 	let queue = find_queue(&t, "test", "jobs").unwrap();
 
@@ -241,7 +241,7 @@ fn test_create_queue_with_deduplicate_round_trips() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		r#"CREATE QUEUE test::jobs { order_id: int4, kind: utf8, payload: utf8 } WITH { fifo: {}, deduplicate: { by: {order_id, kind}, ttl: 30d } }"#,
+		r#"CREATE QUEUE test::jobs { order_id: int32, kind: utf8, payload: utf8 } WITH { fifo: {}, deduplicate: { by: {order_id, kind}, ttl: 30d } }"#,
 	);
 
 	let queue = find_queue(&t, "test", "jobs").unwrap();
@@ -257,7 +257,7 @@ fn test_deduplicate_without_ttl_defaults_to_forever() {
 	// Any finite default puts an expiry date on a guarantee the user never bounded.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, deduplicate: { by: {id} } }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, deduplicate: { by: {id} } }");
 
 	let deduplicate = find_queue(&t, "test", "jobs").unwrap().deduplicate.unwrap();
 
@@ -270,7 +270,7 @@ fn test_deduplicate_ttl_forever_is_accepted_explicitly() {
 	// The documented way to ask for a permanent guarantee must not differ from the default one.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, deduplicate: { by: {id}, ttl: forever } }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, deduplicate: { by: {id}, ttl: forever } }");
 
 	assert!(find_queue(&t, "test", "jobs").unwrap().deduplicate.unwrap().is_forever());
 }
@@ -280,7 +280,7 @@ fn test_a_queue_without_deduplicate_declares_none() {
 	// An implicit rule would start dropping items a producer expects to be distinct.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	assert!(find_queue(&t, "test", "jobs").unwrap().deduplicate.is_none());
 }
@@ -291,7 +291,7 @@ fn test_deduplicate_rejects_an_unknown_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let err = t.admin_err("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, deduplicate: { by: {nope} } }");
+	let err = t.admin_err("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, deduplicate: { by: {nope} } }");
 	assert!(err.contains("nope"), "the error must name the unknown column, got: {err}");
 
 	assert!(find_queue(&t, "test", "jobs").is_none(), "the rejected queue must not exist");
@@ -303,7 +303,7 @@ fn test_deduplicate_rejects_an_empty_column_list() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let err = t.admin_err("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, deduplicate: { by: {} } }");
+	let err = t.admin_err("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, deduplicate: { by: {} } }");
 	assert!(!err.is_empty(), "an empty by list must fault");
 	assert!(find_queue(&t, "test", "jobs").is_none());
 }
@@ -314,7 +314,7 @@ fn test_deduplicate_requires_by() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let err = t.admin_err(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, deduplicate: { ttl: 1d } }"#);
+	let err = t.admin_err(r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, deduplicate: { ttl: 1d } }"#);
 	assert!(!err.is_empty(), "deduplicate without by must fault");
 	assert!(find_queue(&t, "test", "jobs").is_none());
 }
@@ -325,7 +325,7 @@ fn test_deduplicate_rejects_a_repeated_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let err = t.admin_err("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, deduplicate: { by: {id, id} } }");
+	let err = t.admin_err("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, deduplicate: { by: {id, id} } }");
 	assert!(!err.is_empty(), "a repeated by column must fault");
 }
 
@@ -336,7 +336,7 @@ fn test_deduplicate_rejects_a_bare_identifier_ttl() {
 	t.admin("CREATE NAMESPACE test");
 
 	let err = t.admin_err(
-		"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, deduplicate: { by: {id}, ttl: never } }",
+		"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, deduplicate: { by: {id}, ttl: never } }",
 	);
 	assert!(!err.is_empty(), "an unrecognised ttl word must fault");
 }
@@ -348,10 +348,10 @@ fn test_system_queues_exposes_the_deduplicate_declaration() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		r#"CREATE QUEUE test::bounded { a: int4, b: int4 } WITH { fifo: {}, deduplicate: { by: {a, b}, ttl: 1d } }"#,
+		r#"CREATE QUEUE test::bounded { a: int32, b: int32 } WITH { fifo: {}, deduplicate: { by: {a, b}, ttl: 1d } }"#,
 	);
-	t.admin("CREATE QUEUE test::unbounded { a: int4 } WITH { fifo: {}, deduplicate: { by: {a} } }");
-	t.admin("CREATE QUEUE test::plain { a: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::unbounded { a: int32 } WITH { fifo: {}, deduplicate: { by: {a} } }");
+	t.admin("CREATE QUEUE test::plain { a: int32 } WITH { fifo: {} }");
 
 	let frames = t.query("FROM system::queues");
 	let rows: Vec<_> = frames[0].rows().collect();

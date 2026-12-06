@@ -91,10 +91,10 @@ fn resolve_series_bound(bound: &SeriesBound, key: &SeriesKey, symbols: &SymbolTa
 		} => matches!(
 			value,
 			Value::Int1(_)
-				| Value::Int2(_) | Value::Int4(_)
+				| Value::Int2(_) | Value::Int32(_)
 				| Value::Int64(_) | Value::Int128(_)
 				| Value::Uint1(_) | Value::Uint2(_)
-				| Value::Uint4(_) | Value::Uint64(_)
+				| Value::Uint32(_) | Value::Uint64(_)
 				| Value::Uint128(_)
 		),
 	};

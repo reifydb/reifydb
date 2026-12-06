@@ -267,7 +267,7 @@ fn service_reports_result_user_denied() {
 	.expect("root region read");
 	let cf = region.first().and_then(|fr| fr.column("consecutive_failures").expect("the column reads"));
 	let cf = cf.expect("consecutive_failures column").get_value(0);
-	assert_eq!(cf, Value::Int4(1), "one failure must have been recorded by the service report");
+	assert_eq!(cf, Value::Int32(1), "one failure must have been recorded by the service report");
 }
 
 #[test]

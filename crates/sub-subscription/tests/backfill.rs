@@ -133,8 +133,8 @@ fn make_db_with_flows() -> TestDb {
 
 fn tables(db: TestDb) -> TestDb {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, grp: int4, qty: int4 }");
-	db.admin("CREATE TABLE app::labels { id: int4, label: utf8 }");
+	db.admin("CREATE TABLE app::t { id: int32, grp: int32, qty: int32 }");
+	db.admin("CREATE TABLE app::labels { id: int32, label: utf8 }");
 	db
 }
 
@@ -249,8 +249,8 @@ fn announced(batches: &[StagedBatch]) -> Vec<(DiffType, i32)> {
 		let ids = column_view(batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match ids.get_value(i) {
-				Value::Int4(id) => out.push((*op, id)),
-				other => panic!("expected an Int4 id, got {other:?}"),
+				Value::Int32(id) => out.push((*op, id)),
+				other => panic!("expected an Int32 id, got {other:?}"),
 			}
 		}
 	}
@@ -571,7 +571,7 @@ fn a_late_subscription_over_an_append_view_equals_an_early_one() {
 	late_equals_early(Case {
 		flows: false,
 		ddl: &[
-			"CREATE TRANSACTIONAL VIEW app::both { id: int4, grp: int4, qty: int4 } AS { FROM app::t | append { FROM app::t | filter { qty > 50 } } }",
+			"CREATE TRANSACTIONAL VIEW app::both { id: int32, grp: int32, qty: int32 } AS { FROM app::t | append { FROM app::t | filter { qty > 50 } } }",
 		],
 		rql: "from app::both",
 		history: HISTORY,
@@ -614,7 +614,7 @@ fn a_late_subscription_over_a_sorted_view_equals_an_early_one() {
 	late_equals_early(Case {
 		flows: false,
 		ddl: &[
-			"CREATE TRANSACTIONAL VIEW app::sorted { id: int4, qty: int4 } AS { FROM app::t | filter { qty > 20 } | map { id, qty } | sort { qty } }",
+			"CREATE TRANSACTIONAL VIEW app::sorted { id: int32, qty: int32 } AS { FROM app::t | filter { qty > 20 } | map { id, qty } | sort { qty } }",
 		],
 		rql: "from app::sorted",
 		history: HISTORY,
@@ -646,7 +646,7 @@ fn a_late_subscription_over_an_aggregate_view_equals_an_early_one() {
 	late_equals_early(Case {
 		flows: true,
 		ddl: &[
-			"CREATE DEFERRED VIEW app::totals { grp: int4, total: int4, n: int64 } AS { FROM app::t | aggregate { total: math::sum(qty), n: math::count(qty) } by { grp } }",
+			"CREATE DEFERRED VIEW app::totals { grp: int32, total: int32, n: int64 } AS { FROM app::t | aggregate { total: math::sum(qty), n: math::count(qty) } by { grp } }",
 		],
 		rql: "from app::totals",
 		history: HISTORY,
@@ -663,7 +663,7 @@ fn a_late_subscription_over_a_join_view_equals_an_early_one() {
 	late_equals_early(Case {
 		flows: true,
 		ddl: &[
-			"CREATE DEFERRED VIEW app::joined { id: int4, qty: int4, label: utf8 } AS { FROM app::t inner join { FROM app::labels } as l using (id, l.id) map { id: id, qty: qty, label: l_label } }",
+			"CREATE DEFERRED VIEW app::joined { id: int32, qty: int32, label: utf8 } AS { FROM app::t inner join { FROM app::labels } as l using (id, l.id) map { id: id, qty: qty, label: l_label } }",
 		],
 		rql: "from app::joined",
 		history: HISTORY,
@@ -689,7 +689,7 @@ fn a_late_subscription_over_a_ring_buffer_equals_an_early_one() {
 	// Rows evicted from the ring before the late create must stay out of its backfill, as they left the early one.
 	late_equals_early(Case {
 		flows: false,
-		ddl: &["CREATE RINGBUFFER app::rb { id: int4, qty: int4 } WITH { capacity: 4 }"],
+		ddl: &["CREATE RINGBUFFER app::rb { id: int32, qty: int32 } WITH { capacity: 4 }"],
 		rql: "from app::rb | filter { qty > 50 }",
 		history: RING_HISTORY,
 		later: RING_LATER,
@@ -705,7 +705,7 @@ fn a_late_subscription_over_a_series_equals_an_early_one() {
 	// before it.
 	late_equals_early(Case {
 		flows: false,
-		ddl: &["CREATE SERIES app::s { ts: datetime, id: int4, qty: int4 } WITH { key: ts }"],
+		ddl: &["CREATE SERIES app::s { ts: datetime, id: int32, qty: int32 } WITH { key: ts }"],
 		rql: "from app::s | filter { qty > 50 } | map { id, qty }",
 		history: SERIES_HISTORY,
 		later: SERIES_LATER,
@@ -1213,7 +1213,7 @@ fn owner(id: IdentityId) -> String {
 fn a_policy_scoped_subscriber_backfills_only_the_rows_the_policy_allows() {
 	// Scan nodes apply no row policy, so a backfill that skips the subscriber's policy hands alice bob's rows.
 	let db = make_db();
-	db.admin("CREATE TABLE app::docs { id: int4, owner: identity_id, body: utf8 }");
+	db.admin("CREATE TABLE app::docs { id: int32, owner: identity_id, body: utf8 }");
 	db.admin("create user alice");
 	db.admin("create user bob");
 	db.admin("create session policy allow_subscribe { subscription: { filter { true } } }");

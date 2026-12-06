@@ -8,14 +8,13 @@ use reifydb_value::{
 	value::{frame::frame::Frame, value_type::ValueType},
 };
 
-const LOOPY: &str =
-	"UDF loopy ($x: int4): int4 { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; ";
-const TWICE: &str = "UDF twice ($x: int4): int2 { RETURN $x * 2 }; ";
+const LOOPY: &str = "UDF loopy ($x: int32): int32 { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; ";
+const TWICE: &str = "UDF twice ($x: int32): int2 { RETURN $x * 2 }; ";
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, a: int4 }");
+	t.admin("CREATE TABLE test::t { g: int32, a: int32 }");
 	t.command("INSERT test::t [{ g: 1, a: 10 }, { g: 2, a: 5 }]");
 	t
 }
@@ -66,7 +65,7 @@ fn a_udf_result_in_extend_has_the_declared_return_type() {
 	let per_row = column_type(&t.query(&format!("{LOOPY}FROM test::t | extend {{ x: loopy(a) }}")), "x");
 	let vectorized = column_type(&t.query(&format!("{TWICE}FROM test::t | extend {{ x: twice(a) }}")), "x");
 
-	assert_eq!((per_row, vectorized), (ValueType::Int4, ValueType::Int2), "(per-row udf, vectorized udf)");
+	assert_eq!((per_row, vectorized), (ValueType::Int32, ValueType::Int2), "(per-row udf, vectorized udf)");
 }
 
 #[test]
@@ -80,7 +79,7 @@ fn a_udf_result_without_an_input_has_the_declared_return_type() {
 
 	assert_eq!(
 		(map, extend, vectorizable),
-		(ValueType::Int4, ValueType::Int4, ValueType::Int2),
+		(ValueType::Int32, ValueType::Int32, ValueType::Int2),
 		"(map, extend, twice)"
 	);
 }
@@ -99,15 +98,15 @@ fn a_udf_result_as_an_aggregate_input_has_the_declared_return_type() {
 		"x",
 	);
 
-	assert_eq!((per_row, vectorized), (ValueType::Int4, ValueType::Int2), "(per-row udf, vectorized udf)");
+	assert_eq!((per_row, vectorized), (ValueType::Int32, ValueType::Int2), "(per-row udf, vectorized udf)");
 }
 
 #[test]
 fn a_udf_that_returns_none_for_some_rows_gives_an_optional_column_of_its_declared_type() {
 	// A none row must stay none and only add Option around the declared type, never an error or a default value.
 	let t = engine();
-	let vectorized = "UDF double_small ($x: int4): int2 { IF $x > 7 { RETURN none }; RETURN $x * 2 }; ";
-	let per_row = "UDF double_small ($x: int4): int2 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; IF $x > 7 { RETURN none }; RETURN $x * 2 }; ";
+	let vectorized = "UDF double_small ($x: int32): int2 { IF $x > 7 { RETURN none }; RETURN $x * 2 }; ";
+	let per_row = "UDF double_small ($x: int32): int2 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; IF $x > 7 { RETURN none }; RETURN $x * 2 }; ";
 
 	for body in [vectorized, per_row] {
 		let frames = t.query(&format!("{body}FROM test::t | sort {{ g: asc }} | map {{ x: double_small(a) }}"));
@@ -124,17 +123,17 @@ fn a_udf_declared_to_return_an_option_gives_an_optional_column_when_every_row_ha
 
 	let per_row = column_type(
 		&t.query(
-			"UDF lo ($x: int4): Option(int4) { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; FROM test::t | map { x: lo(a) }",
+			"UDF lo ($x: int32): Option(int32) { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; FROM test::t | map { x: lo(a) }",
 		),
 		"x",
 	);
 	let vectorized = column_type(
-		&t.query("UDF tw ($x: int4): Option(int2) { RETURN $x * 2 }; FROM test::t | map { x: tw(a) }"),
+		&t.query("UDF tw ($x: int32): Option(int2) { RETURN $x * 2 }; FROM test::t | map { x: tw(a) }"),
 		"x",
 	);
 	let called_from_a_batch_body = column_type(
 		&t.query(
-			"UDF lo ($x: int4): Option(int4) { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; UDF outer ($x: int4) { RETURN lo($x) }; FROM test::t | map { x: outer(a) }",
+			"UDF lo ($x: int32): Option(int32) { LET $i = 0; WHILE $i < 100 { IF $i >= $x { BREAK }; $i = $i + 1 }; RETURN $i }; UDF outer ($x: int32) { RETURN lo($x) }; FROM test::t | map { x: outer(a) }",
 		),
 		"x",
 	);
@@ -142,9 +141,9 @@ fn a_udf_declared_to_return_an_option_gives_an_optional_column_when_every_row_ha
 	assert_eq!(
 		(per_row, vectorized, called_from_a_batch_body),
 		(
-			ValueType::Option(Box::new(ValueType::Int4)),
+			ValueType::Option(Box::new(ValueType::Int32)),
 			ValueType::Option(Box::new(ValueType::Int2)),
-			ValueType::Option(Box::new(ValueType::Int4))
+			ValueType::Option(Box::new(ValueType::Int32))
 		),
 		"(per-row udf, vectorized udf, per-row udf called from a vectorized body)"
 	);
@@ -154,8 +153,8 @@ fn a_udf_declared_to_return_an_option_gives_an_optional_column_when_every_row_ha
 fn a_udf_value_that_does_not_fit_its_declared_return_type_in_a_query_is_an_error_naming_the_function() {
 	// Handing back the body's wider value instead would silently break the declared type every caller relies on.
 	let t = engine();
-	let vectorized = "UDF narrow ($x: int4): int1 { RETURN $x * 100 }; ";
-	let per_row = "UDF narrow ($x: int4): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; ";
+	let vectorized = "UDF narrow ($x: int32): int1 { RETURN $x * 100 }; ";
+	let per_row = "UDF narrow ($x: int32): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; ";
 
 	for rql in [
 		format!("{vectorized}FROM test::t | map {{ x: narrow(a) }}"),
@@ -166,8 +165,8 @@ fn a_udf_value_that_does_not_fit_its_declared_return_type_in_a_query_is_an_error
 		assert_names_function_and_declared_type(&diagnostic(&t, &rql), "narrow", "Int1");
 	}
 
-	let text = diagnostic(&t, "UDF bad ($x: int4): int4 { RETURN 'abc' }; FROM test::t | map { x: bad(a) }");
-	assert_names_function_and_declared_type(&text, "bad", "Int4");
+	let text = diagnostic(&t, "UDF bad ($x: int32): int32 { RETURN 'abc' }; FROM test::t | map { x: bad(a) }");
+	assert_names_function_and_declared_type(&text, "bad", "Int32");
 }
 
 #[test]
@@ -176,14 +175,14 @@ fn a_udf_value_that_does_not_fit_its_declared_return_type_in_a_script_is_an_erro
 	let t = engine();
 
 	let direct =
-		diagnostic(&t, "UDF narrow ($x: int4): int1 { RETURN $x * 100 }; let $v = narrow(10); map { v: $v }");
+		diagnostic(&t, "UDF narrow ($x: int32): int1 { RETURN $x * 100 }; let $v = narrow(10); map { v: $v }");
 	let vectorized_callee = diagnostic(
 		&t,
-		"UDF shrink ($x: int4): int1 { RETURN $x * 100 }; UDF outer ($x: int4): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
+		"UDF shrink ($x: int32): int1 { RETURN $x * 100 }; UDF outer ($x: int32): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
 	);
 	let per_row_callee = diagnostic(
 		&t,
-		"UDF shrink ($x: int4): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; UDF outer ($x: int4): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
+		"UDF shrink ($x: int32): int1 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; RETURN $x * 100 }; UDF outer ($x: int32): int64 { RETURN shrink($x) }; FROM test::t | map { x: outer(a) }",
 	);
 
 	assert_names_function_and_declared_type(&direct, "narrow", "Int1");

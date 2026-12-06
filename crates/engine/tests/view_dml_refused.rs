@@ -5,26 +5,26 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::params::Params;
 
 const VIEWS: [(&str, &str); 5] = [
-	("deferred table view", "create deferred view test::v { id: int4 } as { from test::src }"),
+	("deferred table view", "create deferred view test::v { id: int32 } as { from test::src }"),
 	(
 		"deferred ring buffer view",
-		"create deferred ringbuffer view test::v { id: int4 } with { capacity: 100 } as { from test::src }",
+		"create deferred ringbuffer view test::v { id: int32 } with { capacity: 100 } as { from test::src }",
 	),
 	(
 		"deferred series view",
-		"create deferred series view test::v { id: int4 } with { precision: millisecond } as { from test::src }",
+		"create deferred series view test::v { id: int32 } with { precision: millisecond } as { from test::src }",
 	),
 	(
 		"deferred queue view",
-		"create deferred queue view test::v { id: int4 } with { fifo: {} } as { from test::src }",
+		"create deferred queue view test::v { id: int32 } with { fifo: {} } as { from test::src }",
 	),
-	("transactional view", "create transactional view test::v { id: int4 } as { from test::src }"),
+	("transactional view", "create transactional view test::v { id: int32 } as { from test::src }"),
 ];
 
 fn prepared(view: &str) -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("create namespace test");
-	t.admin("create table test::src { id: int4 } with { time: processing }");
+	t.admin("create table test::src { id: int32 } with { time: processing }");
 	t.admin(view);
 	t
 }
@@ -84,10 +84,10 @@ fn an_insert_with_options_into_a_view_is_refused_as_a_view_write() {
 fn dml_on_plain_objects_still_works_next_to_a_view() {
 	// A view rule that matches too much refuses writes to plain objects.
 	let t = prepared(VIEWS[0].1);
-	t.admin("create table test::t { id: int4 }");
-	t.admin("create ringbuffer test::r { id: int4 } with { capacity: 4 }");
-	t.admin("create series test::s { k: int64, v: int4 } with { key: k }");
-	t.admin("create queue test::q { id: int4 } with { fifo: {} }");
+	t.admin("create table test::t { id: int32 }");
+	t.admin("create ringbuffer test::r { id: int32 } with { capacity: 4 }");
+	t.admin("create series test::s { k: int64, v: int32 } with { key: k }");
+	t.admin("create queue test::q { id: int32 } with { fifo: {} }");
 
 	t.command("INSERT test::t [{ id: 1 }]");
 	t.command("UPDATE test::t { id: 2 } FILTER {id == 1}");

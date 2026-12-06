@@ -12,7 +12,7 @@ use reifydb_core::{
 	util::budget::MemoryBudget,
 	value::{
 		batch::{batch, size::data_size},
-		column::factory::int4,
+		column::factory::int32,
 	},
 };
 #[cfg(reifydb_assertions)]
@@ -36,8 +36,8 @@ fn charge_query_memory_delta_charges_and_rejects_over_budget() {
 	let budget = MemoryBudget::new(ByteSize::from_kib(1));
 	let mut charged = 0usize;
 
-	let small = batch(vec![int4("c", [1i32, 2, 3, 4])]).expect("one int4 column");
-	let small_size = data_size(&small).expect("an int4 batch has a data size");
+	let small = batch(vec![int32("c", [1i32, 2, 3, 4])]).expect("one int32 column");
+	let small_size = data_size(&small).expect("an int32 batch has a data size");
 	charge_query_memory_bytes(&budget, &mut charged, small_size).expect("small buffer fits under 1 KiB");
 	let after_first = budget.used().as_bytes();
 	assert!(after_first > 0, "charging a non-empty buffer must consume budget");
@@ -46,9 +46,9 @@ fn charge_query_memory_delta_charges_and_rejects_over_budget() {
 	charge_query_memory_bytes(&budget, &mut charged, small_size).expect("re-charge of the same buffer is free");
 	assert_eq!(budget.used().as_bytes(), after_first, "delta charging must not double count an unchanged buffer");
 
-	let big = batch(vec![int4("c", 0..4000i32)]).expect("one int4 column");
+	let big = batch(vec![int32("c", 0..4000i32)]).expect("one int32 column");
 	let mut big_charged = 0usize;
-	let big_size = data_size(&big).expect("an int4 batch has a data size");
+	let big_size = data_size(&big).expect("an int32 batch has a data size");
 	let err = charge_query_memory_bytes(&budget, &mut big_charged, big_size).unwrap_err();
 	assert_eq!(err.0.code, "QUERY_006", "an over-budget charge must raise the memory-limit diagnostic");
 }

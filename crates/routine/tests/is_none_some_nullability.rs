@@ -7,7 +7,7 @@ use arrow_array::{Array, ArrayRef};
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
-	factory::{int4, int4_optional},
+	factory::{int32, int32_optional},
 	nulls::with_nulls,
 };
 use reifydb_routine::function::is::{none::IsNone, some::IsSome};
@@ -39,15 +39,15 @@ fn call(
 
 fn shapes() -> Vec<(&'static str, (FieldRef, ArrayRef), Vec<bool>)> {
 	vec![
-		("non nullable", int4("arg0", [1, 2, 3]), vec![false, false, false]),
+		("non nullable", int32("arg0", [1, 2, 3]), vec![false, false, false]),
 		(
 			"nullable with no none rows",
-			with_nulls(int4("arg0", [1, 2, 3]), NullBuffer::new(BooleanBuffer::new_set(3))).unwrap(),
+			with_nulls(int32("arg0", [1, 2, 3]), NullBuffer::new(BooleanBuffer::new_set(3))).unwrap(),
 			vec![false, false, false],
 		),
-		("some none rows", int4_optional("arg0", [Some(1), None, Some(3)]), vec![false, true, false]),
-		("all none rows", int4_optional("arg0", [None, None, None]), vec![true, true, true]),
-		("empty", int4("arg0", Vec::<i32>::new()), vec![]),
+		("some none rows", int32_optional("arg0", [Some(1), None, Some(3)]), vec![false, true, false]),
+		("all none rows", int32_optional("arg0", [None, None, None]), vec![true, true, true]),
+		("empty", int32("arg0", Vec::<i32>::new()), vec![]),
 	]
 }
 

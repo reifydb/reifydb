@@ -12,7 +12,7 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
-	t.admin("CREATE SERIES s::m { ts: datetime, val: int4 } WITH { key: ts, tag: s::status }");
+	t.admin("CREATE SERIES s::m { ts: datetime, val: int32 } WITH { key: ts, tag: s::status }");
 	t.command("INSERT s::m [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 1, tag: 1 }]");
 	t
 }
@@ -48,7 +48,7 @@ fn assert_tag_update_refused(t: &TestEngine, rql: &str, value: &str) {
 		vec![Value::Enum(EnumVariant::new("s::status", "inactive"))],
 		"{rql}"
 	);
-	assert_eq!(column_values(&t.query("FROM s::m"), "val"), vec![Value::Int4(1)], "{rql}");
+	assert_eq!(column_values(&t.query("FROM s::m"), "val"), vec![Value::Int32(1)], "{rql}");
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn updating_another_column_of_a_tagged_series_updates_the_row_and_keeps_its_tag(
 	let frames = command(&t, "UPDATE s::m { val: 5 } FILTER { val == 1 }").unwrap_or_else(|e| panic!("{e:?}"));
 
 	assert_eq!(column_values(&frames, "updated"), vec![Value::Uint64(1)]);
-	assert_eq!(column_values(&t.query("FROM s::m"), "val"), vec![Value::Int4(5)]);
+	assert_eq!(column_values(&t.query("FROM s::m"), "val"), vec![Value::Int32(5)]);
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),
 		vec![Value::Enum(EnumVariant::new("s::status", "inactive"))]

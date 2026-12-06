@@ -22,16 +22,16 @@ fn view(rows: &[(u64, &[(&str, Value)])], columns: &[&str]) -> MaterializedView 
 fn a_multiset_claim_bounds_the_view_from_whichever_side_it_names() {
 	let actual = view(
 		&[
-			(1, &[("g", Value::Int4(1)), ("total", Value::Int4(5))]),
-			(2, &[("g", Value::Int4(2)), ("total", Value::Int4(9))]),
+			(1, &[("g", Value::Int32(1)), ("total", Value::Int32(5))]),
+			(2, &[("g", Value::Int32(2)), ("total", Value::Int32(9))]),
 		],
 		&["g", "total"],
 	);
-	let subset: Vec<Vec<Value>> = vec![vec![Value::Int4(1), Value::Int4(5)]];
+	let subset: Vec<Vec<Value>> = vec![vec![Value::Int32(1), Value::Int32(5)]];
 	let superset: Vec<Vec<Value>> = vec![
-		vec![Value::Int4(1), Value::Int4(5)],
-		vec![Value::Int4(2), Value::Int4(9)],
-		vec![Value::Int4(3), Value::Int4(1)],
+		vec![Value::Int32(1), Value::Int32(5)],
+		vec![Value::Int32(2), Value::Int32(9)],
+		vec![Value::Int32(3), Value::Int32(1)],
 	];
 
 	assert!(subset.check(&actual, &[0, 1], &[], Bound::AtLeast).is_ok(), "a required subset must be admitted");
@@ -43,7 +43,7 @@ fn a_multiset_claim_bounds_the_view_from_whichever_side_it_names() {
 
 #[test]
 fn abstaining_is_not_the_same_claim_as_naming_no_rows() {
-	let actual = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::Int4(5))])], &["g", "total"]);
+	let actual = view(&[(1, &[("g", Value::Int32(1)), ("total", Value::Int32(5))])], &["g", "total"]);
 	let abstain: Option<Vec<Vec<Value>>> = None;
 	let names_nothing: Option<Vec<Vec<Value>>> = Some(vec![]);
 
@@ -58,7 +58,7 @@ fn abstaining_is_not_the_same_claim_as_naming_no_rows() {
 		"claiming an empty view must still reject a populated one"
 	);
 	assert!(
-		Some(vec![vec![Value::Int4(1), Value::Int4(5)]]).check(&actual, &[0, 1], &[], Bound::Exactly).is_ok(),
+		Some(vec![vec![Value::Int32(1), Value::Int32(5)]]).check(&actual, &[0, 1], &[], Bound::Exactly).is_ok(),
 		"a present claim must still be checked against the view"
 	);
 }
@@ -70,8 +70,8 @@ fn windowed(rows: &[(u64, i32, i32, i64)]) -> MaterializedView {
 		v.insert(
 			OutputKey::new(vec![Value::Uint64(*number)]),
 			MaterializedRow::from_pairs(vec![
-				("g".to_string(), Value::Int4(*g)),
-				("total".to_string(), Value::Int4(*total)),
+				("g".to_string(), Value::Int32(*g)),
+				("total".to_string(), Value::Int32(*total)),
 			])
 			.at(DateTime::from_epoch_millis(*at).ok()),
 		);
@@ -83,7 +83,7 @@ fn windowed(rows: &[(u64, i32, i32, i64)]) -> MaterializedView {
 fn a_second_row_for_one_window_is_caught_even_when_the_multiset_permits_its_value() {
 	let duplicate = windowed(&[(1, 1, 5, 1_000), (2, 1, 9, 1_000)]);
 	let permitted: Vec<Vec<Value>> =
-		vec![vec![Value::Int4(1), Value::Int4(5)], vec![Value::Int4(1), Value::Int4(9)]];
+		vec![vec![Value::Int32(1), Value::Int32(5)], vec![Value::Int32(1), Value::Int32(9)]];
 
 	assert!(
 		permitted.check(&duplicate, &[0, 1], &[], Bound::AtMost).is_ok(),
@@ -107,14 +107,14 @@ fn a_row_carrying_no_event_time_is_reported_rather_than_folded_onto_one_key() {
 	timeless.insert(
 		OutputKey::new(vec![Value::Uint64(2)]),
 		MaterializedRow::from_pairs(vec![
-			("g".to_string(), Value::Int4(2)),
-			("total".to_string(), Value::Int4(7)),
+			("g".to_string(), Value::Int32(2)),
+			("total".to_string(), Value::Int32(7)),
 		]),
 	);
 
 	let keyed = KeyedMultiset::new(
 		RowKey::columns(["g"]).with_time(),
-		vec![vec![Value::Int4(1), Value::Int4(5)], vec![Value::Int4(2), Value::Int4(7)]],
+		vec![vec![Value::Int32(1), Value::Int32(5)], vec![Value::Int32(2), Value::Int32(7)]],
 	);
 	let report = keyed.check(&timeless, &[0, 1], &[], Bound::AtMost).expect_err("a timeless row must be reported");
 	assert!(report.contains("no event time"), "the failure must say what is missing: {report}");
@@ -125,15 +125,15 @@ fn a_view_claim_rekeys_the_published_view_before_comparing_it() {
 	let mut oracle = MaterializedView::empty();
 	oracle.columns = vec!["g".to_string(), "total".to_string()];
 	oracle.insert(
-		OutputKey::new(vec![Value::Int4(1)]),
+		OutputKey::new(vec![Value::Int32(1)]),
 		MaterializedRow::from_pairs(vec![
-			("g".to_string(), Value::Int4(1)),
-			("total".to_string(), Value::Int4(5)),
+			("g".to_string(), Value::Int32(1)),
+			("total".to_string(), Value::Int32(5)),
 		]),
 	);
 	let claim = ViewClaim::new(oracle, vec!["g".to_string()], Tolerances::new());
 
-	let published = view(&[(77, &[("g", Value::Int4(1)), ("total", Value::Int4(5))])], &["g", "total"]);
+	let published = view(&[(77, &[("g", Value::Int32(1)), ("total", Value::Int32(5))])], &["g", "total"]);
 
 	assert!(
 		claim.check(&published, &[], &[], Bound::Exactly).is_ok(),
@@ -146,16 +146,16 @@ fn a_view_claim_whose_own_view_is_incoherent_blames_the_model_not_the_operator()
 	let mut oracle = MaterializedView::empty();
 	oracle.columns = vec!["g".to_string(), "total".to_string()];
 	oracle.insert(
-		OutputKey::new(vec![Value::Int4(1)]),
+		OutputKey::new(vec![Value::Int32(1)]),
 		MaterializedRow::from_pairs(vec![
-			("g".to_string(), Value::Int4(1)),
-			("total".to_string(), Value::Int4(5)),
+			("g".to_string(), Value::Int32(1)),
+			("total".to_string(), Value::Int32(5)),
 		]),
 	);
 	oracle.incoherent.push("two published rows share the key".to_string());
 	let claim = ViewClaim::new(oracle, vec!["g".to_string()], Tolerances::new());
 
-	let clean = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::Int4(5))])], &["g", "total"]);
+	let clean = view(&[(1, &[("g", Value::Int32(1)), ("total", Value::Int32(5))])], &["g", "total"]);
 	let report = claim.check(&clean, &[], &[], Bound::Exactly).expect_err("an unsatisfiable claim must fail");
 
 	assert!(report.contains("the claim's own view"), "the failure must name the model: {report}");
@@ -165,10 +165,10 @@ fn a_view_claim_whose_own_view_is_incoherent_blames_the_model_not_the_operator()
 fn a_view_claim_reports_only_the_side_its_bound_names() {
 	let claim_row = |key: i32, total: i32| {
 		(
-			OutputKey::new(vec![Value::Int4(key)]),
+			OutputKey::new(vec![Value::Int32(key)]),
 			MaterializedRow::from_pairs(vec![
-				("g".to_string(), Value::Int4(key)),
-				("total".to_string(), Value::Int4(total)),
+				("g".to_string(), Value::Int32(key)),
+				("total".to_string(), Value::Int32(total)),
 			]),
 		)
 	};
@@ -180,8 +180,8 @@ fn a_view_claim_reports_only_the_side_its_bound_names() {
 
 	let extra = view(
 		&[
-			(1, &[("g", Value::Int4(1)), ("total", Value::Int4(5))]),
-			(2, &[("g", Value::Int4(2)), ("total", Value::Int4(9))]),
+			(1, &[("g", Value::Int32(1)), ("total", Value::Int32(5))]),
+			(2, &[("g", Value::Int32(2)), ("total", Value::Int32(9))]),
 		],
 		&["g", "total"],
 	);
@@ -192,7 +192,7 @@ fn a_view_claim_reports_only_the_side_its_bound_names() {
 	assert!(claim.check(&missing, &[], &[], Bound::AtMost).is_ok(), "an absent row is not an excess");
 	assert!(claim.check(&missing, &[], &[], Bound::AtLeast).is_err(), "an absent row is a shortfall");
 
-	let wrong = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::Int4(6))])], &["g", "total"]);
+	let wrong = view(&[(1, &[("g", Value::Int32(1)), ("total", Value::Int32(6))])], &["g", "total"]);
 	for bound in [Bound::AtLeast, Bound::AtMost, Bound::Exactly] {
 		assert!(
 			claim.check(&wrong, &[], &[], bound).is_err(),
@@ -206,21 +206,21 @@ fn a_view_claim_honours_its_own_named_tolerances_not_the_workloads() {
 	let mut oracle = MaterializedView::empty();
 	oracle.columns = vec!["g".to_string(), "total".to_string()];
 	oracle.insert(
-		OutputKey::new(vec![Value::Int4(1)]),
+		OutputKey::new(vec![Value::Int32(1)]),
 		MaterializedRow::from_pairs(vec![
-			("g".to_string(), Value::Int4(1)),
+			("g".to_string(), Value::Int32(1)),
 			("total".to_string(), Value::float64(1.0_f64)),
 		]),
 	);
 	let claim = ViewClaim::new(oracle, vec!["g".to_string()], Tolerances::new().with("total", 0.5));
 
-	let within = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::float64(1.4_f64))])], &["g", "total"]);
+	let within = view(&[(1, &[("g", Value::Int32(1)), ("total", Value::float64(1.4_f64))])], &["g", "total"]);
 	assert!(
 		claim.check(&within, &[0, 1], &[None, None], Bound::Exactly).is_ok(),
 		"a drift inside the claim's own tolerance must pass even though the workload allows none"
 	);
 
-	let beyond = view(&[(1, &[("g", Value::Int4(1)), ("total", Value::float64(1.6_f64))])], &["g", "total"]);
+	let beyond = view(&[(1, &[("g", Value::Int32(1)), ("total", Value::float64(1.6_f64))])], &["g", "total"]);
 	assert!(
 		claim.check(&beyond, &[0, 1], &[None, None], Bound::Exactly).is_err(),
 		"a drift past the claim's tolerance must still fail"

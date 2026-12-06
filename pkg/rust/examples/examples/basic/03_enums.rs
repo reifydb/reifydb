@@ -34,11 +34,11 @@ fn main() {
 	.unwrap();
 
 	info!("Creating drawings table with enum column...");
-	log_query("CREATE TABLE art::drawings { id: Int4, shape: art::Object }");
+	log_query("CREATE TABLE art::drawings { id: Int32, shape: art::Object }");
 	db.admin_as_root(
 		r#"
 		CREATE TABLE art::drawings {
-			id: Int4,
+			id: Int32,
 			shape: art::Object
 		};
 		"#,

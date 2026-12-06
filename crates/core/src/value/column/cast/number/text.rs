@@ -81,11 +81,11 @@ pub(crate) fn text_to_integer(
 								base_fragment
 							)
 						}
-						ValueType::Int4 => {
+						ValueType::Int32 => {
 							parse_and_push!(
 								parse_int,
 								i32,
-								ValueType::Int4,
+								ValueType::Int32,
 								out,
 								temp_fragment,
 								base_fragment
@@ -131,11 +131,11 @@ pub(crate) fn text_to_integer(
 								base_fragment
 							)
 						}
-						ValueType::Uint4 => {
+						ValueType::Uint32 => {
 							parse_and_push!(
 								parse_uint,
 								u32,
-								ValueType::Uint4,
+								ValueType::Uint32,
 								out,
 								temp_fragment,
 								base_fragment
@@ -208,12 +208,12 @@ pub(crate) fn text_to_float(
 				let temp_fragment = Fragment::internal(val);
 
 				match target.clone() {
-					ValueType::Float4 => out.push::<f32>(
+					ValueType::Float32 => out.push::<f32>(
 						parse_float::<f32>(temp_fragment.clone()).map_err(|mut e| {
 							e.0.with_fragment(base_fragment.clone());
 							ValueError::from(CastError::InvalidNumber {
 								fragment: base_fragment.clone(),
-								target: ValueType::Float4,
+								target: ValueType::Float32,
 								cause: e.diagnostic(),
 							})
 						})?,

@@ -7,9 +7,9 @@ use reifydb_value::params::Params;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE EVENT test::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE test::t { g: int4 }");
-	t.admin("CREATE TABLE test::sink { g: int4 }");
+	t.admin("CREATE EVENT test::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE test::t { g: int32 }");
+	t.admin("CREATE TABLE test::sink { g: int32 }");
 	t.command("INSERT test::t [{ g: 1 }, { g: 2 }]");
 	t
 }

@@ -27,13 +27,13 @@ const TIMEOUT: Duration = Duration::from_seconds_const(20);
 
 const PROBE_INPUT: &[OperatorColumn] = &[OperatorColumn {
 	name: "id",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "the source row's id",
 }];
 const PROBE_OUTPUT: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "id",
-		type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+		type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		description: "the source row's id",
 	},
 	OperatorColumn {
@@ -116,9 +116,9 @@ fn a_guest_apply_is_handed_the_row_numbers_of_its_input() {
 	// A guest keys state by #rownum, which the view never names, so the flow source must still build it.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { id: int4, seen: int64 } AS { FROM app::t MAP {id} APPLY rownum_probe{} }",
+		"CREATE DEFERRED VIEW app::v { id: int32, seen: int64 } AS { FROM app::t MAP {id} APPLY rownum_probe{} }",
 	);
 
 	db.command("INSERT app::t [{ id: 10 }, { id: 20 }]");

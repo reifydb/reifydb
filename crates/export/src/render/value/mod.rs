@@ -16,7 +16,7 @@ pub fn render_value(value: &Value) -> Result<String, RenderError> {
 			"false"
 		}
 		.to_string()),
-		Value::Float4(f) => {
+		Value::Float32(f) => {
 			if f.value().is_finite() {
 				Ok(f.to_string())
 			} else {
@@ -32,12 +32,12 @@ pub fn render_value(value: &Value) -> Result<String, RenderError> {
 		}
 		Value::Int1(v) => Ok(v.to_string()),
 		Value::Int2(v) => Ok(v.to_string()),
-		Value::Int4(v) => Ok(v.to_string()),
+		Value::Int32(v) => Ok(v.to_string()),
 		Value::Int64(v) => Ok(v.to_string()),
 		Value::Int128(v) => Ok(v.to_string()),
 		Value::Uint1(v) => Ok(v.to_string()),
 		Value::Uint2(v) => Ok(v.to_string()),
-		Value::Uint4(v) => Ok(v.to_string()),
+		Value::Uint32(v) => Ok(v.to_string()),
 		Value::Uint64(v) => Ok(v.to_string()),
 		Value::Uint128(v) => Ok(v.to_string()),
 		Value::Decimal(d) => Ok(format!("'{}'", d)),

@@ -452,8 +452,8 @@ fn test_cast() {
 	let expr = Expression::Cast(CastExpression {
 		expression: Box::new(column_expr("value")),
 		to: TypeExpression {
-			ty: ValueType::Int4,
-			fragment: internal_fragment("Int4"),
+			ty: ValueType::Int32,
+			fragment: internal_fragment("Int32"),
 			constraint: None,
 		},
 		fragment: Fragment::None,
@@ -462,7 +462,7 @@ fn test_cast() {
 	let json = to_json(&expr);
 	assert_eq!(
 		json,
-		r#"{"type":"cast","expression":{"type":"column","namespace":"_context","object":"_context","name":"value"},"to":"Int4"}"#
+		r#"{"type":"cast","expression":{"type":"column","namespace":"_context","object":"_context","name":"value"},"to":"Int32"}"#
 	);
 
 	let recovered = from_json(&json).unwrap();

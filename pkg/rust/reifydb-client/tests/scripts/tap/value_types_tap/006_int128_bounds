@@ -1,7 +1,7 @@
 # Generated from: value_types.tap.md#int128_bounds
 # Test: store and read back int128
 
-admin 'DROP NAMESPACE IF EXISTS vt_int128_bounds CASCADE; CREATE NAMESPACE vt_int128_bounds; CREATE TABLE vt_int128_bounds::t { id: int4, v: int128 }; INSERT vt_int128_bounds::t [{ id: 1, v: -170141183460469231731687303715884105728 }, { id: 2, v: 170141183460469231731687303715884105727 }]; OUTPUT FROM vt_int128_bounds::t SORT { id: asc }'
+admin 'DROP NAMESPACE IF EXISTS vt_int128_bounds CASCADE; CREATE NAMESPACE vt_int128_bounds; CREATE TABLE vt_int128_bounds::t { id: int32, v: int128 }; INSERT vt_int128_bounds::t [{ id: 1, v: -170141183460469231731687303715884105728 }, { id: 2, v: 170141183460469231731687303715884105727 }]; OUTPUT FROM vt_int128_bounds::t SORT { id: asc }'
 ---
 > +-----------+------+--------------------------------------------+
 > |  #rownum  |  id  |                     v                      |

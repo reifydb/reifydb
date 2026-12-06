@@ -9,16 +9,16 @@ import {typeFromWire, typeToWire, framesFromWire} from '../src/value';
 
 describe('typeToWire', () => {
     it('renders a base type as an object naming it, never as a bare string', () => {
-        expect(typeToWire('Int4')).toEqual({id: 'Int4'});
+        expect(typeToWire('Int32')).toEqual({id: 'Int32'});
         expect(typeToWire('Utf8')).toEqual({id: 'Utf8'});
     });
 
     it('gives a base type no underlying key at all', () => {
-        expect('underlying' in typeToWire('Int4')).toBe(false);
+        expect('underlying' in typeToWire('Int32')).toBe(false);
     });
 
     it('names Option as the id and carries the wrapped type underneath', () => {
-        expect(typeToWire({Option: 'Int4'})).toEqual({id: 'Option', underlying: {id: 'Int4'}});
+        expect(typeToWire({Option: 'Int32'})).toEqual({id: 'Option', underlying: {id: 'Int32'}});
     });
 
     it('nests one level per Option layer so the none depth stays readable', () => {
@@ -29,7 +29,7 @@ describe('typeToWire', () => {
 
 describe('typeFromWire', () => {
     it('reads a base type back', () => {
-        expect(typeFromWire({id: 'Int4'})).toBe('Int4');
+        expect(typeFromWire({id: 'Int32'})).toBe('Int32');
     });
 
     it('reads an option back into the representation the decoder expects', () => {
@@ -37,13 +37,13 @@ describe('typeFromWire', () => {
     });
 
     it('round trips every option depth the client can build', () => {
-        for (const type of ['Int4', {Option: 'Int4'}, {Option: {Option: 'Utf8'}}, {Option: {Option: {Option: 'Bool'}}}] as const) {
+        for (const type of ['Int32', {Option: 'Int32'}, {Option: {Option: 'Utf8'}}, {Option: {Option: {Option: 'Bool'}}}] as const) {
             expect(typeFromWire(typeToWire(type as any))).toEqual(type);
         }
     });
 
     it('rejects the old bare-string spelling rather than letting two spellings live', () => {
-        expect(() => typeFromWire('Int4' as any)).toThrow('Expected a type descriptor object');
+        expect(() => typeFromWire('Int32' as any)).toThrow('Expected a type descriptor object');
     });
 
     it('rejects an Option with no underlying instead of inventing one', () => {
@@ -55,14 +55,14 @@ describe('framesFromWire', () => {
     it('converts every column type and leaves the payload and the other frame keys alone', () => {
         const frames = [{
             columns: [
-                {name: 'id', type: {id: 'Int4'}, payload: ['1']},
+                {name: 'id', type: {id: 'Int32'}, payload: ['1']},
                 {name: 'v', type: {id: 'Option', underlying: {id: 'Utf8'}}, payload: ['a']},
             ],
         }];
 
         expect(framesFromWire(frames)).toEqual([{
             columns: [
-                {name: 'id', type: 'Int4', payload: ['1']},
+                {name: 'id', type: 'Int32', payload: ['1']},
                 {name: 'v', type: {Option: 'Utf8'}, payload: ['a']},
             ],
         }]);

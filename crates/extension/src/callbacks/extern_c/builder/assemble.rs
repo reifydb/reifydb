@@ -136,7 +136,7 @@ fn assemble_columns(
 pub(crate) fn elem_size_for(type_code: ValueKind) -> usize {
 	match type_code {
 		ValueKind::Bool => 1,
-		ValueKind::Float4 | ValueKind::Int4 | ValueKind::Uint4 | ValueKind::Date => 4,
+		ValueKind::Float32 | ValueKind::Int32 | ValueKind::Uint32 | ValueKind::Date => 4,
 		ValueKind::Int1 | ValueKind::Uint1 | ValueKind::Enum => 1,
 		ValueKind::Int2 | ValueKind::Uint2 => 2,
 		ValueKind::Float64 | ValueKind::Int64 | ValueKind::Uint64 | ValueKind::DateTime | ValueKind::Time => 8,

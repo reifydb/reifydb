@@ -19,8 +19,8 @@ fn decode(json: JsonValue) -> Result<Vec<Frame>, String> {
 
 #[test]
 fn a_none_marker_in_a_non_option_column_is_a_decode_error_not_a_placeholder() {
-	// A plain Int4 column has no none, so reading the marker as 0 invents a value the server never sent.
-	let result = decode(one_column(json!({"id": "Int4"}), vec![NONE_MARKER.to_string()]));
+	// A plain Int32 column has no none, so reading the marker as 0 invents a value the server never sent.
+	let result = decode(one_column(json!({"id": "Int32"}), vec![NONE_MARKER.to_string()]));
 
 	assert!(result.is_err(), "expected a decode error, got {result:?}");
 }
@@ -28,7 +28,7 @@ fn a_none_marker_in_a_non_option_column_is_a_decode_error_not_a_placeholder() {
 #[test]
 fn a_none_marker_deeper_than_the_option_column_is_a_decode_error_not_clamped() {
 	// Clamping a marker the column cannot hold turns a malformed cell into an outer none without a trace.
-	let ty = json!({"id": "Option", "underlying": {"id": "Int4"}});
+	let ty = json!({"id": "Option", "underlying": {"id": "Int32"}});
 
 	let result = decode(one_column(ty, vec![none_marker(1)]));
 
@@ -38,7 +38,7 @@ fn a_none_marker_deeper_than_the_option_column_is_a_decode_error_not_clamped() {
 #[test]
 fn an_unknown_frame_op_is_a_decode_error_not_an_absent_op() {
 	// An absent op reads as a plain query frame, so an unknown op must not quietly lose the change kind.
-	let mut json = one_column(json!({"id": "Int4"}), vec!["7".to_string()]);
+	let mut json = one_column(json!({"id": "Int32"}), vec!["7".to_string()]);
 	json[0]["op"] = json!(9);
 
 	let result = decode(json).map(|frames| frames[0].op);
@@ -69,18 +69,18 @@ fn a_decode_error_names_the_column_row_type_and_a_truncated_cell() {
 	// Without the column, row and type the caller cannot find the bad cell; an untruncated cell floods the log.
 	let long = "x".repeat(10_000);
 
-	let error = decode(one_column(json!({"id": "Int4"}), vec!["7".to_string(), long.clone()])).unwrap_err();
+	let error = decode(one_column(json!({"id": "Int32"}), vec!["7".to_string(), long.clone()])).unwrap_err();
 
 	assert!(error.contains("'a'"), "column missing: {error}");
 	assert!(error.contains("row 1"), "row missing: {error}");
-	assert!(error.contains("Int4"), "type missing: {error}");
+	assert!(error.contains("Int32"), "type missing: {error}");
 	assert!(error.len() < 400, "cell not truncated, {} bytes", error.len());
 }
 
 #[test]
 fn a_system_timestamp_key_is_rejected_by_name() {
 	// A user column may be called created_at, so the error must name the system column unambiguously.
-	let mut json = one_column(json!({"id": "Int4"}), vec!["7".to_string()]);
+	let mut json = one_column(json!({"id": "Int32"}), vec!["7".to_string()]);
 	json[0]["updated_at"] = json!(["not a datetime"]);
 
 	let error = decode(json).unwrap_err();

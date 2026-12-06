@@ -14,10 +14,10 @@ use reifydb_value::value::{Value, duration::Duration};
 fn make_db() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE DICTIONARY app::syms FOR utf8 AS uint4");
-	db.admin("CREATE TABLE app::src { id: int4, sym: utf8 }");
+	db.admin("CREATE DICTIONARY app::syms FOR utf8 AS uint32");
+	db.admin("CREATE TABLE app::src { id: int32, sym: utf8 }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { id: int4, sym: utf8 with { dictionary: app::syms } } AS { FROM app::src | map { id, sym } }",
+		"CREATE DEFERRED VIEW app::v { id: int32, sym: utf8 with { dictionary: app::syms } } AS { FROM app::src | map { id, sym } }",
 	);
 	db
 }
@@ -39,8 +39,8 @@ fn read_syms(db: &TestDb) -> Vec<(i32, String)> {
 	let mut out = Vec::new();
 	for i in 0..id_col.len() {
 		let id = match id_col.get_value(i) {
-			Value::Int4(v) => v,
-			other => panic!("expected Int4 id, got {:?}", other),
+			Value::Int32(v) => v,
+			other => panic!("expected Int32 id, got {:?}", other),
 		};
 		let sym = match sym_col.get_value(i) {
 			Value::Utf8(s) => s.to_string(),

@@ -42,7 +42,7 @@ pub fn choose_encoding(data: &ColumnView<'_>, compression: CompressionLevel) -> 
 		ViewData::Int2(c) => {
 			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
 		}
-		ViewData::Int4(c) => try_numeric_heuristic_i32(c.values()),
+		ViewData::Int32(c) => try_numeric_heuristic_i32(c.values()),
 		ViewData::Int64(c) => try_numeric_heuristic_i64(c.values()),
 		ViewData::Int128(c) => try_numeric_heuristic_i128(&wides::<i128>(c)),
 		ViewData::Uint1(c) => {
@@ -51,12 +51,12 @@ pub fn choose_encoding(data: &ColumnView<'_>, compression: CompressionLevel) -> 
 		ViewData::Uint2(c) => {
 			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
 		}
-		ViewData::Uint4(c) => {
+		ViewData::Uint32(c) => {
 			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
 		}
 		ViewData::Uint64(c) => try_numeric_heuristic_u64(c.values()),
 		ViewData::Uint128(c) => try_numeric_heuristic_u128(&wides::<u128>(c)),
-		ViewData::Float4(c) => {
+		ViewData::Float32(c) => {
 			try_numeric_heuristic_i64(&c.values().iter().map(|v| v.to_bits() as i64).collect::<Vec<_>>())
 		}
 		ViewData::Float64(c) => {

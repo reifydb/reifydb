@@ -38,7 +38,7 @@ fn create_ringbuffer(txn: &mut AdminTransaction) -> RingBufferId {
 				columns: vec![RingBufferColumnToCreate {
 					name: Fragment::internal("v"),
 					fragment: Fragment::internal("v"),
-					constraint: TypeConstraint::unconstrained(ValueType::Int4),
+					constraint: TypeConstraint::unconstrained(ValueType::Int32),
 					properties: vec![],
 					auto_increment: false,
 					dictionary_id: None,

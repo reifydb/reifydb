@@ -143,12 +143,12 @@ fn format_failure_table_has_5_columns_with_diff_and_tol() {
 	let mut o = MaterializedView::empty();
 	o.insert(
 		key(vec![Value::utf8("TOKA"), Value::uint64(0u64)]),
-		row(&[("base_volume", Value::float64(100.0_f64)), ("data_points", Value::uint4(10u32))]),
+		row(&[("base_volume", Value::float64(100.0_f64)), ("data_points", Value::uint32(10u32))]),
 	);
 	let mut p = MaterializedView::empty();
 	p.insert(
 		key(vec![Value::utf8("TOKA"), Value::uint64(0u64)]),
-		row(&[("base_volume", Value::float64(101.5_f64)), ("data_points", Value::uint4(11u32))]),
+		row(&[("base_volume", Value::float64(101.5_f64)), ("data_points", Value::uint32(11u32))]),
 	);
 	let result = compare(&p, &o, &Tolerances::new().with("base_volume", 1e-9));
 	let report = result.format_failure(&["seed: 42".to_string()], 5);
@@ -178,7 +178,7 @@ fn format_diff_handles_absent_and_non_numeric() {
 	assert_eq!(format_diff(&None, &Some(Value::float64(1.0_f64))), "--");
 	assert_eq!(format_diff(&Some(Value::float64(1.0_f64)), &None), "--");
 	assert_eq!(format_diff(&Some(Value::float64(10.0_f64)), &Some(Value::float64(7.5_f64))), "-2.5");
-	assert_eq!(format_diff(&Some(Value::uint4(5u32)), &Some(Value::uint4(8u32))), "+3");
+	assert_eq!(format_diff(&Some(Value::uint32(5u32)), &Some(Value::uint32(8u32))), "+3");
 	assert_eq!(format_diff(&Some(Value::utf8("a")), &Some(Value::utf8("b"))), "(differs)");
 }
 

@@ -41,9 +41,9 @@ fn create_procedure_error(param_type: &str) -> Diagnostic {
 fn add_all() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::t { id: int4 }");
+	t.admin("CREATE TABLE app::t { id: int32 }");
 	t.admin(
-		"CREATE PROCEDURE app::add_all { ids: list(int4) } AS { for $id in $ids { insert app::t [{ id: $id }] } }",
+		"CREATE PROCEDURE app::add_all { ids: list(int32) } AS { for $id in $ids { insert app::t [{ id: $id }] } }",
 	);
 	t
 }
@@ -65,7 +65,7 @@ fn a_bare_list_param_type_reports_the_missing_item_type() {
 #[test]
 fn a_list_with_two_item_types_reports_the_extra_parameter() {
 	// A second parameter has no meaning, so accepting it would silently ignore what the author wrote.
-	let err = create_procedure_error("list(int4, int4)");
+	let err = create_procedure_error("list(int32, int32)");
 	assert_eq!(err.code, "AST_022", "{err:?}");
 }
 
@@ -79,7 +79,7 @@ fn a_list_item_that_is_not_a_type_is_refused() {
 #[test]
 fn a_nested_list_reports_a_non_scalar_item() {
 	// FOR splits the list into one row per item, so a list item must be a scalar, never another list.
-	let err = create_procedure_error("list(list(int4))");
+	let err = create_procedure_error("list(list(int32))");
 	assert_eq!(err.code, "AST_024", "{err:?}");
 }
 
@@ -95,7 +95,7 @@ fn a_list_column_is_still_refused() {
 	// list(T) is allowed on procedure params only; a list column must not slip in through the same resolver.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE app");
-	let err = admin(&t, "CREATE TABLE app::t { ids: list(int4) }").expect_err("a list column must be refused");
+	let err = admin(&t, "CREATE TABLE app::t { ids: list(int32) }").expect_err("a list column must be refused");
 	assert_eq!(err.code, "AST_008", "{err:?}");
 }
 
@@ -107,9 +107,9 @@ fn a_list_argument_with_a_bad_item_fails_the_cast_and_inserts_nothing() {
 	let err = command(
 		&t,
 		"CALL app::add_all($ids)",
-		named(vec![("ids", Value::List(vec![Value::Int4(1), Value::Utf8("abc".to_string())]))]),
+		named(vec![("ids", Value::List(vec![Value::Int32(1), Value::Utf8("abc".to_string())]))]),
 	)
-	.expect_err("utf8 item into list(int4) must fail");
+	.expect_err("utf8 item into list(int32) must fail");
 
 	assert_eq!(err.code, "CAST_002", "{err:?}");
 	assert_eq!(err.fragment.text(), "ids", "the cast error must name the parameter: {err:?}");
@@ -118,7 +118,7 @@ fn a_list_argument_with_a_bad_item_fails_the_cast_and_inserts_nothing() {
 
 #[test]
 fn int_literals_in_a_list_argument_are_cast_to_the_item_type() {
-	// RQL int literals are not int4, so without a per-item cast a literal list could never be passed.
+	// RQL int literals are not int32, so without a per-item cast a literal list could never be passed.
 	let t = add_all();
 
 	command(&t, "CALL app::add_all([10, 20, 30])", Params::None).expect("a literal int list must bind");
@@ -134,7 +134,7 @@ fn a_for_loop_over_a_list_of_plain_values_runs_once_per_item() {
 	let frames = command(
 		&t,
 		"let $n = 0; for $v in $ids { $n = $n + 1 }; map { n: $n }",
-		named(vec![("ids", Value::List(vec![Value::Int4(10), Value::Int4(20), Value::Int4(30)]))]),
+		named(vec![("ids", Value::List(vec![Value::Int32(10), Value::Int32(20), Value::Int32(30)]))]),
 	)
 	.expect("a loop over a list param must run");
 

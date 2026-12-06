@@ -109,5 +109,5 @@ pub(crate) fn execute_rollback_migration(
 		services.catalog.create_migration_event(txn, migration, MigrationAction::Rollback)?;
 	}
 
-	single_row([("migrations_rolled_back", Value::Uint4(rollback_count as u32))])
+	single_row([("migrations_rolled_back", Value::Uint32(rollback_count as u32))])
 }

@@ -13,8 +13,8 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_list_a");
-	t.admin("CREATE EVENT hns_list_a::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_list_a::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_list_a::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_list_a::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_list_a::keep ON hns_list_a::evt::Foo { INSERT hns_list_a::sink [{ id: 1 }] }");
 
 	let variant_ref = {
@@ -61,8 +61,8 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_list_b");
-	t.admin("CREATE EVENT hns_list_b::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_list_b::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_list_b::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_list_b::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_list_b::keep ON hns_list_b::evt::Foo { INSERT hns_list_b::sink [{ id: 1 }] }");
 
 	let variant_ref = {
@@ -103,8 +103,8 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_list_c");
-	t.admin("CREATE EVENT hns_list_c::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_list_c::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_list_c::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_list_c::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_list_c::keep ON hns_list_c::evt::Foo { INSERT hns_list_c::sink [{ id: 1 }] }");
 
 	let variant_ref = {
@@ -145,8 +145,8 @@ fn concurrent_txn_sees_only_committed_state() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_list_d");
-	t.admin("CREATE EVENT hns_list_d::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_list_d::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_list_d::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_list_d::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_list_d::keep ON hns_list_d::evt::Foo { INSERT hns_list_d::sink [{ id: 1 }] }");
 
 	let variant_ref = {

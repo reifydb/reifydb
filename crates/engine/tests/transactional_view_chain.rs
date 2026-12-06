@@ -19,33 +19,35 @@ use reifydb_value::{
 fn chain() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::src { id: int4, v: int4 }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::a { id: int4, v: int4 } AS { FROM ns::src | filter { v > 10 } }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::b { id: int4, v: int4 } AS { FROM ns::a | filter { v < 90 } }");
+	t.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::a { id: int32, v: int32 } AS { FROM ns::src | filter { v > 10 } }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::b { id: int32, v: int32 } AS { FROM ns::a | filter { v < 90 } }");
 	t
 }
 
 fn diamond() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::src { id: int4, v: int4 }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::lo { id: int4, v: int4 } AS { FROM ns::src | filter { v < 50 } }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::hi { id: int4, v: int4 } AS { FROM ns::src | filter { v > 20 } }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::both { id: int4, v: int4 } AS { FROM ns::lo | append { FROM ns::hi } }");
+	t.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::lo { id: int32, v: int32 } AS { FROM ns::src | filter { v < 50 } }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::hi { id: int32, v: int32 } AS { FROM ns::src | filter { v > 20 } }");
+	t.admin(
+		"CREATE TRANSACTIONAL VIEW ns::both { id: int32, v: int32 } AS { FROM ns::lo | append { FROM ns::hi } }",
+	);
 	t
 }
 
 fn dictionary_chain() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint4");
-	t.admin("CREATE TABLE ns::src { id: int4, sym: utf8 with { dictionary: ns::syms } }");
+	t.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint32");
+	t.admin("CREATE TABLE ns::src { id: int32, sym: utf8 with { dictionary: ns::syms } }");
 	t.admin(
-		"CREATE TRANSACTIONAL VIEW ns::a { id: int4, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::src }",
+		"CREATE TRANSACTIONAL VIEW ns::a { id: int32, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::src }",
 	);
-	t.admin("CREATE TRANSACTIONAL VIEW ns::b { id: int4, sym: utf8 } AS { FROM ns::a }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::b { id: int32, sym: utf8 } AS { FROM ns::a }");
 	t.admin(
-		"CREATE TRANSACTIONAL VIEW ns::c { id: int4, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::a }",
+		"CREATE TRANSACTIONAL VIEW ns::c { id: int32, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::a }",
 	);
 	t
 }
@@ -195,11 +197,11 @@ fn a_chain_created_and_written_in_one_admin_txn_is_maintained() {
 	// Both flows created earlier in the same txn must be found and ordered, or b stays empty.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::src { id: int4, v: int4 }");
+	t.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	for rql in [
-		"CREATE TRANSACTIONAL VIEW ns::a { id: int4, v: int4 } AS { FROM ns::src | filter { v > 10 } }",
-		"CREATE TRANSACTIONAL VIEW ns::b { id: int4, v: int4 } AS { FROM ns::a | filter { v < 90 } }",
+		"CREATE TRANSACTIONAL VIEW ns::a { id: int32, v: int32 } AS { FROM ns::src | filter { v > 10 } }",
+		"CREATE TRANSACTIONAL VIEW ns::b { id: int32, v: int32 } AS { FROM ns::a | filter { v < 90 } }",
 		"INSERT ns::src [{ id: 2, v: 50 }]",
 	] {
 		let r = txn.rql(rql, Params::None);
@@ -215,9 +217,9 @@ fn a_sort_value_change_upstream_reaches_the_downstream_view_as_one_row() {
 	// The sort value moves a's key; b must end with the new row and not keep the old one.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::src { id: int4, v: int4 }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::a { id: int4, v: int4 } AS { FROM ns::src | sort { v } }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::b { id: int4, v: int4 } AS { FROM ns::a }");
+	t.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::a { id: int32, v: int32 } AS { FROM ns::src | sort { v } }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::b { id: int32, v: int32 } AS { FROM ns::a }");
 	t.command("INSERT ns::src [{ id: 1, v: 10 }, { id: 2, v: 20 }]");
 	t.command("UPDATE ns::src { v: 90 } FILTER { id == 1 }");
 	assert_eq!(pairs(&t.query("FROM ns::a")), vec![(1, 90), (2, 20)]);

@@ -33,7 +33,7 @@ fn a_writer_racing_the_evictor_never_stops_the_process() {
 	// Batch size must exceed capacity: otherwise a live cursor reports backlog and stuck_slices proves no conflict.
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
-	test.admin("CREATE RINGBUFFER test::rb { v: int4 } WITH { time: processing, capacity: 64, row: { ttl: 1h } }");
+	test.admin("CREATE RINGBUFFER test::rb { v: int32 } WITH { time: processing, capacity: 64, row: { ttl: 1h } }");
 	test.set_config(ConfigKey::ExpireBatchSize, Value::Uint64(128));
 
 	let engine: &StandardEngine = test.inner();

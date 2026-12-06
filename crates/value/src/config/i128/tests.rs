@@ -9,7 +9,7 @@ fn casts_every_width_that_fits() {
 	let cfg = config(vec![
 		("a", Value::Int128(-170141183460469231731687303715884105728)),
 		("b", Value::Uint64(u64::MAX)),
-		("c", Value::Int4(-3)),
+		("c", Value::Int32(-3)),
 	]);
 	assert_eq!(cfg.i128("a").unwrap(), Some(i128::MIN), "Int128 round-trips through i128");
 	assert_eq!(cfg.i128("b").unwrap(), Some(u64::MAX as i128), "u64::MAX fits in i128");

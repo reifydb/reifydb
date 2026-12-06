@@ -15,7 +15,7 @@ CREATE TEST test::sha256_is_64_lowercase_hex {
     ASSERT { crypto::sha256('ABC') == text::lower(crypto::sha256('ABC')) }
 };
 
-CREATE TABLE test::maybe { id: int4, v: Option(utf8) };
+CREATE TABLE test::maybe { id: int32, v: Option(utf8) };
 INSERT test::maybe [{ id: 1, v: none }, { id: 2, v: 'abc' }];
 
 CREATE TEST test::sha256_of_none_is_none {

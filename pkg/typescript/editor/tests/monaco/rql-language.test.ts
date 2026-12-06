@@ -284,8 +284,8 @@ describe('RQL Monarch tokenization', () => {
     });
 
     describe('type keywords', () => {
-        it('int4 is type', () => {
-            const tokens = tokenizeLine(lexer, 'int4');
+        it('int32 is type', () => {
+            const tokens = tokenizeLine(lexer, 'int32');
             expect(tokens[0].type).toBe('type.rql');
         });
 
@@ -358,10 +358,10 @@ describe('RQL Monarch tokenization', () => {
 
     describe('real-world RQL statements', () => {
         it('CREATE TABLE with types', () => {
-            const tokens = tokenizeLine(lexer, 'CREATE TABLE test::data { id: int4, name: utf8, active: bool }');
+            const tokens = tokenizeLine(lexer, 'CREATE TABLE test::data { id: int32, name: utf8, active: bool }');
             const types = tokens.map(t => t.type);
             expect(types).toContain('keyword.rql');       // CREATE, TABLE
-            expect(types).toContain('type.rql');           // int4, utf8, bool
+            expect(types).toContain('type.rql');           // int32, utf8, bool
             expect(types).toContain('key.rql');            // id:, name:, active:
             expect(types).toContain('delimiter.curly.rql'); // { }
         });
@@ -385,11 +385,11 @@ describe('RQL Monarch tokenization', () => {
         });
 
         it('cast with scientific number and type', () => {
-            const tokens = tokenizeLine(lexer, 'cast(3.4028235e+38, float4)');
+            const tokens = tokenizeLine(lexer, 'cast(3.4028235e+38, float32)');
             const types = tokens.map(t => t.type);
             expect(types).toContain('keyword.rql');                  // cast
             expect(types).toContain('number.rql');                   // 3.4028235e+38
-            expect(types).toContain('type.rql');                     // float4
+            expect(types).toContain('type.rql');                     // float32
             expect(types).toContain('delimiter.parenthesis.rql');    // ( )
         });
 
@@ -442,20 +442,20 @@ describe('RQL Monarch tokenization', () => {
             expect(types).toContain('function.rql');               // trim_start
         });
 
-        it('Option(int4) type constructor', () => {
-            const tokens = tokenizeLine(lexer, 'Option(int4)');
+        it('Option(int32) type constructor', () => {
+            const tokens = tokenizeLine(lexer, 'Option(int32)');
             const types = tokens.map(t => t.type);
-            expect(types).toContain('type.rql');                     // Option, int4
+            expect(types).toContain('type.rql');                     // Option, int32
             expect(types).toContain('delimiter.parenthesis.rql');
         });
 
-        it('Option(int4): Option itself stays type, not function, despite being followed by (', () => {
-            const tokens = tokenizeLine(lexer, 'Option(int4)');
+        it('Option(int32): Option itself stays type, not function, despite being followed by (', () => {
+            const tokens = tokenizeLine(lexer, 'Option(int32)');
             expect(tokens[0].type).toBe('type.rql');
         });
 
-        it('List(int4): List itself stays type, not function, despite being followed by (', () => {
-            const tokens = tokenizeLine(lexer, 'List(int4)');
+        it('List(int32): List itself stays type, not function, despite being followed by (', () => {
+            const tokens = tokenizeLine(lexer, 'List(int32)');
             expect(tokens[0].type).toBe('type.rql');
         });
 
@@ -498,10 +498,10 @@ describe('RQL Monarch tokenization', () => {
             expect(types).toContain('type.rql');           // Option, decimal
         });
 
-        it('List(int4) container type', () => {
-            const tokens = tokenizeLine(lexer, 'List(int4)');
+        it('List(int32) container type', () => {
+            const tokens = tokenizeLine(lexer, 'List(int32)');
             const types = tokens.map(t => t.type);
-            expect(types).toContain('type.rql');           // List, int4
+            expect(types).toContain('type.rql');           // List, int32
         });
 
         it('filter with constant', () => {

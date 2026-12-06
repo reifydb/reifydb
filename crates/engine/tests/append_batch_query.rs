@@ -11,8 +11,8 @@ fn a_batch_query_with_append_reports_an_error_instead_of_panicking() {
 	// Append runs only in deferred views, so a batch query must refuse it with a diagnostic, never a panic.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::a { id: int4 }");
-	t.admin("CREATE TABLE test::b { id: int4 }");
+	t.admin("CREATE TABLE test::a { id: int32 }");
+	t.admin("CREATE TABLE test::b { id: int32 }");
 	t.command("INSERT test::a [{ id: 1 }]");
 	t.command("INSERT test::b [{ id: 2 }]");
 

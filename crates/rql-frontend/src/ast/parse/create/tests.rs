@@ -251,7 +251,7 @@ fn test_create_namespace_name_if_not_exists_with_backtick() {
 #[test]
 fn test_create_table_with_hyphen() {
 	let bump = Bump::new();
-	let source = "CREATE TABLE my-shape::my-table { id: Int4 }";
+	let source = "CREATE TABLE my-shape::my-table { id: Int32 }";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -278,7 +278,7 @@ fn test_create_table_with_hyphen() {
 #[test]
 fn test_create_ringbuffer_with_hyphen() {
 	let bump = Bump::new();
-	let source = "CREATE RINGBUFFER my-ns::my-buffer { id: Int4 } WITH { capacity: 100 }";
+	let source = "CREATE RINGBUFFER my-ns::my-buffer { id: Int32 } WITH { capacity: 100 }";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -307,7 +307,7 @@ fn test_create_ringbuffer_with_hyphen() {
 #[test]
 fn test_create_dictionary_with_hyphen() {
 	let bump = Bump::new();
-	let source = "CREATE DICTIONARY my-dict FOR Text AS Int4";
+	let source = "CREATE DICTIONARY my-dict FOR Text AS Int32";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -333,7 +333,7 @@ fn test_create_dictionary_with_hyphen() {
 #[test]
 fn test_create_table_with_hyphenated_columns() {
 	let bump = Bump::new();
-	let source = "CREATE TABLE test::user-data { user-id: Int4, user-name: Text }";
+	let source = "CREATE TABLE test::user-data { user-id: Int32, user-name: Text }";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -510,7 +510,7 @@ fn test_create_table() {
 fn test_create_table_with_auto_increment() {
 	let bump = Bump::new();
 	let source = r#"
-        create table test::users { id: int4 with { auto_increment }, name: utf8 }
+        create table test::users { id: int32 with { auto_increment }, name: utf8 }
     "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
@@ -538,7 +538,7 @@ fn test_create_table_with_auto_increment() {
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
 					AstType::Unconstrained(ident) => {
-						assert_eq!(ident.text(), "int4")
+						assert_eq!(ident.text(), "int32")
 					}
 					_ => panic!("Expected simple type"),
 				}
@@ -635,7 +635,7 @@ fn test_bare_create_view_defaults_to_deferred() {
 fn test_create_transactional_view() {
 	let bump = Bump::new();
 	let source = r#"
-        create transactional view test::myview{id: int4, name: utf8}
+        create transactional view test::myview{id: int32, name: utf8}
     "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
@@ -663,7 +663,7 @@ fn test_create_transactional_view() {
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
 					AstType::Unconstrained(ident) => {
-						assert_eq!(ident.text(), "int4")
+						assert_eq!(ident.text(), "int32")
 					}
 					_ => panic!("Expected simple type"),
 				}
@@ -690,7 +690,7 @@ fn test_create_transactional_view() {
 fn test_create_ringbuffer() {
 	let bump = Bump::new();
 	let source = r#"
-        create ringbuffer test::events { id: int4, data: utf8 } with { capacity: 10 }
+        create ringbuffer test::events { id: int32, data: utf8 } with { capacity: 10 }
     "#;
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
@@ -720,7 +720,7 @@ fn test_create_ringbuffer() {
 				assert_eq!(col.name.text(), "id");
 				match &col.ty {
 					AstType::Unconstrained(ident) => {
-						assert_eq!(ident.text(), "int4")
+						assert_eq!(ident.text(), "int32")
 					}
 					_ => panic!("Expected simple type"),
 				}
@@ -745,7 +745,7 @@ fn test_create_ringbuffer() {
 fn test_create_transactional_view_with_query() {
 	let bump = Bump::new();
 	let source = r#"
-        create transactional view test::myview{id: int4, name: utf8} as {
+        create transactional view test::myview{id: int32, name: utf8} as {
             from test::users
             where age > 18
         }
@@ -815,7 +815,7 @@ fn test_create_dictionary_basic() {
 #[test]
 fn test_create_dictionary_qualified() {
 	let bump = Bump::new();
-	let source = "CREATE DICTIONARY analytics::token_mints FOR Utf8 AS Uint4";
+	let source = "CREATE DICTIONARY analytics::token_mints FOR Utf8 AS Uint32";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -836,7 +836,7 @@ fn test_create_dictionary_qualified() {
 				_ => panic!("Expected unconstrained type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint4"),
+				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint32"),
 				_ => panic!("Expected unconstrained type"),
 			}
 		}
@@ -878,7 +878,7 @@ fn test_create_dictionary_blob_value() {
 #[test]
 fn test_create_dictionary_if_not_exists() {
 	let bump = Bump::new();
-	let source = "CREATE DICTIONARY IF NOT EXISTS token_mints FOR Utf8 AS Uint4";
+	let source = "CREATE DICTIONARY IF NOT EXISTS token_mints FOR Utf8 AS Uint32";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	let mut result = parser.parse().unwrap();
@@ -900,7 +900,7 @@ fn test_create_dictionary_if_not_exists() {
 				_ => panic!("Expected unconstrained type"),
 			}
 			match &dict.id_type {
-				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint4"),
+				AstType::Unconstrained(ty) => assert_eq!(ty.text(), "Uint32"),
 				_ => panic!("Expected unconstrained type"),
 			}
 		}
@@ -1122,30 +1122,30 @@ fn test_create_queue_with_only_the_dispatch_block() {
 
 #[test]
 fn test_create_queue_without_a_dispatch_block_is_rejected() {
-	let bare = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 }");
+	let bare = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 }");
 	assert!(bare.contains("dispatch block"), "got: {}", bare);
 
 	let other_options =
-		parse_queue_must_fail(r#"CREATE QUEUE ns::jobs { id: int4 } WITH { retention: { done: 7d } }"#);
+		parse_queue_must_fail(r#"CREATE QUEUE ns::jobs { id: int32 } WITH { retention: { done: 7d } }"#);
 	assert!(other_options.contains("dispatch block"), "got: {}", other_options);
 }
 
 #[test]
 fn test_create_queue_with_two_dispatch_blocks_is_rejected() {
-	let err = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, fifo: {} }");
+	let err = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, fifo: {} }");
 	assert!(err.contains("exactly one dispatch block"), "got: {}", err);
 }
 
 #[test]
 fn test_create_queue_rejects_dispatch_options_at_the_top_level() {
-	let err = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 } WITH { ordered_by: id }");
+	let err = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 } WITH { ordered_by: id }");
 	assert!(err.contains("ordered_by"), "got: {}", err);
 }
 
 #[test]
 fn test_create_queue_with_partition_by_only() {
 	let rendered = parse_queue_ast(
-		"CREATE QUEUE ns::jobs { id: int4, region: utf8 } WITH { partition: { by: { region, id } }, fifo: {} }",
+		"CREATE QUEUE ns::jobs { id: int32, region: utf8 } WITH { partition: { by: { region, id } }, fifo: {} }",
 	);
 
 	assert!(rendered.contains(r#"partition_by=["region", "id"]"#), "got: {}", rendered);
@@ -1154,7 +1154,7 @@ fn test_create_queue_with_partition_by_only() {
 
 #[test]
 fn test_create_queue_partitions_key_in_fifo_is_rejected() {
-	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: { partitions: 8 } }");
+	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: { partitions: 8 } }");
 
 	assert!(msg.contains("ordered_by"), "error should name the valid fifo key, got: {}", msg);
 	assert!(!msg.contains("'partitions'"), "the removed key must not be offered, got: {}", msg);
@@ -1162,14 +1162,14 @@ fn test_create_queue_partitions_key_in_fifo_is_rejected() {
 
 #[test]
 fn test_create_queue_partition_clause_must_name_by() {
-	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, partition: 4 }");
+	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, partition: 4 }");
 
 	assert!(!msg.is_empty(), "expected a parse error message");
 }
 
 #[test]
 fn test_create_queue_with_ordered_by_only() {
-	let rendered = parse_queue_ast("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: { ordered_by: id } }");
+	let rendered = parse_queue_ast("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: { ordered_by: id } }");
 
 	assert!(rendered.contains(r#"ordered_by=Some("id")"#), "got: {}", rendered);
 	assert!(rendered.contains("partition_by=[]"), "got: {}", rendered);
@@ -1178,7 +1178,7 @@ fn test_create_queue_with_ordered_by_only() {
 #[test]
 fn test_create_queue_with_done_ttl_only() {
 	let rendered =
-		parse_queue_ast(r#"CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+		parse_queue_ast(r#"CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#);
 
 	assert!(rendered.contains(r#"done=Some(Some("1h"))"#), "got: {}", rendered);
 	assert!(rendered.contains("retry=None"), "got: {}", rendered);
@@ -1186,14 +1186,14 @@ fn test_create_queue_with_done_ttl_only() {
 
 #[test]
 fn test_create_queue_with_partial_retry() {
-	let rendered = parse_queue_ast("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 2 } }");
+	let rendered = parse_queue_ast("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 2 } }");
 
 	assert!(rendered.contains(r#"retry=Some((Some("2"), None))"#), "got: {}", rendered);
 }
 
 #[test]
 fn test_create_queue_unknown_option_rejected() {
-	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, retain: 4 }");
+	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, retain: 4 }");
 
 	assert!(msg.contains("'fifo'"), "error should name the valid options, got: {}", msg);
 }
@@ -1201,7 +1201,7 @@ fn test_create_queue_unknown_option_rejected() {
 #[test]
 fn test_create_queue_unknown_done_key_rejected() {
 	let msg = parse_queue_must_fail(
-		r#"CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, retention: { dead: 7d } }"#,
+		r#"CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, retention: { dead: 7d } }"#,
 	);
 
 	assert!(msg.contains("done"), "error should name the valid done key, got: {}", msg);
@@ -1209,14 +1209,15 @@ fn test_create_queue_unknown_done_key_rejected() {
 
 #[test]
 fn test_create_queue_unknown_retry_key_rejected() {
-	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, retry: { tries: 3 } }");
+	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, retry: { tries: 3 } }");
 
 	assert!(msg.contains("attempts"), "error should name the valid retry keys, got: {}", msg);
 }
 
 #[test]
 fn test_create_queue_non_text_backoff_rejected() {
-	let msg = parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {}, retry: { backoff: 10 } }");
+	let msg =
+		parse_queue_must_fail("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {}, retry: { backoff: 10 } }");
 
 	assert!(!msg.is_empty(), "expected a parse error message");
 }
@@ -1336,7 +1337,7 @@ fn test_create_series_non_identifier_with_key_names_all_seven_keys() {
 #[test]
 fn test_create_table_rejects_column_block() {
 	let bump = Bump::new();
-	let source = "create table ns::t { id: int4 } with { column: { encoding: { d: { column: id } } } }";
+	let source = "create table ns::t { id: int32 } with { column: { encoding: { d: { column: id } } } }";
 	let tokens = tokenize(&bump, source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, source, tokens);
 	assert!(parser.parse().is_err());
@@ -1383,54 +1384,54 @@ fn rejected(source: &str) {
 #[test]
 fn the_event_keyword_carries_its_column_inside_the_parens() {
 	assert_eq!(
-		declared(r#"create table ns::trades { a: int4 } with { time: event(block_time) }"#),
+		declared(r#"create table ns::trades { a: int32 } with { time: event(block_time) }"#),
 		"event(block_time)"
 	);
 }
 
 #[test]
 fn the_processing_value_parses_through_the_same_key() {
-	assert_eq!(declared(r#"create table ns::audit { a: int4 } with { time: processing }"#), "processing");
+	assert_eq!(declared(r#"create table ns::audit { a: int32 } with { time: processing }"#), "processing");
 }
 
 #[test]
 fn the_none_value_parses_through_the_same_key() {
-	assert_eq!(declared(r#"create table ns::token { a: int4 } with { time: none }"#), "none");
+	assert_eq!(declared(r#"create table ns::token { a: int32 } with { time: none }"#), "none");
 }
 
 #[test]
 fn a_populator_column_may_be_named_with_a_keyword() {
-	assert_eq!(declared(r#"create table ns::t { a: int4 } with { time: event(event) }"#), "event(event)");
+	assert_eq!(declared(r#"create table ns::t { a: int32 } with { time: event(event) }"#), "event(event)");
 }
 
 #[test]
 fn event_without_a_column_does_not_parse() {
-	rejected(r#"create table ns::t { a: int4 } with { time: event }"#);
-	rejected(r#"create table ns::t { a: int4 } with { time: event() }"#);
+	rejected(r#"create table ns::t { a: int32 } with { time: event }"#);
+	rejected(r#"create table ns::t { a: int32 } with { time: event() }"#);
 }
 
 #[test]
 fn a_column_may_not_be_attached_to_none_or_processing() {
-	rejected(r#"create table ns::t { a: int4 } with { time: processing(at) }"#);
-	rejected(r#"create table ns::t { a: int4 } with { time: none(at) }"#);
+	rejected(r#"create table ns::t { a: int32 } with { time: processing(at) }"#);
+	rejected(r#"create table ns::t { a: int32 } with { time: none(at) }"#);
 }
 
 #[test]
 fn the_removed_ts_key_is_no_longer_accepted() {
-	rejected(r#"create table ns::t { a: int4 } with { ts: block_time }"#);
-	rejected(r#"create table ns::t { a: int4 } with { time: event(at), ts: at }"#);
+	rejected(r#"create table ns::t { a: int32 } with { ts: block_time }"#);
+	rejected(r#"create table ns::t { a: int32 } with { time: event(at), ts: at }"#);
 }
 
 #[test]
 fn an_unknown_time_value_is_rejected() {
-	rejected(r#"create table ns::t { a: int4 } with { time: wallclock }"#);
+	rejected(r#"create table ns::t { a: int32 } with { time: wallclock }"#);
 }
 
 #[test]
 fn a_source_object_may_omit_the_declaration_entirely() {
-	assert_eq!(declared(r#"create table ns::t { a: int4 }"#), "undeclared");
+	assert_eq!(declared(r#"create table ns::t { a: int32 }"#), "undeclared");
 	assert_eq!(
-		declared(r#"create table ns::t { a: int4 } with { partition: { by: { a } } }"#),
+		declared(r#"create table ns::t { a: int32 } with { partition: { by: { a } } }"#),
 		"undeclared",
 		"a WITH block that declares only other keys still leaves the time declaration empty"
 	);
@@ -1438,19 +1439,19 @@ fn a_source_object_may_omit_the_declaration_entirely() {
 
 #[test]
 fn every_source_object_accepts_the_declaration() {
-	assert_eq!(declared(r#"create table ns::t { a: int4 } with { time: event(at) }"#), "event(at)", "table");
+	assert_eq!(declared(r#"create table ns::t { a: int32 } with { time: event(at) }"#), "event(at)", "table");
 	assert_eq!(
-		declared(r#"create series ns::s { a: int4 } with { key: a, time: event(at) }"#),
+		declared(r#"create series ns::s { a: int32 } with { key: a, time: event(at) }"#),
 		"event(at)",
 		"series"
 	);
 	assert_eq!(
-		declared(r#"create ringbuffer ns::r { a: int4 } with { capacity: 10, time: event(at) }"#),
+		declared(r#"create ringbuffer ns::r { a: int32 } with { capacity: 10, time: event(at) }"#),
 		"event(at)",
 		"ringbuffer"
 	);
 	assert_eq!(
-		declared(r#"create queue ns::q { a: int4 } with { fifo: {}, time: event(at) }"#),
+		declared(r#"create queue ns::q { a: int32 } with { fifo: {}, time: event(at) }"#),
 		"event(at)",
 		"queue"
 	);
@@ -1459,9 +1460,9 @@ fn every_source_object_accepts_the_declaration() {
 #[test]
 fn a_view_rejects_a_time_declaration_outright() {
 	for source in [
-		r#"create deferred view ns::v { a: int4 } with { time: event(at) } as { from ns::t }"#,
-		r#"create deferred view ns::v { a: int4 } with { time: none } as { from ns::t }"#,
-		r#"create transactional view ns::v { a: int4 } with { time: processing } as { from ns::t }"#,
+		r#"create deferred view ns::v { a: int32 } with { time: event(at) } as { from ns::t }"#,
+		r#"create deferred view ns::v { a: int32 } with { time: none } as { from ns::t }"#,
+		r#"create transactional view ns::v { a: int32 } with { time: processing } as { from ns::t }"#,
 	] {
 		rejected(source);
 	}
@@ -1470,10 +1471,10 @@ fn a_view_rejects_a_time_declaration_outright() {
 #[test]
 fn a_storage_backed_view_rejects_a_time_declaration_too() {
 	for source in [
-		r#"create deferred ringbuffer view ns::v { a: int4 } with { capacity: 10, time: event(at) } as { from ns::t }"#,
-		r#"create transactional ringbuffer view ns::v { a: int4 } with { capacity: 10, time: none } as { from ns::t }"#,
-		r#"create deferred series view ns::v { a: int4 } with { key: a, time: event(at) } as { from ns::t }"#,
-		r#"create transactional series view ns::v { a: int4 } with { key: a, time: processing } as { from ns::t }"#,
+		r#"create deferred ringbuffer view ns::v { a: int32 } with { capacity: 10, time: event(at) } as { from ns::t }"#,
+		r#"create transactional ringbuffer view ns::v { a: int32 } with { capacity: 10, time: none } as { from ns::t }"#,
+		r#"create deferred series view ns::v { a: int32 } with { key: a, time: event(at) } as { from ns::t }"#,
+		r#"create transactional series view ns::v { a: int32 } with { key: a, time: processing } as { from ns::t }"#,
 	] {
 		rejected(source);
 	}
@@ -1482,7 +1483,7 @@ fn a_storage_backed_view_rejects_a_time_declaration_too() {
 #[test]
 fn an_unknown_with_key_is_still_rejected_and_lists_the_time_key() {
 	let bump = Bump::new();
-	let err = declared_in(&bump, r#"create table ns::t { a: int4 } with { bogus: 1 }"#).unwrap_err();
+	let err = declared_in(&bump, r#"create table ns::t { a: int32 } with { bogus: 1 }"#).unwrap_err();
 	let message = format!("{:?}", err.diagnostic());
 
 	assert!(message.contains("time"), "the diagnostic must offer `time`: {message}");
@@ -1499,9 +1500,9 @@ fn create_error(source: &str) -> String {
 
 fn both_ringbuffer_forms(eviction: &str) -> [String; 2] {
 	[
-		format!("create ringbuffer ns::r {{ a: int4 }} with {{ capacity: 1, {eviction} }}"),
+		format!("create ringbuffer ns::r {{ a: int32 }} with {{ capacity: 1, {eviction} }}"),
 		format!(
-			"create deferred ringbuffer view ns::v {{ a: int4 }} with {{ capacity: 1, {eviction} }} as {{ from ns::t }}"
+			"create deferred ringbuffer view ns::v {{ a: int32 }} with {{ capacity: 1, {eviction} }} as {{ from ns::t }}"
 		),
 	]
 }
@@ -1577,34 +1578,38 @@ fn every_ttl_form(row: &str, eviction: &str) -> [String; 8] {
 		", "
 	};
 	[
-		format!("create table ns::t {{ a: int4 }} with {{ {row}{sep}{eviction} }}"),
-		format!("create series ns::s {{ ts: datetime, a: int4 }} with {{ key: ts, {row}{sep}{eviction} }}"),
-		format!("create ringbuffer ns::r {{ a: int4 }} with {{ capacity: 1, {row}{sep}{eviction} }}"),
-		format!("create deferred view ns::v {{ a: int4 }} with {{ {row}{sep}{eviction} }} as {{ from ns::t }}"),
+		format!("create table ns::t {{ a: int32 }} with {{ {row}{sep}{eviction} }}"),
+		format!("create series ns::s {{ ts: datetime, a: int32 }} with {{ key: ts, {row}{sep}{eviction} }}"),
+		format!("create ringbuffer ns::r {{ a: int32 }} with {{ capacity: 1, {row}{sep}{eviction} }}"),
 		format!(
-			"create transactional view ns::v {{ a: int4 }} with {{ {row}{sep}{eviction} }} as {{ from ns::t }}"
+			"create deferred view ns::v {{ a: int32 }} with {{ {row}{sep}{eviction} }} as {{ from ns::t }}"
 		),
 		format!(
-			"create deferred ringbuffer view ns::v {{ a: int4 }} with {{ capacity: 1, {row}{sep}{eviction} }} as {{ from ns::t }}"
+			"create transactional view ns::v {{ a: int32 }} with {{ {row}{sep}{eviction} }} as {{ from ns::t }}"
 		),
 		format!(
-			"create deferred series view ns::v {{ ts: datetime, a: int4 }} with {{ key: ts, {row}{sep}{eviction} }} as {{ from ns::t }}"
+			"create deferred ringbuffer view ns::v {{ a: int32 }} with {{ capacity: 1, {row}{sep}{eviction} }} as {{ from ns::t }}"
 		),
-		format!("create deferred view ns::v {{ a: int4 }} with {{ {eviction}{sep}{row} }} as {{ from ns::t }}"),
+		format!(
+			"create deferred series view ns::v {{ ts: datetime, a: int32 }} with {{ key: ts, {row}{sep}{eviction} }} as {{ from ns::t }}"
+		),
+		format!(
+			"create deferred view ns::v {{ a: int32 }} with {{ {eviction}{sep}{row} }} as {{ from ns::t }}"
+		),
 	]
 }
 
 fn table_like_forms(eviction: &str) -> [String; 4] {
 	[
-		format!("create table ns::t {{ a: int4 }} with {{ row: {{ ttl: 1h }}, {eviction} }}"),
+		format!("create table ns::t {{ a: int32 }} with {{ row: {{ ttl: 1h }}, {eviction} }}"),
 		format!(
-			"create series ns::s {{ ts: datetime, a: int4 }} with {{ key: ts, row: {{ ttl: 1h }}, {eviction} }}"
+			"create series ns::s {{ ts: datetime, a: int32 }} with {{ key: ts, row: {{ ttl: 1h }}, {eviction} }}"
 		),
 		format!(
-			"create deferred view ns::v {{ a: int4 }} with {{ row: {{ ttl: 1h }}, {eviction} }} as {{ from ns::t }}"
+			"create deferred view ns::v {{ a: int32 }} with {{ row: {{ ttl: 1h }}, {eviction} }} as {{ from ns::t }}"
 		),
 		format!(
-			"create deferred series view ns::v {{ ts: datetime, a: int4 }} with {{ key: ts, row: {{ ttl: 1h }}, {eviction} }} as {{ from ns::t }}"
+			"create deferred series view ns::v {{ ts: datetime, a: int32 }} with {{ key: ts, row: {{ ttl: 1h }}, {eviction} }} as {{ from ns::t }}"
 		),
 	]
 }
@@ -1674,40 +1679,40 @@ fn eviction_consume_is_an_unknown_reason_on_every_form() {
 
 #[test]
 fn eviction_on_a_queue_is_rejected() {
-	let message = create_error("create queue ns::q { a: int4 } with { fifo: {}, eviction: { ttl: visible } }");
+	let message = create_error("create queue ns::q { a: int32 } with { fifo: {}, eviction: { ttl: visible } }");
 	assert!(message.contains("`eviction`"), "{message}");
 }
 
 #[test]
 fn eviction_is_listed_by_every_unknown_key_error_that_accepts_it() {
 	let cases = [
-		("create table ns::t { a: int4 } with { evict: x }", "'row', 'partition', 'time', or 'eviction'"),
+		("create table ns::t { a: int32 } with { evict: x }", "'row', 'partition', 'time', or 'eviction'"),
 		(
-			"create ringbuffer ns::r { a: int4 } with { capacity: 1, evict: x }",
+			"create ringbuffer ns::r { a: int32 } with { capacity: 1, evict: x }",
 			"'capacity', 'eviction', 'partition', 'row', or 'time'",
 		),
 		(
-			"create ringbuffer ns::r { a: int4 } with { capacity: 1, 1: x }",
+			"create ringbuffer ns::r { a: int32 } with { capacity: 1, 1: x }",
 			"'capacity', 'eviction', 'partition', or 'row'",
 		),
 		(
-			"create deferred ringbuffer view ns::v { a: int4 } with { capacity: 1, evict: x } as { from ns::t }",
+			"create deferred ringbuffer view ns::v { a: int32 } with { capacity: 1, evict: x } as { from ns::t }",
 			"'capacity', 'eviction', 'partition', or 'row'",
 		),
 		(
-			"create series ns::s { ts: datetime, a: int4 } with { key: ts, evict: x }",
+			"create series ns::s { ts: datetime, a: int32 } with { key: ts, evict: x }",
 			"'key', 'tag', 'precision', 'partition', 'row', 'time', 'eviction', or 'column'",
 		),
 		(
-			"create deferred series view ns::v { ts: datetime, a: int4 } with { key: ts, evict: x } as { from ns::t }",
+			"create deferred series view ns::v { ts: datetime, a: int32 } with { key: ts, evict: x } as { from ns::t }",
 			"'key', 'precision', 'partition', 'row', or 'eviction'",
 		),
 		(
-			"create deferred view ns::v { a: int4 } with { evict: x } as { from ns::t }",
+			"create deferred view ns::v { a: int32 } with { evict: x } as { from ns::t }",
 			"'eviction', 'partition', or 'row'",
 		),
 		(
-			"create transactional view ns::v { a: int4 } with { evict: x } as { from ns::t }",
+			"create transactional view ns::v { a: int32 } with { evict: x } as { from ns::t }",
 			"'eviction', 'partition', or 'row'",
 		),
 	];
@@ -1743,7 +1748,7 @@ fn group(source: &str, check: impl FnOnce(&AstViewStorageKind, &[Option<Eviction
 #[test]
 fn a_plain_group_is_a_table_and_keeps_its_partition() {
 	let source = format!(
-		"create deferred windowed view group ns::g {{ a: int4 }} with {{ partition: {{ by: {{ a }} }}, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed view group ns::g {{ a: int32 }} with {{ partition: {{ by: {{ a }} }}, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	);
 	group(&source, |kind, _| match kind {
 		AstViewStorageKind::Table {
@@ -1756,7 +1761,7 @@ fn a_plain_group_is_a_table_and_keeps_its_partition() {
 #[test]
 fn a_ringbuffer_group_carries_capacity_and_partition() {
 	let source = format!(
-		"create deferred windowed ringbuffer view group ns::g {{ a: int4 }} with {{ members: [ {{ view: ns::g1, duration: 1s }} ], capacity: 5, partition: {{ by: {{ a }} }} }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed ringbuffer view group ns::g {{ a: int32 }} with {{ members: [ {{ view: ns::g1, duration: 1s }} ], capacity: 5, partition: {{ by: {{ a }} }} }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	);
 	group(&source, |kind, _| match kind {
 		AstViewStorageKind::RingBuffer {
@@ -1773,7 +1778,7 @@ fn a_ringbuffer_group_carries_capacity_and_partition() {
 #[test]
 fn a_ringbuffer_group_refuses_capacity_eviction() {
 	let message = create_error(&format!(
-		"create deferred windowed ringbuffer view group ns::g {{ a: int4 }} with {{ members: [ {{ view: ns::g1, duration: 1s }} ], capacity: 5, eviction: {{ capacity: silent }} }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed ringbuffer view group ns::g {{ a: int32 }} with {{ members: [ {{ view: ns::g1, duration: 1s }} ], capacity: 5, eviction: {{ capacity: silent }} }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	));
 	assert!(message.contains("'ttl'"), "{message}");
 }
@@ -1781,7 +1786,7 @@ fn a_ringbuffer_group_refuses_capacity_eviction() {
 #[test]
 fn a_series_group_carries_key_and_precision() {
 	let source = format!(
-		"create deferred windowed series view group ns::g {{ a: int4, ts: datetime }} with {{ key: ts, precision: microsecond, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed series view group ns::g {{ a: int32, ts: datetime }} with {{ key: ts, precision: microsecond, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	);
 	group(&source, |kind, _| match kind {
 		AstViewStorageKind::Series {
@@ -1800,7 +1805,7 @@ fn a_series_group_carries_key_and_precision() {
 #[test]
 fn a_ttl_eviction_reaches_only_members_with_a_ttl() {
 	let source = format!(
-		"create deferred windowed view group ns::g {{ a: int4 }} with {{ eviction: {{ ttl: visible }}, members: [ {{ view: ns::g1, duration: 1s, row: {{ ttl: 1m }} }}, {{ view: ns::g2, duration: 2s, row: {{ persistent: true }} }}, {{ view: ns::g3, duration: 3s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed view group ns::g {{ a: int32 }} with {{ eviction: {{ ttl: visible }}, members: [ {{ view: ns::g1, duration: 1s, row: {{ ttl: 1m }} }}, {{ view: ns::g2, duration: 2s, row: {{ persistent: true }} }}, {{ view: ns::g3, duration: 3s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	);
 	group(&source, |_, evictions| {
 		assert_eq!(evictions, &[Some(EvictionVisibility::Visible), Some(EvictionVisibility::Silent), None]);
@@ -1810,7 +1815,7 @@ fn a_ttl_eviction_reaches_only_members_with_a_ttl() {
 #[test]
 fn a_ttl_eviction_with_no_member_ttl_is_rejected() {
 	let message = create_error(&format!(
-		"create deferred windowed view group ns::g {{ a: int4 }} with {{ eviction: {{ ttl: silent }}, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed view group ns::g {{ a: int32 }} with {{ eviction: {{ ttl: silent }}, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	));
 	assert!(message.contains("row: { ttl: .. }"), "{message}");
 }
@@ -1818,7 +1823,7 @@ fn a_ttl_eviction_with_no_member_ttl_is_rejected() {
 #[test]
 fn a_ringbuffer_group_without_capacity_is_rejected() {
 	let message = create_error(&format!(
-		"create deferred windowed ringbuffer view group ns::g {{ a: int4 }} with {{ members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed ringbuffer view group ns::g {{ a: int32 }} with {{ members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	));
 	assert!(message.contains("'capacity'"), "{message}");
 }
@@ -1828,19 +1833,19 @@ fn storage_keys_of_another_kind_are_rejected() {
 	for (source, listed) in [
 		(
 			format!(
-				"create deferred windowed view group ns::g {{ a: int4 }} with {{ capacity: 5, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+				"create deferred windowed view group ns::g {{ a: int32 }} with {{ capacity: 5, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 			),
 			"'members', 'partition', or 'eviction'",
 		),
 		(
 			format!(
-				"create deferred windowed ringbuffer view group ns::g {{ a: int4 }} with {{ capacity: 5, key: a, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+				"create deferred windowed ringbuffer view group ns::g {{ a: int32 }} with {{ capacity: 5, key: a, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 			),
 			"'members', 'capacity', 'partition', or 'eviction'",
 		),
 		(
 			format!(
-				"create deferred windowed series view group ns::g {{ a: int4 }} with {{ row: {{ ttl: 1m }}, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+				"create deferred windowed series view group ns::g {{ a: int32 }} with {{ row: {{ ttl: 1m }}, members: [ {{ view: ns::g1, duration: 1s }} ] }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 			),
 			"'members', 'key', 'precision', 'partition', or 'eviction'",
 		),
@@ -1853,7 +1858,7 @@ fn storage_keys_of_another_kind_are_rejected() {
 #[test]
 fn a_group_without_members_key_is_rejected() {
 	let message = create_error(&format!(
-		"create deferred windowed ringbuffer view group ns::g {{ a: int4 }} with {{ capacity: 5 }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
+		"create deferred windowed ringbuffer view group ns::g {{ a: int32 }} with {{ capacity: 5 }} {WINDOWED_VIEW_GROUP_STORAGE_AS}"
 	));
 	assert!(message.contains("'members'"), "{message}");
 }
@@ -1861,7 +1866,7 @@ fn a_group_without_members_key_is_rejected() {
 use crate::bump::BumpBox;
 
 fn parse_queue_view(with: &str) -> Result<(), ValueError> {
-	let source = format!("create deferred queue view ns::v {{ id: int4 }} with {{ {with} }} {QUEUE_VIEW_AS}");
+	let source = format!("create deferred queue view ns::v {{ id: int32 }} with {{ {with} }} {QUEUE_VIEW_AS}");
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, &source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, &source, tokens);
@@ -1871,7 +1876,7 @@ fn parse_queue_view(with: &str) -> Result<(), ValueError> {
 #[test]
 fn a_queue_view_carries_every_plain_queue_option_to_the_plan() {
 	let source = format!(
-		"create deferred queue view ns::v {{ id: int4 }} with {{ partition: {{ by: {{ id }} }}, fifo: {{ ordered_by: id }}, retention: {{ done: 1h }}, retry: {{ attempts: 3, backoff: 1s }} }} {QUEUE_VIEW_AS}"
+		"create deferred queue view ns::v {{ id: int32 }} with {{ partition: {{ by: {{ id }} }}, fifo: {{ ordered_by: id }}, retention: {{ done: 1h }}, retry: {{ attempts: 3, backoff: 1s }} }} {QUEUE_VIEW_AS}"
 	);
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, &source).unwrap().into_iter().collect();
@@ -1924,7 +1929,7 @@ fn a_queue_view_needs_exactly_one_dispatch_block() {
 #[test]
 fn a_transactional_queue_view_is_refused_rather_than_panicking() {
 	let source =
-		format!("create transactional queue view ns::v {{ id: int4 }} with {{ fifo: {{}} }} {QUEUE_VIEW_AS}");
+		format!("create transactional queue view ns::v {{ id: int32 }} with {{ fifo: {{}} }} {QUEUE_VIEW_AS}");
 	let bump = Bump::new();
 	let tokens = tokenize(&bump, &source).unwrap().into_iter().collect();
 	let mut parser = Parser::new(&bump, &source, tokens);

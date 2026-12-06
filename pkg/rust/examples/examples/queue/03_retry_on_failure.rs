@@ -20,7 +20,7 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		CREATE QUEUE jobs::charges {
-			order_id: int4
+			order_id: int32
 		} WITH { fifo: {}, retry: { attempts: 2, backoff: 1s } };
 		"#,
 		Params::None,

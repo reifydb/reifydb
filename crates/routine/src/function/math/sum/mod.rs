@@ -103,12 +103,12 @@ fn sum_type<'a>(input: ValueType, sums: impl Iterator<Item = &'a Value>) -> Valu
 		}
 		ValueType::Int1
 		| ValueType::Int2
-		| ValueType::Int4
+		| ValueType::Int32
 		| ValueType::Int64
 		| ValueType::Int128
 		| ValueType::Uint1
 		| ValueType::Uint2
-		| ValueType::Uint4
+		| ValueType::Uint32
 		| ValueType::Uint64
 		| ValueType::Uint128 => ValueType::promote(input.clone(), input),
 		other => other,
@@ -118,12 +118,12 @@ fn sum_type<'a>(input: ValueType, sums: impl Iterator<Item = &'a Value>) -> Valu
 fn widen(value: Value) -> Value {
 	match value {
 		Value::Int1(v) => Value::Int2(v.into()),
-		Value::Int2(v) => Value::Int4(v.into()),
-		Value::Int4(v) => Value::Int64(v.into()),
+		Value::Int2(v) => Value::Int32(v.into()),
+		Value::Int32(v) => Value::Int64(v.into()),
 		Value::Int64(v) => Value::Int128(v.into()),
 		Value::Uint1(v) => Value::Uint2(v.into()),
-		Value::Uint2(v) => Value::Uint4(v.into()),
-		Value::Uint4(v) => Value::Uint64(v.into()),
+		Value::Uint2(v) => Value::Uint32(v.into()),
+		Value::Uint32(v) => Value::Uint64(v.into()),
 		Value::Uint64(v) => Value::Uint128(v.into()),
 		other => other,
 	}

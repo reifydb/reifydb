@@ -9,21 +9,21 @@ use reifydb_value::params::Params;
 const SETUP: [&str; 6] = [
 	"CREATE NAMESPACE test",
 	"CREATE NAMESPACE members",
-	"CREATE TABLE test::dep_src { id: int4 }",
-	"CREATE TABLE test::dep_events { id: int4, ts: datetime, value: int4 } WITH { time: event(ts) }",
-	"CREATE EVENT test::dep_event { Fired { n: int4 } }",
+	"CREATE TABLE test::dep_src { id: int32 }",
+	"CREATE TABLE test::dep_events { id: int32, ts: datetime, value: int32 } WITH { time: event(ts) }",
+	"CREATE EVENT test::dep_event { Fired { n: int32 } }",
 	"CREATE PROCEDURE test::dep_proc AS { \"A\" }",
 ];
 
 const RECIPES: [(&str, &str, &str); 13] = [
-	("table", "table", "CREATE TABLE test::x { id: int4 }"),
-	("ring buffer", "ring buffer", "CREATE RINGBUFFER test::x { id: int4 } WITH { capacity: 4 }"),
-	("deferred view", "view", "CREATE DEFERRED VIEW test::x { id: int4 } AS { FROM test::dep_src }"),
-	("dictionary", "dictionary", "CREATE DICTIONARY test::x FOR utf8 AS uint4"),
-	("series", "series", "CREATE SERIES test::x { k: int64, v: int4 } WITH { key: k }"),
-	("queue", "queue", "CREATE QUEUE test::x { id: int4 } WITH { fifo: {} }"),
+	("table", "table", "CREATE TABLE test::x { id: int32 }"),
+	("ring buffer", "ring buffer", "CREATE RINGBUFFER test::x { id: int32 } WITH { capacity: 4 }"),
+	("deferred view", "view", "CREATE DEFERRED VIEW test::x { id: int32 } AS { FROM test::dep_src }"),
+	("dictionary", "dictionary", "CREATE DICTIONARY test::x FOR utf8 AS uint32"),
+	("series", "series", "CREATE SERIES test::x { k: int64, v: int32 } WITH { key: k }"),
+	("queue", "queue", "CREATE QUEUE test::x { id: int32 } WITH { fifo: {} }"),
 	("enum", "enum or event", "CREATE ENUM test::x { Active, Gone }"),
-	("event", "enum or event", "CREATE EVENT test::x { Fired { n: int4 } }"),
+	("event", "enum or event", "CREATE EVENT test::x { Fired { n: int32 } }"),
 	("procedure", "procedure", "CREATE PROCEDURE test::x AS { \"A\" }"),
 	(
 		"sink",
@@ -39,7 +39,7 @@ const RECIPES: [(&str, &str, &str); 13] = [
 	("binding", "binding", "CREATE GRPC BINDING test::x FOR test::dep_proc WITH { name: \"x_g\" }"),
 ];
 
-const QUEUE_VIEW: &str = r#"CREATE DEFERRED QUEUE VIEW test::q { id: int4, kind: utf8 } WITH {
+const QUEUE_VIEW: &str = r#"CREATE DEFERRED QUEUE VIEW test::q { id: int32, kind: utf8 } WITH {
 		partition: { by: { kind } },
 		fifo: { ordered_by: id },
 		retention: { done: 7d },
@@ -149,7 +149,7 @@ fn a_queue_view_still_creates_its_queue_under_its_own_name() {
 	// Without the queue partner the view's own queue is refused under the view's name.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { id: int4, kind: utf8 } WITH { time: processing }");
+	t.admin("CREATE TABLE test::src { id: int32, kind: utf8 } WITH { time: processing }");
 	t.admin(QUEUE_VIEW);
 	let (view, queue) = find(&t, "q");
 	assert!(view.is_some(), "view q must exist");
@@ -161,18 +161,18 @@ fn a_queue_view_name_is_refused_for_other_kinds_and_takes_none_of_theirs() {
 	// A wrong probe order names the queue; a partner rule without the id compare lets a queue view over a table.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { id: int4, kind: utf8 } WITH { time: processing }");
+	t.admin("CREATE TABLE test::src { id: int32, kind: utf8 } WITH { time: processing }");
 	t.admin(QUEUE_VIEW);
 	for rql in [
-		"CREATE TABLE test::q { id: int4 }",
-		"CREATE RINGBUFFER test::q { id: int4 } WITH { capacity: 4 }",
-		"CREATE SERIES test::q { k: int64, v: int4 } WITH { key: k }",
-		"CREATE DICTIONARY test::q FOR utf8 AS uint4",
+		"CREATE TABLE test::q { id: int32 }",
+		"CREATE RINGBUFFER test::q { id: int32 } WITH { capacity: 4 }",
+		"CREATE SERIES test::q { k: int64, v: int32 } WITH { key: k }",
+		"CREATE DICTIONARY test::q FOR utf8 AS uint32",
 	] {
 		assert_taken_by(&t, rql, "view");
 	}
 
-	t.admin("CREATE TABLE test::t { id: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32 }");
 	assert_taken_by(&t, &QUEUE_VIEW.replace("test::q", "test::t"), "table");
 	let (_, queue) = find(&t, "t");
 	assert!(queue.is_none(), "a refused queue view must leave no queue behind");
@@ -184,10 +184,10 @@ fn a_same_kind_duplicate_keeps_its_own_error() {
 	let t = prepared();
 	let group = "create deferred windowed view group test::win { c: int64 } with { members: [ { view: test::w5, duration: 5s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }";
 	for (first, second, code) in [
-		("CREATE TABLE test::x { id: int4 }", "CREATE TABLE test::x { id: int4 }", "CA_003"),
+		("CREATE TABLE test::x { id: int32 }", "CREATE TABLE test::x { id: int32 }", "CA_003"),
 		(
-			"CREATE DEFERRED VIEW test::v { id: int4 } AS { FROM test::dep_src }",
-			"CREATE DEFERRED VIEW test::v { id: int4 } AS { FROM test::dep_src }",
+			"CREATE DEFERRED VIEW test::v { id: int32 } AS { FROM test::dep_src }",
+			"CREATE DEFERRED VIEW test::v { id: int32 } AS { FROM test::dep_src }",
 			"CA_003",
 		),
 		("CREATE NAMESPACE test::n", "CREATE NAMESPACE test::n", "CA_001"),
@@ -203,12 +203,12 @@ fn a_same_kind_duplicate_keeps_its_own_error() {
 fn a_dropped_name_is_free_for_another_kind() {
 	// A probe that reads a stale row refuses a name its holder gave up.
 	let t = prepared();
-	t.admin("CREATE TABLE test::x { id: int4 }");
+	t.admin("CREATE TABLE test::x { id: int32 }");
 	t.admin("DROP TABLE test::x");
-	t.admin("CREATE RINGBUFFER test::x { id: int4 } WITH { capacity: 4 }");
+	t.admin("CREATE RINGBUFFER test::x { id: int32 } WITH { capacity: 4 }");
 	t.admin("CREATE NAMESPACE test::n");
 	t.admin("DROP NAMESPACE test::n");
-	t.admin("CREATE TABLE test::n { id: int4 }");
+	t.admin("CREATE TABLE test::n { id: int32 }");
 }
 
 #[test]
@@ -216,13 +216,13 @@ fn a_handler_still_creates_its_procedure_and_a_view_its_flow() {
 	// Handler and procedure must skip each other, and every flow caller must pass its partner, or these creates
 	// fail.
 	let t = prepared();
-	t.admin("CREATE TABLE test::src { id: int4, kind: utf8 } WITH { time: processing }");
+	t.admin("CREATE TABLE test::src { id: int32, kind: utf8 } WITH { time: processing }");
 	t.admin("CREATE HANDLER test::h ON test::dep_event::Fired { FROM test::dep_src }");
 	assert_eq!(count(&t, "from system::procedures filter {name == 'h'}"), 1, "the handler's procedure h");
 	assert_eq!(count(&t, "from system::handlers filter {name == 'h'}"), 1, "the handler h");
 
-	t.admin("CREATE DEFERRED VIEW test::d { id: int4 } AS { FROM test::dep_src }");
-	t.admin("CREATE TRANSACTIONAL VIEW test::tv { id: int4 } AS { FROM test::dep_src }");
+	t.admin("CREATE DEFERRED VIEW test::d { id: int32 } AS { FROM test::dep_src }");
+	t.admin("CREATE TRANSACTIONAL VIEW test::tv { id: int32 } AS { FROM test::dep_src }");
 	t.admin(QUEUE_VIEW);
 	t.admin("create deferred windowed view group test::g { c: int64 } with { members: [ { view: test::g::m1, duration: 5s, pane: 1s }, { view: test::g::m2, duration: 10s, pane: 1s } ] } as { from test::dep_events window rolling { c: math::count(id) } }");
 	for name in ["d", "tv", "q", "g"] {
@@ -235,11 +235,11 @@ fn a_handler_still_creates_its_procedure_and_a_view_its_flow() {
 fn an_object_and_a_namespace_under_one_name_are_refused_in_both_orders() {
 	// Without the namespace check or the namespace probe one order lets an object and a namespace share a name.
 	let t = prepared();
-	t.admin("CREATE TABLE test::x { id: int4 }");
+	t.admin("CREATE TABLE test::x { id: int32 }");
 	assert_taken_by(&t, "CREATE NAMESPACE test::x", "table");
 	t.admin("CREATE NAMESPACE test::y");
-	assert_taken_by(&t, "CREATE TABLE test::y { id: int4 }", "namespace");
-	t.admin("CREATE TABLE test::z { id: int4 }");
+	assert_taken_by(&t, "CREATE TABLE test::y { id: int32 }", "namespace");
+	t.admin("CREATE TABLE test::z { id: int32 }");
 	assert_taken_by(&t, "CREATE NAMESPACE test::z::deep", "table");
 }
 
@@ -247,10 +247,10 @@ fn an_object_and_a_namespace_under_one_name_are_refused_in_both_orders() {
 fn if_not_exists_forgives_only_the_same_kind() {
 	// An engine site that reads IF NOT EXISTS as a pass for any kind swallows the refusal.
 	let t = prepared();
-	t.admin("CREATE TABLE test::x { id: int4 }");
-	t.admin("CREATE TABLE IF NOT EXISTS test::x { id: int4 }");
+	t.admin("CREATE TABLE test::x { id: int32 }");
+	t.admin("CREATE TABLE IF NOT EXISTS test::x { id: int32 }");
 	assert_eq!(count(&t, "from system::tables filter {name == 'x'}"), 1, "the table stays one");
-	assert_taken_by(&t, "CREATE DICTIONARY IF NOT EXISTS test::x FOR utf8 AS uint4", "table");
+	assert_taken_by(&t, "CREATE DICTIONARY IF NOT EXISTS test::x FOR utf8 AS uint32", "table");
 	assert_taken_by(&t, "CREATE NAMESPACE IF NOT EXISTS test::x", "table");
 }
 
@@ -274,7 +274,7 @@ fn a_second_test_of_one_name_is_refused() {
 	let statement = "CREATE TEST test::t { FROM test::items | ASSERT { id > 0 } }";
 	let setup = |t: &TestEngine| {
 		t.admin("CREATE NAMESPACE test");
-		t.admin("CREATE TABLE test::items { id: int4 }");
+		t.admin("CREATE TABLE test::items { id: int32 }");
 	};
 	let tests_named_t = |t: &TestEngine| {
 		let catalog = t.inner().catalog();

@@ -10,7 +10,7 @@ fn test_ringbuffer_delete_partition_to_zero_removes_partition_metadata() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE RINGBUFFER test::rb { region: utf8, n: int4 } WITH { capacity: 2, partition: { by: { region } } }",
+		"CREATE RINGBUFFER test::rb { region: utf8, n: int32 } WITH { capacity: 2, partition: { by: { region } } }",
 	);
 
 	t.command(r#"INSERT test::rb [{ region: "us", n: 1 }, { region: "us", n: 2 }, { region: "eu", n: 100 }]"#);
@@ -35,7 +35,7 @@ fn test_ringbuffer_delete_partition_to_zero_then_refill_evicts_correctly() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE RINGBUFFER test::rb { region: utf8, n: int4 } WITH { capacity: 2, partition: { by: { region } } }",
+		"CREATE RINGBUFFER test::rb { region: utf8, n: int32 } WITH { capacity: 2, partition: { by: { region } } }",
 	);
 
 	t.command(r#"INSERT test::rb [{ region: "us", n: 1 }, { region: "us", n: 2 }, { region: "eu", n: 100 }]"#);

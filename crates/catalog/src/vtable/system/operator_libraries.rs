@@ -48,7 +48,7 @@ impl BaseVTable for SystemOperatorLibraries {
 		let capacity = infos.len();
 		let mut operators = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
 		let mut library_paths = ColumnBuilder::with_capacity(ValueType::Utf8, capacity);
-		let mut abis = ColumnBuilder::with_capacity(ValueType::Uint4, capacity);
+		let mut abis = ColumnBuilder::with_capacity(ValueType::Uint32, capacity);
 		let mut cap_inserts = ColumnBuilder::with_capacity(ValueType::Bool, capacity);
 		let mut cap_updates = ColumnBuilder::with_capacity(ValueType::Bool, capacity);
 		let mut cap_deletes = ColumnBuilder::with_capacity(ValueType::Bool, capacity);

@@ -5,9 +5,9 @@
 # Why: Ensures the compiler emits a per-level LET cascade and a nested object
 #      literal so deep nesting produces correctly-shaped output instead of a
 #      single NaturalJoin with flattened column names.
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8, from_id: int4 }')
-(admin 'CREATE TABLE accounts { id: int4, address: utf8, owner_id: int4 }')
-(admin 'CREATE TABLE owners { id: int4, name: utf8 }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8, from_id: int32 }')
+(admin 'CREATE TABLE accounts { id: int32, address: utf8, owner_id: int32 }')
+(admin 'CREATE TABLE owners { id: int32, name: utf8 }')
 (admin 'CREATE RELATIONSHIP from ON transactions(from_id) REFERENCES accounts(id) WITH { cardinality: "N:1" }')
 (admin 'CREATE RELATIONSHIP owner ON accounts(owner_id) REFERENCES owners(id) WITH { cardinality: "N:1" }')
 query 'CALL graphql::explain("query { transactions { hash from { address owner { name } } } }")'

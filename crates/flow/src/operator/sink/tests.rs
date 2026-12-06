@@ -21,12 +21,12 @@ use reifydb_value::value::{
 use super::*;
 
 fn single_field_shape() -> RowShape {
-	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("n".to_string(), ValueType::Int4)])
+	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("n".to_string(), ValueType::Int32)])
 }
 
 fn columns_with_stamps(created_at: i64, updated_at: i64, time: i64) -> RecordBatch {
-	let mut builder = ColumnBuilder::with_capacity(ValueType::Int4, 1);
-	builder.push_value(Value::Int4(7));
+	let mut builder = ColumnBuilder::with_capacity(ValueType::Int32, 1);
+	builder.push_value(Value::Int32(7));
 	let columns = batch(vec![builder.finish("n")]).unwrap();
 	let stamps = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64])) as ArrayRef),
@@ -92,9 +92,9 @@ fn target(name: &str, ty: ValueType) -> CatalogColumn {
 }
 
 fn n_with_an_extra_pool_column() -> RecordBatch {
-	let mut n = ColumnBuilder::with_capacity(ValueType::Int4, 2);
-	n.push_value(Value::Int4(7));
-	n.push_value(Value::Int4(8));
+	let mut n = ColumnBuilder::with_capacity(ValueType::Int32, 2);
+	n.push_value(Value::Int32(7));
+	n.push_value(Value::Int32(8));
 	let mut pool = ColumnBuilder::with_capacity(ValueType::Utf8, 2);
 	pool.push_value(Value::Utf8("a".to_string()));
 	pool.push_value(Value::Utf8("b".to_string()));
@@ -109,7 +109,7 @@ fn names(columns: &RecordBatch) -> Vec<String> {
 fn a_matching_column_is_reused_not_rebuilt() {
 	let columns = n_with_an_extra_pool_column();
 	let coerced =
-		coerce_columns(&columns, &[target("n", ValueType::Int4)], &RuntimeContext::testing(0, 0)).unwrap();
+		coerce_columns(&columns, &[target("n", ValueType::Int32)], &RuntimeContext::testing(0, 0)).unwrap();
 
 	assert_eq!(names(&coerced), vec!["n".to_string()], "only the target column survives, the extra is dropped");
 	let n = coerced.schema_ref().index_of("n").unwrap();

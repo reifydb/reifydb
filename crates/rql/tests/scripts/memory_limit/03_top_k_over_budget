@@ -5,7 +5,7 @@ set_config QUERY_BYTES 8
 ---
 ok
 
-admin 'create table test::wide3 { n: int4 }'
+admin 'create table test::wide3 { n: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

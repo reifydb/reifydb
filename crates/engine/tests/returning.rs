@@ -8,7 +8,7 @@ use reifydb_value::value::datetime::DateTime;
 fn test_table_insert_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 
 	let frames = t
 		.command(r#"INSERT test::t [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }] RETURNING { id, name }"#);
@@ -26,7 +26,7 @@ fn test_table_insert_returning() {
 fn test_table_update_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 	t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }]"#);
 
 	let frames = t.command(r#"UPDATE test::t { name: "Updated" } FILTER { id == 1 } RETURNING { id, name }"#);
@@ -42,7 +42,7 @@ fn test_table_update_returning() {
 fn test_table_delete_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 	t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }]"#);
 
 	let frames = t.command(r#"DELETE test::t FILTER { id == 1 } RETURNING { id, name }"#);
@@ -64,7 +64,7 @@ fn test_table_delete_returning() {
 fn test_ringbuffer_insert_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::rb { a: int4, b: utf8 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::rb { a: int32, b: utf8 } WITH { capacity: 10 }");
 
 	let frames = t.command(r#"INSERT test::rb [{ a: 1, b: "x" }] RETURNING { a, b }"#);
 	let frame = &frames[0];
@@ -79,7 +79,7 @@ fn test_ringbuffer_insert_returning() {
 fn test_ringbuffer_update_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::rb { a: int4, b: utf8 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::rb { a: int32, b: utf8 } WITH { capacity: 10 }");
 	t.command(r#"INSERT test::rb [{ a: 1, b: "x" }]"#);
 
 	let frames = t.command(r#"UPDATE test::rb { b: "y" } FILTER { a == 1 } RETURNING { a, b }"#);
@@ -95,7 +95,7 @@ fn test_ringbuffer_update_returning() {
 fn test_ringbuffer_delete_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::rb { a: int4, b: utf8 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::rb { a: int32, b: utf8 } WITH { capacity: 10 }");
 	t.command(r#"INSERT test::rb [{ a: 1, b: "x" }]"#);
 
 	let frames = t.command(r#"DELETE test::rb FILTER { a == 1 } RETURNING { a, b }"#);
@@ -111,7 +111,7 @@ fn test_ringbuffer_delete_returning() {
 fn test_table_insert_returning_computed() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { price: int4, qty: int4 }");
+	t.admin("CREATE TABLE test::t { price: int32, qty: int32 }");
 
 	let frames = t.command("INSERT test::t [{ price: 10, qty: 3 }] RETURNING { total: price * qty }");
 	let frame = &frames[0];
@@ -125,7 +125,7 @@ fn test_table_insert_returning_computed() {
 fn test_table_update_returning_empty() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 	t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }]"#);
 
 	let frames = t.command(r#"UPDATE test::t { name: "X" } FILTER { id == 999 } RETURNING { id }"#);
@@ -139,7 +139,7 @@ fn test_table_update_returning_empty() {
 fn test_table_insert_without_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 
 	let frames = t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }]"#);
 	let frame = &frames[0];
@@ -221,7 +221,7 @@ fn test_table_update_returning_decodes_dictionary_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
-	t.admin("CREATE TABLE test::t { id: int4, sym: utf8 with { dictionary: test::syms } }");
+	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 	t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }]"#);
 
 	let frames = t.command(r#"UPDATE test::t { sym: "beta" } FILTER { id == 1 } RETURNING { id, sym }"#);
@@ -238,7 +238,7 @@ fn test_table_delete_returning_decodes_dictionary_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
-	t.admin("CREATE TABLE test::t { id: int4, sym: utf8 with { dictionary: test::syms } }");
+	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 	t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }]"#);
 
 	let frames = t.command(r#"DELETE test::t FILTER { id == 1 } RETURNING { id, sym }"#);
@@ -256,7 +256,7 @@ fn test_ringbuffer_update_returning_decodes_dictionary_column() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
 	t.admin(
-		"CREATE RINGBUFFER test::rb { a: int4, sym: utf8 with { dictionary: test::syms } } WITH { capacity: 10 }",
+		"CREATE RINGBUFFER test::rb { a: int32, sym: utf8 with { dictionary: test::syms } } WITH { capacity: 10 }",
 	);
 	t.command(r#"INSERT test::rb [{ a: 1, sym: "alpha" }]"#);
 
@@ -273,7 +273,7 @@ fn test_ringbuffer_delete_returning_decodes_dictionary_column() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
 	t.admin(
-		"CREATE RINGBUFFER test::rb { a: int4, sym: utf8 with { dictionary: test::syms } } WITH { capacity: 10 }",
+		"CREATE RINGBUFFER test::rb { a: int32, sym: utf8 with { dictionary: test::syms } } WITH { capacity: 10 }",
 	);
 	t.command(r#"INSERT test::rb [{ a: 1, sym: "alpha" }]"#);
 
@@ -337,7 +337,7 @@ fn test_table_update_returning_reports_the_stored_row() {
 	// and must keep doing so.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, val: int64 }");
+	t.admin("CREATE TABLE test::t { id: int32, val: int64 }");
 	t.command("INSERT test::t [{ id: 1, val: 42 }]");
 
 	t.mock_clock().advance_millis(5_000);
@@ -375,7 +375,7 @@ fn test_queue_insert_returning_decodes_dictionary_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
-	t.admin("CREATE QUEUE test::q { id: int4, sym: utf8 with { dictionary: test::syms } } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::q { id: int32, sym: utf8 with { dictionary: test::syms } } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::q [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);
 	let rows: Vec<_> = frames[0].rows().collect();
@@ -391,7 +391,7 @@ fn test_table_insert_returning_decodes_dictionary_column() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint2");
-	t.admin("CREATE TABLE test::t { id: int4, sym: utf8 with { dictionary: test::syms } }");
+	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 
 	let frames = t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);
 	let rows: Vec<_> = frames[0].rows().collect();

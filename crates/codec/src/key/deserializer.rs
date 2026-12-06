@@ -406,9 +406,9 @@ impl<'a> KeyDeserializer<'a> {
 					})?;
 				Ok(Value::none_of(inner))
 			}
-			ValueKind::Float4 => {
+			ValueKind::Float32 => {
 				let f = self.read_f32()?;
-				Ok(Value::Float4(OrderedF32::try_from(f).map_err(|e| {
+				Ok(Value::Float32(OrderedF32::try_from(f).map_err(|e| {
 					ValueError::from(TypeError::SerdeKeycode {
 						message: format!("invalid f32 at offset {}: {}", self.offset, e),
 					})
@@ -425,13 +425,13 @@ impl<'a> KeyDeserializer<'a> {
 			ValueKind::Bool => Ok(Value::Bool(self.read_bool()?)),
 			ValueKind::Int1 => Ok(Value::Int1(self.read_i8()?)),
 			ValueKind::Int2 => Ok(Value::Int2(self.read_i16()?)),
-			ValueKind::Int4 => Ok(Value::Int4(self.read_i32()?)),
+			ValueKind::Int32 => Ok(Value::Int32(self.read_i32()?)),
 			ValueKind::Int64 => Ok(Value::Int64(self.read_i64()?)),
 			ValueKind::Int128 => Ok(Value::Int128(self.read_i128()?)),
 			ValueKind::Utf8 => Ok(Value::Utf8(self.read_str()?)),
 			ValueKind::Uint1 => Ok(Value::Uint1(self.read_u8()?)),
 			ValueKind::Uint2 => Ok(Value::Uint2(self.read_u16()?)),
-			ValueKind::Uint4 => Ok(Value::Uint4(self.read_u32()?)),
+			ValueKind::Uint32 => Ok(Value::Uint32(self.read_u32()?)),
 			ValueKind::Uint64 => Ok(Value::Uint64(self.read_u64()?)),
 			ValueKind::Uint128 => Ok(Value::Uint128(self.read_u128()?)),
 			ValueKind::Date => Ok(Value::Date(self.read_date()?)),

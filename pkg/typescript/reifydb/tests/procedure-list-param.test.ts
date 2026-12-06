@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 import { describe, expect, it } from 'vitest'
-import { Int4Value, ListValue, Shape } from '@reifydb/core'
+import { Int32Value, ListValue, Shape } from '@reifydb/core'
 import { Reifydb } from '../src/reifydb'
 import { storeClient } from '../src/store-client'
 
-const rowShape = Shape.object({ id: Shape.int4(), position: Shape.int4() })
+const rowShape = Shape.object({ id: Shape.int32(), position: Shape.int32() })
 
 function build(body: string) {
   return Reifydb.memory()
@@ -14,15 +14,15 @@ function build(body: string) {
       name: 'init',
       statements: [
         'create namespace app',
-        'create table app::t { id: int4, position: int4 }',
-        `create procedure app::add_all { ids: list(int4) } as { ${body} }`,
+        'create table app::t { id: int32, position: int32 }',
+        `create procedure app::add_all { ids: list(int32) } as { ${body} }`,
       ],
     })
     .build()
 }
 
 function ids(...values: number[]): ListValue {
-  return new ListValue(values.map(value => new Int4Value(value)))
+  return new ListValue(values.map(value => new Int32Value(value)))
 }
 
 describe('procedure list parameter over the native bridge', () => {
@@ -37,7 +37,7 @@ describe('procedure list parameter over the native bridge', () => {
   it('accepts an empty typed list and runs the loop zero times', async () => {
     // An update that removes no regions sends an empty list, so rejecting it would fail every edit that only adds.
     const client = storeClient(build('for $id in $ids { insert app::t [{ id: $id, position: 0 }] }'))
-    await client.command('call app::add_all($ids)', { ids: new ListValue([], 'Int4') }, [])
+    await client.command('call app::add_all($ids)', { ids: new ListValue([], 'Int32') }, [])
     const [rows] = await client.query('from app::t map { id, position }', null, [rowShape])
     expect(rows).toEqual([])
   })

@@ -77,9 +77,9 @@ fn a_variable_lowers_to_the_field_and_array_of_the_old_path() {
 	// The field must be named after the variable and typed from its value, never after the stored column.
 	let mut recorded = Recorded::load("a_variable_lowers_to_the_field_and_array_of_the_old_path");
 	let env = Env::with_symbols(symbols(vec![
-		("x", Variable::scalar(Value::Int4(7))),
+		("x", Variable::scalar(Value::Int32(7))),
 		("t", Variable::scalar(Value::Utf8("abc".to_string()))),
-		("1", Variable::scalar(Value::Int4(9))),
+		("1", Variable::scalar(Value::Int32(9))),
 	]));
 
 	for (text, name, expected) in [("$x", "x", "7"), ("$t", "t", "abc"), ("$1", "1", "9")] {
@@ -116,7 +116,7 @@ fn env_a_frame_and_a_closure_variable_fail_with_the_same_error_as_the_old_path()
 		"RUNTIME_002 \"\" Variable 'c' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("f", Variable::columns(scalar_batch(vec![factory::int4("a", [1, 2])]).unwrap())),
+		("f", Variable::columns(scalar_batch(vec![factory::int32("a", [1, 2])]).unwrap())),
 		("c", closure()),
 	]));
 
@@ -151,7 +151,7 @@ fn a_record_field_lowers_to_the_value_field_and_type_of_the_old_path() {
 	]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
-		Variable::columns(scalar_batch(vec![factory::int4("a", [7]), factory::utf8("b", ["abc"])]).unwrap()),
+		Variable::columns(scalar_batch(vec![factory::int32("a", [7]), factory::utf8("b", ["abc"])]).unwrap()),
 	)]));
 
 	for (field, expected) in [("a", "7"), ("b", "abc")] {
@@ -171,7 +171,7 @@ fn a_missing_record_field_fails_with_the_same_available_fields() {
 	let mut recorded = Recorded::inline(&["RUNTIME_009 \"\" Field 'c' not found on variable 'r' []"]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
-		Variable::columns(scalar_batch(vec![factory::int4("a", [7]), factory::utf8("b", ["abc"])]).unwrap()),
+		Variable::columns(scalar_batch(vec![factory::int32("a", [7]), factory::utf8("b", ["abc"])]).unwrap()),
 	)]));
 	let expression = field_access(variable("$r"), "c");
 
@@ -191,7 +191,7 @@ fn a_field_on_a_one_field_record_or_a_closure_fails_with_no_available_fields() {
 		"RUNTIME_009 \"\" Field 'a' not found on variable 'c' []",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("s", Variable::columns(scalar_batch(vec![factory::int4("a", [7])]).unwrap())),
+		("s", Variable::columns(scalar_batch(vec![factory::int32("a", [7])]).unwrap())),
 		("c", closure()),
 	]));
 
@@ -221,8 +221,8 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 			"e",
 			Variable::columns(
 				scalar_batch(vec![
-					factory::int4("a", Vec::<i32>::new()),
-					factory::int4("b", Vec::<i32>::new()),
+					factory::int32("a", Vec::<i32>::new()),
+					factory::int32("b", Vec::<i32>::new()),
 				])
 				.unwrap(),
 			),
@@ -230,7 +230,7 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 		(
 			"n",
 			Variable::columns(
-				scalar_batch(vec![factory::int4_optional("a", [None]), factory::int4("b", [1])])
+				scalar_batch(vec![factory::int32_optional("a", [None]), factory::int32("b", [1])])
 					.unwrap(),
 			),
 		),
@@ -256,7 +256,7 @@ fn a_field_on_a_for_iterator_or_an_undefined_variable_fails_as_the_old_path() {
 	let env = Env::with_symbols(symbols(vec![(
 		"i",
 		Variable::ForIterator {
-			batch: scalar_batch(vec![factory::int4("a", [1, 2])]).unwrap(),
+			batch: scalar_batch(vec![factory::int32("a", [1, 2])]).unwrap(),
 			index: 0,
 		},
 	)]));
@@ -280,13 +280,13 @@ fn one_lowered_expr_keeps_the_first_variable_value_after_the_symbol_changes() {
 		"Field { name: \"x\", data_type: Int32 } [\"1\", \"1\"]",
 		"Field { name: \"x\", data_type: Int32 } [\"1\", \"1\"]",
 	]);
-	let mut env = Env::with_symbols(symbols(vec![("x", Variable::scalar(Value::Int4(1)))]));
+	let mut env = Env::with_symbols(symbols(vec![("x", Variable::scalar(Value::Int32(1)))]));
 	let lowered = LoweredExpr::new(variable("$x"), "test");
 
 	assert_eq!(strings(&lowered.evaluate(&env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
 	assert_eq!(values_of(&recorded.next()), vec!["1", "1"]);
 
-	env.symbols.set("x".to_string(), Variable::scalar(Value::Int4(2)), false).unwrap();
+	env.symbols.set("x".to_string(), Variable::scalar(Value::Int32(2)), false).unwrap();
 
 	assert_eq!(strings(&lowered.evaluate(&env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
 	assert_eq!(values_of(&recorded.next()), vec!["1", "1"]);
@@ -295,8 +295,9 @@ fn one_lowered_expr_keeps_the_first_variable_value_after_the_symbol_changes() {
 #[test]
 fn a_parameter_lowers_with_the_rest_of_its_expression() {
 	// A parameter must keep the between beside it answering per row over a nullable column.
-	let env = Env::with_symbols(symbols(vec![("1", Variable::scalar(Value::Int4(99)))]));
-	let input = batch(vec![factory::int4_optional("a", [Some(5), None, Some(20)]), factory::int4("id", [1, 2, 3])]);
+	let env = Env::with_symbols(symbols(vec![("1", Variable::scalar(Value::Int32(99)))]));
+	let input =
+		batch(vec![factory::int32_optional("a", [Some(5), None, Some(20)]), factory::int32("id", [1, 2, 3])]);
 	let parameter = Expression::Parameter(ParameterExpression::Ordinal {
 		fragment: frag("$1"),
 	});
@@ -311,16 +312,16 @@ fn a_parameter_lowers_with_the_rest_of_its_expression() {
 fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 	// A type literal must keep the between beside it answering per row over a nullable column.
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int4_optional("a", [Some(5), None, Some(20)])]);
-	let int4 = || {
+	let input = batch(vec![factory::int32_optional("a", [Some(5), None, Some(20)])]);
+	let int32 = || {
 		Expression::Type(TypeExpression {
-			fragment: frag("int4"),
-			ty: ValueType::Int4,
+			fragment: frag("int32"),
+			ty: ValueType::Int32,
 			constraint: None,
 		})
 	};
 	let expression =
-		and(between(column("a"), number("2"), number("10")), call("is::type", vec![column("a"), int4()]));
+		and(between(column("a"), number("2"), number("10")), call("is::type", vec![column("a"), int32()]));
 
 	let lowered = env.lowered(&expression, input).unwrap();
 

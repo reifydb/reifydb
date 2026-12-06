@@ -989,7 +989,7 @@ pub fn rolling_out_shape() -> RowShape {
 		vec![
 			field("group", ValueType::Utf8),
 			field("rolling_sum", ValueType::Float64),
-			field("windows", ValueType::Uint4),
+			field("windows", ValueType::Uint32),
 		],
 	)
 }
@@ -999,7 +999,7 @@ pub fn top_out_shape() -> RowShape {
 		RowFamily::Table,
 		vec![
 			field("group", ValueType::Utf8),
-			field("rank", ValueType::Uint4),
+			field("rank", ValueType::Uint32),
 			field("trader", ValueType::Uint64),
 			field("volume", ValueType::Float64),
 		],
@@ -1026,7 +1026,7 @@ pub fn velocity_out_shape() -> RowShape {
 			field("group", ValueType::Utf8),
 			field("recent", ValueType::Float64),
 			field("baseline", ValueType::Float64),
-			field("windows", ValueType::Uint4),
+			field("windows", ValueType::Uint32),
 		],
 	)
 }

@@ -17,9 +17,9 @@ fn a_view_aggregate_over_a_column_named_like_a_type_reads_the_column() {
 	// type here either.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::latency { g: int4, duration: int4 }");
+	db.admin("CREATE TABLE app::latency { g: int32, duration: int32 }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::total { g: int4, total: int4 } AS { FROM app::latency | aggregate { total: math::sum(duration) } by { g } }",
+		"CREATE DEFERRED VIEW app::total { g: int32, total: int32 } AS { FROM app::latency | aggregate { total: math::sum(duration) } by { g } }",
 	);
 
 	db.command("INSERT app::latency [{ g: 1, duration: 5 }, { g: 1, duration: 7 }]");

@@ -43,7 +43,7 @@ mod from_column {
 		let columns = vec![
 			make_column(1, "a", ValueType::Int1, 0),
 			make_column(2, "b", ValueType::Int2, 1),
-			make_column(3, "c", ValueType::Int4, 2),
+			make_column(3, "c", ValueType::Int32, 2),
 		];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());
@@ -54,14 +54,14 @@ mod from_column {
 		assert_eq!(shape.fields()[1].name, "b");
 		assert_eq!(shape.fields()[1].constraint.get_type(), ValueType::Int2);
 		assert_eq!(shape.fields()[2].name, "c");
-		assert_eq!(shape.fields()[2].constraint.get_type(), ValueType::Int4);
+		assert_eq!(shape.fields()[2].constraint.get_type(), ValueType::Int32);
 	}
 
 	#[test]
 	fn test_from_column_preserves_field_order() {
 		let columns = vec![
 			make_column(1, "first", ValueType::Utf8, 0),
-			make_column(2, "second", ValueType::Int4, 1),
+			make_column(2, "second", ValueType::Int32, 1),
 			make_column(3, "third", ValueType::Bool, 2),
 		];
 
@@ -70,7 +70,7 @@ mod from_column {
 		assert_eq!(shape.fields()[0].name, "first");
 		assert_eq!(shape.fields()[0].constraint.get_type(), ValueType::Utf8);
 		assert_eq!(shape.fields()[1].name, "second");
-		assert_eq!(shape.fields()[1].constraint.get_type(), ValueType::Int4);
+		assert_eq!(shape.fields()[1].constraint.get_type(), ValueType::Int32);
 		assert_eq!(shape.fields()[2].name, "third");
 		assert_eq!(shape.fields()[2].constraint.get_type(), ValueType::Bool);
 	}
@@ -80,7 +80,7 @@ mod from_column {
 		let columns = vec![
 			make_column(1, "f0", ValueType::Uint1, 0),
 			make_column(2, "f1", ValueType::Uint2, 1),
-			make_column(3, "f2", ValueType::Uint4, 2),
+			make_column(3, "f2", ValueType::Uint32, 2),
 			make_column(4, "f3", ValueType::Uint64, 3),
 			make_column(5, "f4", ValueType::Uint128, 4),
 		];
@@ -91,7 +91,7 @@ mod from_column {
 			vec![
 				RowShapeField::unconstrained("f0", ValueType::Uint1),
 				RowShapeField::unconstrained("f1", ValueType::Uint2),
-				RowShapeField::unconstrained("f2", ValueType::Uint4),
+				RowShapeField::unconstrained("f2", ValueType::Uint32),
 				RowShapeField::unconstrained("f3", ValueType::Uint64),
 				RowShapeField::unconstrained("f4", ValueType::Uint128),
 			],
@@ -125,11 +125,11 @@ mod from_column {
 			make_column(1, "f0", ValueType::Bool, 0),
 			make_column(2, "f1", ValueType::Int1, 1),
 			make_column(3, "f2", ValueType::Int2, 2),
-			make_column(4, "f3", ValueType::Int4, 3),
+			make_column(4, "f3", ValueType::Int32, 3),
 			make_column(5, "f4", ValueType::Int64, 4),
 			make_column(6, "f5", ValueType::Uint1, 5),
 			make_column(7, "f6", ValueType::Uint2, 6),
-			make_column(8, "f7", ValueType::Uint4, 7),
+			make_column(8, "f7", ValueType::Uint32, 7),
 			make_column(9, "f8", ValueType::Uint64, 8),
 		];
 

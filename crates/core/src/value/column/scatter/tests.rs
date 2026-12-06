@@ -12,9 +12,9 @@ use super::{merge_rows, scatter_merge};
 use crate::value::column::{factory, nulls::with_nulls};
 
 #[test]
-fn scatter_merge_all_mapped_int4() {
-	let a = factory::int4("a", [10, 20, 30, 40]);
-	let b = factory::int4("b", [90, 80, 70, 60]);
+fn scatter_merge_all_mapped_int32() {
+	let a = factory::int32("a", [10, 20, 30, 40]);
+	let b = factory::int32("b", [90, 80, 70, 60]);
 	let then_mask = BooleanBuffer::from(vec![true, false, true, false]);
 	let else_mask = BooleanBuffer::from(vec![false, true, false, true]);
 
@@ -28,17 +28,17 @@ fn scatter_merge_all_mapped_int4() {
 	)
 	.unwrap();
 	let merged = ColumnView::try_from(&merged).unwrap();
-	assert!(matches!(merged.data, ViewData::Int4(_)));
-	assert_eq!(merged.get_value(0), Value::Int4(10));
-	assert_eq!(merged.get_value(1), Value::Int4(80));
-	assert_eq!(merged.get_value(2), Value::Int4(30));
-	assert_eq!(merged.get_value(3), Value::Int4(60));
+	assert!(matches!(merged.data, ViewData::Int32(_)));
+	assert_eq!(merged.get_value(0), Value::Int32(10));
+	assert_eq!(merged.get_value(1), Value::Int32(80));
+	assert_eq!(merged.get_value(2), Value::Int32(30));
+	assert_eq!(merged.get_value(3), Value::Int32(60));
 }
 
 #[test]
 fn scatter_merge_unmapped_promotes_to_option() {
-	let a = factory::int4("a", [10, 20, 30]);
-	let b = factory::int4("b", [90, 80, 70]);
+	let a = factory::int32("a", [10, 20, 30]);
+	let b = factory::int32("b", [90, 80, 70]);
 
 	let then_mask = BooleanBuffer::from(vec![true, false, true]);
 	let else_mask = BooleanBuffer::from(vec![false, false, false]);
@@ -54,9 +54,9 @@ fn scatter_merge_unmapped_promotes_to_option() {
 	.unwrap();
 	let merged = ColumnView::try_from(&merged).unwrap();
 	assert!(merged.logical_nulls().is_some());
-	assert_eq!(merged.get_value(0), Value::Int4(10));
-	assert_eq!(merged.get_value(1), Value::none_of(ValueType::Int4));
-	assert_eq!(merged.get_value(2), Value::Int4(30));
+	assert_eq!(merged.get_value(0), Value::Int32(10));
+	assert_eq!(merged.get_value(1), Value::none_of(ValueType::Int32));
+	assert_eq!(merged.get_value(2), Value::Int32(30));
 }
 
 #[test]
@@ -129,8 +129,8 @@ fn merge_rows_keeps_the_type_default_under_an_unselected_row() {
 
 #[test]
 fn merge_rows_keeps_an_all_valid_column_nullable() {
-	let old = with_nulls(factory::int4("a", [1, 2]), NullBuffer::new_valid(2)).unwrap();
-	let new = factory::int4("a", [8, 9]);
+	let old = with_nulls(factory::int32("a", [1, 2]), NullBuffer::new_valid(2)).unwrap();
+	let new = factory::int32("a", [8, 9]);
 	let mask = BooleanBuffer::from(vec![true, false]);
 
 	let merged =
@@ -139,14 +139,14 @@ fn merge_rows_keeps_an_all_valid_column_nullable() {
 	let merged = ColumnView::try_from(&merged).unwrap();
 
 	assert!(merged.is_nullable());
-	assert_eq!(merged.get_value(0), Value::Int4(8));
-	assert_eq!(merged.get_value(1), Value::Int4(2));
+	assert_eq!(merged.get_value(0), Value::Int32(8));
+	assert_eq!(merged.get_value(1), Value::Int32(2));
 }
 
 #[test]
 fn scatter_merge_clamps_inputs_shorter_than_the_total_length() {
-	let a = factory::int4("a", [10, 20]);
-	let b = factory::int4("b", [90, 80]);
+	let a = factory::int32("a", [10, 20]);
+	let b = factory::int32("b", [90, 80]);
 	let then_mask = BooleanBuffer::from(vec![true, false, true]);
 	let else_mask = BooleanBuffer::from(vec![false, true, false]);
 
@@ -161,7 +161,7 @@ fn scatter_merge_clamps_inputs_shorter_than_the_total_length() {
 	.unwrap();
 	let merged = ColumnView::try_from(&merged).unwrap();
 
-	assert_eq!(merged.get_value(0), Value::Int4(10));
-	assert_eq!(merged.get_value(1), Value::Int4(80));
-	assert_eq!(merged.get_value(2), Value::Int4(0));
+	assert_eq!(merged.get_value(0), Value::Int32(10));
+	assert_eq!(merged.get_value(1), Value::Int32(80));
+	assert_eq!(merged.get_value(2), Value::Int32(0));
 }

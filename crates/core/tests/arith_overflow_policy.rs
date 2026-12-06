@@ -39,8 +39,8 @@ fn the_none_policy_turns_an_overflowing_row_into_none_and_keeps_the_rest() {
 #[test]
 fn the_none_policy_turns_a_division_by_zero_into_none() {
 	// A zero divisor must not raise under the none policy, otherwise math::div_none errors where it should not.
-	let left = factory::int4("l", [10, 10]);
-	let right = factory::int4("r", [0, 5]);
+	let left = factory::int32("l", [10, 10]);
+	let right = factory::int32("r", [0, 5]);
 
 	let result = div_columns(&policy(Overflow::None), &left, &right, || Fragment::internal("div")).unwrap();
 

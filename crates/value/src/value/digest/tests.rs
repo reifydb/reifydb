@@ -129,7 +129,7 @@ fn new_rejects_inner_types_outside_ints_floats_and_duration() {
 		ValueType::DECIMAL,
 		ValueType::Any,
 		ValueType::DictionaryId,
-		ValueType::Option(Box::new(ValueType::Int4)),
+		ValueType::Option(Box::new(ValueType::Int32)),
 		ValueType::List(Box::new(ValueType::Float64)),
 	];
 	for inner in rejected {
@@ -293,17 +293,17 @@ fn nan_input_panics_instead_of_landing_in_a_bucket() {
 #[test]
 fn add_value_converts_each_supported_type() {
 	let cases = [
-		(ValueType::Float4, Value::float4(1.5f32), 1.5),
+		(ValueType::Float32, Value::float32(1.5f32), 1.5),
 		(ValueType::Float64, Value::float64(-2.25), -2.25),
 		(ValueType::Float64, Value::float64(f64::INFINITY), f64::INFINITY),
 		(ValueType::Int1, Value::Int1(-7), -7.0),
 		(ValueType::Int2, Value::Int2(300), 300.0),
-		(ValueType::Int4, Value::Int4(-70_000), -70_000.0),
+		(ValueType::Int32, Value::Int32(-70_000), -70_000.0),
 		(ValueType::Int64, Value::Int64(1 << 40), (1u64 << 40) as f64),
 		(ValueType::Int128, Value::Int128(-(1i128 << 100)), -((1u128 << 100) as f64)),
 		(ValueType::Uint1, Value::Uint1(200), 200.0),
 		(ValueType::Uint2, Value::Uint2(60_000), 60_000.0),
-		(ValueType::Uint4, Value::Uint4(4_000_000_000), 4_000_000_000.0),
+		(ValueType::Uint32, Value::Uint32(4_000_000_000), 4_000_000_000.0),
 		(ValueType::Uint64, Value::Uint64(u64::MAX), u64::MAX as f64),
 		(ValueType::Uint128, Value::Uint128(u128::MAX), u128::MAX as f64),
 		(ValueType::Duration, Value::Duration(Duration::from_milliseconds(1_500).unwrap()), 1.5e9),
@@ -325,9 +325,9 @@ fn add_value_rejects_a_value_of_another_type() {
 	let mut digest = built(10_000, &[1.0]);
 	let before = digest.clone();
 	let cases = [
-		(Value::Int4(1), ValueType::Int4),
+		(Value::Int32(1), ValueType::Int32),
 		(Value::utf8("1"), ValueType::Utf8),
-		(Value::float4(1.0f32), ValueType::Float4),
+		(Value::float32(1.0f32), ValueType::Float32),
 		(Value::none_of(ValueType::Float64), ValueType::Option(Box::new(ValueType::Float64))),
 	];
 	for (value, actual) in cases {
@@ -418,9 +418,9 @@ fn duration_whose_nanoseconds_overflow_i64_fails() {
 
 #[test]
 fn percentile_value_is_float64_or_duration_from_the_inner_type() {
-	let mut ints = Digest::new(ValueType::Int4, 10_000).unwrap();
+	let mut ints = Digest::new(ValueType::Int32, 10_000).unwrap();
 	assert_eq!(ints.percentile_value(0.5).unwrap(), Value::none_of(ValueType::Float64));
-	ints.add_value(&Value::Int4(40)).unwrap();
+	ints.add_value(&Value::Int32(40)).unwrap();
 	assert_eq!(ints.percentile_value(0.5).unwrap(), Value::float64(ints.percentile(0.5).unwrap()));
 
 	let mut durations = Digest::new(ValueType::Duration, 10_000).unwrap();
@@ -501,7 +501,7 @@ fn merge_and_unmerge_reject_another_accuracy_or_inner_type() {
 	let mut digest = built(10_000, &[1.0, 2.0]);
 	let before = digest.clone();
 	let other_accuracy = built(20_000, &[1.0]);
-	let other_inner = Digest::new(ValueType::Int4, 10_000).unwrap();
+	let other_inner = Digest::new(ValueType::Int32, 10_000).unwrap();
 	for other in [&other_accuracy, &other_inner] {
 		assert!(matches!(digest.merge(other), Err(DigestError::MergeMismatch { .. })));
 		assert!(matches!(digest.unmerge(other), Err(DigestError::MergeMismatch { .. })));
@@ -517,7 +517,7 @@ fn merge_and_unmerge_reject_another_accuracy_or_inner_type() {
 	};
 	assert_eq!(
 		(left_inner, left_accuracy, right_inner, right_accuracy),
-		(ValueType::Float64, 10_000, ValueType::Int4, 10_000)
+		(ValueType::Float64, 10_000, ValueType::Int32, 10_000)
 	);
 	assert_eq!(digest, before);
 }

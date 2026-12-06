@@ -6,9 +6,9 @@ import {isOptionType, unwrapOptionType, optionDepth, innerOfOption, BaseType, Op
 describe('isOptionType', () => {
     it('should return false for BaseType string', () => {
         const baseTypes: BaseType[] = [
-            'Blob', 'Bool', 'Decimal', 'Float4', 'Float64',
-            'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
-            'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128',
+            'Blob', 'Bool', 'Decimal', 'Float32', 'Float64',
+            'Int1', 'Int2', 'Int32', 'Int64', 'Int128',
+            'Uint1', 'Uint2', 'Uint32', 'Uint64', 'Uint128',
             'Utf8', 'Date', 'DateTime', 'Time', 'Duration',
             'Uuid4', 'Uuid7', 'IdentityId', 'None'
         ];
@@ -18,12 +18,12 @@ describe('isOptionType', () => {
     });
 
     it('should return true for {Option: BaseType}', () => {
-        const opt: OptionType = {Option: 'Int4'};
+        const opt: OptionType = {Option: 'Int32'};
         expect(isOptionType(opt)).toBe(true);
     });
 
     it('should return true for nested {Option: {Option: BaseType}}', () => {
-        const nested: Type = {Option: {Option: 'Int4'}};
+        const nested: Type = {Option: {Option: 'Int32'}};
         expect(isOptionType(nested)).toBe(true);
     });
 
@@ -39,9 +39,9 @@ describe('isOptionType', () => {
 describe('unwrapOptionType', () => {
     it('should return BaseType unchanged', () => {
         const baseTypes: BaseType[] = [
-            'Blob', 'Bool', 'Decimal', 'Float4', 'Float64',
-            'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
-            'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128',
+            'Blob', 'Bool', 'Decimal', 'Float32', 'Float64',
+            'Int1', 'Int2', 'Int32', 'Int64', 'Int128',
+            'Uint1', 'Uint2', 'Uint32', 'Uint64', 'Uint128',
             'Utf8', 'Date', 'DateTime', 'Time', 'Duration',
             'Uuid4', 'Uuid7', 'IdentityId', 'None'
         ];
@@ -50,8 +50,8 @@ describe('unwrapOptionType', () => {
         }
     });
 
-    it('should unwrap {Option: "Int4"} to "Int4"', () => {
-        expect(unwrapOptionType({Option: 'Int4'})).toBe('Int4');
+    it('should unwrap {Option: "Int32"} to "Int32"', () => {
+        expect(unwrapOptionType({Option: 'Int32'})).toBe('Int32');
     });
 
     it('should unwrap {Option: "Bool"} to "Bool"', () => {
@@ -62,8 +62,8 @@ describe('unwrapOptionType', () => {
         expect(unwrapOptionType({Option: 'Utf8'})).toBe('Utf8');
     });
 
-    it('should recursively unwrap nested {Option: {Option: "Int4"}} to "Int4"', () => {
-        expect(unwrapOptionType({Option: {Option: 'Int4'}})).toBe('Int4');
+    it('should recursively unwrap nested {Option: {Option: "Int32"}} to "Int32"', () => {
+        expect(unwrapOptionType({Option: {Option: 'Int32'}})).toBe('Int32');
     });
 
     it('should recursively unwrap deeply nested options', () => {
@@ -74,20 +74,20 @@ describe('unwrapOptionType', () => {
 
 describe('optionDepth', () => {
     it('is zero for a base type', () => {
-        expect(optionDepth('Int4')).toBe(0);
+        expect(optionDepth('Int32')).toBe(0);
         expect(optionDepth('None')).toBe(0);
     });
 
     it('counts every Option layer', () => {
-        expect(optionDepth({Option: 'Int4'})).toBe(1);
-        expect(optionDepth({Option: {Option: 'Int4'}})).toBe(2);
+        expect(optionDepth({Option: 'Int32'})).toBe(1);
+        expect(optionDepth({Option: {Option: 'Int32'}})).toBe(2);
         expect(optionDepth({Option: {Option: {Option: 'Utf8'}}})).toBe(3);
     });
 });
 
 describe('innerOfOption', () => {
     it('removes exactly one layer, keeping the rest nested', () => {
-        expect(innerOfOption({Option: 'Int4'})).toBe('Int4');
-        expect(innerOfOption({Option: {Option: 'Int4'}})).toEqual({Option: 'Int4'});
+        expect(innerOfOption({Option: 'Int32'})).toBe('Int32');
+        expect(innerOfOption({Option: {Option: 'Int32'}})).toEqual({Option: 'Int32'});
     });
 });

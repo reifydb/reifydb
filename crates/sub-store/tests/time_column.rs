@@ -105,8 +105,8 @@ fn datetime_at(columns: &RecordBatch, name: &str, row: usize) -> DateTime {
 fn a_timed_table_block_carries_time_and_a_timeless_one_does_not() {
 	// A timeless block given #time holds a zero-row column; a timed block without it loses the declared clock.
 	let mut db = db();
-	db.admin("CREATE TABLE test::timed { id: int4, at: datetime } WITH { time: event(at) }");
-	db.admin("CREATE TABLE test::timeless { id: int4, at: datetime }");
+	db.admin("CREATE TABLE test::timed { id: int32, at: datetime } WITH { time: event(at) }");
+	db.admin("CREATE TABLE test::timeless { id: int32, at: datetime }");
 	for table in ["timed", "timeless"] {
 		db.command(&format!(
 			"INSERT test::{table} [{{id: 1, at: @2020-01-01T00:00:01Z}}, {{id: 2, at: @2020-01-01T00:00:02Z}}, \
@@ -154,8 +154,8 @@ fn a_timed_table_block_carries_time_and_a_timeless_one_does_not() {
 		let mut ids = BTreeSet::new();
 		for row in 0..3 {
 			let id = match column_view(&batch, "id").expect("id view").expect("id column").get_value(row) {
-				Value::Int4(v) => v,
-				other => panic!("row {row}: expected Int4, got {other:?}"),
+				Value::Int32(v) => v,
+				other => panic!("row {row}: expected Int32, got {other:?}"),
 			};
 			assert_eq!(datetime_at(&batch, "at", row), at(id as u64), "row {row}: populator value");
 			assert_eq!(
@@ -259,7 +259,7 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 }
 
 fn stamped(created: DateTime, timed: bool) -> RecordBatch {
-	let columns = batch::batch(vec![factory::int4("id", [1, 2])]).expect("id batch");
+	let columns = batch::batch(vec![factory::int32("id", [1, 2])]).expect("id batch");
 	let columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1)
 		.expect("#rownum");
 	let columns =
@@ -279,7 +279,7 @@ fn a_timed_block_refuses_a_batch_without_time() {
 	// Writing it would pair a zero-row #time with full columns, silently in builds without assertions.
 	let created = DateTime::from_ymd_hms(2020, 1, 1, 0, 0, 0).unwrap();
 	let batch = stamped(created, false);
-	let mut schema = vec![("id".to_string(), ValueType::Int4)];
+	let mut schema = vec![("id".to_string(), ValueType::Int32)];
 	schema.extend(system_column_schema(&TimeSource::Processing, false));
 
 	let err = block_data_from_batches(schema, vec![batch], CommitVersion(1), &Compressor::new(new_session()))
@@ -294,7 +294,7 @@ fn a_timeless_block_refuses_a_batch_that_carries_time() {
 	// Dropping the stamps would hide that the rows and the object's time declaration disagree.
 	let created = DateTime::from_ymd_hms(2020, 1, 1, 0, 0, 0).unwrap();
 	let batch = stamped(created, true);
-	let mut schema = vec![("id".to_string(), ValueType::Int4)];
+	let mut schema = vec![("id".to_string(), ValueType::Int32)];
 	schema.extend(system_column_schema(&TimeSource::None, false));
 
 	let err = block_data_from_batches(schema, vec![batch], CommitVersion(1), &Compressor::new(new_session()))

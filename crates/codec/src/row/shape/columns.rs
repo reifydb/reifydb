@@ -48,22 +48,24 @@ impl RowShape {
 				(ValueType::Bool, ViewData::Bool(a)) => typed(self, rows, index, view, |row, i| {
 					self.set::<bool>(row, index, a.value(i))
 				}),
-				(ValueType::Float4, ViewData::Float4(a)) => typed(self, rows, index, view, |row, i| {
-					let value = a.value(i);
-					if value.is_nan() {
-						self.set_none(row, index);
-					} else {
-						self.set::<f32>(
-							row,
-							index,
-							if value == 0.0 {
-								0.0
-							} else {
-								value
-							},
-						);
-					}
-				}),
+				(ValueType::Float32, ViewData::Float32(a)) => {
+					typed(self, rows, index, view, |row, i| {
+						let value = a.value(i);
+						if value.is_nan() {
+							self.set_none(row, index);
+						} else {
+							self.set::<f32>(
+								row,
+								index,
+								if value == 0.0 {
+									0.0
+								} else {
+									value
+								},
+							);
+						}
+					})
+				}
 				(ValueType::Float64, ViewData::Float64(a)) => {
 					typed(self, rows, index, view, |row, i| {
 						let value = a.value(i);
@@ -88,7 +90,7 @@ impl RowShape {
 				(ValueType::Int2, ViewData::Int2(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<i16>(row, index, a.value(i)))
 				}
-				(ValueType::Int4, ViewData::Int4(a)) => {
+				(ValueType::Int32, ViewData::Int32(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<i32>(row, index, a.value(i)))
 				}
 				(ValueType::Int64, ViewData::Int64(a)) => {
@@ -106,7 +108,7 @@ impl RowShape {
 				(ValueType::Uint2, ViewData::Uint2(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<u16>(row, index, a.value(i)))
 				}
-				(ValueType::Uint4, ViewData::Uint4(a)) => {
+				(ValueType::Uint32, ViewData::Uint32(a)) => {
 					typed(self, rows, index, view, |row, i| self.set::<u32>(row, index, a.value(i)))
 				}
 				(ValueType::Uint64, ViewData::Uint64(a)) => {

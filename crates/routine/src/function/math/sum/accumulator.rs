@@ -243,10 +243,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Int2(container) => {
-				sum_arm!(self, column, groups, container.values(), i32, Int4);
+				sum_arm!(self, column, groups, container.values(), i32, Int32);
 				Ok(())
 			}
-			ViewData::Int4(container) => {
+			ViewData::Int32(container) => {
 				sum_arm!(self, column, groups, container.values(), i64, Int64);
 				Ok(())
 			}
@@ -264,10 +264,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint2(container) => {
-				sum_arm!(self, column, groups, container.values(), u32, Uint4);
+				sum_arm!(self, column, groups, container.values(), u32, Uint32);
 				Ok(())
 			}
-			ViewData::Uint4(container) => {
+			ViewData::Uint32(container) => {
 				sum_arm!(self, column, groups, container.values(), u64, Uint64);
 				Ok(())
 			}
@@ -280,8 +280,8 @@ impl Accumulator for SumAccumulator {
 				sum_arm!(self, column, groups, values, u128, Uint128);
 				Ok(())
 			}
-			ViewData::Float4(container) => {
-				sum_arm_float!(self, column, groups, container.values(), f32, Float4, Value::float4);
+			ViewData::Float32(container) => {
+				sum_arm_float!(self, column, groups, container.values(), f32, Float32, Value::float32);
 				Ok(())
 			}
 			ViewData::Float64(container) => {
@@ -336,10 +336,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Int2(container) => {
-				sub_arm!(self, column, groups, container.values(), i32, Int4);
+				sub_arm!(self, column, groups, container.values(), i32, Int32);
 				Ok(())
 			}
-			ViewData::Int4(container) => {
+			ViewData::Int32(container) => {
 				sub_arm!(self, column, groups, container.values(), i64, Int64);
 				Ok(())
 			}
@@ -357,10 +357,10 @@ impl Accumulator for SumAccumulator {
 				Ok(())
 			}
 			ViewData::Uint2(container) => {
-				sub_arm!(self, column, groups, container.values(), u32, Uint4);
+				sub_arm!(self, column, groups, container.values(), u32, Uint32);
 				Ok(())
 			}
-			ViewData::Uint4(container) => {
+			ViewData::Uint32(container) => {
 				sub_arm!(self, column, groups, container.values(), u64, Uint64);
 				Ok(())
 			}
@@ -373,8 +373,8 @@ impl Accumulator for SumAccumulator {
 				sub_arm!(self, column, groups, values, u128, Uint128);
 				Ok(())
 			}
-			ViewData::Float4(container) => {
-				sub_arm_float!(self, column, groups, container.values(), f32, Float4, Value::float4);
+			ViewData::Float32(container) => {
+				sub_arm_float!(self, column, groups, container.values(), f32, Float32, Value::float32);
 				Ok(())
 			}
 			ViewData::Float64(container) => {

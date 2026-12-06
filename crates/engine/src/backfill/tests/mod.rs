@@ -283,7 +283,7 @@ fn text(value: &str) -> Value {
 }
 
 fn pairs(rows: &[(i32, i32)]) -> Vec<Vec<Value>> {
-	rows.iter().map(|&(a, b)| vec![Value::Int4(a), Value::Int4(b)]).collect()
+	rows.iter().map(|&(a, b)| vec![Value::Int32(a), Value::Int32(b)]).collect()
 }
 
 fn names(batch: &RecordBatch) -> Vec<String> {
@@ -405,7 +405,7 @@ fn assert_matches_from(
 fn table_with_history(db: &Db) {
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }, { id: 4, v: 40 }, { id: 5, v: 50 }, { id: 6, v: 60 }]",
 	]);
 	db.commit(&["UPDATE ns::t { v: 21 } FILTER { id == 2 }", "DELETE ns::t FILTER { id == 3 }"]);
@@ -419,7 +419,7 @@ fn table_with_history(db: &Db) {
 fn six_rows(db: &Db) -> CommitVersion {
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }, { id: 4, v: 40 }, { id: 5, v: 50 }, { id: 6, v: 60 }]",
 	])
 }
@@ -443,7 +443,7 @@ fn a_table_backfill_at_v_equals_from_at_v_after_inserts_updates_and_deletes() {
 	let rows = assert_matches_from(&changes, t, v, &from, &DROPPED);
 	assert_eq!(user_values(&changes), pairs(&[(1, 10), (2, 21), (4, 40), (5, 51), (7, 70)]));
 	for row in &rows {
-		let touched = row.values[0] == Value::Int4(2) || row.values[0] == Value::Int4(5);
+		let touched = row.values[0] == Value::Int32(2) || row.values[0] == Value::Int32(5);
 		assert_eq!(
 			row.updated > row.created,
 			touched,
@@ -467,8 +467,8 @@ fn a_table_with_a_time_source_carries_time_from_the_stored_row() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::e { id: int4, at: datetime, n: int4 } WITH { time: event(at) }",
-		"CREATE TABLE ns::p { id: int4, n: int4 } WITH { time: processing }",
+		"CREATE TABLE ns::e { id: int32, at: datetime, n: int32 } WITH { time: event(at) }",
+		"CREATE TABLE ns::p { id: int32, n: int32 } WITH { time: processing }",
 		"INSERT ns::e [{ id: 1, at: cast('2024-01-01T00:00:00Z', datetime), n: 1 }, { id: 2, at: cast('2024-02-01T00:00:00Z', datetime), n: 2 }, { id: 3, at: cast('2024-03-01T00:00:00Z', datetime), n: 3 }]",
 		"INSERT ns::p [{ id: 1, n: 1 }, { id: 2, n: 2 }, { id: 3, n: 3 }]",
 	]);
@@ -507,8 +507,8 @@ fn a_transactional_view_backfill_equals_from_the_view() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::t FILTER { v > 15 } }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE TRANSACTIONAL VIEW ns::v { id: int32, v: int32 } AS { FROM ns::t FILTER { v > 15 } }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }, { id: 4, v: 40 }]",
 	]);
 	db.commit(&["UPDATE ns::t { v: 31 } FILTER { id == 3 }", "DELETE ns::t FILTER { id == 4 }"]);
@@ -527,8 +527,8 @@ fn a_deferred_view_backfill_equals_from_the_view() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE DEFERRED VIEW ns::dv { id: int4, v: int4 } AS { FROM ns::t }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE DEFERRED VIEW ns::dv { id: int32, v: int32 } AS { FROM ns::t }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }, { id: 4, v: 40 }]",
 	]);
 	db.mirror("t", "dv");
@@ -563,7 +563,7 @@ fn a_ringbuffer_backfill_equals_from_after_eviction_updates_and_deletes() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE RINGBUFFER ns::rb { a: int4, b: int4 } WITH { capacity: 5 }",
+		"CREATE RINGBUFFER ns::rb { a: int32, b: int32 } WITH { capacity: 5 }",
 		"INSERT ns::rb [{ a: 1, b: 10 }, { a: 2, b: 20 }, { a: 3, b: 30 }]",
 	]);
 	db.commit(&["UPDATE ns::rb { b: 21 } FILTER { a == 2 }", "DELETE ns::rb FILTER { a == 3 }"]);
@@ -583,7 +583,7 @@ fn a_series_backfill_equals_from_after_updates_and_deletes() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int32 } WITH { key: ts }",
 		"INSERT ns::s [{ ts: 1, val: 1 }, { ts: 2, val: 2 }, { ts: 3, val: 3 }, { ts: 4, val: 4 }]",
 	]);
 	db.commit(&["UPDATE ns::s { val: 20 } FILTER { ts == 2 }", "DELETE ns::s FILTER { ts == 3 }"]);
@@ -595,7 +595,7 @@ fn a_series_backfill_equals_from_after_updates_and_deletes() {
 	assert_matches_from(&changes, s, v, &from, &DROPPED);
 	let expected: Vec<Vec<Value>> = [(1, 1), (2, 20), (4, 4), (5, 5)]
 		.iter()
-		.map(|&(ts, val)| vec![Value::Int64(ts), Value::Int4(val)])
+		.map(|&(ts, val)| vec![Value::Int64(ts), Value::Int32(val)])
 		.collect();
 	assert_eq!(user_values(&changes), expected);
 }
@@ -607,7 +607,7 @@ fn a_tagged_series_backfill_drops_the_tag_column_that_live_changes_never_carry()
 	db.commit(&[
 		"CREATE NAMESPACE ns",
 		"CREATE ENUM ns::status { Active, Inactive }",
-		"CREATE SERIES ns::m { ts: datetime, val: int4 } WITH { key: ts, tag: ns::status }",
+		"CREATE SERIES ns::m { ts: datetime, val: int32 } WITH { key: ts, tag: ns::status }",
 		"INSERT ns::m [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 1, tag: 0 }, { ts: cast('2024-01-02T00:00:00Z', datetime), val: 2, tag: 1 }, { ts: cast('2024-01-03T00:00:00Z', datetime), val: 3, tag: 1 }]",
 	]);
 	db.commit(&["DELETE ns::m FILTER { val == 3 }"]);
@@ -626,7 +626,7 @@ fn a_partitioned_table_backfill_equals_from_without_the_partition_column() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::p { id: int4, region: utf8, n: int4 } WITH { partition: { by: { region } } }",
+		"CREATE TABLE ns::p { id: int32, region: utf8, n: int32 } WITH { partition: { by: { region } } }",
 		"INSERT ns::p [{ id: 1, region: 'eu', n: 1 }, { id: 2, region: 'us', n: 2 }, { id: 3, region: 'eu', n: 3 }, { id: 4, region: 'ap', n: 4 }, { id: 5, region: 'us', n: 5 }, { id: 6, region: 'ap', n: 6 }]",
 	]);
 	db.commit(&["UPDATE ns::p { n: 30 } FILTER { id == 3 }", "DELETE ns::p FILTER { id == 5 }"]);
@@ -647,7 +647,7 @@ fn a_partitioned_table_backfill_equals_from_without_the_partition_column() {
 			chunk_sizes(&changes)
 		);
 		let ids: Vec<Value> = user_values(&changes).into_iter().map(|row| row[0].clone()).collect();
-		assert_eq!(ids, [1, 2, 3, 4, 6, 7].map(Value::Int4).to_vec());
+		assert_eq!(ids, [1, 2, 3, 4, 6, 7].map(Value::Int32).to_vec());
 	}
 }
 
@@ -657,7 +657,7 @@ fn a_partitioned_ringbuffer_backfill_equals_from_without_the_partition_column() 
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE RINGBUFFER ns::rb { region: utf8, n: int4 } WITH { capacity: 10, partition: { by: { region } } }",
+		"CREATE RINGBUFFER ns::rb { region: utf8, n: int32 } WITH { capacity: 10, partition: { by: { region } } }",
 		"INSERT ns::rb [{ region: 'eu', n: 1 }, { region: 'us', n: 2 }, { region: 'eu', n: 3 }, { region: 'ap', n: 4 }]",
 	]);
 	db.commit(&["DELETE ns::rb FILTER { n == 3 }", "INSERT ns::rb [{ region: 'us', n: 5 }]"]);
@@ -671,7 +671,7 @@ fn a_partitioned_ringbuffer_backfill_equals_from_without_the_partition_column() 
 		let ns: Vec<Value> = user_values(&changes).into_iter().map(|row| row[1].clone()).collect();
 		let mut ns = ns;
 		ns.sort();
-		assert_eq!(ns, [1, 2, 4, 5].map(Value::Int4).to_vec());
+		assert_eq!(ns, [1, 2, 4, 5].map(Value::Int32).to_vec());
 	}
 }
 
@@ -681,10 +681,10 @@ fn several_sources_are_scanned_one_after_another_in_object_id_order_at_one_versi
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::t }",
-		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE TRANSACTIONAL VIEW ns::v { id: int32, v: int32 } AS { FROM ns::t }",
+		"CREATE RINGBUFFER ns::rb { a: int32 } WITH { capacity: 10 }",
+		"CREATE SERIES ns::s { ts: int64, val: int32 } WITH { key: ts }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 		"INSERT ns::rb [{ a: 1 }, { a: 2 }, { a: 3 }]",
 		"INSERT ns::s [{ ts: 1, val: 1 }, { ts: 2, val: 2 }, { ts: 3, val: 3 }]",
@@ -725,7 +725,7 @@ fn a_commit_after_the_query_txn_began_is_invisible_to_its_backfill() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 	]);
 	let mut q = db.query();
@@ -752,7 +752,7 @@ fn an_admin_txn_backfill_sees_its_own_writes_and_not_a_commit_made_after_it_bega
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 	]);
 	let mut txn = db.admin();
@@ -775,7 +775,7 @@ fn a_command_txn_backfill_sees_its_own_uncommitted_inserts_updates_and_deletes()
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 	]);
 	let mut cmd = db.command();
@@ -798,9 +798,9 @@ fn an_admin_txn_backfill_sees_a_table_and_view_it_created_and_filled_itself() {
 	let db = Db::new();
 	let mut txn = db.admin();
 	db.exec(&mut txn, "CREATE NAMESPACE ns");
-	db.exec(&mut txn, "CREATE TABLE ns::t { id: int4, v: int4 }");
+	db.exec(&mut txn, "CREATE TABLE ns::t { id: int32, v: int32 }");
 	db.exec(&mut txn, "INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]");
-	db.exec(&mut txn, "CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::t }");
+	db.exec(&mut txn, "CREATE TRANSACTIONAL VIEW ns::v { id: int32, v: int32 } AS { FROM ns::t }");
 	db.exec(&mut txn, "INSERT ns::t [{ id: 4, v: 40 }]");
 	db.exec(&mut txn, "DELETE ns::t FILTER { id == 2 }");
 	let t = db.id(&mut Transaction::Admin(&mut txn), Kind::Table, "t");
@@ -828,8 +828,8 @@ fn a_transactional_view_written_earlier_in_the_same_txn_is_seen_by_the_backfill(
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::t }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE TRANSACTIONAL VIEW ns::v { id: int32, v: int32 } AS { FROM ns::t }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }]",
 	]);
 	let mut cmd = db.command();
@@ -850,8 +850,8 @@ fn a_deferred_view_whose_upstream_this_txn_wrote_is_an_error_not_stale_rows() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE DEFERRED VIEW ns::dv { id: int4, v: int4 } AS { FROM ns::t }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE DEFERRED VIEW ns::dv { id: int32, v: int32 } AS { FROM ns::t }",
 		"INSERT ns::t [{ id: 1, v: 10 }]",
 	]);
 	db.mirror("t", "dv");
@@ -874,7 +874,7 @@ fn a_query_txn_at_an_older_leased_version_does_not_see_later_commits() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 	]);
 	let (leased, lease) = db.multi.acquire_current_snapshot_lease().unwrap();
@@ -904,10 +904,10 @@ fn chunks_stay_within_batch_size_and_union_to_the_source_exactly() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::t }",
-		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE TRANSACTIONAL VIEW ns::v { id: int32, v: int32 } AS { FROM ns::t }",
+		"CREATE RINGBUFFER ns::rb { a: int32 } WITH { capacity: 10 }",
+		"CREATE SERIES ns::s { ts: int64, val: int32 } WITH { key: ts }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }, { id: 4, v: 40 }, { id: 5, v: 50 }, { id: 6, v: 60 }]",
 		"INSERT ns::rb [{ a: 1 }, { a: 2 }, { a: 3 }, { a: 4 }, { a: 5 }, { a: 6 }]",
 		"INSERT ns::s [{ ts: 1, val: 1 }, { ts: 2, val: 2 }, { ts: 3, val: 3 }, { ts: 4, val: 4 }, { ts: 5, val: 5 }, { ts: 6, val: 6 }]",
@@ -943,7 +943,7 @@ fn chunks_over_a_table_with_deleted_rows_have_no_gap_or_duplicate() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
 		"INSERT ns::t [{ id: 1, v: 1 }, { id: 2, v: 2 }, { id: 3, v: 3 }, { id: 4, v: 4 }, { id: 5, v: 5 }, { id: 6, v: 6 }, { id: 7, v: 7 }, { id: 8, v: 8 }, { id: 9, v: 9 }, { id: 10, v: 10 }]",
 	]);
 	db.commit(&["DELETE ns::t FILTER { id == 2 or id == 3 or id == 4 or id == 7 }"]);
@@ -1015,9 +1015,9 @@ fn dictionary_columns_hand_over_ids_that_decode_to_what_from_shows() {
 	db.commit(&[
 		"CREATE NAMESPACE ns",
 		"CREATE DICTIONARY ns::syms FOR utf8 AS uint2",
-		"CREATE TABLE ns::t { id: int4, sym: utf8 with { dictionary: ns::syms } }",
-		"CREATE TRANSACTIONAL VIEW ns::v { id: int4, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::t }",
-		"CREATE RINGBUFFER ns::rb { id: int4, sym: utf8 with { dictionary: ns::syms } } WITH { capacity: 10 }",
+		"CREATE TABLE ns::t { id: int32, sym: utf8 with { dictionary: ns::syms } }",
+		"CREATE TRANSACTIONAL VIEW ns::v { id: int32, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::t }",
+		"CREATE RINGBUFFER ns::rb { id: int32, sym: utf8 with { dictionary: ns::syms } } WITH { capacity: 10 }",
 		"CREATE SERIES ns::s { id: int64, sym: utf8 with { dictionary: ns::syms } } WITH { key: id }",
 		"INSERT ns::t [{ id: 1, sym: 'sol' }, { id: 2, sym: 'eth' }, { id: 3, sym: 'sol' }]",
 		"INSERT ns::rb [{ id: 1, sym: 'sol' }, { id: 2, sym: 'eth' }, { id: 3, sym: 'sol' }]",
@@ -1040,9 +1040,9 @@ fn dictionary_columns_hand_over_ids_that_decode_to_what_from_shows() {
 	let (v, changes) = db.snapshot(Transaction::Query(&mut q), &[t, v_, rb, s], 2);
 	let symbols = [text("sol"), text("btc"), text("sol")];
 	for (source, name, id) in [
-		(t, "ns::t", Value::Int4 as fn(i32) -> Value),
-		(v_, "ns::v", Value::Int4 as fn(i32) -> Value),
-		(rb, "ns::rb", Value::Int4 as fn(i32) -> Value),
+		(t, "ns::t", Value::Int32 as fn(i32) -> Value),
+		(v_, "ns::v", Value::Int32 as fn(i32) -> Value),
+		(rb, "ns::rb", Value::Int32 as fn(i32) -> Value),
 		(s, "ns::s", (|id| Value::Int64(id as i64)) as fn(i32) -> Value),
 	] {
 		let own: Vec<Change> = changes
@@ -1074,7 +1074,7 @@ fn a_source_kind_without_a_scan_node_is_an_error_not_a_panic() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE QUEUE ns::q { id: int4 } WITH { fifo: {} }",
+		"CREATE QUEUE ns::q { id: int32 } WITH { fifo: {} }",
 		"CREATE DICTIONARY ns::syms FOR utf8 AS uint2",
 	]);
 	let mut q = db.query();
@@ -1095,10 +1095,10 @@ fn an_unscannable_source_stops_the_run_after_the_sources_before_it() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE QUEUE ns::q { id: int4 } WITH { fifo: {} }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE QUEUE ns::q { id: int32 } WITH { fifo: {} }",
 		"CREATE DICTIONARY ns::syms FOR utf8 AS uint2",
-		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
+		"CREATE SERIES ns::s { ts: int64, val: int32 } WITH { key: ts }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 		"INSERT ns::s [{ ts: 1, val: 1 }]",
 	]);
@@ -1124,7 +1124,7 @@ fn an_unscannable_source_stops_the_run_after_the_sources_before_it() {
 fn a_dropped_or_missing_source_is_an_error() {
 	// A source id from a stale set must fail, never read as an empty source and silently seed an empty view.
 	let db = Db::new();
-	db.commit(&["CREATE NAMESPACE ns", "CREATE TABLE ns::gone { id: int4 }", "INSERT ns::gone [{ id: 1 }]"]);
+	db.commit(&["CREATE NAMESPACE ns", "CREATE TABLE ns::gone { id: int32 }", "INSERT ns::gone [{ id: 1 }]"]);
 	let mut before = db.query();
 	let gone = db.id(&mut Transaction::Query(&mut before), Kind::Table, "gone");
 	db.commit(&["DROP TABLE ns::gone"]);
@@ -1159,13 +1159,13 @@ fn empty_sources_give_no_changes_and_still_return_v() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4 }",
-		"CREATE TABLE ns::cleared { id: int4 }",
-		"CREATE TRANSACTIONAL VIEW ns::v { id: int4 } AS { FROM ns::t }",
-		"CREATE DEFERRED VIEW ns::dv { id: int4 } AS { FROM ns::t }",
-		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
-		"CREATE RINGBUFFER ns::drained { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
+		"CREATE TABLE ns::t { id: int32 }",
+		"CREATE TABLE ns::cleared { id: int32 }",
+		"CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::t }",
+		"CREATE DEFERRED VIEW ns::dv { id: int32 } AS { FROM ns::t }",
+		"CREATE RINGBUFFER ns::rb { a: int32 } WITH { capacity: 10 }",
+		"CREATE RINGBUFFER ns::drained { a: int32 } WITH { capacity: 10 }",
+		"CREATE SERIES ns::s { ts: int64, val: int32 } WITH { key: ts }",
 		"INSERT ns::cleared [{ id: 1 }, { id: 2 }]",
 		"INSERT ns::drained [{ a: 1 }, { a: 2 }]",
 	]);
@@ -1196,10 +1196,10 @@ fn a_raw_scan_of_an_empty_source_ends_after_at_most_one_empty_chunk() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4 }",
-		"CREATE TRANSACTIONAL VIEW ns::v { id: int4 } AS { FROM ns::t }",
-		"CREATE RINGBUFFER ns::rb { a: int4 } WITH { capacity: 10 }",
-		"CREATE SERIES ns::s { ts: int64, val: int4 } WITH { key: ts }",
+		"CREATE TABLE ns::t { id: int32 }",
+		"CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::t }",
+		"CREATE RINGBUFFER ns::rb { a: int32 } WITH { capacity: 10 }",
+		"CREATE SERIES ns::s { ts: int64, val: int32 } WITH { key: ts }",
 	]);
 	let mut q = db.query();
 	let sources = [
@@ -1241,8 +1241,8 @@ fn a_refused_open_keeps_pulling_the_source_already_open() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE QUEUE ns::q { id: int4 } WITH { fifo: {} }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE QUEUE ns::q { id: int32 } WITH { fifo: {} }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 	]);
 	let mut q = db.query();
@@ -1274,8 +1274,8 @@ fn consume_can_write_through_the_scan_transaction_into_the_same_commit() {
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
-		"CREATE TABLE ns::t { id: int4, v: int4 }",
-		"CREATE TABLE ns::out { id: int4 }",
+		"CREATE TABLE ns::t { id: int32, v: int32 }",
+		"CREATE TABLE ns::out { id: int32 }",
 		"INSERT ns::t [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]",
 	]);
 	let mut txn = db.admin();
@@ -1285,8 +1285,8 @@ fn consume_can_write_through_the_scan_transaction_into_the_same_commit() {
 	run(db.executor.services(), Transaction::Admin(&mut txn), &set(&[t]), size(1), |scan, change| {
 		chunks += 1;
 		for row in rows_of(post(&change)) {
-			let Value::Int4(id) = row.values[0] else {
-				panic!("id must be int4, got {:?}", row.values[0]);
+			let Value::Int32(id) = row.values[0] else {
+				panic!("id must be int32, got {:?}", row.values[0]);
 			};
 			let rql = format!("INSERT ns::out [{{ id: {id} }}]");
 			if let Some(e) = executor.rql(scan.transaction(), &rql, Params::default()).error {
@@ -1299,7 +1299,7 @@ fn consume_can_write_through_the_scan_transaction_into_the_same_commit() {
 	assert_eq!(chunks, 3);
 	txn.commit().unwrap();
 	let mut q = db.query();
-	let expected: Vec<Vec<Value>> = [1, 2, 3].iter().map(|&id| vec![Value::Int4(id)]).collect();
+	let expected: Vec<Vec<Value>> = [1, 2, 3].iter().map(|&id| vec![Value::Int32(id)]).collect();
 	assert_eq!(from_user_values(&db.from(&mut Transaction::Query(&mut q), "ns::out")), expected);
 	assert_eq!(
 		from_user_values(&db.from(&mut Transaction::Query(&mut q), "ns::t")),

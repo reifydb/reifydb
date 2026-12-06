@@ -31,7 +31,7 @@ use reifydb_core::{
 	state::timer::TimerKind,
 	value::{
 		batch::batch,
-		column::factory::{int4, utf8},
+		column::factory::{int32, utf8},
 	},
 };
 use reifydb_runtime::context::{
@@ -88,7 +88,7 @@ fn view_def(partitioned: bool) -> View {
 	columns.push(CatalogColumn {
 		id: ColumnId(2),
 		name: "n".to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int4),
+		constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		properties: vec![],
 		index: ColumnIndex(if partitioned {
 			1
@@ -172,7 +172,7 @@ fn columns_at(partitioned: bool, rows: &[(&str, i32)], first_source_rn: u64, tim
 		let bases: Vec<String> = rows.iter().map(|(b, _)| b.to_string()).collect();
 		cols.push(utf8("base", bases));
 	}
-	cols.push(int4("n", ns));
+	cols.push(int32("n", ns));
 	let stamp = || -> ArrayRef { Arc::new(datetime_array(ts.clone())) };
 	let system: [(SystemColumn, ArrayRef); 4] = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(rns))),
@@ -685,7 +685,7 @@ fn single_rows(rows: &[(i32, u64)]) -> RecordBatch {
 		(SystemColumn::UpdatedAt, stamp()),
 		(SystemColumn::Time, stamp()),
 	];
-	let columns = batch(vec![int4("n", rows.iter().map(|(n, _)| *n).collect::<Vec<i32>>())]).unwrap();
+	let columns = batch(vec![int32("n", rows.iter().map(|(n, _)| *n).collect::<Vec<i32>>())]).unwrap();
 	system.into_iter().fold(columns, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
 }
 
@@ -873,7 +873,7 @@ fn a_capacity_push_out_announces_a_remove_of_the_oldest_row_and_an_insert() {
 	else {
 		panic!("a push-out must announce the remove first, got {emitted:?}");
 	};
-	assert_eq!(cell(pre, "n"), Value::Int4(1), "the removed row is the oldest row");
+	assert_eq!(cell(pre, "n"), Value::Int32(1), "the removed row is the oldest row");
 	let Diff::Insert {
 		post,
 		..
@@ -881,7 +881,7 @@ fn a_capacity_push_out_announces_a_remove_of_the_oldest_row_and_an_insert() {
 	else {
 		panic!("a push-out must announce the insert second, got {emitted:?}");
 	};
-	assert_eq!(cell(post, "n"), Value::Int4(9));
+	assert_eq!(cell(post, "n"), Value::Int32(9));
 }
 
 fn cell(columns: &RecordBatch, name: &str) -> Value {

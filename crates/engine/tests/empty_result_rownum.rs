@@ -34,7 +34,7 @@ fn engine() -> TestEngine {
 
 fn table() -> TestEngine {
 	let t = engine();
-	t.admin("CREATE TABLE test::t { id: int4, kind: utf8 }");
+	t.admin("CREATE TABLE test::t { id: int32, kind: utf8 }");
 	t
 }
 
@@ -57,7 +57,7 @@ fn a_series_scan_keeps_rownum_when_empty() {
 fn a_ringbuffer_scan_keeps_rownum_when_empty() {
 	// A ringbuffer builds its empty batch apart from its row batches, so the two can drift apart.
 	let t = engine();
-	t.admin("CREATE RINGBUFFER test::r { id: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::r { id: int32 } WITH { capacity: 10 }");
 	assert_rownum_both_ways(&t, "FROM test::r", "INSERT test::r [{id: 1}]", true);
 }
 
@@ -65,7 +65,7 @@ fn a_ringbuffer_scan_keeps_rownum_when_empty() {
 fn a_dictionary_scan_never_shows_rownum() {
 	// Dictionary entries carry no row numbers, so an empty dictionary must not invent a #rownum.
 	let t = engine();
-	t.admin("CREATE DICTIONARY test::codes FOR utf8 AS uint4");
+	t.admin("CREATE DICTIONARY test::codes FOR utf8 AS uint32");
 	assert_rownum_both_ways(&t, "FROM test::codes", "INSERT test::codes [{ value: 'a' }]", false);
 }
 
@@ -94,8 +94,8 @@ fn a_patch_over_an_empty_table_keeps_rownum() {
 fn an_empty_join_keeps_rownum() {
 	// A join takes #rownum from its left side, so zero matches must not drop it while the left rows still carry it.
 	let t = engine();
-	t.admin("CREATE TABLE test::l { k: int4, a: utf8 }");
-	t.admin("CREATE TABLE test::r { k: int4, b: utf8 }");
+	t.admin("CREATE TABLE test::l { k: int32, a: utf8 }");
+	t.admin("CREATE TABLE test::r { k: int32, b: utf8 }");
 	t.command("INSERT test::l [{k: 1, a: 'x'}]");
 	t.command("INSERT test::r [{k: 9, b: 'y'}]");
 	assert_rownum_both_ways(

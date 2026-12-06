@@ -109,7 +109,7 @@ fn test_drop_view_cleans_up_metadata() {
 			ViewColumnToCreate {
 				name: Fragment::internal("col_a"),
 				fragment: Fragment::None,
-				constraint: TypeConstraint::unconstrained(ValueType::Int4),
+				constraint: TypeConstraint::unconstrained(ValueType::Int32),
 				dictionary_id: None,
 			},
 			ViewColumnToCreate {

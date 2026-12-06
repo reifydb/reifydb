@@ -26,7 +26,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
 
-const KEYED: &str = "CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }";
+const KEYED: &str = "CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }";
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -205,7 +205,7 @@ fn test_a_younger_sibling_is_never_claimable_while_its_head_is_pending() {
 #[test]
 fn test_a_retrying_head_keeps_blocking_across_its_backoff() {
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 5 } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 5 } }",
 	);
 	t.command(r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "a" }]"#);
 	let queue = queue_id(&t, "jobs");
@@ -269,7 +269,7 @@ fn test_a_head_delayed_by_not_before_blocks_its_younger_sibling() {
 #[test]
 fn test_a_dead_head_releases_the_key_to_its_successor() {
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
 	);
 	t.command(r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "a" }]"#);
 	let queue = queue_id(&t, "jobs");
@@ -285,7 +285,7 @@ fn test_a_dead_head_releases_the_key_to_its_successor() {
 #[test]
 fn test_a_dead_head_leaves_no_chain_entry_behind() {
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
 	);
 	t.command(r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "a" }]"#);
 	let queue = queue_id(&t, "jobs");
@@ -301,7 +301,7 @@ fn test_a_dead_head_leaves_no_chain_entry_behind() {
 #[test]
 fn test_a_replayed_item_parks_behind_the_sibling_that_took_its_key() {
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
 	);
 	t.command(r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "a" }]"#);
 	let queue = queue_id(&t, "jobs");
@@ -322,7 +322,7 @@ fn test_a_replayed_item_parks_behind_the_sibling_that_took_its_key() {
 #[test]
 fn test_a_replayed_item_takes_an_empty_key_immediately() {
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant }, retry: { attempts: 1 } }",
 	);
 	t.command(r#"INSERT test::jobs [{ id: 1, tenant: "a" }]"#);
 	let queue = queue_id(&t, "jobs");
@@ -338,7 +338,7 @@ fn test_a_replayed_item_takes_an_empty_key_immediately() {
 
 #[test]
 fn test_an_unkeyed_queue_writes_no_chain_entries_and_never_parks() {
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 5 } }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 5 } }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }]");
 	let queue = queue_id(&t, "jobs");
 

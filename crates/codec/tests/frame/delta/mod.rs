@@ -5,7 +5,7 @@ mod date;
 mod datetime;
 mod decimal;
 mod int128;
-mod int4;
+mod int32;
 mod int64;
 mod time;
 mod uint128;

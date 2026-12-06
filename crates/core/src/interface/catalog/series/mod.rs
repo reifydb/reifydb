@@ -69,12 +69,12 @@ impl SeriesKey {
 		match value {
 			Value::Int1(v) => u64::try_from(v).ok(),
 			Value::Int2(v) => u64::try_from(v).ok(),
-			Value::Int4(v) => u64::try_from(v).ok(),
+			Value::Int32(v) => u64::try_from(v).ok(),
 			Value::Int64(v) => u64::try_from(v).ok(),
 			Value::Int128(v) => u64::try_from(v).ok(),
 			Value::Uint1(v) => Some(v as u64),
 			Value::Uint2(v) => Some(v as u64),
-			Value::Uint4(v) => Some(v as u64),
+			Value::Uint32(v) => Some(v as u64),
 			Value::Uint64(v) => Some(v),
 			Value::Uint128(v) => u64::try_from(v).ok(),
 			Value::DateTime(dt) => self.datetime_key(dt),
@@ -109,14 +109,14 @@ impl SeriesKey {
 				match &view.data {
 					ViewData::Int1(array) => u64::try_from(array.value(row)).ok(),
 					ViewData::Int2(array) => u64::try_from(array.value(row)).ok(),
-					ViewData::Int4(array) => u64::try_from(array.value(row)).ok(),
+					ViewData::Int32(array) => u64::try_from(array.value(row)).ok(),
 					ViewData::Int64(array) => u64::try_from(array.value(row)).ok(),
 					ViewData::Int128(array) => {
 						wide_at::<i128>(array, row).and_then(|v| u64::try_from(v).ok())
 					}
 					ViewData::Uint1(array) => Some(array.value(row) as u64),
 					ViewData::Uint2(array) => Some(array.value(row) as u64),
-					ViewData::Uint4(array) => Some(array.value(row) as u64),
+					ViewData::Uint32(array) => Some(array.value(row) as u64),
 					ViewData::Uint64(array) => Some(array.value(row)),
 					ViewData::Uint128(array) => {
 						wide_at::<u128>(array, row).and_then(|v| u64::try_from(v).ok())
@@ -134,11 +134,11 @@ impl SeriesKey {
 		match key_type.as_ref() {
 			Some(ValueType::Int1) => Value::Int1(v as i8),
 			Some(ValueType::Int2) => Value::Int2(v as i16),
-			Some(ValueType::Int4) => Value::Int4(v as i32),
+			Some(ValueType::Int32) => Value::Int32(v as i32),
 			Some(ValueType::Int64) => Value::Int64(v as i64),
 			Some(ValueType::Uint1) => Value::Uint1(v as u8),
 			Some(ValueType::Uint2) => Value::Uint2(v as u16),
-			Some(ValueType::Uint4) => Value::Uint4(v as u32),
+			Some(ValueType::Uint32) => Value::Uint32(v as u32),
 			Some(ValueType::Uint64) => Value::Uint64(v),
 			Some(ValueType::Uint128) => Value::Uint128(v as u128),
 			Some(ValueType::Int128) => Value::Int128(v as i128),

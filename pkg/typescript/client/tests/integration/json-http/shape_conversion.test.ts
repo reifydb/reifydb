@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import {beforeAll, describe, expect, it} from "vitest";
 import {Client, JsonHttpClient} from "../../../src";
-import {Shape, Utf8Value, Int4Value, InferShape} from "@reifydb/core";
+import {Shape, Utf8Value, Int32Value, InferShape} from "@reifydb/core";
 
 // The JSON transports decode from text payloads rather than the binary frame, so the
 // shape has to be honoured on a separate code path from the http/ws suites.
@@ -44,7 +44,7 @@ describe('Shape Type Conversion [json-http]', () => {
         it('should handle mixed primitive types correctly', async () => {
             const shape = Shape.object({
                 str_val: Shape.string(),
-                int_val: Shape.int4(),
+                int_val: Shape.int32(),
                 bool_val: Shape.bool(),
                 float_val: Shape.float64()
             });
@@ -85,7 +85,7 @@ describe('Shape Type Conversion [json-http]', () => {
 
     describe('Value Shape Preservation', () => {
         it('should keep Value objects when using value shape', async () => {
-            const valueShape = Shape.object({name: Shape.utf8Value(), count: Shape.int4Value()});
+            const valueShape = Shape.object({name: Shape.utf8Value(), count: Shape.int32Value()});
 
             const result = await client.admin("MAP { name: 'test', count: 42 }", null, [valueShape]);
 
@@ -93,20 +93,20 @@ describe('Shape Type Conversion [json-http]', () => {
             expect(row.name).toBeInstanceOf(Utf8Value);
             // 42 fits in Int1 range, so the server sends it as Int1
             // The server sends 42 as Int1, the narrowest type it fits. The value shape names the
-            // type the caller wants to hold, and Int4 holds every Int1, so the shape is honoured.
-            expect(row.count).toBeInstanceOf(Int4Value);
-            expect(row.count.type).toBe('Int4');
+            // type the caller wants to hold, and Int32 holds every Int1, so the shape is honoured.
+            expect(row.count).toBeInstanceOf(Int32Value);
+            expect(row.count.type).toBe('Int32');
             expect(row.name.valueOf()).toBe('test');
             expect(row.count.valueOf()).toBe(42);
         }, 10000);
     });
 
     describe('Option Shape Conversion', () => {
-        const optionShape = Shape.object({id: Shape.int4(), value: Shape.option(Shape.int4())});
+        const optionShape = Shape.object({id: Shape.int32(), value: Shape.option(Shape.int32())});
 
         beforeAll(async () => {
             await client.admin(`create namespace ${ns}`, null, []).catch(() => undefined);
-            await client.admin(`create table ${ns}::opt { id: int4, value: Option(int4) }`, null, []);
+            await client.admin(`create table ${ns}::opt { id: int32, value: Option(int32) }`, null, []);
             await client.command(`insert ${ns}::opt [{ id: 1, value: 42 }, { id: 2, value: none }]`, null, []);
         }, 20000);
 

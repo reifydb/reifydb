@@ -20,7 +20,7 @@ fn group_by_distinct_sort_and_join_agree_that_a_month_is_not_thirty_days() {
 	// Duration identity compares months, then days, then nanos; every operator must follow that one rule.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::d { id: int4, d: duration }");
+	t.admin("CREATE TABLE test::d { id: int32, d: duration }");
 	t.admin("CREATE TABLE test::k { k: duration }");
 	t.command(
 		"INSERT test::d [{ id: 1, d: duration::months(1) }, { id: 2, d: duration::days(30) }, { id: 3, d: duration::days(40) }]",

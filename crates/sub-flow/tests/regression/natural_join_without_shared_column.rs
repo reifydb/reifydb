@@ -9,9 +9,9 @@ const SETTLE: Duration = Duration::from_seconds_const(5);
 fn make_db() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { a: int4, b: int4 }");
-	db.admin("CREATE TABLE app::u { c: int4, e: int4 }");
-	db.admin("CREATE TABLE app::w { a: int4, e: int4 }");
+	db.admin("CREATE TABLE app::t { a: int32, b: int32 }");
+	db.admin("CREATE TABLE app::u { c: int32, e: int32 }");
+	db.admin("CREATE TABLE app::w { a: int32, e: int32 }");
 	db
 }
 
@@ -26,7 +26,7 @@ fn a_deferred_view_with_a_natural_join_on_a_shared_table_column_fills_in() {
 	// A column both tables declare must carry joined rows into the view, so view syntax and shape are valid.
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_e: int4 } AS { FROM app::t NATURAL JOIN { FROM app::w } AS s }",
+		"CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_e: int32 } AS { FROM app::t NATURAL JOIN { FROM app::w } AS s }",
 	);
 
 	insert_matching_rows(&db);
@@ -39,7 +39,7 @@ fn a_deferred_view_with_a_natural_join_on_a_column_added_by_extend_fills_in() ->
 	// Key names read from a schema without the extended column find no key, so every row is dropped.
 	let db = make_db();
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_e: int4 } AS { FROM app::t NATURAL JOIN { FROM app::u | extend { a: c } } AS s }",
+		"CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_e: int32 } AS { FROM app::t NATURAL JOIN { FROM app::u | extend { a: c } } AS s }",
 	);
 
 	insert_matching_rows(&db);
@@ -58,7 +58,7 @@ fn a_deferred_view_with_a_natural_join_without_a_shared_column_is_an_error() -> 
 	let db = make_db();
 
 	let created = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { a: int4, b: int4, s_c: int4, s_e: int4 } AS { FROM app::t NATURAL JOIN { FROM app::u } AS s }",
+		"CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_c: int32, s_e: int32 } AS { FROM app::t NATURAL JOIN { FROM app::u } AS s }",
 	);
 
 	match created {

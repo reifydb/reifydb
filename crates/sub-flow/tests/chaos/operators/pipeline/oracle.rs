@@ -62,9 +62,9 @@ impl PipelineOracle {
 		view.columns = vec!["g".to_string(), "total".to_string()];
 		for (group, total) in totals {
 			view.insert(
-				OutputKey::new(vec![Value::Int4(group)]),
+				OutputKey::new(vec![Value::Int32(group)]),
 				MaterializedRow::from_pairs(vec![
-					("g".to_string(), Value::Int4(group)),
+					("g".to_string(), Value::Int32(group)),
 					("total".to_string(), Value::Int128(total)),
 				]),
 			);

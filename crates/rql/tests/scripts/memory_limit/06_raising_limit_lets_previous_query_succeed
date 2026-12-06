@@ -1,7 +1,7 @@
 # query_budget() reads QUERY_BYTES fresh at every query, so raising the limit
 # must let the same query that just failed succeed - no restart required.
 
-admin 'create table test::wide6 { n: int4 }'
+admin 'create table test::wide6 { n: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

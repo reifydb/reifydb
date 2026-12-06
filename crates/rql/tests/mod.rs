@@ -68,7 +68,7 @@ impl testscript::runner::Runner for Runner {
 				let key = ConfigKey::from_str(key_arg.value.as_str())?;
 				let value = match key.expected_types().first() {
 					Some(ValueType::Uint64) => Value::Uint64(value_arg.value.parse::<u64>()?),
-					Some(ValueType::Uint4) => Value::Uint4(value_arg.value.parse::<u32>()?),
+					Some(ValueType::Uint32) => Value::Uint32(value_arg.value.parse::<u32>()?),
 					Some(ValueType::Uint2) => Value::Uint2(value_arg.value.parse::<u16>()?),
 					Some(ValueType::Uint1) => Value::Uint1(value_arg.value.parse::<u8>()?),
 					other => {
@@ -95,13 +95,13 @@ impl testscript::runner::Runner for Runner {
 
 	fn start_script(&mut self) -> Result<(), Box<dyn Error>> {
 		self.instance.admin_as_root(
-			"create table users { id: int4, name: utf8, age: int4, email: utf8, status: utf8, active: bool, amount: int4, price: int4, created_at: datetime }",
+			"create table users { id: int32, name: utf8, age: int32, email: utf8, status: utf8, active: bool, amount: int32, price: int32, created_at: datetime }",
 			Params::None,
 		)?;
-		self.instance.admin_as_root("create table orders { id: int4, user_id: int4 }", Params::None)?;
+		self.instance.admin_as_root("create table orders { id: int32, user_id: int32 }", Params::None)?;
 		self.instance.admin_as_root("create namespace test", Params::None)?;
 		self.instance.admin_as_root(
-			"create table test::users { id: int4, name: utf8, age: int4, email: utf8, status: utf8, active: bool, created_at: datetime }",
+			"create table test::users { id: int32, name: utf8, age: int32, email: utf8, status: utf8, active: bool, created_at: datetime }",
 			Params::None,
 		)?;
 		Ok(())

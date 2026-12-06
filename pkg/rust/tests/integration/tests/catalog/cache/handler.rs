@@ -9,7 +9,7 @@ fn create_handler_propagates_to_materialized_cache() {
 
 	db.admin("create namespace demo");
 	db.admin("create table demo::audit { kind: utf8 }");
-	db.admin("create event demo::order_event { OrderPlaced { id: int4 } }");
+	db.admin("create event demo::order_event { OrderPlaced { id: int32 } }");
 	db.admin(
 		"create handler demo::on_placed on demo::order_event::OrderPlaced { insert demo::audit [{ kind: \"placed\" }] }",
 	);

@@ -36,8 +36,8 @@ fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
 /// absolute epoch millis, so a row early in a day is still covered by windows from the previous one.
 fn sliding_window(db: &TestDb, size: &str, slide: &str, drop_span: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(&format!(r#"CREATE DEFERRED VIEW app::w {{ g: int4, total: int64 }} AS {{
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(&format!(r#"CREATE DEFERRED VIEW app::w {{ g: int32, total: int64 }} AS {{
 				FROM app::t
 					| window sliding {{ total: math::sum(v) }}
 						with {{ duration: {size}, slide: {slide}, drop: {drop_span} }}

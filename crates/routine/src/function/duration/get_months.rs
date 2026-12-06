@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int4;
+use reifydb_core::value::column::factory::int32;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
@@ -38,7 +38,7 @@ impl<'a> Routine<FunctionContext<'a>> for DurationGetMonths {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -58,7 +58,7 @@ impl<'a> Routine<FunctionContext<'a>> for DurationGetMonths {
 					result.push(values[row_of(values.len(), i)].get_months());
 				}
 
-				let result_data = int4(ctx.fragment.text(), result);
+				let result_data = int32(ctx.fragment.text(), result);
 				Ok(result_data)
 			}
 			_ => Err(RoutineError::FunctionInvalidArgumentType {

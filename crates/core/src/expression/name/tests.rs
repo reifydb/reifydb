@@ -271,12 +271,12 @@ fn canonical_cast_preserves_type() {
 		fragment: frag("cast"),
 		expression: Box::new(col("y")),
 		to: TypeExpression {
-			fragment: frag("Int4"),
-			ty: ValueType::Int4,
+			fragment: frag("Int32"),
+			ty: ValueType::Int32,
 			constraint: None,
 		},
 	});
-	assert_eq!(canonical_name(&e).text(), "cast(y, Int4)");
+	assert_eq!(canonical_name(&e).text(), "cast(y, Int32)");
 }
 
 #[test]
@@ -543,8 +543,8 @@ fn leaf_nodes_produce_nothing() {
 	assert!(collect(&param).is_empty());
 
 	let ty = Expression::Type(TypeExpression {
-		fragment: frag("Int4"),
-		ty: ValueType::Int4,
+		fragment: frag("Int32"),
+		ty: ValueType::Int32,
 		constraint: None,
 	});
 	assert!(collect(&ty).is_empty());
@@ -573,8 +573,8 @@ fn cast_collects_from_inner() {
 		fragment: frag("cast"),
 		expression: Box::new(col("y")),
 		to: TypeExpression {
-			fragment: frag("Int4"),
-			ty: ValueType::Int4,
+			fragment: frag("Int32"),
+			ty: ValueType::Int32,
 			constraint: None,
 		},
 	});

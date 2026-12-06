@@ -8,7 +8,7 @@ use super::{SubscriptionTestHarness, TestContext, find_column};
 #[test]
 fn test_recv_insert_notification() {
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("insert", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("insert", "id: int32, name: utf8").await?;
 		let mut sub = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'test' }").await?;
@@ -19,7 +19,7 @@ fn test_recv_insert_notification() {
 		assert_eq!(change.changes[0].kind, ChangeKind::Insert, "kind should be Insert");
 
 		let id_col = find_column(frame, "id").expect("id column should exist");
-		assert_eq!(id_col.get_value(0), Value::Int4(1));
+		assert_eq!(id_col.get_value(0), Value::Int32(1));
 
 		let name_col = find_column(frame, "name").expect("name column should exist");
 		assert_eq!(name_col.get_value(0), Value::Utf8("test".to_string()));
@@ -31,7 +31,7 @@ fn test_recv_insert_notification() {
 #[test]
 fn test_recv_update_notification() {
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("update", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("update", "id: int32, name: utf8").await?;
 		let mut sub = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'alice' }").await?;
@@ -55,7 +55,7 @@ fn test_recv_update_notification() {
 #[test]
 fn test_recv_delete_notification() {
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("delete", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("delete", "id: int32, name: utf8").await?;
 		let mut sub = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'alice' }").await?;
@@ -75,7 +75,7 @@ fn test_recv_delete_notification() {
 #[test]
 fn test_recv_multiple_rows() {
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("multi_rows", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("multi_rows", "id: int32, name: utf8").await?;
 		let mut sub = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'alice' }, { id: 2, name: 'bob' }, { id: 3, name: 'charlie' }")
@@ -93,7 +93,7 @@ fn test_recv_multiple_rows() {
 #[test]
 fn test_recv_preserves_data_types() {
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("types", "id: int4, value: int64, name: utf8").await?;
+		let table = ctx.create_table("types", "id: int32, value: int64, name: utf8").await?;
 		let mut sub = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 42, value: 9999999999, name: 'test' }").await?;
@@ -102,8 +102,8 @@ fn test_recv_preserves_data_types() {
 		let frame = &change.changes[0].frame;
 
 		let id_col = find_column(frame, "id").unwrap();
-		assert_eq!(id_col.get_value(0), Value::Int4(42));
-		assert_eq!(id_col.get_type(), ValueType::Int4, "id should be Int4");
+		assert_eq!(id_col.get_value(0), Value::Int32(42));
+		assert_eq!(id_col.get_type(), ValueType::Int32, "id should be Int32");
 
 		let value_col = find_column(frame, "value").unwrap();
 		assert_eq!(value_col.get_value(0), Value::Int64(9999999999));

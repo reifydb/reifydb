@@ -21,7 +21,7 @@ fn mints() -> Dictionary {
 		namespace: NamespaceId::SYSTEM,
 		name: "mints".to_string(),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint4,
+		id_type: ValueType::Uint32,
 	}
 }
 

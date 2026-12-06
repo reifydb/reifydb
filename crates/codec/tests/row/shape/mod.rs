@@ -28,12 +28,12 @@ fn test_shape_creation() {
 #[test]
 fn test_shape_fingerprint_deterministic() {
 	let fields1 = vec![
-		RowShapeField::unconstrained("a", ValueType::Int4),
+		RowShapeField::unconstrained("a", ValueType::Int32),
 		RowShapeField::unconstrained("b", ValueType::Utf8),
 	];
 
 	let fields2 = vec![
-		RowShapeField::unconstrained("a", ValueType::Int4),
+		RowShapeField::unconstrained("a", ValueType::Int32),
 		RowShapeField::unconstrained("b", ValueType::Utf8),
 	];
 
@@ -45,7 +45,7 @@ fn test_shape_fingerprint_deterministic() {
 
 #[test]
 fn test_shape_fingerprint_different_for_different_shapes() {
-	let fields1 = vec![RowShapeField::unconstrained("a", ValueType::Int4)];
+	let fields1 = vec![RowShapeField::unconstrained("a", ValueType::Int32)];
 	let fields2 = vec![RowShapeField::unconstrained("a", ValueType::Int64)];
 
 	let shape1 = RowShape::new(RowFamily::Table, fields1);

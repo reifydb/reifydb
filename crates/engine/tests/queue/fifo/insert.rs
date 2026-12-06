@@ -49,7 +49,7 @@ fn engine_with_queue(declaration: &str) -> TestEngine {
 #[test]
 fn test_insert_then_scan_roundtrip() {
 	// A leaked not_before field would show every consumer a column it never declared.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, payload: Option(utf8) } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, payload: Option(utf8) } WITH { fifo: {} }");
 
 	t.command(r#"INSERT test::jobs [{ id: 1, payload: "a" }, { id: 2, payload: "b" }, { id: 3, payload: "c" }]"#);
 
@@ -69,7 +69,7 @@ fn test_insert_then_scan_roundtrip() {
 #[test]
 fn test_insert_result_reports_inserted_and_duplicates() {
 	// The statement result is the only enqueue signal a caller gets without re-querying.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let frames = t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }]");
 	let row = frames[0].rows().next().unwrap();
@@ -88,7 +88,7 @@ fn test_row_changes_carry_one_queue_insert_per_item() {
 	recorded.install(&t);
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.mock_clock().set_millis(7_000);
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }]");
 
@@ -118,7 +118,7 @@ fn test_partition_assignment_is_deterministic_per_partition_value() {
 
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		r#"CREATE QUEUE test::jobs { tenant: utf8, id: int4 } WITH { partition: { by: { tenant } }, fifo: {} }"#,
+		r#"CREATE QUEUE test::jobs { tenant: utf8, id: int32 } WITH { partition: { by: { tenant } }, fifo: {} }"#,
 	);
 
 	t.command(r#"INSERT test::jobs [{ tenant: "acme", id: 1 }]"#);
@@ -182,7 +182,7 @@ fn test_an_unpartitioned_queue_places_every_item_in_one_partition() {
 	recorded.install(&t);
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let rows: Vec<String> = (0..32).map(|i| format!("{{ id: {i} }}")).collect();
 	t.command(&format!("INSERT test::jobs [{}]", rows.join(", ")));
@@ -197,7 +197,7 @@ fn test_an_unpartitioned_queue_places_every_item_in_one_partition() {
 #[test]
 fn test_insert_rejects_a_value_the_column_constraint_forbids() {
 	// A type violation must fault at enqueue rather than reach a consumer as a malformed item.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err(r#"INSERT test::jobs [{ id: "not-a-number" }]"#);
 	assert!(!err.is_empty(), "a type violation must fault rather than enqueue a malformed item");
@@ -209,7 +209,7 @@ fn test_insert_rejects_a_value_the_column_constraint_forbids() {
 #[test]
 fn test_an_omitted_column_enqueues_as_none() {
 	// A consumer distinguishes "no payload supplied" from "empty payload".
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, payload: Option(utf8) } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, payload: Option(utf8) } WITH { fifo: {} }");
 
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
@@ -222,7 +222,7 @@ fn test_an_omitted_column_enqueues_as_none() {
 #[test]
 fn test_returning_projects_the_declared_columns_only() {
 	// The hidden not_before field shares the encoded row, so a projection that keeps it shows up here.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, payload: Option(utf8) } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, payload: Option(utf8) } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::jobs [{ id: 7, payload: "x" }] RETURNING { id, payload }"#);
 	let names: Vec<&str> = user_columns(&frames[0].batch).map(|(field, _)| field.name().as_str()).collect();
@@ -236,7 +236,7 @@ fn test_returning_projects_the_declared_columns_only() {
 #[test]
 fn test_row_numbers_continue_across_statements() {
 	// Enqueue order is the queue's only intrinsic ordering; it must not restart per statement.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	t.command("INSERT test::jobs [{ id: 2 }]");
@@ -252,8 +252,8 @@ fn test_two_queues_do_not_share_items() {
 	// A shared row-number generator or key prefix would make one queue's scan return the other's items.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::a { id: int4 } WITH { fifo: {} }");
-	t.admin("CREATE QUEUE test::b { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::a { id: int32 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::b { id: int32 } WITH { fifo: {} }");
 
 	t.command("INSERT test::a [{ id: 1 }, { id: 2 }]");
 	t.command("INSERT test::b [{ id: 9 }]");
@@ -274,7 +274,7 @@ fn test_a_queue_insert_does_not_emit_a_table_row_change() {
 	recorded.install(&t);
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
 	let table_inserts =
@@ -300,8 +300,8 @@ fn test_an_empty_insert_enqueues_nothing() {
 	recorded.install(&t);
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
-	t.admin("CREATE TABLE test::empty { id: int4 }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
+	t.admin("CREATE TABLE test::empty { id: int32 }");
 
 	let frames = t.command("INSERT test::jobs FROM test::empty");
 	let row = frames[0].rows().next().unwrap();
@@ -315,7 +315,7 @@ fn test_an_empty_insert_enqueues_nothing() {
 fn test_every_declared_column_round_trips_through_the_shape() {
 	// A trailing hidden field makes off-by-one field indexing easy; it lands a value
 	// in the neighbouring column.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { a: int4, b: utf8, c: bool } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { a: int32, b: utf8, c: bool } WITH { fifo: {} }");
 
 	t.command(r#"INSERT test::jobs [{ a: 42, b: "text", c: true }]"#);
 
@@ -331,8 +331,8 @@ fn test_insert_from_a_query_source_enqueues_its_rows() {
 	// If only the inline path were wired, a pipeline source would enqueue nothing.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { id: int4 }");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE TABLE test::src { id: int32 }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	t.command("INSERT test::src [{ id: 5 }, { id: 6 }]");
 	let frames = t.command("INSERT test::jobs FROM test::src");
@@ -347,7 +347,7 @@ fn test_insert_from_a_query_source_enqueues_its_rows() {
 #[test]
 fn test_a_failed_statement_leaves_no_partial_items() {
 	// A rolled-back enqueue that survived would still be scheduled.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err(r#"INSERT test::jobs [{ id: 1 }, { id: "bad" }]"#);
 	assert!(!err.is_empty());
@@ -362,7 +362,7 @@ fn test_a_failed_statement_leaves_no_partial_items() {
 #[test]
 fn test_insert_does_not_require_admin() {
 	// Producers are ordinary clients; requiring admin would make the primitive unusable.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
@@ -373,7 +373,7 @@ fn test_insert_does_not_require_admin() {
 fn test_the_insert_result_column_set_is_pinned() {
 	// The result columns are a contract for callers scripting enqueues; pinning them
 	// catches a silent rename or reordering.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let frames = t.command("INSERT test::jobs [{ id: 1 }]");
 	let names: Vec<&str> = user_columns(&frames[0].batch).map(|(field, _)| field.name().as_str()).collect();
@@ -386,7 +386,7 @@ fn test_the_insert_result_column_set_is_pinned() {
 #[test]
 fn test_deduplication_duplicate_is_a_noop() {
 	// Without the key a producer retrying after an ambiguous failure enqueues the work twice.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let first = t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "job-1" }"#);
 	assert_eq!(first[0].rows().next().unwrap().get::<u64>("inserted").unwrap().unwrap(), 1);
@@ -404,7 +404,7 @@ fn test_deduplication_duplicate_is_a_noop() {
 #[test]
 fn test_deduplication_dedups_inside_a_single_statement() {
 	// If dedup depended on commit boundaries, a batch retry would smuggle duplicates in.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2 }] WITH { deduplication_key: "same" }"#);
 	let row = frames[0].rows().next().unwrap();
@@ -417,7 +417,7 @@ fn test_deduplication_dedups_inside_a_single_statement() {
 #[test]
 fn test_the_deduplication_key_is_evaluated_per_row() {
 	// Evaluated once per statement, a batch of genuinely different items would collapse into one.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, tag: utf8 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: utf8 } WITH { fifo: {} }");
 
 	let frames = t.command(
 		r#"INSERT test::jobs [{ id: 1, tag: "a" }, { id: 2, tag: "b" }] WITH { deduplication_key: tag }"#,
@@ -431,7 +431,7 @@ fn test_the_deduplication_key_is_evaluated_per_row() {
 #[test]
 fn test_returning_on_a_duplicate_yields_the_existing_item() {
 	// A retrying producer uses RETURNING to learn the identity of the work it enqueued first.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "job-1" }"#);
 
@@ -451,8 +451,8 @@ fn test_the_same_deduplication_key_is_independent_per_queue() {
 	// A global record would let a key used on one queue silently suppress it on every other.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::a { id: int4 } WITH { fifo: {} }");
-	t.admin("CREATE QUEUE test::b { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::a { id: int32 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::b { id: int32 } WITH { fifo: {} }");
 
 	t.command(r#"INSERT test::a [{ id: 1 }] WITH { deduplication_key: "shared" }"#);
 	let frames = t.command(r#"INSERT test::b [{ id: 1 }] WITH { deduplication_key: "shared" }"#);
@@ -465,7 +465,7 @@ fn test_the_same_deduplication_key_is_independent_per_queue() {
 fn test_a_none_deduplication_key_is_a_key() {
 	// none is a key like any other, matching the declared-deduplicate path; treating it as "no
 	// key" would silently disable the guarantee an Option column's producer asked for.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, tag: Option(utf8) } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: Option(utf8) } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2 }] WITH { deduplication_key: tag }"#);
 	let row = frames[0].rows().next().unwrap();
@@ -477,7 +477,7 @@ fn test_a_none_deduplication_key_is_a_key() {
 #[test]
 fn test_a_none_deduplication_key_differs_from_the_empty_string() {
 	// None and "" must be distinct keys, otherwise an unset tag merges with an empty one.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, tag: Option(utf8) } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: Option(utf8) } WITH { fifo: {} }");
 
 	let frames = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2, tag: "" }] WITH { deduplication_key: tag }"#);
 	let row = frames[0].rows().next().unwrap();
@@ -490,7 +490,7 @@ fn test_a_none_deduplication_key_differs_from_the_empty_string() {
 fn test_an_intra_batch_duplicate_returns_the_surviving_item() {
 	// A batching producer reads RETURNING to learn what is queued; a duplicate reporting row
 	// number 0 with every value none would tell it nothing.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4, tag: utf8 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: utf8 } WITH { fifo: {} }");
 
 	let frames = t.command(
 		r#"INSERT test::jobs [{ id: 1, tag: "t" }, { id: 2, tag: "t" }] WITH { deduplication_key: tag } RETURNING { id, tag }"#,
@@ -513,7 +513,7 @@ fn test_not_before_travels_on_the_row_change() {
 	recorded.install(&t);
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { not_before: datetime::from_epoch_millis(1700000000000) }"#);
 
 	let inserts = recorded.queue_inserts();
@@ -524,7 +524,7 @@ fn test_not_before_travels_on_the_row_change() {
 #[test]
 fn test_a_delayed_item_is_still_visible_to_a_scan() {
 	// If not_before gated the scan, an operator could not inspect scheduled work before it is due.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { not_before: datetime::from_epoch_millis(1800000000000) }"#);
 
@@ -542,7 +542,7 @@ fn test_both_with_options_can_be_used_together() {
 	recorded.install(&t);
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command(
 		r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "k", not_before: datetime::from_epoch_millis(1700000000000) }"#,
 	);
@@ -560,7 +560,7 @@ fn test_with_on_a_table_is_rejected() {
 	// Silently ignoring WITH would let a producer believe its items were deduplicated.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32 }");
 
 	let err = t.command_err(r#"INSERT test::t [{ id: 1 }] WITH { deduplication_key: "k" }"#);
 	assert!(err.contains("INSERT_005"), "expected the queue-only diagnostic, got: {err}");
@@ -569,7 +569,7 @@ fn test_with_on_a_table_is_rejected() {
 #[test]
 fn test_an_unknown_with_option_is_rejected() {
 	// Silently dropping a typo drops the guarantee the caller asked for.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err(r#"INSERT test::jobs [{ id: 1 }] WITH { idempotncy_key: "k" }"#);
 	assert!(err.contains("INSERT_006"), "expected the unknown-option diagnostic, got: {err}");
@@ -580,7 +580,7 @@ fn test_a_statement_key_on_a_deduplicating_queue_is_rejected() {
 	// A queue that declares deduplicate already fixes how its items are keyed; a statement-level
 	// key asks for a guarantee it will not get, the same failure mode INSERT_006 exists to prevent.
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: {}, deduplicate: { by: {tenant} } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: {}, deduplicate: { by: {tenant} } }",
 	);
 
 	let err = t.command_err(r#"INSERT test::jobs [{ id: 1, tenant: "a" }] WITH { deduplication_key: "k" }"#);
@@ -594,7 +594,7 @@ fn test_a_statement_key_on_a_deduplicating_queue_is_rejected() {
 fn test_not_before_is_still_accepted_on_a_deduplicating_queue() {
 	// Only the key is fixed by the deduplicate declaration, not the scheduling.
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: {}, deduplicate: { by: {tenant} } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: {}, deduplicate: { by: {tenant} } }",
 	);
 
 	t.command(
@@ -607,7 +607,7 @@ fn test_not_before_is_still_accepted_on_a_deduplicating_queue() {
 #[test]
 fn test_a_duplicate_with_option_is_rejected() {
 	// Taking the last of a repeated option would apply a guarantee the caller did not intend.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err(
 		r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "a", deduplication_key: "b" }"#,
@@ -618,7 +618,7 @@ fn test_a_duplicate_with_option_is_rejected() {
 #[test]
 fn test_a_non_datetime_not_before_is_rejected() {
 	// Accepting an integer instant would reintroduce the unit ambiguity typed temporals prevent.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err("INSERT test::jobs [{ id: 1 }] WITH { not_before: 12345 }");
 	assert!(err.contains("CA_019"), "expected the not_before type diagnostic, got: {err}");
@@ -628,7 +628,7 @@ fn test_a_non_datetime_not_before_is_rejected() {
 fn test_a_non_utf8_deduplication_key_is_rejected() {
 	// A non-text key could hash differently across runs or compare unequal to the same
 	// logical key written elsewhere.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err("INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: 42 }");
 	assert!(err.contains("CA_018"), "expected the deduplication_key type diagnostic, got: {err}");
@@ -637,7 +637,7 @@ fn test_a_non_utf8_deduplication_key_is_rejected() {
 #[test]
 fn test_a_column_colliding_with_a_reserved_field_is_rejected() {
 	// Two columns of the same name would silently shadow one; it has to fault at plan time.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { __queue_not_before: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { __queue_not_before: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err(r#"INSERT test::jobs [{ __queue_not_before: 1 }] WITH { deduplication_key: "k" }"#);
 	assert!(err.contains("CA_017"), "expected the reserved-column diagnostic, got: {err}");
@@ -647,7 +647,7 @@ fn test_a_column_colliding_with_a_reserved_field_is_rejected() {
 fn test_a_reserved_column_name_is_allowed_without_with() {
 	// The reserved-name check only bites when the hidden columns are appended, so a queue
 	// carrying such a column stays usable for plain inserts.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { __queue_not_before: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { __queue_not_before: int32 } WITH { fifo: {} }");
 
 	t.command("INSERT test::jobs [{ __queue_not_before: 7 }]");
 
@@ -657,7 +657,7 @@ fn test_a_reserved_column_name_is_allowed_without_with() {
 #[test]
 fn test_update_on_a_queue_is_rejected_as_immutable() {
 	// Items leave a queue by acknowledgement or expiry, never by being edited.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
 	let err = t.command_err("UPDATE test::jobs { id: 2 } FILTER { id == 1 }");
@@ -667,7 +667,7 @@ fn test_update_on_a_queue_is_rejected_as_immutable() {
 #[test]
 fn test_delete_on_a_queue_is_rejected_as_immutable() {
 	// Expiry owns removal, not the caller.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
 	let err = t.command_err("DELETE test::jobs FILTER { id == 1 }");

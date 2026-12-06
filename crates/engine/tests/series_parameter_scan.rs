@@ -12,11 +12,11 @@ use reifydb_value::{
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { ts: int64, v: int4 } WITH { key: ts }");
-	t.admin("CREATE SERIES test::u { k: uint64, v: int4 } WITH { key: k }");
-	t.admin("CREATE SERIES test::d { ts: datetime, v: int4 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::s { ts: int64, v: int32 } WITH { key: ts }");
+	t.admin("CREATE SERIES test::u { k: uint64, v: int32 } WITH { key: k }");
+	t.admin("CREATE SERIES test::d { ts: datetime, v: int32 } WITH { key: ts }");
 	t.admin(
-		"CREATE SERIES test::p { ts: int64, region: utf8, v: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::p { ts: int64, region: utf8, v: int32 } WITH { key: ts, partition: { by: { region } } }",
 	);
 	t.command("INSERT test::s [{ ts: 1, v: 1 }, { ts: 2, v: 2 }, { ts: 3, v: 3 }, { ts: 4, v: 4 }, { ts: 5, v: 5 }, { ts: 6, v: 6 }]");
 	t.command(
@@ -26,7 +26,7 @@ fn engine() -> TestEngine {
 		"INSERT test::p [{ ts: 1, region: 'eu', v: 1 }, { ts: 2, region: 'us', v: 2 }, { ts: 3, region: 'eu', v: 3 }, { ts: 4, region: 'eu', v: 4 }]",
 	);
 	for (v, nanos) in [(1, 1_000_000), (2, 1_700_000), (3, 2_000_000), (4, 3_000_000)] {
-		let params = ordinal(vec![Value::DateTime(DateTime::from_nanos(nanos)), Value::Int4(v)]);
+		let params = ordinal(vec![Value::DateTime(DateTime::from_nanos(nanos)), Value::Int32(v)]);
 		let result = t.inner().command_as(TestEngine::identity(), "INSERT test::d [{ ts: $1, v: $2 }]", params);
 		assert!(result.error.is_none(), "{:?}", result.error);
 	}
@@ -43,10 +43,10 @@ fn a_series_parameter_bound_answers_exactly_what_the_plain_filter_answers() {
 	let t = engine();
 	let integers = || {
 		vec![
-			vec![Value::Int4(3)],
+			vec![Value::Int32(3)],
 			vec![Value::Int64(0)],
 			vec![Value::Uint64(6)],
-			vec![Value::Int4(-1)],
+			vec![Value::Int32(-1)],
 			vec![Value::Uint64(u64::MAX)],
 			vec![Value::Utf8("3".to_string())],
 			vec![Value::none()],
@@ -66,17 +66,17 @@ fn a_series_parameter_bound_answers_exactly_what_the_plain_filter_answers() {
 		(
 			"test::d",
 			"ts > $1",
-			vec![vec![at(1_500_000)], vec![at(1_000_000)], vec![at(2_000_000)], vec![Value::Int4(1)]],
+			vec![vec![at(1_500_000)], vec![at(1_000_000)], vec![at(2_000_000)], vec![Value::Int32(1)]],
 		),
 		("test::d", "ts <= $1", vec![vec![at(1_500_000)], vec![at(1_700_000)], vec![at(2_999_999)]]),
 		(
 			"test::p",
 			"region == $1 and ts > $2",
 			vec![
-				vec![Value::Utf8("eu".to_string()), Value::Int4(1)],
-				vec![Value::Utf8("us".to_string()), Value::Int4(0)],
+				vec![Value::Utf8("eu".to_string()), Value::Int32(1)],
+				vec![Value::Utf8("us".to_string()), Value::Int32(0)],
 				vec![Value::Utf8("eu".to_string()), Value::Utf8("x".to_string())],
-				vec![Value::Int4(3), Value::Int4(1)],
+				vec![Value::Int32(3), Value::Int32(1)],
 			],
 		),
 		("test::p", "region == $1 and ts < 4", vec![vec![Value::Utf8("eu".to_string())], vec![Value::none()]]),
@@ -110,10 +110,10 @@ fn a_series_parameter_bound_answers_the_rows_in_its_range() {
 	assert_eq!(run(&t, before, ordinal(vec![at(1_500_000)])), rows(&["1", "2"]));
 
 	let window = "FROM test::s | filter { ts >= $1 and ts < $2 } | sort { v: ASC } | map { out: v }";
-	assert_eq!(run(&t, window, ordinal(vec![Value::Int4(2), Value::Int4(5)])), rows(&["2", "3", "4"]));
+	assert_eq!(run(&t, window, ordinal(vec![Value::Int32(2), Value::Int32(5)])), rows(&["2", "3", "4"]));
 
 	let regional = "FROM test::p | filter { region == $1 and ts > $2 } | sort { v: ASC } | map { out: v }";
-	assert_eq!(run(&t, regional, ordinal(vec![Value::Utf8("eu".to_string()), Value::Int4(1)])), rows(&["3", "4"]));
+	assert_eq!(run(&t, regional, ordinal(vec![Value::Utf8("eu".to_string()), Value::Int32(1)])), rows(&["3", "4"]));
 }
 
 #[test]

@@ -10,7 +10,7 @@ fn uncommitted_drop_is_reflected_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE tabns_drop_a");
-	t.admin("CREATE TABLE tabns_drop_a::t { id: int4 }");
+	t.admin("CREATE TABLE tabns_drop_a::t { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -39,7 +39,7 @@ fn rolled_back_drop_leaves_table_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE tabns_drop_b");
-	t.admin("CREATE TABLE tabns_drop_b::t { id: int4 }");
+	t.admin("CREATE TABLE tabns_drop_b::t { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -67,7 +67,7 @@ fn committed_drop_is_invisible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE tabns_drop_c");
-	t.admin("CREATE TABLE tabns_drop_c::t { id: int4 }");
+	t.admin("CREATE TABLE tabns_drop_c::t { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -95,7 +95,7 @@ fn uncommitted_drop_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE tabns_drop_d");
-	t.admin("CREATE TABLE tabns_drop_d::t { id: int4 }");
+	t.admin("CREATE TABLE tabns_drop_d::t { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();

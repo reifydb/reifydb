@@ -3,7 +3,7 @@
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int4;
+use reifydb_core::value::column::factory::int32;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
@@ -37,7 +37,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextIndexOf {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -71,7 +71,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextIndexOf {
 					result_data.push(index);
 				}
 
-				Ok(int4(ctx.fragment.text(), result_data))
+				Ok(int32(ctx.fragment.text(), result_data))
 			}
 			(
 				ViewData::Utf8 {

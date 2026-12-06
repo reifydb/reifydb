@@ -49,7 +49,7 @@ fn empty_frame() {
 fn primitives() {
 	round_trip(frame(vec![
 		("b", ValueType::Bool, Arc::new(BooleanArray::from(vec![true, false, true]))),
-		("i4", ValueType::Int4, Arc::new(Int32Array::from(vec![-1, 0, i32::MAX]))),
+		("i4", ValueType::Int32, Arc::new(Int32Array::from(vec![-1, 0, i32::MAX]))),
 		("u8", ValueType::Uint64, Arc::new(UInt64Array::from(vec![0, 1, u64::MAX]))),
 		(
 			"s",
@@ -75,13 +75,13 @@ fn primitives() {
 #[test]
 fn option_with_nones() {
 	let inner = Int32Array::from(vec![Some(10), None, Some(30)]);
-	round_trip(frame(vec![("maybe", ValueType::Option(Box::new(ValueType::Int4)), Arc::new(inner))]));
+	round_trip(frame(vec![("maybe", ValueType::Option(Box::new(ValueType::Int32)), Arc::new(inner))]));
 }
 
 #[test]
 fn multi_frame_serialization() {
 	let frames = vec![
-		frame(vec![("a", ValueType::Int4, Arc::new(Int32Array::from(vec![1, 2])))]),
+		frame(vec![("a", ValueType::Int32, Arc::new(Int32Array::from(vec![1, 2])))]),
 		frame(vec![("b", ValueType::Utf8, Arc::new(LargeStringArray::from(vec!["x".to_string()])))]),
 	];
 	let json = frames_to_json(&frames).expect("to_json failed");

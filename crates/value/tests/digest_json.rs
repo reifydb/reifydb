@@ -48,7 +48,7 @@ fn a_duration_digest_json_value_keeps_its_inner_type_and_accuracy_in_the_bytes()
 #[test]
 fn a_digest_inside_a_list_is_written_as_hex_too() {
 	// Nested values go through the same conversion, so a list must not fall back to the rendered count.
-	let digest = digest(ValueType::Int4, 50_000, vec![Value::Int4(10), Value::Int4(1_000)]);
+	let digest = digest(ValueType::Int32, 50_000, vec![Value::Int32(10), Value::Int32(1_000)]);
 	let expected = JsonValue::Array(vec![hex_of(&digest)]);
 
 	assert_eq!(Value::List(vec![Value::Digest(Box::new(digest))]).to_json_value(), expected);

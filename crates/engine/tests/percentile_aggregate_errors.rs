@@ -7,7 +7,7 @@ use reifydb_value::value::{frame::frame::Frame, identity::IdentityId, system_col
 fn create_table(t: &TestEngine) {
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE TABLE test::t { g: int4, f: Option(float64), a: int4, d: Option(duration), ts: Option(datetime) }",
+		"CREATE TABLE test::t { g: int32, f: Option(float64), a: int32, d: Option(duration), ts: Option(datetime) }",
 	);
 }
 

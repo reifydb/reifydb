@@ -58,8 +58,8 @@ impl<'a> Routine<FunctionContext<'a>> for TextSubstring {
 					container: text_container,
 					bytes_max,
 				},
-				ViewData::Int4(start_container),
-				ViewData::Int4(length_container),
+				ViewData::Int32(start_container),
+				ViewData::Int32(length_container),
 			) => {
 				let mut result_data = Vec::with_capacity(row_count);
 

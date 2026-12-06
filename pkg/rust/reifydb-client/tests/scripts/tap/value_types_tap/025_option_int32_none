@@ -1,0 +1,12 @@
+# Generated from: value_types.tap.md#option_int32_none
+# Test: store and read back Option(int32)
+
+admin 'DROP NAMESPACE IF EXISTS vt_option_int32_none CASCADE; CREATE NAMESPACE vt_option_int32_none; CREATE TABLE vt_option_int32_none::t { id: int32, v: Option(int32) }; INSERT vt_option_int32_none::t [{ id: 1, v: 7 }, { id: 2, v: none }]; OUTPUT FROM vt_option_int32_none::t SORT { id: asc }'
+---
+> +-----------+------+--------+
+> |  #rownum  |  id  |   v    |
+> +-----------+------+--------+
+> |     1     |  1   |   7    |
+> |     2     |  2   |  none  |
+> +-----------+------+--------+
+>

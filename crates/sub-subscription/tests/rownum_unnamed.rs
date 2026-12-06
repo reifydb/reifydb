@@ -32,7 +32,7 @@ fn subscribe(db: &TestDb, rql: &str, options: SubscribeOptions) -> SubscriptionI
 
 fn table(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::t { id: int32, qty: int32 }");
 }
 
 #[test]
@@ -67,8 +67,8 @@ fn a_live_subscription_carries_rownum_it_never_names() {
 		let id_col = column_view(&batch, "id").unwrap().expect("id column");
 		for (i, row_number) in row_numbers(&batch).unwrap().iter().enumerate() {
 			match id_col.get_value(i) {
-				Value::Int4(id) => seen.push((id, row_number.value())),
-				other => panic!("expected Int4 id, got {:?}", other),
+				Value::Int32(id) => seen.push((id, row_number.value())),
+				other => panic!("expected Int32 id, got {:?}", other),
 			}
 		}
 	}

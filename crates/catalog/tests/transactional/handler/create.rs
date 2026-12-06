@@ -17,8 +17,8 @@ fn uncommitted_create_is_visible_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_create_a");
-	t.admin("CREATE EVENT hns_create_a::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_create_a::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_create_a::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_create_a::sink { id: int32 }");
 
 	let variant_ref = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -58,8 +58,8 @@ fn rolled_back_create_is_not_visible() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_create_b");
-	t.admin("CREATE EVENT hns_create_b::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_create_b::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_create_b::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_create_b::sink { id: int32 }");
 
 	let variant_ref = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -98,8 +98,8 @@ fn committed_create_is_visible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_create_c");
-	t.admin("CREATE EVENT hns_create_c::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_create_c::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_create_c::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_create_c::sink { id: int32 }");
 
 	let variant_ref = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -138,8 +138,8 @@ fn uncommitted_create_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_create_d");
-	t.admin("CREATE EVENT hns_create_d::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_create_d::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_create_d::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_create_d::sink { id: int32 }");
 
 	let variant_ref = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -185,8 +185,8 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_create_rec");
-	t.admin("CREATE EVENT hns_create_rec::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_create_rec::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_create_rec::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_create_rec::sink { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let ns_id = catalog

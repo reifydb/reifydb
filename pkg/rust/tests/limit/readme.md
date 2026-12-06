@@ -17,8 +17,8 @@
                                                                                                                                                                                                                      
 Critical thresholds for floating-point conversions:                                                                                                                                                                 
                                                                                                                                                                                                                      
-- **2²⁴ = 16,777,216**: Maximum integer exactly representable in `float4` (f32)                                                                                                                                     
-  - Integers above this value may lose precision when cast to `float4`                                                                                                                                              
+- **2²⁴ = 16,777,216**: Maximum integer exactly representable in `float32` (f32)                                                                                                                                     
+  - Integers above this value may lose precision when cast to `float32`                                                                                                                                              
   - `f32::MANTISSA_DIGITS = 24`                                                                                                                                                                                     
                                                                                                                                                                                                                      
 - **2⁵³ = 9,007,199,254,740,992**: Maximum integer exactly representable in `float64` (f64)                                                                                                                          

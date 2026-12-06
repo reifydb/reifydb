@@ -8,7 +8,7 @@ fn create_dictionary_propagates_to_materialized_cache() {
 	let db = TestDb::memory();
 
 	db.admin("create namespace demo");
-	db.admin("create dictionary demo::d for utf8 as uint4");
+	db.admin("create dictionary demo::d for utf8 as uint32");
 
 	let cat = db.catalog();
 	let mat = cat.cache();
@@ -17,5 +17,5 @@ fn create_dictionary_propagates_to_materialized_cache() {
 	assert_eq!(dict.name, "d");
 	assert_eq!(dict.namespace, ns.id());
 	assert_eq!(dict.value_type, ValueType::Utf8);
-	assert_eq!(dict.id_type, ValueType::Uint4);
+	assert_eq!(dict.id_type, ValueType::Uint32);
 }

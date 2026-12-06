@@ -49,8 +49,8 @@ describe('Statement Handling', () => {
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}',
                 null,
                 [
-                    Shape.object({ one: Shape.int4() }),
-                    Shape.object({ two: Shape.int4() })
+                    Shape.object({ one: Shape.int32() }),
+                    Shape.object({ two: Shape.int32() })
                 ]
             );
             expect(frames).toHaveLength(2);
@@ -68,7 +68,7 @@ describe('Statement Handling', () => {
             const frames = await httpClient.command(
                 'MAP {result: 1};',
                 null,
-                [Shape.object({ result: Shape.int4() })]
+                [Shape.object({ result: Shape.int32() })]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toHaveLength(1);
@@ -80,9 +80,9 @@ describe('Statement Handling', () => {
                 'OUTPUT MAP {result: 1};OUTPUT MAP {result: 2};OUTPUT MAP {result: 3};',
                 null,
                 [
-                    Shape.object({ result: Shape.int4() }),
-                    Shape.object({ result: Shape.int4() }),
-                    Shape.object({ result: Shape.int4() })
+                    Shape.object({ result: Shape.int32() }),
+                    Shape.object({ result: Shape.int32() }),
+                    Shape.object({ result: Shape.int32() })
                 ]
             );
             expect(frames).toHaveLength(3);
@@ -105,8 +105,8 @@ describe('Statement Handling', () => {
                 "OUTPUT MAP {result: 1};OUTPUT MAP { a: 2, b: 3 };OUTPUT MAP {result: 'ReifyDB'};",
                 null,
                 [
-                    Shape.object({ result: Shape.int4() }),
-                    Shape.object({ a: Shape.int4(), b: Shape.int4() }),
+                    Shape.object({ result: Shape.int32() }),
+                    Shape.object({ a: Shape.int32(), b: Shape.int32() }),
                     Shape.object({ result: Shape.utf8() })
                 ]
             );
@@ -130,7 +130,7 @@ describe('Statement Handling', () => {
             const frames = await httpClient.command(
                 'MAP {x: 1}',
                 null,
-                [Shape.object({ x: Shape.int4() })]
+                [Shape.object({ x: Shape.int32() })]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toHaveLength(1);
@@ -142,8 +142,8 @@ describe('Statement Handling', () => {
                 'OUTPUT MAP {x: 1};OUTPUT MAP {y: 2}',
                 null,
                 [
-                    Shape.object({ x: Shape.int4() }),
-                    Shape.object({ y: Shape.int4() })
+                    Shape.object({ x: Shape.int32() }),
+                    Shape.object({ y: Shape.int32() })
                 ]
             );
             expect(frames).toHaveLength(2);
@@ -162,8 +162,8 @@ describe('Statement Handling', () => {
                 '  OUTPUT MAP {result: 1}  ;  OUTPUT MAP {result: 2}  ',
                 null,
                 [
-                    Shape.object({ result: Shape.int4() }),
-                    Shape.object({ result: Shape.int4() })
+                    Shape.object({ result: Shape.int32() }),
+                    Shape.object({ result: Shape.int32() })
                 ]
             );
             expect(frames).toHaveLength(2);
@@ -212,8 +212,8 @@ describe('Statement Handling', () => {
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}',
                 null,
                 [
-                    Shape.object({ one: Shape.int4() }),
-                    Shape.object({ two: Shape.int4() })
+                    Shape.object({ one: Shape.int32() }),
+                    Shape.object({ two: Shape.int32() })
                 ]
             );
             expect(frames).toHaveLength(2);
@@ -231,7 +231,7 @@ describe('Statement Handling', () => {
             const frames = await httpClient.query(
                 'MAP {result: 1};',
                 null,
-                [Shape.object({ result: Shape.int4() })]
+                [Shape.object({ result: Shape.int32() })]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toHaveLength(1);
@@ -243,9 +243,9 @@ describe('Statement Handling', () => {
                 'OUTPUT MAP {result: 1};OUTPUT MAP {result: 2};OUTPUT MAP {result: 3};',
                 null,
                 [
-                    Shape.object({ result: Shape.int4() }),
-                    Shape.object({ result: Shape.int4() }),
-                    Shape.object({ result: Shape.int4() })
+                    Shape.object({ result: Shape.int32() }),
+                    Shape.object({ result: Shape.int32() }),
+                    Shape.object({ result: Shape.int32() })
                 ]
             );
             expect(frames).toHaveLength(3);
@@ -268,8 +268,8 @@ describe('Statement Handling', () => {
                 "OUTPUT MAP {result: 1};OUTPUT MAP { a: 2, b: 3 };OUTPUT MAP {result: 'ReifyDB'};",
                 null,
                 [
-                    Shape.object({ result: Shape.int4() }),
-                    Shape.object({ a: Shape.int4(), b: Shape.int4() }),
+                    Shape.object({ result: Shape.int32() }),
+                    Shape.object({ a: Shape.int32(), b: Shape.int32() }),
                     Shape.object({ result: Shape.utf8() })
                 ]
             );

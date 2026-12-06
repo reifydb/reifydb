@@ -63,7 +63,7 @@ fn a_decimal_key_ranks_numerically_so_equal_values_of_different_scale_tie() {
 
 #[test]
 fn rows_tied_on_every_key_keep_their_input_order() {
-	let data = factory::int4("k", [7, 7, 7, 7]);
+	let data = factory::int32("k", [7, 7, 7, 7]);
 
 	assert_eq!(ranked(data.clone(), SortDirection::Asc), vec![0, 1, 2, 3]);
 	assert_eq!(ranked(data, SortDirection::Desc), vec![0, 1, 2, 3]);
@@ -71,7 +71,7 @@ fn rows_tied_on_every_key_keep_their_input_order() {
 
 #[test]
 fn a_limit_keeps_the_earliest_rows_among_ties() {
-	let data = factory::int4("k", [5, 5, 5, 5, 5]);
+	let data = factory::int32("k", [5, 5, 5, 5, 5]);
 	let row_count = data.1.len();
 
 	let indices = rank_rows(&[(view(&data), SortDirection::Asc)], row_count, Some(3)).expect("ranking");
@@ -91,7 +91,7 @@ fn raw_floats(ty: ValueType) -> (FieldRef, ArrayRef) {
 	let cells = [Some(1.5), Some(f64::NAN), Some(-0.0), None, Some(0.0), Some(-2.0), Some(f64::NAN)];
 	let (field, _) = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ty.clone())), 0).finish("k");
 	let array: ArrayRef = match ty {
-		ValueType::Float4 => Arc::new(Float32Array::from_iter(cells.map(|cell| cell.map(|v| v as f32)))),
+		ValueType::Float32 => Arc::new(Float32Array::from_iter(cells.map(|cell| cell.map(|v| v as f32)))),
 		_ => Arc::new(Float64Array::from_iter(cells)),
 	};
 	(field, array)
@@ -122,7 +122,7 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 			ValueType::Bool,
 			vec![Value::Bool(true), none(ValueType::Bool), Value::Bool(false), Value::Bool(true)],
 		),
-		raw_floats(ValueType::Float4),
+		raw_floats(ValueType::Float32),
 		raw_floats(ValueType::Float64),
 		column_of(
 			ValueType::Int1,
@@ -133,8 +133,14 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 			vec![Value::Int2(3), Value::Int2(-1), none(ValueType::Int2), Value::Int2(3), Value::Int2(0)],
 		),
 		column_of(
-			ValueType::Int4,
-			vec![Value::Int4(3), Value::Int4(-1), none(ValueType::Int4), Value::Int4(3), Value::Int4(0)],
+			ValueType::Int32,
+			vec![
+				Value::Int32(3),
+				Value::Int32(-1),
+				none(ValueType::Int32),
+				Value::Int32(3),
+				Value::Int32(0),
+			],
 		),
 		column_of(
 			ValueType::Int64,
@@ -177,13 +183,13 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 			],
 		),
 		column_of(
-			ValueType::Uint4,
+			ValueType::Uint32,
 			vec![
-				Value::Uint4(3),
-				Value::Uint4(1),
-				none(ValueType::Uint4),
-				Value::Uint4(3),
-				Value::Uint4(0),
+				Value::Uint32(3),
+				Value::Uint32(1),
+				none(ValueType::Uint32),
+				Value::Uint32(3),
+				Value::Uint32(0),
 			],
 		),
 		column_of(

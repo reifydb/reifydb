@@ -7,7 +7,7 @@ import type {FrameResults} from '@reifydb/core';
 import {rql, useCommand} from '../src';
 import {setup} from './support';
 
-const shape = Shape.object({id: Shape.int4()});
+const shape = Shape.object({id: Shape.int32()});
 const insert = rql.write([shape])`insert test::items [{ id: 1 }]`;
 
 describe('useCommand', () => {

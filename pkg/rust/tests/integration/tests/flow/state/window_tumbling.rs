@@ -64,8 +64,8 @@ fn assert_only_bounded_bookkeeping_survives(db: &TestDb, operator: u64) {
 
 fn tumbling_window(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 1s }

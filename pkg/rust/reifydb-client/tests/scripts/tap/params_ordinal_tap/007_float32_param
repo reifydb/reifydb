@@ -1,0 +1,11 @@
+# Generated from: params_ordinal.tap.md#float32_param
+# Test: Ordinal parameter with FLOAT32 type
+
+command_ordinal 'MAP {result: $1}' '3.14'
+---
+> +----------+
+> |  result  |
+> +----------+
+> |   3.14   |
+> +----------+
+>

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use arrow_arith::temporal::{DatePart, date_part};
 use arrow_array::{Array, ArrayRef, Int32Array};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int4_with_bitvec;
+use reifydb_core::value::column::factory::int32_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
@@ -44,7 +44,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateDayOfYear {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -74,7 +74,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateDayOfYear {
 				if parts.null_count() == 0 && parts.len() == row_count {
 					array_column(
 						ctx.fragment.text(),
-						ValueType::Int4,
+						ValueType::Int32,
 						Arc::new(Int32Array::new(parts.values().clone(), None)),
 					)
 				} else {
@@ -105,7 +105,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateDayOfYear {
 						}
 					}
 
-					int4_with_bitvec(ctx.fragment.text(), result, res_bitvec)
+					int32_with_bitvec(ctx.fragment.text(), result, res_bitvec)
 				}
 			}
 			_ => {

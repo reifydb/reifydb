@@ -9,12 +9,12 @@ fn a_vectorized_udf_calling_a_builtin_function_on_its_parameter_gives_one_result
 	// The batch body passes the builtin a whole column, so popping a scalar must never become an internal error.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, a: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, a: int32 }");
 	t.command("INSERT test::t [{ id: 1, a: -3 }, { id: 2, a: 4 }]");
 
 	let result = t.inner().query_as(
 		TestEngine::identity(),
-		"UDF f ($x: int4) { RETURN math::abs($x) }; FROM test::t | sort { id: asc } | map { v: f(a) }",
+		"UDF f ($x: int32) { RETURN math::abs($x) }; FROM test::t | sort { id: asc } | map { v: f(a) }",
 		Params::None,
 	);
 

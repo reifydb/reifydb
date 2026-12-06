@@ -32,9 +32,9 @@ fn setup() -> TestDb {
 
 fn sealing_left_join(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::lhs { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int4, lv: int4, rv: Option(int4) } AS {
+	db.admin("CREATE TABLE app::lhs { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int32, lv: int32, rv: Option(int32) } AS {
 			FROM app::lhs
 				| left join { from app::rhs } as r using (k, r.k)
 					with { forget: { left: 1s, right: 1s } }
@@ -44,9 +44,9 @@ fn sealing_left_join(db: &TestDb) {
 
 fn unsealed_left_join(db: &TestDb) {
 	db.admin("CREATE NAMESPACE keep");
-	db.admin("CREATE TABLE keep::lhs { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE keep::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW keep::j { k: int4, lv: int4, rv: Option(int4) } AS {
+	db.admin("CREATE TABLE keep::lhs { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE keep::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW keep::j { k: int32, lv: int32, rv: Option(int32) } AS {
 			FROM keep::lhs
 				| left join { from keep::rhs } as r using (k, r.k)
 				| map { k: k, lv: lv, rv: r_rv }
@@ -75,10 +75,10 @@ fn advance_past_the_seal(db: &TestDb) {
 
 fn aggregate_fed_left_join(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::lraw { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE DEFERRED VIEW app::lhs { k: int4, lv: int4 } AS { FROM app::lraw | aggregate { lv: math::max(lv) } by { k } }");
-	db.admin("CREATE TABLE app::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int4, lv: int4, rv: Option(int4) } AS {
+	db.admin("CREATE TABLE app::lraw { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE DEFERRED VIEW app::lhs { k: int32, lv: int32 } AS { FROM app::lraw | aggregate { lv: math::max(lv) } by { k } }");
+	db.admin("CREATE TABLE app::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int32, lv: int32, rv: Option(int32) } AS {
 			FROM app::lhs
 				| left join { from app::rhs } as r using (k, r.k)
 					with { forget: { left: 1s, right: 1s } }

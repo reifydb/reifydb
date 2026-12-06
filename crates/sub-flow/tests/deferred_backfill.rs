@@ -65,13 +65,13 @@ const HOLD: Duration = Duration::from_seconds_const(1);
 
 const REFUSED: &str = "TEST_DEFERRED_BACKFILL_REFUSED";
 
-const COLUMNS: &str = "id: int4, g: int4, sym: utf8, v: int4";
+const COLUMNS: &str = "id: int32, g: int32, sym: utf8, v: int32";
 
-const SIX_COLUMNS: &str = "id: int4, g: int4, v: int4";
+const SIX_COLUMNS: &str = "id: int32, g: int32, v: int32";
 
-const SERIES_COLUMNS: &str = "ts: int64, id: int4, g: int4";
+const SERIES_COLUMNS: &str = "ts: int64, id: int32, g: int32";
 
-const AGGREGATE_COLUMNS: &str = "g: int4, n: int64, total: Option(int4), hi: Option(int4)";
+const AGGREGATE_COLUMNS: &str = "g: int32, n: int64, total: Option(int32), hi: Option(int32)";
 
 const AGGREGATE: &str =
 	"FROM bf::src | aggregate { n: math::count(id), total: math::sum(v), hi: math::max(v) } by { g }";
@@ -82,13 +82,13 @@ const SORTED: &str = "FROM bf::src | filter { v > 20 } | sort { v }";
 
 const START_NANOS: u64 = 1_767_225_600_000_000_000;
 
-const SNAPSHOT_JOIN_COLUMNS: &str = "id: int4, g: int4, v: int4, rv: int4";
+const SNAPSHOT_JOIN_COLUMNS: &str = "id: int32, g: int32, v: int32, rv: int32";
 const SNAPSHOT_PAIRS: [&str; 4] =
 	["g=1,id=1,rv=100,v=60", "g=2,id=2,rv=201,v=80", "g=3,id=5,rv=500,v=70", "g=3,id=7,rv=700,v=25"];
 const MANAGED_KEYS: &str = "FROM system::metric::flow::state::current FILTER { keyspace == 'CUSTOM_MANAGED' }";
 const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "group key",
 }];
 const FOUR_GROUPS: [&str; 2] = [
@@ -144,10 +144,10 @@ fn open(path: &TempDbPath, flow: bool, hooks: Option<Arc<dyn ScanHooks>>) -> Tes
 
 fn tables(db: &TestDb) {
 	db.admin("CREATE NAMESPACE bf");
-	db.admin("CREATE DICTIONARY bf::syms FOR utf8 AS uint4");
+	db.admin("CREATE DICTIONARY bf::syms FOR utf8 AS uint32");
 	db.admin(&format!("CREATE TABLE bf::src {{ {COLUMNS} }}"));
 	db.admin(&format!("CREATE TABLE bf::src2 {{ {COLUMNS} }}"));
-	db.admin("CREATE TABLE bf::dsrc { id: int4, g: int4, sym: utf8 with { dictionary: bf::syms }, v: int4 }");
+	db.admin("CREATE TABLE bf::dsrc { id: int32, g: int32, sym: utf8 with { dictionary: bf::syms }, v: int32 }");
 }
 
 fn history(table: &str) -> Vec<String> {
@@ -597,7 +597,7 @@ fn a_late_map_view_equals_an_early_one() {
 	let (past, future) = only("bf::src");
 	late_equals_early(
 		&db,
-		"id: int4, v: int4",
+		"id: int32, v: int32",
 		"FROM bf::src | map { id, v }",
 		Cols::WithRownum,
 		&past,
@@ -613,7 +613,7 @@ fn a_late_extend_view_equals_an_early_one() {
 	let (past, future) = only("bf::src");
 	late_equals_early(
 		&db,
-		"id: int4, g: int4, sym: utf8, v: int4, w: int4",
+		"id: int32, g: int32, sym: utf8, v: int32, w: int32",
 		"FROM bf::src | extend { w: v + 1 }",
 		Cols::WithRownum,
 		&past,
@@ -1017,7 +1017,7 @@ fn a_late_join_view_equals_an_early_one() {
 	let (past, future) = join_statements();
 	late_equals_early(
 		&db,
-		"id: int4, g: int4, v: int4, rv: int4",
+		"id: int32, g: int32, v: int32, rv: int32",
 		"FROM bf::src INNER JOIN { FROM bf::src2 } AS r USING (id, r.id) | map { id, g, v, rv: r_v }",
 		Cols::User,
 		&past,
@@ -1033,7 +1033,7 @@ fn a_late_join_view_built_one_row_per_chunk_equals_an_early_one() {
 	let (past, future) = join_statements();
 	late_equals_early(
 		&db,
-		"id: int4, g: int4, v: int4, rv: int4",
+		"id: int32, g: int32, v: int32, rv: int32",
 		"FROM bf::src INNER JOIN { FROM bf::src2 } AS r USING (id, r.id) | map { id, g, v, rv: r_v }",
 		Cols::User,
 		&past,
@@ -1126,7 +1126,7 @@ fn a_late_left_snapshot_join_view_pairs_every_row_an_early_one_pairs() {
 	want.push("g=2,id=4,rv=none,v=30");
 	late_equals_early(
 		&db,
-		"id: int4, g: int4, v: int4, rv: Option(int4)",
+		"id: int32, g: int32, v: int32, rv: Option(int32)",
 		&snapshot_join("LEFT", "bf::src"),
 		Cols::User,
 		&snapshot_join_history(),
@@ -1142,7 +1142,7 @@ fn a_late_ungrouped_aggregate_over_a_snapshot_join_equals_an_early_one() {
 	left_before_right(&db);
 	late_equals_early(
 		&db,
-		"n: int64, total: Option(int4)",
+		"n: int64, total: Option(int32)",
 		"FROM bf::src INNER JOIN { FROM bf::src2 } AS r USING (id, r.id) WITH { emit: false, latest: true } | aggregate { n: math::count(id), total: math::sum(r_v) } by {}",
 		Cols::User,
 		&snapshot_join_history(),
@@ -1239,7 +1239,7 @@ fn a_late_view_over_a_late_view_equals_an_early_chain() {
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW bf::early1 {{ {COLUMNS} }} AS {{ FROM bf::src | filter {{ v > 20 }} }}"
 	));
-	db.admin("CREATE DEFERRED VIEW bf::early2 { id: int4, v: int4 } AS { FROM bf::early1 | map { id, v } }");
+	db.admin("CREATE DEFERRED VIEW bf::early2 { id: int32, v: int32 } AS { FROM bf::early1 | map { id, v } }");
 	run(&db, &history("bf::src"));
 	settle(&db);
 	await_rows(
@@ -1252,7 +1252,7 @@ fn a_late_view_over_a_late_view_equals_an_early_chain() {
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW bf::late1 {{ {COLUMNS} }} AS {{ FROM bf::src | filter {{ v > 20 }} }}"
 	));
-	db.admin("CREATE DEFERRED VIEW bf::late2 { id: int4, v: int4 } AS { FROM bf::late1 | map { id, v } }");
+	db.admin("CREATE DEFERRED VIEW bf::late2 { id: int32, v: int32 } AS { FROM bf::late1 | map { id, v } }");
 	agree(&db, "bf::early2", "bf::late2", Cols::WithRownum, "right after the late creates");
 	for rql in later("bf::src") {
 		db.command(&rql);
@@ -1267,7 +1267,7 @@ fn a_late_view_over_an_early_view_equals_an_early_chain() {
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW bf::early1 {{ {COLUMNS} }} AS {{ FROM bf::src | filter {{ v > 20 }} }}"
 	));
-	db.admin("CREATE DEFERRED VIEW bf::early2 { id: int4, v: int4 } AS { FROM bf::early1 | map { id, v } }");
+	db.admin("CREATE DEFERRED VIEW bf::early2 { id: int32, v: int32 } AS { FROM bf::early1 | map { id, v } }");
 	run(&db, &history("bf::src"));
 	settle(&db);
 	await_rows(
@@ -1277,7 +1277,7 @@ fn a_late_view_over_an_early_view_equals_an_early_chain() {
 		&sorted(&["id=1,v=60", "id=2,v=80", "id=4,v=30", "id=5,v=70", "id=7,v=25"]),
 		"after the history, fed live",
 	);
-	db.admin("CREATE DEFERRED VIEW bf::late2 { id: int4, v: int4 } AS { FROM bf::early1 | map { id, v } }");
+	db.admin("CREATE DEFERRED VIEW bf::late2 { id: int32, v: int32 } AS { FROM bf::early1 | map { id, v } }");
 	agree(&db, "bf::early2", "bf::late2", Cols::WithRownum, "right after the late create");
 	for rql in later("bf::src") {
 		db.command(&rql);
@@ -1308,7 +1308,7 @@ fn a_late_view_reads_a_producer_past_v_when_the_producer_commits_a_write_at_or_b
 	);
 	db.hold_commits();
 	tables(&db);
-	let reader = "{ id: int4, v: int4 } AS { FROM bf::p | filter { v > 20 } | map { id, v } }";
+	let reader = "{ id: int32, v: int32 } AS { FROM bf::p | filter { v > 20 } | map { id, v } }";
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW bf::p {{ {COLUMNS} }} AS {{ FROM bf::src | map {{ id, g, sym, v: gate::pass(v) }} }}"
 	));
@@ -1461,7 +1461,7 @@ fn follows_the_source(db: &TestDb, view: &str, source: &str, cols: Cols, step: &
 
 fn rolling(name: &str, table: &str) -> String {
 	format!(
-		"CREATE DEFERRED VIEW {name} {{ g: int4, total: float64 }} AS {{ FROM {table} | window rolling {{ total: math::sum(v) }} with {{ duration: 1h, pane: 1ms, drop: 5m }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW {name} {{ g: int32, total: float64 }} AS {{ FROM {table} | window rolling {{ total: math::sum(v) }} with {{ duration: 1h, pane: 1ms, drop: 5m }} by {{ g }} }}"
 	)
 }
 
@@ -1469,7 +1469,7 @@ fn rolling(name: &str, table: &str) -> String {
 fn a_late_event_time_rolling_view_leaves_rows_older_than_the_window_out() {
 	// One chunk holds old and recent rows, so only each row's own event time can age the old ones out.
 	let db = memory_with(64);
-	db.admin("CREATE TABLE bf::ev { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE bf::ev { id: int32, g: int32, v: float64, ts: datetime } with { time: event(ts) }");
 	db.admin(&rolling("bf::early", "bf::ev"));
 	db.command(
 		r#"INSERT bf::ev [{ id: 1, g: 1, v: 1.0, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 1, v: 2.0, ts: "2026-01-01T00:30:00Z" }]"#,
@@ -1501,7 +1501,7 @@ fn a_late_processing_time_rolling_view_leaves_rows_older_than_the_window_out() {
 			.expect("build memory db with flow and a mock clock"),
 	);
 	db.admin("CREATE NAMESPACE bf");
-	db.admin("CREATE TABLE bf::pt { id: int4, g: int4, v: float64 } with { time: processing }");
+	db.admin("CREATE TABLE bf::pt { id: int32, g: int32, v: float64 } with { time: processing }");
 	db.admin(&rolling("bf::early", "bf::pt"));
 	db.command("INSERT bf::pt [{ id: 1, g: 1, v: 1.0 }, { id: 2, g: 1, v: 2.0 }]");
 	settle(&db);
@@ -2241,12 +2241,12 @@ fn managed_sqlite(path: &TempDbPath) -> TestDb {
 
 fn timed(db: &TestDb) {
 	db.admin("CREATE NAMESPACE bf");
-	db.admin("CREATE TABLE bf::timed { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE bf::timed { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
 }
 
 fn tally(name: &str) -> String {
 	format!(
-		"CREATE DEFERRED VIEW {name} {{ g: int4 }} AS {{ FROM bf::timed APPLY tally{{}} WITH {{ forget: 2s }} }}"
+		"CREATE DEFERRED VIEW {name} {{ g: int32 }} AS {{ FROM bf::timed APPLY tally{{}} WITH {{ forget: 2s }} }}"
 	)
 }
 

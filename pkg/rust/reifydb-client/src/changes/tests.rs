@@ -7,7 +7,7 @@ use reifydb_value::value::{Value, frame::frame::Frame};
 use super::*;
 
 fn frame_with_op(op: DiffType, id: i32) -> Frame {
-	Frame::from(batch(vec![factory::int4("id", [id])]).expect("an int4 column forms a batch")).with_op(op)
+	Frame::from(batch(vec![factory::int32("id", [id])]).expect("an int32 column forms a batch")).with_op(op)
 }
 
 #[test]
@@ -33,7 +33,7 @@ fn derives_op_per_frame_and_keeps_every_user_column() {
 			"the op must ride the frame, so it must not add a column"
 		);
 		let id = change.frame.column("id").expect("the id column reads").expect("id column preserved");
-		assert_eq!(id.get_value(0), Value::Int4(expected_id));
+		assert_eq!(id.get_value(0), Value::Int32(expected_id));
 	}
 }
 
@@ -42,7 +42,7 @@ fn frame_without_op_defaults_to_insert() {
 	// Hydration and any non-subscription frame arrive with no op set; treating them as
 	// inserts is what a subscriber needs to seed its initial state.
 	let changes = frames_to_changes(vec![Frame::from(
-		batch(vec![factory::int4("id", [1])]).expect("an int4 column forms a batch"),
+		batch(vec![factory::int32("id", [1])]).expect("an int32 column forms a batch"),
 	)]);
 	assert_eq!(changes[0].kind, ChangeKind::Insert);
 }

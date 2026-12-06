@@ -158,10 +158,10 @@ impl CatalogStore {
 		let is_integer_type = matches!(
 			base_type,
 			ValueType::Int1
-				| ValueType::Int2 | ValueType::Int4
+				| ValueType::Int2 | ValueType::Int32
 				| ValueType::Int64 | ValueType::Int128
 				| ValueType::Uint1 | ValueType::Uint2
-				| ValueType::Uint4 | ValueType::Uint64
+				| ValueType::Uint32 | ValueType::Uint64
 				| ValueType::Uint128
 		);
 		if is_integer_type {

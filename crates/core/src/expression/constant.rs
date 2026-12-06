@@ -96,7 +96,7 @@ impl ConstantExpression {
 			} => ValueType::Bool,
 			ConstantExpression::Number {
 				..
-			} => ValueType::Int4,
+			} => ValueType::Int32,
 			ConstantExpression::Text {
 				..
 			} => ValueType::Utf8,

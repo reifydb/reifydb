@@ -8,7 +8,7 @@ mod value_max {
 	fn test_signed_ints() {
 		assert_eq!(value_max(ValueType::Int1), "127");
 		assert_eq!(value_max(ValueType::Int2), "32_767");
-		assert_eq!(value_max(ValueType::Int4), "2_147_483_647");
+		assert_eq!(value_max(ValueType::Int32), "2_147_483_647");
 		assert_eq!(value_max(ValueType::Int64), "9_223_372_036_854_775_807");
 		assert_eq!(value_max(ValueType::Int128), "170_141_183_460_469_231_731_687_303_715_884_105_727");
 	}
@@ -17,14 +17,14 @@ mod value_max {
 	fn test_unsigned_ints() {
 		assert_eq!(value_max(ValueType::Uint1), "255");
 		assert_eq!(value_max(ValueType::Uint2), "65_535");
-		assert_eq!(value_max(ValueType::Uint4), "4_294_967_295");
+		assert_eq!(value_max(ValueType::Uint32), "4_294_967_295");
 		assert_eq!(value_max(ValueType::Uint64), "18_446_744_073_709_551_615");
 		assert_eq!(value_max(ValueType::Uint128), "340_282_366_920_938_463_463_374_607_431_768_211_455");
 	}
 
 	#[test]
 	fn test_floats() {
-		assert_eq!(value_max(ValueType::Float4), "+3.4e38");
+		assert_eq!(value_max(ValueType::Float32), "+3.4e38");
 		assert_eq!(value_max(ValueType::Float64), "+1.8e308");
 	}
 }
@@ -36,7 +36,7 @@ mod value_range {
 	fn test_signed_ints() {
 		assert_eq!(value_range(ValueType::Int1), "-128 to 127");
 		assert_eq!(value_range(ValueType::Int2), "-32_768 to 32_767");
-		assert_eq!(value_range(ValueType::Int4), "-2_147_483_648 to 2_147_483_647");
+		assert_eq!(value_range(ValueType::Int32), "-2_147_483_648 to 2_147_483_647");
 		assert_eq!(value_range(ValueType::Int64), "-9_223_372_036_854_775_808 to 9_223_372_036_854_775_807");
 		assert_eq!(
 			value_range(ValueType::Int128),
@@ -48,14 +48,14 @@ mod value_range {
 	fn test_unsigned_ints() {
 		assert_eq!(value_range(ValueType::Uint1), "0 to 255");
 		assert_eq!(value_range(ValueType::Uint2), "0 to 65_535");
-		assert_eq!(value_range(ValueType::Uint4), "0 to 4_294_967_295");
+		assert_eq!(value_range(ValueType::Uint32), "0 to 4_294_967_295");
 		assert_eq!(value_range(ValueType::Uint64), "0 to 18_446_744_073_709_551_615");
 		assert_eq!(value_range(ValueType::Uint128), "0 to 340_282_366_920_938_463_463_374_607_431_768_211_455");
 	}
 
 	#[test]
 	fn test_floats() {
-		assert_eq!(value_range(ValueType::Float4), "-3.4e38 to +3.4e38");
+		assert_eq!(value_range(ValueType::Float32), "-3.4e38 to +3.4e38");
 		assert_eq!(value_range(ValueType::Float64), "-1.8e308 to +1.8e308");
 	}
 }

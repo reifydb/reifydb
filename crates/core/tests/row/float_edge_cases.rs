@@ -6,7 +6,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_float_special_values_preservation() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4, ValueType::Float64]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	let f32_values = [
@@ -71,7 +71,7 @@ fn test_float_special_values_preservation() {
 #[test]
 #[allow(clippy::excessive_precision)]
 fn test_float_precision_boundaries() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float4, ValueType::Float64]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
 	// f32 holds about 7 decimal digits, so the 9-digit literal is already rounded before it is

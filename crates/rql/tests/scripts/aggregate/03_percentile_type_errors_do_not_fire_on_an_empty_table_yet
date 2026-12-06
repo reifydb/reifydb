@@ -1,6 +1,6 @@
 # The same type errors pass on an empty table today; once the typed plan pass exists these must fail instead.
 
-admin 'create table test::none_yet { g: int4, f: Option(float64), d: Option(duration), ts: Option(datetime) }'
+admin 'create table test::none_yet { g: int32, f: Option(float64), d: Option(duration), ts: Option(datetime) }'
 ---
 > +---------+-------------+------------+-----------+
 > |   id    |  namespace  |   table    |  created  |

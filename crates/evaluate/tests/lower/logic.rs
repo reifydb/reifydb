@@ -129,7 +129,7 @@ fn a_type_error_on_the_right_is_raised_even_when_the_left_decides() {
 fn a_typed_operand_that_is_all_none_fails_at_lowering() {
 	// The type check runs on the field, so an int column errors even when this batch holds only none.
 	let env = Env::new();
-	let input = batch(vec![factory::int4_optional("n", [None, None])]);
+	let input = batch(vec![factory::int32_optional("n", [None, None])]);
 
 	let lowered = env.lowered(&and(column("n"), bool("true")), input.clone()).unwrap_err();
 	let typed = env.lowered(&and(number("1"), bool("true")), input).unwrap_err();

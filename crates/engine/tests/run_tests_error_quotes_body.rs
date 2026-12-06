@@ -9,7 +9,7 @@ fn a_test_body_error_quotes_the_failing_body_line() {
 	// Without the body attached as RQL the error renders an empty source line and hides what failed.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
-	t.admin("CREATE TABLE s::t { a: int4 }");
+	t.admin("CREATE TABLE s::t { a: int32 }");
 	t.admin("CREATE TEST s::broken { FROM s::t MAP { nope } }");
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS s", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);

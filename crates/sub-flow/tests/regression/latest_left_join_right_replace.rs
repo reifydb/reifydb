@@ -9,7 +9,7 @@ const SETTLE: Duration = Duration::from_seconds_const(5);
 fn make_db(partitioned: bool) -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
+	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
 	let partition = if partitioned {
 		", partition: { by: { k } }"
@@ -130,8 +130,8 @@ fn make_picked_db() -> TestDb {
 	// The right side must be a plain table, so one UPDATE changes several rows of one key in one change.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
-	db.admin("CREATE TABLE app::quote { id: int4, k: utf8, p: int64 }");
+	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
+	db.admin("CREATE TABLE app::quote { id: int32, k: utf8, p: int64 }");
 	db.admin("CREATE DEFERRED VIEW app::total { total: Option(int64), rows: int64, priced: int64 } AS { \
 		 FROM app::bar \
 		 LEFT JOIN { FROM app::quote } AS c USING (k, c.k) WITH { latest: { c.p: desc } } \
@@ -166,7 +166,7 @@ fn a_ring_eviction_that_moves_the_winner_slot_to_another_key_leaves_one_fresh_wi
 	// An evicted winner must be freed and never stay a candidate when its ring slot moves to another key.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::bar { k: utf8, n: int4 }");
+	db.admin("CREATE TABLE app::bar { k: utf8, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8, p: int64 }");
 	db.admin(
 		"CREATE DEFERRED RINGBUFFER VIEW app::current { k: utf8, p: int64 } WITH { capacity: 2 } AS { FROM app::price }",
@@ -194,8 +194,8 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	// Replacing several keys in one change must keep every dictionary column decodable, otherwise the view poisons.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE DICTIONARY app::keys FOR utf8 AS uint4");
-	db.admin("CREATE TABLE app::bar { k: utf8 WITH { dictionary: app::keys }, n: int4 }");
+	db.admin("CREATE DICTIONARY app::keys FOR utf8 AS uint32");
+	db.admin("CREATE TABLE app::bar { k: utf8 WITH { dictionary: app::keys }, n: int32 }");
 	db.admin("CREATE TABLE app::price { k: utf8 WITH { dictionary: app::keys }, p: int64 }");
 	db.admin("CREATE DEFERRED RINGBUFFER VIEW app::current { k: utf8 WITH { dictionary: app::keys }, p: int64 } \
 		 WITH { capacity: 1, partition: { by: { k } } } AS { FROM app::price }");

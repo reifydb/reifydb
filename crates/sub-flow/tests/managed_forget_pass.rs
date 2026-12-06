@@ -32,11 +32,11 @@ const TIMEOUT: Duration = Duration::from_seconds_const(20);
 const MANAGED_KEYS: &str = "from system::metric::flow::state::current filter { keyspace == 'CUSTOM_MANAGED' }";
 
 const MANAGED_VIEW: &str =
-	"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY tally{} WITH { forget: 2s } }";
+	"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY tally{} WITH { forget: 2s } }";
 
 const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "group key",
 }];
 
@@ -136,15 +136,15 @@ fn sqlite(path: &TempDbPath) -> TestDb {
 
 fn managed_view(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(MANAGED_VIEW);
 }
 
 fn managed_view_with(db: &TestDb, with: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::v {{ g: int4 }} AS {{ FROM app::t APPLY tally{{}} WITH {{ {with} }} }}"
+		"CREATE DEFERRED VIEW app::v {{ g: int32 }} AS {{ FROM app::t APPLY tally{{}} WITH {{ {with} }} }}"
 	));
 }
 
@@ -174,7 +174,7 @@ fn a_managed_apply_over_a_source_without_event_time_is_rejected_at_create() {
 	for time in ["", " with { time: processing }"] {
 		let db = memory();
 		db.admin("CREATE NAMESPACE app");
-		db.admin(&format!("CREATE TABLE app::t {{ id: int4, g: int4, ts: datetime }}{time}"));
+		db.admin(&format!("CREATE TABLE app::t {{ id: int32, g: int32, ts: datetime }}{time}"));
 
 		let Err(err) = db.try_admin(MANAGED_VIEW) else {
 			panic!("a managed apply over a table declared with '{time}' must be refused at create");
@@ -190,14 +190,14 @@ fn only_a_managed_apply_needs_event_time() {
 	// A check that also refused unmanaged operators would break every time-less view that holds no managed state.
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::timed { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::plain { id: int4, g: int4 }");
+	db.admin("CREATE TABLE app::timed { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::plain { id: int32, g: int32 }");
 
 	let managed = db.try_admin(
-		"CREATE DEFERRED VIEW app::m { g: int4 } AS { FROM app::timed APPLY tally{} WITH { forget: 2s } }",
+		"CREATE DEFERRED VIEW app::m { g: int32 } AS { FROM app::timed APPLY tally{} WITH { forget: 2s } }",
 	);
 	let unmanaged =
-		db.try_admin("CREATE DEFERRED VIEW app::u { g: int4 } AS { FROM app::plain APPLY untracked{} }");
+		db.try_admin("CREATE DEFERRED VIEW app::u { g: int32 } AS { FROM app::plain APPLY untracked{} }");
 
 	assert!(managed.is_ok(), "a managed apply over an event-time source must be accepted: {managed:?}");
 	assert!(unmanaged.is_ok(), "an unmanaged apply needs no event time: {unmanaged:?}");

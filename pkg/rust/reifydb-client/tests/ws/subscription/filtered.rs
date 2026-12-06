@@ -23,7 +23,7 @@ fn test_filtered_subscription() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_filter");
-		create_test_table(&client, &table, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{} filter {{ id > 10 }}", table);
 		let mut sub = client
@@ -60,7 +60,7 @@ fn test_no_callback_for_non_matching() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_no_match");
-		create_test_table(&client, &table, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{} filter {{ id > 100 }}", table);
 		let mut sub = client

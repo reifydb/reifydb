@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_integer_widths_that_fit() {
-	let cfg = config(vec![("a", Value::Uint2(2)), ("b", Value::Uint64(120)), ("c", Value::Int4(7))]);
+	let cfg = config(vec![("a", Value::Uint2(2)), ("b", Value::Uint64(120)), ("c", Value::Int32(7))]);
 	assert_eq!(cfg.usize("a").unwrap(), Some(2));
 	assert_eq!(cfg.usize("b").unwrap(), Some(120));
 	assert_eq!(cfg.usize("c").unwrap(), Some(7), "non-negative signed coerces to usize");
@@ -14,7 +14,7 @@ fn casts_integer_widths_that_fit() {
 
 #[test]
 fn rejects_negative_and_mistyped() {
-	let cfg = config(vec![("neg", Value::Int4(-3)), ("b", Value::Bool(false))]);
+	let cfg = config(vec![("neg", Value::Int32(-3)), ("b", Value::Bool(false))]);
 	assert_eq!(rejected(cfg.usize("neg"), "neg"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.usize("b"), "b"), "CONV_006", "boolean is not an integer");
 }

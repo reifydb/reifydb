@@ -112,16 +112,16 @@ macro_rules! widening_cell {
 
 widening_cell!(u8 => [Uint1: u8]);
 widening_cell!(u16 => [Uint1: u8, Uint2: u16]);
-widening_cell!(u32 => [Uint1: u8, Uint2: u16, Uint4: u32]);
-widening_cell!(u64 => [Uint1: u8, Uint2: u16, Uint4: u32, Uint64: u64]);
-widening_cell!(u128 => [Uint1: u8, Uint2: u16, Uint4: u32, Uint64: u64, Uint128: u128]);
+widening_cell!(u32 => [Uint1: u8, Uint2: u16, Uint32: u32]);
+widening_cell!(u64 => [Uint1: u8, Uint2: u16, Uint32: u32, Uint64: u64]);
+widening_cell!(u128 => [Uint1: u8, Uint2: u16, Uint32: u32, Uint64: u64, Uint128: u128]);
 widening_cell!(i8 => [Int1: i8]);
 widening_cell!(i16 => [Int1: i8, Int2: i16]);
-widening_cell!(i32 => [Int1: i8, Int2: i16, Int4: i32]);
-widening_cell!(i64 => [Int1: i8, Int2: i16, Int4: i32, Int64: i64]);
-widening_cell!(i128 => [Int1: i8, Int2: i16, Int4: i32, Int64: i64, Int128: i128]);
-widening_cell!(f32 => [Float4: f32]);
-widening_cell!(f64 => [Float4: f32, Float64: f64]);
+widening_cell!(i32 => [Int1: i8, Int2: i16, Int32: i32]);
+widening_cell!(i64 => [Int1: i8, Int2: i16, Int32: i32, Int64: i64]);
+widening_cell!(i128 => [Int1: i8, Int2: i16, Int32: i32, Int64: i64, Int128: i128]);
+widening_cell!(f32 => [Float32: f32]);
+widening_cell!(f64 => [Float32: f32, Float64: f64]);
 
 impl<'a> BorrowedCell<'a> for Decimal {
 	fn read_borrowed(col: &BorrowedColumn<'a>, index: usize) -> Result<Option<Self>, SdkError> {
@@ -134,7 +134,7 @@ impl<'a> BorrowedCell<'a> for Decimal {
 			ValueKind::Float64 => fixed_at::<f64>(col, index)?
 				.map(|v| Decimal::from_f64(v).ok_or_else(does_not_fit))
 				.transpose(),
-			ValueKind::Float4 => fixed_at::<f32>(col, index)?
+			ValueKind::Float32 => fixed_at::<f32>(col, index)?
 				.map(|v| Decimal::from_f32(v).ok_or_else(does_not_fit))
 				.transpose(),
 			_ => Err(read_error::<Decimal>(col, ColumnReadReason::WrongType)),

@@ -10,7 +10,7 @@
 # namespace OR a shape, which silently broke reads downstream.
 
 (admin 'CREATE NAMESPACE foo')
-(admin 'CREATE TABLE foo::t { id: int4 }')
+(admin 'CREATE TABLE foo::t { id: int32 }')
 (admin 'CREATE TABLE POLICY p ON foo::t { from: { filter { true } } }')
 query 'from system::policies filter { name == "p" } map { target_namespace, target_object }'
 ---

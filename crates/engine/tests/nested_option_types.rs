@@ -15,7 +15,7 @@ fn engine() -> TestEngine {
 }
 
 fn nested(depth: usize) -> String {
-	(0..depth).fold("int4".to_string(), |inner, _| format!("Option({inner})"))
+	(0..depth).fold("int32".to_string(), |inner, _| format!("Option({inner})"))
 }
 
 fn admin(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
@@ -40,7 +40,7 @@ fn assert_nested_option_refused(result: Result<Vec<Frame>, Box<Diagnostic>>, rql
 		Ok(frames) => panic!("expected the nested Option to be refused, got {frames:?}\nrql: {rql}"),
 	};
 	assert_eq!(err.code, "AST_020", "{rql}: {err:?}");
-	assert_eq!(err.fragment.text(), "int4", "{rql}: the error must point into the nested type: {err:?}");
+	assert_eq!(err.fragment.text(), "int32", "{rql}: the error must point into the nested type: {err:?}");
 }
 
 fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
@@ -56,7 +56,7 @@ fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
 fn a_column_nested_past_the_type_tag_is_refused_at_create() {
 	// The type tag holds three Option layers, so a fourth panicked the catalog while storing the column.
 	let t = engine();
-	t.admin("CREATE TABLE test::existing { a: int4 }");
+	t.admin("CREATE TABLE test::existing { a: int32 }");
 	let d = nested(4);
 	for rql in [
 		format!("CREATE TABLE test::t {{ v: {d} }}"),
@@ -64,7 +64,7 @@ fn a_column_nested_past_the_type_tag_is_refused_at_create() {
 		format!("CREATE SERIES test::s {{ ts: int64, v: {d} }} WITH {{ key: ts }}"),
 		format!("CREATE QUEUE test::q {{ v: {d} }} WITH {{ fifo: {{}} }}"),
 		format!("CREATE DEFERRED VIEW test::v {{ v: {d} }} AS {{ MAP {{ v: 1 }} }}"),
-		format!("CREATE DICTIONARY test::d FOR {d} AS uint4"),
+		format!("CREATE DICTIONARY test::d FOR {d} AS uint32"),
 		format!("ALTER TABLE test::existing ADD COLUMN b: {d}"),
 	] {
 		assert_nested_option_refused(admin(&t, &rql), &rql);
@@ -108,7 +108,7 @@ fn a_udf_typed_option_of_option_is_refused() {
 	let t = engine();
 	let d = nested(2);
 	for rql in [
-		format!("UDF f ($x: int4): {d} {{ RETURN none }}; MAP {{ v: f(5) }}"),
+		format!("UDF f ($x: int32): {d} {{ RETURN none }}; MAP {{ v: f(5) }}"),
 		format!("UDF f ($x: {d}) {{ RETURN $x }}; MAP {{ v: f(none) }}"),
 	] {
 		assert_nested_option_refused(query(&t, &rql), &rql);
@@ -119,8 +119,8 @@ fn a_udf_typed_option_of_option_is_refused() {
 fn an_optional_enum_field_stores_a_value_and_a_none() {
 	// Wrapping an already optional field in a second Option panicked the first insert of the variant.
 	let t = engine();
-	t.admin("CREATE ENUM test::e { A { x: Option(int4) }, B }");
-	t.admin("CREATE TABLE test::t { id: int4, v: test::e }");
+	t.admin("CREATE ENUM test::e { A { x: Option(int32) }, B }");
+	t.admin("CREATE TABLE test::t { id: int32, v: test::e }");
 	t.command("INSERT test::t [{ id: 1, v: 'a', v_a_x: 5 }]");
 	t.command("INSERT test::t [{ id: 2, v: 'a', v_a_x: none }]");
 	t.command("INSERT test::t [{ id: 3, v: 'b' }]");
@@ -130,7 +130,7 @@ fn an_optional_enum_field_stores_a_value_and_a_none() {
 	let names = ["a", "a", "b"].map(|name| Value::Enum(EnumVariant::new("test::e", name)));
 	assert_eq!(column_values(&frames, "v"), names.to_vec());
 	let x = column_values(&frames, "v_a_x");
-	assert_eq!(x[0], Value::Int4(5), "the stored field value must read back: {x:?}");
+	assert_eq!(x[0], Value::Int32(5), "the stored field value must read back: {x:?}");
 	assert!(matches!(x[1], Value::None { .. }), "an A with no x must read back as none: {x:?}");
 	assert!(matches!(x[2], Value::None { .. }), "a B has no x: {x:?}");
 }

@@ -116,7 +116,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Int4(c) => {
+				ViewData::Int32(c) => {
 					if !c.is_empty() {
 						result.push::<i32>(c.value(0));
 					} else {
@@ -148,7 +148,7 @@ pub fn from_any(
 						result.push_none();
 					}
 				}
-				ViewData::Uint4(c) => {
+				ViewData::Uint32(c) => {
 					if !c.is_empty() {
 						result.push::<u32>(c.value(0));
 					} else {
@@ -166,7 +166,7 @@ pub fn from_any(
 					Some(value) => result.push::<u128>(value),
 					None => result.push_none(),
 				},
-				ViewData::Float4(c) => {
+				ViewData::Float32(c) => {
 					if !c.is_empty() {
 						result.push::<f32>(c.value(0));
 					} else {

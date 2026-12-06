@@ -3,7 +3,7 @@
 
 # A rownum filter after a map must reach the row lookup, otherwise the map hides the fast path.
 
-admin 'create table test::t16 { id: int4, a: int4 }'
+admin 'create table test::t16 { id: int32, a: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

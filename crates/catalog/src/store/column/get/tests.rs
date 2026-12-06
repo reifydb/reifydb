@@ -13,7 +13,7 @@ fn test_ok() {
 	let mut txn = create_test_admin_transaction();
 	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int1), vec![]);
 	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int2), vec![]);
-	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int4), vec![]);
+	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int32), vec![]);
 
 	let result = CatalogStore::get_column(&mut Transaction::Admin(&mut txn), ColumnId(16386)).unwrap();
 
@@ -28,7 +28,7 @@ fn test_not_found() {
 	let mut txn = create_test_admin_transaction();
 	create_test_column(&mut txn, "col_1", TypeConstraint::unconstrained(ValueType::Int1), vec![]);
 	create_test_column(&mut txn, "col_2", TypeConstraint::unconstrained(ValueType::Int2), vec![]);
-	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int4), vec![]);
+	create_test_column(&mut txn, "col_3", TypeConstraint::unconstrained(ValueType::Int32), vec![]);
 
 	let err = CatalogStore::get_column(&mut Transaction::Admin(&mut txn), ColumnId(4)).unwrap_err();
 	assert_eq!(err.code, "INTERNAL_ERROR");

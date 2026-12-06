@@ -23,7 +23,7 @@ fn create_customers() -> String {
 }
 
 fn create_orders() -> String {
-	format!("create table {}::orders {{ id: int64, customer_id: int64, amount: int4 }}", NAMESPACE)
+	format!("create table {}::orders {{ id: int64, customer_id: int64, amount: int32 }}", NAMESPACE)
 }
 
 fn customer_row(index: u64, _scale: u64) -> Vec<Value> {
@@ -34,7 +34,7 @@ fn order_row(index: u64, scale: u64) -> Vec<Value> {
 	vec![
 		Value::Int64(index as i64),
 		Value::Int64((index % scale.max(1)) as i64),
-		Value::Int4(((index.wrapping_mul(17)) % 10_000) as i32),
+		Value::Int32(((index.wrapping_mul(17)) % 10_000) as i32),
 	]
 }
 

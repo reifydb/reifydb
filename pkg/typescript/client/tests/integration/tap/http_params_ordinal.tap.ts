@@ -46,11 +46,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 1234}]);
         });
 
-        it('int4_param', async () => {
+        it('int32_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [12345678],
-                [Shape.object({result: Shape.int4()})]
+                [Shape.object({result: Shape.int32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 12345678}]);
@@ -96,11 +96,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 65535}]);
         });
 
-        it('uint4_param', async () => {
+        it('uint32_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [4294967295],
-                [Shape.object({result: Shape.uint4()})]
+                [Shape.object({result: Shape.uint32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 4294967295n}]);
@@ -126,11 +126,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("340282366920938463463374607431768211455")}]);
         });
 
-        it('float4_param', async () => {
+        it('float32_param', async () => {
             const frames = await httpClient.command(
                 "MAP {result: $1}",
                 [3.14],
-                [Shape.object({result: Shape.float4()})]
+                [Shape.object({result: Shape.float32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0][0].result).toBeCloseTo(3.14, 2);
@@ -188,11 +188,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 1234}]);
         });
 
-        it('int4_param', async () => {
+        it('int32_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [12345678],
-                [Shape.object({result: Shape.int4()})]
+                [Shape.object({result: Shape.int32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 12345678}]);
@@ -238,11 +238,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 65535}]);
         });
 
-        it('uint4_param', async () => {
+        it('uint32_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [4294967295],
-                [Shape.object({result: Shape.uint4()})]
+                [Shape.object({result: Shape.uint32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 4294967295n}]);
@@ -268,11 +268,11 @@ describe('Ordinal Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("340282366920938463463374607431768211455")}]);
         });
 
-        it('float4_param', async () => {
+        it('float32_param', async () => {
             const frames = await httpClient.query(
                 "MAP {result: $1}",
                 [3.14],
-                [Shape.object({result: Shape.float4()})]
+                [Shape.object({result: Shape.float32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0][0].result).toBeCloseTo(3.14, 2);
@@ -302,7 +302,7 @@ describe('Ordinal Parameters - Primitive Types', () => {
             const frames = await httpClient.query(
                 "MAP { sum: $1 + $2, name: $3 }",
                 [10, 20, "test"],
-                [Shape.object({sum: Shape.int4(), name: Shape.utf8()})]
+                [Shape.object({sum: Shape.int32(), name: Shape.utf8()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{sum: 30, name: "test"}]);

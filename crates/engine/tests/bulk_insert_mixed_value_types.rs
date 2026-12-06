@@ -139,16 +139,16 @@ fn bulk_inserting_text_after_none_into_an_optional_float64_column_is_the_cast_er
 
 #[test]
 fn bulk_inserting_castable_values_of_mixed_types_stores_them_as_the_column_type() {
-	// Unchecked mode skips validation, not coercion, so an int4 must never reach a float64 slot uncast.
+	// Unchecked mode skips validation, not coercion, so an int32 must never reach a float64 slot uncast.
 	let cases: [(&str, Vec<Value>, Vec<Value>); 4] = [
-		("float64", vec![Value::Int4(1), Value::float64(2.5)], vec![Value::float64(1.0), Value::float64(2.5)]),
+		("float64", vec![Value::Int32(1), Value::float64(2.5)], vec![Value::float64(1.0), Value::float64(2.5)]),
 		(
 			"float64",
 			vec![Value::Utf8("1.5".to_string()), Value::float64(2.5)],
 			vec![Value::float64(1.5), Value::float64(2.5)],
 		),
-		("int64", vec![Value::Int4(1), Value::Int64(2)], vec![Value::Int64(1), Value::Int64(2)]),
-		("int4", vec![Value::Bool(true), Value::Int4(2)], vec![Value::Int4(1), Value::Int4(2)]),
+		("int64", vec![Value::Int32(1), Value::Int64(2)], vec![Value::Int64(1), Value::Int64(2)]),
+		("int32", vec![Value::Bool(true), Value::Int32(2)], vec![Value::Int32(1), Value::Int32(2)]),
 	];
 	for (column_type, values, stored) in cases {
 		for target in TARGETS {

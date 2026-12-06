@@ -261,25 +261,25 @@ fn test_update_mixed_dynamic_types_each_in_turn() {
 	shape.set_utf8(&mut row, 0, "text");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[1, 2, 3]));
 	shape.set_decimal(&mut row, 2, &Decimal::from_str("1.5").unwrap());
-	shape.set_any(&mut row, 3, &Value::Int4(42));
+	shape.set_any(&mut row, 3, &Value::Int32(42));
 
 	shape.set_utf8(&mut row, 0, "longer text value");
 	assert_eq!(shape.get_utf8(&row, 0), "longer text value");
 	assert_eq!(shape.get_blob(&row, 1), Blob::from_slice(&[1, 2, 3]));
 	assert_eq!(shape.get_decimal(&row, 2).to_string(), "1.5000000000");
-	assert_eq!(shape.get_any(&row, 3), Value::Int4(42));
+	assert_eq!(shape.get_any(&row, 3), Value::Int32(42));
 
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[10]));
 	assert_eq!(shape.get_utf8(&row, 0), "longer text value");
 	assert_eq!(shape.get_blob(&row, 1), Blob::from_slice(&[10]));
 	assert_eq!(shape.get_decimal(&row, 2).to_string(), "1.5000000000");
-	assert_eq!(shape.get_any(&row, 3), Value::Int4(42));
+	assert_eq!(shape.get_any(&row, 3), Value::Int32(42));
 
 	shape.set_decimal(&mut row, 2, &Decimal::from_str("99999.12345").unwrap());
 	assert_eq!(shape.get_utf8(&row, 0), "longer text value");
 	assert_eq!(shape.get_blob(&row, 1), Blob::from_slice(&[10]));
 	assert_eq!(shape.get_decimal(&row, 2).to_string(), "99999.1234500000");
-	assert_eq!(shape.get_any(&row, 3), Value::Int4(42));
+	assert_eq!(shape.get_any(&row, 3), Value::Int32(42));
 
 	shape.set_any(&mut row, 3, &Value::Utf8("now a string".to_string()));
 	assert_eq!(shape.get_utf8(&row, 0), "longer text value");
@@ -446,15 +446,15 @@ fn test_any_cycle_all_types() {
 		Value::Bool(true),
 		Value::Int1(-42),
 		Value::Int2(-1000),
-		Value::Int4(-100000),
+		Value::Int32(-100000),
 		Value::Int64(-9999999999i64),
 		Value::Int128(i128::MAX),
 		Value::Uint1(255),
 		Value::Uint2(65535),
-		Value::Uint4(u32::MAX),
+		Value::Uint32(u32::MAX),
 		Value::Uint64(u64::MAX),
 		Value::Uint128(u128::MAX),
-		Value::Float4(OrderedF32::try_from(PI).unwrap()),
+		Value::Float32(OrderedF32::try_from(PI).unwrap()),
 		Value::Float64(OrderedF64::try_from(E).unwrap()),
 		Value::Date(Date::new(2025, 12, 31).unwrap()),
 		Value::DateTime(DateTime::new(2025, 7, 15, 14, 30, 45, 0).unwrap()),
@@ -520,22 +520,22 @@ fn test_any_same_size_encoding() {
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Any]);
 	let mut row = shape.allocate_pod();
 
-	// Int4 = 5 bytes (1 type + 4 data)
-	shape.set_any(&mut row, 0, &Value::Int4(42));
+	// Int32 = 5 bytes (1 type + 4 data)
+	shape.set_any(&mut row, 0, &Value::Int32(42));
 	let size = row.len();
 
-	// Uint4 = 5 bytes (1 type + 4 data)
-	shape.set_any(&mut row, 0, &Value::Uint4(42));
-	assert_eq!(shape.get_any(&row, 0), Value::Uint4(42));
+	// Uint32 = 5 bytes (1 type + 4 data)
+	shape.set_any(&mut row, 0, &Value::Uint32(42));
+	assert_eq!(shape.get_any(&row, 0), Value::Uint32(42));
 	assert_eq!(row.len(), size);
 
-	// Float4 = 5 bytes (1 type + 4 data)
-	shape.set_any(&mut row, 0, &Value::Float4(OrderedF32::try_from(1.5f32).unwrap()));
-	assert_eq!(shape.get_any(&row, 0), Value::Float4(OrderedF32::try_from(1.5f32).unwrap()));
+	// Float32 = 5 bytes (1 type + 4 data)
+	shape.set_any(&mut row, 0, &Value::Float32(OrderedF32::try_from(1.5f32).unwrap()));
+	assert_eq!(shape.get_any(&row, 0), Value::Float32(OrderedF32::try_from(1.5f32).unwrap()));
 	assert_eq!(row.len(), size);
 
 	let mut fresh = shape.allocate_pod();
-	shape.set_any(&mut fresh, 0, &Value::Float4(OrderedF32::try_from(1.5f32).unwrap()));
+	shape.set_any(&mut fresh, 0, &Value::Float32(OrderedF32::try_from(1.5f32).unwrap()));
 	assert_eq!(row.len(), fresh.len());
 }
 
@@ -545,7 +545,7 @@ fn test_any_update_with_other_dynamic_fields() {
 	let mut row = shape.allocate_pod();
 
 	shape.set_utf8(&mut row, 0, "prefix");
-	shape.set_any(&mut row, 1, &Value::Int4(1));
+	shape.set_any(&mut row, 1, &Value::Int32(1));
 	shape.set_blob(&mut row, 2, &Blob::from_slice(&[1, 2, 3]));
 
 	shape.set_any(&mut row, 1, &Value::Utf8("a much longer value stored in any".to_string()));
@@ -570,7 +570,7 @@ fn test_any_update_with_other_dynamic_fields() {
 fn test_update_dynamic_preserves_static() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Bool, ValueType::Int4, ValueType::Utf8, ValueType::Float64, ValueType::Blob],
+		&[ValueType::Bool, ValueType::Int32, ValueType::Utf8, ValueType::Float64, ValueType::Blob],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -611,8 +611,8 @@ fn test_all_dynamic_types_in_one_row() {
 			ValueType::Blob,
 			ValueType::DECIMAL,
 			ValueType::Any,
-			ValueType::Bool, // static
-			ValueType::Int4, // static
+			ValueType::Bool,  // static
+			ValueType::Int32, // static
 		],
 	);
 	let mut row = shape.allocate_pod();
@@ -620,7 +620,7 @@ fn test_all_dynamic_types_in_one_row() {
 	shape.set_utf8(&mut row, 0, "text");
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[1, 2, 3]));
 	shape.set_decimal(&mut row, 2, &Decimal::from_str("1.5").unwrap());
-	shape.set_any(&mut row, 3, &Value::Int4(7));
+	shape.set_any(&mut row, 3, &Value::Int32(7));
 	shape.set::<bool>(&mut row, 4, true);
 	shape.set::<i32>(&mut row, 5, 999i32);
 
@@ -648,16 +648,16 @@ fn test_all_dynamic_types_in_one_row() {
 
 #[test]
 fn test_set_value_update_utf8() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int32]);
 	let mut row = shape.allocate_pod();
 
 	shape.set_value(&mut row, 0, &Value::Utf8("first".to_string()));
-	shape.set_value(&mut row, 1, &Value::Int4(10));
+	shape.set_value(&mut row, 1, &Value::Int32(10));
 
 	shape.set_value(&mut row, 0, &Value::Utf8("updated".to_string()));
 
 	assert_eq!(shape.get_value(&row, 0), Value::Utf8("updated".to_string()));
-	assert_eq!(shape.get_value(&row, 1), Value::Int4(10));
+	assert_eq!(shape.get_value(&row, 1), Value::Int32(10));
 
 	let mut fresh = shape.allocate_pod();
 	shape.set_utf8(&mut fresh, 0, "updated");
@@ -667,26 +667,26 @@ fn test_set_value_update_utf8() {
 
 #[test]
 fn test_set_values_overwrite_entire_row() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int4, ValueType::Blob]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int32, ValueType::Blob]);
 	let mut row = shape.allocate_pod();
 
 	let values1 =
-		vec![Value::Utf8("first".to_string()), Value::Int4(10), Value::Blob(Blob::from_slice(&[1, 2, 3]))];
+		vec![Value::Utf8("first".to_string()), Value::Int32(10), Value::Blob(Blob::from_slice(&[1, 2, 3]))];
 	shape.set_values(&mut row, &values1);
 
 	assert_eq!(shape.get_value(&row, 0), Value::Utf8("first".to_string()));
-	assert_eq!(shape.get_value(&row, 1), Value::Int4(10));
+	assert_eq!(shape.get_value(&row, 1), Value::Int32(10));
 	assert_eq!(shape.get_value(&row, 2), Value::Blob(Blob::from_slice(&[1, 2, 3])));
 
 	let values2 = vec![
 		Value::Utf8("second, much longer".to_string()),
-		Value::Int4(20),
+		Value::Int32(20),
 		Value::Blob(Blob::from_slice(&[4])),
 	];
 	shape.set_values(&mut row, &values2);
 
 	assert_eq!(shape.get_value(&row, 0), Value::Utf8("second, much longer".to_string()));
-	assert_eq!(shape.get_value(&row, 1), Value::Int4(20));
+	assert_eq!(shape.get_value(&row, 1), Value::Int32(20));
 	assert_eq!(shape.get_value(&row, 2), Value::Blob(Blob::from_slice(&[4])));
 
 	let mut fresh = shape.allocate_pod();
@@ -877,7 +877,7 @@ fn test_no_orphan_data_mixed_types() {
 
 	shape.set_utf8(&mut row, 0, "hello"); // 5 bytes
 	shape.set_blob(&mut row, 1, &Blob::from_slice(&[1, 2, 3])); // 3 bytes
-	shape.set_any(&mut row, 2, &Value::Int4(42)); // 5 bytes (1 type + 4 data)
+	shape.set_any(&mut row, 2, &Value::Int32(42)); // 5 bytes (1 type + 4 data)
 
 	let expected = shape.total_static_size() + 5 + 3 + 5;
 	assert_eq!(row.len(), expected);
@@ -965,7 +965,7 @@ fn test_repeated_set_unset_mixed_dynamic() {
 		let text = format!("round_{}", i);
 		let blob = Blob::from_slice(&vec![i as u8; i + 1]);
 		let decimal = Decimal::from_str(&format!("{}.{}", i * 10, i)).unwrap();
-		let any_val = Value::Int4(i as i32);
+		let any_val = Value::Int32(i as i32);
 
 		shape.set_utf8(&mut row, 0, &text);
 		shape.set_blob(&mut row, 1, &blob);

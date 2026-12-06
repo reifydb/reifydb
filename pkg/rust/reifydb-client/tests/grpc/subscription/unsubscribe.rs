@@ -32,7 +32,7 @@ fn test_no_changes_after_drop_subscription() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_after_unsub");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let sub = client
 			.subscribe(&[SubscribeItem::new(
@@ -80,7 +80,7 @@ fn test_drop_cleans_up_subscriptions() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_close");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let _sub = client
 			.subscribe(&[SubscribeItem::new(
@@ -110,7 +110,7 @@ fn test_rapid_subscribe_drop() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_rapid");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		for _ in 0..10 {
 			let sub = client
@@ -180,7 +180,7 @@ fn another_stream_cannot_unsubscribe_a_subscription_it_does_not_own() {
 	runtime.block_on(async {
 		let owner = connect_as_root(port).await;
 		let table = unique_table_name("sub_foreign_unsub");
-		create_test_table(&owner, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&owner, &table, &[("id", "int32")]).await.unwrap();
 		let query = format!("from test::{}", table);
 		let mut sub = owner
 			.subscribe(&[SubscribeItem::new(&query, SubscriptionConfig::default())])
@@ -215,7 +215,7 @@ fn another_stream_cannot_unsubscribe_a_call_it_does_not_own() {
 	runtime.block_on(async {
 		let setup = connect_as_root(port).await;
 		let table = unique_table_name("sub_foreign_list_unsub");
-		create_test_table(&setup, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut owner = ReifyDbClient::connect(format!("http://[::1]:{}", port)).await.unwrap();
 		let mut request = Request::new(SubscribeRequest {
@@ -271,7 +271,7 @@ fn the_owner_still_unsubscribes_its_own_subscription() {
 	runtime.block_on(async {
 		let owner = connect_as_root(port).await;
 		let table = unique_table_name("sub_own_unsub");
-		create_test_table(&owner, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&owner, &table, &[("id", "int32")]).await.unwrap();
 		let query = format!("from test::{}", table);
 		let mut sub = owner
 			.subscribe(&[SubscribeItem::new(&query, SubscriptionConfig::default())])
@@ -302,7 +302,7 @@ fn the_owner_unsubscribes_every_item_of_its_call_in_one_request() {
 	runtime.block_on(async {
 		let owner = connect_as_root(port).await;
 		let table = unique_table_name("sub_own_list_unsub");
-		create_test_table(&owner, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&owner, &table, &[("id", "int32")]).await.unwrap();
 		let query = format!("from test::{}", table);
 		let mut handles = owner
 			.subscribe(&[
@@ -341,7 +341,7 @@ fn dropping_one_handle_keeps_its_siblings_streaming() {
 	runtime.block_on(async {
 		let owner = connect_as_root(port).await;
 		let table = unique_table_name("sub_drop_one_handle");
-		create_test_table(&owner, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&owner, &table, &[("id", "int32")]).await.unwrap();
 		let query = format!("from test::{}", table);
 		let mut handles = owner
 			.subscribe(&[
@@ -375,7 +375,7 @@ fn dropping_every_handle_closes_the_stream() {
 	runtime.block_on(async {
 		let owner = connect_as_root(port).await;
 		let table = unique_table_name("sub_drop_all_handles");
-		create_test_table(&owner, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&owner, &table, &[("id", "int32")]).await.unwrap();
 		let query = format!("from test::{}", table);
 		let handles = owner
 			.subscribe(&[

@@ -8,7 +8,7 @@ import {connect, namespace, poll, waitFor} from './setup';
 import {readSpec, writeSpec} from './subscription-helpers';
 
 const ns = namespace('store_it');
-const items = Shape.object({id: Shape.int4(), name: Shape.string()});
+const items = Shape.object({id: Shape.int32(), name: Shape.string()});
 const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 async function subscriptionCount(client: WsClient): Promise<number> {
@@ -24,7 +24,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
     beforeAll(async () => {
         client = await connect(format);
         await client.admin(`create namespace ${ns}`, null, []).catch(() => undefined);
-        await client.admin(`create table ${table} { id: int4, name: utf8 }`, null, []);
+        await client.admin(`create table ${table} { id: int32, name: utf8 }`, null, []);
         store = new Store(client);
     });
 
@@ -56,14 +56,14 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
 
     it('admin runs DDL that a later command and query can use, so it reached the server with admin rights', async () => {
         const created = `${ns}::created_${format}`;
-        await store.admin(writeSpec([], `create table ${created} { id: int4, name: utf8 }`), null);
+        await store.admin(writeSpec([], `create table ${created} { id: int32, name: utf8 }`), null);
         await store.command(writeSpec([], `insert ${created} [{ id: 1, name: 'a' }]`), null);
         const [rows] = await client.query(`from ${created}`, null, [items]);
         expect(rows).toEqual([{id: 1, name: 'a', '#rownum': expect.any(Number)}]);
     });
 
     it('admin rejects a DDL statement the server refuses rather than reporting success', async () => {
-        await expect(store.admin(writeSpec([], `create table ${table} { id: int4 }`), null)).rejects.toThrow();
+        await expect(store.admin(writeSpec([], `create table ${table} { id: int32 }`), null)).rejects.toThrow();
     });
 
     it('admin reads a system table and types it by the given shape', async () => {
@@ -115,7 +115,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
 
     it('query reads rows typed by the shape and caches them on the entry', async () => {
         const queried = `${ns}::queried_${format}`;
-        await store.admin(writeSpec([], `create table ${queried} { id: int4, name: utf8 }`), null);
+        await store.admin(writeSpec([], `create table ${queried} { id: int32, name: utf8 }`), null);
         await store.command(writeSpec([], `insert ${queried} [{ id: 1, name: 'a' }, { id: 2, name: 'b' }]`), null);
         const rql = `from ${queried} sort { id: ASC }`;
 
@@ -131,7 +131,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
 
     it('a query after a command sees the write, so the cached entry is refreshed rather than reused', async () => {
         const refreshed = `${ns}::refreshed_${format}`;
-        await store.admin(writeSpec([], `create table ${refreshed} { id: int4, name: utf8 }`), null);
+        await store.admin(writeSpec([], `create table ${refreshed} { id: int32, name: utf8 }`), null);
         const rql = `from ${refreshed}`;
         expect(await store.query(readSpec(items, rql), null)).toEqual([]);
 
@@ -162,7 +162,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
 
     it('a command that writes and outputs returns the written rows typed by the shape', async () => {
         const written = `${ns}::written_${format}`;
-        await store.admin(writeSpec([], `create table ${written} { id: int4, name: utf8 }`), null);
+        await store.admin(writeSpec([], `create table ${written} { id: int32, name: utf8 }`), null);
 
         const [rows] = await store.command(
             writeSpec([items], `insert ${written} [{ id: 3, name: 'three' }]; output from ${written}`),
@@ -174,7 +174,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
     });
 
     it('command cannot run DDL, so the admin channel is not just a different name for it', async () => {
-        await expect(store.command(writeSpec([], `create table ${ns}::via_command_${format} { id: int4 }`), null)).rejects.toThrow();
+        await expect(store.command(writeSpec([], `create table ${ns}::via_command_${format} { id: int32 }`), null)).rejects.toThrow();
     });
 
     it('a shape with a wrong column type against real data throws ShapeMismatch', async () => {

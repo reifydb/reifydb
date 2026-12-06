@@ -23,7 +23,7 @@ fn uncommitted_create_is_visible_within_txn() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn.rql("CREATE TABLE tabns_create_a::t { id: int4 }", Params::None);
+	let r = txn.rql("CREATE TABLE tabns_create_a::t { id: int32 }", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 
 	let found = catalog.find_table_by_name(&mut Transaction::Admin(&mut txn), ns_id, "t").unwrap();
@@ -51,7 +51,7 @@ fn rolled_back_create_is_not_visible() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn.rql("CREATE TABLE tabns_create_b::t { id: int4 }", Params::None);
+	let r = txn.rql("CREATE TABLE tabns_create_b::t { id: int32 }", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 	txn.rollback().unwrap();
 
@@ -78,7 +78,7 @@ fn committed_create_is_visible_in_new_txn() {
 	};
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn.rql("CREATE TABLE tabns_create_c::t { id: int4 }", Params::None);
+	let r = txn.rql("CREATE TABLE tabns_create_c::t { id: int32 }", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 	txn.commit().unwrap();
 
@@ -105,7 +105,7 @@ fn uncommitted_create_is_isolated_from_concurrent_txn() {
 	};
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn1.rql("CREATE TABLE tabns_create_d::t { id: int4 }", Params::None);
+	let r = txn1.rql("CREATE TABLE tabns_create_d::t { id: int32 }", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 
 	let mut txn2 = t.begin_admin(IdentityId::system()).unwrap();
@@ -133,7 +133,7 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 		.unwrap()
 		.unwrap()
 		.id();
-	let r = txn.rql("CREATE TABLE tabns_create_rec::t { id: int4 }", Params::None);
+	let r = txn.rql("CREATE TABLE tabns_create_rec::t { id: int32 }", Params::None);
 	assert!(r.error.is_none(), "first create failed: {:?}", r.error);
 	let first = catalog
 		.find_table_by_name(&mut Transaction::Admin(&mut txn), ns_id, "t")
@@ -146,7 +146,7 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 		catalog.find_table_by_name(&mut Transaction::Admin(&mut txn), ns_id, "t").unwrap().is_none(),
 		"in-txn drop must hide the in-txn create"
 	);
-	let r = txn.rql("CREATE TABLE tabns_create_rec::t { id: int4 }", Params::None);
+	let r = txn.rql("CREATE TABLE tabns_create_rec::t { id: int32 }", Params::None);
 	assert!(r.error.is_none(), "recreate after in-txn drop failed: {:?}", r.error);
 	let second = catalog
 		.find_table_by_name(&mut Transaction::Admin(&mut txn), ns_id, "t")

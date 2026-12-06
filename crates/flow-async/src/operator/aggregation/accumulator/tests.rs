@@ -30,7 +30,7 @@ use crate::{
 const PPM: u32 = 10_000;
 
 fn i4(v: i32) -> Option<Value> {
-	Some(Value::Int4(v))
+	Some(Value::Int32(v))
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn test_row_accumulator_archived_round_trip() {
 	assert_eq!(restored.finalize(), acc.finalize());
 	assert_eq!(
 		restored.finalize().unwrap(),
-		vec![Value::Int64(3), Value::Int128(17), Value::Int4(3), Value::Int4(5)]
+		vec![Value::Int64(3), Value::Int128(17), Value::Int32(3), Value::Int32(5)]
 	);
 }
 
@@ -349,9 +349,9 @@ fn minimum_maximum_via_multiset_invert() {
 	for (seq, v) in [5, 8, 6].into_iter().enumerate() {
 		add(&mut a, seq as u64, vec![i4(v), i4(v)]);
 	}
-	assert_eq!(a.finalize(), Some(vec![Value::Int4(5), Value::Int4(8)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int32(5), Value::Int32(8)]));
 	remove(&mut a, 0, vec![i4(5), i4(5)]);
-	assert_eq!(a.finalize(), Some(vec![Value::Int4(6), Value::Int4(8)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int32(6), Value::Int32(8)]));
 }
 
 #[test]
@@ -426,7 +426,7 @@ fn first_last_track_endpoints_by_coordinate() {
 	a.add(one_row((coord(20), slot_row(vec![i4(20), i4(20)]))).slice());
 	a.add(one_row((coord(10), slot_row(vec![i4(10), i4(10)]))).slice());
 	a.add(one_row((coord(30), slot_row(vec![i4(30), i4(30)]))).slice());
-	assert_eq!(a.finalize(), Some(vec![Value::Int4(10), Value::Int4(30)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int32(10), Value::Int32(30)]));
 }
 
 #[test]
@@ -435,18 +435,18 @@ fn an_immutable_span_folds_aged_min_max_and_drops_late_retraction() {
 	let mut a = RowAccumulator::new(&[SlotKind::Max], Some(immutable));
 	a.add(one_row((coord(0), slot_row(vec![i4(100)]))).slice());
 	a.add(one_row((coord(10), slot_row(vec![i4(50)]))).slice());
-	assert_eq!(a.finalize(), Some(vec![Value::Int4(100)]), "immutable max still dominates");
+	assert_eq!(a.finalize(), Some(vec![Value::Int32(100)]), "immutable max still dominates");
 
 	a.remove(one_row((coord(0), slot_row(vec![i4(100)]))).slice());
 	assert_eq!(
 		a.finalize(),
-		Some(vec![Value::Int4(100)]),
+		Some(vec![Value::Int32(100)]),
 		"retraction older than the immutable span is a no-op, so the immutable max survives"
 	);
 
 	a.add(one_row((coord(12), slot_row(vec![i4(70)]))).slice());
 	a.remove(one_row((coord(12), slot_row(vec![i4(70)]))).slice());
-	assert_eq!(a.finalize(), Some(vec![Value::Int4(100)]));
+	assert_eq!(a.finalize(), Some(vec![Value::Int32(100)]));
 }
 
 #[test]
@@ -455,7 +455,7 @@ fn a_zero_immutable_span_keeps_min_max_exact_under_retraction() {
 	add(&mut a, 0, vec![i4(100)]);
 	add(&mut a, 1, vec![i4(50)]);
 	remove(&mut a, 0, vec![i4(100)]);
-	assert_eq!(a.finalize(), Some(vec![Value::Int4(50)]), "exact path retracts the old max");
+	assert_eq!(a.finalize(), Some(vec![Value::Int32(50)]), "exact path retracts the old max");
 }
 
 #[test]
@@ -777,14 +777,14 @@ fn unmerging_a_digest_slot_restores_the_running_state_and_merge_equals_one_accum
 
 #[test]
 fn a_digest_input_merges_on_add_and_unmerges_on_remove() {
-	let first = oracle(ValueType::Int4, PPM, &[Value::Int4(1), Value::Int4(2), Value::Int4(3)]);
-	let second = oracle(ValueType::Int4, PPM, &[Value::Int4(10), Value::Int4(2_000)]);
+	let first = oracle(ValueType::Int32, PPM, &[Value::Int32(1), Value::Int32(2), Value::Int32(3)]);
+	let second = oracle(ValueType::Int32, PPM, &[Value::Int32(10), Value::Int32(2_000)]);
 	let fresh = accumulator(&[digest_kind(None)]);
 	let mut a = fresh.clone();
 	a.add(one_row((at(0), slot_row(vec![Some(digest_value(first.clone()))]))).slice());
 	a.add(one_row((at(1), slot_row(vec![Some(digest_value(second.clone()))]))).slice());
-	let all = [1, 2, 3, 10, 2_000].map(Value::Int4);
-	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ValueType::Int4, PPM, &all))]));
+	let all = [1, 2, 3, 10, 2_000].map(Value::Int32);
+	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ValueType::Int32, PPM, &all))]));
 	a.remove(one_row((at(0), slot_row(vec![Some(digest_value(first))]))).slice());
 	assert_eq!(a.finalize(), Some(vec![digest_value(second.clone())]));
 	a.remove(one_row((at(1), slot_row(vec![Some(digest_value(second))]))).slice());

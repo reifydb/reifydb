@@ -34,7 +34,7 @@ fn test_false() {
 
 #[test]
 fn test_mixed_with_other_types() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int4, ValueType::Bool]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int32, ValueType::Bool]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<bool>(&mut row, 0, true);

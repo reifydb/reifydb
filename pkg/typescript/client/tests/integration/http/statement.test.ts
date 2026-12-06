@@ -55,8 +55,8 @@ describe.each([
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}',
                 {},
                 [
-                    Shape.object({one: Shape.int4Value()}),
-                    Shape.object({two: Shape.int4Value()})
+                    Shape.object({one: Shape.int32Value()}),
+                    Shape.object({two: Shape.int32Value()})
                 ]
             );
             expect(frames).toHaveLength(2);
@@ -73,7 +73,7 @@ describe.each([
             const frames = await httpClient.admin(
                 'MAP {result: 1};',
                 {},
-                [Shape.object({result: Shape.int4Value()})]
+                [Shape.object({result: Shape.int32Value()})]
             );
 
             expect(frames).toHaveLength(1);
@@ -88,9 +88,9 @@ describe.each([
                 'OUTPUT MAP {result: 3};',
                 {},
                 [
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({result: Shape.int4Value()})
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({result: Shape.int32Value()})
                 ]
             );
 
@@ -112,8 +112,8 @@ describe.each([
                 "OUTPUT MAP {result: 'ReifyDB'};",
                 {},
                 [
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({a: Shape.int4Value(), b: Shape.int4Value()}),
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({a: Shape.int32Value(), b: Shape.int32Value()}),
                     Shape.object({result: Shape.utf8Value()})
                 ]
             );
@@ -168,8 +168,8 @@ describe.each([
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}',
                 {},
                 [
-                    Shape.object({one: Shape.int4Value()}),
-                    Shape.object({two: Shape.int4Value()})
+                    Shape.object({one: Shape.int32Value()}),
+                    Shape.object({two: Shape.int32Value()})
                 ]
             );
             expect(frames).toHaveLength(2);
@@ -186,7 +186,7 @@ describe.each([
             const frames = await httpClient.command(
                 'MAP {result: 1};',
                 {},
-                [Shape.object({result: Shape.int4Value()})]
+                [Shape.object({result: Shape.int32Value()})]
             );
 
             expect(frames).toHaveLength(1);
@@ -201,9 +201,9 @@ describe.each([
                 'OUTPUT MAP {result: 3};',
                 {},
                 [
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({result: Shape.int4Value()})
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({result: Shape.int32Value()})
                 ]
             );
 
@@ -225,8 +225,8 @@ describe.each([
                 "OUTPUT MAP {result: 'ReifyDB'};",
                 {},
                 [
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({a: Shape.int4Value(), b: Shape.int4Value()}),
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({a: Shape.int32Value(), b: Shape.int32Value()}),
                     Shape.object({result: Shape.utf8Value()})
                 ]
             );
@@ -282,8 +282,8 @@ describe.each([
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}',
                 {},
                 [
-                    Shape.object({one: Shape.int4Value()}),
-                    Shape.object({two: Shape.int4Value()})
+                    Shape.object({one: Shape.int32Value()}),
+                    Shape.object({two: Shape.int32Value()})
                 ]
             );
             expect(frames).toHaveLength(2);
@@ -300,7 +300,7 @@ describe.each([
             const frames = await httpClient.query(
                 'MAP {result: 1};',
                 {},
-                [Shape.object({result: Shape.int4Value()})]
+                [Shape.object({result: Shape.int32Value()})]
             );
 
             expect(frames).toHaveLength(1);
@@ -315,9 +315,9 @@ describe.each([
                 'OUTPUT MAP {result: 3};',
                 {},
                 [
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({result: Shape.int4Value()})
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({result: Shape.int32Value()})
                 ]
             );
 
@@ -339,8 +339,8 @@ describe.each([
                 "OUTPUT MAP {result: 'ReifyDB'};",
                 {},
                 [
-                    Shape.object({result: Shape.int4Value()}),
-                    Shape.object({a: Shape.int4Value(), b: Shape.int4Value()}),
+                    Shape.object({result: Shape.int32Value()}),
+                    Shape.object({a: Shape.int32Value(), b: Shape.int32Value()}),
                     Shape.object({result: Shape.utf8Value()})
                 ]
             );

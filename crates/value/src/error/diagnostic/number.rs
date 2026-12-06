@@ -10,18 +10,18 @@ use crate::{
 pub(crate) fn invalid_number_format(target: ValueType, fragment: Fragment) -> Diagnostic {
 	let label = Some(format!("'{}' is not a valid {} number", fragment.text(), target));
 	let (help, notes) = match target {
-		ValueType::Float4 | ValueType::Float64 => (
+		ValueType::Float32 | ValueType::Float64 => (
 			"use decimal format (e.g., 123.45, -67.89, 1.23e-4)".to_string(),
 			vec!["valid: 123.45".to_string(), "valid: -67.89".to_string(), "valid: 1.23e-4".to_string()],
 		),
 		ValueType::Int1
 		| ValueType::Int2
-		| ValueType::Int4
+		| ValueType::Int32
 		| ValueType::Int64
 		| ValueType::Int128
 		| ValueType::Uint1
 		| ValueType::Uint2
-		| ValueType::Uint4
+		| ValueType::Uint32
 		| ValueType::Uint64
 		| ValueType::Uint128 => (
 			"use integer format (e.g., 123, -456) or decimal that can be truncated".to_string(),
@@ -104,7 +104,7 @@ pub(crate) fn nan_not_allowed() -> Diagnostic {
 pub(crate) fn integer_precision_loss(object_type: ValueType, target: ValueType, fragment: Fragment) -> Diagnostic {
 	let is_signed = object_type.is_signed_integer();
 	let (limit_min, limit_max) = match target {
-		ValueType::Float4 => {
+		ValueType::Float32 => {
 			if is_signed {
 				("-16_777_216 (-2^24)", "16_777_216 (2^24)")
 			} else {

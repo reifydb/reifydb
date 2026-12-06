@@ -10,7 +10,7 @@ fn a_number_plus_none_joins_a_number_branch_of_a_conditional() {
 	// type.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 5 }, { a: 10 }]");
 
 	let result = t.inner().query_as(
@@ -32,7 +32,7 @@ fn a_number_and_none_under_every_arithmetic_operator_is_that_number_type_in_eith
 	// An untyped none must adopt the other operand's type, otherwise the result is a boolean no number can join.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 5 }, { a: 10 }]");
 	let per_row = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";
 
@@ -41,7 +41,7 @@ fn a_number_and_none_under_every_arithmetic_operator_is_that_number_type_in_eith
 			let expression =
 				|n: &str| format!("{} {op} {}", left.replace("{n}", n), right.replace("{n}", n));
 			let cases = [
-				(format!("FROM test::t | map {{ v: {} }}", expression("a")), "Option(Int4)"),
+				(format!("FROM test::t | map {{ v: {} }}", expression("a")), "Option(Int32)"),
 				(format!("map {{ v: {} }}", expression("2")), "Option(Int1)"),
 				(format!("LET $r = {}; map {{ v: $r }}", expression("2")), "Option(Int1)"),
 				(
@@ -49,14 +49,14 @@ fn a_number_and_none_under_every_arithmetic_operator_is_that_number_type_in_eith
 						"UDF m ($x) {{ RETURN {} }}; FROM test::t | map {{ v: m(a) }}",
 						expression("$x")
 					),
-					"Option(Int4)",
+					"Option(Int32)",
 				),
 				(
 					format!(
 						"UDF m ($x) {{ {per_row} RETURN {} }}; FROM test::t | map {{ v: m(a) }}",
 						expression("$x")
 					),
-					"Option(Int4)",
+					"Option(Int32)",
 				),
 			];
 

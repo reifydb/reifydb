@@ -39,7 +39,7 @@ impl GateRow {
 	}
 
 	pub fn identity(&self) -> i32 {
-		i32::try_from(self.number.0).expect("a corpus row number fits an int4")
+		i32::try_from(self.number.0).expect("a corpus row number fits an int32")
 	}
 }
 

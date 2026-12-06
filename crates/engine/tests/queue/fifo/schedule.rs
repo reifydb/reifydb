@@ -97,7 +97,7 @@ fn test_an_insert_creates_a_ready_state_a_due_entry_and_depth() {
 	// contract at once: without the state record no worker can ever claim the item, without the
 	// due entry no scan will find it, and without the depth bump the queue reports itself empty
 	// while holding work.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.mock_clock().set_millis(7_000);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
@@ -131,7 +131,7 @@ fn test_not_before_reaches_the_due_index_and_the_state_record() {
 	// A delayed item that lands at epoch would be delivered immediately, which is exactly the
 	// guarantee not_before exists to make. Both the index key and the record must carry it: the
 	// index decides when it is scanned, the record is what hydration and the lease timeout task read back.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { not_before: datetime::from_epoch_millis(1700000000000) }"#);
 
 	let queue = queue_id(&t, "jobs");
@@ -146,7 +146,7 @@ fn test_a_multi_partition_insert_counts_each_partition_separately() {
 	// Claims are per-partition, so a depth that is summed globally or attributed to the wrong
 	// partition would send workers to look for work where none is indexed.
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { partition: { by: { tenant } }, fifo: { ordered_by: tenant } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { partition: { by: { tenant } }, fifo: { ordered_by: tenant } }",
 	);
 	t.command(
 		r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "b" }, { id: 3, tenant: "c" }, { id: 4, tenant: "a" }]"#,
@@ -187,7 +187,7 @@ fn test_an_aborted_insert_leaves_no_scheduling_state() {
 	// why admission is deferred to post-commit. A regression that admits at statement time would
 	// leave a ready item pointing at a row that was rolled back, and a worker would claim work
 	// that does not exist.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let err = t.command_err(r#"INSERT test::jobs [{ id: 1 }]; INSERT test::jobs [{ id: "not-a-number" }]"#);
 	assert!(!err.is_empty(), "the malformed statement must fault");
@@ -205,8 +205,8 @@ fn test_drop_queue_wipes_the_scheduling_keyspace_of_that_queue_only() {
 	// Queue ids are reused after a drop, so scheduling records left behind would be re-adopted by
 	// whatever queue takes the id next, and hydration would re-admit items of a queue that no
 	// longer exists.
-	let t = engine_with_queue("CREATE QUEUE test::a { id: int4 } WITH { fifo: {} }");
-	t.admin("CREATE QUEUE test::b { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::a { id: int32 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::b { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::a [{ id: 1 }, { id: 2 }]");
 	t.command("INSERT test::b [{ id: 1 }]");
 
@@ -227,7 +227,7 @@ fn test_drop_queue_wipes_the_scheduling_keyspace_of_that_queue_only() {
 #[test]
 fn test_a_keyed_queue_records_one_key_hash_per_ordered_by_value() {
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }",
 	);
 	t.command(r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "b" }, { id: 3, tenant: "a" }]"#);
 
@@ -242,7 +242,7 @@ fn test_a_keyed_queue_records_one_key_hash_per_ordered_by_value() {
 
 #[test]
 fn test_an_unkeyed_queue_stores_no_key_hash() {
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let queue = queue_id(&t, "jobs");

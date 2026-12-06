@@ -32,16 +32,16 @@ use serde_json::json;
 const ACCURACY: u32 = 10_000;
 
 const SUPPORTED_INNER: [ValueType; 13] = [
-	ValueType::Float4,
+	ValueType::Float32,
 	ValueType::Float64,
 	ValueType::Int1,
 	ValueType::Int2,
-	ValueType::Int4,
+	ValueType::Int32,
 	ValueType::Int64,
 	ValueType::Int128,
 	ValueType::Uint1,
 	ValueType::Uint2,
-	ValueType::Uint4,
+	ValueType::Uint32,
 	ValueType::Uint64,
 	ValueType::Uint128,
 	ValueType::Duration,
@@ -278,7 +278,7 @@ fn json_wire_type_names_digest_with_inner_type_and_accuracy() {
 	assert_eq!(rendered, json!({"id": "Digest", "underlying": {"id": "Duration"}, "accuracy": 10000}));
 	assert_eq!(from_json(&rendered), Ok(ty));
 
-	let option = ValueType::Option(Box::new(digest_type(ValueType::Int4, 1_000)));
+	let option = ValueType::Option(Box::new(digest_type(ValueType::Int32, 1_000)));
 	assert_eq!(from_json(&to_json(&option)), Ok(option));
 }
 
@@ -306,6 +306,6 @@ fn key_serializer_returns_an_error_for_a_digest_instead_of_panicking() {
 	assert_eq!(err.diagnostic().code, "SERDE_003");
 
 	let mut serializer = KeySerializer::new();
-	let nested = Value::List(vec![Value::Int4(1), Value::Digest(Box::new(float_digest(&[1.0])))]);
+	let nested = Value::List(vec![Value::Int32(1), Value::Digest(Box::new(float_digest(&[1.0])))]);
 	assert!(serializer.try_extend_value(&nested).is_err(), "a digest inside a list reached the key");
 }

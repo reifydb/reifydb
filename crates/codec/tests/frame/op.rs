@@ -20,7 +20,7 @@ use serde_json::to_string;
 use crate::common::{data, frame_of};
 
 fn frame_with_op(op: Option<DiffType>) -> Frame {
-	let user = frame_of(vec![("id", data(ValueType::Int4, Int32Array::from(vec![7])))]);
+	let user = frame_of(vec![("id", data(ValueType::Int32, Int32Array::from(vec![7])))]);
 	let batch = with_system_column(user.batch, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![42])))
 		.expect("row numbers fit the batch");
 	let mut frame = Frame::from(batch);

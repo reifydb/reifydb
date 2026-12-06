@@ -24,7 +24,7 @@ fn main() {
 	info!("Creating employees table...");
 	log_query(
 		r#"create table company::employees {
-    id: int4,
+    id: int32,
     name: utf8,
     age: int1,
     salary: float64,
@@ -35,7 +35,7 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table company::employees {
-			id: int4,
+			id: int32,
 			name: utf8,
 			age: int1,
 			salary: float64,

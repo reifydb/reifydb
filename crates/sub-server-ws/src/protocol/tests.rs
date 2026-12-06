@@ -31,13 +31,13 @@ fn each_query_runs_with_the_params_at_its_own_index() {
 #[test]
 fn an_entry_without_params_runs_its_query_without_params() {
 	let queries = subscribe(
-		r#"{"id":"s-1","type":"Subscribe","payload":{"subscriptions":[{"rql":"from a"},{"rql":"from b","params":[{"type":{"id":"Int4"},"value":"7"}]}]}}"#,
+		r#"{"id":"s-1","type":"Subscribe","payload":{"subscriptions":[{"rql":"from a"},{"rql":"from b","params":[{"type":{"id":"Int32"},"value":"7"}]}]}}"#,
 	)
 	.into_queries()
 	.unwrap();
 
 	assert_eq!(queries[0].1, Params::None);
-	assert_eq!(queries[1].1.get_ordinal(0), Some(&Value::Int4(7)));
+	assert_eq!(queries[1].1.get_ordinal(0), Some(&Value::Int32(7)));
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn a_request_without_params_runs_every_query_without_params() {
 #[test]
 fn an_invalid_param_names_the_query_it_belongs_to() {
 	let err = subscribe(
-		r#"{"id":"s-1","type":"Subscribe","payload":{"subscriptions":[{"rql":"from a"},{"rql":"from b","params":{"n":{"type":{"id":"Int4"},"value":"abc"}}}]}}"#,
+		r#"{"id":"s-1","type":"Subscribe","payload":{"subscriptions":[{"rql":"from a"},{"rql":"from b","params":{"n":{"type":{"id":"Int32"},"value":"abc"}}}]}}"#,
 	)
 	.into_queries()
 	.unwrap_err();
@@ -67,7 +67,7 @@ fn an_invalid_param_names_the_query_it_belongs_to() {
 		err,
 		SubscribeDecodeError::InvalidParams {
 			index: 1,
-			message: "subscription 1: parameter $n: invalid data: cannot parse 'abc' as Int4".to_string(),
+			message: "subscription 1: parameter $n: invalid data: cannot parse 'abc' as Int32".to_string(),
 		}
 	);
 }

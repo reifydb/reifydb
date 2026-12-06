@@ -15,8 +15,8 @@ const ADD: &str = "CALL test::add($id, $note, $count)";
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::rows { id: int4, note: Option(utf8), count: Option(int2) }");
-	t.admin("CREATE PROCEDURE test::add { id: int4, note: Option(utf8), count: Option(int2) } AS { \
+	t.admin("CREATE TABLE test::rows { id: int32, note: Option(utf8), count: Option(int2) }");
+	t.admin("CREATE PROCEDURE test::add { id: int32, note: Option(utf8), count: Option(int2) } AS { \
 		 INSERT test::rows [{ id: $id, note: $note, count: $count }]; map { note: $note, count: $count } }");
 	t
 }
@@ -50,7 +50,7 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 		&t,
 		ADD,
 		named(vec![
-			("id", Value::Int4(1)),
+			("id", Value::Int32(1)),
 			("note", Value::none_of(ValueType::Utf8)),
 			("count", Value::none_of(ValueType::Int2)),
 		]),
@@ -88,7 +88,7 @@ fn an_untyped_none_binds_as_a_none_of_the_parameter_type() {
 	let t = engine();
 
 	let frames =
-		call(&t, ADD, named(vec![("id", Value::Int4(1)), ("note", Value::none()), ("count", Value::none())]))
+		call(&t, ADD, named(vec![("id", Value::Int32(1)), ("note", Value::none()), ("count", Value::none())]))
 			.expect("untyped none into Option(utf8)");
 
 	let note = column(&frames, "note");
@@ -115,7 +115,7 @@ fn a_value_binds_as_the_parameter_type_and_is_stored() {
 		&t,
 		ADD,
 		named(vec![
-			("id", Value::Int4(1)),
+			("id", Value::Int32(1)),
 			("note", Value::Utf8("hello".to_string())),
 			("count", Value::Int2(3)),
 		]),
@@ -139,7 +139,11 @@ fn a_wrong_typed_argument_is_a_cast_error_naming_the_parameter() {
 	let err = call(
 		&t,
 		ADD,
-		named(vec![("id", Value::Int4(1)), ("note", Value::none()), ("count", Value::Utf8("abc".to_string()))]),
+		named(vec![
+			("id", Value::Int32(1)),
+			("note", Value::none()),
+			("count", Value::Utf8("abc".to_string())),
+		]),
 	)
 	.expect_err("utf8 into Option(int2) must fail");
 
@@ -184,7 +188,7 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 	let frames = call(
 		&t,
 		"CALL test::add()",
-		named(vec![("id", Value::Int4(1)), ("note", Value::none()), ("count", Value::Int2(7))]),
+		named(vec![("id", Value::Int32(1)), ("note", Value::none()), ("count", Value::Int2(7))]),
 	)
 	.expect("named params bound by name");
 
@@ -212,7 +216,7 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 fn a_binding_call_missing_a_named_param_is_an_arity_error() {
 	let t = engine();
 
-	let err = call(&t, "CALL test::add()", named(vec![("id", Value::Int4(1)), ("note", Value::none())]))
+	let err = call(&t, "CALL test::add()", named(vec![("id", Value::Int32(1)), ("note", Value::none())]))
 		.expect_err("a missing named param must fail");
 
 	assert_eq!(err.code, "FUNCTION_002", "{err:?}");
@@ -235,20 +239,21 @@ fn parity_engine() -> TestEngine {
 	);
 	t.admin("CREATE PROCEDURE test::int2_plain { v: int2 } AS { map { v: $v } }");
 	t.admin("CREATE PROCEDURE test::int2_opt { v: Option(int2) } AS { map { v: $v } }");
-	t.admin("CREATE PROCEDURE test::int4_plain { v: int4 } AS { map { v: $v } }");
-	t.admin("CREATE PROCEDURE test::int4_opt { v: Option(int4) } AS { map { v: $v } }");
+	t.admin("CREATE PROCEDURE test::int32_plain { v: int32 } AS { map { v: $v } }");
+	t.admin("CREATE PROCEDURE test::int32_opt { v: Option(int32) } AS { map { v: $v } }");
 	t
 }
 
 #[test]
-fn int4_into_utf8_and_into_option_utf8_both_bind_the_text() {
+fn int32_into_utf8_and_into_option_utf8_both_bind_the_text() {
 	// Option(T) must behave exactly like T: the cast path stringifies a number into a text parameter on both
 	// sides, and the row lands in the plain column as Utf8 and in the optional column as Option(Utf8).
 	let t = parity_engine();
 
-	let plain = call(&t, "CALL test::text_plain($v)", named(vec![("v", Value::Int4(42))])).expect("int4 into utf8");
-	let opt = call(&t, "CALL test::text_opt($v)", named(vec![("v", Value::Int4(42))]))
-		.expect("int4 into Option(utf8)");
+	let plain =
+		call(&t, "CALL test::text_plain($v)", named(vec![("v", Value::Int32(42))])).expect("int32 into utf8");
+	let opt = call(&t, "CALL test::text_opt($v)", named(vec![("v", Value::Int32(42))]))
+		.expect("int32 into Option(utf8)");
 
 	assert_eq!(column(&plain, "v").get_value(0), Value::Utf8("42".to_string()));
 	assert_eq!(column(&opt, "v").get_value(0), column(&plain, "v").get_value(0));
@@ -285,20 +290,20 @@ fn text_into_int2_and_into_option_int2_both_fail_with_the_same_cast_error() {
 }
 
 #[test]
-fn none_into_int4_and_into_option_int4_both_bind_a_none_of_int4() {
+fn none_into_int32_and_into_option_int32_both_bind_a_none_of_int32() {
 	let t = parity_engine();
 
-	let plain = call(&t, "CALL test::int4_plain($v)", named(vec![("v", Value::none())])).expect("none into int4");
-	let opt =
-		call(&t, "CALL test::int4_opt($v)", named(vec![("v", Value::none())])).expect("none into Option(int4)");
+	let plain = call(&t, "CALL test::int32_plain($v)", named(vec![("v", Value::none())])).expect("none into int32");
+	let opt = call(&t, "CALL test::int32_opt($v)", named(vec![("v", Value::none())]))
+		.expect("none into Option(int32)");
 
 	assert_eq!(
 		column(&plain, "v").get_value(0),
 		Value::None {
-			inner: ValueType::Int4
+			inner: ValueType::Int32
 		}
 	);
 	assert_eq!(column(&opt, "v").get_value(0), column(&plain, "v").get_value(0));
-	assert_eq!(column(&plain, "v").get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(column(&plain, "v").get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	assert_eq!(column(&opt, "v").get_type(), column(&plain, "v").get_type());
 }

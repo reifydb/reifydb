@@ -99,7 +99,7 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table test::scores {
-			id: int4,
+			id: int32,
 			student: utf8,
 			subject: utf8,
 			score: int2,

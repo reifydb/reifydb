@@ -153,15 +153,15 @@ fn parse_typed_param(s: &str) -> Option<Value> {
 		"bool" => "Bool",
 		"int1" => "Int1",
 		"int2" => "Int2",
-		"int4" => "Int4",
+		"int32" => "Int32",
 		"int64" => "Int64",
 		"int128" => "Int128",
 		"uint1" => "Uint1",
 		"uint2" => "Uint2",
-		"uint4" => "Uint4",
+		"uint32" => "Uint32",
 		"uint64" => "Uint64",
 		"uint128" => "Uint128",
-		"float4" => "Float4",
+		"float32" => "Float32",
 		"float64" => "Float64",
 		"decimal" => "Decimal",
 		"utf8" => "Utf8",
@@ -195,7 +195,7 @@ fn parse_param_value(s: &str) -> Value {
 	}
 
 	if let Ok(i) = s.parse::<i32>() {
-		return Value::Int4(i);
+		return Value::Int32(i);
 	}
 	if let Ok(i) = s.parse::<i64>() {
 		return Value::Int64(i);

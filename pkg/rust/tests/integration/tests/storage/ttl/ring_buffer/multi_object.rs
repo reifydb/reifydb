@@ -8,9 +8,9 @@ use crate::storage::ttl::{age_past_ttl, await_drained, one_row_per_tick, ttl_db}
 fn ddl(name: &str, ttl: Option<&str>) -> String {
 	match ttl {
 		Some(ttl) => format!(
-			"create ringbuffer test::{name} {{ n: int4 }} with {{ time: processing, capacity: 100, row: {{ ttl: {ttl} }} }}"
+			"create ringbuffer test::{name} {{ n: int32 }} with {{ time: processing, capacity: 100, row: {{ ttl: {ttl} }} }}"
 		),
-		None => format!("create ringbuffer test::{name} {{ n: int4 }} with {{ capacity: 100 }}"),
+		None => format!("create ringbuffer test::{name} {{ n: int32 }} with {{ capacity: 100 }}"),
 	}
 }
 

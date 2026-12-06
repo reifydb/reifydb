@@ -105,7 +105,7 @@ fn seed(db: &Database) {
 	db.admin_as_root("CREATE AUTHENTICATION FOR root { method: token; token: 't' }", Params::None)
 		.expect("create root token");
 	db.admin_as_root("CREATE NAMESPACE demo", Params::None).expect("create namespace");
-	db.admin_as_root("CREATE TABLE demo::note { id: int4, body: utf8 }", Params::None).expect("create table");
+	db.admin_as_root("CREATE TABLE demo::note { id: int32, body: utf8 }", Params::None).expect("create table");
 	db.command_as_root("INSERT demo::note [{ id: 1, body: 'first' }]", Params::None).expect("insert first row");
 }
 

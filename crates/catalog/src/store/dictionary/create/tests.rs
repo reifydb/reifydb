@@ -39,7 +39,7 @@ fn test_create_duplicate_dictionary() {
 		namespace: test_namespace.id(),
 		name: Fragment::internal("test_dict"),
 		value_type: ValueType::Utf8,
-		id_type: ValueType::Uint4,
+		id_type: ValueType::Uint32,
 	};
 
 	let result = CatalogStore::create_dictionary(&mut txn, to_create.clone()).unwrap();

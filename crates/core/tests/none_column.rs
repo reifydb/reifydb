@@ -48,23 +48,23 @@ fn a_none_column_has_no_defined_row_and_reads_as_option_any() {
 }
 
 #[test]
-fn a_none_column_extended_with_int4_becomes_option_int4_with_the_nones_first() {
-	// Otherwise the untyped none rows keep the column untyped and the int4 values can not land.
-	let buffer = extended(factory::none("c", 3), factory::int4("c", [1, 2]));
+fn a_none_column_extended_with_int32_becomes_option_int32_with_the_nones_first() {
+	// Otherwise the untyped none rows keep the column untyped and the int32 values can not land.
+	let buffer = extended(factory::none("c", 3), factory::int32("c", [1, 2]));
 	let buffer = view(&buffer);
 
-	assert_eq!(buffer.get_type(), option_of(ValueType::Int4));
-	assert_eq!(values(&buffer), [nones_of(ValueType::Int4, 3), vec![Value::Int4(1), Value::Int4(2)]].concat());
+	assert_eq!(buffer.get_type(), option_of(ValueType::Int32));
+	assert_eq!(values(&buffer), [nones_of(ValueType::Int32, 3), vec![Value::Int32(1), Value::Int32(2)]].concat());
 }
 
 #[test]
-fn an_int4_column_extended_with_a_none_column_stays_int4_with_the_nones_last() {
-	// Otherwise the appended none rows arrive untyped and the column stops being int4.
-	let buffer = extended(factory::int4("c", [1, 2]), factory::none("c", 3));
+fn an_int32_column_extended_with_a_none_column_stays_int32_with_the_nones_last() {
+	// Otherwise the appended none rows arrive untyped and the column stops being int32.
+	let buffer = extended(factory::int32("c", [1, 2]), factory::none("c", 3));
 	let buffer = view(&buffer);
 
-	assert_eq!(buffer.get_type(), option_of(ValueType::Int4));
-	assert_eq!(values(&buffer), [vec![Value::Int4(1), Value::Int4(2)], nones_of(ValueType::Int4, 3)].concat());
+	assert_eq!(buffer.get_type(), option_of(ValueType::Int32));
+	assert_eq!(values(&buffer), [vec![Value::Int32(1), Value::Int32(2)], nones_of(ValueType::Int32, 3)].concat());
 }
 
 #[test]
@@ -87,23 +87,23 @@ fn appending_a_none_column_and_a_utf8_column_gives_utf8_in_either_order() {
 }
 
 #[test]
-fn scatter_merging_a_none_column_with_an_option_int4_column_gives_option_int4_in_either_arm_order() {
-	// Otherwise a none branch next to an int4 branch builds from the untyped side and panics on the first int4.
+fn scatter_merging_a_none_column_with_an_option_int32_column_gives_option_int32_in_either_arm_order() {
+	// Otherwise a none branch next to an int32 branch builds from the untyped side and panics on the first int32.
 	let then_mask = BooleanBuffer::from(vec![true, false, true]);
 	let else_mask = BooleanBuffer::from(vec![false, true, false]);
-	let int4 = factory::int4_with_bitvec("c", [7, 8, 9], vec![true, true, false]);
-	let int4 = view(&int4);
+	let int32 = factory::int32_with_bitvec("c", [7, 8, 9], vec![true, true, false]);
+	let int32 = view(&int32);
 	let nones = factory::none("c", 3);
 	let nones = view(&nones);
-	let none = Value::none_of(ValueType::Int4);
+	let none = Value::none_of(ValueType::Int32);
 
-	let none_then = scatter_merge(&nones, &int4, &then_mask, &else_mask, 3, "c").unwrap();
+	let none_then = scatter_merge(&nones, &int32, &then_mask, &else_mask, 3, "c").unwrap();
 	let none_then = view(&none_then);
-	let int4_then = scatter_merge(&int4, &nones, &then_mask, &else_mask, 3, "c").unwrap();
-	let int4_then = view(&int4_then);
+	let int32_then = scatter_merge(&int32, &nones, &then_mask, &else_mask, 3, "c").unwrap();
+	let int32_then = view(&int32_then);
 
-	assert_eq!(none_then.get_type(), option_of(ValueType::Int4));
-	assert_eq!(values(&none_then), [none.clone(), Value::Int4(8), none.clone()]);
-	assert_eq!(int4_then.get_type(), option_of(ValueType::Int4));
-	assert_eq!(values(&int4_then), [Value::Int4(7), none.clone(), none]);
+	assert_eq!(none_then.get_type(), option_of(ValueType::Int32));
+	assert_eq!(values(&none_then), [none.clone(), Value::Int32(8), none.clone()]);
+	assert_eq!(int32_then.get_type(), option_of(ValueType::Int32));
+	assert_eq!(values(&int32_then), [Value::Int32(7), none.clone(), none]);
 }

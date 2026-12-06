@@ -3,7 +3,7 @@
 
 # Test command execution (schema creation and data insertion)
 admin 'create namespace test'
-admin 'create table test::simple{id: int4, name: text}'
+admin 'create table test::simple{id: int32, name: text}'
 command 'INSERT test::simple [{ id: 1, name: "Alice" }]'
 query 'from test::simple'
 ---

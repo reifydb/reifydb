@@ -298,8 +298,8 @@ fn a_changed_input_wakes_its_readers_and_every_flow_upstream_of_them_and_no_othe
 fn queue_view_engine() -> (TestEngine, ViewId, QueueId) {
 	let te = TestEngine::new();
 	te.admin("CREATE NAMESPACE test");
-	te.admin("CREATE TABLE test::src { id: int4 } WITH { time: processing }");
-	te.admin("CREATE DEFERRED QUEUE VIEW test::q { id: int4 } WITH { fifo: {} } AS { from test::src }");
+	te.admin("CREATE TABLE test::src { id: int32 } WITH { time: processing }");
+	te.admin("CREATE DEFERRED QUEUE VIEW test::q { id: int32 } WITH { fifo: {} } AS { from test::src }");
 	let catalog = te.inner().catalog();
 	let mut query = te.inner().begin_query(IdentityId::system()).unwrap();
 	let mut txn = Transaction::Query(&mut query);
@@ -338,7 +338,7 @@ fn the_owned_queue_of_a_queue_view_is_read_at_the_version_its_flow_was_created()
 #[test]
 fn a_flow_with_no_queue_view_owns_no_queue() {
 	let (te, _view, _queue) = queue_view_engine();
-	te.admin("CREATE DEFERRED VIEW test::v { id: int4 } AS { from test::src }");
+	te.admin("CREATE DEFERRED VIEW test::v { id: int32 } AS { from test::src }");
 	let engine = te.inner().clone();
 	let table_view = {
 		let catalog = engine.catalog();

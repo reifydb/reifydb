@@ -3,7 +3,7 @@
 
 (admin 'CREATE NAMESPACE test')
 
-!admin 'CREATE DEFERRED VIEW test::v { id: Int4 } AS { FROM [{ id: 1 }] }'
+!admin 'CREATE DEFERRED VIEW test::v { id: Int32 } AS { FROM [{ id: 1 }] }'
 ---
 > Error FLOW_008
 >   Flow requires at least one source

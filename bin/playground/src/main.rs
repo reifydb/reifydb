@@ -52,11 +52,11 @@ fn main() {
 	let db = server::memory().build().unwrap();
 
 	admin(&db, "1. Create namespace", "CREATE NAMESPACE shop");
-	admin(&db, "1. Create table", "CREATE TABLE shop::orders { id: Int4, customer: Utf8, amount: Int4 }");
+	admin(&db, "1. Create table", "CREATE TABLE shop::orders { id: Int32, customer: Utf8, amount: Int32 }");
 	admin(
 		&db,
 		"1. Create transactional view (orders above 100)",
-		"CREATE TRANSACTIONAL VIEW shop::big_orders { id: Int4, customer: Utf8, amount: Int4 } AS { FROM shop::orders | FILTER { amount > 100 } }",
+		"CREATE TRANSACTIONAL VIEW shop::big_orders { id: Int32, customer: Utf8, amount: Int32 } AS { FROM shop::orders | FILTER { amount > 100 } }",
 	);
 
 	command(

@@ -24,7 +24,7 @@ fn test_subscribe_returns_subscription_id() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_basic");
-		create_test_table(&client, &table, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let sub = client
@@ -53,7 +53,7 @@ fn test_unsubscribe_success() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_unsub");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let sub = client
@@ -146,7 +146,7 @@ fn test_try_recv_empty() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_try_recv");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let mut sub = client

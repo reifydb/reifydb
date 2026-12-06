@@ -186,7 +186,7 @@ pub fn columns(ds: &Dataset, rows: &[RowRef], variant: Variant, with_pool: bool)
 		(_, KeyType::Uint64) => factory::uint64(ds.key_name, key.into_iter().map(|k| k as u64)),
 	}];
 	if with_pool {
-		out.push(factory::uint4("pool", rows.iter().map(|&(s, _)| ds.series[s].pool)));
+		out.push(factory::uint32("pool", rows.iter().map(|&(s, _)| ds.series[s].pool)));
 	}
 	match variant {
 		Variant::Derived => {

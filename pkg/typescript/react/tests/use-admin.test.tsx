@@ -8,7 +8,7 @@ import {rql, useAdmin} from '../src';
 import {setup} from './support';
 
 const shape = Shape.object({name: Shape.utf8()});
-const ddl = rql.write([shape])`create table test::items { id: int4 }`;
+const ddl = rql.write([shape])`create table test::items { id: int32 }`;
 const createNamespace = rql.write([shape])<{name: string}>`create namespace $name`;
 const namespaces = rql.write([shape])`from system::namespaces`;
 

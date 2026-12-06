@@ -20,13 +20,13 @@ fn main() {
 
 	info!("Creating order_event with two variants...");
 	log_query(
-		"CREATE EVENT shop::order_event { OrderPlaced { id: Int4, amount: Float64 }, OrderShipped { id: Int4, tracking_code: Utf8 } }",
+		"CREATE EVENT shop::order_event { OrderPlaced { id: Int32, amount: Float64 }, OrderShipped { id: Int32, tracking_code: Utf8 } }",
 	);
 	db.admin_as_root(
 		r#"
 		CREATE EVENT shop::order_event {
-			OrderPlaced { id: Int4, amount: Float64 },
-			OrderShipped { id: Int4, tracking_code: Utf8 }
+			OrderPlaced { id: Int32, amount: Float64 },
+			OrderShipped { id: Int32, tracking_code: Utf8 }
 		};
 		"#,
 		Params::None,
@@ -34,11 +34,11 @@ fn main() {
 	.unwrap();
 
 	info!("Creating orders table...");
-	log_query("CREATE TABLE shop::orders { id: Int4, amount: Float64 }");
+	log_query("CREATE TABLE shop::orders { id: Int32, amount: Float64 }");
 	db.admin_as_root(
 		r#"
 		CREATE TABLE shop::orders {
-			id: Int4,
+			id: Int32,
 			amount: Float64
 		};
 		"#,
@@ -47,11 +47,11 @@ fn main() {
 	.unwrap();
 
 	info!("Creating shipments table...");
-	log_query("CREATE TABLE shop::shipments { order_id: Int4, tracking_code: Utf8 }");
+	log_query("CREATE TABLE shop::shipments { order_id: Int32, tracking_code: Utf8 }");
 	db.admin_as_root(
 		r#"
 		CREATE TABLE shop::shipments {
-			order_id: Int4,
+			order_id: Int32,
 			tracking_code: Utf8
 		};
 		"#,

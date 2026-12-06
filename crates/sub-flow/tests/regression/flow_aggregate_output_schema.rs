@@ -29,8 +29,8 @@ const OUTPUTS: [&str; 3] = [
 
 fn parent() -> SchemaRef {
 	Arc::new(Schema::new(vec![
-		ColumnBuilder::with_capacity(ValueType::Int4, 0).finish("a").0,
-		ColumnBuilder::with_capacity(ValueType::Int4, 0).finish("b").0,
+		ColumnBuilder::with_capacity(ValueType::Int32, 0).finish("a").0,
+		ColumnBuilder::with_capacity(ValueType::Int32, 0).finish("b").0,
 		ColumnBuilder::with_capacity(ValueType::Float64, 0).finish("latency").0,
 	]))
 }
@@ -65,7 +65,7 @@ fn a_flow_aggregate_output_schema_is_its_group_keys_then_its_outputs_never_its_i
 	assert_eq!(
 		described(HostOperator::output_schema(&operator)),
 		vec![
-			("a".to_string(), ValueType::Int4),
+			("a".to_string(), ValueType::Int32),
 			("n".to_string(), ValueType::Any),
 			("p".to_string(), ValueType::Any),
 			("sum99".to_string(), ValueType::Any),
@@ -102,7 +102,7 @@ fn a_flow_window_output_schema_is_its_group_keys_then_its_outputs_including_the_
 	assert_eq!(
 		described(HostOperator::output_schema(&operator)),
 		vec![
-			("a".to_string(), ValueType::Int4),
+			("a".to_string(), ValueType::Int32),
 			("n".to_string(), ValueType::Any),
 			("p".to_string(), ValueType::Any),
 			("sum99".to_string(), ValueType::Any),

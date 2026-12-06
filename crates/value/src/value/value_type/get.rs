@@ -24,7 +24,7 @@ impl GetType for bool {
 
 impl GetType for f32 {
 	fn get_type() -> ValueType {
-		ValueType::Float4
+		ValueType::Float32
 	}
 }
 
@@ -48,7 +48,7 @@ impl GetType for i16 {
 
 impl GetType for i32 {
 	fn get_type() -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 }
 
@@ -84,7 +84,7 @@ impl GetType for u16 {
 
 impl GetType for u32 {
 	fn get_type() -> ValueType {
-		ValueType::Uint4
+		ValueType::Uint32
 	}
 }
 

@@ -15,7 +15,7 @@ fn an_unknown_function_inside_a_body_over_rows_reports_the_same_unknown_callable
 	// A misspelled call must name the unknown callable on every path, never surface as an internal error.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, a: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, a: int32 }");
 	t.command("INSERT test::t [{ id: 1, a: 1 }, { id: 2, a: 7 }]");
 	for (body, name) in
 		[("len(\"abcde\")", "len"), ("$x > len(\"abcde\")", "len"), ("nope::thing($x)", "nope::thing")]

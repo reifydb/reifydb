@@ -130,7 +130,9 @@ fn test_a_finished_item_is_deleted_once_it_outlives_the_declared_window() {
 	// The whole point of retention.done: a completed item is history, and history is bounded. The
 	// item row, its attempt records and its scheduling state must all go, or the queue leaks one of
 	// the three forever.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -148,7 +150,9 @@ fn test_a_finished_item_is_deleted_once_it_outlives_the_declared_window() {
 fn test_a_dead_item_is_swept_too_which_bounds_replayability() {
 	// Documented contract: the done ttl bounds how long a dead item can be replayed. Keeping dead
 	// items forever would make retention.done a lie for exactly the items most likely to pile up.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -167,7 +171,9 @@ fn test_sweeping_a_dead_item_closes_its_replay_window_for_good() {
 	// deadline for recovering a dead item. Once swept, replay must say so plainly instead of
 	// reporting success against scheduling state that no longer exists - an operator who is told a
 	// replay worked will stop looking for the lost work.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -188,7 +194,9 @@ fn test_sweeping_a_dead_item_closes_its_replay_window_for_good() {
 fn test_a_finished_item_inside_the_window_survives() {
 	// The cutoff is the contract. Sweeping one second early destroys audit data the operator was
 	// promised, and there is no way to get it back.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -205,7 +213,9 @@ fn test_a_finished_item_inside_the_window_survives() {
 #[test]
 fn test_a_finished_item_exactly_one_window_old_is_swept_and_one_nanosecond_younger_survives() {
 	// Off by one tick either way, the sweep destroys promised history or keeps expired history.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_nanos(0);
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }]");
 	let queue = queue_id(&t, "jobs");
@@ -225,7 +235,9 @@ fn test_a_finished_item_exactly_one_window_old_is_swept_and_one_nanosecond_young
 fn test_an_unfinished_item_is_never_swept_however_old_it_is() {
 	// Age alone must never delete an unfinished promise. A ready item that outlived the window is
 	// backlog, not garbage; deleting it silently drops work the caller was told was accepted.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	t.command("INSERT test::jobs [{ id: 2 }]");
@@ -246,7 +258,7 @@ fn test_an_unfinished_item_is_never_swept_however_old_it_is() {
 fn test_a_queue_without_a_declared_window_keeps_everything() {
 	// retention.done is opt-in. A queue that never declared one must accumulate, not silently adopt
 	// a default that deletes the operator's data.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -265,7 +277,9 @@ fn test_a_terminal_item_with_no_attempt_record_is_left_alone() {
 	// The terminal attempt's finished_at is the only clock expiry has. With no record and the
 	// item row still present, the item cannot be dated - and an undateable item must be preserved
 	// and reported, never deleted on the assumption that it is old enough.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -288,7 +302,9 @@ fn test_an_orphan_state_record_from_a_crashed_sweep_is_collected() {
 	// Deletion order is fixed: MVCC rows first, single-lane state second. A crash in between leaves
 	// a state record pointing at nothing. Without this cleanup every crashed sweep would leak one
 	// scheduling record per item, permanently.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -317,7 +333,7 @@ fn test_a_swept_item_keeps_suppressing_its_deduplication_key() {
 	// is a storage decision that must not silently re-open a key the caller was told was taken - a
 	// done ttl shorter than the dedup ttl would otherwise let the same work run twice.
 	let t = engine_with_queue(
-		r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h }, deduplicate: { by: {id}, ttl: 30d } }"#,
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h }, deduplicate: { by: {id}, ttl: 30d } }"#,
 	);
 	let queue = queue_id(&t, "jobs");
 	t.mock_clock().set_millis(0);
@@ -338,7 +354,7 @@ fn test_a_deduplication_record_is_swept_once_its_own_ttl_elapses() {
 	// Nothing else ever deletes these records: a key that is never reused is simply overwritten on
 	// reuse, so without this sweep a queue with high-cardinality keys grows without bound.
 	let t = engine_with_queue(
-		r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h }, deduplicate: { by: {id}, ttl: 1d } }"#,
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h }, deduplicate: { by: {id}, ttl: 1d } }"#,
 	);
 	let queue = queue_id(&t, "jobs");
 	t.mock_clock().set_millis(0);
@@ -360,7 +376,7 @@ fn test_a_forever_deduplication_record_is_never_swept() {
 	// it would let a caller's exactly-once key run a second time, which is the one thing the
 	// declaration rules out.
 	let t = engine_with_queue(
-		r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h }, deduplicate: { by: {id}, ttl: forever } }"#,
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h }, deduplicate: { by: {id}, ttl: forever } }"#,
 	);
 	let queue = queue_id(&t, "jobs");
 	t.mock_clock().set_millis(0);
@@ -380,7 +396,9 @@ fn test_expire_does_no_work_inside_the_startup_delay() {
 	// Expiry is the destructive task, so it is gated: right after boot the floors it trusts are
 	// not yet warm, and deleting on a cold floor is unrecoverable. The gate must suppress the sweep
 	// entirely, not merely narrow it.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -400,7 +418,9 @@ fn test_a_backlog_deeper_than_the_budget_drains_across_slices() {
 	// The sweeper shares one lane with every other lifecycle task and scans unfinished items too.
 	// Without a cursor a small budget would rescan the same head forever and the tail would never
 	// be swept, while the task reported progress every slice.
-	let t = engine_with_queue(r#"CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }"#);
+	let t = engine_with_queue(
+		r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#,
+	);
 	t.mock_clock().set_millis(0);
 	for id in 1..=6 {
 		t.command(&format!("INSERT test::jobs [{{ id: {id} }}]"));
@@ -428,7 +448,7 @@ fn test_a_backlog_deeper_than_the_budget_drains_across_slices() {
 fn test_expire_sweeps_a_finished_item_in_every_partition() {
 	// Partitions have no fixed range, so a sweep that missed one would keep its history forever.
 	let t = engine_with_queue(
-		r#"CREATE QUEUE test::jobs { id: int4, region: utf8 } WITH { partition: { by: { region } }, fifo: {}, retention: { done: 1h } }"#,
+		r#"CREATE QUEUE test::jobs { id: int32, region: utf8 } WITH { partition: { by: { region } }, fifo: {}, retention: { done: 1h } }"#,
 	);
 	t.mock_clock().set_millis(0);
 	t.command(r#"INSERT test::jobs [{ id: 1, region: "eu" }, { id: 2, region: "us" }, { id: 3, region: "ap" }]"#);

@@ -117,7 +117,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueExtend {
 
 		Ok(single_row([
 			("item", Value::Uint64(token.row.0)),
-			("attempt", Value::Uint4(token.attempt)),
+			("attempt", Value::Uint32(token.attempt)),
 			("deadline", Value::DateTime(deadline)),
 		])?)
 	}

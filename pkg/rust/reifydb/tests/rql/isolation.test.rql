@@ -5,7 +5,7 @@
 # If the DB were shared across files, this namespace might already exist.
 
 CREATE NAMESPACE isolated;
-CREATE TABLE isolated::data { id: int4 };
+CREATE TABLE isolated::data { id: int32 };
 INSERT isolated::data [{ id: 42 }];
 
 CREATE TEST isolated::db_is_clean {

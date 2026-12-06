@@ -7,7 +7,7 @@ import {StoreProvider, rql, useStore, useSubscription} from '../src';
 import {flush} from './fake-client';
 import {setup} from './support';
 
-const shape = Shape.object({id: Shape.int4()});
+const shape = Shape.object({id: Shape.int32()});
 const items = rql(shape)`from test::items`;
 
 describe('StoreProvider', () => {

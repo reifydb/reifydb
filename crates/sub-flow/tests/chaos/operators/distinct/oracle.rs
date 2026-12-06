@@ -52,9 +52,9 @@ impl DistinctOracle {
 		view.columns = vec![KEY_COLUMN.to_string(), PAYLOAD_COLUMN.to_string()];
 		for (group, row) in self.representatives() {
 			view.insert(
-				OutputKey::new(vec![Value::Int4(group)]),
+				OutputKey::new(vec![Value::Int32(group)]),
 				MaterializedRow::from_pairs(vec![
-					(KEY_COLUMN.to_string(), Value::Int4(group)),
+					(KEY_COLUMN.to_string(), Value::Int32(group)),
 					(PAYLOAD_COLUMN.to_string(), Value::Int64(row.value)),
 				]),
 			);

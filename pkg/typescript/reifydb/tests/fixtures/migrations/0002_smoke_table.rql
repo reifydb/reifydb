@@ -1,1 +1,1 @@
-create table smoke::items { id: int4, label: utf8 }
+create table smoke::items { id: int32, label: utf8 }

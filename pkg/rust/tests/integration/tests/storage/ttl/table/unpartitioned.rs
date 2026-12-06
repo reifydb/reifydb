@@ -13,7 +13,7 @@ fn expired_rows_are_evicted_and_stay_gone_after_reopen() {
 	{
 		let mut db = ttl_db(&path, []);
 		db.admin("create namespace test");
-		db.admin("create table test::t { n: int4 } with { time: processing, row: { ttl: 1s } }");
+		db.admin("create table test::t { n: int32 } with { time: processing, row: { ttl: 1s } }");
 		db.command("insert test::t [{ n: 1 }, { n: 2 }, { n: 3 }]");
 		assert_eq!(db.row_count("from test::t"), 3);
 
@@ -36,7 +36,7 @@ fn rows_inside_the_ttl_are_not_evicted() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
-	db.admin("create table test::live { n: int4 } with { time: processing, row: { ttl: 1h } }");
+	db.admin("create table test::live { n: int32 } with { time: processing, row: { ttl: 1h } }");
 	db.command("insert test::live [{ n: 1 }, { n: 2 }]");
 
 	age_past_ttl();
@@ -51,7 +51,7 @@ fn only_the_aged_rows_are_evicted_when_writes_straddle_the_ttl() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
-	db.admin("create table test::t { n: int4 } with { time: processing, row: { ttl: 10s } }");
+	db.admin("create table test::t { n: int32 } with { time: processing, row: { ttl: 10s } }");
 	db.command("insert test::t [{ n: 1 }, { n: 2 }]");
 
 	age_past(STRADDLE_TTL_SECS);

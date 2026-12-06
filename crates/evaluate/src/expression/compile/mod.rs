@@ -338,16 +338,16 @@ fn build_homogeneous_buffer(items: &[Value], name: &str) -> Option<(FieldRef, Ar
 
 	match first {
 		Value::Bool(_) => collect!(Bool, bool, |x| *x),
-		Value::Float4(_) => collect!(Float4, float4, |x| x.value()),
+		Value::Float32(_) => collect!(Float32, float32, |x| x.value()),
 		Value::Float64(_) => collect!(Float64, float64, |x| x.value()),
 		Value::Int1(_) => collect!(Int1, int1, |x| *x),
 		Value::Int2(_) => collect!(Int2, int2, |x| *x),
-		Value::Int4(_) => collect!(Int4, int4, |x| *x),
+		Value::Int32(_) => collect!(Int32, int32, |x| *x),
 		Value::Int64(_) => collect!(Int64, int64, |x| *x),
 		Value::Int128(_) => collect!(Int128, int128, |x| *x),
 		Value::Uint1(_) => collect!(Uint1, uint1, |x| *x),
 		Value::Uint2(_) => collect!(Uint2, uint2, |x| *x),
-		Value::Uint4(_) => collect!(Uint4, uint4, |x| *x),
+		Value::Uint32(_) => collect!(Uint32, uint32, |x| *x),
 		Value::Uint64(_) => collect!(Uint64, uint64, |x| *x),
 		Value::Uint128(_) => collect!(Uint128, uint128, |x| *x),
 		Value::Utf8(_) => collect!(Utf8, utf8, |x| x.clone()),
@@ -414,10 +414,10 @@ pub(crate) fn is_truthy(value: &Value) -> bool {
 		Value::None {
 			..
 		} => false,
-		Value::Int1(0) | Value::Int2(0) | Value::Int4(0) | Value::Int64(0) | Value::Int128(0) => false,
-		Value::Uint1(0) | Value::Uint2(0) | Value::Uint4(0) | Value::Uint64(0) | Value::Uint128(0) => false,
-		Value::Int1(_) | Value::Int2(_) | Value::Int4(_) | Value::Int64(_) | Value::Int128(_) => true,
-		Value::Uint1(_) | Value::Uint2(_) | Value::Uint4(_) | Value::Uint64(_) | Value::Uint128(_) => true,
+		Value::Int1(0) | Value::Int2(0) | Value::Int32(0) | Value::Int64(0) | Value::Int128(0) => false,
+		Value::Uint1(0) | Value::Uint2(0) | Value::Uint32(0) | Value::Uint64(0) | Value::Uint128(0) => false,
+		Value::Int1(_) | Value::Int2(_) | Value::Int32(_) | Value::Int64(_) | Value::Int128(_) => true,
+		Value::Uint1(_) | Value::Uint2(_) | Value::Uint32(_) | Value::Uint64(_) | Value::Uint128(_) => true,
 		Value::Utf8(s) => !s.is_empty(),
 		_ => true,
 	}

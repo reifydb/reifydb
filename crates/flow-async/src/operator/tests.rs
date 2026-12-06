@@ -8,7 +8,7 @@ use reifydb_core::{
 		catalog::flow::OperatorId,
 		change::{Diff, Diffs},
 	},
-	value::{batch::batch, column::factory::int4},
+	value::{batch::batch, column::factory::int32},
 };
 use reifydb_value::{factory::time::at_millis, value::container::temporal_array::datetime_array};
 
@@ -20,7 +20,7 @@ fn columns(times: &[DateTime]) -> RecordBatch {
 }
 
 fn untimed_columns(n: usize) -> RecordBatch {
-	let user = batch(vec![int4("v", 0..n as i32)]).unwrap();
+	let user = batch(vec![int32("v", 0..n as i32)]).unwrap();
 	let system: [(SystemColumn, ArrayRef); 3] = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from_iter_values(1..=n as u64))),
 		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![at_millis(0); n]))),

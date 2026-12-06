@@ -106,7 +106,7 @@ fn system_series_use_reserved_ids_and_first_user_source_starts_at_16385() {
 				columns: vec![TableColumnToCreate {
 					name: Fragment::internal("id"),
 					fragment: Fragment::internal("id"),
-					constraint: TypeConstraint::unconstrained(ValueType::Int4),
+					constraint: TypeConstraint::unconstrained(ValueType::Int32),
 					properties: vec![],
 					auto_increment: false,
 					dictionary_id: None,

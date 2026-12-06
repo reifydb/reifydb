@@ -4,7 +4,7 @@
 # Wipe (DELETE all) mutation tracking — unfiltered delete generates one record per row
 
 CREATE NAMESPACE twp;
-CREATE TABLE twp::items { id: int4, name: text };
+CREATE TABLE twp::items { id: int32, name: text };
 INSERT twp::items [{ id: 1, name: "A" }, { id: 2, name: "B" }];
 
 CREATE TEST twp::wipe_tracking {

@@ -42,11 +42,11 @@ export function checkFrame(columns: Column[], shape: ShapeNode): void {
 }
 
 // A primitive shape decodes every wire type whose value shares its representation, so drift
-// inside a family (Int4 read as Float64) is not drift; None accepts Option columns because a
+// inside a family (Int32 read as Float64) is not drift; None accepts Option columns because a
 // none payload decodes to NoneValue whatever the inner type is.
 const FAMILIES: readonly (readonly string[])[] = [
     ['Bool'],
-    ['Int1', 'Int2', 'Int4', 'Int64', 'Int128', 'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128', 'Float4', 'Float64'],
+    ['Int1', 'Int2', 'Int32', 'Int64', 'Int128', 'Uint1', 'Uint2', 'Uint32', 'Uint64', 'Uint128', 'Float32', 'Float64'],
     ['Utf8', 'Decimal', 'Duration', 'Uuid4', 'Uuid7', 'IdentityId'],
     ['Date', 'DateTime', 'Time'],
     ['Blob'],

@@ -34,7 +34,7 @@ fn a_column_nested_deeper_than_the_type_tag_holds_does_not_take_the_worker_down(
 		// A panic in the catalog kills the worker, so every later statement on the server times out.
 		client.admin("CREATE NAMESPACE deep", None).await.unwrap();
 		let result = client
-			.admin("CREATE TABLE deep::layers { v: Option(Option(Option(Option(int4)))) }", None)
+			.admin("CREATE TABLE deep::layers { v: Option(Option(Option(Option(int32)))) }", None)
 			.await
 			.map(|frames| frames.len());
 		assert!(
@@ -48,8 +48,7 @@ fn a_column_nested_deeper_than_the_type_tag_holds_does_not_take_the_worker_down(
 fn a_udf_returning_none_for_a_nested_option_type_does_not_take_the_worker_down() {
 	run(|client| async move {
 		// A panic while building the return column kills the worker, so every later statement times out.
-		let rql =
-			"UDF deep ($x: int4): Option(Option(Option(Option(int4)))) { RETURN none }; MAP { v: deep(5) }";
+		let rql = "UDF deep ($x: int32): Option(Option(Option(Option(int32)))) { RETURN none }; MAP { v: deep(5) }";
 		let result = client.query(rql, None).await.map(|frames| frames.len());
 		assert!(
 			!matches!(&result, Err(error) if error.code == "TRANSPORT"),

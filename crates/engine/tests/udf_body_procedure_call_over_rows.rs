@@ -25,7 +25,7 @@ fn a_procedure_or_generator_called_in_a_body_over_rows_answers_on_each_row_what_
 	// A call that runs one row at a time must run once per row, never surface an internal or record batch error.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, a: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, a: int32 }");
 	t.command("INSERT test::t [{ id: 1, a: 1 }, { id: 2, a: 7 }]");
 	t.admin("CREATE PROCEDURE test::greet AS { map { message: 'hello' } }");
 	for body in ["test::greet()", "gen::series(1, 3)", "series::generate(1, 3)", "graphql::explain(\"{ a }\")"] {

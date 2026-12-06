@@ -30,8 +30,8 @@ fn setup() -> TestDb {
 fn rolling_sum_accumulates_correctly_across_separate_commits() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float64, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { g: int32, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -80,8 +80,8 @@ fn a_processing_domain_rolling_window_rolls_up_over_the_rows_own_times() {
 	// Without this the processing domain has no rolling coverage, so a carry-over or double-merge fault ships.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float64 } with { time: processing }");
-	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { g: int32, v: float64 } with { time: processing }");
+	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -135,8 +135,8 @@ fn an_event_view_over_an_event_source_buckets_by_the_declared_column_not_by_arri
 	// while asserting something false. A green test that cannot fail is worse than none.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float64, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::e { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { g: int32, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::e { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -173,8 +173,8 @@ fn a_processing_view_over_a_processing_source_keeps_its_rows_live() {
 	// assertion that the rows stay live.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, v: float64 } with { time: processing }");
-	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { g: int32, v: float64 } with { time: processing }");
+	db.admin(r#"CREATE DEFERRED VIEW app::p { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -205,8 +205,8 @@ fn a_row_too_late_to_admit_does_not_delete_the_group_it_belongs_to() {
 	// drop follows the flow watermark, so without the 14:00 row nothing is late and refusal is never reached.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -244,8 +244,8 @@ fn retracting_a_row_that_has_already_left_the_window_leaves_the_group_intact() {
 	// window. Retracting one changes nothing, and that silence must not withdraw the group.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -319,9 +319,9 @@ fn await_group(db: &TestDb, view: &str, g: i32, columns: &[&str], want: Vec<Vec<
 
 fn percentile_view(db: &TestDb, calls: &str, columns: &str, with: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: float64, ts: datetime } with { time: event(ts) }");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::r {{ g: int4, {columns} }} AS {{ FROM app::t | window rolling {{ {calls} }} with {{ {with} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::r {{ g: int32, {columns} }} AS {{ FROM app::t | window rolling {{ {calls} }} with {{ {with} }} by {{ g }} }}"
 	));
 }
 
@@ -499,8 +499,8 @@ fn a_row_behind_the_flow_watermark_reaches_no_subscriber_of_a_rolling_view() {
 	// a refused late row must emit nothing, otherwise a subscriber sees an update for a row the window never took.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms, drop: 5m }
@@ -533,8 +533,8 @@ fn a_rolling_group_whose_newest_row_was_removed_frees_its_meta_once_the_rest_age
 	// a group whose newest row was removed must free its high water row once the rest ages out, otherwise it leaks.
 	let db = setup_with_metrics();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int4, total: float64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::r { g: int32, total: float64 } AS {
 			FROM app::t
 				| window rolling { total: math::sum(v) }
 					with { duration: 1h, pane: 1ms }

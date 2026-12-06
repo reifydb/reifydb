@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { columnsToRows, decode } from '../src/decoder';
 import {
     BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
-    Float4Value, Float64Value,
-    Int4Value, DurationValue, TimeValue,
+    Float32Value, Float64Value,
+    Int32Value, DurationValue, TimeValue,
     NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue
 } from '../src/value';
 import { NONE_VALUE, noneMarker, noneMarkerDepth } from '../src/constant';
@@ -34,27 +34,27 @@ describe('decode', () => {
         expect(() => decode({ type: 'Bool' as const, value: '' })).toThrow();
     });
 
-    it('should decode Int4 type with positive number', () => {
-        const pair = { type: 'Int4' as const, value: '42' };
+    it('should decode Int32 type with positive number', () => {
+        const pair = { type: 'Int32' as const, value: '42' };
         const result = decode(pair);
 
-        expect(result).toBeInstanceOf(Int4Value);
-        expect(result.type).toBe('Int4');
+        expect(result).toBeInstanceOf(Int32Value);
+        expect(result.type).toBe('Int32');
         expect(result.valueOf()).toBe(42);
     });
 
-    it('should decode Int4 type with negative number', () => {
-        const pair = { type: 'Int4' as const, value: '-123' };
+    it('should decode Int32 type with negative number', () => {
+        const pair = { type: 'Int32' as const, value: '-123' };
         const result = decode(pair);
 
-        expect(result).toBeInstanceOf(Int4Value);
-        expect(result.type).toBe('Int4');
+        expect(result).toBeInstanceOf(Int32Value);
+        expect(result.type).toBe('Int32');
         expect(result.valueOf()).toBe(-123);
     });
 
-    it('should reject an Int4 cell that is empty', () => {
+    it('should reject an Int32 cell that is empty', () => {
         // an empty cell must never decode as zero, which is what Number('') would give
-        expect(() => decode({ type: 'Int4' as const, value: '' })).toThrow();
+        expect(() => decode({ type: 'Int32' as const, value: '' })).toThrow();
     });
 
     it('should decode Utf8 type with string value', () => {
@@ -99,8 +99,8 @@ describe('decode', () => {
         expect(decoded.valueOf()).toBe(original.valueOf());
     });
 
-    it('should handle round-trip encoding/decoding for Int4', () => {
-        const original = new Int4Value(42);
+    it('should handle round-trip encoding/decoding for Int32', () => {
+        const original = new Int32Value(42);
         const encoded = original.encode();
         const decoded = decode(encoded);
 
@@ -191,54 +191,54 @@ describe('decode', () => {
         });
     });
 
-    describe('Option(Option(Int4)) decoding', () => {
-        const type = { Option: { Option: 'Int4' as const } };
+    describe('Option(Option(Int32)) decoding', () => {
+        const type = { Option: { Option: 'Int32' as const } };
 
-        it('decodes the outermost none as a NoneValue missing an Option(Int4)', () => {
+        it('decodes the outermost none as a NoneValue missing an Option(Int32)', () => {
             const result = decode({ type, value: NONE_VALUE });
             expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toEqual({ Option: 'Int4' });
+            expect((result as NoneValue).innerType).toEqual({ Option: 'Int32' });
         });
 
-        it('decodes a none under one Some as a NoneValue missing an Int4', () => {
+        it('decodes a none under one Some as a NoneValue missing an Int32', () => {
             const result = decode({ type, value: noneMarker(1) });
             expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toBe('Int4');
+            expect((result as NoneValue).innerType).toBe('Int32');
         });
 
         it('decodes a value payload with the base type', () => {
             const result = decode({ type, value: '7' });
-            expect(result).toBeInstanceOf(Int4Value);
+            expect(result).toBeInstanceOf(Int32Value);
             expect(result.valueOf()).toBe(7);
         });
 
         it('rejects a none deeper than the column has Some layers', () => {
             expect(() => decode({ type, value: noneMarker(2) })).toThrow('none under 2 Some layers cannot fit an option of depth 2');
-            expect(() => decode({ type: { Option: 'Int4' as const }, value: noneMarker(1) })).toThrow('none under 1 Some layers cannot fit an option of depth 1');
+            expect(() => decode({ type: { Option: 'Int32' as const }, value: noneMarker(1) })).toThrow('none under 1 Some layers cannot fit an option of depth 1');
         });
     });
 
     describe('Option type decoding', () => {
-        it('should decode Option<Int4> with value', () => {
-            const pair = { type: { Option: 'Int4' as const }, value: '42' };
+        it('should decode Option<Int32> with value', () => {
+            const pair = { type: { Option: 'Int32' as const }, value: '42' };
             const result = decode(pair);
 
-            expect(result).toBeInstanceOf(Int4Value);
-            expect(result.type).toBe('Int4');
+            expect(result).toBeInstanceOf(Int32Value);
+            expect(result.type).toBe('Int32');
             expect(result.valueOf()).toBe(42);
         });
 
-        it('should decode Option<Int4> with none value', () => {
-            const pair = { type: { Option: 'Int4' as const }, value: '⟪none⟫' };
+        it('should decode Option<Int32> with none value', () => {
+            const pair = { type: { Option: 'Int32' as const }, value: '⟪none⟫' };
             const result = decode(pair);
 
             expect(result).toBeInstanceOf(NoneValue);
             expect(result.valueOf()).toBeUndefined();
         });
 
-        it('should reject an empty Option<Int4> payload instead of reading it as none', () => {
+        it('should reject an empty Option<Int32> payload instead of reading it as none', () => {
             // a none arrives as the marker, so an empty payload is malformed rather than a none
-            expect(() => decode({ type: { Option: 'Int4' as const }, value: '' })).toThrow();
+            expect(() => decode({ type: { Option: 'Int32' as const }, value: '' })).toThrow();
         });
 
         it('should decode Option<Boolean> with true value', () => {
@@ -265,12 +265,12 @@ describe('decode', () => {
             expect(result.valueOf()).toBe('hello');
         });
 
-        it('should decode Option<Int4> none with correct innerType', () => {
-            const pair = { type: { Option: 'Int4' as const }, value: NONE_VALUE };
+        it('should decode Option<Int32> none with correct innerType', () => {
+            const pair = { type: { Option: 'Int32' as const }, value: NONE_VALUE };
             const result = decode(pair);
 
             expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toBe('Int4');
+            expect((result as NoneValue).innerType).toBe('Int32');
         });
 
         it('should decode Option<Date> with value', () => {
@@ -409,20 +409,20 @@ describe('decode', () => {
             expect((result as NoneValue).innerType).toBe('IdentityId');
         });
 
-        it('should decode Option<Float4> with value', () => {
-            const pair = { type: { Option: 'Float4' as const }, value: '3.14' };
+        it('should decode Option<Float32> with value', () => {
+            const pair = { type: { Option: 'Float32' as const }, value: '3.14' };
             const result = decode(pair);
 
-            expect(result).toBeInstanceOf(Float4Value);
+            expect(result).toBeInstanceOf(Float32Value);
             expect(result.valueOf()).toBeCloseTo(3.14);
         });
 
-        it('should decode Option<Float4> with none value', () => {
-            const pair = { type: { Option: 'Float4' as const }, value: NONE_VALUE };
+        it('should decode Option<Float32> with none value', () => {
+            const pair = { type: { Option: 'Float32' as const }, value: NONE_VALUE };
             const result = decode(pair);
 
             expect(result).toBeInstanceOf(NoneValue);
-            expect((result as NoneValue).innerType).toBe('Float4');
+            expect((result as NoneValue).innerType).toBe('Float32');
         });
 
         it('should decode Option<Float64> with value', () => {

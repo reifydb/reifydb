@@ -5,7 +5,7 @@
 
 CREATE NAMESPACE ptest;
 
-CREATE TABLE ptest::data { id: int4, value: int4 };
+CREATE TABLE ptest::data { id: int32, value: int32 };
 INSERT ptest::data [{ id: 1, value: 10 }];
 
 CREATE TEST ptest::simple_pass {

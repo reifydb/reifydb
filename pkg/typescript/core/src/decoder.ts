@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {
-    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue, DigestValue, Float4Value, Float64Value,
-    Int1Value, Int2Value, Int4Value, Int64Value, Int128Value, DurationValue,
-    TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint64Value,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue, DigestValue, Float32Value, Float64Value,
+    Int1Value, Int2Value, Int32Value, Int64Value, Int128Value, DurationValue,
+    TimeValue, Uint1Value, Uint2Value, Uint32Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, EnumVariant, Uuid4Value, Uuid7Value, IdentityIdValue,
     ListValue, RecordValue,
     Value, TypeValuePair, Type, WireCellValue, isDigestType, isEnumType, isListType, isOptionType, isRecordType, unwrapOptionType, optionDepth, innerOfOption,
@@ -91,16 +91,16 @@ export function decode(pair: TypeValuePair): Value {
             return DateTimeValue.parse(value);
         case "Decimal":
             return DecimalValue.parse(value);
-        case "Float4":
-            return Float4Value.parse(value);
+        case "Float32":
+            return Float32Value.parse(value);
         case "Float64":
             return Float64Value.parse(value);
         case "Int1":
             return Int1Value.parse(value);
         case "Int2":
             return Int2Value.parse(value);
-        case "Int4":
-            return Int4Value.parse(value);
+        case "Int32":
+            return Int32Value.parse(value);
         case "Int64":
             return Int64Value.parse(value);
         case "Int128":
@@ -113,8 +113,8 @@ export function decode(pair: TypeValuePair): Value {
             return Uint1Value.parse(value);
         case "Uint2":
             return Uint2Value.parse(value);
-        case "Uint4":
-            return Uint4Value.parse(value);
+        case "Uint32":
+            return Uint32Value.parse(value);
         case "Uint64":
             return Uint64Value.parse(value);
         case "Uint128":

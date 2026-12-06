@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
-	factory::{decimal as decimal_column, int4, rename},
+	factory::{decimal as decimal_column, int32, rename},
 	view::group_by::GroupId,
 };
 use reifydb_routine::function::math::{
@@ -115,7 +115,7 @@ fn mul_adds_the_scales() {
 #[test]
 fn div_keeps_at_least_six_fraction_digits() {
 	// An integer divisor must not drop the quotient to scale 1 (0.3) or truncate the sixth digit.
-	let out = call(Div::new(), vec![decimal(4, 1, &["1.0", "2.0"]), int4("value", [3, 3])]).unwrap();
+	let out = call(Div::new(), vec![decimal(4, 1, &["1.0", "2.0"]), int32("value", [3, 3])]).unwrap();
 	let view = ColumnView::try_from(&out).unwrap();
 	assert_eq!(view.get_type(), decimal_type(9, 6));
 	assert_eq!(view.as_string(0), "0.333333");
@@ -156,7 +156,7 @@ fn sum_of_decimals_keeps_the_scale_at_full_precision() {
 #[test]
 fn avg_of_integers_has_six_fraction_digits() {
 	// The average follows the division rule, so 3 / 2 keeps its half.
-	let out = aggregate(Avg::new(), int4("value", [1, 2])).unwrap();
+	let out = aggregate(Avg::new(), int32("value", [1, 2])).unwrap();
 	let view = ColumnView::try_from(&out).unwrap();
 	assert_eq!(view.get_type(), decimal_type(76, 6));
 	assert_eq!(view.as_string(0), "1.500000");
@@ -199,7 +199,7 @@ fn ceil_floor_and_truncate_keep_every_digit_of_a_wide_decimal() {
 #[test]
 fn round_to_negative_digits_rounds_to_tens_at_the_column_scale() {
 	// A negative digit count must round left of the point, and the row must stay at scale 2.
-	let out = call(Round::new(), vec![decimal(6, 2, &["123.45", "125.00"]), int4("value", [-1, -1])]).unwrap();
+	let out = call(Round::new(), vec![decimal(6, 2, &["123.45", "125.00"]), int32("value", [-1, -1])]).unwrap();
 	let view = ColumnView::try_from(&out).unwrap();
 	assert_eq!(view.get_type(), decimal_type(6, 2));
 	assert_eq!(view.as_string(0), "120.00");
@@ -209,7 +209,7 @@ fn round_to_negative_digits_rounds_to_tens_at_the_column_scale() {
 #[test]
 fn round_reads_a_precision_from_an_int_column() {
 	// A digit count read from a column as none would round to 0 digits and give 1.00.
-	let out = call(Round::new(), vec![decimal(4, 2, &["1.25"]), int4("value", [1])]).unwrap();
+	let out = call(Round::new(), vec![decimal(4, 2, &["1.25"]), int32("value", [1])]).unwrap();
 	let view = ColumnView::try_from(&out).unwrap();
 	assert_eq!(view.as_string(0), "1.30");
 }

@@ -31,9 +31,9 @@ fn setup() -> TestDb {
 /// min-merge rather than a single source's own progress.
 fn two_source_window(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::fast { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::slow { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::fast { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::slow { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, total: int64 } AS {
 			FROM app::fast APPEND { FROM app::slow }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -115,8 +115,10 @@ fn ordering_pair(drop_span: &str) -> (TestDb, TestDb) {
 	let pair = (setup(), setup());
 	for db in [&pair.0, &pair.1] {
 		db.admin("CREATE NAMESPACE app");
-		db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-		db.admin(&format!(r#"CREATE DEFERRED VIEW app::w {{ g: int4, total: int64 }} AS {{
+		db.admin(
+			"CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }",
+		);
+		db.admin(&format!(r#"CREATE DEFERRED VIEW app::w {{ g: int32, total: int64 }} AS {{
 				FROM app::t
 					| window tumbling {{ total: math::sum(v) }}
 						with {{ duration: 1s, drop: {drop_span} }}
@@ -262,8 +264,8 @@ fn a_window_stays_open_while_the_wall_clock_runs_past_it() {
 	// declare one, so the processing half became a byte-identical copy of this one.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::e { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::e { g: int32, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 2s, drop: 0s }
@@ -308,8 +310,8 @@ fn a_session_that_keeps_extending_seals_only_after_its_final_gap() {
 	// lands inside the previous row's 2s gap, so all four must survive as one window.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
 			FROM app::t
 				| window session { total: math::sum(v) }
 					with { gap: 2s, drop: 0s }
@@ -338,8 +340,8 @@ fn a_row_at_the_epoch_is_refused_once_its_window_has_sealed() {
 	// a zero-means-unknown shortcut. Its window [0s, 1s) sealed at 4.001s, long before it arrives.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 3s }
@@ -368,8 +370,8 @@ fn a_row_at_the_epoch_is_refused_once_its_window_has_sealed() {
 
 fn sealed_window_source(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, s: datetime, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, s: datetime, total: int64 } AS {
 			FROM app::t
 				| window tumbling { s: window::start(), total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -464,11 +466,11 @@ fn an_update_from_a_sealed_window_into_an_open_one_applies_only_its_open_side() 
 	// g1's new state is lost.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::agg { g: int4, n: int64, top: int4 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }",
+		"CREATE DEFERRED VIEW app::agg { g: int32, n: int64, top: int32 } AS { FROM app::t | aggregate { n: math::count(), top: math::max(v) } by { g } }",
 	);
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, s: datetime, n: int64, top: int4 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, s: datetime, n: int64, top: int32 } AS {
 			FROM app::agg
 				| window tumbling { s: window::start(), n: math::count(), top: math::max(top) }
 					with { duration: 1s, drop: 0s }
@@ -511,8 +513,8 @@ fn an_update_from_a_sealed_window_into_an_open_one_applies_only_its_open_side() 
 
 fn tumbling_view(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, total: int64 } AS {
 			FROM app::t
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1m, drop: 0s }
@@ -566,8 +568,8 @@ fn a_session_emptied_by_retraction_frees_its_accumulator_once_it_seals() {
 	// a session emptied by retraction must stay on the seal schedule, otherwise its accumulator is never forgotten.
 	let db = setup_with_metrics();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
 			FROM app::t
 				| window session { total: math::sum(v) }
 					with { gap: 2s, drop: 0s }
@@ -598,8 +600,8 @@ fn a_zero_gap_session_frees_its_accumulator_once_it_seals() {
 	// a zero gap session must still seal once the flow watermark passes it, otherwise it is never forgotten.
 	let db = setup_with_metrics();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
 			FROM app::t
 				| window session { total: math::sum(v) }
 					with { gap: 0s, drop: 0s }
@@ -628,8 +630,8 @@ fn a_session_group_keeps_no_tracker_once_its_sessions_seal() {
 	// a group whose sessions all sealed must drop its tracker, otherwise every group key ever seen leaks one.
 	let db = setup_with_metrics();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
 			FROM app::t
 				| window session { total: math::sum(v) }
 					with { gap: 2s, drop: 0s }
@@ -659,8 +661,8 @@ fn a_session_row_leaves_no_row_index_once_its_session_seals() {
 	// a row whose session sealed must drop its index entry, otherwise every row ever seen leaks one.
 	let db = setup_with_metrics();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::s { g: int32, total: int64 } AS {
 			FROM app::t
 				| window session { total: math::sum(v) }
 					with { gap: 2s, drop: 0s }

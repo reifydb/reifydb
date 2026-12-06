@@ -139,7 +139,7 @@ impl Accumulator for CountAccumulator {
 		let (field, _) = &args[0];
 		let column = ColumnView::try_from(&args[0])?;
 
-		let is_count_star = field.name() == "dummy" && matches!(column.data, ViewData::Int4(_));
+		let is_count_star = field.name() == "dummy" && matches!(column.data, ViewData::Int32(_));
 
 		if is_count_star {
 			for &(group, ref indices) in groups.iter() {
@@ -175,7 +175,7 @@ impl Accumulator for CountAccumulator {
 		let (field, _) = &args[0];
 		let column = ColumnView::try_from(&args[0])?;
 
-		let is_count_star = field.name() == "dummy" && matches!(column.data, ViewData::Int4(_));
+		let is_count_star = field.name() == "dummy" && matches!(column.data, ViewData::Int32(_));
 
 		if is_count_star {
 			for &(group, ref indices) in groups.iter() {

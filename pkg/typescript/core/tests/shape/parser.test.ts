@@ -5,10 +5,10 @@ import {parseValue} from '../../src/shape/parser';
 import {ShapeNode} from '../../src/shape';
 import {
     BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue,
-    Float4Value, Float64Value,
-    Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
+    Float32Value, Float64Value,
+    Int1Value, Int2Value, Int32Value, Int64Value, Int128Value,
     DurationValue, TimeValue,
-    Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
+    Uint1Value, Uint2Value, Uint32Value, Uint64Value, Uint128Value,
     NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, Option, isOption
 } from '../../src/value';
 import {ForeignOption} from '../foreign-option';
@@ -19,15 +19,15 @@ describe('parseValue', () => {
             {type: 'Bool', value: true, expectedClass: BoolValue},
             {type: 'Int1', value: 42, expectedClass: Int1Value},
             {type: 'Int2', value: 1000, expectedClass: Int2Value},
-            {type: 'Int4', value: 100000, expectedClass: Int4Value},
+            {type: 'Int32', value: 100000, expectedClass: Int32Value},
             {type: 'Int64', value: 123456789, expectedClass: Int64Value},
             {type: 'Int128', value: 12345, expectedClass: Int128Value},
             {type: 'Uint1', value: 42, expectedClass: Uint1Value},
             {type: 'Uint2', value: 1000, expectedClass: Uint2Value},
-            {type: 'Uint4', value: 100000, expectedClass: Uint4Value},
+            {type: 'Uint32', value: 100000, expectedClass: Uint32Value},
             {type: 'Uint64', value: 123456789, expectedClass: Uint64Value},
             {type: 'Uint128', value: 12345, expectedClass: Uint128Value},
-            {type: 'Float4', value: 3.14, expectedClass: Float4Value},
+            {type: 'Float32', value: 3.14, expectedClass: Float32Value},
             {type: 'Float64', value: 3.141592653589793, expectedClass: Float64Value},
             {type: 'Utf8', value: 'hello', expectedClass: Utf8Value},
             {type: 'Date', value: '2024-03-15', expectedClass: DateValue},
@@ -59,12 +59,12 @@ describe('parseValue', () => {
         });
 
         it('should return undefined for null value', () => {
-            const shape: ShapeNode = {kind: 'primitive', type: 'Int4'};
+            const shape: ShapeNode = {kind: 'primitive', type: 'Int32'};
             expect(parseValue(shape, null)).toBeUndefined();
         });
 
         it('should return undefined for undefined value', () => {
-            const shape: ShapeNode = {kind: 'primitive', type: 'Int4'};
+            const shape: ShapeNode = {kind: 'primitive', type: 'Int32'};
             expect(parseValue(shape, undefined)).toBeUndefined();
         });
     });
@@ -74,15 +74,15 @@ describe('parseValue', () => {
             {type: 'Bool', value: true, expectedClass: BoolValue},
             {type: 'Int1', value: 42, expectedClass: Int1Value},
             {type: 'Int2', value: 1000, expectedClass: Int2Value},
-            {type: 'Int4', value: 100000, expectedClass: Int4Value},
+            {type: 'Int32', value: 100000, expectedClass: Int32Value},
             {type: 'Int64', value: 123456789, expectedClass: Int64Value},
             {type: 'Int128', value: 12345, expectedClass: Int128Value},
             {type: 'Uint1', value: 42, expectedClass: Uint1Value},
             {type: 'Uint2', value: 1000, expectedClass: Uint2Value},
-            {type: 'Uint4', value: 100000, expectedClass: Uint4Value},
+            {type: 'Uint32', value: 100000, expectedClass: Uint32Value},
             {type: 'Uint64', value: 123456789, expectedClass: Uint64Value},
             {type: 'Uint128', value: 12345, expectedClass: Uint128Value},
-            {type: 'Float4', value: 3.14, expectedClass: Float4Value},
+            {type: 'Float32', value: 3.14, expectedClass: Float32Value},
             {type: 'Float64', value: 3.141592653589793, expectedClass: Float64Value},
             {type: 'Utf8', value: 'hello', expectedClass: Utf8Value},
             {type: 'Date', value: '2024-03-15', expectedClass: DateValue},
@@ -109,31 +109,31 @@ describe('parseValue', () => {
         });
 
         it('should return undefined for null value with value kind', () => {
-            const shape: ShapeNode = {kind: 'value', type: 'Int4'};
+            const shape: ShapeNode = {kind: 'value', type: 'Int32'};
             expect(parseValue(shape, null)).toBeUndefined();
         });
 
         it('should return undefined for undefined value with value kind', () => {
-            const shape: ShapeNode = {kind: 'value', type: 'Int4'};
+            const shape: ShapeNode = {kind: 'value', type: 'Int32'};
             expect(parseValue(shape, undefined)).toBeUndefined();
         });
     });
 
     describe('option kind', () => {
         it('should return a typed None for undefined and null', () => {
-            const shape: ShapeNode = {kind: 'option', inner: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'option', inner: {kind: 'primitive', type: 'Int32'}};
             for (const missing of [undefined, null]) {
                 const result = parseValue(shape, missing);
                 expect(result.isNone()).toBe(true);
-                expect(result.type).toEqual({Option: 'Int4'});
+                expect(result.type).toEqual({Option: 'Int32'});
             }
         });
 
         it('should lift a bare value into a Some over the parsed inner shape', () => {
-            const shape: ShapeNode = {kind: 'option', inner: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'option', inner: {kind: 'primitive', type: 'Int32'}};
             const result = parseValue(shape, 42);
             expect(result).toBeInstanceOf(Option);
-            expect(result.unwrap()).toBeInstanceOf(Int4Value);
+            expect(result.unwrap()).toBeInstanceOf(Int32Value);
         });
 
         it('should parse the inner shape through a Some and keep a None as it is', () => {
@@ -173,12 +173,12 @@ describe('parseValue', () => {
                 kind: 'object',
                 properties: {
                     name: {kind: 'primitive', type: 'Utf8'},
-                    age: {kind: 'primitive', type: 'Int4'},
+                    age: {kind: 'primitive', type: 'Int32'},
                 }
             };
             const result = parseValue(shape, {name: 'Alice', age: 30});
             expect(result.name).toBeInstanceOf(Utf8Value);
-            expect(result.age).toBeInstanceOf(Int4Value);
+            expect(result.age).toBeInstanceOf(Int32Value);
         });
 
         it('should parse object with option fields', () => {
@@ -213,21 +213,21 @@ describe('parseValue', () => {
 
     describe('array kind', () => {
         it('should parse array of primitives', () => {
-            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int32'}};
             const result = parseValue(shape, [1, 2, 3]);
             expect(result).toHaveLength(3);
-            expect(result[0]).toBeInstanceOf(Int4Value);
-            expect(result[1]).toBeInstanceOf(Int4Value);
-            expect(result[2]).toBeInstanceOf(Int4Value);
+            expect(result[0]).toBeInstanceOf(Int32Value);
+            expect(result[1]).toBeInstanceOf(Int32Value);
+            expect(result[2]).toBeInstanceOf(Int32Value);
         });
 
         it('should return empty array for non-array input', () => {
-            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int32'}};
             expect(parseValue(shape, 'not an array')).toEqual([]);
         });
 
         it('should return empty array for null', () => {
-            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int4'}};
+            const shape: ShapeNode = {kind: 'array', items: {kind: 'primitive', type: 'Int32'}};
             expect(parseValue(shape, null)).toEqual([]);
         });
     });

@@ -10,7 +10,7 @@ use reifydb_value::{params::Params, value::Value};
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { k: uint2, v: int4 } WITH { partition: { by: { k } } }");
+	t.admin("CREATE TABLE test::p { k: uint2, v: int32 } WITH { partition: { by: { k } } }");
 	t.command(
 		"INSERT test::p [{ k: 1, v: 10 }, { k: 2, v: 20 }, { k: 3, v: 30 }, { k: 4, v: 40 }, { k: 5, v: 50 }, \
 		 { k: 6, v: 60 }]",
@@ -66,7 +66,7 @@ fn an_update_over_an_empty_list_reads_nothing() {
 	// an empty key list must not fall back to a full scan; the side insert makes the transaction a writer, which a
 	// read-only one never conflicts as.
 	let t = engine();
-	t.admin("CREATE TABLE test::side { n: int4 }");
+	t.admin("CREATE TABLE test::side { n: int32 }");
 	let mut update = open(&t, "UPDATE test::p { v: 0 } FILTER { k in $ks }", keys(&[]));
 	if let Some(error) = update.rql("INSERT test::side [{ n: 1 }]", Params::None).error {
 		panic!("the side insert failed: {error:?}");
@@ -124,7 +124,7 @@ fn many_keys_fill_batches_across_partitions() {
 	// the scan carries a batch across partition boundaries, so every listed row must arrive exactly once.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::p { k: uint2, v: int4 } WITH { partition: { by: { k } } }");
+	t.admin("CREATE TABLE test::p { k: uint2, v: int32 } WITH { partition: { by: { k } } }");
 	let rows: Vec<String> = (0..3000).map(|k| format!("{{ k: {k}, v: {k} }}")).collect();
 	t.command(&format!("INSERT test::p [{}]", rows.join(", ")));
 	let wanted: Vec<u16> = (0..3000).filter(|k| k % 3 == 0).collect();

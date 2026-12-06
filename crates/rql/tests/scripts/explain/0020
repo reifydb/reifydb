@@ -3,7 +3,7 @@
 
 # A filter must stay above a write-cast, otherwise it compares the value before the cast.
 
-admin 'create table test::t20 { id: int4, a: int4 }'
+admin 'create table test::t20 { id: int32, a: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

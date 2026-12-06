@@ -1257,8 +1257,8 @@ fn kept_identities(view: &MaterializedView) -> Vec<i32> {
 		.rows
 		.values()
 		.map(|row| match row.get("g") {
-			Some(Value::Int4(v)) => *v,
-			other => panic!("every published row must carry an int4 identity column, got {other:?}"),
+			Some(Value::Int32(v)) => *v,
+			other => panic!("every published row must carry an int32 identity column, got {other:?}"),
 		})
 		.collect();
 	out.sort_unstable();

@@ -47,14 +47,14 @@ fn system_chunked(rows: usize) -> Vec<((String, ValueType, bool), ColumnChunks)>
 }
 
 fn mk_block(rows: usize) -> Arc<BlockData> {
-	let a_col = factory::int4("a", (0..rows as i32).collect::<Vec<_>>());
+	let a_col = factory::int32("a", (0..rows as i32).collect::<Vec<_>>());
 	let b_col = factory::utf8("b", (0..rows).map(|i| format!("row-{i}")).collect::<Vec<_>>());
 
-	let chunked_a = single(ValueType::Int4, &a_col);
+	let chunked_a = single(ValueType::Int32, &a_col);
 	let chunked_b = single(ValueType::Utf8, &b_col);
 
 	let mut schema_entries: Vec<(String, ValueType, bool)> =
-		vec![("a".to_string(), ValueType::Int4, false), ("b".to_string(), ValueType::Utf8, false)];
+		vec![("a".to_string(), ValueType::Int32, false), ("b".to_string(), ValueType::Utf8, false)];
 	let mut chunks: Vec<ColumnChunks> = vec![chunked_a, chunked_b];
 	for (entry, chunk) in system_chunked(rows) {
 		schema_entries.push(entry);
@@ -101,9 +101,9 @@ fn reader_emits_batches_matching_batch_size() {
 
 fn mk_chunked_block(parts: &[&[i32]]) -> Arc<BlockData> {
 	let total_rows: usize = parts.iter().map(|p| p.len()).sum();
-	let columns: Vec<(FieldRef, ArrayRef)> = parts.iter().map(|p| factory::int4("a", p.to_vec())).collect();
-	let chunked_a = multi(ValueType::Int4, false, &columns);
-	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int4, false)];
+	let columns: Vec<(FieldRef, ArrayRef)> = parts.iter().map(|p| factory::int32("a", p.to_vec())).collect();
+	let chunked_a = multi(ValueType::Int32, false, &columns);
+	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int32, false)];
 	let mut all_chunks: Vec<ColumnChunks> = vec![chunked_a];
 	for (entry, chunk) in system_chunked(total_rows) {
 		schema_entries.push(entry);
@@ -170,7 +170,7 @@ use crate::predicate::{ColRef, Predicate};
 #[test]
 fn pushdown_eq_predicate_keeps_only_matching_rows() {
 	let data = mk_block(5);
-	let p = Predicate::Eq(ColRef::from("a"), Value::Int4(3));
+	let p = Predicate::Eq(ColRef::from("a"), Value::Int32(3));
 	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
 
 	let batch = reader.next().expect("batch").unwrap();
@@ -184,7 +184,7 @@ fn pushdown_eq_predicate_keeps_only_matching_rows() {
 #[test]
 fn pushdown_filters_across_chunk_boundary() {
 	let data = mk_chunked_block(&[&[10, 20, 30], &[40, 50], &[60, 70, 80, 90]]);
-	let p = Predicate::In(ColRef::from("a"), vec![Value::Int4(30), Value::Int4(80)]);
+	let p = Predicate::In(ColRef::from("a"), vec![Value::Int32(30), Value::Int32(80)]);
 	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
 
 	let batch = reader.next().expect("batch").unwrap();
@@ -200,7 +200,7 @@ fn pushdown_filters_across_chunk_boundary() {
 #[test]
 fn pushdown_skips_empty_batches() {
 	let data = mk_block(6);
-	let p = Predicate::Eq(ColRef::from("a"), Value::Int4(4));
+	let p = Predicate::Eq(ColRef::from("a"), Value::Int32(4));
 	let mut reader = BlockReader::new(data, 2, new_session()).with_predicate(p);
 
 	let batch = reader.next().expect("only matching batch").unwrap();
@@ -213,7 +213,7 @@ fn pushdown_skips_empty_batches() {
 #[test]
 fn pushdown_selection_all_passes_batch_through() {
 	let data = mk_block(5);
-	let p = Predicate::GtEq(ColRef::from("a"), Value::Int4(0));
+	let p = Predicate::GtEq(ColRef::from("a"), Value::Int32(0));
 	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
 
 	let batch = reader.next().expect("batch").unwrap();
@@ -227,18 +227,18 @@ fn pushdown_selection_all_passes_batch_through() {
 
 #[test]
 fn pushdown_is_none_over_multi_chunk_nullable() {
-	let mut a = ColumnBuilder::with_capacity(ValueType::Int4, 3);
+	let mut a = ColumnBuilder::with_capacity(ValueType::Int32, 3);
 	a.push::<i32>(10);
 	a.push_none();
 	a.push::<i32>(30);
 	let a = a.finish("a");
-	let mut b = ColumnBuilder::with_capacity(ValueType::Int4, 3);
+	let mut b = ColumnBuilder::with_capacity(ValueType::Int32, 3);
 	b.push::<i32>(40);
 	b.push_none();
 	b.push::<i32>(60);
 	let b = b.finish("a");
-	let id_col = multi(ValueType::Int4, true, &[a, b]);
-	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int4, true)];
+	let id_col = multi(ValueType::Int32, true, &[a, b]);
+	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int32, true)];
 	let mut block_chunks: Vec<ColumnChunks> = vec![id_col];
 	for (entry, chunk) in system_chunked(6) {
 		schema_entries.push(entry);
@@ -257,13 +257,13 @@ fn pushdown_is_none_over_multi_chunk_nullable() {
 
 #[test]
 fn pushdown_mask_over_a_mid_chunk_window_keeps_rows_and_nones_aligned() {
-	let first = factory::int4_optional(
+	let first = factory::int32_optional(
 		"a",
 		[Some(0), None, Some(20), Some(30), None, Some(50), Some(60), Some(70), None, Some(90), Some(100)],
 	);
-	let second = factory::int4_optional("a", [Some(110), None, Some(130), Some(140), None, Some(160)]);
-	let a_col = multi(ValueType::Int4, true, &[first, second]);
-	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int4, true)];
+	let second = factory::int32_optional("a", [Some(110), None, Some(130), Some(140), None, Some(160)]);
+	let a_col = multi(ValueType::Int32, true, &[first, second]);
+	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int32, true)];
 	let mut block_chunks: Vec<ColumnChunks> = vec![a_col];
 	for (entry, chunk) in system_chunked(17) {
 		schema_entries.push(entry);
@@ -273,7 +273,7 @@ fn pushdown_mask_over_a_mid_chunk_window_keeps_rows_and_nones_aligned() {
 
 	let p = Predicate::Or(vec![
 		Predicate::IsNone(ColRef::from("a")),
-		Predicate::Gt(ColRef::from("a"), Value::Int4(125)),
+		Predicate::Gt(ColRef::from("a"), Value::Int32(125)),
 	]);
 	let reader = BlockReader::new(data, 8, new_session()).with_predicate(p);
 
@@ -285,7 +285,7 @@ fn pushdown_mask_over_a_mid_chunk_window_keeps_rows_and_nones_aligned() {
 			rows.push((row_numbers(&batch).unwrap()[i], a.get_value(i)));
 		}
 	}
-	let none = || Value::none_of(ValueType::Int4);
+	let none = || Value::none_of(ValueType::Int32);
 	assert_eq!(
 		rows,
 		vec![
@@ -293,10 +293,10 @@ fn pushdown_mask_over_a_mid_chunk_window_keeps_rows_and_nones_aligned() {
 			(RowNumber(4), none()),
 			(RowNumber(8), none()),
 			(RowNumber(12), none()),
-			(RowNumber(13), Value::Int4(130)),
-			(RowNumber(14), Value::Int4(140)),
+			(RowNumber(13), Value::Int32(130)),
+			(RowNumber(14), Value::Int32(140)),
 			(RowNumber(15), none()),
-			(RowNumber(16), Value::Int4(160)),
+			(RowNumber(16), Value::Int32(160)),
 		]
 	);
 }
@@ -315,9 +315,9 @@ fn a_filtered_dictionary_column_keeps_its_dictionary_id() {
 		field_type,
 		array_from_column_data(&(field, array)),
 	);
-	let a_col = single(ValueType::Int4, &factory::int4("a", vec![0, 1, 2]));
+	let a_col = single(ValueType::Int32, &factory::int32("a", vec![0, 1, 2]));
 	let mut schema_entries: Vec<(String, ValueType, bool)> =
-		vec![("a".to_string(), ValueType::Int4, false), ("d".to_string(), ValueType::DictionaryId, false)];
+		vec![("a".to_string(), ValueType::Int32, false), ("d".to_string(), ValueType::DictionaryId, false)];
 	let mut block_chunks: Vec<ColumnChunks> = vec![a_col, d_col];
 	for (entry, chunk) in system_chunked(3) {
 		schema_entries.push(entry);
@@ -325,7 +325,7 @@ fn a_filtered_dictionary_column_keeps_its_dictionary_id() {
 	}
 	let data = Arc::new(BlockData::new(Arc::new(schema_entries), block_chunks));
 
-	let p = Predicate::In(ColRef::from("a"), vec![Value::Int4(0), Value::Int4(2)]);
+	let p = Predicate::In(ColRef::from("a"), vec![Value::Int32(0), Value::Int32(2)]);
 	let mut reader = BlockReader::new(data, 100, new_session()).with_predicate(p);
 
 	let batch = reader.next().expect("batch").unwrap();

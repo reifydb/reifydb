@@ -32,9 +32,9 @@ fn setup() -> TestDb {
 
 fn latest_inner_join(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::lhs { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int4, lv: int4, rv: int4 } AS {
+	db.admin("CREATE TABLE app::lhs { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int32, lv: int32, rv: int32 } AS {
 			FROM app::lhs
 				| inner join { from app::rhs } as r using (k, r.k)
 					with { forget: { left: 1s }, latest: true }
@@ -44,9 +44,9 @@ fn latest_inner_join(db: &TestDb) {
 
 fn latest_inner_join_with_right_forget(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::lhs { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int4, lv: int4, rv: int4 } AS {
+	db.admin("CREATE TABLE app::lhs { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::j { k: int32, lv: int32, rv: int32 } AS {
 			FROM app::lhs
 				| inner join { from app::rhs } as r using (k, r.k)
 					with { forget: { left: 1h, right: 2s }, latest: true }
@@ -139,7 +139,7 @@ fn the_losing_right_row_is_dropped_on_arrival_and_the_winner_still_seals() {
 		db.query(SURFACE)
 	);
 	assert!(
-		matches!(view_rv(&db).as_slice(), [Value::Int4(8)]),
+		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
 		"while the unsealed winner keeps the row it published, found {:?}",
 		view_rv(&db)
 	);
@@ -227,7 +227,7 @@ fn the_right_rows_arriving_first_reach_the_same_single_row() {
 	db.await_row_count("FROM app::j", 1, TIMEOUT);
 
 	assert!(
-		matches!(view_rv(&db).as_slice(), [Value::Int4(8)]),
+		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
 		"a left row arriving last must still read the newest slot, found {:?}",
 		view_rv(&db)
 	);

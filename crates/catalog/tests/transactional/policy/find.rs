@@ -13,7 +13,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_find_a");
-	t.admin("CREATE TABLE pol_find_a::t { id: int4 }");
+	t.admin("CREATE TABLE pol_find_a::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_find_a_keep ON pol_find_a::t { from: { filter { true } } }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -32,7 +32,7 @@ fn create_then_drop_same_policy_in_same_txn_is_not_findable() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_find_e");
-	t.admin("CREATE TABLE pol_find_e::t { id: int4 }");
+	t.admin("CREATE TABLE pol_find_e::t { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	txn.rql("CREATE TABLE POLICY pol_find_e_tmp ON pol_find_e::t { from: { filter { true } } }", Params::None);
@@ -47,7 +47,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_find_b");
-	t.admin("CREATE TABLE pol_find_b::t { id: int4 }");
+	t.admin("CREATE TABLE pol_find_b::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_find_b_keep ON pol_find_b::t { from: { filter { true } } }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -65,7 +65,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_find_c");
-	t.admin("CREATE TABLE pol_find_c::t { id: int4 }");
+	t.admin("CREATE TABLE pol_find_c::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_find_c_keep ON pol_find_c::t { from: { filter { true } } }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -83,7 +83,7 @@ fn concurrent_txn_sees_only_committed_state() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_find_d");
-	t.admin("CREATE TABLE pol_find_d::t { id: int4 }");
+	t.admin("CREATE TABLE pol_find_d::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_find_d_keep ON pol_find_d::t { from: { filter { true } } }");
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();

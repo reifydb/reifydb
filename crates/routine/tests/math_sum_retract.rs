@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::{
-	factory::{int64, int128, uint1, uint4},
+	factory::{int64, int128, uint1, uint32},
 	view::group_by::GroupId,
 };
 use reifydb_routine::function::math::sum::Sum;
@@ -50,8 +50,8 @@ fn assert_out_of_range(result: Result<(), RoutineError>) {
 fn retracting_more_than_a_uint_sum_holds_is_an_error() {
 	// Unchecked, 1 - 2 panics in debug and wraps to u32::MAX in release.
 	let mut acc = accumulator();
-	acc.update(&columns(uint4("v", [1])), &rows(1)).unwrap();
-	assert_out_of_range(acc.retract(&columns(uint4("v", [2])), &rows(1)));
+	acc.update(&columns(uint32("v", [1])), &rows(1)).unwrap();
+	assert_out_of_range(acc.retract(&columns(uint32("v", [2])), &rows(1)));
 }
 
 #[test]

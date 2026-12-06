@@ -184,8 +184,8 @@ impl Accumulator for MaxAccumulator {
 				max_arm!(self, column, groups, container.values(), Int2);
 				Ok(())
 			}
-			ViewData::Int4(container) => {
-				max_arm!(self, column, groups, container.values(), Int4);
+			ViewData::Int32(container) => {
+				max_arm!(self, column, groups, container.values(), Int32);
 				Ok(())
 			}
 			ViewData::Int64(container) => {
@@ -205,8 +205,8 @@ impl Accumulator for MaxAccumulator {
 				max_arm!(self, column, groups, container.values(), Uint2);
 				Ok(())
 			}
-			ViewData::Uint4(container) => {
-				max_arm!(self, column, groups, container.values(), Uint4);
+			ViewData::Uint32(container) => {
+				max_arm!(self, column, groups, container.values(), Uint32);
 				Ok(())
 			}
 			ViewData::Uint64(container) => {
@@ -218,7 +218,7 @@ impl Accumulator for MaxAccumulator {
 				max_arm!(self, column, groups, values, Uint128);
 				Ok(())
 			}
-			ViewData::Float4(container) => {
+			ViewData::Float32(container) => {
 				for &(group, ref indices) in groups.iter() {
 					let mut max: Option<f32> = None;
 					for &i in indices {
@@ -233,10 +233,10 @@ impl Accumulator for MaxAccumulator {
 					}
 					if let Some(v) = max {
 						let merged = match self.maxs.remove(group) {
-							Some(Value::Float4(prev)) => f32::max(prev.value(), v),
+							Some(Value::Float32(prev)) => f32::max(prev.value(), v),
 							_ => v,
 						};
-						self.maxs.insert(group, Value::float4(merged));
+						self.maxs.insert(group, Value::float32(merged));
 					} else {
 						self.maxs.or_insert(group, Value::none());
 					}

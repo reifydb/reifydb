@@ -26,14 +26,14 @@ fn change(column: (FieldRef, ArrayRef)) -> Vec<Frame> {
 	vec![frame.with_op(DiffType::Insert)]
 }
 
-fn int4() -> (FieldRef, ArrayRef) {
-	factory::int4("a", [7])
+fn int32() -> (FieldRef, ArrayRef) {
+	factory::int32("a", [7])
 }
 
 #[test]
 fn a_remote_change_that_fails_to_decode_is_not_delivered_as_an_empty_change() {
 	// An empty change is a valid delivery, so a payload the server cannot decode must never look like one.
-	let mut corrupt = encode_frames(&change(int4()), &EncodeOptions::fast()).unwrap();
+	let mut corrupt = encode_frames(&change(int32()), &EncodeOptions::fast()).unwrap();
 	corrupt.truncate(corrupt.len() / 2);
 
 	for format in [WireFormat::Json, WireFormat::Frames, WireFormat::Rbcf] {

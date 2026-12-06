@@ -42,7 +42,7 @@ fn settle(db: &TestDb) {
 
 fn create_level(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::level { id: int4, k: utf8, at: datetime } WITH { time: event(at) }");
+	db.admin("CREATE TABLE app::level { id: int32, k: utf8, at: datetime } WITH { time: event(at) }");
 }
 
 fn create_price_table(db: &TestDb) {
@@ -57,7 +57,7 @@ fn create_price_view(db: &TestDb, body: &str) {
 }
 
 fn create_cost(db: &TestDb, form: &str) {
-	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int4, usd: Option(int64) }} AS {{ \
+	db.admin(&format!("CREATE DEFERRED VIEW app::cost {{ id: int32, usd: Option(int64) }} AS {{ \
 		 FROM app::level \
 		 {form} LOOKUP {{ FROM app::price }} AS p USING (k, p.k) WITH {{ emit: false, forget: {{ left: 10s }} }} \
 		 MAP {{ id, usd: p_v }} }}"));
@@ -89,8 +89,8 @@ fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 		let usds = frame.column("usd").expect("usd reads").expect("cost must expose usd");
 		for row in 0..ids.len() {
 			let id = match ids.get_value(row) {
-				Value::Int4(id) => id,
-				other => panic!("id must be int4, got {other:?}"),
+				Value::Int32(id) => id,
+				other => panic!("id must be int32, got {other:?}"),
 			};
 			let usd = match usds.get_value(row) {
 				Value::Int64(usd) => Some(usd),
@@ -199,13 +199,15 @@ fn a_dictionary_partitioned_table_matches_on_both_keys_and_a_miss_does_not_grow_
 	// S3 on polaris::pool's shape and LT6: a miss must be no match and must never intern the value.
 	let db = memory_db();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint4");
+	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint32");
 	db.admin(
 		"CREATE TABLE app::pool { pool: utf8 with { dictionary: app::tokens }, pair: utf8 with { dictionary: app::tokens }, fee: int64 } \
 		 WITH { partition: { by: { pool, pair } } }",
 	);
-	db.admin("CREATE TABLE app::level { id: int4, pool: utf8, pair: utf8, at: datetime } WITH { time: event(at) }");
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
+	db.admin(
+		"CREATE TABLE app::level { id: int32, pool: utf8, pair: utf8, at: datetime } WITH { time: event(at) }",
+	);
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int32, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 INNER LOOKUP { FROM app::pool } AS info USING (pair, info.pair) and (pool, info.pool) \
 		 WITH { emit: false, forget: { left: 10s } } \
@@ -235,15 +237,15 @@ fn a_lookup_keyed_on_an_extend_computed_over_dictionary_columns_registers_and_ma
 	// empty.
 	let db = memory_db();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint4");
+	db.admin("CREATE DICTIONARY app::tokens FOR utf8 AS uint32");
 	db.admin(
 		"CREATE TABLE app::price { k: utf8 with { dictionary: app::tokens }, v: int64 } WITH { partition: { by: { k } } }",
 	);
 	db.admin(
-		"CREATE TABLE app::level { id: int4, a: utf8 with { dictionary: app::tokens }, b: Option(utf8) with { dictionary: app::tokens }, at: datetime } \
+		"CREATE TABLE app::level { id: int32, a: utf8 with { dictionary: app::tokens }, b: Option(utf8) with { dictionary: app::tokens }, at: datetime } \
 		 WITH { time: event(at) }",
 	);
-	db.admin("CREATE DEFERRED VIEW app::cost { id: int4, usd: Option(int64) } AS { \
+	db.admin("CREATE DEFERRED VIEW app::cost { id: int32, usd: Option(int64) } AS { \
 		 FROM app::level \
 		 EXTEND { k: if is::none(b) { a } else { b } } \
 		 LEFT LOOKUP { FROM app::price } AS p USING (k, p.k) WITH { emit: false } \

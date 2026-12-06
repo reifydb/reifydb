@@ -282,7 +282,7 @@ fn owner_updates_only_the_editable_fields() {
 	assert_eq!(column(&row, "created_at"), created_at, "created_at must not change");
 	assert_eq!(column(&row, "status"), text("up"), "status must not change");
 	assert_eq!(column(&row, "last_checked_at"), checked_at.into_value(), "last_checked_at must not change");
-	assert_eq!(column(&row, "consecutive_failures"), Value::Int4(2), "consecutive_failures must not change");
+	assert_eq!(column(&row, "consecutive_failures"), Value::Int32(2), "consecutive_failures must not change");
 }
 
 #[test]
@@ -352,7 +352,7 @@ fn owner_adds_regions_as_unchecked_rows_it_owns() {
 		values(&frames, "last_checked_at").iter().all(|v| matches!(v, Value::None { .. })),
 		"rows must start never checked"
 	);
-	assert!(values(&frames, "consecutive_failures").iter().all(|v| *v == Value::Int4(0)));
+	assert!(values(&frames, "consecutive_failures").iter().all(|v| *v == Value::Int32(0)));
 
 	let visible =
 		query_as(&db, alice, "from uptime::monitor_regions map { region_id }", Params::None).expect("read");

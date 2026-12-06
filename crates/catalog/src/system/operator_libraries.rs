@@ -45,7 +45,7 @@ pub fn operator_libraries() -> Arc<VTable> {
 				Column {
 					id: ABI,
 					name: "abi".to_string(),
-					constraint: TypeConstraint::unconstrained(ValueType::Uint4),
+					constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 					properties: vec![],
 					index: ColumnIndex(2),
 					auto_increment: false,

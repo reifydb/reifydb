@@ -37,9 +37,9 @@ fn setup() -> TestDb {
 
 fn snapshot_latest_inner_join(db: &TestDb, tail: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::lhs { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(&format!(r#"CREATE DEFERRED VIEW app::j {{ k: int4, lv: int4, rv: int4 }} AS {{
+	db.admin("CREATE TABLE app::lhs { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(&format!(r#"CREATE DEFERRED VIEW app::j {{ k: int32, lv: int32, rv: int32 }} AS {{
 			FROM app::lhs
 				| inner join {{ from app::rhs }} as r using (k, r.k)
 					with {{ forget: {{ left: 1s }}, emit: false, latest: true }}
@@ -50,9 +50,9 @@ fn snapshot_latest_inner_join(db: &TestDb, tail: &str) {
 
 fn snapshot_latest_inner_join_with_right_forget(db: &TestDb, tail: &str) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::lhs { id: int4, k: int4, lv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::rhs { id: int4, k: int4, rv: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(&format!(r#"CREATE DEFERRED VIEW app::j {{ k: int4, lv: int4, rv: int4 }} AS {{
+	db.admin("CREATE TABLE app::lhs { id: int32, k: int32, lv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::rhs { id: int32, k: int32, rv: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(&format!(r#"CREATE DEFERRED VIEW app::j {{ k: int32, lv: int32, rv: int32 }} AS {{
 			FROM app::lhs
 				| inner join {{ from app::rhs }} as r using (k, r.k)
 					with {{ forget: {{ left: 1h, right: 2s }}, emit: false, latest: true }}
@@ -155,7 +155,7 @@ fn a_left_row_joins_only_the_newest_right_row_and_keeps_it_through_the_seal() {
 	db.await_row_count("FROM app::j", 1, TIMEOUT);
 
 	assert!(
-		matches!(view_rv(&db).as_slice(), [Value::Int4(8)]),
+		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
 		"the left row must read the newest right row, not every one, found {:?}",
 		view_rv(&db)
 	);
@@ -181,7 +181,7 @@ fn a_left_row_joins_only_the_newest_right_row_and_keeps_it_through_the_seal() {
 		db.query(SURFACE)
 	);
 	assert!(
-		matches!(view_rv(&db).as_slice(), [Value::Int4(8)]),
+		matches!(view_rv(&db).as_slice(), [Value::Int32(8)]),
 		"while the pair keeps the bytes it published against, found {:?}",
 		view_rv(&db)
 	);

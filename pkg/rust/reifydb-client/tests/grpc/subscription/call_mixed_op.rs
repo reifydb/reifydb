@@ -9,7 +9,7 @@ use super::{SubscriptionTestHarness, TestContext, find_column};
 fn a_subscription_entry_reports_per_frame_changes() {
 	// The op must be derived from the frame itself, never surfaced as a column a user `_op` could shadow.
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("batch", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("batch", "id: int32, name: utf8").await?;
 
 		let rql = format!("from test::{}", table);
 		let mut sub = ctx
@@ -30,7 +30,7 @@ fn a_subscription_entry_reports_per_frame_changes() {
 			.expect("the insert should be reported with an Insert kind");
 
 		let id = find_column(&insert.frame, "id").expect("id column should exist");
-		assert_eq!(id.get_value(0), reifydb_client::Value::Int4(1));
+		assert_eq!(id.get_value(0), reifydb_client::Value::Int32(1));
 		assert!(
 			find_column(&insert.frame, "_op").is_none(),
 			"the op must ride the frame, so it must never appear as a column"

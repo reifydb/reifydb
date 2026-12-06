@@ -240,7 +240,7 @@ fn test_create_ringbuffer_preserves_column_order() {
 		RingBufferColumnToCreate {
 			fragment: Fragment::None,
 			name: Fragment::internal("third"),
-			constraint: TypeConstraint::unconstrained(ValueType::Uint4),
+			constraint: TypeConstraint::unconstrained(ValueType::Uint32),
 			properties: vec![],
 			auto_increment: false,
 			dictionary_id: None,

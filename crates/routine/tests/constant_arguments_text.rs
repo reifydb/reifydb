@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{from_many, int4, int64, none_typed, utf8};
+use reifydb_core::value::column::factory::{from_many, int32, int64, none_typed, utf8};
 use reifydb_routine::function::text::{
 	ascii::TextAscii, char::TextChar, concat::TextConcat, contains::TextContains, count::TextCount,
 	ends_with::TextEndsWith, format_bytes::FormatBytes, format_bytes_si::FormatBytesSi, index_of::TextIndexOf,
@@ -115,7 +115,7 @@ fn words(index: usize, values: [&str; ROWS]) -> Column {
 }
 
 fn ints(index: usize, values: [i32; ROWS]) -> Column {
-	int4(&arg(index), values)
+	int32(&arg(index), values)
 }
 
 fn cases() -> Vec<Case> {
@@ -131,7 +131,7 @@ fn cases() -> Vec<Case> {
 		case("text::trim_end", TextTrimEnd::new(), text(), hello()),
 		case("text::trim_start", TextTrimStart::new(), text(), hello()),
 		case("text::reverse", TextReverse::new(), text(), hello()),
-		case("text::char", TextChar::new(), vec![ints(0, [65, 98, 233])], vec![Value::int4(72)]),
+		case("text::char", TextChar::new(), vec![ints(0, [65, 98, 233])], vec![Value::int32(72)]),
 		case(
 			"text::format_bytes",
 			FormatBytes::new(),
@@ -208,25 +208,25 @@ fn cases() -> Vec<Case> {
 			"text::repeat",
 			TextRepeat::new(),
 			vec![words(0, ["a", "bc", "d"]), ints(1, [0, 2, 3])],
-			vec![Value::utf8("ab"), Value::int4(2)],
+			vec![Value::utf8("ab"), Value::int32(2)],
 		),
 		case(
 			"text::pad_left",
 			TextPadLeft::new(),
 			vec![words(0, ["a", "bcd", "ef"]), ints(1, [3, 2, 5]), words(2, ["*", "-", "xy"])],
-			vec![Value::utf8("z"), Value::int4(4), Value::utf8(".")],
+			vec![Value::utf8("z"), Value::int32(4), Value::utf8(".")],
 		),
 		case(
 			"text::pad_right",
 			TextPadRight::new(),
 			vec![words(0, ["a", "bcd", "ef"]), ints(1, [3, 2, 5]), words(2, ["*", "-", "xy"])],
-			vec![Value::utf8("z"), Value::int4(4), Value::utf8(".")],
+			vec![Value::utf8("z"), Value::int32(4), Value::utf8(".")],
 		),
 		case(
 			"text::substring",
 			TextSubstring::new(),
 			vec![words(0, ["hello", "world", "abc"]), ints(1, [0, 1, -2]), ints(2, [2, 3, 1])],
-			vec![Value::utf8("constant"), Value::int4(1), Value::int4(3)],
+			vec![Value::utf8("constant"), Value::int32(1), Value::int32(3)],
 		),
 		case(
 			"text::substring",

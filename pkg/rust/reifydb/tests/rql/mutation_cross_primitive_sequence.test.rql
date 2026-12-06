@@ -4,8 +4,8 @@
 # Cross-primitive mutation tracking — mutations tracked independently per primitive type
 
 CREATE NAMESPACE cps;
-CREATE TABLE cps::users { id: int4, name: text };
-CREATE SERIES cps::metrics { ts: datetime, value: int4 } WITH { key: ts, precision: millisecond };
+CREATE TABLE cps::users { id: int32, name: text };
+CREATE SERIES cps::metrics { ts: datetime, value: int32 } WITH { key: ts, precision: millisecond };
 
 CREATE TEST cps::cross_primitive_tracking {
     INSERT cps::users [{ id: 1, name: "Alice" }];

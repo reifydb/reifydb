@@ -4,7 +4,7 @@
 # Scenario: All comparison operators
 # Why: Validates that _gt, _gte, _lt, and _lte suffixes are correctly mapped to
 #      their respective RQL infix operators inside the root level's LET filter.
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8, block: int4, index: int4 }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8, block: int32, index: int32 }')
 query 'CALL graphql::explain("query { transactions(where: { block_gt: 10, block_gte: 11, index_lt: 5, index_lte: 4 }) { hash } }")'
 ---
 > +-------+------------+---------------------------------------------------------------------------------------------------------------+

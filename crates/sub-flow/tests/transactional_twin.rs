@@ -9,15 +9,15 @@ use reifydb_value::value::{Value, duration::Duration};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
-const COLUMNS: &str = "id: int4, sym: utf8, v: int4";
+const COLUMNS: &str = "id: int32, sym: utf8, v: int32";
 
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE tw");
-	db.admin("CREATE DICTIONARY tw::syms FOR utf8 AS uint4");
-	db.admin("CREATE TABLE tw::src { id: int4, sym: utf8, v: int4 }");
-	db.admin("CREATE TABLE tw::src2 { id: int4, sym: utf8, v: int4 }");
-	db.admin("CREATE TABLE tw::dsrc { id: int4, sym: utf8 with { dictionary: tw::syms }, v: int4 }");
+	db.admin("CREATE DICTIONARY tw::syms FOR utf8 AS uint32");
+	db.admin("CREATE TABLE tw::src { id: int32, sym: utf8, v: int32 }");
+	db.admin("CREATE TABLE tw::src2 { id: int32, sym: utf8, v: int32 }");
+	db.admin("CREATE TABLE tw::dsrc { id: int32, sym: utf8 with { dictionary: tw::syms }, v: int32 }");
 	db
 }
 
@@ -79,19 +79,19 @@ fn twin_filter() {
 #[test]
 fn twin_map() {
 	// A projection must keep the same rows and row numbers in both engines.
-	twin("id: int4, v: int4", "FROM tw::src | map { id, v }", &dml("tw::src"));
+	twin("id: int32, v: int32", "FROM tw::src | map { id, v }", &dml("tw::src"));
 }
 
 #[test]
 fn twin_extend() {
 	// The computed column must be recomputed on every update, the same way in both engines.
-	twin("id: int4, sym: utf8, v: int4, w: int4", "FROM tw::src | extend { w: v + 1 }", &dml("tw::src"));
+	twin("id: int32, sym: utf8, v: int32, w: int32", "FROM tw::src | extend { w: v + 1 }", &dml("tw::src"));
 }
 
 #[test]
 fn twin_filter_map() {
 	// A filter on a column the map then drops must still retract by the old value in both engines.
-	twin("id: int4, sym: utf8", "FROM tw::src | filter { v < 50 } | map { id, sym }", &dml("tw::src"));
+	twin("id: int32, sym: utf8", "FROM tw::src | filter { v < 50 } | map { id, sym }", &dml("tw::src"));
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn twin_chain() {
 			"CREATE {kind} VIEW {first} {{ {COLUMNS} }} AS {{ FROM tw::src | filter {{ v > 10 }} }}"
 		));
 		db.admin(&format!(
-			"CREATE {kind} VIEW {second} {{ id: int4, v: int4 }} AS {{ FROM {first} | filter {{ v < 90 }} | map {{ id, v }} }}"
+			"CREATE {kind} VIEW {second} {{ id: int32, v: int32 }} AS {{ FROM {first} | filter {{ v < 90 }} | map {{ id, v }} }}"
 		));
 	}
 	check_twins(&db, &dml("tw::src"), "tw::t2", "tw::d2");

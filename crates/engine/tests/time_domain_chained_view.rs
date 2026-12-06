@@ -16,9 +16,9 @@ use reifydb_value::{params::Params, value::identity::IdentityId};
 fn event_source_chain() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE cv");
-	t.admin("CREATE TABLE cv::src { id: int4, at: datetime } WITH { time: event(at) }");
-	t.admin("CREATE DEFERRED VIEW cv::upstream { id: int4, at: datetime } AS { FROM cv::src }");
-	t.admin("CREATE DEFERRED VIEW cv::downstream { id: int4, at: datetime } AS { FROM cv::upstream }");
+	t.admin("CREATE TABLE cv::src { id: int32, at: datetime } WITH { time: event(at) }");
+	t.admin("CREATE DEFERRED VIEW cv::upstream { id: int32, at: datetime } AS { FROM cv::src }");
+	t.admin("CREATE DEFERRED VIEW cv::downstream { id: int32, at: datetime } AS { FROM cv::upstream }");
 	t
 }
 
@@ -31,7 +31,7 @@ fn a_view_over_a_view_needs_no_declaration_to_be_created() {
 		t.inner()
 			.admin_as(
 				IdentityId::system(),
-				"CREATE DEFERRED VIEW cv::third { id: int4, at: datetime } AS { FROM cv::downstream }",
+				"CREATE DEFERRED VIEW cv::third { id: int32, at: datetime } AS { FROM cv::downstream }",
 				Params::None,
 			)
 			.error

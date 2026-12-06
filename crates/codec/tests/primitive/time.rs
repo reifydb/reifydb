@@ -88,7 +88,7 @@ fn test_time_boundary_cases() {
 fn test_time_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Time, ValueType::Bool, ValueType::Time, ValueType::Int4],
+		&[ValueType::Time, ValueType::Bool, ValueType::Time, ValueType::Int32],
 	);
 	let mut row = shape.allocate_pod();
 

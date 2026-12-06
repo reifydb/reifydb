@@ -224,15 +224,15 @@ fn format_value(v: &Value) -> String {
 		Value::Bool(b) => b.to_string(),
 		Value::Int1(x) => x.to_string(),
 		Value::Int2(x) => x.to_string(),
-		Value::Int4(x) => x.to_string(),
+		Value::Int32(x) => x.to_string(),
 		Value::Int64(x) => x.to_string(),
 		Value::Int128(x) => x.to_string(),
 		Value::Uint1(x) => x.to_string(),
 		Value::Uint2(x) => x.to_string(),
-		Value::Uint4(x) => x.to_string(),
+		Value::Uint32(x) => x.to_string(),
 		Value::Uint64(x) => x.to_string(),
 		Value::Uint128(x) => x.to_string(),
-		Value::Float4(f) => f.value().to_string(),
+		Value::Float32(f) => f.value().to_string(),
 		Value::Float64(f) => f.value().to_string(),
 		Value::Utf8(s) => s.clone(),
 		other => format!("{other:?}"),
@@ -274,14 +274,14 @@ fn format_diff(oracle: &Option<Value>, operator: &Option<Value>) -> String {
 fn value_to_f64(v: &Value) -> Option<f64> {
 	match v {
 		Value::Float64(f) => Some(f.value()),
-		Value::Float4(f) => Some(f.value() as f64),
+		Value::Float32(f) => Some(f.value() as f64),
 		Value::Int1(x) => Some(*x as f64),
 		Value::Int2(x) => Some(*x as f64),
-		Value::Int4(x) => Some(*x as f64),
+		Value::Int32(x) => Some(*x as f64),
 		Value::Int64(x) => Some(*x as f64),
 		Value::Uint1(x) => Some(*x as f64),
 		Value::Uint2(x) => Some(*x as f64),
-		Value::Uint4(x) => Some(*x as f64),
+		Value::Uint32(x) => Some(*x as f64),
 		Value::Uint64(x) => Some(*x as f64),
 		_ => None,
 	}
@@ -291,9 +291,9 @@ fn is_integer_value(v: &Value) -> bool {
 	matches!(
 		v,
 		Value::Int1(_)
-			| Value::Int2(_) | Value::Int4(_)
+			| Value::Int2(_) | Value::Int32(_)
 			| Value::Int64(_) | Value::Uint1(_)
-			| Value::Uint2(_) | Value::Uint4(_)
+			| Value::Uint2(_) | Value::Uint32(_)
 			| Value::Uint64(_)
 	)
 }
@@ -362,7 +362,7 @@ pub(crate) fn values_match(a: Option<&Value>, b: Option<&Value>, tol: Option<f64
 				Some(t) => (x.value() - y.value()).abs() <= t,
 				None => x == y,
 			},
-			(Value::Float4(x), Value::Float4(y)) => match tol {
+			(Value::Float32(x), Value::Float32(y)) => match tol {
 				Some(t) => ((x.value() as f64) - (y.value() as f64)).abs() <= t,
 				None => x == y,
 			},

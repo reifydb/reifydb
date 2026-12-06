@@ -64,7 +64,7 @@ impl RingStore for MemoryStore {
 }
 
 fn row(sequence: u64, time: Option<i64>) -> EncodedBytes {
-	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
 	let mut builder = shape.allocate_ringbuffer();
 	builder.set_sequence(sequence);
 	if let Some(time) = time {

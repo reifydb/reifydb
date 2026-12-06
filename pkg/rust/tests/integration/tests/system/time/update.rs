@@ -24,7 +24,7 @@ fn single(db: &TestDb, rql: &str, column: &str) -> Value {
 #[test]
 fn an_update_on_a_processing_time_object_carries_time_forward() {
 	let db = db();
-	db.admin("CREATE TABLE st::t { id: int4, n: int4 } with { time: processing }");
+	db.admin("CREATE TABLE st::t { id: int32, n: int32 } with { time: processing }");
 	db.command("INSERT st::t [{ id: 1, n: 10 }]");
 
 	let before = single(&db, "FROM st::t | MAP { #time }", "time");
@@ -32,7 +32,7 @@ fn an_update_on_a_processing_time_object_carries_time_forward() {
 
 	db.command("UPDATE st::t { n: 20 } FILTER { id == 1 }");
 
-	assert_eq!(single(&db, "FROM st::t | MAP { n }", "n"), Value::Int4(20), "the update must have applied");
+	assert_eq!(single(&db, "FROM st::t | MAP { n }", "n"), Value::Int32(20), "the update must have applied");
 	assert_eq!(
 		single(&db, "FROM st::t | MAP { #time }", "time"),
 		before,
@@ -48,7 +48,7 @@ fn an_update_on_a_processing_time_object_carries_time_forward() {
 #[test]
 fn an_update_that_leaves_the_populator_alone_leaves_time_alone() {
 	let db = db();
-	db.admin("CREATE TABLE st::e { id: int4, at: datetime, n: int4 } with { time: event(at) }");
+	db.admin("CREATE TABLE st::e { id: int32, at: datetime, n: int32 } with { time: event(at) }");
 	db.command(r#"INSERT st::e [{ id: 1, at: "2026-01-01T00:00:01Z", n: 10 }]"#);
 
 	let before = single(&db, "FROM st::e | MAP { #time }", "time");

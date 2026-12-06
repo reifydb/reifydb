@@ -26,13 +26,13 @@ fn a_bare_none_value_in_a_single_row_builds_a_none_column() {
 #[test]
 fn a_none_value_that_carries_a_type_keeps_that_type() {
 	// A typed none must never collapse into the untyped none column, otherwise its declared type is lost.
-	let many = factory::from_many("n", Value::none_of(ValueType::Int4), 2);
+	let many = factory::from_many("n", Value::none_of(ValueType::Int32), 2);
 	let many = ColumnView::try_from(&many).unwrap();
 	let single = single_row([("n", Value::none_of(ValueType::Utf8))]).unwrap();
 	let single = column_view(&single, "n").unwrap().unwrap();
 
 	assert!(!many.is_none());
-	assert_eq!(many.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(many.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	assert!(!single.is_none());
 	assert_eq!(single.get_type(), ValueType::Option(Box::new(ValueType::Utf8)));
 }

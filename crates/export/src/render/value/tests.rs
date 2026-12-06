@@ -20,7 +20,7 @@ fn booleans_render_unquoted() {
 
 #[test]
 fn integers_render_as_decimal_including_negatives() {
-	assert_eq!(render_value(&Value::Int4(-100)).unwrap(), "-100");
+	assert_eq!(render_value(&Value::Int32(-100)).unwrap(), "-100");
 	assert_eq!(render_value(&Value::Int1(i8::MIN)).unwrap(), "-128");
 	assert_eq!(render_value(&Value::Uint64(u64::MAX)).unwrap(), "18446744073709551615");
 }
@@ -30,7 +30,7 @@ fn finite_floats_render_and_non_finite_fails_loud() {
 	assert_eq!(render_value(&Value::float64(0.0)).unwrap(), "0");
 	assert_eq!(render_value(&Value::float64(-2.5)).unwrap(), "-2.5");
 	assert_eq!(render_value(&Value::float64(f64::INFINITY)), Err(RenderError::NonFiniteFloat));
-	assert_eq!(render_value(&Value::float4(f32::NEG_INFINITY)), Err(RenderError::NonFiniteFloat));
+	assert_eq!(render_value(&Value::float32(f32::NEG_INFINITY)), Err(RenderError::NonFiniteFloat));
 }
 
 #[test]

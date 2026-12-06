@@ -328,7 +328,7 @@ fn return_type_is_duration_only_for_a_duration_digest() {
 		f.return_type(&[ValueType::Option(Box::new(digest_type(ValueType::Duration)))]),
 		ValueType::Duration
 	);
-	assert_eq!(f.return_type(&[digest_type(ValueType::Int4), ValueType::Float64]), ValueType::Float64);
+	assert_eq!(f.return_type(&[digest_type(ValueType::Int32), ValueType::Float64]), ValueType::Float64);
 }
 
 #[test]

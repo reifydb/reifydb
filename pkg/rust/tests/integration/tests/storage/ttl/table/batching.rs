@@ -12,7 +12,7 @@ fn a_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 
 	let mut db = ttl_db(&path, one_row_per_tick());
 	db.admin("create namespace test");
-	db.admin("create table test::t { n: int4 } with { time: processing, row: { ttl: 1s } }");
+	db.admin("create table test::t { n: int32 } with { time: processing, row: { ttl: 1s } }");
 	db.command(&backlog("test::t", ""));
 	assert_eq!(db.row_count("from test::t"), BACKLOG_ROWS);
 
@@ -34,7 +34,7 @@ fn a_partitioned_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 	let mut db = ttl_db(&path, one_row_per_tick());
 	db.admin("create namespace test");
 	db.admin(
-		"create table test::t { p: utf8, n: int4 } with { time: processing, row: { ttl: 1s }, partition: { by: { p } } }",
+		"create table test::t { p: utf8, n: int32 } with { time: processing, row: { ttl: 1s }, partition: { by: { p } } }",
 	);
 	db.command("insert test::t [{ p: \"a\", n: 1 }, { p: \"a\", n: 2 }, { p: \"b\", n: 3 }, { p: \"b\", n: 4 }]");
 	assert_eq!(db.row_count("from test::t"), 4);

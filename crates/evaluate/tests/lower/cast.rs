@@ -63,9 +63,9 @@ fn a_cast_of_a_constant_already_of_the_target_type_is_not_cast() {
 #[test]
 fn a_failed_cast_keeps_the_old_error_code_and_fragment() {
 	// The cast error must point at the casted expression and keep its code, otherwise the diagnostic moves.
-	let mut recorded = Recorded::inline(&["CAST_002 \"abc\" failed to cast to Int4 []"]);
+	let mut recorded = Recorded::inline(&["CAST_002 \"abc\" failed to cast to Int32 []"]);
 	let env = Env::new();
-	let expression = cast(text("abc"), ValueType::Int4);
+	let expression = cast(text("abc"), ValueType::Int32);
 
 	let lowered = env.lowered(&expression, rows(1)).unwrap_err();
 	let old = recorded.old(&env, &expression, rows(1)).unwrap_err();
@@ -88,7 +88,7 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 		column_type: ValueType::Int1,
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
-	let mut ctx = env.ctx(batch(vec![factory::int4("a", [1, 300])]));
+	let mut ctx = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
 	ctx.target = Some(target);
 
 	let lowered = LoweredExpr::new(expression.clone(), "test").evaluate(&ctx);
@@ -107,7 +107,7 @@ fn a_cast_of_all_none_matches_the_old_path() {
 		"Field { name: \"cast(a, type)\", data_type: Boolean, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::none_typed("a", ValueType::Int4, 3)]);
+	let input = batch(vec![factory::none_typed("a", ValueType::Int32, 3)]);
 
 	for to in [ValueType::Utf8, ValueType::Int64, ValueType::Bool] {
 		let expression = cast(column("a"), to.clone());

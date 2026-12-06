@@ -21,7 +21,7 @@ fn make(v: Vec<Value>) -> ColumnData {
 
 crate::nones_tests! {
 	values: vec![
-		Value::Int4(42),
+		Value::Int32(42),
 		Value::Utf8("hello".to_string()),
 		Value::Bool(true),
 		Value::Float64(OrderedF64::try_from(PI).unwrap()),
@@ -35,7 +35,7 @@ fn any_cell_holding_none_of_duration_round_trips() {
 	// A none row next to a value must come back as a null row, never as an encoded none cell.
 	crate::common::round_trip_column(
 		"c",
-		optional(data(ValueType::Any, any_array_optional([None, Some(Value::Int4(5))])), &[false, true]),
+		optional(data(ValueType::Any, any_array_optional([None, Some(Value::Int32(5))])), &[false, true]),
 	);
 }
 
@@ -46,7 +46,7 @@ fn any_cell_mixed_concrete_and_none_of_different_types_round_trips() {
 		data(
 			ValueType::Any,
 			any_array(vec![
-				Value::Int4(1),
+				Value::Int32(1),
 				Value::List(vec![Value::none_of(ValueType::Duration)]),
 				Value::Utf8("hello".to_string()),
 				Value::List(vec![Value::none_of(ValueType::Bool)]),

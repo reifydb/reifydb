@@ -61,16 +61,16 @@ fn canonical_bytes_are_pinned() {
 #[test]
 fn inner_type_tags_are_the_stable_type_numbers() {
 	let pinned = [
-		(ValueType::Float4, 2),
+		(ValueType::Float32, 2),
 		(ValueType::Float64, 3),
 		(ValueType::Int1, 4),
 		(ValueType::Int2, 5),
-		(ValueType::Int4, 6),
+		(ValueType::Int32, 6),
 		(ValueType::Int64, 7),
 		(ValueType::Int128, 8),
 		(ValueType::Uint1, 10),
 		(ValueType::Uint2, 11),
-		(ValueType::Uint4, 12),
+		(ValueType::Uint32, 12),
 		(ValueType::Uint64, 13),
 		(ValueType::Uint128, 14),
 		(ValueType::Duration, 18),

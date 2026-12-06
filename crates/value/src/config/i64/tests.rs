@@ -9,7 +9,7 @@ fn casts_every_signed_width() {
 	let cfg = config(vec![
 		("a", Value::Int1(-1)),
 		("b", Value::Int2(-2)),
-		("c", Value::Int4(-3)),
+		("c", Value::Int32(-3)),
 		("d", Value::Int64(-4)),
 		("e", Value::Int128(-5)),
 	]);
@@ -25,7 +25,7 @@ fn casts_unsigned_widths_within_range() {
 	let cfg = config(vec![
 		("a", Value::Uint1(1)),
 		("b", Value::Uint2(2)),
-		("c", Value::Uint4(3)),
+		("c", Value::Uint32(3)),
 		("d", Value::Uint64(4)),
 		("e", Value::Uint128(5)),
 	]);
@@ -52,7 +52,7 @@ fn rejects_non_integer_values() {
 
 #[test]
 fn or_and_require_behavior() {
-	let cfg = config(vec![("present", Value::Int4(-9))]);
+	let cfg = config(vec![("present", Value::Int32(-9))]);
 	assert_eq!(cfg.i64_or("present", 1).unwrap(), -9);
 	assert_eq!(cfg.i64_or("absent", 1).unwrap(), 1);
 	assert_eq!(cfg.require_i64("present").unwrap(), -9);

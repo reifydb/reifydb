@@ -9,8 +9,8 @@ use super::*;
 fn plain_types_render_lowercase() {
 	let r = NameResolver::empty();
 	assert_eq!(
-		render_column_type(&TypeConstraint::unconstrained(ValueType::Int4), &r, "s").unwrap().type_text,
-		"int4"
+		render_column_type(&TypeConstraint::unconstrained(ValueType::Int32), &r, "s").unwrap().type_text,
+		"int32"
 	);
 	assert_eq!(
 		render_column_type(&TypeConstraint::unconstrained(ValueType::Utf8), &r, "s").unwrap().type_text,
@@ -21,8 +21,8 @@ fn plain_types_render_lowercase() {
 #[test]
 fn option_wraps_inner() {
 	let r = NameResolver::empty();
-	let tc = TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Int4)));
-	assert_eq!(render_column_type(&tc, &r, "s").unwrap().type_text, "option(int4)");
+	let tc = TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!(render_column_type(&tc, &r, "s").unwrap().type_text, "option(int32)");
 }
 
 #[test]

@@ -3,9 +3,9 @@
 import {beforeAll, describe, expect, it} from "vitest";
 import {Client, HttpClient} from "../../../src";
 import {
-    BoolValue, Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
-    Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
-    Float4Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
+    BoolValue, Int1Value, Int2Value, Int32Value, Int64Value, Int128Value,
+    Uint1Value, Uint2Value, Uint32Value, Uint64Value, Uint128Value,
+    Float32Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
     Uuid4Value, Uuid7Value, NoneValue, IdentityIdValue,
     Shape
@@ -57,14 +57,14 @@ describe.each([
             expectSingleValueResult(frames, new Int2Value(1234));
         }, 1000);
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await httpClient.admin(
                 'MAP {result: $1}',
-                [new Int4Value(12345678)],
-                [Shape.object({result: Shape.int4Value()})]
+                [new Int32Value(12345678)],
+                [Shape.object({result: Shape.int32Value()})]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
@@ -107,14 +107,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint2Value(65535));
         }, 1000);
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await httpClient.admin(
                 'MAP {result: $1}',
-                [new Uint4Value(4294967295)],
-                [Shape.object({result: Shape.uint4Value()})]
+                [new Uint32Value(4294967295)],
+                [Shape.object({result: Shape.uint32Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint4Value(4294967295));
+            expectSingleValueResult(frames, new Uint32Value(4294967295));
         }, 1000);
 
         it('Uint64', async () => {
@@ -137,14 +137,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await httpClient.admin(
                 'MAP {result: $1}',
-                [new Float4Value(3.14)],
-                [Shape.object({result: Shape.float4Value()})]
+                [new Float32Value(3.14)],
+                [Shape.object({result: Shape.float32Value()})]
             );
 
-            expectSingleValueResult(frames, new Float4Value(3.14));
+            expectSingleValueResult(frames, new Float32Value(3.14));
         }, 1000);
 
         it('Float64', async () => {
@@ -266,11 +266,11 @@ describe.each([
         it('None', async () => {
             const frames = await httpClient.admin(
                 'MAP {result: $1}',
-                [new NoneValue('Int4')],
+                [new NoneValue('Int32')],
                 [Shape.object({result: Shape.noneValue()})]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int4'));
+            expectSingleValueResult(frames, new NoneValue('Int32'));
         }, 1000);
 
     });
@@ -306,14 +306,14 @@ describe.each([
             expectSingleValueResult(frames, new Int2Value(1234));
         }, 1000);
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await httpClient.command(
                 'MAP {result: $1}',
-                [new Int4Value(12345678)],
-                [Shape.object({result: Shape.int4Value()})]
+                [new Int32Value(12345678)],
+                [Shape.object({result: Shape.int32Value()})]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
@@ -356,14 +356,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint2Value(65535));
         }, 1000);
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await httpClient.command(
                 'MAP {result: $1}',
-                [new Uint4Value(4294967295)],
-                [Shape.object({result: Shape.uint4Value()})]
+                [new Uint32Value(4294967295)],
+                [Shape.object({result: Shape.uint32Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint4Value(4294967295));
+            expectSingleValueResult(frames, new Uint32Value(4294967295));
         }, 1000);
 
         it('Uint64', async () => {
@@ -386,14 +386,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await httpClient.command(
                 'MAP {result: $1}',
-                [new Float4Value(3.14)],
-                [Shape.object({result: Shape.float4Value()})]
+                [new Float32Value(3.14)],
+                [Shape.object({result: Shape.float32Value()})]
             );
 
-            expectSingleValueResult(frames, new Float4Value(3.14));
+            expectSingleValueResult(frames, new Float32Value(3.14));
         }, 1000);
 
         it('Float64', async () => {
@@ -515,11 +515,11 @@ describe.each([
         it('None', async () => {
             const frames = await httpClient.command(
                 'MAP {result: $1}',
-                [new NoneValue('Int4')],
+                [new NoneValue('Int32')],
                 [Shape.object({result: Shape.noneValue()})]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int4'));
+            expectSingleValueResult(frames, new NoneValue('Int32'));
         }, 1000);
 
     });
@@ -555,14 +555,14 @@ describe.each([
             expectSingleValueResult(frames, new Int2Value(1234));
         }, 1000);
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await httpClient.query(
                 'MAP {result: $1}',
-                [new Int4Value(12345678)],
-                [Shape.object({result: Shape.int4Value()})]
+                [new Int32Value(12345678)],
+                [Shape.object({result: Shape.int32Value()})]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
@@ -605,14 +605,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint2Value(65535));
         }, 1000);
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await httpClient.query(
                 'MAP {result: $1}',
-                [new Uint4Value(4294967295)],
-                [Shape.object({result: Shape.uint4Value()})]
+                [new Uint32Value(4294967295)],
+                [Shape.object({result: Shape.uint32Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint4Value(4294967295));
+            expectSingleValueResult(frames, new Uint32Value(4294967295));
         }, 1000);
 
         it('Uint64', async () => {
@@ -635,14 +635,14 @@ describe.each([
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await httpClient.query(
                 'MAP {result: $1}',
-                [new Float4Value(3.14)],
-                [Shape.object({result: Shape.float4Value()})]
+                [new Float32Value(3.14)],
+                [Shape.object({result: Shape.float32Value()})]
             );
 
-            expectSingleValueResult(frames, new Float4Value(3.14));
+            expectSingleValueResult(frames, new Float32Value(3.14));
         }, 1000);
 
         it('Float64', async () => {
@@ -764,11 +764,11 @@ describe.each([
         it('None', async () => {
             const frames = await httpClient.query(
                 'MAP {result: $1}',
-                [new NoneValue('Int4')],
+                [new NoneValue('Int32')],
                 [Shape.object({result: Shape.noneValue()})]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int4'));
+            expectSingleValueResult(frames, new NoneValue('Int32'));
         }, 1000);
 
     });

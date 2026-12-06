@@ -49,8 +49,8 @@ pub(crate) mod shape_field {
 			vec![
 				RowShapeField::unconstrained("name", ValueType::Utf8),
 				RowShapeField::unconstrained("type_constraint", ValueType::Blob),
-				RowShapeField::unconstrained("offset", ValueType::Uint4),
-				RowShapeField::unconstrained("size", ValueType::Uint4),
+				RowShapeField::unconstrained("offset", ValueType::Uint32),
+				RowShapeField::unconstrained("size", ValueType::Uint32),
 			],
 		)
 	});

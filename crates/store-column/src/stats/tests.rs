@@ -37,50 +37,50 @@ fn stats_of(data: &BlockData) -> Vec<ColumnStats> {
 	block_stats(data, &new_session()).unwrap()
 }
 
-fn int4_chunks(parts: &[&[i32]]) -> ColumnChunks {
-	chunks(ValueType::Int4, false, parts.iter().map(|p| factory::int4("c", p.to_vec())).collect())
+fn int32_chunks(parts: &[&[i32]]) -> ColumnChunks {
+	chunks(ValueType::Int32, false, parts.iter().map(|p| factory::int32("c", p.to_vec())).collect())
 }
 
 #[test]
 fn a_single_chunk_yields_its_own_min_and_max() {
-	let t = data(vec![("id", ValueType::Int4, int4_chunks(&[&[7, 2, 9, 4]]))]);
+	let t = data(vec![("id", ValueType::Int32, int32_chunks(&[&[7, 2, 9, 4]]))]);
 	let stats = stats_of(&t);
 	assert_eq!(stats.len(), 1);
 	assert_eq!(stats[0].column, "id");
-	assert_eq!(stats[0].min, Some(Value::Int4(2)));
-	assert_eq!(stats[0].max, Some(Value::Int4(9)));
+	assert_eq!(stats[0].min, Some(Value::Int32(2)));
+	assert_eq!(stats[0].max, Some(Value::Int32(9)));
 	assert_eq!(stats[0].none_count, 0);
 }
 
 #[test]
 fn minimum_and_maximum_fold_across_every_chunk() {
-	let t = data(vec![("id", ValueType::Int4, int4_chunks(&[&[40, 50], &[41, 42], &[3, 44]]))]);
+	let t = data(vec![("id", ValueType::Int32, int32_chunks(&[&[40, 50], &[41, 42], &[3, 44]]))]);
 	let stats = stats_of(&t);
-	assert_eq!(stats[0].min, Some(Value::Int4(3)), "min lives in the last chunk");
-	assert_eq!(stats[0].max, Some(Value::Int4(50)), "max lives in the first chunk");
+	assert_eq!(stats[0].min, Some(Value::Int32(3)), "min lives in the last chunk");
+	assert_eq!(stats[0].max, Some(Value::Int32(50)), "max lives in the first chunk");
 }
 
 #[test]
 fn a_nullable_column_counts_its_nones_across_chunks() {
 	let chunks = chunks(
-		ValueType::Int4,
+		ValueType::Int32,
 		true,
 		vec![
-			factory::int4_optional("id", vec![Some(1), None, Some(3)]),
-			factory::int4_optional("id", vec![None, Some(8)]),
+			factory::int32_optional("id", vec![Some(1), None, Some(3)]),
+			factory::int32_optional("id", vec![None, Some(8)]),
 		],
 	);
-	let t = data(vec![("id", ValueType::Int4, chunks)]);
+	let t = data(vec![("id", ValueType::Int32, chunks)]);
 	let stats = stats_of(&t);
 	assert_eq!(stats[0].none_count, 2, "nones are counted, not rows");
-	assert_eq!(stats[0].min, Some(Value::Int4(1)), "a none must not drag the min down");
-	assert_eq!(stats[0].max, Some(Value::Int4(8)), "a none must not drag the max up");
+	assert_eq!(stats[0].min, Some(Value::Int32(1)), "a none must not drag the min down");
+	assert_eq!(stats[0].max, Some(Value::Int32(8)), "a none must not drag the max up");
 }
 
 #[test]
 fn an_all_none_column_has_no_min_or_max() {
-	let chunks = chunks(ValueType::Int4, true, vec![factory::int4_optional("id", vec![None, None, None])]);
-	let t = data(vec![("id", ValueType::Int4, chunks)]);
+	let chunks = chunks(ValueType::Int32, true, vec![factory::int32_optional("id", vec![None, None, None])]);
+	let t = data(vec![("id", ValueType::Int32, chunks)]);
 	let stats = stats_of(&t);
 	assert_eq!(stats[0].min, None);
 	assert_eq!(stats[0].max, None);
@@ -90,7 +90,7 @@ fn an_all_none_column_has_no_min_or_max() {
 #[test]
 fn an_empty_block_still_yields_one_stat_per_column() {
 	let t = data(vec![
-		("id", ValueType::Int4, empty(ValueType::Int4)),
+		("id", ValueType::Int32, empty(ValueType::Int32)),
 		("name", ValueType::Utf8, empty(ValueType::Utf8)),
 	]);
 	let stats = stats_of(&t);
@@ -105,24 +105,24 @@ fn an_empty_block_still_yields_one_stat_per_column() {
 #[test]
 fn stats_follow_schema_order() {
 	let t = data(vec![
-		("c", ValueType::Int4, int4_chunks(&[&[3]])),
-		("a", ValueType::Int4, int4_chunks(&[&[1]])),
-		("b", ValueType::Int4, int4_chunks(&[&[2]])),
+		("c", ValueType::Int32, int32_chunks(&[&[3]])),
+		("a", ValueType::Int32, int32_chunks(&[&[1]])),
+		("b", ValueType::Int32, int32_chunks(&[&[2]])),
 	]);
 	let stats = stats_of(&t);
 	let names: Vec<&str> = stats.iter().map(|s| s.column.as_str()).collect();
 	assert_eq!(names, vec!["c", "a", "b"]);
-	assert_eq!(stats[0].min, Some(Value::Int4(3)));
-	assert_eq!(stats[1].min, Some(Value::Int4(1)));
-	assert_eq!(stats[2].min, Some(Value::Int4(2)));
+	assert_eq!(stats[0].min, Some(Value::Int32(3)));
+	assert_eq!(stats[1].min, Some(Value::Int32(1)));
+	assert_eq!(stats[2].min, Some(Value::Int32(2)));
 }
 
 #[test]
 fn minimum_and_maximum_carry_the_columns_own_type() {
-	let t = data(vec![("id", ValueType::Int4, int4_chunks(&[&[5, 6]]))]);
+	let t = data(vec![("id", ValueType::Int32, int32_chunks(&[&[5, 6]]))]);
 	let stats = stats_of(&t);
-	assert!(matches!(stats[0].min, Some(Value::Int4(_))));
-	assert!(matches!(stats[0].max, Some(Value::Int4(_))));
+	assert!(matches!(stats[0].min, Some(Value::Int32(_))));
+	assert!(matches!(stats[0].max, Some(Value::Int32(_))));
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn a_float_column_gets_min_and_max() {
 #[test]
 fn a_column_with_no_ordering_gets_none_bounds_but_a_real_none_count() {
 	assert!(!has_ordering(&ValueType::Any));
-	assert!(!has_ordering(&ValueType::List(Box::new(ValueType::Int4))));
+	assert!(!has_ordering(&ValueType::List(Box::new(ValueType::Int32))));
 	assert!(has_ordering(&ValueType::Option(Box::new(ValueType::DateTime))));
 	assert!(has_ordering(&ValueType::Utf8));
 }

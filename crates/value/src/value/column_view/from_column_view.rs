@@ -44,14 +44,14 @@ macro_rules! impl_from_column_view_widening {
 impl_from_column_view_widening!(
 	i8 => [Int1],
 	i16 => [Int1, Int2],
-	i32 => [Int1, Int2, Int4],
-	i64 => [Int1, Int2, Int4, Int64],
+	i32 => [Int1, Int2, Int32],
+	i64 => [Int1, Int2, Int32, Int64],
 	u8 => [Uint1],
 	u16 => [Uint1, Uint2],
-	u32 => [Uint1, Uint2, Uint4],
-	u64 => [Uint1, Uint2, Uint4, Uint64],
-	f32 => [Float4],
-	f64 => [Float4, Float64],
+	u32 => [Uint1, Uint2, Uint32],
+	u64 => [Uint1, Uint2, Uint32, Uint64],
+	f32 => [Float32],
+	f64 => [Float32, Float64],
 );
 
 impl FromColumnView for i128 {
@@ -59,7 +59,7 @@ impl FromColumnView for i128 {
 		match &view.data {
 			ViewData::Int1(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
 			ViewData::Int2(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
-			ViewData::Int4(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
+			ViewData::Int32(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
 			ViewData::Int64(c) => Ok(c.values().get(index).map(|&v| i128::from(v))),
 			ViewData::Int128(c) => Ok(wide_at::<i128>(c, index)),
 			_ => wrong_type(),
@@ -72,7 +72,7 @@ impl FromColumnView for u128 {
 		match &view.data {
 			ViewData::Uint1(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
 			ViewData::Uint2(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
-			ViewData::Uint4(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
+			ViewData::Uint32(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
 			ViewData::Uint64(c) => Ok(c.values().get(index).map(|&v| u128::from(v))),
 			ViewData::Uint128(c) => Ok(wide_at::<u128>(c, index)),
 			_ => wrong_type(),
@@ -171,7 +171,7 @@ impl FromColumnView for Decimal {
 	fn from_column_view(view: &ColumnView<'_>, index: usize) -> Result<Option<Self>, ColumnReadReason> {
 		match &view.data {
 			ViewData::Decimal(d) => checked_decimal_at(d, index).ok_or(ColumnReadReason::DoesNotFit),
-			ViewData::Float4(c) => c
+			ViewData::Float32(c) => c
 				.values()
 				.get(index)
 				.map(|&v| Decimal::from_f32(v).ok_or(ColumnReadReason::DoesNotFit))

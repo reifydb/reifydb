@@ -15,7 +15,7 @@ use reifydb_value::{
 fn make_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
 	db
 }
 

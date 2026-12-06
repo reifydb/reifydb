@@ -37,7 +37,7 @@ const NUM_CYCLES_CONNECT: usize = 30;
 #[test]
 fn test_basic_subscribe_to_query() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_basic", "id: int4, name: utf8, value: int4").await?;
+		let table = ctx.create_table("sub_basic", "id: int32, name: utf8, value: int32").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		assert!(!sub_id.is_empty(), "Subscription ID should be defined");
@@ -50,7 +50,7 @@ fn test_basic_subscribe_to_query() {
 #[test]
 fn test_basic_unsubscribe_success() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_unsub", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_unsub", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		assert!(!sub_id.is_empty(), "Subscription ID should be defined");
@@ -64,7 +64,7 @@ fn test_basic_unsubscribe_success() {
 #[test]
 fn test_basic_receive_insert_notifications() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_insert", "id: int4, name: utf8, value: int4").await?;
+		let table = ctx.create_table("sub_insert", "id: int32, name: utf8, value: int32").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'test', value: 100 }").await?;
@@ -87,7 +87,7 @@ fn test_basic_receive_insert_notifications() {
 #[test]
 fn test_op_insert_callback() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_op_insert", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_op_insert", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'alice' }, { id: 2, name: 'bob' }").await?;
@@ -112,7 +112,7 @@ fn test_op_insert_callback() {
 #[test]
 fn test_op_update_callback() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_op_update", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_op_update", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'alice' }, { id: 2, name: 'bob' }").await?;
@@ -138,7 +138,7 @@ fn test_op_update_callback() {
 #[test]
 fn test_op_remove_callback() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_op_remove", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_op_remove", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'alice' }, { id: 2, name: 'bob' }").await?;
@@ -161,7 +161,7 @@ fn test_op_remove_callback() {
 #[test]
 fn test_op_multiple_types_in_sequence() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_op_multi", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_op_multi", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'alice' }").await?;
@@ -183,7 +183,7 @@ fn test_op_multiple_types_in_sequence() {
 #[test]
 fn test_op_batch_consecutive_rows() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_op_batch", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_op_batch", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		let rows: Vec<String> = (1..=10).map(|i| format!("{{ id: {}, name: 'user{}' }}", i, i)).collect();
@@ -218,8 +218,8 @@ fn test_concurrent_multiple_subscriptions() {
 		let table1 = unique_table_name("sub_conc_1");
 		let table2 = unique_table_name("sub_conc_2");
 
-		create_test_table(&client, &table1, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
-		create_test_table(&client, &table2, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+		create_test_table(&client, &table1, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table2, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table1);
 		let mut sub1 = client
@@ -270,7 +270,7 @@ fn test_concurrent_5_plus_subscriptions() {
 
 		for i in 0..NUM_TABLES {
 			let table = unique_table_name(&format!("sub_conc_{}", i));
-			create_test_table(&client, &table, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+			create_test_table(&client, &table, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 			let rql = format!("from test::{}", table);
 			let sub = client
 				.subscribe(&[SubscribeItem::new(&rql, SubscriptionConfig::default())])
@@ -323,7 +323,7 @@ fn test_reconnection_resubscribe_after_disconnect() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_reconn");
-		create_test_table(&client, &table, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let sub = client
@@ -377,7 +377,7 @@ fn test_reconnection_multiple_subscriptions() {
 		let tables: Vec<String> = (0..3).map(|i| unique_table_name(&format!("sub_reconn_m{}", i))).collect();
 
 		for table in &tables {
-			create_test_table(&client, table, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+			create_test_table(&client, table, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 		}
 
 		let mut subs = Vec::new();
@@ -511,7 +511,7 @@ fn test_cleanup_on_disconnect() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_cleanup");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let _sub = client
@@ -529,7 +529,7 @@ fn test_cleanup_on_disconnect() {
 #[test]
 fn test_no_callbacks_after_unsubscribe() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_no_cb", "id: int4, value: int4").await?;
+		let table = ctx.create_table("sub_no_cb", "id: int32, value: int32").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.client.unsubscribe(&[sub_id.as_str()]).await?;
@@ -549,7 +549,7 @@ fn test_no_callbacks_after_unsubscribe() {
 #[test]
 fn test_edge_empty_result_sets() {
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("sub_empty", "id: int4, value: int4").await?;
+		let table = ctx.create_table("sub_empty", "id: int32, value: int32").await?;
 
 		let rql = format!("from test::{} filter {{ id > 1000 }}", table);
 		let mut sub = ctx
@@ -584,7 +584,7 @@ fn test_edge_empty_result_sets() {
 #[test]
 fn test_edge_large_batch_of_changes() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_large", "id: int4, value: int4").await?;
+		let table = ctx.create_table("sub_large", "id: int32, value: int32").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		let rows: Vec<String> = (0..100).map(|i| format!("{{ id: {}, value: {} }}", i, i * 10)).collect();
@@ -616,7 +616,7 @@ fn test_stress_many_concurrent_clients() {
 		setup_client.authenticate("mysecrettoken").await.unwrap();
 
 		let shared_table = unique_table_name("stress_concurrent");
-		create_test_table(&setup_client, &shared_table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup_client, &shared_table, &[("id", "int32")]).await.unwrap();
 		setup_client.close().await.unwrap();
 
 		let received_count = Arc::new(AtomicUsize::new(0));
@@ -687,7 +687,7 @@ fn test_stress_rapid_subscribe_unsubscribe() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("stress_rapid");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		for i in 0..NUM_CYCLES_RAPID {
 			let rql = format!("from test::{}", table);
@@ -736,7 +736,7 @@ fn test_stress_client_disconnect_without_unsubscribe() {
 		setup_client.authenticate("mysecrettoken").await.unwrap();
 
 		let shared_table = unique_table_name("stress_disconnect");
-		create_test_table(&setup_client, &shared_table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup_client, &shared_table, &[("id", "int32")]).await.unwrap();
 		setup_client.close().await.unwrap();
 
 		for i in 0..NUM_CLIENTS_DISCONNECT {
@@ -803,7 +803,7 @@ fn test_stress_concurrent_connect_disconnect() {
 		let mut tables = Vec::new();
 		for i in 0..NUM_TASKS {
 			let table = unique_table_name(&format!("stress_concurrent_{}", i));
-			create_test_table(&setup_client, &table, &[("id", "int4")]).await.unwrap();
+			create_test_table(&setup_client, &table, &[("id", "int32")]).await.unwrap();
 			tables.push(table);
 		}
 		setup_client.close().await.unwrap();
@@ -975,7 +975,7 @@ fn test_row_number_is_stable_across_insert_update_remove() {
 	// be the identity it later updates and finally removes; if it drifted, the client would leak
 	// the stale row and delete one it never saw.
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_rownum_life", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_rownum_life", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 1, name: 'a' }").await?;
@@ -1004,7 +1004,7 @@ fn test_user_id_column_is_independent_of_the_row_number() {
 	// would make two rows sharing an `id` indistinguishable, which is exactly what the row number
 	// exists to prevent.
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("sub_rownum_vs_id", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("sub_rownum_vs_id", "id: int32, name: utf8").await?;
 		let sub_id = ctx.subscribe(&table, SubscriptionConfig::default()).await?;
 
 		ctx.insert(&table, "{ id: 5, name: 'a' }, { id: 5, name: 'b' }").await?;

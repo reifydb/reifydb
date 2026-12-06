@@ -10,8 +10,8 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_list_a");
-	t.admin("CREATE TABLE vns_list_a::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW vns_list_a::keep { id: int4 } AS { FROM vns_list_a::src MAP { id: id } }");
+	t.admin("CREATE TABLE vns_list_a::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW vns_list_a::keep { id: int32 } AS { FROM vns_list_a::src MAP { id: id } }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -26,7 +26,7 @@ fn create_and_drop_in_same_txn_reflects_both() {
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	txn.rql(
-		"CREATE DEFERRED VIEW vns_list_a::new { id: int4 } AS { FROM vns_list_a::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_list_a::new { id: int32 } AS { FROM vns_list_a::src MAP { id: id } }",
 		Params::None,
 	);
 	txn.rql("DROP VIEW vns_list_a::keep", Params::None);
@@ -41,8 +41,8 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_list_b");
-	t.admin("CREATE TABLE vns_list_b::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW vns_list_b::keep { id: int4 } AS { FROM vns_list_b::src MAP { id: id } }");
+	t.admin("CREATE TABLE vns_list_b::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW vns_list_b::keep { id: int32 } AS { FROM vns_list_b::src MAP { id: id } }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -57,7 +57,7 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	txn.rql(
-		"CREATE DEFERRED VIEW vns_list_b::new { id: int4 } AS { FROM vns_list_b::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_list_b::new { id: int32 } AS { FROM vns_list_b::src MAP { id: id } }",
 		Params::None,
 	);
 	txn.rql("DROP VIEW vns_list_b::keep", Params::None);
@@ -74,8 +74,8 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_list_c");
-	t.admin("CREATE TABLE vns_list_c::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW vns_list_c::keep { id: int4 } AS { FROM vns_list_c::src MAP { id: id } }");
+	t.admin("CREATE TABLE vns_list_c::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW vns_list_c::keep { id: int32 } AS { FROM vns_list_c::src MAP { id: id } }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -90,7 +90,7 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	txn.rql(
-		"CREATE DEFERRED VIEW vns_list_c::new { id: int4 } AS { FROM vns_list_c::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_list_c::new { id: int32 } AS { FROM vns_list_c::src MAP { id: id } }",
 		Params::None,
 	);
 	txn.rql("DROP VIEW vns_list_c::keep", Params::None);
@@ -107,8 +107,8 @@ fn concurrent_txn_sees_only_committed_state() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE vns_list_d");
-	t.admin("CREATE TABLE vns_list_d::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW vns_list_d::keep { id: int4 } AS { FROM vns_list_d::src MAP { id: id } }");
+	t.admin("CREATE TABLE vns_list_d::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW vns_list_d::keep { id: int32 } AS { FROM vns_list_d::src MAP { id: id } }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -123,7 +123,7 @@ fn concurrent_txn_sees_only_committed_state() {
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
 	txn1.rql(
-		"CREATE DEFERRED VIEW vns_list_d::new { id: int4 } AS { FROM vns_list_d::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW vns_list_d::new { id: int32 } AS { FROM vns_list_d::src MAP { id: id } }",
 		Params::None,
 	);
 	txn1.rql("DROP VIEW vns_list_d::keep", Params::None);

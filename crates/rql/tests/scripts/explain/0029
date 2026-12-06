@@ -3,7 +3,7 @@
 
 # A partition key given as a parameter must plan the run-time partition scan under the kept filter.
 
-admin 'create table test::t29 { id: int4, region: utf8 } with { partition: { by: { region } } }'
+admin 'create table test::t29 { id: int32, region: utf8 } with { partition: { by: { region } } }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

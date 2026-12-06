@@ -13,24 +13,24 @@ describe('NoneValue', () => {
         });
 
         it('should create instance with specified innerType', () => {
-            const value = new NoneValue('Int4');
+            const value = new NoneValue('Int32');
             expect(value.value).toBeUndefined();
             expect(value.type).toBe('None');
-            expect(value.innerType).toBe('Int4');
+            expect(value.innerType).toBe('Int32');
         });
 
         it('should keep a nested Option innerType, since the missing value can itself be an Option', () => {
-            const value = new NoneValue({Option: 'Int4'});
-            expect(value.innerType).toEqual({Option: 'Int4'});
+            const value = new NoneValue({Option: 'Int32'});
+            expect(value.innerType).toEqual({Option: 'Int32'});
         });
     });
 
     describe('noneDepth', () => {
         it('is one more than the option depth of the missing type', () => {
             expect(noneDepth(new NoneValue())).toBe(1);
-            expect(noneDepth(new NoneValue('Int4'))).toBe(1);
-            expect(noneDepth(new NoneValue({Option: 'Int4'}))).toBe(2);
-            expect(noneDepth(new NoneValue({Option: {Option: 'Int4'}}))).toBe(3);
+            expect(noneDepth(new NoneValue('Int32'))).toBe(1);
+            expect(noneDepth(new NoneValue({Option: 'Int32'}))).toBe(2);
+            expect(noneDepth(new NoneValue({Option: {Option: 'Int32'}}))).toBe(3);
         });
     });
 
@@ -56,8 +56,8 @@ describe('NoneValue', () => {
         });
 
         it('should accept innerType parameter', () => {
-            const value = NoneValue.parse('⟪none⟫', 'Int4');
-            expect(value.innerType).toBe('Int4');
+            const value = NoneValue.parse('⟪none⟫', 'Int32');
+            expect(value.innerType).toBe('Int32');
         });
 
         it('should throw error for non-none string', () => {
@@ -96,7 +96,7 @@ describe('NoneValue', () => {
         });
 
         it('should be equal to NoneValue with different innerType', () => {
-            const value1 = new NoneValue('Int4');
+            const value1 = new NoneValue('Int32');
             const value2 = new NoneValue('Utf8');
             expect(value1.equals(value2)).toBe(true);
         });
@@ -112,9 +112,9 @@ describe('NoneValue', () => {
 
     describe('encode', () => {
         it('should encode as the Option of its inner type with NONE_VALUE', () => {
-            const value = new NoneValue('Int4');
+            const value = new NoneValue('Int32');
             const encoded = value.encode();
-            expect(encoded.type).toEqual({Option: 'Int4'});
+            expect(encoded.type).toEqual({Option: 'Int32'});
             expect(encoded.value).toBe(NONE_VALUE);
         });
     });

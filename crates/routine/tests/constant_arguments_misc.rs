@@ -105,8 +105,8 @@ fn utf8_rows(texts: &[&str]) -> Arg {
 	Arg::Rows(ValueType::Utf8, texts.iter().map(|text| utf8(text)).collect())
 }
 
-fn int4_rows() -> Arg {
-	Arg::Rows(ValueType::Int4, (1..=ROWS as i32).map(Value::Int4).collect())
+fn int32_rows() -> Arg {
+	Arg::Rows(ValueType::Int32, (1..=ROWS as i32).map(Value::Int32).collect())
 }
 
 fn digest(values: &[f64]) -> Digest {
@@ -141,9 +141,9 @@ fn json_array_reads_each_constant_at_every_row() {
 		"json::array",
 		JsonArray::new(),
 		vec![
-			Arg::Constant(Value::Int4(7)),
+			Arg::Constant(Value::Int32(7)),
 			utf8_rows(&["a", "b", "c", "d"]),
-			Arg::Constant(none_of(ValueType::Int4)),
+			Arg::Constant(none_of(ValueType::Int32)),
 		],
 	);
 }
@@ -156,7 +156,7 @@ fn json_object_reads_constant_keys_and_values_at_every_row() {
 		JsonObject::new(),
 		vec![
 			Arg::Constant(utf8("k")),
-			int4_rows(),
+			int32_rows(),
 			Arg::Constant(utf8("name")),
 			Arg::Constant(utf8("v")),
 			Arg::Constant(utf8("gone")),
@@ -169,8 +169,8 @@ fn json_object_reads_constant_keys_and_values_at_every_row() {
 fn json_text_functions_broadcast_a_constant() {
 	// Otherwise a 1-row constant serializes into one string for a batch of many rows.
 	check("json::serialize", JsonSerialize::new(), vec![Arg::Constant(utf8("x"))]);
-	check("json::serialize", JsonSerialize::new(), vec![Arg::Constant(none_of(ValueType::Int4))]);
-	check("json::pretty", JsonPretty::new(), vec![Arg::Constant(Value::Int4(3))]);
+	check("json::serialize", JsonSerialize::new(), vec![Arg::Constant(none_of(ValueType::Int32))]);
+	check("json::pretty", JsonPretty::new(), vec![Arg::Constant(Value::Int32(3))]);
 	check("json::pretty", JsonPretty::new(), vec![Arg::Constant(none_of(ValueType::Utf8))]);
 }
 
@@ -186,7 +186,7 @@ fn uuid_parsers_broadcast_a_constant_text() {
 #[test]
 fn is_none_and_is_some_broadcast_a_constant() {
 	// These read nulls without option propagation, so a 1-row constant must still answer every row.
-	for value in [Value::Int4(1), none_of(ValueType::Int4), none_of(ValueType::Any)] {
+	for value in [Value::Int32(1), none_of(ValueType::Int32), none_of(ValueType::Any)] {
 		check("is::none", IsNone::new(), vec![Arg::Constant(value.clone())]);
 		check("is::some", IsSome::new(), vec![Arg::Constant(value)]);
 	}
@@ -195,16 +195,16 @@ fn is_none_and_is_some_broadcast_a_constant() {
 #[test]
 fn is_type_reads_a_constant_value_at_every_row() {
 	// Otherwise the value's type is read past the end of a 1-row column for every row after the first.
-	let target = Value::Any(Box::new(Value::Type(ValueType::Int4)));
-	check("is::type", IsType::new(), vec![int4_rows(), Arg::Constant(target.clone())]);
-	check("is::type", IsType::new(), vec![Arg::Constant(Value::Int4(1)), Arg::Constant(target.clone())]);
-	check("is::type", IsType::new(), vec![Arg::Constant(none_of(ValueType::Int4)), Arg::Constant(target)]);
+	let target = Value::Any(Box::new(Value::Type(ValueType::Int32)));
+	check("is::type", IsType::new(), vec![int32_rows(), Arg::Constant(target.clone())]);
+	check("is::type", IsType::new(), vec![Arg::Constant(Value::Int32(1)), Arg::Constant(target.clone())]);
+	check("is::type", IsType::new(), vec![Arg::Constant(none_of(ValueType::Int32)), Arg::Constant(target)]);
 }
 
 #[test]
 fn meta_type_names_every_row_of_a_constant() {
 	// The type name is repeated per row, so a 1-row constant must not shrink the answer to one row.
-	check("meta::type", Type::new(), vec![Arg::Constant(Value::Int4(1))]);
+	check("meta::type", Type::new(), vec![Arg::Constant(Value::Int32(1))]);
 	check("meta::type", Type::new(), vec![Arg::Constant(none_of(ValueType::Utf8))]);
 }
 

@@ -81,15 +81,15 @@ fn decode_canonicalizes_float64_in_every_encoding() {
 }
 
 #[test]
-fn decode_canonicalizes_float4_in_every_encoding() {
+fn decode_canonicalizes_float32_in_every_encoding() {
 	// Stored data may hold -0.0 or any NaN, so every decode site must canonicalize or compare splits zero.
 	let negative_nan = f32::from_bits(f32::NAN.to_bits() | 0x8000_0000);
 	for encoding in ENCODINGS {
-		let zero = round_trip(data(ValueType::Float4, Float32Array::from(vec![-0.0; 64])), encoding);
+		let zero = round_trip(data(ValueType::Float32, Float32Array::from(vec![-0.0; 64])), encoding);
 		assert_eq!(f32_bits(&zero), vec![0.0f32.to_bits(); 64], "{encoding:?}: -0.0 must decode as 0.0");
 
 		let (input, expected) = nan_input_f32(encoding, negative_nan);
-		let nan = round_trip(data(ValueType::Float4, Float32Array::from(input)), encoding);
+		let nan = round_trip(data(ValueType::Float32, Float32Array::from(input)), encoding);
 		assert_eq!(f32_bits(&nan), expected, "{encoding:?}: a negative NaN must decode as the canonical NaN");
 	}
 }

@@ -38,7 +38,7 @@ const KEEPER_REASON: &str = "keeps one key per group for as long as it runs";
 
 const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "group key",
 }];
 
@@ -155,11 +155,11 @@ fn each_census_row_names_its_apply_owner_and_only_an_unmanaged_owner_says_why() 
 	// An anonymous id hides who grows without bound; a reason on the wrong row blames the wrong owner.
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE DEFERRED VIEW app::m { g: int4 } AS { FROM app::t APPLY tally{} WITH { forget: 1h } }");
-	db.admin("CREATE DEFERRED VIEW app::u { g: int4 } AS { FROM app::t APPLY keeper{} }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE DEFERRED VIEW app::m { g: int32 } AS { FROM app::t APPLY tally{} WITH { forget: 1h } }");
+	db.admin("CREATE DEFERRED VIEW app::u { g: int32 } AS { FROM app::t APPLY keeper{} }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::a { g: int4, n: int64 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } }",
+		"CREATE DEFERRED VIEW app::a { g: int32, n: int64 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } }",
 	);
 	db.command(
 		r#"INSERT app::t [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }]"#,

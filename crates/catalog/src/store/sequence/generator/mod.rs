@@ -393,7 +393,7 @@ impl_generator!(
 	module: u32,
 	name: GeneratorU32,
 	type: u32,
-	type_enum: ValueType::Uint4,
+	type_enum: ValueType::Uint32,
 	start_value: 1u32,
 	max_value: u32::MAX
 );
@@ -438,7 +438,7 @@ impl_generator!(
 	module: i32,
 	name: GeneratorI32,
 	type: i32,
-	type_enum: ValueType::Int4,
+	type_enum: ValueType::Int32,
 	start_value: 1i32,
 	max_value: i32::MAX
 );

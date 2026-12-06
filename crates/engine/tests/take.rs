@@ -7,7 +7,7 @@ use reifydb_test_harness::engine::TestEngine;
 fn test_table_update_take() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, val: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, val: int32 }");
 	t.command(
 		"INSERT test::t [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }, { id: 4, val: 10 }, { id: 5, val: 10 }]",
 	);
@@ -37,7 +37,7 @@ fn test_table_update_take() {
 fn test_table_delete_take() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, val: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, val: int32 }");
 	t.command(
 		"INSERT test::t [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }, { id: 4, val: 10 }, { id: 5, val: 10 }]",
 	);
@@ -61,7 +61,7 @@ fn test_table_delete_take() {
 fn test_table_delete_take_zero() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, val: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, val: int32 }");
 	t.command("INSERT test::t [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }]");
 
 	let frames = t.command("DELETE test::t FILTER { id > 0 } TAKE 0 RETURNING { id }");
@@ -80,7 +80,7 @@ fn test_table_delete_take_zero() {
 fn test_table_update_take_with_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, val: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, val: int32 }");
 	t.command(
 		"INSERT test::t [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }, { id: 4, val: 10 }, { id: 5, val: 10 }]",
 	);
@@ -110,7 +110,7 @@ fn test_table_update_take_with_returning() {
 fn test_ringbuffer_update_take() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::rb { id: int4, val: int4 } WITH { capacity: 100 }");
+	t.admin("CREATE RINGBUFFER test::rb { id: int32, val: int32 } WITH { capacity: 100 }");
 	t.command(
 		"INSERT test::rb [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }, { id: 4, val: 10 }, { id: 5, val: 10 }]",
 	);
@@ -140,7 +140,7 @@ fn test_ringbuffer_update_take() {
 fn test_ringbuffer_delete_take() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::rb { id: int4, val: int4 } WITH { capacity: 100 }");
+	t.admin("CREATE RINGBUFFER test::rb { id: int32, val: int32 } WITH { capacity: 100 }");
 	t.command(
 		"INSERT test::rb [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }, { id: 4, val: 10 }, { id: 5, val: 10 }]",
 	);
@@ -164,7 +164,7 @@ fn test_ringbuffer_delete_take() {
 fn test_ringbuffer_delete_take_zero() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::rb { id: int4, val: int4 } WITH { capacity: 100 }");
+	t.admin("CREATE RINGBUFFER test::rb { id: int32, val: int32 } WITH { capacity: 100 }");
 	t.command("INSERT test::rb [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }]");
 
 	let frames = t.command("DELETE test::rb FILTER { id > 0 } TAKE 0 RETURNING { id }");
@@ -183,7 +183,7 @@ fn test_ringbuffer_delete_take_zero() {
 fn test_ringbuffer_update_take_with_returning() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::rb { id: int4, val: int4 } WITH { capacity: 100 }");
+	t.admin("CREATE RINGBUFFER test::rb { id: int32, val: int32 } WITH { capacity: 100 }");
 	t.command(
 		"INSERT test::rb [{ id: 1, val: 10 }, { id: 2, val: 10 }, { id: 3, val: 10 }, { id: 4, val: 10 }, { id: 5, val: 10 }]",
 	);

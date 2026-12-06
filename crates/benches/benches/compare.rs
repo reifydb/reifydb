@@ -64,24 +64,24 @@ fn main() {
 	let repeats = env_usize("REPEATS", 20);
 	println!("rows={rows} repeats={repeats}");
 
-	let ints = || factory::int4("ints", (0..rows).map(|i| i as i32));
+	let ints = || factory::int32("ints", (0..rows).map(|i| i as i32));
 	let floats = || factory::float64("floats", (0..rows).map(|i| i as f64 * 0.5));
-	let floats4 = || factory::float4("floats4", (0..rows).map(|i| i as f32 * 0.5));
+	let floats4 = || factory::float32("floats4", (0..rows).map(|i| i as f32 * 0.5));
 	let strings = || factory::utf8("strings", (0..rows).map(|i| format!("k{i:08}")));
 
 	let mut report = BenchReport::new("compare");
-	bench_case(&mut report, "int4-int4", rows, repeats, ints(), ints());
+	bench_case(&mut report, "int32-int32", rows, repeats, ints(), ints());
 	bench_case(
 		&mut report,
-		"int4-int64",
+		"int32-int64",
 		rows,
 		repeats,
 		ints(),
 		factory::int64("int64", (0..rows).map(|i| i as i64)),
 	);
-	bench_case(&mut report, "int4-literal", rows, repeats, ints(), factory::int4("literal", vec![500]));
+	bench_case(&mut report, "int32-literal", rows, repeats, ints(), factory::int32("literal", vec![500]));
 	bench_case(&mut report, "float64-float64", rows, repeats, floats(), floats());
-	bench_case(&mut report, "float4-float4", rows, repeats, floats4(), floats4());
+	bench_case(&mut report, "float32-float32", rows, repeats, floats4(), floats4());
 	bench_case(&mut report, "utf8-utf8", rows, repeats, strings(), strings());
 	report.save();
 }

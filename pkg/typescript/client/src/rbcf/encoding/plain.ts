@@ -34,7 +34,7 @@ export function decodePlain(
         case "Int2":
             for (let i = 0; i < rowCount; i++) out[i] = readI16(data, i * 2).toString();
             return out;
-        case "Int4":
+        case "Int32":
             for (let i = 0; i < rowCount; i++) out[i] = readI32(data, i * 4).toString();
             return out;
         case "Int64":
@@ -49,7 +49,7 @@ export function decodePlain(
         case "Uint2":
             for (let i = 0; i < rowCount; i++) out[i] = readU16(data, i * 2).toString();
             return out;
-        case "Uint4":
+        case "Uint32":
             for (let i = 0; i < rowCount; i++) out[i] = readU32(data, i * 4).toString();
             return out;
         case "Uint64":
@@ -58,7 +58,7 @@ export function decodePlain(
         case "Uint128":
             for (let i = 0; i < rowCount; i++) out[i] = readU128(data, i * 16).toString();
             return out;
-        case "Float4":
+        case "Float32":
             for (let i = 0; i < rowCount; i++) out[i] = formatF32(readF32(data, i * 4));
             return out;
         case "Float64":
@@ -187,7 +187,7 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
         }
         case TYPE_CODE.Boolean:
             return { value: data[pos] !== 0 ? "true" : "false", nextPos: pos + 1 };
-        case TYPE_CODE.Float4:
+        case TYPE_CODE.Float32:
             return { value: formatF32(readF32(data, pos)), nextPos: pos + 4 };
         case TYPE_CODE.Float64:
             return { value: formatF64(readF64(data, pos)), nextPos: pos + 8 };
@@ -195,7 +195,7 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
             return { value: readI8(data, pos).toString(), nextPos: pos + 1 };
         case TYPE_CODE.Int2:
             return { value: readI16(data, pos).toString(), nextPos: pos + 2 };
-        case TYPE_CODE.Int4:
+        case TYPE_CODE.Int32:
             return { value: readI32(data, pos).toString(), nextPos: pos + 4 };
         case TYPE_CODE.Int64:
             return { value: readI64(data, pos).toString(), nextPos: pos + 8 };
@@ -205,7 +205,7 @@ export function decodeAnyValue(data: Uint8Array, pos: number): { value: string; 
             return { value: data[pos].toString(), nextPos: pos + 1 };
         case TYPE_CODE.Uint2:
             return { value: readU16(data, pos).toString(), nextPos: pos + 2 };
-        case TYPE_CODE.Uint4:
+        case TYPE_CODE.Uint32:
             return { value: readU32(data, pos).toString(), nextPos: pos + 4 };
         case TYPE_CODE.Uint64:
             return { value: readU64(data, pos).toString(), nextPos: pos + 8 };

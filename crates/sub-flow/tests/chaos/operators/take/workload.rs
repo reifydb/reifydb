@@ -49,7 +49,7 @@ impl TakeRow {
 	/// The row number as it is carried in the identity column. i32 is wide enough: a sweep runs tens
 	/// of steps with batches in the single digits, so the corpus never approaches the bound.
 	pub fn identity(&self) -> i32 {
-		i32::try_from(self.number.0).expect("a corpus row number fits an int4")
+		i32::try_from(self.number.0).expect("a corpus row number fits an int32")
 	}
 }
 

@@ -40,9 +40,9 @@ fn option_shape_and_nones_are_preserved() {
 	let inner = int2("value", [1, 2, 3]);
 	let data = with_nulls(inner, NullBuffer::new(BooleanBuffer::from(vec![true, false, true]))).unwrap();
 	let input = ColumnView::try_from(&data).unwrap();
-	let cast = coerce_column(&ctx, &input, ValueType::Int4, CoerceMode::Error).unwrap();
+	let cast = coerce_column(&ctx, &input, ValueType::Int32, CoerceMode::Error).unwrap();
 	let view = ColumnView::try_from(&cast).unwrap();
-	assert_eq!(view.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(view.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 	assert!(view.is_defined(0));
 	assert!(!view.is_defined(1));
 	assert!(view.is_defined(2));
@@ -54,6 +54,6 @@ fn promote_all_folds_canonically() {
 		promote_all([ValueType::Int1, ValueType::Int1]),
 		ValueType::promote(ValueType::Int1, ValueType::Int1)
 	);
-	assert_eq!(promote_all([ValueType::Float4, ValueType::Float64]), ValueType::Float64);
+	assert_eq!(promote_all([ValueType::Float32, ValueType::Float64]), ValueType::Float64);
 	assert_eq!(promote_all(Vec::<ValueType>::new()), ValueType::Float64);
 }

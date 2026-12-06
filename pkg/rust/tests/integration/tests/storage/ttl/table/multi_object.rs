@@ -19,7 +19,7 @@ fn every_table_drains_when_one_tick_reaches_only_one_of_them() {
 	db.admin("create namespace test");
 	for name in ["a", "b", "c"] {
 		db.admin(&format!(
-			"create table test::{name} {{ n: int4 }} with {{ time: processing, row: {{ ttl: 1s }} }}"
+			"create table test::{name} {{ n: int32 }} with {{ time: processing, row: {{ ttl: 1s }} }}"
 		));
 		db.command(&rows(&format!("test::{name}"), 3));
 	}
@@ -38,8 +38,8 @@ fn a_small_table_is_not_starved_by_a_large_one() {
 
 	let mut db = ttl_db(&path, one_row_per_tick());
 	db.admin("create namespace test");
-	db.admin("create table test::big { n: int4 } with { time: processing, row: { ttl: 1s } }");
-	db.admin("create table test::small { n: int4 } with { time: processing, row: { ttl: 1s } }");
+	db.admin("create table test::big { n: int32 } with { time: processing, row: { ttl: 1s } }");
+	db.admin("create table test::small { n: int32 } with { time: processing, row: { ttl: 1s } }");
 	db.command(&rows("test::big", 20));
 	db.command(&rows("test::small", 2));
 
@@ -56,8 +56,8 @@ fn a_table_without_a_ttl_is_never_touched() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
-	db.admin("create table test::timed { n: int4 } with { time: processing, row: { ttl: 1s } }");
-	db.admin("create table test::untimed { n: int4 }");
+	db.admin("create table test::timed { n: int32 } with { time: processing, row: { ttl: 1s } }");
+	db.admin("create table test::untimed { n: int32 }");
 	db.command(&rows("test::timed", 3));
 	db.command(&rows("test::untimed", 3));
 

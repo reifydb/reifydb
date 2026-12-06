@@ -10,17 +10,17 @@ const OPERANDS: [&str; 14] = [
 	"2",
 	"300",
 	"cast(2, int64)",
-	"cast(2, uint4)",
+	"cast(2, uint32)",
 	"2.5",
 	"cast(-0.0, float64)",
 	"cast(0.0, float64)",
-	"cast(2, float4)",
+	"cast(2, float32)",
 	"cast(1.5, decimal)",
 	"\"a\"",
 	"\"b\"",
 	"true",
 	"none",
-	"cast(none, int4)",
+	"cast(none, int32)",
 ];
 
 #[test]
@@ -44,7 +44,7 @@ fn a_column_compared_with_one_value_in_a_function_answers_as_the_query_does_on_e
 	// The single value must be repeated to every row, otherwise the answer covers one row or errors on length.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, a: Option(int4) }");
+	t.admin("CREATE TABLE test::t { id: int32, a: Option(int32) }");
 	t.command("INSERT test::t [{ id: 1, a: 1 }, { id: 2, a: 5 }, { id: 3, a: none }, { id: 4, a: 9 }]");
 	for op in OPERATORS {
 		for (left, right) in [("5", "a"), ("a", "5")] {

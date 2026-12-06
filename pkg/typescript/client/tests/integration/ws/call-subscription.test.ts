@@ -37,8 +37,8 @@ describe('WebSocket Call Subscriptions', () => {
         it('should subscribe to multiple queries in one call', async () => {
             const tableA = createTestTableName('batch_a');
             const tableB = createTestTableName('batch_b');
-            await createTestTable(wsClient, tableA, ['id Int4', 'name Utf8']);
-            await createTestTable(wsClient, tableB, ['id Int4', 'value Int4']);
+            await createTestTable(wsClient, tableA, ['id Int32', 'name Utf8']);
+            await createTestTable(wsClient, tableB, ['id Int32', 'value Int32']);
 
             const trackerA = createCallbackTracker();
             const trackerB = createCallbackTracker();
@@ -72,7 +72,7 @@ describe('WebSocket Call Subscriptions', () => {
 
         it('should unsubscribe a list and clear state', async () => {
             const tableName = createTestTableName('batch_unsub');
-            await createTestTable(wsClient, tableName, ['id Int4']);
+            await createTestTable(wsClient, tableName, ['id Int32']);
 
             const tracker = createCallbackTracker();
             const ids = await wsClient.subscribe([
@@ -102,8 +102,8 @@ describe('WebSocket Call Subscriptions', () => {
         it('should route INSERTs to the correct subscription callback', async () => {
             const tableA = createTestTableName('batch_route_a');
             const tableB = createTestTableName('batch_route_b');
-            await createTestTable(wsClient, tableA, ['id Int4', 'name Utf8']);
-            await createTestTable(wsClient, tableB, ['id Int4', 'value Int4']);
+            await createTestTable(wsClient, tableA, ['id Int32', 'name Utf8']);
+            await createTestTable(wsClient, tableB, ['id Int32', 'value Int32']);
 
             const shapeA = Shape.object({ id: Shape.number(), name: Shape.string() });
             const shapeB = Shape.object({ id: Shape.number(), value: Shape.number() });
@@ -148,8 +148,8 @@ describe('WebSocket Call Subscriptions', () => {
         it('should dispatch UPDATE and REMOVE to the right subscriptions', async () => {
             const tableA = createTestTableName('batch_upd_a');
             const tableB = createTestTableName('batch_upd_b');
-            await createTestTable(wsClient, tableA, ['id Int4', 'name Utf8']);
-            await createTestTable(wsClient, tableB, ['id Int4', 'name Utf8']);
+            await createTestTable(wsClient, tableA, ['id Int32', 'name Utf8']);
+            await createTestTable(wsClient, tableB, ['id Int32', 'name Utf8']);
 
             const shape = Shape.object({ id: Shape.number(), name: Shape.string() });
 
@@ -222,8 +222,8 @@ describe('WebSocket Call Subscriptions', () => {
         it('should coalesce simultaneous writes across subscriptions', async () => {
             const tableA = createTestTableName('batch_coal_a');
             const tableB = createTestTableName('batch_coal_b');
-            await createTestTable(wsClient, tableA, ['id Int4']);
-            await createTestTable(wsClient, tableB, ['id Int4']);
+            await createTestTable(wsClient, tableA, ['id Int32']);
+            await createTestTable(wsClient, tableB, ['id Int32']);
 
             const shape = Shape.object({ id: Shape.number() });
             const trackerA = createCallbackTracker(shape);
@@ -250,7 +250,7 @@ describe('WebSocket Call Subscriptions', () => {
 
         it('should stop invoking callbacks after unsubscribe', async () => {
             const tableName = createTestTableName('batch_silence');
-            await createTestTable(wsClient, tableName, ['id Int4']);
+            await createTestTable(wsClient, tableName, ['id Int32']);
 
             const shape = Shape.object({ id: Shape.number() });
             const tracker = createCallbackTracker(shape);
@@ -287,11 +287,11 @@ describe('WebSocket Call Subscriptions', () => {
             const tableZ = createTestTableName('conc_z');
             const tableW = createTestTableName('conc_w');
             const tableS = createTestTableName('conc_single');
-            await createTestTable(wsClient, tableX, ['id Int4']);
-            await createTestTable(wsClient, tableY, ['id Int4']);
-            await createTestTable(wsClient, tableZ, ['id Int4']);
-            await createTestTable(wsClient, tableW, ['id Int4']);
-            await createTestTable(wsClient, tableS, ['id Int4']);
+            await createTestTable(wsClient, tableX, ['id Int32']);
+            await createTestTable(wsClient, tableY, ['id Int32']);
+            await createTestTable(wsClient, tableZ, ['id Int32']);
+            await createTestTable(wsClient, tableW, ['id Int32']);
+            await createTestTable(wsClient, tableS, ['id Int32']);
 
             const shape = Shape.object({ id: Shape.number() });
             const trackerX = createCallbackTracker(shape);
@@ -395,8 +395,8 @@ describe('WebSocket Call Subscriptions', () => {
 
             const tableA = createTestTableName('batch_rbcf_a');
             const tableB = createTestTableName('batch_rbcf_b');
-            await createTestTable(wsClient, tableA, ['id Int4']);
-            await createTestTable(wsClient, tableB, ['id Int4']);
+            await createTestTable(wsClient, tableA, ['id Int32']);
+            await createTestTable(wsClient, tableB, ['id Int32']);
 
             const shape = Shape.object({ id: Shape.number() });
             const trackerA = createCallbackTracker(shape);
@@ -437,7 +437,7 @@ describe('WebSocket Call Subscriptions', () => {
         // single-frame push, which hid the bug. The fix dispatches every frame.
         it('delivers every row when linger coalesces multiple changes into one push', async () => {
             const table = createTestTableName('linger_coalesce');
-            await createTestTable(wsClient, table, ['id Int4']);
+            await createTestTable(wsClient, table, ['id Int32']);
 
             const shape = Shape.object({ id: Shape.number() });
             const tracker = createCallbackTracker(shape);

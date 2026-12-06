@@ -26,7 +26,7 @@ fn test_from_u128_u2() {
 
 #[test]
 fn test_from_u128_u4() {
-	let id = DictionaryEntryId::from_u128(100_000, ValueType::Uint4).unwrap();
+	let id = DictionaryEntryId::from_u128(100_000, ValueType::Uint32).unwrap();
 	assert_eq!(id, DictionaryEntryId::U4(100_000));
 	assert_eq!(id.to_u128(), 100_000);
 }

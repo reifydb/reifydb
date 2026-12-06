@@ -6,12 +6,12 @@ use crate::sort::SortDirection;
 
 #[test]
 fn test_single_field_int() {
-	let layout = IndexShape::new(&[ValueType::Int4], &[SortDirection::Asc]).unwrap();
+	let layout = IndexShape::new(&[ValueType::Int32], &[SortDirection::Asc]).unwrap();
 
 	assert_eq!(layout.bitvec_size, 1);
 	assert_eq!(layout.fields.len(), 1);
 	assert_eq!(layout.fields[0].offset, 4);
-	assert_eq!(layout.fields[0].value, ValueType::Int4);
+	assert_eq!(layout.fields[0].value, ValueType::Int32);
 	assert_eq!(layout.fields[0].direction, SortDirection::Asc);
 	assert_eq!(layout.alignment, 4);
 	assert_eq!(layout.total_size, 8);
@@ -20,7 +20,7 @@ fn test_single_field_int() {
 #[test]
 fn test_multiple_fields_mixed_directions() {
 	let layout = IndexShape::new(
-		&[ValueType::Int4, ValueType::Int64, ValueType::Uint64],
+		&[ValueType::Int32, ValueType::Int64, ValueType::Uint64],
 		&[SortDirection::Desc, SortDirection::Asc, SortDirection::Asc],
 	)
 	.unwrap();
@@ -28,7 +28,7 @@ fn test_multiple_fields_mixed_directions() {
 	assert_eq!(layout.bitvec_size, 1);
 	assert_eq!(layout.fields.len(), 3);
 
-	assert_eq!(layout.fields[0].value, ValueType::Int4);
+	assert_eq!(layout.fields[0].value, ValueType::Int32);
 	assert_eq!(layout.fields[0].direction, SortDirection::Desc);
 
 	assert_eq!(layout.fields[1].value, ValueType::Int64);
@@ -42,7 +42,7 @@ fn test_multiple_fields_mixed_directions() {
 
 #[test]
 fn test_reject_variable_length_types() {
-	let result = IndexShape::new(&[ValueType::Int4, ValueType::Utf8], &[SortDirection::Asc, SortDirection::Asc]);
+	let result = IndexShape::new(&[ValueType::Int32, ValueType::Utf8], &[SortDirection::Asc, SortDirection::Asc]);
 	assert!(result.is_err());
 
 	let result = IndexShape::new(&[ValueType::Blob], &[SortDirection::Desc]);
@@ -51,7 +51,7 @@ fn test_reject_variable_length_types() {
 
 #[test]
 fn test_allocate_key() {
-	let layout = IndexShape::new(&[ValueType::Bool, ValueType::Int4], &[SortDirection::Asc, SortDirection::Desc])
+	let layout = IndexShape::new(&[ValueType::Bool, ValueType::Int32], &[SortDirection::Asc, SortDirection::Desc])
 		.unwrap();
 
 	let key = layout.allocate_key();

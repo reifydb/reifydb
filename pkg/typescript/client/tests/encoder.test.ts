@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {encodeValue, encodeParams} from '../src/encoder';
 import {
-    NONE_VALUE, NoneValue, Int4Value, BoolValue, Utf8Value, Float64Value, Option, noneMarker
+    NONE_VALUE, NoneValue, Int32Value, BoolValue, Utf8Value, Float64Value, Option, noneMarker
 } from '@reifydb/core';
 
 describe('encodeValue', () => {
@@ -16,8 +16,8 @@ describe('encodeValue', () => {
     });
 
     it('should encode a typed NoneValue via .encode() as the Option of its inner type', () => {
-        const result = encodeValue(new NoneValue('Int4'));
-        expect(result.type).toEqual({Option: 'Int4'});
+        const result = encodeValue(new NoneValue('Int32'));
+        expect(result.type).toEqual({Option: 'Int32'});
         expect(result.value).toBe(NONE_VALUE);
     });
 
@@ -26,33 +26,33 @@ describe('encodeValue', () => {
     });
 
     it('should encode Option.some over base types with the type wrapped in one Option layer', () => {
-        expect(encodeValue(Option.some(new Int4Value(42)))).toEqual({type: {Option: 'Int4'}, value: '42'});
+        expect(encodeValue(Option.some(new Int32Value(42)))).toEqual({type: {Option: 'Int32'}, value: '42'});
         expect(encodeValue(Option.some(new Utf8Value('hello')))).toEqual({type: {Option: 'Utf8'}, value: 'hello'});
         expect(encodeValue(Option.some(new BoolValue(true)))).toEqual({type: {Option: 'Bool'}, value: 'true'});
         expect(encodeValue(Option.some(new Float64Value(3.14)))).toEqual({type: {Option: 'Float64'}, value: '3.14'});
     });
 
     it('should encode Option.none as the Option of the inner type with the bare none marker', () => {
-        expect(encodeValue(Option.none('Int4'))).toEqual({type: {Option: 'Int4'}, value: NONE_VALUE});
+        expect(encodeValue(Option.none('Int32'))).toEqual({type: {Option: 'Int32'}, value: NONE_VALUE});
         expect(encodeValue(Option.none('Utf8'))).toEqual({type: {Option: 'Utf8'}, value: NONE_VALUE});
     });
 
     it('should encode nested Options with one Option layer per level and the none marker at its depth', () => {
-        expect(encodeValue(Option.some(Option.some(new Int4Value(1))))).toEqual({type: {Option: {Option: 'Int4'}}, value: '1'});
-        expect(encodeValue(Option.some(Option.none('Int4')))).toEqual({type: {Option: {Option: 'Int4'}}, value: noneMarker(1)});
-        expect(encodeValue(Option.none({Option: 'Int4'}))).toEqual({type: {Option: {Option: 'Int4'}}, value: NONE_VALUE});
+        expect(encodeValue(Option.some(Option.some(new Int32Value(1))))).toEqual({type: {Option: {Option: 'Int32'}}, value: '1'});
+        expect(encodeValue(Option.some(Option.none('Int32')))).toEqual({type: {Option: {Option: 'Int32'}}, value: noneMarker(1)});
+        expect(encodeValue(Option.none({Option: 'Int32'}))).toEqual({type: {Option: {Option: 'Int32'}}, value: NONE_VALUE});
     });
 
-    it('should encode a none Int4 as an option carrying NONE_VALUE', () => {
-        // a none travels as an option type, so a bare Int4 can never carry the marker
-        const result = encodeValue(new NoneValue('Int4'));
-        expect(result.type).toEqual({Option: 'Int4'});
+    it('should encode a none Int32 as an option carrying NONE_VALUE', () => {
+        // a none travels as an option type, so a bare Int32 can never carry the marker
+        const result = encodeValue(new NoneValue('Int32'));
+        expect(result.type).toEqual({Option: 'Int32'});
         expect(result.value).toBe(NONE_VALUE);
     });
 
-    it('should encode Int4Value with value', () => {
-        const result = encodeValue(new Int4Value(42));
-        expect(result.type).toBe('Int4');
+    it('should encode Int32Value with value', () => {
+        const result = encodeValue(new Int32Value(42));
+        expect(result.type).toBe('Int32');
         expect(result.value).toBe('42');
     });
 
@@ -81,9 +81,9 @@ describe('encodeValue', () => {
         expect(result.value).toBe('42');
     });
 
-    it('should encode large number as Int4', () => {
+    it('should encode large number as Int32', () => {
         const result = encodeValue(100000);
-        expect(result.type).toBe('Int4');
+        expect(result.type).toBe('Int32');
         expect(result.value).toBe('100000');
     });
 
@@ -141,25 +141,25 @@ describe('encodeParams', () => {
     });
 
     it('should encode ordinal Option params', () => {
-        expect(encodeParams([Option.some(new Int4Value(42)), Option.none('Utf8'), Option.some(Option.none('Int4')), Option.none({Option: 'Int4'})])).toEqual([
-            {type: {id: 'Option', underlying: {id: 'Int4'}}, value: '42'},
+        expect(encodeParams([Option.some(new Int32Value(42)), Option.none('Utf8'), Option.some(Option.none('Int32')), Option.none({Option: 'Int32'})])).toEqual([
+            {type: {id: 'Option', underlying: {id: 'Int32'}}, value: '42'},
             {type: {id: 'Option', underlying: {id: 'Utf8'}}, value: NONE_VALUE},
-            {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int4'}}}, value: noneMarker(1)},
-            {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int4'}}}, value: NONE_VALUE},
+            {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: noneMarker(1)},
+            {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: NONE_VALUE},
         ]);
     });
 
     it('should encode named Option params', () => {
         expect(encodeParams({
-            count: Option.some(new Int4Value(42)),
+            count: Option.some(new Int32Value(42)),
             name: Option.none('Utf8'),
-            inner: Option.some(Option.some(new Int4Value(1))),
-            outer: Option.none({Option: 'Int4'}),
+            inner: Option.some(Option.some(new Int32Value(1))),
+            outer: Option.none({Option: 'Int32'}),
         })).toEqual({
-            count: {type: {id: 'Option', underlying: {id: 'Int4'}}, value: '42'},
+            count: {type: {id: 'Option', underlying: {id: 'Int32'}}, value: '42'},
             name: {type: {id: 'Option', underlying: {id: 'Utf8'}}, value: NONE_VALUE},
-            inner: {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int4'}}}, value: '1'},
-            outer: {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int4'}}}, value: NONE_VALUE},
+            inner: {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: '1'},
+            outer: {type: {id: 'Option', underlying: {id: 'Option', underlying: {id: 'Int32'}}}, value: NONE_VALUE},
         });
     });
 

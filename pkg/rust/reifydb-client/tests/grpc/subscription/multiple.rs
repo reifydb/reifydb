@@ -25,8 +25,8 @@ fn test_multiple_subscriptions_different_tables() {
 
 		let table1 = unique_table_name("sub_multi_t1");
 		let table2 = unique_table_name("sub_multi_t2");
-		create_test_table(&client, &table1, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
-		create_test_table(&client, &table2, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+		create_test_table(&client, &table1, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table2, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 
 		let mut sub1 = client
 			.subscribe(&[SubscribeItem::new(
@@ -76,7 +76,7 @@ fn test_multiple_subscriptions_same_table() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_same_table");
-		create_test_table(&client, &table, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
 
 		let mut sub1 = client
 			.subscribe(&[SubscribeItem::new(
@@ -130,8 +130,8 @@ fn test_changes_routed_to_correct_subscription() {
 
 		let table1 = unique_table_name("sub_route_t1");
 		let table2 = unique_table_name("sub_route_t2");
-		create_test_table(&client, &table1, &[("id", "int4")]).await.unwrap();
-		create_test_table(&client, &table2, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table1, &[("id", "int32")]).await.unwrap();
+		create_test_table(&client, &table2, &[("id", "int32")]).await.unwrap();
 
 		let mut sub1 = client
 			.subscribe(&[SubscribeItem::new(
@@ -157,7 +157,7 @@ fn test_changes_routed_to_correct_subscription() {
 
 		let frame = &change1.unwrap().changes[0].frame;
 		let id_col = find_column(frame, "id").unwrap();
-		assert_eq!(id_col.get_value(0), Value::Int4(100));
+		assert_eq!(id_col.get_value(0), Value::Int32(100));
 
 		let change2 = recv_with_timeout(&mut sub2, 500).await;
 		assert!(change2.is_none(), "Sub2 should NOT receive change for table1 insert");
@@ -184,8 +184,8 @@ fn one_stream_routes_each_entry_to_its_own_handle() {
 
 		let table_a = unique_table_name("sub_one_stream_a");
 		let table_b = unique_table_name("sub_one_stream_b");
-		create_test_table(&client, &table_a, &[("id", "int4")]).await.unwrap();
-		create_test_table(&client, &table_b, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table_a, &[("id", "int32")]).await.unwrap();
+		create_test_table(&client, &table_b, &[("id", "int32")]).await.unwrap();
 
 		let query_a = format!("from test::{}", table_a);
 		let query_b = format!("from test::{}", table_b);
@@ -204,11 +204,11 @@ fn one_stream_routes_each_entry_to_its_own_handle() {
 
 		let change_a = recv_with_timeout(&mut handles[0], 5000).await.expect("handle 0 should receive A's row");
 		let id_a = find_column(&change_a.changes[0].frame, "id").unwrap();
-		assert_eq!(id_a.get_value(0), Value::Int4(1), "handle 0 must see only table A's row");
+		assert_eq!(id_a.get_value(0), Value::Int32(1), "handle 0 must see only table A's row");
 
 		let change_b = recv_with_timeout(&mut handles[1], 5000).await.expect("handle 1 should receive B's row");
 		let id_b = find_column(&change_b.changes[0].frame, "id").unwrap();
-		assert_eq!(id_b.get_value(0), Value::Int4(2), "handle 1 must see only table B's row");
+		assert_eq!(id_b.get_value(0), Value::Int32(2), "handle 1 must see only table B's row");
 
 		assert!(
 			recv_with_timeout(&mut handles[0], 500).await.is_none(),

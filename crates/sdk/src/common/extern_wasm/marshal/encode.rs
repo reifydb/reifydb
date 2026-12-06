@@ -44,16 +44,16 @@ pub(crate) fn marshal_column_data_bytes_to_buf(buf: &mut Vec<u8>, view: &ColumnV
 			(offset, byte_count as u32, 0, 0)
 		}
 
-		ViewData::Float4(container) => marshal_numeric_to_buf(buf, container.values()),
+		ViewData::Float32(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Float64(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Int1(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Int2(container) => marshal_numeric_to_buf(buf, container.values()),
-		ViewData::Int4(container) => marshal_numeric_to_buf(buf, container.values()),
+		ViewData::Int32(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Int64(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Int128(container) => marshal_numeric_to_buf(buf, &wides::<i128>(container)),
 		ViewData::Uint1(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Uint2(container) => marshal_numeric_to_buf(buf, container.values()),
-		ViewData::Uint4(container) => marshal_numeric_to_buf(buf, container.values()),
+		ViewData::Uint32(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Uint64(container) => marshal_numeric_to_buf(buf, container.values()),
 		ViewData::Uint128(container) => marshal_numeric_to_buf(buf, &wides::<u128>(container)),
 

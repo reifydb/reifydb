@@ -48,7 +48,7 @@ fn builder_float_push_canonicalizes() {
 	let (_, array) = builder.finish("c");
 	assert_eq!(f64_bits(&array), expected_f64());
 
-	let mut builder = ColumnBuilder::with_capacity(ValueType::Float4, 4);
+	let mut builder = ColumnBuilder::with_capacity(ValueType::Float32, 4);
 	for v in raw_f32() {
 		builder.push(v);
 	}
@@ -62,7 +62,7 @@ fn factory_float_columns_canonicalize() {
 	let (_, array) = factory::float64("c", raw_f64());
 	assert_eq!(f64_bits(&array), expected_f64());
 
-	let (_, array) = factory::float4("c", raw_f32());
+	let (_, array) = factory::float32("c", raw_f32());
 	assert_eq!(f32_bits(&array), expected_f32());
 }
 
@@ -72,6 +72,6 @@ fn factory_float_columns_with_bitvec_canonicalize() {
 	let (_, array) = factory::float64_with_bitvec("c", raw_f64(), vec![true; 4]);
 	assert_eq!(f64_bits(&array), expected_f64());
 
-	let (_, array) = factory::float4_with_bitvec("c", raw_f32(), vec![true; 4]);
+	let (_, array) = factory::float32_with_bitvec("c", raw_f32(), vec![true; 4]);
 	assert_eq!(f32_bits(&array), expected_f32());
 }

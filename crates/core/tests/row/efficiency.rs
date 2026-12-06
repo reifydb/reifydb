@@ -16,9 +16,9 @@ fn test_large_row() {
 				0 => ValueType::Bool,
 				1 => ValueType::Int1,
 				2 => ValueType::Int2,
-				3 => ValueType::Int4,
+				3 => ValueType::Int32,
 				4 => ValueType::Int64,
-				5 => ValueType::Float4,
+				5 => ValueType::Float32,
 				6 => ValueType::Float64,
 				7 => ValueType::Date,
 				8 => ValueType::Uuid4,
@@ -118,7 +118,7 @@ fn test_memory_efficiency() {
 		RowFamily::Pod,
 		&[
 			ValueType::Bool,    // 1 bit validity + 1 byte
-			ValueType::Int4,    // 1 bit validity + 4 bytes
+			ValueType::Int32,   // 1 bit validity + 4 bytes
 			ValueType::Float64, // 1 bit validity + 8 bytes
 		],
 	);

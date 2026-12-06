@@ -3,13 +3,13 @@
 import {describe, expectTypeOf, it} from 'vitest';
 import {Shape} from '../../src/shape/builder';
 import {InferShape} from '../../src/shape';
-import {Int4Value, Option} from '../../src/value';
+import {Int32Value, Option} from '../../src/value';
 
 describe('InferShape', () => {
     it('maps a nested option to a nested Option type', () => {
-        const shape = Shape.option(Shape.option(Shape.int4Value()));
-        expectTypeOf<InferShape<typeof shape>>().toEqualTypeOf<Option<Option<Int4Value>>>();
-        const row = Shape.object({n: Shape.option(Shape.int4())});
+        const shape = Shape.option(Shape.option(Shape.int32Value()));
+        expectTypeOf<InferShape<typeof shape>>().toEqualTypeOf<Option<Option<Int32Value>>>();
+        const row = Shape.object({n: Shape.option(Shape.int32())});
         expectTypeOf<InferShape<typeof row>>().toEqualTypeOf<{n: Option<number>}>();
     });
 });

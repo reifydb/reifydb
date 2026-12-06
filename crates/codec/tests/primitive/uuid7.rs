@@ -105,7 +105,7 @@ fn test_mixed_with_other_types() {
 	let (mock, clock, rng) = test_clock_and_rng();
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Uuid7, ValueType::Bool, ValueType::Uuid7, ValueType::Int4],
+		&[ValueType::Uuid7, ValueType::Bool, ValueType::Uuid7, ValueType::Int32],
 	);
 	let mut row = shape.allocate_pod();
 

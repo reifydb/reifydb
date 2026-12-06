@@ -10,7 +10,7 @@ const RESERVED: &str = "QUERY_016";
 fn seeded() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, v: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32, v: int32 }");
 	t.command("INSERT test::t [{ id: 1, v: 10 }, { id: 2, v: 20 }]");
 	t
 }
@@ -52,15 +52,15 @@ fn query_reserved(t: &TestEngine, rql: &str, name: &str) {
 fn create_table_rejects_a_hash_column() {
 	// A table column named #x would shadow or fake a system column on every scan of the table.
 	let t = seeded();
-	admin_reserved(&t, "CREATE TABLE test::a { id: int4, `#x`: int4 }", "#x");
-	admin_reserved(&t, "CREATE TABLE test::b { id: int4, #rownum: int4 }", "#rownum");
+	admin_reserved(&t, "CREATE TABLE test::a { id: int32, `#x`: int32 }", "#x");
+	admin_reserved(&t, "CREATE TABLE test::b { id: int32, #rownum: int32 }", "#rownum");
 }
 
 #[test]
 fn create_ringbuffer_rejects_a_hash_column() {
 	// A ringbuffer column named #x would be read back as a system column.
 	let t = seeded();
-	admin_reserved(&t, "CREATE RINGBUFFER test::r { id: int4, `#x`: int4 } WITH { capacity: 10 }", "#x");
+	admin_reserved(&t, "CREATE RINGBUFFER test::r { id: int32, `#x`: int32 } WITH { capacity: 10 }", "#x");
 }
 
 #[test]
@@ -74,29 +74,29 @@ fn create_series_rejects_a_hash_column() {
 fn create_deferred_view_rejects_a_hash_column() {
 	// A deferred view column named #x would be read back as a system column.
 	let t = seeded();
-	admin_reserved(&t, "CREATE DEFERRED VIEW test::v { id: int4, `#x`: int4 } AS { FROM test::t }", "#x");
+	admin_reserved(&t, "CREATE DEFERRED VIEW test::v { id: int32, `#x`: int32 } AS { FROM test::t }", "#x");
 }
 
 #[test]
 fn create_transactional_view_rejects_a_hash_column() {
 	// A transactional view column named #x would be read back as a system column.
 	let t = seeded();
-	admin_reserved(&t, "CREATE TRANSACTIONAL VIEW test::v { id: int4, `#x`: int4 } AS { FROM test::t }", "#x");
+	admin_reserved(&t, "CREATE TRANSACTIONAL VIEW test::v { id: int32, `#x`: int32 } AS { FROM test::t }", "#x");
 }
 
 #[test]
 fn create_queue_rejects_a_hash_column() {
 	// A queue column named #x would be read back as a system column.
 	let t = seeded();
-	admin_reserved(&t, "CREATE QUEUE test::q { id: int4, `#x`: int4 } WITH { fifo: {} }", "#x");
+	admin_reserved(&t, "CREATE QUEUE test::q { id: int32, `#x`: int32 } WITH { fifo: {} }", "#x");
 }
 
 #[test]
 fn alter_table_add_column_rejects_a_hash_column() {
 	// Adding the column later must not bypass the check create table makes.
 	let t = seeded();
-	admin_reserved(&t, "ALTER TABLE test::t ADD COLUMN `#x`: int4", "#x");
-	admin_reserved(&t, "ALTER TABLE test::t ADD COLUMN #rownum: int4", "#rownum");
+	admin_reserved(&t, "ALTER TABLE test::t ADD COLUMN `#x`: int32", "#x");
+	admin_reserved(&t, "ALTER TABLE test::t ADD COLUMN #rownum: int32", "#rownum");
 }
 
 #[test]

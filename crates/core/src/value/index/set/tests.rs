@@ -103,7 +103,7 @@ mod i32 {
 
 	#[test]
 	fn test_asc() {
-		let layout = IndexShape::new(&[ValueType::Int4], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Int32], &[SortDirection::Asc]).unwrap();
 		let mut key_neg = layout.allocate_key();
 		let mut key_zero = layout.allocate_key();
 		let mut key_pos = layout.allocate_key();
@@ -126,7 +126,7 @@ mod i32 {
 
 	#[test]
 	fn test_desc() {
-		let layout = IndexShape::new(&[ValueType::Int4], &[SortDirection::Desc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Int32], &[SortDirection::Desc]).unwrap();
 		let mut key_neg = layout.allocate_key();
 		let mut key_zero = layout.allocate_key();
 		let mut key_pos = layout.allocate_key();
@@ -232,7 +232,7 @@ mod u32 {
 
 	#[test]
 	fn test_asc() {
-		let layout = IndexShape::new(&[ValueType::Uint4], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Uint32], &[SortDirection::Asc]).unwrap();
 		let mut key = layout.allocate_key();
 
 		layout.set_u32(&mut key, 0, 0x12345678u32);
@@ -244,7 +244,7 @@ mod u32 {
 
 	#[test]
 	fn test_desc() {
-		let layout = IndexShape::new(&[ValueType::Uint4], &[SortDirection::Desc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Uint32], &[SortDirection::Desc]).unwrap();
 		let mut key = layout.allocate_key();
 
 		layout.set_u32(&mut key, 0, 0x12345678u32);
@@ -290,7 +290,7 @@ mod f32 {
 
 	#[test]
 	fn test_asc() {
-		let layout = IndexShape::new(&[ValueType::Float4], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Float32], &[SortDirection::Asc]).unwrap();
 		let mut key_neg = layout.allocate_key();
 		let mut key_zero = layout.allocate_key();
 		let mut key_pos = layout.allocate_key();
@@ -313,7 +313,7 @@ mod f32 {
 
 	#[test]
 	fn test_desc() {
-		let layout = IndexShape::new(&[ValueType::Float4], &[SortDirection::Desc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Float32], &[SortDirection::Desc]).unwrap();
 		let mut key_neg = layout.allocate_key();
 		let mut key_pos = layout.allocate_key();
 
@@ -333,7 +333,7 @@ mod f32 {
 	#[cfg(reifydb_assertions)]
 	#[should_panic(expected = "is not canonical")]
 	fn test_negative_zero_panics() {
-		let layout = IndexShape::new(&[ValueType::Float4], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Float32], &[SortDirection::Asc]).unwrap();
 		let mut key = layout.allocate_key();
 		layout.set_f32(&mut key, 0, -0.0f32);
 	}
@@ -342,7 +342,7 @@ mod f32 {
 	#[cfg(reifydb_assertions)]
 	#[should_panic(expected = "is not canonical")]
 	fn test_negative_nan_panics() {
-		let layout = IndexShape::new(&[ValueType::Float4], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Float32], &[SortDirection::Asc]).unwrap();
 		let mut key = layout.allocate_key();
 		layout.set_f32(&mut key, 0, f32::from_bits(f32::NAN.to_bits() | 0x8000_0000));
 	}
@@ -477,7 +477,7 @@ mod composite {
 	#[test]
 	fn test_mixed_directions() {
 		let layout = IndexShape::new(
-			&[ValueType::Int4, ValueType::Uint64],
+			&[ValueType::Int32, ValueType::Uint64],
 			&[SortDirection::Desc, SortDirection::Asc],
 		)
 		.unwrap();
@@ -709,7 +709,7 @@ mod undefined {
 
 	#[test]
 	fn test_undefined() {
-		let layout = IndexShape::new(&[ValueType::Int4], &[SortDirection::Asc]).unwrap();
+		let layout = IndexShape::new(&[ValueType::Int32], &[SortDirection::Asc]).unwrap();
 		let mut key = layout.allocate_key();
 
 		layout.set_i32(&mut key, 0, 42i32);

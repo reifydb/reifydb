@@ -32,11 +32,11 @@ fn await_agg_group(db: &TestDb, region: &str, want: Option<(i64, i32)>) -> Optio
 
 fn create_events_table(db: &TestDb) {
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
 }
 
 fn create_agg_over_rb(db: &TestDb) {
-	db.admin("CREATE DEFERRED VIEW test::agg { region: utf8, c: int64, s: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::agg { region: utf8, c: int64, s: int32 } \
 		 AS { FROM test::rb AGGREGATE { c: math::count(region), s: math::sum(n) } BY { region } }");
 }
 
@@ -46,7 +46,7 @@ fn global_eviction_retracts_the_downstream_aggregate() {
 	// removes a prior batch's row, which is the storage read-back path.
 	let db = setup();
 	create_events_table(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2 } AS { FROM test::events }");
 	create_agg_over_rb(&db);
 
@@ -78,7 +78,7 @@ fn partitioned_eviction_retracts_only_that_partitions_contribution() {
 	// The per-partition marker path, a separate code path from the global head counter.
 	let db = setup();
 	create_events_table(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } \
 		 AS { FROM test::events }");
 	create_agg_over_rb(&db);
@@ -108,7 +108,7 @@ fn a_delete_in_the_same_commit_frees_its_slot_before_the_insert_lands() {
 	// A delete in the same commit must free its slot before the insert lands, so n=3 never evicts the live n=1.
 	let db = setup();
 	create_events_table(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2 } AS { FROM test::events }");
 	create_agg_over_rb(&db);
 
@@ -132,7 +132,7 @@ fn global_within_batch_overflow_nets_to_capacity() {
 	// also pins that the default is propagate-on.
 	let db = setup();
 	create_events_table(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2 } AS { FROM test::events }");
 	create_agg_over_rb(&db);
 
@@ -153,7 +153,7 @@ fn partitioned_within_batch_overflow_nets_to_capacity() {
 	// control, and again with no row TTL configured.
 	let db = setup();
 	create_events_table(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 	create_agg_over_rb(&db);
 
@@ -179,7 +179,7 @@ fn update_driven_partition_move_evicts_the_destinations_oldest_and_the_aggregate
 	// A move into a full partition must evict there and retract from the source, or the aggregate double counts.
 	let db = setup();
 	create_events_table(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 	create_agg_over_rb(&db);
 

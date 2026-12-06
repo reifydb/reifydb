@@ -28,8 +28,8 @@ fn find_flow_dag_returns_the_dag_at_its_version() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_dag_a");
-	t.admin("CREATE TABLE fns_dag_a::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW fns_dag_a::v { id: int4 } AS { FROM fns_dag_a::src MAP { id: id } }");
+	t.admin("CREATE TABLE fns_dag_a::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW fns_dag_a::v { id: int32 } AS { FROM fns_dag_a::src MAP { id: id } }");
 	let flow_id = committed_flow_id(&t, &catalog, "fns_dag_a");
 
 	let mut before_drop = t.begin_query(IdentityId::system()).unwrap();
@@ -54,8 +54,8 @@ fn find_flow_dag_is_none_after_drop() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_dag_b");
-	t.admin("CREATE TABLE fns_dag_b::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW fns_dag_b::v { id: int4 } AS { FROM fns_dag_b::src MAP { id: id } }");
+	t.admin("CREATE TABLE fns_dag_b::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW fns_dag_b::v { id: int32 } AS { FROM fns_dag_b::src MAP { id: id } }");
 	let flow_id = committed_flow_id(&t, &catalog, "fns_dag_b");
 
 	t.admin("DROP VIEW fns_dag_b::v");
@@ -71,8 +71,8 @@ fn get_flow_dag_errors_when_missing() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_dag_c");
-	t.admin("CREATE TABLE fns_dag_c::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW fns_dag_c::v { id: int4 } AS { FROM fns_dag_c::src MAP { id: id } }");
+	t.admin("CREATE TABLE fns_dag_c::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW fns_dag_c::v { id: int32 } AS { FROM fns_dag_c::src MAP { id: id } }");
 	let flow_id = committed_flow_id(&t, &catalog, "fns_dag_c");
 
 	t.admin("DROP VIEW fns_dag_c::v");
@@ -88,11 +88,11 @@ fn list_flow_dags_asc_includes_a_flow_created_in_the_same_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_dag_d");
-	t.admin("CREATE TABLE fns_dag_d::src { id: int4 }");
+	t.admin("CREATE TABLE fns_dag_d::src { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
-		"CREATE DEFERRED VIEW fns_dag_d::v { id: int4 } AS { FROM fns_dag_d::src MAP { id: id } }",
+		"CREATE DEFERRED VIEW fns_dag_d::v { id: int32 } AS { FROM fns_dag_d::src MAP { id: id } }",
 		Params::None,
 	);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
@@ -119,8 +119,8 @@ fn list_flow_dags_asc_excludes_a_flow_dropped_in_the_same_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_dag_e");
-	t.admin("CREATE TABLE fns_dag_e::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW fns_dag_e::v { id: int4 } AS { FROM fns_dag_e::src MAP { id: id } }");
+	t.admin("CREATE TABLE fns_dag_e::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW fns_dag_e::v { id: int32 } AS { FROM fns_dag_e::src MAP { id: id } }");
 	let flow_id = committed_flow_id(&t, &catalog, "fns_dag_e");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -143,10 +143,10 @@ fn list_flow_dags_asc_is_in_ascending_flow_id_order() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_dag_f");
-	t.admin("CREATE TABLE fns_dag_f::src { id: int4 }");
-	t.admin("CREATE DEFERRED VIEW fns_dag_f::v { id: int4 } AS { FROM fns_dag_f::src MAP { id: id } }");
-	t.admin("CREATE DEFERRED VIEW fns_dag_f::w { id: int4 } AS { FROM fns_dag_f::src MAP { id: id } }");
-	t.admin("CREATE DEFERRED VIEW fns_dag_f::x { id: int4 } AS { FROM fns_dag_f::src MAP { id: id } }");
+	t.admin("CREATE TABLE fns_dag_f::src { id: int32 }");
+	t.admin("CREATE DEFERRED VIEW fns_dag_f::v { id: int32 } AS { FROM fns_dag_f::src MAP { id: id } }");
+	t.admin("CREATE DEFERRED VIEW fns_dag_f::w { id: int32 } AS { FROM fns_dag_f::src MAP { id: id } }");
+	t.admin("CREATE DEFERRED VIEW fns_dag_f::x { id: int32 } AS { FROM fns_dag_f::src MAP { id: id } }");
 
 	let mut q = t.begin_query(IdentityId::system()).unwrap();
 	let ids: Vec<_> =

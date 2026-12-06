@@ -132,16 +132,16 @@ fn compare_rows(comparators: &[(Comparator<'_>, &SortDirection)], left: usize, r
 fn comparator<'a>(data: &'a ColumnView<'a>) -> Comparator<'a> {
 	match &data.data {
 		ViewData::Bool(a) => by(data, move |i| Some(a.value(i))),
-		ViewData::Float4(a) => by(data, move |i| OrderedF32::try_from(a.value(i)).ok()),
+		ViewData::Float32(a) => by(data, move |i| OrderedF32::try_from(a.value(i)).ok()),
 		ViewData::Float64(a) => by(data, move |i| OrderedF64::try_from(a.value(i)).ok()),
 		ViewData::Int1(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int2(a) => by(data, move |i| Some(a.value(i))),
-		ViewData::Int4(a) => by(data, move |i| Some(a.value(i))),
+		ViewData::Int32(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int64(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Int128(a) => by(data, move |i| wide_at::<i128>(a, i)),
 		ViewData::Uint1(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint2(a) => by(data, move |i| Some(a.value(i))),
-		ViewData::Uint4(a) => by(data, move |i| Some(a.value(i))),
+		ViewData::Uint32(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint64(a) => by(data, move |i| Some(a.value(i))),
 		ViewData::Uint128(a) => by(data, move |i| wide_at::<u128>(a, i)),
 		ViewData::Utf8 {

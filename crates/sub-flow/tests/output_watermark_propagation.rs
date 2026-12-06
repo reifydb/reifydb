@@ -33,15 +33,15 @@ fn settle_round(db: &TestDb, table: &str, id: i32, g: i32) {
 /// move through the output watermark its producing view publishes.
 fn window_behind_two_view_hops(db: &TestDb) {
 	db.admin("CREATE NAMESPACE sil");
-	db.admin("CREATE TABLE sil::busy { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE sil::quiet { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE sil::busy { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE sil::quiet { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(
-		"CREATE DEFERRED VIEW sil::mid_busy { id: int4, g: int4, v: int4, ts: datetime } AS { FROM sil::busy }",
+		"CREATE DEFERRED VIEW sil::mid_busy { id: int32, g: int32, v: int32, ts: datetime } AS { FROM sil::busy }",
 	);
 	db.admin(
-		"CREATE DEFERRED VIEW sil::mid_quiet { id: int4, g: int4, v: int4, ts: datetime } AS { FROM sil::quiet }",
+		"CREATE DEFERRED VIEW sil::mid_quiet { id: int32, g: int32, v: int32, ts: datetime } AS { FROM sil::quiet }",
 	);
-	db.admin(r#"CREATE DEFERRED VIEW sil::w { g: int4, total: int64 } AS {
+	db.admin(r#"CREATE DEFERRED VIEW sil::w { g: int32, total: int64 } AS {
 			FROM sil::mid_busy APPEND { FROM sil::mid_quiet }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -53,9 +53,9 @@ fn window_behind_two_view_hops(db: &TestDb) {
 /// view hop in between and isolates the hop from the assertion itself.
 fn window_over_two_tables(db: &TestDb) {
 	db.admin("CREATE NAMESPACE dir");
-	db.admin("CREATE TABLE dir::busy { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE dir::quiet { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW dir::w { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE dir::busy { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE dir::quiet { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW dir::w { g: int32, total: int64 } AS {
 			FROM dir::busy APPEND { FROM dir::quiet }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
@@ -141,14 +141,16 @@ fn a_silent_view_source_lifts_its_reader_across_the_hop() {
 /// than read once off the table by the window at the bottom.
 fn window_behind_a_two_view_chain(db: &TestDb) {
 	db.admin("CREATE NAMESPACE deep");
-	db.admin("CREATE TABLE deep::busy { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE deep::quiet { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE deep::busy { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE deep::quiet { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(
-		"CREATE DEFERRED VIEW deep::mid_busy { id: int4, g: int4, v: int4, ts: datetime } AS { FROM deep::busy }",
+		"CREATE DEFERRED VIEW deep::mid_busy { id: int32, g: int32, v: int32, ts: datetime } AS { FROM deep::busy }",
 	);
-	db.admin("CREATE DEFERRED VIEW deep::q1 { id: int4, g: int4, v: int4, ts: datetime } AS { FROM deep::quiet }");
-	db.admin("CREATE DEFERRED VIEW deep::q2 { id: int4, g: int4, v: int4, ts: datetime } AS { FROM deep::q1 }");
-	db.admin(r#"CREATE DEFERRED VIEW deep::w { g: int4, total: int64 } AS {
+	db.admin(
+		"CREATE DEFERRED VIEW deep::q1 { id: int32, g: int32, v: int32, ts: datetime } AS { FROM deep::quiet }",
+	);
+	db.admin("CREATE DEFERRED VIEW deep::q2 { id: int32, g: int32, v: int32, ts: datetime } AS { FROM deep::q1 }");
+	db.admin(r#"CREATE DEFERRED VIEW deep::w { g: int32, total: int64 } AS {
 			FROM deep::mid_busy APPEND { FROM deep::q2 }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }

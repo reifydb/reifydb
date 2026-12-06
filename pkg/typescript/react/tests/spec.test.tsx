@@ -7,7 +7,7 @@ import {rql, useAdmin, useCommand, useQuery, useSubscription} from '../src';
 import {flush} from './fake-client';
 import {setup} from './support';
 
-const item = Shape.object({id: Shape.int4(), name: Shape.utf8()});
+const item = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const total = Shape.object({total: Shape.int64()});
 const config = {linger: DurationValue.parse('5s')};
 const byId = rql(item)<{id: number}>`from test::items filter { id == $id }`;

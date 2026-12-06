@@ -47,7 +47,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_i16(data, row_count)?;
 			Ok(array_ref(Int16Array::from(values)))
 		}
-		ValueType::Int4 => {
+		ValueType::Int32 => {
 			let values = decode_delta_i32(data, row_count)?;
 			Ok(array_ref(Int32Array::from(values)))
 		}
@@ -63,7 +63,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_u16(data, row_count)?;
 			Ok(array_ref(UInt16Array::from(values)))
 		}
-		ValueType::Uint4 => {
+		ValueType::Uint32 => {
 			let values = decode_delta_u32(data, row_count)?;
 			Ok(array_ref(UInt32Array::from(values)))
 		}
@@ -79,7 +79,7 @@ pub(crate) fn decode_delta_column(type_code: u8, row_count: usize, data: &[u8]) 
 			let values = decode_delta_u128(data, row_count)?;
 			Ok(array_ref(wide_array(values)))
 		}
-		ValueType::Float4 => {
+		ValueType::Float32 => {
 			let mut values = decode_delta_f32(data, row_count)?;
 			for v in values.iter_mut() {
 				*v = OrderedF32::canonical(*v);
@@ -137,7 +137,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_i16(data, row_count)?;
 			Ok(array_ref(Int16Array::from(values)))
 		}
-		ValueType::Int4 => {
+		ValueType::Int32 => {
 			let values = decode_delta_rle_i32(data, row_count)?;
 			Ok(array_ref(Int32Array::from(values)))
 		}
@@ -153,7 +153,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_u16(data, row_count)?;
 			Ok(array_ref(UInt16Array::from(values)))
 		}
-		ValueType::Uint4 => {
+		ValueType::Uint32 => {
 			let values = decode_delta_rle_u32(data, row_count)?;
 			Ok(array_ref(UInt32Array::from(values)))
 		}
@@ -169,7 +169,7 @@ pub(crate) fn decode_delta_rle_column(type_code: u8, row_count: usize, data: &[u
 			let values = decode_delta_rle_u128(data, row_count)?;
 			Ok(array_ref(wide_array(values)))
 		}
-		ValueType::Float4 => {
+		ValueType::Float32 => {
 			let mut values = decode_delta_rle_f32(data, row_count)?;
 			for v in values.iter_mut() {
 				*v = OrderedF32::canonical(*v);

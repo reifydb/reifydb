@@ -56,18 +56,19 @@ fn a_deserialized_negative_zero_equals_a_constructed_one() {
 
 #[test]
 fn a_postcard_value_carrying_nan_float_bits_fails_to_decode() {
-	// Persisted Value state decodes through the derived enum, so NaN bits there must not yield a Float64 or Float4.
+	// Persisted Value state decodes through the derived enum, so NaN bits there must not yield a Float64 or
+	// Float32.
 	let mut float64_bytes = to_allocvec(&Value::Float64(OrderedF64::try_from(1.0f64).unwrap())).unwrap();
 	let float64_len = float64_bytes.len();
 	float64_bytes[float64_len - 8..].copy_from_slice(&f64::NAN.to_le_bytes());
 
-	let mut float4_bytes = to_allocvec(&Value::Float4(OrderedF32::try_from(1.0f32).unwrap())).unwrap();
-	let float4_len = float4_bytes.len();
-	float4_bytes[float4_len - 4..].copy_from_slice(&f32::NAN.to_le_bytes());
+	let mut float32_bytes = to_allocvec(&Value::Float32(OrderedF32::try_from(1.0f32).unwrap())).unwrap();
+	let float32_len = float32_bytes.len();
+	float32_bytes[float32_len - 4..].copy_from_slice(&f32::NAN.to_le_bytes());
 
 	let float64_result = from_bytes::<Value>(&float64_bytes);
-	let float4_result = from_bytes::<Value>(&float4_bytes);
+	let float32_result = from_bytes::<Value>(&float32_bytes);
 
 	assert!(float64_result.is_err(), "NaN bits must not decode into Value::Float64: {float64_result:?}");
-	assert!(float4_result.is_err(), "NaN bits must not decode into Value::Float4: {float4_result:?}");
+	assert!(float32_result.is_err(), "NaN bits must not decode into Value::Float32: {float32_result:?}");
 }

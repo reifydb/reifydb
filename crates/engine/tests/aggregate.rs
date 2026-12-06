@@ -7,7 +7,7 @@ use reifydb_value::value::frame::frame::Frame;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, a: int4, b: int4 }");
+	t.admin("CREATE TABLE test::t { g: int32, a: int32, b: int32 }");
 	t.command("INSERT test::t [{ g: 1, a: 2, b: 100 }, { g: 1, a: 3, b: 100 }, { g: 2, a: 10, b: 100 }]");
 	t
 }

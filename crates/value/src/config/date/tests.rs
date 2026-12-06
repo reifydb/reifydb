@@ -13,7 +13,7 @@ fn casts_date_values() {
 
 #[test]
 fn rejects_other_temporal_and_numeric() {
-	let cfg = config(vec![("dt", Value::DateTime(DateTime::from_nanos(0))), ("n", Value::Uint4(20240314))]);
+	let cfg = config(vec![("dt", Value::DateTime(DateTime::from_nanos(0))), ("n", Value::Uint32(20240314))]);
 	assert_eq!(rejected(cfg.date("dt"), "dt"), "CONV_006", "a datetime does not coerce to a date");
 	assert_eq!(rejected(cfg.date("n"), "n"), "CONV_006", "an integer does not coerce to a date");
 }

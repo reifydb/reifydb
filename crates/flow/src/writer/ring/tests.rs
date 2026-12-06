@@ -208,7 +208,7 @@ fn storage() -> StorageId {
 }
 
 fn row(sequence: u64) -> EncodedBytes {
-	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::RingBuffer, &[ValueType::Int32]);
 	let mut builder = shape.allocate_ringbuffer();
 	builder.set_sequence(sequence);
 	builder.freeze_bytes()

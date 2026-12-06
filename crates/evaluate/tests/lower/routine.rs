@@ -39,7 +39,7 @@ impl<'a> Routine<FunctionContext<'a>> for WrongReturnType {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -65,7 +65,7 @@ impl Function for WrongReturnType {
 fn routine_error_carries_the_name_token_fragment() {
 	// The error must point at the routine name, not the whole call, otherwise every routine error moves its caret.
 	let mut recorded = Recorded::inline(&[
-		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int2, Int4, Int64, Int128, Uint1, Uint2, Uint4, Uint64, Uint128, Float4, Float64, Decimal], got Utf8 []",
+		"FUNCTION_004 \"math::abs\" Function math::abs argument 1 has invalid type: expected one of [Int1, Int2, Int32, Int64, Int128, Uint1, Uint2, Uint32, Uint64, Uint128, Float32, Float64, Decimal], got Utf8 []",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
 	let input = batch(vec![factory::utf8("a", ["x"])]);
@@ -84,7 +84,7 @@ fn unknown_function_matches_the_old_path() {
 	// differently.
 	let mut recorded = Recorded::inline(&["FUNCTION_001 \"no::such\" Unknown function: no::such []"]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int4("a", [1])]);
+	let input = batch(vec![factory::int32("a", [1])]);
 	let expression = call("no::such", vec![column("a")]);
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap_err();
@@ -117,7 +117,7 @@ fn all_none_args_match_the_old_path() {
 		"Field { name: \"math::abs(a)\", data_type: Int32, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::none_typed("a", ValueType::Int4, 3)]);
+	let input = batch(vec![factory::none_typed("a", ValueType::Int32, 3)]);
 	let expression = call("math::abs", vec![column("a")]);
 
 	let lowered = env.lowered(&expression, input.clone());
@@ -134,7 +134,7 @@ fn a_routine_over_a_nullable_column_without_nones_declares_the_old_field() {
 		"Field { name: \"math::abs(a)\", data_type: Int32, nullable: true } [\"1\", \"2\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let (field, array) = factory::int4("a", [1, -2]);
+	let (field, array) = factory::int32("a", [1, -2]);
 	let input = batch(vec![(Arc::new(field.as_ref().clone().with_nullable(true)), array)]);
 	let expression = call("math::abs", vec![column("a")]);
 
@@ -185,10 +185,10 @@ fn mock_clock_now_reads_the_mock_time() {
 fn is_type_with_a_type_argument_matches_the_old_path() {
 	// A type-named argument must lower to a type literal, never to a lookup of a column that does not exist.
 	let mut recorded =
-		Recorded::inline(&["Field { name: \"is::type(a, int4)\", data_type: Boolean } [\"true\", \"true\"]"]);
+		Recorded::inline(&["Field { name: \"is::type(a, int32)\", data_type: Boolean } [\"true\", \"true\"]"]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int4("a", [1, 2])]);
-	let expression = call("is::type", vec![column("a"), column("int4")]);
+	let input = batch(vec![factory::int32("a", [1, 2])]);
+	let expression = call("is::type", vec![column("a"), column("int32")]);
 
 	let lowered = env.lowered(&expression, input.clone()).unwrap();
 	let old = recorded.old(&env, &expression, input).unwrap();
@@ -201,7 +201,7 @@ fn is_type_with_a_type_argument_matches_the_old_path() {
 fn aggregate_only_routine_in_a_filter_is_unknown() {
 	// A filter must resolve scalar routines only, so an aggregate-only name is unknown there, at its name.
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int4("a", [1, 2])]);
+	let input = batch(vec![factory::int32("a", [1, 2])]);
 
 	let lowered = env.lowered(&call("stats::digest", vec![column("a")]), input).unwrap_err();
 
@@ -292,7 +292,7 @@ impl<'a> Routine<FunctionContext<'a>> for CountedPrepare {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -300,7 +300,7 @@ impl<'a> Routine<FunctionContext<'a>> for CountedPrepare {
 		ctx: &mut FunctionContext<'a>,
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		Ok(factory::int4(ctx.fragment.text(), vec![constant_of(&args[0]); ctx.row_count]))
+		Ok(factory::int32(ctx.fragment.text(), vec![constant_of(&args[0]); ctx.row_count]))
 	}
 }
 
@@ -331,7 +331,7 @@ impl Function for CountedPrepare {
 		prepared: Option<&Prepared>,
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		match prepared.and_then(|prepared| prepared.downcast_ref::<i32>()) {
-			Some(&value) => Ok(factory::int4(ctx.fragment.text(), vec![value; ctx.row_count])),
+			Some(&value) => Ok(factory::int32(ctx.fragment.text(), vec![value; ctx.row_count])),
 			None => self.call(ctx, args),
 		}
 	}
@@ -415,12 +415,12 @@ fn an_all_none_call_into_a_non_propagating_routine_declares_the_old_type() {
 fn a_fixed_type_routine_lowers_with_the_rest_of_its_expression() {
 	// A fixed-type routine must keep the between beside it answering per row over a nullable column.
 	let mut recorded = Recorded::inline(&[
-		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int4) with range of Int1 [\"Value is of type: Option(Int4)\", \"Range bounds are of type: Int1\", \"BETWEEN comparison is only supported between compatible types\"]",
+		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int1 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int1\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int4("a", [1, 2, 3]), factory::int4_optional("v", [Some(1), Some(5), None])]);
+	let input = batch(vec![factory::int32("a", [1, 2, 3]), factory::int32_optional("v", [Some(1), Some(5), None])]);
 	let expression = and(
-		call("is::type", vec![column("a"), column("int4")]),
+		call("is::type", vec![column("a"), column("int32")]),
 		between(column("v"), number("2"), number("10")),
 	);
 
@@ -437,12 +437,12 @@ fn numeric_samples() -> Vec<(Value, Value)> {
 			matches!(
 				value.get_type(),
 				ValueType::Int1
-					| ValueType::Int2 | ValueType::Int4 | ValueType::Int64
-					| ValueType::Int128 | ValueType::Uint1
-					| ValueType::Uint2 | ValueType::Uint4
-					| ValueType::Uint64 | ValueType::Uint128
-					| ValueType::Float4 | ValueType::Float64
-					| ValueType::Decimal { .. }
+					| ValueType::Int2 | ValueType::Int32
+					| ValueType::Int64 | ValueType::Int128
+					| ValueType::Uint1 | ValueType::Uint2
+					| ValueType::Uint32 | ValueType::Uint64
+					| ValueType::Uint128 | ValueType::Float32
+					| ValueType::Float64 | ValueType::Decimal { .. }
 			)
 		})
 		.collect()
@@ -525,13 +525,13 @@ fn every_three_argument_arith_routine_declares_the_kernel_field_for_every_numeri
 
 #[test]
 fn a_none_argument_reaches_an_outer_routine_as_an_option() {
-	// meta::type reads its argument field, so a declared int4 where the kernel answers Option(int4) shows the wrong
-	// type.
+	// meta::type reads its argument field, so a declared int32 where the kernel answers Option(int32) shows the
+	// wrong type.
 	let mut recorded = Recorded::inline(&[
-		"Field { name: \"meta::type(math::mod(cast(7, type), none))\", data_type: LargeUtf8 } [\"Option(Int4)\"]",
+		"Field { name: \"meta::type(math::mod(cast(7, type), none))\", data_type: LargeUtf8 } [\"Option(Int32)\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let expression = call("meta::type", vec![call("math::mod", vec![cast(number("7"), ValueType::Int4), none()])]);
+	let expression = call("meta::type", vec![call("math::mod", vec![cast(number("7"), ValueType::Int32), none()])]);
 
 	let lowered = env.lowered(&expression, rows(1));
 	let old = recorded.old(&env, &expression, rows(1));
@@ -562,7 +562,7 @@ fn a_none_argument_reaches_meta_type_through_every_other_override() {
 	// none.
 	let mut recorded = Recorded::load("a_none_argument_reaches_meta_type_through_every_other_override");
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int4_optional("a", [Some(2024), None])]);
+	let input = batch(vec![factory::int32_optional("a", [Some(2024), None])]);
 	let calls = [
 		call("math::power", vec![column("a"), number("2")]),
 		call("math::clamp", vec![column("a"), number("0"), number("10")]),

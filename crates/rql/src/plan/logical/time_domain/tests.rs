@@ -10,7 +10,7 @@ fn event(column: &str) -> TimeDeclaration {
 }
 
 fn columns() -> Vec<(&'static str, ValueType, bool)> {
-	vec![("id", ValueType::Int4, false), ("block_time", ValueType::DateTime, false)]
+	vec![("id", ValueType::Int32, false), ("block_time", ValueType::DateTime, false)]
 }
 
 fn resolve(declaration: &TimeDeclaration) -> Result<TimeSource, ValueError> {

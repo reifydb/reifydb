@@ -10,7 +10,7 @@ use reifydb_value::{
 fn guarded_engine() -> (TestEngine, IdentityId) {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::secret { id: int4, data: utf8 }");
+	t.admin("CREATE TABLE test::secret { id: int32, data: utf8 }");
 	t.admin("CREATE TABLE POLICY p ON test::secret { from: { filter { false } } }");
 	t.command("INSERT test::secret [{ id: 1, data: 'classified' }, { id: 2, data: 'more' }]");
 	let alice = identity("alice").create(&t).id;

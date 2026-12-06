@@ -9,13 +9,13 @@ use reifydb_value::{params::Params, value::Value};
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::r { id: int4, region: utf8 } WITH { partition: { by: { region } } }");
-	t.admin("CREATE TABLE test::k { id: int4, k: int4 } WITH { partition: { by: { k } } }");
+	t.admin("CREATE TABLE test::r { id: int32, region: utf8 } WITH { partition: { by: { region } } }");
+	t.admin("CREATE TABLE test::k { id: int32, k: int32 } WITH { partition: { by: { k } } }");
 	t.admin(
-		"CREATE TABLE test::m { id: int4, region: utf8, tier: utf8 } WITH { partition: { by: { region, tier } } }",
+		"CREATE TABLE test::m { id: int32, region: utf8, tier: utf8 } WITH { partition: { by: { region, tier } } }",
 	);
 	t.admin(
-		"CREATE TRANSACTIONAL VIEW test::v { id: int4, region: utf8 } WITH { partition: { by: { region } } } AS { FROM test::r }",
+		"CREATE TRANSACTIONAL VIEW test::v { id: int32, region: utf8 } WITH { partition: { by: { region } } } AS { FROM test::r }",
 	);
 	t.command("INSERT test::r [{ id: 1, region: 'eu' }, { id: 2, region: 'us' }, { id: 3, region: 'eu' }]");
 	t.command("INSERT test::k [{ id: 1, k: 2 }, { id: 2, k: 3 }, { id: 3, k: 2 }, { id: 4, k: -1 }]");
@@ -37,7 +37,7 @@ fn a_partition_parameter_answers_exactly_what_the_plain_filter_answers() {
 				Value::Utf8("eu".to_string()),
 				Value::Utf8("us".to_string()),
 				Value::Utf8("zz".to_string()),
-				Value::Int4(3),
+				Value::Int32(3),
 				Value::none(),
 			],
 		),
@@ -47,7 +47,7 @@ fn a_partition_parameter_answers_exactly_what_the_plain_filter_answers() {
 			vec![
 				Value::Utf8("eu".to_string()),
 				Value::Utf8("us".to_string()),
-				Value::Int4(3),
+				Value::Int32(3),
 				Value::none(),
 			],
 		),
@@ -55,7 +55,7 @@ fn a_partition_parameter_answers_exactly_what_the_plain_filter_answers() {
 			"test::k",
 			"k == $1",
 			vec![
-				Value::Int4(2),
+				Value::Int32(2),
 				Value::Int64(2),
 				Value::Uint1(2),
 				Value::Int1(-1),
@@ -102,7 +102,7 @@ fn a_partition_parameter_answers_the_rows_of_its_partition() {
 	let t = engine();
 	let rows = "FROM test::k | filter { k == $1 } | sort { id: ASC } | map { v: id }";
 	assert_eq!(run(&t, rows, ordinal(vec![Value::Int64(2)])), ids(&["1", "3"]));
-	assert_eq!(run(&t, rows, ordinal(vec![Value::Int4(3)])), ids(&["2"]));
+	assert_eq!(run(&t, rows, ordinal(vec![Value::Int32(3)])), ids(&["2"]));
 
 	let view = "FROM test::v | filter { region == $1 } | sort { id: ASC } | map { v: id }";
 	assert_eq!(run(&t, view, ordinal(vec![Value::Utf8("eu".to_string())])), ids(&["1", "3"]));

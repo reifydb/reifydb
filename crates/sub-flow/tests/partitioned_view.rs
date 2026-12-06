@@ -33,7 +33,7 @@ fn collect_n(db: &TestDb, rql: &str) -> Vec<i32> {
 
 fn seed_events(db: &TestDb) {
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
 	db.command(
 		"INSERT test::events [{ region: \"us\", n: 1 }, { region: \"eu\", n: 2 }, { region: \"us\", n: 3 }]",
 	);
@@ -45,7 +45,7 @@ fn table_backed_partitioned_view_stores_and_prunes() {
 	// that hashes inconsistently with the write returns the wrong FILTER subset.
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED VIEW test::by_region { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::by_region { region: utf8, n: int32 } \
 		 WITH { partition: { by: { region } } } AS { FROM test::events }");
 
 	assert_eq!(
@@ -74,14 +74,14 @@ fn partitioned_view_with_terminal_sort() {
 	// sort rather than insertion order.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
 	db.command(
 		"INSERT test::events [{ region: \"us\", n: 3 }, { region: \"us\", n: 1 }, \
 		 { region: \"eu\", n: 5 }, { region: \"us\", n: 2 }]",
 	);
-	db.admin("CREATE DEFERRED VIEW test::sorted_plain { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::sorted_plain { region: utf8, n: int32 } \
 		 AS { FROM test::events SORT { n } }");
-	db.admin("CREATE DEFERRED VIEW test::sorted_by_region { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::sorted_by_region { region: utf8, n: int32 } \
 		 WITH { partition: { by: { region } } } AS { FROM test::events SORT { n } }");
 
 	assert_eq!(
@@ -106,7 +106,7 @@ fn ringbuffer_backed_partitioned_view_evicts() {
 	// deletes the wrong row or fails to delete at all.
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 
 	// Capacity 2 per partition and neither partition exceeds it (2 us, 1 eu), so nothing evicts.
@@ -126,8 +126,8 @@ fn ringbuffer_backed_partitioned_view_evicts_independently_per_partition() {
 	// and must never starve a quiet one, which a single shared counter would.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 
 	// us receives 4 rows (over its capacity of 2), eu receives only 1 (well under capacity).
@@ -153,8 +153,8 @@ fn ringbuffer_backed_non_partitioned_view_evicts() {
 	// rather than the per-partition metadata, which is a separate path.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { n: int4 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { n: int4 } WITH { capacity: 2 } AS { FROM test::events }");
+	db.admin("CREATE TABLE test::events { n: int32 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { n: int32 } WITH { capacity: 2 } AS { FROM test::events }");
 	db.command("INSERT test::events [{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }]");
 
 	db.await_row_count("FROM test::rb", 2, Duration::from_seconds_const(5));
@@ -170,8 +170,8 @@ fn ringbuffer_backed_view_update_remaps_row_number() {
 	// resolve through the remap rather than only in the rarer coinciding case.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 10, partition: { by: { region } } } AS { FROM test::events }");
 	db.command(
 		"INSERT test::events [{ region: \"eu\", n: 1 }, { region: \"us\", n: 2 }, \
@@ -199,8 +199,8 @@ fn ringbuffer_backed_partitioned_view_update_of_partition_column_moves_row() {
 	// A row left under its old partition after its partition column changed is read in the wrong partition.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 	db.command("INSERT test::events [{ region: \"us\", n: 1 }]");
 	db.await_row_count("FROM test::rb", 1, Duration::from_seconds_const(5));
@@ -224,8 +224,8 @@ fn ringbuffer_backed_partitioned_view_update_into_full_partition_evicts_its_olde
 	// A row moved into a full partition counts against its capacity, so the destination's oldest row must go.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 	db.command(
 		"INSERT test::events [{ region: \"eu\", n: 10 }, { region: \"eu\", n: 20 }, \
@@ -258,8 +258,8 @@ fn ringbuffer_backed_partitioned_view_explicit_remove_then_evicts_correctly() {
 	// eviction in that partition targets a real, still-present row.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 	db.command("INSERT test::events [{ region: \"us\", n: 1 }, { region: \"us\", n: 2 }]");
 	db.await_row_count("FROM test::rb", 2, Duration::from_seconds_const(5));
@@ -292,8 +292,8 @@ fn ringbuffer_backed_partitioned_view_resets_after_partition_empties() {
 	// values that go quiet; inserting into that value again must behave like a fresh partition.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, n: int4 }");
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int4 } \
+	db.admin("CREATE TABLE test::events { region: utf8, n: int32 }");
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rb { region: utf8, n: int32 } \
 		 WITH { capacity: 2, partition: { by: { region } } } AS { FROM test::events }");
 	db.command("INSERT test::events [{ region: \"us\", n: 1 }, { region: \"us\", n: 2 }]");
 	db.await_row_count("FROM test::rb", 2, Duration::from_seconds_const(5));
@@ -322,12 +322,12 @@ fn series_backed_partitioned_view_stores_and_prunes() {
 	// A partitioned series view must round-trip through the partitioned series keyspace, never the plain row one.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int32 }");
 	db.command(
 		"INSERT test::ticks [{ ts: 1, region: \"us\", n: 1 }, { ts: 2, region: \"eu\", n: 2 }, \
 		 { ts: 3, region: \"us\", n: 3 }]",
 	);
-	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int64, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int64, region: utf8, n: int32 } \
 		 WITH { key: ts, partition: { by: { region } } } AS { FROM test::ticks }");
 
 	assert_eq!(
@@ -349,12 +349,12 @@ fn series_backed_partitioned_view_rows_keep_distinct_row_numbers() {
 	// every downstream consumer.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int32 }");
 	db.command(
 		"INSERT test::ticks [{ ts: 1, region: \"us\", n: 1 }, { ts: 2, region: \"eu\", n: 2 }, \
 		 { ts: 3, region: \"us\", n: 3 }]",
 	);
-	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int64, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED SERIES VIEW test::s { ts: int64, region: utf8, n: int32 } \
 		 WITH { key: ts, partition: { by: { region } } } AS { FROM test::ticks }");
 
 	assert_eq!(db.await_row_count("FROM test::s", 3, Duration::from_seconds_const(5)), 3);
@@ -381,7 +381,7 @@ fn partition_column_must_exist() {
 	seed_events(&db);
 	let err = db
 		.admin_as_root(
-			"CREATE DEFERRED VIEW test::bad { region: utf8, n: int4 } \
+			"CREATE DEFERRED VIEW test::bad { region: utf8, n: int32 } \
 			 WITH { partition: { by: { nope } } } AS { FROM test::events }",
 			Params::None,
 		)
@@ -400,7 +400,7 @@ fn table_own_partition_column_update_rejected() {
 	// A table's own partition column is immutable: PART_002 fails only when the computed partition changes.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { region: utf8, n: int4 } WITH { partition: { by: { region } } }");
+	db.admin("CREATE TABLE test::t { region: utf8, n: int32 } WITH { partition: { by: { region } } }");
 	db.command("INSERT test::t [{ region: \"us\", n: 1 }]");
 
 	assert_eq!(
@@ -419,7 +419,7 @@ fn table_own_partition_column_update_rejected() {
 fn table_own_partition_column_same_value_reassignment_allowed() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { region: utf8, n: int4 } WITH { partition: { by: { region } } }");
+	db.admin("CREATE TABLE test::t { region: utf8, n: int32 } WITH { partition: { by: { region } } }");
 	db.command("INSERT test::t [{ region: \"us\", n: 1 }]");
 
 	db.command("UPDATE test::t { region: region, n: 2 } FILTER n == 1");
@@ -435,7 +435,7 @@ fn series_own_partition_column_update_rejected() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
 	db.admin(
-		"CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::s { ts: int64, region: utf8, n: int32 } WITH { key: ts, partition: { by: { region } } }",
 	);
 	db.command("INSERT test::s [{ ts: 1, region: \"us\", n: 1 }]");
 
@@ -451,7 +451,7 @@ fn series_own_partition_column_same_value_reassignment_allowed() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
 	db.admin(
-		"CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts, partition: { by: { region } } }",
+		"CREATE SERIES test::s { ts: int64, region: utf8, n: int32 } WITH { key: ts, partition: { by: { region } } }",
 	);
 	db.command("INSERT test::s [{ ts: 1, region: \"us\", n: 1 }]");
 
@@ -468,7 +468,7 @@ fn ringbuffer_own_partition_column_update_rejected() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
 	db.admin(
-		"CREATE RINGBUFFER test::rb { region: utf8, n: int4 } WITH { capacity: 4, partition: { by: { region } } }",
+		"CREATE RINGBUFFER test::rb { region: utf8, n: int32 } WITH { capacity: 4, partition: { by: { region } } }",
 	);
 	db.command("INSERT test::rb [{ region: \"us\", n: 1 }]");
 
@@ -489,7 +489,7 @@ fn ringbuffer_own_partition_column_same_value_reassignment_allowed() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
 	db.admin(
-		"CREATE RINGBUFFER test::rb { region: utf8, n: int4 } WITH { capacity: 4, partition: { by: { region } } }",
+		"CREATE RINGBUFFER test::rb { region: utf8, n: int32 } WITH { capacity: 4, partition: { by: { region } } }",
 	);
 	db.command("INSERT test::rb [{ region: \"us\", n: 1 }]");
 
@@ -506,7 +506,7 @@ fn table_source_feeds_table_view_partition_column_update_moves_row() {
 	// A downstream partitioned view must move the row with its source, or it files the row under a stale value.
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int4 } WITH { partition: { by: { region } } } \
+	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int32 } WITH { partition: { by: { region } } } \
 		 AS { FROM test::events }");
 	db.await_row_count("FROM test::v", 3, Duration::from_seconds_const(5));
 
@@ -530,7 +530,7 @@ fn table_source_feeds_ringbuffer_view_partition_column_update_moves_row() {
 	// A downstream partitioned view must move the row with its source, or it files the row under a stale value.
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rv { region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED RINGBUFFER VIEW test::rv { region: utf8, n: int32 } \
 		 WITH { capacity: 8, partition: { by: { region } } } AS { FROM test::events }");
 	db.await_row_count("FROM test::rv", 3, Duration::from_seconds_const(5));
 
@@ -554,9 +554,9 @@ fn table_source_feeds_series_view_partition_column_update_moves_row() {
 	// A downstream partitioned view must move the row with its source, or it files the row under a stale value.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::ticks { ts: int64, region: utf8, n: int32 }");
 	db.command("INSERT test::ticks [{ ts: 1, region: \"us\", n: 1 }]");
-	db.admin("CREATE DEFERRED SERIES VIEW test::sv { ts: int64, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED SERIES VIEW test::sv { ts: int64, region: utf8, n: int32 } \
 		 WITH { key: ts, partition: { by: { region } } } AS { FROM test::ticks }");
 	db.await_row_count("FROM test::sv", 1, Duration::from_seconds_const(5));
 
@@ -580,9 +580,9 @@ fn series_source_feeds_table_view_partition_column_update_moves_row() {
 	// A downstream partitioned view must move the row with its source, or it files the row under a stale value.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE SERIES test::s { ts: int64, region: utf8, n: int4 } WITH { key: ts }");
+	db.admin("CREATE SERIES test::s { ts: int64, region: utf8, n: int32 } WITH { key: ts }");
 	db.command("INSERT test::s [{ ts: 1, region: \"us\", n: 1 }]");
-	db.admin("CREATE DEFERRED VIEW test::v { ts: int64, region: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::v { ts: int64, region: utf8, n: int32 } \
 		 WITH { partition: { by: { region } } } AS { FROM test::s }");
 	db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5));
 
@@ -606,9 +606,9 @@ fn ringbuffer_source_feeds_table_view_partition_column_update_moves_row() {
 	// A downstream partitioned view must move the row with its source, or it files the row under a stale value.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE RINGBUFFER test::rb { region: utf8, n: int4 } WITH { capacity: 8 }");
+	db.admin("CREATE RINGBUFFER test::rb { region: utf8, n: int32 } WITH { capacity: 8 }");
 	db.command("INSERT test::rb [{ region: \"us\", n: 1 }]");
-	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int4 } WITH { partition: { by: { region } } } \
+	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int32 } WITH { partition: { by: { region } } } \
 		 AS { FROM test::rb }");
 	db.await_row_count("FROM test::v", 1, Duration::from_seconds_const(5));
 
@@ -632,9 +632,9 @@ fn nested_view_chain_partition_column_update_moves_the_row_through_both_views() 
 	// The move must pass through an unpartitioned intermediate view, or the partitioned one keeps the old row.
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED VIEW test::v1 { region: utf8, n: int4 } AS { FROM test::events }");
+	db.admin("CREATE DEFERRED VIEW test::v1 { region: utf8, n: int32 } AS { FROM test::events }");
 	db.await_row_count("FROM test::v1", 3, Duration::from_seconds_const(5));
-	db.admin("CREATE DEFERRED VIEW test::v2 { region: utf8, n: int4 } WITH { partition: { by: { region } } } \
+	db.admin("CREATE DEFERRED VIEW test::v2 { region: utf8, n: int32 } WITH { partition: { by: { region } } } \
 		 AS { FROM test::v1 }");
 	db.await_row_count("FROM test::v2", 3, Duration::from_seconds_const(5));
 
@@ -657,7 +657,7 @@ fn nested_view_chain_partition_column_update_moves_the_row_through_both_views() 
 fn downstream_view_zero_partition_columns_update_allowed() {
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int4 } AS { FROM test::events }");
+	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int32 } AS { FROM test::events }");
 	db.await_row_count("FROM test::v", 3, Duration::from_seconds_const(5));
 
 	db.command("UPDATE test::events { region: \"north\" } FILTER n == 1");
@@ -669,12 +669,12 @@ fn downstream_view_two_partition_columns_update_either_moves_the_row() {
 	// A change to either partition column changes the partition, so both must move the row.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, tier: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::events { region: utf8, tier: utf8, n: int32 }");
 	db.command(
 		"INSERT test::events [{ region: \"us\", tier: \"gold\", n: 1 }, \
 		 { region: \"us\", tier: \"gold\", n: 2 }]",
 	);
-	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, tier: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, tier: utf8, n: int32 } \
 		 WITH { partition: { by: { region, tier } } } AS { FROM test::events }");
 	db.await_row_count("FROM test::v", 2, Duration::from_seconds_const(5));
 
@@ -695,12 +695,12 @@ fn downstream_view_four_partition_columns_update_any_moves_the_row() {
 	// `c` is neither the first nor the last partition column, so a move must read every partition column.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { a: utf8, b: utf8, c: utf8, d: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::events { a: utf8, b: utf8, c: utf8, d: utf8, n: int32 }");
 	db.command(
 		"INSERT test::events [{ a: \"1\", b: \"1\", c: \"1\", d: \"1\", n: 1 }, \
 		 { a: \"1\", b: \"1\", c: \"1\", d: \"1\", n: 2 }]",
 	);
-	db.admin("CREATE DEFERRED VIEW test::v { a: utf8, b: utf8, c: utf8, d: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::v { a: utf8, b: utf8, c: utf8, d: utf8, n: int32 } \
 		 WITH { partition: { by: { a, b, c, d } } } AS { FROM test::events }");
 	db.await_row_count("FROM test::v", 2, Duration::from_seconds_const(5));
 
@@ -718,7 +718,7 @@ fn downstream_view_update_mixed_columns_moves_the_row_with_every_assignment_appl
 	// A move that dropped the non-partition assignment would publish the moved row with a stale value.
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int4 } WITH { partition: { by: { region } } } \
+	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int32 } WITH { partition: { by: { region } } } \
 		 AS { FROM test::events }");
 	db.await_row_count("FROM test::v", 3, Duration::from_seconds_const(5));
 
@@ -734,7 +734,7 @@ fn downstream_view_same_value_reassignment_leaves_the_row_in_its_partition() {
 	// Reassigning the partition column to its own value must update in place, not move or duplicate the row.
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int4 } WITH { partition: { by: { region } } } \
+	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int32 } WITH { partition: { by: { region } } } \
 		 AS { FROM test::events }");
 	db.await_row_count("FROM test::v", 3, Duration::from_seconds_const(5));
 
@@ -762,11 +762,11 @@ fn two_downstream_views_different_partition_columns_each_move_the_row_by_their_o
 	// Each view partitions by its own column, so each must move the row only when its own key changes.
 	let db = setup();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::events { region: utf8, tier: utf8, n: int4 }");
+	db.admin("CREATE TABLE test::events { region: utf8, tier: utf8, n: int32 }");
 	db.command("INSERT test::events [{ region: \"us\", tier: \"gold\", n: 1 }]");
-	db.admin("CREATE DEFERRED VIEW test::by_region { region: utf8, tier: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::by_region { region: utf8, tier: utf8, n: int32 } \
 		 WITH { partition: { by: { region } } } AS { FROM test::events }");
-	db.admin("CREATE DEFERRED VIEW test::by_tier { region: utf8, tier: utf8, n: int4 } \
+	db.admin("CREATE DEFERRED VIEW test::by_tier { region: utf8, tier: utf8, n: int32 } \
 		 WITH { partition: { by: { tier } } } AS { FROM test::events }");
 	db.await_row_count("FROM test::by_region", 1, Duration::from_seconds_const(5));
 	db.await_row_count("FROM test::by_tier", 1, Duration::from_seconds_const(5));
@@ -800,7 +800,7 @@ fn two_downstream_views_different_partition_columns_each_move_the_row_by_their_o
 fn downstream_view_update_non_partition_column_allowed() {
 	let db = setup();
 	seed_events(&db);
-	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int4 } WITH { partition: { by: { region } } } \
+	db.admin("CREATE DEFERRED VIEW test::v { region: utf8, n: int32 } WITH { partition: { by: { region } } } \
 		 AS { FROM test::events }");
 	db.await_row_count("FROM test::v", 3, Duration::from_seconds_const(5));
 

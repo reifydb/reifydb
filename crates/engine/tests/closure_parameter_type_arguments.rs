@@ -9,15 +9,15 @@ use reifydb_value::{
 
 #[test]
 fn a_closure_parameter_typed_with_a_parameterised_type_parses_and_binds() {
-	// A UDF accepts Option(int4) and utf8(10) parameters, so a closure with them must never fail to parse.
+	// A UDF accepts Option(int32) and utf8(10) parameters, so a closure with them must never fail to parse.
 	let t = TestEngine::new();
 
 	for (param_type, arg, expected) in [
 		(
-			"Option(int4)",
+			"Option(int32)",
 			"none",
 			Value::None {
-				inner: ValueType::Int4,
+				inner: ValueType::Int32,
 			},
 		),
 		("utf8(10)", "'hi'", Value::Utf8("hi".to_string())),

@@ -56,8 +56,8 @@ fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(DiffType, i32)> {
 		let qty_col = column_view(&cols, "qty").unwrap().expect("subscription output carries qty");
 		for i in 0..cols.num_rows() {
 			let qty = match qty_col.get_value(i) {
-				Value::Int4(v) => v,
-				other => panic!("expected Int4 qty, got {:?}", other),
+				Value::Int32(v) => v,
+				other => panic!("expected Int32 qty, got {:?}", other),
 			};
 			out.push((op, qty));
 		}

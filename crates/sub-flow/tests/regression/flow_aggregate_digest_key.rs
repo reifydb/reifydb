@@ -63,7 +63,7 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 		(SystemColumn::Time, factory::datetime("#time", [at; 2]).1),
 	];
 	let input = system.into_iter().fold(
-		batch(vec![factory::int4("k", [1, 2]), digests]).expect("user columns form a batch"),
+		batch(vec![factory::int32("k", [1, 2]), digests]).expect("user columns form a batch"),
 		|columns, (column, array)| {
 			with_system_column(columns, column, array).expect("a system column attaches")
 		},

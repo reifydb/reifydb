@@ -15,10 +15,10 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table hr::employees {
-			id: int4,
+			id: int32,
 			name: utf8,
 			department: utf8,
-			salary: int4,
+			salary: int32,
 			years_experience: int2,
 			is_manager: bool
 		}

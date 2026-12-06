@@ -9,7 +9,7 @@ fn a_piped_insert_source_is_not_blamed_on_an_as_clause() {
 	// The statement has no AS clause, so the diagnostic must never send the user to fix one.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4 }");
+	t.admin("CREATE TABLE test::t { g: int32 }");
 	t.command("INSERT test::t [{ g: 1 }]");
 
 	let rql = "INSERT test::t FROM test::t | map { g }";

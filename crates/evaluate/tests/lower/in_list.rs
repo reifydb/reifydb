@@ -8,7 +8,7 @@ use reifydb_core::value::column::factory;
 use crate::common::{Env, Recorded, and, batch, between, column, in_list, none, number, strings, text};
 
 fn int_columns() -> Vec<(FieldRef, ArrayRef)> {
-	vec![factory::int4("v", [1, 2, 3]), factory::int4_optional("n", [Some(1), None, Some(3)])]
+	vec![factory::int32("v", [1, 2, 3]), factory::int32_optional("n", [Some(1), None, Some(3)])]
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn in_over_text_matches_the_old_path() {
 fn in_with_an_item_of_another_type_errors_like_the_old_path() {
 	// The mismatch must keep the code of today's equal, or goldens that pin it move.
 	let mut recorded = Recorded::inline(&[
-		"OPERATOR_022 \"in\" Cannot apply '==' operator to Int4 and Utf8 [\"Left operand is of type: Int4\", \"Right operand is of type: Utf8\", \"Equality comparison is only supported between compatible types\"]",
+		"OPERATOR_022 \"in\" Cannot apply '==' operator to Int32 and Utf8 [\"Left operand is of type: Int32\", \"Right operand is of type: Utf8\", \"Equality comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
 	let input = batch(int_columns());

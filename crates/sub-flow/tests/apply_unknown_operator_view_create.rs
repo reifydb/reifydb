@@ -13,9 +13,9 @@ fn a_deferred_view_applying_an_unknown_operator_is_rejected_at_create_and_leaves
 	// An accepted view with an unknown operator never fills, so create must refuse it and store nothing.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4 }");
+	db.admin("CREATE TABLE app::t { g: int32 }");
 
-	let created = db.try_admin("CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t | apply no_such_op {} }");
+	let created = db.try_admin("CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t | apply no_such_op {} }");
 
 	let Err(err) = created else {
 		panic!(

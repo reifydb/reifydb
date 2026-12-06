@@ -49,10 +49,10 @@ fn row_count(t: &TestEngine, rql: &str) -> usize {
 }
 
 #[test]
-fn inserting_an_int4_from_a_query_into_a_float64_column_stores_float64_in_every_target() {
-	// The query value is int4, so a target that skips coercion writes int4 bytes into a float64 slot.
+fn inserting_an_int32_from_a_query_into_a_float64_column_stores_float64_in_every_target() {
+	// The query value is int32, so a target that skips coercion writes int32 bytes into a float64 slot.
 	let t = engine();
-	t.admin("CREATE TABLE s::src { ts: datetime, val: int4 }");
+	t.admin("CREATE TABLE s::src { ts: datetime, val: int32 }");
 	t.command("INSERT s::src [{ ts: cast('2024-01-01T00:00:00Z', datetime), val: 7 }]");
 
 	for target in TARGETS {
@@ -145,7 +145,7 @@ fn a_partitioned_series_filled_from_a_query_finds_and_updates_its_row_by_the_par
 	// The partition must be computed from the stored int64 value, or a filter and update on it miss the row.
 	let t = engine();
 	t.admin("CREATE SERIES s::p { ts: int64, g: int64, v: float64 } WITH { key: ts, partition: { by: { g } } }");
-	t.admin("CREATE TABLE s::src { ts: int4, g: int4, v: int4 }");
+	t.admin("CREATE TABLE s::src { ts: int32, g: int32, v: int32 }");
 	t.command("INSERT s::src [{ ts: 2, g: 7, v: 1 }]");
 
 	command(&t, "INSERT s::p FROM s::src").unwrap_or_else(|e| panic!("{e:?}"));

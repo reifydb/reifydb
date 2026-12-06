@@ -12,7 +12,7 @@ use reifydb_value::value::{
 
 fn any_column_with_a_none_between_values() -> (FieldRef, ArrayRef) {
 	let mut builder = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Any)), 3);
-	builder.push_value(Value::Any(Box::new(Value::Int4(1))));
+	builder.push_value(Value::Any(Box::new(Value::Int32(1))));
 	builder.push_none();
 	builder.push_value(Value::Any(Box::new(Value::Utf8("x".to_string()))));
 	builder.finish("c")
@@ -42,7 +42,7 @@ fn reads_of_an_any_column_with_a_null_row_never_decode_the_empty_row() {
 	let column = any_column_with_a_none_between_values();
 	let view = ColumnView::try_from(&column).unwrap();
 	let expected = vec![
-		Value::Any(Box::new(Value::Int4(1))),
+		Value::Any(Box::new(Value::Int32(1))),
 		Value::none(),
 		Value::Any(Box::new(Value::Utf8("x".to_string()))),
 	];

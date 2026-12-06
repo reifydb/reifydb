@@ -279,7 +279,7 @@ fn a_committed_slice_writes_its_checkpoint_to_the_operator_store() {
 fn queue_engine() -> (TestEngine, StandardEngine, QueueId) {
 	let te = TestEngine::builder().with_commit_queue().build();
 	te.admin("CREATE NAMESPACE test");
-	te.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	te.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	let engine = te.inner().clone();
 	let catalog = engine.catalog();
 	let mut query = engine.begin_query(IdentityId::system()).unwrap();

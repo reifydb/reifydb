@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#float32_param  
+# Test: Named parameter with FLOAT32 type
+
+command_named 'MAP {result: $float32_val}' 'float32_val=3.14'
+---
+> +----------+
+> |  result  |
+> +----------+
+> |   3.14   |
+> +----------+
+>

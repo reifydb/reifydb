@@ -26,10 +26,10 @@ pub(crate) fn widen(v: &Value) -> Value {
 pub(crate) fn is_negative(v: &Value) -> bool {
 	match v {
 		Value::Float64(f) => f.value() < 0.0,
-		Value::Float4(f) => f.value() < 0.0,
+		Value::Float32(f) => f.value() < 0.0,
 		Value::Int1(i) => *i < 0,
 		Value::Int2(i) => *i < 0,
-		Value::Int4(i) => *i < 0,
+		Value::Int32(i) => *i < 0,
 		Value::Int64(i) => *i < 0,
 		Value::Int128(i) => *i < 0,
 		_ => false,

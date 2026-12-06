@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
-import {Option, Int4Value, NoneValue, Utf8Value, isOption} from '../../src/value';
+import {Option, Int32Value, NoneValue, Utf8Value, isOption} from '../../src/value';
 import {NONE_PRESENTATION} from '../../src/present';
 import {ForeignOption, unbrandedOption} from '../foreign-option';
 
@@ -10,8 +10,8 @@ describe('Option', () => {
         it('a Some is some and not none, a None is none and not some', () => {
             expect(Option.some(1).isSome()).toBe(true);
             expect(Option.some(1).isNone()).toBe(false);
-            expect(Option.none('Int4').isSome()).toBe(false);
-            expect(Option.none('Int4').isNone()).toBe(true);
+            expect(Option.none('Int32').isSome()).toBe(false);
+            expect(Option.none('Int32').isNone()).toBe(true);
         });
 
         it('a Some over a falsy value is still some', () => {
@@ -25,11 +25,11 @@ describe('Option', () => {
         });
 
         it('Option.from makes a typed None from null or undefined and a Some from any other value, falsy included', () => {
-            expect(Option.from(null, 'Int4').isNone()).toBe(true);
-            expect(Option.from(null, 'Int4').type).toEqual({Option: 'Int4'});
+            expect(Option.from(null, 'Int32').isNone()).toBe(true);
+            expect(Option.from(null, 'Int32').type).toEqual({Option: 'Int32'});
             expect(Option.from(undefined, 'Utf8').isNone()).toBe(true);
             expect(Option.from(undefined, 'Utf8').type).toEqual({Option: 'Utf8'});
-            expect(Option.from(0, 'Int4').unwrap()).toBe(0);
+            expect(Option.from(0, 'Int32').unwrap()).toBe(0);
             expect(Option.from('', 'Utf8').unwrap()).toBe('');
             expect(Option.from(false, 'Bool').unwrap()).toBe(false);
         });
@@ -41,13 +41,13 @@ describe('Option', () => {
         });
 
         it('throws on a None naming the missing type', () => {
-            expect(() => Option.none('Int4').unwrap()).toThrow('unwrap on a None of type Int4');
+            expect(() => Option.none('Int32').unwrap()).toThrow('unwrap on a None of type Int32');
             expect(() => Option.none({Option: 'Utf8'}).unwrap()).toThrow('unwrap on a None of type Option(Utf8)');
         });
 
         it('unwrapOr returns the value of a Some and the fallback for a None', () => {
             expect(Option.some(7).unwrapOr(0)).toBe(7);
-            expect(Option.none<number>('Int4').unwrapOr(0)).toBe(0);
+            expect(Option.none<number>('Int32').unwrapOr(0)).toBe(0);
         });
     });
 
@@ -58,20 +58,20 @@ describe('Option', () => {
 
         it('leaves a None as a None of the same missing type without calling the function', () => {
             let called = false;
-            const mapped = Option.none<number>('Int4').map(n => {
+            const mapped = Option.none<number>('Int32').map(n => {
                 called = true;
                 return n * 3;
             });
             expect(called).toBe(false);
             expect(mapped.isNone()).toBe(true);
-            expect(mapped.type).toEqual({Option: 'Int4'});
+            expect(mapped.type).toEqual({Option: 'Int32'});
         });
 
         it('maps through every layer of a nested option', () => {
             const nested = Option.some(Option.some(2));
             const mapped = nested.map(inner => inner.map(n => n + 1));
             expect(mapped.unwrap().unwrap()).toBe(3);
-            const someNone = Option.some(Option.none<number>('Int4'));
+            const someNone = Option.some(Option.none<number>('Int32'));
             const mappedNone = someNone.map(inner => inner.map(n => n + 1));
             expect(mappedNone.isSome()).toBe(true);
             expect(mappedNone.unwrap().isNone()).toBe(true);
@@ -80,12 +80,12 @@ describe('Option', () => {
 
     describe('type', () => {
         it('wraps the missing type in one Option layer for a None', () => {
-            expect(Option.none('Int4').type).toEqual({Option: 'Int4'});
-            expect(Option.none({Option: 'Int4'}).type).toEqual({Option: {Option: 'Int4'}});
+            expect(Option.none('Int32').type).toEqual({Option: 'Int32'});
+            expect(Option.none({Option: 'Int32'}).type).toEqual({Option: {Option: 'Int32'}});
         });
 
         it('wraps the type of a Value or nested Option for a Some', () => {
-            expect(Option.some(new Int4Value(1)).type).toEqual({Option: 'Int4'});
+            expect(Option.some(new Int32Value(1)).type).toEqual({Option: 'Int32'});
             expect(Option.some(Option.none('Utf8')).type).toEqual({Option: {Option: 'Utf8'}});
             expect(Option.some(Option.some(new Utf8Value('a'))).type).toEqual({Option: {Option: 'Utf8'}});
         });
@@ -98,18 +98,18 @@ describe('Option', () => {
     describe('isOption', () => {
         it('accepts a Some and a None of this module', () => {
             expect(isOption(Option.some(1))).toBe(true);
-            expect(isOption(Option.none('Int4'))).toBe(true);
+            expect(isOption(Option.none('Int32'))).toBe(true);
         });
 
         it('accepts an Option from another copy of the module, which instanceof would reject', () => {
             const foreign = ForeignOption.some(1);
             expect(foreign instanceof Option).toBe(false);
             expect(isOption(foreign)).toBe(true);
-            expect(isOption(ForeignOption.none('Int4'))).toBe(true);
+            expect(isOption(ForeignOption.none('Int32'))).toBe(true);
         });
 
         it('rejects a NoneValue, a plain object, an unbranded look-alike and non-objects', () => {
-            expect(isOption(new NoneValue('Int4'))).toBe(false);
+            expect(isOption(new NoneValue('Int32'))).toBe(false);
             expect(isOption({})).toBe(false);
             expect(isOption({some: true, value: 1})).toBe(false);
             expect(isOption(unbrandedOption(1))).toBe(false);
@@ -125,18 +125,18 @@ describe('Option', () => {
         it('toString shows the value of a Some and the shared none text for a None', () => {
             expect(Option.some(7).toString()).toBe('7');
             expect(Option.some(new Utf8Value('hi')).toString()).toBe('hi');
-            expect(Option.none('Int4').toString()).toBe(NONE_PRESENTATION.text);
-            expect(Option.some(Option.none('Int4')).toString()).toBe(NONE_PRESENTATION.text);
+            expect(Option.none('Int32').toString()).toBe(NONE_PRESENTATION.text);
+            expect(Option.some(Option.none('Int32')).toString()).toBe(NONE_PRESENTATION.text);
             expect(`${Option.some(Option.some(3))}`).toBe('3');
         });
 
         it('toJSON yields the value of a Some and null for a None, nesting through layers', () => {
             expect(Option.some(7).toJSON()).toBe(7);
-            expect(Option.none('Int4').toJSON()).toBeNull();
-            expect(JSON.stringify({a: Option.some(Option.none('Int4')), b: Option.some(Option.some(2))})).toBe('{"a":null,"b":2}');
-            expect(Option.some(new Int4Value(5)).toJSON()).toBe('5');
-            expect(JSON.stringify(Option.some(new Int4Value(5)))).toBe('"5"');
-            expect(JSON.stringify(Option.some(Option.some(new NoneValue('Int4'))))).toBe('null');
+            expect(Option.none('Int32').toJSON()).toBeNull();
+            expect(JSON.stringify({a: Option.some(Option.none('Int32')), b: Option.some(Option.some(2))})).toBe('{"a":null,"b":2}');
+            expect(Option.some(new Int32Value(5)).toJSON()).toBe('5');
+            expect(JSON.stringify(Option.some(new Int32Value(5)))).toBe('"5"');
+            expect(JSON.stringify(Option.some(Option.some(new NoneValue('Int32'))))).toBe('null');
         });
     });
 });

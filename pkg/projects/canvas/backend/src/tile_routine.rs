@@ -7,7 +7,7 @@ use reifydb::{
 	Value,
 	arrow_array::{Array, ArrayRef},
 	arrow_schema::FieldRef,
-	core::value::column::factory::{any_typed, blob, int4, uint2},
+	core::value::column::factory::{any_typed, blob, int32, uint2},
 	routine::abi::{
 		Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo,
 		broadcast::row_of,
@@ -56,7 +56,7 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 		match self.function {
 			TileFunction::TileKey | TileFunction::EditPixels => ValueType::Uint2,
 			TileFunction::TileKeys => ValueType::List(Box::new(ValueType::Uint2)),
-			TileFunction::PixelCount => ValueType::Int4,
+			TileFunction::PixelCount => ValueType::Int32,
 			TileFunction::Paint | TileFunction::Pack => ValueType::Blob,
 			TileFunction::ParsePixels | TileFunction::ParseSprite => edit_list_type(),
 		}
@@ -87,7 +87,7 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 			TileFunction::PixelCount => {
 				let edits = decode_edits(ctx, tiles)?;
 				let count = edits.iter().map(|edit| edit.pixels.len() as i32).sum::<i32>();
-				Ok(int4(ctx.fragment.text(), (0..rows).map(|_| count)))
+				Ok(int32(ctx.fragment.text(), (0..rows).map(|_| count)))
 			}
 			TileFunction::Paint => paint_rows(ctx, &group_by_tile(decode_edits(ctx, tiles)?), args),
 			TileFunction::Pack => pack_rows(ctx, args),

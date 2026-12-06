@@ -75,7 +75,7 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_flow_extend_keeps_the_input_and_answers_between_per_row() {
 	// The input must pass through, and between must answer per row over a nullable column.
-	let rows = batch(vec![factory::int4_optional("a", [Some(1), None, Some(5)])]).unwrap();
+	let rows = batch(vec![factory::int32_optional("a", [Some(1), None, Some(5)])]).unwrap();
 
 	let out = extend(&["b: a between 2 and 10"]).unwrap().apply(&mut NoDictionaries, insert(rows)).unwrap();
 
@@ -87,7 +87,7 @@ fn the_flow_extend_keeps_the_input_and_answers_between_per_row() {
 fn a_type_mismatch_builds_the_extend_and_fails_every_apply() {
 	// The error must come back on every apply, otherwise a later batch extends through a broken expression.
 	let mut operator = extend(&["b: a > 'x'"]).unwrap();
-	let rows = batch(vec![factory::int4("a", [1, 2])]).unwrap();
+	let rows = batch(vec![factory::int32("a", [1, 2])]).unwrap();
 
 	let first = operator.apply(&mut NoDictionaries, insert(rows.clone())).unwrap_err();
 	let second = operator.apply(&mut NoDictionaries, insert(rows)).unwrap_err();
@@ -100,8 +100,8 @@ fn a_type_mismatch_builds_the_extend_and_fails_every_apply() {
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
 	// Without lowering again the moved column is read by its old index and the wrong value comes out.
 	let mut operator = extend(&["c: a + 1"]).unwrap();
-	let first = batch(vec![factory::int4("a", [2]), factory::int4("b", [0])]).unwrap();
-	let moved = batch(vec![factory::int4("b", [0]), factory::int4("a", [5])]).unwrap();
+	let first = batch(vec![factory::int32("a", [2]), factory::int32("b", [0])]).unwrap();
+	let moved = batch(vec![factory::int32("b", [0]), factory::int32("a", [5])]).unwrap();
 
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(first)).unwrap(), "c"), vec!["3"]);
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(moved)).unwrap(), "c"), vec!["6"]);

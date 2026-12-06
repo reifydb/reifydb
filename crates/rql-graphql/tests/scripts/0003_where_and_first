@@ -4,7 +4,7 @@
 # Scenario: `where` and `first` arguments on the root field with a leaf field
 # Why: Validates that comparison filters and TAKE lift into the root level's LET
 #      statement, and that a leaf field with no nested selections is a column ref.
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8, blockNumber: int4, from: utf8 }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8, blockNumber: int32, from: utf8 }')
 query 'CALL graphql::explain("query { transactions(where: { blockNumber_gt: 100 }, first: 5) { hash from } }")'
 ---
 > +-------+------------+-------------------------------------------------------------------+

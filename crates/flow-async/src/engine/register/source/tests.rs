@@ -22,8 +22,8 @@ use crate::{
 fn a_view_source_registers_only_under_its_own_view_object_id() {
 	let engine = TestEngine::new();
 	engine.admin("CREATE NAMESPACE app");
-	engine.admin("CREATE TABLE app::t { id: int4 }");
-	engine.admin("CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t MAP { id } }");
+	engine.admin("CREATE TABLE app::t { id: int32 }");
+	engine.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }");
 
 	let mut inner = FlowEngineInner::new(
 		engine.catalog(),

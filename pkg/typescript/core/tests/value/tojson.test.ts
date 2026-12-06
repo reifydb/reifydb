@@ -8,19 +8,19 @@ import {
     DateTimeValue,
     DecimalValue,
     DurationValue,
-    Float4Value,
+    Float32Value,
     Float64Value,
     IdentityIdValue,
     Int1Value,
     Int2Value,
-    Int4Value,
+    Int32Value,
     Int64Value,
     Int128Value,
     NoneValue,
     TimeValue,
     Uint1Value,
     Uint2Value,
-    Uint4Value,
+    Uint32Value,
     Uint64Value,
     Uint128Value,
     Utf8Value,
@@ -41,9 +41,9 @@ describe('toJSON', () => {
             expect(new Int2Value(-32768).toJSON()).toBe('-32768');
         });
 
-        it('Int4Value', () => {
-            expect(new Int4Value(2147483647).toJSON()).toBe('2147483647');
-            expect(new Int4Value(-2147483648).toJSON()).toBe('-2147483648');
+        it('Int32Value', () => {
+            expect(new Int32Value(2147483647).toJSON()).toBe('2147483647');
+            expect(new Int32Value(-2147483648).toJSON()).toBe('-2147483648');
         });
 
         it('Int64Value', () => {
@@ -66,9 +66,9 @@ describe('toJSON', () => {
             expect(new Uint2Value(65535).toJSON()).toBe('65535');
         });
 
-        it('Uint4Value', () => {
-            expect(new Uint4Value(4294967295).toJSON()).toBe('4294967295');
-            expect(new Uint4Value(128).toJSON()).toBe('128');
+        it('Uint32Value', () => {
+            expect(new Uint32Value(4294967295).toJSON()).toBe('4294967295');
+            expect(new Uint32Value(128).toJSON()).toBe('128');
         });
 
         it('Uint64Value', () => {
@@ -83,9 +83,9 @@ describe('toJSON', () => {
             );
         });
 
-        it('Float4Value', () => {
-            expect(new Float4Value(1.5).toJSON()).toBe('1.5');
-            expect(new Float4Value(0).toJSON()).toBe('0');
+        it('Float32Value', () => {
+            expect(new Float32Value(1.5).toJSON()).toBe('1.5');
+            expect(new Float32Value(0).toJSON()).toBe('0');
         });
 
         it('Float64Value', () => {
@@ -172,14 +172,14 @@ describe('toJSON', () => {
             );
         });
 
-        it('Uint4Value (number-backed) emits a quoted string for consistency', () => {
-            expect(JSON.stringify({ x: new Uint4Value(128) })).toBe('{"x":"128"}');
+        it('Uint32Value (number-backed) emits a quoted string for consistency', () => {
+            expect(JSON.stringify({ x: new Uint32Value(128) })).toBe('{"x":"128"}');
         });
 
         it('mixed-type row produces uniform string numerics, native booleans, null for unset', () => {
             const row = {
                 flag: new BoolValue(true),
-                count: new Uint4Value(128),
+                count: new Uint32Value(128),
                 big: new Uint64Value(BigInt('18446744073709551615')),
                 ratio: new Float64Value(34.244235695986326),
                 zero: new Float64Value(0),

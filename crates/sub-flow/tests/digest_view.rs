@@ -12,13 +12,13 @@ type Groups = Vec<(String, String)>;
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, latency: Option(float64), weight: float64 }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, latency: Option(float64), weight: float64 }");
 	db
 }
 
 fn create_view_error(db: &TestDb, accuracy: &str) -> String {
 	db.try_admin(&format!(
-		"CREATE DEFERRED VIEW app::v {{ g: int4, d: Option(float64) }} AS {{ FROM app::t | aggregate {{ d: stats::digest(latency, {accuracy}) }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::v {{ g: int32, d: Option(float64) }} AS {{ FROM app::t | aggregate {{ d: stats::digest(latency, {accuracy}) }} by {{ g }} }}"
 	))
 	.expect_err("a bad digest accuracy must be refused when the view is created")
 	.to_string()
@@ -37,7 +37,7 @@ fn groups(db: &TestDb, rql: &str) -> Vec<(String, String)> {
 fn view_matches_batch(aggregate: &str, column: &str, rows: &str) -> (Groups, Groups) {
 	let db = setup();
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::v {{ g: int4, x: {column} }} AS {{ FROM app::t | aggregate {{ x: {aggregate} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::v {{ g: int32, x: {column} }} AS {{ FROM app::t | aggregate {{ x: {aggregate} }} by {{ g }} }}"
 	));
 	db.command(&format!("INSERT app::t [{rows}]"));
 	assert!(db.await_all_flows(TIMEOUT), "the flow must process every insert");
@@ -117,7 +117,7 @@ fn retracting_every_row_of_an_all_none_group_removes_the_group_from_the_view() {
 	// Keeping all-none groups must not keep a group whose rows are gone, otherwise deletes leave ghosts.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, s: Option(float64), n: int64, d: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(latency), n: math::count(latency), d: stats::digest(latency, 0.01) } by { g } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, s: Option(float64), n: int64, d: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(latency), n: math::count(latency), d: stats::digest(latency, 0.01) } by { g } }",
 	);
 	db.command(
 		"INSERT app::t [{ id: 1, g: 1, latency: none, weight: 1.0 }, { id: 2, g: 1, latency: none, weight: 1.0 }, { id: 3, g: 2, latency: none, weight: 1.0 }]",

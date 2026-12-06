@@ -107,9 +107,9 @@ fn column(index: u8, name: &str, constraint: TypeConstraint, dictionary_id: Opti
 fn test_encoding_user_fields_keep_extension_tags() {
 	let data = [
 		("label", TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(50)))),
-		("region", TypeConstraint::dictionary(DictionaryId(3), ValueType::Uint4)),
+		("region", TypeConstraint::dictionary(DictionaryId(3), ValueType::Uint32)),
 		("id", TypeConstraint::unconstrained(ValueType::Uuid7)),
-		("maybe", TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Int4)))),
+		("maybe", TypeConstraint::unconstrained(ValueType::Option(Box::new(ValueType::Int32)))),
 	];
 	let mut columns = vec![column(0, "ts", TypeConstraint::unconstrained(ValueType::Int64), None)];
 	for (i, (name, constraint)) in data.iter().enumerate() {

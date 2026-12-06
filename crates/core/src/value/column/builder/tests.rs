@@ -28,30 +28,30 @@ fn concat(parts: &[(FieldRef, ArrayRef)]) -> (FieldRef, ArrayRef) {
 
 #[test]
 fn concat_keeps_a_nullable_column_nullable_across_chunks() {
-	let first = with_nulls(factory::int4("c", [1, 2]), NullBuffer::new_valid(2)).unwrap();
-	let second = factory::int4("c", [3, 4]);
+	let first = with_nulls(factory::int32("c", [1, 2]), NullBuffer::new_valid(2)).unwrap();
+	let second = factory::int32("c", [3, 4]);
 
 	let joined = concat(&[first, second]);
 	let joined = ColumnView::try_from(&joined).unwrap();
 
 	assert_eq!(joined.len(), 4);
 	assert!(joined.is_nullable());
-	assert_eq!(joined.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
-	assert_eq!(joined.get_value(3), Value::Int4(4));
+	assert_eq!(joined.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
+	assert_eq!(joined.get_value(3), Value::Int32(4));
 }
 
 #[test]
 fn concat_carries_the_none_rows_of_every_chunk() {
-	let first = factory::int4_with_bitvec("c", [1, 0], BooleanBuffer::from(vec![true, false]));
-	let second = factory::int4_with_bitvec("c", [0, 4], BooleanBuffer::from(vec![false, true]));
+	let first = factory::int32_with_bitvec("c", [1, 0], BooleanBuffer::from(vec![true, false]));
+	let second = factory::int32_with_bitvec("c", [0, 4], BooleanBuffer::from(vec![false, true]));
 
 	let joined = concat(&[first, second]);
 	let joined = ColumnView::try_from(&joined).unwrap();
 
-	assert_eq!(joined.get_value(0), Value::Int4(1));
-	assert_eq!(joined.get_value(1), Value::none_of(ValueType::Int4));
-	assert_eq!(joined.get_value(2), Value::none_of(ValueType::Int4));
-	assert_eq!(joined.get_value(3), Value::Int4(4));
+	assert_eq!(joined.get_value(0), Value::Int32(1));
+	assert_eq!(joined.get_value(1), Value::none_of(ValueType::Int32));
+	assert_eq!(joined.get_value(2), Value::none_of(ValueType::Int32));
+	assert_eq!(joined.get_value(3), Value::Int32(4));
 }
 
 #[test]

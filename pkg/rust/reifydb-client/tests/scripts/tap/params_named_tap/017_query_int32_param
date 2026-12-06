@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#int32_param
+# Test: Query with named INT32 parameter
+
+query_named 'MAP {result: $int32_val}' 'int32_val=12345678'
+---
+> +------------+
+> |   result   |
+> +------------+
+> |  12345678  |
+> +------------+
+>

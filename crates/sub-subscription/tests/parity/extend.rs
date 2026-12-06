@@ -27,7 +27,7 @@ fn as_i64(value: Value) -> i64 {
 	match value {
 		Value::Int1(v) => v as i64,
 		Value::Int2(v) => v as i64,
-		Value::Int4(v) => v as i64,
+		Value::Int32(v) => v as i64,
 		Value::Int64(v) => v,
 		other => panic!("expected an integer qty/qty_x2 value, got {:?}", other),
 	}

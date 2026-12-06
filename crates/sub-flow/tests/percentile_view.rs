@@ -287,7 +287,7 @@ fn the_stable_sharing_rule_maps_a_fixed_call_set_to_a_pinned_slot_layout_in_ever
 
 fn create_error(db: &TestDb, call: &str) -> String {
 	db.try_admin(&format!(
-		"CREATE DEFERRED VIEW app::bad {{ g: int4, p: Option(float64) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::bad {{ g: int32, p: Option(float64) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
 	))
 	.expect_err("a bad percentile call must be refused when the view is created")
 	.to_string()
@@ -298,7 +298,9 @@ fn every_bad_percentile_call_is_refused_at_view_create_with_its_code_and_the_fun
 	// A bad literal accepted at create only fails on the first row, long after the view went live.
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime, weight: float64, latency: Option(float64) }");
+	db.admin(
+		"CREATE TABLE app::t { id: int32, g: int32, ts: datetime, weight: float64, latency: Option(float64) }",
+	);
 	let cases = [
 		("stats::approx_percentile(latency)", "FLOW_058", "with 1 arguments"),
 		("stats::approx_percentile(latency, 0.5, 0.01, 0.1)", "FLOW_058", "with 4 arguments"),
@@ -330,7 +332,7 @@ fn every_bad_percentile_call_is_refused_at_view_create_with_its_code_and_the_fun
 
 	let window = db
 		.try_admin(
-			"CREATE DEFERRED VIEW app::bad { g: int4, p: Option(float64) } AS { FROM app::t | window tumbling { p: stats::approx_percentile(latency, 0.5, 0.2) } by { g } with { duration: 60s } }",
+			"CREATE DEFERRED VIEW app::bad { g: int32, p: Option(float64) } AS { FROM app::t | window tumbling { p: stats::approx_percentile(latency, 0.5, 0.2) } by { g } with { duration: 60s } }",
 		)
 		.expect_err("a bad accuracy in a window must be refused at create")
 		.to_string();
@@ -450,7 +452,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, latency: Option(float64) }");
+	db.admin("CREATE TABLE app::t { g: int32, latency: Option(float64) }");
 	let create = [
 		(
 			"stats::approx_percentile(latency, 0.5, '0.01')",
@@ -466,7 +468,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 	for (call, help) in create {
 		let error = db
 			.try_admin(&format!(
-				"CREATE DEFERRED VIEW app::bad {{ g: int4, p: Option(float64) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
+				"CREATE DEFERRED VIEW app::bad {{ g: int32, p: Option(float64) }} AS {{ FROM app::t | aggregate {{ p: {call} }} by {{ g }} }}"
 			))
 			.expect_err("an accuracy that is not a number literal must be refused at create");
 		assert_eq!(error.0.code, "FLOW_052", "{call}: {}", error.0.message);
@@ -477,7 +479,7 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 #[derive(Clone, Copy)]
 enum Latency {
 	Float64,
-	Int4,
+	Int32,
 	Duration,
 }
 
@@ -485,7 +487,7 @@ impl Latency {
 	fn ddl(self) -> &'static str {
 		match self {
 			Latency::Float64 => "float64",
-			Latency::Int4 => "int4",
+			Latency::Int32 => "int32",
 			Latency::Duration => "duration",
 		}
 	}
@@ -512,7 +514,7 @@ impl Latency {
 				};
 				format!("{:?}", sign * magnitude)
 			}
-			Latency::Int4 => rng.random_range(-50_000..1_000_000i32).to_string(),
+			Latency::Int32 => rng.random_range(-50_000..1_000_000i32).to_string(),
 			Latency::Duration => format!("{}ms", rng.random_range(0..10_000_000i64)),
 		}
 	}
@@ -520,7 +522,7 @@ impl Latency {
 	fn moved(self) -> &'static str {
 		match self {
 			Latency::Float64 => "123456.5",
-			Latency::Int4 => "-777",
+			Latency::Int32 => "-777",
 			Latency::Duration => "42ms",
 		}
 	}
@@ -534,16 +536,16 @@ fn declare_percentile_views(db: &TestDb, latency: Latency) {
 	let map = map_of(&PERCENTILE_CALLS);
 	db.admin("CREATE NAMESPACE app");
 	db.admin(&format!(
-		"CREATE TABLE app::t {{ id: int4, g: int4, ws: datetime, ts: datetime, latency: Option({ty}), queue: Option({ty}) }} with {{ time: event(ts) }}"
+		"CREATE TABLE app::t {{ id: int32, g: int32, ws: datetime, ts: datetime, latency: Option({ty}), queue: Option({ty}) }} with {{ time: event(ts) }}"
 	));
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::grouped {{ g: int4, {columns} }} AS {{ FROM app::t | aggregate {{ {map} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::grouped {{ g: int32, {columns} }} AS {{ FROM app::t | aggregate {{ {map} }} by {{ g }} }}"
 	));
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW app::whole {{ {columns} }} AS {{ FROM app::t | aggregate {{ {map} }} }}"
 	));
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::windowed {{ g: int4, s: datetime, {columns} }} AS {{ FROM app::t | window tumbling {{ s: window::start(), {map} }} by {{ g }} with {{ duration: 60s, drop: 3600s }} }}"
+		"CREATE DEFERRED VIEW app::windowed {{ g: int32, s: datetime, {columns} }} AS {{ FROM app::t | window tumbling {{ s: window::start(), {map} }} by {{ g }} with {{ duration: 60s, drop: 3600s }} }}"
 	));
 }
 
@@ -643,9 +645,9 @@ fn a_float64_percentile_view_equals_batch_through_inserts_deletes_and_updates() 
 }
 
 #[test]
-fn an_int4_percentile_view_equals_batch_through_inserts_deletes_and_updates() {
-	// An int4 input must read back as float64 percentiles exactly as the batch query reads them.
-	percentile_cycle(Latency::Int4);
+fn an_int32_percentile_view_equals_batch_through_inserts_deletes_and_updates() {
+	// An int32 input must read back as float64 percentiles exactly as the batch query reads them.
+	percentile_cycle(Latency::Int32);
 }
 
 #[test]
@@ -656,9 +658,9 @@ fn a_duration_percentile_view_equals_batch_through_inserts_deletes_and_updates()
 
 fn declare_fixed_view(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, latency: Option(float64), queue: Option(float64) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, latency: Option(float64), queue: Option(float64) }");
 	db.admin(
-		"CREATE DEFERRED VIEW app::src { id: int4, g: int4, latency: Option(float64), queue: Option(float64), lat: Option(digest(float64, 0.01)) } AS { FROM app::t | aggregate { latency: math::max(latency), queue: math::max(queue), lat: stats::digest(latency, 0.01) } by { id, g } }",
+		"CREATE DEFERRED VIEW app::src { id: int32, g: int32, latency: Option(float64), queue: Option(float64), lat: Option(digest(float64, 0.01)) } AS { FROM app::t | aggregate { latency: math::max(latency), queue: math::max(queue), lat: stats::digest(latency, 0.01) } by { id, g } }",
 	);
 	let columns = FIXED_CALLS
 		.iter()
@@ -669,7 +671,7 @@ fn declare_fixed_view(db: &TestDb) {
 		.collect::<Vec<_>>()
 		.join(", ");
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::fixed {{ g: int4, {columns} }} AS {{ FROM app::src | aggregate {{ {} }} by {{ g }} }}",
+		"CREATE DEFERRED VIEW app::fixed {{ g: int32, {columns} }} AS {{ FROM app::src | aggregate {{ {} }} by {{ g }} }}",
 		map_of(&FIXED_CALLS)
 	));
 }
@@ -790,11 +792,11 @@ fn user_columns_named_like_slot_columns_neither_clash_nor_leak_into_the_view() {
 	let db = memory();
 	db.admin("CREATE NAMESPACE app");
 	db.admin(
-		"CREATE TABLE app::s { id: int4, g: int4, __aggregate0: Option(float64), __aggregate1: Option(float64) }",
+		"CREATE TABLE app::s { id: int32, g: int32, __aggregate0: Option(float64), __aggregate1: Option(float64) }",
 	);
 	let map = "__aggregate0: stats::approx_percentile(__aggregate1, 0.99, 0.01), __aggregate1: math::sum(__aggregate0), p50: stats::approx_percentile(__aggregate1, 0.5, 0.01)";
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::clash {{ g: int4, __aggregate0: Option(float64), __aggregate1: Option(float64), p50: Option(float64) }} AS {{ FROM app::s | aggregate {{ {map} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::clash {{ g: int32, __aggregate0: Option(float64), __aggregate1: Option(float64), p50: Option(float64) }} AS {{ FROM app::s | aggregate {{ {map} }} by {{ g }} }}"
 	));
 	let rows: Vec<String> = (0..300)
 		.map(|id| {

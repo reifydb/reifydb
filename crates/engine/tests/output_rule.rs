@@ -68,7 +68,7 @@ fn a_failing_later_statement_rolls_back_and_returns_no_frames() {
 	// committed.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32 }");
 	let rql = "OUTPUT INSERT test::t [{ id: 1 }]; ASSERT { 1 == 2 } \"later statement fails\"";
 	let command = t.inner().command_as(IdentityId::system(), rql, Params::None);
 	let admin = t.inner().admin_as(IdentityId::system(), rql, Params::None);

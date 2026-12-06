@@ -16,10 +16,10 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table company::employees {
-			emp_id: int4,
+			emp_id: int32,
 			name: utf8,
-			dept_id: int4,
-			salary: int4
+			dept_id: int32,
+			salary: int32
 		}
 		"#,
 		Params::None,
@@ -30,7 +30,7 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table company::departments {
-			dept_id: int4,
+			dept_id: int32,
 			dept_name: utf8,
 			location: utf8
 		}
@@ -43,10 +43,10 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table company::projects {
-			project_id: int4,
+			project_id: int32,
 			project_name: utf8,
-			dept_id: int4,
-			budget: int4
+			dept_id: int32,
+			budget: int32
 		}
 		"#,
 		Params::None,

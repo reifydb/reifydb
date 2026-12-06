@@ -9,7 +9,7 @@ fn seeded_db() -> TestDb {
 		db_embedded::memory().with_runtime_config(RuntimeConfig::default().seeded(0)).build().expect("build"),
 	);
 	db.admin("CREATE NAMESPACE st");
-	db.admin("CREATE TABLE st::t { id: int4, at: datetime } with { time: event(at) }");
+	db.admin("CREATE TABLE st::t { id: int32, at: datetime } with { time: event(at) }");
 	db.command(
 		r#"INSERT st::t [
 			{ id: 5, at: "2026-01-01T00:00:05Z" },
@@ -47,7 +47,7 @@ fn time_is_sortable() {
 	let ids: Vec<Value> = (0..id.len()).map(|i| id.get_value(i)).collect();
 	assert_eq!(
 		ids,
-		vec![Value::Int4(5), Value::Int4(4), Value::Int4(3), Value::Int4(2), Value::Int4(1)],
+		vec![Value::Int32(5), Value::Int32(4), Value::Int32(3), Value::Int32(2), Value::Int32(1)],
 		"SORT {{ #time: DESC }} must order by the event stamp"
 	);
 }

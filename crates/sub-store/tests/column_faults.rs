@@ -66,7 +66,7 @@ fn sqlite_db(path: &Path, config: StorageConfig, store: Option<ColumnStore>) -> 
 
 fn create_table(db: &TestDb) {
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+	db.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 }
 
 fn insert_rows(db: &TestDb, ids: impl IntoIterator<Item = u64>) {

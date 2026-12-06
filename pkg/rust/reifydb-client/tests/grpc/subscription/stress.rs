@@ -45,7 +45,7 @@ fn test_many_subscriptions_single_client() {
 
 		for i in 0..NUM_SUBS {
 			let table = unique_table_name(&format!("stress_{}", i));
-			create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+			create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 			let sub = client
 				.subscribe(&[SubscribeItem::new(
 					&format!("from test::{}", table),
@@ -91,7 +91,7 @@ fn test_many_concurrent_clients() {
 		setup_client.authenticate("mysecrettoken");
 
 		let shared_table = unique_table_name("stress_concurrent");
-		create_test_table(&setup_client, &shared_table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup_client, &shared_table, &[("id", "int32")]).await.unwrap();
 		drop(setup_client);
 
 		let received_count = Arc::new(AtomicUsize::new(0));
@@ -166,7 +166,7 @@ fn test_rapid_subscribe_unsubscribe() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("stress_rapid");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		for i in 0..NUM_CYCLES_RAPID {
 			let sub = client
@@ -218,7 +218,7 @@ fn test_client_disconnect_without_unsubscribe() {
 		setup_client.authenticate("mysecrettoken");
 
 		let shared_table = unique_table_name("stress_disconnect");
-		create_test_table(&setup_client, &shared_table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&setup_client, &shared_table, &[("id", "int32")]).await.unwrap();
 		drop(setup_client);
 
 		for i in 0..NUM_CLIENTS_DISCONNECT {
@@ -290,7 +290,7 @@ fn test_concurrent_connect_disconnect() {
 		let mut tables = Vec::new();
 		for i in 0..NUM_TASKS {
 			let table = unique_table_name(&format!("stress_concurrent_{}", i));
-			create_test_table(&setup_client, &table, &[("id", "int4")]).await.unwrap();
+			create_test_table(&setup_client, &table, &[("id", "int32")]).await.unwrap();
 			tables.push(table);
 		}
 		drop(setup_client);
@@ -411,7 +411,7 @@ fn test_subscribe_receive_unsubscribe_cycles() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("stress_full_cycle");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		for i in 0..NUM_CYCLES_RECEIVE {
 			let mut sub = client

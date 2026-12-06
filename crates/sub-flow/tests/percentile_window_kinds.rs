@@ -39,7 +39,7 @@ fn median(values: &[f64]) -> Value {
 
 fn declare(db: &TestDb, views: &[(&str, &str, &str, &str)]) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: float64, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: float64, ts: datetime } with { time: event(ts) }");
 	for (name, kind, calls, with) in views {
 		let columns = if calls.contains("lo:") {
 			"p50: Option(float64), lo: Option(float64)"
@@ -47,7 +47,7 @@ fn declare(db: &TestDb, views: &[(&str, &str, &str, &str)]) {
 			"p50: Option(float64)"
 		};
 		db.admin(&format!(
-			"CREATE DEFERRED VIEW app::{name} {{ g: int4, {columns} }} AS {{ FROM app::t | window {kind} {{ {calls} }} with {{ {with} }} by {{ g }} }}"
+			"CREATE DEFERRED VIEW app::{name} {{ g: int32, {columns} }} AS {{ FROM app::t | window {kind} {{ {calls} }} with {{ {with} }} by {{ g }} }}"
 		));
 	}
 }
@@ -91,7 +91,7 @@ fn assert_view(db: &TestDb, view: &str, columns: &[&str], mut want: Vec<Vec<Valu
 }
 
 fn medians_of(windows: BTreeMap<(i32, u64), Vec<f64>>) -> Vec<Vec<Value>> {
-	windows.into_iter().map(|((g, _), values)| vec![Value::Int4(g), median(&values)]).collect()
+	windows.into_iter().map(|((g, _), values)| vec![Value::Int32(g), median(&values)]).collect()
 }
 
 fn sliding_windows(table: &BTreeMap<i32, (i32, u64, f64)>) -> Vec<Vec<Value>> {
@@ -194,7 +194,8 @@ fn a_retraction_older_than_immutable_leaves_the_percentile_but_not_the_immutable
 		("session", "session", calls, "gap: 30m, drop: 1h, immutable: 5m", 1),
 	];
 	declare(&db, &views.map(|(name, kind, calls, with, _)| (name, kind, calls, with)));
-	let expect = |p50: Value, lo: f64, windows: usize| vec![vec![Value::Int4(1), p50, Value::float64(lo)]; windows];
+	let expect =
+		|p50: Value, lo: f64, windows: usize| vec![vec![Value::Int32(1), p50, Value::float64(lo)]; windows];
 
 	insert(&db, &[(1, 1, 0, 1.0), (2, 1, 1, 50.0)]);
 	insert(&db, &[(3, 1, 10, 20.0), (4, 1, 10, 30.0)]);

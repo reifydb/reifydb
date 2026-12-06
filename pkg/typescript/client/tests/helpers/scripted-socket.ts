@@ -63,7 +63,7 @@ export class ScriptedSocket {
                 entries: entries.map(({subscriptionId, ids}) => ({
                     subscription_id: subscriptionId,
                     content_type: FRAMES,
-                    body: {frames: [{op: 1, columns: [{name: 'id', type: {id: 'Int4'}, payload: ids.map(String)}]}]}
+                    body: {frames: [{op: 1, columns: [{name: 'id', type: {id: 'Int32'}, payload: ids.map(String)}]}]}
                 }))
             }
         });

@@ -28,7 +28,7 @@ fn test_create_table() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE test_namespace::test_table { id: Int4 }",
+			rql: "CREATE TABLE test_namespace::test_table { id: Int32 }",
 			params: Params::default(),
 		},
 	);
@@ -44,7 +44,7 @@ fn test_create_table() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE test_namespace::test_table { id: Int4 }",
+			rql: "CREATE TABLE test_namespace::test_table { id: Int32 }",
 			params: Params::default(),
 		},
 	);
@@ -81,7 +81,7 @@ fn test_create_same_table_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE test_namespace::test_table { id: Int4 }",
+			rql: "CREATE TABLE test_namespace::test_table { id: Int32 }",
 			params: Params::default(),
 		},
 	);
@@ -97,7 +97,7 @@ fn test_create_same_table_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE another_shape::test_table { id: Int4 }",
+			rql: "CREATE TABLE another_shape::test_table { id: Int32 }",
 			params: Params::default(),
 		},
 	);
@@ -141,7 +141,7 @@ fn test_create_table_with_sumtype_column() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE app::drawings { id: Int4, shape: app::Object }",
+			rql: "CREATE TABLE app::drawings { id: Int32, shape: app::Object }",
 			params: Params::default(),
 		},
 	);
@@ -183,7 +183,7 @@ fn test_create_table_with_unit_sumtype_column() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE app::tasks { id: Int4, status: app::Status }",
+			rql: "CREATE TABLE app::tasks { id: Int32, status: app::Status }",
 			params: Params::default(),
 		},
 	);
@@ -225,7 +225,7 @@ fn test_insert_with_sumtype_name_and_fields() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE app::drawings { id: Int4, shape: app::Object }",
+			rql: "CREATE TABLE app::drawings { id: Int32, shape: app::Object }",
 			params: Params::default(),
 		},
 	);
@@ -277,7 +277,7 @@ fn test_insert_with_unit_sumtype_name() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE app::tasks { id: Int4, status: app::Status }",
+			rql: "CREATE TABLE app::tasks { id: Int32, status: app::Status }",
 			params: Params::default(),
 		},
 	);
@@ -329,7 +329,7 @@ fn test_filter_by_variant_name() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE app::drawings { id: Int4, shape: app::Object }",
+			rql: "CREATE TABLE app::drawings { id: Int32, shape: app::Object }",
 			params: Params::default(),
 		},
 	);
@@ -387,10 +387,10 @@ fn test_filter_by_variant_name() {
 	assert_eq!(id_col.len(), 2);
 	let mut ids: Vec<Value> = (0..2).map(|i| id_col.get_value(i)).collect();
 	ids.sort_by_key(|v| match v {
-		Value::Int4(n) => *n,
-		_ => panic!("expected Int4"),
+		Value::Int32(n) => *n,
+		_ => panic!("expected Int32"),
 	});
-	assert_eq!(ids, vec![Value::Int4(1), Value::Int4(3)]);
+	assert_eq!(ids, vec![Value::Int32(1), Value::Int32(3)]);
 }
 
 fn value_at(frame: &Frame, column: usize) -> Value {

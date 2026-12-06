@@ -90,8 +90,8 @@ describe('DigestValue', () => {
     it('maps every stable inner type tag to its type name', () => {
         // Tags are stored type numbers, otherwise a Duration digest reads back as another type.
         const pinned: Array<[string, bigint]> = [
-            ['Float4', 2n], ['Float64', 3n], ['Int1', 4n], ['Int2', 5n], ['Int4', 6n], ['Int64', 7n], ['Int128', 8n],
-            ['Uint1', 10n], ['Uint2', 11n], ['Uint4', 12n], ['Uint64', 13n], ['Uint128', 14n], ['Duration', 18n],
+            ['Float32', 2n], ['Float64', 3n], ['Int1', 4n], ['Int2', 5n], ['Int32', 6n], ['Int64', 7n], ['Int128', 8n],
+            ['Uint1', 10n], ['Uint2', 11n], ['Uint32', 12n], ['Uint64', 13n], ['Uint128', 14n], ['Duration', 18n],
         ];
         for (const [inner, tag] of pinned) {
             const digest = new DigestValue(new Uint8Array(varints([1n, tag, 10_000n, 0n, 0n, 0n, 0n, 0n])));
@@ -256,7 +256,7 @@ describe('digest type', () => {
     it('renders like the Rust type display', () => {
         expect(digestTypeName({Digest: {inner: 'Float64', accuracy: 10_000}})).toBe('Digest(Float64, 0.01)');
         expect(digestTypeName({Digest: {inner: 'Duration', accuracy: 12_345}})).toBe('Digest(Duration, 0.012345)');
-        expect(digestTypeName({Digest: {inner: 'Int4', accuracy: 1_000}})).toBe('Digest(Int4, 0.001)');
+        expect(digestTypeName({Digest: {inner: 'Int32', accuracy: 1_000}})).toBe('Digest(Int32, 0.001)');
     });
 
     it('rejects an inner type or accuracy a digest cannot have', () => {
@@ -273,7 +273,7 @@ describe('digest type', () => {
         const duration: DigestType = {Digest: {inner: 'Duration', accuracy: 10_000}};
         expect(typeToWire(duration)).toEqual({id: 'Digest', underlying: {id: 'Duration'}, accuracy: 10000});
         expect(typeFromWire({id: 'Digest', underlying: {id: 'Duration'}, accuracy: 10000})).toEqual(duration);
-        const option = {Option: {Digest: {inner: 'Int4', accuracy: 1_000}}} as const;
+        const option = {Option: {Digest: {inner: 'Int32', accuracy: 1_000}}} as const;
         expect(typeFromWire(typeToWire(option))).toEqual(option);
     });
 

@@ -24,7 +24,7 @@ impl RowShape {
 		}
 		let id_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
-			_ => ValueType::Uint4,
+			_ => ValueType::Uint32,
 		};
 		let raw = entry.to_u128();
 		self.set_valid(row, index, true);
@@ -66,7 +66,7 @@ impl RowShape {
 		}
 		let id_type = match field.constraint.constraint() {
 			Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
-			_ => ValueType::Uint4,
+			_ => ValueType::Uint32,
 		};
 		// SAFETY: row.len() >= total_static_size() puts the slot at field.offset inside the row and it is at
 		// least as wide as the id type read; the unsigned targets have no invalid bit patterns.
@@ -75,7 +75,7 @@ impl RowShape {
 			let raw: u128 = match id_type {
 				ValueType::Uint1 => ptr.read_unaligned() as u128,
 				ValueType::Uint2 => (ptr as *const u16).read_unaligned() as u128,
-				ValueType::Uint4 => (ptr as *const u32).read_unaligned() as u128,
+				ValueType::Uint32 => (ptr as *const u32).read_unaligned() as u128,
 				ValueType::Uint64 => (ptr as *const u64).read_unaligned() as u128,
 				ValueType::Uint128 => (ptr as *const u128).read_unaligned(),
 				_ => (ptr as *const u32).read_unaligned() as u128,

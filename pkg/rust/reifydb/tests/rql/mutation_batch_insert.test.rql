@@ -4,7 +4,7 @@
 # Batch insert mutation tracking — multi-row INSERT generates multiple mutation records
 
 CREATE NAMESPACE tbi;
-CREATE TABLE tbi::items { id: int4, name: text };
+CREATE TABLE tbi::items { id: int32, name: text };
 
 CREATE TEST tbi::batch_insert_tracking {
     INSERT tbi::items [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }];

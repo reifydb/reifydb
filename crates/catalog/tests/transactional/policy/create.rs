@@ -14,7 +14,7 @@ fn uncommitted_create_is_visible_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_create_a");
-	t.admin("CREATE TABLE pol_create_a::t { id: int4 }");
+	t.admin("CREATE TABLE pol_create_a::t { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
@@ -32,7 +32,7 @@ fn rolled_back_create_is_not_visible() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_create_b");
-	t.admin("CREATE TABLE pol_create_b::t { id: int4 }");
+	t.admin("CREATE TABLE pol_create_b::t { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
@@ -52,7 +52,7 @@ fn committed_create_is_visible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_create_c");
-	t.admin("CREATE TABLE pol_create_c::t { id: int4 }");
+	t.admin("CREATE TABLE pol_create_c::t { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(
@@ -72,7 +72,7 @@ fn uncommitted_create_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_create_d");
-	t.admin("CREATE TABLE pol_create_d::t { id: int4 }");
+	t.admin("CREATE TABLE pol_create_d::t { id: int32 }");
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn1.rql(
@@ -101,7 +101,7 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_create_rec");
-	t.admin("CREATE TABLE pol_create_rec::t { id: int4 }");
+	t.admin("CREATE TABLE pol_create_rec::t { id: int32 }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql(

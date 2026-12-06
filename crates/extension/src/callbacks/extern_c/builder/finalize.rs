@@ -12,8 +12,8 @@ use reifydb_codec::{
 };
 use reifydb_core::value::column::{
 	factory::{
-		date, datetime, dictionary_id, duration, float4, float64, identity_id, int1, int2, int4, int64, int128,
-		time, uint1, uint2, uint4, uint64, uint128, uuid4, uuid7,
+		date, datetime, dictionary_id, duration, float32, float64, identity_id, int1, int2, int32, int64,
+		int128, time, uint1, uint2, uint32, uint64, uint128, uuid4, uuid7,
 	},
 	nulls::with_nulls,
 };
@@ -56,7 +56,7 @@ pub(crate) fn finalize_buffer(
 				BooleanArray::from(BooleanBuffer::new(Buffer::from_vec(data), 0, written_count)),
 			)
 		}
-		ValueKind::Float4 => float4(
+		ValueKind::Float32 => float32(
 			"",
 			numeric_bytes_to_vec::<f32>(&data, written_count)
 				.ok_or(BuilderFailure::Code(EXTERN_C_ERROR_INTERNAL))?,
@@ -76,7 +76,7 @@ pub(crate) fn finalize_buffer(
 			numeric_bytes_to_vec::<i16>(&data, written_count)
 				.ok_or(BuilderFailure::Code(EXTERN_C_ERROR_INTERNAL))?,
 		),
-		ValueKind::Int4 => int4(
+		ValueKind::Int32 => int32(
 			"",
 			numeric_bytes_to_vec::<i32>(&data, written_count)
 				.ok_or(BuilderFailure::Code(EXTERN_C_ERROR_INTERNAL))?,
@@ -101,7 +101,7 @@ pub(crate) fn finalize_buffer(
 			numeric_bytes_to_vec::<u16>(&data, written_count)
 				.ok_or(BuilderFailure::Code(EXTERN_C_ERROR_INTERNAL))?,
 		),
-		ValueKind::Uint4 => uint4(
+		ValueKind::Uint32 => uint32(
 			"",
 			numeric_bytes_to_vec::<u32>(&data, written_count)
 				.ok_or(BuilderFailure::Code(EXTERN_C_ERROR_INTERNAL))?,

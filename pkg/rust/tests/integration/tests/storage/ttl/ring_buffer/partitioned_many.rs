@@ -8,7 +8,7 @@ use crate::storage::ttl::{
 	seed_canary, spread, ttl_db,
 };
 
-const DDL: &str = "create ringbuffer test::rb { p: utf8, n: int4 } with { time: processing, capacity: 100, row: { ttl: %TTL%s }, partition: { by: { p } } }";
+const DDL: &str = "create ringbuffer test::rb { p: utf8, n: int32 } with { time: processing, capacity: 100, row: { ttl: %TTL%s }, partition: { by: { p } } }";
 
 fn ddl(ttl: &str) -> String {
 	DDL.replace("%TTL%", ttl)

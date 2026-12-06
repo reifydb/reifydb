@@ -9,7 +9,7 @@ use super::{SubscriptionTestHarness, recv_with_timeout};
 fn a_subscription_entry_reports_per_frame_changes() {
 	// Without the op riding the frame, a user column named `_op` would be read as the op.
 	SubscriptionTestHarness::run(|ctx| async move {
-		let table = ctx.create_table("batch", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("batch", "id: int32, name: utf8").await?;
 
 		let rql = format!("from test::{}", table);
 		let mut sub = ctx
@@ -32,7 +32,7 @@ fn a_subscription_entry_reports_per_frame_changes() {
 			.expect("the insert should be reported with an Insert kind");
 
 		let id = insert.frame.column("id").expect("the id column reads").expect("id column should exist");
-		assert_eq!(id.get_value(0), Value::Int4(1));
+		assert_eq!(id.get_value(0), Value::Int32(1));
 		assert!(
 			insert.frame.column("_op").expect("the _op lookup reads").is_none(),
 			"the op must ride the frame, so it must never appear as a column"

@@ -101,7 +101,7 @@ fn create_drop_create_same_name_in_one_txn_succeeds() {
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let r = txn.rql("CREATE NAMESPACE ns_create_rec", Params::None);
 	assert!(r.error.is_none(), "first create failed: {:?}", r.error);
-	let r = txn.rql("CREATE TABLE ns_create_rec::t { id: int4 }", Params::None);
+	let r = txn.rql("CREATE TABLE ns_create_rec::t { id: int32 }", Params::None);
 	assert!(r.error.is_none(), "child table create failed: {:?}", r.error);
 	let first = catalog
 		.find_namespace_by_name(&mut Transaction::Admin(&mut txn), "ns_create_rec")

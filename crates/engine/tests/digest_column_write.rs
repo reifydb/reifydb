@@ -18,13 +18,13 @@ const COLUMN: &str = "Digest(Float64, 0.01)";
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { k: int4, d: digest(float64, 0.01) }");
-	t.admin("CREATE TABLE test::o { k: int4, d: Option(digest(float64, 0.01)) }");
-	t.admin("CREATE RINGBUFFER test::rb { k: int4, d: digest(float64, 0.01) } WITH { capacity: 10 }");
+	t.admin("CREATE TABLE test::t { k: int32, d: digest(float64, 0.01) }");
+	t.admin("CREATE TABLE test::o { k: int32, d: Option(digest(float64, 0.01)) }");
+	t.admin("CREATE RINGBUFFER test::rb { k: int32, d: digest(float64, 0.01) } WITH { capacity: 10 }");
 	t.admin("CREATE SERIES test::s { ts: int64, d: digest(float64, 0.01) } WITH { key: ts }");
-	t.admin("CREATE QUEUE test::q { k: int4, d: digest(float64, 0.01) } WITH { fifo: {} }");
-	t.admin("CREATE TABLE test::f { k: int4, d: float64 }");
-	t.admin("CREATE TABLE test::m { k: int4, d: digest(float64, 0.01), e: digest(float64, 0.05) }");
+	t.admin("CREATE QUEUE test::q { k: int32, d: digest(float64, 0.01) } WITH { fifo: {} }");
+	t.admin("CREATE TABLE test::f { k: int32, d: float64 }");
+	t.admin("CREATE TABLE test::m { k: int32, d: digest(float64, 0.01), e: digest(float64, 0.05) }");
 	t
 }
 
@@ -40,7 +40,7 @@ fn params() -> Params {
 	Params::from(HashMap::from([
 		("right".to_string(), digest(ValueType::Float64, 10_000, &[Value::float64(1.5), Value::float64(3.0)])),
 		("wrong_accuracy".to_string(), digest(ValueType::Float64, 50_000, &[Value::float64(1.5)])),
-		("wrong_inner".to_string(), digest(ValueType::Int4, 10_000, &[Value::Int4(7)])),
+		("wrong_inner".to_string(), digest(ValueType::Int32, 10_000, &[Value::Int32(7)])),
 		("float".to_string(), Value::float64(1.5)),
 		("text".to_string(), Value::Utf8("abc".to_string())),
 	]))
@@ -60,7 +60,7 @@ fn command(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
 fn wrong_values() -> [(&'static str, &'static str); 4] {
 	[
 		("$wrong_accuracy", "Digest(Float64, 0.05)"),
-		("$wrong_inner", "Digest(Int4, 0.01)"),
+		("$wrong_inner", "Digest(Int32, 0.01)"),
 		("$float", "Float64"),
 		("$text", "Utf8"),
 	]
@@ -125,8 +125,8 @@ fn inserting_a_mismatched_digest_from_a_query_names_both_types() {
 			"digest(n: 2)",
 		),
 		(
-			"FROM test::f | map { k, x: cast(d, int4) } | aggregate { d: stats::digest(x, 0.01) } by { k }",
-			"Digest(Int4, 0.01)",
+			"FROM test::f | map { k, x: cast(d, int32) } | aggregate { d: stats::digest(x, 0.01) } by { k }",
+			"Digest(Int32, 0.01)",
 			"digest(n: 2)",
 		),
 		("FROM test::f | filter { d < 2.0 }", "Float64", "1.5"),
@@ -229,9 +229,9 @@ fn bulk_inserting_a_mismatched_digest_names_both_types() {
 		for target in ["table", "ringbuffer", "series"] {
 			let mut builder = t.bulk_insert(TestEngine::identity());
 			match target {
-				"table" => builder.table("test::t").row(row("k", Value::Int4(1), d.clone())).done(),
+				"table" => builder.table("test::t").row(row("k", Value::Int32(1), d.clone())).done(),
 				"ringbuffer" => {
-					builder.ringbuffer("test::rb").row(row("k", Value::Int4(1), d.clone())).done()
+					builder.ringbuffer("test::rb").row(row("k", Value::Int32(1), d.clone())).done()
 				}
 				_ => builder.series("test::s").row(row("ts", Value::Int64(1), d.clone())).done(),
 			};
@@ -251,7 +251,7 @@ fn inserting_a_mismatched_digest_from_a_query_into_a_series_names_both_types() {
 	t.command("INSERT test::f [{ k: 1, d: 1.5 }, { k: 2, d: 3.0 }]");
 	for (source, got) in [
 		("FROM test::f | aggregate { d: stats::digest(d, 0.05) } by { k }", "Digest(Float64, 0.05)"),
-		("FROM test::f | aggregate { d: stats::digest(k, 0.01) } by { k }", "Digest(Int4, 0.01)"),
+		("FROM test::f | aggregate { d: stats::digest(k, 0.01) } by { k }", "Digest(Int32, 0.01)"),
 		("FROM test::f", "Float64"),
 	] {
 		let rql = format!("LET $agg = {source} | map {{ ts: cast(k, int64), d }}; INSERT test::s $agg");
@@ -299,7 +299,7 @@ fn updating_a_digest_column_from_a_column_of_another_accuracy_names_both_types()
 fn inserting_from_a_table_of_another_digest_names_both_types() {
 	// A FROM source feeds stored rows to the insert, so no literal is cast on the way in.
 	let t = engine();
-	t.admin("CREATE TABLE test::wk { k: int4, d: digest(float64, 0.05) }");
+	t.admin("CREATE TABLE test::wk { k: int32, d: digest(float64, 0.05) }");
 	t.admin("CREATE TABLE test::wts { ts: int64, d: digest(float64, 0.05) }");
 	command(&t, "INSERT test::wk [{ k: 1, d: $wrong_accuracy }]").unwrap();
 	command(&t, "INSERT test::wts [{ ts: 1, d: $wrong_accuracy }]").unwrap();
@@ -351,13 +351,13 @@ fn bulk_inserting_a_mismatched_digest_after_a_matching_one_names_both_types() {
 			match target {
 				"table" => builder
 					.table("test::t")
-					.row(row("k", Value::Int4(1), right.clone()))
-					.row(row("k", Value::Int4(2), d.clone()))
+					.row(row("k", Value::Int32(1), right.clone()))
+					.row(row("k", Value::Int32(2), d.clone()))
 					.done(),
 				"ringbuffer" => builder
 					.ringbuffer("test::rb")
-					.row(row("k", Value::Int4(1), right.clone()))
-					.row(row("k", Value::Int4(2), d.clone()))
+					.row(row("k", Value::Int32(1), right.clone()))
+					.row(row("k", Value::Int32(2), d.clone()))
 					.done(),
 				"series" => builder
 					.series("test::s")
@@ -366,8 +366,8 @@ fn bulk_inserting_a_mismatched_digest_after_a_matching_one_names_both_types() {
 					.done(),
 				_ => builder
 					.table("test::t")
-					.row(Params::from(vec![Value::Int4(1), right.clone()]))
-					.row(Params::from(vec![Value::Int4(2), d.clone()]))
+					.row(Params::from(vec![Value::Int32(1), right.clone()]))
+					.row(Params::from(vec![Value::Int32(2), d.clone()]))
 					.done(),
 			};
 			let err = builder.execute().expect_err(target).diagnostic();
@@ -381,8 +381,8 @@ fn bulk_inserting_a_mismatched_digest_after_a_matching_one_names_both_types() {
 fn a_table_keyed_by_a_digest_or_optional_digest_column_refuses_rows_naming_the_column() {
 	// A digest has no key encoding; an optional digest key would give every row the same none key.
 	let t = engine();
-	t.admin("CREATE TABLE test::pk { k: int4, d: digest(float64, 0.01) }");
-	t.admin("CREATE TABLE test::opk { k: int4, d: Option(digest(float64, 0.01)) }");
+	t.admin("CREATE TABLE test::pk { k: int32, d: digest(float64, 0.01) }");
+	t.admin("CREATE TABLE test::opk { k: int32, d: Option(digest(float64, 0.01)) }");
 	for rql in ["CREATE PRIMARY KEY ON test::pk { d }", "CREATE PRIMARY KEY ON test::opk { k, d }"] {
 		let err = run(t.inner().admin_as(TestEngine::identity(), rql, Params::None)).expect_err(rql);
 		assert_eq!(err.code, "CA_104", "{rql}: {err:?}");
@@ -423,7 +423,7 @@ fn a_table_keyed_by_a_digest_or_optional_digest_column_refuses_rows_naming_the_c
 		unreachable!("params() builds named parameters")
 	};
 	let mut builder = t.bulk_insert(TestEngine::identity());
-	builder.table("test::pk").row(row("k", Value::Int4(1), values["right"].clone())).done();
+	builder.table("test::pk").row(row("k", Value::Int32(1), values["right"].clone())).done();
 	let err = builder.execute().expect_err("bulk insert into a digest keyed table").diagnostic();
 	assert_eq!(err.code, "INDEX_003", "{err:?}");
 	assert_eq!(err.fragment.text(), "d", "the error must name the digest key column");
@@ -452,12 +452,12 @@ fn bulk_inserting_text_after_a_float_into_a_float_column_is_an_error_not_a_panic
 	// Bulk rows are gathered into one column first, so a later row of another type must not panic the push.
 	let t = engine();
 	let mut alone = t.bulk_insert(TestEngine::identity());
-	alone.table("test::f").row(row("k", Value::Int4(2), Value::Utf8("abc".to_string()))).done();
+	alone.table("test::f").row(row("k", Value::Int32(2), Value::Utf8("abc".to_string()))).done();
 	let alone = alone.execute().expect_err("text into float64").diagnostic();
 	let mut builder = t.bulk_insert(TestEngine::identity());
 	builder.table("test::f")
-		.row(row("k", Value::Int4(1), Value::float64(1.5)))
-		.row(row("k", Value::Int4(2), Value::Utf8("abc".to_string())))
+		.row(row("k", Value::Int32(1), Value::float64(1.5)))
+		.row(row("k", Value::Int32(2), Value::Utf8("abc".to_string())))
 		.done();
 	let err = builder.execute().expect_err("text after a float into float64").diagnostic();
 	assert_eq!(err.code, alone.code, "{err:?}");

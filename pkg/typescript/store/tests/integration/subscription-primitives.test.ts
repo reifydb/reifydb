@@ -44,25 +44,25 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
     }
 
     describe('number types', () => {
-        it('Int4 arrives as a number', async () => {
-            const shape = Shape.object({id: Shape.int4(), value: Shape.int4()});
-            const row = await roundTrip('int4', 'id: int4, value: int4', shape, '{ id: 1, value: 42 }');
+        it('Int32 arrives as a number', async () => {
+            const shape = Shape.object({id: Shape.int32(), value: Shape.int32()});
+            const row = await roundTrip('int32', 'id: int32, value: int32', shape, '{ id: 1, value: 42 }');
             expect(typeof row.value).toBe('number');
             expect(row.value).toBe(42);
         });
 
         it('Int64 arrives as a bigint, so values past 2^53 are not silently rounded', async () => {
-            const shape = Shape.object({id: Shape.int4(), value: Shape.int64()});
-            const row = await roundTrip('int64', 'id: int4, value: int64', shape, '{ id: 1, value: 9007199254740993 }');
+            const shape = Shape.object({id: Shape.int32(), value: Shape.int64()});
+            const row = await roundTrip('int64', 'id: int32, value: int64', shape, '{ id: 1, value: 9007199254740993 }');
             expect(typeof row.value).toBe('bigint');
             expect(row.value).toBe(9007199254740993n);
         });
 
         it('Int1 and Int2 arrive as numbers at their bounds', async () => {
-            const shape = Shape.object({id: Shape.int4(), small: Shape.int1(), medium: Shape.int2()});
+            const shape = Shape.object({id: Shape.int32(), small: Shape.int1(), medium: Shape.int2()});
             const row = await roundTrip(
                 'int12',
-                'id: int4, small: int1, medium: int2',
+                'id: int32, small: int1, medium: int2',
                 shape,
                 '{ id: 1, small: -128, medium: 32767 }'
             );
@@ -70,11 +70,11 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
             expect(row.medium).toBe(32767);
         });
 
-        it('Float4 and Float64 arrive as numbers', async () => {
-            const shape = Shape.object({id: Shape.int4(), f4: Shape.float4(), f8: Shape.float64()});
+        it('Float32 and Float64 arrive as numbers', async () => {
+            const shape = Shape.object({id: Shape.int32(), f4: Shape.float32(), f8: Shape.float64()});
             const row = await roundTrip(
                 'floats',
-                'id: int4, f4: float4, f8: float64',
+                'id: int32, f4: float32, f8: float64',
                 shape,
                 '{ id: 1, f4: 1.5, f8: 3.25 }'
             );
@@ -83,11 +83,11 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
             expect(row.f8).toBeCloseTo(3.25, 10);
         });
 
-        it('Uint4 and Uint64 arrive with their unsigned range intact', async () => {
-            const shape = Shape.object({id: Shape.int4(), u4: Shape.uint4(), u8: Shape.uint64()});
+        it('Uint32 and Uint64 arrive with their unsigned range intact', async () => {
+            const shape = Shape.object({id: Shape.int32(), u4: Shape.uint32(), u8: Shape.uint64()});
             const row = await roundTrip(
                 'uints',
-                'id: int4, u4: uint4, u8: uint64',
+                'id: int32, u4: uint32, u8: uint64',
                 shape,
                 '{ id: 1, u4: 4294967295, u8: 18446744073709551615 }'
             );
@@ -98,29 +98,29 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
 
     describe('string and boolean types', () => {
         it('Utf8 arrives as a string', async () => {
-            const shape = Shape.object({id: Shape.int4(), value: Shape.utf8()});
-            const row = await roundTrip('utf8', 'id: int4, value: utf8', shape, "{ id: 1, value: 'hello' }");
+            const shape = Shape.object({id: Shape.int32(), value: Shape.utf8()});
+            const row = await roundTrip('utf8', 'id: int32, value: utf8', shape, "{ id: 1, value: 'hello' }");
             expect(typeof row.value).toBe('string');
             expect(row.value).toBe('hello');
         });
 
         it('a unicode string survives the diff path byte for byte', async () => {
-            const shape = Shape.object({id: Shape.int4(), value: Shape.utf8()});
-            const row = await roundTrip('unicode', 'id: int4, value: utf8', shape, "{ id: 1, value: 'héllo 世界 🚀' }");
+            const shape = Shape.object({id: Shape.int32(), value: Shape.utf8()});
+            const row = await roundTrip('unicode', 'id: int32, value: utf8', shape, "{ id: 1, value: 'héllo 世界 🚀' }");
             expect(row.value).toBe('héllo 世界 🚀');
         });
 
         it('an empty string stays an empty string and does not become a none', async () => {
-            const shape = Shape.object({id: Shape.int4(), value: Shape.utf8()});
-            const row = await roundTrip('emptystr', 'id: int4, value: utf8', shape, "{ id: 1, value: '' }");
+            const shape = Shape.object({id: Shape.int32(), value: Shape.utf8()});
+            const row = await roundTrip('emptystr', 'id: int32, value: utf8', shape, "{ id: 1, value: '' }");
             expect(row.value).toBe('');
         });
 
         it('Boolean arrives as a boolean', async () => {
-            const shape = Shape.object({id: Shape.int4(), yes: Shape.bool(), no: Shape.bool()});
+            const shape = Shape.object({id: Shape.int32(), yes: Shape.bool(), no: Shape.bool()});
             const row = await roundTrip(
                 'bool',
-                'id: int4, yes: bool, no: bool',
+                'id: int32, yes: bool, no: bool',
                 shape,
                 '{ id: 1, yes: true, no: false }'
             );
@@ -132,7 +132,7 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
     describe('mixed objects', () => {
         it('a row of mixed primitive types decodes every column to its own type', async () => {
             const shape = Shape.object({
-                id: Shape.int4(),
+                id: Shape.int32(),
                 name: Shape.utf8(),
                 score: Shape.float64(),
                 active: Shape.bool(),
@@ -140,7 +140,7 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
             });
             const row = await roundTrip(
                 'mixed',
-                'id: int4, name: utf8, score: float64, active: bool, big: int64',
+                'id: int32, name: utf8, score: float64, active: bool, big: int64',
                 shape,
                 "{ id: 7, name: 'seven', score: 1.5, active: true, big: 900719925474099 }"
             );
@@ -151,8 +151,8 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
     describe('transformations across operations', () => {
         it('an UPDATE decodes through the shape the same way an INSERT does', async () => {
             const name = `${ns}::${tableName(`upd_${format}`)}`;
-            await createTable(client, name, 'id: int4, value: int64');
-            const shape = Shape.object({id: Shape.int4(), value: Shape.int64()});
+            await createTable(client, name, 'id: int32, value: int64');
+            const shape = Shape.object({id: Shape.int32(), value: Shape.int64()});
             const rql = `from ${name}`;
             const release = store.subscribe(readSpec(shape, rql), null);
             await waitForReady(store, rql, shape);
@@ -170,8 +170,8 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
 
         it('types stay consistent across a long run of operations', async () => {
             const name = `${ns}::${tableName(`consistent_${format}`)}`;
-            await createTable(client, name, 'id: int4, value: float64');
-            const shape = Shape.object({id: Shape.int4(), value: Shape.float64()});
+            await createTable(client, name, 'id: int32, value: float64');
+            const shape = Shape.object({id: Shape.int32(), value: Shape.float64()});
             const rql = `from ${name}`;
             const release = store.subscribe(readSpec(shape, rql), null);
             await waitForReady(store, rql, shape);
@@ -189,8 +189,8 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
 
         it('a large batch keeps every row correctly typed', async () => {
             const name = `${ns}::${tableName(`large_${format}`)}`;
-            await createTable(client, name, 'id: int4, value: utf8');
-            const shape = Shape.object({id: Shape.int4(), value: Shape.utf8()});
+            await createTable(client, name, 'id: int32, value: utf8');
+            const shape = Shape.object({id: Shape.int32(), value: Shape.utf8()});
             const rql = `from ${name}`;
             const release = store.subscribe(readSpec(shape, rql), null);
             await waitForReady(store, rql, shape);

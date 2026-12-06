@@ -25,8 +25,8 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, system_columns::row_numbers};
 
-const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }";
-const TWO_ATTEMPTS: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 2 } }";
+const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }";
+const TWO_ATTEMPTS: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 2 } }";
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -348,7 +348,7 @@ fn test_replay_returns_the_item_to_the_depth_counter() {
 #[test]
 fn test_replay_finds_an_item_in_any_partition() {
 	// The caller only knows the item number, so a lookup checking only the unpartitioned slot must fail here.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { partition: { by: { id } }, fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { partition: { by: { id } }, fifo: {} }");
 	for id in 1..=16 {
 		t.command(&format!("INSERT test::jobs [{{ id: {id} }}]"));
 	}

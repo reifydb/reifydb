@@ -3,7 +3,7 @@
 
 # A filter must move past every eligible operator until it reaches the scan.
 
-admin 'create table test::t22 { id: int4, a: int4 }'
+admin 'create table test::t22 { id: int32, a: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

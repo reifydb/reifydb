@@ -14,7 +14,7 @@ fn user(name: &str, values: Vec<i32>) -> (FieldRef, ArrayRef) {
 	let field = to_field(
 		name,
 		&FieldType {
-			value_type: Some(ValueType::Int4),
+			value_type: Some(ValueType::Int32),
 			..FieldType::default()
 		},
 	);
@@ -175,7 +175,7 @@ fn column_view_finds_a_column_by_its_exact_name() {
 	let base = batch(vec![user("rownum", vec![5])]);
 	let base = with_system_column(base, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![9u64]))).unwrap();
 	let user_view = column_view(&base, "rownum").unwrap().unwrap();
-	assert_eq!(user_view.get_value(0), Value::Int4(5));
+	assert_eq!(user_view.get_value(0), Value::Int32(5));
 	let system_view = column_view(&base, "#rownum").unwrap().unwrap();
 	assert_eq!(system_view.get_value(0), Value::Uint64(9));
 	assert!(column_view(&base, "missing").unwrap().is_none());

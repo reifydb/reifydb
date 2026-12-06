@@ -5,7 +5,7 @@ import {Shape} from '@reifydb/core';
 import {Store, rql} from '../src';
 import {FakeClient, flush} from './fake-client';
 
-const shape = Shape.object({id: Shape.int4(), name: Shape.string()});
+const shape = Shape.object({id: Shape.int32(), name: Shape.string()});
 const items = rql(shape)`from test::items`;
 const others = rql(shape)`from test::others`;
 

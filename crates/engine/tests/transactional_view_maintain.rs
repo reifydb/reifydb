@@ -20,8 +20,8 @@ use reifydb_value::{
 fn setup() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::src { id: int4 }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int4 } AS { FROM ns::src | filter { id > 1 } }");
+	t.admin("CREATE TABLE ns::src { id: int32 }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::src | filter { id > 1 } }");
 	t
 }
 
@@ -78,9 +78,9 @@ fn a_dictionary_column_in_the_source_reaches_the_view_as_its_value() {
 	// The view must resolve the dictionary id, or it stores a number instead of the text.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint4");
-	t.admin("CREATE TABLE ns::src { id: int4, sym: utf8 with { dictionary: ns::syms } }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int4, sym: utf8 } AS { FROM ns::src }");
+	t.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint32");
+	t.admin("CREATE TABLE ns::src { id: int32, sym: utf8 with { dictionary: ns::syms } }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32, sym: utf8 } AS { FROM ns::src }");
 	t.command("INSERT ns::src [{ id: 1, sym: 'red' }]");
 	let frames = t.query("FROM ns::v");
 	let syms: Vec<String> = frames[0].rows().map(|row| row.get::<String>("sym").unwrap().unwrap()).collect();
@@ -108,7 +108,7 @@ fn run_tests_reads_the_view_its_own_body_updated_and_leaves_nothing_behind() {
 fn run_tests_reads_a_deferred_view_whose_upstream_the_body_left_alone() {
 	// a test reading only committed upstream data must see the deferred view, not abort the process
 	let t = setup();
-	t.admin("CREATE DEFERRED VIEW ns::d { id: int4 } AS { FROM ns::src }");
+	t.admin("CREATE DEFERRED VIEW ns::d { id: int32 } AS { FROM ns::src }");
 	t.admin("CREATE TEST ns::reads_d { FROM ns::d | aggregate { n: math::count(id) } | ASSERT { n == 0 } }");
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS ns", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);
@@ -120,7 +120,7 @@ fn run_tests_reads_a_deferred_view_whose_upstream_the_body_left_alone() {
 fn run_tests_refuses_a_deferred_view_whose_upstream_the_body_wrote() {
 	// the deferred flow cannot run inside the test, so the read would silently miss the body's row
 	let t = setup();
-	t.admin("CREATE DEFERRED VIEW ns::d { id: int4 } AS { FROM ns::src }");
+	t.admin("CREATE DEFERRED VIEW ns::d { id: int32 } AS { FROM ns::src }");
 	t.admin("CREATE TEST ns::writes_then_reads_d { INSERT ns::src [{ id: 2 }]; FROM ns::d }");
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS ns", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);
@@ -179,7 +179,7 @@ fn a_view_created_after_an_earlier_load_is_maintained() {
 	// A flow set reused from before the create would skip view w.
 	let t = setup();
 	t.command("INSERT ns::src [{ id: 2 }]");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::w { id: int4 } AS { FROM ns::src }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::w { id: int32 } AS { FROM ns::src }");
 	t.command("INSERT ns::src [{ id: 3 }]");
 	assert_eq!(ids(&t.query("FROM ns::w")), vec![2, 3]);
 	assert_eq!(ids(&t.query("FROM ns::v")), vec![2, 3]);
@@ -200,9 +200,9 @@ fn a_view_created_and_written_in_one_admin_txn_is_maintained() {
 	// The flow created one statement earlier in the same txn must be found, or the view stays empty.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::src { id: int4 }");
+	t.admin("CREATE TABLE ns::src { id: int32 }");
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let r = txn.rql("CREATE TRANSACTIONAL VIEW ns::v { id: int4 } AS { FROM ns::src }", Params::None);
+	let r = txn.rql("CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::src }", Params::None);
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 	let r = txn.rql("INSERT ns::src [{ id: 2 }]", Params::None);
 	assert!(r.error.is_none(), "insert failed: {:?}", r.error);
@@ -247,8 +247,8 @@ fn a_sort_value_change_reaches_the_view_as_one_update_of_its_row() {
 	// The sort value is in the view key, so an insert and a remove of one row number replay in the wrong order.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	t.admin("CREATE TABLE ns::src { id: int4, v: int4 }");
-	t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int4, v: int4 } AS { FROM ns::src | sort { v } }");
+	t.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
+	t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32, v: int32 } AS { FROM ns::src | sort { v } }");
 	t.command("INSERT ns::src [{ id: 1, v: 10 }, { id: 2, v: 20 }]");
 	t.command("UPDATE ns::src { v: 90 } FILTER { id == 1 }");
 	let last = commit_entries(&t).pop().expect("the update must reach the commit queue");

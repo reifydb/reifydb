@@ -12,7 +12,7 @@ fn engine(rows: &[i32]) -> TestEngine {
 	// A udf body calling another udf only takes the batch paths over at least two rows.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	for a in rows {
 		t.command(&format!("INSERT test::t [{{ a: {a} }}]"));
 	}
@@ -184,14 +184,14 @@ fn returns_of_one_type_from_different_branches_keep_that_type_on_every_path() {
 
 #[test]
 fn an_untyped_per_row_udf_keeps_the_type_it_returns_for_every_row_count() {
-	// The column type must come from the values, otherwise each extra row widens int4 one step further.
+	// The column type must come from the values, otherwise each extra row widens int32 one step further.
 	for row_count in 1..=4 {
 		let rows: Vec<i32> = (1..=row_count).collect();
 		let t = engine(&rows);
 		let values: Vec<String> = rows.iter().map(|a| a.to_string()).collect();
 
 		for (path, rql) in paths("", "RETURN $x").into_iter().filter(|(path, _)| path.starts_with("per-row")) {
-			assert_eq!(outcome(&t, &rql), format!("ok Int4 {values:?}"), "{path}, {row_count} rows");
+			assert_eq!(outcome(&t, &rql), format!("ok Int32 {values:?}"), "{path}, {row_count} rows");
 		}
 	}
 }
@@ -216,11 +216,11 @@ fn a_typed_udf_adding_to_a_conditional_with_mixed_branch_types_never_panics_on_a
 	// A declared return type must not skip the branch check, otherwise the batch merge of int1 and int2 panics.
 	let t = engine(&[5, 10]);
 
-	for (path, rql) in paths(": int4", "RETURN 2 + (if $x > 7 { 1 } else { 300 })") {
+	for (path, rql) in paths(": int32", "RETURN 2 + (if $x > 7 { 1 } else { 300 })") {
 		let outcome = outcome(&t, &rql);
 
 		assert!(
-			outcome == "error RUNTIME_012 at \"m\"" || outcome == "ok Int4 [\"302\", \"3\"]",
+			outcome == "error RUNTIME_012 at \"m\"" || outcome == "ok Int32 [\"302\", \"3\"]",
 			"{path}: expected the conditional error or the per-row sums, got {outcome}"
 		);
 	}
@@ -281,7 +281,7 @@ fn a_masked_store_of_another_type_is_the_conditional_error_under_the_function_na
 
 #[test]
 fn a_typed_udf_storing_a_wider_int_into_a_variable_returns_its_declared_type_on_every_path() {
-	// A declared return type casts the result, so the store check must not reject int64 over int4 there.
+	// A declared return type casts the result, so the store check must not reject int64 over int32 there.
 	let t = engine(&[5, 10]);
 
 	for (path, rql) in paths(": utf8", "LET $v = $x; IF $x > 7 { $v = $x + 1 }; RETURN $v") {

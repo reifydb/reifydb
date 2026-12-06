@@ -4,7 +4,7 @@
 # Scenario: Basic field selection
 # Why: Ensures that simple GraphQL queries correctly map to a relationship-aware
 #      LET/FOR/APPEND pipeline (with no nested fields, just leaf columns).
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8, index: int4 }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8, index: int32 }')
 query 'CALL graphql::explain("query { transactions { hash index } }")'
 ---
 > +-------+------------+-----------------------------------------------------+

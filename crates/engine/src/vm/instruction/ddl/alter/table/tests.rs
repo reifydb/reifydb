@@ -28,7 +28,7 @@ fn setup() -> (Executor, AdminTransaction) {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE TABLE app::users { id: Int4, name: Utf8 }",
+			rql: "CREATE TABLE app::users { id: Int32, name: Utf8 }",
 			params: Params::default(),
 		},
 	);

@@ -20,7 +20,7 @@ replicate
 ---
 version: 3
 
-admin 'CREATE TABLE app::events { id: int4, kind: utf8, payload: utf8, created_at: int64, priority: int4 }'
+admin 'CREATE TABLE app::events { id: int32, kind: utf8, payload: utf8, created_at: int64, priority: int32 }'
 replicate
 ---
 version: 4

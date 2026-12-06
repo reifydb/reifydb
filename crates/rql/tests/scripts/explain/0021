@@ -3,7 +3,7 @@
 
 # A filter must stay above a map that changes the row count, otherwise it filters different rows.
 
-admin 'create table test::t21 { id: int4, a: int4 }'
+admin 'create table test::t21 { id: int32, a: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

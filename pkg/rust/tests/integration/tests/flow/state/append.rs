@@ -23,9 +23,9 @@ fn setup() -> TestDb {
 
 fn append_view(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::a { id: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin("CREATE TABLE app::b { id: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::u { id: int4, v: int4 } AS {
+	db.admin("CREATE TABLE app::a { id: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::b { id: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::u { id: int32, v: int32 } AS {
 			FROM app::a
 				| append { from app::b }
 		}"#);

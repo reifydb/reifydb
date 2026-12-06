@@ -67,11 +67,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 1234}]);
         });
 
-        it('int4_param', async () => {
+        it('int32_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $int4_val}",
-                {int4_val: 12345678},
-                [Shape.object({result: Shape.int4()})]
+                "MAP {result: $int32_val}",
+                {int32_val: 12345678},
+                [Shape.object({result: Shape.int32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 12345678}]);
@@ -117,11 +117,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 65535}]);
         });
 
-        it('uint4_param', async () => {
+        it('uint32_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $uint4_val}",
-                {uint4_val: 4294967295},
-                [Shape.object({result: Shape.uint4()})]
+                "MAP {result: $uint32_val}",
+                {uint32_val: 4294967295},
+                [Shape.object({result: Shape.uint32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 4294967295n}]);
@@ -147,11 +147,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("340282366920938463463374607431768211455")}]);
         });
 
-        it('float4_param', async () => {
+        it('float32_param', async () => {
             const frames = await wsClient.command(
-                "MAP {result: $float4_val}",
-                {float4_val: 3.14},
-                [Shape.object({result: Shape.float4()})]
+                "MAP {result: $float32_val}",
+                {float32_val: 3.14},
+                [Shape.object({result: Shape.float32()})]
             );
             expect(frames).toHaveLength(1);
             // Use approximate comparison for floats
@@ -210,11 +210,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 1234}]);
         });
 
-        it('int4_param', async () => {
+        it('int32_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $int4_val}",
-                {int4_val: 12345678},
-                [Shape.object({result: Shape.int4()})]
+                "MAP {result: $int32_val}",
+                {int32_val: 12345678},
+                [Shape.object({result: Shape.int32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 12345678}]);
@@ -260,11 +260,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: 65535}]);
         });
 
-        it('uint4_param', async () => {
+        it('uint32_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $uint4_val}",
-                {uint4_val: 4294967295},
-                [Shape.object({result: Shape.uint4()})]
+                "MAP {result: $uint32_val}",
+                {uint32_val: 4294967295},
+                [Shape.object({result: Shape.uint32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0]).toEqual([{result: 4294967295n}]);
@@ -290,11 +290,11 @@ describe('Named Parameters - Primitive Types', () => {
             expect(frames[0]).toEqual([{result: BigInt("340282366920938463463374607431768211455")}]);
         });
 
-        it('float4_param', async () => {
+        it('float32_param', async () => {
             const frames = await wsClient.query(
-                "MAP {result: $float4_val}",
-                {float4_val: 3.14},
-                [Shape.object({result: Shape.float4()})]
+                "MAP {result: $float32_val}",
+                {float32_val: 3.14},
+                [Shape.object({result: Shape.float32()})]
             );
             expect(frames).toHaveLength(1);
             expect(frames[0][0].result).toBeCloseTo(3.14, 2);

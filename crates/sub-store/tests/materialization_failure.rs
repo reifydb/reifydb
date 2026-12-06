@@ -67,7 +67,7 @@ fn a_failed_table_materialization_stops_the_process_and_names_the_table() {
 			Duration::from_seconds(3600).unwrap(),
 		);
 		db.admin("CREATE NAMESPACE test");
-		db.admin("CREATE TABLE test::t { id: int4 }");
+		db.admin("CREATE TABLE test::t { id: int32 }");
 		db.command("INSERT test::t [{id: 1}]");
 		stay_alive_then_stop(db);
 		return;

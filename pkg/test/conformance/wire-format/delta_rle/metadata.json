@@ -10,7 +10,7 @@
               "2",
               "3"
             ],
-            "type": "Int4"
+            "type": "Int32"
           },
           {
             "name": "#rownum",

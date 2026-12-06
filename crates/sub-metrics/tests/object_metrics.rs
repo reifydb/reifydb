@@ -26,7 +26,7 @@ fn storage_current_reports_a_written_table_under_its_object_kind() {
 	// table must surface as a 'table' row with live bytes, resolved to its catalog id.
 	let db = db_with_fast_metrics();
 	db.admin("create namespace test");
-	db.admin("create table test::t { id: int4 }");
+	db.admin("create table test::t { id: int32 }");
 	db.command("insert test::t [{ id: 1 }]");
 
 	let rows = db.await_row_count(

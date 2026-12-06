@@ -22,9 +22,9 @@ use reifydb_value::{
 	value::{Value, frame::frame::Frame, identity::IdentityId, system_columns::row_numbers},
 };
 
-const COLUMNS: &str = "id: int4, sym: utf8, v: int4, at: datetime";
+const COLUMNS: &str = "id: int32, sym: utf8, v: int32, at: datetime";
 
-const DICTIONARY_COLUMNS: &str = "id: int4, sym: utf8 with { dictionary: bf::syms }, v: int4, at: datetime";
+const DICTIONARY_COLUMNS: &str = "id: int32, sym: utf8 with { dictionary: bf::syms }, v: int32, at: datetime";
 
 type Script = fn(&str) -> Vec<String>;
 
@@ -33,7 +33,7 @@ type Reader = fn(&[Frame]) -> Vec<String>;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE bf");
-	t.admin("CREATE DICTIONARY bf::syms FOR utf8 AS uint4");
+	t.admin("CREATE DICTIONARY bf::syms FOR utf8 AS uint32");
 	t.admin(&format!("CREATE TABLE bf::src {{ {COLUMNS} }}"));
 	t.admin(&format!("CREATE TABLE bf::src2 {{ {COLUMNS} }}"));
 	t.admin(&format!("CREATE TABLE bf::dsrc {{ {DICTIONARY_COLUMNS} }}"));
@@ -265,8 +265,8 @@ fn inserted_rows_per_object(t: &TestEngine, entry: &CommitEntry) -> BTreeMap<Obj
 fn seeded_with_an_early_view() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE bf");
-	t.admin("CREATE TABLE bf::src { id: int4, v: int4 }");
-	t.admin("CREATE TRANSACTIONAL VIEW bf::early { id: int4, v: int4 } AS { FROM bf::src }");
+	t.admin("CREATE TABLE bf::src { id: int32, v: int32 }");
+	t.admin("CREATE TRANSACTIONAL VIEW bf::early { id: int32, v: int32 } AS { FROM bf::src }");
 	t.command("INSERT bf::src [{ id: 1, v: 10 }, { id: 2, v: 20 }, { id: 3, v: 30 }]");
 	t
 }
@@ -284,7 +284,7 @@ fn a_late_map_view_equals_the_early_one() {
 	let t = engine();
 	late_equals_early(
 		&t,
-		"id: int4, v: int4",
+		"id: int32, v: int32",
 		"FROM bf::src | map { id, v }",
 		&["bf::src"],
 		history,
@@ -299,7 +299,7 @@ fn a_late_extend_view_equals_the_early_one() {
 	let t = engine();
 	late_equals_early(
 		&t,
-		&format!("{COLUMNS}, w: int4"),
+		&format!("{COLUMNS}, w: int32"),
 		"FROM bf::src | extend { w: v + 1 }",
 		&["bf::src"],
 		history,
@@ -314,7 +314,7 @@ fn a_late_filter_then_map_view_equals_the_early_one() {
 	let t = engine();
 	late_equals_early(
 		&t,
-		"id: int4, sym: utf8",
+		"id: int32, sym: utf8",
 		"FROM bf::src | filter { v < 50 } | map { id, sym }",
 		&["bf::src"],
 		history,
@@ -424,7 +424,7 @@ fn a_late_view_over_a_processing_time_table_keeps_the_row_stamps() {
 
 fn create_chain(t: &TestEngine, first: &str, second: &str, upstream: &str) {
 	create(t, first, COLUMNS, &format!("FROM {upstream} | filter {{ v > 10 }}"));
-	create(t, second, "id: int4, v: int4", &format!("FROM {first} | filter {{ v < 90 }} | map {{ id, v }}"));
+	create(t, second, "id: int32, v: int32", &format!("FROM {first} | filter {{ v < 90 }} | map {{ id, v }}"));
 }
 
 #[test]
@@ -453,7 +453,7 @@ fn a_late_view_over_an_early_view_equals_the_early_chain() {
 	for rql in history("bf::src") {
 		write(&t, &rql);
 	}
-	create(&t, "bf::late2", "id: int4, v: int4", "FROM bf::early1 | filter { v < 90 } | map { id, v }");
+	create(&t, "bf::late2", "id: int32, v: int32", "FROM bf::early1 | filter { v < 90 } | map { id, v }");
 	agree(&t, &[("bf::early2", "bf::late2")], &[rows], "right after the late create");
 	for rql in later("bf::src") {
 		write(&t, &rql);
@@ -561,7 +561,7 @@ fn rows_written_earlier_in_the_create_txn_land_in_the_view_exactly_once() {
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	in_txn(&mut txn, "INSERT bf::src [{ id: 4, v: 40 }, { id: 5, v: 50 }]");
 	in_txn(&mut txn, "UPDATE bf::src { v: 11 } FILTER { id == 1 }");
-	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int4, v: int4 } AS { FROM bf::src }");
+	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int32, v: int32 } AS { FROM bf::src }");
 	let want = vec![(1, 11), (2, 20), (3, 30), (4, 40), (5, 50)];
 	let inside = in_txn(&mut txn, "FROM bf::late");
 	assert_eq!(pairs(&inside), want, "a read later in the create txn must see the backfilled rows");
@@ -579,7 +579,7 @@ fn dml_after_the_create_in_the_same_txn_reaches_the_view_exactly_once() {
 	let t = seeded_with_an_early_view();
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	in_txn(&mut txn, "INSERT bf::src [{ id: 4, v: 40 }]");
-	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int4, v: int4 } AS { FROM bf::src }");
+	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int32, v: int32 } AS { FROM bf::src }");
 	in_txn(&mut txn, "INSERT bf::src [{ id: 6, v: 60 }]");
 	in_txn(&mut txn, "UPDATE bf::src { v: 41 } FILTER { id == 4 }");
 	in_txn(&mut txn, "UPDATE bf::src { v: 21 } FILTER { id == 2 }");
@@ -606,7 +606,7 @@ fn a_row_deleted_before_the_create_in_the_same_txn_stays_out_of_the_view() {
 	in_txn(&mut txn, "INSERT bf::src [{ id: 4, v: 40 }]");
 	in_txn(&mut txn, "DELETE bf::src FILTER { id == 4 }");
 	in_txn(&mut txn, "DELETE bf::src FILTER { id == 2 }");
-	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int4, v: int4 } AS { FROM bf::src }");
+	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int32, v: int32 } AS { FROM bf::src }");
 	assert_eq!(pairs(&in_txn(&mut txn, "FROM bf::late")), vec![(1, 10), (3, 30)]);
 	txn.commit().unwrap();
 	assert_eq!(pairs(&t.query("FROM bf::late")), vec![(1, 10), (3, 30)]);
@@ -620,7 +620,7 @@ fn rolling_back_the_create_txn_leaves_no_view_no_view_rows_and_no_source_rows() 
 	let before = t.current_version().expect("current version");
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	in_txn(&mut txn, "INSERT bf::src [{ id: 4, v: 40 }]");
-	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int4, v: int4 } AS { FROM bf::src }");
+	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int32, v: int32 } AS { FROM bf::src }");
 	assert_eq!(
 		ids(&in_txn(&mut txn, "FROM bf::late")),
 		vec![1, 2, 3, 4],
@@ -632,7 +632,7 @@ fn rolling_back_the_create_txn_leaves_no_view_no_view_rows_and_no_source_rows() 
 	assert_eq!(named(&t, "flows", "late"), 0);
 	assert_eq!(pairs(&t.query("FROM bf::src")), vec![(1, 10), (2, 20), (3, 30)]);
 	assert_eq!(pairs(&t.query("FROM bf::early")), vec![(1, 10), (2, 20), (3, 30)]);
-	t.admin("CREATE TRANSACTIONAL VIEW bf::late { id: int4, v: int4 } AS { FROM bf::src }");
+	t.admin("CREATE TRANSACTIONAL VIEW bf::late { id: int32, v: int32 } AS { FROM bf::src }");
 	assert_eq!(pairs(&t.query("FROM bf::late")), vec![(1, 10), (2, 20), (3, 30)]);
 	agree(&t, &[("bf::early", "bf::late")], &[rows], "after the create was redone");
 }
@@ -644,11 +644,11 @@ fn a_chain_created_over_existing_rows_in_one_txn_and_written_after_holds_each_ro
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	in_txn(
 		&mut txn,
-		"CREATE TRANSACTIONAL VIEW bf::late1 { id: int4, v: int4 } AS { FROM bf::src | filter { v > 10 } }",
+		"CREATE TRANSACTIONAL VIEW bf::late1 { id: int32, v: int32 } AS { FROM bf::src | filter { v > 10 } }",
 	);
 	in_txn(
 		&mut txn,
-		"CREATE TRANSACTIONAL VIEW bf::late2 { id: int4, v: int4 } AS { FROM bf::late1 | filter { v < 30 } }",
+		"CREATE TRANSACTIONAL VIEW bf::late2 { id: int32, v: int32 } AS { FROM bf::late1 | filter { v < 30 } }",
 	);
 	assert_eq!(pairs(&in_txn(&mut txn, "FROM bf::late2")), vec![(2, 20)]);
 	in_txn(&mut txn, "INSERT bf::src [{ id: 4, v: 25 }]");
@@ -667,8 +667,8 @@ fn a_chain_created_over_existing_rows_in_one_txn_and_written_after_holds_each_ro
 fn partitioned_with_an_early_view() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE bf");
-	t.admin("CREATE TABLE bf::p { id: int4, pool: utf8 } WITH { partition: { by: { pool } } }");
-	t.admin("CREATE TRANSACTIONAL VIEW bf::early { id: int4, pool: utf8 } AS { FROM bf::p }");
+	t.admin("CREATE TABLE bf::p { id: int32, pool: utf8 } WITH { partition: { by: { pool } } }");
+	t.admin("CREATE TRANSACTIONAL VIEW bf::early { id: int32, pool: utf8 } AS { FROM bf::p }");
 	t.command("INSERT bf::p [{ id: 1, pool: 'a' }, { id: 2, pool: 'b' }, { id: 3, pool: 'b' }]");
 	t.command("INSERT bf::p [{ id: 4, pool: 'a' }]");
 	t
@@ -684,7 +684,7 @@ fn create_after_a_partition_removal_in_one_txn(removal: &str, after: Option<&str
 	let t = partitioned_with_an_early_view();
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	in_txn(&mut txn, &format!("ALTER TABLE bf::p {removal} PARTITION {{ pool: 'a' }}"));
-	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int4, pool: utf8 } AS { FROM bf::p }");
+	in_txn(&mut txn, "CREATE TRANSACTIONAL VIEW bf::late { id: int32, pool: utf8 } AS { FROM bf::p }");
 	if let Some(rql) = after {
 		in_txn(&mut txn, rql);
 	}
@@ -891,7 +891,7 @@ mod scan_hooks {
 		}
 		create(&t, "bf::late1", COLUMNS, "FROM bf::src | filter { v > 10 }");
 		let recorder = install(&t, Refuse::Never);
-		create(&t, "bf::late2", "id: int4, v: int4", "FROM bf::late1 | filter { v < 90 } | map { id, v }");
+		create(&t, "bf::late2", "id: int32, v: int32", "FROM bf::late1 | filter { v < 90 } | map { id, v }");
 		assert_eq!(*recorder.opens.lock(), vec![view_object(&t, "late1")]);
 		assert_eq!(ids(&t.query("FROM bf::late2")), vec![1, 4, 6, 7]);
 	}

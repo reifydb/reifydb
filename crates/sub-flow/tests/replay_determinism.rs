@@ -367,9 +367,9 @@ mod join {
 	const JOIN: OperatorId = OperatorId(12);
 
 	const LEFT_COLUMNS: [(&str, ValueType); 3] =
-		[("lid", ValueType::Int64), ("k", ValueType::Int4), ("lv", ValueType::Int64)];
+		[("lid", ValueType::Int64), ("k", ValueType::Int32), ("lv", ValueType::Int64)];
 	const RIGHT_COLUMNS: [(&str, ValueType); 3] =
-		[("rid", ValueType::Int64), ("k", ValueType::Int4), ("rv", ValueType::Int64)];
+		[("rid", ValueType::Int64), ("k", ValueType::Int32), ("rv", ValueType::Int64)];
 
 	const ALL: &[usize] = &[12];
 	const ONE_BY_ONE: &[usize] = &[1; 12];
@@ -422,7 +422,7 @@ mod join {
 
 	fn columns_of(spec: Spec) -> RecordBatch {
 		let shape = spec.side.spec();
-		let values = [Value::Int64(spec.rn as i64), Value::Int4(spec.k), Value::Int64(spec.v)];
+		let values = [Value::Int64(spec.rn as i64), Value::Int32(spec.k), Value::Int64(spec.v)];
 		let columns = shape
 			.iter()
 			.zip(values)

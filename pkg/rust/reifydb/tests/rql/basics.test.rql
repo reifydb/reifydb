@@ -5,10 +5,10 @@
 
 CREATE NAMESPACE test;
 
-CREATE TABLE test::users { id: int4, name: text };
+CREATE TABLE test::users { id: int32, name: text };
 INSERT test::users [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }];
 
-CREATE TABLE test::items { id: int4, active: bool };
+CREATE TABLE test::items { id: int32, active: bool };
 INSERT test::items [{ id: 1, active: true }, { id: 2, active: false }];
 
 CREATE TEST test::query_after_insert {

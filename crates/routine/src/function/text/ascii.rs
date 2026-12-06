@@ -3,7 +3,7 @@
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int4;
+use reifydb_core::value::column::factory::int32;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
@@ -37,7 +37,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextAscii {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -61,7 +61,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextAscii {
 					result_data.push(code_point);
 				}
 
-				Ok(int4(ctx.fragment.text(), result_data))
+				Ok(int32(ctx.fragment.text(), result_data))
 			}
 			_ => Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),

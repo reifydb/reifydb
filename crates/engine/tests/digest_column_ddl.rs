@@ -20,7 +20,7 @@ const DIGEST_TABLE: &str = "CREATE TABLE test::latency { \
 	service: utf8, \
 	lat: digest(duration, 0.01), \
 	opt: Option(digest(float64, 0.0125)), \
-	padded: digest(int4, 0.010) \
+	padded: digest(int32, 0.010) \
 }";
 
 fn engine() -> TestEngine {
@@ -80,7 +80,7 @@ fn expected_digest_table() -> Vec<(String, ValueType)> {
 		("service".to_string(), ValueType::Utf8),
 		("lat".to_string(), digest(ValueType::Duration, 10_000)),
 		("opt".to_string(), optional(digest(ValueType::Float64, 12_500))),
-		("padded".to_string(), digest(ValueType::Int4, 10_000)),
+		("padded".to_string(), digest(ValueType::Int32, 10_000)),
 	]
 }
 
@@ -219,7 +219,7 @@ fn a_digest_input_that_is_not_a_type_is_rejected() {
 #[test]
 fn a_type_parameter_on_a_non_digest_type_is_rejected() {
 	// A type accepted as a parameter must not slip through types that only take numbers.
-	let err = create_table_err("utf8(int4)");
+	let err = create_table_err("utf8(int32)");
 
 	assert_eq!(err.code, "AST_012", "{err:?}");
 	assert_eq!(err.fragment.text(), "utf8");
@@ -235,7 +235,7 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 		"CREATE DEFERRED VIEW test::dv { lat: digest(float64, 0.01) } AS { FROM test::src }",
 		"CREATE RINGBUFFER test::rb { lat: digest(int64, 0.05) } WITH { capacity: 10 }",
 		"CREATE SERIES test::s { ts: int64, lat: digest(duration, 0.1) } WITH { key: ts }",
-		"CREATE QUEUE test::q { lat: digest(float4, 0.02) } WITH { fifo: {} }",
+		"CREATE QUEUE test::q { lat: digest(float32, 0.02) } WITH { fifo: {} }",
 	] {
 		admin(&t, rql).unwrap_or_else(|e| panic!("{rql}: {e:?}"));
 	}
@@ -254,7 +254,7 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 		let series = catalog.find_series_by_name(ns, "s").unwrap();
 		assert_eq!(column_type(&series.columns, "lat"), digest(ValueType::Duration, 100_000));
 		let queue = catalog.find_queue_by_name(ns, "q").unwrap();
-		assert_eq!(column_type(&queue.columns, "lat"), digest(ValueType::Float4, 20_000));
+		assert_eq!(column_type(&queue.columns, "lat"), digest(ValueType::Float32, 20_000));
 	}
 }
 
@@ -264,7 +264,7 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 	let t = engine();
 	for rql in [
 		"CREATE PROCEDURE test::p { d: digest(float64, 0.01) } AS { map { n: 1 } }",
-		"CREATE ENUM test::e { A { d: digest(int4, 0.02) } }",
+		"CREATE ENUM test::e { A { d: digest(int32, 0.02) } }",
 		"CREATE EVENT test::ev { Happened { d: digest(uint64, 0.03) } }",
 		"CREATE ENUM test::tg { Marked { d: Option(digest(duration, 0.04)) } }",
 	] {
@@ -281,7 +281,7 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 			TypeConstraint::unconstrained(digest(ValueType::Float64, 10_000))
 		);
 		for (sumtype, expected) in [
-			("e", digest(ValueType::Int4, 20_000)),
+			("e", digest(ValueType::Int32, 20_000)),
 			("ev", digest(ValueType::Uint64, 30_000)),
 			("tg", optional(digest(ValueType::Duration, 40_000))),
 		] {
@@ -308,12 +308,12 @@ fn a_function_parameter_accepts_a_digest_type() {
 fn a_dictionary_over_a_digest_type_is_rejected_at_the_type() {
 	// A dictionary stores its types as a bare tag byte, so accepting a digest panics every later catalog read.
 	for (rql, shown) in [
-		("CREATE DICTIONARY test::d FOR digest(float64, 0.01) AS uint4", "Digest(Float64, 0.01)"),
+		("CREATE DICTIONARY test::d FOR digest(float64, 0.01) AS uint32", "Digest(Float64, 0.01)"),
 		(
-			"CREATE DICTIONARY test::d FOR Option(digest(float64, 0.01)) AS uint4",
+			"CREATE DICTIONARY test::d FOR Option(digest(float64, 0.01)) AS uint32",
 			"Option(Digest(Float64, 0.01))",
 		),
-		("CREATE DICTIONARY test::d FOR utf8 AS digest(uint4, 0.01)", "Digest(Uint4, 0.01)"),
+		("CREATE DICTIONARY test::d FOR utf8 AS digest(uint32, 0.01)", "Digest(Uint32, 0.01)"),
 	] {
 		let t = engine();
 		let err = admin(&t, rql).expect_err(rql);
@@ -344,7 +344,7 @@ fn a_digest_primary_key_error_names_the_digest() {
 	admin(&t, DIGEST_TABLE).expect("create table with digest columns");
 	let mut lat = Digest::new(ValueType::Duration, 10_000).unwrap();
 	lat.add_value(&Value::Duration(Duration::from_milliseconds(5).unwrap())).unwrap();
-	let padded = Digest::new(ValueType::Int4, 10_000).unwrap();
+	let padded = Digest::new(ValueType::Int32, 10_000).unwrap();
 	let params = Params::from(HashMap::from([
 		("lat".to_string(), Value::Digest(Box::new(lat))),
 		("padded".to_string(), Value::Digest(Box::new(padded))),

@@ -19,7 +19,7 @@ fn series() -> Series {
 	let column = |index: u8, name: &str| Column {
 		id: ColumnId(index as u64 + 1),
 		name: name.to_string(),
-		constraint: TypeConstraint::unconstrained(ValueType::Int4),
+		constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		properties: vec![],
 		index: ColumnIndex(index),
 		auto_increment: false,
@@ -52,15 +52,16 @@ fn input(name: &str, ty: ValueType, values: Vec<Value>) -> RecordBatch {
 #[test]
 fn a_delete_key_that_does_not_convert_is_an_error() {
 	let series = series();
-	let optional = ValueType::Option(Box::new(ValueType::Int4));
+	let optional = ValueType::Option(Box::new(ValueType::Int32));
 
-	let converted = series_delete_keys(&series, &input("k", ValueType::Int4, vec![Value::Int4(1), Value::Int4(7)]));
+	let converted =
+		series_delete_keys(&series, &input("k", ValueType::Int32, vec![Value::Int32(1), Value::Int32(7)]));
 
 	assert_eq!(converted.unwrap(), vec![1, 7]);
 	for (label, columns) in [
-		("a missing key column", input("v", ValueType::Int4, vec![Value::Int4(1)])),
-		("a none key", input("k", optional, vec![Value::Int4(1), Value::none_of(ValueType::Int4)])),
-		("a negative key", input("k", ValueType::Int4, vec![Value::Int4(-5)])),
+		("a missing key column", input("v", ValueType::Int32, vec![Value::Int32(1)])),
+		("a none key", input("k", optional, vec![Value::Int32(1), Value::none_of(ValueType::Int32)])),
+		("a negative key", input("k", ValueType::Int32, vec![Value::Int32(-5)])),
 	] {
 		let error = series_delete_keys(&series, &columns).expect_err(label);
 		assert_eq!(error.0.code, "INTERNAL_ERROR", "{label}");

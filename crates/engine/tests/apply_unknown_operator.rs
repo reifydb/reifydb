@@ -11,7 +11,7 @@ fn applying_an_unknown_operator_reports_an_error_instead_of_panicking() {
 	// A user can type any operator name, so an unknown one must be a diagnostic, never a panic.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4 }");
+	t.admin("CREATE TABLE test::t { g: int32 }");
 	t.command("INSERT test::t [{ g: 1 }]");
 
 	let rql = "FROM test::t | apply no_such_op {}";

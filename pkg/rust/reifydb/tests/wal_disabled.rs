@@ -38,7 +38,7 @@ fn disarmed() -> RuntimeConfig {
 
 fn seed(db: &Database) {
 	db.admin_as_root("CREATE NAMESPACE app", Params::None).expect("create namespace");
-	db.admin_as_root("CREATE TABLE app::t { id: int4 }", Params::None).expect("create table");
+	db.admin_as_root("CREATE TABLE app::t { id: int32 }", Params::None).expect("create table");
 }
 
 fn insert(db: &Database, id: i32) {

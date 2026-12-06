@@ -14,7 +14,7 @@ fn a_duplicate_column_name_reads_the_first_match() {
 	// Reading a later duplicate would silently filter on the wrong column after a join or extend.
 	let mut recorded = Recorded::inline(&["Field { name: \"a\", data_type: Int32 } [\"1\", \"2\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4("a", [1, 2]), factory::int4("a", [10, 20])]);
+	let input = batch(vec![factory::int32("a", [1, 2]), factory::int32("a", [10, 20])]);
 
 	let lowered = env.lowered(&column("a"), input.clone()).unwrap();
 	let old = recorded.old(&env, &column("a"), input).unwrap();
@@ -28,7 +28,7 @@ fn a_system_column_named_without_its_hash_reads_the_system_column() {
 	// Without the system column rule, rownum would resolve to a user column or not resolve at all.
 	let mut recorded = Recorded::inline(&["Field { name: \"rownum\", data_type: UInt64 } [\"7\", \"8\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::uint64("#rownum", [7, 8]), factory::int4("a", [1, 2])]);
+	let input = batch(vec![factory::uint64("#rownum", [7, 8]), factory::int32("a", [1, 2])]);
 
 	let lowered = env.lowered(&column("rownum"), input.clone()).unwrap();
 	let old = recorded.old(&env, &column("rownum"), input).unwrap();
@@ -42,7 +42,7 @@ fn a_system_column_named_without_its_hash_reads_the_system_column() {
 fn a_column_name_that_names_a_scalar_frame_variable_reads_its_row_zero() {
 	// A one row, one column frame must act as a value, repeated for every row of the batch.
 	let mut symbols = SymbolTable::new();
-	let frame = scalar_batch(vec![factory::int4("x", [7])]).unwrap();
+	let frame = scalar_batch(vec![factory::int32("x", [7])]).unwrap();
 	symbols.set(
 		"x".to_string(),
 		Variable::Columns {
@@ -67,7 +67,7 @@ fn a_column_name_that_names_a_frame_of_two_rows_is_not_found() {
 	symbols.set(
 		"x".to_string(),
 		Variable::Columns {
-			batch: scalar_batch(vec![factory::int4("x", [7, 8])]).unwrap(),
+			batch: scalar_batch(vec![factory::int32("x", [7, 8])]).unwrap(),
 		},
 		false,
 	)
@@ -92,10 +92,10 @@ fn a_qualified_access_reads_the_dotted_name_or_the_bare_name() {
 		name: frag("t"),
 	};
 
-	let dotted = batch(vec![factory::int4("t.a", [1]), factory::int4("a", [2])]);
+	let dotted = batch(vec![factory::int32("t.a", [1]), factory::int32("a", [2])]);
 	assert_eq!(strings(&env.lowered(&access(qualified(), "a"), dotted).unwrap()), vec!["1"]);
 
-	let bare = batch(vec![factory::int4("b", [5]), factory::int4("a", [6])]);
+	let bare = batch(vec![factory::int32("b", [5]), factory::int32("a", [6])]);
 	let lowered = env.lowered(&access(qualified(), "a"), bare.clone()).unwrap();
 	assert_eq!(strings(&lowered), vec!["6"]);
 	assert_eq!(lowered, recorded.old(&env, &access(qualified(), "a"), bare).unwrap());
@@ -106,7 +106,7 @@ fn a_qualified_access_skips_system_columns_but_keeps_their_index() {
 	// The index must count the system columns it skips, or the lowered column points one slot early.
 	let mut recorded = Recorded::inline(&["Field { name: \"t.a\", data_type: Int32 } [\"3\"]"]);
 	let env = Env::new();
-	let input = batch(vec![factory::uint64("#rownum", [9]), factory::int4("t.a", [3])]);
+	let input = batch(vec![factory::uint64("#rownum", [9]), factory::int32("t.a", [3])]);
 	let expr = access(ColumnObject::Alias(frag("t")), "a");
 
 	let lowered = env.lowered(&expr, input.clone()).unwrap();
@@ -122,8 +122,8 @@ fn a_missed_access_reports_column_not_found_with_the_dotted_text() {
 	let env = Env::new();
 	let expr = access(ColumnObject::Alias(frag("t")), "a");
 
-	let lowered = env.lowered(&expr, batch(vec![factory::int4("a", [1])])).unwrap_err();
-	let old = recorded.old(&env, &expr, batch(vec![factory::int4("a", [1])])).unwrap_err();
+	let lowered = env.lowered(&expr, batch(vec![factory::int32("a", [1])])).unwrap_err();
+	let old = recorded.old(&env, &expr, batch(vec![factory::int32("a", [1])])).unwrap_err();
 
 	assert_eq!(lowered.code, "QUERY_001");
 	assert_eq!(lowered.fragment.text(), "t.a");
@@ -135,7 +135,7 @@ fn a_missed_access_reports_column_not_found_with_the_dotted_text() {
 fn test_column_not_found_returns_correct_row_count() {
 	// A missing column must be an error, otherwise a typo silently evaluates to none in every row.
 	let env = Env::new();
-	let input = batch(vec![factory::int4("existing_col", [1, 2, 3, 4, 5])]);
+	let input = batch(vec![factory::int32("existing_col", [1, 2, 3, 4, 5])]);
 
 	let Err(err) = env.lowered(&column("nonexistent_col"), input) else {
 		panic!("a missing column must be an error, not a column of none");

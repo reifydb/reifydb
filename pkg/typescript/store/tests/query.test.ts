@@ -5,7 +5,7 @@ import {Shape} from '@reifydb/core';
 import {Store, rql} from '../src';
 import {FakeClient, flush} from './fake-client';
 
-const shape = Shape.object({id: Shape.int4(), name: Shape.string()});
+const shape = Shape.object({id: Shape.int32(), name: Shape.string()});
 const other = Shape.object({total: Shape.int64()});
 const items = rql(shape)`from test::items`;
 
@@ -95,8 +95,8 @@ describe('query', () => {
     it('admin passes through to the admin channel and creates no entry', async () => {
         const client = new FakeClient();
         const store = new Store(client);
-        const promise = store.admin(rql.write([shape])<{a: number}>`create table test::items { id: int4 }`, {a: 1});
-        expect(client.admins[0].rql).toBe('create table test::items { id: int4 }');
+        const promise = store.admin(rql.write([shape])<{a: number}>`create table test::items { id: int32 }`, {a: 1});
+        expect(client.admins[0].rql).toBe('create table test::items { id: int32 }');
         expect(client.admins[0].params).toEqual({a: 1});
         expect(client.admins[0].shapes).toEqual([shape]);
         expect(client.commands).toHaveLength(0);
@@ -109,7 +109,7 @@ describe('query', () => {
     it('an admin rejection propagates and leaves no entry', async () => {
         const client = new FakeClient();
         const store = new Store(client);
-        const promise = store.admin(rql.write([])`create table test::items { id: int4 }`, null);
+        const promise = store.admin(rql.write([])`create table test::items { id: int32 }`, null);
         const error = new Error('already exists');
         client.admins[0].reject(error);
         await expect(promise).rejects.toBe(error);
@@ -137,7 +137,7 @@ describe('query', () => {
         const query = store.query(items, null);
         client.queries[0].resolve([[{id: 1, name: 'a'}]]);
         await query;
-        const admin = store.admin(rql.write([])`create table test::other { id: int4 }`, null);
+        const admin = store.admin(rql.write([])`create table test::other { id: int32 }`, null);
         client.admins[0].resolve([]);
         await admin;
         const entry = store.getEntry(items, null);

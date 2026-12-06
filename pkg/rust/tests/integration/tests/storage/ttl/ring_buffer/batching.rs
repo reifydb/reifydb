@@ -5,7 +5,7 @@ use reifydb::testing::db::TempDbPath;
 
 use crate::storage::ttl::{BACKLOG_ROWS, age_past_ttl, await_drained, backlog, one_row_per_tick, ttl_db};
 
-const DDL: &str = "create ringbuffer test::rb { n: int4 } with { time: processing, capacity: 100, row: { ttl: 1s } }";
+const DDL: &str = "create ringbuffer test::rb { n: int32 } with { time: processing, capacity: 100, row: { ttl: 1s } }";
 
 #[test]
 fn a_backlog_larger_than_the_tick_budget_drains_across_ticks() {
@@ -54,7 +54,7 @@ fn a_partitioned_backlog_larger_than_the_tick_budget_drains_across_ticks() {
 	let mut db = ttl_db(&path, one_row_per_tick());
 	db.admin("create namespace test");
 	db.admin(
-		"create ringbuffer test::rb { p: utf8, n: int4 } with { time: processing, capacity: 100, row: { ttl: 1s }, partition: { by: { p } } }",
+		"create ringbuffer test::rb { p: utf8, n: int32 } with { time: processing, capacity: 100, row: { ttl: 1s }, partition: { by: { p } } }",
 	);
 	db.command("insert test::rb [{ p: \"a\", n: 1 }, { p: \"a\", n: 2 }, { p: \"b\", n: 3 }, { p: \"b\", n: 4 }]");
 	assert_eq!(db.row_count("from test::rb"), 4);

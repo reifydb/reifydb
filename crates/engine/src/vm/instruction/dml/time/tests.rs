@@ -397,13 +397,13 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 		vec![
 			RowShapeField::unconstrained("k", ValueType::Int64),
 			RowShapeField::unconstrained("at", ValueType::DateTime),
-			RowShapeField::unconstrained("v", ValueType::Int4),
+			RowShapeField::unconstrained("v", ValueType::Int32),
 		],
 	);
 	let columns = [
 		column_of("k", ValueType::Int64, vec![Value::Int64(1), Value::Int64(2)]),
 		datetimes_of("at", &[Some(BLOCK_TIME), Some(CORRECTED_TIME)]),
-		column_of("v", ValueType::Int4, vec![Value::Int4(7), Value::Int4(8)]),
+		column_of("v", ValueType::Int32, vec![Value::Int32(7), Value::Int32(8)]),
 	];
 	let at = TimeSource::Event {
 		ts: "at".to_string(),
@@ -417,12 +417,12 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 		RowFamily::Series,
 		vec![
 			RowShapeField::unconstrained("ts", ValueType::DateTime),
-			RowShapeField::unconstrained("v", ValueType::Int4),
+			RowShapeField::unconstrained("v", ValueType::Int32),
 		],
 	);
 	let columns = [
 		datetimes_of("ts", &[Some(BLOCK_TIME), Some(CORRECTED_TIME)]),
-		column_of("v", ValueType::Int4, vec![Value::Int4(7), Value::Int4(8)]),
+		column_of("v", ValueType::Int32, vec![Value::Int32(7), Value::Int32(8)]),
 	];
 	let ts = TimeSource::Event {
 		ts: "ts".to_string(),
@@ -434,7 +434,7 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 
 	let dictionary = RowShape::new(
 		RowFamily::Table,
-		vec![RowShapeField::new("at", TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint4))],
+		vec![RowShapeField::new("at", TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32))],
 	);
 	let ids = [DictionaryEntryId::U4(1), DictionaryEntryId::U4(2)];
 	let columns = [column_of("at", ValueType::DictionaryId, ids.iter().map(|id| id.to_value()).collect())];

@@ -35,14 +35,14 @@ impl ValueType {
 			return ValueType::Float64;
 		}
 
-		if left == ValueType::Float4 || right == ValueType::Float4 {
+		if left == ValueType::Float32 || right == ValueType::Float32 {
 			return ValueType::Float64;
 		}
 
 		let signed_order =
-			[ValueType::Int1, ValueType::Int2, ValueType::Int4, ValueType::Int64, ValueType::Int128];
+			[ValueType::Int1, ValueType::Int2, ValueType::Int32, ValueType::Int64, ValueType::Int128];
 		let unsigned_order =
-			[ValueType::Uint1, ValueType::Uint2, ValueType::Uint4, ValueType::Uint64, ValueType::Uint128];
+			[ValueType::Uint1, ValueType::Uint2, ValueType::Uint32, ValueType::Uint64, ValueType::Uint128];
 
 		let is_signed = |k: &ValueType| signed_order.contains(k);
 		let is_unsigned = |k: &ValueType| unsigned_order.contains(k);
@@ -50,7 +50,7 @@ impl ValueType {
 		let rank = |k: &ValueType| match k {
 			ValueType::Int1 | ValueType::Uint1 => 0,
 			ValueType::Int2 | ValueType::Uint2 => 1,
-			ValueType::Int4 | ValueType::Uint4 => 2,
+			ValueType::Int32 | ValueType::Uint32 => 2,
 			ValueType::Int64 | ValueType::Uint64 => 3,
 			ValueType::Int128 | ValueType::Uint128 => 4,
 			_ => usize::MAX,
@@ -68,7 +68,7 @@ impl ValueType {
 			return match rank(&left).max(rank(&right)) + 1 {
 				0 => ValueType::Int1,
 				1 => ValueType::Int2,
-				2 => ValueType::Int4,
+				2 => ValueType::Int32,
 				3 => ValueType::Int64,
 				4 => ValueType::Int128,
 				_ => ValueType::Int128,

@@ -6,9 +6,9 @@ import { envelopesToFrames, Type } from '../src/value';
 import { NONE_VALUE } from '../src/constant';
 
 const NON_OPTION_TYPES: Type[] = [
-    'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
-    'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128',
-    'Float4', 'Float64', 'Decimal', 'Bool',
+    'Int1', 'Int2', 'Int32', 'Int64', 'Int128',
+    'Uint1', 'Uint2', 'Uint32', 'Uint64', 'Uint128',
+    'Float32', 'Float64', 'Decimal', 'Bool',
     'Date', 'DateTime', 'Time', 'Duration',
     'Uuid4', 'Uuid7', 'IdentityId', 'Blob',
 ];
@@ -28,9 +28,9 @@ describe('decode rejects malformed cells', () => {
         expect(() => decode({ type, value: '' })).toThrow();
     });
 
-    it('rejects an empty cell in an Option(Int4) column', () => {
+    it('rejects an empty cell in an Option(Int32) column', () => {
         // a none arrives as the marker, so an empty cell is malformed rather than a none placeholder
-        expect(() => decode({ type: { Option: 'Int4' }, value: '' })).toThrow();
+        expect(() => decode({ type: { Option: 'Int32' }, value: '' })).toThrow();
     });
 
     it('rejects a Decimal cell that is not a number', () => {
@@ -43,7 +43,7 @@ describe('columnsToRows rejects ragged columns', () => {
     it('rejects a later column shorter than the first', () => {
         // a missing cell must not decode as none in a non-Option Utf8 column
         expect(() => columnsToRows([
-            { name: 'a', type: 'Int4', payload: ['1', '2'] },
+            { name: 'a', type: 'Int32', payload: ['1', '2'] },
             { name: 'b', type: 'Utf8', payload: ['x'] },
         ])).toThrow();
     });
@@ -51,8 +51,8 @@ describe('columnsToRows rejects ragged columns', () => {
     it('rejects a first column shorter than a later one', () => {
         // the row count must not come from the first column alone, otherwise later rows are dropped
         expect(() => columnsToRows([
-            { name: 'a', type: 'Int4', payload: ['1'] },
-            { name: 'b', type: 'Int4', payload: ['1', '2'] },
+            { name: 'a', type: 'Int32', payload: ['1'] },
+            { name: 'b', type: 'Int32', payload: ['1', '2'] },
         ])).toThrow();
     });
 });
@@ -70,13 +70,13 @@ describe('envelopesToFrames rejects malformed envelopes', () => {
 
     it('rejects a row that lacks a typed column', () => {
         // the server writes every column into every row, so an absent key must not read as none
-        const envelopes = [{ types: { a: { id: 'Option', underlying: { id: 'Int4' } } }, rows: [{}] }];
+        const envelopes = [{ types: { a: { id: 'Option', underlying: { id: 'Int32' } } }, rows: [{}] }];
         expect(() => decodeEnvelopes(envelopes)).toThrow();
     });
 
-    it('rejects a bare none cell in a non-Option Int4 column', () => {
+    it('rejects a bare none cell in a non-Option Int32 column', () => {
         // the server writes a bare none cell only for a none, which a non-Option column cannot hold
-        const envelopes = [{ types: { a: { id: 'Int4' } }, rows: [{ a: null }] }];
+        const envelopes = [{ types: { a: { id: 'Int32' } }, rows: [{ a: null }] }];
         expect(() => decodeEnvelopes(envelopes)).toThrow();
     });
 

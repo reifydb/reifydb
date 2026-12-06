@@ -24,7 +24,7 @@ fn test_subscribe_returns_subscription_id() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_basic");
-		create_test_table(&client, &table, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
 
 		let sub = client
 			.subscribe(&[SubscribeItem::new(
@@ -55,7 +55,7 @@ fn test_drop_subscription_cleans_up() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_unsub");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let sub = client
 			.subscribe(&[SubscribeItem::new(
@@ -130,7 +130,7 @@ fn test_recv_with_timeout_returns_none_when_empty() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("sub_try_recv");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		let mut sub = client
 			.subscribe(&[SubscribeItem::new(

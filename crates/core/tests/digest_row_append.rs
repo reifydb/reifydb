@@ -36,7 +36,7 @@ fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
 fn digest_value(inner: ValueType, accuracy: u32, values: &[i32]) -> Value {
 	let mut digest = Digest::new(inner, accuracy).unwrap();
 	for value in values {
-		digest.add_value(&Value::Int4(*value)).unwrap();
+		digest.add_value(&Value::Int32(*value)).unwrap();
 	}
 	Value::Digest(Box::new(digest))
 }
@@ -84,11 +84,11 @@ fn cells(column: &ColumnView) -> Vec<Value> {
 #[test]
 fn all_defined_rows_decode_into_a_digest_column_with_the_field_inner_type_and_accuracy() {
 	// A digest column typed from anything but the field would merge digests of another accuracy.
-	let ty = digest_type(ValueType::Int4, ACCURACY);
-	let shape = shape_of(&[("k", ValueType::Int4), ("d", ty.clone())]);
+	let ty = digest_type(ValueType::Int32, ACCURACY);
+	let shape = shape_of(&[("k", ValueType::Int32), ("d", ty.clone())]);
 	let rows = vec![
-		vec![Value::Int4(1), digest_value(ValueType::Int4, ACCURACY, &[5, 10, 15])],
-		vec![Value::Int4(2), digest_value(ValueType::Int4, ACCURACY, &[])],
+		vec![Value::Int32(1), digest_value(ValueType::Int32, ACCURACY, &[5, 10, 15])],
+		vec![Value::Int32(2), digest_value(ValueType::Int32, ACCURACY, &[])],
 	];
 	let mut columns = empty_columns(&shape);
 	append(&shape, &mut columns, &rows).unwrap();
@@ -96,7 +96,7 @@ fn all_defined_rows_decode_into_a_digest_column_with_the_field_inner_type_and_ac
 	let column = column(&columns, 1);
 	let plain_digest = matches!(
 		&column.data,
-		ViewData::Digest { inner, accuracy, .. } if *inner == ValueType::Int4 && *accuracy == ACCURACY
+		ViewData::Digest { inner, accuracy, .. } if *inner == ValueType::Int32 && *accuracy == ACCURACY
 	);
 	assert!(plain_digest && !column.is_nullable(), "expected a plain digest column, got {:?}", column.get_type());
 	assert_eq!(cells(&column), vec![rows[0][1].clone(), rows[1][1].clone()]);
@@ -105,12 +105,12 @@ fn all_defined_rows_decode_into_a_digest_column_with_the_field_inner_type_and_ac
 #[test]
 fn a_none_digest_row_decodes_into_an_option_over_a_digest_column() {
 	// The fallback path must keep the digest type under the option, or a later digest push panics.
-	let ty = digest_type(ValueType::Int4, 50_000);
-	let present = digest_value(ValueType::Int4, 50_000, &[-3, 8]);
+	let ty = digest_type(ValueType::Int32, 50_000);
+	let present = digest_value(ValueType::Int32, 50_000, &[-3, 8]);
 	let rows = vec![
-		vec![present.clone(), Value::Int4(1)],
-		vec![Value::none_of(ty.clone()), Value::Int4(2)],
-		vec![present.clone(), Value::none_of(ValueType::Int4)],
+		vec![present.clone(), Value::Int32(1)],
+		vec![Value::none_of(ty.clone()), Value::Int32(2)],
+		vec![present.clone(), Value::none_of(ValueType::Int32)],
 	];
 	for option_field in [false, true] {
 		let field_type = if option_field {
@@ -118,7 +118,7 @@ fn a_none_digest_row_decodes_into_an_option_over_a_digest_column() {
 		} else {
 			ty.clone()
 		};
-		let shape = shape_of(&[("d", field_type), ("k", ValueType::Int4)]);
+		let shape = shape_of(&[("d", field_type), ("k", ValueType::Int32)]);
 		let mut columns = empty_columns(&shape);
 		append(&shape, &mut columns, &rows).unwrap();
 
@@ -137,19 +137,19 @@ fn a_none_digest_row_decodes_into_an_option_over_a_digest_column() {
 #[test]
 fn a_digest_column_of_another_accuracy_is_a_type_mismatch_naming_the_column() {
 	// Appending into a column of another accuracy would put incompatible digests in one column.
-	let shape = shape_of(&[("lat", digest_type(ValueType::Int4, ACCURACY))]);
-	let lat = ColumnBuilder::with_capacity(digest_type(ValueType::Int4, 20_000), 0).finish("lat");
+	let shape = shape_of(&[("lat", digest_type(ValueType::Int32, ACCURACY))]);
+	let lat = ColumnBuilder::with_capacity(digest_type(ValueType::Int32, 20_000), 0).finish("lat");
 	let mut columns = batch(vec![lat]).unwrap();
-	let err = append(&shape, &mut columns, &[vec![digest_value(ValueType::Int4, ACCURACY, &[1])]]).unwrap_err();
+	let err = append(&shape, &mut columns, &[vec![digest_value(ValueType::Int32, ACCURACY, &[1])]]).unwrap_err();
 	assert!(err.to_string().contains("'lat'"), "{err}");
 }
 
 #[test]
 fn a_scan_decode_of_digest_rows_keeps_the_digest_type_under_the_option() {
 	// A scan that decoded a digest column as another type would lose the accuracy the merge relies on.
-	let ty = digest_type(ValueType::Int4, ACCURACY);
+	let ty = digest_type(ValueType::Int32, ACCURACY);
 	let shape = shape_of(&[("d", ty.clone())]);
-	let rows = vec![vec![digest_value(ValueType::Int4, ACCURACY, &[1, 2, 3])], vec![Value::none_of(ty.clone())]];
+	let rows = vec![vec![digest_value(ValueType::Int32, ACCURACY, &[1, 2, 3])], vec![Value::none_of(ty.clone())]];
 	let encoded = encode_rows(&shape, &rows);
 
 	let scanned = from_encoded_bytes(&shape, &[RowNumber(1), RowNumber(2)], &encoded).unwrap();

@@ -13,14 +13,14 @@ use reifydb_core::value::{
 use reifydb_value::value::{Value, row_number::RowNumber, value_type::ValueType};
 
 fn shape() -> RowShape {
-	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("k", ValueType::Int4)])
+	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("k", ValueType::Int32)])
 }
 
 fn rows(shape: &RowShape, keys: &[i32]) -> Vec<EncodedBytes> {
 	keys.iter()
 		.map(|key| {
 			let mut row = shape.allocate_table();
-			shape.set_values(&mut row, &[Value::Int4(*key)]);
+			shape.set_values(&mut row, &[Value::Int32(*key)]);
 			EncodedBytes::from(row.freeze())
 		})
 		.collect()

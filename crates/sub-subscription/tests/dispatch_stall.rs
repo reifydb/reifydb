@@ -183,7 +183,7 @@ fn run_stall_child() -> ! {
 		"the poll actor needs a coordination thread the held worker does not occupy"
 	);
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, v: int4 }");
+	db.admin("CREATE TABLE app::t { id: int32, v: int32 }");
 
 	let held = subscribe(&db, "from app::t filter { latch::pass(v) > 0 }");
 	latch.closed.store(true, Ordering::Release);

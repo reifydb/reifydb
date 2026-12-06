@@ -13,8 +13,8 @@ use reifydb_value::{
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::l { k: int4, a: int4 }");
-	t.admin("CREATE TABLE test::r { k: int64, b: int4 }");
+	t.admin("CREATE TABLE test::l { k: int32, a: int32 }");
+	t.admin("CREATE TABLE test::r { k: int64, b: int32 }");
 	t.command("INSERT test::l [{ k: 1, a: 10 }, { k: 2, a: 20 }]");
 	t.command("INSERT test::r [{ k: 1, b: 100 }, { k: 2, b: 200 }]");
 	t
@@ -38,18 +38,18 @@ fn assert_names_both_types(err: &Diagnostic, left: ValueType, right: ValueType) 
 }
 
 #[test]
-fn inner_join_on_int4_against_int64_reports_join_004() {
+fn inner_join_on_int32_against_int64_reports_join_004() {
 	// Equal numbers in different widths used to hash apart and silently return no rows.
 	let t = engine();
 
 	let err = query(&t, "FROM test::l INNER JOIN { FROM test::r } AS s USING (k, s.k)", Params::None).unwrap_err();
 
 	assert_eq!(err.code, "JOIN_004", "got: {err:?}");
-	assert_names_both_types(&err, ValueType::Int4, ValueType::Int64);
+	assert_names_both_types(&err, ValueType::Int32, ValueType::Int64);
 }
 
 #[test]
-fn left_join_on_int4_against_int64_reports_join_004() {
+fn left_join_on_int32_against_int64_reports_join_004() {
 	// A left join keeps every probe row, so a mismatch would pass as a join where nothing matched.
 	let t = engine();
 
@@ -66,7 +66,7 @@ fn natural_join_sharing_a_column_of_different_types_reports_join_004() {
 	let err = query(&t, "FROM test::l NATURAL JOIN { FROM test::r } AS s", Params::None).unwrap_err();
 
 	assert_eq!(err.code, "JOIN_004", "got: {err:?}");
-	assert_names_both_types(&err, ValueType::Int4, ValueType::Int64);
+	assert_names_both_types(&err, ValueType::Int32, ValueType::Int64);
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn uuid4_against_uuid7_reports_join_004_even_though_their_bytes_line_up() {
 fn matching_key_types_still_join() {
 	// The type check must only reject a real mismatch, never a join whose keys agree.
 	let t = engine();
-	t.admin("CREATE TABLE test::r4 { k: int4, b: int4 }");
+	t.admin("CREATE TABLE test::r4 { k: int32, b: int32 }");
 	t.command("INSERT test::r4 [{ k: 1, b: 100 }, { k: 3, b: 300 }]");
 
 	let frames = query(&t, "FROM test::l INNER JOIN { FROM test::r4 } AS s USING (k, s.k)", Params::None).unwrap();
@@ -101,8 +101,8 @@ fn matching_key_types_still_join() {
 fn decimal_keys_of_different_precision_and_scale_join_by_value() {
 	// Both keys are decimals, so a JOIN_004 or a byte compare on the scale would drop 1.5 = 1.500.
 	let t = engine();
-	t.admin("CREATE TABLE test::dl { k: decimal(5,1), a: int4 }");
-	t.admin("CREATE TABLE test::dr { k: decimal(12,3), b: int4 }");
+	t.admin("CREATE TABLE test::dl { k: decimal(5,1), a: int32 }");
+	t.admin("CREATE TABLE test::dr { k: decimal(12,3), b: int32 }");
 	t.command("INSERT test::dl [{ k: 1.5, a: 10 }, { k: 2.0, a: 20 }]");
 	t.command("INSERT test::dr [{ k: 1.500, b: 100 }, { k: 2.001, b: 200 }]");
 
@@ -117,8 +117,8 @@ fn decimal_keys_of_different_precision_and_scale_join_by_value() {
 fn a_decimal_key_against_an_int_key_still_reports_join_004() {
 	// Only keys of one family share a common type, so decimal against int must stay a type mismatch.
 	let t = engine();
-	t.admin("CREATE TABLE test::xl { k: decimal(5,1), a: int4 }");
-	t.admin("CREATE TABLE test::xr { k: int4, b: int4 }");
+	t.admin("CREATE TABLE test::xl { k: decimal(5,1), a: int32 }");
+	t.admin("CREATE TABLE test::xr { k: int32, b: int32 }");
 
 	let err =
 		query(&t, "FROM test::xl INNER JOIN { FROM test::xr } AS s USING (k, s.k)", Params::None).unwrap_err();

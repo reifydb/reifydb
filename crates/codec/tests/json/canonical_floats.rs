@@ -22,7 +22,7 @@ fn json_column_parse_canonicalizes_floats() {
 	assert_eq!(bits, vec![0.0f64.to_bits(), f64::NAN.to_bits(), 1.5f64.to_bits()]);
 
 	let (_, array) =
-		convert_column_to_data("c", ValueType::Float4, vec![json!("-0.0"), json!("-NaN"), json!("1.5")])
+		convert_column_to_data("c", ValueType::Float32, vec![json!("-0.0"), json!("-NaN"), json!("1.5")])
 			.unwrap();
 	let bits: Vec<u32> = array.as_primitive::<Float32Type>().values().iter().map(|v| v.to_bits()).collect();
 	assert_eq!(bits, vec![0.0f32.to_bits(), f32::NAN.to_bits(), 1.5f32.to_bits()]);

@@ -8,7 +8,7 @@ import {rql, useSubscription} from '../src';
 import {flush} from './fake-client';
 import {setup, withStore} from './support';
 
-const shape = Shape.object({id: Shape.int4(), name: Shape.string()});
+const shape = Shape.object({id: Shape.int32(), name: Shape.string()});
 const monitors = rql(shape)`from test::monitors`;
 const results = rql(shape)`from test::results`;
 const regions = rql(shape)`from test::regions`;

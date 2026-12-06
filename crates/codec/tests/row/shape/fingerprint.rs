@@ -27,24 +27,24 @@ fn make_constrained_field(name: &str, constraint: TypeConstraint) -> RowShapeFie
 
 #[test]
 fn test_fingerprint_deterministic() {
-	let fields1 = vec![make_field("a", ValueType::Int4), make_field("b", ValueType::Utf8)];
+	let fields1 = vec![make_field("a", ValueType::Int32), make_field("b", ValueType::Utf8)];
 
-	let fields2 = vec![make_field("a", ValueType::Int4), make_field("b", ValueType::Utf8)];
+	let fields2 = vec![make_field("a", ValueType::Int32), make_field("b", ValueType::Utf8)];
 
 	assert_eq!(compute_fingerprint(RowFamily::Table, &fields1), compute_fingerprint(RowFamily::Table, &fields2));
 }
 
 #[test]
 fn test_fingerprint_different_names() {
-	let fields1 = vec![make_field("a", ValueType::Int4)];
-	let fields2 = vec![make_field("b", ValueType::Int4)];
+	let fields1 = vec![make_field("a", ValueType::Int32)];
+	let fields2 = vec![make_field("b", ValueType::Int32)];
 
 	assert_ne!(compute_fingerprint(RowFamily::Table, &fields1), compute_fingerprint(RowFamily::Table, &fields2));
 }
 
 #[test]
 fn test_fingerprint_different_types() {
-	let fields1 = vec![make_field("a", ValueType::Int4)];
+	let fields1 = vec![make_field("a", ValueType::Int32)];
 	let fields2 = vec![make_field("a", ValueType::Int64)];
 
 	assert_ne!(compute_fingerprint(RowFamily::Table, &fields1), compute_fingerprint(RowFamily::Table, &fields2));
@@ -52,9 +52,9 @@ fn test_fingerprint_different_types() {
 
 #[test]
 fn test_fingerprint_different_order() {
-	let fields1 = vec![make_field("a", ValueType::Int4), make_field("b", ValueType::Utf8)];
+	let fields1 = vec![make_field("a", ValueType::Int32), make_field("b", ValueType::Utf8)];
 
-	let fields2 = vec![make_field("b", ValueType::Utf8), make_field("a", ValueType::Int4)];
+	let fields2 = vec![make_field("b", ValueType::Utf8), make_field("a", ValueType::Int32)];
 
 	assert_ne!(compute_fingerprint(RowFamily::Table, &fields1), compute_fingerprint(RowFamily::Table, &fields2));
 }
@@ -439,7 +439,7 @@ fn test_fingerprint_adjacent_bytes_max_values() {
 #[test]
 fn the_family_changes_the_fingerprint_so_two_kinds_cannot_share_a_shape() {
 	// Without this the registry hands a series the table shape whenever their field lists match.
-	let fields = vec![make_field("id", ValueType::Int4)];
+	let fields = vec![make_field("id", ValueType::Int32)];
 	let families = [
 		RowFamily::Catalog,
 		RowFamily::Table,
@@ -464,7 +464,7 @@ fn the_family_changes_the_fingerprint_so_two_kinds_cannot_share_a_shape() {
 #[test]
 fn the_same_family_and_fields_still_fingerprint_identically() {
 	// Shape reuse across objects of one kind is what keeps the registry from growing per object.
-	let fields = vec![make_field("id", ValueType::Int4)];
+	let fields = vec![make_field("id", ValueType::Int32)];
 
 	assert_eq!(compute_fingerprint(RowFamily::Table, &fields), compute_fingerprint(RowFamily::Table, &fields));
 }

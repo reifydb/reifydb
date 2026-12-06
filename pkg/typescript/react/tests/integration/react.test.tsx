@@ -9,7 +9,7 @@ import {StoreProvider, useSubscription} from '../../src';
 import {connect, namespace, poll, readSpec, writeSpec} from './setup';
 
 const ns = namespace('react_it');
-const items = Shape.object({id: Shape.int4(), name: Shape.string()});
+const items = Shape.object({id: Shape.int32(), name: Shape.string()});
 const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 let counter = 0;
@@ -26,7 +26,7 @@ describe('react against a live server', () => {
     async function table(prefix: string): Promise<string> {
         counter += 1;
         const name = `${ns}::${prefix}_${counter}`;
-        await client.admin(`create table ${name} { id: int4, name: utf8 }`, null, []);
+        await client.admin(`create table ${name} { id: int32, name: utf8 }`, null, []);
         return name;
     }
 

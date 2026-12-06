@@ -12,7 +12,7 @@ use reifydb_value::{
 };
 
 fn timed_shape() -> RowShape {
-	RowShape::new(RowFamily::Operator, vec![RowShapeField::unconstrained("v", ValueType::Int4)])
+	RowShape::new(RowFamily::Operator, vec![RowShapeField::unconstrained("v", ValueType::Int32)])
 }
 
 #[test]
@@ -100,12 +100,12 @@ fn the_shape_lifts_a_time_written_through_the_builder() {
 	// This is the carrier windowed operators read; if the shape cannot see it, every row is skipped.
 	let shape = timed_shape();
 	let mut encoded = shape.allocate_operator();
-	shape.set_values(&mut encoded, &[Value::int4(42)]);
+	shape.set_values(&mut encoded, &[Value::int32(42)]);
 	encoded.set_time(at_nanos(60));
 
 	let bytes = encoded.freeze_bytes();
 	assert_eq!(shape.time(&bytes), Some(at_nanos(60)));
-	assert_eq!(shape.get_value(&bytes, 0), Value::int4(42));
+	assert_eq!(shape.get_value(&bytes, 0), Value::int32(42));
 }
 
 #[test]
@@ -135,7 +135,7 @@ fn reading_updated_at_off_an_operator_row_panics() {
 #[test]
 #[should_panic(expected = "allocate_operator on a shape of another family")]
 fn allocating_an_operator_row_from_a_pod_shape_panics() {
-	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("v", ValueType::Int4)]);
+	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("v", ValueType::Int32)]);
 	let _ = shape.allocate_operator();
 }
 

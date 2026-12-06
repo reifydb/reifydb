@@ -15,9 +15,9 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE ns");
-	db.admin("CREATE TABLE ns::src { id: int4, v: int4 }");
-	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int4, v: int4 } AS { FROM ns::src | filter { v > 10 } }");
-	db.admin("CREATE DEFERRED VIEW ns::d { id: int4, v: int4 } AS { FROM ns::t | filter { v < 90 } }");
+	db.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
+	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int32, v: int32 } AS { FROM ns::src | filter { v > 10 } }");
+	db.admin("CREATE DEFERRED VIEW ns::d { id: int32, v: int32 } AS { FROM ns::t | filter { v < 90 } }");
 	db
 }
 
@@ -83,8 +83,8 @@ fn a_change_made_twice_in_one_txn_reaches_the_deferred_reader_once() {
 fn a_deferred_view_reads_the_end_of_a_two_hop_transactional_chain() {
 	// Only the last transactional hop feeds d2; it must carry what both hops did in the txn.
 	let db = setup();
-	db.admin("CREATE TRANSACTIONAL VIEW ns::t2 { id: int4, v: int4 } AS { FROM ns::t | filter { v < 90 } }");
-	db.admin("CREATE DEFERRED VIEW ns::d2 { id: int4, v: int4 } AS { FROM ns::t2 }");
+	db.admin("CREATE TRANSACTIONAL VIEW ns::t2 { id: int32, v: int32 } AS { FROM ns::t | filter { v < 90 } }");
+	db.admin("CREATE DEFERRED VIEW ns::d2 { id: int32, v: int32 } AS { FROM ns::t2 }");
 	for rql in [
 		"INSERT ns::src [{ id: 1, v: 5 }, { id: 2, v: 50 }, { id: 3, v: 95 }]",
 		"UPDATE ns::src { v: 70 } FILTER { id == 1 }",
@@ -101,12 +101,12 @@ fn a_deferred_reader_resolves_a_transactional_dictionary_view() {
 	// commit log carries t's stored dictionary ids, so d must resolve them back to text, never show the ids.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE ns");
-	db.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint4");
-	db.admin("CREATE TABLE ns::src { id: int4, sym: utf8 with { dictionary: ns::syms } }");
+	db.admin("CREATE DICTIONARY ns::syms FOR utf8 AS uint32");
+	db.admin("CREATE TABLE ns::src { id: int32, sym: utf8 with { dictionary: ns::syms } }");
 	db.admin(
-		"CREATE TRANSACTIONAL VIEW ns::t { id: int4, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::src }",
+		"CREATE TRANSACTIONAL VIEW ns::t { id: int32, sym: utf8 with { dictionary: ns::syms } } AS { FROM ns::src }",
 	);
-	db.admin("CREATE DEFERRED VIEW ns::d { id: int4, sym: utf8 } AS { FROM ns::t }");
+	db.admin("CREATE DEFERRED VIEW ns::d { id: int32, sym: utf8 } AS { FROM ns::t }");
 	let syms = || -> Vec<String> {
 		let mut syms: Vec<String> = db
 			.query("FROM ns::d")
@@ -133,9 +133,9 @@ fn a_sort_value_change_upstream_reaches_the_deferred_reader_as_one_row() {
 	// The sort value moves t's key; d must replace the row, not keep the old one or lose it.
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE ns");
-	db.admin("CREATE TABLE ns::src { id: int4, v: int4 }");
-	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int4, v: int4 } AS { FROM ns::src | sort { v } }");
-	db.admin("CREATE DEFERRED VIEW ns::d { id: int4, v: int4 } AS { FROM ns::t }");
+	db.admin("CREATE TABLE ns::src { id: int32, v: int32 }");
+	db.admin("CREATE TRANSACTIONAL VIEW ns::t { id: int32, v: int32 } AS { FROM ns::src | sort { v } }");
+	db.admin("CREATE DEFERRED VIEW ns::d { id: int32, v: int32 } AS { FROM ns::t }");
 	db.command("INSERT ns::src [{ id: 1, v: 10 }, { id: 2, v: 20 }]");
 	assert_eq!(await_pairs(&db, "FROM ns::d", vec![(1, 10), (2, 20)]), vec![(1, 10), (2, 20)]);
 	db.command("UPDATE ns::src { v: 90 } FILTER { id == 1 }");
@@ -147,7 +147,7 @@ fn a_deferred_aggregate_over_a_transactional_view_counts_right() {
 	// A stateful reader keeps counts across commits; a lost retraction or a double insert skews them for good.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW ns::n { v: int4, n: int64 } AS { FROM ns::t | aggregate { n: math::count(id) } by { v } }",
+		"CREATE DEFERRED VIEW ns::n { v: int32, n: int64 } AS { FROM ns::t | aggregate { n: math::count(id) } by { v } }",
 	);
 	let counts = || -> Vec<(i32, i64)> {
 		let mut counts: Vec<(i32, i64)> = db

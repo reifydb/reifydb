@@ -8,9 +8,9 @@ use crate::storage::ttl::{age_past_ttl, await_drained, one_row_per_tick, ttl_db}
 fn ddl(name: &str, ttl: Option<&str>) -> String {
 	match ttl {
 		Some(ttl) => format!(
-			"create series test::{name} {{ ts: int64, n: int4 }} with {{ time: processing, key: ts, row: {{ ttl: {ttl} }} }}"
+			"create series test::{name} {{ ts: int64, n: int32 }} with {{ time: processing, key: ts, row: {{ ttl: {ttl} }} }}"
 		),
-		None => format!("create series test::{name} {{ ts: int64, n: int4 }} with {{ key: ts }}"),
+		None => format!("create series test::{name} {{ ts: int64, n: int32 }} with {{ key: ts }}"),
 	}
 }
 

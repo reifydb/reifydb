@@ -96,7 +96,7 @@ fn an_identifier_argument_resolves_to_the_object_it_names() {
 	// Without name parsing the argument is a column reference in a rowless context and evaluates to none.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 	let trades = object_id(&t, "trades");
 
 	assert_through(&t, "app::trades", "2026-08-07T10:00:00");
@@ -113,7 +113,7 @@ fn a_hyphenated_object_name_resolves() {
 	// Hyphens lex as Minus, so without hyphen-aware parsing the name stops at its first segment.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::`trade-event` { id: int4 }");
+	t.admin("CREATE TABLE app::`trade-event` { id: int32 }");
 	let event = object_id(&t, "trade-event");
 
 	assert_through(&t, "app::trade-event", "2026-08-07T10:00:00");
@@ -130,8 +130,8 @@ fn a_list_argument_asserts_every_object_it_names() {
 	// A list that compiled to none would arrive as one missing value and silently assert nothing.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
-	t.admin("CREATE TABLE app::quotes { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
+	t.admin("CREATE TABLE app::quotes { id: int32 }");
 	let trades = object_id(&t, "trades");
 	let quotes = object_id(&t, "quotes");
 
@@ -147,10 +147,10 @@ fn a_namespace_argument_expands_to_its_objects() {
 	// Expansion must stop at the namespace boundary; otherwise an unrelated source is advanced too.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
-	t.admin("CREATE TABLE app::quotes { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
+	t.admin("CREATE TABLE app::quotes { id: int32 }");
 	t.admin("CREATE NAMESPACE other");
-	t.admin("CREATE TABLE other::untouched { id: int4 }");
+	t.admin("CREATE TABLE other::untouched { id: int32 }");
 	let trades = object_id(&t, "trades");
 	let quotes = object_id(&t, "quotes");
 
@@ -166,7 +166,7 @@ fn an_unknown_identifier_fails_the_whole_call() {
 	// A partial assertion advances some sources and leaves the rest pinned, hiding the stall it causes.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 
 	let err = assert_through_err(&t, "[app::trades, app::typo]", "2026-08-07T10:00:00");
 
@@ -179,7 +179,7 @@ fn a_backwards_assertion_leaves_the_recorded_instant() {
 	// A stale instant is accepted, but must never walk the record back below an already sealed window.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 	let trades = object_id(&t, "trades");
 
 	assert_through(&t, "app::trades", "2026-08-07T10:00:00");
@@ -197,7 +197,7 @@ fn a_repeated_assertion_updates_in_place() {
 	// One row per object is the fold's invariant; a second row makes the object assert twice in a version.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 	let trades = object_id(&t, "trades");
 
 	assert_through(&t, "app::trades", "2026-08-07T10:00:00");
@@ -215,7 +215,7 @@ fn an_equal_assertion_is_not_a_regression() {
 	// A source re-asserting its current position is idle, not wrong, and must not poison the caller.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 	let trades = object_id(&t, "trades");
 
 	assert_through(&t, "app::trades", "2026-08-07T10:00:00");
@@ -234,8 +234,8 @@ fn the_ingestor_statement_shape_asserts_every_table_it_lists() {
 	// literals never exercise.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE solana");
-	t.admin("CREATE TABLE solana::`pump-trade` { id: int4 }");
-	t.admin("CREATE TABLE solana::`raydium-swap` { id: int4 }");
+	t.admin("CREATE TABLE solana::`pump-trade` { id: int32 }");
+	t.admin("CREATE TABLE solana::`raydium-swap` { id: int32 }");
 	let pump = object_id(&t, "pump-trade");
 	let raydium = object_id(&t, "raydium-swap");
 
@@ -260,7 +260,7 @@ fn an_unprivileged_identity_cannot_assert() {
 	// Authority must come from the identity, never from whatever policy is granted on the procedure.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 
 	let instant = DateTime::from_ymd_hms(2026, 8, 7, 10, 0, 0).expect("datetime");
 	let result = run_directly(
@@ -282,7 +282,7 @@ fn a_privileged_identity_asserts_through_the_same_path() {
 	// The guard must gate the caller and not the procedure, or no ingestor could ever assert.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 	let trades = object_id(&t, "trades");
 
 	let instant = DateTime::from_ymd_hms(2026, 8, 7, 10, 0, 0).expect("datetime");
@@ -326,8 +326,8 @@ fn concurrent_assertions_on_different_objects_both_commit() {
 	// A read spanning the whole table makes the later commit fail with TXN_001 and panics the ingestor.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
-	t.admin("CREATE TABLE app::quotes { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
+	t.admin("CREATE TABLE app::quotes { id: int32 }");
 	let trades = object_id(&t, "trades");
 	let quotes = object_id(&t, "quotes");
 	assert_through(&t, "app::trades", "2026-08-07T09:00:00");
@@ -352,8 +352,8 @@ fn concurrent_first_assertions_on_different_objects_both_commit() {
 	// Two sources reporting for the first time at once must not collide on the insert path either.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
-	t.admin("CREATE TABLE app::quotes { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
+	t.admin("CREATE TABLE app::quotes { id: int32 }");
 	let trades = object_id(&t, "trades");
 	let quotes = object_id(&t, "quotes");
 
@@ -376,7 +376,7 @@ fn concurrent_assertions_on_the_same_object_conflict() {
 	// Two writers on one object must not both win, or the later commit silently drops the other's instant.
 	let t = bootstrapped();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::trades { id: int4 }");
+	t.admin("CREATE TABLE app::trades { id: int32 }");
 	let trades = object_id(&t, "trades");
 	assert_through(&t, "app::trades", "2026-08-07T09:00:00");
 

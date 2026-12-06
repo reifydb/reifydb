@@ -64,7 +64,7 @@ fn test_version_check() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Uuid4, ValueType::Bool, ValueType::Uuid4, ValueType::Int4],
+		&[ValueType::Uuid4, ValueType::Bool, ValueType::Uuid4, ValueType::Int32],
 	);
 	let mut row = shape.allocate_pod();
 

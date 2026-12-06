@@ -57,16 +57,16 @@ fn failed(ctx: &FunctionContext, reason: String) -> RoutineError {
 fn percentile_at(ctx: &FunctionContext, p: &ColumnView, row: usize) -> Result<f64, RoutineError> {
 	let value = p.get_value(row);
 	let number = match &value {
-		Value::Float4(v) => Some(f64::from(v.value())),
+		Value::Float32(v) => Some(f64::from(v.value())),
 		Value::Float64(v) => Some(v.value()),
 		Value::Int1(v) => Some(f64::from(*v)),
 		Value::Int2(v) => Some(f64::from(*v)),
-		Value::Int4(v) => Some(f64::from(*v)),
+		Value::Int32(v) => Some(f64::from(*v)),
 		Value::Int64(v) => Some(*v as f64),
 		Value::Int128(v) => Some(*v as f64),
 		Value::Uint1(v) => Some(f64::from(*v)),
 		Value::Uint2(v) => Some(f64::from(*v)),
-		Value::Uint4(v) => Some(f64::from(*v)),
+		Value::Uint32(v) => Some(f64::from(*v)),
 		Value::Uint64(v) => Some(*v as f64),
 		Value::Uint128(v) => Some(*v as f64),
 		Value::Decimal(v) => Some(v.to_f64()),

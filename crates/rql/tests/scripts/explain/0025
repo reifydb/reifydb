@@ -3,7 +3,7 @@
 
 # A filter on a dropped user column named like a system column must stay above the map, otherwise it answers instead of failing.
 
-admin 'create table test::t25 { id: int4, time: int4 }'
+admin 'create table test::t25 { id: int32, time: int32 }'
 ---
 > +---------+-------------+---------+-----------+
 > |   id    |  namespace  |  table  |  created  |

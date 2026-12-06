@@ -12,7 +12,7 @@ use reifydb_core::{
 		flow::OperatorCapability,
 	},
 	operator_with::{ApplyWith, WithSpan},
-	value::{batch::batch, column::factory::int4},
+	value::{batch::batch, column::factory::int32},
 };
 use reifydb_sdk::{
 	error::SdkError,
@@ -242,7 +242,7 @@ fn an_unmanaged_operator_accepts_a_drop_and_refuses_a_forget_next_to_it() {
 }
 
 fn timed_row(number: u64) -> RecordBatch {
-	let user = batch(vec![int4("k", vec![number as i32])]).unwrap();
+	let user = batch(vec![int32("k", vec![number as i32])]).unwrap();
 	let numbers: ArrayRef = Arc::new(UInt64Array::from_iter_values([number]));
 	let user = with_system_column(user, SystemColumn::RowNumbers, numbers).unwrap();
 	let times: ArrayRef = Arc::new(datetime_array([at_millis(1_000)]));

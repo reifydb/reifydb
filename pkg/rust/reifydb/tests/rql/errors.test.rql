@@ -5,7 +5,7 @@
 
 CREATE NAMESPACE test;
 
-CREATE TABLE test::t { val: int4 };
+CREATE TABLE test::t { val: int32 };
 INSERT test::t [{ val: 42 }];
 
 CREATE TEST test::assert_with_nested_expressions {

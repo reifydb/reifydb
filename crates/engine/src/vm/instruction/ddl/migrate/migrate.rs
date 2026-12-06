@@ -33,7 +33,7 @@ pub(crate) fn execute_migrate(
 		apply_migration(vm, services, txn, migration)?;
 		services.catalog.create_migration_event(txn, migration, MigrationAction::Applied)?;
 	}
-	single_row([("migrations_applied", Value::Uint4(applied_count as u32))])
+	single_row([("migrations_applied", Value::Uint32(applied_count as u32))])
 }
 
 #[inline]

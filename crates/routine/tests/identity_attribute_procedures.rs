@@ -149,7 +149,7 @@ fn set_with_non_identity_user_arg_is_type_error() {
 		&t,
 		&mut Transaction::Admin(&mut txn),
 		IdentityId::system(),
-		vec![Value::Int4(7), utf8("org_id"), utf8("acme")],
+		vec![Value::Int32(7), utf8("org_id"), utf8("acme")],
 	)
 	.unwrap_err();
 	match err {
@@ -161,7 +161,7 @@ fn set_with_non_identity_user_arg_is_type_error() {
 		} => {
 			assert_eq!(argument_index, 0);
 			assert_eq!(expected, vec![ValueType::IdentityId, ValueType::Utf8]);
-			assert_eq!(actual, ValueType::Int4);
+			assert_eq!(actual, ValueType::Int32);
 		}
 		other => panic!("expected invalid argument type, got {other:?}"),
 	}
@@ -175,7 +175,7 @@ fn set_with_non_utf8_attribute_arg_is_type_error() {
 		&t,
 		&mut Transaction::Admin(&mut txn),
 		IdentityId::system(),
-		vec![utf8("alice"), Value::Int4(7), utf8("acme")],
+		vec![utf8("alice"), Value::Int32(7), utf8("acme")],
 	)
 	.unwrap_err();
 	match err {
@@ -212,7 +212,7 @@ fn set_bool_value_into_utf8_attribute_casts() {
 #[test]
 fn set_uncastable_value_is_cast_error() {
 	let t = TestEngine::new();
-	t.admin("CREATE USER ATTRIBUTE rp_rank_p: int4");
+	t.admin("CREATE USER ATTRIBUTE rp_rank_p: int32");
 	t.admin("CREATE USER rp_alice_p");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -473,7 +473,7 @@ fn remove_with_non_utf8_attribute_arg_is_type_error() {
 		&t,
 		&mut Transaction::Admin(&mut txn),
 		IdentityId::system(),
-		vec![utf8("alice"), Value::Int4(7)],
+		vec![utf8("alice"), Value::Int32(7)],
 	)
 	.unwrap_err();
 	match err {

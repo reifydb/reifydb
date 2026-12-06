@@ -50,7 +50,7 @@ fn a_processing_time_update_keeps_the_arrival_time_while_updated_at_moves() {
 	// The clock advances a year between insert and update so the two stamps cannot coincide;
 	// that is what makes a caller passing the arrival clock visible.
 	let t = engine();
-	t.admin("CREATE TABLE test::audit { id: int4, note: utf8 } WITH { time: processing }");
+	t.admin("CREATE TABLE test::audit { id: int32, note: utf8 } WITH { time: processing }");
 	t.command(r#"INSERT test::audit [{ id: 1, note: "before" }]"#);
 
 	let inserted_time = only_time(&t, "FROM test::audit");
@@ -71,7 +71,7 @@ fn an_event_time_update_of_an_unrelated_column_leaves_time_alone() {
 	// A re-stamp on every update breaks only here: where the populator is edited, the populator
 	// and the new #time agree by construction and hide it.
 	let t = engine();
-	t.admin("CREATE TABLE test::trades { id: int4, qty: int4, at: datetime } WITH { time: event(at) }");
+	t.admin("CREATE TABLE test::trades { id: int32, qty: int32, at: datetime } WITH { time: event(at) }");
 	t.command(&format!(r#"INSERT test::trades [{{ id: 1, qty: 10, at: {BLOCK_TIME} }}]"#));
 
 	t.mock_clock().advance_secs(365 * 24 * 60 * 60);
@@ -88,7 +88,7 @@ fn an_event_time_update_of_an_unrelated_column_leaves_time_alone() {
 fn a_ringbuffer_update_follows_the_same_life_as_a_table() {
 	// The ringbuffer must keep #time on a processing-time update, otherwise it re-dates rows to the clock.
 	let t = engine();
-	t.admin("CREATE RINGBUFFER test::recent { id: int4, note: utf8 } WITH { capacity: 8, time: processing }");
+	t.admin("CREATE RINGBUFFER test::recent { id: int32, note: utf8 } WITH { capacity: 8, time: processing }");
 	t.command(r#"INSERT test::recent [{ id: 1, note: "before" }]"#);
 	let inserted_time = only_time(&t, "FROM test::recent");
 
@@ -110,7 +110,7 @@ fn a_series_update_follows_the_same_life_as_a_table() {
 	assert_eq!(only_time(&t, "FROM test::metrics"), inserted_time, "processing-time series");
 
 	let t = engine();
-	t.admin("CREATE SERIES test::readings { ts: int64, at: datetime, v: int4 } WITH { key: ts, time: event(at) }");
+	t.admin("CREATE SERIES test::readings { ts: int64, at: datetime, v: int32 } WITH { key: ts, time: event(at) }");
 	t.command(&format!(r#"INSERT test::readings [{{ ts: 1000, at: {BLOCK_TIME}, v: 1 }}]"#));
 
 	t.mock_clock().advance_secs(365 * 24 * 60 * 60);

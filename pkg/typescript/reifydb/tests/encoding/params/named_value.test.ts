@@ -4,9 +4,9 @@ import {beforeAll, describe, expect, it} from "vitest";
 import {Reifydb} from "../../../src/index";
 import type {Db} from "../../../src/db";
 import {
-    BoolValue, Int1Value, Int2Value, Int4Value, Int64Value, Int128Value,
-    Uint1Value, Uint2Value, Uint4Value, Uint64Value, Uint128Value,
-    Float4Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
+    BoolValue, Int1Value, Int2Value, Int32Value, Int64Value, Int128Value,
+    Uint1Value, Uint2Value, Uint32Value, Uint64Value, Uint128Value,
+    Float32Value, Float64Value, DecimalValue, Utf8Value, BlobValue,
     DateValue, TimeValue, DateTimeValue, DurationValue,
     Uuid4Value, Uuid7Value, NoneValue, IdentityIdValue,
     Shape
@@ -52,14 +52,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Int2Value(1234));
         });
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
-                { value: new Int4Value(12345678) },
-                [Shape.object({result: Shape.int4Value()})]
+                { value: new Int32Value(12345678) },
+                [Shape.object({result: Shape.int32Value()})]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         });
 
         it('Int64', async () => {
@@ -102,14 +102,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint2Value(65535));
         });
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
-                { value: new Uint4Value(4294967295) },
-                [Shape.object({result: Shape.uint4Value()})]
+                { value: new Uint32Value(4294967295) },
+                [Shape.object({result: Shape.uint32Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint4Value(4294967295));
+            expectSingleValueResult(frames, new Uint32Value(4294967295));
         });
 
         it('Uint64', async () => {
@@ -132,14 +132,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         });
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
-                { value: new Float4Value(3.14) },
-                [Shape.object({result: Shape.float4Value()})]
+                { value: new Float32Value(3.14) },
+                [Shape.object({result: Shape.float32Value()})]
             );
 
-            expectSingleValueResult(frames, new Float4Value(3.14));
+            expectSingleValueResult(frames, new Float32Value(3.14));
         });
 
         it('Float64', async () => {
@@ -261,12 +261,12 @@ describe('Named Parameters (value)', () => {
         it('None', async () => {
             const frames = await db.adminRoot(
                 'MAP {result: $value}',
-                { value: new NoneValue('Int4') },
+                { value: new NoneValue('Int32') },
                 [Shape.object({result: Shape.noneValue()})]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int4'));
-            expect((frames[0][0].result as NoneValue).innerType).toBe('Int4');
+            expectSingleValueResult(frames, new NoneValue('Int32'));
+            expect((frames[0][0].result as NoneValue).innerType).toBe('Int32');
         });
 
     });
@@ -303,14 +303,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Int2Value(1234));
         });
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
-                { value: new Int4Value(12345678) },
-                [Shape.object({result: Shape.int4Value()})]
+                { value: new Int32Value(12345678) },
+                [Shape.object({result: Shape.int32Value()})]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         });
 
         it('Int64', async () => {
@@ -353,14 +353,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint2Value(65535));
         });
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
-                { value: new Uint4Value(4294967295) },
-                [Shape.object({result: Shape.uint4Value()})]
+                { value: new Uint32Value(4294967295) },
+                [Shape.object({result: Shape.uint32Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint4Value(4294967295));
+            expectSingleValueResult(frames, new Uint32Value(4294967295));
         });
 
         it('Uint64', async () => {
@@ -383,14 +383,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         });
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
-                { value: new Float4Value(3.14) },
-                [Shape.object({result: Shape.float4Value()})]
+                { value: new Float32Value(3.14) },
+                [Shape.object({result: Shape.float32Value()})]
             );
 
-            expectSingleValueResult(frames, new Float4Value(3.14));
+            expectSingleValueResult(frames, new Float32Value(3.14));
         });
 
         it('Float64', async () => {
@@ -512,12 +512,12 @@ describe('Named Parameters (value)', () => {
         it('None', async () => {
             const frames = await db.commandRoot(
                 'MAP {result: $value}',
-                { value: new NoneValue('Int4') },
+                { value: new NoneValue('Int32') },
                 [Shape.object({result: Shape.noneValue()})]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int4'));
-            expect((frames[0][0].result as NoneValue).innerType).toBe('Int4');
+            expectSingleValueResult(frames, new NoneValue('Int32'));
+            expect((frames[0][0].result as NoneValue).innerType).toBe('Int32');
         });
 
     });
@@ -554,14 +554,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Int2Value(1234));
         });
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
-                { value: new Int4Value(12345678) },
-                [Shape.object({result: Shape.int4Value()})]
+                { value: new Int32Value(12345678) },
+                [Shape.object({result: Shape.int32Value()})]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         });
 
         it('Int64', async () => {
@@ -604,14 +604,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint2Value(65535));
         });
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
-                { value: new Uint4Value(4294967295) },
-                [Shape.object({result: Shape.uint4Value()})]
+                { value: new Uint32Value(4294967295) },
+                [Shape.object({result: Shape.uint32Value()})]
             );
 
-            expectSingleValueResult(frames, new Uint4Value(4294967295));
+            expectSingleValueResult(frames, new Uint32Value(4294967295));
         });
 
         it('Uint64', async () => {
@@ -634,14 +634,14 @@ describe('Named Parameters (value)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         });
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
-                { value: new Float4Value(3.14) },
-                [Shape.object({result: Shape.float4Value()})]
+                { value: new Float32Value(3.14) },
+                [Shape.object({result: Shape.float32Value()})]
             );
 
-            expectSingleValueResult(frames, new Float4Value(3.14));
+            expectSingleValueResult(frames, new Float32Value(3.14));
         });
 
         it('Float64', async () => {
@@ -763,12 +763,12 @@ describe('Named Parameters (value)', () => {
         it('None', async () => {
             const frames = await db.queryRoot(
                 'MAP {result: $value}',
-                { value: new NoneValue('Int4') },
+                { value: new NoneValue('Int32') },
                 [Shape.object({result: Shape.noneValue()})]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int4'));
-            expect((frames[0][0].result as NoneValue).innerType).toBe('Int4');
+            expectSingleValueResult(frames, new NoneValue('Int32'));
+            expect((frames[0][0].result as NoneValue).innerType).toBe('Int32');
         });
 
     });

@@ -8,14 +8,14 @@ import {connect, namespace, poll, waitFor} from './setup';
 import {createTable, readSpec, rowsOf, tableName, waitForReady, waitForRows} from './subscription-helpers';
 
 const ns = namespace('sub_life');
-const items = Shape.object({id: Shape.int4(), name: Shape.utf8()});
+const items = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const subscriptionRow = Shape.object({id: Shape.uint64()});
 
 describe('subscription cycle against a live server', () => {
     let client: WsClient;
     let store: Store;
 
-    async function table(prefix: string, columns = 'id: int4, name: utf8'): Promise<string> {
+    async function table(prefix: string, columns = 'id: int32, name: utf8'): Promise<string> {
         const name = `${ns}::${tableName(prefix)}`;
         await createTable(client, name, columns);
         return name;

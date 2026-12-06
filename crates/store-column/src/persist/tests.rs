@@ -86,8 +86,8 @@ fn assert_round_trips(data: BlockData) {
 
 #[test]
 fn round_trips_fixed_width_column() {
-	let schema = Arc::new(vec![("a".to_string(), ValueType::Int4, false)]);
-	let column = chunks(ValueType::Int4, false, &factory::int4("a", [1i32, 2, 3, 4]));
+	let schema = Arc::new(vec![("a".to_string(), ValueType::Int32, false)]);
+	let column = chunks(ValueType::Int32, false, &factory::int32("a", [1i32, 2, 3, 4]));
 	assert_round_trips(BlockData::new(schema, vec![column]));
 }
 
@@ -113,7 +113,7 @@ fn round_trips_multi_column_block() {
 
 #[test]
 fn round_trips_nullable_column_preserving_none_indexes() {
-	let mut buffer = ColumnBuilder::with_capacity(ValueType::Int4, 4);
+	let mut buffer = ColumnBuilder::with_capacity(ValueType::Int32, 4);
 	buffer.push::<i32>(10);
 	buffer.push_none();
 	buffer.push::<i32>(30);
@@ -121,8 +121,8 @@ fn round_trips_nullable_column_preserving_none_indexes() {
 	let built = buffer.finish("a");
 	assert_eq!(built.1.null_count(), 2, "buffer with push_none must build a column carrying nones");
 
-	let column = chunks(ValueType::Int4, true, &built);
-	let schema = Arc::new(vec![("a".to_string(), ValueType::Int4, true)]);
+	let column = chunks(ValueType::Int32, true, &built);
+	let schema = Arc::new(vec![("a".to_string(), ValueType::Int32, true)]);
 	let data = BlockData::new(schema, vec![column]);
 
 	let restored = round_trip(&data);
@@ -146,7 +146,7 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	dictionary.push_none();
 	dictionary.push(DictionaryEntryId::U4(3));
 	let columns = vec![
-		factory::int4_optional("i", vec![Some(1), None, Some(3)]),
+		factory::int32_optional("i", vec![Some(1), None, Some(3)]),
 		factory::utf8_with_bitvec("u", ["x", "", "z"], vec![true, false, true]),
 		factory::decimal_with_bitvec(
 			"d",
@@ -155,7 +155,7 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 			[d("1.50"), d("0.00"), d("-2.25")],
 			vec![true, false, true],
 		),
-		factory::any_optional("y", vec![Some(Value::Int4(5)), None, Some(Value::Utf8("w".to_string()))]),
+		factory::any_optional("y", vec![Some(Value::Int32(5)), None, Some(Value::Utf8("w".to_string()))]),
 		dictionary.finish("k"),
 	];
 	let mut schema = Vec::new();
@@ -207,12 +207,12 @@ impl TestingHooks for ReadLog {
 #[test]
 fn a_column_read_touches_only_that_columns_byte_ranges() {
 	let schema = Arc::new(vec![
-		("a".to_string(), ValueType::Int4, false),
+		("a".to_string(), ValueType::Int32, false),
 		("b".to_string(), ValueType::Utf8, false),
 		("c".to_string(), ValueType::Uint64, false),
 	]);
 	let columns = vec![
-		chunks(ValueType::Int4, false, &factory::int4("a", [1i32, 2, 3])),
+		chunks(ValueType::Int32, false, &factory::int32("a", [1i32, 2, 3])),
 		chunks(ValueType::Utf8, false, &factory::utf8("b", ["x", "y", "z"])),
 		chunks(ValueType::Uint64, false, &factory::uint64("c", vec![7u64, 8, 9])),
 	];

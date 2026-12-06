@@ -44,7 +44,7 @@ fn uncastable() -> Expression {
 		})),
 		to: TypeExpression {
 			fragment: Fragment::testing_empty(),
-			ty: ValueType::Int4,
+			ty: ValueType::Int32,
 			constraint: None,
 		},
 	})
@@ -77,7 +77,7 @@ fn bools(name: &str, data: [bool; 4]) -> (FieldRef, ArrayRef) {
 }
 
 fn ints(name: &str, data: [i32; 4]) -> (FieldRef, ArrayRef) {
-	factory::int4(name, data)
+	factory::int32(name, data)
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn every_row_reads_its_own_index_from_the_branch_it_selected() {
 
 	let result = evaluate(&ctx, &conditional(column("flag"), column("hi"), vec![], Some(column("lo")))).unwrap();
 
-	assert_eq!(result.1.as_ref(), factory::int4("", [100, 2, 3, 400]).1.as_ref());
+	assert_eq!(result.1.as_ref(), factory::int32("", [100, 2, 3, 400]).1.as_ref());
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn an_else_if_chain_gives_each_row_its_first_matching_branch() {
 	)
 	.unwrap();
 
-	assert_eq!(result.1.as_ref(), factory::int4("", [10, 2, 3, -4]).1.as_ref());
+	assert_eq!(result.1.as_ref(), factory::int32("", [10, 2, 3, -4]).1.as_ref());
 }
 
 #[test]
@@ -134,10 +134,10 @@ fn a_row_that_matches_no_branch_becomes_none() {
 
 	let view = ColumnView::try_from(&result).unwrap();
 	assert_eq!(result.1.len(), 4);
-	assert_eq!(view.get_value(0), Value::Int4(7));
+	assert_eq!(view.get_value(0), Value::Int32(7));
 	assert!(matches!(view.get_value(1), Value::None { .. }));
 	assert!(matches!(view.get_value(2), Value::None { .. }));
-	assert_eq!(view.get_value(3), Value::Int4(10));
+	assert_eq!(view.get_value(3), Value::Int32(10));
 }
 
 #[test]
@@ -184,7 +184,7 @@ fn branches_of_different_types_are_rejected_instead_of_aborting() {
 		.with_eval(four_row_ctx(vec![ints("small", [1, 2, 3, 4]), factory::int64("wide", [5i64, 6, 7, 8])]), 4);
 
 	let err = evaluate(&ctx, &conditional(column("flag"), column("small"), vec![], Some(column("wide"))))
-		.expect_err("int4 and int64 branches must not be accepted");
+		.expect_err("int32 and int64 branches must not be accepted");
 
 	assert_eq!(err.0.code, "RUNTIME_012");
 }
@@ -195,7 +195,7 @@ fn an_optional_branch_still_pairs_with_its_bare_type() {
 	let ctx = base.with_eval(
 		four_row_ctx(vec![
 			ints("bare", [1, 2, 3, 4]),
-			factory::int4_with_bitvec("opt", [9, 8, 7, 6], vec![true, false, true, true]),
+			factory::int32_with_bitvec("opt", [9, 8, 7, 6], vec![true, false, true, true]),
 		]),
 		4,
 	);
@@ -215,7 +215,7 @@ fn a_none_branch_widens_to_the_other_branch_type() {
 		.expect("a none branch must widen to the other branch type");
 
 	let view = ColumnView::try_from(&result).unwrap();
-	assert_eq!(view.get_value(0), Value::Int4(7));
+	assert_eq!(view.get_value(0), Value::Int32(7));
 	assert!(matches!(view.get_value(1), Value::None { .. }));
 }
 
@@ -232,9 +232,9 @@ fn a_none_first_row_does_not_fix_the_result_type() {
 
 	let view = ColumnView::try_from(&result).unwrap();
 	assert!(matches!(view.get_value(0), Value::None { .. }));
-	assert_eq!(view.get_value(1), Value::Int4(8));
+	assert_eq!(view.get_value(1), Value::Int32(8));
 	assert!(matches!(view.get_value(2), Value::None { .. }));
-	assert_eq!(view.get_value(3), Value::Int4(10));
+	assert_eq!(view.get_value(3), Value::Int32(10));
 }
 
 #[test]

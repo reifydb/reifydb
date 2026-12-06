@@ -34,7 +34,7 @@ fn a_logic_op_in_a_function_over_rows_answers_as_the_query_does_on_every_row() {
 	// The single value must be repeated to every row, otherwise the answer covers one row or errors on length.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, b: Option(bool) }");
+	t.admin("CREATE TABLE test::t { id: int32, b: Option(bool) }");
 	t.command("INSERT test::t [{ id: 1, b: true }, { id: 2, b: false }, { id: 3, b: none }, { id: 4, b: true }]");
 	let rows = "FROM test::t | sort { id: ASC } | map";
 	let mut cases = vec![("not $x".to_string(), "not b".to_string())];

@@ -3,7 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int4;
+use reifydb_core::value::column::factory::int32;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -48,7 +48,7 @@ impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		let start = ColumnView::try_from(&args[0])?;
 		let start_value = match &start.data {
-			ViewData::Int4(container) => container.values().first().copied().unwrap_or(1),
+			ViewData::Int32(container) => container.values().first().copied().unwrap_or(1),
 			_ => {
 				return Err(RoutineError::FunctionExecutionFailed {
 					function: ctx.fragment.clone(),
@@ -59,7 +59,7 @@ impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
 
 		let end = ColumnView::try_from(&args[1])?;
 		let end_value = match &end.data {
-			ViewData::Int4(container) => container.values().first().copied().unwrap_or(10),
+			ViewData::Int32(container) => container.values().first().copied().unwrap_or(10),
 			_ => {
 				return Err(RoutineError::FunctionExecutionFailed {
 					function: ctx.fragment.clone(),
@@ -69,7 +69,7 @@ impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
 		};
 
 		let series: Vec<i32> = (start_value..=end_value).collect();
-		Ok(int4("value", series))
+		Ok(int32("value", series))
 	}
 }
 
@@ -108,12 +108,12 @@ fn bound(ctx: &FunctionContext, data: &ColumnView, argument_index: usize) -> Res
 		expected: vec![
 			ValueType::Int1,
 			ValueType::Int2,
-			ValueType::Int4,
+			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Int128,
 			ValueType::Uint1,
 			ValueType::Uint2,
-			ValueType::Uint4,
+			ValueType::Uint32,
 			ValueType::Uint64,
 			ValueType::Uint128,
 		],
@@ -127,7 +127,7 @@ impl<'a> Routine<FunctionContext<'a>> for Series {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int4
+		ValueType::Int32
 	}
 
 	fn execute(
@@ -139,7 +139,7 @@ impl<'a> Routine<FunctionContext<'a>> for Series {
 		let end_value = bound(ctx, &ColumnView::try_from(&args[1])?, 1)?;
 
 		let series: Vec<i32> = (start_value..=end_value).collect();
-		Ok(int4(ctx.fragment.text(), series))
+		Ok(int32(ctx.fragment.text(), series))
 	}
 }
 

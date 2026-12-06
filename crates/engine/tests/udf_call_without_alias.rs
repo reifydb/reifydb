@@ -9,7 +9,7 @@ const UDF: &str = "UDF m ($x) { RETURN not $x };";
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, b: bool }");
+	t.admin("CREATE TABLE test::t { id: int32, b: bool }");
 	t.command("INSERT test::t [{ id: 1, b: true }, { id: 2, b: false }]");
 	t
 }

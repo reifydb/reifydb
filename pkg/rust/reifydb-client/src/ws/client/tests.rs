@@ -13,7 +13,7 @@ use crate::{
 };
 
 fn update_frame(id: i32) -> Frame {
-	Frame::from(batch(vec![factory::int4("id", [id])]).expect("an int4 column forms a batch"))
+	Frame::from(batch(vec![factory::int32("id", [id])]).expect("an int32 column forms a batch"))
 		.with_op(DiffType::Update)
 }
 
@@ -45,7 +45,7 @@ fn valid_change_frame_decodes_to_its_changes_with_no_error() {
 	assert_eq!(changes.len(), 1);
 	assert_eq!(changes[0].kind, ChangeKind::Update);
 	let id = changes[0].frame.column("id").expect("the id column reads").expect("the id column decodes");
-	assert_eq!(id.get_value(0), Value::Int4(7));
+	assert_eq!(id.get_value(0), Value::Int32(7));
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn malformed_body() -> JsonValue {
 }
 
 fn valid_body() -> JsonValue {
-	let frame = Frame::from(batch(vec![factory::int4("id", [7])]).expect("an int4 column forms a batch"))
+	let frame = Frame::from(batch(vec![factory::int32("id", [7])]).expect("an int32 column forms a batch"))
 		.with_op(DiffType::Update);
 	json!({ "frames": convert_frames(&[frame]).expect("the frame converts") })
 }

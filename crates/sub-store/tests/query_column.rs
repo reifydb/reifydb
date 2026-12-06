@@ -75,8 +75,8 @@ fn rows_by_id(frames: &[Frame]) -> BTreeMap<i32, (String, f64)> {
 		let scores = cells(frame, "score");
 		for i in 0..ids.len() {
 			let id = match &ids[i] {
-				Value::Int4(v) => *v,
-				other => panic!("row {i}: expected Int4, got {other:?}"),
+				Value::Int32(v) => *v,
+				other => panic!("row {i}: expected Int32, got {other:?}"),
 			};
 			let name = match &names[i] {
 				Value::Utf8(s) => s.clone(),
@@ -110,7 +110,7 @@ fn latest_block_version(db: &TestDb, table: &str) -> u64 {
 fn column_scan_returns_the_same_rows_as_the_row_scan() {
 	// The row store is the source of truth, so the column store must reproduce it row for row.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
+	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
 	db.command(INSERT_THREE);
 
 	let column = await_column_rows(&db, "from test::t", 3);
@@ -125,7 +125,7 @@ fn column_scan_returns_the_same_rows_as_the_row_scan() {
 fn column_scan_headers_are_the_row_scan_headers() {
 	// A drifting header would make the two entry points return differently shaped frames.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
+	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
 	db.command(INSERT_THREE);
 
 	let column = await_column_rows(&db, "from test::t", 3);
@@ -138,7 +138,7 @@ fn column_scan_headers_are_the_row_scan_headers() {
 fn commit_version_column_equals_the_block_read_version() {
 	// The column names the version the rows reflect; any other value makes staleness invisible.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
+	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
 	db.command(INSERT_THREE);
 
 	let column = await_column_rows(&db, "from test::t map { id, #commit_version }", 3);
@@ -155,7 +155,7 @@ fn commit_version_column_equals_the_block_read_version() {
 fn empty_table_keeps_its_headers_on_the_column_path() {
 	// The row path emits one empty typed batch so headers survive; the column path must agree.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
+	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
 
 	let column = await_column_rows(&db, "from test::t", 0);
 	let row = db.query("from test::t");
@@ -168,7 +168,7 @@ fn empty_table_keeps_its_headers_on_the_column_path() {
 fn an_empty_column_table_scan_keeps_rownum() {
 	// A never-written table must show #rownum on the column path as the row path does, or layouts disagree.
 	let db = materializing_db();
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8, score: float64 }");
+	db.admin("CREATE TABLE test::t { id: int32, name: utf8, score: float64 }");
 
 	let column = await_column_rows(&db, "from test::t", 0);
 	let row = db.query("from test::t");
@@ -188,7 +188,7 @@ fn missing_block_raises_query_012_naming_the_table() {
 	// Returning an empty result here would read as "the table has no rows", which is wrong.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4 }");
+	db.admin("CREATE TABLE test::t { id: int32 }");
 	db.command("INSERT test::t [{id: 1}]");
 
 	let result = column_query(&db, "from test::t");
@@ -240,7 +240,7 @@ fn partition_scan_is_rejected_because_blocks_hold_every_partition() {
 	// The block was built with no partition filter, so honouring one would silently return other partitions' rows.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::pt { ts: int64, region: utf8, n: int4 } WITH { partition: { by: { region } } }");
+	db.admin("CREATE TABLE test::pt { ts: int64, region: utf8, n: int32 } WITH { partition: { by: { region } } }");
 	db.command("INSERT test::pt [{ ts: 10, region: 'us', n: 1 }, { ts: 30, region: 'eu', n: 3 }]");
 
 	let err = column_query(&db, "from test::pt filter region == 'us'")
@@ -254,7 +254,7 @@ fn rownum_lookup_is_rejected_instead_of_reading_the_row_store() {
 	// The planner rewrites `filter #rownum == n` into a row-store point lookup that bypasses the table scan arm.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4 }");
+	db.admin("CREATE TABLE test::t { id: int32 }");
 	db.command("INSERT test::t [{id: 1}]");
 
 	let result = column_query(&db, "from test::t filter #rownum == 1");
@@ -532,7 +532,7 @@ fn a_partition_filter_returns_only_that_partition() {
 	// carries values that are obviously wrong if they appear.
 	let db = series_db();
 	db.admin(
-		"CREATE SERIES test::p { k: uint64, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
+		"CREATE SERIES test::p { k: uint64, region: utf8, n: int32 } WITH { key: k, partition: { by: { region } } }",
 	);
 	insert_partition_keys(&db, "test::p", "us", 1..=25);
 	insert_partition_keys(&db, "test::p", "eu", 1..=25);
@@ -552,7 +552,7 @@ fn a_quiet_partition_seals_once_the_seal_delay_elapses() {
 	// forever, which is the failure this design introduced.
 	let db = series_db();
 	db.admin(
-		"CREATE SERIES test::p { k: uint64, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
+		"CREATE SERIES test::p { k: uint64, region: utf8, n: int32 } WITH { key: k, partition: { by: { region } } }",
 	);
 	insert_partition_keys(&db, "test::p", "us", 1..=5);
 
@@ -574,7 +574,7 @@ fn a_fast_partition_does_not_seal_a_slow_one() {
 	// seal through that bug.
 	let db = series_db();
 	db.admin(
-		"CREATE SERIES test::p { k: uint64, region: utf8, n: int4 } WITH { key: k, partition: { by: { region } } }",
+		"CREATE SERIES test::p { k: uint64, region: utf8, n: int32 } WITH { key: k, partition: { by: { region } } }",
 	);
 	insert_partition_keys(&db, "test::p", "us", 1..=25);
 	insert_partition_keys(&db, "test::p", "eu", 1..=5);

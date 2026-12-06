@@ -4,7 +4,7 @@
 use arrow_array::UInt64Array;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::{bytes::EncodedBytes, envelope::Envelope};
-use reifydb_core::{interface::catalog::flow::OperatorId, value::column::factory::int4};
+use reifydb_core::{interface::catalog::flow::OperatorId, value::column::factory::int32};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{
 	Value,
@@ -29,7 +29,7 @@ fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'
 }
 
 fn columns_with_fields(fields: &[(&str, i32)], row_number: u64) -> RecordBatch {
-	let cols: Vec<(FieldRef, ArrayRef)> = fields.iter().map(|(name, value)| int4(name, [*value])).collect();
+	let cols: Vec<(FieldRef, ArrayRef)> = fields.iter().map(|(name, value)| int32(name, [*value])).collect();
 	with_system_column(
 		batch(cols).unwrap(),
 		SystemColumn::RowNumbers,
@@ -89,7 +89,7 @@ fn a_timeless_join_row_pays_for_one_instant_and_decodes_it_into_both_stamps() {
 		system_column(&decoded, SystemColumn::Time).is_none(),
 		"a row that carried no #time must not gain one on the way back"
 	);
-	assert_eq!(column_view(&decoded, "mint").unwrap().unwrap().get_value(0), Value::Int4(7));
+	assert_eq!(column_view(&decoded, "mint").unwrap().unwrap().get_value(0), Value::Int32(7));
 }
 
 #[test]
@@ -246,16 +246,16 @@ fn columns_from_block_decodes_each_row_with_its_own_shape_when_one_key_spans_two
 
 	let mint = column_view(&read_back, "mint").unwrap().unwrap();
 	let flag = column_view(&read_back, "flag").unwrap().unwrap();
-	assert_eq!(mint.get_value(0), Value::Int4(111));
-	assert_eq!(flag.get_value(0), Value::Int4(1));
+	assert_eq!(mint.get_value(0), Value::Int32(111));
+	assert_eq!(flag.get_value(0), Value::Int32(1));
 	assert_eq!(
 		mint.get_value(1),
-		Value::Int4(222),
+		Value::Int32(222),
 		"row 2's real mint value must be reported under the mint column"
 	);
 	assert_eq!(
 		flag.get_value(1),
-		Value::Int4(999),
+		Value::Int32(999),
 		"row 2's real flag value must be reported under the flag column, not swapped with mint"
 	);
 }

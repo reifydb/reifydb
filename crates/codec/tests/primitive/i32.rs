@@ -8,7 +8,7 @@ use reifydb_value::value::value_type::ValueType;
 
 #[test]
 fn test_set_get_i32() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
 	let mut row = shape.allocate_pod();
 	shape.set::<i32>(&mut row, 0, 56789i32);
 	assert_eq!(shape.get::<i32>(&row, 0), 56789i32);
@@ -16,7 +16,7 @@ fn test_set_get_i32() {
 
 #[test]
 fn test_try_get_i32() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
 	let mut row = shape.allocate_pod();
 
 	assert_eq!(shape.try_get::<i32>(&row, 0), None);
@@ -27,7 +27,7 @@ fn test_try_get_i32() {
 
 #[test]
 fn test_extremes() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i32>(&mut row, 0, i32::MAX);
@@ -44,7 +44,7 @@ fn test_extremes() {
 
 #[test]
 fn test_large_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
 
 	let test_values = [-2_147_483_648i32, -1_000_000_000i32, -1i32, 0i32, 1i32, 1_000_000_000i32, 2_147_483_647i32];
 
@@ -59,7 +59,7 @@ fn test_large_values() {
 fn test_mixed_with_other_types() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Int4, ValueType::Bool, ValueType::Int4, ValueType::Float4],
+		&[ValueType::Int32, ValueType::Bool, ValueType::Int32, ValueType::Float32],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -76,7 +76,7 @@ fn test_mixed_with_other_types() {
 
 #[test]
 fn test_undefined_handling() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int4, ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32, ValueType::Int32]);
 	let mut row = shape.allocate_pod();
 
 	shape.set::<i32>(&mut row, 0, 12345i32);

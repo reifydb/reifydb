@@ -13,9 +13,9 @@ use crate::common::{
 
 fn input() -> RecordBatch {
 	batch(vec![
-		factory::int4("a", [1, 2]),
+		factory::int32("a", [1, 2]),
 		factory::utf8("s", ["x", "y"]),
-		factory::int4_optional("n", [Some(5), None]),
+		factory::int32_optional("n", [Some(5), None]),
 	])
 }
 
@@ -45,7 +45,7 @@ fn an_empty_list_matches_the_old_path_on_one_row() {
 		"Field { name: \"[..]\", data_type: LargeBinary, metadata: {\"ARROW:extension:name\": \"reifydb.any\"} } [\"[]\"]",
 	]);
 	let env = Env::new();
-	let one = batch(vec![factory::int4("a", [1])]);
+	let one = batch(vec![factory::int32("a", [1])]);
 	let expression = list(vec![]);
 
 	let lowered = env.lowered(&expression, one.clone()).unwrap();

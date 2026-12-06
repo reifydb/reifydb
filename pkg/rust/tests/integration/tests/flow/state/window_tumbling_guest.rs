@@ -124,19 +124,19 @@ impl OperatorMetadata for GuestTumbling {
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "g",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
 		},
 		OperatorColumn {
 			name: "v",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Summed value",
 		},
 	];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "g",
-			type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
 		},
 		OperatorColumn {
@@ -181,8 +181,8 @@ fn per_window_state_of(operator: u64) -> String {
 
 fn guest_window(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, v: int4, ts: datetime } with { time: event(ts) }");
-	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int4, total: int64 } AS {
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
+	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, total: int64 } AS {
 				FROM app::t
 					| apply tumbling_guest{} with { window: tumbling, duration: 1s }
 			}"#);

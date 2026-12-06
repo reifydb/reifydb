@@ -39,7 +39,7 @@ async fn ws_server_replying(reply: impl FnOnce(&str) -> Message + Send + 'static
 }
 
 fn one_row_rbcf() -> Vec<u8> {
-	let frame = Frame::from(batch(vec![factory::int4("a", [7])]).expect("an int4 column forms a batch"));
+	let frame = Frame::from(batch(vec![factory::int32("a", [7])]).expect("an int32 column forms a batch"));
 	encode_frames(&[frame], &EncodeOptions::default()).unwrap()
 }
 

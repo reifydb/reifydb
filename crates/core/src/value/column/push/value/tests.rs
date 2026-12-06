@@ -83,20 +83,20 @@ fn test_push_value_to_none_bool() {
 }
 
 #[test]
-fn test_float4() {
-	let mut col = builder_of(factory::float4("c", vec![1.0]));
-	col.push_value(Value::Float4(OrderedF32::try_from(2.0).unwrap()));
+fn test_float32() {
+	let mut col = builder_of(factory::float32("c", vec![1.0]));
+	col.push_value(Value::Float32(OrderedF32::try_from(2.0).unwrap()));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Float4(container) = col.data else {
-		panic!("Expected Float4");
+	let ViewData::Float32(container) = col.data else {
+		panic!("Expected Float32");
 	};
 	assert_eq!(&container.values()[..], &[1.0, 2.0]);
 }
 
 #[test]
-fn test_undefined_float4() {
-	let mut col = builder_of(factory::float4("c", vec![1.0]));
+fn test_undefined_float32() {
+	let mut col = builder_of(factory::float32("c", vec![1.0]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -106,9 +106,9 @@ fn test_undefined_float4() {
 }
 
 #[test]
-fn test_push_value_to_none_float4() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Float4, 1));
-	col.push_value(Value::Float4(OrderedF32::try_from(3.14).unwrap()));
+fn test_push_value_to_none_float32() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Float32, 1));
+	col.push_value(Value::Float32(OrderedF32::try_from(3.14).unwrap()));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
@@ -221,20 +221,20 @@ fn test_push_value_to_none_int2() {
 }
 
 #[test]
-fn test_int4() {
-	let mut col = builder_of(factory::int4("c", vec![10]));
-	col.push_value(Value::Int4(20));
+fn test_int32() {
+	let mut col = builder_of(factory::int32("c", vec![10]));
+	col.push_value(Value::Int32(20));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Int4(container) = col.data else {
-		panic!("Expected Int4");
+	let ViewData::Int32(container) = col.data else {
+		panic!("Expected Int32");
 	};
 	assert_eq!(&container.values()[..], &[10, 20]);
 }
 
 #[test]
-fn test_undefined_int4() {
-	let mut col = builder_of(factory::int4("c", vec![10]));
+fn test_undefined_int32() {
+	let mut col = builder_of(factory::int32("c", vec![10]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -244,15 +244,15 @@ fn test_undefined_int4() {
 }
 
 #[test]
-fn test_push_value_to_none_int4() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Int4, 1));
-	col.push_value(Value::Int4(20));
+fn test_push_value_to_none_int32() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Int32, 1));
+	col.push_value(Value::Int32(20));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
 	assert!(!col.is_defined(0));
 	assert!(col.is_defined(1));
-	assert_eq!(col.get_value(1), Value::Int4(20));
+	assert_eq!(col.get_value(1), Value::Int32(20));
 }
 
 #[test]
@@ -396,20 +396,20 @@ fn test_push_value_to_none_uint2() {
 }
 
 #[test]
-fn test_uint4() {
-	let mut col = builder_of(factory::uint4("c", vec![100]));
-	col.push_value(Value::Uint4(200));
+fn test_uint32() {
+	let mut col = builder_of(factory::uint32("c", vec![100]));
+	col.push_value(Value::Uint32(200));
 	let col = col.finish("c");
 	let col = view(&col);
-	let ViewData::Uint4(container) = col.data else {
-		panic!("Expected Uint4");
+	let ViewData::Uint32(container) = col.data else {
+		panic!("Expected Uint32");
 	};
 	assert_eq!(&container.values()[..], &[100, 200]);
 }
 
 #[test]
-fn test_undefined_uint4() {
-	let mut col = builder_of(factory::uint4("c", vec![100]));
+fn test_undefined_uint32() {
+	let mut col = builder_of(factory::uint32("c", vec![100]));
 	col.push_value(Value::none());
 	let col = col.finish("c");
 	let col = view(&col);
@@ -419,15 +419,15 @@ fn test_undefined_uint4() {
 }
 
 #[test]
-fn test_push_value_to_none_uint4() {
-	let mut col = builder_of(factory::none_typed("c", ValueType::Uint4, 1));
-	col.push_value(Value::Uint4(3));
+fn test_push_value_to_none_uint32() {
+	let mut col = builder_of(factory::none_typed("c", ValueType::Uint32, 1));
+	col.push_value(Value::Uint32(3));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
 	assert!(!col.is_defined(0));
 	assert!(col.is_defined(1));
-	assert_eq!(col.get_value(1), Value::Uint4(3));
+	assert_eq!(col.get_value(1), Value::Uint32(3));
 }
 
 #[test]
@@ -877,7 +877,7 @@ fn test_push_value_to_none_dictionary_id() {
 
 #[test]
 fn test_push_value_to_none_list() {
-	let list = Value::List(vec![Value::Int4(1), Value::Int4(2)]);
+	let list = Value::List(vec![Value::Int32(1), Value::Int32(2)]);
 	let mut col = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Any)), 2);
 	col.push_none();
 	col.push_value(list.clone());
@@ -893,11 +893,11 @@ fn test_push_value_to_none_list() {
 fn test_push_value_to_none_type() {
 	let mut col = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Any)), 2);
 	col.push_none();
-	col.push_value(Value::Type(ValueType::Int4));
+	col.push_value(Value::Type(ValueType::Int32));
 	let col = col.finish("c");
 	let col = view(&col);
 	assert_eq!(col.len(), 2);
 	assert!(!col.is_defined(0));
 	assert!(col.is_defined(1));
-	assert_eq!(col.get_value(1), Value::Any(Box::new(Value::Type(ValueType::Int4))));
+	assert_eq!(col.get_value(1), Value::Any(Box::new(Value::Type(ValueType::Int32))));
 }

@@ -15,7 +15,7 @@ const ACCURACY: u32 = 10_000;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4, b: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32, b: int32 }");
 	t.command("INSERT test::t [{ a: 2, b: 1 }, { a: 1, b: 2 }]");
 	t
 }
@@ -138,7 +138,7 @@ fn approx_percentile_in_map_reads_p_from_each_row_of_a_float64_digest() {
 	let a = column_values(&frames, "a");
 	let p = column_values(&frames, "p");
 	for (row, a) in a.iter().enumerate() {
-		let expected_p = if *a == Value::Int4(1) {
+		let expected_p = if *a == Value::Int32(1) {
 			0.0
 		} else {
 			1.0

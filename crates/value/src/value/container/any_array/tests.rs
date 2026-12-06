@@ -32,17 +32,17 @@ fn digest() -> Digest {
 fn every_variant() -> Vec<Value> {
 	vec![
 		Value::Bool(true),
-		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
+		Value::Float32(OrderedF32::try_from(1.5f32).unwrap()),
 		Value::Float64(OrderedF64::try_from(-0.0f64).unwrap()),
 		Value::Int1(-8),
 		Value::Int2(-1_600),
-		Value::Int4(-320_000),
+		Value::Int32(-320_000),
 		Value::Int64(-64_000_000_000),
 		Value::Int128(i128::MIN),
 		Value::Utf8("state".to_string()),
 		Value::Uint1(8),
 		Value::Uint2(1_600),
-		Value::Uint4(320_000),
+		Value::Uint32(320_000),
 		Value::Uint64(64_000_000_000),
 		Value::Uint128(u128::MAX),
 		Value::Date(Date::new(2026, 7, 20).unwrap()),
@@ -58,8 +58,8 @@ fn every_variant() -> Vec<Value> {
 		Value::Decimal(Decimal::from_parts(i256::from_i128(150), 2).unwrap()),
 		Value::Any(Box::new(Value::Bool(false))),
 		Value::DictionaryId(DictionaryEntryId::U16(u128::MAX)),
-		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int4)])),
-		Value::List(vec![Value::Int4(1), Value::none_of(ValueType::Int4)]),
+		Value::Type(ValueType::Record(vec![("k".to_string(), ValueType::Int32)])),
+		Value::List(vec![Value::Int32(1), Value::none_of(ValueType::Int32)]),
 		Value::Record(vec![("k".to_string(), Value::Int64(9))]),
 		Value::Tuple(vec![Value::Bool(true), Value::none()]),
 		Value::Digest(Box::new(digest())),
@@ -80,20 +80,20 @@ fn every_value_variant_comes_back_from_its_row_exactly() {
 
 #[test]
 fn get_value_wraps_rows_unless_the_column_is_a_list_or_a_record() {
-	let list = Value::List(vec![Value::Int4(1)]);
+	let list = Value::List(vec![Value::Int32(1)]);
 	let array = any_array([list.clone()]);
 	assert_eq!(get_value(&array, None, 0), Value::Any(Box::new(list.clone())));
 	assert_eq!(get_value(&array, Some(&ValueType::Any), 0), Value::Any(Box::new(list.clone())));
-	assert_eq!(get_value(&array, Some(&ValueType::List(Box::new(ValueType::Int4))), 0), list);
-	let record = Value::Record(vec![("a".to_string(), Value::Int4(1))]);
-	let record_type = ValueType::Record(vec![("a".to_string(), ValueType::Int4)]);
+	assert_eq!(get_value(&array, Some(&ValueType::List(Box::new(ValueType::Int32))), 0), list);
+	let record = Value::Record(vec![("a".to_string(), Value::Int32(1))]);
+	let record_type = ValueType::Record(vec![("a".to_string(), ValueType::Int32)]);
 	assert_eq!(get_value(&any_array([record.clone()]), Some(&record_type), 0), record);
 	assert_eq!(get_value(&array, None, 1), Value::none());
 }
 
 #[test]
 fn a_wrapped_row_stays_wrapped() {
-	let wrapped = Value::Any(Box::new(Value::Int4(3)));
+	let wrapped = Value::Any(Box::new(Value::Int32(3)));
 	let array = any_array([wrapped.clone()]);
 	assert_eq!(get(&array, 0), Some(wrapped.clone()));
 	assert_eq!(get_value(&array, None, 0), Value::Any(Box::new(wrapped)));
@@ -101,7 +101,7 @@ fn a_wrapped_row_stays_wrapped() {
 
 #[test]
 fn reorder_with_an_out_of_range_row_fails() {
-	let error = reorder(&any_array([Value::Int4(1)]), &[3, 0]).unwrap_err();
+	let error = reorder(&any_array([Value::Int32(1)]), &[3, 0]).unwrap_err();
 	assert_eq!(error.diagnostic().message, "row index 3 out of range for a column of 1 rows");
 }
 
@@ -111,8 +111,8 @@ fn any_columns_are_equal_by_value_not_by_row_bytes() {
 		Value::Decimal(Decimal::from_parts(i256::from_i128(mantissa), scale).unwrap())
 	};
 	assert!(equals(&any_array([one_and_a_half(15, 1)]), &any_array([one_and_a_half(150, 2)])));
-	assert!(!equals(&any_array([Value::Int4(1)]), &any_array([Value::Int4(2)])));
-	assert!(!equals(&any_array([Value::Int4(1)]), &any_array([Value::Int4(1), Value::Int4(1)])));
+	assert!(!equals(&any_array([Value::Int32(1)]), &any_array([Value::Int32(2)])));
+	assert!(!equals(&any_array([Value::Int32(1)]), &any_array([Value::Int32(1), Value::Int32(1)])));
 }
 
 #[test]

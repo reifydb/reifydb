@@ -91,7 +91,7 @@ fn scheduling_state_is_rebuilt_after_a_sqlite_reopen() {
 
 	{
 		let mut db = TestDb::sqlite_at(&path);
-		db.admin("create namespace p; create queue p::jobs { id: int4 } with { fifo: {} };");
+		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
 		db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
 
 		let queue = queue_id(&db, "jobs");
@@ -126,7 +126,7 @@ fn a_reopen_over_intact_state_changes_nothing() {
 
 	{
 		let mut db = TestDb::sqlite_at(&path);
-		db.admin("create namespace p; create queue p::jobs { id: int4 } with { fifo: {} };");
+		db.admin("create namespace p; create queue p::jobs { id: int32 } with { fifo: {} };");
 		db.command("insert p::jobs [{ id: 1 }, { id: 2 }];");
 		db.stop();
 	}

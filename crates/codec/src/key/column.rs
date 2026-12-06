@@ -44,12 +44,12 @@ pub fn extend_column_with_direction(
 			row.extend_kind(ValueKind::Bool).extend_bool(a.value(i));
 			Ok(Cell::Written)
 		}),
-		ViewData::Float4(a) => typed(view, rows, ascending, |row, i, none| {
+		ViewData::Float32(a) => typed(view, rows, ascending, |row, i, none| {
 			let value = a.value(i);
 			if value.is_nan() {
 				row.extend_raw(none);
 			} else {
-				row.extend_kind(ValueKind::Float4).extend_f32(if value == 0.0 {
+				row.extend_kind(ValueKind::Float32).extend_f32(if value == 0.0 {
 					0.0
 				} else {
 					value
@@ -78,8 +78,8 @@ pub fn extend_column_with_direction(
 			row.extend_kind(ValueKind::Int2).extend_i16(a.value(i));
 			Ok(Cell::Written)
 		}),
-		ViewData::Int4(a) => typed(view, rows, ascending, |row, i, _| {
-			row.extend_kind(ValueKind::Int4).extend_i32(a.value(i));
+		ViewData::Int32(a) => typed(view, rows, ascending, |row, i, _| {
+			row.extend_kind(ValueKind::Int32).extend_i32(a.value(i));
 			Ok(Cell::Written)
 		}),
 		ViewData::Int64(a) => typed(view, rows, ascending, |row, i, _| {
@@ -101,8 +101,8 @@ pub fn extend_column_with_direction(
 			row.extend_kind(ValueKind::Uint2).extend_u16(a.value(i));
 			Ok(Cell::Written)
 		}),
-		ViewData::Uint4(a) => typed(view, rows, ascending, |row, i, _| {
-			row.extend_kind(ValueKind::Uint4).extend_u32(a.value(i));
+		ViewData::Uint32(a) => typed(view, rows, ascending, |row, i, _| {
+			row.extend_kind(ValueKind::Uint32).extend_u32(a.value(i));
 			Ok(Cell::Written)
 		}),
 		ViewData::Uint64(a) => typed(view, rows, ascending, |row, i, _| {

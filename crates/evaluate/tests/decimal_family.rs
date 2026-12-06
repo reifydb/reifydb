@@ -89,10 +89,10 @@ fn decimal_strings(column: &(FieldRef, ArrayRef)) -> Vec<String> {
 }
 
 #[test]
-fn decimal_compares_against_int4_through_the_kernel() {
+fn decimal_compares_against_int32_through_the_kernel() {
 	// The rescale to the common scale must keep 1.50 above 1 and 3.00 equal to 3, on both sides.
 	let left = || decimal(10, 2, &["1.50", "-2.25", "3.00", "12345678.99"]);
-	let right = || factory::int4("", [1, -2, 3, 12345679]);
+	let right = || factory::int32("", [1, -2, 3, 12345679]);
 
 	assert_eq!(compare::<GreaterThan>(left(), right()), [Some(true), Some(false), Some(false), Some(false)]);
 	assert_eq!(compare::<Equal>(left(), right()), [Some(false), Some(false), Some(true), Some(false)]);

@@ -37,10 +37,10 @@ fn every_type_pair_computes_like_the_old_path() {
 }
 
 #[test]
-fn int4_plus_int4_declares_an_int64_field() {
+fn int32_plus_int32_declares_an_int64_field() {
 	// The declared field is what every node above reads, so it must be the promoted type, not the left type.
 	let env = Env::new();
-	let input = batch(vec![factory::int4("l", [1]), factory::int4("r", [2])]);
+	let input = batch(vec![factory::int32("l", [1]), factory::int32("r", [2])]);
 
 	let lowered = env.lowered(&arith("+", column("l"), column("r")), input).unwrap();
 
@@ -70,7 +70,7 @@ fn a_division_by_zero_errors_like_the_old_path() {
 	let mut recorded =
 		Recorded::inline(&["NUMBER_007 \"l/r\" division by zero []", "NUMBER_007 \"l%r\" division by zero []"]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4("l", [1]), factory::int4("r", [0])]);
+	let input = batch(vec![factory::int32("l", [1]), factory::int32("r", [0])]);
 
 	for op in ["/", "%"] {
 		let expression = arith(op, column("l"), column("r"));
@@ -126,7 +126,7 @@ fn an_all_none_operand_keeps_the_declared_field() {
 	// The kernel types an all none batch from empty input, which must agree with the declared field.
 	let mut recorded = Recorded::load("an_all_none_operand_keeps_the_declared_field");
 	let env = Env::new();
-	let input = batch(vec![factory::none_typed("l", ValueType::Int4, 2), factory::int4("r", [1, 2])]);
+	let input = batch(vec![factory::none_typed("l", ValueType::Int32, 2), factory::int32("r", [1, 2])]);
 
 	for op in ARITH_OPS {
 		let expression = arith(op, column("l"), column("r"));
@@ -140,7 +140,7 @@ fn an_untyped_none_operand_takes_the_other_sides_type() {
 	// none plus a column answers none typed as that column, so the declared field must follow the same rule.
 	let mut recorded = Recorded::load("an_untyped_none_operand_takes_the_other_sides_type");
 	let env = Env::new();
-	let input = batch(vec![factory::int4("r", [1, 2])]);
+	let input = batch(vec![factory::int32("r", [1, 2])]);
 
 	for op in ARITH_OPS {
 		for expression in

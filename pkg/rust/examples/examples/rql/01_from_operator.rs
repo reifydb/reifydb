@@ -91,7 +91,7 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table demo::users {
-			id: int4,
+			id: int32,
 			username: utf8,
 			email: utf8,
 			is_active: bool

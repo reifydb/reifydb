@@ -77,7 +77,7 @@ fn hydrate_returns_existing_rows_at_pinned_version() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::orders { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::orders { id: int32, qty: int32 }");
 
 	db.command("INSERT app::orders [{id: 1, qty: 10}, {id: 2, qty: 20}, {id: 3, qty: 30}]");
 
@@ -98,7 +98,7 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::wide { id: int4 }");
+	db.admin("CREATE TABLE app::wide { id: int32 }");
 
 	let mut insert_stmt = String::from("INSERT app::wide [");
 	for i in 0..ROWS_BATCHED {
@@ -135,7 +135,7 @@ fn hydrate_delivers_every_row_of_a_snapshot_larger_than_the_delivery_ring() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::deep { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::deep { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::deep", ROWS_RING);
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::deep | take 2000");
@@ -162,8 +162,8 @@ fn announced_ids(batches: &[StagedBatch]) -> Vec<i32> {
 		let id_col = column_view(batch, "id").unwrap().expect("id column");
 		for row_idx in 0..batch.num_rows() {
 			match id_col.get_value(row_idx) {
-				Value::Int4(v) => out.push(v),
-				other => panic!("expected Int4 id, got {:?}", other),
+				Value::Int32(v) => out.push(v),
+				other => panic!("expected Int32 id, got {:?}", other),
 			}
 		}
 	}
@@ -176,7 +176,7 @@ fn hydrate_take_selects_the_newest_by_created_at_not_by_row_number() {
 	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::backfill { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::backfill { id: int32, qty: int32 }");
 
 	seed_backdated(&db, "app::backfill", &[(1, 5_000), (2, 4_000), (3, 3_000), (4, 2_000), (5, 1_000)]);
 
@@ -197,7 +197,7 @@ fn hydrate_take_breaks_created_at_ties_by_row_number() {
 	let db = TestDb::builder().mock_time(DateTime::from_millis(1_000)).memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::tied { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::tied { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::tied", 20);
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::tied | take 3");
@@ -218,7 +218,7 @@ fn hydrate_snapshot_announces_inserts_only() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::churn { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::churn { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::churn", 50);
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::churn | take 5");
@@ -239,7 +239,7 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::phantom { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::phantom { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::phantom", 50);
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::phantom | take 5");
@@ -281,7 +281,7 @@ fn hydrate_fails_when_row_cap_exceeded() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::big { id: int4 }");
+	db.admin("CREATE TABLE app::big { id: int32 }");
 
 	let mut insert_stmt = String::from("INSERT app::big [");
 	for i in 0..50 {
@@ -317,7 +317,7 @@ fn hydrate_caps_the_rows_a_take_outputs_not_the_rows_it_reads() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::big { id: int4 }");
+	db.admin("CREATE TABLE app::big { id: int32 }");
 
 	let mut insert_stmt = String::from("INSERT app::big [");
 	for i in 0..50 {
@@ -341,7 +341,7 @@ fn hydrate_applies_the_filter_before_the_take() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::events { id: int4, kind: utf8 }");
+	db.admin("CREATE TABLE app::events { id: int32, kind: utf8 }");
 
 	let mut insert_stmt = String::from("INSERT app::events [");
 	let mut first = true;
@@ -384,7 +384,7 @@ fn hydrate_bounds_a_take_followed_by_a_filter_by_its_limit() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::big { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::big { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::big", 50);
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::big | take 5 | filter { qty * 2 > 0 }");
@@ -400,7 +400,7 @@ fn hydrate_bounds_a_take_after_map_by_its_limit() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::mapped { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::mapped { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::mapped", 50);
 
 	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::mapped | map { id, qty } | take 5");
@@ -416,7 +416,7 @@ fn hydrate_bounds_a_take_after_extend_by_its_limit() {
 	let db = TestDb::memory();
 
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::extended { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE app::extended { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::extended", 50);
 
 	let (sub_id, lease, sub_service) =
@@ -468,7 +468,7 @@ fn seed_two_monitors(db: &TestDb, rows: usize) {
 fn two_monitor_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::checks { id: int4, monitor: utf8 }");
+	db.admin("CREATE TABLE app::checks { id: int32, monitor: utf8 }");
 	seed_two_monitors(&db, 60);
 	db
 }
@@ -524,7 +524,7 @@ fn hydrate_bounds_a_policy_scoped_param_filtered_take_by_its_limit() {
 	// The injected $identity.id policy filter must not lift the take's bound.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::checks { id: int4, monitor: utf8, owner: identity_id }");
+	db.admin("CREATE TABLE app::checks { id: int32, monitor: utf8, owner: identity_id }");
 	db.admin("create user alice");
 	db.admin("create user bob");
 	db.admin("create session policy allow_subscribe { subscription: { filter { true } } }");
@@ -575,7 +575,7 @@ fn hydrate_refuses_an_identity_other_than_the_subscriber() {
 	// a hydrate run as another identity must be refused, never seed or return a snapshot of the subscriber's flow.
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::checks { id: int4, owner: identity_id }");
+	db.admin("CREATE TABLE app::checks { id: int32, owner: identity_id }");
 	db.admin("create user alice");
 	db.admin("create user bob");
 	db.admin("create session policy allow_subscribe { subscription: { filter { true } } }");

@@ -7,8 +7,8 @@ import { Store, rql } from '@reifydb/store'
 import { Reifydb } from '../src/reifydb'
 import { storeClient } from '../src/store-client'
 
-const itemShape = Shape.object({ id: Shape.int4(), name: Shape.utf8() })
-const totalShape = Shape.object({ total: Shape.int4() })
+const itemShape = Shape.object({ id: Shape.int32(), name: Shape.utf8() })
+const totalShape = Shape.object({ total: Shape.int32() })
 
 function build() {
   return Reifydb.memory()
@@ -16,8 +16,8 @@ function build() {
       name: 'init',
       statements: [
         'create namespace shop',
-        'create table shop::items { id: int4, name: utf8 }',
-        'create table shop::totals { total: int4 }',
+        'create table shop::items { id: int32, name: utf8 }',
+        'create table shop::totals { total: int32 }',
       ],
     })
     .build()

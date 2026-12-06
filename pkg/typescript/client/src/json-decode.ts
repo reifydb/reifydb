@@ -19,7 +19,7 @@ function isEnvelopeList(data: any): boolean {
  * The wire writes every number as text so no value is rounded to a double or reformatted by a runtime on
  * the way, which means the rows alone cannot say what they hold. The envelope's types say it, so the rows
  * are decoded here into values that carry their own type, and a shape is checked exactly as the frames and
- * rbcf transports check it. Before the response carried types, a shape here only renamed keys: an Int4
+ * rbcf transports check it. Before the response carried types, a shape here only renamed keys: an Int32
  * stayed the string the wire sent, a value shape was never constructed, and a shape that did not describe
  * the data resolved instead of raising.
  */

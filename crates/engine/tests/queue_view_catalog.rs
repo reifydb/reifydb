@@ -33,7 +33,7 @@ use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, partition::Partition, row_number::RowNumber,
 };
 
-const FULL: &str = r#"CREATE DEFERRED QUEUE VIEW test::q { id: int4, kind: utf8 } WITH {
+const FULL: &str = r#"CREATE DEFERRED QUEUE VIEW test::q { id: int32, kind: utf8 } WITH {
 		partition: { by: { kind } },
 		fifo: { ordered_by: id },
 		retention: { done: 7d },
@@ -57,7 +57,7 @@ fn find(t: &TestEngine, name: &str) -> (Option<View>, Option<Queue>) {
 fn prepared() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { id: int4, kind: utf8 } WITH { time: processing }");
+	t.admin("CREATE TABLE test::src { id: int32, kind: utf8 } WITH { time: processing }");
 	t
 }
 
@@ -165,7 +165,7 @@ fn the_queue_behind_a_view_refuses_direct_inserts_and_drops_but_a_plain_queue_do
 	assert!(drop.contains("CA_136") && drop.contains("use DROP VIEW"), "{drop}");
 	assert!(find(&t, "q").1.is_some());
 
-	t.admin("CREATE QUEUE test::plain { id: int4 } WITH { fifo: {} }");
+	t.admin("CREATE QUEUE test::plain { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::plain [{ id: 1 }]");
 	t.admin("DROP QUEUE test::plain");
 	assert!(find(&t, "plain").1.is_none());
@@ -176,7 +176,7 @@ fn a_flow_refuses_to_read_a_queue_view() {
 	// Queue rows are not view changes to a flow, so a downstream view would silently stay empty.
 	let t = prepared();
 	t.admin(FULL);
-	let error = t.admin_err("CREATE DEFERRED VIEW test::down { id: int4 } AS { from test::q }");
+	let error = t.admin_err("CREATE DEFERRED VIEW test::down { id: int32 } AS { from test::q }");
 	assert!(error.contains("FLOW_040"), "{error}");
 }
 
@@ -185,7 +185,7 @@ fn deduplicate_is_refused_because_every_change_must_become_an_item() {
 	// A suppressed change would break the outbox contract and need state nothing sweeps.
 	let t = prepared();
 	let error = t.admin_err(
-		"CREATE DEFERRED QUEUE VIEW test::q { id: int4 } WITH { fifo: {}, deduplicate: { by: { id } } } AS { from test::src }",
+		"CREATE DEFERRED QUEUE VIEW test::q { id: int32 } WITH { fifo: {}, deduplicate: { by: { id } } } AS { from test::src }",
 	);
 	assert!(error.contains("does not support `deduplicate`"), "{error}");
 	assert_eq!(find(&t, "q"), (None, None));
@@ -197,7 +197,7 @@ fn partition_and_ordered_by_cannot_name_the_reserved_change_column() {
 	let t = prepared();
 	for with in ["partition: { by: { change } }, fifo: {}", "fifo: { ordered_by: change }"] {
 		let error = t.admin_err(&format!(
-			"CREATE DEFERRED QUEUE VIEW test::q {{ id: int4 }} WITH {{ {with} }} AS {{ from test::src }}"
+			"CREATE DEFERRED QUEUE VIEW test::q {{ id: int32 }} WITH {{ {with} }} AS {{ from test::src }}"
 		));
 		assert!(error.contains("change"), "{with}: {error}");
 		assert!(!error.contains("reserved"), "{with}: the column is simply not declared: {error}");
@@ -210,7 +210,7 @@ fn write_item(t: &TestEngine, queue: &Queue, row: u64, track: bool) -> EncodedBy
 	let mut admin = t.inner().begin_admin(TestEngine::identity()).unwrap();
 	let shape = catalog.get_or_create_queue_shape(&mut Transaction::Admin(&mut admin), queue).unwrap();
 	let mut encoded = shape.allocate_queue();
-	shape.set_value(&mut encoded, 0, &Value::Int4(row as i32));
+	shape.set_value(&mut encoded, 0, &Value::Int32(row as i32));
 	shape.set_value(&mut encoded, 1, &Value::Utf8("a".to_string()));
 	shape.set_value(&mut encoded, 2, &Value::Utf8(QueueView::CHANGE_INSERT.to_string()));
 	encoded.set_timestamps(DateTime::from_nanos(1), DateTime::from_nanos(1));

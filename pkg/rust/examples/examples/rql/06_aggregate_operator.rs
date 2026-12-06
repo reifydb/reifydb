@@ -14,10 +14,10 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table sales::transactions {
-			id: int4,
+			id: int32,
 			product: utf8,
 			category: utf8,
-			quantity: int4,
+			quantity: int32,
 			price: float64,
 			region: utf8,
 			month: int2

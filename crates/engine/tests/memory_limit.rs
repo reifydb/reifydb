@@ -7,7 +7,7 @@ use reifydb_value::value::Value;
 
 fn insert_wide_rows(t: &TestEngine, count: usize) {
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::wide { n: int4 }");
+	t.admin("CREATE TABLE test::wide { n: int32 }");
 	let rows: Vec<String> = (0..count).map(|i| format!("{{n:{i}}}")).collect();
 	t.command(&format!("INSERT test::wide [{}]", rows.join(",")));
 }

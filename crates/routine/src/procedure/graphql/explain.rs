@@ -120,7 +120,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 		}
 
 		Ok(batch(vec![
-			factory::int4("idx", idx_col),
+			factory::int32("idx", idx_col),
 			factory::utf8("kind", kind_col),
 			factory::utf8("detail", detail_col),
 		])?)

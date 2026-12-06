@@ -40,7 +40,7 @@ describe('WebSocket Subscription Row Numbers', () => {
         it('should stamp each row of a frame with its own entry from the #rownum column', async () => {
             const tableName = createTestTableName('rownum_stamp');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -99,7 +99,7 @@ describe('WebSocket Subscription Row Numbers', () => {
         it('should hand onUpdate and onRemove the row number the insert already carried', async () => {
             const tableName = createTestTableName('rownum_ops');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -162,7 +162,7 @@ describe('WebSocket Subscription Row Numbers', () => {
         it('should stamp the row whether or not a shape reshapes it', async () => {
             const tableName = createTestTableName('rownum_shape');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -223,7 +223,7 @@ describe('WebSocket Subscription Row Numbers', () => {
         it('should read the row number as a number, not the raw wire value', async () => {
             const tableName = createTestTableName('rownum_number');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -252,7 +252,7 @@ describe('WebSocket Subscription Row Numbers', () => {
                             op: 1,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['7', '8']},
-                                {name: 'id', type: {id: 'Int4'}, payload: ['1', '2']},
+                                {name: 'id', type: {id: 'Int32'}, payload: ['1', '2']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['alice', 'bob']}
                             ]
                         }]
@@ -274,7 +274,7 @@ describe('WebSocket Subscription Row Numbers', () => {
         it('should leave the key off a frame that carries no row numbers', async () => {
             const tableName = createTestTableName('rownum_absent');
             await createTestTable(wsClient, tableName, [
-                'id Int4',
+                'id Int32',
                 'name Utf8'
             ]);
 
@@ -302,7 +302,7 @@ describe('WebSocket Subscription Row Numbers', () => {
                         frames: [{
                             op: 1,
                             columns: [
-                                {name: 'id', type: {id: 'Int4'}, payload: ['1']},
+                                {name: 'id', type: {id: 'Int32'}, payload: ['1']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['alice']}
                             ]
                         }]

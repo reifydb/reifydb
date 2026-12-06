@@ -101,7 +101,7 @@ pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
 }
 
 pub fn rows(count: usize) -> RecordBatch {
-	batch(vec![factory::int4("filler", vec![0; count])])
+	batch(vec![factory::int32("filler", vec![0; count])])
 }
 
 pub fn strings(result: &(FieldRef, ArrayRef)) -> Vec<String> {

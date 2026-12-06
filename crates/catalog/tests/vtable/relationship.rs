@@ -30,9 +30,9 @@ struct Fixture {
 impl Fixture {
 	fn new(t: &TestEngine, ns: &str) -> Self {
 		t.admin(&format!("CREATE NAMESPACE {ns}"));
-		t.admin(&format!("CREATE TABLE {ns}::parent {{ id: int4 }}"));
-		t.admin(&format!("CREATE TABLE {ns}::child {{ parent_id: int4 }}"));
-		t.admin(&format!("CREATE TABLE {ns}::link {{ src_id: int4, tgt_id: int4 }}"));
+		t.admin(&format!("CREATE TABLE {ns}::parent {{ id: int32 }}"));
+		t.admin(&format!("CREATE TABLE {ns}::child {{ parent_id: int32 }}"));
+		t.admin(&format!("CREATE TABLE {ns}::link {{ src_id: int32, tgt_id: int32 }}"));
 
 		let catalog = t.catalog();
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();

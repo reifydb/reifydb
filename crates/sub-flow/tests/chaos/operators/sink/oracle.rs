@@ -46,7 +46,7 @@ impl SinkOracle {
 
 	fn claim(&self) -> Vec<Vec<Value>> {
 		let mut rows: Vec<Vec<Value>> =
-			self.live.values().map(|row| vec![Value::Int4(row.group), Value::Int64(row.value)]).collect();
+			self.live.values().map(|row| vec![Value::Int32(row.group), Value::Int64(row.value)]).collect();
 		rows.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
 		rows
 	}

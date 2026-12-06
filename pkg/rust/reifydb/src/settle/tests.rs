@@ -21,7 +21,7 @@ fn db() -> Database {
 fn with_table() -> Database {
 	let db = db();
 	db.admin_as_root("CREATE NAMESPACE app", Params::None).expect("create namespace");
-	db.admin_as_root("CREATE TABLE app::t { id: int4, val: int4 }", Params::None).expect("create table");
+	db.admin_as_root("CREATE TABLE app::t { id: int32, val: int32 }", Params::None).expect("create table");
 	db
 }
 

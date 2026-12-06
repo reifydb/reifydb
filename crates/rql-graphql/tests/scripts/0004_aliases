@@ -4,7 +4,7 @@
 # Scenario: Field aliasing
 # Why: Tests that the GraphQL alias syntax (alias: name) carries through into
 #      the inline object literal keys produced by the new compiler.
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8 }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8 }')
 query 'CALL graphql::explain("query { txs: transactions { tx_hash: hash } }")'
 ---
 > +-------+------------+--------------------------------------+

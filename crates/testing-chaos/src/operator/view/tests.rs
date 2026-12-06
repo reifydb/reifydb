@@ -68,14 +68,14 @@ fn row(pairs: &[(&str, Value)]) -> MaterializedRow {
 fn projecting_resolves_indexes_through_the_recorded_column_order() {
 	let mut view = MaterializedView::empty();
 	view.columns = vec!["total".to_string(), "g".to_string()];
-	view.insert(OutputKey::new(vec![Value::Int4(1)]), row(&[("g", Value::Int4(7)), ("total", Value::Int4(99))]));
+	view.insert(OutputKey::new(vec![Value::Int32(1)]), row(&[("g", Value::Int32(7)), ("total", Value::Int32(99))]));
 
 	assert_eq!(
 		view.projected(&[0, 1]),
-		vec![vec![Value::Int4(99), Value::Int4(7)]],
+		vec![vec![Value::Int32(99), Value::Int32(7)]],
 		"index 0 must be `total` because that is what was emitted first, not `g` because it sorts first"
 	);
-	assert_eq!(view.projected(&[1]), vec![vec![Value::Int4(7)]], "a narrower projection must still resolve");
+	assert_eq!(view.projected(&[1]), vec![vec![Value::Int32(7)]], "a narrower projection must still resolve");
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn projecting_keeps_duplicates_rather_than_collapsing_them() {
 	for number in 1..=2u64 {
 		view.insert(
 			OutputKey::new(vec![Value::Uint64(number)]),
-			row(&[("g", Value::Int4(1)), ("total", Value::Int4(5))]),
+			row(&[("g", Value::Int32(1)), ("total", Value::Int32(5))]),
 		);
 	}
 

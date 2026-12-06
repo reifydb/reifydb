@@ -18,17 +18,17 @@ fn digest() -> ValueType {
 fn every_scalar_type_and_its_option_is_scalar() {
 	let scalars = [
 		ValueType::Bool,
-		ValueType::Float4,
+		ValueType::Float32,
 		ValueType::Float64,
 		ValueType::Int1,
 		ValueType::Int2,
-		ValueType::Int4,
+		ValueType::Int32,
 		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Uint1,
 		ValueType::Uint2,
-		ValueType::Uint4,
+		ValueType::Uint32,
 		ValueType::Uint64,
 		ValueType::Uint128,
 		ValueType::Date,
@@ -52,9 +52,9 @@ fn every_scalar_type_and_its_option_is_scalar() {
 fn any_list_record_tuple_digest_and_their_options_are_not_scalar() {
 	let composites = [
 		ValueType::Any,
-		ValueType::List(Box::new(ValueType::Int4)),
-		ValueType::Record(vec![("a".to_string(), ValueType::Int4)]),
-		ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8]),
+		ValueType::List(Box::new(ValueType::Int32)),
+		ValueType::Record(vec![("a".to_string(), ValueType::Int32)]),
+		ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8]),
 		digest(),
 	];
 	for ty in composites {

@@ -51,7 +51,7 @@ pub fn to_number(
 
 	if data.is_utf8() {
 		return match &target {
-			ValueType::Float4 | ValueType::Float64 => text_to_float(data, target, lazy_fragment),
+			ValueType::Float32 | ValueType::Float64 => text_to_float(data, target, lazy_fragment),
 			ValueType::Decimal {
 				..
 			} => text_to_decimal(data, target, ctx, lazy_fragment),
@@ -109,7 +109,7 @@ fn boolean_to_primitive(
 				ValueType::Int2 => {
 					boolean_to_number!(i16, 1i16, 0i16)
 				}
-				ValueType::Int4 => {
+				ValueType::Int32 => {
 					boolean_to_number!(i32, 1i32, 0i32)
 				}
 				ValueType::Int64 => {
@@ -122,7 +122,7 @@ fn boolean_to_primitive(
 				ValueType::Uint2 => {
 					boolean_to_number!(u16, 1u16, 0u16)
 				}
-				ValueType::Uint4 => {
+				ValueType::Uint32 => {
 					boolean_to_number!(u32, 1u32, 0u32)
 				}
 				ValueType::Uint64 => {
@@ -131,7 +131,7 @@ fn boolean_to_primitive(
 				ValueType::Uint128 => {
 					boolean_to_number!(u128, 1u128, 0u128)
 				}
-				ValueType::Float4 => {
+				ValueType::Float32 => {
 					boolean_to_number!(f32, 1.0f32, 0.0f32)
 				}
 				ValueType::Float64 => {

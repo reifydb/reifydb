@@ -5,7 +5,7 @@ use reifydb::testing::db::TempDbPath;
 
 use crate::storage::ttl::{STRADDLE_TTL_SECS, age_past, age_past_ttl, await_evicted, await_survivor, ttl_db};
 
-const DDL: &str = "create ringbuffer test::rb { n: int4 } with { time: processing, capacity: 100, row: { ttl: 1s } }";
+const DDL: &str = "create ringbuffer test::rb { n: int32 } with { time: processing, capacity: 100, row: { ttl: 1s } }";
 
 #[test]
 fn expired_rows_are_evicted_and_stay_gone_after_reopen() {
@@ -38,7 +38,9 @@ fn rows_inside_the_ttl_are_not_evicted() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
-	db.admin("create ringbuffer test::live { n: int4 } with { time: processing, capacity: 100, row: { ttl: 1h } }");
+	db.admin(
+		"create ringbuffer test::live { n: int32 } with { time: processing, capacity: 100, row: { ttl: 1h } }",
+	);
 	db.command("insert test::live [{ n: 1 }, { n: 2 }]");
 
 	age_past_ttl();
@@ -53,7 +55,7 @@ fn only_the_aged_rows_are_evicted_when_writes_straddle_the_ttl() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
-	db.admin("create ringbuffer test::rb { n: int4 } with { time: processing, capacity: 100, row: { ttl: 10s } }");
+	db.admin("create ringbuffer test::rb { n: int32 } with { time: processing, capacity: 100, row: { ttl: 10s } }");
 	db.command("insert test::rb [{ n: 1 }, { n: 2 }]");
 
 	age_past(STRADDLE_TTL_SECS);

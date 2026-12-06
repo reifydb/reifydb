@@ -81,63 +81,63 @@ pub(crate) fn number_to_number(
             }
         }
 
-	cast!(Float4, f32,
-	    to => [(Float64, f64), (Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128), (Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128)],
+	cast!(Float32, f32,
+	    to => [(Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Float64, f64,
-	    to => [(Float4, f32), (Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128), (Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128)],
+	    to => [(Float32, f32), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Int1, i8,
-	    to => [(Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128), (Float4, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128)],
+	    to => [(Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128), (Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Int2, i16,
-	    to => [(Int1, i8), (Int4, i32), (Int64, i64), (Int128, i128), (Float4, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128)],
+	    to => [(Int1, i8), (Int32, i32), (Int64, i64), (Int128, i128), (Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)],
 	    family => [(Decimal, Decimal)]
 	);
 
-	cast!(Int4, i32,
-	    to => [(Int1, i8), (Int2, i16), (Int64, i64), (Int128, i128), (Float4, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128)],
+	cast!(Int32, i32,
+	    to => [(Int1, i8), (Int2, i16), (Int64, i64), (Int128, i128), (Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Int64, i64,
-	    to => [(Int1, i8), (Int2, i16), (Int4, i32), (Int128, i128), (Float4, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128)],
+	    to => [(Int1, i8), (Int2, i16), (Int32, i32), (Int128, i128), (Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Int128 via wides::<i128>, i128,
-	    to => [(Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Float4, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128)],
+	    to => [(Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Float32, f32), (Float64, f64), (Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Uint1, u8,
-	    to => [(Uint2, u16), (Uint4, u32), (Uint64, u64), (Uint128, u128), (Float4, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128)],
+	    to => [(Uint2, u16), (Uint32, u32), (Uint64, u64), (Uint128, u128), (Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Uint2, u16,
-	    to => [(Uint1, u8), (Uint4, u32), (Uint64, u64), (Uint128, u128), (Float4, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128)],
+	    to => [(Uint1, u8), (Uint32, u32), (Uint64, u64), (Uint128, u128), (Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128)],
 	    family => [(Decimal, Decimal)]
 	);
 
-	cast!(Uint4, u32,
-	    to => [(Uint1, u8), (Uint2, u16), (Uint64, u64), (Uint128, u128), (Float4, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128)],
+	cast!(Uint32, u32,
+	    to => [(Uint1, u8), (Uint2, u16), (Uint64, u64), (Uint128, u128), (Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Uint64, u64,
-	    to => [(Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint128, u128), (Float4, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128)],
+	    to => [(Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint128, u128), (Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128)],
 	    family => [(Decimal, Decimal)]
 	);
 
 	cast!(Uint128 via wides::<u128>, u128,
-	    to => [(Uint1, u8), (Uint2, u16), (Uint4, u32), (Uint64, u64), (Float4, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int4, i32), (Int64, i64), (Int128, i128)],
+	    to => [(Uint1, u8), (Uint2, u16), (Uint32, u32), (Uint64, u64), (Float32, f32), (Float64, f64), (Int1, i8), (Int2, i16), (Int32, i32), (Int64, i64), (Int128, i128)],
 	    family => [(Decimal, Decimal)]
 	);
 
@@ -164,13 +164,13 @@ pub(crate) fn number_to_number(
 					ColumnBuilder::push::<i16>,
 				);
 			}
-			ValueType::Int4 => {
+			ValueType::Int32 => {
 				return convert_vec_clone::<Decimal, i32>(
 					container,
 					data.field.name(),
 					ctx,
 					lazy_fragment,
-					ValueType::Int4,
+					ValueType::Int32,
 					ColumnBuilder::push::<i32>,
 				);
 			}
@@ -214,13 +214,13 @@ pub(crate) fn number_to_number(
 					ColumnBuilder::push::<u16>,
 				);
 			}
-			ValueType::Uint4 => {
+			ValueType::Uint32 => {
 				return convert_vec_clone::<Decimal, u32>(
 					container,
 					data.field.name(),
 					ctx,
 					lazy_fragment,
-					ValueType::Uint4,
+					ValueType::Uint32,
 					ColumnBuilder::push::<u32>,
 				);
 			}
@@ -244,13 +244,13 @@ pub(crate) fn number_to_number(
 					ColumnBuilder::push::<u128>,
 				);
 			}
-			ValueType::Float4 => {
+			ValueType::Float32 => {
 				return convert_vec_clone::<Decimal, f32>(
 					container,
 					data.field.name(),
 					ctx,
 					lazy_fragment,
-					ValueType::Float4,
+					ValueType::Float32,
 					ColumnBuilder::push::<f32>,
 				);
 			}

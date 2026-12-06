@@ -18,7 +18,7 @@ use reifydb_value::{params, util::cowvec::CowVec, value::partition::Partition};
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE SERIES test::s { k: int64, v: int4 } WITH { key: k }");
+	t.admin("CREATE SERIES test::s { k: int64, v: int32 } WITH { key: k }");
 	t.command("INSERT test::s [{ k: 1, v: 10 }, { k: 2, v: 20 }, { k: 3, v: 30 }]");
 	t
 }

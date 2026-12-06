@@ -75,7 +75,7 @@ fn test_depth_and_in_flight_follow_every_transition() {
 	// skips its delta corrupts them silently forever, because nothing recomputes them outside
 	// startup hydration. Walking insert -> claim -> ack is the only way to catch a writer that
 	// moves an item without moving the counter with it.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let row = queue_row(&t, "jobs");
@@ -104,7 +104,7 @@ fn test_blocked_keys_counts_parked_siblings_only_on_ordered_queues() {
 	// park anything, so a nonzero count there means the parked-sibling accounting leaked into a
 	// path where per-key exclusivity does not apply.
 	let t = engine_with_queue(
-		"CREATE QUEUE test::jobs { id: int4, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }",
+		"CREATE QUEUE test::jobs { id: int32, tenant: utf8 } WITH { fifo: { ordered_by: tenant } }",
 	);
 	t.command(
 		r#"INSERT test::jobs [{ id: 1, tenant: "a" }, { id: 2, tenant: "a" }, { id: 3, tenant: "a" }, { id: 4, tenant: "b" }]"#,
@@ -114,7 +114,7 @@ fn test_blocked_keys_counts_parked_siblings_only_on_ordered_queues() {
 	assert_eq!(only_uint64(&row, "depth"), 4, "parked siblings are still waiting work");
 	assert_eq!(only_uint64(&row, "blocked_keys"), 1, "tenant a is blocked, tenant b is not");
 
-	let t = engine_with_queue("CREATE QUEUE test::plain { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::plain { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::plain [{ id: 1 }, { id: 2 }, { id: 3 }]");
 
 	let row = queue_row(&t, "plain");
@@ -125,7 +125,7 @@ fn test_blocked_keys_counts_parked_siblings_only_on_ordered_queues() {
 #[test]
 fn test_partition_rows_sum_to_the_queue_row_and_cover_every_partition() {
 	// The queue row aggregates the partition rows, so a double-counted or dropped partition must show here.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { partition: { by: { id } }, fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { partition: { by: { id } }, fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }]");
 	claim(&t, "w1", 2);
 
@@ -154,7 +154,7 @@ fn test_oldest_due_at_reports_the_earliest_instant_not_the_latest() {
 	// A peek that fails to scan in reverse reports the furthest-future item as "oldest", which
 	// makes the column read exactly backwards and would tell an operator a starving queue is
 	// healthy. Claiming the currently-due item must then advance the column to the next instant.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.mock_clock().set_millis(1_000);
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { not_before: datetime::from_epoch_millis(50000) }"#);
 	t.command(r#"INSERT test::jobs [{ id: 2 }] WITH { not_before: datetime::from_epoch_millis(20000) }"#);
@@ -181,7 +181,7 @@ fn test_oldest_due_at_reports_the_earliest_instant_not_the_latest() {
 #[test]
 fn test_an_empty_queue_reports_zero_counters_and_no_oldest_due_at() {
 	// Counters must read as 0 rather than none, otherwise `filter { depth > 0 }` loses idle queues silently.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	let row = queue_row(&t, "jobs");
 	assert_eq!(only_uint64(&row, "depth"), 0);
@@ -201,7 +201,7 @@ fn test_an_empty_queue_reports_zero_counters_and_no_oldest_due_at() {
 fn test_a_dropped_queue_leaves_no_partition_rows_behind() {
 	// Queue ids are reused after a drop. A partition row that outlived its queue would be
 	// re-attributed to whatever queue takes the id next and report phantom depth.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
 	let id = queue_id(&t, "jobs");

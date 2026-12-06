@@ -6,14 +6,14 @@ use reifydb::testing::db::TestDb;
 fn plain() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("create namespace test");
-	db.admin("create ringbuffer test::rb { id: int4, status: utf8 } with { capacity: 10 }");
+	db.admin("create ringbuffer test::rb { id: int32, status: utf8 } with { capacity: 10 }");
 	db
 }
 
 fn colliding() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("create namespace test");
-	db.admin("create ringbuffer test::rb { id: int4, status: utf8, pre_status: utf8 } with { capacity: 10 }");
+	db.admin("create ringbuffer test::rb { id: int32, status: utf8, pre_status: utf8 } with { capacity: 10 }");
 	db
 }
 

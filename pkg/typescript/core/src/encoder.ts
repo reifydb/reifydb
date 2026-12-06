@@ -52,7 +52,7 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
             } else if (value >= -32768 && value <= 32767) {
                 return { type: 'Int2', value: value.toString() };
             } else if (value >= -2147483648 && value <= 2147483647) {
-                return { type: 'Int4', value: value.toString() };
+                return { type: 'Int32', value: value.toString() };
             } else {
                 return { type: 'Int64', value: value.toString() };
             }
@@ -81,7 +81,7 @@ export function encodeValue(value: any, name: string = '$1'): TypeValuePair {
             } else if (value <= BigInt(65535)) {
                 return { type: 'Uint2', value: value.toString() };
             } else if (value <= BigInt(4294967295)) {
-                return { type: 'Uint4', value: value.toString() };
+                return { type: 'Uint32', value: value.toString() };
             } else if (value <= BigInt('18446744073709551615')) {
                 return { type: 'Uint64', value: value.toString() };
             } else {

@@ -491,8 +491,8 @@ fn skip_or_checkpoint_persists_only_beyond_checkpoint_lag() {
 fn deferred_view_materializes_through_slice_step() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4, val: int4 } AS { FROM app::t MAP { id, val } }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t MAP { id, val } }");
 	te.command("INSERT app::t [{id: 1, val: 10}, {id: 2, val: 20}, {id: 3, val: 30}]");
 
 	let engine = te.inner().clone();
@@ -582,8 +582,8 @@ fn deferred_view_materializes_through_slice_step() {
 fn pinned_slice_reads_prior_commit_from_the_store() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4, val: int4 } AS { FROM app::t MAP { id, val } }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t MAP { id, val } }");
 	te.command("INSERT app::t [{id: 1, val: 10}, {id: 2, val: 20}]");
 
 	let engine = te.inner().clone();
@@ -699,8 +699,8 @@ fn pinned_slice_reads_prior_commit_from_the_store() {
 fn a_flow_never_commits_a_key_it_would_later_read_through_the_pinned_query() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
-	te.admin("CREATE DEFERRED VIEW app::v { g: int4, total: int64 } \
+	te.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
+	te.admin("CREATE DEFERRED VIEW app::v { g: int32, total: int64 } \
 		 AS { FROM app::t AGGREGATE { total: math::count(id) } BY { g } }");
 	te.command(
 		r#"INSERT app::t [{id: 1, g: 1, ts: "1970-01-01T00:00:00Z"},
@@ -840,9 +840,9 @@ fn a_flow_never_commits_a_key_it_would_later_read_through_the_pinned_query() {
 fn a_step_whose_operators_emit_nothing_skips_the_commit_until_the_checkpoint_is_due() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
 	te.admin(
-		"CREATE DEFERRED VIEW app::v { id: int4, val: int4 } AS { FROM app::t FILTER { val > 100 } MAP { id, val } }",
+		"CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t FILTER { val > 100 } MAP { id, val } }",
 	);
 	te.command("INSERT app::t [{id: 1, val: 10}, {id: 2, val: 20}]");
 	let inserted = te.inner().done_until();
@@ -978,8 +978,8 @@ fn one_view_flow(te: &TestEngine) -> (FlowId, FlowEngineInner, BTreeSet<ObjectId
 
 fn three_separate_inserts(te: &TestEngine) -> CommitVersion {
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4, val: int4 } AS { FROM app::t MAP { id, val } }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t MAP { id, val } }");
 	te.command("INSERT app::t [{id: 1, val: 10}]");
 	te.command("INSERT app::t [{id: 2, val: 20}]");
 	te.command("INSERT app::t [{id: 3, val: 30}]");
@@ -1147,8 +1147,8 @@ fn settled_step(te: &TestEngine) -> SliceStep {
 fn a_step_that_writes_view_rows_commits_and_advances_the_materialized_through() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4, val: int4 } AS { FROM app::t MAP { id, val } }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t MAP { id, val } }");
 	te.command("INSERT app::t [{id: 1, val: 10}, {id: 2, val: 20}]");
 	let (committer, materialization) = spawn_observed_committer(te.inner());
 
@@ -1170,9 +1170,9 @@ fn a_step_that_writes_view_rows_commits_and_advances_the_materialized_through() 
 fn a_step_that_writes_only_operator_state_still_commits() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, g: int4 }");
+	te.admin("CREATE TABLE app::t { id: int32, g: int32 }");
 	te.admin(
-		"CREATE DEFERRED VIEW app::v { g: int4, n: int64 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } | filter { n > 1000 } }",
+		"CREATE DEFERRED VIEW app::v { g: int32, n: int64 } AS { FROM app::t | aggregate { n: math::count(id) } by { g } | filter { n > 1000 } }",
 	);
 	te.command("INSERT app::t [{id: 1, g: 1}, {id: 2, g: 1}]");
 
@@ -1194,9 +1194,9 @@ fn a_step_that_writes_only_operator_state_still_commits() {
 fn a_ringbuffer_step_whose_capacity_skips_rows_commits_only_the_rows_that_fit() {
 	let te = TestEngine::builder().with_commit_queue().with_wal(|wal| wal.mode(WalMode::default())).build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
 	te.admin(
-		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int4, val: int4 } WITH { capacity: 2 } AS { FROM app::t MAP { id, val } }",
+		"CREATE DEFERRED RINGBUFFER VIEW app::v { id: int32, val: int32 } WITH { capacity: 2 } AS { FROM app::t MAP { id, val } }",
 	);
 	te.command(
 		"INSERT app::t [{id: 1, val: 10}, {id: 2, val: 20}, {id: 3, val: 30}, {id: 4, val: 40}, {id: 5, val: 50}]",
@@ -1221,8 +1221,8 @@ fn a_ringbuffer_step_whose_capacity_skips_rows_commits_only_the_rows_that_fit() 
 fn two_flows_reading_one_backlog_entry_share_its_decoded_columns() {
 	let te = TestEngine::builder().with_commit_queue().build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
-	te.admin("CREATE TABLE app::u { id: int4, label: utf8 }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
+	te.admin("CREATE TABLE app::u { id: int32, label: utf8 }");
 	let before = te.inner().current_version().expect("current version");
 	te.command("INSERT app::t [{id: 1, val: 10}]; INSERT app::u [{id: 2, label: 'b'}]");
 	let inserted = te.inner().current_version().expect("current version");

@@ -10,8 +10,8 @@ fn create_and_drop_in_same_txn_reflects_both() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hnf_ns_a");
-	t.admin("CREATE EVENT hnf_ns_a::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hnf_ns_a::sink { id: int4 }");
+	t.admin("CREATE EVENT hnf_ns_a::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hnf_ns_a::sink { id: int32 }");
 	t.admin("CREATE HANDLER hnf_ns_a::keep ON hnf_ns_a::evt::Foo { INSERT hnf_ns_a::sink [{ id: 1 }] }");
 
 	let (ns_id, keep_id) = {
@@ -63,8 +63,8 @@ fn rolled_back_create_and_drop_leave_committed_state_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hnf_ns_b");
-	t.admin("CREATE EVENT hnf_ns_b::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hnf_ns_b::sink { id: int4 }");
+	t.admin("CREATE EVENT hnf_ns_b::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hnf_ns_b::sink { id: int32 }");
 	t.admin("CREATE HANDLER hnf_ns_b::keep ON hnf_ns_b::evt::Foo { INSERT hnf_ns_b::sink [{ id: 1 }] }");
 
 	let (ns_id, keep_id) = {
@@ -104,8 +104,8 @@ fn committed_create_and_drop_are_reflected_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hnf_ns_c");
-	t.admin("CREATE EVENT hnf_ns_c::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hnf_ns_c::sink { id: int4 }");
+	t.admin("CREATE EVENT hnf_ns_c::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hnf_ns_c::sink { id: int32 }");
 	t.admin("CREATE HANDLER hnf_ns_c::keep ON hnf_ns_c::evt::Foo { INSERT hnf_ns_c::sink [{ id: 1 }] }");
 
 	let (ns_id, keep_id) = {
@@ -153,8 +153,8 @@ fn concurrent_txn_sees_only_committed_state() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hnf_ns_d");
-	t.admin("CREATE EVENT hnf_ns_d::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hnf_ns_d::sink { id: int4 }");
+	t.admin("CREATE EVENT hnf_ns_d::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hnf_ns_d::sink { id: int32 }");
 	t.admin("CREATE HANDLER hnf_ns_d::keep ON hnf_ns_d::evt::Foo { INSERT hnf_ns_d::sink [{ id: 1 }] }");
 
 	let (ns_id, keep_id) = {

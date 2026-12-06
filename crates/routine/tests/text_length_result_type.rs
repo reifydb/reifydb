@@ -34,14 +34,14 @@ fn call(
 }
 
 #[test]
-fn text_length_over_a_large_utf8_column_answers_int4_not_int64() {
+fn text_length_over_a_large_utf8_column_answers_int32_not_int64() {
 	// A 64 bit byte length left unnarrowed changes the declared column type and the wire bytes.
 	let routine = TextLength::new();
 
 	let result = call(&routine, "text::length", vec![utf8("arg0", ["a", "cafe", ""])]).unwrap();
 	let view = ColumnView::try_from(&result).unwrap();
 
-	assert_eq!(view.get_type(), ValueType::Int4);
+	assert_eq!(view.get_type(), ValueType::Int32);
 	assert_eq!(view.get_type(), routine.return_type(&[ValueType::Utf8]));
 }
 
@@ -57,7 +57,7 @@ fn text_length_counts_bytes_not_characters() {
 }
 
 #[test]
-fn text_length_of_an_empty_column_answers_an_empty_non_nullable_int4() {
+fn text_length_of_an_empty_column_answers_an_empty_non_nullable_int32() {
 	// An empty input must not gain a null buffer, otherwise the column turns into an optional type.
 	let routine = TextLength::new();
 
@@ -65,5 +65,5 @@ fn text_length_of_an_empty_column_answers_an_empty_non_nullable_int4() {
 	let view = ColumnView::try_from(&result).unwrap();
 
 	assert_eq!(view.len(), 0);
-	assert_eq!(view.get_type(), ValueType::Int4);
+	assert_eq!(view.get_type(), ValueType::Int32);
 }

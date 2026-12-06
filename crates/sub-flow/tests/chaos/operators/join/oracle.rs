@@ -30,8 +30,8 @@ fn absent(ty: ValueType) -> Value {
 
 fn key_value(key: Option<i32>) -> Value {
 	match key {
-		Some(key) => Value::Int4(key),
-		None => absent(ValueType::Int4),
+		Some(key) => Value::Int32(key),
+		None => absent(ValueType::Int32),
 	}
 }
 
@@ -62,7 +62,7 @@ fn joined(left: &JoinRow, right: &JoinRow) -> MaterializedRow {
 fn unmatched(left: &JoinRow) -> MaterializedRow {
 	let mut pairs = left_pairs(left);
 	pairs.push(("other_rid".to_string(), absent(ValueType::Int64)));
-	pairs.push(("other_k".to_string(), absent(ValueType::Int4)));
+	pairs.push(("other_k".to_string(), absent(ValueType::Int32)));
 	pairs.push(("other_rv".to_string(), absent(ValueType::Int64)));
 	MaterializedRow::from_pairs(pairs)
 }

@@ -8,9 +8,9 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
-	t.admin("CREATE TABLE s::t { a: int4 }");
-	t.admin("CREATE TABLE s::empty { a: int4 }");
-	t.admin("CREATE TABLE s::e { id: int4, status: s::status }");
+	t.admin("CREATE TABLE s::t { a: int32 }");
+	t.admin("CREATE TABLE s::empty { a: int32 }");
+	t.admin("CREATE TABLE s::e { id: int32, status: s::status }");
 	t.command("INSERT s::t [{ a: 1 }]");
 	t.command("INSERT s::e [{ id: 1, status: 'active' }]");
 	t

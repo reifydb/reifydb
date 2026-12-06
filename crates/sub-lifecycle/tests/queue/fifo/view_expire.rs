@@ -109,7 +109,7 @@ fn enqueue(t: &TestEngine, queue: &Queue) {
 	let mut admin = t.inner().begin_admin(TestEngine::identity()).unwrap();
 	let shape = catalog.get_or_create_queue_shape(&mut Transaction::Admin(&mut admin), queue).unwrap();
 	let mut encoded = shape.allocate_queue();
-	shape.set_value(&mut encoded, 0, &Value::Int4(1));
+	shape.set_value(&mut encoded, 0, &Value::Int32(1));
 	shape.set_value(&mut encoded, 1, &Value::Utf8(QueueView::CHANGE_INSERT.to_string()));
 	encoded.set_timestamps(DateTime::from_nanos(1), DateTime::from_nanos(1));
 	admin.insert_queue(
@@ -131,9 +131,9 @@ fn a_finished_view_item_with_no_running_flow_stays_in_the_view() {
 	// Without a running flow expiry must leave the item, or it becomes a second writer on a view queue.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { id: int4 } WITH { time: processing }");
+	t.admin("CREATE TABLE test::src { id: int32 } WITH { time: processing }");
 	t.admin(
-		"CREATE DEFERRED QUEUE VIEW test::q { id: int4 } WITH { fifo: {}, retention: { done: 1h } } AS { from test::src }",
+		"CREATE DEFERRED QUEUE VIEW test::q { id: int32 } WITH { fifo: {}, retention: { done: 1h } } AS { from test::src }",
 	);
 	let queue = queue_of_view(&t);
 	enqueue(&t, &queue);
@@ -161,9 +161,9 @@ fn a_finished_view_item_with_no_running_flow_stays_in_the_view() {
 
 fn finished_view_item(t: &TestEngine) -> Queue {
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { id: int4 } WITH { time: processing }");
+	t.admin("CREATE TABLE test::src { id: int32 } WITH { time: processing }");
 	t.admin(
-		"CREATE DEFERRED QUEUE VIEW test::q { id: int4 } WITH { fifo: {}, retention: { done: 1h } } AS { from test::src }",
+		"CREATE DEFERRED QUEUE VIEW test::q { id: int32 } WITH { fifo: {}, retention: { done: 1h } } AS { from test::src }",
 	);
 	let queue = queue_of_view(t);
 	enqueue(t, &queue);
@@ -336,7 +336,7 @@ fn a_plain_queue_item_is_still_swept_in_one_commit() {
 	// The view queue branch must never leak into a plain queue, which expiry still owns alone.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retention: { done: 1h } }");
+	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }");
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let token = {

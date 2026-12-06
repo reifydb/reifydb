@@ -76,8 +76,8 @@ describe('fixed-point columns in core', () => {
         const frame: Frame = {columns: [{name: 'd', type: decimalType(38, 9), payload: ['1.000000000']}]};
         expect(() => checkFrame(frame.columns, Shape.object({d: Shape.decimal()}))).not.toThrow();
         expect(() => checkFrame(frame.columns, Shape.object({d: Shape.decimalValue()}))).not.toThrow();
-        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.int4()})))
-            .toThrow('column "d": expected Int4, got Decimal(38, 9)');
-        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.int4()}))).toThrow(ShapeMismatch);
+        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.int32()})))
+            .toThrow('column "d": expected Int32, got Decimal(38, 9)');
+        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.int32()}))).toThrow(ShapeMismatch);
     });
 });

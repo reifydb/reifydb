@@ -9,7 +9,7 @@ const RQL: &str = "FROM test::t | map { #time }";
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4 }");
+	t.admin("CREATE TABLE test::t { id: int32 }");
 	t.command("INSERT test::t [{ id: 1 }]");
 	t
 }

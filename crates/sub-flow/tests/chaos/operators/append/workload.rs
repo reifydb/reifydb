@@ -31,7 +31,7 @@ use reifydb_value::value::{
 pub const APPEND_OPERATOR: OperatorId = OperatorId(20);
 
 pub const COLUMNS: [(&str, ValueType); 3] =
-	[("src", ValueType::Int4), ("id", ValueType::Int64), ("v", ValueType::Int64)];
+	[("src", ValueType::Int32), ("id", ValueType::Int64), ("v", ValueType::Int64)];
 
 pub fn input(index: usize) -> OperatorId {
 	OperatorId(21 + index as u64)
@@ -52,7 +52,7 @@ fn columns_of(rows: &[&AppendRow]) -> RecordBatch {
 	let mut buffers: Vec<ColumnBuilder> =
 		COLUMNS.iter().map(|(_, ty)| ColumnBuilder::with_capacity(ty.clone(), rows.len())).collect();
 	for row in rows {
-		buffers[0].push_value(Value::Int4(row.input as i32));
+		buffers[0].push_value(Value::Int32(row.input as i32));
 		buffers[1].push_value(Value::Int64(row.source.0 as i64));
 		buffers[2].push_value(Value::Int64(row.value));
 	}
@@ -111,7 +111,7 @@ impl Workload for AppendWorkload {
 
 	fn identity(&self, row: &AppendRow) -> Option<OutputKey> {
 		// The input must be part of the identity; without it half the corpus collapses into updates.
-		Some(OutputKey::new(vec![Value::Int4(row.input as i32), Value::Uint64(row.source.0)]))
+		Some(OutputKey::new(vec![Value::Int32(row.input as i32), Value::Uint64(row.source.0)]))
 	}
 
 	fn insert(&self, rows: &[AppendRow]) -> Change {

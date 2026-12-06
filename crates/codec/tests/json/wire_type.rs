@@ -26,13 +26,13 @@ fn a_scalar_type_is_an_object_naming_it_and_never_a_bare_string() {
 	// A bare "Utf8" was the old rendering. Every type is an object now, so a consumer reads one shape
 	// instead of branching on whether the type happens to wrap something.
 	assert_eq!(to_json(&ValueType::Utf8), json!({"id": "Utf8"}));
-	assert_eq!(to_json(&ValueType::Int4), json!({"id": "Int4"}));
+	assert_eq!(to_json(&ValueType::Int32), json!({"id": "Int32"}));
 	assert_eq!(to_json(&ValueType::Bool), json!({"id": "Bool"}));
 }
 
 #[test]
 fn a_scalar_type_carries_no_underlying_key_at_all() {
-	let rendered = to_json(&ValueType::Int4);
+	let rendered = to_json(&ValueType::Int32);
 	assert!(
 		rendered.get("underlying").is_none(),
 		"a type that wraps nothing must omit the key rather than send an empty one: {rendered}"
@@ -41,7 +41,7 @@ fn a_scalar_type_carries_no_underlying_key_at_all() {
 
 #[test]
 fn an_option_names_option_as_the_id_and_the_wrapped_type_as_the_underlying() {
-	assert_eq!(to_json(&option(ValueType::Int4)), json!({"id": "Option", "underlying": {"id": "Int4"}}));
+	assert_eq!(to_json(&option(ValueType::Int32)), json!({"id": "Option", "underlying": {"id": "Int32"}}));
 }
 
 #[test]
@@ -53,28 +53,31 @@ fn each_option_layer_nests_one_level_deeper_so_the_depth_is_readable() {
 		json!({"id": "Option", "underlying": {"id": "Option", "underlying": {"id": "Utf8"}}})
 	);
 	assert_eq!(
-		to_json(&option(option(option(ValueType::Int4)))),
+		to_json(&option(option(option(ValueType::Int32)))),
 		json!({
 			"id": "Option",
-			"underlying": {"id": "Option", "underlying": {"id": "Option", "underlying": {"id": "Int4"}}}
+			"underlying": {"id": "Option", "underlying": {"id": "Option", "underlying": {"id": "Int32"}}}
 		})
 	);
 }
 
 #[test]
 fn a_list_carries_its_element_type_as_a_single_underlying_object() {
-	assert_eq!(to_json(&ValueType::list_of(ValueType::Int4)), json!({"id": "List", "underlying": {"id": "Int4"}}));
+	assert_eq!(
+		to_json(&ValueType::list_of(ValueType::Int32)),
+		json!({"id": "List", "underlying": {"id": "Int32"}})
+	);
 }
 
 #[test]
 fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
-	let ty = ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8, option(ValueType::Bool)]);
+	let ty = ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8, option(ValueType::Bool)]);
 	assert_eq!(
 		to_json(&ty),
 		json!({
 			"id": "Tuple",
 			"underlying": [
-				{"id": "Int4"},
+				{"id": "Int32"},
 				{"id": "Utf8"},
 				{"id": "Option", "underlying": {"id": "Bool"}}
 			]
@@ -85,7 +88,7 @@ fn a_tuple_carries_its_members_as_an_ordered_underlying_array() {
 #[test]
 fn a_record_carries_named_fields_so_the_order_and_the_names_both_survive() {
 	let ty = ValueType::Record(vec![
-		("id".to_string(), ValueType::Int4),
+		("id".to_string(), ValueType::Int32),
 		("label".to_string(), option(ValueType::Utf8)),
 	]);
 	assert_eq!(
@@ -93,7 +96,7 @@ fn a_record_carries_named_fields_so_the_order_and_the_names_both_survive() {
 		json!({
 			"id": "Record",
 			"underlying": [
-				{"name": "id", "type": {"id": "Int4"}},
+				{"name": "id", "type": {"id": "Int32"}},
 				{"name": "label", "type": {"id": "Option", "underlying": {"id": "Utf8"}}}
 			]
 		})
@@ -104,17 +107,17 @@ fn a_record_carries_named_fields_so_the_order_and_the_names_both_survive() {
 fn every_type_the_wire_can_carry_survives_a_round_trip() {
 	for ty in [
 		ValueType::Bool,
-		ValueType::Float4,
+		ValueType::Float32,
 		ValueType::Float64,
 		ValueType::Int1,
 		ValueType::Int2,
-		ValueType::Int4,
+		ValueType::Int32,
 		ValueType::Int64,
 		ValueType::Int128,
 		ValueType::Utf8,
 		ValueType::Uint1,
 		ValueType::Uint2,
-		ValueType::Uint4,
+		ValueType::Uint32,
 		ValueType::Uint64,
 		ValueType::Uint128,
 		ValueType::Date,
@@ -137,12 +140,12 @@ fn every_type_the_wire_can_carry_survives_a_round_trip() {
 
 #[test]
 fn the_wrapping_types_survive_a_round_trip_including_nested_ones() {
-	round_trip(option(ValueType::Int4));
+	round_trip(option(ValueType::Int32));
 	round_trip(option(option(ValueType::Utf8)));
-	round_trip(ValueType::list_of(option(ValueType::Int4)));
-	round_trip(ValueType::Tuple(vec![ValueType::Int4, option(ValueType::Utf8)]));
+	round_trip(ValueType::list_of(option(ValueType::Int32)));
+	round_trip(ValueType::Tuple(vec![ValueType::Int32, option(ValueType::Utf8)]));
 	round_trip(ValueType::Record(vec![
-		("a".to_string(), ValueType::Int4),
+		("a".to_string(), ValueType::Int32),
 		("b".to_string(), ValueType::list_of(ValueType::Utf8)),
 	]));
 }
@@ -151,7 +154,7 @@ fn the_wrapping_types_survive_a_round_trip_including_nested_ones() {
 fn the_serde_impls_agree_with_the_json_helpers() {
 	// ResponseColumn and the request parameters both go through serde rather than the helpers, so a
 	// helper that drifts from the impl would corrupt the wire while these helpers still looked right.
-	let ty = option(option(ValueType::Int4));
+	let ty = option(option(ValueType::Int32));
 	let wire = WireValueType(ty.clone());
 	assert_eq!(to_value(&wire).unwrap(), to_json(&ty));
 	assert_eq!(from_value::<WireValueType>(to_json(&ty)).unwrap(), wire);
@@ -160,13 +163,13 @@ fn the_serde_impls_agree_with_the_json_helpers() {
 #[test]
 fn a_type_that_is_not_an_object_is_rejected_rather_than_guessed_at() {
 	// The old rendering sent a bare string for a scalar. Accepting it would leave two spellings alive.
-	let err = from_json(&JsonValue::String("Int4".to_string())).unwrap_err();
+	let err = from_json(&JsonValue::String("Int32".to_string())).unwrap_err();
 	assert!(err.contains("expected a type descriptor object"), "{err}");
 }
 
 #[test]
 fn a_descriptor_without_an_id_is_rejected() {
-	let err = from_json(&json!({"underlying": {"id": "Int4"}})).unwrap_err();
+	let err = from_json(&json!({"underlying": {"id": "Int32"}})).unwrap_err();
 	assert!(err.contains("missing a string `id`"), "{err}");
 }
 
@@ -188,7 +191,7 @@ fn a_wrapping_type_without_its_underlying_is_rejected_rather_than_defaulted() {
 
 #[test]
 fn a_record_field_missing_its_name_or_type_is_rejected() {
-	let err = from_json(&json!({"id": "Record", "underlying": [{"type": {"id": "Int4"}}]})).unwrap_err();
+	let err = from_json(&json!({"id": "Record", "underlying": [{"type": {"id": "Int32"}}]})).unwrap_err();
 	assert!(err.contains("missing `name`"), "{err}");
 
 	let err = from_json(&json!({"id": "Record", "underlying": [{"name": "a"}]})).unwrap_err();

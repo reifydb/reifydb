@@ -207,7 +207,7 @@ fn digest_values_mixed_with_none_keep_their_type() {
 fn list_values_mixed_with_none_keep_their_type() {
 	// A list arrives as an Any value and must stay one instead of becoming none.
 	assert_values_between_none_rows_keep_type(
-		Value::Any(Box::new(Value::List(vec![Value::int4(1), Value::int4(2)]))),
+		Value::Any(Box::new(Value::List(vec![Value::int32(1), Value::int32(2)]))),
 		Value::Any(Box::new(Value::List(vec![]))),
 		ValueType::Any,
 	);
@@ -411,9 +411,9 @@ fn float_then_decimal_rows_widen_to_decimal_and_keep_every_digit() {
 }
 
 #[test]
-fn float4_then_integer_beyond_float4_precision_keeps_the_integer_exact() {
-	// 2^24 + 1 has no exact float4, so the column must widen to float64 rather than stay float4.
-	let frames = query("from [{ v: cast(1.5, float4) }, { v: 16777217 }]", Params::None);
+fn float32_then_integer_beyond_float32_precision_keeps_the_integer_exact() {
+	// 2^24 + 1 has no exact float32, so the column must widen to float64 rather than stay float32.
+	let frames = query("from [{ v: cast(1.5, float32) }, { v: 16777217 }]", Params::None);
 
 	assert_eq!(column(&frames, "v"), (ValueType::Float64, vec![Value::float64(1.5), Value::float64(16_777_217.0)]));
 }

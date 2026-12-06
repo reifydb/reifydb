@@ -24,7 +24,7 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		CREATE TABLE store::products {
-			id: int4,
+			id: int32,
 			name: utf8,
 			price: float64
 		};

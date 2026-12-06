@@ -45,7 +45,7 @@ take 3"#,
 	db.admin_as_root(
 		r#"
 		create table demo::events {
-			id: int4,
+			id: int32,
 			event_type: utf8,
 			timestamp: int64,
 			severity: utf8,

@@ -9,7 +9,7 @@ fn casts_every_unsigned_width() {
 	let cfg = config(vec![
 		("a", Value::Uint1(1)),
 		("b", Value::Uint2(2)),
-		("c", Value::Uint4(3)),
+		("c", Value::Uint32(3)),
 		("d", Value::Uint64(4)),
 		("e", Value::Uint128(5)),
 	]);
@@ -25,7 +25,7 @@ fn casts_non_negative_signed_width() {
 	let cfg = config(vec![
 		("a", Value::Int1(1)),
 		("b", Value::Int2(2)),
-		("c", Value::Int4(3)),
+		("c", Value::Int32(3)),
 		("d", Value::Int64(4)),
 		("e", Value::Int128(5)),
 	]);
@@ -38,7 +38,7 @@ fn casts_non_negative_signed_width() {
 
 #[test]
 fn rejects_negative_signed() {
-	let cfg = config(vec![("a", Value::Int1(-1)), ("b", Value::Int4(-3)), ("c", Value::Int128(-7))]);
+	let cfg = config(vec![("a", Value::Int1(-1)), ("b", Value::Int32(-3)), ("c", Value::Int128(-7))]);
 	assert_eq!(rejected(cfg.u64("a"), "a"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.u64("b"), "b"), "CONV_007", "negative does not coerce to unsigned");
 	assert_eq!(rejected(cfg.u64("c"), "c"), "CONV_007", "negative does not coerce to unsigned");
@@ -60,7 +60,7 @@ fn rejects_non_integer_values() {
 
 #[test]
 fn opt_and_or_handle_absent() {
-	let cfg = config(vec![("present", Value::Uint4(9))]);
+	let cfg = config(vec![("present", Value::Uint32(9))]);
 	assert_eq!(cfg.u64("absent").unwrap(), None);
 	assert_eq!(cfg.u64_or("present", 1).unwrap(), 9);
 	assert_eq!(cfg.u64_or("absent", 1).unwrap(), 1);

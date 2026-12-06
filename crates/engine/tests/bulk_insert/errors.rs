@@ -63,7 +63,7 @@ fn test_error_column_not_found() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::users { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::users { id: int32, name: utf8 }");
 
 	// An unknown column must fault; silently dropping it would lose the caller's data.
 	let mut builder = t.bulk_insert(identity);
@@ -82,7 +82,7 @@ fn test_error_too_many_values() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::small { a: int4, b: int4 }");
+	t.admin("CREATE TABLE test::small { a: int32, b: int32 }");
 
 	// Five ordinal values against two columns must fault rather than be truncated.
 	let mut builder = t.bulk_insert(identity);
@@ -105,7 +105,7 @@ fn test_error_coercion_failure() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::typed { num: int4 }");
+	t.admin("CREATE TABLE test::typed { num: int32 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::typed").row(params! { num: "not_a_number" }).done();

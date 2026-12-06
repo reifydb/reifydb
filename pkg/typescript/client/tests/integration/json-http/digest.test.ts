@@ -22,7 +22,7 @@ function connect(): JsonHttpClient {
 beforeAll(async () => {
     const client = connect();
     await client.admin(`create namespace ${ns}`, null, []);
-    await client.admin(`create table ${ns}::samples { grp: utf8, amount: float64, hit: int4, latency: duration, maybe: Option(float64) }`, null, []);
+    await client.admin(`create table ${ns}::samples { grp: utf8, amount: float64, hit: int32, latency: duration, maybe: Option(float64) }`, null, []);
     await client.command(`insert ${ns}::samples [
         { grp: 'a', amount: 1.0, hit: 10, latency: 5ms, maybe: none },
         { grp: 'a', amount: 2.0, hit: 20, latency: 50ms, maybe: none },
@@ -51,7 +51,7 @@ describe('Digest [json-http]', () => {
         expect(a.amounts.toString()).toBe("digest(n: 5)");
 
         expect(a.hits).toBeInstanceOf(DigestValue);
-        expect(a.hits.type).toEqual(digestType("Int4", 50_000));
+        expect(a.hits.type).toEqual(digestType("Int32", 50_000));
         expect(a.hits.count).toBe(5n);
 
         expect(a.latencies).toBeInstanceOf(DigestValue);

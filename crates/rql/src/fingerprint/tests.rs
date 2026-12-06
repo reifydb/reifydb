@@ -112,11 +112,11 @@ fn request_fingerprint_bytes_roundtrip() {
 
 #[test]
 fn create_queue_does_not_collide_with_other_primitives() {
-	let queue = fp("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {} }");
+	let queue = fp("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {} }");
 
-	assert_ne!(queue, fp("CREATE TABLE ns::jobs { id: int4 }"));
-	assert_ne!(queue, fp("CREATE RINGBUFFER ns::jobs { id: int4 } WITH { capacity: 10 }"));
-	assert_ne!(queue, fp("CREATE SERIES ns::jobs { id: int4 } WITH { key: id }"));
+	assert_ne!(queue, fp("CREATE TABLE ns::jobs { id: int32 }"));
+	assert_ne!(queue, fp("CREATE RINGBUFFER ns::jobs { id: int32 } WITH { capacity: 10 }"));
+	assert_ne!(queue, fp("CREATE SERIES ns::jobs { id: int32 } WITH { key: id }"));
 }
 
 #[test]
@@ -130,19 +130,19 @@ fn drop_queue_does_not_collide_with_other_primitives() {
 
 #[test]
 fn create_queue_identity_covers_name_namespace_and_columns() {
-	let base = fp("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {} }");
+	let base = fp("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {} }");
 
-	assert_ne!(base, fp("CREATE QUEUE ns::other { id: int4 } WITH { fifo: {} }"));
-	assert_ne!(base, fp("CREATE QUEUE other::jobs { id: int4 } WITH { fifo: {} }"));
-	assert_ne!(base, fp("CREATE QUEUE ns::jobs { id: int4, extra: utf8 } WITH { fifo: {} }"));
+	assert_ne!(base, fp("CREATE QUEUE ns::other { id: int32 } WITH { fifo: {} }"));
+	assert_ne!(base, fp("CREATE QUEUE other::jobs { id: int32 } WITH { fifo: {} }"));
+	assert_ne!(base, fp("CREATE QUEUE ns::jobs { id: int32, extra: utf8 } WITH { fifo: {} }"));
 	assert_ne!(base, fp("CREATE QUEUE ns::jobs { id: utf8 } WITH { fifo: {} }"));
 }
 
 #[test]
 fn create_queue_is_stable_across_identical_statements() {
 	assert_eq!(
-		fp("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {} }"),
-		fp("CREATE QUEUE ns::jobs { id: int4 } WITH { fifo: {} }")
+		fp("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {} }"),
+		fp("CREATE QUEUE ns::jobs { id: int32 } WITH { fifo: {} }")
 	);
 }
 

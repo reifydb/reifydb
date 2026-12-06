@@ -9,7 +9,7 @@ use super::*;
 fn the_reader_starts_at_the_last_appended_lsn_not_below_the_commits_it_skips() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE app");
-	t.admin("CREATE TABLE app::a { id: int4 }");
+	t.admin("CREATE TABLE app::a { id: int32 }");
 	t.command("INSERT app::a [{ id: 1 }, { id: 2 }]");
 	let wal = t.inner().multi().wal().clone();
 	let appended = wal.cursors().expect("commit log cursors").appended;

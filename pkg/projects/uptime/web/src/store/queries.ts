@@ -20,7 +20,7 @@ export const monitors = rql(
     status: Shape.utf8(),
     created_at: Shape.datetime(),
     last_checked_at: Shape.option(Shape.datetime()),
-    consecutive_failures: Shape.int4(),
+    consecutive_failures: Shape.int32(),
   }),
 )`from uptime::monitors`.options({ config: { hydration: { enabled: true, maxRows: 1000 } } })
 
@@ -32,7 +32,7 @@ export const monitorRegions = rql(
     region_id: Shape.uuid7(),
     status: Shape.utf8(),
     last_checked_at: Shape.option(Shape.datetime()),
-    consecutive_failures: Shape.int4(),
+    consecutive_failures: Shape.int32(),
   }),
 )`from uptime::monitor_regions`.options({ config: { hydration: { enabled: true, maxRows: 5000 } } })
 

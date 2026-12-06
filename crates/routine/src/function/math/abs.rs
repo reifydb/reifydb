@@ -4,8 +4,8 @@
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::factory::{
-	decimal, float4_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec, int4_with_bitvec,
-	int64_with_bitvec, int128_with_bitvec, uint1_with_bitvec, uint2_with_bitvec, uint4_with_bitvec,
+	decimal, float32_with_bitvec, float64_with_bitvec, int1_with_bitvec, int2_with_bitvec, int32_with_bitvec,
+	int64_with_bitvec, int128_with_bitvec, uint1_with_bitvec, uint2_with_bitvec, uint32_with_bitvec,
 	uint64_with_bitvec, uint128_with_bitvec,
 };
 use reifydb_routine_abi::{
@@ -104,7 +104,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 				}
 				int2_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
-			ViewData::Int4(container) => {
+			ViewData::Int32(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -123,7 +123,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 						res_bitvec.push(false);
 					}
 				}
-				int4_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				int32_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Int64(container) => {
 				let mut data = Vec::with_capacity(row_count);
@@ -195,7 +195,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 				}
 				uint2_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
-			ViewData::Uint4(container) => {
+			ViewData::Uint32(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -207,7 +207,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 						res_bitvec.push(false);
 					}
 				}
-				uint4_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				uint32_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Uint64(container) => {
 				let mut data = Vec::with_capacity(row_count);
@@ -237,7 +237,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 				}
 				uint128_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
-			ViewData::Float4(container) => {
+			ViewData::Float32(container) => {
 				let mut data = Vec::with_capacity(row_count);
 				let mut res_bitvec = Vec::with_capacity(row_count);
 				for i in 0..row_count {
@@ -249,7 +249,7 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 						res_bitvec.push(false);
 					}
 				}
-				float4_with_bitvec(ctx.fragment.text(), data, res_bitvec)
+				float32_with_bitvec(ctx.fragment.text(), data, res_bitvec)
 			}
 			ViewData::Float64(container) => {
 				let mut data = Vec::with_capacity(row_count);
@@ -281,15 +281,15 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 					expected: vec![
 						ValueType::Int1,
 						ValueType::Int2,
-						ValueType::Int4,
+						ValueType::Int32,
 						ValueType::Int64,
 						ValueType::Int128,
 						ValueType::Uint1,
 						ValueType::Uint2,
-						ValueType::Uint4,
+						ValueType::Uint32,
 						ValueType::Uint64,
 						ValueType::Uint128,
-						ValueType::Float4,
+						ValueType::Float32,
 						ValueType::Float64,
 						ValueType::DECIMAL,
 					],

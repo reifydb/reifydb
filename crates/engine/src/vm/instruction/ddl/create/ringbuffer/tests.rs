@@ -28,7 +28,7 @@ fn test_create_ringbuffer() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int4 } WITH { capacity: 1000 }",
+			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
 			params: Params::default(),
 		},
 	);
@@ -44,7 +44,7 @@ fn test_create_ringbuffer() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int4 } WITH { capacity: 1000 }",
+			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
 			params: Params::default(),
 		},
 	);
@@ -81,7 +81,7 @@ fn test_create_same_ringbuffer_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int4 } WITH { capacity: 1000 }",
+			rql: "CREATE RINGBUFFER test_namespace::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
 			params: Params::default(),
 		},
 	);
@@ -97,7 +97,7 @@ fn test_create_same_ringbuffer_in_different_shape() {
 	let r = instance.admin(
 		&mut txn,
 		Admin {
-			rql: "CREATE RINGBUFFER another_shape::test_ringbuffer { id: Int4 } WITH { capacity: 1000 }",
+			rql: "CREATE RINGBUFFER another_shape::test_ringbuffer { id: Int32 } WITH { capacity: 1000 }",
 			params: Params::default(),
 		},
 	);

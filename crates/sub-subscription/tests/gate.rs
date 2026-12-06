@@ -42,7 +42,7 @@ fn subscribe(db: &TestDb, hydration_enabled: bool) -> SubscribeOutcome {
 fn make_db() -> TestDb {
 	let db = TestDb::memory();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
 	db
 }
 
@@ -53,8 +53,8 @@ fn drain(db: &TestDb, sub_id: SubscriptionId) -> Vec<i32> {
 		let id_col = column_view(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {
-				Value::Int4(v) => out.push(v),
-				other => panic!("expected Int4 id, got {:?}", other),
+				Value::Int32(v) => out.push(v),
+				other => panic!("expected Int32 id, got {:?}", other),
 			}
 		}
 	}
@@ -67,8 +67,8 @@ fn snapshot_ids(batches: &[StagedBatch]) -> Vec<i32> {
 		let id_col = column_view(batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
 			match id_col.get_value(i) {
-				Value::Int4(v) => out.push(v),
-				other => panic!("expected Int4 id, got {:?}", other),
+				Value::Int32(v) => out.push(v),
+				other => panic!("expected Int32 id, got {:?}", other),
 			}
 		}
 	}

@@ -25,7 +25,7 @@ use reifydb_core::{
 	key::{any::TaggedKey, row::RowKey},
 	partition::QueuePlacement,
 	row::row_shape_from_columns,
-	value::{batch::batch, column::factory::int4_optional},
+	value::{batch::batch, column::factory::int32_optional},
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
@@ -68,7 +68,7 @@ struct Options {
 
 fn sink(options: Options) -> SinkQueueViewOperator {
 	let columns = vec![
-		column(0, "id", ValueType::Int4),
+		column(0, "id", ValueType::Int32),
 		column(1, "tenant", ValueType::Utf8),
 		column(2, QueueView::CHANGE_COLUMN, ValueType::Utf8),
 	];
@@ -121,7 +121,7 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 
 fn rows(cells: &[(i32, &str)]) -> RecordBatch {
 	let user = batch(vec![
-		int4_optional("id", cells.iter().map(|(id, _)| Some(*id))),
+		int32_optional("id", cells.iter().map(|(id, _)| Some(*id))),
 		factory::utf8("tenant", cells.iter().map(|(_, tenant)| tenant.to_string())),
 	])
 	.unwrap();
@@ -152,7 +152,7 @@ fn stored(sink: &SinkQueueViewOperator, txn: &DeferredTransaction) -> Vec<(u64, 
 				panic!("a queue view must never remove a row");
 			};
 			let cell = |index| sink.shape.get_value(bytes.as_slice(), index);
-			let (Value::Int4(id), Value::Utf8(tenant), Value::Utf8(label)) = (cell(0), cell(1), cell(2))
+			let (Value::Int32(id), Value::Utf8(tenant), Value::Utf8(label)) = (cell(0), cell(1), cell(2))
 			else {
 				panic!("an item row must hold its typed cells");
 			};

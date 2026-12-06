@@ -10,7 +10,7 @@ fn test_unchecked_mode_basic_insert() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::unchecked_tbl { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::unchecked_tbl { id: int32, name: utf8 }");
 
 	let mut builder = t.bulk_insert_unchecked(identity);
 	builder.table("test::unchecked_tbl")
@@ -38,7 +38,7 @@ fn test_unchecked_mode_ringbuffer() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::unchecked_rb { seq: int4, data: utf8 } WITH { capacity: 100 }");
+	t.admin("CREATE RINGBUFFER test::unchecked_rb { seq: int32, data: utf8 } WITH { capacity: 100 }");
 
 	let mut builder = t.bulk_insert_unchecked(identity);
 	builder.ringbuffer("test::unchecked_rb")
@@ -66,9 +66,9 @@ fn test_unchecked_mode_mixed_batch() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t1 { a: int4 }");
-	t.admin("CREATE TABLE test::t2 { b: int4 }");
-	t.admin("CREATE RINGBUFFER test::rb1 { c: int4 } WITH { capacity: 50 }");
+	t.admin("CREATE TABLE test::t1 { a: int32 }");
+	t.admin("CREATE TABLE test::t2 { b: int32 }");
+	t.admin("CREATE RINGBUFFER test::rb1 { c: int32 } WITH { capacity: 50 }");
 
 	let mut builder = t.bulk_insert_unchecked(identity);
 	builder.table("test::t1").row(params! { a: 10i32 }).done();
@@ -89,7 +89,7 @@ fn test_unchecked_mode_large_batch() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::large { n: int4 }");
+	t.admin("CREATE TABLE test::large { n: int32 }");
 
 	let rows: Vec<_> = (1..=1000).map(|n| params! { n: n }).collect();
 

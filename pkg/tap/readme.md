@@ -118,15 +118,15 @@ expected:
 | bool | boolean | bool | BOOL | true/false |
 | int1 | number | i8 | INT1 | -128 to 127 |
 | int2 | number | i16 | INT2 | -32,768 to 32,767 |
-| int4 | number | i32 | INT4 | -2,147,483,648 to 2,147,483,647 |
+| int32 | number | i32 | INT32 | -2,147,483,648 to 2,147,483,647 |
 | int64 | bigint | i64 | INT64 | Requires BigInt in TypeScript |
 | int128 | bigint | i128 | INT128 | Requires BigInt in TypeScript |
 | uint1 | number | u8 | UINT1 | 0 to 255 |
 | uint2 | number | u16 | UINT2 | 0 to 65,535 |
-| uint4 | number/bigint | u32 | UINT4 | >2^31 requires BigInt in TypeScript |
+| uint32 | number/bigint | u32 | UINT32 | >2^31 requires BigInt in TypeScript |
 | uint64 | bigint | u64 | UINT64 | Requires BigInt in TypeScript |
 | uint128 | bigint | u128 | UINT128 | Requires BigInt in TypeScript |
-| float4 | number | f32 | FLOAT4 | Single precision |
+| float32 | number | f32 | FLOAT32 | Single precision |
 | float64 | number | f64 | FLOAT64 | Double precision |
 | decimal | string | String | DECIMAL | Arbitrary-precision decimal |
 | utf8 | string | String | UTF8 | Unicode text |

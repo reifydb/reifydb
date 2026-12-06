@@ -83,7 +83,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 						ViewData::Int2(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
-						ViewData::Int4(c) => {
+						ViewData::Int32(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
 						ViewData::Int64(c) => {
@@ -95,7 +95,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 						ViewData::Uint2(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
-						ViewData::Uint4(c) => {
+						ViewData::Uint32(c) => {
 							c.values().get(row_of(c.values().len(), i)).map(|&v| v as i64)
 						}
 						_ => {
@@ -105,7 +105,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadLeft {
 								expected: vec![
 									ValueType::Int1,
 									ValueType::Int2,
-									ValueType::Int4,
+									ValueType::Int32,
 									ValueType::Int64,
 								],
 								actual: len_data.get_type(),

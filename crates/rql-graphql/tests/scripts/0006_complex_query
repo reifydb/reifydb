@@ -4,8 +4,8 @@
 # Scenario: Complex query with filters, pagination, and one level of nesting
 # Why: Validates the combination of filtering, pagination (skip/first), and a
 #      relationship-driven nested field in a single operation.
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8, blockNumber: int4, from_id: int4 }')
-(admin 'CREATE TABLE accounts { id: int4, address: utf8 }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8, blockNumber: int32, from_id: int32 }')
+(admin 'CREATE TABLE accounts { id: int32, address: utf8 }')
 (admin 'CREATE RELATIONSHIP from ON transactions(from_id) REFERENCES accounts(id) WITH { cardinality: "N:1" }')
 query 'CALL graphql::explain("query { transactions(where: { blockNumber_gt: 100 }, skip: 5, first: 10) { hash from { address } } }")'
 ---

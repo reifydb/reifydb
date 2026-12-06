@@ -35,9 +35,9 @@ fn a_deferred_view_applying_an_unknown_operator_is_refused_naming_the_operator()
 	// An unknown operator must surface as an error naming it, never as a flow worker panic.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4 }");
+	db.admin("CREATE TABLE app::t { g: int32 }");
 
-	let created = db.try_admin("CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t | apply no_such_op {} }");
+	let created = db.try_admin("CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t | apply no_such_op {} }");
 	if let Err(err) = created {
 		let diagnostic = err.diagnostic();
 		assert!(

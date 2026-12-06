@@ -46,7 +46,7 @@ impl IndexShape {
 		let field = &self.fields[index];
 		let v = value.into();
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Float4);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Float32);
 			assert_eq!(
 				v.to_bits(),
 				reifydb_value::value::ordered_f32::OrderedF32::canonical(v).to_bits(),
@@ -167,7 +167,7 @@ impl IndexShape {
 	pub fn set_i32(&self, key: &mut EncodedIndexKey, index: usize, value: impl Into<i32>) {
 		let field = &self.fields[index];
 		reifydb_assertions! {
-			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Int4);
+			assert_eq!(field.value, reifydb_value::value::value_type::ValueType::Int32);
 		}
 		key.set_valid(index, true);
 

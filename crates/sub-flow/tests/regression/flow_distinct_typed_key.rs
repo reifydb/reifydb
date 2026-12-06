@@ -185,7 +185,7 @@ fn flow_distinct_on_named_columns_keeps_rows_whose_text_only_matches_when_concat
 fn flow_distinct_keeps_int_rows_whose_digits_only_match_when_concatenated() {
 	// (1, 23) and (12, 3) render to the same digits once joined, but are different rows.
 	let engine = TestEngine::new();
-	let input = columns(vec![factory::int4("a", vec![1, 12]), factory::int4("b", vec![23, 3])]);
+	let input = columns(vec![factory::int32("a", vec![1, 12]), factory::int32("b", vec![23, 3])]);
 
 	let outputs = apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(input)]]).expect("applies");
 

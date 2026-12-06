@@ -9,7 +9,7 @@ use reifydb_value::value::{
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, a: int4, b: Option(int4) }");
+	t.admin("CREATE TABLE test::t { g: int32, a: int32, b: Option(int32) }");
 	t.command("INSERT test::t [{ g: 1, a: 10, b: 3 }, { g: 2, a: 5, b: none }, { g: 2, a: 7, b: none }]");
 	t
 }
@@ -80,8 +80,8 @@ fn a_vectorized_udf_over_an_empty_result_has_the_type_a_populated_result_has() {
 
 	assert_same_type_as_populated(
 		&t,
-		"UDF twice ($x: int4) { RETURN $x * 2 }; FROM test::t | filter { g == 1 } | map { x: twice(a) }",
-		"UDF twice ($x: int4) { RETURN $x * 2 }; FROM test::t | filter { a > 1000 } | map { x: twice(a) }",
+		"UDF twice ($x: int32) { RETURN $x * 2 }; FROM test::t | filter { g == 1 } | map { x: twice(a) }",
+		"UDF twice ($x: int32) { RETURN $x * 2 }; FROM test::t | filter { a > 1000 } | map { x: twice(a) }",
 		0,
 	);
 }

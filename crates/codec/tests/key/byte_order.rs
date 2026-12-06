@@ -97,10 +97,10 @@ fn ascending_samples() -> Vec<(&'static str, Vec<Value>)> {
 	vec![
 		("Bool", vec![Value::Bool(false), Value::Bool(true)]),
 		(
-			"Float4",
+			"Float32",
 			[-1e30f32, -1.5, -0.0, 1.5, 1e30]
 				.into_iter()
-				.map(|f| Value::Float4(OrderedF32::try_from(f).unwrap()))
+				.map(|f| Value::Float32(OrderedF32::try_from(f).unwrap()))
 				.collect(),
 		),
 		(
@@ -112,12 +112,12 @@ fn ascending_samples() -> Vec<(&'static str, Vec<Value>)> {
 		),
 		("Int1", [i8::MIN, -1, 0, 1, i8::MAX].into_iter().map(Value::Int1).collect()),
 		("Int2", [i16::MIN, -1, 0, 1, i16::MAX].into_iter().map(Value::Int2).collect()),
-		("Int4", [i32::MIN, -1, 0, 1, i32::MAX].into_iter().map(Value::Int4).collect()),
+		("Int32", [i32::MIN, -1, 0, 1, i32::MAX].into_iter().map(Value::Int32).collect()),
 		("Int64", [i64::MIN, -1, 0, 1, i64::MAX].into_iter().map(Value::Int64).collect()),
 		("Int128", [i128::MIN, -1, 0, 1, i128::MAX].into_iter().map(Value::Int128).collect()),
 		("Uint1", [0u8, 1, u8::MAX].into_iter().map(Value::Uint1).collect()),
 		("Uint2", [0u16, 1, 255, 256, u16::MAX].into_iter().map(Value::Uint2).collect()),
-		("Uint4", [0u32, 1, 255, 256, u32::MAX].into_iter().map(Value::Uint4).collect()),
+		("Uint32", [0u32, 1, 255, 256, u32::MAX].into_iter().map(Value::Uint32).collect()),
 		("Uint64", [0u64, 1, 255, 256, u64::MAX].into_iter().map(Value::Uint64).collect()),
 		("Uint128", [0u128, 1, 255, 256, u128::MAX].into_iter().map(Value::Uint128).collect()),
 		(
@@ -240,8 +240,8 @@ fn every_value_type_round_trips() {
 fn the_leading_column_of_a_composite_key_dominates() {
 	// a trailing column that outranks the leading one would break every multi-column scan.
 	let mut low_high = KeySerializer::new();
-	low_high.extend_value(&Value::Int4(1)).extend_value(&Value::Int4(9));
+	low_high.extend_value(&Value::Int32(1)).extend_value(&Value::Int32(9));
 	let mut high_low = KeySerializer::new();
-	high_low.extend_value(&Value::Int4(2)).extend_value(&Value::Int4(0));
+	high_low.extend_value(&Value::Int32(2)).extend_value(&Value::Int32(0));
 	assert!(high_low.to_encoded_key().to_vec() < low_high.to_encoded_key().to_vec());
 }

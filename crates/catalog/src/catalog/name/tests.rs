@@ -138,7 +138,7 @@ fn make_first(kind: &str, catalog: &Catalog, txn: &mut AdminTransaction, namespa
 					name: Fragment::internal("x"),
 					namespace,
 					value_type: ValueType::Utf8,
-					id_type: ValueType::Uint4,
+					id_type: ValueType::Uint32,
 				},
 			)
 			.expect("the first object is created");

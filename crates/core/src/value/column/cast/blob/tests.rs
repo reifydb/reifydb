@@ -5,7 +5,7 @@ use arrow_buffer::BooleanBuffer;
 use reifydb_value::{fragment::Fragment, value::container::varlen_array::get};
 
 use super::*;
-use crate::value::column::factory::{int4_with_bitvec, utf8_with_bitvec};
+use crate::value::column::factory::{int32_with_bitvec, utf8_with_bitvec};
 
 #[test]
 fn test_from_utf8() {
@@ -31,7 +31,7 @@ fn test_from_utf8() {
 fn test_unsupported() {
 	let ints = vec![42i32];
 	let bitvec = BooleanBuffer::new_set(1);
-	let container = int4_with_bitvec("x", ints, bitvec);
+	let container = int32_with_bitvec("x", ints, bitvec);
 
 	let result = to_blob(&ColumnView::try_from(&container).unwrap(), Fragment::testing_empty);
 	assert!(result.is_err());

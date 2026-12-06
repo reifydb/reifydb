@@ -74,7 +74,7 @@ fn assert_rbcf_round_trip(frames: &[Frame]) {
 
 fn seed_table(db: &TestDb) {
 	db.admin("CREATE NAMESPACE wf");
-	db.admin("CREATE TABLE wf::t { id: int4, name: text, v: int4 }");
+	db.admin("CREATE TABLE wf::t { id: int32, name: text, v: int32 }");
 	db.command(
 		r#"INSERT wf::t [
 			{ id: 1, name: 'alpha',   v: 100 },

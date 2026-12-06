@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use arrow_array::Int32Array;
+use reifydb_value::value::value_type::ValueType;
+
+use crate::common::{ColumnData, data};
+
+fn make(v: Vec<i32>) -> ColumnData {
+	data(ValueType::Int32, Int32Array::from(v))
+}
+
+crate::delta_rle_tests! {
+	constant_stride: (1..=500i32).collect::<Vec<_>>(),
+	descending_stride: (1..=500i32).rev().collect::<Vec<_>>(),
+}

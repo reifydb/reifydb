@@ -26,8 +26,8 @@ fn test_multiple_subscriptions_different_tables() {
 
 		let table1 = unique_table_name("sub_multi_t1");
 		let table2 = unique_table_name("sub_multi_t2");
-		create_test_table(&client, &table1, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
-		create_test_table(&client, &table2, &[("id", "int4"), ("value", "int4")]).await.unwrap();
+		create_test_table(&client, &table1, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table2, &[("id", "int32"), ("value", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table1);
 		let mut sub1 = client
@@ -75,7 +75,7 @@ fn test_multiple_subscriptions_same_table() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_same_table");
-		create_test_table(&client, &table, &[("id", "int4"), ("name", "utf8")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32"), ("name", "utf8")]).await.unwrap();
 
 		let rql = format!("from test::{}", table);
 		let mut sub1 = client
@@ -123,8 +123,8 @@ fn test_changes_routed_to_correct_subscription() {
 
 		let table1 = unique_table_name("sub_route_t1");
 		let table2 = unique_table_name("sub_route_t2");
-		create_test_table(&client, &table1, &[("id", "int4")]).await.unwrap();
-		create_test_table(&client, &table2, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table1, &[("id", "int32")]).await.unwrap();
+		create_test_table(&client, &table2, &[("id", "int32")]).await.unwrap();
 
 		let rql = format!("from test::{}", table1);
 		let mut sub1 = client
@@ -180,8 +180,8 @@ fn subscribe_returns_one_handle_per_item_in_order() {
 
 		let table_a = unique_table_name("sub_order_a");
 		let table_b = unique_table_name("sub_order_b");
-		create_test_table(&client, &table_a, &[("id", "int4")]).await.unwrap();
-		create_test_table(&client, &table_b, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table_a, &[("id", "int32")]).await.unwrap();
+		create_test_table(&client, &table_b, &[("id", "int32")]).await.unwrap();
 
 		let rql_a = format!("from test::{}", table_a);
 		let rql_b = format!("from test::{}", table_b);

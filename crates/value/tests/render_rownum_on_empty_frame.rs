@@ -18,7 +18,7 @@ fn rows(values: Vec<i32>) -> RecordBatch {
 	let field = to_field(
 		"x",
 		&FieldType {
-			value_type: Some(ValueType::Int4),
+			value_type: Some(ValueType::Int32),
 			..FieldType::default()
 		},
 	);

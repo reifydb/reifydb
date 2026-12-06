@@ -24,7 +24,7 @@ type Summary<'a> = Vec<(&'a [String], Option<(&'a ValueType, u32, u64, usize)>)>
 #[derive(Clone, Copy)]
 enum Latency {
 	Float64,
-	Int4,
+	Int32,
 	Duration,
 }
 
@@ -32,7 +32,7 @@ impl Latency {
 	fn ddl(self) -> &'static str {
 		match self {
 			Latency::Float64 => "float64",
-			Latency::Int4 => "int4",
+			Latency::Int32 => "int32",
 			Latency::Duration => "duration",
 		}
 	}
@@ -52,7 +52,7 @@ impl Latency {
 				};
 				format!("{:?}", sign * magnitude)
 			}
-			Latency::Int4 => rng.random_range(-50_000..1_000_000i32).to_string(),
+			Latency::Int32 => rng.random_range(-50_000..1_000_000i32).to_string(),
 			Latency::Duration => format!("{}ms", rng.random_range(0..10_000_000i64)),
 		}
 	}
@@ -60,7 +60,7 @@ impl Latency {
 	fn edges(self) -> [&'static str; 4] {
 		match self {
 			Latency::Float64 => ["-2.5", "0.0", "none", "7.25"],
-			Latency::Int4 => ["-3", "0", "none", "12"],
+			Latency::Int32 => ["-3", "0", "none", "12"],
 			Latency::Duration => ["0ms", "0ms", "none", "90000000ms"],
 		}
 	}
@@ -68,7 +68,7 @@ impl Latency {
 	fn moved(self) -> &'static str {
 		match self {
 			Latency::Float64 => "123456.5",
-			Latency::Int4 => "-777",
+			Latency::Int32 => "-777",
 			Latency::Duration => "42ms",
 		}
 	}
@@ -102,13 +102,13 @@ fn declare(db: &TestDb, latency: Latency) {
 	let ty = latency.ddl();
 	db.admin("CREATE NAMESPACE app");
 	db.admin(&format!(
-		"CREATE TABLE app::t {{ id: int4, g: int4, ws: datetime, ts: datetime, weight: float64, latency: Option({ty}) }} with {{ time: event(ts) }}"
+		"CREATE TABLE app::t {{ id: int32, g: int32, ws: datetime, ts: datetime, weight: float64, latency: Option({ty}) }} with {{ time: event(ts) }}"
 	));
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::windowed {{ g: int4, s: datetime, d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::t | window tumbling {{ s: window::start(), d: {DIGEST} }} by {{ g }} with {{ duration: 60s, drop: 3600s }} }}"
+		"CREATE DEFERRED VIEW app::windowed {{ g: int32, s: datetime, d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::t | window tumbling {{ s: window::start(), d: {DIGEST} }} by {{ g }} with {{ duration: 60s, drop: 3600s }} }}"
 	));
 	db.admin(&format!(
-		"CREATE DEFERRED VIEW app::grouped {{ g: int4, d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::t | aggregate {{ d: {DIGEST} }} by {{ g }} }}"
+		"CREATE DEFERRED VIEW app::grouped {{ g: int32, d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::t | aggregate {{ d: {DIGEST} }} by {{ g }} }}"
 	));
 	db.admin(&format!(
 		"CREATE DEFERRED VIEW app::whole {{ d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::t | aggregate {{ d: {DIGEST} }} }}"
@@ -117,7 +117,7 @@ fn declare(db: &TestDb, latency: Latency) {
 		"CREATE DEFERRED VIEW app::merged {{ d: Option(digest({ty}, 0.01)) }} AS {{ FROM app::grouped | aggregate {{ d: stats::digest(d) }} }}"
 	));
 	db.admin(
-		"CREATE DEFERRED VIEW app::sums { g: int4, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
+		"CREATE DEFERRED VIEW app::sums { g: int32, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
 	);
 }
 
@@ -358,9 +358,9 @@ fn a_float64_digest_view_equals_a_batch_rebuild_through_inserts_deletes_and_upda
 }
 
 #[test]
-fn an_int4_digest_view_equals_a_batch_rebuild_through_inserts_deletes_and_updates() {
-	// An int4 digest must keep its inner type through retractions, otherwise a batch merge with it fails.
-	cycle(Latency::Int4);
+fn an_int32_digest_view_equals_a_batch_rebuild_through_inserts_deletes_and_updates() {
+	// An int32 digest must keep its inner type through retractions, otherwise a batch merge with it fails.
+	cycle(Latency::Int32);
 }
 
 #[test]
@@ -376,9 +376,9 @@ fn a_float64_digest_view_keeps_its_slot_state_across_a_restart() {
 }
 
 #[test]
-fn an_int4_digest_view_keeps_its_slot_state_across_a_restart() {
-	// A reloaded int4 slot must keep its inner type, otherwise the first merge after the restart fails.
-	restart(Latency::Int4);
+fn an_int32_digest_view_keeps_its_slot_state_across_a_restart() {
+	// A reloaded int32 slot must keep its inner type, otherwise the first merge after the restart fails.
+	restart(Latency::Int32);
 }
 
 #[test]
@@ -394,9 +394,9 @@ fn a_reopened_database_whose_flows_are_caught_up_reports_them_caught_up() {
 	{
 		let mut db = sqlite(&path);
 		db.admin("CREATE NAMESPACE app");
-		db.admin("CREATE TABLE app::t { id: int4, g: int4, weight: float64 }");
+		db.admin("CREATE TABLE app::t { id: int32, g: int32, weight: float64 }");
 		db.admin(
-			"CREATE DEFERRED VIEW app::sums { g: int4, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
+			"CREATE DEFERRED VIEW app::sums { g: int32, s: Option(float64) } AS { FROM app::t | aggregate { s: math::sum(weight) } by { g } }",
 		);
 		db.command("INSERT app::t [{ id: 1, g: 1, weight: 1.0 }]");
 		assert!(db.await_all_flows(TIMEOUT), "precondition: the flow catches up before the restart");

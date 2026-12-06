@@ -23,7 +23,7 @@ fn a_field_on_a_non_variable_object_keeps_the_old_error() {
 		"QUERY_001 \"missing\" column not found []",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int4("a", [1, 2])]);
+	let input = batch(vec![factory::int32("a", [1, 2])]);
 
 	for (object, code) in [("a", "RUNTIME_009"), ("missing", "QUERY_001")] {
 		let expression = field_access(column(object), "f");
@@ -38,7 +38,7 @@ fn a_field_on_a_non_variable_object_keeps_the_old_error() {
 fn a_field_on_a_non_variable_object_lowers_with_the_rest_of_its_expression() {
 	// The field error must surface at run time after the between over a nullable column answers.
 	let env = Env::new();
-	let input = batch(vec![factory::int4_optional("a", [Some(5), None, Some(20)])]);
+	let input = batch(vec![factory::int32_optional("a", [Some(5), None, Some(20)])]);
 	let expression = and(
 		between(column("a"), number("2"), number("10")),
 		compare("==", field_access(number("1"), "y"), number("1")),
@@ -55,8 +55,8 @@ fn a_new_schema_lowers_again_and_reads_the_right_column() {
 	let env = Env::new();
 	let expression = LoweredExpr::new(column("a"), "test");
 
-	let first = batch(vec![factory::int4("a", [1]), factory::int4("b", [2])]);
-	let moved = batch(vec![factory::int4("b", [20]), factory::int4("a", [10])]);
+	let first = batch(vec![factory::int32("a", [1]), factory::int32("b", [2])]);
+	let moved = batch(vec![factory::int32("b", [20]), factory::int32("a", [10])]);
 
 	assert_eq!(strings(&expression.evaluate(&env.ctx(first)).unwrap()), vec!["1"]);
 	assert_eq!(strings(&expression.evaluate(&env.ctx(moved)).unwrap()), vec!["10"]);
@@ -68,8 +68,8 @@ fn the_same_schema_reuses_the_lowering_for_later_batches() {
 	let env = Env::new();
 	let expression = LoweredExpr::new(column("a"), "test");
 
-	let first = batch(vec![factory::int4("a", [1, 2])]);
-	let second = batch(vec![factory::int4("a", [3, 4, 5])]);
+	let first = batch(vec![factory::int32("a", [1, 2])]);
+	let second = batch(vec![factory::int32("a", [3, 4, 5])]);
 
 	assert_eq!(strings(&expression.evaluate(&env.ctx(first)).unwrap()), vec!["1", "2"]);
 	assert_eq!(strings(&expression.evaluate(&env.ctx(second)).unwrap()), vec!["3", "4", "5"]);
@@ -116,7 +116,7 @@ fn a_field_that_holds_a_none_is_widened_to_an_option() {
 	]);
 	let env = Env::new();
 	let expression = cast(column("a"), ValueType::Int1);
-	let mut ctx = env.ctx(batch(vec![factory::int4("a", [1, 300])]));
+	let mut ctx = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
 	ctx.target = Some(TargetColumn::Partial {
 		source_name: None,
 		column_name: None,

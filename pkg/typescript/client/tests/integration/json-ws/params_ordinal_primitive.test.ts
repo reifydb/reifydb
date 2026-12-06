@@ -5,7 +5,7 @@ import {waitForDatabase} from "../setup";
 import {Client, JsonWsClient} from "../../../src";
 import {expectSingleValueResult} from "./test-helper";
 import {
-    BoolValue, Int1Value, Int2Value, Int4Value, Int64Value,
+    BoolValue, Int1Value, Int2Value, Int32Value, Int64Value,
     Uint1Value, Uint128Value, Float64Value, Utf8Value, BlobValue,
     DateTimeValue, Uuid4Value, Uuid7Value
 } from "@reifydb/core";
@@ -65,13 +65,13 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Int2Value(1234));
         }, 1000);
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
                 [12345678]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
@@ -107,10 +107,10 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [65535]
             );
 
-            expectSingleValueResult(frames, new Int4Value(65535));
+            expectSingleValueResult(frames, new Int32Value(65535));
         }, 1000);
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
                 [4294967295]
@@ -137,7 +137,7 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await wsClient.admin(
                 'MAP {result: $1}',
                 [3.14]
@@ -283,13 +283,13 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Int2Value(1234));
         }, 1000);
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
                 [12345678]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
@@ -325,10 +325,10 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [65535]
             );
 
-            expectSingleValueResult(frames, new Int4Value(65535));
+            expectSingleValueResult(frames, new Int32Value(65535));
         }, 1000);
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
                 [4294967295]
@@ -355,7 +355,7 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await wsClient.command(
                 'MAP {result: $1}',
                 [3.14]
@@ -501,13 +501,13 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Int2Value(1234));
         }, 1000);
 
-        it('Int4', async () => {
+        it('Int32', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
                 [12345678]
             );
 
-            expectSingleValueResult(frames, new Int4Value(12345678));
+            expectSingleValueResult(frames, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
@@ -543,10 +543,10 @@ describe('Ordinal Parameters (Primitive)', () => {
                 [65535]
             );
 
-            expectSingleValueResult(frames, new Int4Value(65535));
+            expectSingleValueResult(frames, new Int32Value(65535));
         }, 1000);
 
-        it('Uint4', async () => {
+        it('Uint32', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
                 [4294967295]
@@ -573,7 +573,7 @@ describe('Ordinal Parameters (Primitive)', () => {
             expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
-        it('Float4', async () => {
+        it('Float32', async () => {
             const frames = await wsClient.query(
                 'MAP {result: $1}',
                 [3.14]

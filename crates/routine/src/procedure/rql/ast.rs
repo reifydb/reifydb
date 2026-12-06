@@ -95,8 +95,8 @@ impl AstWalker {
 
 	fn into_columns(self) -> Result<RecordBatch, RoutineError> {
 		Ok(batch(vec![
-			factory::int4("idx", self.idx),
-			factory::int4("depth", self.depth),
+			factory::int32("idx", self.idx),
+			factory::int32("depth", self.depth),
 			factory::utf8("kind", self.kind),
 			factory::utf8("detail", self.detail),
 		])?)

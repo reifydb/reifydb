@@ -1,8 +1,8 @@
 # Create view, delete, recreate with different columns
 
 admin 'CREATE NAMESPACE vw'
-admin 'CREATE TABLE vw::employees { id: int4, name: utf8, dept: utf8, active: bool }'
-admin 'CREATE DEFERRED VIEW vw::staff { id: int4 } AS { FROM vw::employees MAP { id: id } }'
+admin 'CREATE TABLE vw::employees { id: int32, name: utf8, dept: utf8, active: bool }'
+admin 'CREATE DEFERRED VIEW vw::staff { id: int32 } AS { FROM vw::employees MAP { id: id } }'
 replicate
 ---
 version: 2
@@ -27,7 +27,7 @@ query 'FROM system::views FILTER {name == "staff"}'
 +------+----------------+--------+--------+------------------+
 +------+----------------+--------+--------+------------------+
 
-admin 'CREATE DEFERRED VIEW vw::staff { id: int4, name: utf8, dept: utf8 } AS { FROM vw::employees FILTER {active == true} MAP { id: id, name: name, dept: dept } }'
+admin 'CREATE DEFERRED VIEW vw::staff { id: int32, name: utf8, dept: utf8 } AS { FROM vw::employees FILTER {active == true} MAP { id: id, name: name, dept: dept } }'
 replicate
 ---
 version: 4

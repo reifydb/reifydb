@@ -19,12 +19,12 @@ use crate::function::support::coerce::{CoerceMode, bare_type, coerce_column, opt
 const INTEGER_TYPES: [ValueType; 10] = [
 	ValueType::Int1,
 	ValueType::Int2,
-	ValueType::Int4,
+	ValueType::Int32,
 	ValueType::Int64,
 	ValueType::Int128,
 	ValueType::Uint1,
 	ValueType::Uint2,
-	ValueType::Uint4,
+	ValueType::Uint32,
 	ValueType::Uint64,
 	ValueType::Uint128,
 ];
@@ -88,16 +88,16 @@ impl<'a> Routine<FunctionContext<'a>> for DateNew {
 		}
 
 		let year_cast =
-			coerce_column(ctx, &ColumnView::try_from(&args[0])?, ValueType::Int4, CoerceMode::Error)?;
+			coerce_column(ctx, &ColumnView::try_from(&args[0])?, ValueType::Int32, CoerceMode::Error)?;
 		let year_cast = ColumnView::try_from(&year_cast)?;
 		let month_cast =
-			coerce_column(ctx, &ColumnView::try_from(&args[1])?, ValueType::Int4, CoerceMode::Error)?;
+			coerce_column(ctx, &ColumnView::try_from(&args[1])?, ValueType::Int32, CoerceMode::Error)?;
 		let month_cast = ColumnView::try_from(&month_cast)?;
 		let day_cast =
-			coerce_column(ctx, &ColumnView::try_from(&args[2])?, ValueType::Int4, CoerceMode::Error)?;
+			coerce_column(ctx, &ColumnView::try_from(&args[2])?, ValueType::Int32, CoerceMode::Error)?;
 		let day_cast = ColumnView::try_from(&day_cast)?;
 
-		let (ViewData::Int4(years), ViewData::Int4(months), ViewData::Int4(days)) =
+		let (ViewData::Int32(years), ViewData::Int32(months), ViewData::Int32(days)) =
 			(&year_cast.data, &month_cast.data, &day_cast.data)
 		else {
 			unreachable!()

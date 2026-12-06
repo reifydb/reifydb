@@ -136,13 +136,13 @@ fn try_numeric_heuristic_i128_and_u128_pick_delta_rle_for_constant_stride() {
 
 #[test]
 fn choose_encoding_ignores_the_heuristic_entirely_when_compression_is_off() {
-	let data = column(ValueType::Int4, Arc::new(Int32Array::from_iter_values((0..100).map(|i| i * 3))));
+	let data = column(ValueType::Int32, Arc::new(Int32Array::from_iter_values((0..100).map(|i| i * 3))));
 	assert_eq!(choose_encoding(&view(&data), CompressionLevel::None), Encoding::Plain);
 }
 
 #[test]
 fn choose_encoding_stays_plain_below_min_rows_even_with_compression_on() {
-	let data = column(ValueType::Int4, Arc::new(Int32Array::from(vec![1, 2, 3])));
+	let data = column(ValueType::Int32, Arc::new(Int32Array::from(vec![1, 2, 3])));
 	assert_eq!(choose_encoding(&view(&data), CompressionLevel::Fast), Encoding::Plain);
 }
 

@@ -50,7 +50,7 @@ describe('WebSocket Subscription Error Reporting', () => {
     it('should report an undecodable frame to onError instead of dropping it', async () => {
         const tableName = createTestTableName('sub_err_report');
         await createTestTable(wsClient, tableName, [
-            'id Int4',
+            'id Int32',
             'name Utf8'
         ]);
 
@@ -94,7 +94,7 @@ describe('WebSocket Subscription Error Reporting', () => {
     it('should deliver the frames that follow an undecodable one in the same message', async () => {
         const tableName = createTestTableName('sub_err_survive');
         await createTestTable(wsClient, tableName, [
-            'id Int4',
+            'id Int32',
             'name Utf8'
         ]);
 
@@ -131,14 +131,14 @@ describe('WebSocket Subscription Error Reporting', () => {
                             op: 1,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['1']},
-                                {name: 'unexpected', type: {id: 'Int4'}, payload: ['1']}
+                                {name: 'unexpected', type: {id: 'Int32'}, payload: ['1']}
                             ]
                         },
                         {
                             op: 1,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['2']},
-                                {name: 'id', type: {id: 'Int4'}, payload: ['2']},
+                                {name: 'id', type: {id: 'Int32'}, payload: ['2']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['bob']}
                             ]
                         },
@@ -146,7 +146,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                             op: 2,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['3']},
-                                {name: 'id', type: {id: 'Int4'}, payload: ['3']},
+                                {name: 'id', type: {id: 'Int32'}, payload: ['3']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['carol']}
                             ]
                         }
@@ -175,7 +175,7 @@ describe('WebSocket Subscription Error Reporting', () => {
 
         const tableName = createTestTableName('sub_err_noop');
         await createTestTable(wsClient, tableName, [
-            'id Int4',
+            'id Int32',
             'name Utf8'
         ]);
 
@@ -228,7 +228,7 @@ describe('WebSocket Subscription Error Reporting', () => {
     it('should report a malformed type descriptor without abandoning the rest of the message', async () => {
         const tableName = createTestTableName('sub_err_wiretype');
         await createTestTable(wsClient, tableName, [
-            'id Int4',
+            'id Int32',
             'name Utf8'
         ]);
 
@@ -266,7 +266,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                             op: 1,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['1']},
-                                {name: 'id', type: 'Int4', payload: ['1']},
+                                {name: 'id', type: 'Int32', payload: ['1']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['alice']}
                             ]
                         },
@@ -274,7 +274,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                             op: 1,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['2']},
-                                {name: 'id', type: {id: 'Int4'}, payload: ['2']},
+                                {name: 'id', type: {id: 'Int32'}, payload: ['2']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['bob']}
                             ]
                         },
@@ -282,7 +282,7 @@ describe('WebSocket Subscription Error Reporting', () => {
                             op: 2,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['3']},
-                                {name: 'id', type: {id: 'Int4'}, payload: ['3']},
+                                {name: 'id', type: {id: 'Int32'}, payload: ['3']},
                                 {name: 'name', type: {id: 'Utf8'}, payload: ['carol']}
                             ]
                         }

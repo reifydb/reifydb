@@ -14,23 +14,23 @@ fn test_into_value_primitives() {
 
 	assert_eq!(42i8.into_value(), Value::Int1(42));
 	assert_eq!(1234i16.into_value(), Value::Int2(1234));
-	assert_eq!(123456i32.into_value(), Value::Int4(123456));
+	assert_eq!(123456i32.into_value(), Value::Int32(123456));
 	assert_eq!(1234567890i64.into_value(), Value::Int64(1234567890));
 	assert_eq!(12345678901234567890i128.into_value(), Value::Int128(12345678901234567890));
 
 	assert_eq!(42u8.into_value(), Value::Uint1(42));
 	assert_eq!(1234u16.into_value(), Value::Uint2(1234));
-	assert_eq!(123456u32.into_value(), Value::Uint4(123456));
+	assert_eq!(123456u32.into_value(), Value::Uint32(123456));
 	assert_eq!(1234567890u64.into_value(), Value::Uint64(1234567890));
 	assert_eq!(12345678901234567890u128.into_value(), Value::Uint128(12345678901234567890));
 
-	assert_eq!(3.14f32.into_value(), Value::Float4(OrderedF32::try_from(3.14f32).unwrap()));
+	assert_eq!(3.14f32.into_value(), Value::Float32(OrderedF32::try_from(3.14f32).unwrap()));
 	assert_eq!(PI.into_value(), Value::Float64(OrderedF64::try_from(PI).unwrap()));
 
 	assert_eq!(
 		f32::NAN.into_value(),
 		Value::None {
-			inner: ValueType::Float4
+			inner: ValueType::Float32
 		}
 	);
 	assert_eq!(
@@ -49,7 +49,7 @@ fn test_into_value_strings() {
 
 #[test]
 fn test_into_value_option() {
-	assert_eq!(Some(42i32).into_value(), Value::Int4(42));
+	assert_eq!(Some(42i32).into_value(), Value::Int32(42));
 	assert_eq!(None::<i32>.into_value(), Value::none());
 	assert_eq!(Some("hello").into_value(), Value::Utf8("hello".to_string()));
 	assert_eq!(None::<&str>.into_value(), Value::none());

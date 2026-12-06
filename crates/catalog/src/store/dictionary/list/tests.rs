@@ -75,7 +75,7 @@ fn test_list_dictionaries_different_namespaces() {
 			namespace: namespace2.id(),
 			name: Fragment::internal(format!("ns2_dict_{}", i)),
 			value_type: ValueType::Uint64,
-			id_type: ValueType::Uint4,
+			id_type: ValueType::Uint32,
 		};
 		CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
 	}
@@ -120,7 +120,7 @@ fn test_list_all_dictionaries() {
 			namespace: namespace2.id(),
 			name: Fragment::internal(format!("ns2_dict_{}", i)),
 			value_type: ValueType::Uint64,
-			id_type: ValueType::Uint4,
+			id_type: ValueType::Uint32,
 		};
 		CatalogStore::create_dictionary(&mut txn, to_create).unwrap();
 	}

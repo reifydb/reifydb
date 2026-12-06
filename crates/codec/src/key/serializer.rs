@@ -36,11 +36,11 @@ pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
 	matches!(
 		ty,
 		ValueType::Bool
-			| ValueType::Float4 | ValueType::Float64
+			| ValueType::Float32 | ValueType::Float64
 			| ValueType::Int1 | ValueType::Int2
-			| ValueType::Int4 | ValueType::Int64
+			| ValueType::Int32 | ValueType::Int64
 			| ValueType::Int128 | ValueType::Uint1
-			| ValueType::Uint2 | ValueType::Uint4
+			| ValueType::Uint2 | ValueType::Uint32
 			| ValueType::Uint64 | ValueType::Uint128
 			| ValueType::Date | ValueType::DateTime
 			| ValueType::Time | ValueType::Duration
@@ -280,8 +280,8 @@ impl KeySerializer {
 				self.buffer.push(ValueKind::Bool.byte());
 				self.extend_bool(*b);
 			}
-			Value::Float4(f) => {
-				self.buffer.push(ValueKind::Float4.byte());
+			Value::Float32(f) => {
+				self.buffer.push(ValueKind::Float32.byte());
 				self.extend_f32(**f);
 			}
 			Value::Float64(f) => {
@@ -296,8 +296,8 @@ impl KeySerializer {
 				self.buffer.push(ValueKind::Int2.byte());
 				self.extend_i16(*i);
 			}
-			Value::Int4(i) => {
-				self.buffer.push(ValueKind::Int4.byte());
+			Value::Int32(i) => {
+				self.buffer.push(ValueKind::Int32.byte());
 				self.extend_i32(*i);
 			}
 			Value::Int64(i) => {
@@ -321,8 +321,8 @@ impl KeySerializer {
 				self.buffer.push(ValueKind::Uint2.byte());
 				self.extend_u16(*u);
 			}
-			Value::Uint4(u) => {
-				self.buffer.push(ValueKind::Uint4.byte());
+			Value::Uint32(u) => {
+				self.buffer.push(ValueKind::Uint32.byte());
 				self.extend_u32(*u);
 			}
 			Value::Uint64(u) => {

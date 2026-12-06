@@ -29,7 +29,7 @@ describe('transformToValueInstances', () => {
 
   it('decodes nested arrays of {type, value} pairs', () => {
     const input = [
-      { type: 'Int4', value: '42' },
+      { type: 'Int32', value: '42' },
       { type: 'Utf8', value: 'test' },
     ];
     const result = transformToValueInstances(input) as unknown[];
@@ -41,7 +41,7 @@ describe('transformToValueInstances', () => {
   it('transforms object properties recursively', () => {
     const input = {
       name: { type: 'Utf8', value: 'Alice' },
-      age: { type: 'Int4', value: '30' },
+      age: { type: 'Int32', value: '30' },
     };
     const result = transformToValueInstances(input) as Record<string, unknown>;
     expect(result.name).toBeDefined();
@@ -53,8 +53,8 @@ describe('transformToValueInstances', () => {
       {
         name: { type: 'Utf8', value: 'Alice' },
         scores: [
-          { type: 'Int4', value: '100' },
-          { type: 'Int4', value: '95' },
+          { type: 'Int32', value: '100' },
+          { type: 'Int32', value: '95' },
         ],
       },
     ];

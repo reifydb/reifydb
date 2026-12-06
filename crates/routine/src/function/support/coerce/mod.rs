@@ -21,7 +21,7 @@ pub(crate) fn read_i64(function: &Fragment, data: &ColumnView, row: usize) -> Re
 }
 
 pub(crate) fn read_i32(function: &Fragment, data: &ColumnView, row: usize) -> Result<Option<i32>, RoutineError> {
-	narrow(function, data, row, ValueType::Int4, |value| i32::try_from(value).ok())
+	narrow(function, data, row, ValueType::Int32, |value| i32::try_from(value).ok())
 }
 
 fn narrow<T>(
@@ -52,12 +52,12 @@ fn wide_at(data: &ColumnView, row: usize) -> Option<i128> {
 	match &data.data {
 		ViewData::Int1(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int2(c) => c.values().get(row).map(|&v| v as i128),
-		ViewData::Int4(c) => c.values().get(row).map(|&v| v as i128),
+		ViewData::Int32(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int64(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Int128(c) => wide_int_array::wide_at::<i128>(c, row),
 		ViewData::Uint1(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint2(c) => c.values().get(row).map(|&v| v as i128),
-		ViewData::Uint4(c) => c.values().get(row).map(|&v| v as i128),
+		ViewData::Uint32(c) => c.values().get(row).map(|&v| v as i128),
 		ViewData::Uint64(c) => c.values().get(row).map(|&v| v as i128),
 		_ => None,
 	}

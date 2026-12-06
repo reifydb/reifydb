@@ -195,7 +195,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 				.collect();
 			factory::uint2("id", vals)
 		}
-		ValueType::Uint4 => {
+		ValueType::Uint32 => {
 			let vals: Vec<u32> = ids
 				.iter()
 				.map(|id| match id {
@@ -203,7 +203,7 @@ fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(Fie
 					_ => 0,
 				})
 				.collect();
-			factory::uint4("id", vals)
+			factory::uint32("id", vals)
 		}
 		ValueType::Uint64 => {
 			let vals: Vec<u64> = ids

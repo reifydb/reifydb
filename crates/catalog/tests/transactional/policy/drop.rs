@@ -10,7 +10,7 @@ fn uncommitted_drop_is_reflected_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_drop_a");
-	t.admin("CREATE TABLE pol_drop_a::t { id: int4 }");
+	t.admin("CREATE TABLE pol_drop_a::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_drop_a_policy ON pol_drop_a::t { from: { filter { true } } }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -26,7 +26,7 @@ fn rolled_back_drop_leaves_policy_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_drop_b");
-	t.admin("CREATE TABLE pol_drop_b::t { id: int4 }");
+	t.admin("CREATE TABLE pol_drop_b::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_drop_b_policy ON pol_drop_b::t { from: { filter { true } } }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -44,7 +44,7 @@ fn committed_drop_is_invisible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_drop_c");
-	t.admin("CREATE TABLE pol_drop_c::t { id: int4 }");
+	t.admin("CREATE TABLE pol_drop_c::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_drop_c_policy ON pol_drop_c::t { from: { filter { true } } }");
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
@@ -62,7 +62,7 @@ fn uncommitted_drop_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE pol_drop_d");
-	t.admin("CREATE TABLE pol_drop_d::t { id: int4 }");
+	t.admin("CREATE TABLE pol_drop_d::t { id: int32 }");
 	t.admin("CREATE TABLE POLICY pol_drop_d_policy ON pol_drop_d::t { from: { filter { true } } }");
 
 	let mut txn1 = t.begin_admin(IdentityId::system()).unwrap();

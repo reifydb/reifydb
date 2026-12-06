@@ -4,7 +4,7 @@
 # Batch update mutation tracking — UPDATE affecting multiple rows generates one record per row
 
 CREATE NAMESPACE tbu;
-CREATE TABLE tbu::items { id: int4, status: text };
+CREATE TABLE tbu::items { id: int32, status: text };
 INSERT tbu::items [{ id: 1, status: "pending" }, { id: 2, status: "pending" }, { id: 3, status: "done" }];
 
 CREATE TEST tbu::batch_update_tracking {

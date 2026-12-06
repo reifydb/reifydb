@@ -163,7 +163,7 @@ function dispatchDelta(typeName: TypeName, rowCount: number, data: Uint8Array, r
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapSigned(v, 16));
             return vs.map((v) => v.toString());
         }
-        case "Int4": {
+        case "Int32": {
             const h = readHeader32(data, true);
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapSigned(v, 32));
             return vs.map((v) => v.toString());
@@ -183,7 +183,7 @@ function dispatchDelta(typeName: TypeName, rowCount: number, data: Uint8Array, r
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapUnsigned(v, 16));
             return vs.map((v) => v.toString());
         }
-        case "Uint4": {
+        case "Uint32": {
             const h = readHeader32(data, false);
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapUnsigned(v, 32));
             return vs.map((v) => v.toString());
@@ -203,7 +203,7 @@ function dispatchDelta(typeName: TypeName, rowCount: number, data: Uint8Array, r
             const vs = go(data, rowCount, h, readSignedDelta128, (v) => wrapUnsigned(v, 128));
             return vs.map((v) => v.toString());
         }
-        case "Float4": {
+        case "Float32": {
             const h = readHeader32(data, false);
             const vs = go(data, rowCount, h, readSignedDelta, (v) => wrapUnsigned(v, 32));
             const buf = new ArrayBuffer(4);

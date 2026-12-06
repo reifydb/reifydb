@@ -19,8 +19,8 @@ fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE s");
 	db.admin("CREATE ENUM s::status { Active, Inactive }");
-	db.admin("CREATE TABLE s::t { a: int4 }");
-	db.admin("CREATE TABLE s::e { id: int4, status: s::status }");
+	db.admin("CREATE TABLE s::t { a: int32 }");
+	db.admin("CREATE TABLE s::e { id: int32, status: s::status }");
 	db
 }
 
@@ -29,7 +29,7 @@ fn a_deferred_view_filtering_an_enum_column_by_variant_equality_serves_that_vari
 	// A query keeps only the Active row for this filter, so the view over the same query must serve that row too.
 	let db = setup();
 	let view =
-		"CREATE DEFERRED VIEW s::v { id: int4 } AS { FROM s::e | filter { status == 'active' } | map { id } }";
+		"CREATE DEFERRED VIEW s::v { id: int32 } AS { FROM s::e | filter { status == 'active' } | map { id } }";
 
 	if let Err(err) = db.try_admin(view) {
 		let diagnostic = err.diagnostic();
@@ -49,7 +49,7 @@ fn a_deferred_view_filtering_by_variant_equality_is_created_and_serves_only_that
 	// The query runs this filter, so refusing the view or letting an Inactive row through breaks the view.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW s::v { id: int4 } AS { FROM s::e | filter { status == 'active' } | map { id } }",
+		"CREATE DEFERRED VIEW s::v { id: int32 } AS { FROM s::e | filter { status == 'active' } | map { id } }",
 	);
 	db.command(
 		"INSERT s::e [{ id: 1, status: 'active' }, { id: 2, status: 'inactive' }, { id: 3, status: 'active' }]",
@@ -58,7 +58,7 @@ fn a_deferred_view_filtering_by_variant_equality_is_created_and_serves_only_that
 	assert_eq!(db.await_row_count("FROM s::v", 2, TIMEOUT), 2, "exactly the two Active rows must reach the view");
 	assert_eq!(
 		column_values(&db.query("FROM s::v | sort { id: ASC }"), "id"),
-		vec![Value::Int4(1), Value::Int4(3)],
+		vec![Value::Int32(1), Value::Int32(3)],
 		"only the Active rows may reach the view"
 	);
 }
@@ -68,7 +68,7 @@ fn a_deferred_view_testing_a_name_in_a_map_serves_the_result_for_each_row() {
 	// The flow map must resolve the name itself, otherwise every row reads false.
 	let db = setup();
 	db.admin(
-		"CREATE DEFERRED VIEW s::v { id: int4, active: bool } AS { FROM s::e | map { id, active: status == 'active' } }",
+		"CREATE DEFERRED VIEW s::v { id: int32, active: bool } AS { FROM s::e | map { id, active: status == 'active' } }",
 	);
 	db.command("INSERT s::e [{ id: 1, status: 'active' }, { id: 2, status: 'inactive' }]");
 
@@ -86,11 +86,11 @@ fn a_deferred_view_naming_an_unknown_name_is_rejected_with_the_error_its_query_r
 	for (query, view) in [
 		(
 			"FROM s::e | filter { status == 'missing' } | map { id }",
-			"CREATE DEFERRED VIEW s::v { id: int4 } AS { FROM s::e | filter { status == 'missing' } | map { id } }",
+			"CREATE DEFERRED VIEW s::v { id: int32 } AS { FROM s::e | filter { status == 'missing' } | map { id } }",
 		),
 		(
 			"FROM s::e | map { id, active: status == 'missing' }",
-			"CREATE DEFERRED VIEW s::v { id: int4, active: bool } AS { FROM s::e | map { id, active: status == 'missing' } }",
+			"CREATE DEFERRED VIEW s::v { id: int32, active: bool } AS { FROM s::e | map { id, active: status == 'missing' } }",
 		),
 	] {
 		let db = setup();

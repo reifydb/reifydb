@@ -42,12 +42,12 @@ use reifydb_value::{
 
 const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
-	type_constraint: TypeConstraint::unconstrained(ValueType::Int4),
+	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "group key",
 }];
 
 const NOSTATE_VIEW: &str =
-	"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY nostate_probe{} WITH { drop: 2s } }";
+	"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY nostate_probe{} WITH { drop: 2s } }";
 
 struct NostateProbe;
 
@@ -135,7 +135,7 @@ fn memory() -> TestDb {
 fn event_time_source(db: &TestDb) {
 	// A managed apply is refused with FLOW_073 unless its source carries event time, which would mask FLOW_072.
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4, g: int4, ts: datetime } with { time: event(ts) }");
+	db.admin("CREATE TABLE app::t { id: int32, g: int32, ts: datetime } with { time: event(ts) }");
 }
 
 #[test]
@@ -158,7 +158,8 @@ fn a_managed_apply_without_forget_fails_the_create() {
 	let db = memory();
 	event_time_source(&db);
 
-	let Err(err) = db.try_admin("CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY managed_probe{} }")
+	let Err(err) =
+		db.try_admin("CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY managed_probe{} }")
 	else {
 		panic!("a managed apply without forget must be refused at create");
 	};
@@ -174,7 +175,7 @@ fn a_managed_apply_with_zero_forget_creates() {
 	event_time_source(&db);
 
 	let created = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY managed_probe{} WITH { forget: 0s } }",
+		"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY managed_probe{} WITH { forget: 0s } }",
 	);
 
 	assert!(created.is_ok(), "a managed apply with zero forget must create: {created:?}");
@@ -187,7 +188,7 @@ fn a_managed_apply_with_only_drop_fails_the_create() {
 	event_time_source(&db);
 
 	let Err(err) = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY managed_probe{} WITH { drop: 2s } }",
+		"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY managed_probe{} WITH { drop: 2s } }",
 	) else {
 		panic!("a managed apply with only a drop must be refused at create");
 	};
@@ -204,7 +205,7 @@ fn an_unmanaged_apply_refuses_forget_and_accepts_drop() {
 	event_time_source(&db);
 
 	let Err(err) = db.try_admin(
-		"CREATE DEFERRED VIEW app::f { g: int4 } AS { FROM app::t APPLY unmanaged_probe{} WITH { forget: 1h } }",
+		"CREATE DEFERRED VIEW app::f { g: int32 } AS { FROM app::t APPLY unmanaged_probe{} WITH { forget: 1h } }",
 	) else {
 		panic!("an unmanaged apply with a forget must be refused at create");
 	};
@@ -212,7 +213,7 @@ fn an_unmanaged_apply_refuses_forget_and_accepts_drop() {
 	assert_eq!(diagnostic.code, "FLOW_080", "{diagnostic:?}");
 
 	let created = db.try_admin(
-		"CREATE DEFERRED VIEW app::d { g: int4 } AS { FROM app::t APPLY unmanaged_probe{} WITH { drop: 2s } }",
+		"CREATE DEFERRED VIEW app::d { g: int32 } AS { FROM app::t APPLY unmanaged_probe{} WITH { drop: 2s } }",
 	);
 	assert!(created.is_ok(), "an unmanaged apply with a drop must create: {created:?}");
 }
@@ -224,7 +225,7 @@ fn an_unmanaged_apply_with_a_with_block_creates_without_a_with_check() {
 	event_time_source(&db);
 
 	let created = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY unmanaged_probe{} WITH { drop: 2s } }",
+		"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY unmanaged_probe{} WITH { drop: 2s } }",
 	);
 
 	assert!(created.is_ok(), "an unmanaged apply takes its with block untouched: {created:?}");
@@ -258,7 +259,7 @@ fn an_unmanaged_apply_with_a_window_fails_the_create() {
 	event_time_source(&db);
 
 	let Err(err) = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY unmanaged_probe{} WITH { window: tumbling, duration: 5s } }",
+		"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY unmanaged_probe{} WITH { window: tumbling, duration: 5s } }",
 	) else {
 		panic!("an unmanaged apply that takes no window must be refused with one");
 	};
@@ -271,7 +272,7 @@ fn seal_order_source(db: &TestDb) {
 	// The lookup needs a partitioned event time table, otherwise the view is refused before the seal order check.
 	event_time_source(db);
 	db.admin(
-		"CREATE TABLE app::d { g: int4, a: int4, ts: datetime } with { partition: { by: { g } }, time: event(ts) }",
+		"CREATE TABLE app::d { g: int32, a: int32, ts: datetime } with { partition: { by: { g } }, time: event(ts) }",
 	);
 }
 
@@ -282,7 +283,7 @@ fn an_unmanaged_apply_sealing_sooner_than_a_lookup_above_it_fails_the_create() {
 	seal_order_source(&db);
 
 	let Err(err) = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t INNER LOOKUP { FROM app::d } AS x USING (g, x.g) WITH { emit: false, forget: { left: 20s } } APPLY unmanaged_probe{} WITH { drop: 10s } }",
+		"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t INNER LOOKUP { FROM app::d } AS x USING (g, x.g) WITH { emit: false, forget: { left: 20s } } APPLY unmanaged_probe{} WITH { drop: 10s } }",
 	) else {
 		panic!("an unmanaged apply sealing after 10s below a lookup sealing after 20s must be refused");
 	};
@@ -298,7 +299,7 @@ fn a_lookup_sealing_sooner_than_an_unmanaged_apply_above_it_fails_the_create() {
 	seal_order_source(&db);
 
 	let Err(err) = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t APPLY unmanaged_probe{} WITH { drop: 20s } INNER LOOKUP { FROM app::d } AS x USING (g, x.g) WITH { emit: false, forget: { left: 10s } } }",
+		"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t APPLY unmanaged_probe{} WITH { drop: 20s } INNER LOOKUP { FROM app::d } AS x USING (g, x.g) WITH { emit: false, forget: { left: 10s } } }",
 	) else {
 		panic!("a lookup sealing after 10s below an unmanaged apply sealing after 20s must be refused");
 	};
@@ -314,14 +315,14 @@ fn an_unmanaged_apply_sealing_as_late_as_a_lookup_above_it_creates() {
 	seal_order_source(&db);
 
 	let created = db.try_admin(
-		"CREATE DEFERRED VIEW app::v { g: int4 } AS { FROM app::t INNER LOOKUP { FROM app::d } AS x USING (g, x.g) WITH { emit: false, forget: { left: 10s } } APPLY unmanaged_probe{} WITH { drop: 10s } }",
+		"CREATE DEFERRED VIEW app::v { g: int32 } AS { FROM app::t INNER LOOKUP { FROM app::d } AS x USING (g, x.g) WITH { emit: false, forget: { left: 10s } } APPLY unmanaged_probe{} WITH { drop: 10s } }",
 	);
 
 	assert!(created.is_ok(), "an unmanaged apply with the same seal as the lookup above must create: {created:?}");
 }
 
 fn three_lookups(first: &str, second: &str, third: &str) -> String {
-	format!("CREATE DEFERRED VIEW app::v {{ g: int4 }} AS {{ FROM app::t \
+	format!("CREATE DEFERRED VIEW app::v {{ g: int32 }} AS {{ FROM app::t \
 		 INNER LOOKUP {{ FROM app::d }} AS x USING (g, x.g) WITH {{ emit: false, forget: {{ left: {first} }} }} \
 		 INNER LOOKUP {{ FROM app::d }} AS y USING (g, y.g) WITH {{ emit: false, forget: {{ left: {second} }} }} \
 		 INNER LOOKUP {{ FROM app::d }} AS z USING (g, z.g) WITH {{ emit: false, forget: {{ left: {third} }} }} \
@@ -495,7 +496,7 @@ fn windowed_memory() -> TestDb {
 }
 
 fn view(name: &str, apply: &str) -> String {
-	format!("CREATE DEFERRED VIEW app::{name} {{ g: int4 }} AS {{ FROM app::t APPLY {apply} }}")
+	format!("CREATE DEFERRED VIEW app::{name} {{ g: int32 }} AS {{ FROM app::t APPLY {apply} }}")
 }
 
 fn refused_code(db: &TestDb, apply: &str) -> String {

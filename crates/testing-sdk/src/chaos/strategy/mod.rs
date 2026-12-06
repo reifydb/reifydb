@@ -49,7 +49,7 @@ impl RowContent {
 	pub fn f64(&self, name: &str) -> Option<f64> {
 		match self.fields.get(name)? {
 			Value::Float64(of) => Some(of.value()),
-			Value::Float4(of) => Some(of.value() as f64),
+			Value::Float32(of) => Some(of.value() as f64),
 			_ => None,
 		}
 	}
@@ -57,7 +57,7 @@ impl RowContent {
 	pub fn u64(&self, name: &str) -> Option<u64> {
 		match self.fields.get(name)? {
 			Value::Uint64(v) => Some(*v),
-			Value::Uint4(v) => Some(*v as u64),
+			Value::Uint32(v) => Some(*v as u64),
 			Value::Uint2(v) => Some(*v as u64),
 			Value::Uint1(v) => Some(*v as u64),
 			_ => None,
@@ -67,7 +67,7 @@ impl RowContent {
 	pub fn i64(&self, name: &str) -> Option<i64> {
 		match self.fields.get(name)? {
 			Value::Int64(v) => Some(*v),
-			Value::Int4(v) => Some(*v as i64),
+			Value::Int32(v) => Some(*v as i64),
 			Value::Int2(v) => Some(*v as i64),
 			Value::Int1(v) => Some(*v as i64),
 			_ => None,
@@ -203,7 +203,7 @@ pub mod samplers {
 	}
 
 	pub fn u32_range(range: Range<u32>) -> ColumnSampler {
-		Arc::new(move |rng| Value::uint4(rng.random_range(range.clone())))
+		Arc::new(move |rng| Value::uint32(rng.random_range(range.clone())))
 	}
 
 	pub fn datetime_range(range: Range<DateTime>) -> ColumnSampler {

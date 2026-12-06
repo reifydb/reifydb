@@ -12,10 +12,10 @@ fn a_deferred_view_calling_a_script_udf_is_rejected_when_it_is_created() {
 	// The flow evaluates without the script's udfs, so an accepted view aborts the flow worker on its first row.
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { g: int4, a: int4 }");
+	db.admin("CREATE TABLE app::t { g: int32, a: int32 }");
 
 	let created = db.try_admin(
-		"UDF twice ($x: int4): int2 { RETURN $x * 2 }; CREATE DEFERRED VIEW app::v { g: int4, x: int2 } AS { FROM app::t | map { g, x: twice(a) } }",
+		"UDF twice ($x: int32): int2 { RETURN $x * 2 }; CREATE DEFERRED VIEW app::v { g: int32, x: int2 } AS { FROM app::t | map { g, x: twice(a) } }",
 	);
 
 	let Err(err) = created else {

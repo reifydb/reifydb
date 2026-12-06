@@ -77,7 +77,7 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_gate_drops_none_false_and_non_boolean_rows() {
 	// Only true may open the gate, and between must answer per row over a nullable column.
-	let rows = batch(vec![factory::int4_optional("a", [Some(1), None, Some(5)])]).unwrap();
+	let rows = batch(vec![factory::int32_optional("a", [Some(1), None, Some(5)])]).unwrap();
 
 	let out = apply(&mut gate("a between 2 and 10"), insert(rows.clone())).unwrap();
 	assert_eq!(inserted(&out, "a"), vec!["5"]);
@@ -90,7 +90,7 @@ fn the_gate_drops_none_false_and_non_boolean_rows() {
 fn a_type_mismatch_builds_the_gate_and_fails_every_apply_even_on_all_none() {
 	// The error must come back on every apply, otherwise a later batch opens a broken gate.
 	let mut operator = gate("a > 'x'");
-	let rows = batch(vec![factory::none_typed("a", ValueType::Int4, 2)]).unwrap();
+	let rows = batch(vec![factory::none_typed("a", ValueType::Int32, 2)]).unwrap();
 
 	let first = apply(&mut operator, insert(rows.clone())).unwrap_err();
 	let second = apply(&mut operator, insert(rows)).unwrap_err();

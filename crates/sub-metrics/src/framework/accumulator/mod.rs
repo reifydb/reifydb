@@ -329,7 +329,7 @@ fn micros_duration(micros: f64) -> Result<Duration, ValueError> {
 fn reading_value(reading: &Reading, target: &ValueType) -> Result<Value, ValueError> {
 	match target {
 		ValueType::Uint2 => Ok(Value::Uint2(reading.as_f64() as u16)),
-		ValueType::Uint4 => Ok(Value::Uint4(reading.as_f64() as u32)),
+		ValueType::Uint32 => Ok(Value::Uint32(reading.as_f64() as u32)),
 		ValueType::Uint64 => Ok(Value::Uint64(reading.as_f64() as u64)),
 		ValueType::Duration => match reading {
 			Reading::Duration(duration) => Ok(Value::Duration(*duration)),
@@ -352,7 +352,7 @@ fn reading_value(reading: &Reading, target: &ValueType) -> Result<Value, ValueEr
 fn zero_value(target: &ValueType) -> Result<Value, ValueError> {
 	Ok(match target {
 		ValueType::Uint2 => Value::Uint2(0),
-		ValueType::Uint4 => Value::Uint4(0),
+		ValueType::Uint32 => Value::Uint32(0),
 		ValueType::Uint64 => Value::Uint64(0),
 		ValueType::Duration => Value::Duration(Duration::zero()),
 		ValueType::Utf8 => Value::Utf8(String::new()),

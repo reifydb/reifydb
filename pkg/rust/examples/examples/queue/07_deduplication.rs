@@ -18,8 +18,8 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		CREATE QUEUE jobs::receipts {
-			order_id: int4,
-			amount: int4
+			order_id: int32,
+			amount: int32
 		} WITH { fifo: {}, deduplicate: { by: {order_id}, ttl: 30d } };
 		"#,
 		Params::None,

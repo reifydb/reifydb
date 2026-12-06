@@ -1,0 +1,12 @@
+# Generated from: value_types.tap.md#int32_bounds
+# Test: store and read back int32
+
+admin 'DROP NAMESPACE IF EXISTS vt_int32_bounds CASCADE; CREATE NAMESPACE vt_int32_bounds; CREATE TABLE vt_int32_bounds::t { id: int32, v: int32 }; INSERT vt_int32_bounds::t [{ id: 1, v: -2147483648 }, { id: 2, v: 2147483647 }]; OUTPUT FROM vt_int32_bounds::t SORT { id: asc }'
+---
+> +-----------+------+---------------+
+> |  #rownum  |  id  |       v       |
+> +-----------+------+---------------+
+> |     1     |  1   |  -2147483648  |
+> |     2     |  2   |  2147483647   |
+> +-----------+------+---------------+
+>

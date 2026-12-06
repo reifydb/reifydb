@@ -73,7 +73,7 @@ fn reconnect_transparently_resubscribes_standalone() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("reconn_grpc_std");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 		let mut sub = client
 			.subscribe(&[SubscribeItem::new(
 				&format!("from test::{}", table),
@@ -117,8 +117,8 @@ fn reconnect_resubscribes_every_item_of_one_call() {
 
 		let table_a = unique_table_name("reconn_grpc_call_a");
 		let table_b = unique_table_name("reconn_grpc_call_b");
-		create_test_table(&client, &table_a, &[("id", "int4")]).await.unwrap();
-		create_test_table(&client, &table_b, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table_a, &[("id", "int32")]).await.unwrap();
+		create_test_table(&client, &table_b, &[("id", "int32")]).await.unwrap();
 		let query_a = format!("from test::{}", table_a);
 		let query_b = format!("from test::{}", table_b);
 		let mut handles = client
@@ -143,12 +143,12 @@ fn reconnect_resubscribes_every_item_of_one_call() {
 		assert!(!after_b.changes.is_empty(), "the resubscribe should replay table B's row");
 		assert_eq!(
 			find_column(&after_a.changes[0].frame, "id").unwrap().get_value(0),
-			Value::Int4(1),
+			Value::Int32(1),
 			"handle 0 must replay its own table's row"
 		);
 		assert_eq!(
 			find_column(&after_b.changes[0].frame, "id").unwrap().get_value(0),
-			Value::Int4(2),
+			Value::Int32(2),
 			"handle 1 must replay its own table's row"
 		);
 		assert_eq!(handles[0].subscription_id(), id_a, "handle 0 keeps its id across the reconnect");
@@ -193,7 +193,7 @@ fn unsubscribe_after_a_reconnect_ends_the_live_server_subscription() {
 				.unwrap();
 		client.authenticate("mysecrettoken");
 		let table = unique_table_name("reconn_grpc_unsub");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 		let baseline = server_subscriptions(&client).await;
 		let sub = client
 			.subscribe(&[SubscribeItem::new(
@@ -234,7 +234,7 @@ fn request_fails_with_connection_lost_after_disconnect() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("reconn_grpc_reject");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		// Refuse reconnection, then drop the live connection.
 		proxy.pause();
@@ -267,7 +267,7 @@ fn backoff_is_exponential_then_attempts_are_exhausted() {
 		client.authenticate("mysecrettoken");
 
 		let table = unique_table_name("reconn_grpc_exhaust");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 		let mut sub = client
 			.subscribe(&[SubscribeItem::new(
 				&format!("from test::{}", table),

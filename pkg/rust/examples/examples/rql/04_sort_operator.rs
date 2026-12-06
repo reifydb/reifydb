@@ -14,12 +14,12 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table store::products {
-			id: int4,
+			id: int32,
 			name: utf8,
 			category: utf8,
 			price: float64,
-			stock: int4,
-			rating: float4
+			stock: int32,
+			rating: float32
 		}
 		"#,
 		Params::None,

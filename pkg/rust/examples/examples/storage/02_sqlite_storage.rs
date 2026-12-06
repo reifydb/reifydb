@@ -41,7 +41,7 @@ fn main() {
 			.admin_as_root(
 				r#"
 			create table store::products {
-				id: int4,
+				id: int32,
 				name: utf8,
 				price: float64,
 				in_stock: bool

@@ -153,7 +153,7 @@ fn a_generator_procedure_is_allowed_by_a_permissive_call_policy() {
 fn seeded_open_builtins_are_callable_on_a_fresh_database() {
 	// A missing or misnamed seed policy shows up here and nowhere else.
 	let (t, alice) = bootstrapped();
-	t.admin("CREATE TABLE gq { id: int4 }");
+	t.admin("CREATE TABLE gq { id: int32 }");
 
 	for rql in [
 		"CALL rql::tokenize('FROM system::namespaces')",
@@ -237,7 +237,7 @@ fn event_engine() -> (TestEngine, IdentityId) {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::audit { kind: utf8 }");
-	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int4 } }");
+	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 	t.admin(
 		"CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced { INSERT ns::audit [{ kind: 'placed' }] }",
 	);

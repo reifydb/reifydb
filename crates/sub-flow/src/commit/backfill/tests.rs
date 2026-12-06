@@ -113,8 +113,8 @@ fn backfill_and_commit(te: &TestEngine) -> (CommitVersion, FlowMaterialization) 
 fn a_backfill_reset_removes_every_ring_metadata_row_of_the_view() {
 	let te = TestEngine::builder().with_commit_queue().build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4, val: int4 } AS { FROM app::t MAP { id, val } }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t MAP { id, val } }");
 	let engine = te.inner().clone();
 	let mut query = engine.begin_query(IdentityId::system()).expect("query");
 	let flow = engine
@@ -173,9 +173,9 @@ fn a_backfill_reset_removes_every_ring_metadata_row_of_the_view() {
 fn a_backfill_over_existing_rows_commits_them_and_advances_the_materialized_through() {
 	let te = TestEngine::builder().with_commit_queue().build();
 	te.admin("CREATE NAMESPACE app");
-	te.admin("CREATE TABLE app::t { id: int4, val: int4 }");
+	te.admin("CREATE TABLE app::t { id: int32, val: int32 }");
 	te.command("INSERT app::t [{id: 1, val: 10}, {id: 2, val: 20}, {id: 3, val: 30}]");
-	te.admin("CREATE DEFERRED VIEW app::v { id: int4, val: int4 } AS { FROM app::t MAP { id, val } }");
+	te.admin("CREATE DEFERRED VIEW app::v { id: int32, val: int32 } AS { FROM app::t MAP { id, val } }");
 
 	let (version, materialization) = backfill_and_commit(&te);
 

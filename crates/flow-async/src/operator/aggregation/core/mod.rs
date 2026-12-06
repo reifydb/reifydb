@@ -147,7 +147,7 @@ pub enum SlotColumn {
 	Float64(Float64Array),
 	Int1(Int8Array),
 	Int2(Int16Array),
-	Int4(Int32Array),
+	Int32(Int32Array),
 	Int64(Int64Array),
 	Int128(FixedSizeBinaryArray),
 	Array(FieldRef, ArrayRef),
@@ -202,9 +202,11 @@ impl SlotRow {
 			SlotColumn::Int2(a) => Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int2, || {
 				primitive::get_value(a, self.row)
 			}))),
-			SlotColumn::Int4(a) => Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int4, || {
-				primitive::get_value(a, self.row)
-			}))),
+			SlotColumn::Int32(a) => {
+				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int32, || {
+					primitive::get_value(a, self.row)
+				})))
+			}
 			SlotColumn::Int64(a) => {
 				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int64, || {
 					primitive::get_value(a, self.row)

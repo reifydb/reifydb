@@ -1,0 +1,11 @@
+# Generated from: params_named.tap.md#uint32_param
+# Test: Named parameter with UINT32 type
+
+command_named 'MAP {result: $uint32_val}' 'uint32_val=4294967295'
+---
+> +--------------+
+> |    result    |
+> +--------------+
+> |  4294967295  |
+> +--------------+
+>

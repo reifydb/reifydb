@@ -72,7 +72,7 @@ fn test_multiple_fields() {
 fn test_mixed_with_static_fields() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Bool, ValueType::Blob, ValueType::Int4, ValueType::Blob],
+		&[ValueType::Bool, ValueType::Blob, ValueType::Int32, ValueType::Blob],
 	);
 	let mut row = shape.allocate_pod();
 

@@ -3,7 +3,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it} from "vitest";
 import {Client, WsClient} from "../../../src";
 import {waitForDatabase} from "../setup";
-import {Shape, Utf8Value, Int4Value, InferShape} from "@reifydb/core";
+import {Shape, Utf8Value, Int32Value, InferShape} from "@reifydb/core";
 
 // Define the shape once
 const versionShape = Shape.object({
@@ -87,7 +87,7 @@ describe.each([
         it('should handle mixed primitive types correctly', async () => {
             const shape = Shape.object({
                 str_val: Shape.string(),
-                int_val: Shape.int4(),
+                int_val: Shape.int32(),
                 bool_val: Shape.bool(),
                 float_val: Shape.float64()
             });
@@ -147,7 +147,7 @@ describe.each([
         it('should keep Value objects when using value shape', async () => {
             const valueShape = Shape.object({
                 name: Shape.utf8Value(),
-                count: Shape.int4Value()
+                count: Shape.int32Value()
             });
 
             const result = await wsClient.admin(
@@ -164,9 +164,9 @@ describe.each([
             // Check that values are Value objects
             expect(row.name).toBeInstanceOf(Utf8Value);
             // The server sends 42 as Int1, the narrowest type it fits. The value shape names the
-            // type the caller wants to hold, and Int4 holds every Int1, so the shape is honoured.
-            expect(row.count).toBeInstanceOf(Int4Value);
-            expect(row.count.type).toBe('Int4');
+            // type the caller wants to hold, and Int32 holds every Int1, so the shape is honoured.
+            expect(row.count).toBeInstanceOf(Int32Value);
+            expect(row.count.type).toBe('Int32');
             
             // Verify they have valueOf methods
             expect(typeof row.name.valueOf).toBe('function');

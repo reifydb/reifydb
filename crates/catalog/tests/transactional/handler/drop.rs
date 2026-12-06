@@ -13,8 +13,8 @@ fn uncommitted_drop_is_reflected_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_drop_a");
-	t.admin("CREATE EVENT hns_drop_a::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_drop_a::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_drop_a::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_drop_a::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_drop_a::h1 ON hns_drop_a::evt::Foo { INSERT hns_drop_a::sink [{ id: 1 }] }");
 
 	let variant_ref = {
@@ -52,8 +52,8 @@ fn rolled_back_drop_leaves_handler_intact() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_drop_b");
-	t.admin("CREATE EVENT hns_drop_b::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_drop_b::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_drop_b::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_drop_b::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_drop_b::h1 ON hns_drop_b::evt::Foo { INSERT hns_drop_b::sink [{ id: 1 }] }");
 
 	let variant_ref = {
@@ -90,8 +90,8 @@ fn committed_drop_is_invisible_in_new_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_drop_c");
-	t.admin("CREATE EVENT hns_drop_c::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_drop_c::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_drop_c::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_drop_c::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_drop_c::h1 ON hns_drop_c::evt::Foo { INSERT hns_drop_c::sink [{ id: 1 }] }");
 
 	let variant_ref = {
@@ -128,8 +128,8 @@ fn uncommitted_drop_is_isolated_from_concurrent_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE hns_drop_d");
-	t.admin("CREATE EVENT hns_drop_d::evt { Foo { id: int4 } }");
-	t.admin("CREATE TABLE hns_drop_d::sink { id: int4 }");
+	t.admin("CREATE EVENT hns_drop_d::evt { Foo { id: int32 } }");
+	t.admin("CREATE TABLE hns_drop_d::sink { id: int32 }");
 	t.admin("CREATE HANDLER hns_drop_d::h1 ON hns_drop_d::evt::Foo { INSERT hns_drop_d::sink [{ id: 1 }] }");
 
 	let variant_ref = {

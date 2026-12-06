@@ -8,7 +8,7 @@ use std::{
 
 use arrow_array::{Array, ArrayRef, Float64Array};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{decimal, float64, from_many, int4};
+use reifydb_core::value::column::factory::{decimal, float64, from_many, int32};
 use reifydb_routine::function::math::{
 	abs::Abs, acos::Acos, approx_float64::ApproxFloat8, asin::Asin, atan::Atan, atan2::Atan2, avg::Avg, ceil::Ceil,
 	clamp::Clamp, cos::Cos, count::Count, euler::Euler, exp::Exp, floor::Floor, gcd::Gcd, lcm::Lcm, log::Log,
@@ -62,7 +62,7 @@ fn nones(inner: ValueType, count: usize) -> Vec<Value> {
 }
 
 fn ints() -> (FieldRef, ArrayRef) {
-	int4("ints", [1, -2, 3, 4])
+	int32("ints", [1, -2, 3, 4])
 }
 
 fn floats() -> (FieldRef, ArrayRef) {
@@ -103,7 +103,7 @@ fn assert_none_wrong(wrong: Vec<String>) {
 #[test]
 fn unary_constant_fills_every_row() {
 	// Otherwise a 1-row constant answers 1 row, or reads past its end and turns rows 1.. into none.
-	let float_constants = [Value::float64(0.5), Value::Int4(1), none_of(ValueType::Float64)];
+	let float_constants = [Value::float64(0.5), Value::Int32(1), none_of(ValueType::Float64)];
 	let mut wrong = Vec::new();
 	for constant in &float_constants {
 		let c = std::slice::from_ref(constant);
@@ -134,7 +134,7 @@ fn unary_constant_fills_every_row() {
 fn unary_decimal_and_integer_constant_fills_every_row() {
 	// Decimal paths iterate the decoded values and integer paths pass the input through, both of constant length.
 	let mut wrong = Vec::new();
-	for constant in [Value::Decimal(dec("-1.75")), Value::Int4(-7)] {
+	for constant in [Value::Decimal(dec("-1.75")), Value::Int32(-7)] {
 		let c = std::slice::from_ref(&constant);
 		let cols = [decimals()];
 		wrong.extend(mismatches("abs", &Abs::new(), &cols, c));
@@ -153,17 +153,17 @@ fn binary_constant_in_either_argument_matches_repeated() {
 	let floats2 = [floats(), float64("x", [2.0, -1.5, 0.25, 3.0])];
 	wrong.extend(mismatches("atan2", &Atan2::new(), &floats2, &[Value::float64(1.5), Value::float64(-0.5)]));
 	wrong.extend(mismatches("atan2", &Atan2::new(), &floats2, &nones(ValueType::Float64, 2)));
-	let ints2 = [ints(), int4("b", [6, 4, 9, 10])];
-	let int_constants = [Value::Int4(12), Value::Int4(8)];
+	let ints2 = [ints(), int32("b", [6, 4, 9, 10])];
+	let int_constants = [Value::Int32(12), Value::Int32(8)];
 	wrong.extend(mismatches("gcd", &Gcd::new(), &ints2, &int_constants));
-	wrong.extend(mismatches("gcd", &Gcd::new(), &ints2, &nones(ValueType::Int4, 2)));
+	wrong.extend(mismatches("gcd", &Gcd::new(), &ints2, &nones(ValueType::Int32, 2)));
 	wrong.extend(mismatches("lcm", &Lcm::new(), &ints2, &int_constants));
-	wrong.extend(mismatches("lcm", &Lcm::new(), &ints2, &nones(ValueType::Int4, 2)));
+	wrong.extend(mismatches("lcm", &Lcm::new(), &ints2, &nones(ValueType::Int32, 2)));
 	wrong.extend(mismatches("mod", &Modulo::new(), &ints2, &int_constants));
-	wrong.extend(mismatches("mod", &Modulo::new(), &ints2, &nones(ValueType::Int4, 2)));
-	let pow_ints = [ints(), int4("e", [0, 1, 2, 3])];
-	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &[Value::Int4(3), Value::Int4(2)]));
-	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &nones(ValueType::Int4, 2)));
+	wrong.extend(mismatches("mod", &Modulo::new(), &ints2, &nones(ValueType::Int32, 2)));
+	let pow_ints = [ints(), int32("e", [0, 1, 2, 3])];
+	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &[Value::Int32(3), Value::Int32(2)]));
+	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &nones(ValueType::Int32, 2)));
 	wrong.extend(mismatches("power", &Power::new(), &floats2, &[Value::float64(2.0), Value::float64(0.5)]));
 	let pow_decimals =
 		[decimals(), decimal("e", Precision::new(6), Scale::new(2), [dec("1"), dec("2"), dec("0"), dec("3")])];
@@ -180,9 +180,14 @@ fn binary_constant_in_either_argument_matches_repeated() {
 fn clamp_constant_in_any_argument_matches_repeated() {
 	// Otherwise clamp answers as many rows as the value argument, or none for rows past a 1-row bound.
 	let mut wrong = Vec::new();
-	let int_cols = [int4("v", [1, 5, 9, -3]), int4("lo", [0, 1, 2, -5]), int4("hi", [10, 8, 9, 3])];
-	wrong.extend(mismatches("clamp", &Clamp::new(), &int_cols, &[Value::Int4(4), Value::Int4(2), Value::Int4(6)]));
-	wrong.extend(mismatches("clamp", &Clamp::new(), &int_cols, &nones(ValueType::Int4, 3)));
+	let int_cols = [int32("v", [1, 5, 9, -3]), int32("lo", [0, 1, 2, -5]), int32("hi", [10, 8, 9, 3])];
+	wrong.extend(mismatches(
+		"clamp",
+		&Clamp::new(),
+		&int_cols,
+		&[Value::Int32(4), Value::Int32(2), Value::Int32(6)],
+	));
+	wrong.extend(mismatches("clamp", &Clamp::new(), &int_cols, &nones(ValueType::Int32, 3)));
 	let float_cols = [floats(), float64("lo", [0.0, -1.0, 0.5, 0.0]), float64("hi", [1.0, 0.0, 0.6, 0.2])];
 	wrong.extend(mismatches(
 		"clamp",
@@ -199,25 +204,30 @@ fn clamp_constant_in_any_argument_matches_repeated() {
 fn round_constant_value_or_digits_matches_repeated() {
 	// The digits argument must be read per row and a constant value must still fill every row.
 	let mut wrong = Vec::new();
-	let digits = int4("digits", [0, 1, 2, 3]);
+	let digits = int32("digits", [0, 1, 2, 3]);
 	wrong.extend(mismatches(
 		"round",
 		&Round::new(),
 		&[floats(), digits.clone()],
-		&[Value::float64(1.23456), Value::Int4(2)],
+		&[Value::float64(1.23456), Value::Int32(2)],
 	));
 	wrong.extend(mismatches(
 		"round",
 		&Round::new(),
 		&[decimals(), digits.clone()],
-		&[Value::Decimal(dec("1.2345")), Value::Int4(1)],
+		&[Value::Decimal(dec("1.2345")), Value::Int32(1)],
 	));
-	wrong.extend(mismatches("round", &Round::new(), &[ints(), digits.clone()], &[Value::Int4(7), Value::Int4(1)]));
+	wrong.extend(mismatches(
+		"round",
+		&Round::new(),
+		&[ints(), digits.clone()],
+		&[Value::Int32(7), Value::Int32(1)],
+	));
 	wrong.extend(mismatches(
 		"round",
 		&Round::new(),
 		&[floats(), digits],
-		&[none_of(ValueType::Float64), none_of(ValueType::Int4)],
+		&[none_of(ValueType::Float64), none_of(ValueType::Int32)],
 	));
 	assert_none_wrong(wrong);
 }
@@ -226,9 +236,9 @@ fn round_constant_value_or_digits_matches_repeated() {
 fn variadic_constant_in_any_argument_matches_repeated() {
 	// Row-wise min, max, avg, sum and count must see a 1-row argument in every row, not only row 0.
 	let mut wrong = Vec::new();
-	let ints2 = [ints(), int4("b", [6, -4, 2, 10])];
-	let consts = [Value::Int4(3), Value::Int4(-1)];
-	let nones = [none_of(ValueType::Int4), none_of(ValueType::Int4)];
+	let ints2 = [ints(), int32("b", [6, -4, 2, 10])];
+	let consts = [Value::Int32(3), Value::Int32(-1)];
+	let nones = [none_of(ValueType::Int32), none_of(ValueType::Int32)];
 	for constants in [&consts, &nones] {
 		wrong.extend(mismatches("min", &Min::new(), &ints2, constants));
 		wrong.extend(mismatches("max", &Max::new(), &ints2, constants));

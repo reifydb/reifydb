@@ -29,9 +29,9 @@ fn committed_flow_id(t: &TestEngine, catalog: &Catalog, namespace: &str) -> Flow
 
 fn create_view(t: &TestEngine, namespace: &str) {
 	t.admin(&format!("CREATE NAMESPACE {namespace}"));
-	t.admin(&format!("CREATE TABLE {namespace}::src {{ id: int4 }}"));
+	t.admin(&format!("CREATE TABLE {namespace}::src {{ id: int32 }}"));
 	t.admin(&format!(
-		"CREATE DEFERRED VIEW {namespace}::v {{ id: int4 }} AS {{ FROM {namespace}::src FILTER {{ id > 0 }} MAP {{ id: id }} }}"
+		"CREATE DEFERRED VIEW {namespace}::v {{ id: int32 }} AS {{ FROM {namespace}::src FILTER {{ id > 0 }} MAP {{ id: id }} }}"
 	));
 }
 
@@ -41,10 +41,10 @@ fn committed_entry_is_cached_from_its_version_on() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_cache_a");
-	t.admin("CREATE TABLE fns_cache_a::src { id: int4 }");
+	t.admin("CREATE TABLE fns_cache_a::src { id: int32 }");
 	let before_create = t.begin_query(IdentityId::system()).unwrap();
 	t.admin(
-		"CREATE DEFERRED VIEW fns_cache_a::v { id: int4 } AS { FROM fns_cache_a::src FILTER { id > 0 } MAP { id: id } }",
+		"CREATE DEFERRED VIEW fns_cache_a::v { id: int32 } AS { FROM fns_cache_a::src FILTER { id > 0 } MAP { id: id } }",
 	);
 	let flow_id = committed_flow_id(&t, &catalog, "fns_cache_a");
 

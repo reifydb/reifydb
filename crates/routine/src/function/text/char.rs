@@ -64,7 +64,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextChar {
 			ViewData::Int2(c) => convert_to_char(ctx, row_count, |i| {
 				c.values().get(row_of(c.values().len(), i)).map(|&v| v as i128)
 			})?,
-			ViewData::Int4(c) => convert_to_char(ctx, row_count, |i| {
+			ViewData::Int32(c) => convert_to_char(ctx, row_count, |i| {
 				c.values().get(row_of(c.values().len(), i)).map(|&v| v as i128)
 			})?,
 			ViewData::Int64(c) => convert_to_char(ctx, row_count, |i| {
@@ -76,7 +76,7 @@ impl<'a> Routine<FunctionContext<'a>> for TextChar {
 			ViewData::Uint2(c) => convert_to_char(ctx, row_count, |i| {
 				c.values().get(row_of(c.values().len(), i)).map(|&v| v as i128)
 			})?,
-			ViewData::Uint4(c) => convert_to_char(ctx, row_count, |i| {
+			ViewData::Uint32(c) => convert_to_char(ctx, row_count, |i| {
 				c.values().get(row_of(c.values().len(), i)).map(|&v| v as i128)
 			})?,
 			_ => {
@@ -86,11 +86,11 @@ impl<'a> Routine<FunctionContext<'a>> for TextChar {
 					expected: vec![
 						ValueType::Int1,
 						ValueType::Int2,
-						ValueType::Int4,
+						ValueType::Int32,
 						ValueType::Int64,
 						ValueType::Uint1,
 						ValueType::Uint2,
-						ValueType::Uint4,
+						ValueType::Uint32,
 					],
 					actual: data.get_type(),
 				});

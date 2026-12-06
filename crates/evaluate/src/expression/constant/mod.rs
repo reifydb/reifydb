@@ -67,7 +67,7 @@ fn number_value(fragment: &Fragment, name: &str, row_count: usize) -> Result<(Fi
 		return Ok(factory::int2(name, vec![v; row_count]));
 	}
 	if let Ok(v) = parse_primitive_int::<i32>(fragment.clone()) {
-		return Ok(factory::int4(name, vec![v; row_count]));
+		return Ok(factory::int32(name, vec![v; row_count]));
 	}
 	if let Ok(v) = parse_primitive_int::<i64>(fragment.clone()) {
 		return Ok(factory::int64(name, vec![v; row_count]));

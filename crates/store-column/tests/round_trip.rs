@@ -206,12 +206,12 @@ fn only_column(batch: &RecordBatch) -> Column {
 	(batch.schema_ref().fields()[0].clone(), batch.column(0).clone())
 }
 
-fn placeholder_int4() -> Column {
-	factory::int4_with_bitvec("c", [1, 99, 3, 4], bits(&[true, false, true, true]))
+fn placeholder_int32() -> Column {
+	factory::int32_with_bitvec("c", [1, 99, 3, 4], bits(&[true, false, true, true]))
 }
 
 fn placeholder_batch() -> RecordBatch {
-	batch(vec![placeholder_int4()]).unwrap()
+	batch(vec![placeholder_int32()]).unwrap()
 }
 
 fn with_dictionary_id(column: Column, id: DictionaryId) -> Column {
@@ -244,16 +244,16 @@ fn decimal_value(text: &str) -> Value {
 fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
 		("bool", factory::bool("c", [true, false, true])),
-		("float4", factory::float4("c", [f32::MIN, -0.0, 1.5, f32::MAX])),
+		("float32", factory::float32("c", [f32::MIN, -0.0, 1.5, f32::MAX])),
 		("float64", factory::float64("c", [f64::MIN, -0.0, 2.25, f64::MAX])),
 		("int1", factory::int1("c", [i8::MIN, 0, i8::MAX])),
 		("int2", factory::int2("c", [i16::MIN, 0, i16::MAX])),
-		("int4", factory::int4("c", [i32::MIN, 0, i32::MAX])),
+		("int32", factory::int32("c", [i32::MIN, 0, i32::MAX])),
 		("int64", factory::int64("c", [i64::MIN, 0, i64::MAX])),
 		("int128", factory::int128("c", [i128::MIN, 0, i128::MAX])),
 		("uint1", factory::uint1("c", [0, 1, u8::MAX])),
 		("uint2", factory::uint2("c", [0, 1, u16::MAX])),
-		("uint4", factory::uint4("c", [0, 1, u32::MAX])),
+		("uint32", factory::uint32("c", [0, 1, u32::MAX])),
 		("uint64", factory::uint64("c", [0, 1, u64::MAX])),
 		("uint128", factory::uint128("c", [0, 1, u128::MAX])),
 		("utf8", factory::utf8("c", ["a", "", "h\u{e9}llo"])),
@@ -313,13 +313,13 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 					.map(|s| s.parse::<Decimal>().unwrap()),
 			),
 		),
-		("any", factory::any_optional("c", [Some(Value::Int4(7)), Some(Value::Utf8("x".to_string())), None])),
+		("any", factory::any_optional("c", [Some(Value::Int32(7)), Some(Value::Utf8("x".to_string())), None])),
 		(
 			"any_typed_list",
 			factory::any_typed(
 				"c",
-				[Value::List(vec![Value::Int4(1), Value::Int4(2)]), Value::List(vec![])],
-				ValueType::List(Box::new(ValueType::Int4)),
+				[Value::List(vec![Value::Int32(1), Value::Int32(2)]), Value::List(vec![])],
+				ValueType::List(Box::new(ValueType::Int32)),
 			),
 		),
 		(
@@ -327,11 +327,11 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 			factory::dictionary_id("c", [DictionaryEntryId::U4(1), DictionaryEntryId::U4(u32::MAX)]),
 		),
 		("dictionary_id_u16", factory::dictionary_id("c", [DictionaryEntryId::U16(u128::MAX)])),
-		("option_int4", factory::int4_optional("c", [Some(1), None, Some(-3)])),
+		("option_int32", factory::int32_optional("c", [Some(1), None, Some(-3)])),
 		("option_utf8", factory::utf8_with_bitvec("c", ["a".to_string(), String::new()], vec![true, false])),
 		("none_typed_int64", factory::none_typed("c", ValueType::Int64, 2)),
 		("digest", digest_column()),
-		("sliced_int4", sliced(factory::int4("c", [1, 2, 3, 4, 5]), 1, 4)),
+		("sliced_int32", sliced(factory::int32("c", [1, 2, 3, 4, 5]), 1, 4)),
 		("sliced_utf8", sliced(factory::utf8("c", ["a", "bb", "ccc", "dddd"]), 1, 3)),
 		(
 			"sliced_bool",
@@ -342,8 +342,8 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 			),
 		),
 		(
-			"sliced_option_int4",
-			sliced(factory::int4_optional("c", [Some(1), None, Some(3), None, Some(5)]), 1, 4),
+			"sliced_option_int32",
+			sliced(factory::int32_optional("c", [Some(1), None, Some(3), None, Some(5)]), 1, 4),
 		),
 	]
 }
@@ -351,21 +351,21 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 fn zero_none_fixtures() -> Vec<(&'static str, Column)> {
 	let filtered = only_column(
 		&filter(
-			&batch(vec![factory::int4_optional("c", [Some(1), None, Some(3)])]).unwrap(),
+			&batch(vec![factory::int32_optional("c", [Some(1), None, Some(3)])]).unwrap(),
 			&bits(&[true, false, true]),
 		)
 		.unwrap(),
 	);
 	vec![
-		("zero_nones_int4_from_cast", cast_to_option(factory::int4("c", [4, 5, 6]))),
+		("zero_nones_int32_from_cast", cast_to_option(factory::int32("c", [4, 5, 6]))),
 		("zero_nones_utf8_from_cast", cast_to_option(factory::utf8("c", ["a", "bc"]))),
 		("zero_nones_bool_from_cast", cast_to_option(factory::bool("c", [true, false, true]))),
-		("zero_nones_int4_from_filter", filtered),
+		("zero_nones_int32_from_filter", filtered),
 		(
-			"zero_nones_int4_from_slice",
-			sliced(factory::int4_optional("c", [Some(1), None, Some(3), Some(4)]), 2, 4),
+			"zero_nones_int32_from_slice",
+			sliced(factory::int32_optional("c", [Some(1), None, Some(3), Some(4)]), 2, 4),
 		),
-		("zero_rows_int4_from_builder", built(option_of(ValueType::Int4), vec![])),
+		("zero_rows_int32_from_builder", built(option_of(ValueType::Int32), vec![])),
 	]
 }
 
@@ -387,14 +387,14 @@ fn all_none_fixtures() -> Vec<(&'static str, Column)> {
 fn option_kind_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
 		("option_bool", factory::bool_with_bitvec("c", [true, false, true], vec![true, false, true])),
-		("option_float4", factory::float4_with_bitvec("c", [1.5, 0.0, f32::MIN], vec![true, false, true])),
+		("option_float32", factory::float32_with_bitvec("c", [1.5, 0.0, f32::MIN], vec![true, false, true])),
 		("option_float64", factory::float64_with_bitvec("c", [-2.25, 0.0, f64::MAX], vec![true, false, true])),
 		("option_int1", factory::int1_with_bitvec("c", [i8::MIN, 0, i8::MAX], vec![true, false, true])),
 		("option_int2", factory::int2_with_bitvec("c", [i16::MIN, 0, i16::MAX], vec![true, false, true])),
 		("option_int64", factory::int64_with_bitvec("c", [i64::MIN, 0, i64::MAX], vec![true, false, true])),
 		("option_uint1", factory::uint1_with_bitvec("c", [1, 0, u8::MAX], vec![true, false, true])),
 		("option_uint2", factory::uint2_with_bitvec("c", [1, 0, u16::MAX], vec![true, false, true])),
-		("option_uint4", factory::uint4_with_bitvec("c", [1, 0, u32::MAX], vec![true, false, true])),
+		("option_uint32", factory::uint32_with_bitvec("c", [1, 0, u32::MAX], vec![true, false, true])),
 		("option_uint64", factory::uint64_with_bitvec("c", [1, 0, u64::MAX], vec![true, false, true])),
 		(
 			"option_date",
@@ -478,15 +478,15 @@ fn option_kind_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"option_tuple",
 			built(
-				ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8]),
-				vec![Some(Value::Tuple(vec![Value::Int4(1), Value::Utf8("y".to_string())])), None],
+				ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8]),
+				vec![Some(Value::Tuple(vec![Value::Int32(1), Value::Utf8("y".to_string())])), None],
 			),
 		),
 		(
 			"option_typed_list",
 			built(
-				ValueType::List(Box::new(ValueType::Int4)),
-				vec![Some(Value::List(vec![Value::Int4(1), Value::Int4(2)])), None],
+				ValueType::List(Box::new(ValueType::Int32)),
+				vec![Some(Value::List(vec![Value::Int32(1), Value::Int32(2)])), None],
 			),
 		),
 	]
@@ -507,10 +507,10 @@ fn dictionary_fixtures() -> Vec<(&'static str, Column)> {
 }
 
 fn sliced_fixtures() -> Vec<(&'static str, Column)> {
-	let long = || factory::int4_optional("c", (0..16).map(|i| (i % 3 != 1).then_some(i * 10)));
+	let long = || factory::int32_optional("c", (0..16).map(|i| (i % 3 != 1).then_some(i * 10)));
 	vec![
-		("sliced_option_int4_at_offset_8", sliced(long(), 8, 13)),
-		("sliced_option_int4_at_offset_3", sliced(long(), 3, 7)),
+		("sliced_option_int32_at_offset_8", sliced(long(), 8, 13)),
+		("sliced_option_int32_at_offset_3", sliced(long(), 3, 7)),
 		(
 			"sliced_option_utf8_at_offset_3",
 			sliced(
@@ -541,7 +541,7 @@ fn sliced_fixtures() -> Vec<(&'static str, Column)> {
 				factory::any_optional(
 					"c",
 					[
-						Some(Value::Int4(1)),
+						Some(Value::Int32(1)),
 						None,
 						Some(Value::Utf8("c".to_string())),
 						None,
@@ -558,25 +558,25 @@ fn sliced_fixtures() -> Vec<(&'static str, Column)> {
 
 fn placeholder_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
-		("placeholder_int4", placeholder_int4()),
+		("placeholder_int32", placeholder_int32()),
 		("placeholder_utf8", factory::utf8_with_bitvec("c", ["a", "zz", "c"], bits(&[true, false, true]))),
-		("placeholder_int4_take", only_column(&head(&placeholder_batch(), 3))),
+		("placeholder_int32_take", only_column(&head(&placeholder_batch(), 3))),
 		(
-			"placeholder_int4_filter",
+			"placeholder_int32_filter",
 			only_column(&filter(&placeholder_batch(), &bits(&[true, true, false, true])).unwrap()),
 		),
-		("placeholder_int4_reorder", only_column(&take_rows(&placeholder_batch(), &[3, 1, 0]).unwrap())),
+		("placeholder_int32_reorder", only_column(&take_rows(&placeholder_batch(), &[3, 1, 0]).unwrap())),
 		(
-			"placeholder_int4_extend_by_bare",
-			concat_columns(&[placeholder_int4(), factory::int4("c", [5, 6])]).unwrap(),
+			"placeholder_int32_extend_by_bare",
+			concat_columns(&[placeholder_int32(), factory::int32("c", [5, 6])]).unwrap(),
 		),
 		(
-			"bare_int4_extend_by_placeholder",
-			concat_columns(&[factory::int4("c", [5, 6]), placeholder_int4()]).unwrap(),
+			"bare_int32_extend_by_placeholder",
+			concat_columns(&[factory::int32("c", [5, 6]), placeholder_int32()]).unwrap(),
 		),
 		(
-			"untyped_none_extend_by_int4",
-			concat_columns(&[factory::none("c", 2), factory::int4("c", [5, 6])]).unwrap(),
+			"untyped_none_extend_by_int32",
+			concat_columns(&[factory::none("c", 2), factory::int32("c", [5, 6])]).unwrap(),
 		),
 	]
 }
@@ -680,8 +680,8 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 	for values in [[1.0, 2.0], [3.5, -1.0], [10.0, 20.0], [0.25, 0.5]] {
 		sliced_digest.push_value(Value::Digest(Box::new(digest_of(&values))));
 	}
-	let mut tuple = ColumnBuilder::with_capacity(ValueType::Tuple(vec![ValueType::Int4, ValueType::Utf8]), 1);
-	tuple.push_value(Value::Tuple(vec![Value::Int4(1), Value::Utf8("y".to_string())]));
+	let mut tuple = ColumnBuilder::with_capacity(ValueType::Tuple(vec![ValueType::Int32, ValueType::Utf8]), 1);
+	tuple.push_value(Value::Tuple(vec![Value::Int32(1), Value::Utf8("y".to_string())]));
 	let digest = digest_of(&[1.0, 2.5, -4.0]);
 	vec![
 		("decimal_mixed_input_scales", mixed_scale_decimal()),
@@ -719,10 +719,10 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				factory::any(
 					"c",
 					[
-						Value::Int4(1),
+						Value::Int32(1),
 						Value::Utf8("b".to_string()),
 						decimal_value("1.50"),
-						Value::Int4(4),
+						Value::Int32(4),
 					],
 				),
 				1,
@@ -744,13 +744,13 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				"c",
 				[
 					Value::Record(vec![
-						("a".to_string(), Value::Int4(1)),
+						("a".to_string(), Value::Int32(1)),
 						("b".to_string(), Value::Utf8("x".to_string())),
 					]),
 					Value::Record(vec![]),
 				],
 				ValueType::Record(vec![
-					("a".to_string(), ValueType::Int4),
+					("a".to_string(), ValueType::Int32),
 					("b".to_string(), ValueType::Utf8),
 				]),
 			),
@@ -761,17 +761,17 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 			factory::any(
 				"c",
 				[
-					Value::List(vec![Value::Int4(1), Value::none_of(ValueType::Int4)]),
+					Value::List(vec![Value::Int32(1), Value::none_of(ValueType::Int32)]),
 					decimal_value("1.50"),
-					Value::Type(ValueType::Int4),
+					Value::Type(ValueType::Int32),
 					Value::Digest(Box::new(digest_of(&[1.0, 2.5, -4.0]))),
 				],
 			),
 		),
-		("none_typed_list", factory::none_typed("c", ValueType::List(Box::new(ValueType::Int4)), 2)),
+		("none_typed_list", factory::none_typed("c", ValueType::List(Box::new(ValueType::Int32)), 2)),
 		(
 			"none_typed_record",
-			factory::none_typed("c", ValueType::Record(vec![("a".to_string(), ValueType::Int4)]), 1),
+			factory::none_typed("c", ValueType::Record(vec![("a".to_string(), ValueType::Int32)]), 1),
 		),
 		("none_typed_decimal", factory::none_typed("c", ValueType::DECIMAL, 2)),
 		("none_typed_digest", factory::none_typed("c", digest_type(), 2)),
@@ -782,17 +782,17 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 				[
 					Value::List(vec![Value::none_of(ValueType::Utf8)]),
 					Value::Bool(true),
-					Value::float4(1.5f32),
+					Value::float32(1.5f32),
 					Value::float64(-0.0),
 					Value::Int1(i8::MIN),
 					Value::Int2(i16::MIN),
-					Value::Int4(i32::MIN),
+					Value::Int32(i32::MIN),
 					Value::Int64(i64::MIN),
 					Value::Int128(i128::MIN),
 					Value::Utf8("h\u{e9}llo".to_string()),
 					Value::Uint1(u8::MAX),
 					Value::Uint2(u16::MAX),
-					Value::Uint4(u32::MAX),
+					Value::Uint32(u32::MAX),
 					Value::Uint64(u64::MAX),
 					Value::Uint128(u128::MAX),
 					Value::Date(Date::from_ymd(2026, 9, 22).unwrap()),
@@ -806,12 +806,12 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 					Value::Uuid7(Uuid7(Uuid::from_u128(0x0000_0000_0002_7000_8000_0000_0000_0000))),
 					Value::Blob(Blob::new(vec![0, 255, 7])),
 					decimal_value("-123.4500"),
-					Value::Any(Box::new(Value::Int4(5))),
+					Value::Any(Box::new(Value::Int32(5))),
 					Value::DictionaryId(DictionaryEntryId::U4(3)),
 					Value::Type(ValueType::DECIMAL),
-					Value::List(vec![Value::Int4(1), Value::Utf8("z".to_string())]),
+					Value::List(vec![Value::Int32(1), Value::Utf8("z".to_string())]),
 					Value::Record(vec![("f".to_string(), Value::Bool(false))]),
-					Value::Tuple(vec![Value::Int4(1), Value::Bool(true)]),
+					Value::Tuple(vec![Value::Int32(1), Value::Bool(true)]),
 					Value::Digest(Box::new(digest_of(&[1.0, 2.5, -4.0]))),
 				],
 			),
@@ -828,7 +828,7 @@ fn nullable_column(ty: ValueType, bytes_max: Option<FieldBytes>, array: ArrayRef
 	named("a", field_type, array)
 }
 
-fn all_valid_int4(values: Vec<i32>) -> ArrayRef {
+fn all_valid_int32(values: Vec<i32>) -> ArrayRef {
 	let len = values.len();
 	Arc::new(primitive::attach_nulls(Int32Array::from(values), Some(NullBuffer::new_valid(len))))
 }
@@ -892,14 +892,17 @@ fn bignum_any_and_digest_columns_round_trip() {
 fn nullable_blocks_round_trip() {
 	// A nullable column must stay nullable with or without a none bitmap, and keep its bytes_max.
 	assert_all_round_trip(vec![
-		("nullable_int4_all_set_bitmap", nullable_column(ValueType::Int4, None, all_valid_int4(vec![1, 2, 3]))),
+		(
+			"nullable_int32_all_set_bitmap",
+			nullable_column(ValueType::Int32, None, all_valid_int32(vec![1, 2, 3])),
+		),
 		(
 			"nullable_utf8_all_set_bitmap",
 			nullable_column(ValueType::Utf8, Some(FieldBytes::MAX), all_valid_utf8(vec!["a", "bc"])),
 		),
 		(
-			"nullable_int4_without_bitmap",
-			nullable_column(ValueType::Int4, None, Arc::new(Int32Array::from(vec![1, 2, 3]))),
+			"nullable_int32_without_bitmap",
+			nullable_column(ValueType::Int32, None, Arc::new(Int32Array::from(vec![1, 2, 3]))),
 		),
 	]);
 }
@@ -910,10 +913,10 @@ fn a_multi_column_block_round_trips() {
 	let cases = [
 		("id_and_name", vec![factory::uint64("id", vec![1u64, 2, 3]), factory::utf8("name", ["x", "y", "z"])]),
 		(
-			"untyped_any_then_int4",
+			"untyped_any_then_int32",
 			vec![
-				factory::any_optional("value", [Some(Value::Int4(1)), None]),
-				factory::int4("after", [9, 10]),
+				factory::any_optional("value", [Some(Value::Int32(1)), None]),
+				factory::int32("after", [9, 10]),
 			],
 		),
 	];

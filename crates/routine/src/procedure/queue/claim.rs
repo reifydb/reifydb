@@ -143,17 +143,17 @@ fn positive_count(value: &Value, argument_index: usize) -> Result<ClaimCount, Ro
 	let count = match value {
 		Value::Int1(v) => i128::from(*v),
 		Value::Int2(v) => i128::from(*v),
-		Value::Int4(v) => i128::from(*v),
+		Value::Int32(v) => i128::from(*v),
 		Value::Int64(v) => i128::from(*v),
 		Value::Uint1(v) => i128::from(*v),
 		Value::Uint2(v) => i128::from(*v),
-		Value::Uint4(v) => i128::from(*v),
+		Value::Uint32(v) => i128::from(*v),
 		Value::Uint64(v) => i128::from(*v),
 		other => {
 			return Err(RoutineError::ProcedureInvalidArgumentType {
 				procedure: Fragment::internal(PROCEDURE),
 				argument_index,
-				expected: vec![ValueType::Int4, ValueType::Int64, ValueType::Uint64],
+				expected: vec![ValueType::Int32, ValueType::Int64, ValueType::Uint64],
 				actual: other.get_type(),
 			});
 		}
@@ -433,7 +433,7 @@ fn claimed_columns(
 	let mut columns = vec![
 		factory::utf8("token", tokens),
 		factory::uint64("item", items),
-		factory::uint4("attempt", attempts),
+		factory::uint32("attempt", attempts),
 		factory::datetime("deadline", deadlines),
 	];
 

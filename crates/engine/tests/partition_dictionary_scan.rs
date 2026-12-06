@@ -11,18 +11,18 @@ const ROWS: &str = "[{ id: 1, pool: 'a' }, { id: 2, pool: 'b' }, { id: 3, pool: 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE DICTIONARY test::pools FOR utf8 AS uint4");
+	t.admin("CREATE DICTIONARY test::pools FOR utf8 AS uint32");
 	t.admin(
-		"CREATE TABLE test::t { id: int4, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { pool } } }",
+		"CREATE TABLE test::t { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { pool } } }",
 	);
 	t.admin(
-		"CREATE TRANSACTIONAL VIEW test::v { id: int4, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { pool } } } AS { FROM test::t }",
+		"CREATE TRANSACTIONAL VIEW test::v { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { partition: { by: { pool } } } AS { FROM test::t }",
 	);
 	t.admin(
-		"CREATE RINGBUFFER test::rb { id: int4, pool: utf8 with { dictionary: test::pools } } WITH { capacity: 10, partition: { by: { pool } } }",
+		"CREATE RINGBUFFER test::rb { id: int32, pool: utf8 with { dictionary: test::pools } } WITH { capacity: 10, partition: { by: { pool } } }",
 	);
 	t.admin(
-		"CREATE RINGBUFFER test::plain { id: int4, pool: utf8 } WITH { capacity: 10, partition: { by: { pool } } }",
+		"CREATE RINGBUFFER test::plain { id: int32, pool: utf8 } WITH { capacity: 10, partition: { by: { pool } } }",
 	);
 	for source in ["test::t", "test::rb", "test::plain"] {
 		t.command(&format!("INSERT {source} {ROWS}"));
@@ -39,7 +39,7 @@ fn a_dictionary_partition_key_answers_exactly_what_the_plain_filter_answers() {
 		Value::Utf8("a".to_string()),
 		Value::Utf8("b".to_string()),
 		Value::Utf8("never".to_string()),
-		Value::Int4(3),
+		Value::Int32(3),
 		Value::none(),
 	];
 	for source in ["test::t", "test::v", "test::rb", "test::plain"] {

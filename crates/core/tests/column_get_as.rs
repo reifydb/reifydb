@@ -31,7 +31,7 @@ fn a_float_no_decimal_holds_is_an_error_not_none() {
 #[test]
 fn a_signed_column_never_reads_as_unsigned() {
 	// A wrapping cast would turn -1 into u32::MAX, so signed to unsigned is refused outright.
-	let buffer = factory::int4("c", [-1]);
+	let buffer = factory::int32("c", [-1]);
 	let buffer = view(&buffer);
 	assert_read_error(buffer.get_as::<u32>(0), "wrong type");
 	assert_eq!(buffer.get_as::<i64>(0), Ok(Some(-1)));
@@ -54,7 +54,7 @@ fn a_narrow_column_widens_but_a_wide_one_never_narrows() {
 	assert_eq!(unsigned.get_as::<u32>(0), Ok(Some(u8::MAX as u32)));
 	assert_eq!(unsigned.get_as::<u64>(0), Ok(Some(u8::MAX as u64)));
 	assert_eq!(unsigned.get_as::<u128>(0), Ok(Some(u8::MAX as u128)));
-	assert_eq!(view(&factory::float4("c", [1.5])).get_as::<f64>(0), Ok(Some(1.5)));
+	assert_eq!(view(&factory::float32("c", [1.5])).get_as::<f64>(0), Ok(Some(1.5)));
 	assert_read_error(view(&factory::int64("c", [1])).get_as::<i32>(0), "wrong type");
 	assert_read_error(view(&factory::uint128("c", [1])).get_as::<u64>(0), "wrong type");
 	assert_read_error(view(&factory::float64("c", [1.5])).get_as::<f32>(0), "wrong type");
@@ -64,23 +64,23 @@ fn a_narrow_column_widens_but_a_wide_one_never_narrows() {
 fn reading_the_wrong_column_type_is_an_error() {
 	// A schema mistake must fail loudly instead of reading as none.
 	assert_read_error(view(&factory::utf8("c", ["a"])).get_as::<i32>(0), "wrong type");
-	assert_read_error(view(&factory::int4("c", [1])).get_as::<String>(0), "wrong type");
+	assert_read_error(view(&factory::int32("c", [1])).get_as::<String>(0), "wrong type");
 	assert_read_error(view(&factory::utf8("c", ["a"])).get_as::<Vec<u8>>(0), "wrong type");
 }
 
 #[test]
 fn the_error_names_the_column_type_and_the_target() {
 	// Without both names the caller cannot find which read went wrong.
-	let err = view(&factory::int4("c", [300])).get_as::<u8>(0).unwrap_err();
-	assert!(err.message.contains("Int4") && err.message.contains("u8"), "message '{}'", err.message);
+	let err = view(&factory::int32("c", [300])).get_as::<u8>(0).unwrap_err();
+	assert!(err.message.contains("Int32") && err.message.contains("u8"), "message '{}'", err.message);
 }
 
 #[test]
 fn a_none_row_and_a_row_past_the_end_read_as_none() {
 	// Only a value that exists can fail to convert, a missing one stays none.
-	let buffer = factory::int4_with_bitvec("c", [7, 0], vec![true, false]);
+	let buffer = factory::int32_with_bitvec("c", [7, 0], vec![true, false]);
 	let buffer = view(&buffer);
 	assert_eq!(buffer.get_as::<i32>(0), Ok(Some(7)));
 	assert_eq!(buffer.get_as::<i32>(1), Ok(None));
-	assert_eq!(view(&factory::int4("c", [7])).get_as::<i32>(5), Ok(None));
+	assert_eq!(view(&factory::int32("c", [7])).get_as::<i32>(5), Ok(None));
 }

@@ -11,7 +11,7 @@ use reifydb_value::{
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, a: int4, b: Option(int4) }");
+	t.admin("CREATE TABLE test::t { g: int32, a: int32, b: Option(int32) }");
 	t.command("INSERT test::t [{ g: 1, a: 10, b: 3 }, { g: 2, a: 5, b: none }, { g: 2, a: 7, b: none }]");
 	t
 }
@@ -97,14 +97,14 @@ fn an_insert_returning_a_pre_image_column_gives_none_typed_like_the_stored_colum
 	assert_eq!(TestEngine::row_count(&frames), 1);
 	let pre_a = frames[0].column("pre_a").unwrap().expect("pre_a column");
 	assert_eq!(pre_a.as_string(0), "none");
-	assert_eq!(pre_a.get_type(), ValueType::Option(Box::new(ValueType::Int4)));
+	assert_eq!(pre_a.get_type(), ValueType::Option(Box::new(ValueType::Int32)));
 }
 
 #[test]
 fn a_dictionary_insert_that_stores_nothing_still_returns_typed_columns() {
 	// An all-none input interns nothing, and the empty result must still carry id and value for RETURNING.
 	let t = engine();
-	t.admin("CREATE DICTIONARY test::codes FOR utf8 AS uint4");
+	t.admin("CREATE DICTIONARY test::codes FOR utf8 AS uint32");
 
 	let frames = t.command("INSERT test::codes [{ value: none }] RETURNING { id, value }");
 
@@ -114,5 +114,5 @@ fn a_dictionary_insert_that_stores_nothing_still_returns_typed_columns() {
 			(field.name().clone(), ColumnView::try_from((array, field.as_ref())).unwrap().get_type())
 		})
 		.collect();
-	assert_eq!(types, vec![("id".to_string(), ValueType::Uint4), ("value".to_string(), ValueType::Utf8)]);
+	assert_eq!(types, vec![("id".to_string(), ValueType::Uint32), ("value".to_string(), ValueType::Utf8)]);
 }

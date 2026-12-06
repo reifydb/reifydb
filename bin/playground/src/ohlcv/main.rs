@@ -39,11 +39,11 @@ const TXN_ROWS: usize = 450_000;
 const EQ_RAW: &str = "CREATE SERIES bench::eq_raw { ts: int64, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: ts }";
 const EQ_DT: &str = "CREATE SERIES bench::eq_dt { ts: datetime, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: ts, precision: nanosecond }";
 const EQ_DERIVED: &str = "CREATE SERIES bench::eq_derived { ts: int64, close: int64, gap: int64, upper: uint64, lower: uint64, volume: uint64 } WITH { key: ts }";
-const SOL_PART: &str = "CREATE SERIES bench::sol_part { slot: uint64, pool: uint4, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, partition: { by: { pool } } }";
-const SOL_FLAT: &str = "CREATE SERIES bench::sol_flat { slot: uint64, pool: uint4, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot }";
+const SOL_PART: &str = "CREATE SERIES bench::sol_part { slot: uint64, pool: uint32, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, partition: { by: { pool } } }";
+const SOL_FLAT: &str = "CREATE SERIES bench::sol_flat { slot: uint64, pool: uint32, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot }";
 const EQ_ENC: &str = "CREATE SERIES bench::eq_enc { ts: int64, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: ts, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
-const SOL_PART_ENC: &str = "CREATE SERIES bench::sol_part_enc { slot: uint64, pool: uint4, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, partition: { by: { pool } }, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
-const SOL_FLAT_ENC: &str = "CREATE SERIES bench::sol_flat_enc { slot: uint64, pool: uint4, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
+const SOL_PART_ENC: &str = "CREATE SERIES bench::sol_part_enc { slot: uint64, pool: uint32, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, partition: { by: { pool } }, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
+const SOL_FLAT_ENC: &str = "CREATE SERIES bench::sol_flat_enc { slot: uint64, pool: uint32, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
 
 allocator::set_global_allocator!();
 

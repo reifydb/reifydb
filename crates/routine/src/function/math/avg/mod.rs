@@ -5,7 +5,7 @@ mod accumulator;
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{decimal_with_bitvec, float4_with_bitvec, float64_with_bitvec};
+use reifydb_core::value::column::factory::{decimal_with_bitvec, float32_with_bitvec, float64_with_bitvec};
 use reifydb_routine_abi::{
 	Accumulator, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo, broadcast::row_of,
 	context::FunctionContext, error::RoutineError,
@@ -48,7 +48,7 @@ fn avg_decimal_type(input_scale: u8) -> ValueType {
 
 fn avg_return_type(input_type: &ValueType) -> ValueType {
 	match input_type {
-		ValueType::Float4 => ValueType::Float4,
+		ValueType::Float32 => ValueType::Float32,
 		ValueType::Float64 => ValueType::Float64,
 		ValueType::Decimal {
 			scale,
@@ -113,14 +113,14 @@ impl<'a> Routine<FunctionContext<'a>> for Avg {
 		let result_type = avg_return_type(&input_type);
 
 		match result_type {
-			ValueType::Float4 => execute_float4(ctx, args, row_count),
+			ValueType::Float32 => execute_float32(ctx, args, row_count),
 			ValueType::Float64 => execute_float64(ctx, args, row_count),
 			_ => execute_decimal(ctx, args, row_count),
 		}
 	}
 }
 
-fn execute_float4<'a>(
+fn execute_float32<'a>(
 	ctx: &mut FunctionContext<'a>,
 	args: &[(FieldRef, ArrayRef)],
 	row_count: usize,
@@ -130,7 +130,7 @@ fn execute_float4<'a>(
 
 	for col in args.iter() {
 		let data = ColumnView::try_from(col)?;
-		if let ViewData::Float4(container) = &data.data {
+		if let ViewData::Float32(container) = &data.data {
 			for i in 0..row_count {
 				if let Some(value) = container.values().get(row_of(container.len(), i)) {
 					sums[i] += *value;
@@ -141,7 +141,7 @@ fn execute_float4<'a>(
 			return Err(RoutineError::FunctionInvalidArgumentType {
 				function: ctx.fragment.clone(),
 				argument_index: 0,
-				expected: vec![ValueType::Float4],
+				expected: vec![ValueType::Float32],
 				actual: data.get_type(),
 			});
 		}
@@ -159,7 +159,7 @@ fn execute_float4<'a>(
 		}
 	}
 
-	Ok(float4_with_bitvec(ctx.fragment.text(), data, valids))
+	Ok(float32_with_bitvec(ctx.fragment.text(), data, valids))
 }
 
 fn execute_float64<'a>(
@@ -233,7 +233,7 @@ fn execute_decimal<'a>(
 			ViewData::Int2(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
-			ViewData::Int4(container) => {
+			ViewData::Int32(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
 			ViewData::Int64(container) => {
@@ -249,7 +249,7 @@ fn execute_decimal<'a>(
 			ViewData::Uint2(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
-			ViewData::Uint4(container) => {
+			ViewData::Uint32(container) => {
 				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
 			}
 			ViewData::Uint64(container) => {

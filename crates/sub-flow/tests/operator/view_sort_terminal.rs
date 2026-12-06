@@ -9,7 +9,7 @@ use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 fn setup() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|c| c).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE v");
-	db.admin("CREATE TABLE v::base { id: int4, qty: int4 }");
+	db.admin("CREATE TABLE v::base { id: int32, qty: int32 }");
 	db
 }
 
@@ -26,7 +26,7 @@ fn non_terminal_sort_in_deferred_view_rejected() {
 	let db = setup();
 	let diag = create_view_error(
 		&db,
-		"CREATE DEFERRED VIEW v::d { id: int4, qty: int4 } AS { FROM v::base SORT { qty } MAP { id, qty } }",
+		"CREATE DEFERRED VIEW v::d { id: int32, qty: int32 } AS { FROM v::base SORT { qty } MAP { id, qty } }",
 	);
 	assert_eq!(diag.code, "FLOW_012", "expected FLOW_012, got {:?}: {}", diag.code, diag.message);
 }
@@ -34,5 +34,5 @@ fn non_terminal_sort_in_deferred_view_rejected() {
 #[test]
 fn terminal_sort_in_deferred_view_succeeds() {
 	let db = setup();
-	create_view_ok(&db, "CREATE DEFERRED VIEW v::d { id: int4, qty: int4 } AS { FROM v::base SORT { qty } }");
+	create_view_ok(&db, "CREATE DEFERRED VIEW v::d { id: int32, qty: int32 } AS { FROM v::base SORT { qty } }");
 }

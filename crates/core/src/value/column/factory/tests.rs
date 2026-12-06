@@ -39,11 +39,11 @@ fn interleaving_datetime_buffers_from_different_construction_paths_does_not_pani
 }
 
 #[test]
-fn test_from_many_float4_repeats_for_every_row() {
-	let col = from_many("c", Value::Float4(OrderedF32::try_from(1.5).unwrap()), 3);
+fn test_from_many_float32_repeats_for_every_row() {
+	let col = from_many("c", Value::Float32(OrderedF32::try_from(1.5).unwrap()), 3);
 	let col = ColumnView::try_from(&col).unwrap();
 	assert_eq!(col.len(), 3);
-	assert_eq!(col.get_value(2), Value::Float4(OrderedF32::try_from(1.5).unwrap()));
+	assert_eq!(col.get_value(2), Value::Float32(OrderedF32::try_from(1.5).unwrap()));
 }
 
 #[test]

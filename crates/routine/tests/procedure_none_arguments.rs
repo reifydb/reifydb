@@ -74,7 +74,7 @@ fn column_at(result: &RecordBatch, index: usize) -> ColumnView<'_> {
 #[test]
 fn a_procedure_with_an_all_none_argument_runs_and_sees_the_none() {
 	// With propagation the body never runs on an all-none argument, so a procedure could never act on a none.
-	let result = call_with(factory::int4_optional("arg", [None]));
+	let result = call_with(factory::int32_optional("arg", [None]));
 	assert_eq!(result.num_columns(), 1, "the procedure returns exactly the one column its body builds");
 	assert_eq!(
 		result.schema_ref().field(0).name().as_str(),
@@ -91,7 +91,7 @@ fn a_procedure_with_an_all_none_argument_runs_and_sees_the_none() {
 #[test]
 fn a_procedure_sees_a_none_row_and_its_answer_for_that_row_is_not_masked() {
 	// With propagation the body sees the none stripped and its answer for that row is masked, so it must not apply.
-	let result = call_with(factory::int4_optional("arg", [Some(1), None]));
+	let result = call_with(factory::int32_optional("arg", [Some(1), None]));
 	assert_eq!(result.num_columns(), 1, "the procedure returns exactly the one column its body builds");
 	let column = column_at(&result, 0);
 	assert_eq!(column.get_type(), ValueType::Bool, "the output must carry no none layer the body did not add");

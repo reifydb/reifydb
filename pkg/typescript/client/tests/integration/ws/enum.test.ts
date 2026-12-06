@@ -33,7 +33,7 @@ describe('WebSocket enums', () => {
         const ns = createTestTableName(prefix);
         await wsClient.admin(`create namespace ${ns}`, null, []);
         await wsClient.admin(`create enum ${ns}::status { Todo, Doing, Done }`, null, []);
-        await wsClient.admin(`create table ${ns}::t { id: int4, status: ${ns}::status }`, null, []);
+        await wsClient.admin(`create table ${ns}::t { id: int32, status: ${ns}::status }`, null, []);
         return ns;
     }
 

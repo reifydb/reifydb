@@ -14,8 +14,8 @@ fn casts_boolean_values() {
 #[test]
 fn rejects_non_boolean_values() {
 	let cfg = config(vec![
-		("n", Value::Uint4(1)),
-		("z", Value::Uint4(0)),
+		("n", Value::Uint32(1)),
+		("z", Value::Uint32(0)),
 		("f", Value::float64(1.0)),
 		("s", Value::utf8("true")),
 	]);

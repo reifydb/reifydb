@@ -10,7 +10,7 @@ fn test_table_insert_named_params() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::users { id: int4, name: utf8 }");
+	t.admin("CREATE TABLE test::users { id: int32, name: utf8 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::users").row(params! { id: 1, name: "Alice" }).row(params! { id: 2, name: "Bob" }).done();
@@ -39,7 +39,7 @@ fn test_table_insert_ordinal_params() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::items { id: int4, value: float64 }");
+	t.admin("CREATE TABLE test::items { id: int32, value: float64 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::items").row(params![1, 10.5]).row(params![2, 20.5]).row(params![3, 30.5]).done();
@@ -68,7 +68,7 @@ fn test_table_insert_multiple_rows_chained() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::data { x: int4 }");
+	t.admin("CREATE TABLE test::data { x: int32 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::data")
@@ -89,7 +89,7 @@ fn test_table_insert_rows_iterator() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::batch { n: int4 }");
+	t.admin("CREATE TABLE test::batch { n: int32 }");
 
 	let rows: Vec<_> = (1..=10).map(|n| params! { n: n }).collect();
 
@@ -106,7 +106,7 @@ fn test_ringbuffer_insert_basic() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE RINGBUFFER test::events { id: int4, msg: utf8 } WITH { capacity: 100 }");
+	t.admin("CREATE RINGBUFFER test::events { id: int32, msg: utf8 } WITH { capacity: 100 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.ringbuffer("test::events")
@@ -137,8 +137,8 @@ fn test_mixed_table_and_ringbuffer() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::logs { id: int4 }");
-	t.admin("CREATE RINGBUFFER test::stream { seq: int4 } WITH { capacity: 50 }");
+	t.admin("CREATE TABLE test::logs { id: int32 }");
+	t.admin("CREATE RINGBUFFER test::stream { seq: int32 } WITH { capacity: 50 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::logs").row(params! { id: 1 }).row(params! { id: 2 }).done();
@@ -171,8 +171,8 @@ fn test_multiple_tables() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::table_a { a: int4 }");
-	t.admin("CREATE TABLE test::table_b { b: int4 }");
+	t.admin("CREATE TABLE test::table_a { a: int32 }");
+	t.admin("CREATE TABLE test::table_b { b: int32 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::table_a").row(params! { a: 1 }).done();
@@ -201,7 +201,7 @@ fn test_qualified_name_with_namespace() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE myns");
-	t.admin("CREATE TABLE myns::mytable { val: int4 }");
+	t.admin("CREATE TABLE myns::mytable { val: int32 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("myns::mytable").row(params! { val: 42 }).done();
@@ -217,7 +217,7 @@ fn test_qualified_name_default_namespace() {
 	let t = TestEngine::new();
 	let identity = TestEngine::identity();
 
-	t.admin("CREATE TABLE default::simple { x: int4 }");
+	t.admin("CREATE TABLE default::simple { x: int32 }");
 
 	let mut builder = t.bulk_insert(identity);
 	// An unqualified name must resolve to the default namespace, not fault.
@@ -235,7 +235,7 @@ fn test_empty_insert() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::empty { id: int4 }");
+	t.admin("CREATE TABLE test::empty { id: int32 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::empty").done();
@@ -254,7 +254,7 @@ fn test_single_row_insert() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::single { id: int4, data: utf8 }");
+	t.admin("CREATE TABLE test::single { id: int32, data: utf8 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::single").row(params! { id: 1, data: "only one" }).done();
@@ -275,9 +275,9 @@ fn test_result_structure() {
 
 	t.admin("CREATE NAMESPACE ns1");
 	t.admin("CREATE NAMESPACE ns2");
-	t.admin("CREATE TABLE ns1::t1 { a: int4 }");
-	t.admin("CREATE TABLE ns2::t2 { b: int4 }");
-	t.admin("CREATE RINGBUFFER ns1::rb1 { c: int4 } WITH { capacity: 10 }");
+	t.admin("CREATE TABLE ns1::t1 { a: int32 }");
+	t.admin("CREATE TABLE ns2::t2 { b: int32 }");
+	t.admin("CREATE RINGBUFFER ns1::rb1 { c: int32 } WITH { capacity: 10 }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("ns1::t1").row(params! { a: 1 }).row(params! { a: 2 }).done();

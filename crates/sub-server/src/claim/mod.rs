@@ -172,7 +172,7 @@ pub mod native {
 		Params::Named(Arc::new(HashMap::from_iter([
 			("worker".to_string(), Value::Utf8(worker.to_string())),
 			("queue".to_string(), Value::Utf8(queue.to_string())),
-			("max_n".to_string(), Value::Uint4(count_max.count())),
+			("max_n".to_string(), Value::Uint32(count_max.count())),
 			("lease_ttl".to_string(), Value::Duration(lease_ttl)),
 		])))
 	}

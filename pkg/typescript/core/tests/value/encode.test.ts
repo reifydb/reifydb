@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
 import {
-    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue, Float4Value, Float64Value,
-    Int1Value, Int2Value, Int4Value, Int64Value, Int128Value, DurationValue,
-    TimeValue, Uint1Value, Uint2Value, Uint4Value, Uint64Value,
+    BlobValue, BoolValue, DateValue, DateTimeValue, DecimalValue, Float32Value, Float64Value,
+    Int1Value, Int2Value, Int32Value, Int64Value, Int128Value, DurationValue,
+    TimeValue, Uint1Value, Uint2Value, Uint32Value, Uint64Value,
     Uint128Value, NoneValue, Utf8Value, Uuid4Value, Uuid7Value, IdentityIdValue, decode
 } from '../../src';
 import {NONE_VALUE} from '../../src/constant';
@@ -46,12 +46,12 @@ describe('Value encode method', () => {
         });
     });
 
-    describe('Int4Value', () => {
+    describe('Int32Value', () => {
         it('should encode positive number and be parseable', () => {
-            const value = new Int4Value(42);
+            const value = new Int32Value(42);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Int4');
+            expect(encoded.type).toBe('Int32');
             expect(encoded.value).toBe('42');
 
             const decoded = decode(encoded);
@@ -59,10 +59,10 @@ describe('Value encode method', () => {
         });
 
         it('should encode negative number and be parseable', () => {
-            const value = new Int4Value(-123);
+            const value = new Int32Value(-123);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Int4');
+            expect(encoded.type).toBe('Int32');
             expect(encoded.value).toBe('-123');
 
             const decoded = decode(encoded);
@@ -70,21 +70,21 @@ describe('Value encode method', () => {
         });
 
         it('should encode zero and be parseable', () => {
-            const value = new Int4Value(0);
+            const value = new Int32Value(0);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Int4');
+            expect(encoded.type).toBe('Int32');
             expect(encoded.value).toBe('0');
 
             const decoded = decode(encoded);
             expect(decoded.valueOf()).toBe(0);
         });
 
-        it('should encode a none Int4 through NoneValue', () => {
-            // a none travels as an option type, so a bare Int4 can never carry the marker
-            const encoded = new NoneValue('Int4').encode();
+        it('should encode a none Int32 through NoneValue', () => {
+            // a none travels as an option type, so a bare Int32 can never carry the marker
+            const encoded = new NoneValue('Int32').encode();
 
-            expect(encoded.type).toEqual({Option: 'Int4'});
+            expect(encoded.type).toEqual({Option: 'Int32'});
             expect(encoded.value).toBe(NONE_VALUE);
 
             const decoded = decode(encoded);
@@ -93,13 +93,13 @@ describe('Value encode method', () => {
         });
     });
 
-    describe('Float4Value', () => {
+    describe('Float32Value', () => {
         it('should encode positive float and be parseable', () => {
-            const value = new Float4Value(3.14);
+            const value = new Float32Value(3.14);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Float4');
-            // Float4 has precision limitations, so check the encoded value is parseable
+            expect(encoded.type).toBe('Float32');
+            // Float32 has precision limitations, so check the encoded value is parseable
             expect(parseFloat(encoded.value)).toBeCloseTo(3.14);
 
             const decoded = decode(encoded);
@@ -107,10 +107,10 @@ describe('Value encode method', () => {
         });
 
         it('should encode negative float and be parseable', () => {
-            const value = new Float4Value(-2.5);
+            const value = new Float32Value(-2.5);
             const encoded = value.encode();
 
-            expect(encoded.type).toBe('Float4');
+            expect(encoded.type).toBe('Float32');
             expect(encoded.value).toBe('-2.5');
 
             const decoded = decode(encoded);
@@ -239,15 +239,15 @@ describe('Value encode method', () => {
 
     describe('NoneValue', () => {
         it('should encode none value as a typed none of its inner type', () => {
-            const value = new NoneValue('Int4');
+            const value = new NoneValue('Int32');
             const encoded = value.encode();
 
-            expect(encoded.type).toEqual({Option: 'Int4'});
+            expect(encoded.type).toEqual({Option: 'Int32'});
             expect(encoded.value).toBe(NONE_VALUE);
 
             const decoded = decode(encoded);
             expect(decoded).toBeInstanceOf(NoneValue);
-            expect((decoded as NoneValue).innerType).toBe('Int4');
+            expect((decoded as NoneValue).innerType).toBe('Int32');
             expect(decoded.valueOf()).toBeUndefined();
         });
     });
@@ -260,7 +260,7 @@ describe('Value encode method', () => {
             {name: 'Int128Value', constructor: Int128Value, testValue: 12345, expectBigInt: true},
             {name: 'Uint1Value', constructor: Uint1Value, testValue: 42, expectBigInt: false},
             {name: 'Uint2Value', constructor: Uint2Value, testValue: 1000, expectBigInt: false},
-            {name: 'Uint4Value', constructor: Uint4Value, testValue: 123456789, expectBigInt: false},
+            {name: 'Uint32Value', constructor: Uint32Value, testValue: 123456789, expectBigInt: false},
             {name: 'Uint64Value', constructor: Uint64Value, testValue: 123456789, expectBigInt: true},
             {name: 'Uint128Value', constructor: Uint128Value, testValue: 12345, expectBigInt: true}
         ] as const;
@@ -326,10 +326,10 @@ describe('Value encode method', () => {
             expect(decoded.valueOf()).toBeUndefined();
         });
 
-        it('should encode a none Float4 through NoneValue', () => {
-            // a none travels as an option type, so a bare Float4 can never carry the marker
-            const encoded = new NoneValue('Float4').encode();
-            expect(encoded.type).toEqual({Option: 'Float4'});
+        it('should encode a none Float32 through NoneValue', () => {
+            // a none travels as an option type, so a bare Float32 can never carry the marker
+            const encoded = new NoneValue('Float32').encode();
+            expect(encoded.type).toEqual({Option: 'Float32'});
             expect(encoded.value).toBe(NONE_VALUE);
             const decoded = decode(encoded);
             expect(decoded).toBeInstanceOf(NoneValue);
@@ -417,8 +417,8 @@ describe('Value encode method', () => {
         });
 
         const allIntTypes = [
-            'Int1', 'Int2', 'Int4', 'Int64', 'Int128',
-            'Uint1', 'Uint2', 'Uint4', 'Uint64', 'Uint128'
+            'Int1', 'Int2', 'Int32', 'Int64', 'Int128',
+            'Uint1', 'Uint2', 'Uint32', 'Uint64', 'Uint128'
         ] as const;
 
         allIntTypes.forEach(name => {

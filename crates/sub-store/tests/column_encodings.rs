@@ -87,7 +87,7 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 		);
 
 		db.admin("CREATE NAMESPACE test");
-		db.admin("CREATE TABLE test::t { id: int4, tag: utf8, note: Option(utf8) }");
+		db.admin("CREATE TABLE test::t { id: int32, tag: utf8, note: Option(utf8) }");
 		db.command(INSERT);
 
 		let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");
@@ -129,8 +129,8 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 	let mut seen: Vec<i32> = Vec::new();
 	for i in 0..ROWS {
 		match ids.get_value(i) {
-			Value::Int4(v) => seen.push(v),
-			other => panic!("row {i}: id expected Int4, got {other:?}"),
+			Value::Int32(v) => seen.push(v),
+			other => panic!("row {i}: id expected Int32, got {other:?}"),
 		}
 		match tags.get_value(i) {
 			Value::Utf8(s) => assert_eq!(s, "same", "row {i}: constant column decoded to the wrong value"),

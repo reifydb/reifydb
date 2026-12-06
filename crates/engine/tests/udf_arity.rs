@@ -9,7 +9,7 @@ fn a_udf_called_with_more_arguments_than_parameters_is_an_arity_error_on_every_p
 	// Procedures reject extra arguments with FUNCTION_002, so a udf must never drop them silently.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { a: int4 }");
+	t.admin("CREATE TABLE test::t { a: int32 }");
 	t.command("INSERT test::t [{ a: 1 }]");
 	let udf = "UDF f ($x: utf8) { RETURN $x }; ";
 	let paths = [

@@ -82,7 +82,7 @@ fn reconnect_transparently_resubscribes_standalone() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("reconn_std");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 		let rql = format!("from test::{}", table);
 		let mut sub = client.subscribe(&[SubscribeItem::new(&rql, no_hydration())]).await.unwrap().remove(0);
 
@@ -125,7 +125,7 @@ fn reconnect_resubscribes_every_item_of_one_call() {
 
 		let tables = [unique_table_name("reconn_call_a"), unique_table_name("reconn_call_b")];
 		for table in &tables {
-			create_test_table(&client, table, &[("id", "int4")]).await.unwrap();
+			create_test_table(&client, table, &[("id", "int32")]).await.unwrap();
 		}
 		let queries: Vec<String> = tables.iter().map(|table| format!("from test::{}", table)).collect();
 		let items: Vec<SubscribeItem> =
@@ -184,7 +184,7 @@ fn pending_request_rejected_with_connection_lost() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("reconn_reject");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 
 		// Pause so reconnection cannot immediately succeed, then drop the live connection.
 		proxy.pause();
@@ -218,7 +218,7 @@ fn backoff_is_exponential_then_attempts_are_exhausted() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("reconn_exhaust");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 		let rql = format!("from test::{}", table);
 		let mut sub = client.subscribe(&[SubscribeItem::new(&rql, no_hydration())]).await.unwrap().remove(0);
 
@@ -261,7 +261,7 @@ fn explicit_disconnect_disables_reconnect() {
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("reconn_disc");
-		create_test_table(&client, &table, &[("id", "int4")]).await.unwrap();
+		create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
 		let rql = format!("from test::{}", table);
 		let mut sub = client.subscribe(&[SubscribeItem::new(&rql, no_hydration())]).await.unwrap().remove(0);
 

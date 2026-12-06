@@ -20,8 +20,8 @@ fn setup() -> TestDb {
 fn flow_consumer_position_advances_to_committed_version() {
 	let db = setup();
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
-	db.admin("CREATE DEFERRED VIEW app::v { id: int4 } AS { FROM app::t MAP { id } }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
+	db.admin("CREATE DEFERRED VIEW app::v { id: int32 } AS { FROM app::t MAP { id } }");
 
 	db.command("INSERT app::t [{ id: 1 }, { id: 2 }, { id: 3 }]");
 

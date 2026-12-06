@@ -49,7 +49,7 @@ fn main() {
 	db.admin_as_root(
 		r#"
 		create table inventory::products {
-			id: int4,
+			id: int32,
 			name: utf8,
 			category: utf8,
 			price: float64,

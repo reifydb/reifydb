@@ -44,12 +44,12 @@ fn numeric_to_i128(data: &ColumnView, i: usize) -> Option<i128> {
 	match &data.data {
 		ViewData::Int1(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int2(c) => c.values().get(i).map(|&v| v as i128),
-		ViewData::Int4(c) => c.values().get(i).map(|&v| v as i128),
+		ViewData::Int32(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int64(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Int128(c) => wide_at::<i128>(c, i),
 		ViewData::Uint1(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint2(c) => c.values().get(i).map(|&v| v as i128),
-		ViewData::Uint4(c) => c.values().get(i).map(|&v| v as i128),
+		ViewData::Uint32(c) => c.values().get(i).map(|&v| v as i128),
 		ViewData::Uint64(c) => c.values().get(i).map(|&v| v as i128),
 		_ => None,
 	}
@@ -94,11 +94,11 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 		let expected_types = vec![
 			ValueType::Int1,
 			ValueType::Int2,
-			ValueType::Int4,
+			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Uint1,
 			ValueType::Uint2,
-			ValueType::Uint4,
+			ValueType::Uint32,
 			ValueType::Uint64,
 		];
 		if !a_data.get_type().is_number() {

@@ -20,9 +20,10 @@ const KEY: BlockFileKey = BlockFileKey {
 };
 
 fn data(values: &[i32]) -> BlockData {
-	let column =
-		Compressor::new(new_session()).compress(ValueType::Int4, &factory::int4("a", values.to_vec())).unwrap();
-	BlockData::new(Arc::new(vec![("a".to_string(), ValueType::Int4, false)]), vec![column])
+	let column = Compressor::new(new_session())
+		.compress(ValueType::Int32, &factory::int32("a", values.to_vec()))
+		.unwrap();
+	BlockData::new(Arc::new(vec![("a".to_string(), ValueType::Int32, false)]), vec![column])
 }
 
 fn values(data: &BlockData) -> Vec<Value> {
@@ -106,7 +107,7 @@ fn a_rewrite_of_the_same_key_reads_back_only_the_new_rows() {
 
 	let read = store.open(&KEY).unwrap().expect("the rewritten block must exist").read(None).unwrap();
 
-	assert_eq!(values(&read), vec![Value::Int4(9), Value::Int4(10)]);
+	assert_eq!(values(&read), vec![Value::Int32(9), Value::Int32(10)]);
 	let len = memory.open(Path::new("/column/1/00000000000000000001.borg")).unwrap().len().unwrap();
 	assert_eq!(len, second_len, "the file must shrink to the new block");
 }

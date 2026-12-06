@@ -12,7 +12,7 @@ fn eviction_is_not_bound_by_a_held_reader() {
 
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
-	db.admin("create table test::t { n: int4 } with { time: processing, row: { ttl: 1s } }");
+	db.admin("create table test::t { n: int32 } with { time: processing, row: { ttl: 1s } }");
 	db.command("insert test::t [{ n: 1 }, { n: 2 }, { n: 3 }]");
 
 	let reader = db.engine().begin_query(IdentityId::root()).unwrap();

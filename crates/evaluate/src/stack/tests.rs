@@ -36,8 +36,8 @@ fn test_basic_variable_operations() {
 #[test]
 fn test_mutable_variable() {
 	let mut ctx = SymbolTable::new();
-	let cols1 = create_test_columns(vec![Value::Int4(42)]);
-	let cols2 = create_test_columns(vec![Value::Int4(84)]);
+	let cols1 = create_test_columns(vec![Value::Int32(42)]);
+	let cols2 = create_test_columns(vec![Value::Int32(84)]);
 
 	ctx.set("counter".to_string(), Variable::columns(cols1.clone()), true).unwrap();
 	assert!(ctx.get("counter").is_some());

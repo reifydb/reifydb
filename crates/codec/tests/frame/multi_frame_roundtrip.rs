@@ -78,8 +78,8 @@ fn assert_frame_eq_with_idx(idx: usize, a: &Frame, b: &Frame) {
 	assert_frame_eq(a, b);
 }
 
-fn int4(values: Vec<i32>) -> ColumnData {
-	data(ValueType::Int4, Int32Array::from(values))
+fn int32(values: Vec<i32>) -> ColumnData {
+	data(ValueType::Int32, Int32Array::from(values))
 }
 
 fn utf8(values: Vec<&str>) -> ColumnData {
@@ -94,13 +94,13 @@ fn datetimes(nanos: impl IntoIterator<Item = i64>) -> ArrayRef {
 	Arc::new(datetime_array(nanos.into_iter().map(DateTime::from_nanos)))
 }
 
-fn frame_int4(name: &str, values: Vec<i32>) -> Frame {
-	frame_of(vec![(name, int4(values))])
+fn frame_int32(name: &str, values: Vec<i32>) -> Frame {
+	frame_of(vec![(name, int32(values))])
 }
 
 fn frame_with_metadata(name: &str, values: Vec<i32>) -> Frame {
 	let n = values.len();
-	let frame = frame_int4(name, values);
+	let frame = frame_int32(name, values);
 	let frame = with_system(
 		frame,
 		SystemColumn::RowNumbers,
@@ -113,7 +113,7 @@ fn frame_with_metadata(name: &str, values: Vec<i32>) -> Frame {
 
 #[test]
 fn two_frames_no_metadata() {
-	round_trip_multi(vec![frame_int4("a", vec![1, 2]), frame_int4("b", vec![10, 20])]);
+	round_trip_multi(vec![frame_int32("a", vec![1, 2]), frame_int32("b", vec![10, 20])]);
 }
 
 #[test]
@@ -123,34 +123,35 @@ fn two_frames_both_with_metadata() {
 
 #[test]
 fn metadata_then_no_metadata() {
-	round_trip_multi(vec![frame_with_metadata("a", vec![1, 2, 3]), frame_int4("b", vec![10, 20, 30])]);
+	round_trip_multi(vec![frame_with_metadata("a", vec![1, 2, 3]), frame_int32("b", vec![10, 20, 30])]);
 }
 
 #[test]
 fn no_metadata_then_metadata() {
-	round_trip_multi(vec![frame_int4("a", vec![1, 2, 3]), frame_with_metadata("b", vec![10, 20, 30])]);
+	round_trip_multi(vec![frame_int32("a", vec![1, 2, 3]), frame_with_metadata("b", vec![10, 20, 30])]);
 }
 
 #[test]
 fn three_frames_alternating_metadata() {
 	round_trip_multi(vec![
 		frame_with_metadata("a", vec![1]),
-		frame_int4("b", vec![100, 200]),
+		frame_int32("b", vec![100, 200]),
 		frame_with_metadata("c", vec![3, 4, 5]),
 	]);
 }
 
 #[test]
 fn two_frames_only_row_numbers() {
-	let frame1 = with_system(frame_int4("v", vec![10, 20]), SystemColumn::RowNumbers, row_number_array(vec![1, 2]));
-	let frame2 = with_system(frame_int4("w", vec![30]), SystemColumn::RowNumbers, row_number_array(vec![3]));
+	let frame1 =
+		with_system(frame_int32("v", vec![10, 20]), SystemColumn::RowNumbers, row_number_array(vec![1, 2]));
+	let frame2 = with_system(frame_int32("w", vec![30]), SystemColumn::RowNumbers, row_number_array(vec![3]));
 	round_trip_multi(vec![frame1, frame2]);
 }
 
 #[test]
 fn two_frames_only_created_at() {
-	let frame1 = with_system(frame_int4("v", vec![1, 2]), SystemColumn::CreatedAt, datetimes([100, 200]));
-	let frame2 = with_system(frame_int4("w", vec![3]), SystemColumn::CreatedAt, datetimes([300]));
+	let frame1 = with_system(frame_int32("v", vec![1, 2]), SystemColumn::CreatedAt, datetimes([100, 200]));
+	let frame2 = with_system(frame_int32("w", vec![3]), SystemColumn::CreatedAt, datetimes([300]));
 	round_trip_multi(vec![frame1, frame2]);
 }
 
@@ -160,7 +161,7 @@ fn frame_with_only_metadata_take_one_then_aggregate() {
 	// multi-row frame with none, so a decoder that reuses the first frame's lengths misaligns.
 	let sort_take_frame = frame_of(vec![
 		("base_mint", utf8(vec!["So11111111111111111111111111111111111111112"])),
-		("close_usd", int4(vec![86])),
+		("close_usd", int32(vec![86])),
 	]);
 	let sort_take_frame = with_system(sort_take_frame, SystemColumn::RowNumbers, row_number_array(vec![42]));
 	let sort_take_frame =
@@ -177,7 +178,7 @@ fn frame_with_only_metadata_take_one_then_aggregate() {
 				"Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
 			]),
 		),
-		("c", int4(vec![19, 21])),
+		("c", int32(vec![19, 21])),
 	]);
 	round_trip_multi(vec![sort_take_frame, aggregate_frame]);
 }

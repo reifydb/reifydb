@@ -7,7 +7,7 @@ fn empty_table() -> TestEngine {
 	// No INSERT: the scan still yields one batch, with zero rows and therefore zero-length system arrays.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::rows { id: int4, kind: utf8 }");
+	t.admin("CREATE TABLE test::rows { id: int32, kind: utf8 }");
 	t
 }
 

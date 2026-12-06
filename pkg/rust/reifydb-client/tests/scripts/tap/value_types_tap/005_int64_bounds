@@ -1,7 +1,7 @@
 # Generated from: value_types.tap.md#int64_bounds
 # Test: store and read back int64
 
-admin 'DROP NAMESPACE IF EXISTS vt_int64_bounds CASCADE; CREATE NAMESPACE vt_int64_bounds; CREATE TABLE vt_int64_bounds::t { id: int4, v: int64 }; INSERT vt_int64_bounds::t [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 9223372036854775807 }]; OUTPUT FROM vt_int64_bounds::t SORT { id: asc }'
+admin 'DROP NAMESPACE IF EXISTS vt_int64_bounds CASCADE; CREATE NAMESPACE vt_int64_bounds; CREATE TABLE vt_int64_bounds::t { id: int32, v: int64 }; INSERT vt_int64_bounds::t [{ id: 1, v: -9223372036854775808 }, { id: 2, v: 9223372036854775807 }]; OUTPUT FROM vt_int64_bounds::t SORT { id: asc }'
 ---
 > +-----------+------+------------------------+
 > |  #rownum  |  id  |           v            |

@@ -13,7 +13,7 @@ const PERCENTILES: &str = "from test::t | sort { k } | map { k, d, p: stats::app
 
 fn populate(db: &TestDb) {
 	db.admin("create namespace test");
-	db.admin("create table test::src { k: int4, v: float64 }");
+	db.admin("create table test::src { k: int32, v: float64 }");
 	let rows: Vec<String> = (0..400)
 		.map(|i| {
 			let magnitude = 1.02f64.powi(i % 250);
@@ -26,7 +26,7 @@ fn populate(db: &TestDb) {
 		})
 		.collect();
 	db.command(&format!("insert test::src [{}]", rows.join(", ")));
-	db.admin("create table test::t { k: int4, d: digest(float64, 0.01) }");
+	db.admin("create table test::t { k: int32, d: digest(float64, 0.01) }");
 	db.command(&format!("let $agg = {AGGREGATE}; insert test::t $agg"));
 }
 

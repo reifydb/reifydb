@@ -15,8 +15,8 @@ fn shape() -> RowShape {
 	RowShape::new(
 		RowFamily::Queue,
 		vec![
-			RowShapeField::unconstrained("id", ValueType::Int4),
-			RowShapeField::unconstrained("payload", ValueType::Int4),
+			RowShapeField::unconstrained("id", ValueType::Int32),
+			RowShapeField::unconstrained("payload", ValueType::Int32),
 		],
 	)
 }
@@ -134,6 +134,6 @@ fn thawing_a_frozen_row_reschedules_it_without_disturbing_the_rest_of_the_header
 #[should_panic(expected = "allocate_queue on a shape of another family")]
 fn a_shape_of_another_family_cannot_allocate_a_queue_row() {
 	// An attempt shape is two bytes wider, so its bitvec would sit inside the slot queue reads as not_before.
-	RowShape::new(RowFamily::QueueAttempt, vec![RowShapeField::unconstrained("id", ValueType::Int4)])
+	RowShape::new(RowFamily::QueueAttempt, vec![RowShapeField::unconstrained("id", ValueType::Int32)])
 		.allocate_queue();
 }

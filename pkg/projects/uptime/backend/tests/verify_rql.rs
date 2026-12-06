@@ -3,7 +3,7 @@
 //
 // Regression guard for the RQL procedure constructs that uptime::report_result
 // depends on: IF/ELSE branch return, MATCH-as-expression via LET, block-scoped
-// LET, Option-typed params accepting none, int arithmetic + int4>=int2, and the
+// LET, Option-typed params accepting none, int arithmetic + int32>=int2, and the
 // sum-of-0/1-flag rollup pattern. These parse and compile in reifydb but had no
 // runnable test there, so this pins the runtime behavior report_result relies on.
 // If a reifydb change breaks any of these, report_result breaks with it.
@@ -35,7 +35,7 @@ fn if_else_branch_returns() {
 	admin(&db, "create namespace test");
 	admin(
 		&db,
-		r#"create procedure test::iff { n: int4 } as { if $n > 10 { map { label: "high" } } else { map { label: "low" } } }"#,
+		r#"create procedure test::iff { n: int32 } as { if $n > 10 { map { label: "high" } } else { map { label: "low" } } }"#,
 	);
 	let hi = call(&db, "CALL test::iff(20)", Params::None);
 	let lo = call(&db, "CALL test::iff(5)", Params::None);
@@ -51,7 +51,7 @@ fn match_expression_via_let() {
 	admin(&db, "create namespace test");
 	admin(
 		&db,
-		r#"create procedure test::mtch { n: int4 } as { let $l = match { $n > 10 => "high", else => "low" }; map { label: $l } }"#,
+		r#"create procedure test::mtch { n: int32 } as { let $l = match { $n > 10 => "high", else => "low" }; map { label: $l } }"#,
 	);
 	let hi = call(&db, "CALL test::mtch(20)", Params::None);
 	let lo = call(&db, "CALL test::mtch(5)", Params::None);
@@ -67,7 +67,7 @@ fn let_reassign_across_block() {
 	admin(&db, "create namespace test");
 	admin(
 		&db,
-		r#"create procedure test::reassign { n: int4 } as { let $l = "low"; if $n > 10 { let $l = "high" }; map { label: $l } }"#,
+		r#"create procedure test::reassign { n: int32 } as { let $l = "low"; if $n > 10 { let $l = "high" }; map { label: $l } }"#,
 	);
 	let hi = call(&db, "CALL test::reassign(20)", Params::None);
 	// Block-scoped: the inner `let` does NOT reassign the outer var, so report_result
@@ -81,11 +81,11 @@ fn let_reassign_across_block() {
 fn option_param_none_via_map() {
 	let db = build();
 	admin(&db, "create namespace test");
-	admin(&db, "create table test::t { id: int4, v: Option(int4) }");
+	admin(&db, "create table test::t { id: int32, v: Option(int32) }");
 	// Param declared with a plain (non-Option) type; pass none via a Params map.
-	admin(&db, "create procedure test::ins_plain { i: int4, v: int4 } as { insert test::t [{ id: $i, v: $v }] }");
+	admin(&db, "create procedure test::ins_plain { i: int32, v: int32 } as { insert test::t [{ id: $i, v: $v }] }");
 	let mut map = std::collections::HashMap::new();
-	map.insert("i".to_string(), Value::Int4(1));
+	map.insert("i".to_string(), Value::Int32(1));
 	map.insert("v".to_string(), Value::none());
 	let plain = call(&db, "CALL test::ins_plain($i, $v)", Params::from(map));
 	println!("Option param (plain type, none) -> {plain:?}");
@@ -93,10 +93,10 @@ fn option_param_none_via_map() {
 	// Param declared with an Option type.
 	admin(
 		&db,
-		"create procedure test::ins_opt { i: int4, v: Option(int4) } as { insert test::t [{ id: $i, v: $v }] }",
+		"create procedure test::ins_opt { i: int32, v: Option(int32) } as { insert test::t [{ id: $i, v: $v }] }",
 	);
 	let mut map2 = std::collections::HashMap::new();
-	map2.insert("i".to_string(), Value::Int4(2));
+	map2.insert("i".to_string(), Value::Int32(2));
 	map2.insert("v".to_string(), Value::none());
 	let opt = call(&db, "CALL test::ins_opt($i, $v)", Params::from(map2));
 	println!("Option param (Option type, none) -> {opt:?}");
@@ -115,14 +115,14 @@ fn option_param_none_via_map() {
 fn multi_arm_match_rollup_and_count_on_empty() {
 	let db = build();
 	admin(&db, "create namespace test");
-	admin(&db, "create table test::mr { monitor_id: int4, status: utf8 }");
+	admin(&db, "create table test::mr { monitor_id: int32, status: utf8 }");
 	admin(
 		&db,
 		r#"insert test::mr [{ monitor_id: 1, status: "up" }, { monitor_id: 1, status: "down" }, { monitor_id: 3, status: "up" }, { monitor_id: 5, status: "unknown" }]"#,
 	);
 	admin(
 		&db,
-		r#"create procedure test::rollup { m: int4 } as {
+		r#"create procedure test::rollup { m: int32 } as {
 			let $ups = from test::mr filter { monitor_id == $m } map { f: match { status == "up" => 1, else => 0 } } aggregate { s: math::sum(f) };
 			let $downs = from test::mr filter { monitor_id == $m } map { f: match { status == "down" => 1, else => 0 } } aggregate { s: math::sum(f) };
 			map { rollup: match { $ups > 0 and $downs > 0 => "degraded", $downs > 0 => "down", $ups > 0 => "up", else => "unknown" } }
@@ -143,13 +143,13 @@ fn multi_arm_match_rollup_and_count_on_empty() {
 fn field_arithmetic_and_int_comparison() {
 	let db = build();
 	admin(&db, "create namespace test");
-	admin(&db, "create table test::mon { id: int4, thr: int2 }");
+	admin(&db, "create table test::mon { id: int32, thr: int2 }");
 	admin(&db, "insert test::mon [{ id: 1, thr: 2 }]");
-	admin(&db, r#"create table test::rs { id: int4, cf: int4, status: utf8 }"#);
+	admin(&db, r#"create table test::rs { id: int32, cf: int32, status: utf8 }"#);
 	admin(&db, r#"insert test::rs [{ id: 1, cf: 1, status: "up" }]"#);
 	admin(
 		&db,
-		r#"create procedure test::compute { id: int4, success: bool } as {
+		r#"create procedure test::compute { id: int32, success: bool } as {
 			let $cf = from test::rs filter { id == $id } map { cf };
 			let $status = from test::rs filter { id == $id } map { status };
 			let $thr = from test::mon filter { id == $id } map { thr };

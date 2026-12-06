@@ -16,7 +16,7 @@ use reifydb_value::value::{
 };
 
 fn frame(op: Option<DiffType>) -> Frame {
-	let (field, array) = named("a", ValueType::Int4.into(), Arc::new(Int32Array::from(vec![7])));
+	let (field, array) = named("a", ValueType::Int32.into(), Arc::new(Int32Array::from(vec![7])));
 	let mut frame = Frame::from(RecordBatch::try_new(Arc::new(Schema::new(vec![field])), vec![array]).unwrap());
 	frame.op = op;
 	frame

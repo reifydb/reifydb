@@ -9,7 +9,7 @@ const FUNCTIONS: [&str; 4] = ["math::avg", "math::sum", "math::min", "math::max"
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { g: int4, s: utf8 }");
+	t.admin("CREATE TABLE test::t { g: int32, s: utf8 }");
 	t.command("INSERT test::t [{ g: 1, s: \"a\" }, { g: 2, s: \"b\" }]");
 	t
 }

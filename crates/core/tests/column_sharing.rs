@@ -53,8 +53,8 @@ fn pattern(len: usize, seed: u64) -> Vec<bool> {
 	.collect()
 }
 
-fn option_int4(values: Vec<i32>, defined: Vec<bool>) -> (FieldRef, ArrayRef) {
-	factory::int4_with_bitvec("c", values, defined)
+fn option_int32(values: Vec<i32>, defined: Vec<bool>) -> (FieldRef, ArrayRef) {
+	factory::int32_with_bitvec("c", values, defined)
 }
 
 #[track_caller]
@@ -69,9 +69,9 @@ fn assert_option_rows(column: &(FieldRef, ArrayRef), values: &[i32], defined: &[
 	assert_eq!(view.none_count(), defined.iter().filter(|d| !**d).count(), "{ctx}: none count");
 	for (row, (value, present)) in values.iter().zip(defined).enumerate() {
 		let expected = if *present {
-			Value::Int4(*value)
+			Value::Int32(*value)
 		} else {
-			Value::none_of(ValueType::Int4)
+			Value::none_of(ValueType::Int32)
 		};
 		assert_eq!(view.get_value(row), expected, "{ctx}: row {row}");
 	}
@@ -82,7 +82,7 @@ fn extend_from_a_view_reads_at_its_offset() {
 	// Extending from an offset slice must copy the slice's defined bits, never the bits at the start of its parent.
 	let bits = pattern(VIEW_PARENT_ROWS, 14);
 	let values: Vec<i32> = (0..VIEW_PARENT_ROWS as i32).map(|i| i * 31 - 7).collect();
-	let parent = option_int4(values.clone(), bits.clone());
+	let parent = option_int32(values.clone(), bits.clone());
 	let prefix_bits = pattern(11, 15);
 	let prefix_values: Vec<i32> = (0..11).map(|i| -1000 - i).collect();
 	for offset in VIEW_OFFSETS {
@@ -94,7 +94,7 @@ fn extend_from_a_view_reads_at_its_offset() {
 			let mut expected_values = prefix_values.clone();
 			expected_values.extend_from_slice(&values[offset..offset + len]);
 
-			let target = option_int4(prefix_values.clone(), prefix_bits.clone());
+			let target = option_int32(prefix_values.clone(), prefix_bits.clone());
 			let mut builder = ColumnBuilder::from_view(&view(&target));
 			builder.extend(&view(&slice)).unwrap();
 			assert_option_rows(
@@ -105,7 +105,7 @@ fn extend_from_a_view_reads_at_its_offset() {
 			);
 
 			let mut thawed = ColumnBuilder::from_view(&view(&slice));
-			thawed.push_value(Value::Int4(i32::MAX));
+			thawed.push_value(Value::Int32(i32::MAX));
 			thawed.push_none();
 			let mut thawed_bits = bits[offset..offset + len].to_vec();
 			thawed_bits.extend([true, false]);

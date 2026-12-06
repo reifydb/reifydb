@@ -10,9 +10,9 @@ use reifydb_value::{
 fn owned_engine() -> (TestEngine, IdentityId) {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::secret { k: int4, owner: utf8, data: utf8 }");
+	t.admin("CREATE TABLE test::secret { k: int32, owner: utf8, data: utf8 }");
 	t.admin("CREATE TABLE POLICY own ON test::secret { from: { filter { owner == $identity.name } } }");
-	t.admin("CREATE TABLE test::open { k: int4 }");
+	t.admin("CREATE TABLE test::open { k: int32 }");
 	t.admin("CREATE TABLE POLICY open ON test::open { from: { filter { true } } }");
 	t.command(
 		"INSERT test::secret [{ k: 1, owner: 'alice', data: 'alice-note' }, \
@@ -163,7 +163,7 @@ fn a_closure_body_is_scoped() {
 fn an_insert_source_is_scoped() {
 	// an insert fed by a scan copies rows; unscoped, it exfiltrates them into a readable table.
 	let (t, alice) = owned_engine();
-	t.admin("CREATE TABLE test::copied { k: int4, owner: utf8, data: utf8 }");
+	t.admin("CREATE TABLE test::copied { k: int32, owner: utf8, data: utf8 }");
 	t.admin(
 		"CREATE TABLE POLICY copy_target ON test::copied { from: { filter { true } }, insert: { filter { true } } }",
 	);
@@ -182,7 +182,7 @@ fn copied_by(t: &TestEngine, who: IdentityId, insert: &str, read: &str) -> Vec<S
 fn a_ringbuffer_insert_source_is_scoped() {
 	// an unwalked ringbuffer insert source exfiltrates every owner's rows into the ringbuffer.
 	let (t, alice) = owned_engine();
-	t.admin("CREATE RINGBUFFER test::copied { k: int4, owner: utf8, data: utf8 } WITH { capacity: 10 }");
+	t.admin("CREATE RINGBUFFER test::copied { k: int32, owner: utf8, data: utf8 } WITH { capacity: 10 }");
 	t.admin("CREATE RINGBUFFER POLICY copy_target ON test::copied { insert: { filter { true } } }");
 	let copied = copied_by(&t, alice, "INSERT test::copied FROM test::secret", "FROM test::copied");
 	assert_eq!(copied, vec!["alice-note"], "the ringbuffer insert copied rows of another owner");
@@ -192,7 +192,7 @@ fn a_ringbuffer_insert_source_is_scoped() {
 fn a_series_insert_source_is_scoped() {
 	// an unwalked series insert source exfiltrates every owner's rows into the series.
 	let (t, alice) = owned_engine();
-	t.admin("CREATE SERIES test::copied { k: int4, owner: utf8, data: utf8 } WITH { key: k }");
+	t.admin("CREATE SERIES test::copied { k: int32, owner: utf8, data: utf8 } WITH { key: k }");
 	t.admin("CREATE SERIES POLICY copy_target ON test::copied { insert: { filter { true } } }");
 	let copied = copied_by(&t, alice, "INSERT test::copied FROM test::secret", "FROM test::copied");
 	assert_eq!(copied, vec!["alice-note"], "the series insert copied rows of another owner");
@@ -207,7 +207,7 @@ fn a_dictionary_insert_source_is_scoped() {
 	t.command(
 		"INSERT test::words [{ value: 'alice-note', owner: 'alice' }, { value: 'bob-secret', owner: 'bob' }]",
 	);
-	t.admin("CREATE DICTIONARY test::copied FOR utf8 AS uint4");
+	t.admin("CREATE DICTIONARY test::copied FOR utf8 AS uint32");
 	t.admin("CREATE DICTIONARY POLICY copy_target ON test::copied { insert: { filter { true } } }");
 	let copied =
 		copied_by(&t, alice, "INSERT test::copied FROM test::words", "FROM test::copied MAP { data: value }");
@@ -227,7 +227,7 @@ fn a_let_binding_in_a_procedure_body_is_scoped() {
 fn a_nested_scan_of_an_unguarded_table_is_denied() {
 	// default deny: a nested scan of a table with no from policy must see nothing, like a direct one.
 	let (t, alice) = owned_engine();
-	t.admin("CREATE TABLE test::unguarded { k: int4, data: utf8 }");
+	t.admin("CREATE TABLE test::unguarded { k: int32, data: utf8 }");
 	t.command("INSERT test::unguarded [{ k: 1, data: 'hidden' }]");
 	let nested = "let $r = from test::unguarded; from $r";
 	assert_eq!(data_seen(&t, IdentityId::root(), nested), vec!["hidden"], "the form must surface the row to root");

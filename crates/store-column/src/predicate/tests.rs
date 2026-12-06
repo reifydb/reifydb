@@ -23,12 +23,12 @@ fn run(data: &BlockData, predicate: &Predicate) -> Selection {
 }
 
 fn mkblock(rows: [(i32, bool); 5]) -> BlockData {
-	let ids = factory::int4("id", rows.map(|(v, _)| v).to_vec());
+	let ids = factory::int32("id", rows.map(|(v, _)| v).to_vec());
 	let flags = factory::bool("flag", rows.map(|(_, v)| v).to_vec());
-	let id_col = chunks(ValueType::Int4, false, &[ids]);
+	let id_col = chunks(ValueType::Int32, false, &[ids]);
 	let flag_col = chunks(ValueType::Bool, false, &[flags]);
 	let schema = Arc::new(vec![
-		("id".to_string(), ValueType::Int4, false),
+		("id".to_string(), ValueType::Int32, false),
 		("flag".to_string(), ValueType::Bool, false),
 	]);
 	BlockData::new(schema, vec![id_col, flag_col])
@@ -37,7 +37,7 @@ fn mkblock(rows: [(i32, bool); 5]) -> BlockData {
 #[test]
 fn evaluate_eq_produces_mask() {
 	let t = mkblock([(1, true), (2, false), (3, true), (2, true), (5, false)]);
-	let p = Predicate::Eq(ColRef::from("id"), Value::Int4(2));
+	let p = Predicate::Eq(ColRef::from("id"), Value::Int32(2));
 	let Selection::Mask(m) = run(&t, &p) else {
 		panic!("expected Mask selection");
 	};
@@ -49,14 +49,14 @@ fn evaluate_eq_produces_mask() {
 #[test]
 fn evaluate_all_collapses_to_selection_all() {
 	let t = mkblock([(1, true), (2, true), (3, true), (4, true), (5, true)]);
-	let p = Predicate::GtEq(ColRef::from("id"), Value::Int4(0));
+	let p = Predicate::GtEq(ColRef::from("id"), Value::Int32(0));
 	assert!(matches!(run(&t, &p), Selection::All));
 }
 
 #[test]
 fn evaluate_none_collapses_to_selection_none() {
 	let t = mkblock([(1, true), (2, false), (3, true), (4, false), (5, true)]);
-	let p = Predicate::Lt(ColRef::from("id"), Value::Int4(0));
+	let p = Predicate::Lt(ColRef::from("id"), Value::Int32(0));
 	assert!(matches!(run(&t, &p), Selection::None_));
 }
 
@@ -64,7 +64,7 @@ fn evaluate_none_collapses_to_selection_none() {
 fn evaluate_and_combines_with_intersection() {
 	let t = mkblock([(1, true), (2, false), (3, true), (4, false), (5, true)]);
 	let p = Predicate::And(vec![
-		Predicate::Gt(ColRef::from("id"), Value::Int4(1)),
+		Predicate::Gt(ColRef::from("id"), Value::Int32(1)),
 		Predicate::Eq(ColRef::from("flag"), Value::Bool(true)),
 	]);
 	let Selection::Mask(m) = run(&t, &p) else {
@@ -78,7 +78,7 @@ fn evaluate_and_combines_with_intersection() {
 #[test]
 fn evaluate_in_matches_any_value() {
 	let t = mkblock([(1, true), (2, false), (3, true), (4, false), (5, true)]);
-	let p = Predicate::In(ColRef::from("id"), vec![Value::Int4(2), Value::Int4(5)]);
+	let p = Predicate::In(ColRef::from("id"), vec![Value::Int32(2), Value::Int32(5)]);
 	let Selection::Mask(m) = run(&t, &p) else {
 		panic!("expected Mask selection");
 	};
@@ -89,14 +89,14 @@ fn evaluate_in_matches_any_value() {
 
 #[test]
 fn evaluate_is_none_on_nullable_column() {
-	let mut nullable_ids = ColumnBuilder::with_capacity(ValueType::Int4, 4);
+	let mut nullable_ids = ColumnBuilder::with_capacity(ValueType::Int32, 4);
 	nullable_ids.push::<i32>(10);
 	nullable_ids.push_none();
 	nullable_ids.push::<i32>(30);
 	nullable_ids.push_none();
 	let nullable_ids = nullable_ids.finish("id");
-	let id_col = chunks(ValueType::Int4, true, &[nullable_ids]);
-	let schema = Arc::new(vec![("id".to_string(), ValueType::Int4, true)]);
+	let id_col = chunks(ValueType::Int32, true, &[nullable_ids]);
+	let schema = Arc::new(vec![("id".to_string(), ValueType::Int32, true)]);
 	let t = BlockData::new(schema, vec![id_col]);
 
 	let Selection::Mask(m) = run(&t, &Predicate::IsNone(ColRef::from("id"))) else {
@@ -107,21 +107,21 @@ fn evaluate_is_none_on_nullable_column() {
 	assert!(m.value(3));
 }
 
-fn int4_chunked(parts: &[&[i32]]) -> ColumnChunks {
-	let parts: Vec<_> = parts.iter().map(|p| factory::int4("id", p.to_vec())).collect();
-	chunks(ValueType::Int4, false, &parts)
+fn int32_chunked(parts: &[&[i32]]) -> ColumnChunks {
+	let parts: Vec<_> = parts.iter().map(|p| factory::int32("id", p.to_vec())).collect();
+	chunks(ValueType::Int32, false, &parts)
 }
 
 fn mkblock_chunked(id_parts: &[&[i32]]) -> BlockData {
-	let id_col = int4_chunked(id_parts);
-	let schema = Arc::new(vec![("id".to_string(), ValueType::Int4, false)]);
+	let id_col = int32_chunked(id_parts);
+	let schema = Arc::new(vec![("id".to_string(), ValueType::Int32, false)]);
 	BlockData::new(schema, vec![id_col])
 }
 
 #[test]
 fn evaluate_eq_over_multi_chunk_column() {
 	let t = mkblock_chunked(&[&[1, 2, 3], &[2, 4, 2], &[5, 2]]);
-	let p = Predicate::Eq(ColRef::from("id"), Value::Int4(2));
+	let p = Predicate::Eq(ColRef::from("id"), Value::Int32(2));
 	let Selection::Mask(m) = run(&t, &p) else {
 		panic!("expected Mask selection");
 	};
@@ -135,17 +135,17 @@ fn evaluate_eq_over_multi_chunk_column() {
 
 #[test]
 fn evaluate_and_or_across_multi_chunk_columns() {
-	let id_col = int4_chunked(&[&[1, 2, 3], &[4, 5, 6]]);
-	let other_col = int4_chunked(&[&[10, 20, 10], &[20, 10, 20]]);
+	let id_col = int32_chunked(&[&[1, 2, 3], &[4, 5, 6]]);
+	let other_col = int32_chunked(&[&[10, 20, 10], &[20, 10, 20]]);
 	let schema = Arc::new(vec![
-		("id".to_string(), ValueType::Int4, false),
-		("other".to_string(), ValueType::Int4, false),
+		("id".to_string(), ValueType::Int32, false),
+		("other".to_string(), ValueType::Int32, false),
 	]);
 	let t = BlockData::new(schema, vec![id_col, other_col]);
 
 	let p = Predicate::And(vec![
-		Predicate::Gt(ColRef::from("id"), Value::Int4(2)),
-		Predicate::Eq(ColRef::from("other"), Value::Int4(20)),
+		Predicate::Gt(ColRef::from("id"), Value::Int32(2)),
+		Predicate::Eq(ColRef::from("other"), Value::Int32(20)),
 	]);
 	let Selection::Mask(m) = run(&t, &p) else {
 		panic!("expected Mask selection");
@@ -158,18 +158,18 @@ fn evaluate_and_or_across_multi_chunk_columns() {
 
 #[test]
 fn evaluate_is_none_across_multi_chunk_nullable() {
-	let mut a = ColumnBuilder::with_capacity(ValueType::Int4, 3);
+	let mut a = ColumnBuilder::with_capacity(ValueType::Int32, 3);
 	a.push::<i32>(10);
 	a.push_none();
 	a.push::<i32>(30);
 	let a = a.finish("id");
-	let mut b = ColumnBuilder::with_capacity(ValueType::Int4, 3);
+	let mut b = ColumnBuilder::with_capacity(ValueType::Int32, 3);
 	b.push::<i32>(40);
 	b.push_none();
 	b.push::<i32>(60);
 	let b = b.finish("id");
-	let id_col = chunks(ValueType::Int4, true, &[a, b]);
-	let schema = Arc::new(vec![("id".to_string(), ValueType::Int4, true)]);
+	let id_col = chunks(ValueType::Int32, true, &[a, b]);
+	let schema = Arc::new(vec![("id".to_string(), ValueType::Int32, true)]);
 	let t = BlockData::new(schema, vec![id_col]);
 
 	let Selection::Mask(m) = run(&t, &Predicate::IsNone(ColRef::from("id"))) else {
@@ -184,7 +184,7 @@ fn evaluate_is_none_across_multi_chunk_nullable() {
 #[test]
 fn evaluate_in_across_multi_chunk_column() {
 	let t = mkblock_chunked(&[&[1, 2], &[3, 4], &[5, 6]]);
-	let p = Predicate::In(ColRef::from("id"), vec![Value::Int4(2), Value::Int4(5)]);
+	let p = Predicate::In(ColRef::from("id"), vec![Value::Int32(2), Value::Int32(5)]);
 	let Selection::Mask(m) = run(&t, &p) else {
 		panic!("expected Mask selection");
 	};

@@ -37,7 +37,7 @@ pub(crate) fn decode_rle_column(type_code: u8, row_count: usize, data: &[u8]) ->
 			let values = decode_rle(data, row_count, 2, |b| i16::from_le_bytes([b[0], b[1]]))?;
 			Ok(array_ref(Int16Array::from(values)))
 		}
-		ValueType::Int4 => {
+		ValueType::Int32 => {
 			let values = decode_rle_i32(data, row_count)?;
 			Ok(array_ref(Int32Array::from(values)))
 		}
@@ -53,7 +53,7 @@ pub(crate) fn decode_rle_column(type_code: u8, row_count: usize, data: &[u8]) ->
 			let values = decode_rle(data, row_count, 2, |b| u16::from_le_bytes([b[0], b[1]]))?;
 			Ok(array_ref(UInt16Array::from(values)))
 		}
-		ValueType::Uint4 => {
+		ValueType::Uint32 => {
 			let values = decode_rle(data, row_count, 4, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))?;
 			Ok(array_ref(UInt32Array::from(values)))
 		}
@@ -79,7 +79,7 @@ pub(crate) fn decode_rle_column(type_code: u8, row_count: usize, data: &[u8]) ->
 			})?;
 			Ok(array_ref(wide_array(values)))
 		}
-		ValueType::Float4 => {
+		ValueType::Float32 => {
 			let mut values =
 				decode_rle(data, row_count, 4, |b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))?;
 			for v in values.iter_mut() {

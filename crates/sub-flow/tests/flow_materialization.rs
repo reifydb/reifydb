@@ -53,11 +53,11 @@ fn prime_flows(db: &TestDb) {
 
 fn create_table(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::t { id: int4 }");
+	db.admin("CREATE TABLE app::t { id: int32 }");
 }
 
 fn create_hop(db: &TestDb, name: &str, source: &str) {
-	db.admin(&format!("CREATE DEFERRED VIEW app::{name} {{ id: int4 }} AS {{ FROM app::{source} MAP {{ id }} }}"));
+	db.admin(&format!("CREATE DEFERRED VIEW app::{name} {{ id: int32 }} AS {{ FROM app::{source} MAP {{ id }} }}"));
 }
 
 fn drive(db: &TestDb, tail: &str, depth: usize) {

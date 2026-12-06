@@ -29,7 +29,7 @@ fn a_literal_true_and_a_column_compare_still_answers_the_compare_on_every_row() 
 	// The kept fold must still answer the column side exactly, row by row, with its own type.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::t { id: int4, a: Option(int4) }");
+	t.admin("CREATE TABLE test::t { id: int32, a: Option(int32) }");
 	t.command("INSERT test::t [{ id: 1, a: 1 }, { id: 2, a: 5 }, { id: 3, a: none }]");
 	let rows = "FROM test::t | sort { id: ASC } | map";
 	for (folded, plain) in

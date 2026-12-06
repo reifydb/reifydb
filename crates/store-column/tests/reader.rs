@@ -57,29 +57,29 @@ fn defined(i: usize) -> bool {
 
 fn maybe(i: usize) -> Value {
 	if defined(i) {
-		Value::Int4(-value(i))
+		Value::Int32(-value(i))
 	} else {
 		Value::None {
-			inner: ValueType::Int4,
+			inner: ValueType::Int32,
 		}
 	}
 }
 
-fn int4_slice<'a>(view: &ColumnView<'a>) -> &'a [i32] {
+fn int32_slice<'a>(view: &ColumnView<'a>) -> &'a [i32] {
 	match view.data {
-		ViewData::Int4(container) => &container.values()[..],
-		_ => panic!("expected an int4 buffer, got {:?}", view.get_type()),
+		ViewData::Int32(container) => &container.values()[..],
+		_ => panic!("expected an int32 buffer, got {:?}", view.get_type()),
 	}
 }
 
 fn schema() -> Vec<(String, ValueType, bool)> {
 	vec![
 		(SystemColumn::RowNumbers.name().to_string(), ValueType::Uint64, false),
-		("value".to_string(), ValueType::Int4, false),
+		("value".to_string(), ValueType::Int32, false),
 		(SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false),
 		("label".to_string(), ValueType::Utf8, false),
 		(SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false),
-		("maybe".to_string(), ValueType::Int4, true),
+		("maybe".to_string(), ValueType::Int32, true),
 		(SystemColumn::Time.name().to_string(), ValueType::DateTime, false),
 		(SystemColumn::CommitVersion.name().to_string(), ValueType::Uint64, false),
 	]
@@ -93,11 +93,11 @@ fn fixture(bounds: &[usize]) -> Arc<BlockData> {
 		let rows = window[0]..window[1];
 		let buffers = [
 			factory::uint64(SystemColumn::RowNumbers.name(), rows.clone().map(row_number)),
-			factory::int4("value", rows.clone().map(value)),
+			factory::int32("value", rows.clone().map(value)),
 			factory::datetime(SystemColumn::CreatedAt.name(), rows.clone().map(created_at)),
 			factory::utf8("label", rows.clone().map(label)),
 			factory::datetime(SystemColumn::UpdatedAt.name(), rows.clone().map(updated_at)),
-			factory::int4_with_bitvec(
+			factory::int32_with_bitvec(
 				"maybe",
 				rows.clone().map(|i| -value(i)),
 				rows.clone().map(defined).collect::<Vec<_>>(),
@@ -133,7 +133,7 @@ fn assert_batch_rows(batch: &RecordBatch, start: usize, end: usize) {
 	);
 
 	let values = column_view(batch, "value").unwrap().expect("value column");
-	assert_eq!(int4_slice(&values), &rows.clone().map(value).collect::<Vec<_>>()[..]);
+	assert_eq!(int32_slice(&values), &rows.clone().map(value).collect::<Vec<_>>()[..]);
 	let labels = column_view(batch, "label").unwrap().expect("label column");
 	let maybes = column_view(batch, "maybe").unwrap().expect("maybe column");
 	assert_eq!(labels.len(), end - start);
@@ -164,9 +164,9 @@ fn a_second_scan_over_the_same_block_reads_identical_rows() {
 	// A scan that mutated the shared block would make the rescan read different rows.
 	let data = fixture(&[0, 5_000, ROWS]);
 	let mut first = Vec::new();
-	scan(&data, |batch, _, _| first.push(int4_slice(&column_view(batch, "value").unwrap().unwrap()).to_vec()));
+	scan(&data, |batch, _, _| first.push(int32_slice(&column_view(batch, "value").unwrap().unwrap()).to_vec()));
 	let mut second = Vec::new();
-	scan(&data, |batch, _, _| second.push(int4_slice(&column_view(batch, "value").unwrap().unwrap()).to_vec()));
+	scan(&data, |batch, _, _| second.push(int32_slice(&column_view(batch, "value").unwrap().unwrap()).to_vec()));
 	assert_eq!(first, second, "a rescan must read exactly the rows of the first scan");
 }
 

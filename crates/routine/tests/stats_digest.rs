@@ -83,12 +83,12 @@ fn merging_digests_with_different_accuracy_fails() {
 
 #[test]
 fn merging_digests_with_different_input_types_fails() {
-	// An int4 digest and a float64 digest must not merge, or the output column would hold two digest types.
+	// An int32 digest and a float64 digest must not merge, or the output column would hold two digest types.
 	let mut accumulator = merging_accumulator();
 
-	merge(&mut accumulator, digest(ValueType::Int4, 10_000, Value::Int4(1))).unwrap();
+	merge(&mut accumulator, digest(ValueType::Int32, 10_000, Value::Int32(1))).unwrap();
 	let err = merge(&mut accumulator, digest(ValueType::Float64, 10_000, Value::float64(2.0))).unwrap_err();
 
 	assert_eq!(err.0.code, "AGGREGATE_017", "got: {err:?}");
-	assert_eq!(err.0.message, "cannot merge Digest(Int4, 0.01) with Digest(Float64, 0.01)");
+	assert_eq!(err.0.message, "cannot merge Digest(Int32, 0.01) with Digest(Float64, 0.01)");
 }

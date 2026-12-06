@@ -1,7 +1,7 @@
 # Generated from: value_types.tap.md#uint64_bounds
 # Test: store and read back uint64
 
-admin 'DROP NAMESPACE IF EXISTS vt_uint64_bounds CASCADE; CREATE NAMESPACE vt_uint64_bounds; CREATE TABLE vt_uint64_bounds::t { id: int4, v: uint64 }; INSERT vt_uint64_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 18446744073709551615 }]; OUTPUT FROM vt_uint64_bounds::t SORT { id: asc }'
+admin 'DROP NAMESPACE IF EXISTS vt_uint64_bounds CASCADE; CREATE NAMESPACE vt_uint64_bounds; CREATE TABLE vt_uint64_bounds::t { id: int32, v: uint64 }; INSERT vt_uint64_bounds::t [{ id: 1, v: 0 }, { id: 2, v: 18446744073709551615 }]; OUTPUT FROM vt_uint64_bounds::t SORT { id: asc }'
 ---
 > +-----------+------+------------------------+
 > |  #rownum  |  id  |           v            |

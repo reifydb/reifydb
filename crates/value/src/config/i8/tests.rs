@@ -6,7 +6,7 @@ use crate::value::Value;
 
 #[test]
 fn casts_widths_that_fit() {
-	let cfg = config(vec![("a", Value::Int1(-128)), ("b", Value::Int64(127)), ("c", Value::Uint4(5))]);
+	let cfg = config(vec![("a", Value::Int1(-128)), ("b", Value::Int64(127)), ("c", Value::Uint32(5))]);
 	assert_eq!(cfg.i8("a").unwrap(), Some(-128));
 	assert_eq!(cfg.i8("b").unwrap(), Some(127), "wider signed within i8 range coerces down");
 	assert_eq!(cfg.i8("c").unwrap(), Some(5), "unsigned within range coerces to i8");

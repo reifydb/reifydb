@@ -33,8 +33,8 @@ pub fn int64_column(name: &str, values: Vec<i64>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Int64, Arc::new(Int64Array::from(values)))
 }
 
-pub fn int4_column(name: &str, values: Vec<i32>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Int4, Arc::new(Int32Array::from(values)))
+pub fn int32_column(name: &str, values: Vec<i32>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Int32, Arc::new(Int32Array::from(values)))
 }
 
 pub fn int2_column(name: &str, values: Vec<i16>) -> (FieldRef, ArrayRef) {
@@ -53,8 +53,8 @@ pub fn uint64_column(name: &str, values: Vec<u64>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Uint64, Arc::new(UInt64Array::from(values)))
 }
 
-pub fn uint4_column(name: &str, values: Vec<u32>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Uint4, Arc::new(UInt32Array::from(values)))
+pub fn uint32_column(name: &str, values: Vec<u32>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Uint32, Arc::new(UInt32Array::from(values)))
 }
 
 pub fn uint2_column(name: &str, values: Vec<u16>) -> (FieldRef, ArrayRef) {
@@ -73,8 +73,8 @@ pub fn float64_column(name: &str, values: Vec<f64>) -> (FieldRef, ArrayRef) {
 	column(name, ValueType::Float64, Arc::new(Float64Array::from(values)))
 }
 
-pub fn float4_column(name: &str, values: Vec<f32>) -> (FieldRef, ArrayRef) {
-	column(name, ValueType::Float4, Arc::new(Float32Array::from(values)))
+pub fn float32_column(name: &str, values: Vec<f32>) -> (FieldRef, ArrayRef) {
+	column(name, ValueType::Float32, Arc::new(Float32Array::from(values)))
 }
 
 pub fn bool_column(name: &str, values: Vec<bool>) -> (FieldRef, ArrayRef) {

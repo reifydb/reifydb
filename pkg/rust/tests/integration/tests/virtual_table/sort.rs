@@ -36,9 +36,9 @@ fn test_sort_system_tables() {
 	let db = new_db();
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::zebra { id: int4 }");
-	db.admin("CREATE TABLE test::apple { id: int4 }");
-	db.admin("CREATE TABLE test::banana { id: int4 }");
+	db.admin("CREATE TABLE test::zebra { id: int32 }");
+	db.admin("CREATE TABLE test::apple { id: int32 }");
+	db.admin("CREATE TABLE test::banana { id: int32 }");
 
 	db.query("FROM system::tables SORT {name:ASC}").assert().column_ascending("name");
 }
@@ -48,9 +48,9 @@ fn test_sort_system_tables_with_pipe_syntax() {
 	let db = new_db();
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::zebra { id: int4 }");
-	db.admin("CREATE TABLE test::apple { id: int4 }");
-	db.admin("CREATE TABLE test::banana { id: int4 }");
+	db.admin("CREATE TABLE test::zebra { id: int32 }");
+	db.admin("CREATE TABLE test::apple { id: int32 }");
+	db.admin("CREATE TABLE test::banana { id: int32 }");
 
 	// no direction means descending by default
 	db.query("from system::tables | sort {name}").assert().column_descending("name");

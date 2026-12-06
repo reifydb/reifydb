@@ -364,9 +364,9 @@ fn a_join_forget_longer_than_every_row_ttl_does_not_stretch_the_history_horizon(
 	let engine: StandardEngine = t.inner().clone();
 	let clock = t.mock_clock();
 	t.admin("CREATE NAMESPACE late");
-	t.admin("CREATE TABLE late::lhs { k: int4, lv: int4, at: datetime } with { time: event(at) }");
-	t.admin("CREATE TABLE late::rhs { k: int4, rv: int4, at: datetime } with { time: event(at) }");
-	t.admin("CREATE DEFERRED VIEW late::joined { k: int4, lv: int4, rv: int4 } AS { \
+	t.admin("CREATE TABLE late::lhs { k: int32, lv: int32, at: datetime } with { time: event(at) }");
+	t.admin("CREATE TABLE late::rhs { k: int32, rv: int32, at: datetime } with { time: event(at) }");
+	t.admin("CREATE DEFERRED VIEW late::joined { k: int32, lv: int32, rv: int32 } AS { \
 		 FROM late::lhs \
 		 inner join { FROM late::rhs } as r using (k, r.k) with { forget: { left: 30d } } \
 		 map { k: k, lv: lv, rv: r_rv } }");
@@ -394,9 +394,9 @@ fn a_view_row_ttl_longer_than_every_table_ttl_does_not_stretch_the_history_horiz
 	let engine: StandardEngine = t.inner().clone();
 	let clock = t.mock_clock();
 	t.admin("CREATE NAMESPACE kept");
-	t.admin("CREATE TABLE kept::src { k: int4, at: datetime } with { time: event(at) }");
+	t.admin("CREATE TABLE kept::src { k: int32, at: datetime } with { time: event(at) }");
 	t.admin(
-		"CREATE DEFERRED VIEW kept::v { k: int4 } with { row: { ttl: 365d } } AS { FROM kept::src map { k: k } }",
+		"CREATE DEFERRED VIEW kept::v { k: int32 } with { row: { ttl: 365d } } AS { FROM kept::src map { k: k } }",
 	);
 
 	commit_a_version(&engine, "ingest", 1);
@@ -422,7 +422,7 @@ fn a_table_row_ttl_longer_than_the_minimum_still_stretches_the_history_horizon()
 	let engine: StandardEngine = t.inner().clone();
 	let clock = t.mock_clock();
 	t.admin("CREATE NAMESPACE kept");
-	t.admin("CREATE TABLE kept::t { k: int4 } with { time: processing, row: { ttl: 30d } }");
+	t.admin("CREATE TABLE kept::t { k: int32 } with { time: processing, row: { ttl: 30d } }");
 
 	commit_a_version(&engine, "ingest", 1);
 	let mut task = EpochLogTask::new(engine.clone(), open_gate(&engine));

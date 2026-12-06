@@ -107,7 +107,7 @@ impl<G: Grid> GridOracle<G> {
 		let mut out: Vec<Vec<Value>> = self
 			.grouped()
 			.iter()
-			.map(|((group, _), values)| vec![Value::Int4(*group), self.fold.apply(values)])
+			.map(|((group, _), values)| vec![Value::Int32(*group), self.fold.apply(values)])
 			.collect();
 		out.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
 		out

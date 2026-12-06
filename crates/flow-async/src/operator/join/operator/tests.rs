@@ -65,7 +65,7 @@ use reifydb_core::{
 	},
 	metrics::heap::DropCounts,
 	state::timer::TimerKind,
-	value::{batch::batch, column::factory::int4},
+	value::{batch::batch, column::factory::int32},
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_rql::expression::parse_expression;
@@ -153,7 +153,7 @@ fn txn_at(engine: &TestEngine, step: u64) -> DeferredTransaction {
 }
 
 fn rows(keys: &[i32], numbers: &[u64], at: DateTime) -> RecordBatch {
-	let columns = batch(vec![int4("k", keys.to_vec())]).unwrap();
+	let columns = batch(vec![int32("k", keys.to_vec())]).unwrap();
 	let columns =
 		with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers.to_vec())))
 			.unwrap();
@@ -1089,7 +1089,7 @@ fn left_and_right_driven_updates_emit_one_column_set() {
 #[test]
 fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 	let priced = |keys: &[i32], values: &[i32], numbers: &[u64], at: DateTime| {
-		let columns = batch(vec![int4("k", keys.to_vec()), int4("v", values.to_vec())]).unwrap();
+		let columns = batch(vec![int32("k", keys.to_vec()), int32("v", values.to_vec())]).unwrap();
 		let columns = with_system_column(
 			columns,
 			SystemColumn::RowNumbers,
@@ -1247,7 +1247,7 @@ fn a_row_without_a_time_is_never_dropped_as_sealed() {
 	let mut op = join(1, Some(seconds(10)), None);
 	let mut txn = txn_at(&engine, 100);
 	txn.set_flow_watermark(at_millis(30_000));
-	let columns = batch(vec![int4("k", vec![7, 8])]).unwrap();
+	let columns = batch(vec![int32("k", vec![7, 8])]).unwrap();
 	let columns = with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64, 2])))
 		.unwrap();
 	let mixed =

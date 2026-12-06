@@ -5,7 +5,7 @@ import {ReifyError, Shape} from '@reifydb/core';
 import {Store, rql} from '../src';
 import {FakeClient, flush} from './fake-client';
 
-const shape = Shape.object({id: Shape.int4(), name: Shape.string()});
+const shape = Shape.object({id: Shape.int32(), name: Shape.string()});
 const items = rql(shape)`from test::items`;
 
 function setup() {
@@ -55,7 +55,7 @@ describe('subscription cycle', () => {
         client.subscribes[0].resolve(['sub-1']);
         await flush();
         client.subscribes[0].subscriptions[0].callbacks.onInsert?.([{'#rownum': 1, id: 1, name: 'a'}]);
-        const error = new Error('column "name": expected Utf8, got Int4');
+        const error = new Error('column "name": expected Utf8, got Int32');
         client.subscribes[0].subscriptions[0].callbacks.onError?.(error);
         const entry = store.getEntry(items, null);
         expect(entry.status).toBe('error');

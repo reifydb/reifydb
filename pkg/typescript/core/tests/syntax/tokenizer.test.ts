@@ -89,12 +89,12 @@ describe('tokenizeRql', () => {
     });
 
     it('classifies cast targets as types', () => {
-        expect(spans('cast(x, int4)')).toEqual([
+        expect(spans('cast(x, int32)')).toEqual([
             ['keyword', 'cast'],
             ['bracket', '('],
             ['identifier', 'x'],
             ['delimiter', ','],
-            ['type', 'int4'],
+            ['type', 'int32'],
             ['bracket', ')'],
         ]);
     });

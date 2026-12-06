@@ -30,7 +30,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::value::{Value, frame::frame::Frame, partition::Partition, row_number::RowNumber};
 
-const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {} }";
+const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }";
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -196,7 +196,7 @@ fn test_an_err_ack_requeues_the_item_until_the_retry_budget_is_spent() {
 	// The retry budget is what stops a permanently failing item from cycling forever. Both halves
 	// matter: an err inside budget must return the item to the ready set with a fresh due entry,
 	// and the ack at the budget must bury it instead.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 2 } }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 2 } }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
 
@@ -224,7 +224,7 @@ fn test_an_err_ack_places_the_due_entry_at_the_backoff_instant() {
 	// The due-index key IS the redelivery schedule: claim scans it by instant and never consults
 	// backoff_until on its own. A due entry written at the wrong instant would hand the item back
 	// immediately no matter what the state record says.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 5 } }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 5 } }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
 	t.mock_clock().set_millis(50_000);
@@ -250,7 +250,7 @@ fn test_an_err_ack_places_the_due_entry_at_the_backoff_instant() {
 fn test_consecutive_failures_double_the_wait() {
 	// One retry proves the delay exists; two prove it grows. A constant delay would let a
 	// permanently failing item hammer a struggling endpoint at a fixed rate for its whole budget.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 5 } }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 5 } }");
 	t.mock_clock().set_millis(0);
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
@@ -268,7 +268,7 @@ fn test_a_retry_does_not_overwrite_the_user_declared_not_before() {
 	// not_before is the caller's scheduling instruction and part of the item's history; the retry
 	// delay is the queue's own. Collapsing the two would erase what the caller asked for, and the
 	// next backoff would be computed against a value the caller never set.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 5 } }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 5 } }");
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { not_before: datetime::from_epoch_millis(10000) }"#);
 	let queue = queue_id(&t, "jobs");
 	t.mock_clock().set_millis(10_000);
@@ -288,7 +288,7 @@ fn test_a_retry_does_not_overwrite_the_user_declared_not_before() {
 fn test_a_dead_ack_buries_the_item_immediately() {
 	// "dead" is the worker saying the work is unrecoverable. Honouring the retry budget here
 	// instead would keep re-running work already known to be poison.
-	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int4 } WITH { fifo: {}, retry: { attempts: 5 } }");
+	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 5 } }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 	let queue = queue_id(&t, "jobs");
 

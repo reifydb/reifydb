@@ -10,7 +10,7 @@ use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 fn make_db() -> TestDb {
 	let db = TestDb::from(embedded::memory().with_flow(|f| f).build().expect("build memory db with flow"));
 	db.admin("CREATE NAMESPACE app");
-	db.admin("CREATE TABLE app::orders { id: int4, total: int64 }");
+	db.admin("CREATE TABLE app::orders { id: int32, total: int64 }");
 	db.admin(
 		"CREATE DEFERRED VIEW app::revenue { revenue: int64 } AS { FROM app::orders AGGREGATE { revenue: math::sum(total) } BY {} }",
 	);

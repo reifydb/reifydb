@@ -13,13 +13,13 @@ fn engine() -> TestEngine {
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE ENUM s::status { Active, Inactive }");
 	t.admin("CREATE ENUM s::shape { Circle { radius: float64 }, Square { side: float64 } }");
-	t.admin("CREATE TABLE s::t { a: int64, b: int4 }");
-	t.admin("CREATE RINGBUFFER s::r { a: int64, b: int4 } WITH { capacity: 10 }");
-	t.admin("CREATE QUEUE s::q { a: int64, b: int4 } WITH { fifo: {} }");
-	t.admin("CREATE SERIES s::x { a: int64, b: int4 } WITH { key: a }");
-	t.admin("CREATE SERIES s::m { ts: datetime, val: int4 } WITH { key: ts, tag: s::status }");
-	t.admin("CREATE DICTIONARY s::d FOR utf8 AS uint4");
-	t.admin("CREATE TABLE s::g { id: int4, shape: s::shape }");
+	t.admin("CREATE TABLE s::t { a: int64, b: int32 }");
+	t.admin("CREATE RINGBUFFER s::r { a: int64, b: int32 } WITH { capacity: 10 }");
+	t.admin("CREATE QUEUE s::q { a: int64, b: int32 } WITH { fifo: {} }");
+	t.admin("CREATE SERIES s::x { a: int64, b: int32 } WITH { key: a }");
+	t.admin("CREATE SERIES s::m { ts: datetime, val: int32 } WITH { key: ts, tag: s::status }");
+	t.admin("CREATE DICTIONARY s::d FOR utf8 AS uint32");
+	t.admin("CREATE TABLE s::g { id: int32, shape: s::shape }");
 	t
 }
 
@@ -97,10 +97,10 @@ fn the_same_field_in_different_rows_is_not_a_duplicate() {
 
 	let mut stored = column_values(&t.query("FROM s::t"), "b");
 	stored.sort_by_key(|b| match b {
-		Value::Int4(b) => *b,
-		other => panic!("b must be int4, got {other:?}"),
+		Value::Int32(b) => *b,
+		other => panic!("b must be int32, got {other:?}"),
 	});
-	assert_eq!(stored, vec![Value::Int4(2), Value::Int4(4)]);
+	assert_eq!(stored, vec![Value::Int32(2), Value::Int32(4)]);
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn an_update_that_assigns_a_column_twice_is_an_error_and_changes_nothing() {
 
 		assert_duplicate_field(&t, &format!("UPDATE {target} {{ b: 3, b: 4 }} FILTER {{ a == 1 }}"), "b");
 
-		assert_eq!(column_values(&t.query(&format!("FROM {target}")), "b"), vec![Value::Int4(2)], "{target}");
+		assert_eq!(column_values(&t.query(&format!("FROM {target}")), "b"), vec![Value::Int32(2)], "{target}");
 	}
 }
 

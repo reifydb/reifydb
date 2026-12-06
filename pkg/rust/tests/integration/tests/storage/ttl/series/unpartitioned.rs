@@ -5,7 +5,7 @@ use reifydb::testing::db::TempDbPath;
 
 use crate::storage::ttl::{age_past_ttl, await_evicted, ttl_db};
 
-const DDL: &str = "create series test::s { ts: int64, n: int4 } with { time: processing, key: ts, row: { ttl: 1s } }";
+const DDL: &str = "create series test::s { ts: int64, n: int32 } with { time: processing, key: ts, row: { ttl: 1s } }";
 
 #[test]
 fn expired_rows_are_evicted_and_stay_gone_after_reopen() {
@@ -39,7 +39,7 @@ fn rows_inside_the_ttl_are_not_evicted() {
 	let mut db = ttl_db(&path, []);
 	db.admin("create namespace test");
 	db.admin(
-		"create series test::live { ts: int64, n: int4 } with { time: processing, key: ts, row: { ttl: 1h } }",
+		"create series test::live { ts: int64, n: int32 } with { time: processing, key: ts, row: { ttl: 1h } }",
 	);
 	db.command("insert test::live [{ ts: 1, n: 1 }, { ts: 2, n: 2 }]");
 

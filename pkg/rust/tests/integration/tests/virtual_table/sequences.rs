@@ -36,7 +36,7 @@ fn every_counter_that_issued_an_id_reports_a_non_zero_value() {
 	let db = new_db();
 
 	db.admin("CREATE NAMESPACE alpha");
-	db.admin("CREATE TABLE alpha::items { id: int4 }");
+	db.admin("CREATE TABLE alpha::items { id: int32 }");
 
 	assert!(counter(&db, "namespace") > 0, "namespace ids were issued, so its counter cannot read 0");
 	assert!(counter(&db, "source") > 0, "a table was created, so the source counter cannot read 0");

@@ -146,7 +146,7 @@ map {
 	db.admin_as_root(
 		r#"
 		create table sales::orders {
-			id: int4,
+			id: int32,
 			customer: utf8,
 			subtotal: float64,
 			discount_percent: float64

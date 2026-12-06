@@ -47,12 +47,12 @@ describe.each([
                 wsClient.admin(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 wsClient.admin(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 wsClient.admin(
                     "MAP {result: 'ReifyDB'};",
@@ -74,12 +74,12 @@ describe.each([
                 wsClient.command(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 wsClient.command(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 wsClient.command(
                     "MAP {result: 'ReifyDB'};",
@@ -102,12 +102,12 @@ describe.each([
                 wsClient.query(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 wsClient.query(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 wsClient.query(
                     "MAP {result: 'ReifyDB'};",
@@ -129,12 +129,12 @@ describe.each([
                 wsClient.admin(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 wsClient.query(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 wsClient.admin(
                     "MAP {result: 'ReifyDB'};",
@@ -156,12 +156,12 @@ describe.each([
                 wsClient.command(
                     'MAP {result: 1};',
                     {},
-                    [Shape.object({result: Shape.int4Value()})]
+                    [Shape.object({result: Shape.int32Value()})]
                 ),
                 wsClient.query(
                     'MAP { a: 2, b: 3 };',
                     {},
-                    [Shape.object({a: Shape.int4Value(), b: Shape.int4Value()})]
+                    [Shape.object({a: Shape.int32Value(), b: Shape.int32Value()})]
                 ),
                 wsClient.command(
                     "MAP {result: 'ReifyDB'};",

@@ -5,7 +5,7 @@ use arrow_array::UInt64Array;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::change::Change,
-	value::{batch::batch, column::factory::int4},
+	value::{batch::batch, column::factory::int32},
 };
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::{
@@ -20,7 +20,7 @@ use crate::{
 };
 
 fn stamped(n: i32, rn: u64, stamps: Vec<(SystemColumn, DateTime)>) -> RecordBatch {
-	let user = batch(vec![int4("n", [n])]).unwrap();
+	let user = batch(vec![int32("n", [n])]).unwrap();
 	let with_row =
 		with_system_column(user, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![rn]))).unwrap();
 	stamps.into_iter().fold(with_row, |cols, (column, at)| {
@@ -122,7 +122,7 @@ fn every_stamp_survives_the_take_row_round_trip_unchanged() {
 	assert_eq!(updated_at(&decoded).unwrap(), &[DateTime::from_nanos(2_000)]);
 	assert_eq!(time(&decoded).unwrap(), &[DateTime::from_nanos(3_000)]);
 	assert_eq!(row_numbers(&decoded).unwrap(), &[RowNumber(7)]);
-	assert_eq!(user_views(&decoded).unwrap()[0].get_value(0), Value::Int4(7));
+	assert_eq!(user_views(&decoded).unwrap()[0].get_value(0), Value::Int32(7));
 }
 
 #[test]

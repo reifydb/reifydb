@@ -5,11 +5,11 @@ use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
-const SETUP_V_A: &str = "CREATE DEFERRED VIEW fns_list_a::v { id: int4 } AS { FROM fns_list_a::src MAP { id: id } }";
-const SETUP_V_B: &str = "CREATE DEFERRED VIEW fns_list_b::v { id: int4 } AS { FROM fns_list_b::src MAP { id: id } }";
-const SETUP_V_C: &str = "CREATE DEFERRED VIEW fns_list_c::v { id: int4 } AS { FROM fns_list_c::src MAP { id: id } }";
-const SETUP_V_D: &str = "CREATE DEFERRED VIEW fns_list_d::v { id: int4 } AS { FROM fns_list_d::src MAP { id: id } }";
-const SETUP_V_E: &str = "CREATE DEFERRED VIEW fns_list_e::v { id: int4 } AS { FROM fns_list_e::src MAP { id: id } }";
+const SETUP_V_A: &str = "CREATE DEFERRED VIEW fns_list_a::v { id: int32 } AS { FROM fns_list_a::src MAP { id: id } }";
+const SETUP_V_B: &str = "CREATE DEFERRED VIEW fns_list_b::v { id: int32 } AS { FROM fns_list_b::src MAP { id: id } }";
+const SETUP_V_C: &str = "CREATE DEFERRED VIEW fns_list_c::v { id: int32 } AS { FROM fns_list_c::src MAP { id: id } }";
+const SETUP_V_D: &str = "CREATE DEFERRED VIEW fns_list_d::v { id: int32 } AS { FROM fns_list_d::src MAP { id: id } }";
+const SETUP_V_E: &str = "CREATE DEFERRED VIEW fns_list_e::v { id: int32 } AS { FROM fns_list_e::src MAP { id: id } }";
 
 #[test]
 fn committed_flow_is_listed() {
@@ -18,7 +18,7 @@ fn committed_flow_is_listed() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_list_a");
-	t.admin("CREATE TABLE fns_list_a::src { id: int4 }");
+	t.admin("CREATE TABLE fns_list_a::src { id: int32 }");
 	t.admin(SETUP_V_A);
 
 	let ns_id = {
@@ -46,7 +46,7 @@ fn committed_drop_removes_flow_from_list() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_list_b");
-	t.admin("CREATE TABLE fns_list_b::src { id: int4 }");
+	t.admin("CREATE TABLE fns_list_b::src { id: int32 }");
 	t.admin(SETUP_V_B);
 
 	let ns_id = {
@@ -77,7 +77,7 @@ fn uncommitted_create_is_listed_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_list_c");
-	t.admin("CREATE TABLE fns_list_c::src { id: int4 }");
+	t.admin("CREATE TABLE fns_list_c::src { id: int32 }");
 
 	let ns_id = {
 		let mut probe = t.begin_admin(IdentityId::system()).unwrap();
@@ -108,7 +108,7 @@ fn uncommitted_drop_is_not_listed_within_txn() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_list_d");
-	t.admin("CREATE TABLE fns_list_d::src { id: int4 }");
+	t.admin("CREATE TABLE fns_list_d::src { id: int32 }");
 	t.admin(SETUP_V_D);
 
 	let ns_id = {
@@ -140,7 +140,7 @@ fn dropped_flow_is_still_listed_at_version_before_drop() {
 	let t = TestEngine::new();
 	let catalog = t.catalog();
 	t.admin("CREATE NAMESPACE fns_list_e");
-	t.admin("CREATE TABLE fns_list_e::src { id: int4 }");
+	t.admin("CREATE TABLE fns_list_e::src { id: int32 }");
 	t.admin(SETUP_V_E);
 
 	let ns_id = {

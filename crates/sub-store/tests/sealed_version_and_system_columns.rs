@@ -194,7 +194,7 @@ fn table_block_system_columns_match_row_metadata() {
 	let mut db = TestDb::from(db_embedded::memory().with_storage_config(fast_config).build().expect("build"));
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::t { id: int4, name: utf8 }");
+	db.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 	db.command("INSERT test::t [{id: 1, name: \"alpha\"}, {id: 2, name: \"bravo\"}, {id: 3, name: \"charlie\"}]");
 
 	let storage = db.subsystem::<StorageSubsystem>().expect("StorageSubsystem registered");

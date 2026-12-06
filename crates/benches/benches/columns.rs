@@ -151,7 +151,7 @@ fn value_sets(rows: usize) -> Vec<(&'static str, ValueType, Vec<Value>)> {
 	let values = |f: fn(usize) -> Value| (0..rows).map(f).collect::<Vec<_>>();
 	vec![
 		("bool", ValueType::Bool, values(|i| Value::Bool(mix(i) & 1 == 0))),
-		("int4", ValueType::Int4, values(|i| Value::Int4(mix(i) as i32))),
+		("int32", ValueType::Int32, values(|i| Value::Int32(mix(i) as i32))),
 		("int64", ValueType::Int64, values(|i| Value::Int64(mix(i) as i64))),
 		("float64", ValueType::Float64, values(|i| Value::float64(unit(i)))),
 		(
@@ -167,9 +167,9 @@ fn value_sets(rows: usize) -> Vec<(&'static str, ValueType, Vec<Value>)> {
 		("utf8", ValueType::Utf8, values(|i| Value::Utf8(name(i)))),
 		("decimal", ValueType::DECIMAL, values(|i| Value::Decimal(Decimal::from((mix(i) % 1_000_000) as i64)))),
 		(
-			"option_int4",
-			ValueType::Option(Box::new(ValueType::Int4)),
-			values(|i| maybe(i).map(Value::Int4).unwrap_or_else(|| Value::none_of(ValueType::Int4))),
+			"option_int32",
+			ValueType::Option(Box::new(ValueType::Int32)),
+			values(|i| maybe(i).map(Value::Int32).unwrap_or_else(|| Value::none_of(ValueType::Int32))),
 		),
 	]
 }
@@ -178,10 +178,10 @@ fn columns_fixture(start: usize, end: usize) -> RecordBatch {
 	let rows = start..end;
 	batch(vec![
 		factory::int64("id", rows.clone().map(|i| i as i64)),
-		factory::int4("g", rows.clone().map(group)),
+		factory::int32("g", rows.clone().map(group)),
 		factory::float64("v", rows.clone().map(unit)),
 		factory::utf8("name", rows.clone().map(name)),
-		factory::int4_optional("maybe", rows.clone().map(maybe)),
+		factory::int32_optional("maybe", rows.clone().map(maybe)),
 		factory::uuid7("uid", rows.map(uuid7)),
 	])
 	.expect("bench columns share one length")
@@ -193,10 +193,10 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 		(SystemColumn::CreatedAt.name().to_string(), ValueType::DateTime, false),
 		(SystemColumn::UpdatedAt.name().to_string(), ValueType::DateTime, false),
 		("id".to_string(), ValueType::Int64, false),
-		("g".to_string(), ValueType::Int4, false),
+		("g".to_string(), ValueType::Int32, false),
 		("v".to_string(), ValueType::Float64, false),
 		("name".to_string(), ValueType::Utf8, false),
-		("maybe".to_string(), ValueType::Int4, true),
+		("maybe".to_string(), ValueType::Int32, true),
 	];
 	let mut per_column: Vec<Option<ColumnChunks>> = vec![None; schema.len()];
 	for start in (0..rows).step_by(CHUNK_ROWS) {
@@ -206,10 +206,10 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 			factory::datetime(SystemColumn::CreatedAt.name(), chunk.clone().map(stamp)),
 			factory::datetime(SystemColumn::UpdatedAt.name(), chunk.clone().map(stamp)),
 			factory::int64("id", chunk.clone().map(|i| i as i64)),
-			factory::int4("g", chunk.clone().map(group)),
+			factory::int32("g", chunk.clone().map(group)),
 			factory::float64("v", chunk.clone().map(unit)),
 			factory::utf8("name", chunk.clone().map(name)),
-			factory::int4_optional("maybe", chunk.map(maybe)),
+			factory::int32_optional("maybe", chunk.map(maybe)),
 		];
 		for ((slot, part), (_, ty, _)) in per_column.iter_mut().zip(parts).zip(&schema) {
 			let compressed = compressor.compress(ty.clone(), &part).expect("bench chunk compresses");
@@ -242,14 +242,14 @@ fn bench_push(report: &mut BenchReport, rows: usize, repeats: usize) {
 		repeats,
 		|| (),
 		|()| {
-			let mut builder = ColumnBuilder::with_capacity(ValueType::Int4, rows);
+			let mut builder = ColumnBuilder::with_capacity(ValueType::Int32, rows);
 			for i in 0..rows {
 				builder.push(mix(i) as i32);
 			}
-			builder.finish("int4")
+			builder.finish("int32")
 		},
 	);
-	record(report, "push/int4", rows, sample);
+	record(report, "push/int32", rows, sample);
 
 	let names: Vec<String> = (0..rows).map(name).collect();
 	let sample = measure(
@@ -325,7 +325,7 @@ fn seeded_database(report: &mut BenchReport, rows: usize) -> Database {
 	let db = embedded::memory().build().expect("embedded database builds");
 	db.admin_as_root("create namespace bench", ()).expect("namespace is created");
 	db.admin_as_root(
-		"create table bench::facts { id: int64, g: int4, v: float64, name: utf8, maybe: Option(int4) }",
+		"create table bench::facts { id: int64, g: int32, v: float64, name: utf8, maybe: Option(int32) }",
 		(),
 	)
 	.expect("table is created");

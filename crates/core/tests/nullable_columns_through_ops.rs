@@ -260,7 +260,7 @@ macro_rules! matrix {
 }
 
 matrix! {
-	int4 => ValueType::Int4, |rows| factory::int4("c", rows.iter().map(|&row| [10, 99, 30, 40][row]));
+	int32 => ValueType::Int32, |rows| factory::int32("c", rows.iter().map(|&row| [10, 99, 30, 40][row]));
 	float64 => ValueType::Float64, |rows| factory::float64("c", rows.iter().map(|&row| [1.5, 99.25, -3.0, 4.0][row]));
 	int128 => ValueType::Int128, |rows| factory::int128("c", rows.iter().map(|&row| [1, 99, -3, i128::MAX][row]));
 	uint128 => ValueType::Uint128, |rows| factory::uint128("c", rows.iter().map(|&row| [1, 99, 3, u128::MAX][row]));
@@ -308,7 +308,7 @@ matrix! {
 	};
 	any => ValueType::Any, |rows| {
 		factory::any("c", rows.iter().map(|&row| {
-			[Value::Int4(1), Value::Utf8("placeholder".to_string()), Value::Bool(true), Value::Int64(4)][row]
+			[Value::Int32(1), Value::Utf8("placeholder".to_string()), Value::Bool(true), Value::Int64(4)][row]
 				.clone()
 		}))
 	};

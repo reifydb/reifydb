@@ -6,18 +6,18 @@ use reifydb_test_harness::engine::TestEngine;
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::src { a: int4 }");
+	t.admin("CREATE TABLE test::src { a: int32 }");
 	t
 }
 
 #[test]
 fn an_unknown_type_parameter_is_rejected() {
-	// Accepting int4(5) as int4 lets a typo in a schema pass silently and look like a working limit.
+	// Accepting int32(5) as int32 lets a typo in a schema pass silently and look like a working limit.
 	let t = engine();
 
-	let err = t.admin_err("CREATE DEFERRED VIEW test::v { a: int4(5) } AS { FROM test::src }");
+	let err = t.admin_err("CREATE DEFERRED VIEW test::v { a: int32(5) } AS { FROM test::src }");
 
-	assert!(err.contains("AST_012"), "int4(5) must report AST_012, got: {err}");
+	assert!(err.contains("AST_012"), "int32(5) must report AST_012, got: {err}");
 }
 
 #[test]
@@ -26,10 +26,10 @@ fn create_table_reports_the_real_type_error() {
 	// wrong.
 	let t = engine();
 
-	let err = t.admin_err("CREATE TABLE test::bad { a: int4(5) }");
+	let err = t.admin_err("CREATE TABLE test::bad { a: int32(5) }");
 
 	assert!(err.contains("AST_012"), "create table must report the same AST_012 a view reports, got: {err}");
-	assert!(!err.contains("AST_008"), "create table must not claim int4 is an unknown type, got: {err}");
+	assert!(!err.contains("AST_008"), "create table must not claim int32 is an unknown type, got: {err}");
 }
 
 #[test]
@@ -52,9 +52,9 @@ fn an_optional_type_with_an_unknown_parameter_is_rejected() {
 	// Option must not hide a bad parameter that the bare type reports.
 	let t = engine();
 
-	let err = t.admin_err("CREATE TABLE test::bad { a: Option(int4(5)) }");
+	let err = t.admin_err("CREATE TABLE test::bad { a: Option(int32(5)) }");
 
-	assert!(err.contains("AST_012"), "Option(int4(5)) must report AST_012, got: {err}");
+	assert!(err.contains("AST_012"), "Option(int32(5)) must report AST_012, got: {err}");
 }
 
 #[test]

@@ -45,7 +45,7 @@ async fn assert_isolated_insert_delivers(
 ) -> Result<(), Box<dyn Error>> {
 	// Throttle and linger change only when a change is pushed, never whether a lone change is
 	// eventually delivered - that holds for every shaping combination.
-	let table = ctx.create_table("shape", "id: int4, name: utf8").await?;
+	let table = ctx.create_table("shape", "id: int32, name: utf8").await?;
 	let sub_id = ctx.subscribe(&table, config).await?;
 
 	ctx.insert(&table, "{ id: 1, name: 'a' }").await?;
@@ -90,7 +90,7 @@ delivery_case!(deliver_hydration_off_both, hydration = false, throttle = Some(15
 fn hydration_enabled_replays_existing_rows() {
 	// Hydration is not time-shaped, so this runs on the default stopped clock without advancing.
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("hydrate", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("hydrate", "id: int32, name: utf8").await?;
 		ctx.insert(&table, "{ id: 7, name: 'seed' }").await?;
 
 		let sub_id = ctx.subscribe(&table, config(true, None, None)).await?;
@@ -105,7 +105,7 @@ fn hydration_enabled_replays_existing_rows() {
 #[test]
 fn hydration_disabled_skips_replay() {
 	SubscriptionTestHarness::run(|mut ctx| async move {
-		let table = ctx.create_table("no_hydrate", "id: int4, name: utf8").await?;
+		let table = ctx.create_table("no_hydrate", "id: int32, name: utf8").await?;
 		ctx.insert(&table, "{ id: 7, name: 'seed' }").await?;
 
 		let sub_id = ctx.subscribe(&table, config(false, None, None)).await?;

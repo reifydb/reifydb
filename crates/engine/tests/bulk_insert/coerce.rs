@@ -56,7 +56,7 @@ fn test_missing_column_uses_undefined() {
 
 	t.admin("CREATE NAMESPACE test");
 	// b is Option so an omitted column is none rather than a constraint violation.
-	t.admin("CREATE TABLE test::partial { a: int4, b: Option(int4) }");
+	t.admin("CREATE TABLE test::partial { a: int32, b: Option(int32) }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::partial").row(params! { a: 1 }).row(params! { a: 2 }).done();
@@ -82,7 +82,7 @@ fn test_mixed_some_none_values() {
 	let identity = TestEngine::identity();
 
 	t.admin("CREATE NAMESPACE test");
-	t.admin("CREATE TABLE test::mixed { a: Option(int4), b: Option(int4) }");
+	t.admin("CREATE TABLE test::mixed { a: Option(int32), b: Option(int32) }");
 
 	let mut builder = t.bulk_insert(identity);
 	builder.table("test::mixed").row(params! { a: 1, b: 10 }).row(params! { a: 2 }).row(params! { b: 30 }).done();
@@ -122,7 +122,7 @@ fn test_coercion_batch_multiple_rows() {
 
 #[test]
 #[allow(clippy::approx_constant)]
-fn test_coercion_float4_to_float64() {
+fn test_coercion_float32_to_float64() {
 	let t = TestEngine::new();
 	let identity = TestEngine::identity();
 

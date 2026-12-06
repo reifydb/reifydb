@@ -27,7 +27,7 @@ fn main() {
 		.admin_as_root(
 			r#"
 		create table app::users {
-			id: int4,
+			id: int32,
 			name: utf8,
 			email: utf8,
 			active: bool

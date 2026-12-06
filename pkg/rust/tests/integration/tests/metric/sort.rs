@@ -41,8 +41,8 @@ fn test_sort_table_storage_stats_multiline_syntax() {
 	let db = new_db_with_metrics();
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::tiny { id: int4 }");
-	db.admin("CREATE TABLE test::large { id: int4, name: text, description: text }");
+	db.admin("CREATE TABLE test::tiny { id: int32 }");
+	db.admin("CREATE TABLE test::large { id: int32, name: text, description: text }");
 
 	db.command(r#"INSERT test::tiny [{ id: 1 }]"#);
 
@@ -102,8 +102,8 @@ fn test_asc_is_not_desc() {
 	let db = new_db_with_metrics();
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::a { id: int4 }");
-	db.admin("CREATE TABLE test::b { id: int4, data: text }");
+	db.admin("CREATE TABLE test::a { id: int32 }");
+	db.admin("CREATE TABLE test::b { id: int32, data: text }");
 
 	db.command(r#"INSERT test::a [{ id: 1 }]"#);
 	db.command(
@@ -151,10 +151,10 @@ fn test_sort_table_storage_stats_by_estimated_total_bytes() {
 	let db = new_db_with_metrics();
 
 	db.admin("CREATE NAMESPACE test");
-	db.admin("CREATE TABLE test::tiny { id: int4 }");
-	db.admin("CREATE TABLE test::small { id: int4, name: text }");
-	db.admin("CREATE TABLE test::medium { id: int4, name: text }");
-	db.admin("CREATE TABLE test::large { id: int4, name: text, description: text }");
+	db.admin("CREATE TABLE test::tiny { id: int32 }");
+	db.admin("CREATE TABLE test::small { id: int32, name: text }");
+	db.admin("CREATE TABLE test::medium { id: int32, name: text }");
+	db.admin("CREATE TABLE test::large { id: int32, name: text, description: text }");
 
 	db.command(r#"INSERT test::tiny [{ id: 1 }]"#);
 	db.command(r#"INSERT test::small [{ id: 1, name: "a" }]"#);

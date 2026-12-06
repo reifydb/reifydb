@@ -31,11 +31,11 @@ fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
 
 #[test]
 fn test_set_utf8_with_dynamic_content() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int4, ValueType::Utf8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int32, ValueType::Utf8]);
 	let mut row = shape.allocate_pod();
 
 	let value1 = Value::Utf8("hello".to_string());
-	let value2 = Value::Int4(42);
+	let value2 = Value::Int32(42);
 	let value3 = Value::Utf8("world".to_string());
 
 	shape.set_value(&mut row, 0, &value1);
@@ -51,14 +51,14 @@ fn test_set_utf8_with_dynamic_content() {
 fn test_set_values_with_mixed_dynamic_content() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Bool, ValueType::Utf8, ValueType::Float4, ValueType::Utf8, ValueType::Int2],
+		&[ValueType::Bool, ValueType::Utf8, ValueType::Float32, ValueType::Utf8, ValueType::Int2],
 	);
 	let mut row = shape.allocate_pod();
 
 	let values = vec![
 		Value::Bool(true),
 		Value::Utf8("first_string".to_string()),
-		Value::Float4(OrderedF32::try_from(PI).unwrap()),
+		Value::Float32(OrderedF32::try_from(PI).unwrap()),
 		Value::Utf8("second_string".to_string()),
 		Value::Int2(-100),
 	];
@@ -149,13 +149,13 @@ fn test_get_all_types_including_utf8() {
 			ValueType::Bool,
 			ValueType::Int1,
 			ValueType::Int2,
-			ValueType::Int4,
+			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Uint1,
 			ValueType::Uint2,
-			ValueType::Uint4,
+			ValueType::Uint32,
 			ValueType::Uint64,
-			ValueType::Float4,
+			ValueType::Float32,
 			ValueType::Float64,
 			ValueType::Utf8,
 		],
@@ -180,13 +180,13 @@ fn test_get_all_types_including_utf8() {
 	assert_eq!(values[0], Value::Bool(true));
 	assert_eq!(values[1], Value::Int1(-42));
 	assert_eq!(values[2], Value::Int2(-1000));
-	assert_eq!(values[3], Value::Int4(-50000));
+	assert_eq!(values[3], Value::Int32(-50000));
 	assert_eq!(values[4], Value::Int64(-3000000000));
 	assert_eq!(values[5], Value::Uint1(200));
 	assert_eq!(values[6], Value::Uint2(50000));
-	assert_eq!(values[7], Value::Uint4(3000000000));
+	assert_eq!(values[7], Value::Uint32(3000000000));
 	assert_eq!(values[8], Value::Uint64(15000000000000000000));
-	assert_eq!(values[9], Value::Float4(OrderedF32::try_from(2.5f32).unwrap()));
+	assert_eq!(values[9], Value::Float32(OrderedF32::try_from(2.5f32).unwrap()));
 	assert_eq!(values[10], Value::Float64(OrderedF64::try_from(123.456789f64).unwrap()));
 	assert_eq!(values[11], Value::Utf8("dynamic_string".to_string()));
 }
@@ -215,10 +215,10 @@ fn test_set_values_sparse_with_utf8() {
 
 #[test]
 fn test_set_values_unicode_strings() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int4, ValueType::Utf8]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Utf8, ValueType::Int32, ValueType::Utf8]);
 	let mut row = shape.allocate_pod();
 
-	let values = vec![Value::Utf8("🎉🚀✨".to_string()), Value::Int4(123), Value::Utf8("Hello 世界".to_string())];
+	let values = vec![Value::Utf8("🎉🚀✨".to_string()), Value::Int32(123), Value::Utf8("Hello 世界".to_string())];
 
 	shape.set_values(&mut row, &values);
 
@@ -229,10 +229,10 @@ fn test_set_values_unicode_strings() {
 
 #[test]
 fn test_static_fields_only_no_dynamic_with_values() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int4, ValueType::Float64]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Bool, ValueType::Int32, ValueType::Float64]);
 	let mut row = shape.allocate_pod();
 
-	let values = vec![Value::Bool(false), Value::Int4(999), Value::Float64(OrderedF64::try_from(E).unwrap())];
+	let values = vec![Value::Bool(false), Value::Int32(999), Value::Float64(OrderedF64::try_from(E).unwrap())];
 
 	shape.set_values(&mut row, &values);
 
@@ -306,7 +306,7 @@ fn test_mixed_temporal_and_regular_types() {
 			ValueType::Date,
 			ValueType::Utf8,
 			ValueType::DateTime,
-			ValueType::Int4,
+			ValueType::Int32,
 			ValueType::Time,
 			ValueType::Duration,
 		],
@@ -318,7 +318,7 @@ fn test_mixed_temporal_and_regular_types() {
 		Value::Date(Date::new(1985, 10, 26).unwrap()),
 		Value::Utf8("time travel".to_string()),
 		Value::DateTime(DateTime::new(2015, 10, 21, 16, 29, 0, 0).unwrap()),
-		Value::Int4(88),
+		Value::Int32(88),
 		Value::Time(Time::new(12, 0, 0, 0).unwrap()),
 		Value::duration_minutes(30),
 	];
@@ -334,7 +334,7 @@ fn test_mixed_temporal_and_regular_types() {
 fn test_roundtrip_with_dynamic_content() {
 	let shape = RowShape::testing(
 		RowFamily::Pod,
-		&[ValueType::Utf8, ValueType::Int2, ValueType::Utf8, ValueType::Float4],
+		&[ValueType::Utf8, ValueType::Int2, ValueType::Utf8, ValueType::Float32],
 	);
 	let mut row = shape.allocate_pod();
 
@@ -342,7 +342,7 @@ fn test_roundtrip_with_dynamic_content() {
 		Value::Utf8("roundtrip_test".to_string()),
 		Value::Int2(32000),
 		Value::Utf8("".to_string()),
-		Value::Float4(OrderedF32::try_from(1.5f32).unwrap()),
+		Value::Float32(OrderedF32::try_from(1.5f32).unwrap()),
 	];
 
 	shape.set_values(&mut row, &original_values);
@@ -354,12 +354,12 @@ fn test_roundtrip_with_dynamic_content() {
 
 #[test]
 fn test_blob_roundtrip() {
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Blob, ValueType::Int4, ValueType::Blob]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Blob, ValueType::Int32, ValueType::Blob]);
 	let mut row = shape.allocate_pod();
 
 	let blob1 = Blob::new(vec![0xDE, 0xAD, 0xBE, 0xEF]);
 	let blob2 = Blob::new(vec![]);
-	let values = vec![Value::Blob(blob1.clone()), Value::Int4(42), Value::Blob(blob2.clone())];
+	let values = vec![Value::Blob(blob1.clone()), Value::Int32(42), Value::Blob(blob2.clone())];
 
 	shape.set_values(&mut row, &values);
 
@@ -405,12 +405,12 @@ fn test_blob_with_undefined() {
 #[test]
 fn test_uuid_roundtrip() {
 	let (_, clock, rng) = test_clock_and_rng();
-	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uuid4, ValueType::Uuid7, ValueType::Int4]);
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Uuid4, ValueType::Uuid7, ValueType::Int32]);
 	let mut row = shape.allocate_pod();
 
 	let uuid4 = Uuid4::generate();
 	let uuid7 = Uuid7::generate(&clock, &rng);
-	let values = vec![Value::Uuid4(uuid4), Value::Uuid7(uuid7), Value::Int4(123)];
+	let values = vec![Value::Uuid4(uuid4), Value::Uuid7(uuid7), Value::Int32(123)];
 
 	shape.set_values(&mut row, &values);
 
@@ -449,7 +449,7 @@ fn test_mixed_blob_row_number_uuid_types() {
 			ValueType::Uuid4,
 			ValueType::Utf8,
 			ValueType::Uuid7,
-			ValueType::Int4,
+			ValueType::Int32,
 		],
 	);
 	let mut row = shape.allocate_pod();
@@ -460,7 +460,7 @@ fn test_mixed_blob_row_number_uuid_types() {
 		Value::Uuid4(Uuid4::generate()),
 		Value::Utf8("mixed types test".to_string()),
 		Value::Uuid7(Uuid7::generate(&clock, &rng)),
-		Value::Int4(-999),
+		Value::Int32(-999),
 	];
 
 	shape.set_values(&mut row, &values);
@@ -482,15 +482,15 @@ fn test_all_types_comprehensive() {
 			ValueType::Bool,
 			ValueType::Int1,
 			ValueType::Int2,
-			ValueType::Int4,
+			ValueType::Int32,
 			ValueType::Int64,
 			ValueType::Int128,
 			ValueType::Uint1,
 			ValueType::Uint2,
-			ValueType::Uint4,
+			ValueType::Uint32,
 			ValueType::Uint64,
 			ValueType::Uint128,
-			ValueType::Float4,
+			ValueType::Float32,
 			ValueType::Float64,
 			ValueType::Utf8,
 			ValueType::Date,
@@ -508,15 +508,15 @@ fn test_all_types_comprehensive() {
 		Value::Bool(true),
 		Value::Int1(-128),
 		Value::Int2(-32768),
-		Value::Int4(-2147483648),
+		Value::Int32(-2147483648),
 		Value::Int64(-9223372036854775808),
 		Value::Int128(-170141183460469231731687303715884105728),
 		Value::Uint1(255),
 		Value::Uint2(65535),
-		Value::Uint4(4294967295),
+		Value::Uint32(4294967295),
 		Value::Uint64(18446744073709551615),
 		Value::Uint128(340282366920938463463374607431768211455),
-		Value::Float4(OrderedF32::try_from(PI).unwrap()),
+		Value::Float32(OrderedF32::try_from(PI).unwrap()),
 		Value::Float64(OrderedF64::try_from(E).unwrap()),
 		Value::Utf8("comprehensive test".to_string()),
 		Value::Date(Date::new(2025, 12, 31).unwrap()),
@@ -543,7 +543,7 @@ fn test_all_types_comprehensive() {
 
 #[test]
 fn test_dictionary_id_roundtrip_u4() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(42u64), ValueType::Uint4);
+	let constraint = TypeConstraint::dictionary(DictionaryId::from(42u64), ValueType::Uint32);
 	let shape = RowShape::new(RowFamily::Table, vec![RowShapeField::new("status", constraint)]);
 
 	let mut row = shape.allocate_table();
@@ -585,33 +585,33 @@ fn test_dictionary_id_roundtrip_u8() {
 
 #[test]
 fn test_dictionary_id_with_undefined() {
-	let constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint4);
+	let constraint = TypeConstraint::dictionary(DictionaryId::from(1u64), ValueType::Uint32);
 	let shape = RowShape::new(
 		RowFamily::Table,
 		vec![
 			RowShapeField::new("dict_col", constraint),
-			RowShapeField::unconstrained("int_col", ValueType::Int4),
+			RowShapeField::unconstrained("int_col", ValueType::Int32),
 		],
 	);
 
 	let mut row = shape.allocate_table();
 	shape.set_value(&mut row, 0, &Value::none());
-	shape.set_value(&mut row, 1, &Value::Int4(42));
+	shape.set_value(&mut row, 1, &Value::Int32(42));
 
 	assert!(!row.is_defined(0));
 	assert!(row.is_defined(1));
 
 	assert_eq!(shape.get_value(&row, 0), Value::none());
-	assert_eq!(shape.get_value(&row, 1), Value::Int4(42));
+	assert_eq!(shape.get_value(&row, 1), Value::Int32(42));
 }
 
 #[test]
 fn test_dictionary_id_mixed_with_other_types() {
-	let dict_constraint = TypeConstraint::dictionary(DictionaryId::from(5u64), ValueType::Uint4);
+	let dict_constraint = TypeConstraint::dictionary(DictionaryId::from(5u64), ValueType::Uint32);
 	let shape = RowShape::new(
 		RowFamily::Table,
 		vec![
-			RowShapeField::unconstrained("id", ValueType::Int4),
+			RowShapeField::unconstrained("id", ValueType::Int32),
 			RowShapeField::new("status", dict_constraint),
 			RowShapeField::unconstrained("name", ValueType::Utf8),
 		],
@@ -619,7 +619,7 @@ fn test_dictionary_id_mixed_with_other_types() {
 
 	let mut row = shape.allocate_table();
 	let values =
-		vec![Value::Int4(100), Value::DictionaryId(DictionaryEntryId::U4(3)), Value::Utf8("test".to_string())];
+		vec![Value::Int32(100), Value::DictionaryId(DictionaryEntryId::U4(3)), Value::Utf8("test".to_string())];
 	shape.set_values(&mut row, &values);
 
 	let retrieved: Vec<Value> = (0..3).map(|i| shape.get_value(&row, i)).collect();

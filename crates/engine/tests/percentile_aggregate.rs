@@ -112,7 +112,7 @@ fn engine() -> TestEngine {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin(
-		"CREATE TABLE test::t { g: int4, f: Option(float64), i: Option(int4), d: Option(duration), a: int4, b: Option(int4), c: Option(int64) }",
+		"CREATE TABLE test::t { g: int32, f: Option(float64), i: Option(int32), d: Option(duration), a: int32, b: Option(int32), c: Option(int64) }",
 	);
 	let rows: Vec<String> = ROWS
 		.iter()
@@ -142,7 +142,7 @@ fn float_values(group: Option<i32>) -> Vec<Value> {
 }
 
 fn int_values(group: Option<i32>) -> Vec<Value> {
-	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.i.map(Value::Int4)).collect()
+	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.i.map(Value::Int32)).collect()
 }
 
 fn duration_values(group: Option<i32>) -> Vec<Value> {
@@ -188,8 +188,8 @@ fn by_group(frames: &[Frame], name: &str) -> BTreeMap<i32, Value> {
 	groups.into_iter()
 		.zip(values)
 		.map(|(group, value)| match group {
-			Value::Int4(g) => (g, value),
-			other => panic!("group key {other:?} is not an int4"),
+			Value::Int32(g) => (g, value),
+			other => panic!("group key {other:?} is not an int32"),
 		})
 		.collect()
 }
@@ -238,9 +238,9 @@ fn float64_percentiles_with_and_without_by_equal_the_oracle() {
 }
 
 #[test]
-fn int4_percentiles_with_and_without_by_equal_the_oracle() {
+fn int32_percentiles_with_and_without_by_equal_the_oracle() {
 	// Negative and zero ints must reach the digest as values, and the read must come back as float64.
-	assert_p50_and_p99_by_group_match_the_oracle("i", ValueType::Int4, int_values);
+	assert_p50_and_p99_by_group_match_the_oracle("i", ValueType::Int32, int_values);
 	let t = engine();
 	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(i, 0.5, 0.01) }");
 	assert!(matches!(column_values(&frames, "p")[0], Value::Float64(_)), "an int read must be float64");
@@ -337,11 +337,11 @@ fn a_percentile_read_combines_with_other_aggregates_in_one_map_entry() {
 	let spread = by_group(&frames, "spread");
 	let count = by_group(&frames, "n");
 	let values = int_values(Some(1));
-	let high = match expected_read(ValueType::Int4, 10_000, &values, 1.0).unwrap() {
+	let high = match expected_read(ValueType::Int32, 10_000, &values, 1.0).unwrap() {
 		Value::Float64(v) => v.value(),
 		other => panic!("expected a float64 read, got {other:?}"),
 	};
-	let low = match expected_read(ValueType::Int4, 10_000, &values, 0.0).unwrap() {
+	let low = match expected_read(ValueType::Int32, 10_000, &values, 0.0).unwrap() {
 		Value::Float64(v) => v.value(),
 		other => panic!("expected a float64 read, got {other:?}"),
 	};

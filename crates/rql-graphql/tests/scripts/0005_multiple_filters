@@ -4,7 +4,7 @@
 # Scenario: Multiple filters in 'where'
 # Why: Ensures the compiler correctly handles multiple keys in the 'where' object
 #      and maps various operators (_lt, _gte, equality) to RQL.
-(admin 'CREATE TABLE transactions { id: int4, hash: utf8, blockNumber: int4, index: int4, status: bool }')
+(admin 'CREATE TABLE transactions { id: int32, hash: utf8, blockNumber: int32, index: int32, status: bool }')
 query 'CALL graphql::explain("query { transactions(where: { blockNumber_lt: 50, index_gte: 1, status: true }) { hash } }")'
 ---
 > +-------+------------+-----------------------------------------------------------------------------------------------------+

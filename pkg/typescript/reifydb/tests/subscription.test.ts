@@ -15,7 +15,7 @@ import { Reifydb } from '../src/reifydb'
 import { storeClient, type BridgeClient } from '../src/store-client'
 import type { Db } from '../src/db'
 
-const rowShape = Shape.object({ id: Shape.int4(), val: Shape.int4() })
+const rowShape = Shape.object({ id: Shape.int32(), val: Shape.int32() })
 
 interface Seen {
   inserted: SubscriptionRow<any>[]
@@ -43,8 +43,8 @@ function build(): Db {
       name: 'init',
       statements: [
         'create namespace app',
-        'create table app::t { id: int4, val: int4 }',
-        'create deferred view app::v { id: int4, val: int4 } as { from app::t map { id, val } }',
+        'create table app::t { id: int32, val: int32 }',
+        'create deferred view app::v { id: int32, val: int32 } as { from app::t map { id, val } }',
         // Root subscribes without one, but any other identity is denied by SESSION_001 until a
         // session policy grants it, which is what the identity test below depends on.
         'create session policy allow_subscribe { subscription: { filter { true } } }',
@@ -57,9 +57,9 @@ function build(): Db {
 
 // Created per test, not in the shared migration the single-subscription tests use.
 async function secondView(db: Db): Promise<void> {
-  await db.adminRoot('create table app::u { id: int4, val: int4 }', null, [])
+  await db.adminRoot('create table app::u { id: int32, val: int32 }', null, [])
   await db.adminRoot(
-    'create deferred view app::w { id: int4, val: int4 } as { from app::u map { id, val } }',
+    'create deferred view app::w { id: int32, val: int32 } as { from app::u map { id, val } }',
     null,
     [],
   )

@@ -1,8 +1,8 @@
 # Create deferred view, verify, drop, verify gone
 
 admin 'CREATE NAMESPACE vw'
-admin 'CREATE TABLE vw::data { id: int4, val: utf8 }'
-admin 'CREATE DEFERRED VIEW vw::summary { id: int4, val: utf8 } AS { FROM vw::data MAP { id: id, val: val } }'
+admin 'CREATE TABLE vw::data { id: int32, val: utf8 }'
+admin 'CREATE DEFERRED VIEW vw::summary { id: int32, val: utf8 } AS { FROM vw::data MAP { id: id, val: val } }'
 replicate
 ---
 version: 2

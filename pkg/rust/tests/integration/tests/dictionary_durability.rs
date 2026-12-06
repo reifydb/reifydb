@@ -31,7 +31,7 @@ fn dictionary_entries_survive_a_reopen() {
 	{
 		let mut db = TestDb::sqlite_at(&path);
 		db.admin("create namespace app");
-		db.admin("create dictionary app::syms for utf8 as uint4");
+		db.admin("create dictionary app::syms for utf8 as uint32");
 		db.admin("create table app::t { sym: utf8 with { dictionary: app::syms } }");
 		db.command("insert app::t [{ sym: 'wsol' }, { sym: 'usdc' }]");
 
@@ -64,10 +64,10 @@ fn dictionary_entries_interned_by_a_deferred_flow_sink_survive_a_reopen() {
 	{
 		let mut db = TestDb::from(embedded::sqlite(SqliteConfig::new(&path)).with_flow(|f| f).build().unwrap());
 		db.admin("create namespace app");
-		db.admin("create dictionary app::syms for utf8 as uint4");
-		db.admin("create table app::src { id: int4, sym: utf8 }");
+		db.admin("create dictionary app::syms for utf8 as uint32");
+		db.admin("create table app::src { id: int32, sym: utf8 }");
 		db.admin(
-			"create deferred view app::v { id: int4, sym: utf8 with { dictionary: app::syms } } as { from app::src | map { id, sym } }",
+			"create deferred view app::v { id: int32, sym: utf8 with { dictionary: app::syms } } as { from app::src | map { id, sym } }",
 		);
 
 		db.command("insert app::src [{ id: 1, sym: 'wsol' }, { id: 2, sym: 'usdc' }]");

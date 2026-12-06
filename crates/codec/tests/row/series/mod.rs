@@ -13,7 +13,7 @@ fn shape() -> RowShape {
 		RowFamily::Series,
 		vec![
 			RowShapeField::unconstrained("key", ValueType::Int64),
-			RowShapeField::unconstrained("value", ValueType::Int4),
+			RowShapeField::unconstrained("value", ValueType::Int32),
 		],
 	)
 }

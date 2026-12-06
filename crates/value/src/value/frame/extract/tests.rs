@@ -31,7 +31,7 @@ fn make_test_frame() -> Frame {
 			ValueType::Utf8,
 			Arc::new(LargeStringArray::from(vec!["Alice".to_string(), "Bob".to_string(), String::new()])),
 		),
-		column("score", ValueType::Int4, Arc::new(Int32Array::from(vec![100i32, 85, 92]))),
+		column("score", ValueType::Int32, Arc::new(Int32Array::from(vec![100i32, 85, 92]))),
 	]
 	.into_iter()
 	.unzip();

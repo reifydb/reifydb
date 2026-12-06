@@ -8,7 +8,7 @@ use super::{deserialize_encoding_config, serialize_encoding_config};
 
 #[test]
 fn test_encoding_config_round_trip_preserves_order_and_types() {
-	let config = vec![("b".to_string(), Value::Utf8("x".to_string())), ("a".to_string(), Value::Int4(-1))];
+	let config = vec![("b".to_string(), Value::Utf8("x".to_string())), ("a".to_string(), Value::Int32(-1))];
 	let bytes = serialize_encoding_config(&config);
 	assert_eq!(deserialize_encoding_config("delta", &bytes).unwrap(), config);
 }

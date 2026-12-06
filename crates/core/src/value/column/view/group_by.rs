@@ -414,7 +414,7 @@ fn group_key_error(error: ArrowError) -> ValueError {
 
 fn row_format_matches_value_key(view: &ColumnView) -> bool {
 	let ty = view.get_type();
-	ty.is_scalar() && !matches!(ty.inner_type(), ValueType::Float4 | ValueType::Float64)
+	ty.is_scalar() && !matches!(ty.inner_type(), ValueType::Float32 | ValueType::Float64)
 }
 
 impl HeapSize for GroupKeyDict {
@@ -428,7 +428,7 @@ impl HeapSize for GroupKeyDict {
 
 fn canonical_floats(part: &(FieldRef, ArrayRef), view: &ColumnView) -> Option<(FieldRef, ArrayRef)> {
 	let array: ArrayRef = match &view.data {
-		ViewData::Float4(array) => Arc::new(Float32Array::from_iter(array.iter().map(|value| {
+		ViewData::Float32(array) => Arc::new(Float32Array::from_iter(array.iter().map(|value| {
 			value.filter(|v| !v.is_nan()).map(|v| {
 				if v == 0.0 {
 					0.0

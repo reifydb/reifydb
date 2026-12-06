@@ -8,9 +8,9 @@ use crate::storage::ttl::{
 	ttl_db,
 };
 
-const TWO_COL: &str = "create series test::s { ts: int64, a: utf8, b: utf8, n: int4 } with { time: processing, key: ts, row: { ttl: %TTL%s }, partition: { by: { a, b } } }";
+const TWO_COL: &str = "create series test::s { ts: int64, a: utf8, b: utf8, n: int32 } with { time: processing, key: ts, row: { ttl: %TTL%s }, partition: { by: { a, b } } }";
 
-const FOUR_COL: &str = "create series test::s { ts: int64, a: utf8, b: utf8, c: utf8, d: utf8, n: int4 } with { time: processing, key: ts, row: { ttl: %TTL%s }, partition: { by: { a, b, c, d } } }";
+const FOUR_COL: &str = "create series test::s { ts: int64, a: utf8, b: utf8, c: utf8, d: utf8, n: int32 } with { time: processing, key: ts, row: { ttl: %TTL%s }, partition: { by: { a, b, c, d } } }";
 
 const TWO_COL_ROWS: &str = "insert test::s [{ ts: 1, a: \"x\", b: \"1\", n: 1 }, { ts: 2, a: \"x\", b: \"2\", n: 2 }, { ts: 3, a: \"y\", b: \"1\", n: 3 }]";
 const FOUR_COL_ROWS: &str = "insert test::s [{ ts: 1, a: \"x\", b: \"1\", c: \"p\", d: \"q\", n: 1 }, { ts: 2, a: \"x\", b: \"2\", c: \"p\", d: \"q\", n: 2 }, { ts: 3, a: \"y\", b: \"1\", c: \"r\", d: \"s\", n: 3 }]";
