@@ -29,7 +29,7 @@ interface Tone {
   chroma: number
 }
 
-function dominantTone(pixels: Uint64ClampedArray): Tone {
+function dominantTone(pixels: Uint8ClampedArray): Tone {
   const weights = new Float64Array(HUE_BUCKETS)
   const counts = new Uint32Array(HUE_BUCKETS)
   let sampled = 0

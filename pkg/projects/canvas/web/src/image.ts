@@ -39,7 +39,7 @@ export function preShrinkSize(w: number, h: number): Size | undefined {
   return { width: Math.min(w, width), height: Math.min(h, height) }
 }
 
-export function convert(rgba: Uint64ClampedArray, w: number, h: number, size: Size): Stamp {
+export function convert(rgba: Uint8ClampedArray, w: number, h: number, size: Size): Stamp {
   if (rgba.length !== w * h * 4) throw new Error(`image has ${rgba.length} bytes, expected ${w * h * 4}`)
   if (size.width > w || size.height > h) throw new Error(`cannot grow ${w}x${h} to ${size.width}x${size.height}`)
   const cells: (number | undefined)[] = []

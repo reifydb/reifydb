@@ -6,8 +6,8 @@ import { MAX_PENDING } from '@/geometry'
 import { convert, fitSize, preShrinkSize, stampPixels } from '@/image'
 import { PALETTE } from '@/palette'
 
-function image(pixels: [number, number, number, number][]): Uint64ClampedArray {
-  return new Uint64ClampedArray(pixels.flat())
+function image(pixels: [number, number, number, number][]): Uint8ClampedArray {
+  return new Uint8ClampedArray(pixels.flat())
 }
 
 describe('fitSize', () => {
@@ -153,7 +153,7 @@ describe('convert', () => {
 
   it('refuses a byte count that does not match the size', () => {
     // A wrong stride would silently read pixels from the wrong rows.
-    expect(() => convert(new Uint64ClampedArray(4), 2, 1, { width: 1, height: 1 })).toThrow()
+    expect(() => convert(new Uint8ClampedArray(4), 2, 1, { width: 1, height: 1 })).toThrow()
   })
 
   it('refuses to grow an image', () => {

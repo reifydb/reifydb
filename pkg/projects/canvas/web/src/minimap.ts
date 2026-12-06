@@ -20,8 +20,8 @@ export interface Rect {
 }
 
 export class Minimap {
-  readonly pixels = new Uint64ClampedArray(MINIMAP_SIZE * MINIMAP_SIZE * 4)
-  readonly averaged = new Uint64ClampedArray(MINIMAP_SIZE * MINIMAP_SIZE * 4)
+  readonly pixels = new Uint8ClampedArray(MINIMAP_SIZE * MINIMAP_SIZE * 4)
+  readonly averaged = new Uint8ClampedArray(MINIMAP_SIZE * MINIMAP_SIZE * 4)
   private dirty: Rect | null = null
   private readonly listeners = new Set<() => void>()
   private readonly counts = new Uint16Array(PALETTE.length)
