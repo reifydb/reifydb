@@ -211,13 +211,9 @@ fn a_healthy_subscription_is_not_reported_as_lagged() {
 	assert_eq!(row_count(&sub), 1);
 }
 
-/// Starting the flow subsystem publishes its operator catalog and then waits on the event bus
-/// to drain. That wait used to block the calling thread, which under dst is the only thread
-/// that can run the bus actor, so the reply it waited for could never be sent and `build`
-/// hung forever. Nothing else here can catch that: every other test in this module builds
-/// without a flow subsystem, and a hang is not a failure any assertion can observe.
 #[test]
 fn database_with_flow_subsystem_builds_under_dst() {
+	// Under dst the build must not block the only thread that runs the bus actor, otherwise it hangs forever.
 	let db = embedded::memory()
 		.with_runtime_config(RuntimeConfig::default().seeded(7).fatal(FatalConfig::disarmed()))
 		.with_flow(|flow| flow)
