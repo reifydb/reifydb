@@ -24,7 +24,7 @@ use reifydb_value::value::{
 		digest_array::digest_array,
 		fixed_array, primitive,
 		temporal_array::{date_array, datetime_array, duration_array, time_array},
-		uuid_array::{identity_id_array, uuid4_array, uuid7_array},
+		uuid_array::{identityid_array, uuid4_array, uuid7_array},
 		varlen_array::{self, blob_array},
 		wide_int_array::wide_array,
 	},
@@ -155,7 +155,7 @@ built_factory!(
 	identityid_with_bitvec,
 	IdentityId,
 	ValueType::IdentityId,
-	identity_id_array,
+	identityid_array,
 	fixed_array::attach_nulls
 );
 built_factory!(

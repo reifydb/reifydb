@@ -11,7 +11,7 @@ use reifydb_value::{
 			decimal_array::decimal_at,
 			dictionary_array,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			wide_int_array::wide_at,
 		},
 	},
@@ -159,7 +159,7 @@ pub fn extend_column_with_direction(
 			})
 		}
 		ViewData::IdentityId(a) => {
-			let values = identity_ids(a);
+			let values = identityids(a);
 			typed(view, rows, ascending, |row, i, _| {
 				row.extend_kind(ValueKind::IdentityId).extend_identity_id(&values[i]);
 				Ok(Cell::Written)

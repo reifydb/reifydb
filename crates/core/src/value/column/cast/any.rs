@@ -14,7 +14,7 @@ use reifydb_value::{
 			decimal_array::decimal_at,
 			dictionary_array,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			wide_int_array::wide_at,
 		},
 		value_type::ValueType,
@@ -230,7 +230,7 @@ pub fn from_any(
 				}
 				ViewData::IdentityId(c) => {
 					if !c.is_empty() {
-						result.push(identity_ids(c)[0]);
+						result.push(identityids(c)[0]);
 					} else {
 						result.push_none();
 					}

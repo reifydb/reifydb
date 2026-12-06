@@ -304,7 +304,7 @@ impl EncodedKeyBuilder {
 		self
 	}
 
-	pub fn identity_id(mut self, id: &IdentityId) -> Self {
+	pub fn identityid(mut self, id: &IdentityId) -> Self {
 		self.serializer.extend_identity_id(id);
 		self
 	}

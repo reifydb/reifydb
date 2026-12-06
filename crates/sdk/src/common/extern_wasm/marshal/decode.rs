@@ -29,7 +29,7 @@ use reifydb_value::{
 		container::{
 			any_array::any_array_optional,
 			temporal_array::{date_array, datetime_array, duration_array, time_array},
-			uuid_array::{identity_id_array, uuid4_array, uuid7_array},
+			uuid_array::{identityid_array, uuid4_array, uuid7_array},
 			varlen_array::blob_array,
 		},
 		date::Date,
@@ -320,7 +320,7 @@ fn unmarshal_uuids<T>(
 
 fn unmarshal_identity_id(data: &[u8], row_count: usize) -> Result<FixedSizeBinaryArray, SdkError> {
 	if data.is_empty() {
-		return Ok(identity_id_array(vec![IdentityId::default(); row_count]));
+		return Ok(identityid_array(vec![IdentityId::default(); row_count]));
 	}
 	let ids = unmarshal_uuids(data, row_count, "identity id", |uuid| uuid)?;
 	let ids = ids
@@ -330,7 +330,7 @@ fn unmarshal_identity_id(data: &[u8], row_count: usize) -> Result<FixedSizeBinar
 			version => Err(malformed(format!("guest identity id is a uuid v{version}, not a uuid v7"))),
 		})
 		.collect::<Result<Vec<IdentityId>, SdkError>>()?;
-	Ok(identity_id_array(ids))
+	Ok(identityid_array(ids))
 }
 
 fn unmarshal_uuid4(data: &[u8], row_count: usize) -> Result<FixedSizeBinaryArray, SdkError> {

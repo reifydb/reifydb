@@ -18,7 +18,7 @@ use reifydb_value::{
 			decimal_array::decimal_get_value,
 			dictionary_array,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			varlen_array, wide_int_array,
 		},
 		to_value::ToValue,
@@ -196,7 +196,7 @@ fn for_each_cell<'a>(
 			cells(view, rows, &mut visit, |i| Cell::Value(values[i].to_value()))
 		}
 		ViewData::IdentityId(array) => {
-			let values = identity_ids(array);
+			let values = identityids(array);
 			cells(view, rows, &mut visit, |i| Cell::Value(Value::IdentityId(values[i])))
 		}
 		ViewData::Uuid4(array) => {

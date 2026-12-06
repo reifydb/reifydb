@@ -13,7 +13,7 @@ use reifydb_value::value::{
 		decimal_array::DecimalView,
 		dictionary_array,
 		temporal_array::{dates, datetimes, durations, times},
-		uuid_array::{identity_ids, uuid4s, uuid7s},
+		uuid_array::{identityids, uuid4s, uuid7s},
 		wide_int_array::wides,
 	},
 	dictionary::DictionaryEntryId,
@@ -75,7 +75,7 @@ pub(crate) fn marshal_column_data_bytes_to_buf(buf: &mut Vec<u8>, view: &ColumnV
 		}
 
 		ViewData::IdentityId(container) => {
-			let ids: &[IdentityId] = identity_ids(container);
+			let ids: &[IdentityId] = identityids(container);
 			let bytes: Vec<u8> = ids.iter().flat_map(|id| id.0.as_bytes().iter().copied()).collect();
 			marshal_raw_bytes_to_buf(buf, &bytes)
 		}

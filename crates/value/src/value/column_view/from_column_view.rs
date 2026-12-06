@@ -10,7 +10,7 @@ use crate::{
 		container::{
 			decimal_array::checked_decimal_at,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			varlen_array::{self},
 			wide_int_array::wide_at,
 		},
@@ -189,7 +189,7 @@ impl FromColumnView for Decimal {
 impl FromColumnView for IdentityId {
 	fn from_column_view(view: &ColumnView<'_>, index: usize) -> Result<Option<Self>, ColumnReadReason> {
 		match &view.data {
-			ViewData::IdentityId(c) => Ok(identity_ids(c).get(index).copied()),
+			ViewData::IdentityId(c) => Ok(identityids(c).get(index).copied()),
 			_ => wrong_type(),
 		}
 	}

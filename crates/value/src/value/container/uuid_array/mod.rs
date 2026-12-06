@@ -39,7 +39,7 @@ pub fn uuid7s(array: &FixedSizeBinaryArray) -> &[Uuid7] {
 	unsafe { slice::from_raw_parts(bytes.as_ptr().cast::<Uuid7>(), array.len()) }
 }
 
-pub fn identity_ids(array: &FixedSizeBinaryArray) -> &[IdentityId] {
+pub fn identityids(array: &FixedSizeBinaryArray) -> &[IdentityId] {
 	let bytes = rows(array);
 	// SAFETY: IdentityId is repr(transparent) over the 16 byte, align 1 Uuid7, and bytes holds exactly len rows.
 	unsafe { slice::from_raw_parts(bytes.as_ptr().cast::<IdentityId>(), array.len()) }
@@ -62,7 +62,7 @@ pub fn uuid7_array(values: impl IntoIterator<Item = Uuid7>) -> FixedSizeBinaryAr
 	collect_rows(values)
 }
 
-pub fn identity_id_array(values: impl IntoIterator<Item = IdentityId>) -> FixedSizeBinaryArray {
+pub fn identityid_array(values: impl IntoIterator<Item = IdentityId>) -> FixedSizeBinaryArray {
 	collect_rows(values)
 }
 
@@ -77,7 +77,7 @@ where
 	}
 }
 
-pub fn identity_id_get_value(values: &[IdentityId], index: usize) -> Value {
+pub fn identityid_get_value(values: &[IdentityId], index: usize) -> Value {
 	if index < values.len() {
 		Value::IdentityId(values[index])
 	} else {

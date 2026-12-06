@@ -13,7 +13,7 @@ use reifydb_value::value::{
 	container::{
 		dictionary_array,
 		temporal_array::{dates, datetimes, durations, times},
-		uuid_array::{identity_ids, uuid4s, uuid7s},
+		uuid_array::{identityids, uuid4s, uuid7s},
 		wide_int_array::wides,
 	},
 	date::Date,
@@ -720,7 +720,7 @@ fn test_identity_id() {
 	let ViewData::IdentityId(container) = col.data else {
 		panic!("Expected IdentityId");
 	};
-	assert_eq!(identity_ids(container), &[id1, id2]);
+	assert_eq!(identityids(container), &[id1, id2]);
 }
 
 #[test]

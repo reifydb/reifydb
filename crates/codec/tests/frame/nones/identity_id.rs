@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_value::value::{
-	container::uuid_array::identity_id_array, identity::IdentityId, uuid::Uuid7, value_type::ValueType,
+	container::uuid_array::identityid_array, identity::IdentityId, uuid::Uuid7, value_type::ValueType,
 };
 
 use crate::common::{ColumnData, data};
 
 fn make(v: Vec<IdentityId>) -> ColumnData {
-	data(ValueType::IdentityId, identity_id_array(v))
+	data(ValueType::IdentityId, identityid_array(v))
 }
 
 crate::nones_tests! {

@@ -15,7 +15,7 @@ use reifydb_value::{
 			decimal_array::decimal_at,
 			dictionary_array,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			wide_int_array::wide_at,
 		},
 		ordered_f32::OrderedF32,
@@ -173,7 +173,7 @@ fn comparator<'a>(data: &'a ColumnView<'a>) -> Comparator<'a> {
 			by(data, move |i| values.get(i))
 		}
 		ViewData::IdentityId(a) => {
-			let values = identity_ids(a);
+			let values = identityids(a);
 			by(data, move |i| values.get(i))
 		}
 		ViewData::Uuid4(a) => {

@@ -18,7 +18,7 @@ use reifydb_value::{
 			decimal_array::DecimalArray,
 			dictionary_array::dictionary_array,
 			temporal_array::{date_array, datetime_array, duration_array, time_array},
-			uuid_array::{identity_id_array, uuid4_array, uuid7_array},
+			uuid_array::{identityid_array, uuid4_array, uuid7_array},
 			wide_int_array::wide_array,
 		},
 		date::Date,
@@ -110,7 +110,7 @@ pub(crate) fn decode_fixed_plain(
 			ValueType::Time => decode_time_plain(data, row_count),
 			ValueType::Duration => decode_duration_plain(data, row_count),
 			ValueType::IdentityId => decode_le_array::<IdentityId>(data, row_count)
-				.map(|values| array_ref(identity_id_array(values))),
+				.map(|values| array_ref(identityid_array(values))),
 			ValueType::Uuid4 => {
 				decode_le_array::<Uuid4>(data, row_count).map(|values| array_ref(uuid4_array(values)))
 			}

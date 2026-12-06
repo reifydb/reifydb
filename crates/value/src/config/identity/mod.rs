@@ -5,7 +5,7 @@ use super::ExtensionParams;
 use crate::{error::ValueError, value::identity::IdentityId};
 
 impl ExtensionParams {
-	pub fn identity_id(&self, key: &str) -> Result<Option<IdentityId>, ValueError> {
+	pub fn identityid(&self, key: &str) -> Result<Option<IdentityId>, ValueError> {
 		self.opt(key, "an identity id")
 	}
 
@@ -13,7 +13,7 @@ impl ExtensionParams {
 		self.opt(key, "an identity id")?.ok_or_else(|| self.missing(key, "an identity id"))
 	}
 
-	pub fn identity_id_or(&self, key: &str, default: IdentityId) -> Result<IdentityId, ValueError> {
+	pub fn identityid_or(&self, key: &str, default: IdentityId) -> Result<IdentityId, ValueError> {
 		Ok(self.opt(key, "an identity id")?.unwrap_or(default))
 	}
 }

@@ -17,7 +17,7 @@ use reifydb_value::{
 			decimal_array::DecimalView,
 			dictionary_array,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			varlen_array::compact_parts,
 			wide_int_array::wides,
 		},
@@ -214,7 +214,7 @@ impl Arena {
 			ViewData::Duration(container) => self.marshal_numeric_slice::<Duration>(durations(container)),
 
 			ViewData::IdentityId(container) => {
-				self.marshal_numeric_slice::<IdentityId>(identity_ids(container))
+				self.marshal_numeric_slice::<IdentityId>(identityids(container))
 			}
 			ViewData::Uuid4(container) => self.marshal_numeric_slice::<Uuid4>(uuid4s(container)),
 			ViewData::Uuid7(container) => self.marshal_numeric_slice::<Uuid7>(uuid7s(container)),

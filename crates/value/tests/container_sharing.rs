@@ -308,8 +308,8 @@ array_suite!(
 	FixedSizeBinaryArray,
 	IdentityId,
 	|i| IdentityId(Uuid7(Uuid::from_u128(((i as u128 + 1) << 80) | (0x7 << 76) | (0x2 << 62)))),
-	uuid_array::identity_id_array,
-	uuid_array::identity_ids,
+	uuid_array::identityid_array,
+	uuid_array::identityids,
 	fixed_array
 );
 

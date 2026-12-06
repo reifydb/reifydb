@@ -17,7 +17,7 @@ use crate::{
 			decimal_array::{decimal_as_string, decimal_get_value},
 			dictionary_array, digest_array, primitive,
 			temporal_array::{self, dates, datetimes, durations, times},
-			uuid_array::{self, identity_ids, uuid4s, uuid7s},
+			uuid_array::{self, identityids, uuid4s, uuid7s},
 			varlen_array::{self, blob_as_string, blob_get_value, utf8_as_string, utf8_get_value},
 			wide_int_array,
 		},
@@ -267,7 +267,7 @@ impl<'a> ColumnView<'a> {
 			ViewData::DateTime(a) => temporal_array::get_value(datetimes(a), index),
 			ViewData::Time(a) => temporal_array::get_value(times(a), index),
 			ViewData::Duration(a) => temporal_array::get_value(durations(a), index),
-			ViewData::IdentityId(a) => uuid_array::identity_id_get_value(identity_ids(a), index),
+			ViewData::IdentityId(a) => uuid_array::identityid_get_value(identityids(a), index),
 			ViewData::Uuid4(a) => uuid_array::get_value(uuid4s(a), index),
 			ViewData::Uuid7(a) => uuid_array::get_value(uuid7s(a), index),
 			ViewData::Blob {
@@ -352,8 +352,8 @@ impl<'a> ColumnView<'a> {
 				collect!(|i| temporal_array::get_value(values, i))
 			}
 			ViewData::IdentityId(a) => {
-				let values = identity_ids(a);
-				collect!(|i| uuid_array::identity_id_get_value(values, i))
+				let values = identityids(a);
+				collect!(|i| uuid_array::identityid_get_value(values, i))
 			}
 			ViewData::Uuid4(a) => {
 				let values = uuid4s(a);
@@ -420,7 +420,7 @@ impl<'a> ColumnView<'a> {
 			ViewData::DateTime(a) => temporal_array::as_string(datetimes(a), index),
 			ViewData::Time(a) => temporal_array::as_string(times(a), index),
 			ViewData::Duration(a) => temporal_array::as_string(durations(a), index),
-			ViewData::IdentityId(a) => uuid_array::as_string(identity_ids(a), index),
+			ViewData::IdentityId(a) => uuid_array::as_string(identityids(a), index),
 			ViewData::Uuid4(a) => uuid_array::as_string(uuid4s(a), index),
 			ViewData::Uuid7(a) => uuid_array::as_string(uuid7s(a), index),
 			ViewData::Blob {

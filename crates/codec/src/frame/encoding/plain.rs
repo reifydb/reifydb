@@ -15,7 +15,7 @@ use reifydb_value::{
 			decimal_array::DecimalView,
 			dictionary_array, digest_array,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			wide_int_array::wides,
 		},
 		date::Date,
@@ -125,7 +125,7 @@ pub fn encode_plain(col: &ColumnView<'_>) -> Result<PlainEncoded, EncodeError> {
 			}
 		}
 		ViewData::IdentityId(c) => {
-			let slice: &[IdentityId] = identity_ids(c);
+			let slice: &[IdentityId] = identityids(c);
 			let mut buf = Vec::with_capacity(slice.len() * IdentityId::ENCODED_SIZE);
 			for v in slice {
 				buf.extend_from_slice(v.to_le_bytes().as_ref());

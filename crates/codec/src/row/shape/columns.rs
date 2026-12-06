@@ -9,7 +9,7 @@ use reifydb_value::{
 			decimal_array::decimal_at,
 			dictionary_array, digest_array,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			wide_int_array::wide_at,
 		},
 		date::Date,
@@ -159,7 +159,7 @@ impl RowShape {
 					})
 				}
 				(ValueType::IdentityId, ViewData::IdentityId(a)) => {
-					let values = identity_ids(a);
+					let values = identityids(a);
 					typed(self, rows, index, view, |row, i| {
 						self.set::<IdentityId>(row, index, values[i])
 					})

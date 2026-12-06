@@ -260,7 +260,7 @@ impl Value {
 		Value::Duration(Duration::from_hours_const(hours))
 	}
 
-	pub fn identity_id(v: impl Into<IdentityId>) -> Self {
+	pub fn identityid(v: impl Into<IdentityId>) -> Self {
 		Value::IdentityId(v.into())
 	}
 

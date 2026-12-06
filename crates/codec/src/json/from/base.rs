@@ -13,7 +13,7 @@ use reifydb_value::value::{
 		decimal_array::decimal_array,
 		digest_array::push_digest,
 		temporal_array::{date_array, datetime_array, duration_array, time_array},
-		uuid_array::{identity_id_array, uuid4_array, uuid7_array},
+		uuid_array::{identityid_array, uuid4_array, uuid7_array},
 		varlen_array::blob_array,
 		wide_int_array::wide_array,
 	},
@@ -113,7 +113,7 @@ pub(crate) fn base_column(
 			parse_uuid7_text("00000000-0000-7000-8000-000000000000").unwrap(),
 			parse_uuid7_text,
 		)?)),
-		ValueType::IdentityId => Arc::new(identity_id_array(cells(
+		ValueType::IdentityId => Arc::new(identityid_array(cells(
 			name,
 			base,
 			rows,

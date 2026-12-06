@@ -14,7 +14,7 @@ use reifydb_value::{
 		container::{
 			decimal_array::decimals,
 			temporal_array::{dates, datetimes, durations, times},
-			uuid_array::{identity_ids, uuid4s, uuid7s},
+			uuid_array::{identityids, uuid4s, uuid7s},
 			wide_int_array::wides,
 		},
 		identity::IdentityId,
@@ -53,7 +53,7 @@ pub fn to_text(data: &ColumnView, lazy_fragment: impl LazyFragment) -> Result<(F
 		ViewData::Duration(container) => from_temporal(durations(container), name),
 		ViewData::Uuid4(container) => from_uuid(uuid4s(container), name),
 		ViewData::Uuid7(container) => from_uuid(uuid7s(container), name),
-		ViewData::IdentityId(container) => from_identity_id(identity_ids(container), name),
+		ViewData::IdentityId(container) => from_identity_id(identityids(container), name),
 		ViewData::Enum {
 			container,
 			..
