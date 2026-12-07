@@ -15,3 +15,4 @@ pub mod series;
 pub mod shape;
 pub mod table;
 pub mod view;
+pub mod wire;

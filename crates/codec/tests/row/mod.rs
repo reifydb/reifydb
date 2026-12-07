@@ -11,3 +11,4 @@ mod ringbuffer;
 mod series;
 mod shape;
 mod table;
+mod wire;
