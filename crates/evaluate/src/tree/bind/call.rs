@@ -199,7 +199,7 @@ impl Binder<'_, '_> {
 		let input_types: Vec<ValueType> = types
 			.iter()
 			.map(|(value_type, optional)| match optional {
-				true => ValueType::Option(Box::new(value_type.clone())),
+				true => ValueType::Option(Box::new(value_type.inner_type().clone())),
 				false => value_type.clone(),
 			})
 			.collect();
