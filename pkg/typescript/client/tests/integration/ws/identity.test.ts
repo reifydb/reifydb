@@ -53,10 +53,11 @@ describe('WS caller identity', () => {
     it('a called procedure observes the authenticated caller (alice)', async () => {
         const alice = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: aliceToken});
         try {
-            const frames = await alice.call(binding, {}, [Shape.object({caller: Shape.utf8()})]);
+            const frames = await alice.call(binding, {}, [Shape.object({caller: Shape.option(Shape.utf8())})]);
             // The observed caller must be alice specifically, not root/anonymous and not bob.
-            expect(frames[0][0].caller).toBe(aliceId);
-            expect(frames[0][0].caller).not.toBe(bobId);
+            expect(frames[0][0].caller.isSome()).toBe(true);
+            expect(frames[0][0].caller.unwrap()).toBe(aliceId);
+            expect(frames[0][0].caller.unwrap()).not.toBe(bobId);
         } finally {
             alice.disconnect();
         }
@@ -65,8 +66,9 @@ describe('WS caller identity', () => {
     it('the same binding observes a different caller (bob)', async () => {
         const bob = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: bobToken});
         try {
-            const frames = await bob.call(binding, {}, [Shape.object({caller: Shape.utf8()})]);
-            expect(frames[0][0].caller).toBe(bobId);
+            const frames = await bob.call(binding, {}, [Shape.object({caller: Shape.option(Shape.utf8())})]);
+            expect(frames[0][0].caller.isSome()).toBe(true);
+            expect(frames[0][0].caller.unwrap()).toBe(bobId);
         } finally {
             bob.disconnect();
         }
