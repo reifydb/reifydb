@@ -38,7 +38,7 @@ use crate::{
 	},
 	tree::{
 		Call, Compare, Kind, Logic, Members, Node, Tree,
-		cell::{Shape, cell, value_at},
+		cell::{Shape, cell, target_value, value_at},
 		eval::{
 			arith::{compare_whole, prefix_value},
 			compare::{compare_error, compare_kernel, compare_texts, compare_values, member_of},
@@ -386,6 +386,26 @@ impl Node {
 									None => column.1,
 								};
 								member_of(&array, items)?
+							}
+						}
+					}
+					Members::Values {
+						target,
+						items,
+						has_none: item_none,
+					} => {
+						let evaluated = value.eval(row, statement)?;
+						match is_none(&evaluated) {
+							true => None,
+							false => {
+								let column =
+									cell(&value.shape, &value.field, evaluated)?;
+								let key = target_value(&column, target)?;
+								match (is_none(&key), items.contains(&key)) {
+									(true, _) => None,
+									(false, true) => Some(true),
+									(false, false) => (!item_none).then_some(false),
+								}
 							}
 						}
 					}

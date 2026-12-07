@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::slice::from_ref;
+use std::{collections::HashSet, slice::from_ref};
 
 use reifydb_core::{
 	expression::{
@@ -17,7 +17,7 @@ use reifydb_core::{
 };
 use reifydb_value::{
 	error::{BinaryOp, ValueError},
-	value::Value,
+	value::{Value, value_type::ValueType},
 };
 
 use crate::{
@@ -29,9 +29,14 @@ use crate::{
 			Binder, Stop, bool_field, constant_of, none_bool,
 			operator::{enum_comparable, is_enum, not_applicable},
 		},
+		cell::target_value,
 		eval::enum_text,
 	},
 };
+
+fn is_wide(value_type: &ValueType) -> bool {
+	matches!(value_type, ValueType::Int128 | ValueType::Uint128)
+}
 
 fn items(list: &Expression) -> &[Expression] {
 	match list {
@@ -111,6 +116,7 @@ impl Binder<'_, '_> {
 		let mut target = None;
 		let mut columns = Vec::with_capacity(values.len());
 		let mut enum_items = Vec::new();
+		let mut wide = is_wide(&value_type);
 		for item in values {
 			let column = factory::from_one(name, item);
 			let node = constant_of(&column)?;
@@ -157,11 +163,12 @@ impl Binder<'_, '_> {
 					.into());
 			}
 			nullable |= node.is_nullable();
+			wide |= is_wide(&item_type);
 			columns.push(column);
 		}
 		let members = match target {
 			_ if !enum_items.is_empty() => Members::EnumText(enum_items),
-			Some(target) => {
+			Some(target) if wide && matches!(target, ValueType::Decimal { .. }) => {
 				let mut items = Vec::with_capacity(columns.len());
 				for column in &columns {
 					items.push(cast_to(column, &target)?);
@@ -169,6 +176,25 @@ impl Binder<'_, '_> {
 				Members::Target {
 					target: (value_type != target).then_some(target),
 					items,
+				}
+			}
+			Some(target) => {
+				let mut items = HashSet::with_capacity(columns.len());
+				let mut item_none = false;
+				for column in &columns {
+					match target_value(column, &target)? {
+						Value::None {
+							..
+						} => item_none = true,
+						item => {
+							items.insert(item);
+						}
+					}
+				}
+				Members::Values {
+					target,
+					items,
+					has_none: item_none,
 				}
 			}
 			None => Members::Never,

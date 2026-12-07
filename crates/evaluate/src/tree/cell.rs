@@ -8,8 +8,17 @@ use arrow_schema::FieldRef;
 use reifydb_core::{internal_error, value::column::builder::ColumnBuilder};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{
+		Value,
+		column_view::ColumnView,
+		value_type::{
+			ValueType,
+			field::{FieldType, named},
+		},
+	},
 };
+
+use crate::expression::compare::cast_to;
 
 #[derive(Debug, Clone)]
 pub(crate) enum Shape {
@@ -148,4 +157,12 @@ pub(crate) fn value_at(column: &(FieldRef, ArrayRef)) -> Result<Value, ValueErro
 		return Err(internal_error!("a one row kernel call answered {} rows", column.1.len()));
 	}
 	Ok(ColumnView::try_from(column)?.get_value(0))
+}
+
+pub(crate) fn target_value(column: &(FieldRef, ArrayRef), target: &ValueType) -> Result<Value, ValueError> {
+	if ColumnView::try_from(column)?.get_type().inner_type() == target {
+		return value_at(column);
+	}
+	let array = cast_to(column, target)?;
+	value_at(&named(column.0.name(), FieldType::from(target.clone()), array))
 }

@@ -5,6 +5,7 @@
 #[path = "../lower/common.rs"]
 mod common;
 mod differential;
+mod membership;
 
 use std::sync::Arc;
 

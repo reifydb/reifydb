@@ -6,7 +6,7 @@ mod bind;
 mod cell;
 mod eval;
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, SchemaRef};
@@ -102,6 +102,11 @@ pub(crate) enum Members {
 	Target {
 		target: Option<ValueType>,
 		items: Vec<ArrayRef>,
+	},
+	Values {
+		target: ValueType,
+		items: HashSet<Value>,
+		has_none: bool,
 	},
 }
 
