@@ -3,16 +3,15 @@
 
 pub mod loader;
 
-use arrow_array::RecordBatch;
 use postcard::to_stdvec;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::wire::decode_rows;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_sdk::{common::extern_wasm::marshal::unmarshal_columns_from_bytes, error::SdkError};
+use reifydb_sdk::error::SdkError;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 use crate::{error::ExtensionError, loader::extern_wasm::invoke_extern_wasm_module};
@@ -75,32 +74,18 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternWasmProcedure {
 		let output_bytes = invoke_extern_wasm_module(&self.wasm_bytes, "procedure", &params_bytes, &label)
 			.map_err(ext_err)?;
 
-		let batch = unmarshal_columns_from_bytes(&output_bytes)
-			.map_err(|e| ext_err(ExtensionError::Invocation(e.to_string())))?;
-		Ok(guest_output(&batch)?)
+		decoded_output(&output_bytes)
 	}
 }
 
-fn guest_output(batch: &RecordBatch) -> Result<ProcedureOutput, ValueError> {
-	let views = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.zip(batch.columns())
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
-		.collect::<Result<Vec<_>, _>>()?;
-	let columns = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.zip(&views)
-		.map(|(field, view)| (field.name().to_string(), view.get_type()))
-		.collect();
-	let rows = (0..batch.num_rows())
-		.map(|row| Row::new(Default::default(), views.iter().map(|view| view.get_value(row)).collect()))
-		.collect();
+fn decoded_output(bytes: &[u8]) -> Result<ProcedureOutput, RoutineError> {
+	let (shape, rows) = decode_rows(bytes).map_err(|e| ext_err(ExtensionError::Invocation(e.to_string())))?;
+	let columns = shape.fields().iter().map(|field| (field.name.clone(), field.constraint.get_type())).collect();
 	Ok(ProcedureOutput {
 		columns,
 		rows,
 	})
 }
+
+#[cfg(test)]
+mod tests;
