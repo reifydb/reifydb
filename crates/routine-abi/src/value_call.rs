@@ -14,8 +14,10 @@ use reifydb_value::{
 use crate::{Function, Prepared, context::FunctionContext, error::RoutineError};
 
 pub fn result_type(function: &dyn Function, input_types: &[ValueType]) -> ValueType {
-	let args: Vec<(ValueType, bool)> =
-		input_types.iter().map(|value_type| (value_type.inner_type().clone(), value_type.is_option())).collect();
+	let args: Vec<(ValueType, bool)> = input_types
+		.iter()
+		.map(|value_type| (value_type.inner_type().clone(), value_type.is_option()))
+		.collect();
 	function.return_type_of(&args)
 }
 
@@ -38,9 +40,7 @@ pub fn call_value(
 	prepared: Option<&Prepared>,
 	declared: &ValueType,
 ) -> Result<Value, RoutineError> {
-	if function.propagates_options()
-		&& args.iter().any(|value| matches!(value, Value::None { .. }))
-	{
+	if function.propagates_options() && args.iter().any(|value| matches!(value, Value::None { .. })) {
 		return Ok(Value::none_of(declared.inner_type().clone()));
 	}
 	let value = function.execute_prepared_value(ctx, args, prepared)?;
