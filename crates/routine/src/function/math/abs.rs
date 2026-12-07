@@ -13,6 +13,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::{decimal_array::decimals, wide_int_array::wide_at},
 	value_type::ValueType,
@@ -299,6 +300,58 @@ impl<'a> Routine<FunctionContext<'a>> for Abs {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		macro_rules! signed {
+			($variant:ident, $value:expr) => {
+				$value.checked_abs().map(Value::$variant).ok_or_else(|| {
+					failed(
+						ctx,
+						format!(
+							"the absolute value of {} is out of range for {}",
+							$value,
+							ValueType::$variant
+						),
+					)
+				})
+			};
+		}
+		match &args[0] {
+			Value::Int8(value) => signed!(Int8, value),
+			Value::Int16(value) => signed!(Int16, value),
+			Value::Int32(value) => signed!(Int32, value),
+			Value::Int64(value) => signed!(Int64, value),
+			Value::Int128(value) => signed!(Int128, value),
+			Value::Uint8(_)
+			| Value::Uint16(_)
+			| Value::Uint32(_)
+			| Value::Uint64(_)
+			| Value::Uint128(_) => Ok(args[0].clone()),
+			Value::Float32(value) => Ok(Value::float32(value.value().abs())),
+			Value::Float64(value) => Ok(Value::float64(value.value().abs())),
+			Value::Decimal(value) => Ok(Value::Decimal(value.abs())),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![
+					ValueType::Int8,
+					ValueType::Int16,
+					ValueType::Int32,
+					ValueType::Int64,
+					ValueType::Int128,
+					ValueType::Uint8,
+					ValueType::Uint16,
+					ValueType::Uint32,
+					ValueType::Uint64,
+					ValueType::Uint128,
+					ValueType::Float32,
+					ValueType::Float64,
+					ValueType::DECIMAL,
+				],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

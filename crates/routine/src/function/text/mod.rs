@@ -27,6 +27,7 @@ pub mod trim;
 pub mod trim_end;
 pub mod trim_start;
 pub mod upper;
+pub(crate) mod value;
 
 pub(crate) fn text_predicate(
 	ctx: &FunctionContext,

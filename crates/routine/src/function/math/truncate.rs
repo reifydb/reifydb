@@ -11,7 +11,9 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
+	constraint::{precision::Precision, scale::Scale},
 	container::decimal_array::decimals,
 	decimal::Decimal,
 	value_type::{ValueType, input_types::InputTypes},
@@ -116,6 +118,33 @@ impl<'a> Routine<FunctionContext<'a>> for Truncate {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Float32(value) => Ok(Value::float32(value.value().trunc())),
+			Value::Float64(value) => Ok(Value::float64(value.value().trunc())),
+			Value::Decimal(value) => {
+				let (precision, scale) = (Precision::MAX, Scale::new(value.scale()));
+				Decimal::from_parts(value.trunc(), 0)
+					.and_then(|rounded| rounded.fits(precision.value(), scale.value()))
+					.map(Value::Decimal)
+					.ok_or_else(|| RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: format!(
+							"truncate of {value} is out of range for {}",
+							ValueType::decimal(precision, scale)
+						),
+					})
+			}
+			other if other.get_type().is_number() => Ok(other.clone()),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: InputTypes::numeric().expected_at(0).to_vec(),
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

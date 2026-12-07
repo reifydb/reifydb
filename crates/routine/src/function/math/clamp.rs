@@ -19,6 +19,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::{decimal_array::decimals, wide_int_array::wides},
 	is::IsNumber,
@@ -26,7 +27,10 @@ use reifydb_value::value::{
 };
 
 use crate::function::{
-	math::arith::dispatch::ensure_numeric,
+	math::{
+		arith::dispatch::ensure_numeric,
+		value::{bare_value_type, bridged, coerce_value, ensure_numeric_value, is_none},
+	},
 	support::coerce::{CoerceMode, all_rows_none, bare_type, coerce_column, promote_all, promoted_return_type},
 };
 
@@ -219,6 +223,56 @@ impl<'a> Routine<FunctionContext<'a>> for Clamp {
 
 		Ok(result)
 	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let operands = &args[..3];
+		for (argument_index, value) in operands.iter().enumerate() {
+			ensure_numeric_value(ctx, value, argument_index)?;
+		}
+		let promoted = promote_all(operands.iter().map(bare_value_type));
+		if promoted == ValueType::Any {
+			if operands.iter().all(is_none) {
+				return Ok(Value::none());
+			}
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![],
+				actual: ValueType::Any,
+			});
+		}
+		let mut cast = Vec::with_capacity(3);
+		for value in operands {
+			cast.push(match value {
+				Value::None {
+					..
+				} => None,
+				value => Some(coerce_value(ctx, value, &promoted)?),
+			});
+		}
+		let (Some(value), Some(low), Some(high)) = (&cast[0], &cast[1], &cast[2]) else {
+			return Ok(Value::none_of(promoted));
+		};
+		macro_rules! clamp_same {
+			($($variant:ident),* $(,)?) => {
+				match (value, low, high) {
+					$(
+						(Value::$variant(value), Value::$variant(low), Value::$variant(high)) => {
+							clamp_value(ctx, value, low, high).map(Value::$variant)
+						}
+					)*
+					(Value::Float32(value), Value::Float32(low), Value::Float32(high)) => {
+						clamp_value(ctx, &value.value(), &low.value(), &high.value()).map(Value::float32)
+					}
+					(Value::Float64(value), Value::Float64(low), Value::Float64(high)) => {
+						clamp_value(ctx, &value.value(), &low.value(), &high.value()).map(Value::float64)
+					}
+					_ => bridged(self, ctx, args),
+				}
+			};
+		}
+		clamp_same!(Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Decimal)
+	}
 }
 
 fn clamp_rows<T>(
@@ -271,6 +325,25 @@ where
 	}
 
 	Ok((values, bits))
+}
+
+fn clamp_value<T>(ctx: &FunctionContext, value: &T, low: &T, high: &T) -> Result<T, RoutineError>
+where
+	T: PartialOrd + Clone + Display,
+{
+	if low > high {
+		return Err(RoutineError::FunctionExecutionFailed {
+			function: ctx.fragment.clone(),
+			reason: format!("clamp lower bound {} exceeds upper bound {}", low, high),
+		});
+	}
+	Ok(if value < low {
+		low.clone()
+	} else if value > high {
+		high.clone()
+	} else {
+		value.clone()
+	})
 }
 
 impl Function for Clamp {

@@ -13,6 +13,7 @@ use reifydb::{
 		broadcast::row_of,
 		context::{FunctionContext, check_lengths},
 		error::RoutineError,
+		parity,
 	},
 	value::value::{
 		blob::Blob,
@@ -107,9 +108,107 @@ impl<'a> Routine<FunctionContext<'a>> for TileRoutine {
 			}
 		}
 	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let tiles = &args[args.len() - 1];
+		match self.function {
+			TileFunction::TileKey => edit_value(ctx, tiles, |edit| tile_key(edit.tx, edit.ty)),
+			TileFunction::EditPixels => edit_value(ctx, tiles, |edit| edit.pixels.len() as u16),
+			TileFunction::TileKeys => {
+				let edits = decode_edit_values(ctx, tiles)?;
+				let mut keys: Vec<u16> = edits.iter().map(|edit| tile_key(edit.tx, edit.ty)).collect();
+				keys.sort_unstable();
+				keys.dedup();
+				Ok(Value::List(keys.into_iter().map(Value::Uint16).collect()))
+			}
+			TileFunction::PixelCount => {
+				let edits = decode_edit_values(ctx, tiles)?;
+				Ok(Value::Int32(edits.iter().map(|edit| edit.pixels.len() as i32).sum::<i32>()))
+			}
+			TileFunction::Paint => paint_value(ctx, &group_by_tile(decode_edit_values(ctx, tiles)?), args),
+			TileFunction::Pack => pack_value(ctx, args),
+			TileFunction::ParsePixels => {
+				let pixels = texts(&args[0]).map_err(|reason| failed(ctx, reason))?;
+				Ok(edit_list_value(parse_pixels(&pixels).map_err(|reason| failed(ctx, reason))?))
+			}
+			TileFunction::ParseSprite => {
+				let x = coordinate(&args[0]).map_err(|reason| failed(ctx, reason))?;
+				let y = coordinate(&args[1]).map_err(|reason| failed(ctx, reason))?;
+				let rows = texts(&args[2]).map_err(|reason| failed(ctx, reason))?;
+				let legend = texts(&args[3]).map_err(|reason| failed(ctx, reason))?;
+				Ok(edit_list_value(
+					parse_sprite(x, y, &rows, &legend).map_err(|reason| failed(ctx, reason))?,
+				))
+			}
+		}
+	}
 }
 
 type EditsByTile = HashMap<u16, Vec<(usize, u8)>>;
+
+fn edit_list_value(edits: Vec<Vec<u8>>) -> Value {
+	Value::List(edits.into_iter().map(|edit| Value::Blob(Blob::new(edit))).collect())
+}
+
+fn blob_value<'v>(ctx: &FunctionContext<'_>, index: usize, value: &'v Value) -> Result<&'v Blob, RoutineError> {
+	match value {
+		Value::Blob(blob) => Ok(blob),
+		other => Err(RoutineError::FunctionInvalidArgumentType {
+			function: ctx.fragment.clone(),
+			argument_index: index,
+			expected: vec![ValueType::Blob],
+			actual: other.get_type(),
+		}),
+	}
+}
+
+fn decode_edit_values(ctx: &FunctionContext<'_>, tiles: &Value) -> Result<Vec<TileEdit>, RoutineError> {
+	edit_list(tiles)
+		.map_err(|reason| failed(ctx, reason))?
+		.into_iter()
+		.map(|edit| decode_edit(&edit))
+		.collect::<Result<Vec<_>, _>>()
+		.map_err(|reason| failed(ctx, reason))
+}
+
+fn edit_value(ctx: &FunctionContext<'_>, tiles: &Value, value: fn(&TileEdit) -> u16) -> Result<Value, RoutineError> {
+	let edit = decode_edit(blob_value(ctx, 0, tiles)?.as_bytes()).map_err(|reason| failed(ctx, reason))?;
+	Ok(Value::Uint16(value(&edit)))
+}
+
+fn paint_value(ctx: &FunctionContext<'_>, by_tile: &EditsByTile, args: &[Value]) -> Result<Value, RoutineError> {
+	let tile = blob_value(ctx, 0, &args[0])?;
+	let key = match &args[1] {
+		Value::Uint16(key) => *key,
+		other => {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Uint16],
+				actual: other.get_type(),
+			});
+		}
+	};
+	let edit = by_tile.get(&key).ok_or_else(|| failed(ctx, format!("tile {key} has no edit")))?;
+	let mut pixels = decode_tile(tile.as_bytes()).map_err(|reason| failed(ctx, reason))?;
+	for &(index, color) in edit {
+		pixels[index] = color;
+	}
+	Ok(Value::Blob(Blob::new(encode_tile(&pixels))))
+}
+
+fn pack_value(ctx: &FunctionContext<'_>, args: &[Value]) -> Result<Value, RoutineError> {
+	let Value::Uint16(key) = &args[0] else {
+		return Err(RoutineError::FunctionInvalidArgumentType {
+			function: ctx.fragment.clone(),
+			argument_index: 0,
+			expected: vec![ValueType::Uint16],
+			actual: args[0].get_type(),
+		});
+	};
+	let tile = blob_value(ctx, 1, &args[1])?;
+	Ok(Value::Blob(Blob::new(pack_tile(*key, tile.as_bytes()))))
+}
 
 pub(crate) fn failed(ctx: &FunctionContext<'_>, reason: String) -> RoutineError {
 	RoutineError::FunctionExecutionFailed {
@@ -241,10 +340,37 @@ impl Function for TileRoutine {
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		match prepared.and_then(|prepared| prepared.downcast_ref::<EditsByTile>()) {
 			Some(by_tile) => {
-				check_lengths(ctx, args)?;
-				paint_rows(ctx, by_tile, args)
+				let result = check_lengths(ctx, args).and_then(|()| paint_rows(ctx, by_tile, args));
+				parity::prepared(self, ctx, args, prepared, &result);
+				result
 			}
 			None => self.call(ctx, args),
+		}
+	}
+
+	fn prepare_value(
+		&self,
+		ctx: &mut FunctionContext<'_>,
+		constants: &[Option<&Value>],
+	) -> Result<Option<Prepared>, RoutineError> {
+		match (self.function, constants.get(2).copied().flatten()) {
+			(TileFunction::Paint, Some(tiles)) => {
+				let prepared: Prepared = Arc::new(group_by_tile(decode_edit_values(ctx, tiles)?));
+				Ok(Some(prepared))
+			}
+			_ => Ok(None),
+		}
+	}
+
+	fn execute_prepared_value(
+		&self,
+		ctx: &mut FunctionContext<'_>,
+		args: &[Value],
+		prepared: Option<&Prepared>,
+	) -> Result<Value, RoutineError> {
+		match prepared.and_then(|prepared| prepared.downcast_ref::<EditsByTile>()) {
+			Some(by_tile) => paint_value(ctx, by_tile, args),
+			None => self.execute_value(ctx, args),
 		}
 	}
 }

@@ -208,6 +208,7 @@ impl Binder<'_, '_> {
 			identity: self.ctx.identity,
 			row_count: 1,
 			runtime_context: self.ctx.runtime_context,
+			input_types: &[],
 		};
 		let constants: Vec<Option<&(FieldRef, ArrayRef)>> = constants.iter().map(Option::as_ref).collect();
 		let prepared = function

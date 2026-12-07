@@ -10,6 +10,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{date_array, dates, durations},
 	date::{Date, month_days::MonthDays},
@@ -115,6 +116,45 @@ impl<'a> Routine<FunctionContext<'a>> for DateAdd {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Date(date), Value::Duration(dur)) => {
+				let mut year = date.year();
+				let mut month = date.month() as i32;
+				let mut day = date.day();
+
+				let total_months = month + dur.get_months();
+				year += (total_months - 1).div_euclid(12);
+				month = (total_months - 1).rem_euclid(12) + 1;
+
+				let day_max = MonthDays::new(days_in_month(year, month as u32));
+				if day > day_max.days() {
+					day = day_max.days();
+				}
+
+				let shifted = Date::new(year, month as u32, day).and_then(|base| {
+					let total_days = base.to_days_since_epoch()
+						+ dur.get_days() + (dur.get_nanos() / 86_400_000_000_000)
+						as i32;
+					Date::from_days_since_epoch(total_days)
+				});
+				Ok(Value::Date(shifted.unwrap_or_default()))
+			}
+			(Value::Date(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Duration],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Date],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

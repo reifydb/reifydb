@@ -10,7 +10,7 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::is_constant, context::FunctionContext,
 	error::RoutineError,
 };
-use reifydb_value::value::{column_view::ColumnView, value_type::ValueType};
+use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
 
 use crate::function::support::column::array_column;
 
@@ -60,6 +60,10 @@ impl<'a> Routine<FunctionContext<'a>> for IsNone {
 		};
 
 		Ok(array_column(ctx.fragment.text(), ValueType::Bool, Arc::new(BooleanArray::new(values, None))))
+	}
+
+	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::Bool(matches!(args[0], Value::None { .. })))
 	}
 }
 

@@ -10,7 +10,8 @@ use std::{
 	},
 };
 
-use arrow_array::{ArrayRef, UInt64Array};
+use arrow_array::{ArrayRef, UInt64Array, builder::NullBufferBuilder};
+use arrow_schema::FieldRef;
 use reifydb_codec::row::{bytes::read_fingerprint, shape::RowFamily};
 use reifydb_core::{
 	actors::pending::PendingWrite,
@@ -34,7 +35,8 @@ use reifydb_core::{
 		batch::batch,
 		column::{
 			builder::ColumnBuilder,
-			factory::{int32, utf8, utf8_with_bitvec},
+			factory::{int32, utf8},
+			nulls::with_nulls,
 		},
 	},
 };
@@ -199,7 +201,7 @@ fn txn_at(engine: &TestEngine, version: CommitVersion) -> DeferredTransaction {
 fn rows(keys: &[Option<&str>], numbers: &[u64], at: DateTime) -> RecordBatch {
 	let values: Vec<String> = keys.iter().map(|key| key.unwrap_or_default().to_string()).collect();
 	let valid: Vec<bool> = keys.iter().map(Option::is_some).collect();
-	let columns = batch(vec![utf8_with_bitvec("lk", values, valid)]).unwrap();
+	let columns = batch(vec![masked_utf8("lk", values, valid)]).unwrap();
 	let columns =
 		with_system_column(columns, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers.to_vec())))
 			.unwrap();
@@ -1622,4 +1624,13 @@ fn the_lookup_sample_reports_its_seal_drops_by_reason() {
 		},
 		"the sample must carry each seal count under its own reason"
 	);
+}
+
+fn masked_utf8(name: &str, data: Vec<String>, valid: Vec<bool>) -> (FieldRef, ArrayRef) {
+	let mut nulls = NullBufferBuilder::new(valid.len());
+	nulls.append_slice(&valid);
+	match nulls.finish() {
+		Some(nulls) => with_nulls(utf8(name, data), nulls).unwrap(),
+		None => utf8(name, data),
+	}
 }

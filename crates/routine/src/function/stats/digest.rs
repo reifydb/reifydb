@@ -30,6 +30,8 @@ use reifydb_value::{
 	},
 };
 
+use crate::function::math::sum::value::optional_if_none;
+
 pub struct StatsDigest {
 	info: RoutineInfo,
 }
@@ -98,10 +100,18 @@ impl Function for StatsDigest {
 				});
 			}
 		};
+		let declared = match ctx.input_types.first().map(ValueType::inner_type) {
+			Some(ValueType::Digest {
+				inner,
+				accuracy,
+			}) => Some((inner.as_ref().clone(), *accuracy)),
+			_ => None,
+		};
 		Ok(Some(Box::new(DigestAccumulator {
 			function: ctx.fragment.clone(),
 			accuracy,
 			seen: None,
+			declared,
 			digests: GroupSlots::new(),
 		})))
 	}
@@ -180,6 +190,7 @@ struct DigestAccumulator {
 	function: Fragment,
 	accuracy: Option<u32>,
 	seen: Option<(ValueType, u32)>,
+	declared: Option<(ValueType, u32)>,
 	digests: GroupSlots<Option<Digest>>,
 }
 
@@ -290,5 +301,49 @@ impl Accumulator for DigestAccumulator {
 			}
 		}
 		Ok((keys, data.finish(self.kind_name())))
+	}
+
+	fn update_value(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
+		let value = &args[0];
+		if let Value::None {
+			inner: ValueType::Digest {
+				inner,
+				accuracy,
+			},
+		} = value && self.seen.is_none()
+		{
+			self.seen = Some((inner.as_ref().clone(), *accuracy));
+		}
+		let mut slot = self.digests.remove(gid).flatten();
+		match value {
+			Value::None {
+				..
+			} => {}
+			Value::Digest(part) => self.merge(&mut slot, part)?,
+			other => self.add(&mut slot, other)?,
+		}
+		self.digests.insert(gid, slot);
+		Ok(())
+	}
+
+	fn finalize_value(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+		let digests = mem::take(&mut self.digests);
+		let output = match (self.seen.take().or_else(|| self.declared.take()), self.accuracy) {
+			(Some((inner, accuracy)), _) => digest_type(inner, accuracy),
+			(None, Some(accuracy)) => digest_type(ValueType::Float64, accuracy),
+			(None, None) => {
+				let values: Vec<(GroupId, Value)> =
+					digests.into_iter().map(|(group, _)| (group, Value::none())).collect();
+				return Ok((Value::none().get_type(), values));
+			}
+		};
+		let values: Vec<(GroupId, Value)> = digests
+			.into_iter()
+			.map(|(group, digest)| match digest {
+				Some(digest) => (group, Value::Digest(Box::new(digest))),
+				None => (group, Value::none_of(output.clone())),
+			})
+			.collect();
+		Ok((optional_if_none(output, &values), values))
 	}
 }

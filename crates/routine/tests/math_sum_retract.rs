@@ -24,6 +24,7 @@ fn ctx() -> FunctionContext<'static> {
 		identity: IdentityId::root(),
 		row_count: 0,
 		runtime_context: &RUNTIME,
+		input_types: &[],
 	}
 }
 

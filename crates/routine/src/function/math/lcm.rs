@@ -9,10 +9,13 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::wide_int_array::wide_at,
 	value_type::ValueType,
 };
+
+use crate::function::math::value::integer_to_i128;
 
 pub struct Lcm {
 	info: RoutineInfo,
@@ -79,7 +82,7 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 	}
 
 	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int64
+		ValueType::Option(Box::new(ValueType::Int64))
 	}
 
 	fn execute(
@@ -146,6 +149,47 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 		}
 
 		Ok(int64_with_bitvec(ctx.fragment.text(), result, res_bitvec))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let expected_types = vec![
+			ValueType::Int8,
+			ValueType::Int16,
+			ValueType::Int32,
+			ValueType::Int64,
+			ValueType::Uint8,
+			ValueType::Uint16,
+			ValueType::Uint32,
+			ValueType::Uint64,
+		];
+		if !args[0].get_type().is_number() {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: expected_types,
+				actual: args[0].get_type(),
+			});
+		}
+		if !args[1].get_type().is_number() {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: expected_types,
+				actual: args[1].get_type(),
+			});
+		}
+		let (Some(a), Some(b)) = (integer_to_i128(&args[0]), integer_to_i128(&args[1])) else {
+			return Ok(Value::none_of(ValueType::Int64));
+		};
+		compute_lcm(a, b).and_then(|multiple| i64::try_from(multiple).ok()).map(Value::Int64).ok_or_else(|| {
+			failed(
+				ctx,
+				format!(
+					"the least common multiple of {a} and {b} is out of range for {}",
+					ValueType::Int64
+				),
+			)
+		})
 	}
 }
 

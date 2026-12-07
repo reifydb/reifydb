@@ -9,13 +9,17 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::time_array,
 	time::Time,
 	value_type::ValueType,
 };
 
-use crate::function::support::{coerce::read_i32, column::array_column};
+use crate::function::{
+	duration::integer::{ensure_integer, integer_i32},
+	support::{coerce::read_i32, column::array_column},
+};
 
 fn failed(ctx: &FunctionContext, reason: String) -> RoutineError {
 	RoutineError::FunctionExecutionFailed {
@@ -187,6 +191,27 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNew {
 		}
 
 		Ok(array_column(ctx.fragment.text(), ValueType::Time, Arc::new(time_array(container))))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		for (argument_index, arg) in args.iter().enumerate().take(4) {
+			ensure_integer(&ctx.fragment, argument_index, arg)?;
+		}
+		let h = integer_i32(&ctx.fragment, 0, &args[0])?;
+		let m = integer_i32(&ctx.fragment, 1, &args[1])?;
+		let s = integer_i32(&ctx.fragment, 2, &args[2])?;
+		let n = match args.get(3) {
+			Some(arg) => integer_i32(&ctx.fragment, 3, arg)?,
+			None => 0,
+		};
+		u32::try_from(h)
+			.ok()
+			.zip(u32::try_from(m).ok())
+			.zip(u32::try_from(s).ok())
+			.zip(u32::try_from(n).ok())
+			.and_then(|(((h, m), s), n)| Time::new(h, m, s, n))
+			.map(Value::Time)
+			.ok_or_else(|| failed(ctx, format!("{h}:{m}:{s}.{n} is not a time of day")))
 	}
 }
 

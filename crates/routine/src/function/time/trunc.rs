@@ -10,6 +10,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::{
 		temporal_array::{time_array, times},
@@ -115,6 +116,37 @@ impl<'a> Routine<FunctionContext<'a>> for TimeTrunc {
 				argument_index: 0,
 				expected: vec![ValueType::Time],
 				actual: time_data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Time(t), Value::Utf8(precision)) => {
+				let truncated = match precision.as_str() {
+					"hour" => Time::new(t.hour(), 0, 0, 0),
+					"minute" => Time::new(t.hour(), t.minute(), 0, 0),
+					"second" => Time::new(t.hour(), t.minute(), t.second(), 0),
+					other => {
+						return Err(RoutineError::FunctionExecutionFailed {
+							function: ctx.fragment.clone(),
+							reason: format!("invalid precision: '{}'", other),
+						});
+					}
+				};
+				Ok(Value::Time(truncated.unwrap_or_default()))
+			}
+			(Value::Time(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Time],
+				actual: other.get_type(),
 			}),
 		}
 	}

@@ -10,6 +10,7 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	value_type::ValueType,
 };
@@ -83,6 +84,24 @@ impl<'a> Routine<FunctionContext<'a>> for TextStartsWith {
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
 				actual: str_data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Utf8(text), Value::Utf8(other)) => Ok(Value::Bool(text.starts_with(other.as_str()))),
+			(Value::Utf8(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
 			}),
 		}
 	}

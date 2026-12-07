@@ -6,20 +6,27 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+pub mod bridge;
 pub mod broadcast;
 pub mod context;
 pub mod error;
 pub mod literal_arguments;
+pub mod parity;
 pub mod registry;
 
 use std::{any::Any, sync::Arc};
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
+use bridge::ValueBridge;
 use error::RoutineError;
 use literal_arguments::LiteralArguments;
+use reifydb_codec::row::view::Row;
 use reifydb_core::value::column::view::group_by::{GroupId, GroupRows};
-use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
+use reifydb_value::{
+	fragment::Fragment,
+	value::{Value, value_type::ValueType},
+};
 use serde::{Deserialize, Serialize};
 
 mod internal {
@@ -86,6 +93,13 @@ pub trait Routine<C: Context>: Send + Sync {
 	}
 
 	fn execute(&self, ctx: &mut C, args: &[(FieldRef, ArrayRef)]) -> Result<C::Output, RoutineError>;
+
+	fn execute_value(&self, ctx: &mut C, args: &[Value]) -> Result<Value, RoutineError>
+	where
+		C: ValueBridge,
+	{
+		C::execute_value(self, ctx, args)
+	}
 
 	fn call(&self, ctx: &mut C, args: &[(FieldRef, ArrayRef)]) -> Result<C::Output, RoutineError> {
 		C::call(self, ctx, args)
@@ -162,7 +176,39 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 		self.call(ctx, args)
 	}
 
+	fn prepare_value(
+		&self,
+		ctx: &mut context::FunctionContext<'_>,
+		constants: &[Option<&Value>],
+	) -> Result<Option<Prepared>, RoutineError> {
+		bridge::prepare(self, ctx, constants)
+	}
+
+	fn execute_prepared_value(
+		&self,
+		ctx: &mut context::FunctionContext<'_>,
+		args: &[Value],
+		prepared: Option<&Prepared>,
+	) -> Result<Value, RoutineError> {
+		match prepared {
+			Some(_) => bridge::execute_prepared(self, ctx, args, prepared),
+			None => self.execute_value(ctx, args),
+		}
+	}
+
+	fn generate(&self, ctx: &mut context::FunctionContext<'_>, args: &[Value]) -> Result<Vec<Row>, RoutineError> {
+		bridge::generate(self, ctx, args)
+	}
+
+	fn generate_output(&self, call: &Fragment, input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)> {
+		vec![(call.text().to_string(), self.return_type_of(input_types))]
+	}
+
 	fn arity(&self) -> Arity;
+
+	fn check_types(&self, _call: &Fragment, _input_types: &[ValueType]) -> Result<(), RoutineError> {
+		Ok(())
+	}
 
 	fn accumulator(
 		&self,
@@ -197,6 +243,15 @@ pub trait Accumulator: Send + Sync {
 	fn update(&mut self, args: &[(FieldRef, ArrayRef)], groups: &GroupRows) -> Result<(), RoutineError>;
 	fn finalize(&mut self) -> Result<(Vec<GroupId>, (FieldRef, ArrayRef)), RoutineError>;
 	fn heap_size(&self) -> usize;
+
+	fn update_value(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
+		self.update(&bridge::columns(args), &vec![(gid, vec![0])])
+	}
+
+	fn finalize_value(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+		let (groups, column) = self.finalize()?;
+		bridge::group_values(self.kind_name(), groups, &column)
+	}
 
 	fn kind_name(&self) -> &'static str {
 		"accumulator"

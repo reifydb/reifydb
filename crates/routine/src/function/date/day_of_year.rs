@@ -12,6 +12,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::dates,
 	date::Date,
@@ -119,6 +120,26 @@ impl<'a> Routine<FunctionContext<'a>> for DateDayOfYear {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Date(date) => {
+				let jan1 = Date::new(date.year(), 1, 1).ok_or_else(|| {
+					RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: "failed to construct Jan 1 date".to_string(),
+					}
+				})?;
+				Ok(Value::Int32(date.to_days_since_epoch() - jan1.to_days_since_epoch() + 1))
+			}
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Date],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

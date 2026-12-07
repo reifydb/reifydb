@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod accumulator;
+pub(crate) mod value;
 
 use std::iter;
 
@@ -19,7 +20,10 @@ use reifydb_value::value::{
 	value_type::ValueType,
 };
 
-use crate::function::{math::sum::accumulator::SumAccumulator, support::coerce::bare_type};
+use crate::function::{
+	math::sum::{accumulator::SumAccumulator, value::declared_split_type},
+	support::coerce::bare_type,
+};
 
 pub struct Sum {
 	info: RoutineInfo,
@@ -63,6 +67,10 @@ impl<'a> Routine<FunctionContext<'a>> for Sum {
 
 		Ok(results.finish(ctx.fragment.text()))
 	}
+
+	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(widen(args[0].clone()))
+	}
 }
 
 impl Function for Sum {
@@ -79,7 +87,7 @@ impl Function for Sum {
 		ctx: &mut FunctionContext<'_>,
 		_literals: &[LiteralArgument],
 	) -> Result<Option<Box<dyn Accumulator>>, RoutineError> {
-		Ok(Some(Box::new(SumAccumulator::new(ctx.fragment.clone()))))
+		Ok(Some(Box::new(SumAccumulator::new(ctx.fragment.clone(), declared_split_type(ctx, 0)))))
 	}
 
 	fn aggregate_capabilities(&self) -> &[AggregateFunctionCapability] {

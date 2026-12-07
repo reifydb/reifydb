@@ -7,10 +7,13 @@ use reifydb_core::value::column::arith::ArithOp;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::function::{
-	math::arith::dispatch::{ArithShape, BasicStrategy, arith_return_type_of, dispatch_two},
+	math::arith::{
+		dispatch::{ArithShape, BasicStrategy, arith_return_type_of, dispatch_two},
+		value::dispatch_two_value,
+	},
 	support::coerce::promote_pair,
 };
 
@@ -59,6 +62,10 @@ impl<'a> Routine<FunctionContext<'a>> for RemSaturate {
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		dispatch_two(ctx, args, ArithOp::Rem, BasicStrategy::Saturate)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(dispatch_two_value(self, ctx, args, ArithOp::Rem, BasicStrategy::Saturate)?.value())
 	}
 }
 

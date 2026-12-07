@@ -8,13 +8,17 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::ColumnView,
 	value_type::{ValueType, input_types::InputTypes},
 };
 
-use crate::function::support::{
-	numeric::{finite, numeric_to_f64},
-	options::{Options, optional_return_type, unwrap_options},
+use crate::function::{
+	math::value::{is_none, numeric_f64},
+	support::{
+		numeric::{finite, numeric_to_f64},
+		options::{Options, optional_return_type, unwrap_options},
+	},
 };
 
 pub struct Log2 {
@@ -91,6 +95,14 @@ impl<'a> Routine<FunctionContext<'a>> for Log2 {
 
 		let result = float64_with_bitvec(ctx.fragment.text(), result, res_bitvec);
 		unwrapped.restore(result)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		if is_none(&args[0]) {
+			return Ok(Value::none_of(ValueType::Float64));
+		}
+		let value = numeric_f64(ctx, &args[0], 0)?;
+		finite(&ctx.fragment, value.log2()).map(Value::float64)
 	}
 }
 

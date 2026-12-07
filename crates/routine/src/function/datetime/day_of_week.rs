@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::datetimes,
 	value_type::ValueType,
@@ -82,6 +83,22 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeDayOfWeek {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::DateTime(dt) => {
+				let date = dt.date();
+				let days = date.to_days_since_epoch();
+				Ok(Value::Int32(((days % 7 + 3) % 7 + 7) % 7 + 1))
+			}
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::DateTime],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

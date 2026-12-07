@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::durations,
 	value_type::ValueType,
@@ -66,6 +67,18 @@ impl<'a> Routine<FunctionContext<'a>> for DurationGetNanos {
 				argument_index: 0,
 				expected: vec![ValueType::Duration],
 				actual: data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Duration(duration) => Ok(Value::Int64(duration.get_nanos())),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Duration],
+				actual: other.get_type(),
 			}),
 		}
 	}

@@ -8,6 +8,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	constraint::bytes::FieldBytes,
 	value_type::ValueType,
@@ -81,6 +82,20 @@ impl<'a> Routine<FunctionContext<'a>> for CryptoSha256 {
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
 				actual: data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Utf8(text) => Ok(Value::Utf8(
+				Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect::<String>(),
+			)),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
 			}),
 		}
 	}

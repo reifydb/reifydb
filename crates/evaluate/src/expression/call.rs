@@ -40,6 +40,7 @@ pub(crate) fn call_builtin(
 		identity: ctx.identity,
 		row_count: ctx.row_count,
 		runtime_context: ctx.runtime_context,
+		input_types: &[],
 	};
 
 	let result = routine.call(&mut fn_ctx, arguments).map_err(|e| e.with_context(fn_fragment, false))?;

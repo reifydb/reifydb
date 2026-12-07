@@ -12,6 +12,7 @@ use reifydb_routine_abi::{
 use reifydb_rql::fingerprint::{request::fingerprint_request, statement::fingerprint_statement};
 use reifydb_rql_frontend::ast::parse_str;
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	value_type::ValueType,
 };
@@ -79,6 +80,27 @@ impl<'a> Routine<FunctionContext<'a>> for RqlFingerprint {
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
 				actual: data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Utf8(query) => {
+				let bump = Bump::new();
+				let stmts =
+					parse_str(&bump, query).map_err(|e| RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: format!("{e}"),
+					})?;
+				let fps: Vec<_> = stmts.iter().map(|s| fingerprint_statement(s)).collect();
+				Ok(Value::Utf8(fingerprint_request(&fps).to_hex()))
+			}
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
 			}),
 		}
 	}

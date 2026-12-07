@@ -10,6 +10,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{date_array, dates},
 	date::Date,
@@ -84,6 +85,23 @@ impl<'a> Routine<FunctionContext<'a>> for DateEndOfMonth {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Date(date) => {
+				let year = date.year();
+				let month = date.month();
+				let last_day = Date::days_in_month(year, month);
+				Ok(Value::Date(Date::new(year, month, last_day).unwrap_or_default()))
+			}
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Date],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

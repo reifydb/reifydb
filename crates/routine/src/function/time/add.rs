@@ -10,6 +10,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{durations, time_array, times},
 	time::Time,
@@ -94,6 +95,31 @@ impl<'a> Routine<FunctionContext<'a>> for TimeAdd {
 				argument_index: 0,
 				expected: vec![ValueType::Time],
 				actual: time_data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Time(time), Value::Duration(dur)) => {
+				let time_nanos = time.to_nanos_since_midnight() as i64;
+				let dur_nanos = dur.get_nanos() + dur.get_days() as i64 * NANOS_PER_DAY;
+				let result_nanos = (time_nanos + dur_nanos).rem_euclid(NANOS_PER_DAY);
+				Ok(Value::Time(
+					Time::from_nanos_since_midnight(result_nanos as u64).unwrap_or_default(),
+				))
+			}
+			(Value::Time(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Duration],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Time],
+				actual: other.get_type(),
 			}),
 		}
 	}

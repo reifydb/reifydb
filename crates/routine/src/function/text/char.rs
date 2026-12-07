@@ -8,6 +8,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	constraint::bytes::FieldBytes,
 	value_type::ValueType,
@@ -98,6 +99,39 @@ impl<'a> Routine<FunctionContext<'a>> for TextChar {
 		};
 
 		Ok(utf8_column(ctx.fragment.text(), FieldBytes::MAX, result_data))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let code_point = match &args[0] {
+			Value::Int8(v) => *v as i128,
+			Value::Int16(v) => *v as i128,
+			Value::Int32(v) => *v as i128,
+			Value::Int64(v) => *v as i128,
+			Value::Uint8(v) => *v as i128,
+			Value::Uint16(v) => *v as i128,
+			Value::Uint32(v) => *v as i128,
+			other => {
+				return Err(RoutineError::FunctionInvalidArgumentType {
+					function: ctx.fragment.clone(),
+					argument_index: 0,
+					expected: vec![
+						ValueType::Int8,
+						ValueType::Int16,
+						ValueType::Int32,
+						ValueType::Int64,
+						ValueType::Uint8,
+						ValueType::Uint16,
+						ValueType::Uint32,
+					],
+					actual: other.get_type(),
+				});
+			}
+		};
+		let ch = u32::try_from(code_point)
+			.ok()
+			.and_then(char::from_u32)
+			.ok_or_else(|| failed(ctx, format!("{code_point} is not a character code point")))?;
+		Ok(Value::Utf8(ch.to_string()))
 	}
 }
 

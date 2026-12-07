@@ -115,6 +115,10 @@ impl<'a> Routine<FunctionContext<'a>> for JsonPretty {
 
 		Ok(utf8(ctx.fragment.text(), results))
 	}
+
+	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::Utf8(to_json_pretty(&args[0], 0)))
+	}
 }
 
 impl Function for JsonPretty {

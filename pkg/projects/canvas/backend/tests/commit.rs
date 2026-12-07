@@ -426,6 +426,7 @@ fn a_prepared_paint_still_refuses_ragged_arguments() {
 		identity: IdentityId::root(),
 		row_count: 3,
 		runtime_context: &runtime,
+		input_types: &[],
 	};
 	let edit = Value::Blob(Blob::new(encode_edit(0, 0, &[(0, 1)])));
 	let list = factory::any_typed("tiles", [Value::List(vec![edit])], ValueType::List(Box::new(ValueType::Blob)));

@@ -468,6 +468,7 @@ impl Call {
 			identity: self.identity,
 			row_count: 1,
 			runtime_context: &self.runtime_context,
+			input_types: &[],
 		};
 		let column = self
 			.function

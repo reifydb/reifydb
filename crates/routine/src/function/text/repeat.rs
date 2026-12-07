@@ -7,13 +7,20 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
 };
-use reifydb_value::value::{
-	column_view::{ColumnView, ViewData},
-	constraint::bytes::FieldBytes,
-	value_type::ValueType,
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		Value,
+		column_view::{ColumnView, ViewData},
+		constraint::bytes::FieldBytes,
+		value_type::ValueType,
+	},
 };
 
-use crate::function::support::{coerce::read_i64, column::utf8_column};
+use crate::function::{
+	support::{coerce::read_i64, column::utf8_column},
+	text::value::{is_integer, value_i64},
+};
 
 pub struct TextRepeat {
 	info: RoutineInfo,
@@ -42,6 +49,18 @@ fn is_integer_type(data: &ColumnView) -> bool {
 			| ViewData::Uint8(_) | ViewData::Uint16(_)
 			| ViewData::Uint32(_) | ViewData::Uint64(_)
 			| ViewData::Uint128(_)
+	)
+}
+
+fn is_integer_value_type(value_type: &ValueType) -> bool {
+	matches!(
+		value_type,
+		ValueType::Int8
+			| ValueType::Int16 | ValueType::Int32
+			| ValueType::Int64 | ValueType::Int128
+			| ValueType::Uint8 | ValueType::Uint16
+			| ValueType::Uint32 | ValueType::Uint64
+			| ValueType::Uint128
 	)
 }
 
@@ -122,6 +141,40 @@ impl<'a> Routine<FunctionContext<'a>> for TextRepeat {
 			}),
 		}
 	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let Value::Utf8(text) = &args[0] else {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: args[0].get_type(),
+			});
+		};
+		if !is_integer(&args[1]) {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![
+					ValueType::Int8,
+					ValueType::Int16,
+					ValueType::Int32,
+					ValueType::Int64,
+					ValueType::Int128,
+					ValueType::Uint8,
+					ValueType::Uint16,
+					ValueType::Uint32,
+					ValueType::Uint64,
+					ValueType::Uint128,
+				],
+				actual: args[1].get_type(),
+			});
+		}
+		match value_i64(&ctx.fragment, &args[1])? {
+			Some(n) if n >= 0 => Ok(Value::Utf8(text.repeat(n as usize))),
+			_ => Ok(Value::Utf8(String::new())),
+		}
+	}
 }
 
 impl Function for TextRepeat {
@@ -131,5 +184,40 @@ impl Function for TextRepeat {
 
 	fn arity(&self) -> Arity {
 		Arity::Exact(2)
+	}
+
+	fn check_types(&self, call: &Fragment, input_types: &[ValueType]) -> Result<(), RoutineError> {
+		let (Some(text), Some(count)) = (input_types.first(), input_types.get(1)) else {
+			return Ok(());
+		};
+		let (text, count) = (text.inner_type(), count.inner_type());
+		if *text != ValueType::Utf8 {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: call.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: text.clone(),
+			});
+		}
+		if !is_integer_value_type(count) {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: call.clone(),
+				argument_index: 1,
+				expected: vec![
+					ValueType::Int8,
+					ValueType::Int16,
+					ValueType::Int32,
+					ValueType::Int64,
+					ValueType::Int128,
+					ValueType::Uint8,
+					ValueType::Uint16,
+					ValueType::Uint32,
+					ValueType::Uint64,
+					ValueType::Uint128,
+				],
+				actual: count.clone(),
+			});
+		}
+		Ok(())
 	}
 }

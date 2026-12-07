@@ -11,11 +11,14 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::decimal_array::decimals,
 	decimal::Decimal,
 	value_type::{ValueType, input_types::InputTypes},
 };
+
+use crate::function::math::value::declared_value_type;
 
 pub struct Ceil {
 	info: RoutineInfo,
@@ -116,6 +119,32 @@ impl<'a> Routine<FunctionContext<'a>> for Ceil {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Float32(value) => Ok(Value::float32(value.value().ceil())),
+			Value::Float64(value) => Ok(Value::float64(value.value().ceil())),
+			Value::Decimal(value) => {
+				let declared = declared_value_type(ctx, 0, &args[0]);
+				let fitted = match (declared.precision(), declared.scale()) {
+					(Some(precision), Some(scale)) => Decimal::from_parts(value.ceil(), 0)
+						.and_then(|rounded| rounded.fits(precision.value(), scale.value())),
+					_ => None,
+				};
+				fitted.map(Value::Decimal).ok_or_else(|| RoutineError::FunctionExecutionFailed {
+					function: ctx.fragment.clone(),
+					reason: format!("ceil of {value} is out of range for {declared}"),
+				})
+			}
+			other if other.get_type().is_number() => Ok(other.clone()),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: InputTypes::numeric().expected_at(0).to_vec(),
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

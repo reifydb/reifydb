@@ -10,6 +10,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::{
 		temporal_array::{date_array, dates},
@@ -114,6 +115,36 @@ impl<'a> Routine<FunctionContext<'a>> for DateTrunc {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Date(d), Value::Utf8(precision)) => {
+				let truncated = match precision.as_str() {
+					"year" => Date::new(d.year(), 1, 1),
+					"month" => Date::new(d.year(), d.month(), 1),
+					other => {
+						return Err(RoutineError::FunctionExecutionFailed {
+							function: ctx.fragment.clone(),
+							reason: format!("invalid precision: '{}'", other),
+						});
+					}
+				};
+				Ok(Value::Date(truncated.unwrap_or_default()))
+			}
+			(Value::Date(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Date],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

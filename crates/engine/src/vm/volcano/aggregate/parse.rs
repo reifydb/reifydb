@@ -14,7 +14,7 @@ use reifydb_core::{
 use reifydb_flow::aggregate::{DigestSlots, PERCENTILE_FUNCTION, PercentileCallError, rewrite_aggregate_calls};
 use reifydb_routine_abi::{
 	LiteralArgument, LiteralKind, context::FunctionContext, error::RoutineError,
-	literal_arguments::LiteralArguments, registry::Routines,
+	literal_arguments::LiteralArguments, parity, registry::Routines,
 };
 use reifydb_value::{
 	error,
@@ -171,13 +171,15 @@ fn aggregate_slot(
 		identity: ctx.identity,
 		row_count: 0,
 		runtime_context: &ctx.services.runtime_context,
+		input_types: &[],
 	};
 
-	let accumulator =
-		function.accumulator(&mut fn_ctx, &literals)?.ok_or_else(|| RoutineError::FunctionExecutionFailed {
+	let accumulator = parity::accumulator(function.as_ref(), &mut fn_ctx, &literals)?.ok_or_else(|| {
+		RoutineError::FunctionExecutionFailed {
 			function: call.func.0.clone(),
 			reason: format!("Function {} is not an aggregate", func_name),
-		})?;
+		}
+	})?;
 
 	let input = match call.args.first() {
 		Some(Expression::Column(c)) => SlotInput::Column {

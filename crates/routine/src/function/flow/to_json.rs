@@ -20,6 +20,7 @@ use reifydb_rql::expression::json::JsonExpression;
 use reifydb_value::{
 	error::ValueError,
 	value::{
+		Value,
 		column_view::{ColumnView, ViewData},
 		container::varlen_array,
 		value_type::ValueType,
@@ -273,6 +274,27 @@ impl OperatorDefToJson {
 	}
 }
 
+fn operator_json(bytes: &[u8]) -> Result<String, RoutineError> {
+	let node_type: OperatorDef = from_bytes(bytes)
+		.map_err(|e| ValueError(Box::new(internal!("Failed to deserialize OperatorDef: {}", e))))?;
+
+	let json_node_type: JsonOperatorDef = (&node_type).into();
+
+	let json_value = to_value(&json_node_type)
+		.map_err(|e| ValueError(Box::new(internal!("Failed to serialize OperatorDef to JSON: {}", e))))?;
+
+	let inner_value = match json_value {
+		JsonValue::Object(map) if map.len() == 1 => {
+			map.into_iter().next().map(|(_, v)| v).unwrap_or(JsonValue::Null)
+		}
+		JsonValue::String(_) => JsonValue::Null,
+		other => other,
+	};
+
+	Ok(to_string(&inner_value)
+		.map_err(|e| ValueError(Box::new(internal!("Failed to serialize OperatorDef to JSON: {}", e))))?)
+}
+
 impl<'a> Routine<FunctionContext<'a>> for OperatorDefToJson {
 	fn info(&self) -> &RoutineInfo {
 		&self.info
@@ -350,6 +372,16 @@ impl<'a> Routine<FunctionContext<'a>> for OperatorDefToJson {
 
 				Ok(utf8(ctx.fragment.text(), result_data))
 			}
+			_ => Err(RoutineError::FunctionExecutionFailed {
+				function: ctx.fragment.clone(),
+				reason: "flow_node::to_json only supports Blob input".to_string(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Blob(blob) => Ok(Value::Utf8(operator_json(blob.as_bytes())?)),
 			_ => Err(RoutineError::FunctionExecutionFailed {
 				function: ctx.fragment.clone(),
 				reason: "flow_node::to_json only supports Blob input".to_string(),

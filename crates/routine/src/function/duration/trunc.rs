@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::{temporal_array::durations, varlen_array},
 	duration::Duration,
@@ -127,6 +128,52 @@ impl<'a> Routine<FunctionContext<'a>> for DurationTrunc {
 				argument_index: 0,
 				expected: vec![ValueType::Duration],
 				actual: dur_data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Duration(dur), Value::Utf8(precision)) => {
+				let months = dur.get_months();
+				let days = dur.get_days();
+				let nanos = dur.get_nanos();
+				let truncated = match precision.as_str() {
+					"year" => Duration::new((months / 12) * 12, 0, 0)?,
+					"month" => Duration::new(months, 0, 0)?,
+					"day" => Duration::new(months, days, 0)?,
+					"hour" => Duration::new(
+						months,
+						days,
+						(nanos / 3_600_000_000_000) * 3_600_000_000_000,
+					)?,
+					"minute" => {
+						Duration::new(months, days, (nanos / 60_000_000_000) * 60_000_000_000)?
+					}
+					"second" => {
+						Duration::new(months, days, (nanos / 1_000_000_000) * 1_000_000_000)?
+					}
+					"millis" => Duration::new(months, days, (nanos / 1_000_000) * 1_000_000)?,
+					other => {
+						return Err(RoutineError::FunctionExecutionFailed {
+							function: ctx.fragment.clone(),
+							reason: format!("invalid precision: '{}'", other),
+						});
+					}
+				};
+				Ok(Value::Duration(truncated))
+			}
+			(Value::Duration(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Duration],
+				actual: other.get_type(),
 			}),
 		}
 	}

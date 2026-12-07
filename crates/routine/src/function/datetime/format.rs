@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::{temporal_array::datetimes, varlen_array::get},
 	date::Date,
@@ -219,6 +220,38 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeFormat {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::DateTime(dt), Value::Utf8(fmt_str)) => format_datetime(
+				dt.year(),
+				dt.month(),
+				dt.day(),
+				dt.hour(),
+				dt.minute(),
+				dt.second(),
+				dt.nanosecond(),
+				fmt_str,
+			)
+			.map(Value::Utf8)
+			.map_err(|reason| RoutineError::FunctionExecutionFailed {
+				function: ctx.fragment.clone(),
+				reason,
+			}),
+			(Value::DateTime(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::DateTime],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

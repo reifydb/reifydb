@@ -191,16 +191,6 @@ pub fn utf8_repeated(name: &str, value: &str, count: usize) -> (FieldRef, ArrayR
 	column(name, ValueType::Utf8, Arc::new(LargeStringArray::new_repeated(value, count)))
 }
 
-pub fn utf8_with_bitvec(
-	name: &str,
-	data: impl IntoIterator<Item = impl Into<String>>,
-	bitvec: impl Into<BooleanBuffer>,
-) -> (FieldRef, ArrayRef) {
-	let values = data.into_iter().map(Into::into).collect::<Vec<String>>();
-	let nulls = validity(values.len(), bitvec);
-	column(name, ValueType::Utf8, Arc::new(varlen_array::attach_nulls(LargeStringArray::from(values), nulls)))
-}
-
 pub fn decimal(
 	name: &str,
 	precision: Precision,

@@ -12,6 +12,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	constraint::{precision::Precision, scale::Scale},
 	container::decimal_array::decimals,
@@ -19,10 +20,13 @@ use reifydb_value::value::{
 	value_type::{ValueType, input_types::InputTypes},
 };
 
-use crate::function::support::{
-	coerce::read_i32,
-	numeric::{finite, finite_f32},
-	options::{Options, optional_return_type, unwrap_options},
+use crate::function::{
+	math::value::{declared_value_type, integer_to_i32, is_none},
+	support::{
+		coerce::read_i32,
+		numeric::{finite, finite_f32},
+		options::{Options, optional_return_type, unwrap_options},
+	},
 };
 
 pub struct Round {
@@ -198,6 +202,71 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 		};
 
 		unwrapped.restore(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		if args.iter().any(is_none) {
+			return Ok(Value::none_of(declared_value_type(ctx, 0, &args[0])));
+		}
+		if let Some(digits) = args.get(1)
+			&& !digits.get_type().is_integer()
+		{
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![
+					ValueType::Int8,
+					ValueType::Int16,
+					ValueType::Int32,
+					ValueType::Int64,
+					ValueType::Int128,
+					ValueType::Uint8,
+					ValueType::Uint16,
+					ValueType::Uint32,
+					ValueType::Uint64,
+					ValueType::Uint128,
+				],
+				actual: digits.get_type(),
+			});
+		}
+		let digits = |ctx: &FunctionContext| -> Result<i32, RoutineError> {
+			match args.get(1) {
+				Some(digits) => Ok(integer_to_i32(&ctx.fragment, digits)?.unwrap_or(0)),
+				None => Ok(0),
+			}
+		};
+		match &args[0] {
+			Value::Float32(value) => {
+				let multiplier = 10_f32.powi(digits(ctx)?);
+				finite_f32(&ctx.fragment, (value.value() * multiplier).round() / multiplier)
+					.map(Value::float32)
+			}
+			Value::Float64(value) => {
+				let multiplier = 10_f64.powi(digits(ctx)?);
+				finite(&ctx.fragment, (value.value() * multiplier).round() / multiplier)
+					.map(Value::float64)
+			}
+			Value::Decimal(value) => {
+				let declared = declared_value_type(ctx, 0, &args[0]);
+				let rounded = match (declared.precision(), declared.scale()) {
+					(Some(precision), Some(scale)) => {
+						round_decimal(value, digits(ctx)?, precision, scale)
+					}
+					_ => None,
+				};
+				rounded.map(Value::Decimal).ok_or_else(|| RoutineError::FunctionExecutionFailed {
+					function: ctx.fragment.clone(),
+					reason: format!("round of {value} is out of range for {declared}"),
+				})
+			}
+			other if other.get_type().is_number() => Ok(other.clone()),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: InputTypes::numeric().expected_at(0).to_vec(),
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

@@ -8,12 +8,13 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	datetime::DateTime,
 	value_type::ValueType,
 };
 
-use crate::function::support::coerce::read_i64;
+use crate::function::{duration::integer::integer_i64, support::coerce::read_i64};
 
 pub struct DateTimeFromEpoch {
 	info: RoutineInfo,
@@ -95,6 +96,11 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeFromEpoch {
 		let result_data = datetime(ctx.fragment.text(), container);
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let value = integer_i64(&ctx.fragment, 0, &args[0])?;
+		Ok(Value::DateTime(DateTime::from_epoch_secs(value)?))
 	}
 }
 

@@ -7,7 +7,7 @@ use reifydb_core::value::column::factory::bool;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 pub struct IsAnonymous {
 	info: RoutineInfo,
@@ -46,6 +46,10 @@ impl<'a> Routine<FunctionContext<'a>> for IsAnonymous {
 		let data: Vec<bool> = vec![is_anonymous; row_count];
 
 		Ok(bool(ctx.fragment.text(), data))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::Bool(ctx.identity.is_anonymous()))
 	}
 }
 

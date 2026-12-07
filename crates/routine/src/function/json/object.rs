@@ -98,6 +98,36 @@ impl<'a> Routine<FunctionContext<'a>> for JsonObject {
 
 		Ok(any(ctx.fragment.text(), results))
 	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		if !args.len().is_multiple_of(2) {
+			return Err(RoutineError::FunctionExecutionFailed {
+				function: ctx.fragment.clone(),
+				reason: "json::object requires an even number of arguments (key-value pairs)"
+					.to_string(),
+			});
+		}
+
+		for (i, arg) in args.iter().enumerate().step_by(2) {
+			if !matches!(arg, Value::Utf8(_)) {
+				return Err(RoutineError::FunctionInvalidArgumentType {
+					function: ctx.fragment.clone(),
+					argument_index: i,
+					expected: vec![ValueType::Utf8],
+					actual: arg.get_type(),
+				});
+			}
+		}
+
+		let mut fields = Vec::with_capacity(args.len() / 2);
+		for pair in args.chunks_exact(2) {
+			if let Value::Utf8(key) = &pair[0] {
+				fields.push((key.clone(), pair[1].clone()));
+			}
+		}
+
+		Ok(Value::Any(Box::new(Value::Record(fields))))
+	}
 }
 
 impl Function for JsonObject {

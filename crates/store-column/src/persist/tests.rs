@@ -4,8 +4,9 @@
 use std::mem;
 
 use arrow_array::{Array, ArrayRef as ArrowArrayRef};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::{builder::ColumnBuilder, factory};
+use reifydb_core::value::column::{builder::ColumnBuilder, factory, nulls::with_nulls};
 use reifydb_runtime::{
 	io::fs::{
 		Create, Open,
@@ -147,7 +148,11 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	dictionary.push(DictionaryEntryId::U4(3));
 	let columns = vec![
 		factory::int32_optional("i", vec![Some(1), None, Some(3)]),
-		factory::utf8_with_bitvec("u", ["x", "", "z"], vec![true, false, true]),
+		with_nulls(
+			factory::utf8("u", ["x", "", "z"]),
+			NullBuffer::new(BooleanBuffer::from(vec![true, false, true])),
+		)
+		.unwrap(),
 		factory::decimal_with_bitvec(
 			"d",
 			Precision::new(10),

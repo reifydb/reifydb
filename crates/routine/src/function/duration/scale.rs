@@ -9,13 +9,14 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::durations,
 	duration::Duration,
 	value_type::ValueType,
 };
 
-use crate::function::support::coerce::read_i64;
+use crate::function::{duration::integer::integer_i64, support::coerce::read_i64};
 
 pub struct DurationScale {
 	info: RoutineInfo,
@@ -109,6 +110,21 @@ impl<'a> Routine<FunctionContext<'a>> for DurationScale {
 				argument_index: 0,
 				expected: vec![ValueType::Duration],
 				actual: dur_data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Duration(dur) => {
+				let scalar = integer_i64(&ctx.fragment, 1, &args[1])?;
+				Ok(Value::Duration(dur.try_mul(scalar)?))
+			}
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Duration],
+				actual: other.get_type(),
 			}),
 		}
 	}

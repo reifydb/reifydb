@@ -93,6 +93,7 @@ impl<'a> Vm<'a> {
 			identity,
 			row_count: arg_columns.first().map_or(0, |c| c.1.len()),
 			runtime_context: &ctx.services.runtime_context,
+			input_types: &[],
 		};
 		let column =
 			generator.call(&mut fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;
@@ -131,6 +132,7 @@ impl<'a> Vm<'a> {
 			identity,
 			row_count: 1,
 			runtime_context: &ctx.services.runtime_context,
+			input_types: &[],
 		};
 		let result_column =
 			function.call(&mut fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;

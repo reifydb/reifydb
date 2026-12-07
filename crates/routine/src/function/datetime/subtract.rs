@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{datetimes, durations},
 	date::{Date, month_days::MonthDays},
@@ -132,6 +133,55 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeSubtract {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::DateTime(dt), Value::Duration(dur)) => {
+				let date = dt.date();
+				let time = dt.time();
+				let mut year = date.year();
+				let mut month = date.month() as i32;
+				let mut day = date.day();
+
+				let total_months = month - dur.get_months();
+				year += (total_months - 1).div_euclid(12);
+				month = (total_months - 1).rem_euclid(12) + 1;
+
+				let day_max = MonthDays::new(days_in_month(year, month as u32));
+				if day > day_max.days() {
+					day = day_max.days();
+				}
+
+				let base_date = Date::new(year, month as u32, day).ok_or_else(|| {
+					RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: "datetime out of range".to_string(),
+					}
+				})?;
+				let base_days = base_date.to_days_since_epoch() as i64 - dur.get_days() as i64;
+				let time_nanos = time.to_nanos_since_midnight() as i64 - dur.get_nanos();
+				let total_nanos = base_days as i128 * 86_400_000_000_000i128 + time_nanos as i128;
+				i64::try_from(total_nanos)
+					.map(|nanos| Value::DateTime(DateTime::from_nanos(nanos)))
+					.map_err(|_| RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: "datetime out of range".to_string(),
+					})
+			}
+			(Value::DateTime(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Duration],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::DateTime],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

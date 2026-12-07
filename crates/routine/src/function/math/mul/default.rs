@@ -7,10 +7,13 @@ use reifydb_core::value::column::arith::ArithOp;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::function::{
-	math::arith::dispatch::{ArithShape, arith_return_type_of, dispatch_fallback},
+	math::arith::{
+		dispatch::{ArithShape, arith_return_type_of, dispatch_fallback},
+		value::dispatch_fallback_value,
+	},
 	support::coerce::promote_pair,
 };
 
@@ -59,6 +62,10 @@ impl<'a> Routine<FunctionContext<'a>> for MulDefault {
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		dispatch_fallback(ctx, args, ArithOp::Mul)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(dispatch_fallback_value(self, ctx, args, ArithOp::Mul)?.value())
 	}
 }
 

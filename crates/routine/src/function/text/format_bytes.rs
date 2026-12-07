@@ -7,6 +7,7 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	constraint::bytes::FieldBytes,
 	container::decimal_array::decimals,
@@ -46,6 +47,55 @@ pub(crate) fn format_bytes_internal(bytes: i64, base: f64, units: &[&str]) -> St
 		let trimmed = formatted.trim_end_matches('0').trim_end_matches('.');
 		format!("{}{} {}", sign, trimmed, units[unit_index])
 	}
+}
+
+pub(crate) fn format_bytes_value(
+	ctx: &FunctionContext,
+	value: &Value,
+	base: f64,
+	units: &[&str],
+) -> Result<Value, RoutineError> {
+	let bytes = match value {
+		Value::Int8(v) => *v as i64,
+		Value::Int16(v) => *v as i64,
+		Value::Int32(v) => *v as i64,
+		Value::Int64(v) => *v,
+		Value::Uint8(v) => *v as i64,
+		Value::Uint16(v) => *v as i64,
+		Value::Uint32(v) => *v as i64,
+		Value::Uint64(v) => *v as i64,
+		Value::Float32(v) => v.value() as i64,
+		Value::Float64(v) => v.value() as i64,
+		Value::Decimal(v) => {
+			v.trunc().to_i128().and_then(|bytes| i64::try_from(bytes).ok()).ok_or_else(|| {
+				RoutineError::FunctionExecutionFailed {
+					function: ctx.fragment.clone(),
+					reason: format!("{v} is out of range for {}", ValueType::Int64),
+				}
+			})?
+		}
+		other => {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![
+					ValueType::Int8,
+					ValueType::Int16,
+					ValueType::Int32,
+					ValueType::Int64,
+					ValueType::Uint8,
+					ValueType::Uint16,
+					ValueType::Uint32,
+					ValueType::Uint64,
+					ValueType::Float32,
+					ValueType::Float64,
+					ValueType::DECIMAL,
+				],
+				actual: other.get_type(),
+			});
+		}
+	};
+	Ok(Value::Utf8(format_bytes_internal(bytes, base, units)))
 }
 
 #[macro_export]
@@ -185,6 +235,10 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytes {
 		};
 
 		Ok(utf8_column(ctx.fragment.text(), FieldBytes::MAX, result_data))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		format_bytes_value(ctx, &args[0], 1024.0, &IEC_UNITS)
 	}
 }
 

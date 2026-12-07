@@ -6,7 +6,10 @@ use std::{collections::HashMap, io::Read};
 use flate2::read::ZlibDecoder;
 use reifydb::{
 	Clock, Database, IdentityId, MockClock, RuntimeConfig, Value, WithSubsystem, server,
-	value::{params::Params, value::blob::Blob},
+	value::{
+		params::Params,
+		value::{blob::Blob, value_type::ValueType},
+	},
 };
 use reifydb_canvas::{TILE, TILE_BYTES, encode_tile, migration_path, routines, tile_key};
 
@@ -190,4 +193,20 @@ fn a_scale_that_does_not_divide_the_tile_is_rejected() {
 	put_tile(&db, 0, 0, &[0u8; TILE_BYTES]);
 	let err = png_of(&db, &[(0, 0)], "3").expect_err("scale 3 must fail");
 	assert!(err.contains("scale 3 must be one of"), "error must explain the allowed scales, got: {err}");
+}
+
+#[test]
+fn a_none_tile_is_refused_as_a_tile_without_a_key() {
+	// A none tile drawn as an empty tile would leave a hole in the picture without an error.
+	let db = build();
+	put_tile(&db, 0, 0, &[1u8; TILE_BYTES]);
+	let mut map = HashMap::new();
+	map.insert("packed".to_string(), Value::none_of(ValueType::Blob));
+	let rql = "from canvas::tile aggregate { png: canvas::png($packed, 1) }";
+	let r = db.engine().query_as(IdentityId::anonymous(), rql, Params::from(map));
+	let err = format!("{:?}", r.error.expect("a none tile must fail"));
+	assert!(
+		err.contains("packed tile of 0 bytes has no key"),
+		"error must name the tile without a key, got: {err}"
+	);
 }

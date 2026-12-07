@@ -7,6 +7,7 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	constraint::bytes::FieldBytes,
 	container::decimal_array::decimals,
@@ -15,7 +16,10 @@ use reifydb_value::value::{
 
 use crate::function::{
 	support::column::utf8_column,
-	text::format_bytes::{format_bytes_internal, process_decimal_column, process_float_column, process_int_column},
+	text::format_bytes::{
+		format_bytes_internal, format_bytes_value, process_decimal_column, process_float_column,
+		process_int_column,
+	},
 };
 
 const SI_UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -96,6 +100,10 @@ impl<'a> Routine<FunctionContext<'a>> for FormatBytesSi {
 		};
 
 		Ok(utf8_column(ctx.fragment.text(), FieldBytes::MAX, result_data))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		format_bytes_value(ctx, &args[0], 1000.0, &SI_UNITS)
 	}
 }
 

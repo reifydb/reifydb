@@ -4,7 +4,7 @@
 use std::{str::FromStr, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, Int32Array, LargeStringArray, RecordBatch};
-use arrow_buffer::BooleanBuffer;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_value::value::{
 	Value,
@@ -35,7 +35,7 @@ use crate::value::{
 		select::{gather, take_rows},
 		size::data_size,
 	},
-	column::{builder::ColumnBuilder, factory},
+	column::{builder::ColumnBuilder, factory, nulls::with_nulls},
 };
 
 fn one_row_append_chain(sources: &[&RecordBatch], picks: &[(usize, usize)]) -> RecordBatch {
@@ -724,8 +724,7 @@ fn extract_by_indices_keeps_an_all_valid_column_nullable() {
 #[test]
 fn extract_by_indices_writes_the_type_default_under_a_none_row() {
 	let columns =
-		batch(vec![factory::utf8_with_bitvec("c", ["keep", "hidden"], BooleanBuffer::from(vec![true, false]))])
-			.unwrap();
+		batch(vec![masked_utf8("c", ["keep", "hidden"], BooleanBuffer::from(vec![true, false]))]).unwrap();
 
 	let extracted = take_rows(&columns, &[1, 0]).unwrap();
 
@@ -760,7 +759,7 @@ mod take {
 	use arrow_buffer::NullBuffer;
 	use reifydb_value::value::{Value, value_type::ValueType};
 
-	use super::{column, view};
+	use super::{column, masked_utf8, view};
 	use crate::value::{
 		batch::{batch, select::head},
 		column::{factory, nulls::with_nulls},
@@ -920,7 +919,7 @@ mod take {
 
 	#[test]
 	fn test_text_column() {
-		let test_instance = batch(vec![factory::utf8_with_bitvec(
+		let test_instance = batch(vec![masked_utf8(
 			"t",
 			vec!["a".to_string(), "b".to_string(), "c".to_string()],
 			vec![true, false, true],
@@ -931,7 +930,7 @@ mod take {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::utf8_with_bitvec("t", ["a".to_string(), "b".to_string()], vec![true, false])
+			masked_utf8("t", ["a".to_string(), "b".to_string()], vec![true, false])
 		);
 	}
 
@@ -1053,7 +1052,7 @@ mod filter {
 		},
 	};
 
-	use super::view;
+	use super::{masked_utf8, view};
 	use crate::value::{
 		batch::{batch, select::filter},
 		column::factory,
@@ -1227,7 +1226,7 @@ mod filter {
 	#[test]
 	fn filter_with_an_all_false_mask_keeps_the_type_and_nullability() {
 		let col = filtered(
-			factory::utf8_with_bitvec("c", ["a", "b"], BooleanBuffer::from(vec![true, false])),
+			masked_utf8("c", ["a", "b"], BooleanBuffer::from(vec![true, false])),
 			vec![false, false],
 		);
 
@@ -1239,7 +1238,7 @@ mod filter {
 	#[test]
 	fn filter_keeps_the_placeholder_bytes_under_a_none_row() {
 		let col = filtered(
-			factory::utf8_with_bitvec("c", ["keep", "hidden"], BooleanBuffer::from(vec![true, false])),
+			masked_utf8("c", ["keep", "hidden"], BooleanBuffer::from(vec![true, false])),
 			vec![true, true],
 		);
 
@@ -1493,7 +1492,7 @@ mod columns {
 	use reifydb_value::value::uuid::{Uuid4, Uuid7};
 	use uuid::{Timestamp, Uuid};
 
-	use super::column;
+	use super::{column, masked_utf8};
 	use crate::value::{
 		batch::{batch, combine::append},
 		column::factory,
@@ -1615,25 +1614,19 @@ mod columns {
 
 	#[test]
 	fn test_string() {
-		let test_instance1 = batch(vec![factory::utf8_with_bitvec(
-			"id",
-			vec!["a".to_string(), "b".to_string()],
-			vec![true, true],
-		)])
-		.unwrap();
+		let test_instance1 =
+			batch(vec![masked_utf8("id", vec!["a".to_string(), "b".to_string()], vec![true, true])])
+				.unwrap();
 
-		let test_instance2 = batch(vec![factory::utf8_with_bitvec(
-			"id",
-			vec!["c".to_string(), "d".to_string()],
-			vec![true, false],
-		)])
-		.unwrap();
+		let test_instance2 =
+			batch(vec![masked_utf8("id", vec!["c".to_string(), "d".to_string()], vec![true, false])])
+				.unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::utf8_with_bitvec(
+			masked_utf8(
 				"id",
 				vec!["a".to_string(), "b".to_string(), "c".to_string(), "d".to_string()],
 				vec![true, true, true, false]
@@ -1828,7 +1821,7 @@ mod row {
 		value_type::ValueType,
 	};
 
-	use super::{column, view};
+	use super::{column, masked_utf8, view};
 	use crate::value::{
 		batch::{batch, empty_batch, encoded::append_rows},
 		column::factory,
@@ -1990,7 +1983,7 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::utf8_with_bitvec(
+			masked_utf8(
 				"test_col",
 				["".to_string(), "".to_string(), "reifydb".to_string()],
 				BooleanBuffer::from(vec![false, false, true])
@@ -2557,11 +2550,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(
-			column(&test_instance, 0),
-			factory::utf8_with_bitvec("test_col", ["reifydb".to_string()], vec![true])
-		);
-		assert_eq!(column(&test_instance, 1), factory::utf8_with_bitvec("none", ["".to_string()], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked_utf8("test_col", ["reifydb".to_string()], vec![true]));
+		assert_eq!(column(&test_instance, 1), masked_utf8("none", ["".to_string()], vec![false]));
 	}
 
 	#[test]
@@ -2822,5 +2812,17 @@ mod row {
 
 	fn test_instance_with_columns() -> RecordBatch {
 		batch(vec![factory::int16("int16", vec![1]), factory::bool("bool", vec![true])]).unwrap()
+	}
+}
+
+fn masked_utf8(
+	name: &str,
+	data: impl IntoIterator<Item = impl Into<String>>,
+	bitvec: impl Into<BooleanBuffer>,
+) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(factory::utf8(name, data), NullBuffer::new(bitvec)).unwrap(),
+		false => factory::utf8(name, data),
 	}
 }

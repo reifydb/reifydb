@@ -105,6 +105,7 @@ impl<'a> Vm<'a> {
 			identity,
 			row_count: arg_columns.first().map_or(0, |c| c.1.len()),
 			runtime_context: &services.runtime_context,
+			input_types: &[],
 		};
 		let result_column =
 			function.call(&mut fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;

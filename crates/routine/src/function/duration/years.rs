@@ -8,12 +8,13 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	duration::Duration,
 	value_type::ValueType,
 };
 
-use crate::function::support::coerce::read_i64;
+use crate::function::{duration::integer::integer_i64, support::coerce::read_i64};
 
 pub struct DurationYears {
 	info: RoutineInfo,
@@ -93,6 +94,11 @@ impl<'a> Routine<FunctionContext<'a>> for DurationYears {
 
 		let result_data = duration(ctx.fragment.text(), container);
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let value = integer_i64(&ctx.fragment, 0, &args[0])?;
+		Ok(Value::Duration(Duration::from_years(value)?))
 	}
 }
 

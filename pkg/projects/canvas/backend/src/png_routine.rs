@@ -17,6 +17,7 @@ use reifydb::{
 	value::{
 		fragment::Fragment,
 		value::{
+			Value,
 			blob::Blob,
 			column_view::{ColumnView, ViewData},
 			value_type::ValueType,
@@ -44,6 +45,10 @@ impl<'a> Routine<FunctionContext<'a>> for PngRoutine {
 		ctx: &mut FunctionContext<'a>,
 		_args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
+		Err(failed(ctx, "canvas::png is an aggregate, use it inside aggregate { }".to_string()))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
 		Err(failed(ctx, "canvas::png is an aggregate, use it inside aggregate { }".to_string()))
 	}
 }
@@ -152,5 +157,36 @@ impl Accumulator for PngAccumulator {
 
 	fn kind_name(&self) -> &'static str {
 		"canvas::png"
+	}
+
+	fn update_value(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
+		let packed: &[u8] = match &args[0] {
+			Value::Blob(packed) => packed.as_bytes(),
+			Value::None {
+				inner: ValueType::Blob,
+			} => &[],
+			other => {
+				return Err(self.failed(format!(
+					"canvas::png expects canvas::pack(tile, pixels), got {:?}",
+					other.get_type()
+				)));
+			}
+		};
+		if packed.len() < 2 {
+			return Err(self.failed(format!("packed tile of {} bytes has no key", packed.len())));
+		}
+		let key = u16::from_le_bytes([packed[0], packed[1]]);
+		let pixels = shrink(decode_tile(&packed[2..]).map_err(|reason| self.failed(reason))?, self.scale);
+		self.tiles.or_insert(gid, Vec::new()).push((key, pixels));
+		Ok(())
+	}
+
+	fn finalize_value(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+		let mut pngs = Vec::with_capacity(self.tiles.len());
+		for (group, tiles) in take(&mut self.tiles) {
+			let png = render_png(&tiles, self.scale).map_err(|reason| self.failed(reason))?;
+			pngs.push((group, Value::Blob(Blob::new(png))));
+		}
+		Ok((ValueType::Blob, pngs))
 	}
 }

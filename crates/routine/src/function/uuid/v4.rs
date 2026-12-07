@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::varlen_array,
 	uuid::Uuid4,
@@ -116,6 +117,38 @@ impl<'a> Routine<FunctionContext<'a>> for UuidV4 {
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
 				actual: data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let Some(arg) = args.first() else {
+			let bytes = ctx.runtime_context.rng.bytes_16();
+			return Ok(Value::Uuid4(Uuid4::from(Builder::from_random_bytes(bytes).into_uuid())));
+		};
+		match arg {
+			Value::Utf8(text) => {
+				let parsed =
+					Uuid::parse_str(text).map_err(|e| RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: format!("invalid UUID string '{}': {}", text, e),
+					})?;
+				if parsed.get_version_num() != 4 {
+					return Err(RoutineError::FunctionExecutionFailed {
+						function: ctx.fragment.clone(),
+						reason: format!("expected UUID v4, got v{}", parsed.get_version_num()),
+					});
+				}
+				Ok(Value::Uuid4(Uuid4::from(parsed)))
+			}
+			Value::None {
+				inner: ValueType::Utf8,
+			} => Ok(Value::none_of(ValueType::Uuid4)),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: ctx.input_types.first().cloned().unwrap_or_else(|| other.get_type()),
 			}),
 		}
 	}

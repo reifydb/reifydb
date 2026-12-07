@@ -328,7 +328,7 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 		),
 		("dictionary_id_u16", factory::dictionary_id("c", [DictionaryEntryId::U16(u128::MAX)])),
 		("option_int32", factory::int32_optional("c", [Some(1), None, Some(-3)])),
-		("option_utf8", factory::utf8_with_bitvec("c", ["a".to_string(), String::new()], vec![true, false])),
+		("option_utf8", masked_utf8("c", ["a".to_string(), String::new()], vec![true, false])),
 		("none_typed_int64", factory::none_typed("c", ValueType::Int64, 2)),
 		("digest", digest_column()),
 		("sliced_int32", sliced(factory::int32("c", [1, 2, 3, 4, 5]), 1, 4)),
@@ -514,7 +514,7 @@ fn sliced_fixtures() -> Vec<(&'static str, Column)> {
 		(
 			"sliced_option_utf8_at_offset_3",
 			sliced(
-				factory::utf8_with_bitvec(
+				masked_utf8(
 					"c",
 					["a", "", "ccc", "dd", "", "f"].map(String::from),
 					vec![true, false, true, true, false, true],
@@ -559,7 +559,7 @@ fn sliced_fixtures() -> Vec<(&'static str, Column)> {
 fn placeholder_fixtures() -> Vec<(&'static str, Column)> {
 	vec![
 		("placeholder_int32", placeholder_int32()),
-		("placeholder_utf8", factory::utf8_with_bitvec("c", ["a", "zz", "c"], bits(&[true, false, true]))),
+		("placeholder_utf8", masked_utf8("c", ["a", "zz", "c"], bits(&[true, false, true]))),
 		("placeholder_int32_take", only_column(&head(&placeholder_batch(), 3))),
 		(
 			"placeholder_int32_filter",
@@ -928,4 +928,17 @@ fn a_multi_column_block_round_trips() {
 		}
 	}
 	assert!(failures.is_empty(), "multi-column blocks changed across the round trip:\n{}", failures.join("\n"));
+}
+
+fn masked_utf8(
+	name: &str,
+	data: impl IntoIterator<Item = impl Into<String>>,
+	bitvec: impl Into<BooleanBuffer>,
+) -> Column {
+	// A none row must keep the text given for it, and the field is optional only when a row is none.
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(factory::utf8(name, data), NullBuffer::new(bitvec)).unwrap(),
+		false => factory::utf8(name, data),
+	}
 }

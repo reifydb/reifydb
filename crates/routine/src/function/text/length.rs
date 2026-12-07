@@ -11,6 +11,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	value_type::ValueType,
 };
@@ -85,6 +86,18 @@ impl<'a> Routine<FunctionContext<'a>> for TextLength {
 				argument_index: 0,
 				expected: vec![ValueType::Utf8],
 				actual: data.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::Utf8(text) => Ok(Value::Int32(text.len() as i32)),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: other.get_type(),
 			}),
 		}
 	}

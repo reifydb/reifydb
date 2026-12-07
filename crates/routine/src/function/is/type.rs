@@ -88,6 +88,40 @@ impl<'a> Routine<FunctionContext<'a>> for IsType {
 
 		Ok(bool(ctx.fragment.text(), data))
 	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let target_type = match &args[1] {
+			Value::Any(boxed) => match boxed.as_ref() {
+				Value::Type(t) => t.clone(),
+				_ => {
+					return Err(RoutineError::FunctionInvalidArgumentType {
+						function: ctx.fragment.clone(),
+						argument_index: 1,
+						expected: vec![ValueType::Any],
+						actual: boxed.get_type(),
+					});
+				}
+			},
+			Value::None {
+				..
+			} => ValueType::Option(Box::new(ValueType::Any)),
+			other => {
+				return Err(RoutineError::FunctionInvalidArgumentType {
+					function: ctx.fragment.clone(),
+					argument_index: 1,
+					expected: vec![ValueType::Any],
+					actual: other.get_type(),
+				});
+			}
+		};
+		let vtype = args[0].get_type();
+		let is_match = if target_type == ValueType::Option(Box::new(ValueType::Any)) {
+			vtype.is_option()
+		} else {
+			!vtype.is_option() && vtype.inner_type() == target_type.inner_type()
+		};
+		Ok(Value::Bool(is_match))
+	}
 }
 
 impl Function for IsType {

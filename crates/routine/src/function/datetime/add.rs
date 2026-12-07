@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{datetimes, durations},
 	datetime::DateTime,
@@ -96,6 +97,30 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeAdd {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::DateTime(dt), Value::Duration(dur)) => dt
+				.add_duration(dur)
+				.map(Value::DateTime)
+				.map_err(|err| RoutineError::FunctionExecutionFailed {
+					function: ctx.fragment.clone(),
+					reason: format!("{}", err),
+				}),
+			(Value::DateTime(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Duration],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::DateTime],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

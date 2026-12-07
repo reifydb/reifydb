@@ -5,13 +5,12 @@ use arrow_buffer::BooleanBuffer;
 use reifydb_value::{fragment::Fragment, value::container::varlen_array::get};
 
 use super::*;
-use crate::value::column::factory::{int32_with_bitvec, utf8_with_bitvec};
+use crate::value::column::factory::{int32_with_bitvec, utf8};
 
 #[test]
 fn test_from_utf8() {
 	let strings = vec!["Hello".to_string(), "World".to_string()];
-	let bitvec = BooleanBuffer::new_set(2);
-	let container = utf8_with_bitvec("x", strings, bitvec);
+	let container = utf8("x", strings);
 
 	let result = to_blob(&ColumnView::try_from(&container).unwrap(), Fragment::testing_empty).unwrap();
 

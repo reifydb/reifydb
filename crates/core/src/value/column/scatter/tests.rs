@@ -106,7 +106,11 @@ fn scatter_merge_utf8_uses_generic_fallback() {
 }
 #[test]
 fn merge_rows_keeps_the_type_default_under_an_unselected_row() {
-	let old = factory::utf8_with_bitvec("a", ["hidden", "kept"], BooleanBuffer::from(vec![false, true]));
+	let old = with_nulls(
+		factory::utf8("a", ["hidden", "kept"]),
+		NullBuffer::new(BooleanBuffer::from(vec![false, true])),
+	)
+	.unwrap();
 	let new = factory::utf8("a", ["fresh", "other"]);
 	let mask = BooleanBuffer::from(vec![false, false]);
 

@@ -8,6 +8,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	constraint::bytes::FieldBytes,
 	value_type::ValueType,
@@ -165,6 +166,63 @@ impl<'a> Routine<FunctionContext<'a>> for TextPadRight {
 				actual: str_data.get_type(),
 			}),
 		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let Value::Utf8(pad) = &args[2] else {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 2,
+				expected: vec![ValueType::Utf8],
+				actual: args[2].get_type(),
+			});
+		};
+		let Value::Utf8(text) = &args[0] else {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Utf8],
+				actual: args[0].get_type(),
+			});
+		};
+		let target_len = match &args[1] {
+			Value::Int8(v) => *v as i64,
+			Value::Int16(v) => *v as i64,
+			Value::Int32(v) => *v as i64,
+			Value::Int64(v) => *v,
+			Value::Uint8(v) => *v as i64,
+			Value::Uint16(v) => *v as i64,
+			Value::Uint32(v) => *v as i64,
+			other => {
+				return Err(RoutineError::FunctionInvalidArgumentType {
+					function: ctx.fragment.clone(),
+					argument_index: 1,
+					expected: vec![
+						ValueType::Int8,
+						ValueType::Int16,
+						ValueType::Int32,
+						ValueType::Int64,
+					],
+					actual: other.get_type(),
+				});
+			}
+		};
+		if target_len < 0 {
+			return Ok(Value::Utf8(String::new()));
+		}
+		let char_count = text.chars().count();
+		let target = target_len as usize;
+		let pad_chars: Vec<char> = pad.chars().collect();
+		if char_count >= target || pad_chars.is_empty() {
+			return Ok(Value::Utf8(text.clone()));
+		}
+		let needed = target - char_count;
+		let mut padded = String::with_capacity(text.len() + needed * pad_chars[0].len_utf8());
+		padded.push_str(text);
+		for j in 0..needed {
+			padded.push(pad_chars[j % pad_chars.len()]);
+		}
+		Ok(Value::Utf8(padded))
 	}
 }
 

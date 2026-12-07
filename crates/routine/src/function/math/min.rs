@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::mem;
+use std::mem::{self, discriminant};
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
@@ -28,7 +28,12 @@ use reifydb_value::{
 	},
 };
 
-use crate::function::support::coerce::bare_type;
+use crate::function::{
+	math::sum::value::{
+		declared_input_type, declared_split_type, first_input_type, fitted, not_numeric, optional_if_none,
+	},
+	support::coerce::bare_type,
+};
 
 pub struct Min {
 	info: RoutineInfo,
@@ -97,6 +102,24 @@ impl<'a> Routine<FunctionContext<'a>> for Min {
 
 		Ok(data.finish(ctx.fragment.text()))
 	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let all_durations = args.iter().all(|value| matches!(value, Value::Duration(_)));
+		for (i, value) in args.iter().enumerate() {
+			if !all_durations && !value.get_type().is_number() {
+				return Err(not_numeric(&ctx.fragment, i, value, declared_split_type(ctx, i).as_ref()));
+			}
+		}
+
+		let mut row_min = &args[0];
+		for value in &args[1..] {
+			if value < row_min {
+				row_min = value;
+			}
+		}
+
+		Ok(fitted(&args[0].get_type(), row_min.clone()))
+	}
 }
 
 impl Function for Min {
@@ -113,7 +136,7 @@ impl Function for Min {
 		ctx: &mut FunctionContext<'_>,
 		_literals: &[LiteralArgument],
 	) -> Result<Option<Box<dyn Accumulator>>, RoutineError> {
-		Ok(Some(Box::new(MinAccumulator::new(ctx.fragment.clone()))))
+		Ok(Some(Box::new(MinAccumulator::new(ctx.fragment.clone(), declared_split_type(ctx, 0)))))
 	}
 }
 
@@ -121,14 +144,16 @@ struct MinAccumulator {
 	function: Fragment,
 	pub mins: GroupSlots<Value>,
 	input_type: Option<ValueType>,
+	declared: Option<ValueType>,
 }
 
 impl MinAccumulator {
-	pub fn new(function: Fragment) -> Self {
+	pub fn new(function: Fragment, declared: Option<ValueType>) -> Self {
 		Self {
 			function,
 			mins: GroupSlots::new(),
 			input_type: None,
+			declared,
 		}
 	}
 }
@@ -340,5 +365,68 @@ impl Accumulator for MinAccumulator {
 		}
 
 		Ok((keys, data.finish(self.kind_name())))
+	}
+
+	fn update_value(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
+		let value = &args[0];
+		if self.input_type.is_none() {
+			self.input_type = Some(first_input_type(self.declared.as_ref(), value));
+		}
+
+		match value {
+			Value::None {
+				inner,
+			} if inner.is_number() || *inner == ValueType::Duration => {
+				self.mins.or_insert(gid, Value::none());
+			}
+			Value::Float32(v) => {
+				let merged = match self.mins.remove(gid) {
+					Some(Value::Float32(prev)) => f32::min(prev.value(), v.value()),
+					_ => v.value(),
+				};
+				self.mins.insert(gid, Value::float32(merged));
+			}
+			Value::Float64(v) => {
+				let merged = match self.mins.remove(gid) {
+					Some(Value::Float64(prev)) => f64::min(prev.value(), v.value()),
+					_ => v.value(),
+				};
+				self.mins.insert(gid, Value::float64(merged));
+			}
+			Value::Int8(_)
+			| Value::Int16(_)
+			| Value::Int32(_)
+			| Value::Int64(_)
+			| Value::Int128(_)
+			| Value::Uint8(_)
+			| Value::Uint16(_)
+			| Value::Uint32(_)
+			| Value::Uint64(_)
+			| Value::Uint128(_)
+			| Value::Decimal(_)
+			| Value::Duration(_) => {
+				let merged = match self.mins.remove(gid) {
+					Some(prev) if discriminant(&prev) == discriminant(value) && prev < *value => {
+						prev
+					}
+					_ => value.clone(),
+				};
+				self.mins.insert(gid, merged);
+			}
+			other => return Err(not_numeric(&self.function, 0, other, self.declared.as_ref())),
+		}
+		Ok(())
+	}
+
+	fn finalize_value(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+		let ty = self
+			.input_type
+			.take()
+			.or_else(|| declared_input_type(&mut self.declared))
+			.unwrap_or(ValueType::Float64);
+		let values: Vec<(GroupId, Value)> =
+			mem::take(&mut self.mins).into_iter().map(|(key, min)| (key, fitted(&ty, min))).collect();
+
+		Ok((optional_if_none(ty, &values), values))
 	}
 }

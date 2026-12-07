@@ -12,6 +12,7 @@ use reifydb_routine_abi::{
 use reifydb_value::{
 	error::TypeError,
 	value::{
+		Value,
 		column_view::{ColumnView, ViewData},
 		container::temporal_array::{dates, duration_array},
 		date::Date,
@@ -137,6 +138,24 @@ impl<'a> Routine<FunctionContext<'a>> for DateAge {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Date(d1), Value::Date(d2)) => Ok(Value::Duration(date_age(d1, d2)?)),
+			(Value::Date(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Date],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Date],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

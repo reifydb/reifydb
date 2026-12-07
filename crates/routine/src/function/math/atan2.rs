@@ -8,11 +8,12 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::ColumnView,
 	value_type::{ValueType, input_types::InputTypes},
 };
 
-use crate::function::support::numeric::numeric_to_f64;
+use crate::function::{math::value::numeric_f64, support::numeric::numeric_to_f64};
 
 pub struct Atan2 {
 	info: RoutineInfo,
@@ -85,6 +86,12 @@ impl<'a> Routine<FunctionContext<'a>> for Atan2 {
 		}
 
 		Ok(float64_with_bitvec(ctx.fragment.text(), result, res_bitvec))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let y = numeric_f64(ctx, &args[0], 0)?;
+		let x = numeric_f64(ctx, &args[1], 1)?;
+		Ok(Value::float64(y.atan2(x)))
 	}
 }
 

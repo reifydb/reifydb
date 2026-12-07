@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{dates, times},
 	datetime::DateTime,
@@ -107,6 +108,37 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeNew {
 			};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Date(date), Value::Time(time)) => DateTime::new(
+				date.year(),
+				date.month(),
+				date.day(),
+				time.hour(),
+				time.minute(),
+				time.second(),
+				time.nanosecond(),
+			)
+			.map(Value::DateTime)
+			.ok_or_else(|| RoutineError::FunctionExecutionFailed {
+				function: ctx.fragment.clone(),
+				reason: "datetime out of range".to_string(),
+			}),
+			(Value::Date(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Time],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Date],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

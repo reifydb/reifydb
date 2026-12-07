@@ -78,6 +78,7 @@ impl GeneratorNode {
 					identity: stored_ctx.identity,
 					row_count: evaluated_columns.first().map_or(0, |(_, array)| array.len()),
 					runtime_context: &stored_ctx.services.runtime_context,
+					input_types: &[],
 				};
 				batch(vec![generator.call(&mut fn_ctx, &evaluated_columns)?])
 			}

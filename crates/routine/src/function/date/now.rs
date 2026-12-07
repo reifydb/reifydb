@@ -8,7 +8,7 @@ use arrow_schema::FieldRef;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{container::temporal_array::date_array, datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{Value, container::temporal_array::date_array, datetime::DateTime, value_type::ValueType};
 
 use crate::function::support::column::array_column;
 
@@ -56,6 +56,11 @@ impl<'a> Routine<FunctionContext<'a>> for DateNow {
 		}
 
 		Ok(array_column(ctx.fragment.text(), ValueType::Date, Arc::new(date_array(container))))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+		let millis = ctx.runtime_context.clock.now().to_millis();
+		Ok(Value::Date(DateTime::from_epoch_millis(millis)?.date()))
 	}
 }
 

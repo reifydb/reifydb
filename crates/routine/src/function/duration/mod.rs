@@ -9,6 +9,7 @@ pub mod get_months;
 pub mod get_nanos;
 pub mod hours;
 pub mod humanize;
+pub(crate) mod integer;
 pub mod millis;
 pub mod minutes;
 pub mod months;

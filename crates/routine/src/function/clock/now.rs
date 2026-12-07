@@ -7,7 +7,7 @@ use reifydb_core::value::column::factory::int64_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
 pub struct Now {
 	info: RoutineInfo,
@@ -47,6 +47,10 @@ impl<'a> Routine<FunctionContext<'a>> for Now {
 		let bitvec = vec![true; row_count];
 
 		Ok(int64_with_bitvec(ctx.fragment.text(), data, bitvec))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::Int64(ctx.runtime_context.clock.now().to_millis()))
 	}
 }
 

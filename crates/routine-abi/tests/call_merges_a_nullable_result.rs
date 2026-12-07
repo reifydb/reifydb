@@ -47,6 +47,7 @@ fn a_nullable_result_gets_the_argument_nones_anded_into_one_layer() {
 		identity: IdentityId::root(),
 		row_count: 3,
 		runtime_context: &runtime,
+		input_types: &[],
 	};
 	let args = [int32_with_bitvec("arg", [1, 0, 3], vec![true, false, true])];
 	let routine = NullableResult {

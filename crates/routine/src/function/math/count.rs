@@ -94,6 +94,11 @@ impl<'a> Routine<FunctionContext<'a>> for Count {
 
 		Ok(int64(ctx.fragment.text(), counts))
 	}
+
+	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let count = args.iter().filter(|value| !matches!(value, Value::None { .. })).count();
+		Ok(Value::Int64(count as i64))
+	}
 }
 
 impl Function for Count {
@@ -169,6 +174,22 @@ impl Accumulator for CountAccumulator {
 
 	fn kind_name(&self) -> &'static str {
 		"math::count"
+	}
+
+	fn update_value(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
+		let count = self.counts.or_insert(gid, 0);
+		if !matches!(args[0], Value::None { .. }) {
+			*count += 1;
+		}
+		Ok(())
+	}
+
+	fn finalize_value(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+		let counts = mem::take(&mut self.counts)
+			.into_iter()
+			.map(|(key, count)| (key, Value::Int64(count)))
+			.collect();
+		Ok((ValueType::Int64, counts))
 	}
 
 	fn retract(&mut self, args: &[(FieldRef, ArrayRef)], groups: &GroupRows) -> Result<(), RoutineError> {

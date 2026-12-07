@@ -27,6 +27,7 @@ fn ctx(name: &str, row_count: usize) -> FunctionContext<'static> {
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: &RUNTIME,
+		input_types: &[],
 	}
 }
 

@@ -8,11 +8,12 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::ColumnView,
 	value_type::{ValueType, input_types::InputTypes},
 };
 
-use crate::function::support::numeric::numeric_to_f64;
+use crate::function::{math::value::numeric_f64, support::numeric::numeric_to_f64};
 
 pub struct Sign {
 	info: RoutineInfo,
@@ -82,6 +83,18 @@ impl<'a> Routine<FunctionContext<'a>> for Sign {
 		}
 
 		Ok(int32_with_bitvec(ctx.fragment.text(), result, res_bitvec))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let value = numeric_f64(ctx, &args[0], 0)?;
+		let sign = if value > 0.0 {
+			1i32
+		} else if value < 0.0 {
+			-1i32
+		} else {
+			0i32
+		};
+		Ok(Value::Int32(sign))
 	}
 }
 

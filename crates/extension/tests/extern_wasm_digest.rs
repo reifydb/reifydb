@@ -78,6 +78,7 @@ fn wasm_scalar_function_given_a_digest_argument_reports_extern_001_before_loadin
 		identity: IdentityId::default(),
 		row_count: 1,
 		runtime_context: &runtime_context,
+		input_types: &[],
 	};
 
 	let Err(err) = function.execute(&mut ctx, &[digest_column()]) else {

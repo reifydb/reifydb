@@ -8,6 +8,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	constraint::bytes::FieldBytes,
 	value_type::ValueType,
@@ -85,6 +86,24 @@ impl<'a> Routine<FunctionContext<'a>> for TextConcat {
 		let container = LargeStringArray::from(result);
 
 		Ok(utf8_column(ctx.fragment.text(), FieldBytes::MAX, container))
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let mut value = String::new();
+		for (idx, arg) in args.iter().enumerate() {
+			match arg {
+				Value::Utf8(text) => value.push_str(text),
+				other => {
+					return Err(RoutineError::FunctionInvalidArgumentType {
+						function: ctx.fragment.clone(),
+						argument_index: idx,
+						expected: vec![ValueType::Utf8],
+						actual: other.get_type(),
+					});
+				}
+			}
+		}
+		Ok(Value::Utf8(value))
 	}
 }
 

@@ -10,6 +10,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::{duration_array, times},
 	duration::Duration,
@@ -89,6 +90,28 @@ impl<'a> Routine<FunctionContext<'a>> for TimeDiff {
 				argument_index: 0,
 				expected: vec![ValueType::Time],
 				actual: data1.get_type(),
+			}),
+		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match (&args[0], &args[1]) {
+			(Value::Time(t1), Value::Time(t2)) => {
+				let diff_nanos =
+					t1.to_nanos_since_midnight() as i64 - t2.to_nanos_since_midnight() as i64;
+				Ok(Value::Duration(Duration::from_nanoseconds(diff_nanos)?))
+			}
+			(Value::Time(_), other) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 1,
+				expected: vec![ValueType::Time],
+				actual: other.get_type(),
+			}),
+			(other, _) => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Time],
+				actual: other.get_type(),
 			}),
 		}
 	}

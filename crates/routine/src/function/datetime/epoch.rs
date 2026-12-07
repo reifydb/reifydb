@@ -9,6 +9,7 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 };
 use reifydb_value::value::{
+	Value,
 	column_view::{ColumnView, ViewData},
 	container::temporal_array::datetimes,
 	value_type::ValueType,
@@ -78,6 +79,18 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeEpoch {
 		};
 
 		Ok(result_data)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		match &args[0] {
+			Value::DateTime(dt) => Ok(Value::Int64(dt.to_epoch_secs())),
+			other => Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::DateTime],
+				actual: other.get_type(),
+			}),
+		}
 	}
 }
 

@@ -60,6 +60,10 @@ impl<'a> Routine<FunctionContext<'a>> for JsonArray {
 
 		Ok(any(ctx.fragment.text(), results))
 	}
+
+	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::Any(Box::new(Value::List(args.to_vec()))))
+	}
 }
 
 impl Function for JsonArray {

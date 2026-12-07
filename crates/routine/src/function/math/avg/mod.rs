@@ -14,6 +14,7 @@ use reifydb_value::{
 	error::TypeError,
 	fragment::Fragment,
 	value::{
+		Value,
 		column_view::{ColumnView, ViewData},
 		constraint::{precision::Precision, scale::Scale},
 		container::{decimal_array::decimals, wide_int_array::wides},
@@ -23,7 +24,10 @@ use reifydb_value::{
 };
 
 use crate::function::{
-	math::avg::accumulator::AvgAccumulator,
+	math::{
+		avg::accumulator::AvgAccumulator,
+		sum::value::{declared_split_type, input_type, not_numeric, stored},
+	},
 	support::{
 		division_scale::DivisionScale,
 		numeric::{finite, finite_f32},
@@ -89,6 +93,93 @@ fn average_column(name: &str, input_scale: u8, values: Vec<Decimal>, valids: Vec
 	decimal_with_bitvec(name, precision, scale, values, valids)
 }
 
+pub(crate) fn whole(value: &Value) -> Option<Decimal> {
+	match value {
+		Value::Int8(v) => Some(Decimal::from(*v)),
+		Value::Int16(v) => Some(Decimal::from(*v)),
+		Value::Int32(v) => Some(Decimal::from(*v)),
+		Value::Int64(v) => Some(Decimal::from(*v)),
+		Value::Int128(v) => Some(Decimal::from(*v)),
+		Value::Uint8(v) => Some(Decimal::from(*v)),
+		Value::Uint16(v) => Some(Decimal::from(*v)),
+		Value::Uint32(v) => Some(Decimal::from(*v)),
+		Value::Uint64(v) => Some(Decimal::from(*v)),
+		Value::Uint128(v) => Some(Decimal::from(*v)),
+		_ => None,
+	}
+}
+
+fn mismatched_type(ctx: &FunctionContext, argument_index: usize, value: &Value) -> ValueType {
+	match (declared_split_type(ctx, argument_index), value) {
+		(
+			_,
+			Value::None {
+				..
+			},
+		)
+		| (None, _) => value.get_type(),
+		(Some(declared), _) => declared,
+	}
+}
+
+fn value_float32(ctx: &FunctionContext, args: &[Value]) -> Result<Value, RoutineError> {
+	let mut sum = 0.0f32;
+	for (index, value) in args.iter().enumerate() {
+		let Value::Float32(value) = value else {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Float32],
+				actual: mismatched_type(ctx, index, value),
+			});
+		};
+		sum += value.value();
+	}
+	Ok(Value::float32(finite_f32(&ctx.fragment, sum / args.len() as f32)?))
+}
+
+fn value_float64(ctx: &FunctionContext, args: &[Value]) -> Result<Value, RoutineError> {
+	let mut sum = 0.0f64;
+	for (index, value) in args.iter().enumerate() {
+		let Value::Float64(value) = value else {
+			return Err(RoutineError::FunctionInvalidArgumentType {
+				function: ctx.fragment.clone(),
+				argument_index: 0,
+				expected: vec![ValueType::Float64],
+				actual: mismatched_type(ctx, index, value),
+			});
+		};
+		sum += value.value();
+	}
+	Ok(Value::float64(finite(&ctx.fragment, sum / args.len() as f64)?))
+}
+
+fn value_decimal(ctx: &FunctionContext, args: &[Value]) -> Result<Value, RoutineError> {
+	let input_scale = args
+		.iter()
+		.filter_map(|value| match value {
+			Value::Decimal(value) => Some(value.scale()),
+			_ => None,
+		})
+		.fold(0, u8::max);
+	let overflow = || avg_overflow(&ctx.fragment, input_scale);
+
+	let mut sum = Decimal::zero();
+	for (index, value) in args.iter().enumerate() {
+		let addend = match value {
+			Value::Decimal(value) => value.clone(),
+			other => whole(other).ok_or_else(|| {
+				not_numeric(&ctx.fragment, index, other, declared_split_type(ctx, index).as_ref())
+			})?,
+		};
+		sum = sum.checked_add(&addend).ok_or_else(overflow)?;
+	}
+
+	let average = average(&ctx.fragment, &sum, args.len() as u64, input_scale)?;
+	let scale = average.scale().max(input_scale).max(DivisionScale::MIN.scale());
+	Ok(Value::Decimal(stored(scale, average)))
+}
+
 macro_rules! exec_int_arm {
 	($container:expr, $row_count:expr, $sums:expr, $counts:expr, $overflow:expr) => {{
 		let values = $container;
@@ -138,6 +229,19 @@ impl<'a> Routine<FunctionContext<'a>> for Avg {
 			_ => execute_decimal(ctx, &unwrapped.args, row_count),
 		}?;
 		unwrapped.restore(result)
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let result_type = avg_return_type(&input_type(&args[0]));
+		if args.iter().any(|value| matches!(value, Value::None { .. })) {
+			return Ok(Value::none_of(result_type));
+		}
+
+		match result_type {
+			ValueType::Float32 => value_float32(ctx, args),
+			ValueType::Float64 => value_float64(ctx, args),
+			_ => value_decimal(ctx, args),
+		}
 	}
 }
 
@@ -331,6 +435,6 @@ impl Function for Avg {
 		ctx: &mut FunctionContext<'_>,
 		_literals: &[LiteralArgument],
 	) -> Result<Option<Box<dyn Accumulator>>, RoutineError> {
-		Ok(Some(Box::new(AvgAccumulator::new(ctx.fragment.clone()))))
+		Ok(Some(Box::new(AvgAccumulator::new(ctx.fragment.clone(), declared_split_type(ctx, 0)))))
 	}
 }
