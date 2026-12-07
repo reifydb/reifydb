@@ -39,6 +39,13 @@ pub fn scenario() -> Scenario {
 					NAMESPACE
 				)),
 			),
+			NamedQuery::query(
+				"map_routines",
+				QueryTemplate::Fixed(format!(
+					"from {}::users map {{ id, a: math::abs(id), u: text::upper(name) }}",
+					NAMESPACE
+				)),
+			),
 		],
 		profiles: scaled_matrix(&THREADS, &SCALES, StopCondition::Iterations(ITERATIONS)),
 		teardown: vec![drop_namespace()],

@@ -3,7 +3,7 @@
 
 use crate::{
 	scenario::Scenario,
-	scenarios::{join, ping, project, read, scan, write},
+	scenarios::{join, key, ping, project, read, scan, write},
 };
 
 pub fn all() -> Vec<Scenario> {
@@ -13,6 +13,7 @@ pub fn all() -> Vec<Scenario> {
 		write::scenario(),
 		scan::scenario(),
 		join::scenario(),
+		key::scenario(),
 		project::scenario(),
 	]
 }

@@ -4,6 +4,7 @@
 use reifydb_value::value::Value;
 
 pub mod join;
+pub mod key;
 pub mod ping;
 pub mod project;
 pub mod read;

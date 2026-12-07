@@ -20,7 +20,7 @@ fn every_registered_scenario_validates() {
 fn the_migrated_workloads_are_all_present() {
 	let mut registered = names();
 	registered.sort();
-	assert_eq!(registered, vec!["join", "ping", "project", "read", "scan", "write"]);
+	assert_eq!(registered, vec!["join", "key", "ping", "project", "read", "scan", "write"]);
 }
 
 #[test]
