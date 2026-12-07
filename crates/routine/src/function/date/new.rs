@@ -3,10 +3,10 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory::date_with_bitvec, nulls::split_nulls};
+use reifydb_core::value::column::{builder::ColumnBuilder, factory::date_with_bitvec, nulls::split_nulls};
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, bridge::ValueBridge, broadcast::row_of,
-	context::FunctionContext, error::RoutineError,
+	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
+	error::RoutineError,
 };
 use reifydb_value::{
 	error::TypeError,
@@ -147,9 +147,6 @@ impl<'a> Routine<FunctionContext<'a>> for DateNew {
 	}
 
 	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		if args.iter().take(3).any(|arg| matches!(arg, Value::Any(_))) {
-			return FunctionContext::execute_value(self, ctx, args);
-		}
 		for (argument_index, arg) in args.iter().enumerate().take(3) {
 			let actual = match arg {
 				Value::None {
@@ -172,6 +169,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateNew {
 				Value::None {
 					..
 				} => None,
+				Value::Any(_) => any_part(ctx, arg)?,
 				other => Some(int32_part(&ctx.fragment, other)?),
 			};
 		}
@@ -197,6 +195,20 @@ impl Function for DateNew {
 
 	fn arity(&self) -> Arity {
 		Arity::Exact(3)
+	}
+}
+
+fn any_part(ctx: &FunctionContext<'_>, value: &Value) -> Result<Option<i32>, RoutineError> {
+	let mut builder = ColumnBuilder::with_capacity(value.get_type(), 1);
+	builder.push_value(value.clone());
+	let column = builder.finish(ctx.fragment.text());
+	let cast = coerce_column(ctx, &ColumnView::try_from(&column)?, ValueType::Int32, CoerceMode::Error)?;
+	match ColumnView::try_from(&cast)?.get_value(0) {
+		Value::Int32(part) => Ok(Some(part)),
+		Value::None {
+			..
+		} => Ok(None),
+		_ => unreachable!(),
 	}
 }
 

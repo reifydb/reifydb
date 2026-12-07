@@ -3,13 +3,16 @@
 
 pub mod loader;
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, Schema};
 use reifydb_core::value::{
 	batch::select::take_rows,
-	column::factory::{none, rename},
+	column::{
+		builder::ColumnBuilder,
+		factory::{none, rename},
+	},
 };
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::is_constant, context::FunctionContext,
@@ -18,7 +21,7 @@ use reifydb_routine_abi::{
 use reifydb_sdk::common::extern_wasm::marshal::{marshal_columns_to_bytes, unmarshal_columns_from_bytes};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{system_columns::user_columns, value_type::ValueType},
+	value::{Value, column_view::ColumnView, system_columns::user_columns, value_type::ValueType},
 };
 
 use crate::loader::extern_wasm::invoke_extern_wasm_module;
@@ -69,6 +72,15 @@ impl ExternWasmScalarFunction {
 	}
 }
 
+fn one_row_column(index: usize, value: &Value) -> (FieldRef, ArrayRef) {
+	if *value == Value::none() {
+		return none(&format!("arg{index}"), 1);
+	}
+	let mut builder = ColumnBuilder::with_capacity(value.get_type(), 1);
+	builder.push_value(value.clone());
+	builder.finish(&format!("arg{index}"))
+}
+
 // SAFETY: holds only a name and module bytes; each call instantiates the module fresh, sharing nothing.
 unsafe impl Send for ExternWasmScalarFunction {}
 unsafe impl Sync for ExternWasmScalarFunction {}
@@ -101,6 +113,22 @@ impl<'a> Routine<FunctionContext<'a>> for ExternWasmScalarFunction {
 			Some((field, array)) => Ok(rename((field.clone(), array.clone()), ctx.fragment.text())),
 			None => Ok(none(ctx.fragment.text(), ctx.row_count)),
 		}
+	}
+
+	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let columns: Vec<(FieldRef, ArrayRef)> =
+			args.iter().enumerate().map(|(index, value)| one_row_column(index, value)).collect();
+		let row_count = mem::replace(&mut ctx.row_count, 1);
+		let column = self.execute(ctx, &columns);
+		ctx.row_count = row_count;
+		let column = column?;
+		if column.1.len() != 1 {
+			return Err(RoutineError::FunctionExecutionFailed {
+				function: ctx.fragment.clone(),
+				reason: format!("the column form returned {} rows for 1 input row", column.1.len()),
+			});
+		}
+		Ok(ColumnView::try_from(&column)?.get_value(0))
 	}
 }
 

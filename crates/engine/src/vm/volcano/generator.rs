@@ -3,20 +3,17 @@
 
 use std::sync::Arc;
 
-use arrow_array::{Array, ArrayRef, RecordBatch};
+use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
-use reifydb_core::{
-	expression::Expression,
-	value::{batch::batch, column::headers::ColumnHeaders},
-};
+use reifydb_core::{expression::Expression, value::column::headers::ColumnHeaders};
 use reifydb_evaluate::expression::{context::EvalContext, eval::evaluate};
-use reifydb_routine_abi::{Function, Procedure, context::FunctionContext};
+use reifydb_routine_abi::{Function, Procedure, context::FunctionContext, value_call::rows_batch};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView},
+	value::{Value, column_view::ColumnView, value_type::ValueType},
 };
 use tracing::instrument;
 
@@ -71,22 +68,32 @@ impl GeneratorNode {
 		stored_ctx: &QueryContext,
 		evaluated_columns: Vec<(FieldRef, ArrayRef)>,
 	) -> Result<RecordBatch, ValueError> {
+		let values: Vec<Value> = evaluated_columns
+			.iter()
+			.map(|col| Ok(ColumnView::try_from(col)?.get_value(0)))
+			.collect::<Result<_, ValueError>>()?;
 		match self.generator.as_ref().unwrap() {
 			GeneratorImpl::Function(generator) => {
+				let input_types: Vec<ValueType> = evaluated_columns
+					.iter()
+					.map(|col| Ok(ColumnView::try_from(col)?.get_type()))
+					.collect::<Result<_, ValueError>>()?;
 				let mut fn_ctx = FunctionContext {
 					fragment: self.function_name.clone(),
 					identity: stored_ctx.identity,
-					row_count: evaluated_columns.first().map_or(0, |(_, array)| array.len()),
+					row_count: 1,
 					runtime_context: &stored_ctx.services.runtime_context,
-					input_types: &[],
+					input_types: &input_types,
 				};
-				batch(vec![generator.call(&mut fn_ctx, &evaluated_columns)?])
+				let rows = generator.generate(&mut fn_ctx, &values)?;
+				let argument_types: Vec<(ValueType, bool)> = input_types
+					.iter()
+					.map(|value_type| (value_type.inner_type().clone(), value_type.is_option()))
+					.collect();
+				let output = generator.generate_output(&self.function_name, &argument_types);
+				Ok(rows_batch(&output, &rows)?)
 			}
 			GeneratorImpl::Procedure(procedure) => {
-				let values: Vec<Value> = evaluated_columns
-					.iter()
-					.map(|col| Ok(ColumnView::try_from(col)?.get_value(0)))
-					.collect::<Result<_, ValueError>>()?;
 				let params = Params::Ordinal(Arc::new(values));
 				invoke_procedure_routine(
 					&stored_ctx.services,

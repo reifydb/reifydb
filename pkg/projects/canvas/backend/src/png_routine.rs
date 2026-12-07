@@ -11,8 +11,9 @@ use reifydb::{
 		view::group_by::{GroupId, GroupRows, GroupSlots},
 	},
 	routine::abi::{
-		Accumulator, Arity, Function, FunctionKind, LiteralArgument, LiteralKind, Routine, RoutineInfo,
-		broadcast::row_of, context::FunctionContext, error::RoutineError, literal_arguments::LiteralArguments,
+		Accumulator, Arity, Function, FunctionKind, LiteralArgument, LiteralKind, Prepared, Routine,
+		RoutineInfo, broadcast::row_of, context::FunctionContext, error::RoutineError,
+		literal_arguments::LiteralArguments,
 	},
 	value::{
 		fragment::Fragment,
@@ -60,6 +61,23 @@ impl Function for PngRoutine {
 
 	fn arity(&self) -> Arity {
 		Arity::Exact(2)
+	}
+
+	fn prepare_value(
+		&self,
+		_ctx: &mut FunctionContext<'_>,
+		_constants: &[Option<&Value>],
+	) -> Result<Option<Prepared>, RoutineError> {
+		Ok(None)
+	}
+
+	fn execute_prepared_value(
+		&self,
+		ctx: &mut FunctionContext<'_>,
+		args: &[Value],
+		_prepared: Option<&Prepared>,
+	) -> Result<Value, RoutineError> {
+		self.execute_value(ctx, args)
 	}
 
 	fn literal_arguments_max(&self) -> LiteralArguments {
