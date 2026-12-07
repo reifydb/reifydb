@@ -13,6 +13,7 @@ pub mod error;
 pub mod literal_arguments;
 pub mod parity;
 pub mod registry;
+pub mod value_call;
 
 use std::{any::Any, sync::Arc};
 
