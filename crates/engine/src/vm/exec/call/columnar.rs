@@ -11,10 +11,13 @@ use reifydb_core::value::{
 		batch,
 		scalar::{is_scalar, scalar_value},
 	},
-	column::arith::length_mismatch,
+	column::{arith::length_mismatch, builder::ColumnBuilder},
 };
 use reifydb_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
-use reifydb_routine_abi::context::FunctionContext as RoutineFunctionContext;
+use reifydb_routine_abi::{
+	context::{FunctionContext as RoutineFunctionContext, check_lengths},
+	value_call::{call_value, result_type},
+};
 use reifydb_rql::{instruction::Instruction, nodes::FunctionParameter};
 use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_single_threaded)]
@@ -23,7 +26,9 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	reifydb_assertions,
-	value::{Value, column_view::ColumnView, constraint::TypeConstraint, frame::frame::Frame},
+	value::{
+		Value, column_view::ColumnView, constraint::TypeConstraint, frame::frame::Frame, value_type::ValueType,
+	},
 };
 
 use crate::{
@@ -99,17 +104,28 @@ impl<'a> Vm<'a> {
 		function.arity().check(name, arity)?;
 
 		let arg_columns = self.pop_args_as_columns(arity, name)?;
+		let arg_views = arg_columns.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
+		let input_types: Vec<ValueType> = arg_views.iter().map(ColumnView::get_type).collect();
+		let declared = result_type(function.as_ref(), &input_types);
+		let row_count = arg_columns.first().map_or(self.batch_size, |c| c.1.len());
 		let identity = self.identity;
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
-			row_count: arg_columns.first().map_or(0, |c| c.1.len()),
+			row_count,
 			runtime_context: &services.runtime_context,
-			input_types: &[],
+			input_types: &input_types,
 		};
-		let result_column =
-			function.call(&mut fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;
-		self.stack.push(Variable::columns(batch(vec![result_column])?));
+		check_lengths(&fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;
+		let mut builder = ColumnBuilder::with_capacity(declared.clone(), row_count);
+		for row in 0..row_count {
+			let args: Vec<Value> =
+				arg_views.iter().map(|view| view.get_value(broadcast_index(view, row))).collect();
+			let value = call_value(function.as_ref(), &mut fn_ctx, &args, None, &declared)
+				.map_err(|e| e.with_context(name.clone(), false))?;
+			builder.push_value(value);
+		}
+		self.stack.push(Variable::columns(batch(vec![builder.finish(name.text())])?));
 		Ok(())
 	}
 
@@ -366,5 +382,13 @@ impl<'a> Vm<'a> {
 		};
 		self.stack.push(Variable::columns(batch(vec![result_col])?));
 		Ok(())
+	}
+}
+
+fn broadcast_index(view: &ColumnView<'_>, row: usize) -> usize {
+	if view.len() == 1 {
+		0
+	} else {
+		row
 	}
 }

@@ -3,18 +3,17 @@
 
 use std::sync::Arc;
 
-use arrow_array::{Array, ArrayRef};
-use arrow_schema::FieldRef;
-use reifydb_core::value::{batch::batch, column::builder::ColumnBuilder};
 use reifydb_evaluate::stack::Variable;
 use reifydb_routine_abi::{
-	Function as RoutineFunction, Procedure as RoutineProcedure, context::FunctionContext as RoutineFunctionContext,
+	Function as RoutineFunction, Procedure as RoutineProcedure,
+	context::FunctionContext as RoutineFunctionContext,
+	value_call::{call_value, result_type, rows_batch},
 };
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView, system_columns::user_columns},
+	value::{Value, column_view::ColumnView, system_columns::user_columns, value_type::ValueType},
 };
 
 use crate::{
@@ -78,26 +77,22 @@ impl<'a> Vm<'a> {
 		name: &Fragment,
 	) -> Result<(), ValueError> {
 		generator.arity().check(name, args.len())?;
-		let arg_columns: Vec<(FieldRef, ArrayRef)> = args
-			.into_iter()
-			.enumerate()
-			.map(|(i, v)| {
-				let mut data = ColumnBuilder::with_capacity(v.get_type(), 1);
-				data.push_value(v);
-				data.finish(&format!("arg{}", i))
-			})
+		let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
+		let output_types: Vec<(ValueType, bool)> = input_types
+			.iter()
+			.map(|value_type| (value_type.inner_type().clone(), value_type.is_option()))
 			.collect();
 		let identity = self.identity;
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
-			row_count: arg_columns.first().map_or(0, |c| c.1.len()),
+			row_count: 1,
 			runtime_context: &ctx.services.runtime_context,
-			input_types: &[],
+			input_types: &input_types,
 		};
-		let column =
-			generator.call(&mut fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;
-		self.stack.push(Variable::columns(batch(vec![column])?));
+		let rows = generator.generate(&mut fn_ctx, &args).map_err(|e| e.with_context(name.clone(), false))?;
+		let output = generator.generate_output(name, &output_types);
+		self.stack.push(Variable::columns(rows_batch(&output, &rows)?));
 		Ok(())
 	}
 
@@ -117,30 +112,18 @@ impl<'a> Vm<'a> {
 		})?;
 		function.arity().check(name, args.len())?;
 
-		let arg_columns: Vec<(FieldRef, ArrayRef)> = args
-			.into_iter()
-			.enumerate()
-			.map(|(i, v)| {
-				let mut data = ColumnBuilder::with_capacity(v.get_type(), 1);
-				data.push_value(v);
-				data.finish(&format!("arg{}", i))
-			})
-			.collect();
+		let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
+		let declared = result_type(function.as_ref(), &input_types);
 		let identity = self.identity;
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
 			row_count: 1,
 			runtime_context: &ctx.services.runtime_context,
-			input_types: &[],
+			input_types: &input_types,
 		};
-		let result_column =
-			function.call(&mut fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;
-		let value = if result_column.1.is_empty() {
-			Value::none()
-		} else {
-			ColumnView::try_from(&result_column)?.get_value(0)
-		};
+		let value = call_value(function.as_ref(), &mut fn_ctx, &args, None, &declared)
+			.map_err(|e| e.with_context(name.clone(), false))?;
 		self.stack.push(Variable::scalar(value));
 		Ok(())
 	}
