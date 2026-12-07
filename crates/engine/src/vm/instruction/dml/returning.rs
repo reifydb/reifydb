@@ -17,6 +17,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::ResolvedExpr};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -164,6 +165,7 @@ pub(crate) fn evaluate_returning(
 	returning_exprs: &[Expression],
 	input: RecordBatch,
 	identity: IdentityId,
+	statement: &StatementContext,
 ) -> Result<RecordBatch, ValueError> {
 	if let Some(columns) = try_column_passthrough(returning_exprs, &input)? {
 		return Ok(columns);
@@ -178,6 +180,7 @@ pub(crate) fn evaluate_returning(
 		symbols,
 		routines: &services.routines,
 		runtime_context: &services.runtime_context,
+		statement,
 		identity,
 		batch: empty_batch(),
 		row_count: 1,

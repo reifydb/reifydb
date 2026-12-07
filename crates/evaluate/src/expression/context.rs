@@ -13,7 +13,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 use crate::stack::SymbolTable;
@@ -27,6 +27,7 @@ pub struct EvalContext<'a> {
 	pub symbols: &'a SymbolTable,
 	pub routines: &'a Routines,
 	pub runtime_context: &'a RuntimeContext,
+	pub statement: &'a StatementContext,
 	pub identity: IdentityId,
 }
 
@@ -38,6 +39,9 @@ impl<'a> EvalContext<'a> {
 		static EMPTY_ROUTINES: LazyLock<Routines> = LazyLock::new(Routines::empty);
 		static RUNTIME_CONTEXT_DEFAULT: LazyLock<RuntimeContext> =
 			LazyLock::new(|| RuntimeContext::testing(0, 0));
+		static STATEMENT_DEFAULT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+			time: RUNTIME_CONTEXT_DEFAULT.clock.now(),
+		});
 
 		EvalContext {
 			target: None,
@@ -48,6 +52,7 @@ impl<'a> EvalContext<'a> {
 			symbols: &EMPTY_SYMBOL_TABLE,
 			routines: &EMPTY_ROUTINES,
 			runtime_context: &RUNTIME_CONTEXT_DEFAULT,
+			statement: &STATEMENT_DEFAULT,
 			identity: IdentityId::system(),
 		}
 	}
@@ -62,6 +67,7 @@ impl<'a> EvalContext<'a> {
 			symbols: self.symbols,
 			routines: self.routines,
 			runtime_context: self.runtime_context,
+			statement: self.statement,
 			identity: self.identity,
 		}
 	}

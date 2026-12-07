@@ -211,7 +211,7 @@ impl Binder<'_, '_> {
 		let mut constants = Vec::with_capacity(args.len());
 		for arg in &args {
 			constants.push(match &arg.kind {
-				Kind::Constant(_) => Some(arg.eval(&empty)?),
+				Kind::Constant(_) => Some(arg.eval(&empty, self.ctx.statement)?),
 				_ => None,
 			});
 		}
@@ -220,6 +220,7 @@ impl Binder<'_, '_> {
 			identity: self.ctx.identity,
 			row_count: 1,
 			runtime_context: self.ctx.runtime_context,
+			statement: self.ctx.statement,
 			input_types: &input_types,
 		};
 		let constants: Vec<Option<&Value>> = constants.iter().map(Option::as_ref).collect();

@@ -18,6 +18,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_routine_abi::{context::FunctionContext, value_call::call_value};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::{BinaryOp, LogicalOp, RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
@@ -46,8 +47,8 @@ use crate::{
 };
 
 impl Tree {
-	pub fn eval(&self, row: &Row) -> Result<Value, ValueError> {
-		self.root.eval(row)
+	pub fn eval(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
+		self.root.eval(row, statement)
 	}
 }
 
@@ -131,8 +132,8 @@ fn field_not_found(field: &str) -> ValueError {
 }
 
 impl Node {
-	pub(crate) fn eval(&self, row: &Row) -> Result<Value, ValueError> {
-		Ok(match (&self.shape, self.compute(row)?) {
+	pub(crate) fn eval(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
+		Ok(match (&self.shape, self.compute(row, statement)?) {
 			(
 				_,
 				Value::None {
@@ -145,8 +146,8 @@ impl Node {
 		})
 	}
 
-	fn column(&self, row: &Row) -> Result<(FieldRef, ArrayRef), ValueError> {
-		cell(&self.shape, &self.field, self.eval(row)?)
+	fn column(&self, row: &Row, statement: &StatementContext) -> Result<(FieldRef, ArrayRef), ValueError> {
+		cell(&self.shape, &self.field, self.eval(row, statement)?)
 	}
 
 	fn bool_none(&self) -> Value {
@@ -155,7 +156,7 @@ impl Node {
 		}
 	}
 
-	fn compute(&self, row: &Row) -> Result<Value, ValueError> {
+	fn compute(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
 		match &self.kind {
 			Kind::Slot(slot) => Ok(row.value(*slot)),
 			Kind::Constant(value) => Ok(value.clone()),
@@ -167,8 +168,8 @@ impl Node {
 				arith,
 				fragment,
 			} => {
-				let left_value = left.eval(row)?;
-				let right_value = right.eval(row)?;
+				let left_value = left.eval(row, statement)?;
+				let right_value = right.eval(row, statement)?;
 				let direct = how.eval(
 					arith,
 					*op,
@@ -194,7 +195,7 @@ impl Node {
 				inner,
 				fragment,
 			} => {
-				let value = inner.eval(row)?;
+				let value = inner.eval(row, statement)?;
 				if let Some(value) = prefix_value(operator, &value, &inner.shape, fragment)? {
 					return Ok(value);
 				}
@@ -203,7 +204,7 @@ impl Node {
 				assert_declared("prefix", fragment, &column.0, &self.field);
 				value_at(&column)
 			}
-			Kind::Not(inner) => Ok(match truth(&inner.eval(row)?)? {
+			Kind::Not(inner) => Ok(match truth(&inner.eval(row, statement)?)? {
 				Some(value) => Value::Bool(!value),
 				None => self.bool_none(),
 			}),
@@ -213,11 +214,11 @@ impl Node {
 				right,
 			} => {
 				let decides = matches!(op, Logic::Or);
-				let left = truth(&left.eval(row)?)?;
+				let left = truth(&left.eval(row, statement)?)?;
 				if left == Some(decides) {
 					return Ok(Value::Bool(decides));
 				}
-				let right = truth(&right.eval(row)?)?;
+				let right = truth(&right.eval(row, statement)?)?;
 				Ok(match (left, right) {
 					(_, Some(right)) if right == decides => Value::Bool(decides),
 					(Some(_), Some(_)) => Value::Bool(!decides),
@@ -228,8 +229,8 @@ impl Node {
 				left,
 				right,
 			} => {
-				let left = truth(&left.eval(row)?)?;
-				let right = truth(&right.eval(row)?)?;
+				let left = truth(&left.eval(row, statement)?)?;
+				let right = truth(&right.eval(row, statement)?)?;
 				Ok(match (left, right) {
 					(Some(left), Some(right)) => Value::Bool(left ^ right),
 					_ => self.bool_none(),
@@ -242,8 +243,8 @@ impl Node {
 				right,
 				fragment,
 			} => {
-				let left_value = left.eval(row)?;
-				let right_value = right.eval(row)?;
+				let left_value = left.eval(row, statement)?;
+				let right_value = right.eval(row, statement)?;
 				if is_none(&left_value) || is_none(&right_value) {
 					return Ok(self.bool_none());
 				}
@@ -283,9 +284,9 @@ impl Node {
 				upper,
 				fragment,
 			} => {
-				let value = value.column(row)?;
-				let lower = lower.column(row)?;
-				let upper = upper.column(row)?;
+				let value = value.column(row, statement)?;
+				let lower = lower.column(row, statement)?;
+				let upper = upper.column(row, statement)?;
 				let ge = compare_columns::<GreaterThanEqual>(
 					&value,
 					&lower,
@@ -307,7 +308,7 @@ impl Node {
 				target,
 				fragment,
 			} => {
-				let column = inner.column(row)?;
+				let column = inner.column(row, statement)?;
 				let view = ColumnView::try_from(&column)?;
 				let convert = TargetConvert {
 					target: target.as_ref(),
@@ -322,7 +323,7 @@ impl Node {
 				inner,
 				target,
 			} => {
-				let column = inner.column(row)?;
+				let column = inner.column(row, statement)?;
 				let array = cast_to(&column, target)?;
 				value_at(&(self.field.clone(), array))
 			}
@@ -331,12 +332,12 @@ impl Node {
 				otherwise,
 			} => {
 				for (condition, branch) in arms {
-					if is_truthy(&condition.eval(row)?) {
-						return branch.eval(row);
+					if is_truthy(&condition.eval(row, statement)?) {
+						return branch.eval(row, statement);
 					}
 				}
 				match otherwise {
-					Some(branch) => branch.eval(row),
+					Some(branch) => branch.eval(row, statement),
 					None => Ok(self.none.clone()),
 				}
 			}
@@ -346,7 +347,7 @@ impl Node {
 			} => {
 				let mut found = Some(false);
 				for test in tests {
-					match truth(&test.eval(row)?)? {
+					match truth(&test.eval(row, statement)?)? {
 						Some(true) => {
 							found = Some(true);
 							break;
@@ -368,14 +369,13 @@ impl Node {
 			} => {
 				let found = match members {
 					Members::Never => None,
-					Members::EnumText(items) => {
-						enum_text(&value.eval(row)?).map(|text| items.contains(&text))
-					}
+					Members::EnumText(items) => enum_text(&value.eval(row, statement)?)
+						.map(|text| items.contains(&text)),
 					Members::Target {
 						target,
 						items,
 					} => {
-						let evaluated = value.eval(row)?;
+						let evaluated = value.eval(row, statement)?;
 						match is_none(&evaluated) {
 							true => None,
 							false => {
@@ -404,10 +404,12 @@ impl Node {
 				items,
 				fragment,
 			} => {
-				let value = value.column(row)?;
-				let mut result = list_contains_element(&value, &items[0].column(row)?, fragment)?;
+				let value = value.column(row, statement)?;
+				let mut result =
+					list_contains_element(&value, &items[0].column(row, statement)?, fragment)?;
 				for item in &items[1..] {
-					let next = list_contains_element(&value, &item.column(row)?, fragment)?;
+					let next =
+						list_contains_element(&value, &item.column(row, statement)?, fragment)?;
 					result = combine_bool_columns(result, next, fragment.clone(), |l, r| l && r)?;
 				}
 				value_at(&result)
@@ -418,13 +420,13 @@ impl Node {
 			} => {
 				let mut values = Vec::with_capacity(items.len());
 				for item in items {
-					values.push(item.eval(row)?);
+					values.push(item.eval(row, statement)?);
 				}
 				Ok(shape.value(values))
 			}
 			Kind::Projection(columns) => {
 				for column in columns {
-					column.eval(row)?;
+					column.eval(row, statement)?;
 				}
 				Err(expected_single_column(columns.len()))
 			}
@@ -432,7 +434,7 @@ impl Node {
 				object,
 				field,
 			} => {
-				object.eval(row)?;
+				object.eval(row, statement)?;
 				Err(field_not_found(field))
 			}
 			Kind::IsVariant {
@@ -448,22 +450,23 @@ impl Node {
 					other.get_type()
 				)),
 			},
-			Kind::Call(call) => call.eval(row),
+			Kind::Call(call) => call.eval(row, statement),
 		}
 	}
 }
 
 impl Call {
-	fn eval(&self, row: &Row) -> Result<Value, ValueError> {
+	fn eval(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
 		let mut values = Vec::with_capacity(self.args.len());
 		for arg in &self.args {
-			values.push(arg.eval(row)?);
+			values.push(arg.eval(row, statement)?);
 		}
 		let mut function_ctx = FunctionContext {
 			fragment: self.fragment.clone(),
 			identity: self.identity,
 			row_count: 1,
 			runtime_context: &self.runtime_context,
+			statement,
 			input_types: &self.input_types,
 		};
 		Ok(call_value(

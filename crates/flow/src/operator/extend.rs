@@ -18,7 +18,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{error::ValueError, value::system_columns::user_columns};
 use tracing::instrument;
 
@@ -79,7 +79,10 @@ impl ExtendOperator {
 		let parent = self.parent_schema.as_ref()?;
 		let mut fields: Vec<FieldRef> = parent.fields().iter().cloned().collect();
 		let typing = self.decoded_schema.as_ref().unwrap_or(parent);
-		let ctx = schema_context(Some(typing), &self.routines, &self.runtime_context, &self.ctx);
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let ctx = schema_context(Some(typing), &self.routines, &self.runtime_context, &self.ctx, &statement);
 		fields.extend(self.expressions.expressions().iter().map(|expr| {
 			schema_column(Some(parent), expr, &ResolvedExpr::new(expr.clone(), "extend"), &ctx)
 		}));
@@ -92,6 +95,7 @@ impl ExtendOperator {
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
 		columns: &RecordBatch,
+		statement: &StatementContext,
 	) -> Result<RecordBatch, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
@@ -103,6 +107,7 @@ impl ExtendOperator {
 			symbols: &self.ctx.symbols,
 			routines: &self.routines,
 			runtime_context: &self.runtime_context,
+			statement,
 			identity: self.ctx.identity,
 			batch: empty_batch(),
 			row_count: 1,
@@ -140,6 +145,9 @@ impl ExtendOperator {
 	pub fn apply<T: Find + ?Sized>(&mut self, txn: &mut T, change: Change) -> Result<Change, ValueError> {
 		let mut result = Vec::new();
 		let mut literals = None;
+		let statement = StatementContext {
+			time: change.changed_at,
+		};
 
 		for diff in change.diffs.into_iter() {
 			match diff {
@@ -147,7 +155,7 @@ impl ExtendOperator {
 					post,
 					..
 				} => {
-					let extended = self.extend(txn, &mut literals, &post)?;
+					let extended = self.extend(txn, &mut literals, &post, &statement)?;
 
 					if extended.num_columns() > 0 {
 						result.push(Diff::insert(extended));
@@ -158,8 +166,8 @@ impl ExtendOperator {
 					post,
 					..
 				} => {
-					let extended_post = self.extend(txn, &mut literals, &post)?;
-					let extended_pre = self.extend(txn, &mut literals, &pre)?;
+					let extended_post = self.extend(txn, &mut literals, &post, &statement)?;
+					let extended_pre = self.extend(txn, &mut literals, &pre, &statement)?;
 
 					if extended_post.num_columns() > 0 {
 						result.push(Diff::update(extended_pre, extended_post));
@@ -169,7 +177,7 @@ impl ExtendOperator {
 					pre,
 					..
 				} => {
-					let extended_pre = self.extend(txn, &mut literals, &pre)?;
+					let extended_pre = self.extend(txn, &mut literals, &pre, &statement)?;
 					if extended_pre.num_columns() > 0 {
 						result.push(Diff::remove(extended_pre));
 					}

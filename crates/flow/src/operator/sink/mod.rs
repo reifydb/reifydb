@@ -25,7 +25,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -111,11 +111,15 @@ pub fn coerce_columns(
 
 	let mut result_columns = Vec::with_capacity(target_columns.len());
 
+	let statement = StatementContext {
+		time: runtime_context.clock.now(),
+	};
 	let session = EvalContext {
 		params: &EMPTY_PARAMS,
 		symbols: &EMPTY_SYMBOL_TABLE,
 		routines: &EMPTY_ROUTINES,
 		runtime_context,
+		statement: &statement,
 		identity: IdentityId::system(),
 		batch: empty_batch(),
 		row_count: 1,

@@ -17,6 +17,7 @@ use reifydb_policy::{
 	},
 	evaluate::PolicyEvaluator as PolicyEvaluatorTrait,
 };
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
@@ -133,11 +134,15 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 	) -> Result<bool, ValueError> {
 		let lowered = ResolvedExpr::new(expr.clone(), "policy");
 
+		let statement = StatementContext {
+			time: self.services.runtime_context.clock.now(),
+		};
 		let base = EvalContext {
 			params: &Params::None,
 			symbols: self.symbols,
 			routines: &self.services.routines,
 			runtime_context: &self.services.runtime_context,
+			statement: &statement,
 			identity,
 			batch: empty_batch(),
 			row_count: 1,

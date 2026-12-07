@@ -116,7 +116,7 @@ fn each_row_alone_answers_what_the_batch_answers() {
 
 		assert_eq!(tree.field(), &whole.0, "{expression:?}");
 		for index in 0..input.num_rows() {
-			let alone = tree.eval(&row_of(&tree, &input, index)).unwrap();
+			let alone = tree.eval(&row_of(&tree, &input, index), ctx.statement).unwrap();
 			assert_eq!(alone, view.get_value(index), "{expression:?} row {index}");
 		}
 	}
@@ -146,7 +146,7 @@ fn every_none_carries_the_type_of_its_node() {
 		let expected = inner_of(tree.field());
 		assert_ne!(expected, ValueType::Any, "{expression:?}");
 
-		let answer = tree.eval(&row_of(&tree, &input, 2)).unwrap();
+		let answer = tree.eval(&row_of(&tree, &input, 2), ctx.statement).unwrap();
 
 		assert_eq!(
 			answer,

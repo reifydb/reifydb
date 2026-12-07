@@ -172,6 +172,7 @@ fn aggregate_slot(
 		identity: ctx.identity,
 		row_count: 0,
 		runtime_context: &ctx.services.runtime_context,
+		statement: &ctx.statement,
 		input_types: &[],
 	};
 

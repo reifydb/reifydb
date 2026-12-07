@@ -83,6 +83,7 @@ impl GeneratorNode {
 					identity: stored_ctx.identity,
 					row_count: 1,
 					runtime_context: &stored_ctx.services.runtime_context,
+					statement: &stored_ctx.statement,
 					input_types: &input_types,
 				};
 				let rows = generator.generate(&mut fn_ctx, &values)?;

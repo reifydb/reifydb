@@ -17,7 +17,7 @@ use reifydb_core::{
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::{context::FlowContext, operator::source::schema_sumtypes};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
@@ -108,6 +108,7 @@ pub struct JoinOperator {
 	right_kept: Vec<(String, DictionaryId)>,
 	routines: Routines,
 	runtime_context: RuntimeContext,
+	statement: StatementContext,
 	pub(crate) emit: Emit,
 	natural: bool,
 	pub(crate) pick: Option<JoinPick>,
@@ -179,6 +180,9 @@ impl JoinOperator {
 			left_kept,
 			right_kept,
 			routines,
+			statement: StatementContext {
+				time: runtime_context.clock.now(),
+			},
 			runtime_context,
 			emit,
 			natural,

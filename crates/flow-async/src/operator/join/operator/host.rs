@@ -14,6 +14,7 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_flow::{error::FlowGraphError, operator::source::mark_diffs};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error,
 	error::ValueError,
@@ -84,6 +85,9 @@ impl HostOperator for JoinOperator {
 			)));
 		}
 
+		self.statement = StatementContext {
+			time: change.changed_at,
+		};
 		let mut state = JoinState::new();
 		let mut result = Vec::with_capacity(change.diffs.len() * 2);
 

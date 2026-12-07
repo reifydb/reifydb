@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use arrow_buffer::BooleanBuffer;
 use reifydb_evaluate::{expression::branch::BranchLayout, stack::Variable};
 use reifydb_rql::instruction::{Instruction, ScopeType};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::error::{RuntimeErrorKind, TypeError, ValueError};
 
 use crate::vm::{
@@ -302,7 +303,12 @@ impl<'a> Vm<'a> {
 		Ok(true)
 	}
 
-	pub(crate) fn exec_store_var_masked(&mut self, name: &str, new_value: Variable) -> Result<(), ValueError> {
+	pub(crate) fn exec_store_var_masked(
+		&mut self,
+		name: &str,
+		new_value: Variable,
+		statement: &StatementContext,
+	) -> Result<(), ValueError> {
 		let mask = self.effective_mask();
 
 		match self.symbols.get(name) {
@@ -311,14 +317,14 @@ impl<'a> Vm<'a> {
 				let new_cols = variable_to_columns(&new_value)?;
 				let (existing_cols, new_cols) = if self.udf_call.return_type.is_some() {
 					let (existing_cols, new_cols) =
-						self.fill_none_columns(&existing_cols, &new_cols)?;
-					self.align_types(&existing_cols, &new_cols)?
+						self.fill_none_columns(&existing_cols, &new_cols, statement)?;
+					self.align_types(&existing_cols, &new_cols, statement)?
 				} else {
 					let name = self.udf_call.fragment.text();
 					BranchLayout::new(named_types(&existing_cols, name)?)
 						.admit(named_types(&new_cols, name)?, &self.udf_call.fragment)?;
 					let (new_cols, existing_cols) =
-						self.fill_none_columns(&new_cols, &existing_cols)?;
+						self.fill_none_columns(&new_cols, &existing_cols, statement)?;
 					(existing_cols, new_cols)
 				};
 				let merged = merge_by_mask(&existing_cols, &new_cols, &mask)?;

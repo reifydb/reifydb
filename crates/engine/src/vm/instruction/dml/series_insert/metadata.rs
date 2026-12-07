@@ -37,11 +37,12 @@ pub(crate) fn track_series_insert_flow_change(
 		return Ok(());
 	}
 	let post = with_series_stamps(columns, row_numbers, rows)?;
+	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs: smallvec![Diff::insert(post)],
-		changed_at: DateTime::default(),
+		changed_at,
 	});
 	Ok(())
 }

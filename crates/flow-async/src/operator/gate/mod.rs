@@ -23,7 +23,7 @@ use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_macro::operator_state;
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, column_view::ColumnView, row_number::RowNumber, system_columns::row_numbers},
@@ -98,7 +98,7 @@ impl GateOperator {
 		self.parent_schema.clone()
 	}
 
-	fn evaluate(&self, columns: &RecordBatch) -> Result<Vec<bool>, ValueError> {
+	fn evaluate(&self, columns: &RecordBatch, statement: &StatementContext) -> Result<Vec<bool>, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
 			return Ok(Vec::new());
@@ -109,6 +109,7 @@ impl GateOperator {
 			symbols: &self.ctx.symbols,
 			routines: &self.routines,
 			runtime_context: &self.runtime_context,
+			statement,
 			identity: self.ctx.identity,
 			batch: empty_batch(),
 			row_count: 1,
@@ -175,18 +176,21 @@ impl HostOperator for GateOperator {
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
 		let change = decode_change(host, change)?;
 		let mut result = Vec::new();
+		let statement = StatementContext {
+			time: change.changed_at,
+		};
 
 		for diff in change.diffs {
 			match diff {
 				Diff::Insert {
 					post,
 					..
-				} => self.apply_gate_insert(host, &post, &mut result)?,
+				} => self.apply_gate_insert(host, &post, &statement, &mut result)?,
 				Diff::Update {
 					pre,
 					post,
 					..
-				} => self.apply_gate_update(host, pre, post, &mut result)?,
+				} => self.apply_gate_update(host, pre, post, &statement, &mut result)?,
 				Diff::Remove {
 					pre,
 					..
@@ -209,11 +213,12 @@ impl GateOperator {
 		&mut self,
 		host: &mut dyn HostContext,
 		post: &RecordBatch,
+		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let post_row_numbers = row_numbers(post)?;
 		if post_row_numbers.is_empty() {
-			let mask = self.evaluate(post)?;
+			let mask = self.evaluate(post, statement)?;
 			let passing_indices: Vec<usize> =
 				mask.iter().enumerate().filter(|&(_, pass)| *pass).map(|(idx, _)| idx).collect();
 			if !passing_indices.is_empty() {
@@ -222,7 +227,7 @@ impl GateOperator {
 			return Ok(());
 		}
 
-		let mask = self.evaluate(post)?;
+		let mask = self.evaluate(post, statement)?;
 		let mut passing_indices = Vec::new();
 		for (i, &pass) in mask.iter().enumerate() {
 			let rn = post_row_numbers[i];
@@ -244,6 +249,7 @@ impl GateOperator {
 		host: &mut dyn HostContext,
 		pre: RecordBatch,
 		post: RecordBatch,
+		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		if row_numbers(&post)?.is_empty() {
@@ -251,7 +257,7 @@ impl GateOperator {
 			return Ok(());
 		}
 
-		let mask = self.evaluate(&post)?;
+		let mask = self.evaluate(&post, statement)?;
 		let mut update_indices = Vec::new();
 		let mut insert_indices = Vec::new();
 

@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_flow::{aggregate::AggregateContext, context::FlowContext, operator::source::decode_change};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -233,6 +233,9 @@ impl HostOperator for WindowOperator {
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
 		let change = decode_change(host, change)?;
+		self.core.statement = StatementContext {
+			time: change.changed_at,
+		};
 		let out = match self.kind {
 			WindowKind::Tumbling {
 				..

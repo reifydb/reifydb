@@ -5,7 +5,7 @@
 
 use reifydb_extension::function::extern_wasm::ExternWasmScalarFunction;
 use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, digest::Digest, identity::IdentityId, value_type::ValueType},
@@ -24,11 +24,15 @@ fn wasm_scalar_value_form_marshals_one_row_and_restores_the_row_count() {
 	// The value must reach the column marshal check, and the batch row count must survive the one row call.
 	let function = ExternWasmScalarFunction::new("f", Vec::new());
 	let runtime_context = RuntimeContext::testing(0, 0);
+	let statement = StatementContext {
+		time: runtime_context.clock.now(),
+	};
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("f"),
 		identity: IdentityId::default(),
 		row_count: 7,
 		runtime_context: &runtime_context,
+		statement: &statement,
 		input_types: &[],
 	};
 

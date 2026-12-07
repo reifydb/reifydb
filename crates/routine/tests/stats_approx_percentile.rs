@@ -9,7 +9,7 @@ use arrow_schema::FieldRef;
 use reifydb_core::value::column::{builder::ColumnBuilder, factory::none_typed, nulls::with_nulls};
 use reifydb_routine::function::{in_process_functions_default, stats::approx_percentile::ApproxPercentile};
 use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::RoutineError, registry::Routines};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -22,11 +22,15 @@ const ACCURACY: u32 = 10_000;
 
 fn ctx(row_count: usize) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("stats::approx_percentile"),
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

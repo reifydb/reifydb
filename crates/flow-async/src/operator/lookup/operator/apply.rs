@@ -6,6 +6,7 @@ use std::mem;
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
 use reifydb_core::{common::SourceVersion, interface::change::Diff, internal_err};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
@@ -79,10 +80,11 @@ impl LookupOperator {
 		post: &RecordBatch,
 		source: SourceVersion,
 		reads: &mut ChangeReads,
+		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let partitions = self.partitions();
-		let keys = self.key_values(host, &partitions, reads, post)?;
+		let keys = self.key_values(host, &partitions, reads, post, statement)?;
 		let wanted = self.wanted(host, reads, &keys, source);
 		self.prefetch(host, reads, wanted)?;
 		let mut resolved = Vec::with_capacity(keys.len());
@@ -144,10 +146,11 @@ impl LookupOperator {
 		post: &RecordBatch,
 		source: SourceVersion,
 		reads: &mut ChangeReads,
+		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let partitions = self.partitions();
-		let post_keys = self.key_values(host, &partitions, reads, post)?;
+		let post_keys = self.key_values(host, &partitions, reads, post, statement)?;
 		let pre_builder = self.builder(pre.schema_ref());
 		let post_builder = self.builder(post.schema_ref());
 		let times = row_times(post)?;

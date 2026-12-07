@@ -42,6 +42,7 @@ use reifydb_core::{
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::enforce::CompiledWritePolicies;
 use reifydb_rql::nodes::mutate::UpdateTableNode;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -108,7 +109,14 @@ pub(crate) fn update_table(
 		table: &table,
 		fragment: target.identifier(),
 	};
-	let context = build_update_table_query_context(services, &target_data, &params, symbols, caller);
+	let context = build_update_table_query_context(
+		services,
+		&target_data,
+		&params,
+		symbols,
+		caller,
+		txn.context().statement,
+	);
 
 	let fragments = InputFragments::of(&input);
 	let mut input_node = compile(*input, txn, Arc::new(context.clone()));
@@ -135,7 +143,14 @@ pub(crate) fn update_table(
 		let pre_columns = decode_stored_table_rows(&services.catalog, txn, &table, &shape, &pre_rows)?;
 		let pre_columns = decode_returning_dictionaries(services, txn, &table.columns, pre_columns)?;
 		let columns = with_pre_image(columns, &pre_columns)?;
-		return evaluate_returning(services, symbols, returning_exprs, columns, caller);
+		return evaluate_returning(
+			services,
+			symbols,
+			returning_exprs,
+			columns,
+			caller,
+			&txn.context().statement,
+		);
 	}
 	update_table_result(namespace.name(), &table.name, updated_count)
 }
@@ -164,6 +179,7 @@ fn build_update_table_query_context(
 	params: &Params,
 	symbols: &SymbolTable,
 	identity: IdentityId,
+	statement: StatementContext,
 ) -> QueryContext {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -177,6 +193,7 @@ fn build_update_table_query_context(
 		symbols: symbols.clone(),
 		identity,
 		memory: query_budget(services),
+		statement,
 	}
 }
 

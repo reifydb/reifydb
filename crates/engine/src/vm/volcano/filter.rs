@@ -135,6 +135,7 @@ impl QueryNode for FilterNode {
 						routines: &ctx.services.routines,
 						runtime_context: &stored_ctx.services.runtime_context,
 						params: &stored_ctx.params,
+						statement: stored_ctx.statement,
 					};
 					let columns = self.apply(&transform_ctx, columns)?;
 					let columns = strip_udf_columns(columns, &self.udf_names)?;

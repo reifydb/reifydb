@@ -34,7 +34,7 @@ use reifydb_evaluate::{
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::instruction::CompiledClosure;
-use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
+use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -50,6 +50,7 @@ pub struct Env {
 	pub symbols: SymbolTable,
 	routines: Routines,
 	runtime_context: RuntimeContext,
+	statement: StatementContext,
 }
 
 impl Env {
@@ -62,6 +63,9 @@ impl Env {
 			params: Params::None,
 			symbols,
 			routines: Routines::empty(),
+			statement: StatementContext {
+				time: Clock::Real.now(),
+			},
 			runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
 		}
 	}
@@ -71,6 +75,9 @@ impl Env {
 			params: Params::None,
 			symbols: SymbolTable::new(),
 			routines,
+			statement: StatementContext {
+				time: runtime_context.clock.now(),
+			},
 			runtime_context,
 		}
 	}
@@ -86,6 +93,7 @@ impl Env {
 			symbols: &self.symbols,
 			routines: &self.routines,
 			runtime_context: &self.runtime_context,
+			statement: &self.statement,
 			identity: IdentityId::root(),
 		}
 	}

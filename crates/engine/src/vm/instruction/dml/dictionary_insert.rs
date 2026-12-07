@@ -80,6 +80,7 @@ pub(crate) fn insert_dictionary(
 		symbols: symbols.clone(),
 		identity: caller,
 		memory: query_budget(services),
+		statement: txn.context().statement,
 	});
 
 	let mut input_node = compile(*plan.input, txn, execution_context.clone());
@@ -117,7 +118,14 @@ pub(crate) fn insert_dictionary(
 		let id_column = build_id_column(&ids, dictionary.id_type)?;
 		let value_column = build_value_column(&values, dictionary.value_type);
 		let columns = batch(vec![id_column, value_column])?;
-		return evaluate_returning(services, symbols, returning_exprs, columns, caller);
+		return evaluate_returning(
+			services,
+			symbols,
+			returning_exprs,
+			columns,
+			caller,
+			&txn.context().statement,
+		);
 	}
 
 	if ids.is_empty() {

@@ -12,7 +12,7 @@ use reifydb_core::{
 		nulls::{split_nulls, with_nulls},
 	},
 };
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
@@ -28,6 +28,7 @@ pub struct FunctionContext<'a> {
 	pub identity: IdentityId,
 	pub row_count: usize,
 	pub runtime_context: &'a RuntimeContext,
+	pub statement: &'a StatementContext,
 	pub input_types: &'a [ValueType],
 }
 

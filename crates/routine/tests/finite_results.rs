@@ -30,7 +30,7 @@ use reifydb_routine::function::{
 	uuid::{v4::UuidV4, v7::UuidV7},
 };
 use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::RoutineError};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{identity::IdentityId, value_type::ValueType},
@@ -41,11 +41,15 @@ const INFINITE: &str = "result is infinite";
 
 fn ctx(row_count: usize) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("math"),
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

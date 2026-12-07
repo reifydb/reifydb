@@ -31,6 +31,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::nodes::mutate::InsertTableNode;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -86,7 +87,8 @@ pub(crate) fn insert_table(
 		table: &table,
 		fragment: target.identifier(),
 	};
-	let context = build_insert_table_query_context(services, &target_data, symbols, caller);
+	let context =
+		build_insert_table_query_context(services, &target_data, symbols, caller, txn.context().statement);
 	let fragments = InputFragments::of(&input);
 	let mut input_node = compile(*input, txn, context.clone());
 	input_node.initialize(txn, &context)?;
@@ -123,7 +125,14 @@ pub(crate) fn insert_table(
 		let columns = decode_rows_to_columns(&shape, &returned_rows)?;
 		let columns = decode_returning_dictionaries(services, txn, &table.columns, columns)?;
 		let columns = with_absent_pre_image(columns)?;
-		return evaluate_returning(services, symbols, returning_exprs, columns, caller);
+		return evaluate_returning(
+			services,
+			symbols,
+			returning_exprs,
+			columns,
+			caller,
+			&txn.context().statement,
+		);
 	}
 	insert_table_result(namespace.name(), &table.name, total_rows as u64)
 }
@@ -237,6 +246,7 @@ fn build_insert_table_query_context(
 	target: &TableTarget<'_>,
 	symbols: &SymbolTable,
 	identity: IdentityId,
+	statement: StatementContext,
 ) -> Arc<QueryContext> {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -250,6 +260,7 @@ fn build_insert_table_query_context(
 		symbols: symbols.clone(),
 		identity,
 		memory: query_budget(services),
+		statement,
 	})
 }
 

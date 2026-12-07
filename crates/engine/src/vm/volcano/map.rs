@@ -100,6 +100,7 @@ impl QueryNode for MapNode {
 				routines: &ctx.services.routines,
 				runtime_context: &stored_ctx.services.runtime_context,
 				params: &stored_ctx.params,
+				statement: stored_ctx.statement,
 			};
 			let result = self.apply(&transform_ctx, columns)?;
 			let result = strip_udf_columns(result, &self.udf_names)?;

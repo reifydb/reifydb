@@ -31,6 +31,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::{nodes::mutate::InsertRingBufferNode, query::QueryPlan};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -83,7 +84,14 @@ pub(crate) fn insert_ringbuffer(
 		namespace: &namespace,
 		ringbuffer: &ringbuffer,
 	};
-	let context = build_insert_ringbuffer_query_context(services, &target_data, &params, symbols, caller);
+	let context = build_insert_ringbuffer_query_context(
+		services,
+		&target_data,
+		&params,
+		symbols,
+		caller,
+		txn.context().statement,
+	);
 	let fragments = InputFragments::of(&input);
 	let mut input_node = compile_and_initialize_input(*input, txn, &context)?;
 
@@ -309,7 +317,14 @@ fn finalize_ringbuffer_insert(
 		let columns = decode_rows_to_columns(shape, returned_rows)?;
 		let columns = decode_returning_dictionaries(services, txn, &ringbuffer.columns, columns)?;
 		let columns = with_absent_pre_image(columns)?;
-		return evaluate_returning(services, symbols, returning_exprs, columns, caller);
+		return evaluate_returning(
+			services,
+			symbols,
+			returning_exprs,
+			columns,
+			caller,
+			&txn.context().statement,
+		);
 	}
 	insert_ringbuffer_result(target_data.namespace.name(), &ringbuffer.name, inserted_count)
 }
@@ -340,6 +355,7 @@ fn build_insert_ringbuffer_query_context(
 	params: &Params,
 	symbols: &SymbolTable,
 	identity: IdentityId,
+	statement: StatementContext,
 ) -> Arc<QueryContext> {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -353,6 +369,7 @@ fn build_insert_ringbuffer_query_context(
 		symbols: symbols.clone(),
 		identity,
 		memory: query_budget(services),
+		statement,
 	})
 }
 

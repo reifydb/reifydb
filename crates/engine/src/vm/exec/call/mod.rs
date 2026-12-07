@@ -16,6 +16,7 @@ use reifydb_core::value::{
 };
 use reifydb_evaluate::stack::{ClosureValue, Variable, strip_dollar_prefix};
 use reifydb_rql::instruction::{CompiledClosure, CompiledFunction};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -41,6 +42,7 @@ impl<'a> Vm<'a> {
 		result: Variable,
 		return_type: Option<&TypeConstraint>,
 		name: &Fragment,
+		statement: &StatementContext,
 	) -> Result<Variable, ValueError> {
 		let Some(declared) = return_type else {
 			return Ok(result);
@@ -49,7 +51,7 @@ impl<'a> Vm<'a> {
 			Variable::Columns {
 				batch: columns,
 			} => {
-				let ctx = self.eval_ctx();
+				let ctx = self.eval_ctx(statement);
 				let coerced: Vec<(FieldRef, ArrayRef)> = user_columns(&columns)
 					.map(|(field, array)| {
 						let casted = cast_to_declared_return_type(
@@ -68,19 +70,27 @@ impl<'a> Vm<'a> {
 		}
 	}
 
-	fn coerce_value(&self, value: Value, target: &ValueType, fragment: Fragment) -> Result<Value, ValueError> {
+	fn coerce_value(
+		&self,
+		value: Value,
+		target: &ValueType,
+		fragment: Fragment,
+		statement: &StatementContext,
+	) -> Result<Value, ValueError> {
 		match (value, target) {
-			(Value::Any(inner), ValueType::List(_)) => self.coerce_value(*inner, target, fragment),
+			(Value::Any(inner), ValueType::List(_)) => {
+				self.coerce_value(*inner, target, fragment, statement)
+			}
 			(Value::List(items), ValueType::List(item)) => Ok(Value::List(
 				items.into_iter()
-					.map(|value| self.coerce_value(value, item, fragment.clone()))
+					.map(|value| self.coerce_value(value, item, fragment.clone(), statement))
 					.collect::<Result<Vec<_>, ValueError>>()?,
 			)),
 			(value, target) => {
 				let mut data = ColumnBuilder::with_capacity(value.get_type(), 1);
 				data.push_value(value);
 				let data = data.finish("value");
-				let ctx = self.eval_ctx();
+				let ctx = self.eval_ctx(statement);
 				let cast = cast_column_data(
 					&ctx,
 					&ColumnView::try_from(&data)?,

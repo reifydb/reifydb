@@ -71,6 +71,7 @@ pub(crate) fn run_query_plan(
 		symbols: symbols.clone(),
 		identity,
 		memory: query_budget(services),
+		statement: txn.context().statement,
 	});
 
 	let mut query_node = compile(plan, txn, context.clone());

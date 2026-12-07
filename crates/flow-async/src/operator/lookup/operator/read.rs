@@ -12,6 +12,7 @@ use reifydb_core::{
 	value::{batch::empty_batch, column::factory::none},
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
 	value::{partition::Partition, row_number::RowNumber, system_columns::resolve_column},
@@ -35,6 +36,7 @@ impl LookupOperator {
 		partitions: &PartitionLookup,
 		reads: &mut ChangeReads,
 		columns: &RecordBatch,
+		statement: &StatementContext,
 	) -> Result<Vec<RowKey>, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
@@ -45,6 +47,7 @@ impl LookupOperator {
 			symbols: &self.config.ctx.symbols,
 			routines: &self.config.routines,
 			runtime_context: &self.config.runtime_context,
+			statement,
 			identity: self.config.ctx.identity,
 			batch: empty_batch(),
 			row_count: 1,

@@ -33,12 +33,12 @@ use crate::transaction::operation::{
 	table::TableDml,
 };
 
-fn ringbuffer_change(ringbuffer: &RingBuffer, diffs: SmallVec<[Diff; 4]>) -> Change {
+fn ringbuffer_change(ringbuffer: &RingBuffer, diffs: SmallVec<[Diff; 4]>, changed_at: DateTime) -> Change {
 	Change {
 		origin: ChangeOrigin::Object(ObjectId::ringbuffer(ringbuffer.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs,
-		changed_at: DateTime::default(),
+		changed_at,
 	}
 }
 
@@ -48,6 +48,7 @@ fn build_ringbuffer_write_change(
 	ids: &[RowNumber],
 	rows: &[EncodedBytes],
 	evicted: &[Option<Evicted>],
+	changed_at: DateTime,
 ) -> Result<Change, ValueError> {
 	let mut diffs: SmallVec<[Diff; 4]> = SmallVec::new();
 	let (victim_ids, victim_rows): (Vec<RowNumber>, Vec<EncodedBytes>) =
@@ -56,7 +57,7 @@ fn build_ringbuffer_write_change(
 		diffs.push(Diff::remove(from_encoded_bytes(shape, &victim_ids, &victim_rows)?));
 	}
 	diffs.push(Diff::insert(from_encoded_bytes(shape, ids, rows)?));
-	Ok(ringbuffer_change(ringbuffer, diffs))
+	Ok(ringbuffer_change(ringbuffer, diffs, changed_at))
 }
 
 fn build_ringbuffer_update_change(
@@ -65,10 +66,12 @@ fn build_ringbuffer_update_change(
 	ids: &[RowNumber],
 	pres: &[EncodedBytes],
 	posts: &[EncodedBytes],
+	changed_at: DateTime,
 ) -> Result<Change, ValueError> {
 	Ok(ringbuffer_change(
 		ringbuffer,
 		smallvec![Diff::update(from_encoded_bytes(shape, ids, pres)?, from_encoded_bytes(shape, ids, posts)?)],
+		changed_at,
 	))
 }
 
@@ -77,8 +80,9 @@ fn build_ringbuffer_remove_change(
 	shape: &RowShape,
 	ids: &[RowNumber],
 	rows: &[EncodedBytes],
+	changed_at: DateTime,
 ) -> Result<Change, ValueError> {
-	Ok(ringbuffer_change(ringbuffer, smallvec![Diff::remove(from_encoded_bytes(shape, ids, rows)?)]))
+	Ok(ringbuffer_change(ringbuffer, smallvec![Diff::remove(from_encoded_bytes(shape, ids, rows)?)], changed_at))
 }
 
 pub(crate) fn write_rows<T: TableDml>(
@@ -156,7 +160,10 @@ pub(crate) fn write_rows<T: TableDml>(
 	let object = ObjectId::ringbuffer(ringbuffer.id);
 	txn.touch_flow_object(object);
 	if txn.wants_flow_diff(object) {
-		txn.track_flow_change(build_ringbuffer_write_change(ringbuffer, shape, ids, &written, evicted)?);
+		let changed_at = txn.transaction().context().statement.time;
+		txn.track_flow_change(build_ringbuffer_write_change(
+			ringbuffer, shape, ids, &written, evicted, changed_at,
+		)?);
 	}
 
 	Ok(written)
@@ -207,7 +214,10 @@ pub(crate) fn update_rows<T: TableDml>(
 	let object = ObjectId::ringbuffer(ringbuffer.id);
 	txn.touch_flow_object(object);
 	if txn.wants_flow_diff(object) {
-		txn.track_flow_change(build_ringbuffer_update_change(ringbuffer, &shape, ids, pres, &posts)?);
+		let changed_at = txn.transaction().context().statement.time;
+		txn.track_flow_change(build_ringbuffer_update_change(
+			ringbuffer, &shape, ids, pres, &posts, changed_at,
+		)?);
 	}
 
 	Ok(posts)
@@ -254,7 +264,8 @@ pub(crate) fn remove_rows<T: TableDml>(
 	txn.touch_flow_object(object);
 	if txn.wants_flow_diff(object) {
 		let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns);
-		txn.track_flow_change(build_ringbuffer_remove_change(ringbuffer, &shape, ids, &removed)?);
+		let changed_at = txn.transaction().context().statement.time;
+		txn.track_flow_change(build_ringbuffer_remove_change(ringbuffer, &shape, ids, &removed, changed_at)?);
 	}
 
 	Ok(())

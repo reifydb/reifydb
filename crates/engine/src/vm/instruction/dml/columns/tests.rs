@@ -386,6 +386,7 @@ fn fixture(specs: &[Spec]) -> Fixture {
 		symbols: SymbolTable::new(),
 		identity: IdentityId::system(),
 		memory: query_budget(&services),
+		statement: txn.context().statement,
 	};
 	Fixture {
 		services,

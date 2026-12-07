@@ -28,6 +28,7 @@ use reifydb_core::{
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress, apply_series_metadata_after_delete};
 use reifydb_rql::{nodes::mutate::DeleteSeriesNode, query::QueryPlan};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -127,7 +128,7 @@ pub(crate) fn delete_series(
 		let cols = decode_rows_to_columns(&shape, &returned_rows)?;
 		let cols = decode_returning_dictionaries(services, txn, &series.columns, cols)?;
 		let cols = with_pre_image(cols.clone(), &cols)?;
-		return evaluate_returning(services, symbols, returning_exprs, cols, caller);
+		return evaluate_returning(services, symbols, returning_exprs, cols, caller, &txn.context().statement);
 	}
 	delete_series_result(namespace.name(), &series.name, deleted_count)
 }
@@ -162,7 +163,7 @@ fn run_series_delete_with_input(
 	has_returning: bool,
 	caller: IdentityId,
 ) -> Result<SeriesDeleteOutcome, ValueError> {
-	let context = build_series_delete_query_context(exec, target, params, caller);
+	let context = build_series_delete_query_context(exec, target, params, caller, txn.context().statement);
 	let mut input_node = compile_series_delete_input(txn, input_plan, &context)?;
 	drive_series_delete_input(exec, txn, &mut input_node, &context, target, has_tag, has_returning)
 }
@@ -173,6 +174,7 @@ fn build_series_delete_query_context(
 	target: &SeriesTarget<'_>,
 	params: &Params,
 	identity: IdentityId,
+	statement: StatementContext,
 ) -> QueryContext {
 	let series = target.series;
 	let namespace_ident = Fragment::internal(target.namespace.name());
@@ -187,6 +189,7 @@ fn build_series_delete_query_context(
 		symbols: exec.symbols.clone(),
 		identity,
 		memory: query_budget(exec.services),
+		statement,
 	}
 }
 

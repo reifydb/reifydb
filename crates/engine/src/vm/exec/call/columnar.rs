@@ -19,6 +19,7 @@ use reifydb_routine_abi::{
 	value_call::{call_value, result_type},
 };
 use reifydb_rql::{instruction::Instruction, nodes::FunctionParameter};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_single_threaded)]
 use reifydb_value::error::{ProcedureErrorKind, TypeError};
@@ -66,7 +67,8 @@ impl<'a> Vm<'a> {
 		if !self.resolves_to_plain_function(services, tx, func_name)? {
 			return Ok(false);
 		}
-		self.call_plain_function_columnar(services, arity, name, func_name)?;
+		let statement = tx.context().statement;
+		self.call_plain_function_columnar(services, arity, name, func_name, &statement)?;
 		Ok(true)
 	}
 
@@ -94,6 +96,7 @@ impl<'a> Vm<'a> {
 		arity: usize,
 		name: &Fragment,
 		func_name: &str,
+		statement: &StatementContext,
 	) -> Result<(), ValueError> {
 		let function = services.routines.get_function(func_name).ok_or_else(|| {
 			ValueError::from(EngineError::UnknownCallable {
@@ -114,6 +117,7 @@ impl<'a> Vm<'a> {
 			identity,
 			row_count,
 			runtime_context: &services.runtime_context,
+			statement,
 			input_types: &input_types,
 		};
 		check_lengths(&fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;
@@ -246,8 +250,9 @@ impl<'a> Vm<'a> {
 		&self,
 		parameters: &[FunctionParameter],
 		arguments: Vec<(FieldRef, ArrayRef)>,
+		statement: &StatementContext,
 	) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
-		let ctx = self.eval_ctx();
+		let ctx = self.eval_ctx(statement);
 		parameters
 			.iter()
 			.zip(arguments)
@@ -287,7 +292,8 @@ impl<'a> Vm<'a> {
 		return_type: Option<&TypeConstraint>,
 		name: &Fragment,
 	) -> Result<(), ValueError> {
-		let arguments = self.cast_arguments(parameters, arg_columns)?;
+		let statement = tx.context().statement;
+		let arguments = self.cast_arguments(parameters, arg_columns, &statement)?;
 		let saved_ip = self.ip;
 		let saved_pending_return = self.pending_return.take();
 		let saved_returned_mask = self.returned_mask.take();
@@ -320,7 +326,7 @@ impl<'a> Vm<'a> {
 		self.returned_mask = saved_returned_mask;
 		self.udf_call = saved_udf_call;
 		let _ = self.symbols.exit_scope();
-		let coerced = self.coerce_return_value(stack_value, return_type, name)?;
+		let coerced = self.coerce_return_value(stack_value, return_type, name, &statement)?;
 		self.stack.push(coerced);
 		Ok(())
 	}
@@ -337,7 +343,8 @@ impl<'a> Vm<'a> {
 		name: &Fragment,
 		return_type: Option<&TypeConstraint>,
 	) -> Result<(), ValueError> {
-		let arg_columns = self.cast_arguments(parameters, arg_columns)?;
+		let statement = tx.context().statement;
+		let arg_columns = self.cast_arguments(parameters, arg_columns, &statement)?;
 		let arg_views = arg_columns.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
 		let row_count = arg_columns.first().map(|c| c.1.len()).unwrap_or(0);
 		let mut results: Vec<Value> = Vec::with_capacity(row_count);
@@ -375,9 +382,13 @@ impl<'a> Vm<'a> {
 		}
 
 		let result_col = match return_type {
-			Some(declared) => {
-				declared_return_column(&self.eval_ctx(), results, declared, name.text(), name)?
-			}
+			Some(declared) => declared_return_column(
+				&self.eval_ctx(&statement),
+				results,
+				declared,
+				name.text(),
+				name,
+			)?,
 			None => untyped_return_column(results, name.text(), name)?,
 		};
 		self.stack.push(Variable::columns(batch(vec![result_col])?));

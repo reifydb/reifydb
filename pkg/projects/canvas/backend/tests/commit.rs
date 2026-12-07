@@ -8,7 +8,7 @@ use reifydb::{
 	auth::service::AuthResponse,
 	core::value::column::factory,
 	routine::abi::{context::FunctionContext, error::RoutineError, registry::Routines},
-	runtime::context::RuntimeContext,
+	runtime::context::{RuntimeContext, statement::StatementContext},
 	server,
 	value::{
 		fragment::Fragment,
@@ -421,11 +421,15 @@ fn a_prepared_paint_still_refuses_ragged_arguments() {
 	let registry = routines(Routines::builder()).configure();
 	let paint = registry.get_scalar_function("canvas::paint").expect("canvas::paint is registered");
 	let runtime = RuntimeContext::testing(0, 0);
+	let statement = StatementContext {
+		time: runtime.clock.now(),
+	};
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("canvas::paint"),
 		identity: IdentityId::root(),
 		row_count: 3,
 		runtime_context: &runtime,
+		statement: &statement,
 		input_types: &[],
 	};
 	let edit = Value::Blob(Blob::new(encode_edit(0, 0, &[(0, 1)])));

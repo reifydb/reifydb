@@ -182,7 +182,7 @@ pub(crate) fn project_returning(
 	user.push(factory::bool(QUEUE_CREATED_COLUMN, returned.iter().map(|row| row.created)));
 	let columns = rebuild_with_user_columns(&columns, user)?;
 
-	evaluate_returning(services, symbols, returning_exprs, columns, caller)
+	evaluate_returning(services, symbols, returning_exprs, columns, caller, &txn.context().statement)
 }
 
 pub(crate) fn declared_key_indices(queue: &Queue) -> Result<Option<Vec<usize>>, ValueError> {

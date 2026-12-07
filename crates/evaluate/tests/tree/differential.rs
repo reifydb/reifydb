@@ -391,7 +391,9 @@ fn per_value_arithmetic_answers_what_the_one_row_kernel_answers() {
 									"{left_type} {op} {right_type}, policy {policy}: {left:?} {op} {right:?}"
 								)
 							},
-							answer_of(tree.eval(&row_of(&tree, &input, index))),
+							answer_of(
+								tree.eval(&row_of(&tree, &input, index), ctx.statement),
+							),
 							answer(kernel),
 						);
 					}
@@ -449,7 +451,9 @@ fn an_untyped_none_side_answers_what_the_one_row_kernel_answers() {
 									"{value_type} {op} untyped none (none on left {none_on_left}), policy {policy}: {value:?}"
 								)
 							},
-							answer_of(tree.eval(&row_of(&tree, &input, index))),
+							answer_of(
+								tree.eval(&row_of(&tree, &input, index), ctx.statement),
+							),
 							answer(kernel),
 						);
 					}
@@ -482,7 +486,7 @@ fn per_value_prefix_answers_what_the_one_row_kernel_answers() {
 				let kernel = prefix_apply(&one_row(&field, value_type, value), &operator, &fragment);
 				tally.check(
 					|| format!("{operator} {value_type}: {value:?}"),
-					answer_of(tree.eval(&row_of(&tree, &input, index))),
+					answer_of(tree.eval(&row_of(&tree, &input, index), ctx.statement)),
 					answer(kernel),
 				);
 			}
@@ -517,7 +521,7 @@ fn per_value_compare_answers_what_the_one_row_kernel_answers() {
 					);
 					tally.check(
 						|| format!("{left_type} {op} {right_type}: {left:?} {op} {right:?}"),
-						answer_of(tree.eval(&row_of(&tree, &input, index))),
+						answer_of(tree.eval(&row_of(&tree, &input, index), ctx.statement)),
 						answer(kernel),
 					);
 				}
@@ -578,7 +582,7 @@ fn a_decimal_cell_at_another_scale_is_read_at_the_declared_scale() {
 									"{value_type} {op} {value_type}, policy {policy}: {left:?} {op} {right:?}"
 								)
 							},
-							answer_of(tree.eval(&row)),
+							answer_of(tree.eval(&row, ctx.statement)),
 							answer(kernel),
 						);
 					}

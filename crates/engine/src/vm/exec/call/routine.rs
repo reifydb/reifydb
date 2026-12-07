@@ -83,11 +83,13 @@ impl<'a> Vm<'a> {
 			.map(|value_type| (value_type.inner_type().clone(), value_type.is_option()))
 			.collect();
 		let identity = self.identity;
+		let statement = ctx.tx.context().statement;
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
 			row_count: 1,
 			runtime_context: &ctx.services.runtime_context,
+			statement: &statement,
 			input_types: &input_types,
 		};
 		let rows = generator.generate(&mut fn_ctx, &args).map_err(|e| e.with_context(name.clone(), false))?;
@@ -115,11 +117,13 @@ impl<'a> Vm<'a> {
 		let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
 		let declared = result_type(function.as_ref(), &input_types);
 		let identity = self.identity;
+		let statement = ctx.tx.context().statement;
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
 			row_count: 1,
 			runtime_context: &ctx.services.runtime_context,
+			statement: &statement,
 			input_types: &input_types,
 		};
 		let value = call_value(function.as_ref(), &mut fn_ctx, &args, None, &declared)

@@ -107,7 +107,14 @@ pub(crate) fn delete_ringbuffer(
 		let columns = decode_rows_to_columns(&shape, &returned_rows)?;
 		let columns = decode_returning_dictionaries(services, txn, &ringbuffer.columns, columns)?;
 		let columns = with_pre_image(columns.clone(), &columns)?;
-		return evaluate_returning(services, symbols, returning_exprs, columns, caller);
+		return evaluate_returning(
+			services,
+			symbols,
+			returning_exprs,
+			columns,
+			caller,
+			&txn.context().statement,
+		);
 	}
 	delete_ringbuffer_result(namespace.name(), &ringbuffer.name, deleted_count)
 }
@@ -164,6 +171,7 @@ fn collect_rows_for_ringbuffer_delete(
 			symbols: exec.symbols.clone(),
 			identity: caller,
 			memory: query_budget(exec.services),
+			statement: txn.context().statement,
 		}),
 	);
 
@@ -175,6 +183,7 @@ fn collect_rows_for_ringbuffer_delete(
 		symbols: exec.symbols.clone(),
 		identity: caller,
 		memory: query_budget(exec.services),
+		statement: txn.context().statement,
 	};
 	input_node.initialize(txn, &context)?;
 

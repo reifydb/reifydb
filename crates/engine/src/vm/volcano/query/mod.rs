@@ -16,6 +16,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_extension::transform::context::TransformContext;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,
@@ -78,6 +79,7 @@ pub struct QueryContext {
 	pub symbols: SymbolTable,
 	pub identity: IdentityId,
 	pub memory: Arc<MemoryBudget>,
+	pub statement: StatementContext,
 }
 
 impl QueryNode for Box<dyn QueryNode> {
@@ -115,6 +117,7 @@ pub fn eval_context_from_query<'a>(ctx: &'a QueryContext) -> EvalContext<'a> {
 		symbols: &ctx.symbols,
 		routines: &ctx.services.routines,
 		runtime_context: &ctx.services.runtime_context,
+		statement: &ctx.statement,
 		identity: ctx.identity,
 	}
 }
@@ -129,6 +132,7 @@ pub fn eval_context_from_transform<'a>(ctx: &'a TransformContext<'a>, stored: &'
 		symbols: &stored.symbols,
 		routines: &stored.services.routines,
 		runtime_context: ctx.runtime_context,
+		statement: &ctx.statement,
 		identity: stored.identity,
 	}
 }

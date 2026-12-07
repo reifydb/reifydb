@@ -9,7 +9,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::expression::context::EvalContext;
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	value::system_columns::{SystemColumn, is_system_field, keep_system_columns},
@@ -40,12 +40,14 @@ pub fn schema_context<'a>(
 	routines: &'a Routines,
 	runtime_context: &'a RuntimeContext,
 	ctx: &'a FlowContext,
+	statement: &'a StatementContext,
 ) -> EvalContext<'a> {
 	EvalContext {
 		params: &ctx.params,
 		symbols: &ctx.symbols,
 		routines,
 		runtime_context,
+		statement,
 		identity: ctx.identity,
 		batch: parent.map(|parent| RecordBatch::new_empty(parent.clone())).unwrap_or_else(empty_batch),
 		row_count: 1,

@@ -22,6 +22,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::nodes::mutate::InsertQueueNode;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -81,7 +82,8 @@ pub(crate) fn insert_queue(
 		queue: &queue,
 	};
 
-	let context = build_insert_queue_query_context(services, &target_data, symbols, caller);
+	let context =
+		build_insert_queue_query_context(services, &target_data, symbols, caller, txn.context().statement);
 	let fragments = InputFragments::of(&input);
 	let mut input_node = compile(*input, txn, context.clone());
 	input_node.initialize(txn, &context)?;
@@ -195,6 +197,7 @@ fn build_insert_queue_query_context(
 	target: &QueueTarget<'_>,
 	symbols: &SymbolTable,
 	identity: IdentityId,
+	statement: StatementContext,
 ) -> Arc<QueryContext> {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -208,6 +211,7 @@ fn build_insert_queue_query_context(
 		symbols: symbols.clone(),
 		identity,
 		memory: query_budget(services),
+		statement,
 	})
 }
 

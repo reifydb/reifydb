@@ -36,7 +36,7 @@ use reifydb_routine::function::math::{
 	},
 };
 use reifydb_routine_abi::{Function, context::FunctionContext};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, identity::IdentityId},
@@ -46,11 +46,15 @@ const ROWS: usize = 5;
 
 fn ctx(row_count: usize) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("math"),
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

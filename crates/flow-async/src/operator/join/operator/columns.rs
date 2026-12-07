@@ -64,6 +64,7 @@ impl JoinOperator {
 			symbols: &self.ctx.symbols,
 			routines: &self.routines,
 			runtime_context: &self.runtime_context,
+			statement: &self.statement,
 			identity: self.ctx.identity,
 			batch: empty_batch(),
 			row_count: 1,

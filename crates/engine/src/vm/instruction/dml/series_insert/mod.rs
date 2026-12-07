@@ -103,6 +103,7 @@ pub(crate) fn insert_series(
 		&params,
 		symbols,
 		caller,
+		txn.context().statement,
 	);
 	let fragments = InputFragments::of(&input);
 	let mut input_node = compile(*input, txn, context.clone());
@@ -359,7 +360,14 @@ fn finalize_series_insert(
 		let columns = decode_rows_to_columns(shape, returned_rows)?;
 		let columns = decode_returning_dictionaries(services, txn, &series.columns, columns)?;
 		let columns = with_absent_pre_image(columns)?;
-		return evaluate_returning(services, symbols, returning_exprs, columns, caller);
+		return evaluate_returning(
+			services,
+			symbols,
+			returning_exprs,
+			columns,
+			caller,
+			&txn.context().statement,
+		);
 	}
 	insert_series_result(namespace.name(), &series.name, inserted_count)
 }

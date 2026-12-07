@@ -21,7 +21,7 @@ use reifydb_flow::{
 	operator::source::decode_change,
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
@@ -110,6 +110,9 @@ pub fn apply_aggregate_engine(
 	host: &mut dyn HostContext,
 	change: Change,
 ) -> Result<Change, ValueError> {
+	core.statement = StatementContext {
+		time: change.changed_at,
+	};
 	let kinds = core.slot_kinds.clone().expect("aggregate requires representable slot kinds");
 
 	let mut routing = Routing::default();

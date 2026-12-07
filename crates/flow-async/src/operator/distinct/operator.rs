@@ -31,7 +31,7 @@ use reifydb_core::{
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 use tracing::instrument;
 
@@ -206,7 +206,11 @@ impl DistinctPlan {
 	}
 
 	#[instrument(name = "flow::operator::distinct::batch_hashes", level = "trace", skip_all, fields(diffs = diffs.len()))]
-	fn batch_hashes(&self, diffs: &[Diff]) -> Result<(Vec<Hash128>, Vec<DiffHashes>), ValueError> {
+	fn batch_hashes(
+		&self,
+		diffs: &[Diff],
+		statement: &StatementContext,
+	) -> Result<(Vec<Hash128>, Vec<DiffHashes>), ValueError> {
 		let mut touched: Vec<Hash128> = Vec::new();
 		let mut seen: HashSet<Hash128> = HashSet::new();
 		let mut per_diff: Vec<DiffHashes> = Vec::with_capacity(diffs.len());
@@ -222,16 +226,16 @@ impl DistinctPlan {
 				Diff::Insert {
 					post,
 					..
-				} => (Vec::new(), self.compute_hashes(post)?),
+				} => (Vec::new(), self.compute_hashes(post, statement)?),
 				Diff::Update {
 					pre,
 					post,
 					..
-				} => (self.compute_hashes(pre)?, self.compute_hashes(post)?),
+				} => (self.compute_hashes(pre, statement)?, self.compute_hashes(post, statement)?),
 				Diff::Remove {
 					pre,
 					..
-				} => (self.compute_hashes(pre)?, Vec::new()),
+				} => (self.compute_hashes(pre, statement)?, Vec::new()),
 			};
 			fold(&pre_hashes, &mut touched);
 			fold(&post_hashes, &mut touched);
@@ -261,7 +265,10 @@ impl HostOperator for DistinctOperator {
 		let change = decode_change(host, change)?;
 		let plan = &self.plan;
 		let operator_id = plan.operator;
-		let (ordered, diff_hashes) = plan.batch_hashes(&change.diffs)?;
+		let statement = StatementContext {
+			time: change.changed_at,
+		};
+		let (ordered, diff_hashes) = plan.batch_hashes(&change.diffs, &statement)?;
 
 		let groups: HashMap<Hash128, GroupId> =
 			ordered.iter().map(|hash| (*hash, GroupId::hashed(*hash))).collect();

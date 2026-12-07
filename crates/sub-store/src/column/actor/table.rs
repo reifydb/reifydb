@@ -28,11 +28,14 @@ use reifydb_engine::{
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_runtime::actor::{
-	context::Context,
-	system::ActorConfig,
-	timers::TimerHandle,
-	traits::{Actor, Directive},
+use reifydb_runtime::{
+	actor::{
+		context::Context,
+		system::ActorConfig,
+		timers::TimerHandle,
+		traits::{Actor, Directive},
+	},
+	context::statement::StatementContext,
 };
 use reifydb_store_column::{block::BlockData, compress::Compressor, device::BlockFileKey, store::ColumnStore};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, query::QueryTransaction};
@@ -179,14 +182,14 @@ impl TableMaterializationActor {
 				table.id
 			);
 		}
-		let context = self.build_query_context();
+		let context = self.build_query_context(query_txn.context().statement);
 		let batches = self.scan_table_batches(query_txn, table, &context)?;
 		let data = Arc::new(self.build_column_block(table, batches, version)?);
 		self.store_table_block(table, version, data)
 	}
 
 	#[inline]
-	fn build_query_context(&self) -> Arc<QueryContext> {
+	fn build_query_context(&self, statement: StatementContext) -> Arc<QueryContext> {
 		let services = self.engine.services();
 		let memory = query_budget(&services);
 		Arc::new(QueryContext {
@@ -197,6 +200,7 @@ impl TableMaterializationActor {
 			symbols: SymbolTable::new(),
 			identity: IdentityId::system(),
 			memory,
+			statement,
 		})
 	}
 

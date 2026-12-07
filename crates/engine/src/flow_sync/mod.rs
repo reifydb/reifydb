@@ -186,11 +186,12 @@ impl Emit for FlowTransaction<'_> {
 		let object = ObjectId::view(view);
 		self.tx.touch_flow_object(object);
 		if self.tx.wants_flow_diff(object) {
+			let changed_at = self.tx.context().statement.time;
 			self.tx.track_flow_change(Change {
 				origin: ChangeOrigin::Object(object),
 				diffs: smallvec![diff],
 				version: ChangeVersion::from(CommitVersion(0)),
-				changed_at: DateTime::default(),
+				changed_at,
 			});
 		}
 		Ok(())

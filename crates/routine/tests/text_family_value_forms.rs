@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::slice::from_ref;
+use std::{slice::from_ref, sync::LazyLock};
 
 use reifydb_core::value::column::factory::from_many;
 use reifydb_routine::function::{
@@ -23,18 +23,22 @@ use reifydb_routine::function::{
 	uuid::{v4::UuidV4, v7::UuidV7},
 };
 use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::RoutineError};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
 };
 
 fn ctx<'a>(runtime: &'a RuntimeContext, identity: IdentityId) -> FunctionContext<'a> {
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RuntimeContext::testing(0, 0).clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("routine"),
 		identity,
 		row_count: 1,
 		runtime_context: runtime,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

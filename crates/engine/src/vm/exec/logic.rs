@@ -15,6 +15,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::{stack::Variable, tree::ResolvedExpr};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -25,7 +26,7 @@ use super::comparison::operand;
 use crate::vm::vm::Vm;
 
 impl<'a> Vm<'a> {
-	pub(crate) fn exec_between(&mut self) -> Result<(), ValueError> {
+	pub(crate) fn exec_between(&mut self, statement: &StatementContext) -> Result<(), ValueError> {
 		let upper = self.pop_as_column()?;
 		let lower = self.pop_as_column()?;
 		let value = self.pop_as_column()?;
@@ -37,13 +38,18 @@ impl<'a> Vm<'a> {
 			}
 		}
 		let operands = batch(vec![rename(value, "value"), rename(lower, "lower"), rename(upper, "upper")])?;
-		let ctx = self.eval_ctx();
+		let ctx = self.eval_ctx(statement);
 		let result = self.membership.between.evaluate(&ctx.with_eval(operands, row_count))?;
 		self.stack.push(Variable::columns(batch(vec![rename(result, fragment.text())])?));
 		Ok(())
 	}
 
-	pub(crate) fn exec_in_list(&mut self, count: u16, negated: bool) -> Result<(), ValueError> {
+	pub(crate) fn exec_in_list(
+		&mut self,
+		count: u16,
+		negated: bool,
+		statement: &StatementContext,
+	) -> Result<(), ValueError> {
 		let mut items = Vec::with_capacity(count as usize);
 		for _ in 0..count {
 			items.push(self.pop_as_column()?);
@@ -61,17 +67,17 @@ impl<'a> Vm<'a> {
 		}
 		let operands = batch(operands)?;
 		self.membership.in_list.entry((count, negated)).or_insert_with(|| in_list(count, negated));
-		let ctx = self.eval_ctx();
+		let ctx = self.eval_ctx(statement);
 		let result =
 			self.membership.in_list[&(count, negated)].evaluate(&ctx.with_eval(operands, row_count))?;
 		self.stack.push(Variable::columns(batch(vec![rename(result, fragment.text())])?));
 		Ok(())
 	}
 
-	pub(crate) fn exec_cast(&mut self, target: &ValueType) -> Result<(), ValueError> {
+	pub(crate) fn exec_cast(&mut self, target: &ValueType, statement: &StatementContext) -> Result<(), ValueError> {
 		let col = self.pop_as_column()?;
 		let frag = Fragment::internal("vm_cast");
-		let ctx = self.eval_ctx();
+		let ctx = self.eval_ctx(statement);
 		let cast = cast_column_data(&ctx, &ColumnView::try_from(&col)?, target.clone(), frag.clone())?;
 		self.stack.push(Variable::columns(batch(vec![cast])?));
 		Ok(())

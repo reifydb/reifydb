@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use reifydb_core::value::column::{builder::ColumnBuilder, view::group_by::GroupId};
 use reifydb_routine::function::math::count::Count;
 use reifydb_routine_abi::{Function, context::FunctionContext};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
@@ -14,11 +14,15 @@ use reifydb_value::{
 
 fn ctx() -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("call"),
 		identity: IdentityId::root(),
 		row_count: 0,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

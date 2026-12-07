@@ -41,6 +41,7 @@ use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
 use reifydb_policy::enforce::CompiledWritePolicies;
 use reifydb_rql::nodes::mutate::UpdateSeriesNode;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::{
 	interceptor::{WithInterceptors, series_row::SeriesRowInterceptor},
 	transaction::Transaction,
@@ -53,7 +54,6 @@ use reifydb_value::{
 	value::{
 		Value,
 		column_view::ColumnView,
-		datetime::DateTime,
 		identity::IdentityId,
 		partition::Partition,
 		row_number::RowNumber,
@@ -113,7 +113,14 @@ pub(crate) fn update_series(
 		namespace: &namespace,
 		series: &series,
 	};
-	let context = build_update_series_query_context(services, &target_data, &params, symbols, caller);
+	let context = build_update_series_query_context(
+		services,
+		&target_data,
+		&params,
+		symbols,
+		caller,
+		txn.context().statement,
+	);
 	let fragments = InputFragments::of(&input);
 	let mut input_node = compile(*input, txn, Arc::new(context.clone()));
 	input_node.initialize(txn, &context)?;
@@ -320,7 +327,7 @@ pub(crate) fn update_series(
 		let pre_cols = decode_rows_to_columns(&shape, &pre_rows)?;
 		let pre_cols = decode_returning_dictionaries(services, txn, &series.columns, pre_cols)?;
 		let cols = with_pre_image(cols, &pre_cols)?;
-		return evaluate_returning(services, symbols, returning_exprs, cols, caller);
+		return evaluate_returning(services, symbols, returning_exprs, cols, caller, &txn.context().statement);
 	}
 	update_series_result(namespace.name(), &series.name, updated_count)
 }
@@ -350,6 +357,7 @@ fn build_update_series_query_context(
 	params: &Params,
 	symbols: &SymbolTable,
 	identity: IdentityId,
+	statement: StatementContext,
 ) -> QueryContext {
 	let namespace_ident = Fragment::internal(target.namespace.name());
 	let resolved_namespace = ResolvedNamespace::new(namespace_ident, target.namespace.clone());
@@ -363,6 +371,7 @@ fn build_update_series_query_context(
 		symbols: symbols.clone(),
 		identity,
 		memory: query_budget(services),
+		statement,
 	}
 }
 
@@ -428,11 +437,12 @@ fn track_series_update_flow_change(
 
 	let pre = with_series_stamps(pre_columns, &updated.row_numbers, &updated.pres)?;
 	let post = with_series_stamps(post_columns, &updated.row_numbers, &updated.posts)?;
+	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs: smallvec![Diff::update(pre, post)],
-		changed_at: DateTime::default(),
+		changed_at,
 	});
 	Ok(())
 }

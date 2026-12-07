@@ -13,7 +13,7 @@ use reifydb_routine_abi::{
 	Accumulator, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo, broadcast::row_of,
 	context::FunctionContext, error::RoutineError, parity,
 };
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
@@ -205,11 +205,15 @@ fn every_call_is_counted_and_every_disagreeing_row_gets_one_line() {
 		env::set_var("W4_PARITY_LOG", &path);
 	}
 	let runtime = RuntimeContext::testing(0, 0);
+	let statement = StatementContext {
+		time: runtime.clock.now(),
+	};
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("parity"),
 		identity: IdentityId::root(),
 		row_count: 5,
 		runtime_context: &runtime,
+		statement: &statement,
 		input_types: &[],
 	};
 	let args = [int32_column(&[

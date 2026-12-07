@@ -12,6 +12,7 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_flow::{error::FlowGraphError, operator::source::mark_diffs};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration},
@@ -65,6 +66,9 @@ impl HostOperator for LookupOperator {
 		let mut result = Vec::with_capacity(change.diffs.len());
 		let mut reads = ChangeReads::default();
 		let mut admitted = None;
+		let statement = StatementContext {
+			time: change.changed_at,
+		};
 		for diff in change.diffs {
 			let origin = diff.origin().cloned().unwrap_or_else(|| parent_origin.clone());
 			if self.is_right(&origin) {
@@ -85,7 +89,14 @@ impl HostOperator for LookupOperator {
 					if let Some((_, post)) =
 						self.drop_sealed(host, &mut admitted, None, post, &self.sealed_inserts)?
 					{
-						self.apply_insert(host, &post, source, &mut reads, &mut result)?
+						self.apply_insert(
+							host,
+							&post,
+							source,
+							&mut reads,
+							&statement,
+							&mut result,
+						)?
 					}
 				}
 				Diff::Remove {
@@ -110,7 +121,15 @@ impl HostOperator for LookupOperator {
 						post,
 						&self.sealed_updates,
 					)? {
-						self.apply_update(host, &pre, &post, source, &mut reads, &mut result)?
+						self.apply_update(
+							host,
+							&pre,
+							&post,
+							source,
+							&mut reads,
+							&statement,
+							&mut result,
+						)?
 					}
 				}
 			}

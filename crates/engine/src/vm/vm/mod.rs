@@ -21,7 +21,7 @@ use reifydb_evaluate::{
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::instruction::Instruction;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -150,12 +150,13 @@ impl<'a> Vm<'a> {
 		}
 	}
 
-	pub(crate) fn eval_ctx(&self) -> EvalContext<'_> {
+	pub(crate) fn eval_ctx<'s>(&'s self, statement: &'s StatementContext) -> EvalContext<'s> {
 		EvalContext {
 			params: self.params,
 			symbols: &self.symbols,
 			routines: self.routines,
 			runtime_context: self.runtime_context,
+			statement,
 			identity: self.identity,
 			batch: empty_batch(),
 			row_count: self.batch_size,

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_value::value::identity::IdentityId;
 
-use crate::context::RuntimeContext;
+use crate::context::{RuntimeContext, statement::StatementContext};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IdentityContext {
@@ -17,16 +17,21 @@ pub struct IdentityContext {
 pub struct TransactionContext {
 	pub identity: IdentityContext,
 	pub runtime: RuntimeContext,
+	pub statement: StatementContext,
 }
 
 impl TransactionContext {
 	pub fn new(identity: IdentityId, runtime: RuntimeContext) -> Self {
+		let statement = StatementContext {
+			time: runtime.clock.now(),
+		};
 		Self {
 			identity: IdentityContext {
 				session: identity,
 				current: identity,
 			},
 			runtime,
+			statement,
 		}
 	}
 
@@ -41,6 +46,15 @@ impl TransactionContext {
 				current: id,
 			},
 			runtime: self.runtime.clone(),
+			statement: self.statement,
+		})
+	}
+
+	pub fn with_statement(self: &Arc<Self>, statement: StatementContext) -> Arc<Self> {
+		Arc::new(Self {
+			identity: self.identity,
+			runtime: self.runtime.clone(),
+			statement,
 		})
 	}
 }

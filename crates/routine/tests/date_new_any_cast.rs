@@ -8,7 +8,7 @@ use arrow_schema::FieldRef;
 use reifydb_core::value::column::builder::ColumnBuilder;
 use reifydb_routine::function::date::new::DateNew;
 use reifydb_routine_abi::{Routine, context::FunctionContext};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, column_view::ColumnView, identity::IdentityId},
@@ -16,11 +16,15 @@ use reifydb_value::{
 
 fn ctx() -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("date::new"),
 		identity: IdentityId::root(),
 		row_count: 1,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

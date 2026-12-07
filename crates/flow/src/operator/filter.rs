@@ -16,7 +16,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, column_view::ColumnView, value_type::ValueType},
@@ -66,6 +66,7 @@ impl FilterOperator {
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
 		columns: &RecordBatch,
+		statement: &StatementContext,
 	) -> Result<Vec<bool>, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
@@ -78,6 +79,7 @@ impl FilterOperator {
 			symbols: &self.ctx.symbols,
 			routines: &self.routines,
 			runtime_context: &self.runtime_context,
+			statement,
 			identity: self.ctx.identity,
 			batch: empty_batch(),
 			row_count: 1,
@@ -134,22 +136,25 @@ impl FilterOperator {
 	pub fn apply<T: Find + ?Sized>(&mut self, txn: &mut T, change: Change) -> Result<Change, ValueError> {
 		let mut result = Vec::new();
 		let mut literals = None;
+		let statement = StatementContext {
+			time: change.changed_at,
+		};
 
 		for diff in change.diffs {
 			match diff {
 				Diff::Insert {
 					post,
 					..
-				} => self.apply_filter_insert(txn, &mut literals, &post, &mut result)?,
+				} => self.apply_filter_insert(txn, &mut literals, &post, &statement, &mut result)?,
 				Diff::Update {
 					pre,
 					post,
 					..
-				} => self.apply_filter_update(txn, &mut literals, &pre, &post, &mut result)?,
+				} => self.apply_filter_update(txn, &mut literals, &pre, &post, &statement, &mut result)?,
 				Diff::Remove {
 					pre,
 					..
-				} => self.apply_filter_remove(txn, &mut literals, &pre, &mut result)?,
+				} => self.apply_filter_remove(txn, &mut literals, &pre, &statement, &mut result)?,
 			}
 		}
 
@@ -169,9 +174,10 @@ impl FilterOperator {
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
 		post: &RecordBatch,
+		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let mask = self.evaluate(txn, literals, post)?;
+		let mask = self.evaluate(txn, literals, post, statement)?;
 		let passing = self.filter_passing(post, &mask)?;
 		if passing.num_columns() > 0 {
 			result.push(Diff::insert(passing));
@@ -186,9 +192,10 @@ impl FilterOperator {
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
 		pre: &RecordBatch,
+		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let mask = self.evaluate(txn, literals, pre)?;
+		let mask = self.evaluate(txn, literals, pre, statement)?;
 		let passing = self.filter_passing(pre, &mask)?;
 		if passing.num_columns() > 0 {
 			result.push(Diff::remove(passing));
@@ -204,10 +211,11 @@ impl FilterOperator {
 		literals: &mut Option<BoundLiterals>,
 		pre: &RecordBatch,
 		post: &RecordBatch,
+		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let pre_mask = self.evaluate(txn, literals, pre)?;
-		let post_mask = self.evaluate(txn, literals, post)?;
+		let pre_mask = self.evaluate(txn, literals, pre, statement)?;
+		let post_mask = self.evaluate(txn, literals, post, statement)?;
 
 		let mut updated_idx = Vec::new();
 		let mut inserted_idx = Vec::new();

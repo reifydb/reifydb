@@ -41,7 +41,7 @@ impl<'a> Routine<FunctionContext<'a>> for Now {
 		ctx: &mut FunctionContext<'a>,
 		_args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let millis = ctx.runtime_context.clock.now().to_millis();
+		let millis = ctx.statement.time.to_millis();
 		let row_count = ctx.row_count.max(1);
 		let data = vec![millis; row_count];
 		let bitvec = vec![true; row_count];
@@ -50,7 +50,7 @@ impl<'a> Routine<FunctionContext<'a>> for Now {
 	}
 
 	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
-		Ok(Value::Int64(ctx.runtime_context.clock.now().to_millis()))
+		Ok(Value::Int64(ctx.statement.time.to_millis()))
 	}
 }
 

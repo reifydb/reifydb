@@ -15,7 +15,7 @@ use reifydb_routine::function::datetime::{
 	time::DateTimeTime, trunc::DateTimeTrunc, week::DateTimeWeek, year::DateTimeYear,
 };
 use reifydb_routine_abi::{Routine, context::FunctionContext};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -28,11 +28,15 @@ const N: usize = 4;
 
 fn ctx(row_count: usize) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("datetime"),
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

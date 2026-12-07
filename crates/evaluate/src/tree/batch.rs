@@ -12,6 +12,7 @@ use reifydb_core::{
 	value::column::{arith::length_mismatch, factory::rename, nulls::split_nulls},
 };
 use reifydb_routine_abi::{Function, context::FunctionContext, value_call::rows_batch};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -29,6 +30,7 @@ enum Output<'r> {
 		tree: &'r Tree,
 		views: Vec<ColumnView<'r>>,
 		sink: Sink,
+		statement: &'r StatementContext,
 	},
 }
 
@@ -96,6 +98,7 @@ impl ResolvedExpr {
 							})
 							.collect::<Result<Vec<_>, ValueError>>()?,
 						sink: Sink::new(&tree.root.shape, rows),
+						statement: ctx.statement,
 					},
 				},
 			});
@@ -106,13 +109,14 @@ impl ResolvedExpr {
 					tree,
 					views,
 					sink,
+					statement,
 				} = output
 				{
 					let row = Row::new(
 						Default::default(),
 						views.iter().map(|view| view.get_value(index)).collect(),
 					);
-					sink.push(tree.eval(&row)?)?;
+					sink.push(tree.eval(&row, statement)?)?;
 				}
 			}
 		}
@@ -244,6 +248,7 @@ impl Direct {
 					identity: ctx.identity,
 					row_count: 1,
 					runtime_context: ctx.runtime_context,
+					statement: ctx.statement,
 					input_types: &input_types,
 				};
 				self.function

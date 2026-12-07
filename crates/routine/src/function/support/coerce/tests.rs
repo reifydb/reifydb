@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use reifydb_core::value::column::{factory::int16, nulls::with_nulls};
 use reifydb_routine_abi::context::FunctionContext;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::IntoDiagnostic,
 	fragment::Fragment,
@@ -17,11 +17,15 @@ use super::{CoerceMode, coerce_column, promote_all};
 
 fn ctx() -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("coerce_test"),
 		identity: IdentityId::root(),
 		row_count: 0,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

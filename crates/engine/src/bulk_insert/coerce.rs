@@ -85,6 +85,7 @@ impl RowCoercer {
 			symbols: &self.symbols,
 			routines: &self.routines,
 			runtime_context: &self.ctx.runtime,
+			statement: &self.ctx.statement,
 			identity: self.ctx.identity.current,
 			batch: empty_batch(),
 			row_count,

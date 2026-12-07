@@ -5,7 +5,7 @@ use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::value::column::factory::int32_with_bitvec;
 use reifydb_routine_abi::{Routine, RoutineInfo, context::FunctionContext, error::RoutineError};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -42,11 +42,15 @@ impl<'a> Routine<FunctionContext<'a>> for NullableResult {
 fn a_nullable_result_gets_the_argument_nones_anded_into_one_layer() {
 	// Argument and result nones must merge into exactly one option layer, never nest.
 	let runtime = RuntimeContext::testing(0, 0);
+	let statement = StatementContext {
+		time: runtime.clock.now(),
+	};
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("nullable_result"),
 		identity: IdentityId::root(),
 		row_count: 3,
 		runtime_context: &runtime,
+		statement: &statement,
 		input_types: &[],
 	};
 	let args = [int32_with_bitvec("arg", [1, 0, 3], vec![true, false, true])];

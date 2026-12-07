@@ -112,6 +112,7 @@ impl AggregateSlot {
 			identity: ctx.identity,
 			row_count: 0,
 			runtime_context: &ctx.services.runtime_context,
+			statement: &ctx.statement,
 			input_types: &input_types,
 		};
 		let accumulator = parity::accumulator(self.function.as_ref(), &mut fn_ctx, &self.literals)?;

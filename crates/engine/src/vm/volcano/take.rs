@@ -56,6 +56,7 @@ impl QueryNode for TakeNode {
 				routines: &ctx.services.routines,
 				runtime_context: &ctx.services.runtime_context,
 				params: &ctx.params,
+				statement: ctx.statement,
 			};
 			let result = self.apply(&transform_ctx, columns)?;
 			if result.num_rows() == 0 && self.remaining > 0 {

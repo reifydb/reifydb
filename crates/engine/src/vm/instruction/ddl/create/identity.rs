@@ -14,6 +14,7 @@ use reifydb_evaluate::{
 	stack::SymbolTable,
 };
 use reifydb_rql::nodes::security::{CreateIdentityNode, IdentityAttributeAssignment};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -84,6 +85,7 @@ pub(crate) fn resolve_attribute_assignments(
 			assignment,
 			params,
 			txn.context().identity.current,
+			&txn.context().statement,
 		)?;
 		resolved.push((attribute, value));
 	}
@@ -96,6 +98,7 @@ fn evaluate_attribute_value(
 	assignment: &IdentityAttributeAssignment,
 	params: &Params,
 	identity: IdentityId,
+	statement: &StatementContext,
 ) -> Result<Value, ValueError> {
 	static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::new);
 
@@ -104,6 +107,7 @@ fn evaluate_attribute_value(
 		symbols: &EMPTY_SYMBOL_TABLE,
 		routines: &services.routines,
 		runtime_context: &services.runtime_context,
+		statement,
 		identity,
 		batch: empty_batch(),
 		row_count: 1,

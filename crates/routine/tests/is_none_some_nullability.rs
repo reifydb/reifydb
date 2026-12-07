@@ -12,7 +12,7 @@ use reifydb_core::value::column::{
 };
 use reifydb_routine::function::is::{none::IsNone, some::IsSome};
 use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{column_view::ColumnView, identity::IdentityId, value_type::ValueType},
@@ -20,11 +20,15 @@ use reifydb_value::{
 
 fn ctx(name: &str, row_count: usize) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal(name),
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

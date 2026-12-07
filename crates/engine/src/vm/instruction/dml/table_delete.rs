@@ -104,7 +104,14 @@ pub(crate) fn delete(
 		let columns = decode_stored_table_rows(&services.catalog, txn, &table, &shape, &returned_rows)?;
 		let columns = decode_returning_dictionaries(services, txn, &table.columns, columns)?;
 		let columns = with_pre_image(columns.clone(), &columns)?;
-		return evaluate_returning(services, symbols, returning_exprs, columns, caller);
+		return evaluate_returning(
+			services,
+			symbols,
+			returning_exprs,
+			columns,
+			caller,
+			&txn.context().statement,
+		);
 	}
 	delete_table_result(namespace.name(), &table.name, deleted_count)
 }
@@ -164,6 +171,7 @@ fn run_table_delete_with_input(
 		symbols: exec.symbols.clone(),
 		identity: caller,
 		memory: query_budget(exec.services),
+		statement: txn.context().statement,
 	};
 	let mut input_node = compile(input_plan, txn, Arc::new(context.clone()));
 	input_node.initialize(txn, &context)?;

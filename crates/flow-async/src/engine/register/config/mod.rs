@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::LazyLock};
 use reifydb_core::{expression::Expression, value::batch::empty_batch};
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -23,11 +23,15 @@ pub fn evaluate_operator_params(
 ) -> Result<HashMap<String, Value>, ValueError> {
 	let mut result = HashMap::new();
 
+	let statement = StatementContext {
+		time: runtime_context.clock.now(),
+	};
 	let session = EvalContext {
 		params: &EMPTY_PARAMS,
 		symbols: &EMPTY_SYMBOL_TABLE,
 		routines,
 		runtime_context,
+		statement: &statement,
 		identity: IdentityId::system(),
 		batch: empty_batch(),
 		row_count: 1,

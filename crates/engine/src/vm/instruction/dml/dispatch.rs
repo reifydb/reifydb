@@ -91,11 +91,13 @@ fn fire_handlers(
 
 	let handler_count = procedures.len();
 
+	let statement = tx.context().statement;
 	let base = EvalContext {
 		params,
 		symbols: &vm.symbols,
 		routines: &services.routines,
 		runtime_context: &services.runtime_context,
+		statement: &statement,
 		identity: tx.identity(),
 		batch: empty_batch(),
 		row_count: 1,

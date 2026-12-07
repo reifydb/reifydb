@@ -49,7 +49,8 @@ impl<'a> Vm<'a> {
 		name: &Fragment,
 	) -> Result<(), ValueError> {
 		check_arity(&callable.parameters, args.len(), name.text(), name)?;
-		let ctx = self.eval_ctx();
+		let statement = tx.context().statement;
+		let ctx = self.eval_ctx(&statement);
 		let mut arguments = Vec::with_capacity(args.len());
 		for (param, arg) in callable.parameters.iter().zip(args) {
 			let argument = factory::from_one(strip_dollar_prefix(param.name.text()), arg);
@@ -76,7 +77,7 @@ impl<'a> Vm<'a> {
 		let stack_value = collect_call_result(self, &mut result);
 		self.ip = saved_ip;
 		let _ = self.symbols.exit_scope();
-		let coerced = self.coerce_return_value(stack_value, callable.return_type.as_ref(), name)?;
+		let coerced = self.coerce_return_value(stack_value, callable.return_type.as_ref(), name, &statement)?;
 		self.stack.push(coerced);
 		Ok(())
 	}
@@ -304,12 +305,14 @@ impl<'a> Vm<'a> {
 		let saved_ip = self.ip;
 		self.symbols.enter_scope();
 
+		let statement = ctx.tx.context().statement;
 		for (param_def, arg) in proc_params.iter().zip(args) {
 			let bare_name = strip_dollar_prefix(&param_def.name);
 			let arg = self.coerce_value(
 				arg,
 				&param_def.param_type.get_type(),
 				Fragment::internal(bare_name),
+				&statement,
 			)?;
 			self.symbols.set(param_def.name.clone(), Variable::scalar_named(bare_name, arg), true)?;
 		}

@@ -43,7 +43,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeNow {
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
 		let row_count = ctx.row_count.max(1);
 
-		let millis = ctx.runtime_context.clock.now().to_millis();
+		let millis = ctx.statement.time.to_millis();
 		let dt = DateTime::from_epoch_millis(millis)?;
 
 		let mut container = Vec::with_capacity(row_count);
@@ -55,7 +55,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeNow {
 	}
 
 	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
-		let millis = ctx.runtime_context.clock.now().to_millis();
+		let millis = ctx.statement.time.to_millis();
 		Ok(Value::DateTime(DateTime::from_epoch_millis(millis)?))
 	}
 }

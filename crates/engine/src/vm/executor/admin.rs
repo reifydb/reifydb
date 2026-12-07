@@ -11,7 +11,7 @@ use reifydb_core::{
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::compiler::{CompilationResult, Compiled, IncrementalCompilation, constrain_policy};
-use reifydb_runtime::context::clock::Instant;
+use reifydb_runtime::context::{clock::Instant, statement::StatementContext};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
@@ -145,6 +145,10 @@ impl Executor {
 
 			result.clear();
 			let mut tx = Transaction::Admin(txn);
+			let statement = StatementContext {
+				time: self.0.runtime_context.clock.now(),
+			};
+			tx.set_context(tx.context().with_statement(statement));
 			let mut vm = Vm::from_services(symbols, &self.0, params, tx.identity());
 			let start_execute = self.0.runtime_context.clock.instant();
 			let run_result = vm.run(&self.0, &mut tx, &compiled.instructions, &mut result);

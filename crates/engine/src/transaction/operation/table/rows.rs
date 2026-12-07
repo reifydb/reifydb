@@ -45,12 +45,13 @@ fn build_table_insert_change(
 	shape: &RowShape,
 	ids: &[RowNumber],
 	bytes_slice: &[EncodedBytes],
+	changed_at: DateTime,
 ) -> Result<Change, ValueError> {
 	Ok(Change {
 		origin: ChangeOrigin::Object(ObjectId::Table(table.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs: smallvec![Diff::insert(from_encoded_bytes(shape, ids, bytes_slice)?)],
-		changed_at: DateTime::default(),
+		changed_at,
 	})
 }
 
@@ -61,6 +62,7 @@ fn build_table_update_change(
 	pres: &[EncodedBytes],
 	posts: &[EncodedBytes],
 	stored_shape: impl FnMut(RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	changed_at: DateTime,
 ) -> Result<Change, ValueError> {
 	Ok(Change {
 		origin: ChangeOrigin::Object(ObjectId::Table(table.id)),
@@ -69,7 +71,7 @@ fn build_table_update_change(
 			decode_table_rows(shape, ids, pres, stored_shape)?,
 			from_encoded_bytes(shape, ids, posts)?,
 		)],
-		changed_at: DateTime::default(),
+		changed_at,
 	})
 }
 
@@ -79,12 +81,13 @@ fn build_table_remove_change(
 	ids: &[RowNumber],
 	bytes_slice: &[EncodedBytes],
 	stored_shape: impl FnMut(RowShapeFingerprint) -> Result<RowShape, ValueError>,
+	changed_at: DateTime,
 ) -> Result<Change, ValueError> {
 	Ok(Change {
 		origin: ChangeOrigin::Object(ObjectId::Table(table.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs: smallvec![Diff::remove(decode_table_rows(shape, ids, bytes_slice, stored_shape)?)],
-		changed_at: DateTime::default(),
+		changed_at,
 	})
 }
 
@@ -163,7 +166,8 @@ pub(crate) fn insert_rows<T: TableDml>(
 	let object = ObjectId::Table(table.id);
 	txn.touch_flow_object(object);
 	if txn.wants_flow_diff(object) {
-		txn.track_flow_change(build_table_insert_change(table, shape, ids, &frozen)?);
+		let changed_at = txn.transaction().context().statement.time;
+		txn.track_flow_change(build_table_insert_change(table, shape, ids, &frozen, changed_at)?);
 	}
 
 	Ok(())
@@ -260,9 +264,16 @@ pub(crate) fn update_rows<T: TableDml>(
 	let object = ObjectId::Table(table.id);
 	txn.touch_flow_object(object);
 	if txn.wants_flow_diff(object) {
-		let change = build_table_update_change(table, &shape, ids, pres, &posts, |fingerprint| {
-			stored_shape(txn, fingerprint)
-		})?;
+		let changed_at = txn.transaction().context().statement.time;
+		let change = build_table_update_change(
+			table,
+			&shape,
+			ids,
+			pres,
+			&posts,
+			|fingerprint| stored_shape(txn, fingerprint),
+			changed_at,
+		)?;
 		txn.track_flow_change(change);
 	}
 
@@ -307,9 +318,15 @@ pub(crate) fn remove_rows<T: TableDml>(
 	txn.touch_flow_object(object);
 	if txn.wants_flow_diff(object) {
 		let shape = row_shape_from_columns(RowFamily::Table, &table.columns);
-		let change = build_table_remove_change(table, &shape, ids, displayed, |fingerprint| {
-			stored_shape(txn, fingerprint)
-		})?;
+		let changed_at = txn.transaction().context().statement.time;
+		let change = build_table_remove_change(
+			table,
+			&shape,
+			ids,
+			displayed,
+			|fingerprint| stored_shape(txn, fingerprint),
+			changed_at,
+		)?;
 		txn.track_flow_change(change);
 	}
 

@@ -11,6 +11,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
+use reifydb_runtime::context::statement::StatementContext;
 #[cfg(reifydb_assertions)]
 use reifydb_value::value::column_view::ColumnView;
 use reifydb_value::{
@@ -34,6 +35,9 @@ impl Aggregation {
 		removes: Vec<EmitRow>,
 		ts: DateTime,
 	) -> Result<Vec<Diff>, ValueError> {
+		self.statement = StatementContext {
+			time: ts,
+		};
 		let inserts: Vec<EmitRow> = inserts.into_iter().map(|row| self.patched(row)).collect();
 		let updates: Vec<(EmitRow, EmitRow)> =
 			updates.into_iter().map(|(pre, post)| (self.patched(pre), self.patched(post))).collect();
@@ -182,6 +186,7 @@ impl Aggregation {
 			symbols: &self.ctx.symbols,
 			routines: &self.routines,
 			runtime_context: &self.runtime_context,
+			statement: &self.statement,
 			identity: self.ctx.identity,
 			batch: empty_batch(),
 			row_count: 1,

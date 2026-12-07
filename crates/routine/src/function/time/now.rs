@@ -44,7 +44,7 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNow {
 		ctx: &mut FunctionContext<'a>,
 		_args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let millis = ctx.runtime_context.clock.now().to_millis();
+		let millis = ctx.statement.time.to_millis();
 		let dt = DateTime::from_epoch_millis(millis)?;
 		let time = dt.time();
 
@@ -54,7 +54,7 @@ impl<'a> Routine<FunctionContext<'a>> for TimeNow {
 	}
 
 	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
-		let millis = ctx.runtime_context.clock.now().to_millis();
+		let millis = ctx.statement.time.to_millis();
 		Ok(Value::Time(DateTime::from_epoch_millis(millis)?.time()))
 	}
 }

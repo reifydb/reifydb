@@ -43,11 +43,13 @@ pub(crate) fn alter_table_sequence(
 	static EMPTY_PARAMS: LazyLock<Params> = LazyLock::new(|| Params::None);
 	static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::new);
 
+	let statement = txn.context().statement;
 	let base = EvalContext {
 		params: &EMPTY_PARAMS,
 		symbols: &EMPTY_SYMBOL_TABLE,
 		routines: &services.routines,
 		runtime_context: &services.runtime_context,
+		statement: &statement,
 		identity: txn.context().identity.current,
 		batch: empty_batch(),
 		row_count: 1,

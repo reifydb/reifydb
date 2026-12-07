@@ -18,7 +18,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	value::value_type::{
@@ -82,7 +82,10 @@ impl MapOperator {
 	pub fn output_schema(&self) -> Option<SchemaRef> {
 		let parent = self.parent_schema.as_ref();
 		let typing = self.decoded_schema.as_ref().or(parent);
-		let ctx = schema_context(typing, &self.routines, &self.runtime_context, &self.ctx);
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let ctx = schema_context(typing, &self.routines, &self.runtime_context, &self.ctx, &statement);
 		Some(Arc::new(Schema::new(
 			self.expressions
 				.expressions()
@@ -98,6 +101,7 @@ impl MapOperator {
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
 		columns: &RecordBatch,
+		statement: &StatementContext,
 	) -> Result<RecordBatch, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
@@ -109,6 +113,7 @@ impl MapOperator {
 			symbols: &self.ctx.symbols,
 			routines: &self.routines,
 			runtime_context: &self.runtime_context,
+			statement,
 			identity: self.ctx.identity,
 			batch: empty_batch(),
 			row_count: 1,
@@ -183,6 +188,9 @@ impl MapOperator {
 	pub fn apply<T: Find + ?Sized>(&mut self, txn: &mut T, change: Change) -> Result<Change, ValueError> {
 		let mut result = Vec::new();
 		let mut literals = None;
+		let statement = StatementContext {
+			time: change.changed_at,
+		};
 
 		for diff in change.diffs.into_iter() {
 			match diff {
@@ -190,7 +198,7 @@ impl MapOperator {
 					post,
 					..
 				} => {
-					let projected = self.project(txn, &mut literals, &post)?;
+					let projected = self.project(txn, &mut literals, &post, &statement)?;
 
 					if projected.num_columns() > 0 {
 						result.push(Diff::insert(projected));
@@ -201,8 +209,8 @@ impl MapOperator {
 					post,
 					..
 				} => {
-					let projected_post = self.project(txn, &mut literals, &post)?;
-					let projected_pre = self.project(txn, &mut literals, &pre)?;
+					let projected_post = self.project(txn, &mut literals, &post, &statement)?;
+					let projected_pre = self.project(txn, &mut literals, &pre, &statement)?;
 
 					if projected_post.num_columns() > 0 {
 						result.push(Diff::update(projected_pre, projected_post));
@@ -212,7 +220,7 @@ impl MapOperator {
 					pre,
 					..
 				} => {
-					let projected_pre = self.project(txn, &mut literals, &pre)?;
+					let projected_pre = self.project(txn, &mut literals, &pre, &statement)?;
 					if projected_pre.num_columns() > 0 {
 						result.push(Diff::remove(projected_pre));
 					}

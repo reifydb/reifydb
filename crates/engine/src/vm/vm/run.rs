@@ -64,6 +64,7 @@ impl<'a> Vm<'a> {
 		result: &mut Vec<Frame>,
 	) -> Result<(), ValueError> {
 		let params = self.params;
+		let statement = tx.context().statement;
 		while self.ip < instructions.len() {
 			let _ = self.batch_size != 1 && self.check_mask_merge_point()?;
 
@@ -91,7 +92,7 @@ impl<'a> Vm<'a> {
 					if self.batch_size != 1 && self.is_masked() {
 						let name = strip_dollar_prefix(f.text());
 						let value = self.stack.pop()?;
-						self.exec_store_var_masked(name, value)?;
+						self.exec_store_var_masked(name, value, &statement)?;
 					} else if self.batch_size != 1 {
 						let name = strip_dollar_prefix(f.text());
 						let value = self.stack.pop()?;
@@ -109,30 +110,30 @@ impl<'a> Vm<'a> {
 					field,
 				} => self.exec_field_access(object, field)?,
 
-				Instruction::Add => self.exec_add()?,
-				Instruction::Sub => self.exec_sub()?,
-				Instruction::Mul => self.exec_mul()?,
-				Instruction::Div => self.exec_div()?,
-				Instruction::Rem => self.exec_rem()?,
+				Instruction::Add => self.exec_add(&statement)?,
+				Instruction::Sub => self.exec_sub(&statement)?,
+				Instruction::Mul => self.exec_mul(&statement)?,
+				Instruction::Div => self.exec_div(&statement)?,
+				Instruction::Rem => self.exec_rem(&statement)?,
 				Instruction::Negate => self.exec_negate()?,
-				Instruction::LogicNot => self.exec_logic_not()?,
+				Instruction::LogicNot => self.exec_logic_not(&statement)?,
 
-				Instruction::CmpEq => self.exec_cmp_eq()?,
-				Instruction::CmpNe => self.exec_cmp_ne()?,
-				Instruction::CmpLt => self.exec_cmp_lt()?,
-				Instruction::CmpLe => self.exec_cmp_le()?,
-				Instruction::CmpGt => self.exec_cmp_gt()?,
-				Instruction::CmpGe => self.exec_cmp_ge()?,
+				Instruction::CmpEq => self.exec_cmp_eq(&statement)?,
+				Instruction::CmpNe => self.exec_cmp_ne(&statement)?,
+				Instruction::CmpLt => self.exec_cmp_lt(&statement)?,
+				Instruction::CmpLe => self.exec_cmp_le(&statement)?,
+				Instruction::CmpGt => self.exec_cmp_gt(&statement)?,
+				Instruction::CmpGe => self.exec_cmp_ge(&statement)?,
 
-				Instruction::LogicAnd => self.exec_logic_and()?,
-				Instruction::LogicOr => self.exec_logic_or()?,
+				Instruction::LogicAnd => self.exec_logic_and(&statement)?,
+				Instruction::LogicOr => self.exec_logic_or(&statement)?,
 				Instruction::LogicXor => self.exec_logic_xor()?,
-				Instruction::Between => self.exec_between()?,
+				Instruction::Between => self.exec_between(&statement)?,
 				Instruction::InList {
 					count,
 					negated,
-				} => self.exec_in_list(*count, *negated)?,
-				Instruction::Cast(target) => self.exec_cast(target)?,
+				} => self.exec_in_list(*count, *negated, &statement)?,
+				Instruction::Cast(target) => self.exec_cast(target, &statement)?,
 
 				Instruction::Jump(addr) => {
 					if self.batch_size != 1
@@ -212,7 +213,7 @@ impl<'a> Vm<'a> {
 				Instruction::ReturnValue => {
 					if self.batch_size != 1 && self.has_masked_return() {
 						let columns = self.pop_as_columns()?;
-						self.exec_return_value_masked(columns)?;
+						self.exec_return_value_masked(columns, &statement)?;
 					} else {
 						self.exec_return_value()?;
 						return Ok(());

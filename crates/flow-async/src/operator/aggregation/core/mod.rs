@@ -21,7 +21,7 @@ use reifydb_flow::{
 	context::FlowContext,
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
@@ -456,6 +456,7 @@ pub struct Aggregation {
 
 	pub routines: Routines,
 	pub runtime_context: RuntimeContext,
+	pub(crate) statement: StatementContext,
 	tumbling_engine: Option<Box<TumblingEngine<Hash128, ByDateTime, RowAccumulator>>>,
 	digests: DigestSlots,
 	pub ctx: Arc<FlowContext>,

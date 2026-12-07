@@ -145,6 +145,7 @@ impl SeriesMaterializationActor {
 			symbols: SymbolTable::new(),
 			identity: IdentityId::system(),
 			memory,
+			statement: admin.context().statement,
 		});
 
 		let scan_partition = if series.partition_by.is_empty() {

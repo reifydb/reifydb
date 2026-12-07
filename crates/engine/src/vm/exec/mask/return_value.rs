@@ -8,6 +8,7 @@ use reifydb_core::value::{
 	column::{cast::cast_column_data, factory::rename},
 };
 use reifydb_evaluate::{expression::branch::BranchLayout, stack::Variable};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -31,8 +32,9 @@ impl<'a> Vm<'a> {
 		&self,
 		left: &RecordBatch,
 		right: &RecordBatch,
+		statement: &StatementContext,
 	) -> Result<(RecordBatch, RecordBatch), ValueError> {
-		let ctx = self.eval_ctx();
+		let ctx = self.eval_ctx(statement);
 		let mut aligned_left = Vec::with_capacity(left.num_columns());
 		let mut aligned_right = Vec::with_capacity(right.num_columns());
 
@@ -67,8 +69,9 @@ impl<'a> Vm<'a> {
 		left: &RecordBatch,
 		right: &RecordBatch,
 		declared: &TypeConstraint,
+		statement: &StatementContext,
 	) -> Result<(RecordBatch, RecordBatch), ValueError> {
-		let ctx = self.eval_ctx();
+		let ctx = self.eval_ctx(statement);
 		let fragment = self.udf_call.fragment.clone();
 		let target = declared.get_type();
 		let cast = |columns: &RecordBatch| -> Result<RecordBatch, ValueError> {
@@ -100,8 +103,9 @@ impl<'a> Vm<'a> {
 		&self,
 		returning: &RecordBatch,
 		pending: &RecordBatch,
+		statement: &StatementContext,
 	) -> Result<(RecordBatch, RecordBatch), ValueError> {
-		let ctx = self.eval_ctx();
+		let ctx = self.eval_ctx(statement);
 		let mut filled_returning = Vec::with_capacity(returning.num_columns());
 		let mut filled_pending = Vec::with_capacity(pending.num_columns());
 
@@ -135,7 +139,11 @@ impl<'a> Vm<'a> {
 		Ok((batch(filled_returning)?, batch(filled_pending)?))
 	}
 
-	pub(crate) fn exec_return_value_masked(&mut self, columns: RecordBatch) -> Result<(), ValueError> {
+	pub(crate) fn exec_return_value_masked(
+		&mut self,
+		columns: RecordBatch,
+		statement: &StatementContext,
+	) -> Result<(), ValueError> {
 		let write_mask = self.effective_mask();
 
 		let already_returned =
@@ -145,12 +153,12 @@ impl<'a> Vm<'a> {
 			Some(pending) => {
 				let pending = variable_to_columns(&pending)?;
 				let (returning, pending) = if let Some(declared) = self.udf_call.return_type.clone() {
-					self.cast_to_declared(&columns, &pending, &declared)?
+					self.cast_to_declared(&columns, &pending, &declared, statement)?
 				} else {
 					let name = self.udf_call.fragment.text();
 					BranchLayout::new(named_types(&pending, name)?)
 						.admit(named_types(&columns, name)?, &self.udf_call.fragment)?;
-					self.fill_none_columns(&columns, &pending)?
+					self.fill_none_columns(&columns, &pending, statement)?
 				};
 				scatter_merge_variables(
 					&Variable::columns(returning),

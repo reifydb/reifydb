@@ -189,6 +189,7 @@ impl Scan for TransactionScan<'_> {
 			symbols: SymbolTable::new(),
 			identity: self.tx.identity(),
 			memory: query_budget(&self.services),
+			statement: self.tx.context().statement,
 		});
 		let (mut node, tagged_series) = self.node(source, partitions, &context)?;
 		node.initialize(&mut self.tx, &context)?;

@@ -10,6 +10,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::{compiler::Compiled, fingerprint::request::fingerprint_request};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -88,6 +89,10 @@ fn run_compiled_unit(
 	symbols: SymbolTable,
 	result: &mut Vec<Frame>,
 ) -> RunUnitOutcome {
+	let statement = StatementContext {
+		time: services.runtime_context.clock.now(),
+	};
+	tx.set_context(tx.context().with_statement(statement));
 	let mut vm = Vm::from_services(symbols, services, params, tx.identity());
 	let start = services.runtime_context.clock.instant();
 	let run_result = vm.run(services, tx, &compiled.instructions, result);

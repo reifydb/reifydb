@@ -15,6 +15,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error,
 	error::ValueError,
@@ -215,7 +216,11 @@ impl DistinctPlan {
 		host.get_or_create_row_numbers_for_groups(groups)
 	}
 
-	pub(crate) fn compute_hashes(&self, columns: &RecordBatch) -> Result<Vec<Hash128>, ValueError> {
+	pub(crate) fn compute_hashes(
+		&self,
+		columns: &RecordBatch,
+		statement: &StatementContext,
+	) -> Result<Vec<Hash128>, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
 			return Ok(Vec::new());
@@ -229,6 +234,7 @@ impl DistinctPlan {
 				symbols: &self.ctx.symbols,
 				routines: &self.routines,
 				runtime_context: &self.runtime_context,
+				statement,
 				identity: self.ctx.identity,
 				batch: empty_batch(),
 				row_count: 1,

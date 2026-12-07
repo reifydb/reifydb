@@ -14,7 +14,7 @@ use reifydb_extension::{
 	transform::{Transform, context::TransformContext, extern_wasm::ExternWasmTransform},
 };
 use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError, registry::Routines};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::Diagnostic,
 	fragment::Fragment,
@@ -61,6 +61,9 @@ fn wasm_transform_given_a_digest_column_reports_extern_001_before_loading_the_mo
 		routines: &routines,
 		runtime_context: &runtime_context,
 		params: &params,
+		statement: StatementContext {
+			time: runtime_context.clock.now(),
+		},
 	};
 
 	let err = transform.apply(&ctx, digest_columns()).unwrap_err();
@@ -73,11 +76,15 @@ fn wasm_scalar_function_given_a_digest_argument_reports_extern_001_before_loadin
 	// A function error that is not wrapped would lose the code and read as a module load failure.
 	let function = ExternWasmScalarFunction::new("f", Vec::new());
 	let runtime_context = RuntimeContext::testing(0, 0);
+	let statement = StatementContext {
+		time: runtime_context.clock.now(),
+	};
 	let mut ctx = FunctionContext {
 		fragment: Fragment::internal("f"),
 		identity: IdentityId::default(),
 		row_count: 1,
 		runtime_context: &runtime_context,
+		statement: &statement,
 		input_types: &[],
 	};
 

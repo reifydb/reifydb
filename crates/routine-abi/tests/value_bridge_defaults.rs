@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
@@ -11,7 +11,7 @@ use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
 	error::RoutineError,
 };
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
@@ -207,11 +207,15 @@ impl<'a> Routine<FunctionContext<'a>> for Untyped {
 }
 
 fn context(runtime: &RuntimeContext, row_count: usize) -> FunctionContext<'_> {
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RuntimeContext::testing(0, 0).clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("bridged"),
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: runtime,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

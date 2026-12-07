@@ -16,7 +16,7 @@ use reifydb_flow::{
 	operator::{map::schema_column, schema_context},
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
@@ -104,7 +104,10 @@ impl Aggregation {
 		} else {
 			(None, Vec::new(), Vec::new(), Vec::new(), None)
 		};
-		let schema_ctx = schema_context(parent_schema.as_ref(), &routines, &runtime_context, &ctx);
+		let statement = StatementContext {
+			time: runtime_context.clock.now(),
+		};
+		let schema_ctx = schema_context(parent_schema.as_ref(), &routines, &runtime_context, &ctx, &statement);
 		let slot_types: Vec<Option<ValueType>> = match &slot_kinds {
 			Some(kinds) => kinds
 				.iter()
@@ -162,6 +165,7 @@ impl Aggregation {
 			emit_schema: None,
 			routines,
 			runtime_context,
+			statement,
 			tumbling_engine: None,
 			digests,
 			ctx,

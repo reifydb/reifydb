@@ -23,7 +23,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{Value, partition::Partition, row_number::RowNumber},
 };
 use smallvec::smallvec;
 
@@ -122,11 +122,12 @@ pub(crate) fn moved_series_partitions(
 }
 
 pub(crate) fn emit_series_remove_change(txn: &mut Transaction<'_>, series: &Series, pre: RecordBatch) {
+	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs: smallvec![Diff::remove(pre)],
-		changed_at: DateTime::default(),
+		changed_at,
 	});
 }
 

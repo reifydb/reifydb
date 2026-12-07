@@ -38,7 +38,7 @@ use reifydb_routine::function::{
 	},
 };
 use reifydb_routine_abi::{Routine, context::FunctionContext};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -54,11 +54,15 @@ const CLOCK_MILLIS: u64 = 1_700_000_000_123;
 
 fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(CLOCK_MILLIS, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal(name),
 		identity: IdentityId::root(),
 		row_count: 1,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

@@ -7,16 +7,20 @@ use arrow_array::{Array, ArrayRef, Float64Array, cast::AsArray, types::Float64Ty
 use arrow_schema::{DataType, Field, FieldRef};
 use reifydb_routine::function::math::sin::Sin;
 use reifydb_routine_abi::{Function, context::FunctionContext, error::RoutineError};
-use reifydb_runtime::context::RuntimeContext;
+use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
 
 fn ctx(row_count: usize) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
+	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
+		time: RUNTIME.clock.now(),
+	});
 	FunctionContext {
 		fragment: Fragment::internal("math"),
 		identity: IdentityId::root(),
 		row_count,
 		runtime_context: &RUNTIME,
+		statement: &STATEMENT,
 		input_types: &[],
 	}
 }

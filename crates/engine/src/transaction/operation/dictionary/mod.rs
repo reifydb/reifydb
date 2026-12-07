@@ -108,12 +108,12 @@ impl DictionaryOperations for CommandTransaction {
 	}
 }
 
-fn dictionary_insert_change(dictionary: &Dictionary, value: Value) -> Result<Change, ValueError> {
+fn dictionary_insert_change(dictionary: &Dictionary, value: Value, changed_at: DateTime) -> Result<Change, ValueError> {
 	Ok(Change {
 		origin: ChangeOrigin::Object(ObjectId::dictionary(dictionary.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs: smallvec![Diff::insert(single_row([("value", value)])?)],
-		changed_at: DateTime::default(),
+		changed_at,
 	})
 }
 
@@ -151,8 +151,11 @@ impl DictionaryOperations for Transaction<'_> {
 					dictionary,
 					values,
 				)?;
+				let changed_at = t.inner.context().statement.time;
 				for value in interned.created {
-					t.inner.track_flow_change(dictionary_insert_change(dictionary, value)?);
+					t.inner.track_flow_change(dictionary_insert_change(
+						dictionary, value, changed_at,
+					)?);
 				}
 				Ok(interned.ids)
 			}
