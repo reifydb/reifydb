@@ -29,7 +29,10 @@ use reifydb_value::{
 
 use crate::function::{
 	math::arith::dispatch::ensure_numeric,
-	support::coerce::{CoerceMode, all_rows_none, bare_type, coerce_column, promote_pair, promoted_return_type},
+	support::{
+		coerce::{CoerceMode, all_rows_none, bare_type, coerce_column, promote_pair, promoted_return_type},
+		numeric::{finite, finite_f32},
+	},
 };
 
 pub struct Power {
@@ -135,6 +138,27 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				)?;
 				$factory(ctx.fragment.text(), values, bits)
 			}};
+			($variant:ident, $factory:ident, $op:expr, $finite:ident) => {{
+				let (ViewData::$variant(b), ViewData::$variant(e)) =
+					(&base_inner.data, &exp_inner.data)
+				else {
+					unreachable!()
+				};
+				let (values, bits) = pow_rows(
+					ctx.row_count,
+					b.values(),
+					base_bv,
+					e.values(),
+					exp_bv,
+					$op,
+					&overflow,
+				)?;
+				let values = values
+					.into_iter()
+					.map(|value| $finite(&ctx.fragment, value))
+					.collect::<Result<Vec<_>, _>>()?;
+				$factory(ctx.fragment.text(), values, bits)
+			}};
 			($variant:ident(..), $decode:ident, $build:expr, $op:expr) => {{
 				let (ViewData::$variant(b), ViewData::$variant(e)) =
 					(&base_inner.data, &exp_inner.data)
@@ -213,8 +237,12 @@ impl<'a> Routine<FunctionContext<'a>> for Power {
 				)?;
 				uint128_with_bitvec(ctx.fragment.text(), values, bits)
 			}
-			ValueType::Float32 => run!(Float32, float32_with_bitvec, |b: &f32, e: &f32| Some(b.powf(*e))),
-			ValueType::Float64 => run!(Float64, float64_with_bitvec, |b: &f64, e: &f64| Some(b.powf(*e))),
+			ValueType::Float32 => {
+				run!(Float32, float32_with_bitvec, |b: &f32, e: &f32| Some(b.powf(*e)), finite_f32)
+			}
+			ValueType::Float64 => {
+				run!(Float64, float64_with_bitvec, |b: &f64, e: &f64| Some(b.powf(*e)), finite)
+			}
 			ValueType::Decimal {
 				precision,
 				scale,

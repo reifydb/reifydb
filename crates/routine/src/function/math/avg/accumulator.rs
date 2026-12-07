@@ -27,7 +27,10 @@ use reifydb_value::{
 
 use crate::function::{
 	math::avg::{average, average_column, avg_decimal_type, avg_overflow},
-	support::coerce::bare_type,
+	support::{
+		coerce::bare_type,
+		numeric::{finite, finite_f32},
+	},
 };
 
 macro_rules! acc_int_arm {
@@ -245,7 +248,7 @@ impl Accumulator for AvgAccumulator {
 					let count = counts.get(key).copied().unwrap_or(0);
 					keys.push(key);
 					if count > 0 {
-						out.push(sum / count as f32);
+						out.push(finite_f32(&self.function, sum / count as f32)?);
 						valids.push(true);
 					} else {
 						out.push(0.0);
@@ -262,7 +265,7 @@ impl Accumulator for AvgAccumulator {
 					let count = counts.get(key).copied().unwrap_or(0);
 					keys.push(key);
 					if count > 0 {
-						out.push(sum / count as f64);
+						out.push(finite(&self.function, sum / count as f64)?);
 						valids.push(true);
 					} else {
 						out.push(0.0);

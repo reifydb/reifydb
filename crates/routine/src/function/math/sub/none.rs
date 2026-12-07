@@ -50,7 +50,10 @@ impl<'a> Routine<FunctionContext<'a>> for SubNone {
 	}
 
 	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
-		arith_return_type_of(args, ArithOp::Sub, ArithShape::Two)
+		match arith_return_type_of(args, ArithOp::Sub, ArithShape::Two) {
+			value_type @ ValueType::Option(_) => value_type,
+			value_type => ValueType::Option(Box::new(value_type)),
+		}
 	}
 
 	fn execute(

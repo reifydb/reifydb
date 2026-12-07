@@ -18,7 +18,7 @@ use reifydb_core::value::{
 			sub::sub_columns,
 		},
 		builder::ColumnBuilder,
-		factory::{none, typed_default},
+		factory::{float32_with_bitvec, float64_with_bitvec, none, typed_default},
 		nulls::split_nulls,
 	},
 };
@@ -152,11 +152,15 @@ pub fn dispatch_two(
 	}
 	match strategy {
 		BasicStrategy::Default => kernel(ctx, &args[0], &args[1], op, Overflow::Error),
-		BasicStrategy::None => kernel(ctx, &args[0], &args[1], op, Overflow::None),
+		BasicStrategy::None => {
+			let result = kernel(ctx, &args[0], &args[1], op, Overflow::None)?;
+			undefined_quotient_as_none(op, result)
+		}
 		BasicStrategy::Saturate => kernel(ctx, &args[0], &args[1], op, Overflow::Saturate),
 		BasicStrategy::Wrap => kernel(ctx, &args[0], &args[1], op, Overflow::Wrap),
 		BasicStrategy::Zero => {
 			let result = kernel(ctx, &args[0], &args[1], op, Overflow::None)?;
+			let result = undefined_quotient_as_none(op, result)?;
 			let view = ColumnView::try_from(&result)?;
 			let (zero_field, zero_array) = typed_default("zero", view.get_type().inner_type().clone(), 1);
 			let zero = ColumnView::try_from((&zero_array, zero_field.as_ref()))?.get_value(0);
@@ -266,6 +270,54 @@ fn kernel(
 	}
 	let repeated = take_rows(&batch(vec![result])?, &vec![0; ctx.row_count])?;
 	Ok((repeated.schema_ref().fields()[0].clone(), repeated.column(0).clone()))
+}
+
+fn undefined_quotient_as_none(
+	op: CoreArithOp,
+	result: (FieldRef, ArrayRef),
+) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	if op != CoreArithOp::Div {
+		return Ok(result);
+	}
+	let masked = {
+		let view = ColumnView::try_from(&result)?;
+		match &view.data {
+			ViewData::Float32(c) if c.values().iter().any(|value| value.is_nan()) => {
+				let bits: Vec<bool> = c
+					.values()
+					.iter()
+					.enumerate()
+					.map(|(row, value)| view.is_defined(row) && !value.is_nan())
+					.collect();
+				let values = c.values().iter().map(|value| {
+					if value.is_nan() {
+						0.0
+					} else {
+						*value
+					}
+				});
+				Some(float32_with_bitvec(result.0.name(), values, bits))
+			}
+			ViewData::Float64(c) if c.values().iter().any(|value| value.is_nan()) => {
+				let bits: Vec<bool> = c
+					.values()
+					.iter()
+					.enumerate()
+					.map(|(row, value)| view.is_defined(row) && !value.is_nan())
+					.collect();
+				let values = c.values().iter().map(|value| {
+					if value.is_nan() {
+						0.0
+					} else {
+						*value
+					}
+				});
+				Some(float64_with_bitvec(result.0.name(), values, bits))
+			}
+			_ => None,
+		}
+	};
+	Ok(masked.unwrap_or(result))
 }
 
 fn refill(

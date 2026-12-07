@@ -27,7 +27,13 @@ use reifydb_value::{
 	},
 };
 
-use crate::function::{math::sum::sum_type, support::coerce::bare_type};
+use crate::function::{
+	math::sum::sum_type,
+	support::{
+		coerce::bare_type,
+		numeric::{finite, finite_f32},
+	},
+};
 
 pub(crate) struct SumAccumulator {
 	function: Fragment,
@@ -310,6 +316,15 @@ impl Accumulator for SumAccumulator {
 		let mut data = ColumnBuilder::with_capacity(ty, sums.len());
 
 		for (key, sum) in sums {
+			match &sum {
+				Value::Float32(value) => {
+					finite_f32(&self.function, value.value())?;
+				}
+				Value::Float64(value) => {
+					finite(&self.function, value.value())?;
+				}
+				_ => {}
+			}
 			keys.push(key);
 			data.push_value(sum);
 		}

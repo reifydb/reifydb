@@ -22,7 +22,14 @@ use reifydb_value::{
 	},
 };
 
-use crate::function::{math::avg::accumulator::AvgAccumulator, support::division_scale::DivisionScale};
+use crate::function::{
+	math::avg::accumulator::AvgAccumulator,
+	support::{
+		division_scale::DivisionScale,
+		numeric::{finite, finite_f32},
+		options::{Options, Unwrapped, optional_return_type, unwrap_options},
+	},
+};
 
 pub struct Avg {
 	info: RoutineInfo,
@@ -103,28 +110,43 @@ impl<'a> Routine<FunctionContext<'a>> for Avg {
 		input_types.first().map(avg_return_type).unwrap_or_else(|| avg_decimal_type(0))
 	}
 
+	fn propagates_options(&self) -> bool {
+		false
+	}
+
+	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+		let bare: Vec<ValueType> = args.iter().map(|(value_type, _)| value_type.clone()).collect();
+		optional_return_type(self.return_type(&bare), args)
+	}
+
 	fn execute(
 		&self,
 		ctx: &mut FunctionContext<'a>,
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
+		let unwrapped = match unwrap_options(self, ctx, args)? {
+			Options::AllNone(column) => return Ok(column),
+			Options::Rows(unwrapped) => unwrapped,
+		};
 		let row_count = ctx.row_count;
-		let input_type = ColumnView::try_from(&args[0])?.get_type();
+		let input_type = ColumnView::try_from(&unwrapped.args[0])?.get_type();
 		let result_type = avg_return_type(&input_type);
 
-		match result_type {
-			ValueType::Float32 => execute_float32(ctx, args, row_count),
-			ValueType::Float64 => execute_float64(ctx, args, row_count),
-			_ => execute_decimal(ctx, args, row_count),
-		}
+		let result = match result_type {
+			ValueType::Float32 => execute_float32(ctx, &unwrapped, row_count),
+			ValueType::Float64 => execute_float64(ctx, &unwrapped, row_count),
+			_ => execute_decimal(ctx, &unwrapped.args, row_count),
+		}?;
+		unwrapped.restore(result)
 	}
 }
 
 fn execute_float32<'a>(
 	ctx: &mut FunctionContext<'a>,
-	args: &[(FieldRef, ArrayRef)],
+	unwrapped: &Unwrapped,
 	row_count: usize,
 ) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	let args = &unwrapped.args;
 	let mut sums = vec![0.0f32; row_count];
 	let mut counts = vec![0u32; row_count];
 
@@ -150,8 +172,8 @@ fn execute_float32<'a>(
 	let mut data = Vec::with_capacity(row_count);
 	let mut valids = Vec::with_capacity(row_count);
 	for i in 0..row_count {
-		if counts[i] > 0 {
-			data.push(sums[i] / counts[i] as f32);
+		if counts[i] > 0 && unwrapped.is_defined(i) {
+			data.push(finite_f32(&ctx.fragment, sums[i] / counts[i] as f32)?);
 			valids.push(true);
 		} else {
 			data.push(0.0);
@@ -164,9 +186,10 @@ fn execute_float32<'a>(
 
 fn execute_float64<'a>(
 	ctx: &mut FunctionContext<'a>,
-	args: &[(FieldRef, ArrayRef)],
+	unwrapped: &Unwrapped,
 	row_count: usize,
 ) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	let args = &unwrapped.args;
 	let mut sums = vec![0.0f64; row_count];
 	let mut counts = vec![0u32; row_count];
 
@@ -192,8 +215,8 @@ fn execute_float64<'a>(
 	let mut data = Vec::with_capacity(row_count);
 	let mut valids = Vec::with_capacity(row_count);
 	for i in 0..row_count {
-		if counts[i] > 0 {
-			data.push(sums[i] / counts[i] as f64);
+		if counts[i] > 0 && unwrapped.is_defined(i) {
+			data.push(finite(&ctx.fragment, sums[i] / counts[i] as f64)?);
 			valids.push(true);
 		} else {
 			data.push(0.0);

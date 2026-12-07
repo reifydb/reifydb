@@ -12,7 +12,10 @@ use reifydb_value::value::{
 	value_type::{ValueType, input_types::InputTypes},
 };
 
-use crate::function::support::numeric::numeric_to_f64;
+use crate::function::support::{
+	numeric::{finite, numeric_to_f64},
+	options::{Options, optional_return_type, unwrap_options},
+};
 
 pub struct Log {
 	info: RoutineInfo,
@@ -41,12 +44,24 @@ impl<'a> Routine<FunctionContext<'a>> for Log {
 		ValueType::Float64
 	}
 
+	fn propagates_options(&self) -> bool {
+		false
+	}
+
+	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+		optional_return_type(ValueType::Float64, args)
+	}
+
 	fn execute(
 		&self,
 		ctx: &mut FunctionContext<'a>,
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let data = ColumnView::try_from(&args[0])?;
+		let unwrapped = match unwrap_options(self, ctx, args)? {
+			Options::AllNone(column) => return Ok(column),
+			Options::Rows(unwrapped) => unwrapped,
+		};
+		let data = ColumnView::try_from(&unwrapped.args[0])?;
 		let row_count = ctx.row_count;
 
 		if !data.get_type().is_number() {
@@ -62,9 +77,9 @@ impl<'a> Routine<FunctionContext<'a>> for Log {
 		let mut res_bitvec = Vec::with_capacity(row_count);
 
 		for i in 0..row_count {
-			match numeric_to_f64(&data, i) {
+			match numeric_to_f64(&data, i).filter(|_| unwrapped.is_defined(i)) {
 				Some(v) => {
-					result.push(v.ln());
+					result.push(finite(&ctx.fragment, v.ln())?);
 					res_bitvec.push(true);
 				}
 				None => {
@@ -74,7 +89,8 @@ impl<'a> Routine<FunctionContext<'a>> for Log {
 			}
 		}
 
-		Ok(float64_with_bitvec(ctx.fragment.text(), result, res_bitvec))
+		let result = float64_with_bitvec(ctx.fragment.text(), result, res_bitvec);
+		unwrapped.restore(result)
 	}
 }
 

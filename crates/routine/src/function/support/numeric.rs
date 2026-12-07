@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::broadcast::row_of;
-use reifydb_value::value::{
-	column_view::{ColumnView, ViewData},
-	container::{decimal_array::decimal_at, wide_int_array::wide_at},
+use arrow_array::ArrayRef;
+use arrow_schema::FieldRef;
+use reifydb_routine_abi::{broadcast::row_of, error::RoutineError};
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		column_view::{ColumnView, ViewData},
+		container::{decimal_array::decimal_at, wide_int_array::wide_at},
+	},
 };
 
 pub(crate) fn numeric_to_f64(data: &ColumnView, i: usize) -> Option<f64> {
@@ -25,4 +30,49 @@ pub(crate) fn numeric_to_f64(data: &ColumnView, i: usize) -> Option<f64> {
 		ViewData::Decimal(c) => decimal_at(c, i).map(|v| v.to_f64()),
 		_ => None,
 	}
+}
+
+pub(crate) fn finite(function: &Fragment, value: f64) -> Result<f64, RoutineError> {
+	let reason = if value.is_nan() {
+		"result is not a number"
+	} else if value.is_infinite() {
+		"result is infinite"
+	} else {
+		return Ok(value);
+	};
+	Err(RoutineError::FunctionExecutionFailed {
+		function: function.clone(),
+		reason: reason.to_string(),
+	})
+}
+
+pub(crate) fn finite_f32(function: &Fragment, value: f32) -> Result<f32, RoutineError> {
+	finite(function, f64::from(value)).map(|_| value)
+}
+
+pub(crate) fn finite_column(
+	function: &Fragment,
+	column: (FieldRef, ArrayRef),
+) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	{
+		let view = ColumnView::try_from(&column)?;
+		match &view.data {
+			ViewData::Float32(c) => {
+				for (row, &value) in c.values().iter().enumerate() {
+					if view.is_defined(row) {
+						finite_f32(function, value)?;
+					}
+				}
+			}
+			ViewData::Float64(c) => {
+				for (row, &value) in c.values().iter().enumerate() {
+					if view.is_defined(row) {
+						finite(function, value)?;
+					}
+				}
+			}
+			_ => {}
+		}
+	}
+	Ok(column)
 }

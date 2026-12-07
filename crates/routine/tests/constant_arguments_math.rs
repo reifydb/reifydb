@@ -164,7 +164,7 @@ fn binary_constant_in_either_argument_matches_repeated() {
 	let pow_ints = [ints(), int32("e", [0, 1, 2, 3])];
 	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &[Value::Int32(3), Value::Int32(2)]));
 	wrong.extend(mismatches("power", &Power::new(), &pow_ints, &nones(ValueType::Int32, 2)));
-	wrong.extend(mismatches("power", &Power::new(), &floats2, &[Value::float64(2.0), Value::float64(0.5)]));
+	wrong.extend(mismatches("power", &Power::new(), &floats2, &[Value::float64(2.0), Value::float64(3.0)]));
 	let pow_decimals =
 		[decimals(), decimal("e", Precision::new(6), Scale::new(2), [dec("1"), dec("2"), dec("0"), dec("3")])];
 	wrong.extend(mismatches(

@@ -19,7 +19,11 @@ use reifydb_value::value::{
 	value_type::{ValueType, input_types::InputTypes},
 };
 
-use crate::function::support::coerce::read_i32;
+use crate::function::support::{
+	coerce::read_i32,
+	numeric::{finite, finite_f32},
+	options::{Options, optional_return_type, unwrap_options},
+};
 
 pub struct Round {
 	info: RoutineInfo,
@@ -64,13 +68,26 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 		input_types.first().cloned().unwrap_or(ValueType::Float64)
 	}
 
+	fn propagates_options(&self) -> bool {
+		false
+	}
+
+	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+		let bare: Vec<ValueType> = args.iter().map(|(value_type, _)| value_type.clone()).collect();
+		optional_return_type(self.return_type(&bare), args)
+	}
+
 	fn execute(
 		&self,
 		ctx: &mut FunctionContext<'a>,
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let val_data = ColumnView::try_from(&args[0])?;
-		let precision_column = args.get(1).map(ColumnView::try_from).transpose()?;
+		let unwrapped = match unwrap_options(self, ctx, args)? {
+			Options::AllNone(column) => return Ok(column),
+			Options::Rows(unwrapped) => unwrapped,
+		};
+		let val_data = ColumnView::try_from(&unwrapped.args[0])?;
+		let precision_column = unwrapped.args.get(1).map(ColumnView::try_from).transpose()?;
 
 		let row_count = ctx.row_count;
 
@@ -113,7 +130,11 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 						let precision = get_precision(i)?;
 						let multiplier = 10_f32.powi(precision);
 						let rounded = (value * multiplier).round() / multiplier;
-						result.push(rounded);
+						result.push(if unwrapped.is_defined(i) {
+							finite_f32(&ctx.fragment, rounded)?
+						} else {
+							0.0
+						});
 						bitvec.push(true);
 					} else {
 						result.push(0.0);
@@ -130,7 +151,11 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 						let precision = get_precision(i)?;
 						let multiplier = 10_f64.powi(precision);
 						let rounded = (value * multiplier).round() / multiplier;
-						result.push(rounded);
+						result.push(if unwrapped.is_defined(i) {
+							finite(&ctx.fragment, rounded)?
+						} else {
+							0.0
+						});
 						bitvec.push(true);
 					} else {
 						result.push(0.0);
@@ -161,7 +186,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 			_ if val_data.get_type().is_number() && is_constant(val_data.len(), row_count) => {
 				from_many(ctx.fragment.text(), val_data.get_value(0), row_count)
 			}
-			_ if val_data.get_type().is_number() => rename(args[0].clone(), ctx.fragment.text()),
+			_ if val_data.get_type().is_number() => rename(unwrapped.args[0].clone(), ctx.fragment.text()),
 			_ => {
 				return Err(RoutineError::FunctionInvalidArgumentType {
 					function: ctx.fragment.clone(),
@@ -172,7 +197,7 @@ impl<'a> Routine<FunctionContext<'a>> for Round {
 			}
 		};
 
-		Ok(result_data)
+		unwrapped.restore(result_data)
 	}
 }
 

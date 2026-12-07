@@ -47,6 +47,14 @@ impl<'a> Routine<FunctionContext<'a>> for UuidV7 {
 		false
 	}
 
+	fn return_type_of(&self, args: &[(ValueType, bool)]) -> ValueType {
+		if args.iter().any(|(_, nullable)| *nullable) {
+			ValueType::Option(Box::new(ValueType::Uuid7))
+		} else {
+			ValueType::Uuid7
+		}
+	}
+
 	fn execute(
 		&self,
 		ctx: &mut FunctionContext<'a>,

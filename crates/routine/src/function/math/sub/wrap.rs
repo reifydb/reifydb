@@ -11,7 +11,7 @@ use reifydb_value::value::value_type::ValueType;
 
 use crate::function::{
 	math::arith::dispatch::{ArithShape, BasicStrategy, arith_return_type_of, dispatch_two},
-	support::coerce::promote_pair,
+	support::{coerce::promote_pair, numeric::finite_column},
 };
 
 pub struct SubWrap {
@@ -58,7 +58,8 @@ impl<'a> Routine<FunctionContext<'a>> for SubWrap {
 		ctx: &mut FunctionContext<'a>,
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		dispatch_two(ctx, args, ArithOp::Sub, BasicStrategy::Wrap)
+		let result = dispatch_two(ctx, args, ArithOp::Sub, BasicStrategy::Wrap)?;
+		finite_column(&ctx.fragment, result)
 	}
 }
 

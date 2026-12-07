@@ -11,7 +11,7 @@ use reifydb_value::value::value_type::ValueType;
 
 use crate::function::{
 	math::arith::dispatch::{ArithShape, BasicStrategy, arith_return_type_of, dispatch_two},
-	support::coerce::promote_pair,
+	support::{coerce::promote_pair, numeric::finite_column},
 };
 
 pub struct DivSaturate {
@@ -58,7 +58,8 @@ impl<'a> Routine<FunctionContext<'a>> for DivSaturate {
 		ctx: &mut FunctionContext<'a>,
 		args: &[(FieldRef, ArrayRef)],
 	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		dispatch_two(ctx, args, ArithOp::Div, BasicStrategy::Saturate)
+		let result = dispatch_two(ctx, args, ArithOp::Div, BasicStrategy::Saturate)?;
+		finite_column(&ctx.fragment, result)
 	}
 }
 

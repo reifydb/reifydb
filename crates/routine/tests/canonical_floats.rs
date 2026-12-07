@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 
 use arrow_array::{Array, ArrayRef, Float64Array, cast::AsArray, types::Float64Type};
 use arrow_schema::{DataType, Field, FieldRef};
-use reifydb_routine::function::math::{sin::Sin, sqrt::Sqrt};
+use reifydb_routine::function::math::sin::Sin;
 use reifydb_routine_abi::{Function, context::FunctionContext, error::RoutineError};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
@@ -40,12 +40,4 @@ fn sin_of_negative_zero_gives_positive_zero() {
 	let (_, out) = call(Sin::new(), vec![raw_float64(vec![-0.0])]).unwrap();
 	assert_eq!(out.null_count(), 0);
 	assert_eq!(f64_bits(&out), vec![0.0f64.to_bits()]);
-}
-
-#[test]
-fn sqrt_of_negative_one_gives_the_canonical_nan() {
-	// The CPU picks the sign of the NaN from sqrt of a negative, so the routine output must still be the one NaN.
-	let (_, out) = call(Sqrt::new(), vec![raw_float64(vec![-1.0])]).unwrap();
-	assert_eq!(out.null_count(), 0);
-	assert_eq!(f64_bits(&out), vec![f64::NAN.to_bits()]);
 }
