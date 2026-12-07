@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::{
-	interface::catalog::token::{Token, TokenKind},
-	key::identity::TokenKey,
+	interface::catalog::token::{Token, TokenId, TokenKind},
+	key::identity::{TokenByValueKey, TokenKey},
 };
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
@@ -13,7 +13,13 @@ use reifydb_value::{
 
 use crate::{
 	CatalogStore,
-	store::{sequence::system::SystemSequence, token::shape::token},
+	store::{
+		sequence::system::SystemSequence,
+		token::{
+			shape::{token, token_by_value},
+			token_value_hash,
+		},
+	},
 };
 
 impl CatalogStore {
@@ -60,6 +66,7 @@ impl CatalogStore {
 		token::set_kind(&mut row, kind);
 
 		txn.set(vec![(TokenKey::new(id).into(), row.freeze().into())])?;
+		Self::link_token_value(txn, id, token)?;
 
 		Ok(Token {
 			id,
@@ -69,5 +76,12 @@ impl CatalogStore {
 			created_at,
 			kind,
 		})
+	}
+
+	pub(crate) fn link_token_value(txn: &mut AdminTransaction, id: TokenId, token: &str) -> Result<(), ValueError> {
+		let mut row = token_by_value::allocate();
+		token_by_value::set_id(&mut row, id);
+		txn.set(vec![(TokenByValueKey::new(token_value_hash(token)).into(), row.freeze().into())])?;
+		Ok(())
 	}
 }

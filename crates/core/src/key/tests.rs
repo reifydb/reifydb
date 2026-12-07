@@ -28,7 +28,7 @@ use crate::{
 	},
 };
 
-const DECLARED_KINDS: usize = 93;
+const DECLARED_KINDS: usize = 94;
 
 #[test]
 fn test_table_columns() {
@@ -294,7 +294,8 @@ use crate::{
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
 			AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
-			IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenKey,
+			IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey,
+			TokenKey,
 		},
 		namespace::{
 			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey,
@@ -575,6 +576,10 @@ fn representative(kind: KeyTag) -> EncodedKey {
 		.encode(),
 		KeyTag::Token => TokenKey {
 			token: 1,
+		}
+		.encode(),
+		KeyTag::TokenByValue => TokenByValueKey {
+			hash: vec![0xAB; 32],
 		}
 		.encode(),
 		KeyTag::Source => SourceKey {

@@ -45,7 +45,7 @@ use crate::store::{
 	source::shape::{source::SHAPE as SOURCE_SHAPE, source_namespace::SHAPE as SOURCE_NAMESPACE_SHAPE},
 	sumtype::shape::{sumtype::SHAPE as SUMTYPE_SHAPE, sumtype_namespace::SHAPE as SUMTYPE_NAMESPACE_SHAPE},
 	table::shape::{table::SHAPE as TABLE_SHAPE, table_namespace::SHAPE as TABLE_NAMESPACE_SHAPE},
-	token::shape::token::SHAPE as TOKEN_SHAPE,
+	token::shape::{token::SHAPE as TOKEN_SHAPE, token_by_value::SHAPE as TOKEN_BY_VALUE_SHAPE},
 	view::shape::{
 		view::SHAPE as VIEW_SHAPE, view_namespace::SHAPE as VIEW_NAMESPACE_SHAPE,
 		view_queue::SHAPE as VIEW_QUEUE_SHAPE, view_ringbuffer::SHAPE as VIEW_RINGBUFFER_SHAPE,
@@ -364,6 +364,7 @@ fn pinned() -> Vec<Pin> {
 			0x40c303a7adf7386e,
 			&["id", "token", "identity", "expires_at", "created_at", "kind"],
 		),
+		("token::token_by_value", &*TOKEN_BY_VALUE_SHAPE, 0x7b97ccf9b414b529, &["id"]),
 		(
 			"view::view",
 			&*VIEW_SHAPE,

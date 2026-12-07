@@ -2,15 +2,36 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::interface::{catalog::token::Token, store::MultiVersionRow};
-use reifydb_value::error::ValueError;
+use reifydb_core::interface::{
+	catalog::token::{Token, TokenId},
+	store::MultiVersionRow,
+};
+use reifydb_value::{error::ValueError, fragment::Fragment};
+use sha2::{Digest, Sha256};
 
-use crate::store::token::shape::token;
+use crate::{
+	error::{CatalogError, CatalogObjectKind},
+	store::token::shape::token,
+};
 
 pub mod create;
 pub mod drop;
 pub mod find;
 pub mod shape;
+
+pub(crate) fn token_value_hash(value: &str) -> Vec<u8> {
+	Sha256::digest(value.as_bytes()).to_vec()
+}
+
+pub(crate) fn token_not_found(id: TokenId) -> ValueError {
+	CatalogError::NotFound {
+		kind: CatalogObjectKind::Token,
+		namespace: "system".to_string(),
+		name: id.to_string(),
+		fragment: Fragment::None,
+	}
+	.into()
+}
 
 pub(crate) fn convert_token<K>(multi: MultiVersionRow<K>) -> Result<Token, ValueError> {
 	let bytes = EncodedCatalogRow::try_from(multi.bytes)?;
@@ -30,3 +51,6 @@ pub(crate) fn convert_token<K>(multi: MultiVersionRow<K>) -> Result<Token, Value
 		kind,
 	})
 }
+
+#[cfg(test)]
+mod tests;

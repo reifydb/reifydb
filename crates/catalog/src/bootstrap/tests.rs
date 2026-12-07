@@ -6,15 +6,29 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_codec::row::bytes::RowBuilder;
 use reifydb_core::{
 	common::CommitVersion,
-	interface::{catalog::config::ConfigKey, store::EntryKind},
-	key::config::ConfigStorageKey,
+	event::EventBus,
+	interface::{
+		catalog::{config::ConfigKey, token::Token},
+		store::EntryKind,
+	},
+	key::{config::ConfigStorageKey, identity::TokenByValueKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::store::CommitStore;
-use reifydb_value::value::Value;
+use reifydb_test_harness::engine::create_test_transactions;
+use reifydb_transaction::{
+	interceptor::interceptors::Interceptors,
+	multi::transaction::MultiTransaction,
+	single::SingleTransaction,
+	transaction::{Transaction, admin::AdminTransaction, query::QueryTransaction},
+};
+use reifydb_value::value::{Value, datetime::DateTime, identity::IdentityId};
 
-use super::read_configs;
-use crate::store::config::shape::config;
+use super::{read_configs, token::bootstrap_token_value_keys};
+use crate::{
+	CatalogStore,
+	store::{config::shape::config, token::token_value_hash},
+};
 
 fn system_ctx() -> Arc<TransactionContext> {
 	Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0)))
@@ -135,4 +149,51 @@ fn shape_stays_in_sync_with_set_config_path() {
 
 	let out = read_configs(&system_ctx(), Some(&buffer), None, &[ConfigKey::ThreadsCoordination]).unwrap();
 	assert_eq!(out[&ConfigKey::ThreadsCoordination], Value::Uint16(5));
+}
+
+fn admin_of(multi: &MultiTransaction, single: &SingleTransaction, eventbus: &EventBus) -> AdminTransaction {
+	AdminTransaction::new(
+		multi.begin_command(multi.generate_transaction_id()).unwrap(),
+		single.clone(),
+		eventbus.clone(),
+		Interceptors::default(),
+		Arc::new(TransactionContext::system(multi.runtime_context())),
+	)
+}
+
+fn find_in(multi: &MultiTransaction, single: &SingleTransaction, value: &str) -> Option<Token> {
+	let mut qt = QueryTransaction::new(
+		multi.begin_query(multi.generate_transaction_id()).unwrap(),
+		single.clone(),
+		Arc::new(TransactionContext::system(multi.runtime_context())),
+	);
+	CatalogStore::find_token_by_value(&mut Transaction::Query(&mut qt), value).unwrap()
+}
+
+#[test]
+fn backfill_links_a_token_stored_without_its_value_row() {
+	let (multi, single, eventbus, runtime) = create_test_transactions();
+	let mut admin = admin_of(&multi, &single, &eventbus);
+	let stored = CatalogStore::create_token(&mut admin, "rptr_old", IdentityId::root(), None, DateTime::default())
+		.unwrap();
+	admin.remove(vec![(TokenByValueKey::new(token_value_hash("rptr_old")).into(), None)]).unwrap();
+	admin.commit().unwrap();
+	assert_eq!(find_in(&multi, &single, "rptr_old"), None, "the setup must leave the token without its value row");
+
+	bootstrap_token_value_keys(&multi, &single, &eventbus, &runtime).unwrap();
+
+	assert_eq!(find_in(&multi, &single, "rptr_old"), Some(stored));
+}
+
+#[test]
+fn backfill_commits_nothing_when_every_token_is_linked() {
+	let (multi, single, eventbus, runtime) = create_test_transactions();
+	let mut admin = admin_of(&multi, &single, &eventbus);
+	CatalogStore::create_token(&mut admin, "rptr_new", IdentityId::root(), None, DateTime::default()).unwrap();
+	admin.commit().unwrap();
+	let before = multi.version().unwrap();
+
+	bootstrap_token_value_keys(&multi, &single, &eventbus, &runtime).unwrap();
+
+	assert_eq!(multi.version().unwrap(), before);
 }

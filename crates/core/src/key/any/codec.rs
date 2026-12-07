@@ -24,7 +24,8 @@ use crate::{
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
 			AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
-			IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenKey,
+			IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey,
+			TokenKey,
 		},
 		metric::MetricStorageKey,
 		namespace::{
@@ -122,6 +123,7 @@ impl TaggedKey {
 			TaggedKey::AuthenticationMethod(_) => KeyTag::AuthenticationMethod,
 			TaggedKey::ConfigStorage(_) => KeyTag::ConfigStorage,
 			TaggedKey::Token(_) => KeyTag::Token,
+			TaggedKey::TokenByValue(_) => KeyTag::TokenByValue,
 			TaggedKey::Source(_) => KeyTag::Source,
 			TaggedKey::NamespaceSource(_) => KeyTag::NamespaceSource,
 			TaggedKey::Sink(_) => KeyTag::Sink,
@@ -235,6 +237,7 @@ impl TaggedKey {
 			TaggedKey::AuthenticationMethod(key) => key.encode(),
 			TaggedKey::ConfigStorage(key) => key.encode(),
 			TaggedKey::Token(key) => key.encode(),
+			TaggedKey::TokenByValue(key) => key.encode(),
 			TaggedKey::Source(key) => key.encode(),
 			TaggedKey::NamespaceSource(key) => key.encode(),
 			TaggedKey::Sink(key) => key.encode(),
@@ -347,6 +350,7 @@ impl TaggedKey {
 			}
 			KeyTag::ConfigStorage => ConfigStorageKey::decode(key).map(TaggedKey::ConfigStorage),
 			KeyTag::Token => TokenKey::decode(key).map(TaggedKey::Token),
+			KeyTag::TokenByValue => TokenByValueKey::decode(key).map(TaggedKey::TokenByValue),
 			KeyTag::Source => SourceKey::decode(key).map(TaggedKey::Source),
 			KeyTag::NamespaceSource => NamespaceSourceKey::decode(key).map(TaggedKey::NamespaceSource),
 			KeyTag::Sink => SinkKey::decode(key).map(TaggedKey::Sink),

@@ -137,6 +137,11 @@ pub(crate) fn not_found(kind: CatalogObjectKind, namespace: String, name: String
 				"windowed view group",
 				"ensure the windowed view group exists or create it first using `CREATE DEFERRED WINDOWED VIEW GROUP`".to_string(),
 			),
+			CatalogObjectKind::Token => (
+				"CA_139",
+				"token",
+				"the token was revoked or has expired; log in again".to_string(),
+			),
 		};
 	let message = match kind {
 		CatalogObjectKind::Namespace => {

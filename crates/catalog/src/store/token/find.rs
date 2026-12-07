@@ -2,28 +2,39 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
-use reifydb_core::{interface::catalog::token::Token, key::identity::TokenKey};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_core::{
+	interface::catalog::token::Token,
+	key::identity::{TokenByValueKey, TokenKey},
+};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use subtle::ConstantTimeEq;
 
 use crate::{
 	CatalogStore,
-	store::token::{convert_token, shape::token},
+	store::token::{
+		convert_token,
+		shape::{token, token_by_value},
+		token_not_found, token_value_hash,
+	},
 };
 
 impl CatalogStore {
 	pub(crate) fn find_token_by_value(rx: &mut Transaction<'_>, value: &str) -> Result<Option<Token>, ValueError> {
-		let stream = rx.range(TokenKey::full_scan(), RangeScope::All, 1024)?;
+		let Some(link) = rx.get(&[TokenByValueKey::new(token_value_hash(value)).into()])?.pop().flatten()
+		else {
+			return Ok(None);
+		};
+		let id = token_by_value::get_id(EncodedCatalogRow::view(&link.bytes));
 
-		for entry in stream {
-			let multi = entry?;
-			let stored_token = token::get_token(EncodedCatalogRow::view(&multi.bytes));
-			if stored_token.as_bytes().ct_eq(value.as_bytes()).into() {
-				return Ok(Some(convert_token(multi)?));
-			}
+		let Some(multi) = rx.get(&[TokenKey::new(id).into()])?.pop().flatten() else {
+			return Err(token_not_found(id));
+		};
+		let stored_token = token::get_token(EncodedCatalogRow::view(&multi.bytes));
+		if !bool::from(stored_token.as_bytes().ct_eq(value.as_bytes())) {
+			return Err(token_not_found(id));
 		}
 
-		Ok(None)
+		Ok(Some(convert_token(multi)?))
 	}
 }

@@ -17,7 +17,7 @@ use crate::{
 		token::TokenId,
 	},
 	key::{
-		any::field::{ByteEncoding, Field, KeyFields, Width},
+		any::field::{ByteEncoding, Field, KeyFields, RawEncoding, Width},
 		bound::TaggedKeyBoundRange,
 	},
 };
@@ -160,6 +160,20 @@ impl TokenKey {
 
 	pub fn full_scan() -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::kind(Self::TAG)
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, KeyCodec, Hash)]
+#[key(tag = TokenByValue)]
+pub struct TokenByValueKey {
+	pub hash: Vec<u8>,
+}
+
+impl TokenByValueKey {
+	pub fn new(hash: Vec<u8>) -> Self {
+		Self {
+			hash,
+		}
 	}
 }
 

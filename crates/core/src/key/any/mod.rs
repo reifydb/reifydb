@@ -16,7 +16,7 @@ use crate::key::{
 	flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 	identity::{
 		AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
-		IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenKey,
+		IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey, TokenKey,
 	},
 	metric::MetricStorageKey,
 	namespace::{
@@ -122,6 +122,7 @@ pub enum TaggedKey {
 	AuthenticationMethod(AuthenticationMethodKey),
 	ConfigStorage(ConfigStorageKey),
 	Token(TokenKey),
+	TokenByValue(TokenByValueKey),
 	Source(SourceKey),
 	NamespaceSource(NamespaceSourceKey),
 	Sink(SinkKey),

@@ -32,6 +32,7 @@ use reifydb_runtime::{
 	Runtime,
 	actor::system::ActorSystem,
 	context::{
+		RuntimeContext,
 		clock::{Clock, MockClock},
 		rng::Rng,
 		transaction::TransactionContext,
@@ -307,6 +308,37 @@ pub fn create_test_admin_transaction() -> AdminTransaction {
 	);
 	txn.set_dictionary_allocators(dictionary_allocators);
 	txn
+}
+
+pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, EventBus, RuntimeContext) {
+	let multi_store = MultiStore::testing_memory();
+	let single_store = SingleStore::testing_memory();
+
+	let actor_system = ActorSystem::testing(Clock::Real);
+	let spawner = actor_system.spawner();
+	let event_bus = EventBus::new(&spawner);
+	let wal = nop_wal(SEGMENT_BYTES).unwrap();
+	let single = SingleTransaction::new(
+		single_store,
+		event_bus.clone(),
+		wal.clone(),
+		Clock::Mock(MockClock::from_millis(1000)),
+	);
+	let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
+	let multi = MultiTransaction::new(
+		multi_store,
+		event_bus.clone(),
+		spawner,
+		Clock::Mock(MockClock::from_millis(1000)),
+		VersionEpoch::new(),
+		Rng::seeded(42),
+		Arc::new(CatalogCache::new()),
+		wal,
+		recovery,
+	)
+	.unwrap();
+	let runtime = multi.runtime_context();
+	(multi, single, event_bus, runtime)
 }
 
 pub fn create_test_admin_transaction_with_internal_shape() -> AdminTransaction {

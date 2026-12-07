@@ -11,7 +11,7 @@ use crate::key::{
 	config::ConfigStorageKey,
 	identity::{
 		AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
-		IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenKey,
+		IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey, TokenKey,
 	},
 	metric::MetricStorageKey,
 	namespace::{
@@ -95,6 +95,12 @@ impl From<ConfigStorageKey> for TaggedKey {
 impl From<TokenKey> for TaggedKey {
 	fn from(key: TokenKey) -> Self {
 		TaggedKey::Token(key)
+	}
+}
+
+impl From<TokenByValueKey> for TaggedKey {
+	fn from(key: TokenByValueKey) -> Self {
+		TaggedKey::TokenByValue(key)
 	}
 }
 

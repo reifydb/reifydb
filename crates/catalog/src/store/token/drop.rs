@@ -4,7 +4,7 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_core::{
 	interface::catalog::token::{TokenId, TokenKind},
-	key::identity::TokenKey,
+	key::identity::{TokenByValueKey, TokenKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::admin::AdminTransaction};
 use reifydb_value::{
@@ -12,11 +12,22 @@ use reifydb_value::{
 	value::{datetime::DateTime, identity::IdentityId},
 };
 
-use crate::{CatalogStore, store::token::shape::token};
+use crate::{
+	CatalogStore,
+	store::token::{shape::token, token_not_found, token_value_hash},
+};
 
 impl CatalogStore {
 	pub(crate) fn drop_token(txn: &mut AdminTransaction, id: TokenId) -> Result<(), ValueError> {
-		txn.remove(vec![(TokenKey::new(id).into(), None)])?;
+		let Some(multi) = txn.get(&[TokenKey::new(id).into()])?.pop().flatten() else {
+			return Err(token_not_found(id));
+		};
+		let hash = token_value_hash(token::get_token(EncodedCatalogRow::view(&multi.bytes)));
+		Self::remove_token(txn, id, hash)
+	}
+
+	fn remove_token(txn: &mut AdminTransaction, id: TokenId, hash: Vec<u8>) -> Result<(), ValueError> {
+		txn.remove(vec![(TokenKey::new(id).into(), None), (TokenByValueKey::new(hash).into(), None)])?;
 		Ok(())
 	}
 
@@ -46,13 +57,13 @@ impl CatalogStore {
 				let multi = entry?;
 				let row = EncodedCatalogRow::view(&multi.bytes);
 				if token::get_identity(row) == identity && drops_kind(token::get_kind(row)) {
-					to_remove.push(token::get_id(row));
+					to_remove.push((token::get_id(row), token_value_hash(token::get_token(row))));
 				}
 			}
 		}
 
-		for id in to_remove {
-			txn.remove(vec![(TokenKey::new(id).into(), None)])?;
+		for (id, hash) in to_remove {
+			Self::remove_token(txn, id, hash)?;
 		}
 
 		Ok(())
@@ -68,14 +79,14 @@ impl CatalogStore {
 					token::try_get_expires_at(EncodedCatalogRow::view(&multi.bytes))
 					&& expires_at < now
 				{
-					let id = token::get_id(EncodedCatalogRow::view(&multi.bytes));
-					to_remove.push(id);
+					let row = EncodedCatalogRow::view(&multi.bytes);
+					to_remove.push((token::get_id(row), token_value_hash(token::get_token(row))));
 				}
 			}
 		}
 
-		for id in to_remove {
-			txn.remove(vec![(TokenKey::new(id).into(), None)])?;
+		for (id, hash) in to_remove {
+			Self::remove_token(txn, id, hash)?;
 		}
 
 		Ok(())

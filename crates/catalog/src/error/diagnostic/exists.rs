@@ -114,6 +114,7 @@ pub(crate) fn already_exists(
 			"windowed view group",
 			"choose a different name, drop the existing windowed view group or create it in a different namespace",
 		),
+		CatalogObjectKind::Token => ("CA_140", "token", "tokens are unique; this should never happen"),
 	};
 	let message = if matches!(
 		kind,

@@ -68,6 +68,7 @@ fn test_all_key_kinds_have_explicit_exclusion_decision() {
 		KeyTag::MigrationEvent => {}
 		KeyTag::ConfigStorage => {}
 		KeyTag::Token => {}
+		KeyTag::TokenByValue => {}
 		KeyTag::Source => {}
 		KeyTag::NamespaceSource => {}
 		KeyTag::Sink => {}

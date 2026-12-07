@@ -51,7 +51,8 @@ use crate::{
 		flow::{FlowEdgeByFlowKey, FlowEdgeKey, FlowKey, FlowVersionKey},
 		identity::{
 			AuthenticationKey, AuthenticationMethodKey, GrantedRoleKey, IdentityAttributeKey,
-			IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenKey,
+			IdentityAttributeValueKey, IdentityKey, PolicyKey, PolicyOpKey, RoleKey, TokenByValueKey,
+			TokenKey,
 		},
 		namespace::{
 			NamespaceBindingKey, NamespaceDictionaryKey, NamespaceFlowKey, NamespaceHandlerKey,
@@ -817,6 +818,9 @@ fn all_probes() -> Vec<(TaggedKey, EncodedKey)> {
 		probe(TokenKey {
 			token: 71,
 		}),
+		probe(TokenByValueKey {
+			hash: vec![0xCD; 32],
+		}),
 		probe(SourceKey {
 			source: SourceId(72),
 		}),
@@ -1046,7 +1050,7 @@ fn test_probes_cover_every_live_kind() {
 	let mut kinds: Vec<u8> = all_probes().iter().map(|(key, _)| key.kind() as u8).collect();
 	kinds.sort_unstable();
 	kinds.dedup();
-	assert_eq!(kinds.len(), 87);
+	assert_eq!(kinds.len(), 88);
 }
 
 #[test]

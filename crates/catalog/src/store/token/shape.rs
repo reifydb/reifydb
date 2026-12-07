@@ -15,3 +15,9 @@ catalog_shape! {
 		kind: TokenKind,
 	}
 }
+
+catalog_shape! {
+	pub(crate) token_by_value {
+		id: u64,
+	}
+}

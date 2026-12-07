@@ -102,6 +102,7 @@ pub enum KeyTag {
 	NamespaceWindowedViewGroup = 0x63,
 	ViewRingBuffer = 0x67,
 	ViewQueue = 0x68,
+	TokenByValue = 0x69,
 }
 
 impl KeyTag {
@@ -218,6 +219,7 @@ impl TryFrom<u8> for KeyTag {
 			0x63 => Ok(KeyTag::NamespaceWindowedViewGroup),
 			0x67 => Ok(KeyTag::ViewRingBuffer),
 			0x68 => Ok(KeyTag::ViewQueue),
+			0x69 => Ok(KeyTag::TokenByValue),
 			_ => Err(de::Error::custom(format!("Invalid KeyTag value: {value:#04x}"))),
 		}
 	}

@@ -58,6 +58,7 @@ pub mod procedure;
 pub mod profiler;
 pub mod runtime;
 pub mod store;
+pub mod token;
 
 pub fn bootstrap_system_objects(
 	multi: &MultiTransaction,
@@ -68,6 +69,7 @@ pub fn bootstrap_system_objects(
 ) -> Result<(), ValueError> {
 	bootstrap_root_namespaces(multi, single, catalog, eventbus, runtime)?;
 	identity::bootstrap_identities(multi, single, catalog, eventbus, runtime)?;
+	token::bootstrap_token_value_keys(multi, single, eventbus, runtime)?;
 	procedure::bootstrap_system_procedures(multi, single, catalog, eventbus, runtime)?;
 	binding::bootstrap_system_bindings(multi, single, catalog, eventbus, runtime)?;
 	authentication::bootstrap_system_authentication(multi, single, catalog, eventbus, runtime)?;
