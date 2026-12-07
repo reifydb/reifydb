@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+mod branch;
+mod call;
+mod member;
+mod operator;
+
+use std::sync::Arc;
+
+use arrow_array::{ArrayRef, new_empty_array};
+use arrow_schema::FieldRef;
+use reifydb_codec::row::view::RowSlot;
+use reifydb_core::{
+	error::diagnostic::query::column_not_found,
+	expression::{
+		Expression,
+		compound::PrefixOperator,
+		constant::AccessObjectExpression,
+		name::display_label,
+		reference::{ColumnExpression, ParameterExpression, VariableExpression},
+	},
+	internal_error,
+	value::{batch::scalar::is_scalar, column::arith::ArithOp},
+};
+use reifydb_value::{
+	error,
+	error::{BinaryOp, ValueError},
+	value::{
+		Value,
+		column_view::ColumnView,
+		system_columns::{is_system_field, resolve_column, user_columns},
+		value_type::{
+			ValueType,
+			field::{FieldType, from_field, to_field},
+		},
+	},
+};
+
+use crate::{
+	expression::{
+		access::access_index,
+		compile::{type_column, variable_column, variable_field_column},
+		constant::constant_value,
+		context::EvalContext,
+	},
+	stack::Variable,
+	tree::{Construct, Kind, Layout, Logic, Node, Tree, cell::Shape},
+};
+
+pub(crate) enum Stop {
+	RowChanging,
+	Error(ValueError),
+}
+
+impl From<ValueError> for Stop {
+	fn from(error: ValueError) -> Self {
+		Stop::Error(error)
+	}
+}
+
+pub(crate) fn bind(expression: &Expression, layout: &Layout, ctx: &EvalContext) -> Result<Tree, Stop> {
+	let mut binder = Binder {
+		ctx,
+		layout,
+		reads: Vec::new(),
+	};
+	let root = binder.node(expression)?;
+	Ok(Tree {
+		root,
+		reads: binder.reads,
+	})
+}
+
+pub(super) struct Binder<'c, 'a> {
+	pub(super) ctx: &'c EvalContext<'a>,
+	pub(super) layout: &'c Layout,
+	pub(super) reads: Vec<usize>,
+}
+
+impl Node {
+	pub(crate) fn new(kind: Kind, field: FieldRef) -> Result<Self, ValueError> {
+		let shape = Shape::of(&field)?;
+		Ok(Self {
+			kind,
+			none: shape.none(),
+			shape,
+			field,
+		})
+	}
+
+	pub(crate) fn renamed(self, name: &str) -> Result<Self, ValueError> {
+		let field = Arc::new(self.field.as_ref().clone().with_name(name));
+		Node::new(self.kind, field)
+	}
+
+	pub(crate) fn is_untyped(&self) -> bool {
+		matches!(self.shape, Shape::Untyped)
+	}
+
+	pub(crate) fn inner_type(&self) -> Result<ValueType, ValueError> {
+		match from_field(&self.field)?.value_type {
+			Some(value_type) => Ok(value_type.inner_type().clone()),
+			None => Err(internal_error!("operand {} has no value type", self.field.name())),
+		}
+	}
+
+	pub(crate) fn is_nullable(&self) -> bool {
+		self.field.is_nullable()
+	}
+}
+
+fn empty_of(field: &FieldRef) -> (FieldRef, ArrayRef) {
+	(field.clone(), new_empty_array(field.data_type()))
+}
+
+fn bool_field(name: &str, nullable: bool) -> FieldRef {
+	typed_field(name, ValueType::Bool, nullable)
+}
+
+fn typed_field(name: &str, value_type: ValueType, nullable: bool) -> FieldRef {
+	let value_type = match nullable {
+		true => ValueType::Option(Box::new(value_type)),
+		false => value_type,
+	};
+	Arc::new(to_field(name, &FieldType::from(value_type)))
+}
+
+fn constant_of(column: &(FieldRef, ArrayRef)) -> Result<Node, ValueError> {
+	let value = ColumnView::try_from(column)?.get_value(0);
+	Node::new(Kind::Constant(value), column.0.clone())
+}
+
+fn none_bool(name: &str) -> Result<Node, ValueError> {
+	Node::new(
+		Kind::Constant(Value::None {
+			inner: ValueType::Bool,
+		}),
+		bool_field(name, true),
+	)
+}
+
+fn logic_probe(node: &Node) -> (FieldRef, ArrayRef) {
+	if node.is_untyped() {
+		return empty_of(&bool_field("none", true));
+	}
+	empty_of(&Arc::new(node.field.as_ref().clone().with_nullable(false)))
+}
+
+impl Binder<'_, '_> {
+	pub(super) fn slot(&mut self, index: usize) -> RowSlot {
+		let position = match self.reads.iter().position(|read| *read == index) {
+			Some(position) => position,
+			None => {
+				self.reads.push(index);
+				self.reads.len() - 1
+			}
+		};
+		RowSlot::Overlay(position as u16)
+	}
+
+	pub(super) fn node(&mut self, expression: &Expression) -> Result<Node, Stop> {
+		match expression {
+			Expression::Column(column) => Ok(self.column(column)?),
+			Expression::AccessSource(access) => Ok(self.access(access)?),
+			Expression::Constant(constant) => {
+				Ok(constant_of(&constant_value(constant, display_label(expression).text(), 1)?)?)
+			}
+			Expression::Prefix(prefix) => match prefix.operator {
+				PrefixOperator::Not(_) => self.not(expression, prefix),
+				PrefixOperator::Minus(_) | PrefixOperator::Plus(_) => self.prefix(expression, prefix),
+			},
+			Expression::And(e) => {
+				self.logical(expression, (&e.left, &e.right), &e.full_fragment_owned(), Logic::And)
+			}
+			Expression::Or(e) => {
+				self.logical(expression, (&e.left, &e.right), &e.full_fragment_owned(), Logic::Or)
+			}
+			Expression::Equal(e) => {
+				self.compare(expression, (&e.left, &e.right), e.full_fragment_owned(), BinaryOp::Equal)
+			}
+			Expression::NotEqual(e) => self.compare(
+				expression,
+				(&e.left, &e.right),
+				e.full_fragment_owned(),
+				BinaryOp::NotEqual,
+			),
+			Expression::LessThan(e) => self.compare(
+				expression,
+				(&e.left, &e.right),
+				e.full_fragment_owned(),
+				BinaryOp::LessThan,
+			),
+			Expression::LessThanEqual(e) => self.compare(
+				expression,
+				(&e.left, &e.right),
+				e.full_fragment_owned(),
+				BinaryOp::LessThanEqual,
+			),
+			Expression::GreaterThan(e) => self.compare(
+				expression,
+				(&e.left, &e.right),
+				e.full_fragment_owned(),
+				BinaryOp::GreaterThan,
+			),
+			Expression::GreaterThanEqual(e) => self.compare(
+				expression,
+				(&e.left, &e.right),
+				e.full_fragment_owned(),
+				BinaryOp::GreaterThanEqual,
+			),
+			Expression::Between(e) => self.between(expression, e),
+			Expression::Add(e) => {
+				self.arith(expression, (&e.left, &e.right), e.full_fragment_owned(), ArithOp::Add)
+			}
+			Expression::Sub(e) => {
+				self.arith(expression, (&e.left, &e.right), e.full_fragment_owned(), ArithOp::Sub)
+			}
+			Expression::Mul(e) => {
+				self.arith(expression, (&e.left, &e.right), e.full_fragment_owned(), ArithOp::Mul)
+			}
+			Expression::Div(e) => {
+				self.arith(expression, (&e.left, &e.right), e.full_fragment_owned(), ArithOp::Div)
+			}
+			Expression::Rem(e) => {
+				self.arith(expression, (&e.left, &e.right), e.full_fragment_owned(), ArithOp::Rem)
+			}
+			Expression::Call(call) => self.call(expression, call),
+			Expression::Variable(variable) => Ok(self.variable(variable)?),
+			Expression::Parameter(parameter) => Ok(self.parameter(parameter)?),
+			Expression::Type(ty) => Ok(constant_of(&type_column(1, &ty.ty, &ty.fragment))?),
+			Expression::FieldAccess(access) => match access.object.as_ref() {
+				Expression::Variable(variable) => Ok(constant_of(&variable_field_column(
+					self.ctx,
+					variable,
+					access.field.text(),
+					1,
+				)?)?),
+				_ => self.field_access(expression, access),
+			},
+			Expression::Alias(alias) => Ok(self.node(&alias.expression)?.renamed(alias.alias.name())?),
+			Expression::Cast(cast) => self.cast(expression, cast),
+			Expression::In(e) => self.membership(expression, e),
+			Expression::If(e) => self.conditional(e),
+			Expression::Xor(e) => self.xor(expression, e),
+			Expression::Tuple(e) => {
+				self.construct(Construct::Tuple, e.expressions.iter().collect(), &e.fragment)
+			}
+			Expression::List(e) => {
+				self.construct(Construct::List, e.expressions.iter().collect(), &e.fragment)
+			}
+			Expression::Record(e) => self.construct(
+				Construct::Record(e.fields.iter().map(|(name, _)| name.text().to_string()).collect()),
+				e.fields.iter().map(|(_, expression)| expression).collect(),
+				&e.fragment,
+			),
+			Expression::Map(e) => self.projection(&e.expressions),
+			Expression::Extend(e) => self.projection(&e.expressions),
+			Expression::Contains(e) => self.contains(e),
+			Expression::IsVariant(e) => Ok(self.is_variant(e)?),
+		}
+	}
+
+	pub(super) fn column(&mut self, column: &ColumnExpression) -> Result<Node, ValueError> {
+		let name = column.0.name.text();
+		if let Some(index) = resolve_column(self.layout.batch(), name) {
+			let field = self.layout.field(index);
+			let field = match is_system_field(field) {
+				true => Arc::new(field.as_ref().clone().with_name(name)),
+				false => field.clone(),
+			};
+			return Node::new(Kind::Slot(self.slot(index)), field);
+		}
+		if let Some(Variable::Columns {
+			batch: scalar_batch,
+		}) = self.ctx.symbols.get(name)
+			&& is_scalar(scalar_batch)
+			&& let Some((field, array)) = user_columns(scalar_batch).next()
+		{
+			return constant_of(&(field.clone(), array.clone()));
+		}
+		Err(error!(column_not_found(column.0.name.clone())))
+	}
+
+	pub(super) fn access(&mut self, access: &AccessObjectExpression) -> Result<Node, ValueError> {
+		let index = access_index(self.layout.batch(), access)?;
+		let field = self.layout.field(index).clone();
+		Node::new(Kind::Slot(self.slot(index)), field)
+	}
+
+	pub(super) fn variable(&mut self, variable: &VariableExpression) -> Result<Node, ValueError> {
+		constant_of(&variable_column(self.ctx, variable, 1)?)
+	}
+
+	pub(super) fn parameter(&mut self, parameter: &ParameterExpression) -> Result<Node, ValueError> {
+		let fragment = match parameter {
+			ParameterExpression::Ordinal {
+				fragment,
+			}
+			| ParameterExpression::Named {
+				fragment,
+			} => fragment.clone(),
+		};
+		self.variable(&VariableExpression {
+			fragment,
+		})
+	}
+}

@@ -17,7 +17,7 @@ use reifydb_core::{
 		column::{arith::length_mismatch, factory::rename},
 	},
 };
-use reifydb_evaluate::{expression::logic::execute_logical_op, lower::LoweredExpr, stack::Variable};
+use reifydb_evaluate::{expression::logic::execute_logical_op, stack::Variable, tree::ResolvedExpr};
 use reifydb_value::{
 	error::{LogicalOp, ValueError},
 	fragment::Fragment,
@@ -26,7 +26,7 @@ use reifydb_value::{
 use crate::vm::vm::Vm;
 
 impl<'a> Vm<'a> {
-	fn exec_columnar_cmp(&mut self, compare: fn(&CompareExprs) -> &LoweredExpr) -> Result<(), ValueError> {
+	fn exec_columnar_cmp(&mut self, compare: fn(&CompareExprs) -> &ResolvedExpr) -> Result<(), ValueError> {
 		let right = self.pop_as_column()?;
 		let left = self.pop_as_column()?;
 		let fragment = Fragment::internal("vm_cmp");
@@ -41,7 +41,7 @@ impl<'a> Vm<'a> {
 		Ok(())
 	}
 
-	fn exec_columnar_logic(&mut self, logic: fn(&LogicExprs) -> &LoweredExpr) -> Result<(), ValueError> {
+	fn exec_columnar_logic(&mut self, logic: fn(&LogicExprs) -> &ResolvedExpr) -> Result<(), ValueError> {
 		let right = self.pop_as_column()?;
 		let left = self.pop_as_column()?;
 		let fragment = Fragment::internal("vm_logic");
@@ -112,18 +112,18 @@ impl<'a> Vm<'a> {
 }
 
 pub(crate) struct CompareExprs {
-	eq: LoweredExpr,
-	ne: LoweredExpr,
-	lt: LoweredExpr,
-	le: LoweredExpr,
-	gt: LoweredExpr,
-	ge: LoweredExpr,
+	eq: ResolvedExpr,
+	ne: ResolvedExpr,
+	lt: ResolvedExpr,
+	le: ResolvedExpr,
+	gt: ResolvedExpr,
+	ge: ResolvedExpr,
 }
 
 impl CompareExprs {
 	pub(crate) fn new() -> Self {
 		let (left, right, fragment) = (operand("left"), operand("right"), Fragment::internal("vm_cmp"));
-		let lowered = |expression| LoweredExpr::new(expression, "vm_cmp");
+		let lowered = |expression| ResolvedExpr::new(expression, "vm_cmp");
 		Self {
 			eq: lowered(Expression::Equal(EqExpression {
 				left: left.clone(),
@@ -160,9 +160,9 @@ impl CompareExprs {
 }
 
 pub(crate) struct LogicExprs {
-	and: LoweredExpr,
-	or: LoweredExpr,
-	not: LoweredExpr,
+	and: ResolvedExpr,
+	or: ResolvedExpr,
+	not: ResolvedExpr,
 }
 
 impl LogicExprs {
@@ -170,7 +170,7 @@ impl LogicExprs {
 		let (left, right, fragment) = (operand("left"), operand("right"), Fragment::internal("vm_logic"));
 		let not = Fragment::internal("vm_not");
 		Self {
-			and: LoweredExpr::new(
+			and: ResolvedExpr::new(
 				Expression::And(AndExpression {
 					left: left.clone(),
 					right: right.clone(),
@@ -178,7 +178,7 @@ impl LogicExprs {
 				}),
 				"vm_logic",
 			),
-			or: LoweredExpr::new(
+			or: ResolvedExpr::new(
 				Expression::Or(OrExpression {
 					left,
 					right,
@@ -186,7 +186,7 @@ impl LogicExprs {
 				}),
 				"vm_logic",
 			),
-			not: LoweredExpr::new(
+			not: ResolvedExpr::new(
 				Expression::Prefix(PrefixExpression {
 					operator: PrefixOperator::Not(not.clone()),
 					expression: operand("value"),

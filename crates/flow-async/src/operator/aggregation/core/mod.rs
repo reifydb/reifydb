@@ -15,7 +15,7 @@ use reifydb_core::{
 	metrics::heap::HeapSize,
 	value::column::builder::ColumnBuilder,
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::{
 	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
 	context::FlowContext,
@@ -292,7 +292,7 @@ fn declared_slot_type(
 	kind: SlotKind,
 	input: &SlotInput,
 	parent_schema: Option<&SchemaRef>,
-	lowered_args: &[LoweredExpr],
+	lowered_args: &[ResolvedExpr],
 	schema_ctx: &EvalContext,
 ) -> Option<ValueType> {
 	match kind {
@@ -315,7 +315,7 @@ fn declared_slot_type(
 fn slot_input_type(
 	input: &SlotInput,
 	parent_schema: Option<&SchemaRef>,
-	lowered_args: &[LoweredExpr],
+	lowered_args: &[ResolvedExpr],
 	schema_ctx: &EvalContext,
 ) -> Option<ValueType> {
 	match input {
@@ -434,7 +434,7 @@ fn row_types(row: &EmitRow) -> Vec<Option<ValueType>> {
 pub struct Aggregation {
 	pub operator: OperatorId,
 	pub output_schema: SchemaRef,
-	pub lowered_group_by: Vec<LoweredExpr>,
+	pub lowered_group_by: Vec<ResolvedExpr>,
 	pub group_names: Vec<String>,
 	pub aggregate_output_names: Vec<String>,
 
@@ -442,9 +442,9 @@ pub struct Aggregation {
 
 	pub slot_inputs: Vec<SlotInput>,
 
-	pub lowered_slot_args: Vec<LoweredExpr>,
+	pub lowered_slot_args: Vec<ResolvedExpr>,
 
-	pub lowered_outputs: Vec<LoweredExpr>,
+	pub lowered_outputs: Vec<ResolvedExpr>,
 
 	bare_outputs: Option<Vec<usize>>,
 

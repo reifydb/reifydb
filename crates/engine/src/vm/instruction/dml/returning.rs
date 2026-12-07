@@ -16,7 +16,7 @@ use reifydb_core::{
 		column::factory,
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr, stack::SymbolTable};
+use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::ResolvedExpr};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -169,8 +169,8 @@ pub(crate) fn evaluate_returning(
 		return Ok(columns);
 	}
 
-	let lowered: Vec<LoweredExpr> =
-		returning_exprs.iter().map(|e| LoweredExpr::new(e.clone(), "returning")).collect();
+	let lowered: Vec<ResolvedExpr> =
+		returning_exprs.iter().map(|e| ResolvedExpr::new(e.clone(), "returning")).collect();
 
 	let row_count = input.num_rows();
 	let base = EvalContext {
@@ -185,12 +185,8 @@ pub(crate) fn evaluate_returning(
 		take: None,
 	};
 
-	let mut new_columns = Vec::with_capacity(lowered.len());
-	for lowered_expr in &lowered {
-		let exec_ctx = base.with_eval(input.clone(), row_count);
-		let column = lowered_expr.evaluate(&exec_ctx)?;
-		new_columns.push(column);
-	}
+	let exec_ctx = base.with_eval(input.clone(), row_count);
+	let new_columns = ResolvedExpr::evaluate_each(&exec_ctx, &lowered.iter().collect::<Vec<_>>())?;
 
 	carry_row_numbers(batch(new_columns)?, &input)
 }

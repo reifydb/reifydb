@@ -14,7 +14,7 @@ use reifydb_core::{
 	operator_with::Emit,
 	row::JoinPick,
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::{context::FlowContext, operator::source::schema_sumtypes};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
@@ -98,8 +98,8 @@ pub struct JoinOperator {
 	strategy: JoinStrategy,
 	left_node: OperatorId,
 	right_node: OperatorId,
-	lowered_left_exprs: Vec<LoweredExpr>,
-	lowered_right_exprs: Vec<LoweredExpr>,
+	lowered_left_exprs: Vec<ResolvedExpr>,
+	lowered_right_exprs: Vec<ResolvedExpr>,
 	alias: Option<String>,
 	left_schema: SchemaRef,
 	right_schema: SchemaRef,
@@ -159,11 +159,11 @@ impl JoinOperator {
 			&JoinedColumnsBuilder::new(&left_schema, &right_schema, &alias, natural, SequenceColumn::Drop)
 				.schema(&left_schema, &right_schema),
 		)?;
-		let lowered_left_exprs: Vec<LoweredExpr> =
-			left_exprs.iter().map(|e| LoweredExpr::new(e.clone(), "join_key")).collect();
+		let lowered_left_exprs: Vec<ResolvedExpr> =
+			left_exprs.iter().map(|e| ResolvedExpr::new(e.clone(), "join_key")).collect();
 
-		let lowered_right_exprs: Vec<LoweredExpr> =
-			right_exprs.iter().map(|e| LoweredExpr::new(e.clone(), "join_key")).collect();
+		let lowered_right_exprs: Vec<ResolvedExpr> =
+			right_exprs.iter().map(|e| ResolvedExpr::new(e.clone(), "join_key")).collect();
 
 		Ok(Self {
 			operator,
@@ -220,7 +220,7 @@ impl JoinOperator {
 		}
 	}
 
-	fn lowered_exprs_of(&self, side: JoinSide) -> &[LoweredExpr] {
+	fn lowered_exprs_of(&self, side: JoinSide) -> &[ResolvedExpr] {
 		match side {
 			JoinSide::Left => &self.lowered_left_exprs,
 			JoinSide::Right => &self.lowered_right_exprs,

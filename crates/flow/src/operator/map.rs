@@ -16,7 +16,7 @@ use reifydb_core::{
 		column::factory::{column_reference, rename_keeping_tag, tag_label},
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
@@ -87,7 +87,7 @@ impl MapOperator {
 			self.expressions
 				.expressions()
 				.iter()
-				.map(|expr| schema_column(parent, expr, &LoweredExpr::new(expr.clone(), "map"), &ctx))
+				.map(|expr| schema_column(parent, expr, &ResolvedExpr::new(expr.clone(), "map"), &ctx))
 				.collect::<Vec<FieldRef>>(),
 		)))
 	}
@@ -120,10 +120,10 @@ impl MapOperator {
 
 		let mut result_columns = Vec::with_capacity(self.labels.len());
 
-		for ((lowered_expr, label), reference) in
-			lowered_expressions.iter().zip(&self.labels).zip(&self.references)
+		let evaluated =
+			ResolvedExpr::evaluate_each(&exec_ctx, &lowered_expressions.iter().collect::<Vec<_>>())?;
+		for ((evaluated_col, label), reference) in evaluated.into_iter().zip(&self.labels).zip(&self.references)
 		{
-			let evaluated_col = lowered_expr.evaluate(&exec_ctx)?;
 			result_columns.push(rename_keeping_tag(
 				evaluated_col,
 				label,
@@ -140,7 +140,7 @@ impl MapOperator {
 pub fn schema_column(
 	parent: Option<&SchemaRef>,
 	expression: &Expression,
-	lowered: &LoweredExpr,
+	lowered: &ResolvedExpr,
 	ctx: &EvalContext,
 ) -> FieldRef {
 	let source = match expression {

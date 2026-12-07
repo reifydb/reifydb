@@ -16,7 +16,7 @@ use reifydb_core::{
 		column::headers::ColumnHeaders,
 	},
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
@@ -73,7 +73,7 @@ struct HashJoinState {
 	probe_exhausted: bool,
 	emitted: u64,
 
-	lowered_residual: Vec<LoweredExpr>,
+	lowered_residual: Vec<ResolvedExpr>,
 }
 
 pub(crate) struct HashJoinNode {
@@ -194,8 +194,8 @@ impl HashJoinNode {
 		let key_types = key_types(&user_key_columns(&build_columns, &right_key_indices))?;
 		let (converter, hash_table) = key_table(&build_columns, &right_key_indices, &key_types)?;
 
-		let lowered_residual: Vec<LoweredExpr> =
-			self.residual.iter().map(|e| LoweredExpr::new(e.clone(), "join_residual")).collect();
+		let lowered_residual: Vec<ResolvedExpr> =
+			self.residual.iter().map(|e| ResolvedExpr::new(e.clone(), "join_residual")).collect();
 
 		self.state = Some(HashJoinState {
 			build_columns,

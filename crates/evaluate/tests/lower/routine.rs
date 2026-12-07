@@ -9,7 +9,7 @@ use std::sync::{
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_core::value::{batch::empty_batch, column::factory};
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 	registry::Routines,
@@ -352,7 +352,7 @@ fn prepare_runs_once_per_statement_across_batches() {
 	// Preparing on every batch would redo the constant setup per batch, the waste this hook exists to remove.
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
-	let lowered = LoweredExpr::new(call("test::counted", vec![number("5")]), "test");
+	let lowered = ResolvedExpr::new(call("test::counted", vec![number("5")]), "test");
 	let input = rows(4);
 
 	let answers: Vec<Vec<String>> =
@@ -367,8 +367,8 @@ fn a_new_statement_prepares_again_with_its_own_constants() {
 	// A setup kept past its statement would answer the previous statement's constant.
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
-	let first = LoweredExpr::new(call("test::counted", vec![number("5")]), "test");
-	let second = LoweredExpr::new(call("test::counted", vec![number("9")]), "test");
+	let first = ResolvedExpr::new(call("test::counted", vec![number("5")]), "test");
+	let second = ResolvedExpr::new(call("test::counted", vec![number("9")]), "test");
 
 	let first_answer = strings(&first.evaluate(&env.ctx(rows(2))).unwrap());
 	let second_answer = strings(&second.evaluate(&env.ctx(rows(2))).unwrap());
@@ -388,8 +388,8 @@ fn a_row_changing_routine_falls_back_and_keeps_its_rows() {
 	let mut ctx = env.ctx(empty_batch());
 	ctx.row_count = 1;
 
-	let lowered = LoweredExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
-	let old = recorded.answer(LoweredExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
+	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
+	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
 
 	assert_eq!(lowered, old);
 	assert_eq!(strings(&lowered), vec!["1", "2", "3"]);

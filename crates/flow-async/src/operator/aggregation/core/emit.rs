@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::change::Diff,
 	value::batch::{batch, batch_with, empty_batch, mark_field},
 };
-use reifydb_evaluate::expression::context::EvalContext;
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
 #[cfg(reifydb_assertions)]
 use reifydb_value::value::column_view::ColumnView;
@@ -173,7 +173,7 @@ impl Aggregation {
 	) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
 		let session = self.eval_session();
 		let exec_ctx = session.with_eval(batch(slot_columns.to_vec())?, count);
-		self.lowered_outputs.iter().map(|lowered| lowered.evaluate(&exec_ctx)).collect()
+		ResolvedExpr::evaluate_each(&exec_ctx, &self.lowered_outputs.iter().collect::<Vec<_>>())
 	}
 
 	pub(crate) fn eval_session(&self) -> EvalContext<'_> {

@@ -8,6 +8,7 @@ use arrow_schema::FieldRef;
 use reifydb_core::{
 	error::diagnostic::operation::aggregate_group_by_unkeyable, value::column::key::extend_value_bytes,
 };
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::aggregate::SlotKind;
 use reifydb_value::{
 	error::ValueError,
@@ -46,8 +47,8 @@ impl Aggregation {
 		let session = self.eval_session();
 		let exec_ctx = session.with_eval(columns.clone(), row_count);
 		let mut group_columns: Vec<(FieldRef, ArrayRef)> = Vec::new();
-		for lowered_expr in &self.lowered_group_by {
-			let column = lowered_expr.evaluate(&exec_ctx)?;
+		for column in ResolvedExpr::evaluate_each(&exec_ctx, &self.lowered_group_by.iter().collect::<Vec<_>>())?
+		{
 			let ty = ColumnView::try_from(&column)?.get_type();
 			if !ty.is_scalar() {
 				return Err(ValueError(Box::new(aggregate_group_by_unkeyable(
@@ -78,9 +79,10 @@ impl Aggregation {
 			let row_count = columns.num_rows();
 			let session = self.eval_session();
 			let exec_ctx = session.with_eval(columns.clone(), row_count);
-			for lowered in &self.lowered_slot_args {
-				out.push(lowered.evaluate(&exec_ctx)?);
-			}
+			out = ResolvedExpr::evaluate_each(
+				&exec_ctx,
+				&self.lowered_slot_args.iter().collect::<Vec<_>>(),
+			)?;
 		}
 		self.check_digest_inputs(columns, &out)?;
 		Ok(out)

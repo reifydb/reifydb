@@ -24,8 +24,8 @@ use reifydb_evaluate::{
 		context::EvalContext,
 		udf_extract::{ExtractedUdf, extract_udf_calls},
 	},
-	lower::LoweredExpr,
 	stack::{SymbolTable, Variable, strip_dollar_prefix},
+	tree::ResolvedExpr,
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::instruction::Instruction;
@@ -59,7 +59,7 @@ use crate::vm::{
 struct LoweredUdfCall {
 	udf: ExtractedUdf,
 
-	lowered_args: Vec<LoweredExpr>,
+	lowered_args: Vec<ResolvedExpr>,
 }
 
 pub(crate) struct UdfEvalNode {
@@ -105,9 +105,9 @@ impl UdfEvalNode {
 
 	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::args")]
 	fn eval_args(call: &LoweredUdfCall, eval_ctx: &EvalContext) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
-		let mut arg_columns = Vec::with_capacity(call.lowered_args.len());
-		for (lowered_arg, parameter) in call.lowered_args.iter().zip(call.udf.callable.parameters.iter()) {
-			let argument = lowered_arg.evaluate(eval_ctx)?;
+		let arguments = ResolvedExpr::evaluate_each(eval_ctx, &call.lowered_args.iter().collect::<Vec<_>>())?;
+		let mut arg_columns = Vec::with_capacity(arguments.len());
+		for (argument, parameter) in arguments.into_iter().zip(call.udf.callable.parameters.iter()) {
 			arg_columns.push(cast_to_parameter_type(eval_ctx, parameter, argument)?);
 		}
 		Ok(arg_columns)
@@ -240,7 +240,7 @@ impl QueryNode for UdfEvalNode {
 				let lowered_args = udf
 					.arg_expressions
 					.iter()
-					.map(|e| LoweredExpr::new(e.clone(), "udf_arg"))
+					.map(|e| ResolvedExpr::new(e.clone(), "udf_arg"))
 					.collect();
 				Ok(LoweredUdfCall {
 					udf,
@@ -413,7 +413,7 @@ pub(crate) fn evaluate_udfs_no_input(
 
 		for (param, arg_expr) in udf.callable.parameters.iter().zip(udf.arg_expressions.iter()) {
 			let eval_ctx = session.with_eval_empty();
-			let arg_col = LoweredExpr::new(arg_expr.clone(), "udf_arg").evaluate(&eval_ctx)?;
+			let arg_col = ResolvedExpr::new(arg_expr.clone(), "udf_arg").evaluate(&eval_ctx)?;
 			let cast = cast_to_parameter_type(&eval_ctx, param, arg_col)?;
 			let value = ColumnView::try_from(&cast)?.get_value(0);
 			let param_name = strip_dollar_prefix(param.name.text()).to_string();

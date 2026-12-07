@@ -5,7 +5,7 @@ use reifydb_core::{
 	expression::{Expression, constant::TypeExpression, reference::ParameterExpression},
 	value::{batch::batch as scalar_batch, column::factory},
 };
-use reifydb_evaluate::{lower::LoweredExpr, stack::Variable};
+use reifydb_evaluate::{stack::Variable, tree::ResolvedExpr};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{Value, value_type::ValueType};
 
@@ -281,7 +281,7 @@ fn one_lowered_expr_keeps_the_first_variable_value_after_the_symbol_changes() {
 		"Field { name: \"x\", data_type: Int32 } [\"1\", \"1\"]",
 	]);
 	let mut env = Env::with_symbols(symbols(vec![("x", Variable::scalar(Value::Int32(1)))]));
-	let lowered = LoweredExpr::new(variable("$x"), "test");
+	let lowered = ResolvedExpr::new(variable("$x"), "test");
 
 	assert_eq!(strings(&lowered.evaluate(&env.ctx(rows(2))).unwrap()), vec!["1", "1"]);
 	assert_eq!(values_of(&recorded.next()), vec!["1", "1"]);

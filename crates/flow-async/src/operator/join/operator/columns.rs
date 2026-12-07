@@ -16,7 +16,7 @@ use reifydb_core::{
 		column::{factory::none, key::value_key_hashes},
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::operator::source::decode_dictionary_columns_except;
 use reifydb_value::{
 	error,
@@ -52,7 +52,7 @@ impl JoinOperator {
 	pub(crate) fn compute_join_keys(
 		&self,
 		columns: &RecordBatch,
-		lowered_exprs: &[LoweredExpr],
+		lowered_exprs: &[ResolvedExpr],
 	) -> Result<Vec<Option<Hash128>>, ValueError> {
 		let row_count = columns.num_rows();
 		if row_count == 0 {
@@ -72,6 +72,12 @@ impl JoinOperator {
 		};
 		let exec_ctx = session.with_eval(columns.clone(), row_count);
 
+		let computed: Vec<&ResolvedExpr> = lowered_exprs
+			.iter()
+			.filter(|lowered_expr| lowered_expr.access_column_name().is_none())
+			.collect();
+		let mut computed = ResolvedExpr::evaluate_each(&exec_ctx, &computed)?.into_iter();
+
 		let mut expr_columns: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(lowered_exprs.len());
 		for lowered_expr in lowered_exprs.iter() {
 			let col = if let Some(col_name) = lowered_expr.access_column_name() {
@@ -83,7 +89,7 @@ impl JoinOperator {
 					None => none(col_name, row_count),
 				}
 			} else {
-				lowered_expr.evaluate(&exec_ctx)?
+				computed.next().expect("every computed join key was evaluated above")
 			};
 			expr_columns.push(col);
 		}

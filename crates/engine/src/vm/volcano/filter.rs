@@ -11,7 +11,7 @@ use reifydb_core::{
 	interface::resolved::object::ResolvedObject,
 	value::{batch::select::filter, column::headers::ColumnHeaders},
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_extension::transform::{Transform, context::TransformContext};
 use reifydb_rql::expression::variant::resolve_enum_equality;
 use reifydb_transaction::transaction::Transaction;
@@ -35,7 +35,7 @@ pub(crate) struct FilterNode {
 	source: Option<ResolvedObject>,
 	operator: &'static str,
 	udf_names: Vec<String>,
-	context: Option<(Arc<QueryContext>, Vec<LoweredExpr>)>,
+	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
 	emitted: bool,
 
 	empty: Option<RecordBatch>,
@@ -67,7 +67,7 @@ impl FilterNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::filter::eval")]
 	fn eval_predicate(
 		session: &EvalContext,
-		lowered: &LoweredExpr,
+		lowered: &ResolvedExpr,
 		columns: &RecordBatch,
 		row_count: usize,
 	) -> Result<(FieldRef, ArrayRef), ValueError> {
@@ -110,7 +110,7 @@ impl QueryNode for FilterNode {
 		self.expressions = expressions;
 		self.udf_names = udf_names;
 
-		let lowered = self.expressions.iter().map(|e| LoweredExpr::new(e.clone(), self.operator)).collect();
+		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), self.operator)).collect();
 		self.context = Some((Arc::new(ctx.clone()), lowered));
 		self.input.initialize(rx, ctx)?;
 		Ok(())

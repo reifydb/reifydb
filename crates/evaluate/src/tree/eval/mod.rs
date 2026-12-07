@@ -1,0 +1,485 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+pub(crate) mod arith;
+mod compare;
+
+use arrow_array::{Array, ArrayRef};
+use arrow_schema::FieldRef;
+use reifydb_codec::row::view::Row;
+use reifydb_core::{
+	internal_error,
+	value::column::{
+		arith::{
+			ArithOp, add::add_columns, context::ArithContext, div::div_columns, mul::mul_columns,
+			rem::rem_columns, sub::sub_columns,
+		},
+		cast::{cast_column_data, convert::TargetConvert},
+	},
+};
+use reifydb_routine_abi::context::FunctionContext;
+use reifydb_value::{
+	error::{BinaryOp, LogicalOp, RuntimeErrorKind, TypeError, ValueError},
+	fragment::Fragment,
+	reifydb_assertions,
+	value::{Value, column_view::ColumnView, value_type::ValueType},
+};
+
+use crate::{
+	expression::{
+		compare::{GreaterThanEqual, LessThanEqual, cast_to, compare_columns},
+		compile::{
+			combine_bool_columns, enforce_cast_constraint, is_truthy, list_contains_element,
+			wrap_cast_error,
+		},
+		logic::execute_logical_op,
+		prefix::prefix_apply,
+	},
+	tree::{
+		Call, Compare, Kind, Logic, Members, Node, Tree,
+		cell::{Shape, cell, value_at},
+		eval::{
+			arith::{compare_whole, prefix_value},
+			compare::{compare_error, compare_kernel, compare_texts, compare_values, member_of},
+		},
+	},
+};
+
+impl Tree {
+	pub fn eval(&self, row: &Row) -> Result<Value, ValueError> {
+		self.root.eval(row)
+	}
+}
+
+pub(crate) fn arith_kernel(
+	op: ArithOp,
+	arith: &ArithContext,
+	left: &(FieldRef, ArrayRef),
+	right: &(FieldRef, ArrayRef),
+	fragment: &Fragment,
+) -> Result<(FieldRef, ArrayRef), ValueError> {
+	let fragment = || fragment.clone();
+	match op {
+		ArithOp::Add => add_columns(arith, left, right, fragment),
+		ArithOp::Sub => sub_columns(arith, left, right, fragment),
+		ArithOp::Mul => mul_columns(arith, left, right, fragment),
+		ArithOp::Div => div_columns(arith, left, right, fragment),
+		ArithOp::Rem => rem_columns(arith, left, right, fragment),
+	}
+}
+
+#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
+fn assert_declared(what: &str, fragment: &Fragment, answered: &FieldRef, declared: &FieldRef) {
+	reifydb_assertions! {
+		let inner = |field: &FieldRef| {
+			reifydb_value::value::value_type::field::from_field(field)
+				.expect("an expression field always carries a parsable type")
+				.value_type
+				.map(|value_type| value_type.inner_type().clone())
+		};
+		assert_eq!(
+			inner(answered),
+			inner(declared),
+			"{what} at {:?}: the kernel answered {answered:?}, the plan declared {declared:?}",
+			fragment.text()
+		);
+	}
+}
+
+pub(crate) fn enum_text(value: &Value) -> Option<String> {
+	match value {
+		Value::Enum(value) => Some(value.variant.to_lowercase()),
+		Value::Utf8(value) => Some(value.to_lowercase()),
+		_ => None,
+	}
+}
+
+fn is_none(value: &Value) -> bool {
+	matches!(value, Value::None { .. })
+}
+
+fn truth(value: &Value) -> Result<Option<bool>, ValueError> {
+	match value {
+		Value::Bool(value) => Ok(Some(*value)),
+		Value::None {
+			..
+		} => Ok(None),
+		other => Err(internal_error!("a logical operand answered a value of type {}", other.get_type())),
+	}
+}
+
+fn expected_single_column(columns: usize) -> ValueError {
+	TypeError::Runtime {
+		kind: RuntimeErrorKind::ExpectedSingleColumn {
+			actual: columns,
+		},
+		message: "expression produces more than one column where one is required".to_string(),
+	}
+	.into()
+}
+
+fn field_not_found(field: &str) -> ValueError {
+	TypeError::Runtime {
+		kind: RuntimeErrorKind::FieldNotFound {
+			variable: "<expression>".to_string(),
+			field: field.to_string(),
+			available: vec![],
+		},
+		message: format!("Field '{}' not found on variable '<expression>'", field),
+	}
+	.into()
+}
+
+impl Node {
+	pub(crate) fn eval(&self, row: &Row) -> Result<Value, ValueError> {
+		Ok(match (&self.shape, self.compute(row)?) {
+			(
+				_,
+				Value::None {
+					..
+				},
+			) => self.none.clone(),
+			(Shape::Any(_), Value::Any(value)) => Value::Any(value),
+			(Shape::Any(_), value) => Value::Any(Box::new(value)),
+			(_, value) => value,
+		})
+	}
+
+	fn column(&self, row: &Row) -> Result<(FieldRef, ArrayRef), ValueError> {
+		cell(&self.shape, &self.field, self.eval(row)?)
+	}
+
+	fn bool_none(&self) -> Value {
+		Value::None {
+			inner: ValueType::Bool,
+		}
+	}
+
+	fn compute(&self, row: &Row) -> Result<Value, ValueError> {
+		match &self.kind {
+			Kind::Slot(slot) => Ok(row.value(*slot)),
+			Kind::Constant(value) => Ok(value.clone()),
+			Kind::Arith {
+				op,
+				how,
+				left,
+				right,
+				arith,
+				fragment,
+			} => {
+				let left_value = left.eval(row)?;
+				let right_value = right.eval(row)?;
+				let direct = how.eval(
+					arith,
+					*op,
+					(&left_value, &left.shape),
+					(&right_value, &right.shape),
+					fragment,
+				)?;
+				if let Some(value) = direct {
+					return Ok(value);
+				}
+				let column = arith_kernel(
+					*op,
+					arith,
+					&cell(&left.shape, &left.field, left_value)?,
+					&cell(&right.shape, &right.field, right_value)?,
+					fragment,
+				)?;
+				assert_declared("arithmetic", fragment, &column.0, &self.field);
+				value_at(&column)
+			}
+			Kind::Prefix {
+				operator,
+				inner,
+				fragment,
+			} => {
+				let value = inner.eval(row)?;
+				if let Some(value) = prefix_value(operator, &value, &inner.shape, fragment)? {
+					return Ok(value);
+				}
+				let column =
+					prefix_apply(&cell(&inner.shape, &inner.field, value)?, operator, fragment)?;
+				assert_declared("prefix", fragment, &column.0, &self.field);
+				value_at(&column)
+			}
+			Kind::Not(inner) => Ok(match truth(&inner.eval(row)?)? {
+				Some(value) => Value::Bool(!value),
+				None => self.bool_none(),
+			}),
+			Kind::Logic {
+				op,
+				left,
+				right,
+			} => {
+				let decides = matches!(op, Logic::Or);
+				let left = truth(&left.eval(row)?)?;
+				if left == Some(decides) {
+					return Ok(Value::Bool(decides));
+				}
+				let right = truth(&right.eval(row)?)?;
+				Ok(match (left, right) {
+					(_, Some(right)) if right == decides => Value::Bool(decides),
+					(Some(_), Some(_)) => Value::Bool(!decides),
+					_ => self.bool_none(),
+				})
+			}
+			Kind::Xor {
+				left,
+				right,
+			} => {
+				let left = truth(&left.eval(row)?)?;
+				let right = truth(&right.eval(row)?)?;
+				Ok(match (left, right) {
+					(Some(left), Some(right)) => Value::Bool(left ^ right),
+					_ => self.bool_none(),
+				})
+			}
+			Kind::Compare {
+				op,
+				how,
+				left,
+				right,
+				fragment,
+			} => {
+				let left_value = left.eval(row)?;
+				let right_value = right.eval(row)?;
+				if is_none(&left_value) || is_none(&right_value) {
+					return Ok(self.bool_none());
+				}
+				match how {
+					Compare::Direct => {
+						Ok(Value::Bool(compare_values(op, &left_value, &right_value)?))
+					}
+					Compare::EnumText => match (enum_text(&left_value), enum_text(&right_value)) {
+						(Some(left), Some(right)) => {
+							Ok(Value::Bool(compare_texts(op, &left, &right)?))
+						}
+						_ => Err(internal_error!(
+							"an enum comparison read a value that is not text"
+						)),
+					},
+					Compare::Kernel => {
+						let whole = compare_whole(
+							op,
+							(&left_value, &left.shape),
+							(&right_value, &right.shape),
+						)?;
+						match whole {
+							Some(answer) => Ok(Value::Bool(answer)),
+							None => value_at(&compare_kernel(
+								op,
+								&cell(&left.shape, &left.field, left_value)?,
+								&cell(&right.shape, &right.field, right_value)?,
+								fragment,
+							)?),
+						}
+					}
+				}
+			}
+			Kind::Between {
+				value,
+				lower,
+				upper,
+				fragment,
+			} => {
+				let value = value.column(row)?;
+				let lower = lower.column(row)?;
+				let upper = upper.column(row)?;
+				let ge = compare_columns::<GreaterThanEqual>(
+					&value,
+					&lower,
+					fragment.clone(),
+					compare_error(BinaryOp::Between),
+				)?;
+				let le = compare_columns::<LessThanEqual>(
+					&value,
+					&upper,
+					fragment.clone(),
+					compare_error(BinaryOp::Between),
+				)?;
+				value_at(&execute_logical_op(&ge, &le, fragment, LogicalOp::And)?)
+			}
+			Kind::Cast {
+				inner,
+				to,
+				constraint,
+				target,
+				fragment,
+			} => {
+				let column = inner.column(row)?;
+				let view = ColumnView::try_from(&column)?;
+				let convert = TargetConvert {
+					target: target.as_ref(),
+				};
+				let casted = cast_column_data(convert, &view, to.clone(), &|| fragment.clone())
+					.map_err(|error| wrap_cast_error(error, fragment.clone(), to))?;
+				enforce_cast_constraint(&casted, to, constraint, fragment)?;
+				assert_declared("cast", fragment, &casted.0, &self.field);
+				value_at(&casted)
+			}
+			Kind::Widen {
+				inner,
+				target,
+			} => {
+				let column = inner.column(row)?;
+				let array = cast_to(&column, target)?;
+				value_at(&(self.field.clone(), array))
+			}
+			Kind::If {
+				arms,
+				otherwise,
+			} => {
+				for (condition, branch) in arms {
+					if is_truthy(&condition.eval(row)?) {
+						return branch.eval(row);
+					}
+				}
+				match otherwise {
+					Some(branch) => branch.eval(row),
+					None => Ok(self.none.clone()),
+				}
+			}
+			Kind::AnyOf {
+				tests,
+				negated,
+			} => {
+				let mut found = Some(false);
+				for test in tests {
+					match truth(&test.eval(row)?)? {
+						Some(true) => {
+							found = Some(true);
+							break;
+						}
+						Some(false) => {}
+						None => found = None,
+					}
+				}
+				Ok(match found {
+					Some(found) => Value::Bool(found != *negated),
+					None => self.bool_none(),
+				})
+			}
+			Kind::Member {
+				value,
+				members,
+				has_none,
+				negated,
+			} => {
+				let found = match members {
+					Members::Never => None,
+					Members::EnumText(items) => {
+						enum_text(&value.eval(row)?).map(|text| items.contains(&text))
+					}
+					Members::Target {
+						target,
+						items,
+					} => {
+						let evaluated = value.eval(row)?;
+						match is_none(&evaluated) {
+							true => None,
+							false => {
+								let column =
+									cell(&value.shape, &value.field, evaluated)?;
+								let array = match target {
+									Some(target) => cast_to(&column, target)?,
+									None => column.1,
+								};
+								member_of(&array, items)?
+							}
+						}
+					}
+				};
+				let found = match (found, has_none) {
+					(Some(false), true) => None,
+					(found, _) => found,
+				};
+				Ok(match found {
+					Some(found) => Value::Bool(found != *negated),
+					None => self.bool_none(),
+				})
+			}
+			Kind::Contains {
+				value,
+				items,
+				fragment,
+			} => {
+				let value = value.column(row)?;
+				let mut result = list_contains_element(&value, &items[0].column(row)?, fragment)?;
+				for item in &items[1..] {
+					let next = list_contains_element(&value, &item.column(row)?, fragment)?;
+					result = combine_bool_columns(result, next, fragment.clone(), |l, r| l && r)?;
+				}
+				value_at(&result)
+			}
+			Kind::Construct {
+				shape,
+				items,
+			} => {
+				let mut values = Vec::with_capacity(items.len());
+				for item in items {
+					values.push(item.eval(row)?);
+				}
+				Ok(shape.value(values))
+			}
+			Kind::Projection(columns) => {
+				for column in columns {
+					column.eval(row)?;
+				}
+				Err(expected_single_column(columns.len()))
+			}
+			Kind::FieldAccess {
+				object,
+				field,
+			} => {
+				object.eval(row)?;
+				Err(field_not_found(field))
+			}
+			Kind::IsVariant {
+				slot,
+				tag,
+			} => match row.value(*slot) {
+				Value::Uint8(value) => Ok(Value::Bool(value == *tag)),
+				Value::None {
+					..
+				} => Ok(self.bool_none()),
+				other => Err(internal_error!(
+					"a tag column answered a value of type {}",
+					other.get_type()
+				)),
+			},
+			Kind::Call(call) => {
+				let column = call.eval(row)?;
+				assert_declared("routine", &call.fragment, &column.0, &self.field);
+				value_at(&column)
+			}
+		}
+	}
+}
+
+impl Call {
+	fn eval(&self, row: &Row) -> Result<(FieldRef, ArrayRef), ValueError> {
+		let mut columns = Vec::with_capacity(self.args.len());
+		for arg in &self.args {
+			columns.push(arg.column(row)?);
+		}
+		let mut function_ctx = FunctionContext {
+			fragment: self.fragment.clone(),
+			identity: self.identity,
+			row_count: 1,
+			runtime_context: &self.runtime_context,
+		};
+		let column = self
+			.function
+			.execute_prepared(&mut function_ctx, &columns, self.prepared.as_ref())
+			.map_err(|error| error.with_context(self.fragment.clone(), false))?;
+		if column.1.len() != 1 {
+			return Err(internal_error!(
+				"function {} returned {} rows for 1 input row",
+				self.function.info().name,
+				column.1.len()
+			));
+		}
+		Ok(column)
+	}
+}

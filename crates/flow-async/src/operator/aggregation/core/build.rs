@@ -8,7 +8,7 @@ use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::catalog::flow::OperatorId,
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::{
 	aggregate::{AggregateContext, DigestSlots, SlotArg, SlotKind, rewrite_aggregates},
 	compiler::operator::aggregate_validation::aggregate_call_diagnostic,
@@ -46,8 +46,8 @@ impl Aggregation {
 		context: AggregateContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let lowered_group_by: Vec<LoweredExpr> =
-			group_by.iter().map(|e| LoweredExpr::new(e.clone(), "aggregate_by")).collect();
+		let lowered_group_by: Vec<ResolvedExpr> =
+			group_by.iter().map(|e| ResolvedExpr::new(e.clone(), "aggregate_by")).collect();
 
 		let aggregate_output_names: Vec<String> =
 			aggregations.iter().map(|e| display_label(e).text().to_string()).collect();
@@ -84,7 +84,7 @@ impl Aggregation {
 					SlotArg::Column(name) => SlotInput::Column(name),
 					SlotArg::Expr(expr) => {
 						let idx = lowered_args.len();
-						lowered_args.push(LoweredExpr::new(expr, "aggregate_input"));
+						lowered_args.push(ResolvedExpr::new(expr, "aggregate_input"));
 						SlotInput::Expr(idx)
 					}
 					SlotArg::EventTime => SlotInput::EventTime,
@@ -94,9 +94,9 @@ impl Aggregation {
 				kinds.push(SlotKind::WindowLast);
 				inputs.push(SlotInput::EventTime);
 			}
-			let outputs: Vec<LoweredExpr> = rewritten_outputs
+			let outputs: Vec<ResolvedExpr> = rewritten_outputs
 				.iter()
-				.map(|e| LoweredExpr::new(e.clone(), "aggregate_output"))
+				.map(|e| ResolvedExpr::new(e.clone(), "aggregate_output"))
 				.collect();
 			let bare: Option<Vec<usize>> =
 				rewritten_outputs.iter().map(|output| bare_slot(output, slot_count)).collect();

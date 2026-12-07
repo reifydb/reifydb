@@ -16,7 +16,7 @@ use reifydb_core::{
 		column::factory::{column_reference, rename_keeping_tag},
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{error::ValueError, value::system_columns::user_columns};
@@ -81,7 +81,7 @@ impl ExtendOperator {
 		let typing = self.decoded_schema.as_ref().unwrap_or(parent);
 		let ctx = schema_context(Some(typing), &self.routines, &self.runtime_context, &self.ctx);
 		fields.extend(self.expressions.expressions().iter().map(|expr| {
-			schema_column(Some(parent), expr, &LoweredExpr::new(expr.clone(), "extend"), &ctx)
+			schema_column(Some(parent), expr, &ResolvedExpr::new(expr.clone(), "extend"), &ctx)
 		}));
 		Some(Arc::new(Schema::new(fields)))
 	}
@@ -115,10 +115,10 @@ impl ExtendOperator {
 		let mut result_columns: Vec<(FieldRef, ArrayRef)> =
 			user_columns(columns).map(|(field, array)| (field.clone(), array.clone())).collect();
 
-		for ((lowered_expr, label), reference) in
-			lowered_expressions.iter().zip(&self.labels).zip(&self.references)
+		let evaluated =
+			ResolvedExpr::evaluate_each(&exec_ctx, &lowered_expressions.iter().collect::<Vec<_>>())?;
+		for ((evaluated_col, label), reference) in evaluated.into_iter().zip(&self.labels).zip(&self.references)
 		{
-			let evaluated_col = lowered_expr.evaluate(&exec_ctx)?;
 			result_columns.push(rename_keeping_tag(
 				evaluated_col,
 				label,

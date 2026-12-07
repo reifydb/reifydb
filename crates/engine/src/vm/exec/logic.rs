@@ -14,7 +14,7 @@ use reifydb_core::{
 		column::{arith::length_mismatch, cast::cast_column_data, factory::rename},
 	},
 };
-use reifydb_evaluate::{lower::LoweredExpr, stack::Variable};
+use reifydb_evaluate::{stack::Variable, tree::ResolvedExpr};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -79,14 +79,14 @@ impl<'a> Vm<'a> {
 }
 
 pub(crate) struct MembershipExprs {
-	between: LoweredExpr,
-	in_list: HashMap<(u16, bool), LoweredExpr>,
+	between: ResolvedExpr,
+	in_list: HashMap<(u16, bool), ResolvedExpr>,
 }
 
 impl MembershipExprs {
 	pub(crate) fn new() -> Self {
 		Self {
-			between: LoweredExpr::new(
+			between: ResolvedExpr::new(
 				Expression::Between(BetweenExpression {
 					value: operand("value"),
 					lower: operand("lower"),
@@ -100,9 +100,9 @@ impl MembershipExprs {
 	}
 }
 
-fn in_list(count: u16, negated: bool) -> LoweredExpr {
+fn in_list(count: u16, negated: bool) -> ResolvedExpr {
 	let fragment = Fragment::internal("vm_in_list");
-	LoweredExpr::new(
+	ResolvedExpr::new(
 		Expression::In(InExpression {
 			value: operand("value"),
 			list: Box::new(Expression::Tuple(TupleExpression {

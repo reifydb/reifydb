@@ -14,7 +14,7 @@ use reifydb_core::{
 		column::key::extend_keys,
 	},
 };
-use reifydb_evaluate::expression::context::EvalContext;
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_value::{
 	error,
 	error::ValueError,
@@ -236,11 +236,10 @@ impl DistinctPlan {
 				take: None,
 			};
 			let exec_ctx = session.with_eval(columns.clone(), row_count);
-			let mut expr_columns = Vec::new();
-			for lowered_expr in &self.lowered_expressions {
-				let col = lowered_expr.evaluate(&exec_ctx)?;
-				expr_columns.push(col);
-			}
+			let expr_columns = ResolvedExpr::evaluate_each(
+				&exec_ctx,
+				&self.lowered_expressions.iter().collect::<Vec<_>>(),
+			)?;
 			let key_columns: Vec<ColumnView> = expr_columns
 				.iter()
 				.map(ColumnView::try_from)

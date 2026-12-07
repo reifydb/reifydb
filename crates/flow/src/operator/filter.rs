@@ -14,7 +14,7 @@ use reifydb_core::{
 	internal_err,
 	value::batch::{empty_batch, select::take_rows},
 };
-use reifydb_evaluate::expression::context::EvalContext;
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
@@ -88,8 +88,7 @@ impl FilterOperator {
 
 		let mut mask = vec![true; row_count];
 
-		for lowered_condition in lowered_conditions {
-			let result = lowered_condition.evaluate(&exec_ctx)?;
+		for result in ResolvedExpr::evaluate_each(&exec_ctx, &lowered_conditions.iter().collect::<Vec<_>>())? {
 			let result_col = ColumnView::try_from(&result)?;
 
 			for (row_idx, mask_val) in mask.iter_mut().enumerate() {

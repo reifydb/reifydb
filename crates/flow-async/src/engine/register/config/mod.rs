@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use reifydb_core::{expression::Expression, value::batch::empty_batch};
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr, stack::SymbolTable};
+use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::ResolvedExpr};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
@@ -40,7 +40,7 @@ pub fn evaluate_operator_params(
 		if let Expression::Alias(alias_expr) = expr {
 			let key = alias_expr.alias.name().to_string();
 
-			let column = LoweredExpr::new(alias_expr.expression.as_ref().clone(), "config")
+			let column = ResolvedExpr::new(alias_expr.expression.as_ref().clone(), "config")
 				.evaluate(&exec_ctx)?;
 			let view = ColumnView::try_from(&column)?;
 

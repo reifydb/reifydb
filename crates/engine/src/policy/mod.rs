@@ -9,7 +9,7 @@ use reifydb_core::{
 	interface::catalog::policy::{CallableOp, DataOp, PolicyTargetType, SessionOp},
 	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr, stack::SymbolTable};
+use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::ResolvedExpr};
 use reifydb_policy::{
 	enforce::{
 		CompiledWritePolicies, PolicyTarget, compile_write_policies, enforce_identity_policy,
@@ -131,7 +131,7 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 		row_count: usize,
 		identity: IdentityId,
 	) -> Result<bool, ValueError> {
-		let lowered = LoweredExpr::new(expr.clone(), "policy");
+		let lowered = ResolvedExpr::new(expr.clone(), "policy");
 
 		let base = EvalContext {
 			params: &Params::None,

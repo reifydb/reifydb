@@ -20,10 +20,7 @@ arrow-array = { workspace = true }
 arrow-buffer = { workspace = true }
 arrow-ord = { workspace = true }
 arrow-schema = { workspace = true }
-arrow-select = { workspace = true }
-datafusion-common = { workspace = true }
-datafusion-expr = { workspace = true }
-datafusion-physical-expr = { workspace = true }
+reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-rql = { workspace = true }
@@ -32,6 +29,7 @@ reifydb-value = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+arrow-select = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-evaluate = { workspace = true, features = ["testing"] }
 reifydb-routine = { workspace = true }

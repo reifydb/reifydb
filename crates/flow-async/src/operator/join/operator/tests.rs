@@ -160,7 +160,7 @@ fn rows(keys: &[i32], numbers: &[u64], at: DateTime) -> RecordBatch {
 	with_system_column(columns, SystemColumn::Time, Arc::new(datetime_array(vec![at; keys.len()]))).unwrap()
 }
 
-fn exprs(op: &JoinOperator, side: JoinSide) -> &[LoweredExpr] {
+fn exprs(op: &JoinOperator, side: JoinSide) -> &[ResolvedExpr] {
 	match side {
 		JoinSide::Left => &op.lowered_left_exprs,
 		JoinSide::Right => &op.lowered_right_exprs,

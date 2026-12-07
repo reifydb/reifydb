@@ -18,10 +18,10 @@ use reifydb_value::{
 	},
 };
 
-use crate::{expression::context::EvalContext, lower::LoweredExpr};
+use crate::{expression::context::EvalContext, tree::ResolvedExpr};
 
 pub fn evaluate(ctx: &EvalContext, expr: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let column = LoweredExpr::new(expr.clone(), "evaluate").evaluate(ctx)?;
+	let column = ResolvedExpr::new(expr.clone(), "evaluate").evaluate(ctx)?;
 
 	if let Some(ty) = ctx.target.as_ref().map(|c| c.column_type()) {
 		let view = ColumnView::try_from(&column)?;

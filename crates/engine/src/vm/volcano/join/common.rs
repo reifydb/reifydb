@@ -20,7 +20,7 @@ use reifydb_core::{
 		},
 	},
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
@@ -219,7 +219,7 @@ pub fn build_eval_columns(
 
 pub struct JoinContext {
 	pub context: Option<Arc<QueryContext>>,
-	pub lowered: Vec<LoweredExpr>,
+	pub lowered: Vec<ResolvedExpr>,
 }
 
 impl Default for JoinContext {
@@ -289,7 +289,7 @@ pub(crate) fn join_key_types(
 }
 
 pub(crate) fn eval_join_condition(
-	lowered: &[LoweredExpr],
+	lowered: &[ResolvedExpr],
 	left_columns: &[ColumnView<'_>],
 	right_columns: &[ColumnView<'_>],
 	left_row: &[Value],

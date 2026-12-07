@@ -8,7 +8,7 @@ use reifydb_core::{
 	},
 	value::column::factory,
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_value::value::value_type::{ValueType, field::from_field};
 
 use crate::{
@@ -99,8 +99,8 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 	let mut ctx = env.ctx(input);
 	ctx.target = Some(target);
 
-	let lowered = LoweredExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
-	let old = recorded.answer(LoweredExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
+	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
+	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["none"]);
 	assert_eq!(lowered, old);

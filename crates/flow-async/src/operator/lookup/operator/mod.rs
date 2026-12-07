@@ -18,7 +18,7 @@ use reifydb_core::{
 	},
 	value::batch::select::filter,
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::{
 	context::FlowContext,
 	operator::source::{decode_dictionary_columns_except, schema_sumtypes},
@@ -105,7 +105,7 @@ pub struct LookupConfig {
 pub struct LookupOperator {
 	config: LookupConfig,
 	cache: RefCell<LookupCache>,
-	lowered_left: Vec<LoweredExpr>,
+	lowered_left: Vec<ResolvedExpr>,
 	forget: LookupForget,
 	columns: JoinedColumnsCache,
 	output_sumtypes: HashMap<String, SumTypeId>,
@@ -227,7 +227,7 @@ impl LookupOperator {
 		let lowered_left = config
 			.left
 			.iter()
-			.map(|expression| LoweredExpr::new(expression.clone(), "lookup_key"))
+			.map(|expression| ResolvedExpr::new(expression.clone(), "lookup_key"))
 			.collect();
 		let forget = LookupForget::new(config.left_forget);
 		let columns = JoinedColumnsCache::new(config.alias.clone(), false, SequenceColumn::Forward);

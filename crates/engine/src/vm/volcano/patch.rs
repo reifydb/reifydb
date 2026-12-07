@@ -18,7 +18,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	expression::{context::EvalContext, eval::cast_for_write},
-	lower::LoweredExpr,
+	tree::ResolvedExpr,
 };
 use reifydb_extension::transform::{Transform, context::TransformContext};
 use reifydb_rql::expression::variant::resolve_enum_equality;
@@ -47,7 +47,7 @@ pub(crate) struct PatchNode {
 	source: Option<ResolvedObject>,
 	udf_names: Vec<String>,
 	headers: Option<ColumnHeaders>,
-	context: Option<(Arc<QueryContext>, Vec<LoweredExpr>)>,
+	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
 	tag_marks: HashMap<String, SumTypeId>,
 }
 
@@ -111,7 +111,7 @@ impl QueryNode for PatchNode {
 		self.expressions = expressions;
 		self.udf_names = udf_names;
 
-		let lowered = self.expressions.iter().map(|e| LoweredExpr::new(e.clone(), "patch")).collect();
+		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "patch")).collect();
 		self.context = Some((Arc::new(ctx.clone()), lowered));
 		self.input.initialize(rx, ctx)?;
 		Ok(())
@@ -185,7 +185,8 @@ impl Transform for PatchNode {
 
 		let session = eval_context_from_transform(ctx, stored_ctx);
 		let mut patch_columns = Vec::with_capacity(self.expressions.len());
-		for (expr, lowered_expr) in self.expressions.iter().zip(lowered.iter()) {
+		let mut contexts = Vec::with_capacity(lowered.len());
+		for expr in &self.expressions {
 			let mut exec_ctx = Self::eval_context(&session, &input, row_count);
 
 			if let (Expression::Alias(alias_expr), Some(source)) = (expr, &stored_ctx.source) {
@@ -199,13 +200,16 @@ impl Transform for PatchNode {
 				}
 			}
 
-			let mut column = Self::eval_patch(lowered_expr, &exec_ctx)?;
+			contexts.push(exec_ctx);
+		}
 
+		let columns = Self::eval_patches(lowered, &contexts)?;
+		for ((expr, exec_ctx), mut column) in self.expressions.iter().zip(&contexts).zip(columns) {
 			if let Some(target_type) = exec_ctx.target.as_ref().map(|t| t.column_type()) {
 				let view = ColumnView::try_from(&column)?;
 				if view.get_type() != target_type {
 					check_digest_write(&view, &target_type, expr.lazy_fragment())?;
-					column = cast_for_write(&exec_ctx, &view, target_type, &expr.lazy_fragment())?;
+					column = cast_for_write(exec_ctx, &view, target_type, &expr.lazy_fragment())?;
 				}
 			}
 
@@ -223,8 +227,12 @@ impl PatchNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::patch::eval")]
-	fn eval_patch(lowered: &LoweredExpr, exec_ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-		lowered.evaluate(exec_ctx)
+	fn eval_patches(
+		lowered: &[ResolvedExpr],
+		contexts: &[EvalContext],
+	) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
+		let pairs: Vec<(&ResolvedExpr, &EvalContext)> = lowered.iter().zip(contexts).collect();
+		ResolvedExpr::evaluate_each_in(&pairs)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::patch::merge")]

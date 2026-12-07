@@ -19,7 +19,7 @@ use reifydb_core::{
 	metrics::heap::{HeapSize, OperatorSample},
 	value::batch::{empty_batch, select::take_rows},
 };
-use reifydb_evaluate::{expression::context::EvalContext, lower::LoweredExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_macro::operator_state;
 use reifydb_routine_abi::registry::Routines;
@@ -66,7 +66,7 @@ impl IntoGroupStateKey for &VisibilityKey {
 pub struct GateOperator {
 	parent_schema: Option<SchemaRef>,
 	operator: OperatorId,
-	lowered_conditions: Vec<LoweredExpr>,
+	lowered_conditions: Vec<ResolvedExpr>,
 	routines: Routines,
 	runtime_context: RuntimeContext,
 	ctx: Arc<FlowContext>,
@@ -81,8 +81,8 @@ impl GateOperator {
 		runtime_context: RuntimeContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let lowered_conditions: Vec<LoweredExpr> =
-			conditions.into_iter().map(|condition| LoweredExpr::new(condition, "gate")).collect();
+		let lowered_conditions: Vec<ResolvedExpr> =
+			conditions.into_iter().map(|condition| ResolvedExpr::new(condition, "gate")).collect();
 
 		Ok(Self {
 			parent_schema,
@@ -119,8 +119,9 @@ impl GateOperator {
 
 		let mut mask = vec![true; row_count];
 
-		for lowered_condition in &self.lowered_conditions {
-			let result = lowered_condition.evaluate(&exec_ctx)?;
+		for result in
+			ResolvedExpr::evaluate_each(&exec_ctx, &self.lowered_conditions.iter().collect::<Vec<_>>())?
+		{
 			let result_col = ColumnView::try_from(&result)?;
 
 			for (row_idx, mask_val) in mask.iter_mut().enumerate() {

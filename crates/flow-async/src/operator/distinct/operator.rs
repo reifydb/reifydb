@@ -28,7 +28,7 @@ use reifydb_core::{
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::heap::{DropCounts, OperatorSample},
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
@@ -55,7 +55,7 @@ type DiffHashes = (Vec<Hash128>, Vec<Hash128>);
 pub struct DistinctPlan {
 	parent_schema: Option<SchemaRef>,
 	pub(crate) operator: OperatorId,
-	pub(crate) lowered_expressions: Vec<LoweredExpr>,
+	pub(crate) lowered_expressions: Vec<ResolvedExpr>,
 	pub(crate) routines: Routines,
 	pub(crate) runtime_context: RuntimeContext,
 	pub(crate) ctx: Arc<FlowContext>,
@@ -75,8 +75,8 @@ impl DistinctOperator {
 		runtime_context: RuntimeContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let lowered_expressions: Vec<LoweredExpr> =
-			expressions.iter().map(|e| LoweredExpr::new(e.clone(), "distinct")).collect();
+		let lowered_expressions: Vec<ResolvedExpr> =
+			expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "distinct")).collect();
 
 		Ok(Self {
 			plan: DistinctPlan {

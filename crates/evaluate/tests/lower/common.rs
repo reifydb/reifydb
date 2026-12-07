@@ -28,8 +28,8 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
-	lower::LoweredExpr,
 	stack::{ClosureValue, SymbolTable, Variable},
+	tree::ResolvedExpr,
 };
 use reifydb_routine::function::in_process_functions_default;
 use reifydb_routine_abi::registry::Routines;
@@ -91,7 +91,7 @@ impl Env {
 	}
 
 	pub fn lowered(&self, expression: &Expression, batch: RecordBatch) -> Result<(FieldRef, ArrayRef), ValueError> {
-		LoweredExpr::new(expression.clone(), "test").evaluate(&self.ctx(batch))
+		ResolvedExpr::new(expression.clone(), "test").evaluate(&self.ctx(batch))
 	}
 }
 

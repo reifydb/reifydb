@@ -8,5 +8,5 @@
 
 pub mod error;
 pub mod expression;
-pub mod lower;
 pub mod stack;
+pub mod tree;

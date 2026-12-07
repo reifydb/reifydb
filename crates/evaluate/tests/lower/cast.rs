@@ -8,7 +8,7 @@ use reifydb_core::{
 	},
 	value::column::factory,
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_value::value::{
 	column_view::ColumnView,
 	constraint::{Constraint, bytes::FieldBytes},
@@ -91,8 +91,8 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 	let mut ctx = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
 	ctx.target = Some(target);
 
-	let lowered = LoweredExpr::new(expression.clone(), "test").evaluate(&ctx);
-	let old = recorded.answer(LoweredExpr::new(expression.clone(), "test").evaluate(&ctx));
+	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx);
+	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx));
 
 	assert_eq!(lowered, old);
 	assert_eq!(strings(&lowered.unwrap()), vec!["1", "none"]);

@@ -11,7 +11,7 @@ use reifydb_core::{
 	flow::operator::LookupObject,
 	value::{batch::empty_batch, column::factory::none},
 };
-use reifydb_evaluate::expression::context::EvalContext;
+use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_value::{
 	error::ValueError,
 	value::{partition::Partition, row_number::RowNumber, system_columns::resolve_column},
@@ -53,6 +53,10 @@ impl LookupOperator {
 		};
 		let exec_ctx = session.with_eval(columns.clone(), row_count);
 
+		let computed: Vec<&ResolvedExpr> =
+			self.lowered_left.iter().filter(|lowered| lowered.access_column_name().is_none()).collect();
+		let mut computed = ResolvedExpr::evaluate_each(&exec_ctx, &computed)?.into_iter();
+
 		let mut key_columns: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(self.lowered_left.len());
 		for lowered in &self.lowered_left {
 			let column = match lowered.access_column_name() {
@@ -63,7 +67,7 @@ impl LookupOperator {
 					),
 					None => none(name, row_count),
 				},
-				None => lowered.evaluate(&exec_ctx)?,
+				None => computed.next().expect("every computed lookup key was evaluated above"),
 			};
 			key_columns.push(column);
 		}

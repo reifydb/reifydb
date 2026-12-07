@@ -15,7 +15,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	expression::{context::EvalContext, eval::cast_for_write},
-	lower::LoweredExpr,
+	tree::ResolvedExpr,
 };
 use reifydb_extension::transform::{Transform, context::TransformContext};
 use reifydb_rql::expression::variant::resolve_enum_equality;
@@ -36,7 +36,7 @@ pub(crate) struct MapNode {
 	source: Option<ResolvedObject>,
 	udf_names: Vec<String>,
 	headers: Option<ColumnHeaders>,
-	context: Option<(Arc<QueryContext>, Vec<LoweredExpr>)>,
+	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
 }
 
 impl MapNode {
@@ -71,7 +71,7 @@ impl QueryNode for MapNode {
 		self.expressions = expressions;
 		self.udf_names = udf_names;
 
-		let lowered = self.expressions.iter().map(|e| LoweredExpr::new(e.clone(), "map")).collect();
+		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "map")).collect();
 		self.context = Some((Arc::new(ctx.clone()), lowered));
 		self.input.initialize(rx, ctx)?;
 		let column_names = self.expressions.iter().map(display_label).collect();
@@ -123,7 +123,8 @@ impl Transform for MapNode {
 		let session = eval_context_from_transform(ctx, stored_ctx);
 		let mut new_columns = Vec::with_capacity(lowered.len());
 
-		for (expr, lowered_expr) in self.expressions.iter().zip(lowered.iter()) {
+		let mut contexts = Vec::with_capacity(lowered.len());
+		for expr in &self.expressions {
 			let mut exec_ctx = Self::eval_context(&session, &input, row_count);
 
 			if let (Expression::Alias(alias_expr), Some(source)) = (expr, &stored_ctx.source) {
@@ -136,12 +137,15 @@ impl Transform for MapNode {
 				}
 			}
 
-			let mut column = Self::eval_projection(lowered_expr, &exec_ctx)?;
+			contexts.push(exec_ctx);
+		}
 
+		let columns = Self::eval_projections(lowered, &contexts)?;
+		for ((expr, exec_ctx), mut column) in self.expressions.iter().zip(&contexts).zip(columns) {
 			if let Some(target_type) = exec_ctx.target.as_ref().map(|t| t.column_type()) {
 				let view = ColumnView::try_from(&column)?;
 				if view.get_type() != target_type {
-					column = cast_for_write(&exec_ctx, &view, target_type, &expr.lazy_fragment())?;
+					column = cast_for_write(exec_ctx, &view, target_type, &expr.lazy_fragment())?;
 				}
 			}
 
@@ -159,8 +163,12 @@ impl MapNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::map::eval")]
-	fn eval_projection(lowered: &LoweredExpr, exec_ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-		lowered.evaluate(exec_ctx)
+	fn eval_projections(
+		lowered: &[ResolvedExpr],
+		contexts: &[EvalContext],
+	) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
+		let pairs: Vec<(&ResolvedExpr, &EvalContext)> = lowered.iter().zip(contexts).collect();
+		ResolvedExpr::evaluate_each_in(&pairs)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::map::assemble")]
@@ -174,7 +182,7 @@ pub(crate) struct MapWithoutInputNode {
 	headers: Option<ColumnHeaders>,
 
 	udf_columns: Option<RecordBatch>,
-	context: Option<(Arc<QueryContext>, Vec<LoweredExpr>)>,
+	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
 }
 
 impl MapWithoutInputNode {
@@ -196,7 +204,7 @@ impl QueryNode for MapWithoutInputNode {
 			self.udf_columns = Some(udf_cols);
 		}
 
-		let lowered = self.expressions.iter().map(|e| LoweredExpr::new(e.clone(), "map")).collect();
+		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "map")).collect();
 		self.context = Some((Arc::new(ctx.clone()), lowered));
 		Ok(())
 	}
@@ -217,18 +225,11 @@ impl QueryNode for MapWithoutInputNode {
 		}
 
 		let session = eval_context_from_query(stored_ctx);
-		let mut columns = vec![];
-
-		for lowered_expr in lowered {
-			let exec_ctx = match &self.udf_columns {
-				Some(udf_cols) => session.with_eval(udf_cols.clone(), 1),
-				None => session.with_eval_empty(),
-			};
-
-			let column = lowered_expr.evaluate(&exec_ctx)?;
-
-			columns.push(column);
-		}
+		let exec_ctx = match &self.udf_columns {
+			Some(udf_cols) => session.with_eval(udf_cols.clone(), 1),
+			None => session.with_eval_empty(),
+		};
+		let columns = ResolvedExpr::evaluate_each(&exec_ctx, &lowered.iter().collect::<Vec<_>>())?;
 
 		let columns = batch(columns)?;
 		self.headers = Some(ColumnHeaders::from_batch(&columns));

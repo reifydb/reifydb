@@ -16,7 +16,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	expression::{context::EvalContext, eval::cast_for_write},
-	lower::LoweredExpr,
+	tree::ResolvedExpr,
 };
 use reifydb_extension::transform::{Transform, context::TransformContext};
 use reifydb_rql::expression::variant::resolve_enum_equality;
@@ -43,7 +43,7 @@ pub(crate) struct ExtendNode {
 	source: Option<ResolvedObject>,
 	udf_names: Vec<String>,
 	headers: Option<ColumnHeaders>,
-	context: Option<(Arc<QueryContext>, Vec<LoweredExpr>)>,
+	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
 }
 
 impl ExtendNode {
@@ -69,7 +69,7 @@ impl ExtendNode {
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::extend::eval")]
-	fn eval_projection(lowered: &LoweredExpr, exec_ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
+	fn eval_projection(lowered: &ResolvedExpr, exec_ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
 		lowered.evaluate(exec_ctx)
 	}
 }
@@ -94,7 +94,7 @@ impl QueryNode for ExtendNode {
 		self.expressions = expressions;
 		self.udf_names = udf_names;
 
-		let lowered = self.expressions.iter().map(|e| LoweredExpr::new(e.clone(), "extend")).collect();
+		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "extend")).collect();
 		self.context = Some((Arc::new(ctx.clone()), lowered));
 		self.input.initialize(rx, ctx)?;
 		Ok(())
@@ -210,7 +210,7 @@ pub(crate) struct ExtendWithoutInputNode {
 	headers: Option<ColumnHeaders>,
 
 	udf_columns: Option<RecordBatch>,
-	context: Option<(Arc<QueryContext>, Vec<LoweredExpr>)>,
+	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
 }
 
 impl ExtendWithoutInputNode {
@@ -234,7 +234,7 @@ impl QueryNode for ExtendWithoutInputNode {
 			self.udf_columns = Some(udf_cols);
 		}
 
-		let lowered = self.expressions.iter().map(|e| LoweredExpr::new(e.clone(), "extend")).collect();
+		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "extend")).collect();
 		self.context = Some((Arc::new(ctx.clone()), lowered));
 		Ok(())
 	}
@@ -255,17 +255,11 @@ impl QueryNode for ExtendWithoutInputNode {
 		}
 
 		let session = eval_context_from_query(stored_ctx);
-		let mut new_columns = Vec::with_capacity(self.expressions.len());
-
-		for lowered_expr in lowered {
-			let exec_ctx = match &self.udf_columns {
-				Some(udf_cols) => session.with_eval(udf_cols.clone(), 1),
-				None => session.with_eval_empty(),
-			};
-
-			let column = lowered_expr.evaluate(&exec_ctx)?;
-			new_columns.push(column);
-		}
+		let exec_ctx = match &self.udf_columns {
+			Some(udf_cols) => session.with_eval(udf_cols.clone(), 1),
+			None => session.with_eval_empty(),
+		};
+		let new_columns = ResolvedExpr::evaluate_each(&exec_ctx, &lowered.iter().collect::<Vec<_>>())?;
 
 		let column_names: Vec<Fragment> = self.expressions.iter().map(display_label).collect();
 		reject_duplicate_columns(&[], &column_names, &self.written)?;

@@ -22,7 +22,7 @@ use reifydb_core::{
 		column::{builder::ColumnBuilder, dictionary::decode_dictionary_ids},
 	},
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -51,7 +51,7 @@ pub(crate) struct BoundExpressions {
 	expressions: Vec<Expression>,
 	passing: bool,
 	label: &'static str,
-	bound: Option<(DictionaryBinding, Vec<LoweredExpr>)>,
+	bound: Option<(DictionaryBinding, Vec<ResolvedExpr>)>,
 }
 
 impl BoundExpressions {
@@ -73,13 +73,13 @@ impl BoundExpressions {
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
 		columns: &RecordBatch,
-	) -> Result<(RecordBatch, &[LoweredExpr]), ValueError> {
+	) -> Result<(RecordBatch, &[ResolvedExpr]), ValueError> {
 		if !self.bound.as_ref().is_some_and(|(binding, _)| binding.matches(&columns.schema())) {
 			let binding = DictionaryBinding::new(columns, &self.expressions, self.passing)?;
 			let lowered = binding
 				.expressions()
 				.iter()
-				.map(|expression| LoweredExpr::new(expression.clone(), self.label))
+				.map(|expression| ResolvedExpr::new(expression.clone(), self.label))
 				.collect();
 			self.bound = Some((binding, lowered));
 			*literals = None;

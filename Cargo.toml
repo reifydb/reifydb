@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["scripts/proto-gen", "patch/datafusion-common"]
+exclude = ["scripts/proto-gen"]
 
 members = [
     # Core crates
@@ -355,9 +355,6 @@ arrow-arith = { version = "=59.3.0" }
 arrow-string = { version = "=59.3.0" }
 arrow-ord = { version = "=59.3.0" }
 arrow-row = { version = "=59.3.0" }
-datafusion-common = { version = "=55.1.0", default-features = false }
-datafusion-expr = { version = "=55.1.0", default-features = false }
-datafusion-physical-expr = { version = "=55.1.0", default-features = false }
 vortex-alp = { version = "=0.86.1" }
 vortex-array = { version = "=0.86.1" }
 vortex-arrow = { version = "=0.86.1" }

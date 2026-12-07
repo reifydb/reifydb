@@ -20,7 +20,7 @@ use reifydb_core::{
 		},
 	},
 };
-use reifydb_evaluate::lower::LoweredExpr;
+use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
 use reifydb_routine_abi::Accumulator;
 use reifydb_transaction::transaction::Transaction;
@@ -108,7 +108,7 @@ struct Aggregation {
 	keys: Vec<String>,
 	projections: Vec<Projection>,
 	slots: Vec<AggregateSlot>,
-	inputs: Vec<LoweredExpr>,
+	inputs: Vec<ResolvedExpr>,
 }
 
 pub(crate) struct AggregateNode {
@@ -187,11 +187,10 @@ impl AggregateNode {
 
 			let row_count = columns.num_rows();
 			let evaluation = eval_context_from_query(ctx).with_eval(columns, row_count);
-			let inputs = aggregation
-				.inputs
-				.iter()
-				.map(|lowered| lowered.evaluate(&evaluation))
-				.collect::<Result<Vec<_>, ValueError>>()?;
+			let inputs = ResolvedExpr::evaluate_each(
+				&evaluation,
+				&aggregation.inputs.iter().collect::<Vec<_>>(),
+			)?;
 			let columns = evaluation.batch;
 
 			for slot in aggregation.slots.iter_mut() {
@@ -247,7 +246,7 @@ impl AggregateNode {
 					alias,
 					expression,
 				} => {
-					let lowered = LoweredExpr::new(expression, "aggregate_output");
+					let lowered = ResolvedExpr::new(expression, "aggregate_output");
 					result_columns.push(rename(lowered.evaluate(&evaluation)?, alias.fragment()));
 				}
 			}
@@ -271,7 +270,7 @@ impl QueryNode for AggregateNode {
 
 		let inputs = input_expressions
 			.into_iter()
-			.map(|expression| LoweredExpr::new(expression, "aggregate_input"))
+			.map(|expression| ResolvedExpr::new(expression, "aggregate_input"))
 			.collect();
 		self.aggregation = Some(Aggregation {
 			keys,

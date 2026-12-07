@@ -83,6 +83,8 @@ mod enum_name_update_errors;
 mod enum_ringbuffer;
 #[path = "events.rs"]
 mod events;
+#[path = "expression_row_order.rs"]
+mod expression_row_order;
 #[path = "extend_duplicate_column_fragment.rs"]
 mod extend_duplicate_column_fragment;
 #[path = "grouped_sum_overflow.rs"]
