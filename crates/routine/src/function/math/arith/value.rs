@@ -5,7 +5,7 @@ use reifydb_core::value::column::arith::{
 	ArithOp, arith_target,
 	context::{ArithContext, Overflow},
 };
-use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError};
+use reifydb_routine_abi::{context::FunctionContext, error::RoutineError};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -27,10 +27,13 @@ use reifydb_value::{
 
 use crate::function::{
 	math::{
-		arith::dispatch::{BasicStrategy, arith_target as fallback_target},
-		value::{bare_value_type, bridged, coerce_value, declared_value_type, ensure_numeric_value, is_none},
+		arith::dispatch::{
+			BasicStrategy, arith_target as fallback_target, dispatch_fallback, dispatch_strict,
+			dispatch_two,
+		},
+		value::{bare_value_type, coerce_value, declared_value_type, ensure_numeric_value, is_none},
 	},
-	support::numeric::finite,
+	support::numeric::{finite, finite_f32},
 };
 
 pub(crate) struct Answer {
@@ -57,6 +60,9 @@ impl Answer {
 			}
 			(None, Value::Float64(value)) => {
 				finite(function, value.value())?;
+			}
+			(None, Value::Float32(value)) => {
+				finite_f32(function, value.value())?;
 			}
 			_ => {}
 		}
@@ -405,18 +411,14 @@ fn is_overflow(kernel: &Kernel, left: &Value, right: &Value) -> bool {
 	matches!(kernel.cell, Cell::Undefined) && !is_typed_none(left) && !is_typed_none(right)
 }
 
-pub(crate) fn dispatch_two_value<'a, R>(
-	routine: &R,
-	ctx: &mut FunctionContext<'a>,
+pub(crate) fn dispatch_two_value(
+	ctx: &mut FunctionContext<'_>,
 	args: &[Value],
 	op: ArithOp,
 	strategy: BasicStrategy,
-) -> Result<Answer, RoutineError>
-where
-	R: Routine<FunctionContext<'a>> + ?Sized,
-{
+) -> Result<Answer, RoutineError> {
 	if stays_on_the_bridge(args) {
-		return bridged(routine, ctx, args).map(Answer::of);
+		return dispatch_two(ctx, args, op, strategy).map(Answer::of);
 	}
 	if let Some(early) = preamble(ctx, &args[0], &args[1])? {
 		return Ok(Answer::of(early));
@@ -428,7 +430,7 @@ where
 		BasicStrategy::None | BasicStrategy::Zero => Overflow::None,
 	};
 	let Some(computed) = kernel(ctx, &args[0], &args[1], op, overflow)? else {
-		return bridged(routine, ctx, args).map(Answer::of);
+		return dispatch_two(ctx, args, op, strategy).map(Answer::of);
 	};
 	match strategy {
 		BasicStrategy::Default | BasicStrategy::Saturate | BasicStrategy::Wrap => Ok(computed.answer()),
@@ -440,30 +442,26 @@ where
 			}
 			match Value::zero_of(&computed.target) {
 				Some(zero) => Ok(Answer::of(zero)),
-				None => bridged(routine, ctx, args).map(Answer::of),
+				None => dispatch_two(ctx, args, op, strategy).map(Answer::of),
 			}
 		}
 	}
 }
 
-pub(crate) fn dispatch_fallback_value<'a, R>(
-	routine: &R,
-	ctx: &mut FunctionContext<'a>,
+pub(crate) fn dispatch_fallback_value(
+	ctx: &mut FunctionContext<'_>,
 	args: &[Value],
 	op: ArithOp,
-) -> Result<Answer, RoutineError>
-where
-	R: Routine<FunctionContext<'a>> + ?Sized,
-{
+) -> Result<Answer, RoutineError> {
 	if stays_on_the_bridge(args) {
-		return bridged(routine, ctx, args).map(Answer::of);
+		return dispatch_fallback(ctx, args, op).map(Answer::of);
 	}
 	ensure_numeric_value(ctx, &args[2], 2)?;
 	if let Some(early) = preamble(ctx, &args[0], &args[1])? {
 		return Ok(Answer::of(early));
 	}
 	let Some(computed) = kernel(ctx, &args[0], &args[1], op, Overflow::None)? else {
-		return bridged(routine, ctx, args).map(Answer::of);
+		return dispatch_fallback(ctx, args, op).map(Answer::of);
 	};
 	let computed = widened_by_fallback(ctx, computed, args, op)?;
 	let fallback = match &args[2] {
@@ -478,17 +476,13 @@ where
 	Ok(computed.answer())
 }
 
-pub(crate) fn dispatch_strict_value<'a, R>(
-	routine: &R,
-	ctx: &mut FunctionContext<'a>,
+pub(crate) fn dispatch_strict_value(
+	ctx: &mut FunctionContext<'_>,
 	args: &[Value],
 	op: ArithOp,
-) -> Result<Answer, RoutineError>
-where
-	R: Routine<FunctionContext<'a>> + ?Sized,
-{
+) -> Result<Answer, RoutineError> {
 	if stays_on_the_bridge(args) {
-		return bridged(routine, ctx, args).map(Answer::of);
+		return dispatch_strict(ctx, args, op).map(Answer::of);
 	}
 	let actual = bare_value_type(&args[2]);
 	if actual != ValueType::Utf8 {
@@ -503,7 +497,7 @@ where
 		return Ok(Answer::of(early));
 	}
 	let Some(computed) = kernel(ctx, &args[0], &args[1], op, Overflow::None)? else {
-		return bridged(routine, ctx, args).map(Answer::of);
+		return dispatch_strict(ctx, args, op).map(Answer::of);
 	};
 	if is_overflow(&computed, &args[0], &args[1]) {
 		let reason = match &args[2] {

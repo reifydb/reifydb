@@ -5,36 +5,13 @@ use std::collections::{BTreeMap, HashMap};
 
 use reifydb::{
 	Value,
-	arrow_array::{ArrayRef, LargeBinaryArray},
-	arrow_schema::FieldRef,
-	core::value::column::factory::any_typed,
-	routine::abi::{context::FunctionContext, error::RoutineError},
-	value::{
-		params::Params,
-		value::{
-			blob::Blob,
-			column_view::{ColumnView, ViewData},
-			value_type::ValueType,
-		},
-	},
+	value::{params::Params, value::value_type::ValueType},
 };
 
 use crate::{CANVAS, COLORS, TILE, encode_edit, sprite_size::SpriteSize};
 
 pub(crate) fn edit_list_type() -> ValueType {
 	ValueType::List(Box::new(ValueType::Blob))
-}
-
-pub(crate) fn first_value(arg: &(FieldRef, ArrayRef)) -> Result<Value, RoutineError> {
-	Ok(ColumnView::try_from(arg)?.get_value(0))
-}
-
-pub(crate) fn edit_list_rows(
-	ctx: &FunctionContext<'_>,
-	edits: Vec<Vec<u8>>,
-) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let list = Value::List(edits.into_iter().map(|edit| Value::Blob(Blob::new(edit))).collect());
-	Ok(any_typed(ctx.fragment.text(), (0..ctx.row_count).map(|_| list.clone()), edit_list_type()))
 }
 
 pub(crate) fn texts(value: &Value) -> Result<Vec<String>, String> {
@@ -173,25 +150,6 @@ pub(crate) fn edit_list(value: &Value) -> Result<Vec<Vec<u8>>, String> {
 			other => Err(format!("expected a tile edit blob, got {:?}", other.get_type())),
 		})
 		.collect()
-}
-
-pub(crate) fn blobs<'v>(
-	ctx: &FunctionContext<'_>,
-	index: usize,
-	view: &'v ColumnView<'v>,
-) -> Result<&'v LargeBinaryArray, RoutineError> {
-	match &view.data {
-		ViewData::Blob {
-			container,
-			..
-		} => Ok(container),
-		_ => Err(RoutineError::FunctionInvalidArgumentType {
-			function: ctx.fragment.clone(),
-			argument_index: index,
-			expected: vec![ValueType::Blob],
-			actual: view.get_type(),
-		}),
-	}
 }
 
 pub(crate) fn named(entries: &[(&str, Value)]) -> Params {

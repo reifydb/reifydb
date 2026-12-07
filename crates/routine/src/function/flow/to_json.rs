@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{Array, ArrayRef};
-use arrow_schema::FieldRef;
 use postcard::from_bytes;
 use reifydb_core::{
 	common::{JoinType, WindowKind},
@@ -10,21 +8,14 @@ use reifydb_core::{
 	internal,
 	operator_with::ChangesWith,
 	sort::SortKey,
-	value::column::factory::utf8,
 };
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
-	error::RoutineError,
+	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_rql::expression::json::JsonExpression;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		column_view::{ColumnView, ViewData},
-		container::varlen_array,
-		value_type::ValueType,
-	},
+	value::{Value, value_type::ValueType},
 };
 use serde::Serialize;
 use serde_json::{Value as JsonValue, to_string, to_value};
@@ -304,82 +295,7 @@ impl<'a> Routine<FunctionContext<'a>> for OperatorDefToJson {
 		ValueType::Utf8
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		if args.is_empty() {
-			return Ok(utf8(ctx.fragment.text(), Vec::<String>::new()));
-		}
-
-		let data = ColumnView::try_from(&args[0])?;
-		let row_count = ctx.row_count;
-
-		match &data.data {
-			ViewData::Blob {
-				container,
-				..
-			} => {
-				let mut result_data = Vec::with_capacity(row_count);
-
-				for i in 0..row_count {
-					let src = row_of(container.len(), i);
-					if src < container.len() {
-						let bytes = match varlen_array::get(container, src) {
-							Some(b) => b,
-							None => continue,
-						};
-
-						let node_type: OperatorDef = from_bytes(bytes).map_err(|e| {
-							ValueError(Box::new(internal!(
-								"Failed to deserialize OperatorDef: {}",
-								e
-							)))
-						})?;
-
-						let json_node_type: JsonOperatorDef = (&node_type).into();
-
-						let json_value = to_value(&json_node_type).map_err(|e| {
-							ValueError(Box::new(internal!(
-								"Failed to serialize OperatorDef to JSON: {}",
-								e
-							)))
-						})?;
-
-						let inner_value = match json_value {
-							JsonValue::Object(map) if map.len() == 1 => map
-								.into_iter()
-								.next()
-								.map(|(_, v)| v)
-								.unwrap_or(JsonValue::Null),
-							JsonValue::String(_) => JsonValue::Null,
-							other => other,
-						};
-
-						let json = to_string(&inner_value).map_err(|e| {
-							ValueError(Box::new(internal!(
-								"Failed to serialize OperatorDef to JSON: {}",
-								e
-							)))
-						})?;
-
-						result_data.push(json);
-					} else {
-						result_data.push(String::new());
-					}
-				}
-
-				Ok(utf8(ctx.fragment.text(), result_data))
-			}
-			_ => Err(RoutineError::FunctionExecutionFailed {
-				function: ctx.fragment.clone(),
-				reason: "flow_node::to_json only supports Blob input".to_string(),
-			}),
-		}
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match &args[0] {
 			Value::Blob(blob) => Ok(Value::Utf8(operator_json(blob.as_bytes())?)),
 			_ => Err(RoutineError::FunctionExecutionFailed {

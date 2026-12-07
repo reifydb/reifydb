@@ -4,9 +4,10 @@
 use std::{str::FromStr, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, BooleanArray, Float32Array, Float64Array};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_ord::cmp;
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_evaluate::expression::compare::{
 	CompareOp, Equal, GreaterThan, GreaterThanEqual, LessThan, LessThanEqual, NotEqual, compare_columns,
 };
@@ -165,7 +166,7 @@ fn duration_months_before_days() {
 fn none_on_either_side() {
 	// A none row must give none, never a stale value from the storage behind it.
 	let result =
-		compare::<Equal>(factory::int32_with_bitvec("", [1, 2], vec![true, false]), factory::int32("", [1, 2]));
+		compare::<Equal>(masked(factory::int32("", [1, 2]), vec![true, false]), factory::int32("", [1, 2]));
 	assert_eq!(bools(result), vec![Some(true), None]);
 }
 
@@ -332,4 +333,12 @@ fn a_raw_float32_negative_nan_equals_a_float64_nan() {
 	let float32 = raw(ValueType::Float32, Arc::new(Float32Array::from(vec![NEGATIVE_NAN_F32])));
 	let result = compare::<Equal>(float32, factory::float64("", [f64::NAN]));
 	assert_eq!(bools(result), vec![Some(true)]);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

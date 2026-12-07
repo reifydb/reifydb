@@ -3,24 +3,20 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{Array, ArrayRef};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{date, time};
 use reifydb_routine::function::datetime::{new::DateTimeNew, year::DateTimeYear};
-use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Function,
+	context::FunctionContext,
+	error::RoutineError,
+	value_call::{call_value, result_type},
+};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{
-		column_view::{ColumnView, ViewData},
-		date::Date,
-		datetime::DateTime,
-		identity::IdentityId,
-		time::Time,
-	},
+	value::{Value, date::Date, datetime::DateTime, identity::IdentityId, time::Time, value_type::ValueType},
 };
 
-fn ctx(name: &str, row_count: usize) -> FunctionContext<'static> {
+fn ctx<'a>(name: &str, input_types: &'a [ValueType]) -> FunctionContext<'a> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -28,35 +24,30 @@ fn ctx(name: &str, row_count: usize) -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal(name),
 		identity: IdentityId::root(),
-		row_count,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
-		input_types: &[],
+		input_types,
 	}
 }
 
-fn call(
-	routine: &dyn Routine<FunctionContext<'static>>,
-	name: &str,
-	args: Vec<(FieldRef, ArrayRef)>,
-) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let row_count = args.first().map_or(0, |(_, array)| array.len());
-	routine.call(&mut ctx(name, row_count), &args)
+fn call(routine: &dyn Function, name: &str, args: Vec<Value>) -> Result<Value, RoutineError> {
+	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
+	let declared = result_type(routine, &input_types);
+	call_value(routine, &mut ctx(name, &input_types), &args, None, &declared)
 }
 
 #[test]
 fn datetime_new_with_a_1900_date_returns_that_instant_not_the_epoch() {
 	// A u64 order value could not hold a pre epoch nanos count and silently clamped it to 1970.
-	let dates = date("arg0", [Date::new(1900, 6, 15).unwrap()]);
-	let times = time("arg1", [Time::new(12, 0, 0, 0).unwrap()]);
+	let dates = Value::Date(Date::new(1900, 6, 15).unwrap());
+	let times = Value::Time(Time::new(12, 0, 0, 0).unwrap());
 
 	let result = call(&DateTimeNew::new(), "datetime::new", vec![dates, times]).unwrap();
 
-	let view = ColumnView::try_from(&result).unwrap();
-	let ViewData::DateTime(container) = &view.data else {
-		panic!("expected a DateTime column");
+	let Value::DateTime(datetime) = &result else {
+		panic!("expected a DateTime value");
 	};
-	let got = container.value(0);
+	let got = datetime.to_nanos();
 	let expected = DateTime::new(1900, 6, 15, 12, 0, 0, 0).unwrap().to_nanos();
 	assert_eq!(got, expected);
 	assert_ne!(DateTime::from_nanos(got).year(), 1970);
@@ -64,11 +55,11 @@ fn datetime_new_with_a_1900_date_returns_that_instant_not_the_epoch() {
 
 #[test]
 fn datetime_year_of_a_1900_datetime_is_1900() {
-	let dates = date("arg0", [Date::new(1900, 6, 15).unwrap()]);
-	let times = time("arg1", [Time::new(12, 0, 0, 0).unwrap()]);
-	let datetime_column = call(&DateTimeNew::new(), "datetime::new", vec![dates, times]).unwrap();
+	let dates = Value::Date(Date::new(1900, 6, 15).unwrap());
+	let times = Value::Time(Time::new(12, 0, 0, 0).unwrap());
+	let datetime_value = call(&DateTimeNew::new(), "datetime::new", vec![dates, times]).unwrap();
 
-	let result = call(&DateTimeYear::new(), "datetime::year", vec![datetime_column]).unwrap();
+	let result = call(&DateTimeYear::new(), "datetime::year", vec![datetime_value]).unwrap();
 
-	assert_eq!(ColumnView::try_from(&result).unwrap().as_string(0), "1900");
+	assert_eq!(result.as_string(), "1900");
 }

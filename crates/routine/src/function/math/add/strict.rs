@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::value::column::arith::ArithOp;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
@@ -11,7 +9,7 @@ use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::function::{
 	math::arith::{
-		dispatch::{ArithShape, arith_return_type_of, dispatch_strict},
+		dispatch::{ArithShape, arith_return_type_of},
 		value::dispatch_strict_value,
 	},
 	support::coerce::promote_pair,
@@ -56,16 +54,8 @@ impl<'a> Routine<FunctionContext<'a>> for AddStrict {
 		arith_return_type_of(args, ArithOp::Add, ArithShape::Strict)
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		dispatch_strict(ctx, args, ArithOp::Add)
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		Ok(dispatch_strict_value(self, ctx, args, ArithOp::Add)?.value())
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(dispatch_strict_value(ctx, args, ArithOp::Add)?.value())
 	}
 }
 

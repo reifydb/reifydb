@@ -3,23 +3,18 @@
 
 mod accumulator;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{decimal_with_bitvec, float32_with_bitvec, float64_with_bitvec};
 use reifydb_routine_abi::{
-	Accumulator, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo, broadcast::row_of,
-	context::FunctionContext, error::RoutineError,
+	Accumulator, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo, context::FunctionContext,
+	error::RoutineError,
 };
 use reifydb_value::{
 	error::TypeError,
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
 		constraint::{precision::Precision, scale::Scale},
-		container::{decimal_array::decimals, wide_int_array::wides},
 		decimal::Decimal,
-		value_type::{ValueType, input_types::InputTypes},
+		value_type::ValueType,
 	},
 };
 
@@ -31,7 +26,7 @@ use crate::function::{
 	support::{
 		division_scale::DivisionScale,
 		numeric::{finite, finite_f32},
-		options::{Options, Unwrapped, optional_return_type, unwrap_options},
+		options::optional_return_type,
 	},
 };
 
@@ -80,17 +75,6 @@ fn avg_overflow(function: &Fragment, input_scale: u8) -> RoutineError {
 
 fn average(function: &Fragment, sum: &Decimal, count: u64, input_scale: u8) -> Result<Decimal, RoutineError> {
 	sum.checked_div(&Decimal::from(count)).ok_or_else(|| avg_overflow(function, input_scale))
-}
-
-fn average_column(name: &str, input_scale: u8, values: Vec<Decimal>, valids: Vec<bool>) -> (FieldRef, ArrayRef) {
-	let ValueType::Decimal {
-		precision,
-		scale,
-	} = avg_decimal_type(values.iter().map(Decimal::scale).fold(input_scale, u8::max))
-	else {
-		unreachable!("an average of integers or decimals is a decimal")
-	};
-	decimal_with_bitvec(name, precision, scale, values, valids)
 }
 
 pub(crate) fn whole(value: &Value) -> Option<Decimal> {
@@ -180,18 +164,6 @@ fn value_decimal(ctx: &FunctionContext, args: &[Value]) -> Result<Value, Routine
 	Ok(Value::Decimal(stored(scale, average)))
 }
 
-macro_rules! exec_int_arm {
-	($container:expr, $row_count:expr, $sums:expr, $counts:expr, $overflow:expr) => {{
-		let values = $container;
-		for i in 0..$row_count {
-			if let Some(value) = values.get(row_of(values.len(), i)) {
-				$sums[i] = $sums[i].checked_add(&Decimal::from(value.clone())).ok_or_else($overflow)?;
-				$counts[i] += 1;
-			}
-		}
-	}};
-}
-
 impl<'a> Routine<FunctionContext<'a>> for Avg {
 	fn info(&self) -> &RoutineInfo {
 		&self.info
@@ -210,28 +182,7 @@ impl<'a> Routine<FunctionContext<'a>> for Avg {
 		optional_return_type(self.return_type(&bare), args)
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let unwrapped = match unwrap_options(self, ctx, args)? {
-			Options::AllNone(column) => return Ok(column),
-			Options::Rows(unwrapped) => unwrapped,
-		};
-		let row_count = ctx.row_count;
-		let input_type = ColumnView::try_from(&unwrapped.args[0])?.get_type();
-		let result_type = avg_return_type(&input_type);
-
-		let result = match result_type {
-			ValueType::Float32 => execute_float32(ctx, &unwrapped, row_count),
-			ValueType::Float64 => execute_float64(ctx, &unwrapped, row_count),
-			_ => execute_decimal(ctx, &unwrapped.args, row_count),
-		}?;
-		unwrapped.restore(result)
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		let result_type = avg_return_type(&input_type(&args[0]));
 		if args.iter().any(|value| matches!(value, Value::None { .. })) {
 			return Ok(Value::none_of(result_type));
@@ -243,182 +194,6 @@ impl<'a> Routine<FunctionContext<'a>> for Avg {
 			_ => value_decimal(ctx, args),
 		}
 	}
-}
-
-fn execute_float32<'a>(
-	ctx: &mut FunctionContext<'a>,
-	unwrapped: &Unwrapped,
-	row_count: usize,
-) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let args = &unwrapped.args;
-	let mut sums = vec![0.0f32; row_count];
-	let mut counts = vec![0u32; row_count];
-
-	for col in args.iter() {
-		let data = ColumnView::try_from(col)?;
-		if let ViewData::Float32(container) = &data.data {
-			for i in 0..row_count {
-				if let Some(value) = container.values().get(row_of(container.len(), i)) {
-					sums[i] += *value;
-					counts[i] += 1;
-				}
-			}
-		} else {
-			return Err(RoutineError::FunctionInvalidArgumentType {
-				function: ctx.fragment.clone(),
-				argument_index: 0,
-				expected: vec![ValueType::Float32],
-				actual: data.get_type(),
-			});
-		}
-	}
-
-	let mut data = Vec::with_capacity(row_count);
-	let mut valids = Vec::with_capacity(row_count);
-	for i in 0..row_count {
-		if counts[i] > 0 && unwrapped.is_defined(i) {
-			data.push(finite_f32(&ctx.fragment, sums[i] / counts[i] as f32)?);
-			valids.push(true);
-		} else {
-			data.push(0.0);
-			valids.push(false);
-		}
-	}
-
-	Ok(float32_with_bitvec(ctx.fragment.text(), data, valids))
-}
-
-fn execute_float64<'a>(
-	ctx: &mut FunctionContext<'a>,
-	unwrapped: &Unwrapped,
-	row_count: usize,
-) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let args = &unwrapped.args;
-	let mut sums = vec![0.0f64; row_count];
-	let mut counts = vec![0u32; row_count];
-
-	for col in args.iter() {
-		let data = ColumnView::try_from(col)?;
-		if let ViewData::Float64(container) = &data.data {
-			for i in 0..row_count {
-				if let Some(value) = container.values().get(row_of(container.len(), i)) {
-					sums[i] += *value;
-					counts[i] += 1;
-				}
-			}
-		} else {
-			return Err(RoutineError::FunctionInvalidArgumentType {
-				function: ctx.fragment.clone(),
-				argument_index: 0,
-				expected: vec![ValueType::Float64],
-				actual: data.get_type(),
-			});
-		}
-	}
-
-	let mut data = Vec::with_capacity(row_count);
-	let mut valids = Vec::with_capacity(row_count);
-	for i in 0..row_count {
-		if counts[i] > 0 && unwrapped.is_defined(i) {
-			data.push(finite(&ctx.fragment, sums[i] / counts[i] as f64)?);
-			valids.push(true);
-		} else {
-			data.push(0.0);
-			valids.push(false);
-		}
-	}
-
-	Ok(float64_with_bitvec(ctx.fragment.text(), data, valids))
-}
-
-fn execute_decimal<'a>(
-	ctx: &mut FunctionContext<'a>,
-	args: &[(FieldRef, ArrayRef)],
-	row_count: usize,
-) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let mut sums: Vec<Decimal> = vec![Decimal::zero(); row_count];
-	let mut counts = vec![0u64; row_count];
-	let columns = args.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, _>>()?;
-	let input_scale = columns
-		.iter()
-		.filter_map(|col| match col.get_type() {
-			ValueType::Decimal {
-				scale,
-				..
-			} => Some(scale.value()),
-			_ => None,
-		})
-		.fold(0, u8::max);
-	let function = ctx.fragment.clone();
-	let overflow = || avg_overflow(&function, input_scale);
-
-	for (col_idx, data) in columns.iter().enumerate() {
-		match &data.data {
-			ViewData::Int8(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Int16(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Int32(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Int64(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Int128(container) => {
-				let values = wides::<i128>(container);
-				exec_int_arm!(values, row_count, sums, counts, overflow)
-			}
-			ViewData::Uint8(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Uint16(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Uint32(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Uint64(container) => {
-				exec_int_arm!(container.values(), row_count, sums, counts, overflow)
-			}
-			ViewData::Uint128(container) => {
-				let values = wides::<u128>(container);
-				exec_int_arm!(values, row_count, sums, counts, overflow)
-			}
-			ViewData::Decimal(container) => {
-				let values = decimals(container);
-				for i in 0..row_count {
-					if let Some(value) = values.get(row_of(values.len(), i)) {
-						sums[i] = sums[i].checked_add(value).ok_or_else(overflow)?;
-						counts[i] += 1;
-					}
-				}
-			}
-			_ => {
-				return Err(RoutineError::FunctionInvalidArgumentType {
-					function: ctx.fragment.clone(),
-					argument_index: col_idx,
-					expected: InputTypes::numeric().expected_at(0).to_vec(),
-					actual: data.get_type(),
-				});
-			}
-		}
-	}
-
-	let mut out = Vec::with_capacity(row_count);
-	let mut valids = Vec::with_capacity(row_count);
-	for i in 0..row_count {
-		if counts[i] > 0 {
-			out.push(average(&ctx.fragment, &sums[i], counts[i], input_scale)?);
-			valids.push(true);
-		} else {
-			out.push(Decimal::zero());
-			valids.push(false);
-		}
-	}
-
-	Ok(average_column(ctx.fragment.text(), input_scale, out, valids))
 }
 
 impl Function for Avg {

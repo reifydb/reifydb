@@ -6,8 +6,6 @@ use std::sync::{
 	atomic::{AtomicUsize, Ordering},
 };
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::value::{batch::empty_batch, column::factory};
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_routine_abi::{
@@ -17,7 +15,6 @@ use reifydb_routine_abi::{
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{
 	Value,
-	column_view::ColumnView,
 	value_type::{ValueType, field::from_field},
 };
 
@@ -42,12 +39,8 @@ impl<'a> Routine<FunctionContext<'a>> for WrongReturnType {
 		ValueType::Int32
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		Ok(factory::utf8_repeated(ctx.fragment.text(), "x", ctx.row_count))
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::Utf8("x".to_string()))
 	}
 }
 
@@ -236,17 +229,8 @@ impl<'a> Routine<FunctionContext<'a>> for ListOfKeys {
 		ValueType::List(Box::new(ValueType::Uint16))
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let keys = Value::List(vec![Value::Uint16(1), Value::Uint16(7)]);
-		Ok(factory::any_typed(
-			ctx.fragment.text(),
-			(0..ctx.row_count).map(|_| keys.clone()),
-			ValueType::List(Box::new(ValueType::Uint16)),
-		))
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::List(vec![Value::Uint16(1), Value::Uint16(7)]))
 	}
 }
 
@@ -282,8 +266,8 @@ struct CountedPrepare {
 	prepares: Arc<AtomicUsize>,
 }
 
-fn constant_of(argument: &(FieldRef, ArrayRef)) -> i32 {
-	ColumnView::try_from(argument).unwrap().as_string(0).parse().unwrap()
+fn constant_of(argument: &Value) -> i32 {
+	argument.to_string().parse().unwrap()
 }
 
 impl<'a> Routine<FunctionContext<'a>> for CountedPrepare {
@@ -295,12 +279,8 @@ impl<'a> Routine<FunctionContext<'a>> for CountedPrepare {
 		ValueType::Int32
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		Ok(factory::int32(ctx.fragment.text(), vec![constant_of(&args[0]); ctx.row_count]))
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		Ok(Value::Int32(constant_of(&args[0])))
 	}
 }
 
@@ -316,7 +296,7 @@ impl Function for CountedPrepare {
 	fn prepare(
 		&self,
 		_ctx: &mut FunctionContext<'_>,
-		constants: &[Option<&(FieldRef, ArrayRef)>],
+		constants: &[Option<&Value>],
 	) -> Result<Option<Prepared>, RoutineError> {
 		self.prepares.fetch_add(1, Ordering::SeqCst);
 		let prepared: Option<Prepared> =
@@ -327,12 +307,12 @@ impl Function for CountedPrepare {
 	fn execute_prepared(
 		&self,
 		ctx: &mut FunctionContext<'_>,
-		args: &[(FieldRef, ArrayRef)],
+		args: &[Value],
 		prepared: Option<&Prepared>,
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	) -> Result<Value, RoutineError> {
 		match prepared.and_then(|prepared| prepared.downcast_ref::<i32>()) {
-			Some(&value) => Ok(factory::int32(ctx.fragment.text(), vec![value; ctx.row_count])),
-			None => self.call(ctx, args),
+			Some(&value) => Ok(Value::Int32(value)),
+			None => self.execute(ctx, args),
 		}
 	}
 }

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::{identityid, none_typed};
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -36,21 +33,7 @@ impl<'a> Routine<FunctionContext<'a>> for Id {
 		ValueType::Option(Box::new(ValueType::IdentityId))
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let identity = ctx.identity;
-		let row_count = ctx.row_count.max(1);
-		if identity.is_anonymous() {
-			return Ok(none_typed(ctx.fragment.text(), ValueType::IdentityId, row_count));
-		}
-
-		Ok(identityid(ctx.fragment.text(), vec![identity; row_count]))
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
 		if ctx.identity.is_anonymous() {
 			return Ok(Value::none_of(ValueType::IdentityId));
 		}

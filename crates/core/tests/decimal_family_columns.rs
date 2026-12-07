@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::BooleanBuffer;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_core::value::{
 	batch::{batch, encoded::from_encoded_bytes, select::take_rows},
-	column::{builder::ColumnBuilder, factory, scatter::scatter_merge},
+	column::{builder::ColumnBuilder, factory, nulls::with_nulls, scatter::scatter_merge},
 };
 use reifydb_value::value::{
 	Value,
@@ -62,11 +62,13 @@ fn sample_columns() -> [(FieldRef, ArrayRef); 1] {
 }
 
 fn sample_columns_with_a_none() -> [(FieldRef, ArrayRef); 1] {
-	[factory::decimal_with_bitvec(
-		"c",
-		Precision::new(12),
-		Scale::new(3),
-		[decimal("1.25"), decimal("2.5"), decimal("-0.5")],
+	[masked(
+		factory::decimal(
+			"c",
+			Precision::new(12),
+			Scale::new(3),
+			[decimal("1.25"), decimal("2.5"), decimal("-0.5")],
+		),
 		vec![true, false, true],
 	)]
 }
@@ -233,5 +235,13 @@ fn a_none_in_a_family_column_survives_gather_with_a_repeated_index() {
 				);
 			}
 		}
+	}
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
 	}
 }

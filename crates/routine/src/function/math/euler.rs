@@ -3,9 +3,6 @@
 
 use std::f64::consts::E;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::float64;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -38,15 +35,7 @@ impl<'a> Routine<FunctionContext<'a>> for Euler {
 		ValueType::Float64
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		Ok(float64(ctx.fragment.text(), vec![E; ctx.row_count]))
-	}
-
-	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
 		Ok(Value::float64(E))
 	}
 }

@@ -153,11 +153,8 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 			NullBuffer::new(BooleanBuffer::from(vec![true, false, true])),
 		)
 		.unwrap(),
-		factory::decimal_with_bitvec(
-			"d",
-			Precision::new(10),
-			Scale::new(2),
-			[d("1.50"), d("0.00"), d("-2.25")],
+		masked(
+			factory::decimal("d", Precision::new(10), Scale::new(2), [d("1.50"), d("0.00"), d("-2.25")]),
 			vec![true, false, true],
 		),
 		factory::any_optional("y", vec![Some(Value::Int32(5)), None, Some(Value::Utf8("w".to_string()))]),
@@ -295,4 +292,12 @@ fn encodings_field_still_holds_only_vortex_ids() {
 	let encoded = stored_header(&int64_block().with_block_encoding(Some(encoded_header())));
 	assert_eq!(plain.encodings, encoded.encodings);
 	assert!(!encoded.encodings.iter().any(|id| id == "delta"));
+}
+
+fn masked(column: (FieldRef, ArrowArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrowArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

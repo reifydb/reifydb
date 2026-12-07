@@ -2,13 +2,16 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_codec::tag::ValueKind;
 use reifydb_core::value::{
 	batch::batch,
 	column::{
 		builder::ColumnBuilder,
-		factory::{blob, bool, date, datetime, duration, time, uint128, uint128_with_bitvec, utf8},
+		factory,
+		factory::{blob, bool, date, datetime, duration, time, uint128, utf8},
+		nulls::with_nulls,
 	},
 };
 use reifydb_value::value::{
@@ -106,7 +109,7 @@ fn uint128_rows_reach_the_guest_16_aligned() {
 	let values = [1u128 << 64, u128::MAX, 0, (1u128 << 64) - 1];
 	let inputs = [
 		uint128("c", values),
-		uint128_with_bitvec("c", values.iter().copied().chain([0]), vec![true, true, true, true, false]),
+		masked(factory::uint128("c", values.iter().copied().chain([0])), vec![true, true, true, true, false]),
 	];
 	for padding in [0usize, 8, 16, 24] {
 		for input in inputs.clone() {
@@ -193,4 +196,12 @@ fn duration_column_marshal_borrow_roundtrip() {
 		unsafe { column.as_slice::<Duration>() }?.get(row).copied()
 	});
 	assert_eq!(got, values);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

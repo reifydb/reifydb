@@ -22,10 +22,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
-use reifydb_routine_abi::{
-	Accumulator, Function, LiteralArgument, broadcast::row_of, context::FunctionContext, error::RoutineError,
-	parity,
-};
+use reifydb_routine_abi::{Accumulator, Function, LiteralArgument, context::FunctionContext, error::RoutineError};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
@@ -95,8 +92,14 @@ impl AggregateSlot {
 			self.accumulator = self.typed_accumulator(view.get_type(), ctx)?;
 			self.is_typed = true;
 		}
+		let constant = view.len() == 1;
 		for (row, group) in rows_in_order(groups) {
-			self.accumulator.update_value(group, &[view.get_value(row_of(view.len(), row))])?;
+			let index = if constant {
+				0
+			} else {
+				row
+			};
+			self.accumulator.update(group, &[view.get_value(index)])?;
 		}
 		Ok(())
 	}
@@ -110,12 +113,11 @@ impl AggregateSlot {
 		let mut fn_ctx = FunctionContext {
 			fragment: self.name.clone(),
 			identity: ctx.identity,
-			row_count: 0,
 			runtime_context: &ctx.services.runtime_context,
 			statement: &ctx.statement,
 			input_types: &input_types,
 		};
-		let accumulator = parity::accumulator(self.function.as_ref(), &mut fn_ctx, &self.literals)?;
+		let accumulator = self.function.accumulator(&mut fn_ctx, &self.literals)?;
 		accumulator.ok_or_else(|| {
 			RoutineError::FunctionExecutionFailed {
 				function: self.name.clone(),
@@ -126,7 +128,7 @@ impl AggregateSlot {
 	}
 
 	fn finalize(mut self, dict: &GroupKeyDict, name: &str) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let (value_type, values) = self.accumulator.finalize_value()?;
+		let (value_type, values) = self.accumulator.finalize()?;
 		align_values(dict, value_type, values, name)
 	}
 }

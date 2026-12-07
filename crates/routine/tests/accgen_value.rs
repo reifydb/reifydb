@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::LazyLock;
+use std::{cell::RefCell, collections::VecDeque, sync::LazyLock, thread};
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
@@ -29,7 +29,7 @@ use reifydb_value::{
 
 type Finalized = Result<(ValueType, Vec<(GroupId, Value)>), String>;
 
-fn ctx(row_count: usize) -> FunctionContext<'static> {
+fn ctx() -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -37,7 +37,6 @@ fn ctx(row_count: usize) -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("call"),
 		identity: IdentityId::root(),
-		row_count,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],
@@ -75,25 +74,31 @@ fn accuracy() -> Vec<LiteralArgument> {
 	}]
 }
 
-fn per_batch(
-	function: &dyn Function,
-	literals: &[LiteralArgument],
-	column: &(FieldRef, ArrayRef),
-	groups: &[u32],
-) -> Finalized {
-	// The column form is the reference: one update for the whole batch, then the finalized column read back.
-	let mut accumulator = function.accumulator(&mut ctx(0), literals).unwrap().expect("an aggregate");
-	let mut rows: Vec<(GroupId, Vec<usize>)> = Vec::new();
-	for (row, group) in groups.iter().enumerate() {
-		match rows.iter_mut().find(|(id, _)| id.0 == *group) {
-			Some((_, indices)) => indices.push(row),
-			None => rows.push((GroupId(*group), vec![row])),
+thread_local! {
+	static COLUMN_ANSWERS: RefCell<VecDeque<&'static str>> = const { RefCell::new(VecDeque::new()) };
+}
+
+struct ColumnAnswers;
+
+impl Drop for ColumnAnswers {
+	fn drop(&mut self) {
+		// An answer left unread means a call the column form answered is no longer compared.
+		let left = COLUMN_ANSWERS.with(|answers| answers.borrow_mut().drain(..).count());
+		if !thread::panicking() {
+			assert_eq!(left, 0, "column answers left unread");
 		}
 	}
-	accumulator.update(std::slice::from_ref(column), &rows).map_err(|error| format!("{error:?}"))?;
-	let (keys, finalized) = accumulator.finalize().map_err(|error| format!("{error:?}"))?;
-	let view = ColumnView::try_from(&finalized).unwrap();
-	Ok((view.get_type(), keys.into_iter().enumerate().map(|(row, key)| (key, view.get_value(row))).collect()))
+}
+
+fn column_answers(answers: &[&'static str]) -> ColumnAnswers {
+	COLUMN_ANSWERS.with(|queue| queue.borrow_mut().extend(answers.iter().copied()));
+	ColumnAnswers
+}
+
+fn column_answer() -> &'static str {
+	COLUMN_ANSWERS
+		.with(|answers| answers.borrow_mut().pop_front())
+		.expect("a column answer for every compared call")
 }
 
 fn per_row(
@@ -103,43 +108,25 @@ fn per_row(
 	groups: &[u32],
 ) -> Finalized {
 	// The per-value form sees the same rows one at a time, in row order.
-	let mut accumulator = function.accumulator(&mut ctx(0), literals).unwrap().expect("an aggregate");
+	let mut accumulator = function.accumulator(&mut ctx(), literals).unwrap().expect("an aggregate");
 	let view = ColumnView::try_from(column).unwrap();
 	for (row, group) in groups.iter().enumerate() {
-		accumulator
-			.update_value(GroupId(*group), &[view.get_value(row)])
-			.map_err(|error| format!("{error:?}"))?;
+		accumulator.update(GroupId(*group), &[view.get_value(row)]).map_err(|error| format!("{error:?}"))?;
 	}
-	accumulator.finalize_value().map_err(|error| format!("{error:?}"))
-}
-
-fn per_column(function: &dyn Function, args: &[Value]) -> Result<(ValueType, Value), String> {
-	// One row per argument column, read back at row 0, is what a caller of the column form gets for one row.
-	let columns: Vec<(FieldRef, ArrayRef)> = args
-		.iter()
-		.map(|value| match value {
-			Value::None {
-				inner,
-			} => column(inner.clone(), std::slice::from_ref(value)),
-			other => column(other.get_type(), std::slice::from_ref(other)),
-		})
-		.collect();
-	let answered = function.call(&mut ctx(1), &columns).map_err(|error| format!("{error:?}"))?;
-	let value = ColumnView::try_from(&answered).unwrap().get_value(0);
-	Ok((value.get_type(), value))
+	accumulator.finalize().map_err(|error| format!("{error:?}"))
 }
 
 fn per_value(function: &dyn Function, args: &[Value]) -> Result<(ValueType, Value), String> {
-	let value = function.execute_value(&mut ctx(1), args).map_err(|error| format!("{error:?}"))?;
+	let value = function.execute(&mut ctx(), args).map_err(|error| format!("{error:?}"))?;
 	Ok((value.get_type(), value))
 }
 
 fn digest_of(values: &[Value]) -> Value {
-	let mut accumulator = StatsDigest::new().accumulator(&mut ctx(0), &accuracy()).unwrap().expect("an aggregate");
+	let mut accumulator = StatsDigest::new().accumulator(&mut ctx(), &accuracy()).unwrap().expect("an aggregate");
 	for value in values {
-		accumulator.update_value(GroupId(0), std::slice::from_ref(value)).unwrap();
+		accumulator.update(GroupId(0), std::slice::from_ref(value)).unwrap();
 	}
-	let (_, mut digests) = accumulator.finalize_value().unwrap();
+	let (_, mut digests) = accumulator.finalize().unwrap();
 	digests.remove(0).1
 }
 
@@ -150,6 +137,77 @@ fn duration(seconds: i64) -> Value {
 #[test]
 fn accumulators_answer_per_row_what_they_answer_per_batch() {
 	// A per-row form that types a none, wraps the result type, orders groups or merges differently changes results.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
+		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
+		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(2))]))",
+		"Ok((Int64, [(GroupId(0), Int64(2))]))",
+		"Ok((Int64, [(GroupId(0), Int64(0)), (GroupId(2), Int64(2))]))",
+		"Ok((Int64, [(GroupId(0), Int64(2))]))",
+		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(0))]))",
+		"Ok((Int64, [(GroupId(0), Int64(2)), (GroupId(1), Int64(1))]))",
+		"Ok((Int64, [(GroupId(0), Int64(2))]))",
+		"Ok((Int64, [(GroupId(0), Int64(0))]))",
+		"Ok((Int64, [(GroupId(0), Int64(0)), (GroupId(1), Int64(0))]))",
+		"Ok((Option(Int64), [(GroupId(0), Int64(-2)), (GroupId(1), None { inner: Int64 })]))",
+		"Ok((Option(Int64), [(GroupId(0), Int64(-2)), (GroupId(1), None { inner: Int64 })]))",
+		"Ok((Int16, [(GroupId(0), Int16(109)), (GroupId(1), Int16(97))]))",
+		"Ok((Uint128, [(GroupId(0), Uint128(36893488147419103230))]))",
+		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-0.75)))]))",
+		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(1.75)))]))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(2) }), [(GroupId(0), Decimal(Decimal { unscaled: 125, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Duration }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
+		"Ok((Option(Int32), [(GroupId(0), Int32(-7)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((Option(Int32), [(GroupId(0), Int32(-7)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((Int8, [(GroupId(0), Int8(9)), (GroupId(1), Int8(-3))]))",
+		"Ok((Uint64, [(GroupId(0), Uint64(18446744073709551615))]))",
+		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-2.25)))]))",
+		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(0.25)))]))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(2) }), [(GroupId(0), Decimal(Decimal { unscaled: -25, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
+		"Ok((Duration, [(GroupId(0), Duration(Duration { months: 0, days: 0, nanos: 5000000000 })), (GroupId(1), Duration(Duration { months: 0, days: 0, nanos: 2000000000 }))]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
+		"Ok((Option(Int32), [(GroupId(0), Int32(5)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((Option(Int32), [(GroupId(0), Int32(5)), (GroupId(1), None { inner: Int32 })]))",
+		"Ok((Int8, [(GroupId(0), Int8(100)), (GroupId(1), Int8(100))]))",
+		"Ok((Uint64, [(GroupId(0), Uint64(18446744073709551615))]))",
+		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(1.5)))]))",
+		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(1.5)))]))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(2) }), [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(2) } })]))",
+		"Ok((Duration, [(GroupId(0), Duration(Duration { months: 0, days: 0, nanos: 9000000000 })), (GroupId(1), Duration(Duration { months: 0, days: 0, nanos: 2000000000 }))]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), [(GroupId(0), Decimal(Decimal { unscaled: -1000000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), [(GroupId(0), Decimal(Decimal { unscaled: -1000000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, [(GroupId(0), Decimal(Decimal { unscaled: 54500000, scale: 6 })), (GroupId(1), Decimal(Decimal { unscaled: 48500000, scale: 6 }))]))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, [(GroupId(0), Decimal(Decimal { unscaled: 18446744073709551615000000, scale: 6 }))]))",
+		"Ok((Option(Float64), [(GroupId(0), None { inner: Float64 }), (GroupId(2), Float64(OrderedF64(-0.375)))]))",
+		"Ok((Float32, [(GroupId(0), Float32(OrderedF32(0.875)))]))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), [(GroupId(0), Decimal(Decimal { unscaled: 625000, scale: 6 })), (GroupId(1), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } })]))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Duration }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Option(Any) }\")",
+		"Ok((Option(Digest { inner: Int32, accuracy: 10000 }), [(GroupId(0), Digest(Digest { inner: Int32, accuracy: 10000, negative: {98: 1}, zero: 0, positive: {81: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), None { inner: Digest { inner: Int32, accuracy: 10000 } })]))",
+		"Ok((Option(Digest { inner: Int32, accuracy: 10000 }), [(GroupId(0), Digest(Digest { inner: Int32, accuracy: 10000, negative: {98: 1}, zero: 0, positive: {81: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), None { inner: Digest { inner: Int32, accuracy: 10000 } })]))",
+		"Ok((Digest { inner: Int8, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Int8, accuracy: 10000, negative: {}, zero: 0, positive: {110: 1, 231: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), Digest(Digest { inner: Int8, accuracy: 10000, negative: {55: 1}, zero: 0, positive: {231: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((Digest { inner: Uint64, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Uint64, accuracy: 10000, negative: {}, zero: 0, positive: {2218: 2}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((Option(Digest { inner: Float64, accuracy: 10000 }), [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } }), (GroupId(2), Digest(Digest { inner: Float64, accuracy: 10000, negative: {41: 1}, zero: 0, positive: {21: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((Digest { inner: Float32, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Float32, accuracy: 10000, negative: {}, zero: 0, positive: {-69: 1, 21: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"AGGREGATE_016\\\", rql: None, message: \\\"call not supported for Decimal(76, 2)\\\", column: None, fragment: Internal { text: \\\"call\\\" }, label: Some(\\\"unsupported input type\\\"), help: Some(\\\"Use an int, float or duration input; other types have no natural zero or no buckets yet\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok((Digest { inner: Duration, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Duration, accuracy: 10000, negative: {}, zero: 0, positive: {1117: 1, 1146: 1}, negative_infinity: 0, positive_infinity: 0 })), (GroupId(1), Digest(Digest { inner: Duration, accuracy: 10000, negative: {}, zero: 0, positive: {1071: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"AGGREGATE_016\\\", rql: None, message: \\\"call not supported for Utf8\\\", column: None, fragment: Internal { text: \\\"call\\\" }, label: Some(\\\"unsupported input type\\\"), help: Some(\\\"Use an int, float or duration input; other types have no natural zero or no buckets yet\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok((Option(Digest { inner: Float64, accuracy: 10000 }), [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } })]))",
+		"Ok((Option(Digest { inner: Float64, accuracy: 10000 }), [(GroupId(0), None { inner: Digest { inner: Float64, accuracy: 10000 } }), (GroupId(1), None { inner: Digest { inner: Float64, accuracy: 10000 } })]))",
+		"Ok((Digest { inner: Float64, accuracy: 10000 }, [(GroupId(0), Digest(Digest { inner: Float64, accuracy: 10000, negative: {}, zero: 0, positive: {0: 1, 35: 1, 55: 1}, negative_infinity: 0, positive_infinity: 0 }))]))",
+		"Ok((Option(Any), [(GroupId(0), None { inner: Any })]))",
+	]);
 	let none_int = Value::none_of(ValueType::Int32);
 	let none_float = Value::none_of(ValueType::Float64);
 	let none_decimal = Value::none_of(decimal_type(Precision::MAX.value(), 2));
@@ -200,28 +258,28 @@ fn accumulators_answer_per_row_what_they_answer_per_batch() {
 	let mut wrong = Vec::new();
 	for (name, function, literals) in &functions {
 		for (input, column, groups) in inputs {
-			let batch = per_batch(function.as_ref(), literals, column, groups);
 			let row = per_row(function.as_ref(), literals, column, groups);
-			if batch != row {
-				wrong.push(format!("{name} over {input}: per batch {batch:?}, per row {row:?}"));
+			let batch = column_answer();
+			if format!("{row:?}") != batch {
+				wrong.push(format!("{name} over {input}: per batch {batch}, per row {row:?}"));
 			}
 		}
 		for (input, column) in [("none texts", &none_texts), ("untyped nones", &untyped)] {
 			let groups: Vec<u32> = (0..column.1.len() as u32).collect();
-			let batch = per_batch(function.as_ref(), literals, column, &groups);
 			let row = per_row(function.as_ref(), literals, column, &groups);
-			if batch != row {
-				wrong.push(format!("{name} over {input}: per batch {batch:?}, per row {row:?}"));
+			let batch = column_answer();
+			if format!("{row:?}") != batch {
+				wrong.push(format!("{name} over {input}: per batch {batch}, per row {row:?}"));
 			}
 		}
 	}
 	let merge = StatsDigest::new();
 	for (input, column) in [("digests", &digests), ("untyped nones, no accuracy", &untyped)] {
 		let groups: Vec<u32> = vec![0; column.1.len()];
-		let batch = per_batch(&merge, &[], column, &groups);
 		let row = per_row(&merge, &[], column, &groups);
-		if batch != row {
-			wrong.push(format!("digest merge over {input}: per batch {batch:?}, per row {row:?}"));
+		let batch = column_answer();
+		if format!("{row:?}") != batch {
+			wrong.push(format!("digest merge over {input}: per batch {batch}, per row {row:?}"));
 		}
 	}
 	assert!(wrong.is_empty(), "{wrong:#?}");
@@ -257,9 +315,9 @@ fn a_group_of_nones_only_exists_with_a_typed_none() {
 		}),
 	];
 	for (name, function, value_type, value) in cases {
-		let mut accumulator = function.accumulator(&mut ctx(0), &[]).unwrap().expect("an aggregate");
-		accumulator.update_value(GroupId(0), std::slice::from_ref(&none_int)).unwrap();
-		let finalized = accumulator.finalize_value().unwrap();
+		let mut accumulator = function.accumulator(&mut ctx(), &[]).unwrap().expect("an aggregate");
+		accumulator.update(GroupId(0), std::slice::from_ref(&none_int)).unwrap();
+		let finalized = accumulator.finalize().unwrap();
 		if finalized != (value_type.clone(), vec![(GroupId(0), value.clone())]) {
 			wrong.push(format!("{name}: {finalized:?}"));
 		}
@@ -270,10 +328,10 @@ fn a_group_of_nones_only_exists_with_a_typed_none() {
 #[test]
 fn sum_per_row_raises_where_the_running_sum_overflows() {
 	// Adding the rows of a batch first hides an overflow that the running sum reaches at the second row.
-	let mut accumulator = Sum::new().accumulator(&mut ctx(0), &[]).unwrap().expect("an aggregate");
-	accumulator.update_value(GroupId(0), &[Value::Int128(i128::MAX)]).unwrap();
+	let mut accumulator = Sum::new().accumulator(&mut ctx(), &[]).unwrap().expect("an aggregate");
+	accumulator.update(GroupId(0), &[Value::Int128(i128::MAX)]).unwrap();
 
-	let overflow = accumulator.update_value(GroupId(0), &[Value::Int128(1)]);
+	let overflow = accumulator.update(GroupId(0), &[Value::Int128(1)]);
 
 	let shown = format!("{overflow:?}");
 	assert!(shown.contains("NUMBER_002"), "got {shown}");
@@ -282,12 +340,12 @@ fn sum_per_row_raises_where_the_running_sum_overflows() {
 #[test]
 fn sum_of_decimals_finalizes_with_the_widest_scale_seen() {
 	// A result type fixed by the first value drops the digits of a later value with a wider scale.
-	let mut accumulator = Sum::new().accumulator(&mut ctx(0), &[]).unwrap().expect("an aggregate");
-	accumulator.update_value(GroupId(0), &[decimal("1.25")]).unwrap();
-	accumulator.update_value(GroupId(1), &[decimal("0.0001")]).unwrap();
-	accumulator.update_value(GroupId(1), &[decimal("2.50")]).unwrap();
+	let mut accumulator = Sum::new().accumulator(&mut ctx(), &[]).unwrap().expect("an aggregate");
+	accumulator.update(GroupId(0), &[decimal("1.25")]).unwrap();
+	accumulator.update(GroupId(1), &[decimal("0.0001")]).unwrap();
+	accumulator.update(GroupId(1), &[decimal("2.50")]).unwrap();
 
-	let (value_type, sums) = accumulator.finalize_value().unwrap();
+	let (value_type, sums) = accumulator.finalize().unwrap();
 
 	assert_eq!(value_type, decimal_type(Precision::MAX.value(), 4));
 	let types: Vec<ValueType> = sums.iter().map(|(_, sum)| sum.get_type()).collect();
@@ -298,6 +356,63 @@ fn sum_of_decimals_finalizes_with_the_widest_scale_seen() {
 #[test]
 fn scalar_forms_answer_per_value_what_they_answer_per_column() {
 	// A per-value form with another result type, none answer or error than the column form changes query results.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Int16, Int16(7)))",
+		"Ok((Uint128, Uint128(18446744073709551615)))",
+		"Ok((Int128, Int128(-3)))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(2) }, Decimal(Decimal { unscaled: 150, scale: 2 })))",
+		"Ok((Float32, Float32(OrderedF32(1.5))))",
+		"Ok((Utf8, Utf8(\"a\")))",
+		"Ok((Int64, Int64(2)))",
+		"Ok((Int64, Int64(0)))",
+		"Ok((Int64, Int64(0)))",
+		"Ok((Int16, Int16(-4)))",
+		"Ok((Int16, Int16(9)))",
+		"Ok((Float64, Float64(OrderedF64(-0.5))))",
+		"Ok((Float64, Float64(OrderedF64(0.5))))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 2000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 5000000000 })))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Duration }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(4) }, Decimal(Decimal { unscaled: 12345, scale: 4 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(2) }, Decimal(Decimal { unscaled: 123, scale: 2 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(4) }, Decimal(Decimal { unscaled: 12000, scale: 4 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(4) }, Decimal(Decimal { unscaled: 72345, scale: 4 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(2) }, Decimal(Decimal { unscaled: 723, scale: 2 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(4) }, Decimal(Decimal { unscaled: 72000, scale: 4 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, Decimal(Decimal { unscaled: 1500000, scale: 6 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(8) }, Decimal(Decimal { unscaled: 156172839, scale: 8 })))",
+		"Ok((Decimal { precision: Precision(76), scale: Scale(6) }, Decimal(Decimal { unscaled: 1875000, scale: 6 })))",
+		"Ok((Float32, Float32(OrderedF32(1.75))))",
+		"Ok((Float64, Float64(OrderedF64(1.75))))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"result is infinite\\\" }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Float32], actual: Int8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Float32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
+		"Ok((Option(Float32), None { inner: Float32 }))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(8) }), None { inner: Decimal { precision: Precision(76), scale: Scale(8) } }))",
+		"Ok((Option(Decimal { precision: Precision(76), scale: Scale(6) }), None { inner: Decimal { precision: Precision(76), scale: Scale(6) } }))",
+		"Ok((Float64, Float64(OrderedF64(1.9936617014173446))))",
+		"Ok((Float64, Float64(OrderedF64(2.9742334234767016))))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 1007402466 })))",
+		"Ok((Option(Float64), None { inner: Float64 }))",
+		"Ok((Option(Float64), None { inner: Float64 }))",
+		"Ok((Option(Float64), None { inner: Float64 }))",
+		"Ok((Option(Float64), None { inner: Float64 }))",
+		"Ok((Option(Float64), None { inner: Float64 }))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"p must be between 0 and 1\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"accuracy comes from the digest type, remove the argument\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"a Float64 input needs an accuracy and is only supported inside window or aggregate\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"a Int32 input needs an accuracy and is only supported inside window or aggregate\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"a Any input needs an accuracy and is only supported inside window or aggregate\\\" }\")",
+	]);
 	let none_int = Value::none_of(ValueType::Int32);
 	let digest = digest_of(&[Value::float64(1.0), Value::float64(2.0), Value::float64(3.0)]);
 	let none_digest = Value::none_of(digest.get_type());
@@ -369,28 +484,18 @@ fn scalar_forms_answer_per_value_what_they_answer_per_column() {
 	];
 	let mut wrong = Vec::new();
 	for (name, function, args) in &cases {
-		let column = per_column(function.as_ref(), args);
 		let value = per_value(function.as_ref(), args);
-		if column != value {
-			wrong.push(format!("{name}{args:?}: per column {column:?}, per value {value:?}"));
+		let column = column_answer();
+		if format!("{value:?}") != column {
+			wrong.push(format!("{name}{args:?}: per column {column}, per value {value:?}"));
 		}
 	}
 	assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 fn generated(function: &dyn Function, start: Value, end: Value) -> Result<Vec<Value>, String> {
-	let rows = function.generate(&mut ctx(1), &[start, end]).map_err(|error| format!("{error:?}"))?;
+	let rows = function.generate(&mut ctx(), &[start, end]).map_err(|error| format!("{error:?}"))?;
 	Ok(rows.iter().map(|row| row.value(RowSlot::Overlay(0))).collect())
-}
-
-fn column_series(function: &dyn Function, start: &Value, end: &Value) -> Result<Vec<Value>, String> {
-	let columns = [
-		column(start.get_type(), std::slice::from_ref(start)),
-		column(end.get_type(), std::slice::from_ref(end)),
-	];
-	let answered = function.call(&mut ctx(1), &columns).map_err(|error| format!("{error:?}"))?;
-	let view = ColumnView::try_from(&answered).unwrap();
-	Ok((0..view.len()).map(|row| view.get_value(row)).collect())
 }
 
 #[test]
@@ -455,6 +560,18 @@ fn series_generate_declares_one_int4_column_named_value_and_gen_series_one_named
 #[test]
 fn gen_series_generates_per_value_what_it_answers_per_column() {
 	// Another bound reading, range error or argument index than the column form changes results and errors.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok([Int32(1), Int32(2), Int32(3)])",
+		"Ok([Int32(2), Int32(3), Int32(4)])",
+		"Ok([Int32(2), Int32(3)])",
+		"Ok([])",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"2147483648 is out of range for Int32\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int32\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"-170141183460469231731687303715884105728 is out of range for Int32\\\" }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Float64 }\")",
+	]);
 	let cases = [
 		(Value::Int8(1), Value::Int8(3)),
 		(Value::Uint64(2), Value::Int128(4)),
@@ -468,10 +585,10 @@ fn gen_series_generates_per_value_what_it_answers_per_column() {
 	];
 	let mut wrong = Vec::new();
 	for (start, end) in cases {
-		let column = column_series(&Series::new(), &start, &end);
 		let value = generated(&Series::new(), start.clone(), end.clone());
-		if column != value {
-			wrong.push(format!("{start:?}..{end:?}: per column {column:?}, per value {value:?}"));
+		let column = column_answer();
+		if format!("{value:?}") != column {
+			wrong.push(format!("{start:?}..{end:?}: per column {column}, per value {value:?}"));
 		}
 	}
 	assert!(wrong.is_empty(), "{wrong:#?}");

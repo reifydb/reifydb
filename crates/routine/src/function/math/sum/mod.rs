@@ -6,24 +6,17 @@ pub(crate) mod value;
 
 use std::iter;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::builder::ColumnBuilder;
 use reifydb_routine_abi::{
-	Accumulator, AggregateFunctionCapability, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo,
-	broadcast::row_of, context::FunctionContext, error::RoutineError,
+	Accumulator, Arity, Function, FunctionKind, LiteralArgument, Routine, RoutineInfo, context::FunctionContext,
+	error::RoutineError,
 };
 use reifydb_value::value::{
 	Value,
-	column_view::ColumnView,
 	constraint::{precision::Precision, scale::Scale},
 	value_type::ValueType,
 };
 
-use crate::function::{
-	math::sum::{accumulator::SumAccumulator, value::declared_split_type},
-	support::coerce::bare_type,
-};
+use crate::function::math::sum::{accumulator::SumAccumulator, value::declared_split_type};
 
 pub struct Sum {
 	info: RoutineInfo,
@@ -52,23 +45,7 @@ impl<'a> Routine<FunctionContext<'a>> for Sum {
 		sum_type(input_types.first().cloned().unwrap_or(ValueType::Int64), iter::empty())
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let data = ColumnView::try_from(&args[0])?;
-		let row_count = ctx.row_count;
-		let mut results = ColumnBuilder::with_capacity(sum_type(bare_type(&data), iter::empty()), row_count);
-
-		for i in 0..row_count {
-			results.push_value(widen(data.get_value(row_of(data.len(), i))));
-		}
-
-		Ok(results.finish(ctx.fragment.text()))
-	}
-
-	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		Ok(widen(args[0].clone()))
 	}
 }
@@ -88,10 +65,6 @@ impl Function for Sum {
 		_literals: &[LiteralArgument],
 	) -> Result<Option<Box<dyn Accumulator>>, RoutineError> {
 		Ok(Some(Box::new(SumAccumulator::new(ctx.fragment.clone(), declared_split_type(ctx, 0)))))
-	}
-
-	fn aggregate_capabilities(&self) -> &[AggregateFunctionCapability] {
-		&[AggregateFunctionCapability::Retractable]
 	}
 }
 

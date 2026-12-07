@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::{Array, ArrowPrimitiveType, PrimitiveArray};
-use arrow_buffer::{BooleanBuffer, NullBuffer, ScalarBuffer};
+use arrow_buffer::{BooleanBuffer, ScalarBuffer};
 use arrow_select::filter::FilterPredicate;
 
 use crate::{
@@ -80,15 +80,6 @@ where
 		bitmap::reorder_nulls(array.logical_nulls().as_ref(), indices),
 	)
 	.with_data_type(array.data_type().clone()))
-}
-
-pub fn attach_nulls<A>(array: PrimitiveArray<A>, nulls: Option<NullBuffer>) -> PrimitiveArray<A>
-where
-	A: ArrowPrimitiveType,
-{
-	bitmap::assert_nulls_len(nulls.as_ref(), array.len());
-	let (data_type, values, _) = array.into_parts();
-	PrimitiveArray::new(values, nulls).with_data_type(data_type)
 }
 
 pub fn capacity<A>(array: &PrimitiveArray<A>) -> usize

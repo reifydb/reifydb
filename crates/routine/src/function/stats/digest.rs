@@ -3,16 +3,10 @@
 
 use std::mem;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::{
 	error::diagnostic::operation,
 	metrics::heap::HeapSize,
-	value::column::{
-		builder::ColumnBuilder,
-		factory::none,
-		view::group_by::{GroupId, GroupRows, GroupSlots},
-	},
+	value::column::view::group_by::{GroupId, GroupSlots},
 };
 use reifydb_routine_abi::{
 	Accumulator, Arity, Function, FunctionKind, LiteralArgument, LiteralKind, Routine, RoutineInfo,
@@ -23,8 +17,6 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
-		container::digest_array,
 		digest::{Digest, DigestError, literal::parse_accuracy},
 		value_type::ValueType,
 	},
@@ -63,11 +55,7 @@ impl<'a> Routine<FunctionContext<'a>> for StatsDigest {
 		false
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
 		Err(RoutineError::FunctionExecutionFailed {
 			function: ctx.fragment.clone(),
 			reason: "stats::digest is only supported inside window or aggregate".to_string(),
@@ -241,69 +229,7 @@ impl Accumulator for DigestAccumulator {
 		self.digests.heap_size()
 	}
 
-	fn update(&mut self, args: &[(FieldRef, ArrayRef)], groups: &GroupRows) -> Result<(), RoutineError> {
-		let column = ColumnView::try_from(&args[0])?;
-		if let ViewData::Digest {
-			inner,
-			accuracy,
-			..
-		} = &column.data && self.seen.is_none()
-		{
-			self.seen = Some((inner.clone(), *accuracy));
-		}
-		for &(group, ref rows) in groups.iter() {
-			let mut slot = self.digests.remove(group).flatten();
-			for &row in rows {
-				match &column.data {
-					ViewData::Digest {
-						container,
-						..
-					} => {
-						if !column.is_defined(row) {
-							continue;
-						}
-						let part = digest_array::get(container, row).unwrap_or_else(|| {
-							panic!("defined digest row {row} holds no digest")
-						});
-						self.merge(&mut slot, &part)?;
-					}
-					_ => {
-						let value = column.get_value(row);
-						if !matches!(value, Value::None { .. }) {
-							self.add(&mut slot, &value)?;
-						}
-					}
-				}
-			}
-			self.digests.insert(group, slot);
-		}
-		Ok(())
-	}
-
-	fn finalize(&mut self) -> Result<(Vec<GroupId>, (FieldRef, ArrayRef)), RoutineError> {
-		let digests = mem::take(&mut self.digests);
-		let output = match (self.seen.take(), self.accuracy) {
-			(Some((inner, accuracy)), _) => digest_type(inner, accuracy),
-			(None, Some(accuracy)) => digest_type(ValueType::Float64, accuracy),
-			(None, None) => {
-				let keys: Vec<GroupId> = digests.into_iter().map(|(group, _)| group).collect();
-				let data = none(self.kind_name(), keys.len());
-				return Ok((keys, data));
-			}
-		};
-		let mut keys = Vec::with_capacity(digests.len());
-		let mut data = ColumnBuilder::with_capacity(output, digests.len());
-		for (group, digest) in digests {
-			keys.push(group);
-			match digest {
-				Some(digest) => data.push_value(Value::Digest(Box::new(digest))),
-				None => data.push_none(),
-			}
-		}
-		Ok((keys, data.finish(self.kind_name())))
-	}
-
-	fn update_value(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
+	fn update(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
 		let value = &args[0];
 		if let Value::None {
 			inner: ValueType::Digest {
@@ -326,7 +252,7 @@ impl Accumulator for DigestAccumulator {
 		Ok(())
 	}
 
-	fn finalize_value(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
+	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
 		let digests = mem::take(&mut self.digests);
 		let output = match (self.seen.take().or_else(|| self.declared.take()), self.accuracy) {
 			(Some((inner, accuracy)), _) => digest_type(inner, accuracy),

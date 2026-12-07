@@ -218,14 +218,13 @@ impl Binder<'_, '_> {
 		let mut function_ctx = FunctionContext {
 			fragment: call.func.0.clone(),
 			identity: self.ctx.identity,
-			row_count: 1,
 			runtime_context: self.ctx.runtime_context,
 			statement: self.ctx.statement,
 			input_types: &input_types,
 		};
 		let constants: Vec<Option<&Value>> = constants.iter().map(Option::as_ref).collect();
 		let prepared = function
-			.prepare_value(&mut function_ctx, &constants)
+			.prepare(&mut function_ctx, &constants)
 			.map_err(|error| error.with_context(call.func.0.clone(), false))?;
 		Ok(Node::new(
 			Kind::Call(Call {

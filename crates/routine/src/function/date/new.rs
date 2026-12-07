@@ -1,25 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{builder::ColumnBuilder, factory::date_with_bitvec, nulls::split_nulls};
+use reifydb_core::value::column::builder::ColumnBuilder;
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
-	error::RoutineError,
+	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_value::{
 	error::TypeError,
 	fragment::Fragment,
-	value::{
-		Value,
-		column_view::{ColumnView, ViewData},
-		date::Date,
-		value_type::ValueType,
-	},
+	value::{Value, column_view::ColumnView, date::Date, value_type::ValueType},
 };
 
-use crate::function::support::coerce::{CoerceMode, bare_type, coerce_column, option_if_any_nullable};
+use crate::function::support::coerce::{CoerceMode, coerce_column, option_if_any_nullable};
 
 const INTEGER_TYPES: [ValueType; 10] = [
 	ValueType::Int8,
@@ -52,19 +44,6 @@ impl DateNew {
 	}
 }
 
-fn ensure_integer(ctx: &FunctionContext, data: &ColumnView, argument_index: usize) -> Result<(), RoutineError> {
-	let actual = bare_type(data);
-	if !INTEGER_TYPES.contains(&actual) && actual != ValueType::Any {
-		return Err(RoutineError::FunctionInvalidArgumentType {
-			function: ctx.fragment.clone(),
-			argument_index,
-			expected: INTEGER_TYPES.to_vec(),
-			actual,
-		});
-	}
-	Ok(())
-}
-
 impl<'a> Routine<FunctionContext<'a>> for DateNew {
 	fn info(&self) -> &RoutineInfo {
 		&self.info
@@ -82,71 +61,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateNew {
 		option_if_any_nullable(ValueType::Date, args)
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		for (i, arg) in args.iter().enumerate().take(3) {
-			let (data, _) = split_nulls(arg.clone())?;
-			ensure_integer(ctx, &ColumnView::try_from(&data)?, i)?;
-		}
-
-		let year_cast =
-			coerce_column(ctx, &ColumnView::try_from(&args[0])?, ValueType::Int32, CoerceMode::Error)?;
-		let year_cast = ColumnView::try_from(&year_cast)?;
-		let month_cast =
-			coerce_column(ctx, &ColumnView::try_from(&args[1])?, ValueType::Int32, CoerceMode::Error)?;
-		let month_cast = ColumnView::try_from(&month_cast)?;
-		let day_cast =
-			coerce_column(ctx, &ColumnView::try_from(&args[2])?, ValueType::Int32, CoerceMode::Error)?;
-		let day_cast = ColumnView::try_from(&day_cast)?;
-
-		let (ViewData::Int32(years), ViewData::Int32(months), ViewData::Int32(days)) =
-			(&year_cast.data, &month_cast.data, &day_cast.data)
-		else {
-			unreachable!()
-		};
-
-		let row_count = ctx.row_count;
-		let mut values = Vec::with_capacity(row_count);
-		let mut bits = Vec::with_capacity(row_count);
-
-		for i in 0..row_count {
-			let (yr, mr, dr) =
-				(row_of(year_cast.len(), i), row_of(month_cast.len(), i), row_of(day_cast.len(), i));
-			if !year_cast.is_defined(yr) || !month_cast.is_defined(mr) || !day_cast.is_defined(dr) {
-				values.push(Date::default());
-				bits.push(false);
-				continue;
-			}
-			let y = *years.values().get(yr).expect("defined row has a value");
-			let m = *months.values().get(mr).expect("defined row has a value");
-			let d = *days.values().get(dr).expect("defined row has a value");
-
-			let date = if m >= 1 && d >= 1 {
-				Date::new(y, m as u32, d as u32)
-			} else {
-				None
-			};
-			match date {
-				Some(date) => {
-					values.push(date);
-					bits.push(true);
-				}
-				None => {
-					return Err(RoutineError::FunctionExecutionFailed {
-						function: ctx.fragment.clone(),
-						reason: format!("invalid date: {}-{}-{}", y, m, d),
-					});
-				}
-			}
-		}
-
-		Ok(date_with_bitvec(ctx.fragment.text(), values, bits))
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		for (argument_index, arg) in args.iter().enumerate().take(3) {
 			let actual = match arg {
 				Value::None {

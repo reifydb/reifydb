@@ -11,8 +11,6 @@ use std::{
 	thread::{sleep, spawn, yield_now},
 };
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb::{
 	ConfigKey, SqliteConfig, WalMode, WithSubsystem, embedded,
 	routine::abi::{
@@ -33,7 +31,6 @@ use reifydb_core::{
 	},
 	key::operator::state::{group::GroupId, range::managed_key_in},
 	operator_with::ApplyWith,
-	value::column::factory::rename,
 };
 use reifydb_engine::{engine::StandardEngine, lift::entry_changed_objects};
 use reifydb_flow::backfill::testing::{InstalledScanHooks, Outcome, ScanHooks};
@@ -508,17 +505,13 @@ impl<'a> Routine<FunctionContext<'a>> for Gate {
 		input_types[0].clone()
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		if self.armed.swap(false, Ordering::SeqCst) {
 			self.held.store(true, Ordering::SeqCst);
 			let opened = self.open.lock().recv_timeout(TIMEOUT.to_std()).is_ok();
 			self.opened.lock().push(opened);
 		}
-		Ok(rename(args[0].clone(), ctx.fragment.text()))
+		Ok(args[0].clone())
 	}
 }
 

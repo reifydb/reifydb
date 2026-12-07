@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::utf8;
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
-	error::RoutineError,
+	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{
-	Value,
-	column_view::{ColumnView, ViewData},
-	container::temporal_array::durations,
-	duration::Duration,
-	value_type::ValueType,
-};
+use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
 
 const NANOS_PER_DAY: u128 = 86_400_000_000_000;
 
@@ -85,30 +75,7 @@ impl<'a> Routine<FunctionContext<'a>> for DurationHumanize {
 		ValueType::Utf8
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let data = ColumnView::try_from(&args[0])?;
-		match &data.data {
-			ViewData::Duration(container) => {
-				let values = durations(container);
-				let rendered: Vec<String> = (0..ctx.row_count)
-					.map(|row| humanize(&values[row_of(values.len(), row)]))
-					.collect();
-				Ok(utf8(ctx.fragment.text(), rendered))
-			}
-			_ => Err(RoutineError::FunctionInvalidArgumentType {
-				function: ctx.fragment.clone(),
-				argument_index: 0,
-				expected: vec![ValueType::Duration],
-				actual: data.get_type(),
-			}),
-		}
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match &args[0] {
 			Value::Duration(duration) => Ok(Value::Utf8(humanize(duration))),
 			other => Err(RoutineError::FunctionInvalidArgumentType {

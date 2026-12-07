@@ -60,7 +60,7 @@ fn call_with(arg: (FieldRef, ArrayRef)) -> RecordBatch {
 	let procedure = ReportsNoneArguments {
 		info: RoutineInfo::new("reports_none_arguments"),
 	};
-	procedure.call(&mut ctx, &args).expect("the call succeeds")
+	procedure.execute(&mut ctx, &args).expect("the call succeeds")
 }
 
 fn rows(column: &ColumnView) -> Vec<Value> {

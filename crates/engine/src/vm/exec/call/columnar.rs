@@ -15,7 +15,7 @@ use reifydb_core::value::{
 };
 use reifydb_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
 use reifydb_routine_abi::{
-	context::{FunctionContext as RoutineFunctionContext, check_lengths},
+	context::FunctionContext as RoutineFunctionContext,
 	value_call::{call_value, result_type},
 };
 use reifydb_rql::{instruction::Instruction, nodes::FunctionParameter};
@@ -115,12 +115,10 @@ impl<'a> Vm<'a> {
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
-			row_count,
 			runtime_context: &services.runtime_context,
 			statement,
 			input_types: &input_types,
 		};
-		check_lengths(&fn_ctx, &arg_columns).map_err(|e| e.with_context(name.clone(), false))?;
 		let mut builder = ColumnBuilder::with_capacity(declared.clone(), row_count);
 		for row in 0..row_count {
 			let args: Vec<Value> =

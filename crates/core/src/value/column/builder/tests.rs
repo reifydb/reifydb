@@ -42,8 +42,8 @@ fn concat_keeps_a_nullable_column_nullable_across_chunks() {
 
 #[test]
 fn concat_carries_the_none_rows_of_every_chunk() {
-	let first = factory::int32_with_bitvec("c", [1, 0], BooleanBuffer::from(vec![true, false]));
-	let second = factory::int32_with_bitvec("c", [0, 4], BooleanBuffer::from(vec![false, true]));
+	let first = masked(factory::int32("c", [1, 0]), BooleanBuffer::from(vec![true, false]));
+	let second = masked(factory::int32("c", [0, 4]), BooleanBuffer::from(vec![false, true]));
 
 	let joined = concat(&[first, second]);
 	let joined = ColumnView::try_from(&joined).unwrap();
@@ -68,4 +68,12 @@ fn concat_keeps_the_decimal_precision_and_scale() {
 	assert_eq!(array.precision(), Precision::new(9));
 	assert_eq!(array.scale(), Scale::new(2));
 	assert_eq!(joined.len(), 2);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

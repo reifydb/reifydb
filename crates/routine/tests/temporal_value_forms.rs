@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::LazyLock;
+use std::{cell::RefCell, collections::VecDeque, sync::LazyLock, thread};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{builder::ColumnBuilder, factory::none};
 use reifydb_routine::function::{
 	clock::now::Now,
 	date::{
@@ -42,8 +39,8 @@ use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
-		Value, column_view::ColumnView, date::Date, datetime::DateTime, duration::Duration,
-		identity::IdentityId, time::Time, value_type::ValueType,
+		Value, date::Date, datetime::DateTime, duration::Duration, identity::IdentityId, time::Time,
+		value_type::ValueType,
 	},
 };
 
@@ -60,40 +57,42 @@ fn ctx(name: &str) -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal(name),
 		identity: IdentityId::root(),
-		row_count: 1,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],
 	}
 }
 
-fn column(index: usize, value: &Value) -> (FieldRef, ArrayRef) {
-	if *value == Value::none() {
-		return none(&format!("arg{index}"), 1);
-	}
-	let mut builder = ColumnBuilder::with_capacity(value.get_type(), 1);
-	builder.push_value(value.clone());
-	builder.finish(&format!("arg{index}"))
+thread_local! {
+	static COLUMN_ANSWERS: RefCell<VecDeque<&'static str>> = const { RefCell::new(VecDeque::new()) };
 }
 
-fn column_form(routine: &Subject, args: &[Value]) -> Answer {
-	let columns: Vec<(FieldRef, ArrayRef)> =
-		args.iter().enumerate().map(|(index, value)| column(index, value)).collect();
-	let name = routine.info().name.clone();
-	match routine.call(&mut ctx(&name), &columns) {
-		Ok(result) => {
-			let view = ColumnView::try_from(&result).unwrap();
-			assert_eq!(view.len(), 1, "{name} answered a column of another length");
-			let value = view.get_value(0);
-			Ok((value.get_type(), value))
+struct ColumnAnswers;
+
+impl Drop for ColumnAnswers {
+	fn drop(&mut self) {
+		// An answer left unread means a call the column form answered is no longer compared.
+		let left = COLUMN_ANSWERS.with(|answers| answers.borrow_mut().drain(..).count());
+		if !thread::panicking() {
+			assert_eq!(left, 0, "column answers left unread");
 		}
-		Err(error) => Err(format!("{error:?}")),
 	}
+}
+
+fn column_answers(answers: &[&'static str]) -> ColumnAnswers {
+	COLUMN_ANSWERS.with(|queue| queue.borrow_mut().extend(answers.iter().copied()));
+	ColumnAnswers
+}
+
+fn column_answer() -> &'static str {
+	COLUMN_ANSWERS
+		.with(|answers| answers.borrow_mut().pop_front())
+		.expect("a column answer for every compared call")
 }
 
 fn value_form(routine: &Subject, args: &[Value]) -> Answer {
 	let name = routine.info().name.clone();
-	match routine.execute_value(&mut ctx(&name), args) {
+	match routine.execute(&mut ctx(&name), args) {
 		Ok(value) => Ok((value.get_type(), value)),
 		Err(error) => Err(format!("{error:?}")),
 	}
@@ -101,8 +100,12 @@ fn value_form(routine: &Subject, args: &[Value]) -> Answer {
 
 fn both(routine: &Subject, args: &[Value]) -> Answer {
 	let per_value = value_form(routine, args);
-	let per_column = column_form(routine, args);
-	assert_eq!(per_value, per_column, "{} differs between the two forms for {args:?}", routine.info().name);
+	assert_eq!(
+		format!("{per_value:?}"),
+		column_answer(),
+		"{} differs from the column form for {args:?}",
+		routine.info().name
+	);
 	per_value
 }
 
@@ -258,6 +261,81 @@ fn samples() -> Vec<(Subject, Vec<Value>)> {
 #[test]
 fn every_temporal_routine_answers_a_valid_row_like_its_column_form() {
 	// A value form that drops a field or answers another type than the column form changes query results.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Int32, Int32(29)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(2024)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(60)))",
+		"Ok((Int32, Int32(9)))",
+		"Ok((Int32, Int32(29)))",
+		"Ok((Bool, Bool(true)))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19754 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19723 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 45296000000789 })))",
+		"Ok((Int32, Int32(29)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(34)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(789)))",
+		"Ok((Int32, Int32(56)))",
+		"Ok((Int32, Int32(2024)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(60)))",
+		"Ok((Int32, Int32(9)))",
+		"Ok((Int64, Int64(1709210096)))",
+		"Ok((Int64, Int64(1709210096000)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(34)))",
+		"Ok((Int32, Int32(56)))",
+		"Ok((Int32, Int32(789)))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 90, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 3, nanos: 64800000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 90000000 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 5400000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 90, days: 0, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 90000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 630, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 1080, days: 0, nanos: 0 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 90000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 90000000 })))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(14)))",
+		"Ok((Int64, Int64(3723000000456)))",
+		"Ok((Utf8, Utf8(\"1y2mo3d1h2m3s456ns\")))",
+		"Ok((Duration, Duration(Duration { months: -14, days: -3, nanos: -3723000000456 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 20210 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19352 })))",
+		"Ok((Duration, Duration(Duration { months: 46, days: 29, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 1430, nanos: 0 })))",
+		"Ok((Utf8, Utf8(\"2024-02-29\")))",
+		"Ok((Date, Date(Date { days_since_epoch: 19754 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1746193019000001245 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1672054373000000333 })))",
+		"Ok((Duration, Duration(Duration { months: 46, days: 28, nanos: 48896000000789 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 1429, nanos: 48896000000789 })))",
+		"Ok((Utf8, Utf8(\"2024-02-29 12:34:56\")))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709208000000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709210096000000789 })))",
+		"Ok((Duration, Duration(Duration { months: 15, days: 4, nanos: 3723000000457 })))",
+		"Ok((Duration, Duration(Duration { months: 13, days: 2, nanos: 3723000000455 })))",
+		"Ok((Utf8, Utf8(\"1 2 3 1:2:3.000000456\")))",
+		"Ok((Duration, Duration(Duration { months: 42, days: 9, nanos: 11169000001368 })))",
+		"Ok((Duration, Duration(Duration { months: 14, days: 3, nanos: 3600000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 49019000001245 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 41573000000333 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: -37503999999211 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: -37503999999211 })))",
+		"Ok((Utf8, Utf8(\"12:34:56.000000789\")))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 45240000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 3723000000004 })))",
+	]);
 	let samples = samples();
 	assert_eq!(samples.len(), 72, "a temporal routine is missing from the sample table");
 	for (routine, args) in &samples {
@@ -274,6 +352,110 @@ fn every_temporal_routine_answers_a_valid_row_like_its_column_form() {
 #[test]
 fn every_temporal_routine_rejects_a_wrong_argument_with_the_column_error() {
 	// The error must name the same argument index, expected list and actual type, otherwise FUNCTION_004 drifts.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::day\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::month\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::year\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::quarter\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::day_of_week\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::day_of_year\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::week\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::days_in_month\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::is_leap_year\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::end_of_month\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::start_of_month\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::start_of_year\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::date\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::time\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::day\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::hour\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::minute\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::month\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::nanosecond\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::second\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::year\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::quarter\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::day_of_week\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::day_of_year\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::week\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::epoch\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::epoch_millis\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::hour\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::minute\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::second\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::nanosecond\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::days\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::hours\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::millis\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::minutes\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::months\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::seconds\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::weeks\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::years\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::from_epoch\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::from_epoch_millis\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::get_days\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::get_months\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::get_nanos\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::humanize\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::negate\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::add\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::add\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::subtract\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::subtract\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::age\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::age\\\" }, argument_index: 1, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::diff\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::diff\\\" }, argument_index: 1, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::format\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::format\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::trunc\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::trunc\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::new\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::new\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::new\\\" }, argument_index: 2, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::add\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::add\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::subtract\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::subtract\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::age\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::age\\\" }, argument_index: 1, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::diff\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::diff\\\" }, argument_index: 1, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::format\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::format\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::trunc\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::trunc\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::new\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::new\\\" }, argument_index: 1, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::add\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::add\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::subtract\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::subtract\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::format\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::format\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::scale\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::scale\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::trunc\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::trunc\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::add\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::add\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::subtract\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::subtract\\\" }, argument_index: 1, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::age\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::age\\\" }, argument_index: 1, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::diff\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::diff\\\" }, argument_index: 1, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::format\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::format\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::trunc\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::trunc\\\" }, argument_index: 1, expected: [Utf8], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::new\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::new\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::new\\\" }, argument_index: 2, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::new\\\" }, argument_index: 3, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+	]);
 	for (routine, args) in &samples() {
 		for wrong in 0..args.len() {
 			let mut bad = args.clone();
@@ -296,6 +478,35 @@ fn every_temporal_routine_rejects_a_wrong_argument_with_the_column_error() {
 #[test]
 fn every_two_argument_routine_blames_the_first_argument_when_both_are_wrong() {
 	// The column form checks argument 0 first; a value form that checks argument 1 first reports the wrong index.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::add\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::subtract\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::age\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::diff\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::format\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::trunc\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::new\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::add\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::subtract\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::age\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::diff\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::format\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::trunc\\\" }, argument_index: 0, expected: [DateTime], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"datetime::new\\\" }, argument_index: 0, expected: [Date], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::add\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::subtract\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::format\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::scale\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::trunc\\\" }, argument_index: 0, expected: [Duration], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::add\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::subtract\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::age\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::diff\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::format\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::trunc\\\" }, argument_index: 0, expected: [Time], actual: Bool }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::new\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Bool }\")",
+	]);
 	for (routine, args) in &samples() {
 		if args.len() < 2 {
 			continue;
@@ -309,6 +520,202 @@ fn every_two_argument_routine_blames_the_first_argument_when_both_are_wrong() {
 #[test]
 fn date_parts_match_the_column_kernel_on_calendar_edges() {
 	// The value form computes calendar parts itself; a wrong offset must not hide behind the column kernel.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(29)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(15)))",
+		"Ok((Int32, Int32(15)))",
+		"Ok((Int32, Int32(20)))",
+		"Ok((Int32, Int32(5)))",
+		"Ok((Int32, Int32(30)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(6)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(6)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(6)))",
+		"Ok((Int32, Int32(1970)))",
+		"Ok((Int32, Int32(1969)))",
+		"Ok((Int32, Int32(2024)))",
+		"Ok((Int32, Int32(2024)))",
+		"Ok((Int32, Int32(2023)))",
+		"Ok((Int32, Int32(2021)))",
+		"Ok((Int32, Int32(2018)))",
+		"Ok((Int32, Int32(1900)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(9999)))",
+		"Ok((Int32, Int32(-4000)))",
+		"Ok((Int32, Int32(1001990)))",
+		"Ok((Int32, Int32(-998051)))",
+		"Ok((Int32, Int32(1001990)))",
+		"Ok((Int32, Int32(-998051)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(5)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(365)))",
+		"Ok((Int32, Int32(60)))",
+		"Ok((Int32, Int32(366)))",
+		"Ok((Int32, Int32(365)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(365)))",
+		"Ok((Int32, Int32(60)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(365)))",
+		"Ok((Int32, Int32(167)))",
+		"Ok((Int32, Int32(196)))",
+		"Ok((Int32, Int32(171)))",
+		"Ok((Int32, Int32(186)))",
+		"Ok((Int32, Int32(181)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(9)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(52)))",
+		"Ok((Int32, Int32(53)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(9)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(52)))",
+		"Ok((Int32, Int32(24)))",
+		"Ok((Int32, Int32(28)))",
+		"Ok((Int32, Int32(25)))",
+		"Ok((Int32, Int32(27)))",
+		"Ok((Int32, Int32(26)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(29)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(30)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(30)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(30)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(true)))",
+		"Ok((Bool, Bool(true)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(true)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Bool, Bool(false)))",
+		"Ok((Date, Date(Date { days_since_epoch: 30 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -1 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 20088 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19722 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 18658 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 17896 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -25478 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -719132 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 2932896 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -2180317 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 365250016 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -365249990 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 365250016 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -365249990 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 0 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -31 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19754 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 20058 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19692 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 18628 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 17866 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -25508 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -719162 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 2932866 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -2180346 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 365249986 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -365250019 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 365249986 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -365250019 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 0 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -365 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19723 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19723 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19358 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 18628 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 17532 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -25567 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -719162 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 2932532 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -2180498 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 365249805 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -365250170 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 365249805 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -365250170 })))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(53)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(366)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(28)))",
+		"Ok((Bool, Bool(true)))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19754 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19723 })))",
+	]);
 	let edges = [
 		date(1970, 1, 1),
 		date(1969, 12, 31),
@@ -349,6 +756,138 @@ fn date_parts_match_the_column_kernel_on_calendar_edges() {
 #[test]
 fn datetime_parts_match_the_column_form_before_the_epoch() {
 	// Negative nanos round toward the earlier instant; truncating toward zero gives the next second or day.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Date, Date(Date { days_since_epoch: -1 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 0 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 18630 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 17896 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -98557 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 106751 })))",
+		"Ok((Date, Date(Date { days_since_epoch: -106752 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 106751 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 86399500000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 0 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 1 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 86399999999999 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 22028000000009 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 85636000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 763145224192 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 85636854775807 })))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(31)))",
+		"Ok((Int32, Int32(28)))",
+		"Ok((Int32, Int32(11)))",
+		"Ok((Int32, Int32(21)))",
+		"Ok((Int32, Int32(11)))",
+		"Ok((Int32, Int32(23)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(23)))",
+		"Ok((Int32, Int32(6)))",
+		"Ok((Int32, Int32(23)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(23)))",
+		"Ok((Int32, Int32(59)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(59)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(47)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(47)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(9)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(500000000)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(999999999)))",
+		"Ok((Int32, Int32(9)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(145224192)))",
+		"Ok((Int32, Int32(854775807)))",
+		"Ok((Int32, Int32(59)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(59)))",
+		"Ok((Int32, Int32(8)))",
+		"Ok((Int32, Int32(16)))",
+		"Ok((Int32, Int32(43)))",
+		"Ok((Int32, Int32(16)))",
+		"Ok((Int32, Int32(1969)))",
+		"Ok((Int32, Int32(1970)))",
+		"Ok((Int32, Int32(2021)))",
+		"Ok((Int32, Int32(2018)))",
+		"Ok((Int32, Int32(1700)))",
+		"Ok((Int32, Int32(2262)))",
+		"Ok((Int32, Int32(1677)))",
+		"Ok((Int32, Int32(2262)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(7)))",
+		"Ok((Int32, Int32(5)))",
+		"Ok((Int32, Int32(2)))",
+		"Ok((Int32, Int32(5)))",
+		"Ok((Int32, Int32(365)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Int32, Int32(365)))",
+		"Ok((Int32, Int32(59)))",
+		"Ok((Int32, Int32(101)))",
+		"Ok((Int32, Int32(264)))",
+		"Ok((Int32, Int32(101)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(53)))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(8)))",
+		"Ok((Int32, Int32(15)))",
+		"Ok((Int32, Int32(38)))",
+		"Ok((Int32, Int32(15)))",
+		"Ok((Int64, Int64(-1)))",
+		"Ok((Int64, Int64(0)))",
+		"Ok((Int64, Int64(1609632000)))",
+		"Ok((Int64, Int64(1546300799)))",
+		"Ok((Int64, Int64(-8515302772)))",
+		"Ok((Int64, Int64(9223372036)))",
+		"Ok((Int64, Int64(-9223372037)))",
+		"Ok((Int64, Int64(9223372036)))",
+		"Ok((Int64, Int64(-500)))",
+		"Ok((Int64, Int64(0)))",
+		"Ok((Int64, Int64(1609632000000)))",
+		"Ok((Int64, Int64(1546300799999)))",
+		"Ok((Int64, Int64(-8515302772000)))",
+		"Ok((Int64, Int64(9223372036000)))",
+		"Ok((Int64, Int64(-9223372036855)))",
+		"Ok((Int64, Int64(9223372036854)))",
+		"Ok((Int32, Int32(1969)))",
+		"Ok((Int32, Int32(23)))",
+		"Ok((Int32, Int32(500000000)))",
+		"Ok((Int32, Int32(3)))",
+		"Ok((Date, Date(Date { days_since_epoch: -1 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 86399500000000 })))",
+		"Ok((Int32, Int32(53)))",
+		"Ok((Int32, Int32(4)))",
+		"Ok((Int32, Int32(60)))",
+	]);
 	let edges = [
 		datetime(1969, 12, 31, 23, 59, 59, 500_000_000),
 		datetime(1970, 1, 1, 0, 0, 0, 0),
@@ -379,6 +918,26 @@ fn datetime_parts_match_the_column_form_before_the_epoch() {
 #[test]
 fn time_parts_answer_the_field_not_the_running_total() {
 	// The nanosecond part is the sub second remainder; answering nanos since midnight overflows an Int32.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(23)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(59)))",
+		"Ok((Int32, Int32(34)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(59)))",
+		"Ok((Int32, Int32(56)))",
+		"Ok((Int32, Int32(0)))",
+		"Ok((Int32, Int32(999999999)))",
+		"Ok((Int32, Int32(789)))",
+		"Ok((Int32, Int32(12)))",
+		"Ok((Int32, Int32(34)))",
+		"Ok((Int32, Int32(56)))",
+		"Ok((Int32, Int32(789)))",
+		"Ok((Int32, Int32(999999999)))",
+	]);
 	let edges = [time(0, 0, 0, 0), time(23, 59, 59, 999_999_999), time(12, 34, 56, 789)];
 	for routine in &time_parts() {
 		for edge in &edges {
@@ -395,6 +954,24 @@ fn time_parts_answer_the_field_not_the_running_total() {
 #[test]
 fn date_new_answers_none_type_and_range_in_the_column_order() {
 	// date::new does not propagate options: it must type check first, then range check, then answer none.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Option(Date), None { inner: Date }))",
+		"Ok((Option(Date), None { inner: Date }))",
+		"Ok((Option(Date), None { inner: Date }))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"date::new\\\" }, reason: \\\"invalid date: 2023-2-29\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"date::new\\\" }, reason: \\\"invalid date: 2024-0-29\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"date::new\\\" }, reason: \\\"invalid date: 2024-2--1\\\" }\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"NUMBER_002\\\", rql: None, message: \\\"number out of range\\\", column: None, fragment: Internal { text: \\\"date::new\\\" }, label: Some(\\\"value 'date::new' exceeds the valid range for type Int32 (-2_147_483_648 to 2_147_483_647)\\\"), help: Some(\\\"use a value within range -2_147_483_648 to 2_147_483_647 or use a wider type\\\"), notes: [\\\"valid range: -2_147_483_648 to 2_147_483_647\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"NUMBER_002\\\", rql: None, message: \\\"number out of range\\\", column: None, fragment: Internal { text: \\\"date::new\\\" }, label: Some(\\\"value 'date::new' exceeds the valid range for type Int32 (-2_147_483_648 to 2_147_483_647)\\\"), help: Some(\\\"use a value within range -2_147_483_648 to 2_147_483_647 or use a wider type\\\"), notes: [\\\"valid range: -2_147_483_648 to 2_147_483_647\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"NUMBER_002\\\", rql: None, message: \\\"number out of range\\\", column: None, fragment: Internal { text: \\\"date::new\\\" }, label: Some(\\\"value 'date::new' exceeds the valid range for type Int32 (-2_147_483_648 to 2_147_483_647)\\\"), help: Some(\\\"use a value within range -2_147_483_648 to 2_147_483_647 or use a wider type\\\"), notes: [\\\"valid range: -2_147_483_648 to 2_147_483_647\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"NUMBER_002\\\", rql: None, message: \\\"number out of range\\\", column: None, fragment: Internal { text: \\\"date::new\\\" }, label: Some(\\\"value 'date::new' exceeds the valid range for type Int32 (-2_147_483_648 to 2_147_483_647)\\\"), help: Some(\\\"use a value within range -2_147_483_648 to 2_147_483_647 or use a wider type\\\"), notes: [\\\"valid range: -2_147_483_648 to 2_147_483_647\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::new\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"date::new\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
+	]);
 	let two = Value::Int32(2);
 	let day = Value::Int32(29);
 	assert_eq!(answer(DateNew::new(), &[Value::Int32(2024), two.clone(), day.clone()]), date(2024, 2, 29));
@@ -439,6 +1016,11 @@ fn date_new_answers_none_type_and_range_in_the_column_order() {
 #[test]
 fn date_new_reads_an_any_value_like_the_column_cast() {
 	// An Any value is cast by the column form; a value form that rejects it changes rows read from Any columns.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+	]);
 	let routine: Subject = Box::new(DateNew::new());
 	let wrapped = [Value::Any(Box::new(Value::Int32(2024))), Value::Int32(2), Value::Int32(29)];
 	let _ = both(&routine, &wrapped);
@@ -449,6 +1031,26 @@ fn date_new_reads_an_any_value_like_the_column_cast() {
 #[test]
 fn integer_arguments_narrow_with_the_column_errors() {
 	// An integer that does not fit must raise the same out of range text; wrapping it gives a wrong duration.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"duration::days\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int64\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"duration::seconds\\\" }, reason: \\\"9223372036854775808 is out of range for Int64\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"duration::millis\\\" }, reason: \\\"18446744073709551615 is out of range for Int64\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"datetime::from_epoch\\\" }, reason: \\\"9223372036854775808 is out of range for Int64\\\" }\")",
+		"Ok((Duration, Duration(Duration { months: 0, days: 7, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: -14, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 24, days: 0, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: -5, days: 0, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 7200000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 60000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: -1000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1000000 })))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_024\\\", rql: None, message: \\\"duration overflow\\\", column: None, fragment: None, label: Some(\\\"9223372036854775807 days overflows Duration range\\\"), help: Some(\\\"ensure duration values are within representable range\\\"), notes: [\\\"months and days are stored as i32 (max ±2,147,483,647)\\\", \\\"sub-day time is stored as nanoseconds in i64\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_024\\\", rql: None, message: \\\"duration overflow\\\", column: None, fragment: None, label: Some(\\\"9223372036854775807 years overflows Duration range\\\"), help: Some(\\\"ensure duration values are within representable range\\\"), notes: [\\\"months and days are stored as i32 (max ±2,147,483,647)\\\", \\\"sub-day time is stored as nanoseconds in i64\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_024\\\", rql: None, message: \\\"duration overflow\\\", column: None, fragment: None, label: Some(\\\"-9223372036854775808 weeks overflows Duration range\\\"), help: Some(\\\"ensure duration values are within representable range\\\"), notes: [\\\"months and days are stored as i32 (max ±2,147,483,647)\\\", \\\"sub-day time is stored as nanoseconds in i64\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_026\\\", rql: None, message: \\\"datetime overflow\\\", column: None, fragment: None, label: Some(\\\"9223372036854775807 seconds overflows DateTime range\\\"), help: Some(\\\"ensure datetime values are within representable range\\\"), notes: [\\\"DateTime is stored as nanoseconds since Unix epoch (i64)\\\", \\\"valid range: 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_026\\\", rql: None, message: \\\"datetime overflow\\\", column: None, fragment: None, label: Some(\\\"-9223372036854775808 milliseconds overflows DateTime range\\\"), help: Some(\\\"ensure datetime values are within representable range\\\"), notes: [\\\"DateTime is stored as nanoseconds since Unix epoch (i64)\\\", \\\"valid range: 1677-09-21T00:12:43.145224192Z to 2262-04-11T23:47:16.854775807Z\\\"], cause: None, operator_chain: None }))\")",
+	]);
 	let huge = failure(DurationDays::new(), &[Value::Uint128(u128::MAX)]);
 	assert!(huge.contains("340282366920938463463374607431768211455 is out of range for Int64"), "{huge}");
 	let above = failure(DurationSeconds::new(), &[Value::Int128(i64::MAX as i128 + 1)]);
@@ -480,6 +1082,17 @@ fn integer_arguments_narrow_with_the_column_errors() {
 #[test]
 fn time_new_checks_every_type_before_any_range() {
 	// The column form type checks all arguments first; reading argument 0 first reports a range error instead.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::new\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"time::new\\\" }, argument_index: 3, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"time::new\\\" }, reason: \\\"9223372036854775807 is out of range for Int32\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"time::new\\\" }, reason: \\\"24:0:0.0 is not a time of day\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"time::new\\\" }, reason: \\\"1:-1:0.0 is not a time of day\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"time::new\\\" }, reason: \\\"1:2:3.1000000000 is not a time of day\\\" }\")",
+		"Ok((Time, Time(Time { nanos_since_midnight: 3723000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 86399999999999 })))",
+	]);
 	let type_first = failure(TimeNew::new(), &[Value::Int64(i64::MAX), text("x"), Value::Int32(0)]);
 	assert!(type_first.contains("FunctionInvalidArgumentType"), "{type_first}");
 	assert!(type_first.contains("argument_index: 1"), "{type_first}");
@@ -511,6 +1124,29 @@ fn time_new_checks_every_type_before_any_range() {
 #[test]
 fn shifts_clamp_wrap_and_fail_like_the_column_form() {
 	// Month arithmetic clamps the day and time arithmetic wraps at midnight; an unclamped day gives no date.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19357 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 20090 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19782 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19722 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 20162 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 0 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 0 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 0 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 0 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 3600000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 82800000000005 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 82800000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 7200000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709251200000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709163000000000000 })))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"datetime::add\\\" }, reason: \\\"datetime overflow\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"datetime::subtract\\\" }, reason: \\\"datetime out of range\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"datetime::diff\\\" }, reason: \\\"datetime difference out of range\\\" }\")",
+		"Ok((Duration, Duration(Duration { months: 7014, days: 21, nanos: 84873709551615 })))",
+	]);
 	assert_eq!(answer(DateAdd::new(), &[date(2024, 1, 31), duration(1, 0, 0)]), date(2024, 2, 29));
 	assert_eq!(answer(DateAdd::new(), &[date(2024, 1, 31), duration(-13, 0, 0)]), date(2022, 12, 31));
 	assert_eq!(answer(DateAdd::new(), &[date(2024, 12, 31), duration(0, 1, 86_400_000_000_000)]), date(2025, 1, 2));
@@ -559,6 +1195,18 @@ fn shifts_clamp_wrap_and_fail_like_the_column_form() {
 #[test]
 fn ages_and_differences_borrow_like_the_column_form() {
 	// A negative day or nanosecond remainder borrows from the next larger unit; skipping the borrow is off by one.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Duration, Duration(Duration { months: 1, days: 15, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: -3, days: 30, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 29, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: -29, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 82800000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 11, days: 0, nanos: 86399999999999 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 2000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: -3600000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 0, days: 0, nanos: 3600000000001 })))",
+	]);
 	assert_eq!(answer(DateAge::new(), &[date(2024, 3, 1), date(2024, 1, 15)]), duration(1, 15, 0));
 	assert_eq!(answer(DateAge::new(), &[date(2023, 12, 31), date(2024, 3, 1)]), duration(-3, 30, 0));
 	assert_eq!(answer(DateDiff::new(), &[date(2024, 3, 1), date(2024, 2, 1)]), duration(0, 29, 0));
@@ -582,6 +1230,43 @@ fn ages_and_differences_borrow_like_the_column_form() {
 #[test]
 fn formats_and_truncations_keep_their_texts_and_errors() {
 	// A format or precision the routine does not know is an error with a fixed text, never an empty answer.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Utf8, Utf8(\"2024-03-01 061 %\")))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"date::format\\\" }, reason: \\\"invalid format specifier: '%H'\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"date::format\\\" }, reason: \\\"unexpected end of format string after '%'\\\" }\")",
+		"Ok((Utf8, Utf8(\"2024-03-01T04:05:06.123|123456|123456789|061\")))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"datetime::format\\\" }, reason: \\\"invalid format specifier: '%3' (expected '%3f')\\\" }\")",
+		"Ok((Utf8, Utf8(\"04-05-06 000000\")))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"time::format\\\" }, reason: \\\"invalid format specifier: '%6' (expected '%6f')\\\" }\")",
+		"Ok((Utf8, Utf8(\"2 2 4 2 3 4 000000005\")))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"duration::format\\\" }, reason: \\\"invalid format specifier: '%y'\\\" }\")",
+		"Ok((Utf8, Utf8(\"1.50s\")))",
+		"Ok((Utf8, Utf8(\"0s\")))",
+		"Ok((Utf8, Utf8(\"-1.00d\")))",
+		"Ok((Date, Date(Date { days_since_epoch: 19723 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19783 })))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"date::trunc\\\" }, reason: \\\"invalid precision: 'day'\\\" }\")",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1704067200000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709251200000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709251200000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709265600000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709265900000000000 })))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1709265906000000000 })))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"datetime::trunc\\\" }, reason: \\\"invalid precision: 'millis'\\\" }\")",
+		"Ok((Time, Time(Time { nanos_since_midnight: 14400000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 14700000000000 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 14706000000000 })))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"time::trunc\\\" }, reason: \\\"invalid precision: 'day'\\\" }\")",
+		"Ok((Duration, Duration(Duration { months: 24, days: 0, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 26, days: 0, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 26, days: 4, nanos: 0 })))",
+		"Ok((Duration, Duration(Duration { months: 26, days: 4, nanos: 7200000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 26, days: 4, nanos: 7380000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 26, days: 4, nanos: 7384000000000 })))",
+		"Ok((Duration, Duration(Duration { months: 26, days: 4, nanos: 7384123000000 })))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"duration::trunc\\\" }, reason: \\\"invalid precision: 'week'\\\" }\")",
+	]);
 	assert_eq!(answer(DateFormat::new(), &[date(2024, 3, 1), text("%Y-%m-%d %j %%")]), text("2024-03-01 061 %"));
 	let unknown = failure(DateFormat::new(), &[date(2024, 3, 1), text("%H")]);
 	assert!(unknown.contains("invalid format specifier: '%H'"), "{unknown}");
@@ -650,6 +1335,22 @@ fn formats_and_truncations_keep_their_texts_and_errors() {
 #[test]
 fn duration_arithmetic_fails_on_overflow_like_the_column_form() {
 	// Duration arithmetic is checked; a wrapping add or multiply answers a wrong span instead of an error.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Duration, Duration(Duration { months: 11, days: 22, nanos: 33 })))",
+		"Ok((Duration, Duration(Duration { months: -9, days: -18, nanos: -27 })))",
+		"Ok((Duration, Duration(Duration { months: -3, days: -6, nanos: -9 })))",
+		"Ok((Duration, Duration(Duration { months: 2, days: 4, nanos: 6 })))",
+		"Ok((Duration, Duration(Duration { months: -1, days: 2, nanos: 3 })))",
+		"Ok((Int32, Int32(1)))",
+		"Ok((Int32, Int32(-2)))",
+		"Ok((Int64, Int64(-3)))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_024\\\", rql: None, message: \\\"duration overflow\\\", column: None, fragment: None, label: Some(\\\"the months component overflows Duration range\\\"), help: Some(\\\"ensure duration values are within representable range\\\"), notes: [\\\"months and days are stored as i32 (max ±2,147,483,647)\\\", \\\"sub-day time is stored as nanoseconds in i64\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_024\\\", rql: None, message: \\\"duration overflow\\\", column: None, fragment: None, label: Some(\\\"the months component overflows Duration range\\\"), help: Some(\\\"ensure duration values are within representable range\\\"), notes: [\\\"months and days are stored as i32 (max ±2,147,483,647)\\\", \\\"sub-day time is stored as nanoseconds in i64\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"TEMPORAL_024\\\", rql: None, message: \\\"duration overflow\\\", column: None, fragment: None, label: Some(\\\"the months component overflows Duration range\\\"), help: Some(\\\"ensure duration values are within representable range\\\"), notes: [\\\"months and days are stored as i32 (max ±2,147,483,647)\\\", \\\"sub-day time is stored as nanoseconds in i64\\\"], cause: None, operator_chain: None }))\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"duration::scale\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int64\\\" }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"duration::scale\\\" }, argument_index: 0, expected: [Duration], actual: Utf8 }\")",
+	]);
 	assert_eq!(answer(DurationAdd::new(), &[duration(1, 2, 3), duration(10, 20, 30)]), duration(11, 22, 33));
 	assert_eq!(answer(DurationSubtract::new(), &[duration(1, 2, 3), duration(10, 20, 30)]), duration(-9, -18, -27));
 	assert_eq!(answer(DurationScale::new(), &[duration(1, 2, 3), Value::Int8(-3)]), duration(-3, -6, -9));
@@ -672,6 +1373,13 @@ fn duration_arithmetic_fails_on_overflow_like_the_column_form() {
 #[test]
 fn now_routines_read_the_runtime_clock_once_per_value() {
 	// The value form of a now routine must answer the clock of the context, typed as declared, with no argument.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok((Int64, Int64(1700000000123)))",
+		"Ok((DateTime, DateTime(DateTime { nanos: 1700000000123000000 })))",
+		"Ok((Date, Date(Date { days_since_epoch: 19675 })))",
+		"Ok((Time, Time(Time { nanos_since_midnight: 80000123000000 })))",
+	]);
 	let instant = DateTime::from_epoch_millis(CLOCK_MILLIS as i64).unwrap();
 	assert_eq!(answer(Now::new(), &[]), Value::Int64(CLOCK_MILLIS as i64));
 	assert_eq!(answer(DateTimeNow::new(), &[]), Value::DateTime(instant));

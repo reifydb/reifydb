@@ -4,8 +4,9 @@
 use std::slice::from_ref;
 
 use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_sdk::common::extern_wasm::{
 	layout::EXTERN_WASM_COLUMNS_HEADER_SIZE,
 	marshal::{marshal_columns_to_bytes, unmarshal_columns_from_bytes},
@@ -55,11 +56,8 @@ fn decimal_round_trips_through_wasm_at_both_widths() {
 		decimals(&["9999999999999999999999999999.9999999999", "-0.0000000001", "0"]),
 	);
 	assert_wasm_round_trip("decimal at precision 38", narrow, 38, 10, 16);
-	let optional = factory::decimal_with_bitvec(
-		"c",
-		Precision::new(38),
-		Scale::new(10),
-		decimals(&["0", "12.5"]),
+	let optional = masked(
+		factory::decimal("c", Precision::new(38), Scale::new(10), decimals(&["0", "12.5"])),
 		vec![false, true],
 	);
 	assert_wasm_round_trip("optional decimal at precision 38", optional, 38, 10, 16);
@@ -73,4 +71,12 @@ fn decimal_round_trips_through_wasm_at_both_widths() {
 		]),
 	);
 	assert_wasm_round_trip("decimal at precision 76", wide, 76, 40, 32);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

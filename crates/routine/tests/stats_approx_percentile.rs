@@ -3,24 +3,23 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{Array, ArrayRef};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{builder::ColumnBuilder, factory::none_typed, nulls::with_nulls};
 use reifydb_routine::function::{in_process_functions_default, stats::approx_percentile::ApproxPercentile};
-use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::RoutineError, registry::Routines};
+use reifydb_routine_abi::{
+	Function, Routine,
+	context::FunctionContext,
+	error::RoutineError,
+	registry::Routines,
+	value_call::{call_value, result_type},
+};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{
-		Value, column_view::ColumnView, digest::Digest, duration::Duration, identity::IdentityId,
-		value_type::ValueType,
-	},
+	value::{Value, digest::Digest, duration::Duration, identity::IdentityId, value_type::ValueType},
 };
 
 const ACCURACY: u32 = 10_000;
 
-fn ctx(row_count: usize) -> FunctionContext<'static> {
+fn ctx() -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -28,7 +27,6 @@ fn ctx(row_count: usize) -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("stats::approx_percentile"),
 		identity: IdentityId::root(),
-		row_count,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],
@@ -61,29 +59,30 @@ fn duration_digest(millis: impl IntoIterator<Item = i64>) -> Digest {
 	)
 }
 
-fn digest_column(inner: ValueType, rows: &[Option<Digest>]) -> (FieldRef, ArrayRef) {
-	let mut builder = ColumnBuilder::with_capacity(digest_type(inner), rows.len());
-	for row in rows {
-		match row {
-			Some(digest) => builder.push_value(Value::Digest(Box::new(digest.clone()))),
-			None => builder.push_none(),
-		}
-	}
-	builder.finish("arg")
+fn digest_values(inner: ValueType, rows: &[Option<Digest>]) -> Vec<Value> {
+	rows.iter()
+		.map(|row| match row {
+			Some(digest) => Value::Digest(Box::new(digest.clone())),
+			None => Value::none_of(digest_type(inner.clone())),
+		})
+		.collect()
 }
 
-fn column(values: impl IntoIterator<Item = Value>, ty: ValueType) -> (FieldRef, ArrayRef) {
-	let values: Vec<Value> = values.into_iter().collect();
-	let mut builder = ColumnBuilder::with_capacity(ty, values.len());
-	for value in values {
-		builder.push_value(value);
-	}
-	builder.finish("arg")
+fn call(args: Vec<Vec<Value>>) -> Result<Vec<Value>, RoutineError> {
+	let function = ApproxPercentile::new();
+	let row_count = args.first().map_or(0, Vec::len);
+	(0..row_count)
+		.map(|row| {
+			let row_args: Vec<Value> = args.iter().map(|column| column[row].clone()).collect();
+			let input_types: Vec<ValueType> = row_args.iter().map(Value::get_type).collect();
+			let declared = result_type(&function, &input_types);
+			call_value(&function, &mut ctx(), &row_args, None, &declared)
+		})
+		.collect()
 }
 
-fn call(args: Vec<(FieldRef, ArrayRef)>) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let row_count = args.first().map_or(0, |(_, array)| array.len());
-	ApproxPercentile::new().call(&mut ctx(row_count), &args)
+fn is_none(value: &Value) -> bool {
+	matches!(value, Value::None { .. })
 }
 
 fn reason(err: RoutineError) -> String {
@@ -114,19 +113,18 @@ fn any_p_per_row_equals_the_digest_oracle_for_a_float64_digest() {
 		})
 		.collect();
 
-	let result = call(vec![
-		digest_column(ValueType::Float64, &digests),
-		column(ps.iter().map(|p| Value::float64(*p)), ValueType::Float64),
+	let out = call(vec![
+		digest_values(ValueType::Float64, &digests),
+		ps.iter().map(|p| Value::float64(*p)).collect(),
 	])
 	.unwrap();
-	let out = ColumnView::try_from(&result).unwrap();
 
-	assert_eq!(out.get_type(), ValueType::Float64);
 	for (row, p) in ps.iter().enumerate() {
+		assert_eq!(out[row].get_type(), ValueType::Float64, "row {row} with p {p}");
 		let expected = digests[row].as_ref().unwrap().percentile_value(*p).unwrap();
-		assert_eq!(out.get_value(row), expected, "row {row} with p {p}");
+		assert_eq!(out[row], expected, "row {row} with p {p}");
 	}
-	assert_ne!(out.get_value(2), out.get_value(3), "rows with different digests and p must not share an answer");
+	assert_ne!(out[2], out[3], "rows with different digests and p must not share an answer");
 }
 
 #[test]
@@ -147,18 +145,17 @@ fn any_p_per_row_equals_the_digest_oracle_for_a_duration_digest_and_returns_dura
 		})
 		.collect();
 
-	let result = call(vec![
-		digest_column(ValueType::Duration, &digests),
-		column(ps.iter().map(|p| Value::float64(*p)), ValueType::Float64),
+	let out = call(vec![
+		digest_values(ValueType::Duration, &digests),
+		ps.iter().map(|p| Value::float64(*p)).collect(),
 	])
 	.unwrap();
-	let out = ColumnView::try_from(&result).unwrap();
 
-	assert_eq!(out.get_type(), ValueType::Duration);
 	for (row, p) in ps.iter().enumerate() {
+		assert_eq!(out[row].get_type(), ValueType::Duration, "row {row} with p {p}");
 		let expected = digests[row].as_ref().unwrap().percentile_value(*p).unwrap();
 		assert!(matches!(expected, Value::Duration(_)), "the oracle must give a Duration");
-		assert_eq!(out.get_value(row), expected, "row {row} with p {p}");
+		assert_eq!(out[row], expected, "row {row} with p {p}");
 	}
 }
 
@@ -168,15 +165,11 @@ fn an_integer_p_column_is_read_as_a_number() {
 	let digest = float_digest([1.0, 2.0, 3.0, 4.0]);
 	let digests = vec![Some(digest.clone()), Some(digest.clone())];
 
-	let result = call(vec![
-		digest_column(ValueType::Float64, &digests),
-		column([Value::Int8(0), Value::Int8(1)], ValueType::Int8),
-	])
-	.unwrap();
-	let out = ColumnView::try_from(&result).unwrap();
+	let out =
+		call(vec![digest_values(ValueType::Float64, &digests), vec![Value::Int8(0), Value::Int8(1)]]).unwrap();
 
-	assert_eq!(out.get_value(0), digest.percentile_value(0.0).unwrap());
-	assert_eq!(out.get_value(1), digest.percentile_value(1.0).unwrap());
+	assert_eq!(out[0], digest.percentile_value(0.0).unwrap());
+	assert_eq!(out[1], digest.percentile_value(1.0).unwrap());
 }
 
 #[test]
@@ -185,15 +178,13 @@ fn p_outside_zero_to_one_is_an_error_not_a_clamp() {
 	let digests = vec![Some(float_digest([1.0, 2.0])), Some(float_digest([1.0, 2.0]))];
 	for bad in [1.5, -0.01, f64::INFINITY] {
 		let err = call(vec![
-			digest_column(ValueType::Float64, &digests),
-			column([Value::float64(0.5), Value::float64(bad)], ValueType::Float64),
+			digest_values(ValueType::Float64, &digests),
+			vec![Value::float64(0.5), Value::float64(bad)],
 		])
 		.unwrap_err();
 		assert_eq!(reason(err), "p must be between 0 and 1", "p {bad}");
 	}
-	let err =
-		call(vec![digest_column(ValueType::Float64, &digests[..1]), column([Value::Int8(2)], ValueType::Int8)])
-			.unwrap_err();
+	let err = call(vec![digest_values(ValueType::Float64, &digests[..1]), vec![Value::Int8(2)]]).unwrap_err();
 	assert_eq!(reason(err), "p must be between 0 and 1");
 }
 
@@ -202,37 +193,33 @@ fn a_none_digest_or_a_none_p_gives_none_for_that_row_only() {
 	// A none row must not hide the neighbours' answers or turn into an error from its placeholder p.
 	let digest = duration_digest([10, 20, 30]);
 	let digests = vec![Some(digest.clone()), None, Some(digest.clone()), Some(digest.clone())];
-	let first = column([Value::float64(0.5), Value::float64(0.5)], ValueType::Float64);
-	let mut ps = ColumnBuilder::from_view(&ColumnView::try_from(&first).unwrap());
-	ps.push_none();
-	ps.push_value(Value::float64(1.0));
-	let ps = ps.finish("arg");
+	let ps =
+		vec![Value::float64(0.5), Value::float64(0.5), Value::none_of(ValueType::Float64), Value::float64(1.0)];
 
-	let result = call(vec![digest_column(ValueType::Duration, &digests), ps]).unwrap();
-	let out = ColumnView::try_from(&result).unwrap();
+	let out = call(vec![digest_values(ValueType::Duration, &digests), ps]).unwrap();
 
 	assert_eq!(out.len(), 4);
-	assert_eq!(out.get_value(0), digest.percentile_value(0.5).unwrap());
-	assert!(!out.is_defined(1), "a none digest must give none");
-	assert!(!out.is_defined(2), "a none p must give none");
-	assert_eq!(out.get_value(3), digest.percentile_value(1.0).unwrap());
-	assert_eq!(out.get_type(), ValueType::Option(Box::new(ValueType::Duration)));
+	assert_eq!(out[0], digest.percentile_value(0.5).unwrap());
+	assert!(is_none(&out[1]), "a none digest must give none");
+	assert!(is_none(&out[2]), "a none p must give none");
+	assert_eq!(out[3], digest.percentile_value(1.0).unwrap());
+	for answer in &out {
+		assert_eq!(answer.get_type().inner_type(), &ValueType::Duration, "every row answers in Duration");
+	}
 }
 
 #[test]
 fn a_none_p_that_is_out_of_range_underneath_is_not_checked() {
 	// The value under a none is a placeholder, so range checking it would reject valid input.
 	let digest = float_digest([1.0, 2.0]);
-	let ps = with_nulls(
-		column([Value::float64(7.0)], ValueType::Float64),
-		NullBuffer::new(BooleanBuffer::from(vec![false])),
-	)
+
+	let out = call(vec![
+		digest_values(ValueType::Float64, &[Some(digest)]),
+		vec![Value::none_of(ValueType::Float64)],
+	])
 	.unwrap();
 
-	let result = call(vec![digest_column(ValueType::Float64, &[Some(digest)]), ps]).unwrap();
-	let out = ColumnView::try_from(&result).unwrap();
-
-	assert!(!out.is_defined(0));
+	assert!(is_none(&out[0]));
 }
 
 #[test]
@@ -240,37 +227,38 @@ fn an_untyped_none_p_gives_a_none_column_typed_by_the_digest() {
 	// A literal none p carries no type, so the output type must still come from the digest.
 	let digests = vec![Some(duration_digest([1, 2])), Some(duration_digest([3]))];
 
-	let result =
-		call(vec![digest_column(ValueType::Duration, &digests), none_typed("arg", ValueType::Any, 2)]).unwrap();
-	let out = ColumnView::try_from(&result).unwrap();
+	let out = call(vec![digest_values(ValueType::Duration, &digests), vec![Value::none(), Value::none()]]).unwrap();
 
 	assert_eq!(out.len(), 2);
-	assert!(!out.is_defined(0) && !out.is_defined(1));
-	assert_eq!(out.get_type(), ValueType::Option(Box::new(ValueType::Duration)));
+	assert!(is_none(&out[0]) && is_none(&out[1]));
+	for answer in &out {
+		assert_eq!(answer, &Value::none_of(ValueType::Duration));
+	}
 }
 
 #[test]
 fn an_empty_digest_gives_a_none_typed_like_a_filled_one() {
 	let digests = vec![Some(duration_digest([])), Some(duration_digest([40]))];
 
-	let result = call(vec![
-		digest_column(ValueType::Duration, &digests),
-		column([Value::float64(0.5), Value::float64(0.5)], ValueType::Float64),
+	let out = call(vec![
+		digest_values(ValueType::Duration, &digests),
+		vec![Value::float64(0.5), Value::float64(0.5)],
 	])
 	.unwrap();
-	let out = ColumnView::try_from(&result).unwrap();
 
-	assert!(!out.is_defined(0), "an empty digest has no percentile");
-	assert_eq!(out.get_value(1), digests[1].as_ref().unwrap().percentile_value(0.5).unwrap());
-	assert_eq!(out.get_type(), ValueType::Option(Box::new(ValueType::Duration)));
+	assert!(is_none(&out[0]), "an empty digest has no percentile");
+	assert_eq!(out[1], digests[1].as_ref().unwrap().percentile_value(0.5).unwrap());
+	for answer in &out {
+		assert_eq!(answer.get_type().inner_type(), &ValueType::Duration);
+	}
 }
 
 #[test]
 fn a_raw_input_is_an_error_with_or_without_accuracy() {
 	// Outside window and aggregate no digest is built, so a raw column must not be read as one.
-	let raw = column([Value::float64(1.0)], ValueType::Float64);
-	let p = column([Value::float64(0.5)], ValueType::Float64);
-	let accuracy = column([Value::float64(0.01)], ValueType::Float64);
+	let raw = vec![Value::float64(1.0)];
+	let p = vec![Value::float64(0.5)];
+	let accuracy = vec![Value::float64(0.01)];
 
 	let err = call(vec![raw.clone(), p.clone()]).unwrap_err();
 	assert!(reason(err).contains("needs an accuracy"));
@@ -283,9 +271,9 @@ fn an_accuracy_argument_next_to_a_digest_input_is_an_error() {
 	// The digest type already fixes the accuracy, so a second one could only disagree with it.
 	let digests = vec![Some(float_digest([1.0]))];
 	let err = call(vec![
-		digest_column(ValueType::Float64, &digests),
-		column([Value::float64(0.5)], ValueType::Float64),
-		column([Value::float64(0.01)], ValueType::Float64),
+		digest_values(ValueType::Float64, &digests),
+		vec![Value::float64(0.5)],
+		vec![Value::float64(0.01)],
 	])
 	.unwrap_err();
 	assert_eq!(reason(err), "accuracy comes from the digest type, remove the argument");
@@ -294,11 +282,8 @@ fn an_accuracy_argument_next_to_a_digest_input_is_an_error() {
 #[test]
 fn a_non_numeric_p_and_a_wrong_arity_are_errors() {
 	let digests = vec![Some(float_digest([1.0]))];
-	let err = call(vec![
-		digest_column(ValueType::Float64, &digests),
-		column([Value::Utf8("half".to_string())], ValueType::Utf8),
-	])
-	.unwrap_err();
+	let err = call(vec![digest_values(ValueType::Float64, &digests), vec![Value::Utf8("half".to_string())]])
+		.unwrap_err();
 	assert!(
 		matches!(
 			err,

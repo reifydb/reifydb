@@ -2,8 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::{Array, ArrayRef, Int64Array};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::{builder::ColumnBuilder, factory};
+use reifydb_core::value::column::{builder::ColumnBuilder, factory, nulls::with_nulls};
 use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
 
 const ROWS: usize = 1000;
@@ -54,7 +55,7 @@ fn pattern(len: usize, seed: u64) -> Vec<bool> {
 }
 
 fn option_int32(values: Vec<i32>, defined: Vec<bool>) -> (FieldRef, ArrayRef) {
-	factory::int32_with_bitvec("c", values, defined)
+	masked(factory::int32("c", values), defined)
 }
 
 #[track_caller]
@@ -113,5 +114,13 @@ fn extend_from_a_view_reads_at_its_offset() {
 			thawed_values.extend([i32::MAX, 0]);
 			assert_option_rows(&thawed.finish("c"), &thawed_values, &thawed_bits, &format!("{ctx} thawed"));
 		}
+	}
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
 	}
 }

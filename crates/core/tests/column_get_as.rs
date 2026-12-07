@@ -2,8 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_value::{
 	error::ValueError,
 	value::{column_view::ColumnView, decimal::Decimal},
@@ -78,9 +79,17 @@ fn the_error_names_the_column_type_and_the_target() {
 #[test]
 fn a_none_row_and_a_row_past_the_end_read_as_none() {
 	// Only a value that exists can fail to convert, a missing one stays none.
-	let buffer = factory::int32_with_bitvec("c", [7, 0], vec![true, false]);
+	let buffer = masked(factory::int32("c", [7, 0]), vec![true, false]);
 	let buffer = view(&buffer);
 	assert_eq!(buffer.get_as::<i32>(0), Ok(Some(7)));
 	assert_eq!(buffer.get_as::<i32>(1), Ok(None));
 	assert_eq!(view(&factory::int32("c", [7])).get_as::<i32>(5), Ok(None));
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

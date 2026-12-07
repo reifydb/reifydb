@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{slice, sync::LazyLock};
+use std::{cell::RefCell, collections::VecDeque, slice, sync::LazyLock, thread};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{builder::ColumnBuilder, view::group_by::GroupId};
+use reifydb_core::value::column::view::group_by::GroupId;
 use reifydb_routine::function::{
 	math::{
 		avg::Avg,
@@ -28,7 +26,6 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
 		identity::IdentityId,
@@ -38,7 +35,7 @@ use reifydb_value::{
 
 type Finalized = (ValueType, Vec<(GroupId, Value)>);
 
-fn ctx(row_count: usize, input_types: &[ValueType]) -> FunctionContext<'_> {
+fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -46,7 +43,6 @@ fn ctx(row_count: usize, input_types: &[ValueType]) -> FunctionContext<'_> {
 	FunctionContext {
 		fragment: Fragment::internal("call"),
 		identity: IdentityId::root(),
-		row_count,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types,
@@ -65,53 +61,54 @@ fn decimal(text: &str) -> Value {
 	Value::Decimal(Decimal::parse(text).expect("the test decimal parses"))
 }
 
-fn column(value_type: &ValueType, values: &[Value]) -> (FieldRef, ArrayRef) {
-	// The column must carry the declared type, never the type a value reports for itself.
-	let mut builder = ColumnBuilder::with_capacity(value_type.clone(), values.len());
-	for value in values {
-		builder.push_value(value.clone());
-	}
-	let built = builder.finish("v");
-	assert_eq!(&ColumnView::try_from(&built).unwrap().get_type(), value_type, "the fixture column type");
-	built
+thread_local! {
+	static COLUMN_ANSWERS: RefCell<VecDeque<&'static str>> = const { RefCell::new(VecDeque::new()) };
 }
 
-fn column_form(function: &dyn Function, types: &[ValueType], args: &[Value]) -> Result<Value, String> {
-	// The column form is the reference: it reads the declared type from the 1-row columns themselves.
-	let columns: Vec<(FieldRef, ArrayRef)> =
-		types.iter().zip(args).map(|(value_type, value)| column(value_type, slice::from_ref(value))).collect();
-	let answered = function.call(&mut ctx(1, &[]), &columns).map_err(|error| error.to_string())?;
-	Ok(ColumnView::try_from(&answered).unwrap().get_value(0))
+struct ColumnAnswers;
+
+impl Drop for ColumnAnswers {
+	fn drop(&mut self) {
+		// An answer left unread means a call the column form answered is no longer compared.
+		let left = COLUMN_ANSWERS.with(|answers| answers.borrow_mut().drain(..).count());
+		if !thread::panicking() {
+			assert_eq!(left, 0, "column answers left unread");
+		}
+	}
+}
+
+fn column_answers(answers: &[&'static str]) -> ColumnAnswers {
+	COLUMN_ANSWERS.with(|queue| queue.borrow_mut().extend(answers.iter().copied()));
+	ColumnAnswers
+}
+
+fn column_answer() -> &'static str {
+	COLUMN_ANSWERS
+		.with(|answers| answers.borrow_mut().pop_front())
+		.expect("a column answer for every compared call")
 }
 
 fn value_form(function: &dyn Function, types: &[ValueType], args: &[Value]) -> Result<Value, String> {
-	function.execute_value(&mut ctx(1, types), args).map_err(|error| error.to_string())
-}
-
-fn per_batch(function: &dyn Function, value_type: &ValueType, values: &[Value]) -> Finalized {
-	// One update with the typed column, also when it has no row, is what the column form sees.
-	let mut accumulator = function.accumulator(&mut ctx(0, &[]), &[]).unwrap().expect("an aggregate");
-	let rows: Vec<(GroupId, Vec<usize>)> = match values.is_empty() {
-		true => Vec::new(),
-		false => vec![(GroupId(0), (0..values.len()).collect())],
-	};
-	accumulator.update(&[column(value_type, values)], &rows).expect("the batch update");
-	let (keys, finalized) = accumulator.finalize().expect("the batch finalize");
-	let view = ColumnView::try_from(&finalized).unwrap();
-	(view.get_type(), keys.into_iter().enumerate().map(|(row, key)| (key, view.get_value(row))).collect())
+	function.execute(&mut ctx(types), args).map_err(|error| error.to_string())
 }
 
 fn per_row(function: &dyn Function, types: &[ValueType], values: &[Value]) -> Finalized {
-	let mut accumulator = function.accumulator(&mut ctx(0, types), &[]).unwrap().expect("an aggregate");
+	let mut accumulator = function.accumulator(&mut ctx(types), &[]).unwrap().expect("an aggregate");
 	for value in values {
-		accumulator.update_value(GroupId(0), slice::from_ref(value)).expect("the row update");
+		accumulator.update(GroupId(0), slice::from_ref(value)).expect("the row update");
 	}
-	accumulator.finalize_value().expect("the row finalize")
+	accumulator.finalize().expect("the row finalize")
 }
 
 #[test]
 fn ceil_floor_and_round_per_value_raise_when_the_result_outgrows_the_declared_precision() {
 	// Without the declared type the value reports the widest precision, so 10.00 fits and no error is raised.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"function call execution failed: ceil of 9.99 is out of range for Decimal(3, 2)\")",
+		"Err(\"function call execution failed: floor of -9.99 is out of range for Decimal(3, 2)\")",
+		"Err(\"function call execution failed: round of 9.99 is out of range for Decimal(3, 2)\")",
+	]);
 	let declared = [decimal_type(3, 2)];
 	let cases: [(&dyn Function, &str, &str); 3] = [
 		(&Ceil::new(), "9.99", "ceil of 9.99 is out of range for Decimal(3, 2)"),
@@ -122,7 +119,7 @@ fn ceil_floor_and_round_per_value_raise_when_the_result_outgrows_the_declared_pr
 		let args = [decimal(input)];
 		let raised = value_form(function, &declared, &args).expect_err("the result needs four digits");
 		assert!(raised.contains(reason), "the error names the declared type: {raised}");
-		assert_eq!(Err(raised), column_form(function, &declared, &args), "{reason}");
+		assert_eq!(format!("{:?}", Err::<Value, _>(raised)), column_answer(), "{reason}");
 	}
 }
 
@@ -135,56 +132,61 @@ fn ceil_per_value_without_declared_types_keeps_the_value_precision() {
 #[test]
 fn round_per_value_of_a_none_digit_count_answers_a_none_of_the_declared_decimal() {
 	// Without the declared type the none carries the widest precision, never the column's Decimal(10, 2).
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&["Ok(None { inner: Decimal { precision: Precision(10), scale: Scale(2) } })"]);
 	let declared = [decimal_type(10, 2), optional(ValueType::Int32)];
 	let args = [decimal("1.25"), Value::none_of(ValueType::Int32)];
 	assert_eq!(value_form(&Round::new(), &declared, &args), Ok(Value::none_of(decimal_type(10, 2))));
-	assert_eq!(value_form(&Round::new(), &declared, &args), column_form(&Round::new(), &declared, &args));
+	assert_eq!(format!("{:?}", value_form(&Round::new(), &declared, &args)), column_answer());
 }
 
 #[test]
 fn a_decimal_multiply_per_value_has_the_result_type_of_the_column_form() {
 	// Without the declared types the result type is built from the widest precision: Decimal(76, 1), never
 	// Decimal(13, 1).
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&["Ok(None { inner: Decimal { precision: Precision(13), scale: Scale(1) } })"]);
 	let declared = [decimal_type(3, 1), optional(ValueType::Int32)];
 	let args = [decimal("1.5"), Value::none_of(ValueType::Int32)];
 	assert_eq!(value_form(&Mul::new(), &declared, &args), Ok(Value::none_of(decimal_type(13, 1))));
-	assert_eq!(value_form(&Mul::new(), &declared, &args), column_form(&Mul::new(), &declared, &args));
+	assert_eq!(format!("{:?}", value_form(&Mul::new(), &declared, &args)), column_answer());
 }
 
 #[test]
 fn a_decimal_multiply_per_value_computes_the_value_of_the_column_form() {
 	// A native kernel that skipped the fit to the result type would answer other digits than the column form.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&["Ok(Decimal(Decimal { unscaled: 3375, scale: 3 }))"]);
 	let declared = [decimal_type(3, 1), decimal_type(4, 2)];
 	let args = [decimal("1.5"), decimal("2.25")];
 	let answered = value_form(&Mul::new(), &declared, &args).expect("the product fits");
 	assert_eq!(answered.to_string(), "3.375");
-	assert_eq!(Ok(answered), column_form(&Mul::new(), &declared, &args));
+	assert_eq!(format!("{:?}", Ok::<_, String>(answered)), column_answer());
 }
 
 #[test]
 fn a_decimal_multiply_with_a_fallback_per_value_widens_the_result_type_like_the_column_form() {
 	// Without the fallback's declared digits the none is typed by the two operands only: Decimal(7, 3).
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&["Ok(None { inner: Decimal { precision: Precision(12), scale: Scale(4) } })"]);
 	let declared = [decimal_type(3, 1), optional(decimal_type(4, 2)), decimal_type(12, 4)];
 	let args = [decimal("1.5"), Value::none_of(decimal_type(4, 2)), decimal("7.0000")];
 	let answered = value_form(&MulDefault::new(), &declared, &args);
-	assert_eq!(answered, column_form(&MulDefault::new(), &declared, &args));
+	assert_eq!(format!("{answered:?}"), column_answer());
 	assert_eq!(answered, Ok(Value::none_of(decimal_type(12, 4))));
 }
 
 #[test]
 fn meta_type_per_value_of_a_defined_value_from_an_optional_column_says_option() {
 	// A defined value has no optional flag, so without the declared type the answer is Int4.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&["Utf8(\"Option(Int32)\")"]);
 	let declared = [optional(ValueType::Int32)];
 	let args = [Value::Int32(7)];
 	assert_eq!(value_form(&Type::new(), &declared, &args), Ok(Value::Utf8(declared[0].to_string())));
-	let mut builder = ColumnBuilder::with_capacity(declared[0].clone(), 2);
-	builder.push_value(Value::Int32(7));
-	builder.push_none();
-	let function: &dyn Function = &Type::new();
-	let answered = function.call(&mut ctx(2, &[]), &[builder.finish("v")]).expect("the column form");
 	assert_eq!(
-		value_form(&Type::new(), &declared, &args),
-		Ok(ColumnView::try_from(&answered).unwrap().get_value(0))
+		format!("{:?}", value_form(&Type::new(), &declared, &args).expect("the value form")),
+		column_answer()
 	);
 }
 
@@ -197,13 +199,18 @@ fn meta_type_per_value_without_declared_types_names_the_value_type() {
 #[test]
 fn min_and_max_per_row_finalize_with_the_declared_decimal_precision() {
 	// Without the declared type the first value sets the type, and a decimal value reports the widest precision.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"(Decimal { precision: Precision(10), scale: Scale(2) }, [(GroupId(0), Decimal(Decimal { unscaled: 150, scale: 2 }))])",
+		"(Decimal { precision: Precision(10), scale: Scale(2) }, [(GroupId(0), Decimal(Decimal { unscaled: 325, scale: 2 }))])",
+	]);
 	let declared = decimal_type(10, 2);
 	let values = [decimal("3.25"), decimal("1.50"), decimal("2.75")];
 	let cases: [(&dyn Function, &str); 2] = [(&Min::new(), "1.50"), (&Max::new(), "3.25")];
 	for (function, expected) in cases {
 		let finalized = per_row(function, slice::from_ref(&declared), &values);
 		assert_eq!(finalized, (declared.clone(), vec![(GroupId(0), decimal(expected))]));
-		assert_eq!(finalized, per_batch(function, &declared, &values));
+		assert_eq!(format!("{finalized:?}"), column_answer());
 	}
 }
 
@@ -211,11 +218,18 @@ fn min_and_max_per_row_finalize_with_the_declared_decimal_precision() {
 fn accumulators_per_row_finalize_with_the_declared_type_when_no_row_arrives() {
 	// Without the type read at creation a group-less finalize falls back to a made-up type: Float64, Int64 or
 	// Decimal(76, 6).
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"(Decimal { precision: Precision(10), scale: Scale(2) }, [])",
+		"(Decimal { precision: Precision(10), scale: Scale(2) }, [])",
+		"(Decimal { precision: Precision(76), scale: Scale(2) }, [])",
+		"(Decimal { precision: Precision(76), scale: Scale(6) }, [])",
+	]);
 	let declared = decimal_type(10, 2);
 	let cases: [&dyn Function; 4] = [&Min::new(), &Max::new(), &Sum::new(), &Avg::new()];
 	for function in cases {
 		let finalized = per_row(function, slice::from_ref(&declared), &[]);
-		assert_eq!(finalized, per_batch(function, &declared, &[]), "{}", function.info().name);
+		assert_eq!(format!("{finalized:?}"), column_answer(), "{}", function.info().name);
 		assert!(finalized.1.is_empty(), "no row makes no group");
 	}
 	assert_eq!(per_row(&Min::new(), slice::from_ref(&declared), &[]).0, declared);
@@ -234,13 +248,15 @@ fn accumulators_per_row_without_declared_types_keep_the_type_of_no_input() {
 fn stats_digest_per_row_finalizes_with_the_declared_digest_type_when_no_row_arrives() {
 	// Without the type read at creation a merge over no row answers an untyped none column, never the input digest
 	// type.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&["(Digest { inner: Duration, accuracy: 30000 }, [])"]);
 	let declared = ValueType::Digest {
 		inner: Box::new(ValueType::Duration),
 		accuracy: 30000,
 	};
 	let finalized = per_row(&StatsDigest::new(), slice::from_ref(&declared), &[]);
 	assert_eq!(finalized, (declared.clone(), Vec::new()));
-	assert_eq!(finalized, per_batch(&StatsDigest::new(), &declared, &[]));
+	assert_eq!(format!("{finalized:?}"), column_answer());
 	assert_eq!(per_row(&StatsDigest::new(), &[], &[]).0, optional(ValueType::Any));
 }
 
@@ -251,7 +267,7 @@ fn uuid_parse_per_value_names_the_declared_optional_type_in_its_type_error() {
 	let cases: [&dyn Function; 2] = [&UuidV4::new(), &UuidV7::new()];
 	for function in cases {
 		let raised = function
-			.execute_value(&mut ctx(1, &declared), &[Value::Int32(7)])
+			.execute(&mut ctx(&declared), &[Value::Int32(7)])
 			.expect_err("an integer is not a uuid text");
 		match raised {
 			RoutineError::FunctionInvalidArgumentType {

@@ -3,20 +3,14 @@
 
 pub mod loader;
 
-use std::{mem, sync::Arc};
-
-use arrow_array::{Array, ArrayRef, RecordBatch};
-use arrow_schema::{FieldRef, Schema};
-use reifydb_core::value::{
-	batch::select::take_rows,
-	column::{
-		builder::ColumnBuilder,
-		factory::{none, rename},
-	},
+use arrow_array::{Array, ArrayRef};
+use arrow_schema::FieldRef;
+use reifydb_core::value::column::{
+	builder::ColumnBuilder,
+	factory::{none, rename},
 };
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::is_constant, context::FunctionContext,
-	error::RoutineError,
+	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
 use reifydb_sdk::common::extern_wasm::marshal::{marshal_columns_to_bytes, unmarshal_columns_from_bytes};
 use reifydb_value::{
@@ -50,26 +44,6 @@ impl ExternWasmScalarFunction {
 			reason: reason.into(),
 		}
 	}
-
-	fn broadcast(
-		&self,
-		args: &[(FieldRef, ArrayRef)],
-		row_count: usize,
-	) -> Result<Vec<(FieldRef, ArrayRef)>, RoutineError> {
-		args.iter()
-			.map(|(field, array)| {
-				if !is_constant(array.len(), row_count) {
-					return Ok((field.clone(), array.clone()));
-				}
-				let batch = RecordBatch::try_new(
-					Arc::new(Schema::new(vec![field.clone()])),
-					vec![array.clone()],
-				)
-				.map_err(|e| self.err(e.to_string()))?;
-				Ok((field.clone(), take_rows(&batch, &vec![0; row_count])?.column(0).clone()))
-			})
-			.collect()
-	}
 }
 
 fn one_row_column(index: usize, value: &Value) -> (FieldRef, ArrayRef) {
@@ -94,13 +68,10 @@ impl<'a> Routine<FunctionContext<'a>> for ExternWasmScalarFunction {
 		ValueType::Any
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let args = self.broadcast(args, ctx.row_count)?;
-		let input_bytes = marshal_columns_to_bytes(&args, ctx.row_count, &[])?;
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+		let columns: Vec<(FieldRef, ArrayRef)> =
+			args.iter().enumerate().map(|(index, value)| one_row_column(index, value)).collect();
+		let input_bytes = marshal_columns_to_bytes(&columns, 1, &[])?;
 		let label = format!("WASM scalar function '{}'", self.info.name);
 
 		let output_bytes = invoke_extern_wasm_module(&self.wasm_bytes, "scalar", &input_bytes, &label)
@@ -109,19 +80,10 @@ impl<'a> Routine<FunctionContext<'a>> for ExternWasmScalarFunction {
 		let output_columns =
 			unmarshal_columns_from_bytes(&output_bytes).map_err(|e| self.err(e.to_string()))?;
 
-		match user_columns(&output_columns).next() {
-			Some((field, array)) => Ok(rename((field.clone(), array.clone()), ctx.fragment.text())),
-			None => Ok(none(ctx.fragment.text(), ctx.row_count)),
-		}
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		let columns: Vec<(FieldRef, ArrayRef)> =
-			args.iter().enumerate().map(|(index, value)| one_row_column(index, value)).collect();
-		let row_count = mem::replace(&mut ctx.row_count, 1);
-		let column = self.execute(ctx, &columns);
-		ctx.row_count = row_count;
-		let column = column?;
+		let column = match user_columns(&output_columns).next() {
+			Some((field, array)) => rename((field.clone(), array.clone()), ctx.fragment.text()),
+			None => none(ctx.fragment.text(), 1),
+		};
 		if column.1.len() != 1 {
 			return Err(RoutineError::FunctionExecutionFailed {
 				function: ctx.fragment.clone(),

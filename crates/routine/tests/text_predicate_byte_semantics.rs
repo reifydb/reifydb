@@ -3,19 +3,20 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{Array, ArrayRef};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory::utf8, nulls::with_nulls};
 use reifydb_routine::function::text::{contains::TextContains, ends_with::TextEndsWith, starts_with::TextStartsWith};
-use reifydb_routine_abi::{Routine, context::FunctionContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Function,
+	context::FunctionContext,
+	error::RoutineError,
+	value_call::{call_value, result_type},
+};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{column_view::ColumnView, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
-fn ctx(name: &str, row_count: usize) -> FunctionContext<'static> {
+fn ctx(name: &str) -> FunctionContext<'static> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -23,34 +24,36 @@ fn ctx(name: &str, row_count: usize) -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal(name),
 		identity: IdentityId::root(),
-		row_count,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],
 	}
 }
 
-fn call(
-	routine: &dyn Routine<FunctionContext<'static>>,
-	name: &str,
-	args: Vec<(FieldRef, ArrayRef)>,
-) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let row_count = args.first().map_or(0, |(_, array)| array.len());
-	routine.call(&mut ctx(name, row_count), &args)
+fn call(function: &dyn Function, name: &str, args: &[Value]) -> Result<Value, RoutineError> {
+	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
+	let declared = result_type(function, &input_types);
+	call_value(function, &mut ctx(name), args, None, &declared)
+}
+
+fn text(value: &str) -> Value {
+	Value::Utf8(value.to_string())
 }
 
 fn answers(name: &str, haystacks: &[&str], needles: &[&str]) -> Vec<String> {
-	let routine: Box<dyn Routine<FunctionContext<'static>>> = match name {
+	let function: Box<dyn Function> = match name {
 		"text::contains" => Box::new(TextContains::new()),
 		"text::starts_with" => Box::new(TextStartsWith::new()),
 		"text::ends_with" => Box::new(TextEndsWith::new()),
 		other => panic!("unknown text predicate {other}"),
 	};
-	let result =
-		call(routine.as_ref(), name, vec![utf8("arg0", haystacks.to_vec()), utf8("arg1", needles.to_vec())])
-			.unwrap();
-	let view = ColumnView::try_from(&result).unwrap();
-	(0..view.len()).map(|i| view.get_value(i).to_string()).collect()
+	haystacks
+		.iter()
+		.zip(needles.iter())
+		.map(|(haystack, needle)| {
+			call(function.as_ref(), name, &[text(haystack), text(needle)]).unwrap().to_string()
+		})
+		.collect()
 }
 
 #[test]
@@ -91,29 +94,33 @@ fn an_empty_pattern_is_true_for_every_row_in_all_three_predicates() {
 #[test]
 fn a_predicate_over_a_nullable_column_with_no_none_rows_keeps_the_column_nullable() {
 	// An all valid null buffer must survive the strip and reattach, otherwise the declared type loses its option.
-	let nullable = with_nulls(utf8("arg0", ["abc", "abd"]), NullBuffer::new(BooleanBuffer::new_set(2))).unwrap();
-	assert_eq!(ColumnView::try_from(&nullable).unwrap().get_type(), ValueType::Option(Box::new(ValueType::Utf8)));
+	let optional_utf8 = ValueType::Option(Box::new(ValueType::Utf8));
+	assert_eq!(
+		result_type(&TextContains::new(), &[optional_utf8, ValueType::Utf8]),
+		ValueType::Option(Box::new(ValueType::Bool))
+	);
 
-	let result = call(&TextContains::new(), "text::contains", vec![nullable, utf8("arg1", ["ab", "ab"])]).unwrap();
-	let view = ColumnView::try_from(&result).unwrap();
-
-	assert_eq!(view.get_type(), ValueType::Option(Box::new(ValueType::Bool)));
-	assert_eq!(view.get_value(0).to_string(), "true");
-	assert_eq!(view.get_value(1).to_string(), "true");
+	for haystack in ["abc", "abd"] {
+		let answer = call(&TextContains::new(), "text::contains", &[text(haystack), text("ab")]).unwrap();
+		assert_eq!(answer.to_string(), "true");
+	}
 }
 
 #[test]
 fn a_predicate_over_two_non_nullable_columns_answers_a_non_nullable_boolean() {
 	// A spurious null buffer on the result would change the declared type to an option and the wire bytes with it.
-	let result = call(
-		&TextContains::new(),
-		"text::contains",
-		vec![utf8("arg0", ["abc", "abd"]), utf8("arg1", ["ab", "zz"])],
-	)
-	.unwrap();
-	let view = ColumnView::try_from(&result).unwrap();
+	assert_eq!(result_type(&TextContains::new(), &[ValueType::Utf8, ValueType::Utf8]), ValueType::Bool);
 
-	assert_eq!(view.get_type(), ValueType::Bool);
-	assert_eq!(view.get_value(0).to_string(), "true");
-	assert_eq!(view.get_value(1).to_string(), "false");
+	let answers: Vec<Value> = [("abc", "ab"), ("abd", "zz")]
+		.iter()
+		.map(|(haystack, needle)| {
+			call(&TextContains::new(), "text::contains", &[text(haystack), text(needle)]).unwrap()
+		})
+		.collect();
+
+	for answer in &answers {
+		assert_eq!(answer.get_type(), ValueType::Bool, "a defined answer is never a none");
+	}
+	assert_eq!(answers[0].to_string(), "true");
+	assert_eq!(answers[1].to_string(), "false");
 }

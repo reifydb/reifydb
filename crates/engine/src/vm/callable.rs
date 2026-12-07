@@ -51,7 +51,7 @@ pub(crate) fn invoke_procedure_routine(
 		routines: &services.routines,
 		ioc: &services.ioc,
 	};
-	call.routine.call(&mut ctx, &[]).map_err(|e| e.with_context(call.fragment.clone(), true))
+	call.routine.execute(&mut ctx, &[]).map_err(|e| e.with_context(call.fragment.clone(), true))
 }
 
 pub(crate) fn enforce_call_policy(

@@ -81,7 +81,6 @@ impl GeneratorNode {
 				let mut fn_ctx = FunctionContext {
 					fragment: self.function_name.clone(),
 					identity: stored_ctx.identity,
-					row_count: 1,
 					runtime_context: &stored_ctx.services.runtime_context,
 					statement: &stored_ctx.statement,
 					input_types: &input_types,

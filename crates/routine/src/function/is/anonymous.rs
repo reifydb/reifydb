@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::bool;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -36,19 +33,7 @@ impl<'a> Routine<FunctionContext<'a>> for IsAnonymous {
 		ValueType::Bool
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let is_anonymous = ctx.identity.is_anonymous();
-		let row_count = ctx.row_count.max(1);
-		let data: Vec<bool> = vec![is_anonymous; row_count];
-
-		Ok(bool(ctx.fragment.text(), data))
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
 		Ok(Value::Bool(ctx.identity.is_anonymous()))
 	}
 }

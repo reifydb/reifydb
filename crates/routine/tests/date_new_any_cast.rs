@@ -3,18 +3,19 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::builder::ColumnBuilder;
 use reifydb_routine::function::date::new::DateNew;
-use reifydb_routine_abi::{Routine, context::FunctionContext};
+use reifydb_routine_abi::{
+	Routine,
+	context::FunctionContext,
+	value_call::{call_value, result_type},
+};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, column_view::ColumnView, identity::IdentityId},
+	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
-fn ctx() -> FunctionContext<'static> {
+fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -22,29 +23,20 @@ fn ctx() -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("date::new"),
 		identity: IdentityId::root(),
-		row_count: 1,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
-		input_types: &[],
+		input_types,
 	}
-}
-
-fn column(index: usize, value: &Value) -> (FieldRef, ArrayRef) {
-	let mut builder = ColumnBuilder::with_capacity(value.get_type(), 1);
-	builder.push_value(value.clone());
-	builder.finish(&format!("arg{index}"))
 }
 
 fn both(args: &[Value]) -> Result<Value, String> {
 	let routine = DateNew::new();
-	let columns: Vec<(FieldRef, ArrayRef)> =
-		args.iter().enumerate().map(|(index, value)| column(index, value)).collect();
-	let per_column = routine
-		.call(&mut ctx(), &columns)
-		.map(|result| ColumnView::try_from(&result).unwrap().get_value(0))
+	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
+	let declared = result_type(&routine, &input_types);
+	let per_call = call_value(&routine, &mut ctx(&input_types), args, None, &declared)
 		.map_err(|error| format!("{error:?}"));
-	let per_value = routine.execute_value(&mut ctx(), args).map_err(|error| format!("{error:?}"));
-	assert_eq!(per_value, per_column, "date::new differs between the two forms for {args:?}");
+	let per_value = routine.execute(&mut ctx(&input_types), args).map_err(|error| format!("{error:?}"));
+	assert_eq!(per_value, per_call, "date::new differs between the two forms for {args:?}");
 	per_value
 }
 

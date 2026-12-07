@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::utf8;
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
-	error::RoutineError,
+	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{
-	Value,
-	column_view::{ColumnView, ViewData},
-	container::{temporal_array::dates, varlen_array},
-	date::Date,
-	value_type::ValueType,
-};
+use reifydb_value::value::{Value, date::Date, value_type::ValueType};
 
 pub struct DateFormat {
 	info: RoutineInfo,
@@ -74,76 +64,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateFormat {
 		ValueType::Utf8
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let date_data = ColumnView::try_from(&args[0])?;
-		let fmt_data = ColumnView::try_from(&args[1])?;
-		let row_count = ctx.row_count;
-
-		let result_data = match (&date_data.data, &fmt_data.data) {
-			(
-				ViewData::Date(date_container),
-				ViewData::Utf8 {
-					container: fmt_container,
-					..
-				},
-			) => {
-				let mut result = Vec::with_capacity(row_count);
-
-				for i in 0..row_count {
-					match (
-						dates(date_container).get(row_of(date_data.len(), i)),
-						varlen_array::get(fmt_container, row_of(fmt_data.len(), i)),
-					) {
-						(Some(d), Some(fmt_str)) => {
-							let doy = compute_day_of_year(d.year(), d.month(), d.day());
-							match format_date(d.year(), d.month(), d.day(), doy, fmt_str) {
-								Ok(formatted) => {
-									result.push(formatted);
-								}
-								Err(reason) => {
-									return Err(
-										RoutineError::FunctionExecutionFailed {
-											function: ctx.fragment.clone(),
-											reason,
-										},
-									);
-								}
-							}
-						}
-						_ => {
-							result.push(String::new());
-						}
-					}
-				}
-
-				utf8(ctx.fragment.text(), result)
-			}
-			(ViewData::Date(_), _) => {
-				return Err(RoutineError::FunctionInvalidArgumentType {
-					function: ctx.fragment.clone(),
-					argument_index: 1,
-					expected: vec![ValueType::Utf8],
-					actual: fmt_data.get_type(),
-				});
-			}
-			(_, _) => {
-				return Err(RoutineError::FunctionInvalidArgumentType {
-					function: ctx.fragment.clone(),
-					argument_index: 0,
-					expected: vec![ValueType::Date],
-					actual: date_data.get_type(),
-				});
-			}
-		};
-
-		Ok(result_data)
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		match (&args[0], &args[1]) {
 			(Value::Date(d), Value::Utf8(fmt_str)) => {
 				let doy = compute_day_of_year(d.year(), d.month(), d.day());

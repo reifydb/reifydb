@@ -87,7 +87,6 @@ impl<'a> Vm<'a> {
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
-			row_count: 1,
 			runtime_context: &ctx.services.runtime_context,
 			statement: &statement,
 			input_types: &input_types,
@@ -121,7 +120,6 @@ impl<'a> Vm<'a> {
 		let mut fn_ctx = RoutineFunctionContext {
 			fragment: name.clone(),
 			identity,
-			row_count: 1,
 			runtime_context: &ctx.services.runtime_context,
 			statement: &statement,
 			input_types: &input_types,

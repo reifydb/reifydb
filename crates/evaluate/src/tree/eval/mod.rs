@@ -464,7 +464,6 @@ impl Call {
 		let mut function_ctx = FunctionContext {
 			fragment: self.fragment.clone(),
 			identity: self.identity,
-			row_count: 1,
 			runtime_context: &self.runtime_context,
 			statement,
 			input_types: &self.input_types,

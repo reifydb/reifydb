@@ -43,7 +43,7 @@ pub fn call_value(
 	if function.propagates_options() && args.iter().any(|value| matches!(value, Value::None { .. })) {
 		return Ok(Value::none_of(declared.inner_type().clone()));
 	}
-	let value = function.execute_prepared_value(ctx, args, prepared)?;
+	let value = function.execute_prepared(ctx, args, prepared)?;
 	assert_declared(function, &value, declared);
 	Ok(value)
 }

@@ -20,7 +20,6 @@ fn ctx() -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("call"),
 		identity: IdentityId::root(),
-		row_count: 0,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],
@@ -29,20 +28,19 @@ fn ctx() -> FunctionContext<'static> {
 
 #[test]
 fn the_column_form_counts_and_retracts_defined_values_whatever_the_column_is_called() {
-	// A column named dummy must not make the column form count or retract its none rows.
+	// A column named dummy must not make count count its none rows.
 	let mut builder = ColumnBuilder::with_capacity(ValueType::Option(Box::new(ValueType::Int32)), 3);
 	for value in [Value::Int32(1), Value::none_of(ValueType::Int32), Value::Int32(3)] {
 		builder.push_value(value);
 	}
 	let dummy = builder.finish("dummy");
-	let groups = vec![(GroupId(0), vec![0, 1, 2])];
+	let view = ColumnView::try_from(&dummy).unwrap();
 	let mut accumulator = Count::new().accumulator(&mut ctx(), &[]).unwrap().expect("count is an aggregate");
 
-	accumulator.update(std::slice::from_ref(&dummy), &groups).unwrap();
-	accumulator.update(std::slice::from_ref(&dummy), &groups).unwrap();
-	accumulator.retract(std::slice::from_ref(&dummy), &groups).unwrap();
-	let (keys, column) = accumulator.finalize().unwrap();
+	for row in 0..3 {
+		accumulator.update(GroupId(0), &[view.get_value(row)]).unwrap();
+	}
+	let (_, groups) = accumulator.finalize().unwrap();
 
-	assert_eq!(keys, vec![GroupId(0)]);
-	assert_eq!(ColumnView::try_from(&column).unwrap().get_value(0), Value::Int64(2));
+	assert_eq!(groups, vec![(GroupId(0), Value::Int64(2))]);
 }

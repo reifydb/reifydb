@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::utf8;
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, broadcast::row_of, context::FunctionContext,
-	error::RoutineError,
+	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 fn to_json_pretty(value: &Value, indent: usize) -> String {
 	let pad = "  ".repeat(indent);
@@ -102,21 +98,7 @@ impl<'a> Routine<FunctionContext<'a>> for JsonPretty {
 		ValueType::Utf8
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let data = ColumnView::try_from(&args[0])?;
-		let row_count = ctx.row_count;
-
-		let results: Vec<String> =
-			(0..row_count).map(|row| to_json_pretty(&data.get_value(row_of(data.len(), row)), 0)).collect();
-
-		Ok(utf8(ctx.fragment.text(), results))
-	}
-
-	fn execute_value(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		Ok(Value::Utf8(to_json_pretty(&args[0], 0)))
 	}
 }

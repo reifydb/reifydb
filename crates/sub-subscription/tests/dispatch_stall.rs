@@ -16,8 +16,6 @@ use std::{
 	thread::{self, JoinHandle, sleep},
 };
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb::{
 	Params, embedded,
 	routine::abi::{
@@ -25,13 +23,10 @@ use reifydb::{
 	},
 	testing::db::TestDb,
 };
-use reifydb_core::{
-	interface::catalog::{
-		config::ConfigKey,
-		id::subscription::SubscriptionId,
-		subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
-	},
-	value::column::factory::rename,
+use reifydb_core::interface::catalog::{
+	config::ConfigKey,
+	id::subscription::SubscriptionId,
+	subscription::{HydrationConfig, SubscribeOptions, SubscribeOutcome},
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, value_type::ValueType};
@@ -61,16 +56,12 @@ impl<'a> Routine<FunctionContext<'a>> for LatchedPass {
 		input_types[0].clone()
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	fn execute(&self, _ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		if self.latch.closed.load(Ordering::Acquire) {
 			self.latch.entered.send(()).unwrap();
 			self.latch.release.lock().recv().unwrap();
 		}
-		Ok(rename(args[0].clone(), ctx.fragment.text()))
+		Ok(args[0].clone())
 	}
 }
 

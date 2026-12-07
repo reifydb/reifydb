@@ -3,10 +3,7 @@
 
 use std::{mem, sync::LazyLock};
 
-use reifydb_core::value::column::{
-	factory::{float64, from_many},
-	view::group_by::GroupId,
-};
+use reifydb_core::value::column::view::group_by::GroupId;
 use reifydb_routine::function::stats::digest::StatsDigest;
 use reifydb_routine_abi::{Accumulator, Function, LiteralArgument, LiteralKind, context::FunctionContext};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
@@ -24,7 +21,6 @@ fn ctx() -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("stats::digest"),
 		identity: IdentityId::root(),
-		row_count: 0,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],
@@ -40,8 +36,7 @@ fn accumulator() -> Box<dyn Accumulator> {
 }
 
 fn add(accumulator: &mut Box<dyn Accumulator>, value: f64) -> usize {
-	let column = float64("x", vec![value]);
-	accumulator.update(&[column], &vec![(GroupId(0), vec![0])]).unwrap();
+	accumulator.update(GroupId(0), &[Value::float64(value)]).unwrap();
 	accumulator.heap_size()
 }
 
@@ -70,8 +65,7 @@ fn digest(inner: ValueType, accuracy: u32, value: Value) -> Value {
 }
 
 fn merge(accumulator: &mut Box<dyn Accumulator>, digest: Value) -> Result<(), ValueError> {
-	let column = from_many("x", digest, 1);
-	accumulator.update(&[column], &vec![(GroupId(0), vec![0])]).map_err(ValueError::from)
+	accumulator.update(GroupId(0), &[digest]).map_err(ValueError::from)
 }
 
 #[test]

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{slice::from_ref, sync::LazyLock};
+use std::{cell::RefCell, collections::VecDeque, slice::from_ref, sync::LazyLock, thread};
 
-use reifydb_core::value::column::factory::from_many;
 use reifydb_routine::function::{
 	blob::{b58::BlobB58, b64::BlobB64, b64url::BlobB64url, hex::BlobHex, utf8::BlobUtf8},
 	crypto::sha256::CryptoSha256,
@@ -26,7 +25,7 @@ use reifydb_routine_abi::{Function, Routine, context::FunctionContext, error::Ro
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
 fn ctx<'a>(runtime: &'a RuntimeContext, identity: IdentityId) -> FunctionContext<'a> {
@@ -36,28 +35,43 @@ fn ctx<'a>(runtime: &'a RuntimeContext, identity: IdentityId) -> FunctionContext
 	FunctionContext {
 		fragment: Fragment::internal("routine"),
 		identity,
-		row_count: 1,
 		runtime_context: runtime,
 		statement: &STATEMENT,
 		input_types: &[],
 	}
 }
 
-fn column_form(function: &dyn Function, identity: IdentityId, args: &[Value]) -> Result<Value, String> {
-	// The error is kept as its debug text, otherwise the expected list of a type error is not compared.
-	let runtime = RuntimeContext::testing(0, 0);
-	let columns: Vec<_> = args
-		.iter()
-		.enumerate()
-		.map(|(index, value)| from_many(&format!("arg{index}"), value.clone(), 1))
-		.collect();
-	let column = function.call(&mut ctx(&runtime, identity), &columns).map_err(|error| format!("{error:?}"))?;
-	Ok(ColumnView::try_from(&column).unwrap().get_value(0))
+thread_local! {
+	static COLUMN_ANSWERS: RefCell<VecDeque<&'static str>> = const { RefCell::new(VecDeque::new()) };
+}
+
+struct ColumnAnswers;
+
+impl Drop for ColumnAnswers {
+	fn drop(&mut self) {
+		// An answer left unread means a call the column form answered is no longer compared.
+		let left = COLUMN_ANSWERS.with(|answers| answers.borrow_mut().drain(..).count());
+		if !thread::panicking() {
+			assert_eq!(left, 0, "column answers left unread");
+		}
+	}
+}
+
+fn column_answers(answers: &[&'static str]) -> ColumnAnswers {
+	COLUMN_ANSWERS.with(|queue| queue.borrow_mut().extend(answers.iter().copied()));
+	ColumnAnswers
+}
+
+fn column_answer() -> &'static str {
+	COLUMN_ANSWERS
+		.with(|answers| answers.borrow_mut().pop_front())
+		.expect("a column answer for every compared call")
 }
 
 fn value_form(function: &dyn Function, identity: IdentityId, args: &[Value]) -> Result<Value, String> {
+	// The error is kept as its debug text, otherwise the expected list of a type error is not compared.
 	let runtime = RuntimeContext::testing(0, 0);
-	function.execute_value(&mut ctx(&runtime, identity), args).map_err(|error| format!("{error:?}"))
+	function.execute(&mut ctx(&runtime, identity), args).map_err(|error| format!("{error:?}"))
 }
 
 fn text(value: &str) -> Value {
@@ -65,13 +79,9 @@ fn text(value: &str) -> Value {
 }
 
 fn same(function: &dyn Function, args: &[Value]) -> Result<Value, String> {
-	let column = column_form(function, IdentityId::root(), args);
 	let value = value_form(function, IdentityId::root(), args);
 	let name = &function.info().name;
-	assert_eq!(value, column, "{name} with {args:?}");
-	if let (Ok(value), Ok(column)) = (&value, &column) {
-		assert_eq!(value.get_type(), column.get_type(), "{name} with {args:?}");
-	}
+	assert_eq!(format!("{value:?}"), column_answer(), "{name} with {args:?}");
 	value
 }
 
@@ -108,6 +118,153 @@ fn pair_text_routines() -> Vec<Box<dyn Function>> {
 #[test]
 fn one_text_argument_routines_answer_like_the_column_form() {
 	// A per-value body that drifts from the column body (bytes for chars, trim side, case) changes query results.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Int32(0))",
+		"Ok(Int32(97))",
+		"Ok(Int32(32))",
+		"Ok(Int32(223))",
+		"Ok(Int32(100))",
+		"Ok(Int32(51))",
+		"Ok(Int32(97))",
+		"Ok(Int32(97))",
+		"Ok(Int32(102))",
+		"Ok(Int32(0))",
+		"Ok(Int32(1))",
+		"Ok(Int32(17))",
+		"Ok(Int32(1))",
+		"Ok(Int32(8))",
+		"Ok(Int32(6))",
+		"Ok(Int32(8))",
+		"Ok(Int32(7))",
+		"Ok(Int32(9))",
+		"Ok(Int32(0))",
+		"Ok(Int32(1))",
+		"Ok(Int32(21))",
+		"Ok(Int32(2))",
+		"Ok(Int32(8))",
+		"Ok(Int32(6))",
+		"Ok(Int32(8))",
+		"Ok(Int32(7))",
+		"Ok(Int32(9))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"a\"))",
+		"Ok(Utf8(\"  grüße ünïcode  \"))",
+		"Ok(Utf8(\"ß\"))",
+		"Ok(Utf8(\"deadbeef\"))",
+		"Ok(Utf8(\"3yze7d\"))",
+		"Ok(Utf8(\"agvsbg8=\"))",
+		"Ok(Utf8(\"agvsbg8\"))",
+		"Ok(Utf8(\"from a::b\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"A\"))",
+		"Ok(Utf8(\"  GRÜSSE ÜNÏCODE  \"))",
+		"Ok(Utf8(\"SS\"))",
+		"Ok(Utf8(\"DEADBEEF\"))",
+		"Ok(Utf8(\"3YZE7D\"))",
+		"Ok(Utf8(\"AGVSBG8=\"))",
+		"Ok(Utf8(\"AGVSBG8\"))",
+		"Ok(Utf8(\"FROM A::B\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"a\"))",
+		"Ok(Utf8(\"  edocïnÜ eßürG  \"))",
+		"Ok(Utf8(\"ß\"))",
+		"Ok(Utf8(\"feebdaed\"))",
+		"Ok(Utf8(\"d7eZy3\"))",
+		"Ok(Utf8(\"=8GbsVGa\"))",
+		"Ok(Utf8(\"8GbsVGa\"))",
+		"Ok(Utf8(\"b::a morf\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"a\"))",
+		"Ok(Utf8(\"Grüße Ünïcode\"))",
+		"Ok(Utf8(\"ß\"))",
+		"Ok(Utf8(\"deadbeef\"))",
+		"Ok(Utf8(\"3yZe7d\"))",
+		"Ok(Utf8(\"aGVsbG8=\"))",
+		"Ok(Utf8(\"aGVsbG8\"))",
+		"Ok(Utf8(\"from a::b\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"a\"))",
+		"Ok(Utf8(\"Grüße Ünïcode  \"))",
+		"Ok(Utf8(\"ß\"))",
+		"Ok(Utf8(\"deadbeef\"))",
+		"Ok(Utf8(\"3yZe7d\"))",
+		"Ok(Utf8(\"aGVsbG8=\"))",
+		"Ok(Utf8(\"aGVsbG8\"))",
+		"Ok(Utf8(\"from a::b\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"a\"))",
+		"Ok(Utf8(\"  Grüße Ünïcode\"))",
+		"Ok(Utf8(\"ß\"))",
+		"Ok(Utf8(\"deadbeef\"))",
+		"Ok(Utf8(\"3yZe7d\"))",
+		"Ok(Utf8(\"aGVsbG8=\"))",
+		"Ok(Utf8(\"aGVsbG8\"))",
+		"Ok(Utf8(\"from a::b\"))",
+		"Ok(Blob(Blob([])))",
+		"Ok(Blob(Blob([97])))",
+		"Ok(Blob(Blob([32, 32, 71, 114, 195, 188, 195, 159, 101, 32, 195, 156, 110, 195, 175, 99, 111, 100, 101, 32, 32])))",
+		"Ok(Blob(Blob([195, 159])))",
+		"Ok(Blob(Blob([100, 101, 97, 100, 98, 101, 101, 102])))",
+		"Ok(Blob(Blob([51, 121, 90, 101, 55, 100])))",
+		"Ok(Blob(Blob([97, 71, 86, 115, 98, 71, 56, 61])))",
+		"Ok(Blob(Blob([97, 71, 86, 115, 98, 71, 56])))",
+		"Ok(Blob(Blob([102, 114, 111, 109, 32, 97, 58, 58, 98])))",
+		"Ok(Blob(Blob([])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_001\\\", rql: None, message: \\\"Invalid hexadecimal string: 'a'\\\", column: None, fragment: Internal { text: \\\"a\\\" }, label: Some(\\\"Invalid hex characters found\\\"), help: Some(\\\"Hex strings should only contain 0-9, a-f, A-F characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_001\\\", rql: None, message: \\\"Invalid hexadecimal string: '  Grüße Ünïcode  '\\\", column: None, fragment: Internal { text: \\\"  Grüße Ünïcode  \\\" }, label: Some(\\\"Invalid hex characters found\\\"), help: Some(\\\"Hex strings should only contain 0-9, a-f, A-F characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_001\\\", rql: None, message: \\\"Invalid hexadecimal string: 'ß'\\\", column: None, fragment: Internal { text: \\\"ß\\\" }, label: Some(\\\"Invalid hex characters found\\\"), help: Some(\\\"Hex strings should only contain 0-9, a-f, A-F characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([222, 173, 190, 239])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_001\\\", rql: None, message: \\\"Invalid hexadecimal string: '3yZe7d'\\\", column: None, fragment: Internal { text: \\\"3yZe7d\\\" }, label: Some(\\\"Invalid hex characters found\\\"), help: Some(\\\"Hex strings should only contain 0-9, a-f, A-F characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_001\\\", rql: None, message: \\\"Invalid hexadecimal string: 'aGVsbG8='\\\", column: None, fragment: Internal { text: \\\"aGVsbG8=\\\" }, label: Some(\\\"Invalid hex characters found\\\"), help: Some(\\\"Hex strings should only contain 0-9, a-f, A-F characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_001\\\", rql: None, message: \\\"Invalid hexadecimal string: 'aGVsbG8'\\\", column: None, fragment: Internal { text: \\\"aGVsbG8\\\" }, label: Some(\\\"Invalid hex characters found\\\"), help: Some(\\\"Hex strings should only contain 0-9, a-f, A-F characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_001\\\", rql: None, message: \\\"Invalid hexadecimal string: 'from a::b'\\\", column: None, fragment: Internal { text: \\\"from a::b\\\" }, label: Some(\\\"Invalid hex characters found\\\"), help: Some(\\\"Hex strings should only contain 0-9, a-f, A-F characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([])))",
+		"Ok(Blob(Blob([33])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_005\\\", rql: None, message: \\\"Invalid base58 string: '  Grüße Ünïcode  '\\\", column: None, fragment: Internal { text: \\\"  Grüße Ünïcode  \\\" }, label: Some(\\\"Invalid base58 encoding found\\\"), help: Some(\\\"Base58 strings should only contain 1-9, A-H, J-N, P-Z, a-k, m-z characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_005\\\", rql: None, message: \\\"Invalid base58 string: 'ß'\\\", column: None, fragment: Internal { text: \\\"ß\\\" }, label: Some(\\\"Invalid base58 encoding found\\\"), help: Some(\\\"Base58 strings should only contain 1-9, A-H, J-N, P-Z, a-k, m-z characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([73, 152, 51, 92, 233, 44])))",
+		"Ok(Blob(Blob([116, 101, 115, 116])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_005\\\", rql: None, message: \\\"Invalid base58 string: 'aGVsbG8='\\\", column: None, fragment: Internal { text: \\\"aGVsbG8=\\\" }, label: Some(\\\"Invalid base58 encoding found\\\"), help: Some(\\\"Base58 strings should only contain 1-9, A-H, J-N, P-Z, a-k, m-z characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([1, 38, 221, 164, 158, 101])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_005\\\", rql: None, message: \\\"Invalid base58 string: 'from a::b'\\\", column: None, fragment: Internal { text: \\\"from a::b\\\" }, label: Some(\\\"Invalid base58 encoding found\\\"), help: Some(\\\"Base58 strings should only contain 1-9, A-H, J-N, P-Z, a-k, m-z characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([])))",
+		"Ok(Blob(Blob([])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_002\\\", rql: None, message: \\\"Invalid base64 string: '  Grüße Ünïcode  '\\\", column: None, fragment: Internal { text: \\\"  Grüße Ünïcode  \\\" }, label: Some(\\\"Invalid base64 encoding found\\\"), help: Some(\\\"Base64 strings should only contain A-Z, a-z, 0-9, +, / and = padding\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_002\\\", rql: None, message: \\\"Invalid base64 string: 'ß'\\\", column: None, fragment: Internal { text: \\\"ß\\\" }, label: Some(\\\"Invalid base64 encoding found\\\"), help: Some(\\\"Base64 strings should only contain A-Z, a-z, 0-9, +, / and = padding\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([117, 230, 157, 109, 231, 159])))",
+		"Ok(Blob(Blob([223, 38, 94, 237])))",
+		"Ok(Blob(Blob([104, 101, 108, 108, 111])))",
+		"Ok(Blob(Blob([104, 101, 108, 108, 111])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_002\\\", rql: None, message: \\\"Invalid base64 string: 'from a::b'\\\", column: None, fragment: Internal { text: \\\"from a::b\\\" }, label: Some(\\\"Invalid base64 encoding found\\\"), help: Some(\\\"Base64 strings should only contain A-Z, a-z, 0-9, +, / and = padding\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([])))",
+		"Ok(Blob(Blob([])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_003\\\", rql: None, message: \\\"Invalid base64url string: '  Grüße Ünïcode  '\\\", column: None, fragment: Internal { text: \\\"  Grüße Ünïcode  \\\" }, label: Some(\\\"Invalid base64url encoding found\\\"), help: Some(\\\"Base64url strings should only contain A-Z, a-z, 0-9, -, _ characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_003\\\", rql: None, message: \\\"Invalid base64url string: 'ß'\\\", column: None, fragment: Internal { text: \\\"ß\\\" }, label: Some(\\\"Invalid base64url encoding found\\\"), help: Some(\\\"Base64url strings should only contain A-Z, a-z, 0-9, -, _ characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([117, 230, 157, 109, 231, 159])))",
+		"Ok(Blob(Blob([223, 38, 94, 237])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_003\\\", rql: None, message: \\\"Invalid base64url string: 'aGVsbG8='\\\", column: None, fragment: Internal { text: \\\"aGVsbG8=\\\" }, label: Some(\\\"Invalid base64url encoding found\\\"), help: Some(\\\"Base64url strings should only contain A-Z, a-z, 0-9, -, _ characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Blob(Blob([104, 101, 108, 108, 111])))",
+		"Err(\"Wrapped(ValueError(Diagnostic { code: \\\"BLOB_003\\\", rql: None, message: \\\"Invalid base64url string: 'from a::b'\\\", column: None, fragment: Internal { text: \\\"from a::b\\\" }, label: Some(\\\"Invalid base64url encoding found\\\"), help: Some(\\\"Base64url strings should only contain A-Z, a-z, 0-9, -, _ characters\\\"), notes: [], cause: None, operator_chain: None }))\")",
+		"Ok(Utf8(\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"))",
+		"Ok(Utf8(\"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"))",
+		"Ok(Utf8(\"d4351b0ab926c8a66d091b32d36c1c4b0cf60ff4ac0a2ae93029696b112c7c5b\"))",
+		"Ok(Utf8(\"cd3a7e92a9114307055e4a0583acd6549ec3bb6d7c10ecc6ce11ae3d76b3d7db\"))",
+		"Ok(Utf8(\"2baf1f40105d9501fe319a8ec463fdf4325a2a5df445adf3f572f626253678c9\"))",
+		"Ok(Utf8(\"2b014b912fefa2043cf9d8aff41bd96c846a0045a4269a82d75b2b7fa5e32adf\"))",
+		"Ok(Utf8(\"333d6b3a3c1f5db6c9bdda5939b136986d170f4649172a68368d54ecb44c2ff2\"))",
+		"Ok(Utf8(\"499f7be5356c270a820bced10f881623a2c625479f8e0d94d5e8dcacfd2a15d9\"))",
+		"Ok(Utf8(\"888e69aa5f530f20ef950a44e4699a6405d6b013ec98d9351175d4b342308239\"))",
+		"Ok(Utf8(\"0x99aa06d3014798d86001c324468d497f\"))",
+		"Ok(Utf8(\"0x57c914f69eb2c5584455c989e3667a2e\"))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"Error AST_001\\\\n  Unexpected character 'ü' at line 1, column 5\\\\n\\\\nHELP\\\\n  Check syntax and token format\\\\n\\\\n\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"Error AST_001\\\\n  Unexpected character 'ß' at line 1, column 1\\\\n\\\\nHELP\\\\n  Check syntax and token format\\\\n\\\\n\\\" }\")",
+		"Ok(Utf8(\"0x2be5f525453bb91e91676501616ac288\"))",
+		"Ok(Utf8(\"0x9ecdc3ca6092a74319ba73eb2529c9de\"))",
+		"Ok(Utf8(\"0x1b55fe52b490813c3bbcc11bb6271ce0\"))",
+		"Ok(Utf8(\"0x01b65795f6e08c4794c335c6a7378613\"))",
+		"Ok(Utf8(\"0x5362ad015fe5a8adaf6571337c6bb0ba\"))",
+	]);
 	let inputs = ["", "a", "  Grüße Ünïcode  ", "ß", "deadbeef", "3yZe7d", "aGVsbG8=", "aGVsbG8", "from a::b"];
 	for function in single_text_routines() {
 		for input in inputs {
@@ -119,6 +276,25 @@ fn one_text_argument_routines_answer_like_the_column_form() {
 #[test]
 fn one_text_argument_routines_refuse_a_number_like_the_column_form() {
 	// A wrong argument index or expected list in the per-value error points the user at the wrong argument.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+	]);
 	for function in single_text_routines() {
 		let error = same(function.as_ref(), &[Value::Int32(7)]).expect_err("an int32 is not text");
 		assert!(error.contains("FunctionInvalidArgumentType"), "{error}");
@@ -128,6 +304,37 @@ fn one_text_argument_routines_refuse_a_number_like_the_column_form() {
 #[test]
 fn two_text_argument_routines_answer_like_the_column_form() {
 	// An index counted in bytes, or an empty pattern answered differently, changes results on non-ascii text.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Bool(true))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(true))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(false))",
+		"Ok(Bool(false))",
+		"Ok(Int32(0))",
+		"Ok(Int32(0))",
+		"Ok(Int32(-1))",
+		"Ok(Int32(3))",
+		"Ok(Int32(0))",
+		"Ok(Int32(-1))",
+		"Ok(Int32(1))",
+	]);
 	let pairs =
 		[("", ""), ("abc", ""), ("", "a"), ("Grüße", "ße"), ("Grüße", "Gr"), ("Grüße", "x"), ("aXbXc", "X")];
 	for function in pair_text_routines() {
@@ -140,6 +347,21 @@ fn two_text_argument_routines_answer_like_the_column_form() {
 #[test]
 fn two_text_argument_routines_name_the_wrong_argument_like_the_column_form() {
 	// The first argument is reported before the second; a swapped order names the wrong argument.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+	]);
 	for function in pair_text_routines() {
 		for args in [
 			[Value::Int32(1), text("a")],
@@ -155,6 +377,16 @@ fn two_text_argument_routines_name_the_wrong_argument_like_the_column_form() {
 #[test]
 fn replace_and_concat_answer_like_the_column_form() {
 	// The argument checked first decides which index the error names; a different order changes the message.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Utf8(\"a+b+c\"))",
+		"Ok(Utf8(\"-a-b-c-\"))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
+		"Ok(Utf8(\"aß\"))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Utf8], actual: Int32 }\")",
+	]);
 	let replace = TextReplace::new();
 	assert_eq!(same(&replace, &[text("a-b-c"), text("-"), text("+")]), Ok(text("a+b+c")));
 	assert_eq!(same(&replace, &[text("abc"), text(""), text("-")]), Ok(text("-a-b-c-")));
@@ -174,6 +406,20 @@ fn replace_and_concat_answer_like_the_column_form() {
 #[test]
 fn substring_answers_like_the_column_form() {
 	// A start that is not an integer reads as 0 in the column form; raising an error there would change results.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Utf8(\"ell\"))",
+		"Ok(Utf8(\"ll\"))",
+		"Ok(Utf8(\"he\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"üß\"))",
+		"Ok(Utf8(\"he\"))",
+		"Ok(Utf8(\"\"))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"9223372036854775807 is out of range for Int32\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int32\\\" }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+	]);
 	let substring = TextSubstring::new();
 	assert_eq!(same(&substring, &[text("hello"), Value::Int32(1), Value::Int32(3)]), Ok(text("ell")));
 	assert_eq!(same(&substring, &[text("hello"), Value::Int32(-3), Value::Int32(2)]), Ok(text("ll")));
@@ -194,6 +440,17 @@ fn substring_answers_like_the_column_form() {
 #[test]
 fn repeat_answers_like_the_column_form() {
 	// A wide count narrowed by a plain cast wraps around and repeats a wrong number of times.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Utf8(\"ababab\"))",
+		"Ok(Utf8(\"\"))",
+		"Ok(Utf8(\"\"))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int64\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"18446744073709551615 is out of range for Int64\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"-170141183460469231731687303715884105728 is out of range for Int64\\\" }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+	]);
 	let repeat = TextRepeat::new();
 	assert_eq!(same(&repeat, &[text("ab"), Value::Uint128(3)]), Ok(text("ababab")));
 	assert_eq!(same(&repeat, &[text("ab"), Value::Int8(-1)]), Ok(text("")));
@@ -209,6 +466,31 @@ fn repeat_answers_like_the_column_form() {
 #[test]
 fn pad_answers_like_the_column_form() {
 	// The pad argument is checked before the text and the length; another order names another argument.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Utf8(\"xyxab\"))",
+		"Ok(Utf8(\"ßßßGrüße\"))",
+		"Ok(Utf8(\"ab\"))",
+		"Ok(Utf8(\"ab\"))",
+		"Ok(Utf8(\"\"))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Uint64 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Int128 }\")",
+		"Ok(Utf8(\"abxyx\"))",
+		"Ok(Utf8(\"Grüßeßßß\"))",
+		"Ok(Utf8(\"ab\"))",
+		"Ok(Utf8(\"ab\"))",
+		"Ok(Utf8(\"\"))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Uint64 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64], actual: Int128 }\")",
+		"Ok(Utf8(\"xyxab\"))",
+		"Ok(Utf8(\"abxyx\"))",
+	]);
 	for function in [&TextPadLeft::new() as &dyn Function, &TextPadRight::new()] {
 		same(function, &[text("ab"), Value::Int32(5), text("xy")]).unwrap();
 		same(function, &[text("Grüße"), Value::Uint8(8), text("ß")]).unwrap();
@@ -232,6 +514,16 @@ fn pad_answers_like_the_column_form() {
 #[test]
 fn char_answers_like_the_column_form() {
 	// A code point that is no character must stay an error, otherwise a broken text value is stored.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Utf8(\"ß\"))",
+		"Ok(Utf8(\"A\"))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"-1 is not a character code point\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"55296 is not a character code point\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"4294967295 is not a character code point\\\" }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32], actual: Uint64 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32], actual: Utf8 }\")",
+	]);
 	let char = TextChar::new();
 	assert_eq!(same(&char, &[Value::Int32(223)]), Ok(text("ß")));
 	assert_eq!(same(&char, &[Value::Uint8(65)]), Ok(text("A")));
@@ -246,6 +538,35 @@ fn char_answers_like_the_column_form() {
 #[test]
 fn format_bytes_answers_like_the_column_form() {
 	// A unit base or a sign lost in the per-value form prints a wrong size.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Utf8(\"0 B\"))",
+		"Ok(Utf8(\"-1.5 KiB\"))",
+		"Ok(Utf8(\"1 KiB\"))",
+		"Ok(Utf8(\"-8192 PiB\"))",
+		"Ok(Utf8(\"255 B\"))",
+		"Ok(Utf8(\"1000 B\"))",
+		"Ok(Utf8(\"4 GiB\"))",
+		"Ok(Utf8(\"-1 B\"))",
+		"Ok(Utf8(\"1.5 KiB\"))",
+		"Ok(Utf8(\"-2.38 MiB\"))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Int128 }\")",
+		"Ok(Utf8(\"0 B\"))",
+		"Ok(Utf8(\"-1.54 KB\"))",
+		"Ok(Utf8(\"1.02 KB\"))",
+		"Ok(Utf8(\"-9223.37 PB\"))",
+		"Ok(Utf8(\"255 B\"))",
+		"Ok(Utf8(\"1 KB\"))",
+		"Ok(Utf8(\"4.29 GB\"))",
+		"Ok(Utf8(\"-1 B\"))",
+		"Ok(Utf8(\"1.54 KB\"))",
+		"Ok(Utf8(\"-2.5 MB\"))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Utf8 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Uint8, Uint16, Uint32, Uint64, Float32, Float64, Decimal { precision: Precision(76), scale: Scale(10) }], actual: Int128 }\")",
+		"Ok(Utf8(\"1.5 KiB\"))",
+		"Ok(Utf8(\"1.5 KB\"))",
+	]);
 	for function in [&FormatBytes::new() as &dyn Function, &FormatBytesSi::new()] {
 		for bytes in [
 			Value::Int8(0),
@@ -271,6 +592,20 @@ fn format_bytes_answers_like_the_column_form() {
 #[test]
 fn json_routines_answer_like_the_column_form() {
 	// A json value built without its any wrapper has another type than the routine declares.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Any(List([Int32(1), Utf8(\"a\")])))",
+		"Ok(Any(Record([(\"a\", Int32(1)), (\"b\", Utf8(\"x\"))])))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"json::object requires an even number of arguments (key-value pairs)\\\" }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 2, expected: [Utf8], actual: Int32 }\")",
+		"Ok(Utf8(\"{\\\"a\\\\\\\"b\\\": [1, null], \\\"c\\\": \\\"x\\\\\\\\y\\\"}\"))",
+		"Ok(Utf8(\"7\"))",
+		"Ok(Utf8(\"\\\"q\\\\\\\"\\\"\"))",
+		"Ok(Utf8(\"{\\n  \\\"a\\\\\\\"b\\\": [\\n    1,\\n    null\\n  ],\\n  \\\"c\\\": \\\"x\\\\\\\\y\\\"\\n}\"))",
+		"Ok(Utf8(\"7\"))",
+		"Ok(Utf8(\"\\\"q\\\\\\\"\\\"\"))",
+		"Ok(Utf8(\"7\"))",
+	]);
 	let array = JsonArray::new();
 	assert_eq!(value_form(&array, IdentityId::root(), &[]), Ok(Value::Any(Box::new(Value::List(vec![])))));
 	assert_eq!(
@@ -308,6 +643,24 @@ fn json_routines_answer_like_the_column_form() {
 #[test]
 fn is_routines_answer_like_the_column_form() {
 	// These routines see none arguments themselves; a none answered with a none would drop rows from filters.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Any], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 1, expected: [Any], actual: Int32 }\")",
+	]);
 	let none = IsNone::new();
 	let some = IsSome::new();
 	for (value, is_none) in [
@@ -334,11 +687,19 @@ fn is_routines_answer_like_the_column_form() {
 #[test]
 fn identity_routines_answer_like_the_column_form() {
 	// The anonymous identity answers a none of identity id; any other none type breaks the declared column type.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(IdentityId(IdentityId(Uuid7(ffffffff-ffff-7fff-bfff-ffffffffffff))))",
+		"Ok(Bool(true))",
+		"Ok(Bool(false))",
+		"Ok(None { inner: IdentityId })",
+		"Ok(Bool(false))",
+		"Ok(Bool(true))",
+	]);
 	for identity in [IdentityId::root(), IdentityId::anonymous()] {
 		for function in [&Id::new() as &dyn Function, &IsRoot::new(), &IsAnonymous::new()] {
-			let column = column_form(function, identity, &[]);
 			let value = value_form(function, identity, &[]);
-			assert_eq!(value, column, "{}", function.info().name);
+			assert_eq!(format!("{value:?}"), column_answer(), "{}", function.info().name);
 		}
 	}
 	assert_eq!(value_form(&Id::new(), IdentityId::anonymous(), &[]), Ok(Value::none_of(ValueType::IdentityId)));
@@ -350,31 +711,32 @@ fn identity_routines_answer_like_the_column_form() {
 #[test]
 fn flow_to_json_refuses_other_input_like_the_column_form() {
 	// Input that is no blob must stay an execution failure, never an empty text.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"flow_node::to_json only supports Blob input\\\" }\")",
+	]);
 	let to_json = OperatorDefToJson::new();
 	let not_a_blob = same(&to_json, &[text("x")]).expect_err("text is not a blob");
 	assert!(not_a_blob.contains("only supports Blob input"), "{not_a_blob}");
 }
 
-fn uuids(function: &dyn Function, seed: u64, count: usize) -> (Vec<Value>, Vec<Value>) {
-	let column_runtime = RuntimeContext::testing(1_700_000_000_000, seed);
-	let mut column_ctx = ctx(&column_runtime, IdentityId::root());
-	column_ctx.row_count = count;
-	let column = function.call(&mut column_ctx, &[]).unwrap();
-	let view = ColumnView::try_from(&column).unwrap();
-	let from_columns = (0..count).map(|row| view.get_value(row)).collect();
-
+fn uuids(function: &dyn Function, seed: u64, count: usize) -> Vec<Value> {
 	let value_runtime = RuntimeContext::testing(1_700_000_000_000, seed);
 	let mut value_ctx = ctx(&value_runtime, IdentityId::root());
-	let from_values = (0..count).map(|_| function.execute_value(&mut value_ctx, &[]).unwrap()).collect();
-	(from_columns, from_values)
+	(0..count).map(|_| function.execute(&mut value_ctx, &[]).unwrap()).collect()
 }
 
 #[test]
 fn uuid_routines_draw_once_per_value_from_the_shared_rng() {
 	// One draw too many or too few per value shifts every later uuid of a seeded run.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"[Uuid4(Uuid4(a2242722-6377-4c86-bd51-ad3f130af08a)), Uuid4(Uuid4(d13451de-7160-4fa2-b230-76fd782de967)), Uuid4(Uuid4(ea9f11f8-dfb0-4a08-a881-0f9ea39c3a6a)), Uuid4(Uuid4(fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9))]",
+		"[Uuid7(Uuid7(018bcfe5-6800-7224-a722-6377cc867d51)), Uuid7(Uuid7(018bcfe5-6800-730a-b08a-d13451de7160)), Uuid7(Uuid7(018bcfe5-6800-7230-b6fd-782de967ea9f)), Uuid7(Uuid7(018bcfe5-6800-7fb0-8a08-a8810f9ea39c))]",
+	]);
 	for function in [&UuidV4::new() as &dyn Function, &UuidV7::new()] {
-		let (from_columns, from_values) = uuids(function, 42, 4);
-		assert_eq!(from_values, from_columns, "{}", function.info().name);
+		let from_values = uuids(function, 42, 4);
+		assert_eq!(format!("{from_values:?}"), column_answer(), "{}", function.info().name);
 		assert_ne!(from_values[0], from_values[1], "{}", function.info().name);
 	}
 }
@@ -382,6 +744,23 @@ fn uuid_routines_draw_once_per_value_from_the_shared_rng() {
 #[test]
 fn uuid_routines_parse_text_like_the_column_form() {
 	// A text none answers a uuid none; a wrong version or a broken text must stay an error.
+	// Column form answers at 9e0748cb71, one per compared call in call order.
+	let _column = column_answers(&[
+		"Ok(Uuid4(Uuid4(fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9)))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"expected UUID v4, got v7\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"invalid UUID string 'not-a-uuid': invalid character: found `n` at 0\\\" }\")",
+		"Ok(None { inner: Uuid4 })",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Any) }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Int32) }\")",
+		"Ok(Uuid7(Uuid7(018f4e5c-7a3b-7c1d-8e9f-0a1b2c3d4e5f)))",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"expected UUID v7, got v4\\\" }\")",
+		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"routine\\\" }, reason: \\\"invalid UUID string 'not-a-uuid': invalid character: found `n` at 0\\\" }\")",
+		"Ok(None { inner: Uuid7 })",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Int32 }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Any) }\")",
+		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"routine\\\" }, argument_index: 0, expected: [Utf8], actual: Option(Int32) }\")",
+	]);
 	let v4 = "fb780859-e8d8-47bc-b7b7-8e2f9b8d68d9";
 	let v7 = "018f4e5c-7a3b-7c1d-8e9f-0a1b2c3d4e5f";
 	for (function, own, other, none) in [
@@ -405,7 +784,7 @@ fn uuid_routines_parse_text_like_the_column_form() {
 fn value_form_errors_keep_the_routine_error_variants() {
 	// A type error turned into an execution failure changes the error code from FUNCTION_004 to FUNCTION_007.
 	let runtime = RuntimeContext::testing(0, 0);
-	let error = TextUpper::new().execute_value(&mut ctx(&runtime, IdentityId::root()), &[Value::Int32(1)]);
+	let error = TextUpper::new().execute(&mut ctx(&runtime, IdentityId::root()), &[Value::Int32(1)]);
 	assert!(
 		matches!(
 			&error,

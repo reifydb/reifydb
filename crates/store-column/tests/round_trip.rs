@@ -36,7 +36,7 @@ use reifydb_value::{
 		blob::Blob,
 		column_view::ColumnView,
 		constraint::{bytes::FieldBytes, precision::Precision, scale::Scale},
-		container::{digest_array::digest_array, primitive, varlen_array},
+		container::{digest_array::digest_array, varlen_array},
 		date::Date,
 		datetime::DateTime,
 		decimal::Decimal,
@@ -207,7 +207,7 @@ fn only_column(batch: &RecordBatch) -> Column {
 }
 
 fn placeholder_int32() -> Column {
-	factory::int32_with_bitvec("c", [1, 99, 3, 4], bits(&[true, false, true, true]))
+	masked(factory::int32("c", [1, 99, 3, 4]), bits(&[true, false, true, true]))
 }
 
 fn placeholder_batch() -> RecordBatch {
@@ -389,89 +389,105 @@ fn option_kind_fixtures() -> Vec<(&'static str, Column)> {
 		("option_bool", factory::bool_with_bitvec("c", [true, false, true], vec![true, false, true])),
 		("option_float32", factory::float32_with_bitvec("c", [1.5, 0.0, f32::MIN], vec![true, false, true])),
 		("option_float64", factory::float64_with_bitvec("c", [-2.25, 0.0, f64::MAX], vec![true, false, true])),
-		("option_int8", factory::int8_with_bitvec("c", [i8::MIN, 0, i8::MAX], vec![true, false, true])),
-		("option_int16", factory::int16_with_bitvec("c", [i16::MIN, 0, i16::MAX], vec![true, false, true])),
-		("option_int64", factory::int64_with_bitvec("c", [i64::MIN, 0, i64::MAX], vec![true, false, true])),
-		("option_uint8", factory::uint8_with_bitvec("c", [1, 0, u8::MAX], vec![true, false, true])),
-		("option_uint16", factory::uint16_with_bitvec("c", [1, 0, u16::MAX], vec![true, false, true])),
-		("option_uint32", factory::uint32_with_bitvec("c", [1, 0, u32::MAX], vec![true, false, true])),
+		("option_int8", masked(factory::int8("c", [i8::MIN, 0, i8::MAX]), vec![true, false, true])),
+		("option_int16", masked(factory::int16("c", [i16::MIN, 0, i16::MAX]), vec![true, false, true])),
+		("option_int64", masked(factory::int64("c", [i64::MIN, 0, i64::MAX]), vec![true, false, true])),
+		("option_uint8", masked(factory::uint8("c", [1, 0, u8::MAX]), vec![true, false, true])),
+		("option_uint16", masked(factory::uint16("c", [1, 0, u16::MAX]), vec![true, false, true])),
+		("option_uint32", masked(factory::uint32("c", [1, 0, u32::MAX]), vec![true, false, true])),
 		("option_uint64", factory::uint64_with_bitvec("c", [1, 0, u64::MAX], vec![true, false, true])),
 		(
 			"option_date",
-			factory::date_with_bitvec(
-				"c",
-				[
-					Date::from_ymd(1900, 2, 28).unwrap(),
-					Date::default(),
-					Date::from_ymd(2026, 9, 22).unwrap(),
-				],
+			masked(
+				factory::date(
+					"c",
+					[
+						Date::from_ymd(1900, 2, 28).unwrap(),
+						Date::default(),
+						Date::from_ymd(2026, 9, 22).unwrap(),
+					],
+				),
 				vec![true, false, true],
 			),
 		),
 		(
 			"option_datetime",
-			factory::datetime_with_bitvec(
-				"c",
-				[
-					DateTime::from_nanos(1),
-					DateTime::default(),
-					DateTime::from_nanos(1_758_500_000_123_456_789),
-				],
+			masked(
+				factory::datetime(
+					"c",
+					[
+						DateTime::from_nanos(1),
+						DateTime::default(),
+						DateTime::from_nanos(1_758_500_000_123_456_789),
+					],
+				),
 				vec![true, false, true],
 			),
 		),
 		(
 			"option_time",
-			factory::time_with_bitvec(
-				"c",
-				[
-					Time::from_hms_nano(1, 2, 3, 4).unwrap(),
-					Time::default(),
-					Time::from_hms_nano(23, 59, 59, 999_999_999).unwrap(),
-				],
+			masked(
+				factory::time(
+					"c",
+					[
+						Time::from_hms_nano(1, 2, 3, 4).unwrap(),
+						Time::default(),
+						Time::from_hms_nano(23, 59, 59, 999_999_999).unwrap(),
+					],
+				),
 				vec![true, false, true],
 			),
 		),
 		(
 			"option_duration",
-			factory::duration_with_bitvec(
-				"c",
-				[
-					Duration::new(1, 2, 3).unwrap(),
-					Duration::default(),
-					Duration::new(-14, -30, -86_400_000_000_000).unwrap(),
-				],
+			masked(
+				factory::duration(
+					"c",
+					[
+						Duration::new(1, 2, 3).unwrap(),
+						Duration::default(),
+						Duration::new(-14, -30, -86_400_000_000_000).unwrap(),
+					],
+				),
 				vec![true, false, true],
 			),
 		),
 		(
 			"option_uuid4",
-			factory::uuid4_with_bitvec(
-				"c",
-				[Uuid4(Uuid::from_u128(0x0123_4567_89ab_4cde_8f01_2345_6789_abcd)), Uuid4::default()],
+			masked(
+				factory::uuid4(
+					"c",
+					[
+						Uuid4(Uuid::from_u128(0x0123_4567_89ab_4cde_8f01_2345_6789_abcd)),
+						Uuid4::default(),
+					],
+				),
 				vec![true, false],
 			),
 		),
 		(
 			"option_uuid7",
-			factory::uuid7_with_bitvec("c", [Uuid7(uuid7_bits(5)), Uuid7::default()], vec![true, false]),
+			masked(factory::uuid7("c", [Uuid7(uuid7_bits(5)), Uuid7::default()]), vec![true, false]),
 		),
 		(
 			"option_identity_id",
-			factory::identityid_with_bitvec(
-				"c",
-				[
-					IdentityId(Uuid7(Uuid::from_u128(0x0000_0000_0001_7000_8000_0000_0000_0000))),
-					IdentityId::default(),
-				],
+			masked(
+				factory::identityid(
+					"c",
+					[
+						IdentityId(Uuid7(Uuid::from_u128(
+							0x0000_0000_0001_7000_8000_0000_0000_0000,
+						))),
+						IdentityId::default(),
+					],
+				),
 				vec![true, false],
 			),
 		),
 		(
 			"option_blob",
-			factory::blob_with_bitvec(
-				"c",
-				[Blob::new(vec![0, 255, 7]), Blob::default(), Blob::new(vec![])],
+			masked(
+				factory::blob("c", [Blob::new(vec![0, 255, 7]), Blob::default(), Blob::new(vec![])]),
 				vec![true, false, true],
 			),
 		),
@@ -496,9 +512,15 @@ fn dictionary_fixtures() -> Vec<(&'static str, Column)> {
 	vec![(
 		"option_dictionary_id_with_dictionary",
 		with_dictionary_id(
-			factory::dictionary_id_with_bitvec(
-				"c",
-				[DictionaryEntryId::U4(7), DictionaryEntryId::default(), DictionaryEntryId::U8(9)],
+			masked(
+				factory::dictionary_id(
+					"c",
+					[
+						DictionaryEntryId::U4(7),
+						DictionaryEntryId::default(),
+						DictionaryEntryId::U8(9),
+					],
+				),
 				vec![true, false, true],
 			),
 			DictionaryId(42),
@@ -649,17 +671,23 @@ fn wide_int_and_dictionary_fixtures() -> Vec<(&'static str, Column)> {
 		),
 		(
 			"option_int128_with_none_row",
-			factory::int128_with_bitvec("c", [i128::MIN, 0, i128::MAX], vec![true, false, true]),
+			masked(factory::int128("c", [i128::MIN, 0, i128::MAX]), vec![true, false, true]),
 		),
 		(
 			"option_uint128_with_none_row",
-			factory::uint128_with_bitvec("c", [1, 0, u128::MAX], vec![true, false, true]),
+			masked(factory::uint128("c", [1, 0, u128::MAX]), vec![true, false, true]),
 		),
 		(
 			"option_dictionary_id_with_none_row",
-			factory::dictionary_id_with_bitvec(
-				"c",
-				[DictionaryEntryId::U4(7), DictionaryEntryId::default(), DictionaryEntryId::U8(9)],
+			masked(
+				factory::dictionary_id(
+					"c",
+					[
+						DictionaryEntryId::U4(7),
+						DictionaryEntryId::default(),
+						DictionaryEntryId::U8(9),
+					],
+				),
 				vec![true, false, true],
 			),
 		),
@@ -691,11 +719,13 @@ fn bignum_any_and_digest_fixtures() -> Vec<(&'static str, Column)> {
 		),
 		(
 			"option_decimal_with_none_row",
-			factory::decimal_with_bitvec(
-				"c",
-				Precision::MAX,
-				Scale::new(2),
-				["1.50".parse::<Decimal>().unwrap(), Decimal::default()],
+			masked(
+				factory::decimal(
+					"c",
+					Precision::MAX,
+					Scale::new(2),
+					["1.50".parse::<Decimal>().unwrap(), Decimal::default()],
+				),
 				vec![true, false],
 			),
 		),
@@ -830,7 +860,7 @@ fn nullable_column(ty: ValueType, bytes_max: Option<FieldBytes>, array: ArrayRef
 
 fn all_valid_int32(values: Vec<i32>) -> ArrayRef {
 	let len = values.len();
-	Arc::new(primitive::attach_nulls(Int32Array::from(values), Some(NullBuffer::new_valid(len))))
+	Arc::new(Int32Array::new(values.into(), Some(NullBuffer::new_valid(len))))
 }
 
 fn all_valid_utf8(values: Vec<&str>) -> ArrayRef {
@@ -940,5 +970,13 @@ fn masked_utf8(
 	match bitvec.has_false() {
 		true => with_nulls(factory::utf8(name, data), NullBuffer::new(bitvec)).unwrap(),
 		false => factory::utf8(name, data),
+	}
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
 	}
 }

@@ -3,8 +3,10 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::column::factory;
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks},
 	compress::Compressor,
@@ -97,9 +99,8 @@ fn fixture(bounds: &[usize]) -> Arc<BlockData> {
 			factory::datetime(SystemColumn::CreatedAt.name(), rows.clone().map(created_at)),
 			factory::utf8("label", rows.clone().map(label)),
 			factory::datetime(SystemColumn::UpdatedAt.name(), rows.clone().map(updated_at)),
-			factory::int32_with_bitvec(
-				"maybe",
-				rows.clone().map(|i| -value(i)),
+			masked(
+				factory::int32("maybe", rows.clone().map(|i| -value(i))),
 				rows.clone().map(defined).collect::<Vec<_>>(),
 			),
 			factory::datetime(SystemColumn::Time.name(), rows.clone().map(time)),
@@ -181,4 +182,12 @@ fn a_batch_keeps_its_rows_after_the_block_is_dropped() {
 	drop(data);
 	assert_batch_rows(&batch, 0, BATCH);
 	assert_batch_rows(&second, BATCH, 2 * BATCH);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

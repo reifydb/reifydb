@@ -22,10 +22,9 @@ use reifydb_value::value::{
 		decimal_array::decimal_array,
 		dictionary_array::dictionary_array,
 		digest_array::digest_array,
-		fixed_array, primitive,
 		temporal_array::{date_array, datetime_array, duration_array, time_array},
 		uuid_array::{identityid_array, uuid4_array, uuid7_array},
-		varlen_array::{self, blob_array},
+		varlen_array::blob_array,
 		wide_int_array::wide_array,
 	},
 	date::Date,
@@ -76,11 +75,20 @@ where
 }
 
 macro_rules! native_factory {
-	($name:ident, $name_bv:ident, $arrow:ty, $t:ty, $value_type:expr, $canonical:expr) => {
+	($name:ident, $arrow:ty, $t:ty, $value_type:expr, $canonical:expr) => {
 		pub fn $name(name: &str, data: impl IntoIterator<Item = $t>) -> (FieldRef, ArrayRef) {
 			let values = data.into_iter().map($canonical).collect::<Vec<_>>();
 			column(name, $value_type, native::<$arrow>(values, None))
 		}
+	};
+	($name:ident, $arrow:ty, $t:ty, $value_type:expr) => {
+		native_factory!($name, $arrow, $t, $value_type, |v| v);
+	};
+}
+
+macro_rules! native_factory_with_bitvec {
+	($name:ident, $name_bv:ident, $arrow:ty, $t:ty, $value_type:expr, $canonical:expr) => {
+		native_factory!($name, $arrow, $t, $value_type, $canonical);
 
 		pub fn $name_bv(
 			name: &str,
@@ -93,25 +101,15 @@ macro_rules! native_factory {
 		}
 	};
 	($name:ident, $name_bv:ident, $arrow:ty, $t:ty, $value_type:expr) => {
-		native_factory!($name, $name_bv, $arrow, $t, $value_type, |v| v);
+		native_factory_with_bitvec!($name, $name_bv, $arrow, $t, $value_type, |v| v);
 	};
 }
 
 macro_rules! built_factory {
-	($name:ident, $name_bv:ident, $t:ty, $value_type:expr, $build:expr, $attach:path) => {
+	($name:ident, $t:ty, $value_type:expr, $build:expr) => {
 		pub fn $name(name: &str, data: impl IntoIterator<Item = $t>) -> (FieldRef, ArrayRef) {
 			let values = data.into_iter().collect::<Vec<_>>();
 			column(name, $value_type, Arc::new($build(values)))
-		}
-
-		pub fn $name_bv(
-			name: &str,
-			data: impl IntoIterator<Item = $t>,
-			bitvec: impl Into<BooleanBuffer>,
-		) -> (FieldRef, ArrayRef) {
-			let values = data.into_iter().collect::<Vec<_>>();
-			let nulls = validity(values.len(), bitvec);
-			column(name, $value_type, Arc::new($attach($build(values), nulls)))
 		}
 	};
 }
@@ -131,49 +129,28 @@ pub fn bool_with_bitvec(
 	column(name, ValueType::Bool, Arc::new(bool_array::attach_nulls(BooleanArray::from(values), nulls)))
 }
 
-native_factory!(float32, float32_with_bitvec, Float32Type, f32, ValueType::Float32, OrderedF32::canonical);
-native_factory!(float64, float64_with_bitvec, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
-native_factory!(int8, int8_with_bitvec, Int8Type, i8, ValueType::Int8);
-native_factory!(int16, int16_with_bitvec, Int16Type, i16, ValueType::Int16);
-native_factory!(int32, int32_with_bitvec, Int32Type, i32, ValueType::Int32);
-native_factory!(int64, int64_with_bitvec, Int64Type, i64, ValueType::Int64);
-native_factory!(uint8, uint8_with_bitvec, UInt8Type, u8, ValueType::Uint8);
-native_factory!(uint16, uint16_with_bitvec, UInt16Type, u16, ValueType::Uint16);
-native_factory!(uint32, uint32_with_bitvec, UInt32Type, u32, ValueType::Uint32);
-native_factory!(uint64, uint64_with_bitvec, UInt64Type, u64, ValueType::Uint64);
+native_factory_with_bitvec!(float32, float32_with_bitvec, Float32Type, f32, ValueType::Float32, OrderedF32::canonical);
+native_factory_with_bitvec!(float64, float64_with_bitvec, Float64Type, f64, ValueType::Float64, OrderedF64::canonical);
+native_factory!(int8, Int8Type, i8, ValueType::Int8);
+native_factory!(int16, Int16Type, i16, ValueType::Int16);
+native_factory!(int32, Int32Type, i32, ValueType::Int32);
+native_factory!(int64, Int64Type, i64, ValueType::Int64);
+native_factory!(uint8, UInt8Type, u8, ValueType::Uint8);
+native_factory!(uint16, UInt16Type, u16, ValueType::Uint16);
+native_factory!(uint32, UInt32Type, u32, ValueType::Uint32);
+native_factory_with_bitvec!(uint64, uint64_with_bitvec, UInt64Type, u64, ValueType::Uint64);
 
-built_factory!(int128, int128_with_bitvec, i128, ValueType::Int128, wide_array, fixed_array::attach_nulls);
-built_factory!(uint128, uint128_with_bitvec, u128, ValueType::Uint128, wide_array, fixed_array::attach_nulls);
-built_factory!(date, date_with_bitvec, Date, ValueType::Date, date_array, primitive::attach_nulls);
-built_factory!(datetime, datetime_with_bitvec, DateTime, ValueType::DateTime, datetime_array, primitive::attach_nulls);
-built_factory!(time, time_with_bitvec, Time, ValueType::Time, time_array, primitive::attach_nulls);
-built_factory!(duration, duration_with_bitvec, Duration, ValueType::Duration, duration_array, primitive::attach_nulls);
-built_factory!(uuid4, uuid4_with_bitvec, Uuid4, ValueType::Uuid4, uuid4_array, fixed_array::attach_nulls);
-built_factory!(uuid7, uuid7_with_bitvec, Uuid7, ValueType::Uuid7, uuid7_array, fixed_array::attach_nulls);
-built_factory!(
-	identityid,
-	identityid_with_bitvec,
-	IdentityId,
-	ValueType::IdentityId,
-	identityid_array,
-	fixed_array::attach_nulls
-);
-built_factory!(
-	dictionary_id,
-	dictionary_id_with_bitvec,
-	DictionaryEntryId,
-	ValueType::DictionaryId,
-	dictionary_array,
-	fixed_array::attach_nulls
-);
-built_factory!(
-	blob,
-	blob_with_bitvec,
-	Blob,
-	ValueType::Blob,
-	|values: Vec<Blob>| blob_array(&values),
-	varlen_array::attach_nulls
-);
+built_factory!(int128, i128, ValueType::Int128, wide_array);
+built_factory!(uint128, u128, ValueType::Uint128, wide_array);
+built_factory!(date, Date, ValueType::Date, date_array);
+built_factory!(datetime, DateTime, ValueType::DateTime, datetime_array);
+built_factory!(time, Time, ValueType::Time, time_array);
+built_factory!(duration, Duration, ValueType::Duration, duration_array);
+built_factory!(uuid4, Uuid4, ValueType::Uuid4, uuid4_array);
+built_factory!(uuid7, Uuid7, ValueType::Uuid7, uuid7_array);
+built_factory!(identityid, IdentityId, ValueType::IdentityId, identityid_array);
+built_factory!(dictionary_id, DictionaryEntryId, ValueType::DictionaryId, dictionary_array);
+built_factory!(blob, Blob, ValueType::Blob, |values: Vec<Blob>| blob_array(&values));
 
 pub fn int32_optional(name: &str, data: impl IntoIterator<Item = Option<i32>>) -> (FieldRef, ArrayRef) {
 	let (values, valid): (Vec<i32>, Vec<bool>) =
@@ -200,25 +177,6 @@ pub fn decimal(
 	let array = decimal_array(precision, scale, data);
 	let value_type = ValueType::decimal(array.precision(), array.scale());
 	column(name, value_type, array.into_array())
-}
-
-pub fn decimal_with_bitvec(
-	name: &str,
-	precision: Precision,
-	scale: Scale,
-	data: impl IntoIterator<Item = Decimal>,
-	bitvec: impl Into<BooleanBuffer>,
-) -> (FieldRef, ArrayRef) {
-	let values = data.into_iter().collect::<Vec<_>>();
-	let nulls = validity(values.len(), bitvec);
-	let array = decimal_array(precision, scale, &values);
-	let value_type = ValueType::decimal(array.precision(), array.scale());
-	let array = array.into_array();
-	let array = match nulls {
-		Some(nulls) => with_validity(array, nulls),
-		None => array,
-	};
-	column(name, value_type, array)
 }
 
 pub fn any(name: &str, data: impl IntoIterator<Item = Value>) -> (FieldRef, ArrayRef) {

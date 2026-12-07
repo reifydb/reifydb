@@ -183,12 +183,6 @@ pub enum RoutineError {
 	#[error(transparent)]
 	Queue(#[from] QueueError),
 
-	#[error("operation '{op}' is not supported by accumulator '{accumulator}'")]
-	Unsupported {
-		op: &'static str,
-		accumulator: &'static str,
-	},
-
 	#[error(transparent)]
 	Wrapped(Box<ValueError>),
 }
@@ -387,24 +381,6 @@ impl IntoDiagnostic for RoutineError {
 				}
 			}
 			RoutineError::Queue(err) => err.into_diagnostic(),
-			RoutineError::Unsupported {
-				op,
-				accumulator,
-			} => Diagnostic {
-				code: "ACCUMULATOR_001".to_string(),
-				rql: None,
-				message: format!(
-					"operation '{}' is not supported by accumulator '{}'",
-					op, accumulator
-				),
-				column: None,
-				fragment: Fragment::none(),
-				label: Some("unsupported operation".to_string()),
-				help: None,
-				notes: vec![],
-				cause: None,
-				operator_chain: None,
-			},
 			RoutineError::Wrapped(err) => *err.0,
 		}
 	}

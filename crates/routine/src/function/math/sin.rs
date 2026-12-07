@@ -1,19 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::float64_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_value::value::{
-	Value,
-	column_view::ColumnView,
-	value_type::{ValueType, input_types::InputTypes},
-};
+use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::function::{math::value::numeric_f64, support::numeric::numeric_to_f64};
+use crate::function::math::value::numeric_f64;
 
 pub struct Sin {
 	info: RoutineInfo,
@@ -42,43 +35,7 @@ impl<'a> Routine<FunctionContext<'a>> for Sin {
 		ValueType::Float64
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let data = ColumnView::try_from(&args[0])?;
-		let row_count = ctx.row_count;
-
-		if !data.get_type().is_number() {
-			return Err(RoutineError::FunctionInvalidArgumentType {
-				function: ctx.fragment.clone(),
-				argument_index: 0,
-				expected: InputTypes::numeric().expected_at(0).to_vec(),
-				actual: data.get_type(),
-			});
-		}
-
-		let mut result = Vec::with_capacity(row_count);
-		let mut res_bitvec = Vec::with_capacity(row_count);
-
-		for i in 0..row_count {
-			match numeric_to_f64(&data, i) {
-				Some(v) => {
-					result.push(v.sin());
-					res_bitvec.push(true);
-				}
-				None => {
-					result.push(0.0);
-					res_bitvec.push(false);
-				}
-			}
-		}
-
-		Ok(float64_with_bitvec(ctx.fragment.text(), result, res_bitvec))
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
 		Ok(Value::float64(numeric_f64(ctx, &args[0], 0)?.sin()))
 	}
 }

@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
-use arrow_array::{Array, ArrayRef, Float64Array, cast::AsArray, types::Float64Type};
-use arrow_schema::{DataType, Field, FieldRef};
 use reifydb_routine::function::math::sin::Sin;
-use reifydb_routine_abi::{Function, context::FunctionContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Function,
+	context::FunctionContext,
+	error::RoutineError,
+	value_call::{call_value, result_type},
+};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
-use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
+use reifydb_value::{
+	fragment::Fragment,
+	value::{Value, identity::IdentityId, value_type::ValueType},
+};
 
-fn ctx(row_count: usize) -> FunctionContext<'static> {
+fn ctx(input_types: &[ValueType]) -> FunctionContext<'_> {
 	static RUNTIME: LazyLock<RuntimeContext> = LazyLock::new(|| RuntimeContext::testing(0, 0));
 	static STATEMENT: LazyLock<StatementContext> = LazyLock::new(|| StatementContext {
 		time: RUNTIME.clock.now(),
@@ -18,31 +24,34 @@ fn ctx(row_count: usize) -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("math"),
 		identity: IdentityId::root(),
-		row_count,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
-		input_types: &[],
+		input_types,
 	}
 }
 
-fn call(function: impl Function, args: Vec<(FieldRef, ArrayRef)>) -> Result<(FieldRef, ArrayRef), RoutineError> {
-	let row_count = args.first().map_or(0, |(_, array)| array.len());
-	function.call(&mut ctx(row_count), &args)
+fn call(function: impl Function, args: Vec<Value>) -> Result<Value, RoutineError> {
+	let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
+	let declared = result_type(&function, &input_types);
+	call_value(&function, &mut ctx(&input_types), &args, None, &declared)
 }
 
-fn raw_float64(values: Vec<f64>) -> (FieldRef, ArrayRef) {
-	// The factory would turn a -0.0 input into 0.0, so the input is built raw to reach the routine as -0.0.
-	(Arc::new(Field::new("arg0", DataType::Float64, false)), Arc::new(Float64Array::from(values)))
+fn raw_float64(value: f64) -> Value {
+	// The value constructor turns a -0.0 into 0.0, so the input can no longer reach the routine as -0.0.
+	Value::float64(value)
 }
 
-fn f64_bits(array: &ArrayRef) -> Vec<u64> {
-	array.as_primitive::<Float64Type>().values().iter().map(|v| v.to_bits()).collect()
+fn f64_bits(value: &Value) -> u64 {
+	match value {
+		Value::Float64(v) => v.value().to_bits(),
+		other => panic!("expected a Float64 value, got {other:?}"),
+	}
 }
 
 #[test]
 fn sin_of_negative_zero_gives_positive_zero() {
 	// IEEE sin keeps the sign of -0.0, so the routine output must canonicalize or compare splits zero.
-	let (_, out) = call(Sin::new(), vec![raw_float64(vec![-0.0])]).unwrap();
-	assert_eq!(out.null_count(), 0);
-	assert_eq!(f64_bits(&out), vec![0.0f64.to_bits()]);
+	let out = call(Sin::new(), vec![raw_float64(-0.0)]).unwrap();
+	assert!(!matches!(out, Value::None { .. }));
+	assert_eq!(f64_bits(&out), 0.0f64.to_bits());
 }

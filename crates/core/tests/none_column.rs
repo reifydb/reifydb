@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::BooleanBuffer;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::{
 	batch::{batch, combine::append},
-	column::{builder::ColumnBuilder, factory, scatter::scatter_merge},
+	column::{builder::ColumnBuilder, factory, nulls::with_nulls, scatter::scatter_merge},
 };
 use reifydb_value::value::{Value, column_view::ColumnView, system_columns::column_view, value_type::ValueType};
 
@@ -91,7 +91,7 @@ fn scatter_merging_a_none_column_with_an_option_int32_column_gives_option_int32_
 	// Otherwise a none branch next to an int32 branch builds from the untyped side and panics on the first int32.
 	let then_mask = BooleanBuffer::from(vec![true, false, true]);
 	let else_mask = BooleanBuffer::from(vec![false, true, false]);
-	let int32 = factory::int32_with_bitvec("c", [7, 8, 9], vec![true, true, false]);
+	let int32 = masked(factory::int32("c", [7, 8, 9]), vec![true, true, false]);
 	let int32 = view(&int32);
 	let nones = factory::none("c", 3);
 	let nones = view(&nones);
@@ -106,4 +106,12 @@ fn scatter_merging_a_none_column_with_an_option_int32_column_gives_option_int32_
 	assert_eq!(values(&none_then), [none.clone(), Value::Int32(8), none.clone()]);
 	assert_eq!(int32_then.get_type(), option_of(ValueType::Int32));
 	assert_eq!(values(&int32_then), [Value::Int32(7), none.clone(), none]);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

@@ -253,7 +253,7 @@ fn int128_keeps_its_values_and_data_type_through_every_op() {
 	assert_int128(&fresh.finish("c"), &[i128::MIN]);
 
 	assert_int128(&factory::none_typed("c", ValueType::Int128, 2), &[0, 0]);
-	assert_int128(&factory::int128_with_bitvec("c", [4, 0], vec![true, false]), &[4, 0]);
+	assert_int128(&masked(factory::int128("c", [4, 0]), vec![true, false]), &[4, 0]);
 	assert_eq!(view(&buffer).get_as::<i128>(2), Ok(Some(i128::MAX)));
 	assert_eq!(view(&buffer).get_value(0), Value::Int128(i128::MIN));
 }
@@ -300,10 +300,18 @@ fn uint128_keeps_values_above_i128_max_and_its_data_type() {
 	assert_uint128(&fresh.finish("c"), &[u128::MAX]);
 
 	assert_uint128(&factory::none_typed("c", ValueType::Uint128, 2), &[0, 0]);
-	assert_uint128(&factory::uint128_with_bitvec("c", [u128::MAX, 0], vec![true, false]), &[u128::MAX, 0]);
+	assert_uint128(&masked(factory::uint128("c", [u128::MAX, 0]), vec![true, false]), &[u128::MAX, 0]);
 	assert_eq!(view(&buffer).get_value(3), Value::Uint128(u128::MAX));
 	assert_eq!(view(&buffer).get_as::<u128>(3), Ok(Some(u128::MAX)));
 	assert_eq!(view(&buffer).get_as::<i128>(3).unwrap_err().code, "CONV_004");
 	assert_eq!(view(&buffer).get_as::<u64>(1).unwrap_err().code, "CONV_004");
 	assert_eq!(view(&buffer).as_string(3), u128::MAX.to_string());
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

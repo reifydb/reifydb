@@ -4,6 +4,7 @@
 use std::str::FromStr;
 
 use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{
@@ -13,7 +14,10 @@ use reifydb_core::{
 		reference::ColumnExpression,
 	},
 	interface::identifier::ColumnIdentifier,
-	value::{batch::batch, column::factory},
+	value::{
+		batch::batch,
+		column::{factory, nulls::with_nulls},
+	},
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -195,7 +199,7 @@ fn an_optional_branch_still_pairs_with_its_bare_type() {
 	let ctx = base.with_eval(
 		four_row_ctx(vec![
 			ints("bare", [1, 2, 3, 4]),
-			factory::int32_with_bitvec("opt", [9, 8, 7, 6], vec![true, false, true, true]),
+			masked(factory::int32("opt", [9, 8, 7, 6]), vec![true, false, true, true]),
 		]),
 		4,
 	);
@@ -319,4 +323,12 @@ fn combining_boolean_columns_of_different_lengths_is_an_error() {
 	let result = combine_bool_columns(left, right, Fragment::internal("and"), |l, r| l && r);
 
 	assert!(result.is_err(), "a right side shorter than the left must be an error, got {:?}", result.map(|c| c.1));
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

@@ -3,9 +3,7 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{factory::from_one, view::group_by::GroupId};
+use reifydb_core::value::column::view::group_by::GroupId;
 use reifydb_routine::function::stats::digest::StatsDigest;
 use reifydb_routine_abi::{Accumulator, Function, context::FunctionContext, error::RoutineError};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
@@ -22,7 +20,6 @@ fn ctx() -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("stats::digest"),
 		identity: IdentityId::root(),
-		row_count: 0,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],
@@ -33,14 +30,10 @@ fn accumulator() -> Box<dyn Accumulator> {
 	StatsDigest::new().accumulator(&mut ctx(), &[]).unwrap().expect("stats::digest is an aggregate")
 }
 
-fn digest_column(inner: ValueType, accuracy: u32, value: Value) -> Vec<(FieldRef, ArrayRef)> {
+fn digest_value(inner: ValueType, accuracy: u32, value: Value) -> Vec<Value> {
 	let mut digest = Digest::new(inner, accuracy).unwrap();
 	digest.add_value(&value).unwrap();
-	vec![from_one("x", Value::Digest(Box::new(digest)))]
-}
-
-fn one_group() -> Vec<(GroupId, Vec<usize>)> {
-	vec![(GroupId(0), vec![0])]
+	vec![Value::Digest(Box::new(digest))]
 }
 
 fn assert_merge_mismatch(result: Result<(), RoutineError>, message: &str) {
@@ -57,10 +50,10 @@ fn assert_merge_mismatch(result: Result<(), RoutineError>, message: &str) {
 fn merging_digests_with_different_accuracy_fails() {
 	// One output column can never hold two digest types, so a second accuracy into the same group must be rejected.
 	let mut acc = accumulator();
-	acc.update(&digest_column(ValueType::Float64, 10_000, Value::float64(1.5)), &one_group()).unwrap();
+	acc.update(GroupId(0), &digest_value(ValueType::Float64, 10_000, Value::float64(1.5))).unwrap();
 
 	assert_merge_mismatch(
-		acc.update(&digest_column(ValueType::Float64, 50_000, Value::float64(7.0)), &one_group()),
+		acc.update(GroupId(0), &digest_value(ValueType::Float64, 50_000, Value::float64(7.0))),
 		"cannot merge Digest(Float64, 0.01) with Digest(Float64, 0.05)",
 	);
 }
@@ -69,10 +62,10 @@ fn merging_digests_with_different_accuracy_fails() {
 fn merging_digests_with_different_input_types_fails() {
 	// An int32 digest and a float64 digest must not merge, or the output column would hold two digest types.
 	let mut acc = accumulator();
-	acc.update(&digest_column(ValueType::Int32, 10_000, Value::Int32(3)), &one_group()).unwrap();
+	acc.update(GroupId(0), &digest_value(ValueType::Int32, 10_000, Value::Int32(3))).unwrap();
 
 	assert_merge_mismatch(
-		acc.update(&digest_column(ValueType::Float64, 10_000, Value::float64(7.0)), &one_group()),
+		acc.update(GroupId(0), &digest_value(ValueType::Float64, 10_000, Value::float64(7.0))),
 		"cannot merge Digest(Int32, 0.01) with Digest(Float64, 0.01)",
 	);
 }

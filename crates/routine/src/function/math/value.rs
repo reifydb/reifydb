@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::value::column::factory::from_one;
-use reifydb_routine_abi::{Routine, bridge::ValueBridge, context::FunctionContext, error::RoutineError};
+use reifydb_routine_abi::{context::FunctionContext, error::RoutineError};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -13,13 +13,6 @@ use reifydb_value::{
 };
 
 use crate::function::support::coerce::{CoerceMode, coerce_column};
-
-pub(crate) fn bridged<'a, R>(routine: &R, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError>
-where
-	R: Routine<FunctionContext<'a>> + ?Sized,
-{
-	<FunctionContext<'a> as ValueBridge>::execute_value(routine, ctx, args)
-}
 
 pub(crate) fn is_none(value: &Value) -> bool {
 	matches!(value, Value::None { .. })

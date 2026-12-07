@@ -6,14 +6,10 @@ use std::collections::HashMap;
 use reifydb::{
 	Database, IdentityId, Value, WithSubsystem,
 	auth::service::AuthResponse,
-	core::value::column::factory,
-	routine::abi::{context::FunctionContext, error::RoutineError, registry::Routines},
-	runtime::context::{RuntimeContext, statement::StatementContext},
 	server,
 	value::{
-		fragment::Fragment,
 		params::Params,
-		value::{blob::Blob, frame::frame::Frame, value_type::ValueType},
+		value::{blob::Blob, frame::frame::Frame},
 	},
 };
 use reifydb_canvas::{TILE_BYTES, decode_tile, encode_edit, encode_tile, migration_path, routines, tile_key};
@@ -413,39 +409,6 @@ fn a_commit_spanning_several_batches_paints_every_tile() {
 		.map(|(i, coord)| format!("{i} at {coord:?}"))
 		.collect();
 	assert!(wrong.is_empty(), "unpainted tiles: {wrong:?}");
-}
-
-#[test]
-fn a_prepared_paint_still_refuses_ragged_arguments() {
-	// Skipping the length check on the prepared path would index a short argument past its end.
-	let registry = routines(Routines::builder()).configure();
-	let paint = registry.get_scalar_function("canvas::paint").expect("canvas::paint is registered");
-	let runtime = RuntimeContext::testing(0, 0);
-	let statement = StatementContext {
-		time: runtime.clock.now(),
-	};
-	let mut ctx = FunctionContext {
-		fragment: Fragment::internal("canvas::paint"),
-		identity: IdentityId::root(),
-		row_count: 3,
-		runtime_context: &runtime,
-		statement: &statement,
-		input_types: &[],
-	};
-	let edit = Value::Blob(Blob::new(encode_edit(0, 0, &[(0, 1)])));
-	let list = factory::any_typed("tiles", [Value::List(vec![edit])], ValueType::List(Box::new(ValueType::Blob)));
-	let prepared = paint.prepare(&mut ctx, &[None, None, Some(&list)]).unwrap();
-	assert!(prepared.is_some(), "paint must prepare from a constant tiles list");
-	let blank = Blob::new(encode_tile(&[0u8; TILE_BYTES]));
-	let args =
-		vec![factory::blob("pixels", vec![blank.clone(), blank]), factory::uint16("tile", [0u16, 0, 0]), list];
-
-	match paint.execute_prepared(&mut ctx, &args, prepared.as_ref()) {
-		Err(RoutineError::FunctionExecutionFailed {
-			..
-		}) => {}
-		other => panic!("ragged arguments must fail execution, got {other:?}"),
-	}
 }
 
 #[test]

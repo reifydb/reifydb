@@ -759,7 +759,7 @@ mod take {
 	use arrow_buffer::NullBuffer;
 	use reifydb_value::value::{Value, value_type::ValueType};
 
-	use super::{column, masked_utf8, view};
+	use super::{column, masked, masked_utf8, view};
 	use crate::value::{
 		batch::{batch, select::head},
 		column::{factory, nulls::with_nulls},
@@ -807,18 +807,17 @@ mod take {
 	#[test]
 	fn test_int8_column() {
 		let test_instance =
-			batch(vec![factory::int8_with_bitvec("a", [1, 2, 3], vec![true, false, true])]).unwrap();
+			batch(vec![masked(factory::int8("a", [1, 2, 3]), vec![true, false, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
-		assert_eq!(column(&test_instance, 0), factory::int8_with_bitvec("a", [1, 2], vec![true, false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::int8("a", [1, 2]), vec![true, false]));
 	}
 
 	#[test]
 	fn test_int16_column() {
 		let test_instance =
-			batch(vec![factory::int16_with_bitvec("a", [1, 2, 3, 4], vec![true, true, false, true])])
-				.unwrap();
+			batch(vec![masked(factory::int16("a", [1, 2, 3, 4]), vec![true, true, false, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
@@ -830,7 +829,7 @@ mod take {
 
 	#[test]
 	fn test_int32_column() {
-		let test_instance = batch(vec![factory::int32_with_bitvec("a", [1, 2], vec![true, false])]).unwrap();
+		let test_instance = batch(vec![masked(factory::int32("a", [1, 2]), vec![true, false])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
@@ -843,35 +842,35 @@ mod take {
 	#[test]
 	fn test_int64_column() {
 		let test_instance =
-			batch(vec![factory::int64_with_bitvec("a", [1, 2, 3], vec![false, true, true])]).unwrap();
+			batch(vec![masked(factory::int64("a", [1, 2, 3]), vec![false, true, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
-		assert_eq!(column(&test_instance, 0), factory::int64_with_bitvec("a", [1, 2], vec![false, true]));
+		assert_eq!(column(&test_instance, 0), masked(factory::int64("a", [1, 2]), vec![false, true]));
 	}
 
 	#[test]
 	fn test_int128_column() {
-		let test_instance = batch(vec![factory::int128_with_bitvec("a", [1, 2], vec![true, true])]).unwrap();
+		let test_instance = batch(vec![masked(factory::int128("a", [1, 2]), vec![true, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
-		assert_eq!(column(&test_instance, 0), factory::int128_with_bitvec("a", [1], vec![true]));
+		assert_eq!(column(&test_instance, 0), masked(factory::int128("a", [1]), vec![true]));
 	}
 
 	#[test]
 	fn test_uint8_column() {
 		let test_instance =
-			batch(vec![factory::uint8_with_bitvec("a", [1, 2, 3], vec![false, false, true])]).unwrap();
+			batch(vec![masked(factory::uint8("a", [1, 2, 3]), vec![false, false, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 2);
 
-		assert_eq!(column(&test_instance, 0), factory::uint8_with_bitvec("a", [1, 2], vec![false, false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::uint8("a", [1, 2]), vec![false, false]));
 	}
 
 	#[test]
 	fn test_uint16_column() {
-		let test_instance = batch(vec![factory::uint16_with_bitvec("a", [1, 2], vec![true, false])]).unwrap();
+		let test_instance = batch(vec![masked(factory::uint16("a", [1, 2]), vec![true, false])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
@@ -883,11 +882,11 @@ mod take {
 
 	#[test]
 	fn test_uint32_column() {
-		let test_instance = batch(vec![factory::uint32_with_bitvec("a", [10, 20], vec![false, true])]).unwrap();
+		let test_instance = batch(vec![masked(factory::uint32("a", [10, 20]), vec![false, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
-		assert_eq!(column(&test_instance, 0), factory::uint32_with_bitvec("a", [10], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::uint32("a", [10]), vec![false]));
 	}
 
 	#[test]
@@ -906,8 +905,7 @@ mod take {
 	#[test]
 	fn test_uint128_column() {
 		let test_instance =
-			batch(vec![factory::uint128_with_bitvec("a", [100, 200, 300], vec![true, false, true])])
-				.unwrap();
+			batch(vec![masked(factory::uint128("a", [100, 200, 300]), vec![true, false, true])]).unwrap();
 
 		let test_instance = test_instance.slice(0, 1);
 
@@ -957,7 +955,7 @@ mod take {
 
 	#[test]
 	fn test_n_larger_than_len_is_safe() {
-		let test_instance = batch(vec![factory::int16_with_bitvec("a", [10, 20], vec![true, false])]).unwrap();
+		let test_instance = batch(vec![masked(factory::int16("a", [10, 20]), vec![true, false])]).unwrap();
 
 		let taken = head(&test_instance, 10);
 
@@ -969,7 +967,7 @@ mod take {
 mod extract_rows {
 	use reifydb_value::value::{Value, value_type::ValueType};
 
-	use super::view;
+	use super::{masked, view};
 	use crate::value::{
 		batch::{
 			batch,
@@ -989,7 +987,7 @@ mod extract_rows {
 
 	#[test]
 	fn extract_rows_keeps_a_none_row_at_a_valid_index() {
-		let columns = batch(vec![factory::int32_with_bitvec("c", [1, 2], vec![false, true])]).unwrap();
+		let columns = batch(vec![masked(factory::int32("c", [1, 2]), vec![false, true])]).unwrap();
 
 		let extracted = take_rows(&columns, &[1, 0]).unwrap();
 
@@ -1052,7 +1050,7 @@ mod filter {
 		},
 	};
 
-	use super::{masked_utf8, view};
+	use super::{masked, masked_utf8, view};
 	use crate::value::{
 		batch::{batch, select::filter},
 		column::factory,
@@ -1176,9 +1174,11 @@ mod filter {
 		let e2 = DictionaryEntryId::U4(20);
 
 		let col = filtered(
-			factory::dictionary_id_with_bitvec(
-				"c",
-				[e1, DictionaryEntryId::default(), e2, DictionaryEntryId::default()],
+			masked(
+				factory::dictionary_id(
+					"c",
+					[e1, DictionaryEntryId::default(), e2, DictionaryEntryId::default()],
+				),
 				BooleanBuffer::from(vec![true, false, true, false]),
 			),
 			vec![true, true, false, true],
@@ -1492,7 +1492,7 @@ mod columns {
 	use reifydb_value::value::uuid::{Uuid4, Uuid7};
 	use uuid::{Timestamp, Uuid};
 
-	use super::{column, masked_utf8};
+	use super::{column, masked, masked_utf8};
 	use crate::value::{
 		batch::{batch, combine::append},
 		column::factory,
@@ -1546,13 +1546,13 @@ mod columns {
 	fn test_int8() {
 		let test_instance1 = batch(vec![factory::int8("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int8_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::int8("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int8_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::int8("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1560,13 +1560,13 @@ mod columns {
 	fn test_int16() {
 		let test_instance1 = batch(vec![factory::int16("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int16_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::int16("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int16_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::int16("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1574,13 +1574,13 @@ mod columns {
 	fn test_int32() {
 		let test_instance1 = batch(vec![factory::int32("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int32_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::int32("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int32_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::int32("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1588,13 +1588,13 @@ mod columns {
 	fn test_int64() {
 		let test_instance1 = batch(vec![factory::int64("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int64_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::int64("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int64_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::int64("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1602,13 +1602,13 @@ mod columns {
 	fn test_int128() {
 		let test_instance1 = batch(vec![factory::int128("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::int128_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::int128("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int128_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::int128("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1638,13 +1638,13 @@ mod columns {
 	fn test_uint8() {
 		let test_instance1 = batch(vec![factory::uint8("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::uint8_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::uint8("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uint8_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::uint8("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1652,13 +1652,13 @@ mod columns {
 	fn test_uint16() {
 		let test_instance1 = batch(vec![factory::uint16("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::uint16_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::uint16("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uint16_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::uint16("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1666,13 +1666,13 @@ mod columns {
 	fn test_uint32() {
 		let test_instance1 = batch(vec![factory::uint32("id", [1, 2])]).unwrap();
 
-		let test_instance2 = batch(vec![factory::uint32_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::uint32("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uint32_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::uint32("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1694,14 +1694,13 @@ mod columns {
 	fn test_uint128() {
 		let test_instance1 = batch(vec![factory::uint128("id", [1, 2])]).unwrap();
 
-		let test_instance2 =
-			batch(vec![factory::uint128_with_bitvec("id", [3, 4], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::uint128("id", [3, 4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uint128_with_bitvec("id", [1, 2, 3, 4], vec![true, true, true, false])
+			masked(factory::uint128("id", [1, 2, 3, 4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1715,13 +1714,13 @@ mod columns {
 		let test_instance1 = batch(vec![factory::uuid4("id", [uuid1, uuid2])]).unwrap();
 
 		let test_instance2 =
-			batch(vec![factory::uuid4_with_bitvec("id", [uuid3, uuid4], vec![true, false])]).unwrap();
+			batch(vec![masked(factory::uuid4("id", [uuid3, uuid4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uuid4_with_bitvec("id", [uuid1, uuid2, uuid3, uuid4], vec![true, true, true, false])
+			masked(factory::uuid4("id", [uuid1, uuid2, uuid3, uuid4]), vec![true, true, true, false])
 		);
 	}
 
@@ -1735,19 +1734,19 @@ mod columns {
 		let test_instance1 = batch(vec![factory::uuid7("id", [uuid1, uuid2])]).unwrap();
 
 		let test_instance2 =
-			batch(vec![factory::uuid7_with_bitvec("id", [uuid3, uuid4], vec![true, false])]).unwrap();
+			batch(vec![masked(factory::uuid7("id", [uuid3, uuid4]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::uuid7_with_bitvec("id", [uuid1, uuid2, uuid3, uuid4], vec![true, true, true, false])
+			masked(factory::uuid7("id", [uuid1, uuid2, uuid3, uuid4]), vec![true, true, true, false])
 		);
 	}
 
 	#[test]
 	fn test_with_undefined_lr_promotes_correctly() {
-		let test_instance1 = batch(vec![factory::int16_with_bitvec("id", [1, 2], vec![true, false])]).unwrap();
+		let test_instance1 = batch(vec![masked(factory::int16("id", [1, 2]), vec![true, false])]).unwrap();
 
 		let test_instance2 = batch(vec![factory::none("id", 2)]).unwrap();
 
@@ -1755,7 +1754,7 @@ mod columns {
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int16_with_bitvec("id", [1, 2, 0, 0], vec![true, false, false, false])
+			masked(factory::int16("id", [1, 2, 0, 0]), vec![true, false, false, false])
 		);
 	}
 
@@ -1763,14 +1762,13 @@ mod columns {
 	fn test_with_undefined_l_promotes_correctly() {
 		let test_instance1 = batch(vec![factory::none("score", 2)]).unwrap();
 
-		let test_instance2 =
-			batch(vec![factory::int16_with_bitvec("score", [10, 20], vec![true, false])]).unwrap();
+		let test_instance2 = batch(vec![masked(factory::int16("score", [10, 20]), vec![true, false])]).unwrap();
 
 		let test_instance1 = append(&test_instance1, &test_instance2).unwrap();
 
 		assert_eq!(
 			column(&test_instance1, 0),
-			factory::int16_with_bitvec("score", [0, 0, 10, 20], vec![false, false, true, false])
+			masked(factory::int16("score", [0, 0, 10, 20]), vec![false, false, true, false])
 		);
 	}
 
@@ -1821,7 +1819,7 @@ mod row {
 		value_type::ValueType,
 	};
 
-	use super::{column, masked_utf8, view};
+	use super::{column, masked, masked_utf8, view};
 	use crate::value::{
 		batch::{batch, empty_batch, encoded::append_rows},
 		column::factory,
@@ -1893,11 +1891,7 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int8_with_bitvec(
-				"test_col",
-				[0, 0, 42],
-				BooleanBuffer::from(vec![false, false, true])
-			)
+			masked(factory::int8("test_col", [0, 0, 42]), BooleanBuffer::from(vec![false, false, true]))
 		);
 	}
 
@@ -1911,9 +1905,8 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int16_with_bitvec(
-				"test_col",
-				[0, 0, -1234],
+			masked(
+				factory::int16("test_col", [0, 0, -1234]),
 				BooleanBuffer::from(vec![false, false, true])
 			)
 		);
@@ -1929,9 +1922,8 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int32_with_bitvec(
-				"test_col",
-				[0, 0, 56789],
+			masked(
+				factory::int32("test_col", [0, 0, 56789]),
 				BooleanBuffer::from(vec![false, false, true])
 			)
 		);
@@ -1947,9 +1939,8 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int64_with_bitvec(
-				"test_col",
-				[0, 0, -987654321],
+			masked(
+				factory::int64("test_col", [0, 0, -987654321]),
 				BooleanBuffer::from(vec![false, false, true])
 			)
 		);
@@ -1965,9 +1956,8 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int128_with_bitvec(
-				"test_col",
-				[0, 0, 123456789012345678901234567890i128],
+			masked(
+				factory::int128("test_col", [0, 0, 123456789012345678901234567890i128]),
 				BooleanBuffer::from(vec![false, false, true])
 			)
 		);
@@ -2001,11 +1991,7 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint8_with_bitvec(
-				"test_col",
-				[0, 0, 255],
-				BooleanBuffer::from(vec![false, false, true])
-			)
+			masked(factory::uint8("test_col", [0, 0, 255]), BooleanBuffer::from(vec![false, false, true]))
 		);
 	}
 
@@ -2019,9 +2005,8 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint16_with_bitvec(
-				"test_col",
-				[0, 0, 65535],
+			masked(
+				factory::uint16("test_col", [0, 0, 65535]),
 				BooleanBuffer::from(vec![false, false, true])
 			)
 		);
@@ -2037,9 +2022,8 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint32_with_bitvec(
-				"test_col",
-				[0, 0, 4294967295],
+			masked(
+				factory::uint32("test_col", [0, 0, 4294967295]),
 				BooleanBuffer::from(vec![false, false, true])
 			)
 		);
@@ -2073,9 +2057,8 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint128_with_bitvec(
-				"test_col",
-				[0, 0, 340282366920938463463374607431768211455u128],
+			masked(
+				factory::uint128("test_col", [0, 0, 340282366920938463463374607431768211455u128]),
 				BooleanBuffer::from(vec![false, false, true])
 			)
 		);
@@ -2344,10 +2327,7 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(
-			column(&test_instance, 0),
-			factory::int16_with_bitvec("int16", vec![1, 0], vec![true, false])
-		);
+		assert_eq!(column(&test_instance, 0), masked(factory::int16("int16", vec![1, 0]), vec![true, false]));
 		assert_eq!(
 			column(&test_instance, 1),
 			factory::bool_with_bitvec("bool", [true, false], vec![true, true])
@@ -2452,8 +2432,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int8_with_bitvec("test_col", [42], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::int8_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::int8("test_col", [42]), vec![true]));
+		assert_eq!(column(&test_instance, 1), masked(factory::int8("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2471,8 +2451,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int16_with_bitvec("test_col", [-1234], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::int16_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::int16("test_col", [-1234]), vec![true]));
+		assert_eq!(column(&test_instance, 1), masked(factory::int16("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2490,8 +2470,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int32_with_bitvec("test_col", [56789], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::int32_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::int32("test_col", [56789]), vec![true]));
+		assert_eq!(column(&test_instance, 1), masked(factory::int32("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2509,8 +2489,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::int64_with_bitvec("test_col", [-987654321], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::int64_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::int64("test_col", [-987654321]), vec![true]));
+		assert_eq!(column(&test_instance, 1), masked(factory::int64("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2530,9 +2510,9 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::int128_with_bitvec("test_col", [123456789012345678901234567890i128], vec![true])
+			masked(factory::int128("test_col", [123456789012345678901234567890i128]), vec![true])
 		);
-		assert_eq!(column(&test_instance, 1), factory::int128_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 1), masked(factory::int128("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2569,8 +2549,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::uint8_with_bitvec("test_col", [255], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::uint8_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::uint8("test_col", [255]), vec![true]));
+		assert_eq!(column(&test_instance, 1), masked(factory::uint8("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2588,8 +2568,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(column(&test_instance, 0), factory::uint16_with_bitvec("test_col", [65535], vec![true]));
-		assert_eq!(column(&test_instance, 1), factory::uint16_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::uint16("test_col", [65535]), vec![true]));
+		assert_eq!(column(&test_instance, 1), masked(factory::uint16("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2607,11 +2587,8 @@ mod row {
 
 		let test_instance = append_rows(test_instance, &shape, [row.freeze()], vec![]).unwrap();
 
-		assert_eq!(
-			column(&test_instance, 0),
-			factory::uint32_with_bitvec("test_col", [4294967295], vec![true])
-		);
-		assert_eq!(column(&test_instance, 1), factory::uint32_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 0), masked(factory::uint32("test_col", [4294967295]), vec![true]));
+		assert_eq!(column(&test_instance, 1), masked(factory::uint32("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2653,13 +2630,9 @@ mod row {
 
 		assert_eq!(
 			column(&test_instance, 0),
-			factory::uint128_with_bitvec(
-				"test_col",
-				[340282366920938463463374607431768211455u128],
-				vec![true]
-			)
+			masked(factory::uint128("test_col", [340282366920938463463374607431768211455u128]), vec![true])
 		);
-		assert_eq!(column(&test_instance, 1), factory::uint128_with_bitvec("none", [0], vec![false]));
+		assert_eq!(column(&test_instance, 1), masked(factory::uint128("none", [0]), vec![false]));
 	}
 
 	#[test]
@@ -2824,5 +2797,13 @@ fn masked_utf8(
 	match bitvec.has_false() {
 		true => with_nulls(factory::utf8(name, data), NullBuffer::new(bitvec)).unwrap(),
 		false => factory::utf8(name, data),
+	}
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
 	}
 }

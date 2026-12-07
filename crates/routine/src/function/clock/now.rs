@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::int64_with_bitvec;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -36,20 +33,7 @@ impl<'a> Routine<FunctionContext<'a>> for Now {
 		ValueType::Int64
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let millis = ctx.statement.time.to_millis();
-		let row_count = ctx.row_count.max(1);
-		let data = vec![millis; row_count];
-		let bitvec = vec![true; row_count];
-
-		Ok(int64_with_bitvec(ctx.fragment.text(), data, bitvec))
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
 		Ok(Value::Int64(ctx.statement.time.to_millis()))
 	}
 }

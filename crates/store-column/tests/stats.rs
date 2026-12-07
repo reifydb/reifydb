@@ -4,8 +4,12 @@
 use std::sync::Arc;
 
 use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::{interface::catalog::column_block::ColumnStats, value::column::factory};
+use reifydb_core::{
+	interface::catalog::column_block::ColumnStats,
+	value::column::{factory, nulls::with_nulls},
+};
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks},
 	convert::to_vortex,
@@ -101,7 +105,7 @@ fn bounds_over_every_native_integer_width_reach_the_type_extremes() {
 #[test]
 fn signed_bounds_ignore_none_rows() {
 	// Without the validity bits the bounds come back as -999 and 999, which the column never holds.
-	let buffer = factory::int32_with_bitvec("id", [30i32, -999, 10, 999, 50], vec![true, false, true, false, true]);
+	let buffer = masked(factory::int32("id", [30i32, -999, 10, 999, 50]), vec![true, false, true, false, true]);
 	assert_eq!(bounds(ValueType::Int32, buffer), (Some(Value::Int32(10)), Some(Value::Int32(50))));
 }
 
@@ -123,7 +127,7 @@ fn bounds_ignore_none_rows_past_the_first_validity_word() {
 	valid[130] = false;
 	values[131] = 1000;
 	valid[131] = false;
-	let buffer = factory::int32_with_bitvec("id", values, valid);
+	let buffer = masked(factory::int32("id", values), valid);
 	assert_eq!(bounds(ValueType::Int32, buffer), (Some(Value::Int32(2)), Some(Value::Int32(9))));
 }
 
@@ -134,7 +138,7 @@ fn the_none_count_of_a_block_equals_the_nones_its_chunks_hold() {
 		ValueType::Int32,
 		true,
 		&[
-			factory::int32_with_bitvec("id", [1i32, 0, 3, 0, 5], vec![true, false, true, false, true]),
+			masked(factory::int32("id", [1i32, 0, 3, 0, 5]), vec![true, false, true, false, true]),
 			factory::int32("id", [8i32, 9]),
 			factory::none_typed("id", ValueType::Int32, 4),
 		],
@@ -148,9 +152,8 @@ fn the_none_count_of_a_block_equals_the_nones_its_chunks_hold() {
 #[test]
 fn a_sliced_chunk_counts_the_nones_inside_its_own_window() {
 	// A count over anything but the slice's own window reads rows the slice does not own.
-	let full = factory::int32_with_bitvec(
-		"id",
-		[1i32, 0, 0, 4, 0, 6, 7, 0],
+	let full = masked(
+		factory::int32("id", [1i32, 0, 0, 4, 0, 6, 7, 0]),
 		vec![true, false, false, true, false, true, true, false],
 	);
 	let sliced = chunk(&full).slice(3..6).unwrap();
@@ -169,4 +172,12 @@ fn a_chunk_without_a_validity_buffer_counts_no_nones() {
 	assert_eq!(stats.none_count, 0);
 	assert_eq!(stats.min, Some(Value::Uint32(4)));
 	assert_eq!(stats.max, Some(Value::Uint32(6)));
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory::datetime;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -36,25 +33,7 @@ impl<'a> Routine<FunctionContext<'a>> for DateTimeNow {
 		ValueType::DateTime
 	}
 
-	fn execute(
-		&self,
-		ctx: &mut FunctionContext<'a>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		let row_count = ctx.row_count.max(1);
-
-		let millis = ctx.statement.time.to_millis();
-		let dt = DateTime::from_epoch_millis(millis)?;
-
-		let mut container = Vec::with_capacity(row_count);
-		for _ in 0..row_count {
-			container.push(dt);
-		}
-
-		Ok(datetime(ctx.fragment.text(), container))
-	}
-
-	fn execute_value(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
+	fn execute(&self, ctx: &mut FunctionContext<'a>, _args: &[Value]) -> Result<Value, RoutineError> {
 		let millis = ctx.statement.time.to_millis();
 		Ok(Value::DateTime(DateTime::from_epoch_millis(millis)?))
 	}

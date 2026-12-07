@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use arrow_array::ArrayRef as ArrowArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	datetime::DateTime,
@@ -209,11 +210,13 @@ fn wide_int_columns_report_no_bounds_so_the_block_is_kept() {
 #[test]
 fn decimal_bounds_skip_nones_and_keep_the_column_scale() {
 	let d = |t: &str| Decimal::parse(t).unwrap();
-	let column = factory::decimal_with_bitvec(
-		"c",
-		Precision::new(10),
-		Scale::new(2),
-		[d("1.50"), d("0.00"), d("-2.25"), d("0.00"), d("3.10")],
+	let column = masked(
+		factory::decimal(
+			"c",
+			Precision::new(10),
+			Scale::new(2),
+			[d("1.50"), d("0.00"), d("-2.25"), d("0.00"), d("3.10")],
+		),
 		vec![true, false, true, false, true],
 	);
 	let ty = ValueType::Decimal {
@@ -228,4 +231,12 @@ fn decimal_bounds_skip_nones_and_keep_the_column_scale() {
 	assert_eq!(max.to_string(), "3.10");
 	assert!(matches!(&min, Value::Decimal(v) if v.scale() == 2));
 	assert_eq!(stats[0].none_count, 2);
+}
+
+fn masked(column: (FieldRef, ArrowArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrowArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

@@ -23,7 +23,6 @@ fn ctx() -> FunctionContext<'static> {
 	FunctionContext {
 		fragment: Fragment::internal("coerce_test"),
 		identity: IdentityId::root(),
-		row_count: 0,
 		runtime_context: &RUNTIME,
 		statement: &STATEMENT,
 		input_types: &[],

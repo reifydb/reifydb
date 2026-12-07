@@ -246,7 +246,6 @@ impl Direct {
 				let mut function_ctx = FunctionContext {
 					fragment: self.call.func.0.clone(),
 					identity: ctx.identity,
-					row_count: 1,
 					runtime_context: ctx.runtime_context,
 					statement: ctx.statement,
 					input_types: &input_types,

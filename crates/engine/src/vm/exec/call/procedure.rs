@@ -135,7 +135,7 @@ impl<'a> Vm<'a> {
 					};
 					let attach_metadata = routine.attaches_row_metadata();
 					let columns = routine
-						.call(&mut proc_ctx, &[])
+						.execute(&mut proc_ctx, &[])
 						.map_err(|e| e.with_context(name.clone(), true))?;
 					let columns = if attach_metadata {
 						assign_row_numbers_if_absent(columns)?

@@ -6,24 +6,18 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-pub mod bridge;
-pub mod broadcast;
 pub mod context;
 pub mod error;
 pub mod literal_arguments;
-pub mod parity;
 pub mod registry;
 pub mod value_call;
 
 use std::{any::Any, sync::Arc};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use bridge::ValueBridge;
 use error::RoutineError;
 use literal_arguments::LiteralArguments;
 use reifydb_codec::row::view::Row;
-use reifydb_core::value::column::view::group_by::{GroupId, GroupRows};
+use reifydb_core::value::column::view::group_by::GroupId;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, value_type::ValueType},
@@ -35,15 +29,8 @@ mod internal {
 }
 
 pub trait Context: Send + Sync + internal::Internal {
+	type Args: ?Sized;
 	type Output;
-
-	fn call<R: Routine<Self> + ?Sized>(
-		routine: &R,
-		ctx: &mut Self,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<Self::Output, RoutineError>
-	where
-		Self: Sized;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,23 +80,7 @@ pub trait Routine<C: Context>: Send + Sync {
 		true
 	}
 
-	fn execute(&self, ctx: &mut C, args: &[(FieldRef, ArrayRef)]) -> Result<C::Output, RoutineError>;
-
-	fn execute_value(&self, ctx: &mut C, args: &[Value]) -> Result<Value, RoutineError>
-	where
-		C: ValueBridge,
-	{
-		C::execute_value(self, ctx, args)
-	}
-
-	fn call(&self, ctx: &mut C, args: &[(FieldRef, ArrayRef)]) -> Result<C::Output, RoutineError> {
-		C::call(self, ctx, args)
-	}
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AggregateFunctionCapability {
-	Retractable,
+	fn execute(&self, ctx: &mut C, args: &C::Args) -> Result<C::Output, RoutineError>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,7 +134,7 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 	fn prepare(
 		&self,
 		_ctx: &mut context::FunctionContext<'_>,
-		_constants: &[Option<&(FieldRef, ArrayRef)>],
+		_constants: &[Option<&Value>],
 	) -> Result<Option<Prepared>, RoutineError> {
 		Ok(None)
 	}
@@ -171,34 +142,14 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 	fn execute_prepared(
 		&self,
 		ctx: &mut context::FunctionContext<'_>,
-		args: &[(FieldRef, ArrayRef)],
-		_prepared: Option<&Prepared>,
-	) -> Result<(FieldRef, ArrayRef), RoutineError> {
-		self.call(ctx, args)
-	}
-
-	fn prepare_value(
-		&self,
-		ctx: &mut context::FunctionContext<'_>,
-		constants: &[Option<&Value>],
-	) -> Result<Option<Prepared>, RoutineError> {
-		bridge::prepare(self, ctx, constants)
-	}
-
-	fn execute_prepared_value(
-		&self,
-		ctx: &mut context::FunctionContext<'_>,
 		args: &[Value],
-		prepared: Option<&Prepared>,
+		_prepared: Option<&Prepared>,
 	) -> Result<Value, RoutineError> {
-		match prepared {
-			Some(_) => bridge::execute_prepared(self, ctx, args, prepared),
-			None => self.execute_value(ctx, args),
-		}
+		self.execute(ctx, args)
 	}
 
 	fn generate(&self, ctx: &mut context::FunctionContext<'_>, args: &[Value]) -> Result<Vec<Row>, RoutineError> {
-		bridge::generate(self, ctx, args)
+		Ok(vec![Row::new(Default::default(), [self.execute(ctx, args)?].into_iter().collect())])
 	}
 
 	fn generate_output(&self, call: &Fragment, input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)> {
@@ -223,10 +174,6 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 		LiteralArguments::new(0)
 	}
 
-	fn aggregate_capabilities(&self) -> &[AggregateFunctionCapability] {
-		&[]
-	}
-
 	fn type_argument_indexes(&self) -> &[usize] {
 		&[]
 	}
@@ -241,27 +188,7 @@ pub trait Procedure: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {}
 impl<T> Procedure for T where T: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {}
 
 pub trait Accumulator: Send + Sync {
-	fn update(&mut self, args: &[(FieldRef, ArrayRef)], groups: &GroupRows) -> Result<(), RoutineError>;
-	fn finalize(&mut self) -> Result<(Vec<GroupId>, (FieldRef, ArrayRef)), RoutineError>;
+	fn update(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError>;
+	fn finalize(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError>;
 	fn heap_size(&self) -> usize;
-
-	fn update_value(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError> {
-		self.update(&bridge::columns(args), &vec![(gid, vec![0])])
-	}
-
-	fn finalize_value(&mut self) -> Result<(ValueType, Vec<(GroupId, Value)>), RoutineError> {
-		let (groups, column) = self.finalize()?;
-		bridge::group_values(self.kind_name(), groups, &column)
-	}
-
-	fn kind_name(&self) -> &'static str {
-		"accumulator"
-	}
-
-	fn retract(&mut self, _args: &[(FieldRef, ArrayRef)], _groups: &GroupRows) -> Result<(), RoutineError> {
-		Err(RoutineError::Unsupported {
-			op: "retract",
-			accumulator: self.kind_name(),
-		})
-	}
 }
