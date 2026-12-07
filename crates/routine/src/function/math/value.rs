@@ -96,6 +96,24 @@ pub(crate) fn numeric_f64(ctx: &FunctionContext, value: &Value, argument_index: 
 	})
 }
 
+pub(crate) fn divisor_result_type(input_types: &[ValueType]) -> ValueType {
+	let whole = input_types.iter().all(|value_type| {
+		matches!(
+			value_type,
+			ValueType::Int8
+				| ValueType::Int16 | ValueType::Int32
+				| ValueType::Int64 | ValueType::Int128
+				| ValueType::Uint8 | ValueType::Uint16
+				| ValueType::Uint32 | ValueType::Uint64
+		)
+	});
+	if whole {
+		ValueType::Int64
+	} else {
+		ValueType::Option(Box::new(ValueType::Int64))
+	}
+}
+
 pub(crate) fn integer_to_i128(value: &Value) -> Option<i128> {
 	match value {
 		Value::Int8(v) => Some(*v as i128),

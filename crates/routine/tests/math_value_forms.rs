@@ -9,11 +9,12 @@ use reifydb_routine::function::math::{
 	clamp::Clamp,
 	div::{wrap::DivWrap, zero::DivZero},
 	gcd::Gcd,
+	lcm::Lcm,
 	power::Power,
 	round::Round,
 	sqrt::Sqrt,
 };
-use reifydb_routine_abi::{Function, context::FunctionContext};
+use reifydb_routine_abi::{Function, Routine, context::FunctionContext};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	fragment::Fragment,
@@ -239,4 +240,18 @@ fn sqrt_of_a_none_is_none_and_of_a_negative_number_is_an_error() {
 	assert_eq!(both(&Sqrt::new(), &[Value::none_of(ValueType::Utf8)]), Ok(Value::none_of(ValueType::Float64)));
 	let answer = both(&Sqrt::new(), &[Value::Int32(-5)]);
 	assert!(answer.as_ref().is_err_and(|error| error.contains("result is not a number")), "got {answer:?}");
+}
+
+#[test]
+fn gcd_and_lcm_declare_an_optional_result_only_for_an_argument_they_answer_none_for() {
+	// A plain Int64 declared for a float argument lets a none travel in a column declared not optional.
+	let optional = ValueType::Option(Box::new(ValueType::Int64));
+	for whole in [ValueType::Int8, ValueType::Int128, ValueType::Uint64] {
+		assert_eq!(Gcd::new().return_type(&[whole.clone(), ValueType::Int32]), ValueType::Int64, "{whole:?}");
+		assert_eq!(Lcm::new().return_type(&[ValueType::Int32, whole.clone()]), ValueType::Int64, "{whole:?}");
+	}
+	for other in [ValueType::Float64, ValueType::Uint128] {
+		assert_eq!(Gcd::new().return_type(&[other.clone(), ValueType::Int32]), optional, "{other:?}");
+		assert_eq!(Lcm::new().return_type(&[ValueType::Int32, other.clone()]), optional, "{other:?}");
+	}
 }

@@ -15,7 +15,7 @@ use reifydb_value::value::{
 	value_type::ValueType,
 };
 
-use crate::function::math::value::integer_to_i128;
+use crate::function::math::value::{divisor_result_type, integer_to_i128};
 
 pub struct Lcm {
 	info: RoutineInfo,
@@ -81,8 +81,8 @@ impl<'a> Routine<FunctionContext<'a>> for Lcm {
 		&self.info
 	}
 
-	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Option(Box::new(ValueType::Int64))
+	fn return_type(&self, input_types: &[ValueType]) -> ValueType {
+		divisor_result_type(input_types)
 	}
 
 	fn execute(
