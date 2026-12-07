@@ -7,6 +7,8 @@ mod aggregate;
 mod aggregate_arguments;
 #[path = "aggregate_invalid_argument_fragment.rs"]
 mod aggregate_invalid_argument_fragment;
+#[path = "aggregate_per_value.rs"]
+mod aggregate_per_value;
 #[path = "append_batch_query.rs"]
 mod append_batch_query;
 #[path = "apply_unknown_operator.rs"]

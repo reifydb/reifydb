@@ -19,11 +19,7 @@ use reifydb_routine_abi::{
 	context::FunctionContext,
 	error::RoutineError,
 };
-use reifydb_value::value::{
-	Value,
-	column_view::{ColumnView, ViewData},
-	value_type::ValueType,
-};
+use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
 
 pub struct Count {
 	info: RoutineInfo,
@@ -141,21 +137,10 @@ impl Accumulator for CountAccumulator {
 	}
 
 	fn update(&mut self, args: &[(FieldRef, ArrayRef)], groups: &GroupRows) -> Result<(), RoutineError> {
-		let (field, _) = &args[0];
 		let column = ColumnView::try_from(&args[0])?;
-
-		let is_count_star = field.name() == "dummy" && matches!(column.data, ViewData::Int32(_));
-
-		if is_count_star {
-			for &(group, ref indices) in groups.iter() {
-				let count = indices.len() as i64;
-				*self.counts.or_insert(group, 0) += count;
-			}
-		} else {
-			for &(group, ref indices) in groups.iter() {
-				let count = indices.iter().filter(|&i| column.is_defined(*i)).count() as i64;
-				*self.counts.or_insert(group, 0) += count;
-			}
+		for &(group, ref indices) in groups.iter() {
+			let count = indices.iter().filter(|&i| column.is_defined(*i)).count() as i64;
+			*self.counts.or_insert(group, 0) += count;
 		}
 		Ok(())
 	}
@@ -193,23 +178,11 @@ impl Accumulator for CountAccumulator {
 	}
 
 	fn retract(&mut self, args: &[(FieldRef, ArrayRef)], groups: &GroupRows) -> Result<(), RoutineError> {
-		let (field, _) = &args[0];
 		let column = ColumnView::try_from(&args[0])?;
-
-		let is_count_star = field.name() == "dummy" && matches!(column.data, ViewData::Int32(_));
-
-		if is_count_star {
-			for &(group, ref indices) in groups.iter() {
-				let count = indices.len() as i64;
-				let entry = self.counts.or_insert(group, 0);
-				*entry = entry.saturating_sub(count);
-			}
-		} else {
-			for &(group, ref indices) in groups.iter() {
-				let count = indices.iter().filter(|&i| column.is_defined(*i)).count() as i64;
-				let entry = self.counts.or_insert(group, 0);
-				*entry = entry.saturating_sub(count);
-			}
+		for &(group, ref indices) in groups.iter() {
+			let count = indices.iter().filter(|&i| column.is_defined(*i)).count() as i64;
+			let entry = self.counts.or_insert(group, 0);
+			*entry = entry.saturating_sub(count);
 		}
 		Ok(())
 	}

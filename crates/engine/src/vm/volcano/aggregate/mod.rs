@@ -16,13 +16,16 @@ use reifydb_core::{
 		column::{
 			factory::rename,
 			headers::ColumnHeaders,
-			view::group_by::{GroupKeyDict, GroupRows},
+			view::group_by::{GroupId, GroupKeyDict, GroupRows},
 		},
 	},
 };
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
-use reifydb_routine_abi::Accumulator;
+use reifydb_routine_abi::{
+	Accumulator, Function, LiteralArgument, broadcast::row_of, context::FunctionContext, error::RoutineError,
+	parity,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
@@ -30,15 +33,19 @@ use reifydb_value::{
 	fragment::Fragment,
 	reifydb_assertions,
 	value::{
+		column_view::ColumnView,
 		system_columns::sumtype_tag_index,
-		value_type::field::{FieldType, from_field},
+		value_type::{
+			ValueType,
+			field::{FieldType, from_field},
+		},
 	},
 };
 use tracing::instrument;
 
 use super::NoopNode;
 use crate::vm::volcano::{
-	aggregate::parse::{align_column_data, parse_keys_and_aggregates},
+	aggregate::parse::{align_values, parse_keys_and_aggregates},
 	query::{QueryContext, QueryNode, charge_query_memory_bytes, eval_context_from_query},
 	udf::UdfEvalNode,
 };
@@ -53,7 +60,11 @@ enum SlotInput {
 
 pub(crate) struct AggregateSlot {
 	input: SlotInput,
+	function: Arc<dyn Function>,
+	name: Fragment,
+	literals: Vec<LiteralArgument>,
 	accumulator: Box<dyn Accumulator>,
+	is_typed: bool,
 }
 
 impl AggregateSlot {
@@ -62,6 +73,7 @@ impl AggregateSlot {
 		columns: &RecordBatch,
 		inputs: &[(FieldRef, ArrayRef)],
 		groups: &GroupRows,
+		ctx: &QueryContext,
 	) -> Result<(), ValueError> {
 		let argument = match &self.input {
 			SlotInput::Column {
@@ -78,14 +90,51 @@ impl AggregateSlot {
 			}
 			SlotInput::Expression(index) => inputs[*index].clone(),
 		};
-		self.accumulator.update(&[argument], groups)?;
+		let view = ColumnView::try_from(&argument)?;
+		if !self.is_typed {
+			self.accumulator = self.typed_accumulator(view.get_type(), ctx)?;
+			self.is_typed = true;
+		}
+		for (row, group) in rows_in_order(groups) {
+			self.accumulator.update_value(group, &[view.get_value(row_of(view.len(), row))])?;
+		}
 		Ok(())
 	}
 
-	fn finalize(mut self, dict: &GroupKeyDict) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let (keys_out, data) = self.accumulator.finalize()?;
-		align_column_data(dict, &keys_out, data)
+	fn typed_accumulator(
+		&self,
+		input_type: ValueType,
+		ctx: &QueryContext,
+	) -> Result<Box<dyn Accumulator>, ValueError> {
+		let input_types = [input_type];
+		let mut fn_ctx = FunctionContext {
+			fragment: self.name.clone(),
+			identity: ctx.identity,
+			row_count: 0,
+			runtime_context: &ctx.services.runtime_context,
+			input_types: &input_types,
+		};
+		let accumulator = parity::accumulator(self.function.as_ref(), &mut fn_ctx, &self.literals)?;
+		accumulator.ok_or_else(|| {
+			RoutineError::FunctionExecutionFailed {
+				function: self.name.clone(),
+				reason: format!("Function {} is not an aggregate", self.function.info().name),
+			}
+			.into()
+		})
 	}
+
+	fn finalize(mut self, dict: &GroupKeyDict, name: &str) -> Result<(FieldRef, ArrayRef), ValueError> {
+		let (value_type, values) = self.accumulator.finalize_value()?;
+		align_values(dict, value_type, values, name)
+	}
+}
+
+fn rows_in_order(groups: &GroupRows) -> Vec<(usize, GroupId)> {
+	let mut rows: Vec<(usize, GroupId)> =
+		groups.iter().flat_map(|(group, indices)| indices.iter().map(move |index| (*index, *group))).collect();
+	rows.sort_by_key(|(index, _)| *index);
+	rows
 }
 
 pub(crate) enum Projection {
@@ -194,7 +243,7 @@ impl AggregateNode {
 			let columns = evaluation.batch;
 
 			for slot in aggregation.slots.iter_mut() {
-				slot.update(&columns, &inputs, &groups)?;
+				slot.update(&columns, &inputs, &groups, ctx)?;
 			}
 
 			let state = dict.heap_size()
@@ -217,7 +266,7 @@ impl AggregateNode {
 		let slot_columns = slots
 			.into_iter()
 			.enumerate()
-			.map(|(idx, slot)| Ok(rename(slot.finalize(dict)?, &synthetic_aggregate_column_name(idx))))
+			.map(|(idx, slot)| slot.finalize(dict, &synthetic_aggregate_column_name(idx)))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let evaluation = eval_context_from_query(ctx).with_eval(batch(slot_columns)?, dict.len());
 		let mut result_columns = Vec::new();

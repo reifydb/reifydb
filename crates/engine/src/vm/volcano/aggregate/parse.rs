@@ -6,9 +6,10 @@ use arrow_schema::FieldRef;
 use reifydb_core::{
 	error::{CoreError, diagnostic::operation},
 	expression::{Expression, constant::ConstantExpression, name::display_label, reference::CallExpression},
-	value::{
-		batch::{batch, select::take_rows},
-		column::view::group_by::{GroupId, GroupKeyDict},
+	value::column::{
+		builder::ColumnBuilder,
+		factory::none,
+		view::group_by::{GroupId, GroupKeyDict},
 	},
 };
 use reifydb_flow::aggregate::{DigestSlots, PERCENTILE_FUNCTION, PercentileCallError, rewrite_aggregate_calls};
@@ -20,7 +21,7 @@ use reifydb_value::{
 	error,
 	error::{FunctionErrorKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::{constraint::arg_count::ArgCount, digest::DigestError},
+	value::{Value, constraint::arg_count::ArgCount, digest::DigestError, value_type::ValueType},
 };
 
 use crate::vm::volcano::{
@@ -206,7 +207,11 @@ fn aggregate_slot(
 
 	Ok(AggregateSlot {
 		input,
+		function,
+		name: name.clone(),
+		literals,
 		accumulator,
+		is_typed: false,
 	})
 }
 
@@ -285,21 +290,26 @@ fn literal_argument(constant: &ConstantExpression) -> LiteralArgument {
 	}
 }
 
-pub(crate) fn align_column_data(
+pub(crate) fn align_values(
 	dict: &GroupKeyDict,
-	produced: &[GroupId],
-	data: (FieldRef, ArrayRef),
+	value_type: ValueType,
+	produced: Vec<(GroupId, Value)>,
+	name: &str,
 ) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let mut index_of: Vec<Option<usize>> = vec![None; dict.len()];
-	for (index, group) in produced.iter().enumerate() {
-		if let Some(slot) = index_of.get_mut(group.index()) {
-			*slot = Some(index);
+	let is_untyped =
+		value_type == Value::none().get_type() && produced.iter().all(|(_, value)| *value == Value::none());
+	let mut by_group: Vec<Option<Value>> = vec![None; dict.len()];
+	for (group, value) in produced {
+		if let Some(slot) = by_group.get_mut(group.index()) {
+			*slot = Some(value);
 		}
 	}
 
-	let reorder_indices: Vec<usize> = (0..dict.len())
-		.map(|index| {
-			index_of[index].ok_or_else(|| {
+	let aligned = by_group
+		.into_iter()
+		.enumerate()
+		.map(|(index, value)| {
+			value.ok_or_else(|| {
 				CoreError::FrameError {
 					message: format!(
 						"Group key {:?} missing in aggregate output",
@@ -311,6 +321,12 @@ pub(crate) fn align_column_data(
 		})
 		.collect::<Result<Vec<_>, ValueError>>()?;
 
-	let aligned = take_rows(&batch(vec![data])?, &reorder_indices)?;
-	Ok((aligned.schema_ref().fields()[0].clone(), aligned.column(0).clone()))
+	if is_untyped {
+		return Ok(none(name, aligned.len()));
+	}
+	let mut builder = ColumnBuilder::with_capacity(value_type, aligned.len());
+	for value in aligned {
+		builder.push_value(value);
+	}
+	Ok(builder.finish(name))
 }
