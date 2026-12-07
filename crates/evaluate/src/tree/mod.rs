@@ -112,6 +112,8 @@ pub(crate) struct Call {
 	pub(crate) identity: IdentityId,
 	pub(crate) runtime_context: RuntimeContext,
 	pub(crate) prepared: Option<Prepared>,
+	pub(crate) input_types: Vec<ValueType>,
+	pub(crate) declared: ValueType,
 }
 
 pub(crate) enum Kind {

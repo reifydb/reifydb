@@ -4,7 +4,7 @@
 pub(crate) mod arith;
 mod compare;
 
-use arrow_array::{Array, ArrayRef};
+use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
@@ -17,7 +17,7 @@ use reifydb_core::{
 		cast::{cast_column_data, convert::TargetConvert},
 	},
 };
-use reifydb_routine_abi::context::FunctionContext;
+use reifydb_routine_abi::{context::FunctionContext, value_call::call_value};
 use reifydb_value::{
 	error::{BinaryOp, LogicalOp, RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
@@ -448,39 +448,31 @@ impl Node {
 					other.get_type()
 				)),
 			},
-			Kind::Call(call) => {
-				let column = call.eval(row)?;
-				assert_declared("routine", &call.fragment, &column.0, &self.field);
-				value_at(&column)
-			}
+			Kind::Call(call) => call.eval(row),
 		}
 	}
 }
 
 impl Call {
-	fn eval(&self, row: &Row) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let mut columns = Vec::with_capacity(self.args.len());
+	fn eval(&self, row: &Row) -> Result<Value, ValueError> {
+		let mut values = Vec::with_capacity(self.args.len());
 		for arg in &self.args {
-			columns.push(arg.column(row)?);
+			values.push(arg.eval(row)?);
 		}
 		let mut function_ctx = FunctionContext {
 			fragment: self.fragment.clone(),
 			identity: self.identity,
 			row_count: 1,
 			runtime_context: &self.runtime_context,
-			input_types: &[],
+			input_types: &self.input_types,
 		};
-		let column = self
-			.function
-			.execute_prepared(&mut function_ctx, &columns, self.prepared.as_ref())
-			.map_err(|error| error.with_context(self.fragment.clone(), false))?;
-		if column.1.len() != 1 {
-			return Err(internal_error!(
-				"function {} returned {} rows for 1 input row",
-				self.function.info().name,
-				column.1.len()
-			));
-		}
-		Ok(column)
+		Ok(call_value(
+			self.function.as_ref(),
+			&mut function_ctx,
+			&values,
+			self.prepared.as_ref(),
+			&self.declared,
+		)
+		.map_err(|error| error.with_context(self.fragment.clone(), false))?)
 	}
 }

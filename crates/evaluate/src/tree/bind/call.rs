@@ -3,8 +3,8 @@
 
 use std::{str::FromStr, sync::Arc};
 
-use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -36,7 +36,6 @@ use crate::{
 		Call, Construct, Kind, Node,
 		batch::splice_key,
 		bind::{Binder, Stop, bool_field, constant_of, empty_of, operator::is_enum, typed_field},
-		cell::cell,
 	},
 };
 
@@ -47,21 +46,22 @@ fn variant_column(e: &IsVariantExpression) -> String {
 	}
 }
 
-fn routine_field(name: &str, function: &dyn Function, args: &[Node]) -> Result<FieldRef, ValueError> {
-	let types = args
-		.iter()
+fn argument_types(args: &[Node]) -> Result<Vec<(ValueType, bool)>, ValueError> {
+	args.iter()
 		.map(|node| {
 			Ok((
 				ColumnView::try_from(&split_nulls(empty_of(&node.field))?.0)?.get_type(),
 				node.is_nullable(),
 			))
 		})
-		.collect::<Result<Vec<(ValueType, bool)>, ValueError>>()?;
-	let value_type = function.return_type_of(&types);
-	if !function.propagates_options() && value_type == ValueType::Option(Box::new(ValueType::Any)) {
-		return Ok(Arc::new(to_field(name, &FieldType::default())));
+		.collect()
+}
+
+fn routine_field(name: &str, function: &dyn Function, value_type: &ValueType) -> FieldRef {
+	if !function.propagates_options() && *value_type == ValueType::Option(Box::new(ValueType::Any)) {
+		return Arc::new(to_field(name, &FieldType::default()));
 	}
-	Ok(typed_field(name, value_type.inner_type().clone(), value_type.is_option()))
+	typed_field(name, value_type.inner_type().clone(), value_type.is_option())
 }
 
 impl Binder<'_, '_> {
@@ -195,11 +195,23 @@ impl Binder<'_, '_> {
 			};
 			args.push(enum_as_text(node)?);
 		}
-		let field = routine_field(display_label(expression).text(), function.as_ref(), &args)?;
+		let types = argument_types(&args)?;
+		let input_types: Vec<ValueType> = types
+			.iter()
+			.map(|(value_type, optional)| match optional {
+				true => ValueType::Option(Box::new(value_type.clone())),
+				false => value_type.clone(),
+			})
+			.collect();
+		function.check_types(&call.func.0, &input_types)
+			.map_err(|error| error.with_context(call.func.0.clone(), false))?;
+		let declared = function.return_type_of(&types);
+		let field = routine_field(display_label(expression).text(), function.as_ref(), &declared);
+		let empty = Row::new(Default::default(), Default::default());
 		let mut constants = Vec::with_capacity(args.len());
 		for arg in &args {
 			constants.push(match &arg.kind {
-				Kind::Constant(value) => Some(cell(&arg.shape, &arg.field, value.clone())?),
+				Kind::Constant(_) => Some(arg.eval(&empty)?),
 				_ => None,
 			});
 		}
@@ -208,11 +220,11 @@ impl Binder<'_, '_> {
 			identity: self.ctx.identity,
 			row_count: 1,
 			runtime_context: self.ctx.runtime_context,
-			input_types: &[],
+			input_types: &input_types,
 		};
-		let constants: Vec<Option<&(FieldRef, ArrayRef)>> = constants.iter().map(Option::as_ref).collect();
+		let constants: Vec<Option<&Value>> = constants.iter().map(Option::as_ref).collect();
 		let prepared = function
-			.prepare(&mut function_ctx, &constants)
+			.prepare_value(&mut function_ctx, &constants)
 			.map_err(|error| error.with_context(call.func.0.clone(), false))?;
 		Ok(Node::new(
 			Kind::Call(Call {
@@ -222,6 +234,8 @@ impl Binder<'_, '_> {
 				identity: self.ctx.identity,
 				runtime_context: self.ctx.runtime_context.clone(),
 				prepared,
+				input_types,
+				declared,
 			}),
 			field,
 		)?)

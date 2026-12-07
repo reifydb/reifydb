@@ -9,17 +9,17 @@ use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	expression::{Expression, name::display_label, reference::CallExpression},
 	internal_error,
-	value::column::{arith::length_mismatch, factory::rename},
+	value::column::{arith::length_mismatch, factory::rename, nulls::split_nulls},
 };
-use reifydb_routine_abi::Function;
+use reifydb_routine_abi::{Function, context::FunctionContext, value_call::rows_batch};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{column_view::ColumnView, value_type::ValueType},
+	value::{Value, column_view::ColumnView, value_type::ValueType},
 };
 
 use crate::{
-	expression::{call::call_builtin, compile::type_column, context::EvalContext},
+	expression::{compile::type_column, context::EvalContext},
 	tree::{Kind, Plan, Ready, ResolvedExpr, Tree, cell::Sink},
 };
 
@@ -208,12 +208,71 @@ impl Direct {
 				}
 			});
 		}
-		let result = call_builtin(ctx, &self.call, Some(&self.function), &self.label, &columns)?;
+		let types = columns
+			.iter()
+			.map(|column| {
+				Ok((
+					ColumnView::try_from(&split_nulls(column.clone())?.0)?.get_type(),
+					column.0.is_nullable(),
+				))
+			})
+			.collect::<Result<Vec<(ValueType, bool)>, ValueError>>()?;
+		let input_types: Vec<ValueType> = types
+			.iter()
+			.map(|(value_type, optional)| match optional {
+				true => ValueType::Option(Box::new(value_type.clone())),
+				false => value_type.clone(),
+			})
+			.collect();
+		let output = self.function.generate_output(&self.call.func.0, &types);
+		let rows = match first_row(&columns)? {
+			None => Vec::new(),
+			Some(values)
+				if self.function.propagates_options()
+					&& values.iter().any(|value| matches!(value, Value::None { .. })) =>
+			{
+				vec![Row::new(
+					Default::default(),
+					output.iter()
+						.map(|(_, value_type)| Value::none_of(value_type.inner_type().clone()))
+						.collect(),
+				)]
+			}
+			Some(values) => {
+				let mut function_ctx = FunctionContext {
+					fragment: self.call.func.0.clone(),
+					identity: ctx.identity,
+					row_count: 1,
+					runtime_context: ctx.runtime_context,
+					input_types: &input_types,
+				};
+				self.function
+					.generate(&mut function_ctx, &values)
+					.map_err(|error| error.with_context(self.call.func.0.clone(), false))?
+			}
+		};
+		let generated = rows_batch(&output, &rows)?;
+		let Some(array) = generated.columns().first() else {
+			return Err(internal_error!("{} declared no output column", self.label));
+		};
+		let result = rename((generated.schema_ref().fields()[0].clone(), array.clone()), &self.label);
 		Ok(match &self.alias {
 			Some(alias) => rename(result, alias),
 			None => result,
 		})
 	}
+}
+
+fn first_row(columns: &[(FieldRef, ArrayRef)]) -> Result<Option<Vec<Value>>, ValueError> {
+	let mut values = Vec::with_capacity(columns.len());
+	for column in columns {
+		let view = ColumnView::try_from(column)?;
+		if view.len() == 0 {
+			return Ok(None);
+		}
+		values.push(view.get_value(0));
+	}
+	Ok(Some(values))
 }
 
 pub(crate) fn nested(operator: &str) -> ValueError {

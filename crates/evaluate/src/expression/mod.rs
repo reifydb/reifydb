@@ -3,7 +3,6 @@
 
 pub mod access;
 pub mod branch;
-pub mod call;
 pub mod compare;
 pub mod compile;
 pub(crate) mod constant;
