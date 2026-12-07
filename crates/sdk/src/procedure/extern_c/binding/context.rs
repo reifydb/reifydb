@@ -7,10 +7,7 @@ use reifydb_codec::{frame::decode::decode_frames, value::encode_params};
 use reifydb_value::{params::Params, value::frame::frame::Frame};
 
 use crate::{
-	common::extern_c::{
-		binding::builder::ColumnsBuilder,
-		wire::{buffer::ExternCBuffer, status::EXTERN_C_OK},
-	},
+	common::extern_c::wire::{buffer::ExternCBuffer, status::EXTERN_C_OK},
 	error::SdkError,
 	procedure::extern_c::wire::context::ExternCContextRaw,
 };
@@ -29,18 +26,6 @@ impl ExternCProcedureContext {
 
 	pub fn query(&self, query: &str, params: Params) -> Result<Vec<Frame>, SdkError> {
 		raw_procedure_query(self, query, params)
-	}
-
-	pub fn builder(&mut self) -> ColumnsBuilder<'_> {
-		// SAFETY: `new` asserts `self.ctx` is non-null and the host keeps the context alive for the whole
-		// call it handed the pointer to.
-		unsafe {
-			ColumnsBuilder::new(
-				self.ctx as *mut c_void,
-				(*self.ctx).callbacks.builder,
-				(*self.ctx).batch_time_nanos,
-			)
-		}
 	}
 }
 

@@ -5,39 +5,36 @@ pub mod loader;
 
 use std::{cell::UnsafeCell, ffi::c_void, ptr};
 
-use arrow_array::RecordBatch;
-use reifydb_codec::{row::view::Row, value::encode_params};
+use reifydb_codec::{row::wire::decode_rows, value::encode_params};
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sdk::{
-	common::extern_c::wire::callbacks::{builder::BuilderCallbacks, memory::MemoryCallbacks, rql::RqlCallbacks},
+	common::extern_c::wire::callbacks::{memory::MemoryCallbacks, rql::RqlCallbacks},
 	error::SdkError,
 	flow::operator::extern_c::binding::arena::Arena,
 	procedure::extern_c::wire::{
-		callbacks::ProcedureCallbacks, context::ExternCContextRaw, descriptor::ExternCProcedureDescriptor,
+		callbacks::{ProcedureCallbacks, RowCallbacks},
+		context::ExternCContextRaw,
+		descriptor::ExternCProcedureDescriptor,
 		vtable::ExternCProcedureVTable,
 	},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
-	error::ValueError,
+	fragment::Fragment,
 	reifydb_assertions,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 use tracing::instrument;
 
-use super::callbacks::extern_c::{memory, rql};
-use crate::callbacks::extern_c::{
-	builder::{
-		BuilderRegistry, host_builder_acquire, host_builder_bitvec_ptr, host_builder_commit,
-		host_builder_data_ptr, host_builder_emit_diff, host_builder_grow, host_builder_offsets_ptr,
-		host_builder_release, with_registry,
-	},
-	panic::call_with_abort_on_panic,
-	single_columns_from_registry,
+use super::callbacks::extern_c::{
+	memory,
+	rows::{RowSink, host_rows_emit, with_row_sink},
+	rql,
 };
+use crate::callbacks::extern_c::panic::call_with_abort_on_panic;
 
 thread_local! {
 	static EXTERN_C_PROC_ARENA: UnsafeCell<Arena> = UnsafeCell::new(Arena::new());
@@ -50,8 +47,6 @@ pub struct ExternCProcedure {
 	vtable: ExternCProcedureVTable,
 
 	instance: Mutex<*mut c_void>,
-
-	builder_registry: BuilderRegistry,
 
 	cached_ctx: UnsafeCell<ExternCContextRaw>,
 }
@@ -66,7 +61,6 @@ impl ExternCProcedure {
 			descriptor,
 			vtable,
 			instance: Mutex::new(instance),
-			builder_registry: BuilderRegistry::new(),
 			cached_ctx: UnsafeCell::new(ExternCContextRaw {
 				txn_ptr: ptr::null_mut(),
 				executor_ptr: ptr::null(),
@@ -100,15 +94,8 @@ fn procedure_host_callbacks() -> ProcedureCallbacks {
 		rql: RqlCallbacks {
 			rql: rql::host_rql,
 		},
-		builder: BuilderCallbacks {
-			acquire: host_builder_acquire,
-			data_ptr: host_builder_data_ptr,
-			offsets_ptr: host_builder_offsets_ptr,
-			bitvec_ptr: host_builder_bitvec_ptr,
-			grow: host_builder_grow,
-			commit: host_builder_commit,
-			release: host_builder_release,
-			emit_diff: host_builder_emit_diff,
+		rows: RowCallbacks {
+			emit: host_rows_emit,
 		},
 	}
 }
@@ -140,11 +127,9 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternCProcedure {
 		let params_bytes = self.serialize_params(ctx)?;
 		self.reset_arena();
 		self.prepare_extern_c_context(ctx);
-		let result_code = self.invoke_instance(instance, &params_bytes);
-
-		let result = self.collect_or_drain(result_code);
+		let (result_code, sink) = with_row_sink(|| self.invoke_instance(instance, &params_bytes));
 		drop(instance_guard);
-		result
+		collect_output(&ctx.fragment, result_code, sink)
 	}
 }
 
@@ -186,58 +171,39 @@ impl ExternCProcedure {
 		}
 
 		let extern_c_ctx_ptr = self.cached_ctx.get();
-		with_registry(&self.builder_registry, || {
-			// SAFETY: instance is non-null under the held Mutex; params_bytes outlives the call.
-			call_with_abort_on_panic("procedure::call", || unsafe {
-				(self.vtable.call)(
-					instance,
-					extern_c_ctx_ptr,
-					params_bytes.as_ptr(),
-					params_bytes.len(),
-				)
-			})
+		// SAFETY: instance is non-null under the held Mutex; params_bytes outlives the call.
+		call_with_abort_on_panic("procedure::call", || unsafe {
+			(self.vtable.call)(instance, extern_c_ctx_ptr, params_bytes.as_ptr(), params_bytes.len())
 		})
-	}
-
-	#[inline]
-	fn collect_or_drain(&self, result_code: i32) -> Result<ProcedureOutput, RoutineError> {
-		if let Some(failure) = self.builder_registry.take_failure() {
-			let _ = self.builder_registry.drain();
-			return Err(RoutineError::Wrapped(Box::new(failure)));
-		}
-
-		if result_code != 0 {
-			let _ = self.builder_registry.drain();
-			return Err(RoutineError::Wrapped(Box::new(
-				SdkError::Other(format!("extern-C procedure call failed with code: {}", result_code))
-					.into(),
-			)));
-		}
-
-		Ok(guest_output(&single_columns_from_registry(&self.builder_registry)?)?)
 	}
 }
 
-fn guest_output(batch: &RecordBatch) -> Result<ProcedureOutput, ValueError> {
-	let views = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.zip(batch.columns())
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
-		.collect::<Result<Vec<_>, _>>()?;
-	let columns = batch
-		.schema_ref()
-		.fields()
-		.iter()
-		.zip(&views)
-		.map(|(field, view)| (field.name().to_string(), view.get_type()))
-		.collect();
-	let rows = (0..batch.num_rows())
-		.map(|row| Row::new(Default::default(), views.iter().map(|view| view.get_value(row)).collect()))
-		.collect();
+fn collect_output(procedure: &Fragment, result_code: i32, sink: RowSink) -> Result<ProcedureOutput, RoutineError> {
+	match (sink, result_code) {
+		(RowSink::Twice, _) => Err(RoutineError::ProcedureExecutionFailed {
+			procedure: procedure.clone(),
+			reason: "the guest emitted rows more than once in one call".to_string(),
+		}),
+		(_, code) if code != 0 => Err(RoutineError::Wrapped(Box::new(
+			SdkError::Other(format!("extern-C procedure call failed with code: {}", code)).into(),
+		))),
+		(RowSink::Rows(bytes), _) => guest_rows(&bytes),
+		(RowSink::Empty, _) => Ok(ProcedureOutput::empty()),
+	}
+}
+
+fn guest_rows(bytes: &[u8]) -> Result<ProcedureOutput, RoutineError> {
+	let (shape, rows) = decode_rows(bytes).map_err(|e| {
+		RoutineError::Wrapped(Box::new(
+			SdkError::Serialization(format!("Failed to deserialize procedure rows: {}", e)).into(),
+		))
+	})?;
+	let columns = shape.fields().iter().map(|field| (field.name.clone(), field.constraint.get_type())).collect();
 	Ok(ProcedureOutput {
 		columns,
 		rows,
 	})
 }
+
+#[cfg(test)]
+mod tests;

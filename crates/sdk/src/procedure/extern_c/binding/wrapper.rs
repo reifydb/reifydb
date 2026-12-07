@@ -8,13 +8,20 @@ use std::{
 	slice,
 };
 
-use reifydb_codec::value::decode_params;
+use reifydb_codec::{
+	row::{shape::RowShape, view::Row, wire::encode_rows},
+	value::decode_params,
+};
 use reifydb_value::params::Params;
 use tracing::error;
 
-use crate::procedure::extern_c::{
-	binding::{context::ExternCProcedureContext, procedure::ExternCProcedure},
-	wire::{context::ExternCContextRaw, vtable::ExternCProcedureVTable},
+use crate::{
+	common::extern_c::wire::status::EXTERN_C_OK,
+	error::SdkError,
+	procedure::extern_c::{
+		binding::{context::ExternCProcedureContext, procedure::ExternCProcedure},
+		wire::{context::ExternCContextRaw, vtable::ExternCProcedureVTable},
+	},
 };
 
 pub struct ProcedureWrapper<T: ExternCProcedure> {
@@ -63,7 +70,8 @@ pub unsafe extern "C" fn extern_c_procedure_call<T: ExternCProcedure>(
 
 		let mut pctx = ExternCProcedureContext::new(ctx);
 
-		match wrapper.procedure.call(&mut pctx, params) {
+		match wrapper.procedure.call(&mut pctx, params).and_then(|(shape, rows)| emit_rows(ctx, &shape, &rows))
+		{
 			Ok(()) => 0,
 			Err(e) => {
 				error!(?e, "Procedure call failed");
@@ -81,6 +89,18 @@ pub unsafe extern "C" fn extern_c_procedure_call<T: ExternCProcedure>(
 		abort();
 	}
 	code
+}
+
+fn emit_rows(ctx: *mut ExternCContextRaw, shape: &RowShape, rows: &[Row]) -> Result<(), SdkError> {
+	let bytes = encode_rows(shape, rows)
+		.map_err(|e| SdkError::Serialization(format!("failed to serialize rows: {}", e)))?;
+	// SAFETY: the host keeps ctx and its callback table valid for the whole call, and bytes outlives the emit.
+	let code = unsafe { ((*ctx).callbacks.rows.emit)(ctx as *mut c_void, bytes.as_ptr(), bytes.len()) };
+	if code == EXTERN_C_OK {
+		Ok(())
+	} else {
+		Err(SdkError::Other(format!("host rows emit failed with code {}", code)))
+	}
 }
 
 /// # Safety
