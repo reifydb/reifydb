@@ -3,14 +3,11 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use bumpalo::Bump;
-use reifydb_core::{
-	common::JoinType,
-	value::{batch::batch, column::factory},
+use reifydb_core::common::JoinType;
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
 use reifydb_rql_frontend::ast::ast::{
 	Ast, AstInline,
 	control::{AstFor, AstLet, LetValue},
@@ -24,6 +21,8 @@ use reifydb_value::{
 	params::Params,
 	value::{Value, value_type::ValueType},
 };
+
+use crate::procedure::{named_columns, overlay_row};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("graphql::explain"));
 
@@ -57,8 +56,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let query = match ctx.params {
 			Params::Ordinal(args) if args.len() == 1 => match &args[0] {
 				Value::Utf8(s) => s.as_str().to_string(),
@@ -110,21 +109,29 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			flatten(node, 0, &mut rows);
 		}
 
-		let mut idx_col: Vec<i32> = Vec::with_capacity(rows.len());
-		let mut kind_col: Vec<String> = Vec::with_capacity(rows.len());
-		let mut detail_col: Vec<String> = Vec::with_capacity(rows.len());
-		for (i, (kind, detail)) in rows.into_iter().enumerate() {
-			idx_col.push(i as i32);
-			kind_col.push(kind);
-			detail_col.push(detail);
-		}
+		let rows = rows
+			.into_iter()
+			.enumerate()
+			.map(|(i, (kind, detail))| {
+				overlay_row([Value::Int32(i as i32), Value::Utf8(kind), Value::Utf8(detail)])
+			})
+			.collect();
 
-		Ok(batch(vec![
-			factory::int32("idx", idx_col),
-			factory::utf8("kind", kind_col),
-			factory::utf8("detail", detail_col),
-		])?)
+		Ok(ProcedureOutput {
+			columns: explain_columns(),
+			rows,
+		})
 	}
+}
+
+impl Procedure for GraphqlExplain {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(explain_columns())
+	}
+}
+
+fn explain_columns() -> Vec<(String, ValueType)> {
+	named_columns(&[("idx", ValueType::Int32), ("kind", ValueType::Utf8), ("detail", ValueType::Utf8)])
 }
 
 fn flatten(ast: &Ast<'_>, depth: usize, rows: &mut Vec<(String, String)>) {

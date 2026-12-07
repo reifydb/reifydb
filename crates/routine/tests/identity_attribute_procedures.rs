@@ -5,7 +5,7 @@ use arrow_array::RecordBatch;
 use reifydb_routine::procedure::identity::{
 	remove_attribute::RemoveIdentityAttribute, set_attribute::SetIdentityAttribute,
 };
-use reifydb_routine_abi::{Routine, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{Routine, context::ProcedureContext, error::RoutineError, value_call::procedure_batch};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -34,7 +34,9 @@ fn run_set(
 		routines: &services.routines,
 		ioc: t.ioc(),
 	};
-	SetIdentityAttribute::new().execute(&mut ctx, &[])
+	let procedure = SetIdentityAttribute::new();
+	let output = procedure.execute(&mut ctx, &[])?;
+	procedure_batch(&procedure, output)
 }
 
 fn run_remove(
@@ -57,7 +59,9 @@ fn run_remove(
 		routines: &services.routines,
 		ioc: t.ioc(),
 	};
-	RemoveIdentityAttribute::new().execute(&mut ctx, &[])
+	let procedure = RemoveIdentityAttribute::new();
+	let output = procedure.execute(&mut ctx, &[])?;
+	procedure_batch(&procedure, output)
 }
 
 fn column_value(columns: &RecordBatch, index: usize) -> Value {

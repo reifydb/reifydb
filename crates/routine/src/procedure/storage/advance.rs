@@ -3,17 +3,14 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_catalog::{
 	catalog::Catalog,
 	completeness::{Advanced, CompletenessWriterRef},
 };
-use reifydb_core::{
-	interface::catalog::{id::object::NamespaceId, object::ObjectId},
-	value::batch::from_rows,
+use reifydb_core::interface::catalog::{id::object::NamespaceId, object::ObjectId};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
@@ -21,6 +18,8 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, value_type::ValueType},
 };
 use tracing::warn;
+
+use crate::procedure::{named_columns, overlay_row};
 
 const NAME: &str = "storage::advance";
 
@@ -40,6 +39,12 @@ impl StorageAdvanceProcedure {
 	}
 }
 
+impl Procedure for StorageAdvanceProcedure {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(advance_columns())
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for StorageAdvanceProcedure {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -52,8 +57,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for StorageAdvanceProcedure {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let (objects, at) = match ctx.params {
 			Params::Ordinal(args) if args.len() == 2 => (args[0].clone(), args[1].clone()),
 			Params::Ordinal(args) => return Err(arity(args.len())),
@@ -84,7 +89,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for StorageAdvanceProcedure {
 
 		assert_all(ctx, &resolved, at)?;
 
-		output(&resolved, at)
+		Ok(output(&resolved, at))
 	}
 }
 
@@ -258,13 +263,23 @@ fn assert_all(
 	Ok(())
 }
 
-fn output(asserted: &[(String, ObjectId)], at: DateTime) -> Result<RecordBatch, RoutineError> {
-	let names = ["object", "object_id", "complete_through"];
-	let rows: Vec<Vec<Value>> = asserted
+fn output(asserted: &[(String, ObjectId)], at: DateTime) -> ProcedureOutput {
+	let rows = asserted
 		.iter()
 		.map(|(name, object)| {
-			vec![Value::Utf8(name.clone()), Value::Uint64(object.to_u64()), Value::DateTime(at)]
+			overlay_row([Value::Utf8(name.clone()), Value::Uint64(object.to_u64()), Value::DateTime(at)])
 		})
 		.collect();
-	Ok(from_rows(&names, &rows)?)
+	ProcedureOutput {
+		columns: advance_columns(),
+		rows,
+	}
+}
+
+fn advance_columns() -> Vec<(String, ValueType)> {
+	named_columns(&[
+		("object", ValueType::Utf8),
+		("object_id", ValueType::Uint64),
+		("complete_through", ValueType::DateTime),
+	])
 }

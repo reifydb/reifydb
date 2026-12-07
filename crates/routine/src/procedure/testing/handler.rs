@@ -3,23 +3,17 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	internal_error,
-	testing::CapturedInvocation,
-	value::{
-		batch::{batch, empty_batch},
-		column::builder::ColumnBuilder,
-	},
+use reifydb_core::{internal_error, testing::CapturedInvocation};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
-	error::ValueError,
 	params::Params,
 	value::{Value, value_type::ValueType},
 };
+
+use crate::procedure::{named_columns, overlay_row};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("testing::handlers::invoked"));
 
@@ -37,6 +31,12 @@ impl TestingHandlersInvoked {
 	}
 }
 
+impl Procedure for TestingHandlersInvoked {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		None
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingHandlersInvoked {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -49,8 +49,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingHandlersInvoked {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let invocations = match ctx.tx {
 			Transaction::Test(t) => &**t.invocations,
 			_ => {
@@ -61,7 +61,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingHandlersInvoked {
 			}
 		};
 		let filter_arg = extract_optional_string_param(ctx.params);
-		Ok(build_invocations(invocations, filter_arg.as_deref())?)
+		Ok(build_invocations(invocations, filter_arg.as_deref()))
 	}
 }
 
@@ -75,7 +75,7 @@ fn extract_optional_string_param(params: &Params) -> Option<String> {
 	}
 }
 
-fn build_invocations(invocations: &[CapturedInvocation], filter_name: Option<&str>) -> Result<RecordBatch, ValueError> {
+fn build_invocations(invocations: &[CapturedInvocation], filter_name: Option<&str>) -> ProcedureOutput {
 	let filter: Option<(&str, &str)> = filter_name.and_then(|s| {
 		let parts: Vec<&str> = s.splitn(2, "::").collect();
 		if parts.len() == 2 {
@@ -97,37 +97,36 @@ fn build_invocations(invocations: &[CapturedInvocation], filter_name: Option<&st
 		.collect();
 
 	if invocations.is_empty() {
-		return Ok(empty_batch());
+		return ProcedureOutput::empty();
 	}
 
-	let mut seq_data = ColumnBuilder::with_capacity(ValueType::Uint64, invocations.len());
-	let mut ns_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
-	let mut handler_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
-	let mut event_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
-	let mut variant_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
-	let mut duration_data = ColumnBuilder::with_capacity(ValueType::Duration, invocations.len());
-	let mut outcome_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
-	let mut message_data = ColumnBuilder::with_capacity(ValueType::Utf8, invocations.len());
+	let rows = invocations
+		.iter()
+		.map(|inv| {
+			overlay_row([
+				Value::Uint64(inv.sequence),
+				Value::Utf8(inv.namespace.clone()),
+				Value::Utf8(inv.handler.clone()),
+				Value::Utf8(inv.event.clone()),
+				Value::Utf8(inv.variant.clone()),
+				Value::Duration(inv.duration),
+				Value::Utf8(inv.outcome.clone()),
+				Value::Utf8(inv.message.clone()),
+			])
+		})
+		.collect();
 
-	for inv in &invocations {
-		seq_data.push(inv.sequence);
-		ns_data.push(inv.namespace.as_str());
-		handler_data.push(inv.handler.as_str());
-		event_data.push(inv.event.as_str());
-		variant_data.push(inv.variant.as_str());
-		duration_data.push(inv.duration);
-		outcome_data.push(inv.outcome.as_str());
-		message_data.push(inv.message.as_str());
+	ProcedureOutput {
+		columns: named_columns(&[
+			("sequence", ValueType::Uint64),
+			("namespace", ValueType::Utf8),
+			("handler", ValueType::Utf8),
+			("event", ValueType::Utf8),
+			("variant", ValueType::Utf8),
+			("duration", ValueType::Duration),
+			("outcome", ValueType::Utf8),
+			("message", ValueType::Utf8),
+		]),
+		rows,
 	}
-
-	batch(vec![
-		seq_data.finish("sequence"),
-		ns_data.finish("namespace"),
-		handler_data.finish("handler"),
-		event_data.finish("event"),
-		variant_data.finish("variant"),
-		duration_data.finish("duration"),
-		outcome_data.finish("outcome"),
-		message_data.finish("message"),
-	])
 }

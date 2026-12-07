@@ -5,10 +5,11 @@ pub mod loader;
 
 use std::{cell::UnsafeCell, ffi::c_void, ptr};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::value::encode_params;
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use arrow_array::RecordBatch;
+use reifydb_codec::{row::view::Row, value::encode_params};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sdk::{
 	common::extern_c::wire::callbacks::{builder::BuilderCallbacks, memory::MemoryCallbacks, rql::RqlCallbacks},
@@ -20,7 +21,11 @@ use reifydb_sdk::{
 	},
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{reifydb_assertions, value::value_type::ValueType};
+use reifydb_value::{
+	error::ValueError,
+	reifydb_assertions,
+	value::{Value, column_view::ColumnView, value_type::ValueType},
+};
 use tracing::instrument;
 
 use super::callbacks::extern_c::{memory, rql};
@@ -108,6 +113,12 @@ fn procedure_host_callbacks() -> ProcedureCallbacks {
 	}
 }
 
+impl Procedure for ExternCProcedure {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		None
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternCProcedure {
 	fn info(&self) -> &RoutineInfo {
 		&self.info
@@ -121,8 +132,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternCProcedure {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let instance_guard = self.instance.lock();
 		let instance = *instance_guard;
 
@@ -189,7 +200,7 @@ impl ExternCProcedure {
 	}
 
 	#[inline]
-	fn collect_or_drain(&self, result_code: i32) -> Result<RecordBatch, RoutineError> {
+	fn collect_or_drain(&self, result_code: i32) -> Result<ProcedureOutput, RoutineError> {
 		if let Some(failure) = self.builder_registry.take_failure() {
 			let _ = self.builder_registry.drain();
 			return Err(RoutineError::Wrapped(Box::new(failure)));
@@ -203,6 +214,30 @@ impl ExternCProcedure {
 			)));
 		}
 
-		Ok(single_columns_from_registry(&self.builder_registry)?)
+		Ok(guest_output(&single_columns_from_registry(&self.builder_registry)?)?)
 	}
+}
+
+fn guest_output(batch: &RecordBatch) -> Result<ProcedureOutput, ValueError> {
+	let views = batch
+		.schema_ref()
+		.fields()
+		.iter()
+		.zip(batch.columns())
+		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
+		.collect::<Result<Vec<_>, _>>()?;
+	let columns = batch
+		.schema_ref()
+		.fields()
+		.iter()
+		.zip(&views)
+		.map(|(field, view)| (field.name().to_string(), view.get_type()))
+		.collect();
+	let rows = (0..batch.num_rows())
+		.map(|row| Row::new(Default::default(), views.iter().map(|view| view.get_value(row)).collect()))
+		.collect();
+	Ok(ProcedureOutput {
+		columns,
+		rows,
+	})
 }

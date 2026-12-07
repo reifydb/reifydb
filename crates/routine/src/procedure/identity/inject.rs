@@ -3,16 +3,17 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::value::{batch::batch, column::factory};
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	value::{Value, value_type::ValueType},
 };
+
+use crate::procedure::{named_columns, single_row_output};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("identity::inject"));
 
@@ -30,6 +31,12 @@ impl IdentityInject {
 	}
 }
 
+impl Procedure for IdentityInject {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(named_columns(&[("identity_id", ValueType::IdentityId)]))
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for IdentityInject {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -42,8 +49,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for IdentityInject {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		if !matches!(ctx.tx, Transaction::Test(..)) {
 			return Err(RoutineError::ProcedureExecutionFailed {
 				procedure: Fragment::internal("identity::inject"),
@@ -79,7 +86,6 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for IdentityInject {
 			}
 		};
 
-		let col = factory::identityid("identity_id", vec![identity_id]);
-		Ok(batch(vec![col])?)
+		Ok(single_row_output([("identity_id", Value::IdentityId(identity_id))]))
 	}
 }

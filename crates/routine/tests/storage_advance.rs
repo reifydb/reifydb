@@ -7,7 +7,7 @@ use arrow_array::RecordBatch;
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_core::event::EventBus;
 use reifydb_routine::procedure::storage::advance::StorageAdvanceProcedure;
-use reifydb_routine_abi::{Routine, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{Routine, context::ProcedureContext, error::RoutineError, value_call::procedure_batch};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
@@ -88,7 +88,9 @@ fn run_directly(t: &TestEngine, identity: IdentityId, args: Vec<Value>) -> Resul
 		routines: &services.routines,
 		ioc: &services.ioc,
 	};
-	StorageAdvanceProcedure::new().execute(&mut ctx, &[])
+	let procedure = StorageAdvanceProcedure::new();
+	let output = procedure.execute(&mut ctx, &[])?;
+	procedure_batch(&procedure, output)
 }
 
 #[test]
@@ -318,7 +320,9 @@ fn advance_in(
 		routines: &services.routines,
 		ioc: &services.ioc,
 	};
-	StorageAdvanceProcedure::new().execute(&mut ctx, &[])
+	let procedure = StorageAdvanceProcedure::new();
+	let output = procedure.execute(&mut ctx, &[])?;
+	procedure_batch(&procedure, output)
 }
 
 #[test]

@@ -1,29 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
+use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	interface::{catalog::object::ObjectId, change::Diff},
 	internal_error,
-	value::{
-		batch::{batch, empty_batch},
-		column::{builder::ColumnBuilder, factory},
-	},
+	value::batch::empty_batch,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	value::{
 		Value,
-		column_view::ColumnView,
 		system_columns::{column_view, user_columns},
 		value_type::ValueType,
 	},
 };
+
+use crate::procedure::{named_columns, overlay_row, testing::first_defined_type};
 
 pub struct TestingChanged {
 	pub object_type: &'static str,
@@ -39,6 +38,12 @@ impl TestingChanged {
 	}
 }
 
+impl Procedure for TestingChanged {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		None
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingChanged {
 	fn info(&self) -> &RoutineInfo {
 		&self.info
@@ -51,8 +56,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingChanged {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let t = match ctx.tx {
 			Transaction::Test(t) => t,
 			_ => {
@@ -175,16 +180,17 @@ fn resolve_object_name(catalog: &Catalog, txn: &mut Transaction<'_>, id: &Object
 	}
 }
 
-fn build_output_columns(entries: &[MutationEntry]) -> Result<RecordBatch, ValueError> {
+fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, ValueError> {
+	let mut columns = named_columns(&[("op", ValueType::Utf8), ("target", ValueType::Utf8)]);
 	if entries.is_empty() {
-		return batch(vec![
-			ColumnBuilder::with_capacity(ValueType::Utf8, 0).finish("op"),
-			ColumnBuilder::with_capacity(ValueType::Utf8, 0).finish("target"),
-		]);
+		return Ok(ProcedureOutput {
+			columns,
+			rows: Vec::new(),
+		});
 	}
 
-	let mut op_data = ColumnBuilder::with_capacity(ValueType::Utf8, entries.len());
-	let mut target_data = ColumnBuilder::with_capacity(ValueType::Utf8, entries.len());
+	let mut ops: Vec<&str> = Vec::new();
+	let mut targets: Vec<&str> = Vec::new();
 
 	let mut field_names: Vec<String> = Vec::new();
 	for entry in entries {
@@ -262,8 +268,8 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<RecordBatch, ValueE
 		};
 
 		for row_idx in 0..row_count {
-			op_data.push(op);
-			target_data.push(entry.target.as_str());
+			ops.push(op);
+			targets.push(entry.target.as_str());
 
 			for (i, field_name) in field_names.iter().enumerate() {
 				let old_val = column_view(old_cols, field_name)?
@@ -279,38 +285,28 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<RecordBatch, ValueE
 		}
 	}
 
-	let mut columns = vec![op_data.finish("op"), target_data.finish("target")];
-
 	for (i, name) in field_names.iter().enumerate() {
-		let mut old_data = column_for_values(&old_columns[i])?;
-		for val in &old_columns[i] {
-			old_data.push_value(val.clone());
-		}
-		columns.push(old_data.finish(&format!("old_{}", name)));
-
-		let mut new_data = column_for_values(&new_columns[i])?;
-		for val in &new_columns[i] {
-			new_data.push_value(val.clone());
-		}
-		columns.push(new_data.finish(&format!("new_{}", name)));
+		columns.push((format!("old_{}", name), first_defined_type(&old_columns[i])));
+		columns.push((format!("new_{}", name), first_defined_type(&new_columns[i])));
 	}
 
-	batch(columns)
-}
+	let rows =
+		ops.iter()
+			.zip(&targets)
+			.enumerate()
+			.map(|(index, (op, target))| {
+				overlay_row(
+					[Value::Utf8(op.to_string()), Value::Utf8(target.to_string())]
+						.into_iter()
+						.chain(old_columns.iter().zip(&new_columns).flat_map(|(old, new)| {
+							[old[index].clone(), new[index].clone()]
+						})),
+				)
+			})
+			.collect();
 
-fn column_for_values(values: &[Value]) -> Result<ColumnBuilder, ValueError> {
-	let first_type = values.iter().find_map(|v| {
-		if matches!(v, Value::None { .. }) {
-			None
-		} else {
-			Some(v.get_type())
-		}
-	});
-	match first_type {
-		Some(ty) => Ok(ColumnBuilder::with_capacity(ty, values.len())),
-		None => {
-			let none = factory::none("", 0);
-			Ok(ColumnBuilder::from_view(&ColumnView::try_from(&none)?))
-		}
-	}
+	Ok(ProcedureOutput {
+		columns,
+		rows,
+	})
 }

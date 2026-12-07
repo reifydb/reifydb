@@ -5,11 +5,10 @@ mod describe;
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use bumpalo::Bump;
-use reifydb_core::value::{batch::batch, column::factory};
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_rql::{
 	optimize::optimize_physical,
 	plan::{
@@ -24,9 +23,12 @@ use reifydb_rql::{
 	},
 };
 use reifydb_rql_frontend::ast::parse_str;
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::procedure::rql::{explain::describe::describe, extract_query};
+use crate::procedure::{
+	named_columns, overlay_row,
+	rql::{explain::describe::describe, extract_query},
+};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("rql::explain"));
 
@@ -60,8 +62,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let query = extract_query(ctx.params, "rql::explain")?;
 
 		let bump = Bump::new();
@@ -77,8 +79,24 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 			}
 		}
 
-		walker.into_columns()
+		Ok(walker.into_output())
 	}
+}
+
+impl Procedure for RqlExplain {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(explain_columns())
+	}
+}
+
+fn explain_columns() -> Vec<(String, ValueType)> {
+	named_columns(&[
+		("idx", ValueType::Int32),
+		("depth", ValueType::Int32),
+		("parent", ValueType::Option(Box::new(ValueType::Int32))),
+		("kind", ValueType::Utf8),
+		("detail", ValueType::Utf8),
+	])
 }
 
 #[derive(Default)]
@@ -101,14 +119,27 @@ impl PhysicalWalker {
 		next
 	}
 
-	fn into_columns(self) -> Result<RecordBatch, RoutineError> {
-		Ok(batch(vec![
-			factory::int32("idx", self.idx),
-			factory::int32("depth", self.depth),
-			factory::int32_optional("parent", self.parent),
-			factory::utf8("kind", self.kind),
-			factory::utf8("detail", self.detail),
-		])?)
+	fn into_output(self) -> ProcedureOutput {
+		let rows =
+			self.idx.into_iter()
+				.zip(self.depth)
+				.zip(self.parent)
+				.zip(self.kind)
+				.zip(self.detail)
+				.map(|((((idx, depth), parent), kind), detail)| {
+					overlay_row([
+						Value::Int32(idx),
+						Value::Int32(depth),
+						parent.map_or(Value::none_of(ValueType::Int32), Value::Int32),
+						Value::Utf8(kind),
+						Value::Utf8(detail),
+					])
+				})
+				.collect();
+		ProcedureOutput {
+			columns: explain_columns(),
+			rows,
+		}
 	}
 
 	fn walk(&mut self, plan: &PhysicalPlan<'_>, depth: i32, parent: Option<i32>) {

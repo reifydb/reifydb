@@ -3,28 +3,22 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	internal_error,
-	testing::CapturedEvent,
-	value::{
-		batch::{batch, empty_batch},
-		column::{builder::ColumnBuilder, factory},
-	},
+use reifydb_core::{internal_error, testing::CapturedEvent};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	value::{
 		Value,
-		column_view::ColumnView,
 		system_columns::{column_view, user_columns},
 		value_type::ValueType,
 	},
 };
+
+use crate::procedure::{named_columns, overlay_row, testing::first_defined_type};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("testing::events::dispatched"));
 
@@ -42,6 +36,12 @@ impl TestingEventsDispatched {
 	}
 }
 
+impl Procedure for TestingEventsDispatched {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		None
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingEventsDispatched {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -54,8 +54,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingEventsDispatched {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let events = match ctx.tx {
 			Transaction::Test(t) => &**t.events,
 			_ => {
@@ -80,7 +80,7 @@ fn extract_optional_string_param(params: &Params) -> Option<String> {
 	}
 }
 
-fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) -> Result<RecordBatch, ValueError> {
+fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) -> Result<ProcedureOutput, ValueError> {
 	let filter: Option<(&str, &str)> = filter_name.and_then(|s| {
 		let parts: Vec<&str> = s.splitn(2, "::").collect();
 		if parts.len() == 2 {
@@ -102,14 +102,8 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 		.collect();
 
 	if events.is_empty() {
-		return Ok(empty_batch());
+		return Ok(ProcedureOutput::empty());
 	}
-
-	let mut seq_data = ColumnBuilder::with_capacity(ValueType::Uint64, events.len());
-	let mut ns_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
-	let mut event_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
-	let mut variant_data = ColumnBuilder::with_capacity(ValueType::Utf8, events.len());
-	let mut depth_data = ColumnBuilder::with_capacity(ValueType::Uint8, events.len());
 
 	let mut field_names: Vec<String> = Vec::new();
 	for event in &events {
@@ -124,12 +118,6 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 	let mut field_columns: Vec<Vec<Value>> = vec![Vec::with_capacity(events.len()); field_names.len()];
 
 	for event in &events {
-		seq_data.push(event.sequence);
-		ns_data.push(event.namespace.as_str());
-		event_data.push(event.event.as_str());
-		variant_data.push(event.variant.as_str());
-		depth_data.push(event.depth);
-
 		for (i, field_name) in field_names.iter().enumerate() {
 			let val = column_view(&event.columns, field_name)?
 				.map(|col| col.get_value(0))
@@ -138,38 +126,37 @@ fn build_dispatched_events(events: &[CapturedEvent], filter_name: Option<&str>) 
 		}
 	}
 
-	let mut columns = vec![
-		seq_data.finish("sequence"),
-		ns_data.finish("namespace"),
-		event_data.finish("event"),
-		variant_data.finish("variant"),
-		depth_data.finish("depth"),
-	];
-
-	for (i, name) in field_names.iter().enumerate() {
-		let mut data = column_for_values(&field_columns[i])?;
-		for val in &field_columns[i] {
-			data.push_value(val.clone());
-		}
-		columns.push(data.finish(name.as_str()));
+	let mut columns = named_columns(&[
+		("sequence", ValueType::Uint64),
+		("namespace", ValueType::Utf8),
+		("event", ValueType::Utf8),
+		("variant", ValueType::Utf8),
+		("depth", ValueType::Uint8),
+	]);
+	for (name, values) in field_names.iter().zip(&field_columns) {
+		columns.push((name.clone(), first_defined_type(values)));
 	}
 
-	batch(columns)
-}
+	let rows = events
+		.iter()
+		.enumerate()
+		.map(|(index, event)| {
+			overlay_row(
+				[
+					Value::Uint64(event.sequence),
+					Value::Utf8(event.namespace.clone()),
+					Value::Utf8(event.event.clone()),
+					Value::Utf8(event.variant.clone()),
+					Value::Uint8(event.depth),
+				]
+				.into_iter()
+				.chain(field_columns.iter().map(|values| values[index].clone())),
+			)
+		})
+		.collect();
 
-fn column_for_values(values: &[Value]) -> Result<ColumnBuilder, ValueError> {
-	let first_type = values.iter().find_map(|v| {
-		if matches!(v, Value::None { .. }) {
-			None
-		} else {
-			Some(v.get_type())
-		}
-	});
-	match first_type {
-		Some(ty) => Ok(ColumnBuilder::with_capacity(ty, values.len())),
-		None => {
-			let none = factory::none("", 0);
-			Ok(ColumnBuilder::from_view(&ColumnView::try_from(&none)?))
-		}
-	}
+	Ok(ProcedureOutput {
+		columns,
+		rows,
+	})
 }

@@ -3,14 +3,11 @@
 
 use std::{str::FromStr, sync::LazyLock};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::{
-	interface::catalog::config::ConfigKey,
-	value::{batch::single_row, column::cast::cast_value},
+use reifydb_core::{interface::catalog::config::ConfigKey, value::column::cast::cast_value};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -18,6 +15,8 @@ use reifydb_value::{
 	params::Params,
 	value::{Value, value_type::ValueType},
 };
+
+use crate::procedure::{named_columns, single_row_output};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("system::config::set"));
 
@@ -35,6 +34,12 @@ impl SetConfigProcedure {
 	}
 }
 
+impl Procedure for SetConfigProcedure {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(named_columns(&[("key", ValueType::Utf8), ("value", ValueType::Any)]))
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for SetConfigProcedure {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -47,8 +52,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for SetConfigProcedure {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let (key, value) = match ctx.params {
 			Params::Ordinal(args) if args.len() == 2 => (args[0].clone(), args[1].clone()),
 			Params::Ordinal(args) => {
@@ -122,6 +127,6 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for SetConfigProcedure {
 			}
 		}
 
-		Ok(single_row([("key", Value::Utf8(key_str)), ("value", value_clone)])?)
+		Ok(single_row_output([("key", Value::Utf8(key_str)), ("value", value_clone)]))
 	}
 }

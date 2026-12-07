@@ -3,18 +3,20 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::value::batch::single_row;
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, value_type::ValueType},
 };
 
-use crate::procedure::identity::set_attribute::{extract_args, extract_utf8_arg, resolve_attribute, resolve_identity};
+use crate::procedure::{
+	identity::set_attribute::{extract_args, extract_utf8_arg, resolve_attribute, resolve_identity},
+	named_columns, single_row_output,
+};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("identity::remove_attribute"));
 
@@ -32,6 +34,16 @@ impl RemoveIdentityAttribute {
 	}
 }
 
+impl Procedure for RemoveIdentityAttribute {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(named_columns(&[
+			("identity", ValueType::Utf8),
+			("attribute", ValueType::Utf8),
+			("removed", ValueType::Bool),
+		]))
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RemoveIdentityAttribute {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -44,8 +56,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RemoveIdentityAttribute {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let args = extract_args("identity::remove_attribute", ctx.params, 2)?;
 		let attribute_name = extract_utf8_arg("identity::remove_attribute", &args[1], 1)?;
 
@@ -70,13 +82,13 @@ fn remove(
 	user: &Value,
 	attribute_name: &str,
 	fragment: &Fragment,
-) -> Result<RecordBatch, RoutineError> {
+) -> Result<ProcedureOutput, RoutineError> {
 	let identity = resolve_identity("identity::remove_attribute", catalog, txn, user, fragment)?;
 	let attribute = resolve_attribute(catalog, txn, attribute_name, fragment)?;
 	catalog.remove_identity_attribute_value(txn, identity.id, attribute.id)?;
-	Ok(single_row([
+	Ok(single_row_output([
 		("identity", Value::Utf8(identity.name)),
 		("attribute", Value::Utf8(attribute.name)),
 		("removed", Value::Bool(true)),
-	])?)
+	]))
 }

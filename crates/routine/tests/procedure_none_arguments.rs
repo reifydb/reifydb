@@ -1,20 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::value::{batch::batch, column::factory};
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView, identity::IdentityId, value_type::ValueType},
+	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
 struct ReportsNoneArguments {
 	info: RoutineInfo,
+}
+
+impl Procedure for ReportsNoneArguments {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(vec![
+			("saw_none".to_string(), ValueType::Bool),
+			("arg".to_string(), ValueType::Option(Box::new(ValueType::Int32))),
+		])
+	}
 }
 
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ReportsNoneArguments {
@@ -29,15 +38,20 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ReportsNoneArguments {
 	fn execute(
 		&self,
 		_ctx: &mut ProcedureContext<'a, 'tx>,
-		args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
-		let arg = ColumnView::try_from(&args[0])?;
-		let saw_none = (0..arg.len()).map(|row| matches!(arg.get_value(row), Value::None { .. }));
-		Ok(batch(vec![factory::bool("saw_none", saw_none)])?)
+		args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
+		let saw_none = matches!(args[0], Value::None { .. });
+		Ok(ProcedureOutput {
+			columns: self.output().expect("the procedure declares its columns"),
+			rows: vec![Row::new(
+				Default::default(),
+				[Value::Bool(saw_none), args[0].clone()].into_iter().collect(),
+			)],
+		})
 	}
 }
 
-fn call_with(arg: (FieldRef, ArrayRef)) -> RecordBatch {
+fn call_with(arg: Value) -> ProcedureOutput {
 	let t = TestEngine::new();
 	let services = t.inner().services();
 	let catalog = services.catalog.clone();
@@ -48,7 +62,7 @@ fn call_with(arg: (FieldRef, ArrayRef)) -> RecordBatch {
 	let mut ctx = ProcedureContext {
 		fragment: Fragment::internal("reports_none_arguments"),
 		identity,
-		row_count: arg.1.len(),
+		row_count: 1,
 		runtime_context: &services.runtime_context,
 		tx: &mut tx,
 		params: &params,
@@ -56,48 +70,35 @@ fn call_with(arg: (FieldRef, ArrayRef)) -> RecordBatch {
 		routines: &services.routines,
 		ioc: &services.ioc,
 	};
-	let args = vec![arg];
 	let procedure = ReportsNoneArguments {
 		info: RoutineInfo::new("reports_none_arguments"),
 	};
-	procedure.execute(&mut ctx, &args).expect("the call succeeds")
+	procedure.execute(&mut ctx, &[arg]).expect("the call succeeds")
 }
 
-fn rows(column: &ColumnView) -> Vec<Value> {
-	(0..column.len()).map(|row| column.get_value(row)).collect()
-}
-
-fn column_at(result: &RecordBatch, index: usize) -> ColumnView<'_> {
-	ColumnView::try_from((result.column(index), result.schema_ref().field(index))).unwrap()
+fn cell(output: &ProcedureOutput, row: usize, column: u16) -> Value {
+	output.rows[row].value(RowSlot::Overlay(column))
 }
 
 #[test]
-fn a_procedure_with_an_all_none_argument_runs_and_sees_the_none() {
-	// With propagation the body never runs on an all-none argument, so a procedure could never act on a none.
-	let result = call_with(factory::int32_optional("arg", [None]));
-	assert_eq!(result.num_columns(), 1, "the procedure returns exactly the one column its body builds");
+fn a_procedure_with_a_none_argument_runs_and_sees_the_none() {
+	// With propagation the body never runs on a none argument, so a procedure could never act on a none.
+	let output = call_with(Value::none_of(ValueType::Int32));
+	assert_eq!(output.rows.len(), 1, "the body must run and answer its one row");
 	assert_eq!(
-		result.schema_ref().field(0).name().as_str(),
-		"saw_none",
-		"the column must come from the body, not a none stand-in"
+		output.columns[0],
+		("saw_none".to_string(), ValueType::Bool),
+		"the column must come from the body with no none layer, not a none stand-in"
 	);
-	assert_eq!(
-		rows(&column_at(&result, 0)),
-		vec![Value::Bool(true)],
-		"the body must run and see the none argument"
-	);
+	assert_eq!(cell(&output, 0, 0), Value::Bool(true), "the body must see the none argument");
+	assert!(matches!(cell(&output, 0, 1), Value::None { .. }), "the none argument must reach the body unchanged");
 }
 
 #[test]
-fn a_procedure_sees_a_none_row_and_its_answer_for_that_row_is_not_masked() {
-	// With propagation the body sees the none stripped and its answer for that row is masked, so it must not apply.
-	let result = call_with(factory::int32_optional("arg", [Some(1), None]));
-	assert_eq!(result.num_columns(), 1, "the procedure returns exactly the one column its body builds");
-	let column = column_at(&result, 0);
-	assert_eq!(column.get_type(), ValueType::Bool, "the output must carry no none layer the body did not add");
-	assert_eq!(
-		rows(&column),
-		vec![Value::Bool(false), Value::Bool(true)],
-		"the body must see row 1 as none and its answer there must reach the caller"
-	);
+fn a_procedure_with_a_defined_argument_sees_the_value() {
+	// A body that saw a none or a rewritten value here would mean arguments are masked or replaced on the way in.
+	let output = call_with(Value::Int32(1));
+	assert_eq!(output.rows.len(), 1, "the body must run and answer its one row");
+	assert_eq!(cell(&output, 0, 0), Value::Bool(false), "the body must not see a none for a defined argument");
+	assert_eq!(cell(&output, 0, 1), Value::Int32(1), "the body must see the argument value 1");
 }

@@ -3,23 +3,25 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
 };
 use reifydb_core::{
 	interface::catalog::identity::{Identity, IdentityAttribute},
-	value::{batch::single_row, column::cast::cast_value},
+	value::column::cast::cast_value,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	value::{Value, value_type::ValueType},
 };
+
+use crate::procedure::{named_columns, single_row_output};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("identity::set_attribute"));
 
@@ -126,6 +128,16 @@ pub(crate) fn resolve_attribute(
 	})
 }
 
+impl Procedure for SetIdentityAttribute {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(named_columns(&[
+			("identity", ValueType::Utf8),
+			("attribute", ValueType::Utf8),
+			("value", ValueType::Any),
+		]))
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for SetIdentityAttribute {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -138,8 +150,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for SetIdentityAttribute {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let args = extract_args("identity::set_attribute", ctx.params, 3)?;
 		let attribute_name = extract_utf8_arg("identity::set_attribute", &args[1], 1)?;
 
@@ -165,16 +177,16 @@ fn set(
 	attribute_name: &str,
 	value: Value,
 	fragment: &Fragment,
-) -> Result<RecordBatch, RoutineError> {
+) -> Result<ProcedureOutput, RoutineError> {
 	let identity = resolve_identity("identity::set_attribute", catalog, txn, user, fragment)?;
 	let attribute = resolve_attribute(catalog, txn, attribute_name, fragment)?;
 	let value = coerce_to_declared_type("identity::set_attribute", value, &attribute.value_type, 2)?;
 	let stored = catalog.set_identity_attribute_value(txn, identity.id, &attribute, value)?;
-	Ok(single_row([
+	Ok(single_row_output([
 		("identity", Value::Utf8(identity.name)),
 		("attribute", Value::Utf8(attribute.name)),
 		("value", stored.value),
-	])?)
+	]))
 }
 
 pub(crate) fn coerce_to_declared_type(

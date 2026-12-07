@@ -3,8 +3,6 @@
 
 use std::{slice, sync::LazyLock};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_codec::row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow};
 use reifydb_core::{
 	interface::{
@@ -15,16 +13,19 @@ use reifydb_core::{
 		store::SingleVersionGet,
 	},
 	key::queue::{QueueAttemptKey, QueueItemStateKey},
-	value::batch::single_row,
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_transaction::change::{QueueAckTransition, QueueRowAck, RowChange};
 use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 use tracing::{Span, field::Empty, instrument};
 
 use crate::procedure::{
 	identity::set_attribute::extract_args,
+	named_columns,
 	queue::{require_command_transaction, resolve_queue_by_id, token::ClaimToken, utf8_arg},
+	single_row_output,
 };
 
 const PROCEDURE: &str = "queue::ack";
@@ -48,6 +49,12 @@ impl QueueAck {
 	}
 }
 
+impl Procedure for QueueAck {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(outcome_columns())
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueAck {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -61,8 +68,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueAck {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		require_command_transaction(PROCEDURE, ctx.tx)?;
 
 		let args = extract_args(PROCEDURE, ctx.params, 1)?;
@@ -99,7 +106,7 @@ pub(crate) fn record_outcome(
 	ctx: &mut ProcedureContext<'_, '_>,
 	raw_token: &str,
 	response: Option<String>,
-) -> Result<RecordBatch, RoutineError> {
+) -> Result<ProcedureOutput, RoutineError> {
 	let token = ClaimToken::parse(procedure, &ctx.fragment, raw_token)?;
 	let now = ctx.runtime_context.clock.now();
 	let queue = resolve_queue_by_id(ctx.catalog, &mut *ctx.tx, token.queue, &ctx.fragment)?;
@@ -160,11 +167,15 @@ pub(crate) fn record_outcome(
 
 	Span::current().record("status", status);
 
-	Ok(single_row([
+	Ok(single_row_output([
 		("status", Value::Utf8(status.to_string())),
 		("item", Value::Uint64(token.row.0)),
 		("attempt", Value::Uint32(token.attempt)),
-	])?)
+	]))
+}
+
+pub(crate) fn outcome_columns() -> Vec<(String, ValueType)> {
+	named_columns(&[("status", ValueType::Utf8), ("item", ValueType::Uint64), ("attempt", ValueType::Uint32)])
 }
 
 fn live_state(ctx: &ProcedureContext<'_, '_>, token: &ClaimToken) -> Result<Option<QueueItemState>, RoutineError> {

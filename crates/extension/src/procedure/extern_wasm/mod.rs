@@ -3,12 +3,17 @@
 
 pub mod loader;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
+use arrow_array::RecordBatch;
 use postcard::to_stdvec;
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_codec::row::view::Row;
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_sdk::{common::extern_wasm::marshal::unmarshal_columns_from_bytes, error::SdkError};
-use reifydb_value::{error::ValueError, value::value_type::ValueType};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, column_view::ColumnView, value_type::ValueType},
+};
 
 use crate::{error::ExtensionError, loader::extern_wasm::invoke_extern_wasm_module};
 
@@ -39,6 +44,12 @@ impl ExternWasmProcedure {
 unsafe impl Send for ExternWasmProcedure {}
 unsafe impl Sync for ExternWasmProcedure {}
 
+impl Procedure for ExternWasmProcedure {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		None
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternWasmProcedure {
 	fn info(&self) -> &RoutineInfo {
 		&self.info
@@ -51,8 +62,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternWasmProcedure {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let params_bytes = to_stdvec(ctx.params).map_err(|e| {
 			ext_err(ExtensionError::Invocation(format!(
 				"WASM procedure '{}' failed to serialize params: {}",
@@ -64,7 +75,32 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternWasmProcedure {
 		let output_bytes = invoke_extern_wasm_module(&self.wasm_bytes, "procedure", &params_bytes, &label)
 			.map_err(ext_err)?;
 
-		unmarshal_columns_from_bytes(&output_bytes)
-			.map_err(|e| ext_err(ExtensionError::Invocation(e.to_string())))
+		let batch = unmarshal_columns_from_bytes(&output_bytes)
+			.map_err(|e| ext_err(ExtensionError::Invocation(e.to_string())))?;
+		Ok(guest_output(&batch)?)
 	}
+}
+
+fn guest_output(batch: &RecordBatch) -> Result<ProcedureOutput, ValueError> {
+	let views = batch
+		.schema_ref()
+		.fields()
+		.iter()
+		.zip(batch.columns())
+		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
+		.collect::<Result<Vec<_>, _>>()?;
+	let columns = batch
+		.schema_ref()
+		.fields()
+		.iter()
+		.zip(&views)
+		.map(|(field, view)| (field.name().to_string(), view.get_type()))
+		.collect();
+	let rows = (0..batch.num_rows())
+		.map(|row| Row::new(Default::default(), views.iter().map(|view| view.get_value(row)).collect()))
+		.collect();
+	Ok(ProcedureOutput {
+		columns,
+		rows,
+	})
 }

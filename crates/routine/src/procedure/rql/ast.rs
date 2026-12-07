@@ -3,11 +3,10 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use bumpalo::Bump;
-use reifydb_core::value::{batch::batch, column::factory};
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_rql_frontend::{
 	ast::{
 		ast::{
@@ -22,9 +21,9 @@ use reifydb_rql_frontend::{
 	bump::BumpFragment,
 	token::token::{Token, TokenKind},
 };
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::procedure::rql::extract_query;
+use crate::procedure::{named_columns, overlay_row, rql::extract_query};
 
 static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("rql::ast"));
 
@@ -58,8 +57,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlAst {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let query = extract_query(ctx.params, "rql::ast")?;
 
 		let bump = Bump::new();
@@ -72,8 +71,23 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlAst {
 			}
 		}
 
-		walker.into_columns()
+		Ok(walker.into_output())
 	}
+}
+
+impl Procedure for RqlAst {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(ast_columns())
+	}
+}
+
+fn ast_columns() -> Vec<(String, ValueType)> {
+	named_columns(&[
+		("idx", ValueType::Int32),
+		("depth", ValueType::Int32),
+		("kind", ValueType::Utf8),
+		("detail", ValueType::Utf8),
+	])
 }
 
 #[derive(Default)]
@@ -93,13 +107,25 @@ impl AstWalker {
 		self.detail.push(detail);
 	}
 
-	fn into_columns(self) -> Result<RecordBatch, RoutineError> {
-		Ok(batch(vec![
-			factory::int32("idx", self.idx),
-			factory::int32("depth", self.depth),
-			factory::utf8("kind", self.kind),
-			factory::utf8("detail", self.detail),
-		])?)
+	fn into_output(self) -> ProcedureOutput {
+		let rows =
+			self.idx.into_iter()
+				.zip(self.depth)
+				.zip(self.kind)
+				.zip(self.detail)
+				.map(|(((idx, depth), kind), detail)| {
+					overlay_row([
+						Value::Int32(idx),
+						Value::Int32(depth),
+						Value::Utf8(kind),
+						Value::Utf8(detail),
+					])
+				})
+				.collect();
+		ProcedureOutput {
+			columns: ast_columns(),
+			rows,
+		}
 	}
 
 	fn walk(&mut self, ast: &Ast<'_>, depth: i32) {

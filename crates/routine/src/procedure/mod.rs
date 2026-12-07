@@ -14,7 +14,9 @@ pub mod storage;
 
 use std::sync::Arc;
 
-use reifydb_routine_abi::registry::RoutinesConfigurator;
+use reifydb_codec::row::view::Row;
+use reifydb_routine_abi::{output::ProcedureOutput, registry::RoutinesConfigurator};
+use reifydb_value::value::{Value, value_type::ValueType};
 
 pub fn in_process_procedures_default(builder: RoutinesConfigurator) -> RoutinesConfigurator {
 	let builder = builder
@@ -38,4 +40,21 @@ pub fn in_process_procedures_default(builder: RoutinesConfigurator) -> RoutinesC
 		.register_builtin_procedure(Arc::new(rql::explain::RqlExplain::new()))
 		.register_builtin_procedure(Arc::new(graphql::explain::GraphqlExplain::new()));
 	testing::register_testing_native_procedures(builder)
+}
+
+pub(crate) fn named_columns(columns: &[(&str, ValueType)]) -> Vec<(String, ValueType)> {
+	columns.iter().map(|(name, value_type)| (name.to_string(), value_type.clone())).collect()
+}
+
+pub(crate) fn overlay_row(values: impl IntoIterator<Item = Value>) -> Row {
+	Row::new(Default::default(), values.into_iter().collect())
+}
+
+pub(crate) fn single_row_output<'a>(values: impl IntoIterator<Item = (&'a str, Value)>) -> ProcedureOutput {
+	let (columns, values): (Vec<_>, Vec<_>) =
+		values.into_iter().map(|(name, value)| ((name.to_string(), value.get_type()), value)).unzip();
+	ProcedureOutput {
+		columns,
+		rows: vec![overlay_row(values)],
+	}
 }

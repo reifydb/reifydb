@@ -3,17 +3,17 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_core::interface::catalog::queue::AttemptOutcome;
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
-use reifydb_value::value::value_type::ValueType;
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
+use reifydb_value::value::{Value, value_type::ValueType};
 use tracing::{field::Empty, instrument};
 
 use crate::procedure::{
 	identity::set_attribute::extract_args,
 	queue::{
-		ack::{optional_utf8_arg, record_outcome},
+		ack::{optional_utf8_arg, outcome_columns, record_outcome},
 		require_command_transaction, utf8_arg,
 	},
 };
@@ -36,6 +36,12 @@ impl QueueFail {
 	}
 }
 
+impl Procedure for QueueFail {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(outcome_columns())
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueFail {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -49,8 +55,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueFail {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		require_command_transaction(PROCEDURE, ctx.tx)?;
 
 		let args = extract_args(PROCEDURE, ctx.params, 2)?;

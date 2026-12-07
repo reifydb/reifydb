@@ -7,8 +7,6 @@ use std::{
 	sync::{Arc, LazyLock},
 };
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
-use arrow_schema::FieldRef;
 use reifydb_codec::{
 	key::encoded::EncodedKeyRange,
 	row::{pod::EncodedPodRow, queue::EncodedQueueRow},
@@ -30,23 +28,20 @@ use reifydb_core::{
 		row::RowKey,
 	},
 	value::{
-		batch::{batch, encoded::decode_cells},
-		column::{builder::ColumnBuilder, dictionary::decode_dictionary_ids, factory},
+		batch::encoded::decode_cells,
+		column::{builder::ColumnBuilder, dictionary::decode_dictionary_ids},
 	},
 };
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{queue::scheduling::partition_counters_page, single::SingleTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
-		Value,
-		datetime::DateTime,
-		duration::Duration,
-		partition::Partition,
-		queue::claim_count::ClaimCount,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, with_system_column},
+		Value, column_view::ColumnView, datetime::DateTime, duration::Duration, partition::Partition,
+		queue::claim_count::ClaimCount, row_number::RowNumber, system_columns::SystemColumn,
 		value_type::ValueType,
 	},
 };
@@ -54,6 +49,7 @@ use tracing::{Span, debug, field::Empty, instrument};
 
 use crate::procedure::{
 	identity::set_attribute::extract_args,
+	named_columns, overlay_row,
 	queue::{require_command_transaction, resolve_queue_by_name, token::ClaimToken, utf8_arg},
 };
 
@@ -83,6 +79,12 @@ struct Lease {
 	deadline: DateTime,
 }
 
+impl Procedure for QueueClaim {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		None
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueClaim {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -101,8 +103,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueClaim {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		require_command_transaction(PROCEDURE, ctx.tx)?;
 
 		let args = extract_args(PROCEDURE, ctx.params, 4)?;
@@ -386,7 +388,7 @@ fn claimed_columns(
 	queue: &Queue,
 	worker: &str,
 	leases: &[Lease],
-) -> Result<RecordBatch, RoutineError> {
+) -> Result<ProcedureOutput, RoutineError> {
 	let mut tokens = Vec::with_capacity(leases.len());
 	let mut items = Vec::with_capacity(leases.len());
 	let mut attempts = Vec::with_capacity(leases.len());
@@ -430,28 +432,55 @@ fn claimed_columns(
 		push_payload(ctx, queue, stored, &mut payloads)?;
 	}
 
-	let mut columns = vec![
-		factory::utf8("token", tokens),
-		factory::uint64("item", items),
-		factory::uint32("attempt", attempts),
-		factory::datetime("deadline", deadlines),
-	];
+	let mut columns = named_columns(&[
+		("token", ValueType::Utf8),
+		("item", ValueType::Uint64),
+		("attempt", ValueType::Uint32),
+		("deadline", ValueType::DateTime),
+	]);
+	let mut payload_values: Vec<Vec<Value>> = Vec::with_capacity(queue.columns.len());
 
 	for ((column, data), dictionary) in queue.columns.iter().zip(payloads).zip(&dictionaries) {
 		let (field, array) = data.finish(&column.name);
-		columns.push(match dictionary {
+		let (field, array) = match dictionary {
 			Some(dictionary) => {
 				decode_dictionary_ids(&field, &array, column.constraint.get_type(), |ids| {
 					ctx.tx.get_from_dictionary(dictionary, ids)
 				})?
 			}
 			None => (field, array),
-		});
+		};
+		let view = ColumnView::try_from((&array, field.as_ref()))?;
+		payload_values.push((0..view.len()).map(|row| view.get_value(row)).collect());
+		columns.push((column.name.clone(), column.constraint.get_type()));
 	}
+	columns.push((SystemColumn::RowNumbers.name().to_string(), SystemColumn::RowNumbers.ty()));
 
-	let row_numbers: Vec<u64> = leases.iter().map(|lease| lease.row.0).collect();
+	let rows = tokens
+		.into_iter()
+		.zip(items)
+		.zip(attempts)
+		.zip(deadlines)
+		.enumerate()
+		.map(|(index, (((token, item), attempt), deadline))| {
+			overlay_row(
+				[
+					Value::Utf8(token),
+					Value::Uint64(item),
+					Value::Uint32(attempt),
+					Value::DateTime(deadline),
+				]
+				.into_iter()
+				.chain(payload_values.iter().map(|values| values[index].clone()))
+				.chain([Value::Uint64(item)]),
+			)
+		})
+		.collect();
 
-	Ok(with_system_column(batch(columns)?, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(row_numbers)))?)
+	Ok(ProcedureOutput {
+		columns,
+		rows,
+	})
 }
 
 fn push_payload(

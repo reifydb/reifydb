@@ -3,15 +3,23 @@
 
 use std::mem::discriminant;
 
-use arrow_array::RecordBatch;
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_schema::FieldRef;
 use reifydb_codec::row::view::{Row, RowSlot};
-use reifydb_core::value::{batch::batch, column::builder::ColumnBuilder};
+use reifydb_core::value::{
+	batch::batch,
+	column::{builder::ColumnBuilder, factory::none},
+};
 use reifydb_value::{
 	reifydb_assertions,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		system_columns::{SystemColumn, with_system_column},
+		value_type::ValueType,
+	},
 };
 
-use crate::{Function, Prepared, context::FunctionContext, error::RoutineError};
+use crate::{Function, Prepared, Procedure, context::FunctionContext, error::RoutineError, output::ProcedureOutput};
 
 pub fn result_type(function: &dyn Function, input_types: &[ValueType]) -> ValueType {
 	let args: Vec<(ValueType, bool)> = input_types
@@ -22,15 +30,42 @@ pub fn result_type(function: &dyn Function, input_types: &[ValueType]) -> ValueT
 }
 
 pub fn rows_batch(output: &[(String, ValueType)], rows: &[Row]) -> Result<RecordBatch, RoutineError> {
-	let mut columns = Vec::with_capacity(output.len());
-	for (index, (name, value_type)) in output.iter().enumerate() {
-		let mut builder = ColumnBuilder::with_capacity(value_type.clone(), rows.len());
-		for row in rows {
-			builder.push_value(row.value(RowSlot::Overlay(index as u16)));
+	overlay_batch(output.iter().enumerate(), rows)
+}
+
+pub fn procedure_batch(procedure: &dyn Procedure, output: ProcedureOutput) -> Result<RecordBatch, RoutineError> {
+	assert_declared_columns(procedure, &output);
+	let row_numbers = output.columns.iter().position(|(name, _)| name == SystemColumn::RowNumbers.name());
+	let user = output.columns.iter().enumerate().filter(|(index, _)| Some(*index) != row_numbers);
+	let batch = overlay_batch(user, &output.rows)?;
+	match row_numbers {
+		Some(index) => {
+			let (_, array) = overlay_column(index, &output.columns[index], &output.rows);
+			Ok(with_system_column(batch, SystemColumn::RowNumbers, array)?)
 		}
-		columns.push(builder.finish(name));
+		None => Ok(batch),
 	}
+}
+
+fn overlay_batch<'c>(
+	columns: impl Iterator<Item = (usize, &'c (String, ValueType))>,
+	rows: &[Row],
+) -> Result<RecordBatch, RoutineError> {
+	let columns: Vec<_> = columns.map(|(index, column)| overlay_column(index, column, rows)).collect();
 	Ok(batch(columns)?)
+}
+
+fn overlay_column(index: usize, (name, value_type): &(String, ValueType), rows: &[Row]) -> (FieldRef, ArrayRef) {
+	let is_untyped_none = *value_type.inner_type() == ValueType::Any
+		&& rows.iter().all(|row| matches!(row.value(RowSlot::Overlay(index as u16)), Value::None { .. }));
+	if is_untyped_none {
+		return none(name, rows.len());
+	}
+	let mut builder = ColumnBuilder::with_capacity(value_type.clone(), rows.len());
+	for row in rows {
+		builder.push_value(row.value(RowSlot::Overlay(index as u16)));
+	}
+	builder.finish(name)
 }
 
 pub fn call_value(
@@ -65,6 +100,40 @@ fn assert_declared(function: &dyn Function, value: &Value, declared: &ValueType)
 					"routine {} answered {defined:?}, the plan declared {declared:?}",
 					function.info().name
 				),
+			}
+		}
+	}
+}
+
+#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
+fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) {
+	reifydb_assertions! {
+		if let Some(declared) = procedure.output() {
+			let name = &procedure.info().name;
+			let answered_names: Vec<&str> = output.columns.iter().map(|(column, _)| column.as_str()).collect();
+			let declared_names: Vec<&str> = declared.iter().map(|(column, _)| column.as_str()).collect();
+			assert_eq!(
+				answered_names, declared_names,
+				"procedure {name} answered columns {answered_names:?}, it declared {declared_names:?}"
+			);
+			for (index, ((column, answered), (_, declared))) in output.columns.iter().zip(&declared).enumerate() {
+				let inner = declared.inner_type();
+				if *inner == ValueType::Any {
+					continue;
+				}
+				assert_eq!(
+					discriminant(answered.inner_type()),
+					discriminant(inner),
+					"procedure {name} answered column {column} as {answered:?}, it declared {declared:?}"
+				);
+				let answered_none = output
+					.rows
+					.iter()
+					.any(|row| matches!(row.value(RowSlot::Overlay(index as u16)), Value::None { .. }));
+				assert!(
+					!answered_none || declared.is_option(),
+					"procedure {name} answered a none in column {column}, it declared {declared:?}"
+				);
 			}
 		}
 	}

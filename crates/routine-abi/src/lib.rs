@@ -9,6 +9,7 @@
 pub mod context;
 pub mod error;
 pub mod literal_arguments;
+pub mod output;
 pub mod registry;
 pub mod value_call;
 
@@ -183,9 +184,9 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 	}
 }
 
-pub trait Procedure: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {}
-
-impl<T> Procedure for T where T: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {}
+pub trait Procedure: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {
+	fn output(&self) -> Option<Vec<(String, ValueType)>>;
+}
 
 pub trait Accumulator: Send + Sync {
 	fn update(&mut self, gid: GroupId, args: &[Value]) -> Result<(), RoutineError>;

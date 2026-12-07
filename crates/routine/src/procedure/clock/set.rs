@@ -3,16 +3,17 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::value::batch::single_row;
-use reifydb_routine_abi::{Routine, RoutineInfo, context::ProcedureContext, error::RoutineError};
+use reifydb_routine_abi::{
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	value::{Value, datetime::DateTime, value_type::ValueType},
 };
+
+use crate::procedure::{named_columns, single_row_output};
 
 const EXPECTED_SET_TYPES: &[ValueType] = &[
 	ValueType::DateTime,
@@ -45,6 +46,12 @@ impl ClockSetProcedure {
 	}
 }
 
+impl Procedure for ClockSetProcedure {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(named_columns(&[("clock", ValueType::DateTime)]))
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -57,8 +64,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		let arg = match ctx.params {
 			Params::Ordinal(args) if args.len() == 1 => &args[0],
 			Params::Ordinal(args) => {
@@ -113,7 +120,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ClockSetProcedure {
 					}
 				}
 				let dt = mock.now();
-				Ok(single_row([("clock", Value::DateTime(dt))])?)
+				Ok(single_row_output([("clock", Value::DateTime(dt))]))
 			}
 			Clock::Real => Err(RoutineError::ProcedureExecutionFailed {
 				procedure: Fragment::internal("clock::set"),

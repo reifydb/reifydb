@@ -3,8 +3,6 @@
 
 use std::sync::{Arc, LazyLock};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::{
@@ -12,12 +10,12 @@ use reifydb_core::{
 		store::SingleVersionGet,
 	},
 	key::queue::QueueItemStateKey,
-	value::batch::single_row,
 };
 use reifydb_routine_abi::{
-	Routine, RoutineInfo,
+	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
 	error::{QueueError, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
@@ -32,7 +30,9 @@ use tracing::instrument;
 
 use crate::procedure::{
 	identity::set_attribute::extract_args,
+	named_columns,
 	queue::{require_command_transaction, resolve_queue_by_name, utf8_arg},
+	single_row_output,
 };
 
 const PROCEDURE: &str = "queue::replay";
@@ -53,6 +53,16 @@ impl QueueReplay {
 	}
 }
 
+impl Procedure for QueueReplay {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(named_columns(&[
+			("queue", ValueType::Utf8),
+			("item", ValueType::Uint64),
+			("state", ValueType::Utf8),
+		]))
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueReplay {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -66,8 +76,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueReplay {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		require_command_transaction(PROCEDURE, ctx.tx)?;
 
 		let args = extract_args(PROCEDURE, ctx.params, 2)?;
@@ -116,11 +126,11 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueReplay {
 			}
 		};
 
-		Ok(single_row([
+		Ok(single_row_output([
 			("queue", Value::Utf8(queue_name)),
 			("item", Value::Uint64(row.0)),
 			("state", Value::Utf8(state.to_string())),
-		])?)
+		]))
 	}
 }
 

@@ -3,18 +3,16 @@
 
 use std::{slice::from_ref, sync::LazyLock};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::{
 	interface::catalog::queue::{QueueItemStatus, decode_queue_item_state, encode_queue_item_state},
 	key::queue::{QueueItemStateKey, QueuePartitionKey},
-	value::batch::single_row,
 };
 use reifydb_routine_abi::{
-	Routine, RoutineInfo,
+	Procedure, Routine, RoutineInfo,
 	context::ProcedureContext,
 	error::{QueueError, RoutineError},
+	output::ProcedureOutput,
 };
 use reifydb_value::{
 	fragment::Fragment,
@@ -24,7 +22,9 @@ use tracing::instrument;
 
 use crate::procedure::{
 	identity::set_attribute::extract_args,
+	named_columns,
 	queue::{require_command_transaction, token::ClaimToken, utf8_arg},
+	single_row_output,
 };
 
 const PROCEDURE: &str = "queue::extend";
@@ -45,6 +45,16 @@ impl QueueExtend {
 	}
 }
 
+impl Procedure for QueueExtend {
+	fn output(&self) -> Option<Vec<(String, ValueType)>> {
+		Some(named_columns(&[
+			("item", ValueType::Uint64),
+			("attempt", ValueType::Uint32),
+			("deadline", ValueType::DateTime),
+		]))
+	}
+}
+
 impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueExtend {
 	fn info(&self) -> &RoutineInfo {
 		&INFO
@@ -58,8 +68,8 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueExtend {
 	fn execute(
 		&self,
 		ctx: &mut ProcedureContext<'a, 'tx>,
-		_args: &[(FieldRef, ArrayRef)],
-	) -> Result<RecordBatch, RoutineError> {
+		_args: &[Value],
+	) -> Result<ProcedureOutput, RoutineError> {
 		require_command_transaction(PROCEDURE, ctx.tx)?;
 
 		let args = extract_args(PROCEDURE, ctx.params, 2)?;
@@ -115,11 +125,11 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueExtend {
 		tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
 		tx.commit()?;
 
-		Ok(single_row([
+		Ok(single_row_output([
 			("item", Value::Uint64(token.row.0)),
 			("attempt", Value::Uint32(token.attempt)),
 			("deadline", Value::DateTime(deadline)),
-		])?)
+		]))
 	}
 }
 

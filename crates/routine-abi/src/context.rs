@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
@@ -13,7 +11,7 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
-use super::{Context, internal, registry::Routines};
+use super::{Context, internal, output::ProcedureOutput, registry::Routines};
 
 pub struct FunctionContext<'a> {
 	pub fragment: Fragment,
@@ -43,6 +41,6 @@ pub struct ProcedureContext<'a, 'tx> {
 
 impl internal::Internal for ProcedureContext<'_, '_> {}
 impl Context for ProcedureContext<'_, '_> {
-	type Args = [(FieldRef, ArrayRef)];
-	type Output = RecordBatch;
+	type Args = [Value];
+	type Output = ProcedureOutput;
 }

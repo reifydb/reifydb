@@ -8,7 +8,7 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::interface::catalog::policy::{CallableOp, PolicyTargetType};
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_policy::error::PolicyError;
-use reifydb_routine_abi::{Procedure as RoutineProcedure, context::ProcedureContext};
+use reifydb_routine_abi::{Procedure as RoutineProcedure, context::ProcedureContext, value_call::procedure_batch};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::identity::IdentityId};
 
@@ -51,7 +51,8 @@ pub(crate) fn invoke_procedure_routine(
 		routines: &services.routines,
 		ioc: &services.ioc,
 	};
-	call.routine.execute(&mut ctx, &[]).map_err(|e| e.with_context(call.fragment.clone(), true))
+	let output = call.routine.execute(&mut ctx, &[]).map_err(|e| e.with_context(call.fragment.clone(), true))?;
+	Ok(procedure_batch(call.routine.as_ref(), output)?)
 }
 
 pub(crate) fn enforce_call_policy(
