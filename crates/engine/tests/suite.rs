@@ -59,6 +59,8 @@ mod digest_column_write;
 mod digest_query;
 #[path = "digest_row_storage.rs"]
 mod digest_row_storage;
+#[path = "distinct_key_columns.rs"]
+mod distinct_key_columns;
 #[path = "distinct_row_identity.rs"]
 mod distinct_row_identity;
 #[path = "distinct_typed_key.rs"]
