@@ -24,7 +24,6 @@ reifydb-build = { workspace = true }
 [dependencies]
 arrow-array = { workspace = true }
 arrow-buffer = { workspace = true }
-arrow-ord = { workspace = true }
 arrow-row = { workspace = true }
 arrow-schema = { workspace = true }
 reifydb-auth = { workspace = true }

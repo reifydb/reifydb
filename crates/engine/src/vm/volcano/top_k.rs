@@ -28,7 +28,7 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	query::{QueryContext, QueryNode, charge_query_memory_bytes, ensure_sort_key_orderable},
-	rank::{enum_name_ranks, rank_rows},
+	rank::{enum_name_ranks, top_rows},
 };
 
 pub(crate) struct TopKNode {
@@ -95,7 +95,7 @@ impl QueryNode for TopKNode {
 				.map(|key| Self::resolve_key(&ranked, key))
 				.collect::<Result<Vec<_>, ValueError>>()?;
 
-		let indices = rank_rows(&key_cols, row_count, Some(self.limit))?;
+		let indices = top_rows(&key_cols, row_count, self.limit)?;
 		Ok(Some(Self::permute(&columns, &indices)?))
 	}
 

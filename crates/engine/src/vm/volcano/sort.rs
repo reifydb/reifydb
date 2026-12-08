@@ -24,7 +24,7 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	query::{QueryContext, QueryNode, charge_query_memory_bytes, ensure_sort_key_orderable},
-	rank::{enum_name_ranks, rank_rows},
+	rank::{enum_name_ranks, sort_rows},
 };
 
 pub(crate) struct SortNode {
@@ -117,7 +117,7 @@ impl SortNode {
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
 
-		rank_rows(&key_refs, input.num_rows(), None)
+		sort_rows(&key_refs, input.num_rows())
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::sort::permute")]

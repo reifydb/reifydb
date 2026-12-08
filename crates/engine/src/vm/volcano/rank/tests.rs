@@ -27,7 +27,7 @@ use reifydb_value::{
 	},
 };
 
-use super::{compare_rank, rank_rows};
+use super::{sort_rows, top_rows};
 
 fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
 	ColumnView::try_from(column).expect("a factory column must form a view")
@@ -35,17 +35,17 @@ fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
 
 fn ranked(data: (FieldRef, ArrayRef), direction: SortDirection) -> Vec<usize> {
 	let row_count = data.1.len();
-	rank_rows(&[(view(&data), direction)], row_count, None).expect("ranking must succeed")
+	sort_rows(&[(view(&data), direction)], row_count).expect("ranking must succeed")
 }
 
 #[test]
-fn a_dictionary_id_key_ranks_by_its_number_not_by_its_stored_bytes() {
+fn a_dictionary_id_key_ranks_widest_first_then_by_its_number() {
 	let data = factory::dictionary_id(
 		"k",
 		[DictionaryEntryId::U2(256), DictionaryEntryId::U1(5), DictionaryEntryId::U8(1)],
 	);
 
-	assert_eq!(ranked(data, SortDirection::Asc), vec![2, 1, 0]);
+	assert_eq!(ranked(data, SortDirection::Asc), vec![2, 0, 1]);
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn a_limit_keeps_the_earliest_rows_among_ties() {
 	let data = factory::int32("k", [5, 5, 5, 5, 5]);
 	let row_count = data.1.len();
 
-	let indices = rank_rows(&[(view(&data), SortDirection::Asc)], row_count, Some(3)).expect("ranking");
+	let indices = top_rows(&[(view(&data), SortDirection::Asc)], row_count, 3).expect("ranking");
 
 	assert_eq!(indices, vec![0, 1, 2]);
 }
@@ -95,6 +95,48 @@ fn raw_floats(ty: ValueType) -> (FieldRef, ArrayRef) {
 		_ => Arc::new(Float64Array::from_iter(cells)),
 	};
 	(field, array)
+}
+
+#[test]
+fn raw_float_keys_sort_nan_with_the_nones_and_negative_zero_tied_with_zero() {
+	for ty in [ValueType::Float32, ValueType::Float64] {
+		let data = raw_floats(ty.clone());
+		assert_eq!(ranked(data.clone(), SortDirection::Asc), vec![5, 2, 4, 0, 1, 3, 6], "{ty:?} asc");
+		assert_eq!(ranked(data, SortDirection::Desc), vec![1, 3, 6, 0, 2, 4, 5], "{ty:?} desc");
+	}
+}
+
+#[test]
+fn a_limit_keeps_the_best_rows_of_the_whole_input_in_key_order() {
+	let data = factory::int32("k", [5, 1, 4, 2, 3, 1]);
+	let row_count = data.1.len();
+
+	let asc = top_rows(&[(view(&data), SortDirection::Asc)], row_count, 3).expect("ranking");
+	let desc = top_rows(&[(view(&data), SortDirection::Desc)], row_count, 2).expect("ranking");
+	let past_the_end = top_rows(&[(view(&data), SortDirection::Asc)], row_count, 10).expect("ranking");
+
+	assert_eq!(asc, vec![1, 5, 3]);
+	assert_eq!(desc, vec![0, 2]);
+	assert_eq!(past_the_end, sort_rows(&[(view(&data), SortDirection::Asc)], row_count).expect("ranking"));
+}
+
+#[test]
+fn a_dictionary_id_column_sorts_in_stored_key_order_widest_first_with_nones_last_ascending() {
+	let none = Value::none_of;
+	let data = column_of(
+		ValueType::DictionaryId,
+		vec![
+			Value::DictionaryId(DictionaryEntryId::U2(256)),
+			Value::DictionaryId(DictionaryEntryId::U1(5)),
+			none(ValueType::DictionaryId),
+			Value::DictionaryId(DictionaryEntryId::U8(1)),
+			Value::DictionaryId(DictionaryEntryId::U1(5)),
+			Value::DictionaryId(DictionaryEntryId::U4(70_000)),
+		],
+	);
+
+	assert_eq!(ranked(data.clone(), SortDirection::Asc), vec![3, 5, 0, 1, 4, 2]);
+	assert_eq!(ranked(data, SortDirection::Desc), vec![2, 1, 4, 0, 5, 3]);
 }
 
 fn value_order(data: &(FieldRef, ArrayRef), direction: &SortDirection) -> Vec<usize> {
@@ -122,8 +164,6 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 			ValueType::Bool,
 			vec![Value::Bool(true), none(ValueType::Bool), Value::Bool(false), Value::Bool(true)],
 		),
-		raw_floats(ValueType::Float32),
-		raw_floats(ValueType::Float64),
 		column_of(
 			ValueType::Int8,
 			vec![Value::Int8(3), Value::Int8(-1), none(ValueType::Int8), Value::Int8(3), Value::Int8(0)],
@@ -308,21 +348,10 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 				decimal("1.0"),
 			],
 		),
-		column_of(
-			ValueType::DictionaryId,
-			vec![
-				Value::DictionaryId(DictionaryEntryId::U2(256)),
-				Value::DictionaryId(DictionaryEntryId::U1(5)),
-				none(ValueType::DictionaryId),
-				Value::DictionaryId(DictionaryEntryId::U8(1)),
-				Value::DictionaryId(DictionaryEntryId::U1(5)),
-				Value::DictionaryId(DictionaryEntryId::U4(70_000)),
-			],
-		),
 	];
 	for data in columns {
 		for direction in [SortDirection::Asc, SortDirection::Desc] {
-			let typed = compare_rank(&[(view(&data), direction.clone())], data.1.len(), None);
+			let typed = sort_rows(&[(view(&data), direction.clone())], data.1.len()).expect("ranking");
 			assert_eq!(typed, value_order(&data, &direction), "{} {direction:?}", data.1.data_type());
 		}
 	}
