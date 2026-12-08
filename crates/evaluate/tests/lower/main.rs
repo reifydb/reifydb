@@ -3,6 +3,7 @@
 
 mod alias;
 mod arith;
+mod bind_field;
 mod cast;
 mod common;
 mod compare;

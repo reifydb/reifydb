@@ -76,12 +76,6 @@ impl<'a> EvalContext<'a> {
 		self.with_eval(empty_batch(), 1)
 	}
 
-	pub fn with_eval_join(&self, batch: RecordBatch) -> EvalContext<'a> {
-		let mut ctx = self.with_eval(batch, 1);
-		ctx.take = Some(1);
-		ctx
-	}
-
 	pub fn arith(&self) -> ArithContext {
 		ArithContext {
 			target: self.target.clone(),

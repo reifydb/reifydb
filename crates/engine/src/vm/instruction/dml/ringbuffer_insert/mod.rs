@@ -7,7 +7,7 @@ use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
-	ringbuffer::{EncodedRingBufferRow, EncodedRingBufferRowBuilder},
+	ringbuffer::EncodedRingBufferRow,
 	shape::RowShape,
 };
 use reifydb_core::{
@@ -30,7 +30,7 @@ use reifydb_core::{
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_rql::{nodes::mutate::InsertRingBufferNode, query::QueryPlan};
+use reifydb_rql::nodes::mutate::InsertRingBufferNode;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -38,25 +38,25 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	reifydb_assertions, return_error,
-	value::{
-		Value, identity::IdentityId, partition::Partition, row_number::RowNumber, system_columns::user_columns,
-	},
+	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 use tracing::instrument;
 
 use super::{
 	coerce::InputFragments,
-	columns::{ColumnPipeline, input_views, intern_dictionary_columns, sumtype_variant_tags},
+	columns::{
+		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
+	},
 	context::RingBufferTarget,
-	partition::ringbuffer_batch_partitions,
-	returning::{decode_returning_dictionaries, decode_rows_to_columns, evaluate_returning, with_absent_pre_image},
+	input::{drain_rows, unknown_column},
+	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
 	partition::resolve_partitions,
 	policy::PolicyEvaluator,
 	transaction::operation::ringbuffer::{RingBufferOperations, place_ring_rows, reserve_ring_rows, save_ring},
 	vm::{
-		instruction::dml::time::{RowTime, populator_index},
+		instruction::dml::time::RowTime,
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -93,7 +93,7 @@ pub(crate) fn insert_ringbuffer(
 		txn.context().statement,
 	);
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile_and_initialize_input(*input, txn, &context)?;
+	let mut input_node = compile(*input, txn, context.clone())?;
 
 	let mut ring = Ring::new(ringbuffer.capacity);
 	let (inserted_count, returned_rows) = drive_ringbuffer_insert(
@@ -103,7 +103,7 @@ pub(crate) fn insert_ringbuffer(
 		&target_data,
 		&shape,
 		&context,
-		input_node.as_mut(),
+		&mut input_node,
 		&fragments,
 		returning.is_some(),
 		&mut ring,
@@ -124,17 +124,6 @@ pub(crate) fn insert_ringbuffer(
 }
 
 #[inline]
-fn compile_and_initialize_input<'a>(
-	input: QueryPlan,
-	txn: &mut Transaction<'a>,
-	context: &Arc<QueryContext>,
-) -> Result<Box<dyn QueryNode>, ValueError> {
-	let mut input_node = compile(input, txn, context.clone());
-	input_node.initialize(txn, context)?;
-	Ok(input_node)
-}
-
-#[inline]
 #[allow(clippy::too_many_arguments)]
 fn drive_ringbuffer_insert(
 	services: &Arc<Services>,
@@ -143,16 +132,36 @@ fn drive_ringbuffer_insert(
 	target_data: &RingBufferTarget<'_>,
 	shape: &RowShape,
 	context: &Arc<QueryContext>,
-	input_node: &mut dyn QueryNode,
+	input_node: &mut Box<dyn QueryNode>,
 	fragments: &InputFragments,
 	has_returning: bool,
 	ring: &mut Ring,
 ) -> Result<(u64, Vec<(RowNumber, EncodedBytes)>), ValueError> {
 	let namespace = target_data.namespace;
 	let ringbuffer = target_data.ringbuffer;
-	let mut verified = HashMap::new();
-	let mut inserted_count = 0u64;
 	let mut returned_rows: Vec<(RowNumber, EncodedBytes)> = Vec::new();
+	let input = drain_rows(input_node, txn, context)?;
+	if input.is_empty() {
+		return Ok((0, returned_rows));
+	}
+	let layout = input_node.layout();
+	let evaluator = PolicyEvaluator::new(services, symbols);
+	let compiled = evaluator.compile_write_policies(
+		txn,
+		namespace.name(),
+		&ringbuffer.name,
+		DataOp::Insert,
+		PolicyTargetType::RingBuffer,
+	)?;
+	if let Some(compiled) = &compiled {
+		let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
+		for row in &input {
+			policies.enforce(row)?;
+		}
+	}
+	if let Some(unknown) = unknown_column(layout, |name| ringbuffer.columns.iter().any(|c| c.name == name)) {
+		return_error!(column_not_found(fragments.column(unknown)));
+	}
 	let variant_tags = sumtype_variant_tags(&services.catalog, txn, &ringbuffer.columns)?;
 	let pipeline = ColumnPipeline {
 		columns: &ringbuffer.columns,
@@ -162,65 +171,36 @@ fn drive_ringbuffer_insert(
 		context,
 		variant_tags: &variant_tags,
 	};
-	let populator = populator_index(&ringbuffer.time, shape);
-
-	let mut mutable_context = (**context).clone();
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		reifydb_assertions! {
-			reifydb_value::value::canonical::assert_canonical_floats(&columns, "ringbuffer insert");
-		}
-		PolicyEvaluator::new(services, symbols).enforce_write_policies(
-			txn,
-			namespace.name(),
-			&ringbuffer.name,
-			DataOp::Insert,
-			&columns,
-			PolicyTargetType::RingBuffer,
-		)?;
-		if let Some((unknown, _)) = user_columns(&columns)
-			.find(|(field, _)| !ringbuffer.columns.iter().any(|c| &c.name == field.name()))
-		{
-			return_error!(column_not_found(fragments.column(unknown.name())));
-		}
-
-		let row_count = columns.num_rows();
-		let inputs = input_views(&columns, &ringbuffer.columns)?;
-		let mut batches = [pipeline.cast_target_columns(&inputs, row_count, None)?];
-		intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut batches)?;
-		let mut built: Vec<EncodedRingBufferRowBuilder> =
-			(0..row_count).map(|_| shape.allocate_ringbuffer()).collect();
-		batches[0].write(shape, &mut built)?;
-		let batch = ringbuffer_batch_partitions(ringbuffer, &batches[0])?;
-		resolve_partitions(txn, ObjectId::ringbuffer(ringbuffer.id), &batch.distinct, &mut verified)?;
-
-		let now = services.runtime_context.clock.now();
-		let times = RowTime::new(
-			&ringbuffer.name,
-			&ringbuffer.time,
-			shape,
-			populator.map(|index| batches[0].view(index)).transpose()?,
-		);
-		let mut rows = Vec::with_capacity(row_count);
-		for (index, mut row) in built.into_iter().enumerate() {
-			row.set_timestamps(now, now);
-			if let Some(time) = times.inserted(index, &row, now)? {
-				row.set_time(time);
-			}
-			rows.push(row.freeze_bytes());
-		}
-
-		inserted_count += insert_ringbuffer_chunks(
-			&services.catalog,
-			txn,
-			ringbuffer,
-			shape,
-			&rows,
-			&batch.rows,
-			ring,
-			has_returning.then_some(&mut returned_rows),
-		)?;
+	let slots = input_slots(layout, &ringbuffer.columns);
+	let mut cast = CastRows::default();
+	for row in &input {
+		pipeline.cast_row(row, &slots, &mut cast)?;
 	}
-
+	intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
+	let partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows());
+	resolve_partitions(txn, ObjectId::ringbuffer(ringbuffer.id), &partitions.distinct, &mut HashMap::new())?;
+	let now = services.runtime_context.clock.now();
+	let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, shape);
+	let mut rows = Vec::with_capacity(cast.len());
+	for index in 0..cast.len() {
+		let mut row = shape.allocate_ringbuffer();
+		cast.write(shape, index, &mut row);
+		row.set_timestamps(now, now);
+		if let Some(time) = times.inserted(&row, now)? {
+			row.set_time(time);
+		}
+		rows.push(row.freeze_bytes());
+	}
+	let inserted_count = insert_ringbuffer_chunks(
+		&services.catalog,
+		txn,
+		ringbuffer,
+		shape,
+		&rows,
+		&partitions.rows,
+		ring,
+		has_returning.then_some(&mut returned_rows),
+	)?;
 	Ok((inserted_count, returned_rows))
 }
 
@@ -314,17 +294,10 @@ fn finalize_ringbuffer_insert(
 	}
 
 	if let Some(returning_exprs) = returning {
-		let columns = decode_rows_to_columns(shape, returned_rows)?;
-		let columns = decode_returning_dictionaries(services, txn, &ringbuffer.columns, columns)?;
-		let columns = with_absent_pre_image(columns)?;
-		return evaluate_returning(
-			services,
-			symbols,
-			returning_exprs,
-			columns,
-			caller,
-			&txn.context().statement,
-		);
+		let posts = same_shape_images(shape, returned_rows.iter().cloned());
+		let images = image_rows(&services.catalog, txn, shape, &ringbuffer.columns, posts, PreImage::Absent)?;
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 	insert_ringbuffer_result(target_data.namespace.name(), &ringbuffer.name, inserted_count)
 }

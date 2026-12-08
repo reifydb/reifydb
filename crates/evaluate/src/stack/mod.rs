@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch, UInt8Array};
-use arrow_schema::{Field, FieldRef};
+use arrow_schema::{Field, FieldRef, SchemaRef};
 use reifydb_core::{
 	internal,
 	value::batch::{scalar::is_scalar, single_row},
@@ -12,10 +12,12 @@ use reifydb_core::{
 use reifydb_rql::{
 	instruction::{CompiledClosure, CompiledFunction, Instruction},
 	nodes::FunctionParameter,
+	query::QueryPlan,
 };
 use reifydb_value::{
 	error,
 	error::ValueError,
+	fragment::Fragment,
 	value::{
 		Value,
 		constraint::TypeConstraint,
@@ -29,7 +31,9 @@ use reifydb_value::{
 	},
 };
 
-use crate::error::EvaluateError;
+use crate::{error::EvaluateError, expression::context::EvalContext, stack::infer::Infer};
+
+mod infer;
 
 pub fn field_label(field: &Field) -> String {
 	match is_sumtype_tag(field) {
@@ -46,6 +50,66 @@ pub fn strip_dollar_prefix(name: &str) -> &str {
 pub struct ClosureValue {
 	pub def: CompiledClosure,
 	pub captured: HashMap<String, Variable>,
+}
+
+pub trait BodyTyper {
+	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<SchemaRef, ValueError>;
+
+	fn procedure(&mut self, name: &Fragment, arguments: &[FieldRef]) -> Result<Option<SchemaRef>, ValueError>;
+
+	fn statement(&mut self, instruction: &Instruction) -> ValueError;
+
+	fn subject(&self) -> Fragment {
+		Fragment::internal("udf_infer")
+	}
+
+	fn widens_integers(&self) -> bool {
+		false
+	}
+}
+
+pub fn widen_integers(left: &ValueType, right: &ValueType) -> Option<ValueType> {
+	let optional = left.is_option() || right.is_option();
+	let (left, right) = (left.inner_type(), right.inner_type());
+	let wider = match (integer_width(left), integer_width(right)) {
+		_ if left == right => left.clone(),
+		(Some((left_signed, left_width)), Some((right_signed, right_width))) if left_signed == right_signed => {
+			match left_width >= right_width {
+				true => left.clone(),
+				false => right.clone(),
+			}
+		}
+		_ => return None,
+	};
+	Some(match optional {
+		true => ValueType::Option(Box::new(wider)),
+		false => wider,
+	})
+}
+
+fn integer_width(value_type: &ValueType) -> Option<(bool, u8)> {
+	match value_type {
+		ValueType::Int8 => Some((true, 1)),
+		ValueType::Int16 => Some((true, 2)),
+		ValueType::Int32 => Some((true, 4)),
+		ValueType::Int64 => Some((true, 8)),
+		ValueType::Int128 => Some((true, 16)),
+		ValueType::Uint8 => Some((false, 1)),
+		ValueType::Uint16 => Some((false, 2)),
+		ValueType::Uint32 => Some((false, 4)),
+		ValueType::Uint64 => Some((false, 8)),
+		ValueType::Uint128 => Some((false, 16)),
+		_ => None,
+	}
+}
+
+pub fn infer_return_type(
+	callable: &Callable,
+	arguments: &[ValueType],
+	ctx: &EvalContext,
+	typer: &mut dyn BodyTyper,
+) -> Result<ValueType, ValueError> {
+	Infer::new(ctx, typer).return_type(callable, arguments)
 }
 
 #[derive(Debug, Clone)]

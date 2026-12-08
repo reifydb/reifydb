@@ -18,7 +18,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		digest::{Digest, DigestError, literal::parse_accuracy},
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -70,6 +70,34 @@ impl Function for StatsDigest {
 
 	fn arity(&self) -> Arity {
 		Arity::Any
+	}
+
+	fn accumulator_output(
+		&self,
+		input: &FieldType,
+		literals: &[LiteralArgument],
+	) -> Result<FieldType, RoutineError> {
+		let accuracy = match literals {
+			[literal] => Some(accuracy_literal(literal)?),
+			_ => None,
+		};
+		let output = match (input.value_type.as_ref().map(ValueType::inner_type), accuracy) {
+			(
+				Some(ValueType::Digest {
+					inner,
+					accuracy,
+				}),
+				_,
+			) => digest_type(inner.as_ref().clone(), *accuracy),
+			(Some(inner), Some(accuracy)) => digest_type(inner.clone(), accuracy),
+			(None, Some(accuracy)) => digest_type(ValueType::Float64, accuracy),
+			(_, None) => return Ok(FieldType::default()),
+		};
+		let optional = input.value_type.as_ref().is_none_or(ValueType::is_option);
+		Ok(FieldType::from(match optional {
+			true => ValueType::Option(Box::new(output)),
+			false => output,
+		}))
 	}
 
 	fn accumulator(

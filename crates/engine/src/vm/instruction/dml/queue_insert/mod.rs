@@ -49,7 +49,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, QueryNode, query_budget},
+			query::{QueryContext, query_budget},
 		},
 	},
 };
@@ -85,8 +85,7 @@ pub(crate) fn insert_queue(
 	let context =
 		build_insert_queue_query_context(services, &target_data, symbols, caller, txn.context().statement);
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile(*input, txn, context.clone());
-	input_node.initialize(txn, &context)?;
+	let mut input_node = compile(*input, txn, context.clone())?;
 
 	let pending = validate_and_encode_input_rows(
 		services,

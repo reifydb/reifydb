@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, RecordBatch, UInt64Array};
-use arrow_schema::{FieldRef, SchemaRef};
-use reifydb_codec::row::{bytes::EncodedBytes, series::EncodedSeriesRow, shape::RowShape};
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -18,37 +16,57 @@ use reifydb_core::{
 		bound::TaggedKeyBoundRange,
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
-	value::{
-		batch::{batch, batch_with, encoded::decode_cells},
-		column::{
-			builder::ColumnBuilder,
-			factory::{datetime, none_typed, uint8},
-			headers::ColumnHeaders,
-		},
-	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	reifydb_assertions,
 	value::{
-		datetime::DateTime,
+		Value,
 		partition::Partition,
-		system_columns::{SystemColumn, system_field},
-		value_type::ValueType,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tracing::instrument;
 
 use super::{
-	empty_scan,
 	merge::{MergeLayout, PartitionMerge},
-	partition_array, scan_headers, source_system_columns,
+	source_system_columns,
+	stored::{Fetched, ScanEntry, StoredRead, StoredRows, stored_entries, system_entries, system_stamps},
 };
 use crate::vm::volcano::{
-	decode_dictionary_column,
+	layout::RowLayout,
 	query::{QueryContext, QueryNode},
 };
+
+pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> Result<Vec<ScanEntry>, ValueError> {
+	let mut entries = vec![ScanEntry::Stamp(
+		def.key.column().to_string(),
+		FieldType {
+			value_type: Some(def.key_column_type().unwrap_or(ValueType::Uint64)),
+			..FieldType::default()
+		},
+	)];
+	if let Some(sumtype) = def.tag {
+		entries.push(ScanEntry::Stamp(
+			"tag".to_string(),
+			FieldType {
+				value_type: Some(ValueType::Uint8),
+				sumtype: Some(sumtype),
+				..FieldType::default()
+			},
+		));
+	}
+	let data: Vec<_> = def.data_columns().cloned().collect();
+	let reads = data.iter().map(|column| match column.dictionary_id {
+		Some(id) => StoredRead::Decode(id, None),
+		None => StoredRead::Plain,
+	});
+	entries.extend(stored_entries(&data, 1, reads)?);
+	entries.extend(system_entries(system_columns));
+	Ok(entries)
+}
 
 pub struct SeriesScanNode {
 	series: ResolvedSeries,
@@ -56,16 +74,14 @@ pub struct SeriesScanNode {
 	key_range_end: Option<u64>,
 	variant_tag: Option<u8>,
 	partition: Option<Partition>,
-	context: Option<Arc<QueryContext>>,
-	headers: ColumnHeaders,
+	context: Arc<QueryContext>,
+	stored: StoredRows,
+	ready: VecDeque<Row>,
 	last_key: Option<TaggedKey>,
 	exhausted: bool,
-	nothing: bool,
 	system_columns: Vec<SystemColumn>,
 	oldest_first: bool,
 	merge: Option<PartitionMerge>,
-	schema: Option<SchemaRef>,
-	keep_dictionary_ids: bool,
 }
 
 impl SeriesScanNode {
@@ -77,20 +93,12 @@ impl SeriesScanNode {
 		partition: Option<Partition>,
 		context: Arc<QueryContext>,
 	) -> Result<Self, ValueError> {
-		let mut columns = vec![series.def().key.column()];
-		if series.def().tag.is_some() {
-			columns.push("tag");
-		}
-		for col in series.columns() {
-			columns.push(col.name.as_str());
-		}
-		let system_columns = source_system_columns(
-			!series.def().partition_by.is_empty(),
-			series.def().time != TimeSource::None,
-			false,
-			false,
-		);
-		let headers = scan_headers(columns.into_iter(), &system_columns);
+		let def = series.def();
+		let system_columns =
+			source_system_columns(!def.partition_by.is_empty(), def.time != TimeSource::None, false, false);
+		let entries = series_entries(def, &system_columns)?;
+		let stored = StoredRows::new(format!("series {}", def.name), entries)?;
+		let exhausted = matches!((key_range_start, key_range_end), (Some(start), Some(end)) if start >= end);
 
 		Ok(Self {
 			series,
@@ -98,16 +106,14 @@ impl SeriesScanNode {
 			key_range_end,
 			variant_tag,
 			partition,
-			context: Some(context),
-			headers,
+			context,
+			stored,
+			ready: VecDeque::new(),
 			last_key: None,
-			exhausted: false,
-			nothing: false,
+			exhausted,
 			system_columns,
 			oldest_first: false,
-			keep_dictionary_ids: false,
 			merge: None,
-			schema: None,
 		})
 	}
 
@@ -117,12 +123,12 @@ impl SeriesScanNode {
 	}
 
 	pub(crate) fn keep_dictionary_ids(mut self) -> Self {
-		self.keep_dictionary_ids = true;
+		self.stored.keep_dictionary_ids();
 		self
 	}
 
 	pub(crate) fn exhausted(mut self) -> Self {
-		self.nothing = true;
+		self.exhausted = true;
 		self
 	}
 
@@ -143,13 +149,15 @@ impl SeriesScanNode {
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::series::drain")]
 	fn drain_batch(
+		&self,
 		stream: &mut dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>>,
 		batch_size: u64,
 		partitioned: bool,
 		has_tag: bool,
-	) -> Result<SeriesBatch, ValueError> {
-		let mut batch = SeriesBatch::default();
-		let mut count = 0;
+	) -> Result<(Vec<Fetched>, Option<TaggedKey>), ValueError> {
+		let series = self.series.def();
+		let mut fetched = Vec::new();
+		let mut last_key = None;
 
 		for entry in stream {
 			let entry = entry?;
@@ -169,186 +177,55 @@ impl SeriesScanNode {
 			};
 
 			if let Some((key_val, sequence, variant_tag, partition)) = decoded {
-				batch.key_values.push(key_val);
-				batch.sequences.push(sequence);
-				if let Some(p) = partition {
-					batch.partitions.push(p);
-				}
-				let row = EncodedSeriesRow::view(&entry.bytes);
-				batch.created_at_values.push(row.created_at());
-				if let Some(time) = row.time() {
-					batch.time_values.push(time);
-				}
-				batch.updated_at_values.push(row.updated_at());
+				let row_number = RowNumber(sequence);
+				let mut stamps = system_stamps(&self.system_columns, row_number, partition, None)?;
+				let mut leading = vec![series.key_from_u64(key_val)];
 				if has_tag {
-					batch.tags.push(variant_tag.unwrap_or(0));
+					leading.push(Value::Uint8(variant_tag.unwrap_or(0)));
 				}
+				stamps.insert_many(0, leading);
+				fetched.push(Fetched {
+					bytes: entry.bytes,
+					row_number,
+					stamps,
+				});
 
-				batch.rows.push(entry.bytes);
-
-				batch.last_key = Some(entry.key.clone());
-				count += 1;
-				if count >= batch_size as usize {
+				last_key = Some(entry.key.clone());
+				if fetched.len() >= batch_size as usize {
 					break;
 				}
 			}
 		}
 
-		Ok(batch)
+		Ok((fetched, last_key))
 	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::scan::series::assemble")]
-	fn assemble<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		stored_ctx: &QueryContext,
-		read_shape: &RowShape,
-		scanned: SeriesBatch,
-		has_tag: bool,
-		partitioned: bool,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		let series = self.series.def();
-		let mut result_columns = Vec::new();
-
-		result_columns.push(series.key_column_data(scanned.key_values));
-
-		if has_tag {
-			result_columns.push(uint8("tag", scanned.tags));
-		}
-
-		for (col_idx, col_def) in series.data_columns().enumerate() {
-			let col_type = col_def.constraint.get_type();
-			let dictionary = match col_def.dictionary_id {
-				Some(dict_id) => stored_ctx.services.catalog.find_dictionary(rx, dict_id)?,
-				None => None,
-			};
-			match dictionary {
-				Some(dictionary) => {
-					let mut ids = ColumnBuilder::with_capacity(
-						ValueType::DictionaryId,
-						scanned.rows.len(),
-					);
-					decode_cells(&mut ids, &col_def.name, read_shape, col_idx + 1, &scanned.rows)?;
-					if self.keep_dictionary_ids {
-						ids.set_dictionary_id(dictionary.id);
-						result_columns.push(ids.finish(&col_def.name));
-						continue;
-					}
-					let (field, array) = ids.finish(&col_def.name);
-					result_columns.push(decode_dictionary_column(
-						&field,
-						&array,
-						&dictionary,
-						col_type,
-						rx,
-					)?);
-				}
-				None => {
-					let mut data = ColumnBuilder::with_capacity(col_type, scanned.rows.len());
-					decode_cells(&mut data, &col_def.name, read_shape, col_idx + 1, &scanned.rows)?;
-					result_columns.push(data.finish(&col_def.name));
-				}
-			}
-		}
-
-		let mut stamps: Vec<(SystemColumn, ArrayRef)> =
-			vec![(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(scanned.sequences)))];
-		if partitioned {
-			stamps.push((SystemColumn::Partitions, partition_array(&scanned.partitions)));
-		}
-		stamps.push((
-			SystemColumn::CreatedAt,
-			datetime(SystemColumn::CreatedAt.name(), scanned.created_at_values).1,
-		));
-		stamps.push((
-			SystemColumn::UpdatedAt,
-			datetime(SystemColumn::UpdatedAt.name(), scanned.updated_at_values).1,
-		));
-		if !scanned.time_values.is_empty() {
-			stamps.push((SystemColumn::Time, datetime(SystemColumn::Time.name(), scanned.time_values).1));
-		}
-		let row_count = result_columns[0].1.len();
-		result_columns.extend(stamps
-			.into_iter()
-			.map(|(column, array)| (system_field(column, array.logical_null_count() > 0), array)));
-		let out = match &self.schema {
-			Some(schema) => batch_with(schema, result_columns, row_count)?,
-			None => batch(result_columns)?,
-		};
-		self.schema = Some(out.schema());
-		Ok(Some(out))
-	}
-}
-
-#[derive(Default)]
-struct SeriesBatch {
-	key_values: Vec<u64>,
-	tags: Vec<u8>,
-	sequences: Vec<u64>,
-	partitions: Vec<Partition>,
-	created_at_values: Vec<DateTime>,
-	time_values: Vec<DateTime>,
-	updated_at_values: Vec<DateTime>,
-	rows: Vec<EncodedBytes>,
-	last_key: Option<TaggedKey>,
-}
-
-pub(crate) fn empty_series_columns(series: &Series) -> Vec<(FieldRef, ArrayRef)> {
-	let key_type = series
-		.columns
-		.iter()
-		.find(|c| c.name == series.key.column())
-		.map(|c| c.constraint.get_type())
-		.unwrap_or(ValueType::Int64);
-
-	let mut result_columns = Vec::new();
-	result_columns.push(none_typed(series.key.column(), key_type, 0));
-	if series.tag.is_some() {
-		result_columns.push(none_typed("tag", ValueType::Uint8, 0));
-	}
-	for col_def in series.data_columns() {
-		result_columns.push(none_typed(&col_def.name, col_def.constraint.get_type(), 0));
-	}
-	result_columns
 }
 
 impl QueryNode for SeriesScanNode {
-	#[instrument(name = "volcano::scan::series::initialize", level = "trace", skip_all)]
-	fn initialize<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &QueryContext) -> Result<(), ValueError> {
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		self.stored.layout()
 	}
 
 	#[instrument(name = "volcano::scan::series::next", level = "trace", skip_all)]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "SeriesScanNode::next() called before initialize()");
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		loop {
+			if let Some(row) = self.ready.pop_front() {
+				return Ok(Some(row));
+			}
+			if self.exhausted {
+				return Ok(None);
+			}
+			self.fetch(rx)?;
 		}
-		if self.nothing {
-			self.nothing = false;
-			self.exhausted = true;
-			return Ok(Some(empty_scan(empty_series_columns(self.series.def()), &self.system_columns)?));
-		}
-		let stored_ctx = self.context.as_ref().unwrap();
+	}
+}
 
-		if self.exhausted {
-			return Ok(None);
-		}
-
-		let batch_size = stored_ctx.batch_size;
+impl SeriesScanNode {
+	#[instrument(name = "volcano::scan::series::fetch", level = "trace", skip_all)]
+	fn fetch<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
+		let batch_size = self.context.batch_size;
 		let series = self.series.def();
 		let has_tag = series.tag.is_some();
-
-		if let (Some(start), Some(end)) = (self.key_range_start, self.key_range_end)
-			&& start >= end
-		{
-			self.exhausted = true;
-			return Ok(Some(empty_scan(empty_series_columns(series), &self.system_columns)?));
-		}
-
 		let partitioned = !series.partition_by.is_empty();
 		let storage = StorageId::series(series.id);
 		let after = if self.oldest_first {
@@ -385,43 +262,25 @@ impl QueryNode for SeriesScanNode {
 			range
 		};
 
-		let Some(read_shape) = stored_ctx.services.catalog.find_series_shape(rx, self.series.def())? else {
-			self.exhausted = true;
-			return Ok(Some(empty_scan(empty_series_columns(self.series.def()), &self.system_columns)?));
-		};
-		let stored_ctx = stored_ctx.clone();
-
-		let scope = RangeScope::All;
-
-		let batch = if self.oldest_first && partitioned {
+		let (fetched, last_key) = if self.oldest_first && partitioned {
 			let fixed = self.partition.map(|_| range);
 			let merge = self
 				.merge
 				.get_or_insert_with(|| PartitionMerge::new(MergeLayout::Series, storage, fixed));
 			let rows = merge.next(rx, batch_size)?;
-			Self::drain_batch(&mut rows.into_iter().map(Ok), batch_size, partitioned, has_tag)?
+			self.drain_batch(&mut rows.into_iter().map(Ok), batch_size, partitioned, has_tag)?
 		} else {
-			let mut stream = Self::open_range(rx, range, scope, batch_size, self.oldest_first)?;
-			Self::drain_batch(&mut stream, batch_size, partitioned, has_tag)?
+			let mut stream = Self::open_range(rx, range, RangeScope::All, batch_size, self.oldest_first)?;
+			self.drain_batch(&mut stream, batch_size, partitioned, has_tag)?
 		};
 
-		if batch.key_values.is_empty() {
+		if fetched.is_empty() {
 			self.exhausted = true;
-			if self.last_key.is_none() {
-				return Ok(Some(empty_scan(
-					empty_series_columns(self.series.def()),
-					&self.system_columns,
-				)?));
-			}
-			return Ok(None);
+			return Ok(());
 		}
 
-		self.last_key = batch.last_key.clone();
-
-		self.assemble(rx, &stored_ctx, &read_shape, batch, has_tag, partitioned)
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		Some(self.headers.clone())
+		self.last_key = last_key;
+		self.ready = self.stored.rows(rx, &self.context, fetched)?;
+		Ok(())
 	}
 }

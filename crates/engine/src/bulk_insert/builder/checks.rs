@@ -3,8 +3,6 @@
 
 use std::collections::HashMap;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::bytes::SourceRowBuilder;
 use reifydb_core::{
 	common::TimeSource,
@@ -14,9 +12,9 @@ use reifydb_core::{
 		namespace::Namespace,
 		policy::{DataOp, PolicyTargetType},
 		series::Series,
+		sumtype::SumType,
 	},
 	internal_error,
-	value::batch::batch,
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
@@ -24,8 +22,11 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
-		Value, column_view::ColumnView, constraint::Constraint, datetime::DateTime, sumtype::SumTypeId,
-		value_type::ValueType,
+		Value,
+		constraint::Constraint,
+		datetime::DateTime,
+		sumtype::SumTypeId,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -33,153 +34,144 @@ use crate::{
 	bulk_insert::{
 		builder::{ValidationMode, Writer},
 		coerce::with_row_note,
-		validation::CoercedTags,
+		validation::CoercedRows,
 	},
 	error::EngineError,
 	policy::PolicyEvaluator,
-	vm::instruction::dml::{coerce::key_out_of_range, time::RowTime},
+	vm::{
+		instruction::dml::{
+			coerce::key_out_of_range, columns::CastRows, series_insert::variant_tag::VariantTags,
+			time::RowTime,
+		},
+		volcano::layout::{RowLayout, overlay_row},
+	},
 };
 
 pub(crate) struct Checks<'a> {
 	pub(crate) name: &'a str,
 	pub(crate) columns: &'a [Column],
-	pub(crate) filled: &'a [Vec<usize>],
+	pub(crate) auto_increment: bool,
 	pub(crate) series: Option<&'a Series>,
+	pub(crate) sumtype: Option<&'a SumType>,
 	pub(crate) time: &'a TimeSource,
 	pub(crate) variant_tags: &'a HashMap<SumTypeId, Vec<u8>>,
 }
 
 pub(crate) struct Checked {
+	pub(crate) cast: CastRows,
 	pub(crate) keys: Vec<u64>,
 	pub(crate) tags: Vec<Option<u8>>,
 }
 
-pub(crate) fn check_rows<V: ValidationMode>(
-	checks: &Checks<'_>,
-	columns: &[(FieldRef, ArrayRef)],
-	tags: Option<CoercedTags>,
-	rows: usize,
-) -> Result<Checked, ValueError> {
-	let views = columns.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
-	let mut failure: Option<(usize, ValueError)> = None;
-	let limit = |failure: &Option<(usize, ValueError)>| failure.as_ref().map_or(rows, |(row, _)| *row);
-
-	if V::VALIDATED {
-		for ((column, view), filled) in checks.columns.iter().zip(&views).zip(checks.filled) {
-			if let Some(row) = first_constraint_failure(column, view, filled, limit(&failure)) {
-				failure = Some((row, constraint_error(column, view.get_value(row), checks.name, row)));
-			}
-			if let Some((row, error)) =
-				first_tag_failure(column, view, checks.variant_tags, limit(&failure))?
-			{
-				failure = Some((row, with_row_note(error, checks.name, row)));
-			}
-		}
-	}
-
+pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: CoercedRows) -> Result<Checked, ValueError> {
+	let key_index = checks.series.map(key_column_index).transpose()?;
+	let populator = match checks.time {
+		TimeSource::Event {
+			ts,
+		} => checks
+			.columns
+			.iter()
+			.position(|column| &column.name == ts && column.dictionary_id.is_none())
+			.map(|index| (index, ts)),
+		_ => None,
+	};
+	let mut variant_tags = checks.sumtype.map(VariantTags::new);
+	let mut tag_values = coerced.tags.into_iter();
+	let mut cast = CastRows::default();
 	let mut keys = Vec::new();
-	if let Some(series) = checks.series {
-		let index = key_column_index(series)?;
-		let (column, view) = (&checks.columns[index], &views[index]);
-		let given = series.key.keys_to_u64(view);
-		let dictionary_key = column.dictionary_id.is_some();
-		for (row, key) in given.iter().enumerate().take(limit(&failure)) {
-			if view.none_at(row) {
-				failure = Some((row, constraint_error(column, view.get_value(row), checks.name, row)));
-				break;
-			}
-			if dictionary_key || key.is_none() {
-				failure = Some((row, key_out_of_range(&series.key, &view.get_value(row))));
-				break;
-			}
-		}
-		if failure.is_none() {
-			keys = given.into_iter().collect::<Option<Vec<u64>>>().ok_or_else(|| {
-				internal_error!("bulk insert into series {} kept a row without a key", series.name)
-			})?;
-		}
-	}
-
-	let mut variant_tags = vec![None; rows];
-	if let Some((tags, tag_failure)) = tags {
-		variant_tags = tags;
-		if let Some((row, error)) = tag_failure
-			&& row < limit(&failure)
-		{
-			failure = Some((row, error));
-		}
-	}
-
-	if let TimeSource::Event {
-		ts,
-	} = checks.time && let Some(index) = checks.columns.iter().position(|column| &column.name == ts)
-		&& checks.columns[index].dictionary_id.is_none()
-	{
-		let view = &views[index];
-		if let Some(row) = (0..limit(&failure)).find(|&row| view.none_at(row)) {
-			failure = Some((
-				row,
-				EngineError::TimePopulatorNotDateTime {
-					object: checks.name.to_string(),
-					column: ts.to_string(),
-					found: format!("{:?}", Value::none()),
+	let mut tags = Vec::with_capacity(coerced.rows.len());
+	for (row, values) in coerced.rows.into_iter().enumerate() {
+		let filled: Vec<usize> = checks
+			.columns
+			.iter()
+			.enumerate()
+			.filter(|(index, column)| {
+				checks.auto_increment
+					&& column.auto_increment && matches!(values[*index], Value::None { .. })
+			})
+			.map(|(index, _)| index)
+			.collect();
+		if V::VALIDATED {
+			for (index, column) in checks.columns.iter().enumerate() {
+				if violates_constraint(column, &values[index], filled.contains(&index)) {
+					return Err(constraint_error(column, values[index].clone(), checks.name, row));
 				}
-				.into(),
-			));
+				if let Some(error) = tag_failure(column, &values[index], checks.variant_tags)? {
+					return Err(with_row_note(error, checks.name, row));
+				}
+			}
 		}
-	}
-
-	if let Some((_, error)) = failure {
-		return Err(error);
+		if let (Some(series), Some(index)) = (checks.series, key_index) {
+			let column = &checks.columns[index];
+			let value = &values[index];
+			if matches!(value, Value::None { .. }) {
+				return Err(constraint_error(column, value.clone(), checks.name, row));
+			}
+			match series.key.key_to_u64(value.clone()) {
+				Some(key) if column.dictionary_id.is_none() => keys.push(key),
+				_ => return Err(key_out_of_range(&series.key, value)),
+			}
+		}
+		let tag = tag_values.next();
+		tags.push(match (&mut variant_tags, tag) {
+			(Some(variant_tags), Some(tag)) => Some(variant_tags.tag(tag)?),
+			_ => None,
+		});
+		if let Some((index, ts)) = populator
+			&& matches!(values[index], Value::None { .. })
+		{
+			return Err(EngineError::TimePopulatorNotDateTime {
+				object: checks.name.to_string(),
+				column: ts.to_string(),
+				found: format!("{:?}", Value::none()),
+			}
+			.into());
+		}
+		cast.push(values, filled);
 	}
 	Ok(Checked {
+		cast,
 		keys,
-		tags: variant_tags,
+		tags,
 	})
 }
 
-fn first_constraint_failure(column: &Column, view: &ColumnView<'_>, filled: &[usize], limit: usize) -> Option<usize> {
+fn violates_constraint(column: &Column, value: &Value, filled: bool) -> bool {
 	let target = column.constraint.get_type();
+	if matches!(value, Value::None { .. }) {
+		return !target.is_option() && !filled;
+	}
 	let bytes_max = match column.constraint.constraint() {
 		Some(Constraint::BytesMax(max)) => Some(usize::from(*max)),
 		_ => None,
 	};
-	(0..limit).find(|&row| {
-		if view.none_at(row) {
-			return !target.is_option() && filled.binary_search(&row).is_err();
-		}
-		match (target.inner_type(), bytes_max) {
-			(ValueType::Utf8, Some(max)) => view.get_str(row).is_some_and(|text| text.len() > max),
-			(ValueType::Blob, Some(max)) => view.get_bytes(row).is_some_and(|bytes| bytes.len() > max),
-			_ => false,
-		}
-	})
+	match (target.inner_type(), bytes_max, value) {
+		(ValueType::Utf8, Some(max), Value::Utf8(text)) => text.len() > max,
+		(ValueType::Blob, Some(max), Value::Blob(bytes)) => bytes.len() > max,
+		_ => false,
+	}
 }
 
-fn first_tag_failure(
+fn tag_failure(
 	column: &Column,
-	view: &ColumnView<'_>,
+	value: &Value,
 	variant_tags: &HashMap<SumTypeId, Vec<u8>>,
-	limit: usize,
-) -> Result<Option<(usize, ValueError)>, ValueError> {
+) -> Result<Option<ValueError>, ValueError> {
 	let Some(Constraint::SumType(id)) = column.constraint.constraint() else {
 		return Ok(None);
 	};
 	let Some(valid) = variant_tags.get(id) else {
 		return Err(internal_error!("bulk column {} has no variant tags for sumtype {}", column.name, id));
 	};
-	Ok((0..limit).find_map(|row| match view.get_value(row) {
-		Value::Uint8(tag) if !valid.contains(&tag) => Some((
-			row,
-			CoreError::SumTypeTagOutOfRange {
-				fragment: Fragment::internal(&column.name),
-				tag,
-				valid: valid.clone(),
-			}
-			.into(),
-		)),
+	Ok(match value {
+		Value::Uint8(tag) if !valid.contains(tag) => Some(CoreError::SumTypeTagOutOfRange {
+			fragment: Fragment::internal(&column.name),
+			tag: *tag,
+			valid: valid.clone(),
+		}
+		.into()),
 		_ => None,
-	}))
+	})
 }
 
 fn constraint_error(column: &Column, mut value: Value, name: &str, row: usize) -> ValueError {
@@ -205,27 +197,30 @@ pub(crate) fn enforce_write_policies(
 	namespace: &Namespace,
 	object: &str,
 	target: PolicyTargetType,
-	columns: &[(FieldRef, ArrayRef)],
+	columns: &[Column],
+	rows: &[Vec<Value>],
 ) -> Result<(), ValueError> {
 	let symbols = SymbolTable::new();
-	PolicyEvaluator::new(writer.services, &symbols).enforce_write_policies(
-		&mut Transaction::Command(txn),
-		namespace.name(),
-		object,
-		DataOp::Insert,
-		&batch(columns.to_vec())?,
-		target,
-	)
+	let evaluator = PolicyEvaluator::new(writer.services, &symbols);
+	let mut txn = Transaction::Command(txn);
+	let Some(compiled) =
+		evaluator.compile_write_policies(&mut txn, namespace.name(), object, DataOp::Insert, target)?
+	else {
+		return Ok(());
+	};
+	let layout = RowLayout::overlay(
+		columns.iter().map(|column| (column.name.clone(), FieldType::from(column.constraint.get_type()))),
+	)?;
+	let policies = evaluator.bind_rows(&compiled, &layout, txn.identity(), false);
+	for values in rows {
+		policies.enforce(&overlay_row(values.iter().cloned()))?;
+	}
+	Ok(())
 }
 
-pub(crate) fn stamp<B: SourceRowBuilder>(
-	row: &mut B,
-	times: &RowTime<'_>,
-	index: usize,
-	now: DateTime,
-) -> Result<(), ValueError> {
+pub(crate) fn stamp<B: SourceRowBuilder>(row: &mut B, times: &RowTime<'_>, now: DateTime) -> Result<(), ValueError> {
 	row.set_timestamps(now, now);
-	if let Some(time) = times.inserted(index, row.as_slice(), now)? {
+	if let Some(time) = times.inserted(row.as_slice(), now)? {
 		row.set_time(time);
 	}
 	Ok(())

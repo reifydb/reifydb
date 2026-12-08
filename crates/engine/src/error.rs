@@ -121,6 +121,15 @@ pub enum EngineError {
 		column: String,
 		fragment: Fragment,
 	},
+
+	#[error(
+		"function `{name}` needs a declared return type: its body uses {reason}, which cannot be typed at compile"
+	)]
+	ReturnTypeRequired {
+		name: String,
+		reason: String,
+		fragment: Fragment,
+	},
 }
 
 impl IntoDiagnostic for EngineError {
@@ -234,6 +243,25 @@ impl IntoDiagnostic for EngineError {
 				help: Some(
 					"Check the name and available functions, procedures, and closures".to_string()
 				),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+			EngineError::ReturnTypeRequired {
+				name,
+				reason,
+				fragment,
+			} => Diagnostic {
+				code: "CALLABLE_003".to_string(),
+				rql: None,
+				message: format!(
+					"function `{}` needs a declared return type: its body uses {}, which cannot be typed at compile",
+					name, reason
+				),
+				column: None,
+				fragment,
+				label: Some(format!("`{}` has no declared return type", name)),
+				help: Some(format!("declare the return type of `{}`", name)),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

@@ -21,7 +21,10 @@ use reifydb_codec::row::view::Row;
 use reifydb_core::value::column::view::group_by::GroupId;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 use serde::{Deserialize, Serialize};
 
@@ -169,6 +172,18 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 		_literals: &[LiteralArgument],
 	) -> Result<Option<Box<dyn Accumulator>>, RoutineError> {
 		Ok(None)
+	}
+
+	fn accumulator_output(
+		&self,
+		input: &FieldType,
+		_literals: &[LiteralArgument],
+	) -> Result<FieldType, RoutineError> {
+		let argument = match &input.value_type {
+			Some(value_type) => (value_type.inner_type().clone(), value_type.is_option()),
+			None => (ValueType::Any, true),
+		};
+		Ok(FieldType::from(self.return_type_of(&[argument])))
 	}
 
 	fn literal_arguments_max(&self) -> LiteralArguments {

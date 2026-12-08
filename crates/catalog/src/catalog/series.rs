@@ -266,15 +266,6 @@ impl Catalog {
 		self.get_or_create_row_shape(txn, RowFamily::Series, fields)
 	}
 
-	pub fn find_series_shape(
-		&self,
-		txn: &mut Transaction<'_>,
-		series: &Series,
-	) -> Result<Option<RowShape>, ValueError> {
-		let fields = self.series_shape_fields(txn, series)?;
-		self.get_or_load_row_shape(RowShape::new(RowFamily::Series, fields).fingerprint(), txn)
-	}
-
 	fn series_shape_fields(
 		&self,
 		txn: &mut Transaction<'_>,

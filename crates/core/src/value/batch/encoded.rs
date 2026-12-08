@@ -74,22 +74,13 @@ fn from_encoded<R: AsRef<[u8]>>(shape: &RowShape, ids: &[RowNumber], rows: &[R])
 	assemble(columns, HashMap::new(), rows.len())
 }
 
-pub fn append_rows(
-	batch: RecordBatch,
-	shape: &RowShape,
-	rows: impl IntoIterator<Item = impl Into<EncodedBytes>>,
-	row_numbers: Vec<RowNumber>,
-) -> Result<RecordBatch, ValueError> {
-	append_shaped_rows(batch, shape, rows, row_numbers, false)
-}
-
 pub fn append_rows_fitted(
 	batch: RecordBatch,
 	shape: &RowShape,
 	rows: impl IntoIterator<Item = impl Into<EncodedBytes>>,
 	row_numbers: Vec<RowNumber>,
 ) -> Result<RecordBatch, ValueError> {
-	append_shaped_rows(batch, shape, rows, row_numbers, true)
+	append_shaped_rows(batch, shape, rows, row_numbers)
 }
 
 fn append_shaped_rows(
@@ -97,7 +88,6 @@ fn append_shaped_rows(
 	shape: &RowShape,
 	rows: impl IntoIterator<Item = impl Into<EncodedBytes>>,
 	row_numbers: Vec<RowNumber>,
-	fit: bool,
 ) -> Result<RecordBatch, ValueError> {
 	let schema = batch.schema();
 	let user: Vec<usize> = schema
@@ -107,7 +97,7 @@ fn append_shaped_rows(
 		.filter(|(_, field)| !is_system_field(field))
 		.map(|(index, _)| index)
 		.collect();
-	if user.len() < shape.field_count() || (!fit && user.len() != shape.field_count()) {
+	if user.len() < shape.field_count() {
 		return Err(CoreError::FrameError {
 			message: format!(
 				"mismatched column count: expected {}, got {}",

@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	shape::{RowFamily, RowShapeField},
 };
-use reifydb_core::value::column::builder::ColumnBuilder;
 use reifydb_value::{
 	factory::time::at_nanos,
 	value::{
@@ -50,8 +47,8 @@ fn event() -> TimeSource {
 }
 
 fn unwrapped(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], arrival_nanos: i64) -> i64 {
-	RowTime::new(object, time, shape, None)
-		.inserted(0, row, at_nanos(arrival_nanos))
+	RowTime::new(object, time, shape)
+		.inserted(row, at_nanos(arrival_nanos))
 		.expect("resolution must succeed")
 		.expect("a timed object must produce a #time")
 		.to_nanos()
@@ -61,8 +58,8 @@ fn unwrapped(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], arri
 fn a_time_less_object_stamps_no_time_at_all() {
 	let shape = shape();
 
-	let resolved = RowTime::new("tokens", &TimeSource::None, &shape, None)
-		.inserted(0, &encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
+	let resolved = RowTime::new("tokens", &TimeSource::None, &shape)
+		.inserted(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
 		.expect("resolution must succeed");
 
 	assert_eq!(resolved, None, "a time-less object must withhold #time rather than borrow the wall clock");
@@ -134,8 +131,8 @@ fn an_absent_populator_column_fails_the_write_instead_of_falling_back() {
 		ts: "no_such_column".to_string(),
 	};
 
-	let err = RowTime::new("trades", &time, &shape, None)
-		.inserted(0, &encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
+	let err = RowTime::new("trades", &time, &shape)
+		.inserted(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
 		.expect_err("an absent populator must not resolve");
 
 	assert_eq!(err.diagnostic().code, "TIME_001");
@@ -148,8 +145,8 @@ fn a_populator_that_is_not_a_datetime_fails_the_write() {
 		ts: "signature".to_string(),
 	};
 
-	let err = RowTime::new("trades", &time, &shape, None)
-		.inserted(0, &encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
+	let err = RowTime::new("trades", &time, &shape)
+		.inserted(&encoded_bytes(&shape, BLOCK_TIME), at_nanos(ARRIVAL))
 		.expect_err("a utf8 populator must not resolve");
 
 	assert_eq!(err.diagnostic().code, "TIME_002");
@@ -162,16 +159,16 @@ fn a_none_populator_fails_the_write() {
 	shape.set_value(&mut r, 0, &Value::Utf8("sig".to_string()));
 	shape.set_none(&mut r, 1);
 
-	let err = RowTime::new("trades", &event(), &shape, None)
-		.inserted(0, &r, at_nanos(ARRIVAL))
+	let err = RowTime::new("trades", &event(), &shape)
+		.inserted(&r, at_nanos(ARRIVAL))
 		.expect_err("a none populator must not resolve");
 
 	assert_eq!(err.diagnostic().code, "TIME_002");
 }
 
 fn unwrapped_update(object: &str, time: &TimeSource, shape: &RowShape, row: &[u8], previous_time_nanos: i64) -> i64 {
-	RowTime::new(object, time, shape, None)
-		.updated(0, row, Some(at_nanos(previous_time_nanos)))
+	RowTime::new(object, time, shape)
+		.updated(row, Some(at_nanos(previous_time_nanos)))
 		.expect("resolution must succeed")
 		.expect("a timed object must keep a #time across an update")
 		.to_nanos()
@@ -182,8 +179,8 @@ fn a_time_less_update_stays_time_less() {
 	let shape = shape();
 
 	assert_eq!(
-		RowTime::new("tokens", &TimeSource::None, &shape, None)
-			.updated(0, &encoded_bytes(&shape, CORRECTED_TIME), None)
+		RowTime::new("tokens", &TimeSource::None, &shape)
+			.updated(&encoded_bytes(&shape, CORRECTED_TIME), None)
 			.unwrap(),
 		None
 	);
@@ -240,16 +237,16 @@ fn an_unusable_populator_fails_the_update_instead_of_keeping_the_previous_time()
 	let absent = TimeSource::Event {
 		ts: "no_such_column".to_string(),
 	};
-	let err = RowTime::new("trades", &absent, &shape, None)
-		.updated(0, &encoded_bytes(&shape, CORRECTED_TIME), Some(at_nanos(BLOCK_TIME)))
+	let err = RowTime::new("trades", &absent, &shape)
+		.updated(&encoded_bytes(&shape, CORRECTED_TIME), Some(at_nanos(BLOCK_TIME)))
 		.expect_err("an absent populator must not resolve on update");
 	assert_eq!(err.diagnostic().code, "TIME_001");
 
 	let mut none_row = shape.allocate_table();
 	shape.set_value(&mut none_row, 0, &Value::Utf8("sig".to_string()));
 	shape.set_none(&mut none_row, 1);
-	let err = RowTime::new("trades", &event(), &shape, None)
-		.updated(0, &none_row, Some(at_nanos(BLOCK_TIME)))
+	let err = RowTime::new("trades", &event(), &shape)
+		.updated(&none_row, Some(at_nanos(BLOCK_TIME)))
 		.expect_err("a none populator must not resolve on update");
 	assert_eq!(err.diagnostic().code, "TIME_002");
 }
@@ -282,70 +279,41 @@ fn outcome(result: Result<Option<DateTime>, ValueError>) -> Outcome {
 	})
 }
 
-fn column_of(name: &str, ty: ValueType, values: Vec<Value>) -> (FieldRef, ArrayRef) {
-	let mut builder = ColumnBuilder::with_capacity(ty, values.len());
-	for value in values {
-		builder.push_value(value);
-	}
-	builder.finish(name)
-}
-
-fn datetimes_of(name: &str, nanos: &[Option<i64>]) -> (FieldRef, ArrayRef) {
-	let values = nanos.iter().map(|n| n.map_or_else(Value::none, |n| Value::DateTime(DateTime::from_nanos(n))));
-	column_of(name, ValueType::DateTime, values.collect())
-}
-
-fn write_rows<B: RowBuilder>(shape: &RowShape, views: &[ColumnView<'_>], mut rows: Vec<B>) -> Vec<Vec<u8>> {
-	shape.write_columns(&mut rows, views).expect("the columns write");
-	rows.iter().map(|row| row.as_slice().to_vec()).collect()
-}
-
-fn written(shape: &RowShape, views: &[ColumnView<'_>]) -> Vec<Vec<u8>> {
-	let count = views[0].len();
+fn row_of(shape: &RowShape, values: &[Value]) -> Vec<u8> {
 	match shape.family() {
-		RowFamily::Table => write_rows(shape, views, (0..count).map(|_| shape.allocate_table()).collect()),
-		RowFamily::RingBuffer => {
-			write_rows(shape, views, (0..count).map(|_| shape.allocate_ringbuffer()).collect())
-		}
-		RowFamily::Queue => write_rows(shape, views, (0..count).map(|_| shape.allocate_queue()).collect()),
-		RowFamily::Series => write_rows(shape, views, (0..count).map(|_| shape.allocate_series()).collect()),
+		RowFamily::Table => filled(shape, shape.allocate_table(), values),
+		RowFamily::RingBuffer => filled(shape, shape.allocate_ringbuffer(), values),
+		RowFamily::Queue => filled(shape, shape.allocate_queue(), values),
+		RowFamily::Series => filled(shape, shape.allocate_series(), values),
 		family => panic!("no rows for {family:?}"),
 	}
 }
 
-fn batch_outcomes(
-	object: &str,
-	time: &TimeSource,
-	shape: &RowShape,
-	columns: &[(FieldRef, ArrayRef)],
-) -> (Vec<Outcome>, Vec<usize>) {
-	let views: Vec<ColumnView<'_>> =
-		columns.iter().map(|column| ColumnView::try_from(column).expect("the view reads")).collect();
-	let rows = written(shape, &views);
-	let populator = populator_index(time, shape);
-	let event = EventColumn::new(populator.map(|index| views[index].clone()));
-	let batch = RowTime::new(object, time, shape, populator.map(|index| views[index].clone()));
-	let per_row = RowTime::new(object, time, shape, None);
-	let arrival = at_nanos(ARRIVAL);
-	let previous = Some(at_nanos(BLOCK_TIME));
-	let mut outcomes = Vec::new();
-	let mut hits = Vec::new();
-	for (index, row) in rows.iter().enumerate() {
-		if event.at(index).is_some() {
-			hits.push(index);
+fn filled(shape: &RowShape, mut row: impl RowBuilder, values: &[Value]) -> Vec<u8> {
+	for (index, value) in values.iter().enumerate() {
+		match value {
+			Value::None {
+				..
+			} => shape.set_none(&mut row, index),
+			value => shape.set_value(&mut row, index, value),
 		}
-		let insert = batch.inserted(index, row, arrival);
-		let update = batch.updated(index, row, previous);
-		let (insert, update) = (outcome(insert), outcome(update));
-		assert_eq!(insert, outcome(per_row.inserted(index, row, arrival)), "{object} row {index}");
-		assert_eq!(update, outcome(per_row.updated(index, row, previous)), "{object} update row {index}");
-		outcomes.push(insert);
 	}
-	(outcomes, hits)
+	row.as_slice().to_vec()
+}
+
+fn row_outcomes(object: &str, time: &TimeSource, shape: &RowShape, rows: &[Vec<Value>]) -> Vec<Outcome> {
+	let times = RowTime::new(object, time, shape);
+	rows.iter().map(|values| outcome(times.inserted(&row_of(shape, values), at_nanos(ARRIVAL)))).collect()
+}
+
+fn datetime(nanos: i64) -> Value {
+	Value::DateTime(DateTime::from_nanos(nanos))
 }
 
 #[test]
-fn the_batch_reader_agrees_with_the_row_resolver() {
+fn the_row_resolver_answers_every_populator_case() {
+	// pins #time per row for every populator case; a wrong field, a swallowed none or a dictionary id read as a
+	// time fails it
 	let none_text = "`trades.block_time` is the declared #time populator but holds None { inner: Any } on this row";
 	for family in [RowFamily::Table, RowFamily::RingBuffer, RowFamily::Queue] {
 		let shape = RowShape::new(
@@ -355,41 +323,31 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 				RowShapeField::unconstrained("block_time", ValueType::DateTime),
 			],
 		);
-		let columns = [
-			column_of(
-				"signature",
-				ValueType::Utf8,
-				vec![Value::utf8("a"), Value::utf8("b"), Value::utf8("c")],
-			),
-			datetimes_of("block_time", &[Some(BLOCK_TIME), None, Some(CORRECTED_TIME)]),
+		let rows = vec![
+			vec![Value::utf8("a"), datetime(BLOCK_TIME)],
+			vec![Value::utf8("b"), Value::none()],
+			vec![Value::utf8("c"), datetime(CORRECTED_TIME)],
 		];
 		assert_eq!(
-			batch_outcomes("trades", &event(), &shape, &columns),
-			(
-				vec![
-					Ok(Some(BLOCK_TIME)),
-					Err(("TIME_002".to_string(), none_text.to_string())),
-					Ok(Some(CORRECTED_TIME))
-				],
-				vec![0, 2]
-			),
+			row_outcomes("trades", &event(), &shape, &rows),
+			vec![
+				Ok(Some(BLOCK_TIME)),
+				Err(("TIME_002".to_string(), none_text.to_string())),
+				Ok(Some(CORRECTED_TIME))
+			],
 			"{family:?}"
 		);
-		let (absent, hits) = batch_outcomes(
+		let absent = row_outcomes(
 			"trades",
 			&TimeSource::Event {
 				ts: "no_such_column".to_string(),
 			},
 			&shape,
-			&columns,
+			&rows,
 		);
 		assert!(absent.iter().all(|o| matches!(o, Err((code, _)) if code == "TIME_001")), "{absent:?}");
-		assert_eq!(hits, Vec::<usize>::new());
-		assert_eq!(
-			batch_outcomes("audit", &TimeSource::Processing, &shape, &columns),
-			(vec![Ok(Some(ARRIVAL)); 3], vec![])
-		);
-		assert_eq!(batch_outcomes("tokens", &TimeSource::None, &shape, &columns), (vec![Ok(None); 3], vec![]));
+		assert_eq!(row_outcomes("audit", &TimeSource::Processing, &shape, &rows), vec![Ok(Some(ARRIVAL)); 3]);
+		assert_eq!(row_outcomes("tokens", &TimeSource::None, &shape, &rows), vec![Ok(None); 3]);
 	}
 
 	let declared_before_key = RowShape::new(
@@ -400,17 +358,16 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 			RowShapeField::unconstrained("v", ValueType::Int32),
 		],
 	);
-	let columns = [
-		column_of("k", ValueType::Int64, vec![Value::Int64(1), Value::Int64(2)]),
-		datetimes_of("at", &[Some(BLOCK_TIME), Some(CORRECTED_TIME)]),
-		column_of("v", ValueType::Int32, vec![Value::Int32(7), Value::Int32(8)]),
+	let rows = vec![
+		vec![Value::Int64(1), datetime(BLOCK_TIME), Value::Int32(7)],
+		vec![Value::Int64(2), datetime(CORRECTED_TIME), Value::Int32(8)],
 	];
 	let at = TimeSource::Event {
 		ts: "at".to_string(),
 	};
 	assert_eq!(
-		batch_outcomes("prices", &at, &declared_before_key, &columns),
-		(vec![Ok(Some(BLOCK_TIME)), Ok(Some(CORRECTED_TIME))], vec![0, 1])
+		row_outcomes("prices", &at, &declared_before_key, &rows),
+		vec![Ok(Some(BLOCK_TIME)), Ok(Some(CORRECTED_TIME))]
 	);
 
 	let key_is_populator = RowShape::new(
@@ -420,16 +377,13 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 			RowShapeField::unconstrained("v", ValueType::Int32),
 		],
 	);
-	let columns = [
-		datetimes_of("ts", &[Some(BLOCK_TIME), Some(CORRECTED_TIME)]),
-		column_of("v", ValueType::Int32, vec![Value::Int32(7), Value::Int32(8)]),
-	];
+	let rows = vec![vec![datetime(BLOCK_TIME), Value::Int32(7)], vec![datetime(CORRECTED_TIME), Value::Int32(8)]];
 	let ts = TimeSource::Event {
 		ts: "ts".to_string(),
 	};
 	assert_eq!(
-		batch_outcomes("prices", &ts, &key_is_populator, &columns),
-		(vec![Ok(Some(BLOCK_TIME)), Ok(Some(CORRECTED_TIME))], vec![0, 1])
+		row_outcomes("prices", &ts, &key_is_populator, &rows),
+		vec![Ok(Some(BLOCK_TIME)), Ok(Some(CORRECTED_TIME))]
 	);
 
 	let dictionary = RowShape::new(
@@ -437,27 +391,12 @@ fn the_batch_reader_agrees_with_the_row_resolver() {
 		vec![RowShapeField::new("at", TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32))],
 	);
 	let ids = [DictionaryEntryId::U4(1), DictionaryEntryId::U4(2)];
-	let columns = [column_of("at", ValueType::DictionaryId, ids.iter().map(|id| id.to_value()).collect())];
+	let rows: Vec<Vec<Value>> = ids.iter().map(|id| vec![id.to_value()]).collect();
 	let found = ids.map(|id| {
 		format!("`trades.at` is the declared #time populator but holds {:?} on this row", id.to_value())
 	});
 	assert_eq!(
-		batch_outcomes("trades", &at, &dictionary, &columns),
-		(found.iter().map(|text| Err(("TIME_002".to_string(), text.clone()))).collect(), vec![])
+		row_outcomes("trades", &at, &dictionary, &rows),
+		found.iter().map(|text| Err(("TIME_002".to_string(), text.clone()))).collect::<Vec<_>>()
 	);
-}
-
-#[test]
-fn a_written_row_takes_its_time_from_the_column_not_from_a_decode_of_the_row() {
-	let shape = shape();
-	let column = datetimes_of("block_time", &[Some(BLOCK_TIME)]);
-	let view = ColumnView::try_from(&column).expect("the view reads");
-	let mut row = shape.allocate_table();
-	shape.set_value(&mut row, 0, &Value::Utf8("sig".to_string()));
-	shape.set_none(&mut row, 1);
-	let time = event();
-	let times = RowTime::new("trades", &time, &shape, Some(view));
-
-	assert_eq!(outcome(times.inserted(0, &row, at_nanos(ARRIVAL))), Ok(Some(BLOCK_TIME)));
-	assert_eq!(outcome(times.updated(0, &row, Some(at_nanos(CORRECTED_TIME)))), Ok(Some(BLOCK_TIME)));
 }

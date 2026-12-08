@@ -5,19 +5,21 @@ pub(crate) mod enum_param;
 pub(crate) mod infer;
 pub(crate) mod sumtype;
 
-use std::{collections::HashMap, mem, sync::Arc};
+use std::{collections::HashMap, mem, sync::Arc, vec::IntoIter};
 
 use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
 	value::{batch::empty_batch, column::headers::ColumnHeaders},
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions, value::sumtype::SumTypeId};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 use tracing::instrument;
 
 use crate::vm::volcano::{
+	border::split_batch,
 	inline::{
 		enum_param::{enum_name_write, expand_enum_name, take_flat_fields},
 		sumtype::{
@@ -25,19 +27,42 @@ use crate::vm::volcano::{
 			rows_need_sumtype_expansion,
 		},
 	},
+	layout::RowLayout,
 	query::{QueryContext, QueryNode},
 };
 
 pub(crate) struct InlineDataNode {
+	layout: RowLayout,
+	rows: IntoIter<Row>,
+}
+
+pub(crate) struct InlineRows {
 	rows: Vec<Vec<AliasExpression>>,
 	headers: Option<ColumnHeaders>,
 	context: Option<Arc<QueryContext>>,
 	series_tag: Option<SumType>,
-	executed: bool,
 }
 
 impl InlineDataNode {
-	pub fn new(rows: Vec<Vec<AliasExpression>>, context: Arc<QueryContext>) -> Self {
+	#[instrument(level = "trace", skip_all, name = "volcano::inline::compile")]
+	pub fn new(
+		rows: Vec<Vec<AliasExpression>>,
+		context: Arc<QueryContext>,
+		rx: &mut Transaction<'_>,
+	) -> Result<Self, ValueError> {
+		let mut inline = InlineRows::new(rows, context);
+		inline.load_series_tag(rx)?;
+		inline.expand_sumtype_constructors(rx)?;
+		let (layout, rows) = split_batch(&inline.batch()?)?;
+		Ok(Self {
+			layout,
+			rows: rows.into_iter(),
+		})
+	}
+}
+
+impl InlineRows {
+	fn new(rows: Vec<Vec<AliasExpression>>, context: Arc<QueryContext>) -> Self {
 		let cloned_context = context.clone();
 		let headers = cloned_context.source.as_ref().map(|source| {
 			let mut layout = Self::create_columns_layout_from_source(source);
@@ -55,7 +80,19 @@ impl InlineDataNode {
 			headers,
 			context: Some(context),
 			series_tag: None,
-			executed: false,
+		}
+	}
+
+	fn batch(&self) -> Result<RecordBatch, ValueError> {
+		let Some(ctx) = self.context.as_ref() else {
+			return Ok(empty_batch());
+		};
+		if self.rows.is_empty() {
+			return Ok(empty_batch());
+		}
+		match self.headers.is_some() {
+			true => self.source_batch(ctx),
+			false => self.infer_namespace_batch(ctx),
 		}
 	}
 
@@ -156,46 +193,12 @@ impl InlineDataNode {
 }
 
 impl QueryNode for InlineDataNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::inline::initialize")]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &QueryContext) -> Result<(), ValueError> {
-		self.load_series_tag(rx)?;
-		self.expand_sumtype_constructors(rx)?;
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::inline::next")]
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "InlineDataNode::next() called before initialize()");
-		}
-		let stored_ctx = self.context.as_ref().unwrap().clone();
-
-		if self.executed {
-			return Ok(None);
-		}
-
-		self.executed = true;
-
-		if self.rows.is_empty() {
-			let columns = empty_batch();
-			if self.headers.is_none() {
-				self.headers = Some(ColumnHeaders::from_batch(&columns));
-			}
-			return Ok(Some(columns));
-		}
-
-		if self.headers.is_some() {
-			self.next_with_source(&stored_ctx)
-		} else {
-			self.next_infer_namespace(&stored_ctx)
-		}
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.headers.clone()
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		Ok(self.rows.next())
 	}
 }

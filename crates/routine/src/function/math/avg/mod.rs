@@ -14,14 +14,14 @@ use reifydb_value::{
 		Value,
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
 use crate::function::{
 	math::{
 		avg::accumulator::AvgAccumulator,
-		sum::value::{declared_split_type, input_type, not_numeric, stored},
+		sum::value::{accumulator_field, declared_split_type, input_type, not_numeric, stored},
 	},
 	support::{
 		division_scale::DivisionScale,
@@ -203,6 +203,14 @@ impl Function for Avg {
 
 	fn arity(&self) -> Arity {
 		Arity::AtLeast(1)
+	}
+
+	fn accumulator_output(
+		&self,
+		input: &FieldType,
+		_literals: &[LiteralArgument],
+	) -> Result<FieldType, RoutineError> {
+		Ok(accumulator_field(input, ValueType::Int64, |value_type| avg_return_type(&value_type)))
 	}
 
 	fn accumulator(

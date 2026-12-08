@@ -3,8 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
+use arrow_array::RecordBatch;
 use postcard::to_stdvec;
 use reifydb_codec::{
 	key::serializer::KeySerializer,
@@ -18,8 +17,8 @@ use reifydb_core::{
 	partition::QueuePlacement,
 	return_internal_error,
 	value::{
-		batch::{batch, encoded::decode_cells},
-		column::{builder::ColumnBuilder, factory, key::extend_keys},
+		batch::encoded::decode_cells,
+		column::{builder::ColumnBuilder, key::extend_keys},
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -28,20 +27,18 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{
+		Value,
 		column_view::ColumnView,
 		datetime::DateTime,
 		duration::Duration,
 		identity::IdentityId,
 		row_number::RowNumber,
-		system_columns::{SystemColumn, system_column, user_columns, with_system_column},
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
 use crate::vm::{
-	instruction::dml::returning::{
-		decode_returning_dictionaries, decode_rows_to_columns, evaluate_returning, with_absent_pre_image,
-	},
+	instruction::dml::returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 	services::Services,
 };
 
@@ -160,6 +157,7 @@ pub(crate) fn resolve_duplicates(
 	Ok(outcomes)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn project_returning(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,
@@ -170,19 +168,14 @@ pub(crate) fn project_returning(
 	returned: &[ReturnedRow],
 	caller: IdentityId,
 ) -> Result<RecordBatch, ValueError> {
-	let rows: Vec<(RowNumber, EncodedBytes)> =
-		returned.iter().map(|row| (row.row_number, row.encoded.clone())).collect();
-	let columns = decode_rows_to_columns(shape, &rows)?;
-	let columns = truncate_to_declared(columns, queue.columns.len())?;
-	let columns = decode_returning_dictionaries(services, txn, &queue.columns, columns)?;
-	let columns = with_absent_pre_image(columns)?;
-
-	let mut user: Vec<(FieldRef, ArrayRef)> =
-		user_columns(&columns).map(|(field, array)| (field.clone(), array.clone())).collect();
-	user.push(factory::bool(QUEUE_CREATED_COLUMN, returned.iter().map(|row| row.created)));
-	let columns = rebuild_with_user_columns(&columns, user)?;
-
-	evaluate_returning(services, symbols, returning_exprs, columns, caller, &txn.context().statement)
+	let posts = same_shape_images(shape, returned.iter().map(|row| (row.row_number, row.encoded.clone())));
+	let images = image_rows(&services.catalog, txn, shape, &queue.columns, posts, PreImage::Absent)?.with_column(
+		QUEUE_CREATED_COLUMN,
+		FieldType::from(ValueType::Bool),
+		returned.iter().map(|row| Value::Bool(row.created)),
+	)?;
+	let statement = txn.context().statement;
+	evaluate_returning(services, symbols, returning_exprs, images, caller, &statement)
 }
 
 pub(crate) fn declared_key_indices(queue: &Queue) -> Result<Option<Vec<usize>>, ValueError> {
@@ -228,21 +221,4 @@ pub(crate) fn declared_keys(
 		}
 	}
 	Ok(keys.into_iter().map(|key| key.finish().to_vec()).collect())
-}
-
-#[inline]
-fn truncate_to_declared(columns: RecordBatch, declared: usize) -> Result<RecordBatch, ValueError> {
-	let kept: Vec<(FieldRef, ArrayRef)> =
-		user_columns(&columns).take(declared).map(|(field, array)| (field.clone(), array.clone())).collect();
-	rebuild_with_user_columns(&columns, kept)
-}
-
-fn rebuild_with_user_columns(source: &RecordBatch, user: Vec<(FieldRef, ArrayRef)>) -> Result<RecordBatch, ValueError> {
-	let mut out = batch(user)?;
-	for column in SystemColumn::ALL {
-		if let Some(array) = system_column(source, column) {
-			out = with_system_column(out, column, array.clone())?;
-		}
-	}
-	Ok(out)
 }

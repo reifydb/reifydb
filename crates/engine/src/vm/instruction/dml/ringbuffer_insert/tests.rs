@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, Float64Array, RecordBatch};
-use reifydb_codec::row::shape::{RowFamily, RowShape};
+use reifydb_codec::row::{
+	bytes::RowBuilder,
+	shape::{RowFamily, RowShape},
+	view::{Row, RowBase, RowSlot},
+};
 use reifydb_core::{
 	common::TimeSource,
 	interface::catalog::{
@@ -12,7 +13,6 @@ use reifydb_core::{
 		namespace::Namespace,
 		ringbuffer::RingBuffer,
 	},
-	value::column::headers::ColumnHeaders,
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::{nodes::InlineDataNode, query::QueryPlan};
@@ -21,33 +21,53 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{identity::IdentityId, value_type::ValueType},
+	value::{
+		identity::IdentityId,
+		row_number::RowNumber,
+		value_type::{ValueType, field::FieldType},
+	},
 };
+use smallvec::{SmallVec, smallvec};
 
 use super::{InputFragments, Ring, RingBufferTarget, build_insert_ringbuffer_query_context, drive_ringbuffer_insert};
 use crate::vm::{
 	services::Services,
-	volcano::query::{QueryContext, QueryNode},
+	volcano::{
+		layout::{LayoutColumn, RowLayout},
+		query::{QueryContext, QueryNode},
+	},
 };
 
-struct NegativeZeroNode;
+struct NegativeZeroNode {
+	layout: RowLayout,
+}
+
+impl NegativeZeroNode {
+	fn new() -> Self {
+		Self {
+			layout: RowLayout::new(vec![LayoutColumn {
+				name: "c".to_string(),
+				field_type: FieldType::from(ValueType::Float64),
+				slot: RowSlot::Base {
+					base: 0,
+					index: 0,
+				},
+			}]),
+		}
+	}
+}
 
 impl QueryNode for NegativeZeroNode {
-	fn initialize<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &QueryContext) -> Result<(), ValueError> {
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		let column: ArrayRef = Arc::new(Float64Array::from(vec![-0.0f64]));
-		Ok(Some(RecordBatch::try_from_iter([("c", column)]).unwrap()))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		None
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		let shape = RowShape::testing(RowFamily::Table, &[ValueType::Float64]);
+		let mut builder = shape.allocate_table();
+		shape.set::<f64>(&mut builder, 0, -0.0);
+		let base = RowBase::new(builder.freeze_bytes(), shape, RowNumber(1));
+		Ok(Some(Row::new(smallvec![base], SmallVec::new())))
 	}
 }
 
@@ -97,7 +117,7 @@ fn test_drive_with_negative_zero_panics() {
 		&target,
 		&shape,
 		&context,
-		&mut NegativeZeroNode,
+		&mut (Box::new(NegativeZeroNode::new()) as Box<dyn QueryNode>),
 		&fragments,
 		false,
 		&mut Ring::new(1),

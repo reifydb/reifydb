@@ -42,13 +42,16 @@ use reifydb_value::{
 	},
 };
 
-use super::{ColumnPipeline, input_views, intern_dictionary_columns};
+use super::{CastRows, ColumnPipeline, input_slots, intern_dictionary_columns};
 use crate::{
 	transaction::operation::dictionary::DictionaryOperations,
 	vm::{
 		instruction::dml::coerce::{InputFragments, coerce_value_to_column_type},
 		services::Services,
-		volcano::query::{QueryContext, query_budget},
+		volcano::{
+			border::split_batch,
+			query::{QueryContext, query_budget},
+		},
 	},
 };
 
@@ -466,21 +469,28 @@ fn pipeline_rows(fixture: &mut Fixture, input: &RecordBatch) -> Vec<Vec<u8>> {
 		variant_tags: &HashMap::new(),
 	};
 	let mut txn = Transaction::Admin(&mut fixture.txn);
-	let inputs = input_views(input, &fixture.table.columns).unwrap();
-	let cast = pipeline.cast_target_columns(&inputs, input.num_rows(), None).unwrap();
-	let mut batches = [cast];
-	pipeline.fill_sequences(&fixture.services, &mut txn, &mut batches).unwrap();
+	let (layout, input_rows) = split_batch(input).unwrap();
+	let slots = input_slots(&layout, &fixture.table.columns);
+	let mut cast = CastRows::default();
+	for row in &input_rows {
+		pipeline.cast_row(row, &slots, &mut cast).unwrap();
+	}
+	pipeline.fill_sequences(&fixture.services, &mut txn, &mut cast).unwrap();
 	intern_dictionary_columns(
 		&fixture.services.catalog,
 		&mut txn,
 		pipeline.columns,
 		pipeline.series_key,
-		&mut batches,
+		&mut cast,
 	)
 	.unwrap();
-	let mut rows: Vec<_> = (0..input.num_rows()).map(|_| fixture.shape.allocate_table()).collect();
-	batches[0].write(&fixture.shape, &mut rows).unwrap();
-	rows.iter().map(|row| row.as_slice().to_vec()).collect()
+	(0..cast.len())
+		.map(|row| {
+			let mut encoded = fixture.shape.allocate_table();
+			cast.write(&fixture.shape, row, &mut encoded);
+			encoded.as_slice().to_vec()
+		})
+		.collect()
 }
 
 #[test]

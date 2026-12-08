@@ -4,85 +4,73 @@
 pub(crate) mod equi;
 pub(crate) mod probe;
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
-use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::{
-	error::diagnostic::query::column_not_found,
-	expression::Expression,
-	value::{
-		batch::{empty_batch, select::head},
-		column::headers::ColumnHeaders,
-	},
-};
-use reifydb_evaluate::tree::ResolvedExpr;
+use reifydb_codec::{key::encoded::EncodedKey, row::view::Row};
+use reifydb_core::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error, error::ValueError, fragment::Fragment, reifydb_assertions, value::system_columns::user_columns,
-};
+use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use super::common::{
-	JoinContext, JoinSlot, ensure_join_key_types, ensure_join_keyable, eval_join_condition, load_and_merge_all,
-	materialize_join, resolve_column_names, user_row, user_views,
+	JoinCondition, JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, user_columns,
 };
 use crate::vm::volcano::{
-	join::hash::{
-		equi::EquiJoinAnalysis,
-		probe::{ProbeSlot, key_table, matches_for_probe_row, picked, probe_key_rows, split_key_names},
-	},
-	query::{QueryContext, QueryNode},
+	join::hash::{equi::EquiJoinAnalysis, probe::split_key_names},
+	layout::{RowExpr, RowLayout},
+	query::{QueryContext, QueryNode, eval_context_from_query},
 };
-
-fn key_index(columns: &RecordBatch, (name, fragment): &(String, Fragment)) -> Result<usize, ValueError> {
-	user_columns(columns)
-		.position(|(field, _)| field.name() == name)
-		.ok_or_else(|| error!(column_not_found(fragment.clone())))
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum HashJoinMode {
-	Inner,
-	Left,
-}
 
 type KeyTable = HashMap<EncodedKey, Vec<usize>>;
 
-struct HashJoinState {
-	build_columns: RecordBatch,
-	hash_table: KeyTable,
-	resolved_names: Vec<String>,
-	probe_shell: RecordBatch,
-	right_key_indices: Vec<usize>,
-	left_key_indices: Vec<usize>,
+fn key_index(layout: &RowLayout, (name, fragment): &(String, Fragment)) -> Result<usize, ValueError> {
+	user_columns(layout)
+		.iter()
+		.position(|column| &column.name == name)
+		.ok_or_else(|| error!(column_not_found(fragment.clone())))
+}
 
-	probe_batch: Option<RecordBatch>,
-	probe_keys: Vec<Option<EncodedKey>>,
-	probe_row_idx: usize,
-	current_matches: Vec<usize>,
-	current_match_idx: usize,
-	current_row_matched: bool,
-	probe_exhausted: bool,
-	emitted: u64,
+fn bind_keys(
+	left: &RowLayout,
+	right: &RowLayout,
+	left_keys: &[(String, Fragment)],
+	right_keys: &[(String, Fragment)],
+) -> Result<(JoinKey, JoinKey), ValueError> {
+	let right_indices: Vec<usize> = match user_columns(right).is_empty() {
+		true => Vec::new(),
+		false => right_keys.iter().map(|key| key_index(right, key)).collect::<Result<_, ValueError>>()?,
+	};
+	ensure_join_keyable(right, &right_indices, |key| right_keys[key].1.clone())?;
+	let left_indices: Vec<usize> =
+		left_keys.iter().map(|key| key_index(left, key)).collect::<Result<_, ValueError>>()?;
+	ensure_join_keyable(left, &left_indices, |key| left_keys[key].1.clone())?;
+	ensure_join_key_types(left, &left_indices, right, &right_indices, |key| left_keys[key].1.clone())?;
+	Ok((JoinKey::new(left, &left_indices), JoinKey::new(right, &right_indices)))
+}
 
-	lowered_residual: Vec<ResolvedExpr>,
+struct Probe {
+	row: Row,
+	matches: Vec<usize>,
+	next: usize,
+	matched: bool,
+}
+
+struct Build {
+	rows: Vec<Row>,
+	table: KeyTable,
 }
 
 pub(crate) struct HashJoinNode {
 	left: Box<dyn QueryNode>,
 	right: Box<dyn QueryNode>,
-
-	left_keys: Vec<(String, Fragment)>,
-	right_keys: Vec<(String, Fragment)>,
-	residual: Vec<Expression>,
-	alias: Option<Fragment>,
-	mode: HashJoinMode,
-
-	headers: Option<ColumnHeaders>,
-	context: JoinContext,
-
-	state: Option<HashJoinState>,
+	mode: JoinMode,
+	shape: JoinShape,
+	keys: Option<(JoinKey, JoinKey)>,
+	unbound: Option<ValueError>,
+	residual: JoinCondition,
+	build: Option<Build>,
+	probe: Option<Probe>,
+	emitted: u64,
 }
 
 impl HashJoinNode {
@@ -91,20 +79,9 @@ impl HashJoinNode {
 		right: Box<dyn QueryNode>,
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
-	) -> Self {
-		let (left_keys, right_keys) = split_key_names(&analysis.equi_keys);
-		Self {
-			left,
-			right,
-			left_keys,
-			right_keys,
-			residual: analysis.residual,
-			alias,
-			mode: HashJoinMode::Inner,
-			headers: None,
-			context: JoinContext::new(),
-			state: None,
-		}
+		context: Arc<QueryContext>,
+	) -> Result<Self, ValueError> {
+		Self::new(left, right, analysis, alias, context, JoinMode::Inner)
 	}
 
 	pub(crate) fn new_left(
@@ -112,292 +89,125 @@ impl HashJoinNode {
 		right: Box<dyn QueryNode>,
 		analysis: EquiJoinAnalysis,
 		alias: Option<Fragment>,
-	) -> Self {
+		context: Arc<QueryContext>,
+	) -> Result<Self, ValueError> {
+		Self::new(left, right, analysis, alias, context, JoinMode::Left)
+	}
+
+	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::compile")]
+	fn new(
+		left: Box<dyn QueryNode>,
+		right: Box<dyn QueryNode>,
+		analysis: EquiJoinAnalysis,
+		alias: Option<Fragment>,
+		context: Arc<QueryContext>,
+		mode: JoinMode,
+	) -> Result<Self, ValueError> {
 		let (left_keys, right_keys) = split_key_names(&analysis.equi_keys);
-		Self {
+		let shape = JoinShape::new(left.layout(), right.layout(), &alias, &[], mode)?;
+		let (keys, unbound) = match bind_keys(left.layout(), right.layout(), &left_keys, &right_keys) {
+			Ok(keys) => (Some(keys), None),
+			Err(error) => (None, Some(error)),
+		};
+		let eval = eval_context_from_query(&context);
+		let residual = JoinCondition::new(
+			analysis.residual
+				.iter()
+				.map(|expression| RowExpr::bind(expression, shape.condition(), &eval))
+				.collect(),
+		);
+		Ok(Self {
 			left,
 			right,
-			left_keys,
-			right_keys,
-			residual: analysis.residual,
-			alias,
-			mode: HashJoinMode::Left,
-			headers: None,
-			context: JoinContext::new(),
-			state: None,
-		}
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::materialize")]
-	fn materialize(
-		state: &mut HashJoinState,
-		probe_slots: &[ProbeSlot],
-		build_picks: &[Option<usize>],
-	) -> Result<RecordBatch, ValueError> {
-		let slots: Vec<JoinSlot<'_>> = if probe_slots.is_empty() {
-			vec![JoinSlot {
-				columns: &state.probe_shell,
-				picks: &[],
-			}]
-		} else {
-			probe_slots
-				.iter()
-				.map(|slot| JoinSlot {
-					columns: &slot.columns,
-					picks: &slot.picks,
-				})
-				.collect()
-		};
-		let columns = materialize_join(
-			&state.resolved_names,
-			&slots,
-			&state.build_columns,
-			&[],
-			build_picks,
-			state.emitted,
-		)?;
-		state.emitted += columns.num_rows() as u64;
-		Ok(columns)
-	}
-
-	fn resolve_without_probe(alias: &Option<Fragment>, state: &mut HashJoinState) {
-		if state.resolved_names.is_empty() {
-			let empty_left = empty_batch();
-			let resolved = resolve_column_names(&empty_left, &state.build_columns, alias, None);
-			state.resolved_names = resolved.qualified_names;
-		}
+			mode,
+			shape,
+			keys,
+			unbound,
+			residual,
+			build: None,
+			probe: None,
+			emitted: 0,
+		})
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::build")]
-	fn build<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<(), ValueError> {
-		let build_columns = load_and_merge_all(&mut self.right, rx, ctx)?;
-
-		let right_key_indices: Vec<usize> = if user_columns(&build_columns).next().is_none() {
-			Vec::new()
-		} else {
-			self.right_keys
-				.iter()
-				.map(|key| key_index(&build_columns, key))
-				.collect::<Result<_, ValueError>>()?
-		};
-		ensure_join_keyable(&user_views(&build_columns)?, &right_key_indices, |key| {
-			self.right_keys[key].1.clone()
-		})?;
-
-		let hash_table = key_table(&build_columns, &right_key_indices)?;
-
-		let lowered_residual: Vec<ResolvedExpr> =
-			self.residual.iter().map(|e| ResolvedExpr::new(e.clone(), "join_residual")).collect();
-
-		self.state = Some(HashJoinState {
-			build_columns,
-			hash_table,
-			resolved_names: Vec::new(),
-			probe_shell: empty_batch(),
-			right_key_indices,
-			left_key_indices: Vec::new(),
-			probe_batch: None,
-			probe_keys: Vec::new(),
-			probe_row_idx: 0,
-			current_matches: Vec::new(),
-			current_match_idx: 0,
-			current_row_matched: false,
-			probe_exhausted: false,
-			emitted: 0,
-			lowered_residual,
-		});
-
-		Ok(())
+	fn build<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Build, ValueError> {
+		let rows = load_all(&mut self.right, rx, ctx)?;
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
+		}
+		let (_, right_key) = self
+			.keys
+			.as_ref()
+			.ok_or_else(|| internal_error!("hash join pulled again after its bind error"))?;
+		let mut table: KeyTable = HashMap::new();
+		if !user_columns(self.right.layout()).is_empty() {
+			for (index, row) in rows.iter().enumerate() {
+				if let Some(key) = right_key.encode(row)? {
+					table.entry(key).or_default().push(index);
+				}
+			}
+		}
+		Ok(Build {
+			rows,
+			table,
+		})
 	}
 }
 
 impl QueryNode for HashJoinNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::initialize")]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		self.context.set(ctx);
-		self.left.initialize(rx, ctx)?;
-		self.right.initialize(rx, ctx)?;
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		self.shape.layout()
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::hash::next")]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_initialized(), "HashJoinNode::next() called before initialize()");
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if self.build.is_none() {
+			self.build = Some(self.build(rx, ctx)?);
 		}
-
-		if self.state.is_none() {
-			self.build(rx, ctx)?;
-		}
-
-		let batch_size = ctx.batch_size as usize;
-		let stored_ctx = self.context.get().clone();
-
-		let mut state = self.state.take().unwrap();
-
-		if state.probe_exhausted && state.probe_batch.is_none() {
-			if self.headers.is_some() {
-				self.state = Some(state);
-				return Ok(None);
-			}
-			Self::resolve_without_probe(&self.alias, &mut state);
-			let columns = Self::materialize(&mut state, &[], &[])?;
-			self.headers = Some(ColumnHeaders::from_batch(&columns));
-			self.state = Some(state);
-			return Ok(Some(columns));
-		}
-
-		let mut probe_slots: Vec<ProbeSlot> = Vec::new();
-		let mut build_picks: Vec<Option<usize>> = Vec::new();
-
-		if let Some(batch) = state.probe_batch.as_ref() {
-			probe_slots.push(ProbeSlot {
-				columns: batch.clone(),
-				picks: Vec::new(),
-			});
-		}
-
-		let resolve_names_and_indices = |state: &mut HashJoinState,
-		                                 probe: &RecordBatch,
-		                                 left_keys: &[(String, Fragment)]|
-		 -> Result<(), ValueError> {
-			if state.resolved_names.is_empty() {
-				let resolved = resolve_column_names(probe, &state.build_columns, &self.alias, None);
-				state.resolved_names = resolved.qualified_names;
-				state.probe_shell = head(probe, 0);
-			}
-			if state.left_key_indices.is_empty() {
-				state.left_key_indices = left_keys
-					.iter()
-					.map(|key| key_index(probe, key))
-					.collect::<Result<_, ValueError>>()?;
-			}
-			Ok(())
-		};
-
-		while build_picks.len() < batch_size {
-			if state.probe_batch.is_none() {
-				if state.probe_exhausted {
-					break;
-				}
-				match self.left.next(rx, ctx)? {
-					Some(batch) => {
-						resolve_names_and_indices(&mut state, &batch, &self.left_keys)?;
-						let probe_views = user_views(&batch)?;
-						ensure_join_keyable(&probe_views, &state.left_key_indices, |key| {
-							self.left_keys[key].1.clone()
-						})?;
-						ensure_join_key_types(
-							&probe_views,
-							&state.left_key_indices,
-							&user_views(&state.build_columns)?,
-							&state.right_key_indices,
-							|key| self.left_keys[key].1.clone(),
-						)?;
-						drop(probe_views);
-						state.probe_batch = Some(batch);
-						state.probe_row_idx = 0;
-
-						let probe = state.probe_batch.as_ref().unwrap();
-						if probe.num_rows() == 0 {
-							state.probe_batch = None;
-							continue;
-						}
-						probe_slots.push(ProbeSlot {
-							columns: probe.clone(),
-							picks: Vec::new(),
-						});
-						state.probe_keys = probe_key_rows(probe, &state.left_key_indices)?;
-						state.current_matches =
-							matches_for_probe_row(&state.hash_table, &state.probe_keys, 0);
-						state.current_match_idx = 0;
-						state.current_row_matched = false;
+		loop {
+			if let Some(mut probe) = self.probe.take() {
+				let build = self.build.as_ref().ok_or_else(|| {
+					internal_error!("hash join probes before its build side is loaded")
+				})?;
+				while probe.next < probe.matches.len() {
+					let right = &build.rows[probe.matches[probe.next]];
+					probe.next += 1;
+					let joined = self.shape.join(&probe.row, Some(right), self.emitted + 1)?;
+					if !self.residual.is_empty() && !self.residual.holds(&joined, &ctx.statement)? {
+						continue;
 					}
-					None => {
-						state.probe_exhausted = true;
-						break;
-					}
+					probe.matched = true;
+					self.emitted += 1;
+					self.probe = Some(probe);
+					return Ok(Some(joined));
+				}
+				if self.mode == JoinMode::Left && !probe.matched {
+					self.emitted += 1;
+					return Ok(Some(self.shape.join(&probe.row, None, self.emitted)?));
 				}
 			}
-
-			let probe = state.probe_batch.as_ref().unwrap();
-			let probe_row_count = probe.num_rows();
-
-			if state.current_match_idx >= state.current_matches.len() {
-				if self.mode == HashJoinMode::Left && !state.current_row_matched {
-					picked(&mut probe_slots).push(state.probe_row_idx);
-					build_picks.push(None);
-				}
-
-				state.probe_row_idx += 1;
-				if state.probe_row_idx >= probe_row_count {
-					state.probe_batch = None;
-					continue;
-				}
-
-				state.current_matches = matches_for_probe_row(
-					&state.hash_table,
-					&state.probe_keys,
-					state.probe_row_idx,
-				);
-				state.current_match_idx = 0;
-				state.current_row_matched = false;
-				continue;
-			}
-
-			let build_idx = state.current_matches[state.current_match_idx];
-			state.current_match_idx += 1;
-
-			if !state.lowered_residual.is_empty() {
-				let probe_views = user_views(probe)?;
-				let build_views = user_views(&state.build_columns)?;
-				let left_row = user_row(&probe_views, state.probe_row_idx);
-				let right_row = user_row(&build_views, build_idx);
-				if !eval_join_condition(
-					&state.lowered_residual,
-					&probe_views,
-					&build_views,
-					&left_row,
-					&right_row,
-					&self.alias,
-					&stored_ctx,
-				)? {
-					continue;
-				}
-			}
-
-			state.current_row_matched = true;
-			picked(&mut probe_slots).push(state.probe_row_idx);
-			build_picks.push(Some(build_idx));
-		}
-
-		self.state = Some(state);
-
-		if build_picks.is_empty() {
-			if self.headers.is_some() {
-				return Ok(None);
-			}
-			let Some(state) = self.state.as_mut() else {
+			let Some(row) = self.left.next(rx, ctx)? else {
 				return Ok(None);
 			};
-			Self::resolve_without_probe(&self.alias, state);
-			let columns = Self::materialize(state, &probe_slots, &build_picks)?;
-			self.headers = Some(ColumnHeaders::from_batch(&columns));
-			return Ok(Some(columns));
+			let build = self
+				.build
+				.as_ref()
+				.ok_or_else(|| internal_error!("hash join probes before its build side is loaded"))?;
+			let (left_key, _) = self
+				.keys
+				.as_ref()
+				.ok_or_else(|| internal_error!("hash join pulled again after its bind error"))?;
+			let matches = match left_key.encode(&row)? {
+				Some(key) => build.table.get(&key).cloned().unwrap_or_default(),
+				None => Vec::new(),
+			};
+			self.probe = Some(Probe {
+				row,
+				matches,
+				next: 0,
+				matched: false,
+			});
 		}
-
-		let state = self.state.as_mut().unwrap();
-		let columns = Self::materialize(state, &probe_slots, &build_picks)?;
-
-		self.headers = Some(ColumnHeaders::from_batch(&columns));
-		Ok(Some(columns))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.headers.clone()
 	}
 }

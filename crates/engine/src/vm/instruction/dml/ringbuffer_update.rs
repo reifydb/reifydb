@@ -6,8 +6,7 @@ use std::sync::Arc;
 use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
-	ringbuffer::{EncodedRingBufferRow, EncodedRingBufferRowBuilder},
-	shape::RowShape,
+	ringbuffer::EncodedRingBufferRow,
 };
 use reifydb_core::{
 	error::diagnostic::{
@@ -30,7 +29,6 @@ use reifydb_core::{
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_policy::enforce::CompiledWritePolicies;
 use reifydb_rql::nodes::mutate::UpdateRingBufferNode;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -39,27 +37,24 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	return_error,
-	value::{
-		Value,
-		identity::IdentityId,
-		row_number::RowNumber,
-		system_columns::{self, row_numbers, user_columns},
-	},
+	value::{Value, identity::IdentityId, row_number::RowNumber},
 };
 
 use super::{
 	coerce::InputFragments,
-	columns::{ColumnPipeline, input_views, intern_dictionary_columns, sumtype_variant_tags},
+	columns::{
+		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
+	},
 	context::RingBufferTarget,
 	event_time::reject_event_time_assignment,
-	returning::{decode_returning_dictionaries, decode_rows_to_columns, evaluate_returning, with_pre_image},
-	table_insert::cast_partitions,
+	input::{RowAddress, drain_rows, unknown_column},
+	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::ringbuffer::{RingBufferOperations, ringbuffer_key},
 	vm::{
-		instruction::dml::time::{RowTime, populator_index},
+		instruction::dml::time::RowTime,
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -98,121 +93,109 @@ pub(crate) fn update_ringbuffer(
 	);
 
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile(*input, txn, Arc::new(context.clone()));
-	input_node.initialize(txn, &context)?;
-
-	let mut updated_count = 0u64;
+	let mut input_node = compile(*input, txn, Arc::new(context.clone()))?;
+	let input = drain_rows(&mut input_node, txn, &context)?;
+	let layout = input_node.layout();
+	let has_returning = returning.is_some();
 	let mut returned_rows: Vec<(RowNumber, EncodedBytes)> = Vec::new();
 	let mut pre_rows: Vec<(RowNumber, EncodedBytes)> = Vec::new();
-	let has_returning = returning.is_some();
-	let variant_tags = sumtype_variant_tags(&services.catalog, txn, &ringbuffer.columns)?;
-	let pipeline = ColumnPipeline {
-		columns: &ringbuffer.columns,
-		sequences: None,
-		series_key: None,
-		fragments: &fragments,
-		context: &context,
-		variant_tags: &variant_tags,
-	};
-	let populator = populator_index(&ringbuffer.time, &shape);
-
-	let evaluator = PolicyEvaluator::new(services, symbols);
-	let mut policies: Option<Option<CompiledWritePolicies>> = None;
-	let mut mutable_context = context.clone();
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		if columns.num_rows() == 0 {
-			continue;
+	let mut updated_count = 0u64;
+	if !input.is_empty() {
+		let evaluator = PolicyEvaluator::new(services, symbols);
+		let compiled = evaluator.compile_write_policies(
+			txn,
+			namespace.name(),
+			&ringbuffer.name,
+			DataOp::Update,
+			PolicyTargetType::RingBuffer,
+		)?;
+		if let Some(compiled) = &compiled {
+			let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
+			for row in &input {
+				policies.enforce(row)?;
+			}
 		}
-		if policies.is_none() {
-			policies = Some(evaluator.compile_write_policies(
-				txn,
-				namespace.name(),
-				&ringbuffer.name,
-				DataOp::Update,
-				PolicyTargetType::RingBuffer,
-			)?);
-		}
-		let compiled = policies.as_ref().and_then(Option::as_ref);
-		if let Some(compiled) = compiled {
-			evaluator.enforce_compiled(compiled, txn.identity(), &columns)?;
-		}
-		if let Some((unknown, _)) = user_columns(&columns)
-			.find(|(field, _)| !ringbuffer.columns.iter().any(|c| &c.name == field.name()))
+		if let Some(unknown) = unknown_column(layout, |name| ringbuffer.columns.iter().any(|c| c.name == name))
 		{
-			return_error!(column_not_found(fragments.column(unknown.name())));
+			return_error!(column_not_found(fragments.column(unknown)));
 		}
-		if row_numbers(&columns)?.is_empty() {
+		let address = RowAddress::of(layout);
+		if !address.has_row_number() {
 			return_error!(engine::missing_row_number_column());
 		}
-		let row_numbers = row_numbers(&columns)?;
-		let sidecar_partitions = system_columns::partitions(&columns)?;
+		let mut row_numbers = Vec::with_capacity(input.len());
+		let mut sidecar_partitions = Vec::with_capacity(input.len());
+		for row in &input {
+			row_numbers.push(address.row_number(row)?);
+			sidecar_partitions.push(address.partition(row)?);
+		}
 		let old_row_keys: Vec<TaggedKey> = row_numbers
 			.iter()
-			.enumerate()
-			.map(|(row_idx, &row_number)| {
-				ringbuffer_key(&ringbuffer, sidecar_partitions.get(row_idx).copied(), row_number)
-			})
+			.zip(&sidecar_partitions)
+			.map(|(&row_number, &partition)| ringbuffer_key(&ringbuffer, partition, row_number))
 			.collect();
 		let old_rows: Vec<EncodedBytes> = txn
 			.get(&old_row_keys)?
 			.into_iter()
 			.map(|row| row.expect("bytes must exist for update").bytes)
 			.collect();
-		enforce_old_row_policies(
-			services,
-			symbols,
-			txn,
-			&target_data,
-			&shape,
-			row_numbers,
-			&old_rows,
-			compiled,
-		)?;
-		let inputs = input_views(&columns, &ringbuffer.columns)?;
-		let mut batches = [pipeline.cast_target_columns(&inputs, columns.num_rows(), None)?];
-		intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut batches)?;
-		let mut built: Vec<EncodedRingBufferRowBuilder> =
-			(0..columns.num_rows()).map(|_| shape.allocate_ringbuffer()).collect();
-		batches[0].write(&shape, &mut built)?;
+		if let Some(compiled) = compiled.as_ref().filter(|compiled| compiled.reads_row()) {
+			let olds = same_shape_images(&shape, row_numbers.iter().copied().zip(old_rows.iter().cloned()));
+			let images = image_rows(
+				&services.catalog,
+				txn,
+				&shape,
+				&ringbuffer.columns,
+				olds,
+				PreImage::Omitted,
+			)?;
+			let policies = evaluator.bind_rows(compiled, &images.layout, txn.identity(), true);
+			for row in &images.rows {
+				policies.enforce(row)?;
+			}
+		}
+		let variant_tags = sumtype_variant_tags(&services.catalog, txn, &ringbuffer.columns)?;
+		let pipeline = ColumnPipeline {
+			columns: &ringbuffer.columns,
+			sequences: None,
+			series_key: None,
+			fragments: &fragments,
+			context: &context,
+			variant_tags: &variant_tags,
+		};
+		let slots = input_slots(layout, &ringbuffer.columns);
+		let mut cast = CastRows::default();
+		for row in &input {
+			pipeline.cast_row(row, &slots, &mut cast)?;
+		}
+		intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
 		let now = services.runtime_context.clock.now();
-		let times = RowTime::new(
-			&ringbuffer.name,
-			&ringbuffer.time,
-			&shape,
-			populator.map(|index| batches[0].view(index)).transpose()?,
-		);
-
-		let new_partitions = cast_partitions(&ringbuffer.columns, &ringbuffer.partition_by, &batches[0])?.rows;
+		let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, &shape);
+		let new_partitions = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows()).rows;
 		let mut ids = Vec::with_capacity(row_numbers.len());
 		let mut update_partitions = Vec::new();
 		let mut rows = Vec::with_capacity(row_numbers.len());
 		let mut pres = Vec::with_capacity(row_numbers.len());
-		for (row_idx, (mut builder, &row_number)) in built.into_iter().zip(row_numbers.iter()).enumerate() {
-			let partition = if sidecar_partitions.is_empty() {
-				None
-			} else {
-				Some(sidecar_partitions[row_idx])
-			};
+		for (row_idx, &row_number) in row_numbers.iter().enumerate() {
+			let mut builder = shape.allocate_ringbuffer();
+			cast.write(&shape, row_idx, &mut builder);
+			let partition = sidecar_partitions[row_idx];
 			let pre_row = old_rows[row_idx].clone();
 			let old_row = EncodedRingBufferRow::view(&old_rows[row_idx]);
 			let old_created_at = old_row.created_at();
 			let old_time = old_row.time();
 			builder.set_timestamps(old_created_at, now);
 			builder.set_sequence(old_row.sequence());
-			if let Some(time) = times.updated(row_idx, builder.as_slice(), old_time)? {
+			if let Some(time) = times.updated(builder.as_slice(), old_time)? {
 				builder.set_time(time);
 			}
 			let row = builder.freeze_bytes();
-
-			if !ringbuffer.partition_by.is_empty() {
-				if Some(new_partitions[row_idx]) != partition {
-					return Err(PartitionError::ImmutablePartitionColumn {
-						object: ObjectId::ringbuffer(ringbuffer.id),
-					}
-					.into());
+			if !ringbuffer.partition_by.is_empty() && Some(new_partitions[row_idx]) != partition {
+				return Err(PartitionError::ImmutablePartitionColumn {
+					object: ObjectId::ringbuffer(ringbuffer.id),
 				}
+				.into());
 			}
-
 			if has_returning {
 				pre_rows.push((row_number, pre_row.clone()));
 			}
@@ -221,28 +204,20 @@ pub(crate) fn update_ringbuffer(
 			rows.push(row);
 			pres.push(pre_row);
 		}
-
 		let stored = txn.update_ringbuffer(&ringbuffer, &update_partitions, &ids, &rows, &pres)?;
 		if has_returning {
 			returned_rows.extend(ids.iter().copied().zip(stored));
 		}
-		updated_count += ids.len() as u64;
+		updated_count = ids.len() as u64;
 	}
 
 	if let Some(returning_exprs) = &returning {
-		let columns = decode_rows_to_columns(&shape, &returned_rows)?;
-		let columns = decode_returning_dictionaries(services, txn, &ringbuffer.columns, columns)?;
-		let pre_columns = decode_rows_to_columns(&shape, &pre_rows)?;
-		let pre_columns = decode_returning_dictionaries(services, txn, &ringbuffer.columns, pre_columns)?;
-		let columns = with_pre_image(columns, &pre_columns)?;
-		return evaluate_returning(
-			services,
-			symbols,
-			returning_exprs,
-			columns,
-			caller,
-			&txn.context().statement,
-		);
+		let posts = same_shape_images(&shape, returned_rows);
+		let pres = same_shape_images(&shape, pre_rows);
+		let images =
+			image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, PreImage::Stored(pres))?;
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 	update_ringbuffer_result(namespace.name(), &ringbuffer.name, updated_count)
 }
@@ -288,26 +263,6 @@ fn build_update_ringbuffer_query_context(
 		memory: query_budget(services),
 		statement,
 	}
-}
-
-fn enforce_old_row_policies(
-	services: &Arc<Services>,
-	symbols: &SymbolTable,
-	txn: &mut Transaction<'_>,
-	target: &RingBufferTarget<'_>,
-	shape: &RowShape,
-	row_numbers: &[RowNumber],
-	rows: &[EncodedBytes],
-	compiled: Option<&CompiledWritePolicies>,
-) -> Result<(), ValueError> {
-	let Some(compiled) = compiled.filter(|compiled| compiled.reads_row()) else {
-		return Ok(());
-	};
-	let ringbuffer = target.ringbuffer;
-	let old_rows: Vec<(RowNumber, EncodedBytes)> = row_numbers.iter().copied().zip(rows.iter().cloned()).collect();
-	let old_columns = decode_rows_to_columns(shape, &old_rows)?;
-	let old_columns = decode_returning_dictionaries(services, txn, &ringbuffer.columns, old_columns)?;
-	PolicyEvaluator::new(services, symbols).enforce_compiled_row_dependent(compiled, txn.identity(), &old_columns)
 }
 
 #[inline]

@@ -15,7 +15,7 @@ use reifydb_core::{
 	},
 	key::row::RowKey,
 	row::row_shape_from_columns,
-	value::batch::batch,
+	value::{batch::batch, column::dictionary::decode_dictionary_ids},
 };
 #[cfg(feature = "testing")]
 use reifydb_flow::backfill::testing::{InstalledScanHooks, ScanHooks};
@@ -52,7 +52,7 @@ use reifydb_value::{
 
 use crate::{
 	backfill::{TransactionScan, run},
-	vm::{Admin, Command, executor::Executor, volcano::decode_dictionary_column},
+	vm::{Admin, Command, executor::Executor},
 };
 
 const DROPPED: [&str; 2] = ["#commit_version", "#partition"];
@@ -979,7 +979,10 @@ fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Change]) -> Vec<Change>
 				};
 				let dictionary = db.executor.catalog.find_dictionary(tx, id).unwrap().unwrap();
 				let target = dictionary.value_type.clone();
-				columns.push(decode_dictionary_column(field, array, &dictionary, target, tx).unwrap());
+				columns.push(decode_dictionary_ids(field, array, target, |ids| {
+					tx.get_from_dictionary(&dictionary, ids)
+				})
+				.unwrap());
 			}
 			let mut diffs = Diffs::new();
 			diffs.push(Diff::insert(batch(columns).unwrap()));

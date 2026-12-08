@@ -3,39 +3,33 @@
 
 pub(crate) mod cast;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use arrow_array::{Array, ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::{bytes::RowBuilder, shape::RowShape};
+use reifydb_codec::row::{
+	bytes::RowBuilder,
+	shape::RowShape,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	interface::catalog::{column::Column, object::ObjectId, series::SeriesKey},
 	internal_error,
-	value::column::{
-		dictionary::{gather_dictionary_values, scatter_dictionary_ids},
-		factory::{self},
-	},
+	partition::{BatchPartitions, partition_col_indices},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	util::kernel::picked,
 	value::{
-		column_view::ColumnView,
-		constraint::Constraint,
-		dictionary::DictionaryId,
+		Value, column_view::ColumnView, constraint::Constraint, dictionary::DictionaryId, partition::Partition,
 		sumtype::SumTypeId,
-		system_columns::user_columns,
-		value_type::{
-			ValueType,
-			field::{FieldType, named},
-		},
 	},
 };
 
 use super::coerce::InputFragments;
-use crate::{transaction::operation::dictionary::DictionaryOperations, vm::volcano::query::QueryContext};
+use crate::{
+	transaction::operation::dictionary::DictionaryOperations,
+	vm::volcano::{layout::RowLayout, query::QueryContext},
+};
 
 pub(crate) struct ColumnPipeline<'a> {
 	pub(crate) columns: &'a [Column],
@@ -65,81 +59,59 @@ pub(crate) fn sumtype_variant_tags(
 	Ok(tags)
 }
 
-pub(crate) struct Failure {
-	row: usize,
-	rank: usize,
-	error: ValueError,
-}
-
-impl Failure {
-	pub(crate) fn before_columns(row: usize, error: ValueError) -> Self {
-		Self {
-			row,
-			rank: 0,
-			error,
-		}
-	}
-
-	pub(crate) fn after_columns(pipeline: &ColumnPipeline<'_>, row: usize, error: ValueError) -> Self {
-		Self {
-			row,
-			rank: pipeline.columns.len() + 1,
-			error,
-		}
-	}
-
-	pub(crate) fn after_key(pipeline: &ColumnPipeline<'_>, row: usize, error: ValueError) -> Self {
-		Self {
-			row,
-			rank: pipeline.columns.len() + 2,
-			error,
-		}
-	}
-
-	pub(crate) fn earliest(failures: impl IntoIterator<Item = Option<Failure>>) -> Option<Failure> {
-		failures.into_iter().flatten().min_by_key(|failure| (failure.row, failure.rank))
-	}
-}
-
-pub(crate) struct CastColumns {
-	columns: Vec<(FieldRef, ArrayRef)>,
+#[derive(Default)]
+pub(crate) struct CastRows {
+	rows: Vec<Vec<Value>>,
 	fills: Vec<(usize, Vec<usize>)>,
-	rows: usize,
 }
 
-impl CastColumns {
-	pub(crate) fn new(columns: Vec<(FieldRef, ArrayRef)>, rows: usize) -> Self {
-		Self {
-			columns,
-			fills: Vec::new(),
-			rows,
+impl CastRows {
+	pub(crate) fn len(&self) -> usize {
+		self.rows.len()
+	}
+
+	pub(crate) fn is_empty(&self) -> bool {
+		self.rows.is_empty()
+	}
+
+	pub(crate) fn row(&self, index: usize) -> &[Value] {
+		&self.rows[index]
+	}
+
+	pub(crate) fn rows(&self) -> impl Iterator<Item = &[Value]> {
+		self.rows.iter().map(Vec::as_slice)
+	}
+
+	pub(crate) fn value(&self, row: usize, column: usize) -> &Value {
+		&self.rows[row][column]
+	}
+
+	pub(crate) fn push(&mut self, values: Vec<Value>, filled: impl IntoIterator<Item = usize>) {
+		let row = self.rows.len();
+		for column in filled {
+			match self.fills.iter_mut().find(|(index, _)| *index == column) {
+				Some((_, rows)) => rows.push(row),
+				None => self.fills.push((column, vec![row])),
+			}
 		}
+		self.rows.push(values);
 	}
 
-	pub(crate) fn with_fills(
-		columns: Vec<(FieldRef, ArrayRef)>,
-		fills: Vec<(usize, Vec<usize>)>,
-		rows: usize,
-	) -> Self {
-		Self {
-			columns,
-			fills,
-			rows,
-		}
+	pub(crate) fn write<B: RowBuilder>(&self, shape: &RowShape, row: usize, builder: &mut B) {
+		shape.set_values(builder, &self.rows[row]);
 	}
+}
 
-	pub(crate) fn rows(&self) -> usize {
-		self.rows
-	}
+pub(crate) fn input_slots(layout: &RowLayout, columns: &[Column]) -> Vec<Option<RowSlot>> {
+	columns.iter()
+		.map(|column| {
+			layout.user_columns().filter(|input| input.name == column.name).last().map(|input| input.slot)
+		})
+		.collect()
+}
 
-	pub(crate) fn view(&self, index: usize) -> Result<ColumnView<'_>, ValueError> {
-		ColumnView::try_from(&self.columns[index])
-	}
-
-	pub(crate) fn write<B: RowBuilder>(&self, shape: &RowShape, rows: &mut [B]) -> Result<(), ValueError> {
-		let views = self.columns.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
-		shape.write_columns(rows, &views)
-	}
+pub(crate) fn input_value(row: &Row, slot: Option<RowSlot>) -> Option<Value> {
+	slot.map(|slot| row.value(slot))
 }
 
 pub(crate) fn fill_sequences(
@@ -147,66 +119,19 @@ pub(crate) fn fill_sequences(
 	txn: &mut Transaction<'_>,
 	columns: &[Column],
 	object: ObjectId,
-	casts: &mut [CastColumns],
+	cast: &mut CastRows,
 ) -> Result<(), ValueError> {
-	let mut indices: Vec<usize> =
-		casts.iter().flat_map(|cast| cast.fills.iter().map(|(index, _)| *index)).collect();
-	indices.sort_unstable();
-	indices.dedup();
-	for index in indices {
+	let mut fills = cast.fills.clone();
+	fills.sort_unstable_by_key(|(index, _)| *index);
+	for (index, rows) in fills {
 		let column = &columns[index];
-		let count: usize = casts
-			.iter()
-			.flat_map(|cast| cast.fills.iter().filter(|(filled, _)| *filled == index))
-			.map(|(_, rows)| rows.len())
-			.sum();
-		let (_, sequence) = catalog.column_sequence_next_values(txn, object, column.id, count as u64)?;
-		let mut next = 0;
-		for cast in casts.iter_mut() {
-			let Some((_, filled)) = cast.fills.iter().find(|(filled, _)| *filled == index) else {
-				continue;
-			};
-			let mut fill = filled.iter().peekable();
-			let pairs: Vec<(usize, usize)> = (0..cast.rows)
-				.map(|row| match fill.next_if_eq(&&row) {
-					Some(_) => {
-						next += 1;
-						(1, next - 1)
-					}
-					None => (0, row),
-				})
-				.collect();
-			let array = picked(&[cast.columns[index].1.as_ref(), sequence.as_ref()], &pairs);
-			let target = column.constraint.get_type();
-			let value_type = match target.is_option() || array.null_count() > 0 {
-				true => ValueType::Option(Box::new(target.inner_type().clone())),
-				false => target,
-			};
-			cast.columns[index] = named(
-				&column.name,
-				FieldType {
-					value_type: Some(value_type),
-					..FieldType::default()
-				},
-				array,
-			);
+		let drawn = catalog.column_sequence_next_values(txn, object, column.id, rows.len() as u64)?;
+		let view = ColumnView::try_from(&drawn)?;
+		for (next, row) in rows.into_iter().enumerate() {
+			cast.rows[row][index] = view.get_value(next);
 		}
 	}
 	Ok(())
-}
-
-pub(crate) fn input_views<'a>(
-	batch: &'a RecordBatch,
-	columns: &[Column],
-) -> Result<Vec<Option<ColumnView<'a>>>, ValueError> {
-	let views: Vec<ColumnView<'a>> = user_columns(batch)
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
-		.collect::<Result<_, ValueError>>()?;
-	let mut by_name: HashMap<&str, usize> = HashMap::new();
-	for (index, view) in views.iter().enumerate() {
-		by_name.insert(view.field.name().as_str(), index);
-	}
-	Ok(columns.iter().map(|column| by_name.get(column.name.as_str()).map(|&index| views[index].clone())).collect())
 }
 
 pub(crate) fn intern_dictionary_columns(
@@ -214,9 +139,9 @@ pub(crate) fn intern_dictionary_columns(
 	txn: &mut Transaction<'_>,
 	columns: &[Column],
 	series_key: Option<&SeriesKey>,
-	batches: &mut [CastColumns],
+	cast: &mut CastRows,
 ) -> Result<(), ValueError> {
-	if batches.iter().all(|batch| batch.rows == 0) {
+	if cast.rows.is_empty() {
 		return Ok(());
 	}
 	let mut dictionaries: Vec<(DictionaryId, Vec<usize>)> = Vec::new();
@@ -242,31 +167,67 @@ pub(crate) fn intern_dictionary_columns(
 			)
 		})?;
 
-		let none = dictionary.id_type.none();
+		let none = dictionary.id_type.none().to_value();
 		let mut values = Vec::new();
-		for batch in batches.iter() {
-			let views = indices
-				.iter()
-				.map(|&index| batch.view(index))
-				.collect::<Result<Vec<_>, ValueError>>()?;
-			gather_dictionary_values(&views, &mut values);
+		for row in &cast.rows {
+			for &index in &indices {
+				if !matches!(row[index], Value::None { .. }) {
+					values.push(row[index].clone());
+				}
+			}
 		}
 
 		let mut ids = txn.intern_values(&dictionary, values)?.into_iter();
-		for batch in batches.iter_mut() {
-			let scattered = {
-				let views = indices
-					.iter()
-					.map(|&index| batch.view(index))
-					.collect::<Result<Vec<_>, ValueError>>()?;
-				scatter_dictionary_ids(&views, none, &mut ids)
-			};
-			for (&index, ids) in indices.iter().zip(scattered) {
-				batch.columns[index] = factory::dictionary_id(&columns[index].name, ids);
+		for row in cast.rows.iter_mut() {
+			for &index in &indices {
+				row[index] = match row[index] {
+					Value::None {
+						..
+					} => none.clone(),
+					_ => ids.next()
+						.ok_or_else(|| {
+							internal_error!(
+								"dictionary {:?} answered fewer ids than values",
+								dictionary_id
+							)
+						})?
+						.to_value(),
+				};
 			}
 		}
 	}
 	Ok(())
+}
+
+pub(crate) fn row_partitions<'r>(
+	columns: &[Column],
+	partition_by: &[String],
+	rows: impl IntoIterator<Item = &'r [Value]>,
+) -> BatchPartitions {
+	let indices = partition_col_indices(columns, partition_by);
+	if indices.is_empty() {
+		return BatchPartitions::default();
+	}
+	let mut seen: HashSet<Partition> = HashSet::new();
+	let mut partitions = BatchPartitions::default();
+	for row in rows {
+		let values: Vec<Value> = indices.iter().map(|&index| partition_value(&row[index])).collect();
+		let partition = Partition::of(&values);
+		if seen.insert(partition) {
+			partitions.distinct.push((partition, values));
+		}
+		partitions.rows.push(partition);
+	}
+	partitions
+}
+
+pub(crate) fn partition_value(value: &Value) -> Value {
+	match value {
+		Value::None {
+			..
+		} => Value::none(),
+		value => value.clone(),
+	}
 }
 
 #[cfg(test)]

@@ -3,8 +3,6 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_core::{
 	interface::{
 		catalog::{
@@ -20,21 +18,10 @@ use reifydb_core::{
 		any::TaggedKey,
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory::uint128, headers::ColumnHeaders},
-	},
 };
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
 use reifydb_transaction::{error::TransactionError, transaction::Transaction};
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{
-		partition::Partition,
-		system_columns::{SystemColumn, with_system_column},
-	},
-};
+use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
 
 use crate::vm::services::Services;
 
@@ -61,6 +48,7 @@ pub mod queue;
 pub mod remote;
 pub mod ringbuffer;
 pub mod series;
+pub(crate) mod stored;
 pub mod table;
 pub mod view;
 pub mod vtable;
@@ -81,25 +69,6 @@ pub(crate) fn source_system_columns(
 			SystemColumn::RowNumbers | SystemColumn::CreatedAt | SystemColumn::UpdatedAt => true,
 		})
 		.collect()
-}
-
-pub(crate) fn scan_headers<'a>(names: impl Iterator<Item = &'a str>, system: &[SystemColumn]) -> ColumnHeaders {
-	ColumnHeaders {
-		columns: names.chain(system.iter().map(|column| column.name())).map(Fragment::internal).collect(),
-	}
-}
-
-pub(crate) fn empty_scan(user: Vec<(FieldRef, ArrayRef)>, system: &[SystemColumn]) -> Result<RecordBatch, ValueError> {
-	let mut out = batch(user)?;
-	for column in system {
-		let (_, array) = ColumnBuilder::with_capacity(column.ty(), 0).finish(column.name());
-		out = with_system_column(out, *column, array)?;
-	}
-	Ok(out)
-}
-
-pub(crate) fn partition_array(partitions: &[Partition]) -> ArrayRef {
-	uint128(SystemColumn::Partitions.name(), partitions.iter().map(|partition| partition.0)).1
 }
 
 pub(crate) fn storage_row(row: MultiVersionRow<TaggedKey>) -> Result<MultiVersionRow<StorageRowKey>, ValueError> {

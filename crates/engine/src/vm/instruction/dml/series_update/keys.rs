@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::{Row, RowSlot};
 use reifydb_core::{
 	expression::Expression,
 	interface::catalog::{namespace::Namespace, series::Series},
 	internal_error,
 };
 use reifydb_rql::query::QueryPlan;
-use reifydb_value::{
-	error::ValueError,
-	value::{column_view::ViewData, system_columns::column_view},
-};
+use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use crate::{
 	error::EngineError,
-	vm::instruction::dml::{coerce::series_key, columns::Failure},
+	vm::{instruction::dml::coerce::series_key, volcano::layout::RowLayout},
 };
 
 pub(crate) fn reject_series_row_key_assignment(
@@ -51,40 +48,29 @@ pub(crate) fn reject_series_row_key_assignment(
 	Ok(())
 }
 
-pub(crate) fn series_update_keys(
-	series: &Series,
-	columns: &RecordBatch,
-) -> Result<(Vec<Option<u64>>, Option<Failure>), ValueError> {
+pub(crate) fn series_key_slot(series: &Series, layout: &RowLayout, operation: &str) -> Result<RowSlot, ValueError> {
 	let key_column = series.key.column();
-	let view = column_view(columns, key_column)?.ok_or_else(|| {
-		internal_error!("update of series {} has no key column {} in its input", series.name, key_column)
-	})?;
-	let keys = series.key.keys_to_u64(&view);
-	let failure = keys.iter().position(Option::is_none).map(|row| {
-		let error = match series_key(series, &view.get_value(row)) {
-			Err(error) => error,
-			Ok(_) => internal_error!("update of series {} reads a row without a key", series.name),
-		};
-		Failure::before_columns(row, error)
-	});
-	Ok((keys, failure))
+	layout.user_columns().find(|column| column.name == key_column).map(|column| column.slot).ok_or_else(|| {
+		internal_error!("{} of series {} has no key column {} in its input", operation, series.name, key_column)
+	})
 }
 
-pub(crate) fn series_update_tags(
-	columns: &RecordBatch,
-	has_tag: bool,
-	rows: usize,
-) -> Result<Vec<Option<u8>>, ValueError> {
-	if !has_tag {
-		return Ok(vec![None; rows]);
+pub(crate) fn series_update_key(series: &Series, row: &Row, slot: RowSlot) -> Result<u64, ValueError> {
+	let value = row.value(slot);
+	match series_key(series, &value)? {
+		Some(key) => Ok(key),
+		None => Err(internal_error!("update of series {} reads a row without a key", series.name)),
 	}
-	Ok(match column_view(columns, "tag")? {
-		Some(view) => match &view.data {
-			ViewData::Uint8(array) => {
-				(0..rows).map(|row| (!view.none_at(row)).then(|| array.value(row))).collect()
-			}
-			_ => vec![None; rows],
-		},
-		None => vec![None; rows],
-	})
+}
+
+pub(crate) fn series_tag_slot(layout: &RowLayout, has_tag: bool) -> Option<RowSlot> {
+	if !has_tag {
+		return None;
+	}
+	layout.user_columns()
+		.find(|column| column.name == "tag")
+		.filter(|column| {
+			column.field_type.value_type.as_ref().map(ValueType::inner_type) == Some(&ValueType::Uint8)
+		})
+		.map(|column| column.slot)
 }

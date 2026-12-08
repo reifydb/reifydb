@@ -5,11 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::{
-	bytes::{EncodedBytes, RowBuilder},
-	shape::RowShape,
-	table::EncodedTableRowBuilder,
-};
+use reifydb_codec::row::{bytes::RowBuilder, shape::RowShape, table::EncodedTableRowBuilder, view::Row};
 use reifydb_core::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, table_not_found},
@@ -17,7 +13,6 @@ use reifydb_core::{
 	},
 	interface::{
 		catalog::{
-			column::Column,
 			config::{ConfigKey, GetConfig},
 			namespace::Namespace,
 			object::ObjectId,
@@ -26,7 +21,6 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
-	partition::{BatchPartitions, partition_col_indices, partitions_of_batch},
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -37,31 +31,30 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	reifydb_assertions, return_error,
-	value::{
-		Value, identity::IdentityId, partition::Partition, row_number::RowNumber, system_columns::user_columns,
-	},
+	return_error,
+	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 use tracing::instrument;
 
 use super::{
-	columns::{CastColumns, ColumnPipeline, input_views, intern_dictionary_columns, sumtype_variant_tags},
+	columns::{
+		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
+	},
 	context::TableTarget,
+	input::{drain_rows, unknown_column},
 	primary_key::{self, PrimaryKeyEncoder, Violation, checked_primary_keys, primary_key_index},
-	returning::{decode_returning_dictionaries, decode_rows_to_columns, evaluate_returning, with_absent_pre_image},
+	returning::{Image, PreImage, evaluate_returning, image_rows},
 };
 use crate::{
 	partition::resolve_partitions,
 	policy::PolicyEvaluator,
 	transaction::operation::table::{TableInsert, TableOperations},
 	vm::{
-		instruction::dml::{
-			coerce::InputFragments,
-			time::{RowTime, populator_index},
-		},
+		instruction::dml::{coerce::InputFragments, time::RowTime},
 		services::Services,
 		volcano::{
 			compile::compile,
+			layout::RowLayout,
 			query::{QueryContext, QueryNode, query_budget},
 		},
 	},
@@ -90,8 +83,8 @@ pub(crate) fn insert_table(
 	let context =
 		build_insert_table_query_context(services, &target_data, symbols, caller, txn.context().statement);
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile(*input, txn, context.clone());
-	input_node.initialize(txn, &context)?;
+	let mut input_node = compile(*input, txn, context.clone())?;
+	let rows = drain_rows(&mut input_node, txn, &context)?;
 
 	let mut encoded = validate_and_encode_input_rows(
 		services,
@@ -100,7 +93,8 @@ pub(crate) fn insert_table(
 		&shape,
 		&context,
 		symbols,
-		&mut input_node,
+		input_node.layout(),
+		&rows,
 		&fragments,
 	)?;
 	let row_numbers = write_table_rows(
@@ -117,22 +111,19 @@ pub(crate) fn insert_table(
 	}
 
 	if let Some(returning_exprs) = &returning {
-		let returned_rows: Vec<(RowNumber, EncodedBytes)> = row_numbers
+		let posts: Vec<Image> = row_numbers
 			.iter()
 			.copied()
-			.zip(encoded.rows.into_iter().map(|row| row.freeze_bytes()))
+			.zip(encoded.rows)
+			.map(|(row_number, row)| Image {
+				row_number,
+				bytes: row.freeze_bytes(),
+				shape: shape.clone(),
+			})
 			.collect();
-		let columns = decode_rows_to_columns(&shape, &returned_rows)?;
-		let columns = decode_returning_dictionaries(services, txn, &table.columns, columns)?;
-		let columns = with_absent_pre_image(columns)?;
-		return evaluate_returning(
-			services,
-			symbols,
-			returning_exprs,
-			columns,
-			caller,
-			&txn.context().statement,
-		);
+		let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, PreImage::Absent)?;
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 	insert_table_result(namespace.name(), &table.name, total_rows as u64)
 }
@@ -144,38 +135,10 @@ pub(crate) struct EncodedTableRows {
 	pub(crate) distinct: Vec<(Partition, Vec<Value>)>,
 }
 
-pub(crate) fn table_batch_partitions(
-	table: &Table,
-	cast: &CastColumns,
-	encoded: &mut EncodedTableRows,
-) -> Result<(), ValueError> {
-	let batch = cast_partitions(&table.columns, &table.partition_by, cast)?;
-	encoded.partitions.extend(batch.rows);
-	encoded.distinct.extend(batch.distinct);
-	Ok(())
-}
-
-pub(crate) fn cast_partitions(
-	columns: &[Column],
-	partition_by: &[String],
-	cast: &CastColumns,
-) -> Result<BatchPartitions, ValueError> {
-	let indices = partition_col_indices(columns, partition_by);
-	if indices.is_empty() {
-		return Ok(BatchPartitions::default());
-	}
-	let keys = indices.iter().map(|&index| cast.view(index)).collect::<Result<Vec<_>, ValueError>>()?;
-	let batch = partitions_of_batch(&keys);
-	reifydb_assertions! {
-		for (partition, values) in &batch.distinct {
-			assert_eq!(
-				reifydb_core::partition::partition_of(columns, partition_by, values),
-				*partition,
-				"a batch partition must hash its values like the row-at-a-time partition"
-			);
-		}
-	}
-	Ok(batch)
+pub(crate) fn table_batch_partitions(table: &Table, cast: &CastRows, encoded: &mut EncodedTableRows) {
+	let partitions = row_partitions(&table.columns, &table.partition_by, cast.rows());
+	encoded.partitions.extend(partitions.rows);
+	encoded.distinct.extend(partitions.distinct);
 }
 
 pub(crate) fn write_table_rows(
@@ -272,7 +235,8 @@ fn validate_and_encode_input_rows(
 	shape: &RowShape,
 	context: &Arc<QueryContext>,
 	symbols: &SymbolTable,
-	input_node: &mut Box<dyn QueryNode>,
+	layout: &RowLayout,
+	rows: &[Row],
 	fragments: &InputFragments,
 ) -> Result<EncodedTableRows, ValueError> {
 	let variant_tags = sumtype_variant_tags(&services.catalog, txn, &target.table.columns)?;
@@ -284,49 +248,48 @@ fn validate_and_encode_input_rows(
 		context,
 		variant_tags: &variant_tags,
 	};
-	let mut batches: Vec<CastColumns> = Vec::new();
-	let mut mutable_context = (**context).clone();
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		PolicyEvaluator::new(services, symbols).enforce_write_policies(
+	let mut cast = CastRows::default();
+	if !rows.is_empty() {
+		let evaluator = PolicyEvaluator::new(services, symbols);
+		let compiled = evaluator.compile_write_policies(
 			txn,
 			target.namespace.name(),
 			&target.table.name,
 			DataOp::Insert,
-			&columns,
 			PolicyTargetType::Table,
 		)?;
-		if let Some((unknown, _)) = user_columns(&columns)
-			.find(|(field, _)| !target.table.columns.iter().any(|c| &c.name == field.name()))
-		{
-			return_error!(column_not_found(fragments.column(unknown.name())));
-		}
-		let inputs = input_views(&columns, &target.table.columns)?;
-		batches.push(pipeline.cast_target_columns(&inputs, columns.num_rows(), None)?);
-	}
-	intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut batches)?;
-	pipeline.fill_sequences(services, txn, &mut batches)?;
-
-	let populator = populator_index(&target.table.time, shape);
-	let mut encoded = EncodedTableRows::default();
-	for cast in &batches {
-		let mut rows: Vec<EncodedTableRowBuilder> = (0..cast.rows()).map(|_| shape.allocate_table()).collect();
-		cast.write(shape, &mut rows)?;
-		let now = services.runtime_context.clock.now();
-		let times = RowTime::new(
-			&target.table.name,
-			&target.table.time,
-			shape,
-			populator.map(|index| cast.view(index)).transpose()?,
-		);
-		for (index, mut row) in rows.into_iter().enumerate() {
-			row.set_timestamps(now, now);
-			if let Some(time) = times.inserted(index, &row, now)? {
-				row.set_time(time);
+		if let Some(compiled) = &compiled {
+			let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
+			for row in rows {
+				policies.enforce(row)?;
 			}
-			encoded.rows.push(row);
 		}
-		table_batch_partitions(target.table, cast, &mut encoded)?;
+		if let Some(unknown) =
+			unknown_column(layout, |name| target.table.columns.iter().any(|c| c.name == name))
+		{
+			return_error!(column_not_found(fragments.column(unknown)));
+		}
+		let slots = input_slots(layout, &target.table.columns);
+		for row in rows {
+			pipeline.cast_row(row, &slots, &mut cast)?;
+		}
 	}
+	intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
+	pipeline.fill_sequences(services, txn, &mut cast)?;
+
+	let times = RowTime::new(&target.table.name, &target.table.time, shape);
+	let now = services.runtime_context.clock.now();
+	let mut encoded = EncodedTableRows::default();
+	for index in 0..cast.len() {
+		let mut row = shape.allocate_table();
+		cast.write(shape, index, &mut row);
+		row.set_timestamps(now, now);
+		if let Some(time) = times.inserted(&row, now)? {
+			row.set_time(time);
+		}
+		encoded.rows.push(row);
+	}
+	table_batch_partitions(target.table, &cast, &mut encoded);
 	Ok(encoded)
 }
 

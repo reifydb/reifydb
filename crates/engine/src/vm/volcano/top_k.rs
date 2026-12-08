@@ -1,147 +1,132 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::{
-	error::diagnostic::query,
-	sort::{SortDirection, SortKey},
-	value::{
-		batch::{
-			combine::concat,
-			select::{head, take_rows},
-			size::data_size,
-		},
-		column::headers::ColumnHeaders,
-	},
-};
+use std::{cmp::Ordering, collections::BinaryHeap, vec::IntoIter};
+
+use reifydb_codec::{key::encoded::EncodedKey, row::view::Row};
+use reifydb_core::{internal_error, sort::SortKey};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error,
-	error::ValueError,
-	reifydb_assertions,
-	value::{
-		column_view::ColumnView,
-		system_columns::{is_system_field, resolve_column},
-	},
-};
+use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	query::{QueryContext, QueryNode, charge_query_memory_bytes, ensure_sort_key_orderable},
-	rank::{enum_name_ranks, top_rows},
+	layout::RowLayout,
+	query::{QueryContext, QueryNode, charge_query_memory_bytes},
+	sort::OrderKeys,
 };
+
+struct Ranked {
+	key: EncodedKey,
+	arrival: usize,
+	size: usize,
+	row: Row,
+}
+
+impl PartialEq for Ranked {
+	fn eq(&self, other: &Self) -> bool {
+		self.cmp(other) == Ordering::Equal
+	}
+}
+
+impl Eq for Ranked {}
+
+impl PartialOrd for Ranked {
+	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+		Some(self.cmp(other))
+	}
+}
+
+impl Ord for Ranked {
+	fn cmp(&self, other: &Self) -> Ordering {
+		(&self.key, self.arrival).cmp(&(&other.key, other.arrival))
+	}
+}
 
 pub(crate) struct TopKNode {
 	input: Box<dyn QueryNode>,
-	by: Vec<SortKey>,
+	keys: Option<OrderKeys>,
+	unbound: Option<ValueError>,
 	limit: usize,
-	initialized: Option<()>,
-	exhausted: bool,
+	best: Option<IntoIter<Ranked>>,
 }
 
 impl TopKNode {
-	pub(crate) fn new(input: Box<dyn QueryNode>, by: Vec<SortKey>, limit: usize) -> Self {
-		Self {
+	pub(crate) fn new(input: Box<dyn QueryNode>, by: Vec<SortKey>, limit: usize) -> Result<Self, ValueError> {
+		let (keys, unbound) = match OrderKeys::bind(input.layout(), &by) {
+			Ok(keys) => (Some(keys), None),
+			Err(error) => (None, Some(error)),
+		};
+		Ok(Self {
 			input,
-			by,
+			keys,
+			unbound,
 			limit,
-			initialized: None,
-			exhausted: false,
+			best: None,
+		})
+	}
+
+	#[instrument(level = "trace", skip_all, name = "volcano::top_k::collect")]
+	fn collect_best<'a>(
+		&mut self,
+		rx: &mut Transaction<'a>,
+		ctx: &mut QueryContext,
+	) -> Result<Vec<Ranked>, ValueError> {
+		if self.limit == 0 {
+			self.input.next(rx, ctx)?;
+			return Ok(Vec::new());
 		}
+		let mut best: BinaryHeap<Ranked> = BinaryHeap::with_capacity(self.limit);
+		let mut charged = 0usize;
+		let mut total = 0usize;
+		let mut arrival = 0usize;
+		while let Some(row) = self.input.next(rx, ctx)? {
+			if self.unbound.is_some() {
+				continue;
+			}
+			let keys = self
+				.keys
+				.as_mut()
+				.ok_or_else(|| internal_error!("top-k pulled again after its bind error"))?;
+			keys.load_ranks(&ctx.services, rx)?;
+			let size = row.charge_size();
+			let entry = Ranked {
+				key: keys.encode(&row)?,
+				arrival,
+				size,
+				row,
+			};
+			arrival += 1;
+			if best.len() < self.limit {
+				total += size;
+				best.push(entry);
+			} else if let Some(mut worst) = best.peek_mut()
+				&& entry < *worst
+			{
+				total = total - worst.size + size;
+				*worst = entry;
+			} else {
+				continue;
+			}
+			charge_query_memory_bytes(&ctx.memory, &mut charged, total)?;
+		}
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
+		}
+		Ok(best.into_sorted_vec())
 	}
 }
 
 impl QueryNode for TopKNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::top_k::initialize")]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		self.input.initialize(rx, ctx)?;
-		self.initialized = Some(());
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		self.input.layout()
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::top_k::next")]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.initialized.is_some(), "TopKNode::next() called before initialize()");
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if self.best.is_none() {
+			let best = self.collect_best(rx, ctx)?;
+			self.best = Some(best.into_iter());
 		}
-
-		if self.limit == 0 {
-			if self.exhausted {
-				return Ok(None);
-			}
-			self.exhausted = true;
-			return match self.input.next(rx, ctx)? {
-				Some(batch) => Ok(Some(head(&batch, 0))),
-				None => Ok(None),
-			};
-		}
-
-		let columns_opt = self.collect_input(rx, ctx)?;
-
-		let columns = match columns_opt {
-			Some(f) => f,
-			None => return Ok(None),
-		};
-
-		let row_count = columns.num_rows();
-		let ranked = enum_name_ranks(&columns, &ctx.services, rx)?;
-
-		let key_cols: Vec<_> =
-			self.by.iter()
-				.map(|key| Self::resolve_key(&ranked, key))
-				.collect::<Result<Vec<_>, ValueError>>()?;
-
-		let indices = top_rows(&key_cols, row_count, self.limit)?;
-		Ok(Some(Self::permute(&columns, &indices)?))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.input.headers()
-	}
-}
-
-impl TopKNode {
-	fn resolve_key<'b>(
-		columns: &'b RecordBatch,
-		key: &SortKey,
-	) -> Result<(ColumnView<'b>, SortDirection), ValueError> {
-		let index = resolve_column(columns, key.column.fragment())
-			.ok_or_else(|| error!(query::column_not_found(key.column.clone())))?;
-		let view = ColumnView::try_from((columns.column(index), columns.schema_ref().field(index)))?;
-		if !is_system_field(view.field) {
-			ensure_sort_key_orderable(key, &view)?;
-		}
-		Ok((view, key.direction.clone()))
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::top_k::collect")]
-	fn collect_input<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		let mut batches = Vec::new();
-		let mut charged = 0usize;
-		let mut total = 0usize;
-
-		while let Some(batch) = self.input.next(rx, ctx)? {
-			total += data_size(&batch)?;
-			charge_query_memory_bytes(&ctx.memory, &mut charged, total)?;
-			batches.push(batch);
-		}
-
-		if batches.is_empty() {
-			return Ok(None);
-		}
-		Ok(Some(concat(&batches)?))
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::top_k::permute")]
-	fn permute(columns: &RecordBatch, indices: &[usize]) -> Result<RecordBatch, ValueError> {
-		take_rows(columns, indices)
+		Ok(self.best.as_mut().and_then(Iterator::next).map(|ranked| ranked.row))
 	}
 }

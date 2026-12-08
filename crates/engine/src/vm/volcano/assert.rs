@@ -3,217 +3,175 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	expression::{Expression, name::display_label},
-	value::column::headers::ColumnHeaders,
-};
-use reifydb_evaluate::expression::{context::EvalContext, eval::evaluate};
+use reifydb_codec::row::view::Row;
+use reifydb_core::expression::{Expression, name::display_label};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	reifydb_assertions,
-	value::column_view::{ColumnView, ViewData},
+	value::{Value, value_type::ValueType},
 };
 use tracing::instrument;
 
 use crate::{
 	error::EngineError,
-	vm::volcano::query::{QueryContext, QueryNode, eval_context_from_query},
+	vm::volcano::{
+		layout::{NO_COLUMNS, RowExpr, RowLayout, overlay_row},
+		query::{QueryContext, QueryNode, eval_context_from_query},
+	},
 };
+
+struct Check {
+	expression: Expression,
+	expr: RowExpr,
+}
+
+fn bind_checks(
+	expressions: Vec<Expression>,
+	layout: &RowLayout,
+	context: &QueryContext,
+) -> Result<Vec<Check>, ValueError> {
+	let session = eval_context_from_query(context);
+	let bind_ctx = session.with_eval_empty();
+	let mut checks = Vec::with_capacity(expressions.len());
+	for expression in expressions {
+		let expr = RowExpr::bind(&expression, layout, &bind_ctx)?;
+		let is_boolean = expr
+			.field_type()?
+			.value_type
+			.as_ref()
+			.is_some_and(|value_type| *value_type.inner_type() == ValueType::Bool);
+		if !is_boolean {
+			return Err(failed(&expression, "assert expression must evaluate to a boolean".to_string()));
+		}
+		checks.push(Check {
+			expression,
+			expr,
+		});
+	}
+	Ok(checks)
+}
+
+fn failed(expression: &Expression, message: String) -> ValueError {
+	EngineError::AssertionFailed {
+		fragment: expression.full_fragment_owned(),
+		message,
+		expression: Some(display_label(expression).text().to_string()),
+	}
+	.into()
+}
+
+#[instrument(level = "trace", skip_all, name = "volcano::assert::verify")]
+fn verify(checks: &[Check], row: &Row, message: &Option<String>, context: &QueryContext) -> Result<(), ValueError> {
+	for check in checks {
+		match check.expr.eval(row, &context.statement)? {
+			Value::Bool(true) => {}
+			Value::Bool(false)
+			| Value::None {
+				..
+			} => return Err(failed(&check.expression, message.clone().unwrap_or_default())),
+			_ => {
+				return Err(failed(
+					&check.expression,
+					"assert expression must evaluate to a boolean".to_string(),
+				));
+			}
+		}
+	}
+	Ok(())
+}
 
 pub(crate) struct AssertNode {
 	input: Box<dyn QueryNode>,
-	expressions: Vec<Expression>,
+	checks: Vec<Check>,
 	message: Option<String>,
-	context: Option<Arc<QueryContext>>,
+	unbound: Option<ValueError>,
+	context: Arc<QueryContext>,
 }
 
 impl AssertNode {
-	pub fn new(input: Box<dyn QueryNode>, expressions: Vec<Expression>, message: Option<String>) -> Self {
-		Self {
+	#[instrument(level = "trace", skip_all, name = "volcano::assert::compile")]
+	pub fn new(
+		input: Box<dyn QueryNode>,
+		expressions: Vec<Expression>,
+		message: Option<String>,
+		context: Arc<QueryContext>,
+	) -> Result<Self, ValueError> {
+		let (checks, unbound) = match bind_checks(expressions, input.layout(), &context) {
+			Ok(checks) => (checks, None),
+			Err(error) => (Vec::new(), Some(error)),
+		};
+		Ok(Self {
 			input,
-			expressions,
+			checks,
 			message,
-			context: None,
-		}
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::assert::eval")]
-	fn eval(
-		session: &EvalContext<'_>,
-		columns: &RecordBatch,
-		row_count: usize,
-		assert_expr: &Expression,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let eval_ctx = session.with_eval(columns.clone(), row_count);
-		evaluate(&eval_ctx, assert_expr)
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::assert::verify")]
-	fn verify(&self, data: &ColumnView<'_>, row_count: usize, assert_expr: &Expression) -> Result<(), ValueError> {
-		let frag = assert_expr.full_fragment_owned();
-		let label = display_label(assert_expr);
-		match &data.data {
-			ViewData::Bool(container) => {
-				for i in 0..row_count {
-					let valid = data.is_defined(i);
-					let value = match data.logical_nulls() {
-						Some(_) => valid && container.value(i),
-						None => container.value(i),
-					};
-					if !valid || !value {
-						return Err(EngineError::AssertionFailed {
-							fragment: frag.clone(),
-							message: self.message.clone().unwrap_or_default(),
-							expression: Some(label.text().to_string()),
-						}
-						.into());
-					}
-				}
-			}
-			_ => {
-				return Err(EngineError::AssertionFailed {
-					fragment: frag.clone(),
-					message: "assert expression must evaluate to a boolean".to_string(),
-					expression: Some(label.text().to_string()),
-				}
-				.into());
-			}
-		}
-		Ok(())
+			unbound,
+			context,
+		})
 	}
 }
 
 impl QueryNode for AssertNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::assert::initialize")]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		self.context = Some(Arc::new(ctx.clone()));
-		self.input.initialize(rx, ctx)?;
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		self.input.layout()
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::assert::next")]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "AssertNode::next() called before initialize()");
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
 		}
-		let stored_ctx = self.context.as_ref().unwrap();
-
-		if let Some(columns) = self.input.next(rx, ctx)? {
-			let row_count = columns.num_rows();
-			let session = eval_context_from_query(stored_ctx);
-
-			for assert_expr in &self.expressions {
-				let result = Self::eval(&session, &columns, row_count, assert_expr)?;
-				self.verify(&ColumnView::try_from(&result)?, row_count, assert_expr)?;
-			}
-
-			Ok(Some(columns))
-		} else {
-			Ok(None)
-		}
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.input.headers()
+		let Some(row) = self.input.next(rx, ctx)? else {
+			return Ok(None);
+		};
+		verify(&self.checks, &row, &self.message, &self.context)?;
+		Ok(Some(row))
 	}
 }
 
 pub(crate) struct AssertWithoutInputNode {
-	expressions: Vec<Expression>,
+	checks: Vec<Check>,
 	message: Option<String>,
-	context: Option<Arc<QueryContext>>,
+	unbound: Option<ValueError>,
+	context: Arc<QueryContext>,
 	done: bool,
 }
 
 impl AssertWithoutInputNode {
-	pub fn new(expressions: Vec<Expression>, message: Option<String>) -> Self {
-		Self {
-			expressions,
+	#[instrument(level = "trace", skip_all, name = "volcano::assert::noinput::compile")]
+	pub fn new(
+		expressions: Vec<Expression>,
+		message: Option<String>,
+		context: Arc<QueryContext>,
+	) -> Result<Self, ValueError> {
+		let (checks, unbound) = match bind_checks(expressions, &NO_COLUMNS, &context) {
+			Ok(checks) => (checks, None),
+			Err(error) => (Vec::new(), Some(error)),
+		};
+		Ok(Self {
+			checks,
 			message,
-			context: None,
+			unbound,
+			context,
 			done: false,
-		}
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::assert::noinput::eval")]
-	fn eval(session: &EvalContext<'_>, assert_expr: &Expression) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let eval_ctx = session.with_eval_empty();
-		evaluate(&eval_ctx, assert_expr)
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::assert::noinput::verify")]
-	fn verify(&self, data: &ColumnView<'_>, assert_expr: &Expression) -> Result<(), ValueError> {
-		let frag = assert_expr.full_fragment_owned();
-		let label = display_label(assert_expr);
-		match &data.data {
-			ViewData::Bool(container) => {
-				let valid = data.is_defined(0);
-				let value = match data.logical_nulls() {
-					Some(_) => valid && container.value(0),
-					None => container.value(0),
-				};
-				if !valid || !value {
-					return Err(EngineError::AssertionFailed {
-						fragment: frag.clone(),
-						message: self.message.clone().unwrap_or_default(),
-						expression: Some(label.text().to_string()),
-					}
-					.into());
-				}
-			}
-			_ => {
-				return Err(EngineError::AssertionFailed {
-					fragment: frag.clone(),
-					message: "assert expression must evaluate to a boolean".to_string(),
-					expression: Some(label.text().to_string()),
-				}
-				.into());
-			}
-		}
-		Ok(())
+		})
 	}
 }
 
 impl QueryNode for AssertWithoutInputNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::assert::noinput::initialize")]
-	fn initialize<'a>(&mut self, _rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		self.context = Some(Arc::new(ctx.clone()));
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&NO_COLUMNS
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::assert::noinput::next")]
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		if self.done {
 			return Ok(None);
 		}
 		self.done = true;
-
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "AssertWithoutInputNode::next() called before initialize()");
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
 		}
-		let stored_ctx = self.context.as_ref().unwrap();
-		let session = eval_context_from_query(stored_ctx);
-
-		for assert_expr in &self.expressions {
-			let result = Self::eval(&session, assert_expr)?;
-			self.verify(&ColumnView::try_from(&result)?, assert_expr)?;
-		}
-
+		verify(&self.checks, &overlay_row([]), &self.message, &self.context)?;
 		Ok(None)
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		None
 	}
 }

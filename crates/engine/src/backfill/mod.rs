@@ -27,6 +27,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value
 use crate::vm::{
 	services::Services,
 	volcano::{
+		border::next_batch,
 		query::{QueryContext, QueryNode, query_budget},
 		scan::{ringbuffer::RingBufferScan, series::SeriesScanNode, table::TableScanNode, view::ViewScanNode},
 	},
@@ -191,8 +192,7 @@ impl Scan for TransactionScan<'_> {
 			memory: query_budget(&self.services),
 			statement: self.tx.context().statement,
 		});
-		let (mut node, tagged_series) = self.node(source, partitions, &context)?;
-		node.initialize(&mut self.tx, &context)?;
+		let (node, tagged_series) = self.node(source, partitions, &context)?;
 		self.opened = Some(Opened {
 			node,
 			context: (*context).clone(),
@@ -205,7 +205,7 @@ impl Scan for TransactionScan<'_> {
 		let Some(opened) = self.opened.as_mut() else {
 			return internal_err!("transaction scan pulled before any source was opened");
 		};
-		let Some(mut chunk) = opened.node.next(&mut self.tx, &mut opened.context)? else {
+		let Some(mut chunk) = next_batch(&mut opened.node, &mut self.tx, &mut opened.context)? else {
 			return Ok(None);
 		};
 		if opened.tagged_series {

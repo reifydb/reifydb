@@ -6,8 +6,8 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
+use arrow_array::{ArrayRef, RecordBatch, RecordBatchOptions};
+use arrow_schema::{FieldRef, Schema};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
 	common::CommitVersion,
@@ -16,10 +16,12 @@ use reifydb_core::{
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries},
 	},
 	key::series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
+	internal_error,
 	lifecycle::floor::QueryFloor,
 };
 use reifydb_engine::vm::volcano::{
-	query::{QueryContext, QueryNode, query_budget},
+	border::next_batch,
+	query::{QueryContext, query_budget},
 	scan::{
 		column_encode::{compress_columns, encode_series_block},
 		series::SeriesScanNode,
@@ -36,7 +38,15 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	reifydb_assertions,
-	value::{datetime::DateTime, identity::IdentityId, partition::Partition, value_type::ValueType},
+	value::{
+		datetime::DateTime,
+		identity::IdentityId,
+		partition::Partition,
+		value_type::{
+			ValueType,
+			field::{from_field, to_field},
+		},
+	},
 };
 
 use crate::column::{
@@ -165,9 +175,8 @@ impl SeriesMaterializationActor {
 				scan_partition,
 				Arc::clone(&context),
 			)?;
-			scan.initialize(&mut tx, &context)?;
-			while let Some(batch) = scan.next(&mut tx, &mut ctx)? {
-				batches.push(batch);
+			while let Some(batch) = next_batch(&mut scan, &mut tx, &mut ctx)? {
+				batches.push(without_sumtype_marks(batch)?);
 			}
 		}
 		Ok(batches)
@@ -248,4 +257,24 @@ impl SeriesMaterializationActor {
 		state.unnamed_files = unnamed;
 		Ok(())
 	}
+}
+
+fn without_sumtype_marks(batch: RecordBatch) -> Result<RecordBatch, ValueError> {
+	let schema = batch.schema();
+	let mut fields = Vec::with_capacity(schema.fields().len());
+	for field in schema.fields() {
+		let mut field_type = from_field(field)?;
+		match field_type.sumtype.take() {
+			Some(_) => fields.push(Arc::new(
+				to_field(field.name(), &field_type).with_nullable(field.is_nullable()),
+			)),
+			None => fields.push(field.clone()),
+		}
+	}
+	RecordBatch::try_new_with_options(
+		Arc::new(Schema::new_with_metadata(fields, schema.metadata().clone())),
+		batch.columns().to_vec(),
+		&RecordBatchOptions::new().with_row_count(Some(batch.num_rows())),
+	)
+	.map_err(|error| internal_error!("seal batch: {}", error))
 }

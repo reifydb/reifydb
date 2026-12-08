@@ -145,25 +145,6 @@ fn a_bare_name_resolves_to_the_system_column_first() {
 }
 
 #[test]
-fn rows_without_any_column_are_rejected() {
-	let counted = RecordBatch::try_new_with_options(
-		Arc::new(Schema::empty()),
-		vec![],
-		&RecordBatchOptions::new().with_row_count(Some(2)),
-	)
-	.unwrap();
-	assert!(check_user_columns(&counted).is_err());
-	let named = with_system_column(
-		RecordBatch::new_empty(Arc::new(Schema::empty())),
-		SystemColumn::RowNumbers,
-		Arc::new(UInt64Array::from(vec![1u64, 2])),
-	)
-	.unwrap();
-	assert!(check_user_columns(&named).is_ok());
-	assert!(check_user_columns(&RecordBatch::new_empty(Arc::new(Schema::empty()))).is_ok());
-}
-
-#[test]
 fn a_hash_prefix_marks_a_system_field() {
 	assert!(is_system_field(&Field::new("#rownum", DataType::UInt64, false)));
 	assert!(is_system_field(&Field::new("#op", DataType::Int32, false)));

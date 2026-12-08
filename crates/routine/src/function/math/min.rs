@@ -13,11 +13,15 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::function::math::sum::value::{
-	declared_input_type, declared_split_type, first_input_type, fitted, not_numeric, optional_if_none,
+	accumulator_field, declared_input_type, declared_split_type, first_input_type, fitted, not_numeric,
+	optional_if_none,
 };
 
 pub struct Min {
@@ -73,6 +77,14 @@ impl Function for Min {
 
 	fn arity(&self) -> Arity {
 		Arity::AtLeast(1)
+	}
+
+	fn accumulator_output(
+		&self,
+		input: &FieldType,
+		_literals: &[LiteralArgument],
+	) -> Result<FieldType, RoutineError> {
+		Ok(accumulator_field(input, ValueType::Float64, |value_type| value_type))
 	}
 
 	fn accumulator(

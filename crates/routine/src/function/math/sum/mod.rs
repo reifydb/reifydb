@@ -13,10 +13,13 @@ use reifydb_routine_abi::{
 use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
-	value_type::ValueType,
+	value_type::{ValueType, field::FieldType},
 };
 
-use crate::function::math::sum::{accumulator::SumAccumulator, value::declared_split_type};
+use crate::function::math::sum::{
+	accumulator::SumAccumulator,
+	value::{accumulator_field, declared_split_type},
+};
 
 pub struct Sum {
 	info: RoutineInfo,
@@ -57,6 +60,14 @@ impl Function for Sum {
 
 	fn arity(&self) -> Arity {
 		Arity::AtLeast(1)
+	}
+
+	fn accumulator_output(
+		&self,
+		input: &FieldType,
+		_literals: &[LiteralArgument],
+	) -> Result<FieldType, RoutineError> {
+		Ok(accumulator_field(input, ValueType::Int64, |value_type| sum_type(value_type, iter::empty())))
 	}
 
 	fn accumulator(

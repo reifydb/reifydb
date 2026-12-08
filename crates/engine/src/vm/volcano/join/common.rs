@@ -1,26 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
-use arrow_schema::FieldRef;
+use reifydb_codec::{
+	key::{encoded::EncodedKey, serializer::KeySerializer},
+	row::view::{OVERLAY_INLINE_CAP, Row, RowBase, RowSlot},
+};
 use reifydb_core::{
 	error::diagnostic::operation,
-	value::{
-		batch::{
-			batch,
-			combine::concat,
-			select::{take_rows, take_rows_or_none},
-			size::data_size,
-		},
-		column::{
-			factory::{datetime, from_one, rename, typed_none},
-			view::group_by::common_key_type,
-		},
-	},
+	internal_error,
+	value::column::{key::extend_key, view::group_by::common_key_type},
 };
-use reifydb_evaluate::tree::ResolvedExpr;
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
@@ -28,229 +18,393 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
-		datetime::DateTime,
-		system_columns::{
-			SystemColumn, is_system_field, stamp_system_columns, system_column, time, user_columns,
-		},
-		value_type::ValueType,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
+use smallvec::SmallVec;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode, charge_query_memory_bytes, eval_context_from_query};
+use crate::vm::volcano::{
+	layout::{LayoutColumn, RowExpr, RowLayout, overlay_index},
+	query::{QueryContext, QueryNode, charge_query_memory_bytes},
+	sort::column_type,
+};
 
-pub(crate) fn load_and_merge_all<'a>(
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum JoinMode {
+	Inner,
+	Left,
+}
+
+pub(crate) fn load_all<'a>(
 	node: &mut Box<dyn QueryNode>,
 	rx: &mut Transaction<'a>,
 	ctx: &mut QueryContext,
-) -> Result<RecordBatch, ValueError> {
-	let mut batches = Vec::new();
+) -> Result<Vec<Row>, ValueError> {
+	let mut rows = Vec::new();
 	let mut charged = 0usize;
 	let mut total = 0usize;
-
-	while let Some(columns) = node.next(rx, ctx)? {
-		total += data_size(&columns)?;
+	while let Some(row) = node.next(rx, ctx)? {
+		total += row.charge_size();
 		charge_query_memory_bytes(&ctx.memory, &mut charged, total)?;
-		batches.push(columns);
+		rows.push(row);
 	}
-	concat(&batches)
+	Ok(rows)
 }
 
-pub(crate) fn user_views(columns: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
-	user_columns(columns).map(|(field, array)| ColumnView::try_from((array, field.as_ref()))).collect()
+pub(crate) fn user_columns(layout: &RowLayout) -> Vec<&LayoutColumn> {
+	layout.columns().iter().filter(|column| !column.name.starts_with('#')).collect()
 }
 
-pub(crate) fn user_row(views: &[ColumnView<'_>], index: usize) -> Vec<Value> {
-	views.iter().map(|view| view.get_value(index)).collect()
-}
-
-pub(crate) struct JoinSlot<'a> {
-	pub columns: &'a RecordBatch,
-	pub picks: &'a [usize],
-}
-
-pub(crate) fn materialize_join(
-	qualified_names: &[String],
-	left_slots: &[JoinSlot<'_>],
-	right_columns: &RecordBatch,
-	right_excluded: &[usize],
-	right_picks: &[Option<usize>],
-	emitted: u64,
-) -> Result<RecordBatch, ValueError> {
-	let parts = left_slots
-		.iter()
-		.map(|slot| take_rows(slot.columns, slot.picks))
-		.collect::<Result<Vec<_>, ValueError>>()?;
-	let left = concat(&parts)?;
-	let right = take_rows_or_none(right_columns, right_picks)?;
-	let mut picked: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(left.num_columns() + right.num_columns());
-
-	for (field, array) in user_columns(&left) {
-		let name = &qualified_names[picked.len()];
-		picked.push(rename((field.clone(), array.clone()), name));
-	}
-
-	for (index, (field, array)) in user_columns(&right).enumerate() {
-		if right_excluded.contains(&index) {
-			continue;
-		}
-		let name = &qualified_names[picked.len()];
-		picked.push(rename((field.clone(), array.clone()), name));
-	}
-
-	for (field, array) in left.schema_ref().fields().iter().zip(left.columns()) {
-		if is_system_field(field) {
-			picked.push((field.clone(), array.clone()));
-		}
-	}
-
-	let mut stamps: Vec<(SystemColumn, ArrayRef)> = Vec::new();
-	if system_column(&left, SystemColumn::RowNumbers).is_some() {
-		let row_numbers = UInt64Array::from_iter_values((1..=right_picks.len() as u64).map(|i| emitted + i));
-		stamps.push((SystemColumn::RowNumbers, Arc::new(row_numbers)));
-	}
-	let left_time = time(&left)?;
-	let right_time = time(right_columns)?;
-	if !left_time.is_empty() && !right_time.is_empty() {
-		let merged: Vec<DateTime> = left_time
-			.iter()
-			.zip(right_picks)
-			.map(|(&time, &pick)| match pick {
-				None => time,
-				Some(index) => time.max(right_time[index]),
-			})
-			.collect();
-		let (_, array) = datetime(SystemColumn::Time.name(), merged);
-		stamps.push((SystemColumn::Time, array));
-	}
-	stamp_system_columns(batch(picked)?, stamps)
-}
-
-pub struct ResolvedColumnNames {
-	pub qualified_names: Vec<String>,
-}
-
-pub fn resolve_column_names(
-	left_columns: &RecordBatch,
-	right_columns: &RecordBatch,
+pub(crate) fn qualified_names(
+	left: &RowLayout,
+	right: &RowLayout,
 	alias: &Option<Fragment>,
-	excluded_right_indices: Option<&[usize]>,
-) -> ResolvedColumnNames {
-	let mut qualified_names = Vec::new();
-
-	for (field, _) in user_columns(left_columns) {
-		qualified_names.push(field.name().to_string());
-	}
-
-	for (idx, (field, _)) in user_columns(right_columns).enumerate() {
-		if let Some(excluded) = excluded_right_indices
-			&& excluded.contains(&idx)
-		{
+	excluded_right: &[usize],
+) -> Vec<String> {
+	let mut names: Vec<String> = user_columns(left).iter().map(|column| column.name.clone()).collect();
+	let alias_text = alias.as_ref().map(|alias| alias.text()).unwrap_or("other");
+	for (index, column) in user_columns(right).iter().enumerate() {
+		if excluded_right.contains(&index) {
 			continue;
 		}
+		let prefixed = format!("{}_{}", alias_text, column.name);
+		let mut name = prefixed.clone();
+		let mut counter = 2;
+		while names.contains(&name) {
+			name = format!("{}_{}", prefixed, counter);
+			counter += 1;
+		}
+		names.push(name);
+	}
+	names
+}
 
-		let col_name = field.name();
+fn extent(layout: &RowLayout) -> (usize, usize) {
+	layout.columns().iter().fold((0, 0), |(bases, overlay), column| match column.slot {
+		RowSlot::Base {
+			base,
+			..
+		}
+		| RowSlot::Header {
+			base,
+			..
+		} => (bases.max(usize::from(base) + 1), overlay),
+		RowSlot::Overlay(index) => (bases, overlay.max(usize::from(index) + 1)),
+	})
+}
 
-		let alias_text = alias.as_ref().map(|a| a.text()).unwrap_or("other");
-		let prefixed_name = format!("{}_{}", alias_text, col_name);
+fn optional(field_type: &FieldType) -> FieldType {
+	let value_type = match &field_type.value_type {
+		Some(ValueType::Option(inner)) => Some(ValueType::Option(inner.clone())),
+		Some(value_type) => Some(ValueType::Option(Box::new(value_type.clone()))),
+		None => None,
+	};
+	FieldType {
+		value_type,
+		..field_type.clone()
+	}
+}
 
-		let mut final_name = prefixed_name.clone();
-		if qualified_names.contains(&final_name) {
-			let mut counter = 2;
-			loop {
-				let candidate = format!("{}_{}", prefixed_name, counter);
-				if !qualified_names.contains(&candidate) {
-					final_name = candidate;
-					break;
+fn base_index(index: usize) -> Result<u8, ValueError> {
+	u8::try_from(index).map_err(|_| internal_error!("base {} is past what a row slot can name", index))
+}
+
+pub(crate) struct JoinShape {
+	layout: RowLayout,
+	condition: RowLayout,
+	mode: JoinMode,
+	left_bases: usize,
+	left_overlay: usize,
+	right_bases: usize,
+	right_overlay: usize,
+	right_values: Vec<(RowSlot, ValueType)>,
+	row_numbers: bool,
+	times: Option<(RowSlot, RowSlot)>,
+}
+
+impl JoinShape {
+	pub(crate) fn new(
+		left: &RowLayout,
+		right: &RowLayout,
+		alias: &Option<Fragment>,
+		excluded_right: &[usize],
+		mode: JoinMode,
+	) -> Result<Self, ValueError> {
+		let (left_bases, left_overlay) = extent(left);
+		let (right_bases, right_overlay) = extent(right);
+		let right_user = user_columns(right);
+		let shift = |slot: RowSlot, position: usize| -> Result<RowSlot, ValueError> {
+			Ok(match (mode, slot) {
+				(JoinMode::Left, _) => RowSlot::Overlay(overlay_index(left_overlay + position)?),
+				(
+					JoinMode::Inner,
+					RowSlot::Base {
+						base,
+						index,
+					},
+				) => RowSlot::Base {
+					base: base_index(left_bases + usize::from(base))?,
+					index,
+				},
+				(
+					JoinMode::Inner,
+					RowSlot::Header {
+						base,
+						value,
+					},
+				) => RowSlot::Header {
+					base: base_index(left_bases + usize::from(base))?,
+					value,
+				},
+				(JoinMode::Inner, RowSlot::Overlay(index)) => {
+					RowSlot::Overlay(overlay_index(left_overlay + usize::from(index))?)
 				}
-				counter += 1;
+			})
+		};
+
+		let names = qualified_names(left, right, alias, excluded_right);
+		let mut columns = Vec::with_capacity(names.len() + 2);
+		let mut condition = Vec::new();
+		for column in user_columns(left) {
+			columns.push(LayoutColumn {
+				name: names[columns.len()].clone(),
+				field_type: column.field_type.clone(),
+				slot: column.slot,
+			});
+			condition.push(column.clone());
+		}
+		for (position, column) in right_user.iter().enumerate() {
+			let slot = shift(column.slot, position)?;
+			condition.push(LayoutColumn {
+				name: match alias {
+					Some(alias) => format!("{}.{}", alias.text(), column.name),
+					None => column.name.clone(),
+				},
+				field_type: column.field_type.clone(),
+				slot,
+			});
+			if excluded_right.contains(&position) {
+				continue;
+			}
+			columns.push(LayoutColumn {
+				name: names[columns.len()].clone(),
+				field_type: match mode {
+					JoinMode::Inner => column.field_type.clone(),
+					JoinMode::Left => optional(&column.field_type),
+				},
+				slot,
+			});
+		}
+
+		let right_values = match mode {
+			JoinMode::Inner => Vec::new(),
+			JoinMode::Left => right_user
+				.iter()
+				.map(|column| (column.slot, column_type(&column.field_type).inner_type().clone()))
+				.collect(),
+		};
+		let mut next_overlay = left_overlay
+			+ match mode {
+				JoinMode::Inner => right_overlay,
+				JoinMode::Left => right_values.len(),
+			};
+
+		let left_time = left.position(SystemColumn::Time.name()).map(|index| &left.columns()[index]);
+		let right_time = right.position(SystemColumn::Time.name()).map(|index| right.columns()[index].slot);
+		let times = match (left_time, right_time) {
+			(Some(left_time), Some(right_time)) => Some((left_time.slot, right_time)),
+			_ => None,
+		};
+		let row_numbers = left.position(SystemColumn::RowNumbers.name()).is_some();
+		for column in left.columns().iter().filter(|column| column.name.starts_with('#')) {
+			let is_row_number = column.name == SystemColumn::RowNumbers.name();
+			let is_merged_time = times.is_some() && column.name == SystemColumn::Time.name();
+			if !is_row_number && !is_merged_time {
+				columns.push(column.clone());
+				continue;
+			}
+			columns.push(LayoutColumn {
+				name: column.name.clone(),
+				field_type: column.field_type.clone(),
+				slot: RowSlot::Overlay(overlay_index(next_overlay)?),
+			});
+			next_overlay += 1;
+		}
+
+		Ok(Self {
+			layout: RowLayout::new(columns),
+			condition: RowLayout::new(condition),
+			mode,
+			left_bases,
+			left_overlay,
+			right_bases: match mode {
+				JoinMode::Inner => right_bases,
+				JoinMode::Left => 0,
+			},
+			right_overlay,
+			right_values,
+			row_numbers,
+			times,
+		})
+	}
+
+	pub(crate) fn layout(&self) -> &RowLayout {
+		&self.layout
+	}
+
+	pub(crate) fn condition(&self) -> &RowLayout {
+		&self.condition
+	}
+
+	pub(crate) fn join(&self, left: &Row, right: Option<&Row>, row_number: u64) -> Result<Row, ValueError> {
+		let left_bases = left.bases().get(..self.left_bases).ok_or_else(|| {
+			internal_error!(
+				"a left row holds {} bases, its layout names {}",
+				left.bases().len(),
+				self.left_bases
+			)
+		})?;
+		let left_overlay = left.overlay().get(..self.left_overlay).ok_or_else(|| {
+			internal_error!(
+				"a left row holds {} overlay values, its layout names {}",
+				left.overlay().len(),
+				self.left_overlay
+			)
+		})?;
+		let mut bases: SmallVec<[RowBase; 2]> = left_bases.iter().cloned().collect();
+		let mut overlay: SmallVec<[Value; OVERLAY_INLINE_CAP]> = left_overlay.iter().cloned().collect();
+		match (self.mode, right) {
+			(JoinMode::Inner, Some(right)) => {
+				let right_bases = right.bases().get(..self.right_bases).ok_or_else(|| {
+					internal_error!(
+						"a right row holds {} bases, its layout names {}",
+						right.bases().len(),
+						self.right_bases
+					)
+				})?;
+				let right_overlay = right.overlay().get(..self.right_overlay).ok_or_else(|| {
+					internal_error!(
+						"a right row holds {} overlay values, its layout names {}",
+						right.overlay().len(),
+						self.right_overlay
+					)
+				})?;
+				bases.extend(right_bases.iter().cloned());
+				overlay.extend(right_overlay.iter().cloned());
+			}
+			(JoinMode::Inner, None) => return Err(internal_error!("an inner join row has no right side")),
+			(JoinMode::Left, Some(right)) => {
+				overlay.extend(self.right_values.iter().map(|(slot, _)| right.value(*slot)));
+			}
+			(JoinMode::Left, None) => {
+				overlay.extend(self.right_values.iter().map(|(_, ty)| Value::none_of(ty.clone())));
 			}
 		}
-
-		qualified_names.push(final_name);
-	}
-
-	ResolvedColumnNames {
-		qualified_names,
-	}
-}
-
-pub fn build_eval_columns(
-	left_columns: &[ColumnView<'_>],
-	right_columns: &[ColumnView<'_>],
-	left_row: &[Value],
-	right_row: &[Value],
-	alias: &Option<Fragment>,
-) -> Vec<(FieldRef, ArrayRef)> {
-	let mut eval_columns = Vec::new();
-
-	for (idx, col) in left_columns.iter().enumerate() {
-		let name = col.field.name();
-		let data = match &left_row[idx] {
-			Value::None {
-				..
-			} => typed_none(name, &col.get_type()),
-			value => from_one(name, value.clone()),
-		};
-		eval_columns.push((Arc::new(col.field.clone()), data.1));
-	}
-
-	for (idx, col) in right_columns.iter().enumerate() {
-		let name = match alias {
-			Some(alias) => format!("{}.{}", alias.text(), col.field.name()),
-			None => col.field.name().clone(),
-		};
-		let data = match &right_row[idx] {
-			Value::None {
-				..
-			} => typed_none(&name, &col.get_type()),
-			value => from_one(&name, value.clone()),
-		};
-		eval_columns.push((Arc::new(col.field.clone().with_name(name)), data.1));
-	}
-
-	eval_columns
-}
-
-pub struct JoinContext {
-	pub context: Option<Arc<QueryContext>>,
-	pub lowered: Vec<ResolvedExpr>,
-}
-
-impl Default for JoinContext {
-	fn default() -> Self {
-		Self::new()
+		if self.row_numbers {
+			overlay.push(Value::Uint64(row_number));
+		}
+		if let Some((left_time, right_time)) = self.times {
+			let merged =
+				match (left.datetime(left_time), right.and_then(|right| right.datetime(right_time))) {
+					(Some(left), Some(right)) => Value::DateTime(left.max(right)),
+					(Some(left), None) => Value::DateTime(left),
+					(None, _) => Value::none_of(ValueType::DateTime),
+				};
+			overlay.push(merged);
+		}
+		Ok(Row::new(bases, overlay))
 	}
 }
 
-impl JoinContext {
-	pub fn new() -> Self {
-		Self {
-			context: None,
-			lowered: vec![],
+pub(crate) struct JoinCondition {
+	expressions: Vec<RowExpr>,
+	unbound: Option<ValueError>,
+}
+
+impl JoinCondition {
+	pub(crate) fn new(bound: Result<Vec<RowExpr>, ValueError>) -> Self {
+		match bound {
+			Ok(expressions) => Self {
+				expressions,
+				unbound: None,
+			},
+			Err(error) => Self {
+				expressions: Vec::new(),
+				unbound: Some(error),
+			},
 		}
 	}
 
-	pub fn set(&mut self, ctx: &QueryContext) {
-		self.context = Some(Arc::new(ctx.clone()));
+	pub(crate) fn is_empty(&self) -> bool {
+		self.expressions.is_empty() && self.unbound.is_none()
 	}
 
-	pub fn get(&self) -> &Arc<QueryContext> {
-		self.context.as_ref().expect("Join context not initialized")
+	pub(crate) fn holds(&mut self, row: &Row, statement: &StatementContext) -> Result<bool, ValueError> {
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
+		}
+		for expression in &self.expressions {
+			if !matches!(expression.eval(row, statement)?, Value::Bool(true)) {
+				return Ok(false);
+			}
+		}
+		Ok(true)
 	}
 
-	pub fn is_initialized(&self) -> bool {
-		self.context.is_some()
+	pub(crate) fn holds_evaluating_all(
+		&mut self,
+		row: &Row,
+		statement: &StatementContext,
+	) -> Result<bool, ValueError> {
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
+		}
+		let mut all_true = true;
+		for expression in &self.expressions {
+			all_true &= matches!(expression.eval(row, statement)?, Value::Bool(true));
+		}
+		Ok(all_true)
+	}
+}
+
+pub(crate) struct JoinKey {
+	slots: Vec<(RowSlot, ValueType)>,
+}
+
+impl JoinKey {
+	pub(crate) fn new(layout: &RowLayout, indices: &[usize]) -> Self {
+		let user = user_columns(layout);
+		Self {
+			slots: indices
+				.iter()
+				.map(|&index| {
+					(user[index].slot, column_type(&user[index].field_type).inner_type().clone())
+				})
+				.collect(),
+		}
+	}
+
+	pub(crate) fn encode(&self, row: &Row) -> Result<Option<EncodedKey>, ValueError> {
+		let mut key = KeySerializer::new();
+		let mut has_none = false;
+		for (slot, key_type) in &self.slots {
+			let value = row.value(*slot);
+			has_none |= matches!(value, Value::None { .. });
+			extend_key(&mut key, &value, key_type)?;
+		}
+		Ok((!has_none).then(|| key.finish()))
 	}
 }
 
 pub(crate) fn ensure_join_keyable(
-	columns: &[ColumnView<'_>],
+	layout: &RowLayout,
 	key_indices: &[usize],
 	fragment: impl Fn(usize) -> Fragment,
 ) -> Result<(), ValueError> {
-	for (key, &idx) in key_indices.iter().enumerate() {
-		let ty = columns[idx].get_type();
+	let user = user_columns(layout);
+	for (key, &index) in key_indices.iter().enumerate() {
+		let ty = column_type(&user[index].field_type);
 		if matches!(
 			ty.inner_type(),
 			ValueType::Digest { .. }
@@ -264,15 +418,17 @@ pub(crate) fn ensure_join_keyable(
 }
 
 pub(crate) fn ensure_join_key_types(
-	left: &[ColumnView<'_>],
+	left: &RowLayout,
 	left_indices: &[usize],
-	right: &[ColumnView<'_>],
+	right: &RowLayout,
 	right_indices: &[usize],
 	fragment: impl Fn(usize) -> Fragment,
 ) -> Result<(), ValueError> {
-	for (key, (&li, &ri)) in left_indices.iter().zip(right_indices.iter()).enumerate() {
-		let left_ty = left[li].get_type();
-		let right_ty = right[ri].get_type();
+	let left_user = user_columns(left);
+	let right_user = user_columns(right);
+	for (key, (&left_index, &right_index)) in left_indices.iter().zip(right_indices.iter()).enumerate() {
+		let left_ty = column_type(&left_user[left_index].field_type);
+		let right_ty = column_type(&right_user[right_index].field_type);
 		if common_key_type(left_ty.inner_type(), right_ty.inner_type()).is_none() {
 			return Err(error!(operation::join_key_type_mismatch(
 				fragment(key),
@@ -284,26 +440,5 @@ pub(crate) fn ensure_join_key_types(
 	Ok(())
 }
 
-pub(crate) fn eval_join_condition(
-	lowered: &[ResolvedExpr],
-	left_columns: &[ColumnView<'_>],
-	right_columns: &[ColumnView<'_>],
-	left_row: &[Value],
-	right_row: &[Value],
-	alias: &Option<Fragment>,
-	ctx: &QueryContext,
-) -> Result<bool, ValueError> {
-	if lowered.is_empty() {
-		return Ok(true);
-	}
-	let eval_columns = build_eval_columns(left_columns, right_columns, left_row, right_row, alias);
-	let session = eval_context_from_query(ctx);
-	let exec_ctx = session.with_eval_join(batch(eval_columns)?);
-	for lowered_expr in lowered {
-		let col = lowered_expr.evaluate(&exec_ctx)?;
-		if !matches!(ColumnView::try_from(&col)?.get_value(0), Value::Bool(true)) {
-			return Ok(false);
-		}
-	}
-	Ok(true)
-}
+#[cfg(test)]
+mod tests;

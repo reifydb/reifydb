@@ -1,243 +1,316 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{mem, sync::Arc};
+use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
+use reifydb_codec::row::view::{Row, RowSlot};
 use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::{
 		evaluate::TargetColumn,
 		resolved::{column::ResolvedColumn, object::ResolvedObject},
 	},
-	value::{batch::batch, column::headers::ColumnHeaders},
+	value::column::{factory::from_one, write::check_digest_write},
 };
-use reifydb_evaluate::{
-	expression::{context::EvalContext, eval::cast_for_write},
-	tree::ResolvedExpr,
-};
-use reifydb_extension::transform::{Transform, context::TransformContext};
+use reifydb_evaluate::expression::{context::EvalContext, eval::cast_for_write};
 use reifydb_rql::expression::variant::resolve_enum_equality;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions, value::column_view::ColumnView};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	value::{
+		Value,
+		column_view::ColumnView,
+		value_type::{ValueType, field::FieldType},
+	},
+};
 use tracing::instrument;
 
-use super::{NoopNode, with_system_headers, with_user_columns};
 use crate::vm::volcano::{
 	inline::enum_param::enum_operand,
-	query::{QueryContext, QueryNode, eval_context_from_query, eval_context_from_transform},
-	udf::{UdfEvalNode, evaluate_udfs_no_input, strip_udf_columns},
+	layout::{RowExpr, RowLayout, overlay_row},
+	query::{QueryContext, QueryNode, eval_context_from_query},
+	udf::{UdfEvalNode, evaluate_udfs_no_input},
 };
+
+pub(crate) struct Projection {
+	fragment: Fragment,
+	expr: RowExpr,
+	target: Option<TargetColumn>,
+	field_type: FieldType,
+}
+
+impl Projection {
+	pub(crate) fn bind(
+		expression: &Expression,
+		layout: &RowLayout,
+		target: Option<TargetColumn>,
+		context: &QueryContext,
+	) -> Result<Self, ValueError> {
+		let mut session = eval_context_from_query(context);
+		session.target = target.clone();
+		let expr = RowExpr::bind(expression, layout, &session)?;
+		let bound = expr.field_type()?;
+		let target = target.filter(|target| bound.value_type.as_ref() != Some(&target.column_type()));
+		let field_type = match &target {
+			Some(target) => written_type(&bound, target.column_type()),
+			None => bound,
+		};
+		let fragment = (expression.lazy_fragment())();
+		Ok(Self {
+			fragment,
+			expr,
+			target,
+			field_type,
+		})
+	}
+
+	pub(crate) fn name(&self) -> &str {
+		self.expr.name()
+	}
+
+	pub(crate) fn field_type(&self) -> &FieldType {
+		&self.field_type
+	}
+
+	pub(crate) fn eval(&self, row: &Row, context: &QueryContext, digest: bool) -> Result<Value, ValueError> {
+		let value = self.expr.eval(row, &context.statement)?;
+		match &self.target {
+			Some(target) => cast_written(value, target, &self.fragment, context, digest),
+			None => Ok(value),
+		}
+	}
+}
+
+fn written_type(bound: &FieldType, target: ValueType) -> FieldType {
+	let optional = bound.value_type.as_ref().is_none_or(ValueType::is_option);
+	FieldType::from(match optional && !target.is_option() {
+		true => ValueType::Option(Box::new(target)),
+		false => target,
+	})
+}
+
+fn cast_written(
+	value: Value,
+	target: &TargetColumn,
+	fragment: &Fragment,
+	context: &QueryContext,
+	digest: bool,
+) -> Result<Value, ValueError> {
+	let column = from_one("", value);
+	let view = ColumnView::try_from(&column)?;
+	let target_type = target.column_type();
+	if digest {
+		check_digest_write(&view, &target_type, fragment)?;
+	}
+	let mut session = eval_context_from_query(context);
+	session.target = Some(target.clone());
+	let cast = cast_for_write(&session, &view, target_type, fragment)?;
+	Ok(ColumnView::try_from(&cast)?.get_value(0))
+}
+
+pub(crate) fn write_target(expression: &Expression, source: Option<&ResolvedObject>) -> Option<TargetColumn> {
+	let (Expression::Alias(alias), Some(source)) = (expression, source) else {
+		return None;
+	};
+	let name = alias.alias.name();
+	source.columns().iter().find(|column| column.name == name).map(|column| {
+		TargetColumn::Resolved(ResolvedColumn::new(
+			Fragment::internal(&column.name),
+			source.clone(),
+			column.clone(),
+		))
+	})
+}
+
+pub(crate) fn resolve_enums(
+	expressions: &mut [Expression],
+	source: Option<&ResolvedObject>,
+	context: &QueryContext,
+	rx: &mut Transaction<'_>,
+) -> Result<(), ValueError> {
+	if let Some(source) = source {
+		for expression in expressions {
+			resolve_enum_equality(expression, source, &context.services.catalog, rx, &mut |e| {
+				enum_operand(context, e)
+			})?;
+		}
+	}
+	Ok(())
+}
+
+pub(crate) fn unbound_column(expression: &Expression) -> (String, FieldType) {
+	(display_label(expression).text().to_string(), FieldType::from(ValueType::Any))
+}
+
+pub(crate) fn bind_named(
+	expression: &Expression,
+	layout: &RowLayout,
+	ctx: &EvalContext,
+) -> Result<(RowExpr, (String, FieldType)), ValueError> {
+	let expr = RowExpr::bind(expression, layout, ctx)?;
+	let column = (expr.name().to_string(), expr.field_type()?);
+	Ok((expr, column))
+}
+
+pub(crate) fn no_input_source(
+	expressions: &[Expression],
+	context: &QueryContext,
+	rx: &mut Transaction<'_>,
+) -> Result<(Vec<Expression>, RowLayout, Row), ValueError> {
+	match evaluate_udfs_no_input(expressions, context, rx)? {
+		Some(source) => Ok(source),
+		None => Ok((expressions.to_vec(), RowLayout::empty(), overlay_row([]))),
+	}
+}
 
 pub(crate) struct MapNode {
 	input: Box<dyn QueryNode>,
-	expressions: Vec<Expression>,
-	source: Option<ResolvedObject>,
-	udf_names: Vec<String>,
-	headers: Option<ColumnHeaders>,
-	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
+	projections: Vec<Projection>,
+	system: Vec<RowSlot>,
+	unbound: Option<ValueError>,
+	context: Arc<QueryContext>,
+	layout: RowLayout,
 }
 
 impl MapNode {
-	pub fn new(input: Box<dyn QueryNode>, expressions: Vec<Expression>, source: Option<ResolvedObject>) -> Self {
-		Self {
-			input,
-			expressions,
-			source,
-			udf_names: Vec::new(),
-			headers: None,
-			context: None,
+	#[instrument(name = "volcano::map::compile", level = "trace", skip_all)]
+	pub fn new(
+		input: Box<dyn QueryNode>,
+		mut expressions: Vec<Expression>,
+		source: Option<ResolvedObject>,
+		context: Arc<QueryContext>,
+		rx: &mut Transaction<'_>,
+	) -> Result<Self, ValueError> {
+		resolve_enums(&mut expressions, source.as_ref(), &context, rx)?;
+		let (input, expressions, _) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
+		let input_layout = input.layout();
+		let mut projections = Vec::with_capacity(expressions.len());
+		let mut columns = Vec::with_capacity(expressions.len());
+		let mut unbound = None;
+		for expression in expressions {
+			if unbound.is_some() {
+				columns.push(unbound_column(&expression));
+				continue;
+			}
+			let target = write_target(&expression, context.source.as_ref());
+			match Projection::bind(&expression, input_layout, target, &context) {
+				Ok(projection) => {
+					columns.push((projection.name().to_string(), projection.field_type().clone()));
+					projections.push(projection);
+				}
+				Err(error) => {
+					columns.push(unbound_column(&expression));
+					unbound = Some(error);
+				}
+			}
 		}
+		let mut system = Vec::new();
+		for column in input_layout.columns().iter().filter(|column| column.name.starts_with('#')) {
+			columns.push((column.name.clone(), column.field_type.clone()));
+			system.push(column.slot);
+		}
+		Ok(Self {
+			layout: RowLayout::overlay(columns)?,
+			input,
+			projections,
+			system,
+			unbound,
+			context,
+		})
 	}
 }
 
 impl QueryNode for MapNode {
-	#[instrument(name = "volcano::map::initialize", level = "trace", skip_all)]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		if let Some(source) = self.source.as_ref() {
-			for expr in &mut self.expressions {
-				resolve_enum_equality(expr, source, &ctx.services.catalog, rx, &mut |e| {
-					enum_operand(ctx, e)
-				})?;
-			}
-		}
-		let (input, expressions, udf_names) = UdfEvalNode::wrap_if_needed(
-			mem::replace(&mut self.input, Box::new(NoopNode)),
-			&self.expressions,
-			&ctx.symbols,
-		);
-		self.input = input;
-		self.expressions = expressions;
-		self.udf_names = udf_names;
-
-		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "map")).collect();
-		self.context = Some((Arc::new(ctx.clone()), lowered));
-		self.input.initialize(rx, ctx)?;
-		let column_names = self.expressions.iter().map(display_label).collect();
-		self.headers = Some(match self.input.headers() {
-			Some(input_headers) => with_system_headers(column_names, &input_headers),
-			None => ColumnHeaders {
-				columns: column_names,
-			},
-		});
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
 	#[instrument(name = "volcano::map::next", level = "trace", skip_all)]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "MapNode::next() called before initialize()");
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
 		}
-
-		if let Some(columns) = self.input.next(rx, ctx)? {
-			let stored_ctx = &self.context.as_ref().unwrap().0;
-			let transform_ctx = TransformContext {
-				routines: &ctx.services.routines,
-				runtime_context: &stored_ctx.services.runtime_context,
-				params: &stored_ctx.params,
-				statement: stored_ctx.statement,
-			};
-			let result = self.apply(&transform_ctx, columns)?;
-			let result = strip_udf_columns(result, &self.udf_names)?;
-
-			Ok(Some(result))
-		} else {
-			Ok(None)
+		let Some(row) = self.input.next(rx, ctx)? else {
+			return Ok(None);
+		};
+		let mut values = Vec::with_capacity(self.projections.len() + self.system.len());
+		for projection in &self.projections {
+			values.push(projection.eval(&row, &self.context, false)?);
 		}
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.headers.clone().or(self.input.headers())
-	}
-}
-
-impl Transform for MapNode {
-	fn apply(&self, ctx: &TransformContext, input: RecordBatch) -> Result<RecordBatch, ValueError> {
-		let (stored_ctx, lowered) = self.context.as_ref().expect("MapNode::apply() called before initialize()");
-
-		let row_count = input.num_rows();
-		let session = eval_context_from_transform(ctx, stored_ctx);
-		let mut new_columns = Vec::with_capacity(lowered.len());
-
-		let mut contexts = Vec::with_capacity(lowered.len());
-		for expr in &self.expressions {
-			let mut exec_ctx = Self::eval_context(&session, &input, row_count);
-
-			if let (Expression::Alias(alias_expr), Some(source)) = (expr, &stored_ctx.source) {
-				let alias_name = alias_expr.alias.name();
-				if let Some(table_column) = source.columns().iter().find(|col| col.name == alias_name) {
-					let column_ident = Fragment::internal(&table_column.name);
-					let resolved_column =
-						ResolvedColumn::new(column_ident, source.clone(), table_column.clone());
-					exec_ctx.target = Some(TargetColumn::Resolved(resolved_column));
-				}
-			}
-
-			contexts.push(exec_ctx);
-		}
-
-		let columns = Self::eval_projections(lowered, &contexts)?;
-		for ((expr, exec_ctx), mut column) in self.expressions.iter().zip(&contexts).zip(columns) {
-			if let Some(target_type) = exec_ctx.target.as_ref().map(|t| t.column_type()) {
-				let view = ColumnView::try_from(&column)?;
-				if view.get_type() != target_type {
-					column = cast_for_write(exec_ctx, &view, target_type, &expr.lazy_fragment())?;
-				}
-			}
-
-			new_columns.push(column);
-		}
-
-		Self::assemble(&input, new_columns)
-	}
-}
-
-impl MapNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::map::eval_context")]
-	fn eval_context<'e>(session: &EvalContext<'e>, input: &RecordBatch, row_count: usize) -> EvalContext<'e> {
-		session.with_eval(input.clone(), row_count)
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::map::eval")]
-	fn eval_projections(
-		lowered: &[ResolvedExpr],
-		contexts: &[EvalContext],
-	) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
-		let pairs: Vec<(&ResolvedExpr, &EvalContext)> = lowered.iter().zip(contexts).collect();
-		ResolvedExpr::evaluate_each_in(&pairs)
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::map::assemble")]
-	fn assemble(input: &RecordBatch, new_columns: Vec<(FieldRef, ArrayRef)>) -> Result<RecordBatch, ValueError> {
-		with_user_columns(new_columns, input)
+		values.extend(self.system.iter().map(|slot| row.value(*slot)));
+		Ok(Some(overlay_row(values)))
 	}
 }
 
 pub(crate) struct MapWithoutInputNode {
-	expressions: Vec<Expression>,
-	headers: Option<ColumnHeaders>,
-
-	udf_columns: Option<RecordBatch>,
-	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
+	exprs: Vec<RowExpr>,
+	source: Row,
+	unbound: Option<ValueError>,
+	done: bool,
+	context: Arc<QueryContext>,
+	layout: RowLayout,
 }
 
 impl MapWithoutInputNode {
-	pub fn new(expressions: Vec<Expression>) -> Self {
-		Self {
-			expressions,
-			headers: None,
-			udf_columns: None,
-			context: None,
+	#[instrument(name = "volcano::map::noinput::compile", level = "trace", skip_all)]
+	pub fn new(
+		expressions: Vec<Expression>,
+		context: Arc<QueryContext>,
+		rx: &mut Transaction<'_>,
+	) -> Result<Self, ValueError> {
+		let (expressions, source_layout, source) = no_input_source(&expressions, &context, rx)?;
+		let session = eval_context_from_query(&context);
+		let bind_ctx = session.with_eval_empty();
+		let mut exprs = Vec::with_capacity(expressions.len());
+		let mut columns = Vec::with_capacity(expressions.len());
+		let mut unbound = None;
+		for expression in &expressions {
+			if unbound.is_some() {
+				columns.push(unbound_column(expression));
+				continue;
+			}
+			match bind_named(expression, &source_layout, &bind_ctx) {
+				Ok((expr, column)) => {
+					columns.push(column);
+					exprs.push(expr);
+				}
+				Err(error) => {
+					columns.push(unbound_column(expression));
+					unbound = Some(error);
+				}
+			}
 		}
+		Ok(Self {
+			layout: RowLayout::overlay(columns)?,
+			exprs,
+			source,
+			unbound,
+			done: false,
+			context,
+		})
 	}
 }
 
 impl QueryNode for MapWithoutInputNode {
-	#[instrument(name = "volcano::map::noinput::initialize", level = "trace", skip_all)]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		if let Some((rewritten, udf_cols)) = evaluate_udfs_no_input(&self.expressions, ctx, rx)? {
-			self.expressions = rewritten;
-			self.udf_columns = Some(udf_cols);
-		}
-
-		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "map")).collect();
-		self.context = Some((Arc::new(ctx.clone()), lowered));
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
 	#[instrument(name = "volcano::map::noinput::next", level = "trace", skip_all)]
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "MapWithoutInputNode::next() called before initialize()");
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
 		}
-		let (stored_ctx, lowered) = self.context.as_ref().unwrap();
-
-		if self.headers.is_some() {
+		if self.done {
 			return Ok(None);
 		}
-
-		let session = eval_context_from_query(stored_ctx);
-		let exec_ctx = match &self.udf_columns {
-			Some(udf_cols) => session.with_eval(udf_cols.clone(), 1),
-			None => session.with_eval_empty(),
-		};
-		let columns = ResolvedExpr::evaluate_each(&exec_ctx, &lowered.iter().collect::<Vec<_>>())?;
-
-		let columns = batch(columns)?;
-		self.headers = Some(ColumnHeaders::from_batch(&columns));
-		Ok(Some(columns))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.headers.clone()
+		self.done = true;
+		let values = self
+			.exprs
+			.iter()
+			.map(|expr| expr.eval(&self.source, &self.context.statement))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Some(overlay_row(values)))
 	}
 }

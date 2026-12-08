@@ -11,15 +11,9 @@ use reifydb_core::{
 		config::{ConfigKey, GetConfig},
 		policy::{DataOp, PolicyTargetType},
 	},
-	internal_error,
 	value::{
 		batch::batch,
-		column::{
-			builder::ColumnBuilder,
-			cast::{cast_column_data, cast_value, convert::TargetConvert},
-			factory,
-			write::{check_digest_write, check_digest_write_type},
-		},
+		column::{builder::ColumnBuilder, cast::cast_value, factory, write::check_digest_write_type},
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
@@ -32,15 +26,16 @@ use reifydb_value::{
 	return_error,
 	value::{
 		Value,
-		column_view::ColumnView,
 		dictionary::DictionaryEntryId,
 		identity::IdentityId,
-		system_columns::{column_view, user_columns},
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
-use super::returning::evaluate_returning;
+use super::{
+	input::drain_rows,
+	returning::{ImageRows, evaluate_returning},
+};
 use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::dictionary::DictionaryOperations,
@@ -48,7 +43,8 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			query::{QueryContext, QueryNode, query_budget},
+			layout::{RowLayout, overlay_row},
+			query::{QueryContext, query_budget},
 		},
 	},
 };
@@ -83,49 +79,59 @@ pub(crate) fn insert_dictionary(
 		statement: txn.context().statement,
 	});
 
-	let mut input_node = compile(*plan.input, txn, execution_context.clone());
-
-	input_node.initialize(txn, &execution_context)?;
-
+	let mut input_node = compile(*plan.input, txn, execution_context.clone())?;
+	let input = drain_rows(&mut input_node, txn, &execution_context)?;
+	let layout = input_node.layout();
 	let mut values: Vec<Value> = Vec::new();
-	let mut mutable_context = (*execution_context).clone();
-
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		PolicyEvaluator::new(services, symbols).enforce_write_policies(
+	if !input.is_empty() {
+		let evaluator = PolicyEvaluator::new(services, symbols);
+		if let Some(compiled) = evaluator.compile_write_policies(
 			txn,
 			namespace_name,
 			dictionary_name,
 			DataOp::Insert,
-			&columns,
 			PolicyTargetType::Dictionary,
-		)?;
-
-		let source_column = match column_view(&columns, "value")? {
-			Some(view) => Some(view),
-			None => user_columns(&columns)
-				.next()
-				.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
-				.transpose()?,
+		)? {
+			let policies = evaluator.bind_rows(&compiled, layout, txn.identity(), false);
+			for row in &input {
+				policies.enforce(row)?;
+			}
+		}
+		let source = match layout.position("value") {
+			Some(index) => Some(layout.columns()[index].slot),
+			None => layout.user_columns().next().map(|column| column.slot),
 		};
-		if let Some(source) = &source_column {
-			values.extend(cast_to_dictionary_type(source, &dictionary.value_type)?);
+		if let Some(slot) = source {
+			for row in &input {
+				let value = row.value(slot);
+				if !matches!(value, Value::None { .. }) {
+					values.push(coerce_value_to_dictionary_type(value, &dictionary.value_type)?);
+				}
+			}
 		}
 	}
 
 	let ids = txn.intern_values(&dictionary, values.clone())?;
 
 	if let Some(returning_exprs) = &plan.returning {
-		let id_column = build_id_column(&ids, dictionary.id_type)?;
-		let value_column = build_value_column(&values, dictionary.value_type);
-		let columns = batch(vec![id_column, value_column])?;
-		return evaluate_returning(
-			services,
-			symbols,
-			returning_exprs,
-			columns,
-			caller,
-			&txn.context().statement,
-		);
+		let images = ImageRows {
+			layout: RowLayout::overlay([
+				("id".to_string(), FieldType::from(dictionary.id_type.clone())),
+				("value".to_string(), FieldType::from(dictionary.value_type.clone())),
+			])?,
+			rows: ids
+				.iter()
+				.zip(&values)
+				.map(|(id, value)| {
+					Ok(overlay_row([
+						cast_value(Value::Uint128(id.to_u128()), &dictionary.id_type)?,
+						value.clone(),
+					]))
+				})
+				.collect::<Result<_, ValueError>>()?,
+		};
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 
 	if ids.is_empty() {
@@ -146,33 +152,6 @@ pub(crate) fn insert_dictionary(
 		id_column,
 		value_column,
 	])
-}
-
-fn cast_to_dictionary_type(source: &ColumnView<'_>, target_type: &ValueType) -> Result<Vec<Value>, ValueError> {
-	let defined: Vec<Value> = source.iter().filter(|value| !matches!(value, Value::None { .. })).collect();
-	if defined.is_empty() {
-		return Ok(defined);
-	}
-	let mut compact = ColumnBuilder::with_capacity(source.base_type(), defined.len());
-	for value in &defined {
-		compact.push_value(value.clone());
-	}
-	let compact = compact.finish(source.field.name());
-	let compact = ColumnView::try_from(&compact)?;
-	let convert = TargetConvert {
-		target: None,
-	};
-	let cast = check_digest_write(&compact, target_type, || Fragment::None)
-		.and_then(|()| cast_column_data(convert, &compact, target_type.clone(), || Fragment::None));
-	match cast {
-		Ok(cast) => Ok(ColumnView::try_from(&cast)?.iter().collect()),
-		Err(_) => {
-			for value in defined {
-				coerce_value_to_dictionary_type(value, target_type)?;
-			}
-			Err(internal_error!("a dictionary column cast failed where every value cast passes"))
-		}
-	}
 }
 
 fn coerce_value_to_dictionary_type(value: Value, target_type: &ValueType) -> Result<Value, ValueError> {

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
@@ -16,7 +19,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	partition::{BatchPartitions, partitions_of_batch},
+	partition::BatchPartitions,
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
@@ -26,17 +29,16 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	reifydb_assertions,
-	value::{
-		column_view::ColumnView, identity::IdentityId, partition::Partition, row_number::RowNumber,
-		value_type::ValueType,
-	},
+	value::{identity::IdentityId, partition::Partition, row_number::RowNumber, value_type::ValueType},
 };
 
 use crate::{
 	error::EngineError,
 	vm::{
-		instruction::dml::{columns::CastColumns, context::SeriesTarget},
+		instruction::dml::{
+			columns::{CastRows, partition_value},
+			context::SeriesTarget,
+		},
 		services::Services,
 		volcano::query::{QueryContext, query_budget},
 	},
@@ -83,39 +85,40 @@ pub(crate) fn generate_partition_keys(
 	Ok(())
 }
 
-pub(crate) fn series_batch_partitions(
+pub(crate) fn series_row_partitions(
 	series: &Series,
-	cast: &CastColumns,
-	key: Option<&ColumnView<'_>>,
+	cast: &CastRows,
+	keys: Option<&[u64]>,
 ) -> Result<BatchPartitions, ValueError> {
 	let indices = series_partition_indices(series)?;
 	if indices.is_empty() {
 		return Ok(BatchPartitions::default());
 	}
 	let key_column = series.key.column();
-	let views = indices
-		.iter()
-		.map(|&index| match (series.columns[index].name == key_column, key) {
-			(true, Some(key)) => Ok(key.clone()),
-			(true, None) => Err(internal_error!(
-				"series {} is partitioned by its key {} but no key column was given",
-				series.name,
-				key_column
-			)),
-			(false, _) => cast.view(index),
-		})
-		.collect::<Result<Vec<_>, ValueError>>()?;
-	let batch = partitions_of_batch(&views);
-	reifydb_assertions! {
-		for (partition, values) in &batch.distinct {
-			assert_eq!(
-				reifydb_core::partition::partition_of(&series.columns, &series.partition_by, values),
-				*partition,
-				"a batch partition must hash its values like the row-at-a-time partition"
-			);
+	let mut seen: HashSet<Partition> = HashSet::new();
+	let mut partitions = BatchPartitions::default();
+	for row in 0..cast.len() {
+		let mut values = Vec::with_capacity(indices.len());
+		for &index in &indices {
+			values.push(match (series.columns[index].name == key_column, keys) {
+				(true, Some(keys)) => series.key_from_u64(keys[row]),
+				(true, None) => {
+					return Err(internal_error!(
+						"series {} is partitioned by its key {} but no key column was given",
+						series.name,
+						key_column
+					));
+				}
+				(false, _) => partition_value(cast.value(row, index)),
+			});
 		}
+		let partition = Partition::of(&values);
+		if seen.insert(partition) {
+			partitions.distinct.push((partition, values));
+		}
+		partitions.rows.push(partition);
 	}
-	Ok(batch)
+	Ok(partitions)
 }
 
 pub(crate) struct AssignedKeys {

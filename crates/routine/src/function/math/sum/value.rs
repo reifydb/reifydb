@@ -9,7 +9,7 @@ use reifydb_value::{
 		Value,
 		constraint::precision::Precision,
 		decimal::Decimal,
-		value_type::{ValueType, input_types::InputTypes},
+		value_type::{ValueType, field::FieldType, input_types::InputTypes},
 	},
 };
 
@@ -118,6 +118,22 @@ pub(crate) fn fitted(value_type: &ValueType, value: Value) -> Value {
 		) => Value::Decimal(stored(scale.value(), value)),
 		(_, value) => value,
 	}
+}
+
+pub(crate) fn accumulator_field(
+	input: &FieldType,
+	untyped: ValueType,
+	output: impl FnOnce(ValueType) -> ValueType,
+) -> FieldType {
+	let (bare, optional) = match &input.value_type {
+		Some(value_type) => (value_type.inner_type().clone(), value_type.is_option()),
+		None => (untyped, true),
+	};
+	let value_type = output(bare);
+	FieldType::from(match optional {
+		true => ValueType::Option(Box::new(value_type)),
+		false => value_type,
+	})
 }
 
 pub(crate) fn optional_if_none(value_type: ValueType, values: &[(GroupId, Value)]) -> ValueType {

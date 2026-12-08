@@ -7,8 +7,9 @@ use std::collections::VecDeque;
 #[cfg(not(reifydb_single_threaded))]
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::column::headers::ColumnHeaders;
+use reifydb_codec::row::view::Row;
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_core::internal_error;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_evaluate::stack::Variable;
 use reifydb_transaction::transaction::Transaction;
@@ -19,88 +20,84 @@ use tracing::instrument;
 #[cfg(not(reifydb_single_threaded))]
 use {reifydb_core::value::batch::scalar::is_scalar, reifydb_core::value::batch::scalar::scalar_value};
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+#[cfg(not(reifydb_single_threaded))]
+use crate::vm::volcano::border::split_batch;
+use crate::vm::volcano::{
+	layout::RowLayout,
+	query::{QueryContext, QueryNode},
+};
 
-#[allow(dead_code)]
 pub(crate) struct RemoteFetchNode {
-	address: String,
-	token: Option<String>,
-	remote_rql: String,
-	variable_names: Vec<String>,
-	batches: VecDeque<RecordBatch>,
-	headers: Option<ColumnHeaders>,
+	layout: RowLayout,
+	rows: VecDeque<Row>,
 }
 
 impl RemoteFetchNode {
-	pub fn new(address: String, token: Option<String>, remote_rql: String, variable_names: Vec<String>) -> Self {
-		Self {
-			address,
-			token,
-			remote_rql,
-			variable_names,
-			batches: VecDeque::new(),
-			headers: None,
+	#[cfg_attr(reifydb_single_threaded, allow(unused_variables, unused_mut))]
+	pub fn new(
+		address: String,
+		token: Option<String>,
+		remote_rql: String,
+		variable_names: Vec<String>,
+		ctx: &QueryContext,
+	) -> Result<Self, ValueError> {
+		let mut node = Self {
+			layout: RowLayout::empty(),
+			rows: VecDeque::new(),
+		};
+		#[cfg(not(reifydb_single_threaded))]
+		if let Some(ref registry) = ctx.services.remote_registry {
+			let mut named_params: HashMap<String, Value> = HashMap::new();
+			for var_name in &variable_names {
+				if let Some(Variable::Columns {
+					batch,
+				}) = ctx.symbols.get(var_name) && is_scalar(batch)
+				{
+					named_params.insert(var_name.clone(), scalar_value(batch)?);
+				}
+			}
+
+			let params = if named_params.is_empty() {
+				ctx.params.clone()
+			} else if let Params::Named(ref existing) = ctx.params {
+				let mut merged = named_params;
+				for (k, v) in existing.iter() {
+					merged.insert(k.clone(), v.clone());
+				}
+				Params::Named(Arc::new(merged))
+			} else {
+				Params::Named(Arc::new(named_params))
+			};
+
+			let frames = registry.forward_query(&address, &remote_rql, params, token.as_deref())?;
+
+			for (index, frame) in frames.into_iter().enumerate() {
+				let (layout, rows) = split_batch(&frame.batch)?;
+				match index {
+					0 => node.layout = layout,
+					_ if layout != node.layout => {
+						return Err(internal_error!(
+							"remote frame {} of {} differs in columns from the first frame",
+							index,
+							address
+						));
+					}
+					_ => {}
+				}
+				node.rows.extend(rows);
+			}
 		}
+		Ok(node)
 	}
 }
 
 impl QueryNode for RemoteFetchNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::scan::remote::initialize")]
-	fn initialize<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &QueryContext) -> Result<(), ValueError> {
-		#[cfg(not(reifydb_single_threaded))]
-		{
-			if let Some(ref registry) = _ctx.services.remote_registry {
-				let mut named_params: HashMap<String, Value> = HashMap::new();
-				for var_name in &self.variable_names {
-					if let Some(Variable::Columns {
-						batch,
-					}) = _ctx.symbols.get(var_name) && is_scalar(batch)
-					{
-						named_params.insert(var_name.clone(), scalar_value(batch)?);
-					}
-				}
-
-				let params = if named_params.is_empty() {
-					_ctx.params.clone()
-				} else if let Params::Named(ref existing) = _ctx.params {
-					let mut merged = named_params;
-					for (k, v) in existing.iter() {
-						merged.insert(k.clone(), v.clone());
-					}
-					Params::Named(Arc::new(merged))
-				} else {
-					Params::Named(Arc::new(named_params))
-				};
-
-				let frames = registry.forward_query(
-					&self.address,
-					&self.remote_rql,
-					params,
-					self.token.as_deref(),
-				)?;
-
-				for frame in frames {
-					let batch = frame.batch;
-					if self.headers.is_none() {
-						self.headers = Some(ColumnHeaders::from_batch(&batch));
-					}
-					self.batches.push_back(batch);
-				}
-			}
-		}
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::remote::next")]
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		Ok(self.batches.pop_front())
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.headers.clone()
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		Ok(self.rows.pop_front())
 	}
 }

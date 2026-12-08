@@ -7,15 +7,13 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::row::{bytes::EncodedBytes, ringbuffer::EncodedRingBufferRow, shape::RowShape};
+use reifydb_codec::row::{bytes::EncodedBytes, ringbuffer::EncodedRingBufferRow, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
 		catalog::{
-			column::Column, dictionary::Dictionary, object::ObjectId, ringbuffer::PartitionedMetadata,
-			storage::StorageId, view::View,
+			column::Column, object::ObjectId, ringbuffer::PartitionedMetadata, storage::StorageId,
+			view::View,
 		},
 		resolved::{buffer::ResolvedRingBuffer, view::ResolvedView},
 	},
@@ -26,30 +24,23 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	partition::{partition_col_indices, registry_values},
-	value::{
-		batch::{batch, encoded::append_rows},
-		column::{builder::ColumnBuilder, headers::ColumnHeaders},
-	},
 };
 use reifydb_flow::writer::ring::{collect_ring_rows, ring_row_range};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		datetime::DateTime,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, with_system_column},
-		value_type::ValueType,
-	},
+	value::{datetime::DateTime, partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
 use super::{
-	super::decode_dictionary_columns, empty_scan, guard_view_read, partition_array, scan_headers,
-	source_system_columns,
+	guard_view_read, source_system_columns,
+	stored::{Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries, system_stamps},
 };
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::{
+	layout::RowLayout,
+	query::{QueryContext, QueryNode},
+};
 
 const MERGE_WINDOW: usize = 64;
 
@@ -70,6 +61,39 @@ impl RingSource {
 			Some(partition) => PartitionedRowKey::new(self.storage, partition, row).into(),
 			None => RowKey::new(self.storage, row).into(),
 		}
+	}
+
+	fn list_partitions(
+		&self,
+		txn: &mut Transaction<'_>,
+		ctx: &QueryContext,
+	) -> Result<Vec<PartitionedMetadata>, ValueError> {
+		let catalog = &ctx.services.catalog;
+		let found = match self.only {
+			Some(partition) => {
+				catalog.find_ringbuffer_partition(txn, self.storage, partition)?.into_iter().collect()
+			}
+			None => catalog.list_ringbuffer_partitions(txn, self.storage)?,
+		};
+		let mut listed: Vec<PartitionedMetadata> =
+			found.into_iter().filter(|listed| !listed.metadata.is_empty()).collect();
+		if let Some(object) = self.registry
+			&& listed.len() > 1
+		{
+			let keys: Vec<TaggedKey> = listed
+				.iter()
+				.map(|listed| PartitionKey::new(object, listed.partition.unwrap_or_default()).into())
+				.collect();
+			let values: Vec<_> = txn
+				.get(&keys)?
+				.into_iter()
+				.map(|row| row.map(|row| registry_values(&row.bytes)).unwrap_or_default())
+				.collect();
+			let mut ordered: Vec<_> = values.into_iter().zip(listed).collect();
+			ordered.sort_by(|left, right| left.0.cmp(&right.0));
+			listed = ordered.into_iter().map(|(_, listed)| listed).collect();
+		}
+		Ok(listed)
 	}
 
 	fn oldest(
@@ -170,22 +194,18 @@ pub struct RingBufferScan {
 	source: RingSource,
 	partitions: Vec<PartitionedMetadata>,
 	current_partition_index: usize,
-	headers: ColumnHeaders,
-	shape: Option<RowShape>,
-	storage_types: Vec<ValueType>,
-	dictionaries: Vec<Option<(Dictionary, ValueType)>>,
+	stored: StoredRows,
+	ready: VecDeque<Row>,
 	current_partition_rows: Vec<(RowNumber, EncodedBytes)>,
 	current_partition_cursor: usize,
 	current_partition_loaded: bool,
 	finished: bool,
-	produced: bool,
-	context: Option<Arc<QueryContext>>,
-	initialized: bool,
+	context: Arc<QueryContext>,
+	opened: bool,
 	system_columns: Vec<SystemColumn>,
 	newest_first: bool,
 	oldest_first: bool,
 	merge: Option<OldestFirstMerge>,
-	keep_dictionary_ids: bool,
 }
 
 impl RingBufferScan {
@@ -241,47 +261,30 @@ impl RingBufferScan {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		let mut storage_types = Vec::with_capacity(source.columns.len());
-		let mut dictionaries = Vec::with_capacity(source.columns.len());
-		for col in &source.columns {
-			match col.dictionary_id {
-				Some(dict_id) => match context.services.catalog.find_dictionary(rx, dict_id)? {
-					Some(dict) => {
-						storage_types.push(ValueType::DictionaryId);
-						dictionaries.push(Some((dict, col.constraint.get_type())));
-					}
-					None => {
-						storage_types.push(col.constraint.get_type());
-						dictionaries.push(None);
-					}
-				},
-				None => {
-					storage_types.push(col.constraint.get_type());
-					dictionaries.push(None);
-				}
-			}
+		if let Some(view) = &source.view {
+			guard_view_read(view, rx, &context.services)?;
 		}
-		let headers = scan_headers(source.columns.iter().map(|col| col.name.as_str()), &system_columns);
+		let dictionaries = find_dictionaries(&source.columns, &context, rx)?;
+		let mut entries = stored_entries(&source.columns, 0, stored_reads(&source.columns, dictionaries))?;
+		entries.extend(system_entries(&system_columns));
+		let stored = StoredRows::new(format!("ring {}", source.name), entries)?;
+		let partitions = source.list_partitions(rx, &context)?;
 		Ok(Self {
 			source,
-			partitions: Vec::new(),
+			partitions,
 			current_partition_index: 0,
-			headers,
-			shape: None,
-			storage_types,
-			dictionaries,
+			stored,
+			ready: VecDeque::new(),
 			current_partition_rows: Vec::new(),
 			current_partition_cursor: 0,
 			current_partition_loaded: false,
 			finished: false,
-			produced: false,
-			context: Some(context),
-			initialized: false,
+			context,
+			opened: false,
 			system_columns,
 			newest_first,
 			oldest_first: false,
 			merge: None,
-			keep_dictionary_ids: false,
 		})
 	}
 
@@ -292,65 +295,14 @@ impl RingBufferScan {
 	}
 
 	pub(crate) fn keep_dictionary_ids(mut self) -> Self {
-		self.keep_dictionary_ids = true;
+		self.stored.keep_dictionary_ids();
 		self
 	}
 
 	pub(crate) fn exhausted(mut self) -> Self {
 		self.partitions = Vec::new();
-		self.initialized = true;
+		self.merge = None;
 		self
-	}
-
-	fn get_or_load_shape(&mut self, rx: &mut Transaction, first: &EncodedBytes) -> Result<RowShape, ValueError> {
-		if let Some(shape) = &self.shape {
-			return Ok(shape.clone());
-		}
-		let fingerprint = EncodedRingBufferRow::view(first).fingerprint();
-		let stored_ctx = self.context.as_ref().expect("RingBufferScan context not set");
-		let shape = stored_ctx.services.catalog.get_or_load_row_shape(fingerprint, rx)?.ok_or_else(|| {
-			internal_error!(
-				"RowShape with fingerprint {:?} not found for ring {}",
-				fingerprint,
-				self.source.name
-			)
-		})?;
-		self.shape = Some(shape.clone());
-		Ok(shape)
-	}
-
-	fn list_partitions(
-		&self,
-		txn: &mut Transaction<'_>,
-		ctx: &QueryContext,
-	) -> Result<Vec<PartitionedMetadata>, ValueError> {
-		let catalog = &ctx.services.catalog;
-		let found = match self.source.only {
-			Some(partition) => catalog
-				.find_ringbuffer_partition(txn, self.source.storage, partition)?
-				.into_iter()
-				.collect(),
-			None => catalog.list_ringbuffer_partitions(txn, self.source.storage)?,
-		};
-		let mut listed: Vec<PartitionedMetadata> =
-			found.into_iter().filter(|listed| !listed.metadata.is_empty()).collect();
-		if let Some(object) = self.source.registry
-			&& listed.len() > 1
-		{
-			let keys: Vec<TaggedKey> = listed
-				.iter()
-				.map(|listed| PartitionKey::new(object, listed.partition.unwrap_or_default()).into())
-				.collect();
-			let values: Vec<_> = txn
-				.get(&keys)?
-				.into_iter()
-				.map(|row| row.map(|row| registry_values(&row.bytes)).unwrap_or_default())
-				.collect();
-			let mut ordered: Vec<_> = values.into_iter().zip(listed).collect();
-			ordered.sort_by(|left, right| left.0.cmp(&right.0));
-			listed = ordered.into_iter().map(|(_, listed)| listed).collect();
-		}
-		Ok(listed)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::ringbuffer::load_partition")]
@@ -396,87 +348,54 @@ impl RingBufferScan {
 		}
 		Ok(drained)
 	}
-
-	fn storage_columns(&self) -> Vec<(FieldRef, ArrayRef)> {
-		self.source
-			.columns
-			.iter()
-			.enumerate()
-			.map(|(idx, col)| {
-				ColumnBuilder::with_capacity(self.storage_types[idx].clone(), 0).finish(&col.name)
-			})
-			.collect()
-	}
-
-	fn empty_columns(&self) -> Vec<(FieldRef, ArrayRef)> {
-		self.source
-			.columns
-			.iter()
-			.map(|col| ColumnBuilder::with_capacity(col.constraint.get_type(), 0).finish(&col.name))
-			.collect()
-	}
 }
 
 impl QueryNode for RingBufferScan {
-	#[instrument(name = "volcano::scan::ringbuffer::initialize", level = "trace", skip_all)]
-	fn initialize<'a>(&mut self, txn: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		if let Some(view) = &self.source.view {
-			guard_view_read(view, txn, &ctx.services)?;
-		}
-		if !self.initialized {
-			self.partitions = self.list_partitions(txn, ctx)?;
-			if self.oldest_first && self.partitions.len() > 1 {
-				self.merge = Some(OldestFirstMerge::open(txn, &self.source, &self.partitions)?);
-			}
-			self.initialized = true;
-		}
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		self.stored.layout()
 	}
 
 	#[instrument(name = "volcano::scan::ringbuffer::next", level = "trace", skip_all)]
-	fn next<'a>(
-		&mut self,
-		txn: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		if self.finished {
-			return Ok(None);
+	fn next<'a>(&mut self, txn: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		loop {
+			if let Some(row) = self.ready.pop_front() {
+				return Ok(Some(row));
+			}
+			if self.finished {
+				return Ok(None);
+			}
+			self.fetch(txn)?;
 		}
-		let batch_size = self.context.as_ref().expect("RingBufferScan context not set").batch_size as usize;
+	}
+}
+
+impl RingBufferScan {
+	#[instrument(name = "volcano::scan::ringbuffer::fetch", level = "trace", skip_all)]
+	fn fetch(&mut self, txn: &mut Transaction<'_>) -> Result<(), ValueError> {
+		if !self.opened {
+			self.opened = true;
+			if self.oldest_first && self.partitions.len() > 1 {
+				self.merge = Some(OldestFirstMerge::open(txn, &self.source, &self.partitions)?);
+			}
+		}
+		let batch_size = self.context.batch_size as usize;
 		let drained = match self.merge.as_mut() {
 			Some(merge) => merge.next(txn, &self.source, batch_size)?,
 			None => self.drain_batch(txn, batch_size)?,
 		};
-
 		if drained.is_empty() {
 			self.finished = true;
-			if self.produced {
-				return Ok(None);
-			}
-			return Ok(Some(empty_scan(self.empty_columns(), &self.system_columns)?));
+			return Ok(());
 		}
-		self.produced = true;
-
-		let mut partitions = Vec::with_capacity(drained.len());
-		let mut row_numbers = Vec::with_capacity(drained.len());
-		let mut rows = Vec::with_capacity(drained.len());
-		for (partition, rn, row) in drained {
-			partitions.push(partition.unwrap_or_default());
-			row_numbers.push(rn);
-			rows.push(row);
+		let mut fetched = Vec::with_capacity(drained.len());
+		for (partition, row_number, bytes) in drained {
+			fetched.push(Fetched {
+				bytes,
+				row_number,
+				stamps: system_stamps(&self.system_columns, row_number, partition, None)?,
+			});
 		}
-		let shape = self.get_or_load_shape(txn, &rows[0])?;
-		let mut columns = append_rows(batch(self.storage_columns())?, &shape, rows, row_numbers)?;
-		if self.system_columns.contains(&SystemColumn::Partitions) {
-			columns = with_system_column(columns, SystemColumn::Partitions, partition_array(&partitions))?;
-		}
-		if self.keep_dictionary_ids {
-			return Ok(Some(columns));
-		}
-		Ok(Some(decode_dictionary_columns(columns, &self.dictionaries, txn)?))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		Some(self.headers.clone())
+		self.ready = self.stored.rows(txn, &self.context, fetched)?;
+		Ok(())
 	}
 }

@@ -40,9 +40,9 @@ type Run = fn(
 
 pub(crate) struct Scalar {
 	run: Run,
-	left: ValueType,
-	right: ValueType,
-	target: ValueType,
+	pub(crate) left: ValueType,
+	pub(crate) right: ValueType,
+	pub(crate) target: ValueType,
 }
 
 pub(crate) enum Arith {
@@ -342,7 +342,7 @@ impl Arith {
 	}
 }
 
-fn out_of_range(target: ValueType, fragment: &Fragment) -> ValueError {
+pub(crate) fn out_of_range(target: ValueType, fragment: &Fragment) -> ValueError {
 	TypeError::NumberOutOfRange {
 		target,
 		fragment: fragment.clone(),
@@ -432,7 +432,7 @@ pub(crate) fn prefix_value(
 	}))
 }
 
-enum Whole {
+pub(crate) enum Whole {
 	Signed(i128),
 	Unsigned(u128),
 }
@@ -457,7 +457,7 @@ impl Whole {
 		})
 	}
 
-	fn order(&self, other: &Whole) -> Ordering {
+	pub(crate) fn order(&self, other: &Whole) -> Ordering {
 		match (self, other) {
 			(Whole::Signed(left), Whole::Signed(right)) => left.cmp(right),
 			(Whole::Unsigned(left), Whole::Unsigned(right)) => left.cmp(right),

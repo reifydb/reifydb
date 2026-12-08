@@ -21,7 +21,6 @@ use reifydb_value::{
 
 use crate::{
 	error::CoreError,
-	interface::catalog::column::Column as CatalogColumn,
 	internal_error,
 	value::column::{builder::ColumnBuilder, factory::from_one},
 };
@@ -30,7 +29,6 @@ pub mod encoded;
 pub mod group;
 pub mod scalar;
 pub mod select;
-pub mod size;
 
 pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> Result<RecordBatch, ValueError> {
 	let row_count = columns.first().map_or(0, |(_, array)| array.len());
@@ -139,13 +137,6 @@ pub fn try_from_records(param: &str, records: &[Value]) -> Result<RecordBatch, V
 
 	let name_refs: Vec<&str> = names.iter().map(String::as_str).collect();
 	from_rows(&name_refs, &rows)
-}
-
-pub fn empty_for(columns: &[CatalogColumn]) -> Result<RecordBatch, ValueError> {
-	batch(columns
-		.iter()
-		.map(|column| ColumnBuilder::with_capacity(column.constraint.get_type(), 0).finish(&column.name))
-		.collect())
 }
 
 pub fn views(batch: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {

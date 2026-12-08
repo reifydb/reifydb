@@ -40,7 +40,6 @@ use reifydb_core::{
 	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
-use reifydb_policy::enforce::CompiledWritePolicies;
 use reifydb_rql::nodes::mutate::UpdateTableNode;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -49,25 +48,18 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	return_error,
-	value::{
-		Value,
-		identity::IdentityId,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{partitions, row_numbers, user_columns},
-	},
+	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 
 use super::{
-	columns::{ColumnPipeline, input_views, intern_dictionary_columns, sumtype_variant_tags},
+	columns::{
+		CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, row_partitions, sumtype_variant_tags,
+	},
 	context::{TableTarget, WriteExecCtx},
 	event_time::reject_event_time_assignment,
+	input::{RowAddress, drain_rows, unknown_column},
 	primary_key::{self, PrimaryKeyEncoder},
-	returning::{
-		decode_returning_dictionaries, decode_rows_to_columns, decode_stored_table_rows, evaluate_returning,
-		with_pre_image,
-	},
-	table_insert::cast_partitions,
+	returning::{PreImage, evaluate_returning, image_rows, same_shape_images, table_images},
 };
 use crate::{
 	error::EngineError,
@@ -75,10 +67,7 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::table::{TableOperations, load_stored_shape},
 	vm::{
-		instruction::dml::{
-			coerce::InputFragments,
-			time::{RowTime, populator_index},
-		},
+		instruction::dml::{coerce::InputFragments, time::RowTime},
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -119,8 +108,7 @@ pub(crate) fn update_table(
 	);
 
 	let fragments = InputFragments::of(&input);
-	let mut input_node = compile(*input, txn, Arc::new(context.clone()));
-	input_node.initialize(txn, &context)?;
+	let mut input_node = compile(*input, txn, Arc::new(context.clone()))?;
 
 	let exec = WriteExecCtx {
 		services,
@@ -138,19 +126,11 @@ pub(crate) fn update_table(
 	)?;
 
 	if let Some(returning_exprs) = &returning {
-		let columns = decode_rows_to_columns(&shape, &returned_rows)?;
-		let columns = decode_returning_dictionaries(services, txn, &table.columns, columns)?;
-		let pre_columns = decode_stored_table_rows(&services.catalog, txn, &table, &shape, &pre_rows)?;
-		let pre_columns = decode_returning_dictionaries(services, txn, &table.columns, pre_columns)?;
-		let columns = with_pre_image(columns, &pre_columns)?;
-		return evaluate_returning(
-			services,
-			symbols,
-			returning_exprs,
-			columns,
-			caller,
-			&txn.context().statement,
-		);
+		let posts = same_shape_images(&shape, returned_rows);
+		let pres = table_images(&services.catalog, txn, &table, &shape, pre_rows)?;
+		let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, PreImage::Stored(pres))?;
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 	update_table_result(namespace.name(), &table.name, updated_count)
 }
@@ -210,10 +190,70 @@ fn run_table_update(
 	context: &QueryContext,
 	has_returning: bool,
 ) -> Result<(u64, ReturnedRows, ReturnedRows), ValueError> {
-	let mut updated_count = 0u64;
-	let mut returned_rows: ReturnedRows = Vec::new();
-	let mut pre_rows: ReturnedRows = Vec::new();
-	let mut mutable_context = context.clone();
+	let input = drain_rows(input_node, txn, context)?;
+	if input.is_empty() {
+		return Ok((0, Vec::new(), Vec::new()));
+	}
+	let layout = input_node.layout();
+	let evaluator = PolicyEvaluator::new(exec.services, exec.symbols);
+	let compiled = evaluator.compile_write_policies(
+		txn,
+		target.namespace.name(),
+		&target.table.name,
+		DataOp::Update,
+		PolicyTargetType::Table,
+	)?;
+	if let Some(compiled) = &compiled {
+		let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
+		for row in &input {
+			policies.enforce(row)?;
+		}
+	}
+	if let Some(unknown) = unknown_column(layout, |name| target.table.columns.iter().any(|c| c.name == name)) {
+		return_error!(column_not_found(fragments.column(unknown)));
+	}
+	let address = RowAddress::of(layout);
+	if !address.has_row_number() {
+		return_error!(engine::missing_row_number_column());
+	}
+	let partitioned = !target.table.partition_by.is_empty();
+	if partitioned && !address.has_partition() {
+		return Err(EngineError::MissingPartitionAddress {
+			object: ObjectId::Table(target.table.id),
+			operation: "UPDATE",
+		}
+		.into());
+	}
+
+	let mut row_numbers: Vec<RowNumber> = Vec::with_capacity(input.len());
+	let mut sidecar_partitions: Vec<Option<Partition>> = Vec::with_capacity(input.len());
+	for row in &input {
+		row_numbers.push(address.row_number(row)?);
+		sidecar_partitions.push(address.partition(row)?);
+	}
+	let row_keys: Vec<TaggedKey> = row_numbers
+		.iter()
+		.zip(&sidecar_partitions)
+		.map(|(&row_number, &partition)| row_key_from_partition(target.table.id, partition, row_number))
+		.collect();
+	let old_rows: Vec<EncodedBytes> =
+		txn.get(&row_keys)?.into_iter().map(|row| row.expect("bytes must exist for update").bytes).collect();
+	if let Some(compiled) = compiled.as_ref().filter(|compiled| compiled.reads_row()) {
+		let olds = table_images(
+			&exec.services.catalog,
+			txn,
+			target.table,
+			shape,
+			row_numbers.iter().copied().zip(old_rows.iter().cloned()),
+		)?;
+		let images =
+			image_rows(&exec.services.catalog, txn, shape, &target.table.columns, olds, PreImage::Omitted)?;
+		let policies = evaluator.bind_rows(compiled, &images.layout, txn.identity(), true);
+		for row in &images.rows {
+			policies.enforce(row)?;
+		}
+	}
+
 	let variant_tags = sumtype_variant_tags(&exec.services.catalog, txn, &target.table.columns)?;
 	let pipeline = ColumnPipeline {
 		columns: &target.table.columns,
@@ -223,192 +263,94 @@ fn run_table_update(
 		context,
 		variant_tags: &variant_tags,
 	};
+	let slots = input_slots(layout, &target.table.columns);
+	let mut cast = CastRows::default();
+	for row in &input {
+		pipeline.cast_row(row, &slots, &mut cast)?;
+	}
+	intern_dictionary_columns(&exec.services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
+	let now = exec.services.runtime_context.clock.now();
+	let times = RowTime::new(&target.table.name, &target.table.time, shape);
+	let new_partitions = row_partitions(&target.table.columns, &target.table.partition_by, cast.rows()).rows;
+
 	let pk_def = primary_key::get_primary_key(&exec.services.catalog, txn, target.table)?;
 	let mut encoder: Option<PrimaryKeyEncoder> = None;
-	let populator = populator_index(&target.table.time, shape);
-	let evaluator = PolicyEvaluator::new(exec.services, exec.symbols);
-	let mut policies: Option<Option<CompiledWritePolicies>> = None;
+	let mut rotation = KeyRotation::default();
+	let mut prepared_rows: Vec<EncodedTableRowBuilder> = Vec::with_capacity(cast.len());
+	let mut partitions_out: Vec<Partition> = Vec::with_capacity(cast.len());
+	let mut pre_by_row: HashMap<RowNumber, EncodedBytes> = HashMap::new();
+	for (row_idx, &row_number) in row_numbers.iter().enumerate() {
+		let mut row = shape.allocate_table();
+		cast.write(shape, row_idx, &mut row);
+		let partition = sidecar_partitions[row_idx];
 
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		if columns.num_rows() == 0 {
-			continue;
-		}
-		if policies.is_none() {
-			policies = Some(evaluator.compile_write_policies(
-				txn,
-				target.namespace.name(),
-				&target.table.name,
-				DataOp::Update,
-				PolicyTargetType::Table,
-			)?);
-		}
-		let compiled = policies.as_ref().and_then(Option::as_ref);
-		if let Some(compiled) = compiled {
-			evaluator.enforce_compiled(compiled, txn.identity(), &columns)?;
-		}
-		if let Some((unknown, _)) = user_columns(&columns)
-			.find(|(field, _)| !target.table.columns.iter().any(|c| &c.name == field.name()))
-		{
-			return_error!(column_not_found(fragments.column(unknown.name())));
-		}
-
-		if row_numbers(&columns)?.is_empty() {
-			return_error!(engine::missing_row_number_column());
-		}
-
-		let partitioned = !target.table.partition_by.is_empty();
-		if partitioned && partitions(&columns)?.len() != columns.num_rows() {
-			return Err(EngineError::MissingPartitionAddress {
-				object: ObjectId::Table(target.table.id),
-				operation: "UPDATE",
-			}
-			.into());
-		}
-
-		let row_numbers: Vec<RowNumber> = row_numbers(&columns)?.to_vec();
-		let sidecar_partitions: Vec<Partition> = partitions(&columns)?;
-		let row_count = columns.num_rows();
-		let row_keys: Vec<TaggedKey> = row_numbers
-			.iter()
-			.enumerate()
-			.map(|(row_idx, &row_number)| {
-				row_key_from_partition(
-					target.table.id,
-					sidecar_partitions.get(row_idx).copied(),
-					row_number,
-				)
-			})
-			.collect();
-		let old_rows: Vec<EncodedBytes> = txn
-			.get(&row_keys)?
-			.into_iter()
-			.map(|row| row.expect("bytes must exist for update").bytes)
-			.collect();
-		enforce_old_row_policies(exec, txn, target, shape, &row_numbers, &old_rows, compiled)?;
-
-		let inputs = input_views(&columns, &target.table.columns)?;
-		let mut batches = [pipeline.cast_target_columns(&inputs, row_count, None)?];
-		intern_dictionary_columns(
-			&exec.services.catalog,
-			txn,
-			pipeline.columns,
-			pipeline.series_key,
-			&mut batches,
-		)?;
-		let mut rows: Vec<EncodedTableRowBuilder> = (0..row_count).map(|_| shape.allocate_table()).collect();
-		batches[0].write(shape, &mut rows)?;
-		let now = exec.services.runtime_context.clock.now();
-		let times = RowTime::new(
-			&target.table.name,
-			&target.table.time,
-			shape,
-			populator.map(|index| batches[0].view(index)).transpose()?,
-		);
-
-		let new_partitions =
-			cast_partitions(&target.table.columns, &target.table.partition_by, &batches[0])?.rows;
-		let mut rotation = KeyRotation::default();
-		let mut prepared_rows: Vec<EncodedTableRowBuilder> = Vec::with_capacity(row_count);
-		let mut partitions_out: Vec<Partition> = Vec::with_capacity(row_count);
-		let mut pre_by_row: HashMap<RowNumber, EncodedBytes> = HashMap::new();
-		for (row_idx, (mut row, &row_number)) in rows.into_iter().zip(row_numbers.iter()).enumerate() {
-			let partition = sidecar_partitions.get(row_idx).copied();
-
-			if let Some(old) = partition {
-				if new_partitions[row_idx] != old {
-					return Err(PartitionError::ImmutablePartitionColumn {
-						object: ObjectId::Table(target.table.id),
-					}
-					.into());
+		if let Some(old) = partition {
+			if new_partitions[row_idx] != old {
+				return Err(PartitionError::ImmutablePartitionColumn {
+					object: ObjectId::Table(target.table.id),
 				}
-			}
-
-			let old_row = &old_rows[row_idx];
-			if let Some(pk_def) = &pk_def {
-				let encoder = match &mut encoder {
-					Some(encoder) => encoder,
-					None => encoder.insert(PrimaryKeyEncoder::new(pk_def, target.table)?),
-				};
-				let fingerprint = EncodedTableRow::view(old_row).fingerprint();
-				let loaded;
-				let pre_shape = if fingerprint == shape.fingerprint() {
-					shape
-				} else {
-					loaded = load_stored_shape(
-						&exec.services.catalog,
-						txn,
-						target.table,
-						fingerprint,
-					)?;
-					&loaded
-				};
-				rotation.rotate(
-					txn, target, shape, pre_shape, pk_def, encoder, old_row, &row, row_number,
-				)?;
-			}
-
-			if has_returning {
-				pre_by_row.insert(row_number, old_row.clone());
-			}
-			let old_row = EncodedTableRow::view(old_row);
-			let old_created_at = old_row.created_at();
-			let old_time = old_row.time();
-			row.set_timestamps(old_created_at, now);
-			if let Some(time) = times.updated(row_idx, &row, old_time)? {
-				row.set_time(time);
-			}
-
-			prepared_rows.push(row);
-			if let Some(p) = partition {
-				partitions_out.push(p);
+				.into());
 			}
 		}
 
-		rotation.write(txn)?;
-		let key_columns = encoder.as_ref().map(PrimaryKeyEncoder::key_columns).unwrap_or_default();
-		let stored = txn.update_table(
-			target.table,
-			&row_numbers,
-			&partitions_out,
-			&mut prepared_rows,
-			&key_columns,
-			&old_rows,
-			&exec.services.catalog,
-		)?;
-		updated_count += stored.len() as u64;
+		let old_row = &old_rows[row_idx];
+		if let Some(pk_def) = &pk_def {
+			let encoder = match &mut encoder {
+				Some(encoder) => encoder,
+				None => encoder.insert(PrimaryKeyEncoder::new(pk_def, target.table)?),
+			};
+			let fingerprint = EncodedTableRow::view(old_row).fingerprint();
+			let loaded;
+			let pre_shape = if fingerprint == shape.fingerprint() {
+				shape
+			} else {
+				loaded = load_stored_shape(&exec.services.catalog, txn, target.table, fingerprint)?;
+				&loaded
+			};
+			rotation.rotate(txn, target, shape, pre_shape, pk_def, encoder, old_row, &row, row_number)?;
+		}
+
 		if has_returning {
-			for (row_number, _) in &stored {
-				let pre = pre_by_row
-					.remove(row_number)
-					.expect("every stored row must carry the pre image read before its write");
-				pre_rows.push((*row_number, pre));
-			}
-			returned_rows.extend(stored);
+			pre_by_row.insert(row_number, old_row.clone());
+		}
+		let old_row = EncodedTableRow::view(old_row);
+		let old_created_at = old_row.created_at();
+		let old_time = old_row.time();
+		row.set_timestamps(old_created_at, now);
+		if let Some(time) = times.updated(&row, old_time)? {
+			row.set_time(time);
+		}
+
+		prepared_rows.push(row);
+		if let Some(p) = partition {
+			partitions_out.push(p);
 		}
 	}
-	Ok((updated_count, returned_rows, pre_rows))
-}
 
-fn enforce_old_row_policies(
-	exec: &WriteExecCtx<'_>,
-	txn: &mut Transaction<'_>,
-	target: &TableTarget<'_>,
-	shape: &RowShape,
-	row_numbers: &[RowNumber],
-	rows: &[EncodedBytes],
-	compiled: Option<&CompiledWritePolicies>,
-) -> Result<(), ValueError> {
-	let Some(compiled) = compiled.filter(|compiled| compiled.reads_row()) else {
-		return Ok(());
-	};
-	let old_rows: ReturnedRows = row_numbers.iter().copied().zip(rows.iter().cloned()).collect();
-	let old_columns = decode_stored_table_rows(&exec.services.catalog, txn, target.table, shape, &old_rows)?;
-	let old_columns = decode_returning_dictionaries(exec.services, txn, &target.table.columns, old_columns)?;
-	PolicyEvaluator::new(exec.services, exec.symbols).enforce_compiled_row_dependent(
-		compiled,
-		txn.identity(),
-		&old_columns,
-	)
+	rotation.write(txn)?;
+	let key_columns = encoder.as_ref().map(PrimaryKeyEncoder::key_columns).unwrap_or_default();
+	let stored = txn.update_table(
+		target.table,
+		&row_numbers,
+		&partitions_out,
+		&mut prepared_rows,
+		&key_columns,
+		&old_rows,
+		&exec.services.catalog,
+	)?;
+	let updated_count = stored.len() as u64;
+	let mut returned_rows: ReturnedRows = Vec::new();
+	let mut pre_rows: ReturnedRows = Vec::new();
+	if has_returning {
+		for (row_number, _) in &stored {
+			let pre = pre_by_row
+				.remove(row_number)
+				.expect("every stored row must carry the pre image read before its write");
+			pre_rows.push((*row_number, pre));
+		}
+		returned_rows = stored;
+	}
+	Ok((updated_count, returned_rows, pre_rows))
 }
 
 #[derive(Default)]

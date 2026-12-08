@@ -344,10 +344,10 @@ fn an_accuracy_with_a_trailing_zero_builds_the_same_digest_type() {
 	assert_eq!(column_values(&frames, "x"), column_values(&frames, "y"));
 	assert_eq!(
 		column_type(&frames, "y"),
-		ValueType::Digest {
+		ValueType::Option(Box::new(ValueType::Digest {
 			inner: Box::new(ValueType::Float64),
 			accuracy: 10_000
-		}
+		}))
 	);
 }
 
@@ -471,8 +471,8 @@ fn a_duration_with_a_month_part_fails_the_query() {
 }
 
 #[test]
-fn an_empty_raw_input_gives_a_float64_digest_column() {
-	// With no value seen the input type is unknown, so the column must still be a digest with a float64 inner type.
+fn an_empty_raw_input_gives_a_digest_of_the_declared_input_type() {
+	// The digest type comes from the declared input column at plan time, so no rows seen must not change it.
 	let t = engine();
 	let empty = empty_engine();
 
@@ -482,13 +482,13 @@ fn an_empty_raw_input_gives_a_float64_digest_column() {
 	assert_eq!(column_values(&frames, "d").len(), 1, "one group of none values must give one row");
 	assert!(matches!(column_values(&frames, "d")[0], Value::None { .. }), "an all-none group must give none");
 	let expected = ValueType::Digest {
-		inner: Box::new(ValueType::Float64),
+		inner: Box::new(ValueType::Duration),
 		accuracy: 50_000,
 	};
 	for (ty, input) in [(column_type(&frames, "d"), "an all-none group"), (column_type(&no_rows, "d"), "no rows")] {
 		assert!(
 			ty == expected || ty == ValueType::Option(Box::new(expected.clone())),
-			"{input} must give a digest of float64 at the written accuracy, got {ty:?}"
+			"{input} must give a digest of the declared duration input at the written accuracy, got {ty:?}"
 		);
 	}
 }

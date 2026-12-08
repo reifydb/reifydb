@@ -9,9 +9,9 @@ use reifydb_rql::{
 	query::QueryPlan,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::fragment::Fragment;
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use super::{compile, extract_source_name_from_query};
+use super::{Mode, compile_in, extract_source_name_from_query};
 use crate::vm::volcano::{
 	join::{
 		hash::{self, HashJoinNode},
@@ -34,49 +34,61 @@ fn compile_equi_or_nested<'a>(
 	rx: &mut Transaction<'a>,
 	context: Arc<QueryContext>,
 	is_left_join: bool,
-) -> Box<dyn QueryNode> {
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
 	let effective_alias = effective_alias(alias, &right);
-	let left_node = compile(left, rx, context.clone());
-	let right_node = compile(*right, rx, context.clone());
+	let left_node = compile_in(left, rx, context.clone(), mode)?;
+	let right_node = compile_in(*right, rx, context.clone(), mode)?;
 
 	let analysis = hash::equi::extract_equi_keys(&on);
-	if !analysis.equi_keys.is_empty() {
+	Ok(if !analysis.equi_keys.is_empty() {
 		if is_left_join {
-			Box::new(HashJoinNode::new_left(left_node, right_node, analysis, effective_alias))
+			Box::new(HashJoinNode::new_left(left_node, right_node, analysis, effective_alias, context)?)
 		} else {
-			Box::new(HashJoinNode::new_inner(left_node, right_node, analysis, effective_alias))
+			Box::new(HashJoinNode::new_inner(left_node, right_node, analysis, effective_alias, context)?)
 		}
 	} else if is_left_join {
-		Box::new(NestedLoopJoinNode::new_left(left_node, right_node, on, effective_alias))
+		Box::new(NestedLoopJoinNode::new_left(left_node, right_node, on, effective_alias, context)?)
 	} else {
-		Box::new(NestedLoopJoinNode::new_inner(left_node, right_node, on, effective_alias))
-	}
+		Box::new(NestedLoopJoinNode::new_inner(left_node, right_node, on, effective_alias, context)?)
+	})
 }
 
 pub(crate) fn compile_inner_join<'a>(
 	node: JoinInnerNode,
 	rx: &mut Transaction<'a>,
 	context: Arc<QueryContext>,
-) -> Box<dyn QueryNode> {
-	compile_equi_or_nested(*node.left, node.right, node.on, node.alias, rx, context, false)
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	compile_equi_or_nested(*node.left, node.right, node.on, node.alias, rx, context, false, mode)
 }
 
 pub(crate) fn compile_left_join<'a>(
 	node: JoinLeftNode,
 	rx: &mut Transaction<'a>,
 	context: Arc<QueryContext>,
-) -> Box<dyn QueryNode> {
-	compile_equi_or_nested(*node.left, node.right, node.on, node.alias, rx, context, true)
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
+	compile_equi_or_nested(*node.left, node.right, node.on, node.alias, rx, context, true, mode)
 }
 
 pub(crate) fn compile_natural_join<'a>(
 	node: JoinNaturalNode,
 	rx: &mut Transaction<'a>,
 	context: Arc<QueryContext>,
-) -> Box<dyn QueryNode> {
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
 	let effective_alias = effective_alias(node.alias, &node.right);
 	let left_name = extract_source_name_from_query(&node.left);
-	let left_node = compile(*node.left, rx, context.clone());
-	let right_node = compile(*node.right, rx, context.clone());
-	Box::new(NaturalJoinNode::new(left_node, right_node, node.join_type, effective_alias, left_name, node.fragment))
+	let left_node = compile_in(*node.left, rx, context.clone(), mode)?;
+	let right_node = compile_in(*node.right, rx, context.clone(), mode)?;
+	Ok(Box::new(NaturalJoinNode::new(
+		left_node,
+		right_node,
+		node.join_type,
+		effective_alias,
+		left_name,
+		node.fragment,
+		context,
+	)?))
 }

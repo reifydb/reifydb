@@ -3,8 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
@@ -26,11 +24,7 @@ use reifydb_transaction::{
 	multi::transaction::write::Rewrite,
 	transaction::{Transaction, command::CommandTransaction},
 };
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{column_view::ColumnView, partition::Partition},
-};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::Partition};
 
 use crate::{
 	bulk_insert::{
@@ -41,17 +35,17 @@ use crate::{
 			table::resolve_namespace,
 		},
 		storage::series::PendingSeriesInsert,
-		validation::coerce_columns,
+		validation::coerce_rows,
 	},
 	partition::resolve_partitions,
 	transaction::operation::series::{SeriesRows, write_series_rows},
 	vm::instruction::dml::{
-		columns::{CastColumns, intern_dictionary_columns, sumtype_variant_tags},
+		columns::{intern_dictionary_columns, sumtype_variant_tags},
 		series_insert::{
-			keys::{assign_series_keys, series_batch_partitions},
+			keys::{assign_series_keys, series_row_partitions},
 			metadata::write_inserted_series_metadata,
 		},
-		time::{RowTime, populator_index},
+		time::RowTime,
 	},
 };
 
@@ -66,11 +60,11 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 	let mut inserted_keys: HashMap<Partition, Vec<u64>> = HashMap::new();
 	let shape = catalog.get_or_create_series_shape(&mut Transaction::Command(txn), &series)?;
 	let sumtype = series.tag.map(|id| catalog.get_sumtype(&mut Transaction::Command(txn), id)).transpose()?;
-	let (columns, tags) = coerce_columns(
+	let coerced = coerce_rows(
 		&pending.rows,
 		&pending.batches,
 		&series.columns,
-		sumtype.as_ref(),
+		sumtype.is_some(),
 		&series.name,
 		&writer.coercer,
 	)?;
@@ -78,27 +72,33 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 	let inserted = if rows == 0 {
 		0
 	} else {
-		enforce_write_policies(writer, txn, &namespace, &series.name, PolicyTargetType::Series, &columns)?;
+		enforce_write_policies(
+			writer,
+			txn,
+			&namespace,
+			&series.name,
+			PolicyTargetType::Series,
+			&series.columns,
+			&coerced.rows,
+		)?;
 		let variant_tags = sumtype_variant_tags(catalog, &mut Transaction::Command(txn), &series.columns)?;
 		let checked = check_rows::<V>(
 			&Checks {
 				name: &series.name,
 				columns: &series.columns,
-				filled: &vec![Vec::new(); series.columns.len()],
+				auto_increment: false,
 				series: Some(&series),
+				sumtype: sumtype.as_ref(),
 				time: &series.time,
 				variant_tags: &variant_tags,
 			},
-			&columns,
-			tags,
-			rows,
+			coerced,
 		)?;
 		insert_series_rows(
 			writer,
 			txn,
 			&series,
 			&shape,
-			columns,
 			checked,
 			&mut metadata_by_partition,
 			&mut inserted_keys,
@@ -162,15 +162,17 @@ fn insert_series_rows(
 	txn: &mut CommandTransaction,
 	series: &Series,
 	shape: &RowShape,
-	columns: Vec<(FieldRef, ArrayRef)>,
 	checked: Checked,
 	metadata_by_partition: &mut HashMap<Partition, SeriesPartitionMetadata>,
 	inserted_keys: &mut HashMap<Partition, Vec<u64>>,
 ) -> Result<u64, ValueError> {
 	let catalog = writer.catalog;
-	let rows = checked.keys.len();
+	let Checked {
+		mut cast,
+		keys,
+		tags,
+	} = checked;
 	let key_index = key_column_index(series)?;
-	let mut cast = [CastColumns::new(columns, rows)];
 	intern_dictionary_columns(
 		catalog,
 		&mut Transaction::Command(txn),
@@ -178,27 +180,24 @@ fn insert_series_rows(
 		Some(&series.key),
 		&mut cast,
 	)?;
-	let [cast] = cast;
-
-	let key_column = series.key_column_data(checked.keys.clone());
-	let mut built: Vec<_> = (0..rows).map(|_| shape.allocate_series()).collect();
-	let mut views = Vec::with_capacity(series.columns.len());
-	views.push(ColumnView::try_from(&key_column)?);
-	for index in 0..series.columns.len() {
-		if index != key_index {
-			views.push(cast.view(index)?);
-		}
+	let mut built = Vec::with_capacity(keys.len());
+	for (row, &key) in keys.iter().enumerate() {
+		let mut values = Vec::with_capacity(series.columns.len());
+		values.push(series.key_from_u64(key));
+		values.extend(cast
+			.row(row)
+			.iter()
+			.enumerate()
+			.filter(|(index, _)| *index != key_index)
+			.map(|(_, value)| value.clone()));
+		let mut builder = shape.allocate_series();
+		shape.set_values(&mut builder, &values);
+		built.push(builder);
 	}
-	shape.write_columns(&mut built, &views)?;
 	let now = writer.now;
-	let times = RowTime::new(
-		&series.name,
-		&series.time,
-		shape,
-		populator_index(&series.time, shape).map(|index| views[index].clone()),
-	);
+	let times = RowTime::new(&series.name, &series.time, shape);
 
-	let batch = series_batch_partitions(series, &cast, Some(&views[0]))?;
+	let batch = series_row_partitions(series, &cast, Some(&keys))?;
 	resolve_partitions(
 		&mut Transaction::Command(txn),
 		ObjectId::Series(series.id),
@@ -210,16 +209,16 @@ fn insert_series_rows(
 		&mut Transaction::Command(txn),
 		series,
 		&batch.rows,
-		checked.keys.into_iter().map(Some).collect(),
-		&checked.tags,
+		keys.into_iter().map(Some).collect(),
+		&tags,
 		metadata_by_partition,
 		|_| Err(internal_error!("bulk insert into series {} kept a row without a key", series.name)),
 	)?;
 	for (row, &key) in assigned.keys.iter().enumerate() {
 		inserted_keys.entry(batch.rows.get(row).copied().unwrap_or_default()).or_default().push(key);
 	}
-	for (row, builder) in built.iter_mut().enumerate() {
-		stamp(builder, &times, row, now)?;
+	for builder in built.iter_mut() {
+		stamp(builder, &times, now)?;
 	}
 	let written = write_series_rows(
 		&mut Transaction::Command(txn),

@@ -170,7 +170,7 @@ impl GroupKeyDict {
 		Ok(builder.finish(name))
 	}
 
-	fn intern(&mut self, key: EncodedKey, values: impl FnOnce() -> Vec<Value>) -> GroupId {
+	pub fn intern(&mut self, key: EncodedKey, values: impl FnOnce() -> Vec<Value>) -> GroupId {
 		if let Some(index) = self.entries.get_index_of(&key) {
 			return GroupId(index as u32);
 		}

@@ -1,285 +1,242 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{mem, sync::Arc};
+use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::{Field, FieldRef};
+use reifydb_codec::row::view::{Row, RowSlot};
 use reifydb_core::{
 	error::diagnostic::query::extend_duplicate_column,
 	expression::{Expression, name::display_label},
-	interface::{
-		evaluate::TargetColumn,
-		resolved::{column::ResolvedColumn, object::ResolvedObject},
-	},
-	value::{batch::batch, column::headers::ColumnHeaders},
+	interface::resolved::object::ResolvedObject,
+	internal_error,
 };
-use reifydb_evaluate::{
-	expression::{context::EvalContext, eval::cast_for_write},
-	tree::ResolvedExpr,
-};
-use reifydb_extension::transform::{Transform, context::TransformContext};
-use reifydb_rql::expression::variant::resolve_enum_equality;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	reifydb_assertions, return_error,
-	value::{column_view::ColumnView, system_columns::user_columns, value_type::field::is_sumtype_tag},
-};
+use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 use tracing::instrument;
 
-use super::{NoopNode, user_header_names, user_pairs, with_system_headers, with_user_columns};
 use crate::vm::volcano::{
-	inline::enum_param::enum_operand,
-	query::{QueryContext, QueryNode, eval_context_from_query, eval_context_from_transform},
-	udf::{UdfEvalNode, evaluate_udfs_no_input, strip_udf_columns},
+	layout::{LayoutColumn, RowExpr, RowLayout, overlay_index, overlay_row},
+	map::{Projection, bind_named, no_input_source, resolve_enums, unbound_column, write_target},
+	query::{QueryContext, QueryNode, eval_context_from_query},
+	udf::UdfEvalNode,
 };
 
 pub(crate) struct ExtendNode {
 	input: Box<dyn QueryNode>,
-	expressions: Vec<Expression>,
-	written: Vec<Fragment>,
-	source: Option<ResolvedObject>,
-	udf_names: Vec<String>,
-	headers: Option<ColumnHeaders>,
-	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
+	projections: Vec<Projection>,
+	kept: usize,
+	unbound: Option<ValueError>,
+	context: Arc<QueryContext>,
+	layout: RowLayout,
 }
 
 impl ExtendNode {
-	pub fn new(input: Box<dyn QueryNode>, expressions: Vec<Expression>, source: Option<ResolvedObject>) -> Self {
-		Self {
-			input,
-			expressions,
-			written: Vec::new(),
-			source,
-			udf_names: Vec::new(),
-			headers: None,
-			context: None,
+	#[instrument(name = "volcano::extend::compile", level = "trace", skip_all)]
+	pub fn new(
+		input: Box<dyn QueryNode>,
+		mut expressions: Vec<Expression>,
+		source: Option<ResolvedObject>,
+		context: Arc<QueryContext>,
+		rx: &mut Transaction<'_>,
+	) -> Result<Self, ValueError> {
+		let written: Vec<Fragment> = expressions.iter().map(display_label).collect();
+		resolve_enums(&mut expressions, source.as_ref(), &context, rx)?;
+		let (input, expressions, udf_names) = UdfEvalNode::wrap_if_needed(input, &expressions, &context, rx)?;
+		let input_layout = input.layout();
+		let kept = overlay_len(input_layout);
+		let input_user: Vec<LayoutColumn> = input_layout.user_columns().cloned().collect();
+		let existing: Vec<Fragment> = input_user.iter().flat_map(names).collect();
+		let new_names: Vec<Fragment> = expressions.iter().map(display_label).collect();
+		let mut visible = input_user.clone();
+		let mut added = Vec::with_capacity(expressions.len());
+		let mut projections = Vec::with_capacity(expressions.len());
+		let mut unbound = None;
+		for (index, expression) in expressions.into_iter().enumerate() {
+			let slot = RowSlot::Overlay(overlay_index(kept + index)?);
+			let (name, field_type) = match unbound.is_some() {
+				true => unbound_column(&expression),
+				false => {
+					let target = write_target(&expression, context.source.as_ref());
+					match Projection::bind(
+						&expression,
+						&RowLayout::new(visible.clone()),
+						target,
+						&context,
+					) {
+						Ok(projection) => {
+							let column = (
+								projection.name().to_string(),
+								projection.field_type().clone(),
+							);
+							projections.push(projection);
+							column
+						}
+						Err(error) => {
+							unbound = Some(error);
+							unbound_column(&expression)
+						}
+					}
+				}
+			};
+			let column = LayoutColumn {
+				name,
+				field_type,
+				slot,
+			};
+			visible.push(column.clone());
+			added.push(column);
 		}
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::extend::eval_context")]
-	fn eval_context<'e>(
-		session: &EvalContext<'e>,
-		new_columns: &[(FieldRef, ArrayRef)],
-		row_count: usize,
-	) -> Result<EvalContext<'e>, ValueError> {
-		Ok(session.with_eval(batch(new_columns.to_vec())?, row_count))
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::extend::eval")]
-	fn eval_projection(lowered: &ResolvedExpr, exec_ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-		lowered.evaluate(exec_ctx)
+		if unbound.is_none() {
+			unbound = reject_duplicate_columns(&existing, &new_names, &written).err();
+		}
+		let mut columns: Vec<LayoutColumn> =
+			input_user.into_iter().filter(|column| !udf_names.contains(&column.name)).collect();
+		columns.extend(added);
+		columns.extend(input_layout.columns().iter().filter(|column| column.name.starts_with('#')).cloned());
+		Ok(Self {
+			input,
+			projections,
+			kept,
+			unbound,
+			context,
+			layout: RowLayout::new(columns),
+		})
 	}
 }
 
 impl QueryNode for ExtendNode {
-	#[instrument(name = "volcano::extend::initialize", level = "trace", skip_all)]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		self.written = self.expressions.iter().map(display_label).collect();
-		if let Some(source) = self.source.as_ref() {
-			for expr in &mut self.expressions {
-				resolve_enum_equality(expr, source, &ctx.services.catalog, rx, &mut |e| {
-					enum_operand(ctx, e)
-				})?;
-			}
-		}
-		let (input, expressions, udf_names) = UdfEvalNode::wrap_if_needed(
-			mem::replace(&mut self.input, Box::new(NoopNode)),
-			&self.expressions,
-			&ctx.symbols,
-		);
-		self.input = input;
-		self.expressions = expressions;
-		self.udf_names = udf_names;
-
-		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "extend")).collect();
-		self.context = Some((Arc::new(ctx.clone()), lowered));
-		self.input.initialize(rx, ctx)?;
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
 	#[instrument(name = "volcano::extend::next", level = "trace", skip_all)]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "ExtendNode::next() called before initialize()");
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
 		}
-
-		if let Some(columns) = self.input.next(rx, ctx)? {
-			let stored_ctx = &self.context.as_ref().unwrap().0;
-			let transform_ctx = TransformContext {
-				routines: &ctx.services.routines,
-				runtime_context: &stored_ctx.services.runtime_context,
-				params: &stored_ctx.params,
-				statement: stored_ctx.statement,
-			};
-			let result = self.apply(&transform_ctx, columns)?;
-
-			if self.headers.is_none() {
-				let (mut all_headers, source_headers) = if let Some(input_headers) =
-					self.input.headers()
-				{
-					(user_header_names(&input_headers), input_headers)
-				} else {
-					let result_headers = ColumnHeaders::from_batch(&result);
-					let input_column_count = user_columns(&result).count() - self.expressions.len();
-					let mut names = user_header_names(&result_headers);
-					names.truncate(input_column_count);
-					(names, result_headers)
-				};
-
-				let new_names: Vec<Fragment> = self.expressions.iter().map(display_label).collect();
-				all_headers.extend(new_names);
-
-				self.headers = Some(with_system_headers(all_headers, &source_headers));
-			}
-
-			let result = strip_udf_columns(result, &self.udf_names)?;
-			return Ok(Some(result));
+		let Some(row) = self.input.next(rx, ctx)? else {
+			return Ok(None);
+		};
+		let mut current = kept_row(row, self.kept)?;
+		for projection in &self.projections {
+			let value = projection.eval(&current, &self.context, false)?;
+			let (bases, mut overlay) = current.into_parts();
+			overlay.push(value);
+			current = Row::new(bases, overlay);
 		}
-		if self.headers.is_none()
-			&& let Some(input_headers) = self.input.headers()
-		{
-			let mut all_headers = user_header_names(&input_headers);
-			let new_names: Vec<Fragment> = self.expressions.iter().map(display_label).collect();
-			reject_duplicate_columns(&all_headers, &new_names, &self.written)?;
-
-			all_headers.extend(new_names);
-			self.headers = Some(with_system_headers(all_headers, &input_headers));
-		}
-		Ok(None)
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.headers.clone().or(self.input.headers())
+		Ok(Some(current))
 	}
 }
 
-impl Transform for ExtendNode {
-	fn apply(&self, ctx: &TransformContext, input: RecordBatch) -> Result<RecordBatch, ValueError> {
-		let (stored_ctx, lowered) =
-			self.context.as_ref().expect("ExtendNode::apply() called before initialize()");
-
-		let row_count = input.num_rows();
-
-		let existing_names: Vec<Fragment> = user_columns(&input).flat_map(|(field, _)| names(field)).collect();
-
-		let session = eval_context_from_transform(ctx, stored_ctx);
-		let mut new_columns = user_pairs(&input);
-
-		let mut new_names = Vec::with_capacity(lowered.len());
-		for (expr, lowered_expr) in self.expressions.iter().zip(lowered.iter()) {
-			let mut exec_ctx = Self::eval_context(&session, &new_columns, row_count)?;
-
-			if let (Expression::Alias(alias_expr), Some(source)) = (expr, &stored_ctx.source) {
-				let alias_name = alias_expr.alias.name();
-				if let Some(table_column) = source.columns().iter().find(|col| col.name == alias_name) {
-					let column_ident = Fragment::internal(&table_column.name);
-					let resolved_column =
-						ResolvedColumn::new(column_ident, source.clone(), table_column.clone());
-					exec_ctx.target = Some(TargetColumn::Resolved(resolved_column));
-				}
+pub(crate) fn overlay_len(layout: &RowLayout) -> usize {
+	layout.columns()
+		.iter()
+		.filter_map(|column| match column.slot {
+			RowSlot::Overlay(index) => Some(usize::from(index) + 1),
+			RowSlot::Base {
+				..
 			}
+			| RowSlot::Header {
+				..
+			} => None,
+		})
+		.max()
+		.unwrap_or(0)
+}
 
-			let mut column = Self::eval_projection(lowered_expr, &exec_ctx)?;
-
-			if let Some(target_type) = exec_ctx.target.as_ref().map(|t| t.column_type()) {
-				let view = ColumnView::try_from(&column)?;
-				if view.get_type() != target_type {
-					column = cast_for_write(&exec_ctx, &view, target_type, &expr.lazy_fragment())?;
-				}
-			}
-
-			new_columns.push(column);
-			new_names.push(display_label(expr));
-		}
-
-		reject_duplicate_columns(&existing_names, &new_names, &self.written)?;
-
-		with_user_columns(new_columns, &input)
+pub(crate) fn kept_row(row: Row, kept: usize) -> Result<Row, ValueError> {
+	let (bases, mut overlay) = row.into_parts();
+	if overlay.len() < kept {
+		return Err(internal_error!(
+			"input row holds {} overlay values, its layout addresses {}",
+			overlay.len(),
+			kept
+		));
 	}
+	overlay.truncate(kept);
+	Ok(Row::new(bases, overlay))
 }
 
 pub(crate) struct ExtendWithoutInputNode {
-	expressions: Vec<Expression>,
-	written: Vec<Fragment>,
-	headers: Option<ColumnHeaders>,
-
-	udf_columns: Option<RecordBatch>,
-	context: Option<(Arc<QueryContext>, Vec<ResolvedExpr>)>,
+	exprs: Vec<RowExpr>,
+	source: Row,
+	unbound: Option<ValueError>,
+	done: bool,
+	context: Arc<QueryContext>,
+	layout: RowLayout,
 }
 
 impl ExtendWithoutInputNode {
-	pub fn new(expressions: Vec<Expression>) -> Self {
-		Self {
-			expressions,
-			written: Vec::new(),
-			headers: None,
-			udf_columns: None,
-			context: None,
+	#[instrument(name = "volcano::extend::noinput::compile", level = "trace", skip_all)]
+	pub fn new(
+		expressions: Vec<Expression>,
+		context: Arc<QueryContext>,
+		rx: &mut Transaction<'_>,
+	) -> Result<Self, ValueError> {
+		let written: Vec<Fragment> = expressions.iter().map(display_label).collect();
+		let (expressions, source_layout, source) = no_input_source(&expressions, &context, rx)?;
+		let session = eval_context_from_query(&context);
+		let bind_ctx = session.with_eval_empty();
+		let mut exprs = Vec::with_capacity(expressions.len());
+		let mut columns = Vec::with_capacity(expressions.len());
+		let mut unbound = None;
+		for expression in &expressions {
+			if unbound.is_some() {
+				columns.push(unbound_column(expression));
+				continue;
+			}
+			match bind_named(expression, &source_layout, &bind_ctx) {
+				Ok((expr, column)) => {
+					columns.push(column);
+					exprs.push(expr);
+				}
+				Err(error) => {
+					columns.push(unbound_column(expression));
+					unbound = Some(error);
+				}
+			}
 		}
+		if unbound.is_none() {
+			let new_names: Vec<Fragment> = expressions.iter().map(display_label).collect();
+			unbound = reject_duplicate_columns(&[], &new_names, &written).err();
+		}
+		Ok(Self {
+			layout: RowLayout::overlay(columns)?,
+			exprs,
+			source,
+			unbound,
+			done: false,
+			context,
+		})
 	}
 }
 
 impl QueryNode for ExtendWithoutInputNode {
-	#[instrument(name = "volcano::extend::noinput::initialize", level = "trace", skip_all)]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		self.written = self.expressions.iter().map(display_label).collect();
-		if let Some((rewritten, udf_cols)) = evaluate_udfs_no_input(&self.expressions, ctx, rx)? {
-			self.expressions = rewritten;
-			self.udf_columns = Some(udf_cols);
-		}
-
-		let lowered = self.expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "extend")).collect();
-		self.context = Some((Arc::new(ctx.clone()), lowered));
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
 	#[instrument(name = "volcano::extend::noinput::next", level = "trace", skip_all)]
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "ExtendWithoutInputNode::next() called before initialize()");
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		if let Some(error) = self.unbound.take() {
+			return Err(error);
 		}
-		let (stored_ctx, lowered) = self.context.as_ref().unwrap();
-
-		if self.headers.is_some() {
+		if self.done {
 			return Ok(None);
 		}
-
-		let session = eval_context_from_query(stored_ctx);
-		let exec_ctx = match &self.udf_columns {
-			Some(udf_cols) => session.with_eval(udf_cols.clone(), 1),
-			None => session.with_eval_empty(),
-		};
-		let new_columns = ResolvedExpr::evaluate_each(&exec_ctx, &lowered.iter().collect::<Vec<_>>())?;
-
-		let column_names: Vec<Fragment> = self.expressions.iter().map(display_label).collect();
-		reject_duplicate_columns(&[], &column_names, &self.written)?;
-
-		self.headers = Some(ColumnHeaders {
-			columns: column_names,
-		});
-
-		Ok(Some(batch(new_columns)?))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.headers.clone()
+		self.done = true;
+		let values = self
+			.exprs
+			.iter()
+			.map(|expr| expr.eval(&self.source, &self.context.statement))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Some(overlay_row(values)))
 	}
 }
 
-fn names(field: &Field) -> Vec<Fragment> {
-	let mut names = vec![Fragment::internal(field.name())];
-	if let Some(name) = field.name().strip_suffix("_tag").filter(|_| is_sumtype_tag(field)) {
+fn names(column: &LayoutColumn) -> Vec<Fragment> {
+	let mut names = vec![Fragment::internal(&column.name)];
+	if let Some(name) = column.name.strip_suffix("_tag").filter(|_| column.field_type.sumtype.is_some()) {
 		names.push(Fragment::internal(name));
 	}
 	names

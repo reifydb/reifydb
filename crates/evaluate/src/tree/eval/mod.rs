@@ -70,7 +70,7 @@ pub(crate) fn arith_kernel(
 }
 
 #[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-fn assert_declared(what: &str, fragment: &Fragment, answered: &FieldRef, declared: &FieldRef) {
+pub(crate) fn assert_declared(what: &str, fragment: &Fragment, answered: &FieldRef, declared: &FieldRef) {
 	reifydb_assertions! {
 		let inner = |field: &FieldRef| {
 			reifydb_value::value::value_type::field::from_field(field)

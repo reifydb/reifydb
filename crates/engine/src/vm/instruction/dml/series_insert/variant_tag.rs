@@ -9,53 +9,26 @@ use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::
 pub(crate) struct VariantTags<'a> {
 	sumtype: &'a SumType,
 	resolved: HashMap<Value, u8>,
-	tags: Vec<Option<u8>>,
-	failure: Option<(usize, ValueError)>,
 }
 
 impl<'a> VariantTags<'a> {
-	pub(crate) fn new(sumtype: &'a SumType, rows: usize) -> Self {
+	pub(crate) fn new(sumtype: &'a SumType) -> Self {
 		Self {
 			sumtype,
 			resolved: HashMap::new(),
-			tags: Vec::with_capacity(rows),
-			failure: None,
 		}
 	}
 
-	pub(crate) fn push(&mut self, value: Value) {
-		let row = self.tags.len();
-		if self.failure.is_some() {
-			self.tags.push(None);
-			return;
+	pub(crate) fn tag(&mut self, value: Value) -> Result<u8, ValueError> {
+		if matches!(value, Value::None { .. }) {
+			return Ok(0);
 		}
-		let tag = match value {
-			Value::None {
-				..
-			} => Some(0),
-			value => match self.resolved.get(&value) {
-				Some(&tag) => Some(tag),
-				None => match resolve_variant_tag(
-					self.sumtype,
-					&value,
-					Fragment::internal(value.to_string()),
-				) {
-					Ok(tag) => {
-						self.resolved.insert(value, tag);
-						Some(tag)
-					}
-					Err(error) => {
-						self.failure = Some((row, error));
-						None
-					}
-				},
-			},
-		};
-		self.tags.push(tag);
-	}
-
-	pub(crate) fn finish(self) -> (Vec<Option<u8>>, Option<(usize, ValueError)>) {
-		(self.tags, self.failure)
+		if let Some(&tag) = self.resolved.get(&value) {
+			return Ok(tag);
+		}
+		let tag = resolve_variant_tag(self.sumtype, &value, Fragment::internal(value.to_string()))?;
+		self.resolved.insert(value, tag);
+		Ok(tag)
 	}
 }
 

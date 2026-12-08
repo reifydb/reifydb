@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::vtable::{
 	VTableContext,
 	system::{
@@ -67,21 +66,31 @@ use reifydb_catalog::vtable::{
 	},
 	tables::VTables,
 };
-use reifydb_core::{
-	error::diagnostic::catalog::virtual_table_not_found, interface::catalog::id::object::NamespaceId,
-	value::column::headers::ColumnHeaders,
-};
+use reifydb_codec::row::view::Row;
+use reifydb_core::{error::diagnostic::catalog::virtual_table_not_found, interface::catalog::id::object::NamespaceId};
 use reifydb_routine_abi::{Arity, FunctionKind, registry::Routines};
 use reifydb_rql::nodes::TableVirtualScanNode;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, return_error, value::constraint::arg_count::ArgCount};
+use reifydb_value::{
+	error::ValueError,
+	return_error,
+	value::{constraint::arg_count::ArgCount, value_type::field::FieldType},
+};
 
+use super::Mode;
 use crate::vm::volcano::{
+	generator::GeneratorNode,
+	layout::{NO_COLUMNS, RowLayout},
 	query::{QueryContext, QueryNode},
 	scan::vtable::VirtualScanNode,
 };
 
-pub(crate) fn compile_virtual_scan(node: TableVirtualScanNode, context: Arc<QueryContext>) -> Box<dyn QueryNode> {
+pub(crate) fn compile_virtual_scan(
+	node: TableVirtualScanNode,
+	context: Arc<QueryContext>,
+	rx: &mut Transaction<'_>,
+	mode: Mode<'_>,
+) -> Result<Box<dyn QueryNode>, ValueError> {
 	let namespace = node.source.namespace().def();
 	let table = node.source.def();
 
@@ -130,11 +139,23 @@ pub(crate) fn compile_virtual_scan(node: TableVirtualScanNode, context: Arc<Quer
 	};
 
 	let Some(virtual_table_impl) = virtual_table_impl else {
-		return Box::new(UnknownVirtualScanNode {
+		if let Mode::Type(_) = mode {
+			return_error!(virtual_table_not_found(namespace.name(), &table.name));
+		}
+		return Ok(Box::new(UnknownVirtualScanNode {
 			namespace: namespace.name().to_string(),
 			name: table.name.clone(),
-		});
+		}));
 	};
+	if let Mode::Type(_) = mode {
+		let layout =
+			RowLayout::overlay(
+				virtual_table_impl.vtable().columns.iter().map(|column| {
+					(column.name.clone(), FieldType::from(column.constraint.get_type()))
+				}),
+			)?;
+		return Ok(Box::new(GeneratorNode::layout_only(layout)));
+	}
 
 	let virtual_context = node
 		.pushdown_context
@@ -147,7 +168,7 @@ pub(crate) fn compile_virtual_scan(node: TableVirtualScanNode, context: Arc<Quer
 			params: context.params.clone(),
 		});
 
-	Box::new(VirtualScanNode::new(virtual_table_impl, context, virtual_context).unwrap())
+	Ok(Box::new(VirtualScanNode::new(virtual_table_impl, context, virtual_context, rx)?))
 }
 
 fn compile_system_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
@@ -366,19 +387,11 @@ struct UnknownVirtualScanNode {
 }
 
 impl QueryNode for UnknownVirtualScanNode {
-	fn initialize<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &QueryContext) -> Result<(), ValueError> {
+	fn layout(&self) -> &RowLayout {
+		&NO_COLUMNS
+	}
+
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		return_error!(virtual_table_not_found(&self.namespace, &self.name));
-	}
-
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		Ok(None)
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		None
 	}
 }

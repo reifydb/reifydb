@@ -5,24 +5,16 @@ pub(crate) mod list;
 pub(crate) mod point;
 pub(crate) mod range;
 
-use std::sync::Arc;
-
-use arrow_array::{RecordBatch, UInt64Array};
+use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
-		catalog::{dictionary::Dictionary, storage::StorageId, view::ViewStorageKind},
+		catalog::{column::Column, storage::StorageId, view::ViewStorageKind},
 		resolved::object::ResolvedObject,
 	},
 	internal_err,
 	key::{any::TaggedKey, row::RowKeyRange},
-	value::{
-		batch::{
-			batch, empty_batch, empty_for,
-			scalar::{is_scalar, scalar_value},
-		},
-		column::{builder::ColumnBuilder, headers::ColumnHeaders},
-	},
+	value::batch::scalar::{is_scalar, scalar_value},
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::{
@@ -36,17 +28,18 @@ use reifydb_transaction::{
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{
-		Value,
-		system_columns::{SystemColumn, with_system_column},
-		value_type::ValueType,
-	},
+	value::{Value, row_number::RowNumber, system_columns::SystemColumn},
 };
 
 use crate::vm::volcano::{
 	query::QueryContext,
-	scan::{empty_scan, guard_view_read, scan_headers, source_system_columns},
-	user_pairs,
+	scan::{
+		guard_view_read, source_system_columns,
+		stored::{
+			Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries,
+			system_stamps,
+		},
+	},
 };
 
 fn guard_source_read(source: &ResolvedObject, rx: &mut Transaction<'_>, ctx: &QueryContext) -> Result<(), ValueError> {
@@ -62,24 +55,41 @@ fn guard_source_read(source: &ResolvedObject, rx: &mut Transaction<'_>, ctx: &Qu
 	Ok(())
 }
 
-fn build_headers_and_storage_types(
+fn source_columns(source: &ResolvedObject) -> Result<&[Column], ValueError> {
+	match source {
+		ResolvedObject::Table(table) => Ok(table.columns()),
+		ResolvedObject::View(view) => Ok(view.columns()),
+		ResolvedObject::RingBuffer(rb) => Ok(rb.columns()),
+		_ => internal_err!("Row lookup not supported for this source type"),
+	}
+}
+
+fn lookup_rows(
 	source: &ResolvedObject,
+	ctx: &QueryContext,
+	rx: &mut Transaction<'_>,
+) -> Result<(StoredRows, Vec<SystemColumn>), ValueError> {
+	guard_source_read(source, rx, ctx)?;
+	let system_columns = lookup_system_columns(source);
+	let columns = source_columns(source)?;
+	let dictionaries = find_dictionaries(columns, ctx, rx)?;
+	let mut entries = stored_entries(columns, 0, stored_reads(columns, dictionaries))?;
+	entries.extend(system_entries(&system_columns));
+	let stored = StoredRows::new(format!("row lookup on {}", source.name()), entries)?;
+	Ok((stored, system_columns))
+}
+
+fn fetched(
 	system_columns: &[SystemColumn],
-) -> Result<(ColumnHeaders, Vec<ValueType>), ValueError> {
-	let columns = match source {
-		ResolvedObject::Table(table) => table.columns(),
-		ResolvedObject::View(view) => view.columns(),
-		ResolvedObject::RingBuffer(rb) => rb.columns(),
-		_ => {
-			unreachable!("Row lookup not supported for this source type");
-		}
-	};
-
-	let storage_types = columns.iter().map(|c| c.constraint.get_type()).collect::<Vec<_>>();
-
-	let headers = scan_headers(columns.iter().map(|col| col.name.as_str()), system_columns);
-
-	Ok((headers, storage_types))
+	bytes: EncodedBytes,
+	row_number: RowNumber,
+	commit_version: u64,
+) -> Result<Fetched, ValueError> {
+	Ok(Fetched {
+		bytes,
+		row_number,
+		stamps: system_stamps(system_columns, row_number, None, Some(commit_version))?,
+	})
 }
 
 fn last_row_number(rx: &mut Transaction<'_>, storage: StorageId) -> Result<Option<u64>, ValueError> {
@@ -102,54 +112,6 @@ fn get_object_id(source: &ResolvedObject) -> Result<StorageId, ValueError> {
 	}
 }
 
-fn columns_from_object(source: &ResolvedObject) -> Result<RecordBatch, ValueError> {
-	Ok(match source {
-		ResolvedObject::Table(table) => empty_for(table.columns())?,
-		ResolvedObject::View(view) => empty_for(view.columns())?,
-		ResolvedObject::RingBuffer(rb) => empty_for(rb.columns())?,
-		_ => empty_batch(),
-	})
-}
-
-fn lookup_dictionaries(
-	source: &ResolvedObject,
-	rx: &mut Transaction<'_>,
-	ctx: &QueryContext,
-) -> Result<Vec<Option<(Dictionary, ValueType)>>, ValueError> {
-	let columns = match source {
-		ResolvedObject::Table(table) => table.columns(),
-		ResolvedObject::View(view) => view.columns(),
-		ResolvedObject::RingBuffer(rb) => rb.columns(),
-		_ => return Ok(Vec::new()),
-	};
-	let mut dictionaries = Vec::with_capacity(columns.len());
-	for column in columns {
-		dictionaries.push(match column.dictionary_id {
-			Some(id) => ctx
-				.services
-				.catalog
-				.find_dictionary(rx, id)?
-				.map(|dictionary| (dictionary, column.constraint.get_type())),
-			None => None,
-		});
-	}
-	Ok(dictionaries)
-}
-
-fn storage_columns(
-	source: &ResolvedObject,
-	dictionaries: &[Option<(Dictionary, ValueType)>],
-) -> Result<RecordBatch, ValueError> {
-	batch(user_pairs(&columns_from_object(source)?)
-		.into_iter()
-		.enumerate()
-		.map(|(index, (field, array))| match dictionaries.get(index).and_then(Option::as_ref) {
-			Some(_) => ColumnBuilder::with_capacity(ValueType::DictionaryId, 0).finish(field.name()),
-			None => (field, array),
-		})
-		.collect())
-}
-
 fn lookup_system_columns(source: &ResolvedObject) -> Vec<SystemColumn> {
 	match source {
 		ResolvedObject::Table(table) => {
@@ -166,21 +128,6 @@ fn lookup_system_columns(source: &ResolvedObject) -> Vec<SystemColumn> {
 		}
 		_ => Vec::new(),
 	}
-}
-
-fn empty_lookup(source: &ResolvedObject, system_columns: &[SystemColumn]) -> Result<RecordBatch, ValueError> {
-	empty_scan(user_pairs(&columns_from_object(source)?), system_columns)
-}
-
-fn with_commit_versions(
-	columns: RecordBatch,
-	system_columns: &[SystemColumn],
-	commit_versions: Vec<u64>,
-) -> Result<RecordBatch, ValueError> {
-	if !system_columns.contains(&SystemColumn::CommitVersion) {
-		return Ok(columns);
-	}
-	with_system_column(columns, SystemColumn::CommitVersion, Arc::new(UInt64Array::from(commit_versions)))
 }
 
 pub(crate) fn choose_row_lookup(

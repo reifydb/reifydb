@@ -23,6 +23,7 @@ use reifydb_core::{
 use reifydb_engine::{
 	engine::StandardEngine,
 	vm::volcano::{
+		border::{collect_batch, next_batch},
 		query::{QueryContext, QueryNode, query_budget},
 		scan::table::TableScanNode,
 	},
@@ -214,11 +215,13 @@ impl TableMaterializationActor {
 		let mut tx: Transaction<'_> = query_txn.into();
 		let resolved = self.engine.catalog().resolve_table(&mut tx, table.id)?;
 		let mut scan = TableScanNode::new(resolved, None, Arc::clone(context), &mut tx)?;
-		scan.initialize(&mut tx, context)?;
 		let mut ctx = (**context).clone();
 		let mut batches = Vec::new();
-		while let Some(batch) = scan.next(&mut tx, &mut ctx)? {
+		while let Some(batch) = next_batch(&mut scan, &mut tx, &mut ctx)? {
 			batches.push(batch);
+		}
+		if batches.is_empty() {
+			batches.push(collect_batch(scan.layout(), &[])?);
 		}
 		Ok(batches)
 	}

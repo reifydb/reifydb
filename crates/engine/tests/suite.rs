@@ -293,6 +293,8 @@ mod udf_mixed_return_types_paths;
 mod udf_parameter_type;
 #[path = "udf_parameter_type_paths.rs"]
 mod udf_parameter_type_paths;
+#[path = "udf_return_type_required.rs"]
+mod udf_return_type_required;
 #[path = "user_vtable_name_taken.rs"]
 mod user_vtable_name_taken;
 #[path = "view_dml_refused.rs"]

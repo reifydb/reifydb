@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{str::FromStr, sync::Arc};
+use std::{str::FromStr, sync::Arc, vec::IntoIter};
 
 use arrow_array::{Array, ArrayRef, Float32Array, Float64Array};
 use arrow_schema::FieldRef;
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
-	sort::SortDirection,
-	value::column::{builder::ColumnBuilder, factory},
+	sort::{SortDirection, SortKey},
+	value::{
+		batch::batch,
+		column::{builder::ColumnBuilder, factory},
+	},
 };
+use reifydb_evaluate::stack::SymbolTable;
+use reifydb_test_harness::engine::create_test_admin_transaction;
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
+	error::ValueError,
 	fragment::Fragment,
+	params::Params,
 	value::{
 		Value,
 		blob::Blob,
@@ -21,21 +30,92 @@ use reifydb_value::{
 		decimal::Decimal,
 		dictionary::DictionaryEntryId,
 		duration::Duration,
+		identity::IdentityId,
 		time::Time,
 		uuid::parse::{parse_identity_id, parse_uuid4, parse_uuid7},
 		value_type::ValueType,
 	},
 };
 
-use super::{sort_rows, top_rows};
+use super::SortNode;
+use crate::vm::{
+	services::Services,
+	volcano::{
+		border::split_batch,
+		layout::RowLayout,
+		query::{QueryContext, QueryNode, query_budget},
+		top_k::TopKNode,
+	},
+};
+
+struct RowsNode {
+	layout: RowLayout,
+	rows: IntoIter<Row>,
+}
+
+impl QueryNode for RowsNode {
+	fn layout(&self) -> &RowLayout {
+		&self.layout
+	}
+
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		Ok(self.rows.next())
+	}
+}
 
 fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
 	ColumnView::try_from(column).expect("a factory column must form a view")
 }
 
+fn source(data: (FieldRef, ArrayRef)) -> Box<dyn QueryNode> {
+	// Each row carries its input position in i, so the node output reads back as input indices.
+	let row_count = data.1.len() as i32;
+	let input = batch(vec![data, factory::int32("i", 0..row_count)]).expect("a key and an index column");
+	let (layout, rows) = split_batch(&input).expect("the batch splits into rows");
+	Box::new(RowsNode {
+		layout,
+		rows: rows.into_iter(),
+	})
+}
+
+fn by(direction: SortDirection) -> Vec<SortKey> {
+	vec![SortKey {
+		column: Fragment::testing("k"),
+		direction,
+	}]
+}
+
+fn drain(mut node: impl QueryNode) -> Vec<usize> {
+	let services = Services::testing();
+	let mut txn = create_test_admin_transaction();
+	let mut ctx = QueryContext {
+		services: services.clone(),
+		source: None,
+		batch_size: 2,
+		params: Params::default(),
+		symbols: SymbolTable::new(),
+		identity: IdentityId::system(),
+		memory: query_budget(&services),
+		statement: txn.context().statement,
+	};
+	let index = node.layout().position("i").expect("the index column survives the node");
+	let slot = node.layout().columns()[index].slot;
+	let mut order = Vec::new();
+	while let Some(row) = node.next(&mut Transaction::Admin(&mut txn), &mut ctx).expect("ranking must succeed") {
+		match row.value(slot) {
+			Value::Int32(position) => order.push(position as usize),
+			other => panic!("the index column must read back as int32, got {other:?}"),
+		}
+	}
+	order
+}
+
 fn ranked(data: (FieldRef, ArrayRef), direction: SortDirection) -> Vec<usize> {
-	let row_count = data.1.len();
-	sort_rows(&[(view(&data), direction)], row_count).expect("ranking must succeed")
+	drain(SortNode::new(source(data), by(direction)).expect("the sort node builds"))
+}
+
+fn top(data: (FieldRef, ArrayRef), direction: SortDirection, limit: usize) -> Vec<usize> {
+	drain(TopKNode::new(source(data), by(direction), limit).expect("the top-k node builds"))
 }
 
 #[test]
@@ -72,9 +152,8 @@ fn rows_tied_on_every_key_keep_their_input_order() {
 #[test]
 fn a_limit_keeps_the_earliest_rows_among_ties() {
 	let data = factory::int32("k", [5, 5, 5, 5, 5]);
-	let row_count = data.1.len();
 
-	let indices = top_rows(&[(view(&data), SortDirection::Asc)], row_count, 3).expect("ranking");
+	let indices = top(data, SortDirection::Asc, 3);
 
 	assert_eq!(indices, vec![0, 1, 2]);
 }
@@ -109,15 +188,14 @@ fn raw_float_keys_sort_nan_with_the_nones_and_negative_zero_tied_with_zero() {
 #[test]
 fn a_limit_keeps_the_best_rows_of_the_whole_input_in_key_order() {
 	let data = factory::int32("k", [5, 1, 4, 2, 3, 1]);
-	let row_count = data.1.len();
 
-	let asc = top_rows(&[(view(&data), SortDirection::Asc)], row_count, 3).expect("ranking");
-	let desc = top_rows(&[(view(&data), SortDirection::Desc)], row_count, 2).expect("ranking");
-	let past_the_end = top_rows(&[(view(&data), SortDirection::Asc)], row_count, 10).expect("ranking");
+	let asc = top(data.clone(), SortDirection::Asc, 3);
+	let desc = top(data.clone(), SortDirection::Desc, 2);
+	let past_the_end = top(data.clone(), SortDirection::Asc, 10);
 
 	assert_eq!(asc, vec![1, 5, 3]);
 	assert_eq!(desc, vec![0, 2]);
-	assert_eq!(past_the_end, sort_rows(&[(view(&data), SortDirection::Asc)], row_count).expect("ranking"));
+	assert_eq!(past_the_end, ranked(data, SortDirection::Asc));
 }
 
 #[test]
@@ -351,8 +429,9 @@ fn typed_ranking_matches_value_ordering_for_every_type() {
 	];
 	for data in columns {
 		for direction in [SortDirection::Asc, SortDirection::Desc] {
-			let typed = sort_rows(&[(view(&data), direction.clone())], data.1.len()).expect("ranking");
-			assert_eq!(typed, value_order(&data, &direction), "{} {direction:?}", data.1.data_type());
+			let expected = value_order(&data, &direction);
+			let label = format!("{} {direction:?}", data.1.data_type());
+			assert_eq!(ranked(data.clone(), direction), expected, "{label}");
 		}
 	}
 }

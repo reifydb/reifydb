@@ -30,19 +30,14 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{
-		Value,
-		identity::IdentityId,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{partitions, row_numbers},
-	},
+	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 
 use super::{
 	context::{TableTarget, WriteExecCtx},
+	input::{RowAddress, drain_rows},
 	primary_key::{self, PrimaryKeyIndex},
-	returning::{decode_returning_dictionaries, decode_stored_table_rows, evaluate_returning, with_pre_image},
+	returning::{PreImage, evaluate_returning, image_rows, table_images},
 };
 use crate::{
 	error::EngineError,
@@ -101,17 +96,10 @@ pub(crate) fn delete(
 
 	if let Some(returning_exprs) = &returning {
 		let shape = services.catalog.get_or_create_table_shape(txn, &table)?;
-		let columns = decode_stored_table_rows(&services.catalog, txn, &table, &shape, &returned_rows)?;
-		let columns = decode_returning_dictionaries(services, txn, &table.columns, columns)?;
-		let columns = with_pre_image(columns.clone(), &columns)?;
-		return evaluate_returning(
-			services,
-			symbols,
-			returning_exprs,
-			columns,
-			caller,
-			&txn.context().statement,
-		);
+		let posts = table_images(&services.catalog, txn, &table, &shape, returned_rows)?;
+		let images = image_rows(&services.catalog, txn, &shape, &table.columns, posts, PreImage::Same)?;
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 	delete_table_result(namespace.name(), &table.name, deleted_count)
 }
@@ -173,8 +161,7 @@ fn run_table_delete_with_input(
 		memory: query_budget(exec.services),
 		statement: txn.context().statement,
 	};
-	let mut input_node = compile(input_plan, txn, Arc::new(context.clone()));
-	input_node.initialize(txn, &context)?;
+	let mut input_node = compile(input_plan, txn, Arc::new(context.clone()))?;
 
 	let (row_numbers_to_delete, partitions_to_delete) =
 		collect_rows_to_delete(exec, txn, &mut input_node, &context, target)?;
@@ -242,31 +229,35 @@ fn collect_rows_to_delete(
 	context: &QueryContext,
 	target: &TableTarget<'_>,
 ) -> Result<(Vec<RowNumber>, Vec<Partition>), ValueError> {
-	let mut row_numbers_to_delete = Vec::new();
+	let rows = drain_rows(input_node, txn, context)?;
+	let mut row_numbers_to_delete = Vec::with_capacity(rows.len());
 	let mut partitions_to_delete = Vec::new();
-	let mut mutable_context = context.clone();
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		if columns.num_rows() == 0 {
-			continue;
+	if rows.is_empty() {
+		return Ok((row_numbers_to_delete, partitions_to_delete));
+	}
+	let layout = input_node.layout();
+	let evaluator = PolicyEvaluator::new(exec.services, exec.symbols);
+	let compiled = evaluator.compile_write_policies(
+		txn,
+		target.namespace.name(),
+		&target.table.name,
+		DataOp::Delete,
+		PolicyTargetType::Table,
+	)?;
+	if let Some(compiled) = &compiled {
+		let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
+		for row in &rows {
+			policies.enforce(row)?;
 		}
-		PolicyEvaluator::new(exec.services, exec.symbols).enforce_write_policies(
-			txn,
-			target.namespace.name(),
-			&target.table.name,
-			DataOp::Delete,
-			&columns,
-			PolicyTargetType::Table,
-		)?;
-		if row_numbers(&columns)?.is_empty() {
-			return Err(EngineError::MissingRowNumberColumn.into());
-		}
-		let row_numbers = row_numbers(&columns)?;
-		let sidecar_partitions = partitions(&columns)?;
-		for row_idx in 0..columns.num_rows() {
-			row_numbers_to_delete.push(row_numbers[row_idx]);
-			if !sidecar_partitions.is_empty() {
-				partitions_to_delete.push(sidecar_partitions[row_idx]);
-			}
+	}
+	let address = RowAddress::of(layout);
+	if !address.has_row_number() {
+		return Err(EngineError::MissingRowNumberColumn.into());
+	}
+	for row in &rows {
+		row_numbers_to_delete.push(address.row_number(row)?);
+		if let Some(partition) = address.partition(row)? {
+			partitions_to_delete.push(partition);
 		}
 	}
 	Ok((row_numbers_to_delete, partitions_to_delete))

@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	expression::Expression,
 	interface::catalog::policy::{CallableOp, DataOp, PolicyTargetType, SessionOp},
@@ -13,7 +14,7 @@ use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tre
 use reifydb_policy::{
 	enforce::{
 		CompiledWritePolicies, PolicyTarget, compile_write_policies, enforce_identity_policy,
-		enforce_session_policy, enforce_write_policies,
+		enforce_session_policy,
 	},
 	evaluate::PolicyEvaluator as PolicyEvaluatorTrait,
 };
@@ -23,12 +24,16 @@ use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	value::{
+		Value,
 		column_view::{ColumnView, ViewData},
 		identity::IdentityId,
 	},
 };
 
-use crate::vm::services::Services;
+use crate::vm::{
+	services::Services,
+	volcano::layout::{RowExpr, RowLayout},
+};
 
 pub struct PolicyEvaluator<'a> {
 	services: &'a Arc<Services>,
@@ -41,24 +46,6 @@ impl<'a> PolicyEvaluator<'a> {
 			services,
 			symbols,
 		}
-	}
-
-	pub fn enforce_write_policies(
-		&self,
-		tx: &mut Transaction<'_>,
-		target_namespace: &str,
-		target_object: &str,
-		operation: DataOp,
-		row_columns: &RecordBatch,
-		target_type: PolicyTargetType,
-	) -> Result<(), ValueError> {
-		let target = PolicyTarget {
-			namespace: target_namespace,
-			object: target_object,
-			operation: operation.as_str(),
-			target_type,
-		};
-		enforce_write_policies(&self.services.catalog, tx, &target, row_columns, self)
 	}
 
 	pub fn compile_write_policies(
@@ -78,22 +65,38 @@ impl<'a> PolicyEvaluator<'a> {
 		compile_write_policies(&self.services.catalog, tx, &target)
 	}
 
-	pub fn enforce_compiled(
+	pub(crate) fn bind_rows<'c>(
 		&self,
-		compiled: &CompiledWritePolicies,
+		compiled: &'c CompiledWritePolicies,
+		layout: &RowLayout,
 		identity: IdentityId,
-		row_columns: &RecordBatch,
-	) -> Result<(), ValueError> {
-		compiled.enforce(row_columns, identity, self)
-	}
-
-	pub fn enforce_compiled_row_dependent(
-		&self,
-		compiled: &CompiledWritePolicies,
-		identity: IdentityId,
-		row_columns: &RecordBatch,
-	) -> Result<(), ValueError> {
-		compiled.enforce_row_dependent(row_columns, identity, self)
+		row_dependent: bool,
+	) -> RowPolicies<'c> {
+		let statement = StatementContext {
+			time: self.services.runtime_context.clock.now(),
+		};
+		let ctx = EvalContext {
+			params: &Params::None,
+			symbols: self.symbols,
+			routines: &self.services.routines,
+			runtime_context: &self.services.runtime_context,
+			statement: &statement,
+			identity,
+			batch: empty_batch(),
+			row_count: 1,
+			target: None,
+			take: None,
+		};
+		let conditions = compiled
+			.conditions()
+			.filter(|(_, _, reads_row)| !row_dependent || *reads_row)
+			.map(|(name, expr, _)| (name, RowExpr::bind(expr, layout, &ctx)))
+			.collect();
+		RowPolicies {
+			compiled,
+			conditions,
+			statement,
+		}
 	}
 
 	pub fn enforce_session_policy(
@@ -162,5 +165,26 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 		};
 
 		Ok(!denied)
+	}
+}
+
+pub(crate) struct RowPolicies<'c> {
+	compiled: &'c CompiledWritePolicies,
+	conditions: Vec<(&'c str, Result<RowExpr, ValueError>)>,
+	statement: StatementContext,
+}
+
+impl RowPolicies<'_> {
+	pub(crate) fn enforce(&self, row: &Row) -> Result<(), ValueError> {
+		for (name, condition) in &self.conditions {
+			let condition = match condition {
+				Ok(condition) => condition,
+				Err(error) => return Err(ValueError(Box::new(error.0.as_ref().clone()))),
+			};
+			if !matches!(condition.eval(row, &self.statement)?, Value::Bool(true)) {
+				return Err(self.compiled.denied(name));
+			}
+		}
+		Ok(())
 	}
 }

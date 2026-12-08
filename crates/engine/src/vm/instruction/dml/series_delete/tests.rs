@@ -11,9 +11,13 @@ use reifydb_core::{
 	},
 	value::{batch::batch, column::builder::ColumnBuilder},
 };
-use reifydb_value::value::{Value, constraint::TypeConstraint, value_type::ValueType};
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, constraint::TypeConstraint, value_type::ValueType},
+};
 
 use super::series_delete_keys;
+use crate::vm::volcano::border::split_batch;
 
 fn series() -> Series {
 	let column = |index: u8, name: &str| Column {
@@ -49,13 +53,19 @@ fn input(name: &str, ty: ValueType, values: Vec<Value>) -> RecordBatch {
 	batch(vec![builder.finish(name)]).unwrap()
 }
 
+fn delete_keys(series: &Series, columns: &RecordBatch) -> Result<Vec<u64>, ValueError> {
+	// Keys must be read from rows split off the batch, as the delete input hands them over, or the row path goes
+	// untested.
+	let (layout, rows) = split_batch(columns)?;
+	series_delete_keys(series, &layout, &rows)
+}
+
 #[test]
 fn a_delete_key_that_does_not_convert_is_an_error() {
 	let series = series();
 	let optional = ValueType::Option(Box::new(ValueType::Int32));
 
-	let converted =
-		series_delete_keys(&series, &input("k", ValueType::Int32, vec![Value::Int32(1), Value::Int32(7)]));
+	let converted = delete_keys(&series, &input("k", ValueType::Int32, vec![Value::Int32(1), Value::Int32(7)]));
 
 	assert_eq!(converted.unwrap(), vec![1, 7]);
 	for (label, columns) in [
@@ -63,7 +73,7 @@ fn a_delete_key_that_does_not_convert_is_an_error() {
 		("a none key", input("k", optional, vec![Value::Int32(1), Value::none_of(ValueType::Int32)])),
 		("a negative key", input("k", ValueType::Int32, vec![Value::Int32(-5)])),
 	] {
-		let error = series_delete_keys(&series, &columns).expect_err(label);
+		let error = delete_keys(&series, &columns).expect_err(label);
 		assert_eq!(error.0.code, "INTERNAL_ERROR", "{label}");
 	}
 }

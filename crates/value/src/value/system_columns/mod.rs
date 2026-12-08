@@ -369,13 +369,6 @@ pub fn sumtype_tag_index(batch: &RecordBatch, name: &str) -> Option<usize> {
 	batch.schema_ref().fields().iter().position(|field| field.name() == &tag && is_sumtype_tag(field))
 }
 
-pub fn check_user_columns(batch: &RecordBatch) -> Result<(), ValueError> {
-	if batch.num_rows() > 0 && batch.num_columns() == 0 {
-		return Err(field_error(format!("a batch of {} rows has no columns", batch.num_rows())));
-	}
-	Ok(())
-}
-
 fn index_of(batch: &RecordBatch, name: &str) -> Option<usize> {
 	batch.schema_ref().fields().iter().position(|field| field.name() == name)
 }

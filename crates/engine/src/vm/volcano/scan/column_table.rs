@@ -1,55 +1,61 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::TimeSource,
 	error::diagnostic::{internal::internal, query::no_column_block},
 	interface::resolved::table::ResolvedTable,
-	value::column::{builder::ColumnBuilder, headers::ColumnHeaders},
 };
-use reifydb_store_column::{block::Schema, store::ColumnStore};
+use reifydb_store_column::store::ColumnStore;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
+use reifydb_value::error::ValueError;
 
 use crate::vm::volcano::{
+	layout::RowLayout,
 	query::{QueryContext, QueryNode},
-	scan::{column_block_sequence::BlockSequenceReader, empty_scan, scan_headers, source_system_columns},
+	scan::{
+		column_block_sequence::BlockSequenceReader,
+		source_system_columns,
+		stored::{StoredRead, overlay_layout, split_against, stored_entries, system_entries},
+	},
 };
 
 enum ScanState {
 	Unopened,
-	Reading {
-		reader: Box<BlockSequenceReader>,
-		emitted: bool,
-	},
+	Reading(Box<BlockSequenceReader>),
 	Done,
 }
 
 pub struct ColumnTableScanNode {
 	table: ResolvedTable,
 	context: Arc<QueryContext>,
-	headers: ColumnHeaders,
+	layout: RowLayout,
+	ready: VecDeque<Row>,
 	state: ScanState,
 }
 
 impl ColumnTableScanNode {
-	pub fn new(table: ResolvedTable, context: Arc<QueryContext>) -> Self {
+	pub fn new(table: ResolvedTable, context: Arc<QueryContext>) -> Result<Self, ValueError> {
 		let system_columns = source_system_columns(
 			!table.def().partition_by.is_empty(),
 			table.def().time != TimeSource::None,
 			true,
 			false,
 		);
-		let headers = scan_headers(table.columns().iter().map(|col| col.name.as_str()), &system_columns);
-		Self {
+		let reads = table.columns().iter().map(|_| StoredRead::Plain);
+		let mut entries = stored_entries(table.columns(), 0, reads)?;
+		entries.extend(system_entries(&system_columns));
+		let layout = overlay_layout(entries, format!("column table {}", table.def().name))?;
+		Ok(Self {
 			table,
 			context,
-			headers,
+			layout,
+			ready: VecDeque::new(),
 			state: ScanState::Unopened,
-		}
+		})
 	}
 
 	fn open(&self, rx: &mut Transaction<'_>) -> Result<ScanState, ValueError> {
@@ -67,65 +73,40 @@ impl ColumnTableScanNode {
 			))))
 		})?;
 
-		Ok(ScanState::Reading {
-			reader: Box::new(BlockSequenceReader::new(
-				store,
-				vec![block],
-				self.context.batch_size as usize,
-			)),
-			emitted: false,
-		})
+		Ok(ScanState::Reading(Box::new(BlockSequenceReader::new(
+			store,
+			vec![block],
+			self.context.batch_size as usize,
+		))))
 	}
-}
-
-fn empty_columns(schema: &Schema) -> Result<RecordBatch, ValueError> {
-	let columns = schema
-		.iter()
-		.filter(|(name, _, _)| SystemColumn::from_name(name).is_none())
-		.map(|(name, ty, _)| ColumnBuilder::with_capacity(ty.clone(), 0).finish(name))
-		.collect();
-	let system: Vec<SystemColumn> =
-		schema.iter().filter_map(|(name, _, _)| SystemColumn::from_name(name)).collect();
-	empty_scan(columns, &system)
 }
 
 impl QueryNode for ColumnTableScanNode {
-	fn initialize<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &QueryContext) -> Result<(), ValueError> {
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		if matches!(self.state, ScanState::Unopened) {
-			self.state = self.open(rx)?;
-		}
-		let ScanState::Reading {
-			reader,
-			emitted,
-		} = &mut self.state
-		else {
-			return Ok(None);
-		};
-		match reader.next()? {
-			Some(batch) => {
-				*emitted = true;
-				Ok(Some(batch))
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		loop {
+			if let Some(row) = self.ready.pop_front() {
+				return Ok(Some(row));
 			}
-			None => {
-				let empty = (!*emitted)
-					.then(|| reader.schema().map(empty_columns))
-					.flatten()
-					.transpose()?;
-				self.state = ScanState::Done;
-				Ok(empty)
+			if matches!(self.state, ScanState::Unopened) {
+				self.state = self.open(rx)?;
+			}
+			let ScanState::Reading(reader) = &mut self.state else {
+				return Ok(None);
+			};
+			match reader.next()? {
+				Some(batch) => {
+					self.ready = split_against(
+						&self.layout,
+						&batch,
+						&format!("a column block of table {}", self.table.def().name),
+					)?
+				}
+				None => self.state = ScanState::Done,
 			}
 		}
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		Some(self.headers.clone())
 	}
 }

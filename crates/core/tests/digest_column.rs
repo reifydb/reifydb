@@ -5,7 +5,7 @@ use arrow_array::{ArrayRef, BooleanArray, RecordBatch};
 use arrow_schema::FieldRef;
 use arrow_select::filter::filter_record_batch;
 use reifydb_core::value::{
-	batch::{batch, group::group_by, select::take_rows, size::data_size},
+	batch::{batch, group::group_by, select::take_rows},
 	column::{builder::ColumnBuilder, factory, view::group_by::GroupKeyDict},
 };
 use reifydb_value::value::{
@@ -163,27 +163,6 @@ fn from_many_repeats_one_digest_for_every_row() {
 
 	assert_eq!(view(&column).get_type(), digest_type(ValueType::Duration, ACCURACY));
 	assert_eq!(values(&column), vec![digest_value(&digest); 3]);
-}
-
-#[test]
-fn data_size_grows_with_occupied_buckets_not_only_with_rows() {
-	// Query memory limits count this, so a digest holding many buckets must cost more than one holding few.
-	let few = batch(vec![column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(float_digest([1.0]))])])
-		.unwrap();
-	let many_digest = float_digest((1..=5000).map(|v| f64::from(v) * 1.5));
-	assert!(many_digest.bucket_count() > 100);
-	let many = batch(vec![column_of(digest_type(ValueType::Float64, ACCURACY), &[Some(many_digest.clone())])])
-		.unwrap();
-
-	let few_size = data_size(&few).unwrap();
-	let many_size = data_size(&many).unwrap();
-	assert!(
-		many_size >= few_size + (many_digest.bucket_count() - 1) * 12,
-		"data size {} of a {}-bucket digest is not above {} of a one-bucket digest by the bucket storage",
-		many_size,
-		many_digest.bucket_count(),
-		few_size
-	);
 }
 
 #[test]

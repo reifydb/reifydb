@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::{
-	error::{CoreError, diagnostic::operation},
+	error::diagnostic::operation,
 	expression::{Expression, constant::ConstantExpression, name::display_label, reference::CallExpression},
-	value::column::{
-		builder::ColumnBuilder,
-		factory::none,
-		view::group_by::{GroupId, GroupKeyDict},
-	},
 };
 use reifydb_flow::aggregate::{DigestSlots, PERCENTILE_FUNCTION, PercentileCallError, rewrite_aggregate_calls};
 use reifydb_routine_abi::{
@@ -21,7 +14,7 @@ use reifydb_value::{
 	error,
 	error::{FunctionErrorKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::{Value, constraint::arg_count::ArgCount, digest::DigestError, value_type::ValueType},
+	value::{constraint::arg_count::ArgCount, digest::DigestError},
 };
 
 use crate::vm::volcano::{
@@ -175,11 +168,10 @@ fn aggregate_slot(
 		input_types: &[],
 	};
 
-	let accumulator =
-		function.accumulator(&mut fn_ctx, &literals)?.ok_or_else(|| RoutineError::FunctionExecutionFailed {
-			function: call.func.0.clone(),
-			reason: format!("Function {} is not an aggregate", func_name),
-		})?;
+	function.accumulator(&mut fn_ctx, &literals)?.ok_or_else(|| RoutineError::FunctionExecutionFailed {
+		function: call.func.0.clone(),
+		reason: format!("Function {} is not an aggregate", func_name),
+	})?;
 
 	let input = match call.args.first() {
 		Some(Expression::Column(c)) => SlotInput::Column {
@@ -209,8 +201,6 @@ fn aggregate_slot(
 		function,
 		name: name.clone(),
 		literals,
-		accumulator,
-		is_typed: false,
 	})
 }
 
@@ -287,45 +277,4 @@ fn literal_argument(constant: &ConstantExpression) -> LiteralArgument {
 		kind,
 		fragment: fragment.clone(),
 	}
-}
-
-pub(crate) fn align_values(
-	dict: &GroupKeyDict,
-	value_type: ValueType,
-	produced: Vec<(GroupId, Value)>,
-	name: &str,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let is_untyped =
-		value_type == Value::none().get_type() && produced.iter().all(|(_, value)| *value == Value::none());
-	let mut by_group: Vec<Option<Value>> = vec![None; dict.len()];
-	for (group, value) in produced {
-		if let Some(slot) = by_group.get_mut(group.index()) {
-			*slot = Some(value);
-		}
-	}
-
-	let aligned = by_group
-		.into_iter()
-		.enumerate()
-		.map(|(index, value)| {
-			value.ok_or_else(|| {
-				CoreError::FrameError {
-					message: format!(
-						"Group key {:?} missing in aggregate output",
-						dict.key_values(GroupId(index as u32))
-					),
-				}
-				.into()
-			})
-		})
-		.collect::<Result<Vec<_>, ValueError>>()?;
-
-	if is_untyped {
-		return Ok(none(name, aligned.len()));
-	}
-	let mut builder = ColumnBuilder::with_capacity(value_type, aligned.len());
-	for value in aligned {
-		builder.push_value(value);
-	}
-	Ok(builder.finish(name))
 }

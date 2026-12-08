@@ -3,17 +3,11 @@
 
 use std::sync::Arc;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::{
 	interface::catalog::column::Column,
 	value::{
 		batch::empty_batch,
-		column::{
-			cast::cast_column_data,
-			factory::from_one,
-			write::{check_digest_write, check_digest_write_type},
-		},
+		column::{cast::cast_column_data, factory::from_one, write::check_digest_write_type},
 	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
@@ -52,17 +46,6 @@ impl RowCoercer {
 			return Ok(value);
 		}
 		self.cast(value, column).map_err(|e| with_row_note(e, source_name, row_idx))
-	}
-
-	pub(crate) fn cast_column(
-		&self,
-		view: &ColumnView<'_>,
-		column: &Column,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let target = column.constraint.get_type();
-		let fragment = || Fragment::internal(&column.name);
-		check_digest_write(view, &target, fragment)?;
-		cast_column_data(&self.context(view.len()), view, target.inner_type().clone(), fragment)
 	}
 
 	fn cast(&self, value: Value, column: &Column) -> Result<Value, ValueError> {

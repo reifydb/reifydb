@@ -15,7 +15,6 @@ use reifydb_core::{
 			builder::ColumnBuilder,
 			cast::cast_column_data,
 			factory::{from_one, none, none_typed},
-			headers::ColumnHeaders,
 			view::group_by::common_key_type,
 		},
 	},
@@ -32,14 +31,14 @@ use tracing::instrument;
 use crate::vm::{
 	instruction::dml::series_insert::variant_tag::resolve_variant_tag,
 	volcano::{
-		inline::InlineDataNode,
+		inline::InlineRows,
 		query::{QueryContext, eval_context_from_query},
 	},
 };
 
 type EvaluatedColumnValues = (Vec<(Value, ValueType, Fragment)>, Option<ValueType>);
 
-impl InlineDataNode {
+impl InlineRows {
 	fn shared_integer_type(mut types: Vec<ValueType>) -> ValueType {
 		let rank = |ty: &ValueType| match ty {
 			ValueType::Int8 | ValueType::Uint8 => 0,
@@ -308,7 +307,7 @@ impl InlineDataNode {
 		Ok(())
 	}
 
-	pub(crate) fn next_infer_namespace(&mut self, ctx: &QueryContext) -> Result<Option<RecordBatch>, ValueError> {
+	pub(crate) fn infer_namespace_batch(&self, ctx: &QueryContext) -> Result<RecordBatch, ValueError> {
 		let all_columns = Self::collect_column_names(&self.rows);
 		let rows_data = Self::build_row_maps(&self.rows);
 
@@ -328,13 +327,10 @@ impl InlineDataNode {
 			)?);
 		}
 
-		let columns = batch(columns)?;
-		self.headers = Some(ColumnHeaders::from_batch(&columns));
-
-		Ok(Some(columns))
+		batch(columns)
 	}
 
-	pub(crate) fn next_with_source(&mut self, ctx: &QueryContext) -> Result<Option<RecordBatch>, ValueError> {
+	pub(crate) fn source_batch(&self, ctx: &QueryContext) -> Result<RecordBatch, ValueError> {
 		let source = ctx.source.as_ref().unwrap();
 		let headers = self.headers.as_ref().unwrap();
 		let session = eval_context_from_query(ctx);
@@ -362,9 +358,7 @@ impl InlineDataNode {
 			)?);
 		}
 
-		let columns = batch(columns)?;
-
-		Ok(Some(columns))
+		batch(columns)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::inline::source_column")]

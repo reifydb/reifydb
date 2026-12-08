@@ -23,6 +23,20 @@ pub enum EvaluateError {
 	VariableIsImmutable {
 		name: String,
 	},
+
+	#[error("typing `{name}` reaches a call to `{name}`")]
+	TypingCycle {
+		name: String,
+	},
+}
+
+pub const TYPING_CYCLE: &str = "CALLABLE_004";
+
+pub fn typing_cycle_of(error: &ValueError) -> Option<&str> {
+	match error.0.code == TYPING_CYCLE {
+		true => error.0.label.as_deref(),
+		false => None,
+	}
 }
 
 impl IntoDiagnostic for EvaluateError {
@@ -71,6 +85,20 @@ impl IntoDiagnostic for EvaluateError {
 				label: None,
 				help: Some("Use 'let mut $name := value' to declare a mutable variable".to_string()),
 				notes: vec!["Only mutable variables can be reassigned".to_string()],
+				cause: None,
+				operator_chain: None,
+			},
+			EvaluateError::TypingCycle {
+				name,
+			} => Diagnostic {
+				code: TYPING_CYCLE.to_string(),
+				rql: None,
+				message: format!("typing `{}` reaches a call to `{}`", name, name),
+				column: None,
+				fragment: Fragment::None,
+				label: Some(name),
+				help: None,
+				notes: vec![],
 				cause: None,
 				operator_chain: None,
 			},

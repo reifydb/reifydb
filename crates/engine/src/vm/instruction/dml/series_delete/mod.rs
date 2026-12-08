@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::RecordBatch;
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
 	interface::{
@@ -20,10 +20,7 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	value::{
-		batch::{select::take_rows, single_row},
-		column::builder::ColumnBuilder,
-	},
+	value::batch::single_row,
 };
 use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress, apply_series_metadata_after_delete};
@@ -34,24 +31,16 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	reifydb_assertions, return_error,
-	value::{
-		Value,
-		column_view::{ColumnView, ViewData},
-		identity::IdentityId,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{column_view, partitions, row_numbers, user_columns},
-	},
+	return_error,
+	value::{Value, identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
 use tracing::instrument;
 
 use super::{
 	context::{SeriesTarget, WriteExecCtx},
-	returning::{
-		decode_returning_dictionaries, decode_rows_to_columns, evaluate_returning, with_pre_image,
-		with_series_stamps,
-	},
+	input::{RowAddress, drain_rows, row_columns},
+	returning::{PreImage, evaluate_returning, image_rows, same_shape_images, with_series_stamps},
+	series_update::keys::series_tag_slot,
 };
 use crate::{
 	error::EngineError,
@@ -61,6 +50,7 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
+			layout::RowLayout,
 			query::{QueryContext, QueryNode, query_budget},
 		},
 	},
@@ -125,10 +115,10 @@ pub(crate) fn delete_series(
 
 	if let Some(returning_exprs) = &returning {
 		let shape = services.catalog.get_or_create_series_shape(txn, &series)?;
-		let cols = decode_rows_to_columns(&shape, &returned_rows)?;
-		let cols = decode_returning_dictionaries(services, txn, &series.columns, cols)?;
-		let cols = with_pre_image(cols.clone(), &cols)?;
-		return evaluate_returning(services, symbols, returning_exprs, cols, caller, &txn.context().statement);
+		let posts = same_shape_images(&shape, returned_rows);
+		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Same)?;
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 	delete_series_result(namespace.name(), &series.name, deleted_count)
 }
@@ -199,9 +189,7 @@ fn compile_series_delete_input(
 	input_plan: QueryPlan,
 	context: &QueryContext,
 ) -> Result<Box<dyn QueryNode>, ValueError> {
-	let mut input_node = compile(input_plan, txn, Arc::new(context.clone()));
-	input_node.initialize(txn, context)?;
-	Ok(input_node)
+	compile(input_plan, txn, Arc::new(context.clone()))
 }
 
 #[inline]
@@ -217,167 +205,139 @@ fn drive_series_delete_input(
 	let series = target.series;
 	let mut deleted_by_partition: HashMap<Partition, SeriesDeleteTally> = HashMap::new();
 	let mut returned_rows: Vec<(RowNumber, EncodedBytes)> = Vec::new();
-	let mut mutable_context = context.clone();
 	let object = ObjectId::series(series.id);
 	let wants_diff = txn.wants_flow_diff(object);
-
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
-			continue;
-		}
-		PolicyEvaluator::new(exec.services, exec.symbols).enforce_write_policies(
-			txn,
-			target.namespace.name(),
-			&series.name,
-			DataOp::Delete,
-			&columns,
-			PolicyTargetType::Series,
-		)?;
-
-		let row_numbers = row_numbers(&columns)?;
-		reifydb_assertions! {
-			let row_numbers_len = row_numbers.len();
-			assert!(
-				row_numbers_len == row_count,
-				"series delete loop indexes row_numbers[0..row_count] but row_numbers.len()={row_numbers_len} != row_count={row_count}; \
-				 a row batch without parallel row_numbers would panic out of bounds while building the delete key sequence"
-			);
-		}
-		let partitioned = !series.partition_by.is_empty();
-		let sidecar_partitions = partitions(&columns)?;
-		if partitioned && sidecar_partitions.len() != row_count {
-			return Err(EngineError::MissingPartitionAddress {
-				object: ObjectId::series(series.id),
-				operation: "DELETE",
-			}
-			.into());
-		}
-		let keys = series_delete_keys(series, &columns)?;
-		let tags = series_delete_tags(&columns, has_tag, row_count)?;
-		let mut removed = SeriesRemovedRows::default();
-		let mut removals: Vec<(TaggedKey, EncodedBytes)> = Vec::new();
-		let mut candidates = Vec::with_capacity(row_count);
-		for (row_idx, &row_number) in row_numbers.iter().enumerate() {
-			let sequence = u64::from(row_number);
-			let key_value = keys[row_idx];
-			let variant_tag = tags[row_idx];
-			let partition = if partitioned {
-				sidecar_partitions[row_idx]
-			} else {
-				Partition::default()
-			};
-			let key = SeriesRowAddress {
-				storage: StorageId::series(series.id),
-				partition: partitioned.then_some(partition),
-				variant_tag,
-				key: key_value,
-				sequence,
-			}
-			.tagged();
-
-			candidates.push((row_idx, key, partition, key_value, RowNumber::from(sequence)));
-		}
-		let candidate_keys: Vec<TaggedKey> = candidates.iter().map(|(_, key, ..)| key.clone()).collect();
-		let found: Vec<_> = candidates
-			.into_iter()
-			.zip(txn.get(&candidate_keys)?)
-			.filter_map(|((row_idx, key, partition, key_value, row_number), pre_entry)| {
-				pre_entry.map(|pre_entry| {
-					(row_idx, key, pre_entry.bytes, partition, key_value, row_number)
-				})
-			})
-			.collect();
-		let committed_rows = if found.is_empty() {
-			Vec::new()
-		} else {
-			let found_keys: Vec<TaggedKey> = found.iter().map(|(_, key, ..)| key.clone()).collect();
-			txn.get_committed(&found_keys)?
-		};
-		for ((row_idx, key, encoded_bytes, partition, key_value, row_number), committed) in
-			found.into_iter().zip(committed_rows)
-		{
-			let pre_for_commit_log = committed.map_or_else(|| encoded_bytes.clone(), |v| v.bytes);
-
-			if has_returning {
-				returned_rows.push((row_number, encoded_bytes));
-			}
-			deleted_by_partition.entry(partition).or_default().record(key_value);
-			removed.row_numbers.push(row_number);
-			if wants_diff {
-				removed.key_values.push(key_value);
-				removed.pres.push(pre_for_commit_log.clone());
-				removed.row_indices.push(row_idx);
-			}
-			removals.push((key, pre_for_commit_log));
-		}
-		remove_series_rows(txn, series, &removed.row_numbers, removals)?;
-		if removed.row_numbers.is_empty() {
-			continue;
-		}
-		txn.touch_flow_object(object);
-		if wants_diff {
-			let pre = build_series_delete_pre_columns_from_input(series, &columns, removed)?;
-			emit_series_remove_change(txn, series, pre);
+	let input = drain_rows(input_node, txn, context)?;
+	if input.is_empty() {
+		return Ok((deleted_by_partition, returned_rows));
+	}
+	let layout = input_node.layout();
+	let evaluator = PolicyEvaluator::new(exec.services, exec.symbols);
+	if let Some(compiled) = evaluator.compile_write_policies(
+		txn,
+		target.namespace.name(),
+		&series.name,
+		DataOp::Delete,
+		PolicyTargetType::Series,
+	)? {
+		let policies = evaluator.bind_rows(&compiled, layout, txn.identity(), false);
+		for row in &input {
+			policies.enforce(row)?;
 		}
 	}
-
+	let address = RowAddress::of(layout);
+	let partitioned = !series.partition_by.is_empty();
+	if partitioned && !address.has_partition() {
+		return Err(EngineError::MissingPartitionAddress {
+			object,
+			operation: "DELETE",
+		}
+		.into());
+	}
+	let keys = series_delete_keys(series, layout, &input)?;
+	let tag_slot = series_tag_slot(layout, has_tag);
+	let mut removed = SeriesRemovedRows::default();
+	let mut removals: Vec<(TaggedKey, EncodedBytes)> = Vec::new();
+	let mut candidates = Vec::with_capacity(input.len());
+	for (row_idx, row) in input.iter().enumerate() {
+		let row_number = address.row_number(row)?;
+		let key_value = keys[row_idx];
+		let partition = if partitioned {
+			address.partition(row)?.ok_or_else(|| {
+				internal_error!("delete of series {} reads a row without a partition", series.name)
+			})?
+		} else {
+			Partition::default()
+		};
+		let key = SeriesRowAddress {
+			storage: StorageId::series(series.id),
+			partition: partitioned.then_some(partition),
+			variant_tag: tag_slot.and_then(|slot| row.u8(slot)),
+			key: key_value,
+			sequence: u64::from(row_number),
+		}
+		.tagged();
+		candidates.push((row_idx, key, partition, key_value, row_number));
+	}
+	let candidate_keys: Vec<TaggedKey> = candidates.iter().map(|(_, key, ..)| key.clone()).collect();
+	let found: Vec<_> = candidates
+		.into_iter()
+		.zip(txn.get(&candidate_keys)?)
+		.filter_map(|((row_idx, key, partition, key_value, row_number), pre_entry)| {
+			pre_entry.map(|pre_entry| (row_idx, key, pre_entry.bytes, partition, key_value, row_number))
+		})
+		.collect();
+	let committed_rows = if found.is_empty() {
+		Vec::new()
+	} else {
+		let found_keys: Vec<TaggedKey> = found.iter().map(|(_, key, ..)| key.clone()).collect();
+		txn.get_committed(&found_keys)?
+	};
+	for ((row_idx, key, encoded_bytes, partition, key_value, row_number), committed) in
+		found.into_iter().zip(committed_rows)
+	{
+		let pre_for_commit_log = committed.map_or_else(|| encoded_bytes.clone(), |v| v.bytes);
+		if has_returning {
+			returned_rows.push((row_number, encoded_bytes));
+		}
+		deleted_by_partition.entry(partition).or_default().record(key_value);
+		removed.row_numbers.push(row_number);
+		if wants_diff {
+			removed.key_values.push(key_value);
+			removed.pres.push(pre_for_commit_log.clone());
+			removed.rows.push(&input[row_idx]);
+		}
+		removals.push((key, pre_for_commit_log));
+	}
+	remove_series_rows(txn, series, &removed.row_numbers, removals)?;
+	if removed.row_numbers.is_empty() {
+		return Ok((deleted_by_partition, returned_rows));
+	}
+	txn.touch_flow_object(object);
+	if wants_diff {
+		let pre = build_series_delete_pre_columns_from_input(series, layout, removed)?;
+		emit_series_remove_change(txn, series, pre);
+	}
 	Ok((deleted_by_partition, returned_rows))
 }
 
-fn series_delete_keys(series: &Series, columns: &RecordBatch) -> Result<Vec<u64>, ValueError> {
+fn series_delete_keys(series: &Series, layout: &RowLayout, rows: &[Row]) -> Result<Vec<u64>, ValueError> {
 	let key_column = series.key.column();
-	let view = column_view(columns, key_column)?.ok_or_else(|| {
-		internal_error!("delete of series {} has no key column {} in its input", series.name, key_column)
-	})?;
-	series.key
-		.keys_to_u64(&view)
-		.into_iter()
-		.map(|key| {
-			key.ok_or_else(|| internal_error!("delete of series {} reads a row without a key", series.name))
+	let slot =
+		layout.user_columns().find(|column| column.name == key_column).map(|column| column.slot).ok_or_else(
+			|| {
+				internal_error!(
+					"delete of series {} has no key column {} in its input",
+					series.name,
+					key_column
+				)
+			},
+		)?;
+	rows.iter()
+		.map(|row| {
+			series.key.key_to_u64(row.value(slot)).ok_or_else(|| {
+				internal_error!("delete of series {} reads a row without a key", series.name)
+			})
 		})
 		.collect()
 }
 
-fn series_delete_tags(columns: &RecordBatch, has_tag: bool, rows: usize) -> Result<Vec<Option<u8>>, ValueError> {
-	if !has_tag {
-		return Ok(vec![None; rows]);
-	}
-	Ok(match column_view(columns, "tag")? {
-		Some(view) => match &view.data {
-			ViewData::Uint8(array) => {
-				(0..rows).map(|row| (!view.none_at(row)).then(|| array.value(row))).collect()
-			}
-			_ => vec![None; rows],
-		},
-		None => vec![None; rows],
-	})
-}
-
 #[derive(Default)]
-struct SeriesRemovedRows {
+struct SeriesRemovedRows<'r> {
 	key_values: Vec<u64>,
 	row_numbers: Vec<RowNumber>,
 	pres: Vec<EncodedBytes>,
-	row_indices: Vec<usize>,
+	rows: Vec<&'r Row>,
 }
 
 fn build_series_delete_pre_columns_from_input(
 	series: &Series,
-	columns: &RecordBatch,
-	removed: SeriesRemovedRows,
+	layout: &RowLayout,
+	removed: SeriesRemovedRows<'_>,
 ) -> Result<RecordBatch, ValueError> {
 	let mut pre_col_vec = Vec::with_capacity(1 + series.columns.len());
 	pre_col_vec.push(series.key_column_data(removed.key_values));
-	let taken = take_rows(columns, &removed.row_indices)?;
-	for (field, array) in user_columns(&taken) {
-		if field.name() != series.key.column() && field.name() != "tag" {
-			let view = ColumnView::try_from((array, field.as_ref()))?;
-			let mut builder = ColumnBuilder::with_capacity(view.get_type(), removed.row_indices.len());
-			builder.append_values(&view)?;
-			pre_col_vec.push(builder.finish(field.name()));
-		}
-	}
+	pre_col_vec.extend(row_columns(layout, &removed.rows, |name| name == series.key.column() || name == "tag"));
 	with_series_stamps(pre_col_vec, &removed.row_numbers, &removed.pres)
 }
 

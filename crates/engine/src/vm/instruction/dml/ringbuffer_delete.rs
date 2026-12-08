@@ -35,17 +35,14 @@ use reifydb_value::{
 	params::Params,
 	return_error,
 	value::{
-		Value,
-		identity::IdentityId,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, partitions, row_numbers},
+		Value, identity::IdentityId, partition::Partition, row_number::RowNumber, system_columns::SystemColumn,
 	},
 };
 
 use super::{
 	context::{RingBufferTarget, WriteExecCtx},
-	returning::{decode_returning_dictionaries, decode_rows_to_columns, evaluate_returning, with_pre_image},
+	input::{RowAddress, drain_rows},
+	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
 	policy::PolicyEvaluator,
@@ -104,17 +101,10 @@ pub(crate) fn delete_ringbuffer(
 		delete_ringbuffer_rows(services, txn, &target_data, rows_filter, returning.is_some())?;
 
 	if let Some(returning_exprs) = &returning {
-		let columns = decode_rows_to_columns(&shape, &returned_rows)?;
-		let columns = decode_returning_dictionaries(services, txn, &ringbuffer.columns, columns)?;
-		let columns = with_pre_image(columns.clone(), &columns)?;
-		return evaluate_returning(
-			services,
-			symbols,
-			returning_exprs,
-			columns,
-			caller,
-			&txn.context().statement,
-		);
+		let posts = same_shape_images(&shape, returned_rows);
+		let images = image_rows(&services.catalog, txn, &shape, &ringbuffer.columns, posts, PreImage::Same)?;
+		let statement = txn.context().statement;
+		return evaluate_returning(services, symbols, returning_exprs, images, caller, &statement);
 	}
 	delete_ringbuffer_result(namespace.name(), &ringbuffer.name, deleted_count)
 }
@@ -160,24 +150,9 @@ fn collect_rows_for_ringbuffer_delete(
 	let partitioned = !target.ringbuffer.partition_by.is_empty();
 
 	let batch_size = exec.services.catalog.get_config_uint16(ConfigKey::QueryRowBatchSize) as u64;
-	let mut input_node = compile(
-		input_plan,
-		txn,
-		Arc::new(QueryContext {
-			services: exec.services.clone(),
-			source: resolved_source.clone(),
-			batch_size,
-			params: params.clone(),
-			symbols: exec.symbols.clone(),
-			identity: caller,
-			memory: query_budget(exec.services),
-			statement: txn.context().statement,
-		}),
-	);
-
 	let context = QueryContext {
 		services: exec.services.clone(),
-		source: None,
+		source: resolved_source.clone(),
 		batch_size,
 		params: params.clone(),
 		symbols: exec.symbols.clone(),
@@ -185,38 +160,41 @@ fn collect_rows_for_ringbuffer_delete(
 		memory: query_budget(exec.services),
 		statement: txn.context().statement,
 	};
-	input_node.initialize(txn, &context)?;
-
-	let mut mutable_context = context.clone();
-	while let Some(columns) = input_node.next(txn, &mut mutable_context)? {
-		if columns.num_rows() == 0 {
-			continue;
+	let mut input_node = compile(input_plan, txn, Arc::new(context.clone()))?;
+	let rows = drain_rows(&mut input_node, txn, &context)?;
+	if rows.is_empty() {
+		return Ok(rows_to_delete);
+	}
+	let layout = input_node.layout();
+	let evaluator = PolicyEvaluator::new(exec.services, exec.symbols);
+	let compiled = evaluator.compile_write_policies(
+		txn,
+		target.namespace.name(),
+		&target.ringbuffer.name,
+		DataOp::Delete,
+		PolicyTargetType::RingBuffer,
+	)?;
+	if let Some(compiled) = &compiled {
+		let policies = evaluator.bind_rows(compiled, layout, txn.identity(), false);
+		for row in &rows {
+			policies.enforce(row)?;
 		}
-		PolicyEvaluator::new(exec.services, exec.symbols).enforce_write_policies(
-			txn,
-			target.namespace.name(),
-			&target.ringbuffer.name,
-			DataOp::Delete,
-			&columns,
-			PolicyTargetType::RingBuffer,
-		)?;
-		let numbers = row_numbers(&columns)?;
-		if numbers.is_empty() {
-			return_error!(engine::missing_row_number_column());
-		}
-		let sidecar = partitions(&columns)?;
-		if partitioned && sidecar.len() != numbers.len() {
-			return internal_err!(
-				"a delete from partitioned ring buffer {} got rows without their {} column",
-				target.ringbuffer.name,
-				SystemColumn::Partitions
-			);
-		}
-		for (idx, &row_number) in numbers.iter().enumerate() {
-			let row = (sidecar.get(idx).copied(), row_number);
-			if seen.insert(row) {
-				rows_to_delete.push(row);
-			}
+	}
+	let address = RowAddress::of(layout);
+	if !address.has_row_number() {
+		return_error!(engine::missing_row_number_column());
+	}
+	if partitioned && !address.has_partition() {
+		return internal_err!(
+			"a delete from partitioned ring buffer {} got rows without their {} column",
+			target.ringbuffer.name,
+			SystemColumn::Partitions
+		);
+	}
+	for row in &rows {
+		let row = (address.partition(row)?, address.row_number(row)?);
+		if seen.insert(row) {
+			rows_to_delete.push(row);
 		}
 	}
 	Ok(rows_to_delete)

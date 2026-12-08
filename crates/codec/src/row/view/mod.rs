@@ -11,9 +11,11 @@ use reifydb_value::{
 		datetime::DateTime,
 		decimal::Decimal,
 		dictionary::DictionaryEntryId,
+		digest::Digest,
 		duration::Duration,
 		identity::{IdentityId, IdentityKind},
 		row_number::RowNumber,
+		system_columns::SystemColumn,
 		time::Time,
 		try_from::TryFromValue,
 		uuid::{Uuid4, Uuid7},
@@ -37,6 +39,36 @@ pub enum RowSlot {
 		index: u16,
 	},
 	Overlay(u16),
+	Header {
+		base: u8,
+		value: RowHeader,
+	},
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowHeader {
+	CreatedAt,
+	UpdatedAt,
+	Time,
+	Sequence,
+}
+
+impl RowHeader {
+	fn value_type(self) -> ValueType {
+		match self {
+			RowHeader::CreatedAt | RowHeader::UpdatedAt | RowHeader::Time => ValueType::DateTime,
+			RowHeader::Sequence => ValueType::Uint64,
+		}
+	}
+
+	fn system_column(self) -> SystemColumn {
+		match self {
+			RowHeader::CreatedAt => SystemColumn::CreatedAt,
+			RowHeader::UpdatedAt => SystemColumn::UpdatedAt,
+			RowHeader::Time => SystemColumn::Time,
+			RowHeader::Sequence => SystemColumn::Sequence,
+		}
+	}
 }
 
 #[derive(Debug, Clone)]
@@ -107,6 +139,21 @@ impl RowBase {
 		}
 	}
 
+	fn header(&self, value: RowHeader) -> Value {
+		let carried = self.shape.family().system_columns().contains(&value.system_column());
+		let bytes: &[u8] = &self.bytes;
+		match (carried, value) {
+			(false, _) => Value::none_of(value.value_type()),
+			(true, RowHeader::CreatedAt) => Value::DateTime(self.shape.created_at(bytes)),
+			(true, RowHeader::UpdatedAt) => Value::DateTime(self.shape.updated_at(bytes)),
+			(true, RowHeader::Time) => match self.shape.time(bytes) {
+				Some(time) => Value::DateTime(time),
+				None => Value::none_of(value.value_type()),
+			},
+			(true, RowHeader::Sequence) => Value::Uint64(self.shape.sequence(bytes)),
+		}
+	}
+
 	fn value(&self, index: u16) -> Value {
 		let index = usize::from(index);
 		let Some(field) = self.shape.get_field(index) else {
@@ -125,6 +172,7 @@ enum Located<'row> {
 		index: u16,
 	},
 	Overlay(&'row Value),
+	Header(Value),
 }
 
 #[derive(Debug, Clone)]
@@ -149,6 +197,27 @@ impl Row {
 		}
 	}
 
+	pub fn bases(&self) -> &[RowBase] {
+		&self.bases
+	}
+
+	pub fn overlay(&self) -> &[Value] {
+		&self.overlay
+	}
+
+	pub fn into_parts(self) -> (SmallVec<[RowBase; 2]>, SmallVec<[Value; OVERLAY_INLINE_CAP]>) {
+		(self.bases, self.overlay)
+	}
+
+	pub fn charge_size(&self) -> usize {
+		let base_bytes: usize = self.bases.iter().map(|base| base.bytes.len()).sum();
+		let spilled = match self.overlay.spilled() {
+			true => self.overlay.capacity() * size_of::<Value>(),
+			false => 0,
+		};
+		base_bytes + spilled + self.overlay.iter().map(value_heap_size).sum::<usize>()
+	}
+
 	pub fn row_number(&self, base: u8) -> RowNumber {
 		match self.bases.get(usize::from(base)) {
 			Some(row_base) => row_base.row_number,
@@ -166,6 +235,10 @@ impl Row {
 				..
 			}) => false,
 			Located::Overlay(_) => true,
+			Located::Header(Value::None {
+				..
+			}) => false,
+			Located::Header(_) => true,
 		}
 	}
 
@@ -176,6 +249,9 @@ impl Row {
 				index,
 			} => base.utf8(index),
 			Located::Overlay(value) => overlay_utf8(slot, value),
+			Located::Header(value) => {
+				panic!("{slot:?} holds a {} value, read as {}", value.get_type(), ValueType::Utf8)
+			}
 		}
 	}
 
@@ -186,6 +262,9 @@ impl Row {
 				index,
 			} => base.blob(index),
 			Located::Overlay(value) => overlay_blob(slot, value),
+			Located::Header(value) => {
+				panic!("{slot:?} holds a {} value, read as {}", value.get_type(), ValueType::Blob)
+			}
 		}
 	}
 
@@ -248,6 +327,7 @@ impl Row {
 				index,
 			} => base.decimal(index),
 			Located::Overlay(value) => overlay_read(slot, value),
+			Located::Header(value) => overlay_read(slot, &value),
 		}
 	}
 
@@ -274,6 +354,7 @@ impl Row {
 				index,
 			} => base.dictionary_id(index),
 			Located::Overlay(value) => overlay_dictionary_id(slot, value),
+			Located::Header(value) => overlay_dictionary_id(slot, &value),
 		}
 	}
 
@@ -300,6 +381,7 @@ impl Row {
 				index,
 			} => base.value(index),
 			Located::Overlay(value) => value.clone(),
+			Located::Header(value) => value,
 		}
 	}
 
@@ -313,6 +395,7 @@ impl Row {
 				index,
 			} => base.read::<T>(index),
 			Located::Overlay(value) => overlay_read(slot, value),
+			Located::Header(value) => overlay_read(slot, &value),
 		}
 	}
 
@@ -332,7 +415,32 @@ impl Row {
 				Some(value) => Located::Overlay(value),
 				None => panic!("{slot:?} is past the {} overlay values of the row", self.overlay.len()),
 			},
+			RowSlot::Header {
+				base,
+				value,
+			} => match self.bases.get(usize::from(base)) {
+				Some(row_base) => Located::Header(row_base.header(value)),
+				None => panic!("{slot:?} is past the {} bases of the row", self.bases.len()),
+			},
 		}
+	}
+}
+
+fn value_heap_size(value: &Value) -> usize {
+	match value {
+		Value::Utf8(text) => text.len(),
+		Value::Blob(blob) => blob.len(),
+		Value::Enum(variant) => variant.r#enum.len() + variant.variant.len(),
+		Value::Any(inner) => size_of::<Value>() + value_heap_size(inner),
+		Value::Digest(_) => size_of::<Digest>(),
+		Value::List(items) | Value::Tuple(items) => {
+			items.len() * size_of::<Value>() + items.iter().map(value_heap_size).sum::<usize>()
+		}
+		Value::Record(fields) => fields
+			.iter()
+			.map(|(name, field)| size_of::<(String, Value)>() + name.len() + value_heap_size(field))
+			.sum(),
+		_ => 0,
 	}
 }
 
@@ -380,3 +488,6 @@ fn overlay_dictionary_id(slot: RowSlot, value: &Value) -> Option<DictionaryEntry
 		other => panic!("{slot:?} holds a {} value, read as {}", other.get_type(), ValueType::DictionaryId),
 	}
 }
+
+#[cfg(test)]
+mod tests;

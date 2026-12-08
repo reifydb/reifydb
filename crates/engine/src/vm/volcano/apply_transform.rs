@@ -1,68 +1,75 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
-use arrow_array::RecordBatch;
-use reifydb_core::{error::diagnostic::query::unknown_apply_operator, value::column::headers::ColumnHeaders};
+use reifydb_codec::row::view::Row;
+use reifydb_core::error::diagnostic::query::unknown_apply_operator;
 use reifydb_extension::transform::{Transform, context::TransformContext};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::{
+	border::{collect_batch, next_batch, split_batch},
+	layout::{NO_COLUMNS, RowLayout},
+	query::{QueryContext, QueryNode},
+	scan::stored::split_against,
+};
 
 pub(crate) struct ApplyTransformNode {
 	input: Box<dyn QueryNode>,
 	transform: Box<dyn Transform>,
-	context: Option<Arc<QueryContext>>,
+	context: Arc<QueryContext>,
+	layout: RowLayout,
+	ready: VecDeque<Row>,
 }
 
 impl ApplyTransformNode {
-	pub fn new(input: Box<dyn QueryNode>, transform: Box<dyn Transform>) -> Self {
-		Self {
+	pub fn new(
+		input: Box<dyn QueryNode>,
+		transform: Box<dyn Transform>,
+		context: Arc<QueryContext>,
+	) -> Result<Self, ValueError> {
+		let empty = collect_batch(input.layout(), &[])?;
+		let probed = transform.apply(&transform_context(&context), empty)?;
+		let (layout, _) = split_batch(&probed)?;
+		Ok(Self {
 			input,
 			transform,
-			context: None,
-		}
+			context,
+			layout,
+			ready: VecDeque::new(),
+		})
+	}
+}
+
+fn transform_context(context: &QueryContext) -> TransformContext<'_> {
+	TransformContext {
+		routines: &context.services.routines,
+		runtime_context: &context.services.runtime_context,
+		params: &context.params,
+		statement: context.statement,
 	}
 }
 
 impl QueryNode for ApplyTransformNode {
-	#[instrument(level = "trace", skip_all, name = "volcano::apply_transform::initialize")]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		self.context = Some(Arc::new(ctx.clone()));
-		self.input.initialize(rx, ctx)?;
-		Ok(())
+	fn layout(&self) -> &RowLayout {
+		&self.layout
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::apply_transform::next")]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "ApplyTransformNode::next() called before initialize()");
-		}
-		let stored_ctx = self.context.as_ref().unwrap();
-
-		if let Some(columns) = self.input.next(rx, ctx)? {
-			let transform_ctx = TransformContext {
-				routines: &ctx.services.routines,
-				runtime_context: &stored_ctx.services.runtime_context,
-				params: &stored_ctx.params,
-				statement: stored_ctx.statement,
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		loop {
+			if let Some(row) = self.ready.pop_front() {
+				return Ok(Some(row));
+			}
+			let Some(columns) = next_batch(&mut self.input, rx, ctx)? else {
+				return Ok(None);
 			};
-			let result = self.transform.apply(&transform_ctx, columns)?;
-			Ok(Some(result))
-		} else {
-			Ok(None)
+			let result = self.transform.apply(&transform_context(&self.context), columns)?;
+			self.ready = split_against(&self.layout, &result, "a transform result")?;
 		}
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		self.input.headers()
 	}
 }
 
@@ -79,19 +86,11 @@ impl UnknownTransformNode {
 }
 
 impl QueryNode for UnknownTransformNode {
-	fn initialize<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &QueryContext) -> Result<(), ValueError> {
-		Err(ValueError(Box::new(unknown_apply_operator(self.operator.clone()))))
+	fn layout(&self) -> &RowLayout {
+		&NO_COLUMNS
 	}
 
-	fn next<'a>(
-		&mut self,
-		_rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
+	fn next<'a>(&mut self, _rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
 		Err(ValueError(Box::new(unknown_apply_operator(self.operator.clone()))))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		None
 	}
 }

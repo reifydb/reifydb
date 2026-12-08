@@ -3,8 +3,6 @@
 
 use std::collections::HashMap;
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, CatalogObjectKind},
@@ -24,19 +22,18 @@ use crate::{
 		RingBufferInsertResult,
 		builder::{
 			ValidationMode, Writer,
-			checks::{Checks, check_rows, enforce_write_policies, stamp},
+			checks::{Checked, Checks, check_rows, enforce_write_policies, stamp},
 			table::resolve_namespace,
 		},
 		storage::ringbuffer::PendingRingBufferInsert,
-		validation::coerce_columns,
+		validation::{CoercedRows, coerce_rows},
 	},
 	partition::resolve_partitions,
 	transaction::operation::ringbuffer::save_ring,
 	vm::instruction::dml::{
-		columns::{CastColumns, intern_dictionary_columns, sumtype_variant_tags},
-		partition::ringbuffer_batch_partitions,
+		columns::{intern_dictionary_columns, row_partitions, sumtype_variant_tags},
 		ringbuffer_insert::insert_ringbuffer_chunks,
-		time::{RowTime, populator_index},
+		time::RowTime,
 	},
 };
 
@@ -48,11 +45,11 @@ pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
 	let catalog = writer.catalog;
 	let (namespace, ringbuffer) = resolve_ringbuffer(catalog, txn, pending)?;
 	let shape = catalog.get_or_create_ringbuffer_shape(&mut Transaction::Command(txn), &ringbuffer)?;
-	let (columns, _) = coerce_columns(
+	let coerced = coerce_rows(
 		&pending.rows,
 		&pending.batches,
 		&ringbuffer.columns,
-		None,
+		false,
 		&ringbuffer.name,
 		&writer.coercer,
 	)?;
@@ -60,7 +57,7 @@ pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
 	let inserted = if rows == 0 {
 		0
 	} else {
-		insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, columns, rows)?
+		insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, coerced)?
 	};
 	Ok(RingBufferInsertResult {
 		namespace: pending.namespace.clone(),
@@ -96,32 +93,44 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 	namespace: &Namespace,
 	ringbuffer: &RingBuffer,
 	shape: &RowShape,
-	columns: Vec<(FieldRef, ArrayRef)>,
-	rows: usize,
+	coerced: CoercedRows,
 ) -> Result<u64, ValueError> {
 	let catalog = writer.catalog;
-	enforce_write_policies(writer, txn, namespace, &ringbuffer.name, PolicyTargetType::RingBuffer, &columns)?;
+	enforce_write_policies(
+		writer,
+		txn,
+		namespace,
+		&ringbuffer.name,
+		PolicyTargetType::RingBuffer,
+		&ringbuffer.columns,
+		&coerced.rows,
+	)?;
 	let variant_tags = sumtype_variant_tags(catalog, &mut Transaction::Command(txn), &ringbuffer.columns)?;
-	check_rows::<V>(
+	let Checked {
+		mut cast,
+		..
+	} = check_rows::<V>(
 		&Checks {
 			name: &ringbuffer.name,
 			columns: &ringbuffer.columns,
-			filled: &vec![Vec::new(); ringbuffer.columns.len()],
+			auto_increment: false,
 			series: None,
+			sumtype: None,
 			time: &ringbuffer.time,
 			variant_tags: &variant_tags,
 		},
-		&columns,
-		None,
-		rows,
+		coerced,
 	)?;
-
-	let mut cast = [CastColumns::new(columns, rows)];
 	intern_dictionary_columns(catalog, &mut Transaction::Command(txn), &ringbuffer.columns, None, &mut cast)?;
-	let mut built: Vec<_> = (0..rows).map(|_| shape.allocate_ringbuffer()).collect();
-	cast[0].write(shape, &mut built)?;
+	let built: Vec<_> = (0..cast.len())
+		.map(|row| {
+			let mut builder = shape.allocate_ringbuffer();
+			cast.write(shape, row, &mut builder);
+			builder
+		})
+		.collect();
 
-	let batch = ringbuffer_batch_partitions(ringbuffer, &cast[0])?;
+	let batch = row_partitions(&ringbuffer.columns, &ringbuffer.partition_by, cast.rows());
 	let mut verified = HashMap::new();
 	resolve_partitions(
 		&mut Transaction::Command(txn),
@@ -130,15 +139,10 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 		&mut verified,
 	)?;
 	let now = writer.now;
-	let times = RowTime::new(
-		&ringbuffer.name,
-		&ringbuffer.time,
-		shape,
-		populator_index(&ringbuffer.time, shape).map(|index| cast[0].view(index)).transpose()?,
-	);
-	let mut entries = Vec::with_capacity(rows);
-	for (row, mut builder) in built.into_iter().enumerate() {
-		stamp(&mut builder, &times, row, now)?;
+	let times = RowTime::new(&ringbuffer.name, &ringbuffer.time, shape);
+	let mut entries = Vec::with_capacity(built.len());
+	for mut builder in built.into_iter() {
+		stamp(&mut builder, &times, now)?;
 		entries.push(builder.freeze_bytes());
 	}
 

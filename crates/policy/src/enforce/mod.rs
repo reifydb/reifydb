@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use bumpalo::Bump;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::{
@@ -44,46 +43,19 @@ impl CompiledWritePolicies {
 		self.conditions.iter().any(|condition| condition.reads_row)
 	}
 
-	pub fn enforce(
-		&self,
-		row_columns: &RecordBatch,
-		identity: IdentityId,
-		evaluator: &impl PolicyEvaluator,
-	) -> Result<(), ValueError> {
-		self.enforce_matching(row_columns, identity, evaluator, |_| true)
+	pub fn conditions(&self) -> impl Iterator<Item = (&str, &Expression, bool)> {
+		self.conditions
+			.iter()
+			.map(|condition| (condition.policy_name.as_str(), &condition.expr, condition.reads_row))
 	}
 
-	pub fn enforce_row_dependent(
-		&self,
-		row_columns: &RecordBatch,
-		identity: IdentityId,
-		evaluator: &impl PolicyEvaluator,
-	) -> Result<(), ValueError> {
-		self.enforce_matching(row_columns, identity, evaluator, |condition| condition.reads_row)
-	}
-
-	fn enforce_matching(
-		&self,
-		row_columns: &RecordBatch,
-		identity: IdentityId,
-		evaluator: &impl PolicyEvaluator,
-		include: impl Fn(&CompiledCondition) -> bool,
-	) -> Result<(), ValueError> {
-		let row_count = row_columns.num_rows();
-		if row_count == 0 {
-			return Ok(());
+	pub fn denied(&self, policy_name: &str) -> ValueError {
+		PolicyError::PolicyDenied {
+			policy_name: policy_name.to_string(),
+			operation: self.operation.clone(),
+			target: self.target_name.clone(),
 		}
-		for condition in self.conditions.iter().filter(|condition| include(condition)) {
-			if !evaluator.evaluate_condition(&condition.expr, row_columns, row_count, identity)? {
-				return Err(PolicyError::PolicyDenied {
-					policy_name: condition.policy_name.clone(),
-					operation: self.operation.clone(),
-					target: self.target_name.clone(),
-				}
-				.into());
-			}
-		}
-		Ok(())
+		.into()
 	}
 }
 
@@ -116,20 +88,6 @@ pub fn compile_write_policies(
 		operation: target.operation.to_string(),
 		target_name: format!("{}::{}", target.namespace, target.object),
 	}))
-}
-
-#[instrument(name = "policy::enforce", level = "debug", skip_all)]
-pub fn enforce_write_policies(
-	catalog: &Catalog,
-	tx: &mut Transaction<'_>,
-	target: &PolicyTarget<'_>,
-	row_columns: &RecordBatch,
-	evaluator: &impl PolicyEvaluator,
-) -> Result<(), ValueError> {
-	let Some(compiled) = compile_write_policies(catalog, tx, target)? else {
-		return Ok(());
-	};
-	compiled.enforce(row_columns, tx.identity(), evaluator)
 }
 
 fn reads_row(expr: &Expression) -> bool {

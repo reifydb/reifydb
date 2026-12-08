@@ -48,10 +48,6 @@ impl BlockSequenceReader {
 		self
 	}
 
-	pub(crate) fn schema(&self) -> Option<&Schema> {
-		self.schema.as_ref()
-	}
-
 	pub(crate) fn next(&mut self) -> Result<Option<RecordBatch>, ValueError> {
 		loop {
 			if let Some(reader) = self.current.as_mut() {

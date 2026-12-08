@@ -1,21 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{ops::Bound, sync::Arc};
+use std::{collections::VecDeque, ops::Bound, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::row::{
-	bytes::{EncodedBytes, read_fingerprint},
-	shape::RowShape,
-};
+use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
 use reifydb_core::{
-	interface::{
-		catalog::{dictionary::Dictionary, view::ViewStorageKind},
-		resolved::view::ResolvedView,
-		store::MultiVersionRow,
-	},
-	internal_error,
+	interface::{catalog::view::ViewStorageKind, resolved::view::ResolvedView, store::MultiVersionRow},
 	key::{
 		any::TaggedKey,
 		bound::TaggedKeyBoundRange,
@@ -26,26 +16,24 @@ use reifydb_core::{
 		},
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
-	value::{
-		batch::{batch, empty_for, encoded::append_rows},
-		column::{builder::ColumnBuilder, headers::ColumnHeaders},
-	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	reifydb_assertions,
-	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
+	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
 use super::{
-	super::{decode_dictionary_columns, user_pairs},
-	empty_scan, guard_view_read,
+	guard_view_read,
 	merge::{MergeLayout, PartitionMerge},
-	scan_headers, source_system_columns, storage_partitioned_row,
+	source_system_columns, storage_partitioned_row,
+	stored::{Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries, system_stamps},
 };
-use crate::vm::volcano::query::{QueryContext, QueryNode};
+use crate::vm::volcano::{
+	layout::RowLayout,
+	query::{QueryContext, QueryNode},
+};
 
 type DrainedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Option<TaggedKey>, bool);
 
@@ -76,14 +64,11 @@ fn partitioned_bounds(
 
 pub(crate) struct ViewScanNode {
 	view: ResolvedView,
-	context: Option<Arc<QueryContext>>,
-	headers: ColumnHeaders,
-	storage_types: Vec<ValueType>,
-	dictionaries: Vec<Option<(Dictionary, ValueType)>>,
-	shape: Option<RowShape>,
+	context: Arc<QueryContext>,
+	stored: StoredRows,
+	ready: VecDeque<Row>,
 	resume: Resume,
 	exhausted: bool,
-	nothing: bool,
 	sorted: bool,
 	partitioned: bool,
 	series: bool,
@@ -91,7 +76,6 @@ pub(crate) struct ViewScanNode {
 	system_columns: Vec<SystemColumn>,
 	oldest_first: bool,
 	merge: Option<PartitionMerge>,
-	keep_dictionary_ids: bool,
 }
 
 impl ViewScanNode {
@@ -101,26 +85,12 @@ impl ViewScanNode {
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
-		let mut storage_types = Vec::with_capacity(view.columns().len());
-		let mut dictionaries = Vec::with_capacity(view.columns().len());
-
-		for col in view.columns() {
-			if let Some(dict_id) = col.dictionary_id {
-				if let Some(dict) = context.services.catalog.find_dictionary(rx, dict_id)? {
-					storage_types.push(ValueType::DictionaryId);
-					dictionaries.push(Some((dict, col.constraint.get_type())));
-				} else {
-					storage_types.push(col.constraint.get_type());
-					dictionaries.push(None);
-				}
-			} else {
-				storage_types.push(col.constraint.get_type());
-				dictionaries.push(None);
-			}
-		}
-
+		guard_view_read(&view, rx, &context.services)?;
 		let system_columns = source_system_columns(false, true, false, false);
-		let headers = scan_headers(view.columns().iter().map(|col| col.name.as_str()), &system_columns);
+		let dictionaries = find_dictionaries(view.columns(), &context, rx)?;
+		let mut entries = stored_entries(view.columns(), 0, stored_reads(view.columns(), dictionaries))?;
+		entries.extend(system_entries(&system_columns));
+		let stored = StoredRows::new(format!("view {}", view.def().name()), entries)?;
 		let series = view.def().storage_kind() == ViewStorageKind::Series;
 		let sorted = !view.def().sort().is_empty() && view.def().storage_kind() == ViewStorageKind::Table;
 		let partitioned =
@@ -134,21 +104,17 @@ impl ViewScanNode {
 
 		Ok(Self {
 			view,
-			context: Some(context),
-			headers,
-			storage_types,
-			dictionaries,
-			shape: None,
+			context,
+			stored,
+			ready: VecDeque::new(),
 			resume,
 			exhausted: false,
-			nothing: false,
 			sorted,
 			partitioned,
 			series,
 			partition,
 			system_columns,
 			oldest_first: false,
-			keep_dictionary_ids: false,
 			merge: None,
 		})
 	}
@@ -159,38 +125,13 @@ impl ViewScanNode {
 	}
 
 	pub(crate) fn keep_dictionary_ids(mut self) -> Self {
-		self.keep_dictionary_ids = true;
+		self.stored.keep_dictionary_ids();
 		self
 	}
 
 	pub(crate) fn exhausted(mut self) -> Self {
-		self.nothing = true;
+		self.exhausted = true;
 		self
-	}
-
-	fn get_or_load_shape<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		first: &EncodedBytes,
-	) -> Result<RowShape, ValueError> {
-		if let Some(shape) = &self.shape {
-			return Ok(shape.clone());
-		}
-
-		let fingerprint = read_fingerprint(first);
-
-		let stored_ctx = self.context.as_ref().expect("ViewScanNode context not set");
-		let shape = stored_ctx.services.catalog.get_or_load_row_shape(fingerprint, rx)?.ok_or_else(|| {
-			internal_error!(
-				"RowShape with fingerprint {:?} not found for view {}",
-				fingerprint,
-				self.view.def().name()
-			)
-		})?;
-
-		self.shape = Some(shape.clone());
-
-		Ok(shape)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::scan::view::range_open")]
@@ -300,63 +241,34 @@ impl ViewScanNode {
 
 		Ok((batch, row_numbers, new_last_key, drained))
 	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::scan::view::column_alloc")]
-	fn storage_columns(&self) -> Vec<(FieldRef, ArrayRef)> {
-		self.view
-			.columns()
-			.iter()
-			.enumerate()
-			.map(|(idx, col)| {
-				ColumnBuilder::with_capacity(self.storage_types[idx].clone(), 0).finish(&col.name)
-			})
-			.collect()
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::scan::view::append_rows")]
-	fn append_batch<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		columns: RecordBatch,
-		bytes_vec: Vec<EncodedBytes>,
-		row_numbers: Vec<RowNumber>,
-	) -> Result<RecordBatch, ValueError> {
-		let shape = self.get_or_load_shape(rx, &bytes_vec[0])?;
-		append_rows(columns, &shape, bytes_vec, row_numbers)
-	}
 }
 
 impl QueryNode for ViewScanNode {
-	#[instrument(name = "volcano::scan::view::initialize", level = "trace", skip_all)]
-	fn initialize<'a>(&mut self, rx: &mut Transaction<'a>, ctx: &QueryContext) -> Result<(), ValueError> {
-		guard_view_read(&self.view, rx, &ctx.services)
+	fn layout(&self) -> &RowLayout {
+		self.stored.layout()
 	}
 
 	#[instrument(name = "volcano::scan::view::next", level = "trace", skip_all)]
-	fn next<'a>(
-		&mut self,
-		rx: &mut Transaction<'a>,
-		_ctx: &mut QueryContext,
-	) -> Result<Option<RecordBatch>, ValueError> {
-		reifydb_assertions! {
-			assert!(self.context.is_some(), "ViewScanNode::next() called before initialize()");
+	fn next<'a>(&mut self, rx: &mut Transaction<'a>, _ctx: &mut QueryContext) -> Result<Option<Row>, ValueError> {
+		loop {
+			if let Some(row) = self.ready.pop_front() {
+				return Ok(Some(row));
+			}
+			if self.exhausted {
+				return Ok(None);
+			}
+			self.fetch(rx)?;
 		}
-		if self.nothing {
-			self.nothing = false;
-			self.exhausted = true;
-			let user = user_pairs(&empty_for(self.view.columns())?);
-			return Ok(Some(empty_scan(user, &self.system_columns)?));
-		}
-		let stored_ctx = self.context.as_ref().unwrap();
+	}
+}
 
-		if self.exhausted {
-			return Ok(None);
-		}
-
-		let batch_size = stored_ctx.batch_size;
+impl ViewScanNode {
+	#[instrument(name = "volcano::scan::view::fetch", level = "trace", skip_all)]
+	fn fetch<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<(), ValueError> {
+		let batch_size = self.context.batch_size;
 		let storage = self.view.def().storage_id();
 
-		let (batch_rows, row_numbers, next_resume, resumed, drained) = match &self.resume {
+		let (batch_rows, row_numbers, next_resume, drained) = match &self.resume {
 			Resume::Partitioned(last) => {
 				let last = *last;
 				let (batch, row_numbers, new_last_key, drained) = if self.oldest_first {
@@ -386,7 +298,7 @@ impl QueryNode for ViewScanNode {
 					)?;
 					Self::drain_batch_partitioned(&mut stream, batch_size)?
 				};
-				(batch, row_numbers, Resume::Partitioned(new_last_key), last.is_some(), drained)
+				(batch, row_numbers, Resume::Partitioned(new_last_key), drained)
 			}
 			Resume::Key(last) if self.oldest_first && self.series && self.partitioned => {
 				let partition = self.partition;
@@ -402,10 +314,9 @@ impl QueryNode for ViewScanNode {
 					)
 				});
 				let rows = merge.next(rx, batch_size)?;
-				let resumed = last.is_some();
 				let (batch, row_numbers, new_last_key, drained) =
 					self.drain_batch(&mut rows.into_iter().map(Ok), batch_size)?;
-				(batch, row_numbers, Resume::Key(new_last_key), resumed, drained)
+				(batch, row_numbers, Resume::Key(new_last_key), drained)
 			}
 			Resume::Key(last) => {
 				let after = if self.oldest_first {
@@ -447,40 +358,32 @@ impl QueryNode for ViewScanNode {
 					range
 				};
 
-				let resumed = last.is_some();
 				let (batch, row_numbers, new_last_key, drained) = {
 					let mut stream = Self::open_range(rx, range, batch_size, self.oldest_first)?;
 					self.drain_batch(&mut stream, batch_size)?
 				};
-				(batch, row_numbers, Resume::Key(new_last_key), resumed, drained)
+				(batch, row_numbers, Resume::Key(new_last_key), drained)
 			}
 		};
 
-		if drained {
+		if drained || batch_rows.is_empty() {
 			self.exhausted = true;
 		}
-
 		if batch_rows.is_empty() {
-			self.exhausted = true;
-			if !resumed {
-				let user = user_pairs(&empty_for(self.view.columns())?);
-				return Ok(Some(empty_scan(user, &self.system_columns)?));
-			}
-			return Ok(None);
+			return Ok(());
 		}
 
 		self.resume = next_resume;
 
-		let columns = batch(self.storage_columns())?;
-		let columns = self.append_batch(rx, columns, batch_rows, row_numbers)?;
-
-		if self.keep_dictionary_ids {
-			return Ok(Some(columns));
+		let mut fetched = Vec::with_capacity(batch_rows.len());
+		for (bytes, row_number) in batch_rows.into_iter().zip(row_numbers) {
+			fetched.push(Fetched {
+				bytes,
+				row_number,
+				stamps: system_stamps(&self.system_columns, row_number, None, None)?,
+			});
 		}
-		Ok(Some(decode_dictionary_columns(columns, &self.dictionaries, rx)?))
-	}
-
-	fn headers(&self) -> Option<ColumnHeaders> {
-		Some(self.headers.clone())
+		self.ready = self.stored.rows(rx, &self.context, fetched)?;
+		Ok(())
 	}
 }
