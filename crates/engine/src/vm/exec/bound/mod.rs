@@ -20,7 +20,11 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
-	tree::{Tree, typed::TypedTree},
+	tree::{
+		Tree,
+		row::{bind_layout, overlay_row},
+		typed::TypedTree,
+	},
 };
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
@@ -35,10 +39,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::vm::{
-	exec::comparison::operand,
-	volcano::layout::{bind_layout, overlay_row},
-};
+use crate::vm::exec::comparison::operand;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum VmOp {

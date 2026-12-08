@@ -13,6 +13,7 @@ use reifydb_core::{
 	internal_error,
 	value::{batch::batch, column::builder::ColumnBuilder},
 };
+use reifydb_evaluate::tree::row::overlay_row;
 use reifydb_routine_abi::value_call::rows_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -28,10 +29,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::vm::volcano::{
-	layout::overlay_row,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 pub fn collect_batch(layout: &RowLayout, rows: &[Row]) -> Result<RecordBatch, ValueError> {
 	rows_batch_of(layout, rows, false)

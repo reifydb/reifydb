@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{expression::Expression, interface::resolved::object::ResolvedObject};
+use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::Value};
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::RowExpr,
 	map::resolve_enums,
 	query::{QueryContext, QueryNode, eval_context_from_query},
 	udf::UdfEvalNode,

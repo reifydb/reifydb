@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::internal_error;
-use reifydb_evaluate::stack::Variable;
+use reifydb_evaluate::{stack::Variable, tree::row::overlay_row};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
-use crate::vm::{instruction::result::result_rows, vm::Vm, volcano::layout::overlay_row};
+use crate::vm::{instruction::result::result_rows, vm::Vm};
 
 impl<'a> Vm<'a> {
 	pub(crate) fn exec_for_init(&mut self, variable_name: &Fragment) -> Result<(), ValueError> {

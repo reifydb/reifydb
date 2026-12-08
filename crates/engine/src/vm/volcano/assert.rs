@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::expression::{Expression, name::display_label};
+use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -15,7 +16,7 @@ use tracing::instrument;
 use crate::{
 	error::EngineError,
 	vm::volcano::{
-		layout::{NO_COLUMNS, RowExpr, overlay_row},
+		layout::NO_COLUMNS,
 		query::{QueryContext, QueryNode, eval_context_from_query},
 	},
 };

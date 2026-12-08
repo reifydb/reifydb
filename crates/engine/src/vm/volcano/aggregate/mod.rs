@@ -25,6 +25,7 @@ use reifydb_core::{
 		view::group_by::{GroupId, GroupKeyDict},
 	},
 };
+use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
 use reifydb_routine_abi::{Accumulator, Function, LiteralArgument, context::FunctionContext, error::RoutineError};
 use reifydb_transaction::transaction::Transaction;
@@ -41,7 +42,6 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	aggregate::parse::parse_keys_and_aggregates,
-	layout::{RowExpr, overlay_row},
 	query::{QueryContext, QueryNode, charge_query_memory_bytes, eval_context_from_query},
 	sort::{column_type, sumtype_tag_position},
 	udf::UdfEvalNode,

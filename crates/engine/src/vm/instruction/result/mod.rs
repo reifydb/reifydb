@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::internal_error;
-use reifydb_evaluate::stack::Variable;
+use reifydb_evaluate::{stack::Variable, tree::row::overlay_row};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -13,8 +13,6 @@ use reifydb_value::{
 		value_type::{ValueType, field::FieldType},
 	},
 };
-
-use crate::vm::volcano::layout::overlay_row;
 
 pub(crate) fn result_rows(names: &[&str], rows: Vec<Vec<Value>>) -> Result<Variable, ValueError> {
 	if let Some(row) = rows.iter().find(|row| row.len() != names.len()) {

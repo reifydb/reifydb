@@ -16,7 +16,7 @@ use reifydb_core::{
 	},
 	internal_error,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::{stack::SymbolTable, tree::row::overlay_row};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
@@ -38,12 +38,8 @@ use crate::{
 	},
 	error::EngineError,
 	policy::PolicyEvaluator,
-	vm::{
-		instruction::dml::{
-			coerce::key_out_of_range, columns::CastRows, series_insert::variant_tag::VariantTags,
-			time::RowTime,
-		},
-		volcano::layout::overlay_row,
+	vm::instruction::dml::{
+		coerce::key_out_of_range, columns::CastRows, series_insert::variant_tag::VariantTags, time::RowTime,
 	},
 };
 

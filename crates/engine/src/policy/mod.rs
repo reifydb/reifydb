@@ -10,7 +10,11 @@ use reifydb_core::{
 	interface::catalog::policy::{CallableOp, DataOp, PolicyTargetType, SessionOp},
 	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	stack::SymbolTable,
+	tree::row::{RowExpr, overlay_row},
+};
 use reifydb_policy::{
 	enforce::{
 		CompiledWritePolicies, PolicyTarget, compile_write_policies, enforce_identity_policy,
@@ -26,13 +30,7 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
-use crate::vm::{
-	services::Services,
-	volcano::{
-		border::split_batch,
-		layout::{RowExpr, overlay_row},
-	},
-};
+use crate::vm::{services::Services, volcano::border::split_batch};
 
 pub struct PolicyEvaluator<'a> {
 	services: &'a Arc<Services>,

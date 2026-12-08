@@ -5,6 +5,7 @@ mod batch;
 mod bind;
 mod cell;
 mod eval;
+pub mod row;
 pub mod typed;
 
 use std::{collections::HashSet, sync::Arc};

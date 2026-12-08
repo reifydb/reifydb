@@ -18,7 +18,10 @@ use reifydb_core::{
 		column::{builder::ColumnBuilder, cast::cast_column_data, factory},
 	},
 };
-use reifydb_evaluate::stack::{ClosureValue, Variable, strip_dollar_prefix};
+use reifydb_evaluate::{
+	stack::{ClosureValue, Variable, strip_dollar_prefix},
+	tree::row::overlay_row,
+};
 use reifydb_rql::instruction::{CompiledClosure, CompiledFunction};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -36,10 +39,7 @@ use crate::vm::{
 	services::Services,
 	stack::ControlFlow,
 	vm::Vm,
-	volcano::{
-		border::{collect_batch, split_batch},
-		layout::overlay_row,
-	},
+	volcano::border::{collect_batch, split_batch},
 };
 
 pub(crate) struct CallContext<'a, 'b> {

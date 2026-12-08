@@ -12,7 +12,10 @@ use reifydb_core::{
 	},
 	value::column::{cast::cast_value, write::check_digest_write_type},
 };
-use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_evaluate::{
+	stack::{SymbolTable, Variable},
+	tree::row::overlay_row,
+};
 use reifydb_rql::nodes::mutate::InsertDictionaryNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -40,7 +43,6 @@ use crate::{
 		services::Services,
 		volcano::{
 			compile::compile,
-			layout::overlay_row,
 			query::{QueryContext, query_budget},
 		},
 	},

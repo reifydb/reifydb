@@ -29,6 +29,7 @@ use reifydb_core::{
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
+	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -47,13 +48,7 @@ use reifydb_value::{
 };
 use smallvec::{SmallVec, smallvec};
 
-use crate::{
-	transaction::operation::table::load_stored_shape,
-	vm::{
-		services::Services,
-		volcano::layout::{RowExpr, overlay_row},
-	},
-};
+use crate::{transaction::operation::table::load_stored_shape, vm::services::Services};
 
 pub(crate) struct Image {
 	pub(crate) row_number: RowNumber,

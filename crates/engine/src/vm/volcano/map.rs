@@ -15,7 +15,10 @@ use reifydb_core::{
 	},
 	value::column::{factory::from_one, write::check_digest_write},
 };
-use reifydb_evaluate::expression::{context::EvalContext, eval::cast_for_write};
+use reifydb_evaluate::{
+	expression::{context::EvalContext, eval::cast_for_write},
+	tree::row::{RowExpr, overlay_row},
+};
 use reifydb_rql::expression::variant::resolve_enum_equality;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -31,7 +34,6 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	inline::enum_param::enum_operand,
-	layout::{RowExpr, overlay_row},
 	query::{QueryContext, QueryNode, eval_context_from_query},
 	udf::{UdfEvalNode, evaluate_udfs_no_input},
 };

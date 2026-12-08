@@ -13,12 +13,12 @@ use reifydb_core::{
 	interface::resolved::object::ResolvedObject,
 	internal_error,
 };
+use reifydb_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::{RowExpr, overlay_row},
 	map::{Projection, bind_named, no_input_source, resolve_enums, unbound_column, write_target},
 	query::{QueryContext, QueryNode, eval_context_from_query},
 	udf::UdfEvalNode,

@@ -13,6 +13,7 @@ use reifydb_core::{
 	internal_error,
 	value::column::{key::extend_key, view::group_by::common_key_type},
 };
+use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -28,7 +29,6 @@ use reifydb_value::{
 use smallvec::SmallVec;
 
 use crate::vm::volcano::{
-	layout::RowExpr,
 	query::{QueryContext, QueryNode, charge_query_memory_bytes},
 	sort::column_type,
 };

@@ -11,7 +11,7 @@ use reifydb_core::value::column::{
 	cast::{cast_column_data, convert::Convert},
 	factory,
 };
-use reifydb_evaluate::stack::strip_dollar_prefix;
+use reifydb_evaluate::{stack::strip_dollar_prefix, tree::row::overlay_row};
 use reifydb_rql::nodes::FunctionParameter;
 use reifydb_value::{
 	error::{FunctionErrorKind, ProcedureErrorKind, TypeError, ValueError},
@@ -25,10 +25,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::{
-	error::EngineError,
-	vm::volcano::{border::collect_batch, layout::overlay_row},
-};
+use crate::{error::EngineError, vm::volcano::border::collect_batch};
 
 pub(crate) fn cast_to_declared_return_type(
 	ctx: impl Convert + Copy,

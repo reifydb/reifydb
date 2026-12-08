@@ -18,6 +18,7 @@ use reifydb_evaluate::{
 		udf_extract::{ExtractedUdf, extract_udf_calls},
 	},
 	stack::{BodyTyper, Callable, Variable, infer_return_type, strip_dollar_prefix, widen_integers},
+	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::{
@@ -52,7 +53,6 @@ use crate::{
 		vm::{EMPTY_PARAMS, Vm},
 		volcano::{
 			compile::{Typing, plan_layout},
-			layout::{RowExpr, overlay_row},
 			query::{QueryContext, QueryNode, eval_context_from_query},
 			udf_inline::Inliner,
 			udf_splice::splice_columns,

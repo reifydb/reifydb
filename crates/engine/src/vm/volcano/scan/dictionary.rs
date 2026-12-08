@@ -10,6 +10,7 @@ use reifydb_core::{
 	internal_error,
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, catalog::dictionary::DictionaryEntryIndexKey},
 };
+use reifydb_evaluate::tree::row::overlay_row;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -21,10 +22,7 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use crate::vm::volcano::{
-	layout::overlay_row,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 pub struct DictionaryScanNode {
 	dictionary: ResolvedDictionary,

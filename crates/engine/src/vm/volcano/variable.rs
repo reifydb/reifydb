@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{expression::reference::VariableExpression, value::batch::try_from_records};
-use reifydb_evaluate::{error::EvaluateError, stack::Variable};
+use reifydb_evaluate::{error::EvaluateError, stack::Variable, tree::row::overlay_row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},
@@ -15,7 +15,6 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	border::split_batch,
-	layout::overlay_row,
 	query::{QueryContext, QueryNode},
 };
 

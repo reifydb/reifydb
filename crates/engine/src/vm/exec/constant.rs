@@ -5,16 +5,16 @@ use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{expression::Expression, internal_error, value::column::write::check_digest_write};
-use reifydb_evaluate::expression::{context::EvalContext, eval::cast_for_write};
+use reifydb_evaluate::{
+	expression::{context::EvalContext, eval::cast_for_write},
+	tree::row::{RowExpr, overlay_row},
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, column_view::ColumnView, value_type::field::FieldType},
 };
 
-use crate::vm::volcano::{
-	border::collect_batch,
-	layout::{NO_COLUMNS, RowExpr, overlay_row},
-};
+use crate::vm::volcano::{border::collect_batch, layout::NO_COLUMNS};
 
 pub(crate) fn evaluate_constant(expression: &Expression, ctx: &EvalContext) -> Result<(Value, FieldType), ValueError> {
 	let bound = RowExpr::bind(expression, &NO_COLUMNS, ctx)?;

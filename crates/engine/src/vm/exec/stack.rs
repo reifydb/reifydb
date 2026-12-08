@@ -14,7 +14,10 @@ use reifydb_core::{
 	internal_error,
 	value::batch::{batch_with, single_row},
 };
-use reifydb_evaluate::stack::{Variable, strip_dollar_prefix};
+use reifydb_evaluate::{
+	stack::{Variable, strip_dollar_prefix},
+	tree::row::overlay_row,
+};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -31,12 +34,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::vm::{
-	exec::bound::VmOp,
-	services::Services,
-	vm::Vm,
-	volcano::{border::collect_batch, layout::overlay_row},
-};
+use crate::vm::{exec::bound::VmOp, services::Services, vm::Vm, volcano::border::collect_batch};
 
 impl<'a> Vm<'a> {
 	pub(crate) fn exec_make_list(&mut self, count: usize) -> Result<(), ValueError> {

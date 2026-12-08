@@ -5,6 +5,7 @@ use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{RowOverlayIndex, RowSlot},
 };
+use reifydb_evaluate::tree::row::overlay_row;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -15,7 +16,6 @@ use reifydb_value::{
 };
 
 use super::{JoinMode, JoinShape};
-use crate::vm::volcano::layout::overlay_row;
 
 fn column(name: &str, value_type: ValueType, slot: RowSlot) -> LayoutColumn {
 	LayoutColumn {
