@@ -83,3 +83,18 @@ pub(crate) fn internal_function_error(name: String, fragment: Fragment, details:
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn index_not_supported(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "INDEX_005".to_string(),
+		rql: None,
+		message: "secondary indexes are not supported yet".to_string(),
+		column: None,
+		fragment,
+		label: Some("CREATE INDEX is parsed but cannot be executed".to_string()),
+		help: Some("Use a primary key for lookups, CREATE PRIMARY KEY ON <table> { <columns> }".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

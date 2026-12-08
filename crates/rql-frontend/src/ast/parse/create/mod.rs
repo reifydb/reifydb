@@ -4,6 +4,7 @@
 mod column;
 mod dictionary;
 mod handler;
+mod kind;
 mod namespace;
 mod procedure;
 mod queue;
@@ -28,7 +29,12 @@ use crate::{
 			create_object::AstRowSettings,
 			identity::AstPolicyTargetType,
 		},
-		parse::Parser,
+		parse::{
+			Parser,
+			create::kind::{
+				CREATE_DEFERRED_KINDS, CREATE_KINDS, CREATE_TRANSACTIONAL_KINDS, unknown_create_kind,
+			},
+		},
 	},
 	token::{
 		keyword::Keyword,
@@ -259,7 +265,8 @@ impl<'bump> Parser<'bump> {
 			if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 				return self.parse_deferred_view(token);
 			}
-			unimplemented!()
+			let found = self.current()?;
+			return Err(unknown_create_kind(&found, CREATE_DEFERRED_KINDS));
 		}
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Transactional))?).is_some() {
@@ -279,7 +286,8 @@ impl<'bump> Parser<'bump> {
 			if (self.consume_if(TokenKind::Keyword(Keyword::View))?).is_some() {
 				return self.parse_transactional_view(token);
 			}
-			unimplemented!()
+			let found = self.current()?;
+			return Err(unknown_create_kind(&found, CREATE_TRANSACTIONAL_KINDS));
 		}
 
 		if (self.consume_if(TokenKind::Keyword(Keyword::Table))?).is_some() {
@@ -427,7 +435,9 @@ impl<'bump> Parser<'bump> {
 			return self.parse_create_index(token);
 		}
 
-		unimplemented!();
+		let found = self.current()?;
+		let error = unknown_create_kind(&found, CREATE_KINDS);
+		Err(error)
 	}
 }
 
