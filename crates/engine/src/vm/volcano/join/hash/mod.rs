@@ -6,7 +6,10 @@ pub(crate) mod probe;
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::{key::encoded::EncodedKey, row::view::Row};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
@@ -17,7 +20,7 @@ use super::common::{
 };
 use crate::vm::volcano::{
 	join::hash::{equi::EquiJoinAnalysis, probe::split_key_names},
-	layout::{RowExpr, RowLayout},
+	layout::RowExpr,
 	query::{QueryContext, QueryNode, eval_context_from_query},
 };
 

@@ -12,7 +12,7 @@ use reifydb_core::value::{
 		batch,
 		select::{head, take_rows},
 	},
-	column::{builder::ColumnBuilder, factory, nulls::with_nulls, scatter::scatter_merge},
+	column::{builder::ColumnBuilder, factory, nulls::with_nulls},
 };
 use reifydb_value::value::{
 	Value,
@@ -231,17 +231,6 @@ fn int128_keeps_its_values_and_data_type_through_every_op() {
 	extended.extend(&view(&factory::int128("c", [1]))).unwrap();
 	assert_int128(&extended.finish("c"), &[i128::MIN, 0, i128::MAX, 1]);
 
-	let merged = scatter_merge(
-		&view(&buffer),
-		&view(&factory::int128("c", [1, 2, 3])),
-		&BooleanBuffer::from(vec![true, false, true]),
-		&BooleanBuffer::from(vec![false, true, false]),
-		3,
-		"c",
-	)
-	.unwrap();
-	assert_int128(&merged, &[i128::MIN, 2, i128::MAX]);
-
 	let mut builder = ColumnBuilder::from_view(&view(&buffer));
 	builder.push_value(Value::Int128(5));
 	builder.push(7i8);
@@ -277,17 +266,6 @@ fn uint128_keeps_values_above_i128_max_and_its_data_type() {
 	let mut extended = ColumnBuilder::from_view(&view(&buffer));
 	extended.extend(&view(&factory::uint128("c", [u128::MAX - 1]))).unwrap();
 	assert_uint128(&extended.finish("c"), &[0, 1 << 64, 1 << 127, u128::MAX, u128::MAX - 1]);
-
-	let merged = scatter_merge(
-		&view(&buffer),
-		&view(&factory::uint128("c", [5, 6, 7, 8])),
-		&BooleanBuffer::from(vec![false, true, false, true]),
-		&BooleanBuffer::from(vec![true, false, true, false]),
-		4,
-		"c",
-	)
-	.unwrap();
-	assert_uint128(&merged, &[5, 1 << 64, 7, u128::MAX]);
 
 	let mut builder = ColumnBuilder::from_view(&view(&buffer));
 	builder.push_value(Value::Uint128(u128::MAX));

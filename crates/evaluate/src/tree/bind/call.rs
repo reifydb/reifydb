@@ -141,7 +141,7 @@ impl Binder<'_, '_> {
 			if uint8 {
 				return Node::new(
 					Kind::IsVariant {
-						slot: self.slot(index),
+						slot: self.slot(index)?,
 						tag: e.tag,
 					},
 					bool_field(name, nullable),
@@ -175,9 +175,12 @@ impl Binder<'_, '_> {
 							.clone()
 							.with_name(display_label(expression).text()),
 					);
-					Ok(Node::new(Kind::Slot(self.slot(index)), field)?)
+					Ok(Node::new(Kind::Slot(self.slot(index)?), field)?)
 				}
-				None => Err(Stop::RowChanging),
+				None => Err(Stop::RowChanging {
+					name: name.to_string(),
+					fragment: call.full_fragment_owned(),
+				}),
 			};
 		}
 		function.arity().check(&call.func.0, call.args.len()).map_err(ValueError::from)?;

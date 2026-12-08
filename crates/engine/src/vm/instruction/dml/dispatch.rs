@@ -3,19 +3,13 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::{Array, RecordBatch};
+use arrow_array::Array;
 use reifydb_core::{
 	internal_error,
 	testing::CapturedInvocation,
-	value::{
-		batch::{batch, empty_batch, single_row},
-		column::factory::rename,
-	},
+	value::batch::{batch, empty_batch},
 };
-use reifydb_evaluate::{
-	expression::{context::EvalContext, eval::evaluate},
-	stack::Variable,
-};
+use reifydb_evaluate::{expression::context::EvalContext, stack::Variable};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::{compiler::CompilationResult, nodes::DispatchNode};
 use reifydb_transaction::transaction::Transaction;
@@ -28,7 +22,8 @@ use reifydb_value::{
 
 use crate::vm::{
 	callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
-	instruction::dml::dispatch_depth::DispatchDepth,
+	exec::constant::{evaluate_constant, value_column},
+	instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
 	services::Services,
 	vm::Vm,
 };
@@ -40,7 +35,7 @@ pub(crate) fn dispatch(
 	plan: DispatchNode,
 	params: &Params,
 	dispatch_depth: u8,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let prev = tx.context().clone();
 	tx.set_context(prev.with_current(vm.identity));
 	let result = fire_handlers(vm, services, tx, plan, params, dispatch_depth);
@@ -55,7 +50,7 @@ fn fire_handlers(
 	plan: DispatchNode,
 	params: &Params,
 	dispatch_depth: u8,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if dispatch_depth >= DispatchDepth::MAX.depth() {
 		return Err(internal_error!(
 			"Max dispatch depth ({}) exceeded for event variant '{}'",
@@ -104,11 +99,13 @@ fn fire_handlers(
 		target: None,
 		take: None,
 	};
+	let mut event_fields = Vec::with_capacity(plan.fields.len());
 	let mut event_columns = Vec::with_capacity(plan.fields.len());
 	for (field_name, expr) in &plan.fields {
 		let eval_ctx = base.with_eval_empty();
-		let col = evaluate(&eval_ctx, expr)?;
-		event_columns.push(rename(col, field_name));
+		let (value, field_type) = evaluate_constant(expr, &eval_ctx)?;
+		event_columns.push(value_column(field_name, value.clone(), field_type.clone())?);
+		event_fields.push((format!("event_{}", field_name), Variable::typed_scalar(value, field_type)));
 	}
 	let event_payload = batch(event_columns)?;
 
@@ -151,15 +148,12 @@ fn fire_handlers(
 				let saved_ip = vm.ip;
 
 				vm.symbols.enter_scope();
-				for (field, array) in
-					event_payload.schema_ref().fields().iter().zip(event_payload.columns())
-				{
-					let var_name = format!("event_{}", field.name());
-					let scalar = batch(vec![(field.clone(), array.clone())])?;
-					vm.symbols.set(var_name, Variable::columns(scalar), true)?;
+				for (var_name, variable) in &event_fields {
+					vm.symbols.set(var_name.clone(), variable.clone(), true)?;
 				}
 
 				let mut handler_result = Vec::new();
+				let outer_emit = vm.emitted_scalar.take();
 				for compiled_unit in compiled_list.iter() {
 					vm.ip = 0;
 					if let Err(e) =
@@ -180,6 +174,7 @@ fn fire_handlers(
 				}
 
 				vm.ip = saved_ip;
+				vm.emitted_scalar = outer_emit;
 				let _ = vm.symbols.exit_scope();
 
 				tx.record_test_handler(CapturedInvocation {
@@ -235,5 +230,5 @@ fn fire_handlers(
 	}
 
 	let total_fired = handler_count + native_count;
-	single_row([("handlers_fired", Value::Uint8(total_fired as u8))])
+	result_rows(&["handlers_fired"], vec![vec![Value::Uint8(total_fired as u8)]])
 }

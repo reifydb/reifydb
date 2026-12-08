@@ -22,6 +22,8 @@ use crate::{
 	plan::physical::PhysicalPlan,
 };
 
+const OUTPUT_COLUMN: &str = "value";
+
 pub(crate) fn compile_view_storage_kind(ast: AstViewStorageKind) -> CompiledViewStorageKind {
 	match ast {
 		AstViewStorageKind::Table {
@@ -208,6 +210,12 @@ impl InstructionCompiler {
 		let addr = self.instructions.len();
 		self.instructions.push(instr);
 		addr
+	}
+
+	pub(crate) fn emit_output(&mut self) -> usize {
+		self.emit(Instruction::Emit {
+			column: OUTPUT_COLUMN.to_string(),
+		})
 	}
 
 	pub(crate) fn current_addr(&self) -> Addr {

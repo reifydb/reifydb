@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::error::diagnostic::query::changes_requires_deferred_view;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::vm::volcano::{
-	layout::{NO_COLUMNS, RowLayout},
+	layout::NO_COLUMNS,
 	query::{QueryContext, QueryNode},
 };
 

@@ -73,7 +73,7 @@ impl<'bump> Compiler<'bump> {
 				}
 				self.compile_ordinal_tuples(unresolved_target, list.nodes, tx)
 			}
-			other => self.compile_single(other, tx),
+			other => self.compile_query_step(other, tx),
 		}
 	}
 

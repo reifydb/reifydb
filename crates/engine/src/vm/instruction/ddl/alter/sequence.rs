@@ -3,32 +3,26 @@
 
 use std::sync::LazyLock;
 
-use arrow_array::RecordBatch;
 use reifydb_core::{
 	error::diagnostic::sequence::can_not_alter_not_auto_increment,
 	interface::{evaluate::TargetColumn, resolved::object::ResolvedObject},
-	value::batch::{empty_batch, single_row},
+	value::batch::empty_batch,
 };
 use reifydb_evaluate::{
-	expression::{context::EvalContext, eval::evaluate},
-	stack::SymbolTable,
+	expression::context::EvalContext,
+	stack::{SymbolTable, Variable},
 };
 use reifydb_rql::nodes::create::AlterSequenceNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
-use reifydb_value::{
-	error::ValueError,
-	params::Params,
-	reifydb_assertions, return_error,
-	value::{Value, column_view::ColumnView},
-};
+use reifydb_value::{error::ValueError, params::Params, return_error, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{exec::constant::evaluate_for_write, instruction::result::result_rows, services::Services};
 
 pub(crate) fn alter_table_sequence(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: AlterSequenceNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let table = match plan.column.object() {
 		ResolvedObject::Table(t) => t.def().clone(),
 		_ => unimplemented!(),
@@ -58,20 +52,16 @@ pub(crate) fn alter_table_sequence(
 	};
 	let mut eval_ctx = base.with_eval_empty();
 	eval_ctx.target = Some(TargetColumn::of_column(None, &column));
-	let value = evaluate(&eval_ctx, &plan.value)?;
-
-	let data = ColumnView::try_from(&value)?;
-	reifydb_assertions! {
-		assert_eq!(data.len(), 1);
-	}
-
-	let value = data.get_value(0);
+	let value = evaluate_for_write(&plan.value, &eval_ctx)?;
 	services.catalog.column_sequence_set_value(txn, table.id, column.id, value.clone())?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.sequence.namespace().name().to_string())),
-		("table", Value::Utf8(table.name)),
-		("column", Value::Utf8(column.name)),
-		("value", value),
-	])
+	result_rows(
+		&["namespace", "table", "column", "value"],
+		vec![vec![
+			Value::Utf8(plan.sequence.namespace().name().to_string()),
+			Value::Utf8(table.name),
+			Value::Utf8(column.name),
+			value,
+		]],
+	)
 }

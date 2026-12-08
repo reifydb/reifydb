@@ -6,7 +6,6 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	error::diagnostic::{
@@ -24,9 +23,8 @@ use reifydb_core::{
 	},
 	internal_err,
 	ring::Ring,
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::{nodes::mutate::DeleteRingBufferNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -50,6 +48,7 @@ use crate::{
 		RingBufferOperations, release_ring_rows, ring_rows_oldest_first, save_ring,
 	},
 	vm::{
+		instruction::result::result_rows,
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -65,7 +64,7 @@ pub(crate) fn delete_ringbuffer(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let DeleteRingBufferNode {
 		input,
 		target,
@@ -254,10 +253,13 @@ fn delete_ringbuffer_rows(
 }
 
 #[inline]
-fn delete_ringbuffer_result(namespace: &str, ringbuffer: &str, deleted: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("ringbuffer", Value::Utf8(ringbuffer.to_string())),
-		("deleted", Value::Uint64(deleted)),
-	])
+fn delete_ringbuffer_result(namespace: &str, ringbuffer: &str, deleted: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "ringbuffer", "deleted"],
+		vec![vec![
+			Value::Utf8(namespace.to_string()),
+			Value::Utf8(ringbuffer.to_string()),
+			Value::Uint64(deleted),
+		]],
+	)
 }

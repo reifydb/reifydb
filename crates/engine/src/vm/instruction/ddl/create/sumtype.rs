@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::{
 	ringbuffer::RingBufferColumnToCreate, sumtype::SumTypeToCreate, table::TableColumnToCreate,
 };
-use reifydb_core::{
-	interface::catalog::sumtype::{Field, SumTypeKind, Variant},
-	value::batch::single_row,
-};
+use reifydb_core::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::CreateSumTypeNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -21,7 +18,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) trait SumTypeExpandable: Sized {
 	fn name(&self) -> &Fragment;
@@ -129,19 +126,22 @@ pub(crate) fn create_sumtype(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateSumTypeNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if let Some(existing) = services.catalog.find_sumtype_by_name(
 		&mut Transaction::Admin(&mut *txn),
 		plan.namespace.id(),
 		plan.name.text(),
 	)? && plan.if_not_exists
 	{
-		return single_row([
-			("id", Value::Uint64(existing.id.0)),
-			("namespace", Value::Utf8(plan.namespace.name().to_string())),
-			("enum", Value::Utf8(plan.name.text().to_string())),
-			("created", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["id", "namespace", "enum", "created"],
+			vec![vec![
+				Value::Uint64(existing.id.0),
+				Value::Utf8(plan.namespace.name().to_string()),
+				Value::Utf8(plan.name.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	}
 
 	let mut variants = Vec::with_capacity(plan.variants.len());
@@ -170,10 +170,13 @@ pub(crate) fn create_sumtype(
 		},
 	)?;
 
-	single_row([
-		("id", Value::Uint64(result.id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("enum", Value::Utf8(plan.name.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "enum", "created"],
+		vec![vec![
+			Value::Uint64(result.id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

@@ -5,10 +5,8 @@ use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch, UInt8Array};
 use arrow_schema::{Field, FieldRef, SchemaRef};
-use reifydb_core::{
-	internal,
-	value::batch::{scalar::is_scalar, single_row},
-};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::internal;
 use reifydb_rql::{
 	instruction::{CompiledClosure, CompiledFunction, Instruction},
 	nodes::FunctionParameter,
@@ -23,10 +21,10 @@ use reifydb_value::{
 		constraint::TypeConstraint,
 		enum_variant::EnumVariant,
 		sumtype::SumTypeId,
-		system_columns::{sumtype_tag_index, user_columns},
+		system_columns::sumtype_tag_index,
 		value_type::{
 			ValueType,
-			field::{from_field, is_sumtype_tag},
+			field::{FieldType, from_field, is_sumtype_tag},
 		},
 	},
 };
@@ -122,12 +120,19 @@ pub struct Callable {
 
 #[derive(Debug, Clone)]
 pub enum Variable {
-	Columns {
-		batch: RecordBatch,
+	Scalar {
+		value: Value,
+		field_type: FieldType,
+	},
+
+	Rows {
+		layout: Arc<RowLayout>,
+		rows: Arc<Vec<Row>>,
 	},
 
 	ForIterator {
-		batch: RecordBatch,
+		layout: Arc<RowLayout>,
+		rows: Arc<Vec<Row>>,
 		index: usize,
 	},
 
@@ -136,53 +141,57 @@ pub enum Variable {
 
 impl Variable {
 	pub fn scalar(value: Value) -> Self {
-		Self::scalar_named("value", value)
-	}
-
-	pub fn scalar_named(name: &str, value: Value) -> Self {
-		Variable::Columns {
-			batch: single_row([(name, value)]).expect("one value always forms a one row batch"),
+		let field_type = own_type(&value);
+		Variable::Scalar {
+			value,
+			field_type,
 		}
 	}
 
-	pub fn columns(batch: RecordBatch) -> Self {
-		Variable::Columns {
-			batch,
+	pub fn typed_scalar(value: Value, field_type: FieldType) -> Self {
+		Variable::Scalar {
+			value,
+			field_type,
 		}
 	}
 
-	pub fn is_scalar(&self) -> bool {
-		matches!(
-			self,
-			Variable::Columns { batch } if is_scalar(batch)
-		)
+	pub fn rows(layout: Arc<RowLayout>, rows: Arc<Vec<Row>>) -> Self {
+		Variable::Rows {
+			layout,
+			rows,
+		}
 	}
 
-	pub fn into_column(self) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let batch = match self {
-			Variable::Columns {
-				batch,
-				..
-			}
-			| Variable::ForIterator {
-				batch,
-				..
-			} => batch,
-			Variable::Closure(_) => single_row([("value", Value::none())])?,
-		};
-		let user: Vec<(&FieldRef, &ArrayRef)> = user_columns(&batch).collect();
-		let actual = user.len();
-		if let [(field, array)] = user.as_slice() {
-			Ok(((*field).clone(), (*array).clone()))
-		} else {
-			Err(error::TypeError::Runtime {
-				kind: error::RuntimeErrorKind::ExpectedSingleColumn {
-					actual,
-				},
-				message: format!("Expected a single column but got {}", actual),
-			}
-			.into())
+	pub fn as_scalar(&self) -> Option<(&Value, &FieldType)> {
+		match self {
+			Variable::Scalar {
+				value,
+				field_type,
+			} => Some((value, field_type)),
+			_ => None,
 		}
+	}
+
+	pub fn as_rows(&self) -> Option<(&Arc<RowLayout>, &Arc<Vec<Row>>)> {
+		match self {
+			Variable::Rows {
+				layout,
+				rows,
+			} => Some((layout, rows)),
+			_ => None,
+		}
+	}
+}
+
+fn own_type(value: &Value) -> FieldType {
+	match value {
+		Value::None {
+			inner: ValueType::Any,
+		} => FieldType::default(),
+		Value::None {
+			inner: ValueType::Option(inner),
+		} => FieldType::from(ValueType::Option(inner.clone())),
+		other => FieldType::from(other.get_type()),
 	}
 }
 
@@ -204,6 +213,21 @@ struct SymbolTableInner {
 struct EnumNames {
 	name: String,
 	variants: HashMap<u8, String>,
+}
+
+impl EnumNames {
+	fn variant(&self, tag: Option<u8>, column: &str) -> Result<Value, ValueError> {
+		let Some(tag) = tag else {
+			return Ok(Value::None {
+				inner: ValueType::Enum(self.name.clone()),
+			});
+		};
+		let variant = self
+			.variants
+			.get(&tag)
+			.ok_or_else(|| error!(internal!("tag {} of {} is outside its variants", tag, column)))?;
+		Ok(Value::Enum(EnumVariant::new(self.name.clone(), variant.clone())))
+	}
 }
 
 #[derive(Debug, Clone)]
@@ -340,17 +364,25 @@ impl SymbolTable {
 			.as_any()
 			.downcast_ref::<UInt8Array>()
 			.ok_or_else(|| error!(internal!("enum tag column {} is not uint64", field.name())))?;
-		if tags.is_null(row) {
-			return Ok(Some(Value::None {
-				inner: ValueType::Enum(names.name.clone()),
-			}));
-		}
-		let tag = tags.value(row);
-		let variant = names
-			.variants
-			.get(&tag)
-			.ok_or_else(|| error!(internal!("tag {} of {} is outside its variants", tag, field.name())))?;
-		Ok(Some(Value::Enum(EnumVariant::new(names.name.clone(), variant.clone()))))
+		let tag = match tags.is_null(row) {
+			true => None,
+			false => Some(tags.value(row)),
+		};
+		names.variant(tag, field.name()).map(Some)
+	}
+
+	pub fn enum_variant(&self, id: SumTypeId, tag: &Value, column: &str) -> Result<Option<Value>, ValueError> {
+		let Some(names) = self.inner.enums.get(&id) else {
+			return Ok(None);
+		};
+		let tag = match tag {
+			Value::Uint8(tag) => Some(*tag),
+			Value::None {
+				..
+			} => None,
+			other => return Err(error!(internal!("enum tag {:?} of {} is not uint8", other, column))),
+		};
+		names.variant(tag, column).map(Some)
 	}
 
 	pub fn define_function(&mut self, name: String, func: CompiledFunction) {

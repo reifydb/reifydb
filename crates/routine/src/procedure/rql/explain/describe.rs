@@ -5,7 +5,7 @@ use std::fmt::Display;
 
 use reifydb_core::{common::JoinType, interface::resolved::object::ResolvedObject};
 use reifydb_rql::{
-	nodes::{PartitionKey, RowKey, RowKeyPredicate, SeriesBound, create::AlterSequenceNode},
+	nodes::{PartitionKey, RowKey, RowKeyPredicate, ScalarNode, SeriesBound, create::AlterSequenceNode},
 	plan::physical::{
 		AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode,
 		GateNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PatchNode, PhysicalPlan,
@@ -271,6 +271,12 @@ pub(crate) fn describe(plan: &PhysicalPlan<'_>) -> (&'static str, String) {
 		PhysicalPlan::Declare(node) => ("Declare", format!("{} = {}", node.name.text(), node.value)),
 		PhysicalPlan::Assign(node) => ("Assign", format!("{} = {}", node.name.text(), node.value)),
 		PhysicalPlan::Variable(node) => ("Variable", node.variable_expr.fragment.text().to_string()),
+		PhysicalPlan::Scalar(ScalarNode::Expression(alias)) => {
+			("Map", format!("{} as {}", alias.expression, alias.alias))
+		}
+		PhysicalPlan::Scalar(ScalarNode::Variable(node)) => {
+			("Variable", node.variable_expr.fragment.text().to_string())
+		}
 		PhysicalPlan::Conditional(node) => ("Conditional", format!("if {}", node.condition)),
 		PhysicalPlan::Environment(_) => ("Environment", String::new()),
 		PhysicalPlan::RowPointLookup(lookup) => {

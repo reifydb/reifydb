@@ -132,6 +132,7 @@ pub enum PhysicalPlan<'bump> {
 
 	Variable(VariableNode),
 	Environment(EnvironmentNode),
+	Scalar(nodes::ScalarNode),
 
 	Conditional(ConditionalNode<'bump>),
 	Loop(LoopNode<'bump>),

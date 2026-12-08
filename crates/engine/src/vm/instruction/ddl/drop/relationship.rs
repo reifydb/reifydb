@@ -1,25 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropRelationshipNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_relationship(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropRelationshipNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let name = plan.name.text().to_string();
 
 	match services.catalog.drop_relationship(txn, plan.namespace, plan.source_table, &name) {
-		Ok(()) => single_row([("name", Value::Utf8(name)), ("dropped", Value::Bool(true))]),
+		Ok(()) => result_rows(&["name", "dropped"], vec![vec![Value::Utf8(name), Value::Bool(true)]]),
 		Err(e) if plan.if_exists && e.0.code == "CA_024" => {
-			single_row([("name", Value::Utf8(name)), ("dropped", Value::Bool(false))])
+			result_rows(&["name", "dropped"], vec![vec![Value::Utf8(name), Value::Bool(false)]])
 		}
 		Err(e) => Err(e),
 	}

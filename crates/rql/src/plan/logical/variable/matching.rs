@@ -41,7 +41,7 @@ impl<'bump> Compiler<'bump> {
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		match result {
-			AstLetValue::Expression(expr) => self.compile_scalar_as_map(BumpBox::into_inner(expr)),
+			AstLetValue::Expression(expr) => self.compile_scalar(BumpBox::into_inner(expr)),
 			AstLetValue::Statement(statement) => {
 				let plans = self.compile(statement, tx)?;
 				self.fold_plans_into_single(plans)
@@ -139,7 +139,7 @@ impl<'bump> Compiler<'bump> {
 		if branches.is_empty() {
 			return match else_plan {
 				Some(plan) => Ok(plan),
-				None => self.none_as_map(),
+				None => self.none_scalar(),
 			};
 		}
 

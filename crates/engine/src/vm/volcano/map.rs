@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::{
@@ -28,7 +31,7 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	inline::enum_param::enum_operand,
-	layout::{RowExpr, RowLayout, overlay_row},
+	layout::{RowExpr, overlay_row},
 	query::{QueryContext, QueryNode, eval_context_from_query},
 	udf::{UdfEvalNode, evaluate_udfs_no_input},
 };

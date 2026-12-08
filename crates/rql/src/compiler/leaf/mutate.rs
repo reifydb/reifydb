@@ -25,7 +25,7 @@ impl InstructionCompiler {
 			target: node.target,
 			returning: node.returning,
 		}));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 
@@ -41,7 +41,7 @@ impl InstructionCompiler {
 			target: node.target,
 			returning: node.returning,
 		}));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 
@@ -74,7 +74,7 @@ impl InstructionCompiler {
 			has_not_before,
 			returning: node.returning,
 		}));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 
@@ -90,7 +90,7 @@ impl InstructionCompiler {
 			target: node.target,
 			returning: node.returning,
 		}));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 }

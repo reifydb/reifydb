@@ -7,7 +7,7 @@ use arrow_schema::FieldRef;
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_core::value::{
 	batch::{batch, encoded::from_encoded_bytes, select::take_rows},
-	column::{builder::ColumnBuilder, factory, nulls::with_nulls, scatter::scatter_merge},
+	column::{builder::ColumnBuilder, factory, nulls::with_nulls},
 };
 use reifydb_value::value::{
 	Value,
@@ -57,10 +57,6 @@ fn family_types(precision: u8) -> [ValueType; 1] {
 	[ValueType::decimal(precision, Scale::new(4))]
 }
 
-fn sample_columns() -> [(FieldRef, ArrayRef); 1] {
-	[factory::decimal("c", Precision::new(12), Scale::new(3), [decimal("1.25"), decimal("-0.5")])]
-}
-
 fn sample_columns_with_a_none() -> [(FieldRef, ArrayRef); 1] {
 	[masked(
 		factory::decimal(
@@ -93,54 +89,6 @@ fn precision_39_is_decimal256_for_every_family_type() {
 		assert_eq!(view(&factory::none_typed("c", ty.clone(), 2)).get_type(), ValueType::Option(Box::new(ty)));
 	}
 	assert!(is_decimal256(&factory::decimal("c", Precision::new(39), Scale::new(4), [decimal("1.5")])));
-}
-
-#[test]
-fn scatter_merge_keeps_precision_and_scale() {
-	// A merged column must keep the declared type, otherwise a CASE result widens to the default precision.
-	for column in sample_columns() {
-		let buffer = view(&column);
-		let ty = buffer.get_type();
-		let gathered = take_column(&column, &[1, 0]);
-		let merged = scatter_merge(
-			&buffer,
-			&view(&gathered),
-			&BooleanBuffer::from(vec![true, false]),
-			&BooleanBuffer::from(vec![false, true]),
-			2,
-			"c",
-		)
-		.unwrap();
-		let merged = view(&merged);
-		assert_eq!(merged.get_type(), ty);
-		assert_eq!(merged.get_value(0), buffer.get_value(0), "{ty:?} then row");
-		assert_eq!(merged.get_value(1), buffer.get_value(0), "{ty:?} else row");
-	}
-}
-
-#[test]
-fn scatter_merge_of_optional_columns_keeps_precision_and_scale() {
-	// The none split must not drop the declared type, otherwise optional merged columns widen.
-	for column in sample_columns() {
-		let buffer = view(&column);
-		let ty = buffer.get_type();
-		let mut optional = ColumnBuilder::from_view(&buffer);
-		optional.push_none();
-		let optional = optional.finish("c");
-		let merged = scatter_merge(
-			&view(&optional),
-			&view(&optional),
-			&BooleanBuffer::from(vec![true, false, true]),
-			&BooleanBuffer::from(vec![false, true, false]),
-			3,
-			"c",
-		)
-		.unwrap();
-		let merged = view(&merged);
-		assert_eq!(merged.get_type(), ValueType::Option(Box::new(ty.clone())));
-		assert_eq!(merged.get_value(1), buffer.get_value(1), "{ty:?} defined row");
-		assert!(!merged.is_defined(2), "{ty:?} none row");
-	}
 }
 
 #[test]

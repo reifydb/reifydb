@@ -3,9 +3,12 @@
 
 use reifydb_core::expression::Expression;
 
-use crate::plan::physical::{
-	AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
-	scripting::{AssignValue, LetValue, ReturnValue},
+use crate::{
+	nodes::ScalarNode,
+	plan::physical::{
+		AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
+		scripting::{AssignValue, LetValue, ReturnValue},
+	},
 };
 
 pub fn walk_expressions_mut(
@@ -77,6 +80,7 @@ pub fn walk_expressions_mut(
 				walk_expressions_mut(input, internal, projection);
 			}
 		}
+		PhysicalPlan::Scalar(ScalarNode::Expression(alias)) => internal(&mut alias.expression),
 		PhysicalPlan::Extend(n) => {
 			for e in &mut n.extend {
 				projection(e);
@@ -244,6 +248,7 @@ pub fn walk_expressions_mut(
 		| PhysicalPlan::InlineData(_)
 		| PhysicalPlan::RemoteScan(_)
 		| PhysicalPlan::Variable(_)
+		| PhysicalPlan::Scalar(ScalarNode::Variable(_))
 		| PhysicalPlan::Environment(_)
 		| PhysicalPlan::Break
 		| PhysicalPlan::Continue

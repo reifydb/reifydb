@@ -5,7 +5,7 @@ use std::{cell::RefCell, collections::VecDeque, sync::LazyLock, thread};
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_codec::row::view::RowSlot;
+use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
 use reifydb_core::value::column::{builder::ColumnBuilder, factory::none, view::group_by::GroupId};
 use reifydb_routine::function::{
 	math::{avg::Avg, count::Count, max::Max, min::Min, sum::Sum},
@@ -495,7 +495,7 @@ fn scalar_forms_answer_per_value_what_they_answer_per_column() {
 
 fn generated(function: &dyn Function, start: Value, end: Value) -> Result<Vec<Value>, String> {
 	let rows = function.generate(&mut ctx(), &[start, end]).map_err(|error| format!("{error:?}"))?;
-	Ok(rows.iter().map(|row| row.value(RowSlot::Overlay(0))).collect())
+	Ok(rows.iter().map(|row| row.value(overlay_slot(0))).collect())
 }
 
 #[test]
@@ -592,4 +592,8 @@ fn gen_series_generates_per_value_what_it_answers_per_column() {
 		}
 	}
 	assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }

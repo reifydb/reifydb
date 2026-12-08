@@ -11,7 +11,6 @@ use reifydb_value::{
 		Value,
 		column_view::ColumnView,
 		sumtype::SumTypeId,
-		system_columns::is_system_field,
 		value_type::{
 			ValueType,
 			field::{from_field, to_field},
@@ -27,7 +26,6 @@ use crate::{
 pub mod combine;
 pub mod encoded;
 pub mod group;
-pub mod scalar;
 pub mod select;
 
 pub fn batch(columns: Vec<(FieldRef, ArrayRef)>) -> Result<RecordBatch, ValueError> {
@@ -153,10 +151,6 @@ pub(crate) fn frame_error(error: ArrowError) -> ValueError {
 		message: error.to_string(),
 	}
 	.into()
-}
-
-fn user_views(batch: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
-	Ok(views(batch)?.into_iter().filter(|view| !is_system_field(view.field)).collect())
 }
 
 fn assemble(

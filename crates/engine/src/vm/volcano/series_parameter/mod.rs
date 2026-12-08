@@ -2,11 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	interface::catalog::series::SeriesKey,
-	value::batch::scalar::{is_scalar, scalar_value},
-};
-use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_core::interface::catalog::series::SeriesKey;
+use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::nodes::{PartitionKey, SeriesBound};
 use reifydb_transaction::transaction::{ScanLayout, Transaction};
 use reifydb_value::{
@@ -72,16 +69,8 @@ fn resolve_series_bound(bound: &SeriesBound, key: &SeriesKey, symbols: &SymbolTa
 		SeriesBound::Constant(value) => return Some(*value),
 		SeriesBound::Variable(variable) => variable,
 	};
-	let Some(Variable::Columns {
-		batch,
-	}) = symbols.get(variable.name())
-	else {
-		return None;
-	};
-	if !is_scalar(batch) {
-		return None;
-	}
-	let value = scalar_value(batch).ok()?;
+	let (value, _) = symbols.get(variable.name())?.as_scalar()?;
+	let value = value.clone();
 	let fits_key = match key {
 		SeriesKey::DateTime {
 			..

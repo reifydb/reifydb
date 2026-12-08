@@ -3,12 +3,11 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_core::{
 	interface::catalog::migration::{Migration, MigrationAction},
 	internal_error,
-	value::batch::single_row,
 };
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{
 	compiler::{CompilationResult, Compiled, IncrementalCompilation},
 	nodes::MigrateNode,
@@ -16,14 +15,14 @@ use reifydb_rql::{
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::{services::Services, vm::Vm};
+use crate::vm::{instruction::result::result_rows, services::Services, vm::Vm};
 
 pub(crate) fn execute_migrate(
 	vm: &mut Vm,
 	services: &Arc<Services>,
 	tx: &mut Transaction<'_>,
 	plan: MigrateNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let txn = require_admin_txn(tx)?;
 	let pending = list_pending_migrations(services, txn)?;
 	let to_apply = pick_migrations_to_apply(pending, plan.target.as_deref());
@@ -33,7 +32,7 @@ pub(crate) fn execute_migrate(
 		apply_migration(vm, services, txn, migration)?;
 		services.catalog.create_migration_event(txn, migration, MigrationAction::Applied)?;
 	}
-	single_row([("migrations_applied", Value::Uint32(applied_count as u32))])
+	result_rows(&["migrations_applied"], vec![vec![Value::Uint32(applied_count as u32)]])
 }
 
 #[inline]

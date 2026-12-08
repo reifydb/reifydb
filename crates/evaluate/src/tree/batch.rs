@@ -3,7 +3,7 @@
 
 use std::{str::FromStr, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch, RecordBatchOptions, new_empty_array};
+use arrow_array::{ArrayRef, RecordBatch, RecordBatchOptions};
 use arrow_schema::{FieldRef, Schema};
 use reifydb_codec::row::view::Row;
 use reifydb_core::{
@@ -20,12 +20,9 @@ use reifydb_value::{
 };
 
 use crate::{
+	error::EvaluateError,
 	expression::{compile::type_column, context::EvalContext},
-	tree::{
-		Kind, Layout, Plan, Ready, ResolvedExpr, Tree,
-		bind::{Stop, bind},
-		cell::Sink,
-	},
+	tree::{Kind, Layout, Plan, Ready, ResolvedExpr, Tree, cell::Sink, field_of},
 };
 
 enum Output<'r> {
@@ -152,97 +149,25 @@ impl ResolvedExpr {
 
 impl ResolvedExpr {
 	pub fn bind_field(&self, layout: &Layout, ctx: &EvalContext) -> Result<FieldRef, ValueError> {
-		bound_field(&self.expression, self.operator, layout, ctx)
+		field_of(&self.expression, self.operator, layout, ctx)
 	}
 }
 
-fn bound_field(
-	expression: &Expression,
-	operator: &'static str,
-	layout: &Layout,
-	ctx: &EvalContext,
-) -> Result<FieldRef, ValueError> {
-	match bind(expression, layout, ctx) {
-		Ok(tree) => Ok(tree.field().clone()),
-		Err(Stop::Error(error)) => Err(error),
-		Err(Stop::RowChanging) => match expression {
-			Expression::Call(_) => direct_field(expression, operator, layout, ctx),
-			Expression::Alias(alias) if matches!(alias.expression.as_ref(), Expression::Call(_)) => {
-				direct_field(expression, operator, layout, ctx)
-			}
-			_ => spliced_field(expression, operator, layout, ctx),
-		},
-	}
-}
-
-fn direct_field(
-	expression: &Expression,
-	operator: &'static str,
-	layout: &Layout,
-	ctx: &EvalContext,
-) -> Result<FieldRef, ValueError> {
-	let direct = Direct::new(ctx, operator, expression)?;
-	direct.function.arity().check(&direct.call.func.0, direct.call.args.len())?;
-	let mut types = Vec::with_capacity(direct.arguments.len());
-	for (argument, expression) in direct.arguments.iter().zip(&direct.call.args) {
-		let column = match argument {
-			Argument::Resolved(_) => {
-				let field = bound_field(expression, operator, layout, ctx)?;
-				let array = new_empty_array(field.data_type());
-				(field, array)
-			}
-			Argument::Type(ty, fragment) => type_column(0, ty, fragment),
-		};
-		types.push(column_type(&column)?);
-	}
-	let output = direct.function.generate_output(&direct.call.func.0, &types);
-	let generated = rows_batch(&output, &[])?;
-	let Some(field) = generated.schema_ref().fields().first() else {
-		return Err(internal_error!("{} declared no output column", direct.label));
-	};
-	let column = rename((field.clone(), new_empty_array(field.data_type())), &direct.label);
-	Ok(match &direct.alias {
-		Some(alias) => rename(column, alias).0,
-		None => column.0,
-	})
-}
-
-fn spliced_field(
-	expression: &Expression,
-	operator: &'static str,
-	layout: &Layout,
-	ctx: &EvalContext,
-) -> Result<FieldRef, ValueError> {
-	let mut found = Vec::new();
-	collect(ctx, expression, &mut found);
-	let mut fields: Vec<FieldRef> = layout.batch().schema_ref().fields().iter().cloned().collect();
-	for call in found {
-		let field = direct_field(&Expression::Call(call.clone()), operator, layout, ctx)?;
-		fields.push(rename((field.clone(), new_empty_array(field.data_type())), &splice_key(&call)).0);
-	}
-	let spliced = Layout::of(Arc::new(Schema::new(fields)));
-	match bind(expression, &spliced, ctx) {
-		Ok(tree) => Ok(tree.field().clone()),
-		Err(Stop::Error(error)) => Err(error),
-		Err(Stop::RowChanging) => Err(nested(operator)),
-	}
-}
-
-fn column_type(column: &(FieldRef, ArrayRef)) -> Result<(ValueType, bool), ValueError> {
+pub(crate) fn column_type(column: &(FieldRef, ArrayRef)) -> Result<(ValueType, bool), ValueError> {
 	Ok((ColumnView::try_from(&split_nulls(column.clone())?.0)?.get_type(), column.0.is_nullable()))
 }
 
-enum Argument {
+pub(crate) enum Argument {
 	Resolved(ResolvedExpr),
 	Type(ValueType, Fragment),
 }
 
 pub(crate) struct Direct {
-	call: CallExpression,
-	function: Arc<dyn Function>,
-	label: String,
-	alias: Option<String>,
-	arguments: Vec<Argument>,
+	pub(crate) call: CallExpression,
+	pub(crate) function: Arc<dyn Function>,
+	pub(crate) label: String,
+	pub(crate) alias: Option<String>,
+	pub(crate) arguments: Vec<Argument>,
 }
 
 impl Direct {
@@ -255,9 +180,9 @@ impl Direct {
 			Expression::Call(call) => (call, None),
 			Expression::Alias(alias) => match alias.expression.as_ref() {
 				Expression::Call(call) => (call, Some(alias.alias.name().to_string())),
-				_ => return Err(nested(operator)),
+				_ => return Err(internal_error!("{}: a direct routine call must be a call", operator)),
 			},
-			_ => return Err(nested(operator)),
+			_ => return Err(internal_error!("{}: a direct routine call must be a call", operator)),
 		};
 		let function = ctx
 			.routines
@@ -357,8 +282,12 @@ fn first_row(columns: &[(FieldRef, ArrayRef)]) -> Result<Option<Vec<Value>>, Val
 	Ok(Some(values))
 }
 
-pub(crate) fn nested(operator: &str) -> ValueError {
-	internal_error!("{}: a routine that changes the row count must be the whole expression", operator)
+pub(crate) fn nested(name: String, fragment: Fragment) -> ValueError {
+	EvaluateError::RowChangingInExpression {
+		name,
+		fragment,
+	}
+	.into()
 }
 
 pub(crate) fn splice_key(call: &CallExpression) -> String {
@@ -419,7 +348,7 @@ impl Spliced {
 	}
 }
 
-fn collect(ctx: &EvalContext, expression: &Expression, found: &mut Vec<CallExpression>) {
+pub(crate) fn collect(ctx: &EvalContext, expression: &Expression, found: &mut Vec<CallExpression>) {
 	if let Expression::Call(call) = expression
 		&& ctx.routines
 			.get_scalar_function(call.func.0.text())

@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
@@ -21,9 +20,8 @@ use reifydb_core::{
 		any::TaggedKey,
 		row::{RowKeyRange, partitioned::PartitionedRowKey},
 	},
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::{nodes::mutate::DeleteTableNode, query::QueryPlan};
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
@@ -45,6 +43,7 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::table::TableOperations,
 	vm::{
+		instruction::result::result_rows,
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -60,7 +59,7 @@ pub(crate) fn delete(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let DeleteTableNode {
 		input,
 		target,
@@ -316,10 +315,9 @@ fn run_table_delete_all(
 }
 
 #[inline]
-fn delete_table_result(namespace: &str, table: &str, deleted: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("table", Value::Utf8(table.to_string())),
-		("deleted", Value::Uint64(deleted)),
-	])
+fn delete_table_result(namespace: &str, table: &str, deleted: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "table", "deleted"],
+		vec![vec![Value::Utf8(namespace.to_string()), Value::Utf8(table.to_string()), Value::Uint64(deleted)]],
+	)
 }

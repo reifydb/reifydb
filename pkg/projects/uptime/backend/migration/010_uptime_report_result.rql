@@ -10,8 +10,8 @@ CREATE MIGRATION 'uptime_report_result' {
         let $prev_status = from uptime::monitor_regions
             filter { monitor_id == $monitor_id and region_id == $region_id and owner == $owner } map { status };
         let $thr = from uptime::monitors filter { id == $monitor_id } map { failure_threshold };
-        let $failures = match { $success => 0, else => $cf + 1 };
-        let $rstatus = match { $success => "up", $failures >= $thr => "down", else => $prev_status };
+        let $failures = match { $success => 0, else => $cf.consecutive_failures + 1 };
+        let $rstatus = match { $success => "up", $failures >= $thr.failure_threshold => "down", else => $prev_status.status };
         insert uptime::results [{ id: $result_id, monitor_id: $monitor_id, owner: $owner,
             region_id: $region_id, probe: $probe, checked_at: $checked_at,
             success: $success, response_time: $response_time, status_code: $status_code, error: $error }];
@@ -22,8 +22,8 @@ CREATE MIGRATION 'uptime_report_result' {
             map { f: match { status == "up" => 1, else => 0 } } aggregate { s: math::sum(f) };
         let $downs = from uptime::monitor_regions filter { monitor_id == $monitor_id and owner == $owner }
             map { f: match { status == "down" => 1, else => 0 } } aggregate { s: math::sum(f) };
-        let $rollup = match { $ups > 0 and $downs > 0 => "degraded", $downs > 0 => "down",
-            $ups > 0 => "up", else => "unknown" };
+        let $rollup = match { $ups.s > 0 and $downs.s > 0 => "degraded", $downs.s > 0 => "down",
+            $ups.s > 0 => "up", else => "unknown" };
         update uptime::monitors { status: $rollup, last_checked_at: $checked_at } filter { id == $monitor_id }
     };
     create procedure policy uptime_call_report_result on uptime::report_result {

@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub(crate) mod columnar;
+pub(crate) mod dispatch;
 pub(crate) mod procedure;
 pub(crate) mod return_column;
 pub(crate) mod routine;
 
 use std::{collections::HashMap, mem, sync::Arc};
 
-use arrow_array::ArrayRef;
+use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
-use reifydb_core::value::{
-	batch::batch,
-	column::{builder::ColumnBuilder, cast::cast_column_data, factory},
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::{
+	internal_error,
+	value::{
+		batch::batch,
+		column::{builder::ColumnBuilder, cast::cast_column_data, factory},
+	},
 };
 use reifydb_evaluate::stack::{ClosureValue, Variable, strip_dollar_prefix};
 use reifydb_rql::instruction::{CompiledClosure, CompiledFunction};
@@ -28,7 +32,14 @@ use reifydb_value::{
 };
 
 use crate::vm::{
-	exec::call::return_column::cast_to_declared_return_type, services::Services, stack::ControlFlow, vm::Vm,
+	exec::call::return_column::cast_to_declared_return_type,
+	services::Services,
+	stack::ControlFlow,
+	vm::Vm,
+	volcano::{
+		border::{collect_batch, split_batch},
+		layout::overlay_row,
+	},
 };
 
 pub(crate) struct CallContext<'a, 'b> {
@@ -47,24 +58,42 @@ impl<'a> Vm<'a> {
 		let Some(declared) = return_type else {
 			return Ok(result);
 		};
+		let ctx = self.eval_ctx(statement);
+		let coerce = |layout: &RowLayout, rows: &[Row]| -> Result<RecordBatch, ValueError> {
+			let columns = collect_batch(layout, rows)?;
+			let coerced: Vec<(FieldRef, ArrayRef)> = user_columns(&columns)
+				.map(|(field, array)| {
+					let casted = cast_to_declared_return_type(
+						&ctx,
+						&ColumnView::try_from((array, field.as_ref()))?,
+						declared,
+						name.text(),
+						name,
+					)?;
+					Ok(factory::rename(casted, field.name()))
+				})
+				.collect::<Result<Vec<_>, ValueError>>()?;
+			batch(coerced)
+		};
 		match result {
-			Variable::Columns {
-				batch: columns,
+			Variable::Rows {
+				layout,
+				rows,
+			} => batch_variable(&coerce(&layout, &rows)?),
+			Variable::Scalar {
+				value,
+				field_type,
 			} => {
-				let ctx = self.eval_ctx(statement);
-				let coerced: Vec<(FieldRef, ArrayRef)> = user_columns(&columns)
-					.map(|(field, array)| {
-						let casted = cast_to_declared_return_type(
-							&ctx,
-							&ColumnView::try_from((array, field.as_ref()))?,
-							declared,
-							name.text(),
-							name,
-						)?;
-						Ok(factory::rename(casted, field.name()))
-					})
-					.collect::<Result<Vec<_>, ValueError>>()?;
-				Ok(Variable::columns(batch(coerced)?))
+				let layout = RowLayout::overlay([(name.text().to_string(), field_type)])?;
+				let coerced = coerce(&layout, &[overlay_row([value])])?;
+				let (layout, rows) = split_batch(&coerced)?;
+				match (layout.user_columns().next(), rows.first()) {
+					(Some(column), Some(row)) => Ok(Variable::typed_scalar(
+						row.value(column.slot),
+						column.field_type.clone(),
+					)),
+					_ => Err(internal_error!("a coerced return value must keep its one row")),
+				}
 			}
 			other => Ok(other),
 		}
@@ -103,24 +132,33 @@ impl<'a> Vm<'a> {
 	}
 }
 
-pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Variable {
+pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>) -> Result<Variable, ValueError> {
+	let (emitted_scalar, emitted_column) = vm.emitted_scalar.take().unzip();
+	vm.call_result_column = None;
 	match mem::replace(&mut vm.control_flow, ControlFlow::Normal) {
-		ControlFlow::Return(c) => match c {
-			Some(columns) => Variable::columns(columns),
+		ControlFlow::Return(returned) => Ok(match returned {
+			Some(returned) => returned,
 			None => Variable::scalar(Value::none()),
-		},
+		}),
 		_ => {
-			if let Some(frame) = func_result.pop() {
-				if user_columns(&frame.batch).next().is_some() && frame.batch.num_rows() > 0 {
-					Variable::columns(frame.batch)
-				} else {
-					Variable::scalar(Value::none())
-				}
-			} else {
-				vm.stack.pop().ok().unwrap_or(Variable::scalar(Value::none()))
+			let Some(frame) = func_result.pop() else {
+				return Ok(vm.stack.pop().ok().unwrap_or(Variable::scalar(Value::none())));
+			};
+			if let Some(scalar) = emitted_scalar {
+				vm.call_result_column = emitted_column;
+				return Ok(scalar);
+			}
+			match user_columns(&frame.batch).next().is_some() {
+				true => batch_variable(&frame.batch),
+				false => Ok(Variable::scalar(Value::none())),
 			}
 		}
 	}
+}
+
+pub(crate) fn batch_variable(batch: &RecordBatch) -> Result<Variable, ValueError> {
+	let (layout, rows) = split_batch(batch)?;
+	Ok(Variable::rows(Arc::new(layout), Arc::new(rows)))
 }
 
 impl<'a> Vm<'a> {
@@ -138,10 +176,6 @@ impl<'a> Vm<'a> {
 
 		if !type_arguments.is_empty() && self.resolves_to_user_routine(services, tx, func_name)? {
 			self.rebind_type_arguments(arity, type_arguments)?;
-		}
-
-		if self.try_call_columnar(services, tx, func_name, arity, name)? {
-			return Ok(());
 		}
 
 		let args = self.pop_scalar_args(arity)?;
@@ -191,8 +225,16 @@ impl<'a> Vm<'a> {
 	}
 
 	pub(crate) fn exec_return_value(&mut self) -> Result<(), ValueError> {
-		let cols = self.pop_as_columns()?;
-		self.control_flow = ControlFlow::Return(Some(cols));
+		let returned = match self.stack.pop()? {
+			Variable::ForIterator {
+				layout,
+				rows,
+				..
+			} => Variable::rows(layout, rows),
+			Variable::Closure(_) => Variable::scalar(Value::none()),
+			returned => returned,
+		};
+		self.control_flow = ControlFlow::Return(Some(returned));
 		Ok(())
 	}
 

@@ -7,7 +7,7 @@ pub(crate) mod variant_tag;
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
+use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::{bytes::EncodedBytes, series::EncodedSeriesRowBuilder, shape::RowShape};
 use reifydb_core::{
@@ -28,7 +28,7 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	value::column::{builder::ColumnBuilder, write::check_digest_write_type},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::InsertSeriesNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -79,7 +79,7 @@ pub(crate) fn insert_series(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let InsertSeriesNode {
 		input,
 		target,
@@ -317,7 +317,7 @@ fn finalize_series_insert(
 	returning: &Option<Vec<Expression>>,
 	returned_rows: Vec<(RowNumber, EncodedBytes)>,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let now = services.runtime_context.clock.now();
 	let updates: Vec<(Partition, SeriesPartitionMetadata, Vec<u64>)> = metadata_by_partition
 		.into_iter()

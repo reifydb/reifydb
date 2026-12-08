@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::{
 	catalog::{
 		queue::{QueueColumnToCreate, QueueToCreate},
@@ -14,22 +13,21 @@ use reifydb_core::{
 	error::diagnostic::catalog::view_already_exists,
 	interface::catalog::{change::CatalogTrackViewChangeOperations, storage::StorageId},
 	row::RowSettings,
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::create::{CompiledViewStorageKind, CreateDeferredViewNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 
 use super::{extract_view_sort, flow::create_deferred_view_flow, view_storage};
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_deferred_view(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	symbols: &SymbolTable,
 	plan: CreateDeferredViewNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if let Some(view) = services.catalog.find_view_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.id(),
@@ -116,12 +114,15 @@ pub(crate) fn create_deferred_view(
 		plan.ttl.is_some(),
 	)?;
 
-	single_row([
-		("id", Value::Uint64(result.id().0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("view", Value::Utf8(plan.view.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "view", "created"],
+		vec![vec![
+			Value::Uint64(result.id().0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.view.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }
 
 #[cfg(test)]

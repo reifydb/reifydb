@@ -14,9 +14,8 @@ use reifydb_core::{
 	},
 	internal_err,
 	key::{any::TaggedKey, row::RowKeyRange},
-	value::batch::scalar::{is_scalar, scalar_value},
 };
-use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_evaluate::stack::SymbolTable;
 use reifydb_rql::{
 	nodes::{RowKey as RqlRowKey, RowKeyPredicate},
 	plan::logical::row_predicate::RowPredicate,
@@ -168,16 +167,8 @@ fn resolve_row_key(key: &RqlRowKey, symbols: &SymbolTable) -> Option<u64> {
 		RqlRowKey::Constant(row_number) => return Some(*row_number),
 		RqlRowKey::Variable(variable) => variable,
 	};
-	let Some(Variable::Columns {
-		batch,
-	}) = symbols.get(variable.name())
-	else {
-		return None;
-	};
-	if !is_scalar(batch) {
-		return None;
-	}
-	match scalar_value(batch).ok()? {
+	let (value, _) = symbols.get(variable.name())?.as_scalar()?;
+	match value.clone() {
 		Value::Uint8(v) => Some(u64::from(v)),
 		Value::Uint16(v) => Some(u64::from(v)),
 		Value::Uint32(v) => Some(u64::from(v)),

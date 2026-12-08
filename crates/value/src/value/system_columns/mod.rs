@@ -28,8 +28,6 @@ use crate::{
 	},
 };
 
-pub const SCALAR_SOURCE_NAME: &str = "reifydb.scalar_source_name";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SystemColumn {
 	RowNumbers,
@@ -333,10 +331,6 @@ pub fn keep_system_columns(batch: &RecordBatch, keep: &[SystemColumn]) -> Result
 		.map(|(index, _)| index)
 		.collect();
 	batch.project(&indices).map_err(arrow_error)
-}
-
-pub fn scalar_source_name(field: &Field) -> Option<&str> {
-	field.metadata().get(SCALAR_SOURCE_NAME).map(String::as_str)
 }
 
 pub fn is_system_field(field: &Field) -> bool {

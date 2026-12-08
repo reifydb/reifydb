@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::RecordBatch;
-use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
 	interface::{
@@ -20,9 +20,8 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress, apply_series_metadata_after_delete};
 use reifydb_rql::{nodes::mutate::DeleteSeriesNode, query::QueryPlan};
 use reifydb_runtime::context::statement::StatementContext;
@@ -47,10 +46,10 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::series::{emit_series_remove_change, remove_series_rows},
 	vm::{
+		instruction::result::result_rows,
 		services::Services,
 		volcano::{
 			compile::compile,
-			layout::RowLayout,
 			query::{QueryContext, QueryNode, query_budget},
 		},
 	},
@@ -64,7 +63,7 @@ pub(crate) fn delete_series(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let DeleteSeriesNode {
 		input,
 		target,
@@ -342,12 +341,11 @@ fn build_series_delete_pre_columns_from_input(
 }
 
 #[inline]
-fn delete_series_result(namespace: &str, series: &str, deleted: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("series", Value::Utf8(series.to_string())),
-		("deleted", Value::Uint64(deleted)),
-	])
+fn delete_series_result(namespace: &str, series: &str, deleted: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "series", "deleted"],
+		vec![vec![Value::Utf8(namespace.to_string()), Value::Utf8(series.to_string()), Value::Uint64(deleted)]],
+	)
 }
 
 #[cfg(test)]

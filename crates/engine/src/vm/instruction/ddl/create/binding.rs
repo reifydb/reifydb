@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::binding::BindingToCreate;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::CreateBindingNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_binding(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateBindingNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let binding = services.catalog.create_binding(
 		txn,
 		BindingToCreate {
@@ -26,12 +25,15 @@ pub(crate) fn create_binding(
 		},
 	)?;
 
-	single_row([
-		("id", Value::Uint64(binding.id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("binding", Value::Utf8(plan.name.text().to_string())),
-		("protocol", Value::Utf8(binding.protocol.protocol_str().to_string())),
-		("format", Value::Utf8(binding.format.as_str().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "binding", "protocol", "format", "created"],
+		vec![vec![
+			Value::Uint64(binding.id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.name.text().to_string()),
+			Value::Utf8(binding.protocol.protocol_str().to_string()),
+			Value::Utf8(binding.format.as_str().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

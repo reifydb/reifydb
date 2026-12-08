@@ -215,6 +215,7 @@ pub enum LogicalPlan<'bump> {
 	Generator(GeneratorNode<'bump>),
 	VariableSource(VariableSourceNode<'bump>),
 	Environment(EnvironmentNode),
+	Scalar(ScalarNode<'bump>),
 
 	Pipeline(PipelineNode<'bump>),
 
@@ -451,6 +452,12 @@ pub struct GeneratorNode<'bump> {
 #[derive(Debug)]
 pub struct VariableSourceNode<'bump> {
 	pub name: BumpFragment<'bump>,
+}
+
+#[derive(Debug)]
+pub enum ScalarNode<'bump> {
+	Expression(AliasExpression),
+	Variable(VariableSourceNode<'bump>),
 }
 
 #[derive(Debug)]

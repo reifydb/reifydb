@@ -8,7 +8,7 @@ use reifydb_rql::plan::logical::{
 	AggregateNode, AlterSequenceNode, AppendNode, AssertNode, CreateColumnPropertyNode, CreateIndexNode,
 	CreatePrimaryKeyNode, DistinctNode, ExtendNode, FilterNode, GateNode, GeneratorNode, InlineDataNode,
 	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, MapNode, ObjectScanNode, OrderNode,
-	PatchNode, RemoteScanNode, TakeNode, VariableSourceNode,
+	PatchNode, RemoteScanNode, ScalarNode, TakeNode, VariableSourceNode,
 };
 use reifydb_rql_frontend::ast::ast::identity::AstAlterPolicyAction;
 
@@ -283,6 +283,12 @@ pub(crate) fn describe(plan: &LogicalPlan<'_>) -> (&'static str, String) {
 		LogicalPlan::VariableSource(VariableSourceNode {
 			name,
 		}) => ("VariableSource", name.text().to_string()),
+		LogicalPlan::Scalar(ScalarNode::Expression(alias)) => {
+			("Map", format!("{} as {}", alias.expression, alias.alias))
+		}
+		LogicalPlan::Scalar(ScalarNode::Variable(VariableSourceNode {
+			name,
+		})) => ("VariableSource", name.text().to_string()),
 		LogicalPlan::Environment(_) => ("Environment", String::new()),
 		LogicalPlan::Changes(node) => ("Changes", format!("{:?}", node.with)),
 		LogicalPlan::Distinct(DistinctNode {

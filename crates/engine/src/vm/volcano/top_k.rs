@@ -3,14 +3,16 @@
 
 use std::{cmp::Ordering, collections::BinaryHeap, vec::IntoIter};
 
-use reifydb_codec::{key::encoded::EncodedKey, row::view::Row};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{internal_error, sort::SortKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::RowLayout,
 	query::{QueryContext, QueryNode, charge_query_memory_bytes},
 	sort::OrderKeys,
 };

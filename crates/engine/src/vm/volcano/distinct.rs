@@ -5,7 +5,10 @@ use std::collections::HashSet;
 
 use reifydb_codec::{
 	key::{encoded::EncodedKey, serializer::KeySerializer},
-	row::view::{Row, RowSlot},
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
+	},
 };
 use reifydb_core::{
 	error::diagnostic::{operation, query},
@@ -22,7 +25,6 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::RowLayout,
 	query::{QueryContext, QueryNode, charge_query_memory_bytes},
 	sort::{column_type, sumtype_tag_position},
 };

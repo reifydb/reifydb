@@ -1,12 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::error::{RuntimeErrorKind, TypeError, ValueError};
-
-use crate::vm::{
-	exec::{iterations::Iterations, mask::value_is_truthy},
-	vm::Vm,
+use reifydb_value::{
+	error::{RuntimeErrorKind, TypeError, ValueError},
+	value::Value,
 };
+
+use crate::vm::{exec::iterations::Iterations, vm::Vm};
+
+fn value_is_truthy(value: &Value) -> bool {
+	match value {
+		Value::Bool(true) => true,
+		Value::Bool(false) => false,
+		Value::None {
+			..
+		} => false,
+		Value::Int8(0) | Value::Int16(0) | Value::Int32(0) | Value::Int64(0) | Value::Int128(0) => false,
+		Value::Uint8(0) | Value::Uint16(0) | Value::Uint32(0) | Value::Uint64(0) | Value::Uint128(0) => false,
+		Value::Int8(_) | Value::Int16(_) | Value::Int32(_) | Value::Int64(_) | Value::Int128(_) => true,
+		Value::Uint8(_) | Value::Uint16(_) | Value::Uint32(_) | Value::Uint64(_) | Value::Uint128(_) => true,
+		Value::Utf8(s) => !s.is_empty(),
+		_ => true,
+	}
+}
 
 impl<'a> Vm<'a> {
 	pub(crate) fn exec_jump(&mut self, addr: usize) -> Result<(), ValueError> {

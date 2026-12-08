@@ -3,12 +3,9 @@
 
 use std::collections::HashSet;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::{
-	flow::operator::{LookupObject, OperatorDef},
-	value::batch::single_row,
-};
+use reifydb_core::flow::operator::{LookupObject, OperatorDef};
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropNamespaceNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -17,18 +14,18 @@ use reifydb_value::{
 };
 
 use super::dependent::{find_column_dependents, find_flow_dependents};
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_namespace(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropNamespaceNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let Some(namespace_id) = plan.namespace_id else {
-		return single_row([
-			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("dropped", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["namespace", "dropped"],
+			vec![vec![Value::Utf8(plan.namespace_name.text().to_string()), Value::Bool(false)]],
+		);
 	};
 
 	let def = services.catalog.get_namespace(&mut Transaction::Admin(txn), namespace_id)?;
@@ -177,5 +174,8 @@ pub(crate) fn drop_namespace(
 
 	services.catalog.drop_namespace(txn, def)?;
 
-	single_row([("namespace", Value::Utf8(plan.namespace_name.text().to_string())), ("dropped", Value::Bool(true))])
+	result_rows(
+		&["namespace", "dropped"],
+		vec![vec![Value::Utf8(plan.namespace_name.text().to_string()), Value::Bool(true)]],
+	)
 }

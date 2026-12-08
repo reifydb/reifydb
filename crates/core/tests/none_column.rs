@@ -2,11 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::{ArrayRef, RecordBatch};
-use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::value::{
 	batch::{batch, combine::append},
-	column::{builder::ColumnBuilder, factory, nulls::with_nulls, scatter::scatter_merge},
+	column::{builder::ColumnBuilder, factory},
 };
 use reifydb_value::value::{Value, column_view::ColumnView, system_columns::column_view, value_type::ValueType};
 
@@ -84,34 +83,4 @@ fn appending_a_none_column_and_a_utf8_column_gives_utf8_in_either_order() {
 	assert_eq!(values(&none_first), [text_none.clone(), a.clone(), b.clone()]);
 	assert_eq!(text_first.get_type(), option_of(ValueType::Utf8));
 	assert_eq!(values(&text_first), [a, b, text_none]);
-}
-
-#[test]
-fn scatter_merging_a_none_column_with_an_option_int32_column_gives_option_int32_in_either_arm_order() {
-	// Otherwise a none branch next to an int32 branch builds from the untyped side and panics on the first int32.
-	let then_mask = BooleanBuffer::from(vec![true, false, true]);
-	let else_mask = BooleanBuffer::from(vec![false, true, false]);
-	let int32 = masked(factory::int32("c", [7, 8, 9]), vec![true, true, false]);
-	let int32 = view(&int32);
-	let nones = factory::none("c", 3);
-	let nones = view(&nones);
-	let none = Value::none_of(ValueType::Int32);
-
-	let none_then = scatter_merge(&nones, &int32, &then_mask, &else_mask, 3, "c").unwrap();
-	let none_then = view(&none_then);
-	let int32_then = scatter_merge(&int32, &nones, &then_mask, &else_mask, 3, "c").unwrap();
-	let int32_then = view(&int32_then);
-
-	assert_eq!(none_then.get_type(), option_of(ValueType::Int32));
-	assert_eq!(values(&none_then), [none.clone(), Value::Int32(8), none.clone()]);
-	assert_eq!(int32_then.get_type(), option_of(ValueType::Int32));
-	assert_eq!(values(&int32_then), [Value::Int32(7), none.clone(), none]);
-}
-
-fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
-	let bitvec = bitvec.into();
-	match bitvec.has_false() {
-		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
-		false => column,
-	}
 }

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_core::internal;
 use reifydb_evaluate::stack::Variable;
-use reifydb_value::{error, error::ValueError, reifydb_assertions};
+use reifydb_value::{error, error::ValueError};
 
 #[derive(Debug, Clone)]
 pub struct Stack {
@@ -19,18 +18,6 @@ impl Stack {
 	}
 
 	pub fn push(&mut self, value: Variable) {
-		reifydb_assertions! {
-			match &value {
-				Variable::Columns {
-					batch,
-				}
-				| Variable::ForIterator {
-					batch,
-					..
-				} => reifydb_value::value::canonical::assert_canonical_floats(batch, "stack push"),
-				Variable::Closure(_) => {}
-			}
-		}
 		self.variables.push(value);
 	}
 
@@ -62,7 +49,7 @@ pub enum ControlFlow {
 	Normal,
 	Break,
 	Continue,
-	Return(Option<RecordBatch>),
+	Return(Option<Variable>),
 }
 
 impl ControlFlow {
@@ -70,6 +57,3 @@ impl ControlFlow {
 		matches!(self, ControlFlow::Normal)
 	}
 }
-
-#[cfg(all(test, reifydb_assertions))]
-mod tests;

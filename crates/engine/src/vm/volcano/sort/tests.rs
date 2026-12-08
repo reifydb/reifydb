@@ -5,7 +5,7 @@ use std::{str::FromStr, sync::Arc, vec::IntoIter};
 
 use arrow_array::{Array, ArrayRef, Float32Array, Float64Array};
 use arrow_schema::FieldRef;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	sort::{SortDirection, SortKey},
 	value::{
@@ -42,7 +42,6 @@ use crate::vm::{
 	services::Services,
 	volcano::{
 		border::split_batch,
-		layout::RowLayout,
 		query::{QueryContext, QueryNode, query_budget},
 		top_k::TopKNode,
 	},

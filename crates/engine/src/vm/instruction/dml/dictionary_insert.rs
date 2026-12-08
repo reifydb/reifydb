@@ -3,20 +3,16 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	error::diagnostic::catalog::{dictionary_not_found, namespace_not_found},
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
 		policy::{DataOp, PolicyTargetType},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, cast::cast_value, factory, write::check_digest_write_type},
-	},
+	value::column::{cast::cast_value, write::check_digest_write_type},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::InsertDictionaryNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -40,10 +36,11 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::dictionary::DictionaryOperations,
 	vm::{
+		instruction::result::result_rows,
 		services::Services,
 		volcano::{
 			compile::compile,
-			layout::{RowLayout, overlay_row},
+			layout::overlay_row,
 			query::{QueryContext, query_budget},
 		},
 	},
@@ -55,7 +52,7 @@ pub(crate) fn insert_dictionary(
 	plan: InsertDictionaryNode,
 	symbols: &mut SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let namespace_name = plan.target.namespace().name();
 
 	let Some(namespace) = services.catalog.find_namespace_by_name(txn, namespace_name)? else {
@@ -135,23 +132,41 @@ pub(crate) fn insert_dictionary(
 	}
 
 	if ids.is_empty() {
-		return batch(vec![
-			factory::utf8("namespace", vec![namespace.name()]),
-			factory::utf8("dictionary", vec![dictionary.name.clone()]),
-			factory::uint64("inserted", vec![0]),
-		]);
+		return result_rows(
+			&["namespace", "dictionary", "inserted"],
+			vec![vec![
+				Value::Utf8(namespace.name().to_string()),
+				Value::Utf8(dictionary.name.clone()),
+				Value::Uint64(0),
+			]],
+		);
 	}
 
-	let id_column = build_id_column(&ids, dictionary.id_type)?;
-
-	let value_column = build_value_column(&values, dictionary.value_type);
-
-	batch(vec![
-		factory::utf8("namespace", vec![namespace.name(); ids.len()]),
-		factory::utf8("dictionary", vec![dictionary.name.clone(); ids.len()]),
-		id_column,
-		value_column,
-	])
+	let id_type = match dictionary.id_type {
+		ValueType::Uint8 | ValueType::Uint16 | ValueType::Uint32 | ValueType::Uint128 => {
+			dictionary.id_type.clone()
+		}
+		_ => ValueType::Uint64,
+	};
+	let layout = RowLayout::overlay([
+		("namespace".to_string(), FieldType::from(ValueType::Utf8)),
+		("dictionary".to_string(), FieldType::from(ValueType::Utf8)),
+		("id".to_string(), FieldType::from(id_type.clone())),
+		("value".to_string(), FieldType::from(dictionary.value_type.clone())),
+	])?;
+	let rows = ids
+		.iter()
+		.zip(values)
+		.map(|(id, value)| {
+			overlay_row([
+				Value::Utf8(namespace.name().to_string()),
+				Value::Utf8(dictionary.name.clone()),
+				id_value(id, &id_type),
+				value,
+			])
+		})
+		.collect();
+	Ok(Variable::rows(Arc::new(layout), Arc::new(rows)))
 }
 
 fn coerce_value_to_dictionary_type(value: Value, target_type: &ValueType) -> Result<Value, ValueError> {
@@ -160,77 +175,17 @@ fn coerce_value_to_dictionary_type(value: Value, target_type: &ValueType) -> Res
 	cast_value(value, target_type)
 }
 
-fn build_id_column(ids: &[DictionaryEntryId], id_type: ValueType) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let data = match id_type {
-		ValueType::Uint8 => {
-			let vals: Vec<u8> = ids
-				.iter()
-				.map(|id| match id {
-					DictionaryEntryId::U1(n) => *n,
-					_ => 0,
-				})
-				.collect();
-			factory::uint8("id", vals)
-		}
-		ValueType::Uint16 => {
-			let vals: Vec<u16> = ids
-				.iter()
-				.map(|id| match id {
-					DictionaryEntryId::U2(n) => *n,
-					_ => 0,
-				})
-				.collect();
-			factory::uint16("id", vals)
-		}
-		ValueType::Uint32 => {
-			let vals: Vec<u32> = ids
-				.iter()
-				.map(|id| match id {
-					DictionaryEntryId::U4(n) => *n,
-					_ => 0,
-				})
-				.collect();
-			factory::uint32("id", vals)
-		}
-		ValueType::Uint64 => {
-			let vals: Vec<u64> = ids
-				.iter()
-				.map(|id| match id {
-					DictionaryEntryId::U8(n) => *n,
-					_ => 0,
-				})
-				.collect();
-			factory::uint64("id", vals)
-		}
-		ValueType::Uint128 => {
-			let vals: Vec<u128> = ids
-				.iter()
-				.map(|id| match id {
-					DictionaryEntryId::U16(n) => *n,
-					_ => 0,
-				})
-				.collect();
-			factory::uint128("id", vals)
-		}
-		_ => {
-			let vals: Vec<u64> = ids
-				.iter()
-				.map(|id| match id {
-					DictionaryEntryId::U8(n) => *n,
-					_ => 0,
-				})
-				.collect();
-			factory::uint64("id", vals)
-		}
-	};
-
-	Ok(data)
-}
-
-fn build_value_column(values: &[Value], value_type: ValueType) -> (FieldRef, ArrayRef) {
-	let mut data = ColumnBuilder::with_capacity(value_type, values.len());
-	for value in values {
-		data.push_value(value.clone());
+fn id_value(id: &DictionaryEntryId, id_type: &ValueType) -> Value {
+	match (id_type, id) {
+		(ValueType::Uint8, DictionaryEntryId::U1(n)) => Value::Uint8(*n),
+		(ValueType::Uint8, _) => Value::Uint8(0),
+		(ValueType::Uint16, DictionaryEntryId::U2(n)) => Value::Uint16(*n),
+		(ValueType::Uint16, _) => Value::Uint16(0),
+		(ValueType::Uint32, DictionaryEntryId::U4(n)) => Value::Uint32(*n),
+		(ValueType::Uint32, _) => Value::Uint32(0),
+		(ValueType::Uint128, DictionaryEntryId::U16(n)) => Value::Uint128(*n),
+		(ValueType::Uint128, _) => Value::Uint128(0),
+		(_, DictionaryEntryId::U8(n)) => Value::Uint64(*n),
+		(_, _) => Value::Uint64(0),
 	}
-	data.finish("value")
 }

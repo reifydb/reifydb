@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{Row, RowOverlayIndex, RowSlot},
+};
 use reifydb_core::{
 	error::diagnostic::query::extend_duplicate_column,
 	expression::{Expression, name::display_label},
@@ -15,7 +18,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::{LayoutColumn, RowExpr, RowLayout, overlay_index, overlay_row},
+	layout::{RowExpr, overlay_row},
 	map::{Projection, bind_named, no_input_source, resolve_enums, unbound_column, write_target},
 	query::{QueryContext, QueryNode, eval_context_from_query},
 	udf::UdfEvalNode,
@@ -52,7 +55,7 @@ impl ExtendNode {
 		let mut projections = Vec::with_capacity(expressions.len());
 		let mut unbound = None;
 		for (index, expression) in expressions.into_iter().enumerate() {
-			let slot = RowSlot::Overlay(overlay_index(kept + index)?);
+			let slot = RowSlot::Overlay(RowOverlayIndex::try_from(kept + index)?);
 			let (name, field_type) = match unbound.is_some() {
 				true => unbound_column(&expression),
 				false => {

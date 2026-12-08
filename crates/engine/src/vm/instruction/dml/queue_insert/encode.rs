@@ -8,6 +8,7 @@ use reifydb_codec::{
 	key::serializer::KeySerializer,
 	row::{
 		bytes::RowBuilder,
+		layout::RowLayout,
 		queue::EncodedQueueRowBuilder,
 		shape::RowShape,
 		view::{Row, RowSlot},
@@ -55,10 +56,7 @@ use crate::{
 			time::RowTime,
 		},
 		services::Services,
-		volcano::{
-			layout::RowLayout,
-			query::{QueryContext, QueryNode},
-		},
+		volcano::query::{QueryContext, QueryNode},
 	},
 };
 

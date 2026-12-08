@@ -4,12 +4,8 @@
 use std::{collections::BTreeMap, slice::from_ref};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::{
-	interface::catalog::object::ObjectId,
-	internal_error,
-	value::batch::scalar::{is_scalar, scalar_value},
-};
-use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_core::{interface::catalog::object::ObjectId, internal_error};
+use reifydb_evaluate::stack::SymbolTable;
 use reifydb_flow::compiler::child_plans;
 use reifydb_rql::{nodes::PartitionKey, query::QueryPlan};
 use reifydb_transaction::transaction::{ScanLayout, Transaction};
@@ -212,16 +208,8 @@ fn lookup(
 }
 
 fn list_items(name: &str, symbols: &SymbolTable) -> Option<Vec<Value>> {
-	let Some(Variable::Columns {
-		batch,
-	}) = symbols.get(name)
-	else {
-		return None;
-	};
-	if !is_scalar(batch) {
-		return None;
-	}
-	match scalar_value(batch).ok()? {
+	let (value, _) = symbols.get(name)?.as_scalar()?;
+	match value.clone() {
 		Value::List(items) => Some(items),
 		Value::Any(inner) => match *inner {
 			Value::List(items) => Some(items),
@@ -246,16 +234,8 @@ fn resolve_partition_key(key: &PartitionKey, symbols: &SymbolTable) -> Option<Va
 			..
 		} => return None,
 	};
-	let Some(Variable::Columns {
-		batch,
-	}) = symbols.get(variable.name())
-	else {
-		return None;
-	};
-	if !is_scalar(batch) {
-		return None;
-	}
-	exact_partition_value(scalar_value(batch).ok()?, ty)
+	let (value, _) = symbols.get(variable.name())?.as_scalar()?;
+	exact_partition_value(value.clone(), ty)
 }
 
 fn exact_partition_value(value: Value, ty: &ValueType) -> Option<Value> {

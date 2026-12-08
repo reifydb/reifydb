@@ -3,11 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use reifydb_core::{
-	internal_error,
-	value::{batch::batch, column::factory},
-};
+use reifydb_core::internal_error;
 use reifydb_evaluate::stack::Variable;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql::{
@@ -19,7 +15,7 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,
 	params::Params,
-	value::value_type::ValueType,
+	value::{Value, value_type::ValueType},
 };
 
 use crate::{
@@ -28,6 +24,7 @@ use crate::{
 		instruction::{
 			ddl::migrate::{migrate::execute_migrate, rollback::execute_rollback_migration},
 			dml::dispatch::dispatch,
+			result::result_rows,
 		},
 		services::Services,
 		vm::Vm,
@@ -47,9 +44,9 @@ impl<'a> Vm<'a> {
 		}
 		let depth = self.dispatch_depth;
 		self.dispatch_depth += 1;
-		let columns = dispatch(self, services, tx, node.clone(), params, depth)?;
+		let result = dispatch(self, services, tx, node.clone(), params, depth)?;
 		self.dispatch_depth -= 1;
-		self.stack.push(Variable::columns(columns));
+		self.stack.push(result);
 		Ok(())
 	}
 
@@ -59,8 +56,8 @@ impl<'a> Vm<'a> {
 		tx: &mut Transaction<'_>,
 		node: &MigrateNode,
 	) -> Result<(), ValueError> {
-		let columns = execute_migrate(self, services, tx, node.clone())?;
-		self.stack.push(Variable::columns(columns));
+		let result = execute_migrate(self, services, tx, node.clone())?;
+		self.stack.push(result);
 		Ok(())
 	}
 
@@ -70,8 +67,8 @@ impl<'a> Vm<'a> {
 		tx: &mut Transaction<'_>,
 		node: &RollbackMigrationNode,
 	) -> Result<(), ValueError> {
-		let columns = execute_rollback_migration(self, services, tx, node.clone())?;
-		self.stack.push(Variable::columns(columns));
+		let result = execute_rollback_migration(self, services, tx, node.clone())?;
+		self.stack.push(result);
 		Ok(())
 	}
 
@@ -87,7 +84,7 @@ impl<'a> Vm<'a> {
 		if node.expect_error {
 			match compile_result {
 				Err(e) => {
-					self.stack.push(Variable::columns(diagnostic_to_columns(&e.0)?));
+					self.stack.push(diagnostic_result(&e.0)?);
 				}
 				Ok(CompilationResult::Ready(units)) => {
 					let mut caught_diagnostic = None;
@@ -95,8 +92,10 @@ impl<'a> Vm<'a> {
 						let saved_ip = self.ip;
 						self.ip = 0;
 						let mut discard = Vec::new();
+						let outer_emit = self.emitted_scalar.take();
 						let exec_result =
 							self.run(services, tx, &unit.instructions, &mut discard);
+						self.emitted_scalar = outer_emit;
 						self.ip = saved_ip;
 						if let Err(e) = exec_result {
 							caught_diagnostic = Some(e.0);
@@ -104,7 +103,7 @@ impl<'a> Vm<'a> {
 						}
 					}
 					if let Some(diag) = caught_diagnostic {
-						self.stack.push(Variable::columns(diagnostic_to_columns(&diag)?));
+						self.stack.push(diagnostic_result(&diag)?);
 					} else {
 						let msg = node
 							.message
@@ -140,7 +139,9 @@ impl<'a> Vm<'a> {
 				let saved_ip = self.ip;
 				self.ip = 0;
 				let mut discard = Vec::new();
+				let outer_emit = self.emitted_scalar.take();
 				let exec_result = self.run(services, tx, &unit.instructions, &mut discard);
+				self.emitted_scalar = outer_emit;
 				self.ip = saved_ip;
 				if let Err(e) = exec_result {
 					last_error = Some(e);
@@ -165,20 +166,19 @@ impl<'a> Vm<'a> {
 	}
 }
 
-fn diagnostic_to_columns(diag: &Diagnostic) -> Result<RecordBatch, ValueError> {
-	let code_col = factory::utf8("code", [diag.code.as_str()]);
-	let message_col = factory::utf8("message", [diag.message.as_str()]);
-	let rql_col = match &diag.rql {
-		Some(s) => factory::utf8("rql", [s.as_str()]),
-		None => factory::none_typed("rql", ValueType::Utf8, 1),
+fn diagnostic_result(diag: &Diagnostic) -> Result<Variable, ValueError> {
+	let optional = |text: &Option<String>| match text {
+		Some(text) => Value::Utf8(text.clone()),
+		None => Value::none_of(ValueType::Utf8),
 	};
-	let label_col = match &diag.label {
-		Some(s) => factory::utf8("label", [s.as_str()]),
-		None => factory::none_typed("label", ValueType::Utf8, 1),
-	};
-	let help_col = match &diag.help {
-		Some(s) => factory::utf8("help", [s.as_str()]),
-		None => factory::none_typed("help", ValueType::Utf8, 1),
-	};
-	batch(vec![code_col, message_col, rql_col, label_col, help_col])
+	result_rows(
+		&["code", "message", "rql", "label", "help"],
+		vec![vec![
+			Value::Utf8(diag.code.clone()),
+			Value::Utf8(diag.message.clone()),
+			optional(&diag.rql),
+			optional(&diag.label),
+			optional(&diag.help),
+		]],
+	)
 }

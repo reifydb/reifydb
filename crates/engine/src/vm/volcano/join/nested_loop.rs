@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::expression::Expression;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -11,7 +11,7 @@ use tracing::instrument;
 
 use super::common::{JoinCondition, JoinMode, JoinShape, load_all};
 use crate::vm::volcano::{
-	layout::{RowExpr, RowLayout},
+	layout::RowExpr,
 	query::{QueryContext, QueryNode, eval_context_from_query},
 };
 

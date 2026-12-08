@@ -5,7 +5,10 @@ use std::vec::IntoIter;
 
 use reifydb_codec::{
 	key::{encoded::EncodedKey, serializer::KeySerializer, value::extend_value_with_direction},
-	row::view::{Row, RowSlot},
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
+	},
 };
 use reifydb_core::{
 	error::diagnostic::{operation, query},
@@ -27,10 +30,7 @@ use tracing::instrument;
 
 use crate::vm::{
 	services::Services,
-	volcano::{
-		layout::RowLayout,
-		query::{QueryContext, QueryNode, charge_query_memory_bytes},
-	},
+	volcano::query::{QueryContext, QueryNode, charge_query_memory_bytes},
 };
 
 struct OrderKey {

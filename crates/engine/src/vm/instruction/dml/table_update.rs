@@ -6,7 +6,6 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::RecordBatch;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
@@ -37,9 +36,8 @@ use reifydb_core::{
 	},
 	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	partition::PartitionError,
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::UpdateTableNode;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -67,7 +65,10 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::table::{TableOperations, load_stored_shape},
 	vm::{
-		instruction::dml::{coerce::InputFragments, time::RowTime},
+		instruction::{
+			dml::{coerce::InputFragments, time::RowTime},
+			result::result_rows,
+		},
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -83,7 +84,7 @@ pub(crate) fn update_table(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let UpdateTableNode {
 		input,
 		target,
@@ -416,10 +417,9 @@ impl KeyRotation {
 }
 
 #[inline]
-fn update_table_result(namespace: &str, table: &str, updated: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("table", Value::Utf8(table.to_string())),
-		("updated", Value::Uint64(updated)),
-	])
+fn update_table_result(namespace: &str, table: &str, updated: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "table", "updated"],
+		vec![vec![Value::Utf8(namespace.to_string()), Value::Utf8(table.to_string()), Value::Uint64(updated)]],
+	)
 }

@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
 	interface::catalog::policy::{CallableOp, DataOp, PolicyTargetType, SessionOp},
 	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable, tree::ResolvedExpr};
+use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_policy::{
 	enforce::{
 		CompiledWritePolicies, PolicyTarget, compile_write_policies, enforce_identity_policy,
@@ -23,16 +23,15 @@ use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{
-		Value,
-		column_view::{ColumnView, ViewData},
-		identity::IdentityId,
-	},
+	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
 use crate::vm::{
 	services::Services,
-	volcano::layout::{RowExpr, RowLayout},
+	volcano::{
+		border::split_batch,
+		layout::{RowExpr, overlay_row},
+	},
 };
 
 pub struct PolicyEvaluator<'a> {
@@ -135,12 +134,10 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 		row_count: usize,
 		identity: IdentityId,
 	) -> Result<bool, ValueError> {
-		let lowered = ResolvedExpr::new(expr.clone(), "policy");
-
 		let statement = StatementContext {
 			time: self.services.runtime_context.clock.now(),
 		};
-		let base = EvalContext {
+		let ctx = EvalContext {
 			params: &Params::None,
 			symbols: self.symbols,
 			routines: &self.services.routines,
@@ -152,19 +149,20 @@ impl PolicyEvaluatorTrait for PolicyEvaluator<'_> {
 			target: None,
 			take: None,
 		};
-		let eval_ctx = base.with_eval(batch.clone(), row_count);
-
-		let result = lowered.evaluate(&eval_ctx)?;
-		let view = ColumnView::try_from(&result)?;
-
-		let denied = match &view.data {
-			ViewData::Bool(container) => {
-				(0..row_count).any(|i| !(view.is_defined(i) && container.value(i)))
-			}
-			_ => true,
+		let (layout, rows) = match batch.num_columns() {
+			0 => (RowLayout::empty(), (0..row_count).map(|_| overlay_row([])).collect()),
+			_ => split_batch(batch)?,
 		};
-
-		Ok(!denied)
+		let condition = RowExpr::bind(expr, &layout, &ctx)?;
+		let answers = rows
+			.iter()
+			.map(|row| condition.eval(row, &statement))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		let is_bool = condition
+			.field_type()?
+			.value_type
+			.is_some_and(|value_type| value_type.inner_type() == &ValueType::Bool);
+		Ok(is_bool && answers.iter().all(|answer| matches!(answer, Value::Bool(true))))
 	}
 }
 

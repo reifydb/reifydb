@@ -5,7 +5,7 @@ use std::mem::discriminant;
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::FieldRef;
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::view::{Row, RowOverlayIndex, RowSlot};
 use reifydb_core::value::{
 	batch::batch,
 	column::{builder::ColumnBuilder, factory::none},
@@ -34,13 +34,13 @@ pub fn rows_batch(output: &[(String, ValueType)], rows: &[Row]) -> Result<Record
 }
 
 pub fn procedure_batch(procedure: &dyn Procedure, output: ProcedureOutput) -> Result<RecordBatch, RoutineError> {
-	assert_declared_columns(procedure, &output);
+	assert_declared_columns(procedure, &output)?;
 	let row_numbers = output.columns.iter().position(|(name, _)| name == SystemColumn::RowNumbers.name());
 	let user = output.columns.iter().enumerate().filter(|(index, _)| Some(*index) != row_numbers);
 	let batch = overlay_batch(user, &output.rows)?;
 	match row_numbers {
 		Some(index) => {
-			let (_, array) = overlay_column(index, &output.columns[index], &output.rows);
+			let (_, array) = overlay_column(index, &output.columns[index], &output.rows)?;
 			Ok(with_system_column(batch, SystemColumn::RowNumbers, array)?)
 		}
 		None => Ok(batch),
@@ -51,21 +51,28 @@ fn overlay_batch<'c>(
 	columns: impl Iterator<Item = (usize, &'c (String, ValueType))>,
 	rows: &[Row],
 ) -> Result<RecordBatch, RoutineError> {
-	let columns: Vec<_> = columns.map(|(index, column)| overlay_column(index, column, rows)).collect();
+	let columns = columns
+		.map(|(index, column)| overlay_column(index, column, rows))
+		.collect::<Result<Vec<_>, RoutineError>>()?;
 	Ok(batch(columns)?)
 }
 
-fn overlay_column(index: usize, (name, value_type): &(String, ValueType), rows: &[Row]) -> (FieldRef, ArrayRef) {
+fn overlay_column(
+	index: usize,
+	(name, value_type): &(String, ValueType),
+	rows: &[Row],
+) -> Result<(FieldRef, ArrayRef), RoutineError> {
+	let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
 	let is_untyped_none = *value_type.inner_type() == ValueType::Any
-		&& rows.iter().all(|row| matches!(row.value(RowSlot::Overlay(index as u16)), Value::None { .. }));
+		&& rows.iter().all(|row| matches!(row.value(slot), Value::None { .. }));
 	if is_untyped_none {
-		return none(name, rows.len());
+		return Ok(none(name, rows.len()));
 	}
 	let mut builder = ColumnBuilder::with_capacity(value_type.clone(), rows.len());
 	for row in rows {
-		builder.push_value(row.value(RowSlot::Overlay(index as u16)));
+		builder.push_value(row.value(slot));
 	}
-	builder.finish(name)
+	Ok(builder.finish(name))
 }
 
 pub fn call_value(
@@ -106,7 +113,7 @@ fn assert_declared(function: &dyn Function, value: &Value, declared: &ValueType)
 }
 
 #[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) {
+fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) -> Result<(), RoutineError> {
 	reifydb_assertions! {
 		if let Some(declared) = procedure.output() {
 			let name = &procedure.info().name;
@@ -126,10 +133,8 @@ fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) 
 					discriminant(inner),
 					"procedure {name} answered column {column} as {answered:?}, it declared {declared:?}"
 				);
-				let answered_none = output
-					.rows
-					.iter()
-					.any(|row| matches!(row.value(RowSlot::Overlay(index as u16)), Value::None { .. }));
+				let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
+				let answered_none = output.rows.iter().any(|row| matches!(row.value(slot), Value::None { .. }));
 				assert!(
 					!answered_none || declared.is_option(),
 					"procedure {name} answered a none in column {column}, it declared {declared:?}"
@@ -137,4 +142,5 @@ fn assert_declared_columns(procedure: &dyn Procedure, output: &ProcedureOutput) 
 			}
 		}
 	}
+	Ok(())
 }

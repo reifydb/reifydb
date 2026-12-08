@@ -3,8 +3,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::{RecordBatch, new_null_array};
 use arrow_schema::{FieldRef, Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::{
 		Expression,
@@ -19,18 +19,18 @@ use reifydb_core::{
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 	internal_error,
-	value::batch::{scalar::is_scalar, single_row},
+	value::batch::single_row,
 };
 use reifydb_rql::{
 	instruction::{CompiledClosure, Instruction},
-	nodes::FunctionParameter,
+	nodes::{FunctionParameter, ScalarNode},
 };
 use reifydb_value::{
 	error::{FunctionErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
-		system_columns::{is_system_field, scalar_source_name},
+		system_columns::is_system_field,
 		value_type::{
 			ValueType,
 			field::{FieldType, from_field, to_field},
@@ -211,13 +211,13 @@ impl<'c, 'a> Infer<'c, 'a> {
 			functions: Vec::new(),
 			emitted: None,
 		};
-		let mut pending = vec![(0usize, start)];
+		let mut pending = vec![(0usize, start, 0usize)];
 		let mut seen: HashMap<usize, Vec<State>> = HashMap::new();
-		let mut results = Vec::new();
+		let mut ends = Vec::new();
 		let mut cycle = None;
-		while let Some((pc, state)) = pending.pop() {
+		while let Some((pc, state, passes)) = pending.pop() {
 			let Some(instruction) = body.instructions.get(pc) else {
-				results.push(end_of(&state)?);
+				ends.push((pc, passes, end_of(&state)?));
 				continue;
 			};
 			let visits = seen.entry(pc).or_default();
@@ -233,12 +233,15 @@ impl<'c, 'a> Infer<'c, 'a> {
 			}
 			visits.push(state.clone());
 			match self.step(body, pc, instruction, state) {
-				Ok(Step::Next(next)) => pending.extend(next),
-				Ok(Step::Result(field)) => results.push(field),
+				Ok(Step::Next(next)) => pending.extend(next
+					.into_iter()
+					.map(|(next, state)| (next, state, passes + usize::from(next <= pc)))),
+				Ok(Step::Result(field)) => ends.push((pc, passes, field)),
 				Err(error) if typing_cycle_of(&error).is_some() => cycle = Some(error),
 				Err(error) => return Err(error),
 			}
 		}
+		let results = across_loop_passes(ends)?;
 		if results.is_empty()
 			&& let Some(cycle) = cycle
 		{
@@ -485,7 +488,9 @@ impl<'c, 'a> Infer<'c, 'a> {
 			}
 			Instruction::ReturnValue => return Ok(Step::Result(column_of(&state.pop()?)?)),
 			Instruction::ReturnVoid => return Ok(Step::Result(untyped())),
-			Instruction::Emit => {
+			Instruction::Emit {
+				..
+			} => {
 				if let Some(top) = state.stack.pop() {
 					state.emitted = Some(top);
 				}
@@ -504,9 +509,46 @@ impl<'c, 'a> Infer<'c, 'a> {
 				let schema = self.typer.query(plan, &variables)?;
 				state.stack.push(Typed::Frame(schema));
 			}
+			Instruction::EvalScalar(node) => {
+				let typed = self.scalar(&state, node)?;
+				state.stack.push(typed);
+			}
 			other => return Err(self.typer.statement(other)),
 		}
 		Ok(Step::Next(vec![(next, state)]))
+	}
+
+	fn scalar(&mut self, state: &State, node: &ScalarNode) -> Result<Typed, ValueError> {
+		if let ScalarNode::Variable(variable) = node
+			&& let Some(field) = self.scalar_variable(state, variable.variable_expr.name())?
+			&& !is_record_list(&field)?
+		{
+			return Ok(Typed::Column(field));
+		}
+		let variables = self.variables(state)?;
+		let schema = self.typer.query(&node.clone().into_query_plan(), &variables)?;
+		Ok(match node {
+			ScalarNode::Expression(_) => Typed::Column(first_user(&schema)?),
+			ScalarNode::Variable(_) => Typed::Frame(schema),
+		})
+	}
+
+	fn scalar_variable(&self, state: &State, name: &str) -> Result<Option<FieldRef>, ValueError> {
+		let typed = match state.get(name) {
+			Some(typed) => typed.clone(),
+			None => match self.ctx.symbols.get(name) {
+				Some(
+					variable @ Variable::Scalar {
+						..
+					},
+				) => self.global(variable)?,
+				_ => return Ok(None),
+			},
+		};
+		Ok(match typed {
+			Typed::Column(field) => Some(field),
+			_ => None,
+		})
 	}
 
 	fn lookup(&self, state: &State, name: &str, fragment: &Fragment) -> Result<Typed, ValueError> {
@@ -524,12 +566,14 @@ impl<'c, 'a> Infer<'c, 'a> {
 
 	fn global(&self, variable: &Variable) -> Result<Typed, ValueError> {
 		match variable {
-			Variable::Columns {
-				batch,
-			} if is_scalar(batch) => Ok(Typed::Column(first_user(&batch.schema())?)),
-			Variable::Columns {
-				batch,
-			} => Ok(Typed::Frame(batch.schema())),
+			Variable::Scalar {
+				field_type,
+				..
+			} => Ok(Typed::Column(Arc::new(to_field("value", field_type)))),
+			Variable::Rows {
+				layout,
+				..
+			} => Ok(Typed::Frame(layout_schema(layout))),
 			Variable::ForIterator {
 				..
 			} => Err(internal_error!("{}: a FOR iterator cannot be loaded as a value", OPERATOR)),
@@ -648,19 +692,25 @@ impl<'c, 'a> Infer<'c, 'a> {
 			for (name, typed) in scope {
 				let variable = match typed {
 					Typed::Column(field) => {
-						let field = Arc::new(field.as_ref().clone().with_nullable(true));
-						let array = new_null_array(field.data_type(), 1);
-						Variable::columns(
-							RecordBatch::try_new(
-								Arc::new(Schema::new(vec![field])),
-								vec![array],
-							)
-							.map_err(|error| internal_error!("{}: {}", OPERATOR, error))?,
-						)
+						let field_type = from_field(field)?;
+						let inner = field_type
+							.value_type
+							.as_ref()
+							.map(|value_type| value_type.inner_type().clone())
+							.unwrap_or(ValueType::Any);
+						Variable::typed_scalar(Value::none_of(inner), field_type)
 					}
-					Typed::Frame(schema) => {
-						Variable::columns(RecordBatch::new_empty(schema.clone()))
-					}
+					Typed::Frame(schema) => Variable::rows(
+						Arc::new(RowLayout::overlay(
+							schema.fields()
+								.iter()
+								.map(|field| {
+									Ok((field.name().clone(), from_field(field)?))
+								})
+								.collect::<Result<Vec<_>, ValueError>>()?,
+						)?),
+						Arc::new(Vec::new()),
+					),
 					Typed::Closure {
 						..
 					}
@@ -869,6 +919,12 @@ fn constant(value: &Value) -> Result<Typed, ValueError> {
 	Ok(Typed::Column(first_user(&single_row([("value", value.clone())])?.schema())?))
 }
 
+fn layout_schema(layout: &RowLayout) -> SchemaRef {
+	Arc::new(Schema::new(
+		layout.columns().iter().map(|column| to_field(&column.name, &column.field_type)).collect::<Vec<_>>(),
+	))
+}
+
 fn first_user(schema: &SchemaRef) -> Result<FieldRef, ValueError> {
 	schema.fields()
 		.iter()
@@ -888,6 +944,13 @@ fn column_of(typed: &Typed) -> Result<FieldRef, ValueError> {
 	}
 }
 
+fn is_record_list(field: &FieldRef) -> Result<bool, ValueError> {
+	Ok(matches!(
+		from_field(field)?.value_type.map(|value_type| value_type.inner_type().clone()),
+		Some(ValueType::List(element)) if matches!(element.inner_type(), ValueType::Record(_))
+	))
+}
+
 fn value_type_of(typed: &Typed) -> Result<ValueType, ValueError> {
 	let field = column_of(typed)?;
 	Ok(from_field(&field)?.value_type.map(|value_type| value_type.inner_type().clone()).unwrap_or(ValueType::Any))
@@ -898,9 +961,7 @@ fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<FieldRef, Value
 		Typed::Frame(schema) => {
 			schema.fields().iter().find(|field| !is_system_field(field) && field.name() == name).cloned()
 		}
-		Typed::Column(field) if field.name() == name || scalar_source_name(field) == Some(name) => {
-			Some(field.clone())
-		}
+		Typed::Column(field) if field.name() == name => Some(field.clone()),
 		Typed::Column(field) => {
 			match from_field(field)?.value_type.map(|value_type| value_type.inner_type().clone()) {
 				Some(ValueType::Record(fields)) => fields
@@ -944,6 +1005,38 @@ fn end_of(state: &State) -> Result<FieldRef, ValueError> {
 		Some(typed) => column_of(typed),
 		None => Ok(untyped()),
 	}
+}
+
+fn across_loop_passes(ends: Vec<(usize, usize, FieldRef)>) -> Result<Vec<FieldRef>, ValueError> {
+	let mut exits: Vec<usize> = Vec::new();
+	for (pc, _, _) in &ends {
+		if !exits.contains(pc) {
+			exits.push(*pc);
+		}
+	}
+	let mut results = Vec::new();
+	for exit in exits {
+		let group: Vec<&(usize, usize, FieldRef)> = ends.iter().filter(|(pc, _, _)| *pc == exit).collect();
+		let fields: Vec<FieldRef> = group.iter().map(|(_, _, field)| field.clone()).collect();
+		let mut passes: Vec<usize> = group.iter().map(|(_, passes, _)| *passes).collect();
+		passes.sort_unstable();
+		passes.dedup();
+		let arms_agree = passes.iter().all(|count| {
+			let mut types = group
+				.iter()
+				.filter(|(_, passes, _)| passes == count)
+				.map(|(_, _, field)| field.data_type());
+			types.next().is_none_or(|first| types.all(|other| other == first))
+		});
+		match passes.len() > 1 && arms_agree {
+			true => match widened(&fields)? {
+				Some(field) => results.push(field),
+				None => results.extend(fields),
+			},
+			false => results.extend(fields),
+		}
+	}
+	Ok(results)
 }
 
 fn widened(results: &[FieldRef]) -> Result<Option<FieldRef>, ValueError> {

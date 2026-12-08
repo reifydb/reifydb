@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::{catalog::storage::StorageId, resolved::object::ResolvedObject},
 	key::row::RowKey,
@@ -16,7 +16,6 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::RowLayout,
 	query::{QueryContext, QueryNode},
 	row_lookup::{fetched, get_object_id, last_row_number, lookup_rows},
 	scan::stored::{Fetched, StoredRows},

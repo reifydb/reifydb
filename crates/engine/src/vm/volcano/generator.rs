@@ -5,7 +5,10 @@ use std::{str::FromStr, sync::Arc, vec::IntoIter};
 
 use arrow_array::{ArrayRef, new_empty_array};
 use arrow_schema::{FieldRef, Schema};
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{Row, RowOverlayIndex, RowSlot},
+};
 use reifydb_core::{
 	expression::{Expression, name::display_label, reference::CallExpression},
 	internal_error,
@@ -13,7 +16,7 @@ use reifydb_core::{
 };
 use reifydb_evaluate::{
 	expression::eval::evaluate,
-	tree::{Layout, ResolvedExpr},
+	tree::{Layout, field_of},
 };
 use reifydb_routine_abi::{Function, Procedure, context::FunctionContext};
 use reifydb_transaction::transaction::Transaction;
@@ -39,7 +42,7 @@ use crate::{
 		volcano::{
 			border::split_batch,
 			compile::Typing,
-			layout::{LayoutColumn, RowLayout, overlay_row},
+			layout::overlay_row,
 			query::{QueryContext, QueryNode, eval_context_from_query},
 		},
 	},
@@ -147,7 +150,7 @@ impl GeneratorNode {
 			layout: RowLayout::new(vec![LayoutColumn {
 				name,
 				field_type: FieldType::from(first_type.clone()),
-				slot: RowSlot::Overlay(0),
+				slot: RowSlot::Overlay(RowOverlayIndex::FIRST),
 			}]),
 			rows: rows.into_iter(),
 		})
@@ -177,8 +180,7 @@ impl GeneratorNode {
 			let types = expressions
 				.iter()
 				.map(|expression| {
-					let field = ResolvedExpr::new(expression.clone(), "generator")
-						.bind_field(&empty, &eval_ctx)?;
+					let field = field_of(expression, "generator", &empty, &eval_ctx)?;
 					let column = (field.clone(), new_empty_array(field.data_type()));
 					Ok((
 						ColumnView::try_from(&split_nulls(column)?.0)?.get_type(),
@@ -210,8 +212,7 @@ impl GeneratorNode {
 	pub(crate) fn typed_call(expression: &Expression, context: &QueryContext) -> Result<Self, ValueError> {
 		let session = eval_context_from_query(context);
 		let eval_ctx = session.with_eval_empty();
-		let field = ResolvedExpr::new(expression.clone(), "generator")
-			.bind_field(&Layout::of(Arc::new(Schema::empty())), &eval_ctx)?;
+		let field = field_of(expression, "generator", &Layout::of(Arc::new(Schema::empty())), &eval_ctx)?;
 		Ok(Self::layout_only(RowLayout::overlay([(field.name().clone(), from_field(&field)?)])?))
 	}
 }

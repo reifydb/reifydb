@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use arrow_array::{ArrayRef, new_empty_array};
 use arrow_schema::FieldRef;
-use reifydb_codec::row::view::RowSlot;
+use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
 use reifydb_core::{
 	error::diagnostic::query::column_not_found,
 	expression::{
@@ -21,15 +21,16 @@ use reifydb_core::{
 		reference::{ColumnExpression, ParameterExpression, VariableExpression},
 	},
 	internal_error,
-	value::{batch::scalar::is_scalar, column::arith::ArithOp},
+	value::column::arith::ArithOp,
 };
 use reifydb_value::{
 	error,
 	error::{BinaryOp, ValueError},
+	fragment::Fragment,
 	value::{
 		Value,
 		column_view::ColumnView,
-		system_columns::{is_system_field, resolve_column, user_columns},
+		system_columns::{is_system_field, resolve_column},
 		value_type::{
 			ValueType,
 			field::{FieldType, from_field, to_field},
@@ -40,7 +41,7 @@ use reifydb_value::{
 use crate::{
 	expression::{
 		access::access_index,
-		compile::{type_column, variable_column, variable_field_column},
+		compile::{type_column, variable_field_scalar, variable_scalar},
 		constant::constant_value,
 		context::EvalContext,
 	},
@@ -49,7 +50,10 @@ use crate::{
 };
 
 pub(crate) enum Stop {
-	RowChanging,
+	RowChanging {
+		name: String,
+		fragment: Fragment,
+	},
 	Error(ValueError),
 }
 
@@ -131,6 +135,10 @@ fn constant_of(column: &(FieldRef, ArrayRef)) -> Result<Node, ValueError> {
 	Node::new(Kind::Constant(value), column.0.clone())
 }
 
+fn scalar_constant(name: &str, value: Value, field_type: &FieldType) -> Result<Node, ValueError> {
+	Node::new(Kind::Constant(value), Arc::new(to_field(name, field_type)))
+}
+
 fn none_bool(name: &str) -> Result<Node, ValueError> {
 	Node::new(
 		Kind::Constant(Value::None {
@@ -148,7 +156,7 @@ fn logic_probe(node: &Node) -> (FieldRef, ArrayRef) {
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn slot(&mut self, index: usize) -> RowSlot {
+	pub(super) fn slot(&mut self, index: usize) -> Result<RowSlot, ValueError> {
 		let position = match self.reads.iter().position(|read| *read == index) {
 			Some(position) => position,
 			None => {
@@ -156,7 +164,7 @@ impl Binder<'_, '_> {
 				self.reads.len() - 1
 			}
 		};
-		RowSlot::Overlay(position as u16)
+		Ok(RowSlot::Overlay(RowOverlayIndex::try_from(position)?))
 	}
 
 	pub(super) fn node(&mut self, expression: &Expression) -> Result<Node, Stop> {
@@ -230,12 +238,11 @@ impl Binder<'_, '_> {
 			Expression::Parameter(parameter) => Ok(self.parameter(parameter)?),
 			Expression::Type(ty) => Ok(constant_of(&type_column(1, &ty.ty, &ty.fragment))?),
 			Expression::FieldAccess(access) => match access.object.as_ref() {
-				Expression::Variable(variable) => Ok(constant_of(&variable_field_column(
-					self.ctx,
-					variable,
-					access.field.text(),
-					1,
-				)?)?),
+				Expression::Variable(variable) => {
+					let (value, field_type) =
+						variable_field_scalar(self.ctx, variable, access.field.text())?;
+					Ok(scalar_constant(access.field.text(), value, &field_type)?)
+				}
 				_ => self.field_access(expression, access),
 			},
 			Expression::Alias(alias) => Ok(self.node(&alias.expression)?.renamed(alias.alias.name())?),
@@ -269,15 +276,10 @@ impl Binder<'_, '_> {
 				true => Arc::new(field.as_ref().clone().with_name(name)),
 				false => field.clone(),
 			};
-			return Node::new(Kind::Slot(self.slot(index)), field);
+			return Node::new(Kind::Slot(self.slot(index)?), field);
 		}
-		if let Some(Variable::Columns {
-			batch: scalar_batch,
-		}) = self.ctx.symbols.get(name)
-			&& is_scalar(scalar_batch)
-			&& let Some((field, array)) = user_columns(scalar_batch).next()
-		{
-			return constant_of(&(field.clone(), array.clone()));
+		if let Some((value, field_type)) = self.ctx.symbols.get(name).and_then(Variable::as_scalar) {
+			return scalar_constant(name, value.clone(), field_type);
 		}
 		Err(error!(column_not_found(column.0.name.clone())))
 	}
@@ -285,11 +287,12 @@ impl Binder<'_, '_> {
 	pub(super) fn access(&mut self, access: &AccessObjectExpression) -> Result<Node, ValueError> {
 		let index = access_index(self.layout.batch(), access)?;
 		let field = self.layout.field(index).clone();
-		Node::new(Kind::Slot(self.slot(index)), field)
+		Node::new(Kind::Slot(self.slot(index)?), field)
 	}
 
 	pub(super) fn variable(&mut self, variable: &VariableExpression) -> Result<Node, ValueError> {
-		constant_of(&variable_column(self.ctx, variable, 1)?)
+		let (value, field_type) = variable_scalar(self.ctx, variable)?;
+		scalar_constant(variable.name(), value, &field_type)
 	}
 
 	pub(super) fn parameter(&mut self, parameter: &ParameterExpression) -> Result<Node, ValueError> {

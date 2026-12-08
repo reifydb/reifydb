@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::error::diagnostic::query::unknown_apply_operator;
 use reifydb_extension::transform::{Transform, context::TransformContext};
 use reifydb_transaction::transaction::Transaction;
@@ -12,7 +12,7 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	border::{collect_batch, next_batch, split_batch},
-	layout::{NO_COLUMNS, RowLayout},
+	layout::NO_COLUMNS,
 	query::{QueryContext, QueryNode},
 	scan::stored::split_against,
 };

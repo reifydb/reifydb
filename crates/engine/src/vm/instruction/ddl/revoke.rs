@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::RevokeNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn revoke(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: RevokeNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let role_name = plan.role.text();
 	let user_name = plan.user.text();
 
@@ -22,9 +21,8 @@ pub(crate) fn revoke(
 
 	services.catalog.revoke_role(txn, identity.id, role.id)?;
 
-	single_row([
-		("role", Value::Utf8(role_name.to_string())),
-		("identity", Value::Utf8(user_name.to_string())),
-		("revoked", Value::Bool(true)),
-	])
+	result_rows(
+		&["role", "identity", "revoked"],
+		vec![vec![Value::Utf8(role_name.to_string()), Value::Utf8(user_name.to_string()), Value::Bool(true)]],
+	)
 }

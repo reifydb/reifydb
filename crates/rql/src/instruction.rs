@@ -8,7 +8,7 @@ use reifydb_value::{
 
 use crate::{
 	nodes::{
-		self, DispatchNode, FunctionParameter, MigrateNode, RollbackMigrationNode,
+		self, DispatchNode, FunctionParameter, MigrateNode, RollbackMigrationNode, ScalarNode,
 		create::{
 			AlterSequenceNode, CreateColumnPropertyNode, CreateDeferredViewNode,
 			CreateDeferredWindowedViewGroupNode, CreateDictionaryNode, CreateEventNode,
@@ -138,6 +138,7 @@ pub enum Instruction {
 	DefineClosure(CompiledClosure),
 
 	Query(QueryPlan),
+	EvalScalar(ScalarNode),
 
 	CreateNamespace(CreateNamespaceNode),
 	CreateRemoteNamespace(CreateRemoteNamespaceNode),
@@ -220,7 +221,9 @@ pub enum Instruction {
 		target: Fragment,
 	},
 
-	Emit,
+	Emit {
+		column: String,
+	},
 
 	Nop,
 	Halt,

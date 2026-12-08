@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::{
-	interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate},
-	value::batch::single_row,
-};
+use reifydb_core::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::CreatePolicyNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_policy(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreatePolicyNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let target_type = match plan.target_type.as_str() {
 		"table" => PolicyTargetType::Table,
 		"column" => PolicyTargetType::Column,
@@ -54,5 +51,5 @@ pub(crate) fn create_policy(
 
 	let display_name = def.name.unwrap_or_else(|| format!("policy_{}", def.id));
 
-	single_row([("policy", Value::Utf8(display_name)), ("created", Value::Bool(true))])
+	result_rows(&["policy", "created"], vec![vec![Value::Utf8(display_name), Value::Bool(true)]])
 }

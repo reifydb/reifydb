@@ -6,17 +6,17 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::{key::encoded::EncodedKey, row::view::Row};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{common::JoinType, error::diagnostic::operation, internal_error};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
 use super::common::{JoinKey, JoinMode, JoinShape, ensure_join_key_types, ensure_join_keyable, load_all, user_columns};
-use crate::vm::volcano::{
-	layout::RowLayout,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 type KeyIndex = HashMap<EncodedKey, Vec<usize>>;
 

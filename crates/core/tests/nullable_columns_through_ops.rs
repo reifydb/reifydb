@@ -14,7 +14,6 @@ use reifydb_core::value::{
 		cast::{cast_column_data, convert::TargetConvert},
 		factory,
 		nulls::with_nulls,
-		scatter::scatter_merge,
 	},
 };
 use reifydb_value::{
@@ -146,15 +145,6 @@ fn extend(kind: &Kind, defined: &[bool]) -> Case {
 	case(kind, defined, builder.finish("c"), &[0, 1, 2, 3, 0, 1, 2, 3])
 }
 
-fn scatter(kind: &Kind, defined: &[bool]) -> Case {
-	let rotated = mapped(kind, defined, &[2, 3, 0, 1]);
-	let then_mask = BooleanBuffer::from(vec![true, true, false, false]);
-	let else_mask = BooleanBuffer::from(vec![false, false, true, true]);
-	let source = source(kind, defined);
-	let merged = scatter_merge(&view(&source), &view(&rotated), &then_mask, &else_mask, 4, "c").unwrap();
-	case(kind, defined, merged, &[0, 1, 0, 1])
-}
-
 fn cast(kind: &Kind, defined: &[bool]) -> Case {
 	let actual = cast_column_data(
 		TargetConvert {
@@ -250,7 +240,6 @@ macro_rules! matrix {
 					reorder,
 					gather,
 					extend,
-					scatter,
 					cast,
 					builder_round_trip,
 				);

@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropSinkNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_sink(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropSinkNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let sink = services.catalog.find_sink_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.id(),
@@ -23,11 +22,14 @@ pub(crate) fn drop_sink(
 
 	let Some(sink) = sink else {
 		if plan.if_exists {
-			return single_row([
-				("namespace", Value::Utf8(plan.namespace.name().to_string())),
-				("sink", Value::Utf8(plan.name.text().to_string())),
-				("dropped", Value::Bool(false)),
-			]);
+			return result_rows(
+				&["namespace", "sink", "dropped"],
+				vec![vec![
+					Value::Utf8(plan.namespace.name().to_string()),
+					Value::Utf8(plan.name.text().to_string()),
+					Value::Bool(false),
+				]],
+			);
 		}
 		return Err(CatalogError::NotFound {
 			kind: CatalogObjectKind::Sink,
@@ -40,9 +42,12 @@ pub(crate) fn drop_sink(
 
 	services.catalog.drop_sink(txn, sink)?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("sink", Value::Utf8(plan.name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "sink", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

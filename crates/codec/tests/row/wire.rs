@@ -8,7 +8,7 @@ use reifydb_codec::{
 	error::DecodeError,
 	row::{
 		shape::{Inner, RowFamily, RowShape, RowShapeField, fingerprint::compute_fingerprint},
-		view::{Row, RowSlot},
+		view::{Row, RowOverlayIndex, RowSlot},
 		wire::{decode_rows, encode_rows},
 	},
 };
@@ -66,7 +66,7 @@ fn table_row(i: u64) -> Row {
 }
 
 fn values(shape: &RowShape, row: &Row) -> Vec<Value> {
-	(0..shape.field_count()).map(|i| row.value(RowSlot::Overlay(i as u16))).collect()
+	(0..shape.field_count()).map(|i| row.value(overlay_slot(i))).collect()
 }
 
 fn assert_round_trip(shape: &RowShape, rows: &[Row]) {
@@ -109,9 +109,9 @@ fn table_shape_round_trips_a_thousand_rows_with_none_cells() {
 	let rows: Vec<Row> = (0..1_000).map(table_row).collect();
 	assert_round_trip(&table_shape(), &rows);
 	let (_, decoded) = decode_rows(&encode_rows(&table_shape(), &rows).unwrap()).unwrap();
-	assert!(!decoded[0].is_defined(RowSlot::Overlay(1)));
-	assert_eq!(decoded[0].value(RowSlot::Overlay(1)), Value::none_of(ValueType::Int64));
-	assert_eq!(decoded[1].i64(RowSlot::Overlay(1)), Some(-7));
+	assert!(!decoded[0].is_defined(overlay_slot(1)));
+	assert_eq!(decoded[0].value(overlay_slot(1)), Value::none_of(ValueType::Int64));
+	assert_eq!(decoded[1].i64(overlay_slot(1)), Some(-7));
 }
 
 #[test]
@@ -168,4 +168,8 @@ fn decoded_shape_keeps_the_fingerprint_of_n_fields() {
 		assert_eq!(decoded.field_count(), count);
 		assert_eq!(values(&decoded, &decoded_rows[0]), values(&shape, &rows[0]));
 	}
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }

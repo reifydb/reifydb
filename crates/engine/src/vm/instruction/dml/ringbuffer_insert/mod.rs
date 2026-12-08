@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
@@ -27,9 +26,8 @@ use reifydb_core::{
 		resolved::{ResolvedNamespace, buffer::ResolvedRingBuffer, object::ResolvedObject},
 	},
 	ring::Ring,
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::InsertRingBufferNode;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -56,7 +54,7 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::ringbuffer::{RingBufferOperations, place_ring_rows, reserve_ring_rows, save_ring},
 	vm::{
-		instruction::dml::time::RowTime,
+		instruction::{dml::time::RowTime, result::result_rows},
 		services::Services,
 		volcano::{
 			compile::compile,
@@ -73,7 +71,7 @@ pub(crate) fn insert_ringbuffer(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let InsertRingBufferNode {
 		input,
 		target,
@@ -278,7 +276,7 @@ fn finalize_ringbuffer_insert(
 	returned_rows: &[(RowNumber, EncodedBytes)],
 	inserted_count: u64,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let ringbuffer = target_data.ringbuffer;
 	save_ring(&services.catalog, txn, ringbuffer, ring)?;
 
@@ -347,12 +345,15 @@ fn build_insert_ringbuffer_query_context(
 }
 
 #[inline]
-fn insert_ringbuffer_result(namespace: &str, ringbuffer: &str, inserted: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("ringbuffer", Value::Utf8(ringbuffer.to_string())),
-		("inserted", Value::Uint64(inserted)),
-	])
+fn insert_ringbuffer_result(namespace: &str, ringbuffer: &str, inserted: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "ringbuffer", "inserted"],
+		vec![vec![
+			Value::Utf8(namespace.to_string()),
+			Value::Utf8(ringbuffer.to_string()),
+			Value::Uint64(inserted),
+		]],
+	)
 }
 
 #[cfg(all(test, reifydb_assertions))]

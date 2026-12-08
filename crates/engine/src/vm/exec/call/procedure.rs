@@ -21,17 +21,22 @@ use reifydb_value::{
 	error::{FunctionErrorKind, ProcedureErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	params::Params,
-	value::{Value, column_view::ColumnView, identity::IdentityId},
+	value::{
+		Value,
+		column_view::ColumnView,
+		identity::IdentityId,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::{
 	policy::PolicyEvaluator,
 	vm::{
 		exec::call::{
-			CallContext, collect_call_result,
+			CallContext, batch_variable, collect_call_result,
 			return_column::{
-				assign_row_numbers_if_absent, cast_to_parameter_type, check_arity,
-				unknown_procedure_error,
+				assign_row_numbers_if_absent, cast_to_parameter_type, cast_value_to_parameter_type,
+				check_arity, unknown_procedure_error,
 			},
 		},
 		services::Services,
@@ -53,6 +58,10 @@ impl<'a> Vm<'a> {
 		let ctx = self.eval_ctx(&statement);
 		let mut arguments = Vec::with_capacity(args.len());
 		for (param, arg) in callable.parameters.iter().zip(args) {
+			if param.type_constraint.is_some() {
+				arguments.push(cast_value_to_parameter_type(&ctx, param, arg, &FieldType::default())?);
+				continue;
+			}
 			let argument = factory::from_one(strip_dollar_prefix(param.name.text()), arg);
 			let cast = cast_to_parameter_type(&ctx, param, argument)?;
 			arguments.push(ColumnView::try_from(&cast)?.get_value(0));
@@ -67,14 +76,17 @@ impl<'a> Vm<'a> {
 
 		for (param, arg) in callable.parameters.iter().zip(arguments) {
 			let param_name = strip_dollar_prefix(param.name.text()).to_string();
-			self.symbols.set(param_name.clone(), Variable::scalar_named(&param_name, arg), true)?;
+			let declared = param.type_constraint.as_ref().map(|constraint| constraint.get_type());
+			self.symbols.set(param_name, parameter_variable(arg, declared), true)?;
 		}
 
 		self.ip = 0;
 		let mut result = Vec::new();
+		let outer_emit = self.emitted_scalar.take();
 		self.run_isolated_body(services, tx, &callable.body, &mut result)?;
 
-		let stack_value = collect_call_result(self, &mut result);
+		let stack_value = collect_call_result(self, &mut result)?;
+		self.emitted_scalar = outer_emit;
 		self.ip = saved_ip;
 		let _ = self.symbols.exit_scope();
 		let coerced = self.coerce_return_value(stack_value, callable.return_type.as_ref(), name, &statement)?;
@@ -143,7 +155,7 @@ impl<'a> Vm<'a> {
 					} else {
 						columns
 					};
-					self.stack.push(Variable::columns(columns));
+					self.stack.push(batch_variable(&columns)?);
 					Ok(())
 				} else {
 					Err(TypeError::Procedure {
@@ -315,10 +327,15 @@ impl<'a> Vm<'a> {
 				Fragment::internal(bare_name),
 				&statement,
 			)?;
-			self.symbols.set(param_def.name.clone(), Variable::scalar_named(bare_name, arg), true)?;
+			self.symbols.set(
+				param_def.name.clone(),
+				parameter_variable(arg, Some(param_def.param_type.get_type())),
+				true,
+			)?;
 		}
 
 		let mut proc_result = Vec::new();
+		let outer_emit = self.emitted_scalar.take();
 		for compiled in compiled_list.iter() {
 			self.ip = 0;
 			self.run(ctx.services, ctx.tx, &compiled.instructions, &mut proc_result)?;
@@ -327,7 +344,8 @@ impl<'a> Vm<'a> {
 			}
 		}
 
-		let stack_value = collect_call_result(self, &mut proc_result);
+		let stack_value = collect_call_result(self, &mut proc_result)?;
+		self.emitted_scalar = outer_emit;
 		self.ip = saved_ip;
 		let _ = self.symbols.exit_scope();
 		self.stack.push(stack_value);
@@ -350,7 +368,7 @@ impl<'a> Vm<'a> {
 			let frames =
 				registry.forward_query(address, &remote_rql, Params::Ordinal(Arc::new(args)), token)?;
 			if let Some(frame) = frames.into_iter().next() {
-				self.stack.push(Variable::columns(frame.batch));
+				self.stack.push(batch_variable(&frame.batch)?);
 			} else {
 				self.stack.push(Variable::scalar(Value::none()));
 			}
@@ -385,5 +403,19 @@ impl<'a> Vm<'a> {
 			return Err(unknown_procedure_error(func_name, name));
 		}
 		self.call_plain_function(ctx, args, name, func_name)
+	}
+}
+
+fn parameter_variable(value: Value, declared: Option<ValueType>) -> Variable {
+	match (declared, &value) {
+		(Some(ValueType::Any) | None, _) => Variable::scalar(value),
+		(Some(declared @ ValueType::Option(_)), _) => Variable::typed_scalar(value, FieldType::from(declared)),
+		(
+			Some(declared),
+			Value::None {
+				..
+			},
+		) => Variable::typed_scalar(value, FieldType::from(ValueType::Option(Box::new(declared)))),
+		(Some(declared), _) => Variable::typed_scalar(value, FieldType::from(declared)),
 	}
 }

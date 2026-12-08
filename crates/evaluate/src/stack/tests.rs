@@ -1,34 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::{
-	batch::batch,
-	column::{builder::ColumnBuilder, factory::none_typed},
-};
-use reifydb_value::value::{Value, column_view::ColumnView, value_type::ValueType};
+use reifydb_value::value::Value;
 
 use super::*;
-
-fn create_test_columns(values: Vec<Value>) -> RecordBatch {
-	if values.is_empty() {
-		return batch(vec![none_typed("test_col", ValueType::Bool, 0)]).unwrap();
-	}
-
-	let empty = none_typed("test_col", values[0].get_type(), 0);
-	let mut builder = ColumnBuilder::from_view(&ColumnView::try_from(&empty).unwrap());
-	for value in values {
-		builder.push_value(value);
-	}
-
-	batch(vec![builder.finish("test_col")]).unwrap()
-}
 
 #[test]
 fn test_basic_variable_operations() {
 	let mut ctx = SymbolTable::new();
-	let cols = create_test_columns(vec![Value::utf8("Alice".to_string())]);
+	let cols = Variable::scalar(Value::utf8("Alice".to_string()));
 
-	ctx.set("name".to_string(), Variable::columns(cols.clone()), false).unwrap();
+	ctx.set("name".to_string(), cols.clone(), false).unwrap();
 
 	assert!(ctx.get("name").is_some());
 }
@@ -36,13 +18,13 @@ fn test_basic_variable_operations() {
 #[test]
 fn test_mutable_variable() {
 	let mut ctx = SymbolTable::new();
-	let cols1 = create_test_columns(vec![Value::Int32(42)]);
-	let cols2 = create_test_columns(vec![Value::Int32(84)]);
+	let cols1 = Variable::scalar(Value::Int32(42));
+	let cols2 = Variable::scalar(Value::Int32(84));
 
-	ctx.set("counter".to_string(), Variable::columns(cols1.clone()), true).unwrap();
+	ctx.set("counter".to_string(), cols1.clone(), true).unwrap();
 	assert!(ctx.get("counter").is_some());
 
-	ctx.set("counter".to_string(), Variable::columns(cols2.clone()), true).unwrap();
+	ctx.set("counter".to_string(), cols2.clone(), true).unwrap();
 	assert!(ctx.get("counter").is_some());
 }
 
@@ -61,14 +43,14 @@ fn test_scope_management() {
 #[test]
 fn test_variable_shadowing() {
 	let mut ctx = SymbolTable::new();
-	let outer_cols = create_test_columns(vec![Value::utf8("outer".to_string())]);
-	let inner_cols = create_test_columns(vec![Value::utf8("inner".to_string())]);
+	let outer_cols = Variable::scalar(Value::utf8("outer".to_string()));
+	let inner_cols = Variable::scalar(Value::utf8("inner".to_string()));
 
-	ctx.set("var".to_string(), Variable::columns(outer_cols.clone()), false).unwrap();
+	ctx.set("var".to_string(), outer_cols.clone(), false).unwrap();
 	assert!(ctx.get("var").is_some());
 
 	ctx.enter_scope();
-	ctx.set("var".to_string(), Variable::columns(inner_cols.clone()), false).unwrap();
+	ctx.set("var".to_string(), inner_cols.clone(), false).unwrap();
 
 	assert!(ctx.get("var").is_some());
 
@@ -79,9 +61,9 @@ fn test_variable_shadowing() {
 #[test]
 fn test_parent_scope_access() {
 	let mut ctx = SymbolTable::new();
-	let outer_cols = create_test_columns(vec![Value::utf8("outer".to_string())]);
+	let outer_cols = Variable::scalar(Value::utf8("outer".to_string()));
 
-	ctx.set("global_var".to_string(), Variable::columns(outer_cols.clone()), false).unwrap();
+	ctx.set("global_var".to_string(), outer_cols.clone(), false).unwrap();
 
 	ctx.enter_scope();
 

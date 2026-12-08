@@ -6,7 +6,6 @@ pub(crate) mod encode;
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::bytes::RowBuilder;
 use reifydb_core::{
 	error::diagnostic::catalog::{namespace_not_found, queue_not_found},
@@ -18,9 +17,8 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, buffer::ResolvedQueue, object::ResolvedObject},
 	},
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::InsertQueueNode;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -36,15 +34,18 @@ use tracing::instrument;
 use crate::{
 	transaction::operation::queue::{QueueInsertRow, QueueOperations},
 	vm::{
-		instruction::dml::{
-			coerce::InputFragments,
-			queue_insert::{
-				dedup::{
-					Outcome, ReturnedRow, deduplication_record, project_returning,
-					resolve_duplicates,
+		instruction::{
+			dml::{
+				coerce::InputFragments,
+				queue_insert::{
+					dedup::{
+						Outcome, ReturnedRow, deduplication_record, project_returning,
+						resolve_duplicates,
+					},
+					encode::validate_and_encode_input_rows,
 				},
-				encode::validate_and_encode_input_rows,
 			},
+			result::result_rows,
 		},
 		services::Services,
 		volcano::{
@@ -66,7 +67,7 @@ pub(crate) fn insert_queue(
 	plan: InsertQueueNode,
 	symbols: &mut SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let InsertQueueNode {
 		input,
 		target,
@@ -215,16 +216,14 @@ fn build_insert_queue_query_context(
 }
 
 #[inline]
-fn insert_queue_result(
-	namespace: &str,
-	queue: &str,
-	inserted: u64,
-	duplicates: u64,
-) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("queue", Value::Utf8(queue.to_string())),
-		("inserted", Value::Uint64(inserted)),
-		("duplicates", Value::Uint64(duplicates)),
-	])
+fn insert_queue_result(namespace: &str, queue: &str, inserted: u64, duplicates: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "queue", "inserted", "duplicates"],
+		vec![vec![
+			Value::Utf8(namespace.to_string()),
+			Value::Utf8(queue.to_string()),
+			Value::Uint64(inserted),
+			Value::Uint64(duplicates),
+		]],
+	)
 }

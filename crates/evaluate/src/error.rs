@@ -28,6 +28,12 @@ pub enum EvaluateError {
 	TypingCycle {
 		name: String,
 	},
+
+	#[error("`{name}` changes the row count, so it must be the whole expression")]
+	RowChangingInExpression {
+		name: String,
+		fragment: Fragment,
+	},
 }
 
 pub const TYPING_CYCLE: &str = "CALLABLE_004";
@@ -98,6 +104,24 @@ impl IntoDiagnostic for EvaluateError {
 				fragment: Fragment::None,
 				label: Some(name),
 				help: None,
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+			EvaluateError::RowChangingInExpression {
+				name,
+				fragment,
+			} => Diagnostic {
+				code: "FUNCTION_005".to_string(),
+				rql: None,
+				message: format!(
+					"`{}` changes the row count, so it must be the whole expression",
+					name
+				),
+				column: None,
+				fragment,
+				label: Some("changes the row count".to_string()),
+				help: Some(format!("Use `{}` as a statement or generator of its own", name)),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

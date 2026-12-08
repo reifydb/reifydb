@@ -66,7 +66,7 @@ use reifydb_catalog::vtable::{
 	},
 	tables::VTables,
 };
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{error::diagnostic::catalog::virtual_table_not_found, interface::catalog::id::object::NamespaceId};
 use reifydb_routine_abi::{Arity, FunctionKind, registry::Routines};
 use reifydb_rql::nodes::TableVirtualScanNode;
@@ -80,7 +80,7 @@ use reifydb_value::{
 use super::Mode;
 use crate::vm::volcano::{
 	generator::GeneratorNode,
-	layout::{NO_COLUMNS, RowLayout},
+	layout::NO_COLUMNS,
 	query::{QueryContext, QueryNode},
 	scan::vtable::VirtualScanNode,
 };

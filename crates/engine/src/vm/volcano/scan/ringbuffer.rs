@@ -7,7 +7,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::row::{bytes::EncodedBytes, ringbuffer::EncodedRingBufferRow, view::Row};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, ringbuffer::EncodedRingBufferRow, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -37,10 +37,7 @@ use super::{
 	guard_view_read, source_system_columns,
 	stored::{Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries, system_stamps},
 };
-use crate::vm::volcano::{
-	layout::RowLayout,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 const MERGE_WINDOW: usize = 64;
 

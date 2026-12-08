@@ -1,25 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::{error::diagnostic::catalog::procedure_has_live_bindings, value::batch::single_row};
+use reifydb_core::error::diagnostic::catalog::procedure_has_live_bindings;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropProcedureNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_procedure(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropProcedureNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let Some(procedure_id) = plan.procedure_id else {
-		return single_row([
-			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("procedure", Value::Utf8(plan.procedure_name.text().to_string())),
-			("dropped", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["namespace", "procedure", "dropped"],
+			vec![vec![
+				Value::Utf8(plan.namespace_name.text().to_string()),
+				Value::Utf8(plan.procedure_name.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	};
 
 	let live_bindings = services.catalog.list_bindings_for_procedure(&mut Transaction::Admin(txn), procedure_id)?;
@@ -34,9 +37,12 @@ pub(crate) fn drop_procedure(
 
 	services.catalog.drop_procedure(txn, procedure_id)?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-		("procedure", Value::Utf8(plan.procedure_name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "procedure", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace_name.text().to_string()),
+			Value::Utf8(plan.procedure_name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

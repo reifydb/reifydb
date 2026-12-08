@@ -29,7 +29,7 @@ impl InstructionCompiler {
 			persistent: node.persistent,
 			ttl_eviction: node.ttl_eviction,
 		}));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 
@@ -58,7 +58,7 @@ impl InstructionCompiler {
 				members,
 			},
 		));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 
@@ -76,7 +76,7 @@ impl InstructionCompiler {
 			ttl: node.ttl,
 			persistent: node.persistent,
 		}));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 
@@ -111,7 +111,7 @@ impl InstructionCompiler {
 				},
 			},
 		}));
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 }

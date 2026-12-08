@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::AlterIdentityNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 
-use crate::vm::{instruction::ddl::create::identity::resolve_attribute_assignments, services::Services};
+use crate::vm::{
+	instruction::{ddl::create::identity::resolve_attribute_assignments, result::result_rows},
+	services::Services,
+};
 
 pub(crate) fn alter_identity(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: AlterIdentityNode,
 	params: &Params,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let name = plan.name.text();
 
 	let found = services.catalog.find_identity_by_name(&mut Transaction::Admin(&mut *txn), name)?;
@@ -45,5 +47,5 @@ pub(crate) fn alter_identity(
 		services.catalog.set_identity_attribute_value(txn, identity.id, &attribute, value)?;
 	}
 
-	single_row([("identity", Value::Utf8(name.to_string())), ("altered", Value::Bool(true))])
+	result_rows(&["identity", "altered"], vec![vec![Value::Utf8(name.to_string()), Value::Bool(true)]])
 }

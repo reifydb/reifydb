@@ -1,23 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::sumtype::SumTypeToCreate;
-use reifydb_core::{
-	interface::catalog::sumtype::{Field, SumTypeKind, Variant},
-	value::batch::single_row,
-};
+use reifydb_core::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::CreateEventNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_event(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateEventNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let mut variants = Vec::with_capacity(plan.variants.len());
 	for (tag, variant) in plan.variants.iter().enumerate() {
 		let mut fields = Vec::with_capacity(variant.columns.len());
@@ -44,10 +41,13 @@ pub(crate) fn create_event(
 		},
 	)?;
 
-	single_row([
-		("id", Value::Uint64(result.id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("event", Value::Utf8(plan.name.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "event", "created"],
+		vec![vec![
+			Value::Uint64(result.id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

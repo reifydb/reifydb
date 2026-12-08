@@ -3,7 +3,10 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{internal_error, value::column::builder::ColumnBuilder};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -11,10 +14,7 @@ use reifydb_value::{
 	value::{partition::Partition, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
 };
 
-use crate::vm::volcano::{
-	layout::RowLayout,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 pub(crate) fn drain_rows(
 	node: &mut Box<dyn QueryNode>,

@@ -3,19 +3,23 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::query::QueryPlan;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
+use reifydb_value::{
+	error::ValueError,
+	params::Params,
+	value::{Value, frame::frame::Frame, identity::IdentityId, system_columns::SystemColumn},
+};
 
 use crate::vm::{
 	services::Services,
 	vm::Vm,
 	volcano::{
 		compile::compile,
-		query::{QueryContext, collect_result, query_budget},
+		query::{QueryContext, QueryNode, charge_query_memory_bytes, collect_result, query_budget},
 	},
 };
 
@@ -28,17 +32,37 @@ impl<'a> Vm<'a> {
 		params: &Params,
 	) -> Result<(), ValueError> {
 		let mut std_txn = tx.reborrow();
-		if let Some(columns) = run_query_plan(
+		let (layout, rows) = run_query_plan(
 			services,
 			&mut std_txn,
 			plan.clone(),
 			params.clone(),
 			&mut self.symbols,
 			self.identity,
-		)? {
-			self.stack.push(Variable::columns(columns));
-		}
+		)?;
+		self.stack.push(Variable::rows(layout, Arc::new(rows)));
 		Ok(())
+	}
+
+	pub(crate) fn exec_query_emit(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		plan: &QueryPlan,
+		params: &Params,
+		result: &mut Vec<Frame>,
+	) -> Result<(), ValueError> {
+		let mut std_txn = tx.reborrow();
+		let (mut node, mut context) = compile_query_plan(
+			services,
+			&mut std_txn,
+			plan.clone(),
+			params.clone(),
+			&self.symbols,
+			self.identity,
+		)?;
+		let batch = collect_result(&mut node, &mut std_txn, &mut context)?;
+		self.emit_batch(batch, services, tx, result)
 	}
 }
 
@@ -49,7 +73,19 @@ pub(crate) fn run_query_plan(
 	params: Params,
 	symbols: &mut SymbolTable,
 	identity: IdentityId,
-) -> Result<Option<RecordBatch>, ValueError> {
+) -> Result<(Arc<RowLayout>, Vec<Row>), ValueError> {
+	let (mut query_node, mut context) = compile_query_plan(services, txn, plan, params, symbols, identity)?;
+	collect_rows(&mut query_node, txn, &mut context)
+}
+
+fn compile_query_plan(
+	services: &Arc<Services>,
+	txn: &mut Transaction<'_>,
+	plan: QueryPlan,
+	params: Params,
+	symbols: &SymbolTable,
+	identity: IdentityId,
+) -> Result<(Box<dyn QueryNode>, QueryContext), ValueError> {
 	let context = Arc::new(QueryContext {
 		services: services.clone(),
 		source: None,
@@ -61,7 +97,39 @@ pub(crate) fn run_query_plan(
 		statement: txn.context().statement,
 	});
 
-	let mut query_node = compile(plan, txn, context.clone())?;
-	let mut mutable_context = (*context).clone();
-	Ok(Some(collect_result(&mut query_node, txn, &mut mutable_context)?))
+	let query_node = compile(plan, txn, context.clone())?;
+	Ok((query_node, (*context).clone()))
+}
+
+fn collect_rows(
+	node: &mut Box<dyn QueryNode>,
+	txn: &mut Transaction<'_>,
+	ctx: &mut QueryContext,
+) -> Result<(Arc<RowLayout>, Vec<Row>), ValueError> {
+	let time = node
+		.layout()
+		.columns()
+		.iter()
+		.position(|column| SystemColumn::from_name(&column.name) == Some(SystemColumn::Time));
+	let mut timed = false;
+	let mut rows = Vec::new();
+	let mut held = 0usize;
+	let mut charged = 0usize;
+	while let Some(row) = node.next(txn, ctx)? {
+		if let Some(index) = time {
+			timed |= !matches!(row.value(node.layout().columns()[index].slot), Value::None { .. });
+		}
+		held += row.charge_size();
+		rows.push(row);
+		charge_query_memory_bytes(&ctx.memory, &mut charged, held)?;
+	}
+	let layout = match time {
+		Some(index) if !timed && !rows.is_empty() => {
+			let mut columns = node.layout().columns().to_vec();
+			columns.remove(index);
+			RowLayout::new(columns)
+		}
+		_ => node.layout().clone(),
+	};
+	Ok((Arc::new(layout), rows))
 }

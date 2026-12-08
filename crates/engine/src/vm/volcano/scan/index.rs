@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{key::encoded::EncodedKey, row::view::Row};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::interface::catalog::{id::index::IndexId, table::Table};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -12,10 +15,7 @@ use reifydb_value::{
 };
 use tracing::instrument;
 
-use crate::vm::volcano::{
-	layout::RowLayout,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 pub(crate) struct IndexScanNode {
 	_table: Table, // FIXME needs to work with different sources

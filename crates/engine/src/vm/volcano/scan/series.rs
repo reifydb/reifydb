@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -35,10 +35,7 @@ use super::{
 	source_system_columns,
 	stored::{Fetched, ScanEntry, StoredRead, StoredRows, stored_entries, system_entries, system_stamps},
 };
-use crate::vm::volcano::{
-	layout::RowLayout,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 pub(crate) fn series_entries(def: &Series, system_columns: &[SystemColumn]) -> Result<Vec<ScanEntry>, ValueError> {
 	let mut entries = vec![ScanEntry::Stamp(

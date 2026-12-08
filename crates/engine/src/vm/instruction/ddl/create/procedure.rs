@@ -1,24 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::{handler::HandlerToCreate, procedure::ProcedureToCreate};
-use reifydb_core::{
-	interface::catalog::procedure::{RqlTrigger, RunAs},
-	value::batch::single_row,
-};
+use reifydb_core::interface::catalog::procedure::{RqlTrigger, RunAs};
+use reifydb_evaluate::stack::Variable;
 use reifydb_policy::error::PolicyError;
 use reifydb_rql::nodes::create::CreateProcedureNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_procedure(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateProcedureNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if plan.run_as == RunAs::System && !txn.context().identity.current.is_privileged() {
 		return Err(PolicyError::RunAsSystemDenied {
 			procedure: format!("{}::{}", plan.namespace.name(), plan.name.text()),
@@ -68,12 +65,18 @@ pub(crate) fn create_procedure(
 			)?;
 		}
 
-		single_row([
-			("namespace", Value::Utf8(plan.namespace.name().to_string())),
-			("handler", Value::Utf8(procedure.name().to_string())),
-			("created", Value::Bool(true)),
-		])
+		result_rows(
+			&["namespace", "handler", "created"],
+			vec![vec![
+				Value::Utf8(plan.namespace.name().to_string()),
+				Value::Utf8(procedure.name().to_string()),
+				Value::Bool(true),
+			]],
+		)
 	} else {
-		single_row([("procedure", Value::Utf8(procedure.name().to_string())), ("created", Value::Bool(true))])
+		result_rows(
+			&["procedure", "created"],
+			vec![vec![Value::Utf8(procedure.name().to_string()), Value::Bool(true)]],
+		)
 	}
 }

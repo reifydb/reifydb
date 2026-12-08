@@ -1,24 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::{
-	flow::operator::{LookupObject, OperatorDef},
-	value::batch::single_row,
-};
+use reifydb_core::flow::operator::{LookupObject, OperatorDef};
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::{DropNamespaceNode, DropWindowedViewGroupNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use super::{dependent::find_flow_dependents, namespace::drop_namespace};
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_windowed_view_group(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropWindowedViewGroupNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let group = services.catalog.find_windowed_view_group_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.id(),
@@ -27,11 +24,14 @@ pub(crate) fn drop_windowed_view_group(
 
 	let Some(group) = group else {
 		if plan.if_exists {
-			return single_row([
-				("namespace", Value::Utf8(plan.namespace.name().to_string())),
-				("group", Value::Utf8(plan.group.text().to_string())),
-				("dropped", Value::Bool(false)),
-			]);
+			return result_rows(
+				&["namespace", "group", "dropped"],
+				vec![vec![
+					Value::Utf8(plan.namespace.name().to_string()),
+					Value::Utf8(plan.group.text().to_string()),
+					Value::Bool(false),
+				]],
+			);
 		}
 		return Err(CatalogError::NotFound {
 			kind: CatalogObjectKind::WindowedViewGroup,
@@ -100,10 +100,13 @@ pub(crate) fn drop_windowed_view_group(
 		)?;
 	}
 
-	single_row([
-		("id", Value::Uint64(group_id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("group", Value::Utf8(plan.group.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "group", "dropped"],
+		vec![vec![
+			Value::Uint64(group_id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.group.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

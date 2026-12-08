@@ -10,6 +10,5 @@ pub mod headers;
 pub mod key;
 pub mod nulls;
 pub mod push;
-pub mod scatter;
 pub mod view;
 pub mod write;

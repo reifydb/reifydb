@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, slice};
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
@@ -18,8 +17,8 @@ use reifydb_core::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 	partition::partition_of,
-	value::batch::single_row,
 };
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::{AlterTableAction, AlterTableNode};
 use reifydb_transaction::{
 	multi::RangeScope,
@@ -36,7 +35,10 @@ use crate::{
 		table::{TableOperations, load_stored_shape},
 	},
 	vm::{
-		instruction::dml::primary_key::{PrimaryKeyIndex, get_primary_key},
+		instruction::{
+			dml::primary_key::{PrimaryKeyIndex, get_primary_key},
+			result::result_rows,
+		},
 		services::Services,
 	},
 };
@@ -47,7 +49,7 @@ pub(crate) fn execute_alter_table(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: AlterTableNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let namespace_id = plan.namespace.def().id();
 	let namespace_name = plan.namespace.name().to_string();
 	let table_name = plan.table.text().to_string();
@@ -199,12 +201,15 @@ pub(crate) fn execute_alter_table(
 		}
 	};
 
-	single_row([
-		("operation", Value::Utf8(operation.to_string())),
-		("namespace", Value::Utf8(namespace_name)),
-		("table", Value::Utf8(table_name)),
-		("details", details),
-	])
+	result_rows(
+		&["operation", "namespace", "table", "details"],
+		vec![vec![
+			Value::Utf8(operation.to_string()),
+			Value::Utf8(namespace_name),
+			Value::Utf8(table_name),
+			details,
+		]],
+	)
 }
 
 fn reshape_rows(services: &Services, txn: &mut AdminTransaction, pre: &Table, post: &Table) -> Result<(), ValueError> {

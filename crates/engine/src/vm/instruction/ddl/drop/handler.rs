@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropHandlerNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_handler(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropHandlerNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if plan.procedure_id.is_none() && plan.handler_id.is_none() {
-		return single_row([
-			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("handler", Value::Utf8(plan.handler_name.text().to_string())),
-			("dropped", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["namespace", "handler", "dropped"],
+			vec![vec![
+				Value::Utf8(plan.namespace_name.text().to_string()),
+				Value::Utf8(plan.handler_name.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	}
 
 	if let Some(procedure_id) = plan.procedure_id {
@@ -30,9 +32,12 @@ pub(crate) fn drop_handler(
 		services.catalog.drop_handler(txn, handler_id)?;
 	}
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-		("handler", Value::Utf8(plan.handler_name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "handler", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace_name.text().to_string()),
+			Value::Utf8(plan.handler_name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

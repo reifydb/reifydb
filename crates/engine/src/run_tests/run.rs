@@ -3,12 +3,10 @@
 
 use std::{collections::HashMap, mem, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb_core::{
 	interface::catalog::policy::SessionOp,
 	internal_error,
 	testing::{CapturedEvent, CapturedInvocation},
-	value::batch::{combine::concat, single_row},
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{
@@ -25,8 +23,10 @@ use reifydb_value::{
 
 use crate::{
 	run_tests::result::{TestOutcome, classify_outcome},
-	vm::{services::Services, vm::Vm},
+	vm::{instruction::result::result_rows, services::Services, vm::Vm},
 };
+
+const RESULT_COLUMNS: [&str; 5] = ["name", "namespace", "outcome", "duration", "message"];
 
 fn run_single(
 	vm: &mut Vm,
@@ -132,7 +132,7 @@ pub(crate) fn run_tests(
 	services: &Arc<Services>,
 	tx: &mut Transaction<'_>,
 	plan: RunTestsNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let txn = match tx {
 		Transaction::Admin(txn) => txn,
 		Transaction::Test(t) => &mut *t.inner,
@@ -165,16 +165,19 @@ pub(crate) fn run_tests(
 	tests.sort_by(|a, b| a.name.cmp(&b.name));
 
 	if tests.is_empty() {
-		return single_row([
-			("name", Value::Utf8("(no tests found)".to_string())),
-			("namespace", Value::Utf8("".to_string())),
-			("outcome", Value::Utf8("skip".to_string())),
-			("duration", Value::Duration(Duration::zero())),
-			("message", Value::Utf8("".to_string())),
-		]);
+		return result_rows(
+			&RESULT_COLUMNS,
+			vec![vec![
+				Value::Utf8("(no tests found)".to_string()),
+				Value::Utf8("".to_string()),
+				Value::Utf8("skip".to_string()),
+				Value::Duration(Duration::zero()),
+				Value::Utf8("".to_string()),
+			]],
+		);
 	}
 
-	let mut result_rows = Vec::new();
+	let mut rows = Vec::new();
 
 	for test in &tests {
 		let ns_name = services
@@ -213,13 +216,13 @@ pub(crate) fn run_tests(
 				let elapsed = start.elapsed();
 				let duration = Duration::from_nanoseconds(elapsed.as_nanos() as i64)?;
 
-				result_rows.push(single_row([
-					("name", Value::Utf8(test.name.clone())),
-					("namespace", Value::Utf8(ns_name.clone())),
-					("outcome", Value::Utf8(outcome)),
-					("duration", Value::Duration(duration)),
-					("message", Value::Utf8(message)),
-				])?);
+				rows.push(vec![
+					Value::Utf8(test.name.clone()),
+					Value::Utf8(ns_name.clone()),
+					Value::Utf8(outcome),
+					Value::Duration(duration),
+					Value::Utf8(message),
+				]);
 			}
 			Some(source) => {
 				let cases_frame =
@@ -271,17 +274,20 @@ pub(crate) fn run_tests(
 
 					let display_name = format!("{} {}", test.name, row_label);
 
-					result_rows.push(single_row([
-						("name", Value::Utf8(display_name)),
-						("namespace", Value::Utf8(ns_name.clone())),
-						("outcome", Value::Utf8(outcome)),
-						("duration", Value::Duration(duration)),
-						("message", Value::Utf8(message)),
-					])?);
+					rows.push(vec![
+						Value::Utf8(display_name),
+						Value::Utf8(ns_name.clone()),
+						Value::Utf8(outcome),
+						Value::Duration(duration),
+						Value::Utf8(message),
+					]);
 				}
 			}
 		}
 	}
 
-	concat(&result_rows)
+	match rows.is_empty() {
+		true => result_rows(&[], rows),
+		false => result_rows(&RESULT_COLUMNS, rows),
+	}
 }

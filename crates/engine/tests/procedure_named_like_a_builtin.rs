@@ -28,10 +28,10 @@ fn a_procedure_named_like_a_builtin_reads_a_variable_where_the_builtin_takes_a_t
 		t.admin("CREATE PROCEDURE is::type { value: utf8, kind: utf8 } AS { map { r: $kind } }");
 
 		let plain =
-			r_text(&t.command("let $duration = 'slow'; let $r = ns::echo('a', duration); map { r: $r }"));
+			r_text(&t.command("let $duration = 'slow'; let $r = ns::echo('a', duration); map { r: $r.r }"));
 		assert_eq!(plain, vec!["slow"], "a bare name as a value argument must load the variable");
 		let shadowing =
-			r_text(&t.command("let $duration = 'slow'; let $r = is::type('a', duration); map { r: $r }"));
+			r_text(&t.command("let $duration = 'slow'; let $r = is::type('a', duration); map { r: $r.r }"));
 		assert_eq!(
 			shadowing, plain,
 			"a procedure named is::type must bind its arguments like any other procedure"

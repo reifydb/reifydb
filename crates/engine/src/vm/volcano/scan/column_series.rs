@@ -3,7 +3,7 @@
 
 use std::{cmp::Reverse, collections::VecDeque, sync::Arc};
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	error::diagnostic::{internal::internal, query::no_column_block},
@@ -22,7 +22,6 @@ use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::vm::volcano::{
-	layout::RowLayout,
 	query::{QueryContext, QueryNode},
 	scan::{
 		column_block_sequence::BlockSequenceReader,

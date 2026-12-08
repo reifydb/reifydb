@@ -1,27 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropDictionaryNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::dependent::find_column_dependents;
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_dictionary(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropDictionaryNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let Some(dictionary_id) = plan.dictionary_id else {
-		return single_row([
-			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("dictionary", Value::Utf8(plan.dictionary_name.text().to_string())),
-			("dropped", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["namespace", "dictionary", "dropped"],
+			vec![vec![
+				Value::Utf8(plan.namespace_name.text().to_string()),
+				Value::Utf8(plan.dictionary_name.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	};
 
 	let def = services.catalog.get_dictionary(&mut Transaction::Admin(txn), dictionary_id)?;
@@ -44,9 +46,12 @@ pub(crate) fn drop_dictionary(
 
 	services.catalog.drop_dictionary(txn, def)?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-		("dictionary", Value::Utf8(plan.dictionary_name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "dictionary", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace_name.text().to_string()),
+			Value::Utf8(plan.dictionary_name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

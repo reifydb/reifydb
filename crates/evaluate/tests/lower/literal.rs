@@ -6,18 +6,15 @@ use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{Expression, constant::TypeExpression, reference::ParameterExpression},
-	value::{
-		batch::batch as scalar_batch,
-		column::{factory, nulls::with_nulls},
-	},
+	value::column::{factory, nulls::with_nulls},
 };
 use reifydb_evaluate::{stack::Variable, tree::ResolvedExpr};
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::value::{Value, value_type::ValueType};
 
 use crate::common::{
-	Env, Recorded, and, batch, between, bool, call, closure, column, compare, duration, field_access, frag, none,
-	number, registry, rows, strings, symbols, temporal, text, values_of, variable,
+	Env, Recorded, and, batch, between, bool, call, closure, column, compare, duration, field_access, frag, frame,
+	none, number, registry, rows, strings, symbols, temporal, text, values_of, variable,
 };
 
 #[test]
@@ -122,7 +119,7 @@ fn env_a_frame_and_a_closure_variable_fail_with_the_same_error_as_the_old_path()
 		"RUNTIME_002 \"\" Variable 'c' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("f", Variable::columns(scalar_batch(vec![factory::int32("a", [1, 2])]).unwrap())),
+		("f", frame(&[("a", ValueType::Int32)], vec![vec![Value::int32(1)], vec![Value::int32(2)]])),
 		("c", closure()),
 	]));
 
@@ -157,7 +154,10 @@ fn a_record_field_lowers_to_the_value_field_and_type_of_the_old_path() {
 	]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
-		Variable::columns(scalar_batch(vec![factory::int32("a", [7]), factory::utf8("b", ["abc"])]).unwrap()),
+		frame(
+			&[("a", ValueType::Int32), ("b", ValueType::Utf8)],
+			vec![vec![Value::int32(7), Value::utf8("abc")]],
+		),
 	)]));
 
 	for (field, expected) in [("a", "7"), ("b", "abc")] {
@@ -177,7 +177,10 @@ fn a_missing_record_field_fails_with_the_same_available_fields() {
 	let mut recorded = Recorded::inline(&["RUNTIME_009 \"\" Field 'c' not found on variable 'r' []"]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
-		Variable::columns(scalar_batch(vec![factory::int32("a", [7]), factory::utf8("b", ["abc"])]).unwrap()),
+		frame(
+			&[("a", ValueType::Int32), ("b", ValueType::Utf8)],
+			vec![vec![Value::int32(7), Value::utf8("abc")]],
+		),
 	)]));
 	let expression = field_access(variable("$r"), "c");
 
@@ -190,29 +193,32 @@ fn a_missing_record_field_fails_with_the_same_available_fields() {
 }
 
 #[test]
-fn a_field_on_a_one_field_record_or_a_closure_fails_with_no_available_fields() {
-	// A one field record is a scalar, so it must fail as a value with no fields, exactly as a closure does.
+fn a_field_on_a_one_field_record_reads_its_field_and_a_closure_fails_with_no_available_fields() {
+	// A one-cell frame is rows, not a scalar, so its field read must give the cell, while a closure still has no
+	// fields.
 	let mut recorded = Recorded::inline(&[
-		"RUNTIME_009 \"\" Field 'a' not found on variable 's' []",
+		"Field { name: \"a\", data_type: Int32 } [\"7\", \"7\", \"7\"]",
 		"RUNTIME_009 \"\" Field 'a' not found on variable 'c' []",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("s", Variable::columns(scalar_batch(vec![factory::int32("a", [7])]).unwrap())),
+		("s", frame(&[("a", ValueType::Int32)], vec![vec![Value::int32(7)]])),
 		("c", closure()),
 	]));
 
-	for (text, name) in [("$s", "s"), ("$c", "c")] {
-		let expression = field_access(variable(text), "a");
-		let lowered = env.lowered(&expression, rows(3)).unwrap_err();
-		let old = recorded.old(&env, &expression, rows(3)).unwrap_err();
-		assert_eq!(lowered, old, "error of {text}.a");
-		assert_eq!(lowered.code, "RUNTIME_009", "code of {text}.a");
-		assert_eq!(
-			lowered.help.as_deref(),
-			Some(format!("The variable '{name}' has no fields").as_str()),
-			"help of {text}.a"
-		);
-	}
+	let read = field_access(variable("$s"), "a");
+	let lowered = env.lowered(&read, rows(3)).unwrap();
+	let old = recorded.old(&env, &read, rows(3)).unwrap();
+	assert_eq!(lowered.0, old.0, "field of $s.a");
+	assert_eq!(&lowered.1, &old.1, "array of $s.a");
+	assert_eq!(lowered.0.name(), "a", "field name of $s.a");
+	assert_eq!(strings(&lowered), vec!["7"; 3], "values of $s.a");
+
+	let expression = field_access(variable("$c"), "a");
+	let lowered = env.lowered(&expression, rows(3)).unwrap_err();
+	let old = recorded.old(&env, &expression, rows(3)).unwrap_err();
+	assert_eq!(lowered, old, "error of $c.a");
+	assert_eq!(lowered.code, "RUNTIME_009", "code of $c.a");
+	assert_eq!(lowered.help.as_deref(), Some("The variable 'c' has no fields"), "help of $c.a");
 }
 
 #[test]
@@ -223,24 +229,12 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 		"Field { name: \"a\", data_type: Int32, nullable: true } [\"none\", \"none\", \"none\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		(
-			"e",
-			Variable::columns(
-				scalar_batch(vec![
-					factory::int32("a", Vec::<i32>::new()),
-					factory::int32("b", Vec::<i32>::new()),
-				])
-				.unwrap(),
-			),
-		),
+		("e", frame(&[("a", ValueType::Int32), ("b", ValueType::Int32)], vec![])),
 		(
 			"n",
-			Variable::columns(
-				scalar_batch(vec![
-					masked(factory::int32("a", [0]), vec![false]),
-					factory::int32("b", [1]),
-				])
-				.unwrap(),
+			frame(
+				&[("a", ValueType::Option(Box::new(ValueType::Int32))), ("b", ValueType::Int32)],
+				vec![vec![Value::none_of(ValueType::Int32), Value::int32(1)]],
 			),
 		),
 	]));
@@ -262,10 +256,18 @@ fn a_field_on_a_for_iterator_or_an_undefined_variable_fails_as_the_old_path() {
 		"RUNTIME_002 \"\" Variable 'i' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
 		"RUNTIME_001 \"$u\" Variable 'u' is not defined []",
 	]);
+	let Variable::Rows {
+		layout,
+		rows: iterated,
+	} = frame(&[("a", ValueType::Int32)], vec![vec![Value::int32(1)], vec![Value::int32(2)]])
+	else {
+		unreachable!()
+	};
 	let env = Env::with_symbols(symbols(vec![(
 		"i",
 		Variable::ForIterator {
-			batch: scalar_batch(vec![factory::int32("a", [1, 2])]).unwrap(),
+			layout,
+			rows: iterated,
 			index: 0,
 		},
 	)]));

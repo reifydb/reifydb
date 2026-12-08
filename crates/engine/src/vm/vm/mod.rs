@@ -5,16 +5,7 @@ pub(crate) mod run;
 
 use std::sync::{Arc, LazyLock};
 
-use arrow_array::RecordBatch;
-use arrow_buffer::BooleanBuffer;
-use reifydb_core::{
-	internal_error,
-	value::batch::{
-		empty_batch,
-		scalar::{is_scalar, scalar_value},
-		single_row,
-	},
-};
+use reifydb_core::{internal_error, value::batch::empty_batch};
 use reifydb_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable},
@@ -25,28 +16,17 @@ use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	fragment::Fragment,
 	params::Params,
-	value::{Value, constraint::TypeConstraint, frame::frame::Frame, identity::IdentityId},
+	value::{Value, frame::frame::Frame, identity::IdentityId},
 };
 
 use super::{
-	exec::{
-		comparison::{CompareExprs, LogicExprs},
-		logic::MembershipExprs,
-		mask::{LoopMaskState, MaskFrame},
-	},
+	exec::bound::BoundOps,
 	services::Services,
 	stack::{ControlFlow, Stack},
 };
 
 pub static EMPTY_PARAMS: LazyLock<Params> = LazyLock::new(|| Params::None);
-
-#[derive(Clone, Default)]
-pub(crate) struct UdfCall {
-	pub fragment: Fragment,
-	pub return_type: Option<TypeConstraint>,
-}
 
 pub struct Vm<'a> {
 	pub(crate) ip: usize,
@@ -55,24 +35,10 @@ pub struct Vm<'a> {
 	pub symbols: SymbolTable,
 	pub control_flow: ControlFlow,
 	pub(crate) dispatch_depth: u8,
+	pub(crate) emitted_scalar: Option<(Variable, String)>,
+	pub(crate) call_result_column: Option<String>,
 
-	pub(crate) batch_size: usize,
-
-	pub(crate) active_mask: Option<BooleanBuffer>,
-
-	pub(crate) mask_stack: Vec<MaskFrame>,
-
-	pub(crate) loop_mask_stack: Vec<LoopMaskState>,
-
-	pub(crate) returned_mask: Option<BooleanBuffer>,
-
-	pub(crate) pending_return: Option<Variable>,
-
-	pub(crate) udf_call: UdfCall,
-
-	pub(crate) compare: CompareExprs,
-	pub(crate) logic: LogicExprs,
-	pub(crate) membership: MembershipExprs,
+	pub(crate) ops: BoundOps,
 
 	pub(crate) params: &'a Params,
 	pub(crate) routines: &'a Routines,
@@ -87,45 +53,6 @@ impl<'a> Vm<'a> {
 		params: &'a Params,
 		identity: IdentityId,
 	) -> Self {
-		Self::build(
-			symbols,
-			1,
-			UdfCall::default(),
-			params,
-			&services.routines,
-			&services.runtime_context,
-			identity,
-		)
-	}
-
-	pub(crate) fn with_batch_size_from_services(
-		symbols: SymbolTable,
-		batch_size: usize,
-		udf_call: UdfCall,
-		services: &'a Services,
-		params: &'a Params,
-		identity: IdentityId,
-	) -> Self {
-		Self::build(
-			symbols,
-			batch_size,
-			udf_call,
-			params,
-			&services.routines,
-			&services.runtime_context,
-			identity,
-		)
-	}
-
-	fn build(
-		symbols: SymbolTable,
-		batch_size: usize,
-		udf_call: UdfCall,
-		params: &'a Params,
-		routines: &'a Routines,
-		runtime_context: &'a RuntimeContext,
-		identity: IdentityId,
-	) -> Self {
 		Self {
 			ip: 0,
 			iteration_count: 0,
@@ -133,19 +60,12 @@ impl<'a> Vm<'a> {
 			symbols,
 			control_flow: ControlFlow::Normal,
 			dispatch_depth: 0,
-			batch_size,
-			active_mask: None,
-			mask_stack: Vec::new(),
-			loop_mask_stack: Vec::new(),
-			returned_mask: None,
-			pending_return: None,
-			udf_call,
-			compare: CompareExprs::new(),
-			logic: LogicExprs::new(),
-			membership: MembershipExprs::new(),
+			emitted_scalar: None,
+			call_result_column: None,
+			ops: BoundOps::new(),
 			params,
-			routines,
-			runtime_context,
+			routines: &services.routines,
+			runtime_context: &services.runtime_context,
 			identity,
 		}
 	}
@@ -159,7 +79,7 @@ impl<'a> Vm<'a> {
 			statement,
 			identity: self.identity,
 			batch: empty_batch(),
-			row_count: self.batch_size,
+			row_count: 1,
 			target: None,
 			take: None,
 		}
@@ -181,24 +101,11 @@ impl<'a> Vm<'a> {
 
 	pub(crate) fn pop_value(&mut self) -> Result<Value, ValueError> {
 		match self.stack.pop()? {
-			Variable::Columns {
-				batch: c,
-			} if is_scalar(&c) => scalar_value(&c),
+			Variable::Scalar {
+				value,
+				..
+			} => Ok(value),
 			_ => Err(internal_error!("Expected scalar value on stack")),
-		}
-	}
-
-	pub(crate) fn pop_as_columns(&mut self) -> Result<RecordBatch, ValueError> {
-		match self.stack.pop()? {
-			Variable::Columns {
-				batch: c,
-				..
-			}
-			| Variable::ForIterator {
-				batch: c,
-				..
-			} => Ok(c),
-			Variable::Closure(_) => single_row([("value", Value::none())]),
 		}
 	}
 }

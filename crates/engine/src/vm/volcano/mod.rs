@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use layout::{NO_COLUMNS, RowLayout};
+use layout::NO_COLUMNS;
 use query::{QueryContext, QueryNode};
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -47,5 +47,7 @@ pub mod sort;
 pub mod take;
 pub mod top_k;
 pub(crate) mod udf;
+pub(crate) mod udf_inline;
+pub(crate) mod udf_splice;
 pub mod variable;
 pub mod window;

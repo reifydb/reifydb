@@ -3,15 +3,14 @@
 
 use std::{collections::HashSet, sync::LazyLock};
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
 use reifydb_core::{
 	interface::{catalog::identity::IdentityAttribute, evaluate::TargetColumn},
-	value::batch::{empty_batch, single_row},
+	value::batch::empty_batch,
 };
 use reifydb_evaluate::{
-	expression::{context::EvalContext, eval::evaluate},
-	stack::SymbolTable,
+	expression::context::EvalContext,
+	stack::{SymbolTable, Variable},
 };
 use reifydb_rql::nodes::security::{CreateIdentityNode, IdentityAttributeAssignment};
 use reifydb_runtime::context::statement::StatementContext;
@@ -19,17 +18,17 @@ use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, column_view::ColumnView, identity::IdentityId},
+	value::{Value, identity::IdentityId},
 };
 
-use crate::vm::services::Services;
+use crate::vm::{exec::constant::evaluate_for_write, instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_identity(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateIdentityNode,
 	params: &Params,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let name = plan.name.text();
 
 	let resolved = resolve_attribute_assignments(services, txn, &plan.attributes, params)?;
@@ -46,7 +45,7 @@ pub(crate) fn create_identity(
 		services.catalog.set_identity_attribute_value(txn, identity.id, &attribute, value)?;
 	}
 
-	single_row([("identity", Value::Utf8(name.to_string())), ("created", Value::Bool(true))])
+	result_rows(&["identity", "created"], vec![vec![Value::Utf8(name.to_string()), Value::Bool(true)]])
 }
 
 pub(crate) fn resolve_attribute_assignments(
@@ -121,8 +120,7 @@ fn evaluate_attribute_value(
 		column_type: attribute.value_type.clone(),
 		properties: vec![],
 	});
-	let column = evaluate(&eval_ctx, &assignment.value)?;
-	let value = ColumnView::try_from(&column)?.get_value(0);
+	let value = evaluate_for_write(&assignment.value, &eval_ctx)?;
 	if value.get_type() != attribute.value_type {
 		return Err(CatalogError::IdentityAttributeValueInvalid {
 			name: assignment.name.text().to_string(),

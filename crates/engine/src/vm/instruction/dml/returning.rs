@@ -11,10 +11,11 @@ use arrow_schema::FieldRef;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
+	layout::{LayoutColumn, RowLayout},
 	series::EncodedSeriesRow,
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
 	table::EncodedTableRow,
-	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowSlot},
+	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
 	expression::Expression,
@@ -25,7 +26,10 @@ use reifydb_core::{
 		column::factory,
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	stack::{SymbolTable, Variable},
+};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -47,10 +51,7 @@ use crate::{
 	transaction::operation::table::load_stored_shape,
 	vm::{
 		services::Services,
-		volcano::{
-			border::collect_batch,
-			layout::{LayoutColumn, RowExpr, RowLayout, overlay_index, overlay_row},
-		},
+		volcano::layout::{RowExpr, overlay_row},
 	},
 };
 
@@ -133,7 +134,7 @@ impl ImageRows {
 		columns.push(LayoutColumn {
 			name: name.to_string(),
 			field_type,
-			slot: RowSlot::Overlay(overlay_index(overlay)?),
+			slot: RowSlot::Overlay(RowOverlayIndex::try_from(overlay)?),
 		});
 		let mut values = values.into_iter();
 		let mut rows = Vec::with_capacity(self.rows.len());
@@ -419,7 +420,7 @@ fn push_overlay(
 	field_type: &FieldType,
 ) -> Result<RowSlot, ValueError> {
 	columns.push((name.to_string(), field_type.clone()));
-	Ok(RowSlot::Overlay(overlay_index(columns.len() - 1)?))
+	Ok(RowSlot::Overlay(RowOverlayIndex::try_from(columns.len() - 1)?))
 }
 
 pub(crate) fn evaluate_returning(
@@ -429,7 +430,7 @@ pub(crate) fn evaluate_returning(
 	images: ImageRows,
 	identity: IdentityId,
 	statement: &StatementContext,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let ImageRows {
 		layout,
 		rows,
@@ -437,7 +438,7 @@ pub(crate) fn evaluate_returning(
 	let row_number = layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name()).cloned();
 	if let Some(mut passthrough) = column_passthrough(returning_exprs, &layout) {
 		passthrough.extend(row_number);
-		return collect_batch(&RowLayout::new(passthrough), &rows);
+		return Ok(Variable::rows(Arc::new(RowLayout::new(passthrough)), Arc::new(rows)));
 	}
 
 	let ctx = EvalContext {
@@ -472,7 +473,7 @@ pub(crate) fn evaluate_returning(
 		}
 		evaluated.push(overlay_row(values));
 	}
-	collect_batch(&RowLayout::overlay(output)?, &evaluated)
+	Ok(Variable::rows(Arc::new(RowLayout::overlay(output)?), Arc::new(evaluated)))
 }
 
 fn column_passthrough(exprs: &[Expression], layout: &RowLayout) -> Option<Vec<LayoutColumn>> {

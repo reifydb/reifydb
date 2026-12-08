@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropSourceNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_source(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropSourceNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let source = services.catalog.find_source_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.id(),
@@ -23,11 +22,14 @@ pub(crate) fn drop_source(
 
 	let Some(source) = source else {
 		if plan.if_exists {
-			return single_row([
-				("namespace", Value::Utf8(plan.namespace.name().to_string())),
-				("source", Value::Utf8(plan.name.text().to_string())),
-				("dropped", Value::Bool(false)),
-			]);
+			return result_rows(
+				&["namespace", "source", "dropped"],
+				vec![vec![
+					Value::Utf8(plan.namespace.name().to_string()),
+					Value::Utf8(plan.name.text().to_string()),
+					Value::Bool(false),
+				]],
+			);
 		}
 		return Err(CatalogError::NotFound {
 			kind: CatalogObjectKind::Source,
@@ -40,9 +42,12 @@ pub(crate) fn drop_source(
 
 	services.catalog.drop_source(txn, source)?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("source", Value::Utf8(plan.name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "source", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

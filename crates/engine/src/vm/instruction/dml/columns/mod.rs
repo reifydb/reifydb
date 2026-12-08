@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::RowBuilder,
+	layout::RowLayout,
 	shape::RowShape,
 	view::{Row, RowSlot},
 };
@@ -26,10 +27,7 @@ use reifydb_value::{
 };
 
 use super::coerce::InputFragments;
-use crate::{
-	transaction::operation::dictionary::DictionaryOperations,
-	vm::volcano::{layout::RowLayout, query::QueryContext},
-};
+use crate::{transaction::operation::dictionary::DictionaryOperations, vm::volcano::query::QueryContext};
 
 pub(crate) struct ColumnPipeline<'a> {
 	pub(crate) columns: &'a [Column],

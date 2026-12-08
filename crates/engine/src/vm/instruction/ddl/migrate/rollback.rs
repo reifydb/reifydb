@@ -3,25 +3,24 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::CatalogError;
 use reifydb_core::{
 	interface::catalog::migration::{Migration, MigrationAction},
 	internal_error,
-	value::batch::single_row,
 };
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::{compiler::CompilationResult, nodes::RollbackMigrationNode};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
-use crate::vm::{services::Services, vm::Vm};
+use crate::vm::{instruction::result::result_rows, services::Services, vm::Vm};
 
 pub(crate) fn execute_rollback_migration(
 	vm: &mut Vm,
 	services: &Arc<Services>,
 	tx: &mut Transaction<'_>,
 	plan: RollbackMigrationNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let txn = match tx {
 		Transaction::Admin(txn) => txn,
 		Transaction::Test(t) => &mut *t.inner,
@@ -109,5 +108,5 @@ pub(crate) fn execute_rollback_migration(
 		services.catalog.create_migration_event(txn, migration, MigrationAction::Rollback)?;
 	}
 
-	single_row([("migrations_rolled_back", Value::Uint32(rollback_count as u32))])
+	result_rows(&["migrations_rolled_back"], vec![vec![Value::Uint32(rollback_count as u32)]])
 }

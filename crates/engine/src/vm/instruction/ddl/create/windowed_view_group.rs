@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::{
 	catalog::{
 		flow::FlowToCreate,
@@ -20,9 +19,8 @@ use reifydb_core::{
 	},
 	internal,
 	row::RowSettings,
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_flow::compiler::compile_group_flow;
 use reifydb_rql::{error::RqlError, nodes::create::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -33,14 +31,14 @@ use super::{
 	flow::{check_flow_dag, prepare_flow_plan},
 	split_at_windowed_node, view_storage,
 };
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_deferred_windowed_view_group(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	symbols: &SymbolTable,
 	plan: CreateDeferredWindowedViewGroupNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if services
 		.catalog
 		.find_windowed_view_group_by_name(&mut Transaction::Admin(txn), plan.namespace.id(), plan.group.text())?
@@ -177,12 +175,15 @@ pub(crate) fn create_deferred_windowed_view_group(
 		},
 	)?;
 
-	single_row([
-		("id", Value::Uint64(group.id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("group", Value::Utf8(plan.group.text().to_string())),
-		("flow", Value::Uint64(flow.id.0)),
-		("members", Value::Uint64(member_count as u64)),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "group", "flow", "members", "created"],
+		vec![vec![
+			Value::Uint64(group.id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.group.text().to_string()),
+			Value::Uint64(flow.id.0),
+			Value::Uint64(member_count as u64),
+			Value::Bool(true),
+		]],
+	)
 }

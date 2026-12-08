@@ -5,16 +5,16 @@ use std::mem::discriminant;
 
 use arrow_array::{Array, ArrayRef};
 use arrow_schema::FieldRef;
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::Row,
+};
 use reifydb_core::{
 	expression::reference::VariableExpression,
-	value::{
-		batch::scalar::{is_scalar, scalar_value, scalar_value_type},
-		column::{
-			arith::{length_mismatch, option::binary_op_unwrap_option},
-			builder::ColumnBuilder,
-			cast::error::CastError,
-			factory,
-		},
+	value::column::{
+		arith::{length_mismatch, option::binary_op_unwrap_option},
+		cast::error::CastError,
+		factory,
 	},
 };
 use reifydb_value::{
@@ -24,8 +24,10 @@ use reifydb_value::{
 		Value,
 		column_view::{ColumnView, ViewData},
 		constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
-		system_columns::{scalar_source_name, user_columns},
-		value_type::ValueType,
+		value_type::{
+			ValueType,
+			field::{FieldType, is_sumtype_tag, to_field},
+		},
 	},
 };
 
@@ -37,11 +39,7 @@ use crate::{
 	stack::{Variable, field_label},
 };
 
-pub(crate) fn variable_column(
-	ctx: &EvalContext,
-	expr: &VariableExpression,
-	row_count: usize,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
+pub(crate) fn variable_scalar(ctx: &EvalContext, expr: &VariableExpression) -> Result<(Value, FieldType), ValueError> {
 	let variable_name = expr.name();
 
 	if variable_name == "env" {
@@ -58,10 +56,11 @@ pub(crate) fn variable_column(
 	}
 
 	match ctx.symbols.get(variable_name) {
-		Some(Variable::Columns {
-			batch,
-		}) if is_scalar(batch) => {
-			let value = match scalar_value(batch)? {
+		Some(Variable::Scalar {
+			value,
+			field_type,
+		}) => {
+			let read = match value.clone() {
 				Value::Any(inner)
 					if matches!(
 						inner.as_ref(),
@@ -69,30 +68,20 @@ pub(crate) fn variable_column(
 							if items.iter().all(|v| matches!(v, Value::Record(_)))
 					) =>
 				{
-					*inner
+					Some(*inner)
 				}
-				other => other,
+				Value::Enum(value) if is_param(ctx, variable_name) => Some(Value::Utf8(value.variant)),
+				_ => None,
 			};
-			let value = match value {
-				Value::Enum(value) if is_param(ctx, variable_name) => Value::Utf8(value.variant),
-				Value::Enum(_) => return Ok(factory::from_many(variable_name, value, row_count)),
-				other => other,
-			};
-			if matches!(
-				value,
-				Value::None {
-					inner: ValueType::Any
+			Ok(match read {
+				Some(read) => {
+					let field_type = FieldType::from(read.get_type());
+					(read, field_type)
 				}
-			) {
-				return Ok(factory::none(variable_name, row_count));
-			}
-			let mut data = ColumnBuilder::with_capacity(scalar_value_type(batch, &value)?, row_count);
-			for _ in 0..row_count {
-				data.push_value(value.clone());
-			}
-			Ok(data.finish(variable_name))
+				None => (value.clone(), field_type.clone()),
+			})
 		}
-		Some(Variable::Columns {
+		Some(Variable::Rows {
 			..
 		})
 		| Some(Variable::ForIterator {
@@ -110,11 +99,7 @@ pub(crate) fn variable_column(
 		.into()),
 		None => {
 			if let Some(value) = ctx.params.get_named(variable_name) {
-				let mut data = ColumnBuilder::with_capacity(value.get_type(), row_count);
-				for _ in 0..row_count {
-					data.push_value(value.clone());
-				}
-				return Ok(data.finish(variable_name));
+				return Ok((value.clone(), FieldType::from(value.get_type())));
 			}
 			Err(TypeError::Runtime {
 				kind: RuntimeErrorKind::VariableNotFound {
@@ -127,38 +112,83 @@ pub(crate) fn variable_column(
 	}
 }
 
+fn column_label(column: &LayoutColumn) -> String {
+	field_label(&to_field(&column.name, &column.field_type))
+}
+
+fn enum_field(
+	ctx: &EvalContext,
+	layout: &RowLayout,
+	row: Option<&Row>,
+	field_name: &str,
+) -> Result<Option<Value>, ValueError> {
+	let tag_name = format!("{field_name}_tag");
+	let Some(column) = layout
+		.columns()
+		.iter()
+		.find(|column| column.name == tag_name && is_sumtype_tag(&to_field(&column.name, &column.field_type)))
+	else {
+		return Ok(None);
+	};
+	let Some(id) = column.field_type.sumtype else {
+		return Ok(None);
+	};
+	let tag = match row {
+		Some(row) => row.value(column.slot),
+		None => Value::none_of(ValueType::Uint8),
+	};
+	ctx.symbols.enum_variant(id, &tag, &column.name)
+}
+
+fn optional(field_type: &FieldType) -> FieldType {
+	match &field_type.value_type {
+		Some(ValueType::Option(_)) | None => field_type.clone(),
+		Some(value_type) => FieldType {
+			value_type: Some(ValueType::Option(Box::new(value_type.clone()))),
+			..field_type.clone()
+		},
+	}
+}
+
+fn column_value_type(column: &LayoutColumn) -> ValueType {
+	column.field_type
+		.value_type
+		.as_ref()
+		.map(|value_type| value_type.inner_type().clone())
+		.unwrap_or(ValueType::Any)
+}
+
 fn is_param(ctx: &EvalContext, name: &str) -> bool {
 	ctx.params.get_named(name).is_some()
 		|| name.parse::<usize>().is_ok_and(|index| index > 0 && ctx.params.get_ordinal(index - 1).is_some())
 }
 
-pub(crate) fn variable_field_column(
+pub(crate) fn variable_field_scalar(
 	ctx: &EvalContext,
 	variable: &VariableExpression,
 	field_name: &str,
-	row_count: usize,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
+) -> Result<(Value, FieldType), ValueError> {
 	let variable_name = variable.name();
 	match ctx.symbols.get(variable_name) {
-		Some(Variable::Columns {
-			batch,
-		}) if !is_scalar(batch) => {
-			let found = user_columns(batch).find(|(field, _)| field.name() == field_name);
-			match found {
-				Some((field, array)) => {
-					let value = ColumnView::try_from((array, field.as_ref()))?.get_value(0);
-					let mut data = ColumnBuilder::with_capacity(value.get_type(), row_count);
-					for _ in 0..row_count {
-						data.push_value(value.clone());
-					}
-					Ok(data.finish(field_name))
-				}
-				None if let Some(value) = ctx.symbols.enum_field(batch, field_name)? => {
-					Ok(factory::from_many(field_name, value, row_count))
+		Some(Variable::Rows {
+			layout,
+			rows,
+		}) => {
+			let row = rows.first();
+			match layout.user_columns().find(|column| column.name == field_name) {
+				Some(column) => match row {
+					Some(row) => Ok((row.value(column.slot), column.field_type.clone())),
+					None => Ok((
+						Value::none_of(column_value_type(column)),
+						optional(&column.field_type),
+					)),
+				},
+				None if let Some(value) = enum_field(ctx, layout, row, field_name)? => {
+					let field_type = FieldType::from(value.get_type());
+					Ok((value, field_type))
 				}
 				None => {
-					let available: Vec<String> =
-						user_columns(batch).map(|(field, _)| field_label(field)).collect();
+					let available: Vec<String> = layout.user_columns().map(column_label).collect();
 					Err(TypeError::Runtime {
 						kind: RuntimeErrorKind::FieldNotFound {
 							variable: variable_name.to_string(),
@@ -174,17 +204,7 @@ pub(crate) fn variable_field_column(
 				}
 			}
 		}
-		Some(Variable::Columns {
-			batch,
-		}) if user_columns(batch).any(|(field, _)| scalar_source_name(field) == Some(field_name)) => {
-			let value = scalar_value(batch)?;
-			let mut data = ColumnBuilder::with_capacity(value.get_type(), row_count);
-			for _ in 0..row_count {
-				data.push_value(value.clone());
-			}
-			Ok(data.finish(field_name))
-		}
-		Some(Variable::Columns {
+		Some(Variable::Scalar {
 			..
 		})
 		| Some(Variable::Closure(_)) => Err(TypeError::Runtime {

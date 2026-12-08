@@ -82,6 +82,24 @@ pub struct VariableNode {
 }
 
 #[derive(Debug, Clone)]
+pub enum ScalarNode {
+	Expression(AliasExpression),
+	Variable(VariableNode),
+}
+
+impl ScalarNode {
+	pub fn into_query_plan(self) -> QueryPlan {
+		match self {
+			ScalarNode::Expression(alias) => QueryPlan::Map(MapNode {
+				input: None,
+				map: vec![Expression::Alias(alias)],
+			}),
+			ScalarNode::Variable(node) => QueryPlan::Variable(node),
+		}
+	}
+}
+
+#[derive(Debug, Clone)]
 pub struct EnvironmentNode {}
 
 #[derive(Debug, Clone)]

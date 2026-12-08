@@ -10,7 +10,7 @@ use smallvec::{SmallVec, smallvec};
 use crate::row::{
 	bytes::RowBuilder,
 	shape::{RowFamily, RowShape},
-	view::{Row, RowBase, RowHeader, RowSlot},
+	view::{Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
 
 fn base(text: &str, row_number: u64) -> RowBase {
@@ -60,8 +60,8 @@ fn into_parts_returns_the_bases_and_overlay_it_was_built_from() {
 		}),
 		Some("b")
 	);
-	assert_eq!(rebuilt.i32(RowSlot::Overlay(0)), Some(1));
-	assert_eq!(rebuilt.utf8(RowSlot::Overlay(1)), Some("x"));
+	assert_eq!(rebuilt.i32(overlay_slot(0)), Some(1));
+	assert_eq!(rebuilt.utf8(overlay_slot(1)), Some("x"));
 }
 
 fn header_row(time: bool) -> Row {
@@ -125,4 +125,8 @@ fn header_slot_of_a_family_without_the_value_reads_none() {
 	let row = Row::new(smallvec![base("a", 1)], SmallVec::new());
 	assert_eq!(row.u64(header(RowHeader::Sequence)), None);
 	assert!(!row.is_defined(header(RowHeader::Sequence)));
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }

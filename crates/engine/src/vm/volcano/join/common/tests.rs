@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::view::RowSlot;
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{RowOverlayIndex, RowSlot},
+};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -12,7 +15,7 @@ use reifydb_value::{
 };
 
 use super::{JoinMode, JoinShape};
-use crate::vm::volcano::layout::{LayoutColumn, RowLayout, overlay_row};
+use crate::vm::volcano::layout::overlay_row;
 
 fn column(name: &str, value_type: ValueType, slot: RowSlot) -> LayoutColumn {
 	LayoutColumn {
@@ -32,7 +35,7 @@ fn left_layout() -> RowLayout {
 				index: 0,
 			},
 		),
-		column(SystemColumn::RowNumbers.name(), ValueType::Uint64, RowSlot::Overlay(0)),
+		column(SystemColumn::RowNumbers.name(), ValueType::Uint64, overlay_slot(0)),
 	])
 }
 
@@ -46,7 +49,7 @@ fn right_layout() -> RowLayout {
 				index: 0,
 			},
 		),
-		column("name", ValueType::Utf8, RowSlot::Overlay(0)),
+		column("name", ValueType::Utf8, overlay_slot(0)),
 	])
 }
 
@@ -78,8 +81,8 @@ fn an_inner_join_addresses_the_right_side_after_the_left_bases_and_overlay() {
 					index: 0
 				}
 			),
-			("r_name", RowSlot::Overlay(1)),
-			("#rownum", RowSlot::Overlay(2)),
+			("r_name", overlay_slot(1)),
+			("#rownum", overlay_slot(2)),
 		],
 		"right bases follow the left base, right overlay follows the left overlay, the fresh row number comes last"
 	);
@@ -144,4 +147,8 @@ fn a_joined_row_takes_the_given_row_number_not_the_left_one() {
 		vec![Value::Int32(1), Value::Utf8("a".to_string()), Value::Uint64(5)],
 		"the joined row must carry the right value and the row number the node counted"
 	);
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use arrow_array::{Array, RecordBatch};
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	error::diagnostic::query,
 	interface::{
@@ -33,10 +33,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::vm::{
-	services::Services,
-	volcano::{border::collect_chunk, layout::RowLayout},
-};
+use crate::vm::{services::Services, volcano::border::collect_chunk};
 
 const RESULT_CHUNK_ROWS: u64 = 256;
 
@@ -188,7 +185,10 @@ pub(crate) fn collect_result<'a>(
 fn held_bytes(batch: &RecordBatch) -> Result<usize, ValueError> {
 	let mut bytes = 0usize;
 	for column in batch.columns() {
-		bytes += column.to_data().get_slice_memory_size().map_err(|error| internal_error!("result size: {}", error))?;
+		bytes += column
+			.to_data()
+			.get_slice_memory_size()
+			.map_err(|error| internal_error!("result size: {}", error))?;
 	}
 	Ok(bytes)
 }

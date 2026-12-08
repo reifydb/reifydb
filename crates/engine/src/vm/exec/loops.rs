@@ -1,65 +1,66 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	internal_error,
-	value::{
-		batch::{
-			batch, from_rows,
-			scalar::{is_scalar, scalar_value},
-		},
-		column::{builder::ColumnBuilder, factory},
-	},
-};
-use reifydb_evaluate::stack::Variable;
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{Value, column_view::ColumnView, system_columns::user_columns, value_type::field::is_sumtype_tag},
-};
+use std::sync::Arc;
 
-use crate::vm::vm::Vm;
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_core::internal_error;
+use reifydb_evaluate::stack::Variable;
+use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
+
+use crate::vm::{instruction::result::result_rows, vm::Vm, volcano::layout::overlay_row};
 
 impl<'a> Vm<'a> {
 	pub(crate) fn exec_for_init(&mut self, variable_name: &Fragment) -> Result<(), ValueError> {
-		let columns = match self.stack.pop()? {
-			Variable::Columns {
-				batch: c,
-				..
+		let (layout, rows) = match self.stack.pop()? {
+			Variable::Rows {
+				layout,
+				rows,
 			}
 			| Variable::ForIterator {
-				batch: c,
+				layout,
+				rows,
 				..
-			} => c,
+			} => (layout, rows),
+			Variable::Scalar {
+				value,
+				field_type,
+			} => {
+				let mut unwrapped = &value;
+				while let Value::Any(inner) = unwrapped {
+					unwrapped = inner;
+				}
+				match unwrapped {
+					Value::List(items) => {
+						let rows = items.iter().map(|item| vec![item.clone()]).collect();
+						match result_rows(&["value"], rows)? {
+							Variable::Rows {
+								layout,
+								rows,
+							} => (layout, rows),
+							_ => {
+								return Err(internal_error!(
+									"ForInit list rows are not rows"
+								));
+							}
+						}
+					}
+					_ => (
+						Arc::new(RowLayout::overlay([("value".to_string(), field_type)])?),
+						Arc::new(vec![overlay_row([value])]),
+					),
+				}
+			}
 			Variable::Closure(_) => {
 				return Err(internal_error!("ForInit expects Columns on data stack, got Scalar"));
 			}
 		};
-		let columns = if is_scalar(&columns) {
-			let mut value = scalar_value(&columns)?;
-			while let Value::Any(inner) = value {
-				value = *inner;
-			}
-			match value {
-				Value::List(items) => {
-					let rows: Vec<Vec<Value>> = items.into_iter().map(|item| vec![item]).collect();
-					let name = user_columns(&columns)
-						.next()
-						.map(|(field, _)| field.name().clone())
-						.ok_or_else(|| internal_error!("ForInit scalar has no user column"))?;
-					from_rows(&[name.as_str()], &rows)?
-				}
-				_ => columns,
-			}
-		} else {
-			columns
-		};
-		let var_name = variable_name.text();
-		let iter_key = format!("__for_{}", var_name);
+		let iter_key = format!("__for_{}", variable_name.text());
 		self.symbols.set(
 			iter_key,
 			Variable::ForIterator {
-				batch: columns,
+				layout,
+				rows,
 				index: 0,
 			},
 			true,
@@ -72,58 +73,45 @@ impl<'a> Vm<'a> {
 		let clean_name = var_name.strip_prefix('$').unwrap_or(var_name);
 		let iter_key = format!("__for_{}", var_name);
 
-		let (columns, index) = match self.symbols.get(&iter_key) {
+		let (layout, rows, index) = match self.symbols.get(&iter_key) {
 			Some(Variable::ForIterator {
-				batch,
+				layout,
+				rows,
 				index,
-			}) => (batch.clone(), *index),
+			}) => (layout.clone(), rows.clone(), *index),
 			_ => {
 				self.ip = end_addr;
 				return Ok(true);
 			}
 		};
 
-		if index >= columns.num_rows() {
+		let Some(row) = rows.get(index) else {
 			self.ip = end_addr;
 			return Ok(true);
-		}
+		};
 
-		let user: Vec<_> = user_columns(&columns).collect();
-		if user.len() == 1 {
-			let (field, array) = user[0];
-			let value = match self.symbols.enum_value(field, array, index)? {
-				Some(value) => value,
-				None => ColumnView::try_from((array, field.as_ref()))?.get_value(index),
-			};
-			self.symbols.set(clean_name.to_string(), Variable::scalar(value), true)?;
-		} else {
-			let mut row_columns = Vec::new();
-			for (field, array) in user {
-				if is_sumtype_tag(field) {
-					row_columns.push((field.clone(), array.slice(index, 1)));
-					continue;
-				}
-				let value = ColumnView::try_from((array, field.as_ref()))?.get_value(index);
-				let column = match value {
-					Value::None {
-						..
-					} => factory::from_one(field.name(), value),
-					_ => {
-						let mut data = ColumnBuilder::with_capacity(value.get_type(), 1);
-						data.push_value(value);
-						data.finish(field.name())
-					}
+		let user: Vec<_> = layout.user_columns().cloned().collect();
+		let variable = match user.as_slice() {
+			[column] => {
+				let value = row.value(column.slot);
+				let named = match column.field_type.sumtype {
+					Some(id) => self.symbols.enum_variant(id, &value, &column.name)?,
+					None => None,
 				};
-				row_columns.push(column);
+				match named {
+					Some(named) => Variable::scalar(named),
+					None => Variable::typed_scalar(value, column.field_type.clone()),
+				}
 			}
-			let row_frame = batch(row_columns)?;
-			self.symbols.set(clean_name.to_string(), Variable::columns(row_frame), true)?;
-		}
+			_ => Variable::rows(Arc::new(RowLayout::new(user)), Arc::new(vec![row.clone()])),
+		};
+		self.symbols.set(clean_name.to_string(), variable, true)?;
 
 		self.symbols.reassign(
 			iter_key,
 			Variable::ForIterator {
-				batch: columns,
+				layout,
+				rows,
 				index: index + 1,
 			},
 		)?;

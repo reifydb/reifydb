@@ -2,6 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(reifydb_assertions)]
+use reifydb_codec::row::layout::{LayoutColumn, RowLayout};
+#[cfg(reifydb_assertions)]
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	shape::{RowFamily, RowShape},
@@ -34,12 +36,9 @@ use smallvec::{SmallVec, smallvec};
 use super::charge_query_memory_bytes;
 #[cfg(reifydb_assertions)]
 use super::{QueryContext, QueryNode, query_budget};
-use crate::vm::volcano::border::split_batch;
 #[cfg(reifydb_assertions)]
-use crate::vm::{
-	services::Services,
-	volcano::layout::{LayoutColumn, RowLayout},
-};
+use crate::vm::services::Services;
+use crate::vm::volcano::border::split_batch;
 
 fn rows_charge(count: usize) -> usize {
 	// Inline int32 overlay values hold no heap, so a 16 byte text value gives each row a real charge.
@@ -130,7 +129,10 @@ mod time_across_chunks {
 	use std::vec::IntoIter;
 
 	use arrow_array::{Array, RecordBatch};
-	use reifydb_codec::row::view::{Row, RowSlot};
+	use reifydb_codec::row::{
+		layout::{LayoutColumn, RowLayout},
+		view::{Row, RowOverlayIndex, RowSlot},
+	};
 	use reifydb_evaluate::stack::SymbolTable;
 	use reifydb_test_harness::engine::create_test_admin_transaction;
 	use reifydb_transaction::transaction::Transaction;
@@ -148,10 +150,7 @@ mod time_across_chunks {
 	use smallvec::{SmallVec, smallvec};
 
 	use super::super::{QueryContext, QueryNode, collect_result, query_budget};
-	use crate::vm::{
-		services::Services,
-		volcano::layout::{LayoutColumn, RowLayout},
-	};
+	use crate::vm::services::Services;
 
 	const ROWS: usize = 300;
 	const FIRST_CHUNK: usize = 256;
@@ -181,12 +180,12 @@ mod time_across_chunks {
 			LayoutColumn {
 				name: "v".to_string(),
 				field_type: FieldType::from(ValueType::Int32),
-				slot: RowSlot::Overlay(0),
+				slot: overlay_slot(0),
 			},
 			LayoutColumn {
 				name: SystemColumn::Time.name().to_string(),
 				field_type: FieldType::from(ValueType::Option(Box::new(ValueType::DateTime))),
-				slot: RowSlot::Overlay(1),
+				slot: overlay_slot(1),
 			},
 		]);
 		let rows: Vec<Row> = (0..ROWS)
@@ -222,7 +221,8 @@ mod time_across_chunks {
 
 	#[test]
 	fn a_result_whose_times_start_after_the_first_chunk_keeps_one_time_column() {
-		// A chunk with no time must not drop #time while a later chunk keeps it, or the chunks cannot be joined.
+		// A chunk with no time must not drop #time while a later chunk keeps it, or the chunks cannot be
+		// joined.
 		let result = collect(source(|index| index >= FIRST_CHUNK)).expect("chunks of one layout always join");
 
 		assert_eq!(result.num_rows(), ROWS);
@@ -236,6 +236,13 @@ mod time_across_chunks {
 		let result = collect(source(|_| false)).expect("the result collects");
 
 		assert_eq!(result.num_rows(), ROWS);
-		assert!(system_column(&result, SystemColumn::Time).is_none(), "no row carries a time, so #time is left out");
+		assert!(
+			system_column(&result, SystemColumn::Time).is_none(),
+			"no row carries a time, so #time is left out"
+		);
+	}
+
+	fn overlay_slot(index: usize) -> RowSlot {
+		RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 	}
 }

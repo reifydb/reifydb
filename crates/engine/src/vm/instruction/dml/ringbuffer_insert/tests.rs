@@ -3,6 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::RowBuilder,
+	layout::{LayoutColumn, RowLayout},
 	shape::{RowFamily, RowShape},
 	view::{Row, RowBase, RowSlot},
 };
@@ -32,10 +33,7 @@ use smallvec::{SmallVec, smallvec};
 use super::{InputFragments, Ring, RingBufferTarget, build_insert_ringbuffer_query_context, drive_ringbuffer_insert};
 use crate::vm::{
 	services::Services,
-	volcano::{
-		layout::{LayoutColumn, RowLayout},
-		query::{QueryContext, QueryNode},
-	},
+	volcano::query::{QueryContext, QueryNode},
 };
 
 struct NegativeZeroNode {

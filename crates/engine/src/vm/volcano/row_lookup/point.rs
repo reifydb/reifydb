@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{interface::resolved::object::ResolvedObject, key::row::RowKey};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -13,7 +13,6 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::RowLayout,
 	query::{QueryContext, QueryNode},
 	row_lookup::{fetched, get_object_id, lookup_rows},
 	scan::stored::StoredRows,

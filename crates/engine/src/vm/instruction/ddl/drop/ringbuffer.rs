@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::{
-	flow::operator::{LookupObject, OperatorDef},
-	value::batch::single_row,
-};
+use reifydb_core::flow::operator::{LookupObject, OperatorDef};
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropRingBufferNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::dependent::find_flow_dependents;
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_ringbuffer(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropRingBufferNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let Some(ringbuffer_id) = plan.ringbuffer_id else {
-		return single_row([
-			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("ringbuffer", Value::Utf8(plan.ringbuffer_name.text().to_string())),
-			("dropped", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["namespace", "ringbuffer", "dropped"],
+			vec![vec![
+				Value::Utf8(plan.namespace_name.text().to_string()),
+				Value::Utf8(plan.ringbuffer_name.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	};
 
 	let def = services.catalog.get_ringbuffer(&mut Transaction::Admin(txn), ringbuffer_id)?;
@@ -49,9 +49,12 @@ pub(crate) fn drop_ringbuffer(
 
 	services.catalog.drop_ringbuffer(txn, def)?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-		("ringbuffer", Value::Utf8(plan.ringbuffer_name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "ringbuffer", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace_name.text().to_string()),
+			Value::Utf8(plan.ringbuffer_name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

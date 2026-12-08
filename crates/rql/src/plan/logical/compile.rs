@@ -25,7 +25,7 @@ use tracing::instrument;
 use crate::{
 	expression::ExpressionCompiler,
 	plan::logical::{
-		AssignValue, Compiler, LogicalPlan, MapNode, PipelineNode, VariableSourceNode,
+		AssignValue, Compiler, LogicalPlan, MapNode, PipelineNode, ScalarNode, VariableSourceNode,
 		control::AssignNode,
 		create::node::{MigrateNode, RollbackMigrationNode, RunTestsNode},
 		function,
@@ -50,7 +50,7 @@ impl<'bump> Compiler<'bump> {
 		if has_pipes && ast_len > 1 {
 			let mut pipeline_nodes = BumpVec::with_capacity_in(ast_len, self.bump);
 			for node in ast_vec {
-				pipeline_nodes.push(self.compile_single(node, tx)?);
+				pipeline_nodes.push(self.compile_query_step(node, tx)?);
 			}
 			let mut result = BumpVec::with_capacity_in(1, self.bump);
 			result.push(LogicalPlan::Pipeline(PipelineNode {
@@ -61,9 +61,27 @@ impl<'bump> Compiler<'bump> {
 
 		let mut result = BumpVec::with_capacity_in(ast_len, self.bump);
 		for node in ast_vec {
-			result.push(self.compile_single(node, tx)?);
+			result.push(match ast_len {
+				1 => self.compile_single(node, tx)?,
+				_ => self.compile_query_step(node, tx)?,
+			});
 		}
 		Ok(result)
+	}
+
+	pub(crate) fn compile_query_step(
+		&self,
+		node: Ast<'bump>,
+		tx: &mut Transaction<'_>,
+	) -> Result<LogicalPlan<'bump>, ValueError> {
+		Ok(match self.compile_single(node, tx)? {
+			LogicalPlan::Scalar(ScalarNode::Expression(alias)) => LogicalPlan::Map(MapNode {
+				map: vec![Expression::Alias(alias)],
+				rql: String::new(),
+			}),
+			LogicalPlan::Scalar(ScalarNode::Variable(node)) => LogicalPlan::VariableSource(node),
+			plan => plan,
+		})
 	}
 
 	pub fn compile_single(
@@ -88,10 +106,8 @@ impl<'bump> Compiler<'bump> {
 			Ast::Continue(_) => Ok(LogicalPlan::Continue),
 			Ast::Let(node) => self.compile_let(node, tx),
 			Ast::Assign(node) => self.compile_assign(node, tx),
-			Ast::StatementExpression(node) => {
-				self.compile_scalar_as_map(BumpBox::into_inner(node.expression))
-			}
-			Ast::Prefix(node) => self.compile_scalar_as_map(Ast::Prefix(node)),
+			Ast::StatementExpression(node) => self.compile_scalar(BumpBox::into_inner(node.expression)),
+			Ast::Prefix(node) => self.compile_scalar(Ast::Prefix(node)),
 			Ast::Infix(infix_node) => match infix_node.operator {
 				InfixOperator::Assign(_) => self.compile_infix(infix_node),
 
@@ -134,7 +150,7 @@ impl<'bump> Compiler<'bump> {
 				| InfixOperator::TypeAscription(_)
 				| InfixOperator::In(_)
 				| InfixOperator::NotIn(_)
-				| InfixOperator::Contains(_) => self.compile_scalar_as_map(Ast::Infix(infix_node)),
+				| InfixOperator::Contains(_) => self.compile_scalar(Ast::Infix(infix_node)),
 
 				InfixOperator::AccessTable(_) | InfixOperator::AccessNamespace(_) => {
 					self.compile_infix(infix_node)
@@ -162,12 +178,12 @@ impl<'bump> Compiler<'bump> {
 			}
 			.into()),
 
-			Ast::Literal(_) => self.compile_scalar_as_map(node),
+			Ast::Literal(_) => self.compile_scalar(node),
 			Ast::Variable(var) => {
 				let name = var.token.fragment;
-				Ok(LogicalPlan::VariableSource(VariableSourceNode {
+				Ok(LogicalPlan::Scalar(ScalarNode::Variable(VariableSourceNode {
 					name,
-				}))
+				})))
 			}
 
 			Ast::CallFunction(call_node) => {
@@ -176,7 +192,7 @@ impl<'bump> Compiler<'bump> {
 				{
 					self.compile_call_function(call_node)
 				} else {
-					self.compile_scalar_as_map(Ast::CallFunction(call_node))
+					self.compile_scalar(Ast::CallFunction(call_node))
 				}
 			}
 			Ast::Block(_) => Err(AstError::UnsupportedAstNode {
@@ -197,7 +213,7 @@ impl<'bump> Compiler<'bump> {
 				role: node.role,
 				user: node.user,
 			})),
-			Ast::Identity(_) | Ast::Require(_) => self.compile_scalar_as_map(node),
+			Ast::Identity(_) | Ast::Require(_) => self.compile_scalar(node),
 			Ast::Migrate(node) => Ok(LogicalPlan::Migrate(MigrateNode {
 				target: node.target,
 			})),
@@ -229,7 +245,7 @@ impl<'bump> Compiler<'bump> {
 		}
 	}
 
-	pub(crate) fn compile_scalar_as_map(&self, scalar_node: Ast<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
+	pub(crate) fn compile_scalar(&self, scalar_node: Ast<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {
 		let fragment = scalar_node.token().fragment.to_owned();
 		let expr = ExpressionCompiler::compile(scalar_node)?;
 		let alias_expr = AliasExpression {
@@ -238,10 +254,7 @@ impl<'bump> Compiler<'bump> {
 			fragment,
 		};
 
-		Ok(LogicalPlan::Map(MapNode {
-			map: vec![Expression::Alias(alias_expr)],
-			rql: String::new(),
-		}))
+		Ok(LogicalPlan::Scalar(ScalarNode::Expression(alias_expr)))
 	}
 
 	fn compile_infix(&self, node: AstInfix<'bump>) -> Result<LogicalPlan<'bump>, ValueError> {

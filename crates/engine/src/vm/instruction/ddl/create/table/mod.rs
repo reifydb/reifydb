@@ -1,37 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::{catalog::table::TableToCreate, store::row_settings::create::create_row_settings};
 use reifydb_core::{
 	interface::catalog::{change::CatalogTrackTableChangeOperations, storage::StorageId},
 	row::RowSettings,
-	value::batch::single_row,
 };
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::CreateTableNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::sumtype::expand_sumtype_columns;
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_table(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateTableNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if let Some(existing) = services.catalog.find_table_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.def().id(),
 		plan.table.text(),
 	)? && plan.if_not_exists
 	{
-		return single_row([
-			("id", Value::Uint64(existing.id.0)),
-			("namespace", Value::Utf8(plan.namespace.name().to_string())),
-			("table", Value::Utf8(plan.table.text().to_string())),
-			("created", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["id", "namespace", "table", "created"],
+			vec![vec![
+				Value::Uint64(existing.id.0),
+				Value::Utf8(plan.namespace.name().to_string()),
+				Value::Utf8(plan.table.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	}
 
 	let columns = expand_sumtype_columns(services, txn, plan.columns)?;
@@ -61,12 +63,15 @@ pub(crate) fn create_table(
 
 	txn.track_table_created(table.clone())?;
 
-	single_row([
-		("id", Value::Uint64(table.id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("table", Value::Utf8(plan.table.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "table", "created"],
+		vec![vec![
+			Value::Uint64(table.id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.table.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }
 
 #[cfg(test)]

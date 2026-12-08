@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::value_type::ValueType;
+use reifydb_value::{error::ValueError, value::value_type::ValueType};
 use thiserror::Error;
 
 #[derive(Debug, Error, PartialEq)]
@@ -20,6 +20,9 @@ pub enum EncodeError {
 
 	#[error("compression failed: {0}")]
 	Compression(String),
+
+	#[error(transparent)]
+	Value(#[from] ValueError),
 }
 
 #[derive(Debug, Error, PartialEq)]

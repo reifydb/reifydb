@@ -3,21 +3,15 @@
 
 use std::{cell::RefCell, collections::HashMap, mem::take, sync::Arc};
 
-use arrow_array::{ArrayRef, new_empty_array};
+use arrow_array::new_empty_array;
 use arrow_schema::{FieldRef, Schema, SchemaRef};
 use reifydb_catalog::catalog::procedure::ResolvedProcedure;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression},
 	interface::catalog::procedure::Procedure,
 	internal_error,
-	value::{
-		batch::{
-			batch,
-			scalar::{is_scalar, scalar_value},
-		},
-		column::{factory::none, nulls::split_nulls},
-	},
+	value::column::nulls::split_nulls,
 };
 use reifydb_evaluate::{
 	error::{EvaluateError, typing_cycle_of},
@@ -25,13 +19,9 @@ use reifydb_evaluate::{
 		context::EvalContext,
 		udf_extract::{ExtractedUdf, extract_udf_calls},
 	},
-	stack::{
-		BodyTyper, Callable, SymbolTable, Variable, infer_return_type, strip_dollar_prefix, widen_integers,
-	},
-	tree::ResolvedExpr,
+	stack::{BodyTyper, Callable, Variable, infer_return_type, strip_dollar_prefix, widen_integers},
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::{
 	compiler::{CompilationResult, Compiled},
 	instruction::Instruction,
@@ -47,10 +37,9 @@ use reifydb_value::{
 		column_view::ColumnView,
 		constraint::TypeConstraint,
 		frame::frame::Frame,
-		system_columns::user_columns,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, to_field},
+			field::{FieldType, to_field},
 		},
 	},
 };
@@ -61,17 +50,15 @@ use crate::{
 	vm::{
 		exec::call::{
 			collect_call_result,
-			return_column::{
-				cast_to_declared_return_type, cast_to_parameter_type, check_arity,
-				declared_return_column,
-			},
+			return_column::{cast_value_to_parameter_type, check_arity, declared_return_value},
 		},
-		vm::{EMPTY_PARAMS, UdfCall, Vm},
+		vm::{EMPTY_PARAMS, Vm},
 		volcano::{
-			border::collect_batch,
 			compile::{Typing, plan_layout},
-			layout::{RowExpr, RowLayout, overlay_row},
+			layout::{RowExpr, overlay_row},
 			query::{QueryContext, QueryNode, eval_context_from_query},
+			udf_inline::Inliner,
+			udf_splice::splice_columns,
 		},
 	},
 };
@@ -115,9 +102,7 @@ fn assume(assumed: &ValueType) -> bool {
 }
 
 fn in_fixpoint(name: &str) -> bool {
-	TYPING.with(|typing| {
-		typing.borrow().last().is_some_and(|frame| frame.name == name && frame.assumed.is_some())
-	})
+	TYPING.with(|typing| typing.borrow().last().is_some_and(|frame| frame.name == name && frame.assumed.is_some()))
 }
 
 fn typed_once(
@@ -184,8 +169,13 @@ struct BoundUdfCall {
 	udf: ExtractedUdf,
 	return_type: TypeConstraint,
 	args: Vec<RowExpr>,
-	arg_layout: RowLayout,
-	vectorizable: bool,
+	parameter_types: Vec<FieldType>,
+}
+
+struct BoundCalls {
+	calls: Vec<BoundUdfCall>,
+	result_types: Vec<FieldType>,
+	spliced: Vec<(String, Expression)>,
 }
 
 pub(crate) struct UdfEvalNode {
@@ -198,12 +188,12 @@ pub(crate) struct UdfEvalNode {
 
 impl UdfEvalNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::compile")]
-	pub fn new(
+	fn new(
 		input: Box<dyn QueryNode>,
 		udf_calls: Vec<ExtractedUdf>,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
-	) -> Result<Self, ValueError> {
+	) -> Result<(Box<dyn QueryNode>, Vec<(String, Expression)>), ValueError> {
 		for udf in &udf_calls {
 			check_arity(&udf.callable.parameters, udf.arg_expressions.len(), &udf.name, &udf.fragment)?;
 		}
@@ -214,19 +204,29 @@ impl UdfEvalNode {
 			.map(|column| (column.name.clone(), column.field_type.clone()))
 			.collect();
 		let names: Vec<String> = udf_calls.iter().map(|udf| udf.result_column.text().to_string()).collect();
-		let (calls, result_types, unbound) = match bind_calls(udf_calls, &columns, &context, rx) {
-			Ok((calls, types)) => (calls, types, None),
+		let (calls, spliced, unbound) = match bind_calls(udf_calls, &columns, &context, rx) {
+			Ok(bound) => {
+				let names = bound.calls.iter().map(|call| call.udf.result_column.text().to_string());
+				columns.extend(names.zip(bound.result_types));
+				(bound.calls, bound.spliced, None)
+			}
 			Err(error) if typing_cycle_of(&error).is_some() => return Err(error),
-			Err(error) => (Vec::new(), vec![FieldType::default(); names.len()], Some(error)),
+			Err(error) => {
+				columns.extend(names.into_iter().map(|name| (name, FieldType::default())));
+				(Vec::new(), Vec::new(), Some(error))
+			}
 		};
-		columns.extend(names.into_iter().zip(result_types));
-		Ok(Self {
+		if calls.is_empty() && unbound.is_none() {
+			return Ok((input, spliced));
+		}
+		let node = Self {
 			input,
 			calls,
 			unbound,
 			layout: RowLayout::overlay(columns)?,
 			context,
-		})
+		};
+		Ok((Box::new(node), spliced))
 	}
 
 	pub fn wrap_if_needed(
@@ -252,7 +252,10 @@ impl UdfEvalNode {
 		} else {
 			let udf_names: Vec<String> =
 				all_udfs.iter().map(|u| u.result_column.text().to_string()).collect();
-			Ok((Box::new(UdfEvalNode::new(input, all_udfs, context.clone(), rx)?), rewritten, udf_names))
+			let (node, spliced) = UdfEvalNode::new(input, all_udfs, context.clone(), rx)?;
+			let rewritten =
+				rewritten.iter().map(|expression| splice_columns(expression, &spliced)).collect();
+			Ok((node, rewritten, udf_names))
 		}
 	}
 
@@ -260,133 +263,113 @@ impl UdfEvalNode {
 	fn call<'a>(&self, rx: &mut Transaction<'a>, call: &BoundUdfCall, current: &Row) -> Result<Value, ValueError> {
 		let mut values = Vec::with_capacity(call.args.len());
 		for arg in &call.args {
-			values.push(arg.eval(current, &self.context.statement)?);
+			values.push((arg.eval(current, &self.context.statement)?, arg.field_type()?));
 		}
-		let arguments = collect_batch(&call.arg_layout, &[overlay_row(values)])?;
 		let session = eval_context_from_query(&self.context);
-		let eval_ctx = session.with_eval(arguments.clone(), 1);
-		let mut arg_columns = Vec::with_capacity(call.args.len());
-		for ((field, array), parameter) in arguments
-			.schema_ref()
-			.fields()
-			.iter()
-			.zip(arguments.columns())
-			.zip(call.udf.callable.parameters.iter())
-		{
-			arg_columns.push(cast_to_parameter_type(&eval_ctx, parameter, (field.clone(), array.clone()))?);
+		let eval_ctx = session.with_eval_empty();
+		let mut arguments = Vec::with_capacity(values.len());
+		for ((value, argument_type), parameter) in values.into_iter().zip(call.udf.callable.parameters.iter()) {
+			arguments.push(cast_value_to_parameter_type(&eval_ctx, parameter, value, &argument_type)?);
 		}
-		let result = match call.vectorizable {
-			true => Self::run_vectorized(rx, &self.context, &eval_ctx, call, &arg_columns, 1)?,
-			false => Self::run_scalar(rx, &self.context, &eval_ctx, call, &arg_columns, 1)?,
-		};
-		Ok(ColumnView::try_from(&result)?.get_value(0))
+		let result = run_on_vm(rx, &self.context, &call.udf, arguments, &call.parameter_types)?;
+		declared_return_value(&eval_ctx, result, &call.return_type, &call.udf.name, &call.udf.fragment)
 	}
+}
 
-	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::vectorized")]
-	fn run_vectorized<'a>(
-		rx: &mut Transaction<'a>,
-		stored_ctx: &QueryContext,
-		eval_ctx: &EvalContext,
-		call: &BoundUdfCall,
-		arg_columns: &[(FieldRef, ArrayRef)],
-		row_count: usize,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let udf = &call.udf;
-		let mut func_symbols = stored_ctx.symbols.clone();
-		func_symbols.enter_scope();
-
-		for (cap_name, cap_var) in &udf.callable.captured {
-			func_symbols.set(cap_name.clone(), cap_var.clone(), true)?;
-		}
-
-		for (param, arg_col) in udf.callable.parameters.iter().zip(arg_columns.iter()) {
-			let param_name = strip_dollar_prefix(param.name.text()).to_string();
-			let col_var = Variable::columns(batch(vec![arg_col.clone()])?);
-			func_symbols.set(param_name, col_var, true)?;
-		}
-
-		let mut vm = Vm::with_batch_size_from_services(
-			func_symbols,
-			row_count,
-			UdfCall {
-				fragment: udf.fragment.clone(),
-				return_type: udf.callable.return_type.clone(),
-			},
-			&stored_ctx.services,
-			&EMPTY_PARAMS,
-			stored_ctx.identity,
-		);
-		let mut func_result: Vec<Frame> = Vec::new();
-		vm.run(&stored_ctx.services, rx, &udf.callable.body, &mut func_result)?;
-
-		let result_var = collect_call_result(&mut vm, &mut func_result);
-		let first = match &result_var {
-			Variable::Columns {
-				batch: c,
-				..
-			} => user_columns(c).next().map(|(field, array)| (field.clone(), array.clone())),
-			_ => None,
-		};
-		let column = first.unwrap_or_else(|| none(udf.result_column.text(), row_count));
-		cast_to_declared_return_type(
-			eval_ctx,
-			&ColumnView::try_from(&column)?,
-			&call.return_type,
-			&udf.name,
-			&udf.fragment,
-		)
+#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::vm")]
+fn run_on_vm(
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+	udf: &ExtractedUdf,
+	arguments: Vec<Value>,
+	parameter_types: &[FieldType],
+) -> Result<Value, ValueError> {
+	let mut symbols = context.symbols.clone();
+	symbols.enter_scope();
+	for (name, variable) in &udf.callable.captured {
+		symbols.set(name.clone(), variable.clone(), true)?;
 	}
+	for ((parameter, value), field_type) in udf.callable.parameters.iter().zip(arguments).zip(parameter_types) {
+		let name = strip_dollar_prefix(parameter.name.text()).to_string();
+		symbols.set(name, Variable::typed_scalar(value, field_type.clone()), true)?;
+	}
+	let mut vm = Vm::from_services(symbols, &context.services, &EMPTY_PARAMS, context.identity);
+	let mut emitted: Vec<Frame> = Vec::new();
+	vm.run(&context.services, rx, &udf.callable.body, &mut emitted)?;
+	Ok(returned_value(collect_call_result(&mut vm, &mut emitted)?))
+}
 
-	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::scalar")]
-	fn run_scalar<'a>(
-		rx: &mut Transaction<'a>,
-		stored_ctx: &QueryContext,
-		eval_ctx: &EvalContext,
-		call: &BoundUdfCall,
-		arg_columns: &[(FieldRef, ArrayRef)],
-		row_count: usize,
-	) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let udf = &call.udf;
-		let mut results: Vec<Value> = Vec::with_capacity(row_count);
-		let arg_views = arg_columns.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
-		let mut func_symbols = stored_ctx.symbols.clone();
-
-		for row_idx in 0..row_count {
-			func_symbols.enter_scope();
-
-			for (cap_name, cap_var) in &udf.callable.captured {
-				func_symbols.set(cap_name.clone(), cap_var.clone(), true)?;
-			}
-
-			for (param, arg_col) in udf.callable.parameters.iter().zip(arg_views.iter()) {
-				let param_name = strip_dollar_prefix(param.name.text()).to_string();
-				let value = arg_col.get_value(row_idx);
-				func_symbols.set(param_name, Variable::scalar(value), true)?;
-			}
-
-			let mut vm = Vm::from_services(
-				func_symbols,
-				&stored_ctx.services,
-				&EMPTY_PARAMS,
-				stored_ctx.identity,
-			);
-			let mut func_result: Vec<Frame> = Vec::new();
-			vm.run(&stored_ctx.services, rx, &udf.callable.body, &mut func_result)?;
-			let result_var = collect_call_result(&mut vm, &mut func_result);
-			let result = match result_var {
-				Variable::Columns {
-					batch: c,
-				} if is_scalar(&c) => scalar_value(&c)?,
+fn returned_value(result: Variable) -> Value {
+	match result {
+		Variable::Scalar {
+			value,
+			..
+		} => value,
+		Variable::Rows {
+			layout,
+			rows,
+		} => {
+			let mut users = layout.user_columns();
+			match (users.next(), users.next(), rows.as_slice()) {
+				(Some(column), None, [row]) => row.value(column.slot),
 				_ => Value::none(),
-			};
-
-			func_symbols = vm.symbols;
-			let _ = func_symbols.exit_scope();
-			results.push(result);
+			}
 		}
-
-		declared_return_column(eval_ctx, results, &call.return_type, &udf.name, &udf.fragment)
+		_ => Value::none(),
 	}
+}
+
+fn parameter_type(parameter: &FunctionParameter, argument: &FieldType) -> FieldType {
+	let Some(declared) = &parameter.type_constraint else {
+		return argument.clone();
+	};
+	let declared = declared.get_type();
+	let optional = !matches!(&argument.value_type, Some(value_type) if !value_type.is_option());
+	match optional && !declared.is_option() {
+		true => FieldType::from(ValueType::Option(Box::new(declared))),
+		false => FieldType::from(declared),
+	}
+}
+
+fn return_type_of(
+	udf: &ExtractedUdf,
+	arg_types: &[ValueType],
+	context: &QueryContext,
+	rx: &mut Transaction<'_>,
+	eval_ctx: &EvalContext,
+) -> Result<TypeConstraint, ValueError> {
+	match &udf.callable.return_type {
+		Some(declared) => Ok(declared.clone()),
+		None => Ok(TypeConstraint::unconstrained(typed_once(&udf.name, &udf.fragment, || {
+			infer_return_type(
+				&udf.callable,
+				arg_types,
+				eval_ctx,
+				&mut QueryTyper::new(context, rx, &udf.name, &udf.fragment),
+			)
+		})?)),
+	}
+}
+
+fn body_fits(
+	expression: &Expression,
+	udf: &ExtractedUdf,
+	parameter_types: &[FieldType],
+	return_type: &TypeConstraint,
+	eval_ctx: &EvalContext,
+) -> Result<bool, ValueError> {
+	let layout = RowLayout::overlay(
+		udf.callable
+			.parameters
+			.iter()
+			.map(|parameter| strip_dollar_prefix(parameter.name.text()).to_string())
+			.zip(parameter_types.iter().cloned()),
+	)?;
+	let tree = match RowExpr::bind(expression, &layout, eval_ctx) {
+		Ok(tree) => tree,
+		Err(_) => return Ok(false),
+	};
+	Ok(tree.field_type()? == FieldType::from(return_type.get_type()))
 }
 
 fn bind_calls(
@@ -394,13 +377,16 @@ fn bind_calls(
 	input_columns: &[(String, FieldType)],
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
-) -> Result<(Vec<BoundUdfCall>, Vec<FieldType>), ValueError> {
+) -> Result<BoundCalls, ValueError> {
 	let session = eval_context_from_query(context);
 	let eval_ctx = session.with_eval_empty();
 	let mut calls = Vec::with_capacity(udf_calls.len());
 	let mut visible_columns = input_columns.to_vec();
 	let mut result_types = Vec::with_capacity(udf_calls.len());
-	for udf in udf_calls {
+	let mut spliced: Vec<(String, Expression)> = Vec::new();
+	for mut udf in udf_calls {
+		udf.arg_expressions =
+			udf.arg_expressions.iter().map(|expression| splice_columns(expression, &spliced)).collect();
 		let visible = RowLayout::overlay(visible_columns.iter().cloned())?;
 		let args = udf
 			.arg_expressions
@@ -408,37 +394,59 @@ fn bind_calls(
 			.map(|expression| RowExpr::bind(expression, &visible, &eval_ctx))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		let arg_types = args.iter().map(RowExpr::field_type).collect::<Result<Vec<_>, ValueError>>()?;
-		let return_type = match &udf.callable.return_type {
-			Some(declared) => declared.clone(),
-			None => {
-				let value_types = arg_types
-					.iter()
-					.map(|field_type| field_type.value_type.clone().unwrap_or(ValueType::Any))
-					.collect::<Vec<_>>();
-				TypeConstraint::unconstrained(typed_once(&udf.name, &udf.fragment, || {
-					infer_return_type(
-						&udf.callable,
-						&value_types,
-						&eval_ctx,
-						&mut QueryTyper::new(context, rx, &udf.name, &udf.fragment),
-					)
-				})?)
-			}
-		};
+		let value_types = arg_types
+			.iter()
+			.map(|field_type| field_type.value_type.clone().unwrap_or(ValueType::Any))
+			.collect::<Vec<_>>();
+		let return_type = return_type_of(&udf, &value_types, context, rx, &eval_ctx)?;
+		let parameter_types = udf
+			.callable
+			.parameters
+			.iter()
+			.zip(&arg_types)
+			.map(|(parameter, argument)| parameter_type(parameter, argument))
+			.collect::<Vec<_>>();
+		if let Some(expression) = splice(&udf, &parameter_types, &return_type, context, rx, &eval_ctx)? {
+			spliced.push((udf.result_column.text().to_string(), expression));
+			continue;
+		}
 		let result_type = FieldType::from(return_type.get_type());
-		let arg_layout = RowLayout::overlay(args.iter().map(|arg| arg.name().to_string()).zip(arg_types))?;
-		let vectorizable = is_vectorizable(&udf.callable.body, &context.services.routines, &context.symbols);
 		visible_columns.push((udf.result_column.text().to_string(), result_type.clone()));
 		result_types.push(result_type);
 		calls.push(BoundUdfCall {
 			udf,
 			return_type,
 			args,
-			arg_layout,
-			vectorizable,
+			parameter_types,
 		});
 	}
-	Ok((calls, result_types))
+	Ok(BoundCalls {
+		calls,
+		result_types,
+		spliced,
+	})
+}
+
+fn splice(
+	udf: &ExtractedUdf,
+	parameter_types: &[FieldType],
+	return_type: &TypeConstraint,
+	context: &QueryContext,
+	rx: &mut Transaction<'_>,
+	eval_ctx: &EvalContext,
+) -> Result<Option<Expression>, ValueError> {
+	if udf.callable.return_type.is_some()
+		|| udf.callable.parameters.iter().any(|parameter| parameter.type_constraint.is_some())
+	{
+		return Ok(None);
+	}
+	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.name, &udf.callable)? else {
+		return Ok(None);
+	};
+	if !body_fits(&body, udf, parameter_types, return_type, eval_ctx)? {
+		return Ok(None);
+	}
+	Inliner::new(context, rx, &udf.fragment).spliced(&udf.name, &udf.callable, udf.arg_expressions.clone())
 }
 
 impl QueryNode for UdfEvalNode {
@@ -461,61 +469,6 @@ impl QueryNode for UdfEvalNode {
 		}
 		Ok(Some(overlay_row(values)))
 	}
-}
-
-fn returns_void_early(instructions: &[Instruction]) -> bool {
-	instructions.iter().enumerate().any(|(idx, instr)| {
-		matches!(instr, Instruction::ReturnVoid)
-			&& instructions[idx + 1..].iter().any(|rest| !matches!(rest, Instruction::Halt))
-	})
-}
-
-pub(crate) fn is_vectorizable(instructions: &[Instruction], routines: &Routines, symbols: &SymbolTable) -> bool {
-	if returns_void_early(instructions) {
-		return false;
-	}
-
-	instructions.iter().all(|instr| {
-		if let Instruction::Call {
-			name,
-			..
-		} = instr
-		{
-			return runs_over_columns(name.text(), routines, symbols);
-		}
-		matches!(
-			instr,
-			Instruction::PushConst(_)
-				| Instruction::PushNone | Instruction::Pop
-				| Instruction::Dup | Instruction::LoadVar(_)
-				| Instruction::StoreVar(_) | Instruction::DeclareVar(_)
-				| Instruction::FieldAccess { .. }
-				| Instruction::Add | Instruction::Sub
-				| Instruction::Mul | Instruction::Div
-				| Instruction::Rem | Instruction::Negate
-				| Instruction::LogicNot | Instruction::CmpEq
-				| Instruction::CmpNe | Instruction::CmpLt
-				| Instruction::CmpLe | Instruction::CmpGt
-				| Instruction::CmpGe | Instruction::LogicAnd
-				| Instruction::LogicOr | Instruction::LogicXor
-				| Instruction::Between | Instruction::InList { .. }
-				| Instruction::Cast(_) | Instruction::Jump(_)
-				| Instruction::JumpIfFalsePop(_)
-				| Instruction::JumpIfTruePop(_)
-				| Instruction::EnterScope(_) | Instruction::ExitScope
-				| Instruction::ReturnValue | Instruction::ReturnVoid
-				| Instruction::DefineFunction(_)
-				| Instruction::DefineClosure(_)
-				| Instruction::Nop | Instruction::Halt
-		)
-	})
-}
-
-fn runs_over_columns(name: &str, routines: &Routines, symbols: &SymbolTable) -> bool {
-	symbols.resolve_callable(name).is_some()
-		|| (routines.get_function(name).is_some_and(|function| !function.changes_row_count())
-			&& routines.get_procedure(name).is_none()
-			&& routines.get_generator_function(name).is_none())
 }
 
 fn named_after(original: &Expression, rewritten: Expression, udfs: &[ExtractedUdf]) -> Expression {
@@ -552,62 +505,53 @@ pub(crate) fn evaluate_udfs_no_input(
 	}
 
 	let session = eval_context_from_query(ctx);
+	let no_columns = RowLayout::empty();
 	let mut columns = Vec::with_capacity(all_udfs.len());
 	let mut values = Vec::with_capacity(all_udfs.len());
+	let mut spliced: Vec<(String, Expression)> = Vec::new();
 
-	for udf in &all_udfs {
+	for mut udf in all_udfs {
 		check_arity(&udf.callable.parameters, udf.arg_expressions.len(), &udf.name, &udf.fragment)?;
-		let mut func_symbols = ctx.symbols.clone();
-		func_symbols.enter_scope();
-
-		for (cap_name, cap_var) in &udf.callable.captured {
-			func_symbols.set(cap_name.clone(), cap_var.clone(), true)?;
-		}
-
+		udf.arg_expressions =
+			udf.arg_expressions.iter().map(|expression| splice_columns(expression, &spliced)).collect();
+		let eval_ctx = session.with_eval_empty();
+		let mut args = Vec::with_capacity(udf.arg_expressions.len());
 		let mut arg_types = Vec::with_capacity(udf.arg_expressions.len());
-		for (param, arg_expr) in udf.callable.parameters.iter().zip(udf.arg_expressions.iter()) {
-			let eval_ctx = session.with_eval_empty();
-			let arg_col = ResolvedExpr::new(arg_expr.clone(), "udf_arg").evaluate(&eval_ctx)?;
-			arg_types.push(from_field(&arg_col.0)?.value_type.unwrap_or(ValueType::Any));
-			let cast = cast_to_parameter_type(&eval_ctx, param, arg_col)?;
-			let value = ColumnView::try_from(&cast)?.get_value(0);
-			let param_name = strip_dollar_prefix(param.name.text()).to_string();
-			func_symbols.set(param_name, Variable::scalar(value), true)?;
+		let mut parameter_types = Vec::with_capacity(udf.arg_expressions.len());
+		for (parameter, expression) in udf.callable.parameters.iter().zip(udf.arg_expressions.iter()) {
+			let arg = RowExpr::bind(expression, &no_columns, &eval_ctx)?;
+			let field_type = arg.field_type()?;
+			arg_types.push(field_type.value_type.clone().unwrap_or(ValueType::Any));
+			parameter_types.push(parameter_type(parameter, &field_type));
+			args.push(arg);
 		}
 
-		let mut vm = Vm::from_services(func_symbols, &ctx.services, &EMPTY_PARAMS, ctx.identity);
-		let mut func_result: Vec<Frame> = Vec::new();
-		vm.run(&ctx.services, rx, &udf.callable.body, &mut func_result)?;
-		let result_var = collect_call_result(&mut vm, &mut func_result);
-		let value = match result_var {
-			Variable::Columns {
-				batch: c,
-			} if is_scalar(&c) => scalar_value(&c)?,
-			_ => Value::none(),
+		let inlinable = Inliner::new(ctx, rx, &udf.fragment).body(&udf.name, &udf.callable)?.is_some();
+		let return_type = match inlinable {
+			true => Some(return_type_of(&udf, &arg_types, ctx, rx, &eval_ctx)?),
+			false => None,
 		};
-
-		let return_type = match &udf.callable.return_type {
-			Some(declared) => declared.clone(),
-			None => TypeConstraint::unconstrained(typed_once(&udf.name, &udf.fragment, || {
-				infer_return_type(
-					&udf.callable,
-					&arg_types,
-					&session.with_eval_empty(),
-					&mut QueryTyper::new(ctx, rx, &udf.name, &udf.fragment),
-				)
-			})?),
+		if let Some(return_type) = &return_type
+			&& let Some(expression) = splice(&udf, &parameter_types, return_type, ctx, rx, &eval_ctx)?
+		{
+			spliced.push((udf.result_column.text().to_string(), expression));
+			continue;
+		}
+		let mut arguments = Vec::with_capacity(args.len());
+		for (parameter, arg) in udf.callable.parameters.iter().zip(&args) {
+			let value = arg.eval(&overlay_row(Vec::new()), &ctx.statement)?;
+			arguments.push(cast_value_to_parameter_type(&eval_ctx, parameter, value, &arg.field_type()?)?);
+		}
+		let value = run_on_vm(rx, ctx, &udf, arguments, &parameter_types)?;
+		let return_type = match return_type {
+			Some(return_type) => return_type,
+			None => return_type_of(&udf, &arg_types, ctx, rx, &eval_ctx)?,
 		};
-		let data = declared_return_column(
-			&session.with_eval_empty(),
-			vec![value],
-			&return_type,
-			&udf.name,
-			&udf.fragment,
-		)?;
-		values.push(ColumnView::try_from(&data)?.get_value(0));
+		values.push(declared_return_value(&eval_ctx, value, &return_type, &udf.name, &udf.fragment)?);
 		columns.push((udf.result_column.text().to_string(), FieldType::from(return_type.get_type())));
 	}
 
+	let rewritten = rewritten.iter().map(|expression| splice_columns(expression, &spliced)).collect();
 	Ok(Some((rewritten, RowLayout::overlay(columns)?, overlay_row(values))))
 }
 

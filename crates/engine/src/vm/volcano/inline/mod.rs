@@ -8,7 +8,7 @@ pub(crate) mod sumtype;
 use std::{collections::HashMap, mem, sync::Arc, vec::IntoIter};
 
 use arrow_array::RecordBatch;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::AliasExpression,
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
@@ -27,7 +27,6 @@ use crate::vm::volcano::{
 			rows_need_sumtype_expansion,
 		},
 	},
-	layout::RowLayout,
 	query::{QueryContext, QueryNode},
 };
 

@@ -3,9 +3,10 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::{bytes::RowBuilder, shape::RowShape, table::EncodedTableRowBuilder, view::Row};
+use reifydb_codec::row::{
+	bytes::RowBuilder, layout::RowLayout, shape::RowShape, table::EncodedTableRowBuilder, view::Row,
+};
 use reifydb_core::{
 	error::diagnostic::{
 		catalog::{namespace_not_found, table_not_found},
@@ -21,9 +22,8 @@ use reifydb_core::{
 		},
 		resolved::{ResolvedNamespace, object::ResolvedObject, table::ResolvedTable},
 	},
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::InsertTableNode;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -50,11 +50,13 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::table::{TableInsert, TableOperations},
 	vm::{
-		instruction::dml::{coerce::InputFragments, time::RowTime},
+		instruction::{
+			dml::{coerce::InputFragments, time::RowTime},
+			result::result_rows,
+		},
 		services::Services,
 		volcano::{
 			compile::compile,
-			layout::RowLayout,
 			query::{QueryContext, QueryNode, query_budget},
 		},
 	},
@@ -67,7 +69,7 @@ pub(crate) fn insert_table(
 	plan: InsertTableNode,
 	symbols: &mut SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let InsertTableNode {
 		input,
 		target,
@@ -294,10 +296,9 @@ fn validate_and_encode_input_rows(
 }
 
 #[inline]
-fn insert_table_result(namespace: &str, table: &str, inserted: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("table", Value::Utf8(table.to_string())),
-		("inserted", Value::Uint64(inserted)),
-	])
+fn insert_table_result(namespace: &str, table: &str, inserted: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "table", "inserted"],
+		vec![vec![Value::Utf8(namespace.to_string()), Value::Utf8(table.to_string()), Value::Uint64(inserted)]],
+	)
 }

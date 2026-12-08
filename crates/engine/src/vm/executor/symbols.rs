@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_core::value::batch::single_row;
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -10,6 +9,8 @@ use reifydb_value::{
 	params::Params,
 	value::{Value, identity::IdentityKind, value_type::ValueType},
 };
+
+use crate::vm::instruction::result::result_rows;
 
 pub(crate) fn populate_symbols(symbols: &mut SymbolTable, params: &Params) -> Result<(), ValueError> {
 	match params {
@@ -50,8 +51,7 @@ pub(crate) fn populate_identity(
 		for attribute in &attributes {
 			fields.push((attribute.name.clone(), Value::none_of(attribute.value_type.clone())));
 		}
-		let batch = single_row(fields.iter().map(|(name, value)| (name.as_str(), value.clone())))?;
-		symbols.set("identity".to_string(), Variable::columns(batch), false)?;
+		symbols.set("identity".to_string(), identity_rows(fields)?, false)?;
 		return Ok(());
 	}
 	if let Some(user) = catalog.find_identity(tx, identity)? {
@@ -73,8 +73,13 @@ pub(crate) fn populate_identity(
 				.unwrap_or_else(|| Value::none_of(attribute.value_type.clone()));
 			fields.push((attribute.name.clone(), value));
 		}
-		let batch = single_row(fields.iter().map(|(name, value)| (name.as_str(), value.clone())))?;
-		symbols.set("identity".to_string(), Variable::columns(batch), false)?;
+		symbols.set("identity".to_string(), identity_rows(fields)?, false)?;
 	}
 	Ok(())
+}
+
+fn identity_rows(fields: Vec<(String, Value)>) -> Result<Variable, ValueError> {
+	let (names, values): (Vec<String>, Vec<Value>) = fields.into_iter().unzip();
+	let names: Vec<&str> = names.iter().map(String::as_str).collect();
+	result_rows(&names, vec![values])
 }

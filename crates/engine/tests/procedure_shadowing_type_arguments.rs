@@ -4,7 +4,7 @@
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_value::value::frame::frame::Frame;
 
-const SCRIPT: &str = "let $duration = 'slow'; let $r = is::type('a', duration); map { r: $r }";
+const SCRIPT: &str = "let $duration = 'slow'; let $r = is::type('a', duration); from $r";
 
 fn r_text(frames: &[Frame]) -> Vec<String> {
 	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());

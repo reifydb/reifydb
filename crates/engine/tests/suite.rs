@@ -285,6 +285,8 @@ mod udf_call_without_alias;
 mod udf_declared_return_type;
 #[path = "udf_declared_return_type_paths.rs"]
 mod udf_declared_return_type_paths;
+#[path = "udf_inlined_matches_vm.rs"]
+mod udf_inlined_matches_vm;
 #[path = "udf_mixed_return_types.rs"]
 mod udf_mixed_return_types;
 #[path = "udf_mixed_return_types_paths.rs"]

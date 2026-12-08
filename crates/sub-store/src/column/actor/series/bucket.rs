@@ -15,8 +15,8 @@ use reifydb_core::{
 		catalog::{column_block::ColumnStats, series::Series, storage::StorageId},
 		resolved::{ResolvedNamespace, buffer::ResolvedSeries},
 	},
-	key::series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	internal_error,
+	key::series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	lifecycle::floor::QueryFloor,
 };
 use reifydb_engine::vm::volcano::{
@@ -265,9 +265,8 @@ fn without_sumtype_marks(batch: RecordBatch) -> Result<RecordBatch, ValueError> 
 	for field in schema.fields() {
 		let mut field_type = from_field(field)?;
 		match field_type.sumtype.take() {
-			Some(_) => fields.push(Arc::new(
-				to_field(field.name(), &field_type).with_nullable(field.is_nullable()),
-			)),
+			Some(_) => fields
+				.push(Arc::new(to_field(field.name(), &field_type).with_nullable(field.is_nullable()))),
 			None => fields.push(field.clone()),
 		}
 	}

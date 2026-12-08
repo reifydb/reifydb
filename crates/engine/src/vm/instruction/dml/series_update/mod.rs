@@ -5,9 +5,9 @@ pub(crate) mod keys;
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
+	layout::RowLayout,
 	series::{EncodedSeriesRow, EncodedSeriesRowBuilder},
 	shape::RowShape,
 	view::Row,
@@ -32,12 +32,9 @@ use reifydb_core::{
 	},
 	key::any::TaggedKey,
 	partition::PartitionError,
-	value::{
-		batch::{encoded::decode_cells, single_row},
-		column::builder::ColumnBuilder,
-	},
+	value::{batch::encoded::decode_cells, column::builder::ColumnBuilder},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
 use reifydb_rql::nodes::mutate::UpdateSeriesNode;
 use reifydb_runtime::context::statement::StatementContext;
@@ -67,17 +64,20 @@ use crate::{
 	policy::PolicyEvaluator,
 	transaction::operation::{series::moved_series_partitions, storage::DmlTransaction},
 	vm::{
-		instruction::dml::{
-			coerce::InputFragments,
-			series_update::keys::{
-				reject_series_row_key_assignment, series_key_slot, series_tag_slot, series_update_key,
+		instruction::{
+			dml::{
+				coerce::InputFragments,
+				series_update::keys::{
+					reject_series_row_key_assignment, series_key_slot, series_tag_slot,
+					series_update_key,
+				},
+				time::RowTime,
 			},
-			time::RowTime,
+			result::result_rows,
 		},
 		services::Services,
 		volcano::{
 			compile::compile,
-			layout::RowLayout,
 			query::{QueryContext, query_budget},
 		},
 	},
@@ -91,7 +91,7 @@ pub(crate) fn update_series(
 	params: Params,
 	symbols: &SymbolTable,
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let UpdateSeriesNode {
 		input,
 		target,
@@ -430,10 +430,9 @@ fn track_series_update_flow_change(
 }
 
 #[inline]
-fn update_series_result(namespace: &str, series: &str, updated: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("series", Value::Utf8(series.to_string())),
-		("updated", Value::Uint64(updated)),
-	])
+fn update_series_result(namespace: &str, series: &str, updated: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "series", "updated"],
+		vec![vec![Value::Utf8(namespace.to_string()), Value::Utf8(series.to_string()), Value::Uint64(updated)]],
+	)
 }

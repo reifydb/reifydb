@@ -10,12 +10,12 @@ use crate::{
 	row::{
 		bytes::{EncodedRowBuilder, internal::Internal},
 		shape::{Inner, RowShape},
-		view::{OVERLAY_INLINE_CAP, Row, RowSlot},
+		view::{OVERLAY_INLINE_CAP, Row, RowOverlayIndex, RowSlot},
 	},
 };
 
 pub fn encode_rows(shape: &RowShape, rows: &[Row]) -> Result<Vec<u8>, EncodeError> {
-	let encoded: Vec<Vec<u8>> = rows.iter().map(|row| encode_row(shape, row)).collect();
+	let encoded = rows.iter().map(|row| encode_row(shape, row)).collect::<Result<Vec<Vec<u8>>, EncodeError>>()?;
 	let inner: &Inner = shape;
 	to_allocvec(&(inner, encoded)).map_err(|error| EncodeError::Serialization(error.to_string()))
 }
@@ -28,10 +28,10 @@ pub fn decode_rows(bytes: &[u8]) -> Result<(RowShape, Vec<Row>), DecodeError> {
 	Ok((shape, rows))
 }
 
-fn encode_row(shape: &RowShape, row: &Row) -> Vec<u8> {
+fn encode_row(shape: &RowShape, row: &Row) -> Result<Vec<u8>, EncodeError> {
 	let mut builder = EncodedRowBuilder::zeroed(shape.total_static_size());
 	for (index, field) in shape.fields().iter().enumerate() {
-		let slot = RowSlot::Overlay(index as u16);
+		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(index)?);
 		match field.constraint.get_type().inner_type() {
 			ValueType::Utf8 => match row.utf8(slot) {
 				Some(text) => shape.set_utf8(&mut builder, index, text),
@@ -40,7 +40,7 @@ fn encode_row(shape: &RowShape, row: &Row) -> Vec<u8> {
 			_ => shape.set_value(&mut builder, index, &row.value(slot)),
 		}
 	}
-	builder.take_buffer()
+	Ok(builder.take_buffer())
 }
 
 fn decode_row(shape: &RowShape, bytes: &[u8]) -> Result<Row, DecodeError> {

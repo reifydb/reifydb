@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
+use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::bytes::EncodedBytes;
@@ -14,8 +14,8 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::batch::single_row,
 };
+use reifydb_evaluate::stack::Variable;
 use reifydb_flow::writer::series::update_series_metadata_for_insert;
 use reifydb_transaction::{error::TransactionError, transaction::Transaction};
 use reifydb_value::{
@@ -24,7 +24,7 @@ use reifydb_value::{
 };
 use smallvec::smallvec;
 
-use crate::vm::instruction::dml::returning::with_series_stamps;
+use crate::vm::instruction::{dml::returning::with_series_stamps, result::result_rows};
 
 pub(crate) fn track_series_insert_flow_change(
 	txn: &mut Transaction<'_>,
@@ -80,10 +80,13 @@ pub(crate) fn write_inserted_series_metadata(
 }
 
 #[inline]
-pub(crate) fn insert_series_result(namespace: &str, series: &str, inserted: u64) -> Result<RecordBatch, ValueError> {
-	single_row([
-		("namespace", Value::Utf8(namespace.to_string())),
-		("series", Value::Utf8(series.to_string())),
-		("inserted", Value::Uint64(inserted)),
-	])
+pub(crate) fn insert_series_result(namespace: &str, series: &str, inserted: u64) -> Result<Variable, ValueError> {
+	result_rows(
+		&["namespace", "series", "inserted"],
+		vec![vec![
+			Value::Utf8(namespace.to_string()),
+			Value::Utf8(series.to_string()),
+			Value::Uint64(inserted),
+		]],
+	)
 }

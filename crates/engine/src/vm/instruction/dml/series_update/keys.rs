@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	expression::Expression,
 	interface::catalog::{namespace::Namespace, series::Series},
@@ -10,10 +13,7 @@ use reifydb_core::{
 use reifydb_rql::query::QueryPlan;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
-use crate::{
-	error::EngineError,
-	vm::{instruction::dml::coerce::series_key, volcano::layout::RowLayout},
-};
+use crate::{error::EngineError, vm::instruction::dml::coerce::series_key};
 
 pub(crate) fn reject_series_row_key_assignment(
 	namespace: &Namespace,

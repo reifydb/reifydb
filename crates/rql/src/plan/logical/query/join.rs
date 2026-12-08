@@ -224,11 +224,11 @@ impl<'bump> Compiler<'bump> {
 				unresolved = unresolved.with_alias(*alias);
 				resolve_join_plan(&self.catalog, tx, &unresolved)?
 			}
-			other => self.compile_single(other, tx)?,
+			other => self.compile_query_step(other, tx)?,
 		};
 
 		let remaining: Vec<LogicalPlan<'bump>> =
-			nodes.map(|node| self.compile_single(node, tx)).collect::<Result<_, ValueError>>()?;
+			nodes.map(|node| self.compile_query_step(node, tx)).collect::<Result<_, ValueError>>()?;
 
 		let mut result = BumpVec::with_capacity_in(1, self.bump);
 		if remaining.is_empty() {

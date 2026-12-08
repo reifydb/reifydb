@@ -5,6 +5,7 @@ mod check;
 
 use reifydb_value::{
 	encoding::RowField,
+	error::{Diagnostic, ValueError},
 	value::{
 		Value,
 		date::Date,
@@ -32,13 +33,40 @@ const BASE_COUNT_MAX: usize = u8::MAX as usize + 1;
 
 const OVERLAY_COUNT_MAX: usize = u16::MAX as usize + 1;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RowOverlayIndex(u16);
+
+impl RowOverlayIndex {
+	pub const FIRST: RowOverlayIndex = RowOverlayIndex(0);
+}
+
+impl TryFrom<usize> for RowOverlayIndex {
+	type Error = ValueError;
+
+	fn try_from(index: usize) -> Result<Self, Self::Error> {
+		u16::try_from(index).map(RowOverlayIndex).map_err(|_| {
+			ValueError(Box::new(Diagnostic {
+				code: "INTERNAL_ERROR".to_string(),
+				message: format!("overlay index {} is past what a row slot can name", index),
+				..Diagnostic::default()
+			}))
+		})
+	}
+}
+
+impl From<RowOverlayIndex> for usize {
+	fn from(index: RowOverlayIndex) -> Self {
+		usize::from(index.0)
+	}
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowSlot {
 	Base {
 		base: u8,
 		index: u16,
 	},
-	Overlay(u16),
+	Overlay(RowOverlayIndex),
 	Header {
 		base: u8,
 		value: RowHeader,

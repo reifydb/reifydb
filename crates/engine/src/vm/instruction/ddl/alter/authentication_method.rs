@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::{AlterAuthenticationMethodNode, AlterMethodTtl};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::vm::{
-	instruction::ddl::create::authentication_method::{check_promote_guest, configure_method, registered_provider},
+	instruction::{
+		ddl::create::authentication_method::{check_promote_guest, configure_method, registered_provider},
+		result::result_rows,
+	},
 	services::Services,
 };
 
@@ -16,7 +18,7 @@ pub(crate) fn alter_authentication_method(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: AlterAuthenticationMethodNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let name = plan.name.text();
 	let mut method =
 		services.catalog.get_authentication_method_by_name(&mut Transaction::Admin(&mut *txn), name)?;
@@ -35,5 +37,5 @@ pub(crate) fn alter_authentication_method(
 
 	services.catalog.alter_authentication_method(txn, method)?;
 
-	single_row([("method", Value::Utf8(name.to_string())), ("altered", Value::Bool(true))])
+	result_rows(&["method", "altered"], vec![vec![Value::Utf8(name.to_string()), Value::Bool(true)]])
 }

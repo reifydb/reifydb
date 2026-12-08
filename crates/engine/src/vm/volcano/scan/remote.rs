@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 #[cfg(not(reifydb_single_threaded))]
 use std::sync::Arc;
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_core::internal_error;
 #[cfg(not(reifydb_single_threaded))]
@@ -17,15 +17,10 @@ use reifydb_value::error::ValueError;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::{params::Params, value::Value};
 use tracing::instrument;
-#[cfg(not(reifydb_single_threaded))]
-use {reifydb_core::value::batch::scalar::is_scalar, reifydb_core::value::batch::scalar::scalar_value};
 
 #[cfg(not(reifydb_single_threaded))]
 use crate::vm::volcano::border::split_batch;
-use crate::vm::volcano::{
-	layout::RowLayout,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 pub(crate) struct RemoteFetchNode {
 	layout: RowLayout,
@@ -49,11 +44,8 @@ impl RemoteFetchNode {
 		if let Some(ref registry) = ctx.services.remote_registry {
 			let mut named_params: HashMap<String, Value> = HashMap::new();
 			for var_name in &variable_names {
-				if let Some(Variable::Columns {
-					batch,
-				}) = ctx.symbols.get(var_name) && is_scalar(batch)
-				{
-					named_params.insert(var_name.clone(), scalar_value(batch)?);
+				if let Some((value, _)) = ctx.symbols.get(var_name).and_then(Variable::as_scalar) {
+					named_params.insert(var_name.clone(), value.clone());
 				}
 			}
 

@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
+use reifydb_value::value::{Value, value_type::ValueType};
+
+use super::*;
+
+fn value_type(variable: &Variable, column: usize) -> Option<ValueType> {
+	let (layout, _) = variable.as_rows().unwrap();
+	layout.columns()[column].field_type.value_type.clone()
+}
+
+#[test]
+fn a_summary_row_keeps_column_names_order_and_values() {
+	// Names or values out of order, or a row that is not stored, would change a statement's result.
+	let variable =
+		result_rows(&["namespace", "created"], vec![vec![Value::Utf8("app".to_string()), Value::Bool(true)]])
+			.unwrap();
+	let (layout, rows) = variable.as_rows().unwrap();
+	let names: Vec<&str> = layout.columns().iter().map(|column| column.name.as_str()).collect();
+	assert_eq!(names, ["namespace", "created"]);
+	assert_eq!(layout.columns()[1].slot, overlay_slot(1));
+	assert_eq!(rows.len(), 1);
+	assert_eq!(layout.values(&rows[0]).to_vec(), [Value::Utf8("app".to_string()), Value::Bool(true)]);
+	assert_eq!(value_type(&variable, 0), Some(ValueType::Utf8));
+	assert_eq!(value_type(&variable, 1), Some(ValueType::Bool));
+}
+
+#[test]
+fn a_column_with_a_none_in_any_row_is_optional() {
+	// Typing a column from its first row only would drop the option a later none needs.
+	let variable =
+		result_rows(&["count"], vec![vec![Value::Uint8(1)], vec![Value::none_of(ValueType::Uint8)]]).unwrap();
+	assert_eq!(value_type(&variable, 0), Some(ValueType::Option(Box::new(ValueType::Uint8))));
+	assert_eq!(variable.as_rows().unwrap().1.len(), 2);
+}
+
+#[test]
+fn a_column_of_only_typed_nones_keeps_the_none_type() {
+	// An all-none column typed as untyped would lose the type the handler gave its none.
+	let variable = result_rows(&["owner"], vec![vec![Value::none_of(ValueType::Utf8)]]).unwrap();
+	assert_eq!(value_type(&variable, 0), Some(ValueType::Option(Box::new(ValueType::Utf8))));
+	let untyped = result_rows(&["owner"], vec![vec![Value::none()]]).unwrap();
+	assert_eq!(value_type(&untyped, 0), None);
+}
+
+#[test]
+fn a_row_with_the_wrong_number_of_values_is_an_error() {
+	// A short row read by slot would answer a value of another column, or panic.
+	assert!(result_rows(&["a", "b"], vec![vec![Value::Bool(true)]]).is_err());
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
+}

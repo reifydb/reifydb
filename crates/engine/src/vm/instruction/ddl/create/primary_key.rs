@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
 use reifydb_core::{
 	error::diagnostic::{
@@ -9,8 +8,8 @@ use reifydb_core::{
 		query::column_not_found,
 	},
 	interface::catalog::object::ObjectId,
-	value::batch::single_row,
 };
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::CreatePrimaryKeyNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -19,13 +18,13 @@ use reifydb_value::{
 	value::{Value, constraint::Constraint, value_type::ValueType},
 };
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_primary_key(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreatePrimaryKeyNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let namespace_id = plan.namespace.def().id();
 	let table_name = plan.table.text();
 
@@ -83,9 +82,12 @@ pub(crate) fn create_primary_key(
 		},
 	)?;
 
-	single_row([
-		("operation", Value::Utf8("CREATE PRIMARY KEY".to_string())),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("table", Value::Utf8(table.name)),
-	])
+	result_rows(
+		&["operation", "namespace", "table"],
+		vec![vec![
+			Value::Utf8("CREATE PRIMARY KEY".to_string()),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(table.name),
+		]],
+	)
 }

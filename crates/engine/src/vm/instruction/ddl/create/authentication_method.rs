@@ -3,26 +3,23 @@
 
 use std::collections::BTreeMap;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::{
-	interface::{
-		auth::{AuthenticationProvider, MethodSettingError},
-		catalog::authentication_method::AuthenticationMethodToCreate,
-	},
-	value::batch::single_row,
+use reifydb_core::interface::{
+	auth::{AuthenticationProvider, MethodSettingError},
+	catalog::authentication_method::AuthenticationMethodToCreate,
 };
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::CreateAuthenticationMethodNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_authentication_method(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateAuthenticationMethodNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let name = plan.name.text();
 	let provider = registered_provider(services, name)?;
 	let properties = configure_method(provider, name, &plan.properties)?;
@@ -38,7 +35,7 @@ pub(crate) fn create_authentication_method(
 		},
 	)?;
 
-	single_row([("method", Value::Utf8(name.to_string())), ("created", Value::Bool(true))])
+	result_rows(&["method", "created"], vec![vec![Value::Utf8(name.to_string()), Value::Bool(true)]])
 }
 
 pub(crate) fn registered_provider<'a>(

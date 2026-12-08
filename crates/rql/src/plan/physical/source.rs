@@ -160,6 +160,21 @@ impl<'bump> Compiler<'bump> {
 	}
 
 	#[inline(never)]
+	pub(crate) fn compile_scalar(
+		&mut self,
+		scalar: logical::ScalarNode<'bump>,
+	) -> Result<PhysicalPlan<'bump>, ValueError> {
+		Ok(PhysicalPlan::Scalar(match scalar {
+			logical::ScalarNode::Expression(expression) => nodes::ScalarNode::Expression(expression),
+			logical::ScalarNode::Variable(source) => nodes::ScalarNode::Variable(VariableNode {
+				variable_expr: VariableExpression {
+					fragment: self.interner.intern_fragment(&source.name),
+				},
+			}),
+		}))
+	}
+
+	#[inline(never)]
 	pub(crate) fn compile_append_query(
 		&mut self,
 		rx: &mut Transaction<'_>,

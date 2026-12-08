@@ -8,6 +8,7 @@ mod vtable;
 
 use std::sync::Arc;
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	error::diagnostic::operation::lookup_outside_deferred_view,
 	interface::catalog::{id::index::IndexId, view::ViewStorageKind},
@@ -27,11 +28,7 @@ use reifydb_rql::{
 	query::QueryPlan as RqlQueryPlan,
 };
 use reifydb_transaction::transaction::{ScanLayout, Transaction};
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{column_view::ColumnView, partition::ScanPartitions, system_columns::user_columns},
-};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::ScanPartitions};
 use tracing::instrument;
 
 use super::{
@@ -58,7 +55,6 @@ use crate::{
 		filter::FilterNode,
 		generator::GeneratorNode,
 		inline::InlineDataNode,
-		layout::RowLayout,
 		lookup::UnsupportedLookupNode,
 		partition_parameter::{choose_partition, choose_partitions},
 		query::{QueryContext, QueryNode},
@@ -171,22 +167,8 @@ fn compile_in<'a>(
 				TakeLimit::Variable(ref name) => context
 					.symbols
 					.get(name)
-					.and_then(|var| match var {
-						Variable::Columns {
-							batch,
-						} => user_columns(batch).next().and_then(|(field, array)| {
-							ColumnView::try_from((array, field.as_ref()))
-								.unwrap_or_else(|err| {
-									panic!(
-										"TAKE variable ${} must be readable: {}",
-										name, err
-									)
-								})
-								.get_value(0)
-								.to_usize()
-						}),
-						_ => None,
-					})
+					.and_then(Variable::as_scalar)
+					.and_then(|(value, _)| value.to_usize())
 					.unwrap_or_else(|| panic!("TAKE variable ${} must be a numeric value", name)),
 			};
 

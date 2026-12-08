@@ -4,7 +4,7 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use postcard::from_bytes;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::{catalog::dictionary::Dictionary, resolved::buffer::ResolvedDictionary, store::SingleVersionRange},
 	internal_error,
@@ -22,7 +22,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::{RowLayout, overlay_row},
+	layout::overlay_row,
 	query::{QueryContext, QueryNode},
 };
 

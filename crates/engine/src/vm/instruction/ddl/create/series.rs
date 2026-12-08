@@ -3,24 +3,24 @@
 
 use std::iter::once;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::{
 	catalog::series::SeriesToCreate,
 	store::{row_settings::create::create_row_settings, series::shape::deserialize_encoding_config},
 };
-use reifydb_core::{interface::catalog::storage::StorageId, row::RowSettings, value::batch::single_row};
+use reifydb_core::{interface::catalog::storage::StorageId, row::RowSettings};
+use reifydb_evaluate::stack::Variable;
 use reifydb_extension::block_encoding::error::BlockEncodingError;
 use reifydb_rql::nodes::create::CreateSeriesNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_series(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateSeriesNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let result = services.catalog.create_series(
 		txn,
 		SeriesToCreate {
@@ -71,10 +71,13 @@ pub(crate) fn create_series(
 		services.catalog.create_ttl_eviction(txn, StorageId::Series(result.id), plan.ttl_eviction)?;
 	}
 
-	single_row([
-		("id", Value::Uint64(result.id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("series", Value::Utf8(plan.series.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "series", "created"],
+		vec![vec![
+			Value::Uint64(result.id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.series.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

@@ -2,17 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::RecordBatch;
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column::Column;
 use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::Value};
 
 use super::coerce::RowCoercer;
 use crate::{
 	error::EngineError,
-	vm::{
-		instruction::dml::columns::input_slots,
-		volcano::{border::split_batch, layout::RowLayout},
-	},
+	vm::{instruction::dml::columns::input_slots, volcano::border::split_batch},
 };
 
 const TAG: &str = "tag";

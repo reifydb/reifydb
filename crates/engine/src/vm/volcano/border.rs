@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use arrow_array::{ArrayRef, RecordBatch, RecordBatchOptions};
 use arrow_schema::{FieldRef, Schema};
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{Row, RowOverlayIndex, RowSlot},
+};
 use reifydb_core::{
 	internal_error,
 	value::{batch::batch, column::builder::ColumnBuilder},
@@ -26,7 +29,7 @@ use reifydb_value::{
 };
 
 use crate::vm::volcano::{
-	layout::{LayoutColumn, RowLayout, overlay_index, overlay_row},
+	layout::overlay_row,
 	query::{QueryContext, QueryNode},
 };
 
@@ -67,9 +70,7 @@ fn rows_batch_of(layout: &RowLayout, rows: &[Row], keep_time: bool) -> Result<Re
 		.filter(|(system, column)| {
 			*system != SystemColumn::Time
 				|| keep_time || rows.is_empty()
-				|| rows
-				.iter()
-				.any(|row| !matches!(row.value(column.slot), Value::None { .. }))
+				|| rows.iter().any(|row| !matches!(row.value(column.slot), Value::None { .. }))
 		})
 		.map(|(system, column)| {
 			let value_type = column.field_type.value_type.clone().unwrap_or(system.ty());
@@ -113,7 +114,7 @@ pub fn split_batch(batch: &RecordBatch) -> Result<(RowLayout, Vec<Row>), ValueEr
 		columns.push(LayoutColumn {
 			name: field.name().clone(),
 			field_type: from_field(field)?,
-			slot: RowSlot::Overlay(overlay_index(index)?),
+			slot: RowSlot::Overlay(RowOverlayIndex::try_from(index)?),
 		});
 		views.push(ColumnView::try_from((array, field.as_ref()))?);
 	}

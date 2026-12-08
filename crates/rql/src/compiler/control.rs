@@ -88,13 +88,17 @@ impl InstructionCompiler {
 		}
 		self.compile_plan(plan)?;
 		let emit = self.instructions.pop();
-		assert!(matches!(emit, Some(Instruction::Emit)), "a write plan must end in Emit, got {emit:?}");
+		assert!(matches!(emit, Some(Instruction::Emit { .. })), "a write plan must end in Emit, got {emit:?}");
 		Ok(())
 	}
 
 	pub(crate) fn compile_value_plan(&mut self, plan: PhysicalPlan<'_>) -> Result<(), ValueError> {
 		match plan {
 			PhysicalPlan::Conditional(node) => self.compile_conditional_value(node),
+			PhysicalPlan::Scalar(node) => {
+				self.emit(Instruction::EvalScalar(node));
+				Ok(())
+			}
 			other => {
 				let query = materialize_query_plan(other)?;
 				self.emit(Instruction::Query(query));
@@ -321,6 +325,9 @@ impl InstructionCompiler {
 			}
 			PhysicalPlan::Environment(node) => {
 				self.emit(Instruction::Query(QueryPlan::Environment(node)));
+			}
+			PhysicalPlan::Scalar(node) => {
+				self.emit(Instruction::EvalScalar(node));
 			}
 
 			PhysicalPlan::Aggregate(node) => {

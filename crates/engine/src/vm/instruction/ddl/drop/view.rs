@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::{
-	flow::operator::{LookupObject, OperatorDef},
-	value::batch::single_row,
-};
+use reifydb_core::flow::operator::{LookupObject, OperatorDef};
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropViewNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::dependent::find_flow_dependents;
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_view(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropViewNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let Some(view_id) = plan.view_id else {
-		return single_row([
-			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("view", Value::Utf8(plan.view_name.text().to_string())),
-			("dropped", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["namespace", "view", "dropped"],
+			vec![vec![
+				Value::Utf8(plan.namespace_name.text().to_string()),
+				Value::Utf8(plan.view_name.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	};
 
 	let def = services.catalog.get_view(&mut Transaction::Admin(txn), view_id)?;
@@ -77,9 +77,12 @@ pub(crate) fn drop_view(
 		services.catalog.drop_flow(txn, own_flow.clone())?;
 	}
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-		("view", Value::Utf8(plan.view_name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "view", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace_name.text().to_string()),
+			Value::Utf8(plan.view_name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

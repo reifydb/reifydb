@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::vec::IntoIter;
+use std::{sync::Arc, vec::IntoIter};
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::internal_error;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::RunTestsNode;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -13,11 +15,7 @@ use crate::{
 	run_tests::run::run_tests,
 	vm::{
 		vm::{EMPTY_PARAMS, Vm},
-		volcano::{
-			border::split_batch,
-			layout::RowLayout,
-			query::{QueryContext, QueryNode},
-		},
+		volcano::query::{QueryContext, QueryNode},
 	},
 };
 
@@ -31,10 +29,16 @@ impl RunTestsQueryNode {
 	pub fn new(node: RunTestsNode, context: &QueryContext, rx: &mut Transaction<'_>) -> Result<Self, ValueError> {
 		let mut vm =
 			Vm::from_services(context.symbols.clone(), &context.services, &EMPTY_PARAMS, context.identity);
-		let (layout, rows) = split_batch(&run_tests(&mut vm, &context.services, rx, node)?)?;
-		Ok(Self {
+		let Variable::Rows {
 			layout,
-			rows: rows.into_iter(),
+			rows,
+		} = run_tests(&mut vm, &context.services, rx, node)?
+		else {
+			return Err(internal_error!("RUN TESTS answered a variable that is not rows"));
+		};
+		Ok(Self {
+			layout: Arc::unwrap_or_clone(layout),
+			rows: Arc::unwrap_or_clone(rows).into_iter(),
 		})
 	}
 }

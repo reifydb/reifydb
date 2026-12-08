@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
 use postcard::to_stdvec;
 use reifydb_codec::{
 	key::serializer::KeySerializer,
@@ -21,7 +20,7 @@ use reifydb_core::{
 		column::{builder::ColumnBuilder, key::extend_keys},
 	},
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::QUEUE_CREATED_COLUMN;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -167,7 +166,7 @@ pub(crate) fn project_returning(
 	returning_exprs: &[Expression],
 	returned: &[ReturnedRow],
 	caller: IdentityId,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let posts = same_shape_images(shape, returned.iter().map(|row| (row.row_number, row.encoded.clone())));
 	let images = image_rows(&services.catalog, txn, shape, &queue.columns, posts, PreImage::Absent)?.with_column(
 		QUEUE_CREATED_COLUMN,

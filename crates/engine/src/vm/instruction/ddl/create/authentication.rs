@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_auth::error::AuthError;
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::CreateAuthenticationNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -12,7 +11,7 @@ use reifydb_value::{
 	value::{Value, identity::IdentityKind},
 };
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 const PASSWORD_METHOD: &str = "password";
 
@@ -20,7 +19,7 @@ pub(crate) fn create_authentication(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateAuthenticationNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let user_name = plan.user.text();
 	let method = plan.method.text();
 
@@ -47,14 +46,12 @@ pub(crate) fn create_authentication(
 
 	services.catalog.create_authentication(txn, user.id, method, properties)?;
 
-	let mut row: Vec<(&str, Value)> = vec![
-		("user", Value::Utf8(user_name.to_string())),
-		("method", Value::Utf8(method.to_string())),
-		("created", Value::Bool(true)),
-	];
+	let mut names = vec!["user", "method", "created"];
+	let mut row = vec![Value::Utf8(user_name.to_string()), Value::Utf8(method.to_string()), Value::Bool(true)];
 	if let Some(token) = token_value {
-		row.push(("token", Value::Utf8(token)));
+		names.push("token");
+		row.push(Value::Utf8(token));
 	}
 
-	single_row(row)
+	result_rows(&names, vec![row])
 }

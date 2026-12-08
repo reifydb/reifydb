@@ -5,12 +5,13 @@ use std::sync::Arc;
 
 use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow_schema::FieldRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::value::column::{
 	builder::ColumnBuilder,
 	cast::{cast_column_data, convert::Convert},
 	factory,
 };
-use reifydb_evaluate::{expression::branch::BranchLayout, stack::strip_dollar_prefix};
+use reifydb_evaluate::stack::strip_dollar_prefix;
 use reifydb_rql::nodes::FunctionParameter;
 use reifydb_value::{
 	error::{FunctionErrorKind, ProcedureErrorKind, TypeError, ValueError},
@@ -20,11 +21,14 @@ use reifydb_value::{
 		column_view::ColumnView,
 		constraint::TypeConstraint,
 		system_columns::{SystemColumn, system_column, with_system_column},
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
-use crate::error::EngineError;
+use crate::{
+	error::EngineError,
+	vm::volcano::{border::collect_batch, layout::overlay_row},
+};
 
 pub(crate) fn cast_to_declared_return_type(
 	ctx: impl Convert + Copy,
@@ -55,6 +59,37 @@ pub(crate) fn cast_to_parameter_type(
 	};
 	let fragment = Fragment::internal(strip_dollar_prefix(parameter.name.text()));
 	cast_column_data(ctx, &ColumnView::try_from(&argument)?, declared.get_type(), fragment)
+}
+
+pub(crate) fn cast_value_to_parameter_type(
+	ctx: impl Convert + Copy,
+	parameter: &FunctionParameter,
+	value: Value,
+	argument_type: &FieldType,
+) -> Result<Value, ValueError> {
+	if parameter.type_constraint.is_none() {
+		return Ok(value);
+	}
+	let argument_type = match argument_type.value_type {
+		None | Some(ValueType::Any) => FieldType::from(value.get_type()),
+		Some(_) => argument_type.clone(),
+	};
+	let layout = RowLayout::overlay([(strip_dollar_prefix(parameter.name.text()).to_string(), argument_type)])?;
+	let batch = collect_batch(&layout, &[overlay_row([value])])?;
+	let argument = (batch.schema_ref().field(0).clone().into(), batch.column(0).clone());
+	let cast = cast_to_parameter_type(ctx, parameter, argument)?;
+	Ok(ColumnView::try_from(&cast)?.get_value(0))
+}
+
+pub(crate) fn declared_return_value(
+	ctx: impl Convert + Copy,
+	value: Value,
+	declared: &TypeConstraint,
+	name: &str,
+	fragment: &Fragment,
+) -> Result<Value, ValueError> {
+	let column = declared_return_column(ctx, vec![value], declared, name, fragment)?;
+	Ok(ColumnView::try_from(&column)?.get_value(0))
 }
 
 pub(crate) fn declared_return_column(
@@ -111,39 +146,6 @@ fn declared_return_column_per_value(
 		let casted =
 			cast_to_declared_return_type(ctx, &ColumnView::try_from(&single)?, declared, name, fragment)?;
 		data.extend(&ColumnView::try_from(&casted)?)?;
-	}
-	Ok(data.finish(name))
-}
-
-pub(crate) fn untyped_return_column(
-	values: Vec<Value>,
-	name: &str,
-	fragment: &Fragment,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let mut layout: Option<BranchLayout> = None;
-	for value in &values {
-		let fits_any = matches!(
-			value,
-			Value::None {
-				inner: ValueType::Any
-			}
-		);
-		let named_type = [(name, value.get_type(), fits_any)];
-		let Some(expected) = layout.as_mut() else {
-			layout = Some(BranchLayout::new(named_type));
-			continue;
-		};
-		expected.admit(named_type, fragment)?;
-	}
-	let column_type = values
-		.iter()
-		.find(|value| !matches!(value, Value::None { .. }))
-		.or(values.first())
-		.map(Value::get_type)
-		.unwrap_or(ValueType::Any);
-	let mut data = ColumnBuilder::with_capacity(column_type, values.len());
-	for value in values {
-		data.push_value(value);
 	}
 	Ok(data.finish(name))
 }

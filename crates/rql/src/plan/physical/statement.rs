@@ -176,6 +176,8 @@ impl<'bump> Compiler<'bump> {
 
 			LogicalPlan::DefineClosure(closure_node) => self.compile_define_closure(rx, closure_node),
 
+			LogicalPlan::Scalar(scalar) => self.compile_scalar(scalar),
+
 			_ => unimplemented!(),
 		}
 	}

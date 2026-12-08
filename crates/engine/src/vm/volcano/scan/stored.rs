@@ -6,8 +6,9 @@ use std::collections::{HashMap, VecDeque};
 use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, read_fingerprint},
+	layout::{LayoutColumn, RowLayout},
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
-	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowSlot},
+	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
 	error::CoreError,
@@ -29,11 +30,7 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::vm::volcano::{
-	border::split_batch,
-	layout::{LayoutColumn, RowLayout, overlay_index, overlay_row},
-	query::QueryContext,
-};
+use crate::vm::volcano::{border::split_batch, layout::overlay_row, query::QueryContext};
 
 pub(crate) type Stamps = SmallVec<[Value; OVERLAY_INLINE_CAP]>;
 
@@ -93,7 +90,7 @@ impl StoredRows {
 					columns.push(LayoutColumn {
 						name,
 						field_type,
-						slot: RowSlot::Overlay(overlay_index(stamp)?),
+						slot: RowSlot::Overlay(RowOverlayIndex::try_from(stamp)?),
 					});
 					stamp += 1;
 				}
@@ -129,7 +126,7 @@ impl StoredRows {
 							},
 						),
 						StoredRead::Decode(id, dictionary) => {
-							let slot = RowSlot::Overlay(overlay_index(
+							let slot = RowSlot::Overlay(RowOverlayIndex::try_from(
 								stamp_count + dictionaries.len(),
 							)?);
 							dictionaries.push(DictionaryRead {
@@ -473,12 +470,14 @@ pub(crate) fn split_against(
 		));
 	}
 	let in_order = picks.iter().enumerate().all(|(index, position)| index == *position);
+	let slots = picks
+		.iter()
+		.map(|position| Ok(RowSlot::Overlay(RowOverlayIndex::try_from(*position)?)))
+		.collect::<Result<Vec<RowSlot>, ValueError>>()?;
 	Ok(rows.into_iter()
 		.map(|row| match in_order {
 			true => row,
-			false => {
-				overlay_row(picks.iter().map(|position| row.value(RowSlot::Overlay(*position as u16))))
-			}
+			false => overlay_row(slots.iter().map(|slot| row.value(*slot))),
 		})
 		.collect())
 }

@@ -5,6 +5,7 @@ mod batch;
 mod bind;
 mod cell;
 mod eval;
+mod field;
 pub mod typed;
 
 use std::{collections::HashSet, sync::Arc};
@@ -32,6 +33,7 @@ use crate::{
 		bind::{Stop, bind},
 		cell::Shape,
 		eval::arith::Arith,
+		field::{direct_field, spliced_field},
 	},
 };
 
@@ -55,6 +57,27 @@ impl Layout {
 	}
 }
 
+pub fn field_of(
+	expression: &Expression,
+	operator: &'static str,
+	layout: &Layout,
+	ctx: &EvalContext,
+) -> Result<FieldRef, ValueError> {
+	match bind(expression, layout, ctx) {
+		Ok(tree) => Ok(tree.field().clone()),
+		Err(Stop::Error(error)) => Err(error),
+		Err(Stop::RowChanging {
+			..
+		}) => match expression {
+			Expression::Call(_) => direct_field(expression, operator, layout, ctx),
+			Expression::Alias(alias) if matches!(alias.expression.as_ref(), Expression::Call(_)) => {
+				direct_field(expression, operator, layout, ctx)
+			}
+			_ => spliced_field(expression, operator, layout, ctx),
+		},
+	}
+}
+
 pub struct Tree {
 	pub(crate) root: Node,
 	pub(crate) reads: Vec<usize>,
@@ -65,7 +88,10 @@ impl Tree {
 		match bind(expression, layout, ctx) {
 			Ok(tree) => Ok(tree),
 			Err(Stop::Error(error)) => Err(error),
-			Err(Stop::RowChanging) => Err(nested("resolve")),
+			Err(Stop::RowChanging {
+				name,
+				fragment,
+			}) => Err(nested(name, fragment)),
 		}
 	}
 
@@ -281,7 +307,9 @@ impl ResolvedExpr {
 		match bind(&self.expression, &Layout::of(schema.clone()), ctx) {
 			Ok(tree) => Plan::Tree(tree),
 			Err(Stop::Error(error)) => Plan::Failed(error.0),
-			Err(Stop::RowChanging) => {
+			Err(Stop::RowChanging {
+				..
+			}) => {
 				let planned = match &self.expression {
 					Expression::Call(_) => {
 						Direct::new(ctx, self.operator, &self.expression).map(Plan::Direct)

@@ -125,7 +125,7 @@ fn multi_arm_match_rollup_and_count_on_empty() {
 		r#"create procedure test::rollup { m: int32 } as {
 			let $ups = from test::mr filter { monitor_id == $m } map { f: match { status == "up" => 1, else => 0 } } aggregate { s: math::sum(f) };
 			let $downs = from test::mr filter { monitor_id == $m } map { f: match { status == "down" => 1, else => 0 } } aggregate { s: math::sum(f) };
-			map { rollup: match { $ups > 0 and $downs > 0 => "degraded", $downs > 0 => "down", $ups > 0 => "up", else => "unknown" } }
+			map { rollup: match { $ups.s > 0 and $downs.s > 0 => "degraded", $downs.s > 0 => "down", $ups.s > 0 => "up", else => "unknown" } }
 		}"#,
 	);
 	let mixed = call(&db, "CALL test::rollup(1)", Params::None); // up+down -> degraded
@@ -153,8 +153,8 @@ fn field_arithmetic_and_int_comparison() {
 			let $cf = from test::rs filter { id == $id } map { cf };
 			let $status = from test::rs filter { id == $id } map { status };
 			let $thr = from test::mon filter { id == $id } map { thr };
-			let $failures = match { $success => 0, else => $cf + 1 };
-			let $rstatus = match { $success => "up", $failures >= $thr => "down", else => $status };
+			let $failures = match { $success => 0, else => $cf.cf + 1 };
+			let $rstatus = match { $success => "up", $failures >= $thr.thr => "down", else => $status.status };
 			map { failures: $failures, rstatus: $rstatus }
 		}"#,
 	);

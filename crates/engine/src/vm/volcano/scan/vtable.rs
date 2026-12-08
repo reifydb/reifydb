@@ -4,13 +4,12 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_catalog::vtable::{VTableContext, tables::VTables};
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	layout::RowLayout,
 	query::{QueryContext, QueryNode},
 	scan::stored::{StoredRead, overlay_layout, split_against, stored_entries},
 };

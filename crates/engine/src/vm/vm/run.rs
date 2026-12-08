@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use reifydb_evaluate::stack::strip_dollar_prefix;
 use reifydb_rql::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::frame::frame::Frame};
@@ -66,13 +65,8 @@ impl<'a> Vm<'a> {
 		let params = self.params;
 		let statement = tx.context().statement;
 		while self.ip < instructions.len() {
-			let _ = self.batch_size != 1 && self.check_mask_merge_point()?;
-
 			match &instructions[self.ip] {
-				Instruction::Halt => {
-					self.finalize_masked_return()?;
-					return Ok(());
-				}
+				Instruction::Halt => return Ok(()),
 				Instruction::Nop => {}
 
 				Instruction::PushConst(v) => self.exec_push_const(v)?,
@@ -89,17 +83,7 @@ impl<'a> Vm<'a> {
 				Instruction::LoadVar(f) => self.exec_load_var(f)?,
 				Instruction::StoreVar(f) => {
 					self.register_enums(services, tx)?;
-					if self.batch_size != 1 && self.is_masked() {
-						let name = strip_dollar_prefix(f.text());
-						let value = self.stack.pop()?;
-						self.exec_store_var_masked(name, value, &statement)?;
-					} else if self.batch_size != 1 {
-						let name = strip_dollar_prefix(f.text());
-						let value = self.stack.pop()?;
-						self.symbols.reassign(name.to_string(), value)?;
-					} else {
-						self.exec_store_var(f)?;
-					}
+					self.exec_store_var(f)?;
 				}
 				Instruction::DeclareVar(f) => {
 					self.register_enums(services, tx)?;
@@ -115,7 +99,7 @@ impl<'a> Vm<'a> {
 				Instruction::Mul => self.exec_mul(&statement)?,
 				Instruction::Div => self.exec_div(&statement)?,
 				Instruction::Rem => self.exec_rem(&statement)?,
-				Instruction::Negate => self.exec_negate()?,
+				Instruction::Negate => self.exec_negate(&statement)?,
 				Instruction::LogicNot => self.exec_logic_not(&statement)?,
 
 				Instruction::CmpEq => self.exec_cmp_eq(&statement)?,
@@ -127,7 +111,7 @@ impl<'a> Vm<'a> {
 
 				Instruction::LogicAnd => self.exec_logic_and(&statement)?,
 				Instruction::LogicOr => self.exec_logic_or(&statement)?,
-				Instruction::LogicXor => self.exec_logic_xor()?,
+				Instruction::LogicXor => self.exec_logic_xor(&statement)?,
 				Instruction::Between => self.exec_between(&statement)?,
 				Instruction::InList {
 					count,
@@ -136,28 +120,16 @@ impl<'a> Vm<'a> {
 				Instruction::Cast(target) => self.exec_cast(target, &statement)?,
 
 				Instruction::Jump(addr) => {
-					if self.batch_size != 1
-						&& (!self.mask_stack.is_empty() || !self.loop_mask_stack.is_empty())
-					{
-						if self.exec_jump_masked(*addr)? {
-							continue;
-						}
-					} else {
-						self.exec_jump(*addr)?;
-						continue;
-					}
+					self.exec_jump(*addr)?;
+					continue;
 				}
 				Instruction::JumpIfFalsePop(addr) => {
-					if self.exec_jump_if_false_pop_step(instructions, *addr)? {
+					if self.exec_jump_if_false_pop(*addr)? {
 						continue;
 					}
 				}
 				Instruction::JumpIfTruePop(addr) => {
-					if self.batch_size != 1 {
-						if self.exec_jump_if_true_pop_columnar(*addr)? {
-							continue;
-						}
-					} else if self.exec_jump_if_true_pop(*addr)? {
+					if self.exec_jump_if_true_pop(*addr)? {
 						continue;
 					}
 				}
@@ -167,22 +139,14 @@ impl<'a> Vm<'a> {
 					exit_scopes,
 					addr,
 				} => {
-					if self.batch_size != 1 && !self.loop_mask_stack.is_empty() {
-						self.exec_break_masked(*exit_scopes, *addr)?;
-					} else {
-						self.exec_break(*exit_scopes, *addr)?;
-					}
+					self.exec_break(*exit_scopes, *addr)?;
 					continue;
 				}
 				Instruction::Continue {
 					exit_scopes,
 					addr,
 				} => {
-					if self.batch_size != 1 && !self.loop_mask_stack.is_empty() {
-						self.exec_continue_masked(*exit_scopes, *addr)?;
-					} else {
-						self.exec_continue(*exit_scopes, *addr)?;
-					}
+					self.exec_continue(*exit_scopes, *addr)?;
 					continue;
 				}
 
@@ -211,13 +175,8 @@ impl<'a> Vm<'a> {
 					self.exec_call(services, tx, name, *arity, *is_procedure_call, type_arguments)?;
 				}
 				Instruction::ReturnValue => {
-					if self.batch_size != 1 && self.has_masked_return() {
-						let columns = self.pop_as_columns()?;
-						self.exec_return_value_masked(columns, &statement)?;
-					} else {
-						self.exec_return_value()?;
-						return Ok(());
-					}
+					self.exec_return_value()?;
+					return Ok(());
 				}
 				Instruction::ReturnVoid => {
 					self.exec_return_void();
@@ -225,12 +184,37 @@ impl<'a> Vm<'a> {
 				}
 				Instruction::DefineClosure(def) => self.exec_define_closure(def),
 
-				Instruction::Emit => self.exec_emit(services, tx, result)?,
+				Instruction::Emit {
+					column,
+				} => {
+					let call_column = self.call_result_column.take();
+					let column =
+						match (self.ip.checked_sub(1).map(|ip| &instructions[ip]), call_column)
+						{
+							(
+								Some(Instruction::Call {
+									..
+								}),
+								Some(call_column),
+							) => call_column,
+							_ => column.clone(),
+						};
+					self.exec_emit(services, tx, result, &column)?
+				}
 				Instruction::Append {
 					target,
-				} => self.exec_append(target)?,
+				} => self.exec_append(target, &statement)?,
 
-				Instruction::Query(plan) => self.exec_query(services, tx, plan, params)?,
+				Instruction::Query(plan) => match instructions.get(self.ip + 1) {
+					Some(Instruction::Emit {
+						..
+					}) => {
+						self.exec_query_emit(services, tx, plan, params, result)?;
+						self.ip += 1;
+					}
+					_ => self.exec_query(services, tx, plan, params)?,
+				},
+				Instruction::EvalScalar(node) => self.exec_eval_scalar(services, tx, node, params)?,
 
 				Instruction::CreateNamespace(n) => {
 					self.exec_ddl(services, tx, |s, t| create_namespace(s, t, n.clone()))?
@@ -479,7 +463,6 @@ impl<'a> Vm<'a> {
 			}
 		}
 
-		self.finalize_masked_return()?;
 		Ok(())
 	}
 }

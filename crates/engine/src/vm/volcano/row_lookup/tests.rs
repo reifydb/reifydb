@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::expression::reference::VariableExpression;
+use reifydb_evaluate::stack::Variable;
 use reifydb_value::fragment::Fragment;
 
 use super::*;

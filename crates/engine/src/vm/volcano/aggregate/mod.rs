@@ -7,7 +7,10 @@ use std::{sync::Arc, vec::IntoIter};
 
 use reifydb_codec::{
 	key::serializer::KeySerializer,
-	row::view::{Row, RowSlot},
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
+	},
 };
 use reifydb_core::{
 	error::{
@@ -38,7 +41,7 @@ use tracing::instrument;
 
 use crate::vm::volcano::{
 	aggregate::parse::parse_keys_and_aggregates,
-	layout::{RowExpr, RowLayout, overlay_row},
+	layout::{RowExpr, overlay_row},
 	query::{QueryContext, QueryNode, charge_query_memory_bytes, eval_context_from_query},
 	sort::{column_type, sumtype_tag_position},
 	udf::UdfEvalNode,

@@ -5,6 +5,7 @@ use std::{collections::HashMap, fs, sync::Arc, thread};
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, Schema};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{
 		AliasExpression, Expression,
@@ -39,7 +40,13 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{column_view::ColumnView, constraint::Constraint, identity::IdentityId, value_type::ValueType},
+	value::{
+		Value,
+		column_view::ColumnView,
+		constraint::Constraint,
+		identity::IdentityId,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 pub const COMPARE_OPS: [&str; 6] = ["==", "!=", "<", "<=", ">", ">="];
@@ -352,6 +359,15 @@ pub fn symbols(variables: Vec<(&str, Variable)>) -> SymbolTable {
 		symbols.set(name.to_string(), variable, false).unwrap();
 	}
 	symbols
+}
+
+pub fn frame(columns: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> Variable {
+	let layout = RowLayout::overlay(
+		columns.iter().map(|(name, value_type)| (name.to_string(), FieldType::from(value_type.clone()))),
+	)
+	.unwrap();
+	let rows = rows.into_iter().map(|values| Row::new(Default::default(), values.into_iter().collect())).collect();
+	Variable::rows(Arc::new(layout), Arc::new(rows))
 }
 
 pub fn closure() -> Variable {

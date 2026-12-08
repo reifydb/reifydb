@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_core::internal_error;
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -31,11 +30,11 @@ impl<'a> Vm<'a> {
 		handler: F,
 	) -> Result<(), ValueError>
 	where
-		F: FnOnce(&Services, &mut AdminTransaction) -> Result<RecordBatch, ValueError>,
+		F: FnOnce(&Services, &mut AdminTransaction) -> Result<Variable, ValueError>,
 	{
 		let txn = require_admin_txn(tx)?;
-		let columns = handler(services, txn)?;
-		self.stack.push(Variable::columns(columns));
+		let result = handler(services, txn)?;
+		self.stack.push(result);
 		Ok(())
 	}
 
@@ -46,11 +45,11 @@ impl<'a> Vm<'a> {
 		handler: F,
 	) -> Result<(), ValueError>
 	where
-		F: FnOnce(&Arc<Services>, &mut AdminTransaction, &SymbolTable) -> Result<RecordBatch, ValueError>,
+		F: FnOnce(&Arc<Services>, &mut AdminTransaction, &SymbolTable) -> Result<Variable, ValueError>,
 	{
 		let txn = require_admin_txn(tx)?;
-		let columns = handler(services, txn, &self.symbols)?;
-		self.stack.push(Variable::columns(columns));
+		let result = handler(services, txn, &self.symbols)?;
+		self.stack.push(result);
 		Ok(())
 	}
 }

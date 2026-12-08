@@ -20,7 +20,7 @@ use crate::{
 	error::EngineError,
 	vm::{
 		callable::{CallSite, ProcedureCall, invoke_procedure_routine},
-		exec::call::{CallContext, return_column::assign_row_numbers_if_absent},
+		exec::call::{CallContext, batch_variable, return_column::assign_row_numbers_if_absent},
 		vm::Vm,
 	},
 };
@@ -64,7 +64,7 @@ impl<'a> Vm<'a> {
 			ctx.tx.set_context(swapped);
 		}
 
-		self.stack.push(Variable::columns(columns));
+		self.stack.push(batch_variable(&columns)?);
 		Ok(())
 	}
 
@@ -93,7 +93,7 @@ impl<'a> Vm<'a> {
 		};
 		let rows = generator.generate(&mut fn_ctx, &args).map_err(|e| e.with_context(name.clone(), false))?;
 		let output = generator.generate_output(name, &output_types);
-		self.stack.push(Variable::columns(rows_batch(&output, &rows)?));
+		self.stack.push(batch_variable(&rows_batch(&output, &rows)?)?);
 		Ok(())
 	}
 

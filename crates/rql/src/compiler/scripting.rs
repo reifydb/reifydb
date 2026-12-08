@@ -75,7 +75,7 @@ impl InstructionCompiler {
 						right,
 					},
 				))?));
-				self.emit(Instruction::Emit);
+				self.emit_output();
 			}
 		}
 		Ok(())
@@ -116,7 +116,7 @@ impl InstructionCompiler {
 			is_procedure_call: node.is_procedure_call,
 			type_arguments: Vec::new(),
 		});
-		self.emit(Instruction::Emit);
+		self.emit_output();
 		Ok(())
 	}
 
@@ -167,7 +167,14 @@ impl InstructionCompiler {
 				match source {
 					physical::AppendPhysicalSource::Statement(plans) => {
 						for plan in plans {
-							self.compile_plan_for_iterable(plan)?;
+							match plan {
+								PhysicalPlan::Scalar(_) => {
+									self.emit(Instruction::Query(
+										materialize_query_plan(plan)?,
+									));
+								}
+								plan => self.compile_plan_for_iterable(plan)?,
+							}
 						}
 					}
 					physical::AppendPhysicalSource::Inline(inline) => {
@@ -191,7 +198,7 @@ impl InstructionCompiler {
 						right,
 					},
 				))?));
-				self.emit(Instruction::Emit);
+				self.emit_output();
 				Ok(())
 			}
 		}

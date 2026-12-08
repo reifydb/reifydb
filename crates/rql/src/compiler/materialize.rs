@@ -82,6 +82,7 @@ pub(crate) fn materialize_query_plan_with(
 		PhysicalPlan::Generator(node) => QueryPlan::Generator(node),
 		PhysicalPlan::Variable(node) => QueryPlan::Variable(node),
 		PhysicalPlan::Environment(node) => QueryPlan::Environment(node),
+		PhysicalPlan::Scalar(node) => node.into_query_plan(),
 
 		PhysicalPlan::Aggregate(node) => QueryPlan::Aggregate(nodes::AggregateNode {
 			input: Box::new(materialize_query_plan(BumpBox::into_inner(node.input))?),

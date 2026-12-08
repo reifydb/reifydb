@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	shape::{RowFamily, RowShape, RowShapeField},
-	view::{Row, RowSlot},
+	view::{Row, RowOverlayIndex, RowSlot},
 	wire::encode_rows,
 };
 use reifydb_routine_abi::error::RoutineError;
@@ -39,8 +39,8 @@ fn a_whole_guest_output_decodes_to_its_shape_columns_and_rows() {
 	assert_eq!(output.columns, vec![("n".to_string(), ValueType::Int32), ("s".to_string(), ValueType::Utf8)]);
 	assert_eq!(output.rows.len(), 2);
 	for (i, row) in output.rows.iter().enumerate() {
-		assert_eq!(row.value(RowSlot::Overlay(0)), Value::Int32(i as i32));
-		assert_eq!(row.value(RowSlot::Overlay(1)), Value::Utf8(format!("row-{i}")));
+		assert_eq!(row.value(overlay_slot(0)), Value::Int32(i as i32));
+		assert_eq!(row.value(overlay_slot(1)), Value::Utf8(format!("row-{i}")));
 	}
 }
 
@@ -80,4 +80,8 @@ fn an_empty_shape_with_no_rows_is_an_empty_answer() {
 	let output = decoded_output(&encode_rows(&shape, &[]).unwrap()).unwrap();
 	let output = checked_output(&Fragment::internal("quiet"), output).expect("no rows and no columns is fine");
 	assert!(output.columns.is_empty() && output.rows.is_empty());
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }

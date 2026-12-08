@@ -15,9 +15,12 @@ use reifydb_core::{
 use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 
-use crate::plan::physical::{
-	AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
-	scripting::{AssignValue, LetValue, ReturnValue},
+use crate::{
+	nodes::ScalarNode,
+	plan::physical::{
+		AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
+		scripting::{AssignValue, LetValue, ReturnValue},
+	},
 };
 
 pub fn named_system_columns(plan: &PhysicalPlan<'_>) -> Result<Vec<SystemColumn>, ValueError> {
@@ -170,6 +173,7 @@ fn visit(plan: &PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError> {
 		PhysicalPlan::SeriesParameterScan(node) => visit(&node.scan, scope),
 		PhysicalPlan::CallFunction(_)
 		| PhysicalPlan::Variable(_)
+		| PhysicalPlan::Scalar(ScalarNode::Variable(_))
 		| PhysicalPlan::RemoteScan(_)
 		| PhysicalPlan::TableVirtualScan(_)
 		| PhysicalPlan::Generator(_)
@@ -196,6 +200,7 @@ fn visit(plan: &PhysicalPlan<'_>, scope: Scope) -> Result<Found, ValueError> {
 		PhysicalPlan::Map(node) => {
 			optional(&node.input, scope.supplied_by(&node.map).with(references(&node.map)))
 		}
+		PhysicalPlan::Scalar(ScalarNode::Expression(_)) => Ok(Found::default()),
 		PhysicalPlan::Extend(node) => {
 			optional(&node.input, scope.supplied_by(&node.extend).with(references(&node.extend)))
 		}

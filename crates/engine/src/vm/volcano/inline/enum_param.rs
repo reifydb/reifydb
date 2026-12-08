@@ -7,7 +7,6 @@ use reifydb_core::{
 	error::diagnostic::catalog::{enum_field_missing, enum_field_of_other_variant},
 	expression::{AliasExpression, Expression, constant::ConstantExpression, reference::ParameterExpression},
 	interface::resolved::object::ResolvedObject,
-	value::batch::scalar::{is_scalar, scalar_value},
 };
 use reifydb_evaluate::stack::Variable;
 use reifydb_rql::expression::variant::{EnumOperand, check_enum, declared_sumtype_id, variant_by_name};
@@ -37,16 +36,10 @@ pub(crate) fn param_symbol(expression: &Expression) -> Option<&str> {
 }
 
 pub(crate) fn symbol_scalar(ctx: &QueryContext, name: &str) -> Result<Option<Value>, ValueError> {
-	let Some(Variable::Columns {
-		batch,
-	}) = ctx.symbols.get(name)
-	else {
+	let Some((value, _)) = ctx.symbols.get(name).and_then(Variable::as_scalar) else {
 		return Ok(None);
 	};
-	if !is_scalar(batch) {
-		return Ok(None);
-	}
-	let mut value = scalar_value(batch)?;
+	let mut value = value.clone();
 	while let Value::Any(inner) = value {
 		value = *inner;
 	}
@@ -63,16 +56,17 @@ fn operand_scalar(ctx: &QueryContext, expression: &Expression) -> Result<Option<
 	let Expression::Variable(variable) = access.object.as_ref() else {
 		return Ok(None);
 	};
-	let Some(Variable::Columns {
-		batch,
-	}) = ctx.symbols.get(variable.name())
-	else {
+	let Some((layout, rows)) = ctx.symbols.get(variable.name()).and_then(Variable::as_rows) else {
 		return Ok(None);
 	};
-	if is_scalar(batch) {
+	let tag = format!("{}_tag", access.field.text());
+	let Some((column, row)) = layout.columns().iter().find(|column| column.name == tag).zip(rows.first()) else {
 		return Ok(None);
-	}
-	ctx.symbols.enum_field(batch, access.field.text())
+	};
+	let Some(id) = column.field_type.sumtype else {
+		return Ok(None);
+	};
+	ctx.symbols.enum_variant(id, &row.value(column.slot), &column.name)
 }
 
 pub(crate) type FlatFields = HashMap<String, Vec<AliasExpression>>;

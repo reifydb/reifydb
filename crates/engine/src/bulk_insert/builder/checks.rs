@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::row::bytes::SourceRowBuilder;
+use reifydb_codec::row::{bytes::SourceRowBuilder, layout::RowLayout};
 use reifydb_core::{
 	common::TimeSource,
 	error::CoreError,
@@ -43,7 +43,7 @@ use crate::{
 			coerce::key_out_of_range, columns::CastRows, series_insert::variant_tag::VariantTags,
 			time::RowTime,
 		},
-		volcano::layout::{RowLayout, overlay_row},
+		volcano::layout::overlay_row,
 	},
 };
 

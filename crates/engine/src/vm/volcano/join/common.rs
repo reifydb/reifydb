@@ -3,7 +3,10 @@
 
 use reifydb_codec::{
 	key::{encoded::EncodedKey, serializer::KeySerializer},
-	row::view::{OVERLAY_INLINE_CAP, Row, RowBase, RowSlot},
+	row::{
+		layout::{LayoutColumn, RowLayout},
+		view::{OVERLAY_INLINE_CAP, Row, RowBase, RowOverlayIndex, RowSlot},
+	},
 };
 use reifydb_core::{
 	error::diagnostic::operation,
@@ -25,7 +28,7 @@ use reifydb_value::{
 use smallvec::SmallVec;
 
 use crate::vm::volcano::{
-	layout::{LayoutColumn, RowExpr, RowLayout, overlay_index},
+	layout::RowExpr,
 	query::{QueryContext, QueryNode, charge_query_memory_bytes},
 	sort::column_type,
 };
@@ -136,7 +139,9 @@ impl JoinShape {
 		let right_user = user_columns(right);
 		let shift = |slot: RowSlot, position: usize| -> Result<RowSlot, ValueError> {
 			Ok(match (mode, slot) {
-				(JoinMode::Left, _) => RowSlot::Overlay(overlay_index(left_overlay + position)?),
+				(JoinMode::Left, _) => {
+					RowSlot::Overlay(RowOverlayIndex::try_from(left_overlay + position)?)
+				}
 				(
 					JoinMode::Inner,
 					RowSlot::Base {
@@ -158,7 +163,7 @@ impl JoinShape {
 					value,
 				},
 				(JoinMode::Inner, RowSlot::Overlay(index)) => {
-					RowSlot::Overlay(overlay_index(left_overlay + usize::from(index))?)
+					RowSlot::Overlay(RowOverlayIndex::try_from(left_overlay + usize::from(index))?)
 				}
 			})
 		};
@@ -227,7 +232,7 @@ impl JoinShape {
 			columns.push(LayoutColumn {
 				name: column.name.clone(),
 				field_type: column.field_type.clone(),
-				slot: RowSlot::Overlay(overlay_index(next_overlay)?),
+				slot: RowSlot::Overlay(RowOverlayIndex::try_from(next_overlay)?),
 			});
 			next_overlay += 1;
 		}

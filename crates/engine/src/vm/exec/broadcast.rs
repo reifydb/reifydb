@@ -1,14 +1,67 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
-use reifydb_value::error::ValueError;
+use reifydb_core::{internal_error, value::batch::empty_batch};
+use reifydb_evaluate::{expression::context::EvalContext, stack::Variable};
+use reifydb_runtime::context::statement::StatementContext;
+use reifydb_value::{
+	error::ValueError,
+	value::{Value, value_type::field::FieldType},
+};
 
-use crate::vm::vm::Vm;
+use crate::vm::{exec::bound::VmOp, vm::Vm};
 
 impl<'a> Vm<'a> {
-	pub(crate) fn pop_as_column(&mut self) -> Result<(FieldRef, ArrayRef), ValueError> {
-		self.stack.pop()?.into_column()
+	pub(crate) fn pop_operand(&mut self) -> Result<(Value, FieldType), ValueError> {
+		match self.stack.pop()? {
+			Variable::Scalar {
+				value,
+				field_type,
+			} => Ok((value, field_type)),
+			Variable::Closure(_) => Ok((Value::none(), FieldType::default())),
+			Variable::Rows {
+				..
+			}
+			| Variable::ForIterator {
+				..
+			} => Err(internal_error!("Expected scalar value on stack")),
+		}
+	}
+
+	pub(crate) fn exec_binary_op(&mut self, op: VmOp, statement: &StatementContext) -> Result<(), ValueError> {
+		let right = self.pop_operand()?;
+		let left = self.pop_operand()?;
+		self.exec_bound_op(op, vec![left, right], statement)
+	}
+
+	pub(crate) fn exec_unary_op(&mut self, op: VmOp, statement: &StatementContext) -> Result<(), ValueError> {
+		let operand = self.pop_operand()?;
+		self.exec_bound_op(op, vec![operand, (Value::none(), FieldType::default())], statement)
+	}
+
+	pub(crate) fn exec_bound_op(
+		&mut self,
+		op: VmOp,
+		operands: Vec<(Value, FieldType)>,
+		statement: &StatementContext,
+	) -> Result<(), ValueError> {
+		let ctx = EvalContext {
+			params: self.params,
+			symbols: &self.symbols,
+			routines: self.routines,
+			runtime_context: self.runtime_context,
+			statement,
+			identity: self.identity,
+			batch: empty_batch(),
+			row_count: 1,
+			target: None,
+			take: None,
+		};
+		let (values, types): (Vec<Value>, Vec<FieldType>) = operands.into_iter().unzip();
+		let bound = self.ops.bound(op, &types, &ctx)?;
+		let value = bound.eval(&values, statement)?;
+		let field_type = bound.field_type()?;
+		self.stack.push(Variable::typed_scalar(value, field_type));
+		Ok(())
 	}
 }

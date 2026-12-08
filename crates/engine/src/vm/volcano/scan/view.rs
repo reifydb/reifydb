@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, ops::Bound, sync::Arc};
 
-use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::{catalog::view::ViewStorageKind, resolved::view::ResolvedView, store::MultiVersionRow},
 	key::{
@@ -30,10 +30,7 @@ use super::{
 	source_system_columns, storage_partitioned_row,
 	stored::{Fetched, StoredRows, find_dictionaries, stored_entries, stored_reads, system_entries, system_stamps},
 };
-use crate::vm::volcano::{
-	layout::RowLayout,
-	query::{QueryContext, QueryNode},
-};
+use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 type DrainedBatch = (Vec<EncodedBytes>, Vec<RowNumber>, Option<TaggedKey>, bool);
 

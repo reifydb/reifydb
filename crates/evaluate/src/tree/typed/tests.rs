@@ -7,7 +7,7 @@ use arrow_schema::Schema;
 use reifydb_codec::row::{
 	bytes::RowBuilder,
 	shape::{RowFamily, RowShape},
-	view::{Row, RowBase, RowSlot},
+	view::{Row, RowBase, RowOverlayIndex, RowSlot},
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_value::{
@@ -213,8 +213,7 @@ fn parity(rql: &str, types: &[&str]) -> Parity {
 			index: u16::try_from(*index).unwrap(),
 		})
 		.collect::<Vec<_>>();
-	let overlay_slots =
-		tree.reads().iter().map(|index| RowSlot::Overlay(u16::try_from(*index).unwrap())).collect::<Vec<_>>();
+	let overlay_slots = tree.reads().iter().map(|index| overlay_slot(*index)).collect::<Vec<_>>();
 	let forms: [(Vec<RowSlot>, fn(&[(String, ValueType)], &[Value]) -> Row); 2] =
 		[(base_slots, stored), (overlay_slots, overlaid)];
 	let mut typed_forms = 0;
@@ -393,4 +392,8 @@ fn non_scalar_expressions_stay_on_the_tree() {
 	] {
 		assert_ne!(parity(rql, &types), Parity::Typed, "{rql} {types:?}");
 	}
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }

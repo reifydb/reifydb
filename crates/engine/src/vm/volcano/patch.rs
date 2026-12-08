@@ -3,7 +3,10 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{Row, RowOverlayIndex, RowSlot},
+};
 use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::resolved::object::ResolvedObject,
@@ -25,7 +28,6 @@ use crate::vm::volcano::{
 		enum_param::take_flat_fields,
 		sumtype::{expand_aliases, expand_sumtype_assignment},
 	},
-	layout::{LayoutColumn, RowLayout, overlay_index},
 	map::{Projection, resolve_enums, unbound_column, write_target},
 	query::{QueryContext, QueryNode},
 	udf::UdfEvalNode,
@@ -86,7 +88,7 @@ impl PatchNode {
 		let mut unbound = None;
 		for (index, expression) in expressions.iter().enumerate() {
 			let label = display_label(expression).text().to_string();
-			let slot = RowSlot::Overlay(overlay_index(kept + index)?);
+			let slot = RowSlot::Overlay(RowOverlayIndex::try_from(kept + index)?);
 			let (name, field_type) = match unbound.is_some() {
 				true => unbound_column(expression),
 				false => {

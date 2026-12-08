@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::{CatalogError, CatalogObjectKind};
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::drop::DropSumTypeNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -12,19 +11,22 @@ use reifydb_value::{
 };
 
 use super::dependent::find_column_dependents;
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_sumtype(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: DropSumTypeNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let Some(sumtype_id) = plan.sumtype_id else {
-		return single_row([
-			("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-			("enum", Value::Utf8(plan.sumtype_name.text().to_string())),
-			("dropped", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["namespace", "enum", "dropped"],
+			vec![vec![
+				Value::Utf8(plan.namespace_name.text().to_string()),
+				Value::Utf8(plan.sumtype_name.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	};
 
 	let def = services.catalog.get_sumtype(&mut Transaction::Admin(txn), sumtype_id)?;
@@ -52,9 +54,12 @@ pub(crate) fn drop_sumtype(
 
 	services.catalog.drop_sumtype(txn, def)?;
 
-	single_row([
-		("namespace", Value::Utf8(plan.namespace_name.text().to_string())),
-		("enum", Value::Utf8(plan.sumtype_name.text().to_string())),
-		("dropped", Value::Bool(true)),
-	])
+	result_rows(
+		&["namespace", "enum", "dropped"],
+		vec![vec![
+			Value::Utf8(plan.namespace_name.text().to_string()),
+			Value::Utf8(plan.sumtype_name.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

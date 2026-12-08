@@ -3,14 +3,12 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::{catalog::view::ViewToCreate, store::view::create::ViewStorage};
 use reifydb_core::{
 	error::diagnostic::{catalog::view_already_exists, flow::flow_transactional_not_supported},
 	interface::catalog::change::CatalogTrackViewChangeOperations,
-	value::batch::single_row,
 };
-use reifydb_evaluate::stack::SymbolTable;
+use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::create::{CompiledViewStorageKind, CreateTransactionalViewNode};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
@@ -18,7 +16,7 @@ use reifydb_value::{error, error::ValueError, return_error, value::Value};
 use super::{extract_view_sort, flow::create_transactional_view_flow};
 use crate::{
 	flow_sync::{backfill_transactional_view, sync_transactional_views},
-	vm::services::Services,
+	vm::{instruction::result::result_rows, services::Services},
 };
 
 pub(crate) fn create_transactional_view(
@@ -26,19 +24,22 @@ pub(crate) fn create_transactional_view(
 	txn: &mut AdminTransaction,
 	symbols: &SymbolTable,
 	plan: CreateTransactionalViewNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if let Some(view) = services.catalog.find_view_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.id(),
 		plan.view.text(),
 	)? {
 		if plan.if_not_exists {
-			return single_row([
-				("id", Value::Uint64(view.id().0)),
-				("namespace", Value::Utf8(plan.namespace.name().to_string())),
-				("view", Value::Utf8(plan.view.text().to_string())),
-				("created", Value::Bool(false)),
-			]);
+			return result_rows(
+				&["id", "namespace", "view", "created"],
+				vec![vec![
+					Value::Uint64(view.id().0),
+					Value::Utf8(plan.namespace.name().to_string()),
+					Value::Utf8(plan.view.text().to_string()),
+					Value::Bool(false),
+				]],
+			);
 		}
 
 		return_error!(view_already_exists(plan.view.clone(), plan.namespace.name(), view.name(),));
@@ -94,10 +95,13 @@ pub(crate) fn create_transactional_view(
 
 	backfill_transactional_view(services, Transaction::Admin(txn), result.id())?;
 
-	single_row([
-		("id", Value::Uint64(result.id().0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("view", Value::Utf8(plan.view.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "view", "created"],
+		vec![vec![
+			Value::Uint64(result.id().0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.view.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

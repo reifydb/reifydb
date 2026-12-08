@@ -1,32 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::queue::QueueToCreate;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::CreateQueueNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_queue(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateQueueNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if let Some(existing) = services.catalog.find_queue_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.def().id(),
 		plan.queue.text(),
 	)? && plan.if_not_exists
 	{
-		return single_row([
-			("id", Value::Uint64(existing.id.0)),
-			("namespace", Value::Utf8(plan.namespace.name().to_string())),
-			("queue", Value::Utf8(plan.queue.text().to_string())),
-			("created", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["id", "namespace", "queue", "created"],
+			vec![vec![
+				Value::Uint64(existing.id.0),
+				Value::Utf8(plan.namespace.name().to_string()),
+				Value::Utf8(plan.queue.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	}
 
 	let result = services.catalog.create_queue(
@@ -44,10 +46,13 @@ pub(crate) fn create_queue(
 		},
 	)?;
 
-	single_row([
-		("id", Value::Uint64(result.id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("queue", Value::Utf8(plan.queue.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "queue", "created"],
+		vec![vec![
+			Value::Uint64(result.id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.queue.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::view::{Row, RowSlot};
+use reifydb_codec::row::view::{Row, RowOverlayIndex, RowSlot};
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
@@ -77,7 +77,7 @@ fn call_with(arg: Value) -> ProcedureOutput {
 }
 
 fn cell(output: &ProcedureOutput, row: usize, column: u16) -> Value {
-	output.rows[row].value(RowSlot::Overlay(column))
+	output.rows[row].value(overlay_slot(usize::from(column)))
 }
 
 #[test]
@@ -101,4 +101,8 @@ fn a_procedure_with_a_defined_argument_sees_the_value() {
 	assert_eq!(output.rows.len(), 1, "the body must run and answer its one row");
 	assert_eq!(cell(&output, 0, 0), Value::Bool(false), "the body must not see a none for a defined argument");
 	assert_eq!(cell(&output, 0, 1), Value::Int32(1), "the body must see the argument value 1");
+}
+
+fn overlay_slot(index: usize) -> RowSlot {
+	RowSlot::Overlay(RowOverlayIndex::try_from(index).unwrap())
 }

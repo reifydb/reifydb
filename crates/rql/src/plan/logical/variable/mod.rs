@@ -115,12 +115,12 @@ impl<'bump> Compiler<'bump> {
 		}))
 	}
 
-	fn none_as_map(&self) -> Result<LogicalPlan<'bump>, ValueError> {
+	fn none_scalar(&self) -> Result<LogicalPlan<'bump>, ValueError> {
 		let none_literal = Ast::Literal(AstLiteral::None(AstLiteralNone(Token {
 			kind: TokenKind::Literal(Literal::None),
 			fragment: BumpFragment::internal(self.bump, "none"),
 		})));
-		self.compile_scalar_as_map(none_literal)
+		self.compile_scalar(none_literal)
 	}
 
 	pub(crate) fn compile_if(
@@ -163,7 +163,7 @@ impl<'bump> Compiler<'bump> {
 	) -> Result<Vec<BumpVec<'bump, LogicalPlan<'bump>>>, ValueError> {
 		let statements = self.compile_block(block, tx)?;
 		if statements.is_empty() {
-			return Ok(self.single_statement(self.none_as_map()?));
+			return Ok(self.single_statement(self.none_scalar()?));
 		}
 		Ok(statements)
 	}
@@ -179,7 +179,7 @@ impl<'bump> Compiler<'bump> {
 		mut plans: BumpVec<'bump, LogicalPlan<'bump>>,
 	) -> Result<LogicalPlan<'bump>, ValueError> {
 		match plans.len() {
-			0 => self.none_as_map(),
+			0 => self.none_scalar(),
 			1 => Ok(plans.pop().unwrap()),
 			_ => Ok(LogicalPlan::Pipeline(PipelineNode {
 				steps: plans,

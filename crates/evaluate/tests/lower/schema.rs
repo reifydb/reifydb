@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::{
-	interface::identifier::ColumnObject,
-	value::{batch::batch as scalar_batch, column::factory},
-};
-use reifydb_evaluate::stack::{SymbolTable, Variable};
+use reifydb_core::{interface::identifier::ColumnObject, value::column::factory};
+use reifydb_evaluate::stack::SymbolTable;
+use reifydb_value::value::{Value, value_type::ValueType};
 
-use crate::common::{Env, Recorded, access, batch, column, frag, rows, strings};
+use crate::common::{Env, Recorded, access, batch, column, frag, frame, rows, strings};
 
 #[test]
 fn a_duplicate_column_name_reads_the_first_match() {
@@ -39,24 +37,19 @@ fn a_system_column_named_without_its_hash_reads_the_system_column() {
 }
 
 #[test]
-fn a_column_name_that_names_a_scalar_frame_variable_reads_its_row_zero() {
-	// A one row, one column frame must act as a value, repeated for every row of the batch.
+fn a_column_name_that_names_a_one_row_frame_variable_is_not_found() {
+	// Rows are not a value, so a one-row frame must not stand in for a missing column.
+	let mut recorded = Recorded::inline(&["QUERY_001 \"x\" column not found []"]);
 	let mut symbols = SymbolTable::new();
-	let frame = scalar_batch(vec![factory::int32("x", [7])]).unwrap();
-	symbols.set(
-		"x".to_string(),
-		Variable::Columns {
-			batch: frame.clone(),
-		},
-		false,
-	)
-	.unwrap();
+	symbols.set("x".to_string(), frame(&[("x", ValueType::Int32)], vec![vec![Value::int32(7)]]), false).unwrap();
 	let env = Env::with_symbols(symbols);
 
-	let lowered = env.lowered(&column("x"), rows(3)).unwrap();
+	let lowered = env.lowered(&column("x"), rows(3)).unwrap_err();
+	let old = recorded.old(&env, &column("x"), rows(3)).unwrap_err();
 
-	assert_eq!(strings(&lowered), vec!["7", "7", "7"]);
-	assert_eq!(lowered.0, frame.schema().fields()[0]);
+	assert_eq!(lowered.code, "QUERY_001");
+	assert_eq!(lowered.code, old.code);
+	assert_eq!(lowered.fragment.text(), old.fragment.text());
 }
 
 #[test]
@@ -66,9 +59,7 @@ fn a_column_name_that_names_a_frame_of_two_rows_is_not_found() {
 	let mut symbols = SymbolTable::new();
 	symbols.set(
 		"x".to_string(),
-		Variable::Columns {
-			batch: scalar_batch(vec![factory::int32("x", [7, 8])]).unwrap(),
-		},
+		frame(&[("x", ValueType::Int32)], vec![vec![Value::int32(7)], vec![Value::int32(8)]]),
 		false,
 	)
 	.unwrap();

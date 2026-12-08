@@ -10,10 +10,7 @@ use reifydb_core::{
 		reference::ParameterExpression,
 	},
 	internal_error,
-	value::{
-		batch::scalar::{is_scalar, scalar_value},
-		column::factory,
-	},
+	value::column::factory,
 };
 use reifydb_value::{
 	error::{BinaryOp, ValueError},
@@ -82,9 +79,10 @@ impl Binder<'_, '_> {
 			_ => return Ok(None),
 		};
 		let value = match self.ctx.symbols.get(name) {
-			Some(Variable::Columns {
-				batch,
-			}) if is_scalar(batch) => scalar_value(batch)?,
+			Some(Variable::Scalar {
+				value,
+				..
+			}) => value.clone(),
 			Some(_) => return Ok(None),
 			None => match self.ctx.params.get_named(name) {
 				Some(value) => value.clone(),

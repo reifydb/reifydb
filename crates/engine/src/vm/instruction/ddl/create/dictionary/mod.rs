@@ -1,32 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::dictionary::DictionaryToCreate;
-use reifydb_core::{interface::catalog::change::CatalogTrackDictionaryChangeOperations, value::batch::single_row};
+use reifydb_core::interface::catalog::change::CatalogTrackDictionaryChangeOperations;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::create::CreateDictionaryNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_dictionary(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateDictionaryNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	if let Some(existing) = services.catalog.find_dictionary_by_name(
 		&mut Transaction::Admin(txn),
 		plan.namespace.id(),
 		plan.dictionary.text(),
 	)? && plan.if_not_exists
 	{
-		return single_row([
-			("id", Value::Uint64(existing.id.0)),
-			("namespace", Value::Utf8(plan.namespace.name().to_string())),
-			("dictionary", Value::Utf8(plan.dictionary.text().to_string())),
-			("created", Value::Bool(false)),
-		]);
+		return result_rows(
+			&["id", "namespace", "dictionary", "created"],
+			vec![vec![
+				Value::Uint64(existing.id.0),
+				Value::Utf8(plan.namespace.name().to_string()),
+				Value::Utf8(plan.dictionary.text().to_string()),
+				Value::Bool(false),
+			]],
+		);
 	}
 
 	let result = services.catalog.create_dictionary(
@@ -41,12 +44,15 @@ pub(crate) fn create_dictionary(
 	let id = result.id;
 	txn.track_dictionary_created(result)?;
 
-	single_row([
-		("id", Value::Uint64(id.0)),
-		("namespace", Value::Utf8(plan.namespace.name().to_string())),
-		("dictionary", Value::Utf8(plan.dictionary.text().to_string())),
-		("created", Value::Bool(true)),
-	])
+	result_rows(
+		&["id", "namespace", "dictionary", "created"],
+		vec![vec![
+			Value::Uint64(id.0),
+			Value::Utf8(plan.namespace.name().to_string()),
+			Value::Utf8(plan.dictionary.text().to_string()),
+			Value::Bool(true),
+		]],
+	)
 }
 
 #[cfg(test)]

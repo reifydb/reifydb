@@ -3,7 +3,7 @@
 
 use std::vec::IntoIter;
 
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
@@ -12,7 +12,6 @@ use crate::{
 	environment::create_env_columns,
 	vm::volcano::{
 		border::split_batch,
-		layout::RowLayout,
 		query::{QueryContext, QueryNode},
 	},
 };

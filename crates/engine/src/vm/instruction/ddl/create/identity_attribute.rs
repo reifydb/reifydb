@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::error::CatalogError;
-use reifydb_core::value::batch::single_row;
+use reifydb_evaluate::stack::Variable;
 use reifydb_rql::nodes::security::CreateIdentityAttributeNode;
 use reifydb_rql_frontend::token::keyword::is_keyword;
 use reifydb_transaction::transaction::admin::AdminTransaction;
@@ -12,13 +11,13 @@ use reifydb_value::{
 	value::{Value, value_type::ValueType},
 };
 
-use crate::vm::services::Services;
+use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_identity_attribute(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	plan: CreateIdentityAttributeNode,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Variable, ValueError> {
 	let name = plan.name.text();
 
 	if matches!(name, "id" | "name" | "roles" | "kind") {
@@ -53,5 +52,5 @@ pub(crate) fn create_identity_attribute(
 
 	services.catalog.create_identity_attribute(txn, name, plan.value_type)?;
 
-	single_row([("attribute", Value::Utf8(name.to_string())), ("created", Value::Bool(true))])
+	result_rows(&["attribute", "created"], vec![vec![Value::Utf8(name.to_string()), Value::Bool(true)]])
 }
