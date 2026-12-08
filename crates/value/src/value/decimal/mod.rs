@@ -322,6 +322,14 @@ impl Decimal {
 		}
 		(unscaled, scale)
 	}
+
+	pub fn normalize(&self) -> Self {
+		let (unscaled, scale) = self.normalized();
+		Self {
+			unscaled,
+			scale,
+		}
+	}
 }
 
 impl PartialEq for Decimal {

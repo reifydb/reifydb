@@ -49,7 +49,8 @@ pub(crate) fn keycode_type_descending(ty: &ValueType) -> bool {
 			| ValueType::IdentityId
 			| ValueType::Decimal { .. }
 			| ValueType::DictionaryId
-			| ValueType::List(_) | ValueType::Record(_)
+			| ValueType::Enum(_) | ValueType::List(_)
+			| ValueType::Record(_)
 			| ValueType::Tuple(_)
 	)
 }

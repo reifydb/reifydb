@@ -14,6 +14,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		column_view::{ColumnView, ViewData},
+		constraint::{precision::Precision, scale::Scale},
 		container::{
 			decimal_array::decimal_get_value,
 			dictionary_array,
@@ -91,6 +92,33 @@ pub fn extend_keys(view: &ColumnView, rows: &mut [KeySerializer]) -> Result<(), 
 				}
 				Ok(())
 			})?;
+		}
+	}
+	Ok(())
+}
+
+pub fn extend_key(row: &mut KeySerializer, value: &Value, key_type: &ValueType) -> Result<(), ValueError> {
+	match value {
+		Value::None {
+			..
+		} => {
+			row.try_extend_value(&Value::None {
+				inner: key_type.clone(),
+			})?;
+		}
+		Value::Decimal(decimal) => {
+			let normal = decimal.normalize();
+			row.extend_kind(ValueKind::Decimal).extend_decimal(
+				&normal,
+				Precision::MAX,
+				Scale::new(normal.scale()),
+			)?;
+		}
+		Value::Enum(variant) => {
+			row.extend_kind(ValueKind::Enum).extend_str(&variant.variant);
+		}
+		present => {
+			row.try_extend_value(present)?;
 		}
 	}
 	Ok(())

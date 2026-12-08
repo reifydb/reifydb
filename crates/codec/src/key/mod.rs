@@ -17,6 +17,7 @@ pub mod deserializer;
 pub mod encoded;
 pub mod serializer;
 pub mod sort;
+pub mod value;
 pub(crate) mod varint;
 
 use std::{f32, f64};
