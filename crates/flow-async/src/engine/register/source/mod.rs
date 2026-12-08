@@ -66,7 +66,7 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let s = self.catalog.get_series(&mut txn.reborrow(), series)?;
 		self.add_source(flow.id, operator_id, ObjectId::series(s.id));
-		self.operators.insert((flow.id, operator_id), Box::new(SourceOperator::from_series(operator_id, &s)));
+		self.operators.insert((flow.id, operator_id), Box::new(SourceOperator::from_series(operator_id, &s)?));
 		Ok(())
 	}
 

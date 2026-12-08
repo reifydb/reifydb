@@ -16,8 +16,8 @@ pub mod workload;
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_schema::SchemaRef;
 use rand::RngExt;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -108,17 +108,17 @@ impl HostOperator for SourceOp {
 		}
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		match self {
-			SourceOp::Series(o) => HostOperator::output_schema(o),
-			SourceOp::Table(o) => HostOperator::output_schema(o),
-			SourceOp::View(o) => HostOperator::output_schema(o),
-			SourceOp::RingBuffer(o) => HostOperator::output_schema(o),
+			SourceOp::Series(o) => HostOperator::output_layout(o),
+			SourceOp::Table(o) => HostOperator::output_layout(o),
+			SourceOp::View(o) => HostOperator::output_layout(o),
+			SourceOp::RingBuffer(o) => HostOperator::output_layout(o),
 		}
 	}
 }
 
-// The defs only have to name the two columns; a source reads its column list for `output_schema`
+// The defs only have to name the two columns; a source reads its column list for `output_layout`
 // and never consults it while decoding.
 fn series_view() -> View {
 	View::Series(SeriesView {

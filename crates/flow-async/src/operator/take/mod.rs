@@ -11,6 +11,7 @@ use arrow_schema::SchemaRef;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	envelope::{Envelope, EnvelopeBuilder},
+	layout::RowLayout,
 	pod::{EncodedPodRow, EncodedPodRowBuilder},
 	shape::{RowFamily, RowShape, RowShapeField},
 };
@@ -94,7 +95,7 @@ impl TakeRows {
 }
 
 pub struct TakePlan {
-	parent_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
 	operator: OperatorId,
 	limit: usize,
 }
@@ -320,10 +321,10 @@ impl Output {
 }
 
 impl TakeOperator {
-	pub fn new(parent_schema: Option<SchemaRef>, operator: OperatorId, limit: usize) -> Self {
+	pub fn new(parent_layout: Option<RowLayout>, operator: OperatorId, limit: usize) -> Self {
 		Self {
 			plan: TakePlan {
-				parent_schema,
+				parent_layout,
 				operator,
 				limit,
 			},
@@ -331,8 +332,8 @@ impl TakeOperator {
 		}
 	}
 
-	pub(crate) fn output_schema(&self) -> Option<SchemaRef> {
-		self.plan.parent_schema.clone()
+	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(self.plan.parent_layout.clone())
 	}
 }
 

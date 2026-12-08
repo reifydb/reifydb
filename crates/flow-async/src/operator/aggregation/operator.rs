@@ -5,6 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::Expression,
 	interface::{
@@ -77,8 +78,8 @@ impl AggregateOperator {
 		})
 	}
 
-	pub(crate) fn output_schema(&self) -> Option<SchemaRef> {
-		Some(self.core.output_schema.clone())
+	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?))
 	}
 }
 
@@ -100,8 +101,8 @@ impl HostOperator for AggregateOperator {
 		None
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		self.output_schema()
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.output_layout()
 	}
 }
 

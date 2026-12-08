@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::{
@@ -138,7 +139,7 @@ fn a_distinct_update_retracts_the_row_it_previously_published() {
 	// Row 2 outranks row 1 on the key, so `pre` must be row 2's old content and not row 1's.
 	let mut harness = Harness::new(|runtime| {
 		DistinctOperator::new(
-			source(),
+			Some(RowLayout::empty()),
 			SUBJECT,
 			parse_expression("g").expect("the distinct key parses"),
 			routines(),
@@ -162,7 +163,7 @@ fn a_distinct_update_retracts_the_row_it_previously_published() {
 #[test]
 fn a_take_update_retracts_the_row_it_previously_published() {
 	// Limit above the corpus, so nothing is evicted and `pre` is isolated from the eviction machinery.
-	let mut harness = Harness::new(|_| TakeOperator::new(source(), SUBJECT, 8));
+	let mut harness = Harness::new(|_| TakeOperator::new(Some(RowLayout::empty()), SUBJECT, 8));
 
 	harness.apply(generator::insert(vec![row(1, 1, 10)])).expect("seed applies");
 	let out = harness.apply(generator::update(vec![(row(1, 1, 10), row(1, 1, 70))])).expect("update applies");
@@ -180,7 +181,7 @@ fn a_gate_update_retracts_the_row_it_previously_published() {
 	// Both values clear the threshold, so this is an in-result update rather than a crossing.
 	let mut harness = Harness::new(|runtime| {
 		GateOperator::new(
-			source(),
+			Some(RowLayout::empty()),
 			SUBJECT,
 			parse_expression("v > 50").expect("the gate condition parses"),
 			routines(),
@@ -207,7 +208,7 @@ fn a_filter_update_retracts_the_row_it_previously_published() {
 	// they cannot see.
 	let mut harness = Harness::new(|runtime| {
 		FilterOperator::new(
-			source(),
+			Some(RowLayout::empty()),
 			SUBJECT,
 			parse_expression("v > 50").expect("the predicate parses"),
 			routines(),
@@ -567,7 +568,7 @@ mod source {
 	use std::collections::HashMap;
 
 	use arrow_array::RecordBatch;
-	use arrow_schema::SchemaRef;
+	use reifydb_codec::row::layout::RowLayout;
 	use reifydb_core::{
 		common::{ChangeVersion, CommitVersion, TimeSource},
 		interface::{
@@ -841,8 +842,8 @@ mod source {
 			}
 		}
 
-		fn output_schema(&self) -> Option<SchemaRef> {
-			None
+		fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+			Ok(None)
 		}
 	}
 }

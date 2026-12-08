@@ -4,7 +4,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use arrow_schema::{FieldRef, Schema, SchemaRef};
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -156,8 +156,8 @@ impl ApplyOperator {
 		}))
 	}
 
-	pub(crate) fn output_schema(&self) -> Option<SchemaRef> {
-		self.schema.clone()
+	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.schema.as_deref().map(RowLayout::from_schema).transpose()
 	}
 }
 
@@ -214,8 +214,8 @@ impl HostOperator for ApplyOperator {
 		Some(sample.with_drops(merge_drops(self.operator, host, sample.drops)))
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		self.output_schema()
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.output_layout()
 	}
 }
 

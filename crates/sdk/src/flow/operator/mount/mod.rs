@@ -10,7 +10,7 @@ use std::{
 };
 
 use arrow_array::RecordBatch;
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	metrics::heap::OperatorSample,
@@ -135,8 +135,10 @@ impl<C: MountedOperator + 'static> HostOperator for GuestAdapter<C> {
 		self.capabilities
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		declared_schema(self.output_columns.iter().map(|column| (column.name, &column.type_constraint)))
+			.map(|schema| RowLayout::from_schema(&schema))
+			.transpose()
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {

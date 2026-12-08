@@ -84,7 +84,8 @@ impl FlowEngineInner {
 					input: "left parent".to_string(),
 				})
 			})?
-			.output_schema()
+			.output_layout()?
+			.map(|layout| layout.user_schema())
 			.unwrap_or_else(|| Arc::new(Schema::empty()));
 		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
 
@@ -96,7 +97,8 @@ impl FlowEngineInner {
 					input: "right parent".to_string(),
 				})
 			})?
-			.output_schema()
+			.output_layout()?
+			.map(|layout| layout.user_schema())
 			.expect("right side of join must have a statically known schema");
 		let right_decoded = decoded_schema(&right_schema, |id| self.catalog.find_dictionary(txn, id))?;
 
@@ -193,7 +195,8 @@ impl FlowEngineInner {
 					input: "left parent".to_string(),
 				})
 			})?
-			.output_schema()
+			.output_layout()?
+			.map(|layout| layout.user_schema())
 			.unwrap_or_else(|| Arc::new(Schema::empty()));
 		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
 

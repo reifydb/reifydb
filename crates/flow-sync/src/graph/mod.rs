@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::flow::OperatorId,
@@ -66,7 +66,7 @@ pub fn build<T: Lookup>(
 			OperatorDef::Filter {
 				conditions,
 			} => Node::Filter(FilterOperator::new(
-				parent_schema(&nodes, first_input(inputs)?)?,
+				parent_layout(&nodes, first_input(inputs)?)?,
 				*operator_id,
 				conditions,
 				routines.clone(),
@@ -76,7 +76,8 @@ pub fn build<T: Lookup>(
 			OperatorDef::Map {
 				expressions,
 			} => {
-				let parent = parent_schema(&nodes, first_input(inputs)?)?;
+				let parent =
+					parent_layout(&nodes, first_input(inputs)?)?.map(|layout| layout.user_schema());
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
 				Node::Map(MapOperator::new(
@@ -91,7 +92,8 @@ pub fn build<T: Lookup>(
 			OperatorDef::Extend {
 				expressions,
 			} => {
-				let parent = parent_schema(&nodes, first_input(inputs)?)?;
+				let parent =
+					parent_layout(&nodes, first_input(inputs)?)?.map(|layout| layout.user_schema());
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
 				Node::Extend(ExtendOperator::new(
@@ -104,15 +106,15 @@ pub fn build<T: Lookup>(
 				)?)
 			}
 			OperatorDef::Append {} => {
-				let mut parent_schemas = Vec::with_capacity(inputs.len());
+				let mut parent_layouts = Vec::with_capacity(inputs.len());
 				for input_node_id in inputs {
-					parent_schemas.push(parent_schema(&nodes, *input_node_id)?);
+					parent_layouts.push(parent_layout(&nodes, *input_node_id)?);
 				}
-				Node::Append(AppendOperator::from_flow(flow, *operator_id, inputs, parent_schemas)?)
+				Node::Append(AppendOperator::from_flow(flow, *operator_id, inputs, parent_layouts)?)
 			}
 			OperatorDef::Sort {
 				..
-			} => Node::Sort(SortOperator::new(parent_schema(&nodes, first_input(inputs)?)?, *operator_id)),
+			} => Node::Sort(SortOperator::new(parent_layout(&nodes, first_input(inputs)?)?, *operator_id)),
 			OperatorDef::SinkTableView {
 				view,
 			} => {
@@ -175,8 +177,8 @@ fn require_parent(nodes: &[(OperatorId, Node)], input: OperatorId) -> Result<&No
 	})
 }
 
-fn parent_schema(nodes: &[(OperatorId, Node)], input: OperatorId) -> Result<Option<SchemaRef>, ValueError> {
-	Ok(require_parent(nodes, input)?.output_schema())
+fn parent_layout(nodes: &[(OperatorId, Node)], input: OperatorId) -> Result<Option<RowLayout>, ValueError> {
+	require_parent(nodes, input)?.output_layout()
 }
 
 #[cfg(test)]

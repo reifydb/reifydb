@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use arrow_array::RecordBatch;
 use arrow_schema::{FieldRef, Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::{
@@ -79,20 +80,21 @@ impl MapOperator {
 		self
 	}
 
-	pub fn output_schema(&self) -> Option<SchemaRef> {
+	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		let parent = self.parent_schema.as_ref();
 		let typing = self.decoded_schema.as_ref().or(parent);
 		let statement = StatementContext {
 			time: self.runtime_context.clock.now(),
 		};
 		let ctx = schema_context(typing, &self.routines, &self.runtime_context, &self.ctx, &statement);
-		Some(Arc::new(Schema::new(
+		let schema = Schema::new(
 			self.expressions
 				.expressions()
 				.iter()
 				.map(|expr| schema_column(parent, expr, &ResolvedExpr::new(expr.clone()), &ctx))
 				.collect::<Vec<FieldRef>>(),
-		)))
+		);
+		Ok(Some(RowLayout::from_schema(&schema)?))
 	}
 
 	#[instrument(name = "flow::operator::map::project", level = "trace", skip_all, fields(rows = columns.num_rows()))]

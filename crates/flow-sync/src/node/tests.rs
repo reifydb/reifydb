@@ -174,7 +174,11 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 		panic!("the remove must stay a remove: {:?}", out.diffs[2]);
 	};
 	assert_eq!(values(pre, 1), vec![Value::DictionaryId(eth)]);
-	let schema = source.output_schema().expect("a source declares its schema");
+	let schema = source
+		.output_layout()
+		.unwrap()
+		.map(|layout| layout.user_schema())
+		.expect("a source declares its schema");
 	assert_eq!(from_field(schema.field(1)).unwrap().dictionary_id, Some(SYMBOLS));
 }
 

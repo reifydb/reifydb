@@ -16,8 +16,9 @@ pub mod oracle;
 
 use std::sync::Arc;
 
-use arrow_schema::{Schema, SchemaRef};
+use arrow_schema::Schema;
 use rand::RngExt;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_flow::{
 	context::FlowContext,
@@ -36,6 +37,7 @@ use reifydb_testing_chaos::{
 		scenario::{BatchSize, Scenario},
 	},
 };
+use reifydb_value::error::ValueError;
 
 use crate::{
 	framework::harness::Harness,
@@ -181,8 +183,8 @@ impl HostOperator for Pipeline {
 		self.terminal.apply(host, staged)
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		HostOperator::output_schema(&self.terminal)
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		HostOperator::output_layout(&self.terminal)
 	}
 }
 
@@ -200,7 +202,7 @@ pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
 			..
 		} => Box::new(
 			FilterOperator::new(
-				source_schema.clone(),
+				Some(RowLayout::empty()),
 				STAGE_OPERATOR,
 				expressions,
 				routines(),
@@ -224,7 +226,7 @@ pub fn build(chain: Chain, runtime: RuntimeContext) -> Pipeline {
 			..
 		} => Box::new(
 			GateOperator::new(
-				source_schema.clone(),
+				Some(RowLayout::empty()),
 				STAGE_OPERATOR,
 				expressions,
 				routines(),

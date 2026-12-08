@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::{
 	catalog::flow::OperatorId,
 	change::{Change, Diff},
@@ -64,7 +64,7 @@ impl HostOperator for TakeOperator {
 		Ok(Change::from_flow(self.plan.operator, version, output_diffs, change.changed_at))
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		self.output_schema()
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.output_layout()
 	}
 }

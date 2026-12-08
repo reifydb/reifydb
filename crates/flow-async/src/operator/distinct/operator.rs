@@ -8,11 +8,11 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_schema::SchemaRef;
 use indexmap::{IndexMap, IndexSet};
 use reifydb_codec::{
 	key::{decode_u64_asc, encode_u64_asc},
 	row::{
+		layout::RowLayout,
 		operator::state::{OperatorState, decode},
 		pod::EncodedPodRow,
 	},
@@ -53,7 +53,7 @@ const CAPABILITIES: &[OperatorCapability] = OperatorCapability::STANDARD;
 type DiffHashes = (Vec<Hash128>, Vec<Hash128>);
 
 pub struct DistinctPlan {
-	parent_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
 	pub(crate) operator: OperatorId,
 	pub(crate) lowered_expressions: Vec<ResolvedExpr>,
 	pub(crate) routines: Routines,
@@ -68,7 +68,7 @@ pub struct DistinctOperator {
 
 impl DistinctOperator {
 	pub fn new(
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		operator: OperatorId,
 		expressions: Vec<Expression>,
 		routines: Routines,
@@ -80,7 +80,7 @@ impl DistinctOperator {
 
 		Ok(Self {
 			plan: DistinctPlan {
-				parent_schema,
+				parent_layout,
 				operator,
 				lowered_expressions,
 				routines,
@@ -91,8 +91,8 @@ impl DistinctOperator {
 		})
 	}
 
-	pub(crate) fn output_schema(&self) -> Option<SchemaRef> {
-		self.plan.parent_schema.clone()
+	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(self.plan.parent_layout.clone())
 	}
 }
 
@@ -328,7 +328,7 @@ impl HostOperator for DistinctOperator {
 		Ok(Change::from_flow(operator_id, change.version, result, change.changed_at))
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		self.output_schema()
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.output_layout()
 	}
 }

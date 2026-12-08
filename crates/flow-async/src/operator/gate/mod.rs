@@ -4,8 +4,7 @@
 use std::{slice::from_ref, sync::Arc};
 
 use arrow_array::RecordBatch;
-use arrow_schema::SchemaRef;
-use reifydb_codec::key::encode_u64_asc;
+use reifydb_codec::{key::encode_u64_asc, row::layout::RowLayout};
 use reifydb_core::{
 	expression::Expression,
 	interface::{
@@ -64,7 +63,7 @@ impl IntoGroupStateKey for &VisibilityKey {
 }
 
 pub struct GateOperator {
-	parent_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
 	operator: OperatorId,
 	lowered_conditions: Vec<ResolvedExpr>,
 	routines: Routines,
@@ -74,7 +73,7 @@ pub struct GateOperator {
 
 impl GateOperator {
 	pub fn new(
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		operator: OperatorId,
 		conditions: Vec<Expression>,
 		routines: Routines,
@@ -85,7 +84,7 @@ impl GateOperator {
 			conditions.into_iter().map(|condition| ResolvedExpr::new(condition)).collect();
 
 		Ok(Self {
-			parent_schema,
+			parent_layout,
 			operator,
 			lowered_conditions,
 			routines,
@@ -94,8 +93,8 @@ impl GateOperator {
 		})
 	}
 
-	pub(crate) fn output_schema(&self) -> Option<SchemaRef> {
-		self.parent_schema.clone()
+	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(self.parent_layout.clone())
 	}
 
 	fn evaluate(&self, columns: &RecordBatch, statement: &StatementContext) -> Result<Vec<bool>, ValueError> {
@@ -201,8 +200,8 @@ impl HostOperator for GateOperator {
 		Ok(Change::from_flow(self.operator, change.version, result, change.changed_at))
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		self.output_schema()
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.output_layout()
 	}
 }
 

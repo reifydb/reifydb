@@ -21,6 +21,7 @@ use std::{slice, sync::Arc};
 
 use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType, WindowKind, WindowSize},
 	interface::{
@@ -194,7 +195,7 @@ mod distinct {
 		let mut h = Harness::with_engine(move |engine, runtime| {
 			engine.mock_clock().set_millis(clock_ms);
 			DistinctOperator::new(
-				Some(Arc::new(Schema::empty())),
+				Some(RowLayout::empty()),
 				SUBJECT,
 				parse_expression("v").expect("the distinct key parses"),
 				routines(),

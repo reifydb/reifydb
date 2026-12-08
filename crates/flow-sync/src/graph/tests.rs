@@ -254,8 +254,8 @@ fn a_sort_reports_its_parents_schema_so_operators_below_it_keep_the_column_types
 
 	let nodes = build(&mut memory_txn(), &flow, &Routines::empty(), &runtime_context()).unwrap();
 
-	let source = nodes[0].1.output_schema();
-	let sort = nodes[1].1.output_schema();
+	let source = nodes[0].1.output_layout().unwrap().map(|layout| layout.user_schema());
+	let sort = nodes[1].1.output_layout().unwrap().map(|layout| layout.user_schema());
 	assert!(source.is_some());
 	assert_eq!(format!("{:?}", sort), format!("{:?}", source));
 }

@@ -132,7 +132,11 @@ fn typed_map(engine: &TestEngine, expressions: &[&str]) -> MapOperator {
 }
 
 fn output_type(operator: &MapOperator, name: &str) -> Option<ValueType> {
-	let schema = operator.output_schema().expect("a map always has an output schema");
+	let schema = operator
+		.output_layout()
+		.unwrap()
+		.map(|layout| layout.user_schema())
+		.expect("a map always has an output schema");
 	from_field(schema.field_with_name(name).expect("the output names the column")).unwrap().value_type
 }
 
@@ -145,7 +149,7 @@ fn a_plain_column_keeps_its_exact_parent_field() {
 	// Existing views and sinks read a bare column's field as is, so its name, type and metadata must never change.
 	let engine = TestEngine::new();
 	let operator = typed_map(&engine, &["a", "oflag"]);
-	let schema = operator.output_schema().unwrap();
+	let schema = operator.output_layout().unwrap().map(|layout| layout.user_schema()).unwrap();
 
 	assert_eq!(schema.field_with_name("a").unwrap(), parent().field_with_name("a").unwrap());
 	assert_eq!(schema.field_with_name("oflag").unwrap(), parent().field_with_name("oflag").unwrap());

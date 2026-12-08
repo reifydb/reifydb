@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -166,7 +166,10 @@ impl HostOperator for LookupOperator {
 		self.config.left_drop
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		Some(self.builder(&self.config.left_schema).schema(&self.config.left_schema, &self.config.right_schema))
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(Some(RowLayout::from_schema(
+			&self.builder(&self.config.left_schema)
+				.schema(&self.config.left_schema, &self.config.right_schema),
+		)?))
 	}
 }

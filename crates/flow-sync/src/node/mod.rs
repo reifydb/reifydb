@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::{catalog::flow::OperatorId, change::Change};
 use reifydb_flow::{
 	operator::{
@@ -40,15 +40,15 @@ impl Node {
 		}
 	}
 
-	pub fn output_schema(&self) -> Option<SchemaRef> {
+	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		match self {
-			Node::Source(source) => source.output_schema(),
-			Node::Filter(filter) => filter.output_schema(),
-			Node::Map(map) => map.output_schema(),
-			Node::Extend(extend) => extend.output_schema(),
-			Node::Append(append) => append.output_schema(),
-			Node::Sort(sort) => sort.output_schema(),
-			Node::Sink(_) => None,
+			Node::Source(source) => source.output_layout(),
+			Node::Filter(filter) => filter.output_layout(),
+			Node::Map(map) => map.output_layout(),
+			Node::Extend(extend) => extend.output_layout(),
+			Node::Append(append) => append.output_layout(),
+			Node::Sort(sort) => sort.output_layout(),
+			Node::Sink(_) => Ok(None),
 		}
 	}
 

@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::{catalog::flow::OperatorId, change::Change};
+use reifydb_value::error::ValueError;
 
 pub struct SortOperator {
 	operator: OperatorId,
-	parent_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
 }
 
 impl SortOperator {
-	pub fn new(parent_schema: Option<SchemaRef>, operator: OperatorId) -> Self {
+	pub fn new(parent_layout: Option<RowLayout>, operator: OperatorId) -> Self {
 		Self {
 			operator,
-			parent_schema,
+			parent_layout,
 		}
 	}
 
@@ -21,8 +22,8 @@ impl SortOperator {
 		self.operator
 	}
 
-	pub fn output_schema(&self) -> Option<SchemaRef> {
-		self.parent_schema.clone()
+	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(self.parent_layout.clone())
 	}
 
 	pub fn apply(&self, change: Change) -> Change {

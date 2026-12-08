@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use arrow_array::RecordBatch;
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::Expression,
 	interface::{
@@ -33,7 +33,7 @@ use crate::{
 };
 
 pub struct FilterOperator {
-	parent_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
 	operator: OperatorId,
 	conditions: BoundExpressions,
 	routines: Routines,
@@ -43,7 +43,7 @@ pub struct FilterOperator {
 
 impl FilterOperator {
 	pub fn new(
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		operator: OperatorId,
 		conditions: Vec<Expression>,
 		routines: Routines,
@@ -51,7 +51,7 @@ impl FilterOperator {
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
 		Ok(Self {
-			parent_schema,
+			parent_layout,
 			operator,
 			conditions: BoundExpressions::new(conditions, false),
 			routines,
@@ -164,8 +164,8 @@ impl FilterOperator {
 
 impl FilterOperator {
 	#[inline]
-	pub fn output_schema(&self) -> Option<SchemaRef> {
-		self.parent_schema.clone()
+	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(self.parent_layout.clone())
 	}
 
 	#[instrument(name = "flow::operator::filter::insert", level = "trace", skip_all, fields(rows = post.num_rows()))]

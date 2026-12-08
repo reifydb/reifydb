@@ -3,10 +3,25 @@
 
 use std::ops::Deref;
 
-use reifydb_value::value::{constraint::TypeConstraint, dictionary::DictionaryId};
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{RowOverlayIndex, RowSlot},
+};
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		constraint::{Constraint, TypeConstraint},
+		dictionary::DictionaryId,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
+	},
+};
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::{id::column::ColumnId, property::ColumnProperty};
+use crate::{
+	interface::catalog::{id::column::ColumnId, property::ColumnProperty},
+	internal_error,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Column {
@@ -41,4 +56,54 @@ impl From<ColumnIndex> for u8 {
 	fn from(value: ColumnIndex) -> Self {
 		value.0
 	}
+}
+
+pub fn source_layout(columns: &[Column], system: &[SystemColumn]) -> Result<RowLayout, ValueError> {
+	let mut layout = Vec::with_capacity(columns.len() + system.len());
+	for (position, column) in columns.iter().enumerate() {
+		let index = u16::try_from(position)
+			.map_err(|_| internal_error!("column {} is past what a row slot can name", position))?;
+		let declared = column.constraint.get_type();
+		let field_type = match column.dictionary_id {
+			Some(id) => FieldType {
+				value_type: Some(match declared {
+					ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
+					_ => ValueType::DictionaryId,
+				}),
+				dictionary_id: Some(id),
+				..FieldType::default()
+			},
+			None => FieldType {
+				value_type: Some(declared),
+				sumtype: match column.constraint.constraint() {
+					Some(Constraint::SumType(id)) => Some(*id),
+					_ => None,
+				},
+				..FieldType::default()
+			},
+		};
+		layout.push(LayoutColumn {
+			name: column.name.clone(),
+			field_type,
+			slot: RowSlot::Base {
+				base: 0,
+				index,
+			},
+		});
+	}
+	for (stamp, column) in system.iter().enumerate() {
+		if !matches!(column, SystemColumn::RowNumbers | SystemColumn::Partitions | SystemColumn::CommitVersion)
+		{
+			return Err(internal_error!("a source layout carries no {} header column", column.name()));
+		}
+		layout.push(LayoutColumn {
+			name: column.name().to_string(),
+			field_type: FieldType {
+				value_type: Some(column.ty()),
+				..FieldType::default()
+			},
+			slot: RowSlot::Overlay(RowOverlayIndex::try_from(stamp)?),
+		});
+	}
+	Ok(RowLayout::new(layout))
 }

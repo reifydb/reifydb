@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	error::diagnostic::operation::natural_join_no_shared_column,
 	interface::{
@@ -59,7 +59,7 @@ impl HostOperator for JoinOperator {
 		InputOrder::Reversed
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		let builder = JoinedColumnsBuilder::new(
 			&self.left_schema,
 			&self.right_schema,
@@ -67,7 +67,7 @@ impl HostOperator for JoinOperator {
 			self.natural,
 			SequenceColumn::Drop,
 		);
-		Some(builder.schema(&self.left_schema, &self.right_schema))
+		Ok(Some(RowLayout::from_schema(&builder.schema(&self.left_schema, &self.right_schema))?))
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {

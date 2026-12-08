@@ -6,8 +6,9 @@ pub mod workload;
 
 use std::sync::Arc;
 
-use arrow_schema::{Schema, SchemaRef};
+use arrow_schema::Schema;
 use rand::RngExt;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_flow::{
 	context::FlowContext,
@@ -170,11 +171,11 @@ impl HostOperator for Rowwise {
 		}
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		match self {
-			Rowwise::Filter(op) => HostOperator::output_schema(op),
-			Rowwise::Map(op) => HostOperator::output_schema(op),
-			Rowwise::Extend(op) => HostOperator::output_schema(op),
+			Rowwise::Filter(op) => HostOperator::output_layout(op),
+			Rowwise::Map(op) => HostOperator::output_layout(op),
+			Rowwise::Extend(op) => HostOperator::output_layout(op),
 		}
 	}
 }
@@ -191,8 +192,15 @@ pub fn build(shape: Shape, runtime: RuntimeContext) -> Rowwise {
 		Shape::Filter {
 			..
 		} => Rowwise::Filter(
-			FilterOperator::new(parent_schema, ROWWISE_OPERATOR, expressions, routines(), runtime, ctx)
-				.expect("the filter operator must build"),
+			FilterOperator::new(
+				Some(RowLayout::empty()),
+				ROWWISE_OPERATOR,
+				expressions,
+				routines(),
+				runtime,
+				ctx,
+			)
+			.expect("the filter operator must build"),
 		),
 		Shape::Map => Rowwise::Map(
 			MapOperator::new(parent_schema, ROWWISE_OPERATOR, expressions, routines(), runtime, ctx)

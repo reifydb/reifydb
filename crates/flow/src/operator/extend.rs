@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::{
@@ -75,8 +76,10 @@ impl ExtendOperator {
 		self
 	}
 
-	pub fn output_schema(&self) -> Option<SchemaRef> {
-		let parent = self.parent_schema.as_ref()?;
+	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		let Some(parent) = self.parent_schema.as_ref() else {
+			return Ok(None);
+		};
 		let mut fields: Vec<FieldRef> = parent.fields().iter().cloned().collect();
 		let typing = self.decoded_schema.as_ref().unwrap_or(parent);
 		let statement = StatementContext {
@@ -88,7 +91,7 @@ impl ExtendOperator {
 			.expressions()
 			.iter()
 			.map(|expr| schema_column(Some(parent), expr, &ResolvedExpr::new(expr.clone()), &ctx)));
-		Some(Arc::new(Schema::new(fields)))
+		Ok(Some(RowLayout::from_schema(&Schema::new(fields))?))
 	}
 
 	#[instrument(name = "flow::operator::extend::extend", level = "trace", skip_all, fields(rows = columns.num_rows()))]

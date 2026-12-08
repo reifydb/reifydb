@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::{
@@ -40,7 +41,7 @@ pub mod lanes;
 pub struct AppendOperator {
 	operator: OperatorId,
 
-	parent_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
 
 	input_nodes: Vec<OperatorId>,
 
@@ -82,7 +83,7 @@ fn describe((value_type, dictionary): &(ValueType, Option<DictionaryId>)) -> Str
 impl AppendOperator {
 	pub fn new(
 		operator: OperatorId,
-		parent_schema: Option<SchemaRef>,
+		parent_layout: Option<RowLayout>,
 		input_nodes: Vec<OperatorId>,
 		lanes: AppendLanes,
 	) -> Self {
@@ -96,7 +97,7 @@ impl AppendOperator {
 
 		Self {
 			operator,
-			parent_schema,
+			parent_layout,
 			input_nodes,
 			lanes,
 		}
@@ -106,7 +107,7 @@ impl AppendOperator {
 		flow: &FlowDag,
 		operator: OperatorId,
 		inputs: &[OperatorId],
-		mut parent_schemas: Vec<Option<SchemaRef>>,
+		mut parent_layouts: Vec<Option<RowLayout>>,
 	) -> Result<Self, ValueError> {
 		if inputs.len() != 2 {
 			return Err(ValueError::from(FlowGraphError::NodeInputArity {
@@ -115,16 +116,16 @@ impl AppendOperator {
 				found: inputs.len(),
 			}));
 		}
-		if let [Some(first), Some(second)] = parent_schemas.as_slice() {
-			check_lanes(first, second)?;
+		if let [Some(first), Some(second)] = parent_layouts.as_slice() {
+			check_lanes(&first.user_schema(), &second.user_schema())?;
 		}
-		let parent_schema = parent_schemas.swap_remove(0);
+		let parent_layout = parent_layouts.swap_remove(0);
 		let lanes = assign_lanes(flow, operator)?;
-		Ok(Self::new(operator, parent_schema, inputs.to_vec(), lanes))
+		Ok(Self::new(operator, parent_layout, inputs.to_vec(), lanes))
 	}
 
-	pub fn output_schema(&self) -> Option<SchemaRef> {
-		self.parent_schema.clone()
+	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(self.parent_layout.clone())
 	}
 
 	fn parent_index_for_origin(&self, origin: &ChangeOrigin) -> Option<usize> {

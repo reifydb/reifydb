@@ -5,6 +5,7 @@ use std::{collections::HashMap, iter::once, sync::Arc};
 
 use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow_schema::{FieldRef, Schema, SchemaRef};
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::CommitVersion,
 	expression::{
@@ -12,7 +13,13 @@ use reifydb_core::{
 		reference::{ColumnExpression, IdentExpression},
 	},
 	interface::{
-		catalog::{column::Column, dictionary::Dictionary, flow::OperatorId, series::Series, sumtype::SumType},
+		catalog::{
+			column::{Column, source_layout},
+			dictionary::Dictionary,
+			flow::OperatorId,
+			series::Series,
+			sumtype::SumType,
+		},
 		change::{Change, Diff},
 		identifier::ColumnIdentifier,
 	},
@@ -38,7 +45,7 @@ use crate::{error::FlowSinkError, txn::Resolve};
 
 pub struct SourceOperator {
 	operator: OperatorId,
-	schema: SchemaRef,
+	layout: RowLayout,
 	sumtypes: HashMap<String, SumTypeId>,
 }
 
@@ -48,29 +55,30 @@ impl SourceOperator {
 		columns: &[Column],
 		sumtypes: HashMap<String, SumTypeId>,
 	) -> Result<Self, ValueError> {
+		let layout = source_layout(columns, &[SystemColumn::RowNumbers, SystemColumn::CommitVersion])?;
 		Ok(Self {
 			operator,
-			schema: mark_schema(&catalog_schema(columns), &sumtypes)?,
+			layout,
 			sumtypes,
 		})
 	}
 
-	pub fn from_series(operator: OperatorId, series: &Series) -> Self {
+	pub fn from_series(operator: OperatorId, series: &Series) -> Result<Self, ValueError> {
 		let key = series.key_column_data(vec![]).0;
 		let data = series.data_columns().map(|col| column_field(col).0);
-		Self {
+		Ok(Self {
 			operator,
-			schema: Arc::new(Schema::new(once(key).chain(data).collect::<Vec<_>>())),
+			layout: RowLayout::from_schema(&Schema::new(once(key).chain(data).collect::<Vec<_>>()))?,
 			sumtypes: HashMap::new(),
-		}
+		})
 	}
 
 	pub fn id(&self) -> OperatorId {
 		self.operator
 	}
 
-	pub fn output_schema(&self) -> Option<SchemaRef> {
-		Some(self.schema.clone())
+	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(Some(self.layout.clone()))
 	}
 
 	pub fn apply(&self, change: Change) -> Result<Change, ValueError> {

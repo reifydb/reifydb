@@ -5,6 +5,7 @@ use std::{slice, sync::Arc};
 
 use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	expression::Expression,
@@ -311,7 +312,7 @@ impl HostOperator for WindowOperator {
 			.map(|rule| rule.seal_span().duration())
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		Some(self.core.output_schema.clone())
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(Some(RowLayout::from_schema(&self.core.output_schema)?))
 	}
 }

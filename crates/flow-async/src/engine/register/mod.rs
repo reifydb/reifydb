@@ -8,7 +8,7 @@ mod transform;
 
 use std::{collections::BTreeSet, mem, sync::Arc};
 
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::{LayoutColumn, RowLayout};
 use reifydb_core::{
 	flow::{
 		dag::FlowDag,
@@ -27,7 +27,7 @@ use reifydb_flow::{
 	time_domain::{check_join_drop_requirements, check_window_time_requirements},
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
-use reifydb_value::{error::ValueError, reifydb_assertions};
+use reifydb_value::{error::ValueError, reifydb_assertions, value::value_type::field::from_field};
 use tracing::{info, instrument};
 
 use crate::{
@@ -354,19 +354,32 @@ impl FlowEngineInner {
 		})
 	}
 
-	fn parent_schema(&self, flow_id: FlowId, input: OperatorId) -> Result<Option<SchemaRef>, ValueError> {
-		Ok(self.require_parent(flow_id, input)?.output_schema())
+	fn parent_layout(&self, flow_id: FlowId, input: OperatorId) -> Result<Option<RowLayout>, ValueError> {
+		self.require_parent(flow_id, input)?.output_layout()
 	}
 
-	fn decoded_parent_schema(
+	fn decoded_parent_layout(
 		&self,
 		txn: &mut Transaction<'_>,
 		flow_id: FlowId,
 		input: OperatorId,
-	) -> Result<Option<SchemaRef>, ValueError> {
-		self.parent_schema(flow_id, input)?
-			.map(|schema| decoded_schema(&schema, |id| self.catalog.find_dictionary(txn, id)))
-			.transpose()
+	) -> Result<Option<RowLayout>, ValueError> {
+		let Some(layout) = self.parent_layout(flow_id, input)? else {
+			return Ok(None);
+		};
+		let decoded = decoded_schema(&layout.user_schema(), |id| self.catalog.find_dictionary(txn, id))?;
+		let columns = layout
+			.columns()
+			.iter()
+			.map(|column| match decoded.field_with_name(&column.name) {
+				Ok(field) => Ok(LayoutColumn {
+					field_type: from_field(field)?,
+					..column.clone()
+				}),
+				Err(_) => Ok(column.clone()),
+			})
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Some(RowLayout::new(columns)))
 	}
 }
 

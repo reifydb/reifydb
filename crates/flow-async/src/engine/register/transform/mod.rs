@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	expression::Expression,
 	flow::dag::FlowDag,
@@ -45,11 +46,11 @@ impl FlowEngineInner {
 		conditions: Vec<Expression>,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_schema = self.parent_schema(flow_id, first_input(inputs)?)?;
+		let parent_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
 		self.operators.insert(
 			(flow_id, operator_id),
 			Box::new(FilterOperator::new(
-				parent_schema,
+				parent_layout,
 				operator_id,
 				conditions,
 				self.routines.clone(),
@@ -70,11 +71,11 @@ impl FlowEngineInner {
 		conditions: Vec<Expression>,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_schema = self.decoded_parent_schema(txn, flow_id, first_input(inputs)?)?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?;
 		self.operators.insert(
 			(flow_id, operator_id),
 			Box::new(GateOperator::new(
-				parent_schema,
+				parent_layout,
 				operator_id,
 				conditions,
 				self.routines.clone(),
@@ -93,10 +94,10 @@ impl FlowEngineInner {
 		inputs: &[OperatorId],
 		with: ChangesWith,
 	) -> Result<(), ValueError> {
-		let parent_schema = self.parent_schema(flow_id, first_input(inputs)?)?;
+		let parent_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
 		self.operators.insert(
 			(flow_id, operator_id),
-			Box::new(ChangesOperator::new(operator_id, parent_schema, with)),
+			Box::new(ChangesOperator::new(operator_id, parent_layout, with)),
 		);
 		Ok(())
 	}
@@ -112,8 +113,9 @@ impl FlowEngineInner {
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
-		let parent_schema = self.parent_schema(flow_id, input)?;
-		let decoded_schema = self.decoded_parent_schema(txn, flow_id, input)?;
+		let parent_schema = self.parent_layout(flow_id, input)?.map(|layout| layout.user_schema());
+		let decoded_schema =
+			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
 		let expressions = expand_enum_groups(parent_schema.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -145,8 +147,9 @@ impl FlowEngineInner {
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
-		let parent_schema = self.parent_schema(flow_id, input)?;
-		let decoded_schema = self.decoded_parent_schema(txn, flow_id, input)?;
+		let parent_schema = self.parent_layout(flow_id, input)?.map(|layout| layout.user_schema());
+		let decoded_schema =
+			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
 		let expressions = expand_enum_groups(parent_schema.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -174,8 +177,8 @@ impl FlowEngineInner {
 		operator_id: OperatorId,
 		inputs: &[OperatorId],
 	) -> Result<(), ValueError> {
-		let parent_schema = self.parent_schema(flow_id, first_input(inputs)?)?;
-		self.operators.insert((flow_id, operator_id), Box::new(SortOperator::new(parent_schema, operator_id)));
+		let parent_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
+		self.operators.insert((flow_id, operator_id), Box::new(SortOperator::new(parent_layout, operator_id)));
 		Ok(())
 	}
 
@@ -188,9 +191,9 @@ impl FlowEngineInner {
 		inputs: &[OperatorId],
 		limit: usize,
 	) -> Result<(), ValueError> {
-		let parent_schema = self.decoded_parent_schema(txn, flow_id, first_input(inputs)?)?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?;
 		self.operators
-			.insert((flow_id, operator_id), Box::new(TakeOperator::new(parent_schema, operator_id, limit)));
+			.insert((flow_id, operator_id), Box::new(TakeOperator::new(parent_layout, operator_id, limit)));
 		Ok(())
 	}
 
@@ -205,14 +208,15 @@ impl FlowEngineInner {
 		_with: DistinctWith,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_schema = self.decoded_parent_schema(txn, flow_id, first_input(inputs)?)?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?;
+		let parent_schema = parent_layout.as_ref().map(RowLayout::user_schema);
 		let expressions = expand_enum_groups(parent_schema.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
 		self.operators.insert(
 			(flow_id, operator_id),
 			Box::new(DistinctOperator::new(
-				parent_schema,
+				parent_layout,
 				operator_id,
 				expressions,
 				self.routines.clone(),
@@ -231,10 +235,10 @@ impl FlowEngineInner {
 		operator_id: OperatorId,
 		inputs: &[OperatorId],
 	) -> Result<(), ValueError> {
-		let mut parent_schemas = Vec::with_capacity(inputs.len());
+		let mut parent_layouts = Vec::with_capacity(inputs.len());
 
 		for input_node_id in inputs {
-			let schema = self
+			let layout = self
 				.operators
 				.get(&(flow_id, *input_node_id))
 				.ok_or_else(|| {
@@ -242,13 +246,13 @@ impl FlowEngineInner {
 						input: format!("{:?}", input_node_id),
 					})
 				})?
-				.output_schema();
-			parent_schemas.push(schema);
+				.output_layout()?;
+			parent_layouts.push(layout);
 		}
 
 		self.operators.insert(
 			(flow_id, operator_id),
-			Box::new(AppendOperator::from_flow(flow, operator_id, inputs, parent_schemas)?),
+			Box::new(AppendOperator::from_flow(flow, operator_id, inputs, parent_layouts)?),
 		);
 		Ok(())
 	}
@@ -265,11 +269,13 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let values = evaluate_operator_params(params.as_slice(), &self.routines, &self.runtime_context)?;
 		let params = ExtensionParams::new(operator.as_str(), values);
-		let parent_schema = self.parent_schema(flow_id, first_input(inputs)?)?;
+		let parent_schema =
+			self.parent_layout(flow_id, first_input(inputs)?)?.map(|layout| layout.user_schema());
 
 		let provider = self.operator_provider.clone();
 		let inner = provider.provide(operator_id, &params, &with)?;
-		let schema = output_schema_of(parent_schema, inner.output_schema())?;
+		let schema =
+			output_schema_of(parent_schema, inner.output_layout()?.map(|layout| layout.user_schema()))?;
 
 		self.operators.insert(
 			(flow_id, operator_id),
@@ -291,7 +297,9 @@ impl FlowEngineInner {
 		with: WindowWith,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_schema = self.decoded_parent_schema(txn, flow_id, first_input(inputs)?)?;
+		let parent_schema = self
+			.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?
+			.map(|layout| layout.user_schema());
 		let group_by = expand_enum_groups(parent_schema.as_ref(), group_by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -322,7 +330,9 @@ impl FlowEngineInner {
 		map: Vec<Expression>,
 		_with: AggregateWith,
 	) -> Result<(), ValueError> {
-		let parent_schema = self.decoded_parent_schema(txn, flow_id, first_input(inputs)?)?;
+		let parent_schema = self
+			.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?
+			.map(|layout| layout.user_schema());
 		let by = expand_enum_groups(parent_schema.as_ref(), by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;

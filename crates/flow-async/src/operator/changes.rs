@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use arrow_array::{RecordBatch, UInt64Array};
-use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -31,15 +31,15 @@ const APART_FROM_SOURCE_NUMBERS: u64 = 1 << 63;
 
 pub struct ChangesOperator {
 	operator: OperatorId,
-	parent_schema: Option<SchemaRef>,
+	parent_layout: Option<RowLayout>,
 	with: ChangesWith,
 }
 
 impl ChangesOperator {
-	pub fn new(operator: OperatorId, parent_schema: Option<SchemaRef>, with: ChangesWith) -> Self {
+	pub fn new(operator: OperatorId, parent_layout: Option<RowLayout>, with: ChangesWith) -> Self {
 		Self {
 			operator,
-			parent_schema,
+			parent_layout,
 			with,
 		}
 	}
@@ -157,7 +157,7 @@ impl HostOperator for ChangesOperator {
 		Ok(Change::from_flow(self.operator, change.version, diffs, change.changed_at))
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		self.parent_schema.clone()
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(self.parent_layout.clone())
 	}
 }

@@ -136,7 +136,11 @@ fn an_extend_keeps_the_parent_fields_and_types_each_computed_column() {
 	// Extend shares the map typing path, a computed column left as Any fails a lookup keyed on it after an extend.
 	let engine = TestEngine::new();
 	let operator = typed_extend(&engine, &["c: cast(a, utf8)", "i: if flag { a } else { b }", "t: (a, b)"]);
-	let schema = operator.output_schema().expect("an extend always has an output schema");
+	let schema = operator
+		.output_layout()
+		.unwrap()
+		.map(|layout| layout.user_schema())
+		.expect("an extend always has an output schema");
 	let value_type = |name: &str| from_field(schema.field_with_name(name).unwrap()).unwrap().value_type;
 
 	for name in ["a", "b", "flag"] {

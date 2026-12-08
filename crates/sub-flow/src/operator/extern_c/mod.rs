@@ -9,6 +9,7 @@ use std::{
 };
 
 use arrow_schema::SchemaRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::OperatorClass,
 	interface::{
@@ -155,8 +156,8 @@ impl HostOperator for ExternCOperatorHandle {
 		&self.capabilities
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		self.schema.clone()
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.schema.as_deref().map(RowLayout::from_schema).transpose()
 	}
 
 	#[instrument(name = "flow::extern_c::apply", level = "trace", skip_all, fields(

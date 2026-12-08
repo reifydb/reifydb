@@ -12,7 +12,9 @@ use arrow_array::{ArrayRef, RecordBatch, TimestampNanosecondArray};
 #[cfg(feature = "runtime")]
 use arrow_ord::cmp::gt_eq;
 #[cfg(feature = "runtime")]
-use arrow_schema::{DataType, SchemaRef};
+use arrow_schema::DataType;
+#[cfg(feature = "runtime")]
+use reifydb_codec::row::layout::RowLayout;
 #[cfg(feature = "runtime")]
 use reifydb_core::{
 	common::ChangeVersion,
@@ -166,8 +168,8 @@ pub trait HostOperator: Send {
 		None
 	}
 
-	fn output_schema(&self) -> Option<SchemaRef> {
-		None
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(None)
 	}
 }
 

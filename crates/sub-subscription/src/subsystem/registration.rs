@@ -42,7 +42,8 @@ pub(crate) fn register_ephemeral_flow(
 				let parent_schema = engine
 					.operator(flow.id, operator.inputs[0])
 					.expect("Parent operator not found")
-					.output_schema();
+					.output_layout()?
+					.map(|layout| layout.user_schema());
 				let names = enum_names(catalog, txn, parent_schema.as_deref())?;
 				let op = EphemeralSinkSubscriptionOperator::new(
 					*operator_id,
