@@ -22,6 +22,7 @@ use reifydb_policy::{
 	},
 	evaluate::PolicyEvaluator as PolicyEvaluatorTrait,
 };
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{
@@ -30,7 +31,7 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId, value_type::ValueType},
 };
 
-use crate::vm::{services::Services, volcano::border::split_batch};
+use crate::vm::services::Services;
 
 pub struct PolicyEvaluator<'a> {
 	services: &'a Arc<Services>,

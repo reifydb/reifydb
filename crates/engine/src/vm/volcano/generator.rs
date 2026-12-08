@@ -11,7 +11,7 @@ use reifydb_evaluate::{
 	expression::eval::evaluate,
 	tree::{Layout, Tree},
 };
-use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext};
+use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext, value_call::split_batch};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -30,7 +30,6 @@ use crate::{
 	vm::{
 		callable::{CallSite, ProcedureCall, invoke_procedure_routine},
 		volcano::{
-			border::split_batch,
 			compile::Typing,
 			query::{QueryContext, QueryNode, eval_context_from_query},
 		},

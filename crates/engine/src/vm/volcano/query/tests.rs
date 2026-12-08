@@ -15,6 +15,7 @@ use reifydb_core::{
 };
 #[cfg(reifydb_assertions)]
 use reifydb_evaluate::stack::SymbolTable;
+use reifydb_routine_abi::value_call::split_batch;
 #[cfg(reifydb_assertions)]
 use reifydb_test_harness::engine::create_test_admin_transaction;
 #[cfg(reifydb_assertions)]
@@ -38,7 +39,6 @@ use super::charge_query_memory_bytes;
 use super::{QueryContext, QueryNode, query_budget};
 #[cfg(reifydb_assertions)]
 use crate::vm::services::Services;
-use crate::vm::volcano::border::split_batch;
 
 fn rows_charge(count: usize) -> usize {
 	// Inline int32 overlay values hold no heap, so a 16 byte text value gives each row a real charge.

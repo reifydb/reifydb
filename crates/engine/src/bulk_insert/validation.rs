@@ -4,13 +4,11 @@
 use arrow_array::RecordBatch;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::catalog::column::Column;
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::Value};
 
 use super::coerce::RowCoercer;
-use crate::{
-	error::EngineError,
-	vm::{instruction::dml::columns::input_slots, volcano::border::split_batch},
-};
+use crate::{error::EngineError, vm::instruction::dml::columns::input_slots};
 
 const TAG: &str = "tag";
 

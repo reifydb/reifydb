@@ -11,13 +11,13 @@ use reifydb_core::{
 	},
 	value::{batch::batch, column::builder::ColumnBuilder},
 };
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, constraint::TypeConstraint, value_type::ValueType},
 };
 
 use super::series_delete_keys;
-use crate::vm::volcano::border::split_batch;
 
 fn series() -> Series {
 	let column = |index: u8, name: &str| Column {

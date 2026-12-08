@@ -9,12 +9,13 @@ use reifydb_evaluate::{
 	expression::{context::EvalContext, eval::cast_for_write},
 	tree::row::{RowExpr, overlay_row},
 };
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, column_view::ColumnView, value_type::field::FieldType},
 };
 
-use crate::vm::volcano::{border::collect_batch, layout::NO_COLUMNS};
+use crate::vm::volcano::layout::NO_COLUMNS;
 
 pub(crate) fn evaluate_constant(expression: &Expression, ctx: &EvalContext) -> Result<(Value, FieldType), ValueError> {
 	let bound = RowExpr::bind(expression, &NO_COLUMNS, ctx)?;

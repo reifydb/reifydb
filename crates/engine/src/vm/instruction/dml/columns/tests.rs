@@ -19,6 +19,7 @@ use reifydb_core::{
 	value::{batch::batch, column::builder::ColumnBuilder},
 };
 use reifydb_evaluate::stack::SymbolTable;
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_rql::{nodes::InlineDataNode, query::QueryPlan};
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
@@ -48,10 +49,7 @@ use crate::{
 	vm::{
 		instruction::dml::coerce::{InputFragments, coerce_value_to_column_type},
 		services::Services,
-		volcano::{
-			border::split_batch,
-			query::{QueryContext, query_budget},
-		},
+		volcano::query::{QueryContext, query_budget},
 	},
 };
 

@@ -23,12 +23,13 @@ use reifydb_core::{
 use reifydb_engine::{
 	engine::StandardEngine,
 	vm::volcano::{
-		border::{collect_batch, next_batch},
+		border::next_batch,
 		query::{QueryContext, QueryNode, query_budget},
 		scan::table::TableScanNode,
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
+use reifydb_routine_abi::value_call::collect_batch;
 use reifydb_runtime::{
 	actor::{
 		context::Context,

@@ -12,14 +12,14 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal_error;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_evaluate::stack::Variable;
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::{params::Params, value::Value};
 use tracing::instrument;
 
-#[cfg(not(reifydb_single_threaded))]
-use crate::vm::volcano::border::split_batch;
 use crate::vm::volcano::query::{QueryContext, QueryNode};
 
 pub(crate) struct RemoteFetchNode {

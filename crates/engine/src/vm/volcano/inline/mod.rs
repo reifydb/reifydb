@@ -14,12 +14,12 @@ use reifydb_core::{
 	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
 	value::{batch::empty_batch, column::headers::ColumnHeaders},
 };
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	border::split_batch,
 	inline::{
 		enum_param::{enum_name_write, expand_enum_name, take_flat_fields},
 		sumtype::{

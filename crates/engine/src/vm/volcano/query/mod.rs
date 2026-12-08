@@ -16,6 +16,7 @@ use reifydb_core::{
 	value::batch::{combine::concat, empty_batch},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
+use reifydb_routine_abi::value_call::collect_chunk;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_assertions)]
@@ -33,7 +34,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::vm::{services::Services, volcano::border::collect_chunk};
+use crate::vm::services::Services;
 
 const RESULT_CHUNK_ROWS: u64 = 256;
 

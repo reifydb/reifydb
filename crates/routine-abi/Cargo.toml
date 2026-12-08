@@ -25,6 +25,7 @@ reifydb-value = { workspace = true }
 
 indexmap = { workspace = true }
 serde = { workspace = true }
+smallvec = { workspace = true }
 thiserror = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

@@ -14,6 +14,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_evaluate::stack::SymbolTable;
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_test_harness::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -41,7 +42,6 @@ use super::SortNode;
 use crate::vm::{
 	services::Services,
 	volcano::{
-		border::split_batch,
 		query::{QueryContext, QueryNode, query_budget},
 		top_k::TopKNode,
 	},

@@ -16,6 +16,7 @@ use reifydb_core::{
 	internal_error,
 };
 use reifydb_evaluate::tree::row::overlay_row;
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -31,7 +32,7 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::vm::volcano::{border::split_batch, query::QueryContext};
+use crate::vm::volcano::query::QueryContext;
 
 pub(crate) type Stamps = SmallVec<[Value; OVERLAY_INLINE_CAP]>;
 
