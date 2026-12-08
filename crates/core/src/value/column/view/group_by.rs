@@ -8,22 +8,16 @@ use std::{
 	vec::IntoIter as VecIntoIter,
 };
 
-use arrow_array::{
-	Array, ArrayRef, Decimal128Array, Decimal256Array, Float32Array, Float64Array, PrimitiveArray, UInt32Array,
-	make_array,
-};
+use arrow_array::{Array, ArrayRef, Decimal128Array, Decimal256Array, PrimitiveArray};
 use arrow_buffer::{NullBuffer, ScalarBuffer, i256};
-use arrow_row::{RowConverter, Rows, SortField};
-use arrow_schema::{ArrowError, FieldRef};
-use arrow_select::take::take;
+use arrow_schema::FieldRef;
 use indexmap::{IndexMap, IndexSet};
 use reifydb_codec::key::{encoded::EncodedKey, serializer::KeySerializer};
 use reifydb_value::{
-	error::{TypeError, ValueError},
-	fragment::Fragment,
+	error::ValueError,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
+		column_view::ColumnView,
 		constraint::{precision::Precision, scale::Scale},
 		container::decimal_array::{DECIMAL128_MAX_PRECISION, DecimalArray, data_type},
 		decimal::unscaled,
@@ -32,9 +26,8 @@ use reifydb_value::{
 };
 
 use crate::{
-	internal_error,
 	metrics::heap::HeapSize,
-	value::column::{builder::ColumnBuilder, factory::none, key::extend_keys},
+	value::column::{builder::ColumnBuilder, factory::none, key::extend_key},
 };
 
 #[repr(transparent)]
@@ -140,19 +133,13 @@ impl<T> IntoIterator for GroupSlots<T> {
 #[derive(Debug, Default, Clone)]
 pub struct GroupKeyDict {
 	entries: IndexSet<EncodedKey>,
-	row_lens: Vec<usize>,
-	converter: Option<Arc<RowConverter>>,
-	key_types: Vec<ValueType>,
-	key_rows: Vec<Vec<(FieldRef, ArrayRef)>>,
+	key_rows: Vec<Vec<Value>>,
 }
 
 impl GroupKeyDict {
 	pub fn new() -> Self {
 		Self {
 			entries: IndexSet::new(),
-			row_lens: Vec::new(),
-			converter: None,
-			key_types: Vec::new(),
 			key_rows: Vec::new(),
 		}
 	}
@@ -166,21 +153,7 @@ impl GroupKeyDict {
 	}
 
 	pub fn key_values(&self, group: GroupId) -> Option<Vec<Value>> {
-		self.key_rows
-			.iter()
-			.map(|parts| {
-				let mut index = group.index();
-				for (field, array) in parts {
-					if index < array.len() {
-						return ColumnView::try_from((array, field.as_ref()))
-							.ok()
-							.map(|view| view.get_value(index));
-					}
-					index -= array.len();
-				}
-				None
-			})
-			.collect()
+		self.key_rows.get(group.index()).cloned()
 	}
 
 	pub fn key_column(
@@ -189,118 +162,26 @@ impl GroupKeyDict {
 		declared: Option<ValueType>,
 		name: &str,
 	) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let parts = self.key_rows.get(column).map(Vec::as_slice).unwrap_or_default();
-		let views = parts.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
-		let first = views.iter().find_map(|view| {
-			(0..view.len())
-				.map(|index| view.get_value(index))
-				.find(|value| !matches!(value, Value::None { .. }))
-		});
+		let values = self.key_rows.iter().filter_map(|row| row.get(column));
+		let first = values.clone().find(|value| !matches!(value, Value::None { .. }));
 		let mut builder = match first.map(|value| value.get_type()).or(declared) {
 			Some(key_type) => ColumnBuilder::with_capacity(key_type, self.len()),
 			None => ColumnBuilder::from_view(&ColumnView::try_from(&none(name, 0))?),
 		};
-		for (part, view) in parts.iter().zip(&views) {
-			match canonical_floats(part, view) {
-				Some(canonical) => builder.append_values(&ColumnView::try_from(&canonical)?)?,
-				None => builder.append_values(view)?,
-			}
+		for value in values {
+			builder.push_value(value.clone());
 		}
 		Ok(builder.finish(name))
 	}
 
-	pub(crate) fn intern(&mut self, encoded: &[u8], row_len: usize) -> (GroupId, bool) {
-		if let Some(index) = self.entries.get_index_of(encoded) {
-			return (GroupId(index as u32), false);
+	fn intern(&mut self, key: EncodedKey, values: impl FnOnce() -> Vec<Value>) -> GroupId {
+		if let Some(index) = self.entries.get_index_of(&key) {
+			return GroupId(index as u32);
 		}
-		let (index, _) = self.entries.insert_full(EncodedKey::new(encoded));
-		self.row_lens.push(row_len);
-		(GroupId(index as u32), true)
+		let (index, _) = self.entries.insert_full(key);
+		self.key_rows.push(values());
+		GroupId(index as u32)
 	}
-
-	fn remember(&mut self, views: &[ColumnView<'_>], first_rows: &[usize]) -> Result<(), ValueError> {
-		if self.key_rows.len() < views.len() {
-			self.key_rows.resize_with(views.len(), Vec::new);
-		}
-		let indices = UInt32Array::from_iter_values(first_rows.iter().map(|&row| row as u32));
-		for (parts, view) in self.key_rows.iter_mut().zip(views) {
-			let taken = take(view.array(), &indices, None).map_err(group_key_error)?;
-			parts.push((Arc::new(view.field.clone()), taken));
-		}
-		Ok(())
-	}
-
-	pub(crate) fn row_keys(&mut self, views: &[&ColumnView]) -> Result<Rows, ValueError> {
-		let batch_types: Vec<ValueType> = views.iter().map(|view| view.get_type()).collect();
-		if self.converter.is_some() {
-			let targets: Vec<ValueType> = self
-				.key_types
-				.iter()
-				.zip(&batch_types)
-				.map(|(cached, batch)| common_key_type(cached, batch).unwrap_or_else(|| batch.clone()))
-				.collect();
-			if targets != self.key_types {
-				self.rekey(targets)?;
-			}
-		} else {
-			let fields =
-				views.iter().map(|view| SortField::new(view.array().data_type().clone())).collect();
-			self.converter = Some(Arc::new(RowConverter::new(fields).map_err(group_key_error)?));
-			self.key_types = batch_types;
-		}
-		let converter = self.converter.clone().ok_or_else(|| internal_error!("group key converter missing"))?;
-		let mut arrays: Vec<ArrayRef> = Vec::with_capacity(views.len());
-		for (view, target) in views.iter().zip(&self.key_types) {
-			let (cast, dropped) = cast_key(&make_array(view.array().to_data()), target);
-			if dropped > 0 {
-				return Err(key_out_of_range(target));
-			}
-			arrays.push(cast);
-		}
-		converter.convert_columns(&arrays).map_err(group_key_error)
-	}
-
-	fn rekey(&mut self, targets: Vec<ValueType>) -> Result<(), ValueError> {
-		let old =
-			self.converter.take().ok_or_else(|| internal_error!("group keys rekeyed before any batch"))?;
-		let parser = old.parser();
-		let rows =
-			self.entries.iter().zip(&self.row_lens).map(|(key, &len)| parser.parse(&key.as_bytes()[..len]));
-		let decoded = old.convert_rows(rows).map_err(group_key_error)?;
-		let mut arrays: Vec<ArrayRef> = Vec::with_capacity(decoded.len());
-		for (array, target) in decoded.into_iter().zip(&targets) {
-			let (cast, dropped) = cast_key_array(array, target);
-			if dropped > 0 {
-				return Err(key_out_of_range(target));
-			}
-			arrays.push(cast);
-		}
-		let fields = arrays.iter().map(|array| SortField::new(array.data_type().clone())).collect();
-		let converter = Arc::new(RowConverter::new(fields).map_err(group_key_error)?);
-		let rows = converter.convert_columns(&arrays).map_err(group_key_error)?;
-		let entries = mem::take(&mut self.entries);
-		let mut row_lens = Vec::with_capacity(self.row_lens.len());
-		for (index, (key, old_len)) in entries.into_iter().zip(&self.row_lens).enumerate() {
-			let row = rows.row(index);
-			let mut bytes = row.as_ref().to_vec();
-			bytes.extend_from_slice(&key.as_bytes()[*old_len..]);
-			row_lens.push(row.as_ref().len());
-			self.entries.insert(EncodedKey::new(&bytes));
-		}
-		self.row_lens = row_lens;
-		self.converter = Some(converter);
-		self.key_types = targets;
-		Ok(())
-	}
-}
-
-fn key_out_of_range(target: &ValueType) -> ValueError {
-	TypeError::NumberOutOfRange {
-		target: target.clone(),
-		fragment: Fragment::None,
-		descriptor: None,
-	}
-	.into()
 }
 
 pub fn common_key_type(left: &ValueType, right: &ValueType) -> Option<ValueType> {
@@ -408,47 +289,12 @@ fn rescaled(value: i256, from: u8, to: u8, precision: u8) -> Option<i256> {
 	(unscaled::digits(value) <= precision).then_some(value)
 }
 
-fn group_key_error(error: ArrowError) -> ValueError {
-	internal_error!("Failed to build group keys: {}", error)
-}
-
-fn row_format_matches_value_key(view: &ColumnView) -> bool {
-	let ty = view.get_type();
-	ty.is_scalar() && !matches!(ty.inner_type(), ValueType::Float32 | ValueType::Float64)
-}
-
 impl HeapSize for GroupKeyDict {
 	fn heap_size(&self) -> usize {
-		self.entries.capacity() * (mem::size_of::<EncodedKey>() + mem::size_of::<usize>())
-			+ self.row_lens.capacity() * mem::size_of::<usize>()
+		self.entries.capacity() * mem::size_of::<EncodedKey>()
 			+ self.entries.iter().map(HeapSize::heap_size).sum::<usize>()
-			+ self.key_rows.iter().flatten().map(|(_, array)| array.get_array_memory_size()).sum::<usize>()
+			+ self.key_rows.heap_size()
 	}
-}
-
-fn canonical_floats(part: &(FieldRef, ArrayRef), view: &ColumnView) -> Option<(FieldRef, ArrayRef)> {
-	let array: ArrayRef = match &view.data {
-		ViewData::Float32(array) => Arc::new(Float32Array::from_iter(array.iter().map(|value| {
-			value.filter(|v| !v.is_nan()).map(|v| {
-				if v == 0.0 {
-					0.0
-				} else {
-					v
-				}
-			})
-		}))),
-		ViewData::Float64(array) => Arc::new(Float64Array::from_iter(array.iter().map(|value| {
-			value.filter(|v| !v.is_nan()).map(|v| {
-				if v == 0.0 {
-					0.0
-				} else {
-					v
-				}
-			})
-		}))),
-		_ => return None,
-	};
-	Some((part.0.clone(), array))
 }
 
 pub(crate) fn group_rows(
@@ -456,44 +302,20 @@ pub(crate) fn group_rows(
 	row_count: usize,
 	dict: &mut GroupKeyDict,
 ) -> Result<GroupRows, ValueError> {
-	let row_columns: Vec<&ColumnView> = views.iter().filter(|view| row_format_matches_value_key(view)).collect();
-	let value_columns: Vec<&ColumnView> = views.iter().filter(|view| !row_format_matches_value_key(view)).collect();
-	let row_keys = match row_columns.is_empty() {
-		true => None,
-		false => Some(dict.row_keys(&row_columns)?),
-	};
-
-	let mut value_keys: Vec<KeySerializer> = Vec::new();
-	if !value_columns.is_empty() {
-		value_keys = (0..row_count).map(|_| KeySerializer::new()).collect();
-		for view in &value_columns {
-			extend_keys(view, &mut value_keys)?;
+	let key_types: Vec<ValueType> = views.iter().map(ColumnView::base_type).collect();
+	let mut keys = Vec::with_capacity(row_count);
+	for row in 0..row_count {
+		let mut key = KeySerializer::new();
+		for (view, key_type) in views.iter().zip(&key_types) {
+			extend_key(&mut key, &view.get_value(row), key_type)?;
 		}
+		keys.push(key.finish());
 	}
-	let mut value_keys = value_keys.into_iter();
 
 	let mut rows_by_group: IndexMap<GroupId, Vec<usize>> = IndexMap::new();
-	let mut first_rows: Vec<usize> = Vec::new();
-	let mut bytes: Vec<u8> = Vec::new();
-
-	for row in 0..row_count {
-		bytes.clear();
-		if let Some(row_keys) = &row_keys {
-			bytes.extend_from_slice(row_keys.row(row).as_ref());
-		}
-		if let Some(value_key) = value_keys.next() {
-			bytes.extend_from_slice(value_key.to_encoded_key().as_bytes());
-		}
-
-		let row_len = row_keys.as_ref().map_or(0, |row_keys| row_keys.row(row).as_ref().len());
-		let (group, new) = dict.intern(&bytes, row_len);
-		if new {
-			first_rows.push(row);
-		}
+	for (row, key) in keys.into_iter().enumerate() {
+		let group = dict.intern(key, || views.iter().map(|view| view.get_value(row)).collect());
 		rows_by_group.entry(group).or_default().push(row);
-	}
-	if !first_rows.is_empty() {
-		dict.remember(views, &first_rows)?;
 	}
 
 	Ok(rows_by_group.into_iter().collect())

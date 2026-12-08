@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, hash::Hash, sync::LazyLock};
+use std::{collections::HashSet, sync::LazyLock};
 
-use arrow_array::{ArrayRef, make_array};
-use arrow_row::{RowConverter, Rows, SortField};
 use postcard::{from_bytes, to_stdvec};
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
@@ -38,29 +36,15 @@ pub struct BatchPartitions {
 
 pub fn partitions_of_batch(keys: &[ColumnView<'_>]) -> BatchPartitions {
 	let rows = keys.first().map_or(0, ColumnView::len);
-	match converted_rows(keys) {
-		Some(converted) => assign(keys, rows, |row| converted.row(row)),
-		None => assign(keys, rows, |row| to_stdvec(&cell_values(keys, row)).expect("value postcard is total")),
-	}
-}
-
-fn converted_rows(keys: &[ColumnView<'_>]) -> Option<Rows> {
-	let fields = keys.iter().map(|key| SortField::new(key.array().data_type().clone())).collect();
-	let arrays: Vec<ArrayRef> = keys.iter().map(|key| make_array(key.array().to_data())).collect();
-	RowConverter::new(fields).ok()?.convert_columns(&arrays).ok()
-}
-
-fn assign<K: Hash + Eq>(keys: &[ColumnView<'_>], rows: usize, key_of: impl Fn(usize) -> K) -> BatchPartitions {
-	let mut groups: HashMap<K, Partition> = HashMap::new();
+	let mut seen: HashSet<Partition> = HashSet::new();
 	let mut distinct = Vec::new();
 	let mut partitions = Vec::with_capacity(rows);
 	for row in 0..rows {
-		let partition = *groups.entry(key_of(row)).or_insert_with(|| {
-			let values = cell_values(keys, row);
-			let partition = Partition::of(&values);
+		let values = cell_values(keys, row);
+		let partition = Partition::of(&values);
+		if seen.insert(partition) {
 			distinct.push((partition, values));
-			partition
-		});
+		}
 		partitions.push(partition);
 	}
 	BatchPartitions {
