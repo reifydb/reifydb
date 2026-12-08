@@ -13,7 +13,6 @@ use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sdk::{
 	common::extern_c::wire::callbacks::{memory::MemoryCallbacks, rql::RqlCallbacks},
 	error::SdkError,
-	flow::operator::extern_c::binding::arena::Arena,
 	procedure::extern_c::wire::{
 		callbacks::{ProcedureCallbacks, RowCallbacks},
 		context::ExternCContextRaw,
@@ -35,10 +34,6 @@ use super::callbacks::extern_c::{
 	rql,
 };
 use crate::callbacks::extern_c::panic::call_with_abort_on_panic;
-
-thread_local! {
-	static EXTERN_C_PROC_ARENA: UnsafeCell<Arena> = UnsafeCell::new(Arena::new());
-}
 
 pub struct ExternCProcedure {
 	info: RoutineInfo,
@@ -64,7 +59,6 @@ impl ExternCProcedure {
 			cached_ctx: UnsafeCell::new(ExternCContextRaw {
 				txn_ptr: ptr::null_mut(),
 				executor_ptr: ptr::null(),
-				batch_time_nanos: 0,
 				callbacks: procedure_host_callbacks(),
 			}),
 		}
@@ -125,7 +119,6 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternCProcedure {
 		let instance = *instance_guard;
 
 		let params_bytes = self.serialize_params(ctx)?;
-		self.reset_arena();
 		self.prepare_extern_c_context(ctx);
 		let (result_code, sink) = with_row_sink(|| self.invoke_instance(instance, &params_bytes));
 		drop(instance_guard);
@@ -144,18 +137,11 @@ impl ExternCProcedure {
 	}
 
 	#[inline]
-	fn reset_arena(&self) {
-		// SAFETY: the arena is thread-local and nothing marshalled into it outlives a call.
-		EXTERN_C_PROC_ARENA.with(|cell| unsafe { (*cell.get()).clear() });
-	}
-
-	#[inline]
 	fn prepare_extern_c_context(&self, ctx: &mut ProcedureContext<'_, '_>) {
 		let extern_c_ctx_ptr = self.cached_ctx.get();
 		// SAFETY: cached_ctx owns the ExternCContextRaw for the life of self; execute holds the Mutex.
 		unsafe {
 			(*extern_c_ctx_ptr).txn_ptr = ctx.tx as *mut Transaction<'_> as *mut c_void;
-			(*extern_c_ctx_ptr).batch_time_nanos = ctx.runtime_context.clock.now().to_nanos();
 		}
 	}
 

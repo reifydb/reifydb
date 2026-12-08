@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{Expression, compound::PrefixOperator},
-	value::column::factory,
+	value::column::{factory, nulls::with_nulls},
 };
 use reifydb_value::value::value_type::{ValueType, field::from_field};
 
@@ -102,7 +105,7 @@ fn none_rows_stay_none_and_an_untyped_none_passes_through() {
 		"Field { name: \"-none\", data_type: Null, nullable: true } [\"none\", \"none\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32_optional("a", [Some(1), None, Some(-3)])]);
+	let input = batch(vec![masked(factory::int32("a", [1, 0, -3]), vec![true, false, true])]);
 
 	let lowered = env.lowered(&minus(column("a")), input.clone()).unwrap();
 	let old = recorded.old(&env, &minus(column("a")), input).unwrap();
@@ -128,4 +131,12 @@ fn a_text_operand_errors_like_the_old_path() {
 
 	assert!(old.is_err(), "{old:?}");
 	assert_eq!(lowered, old);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

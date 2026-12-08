@@ -6,7 +6,13 @@ use std::sync::{
 	atomic::{AtomicUsize, Ordering},
 };
 
-use reifydb_core::value::{batch::empty_batch, column::factory};
+use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
+use reifydb_core::value::{
+	batch::empty_batch,
+	column::{factory, nulls::with_nulls},
+};
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
@@ -398,7 +404,10 @@ fn a_fixed_type_routine_lowers_with_the_rest_of_its_expression() {
 		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int8 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int32("a", [1, 2, 3]), factory::int32_optional("v", [Some(1), Some(5), None])]);
+	let input = batch(vec![
+		factory::int32("a", [1, 2, 3]),
+		masked(factory::int32("v", [1, 5, 0]), vec![true, true, false]),
+	]);
 	let expression = and(
 		call("is::type", vec![column("a"), column("int32")]),
 		between(column("v"), number("2"), number("10")),
@@ -542,7 +551,7 @@ fn a_none_argument_reaches_meta_type_through_every_other_override() {
 	// none.
 	let mut recorded = Recorded::load("a_none_argument_reaches_meta_type_through_every_other_override");
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int32_optional("a", [Some(2024), None])]);
+	let input = batch(vec![masked(factory::int32("a", [2024, 0]), vec![true, false])]);
 	let calls = [
 		call("math::power", vec![column("a"), number("2")]),
 		call("math::clamp", vec![column("a"), number("0"), number("10")]),
@@ -598,4 +607,12 @@ fn a_row_changing_routine_of_another_length_than_the_batch_errors_instead_of_mis
 	let err = env.lowered(&expression, rows(1)).unwrap_err();
 
 	assert_eq!(err.code, "RUNTIME_014", "{err:?}");
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

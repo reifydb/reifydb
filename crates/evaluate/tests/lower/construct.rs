@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{Expression, compound::ExtendExpression},
-	value::column::factory,
+	value::column::{factory, nulls::with_nulls},
 };
 
 use crate::common::{
@@ -15,7 +17,7 @@ fn input() -> RecordBatch {
 	batch(vec![
 		factory::int32("a", [1, 2]),
 		factory::utf8("s", ["x", "y"]),
-		factory::int32_optional("n", [Some(5), None]),
+		masked(factory::int32("n", [5, 0]), vec![true, false]),
 	])
 }
 
@@ -83,4 +85,12 @@ fn a_constructor_lowers_with_the_rest_of_its_expression() {
 	}
 	let listed = and(guard(), compare("==", list(vec![guard()]), list(vec![guard()])));
 	assert_ne!(env.lowered(&listed, input()).unwrap_err().code, "OPERATOR_028", "a list must not fall back");
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

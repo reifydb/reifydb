@@ -61,7 +61,7 @@ fn text_length_counts_bytes_not_characters() {
 
 #[test]
 fn text_length_of_an_empty_column_answers_an_empty_non_nullable_int32() {
-	// An empty input must not gain a null buffer, otherwise the column turns into an optional type.
+	// An empty input must not gain a none mask, otherwise the column turns into an optional type.
 	let routine = TextLength::new();
 
 	assert_eq!(result_type(&routine, &[ValueType::Utf8]), ValueType::Int32);

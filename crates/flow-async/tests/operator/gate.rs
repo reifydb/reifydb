@@ -3,14 +3,19 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
-	value::{batch::batch, column::factory},
+	value::{
+		batch::batch,
+		column::{factory, nulls::with_nulls},
+	},
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{HostOperator, gate::GateOperator, host::TxnHostContext};
@@ -77,7 +82,7 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_gate_drops_none_false_and_non_boolean_rows() {
 	// Only true may open the gate, and between must answer per row over a nullable column.
-	let rows = batch(vec![factory::int32_optional("a", [Some(1), None, Some(5)])]).unwrap();
+	let rows = batch(vec![masked(factory::int32("a", [1, 0, 5]), vec![true, false, true])]).unwrap();
 
 	let out = apply(&mut gate("a between 2 and 10"), insert(rows.clone())).unwrap();
 	assert_eq!(inserted(&out, "a"), vec!["5"]);
@@ -97,4 +102,12 @@ fn a_type_mismatch_builds_the_gate_and_fails_every_apply_even_on_all_none() {
 
 	assert_eq!(first, second);
 	assert!(first.code.starts_with("OPERATOR_02"), "{}", first.code);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

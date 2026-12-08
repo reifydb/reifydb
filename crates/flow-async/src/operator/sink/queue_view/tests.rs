@@ -25,7 +25,7 @@ use reifydb_core::{
 	key::{any::TaggedKey, row::RowKey},
 	partition::QueuePlacement,
 	row::row_shape_from_columns,
-	value::{batch::batch, column::factory::int32_optional},
+	value::{batch::batch, column::factory},
 };
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
@@ -121,7 +121,7 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 
 fn rows(cells: &[(i32, &str)]) -> RecordBatch {
 	let user = batch(vec![
-		int32_optional("id", cells.iter().map(|(id, _)| Some(*id))),
+		factory::int32("id", cells.iter().map(|(id, _)| *id)),
 		factory::utf8("tenant", cells.iter().map(|(_, tenant)| tenant.to_string())),
 	])
 	.unwrap();

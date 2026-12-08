@@ -10,8 +10,9 @@ use std::{
 	},
 };
 
-use arrow_array::RecordBatch;
-use arrow_buffer::BooleanBuffer;
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
 use reifydb::{Database, embedded};
 use reifydb_allocator::backend::ALLOCATOR as BACKEND;
 use reifydb_benches::{BenchReport, env_flag, env_usize};
@@ -21,7 +22,7 @@ use reifydb_core::value::{
 		combine::concat,
 		select::{filter, take_rows},
 	},
-	column::{builder::ColumnBuilder, factory},
+	column::{builder::ColumnBuilder, factory, nulls::with_nulls},
 };
 use reifydb_runtime::context::clock::Clock;
 use reifydb_store_column::{
@@ -181,7 +182,10 @@ fn columns_fixture(start: usize, end: usize) -> RecordBatch {
 		factory::int32("g", rows.clone().map(group)),
 		factory::float64("v", rows.clone().map(unit)),
 		factory::utf8("name", rows.clone().map(name)),
-		factory::int32_optional("maybe", rows.clone().map(maybe)),
+		masked(
+			factory::int32("maybe", rows.clone().map(|i| maybe(i).unwrap_or_default())),
+			rows.clone().map(|i| maybe(i).is_some()).collect::<Vec<_>>(),
+		),
 		factory::uuid7("uid", rows.map(uuid7)),
 	])
 	.expect("bench columns share one length")
@@ -209,7 +213,10 @@ fn block_data(rows: usize, compressor: &Compressor) -> Arc<BlockData> {
 			factory::int32("g", chunk.clone().map(group)),
 			factory::float64("v", chunk.clone().map(unit)),
 			factory::utf8("name", chunk.clone().map(name)),
-			factory::int32_optional("maybe", chunk.map(maybe)),
+			masked(
+				factory::int32("maybe", chunk.clone().map(|i| maybe(i).unwrap_or_default())),
+				chunk.map(|i| maybe(i).is_some()).collect::<Vec<_>>(),
+			),
 		];
 		for ((slot, part), (_, ty, _)) in per_column.iter_mut().zip(parts).zip(&schema) {
 			let compressed = compressor.compress(ty.clone(), &part).expect("bench chunk compresses");
@@ -374,4 +381,12 @@ fn main() {
 		bench_engine(&mut report, engine_rows, repeats);
 	}
 	report.save();
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

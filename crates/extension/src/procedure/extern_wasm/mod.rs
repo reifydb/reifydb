@@ -11,6 +11,7 @@ use reifydb_routine_abi::{
 use reifydb_sdk::error::SdkError;
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{Value, value_type::ValueType},
 };
 
@@ -74,8 +75,18 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for ExternWasmProcedure {
 		let output_bytes = invoke_extern_wasm_module(&self.wasm_bytes, "procedure", &params_bytes, &label)
 			.map_err(ext_err)?;
 
-		decoded_output(&output_bytes)
+		checked_output(&ctx.fragment, decoded_output(&output_bytes)?)
 	}
+}
+
+fn checked_output(procedure: &Fragment, output: ProcedureOutput) -> Result<ProcedureOutput, RoutineError> {
+	if output.columns.is_empty() && !output.rows.is_empty() {
+		return Err(RoutineError::ProcedureExecutionFailed {
+			procedure: procedure.clone(),
+			reason: format!("guest sent {} rows but no columns", output.rows.len()),
+		});
+	}
+	Ok(output)
 }
 
 fn decoded_output(bytes: &[u8]) -> Result<ProcedureOutput, RoutineError> {

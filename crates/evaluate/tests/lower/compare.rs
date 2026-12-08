@@ -2,9 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use arrow_select::concat::concat;
-use reifydb_core::value::column::factory;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_value::value::{
 	Value,
 	blob::Blob,
@@ -171,7 +172,7 @@ fn between_over_a_nullable_column_keeps_its_defined_rows() {
 		"OPERATOR_028 \"between\" Cannot apply 'BETWEEN' operator to Option(Int32) with range of Int8 [\"Value is of type: Option(Int32)\", \"Range bounds are of type: Int8\", \"BETWEEN comparison is only supported between compatible types\"]",
 	]);
 	let env = Env::new();
-	let input = batch(vec![factory::int32_optional("v", [Some(1), Some(5), None])]);
+	let input = batch(vec![masked(factory::int32("v", [1, 5, 0]), vec![true, true, false])]);
 	let expression = between(column("v"), number("2"), number("10"));
 
 	let lowered = env.lowered(&expression, input).unwrap();
@@ -195,5 +196,13 @@ fn between_with_a_bound_of_another_type_errors_like_the_old_path() {
 		let old = recorded.old(&env, &expression, input.clone()).unwrap_err();
 		assert_eq!(lowered, old, "{expression:?}");
 		assert_eq!(lowered.code, "OPERATOR_028");
+	}
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
 	}
 }

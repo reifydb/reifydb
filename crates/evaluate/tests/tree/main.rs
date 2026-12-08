@@ -10,6 +10,7 @@ mod membership;
 use std::sync::Arc;
 
 use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use common::{
 	Env, alias, and, arith, batch, between, cast, column, compare, conditional, in_list, list, none, not, number,
@@ -29,6 +30,7 @@ use reifydb_core::{
 			mul::mul_columns,
 		},
 		factory,
+		nulls::with_nulls,
 	},
 };
 use reifydb_evaluate::{
@@ -54,7 +56,7 @@ use reifydb_value::{
 
 fn numbers() -> RecordBatch {
 	batch(vec![
-		factory::int32_optional("a", [Some(0), Some(5), None, Some(-3)]),
+		masked(factory::int32("a", [0, 5, 0, -3]), vec![true, true, false, true]),
 		factory::int32("b", [2, 0, 7, -3]),
 		factory::utf8("s", ["x".to_string(), "12".to_string(), "".to_string(), "y".to_string()]),
 	])
@@ -210,7 +212,7 @@ fn in_with_a_none_item_and_no_match_answers_none() {
 		"items",
 		Variable::scalar(Value::List(vec![Value::Int32(1), Value::none()])),
 	)]));
-	let input = batch(vec![factory::int32_optional("a", [Some(1), Some(5), None])]);
+	let input = batch(vec![masked(factory::int32("a", [1, 5, 0]), vec![true, true, false])]);
 
 	let literal = in_list(column("a"), vec![number("1"), none()], false);
 	let negated = in_list(column("a"), vec![number("1"), none()], true);
@@ -383,4 +385,12 @@ fn two_like_expressions_at_different_spans_each_report_their_own_span() {
 	assert_eq!(far_error.code, "NUMBER_007");
 	assert_eq!(far_error.fragment.column().0, near_error.fragment.column().0 + 8);
 	assert_eq!(together.fragment, far_error.fragment);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

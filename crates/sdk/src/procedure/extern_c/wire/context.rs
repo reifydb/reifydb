@@ -11,7 +11,5 @@ pub struct ExternCContextRaw {
 
 	pub executor_ptr: *const c_void,
 
-	pub batch_time_nanos: i64,
-
 	pub callbacks: ProcedureCallbacks,
 }

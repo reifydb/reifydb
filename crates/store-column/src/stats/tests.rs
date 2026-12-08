@@ -67,8 +67,8 @@ fn a_nullable_column_counts_its_nones_across_chunks() {
 		ValueType::Int32,
 		true,
 		vec![
-			factory::int32_optional("id", vec![Some(1), None, Some(3)]),
-			factory::int32_optional("id", vec![None, Some(8)]),
+			masked(factory::int32("id", vec![1, 0, 3]), vec![true, false, true]),
+			masked(factory::int32("id", vec![0, 8]), vec![false, true]),
 		],
 	);
 	let t = data(vec![("id", ValueType::Int32, chunks)]);
@@ -80,7 +80,11 @@ fn a_nullable_column_counts_its_nones_across_chunks() {
 
 #[test]
 fn an_all_none_column_has_no_min_or_max() {
-	let chunks = chunks(ValueType::Int32, true, vec![factory::int32_optional("id", vec![None, None, None])]);
+	let chunks = chunks(
+		ValueType::Int32,
+		true,
+		vec![masked(factory::int32("id", vec![0, 0, 0]), vec![false, false, false])],
+	);
 	let t = data(vec![("id", ValueType::Int32, chunks)]);
 	let stats = stats_of(&t);
 	assert_eq!(stats[0].min, None);

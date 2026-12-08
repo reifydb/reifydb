@@ -147,7 +147,7 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 	dictionary.push_none();
 	dictionary.push(DictionaryEntryId::U4(3));
 	let columns = vec![
-		factory::int32_optional("i", vec![Some(1), None, Some(3)]),
+		masked(factory::int32("i", vec![1, 0, 3]), vec![true, false, true]),
 		with_nulls(
 			factory::utf8("u", ["x", "", "z"]),
 			NullBuffer::new(BooleanBuffer::from(vec![true, false, true])),

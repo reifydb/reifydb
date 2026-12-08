@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
 use reifydb_core::{
 	interface::{
 		catalog::property::{ColumnPropertyKind, ColumnSaturationStrategy},
 		evaluate::TargetColumn,
 	},
-	value::{batch::empty_batch, column::factory},
+	value::{
+		batch::empty_batch,
+		column::{factory, nulls::with_nulls},
+	},
 };
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_value::value::value_type::ValueType;
@@ -38,7 +44,7 @@ fn a_field_on_a_non_variable_object_keeps_the_old_error() {
 fn a_field_on_a_non_variable_object_lowers_with_the_rest_of_its_expression() {
 	// The field error must surface at run time after the between over a nullable column answers.
 	let env = Env::new();
-	let input = batch(vec![factory::int32_optional("a", [Some(5), None, Some(20)])]);
+	let input = batch(vec![masked(factory::int32("a", [5, 0, 20]), vec![true, false, true])]);
 	let expression = and(
 		between(column("a"), number("2"), number("10")),
 		compare("==", field_access(number("1"), "y"), number("1")),
@@ -130,4 +136,12 @@ fn a_field_that_holds_a_none_is_widened_to_an_option() {
 	assert!(lowered.0.is_nullable());
 	assert_eq!(lowered, old);
 	assert_eq!(strings(&lowered), vec!["1", "none"]);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::factory;
+use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_value::value::Value;
 
 use crate::common::{
@@ -112,7 +115,7 @@ fn every_own_udf_kind_lowers_with_the_rest_of_its_expression() {
 	// Each own udf must keep the between beside it answering per row over a nullable column.
 	let env = Env::new();
 	let input = batch(vec![
-		factory::int32_optional("n", [Some(5), None]),
+		masked(factory::int32("n", [5, 0]), vec![true, false]),
 		factory::bool("b", [true, false]),
 		factory::uint8("shape_tag", [0, 1]),
 		factory::any("l", [Value::List(vec![Value::Int32(1)]), Value::List(vec![])]),
@@ -122,5 +125,13 @@ fn every_own_udf_kind_lowers_with_the_rest_of_its_expression() {
 		let expression = and(guard(), kind.clone());
 		let lowered = env.lowered(&expression, input.clone()).unwrap();
 		assert_eq!(strings(&lowered)[0], strings(&env.lowered(&kind, input.clone()).unwrap())[0], "{kind:?}");
+	}
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
 	}
 }

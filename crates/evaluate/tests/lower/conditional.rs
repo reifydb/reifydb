@@ -3,8 +3,10 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use reifydb_core::value::column::factory;
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 
 use crate::common::{
 	Env, Recorded, and, arith, batch, between, bool, code_of, column, compare, conditional, describe, name_of,
@@ -19,7 +21,7 @@ fn input() -> RecordBatch {
 		factory::utf8("s", ["", "x", "y", ""]),
 		factory::int32("a", [10, 20, 30, 40]),
 		factory::int64("b", [100, 200, 300, 400]),
-		factory::int32_optional("n", [Some(5), None, Some(20), Some(5)]),
+		masked(factory::int32("n", [5, 0, 20, 5]), vec![true, false, true, true]),
 	])
 }
 
@@ -112,4 +114,12 @@ fn a_branch_of_another_type_errors_even_when_no_row_picks_it() {
 	assert_eq!(env.lowered(&never, input()).unwrap_err().code, "RUNTIME_012");
 	assert_eq!(env.lowered(&sometimes, input()).unwrap_err().code, "RUNTIME_012");
 	assert_eq!(recorded.old(&env, &sometimes, input()).unwrap_err().code, "RUNTIME_012");
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

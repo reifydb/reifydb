@@ -5,14 +5,19 @@ mod common;
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use arrow_array::{ArrayRef, RecordBatch};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
-	value::{batch::batch, column::factory},
+	value::{
+		batch::batch,
+		column::{factory, nulls::with_nulls},
+	},
 };
 use reifydb_flow::{context::FlowContext, operator::filter::FilterOperator};
 use reifydb_routine_abi::registry::Routines;
@@ -64,7 +69,7 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 #[test]
 fn the_filter_drops_none_and_false_and_rejects_a_non_boolean() {
 	// None and false must drop a row, and between must answer per row over a nullable column.
-	let rows = batch(vec![factory::int32_optional("a", [Some(1), None, Some(5)])]).unwrap();
+	let rows = batch(vec![masked(factory::int32("a", [1, 0, 5]), vec![true, false, true])]).unwrap();
 
 	let out = filter("a between 2 and 10").apply(&mut NoDictionaries, insert(rows.clone())).unwrap();
 	assert_eq!(inserted(&out, "a"), vec!["5"]);
@@ -106,4 +111,12 @@ fn a_later_batch_with_moved_columns_reads_the_right_column() {
 
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(first)).unwrap(), "a"), vec!["2"]);
 	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(moved)).unwrap(), "a"), vec!["5"]);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

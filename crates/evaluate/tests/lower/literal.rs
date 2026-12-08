@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
+use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{Expression, constant::TypeExpression, reference::ParameterExpression},
-	value::{batch::batch as scalar_batch, column::factory},
+	value::{
+		batch::batch as scalar_batch,
+		column::{factory, nulls::with_nulls},
+	},
 };
 use reifydb_evaluate::{stack::Variable, tree::ResolvedExpr};
 use reifydb_runtime::context::RuntimeContext;
@@ -230,8 +236,11 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 		(
 			"n",
 			Variable::columns(
-				scalar_batch(vec![factory::int32_optional("a", [None]), factory::int32("b", [1])])
-					.unwrap(),
+				scalar_batch(vec![
+					masked(factory::int32("a", [0]), vec![false]),
+					factory::int32("b", [1]),
+				])
+				.unwrap(),
 			),
 		),
 	]));
@@ -296,8 +305,10 @@ fn one_lowered_expr_keeps_the_first_variable_value_after_the_symbol_changes() {
 fn a_parameter_lowers_with_the_rest_of_its_expression() {
 	// A parameter must keep the between beside it answering per row over a nullable column.
 	let env = Env::with_symbols(symbols(vec![("1", Variable::scalar(Value::Int32(99)))]));
-	let input =
-		batch(vec![factory::int32_optional("a", [Some(5), None, Some(20)]), factory::int32("id", [1, 2, 3])]);
+	let input = batch(vec![
+		masked(factory::int32("a", [5, 0, 20]), vec![true, false, true]),
+		factory::int32("id", [1, 2, 3]),
+	]);
 	let parameter = Expression::Parameter(ParameterExpression::Ordinal {
 		fragment: frag("$1"),
 	});
@@ -312,7 +323,7 @@ fn a_parameter_lowers_with_the_rest_of_its_expression() {
 fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 	// A type literal must keep the between beside it answering per row over a nullable column.
 	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let input = batch(vec![factory::int32_optional("a", [Some(5), None, Some(20)])]);
+	let input = batch(vec![masked(factory::int32("a", [5, 0, 20]), vec![true, false, true])]);
 	let int32 = || {
 		Expression::Type(TypeExpression {
 			fragment: frag("int32"),
@@ -326,4 +337,12 @@ fn a_type_literal_lowers_with_the_rest_of_its_expression() {
 	let lowered = env.lowered(&expression, input).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["true", "false", "false"]);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

@@ -152,13 +152,6 @@ built_factory!(identityid, IdentityId, ValueType::IdentityId, identityid_array);
 built_factory!(dictionary_id, DictionaryEntryId, ValueType::DictionaryId, dictionary_array);
 built_factory!(blob, Blob, ValueType::Blob, |values: Vec<Blob>| blob_array(&values));
 
-pub fn int32_optional(name: &str, data: impl IntoIterator<Item = Option<i32>>) -> (FieldRef, ArrayRef) {
-	let (values, valid): (Vec<i32>, Vec<bool>) =
-		data.into_iter().map(|value| (value.unwrap_or_default(), value.is_some())).unzip();
-	let nulls = validity(values.len(), BooleanBuffer::from(valid));
-	column(name, ValueType::Int32, native::<Int32Type>(values, nulls))
-}
-
 pub fn utf8(name: &str, data: impl IntoIterator<Item = impl Into<String>>) -> (FieldRef, ArrayRef) {
 	let values = data.into_iter().map(Into::into).collect::<Vec<String>>();
 	column(name, ValueType::Utf8, Arc::new(LargeStringArray::from(values)))

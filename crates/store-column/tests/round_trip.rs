@@ -327,7 +327,7 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 			factory::dictionary_id("c", [DictionaryEntryId::U4(1), DictionaryEntryId::U4(u32::MAX)]),
 		),
 		("dictionary_id_u16", factory::dictionary_id("c", [DictionaryEntryId::U16(u128::MAX)])),
-		("option_int32", factory::int32_optional("c", [Some(1), None, Some(-3)])),
+		("option_int32", masked(factory::int32("c", [1, 0, -3]), vec![true, false, true])),
 		("option_utf8", masked_utf8("c", ["a".to_string(), String::new()], vec![true, false])),
 		("none_typed_int64", factory::none_typed("c", ValueType::Int64, 2)),
 		("digest", digest_column()),
@@ -343,7 +343,11 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 		),
 		(
 			"sliced_option_int32",
-			sliced(factory::int32_optional("c", [Some(1), None, Some(3), None, Some(5)]), 1, 4),
+			sliced(
+				masked(factory::int32("c", [1, 0, 3, 0, 5]), vec![true, false, true, false, true]),
+				1,
+				4,
+			),
 		),
 	]
 }
@@ -351,7 +355,7 @@ fn serde_pin_fixtures() -> Vec<(&'static str, Column)> {
 fn zero_none_fixtures() -> Vec<(&'static str, Column)> {
 	let filtered = only_column(
 		&filter(
-			&batch(vec![factory::int32_optional("c", [Some(1), None, Some(3)])]).unwrap(),
+			&batch(vec![masked(factory::int32("c", [1, 0, 3]), vec![true, false, true])]).unwrap(),
 			&bits(&[true, false, true]),
 		)
 		.unwrap(),
@@ -363,7 +367,7 @@ fn zero_none_fixtures() -> Vec<(&'static str, Column)> {
 		("zero_nones_int32_from_filter", filtered),
 		(
 			"zero_nones_int32_from_slice",
-			sliced(factory::int32_optional("c", [Some(1), None, Some(3), Some(4)]), 2, 4),
+			sliced(masked(factory::int32("c", [1, 0, 3, 4]), vec![true, false, true, true]), 2, 4),
 		),
 		("zero_rows_int32_from_builder", built(option_of(ValueType::Int32), vec![])),
 	]
@@ -529,7 +533,21 @@ fn dictionary_fixtures() -> Vec<(&'static str, Column)> {
 }
 
 fn sliced_fixtures() -> Vec<(&'static str, Column)> {
-	let long = || factory::int32_optional("c", (0..16).map(|i| (i % 3 != 1).then_some(i * 10)));
+	let long = || {
+		masked(
+			factory::int32(
+				"c",
+				(0..16).map(|i| {
+					if i % 3 != 1 {
+						i * 10
+					} else {
+						0
+					}
+				}),
+			),
+			(0..16).map(|i| i % 3 != 1).collect::<Vec<_>>(),
+		)
+	};
 	vec![
 		("sliced_option_int32_at_offset_8", sliced(long(), 8, 13)),
 		("sliced_option_int32_at_offset_3", sliced(long(), 3, 7)),

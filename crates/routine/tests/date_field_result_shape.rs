@@ -78,7 +78,7 @@ fn answers(function: &dyn Function, name: &str, args: Vec<Value>) -> Vec<String>
 
 #[test]
 fn date_and_time_field_functions_answer_a_non_nullable_int32() {
-	// The extraction kernel always attaches a null buffer; keeping it turns every field into an optional type.
+	// The extraction kernel always attaches a none mask; keeping it turns every field into an optional type.
 	let dates = date([Date::new(2024, 3, 17).unwrap(), Date::new(1970, 1, 1).unwrap()]);
 	let times = time([Time::new(13, 45, 6, 123_456_789).unwrap(), Time::new(0, 0, 0, 0).unwrap()]);
 

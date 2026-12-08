@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::{builder::ColumnBuilder, factory};
+use arrow_buffer::NullBuffer;
+use reifydb_core::value::column::{builder::ColumnBuilder, factory, nulls::with_nulls};
 use reifydb_value::value::{
 	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
@@ -257,11 +258,12 @@ fn pushdown_is_none_over_multi_chunk_nullable() {
 
 #[test]
 fn pushdown_mask_over_a_mid_chunk_window_keeps_rows_and_nones_aligned() {
-	let first = factory::int32_optional(
-		"a",
-		[Some(0), None, Some(20), Some(30), None, Some(50), Some(60), Some(70), None, Some(90), Some(100)],
+	let first = masked(
+		factory::int32("a", [0, 0, 20, 30, 0, 50, 60, 70, 0, 90, 100]),
+		vec![true, false, true, true, false, true, true, true, false, true, true],
 	);
-	let second = factory::int32_optional("a", [Some(110), None, Some(130), Some(140), None, Some(160)]);
+	let second =
+		masked(factory::int32("a", [110, 0, 130, 140, 0, 160]), vec![true, false, true, true, false, true]);
 	let a_col = multi(ValueType::Int32, true, &[first, second]);
 	let mut schema_entries: Vec<(String, ValueType, bool)> = vec![("a".to_string(), ValueType::Int32, true)];
 	let mut block_chunks: Vec<ColumnChunks> = vec![a_col];
@@ -337,4 +339,12 @@ fn a_filtered_dictionary_column_keeps_its_dictionary_id() {
 	assert_eq!(d.get_value(0), Value::DictionaryId(DictionaryEntryId::U4(1)));
 	assert_eq!(d.get_value(1), Value::DictionaryId(DictionaryEntryId::U4(3)));
 	assert!(reader.next().is_none());
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

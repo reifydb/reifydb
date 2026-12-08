@@ -18,7 +18,7 @@ use reifydb_core::{
 		},
 		resolved::ResolvedNamespace,
 	},
-	value::{batch::batch, column::factory::int32_optional},
+	value::{batch::batch, column::factory},
 };
 use reifydb_flow::txn::FlowGet;
 use reifydb_runtime::context::{
@@ -82,7 +82,7 @@ fn sink() -> SinkSeriesViewOperator {
 }
 
 fn one_row(key: i32) -> RecordBatch {
-	let user = batch(vec![int32_optional("k", [Some(key)])]).unwrap();
+	let user = batch(vec![factory::int32("k", [key])]).unwrap();
 	let stamp = || -> ArrayRef { Arc::new(datetime_array([DateTime::from_nanos(1_000)])) };
 	let system: [(SystemColumn, ArrayRef); 4] = [
 		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64]))),

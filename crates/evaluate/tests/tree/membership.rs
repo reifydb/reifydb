@@ -7,10 +7,11 @@ use std::{
 };
 
 use arrow_array::{Array, ArrayRef, Float64Array};
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
 use reifydb_core::{
 	expression::{Expression, binary::InExpression},
-	value::column::{builder::ColumnBuilder, factory},
+	value::column::{builder::ColumnBuilder, factory, nulls::with_nulls},
 };
 use reifydb_evaluate::{
 	expression::compare::{Equal, compare_columns},
@@ -134,7 +135,7 @@ fn assert_parity(label: &str, input: (FieldRef, ArrayRef), lists: Vec<Vec<Value>
 #[test]
 fn membership_answers_what_one_equal_per_item_answers() {
 	// A set lookup that drifts from the per item Equal kernel would keep or drop different rows for x in $list.
-	let int_input = factory::int32_optional("v", [Some(1), Some(5), None, Some(-3), Some(0)]);
+	let int_input = masked(factory::int32("v", [1, 5, 0, -3, 0]), vec![true, true, false, true, true]);
 	assert_parity(
 		"int",
 		int_input,
@@ -222,7 +223,7 @@ fn a_large_list_costs_one_lookup_per_row() {
 	let count = 20_000;
 	let items = (0..count).map(|i| Value::Int32(i * 2)).collect::<Vec<_>>();
 	let env = Env::with_symbols(symbols(vec![("items", Variable::scalar(Value::List(items)))]));
-	let input = batch(vec![factory::int32_optional("v", (0..count).map(Some))]);
+	let input = batch(vec![factory::int32("v", 0..count)]);
 
 	let started = Instant::now();
 	let answer = env.lowered(&member(false), input).unwrap();
@@ -231,4 +232,12 @@ fn a_large_list_costs_one_lookup_per_row() {
 	let answers = strings(&answer);
 	assert_eq!(answers.iter().filter(|answer| *answer == "true").count(), count as usize / 2);
 	assert!(elapsed < Duration::from_secs(2), "20,000 rows in a 20,000 item list took {elapsed:?}");
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

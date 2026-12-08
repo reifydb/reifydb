@@ -77,7 +77,7 @@ fn shapes() -> Vec<(&'static str, ValueType, Vec<Value>, Vec<bool>)> {
 
 #[test]
 fn is_none_and_is_some_answer_a_non_nullable_boolean_for_every_input_shape() {
-	// Reading the null buffer must never hand its mask on to the answer, which is always defined.
+	// Reading the none mask must never hand its mask on to the answer, which is always defined.
 	for (label, column_type, values, _) in shapes() {
 		assert_eq!(
 			result_type(&IsNone::new(), from_ref(&column_type)),

@@ -93,7 +93,7 @@ fn an_empty_pattern_is_true_for_every_row_in_all_three_predicates() {
 
 #[test]
 fn a_predicate_over_a_nullable_column_with_no_none_rows_keeps_the_column_nullable() {
-	// An all valid null buffer must survive the strip and reattach, otherwise the declared type loses its option.
+	// An all defined none mask must survive the strip and reattach, otherwise the declared type loses its option.
 	let optional_utf8 = ValueType::Option(Box::new(ValueType::Utf8));
 	assert_eq!(
 		result_type(&TextContains::new(), &[optional_utf8, ValueType::Utf8]),
@@ -108,7 +108,7 @@ fn a_predicate_over_a_nullable_column_with_no_none_rows_keeps_the_column_nullabl
 
 #[test]
 fn a_predicate_over_two_non_nullable_columns_answers_a_non_nullable_boolean() {
-	// A spurious null buffer on the result would change the declared type to an option and the wire bytes with it.
+	// A spurious none mask on the result would change the declared type to an option and the wire bytes with it.
 	assert_eq!(result_type(&TextContains::new(), &[ValueType::Utf8, ValueType::Utf8]), ValueType::Bool);
 
 	let answers: Vec<Value> = [("abc", "ab"), ("abd", "zz")]

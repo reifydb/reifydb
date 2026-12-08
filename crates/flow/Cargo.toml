@@ -47,6 +47,7 @@ tracing = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+arrow-buffer = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-test-harness = { workspace = true, features = ["operator"] }
 

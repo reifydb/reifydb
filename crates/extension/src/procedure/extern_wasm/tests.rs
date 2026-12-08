@@ -6,9 +6,13 @@ use reifydb_codec::row::{
 	view::{Row, RowSlot},
 	wire::encode_rows,
 };
-use reifydb_value::value::{Value, value_type::ValueType};
+use reifydb_routine_abi::error::RoutineError;
+use reifydb_value::{
+	fragment::Fragment,
+	value::{Value, value_type::ValueType},
+};
 
-use super::decoded_output;
+use super::{checked_output, decoded_output};
 
 fn guest_bytes() -> Vec<u8> {
 	let shape = RowShape::new(
@@ -50,4 +54,30 @@ fn every_truncated_guest_output_is_an_error_not_a_panic() {
 			bytes.len()
 		);
 	}
+}
+
+#[test]
+fn rows_that_come_with_an_empty_shape_are_refused_naming_the_procedure() {
+	let shape = RowShape::new(RowFamily::Pod, vec![]);
+	let rows: Vec<Row> = (0..3).map(|_| Row::new(Default::default(), Default::default())).collect();
+	let output = decoded_output(&encode_rows(&shape, &rows).unwrap()).unwrap();
+	let err =
+		checked_output(&Fragment::internal("shapeless"), output).expect_err("rows without columns are refused");
+	let RoutineError::ProcedureExecutionFailed {
+		procedure,
+		reason,
+	} = err
+	else {
+		panic!("the refusal must name the procedure, got: {err}");
+	};
+	assert_eq!(procedure.text(), "shapeless");
+	assert_eq!(reason, "guest sent 3 rows but no columns");
+}
+
+#[test]
+fn an_empty_shape_with_no_rows_is_an_empty_answer() {
+	let shape = RowShape::new(RowFamily::Pod, vec![]);
+	let output = decoded_output(&encode_rows(&shape, &[]).unwrap()).unwrap();
+	let output = checked_output(&Fragment::internal("quiet"), output).expect("no rows and no columns is fine");
+	assert!(output.columns.is_empty() && output.rows.is_empty());
 }

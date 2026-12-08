@@ -2,13 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use arrow_array::ArrayRef;
+use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::value::column::factory;
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 
 use crate::common::{Env, Recorded, and, batch, between, column, in_list, none, number, strings, text};
 
 fn int_columns() -> Vec<(FieldRef, ArrayRef)> {
-	vec![factory::int32("v", [1, 2, 3]), factory::int32_optional("n", [Some(1), None, Some(3)])]
+	vec![factory::int32("v", [1, 2, 3]), masked(factory::int32("n", [1, 0, 3]), vec![true, false, true])]
 }
 
 #[test]
@@ -85,4 +86,12 @@ fn in_lowers_with_the_rest_of_its_expression() {
 	let lowered = env.lowered(&expression, input).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["true", "none", "false"]);
+}
+
+fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {
+	let bitvec = bitvec.into();
+	match bitvec.has_false() {
+		true => with_nulls(column, NullBuffer::new(bitvec)).unwrap(),
+		false => column,
+	}
 }

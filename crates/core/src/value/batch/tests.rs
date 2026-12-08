@@ -80,7 +80,7 @@ fn gather_keeps_pick_order_across_sources_of_one_schema() {
 
 #[test]
 fn gather_over_mixed_nullability_equals_the_one_row_append_chain() {
-	let optional = batch(vec![factory::int32_optional("v", [Some(4), None, Some(6)])]).unwrap();
+	let optional = batch(vec![masked(factory::int32("v", [4, 0, 6]), vec![true, false, true])]).unwrap();
 	let plain = batch(vec![factory::int32("v", [1, 2, 3])]).unwrap();
 	let sources = [&optional, &plain];
 	let picks = [(0, 1), (1, 2), (0, 0), (1, 0)];
@@ -1393,7 +1393,7 @@ mod concat {
 		value_type::{ValueType, field::from_field},
 	};
 
-	use super::{retag, view};
+	use super::{masked, retag, view};
 	use crate::value::{
 		batch::{
 			batch,
@@ -1411,7 +1411,7 @@ mod concat {
 	#[test]
 	fn concat_matches_a_chain_of_appends() {
 		let a = batch(vec![factory::int32("c", [1, 2])]).unwrap();
-		let b = batch(vec![factory::int32_optional("c", [None, Some(4)])]).unwrap();
+		let b = batch(vec![masked(factory::int32("c", [0, 4]), vec![false, true])]).unwrap();
 		let c = batch(vec![factory::int32("c", [5])]).unwrap();
 
 		let merged = concat(&[a.clone(), b.clone(), c.clone()]).unwrap();
@@ -1461,7 +1461,7 @@ mod concat {
 
 	#[test]
 	fn concat_columns_unifies_a_bare_and_an_optional_part() {
-		let parts = [factory::int32("c", [1, 2]), factory::int32_optional("c", [None, Some(4)])];
+		let parts = [factory::int32("c", [1, 2]), masked(factory::int32("c", [0, 4]), vec![false, true])];
 
 		let (field, array) = concat_columns(&parts).unwrap();
 
