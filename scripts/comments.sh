@@ -251,7 +251,7 @@ cmd_strip() {
 
     for file in "${files[@]}"; do
         [[ "$file" =~ /tests/ ]] && continue
-        case "$(basename "$file")" in lib.rs|mod.rs) continue ;; esac
+        case "$(basename "$file")" in lib.rs|mod.rs|tests.rs) continue ;; esac
 
         process_file "$file" > "$TMPFILE"
 
