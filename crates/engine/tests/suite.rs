@@ -117,6 +117,8 @@ mod insert_piped_source_diagnostic;
 mod insert_undefined_value;
 #[path = "interceptor.rs"]
 mod interceptor;
+#[path = "join_composite_key.rs"]
+mod join_composite_key;
 #[path = "join_digest_key.rs"]
 mod join_digest_key;
 #[path = "join_forget_ddl.rs"]

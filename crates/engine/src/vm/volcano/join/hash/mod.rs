@@ -6,8 +6,8 @@ pub(crate) mod probe;
 
 use std::collections::HashMap;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_row::{RowConverter, Rows};
+use arrow_array::RecordBatch;
+use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	error::diagnostic::query::column_not_found,
 	expression::Expression,
@@ -19,24 +19,19 @@ use reifydb_core::{
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
-	error,
-	error::ValueError,
-	fragment::Fragment,
-	reifydb_assertions,
-	value::{system_columns::user_columns, value_type::ValueType},
+	error, error::ValueError, fragment::Fragment, reifydb_assertions, value::system_columns::user_columns,
 };
 use tracing::instrument;
 
 use super::common::{
-	JoinContext, JoinSlot, ensure_join_keyable, eval_join_condition, join_key_types, load_and_merge_all,
-	materialize_join, resolve_column_names, user_key_columns, user_row, user_views,
+	JoinContext, JoinSlot, ensure_join_key_types, ensure_join_keyable, eval_join_condition, load_and_merge_all,
+	materialize_join, resolve_column_names, user_row, user_views,
 };
 use crate::vm::volcano::{
 	join::hash::{
 		equi::EquiJoinAnalysis,
 		probe::{ProbeSlot, key_table, matches_for_probe_row, picked, probe_key_rows, split_key_names},
 	},
-	key_rows::key_types,
 	query::{QueryContext, QueryNode},
 };
 
@@ -52,12 +47,10 @@ enum HashJoinMode {
 	Left,
 }
 
-type KeyTable = HashMap<Box<[u8]>, Vec<usize>>;
+type KeyTable = HashMap<EncodedKey, Vec<usize>>;
 
 struct HashJoinState {
 	build_columns: RecordBatch,
-	key_types: Vec<ValueType>,
-	converter: Option<RowConverter>,
 	hash_table: KeyTable,
 	resolved_names: Vec<String>,
 	probe_shell: RecordBatch,
@@ -65,7 +58,7 @@ struct HashJoinState {
 	left_key_indices: Vec<usize>,
 
 	probe_batch: Option<RecordBatch>,
-	probe_keys: Option<(Rows, Vec<ArrayRef>)>,
+	probe_keys: Vec<Option<EncodedKey>>,
 	probe_row_idx: usize,
 	current_matches: Vec<usize>,
 	current_match_idx: usize,
@@ -191,23 +184,20 @@ impl HashJoinNode {
 			self.right_keys[key].1.clone()
 		})?;
 
-		let key_types = key_types(&user_key_columns(&build_columns, &right_key_indices))?;
-		let (converter, hash_table) = key_table(&build_columns, &right_key_indices, &key_types)?;
+		let hash_table = key_table(&build_columns, &right_key_indices)?;
 
 		let lowered_residual: Vec<ResolvedExpr> =
 			self.residual.iter().map(|e| ResolvedExpr::new(e.clone(), "join_residual")).collect();
 
 		self.state = Some(HashJoinState {
 			build_columns,
-			key_types,
-			converter,
 			hash_table,
 			resolved_names: Vec::new(),
 			probe_shell: empty_batch(),
 			right_key_indices,
 			left_key_indices: Vec::new(),
 			probe_batch: None,
-			probe_keys: None,
+			probe_keys: Vec::new(),
 			probe_row_idx: 0,
 			current_matches: Vec::new(),
 			current_match_idx: 0,
@@ -301,7 +291,7 @@ impl QueryNode for HashJoinNode {
 						ensure_join_keyable(&probe_views, &state.left_key_indices, |key| {
 							self.left_keys[key].1.clone()
 						})?;
-						let targets = join_key_types(
+						ensure_join_key_types(
 							&probe_views,
 							&state.left_key_indices,
 							&user_views(&state.build_columns)?,
@@ -309,16 +299,6 @@ impl QueryNode for HashJoinNode {
 							|key| self.left_keys[key].1.clone(),
 						)?;
 						drop(probe_views);
-						if targets != state.key_types {
-							let (converter, hash_table) = key_table(
-								&state.build_columns,
-								&state.right_key_indices,
-								&targets,
-							)?;
-							state.converter = converter;
-							state.hash_table = hash_table;
-							state.key_types = targets;
-						}
 						state.probe_batch = Some(batch);
 						state.probe_row_idx = 0;
 
@@ -331,17 +311,9 @@ impl QueryNode for HashJoinNode {
 							columns: probe.clone(),
 							picks: Vec::new(),
 						});
-						state.probe_keys = probe_key_rows(
-							state.converter.as_ref(),
-							probe,
-							&state.left_key_indices,
-							&state.key_types,
-						)?;
-						state.current_matches = matches_for_probe_row(
-							&state.hash_table,
-							state.probe_keys.as_ref(),
-							0,
-						);
+						state.probe_keys = probe_key_rows(probe, &state.left_key_indices)?;
+						state.current_matches =
+							matches_for_probe_row(&state.hash_table, &state.probe_keys, 0);
 						state.current_match_idx = 0;
 						state.current_row_matched = false;
 					}
@@ -369,7 +341,7 @@ impl QueryNode for HashJoinNode {
 
 				state.current_matches = matches_for_probe_row(
 					&state.hash_table,
-					state.probe_keys.as_ref(),
+					&state.probe_keys,
 					state.probe_row_idx,
 				);
 				state.current_match_idx = 0;

@@ -3,27 +3,25 @@
 
 use std::collections::{HashMap, HashSet};
 
-use arrow_array::{Array, RecordBatch};
-use arrow_row::RowConverter;
-use reifydb_core::{
-	common::JoinType, error::diagnostic::operation, internal_error, value::column::headers::ColumnHeaders,
-};
+use arrow_array::RecordBatch;
+use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_core::{common::JoinType, error::diagnostic::operation, value::column::headers::ColumnHeaders};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
 	reifydb_assertions,
-	value::{system_columns::user_columns, value_type::ValueType},
+	value::{column_view::ColumnView, system_columns::user_columns},
 };
 use tracing::instrument;
 
 use super::common::{
-	JoinContext, JoinSlot, ensure_join_keyable, join_key_types, load_and_merge_all, materialize_join,
-	resolve_column_names, user_key_columns, user_views,
+	JoinContext, JoinSlot, ensure_join_key_types, ensure_join_keyable, load_and_merge_all, materialize_join,
+	resolve_column_names, user_views,
 };
 use crate::vm::volcano::{
-	key_rows::{key_arrays, key_rows},
+	key_rows::join_keys,
 	query::{QueryContext, QueryNode},
 };
 
@@ -128,19 +126,17 @@ impl QueryNode for NaturalJoinNode {
 		let right_views = user_views(&right_columns)?;
 		ensure_join_keyable(&left_views, &left_col_indices, |_| self.fragment.clone())?;
 		ensure_join_keyable(&right_views, &right_col_indices, |_| self.fragment.clone())?;
-		let targets = join_key_types(&left_views, &left_col_indices, &right_views, &right_col_indices, |_| {
+		ensure_join_key_types(&left_views, &left_col_indices, &right_views, &right_col_indices, |_| {
 			self.fragment.clone()
 		})?;
 
-		let (converter, hash_table) = Self::build(&right_columns, &right_col_indices, &targets)?;
+		let hash_table = Self::build(&right_views, &right_col_indices, right_columns.num_rows())?;
 
 		let (left_picks, right_picks) = self.probe(
-			&left_columns,
+			&left_views,
 			&ProbeContext {
-				converter: &converter,
 				hash_table: &hash_table,
 				left_col_indices: &left_col_indices,
-				targets: &targets,
 				left_rows,
 			},
 		)?;
@@ -166,60 +162,42 @@ impl QueryNode for NaturalJoinNode {
 	}
 }
 
-type KeyIndex = HashMap<Box<[u8]>, Vec<usize>>;
+type KeyIndex = HashMap<EncodedKey, Vec<usize>>;
 
 struct ProbeContext<'a> {
-	converter: &'a RowConverter,
 	hash_table: &'a KeyIndex,
 	left_col_indices: &'a [usize],
-	targets: &'a [ValueType],
 	left_rows: usize,
 }
 
 impl NaturalJoinNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::join::natural::build")]
 	fn build(
-		right_columns: &RecordBatch,
+		right_views: &[ColumnView<'_>],
 		right_col_indices: &[usize],
-		targets: &[ValueType],
-	) -> Result<(RowConverter, KeyIndex), ValueError> {
-		let (converter, arrays) = key_rows(&user_key_columns(right_columns, right_col_indices), targets)?;
-		let rows = converter
-			.convert_columns(&arrays)
-			.map_err(|e| internal_error!("Failed to build join keys: {}", e))?;
+		right_rows: usize,
+	) -> Result<KeyIndex, ValueError> {
 		let mut hash_table: KeyIndex = HashMap::new();
-		for j in 0..right_columns.num_rows() {
-			if arrays.iter().any(|array| array.is_null(j)) {
-				continue;
-			}
-			let key = rows.row(j);
-			match hash_table.get_mut(key.as_ref()) {
-				Some(indices) => indices.push(j),
-				None => {
-					hash_table.insert(Box::from(key.as_ref()), vec![j]);
-				}
+		for (j, key) in join_keys(right_views, right_col_indices, right_rows)?.into_iter().enumerate() {
+			if let Some(key) = key {
+				hash_table.entry(key).or_default().push(j);
 			}
 		}
-		Ok((converter, hash_table))
+		Ok(hash_table)
 	}
 
 	#[instrument(level = "trace", skip_all, name = "volcano::join::natural::probe")]
 	fn probe(
 		&self,
-		left_columns: &RecordBatch,
+		left_views: &[ColumnView<'_>],
 		probe_ctx: &ProbeContext,
 	) -> Result<(Vec<usize>, Vec<Option<usize>>), ValueError> {
 		let ProbeContext {
-			converter,
 			hash_table,
 			left_col_indices,
-			targets,
 			left_rows,
 		} = probe_ctx;
-		let arrays = key_arrays(&user_key_columns(left_columns, left_col_indices), targets);
-		let rows = converter
-			.convert_columns(&arrays)
-			.map_err(|e| internal_error!("Failed to build join keys: {}", e))?;
+		let keys = join_keys(left_views, left_col_indices, *left_rows)?;
 
 		let mut left_picks: Vec<usize> = Vec::new();
 		let mut right_picks: Vec<Option<usize>> = Vec::new();
@@ -227,11 +205,7 @@ impl NaturalJoinNode {
 		for i in 0..*left_rows {
 			let mut matched = false;
 
-			let candidates = if arrays.iter().any(|array| array.is_null(i)) {
-				None
-			} else {
-				hash_table.get(rows.row(i).as_ref())
-			};
+			let candidates = keys[i].as_ref().and_then(|key| hash_table.get(key));
 
 			if let Some(indices) = candidates {
 				for &j in indices {

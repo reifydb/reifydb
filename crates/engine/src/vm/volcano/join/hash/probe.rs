@@ -3,21 +3,16 @@
 
 use std::collections::HashMap;
 
-use arrow_array::{Array, ArrayRef, RecordBatch};
-use arrow_row::{RowConverter, Rows};
-use reifydb_core::internal_error;
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{system_columns::user_columns, value_type::ValueType},
-};
+use arrow_array::RecordBatch;
+use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::user_columns};
 
 use crate::vm::volcano::{
 	join::{
-		common::user_key_columns,
+		common::user_views,
 		hash::{KeyTable, equi::EquiKeyPair},
 	},
-	key_rows::{key_arrays, key_rows},
+	key_rows::join_keys,
 };
 
 pub(crate) struct ProbeSlot {
@@ -37,57 +32,34 @@ pub(crate) fn split_key_names(pairs: &[EquiKeyPair]) -> (KeyNamePairs, KeyNamePa
 	(left, right)
 }
 
-pub(crate) fn key_table(
-	build_columns: &RecordBatch,
-	key_indices: &[usize],
-	targets: &[ValueType],
-) -> Result<(Option<RowConverter>, KeyTable), ValueError> {
+pub(crate) fn key_table(build_columns: &RecordBatch, key_indices: &[usize]) -> Result<KeyTable, ValueError> {
 	let mut hash_table: KeyTable = HashMap::new();
 	if user_columns(build_columns).next().is_none() {
-		return Ok((None, hash_table));
+		return Ok(hash_table);
 	}
-	let (converter, arrays) = key_rows(&user_key_columns(build_columns, key_indices), targets)?;
-	let rows =
-		converter.convert_columns(&arrays).map_err(|e| internal_error!("Failed to build join keys: {}", e))?;
-	for j in 0..build_columns.num_rows() {
-		if arrays.iter().any(|array| array.is_null(j)) {
-			continue;
-		}
-		let key = rows.row(j);
-		match hash_table.get_mut(key.as_ref()) {
-			Some(indices) => indices.push(j),
-			None => {
-				hash_table.insert(Box::from(key.as_ref()), vec![j]);
-			}
+	let views = user_views(build_columns)?;
+	for (j, key) in join_keys(&views, key_indices, build_columns.num_rows())?.into_iter().enumerate() {
+		if let Some(key) = key {
+			hash_table.entry(key).or_default().push(j);
 		}
 	}
-	Ok((Some(converter), hash_table))
+	Ok(hash_table)
 }
 
 pub(crate) fn probe_key_rows(
-	converter: Option<&RowConverter>,
 	probe: &RecordBatch,
 	key_indices: &[usize],
-	targets: &[ValueType],
-) -> Result<Option<(Rows, Vec<ArrayRef>)>, ValueError> {
-	let Some(converter) = converter else {
-		return Ok(None);
-	};
-	let arrays = key_arrays(&user_key_columns(probe, key_indices), targets);
-	let rows =
-		converter.convert_columns(&arrays).map_err(|e| internal_error!("Failed to build join keys: {}", e))?;
-	Ok(Some((rows, arrays)))
+) -> Result<Vec<Option<EncodedKey>>, ValueError> {
+	join_keys(&user_views(probe)?, key_indices, probe.num_rows())
 }
 
 pub(crate) fn matches_for_probe_row(
 	hash_table: &KeyTable,
-	probe_keys: Option<&(Rows, Vec<ArrayRef>)>,
+	probe_keys: &[Option<EncodedKey>],
 	probe_row_idx: usize,
 ) -> Vec<usize> {
-	match probe_keys {
-		Some((rows, arrays)) if !arrays.iter().any(|array| array.is_null(probe_row_idx)) => {
-			hash_table.get(rows.row(probe_row_idx).as_ref()).cloned().unwrap_or_default()
-		}
-		_ => Vec::new(),
+	match &probe_keys[probe_row_idx] {
+		Some(key) => hash_table.get(key).cloned().unwrap_or_default(),
+		None => Vec::new(),
 	}
 }

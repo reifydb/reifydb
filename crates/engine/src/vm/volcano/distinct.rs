@@ -3,13 +3,11 @@
 
 use std::collections::HashSet;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_row::Row;
-use arrow_schema::FieldRef;
+use arrow_array::RecordBatch;
+use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{
 	error::diagnostic::{operation, query},
 	interface::resolved::column::ResolvedColumn,
-	internal_error,
 	value::{
 		batch::{combine::concat, select::take_rows, size::data_size},
 		column::headers::ColumnHeaders,
@@ -28,7 +26,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::vm::volcano::{
-	key_rows::{key_rows, key_types},
+	key_rows::distinct_keys,
 	query::{QueryContext, QueryNode, charge_query_memory_bytes},
 };
 
@@ -80,14 +78,12 @@ impl DistinctNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::distinct::dedupe")]
 	fn dedupe(&self, all_columns: &RecordBatch) -> Result<Vec<usize>, ValueError> {
 		let schema = all_columns.schema_ref();
-		let mut key_columns: Vec<(&FieldRef, &ArrayRef)> = Vec::new();
+		let mut key_columns: Vec<ColumnView<'_>> = Vec::new();
 		if self.columns.is_empty() {
 			for (field, array) in user_columns(all_columns) {
-				ensure_distinct_keyable(
-					&Fragment::internal(field.name()),
-					&ColumnView::try_from((array, field.as_ref()))?,
-				)?;
-				key_columns.push((field, array));
+				let view = ColumnView::try_from((array, field.as_ref()))?;
+				ensure_distinct_keyable(&Fragment::internal(field.name()), &view)?;
+				key_columns.push(view);
 			}
 		} else {
 			for column in &self.columns {
@@ -100,7 +96,7 @@ impl DistinctNode {
 				let (field, array) = (&schema.fields()[index], all_columns.column(index));
 				let view = ColumnView::try_from((array, field.as_ref()))?;
 				ensure_distinct_keyable(column.identifier(), &view)?;
-				key_columns.push((field, array));
+				key_columns.push(view);
 			}
 		}
 
@@ -109,15 +105,12 @@ impl DistinctNode {
 			return Ok((0..row_count).take(1).collect());
 		}
 
-		let (converter, arrays) = key_rows(&key_columns, &key_types(&key_columns)?)?;
-		let rows = converter
-			.convert_columns(&arrays)
-			.map_err(|e| internal_error!("Failed to build distinct keys: {}", e))?;
+		let keys = distinct_keys(&key_columns, row_count)?;
 
-		let mut seen = HashSet::<Row>::with_capacity(row_count);
+		let mut seen = HashSet::<EncodedKey>::with_capacity(row_count);
 		let mut kept_indices = Vec::new();
-		for row_idx in 0..row_count {
-			if seen.insert(rows.row(row_idx)) {
+		for (row_idx, key) in keys.into_iter().enumerate() {
+			if seen.insert(key) {
 				kept_indices.push(row_idx);
 			}
 		}

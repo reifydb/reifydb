@@ -1,39 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_row::{RowConverter, SortField};
-use arrow_schema::FieldRef;
-use reifydb_core::{internal_error, value::column::view::group_by::cast_key};
+use reifydb_codec::key::{encoded::EncodedKey, serializer::KeySerializer};
+use reifydb_core::value::column::key::extend_key;
 use reifydb_value::{
 	error::ValueError,
-	value::{column_view::ColumnView, value_type::ValueType},
+	value::{Value, column_view::ColumnView},
 };
 
-pub(crate) fn key_types(key_columns: &[(&FieldRef, &ArrayRef)]) -> Result<Vec<ValueType>, ValueError> {
-	key_columns
-		.iter()
-		.map(|(field, array)| Ok(ColumnView::try_from((*array, field.as_ref()))?.get_type()))
-		.collect()
+pub(crate) fn distinct_keys(views: &[ColumnView<'_>], rows: usize) -> Result<Vec<EncodedKey>, ValueError> {
+	(0..rows).map(|row| row_key(views.iter(), row).map(|(key, _)| key)).collect()
 }
 
-pub(crate) fn key_arrays(key_columns: &[(&FieldRef, &ArrayRef)], targets: &[ValueType]) -> Vec<ArrayRef> {
-	key_columns
-		.iter()
-		.zip(targets)
-		.map(|((_, array), target)| {
-			let (cast, _) = cast_key(array, target);
-			cast
+pub(crate) fn join_keys(
+	views: &[ColumnView<'_>],
+	key_indices: &[usize],
+	rows: usize,
+) -> Result<Vec<Option<EncodedKey>>, ValueError> {
+	(0..rows)
+		.map(|row| {
+			let (key, has_none) = row_key(key_indices.iter().map(|&index| &views[index]), row)?;
+			Ok((!has_none).then_some(key))
 		})
 		.collect()
 }
 
-pub(crate) fn key_rows(
-	key_columns: &[(&FieldRef, &ArrayRef)],
-	targets: &[ValueType],
-) -> Result<(RowConverter, Vec<ArrayRef>), ValueError> {
-	let arrays = key_arrays(key_columns, targets);
-	let fields = arrays.iter().map(|array| SortField::new(array.data_type().clone())).collect();
-	let converter = RowConverter::new(fields).map_err(|e| internal_error!("Failed to build row keys: {}", e))?;
-	Ok((converter, arrays))
+fn row_key<'v, 'a: 'v>(
+	views: impl Iterator<Item = &'v ColumnView<'a>>,
+	row: usize,
+) -> Result<(EncodedKey, bool), ValueError> {
+	let mut key = KeySerializer::new();
+	let mut has_none = false;
+	for view in views {
+		let value = view.get_value(row);
+		has_none |= matches!(value, Value::None { .. });
+		extend_key(&mut key, &value, &view.base_type())?;
+	}
+	Ok((key.finish(), has_none))
 }

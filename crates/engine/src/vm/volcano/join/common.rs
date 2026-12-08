@@ -64,11 +64,6 @@ pub(crate) fn user_row(views: &[ColumnView<'_>], index: usize) -> Vec<Value> {
 	views.iter().map(|view| view.get_value(index)).collect()
 }
 
-pub(crate) fn user_key_columns<'b>(columns: &'b RecordBatch, indices: &[usize]) -> Vec<(&'b FieldRef, &'b ArrayRef)> {
-	let user: Vec<(&FieldRef, &ArrayRef)> = user_columns(columns).collect();
-	indices.iter().map(|&index| user[index]).collect()
-}
-
 pub(crate) struct JoinSlot<'a> {
 	pub columns: &'a RecordBatch,
 	pub picks: &'a [usize],
@@ -256,36 +251,37 @@ pub(crate) fn ensure_join_keyable(
 ) -> Result<(), ValueError> {
 	for (key, &idx) in key_indices.iter().enumerate() {
 		let ty = columns[idx].get_type();
-		if matches!(ty.inner_type(), ValueType::Digest { .. }) {
+		if matches!(
+			ty.inner_type(),
+			ValueType::Digest { .. }
+				| ValueType::Any | ValueType::List(_)
+				| ValueType::Record(_) | ValueType::Tuple(_)
+		) {
 			return Err(error!(operation::join_key_unkeyable(fragment(key), ty)));
 		}
 	}
 	Ok(())
 }
 
-pub(crate) fn join_key_types(
+pub(crate) fn ensure_join_key_types(
 	left: &[ColumnView<'_>],
 	left_indices: &[usize],
 	right: &[ColumnView<'_>],
 	right_indices: &[usize],
 	fragment: impl Fn(usize) -> Fragment,
-) -> Result<Vec<ValueType>, ValueError> {
-	let mut targets = Vec::with_capacity(left_indices.len());
+) -> Result<(), ValueError> {
 	for (key, (&li, &ri)) in left_indices.iter().zip(right_indices.iter()).enumerate() {
 		let left_ty = left[li].get_type();
 		let right_ty = right[ri].get_type();
-		match common_key_type(left_ty.inner_type(), right_ty.inner_type()) {
-			Some(target) => targets.push(target),
-			None => {
-				return Err(error!(operation::join_key_type_mismatch(
-					fragment(key),
-					left_ty.inner_type().clone(),
-					right_ty.inner_type().clone()
-				)));
-			}
+		if common_key_type(left_ty.inner_type(), right_ty.inner_type()).is_none() {
+			return Err(error!(operation::join_key_type_mismatch(
+				fragment(key),
+				left_ty.inner_type().clone(),
+				right_ty.inner_type().clone()
+			)));
 		}
 	}
-	Ok(targets)
+	Ok(())
 }
 
 pub(crate) fn eval_join_condition(

@@ -4,12 +4,10 @@
 use std::{
 	iter::{Enumerate, FilterMap},
 	mem,
-	sync::Arc,
 	vec::IntoIter as VecIntoIter,
 };
 
-use arrow_array::{Array, ArrayRef, Decimal128Array, Decimal256Array, PrimitiveArray};
-use arrow_buffer::{NullBuffer, ScalarBuffer, i256};
+use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use indexmap::{IndexMap, IndexSet};
 use reifydb_codec::key::{encoded::EncodedKey, serializer::KeySerializer};
@@ -19,8 +17,6 @@ use reifydb_value::{
 		Value,
 		column_view::ColumnView,
 		constraint::{precision::Precision, scale::Scale},
-		container::decimal_array::{DECIMAL128_MAX_PRECISION, DecimalArray, data_type},
-		decimal::unscaled,
 		value_type::ValueType,
 	},
 };
@@ -208,85 +204,6 @@ pub fn common_key_type(left: &ValueType, right: &ValueType) -> Option<ValueType>
 		}
 		_ => None,
 	}
-}
-
-pub fn cast_key(array: &ArrayRef, target: &ValueType) -> (ArrayRef, usize) {
-	let (Some(precision), Some(scale)) = (target.inner_type().precision(), target.inner_type().scale()) else {
-		return (array.clone(), 0);
-	};
-	if *array.data_type() == data_type(precision, scale) {
-		return (array.clone(), 0);
-	}
-	cast_key_array(array.clone(), target)
-}
-
-fn cast_key_array(array: ArrayRef, target: &ValueType) -> (ArrayRef, usize) {
-	let (Some(precision), Some(scale)) = (target.inner_type().precision(), target.inner_type().scale()) else {
-		return (array, 0);
-	};
-	let decimal = if let Some(array) = array.as_any().downcast_ref::<Decimal128Array>() {
-		DecimalArray::Decimal128(array.clone())
-	} else if let Some(array) = array.as_any().downcast_ref::<Decimal256Array>() {
-		DecimalArray::Decimal256(array.clone())
-	} else {
-		return (array, 0);
-	};
-	let (cast, dropped) = rescale_exact(&decimal, precision, scale);
-	let cast: ArrayRef = match cast {
-		DecimalArray::Decimal128(array) => Arc::new(array),
-		DecimalArray::Decimal256(array) => Arc::new(array),
-	};
-	(cast, dropped)
-}
-
-fn rescale_exact(array: &DecimalArray, precision: Precision, scale: Scale) -> (DecimalArray, usize) {
-	let from = array.scale().value();
-	let nulls = match array {
-		DecimalArray::Decimal128(array) => array.logical_nulls(),
-		DecimalArray::Decimal256(array) => array.logical_nulls(),
-	};
-	let mut dropped = 0;
-	let mut valid = Vec::with_capacity(array.len());
-	let mut values = Vec::with_capacity(array.len());
-	for (index, value) in array.unscaled_values().into_iter().enumerate() {
-		let present = nulls.as_ref().is_none_or(|nulls| nulls.is_valid(index));
-		let exact = present.then(|| rescaled(value, from, scale.value(), precision.value())).flatten();
-		if present && exact.is_none() {
-			dropped += 1;
-		}
-		valid.push(exact.is_some());
-		values.push(exact.unwrap_or(i256::ZERO));
-	}
-	let nulls = (nulls.is_some() || dropped > 0).then(|| NullBuffer::from(valid));
-	let cast = if precision.value() <= DECIMAL128_MAX_PRECISION {
-		let natives: Vec<i128> = values
-			.into_iter()
-			.map(|value| value.to_i128().expect("a value within precision 38 fits i128"))
-			.collect();
-		DecimalArray::Decimal128(
-			PrimitiveArray::new(ScalarBuffer::from(natives), nulls)
-				.with_data_type(data_type(precision, scale)),
-		)
-	} else {
-		DecimalArray::Decimal256(
-			PrimitiveArray::new(ScalarBuffer::from(values), nulls)
-				.with_data_type(data_type(precision, scale)),
-		)
-	};
-	(cast, dropped)
-}
-
-fn rescaled(value: i256, from: u8, to: u8, precision: u8) -> Option<i256> {
-	let value = if to >= from {
-		unscaled::upscale(value, to - from)?
-	} else {
-		let divisor = unscaled::pow10(from - to)?;
-		if value.checked_rem(divisor)? != i256::ZERO {
-			return None;
-		}
-		value.checked_div(divisor)?
-	};
-	(unscaled::digits(value) <= precision).then_some(value)
 }
 
 impl HeapSize for GroupKeyDict {
