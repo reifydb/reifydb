@@ -88,67 +88,6 @@ pub(crate) fn format_bytes_value(
 	Ok(Value::Utf8(format_bytes_internal(bytes, base, units)))
 }
 
-#[macro_export]
-macro_rules! process_int_column {
-	($container:expr, $row_count:expr, $base:expr, $units:expr) => {{
-		let mut result_data = Vec::with_capacity($row_count);
-
-		for i in 0..$row_count {
-			if let Some(&value) = $container
-				.values()
-				.get(reifydb_routine_abi::broadcast::row_of($container.values().len(), i))
-			{
-				result_data.push(format_bytes_internal(value as i64, $base, $units));
-			} else {
-				result_data.push(String::new());
-			}
-		}
-
-		LargeStringArray::from(result_data)
-	}};
-}
-
-#[macro_export]
-macro_rules! process_float_column {
-	($container:expr, $row_count:expr, $base:expr, $units:expr) => {{
-		let mut result_data = Vec::with_capacity($row_count);
-
-		for i in 0..$row_count {
-			if let Some(&value) = $container
-				.values()
-				.get(reifydb_routine_abi::broadcast::row_of($container.values().len(), i))
-			{
-				result_data.push(format_bytes_internal(value as i64, $base, $units));
-			} else {
-				result_data.push(String::new());
-			}
-		}
-
-		LargeStringArray::from(result_data)
-	}};
-}
-
-#[macro_export]
-macro_rules! process_decimal_column {
-	($ctx:expr, $container:expr, $row_count:expr, $base:expr, $units:expr) => {{
-		let mut result_data = Vec::with_capacity($row_count);
-
-		let values = decimals($container);
-		for i in 0..$row_count {
-			let value = values[reifydb_routine_abi::broadcast::row_of(values.len(), i)].clone();
-			let bytes = value.trunc().to_i128().and_then(|bytes| i64::try_from(bytes).ok()).ok_or_else(
-				|| RoutineError::FunctionExecutionFailed {
-					function: $ctx.fragment.clone(),
-					reason: format!("{value} is out of range for {}", ValueType::Int64),
-				},
-			)?;
-			result_data.push(format_bytes_internal(bytes, $base, $units));
-		}
-
-		LargeStringArray::from(result_data)
-	}};
-}
-
 pub struct FormatBytes {
 	info: RoutineInfo,
 }
