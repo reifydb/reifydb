@@ -9,10 +9,13 @@ use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
 use reifydb_core::value::column::{builder::ColumnBuilder, factory::none, view::group_by::GroupId};
 use reifydb_routine::function::{
 	math::{avg::Avg, count::Count, max::Max, min::Min, sum::Sum},
-	series::{GenerateSeries, Series},
+	series::GenerateSeries,
 	stats::{approx_percentile::ApproxPercentile, digest::StatsDigest},
 };
-use reifydb_routine_abi::{Function, LiteralArgument, LiteralKind, context::FunctionContext};
+use reifydb_routine_abi::{
+	Function, Generator, LiteralArgument, LiteralKind,
+	context::{FunctionContext, GeneratorContext},
+};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
@@ -493,8 +496,19 @@ fn scalar_forms_answer_per_value_what_they_answer_per_column() {
 	assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-fn generated(function: &dyn Function, start: Value, end: Value) -> Result<Vec<Value>, String> {
-	let rows = function.generate(&mut ctx(), &[start, end]).map_err(|error| format!("{error:?}"))?;
+fn generator_ctx() -> GeneratorContext<'static> {
+	let function = ctx();
+	GeneratorContext {
+		fragment: function.fragment,
+		identity: function.identity,
+		runtime_context: function.runtime_context,
+		statement: function.statement,
+		input_types: function.input_types,
+	}
+}
+
+fn generated(generator: &dyn Generator, start: Value, end: Value) -> Result<Vec<Value>, String> {
+	let rows = generator.execute(&mut generator_ctx(), &[start, end]).map_err(|error| format!("{error:?}"))?;
 	Ok(rows.iter().map(|row| row.value(overlay_slot(0))).collect())
 }
 
@@ -544,54 +558,11 @@ fn series_generate_refuses_a_none_a_non_integer_and_a_value_past_int4() {
 }
 
 #[test]
-fn series_generate_declares_one_int4_column_named_value_and_gen_series_one_named_after_the_call() {
+fn series_generate_declares_one_int4_column_named_value() {
 	// A generator node that names the column after the call breaks every query that reads `value`.
 	let call = Fragment::internal("series::generate(1, 3)");
-	let declared =
-		GenerateSeries::new().generate_output(&call, &[(ValueType::Int8, false), (ValueType::Int8, false)]);
+	let declared = GenerateSeries::new().output(&call, &[(ValueType::Int8, false), (ValueType::Int8, false)]);
 	assert_eq!(declared, vec![("value".to_string(), ValueType::Int32)]);
-
-	let call = Fragment::internal("gen::series(1, 3)");
-	let declared = Series::new().generate_output(&call, &[(ValueType::Int8, false), (ValueType::Int8, false)]);
-	assert_eq!(declared, vec![("gen::series(1, 3)".to_string(), ValueType::Int32)]);
-	assert!(Series::new().changes_row_count());
-}
-
-#[test]
-fn gen_series_generates_per_value_what_it_answers_per_column() {
-	// Another bound reading, range error or argument index than the column form changes results and errors.
-	// Column form answers at 9e0748cb71, one per compared call in call order.
-	let _column = column_answers(&[
-		"Ok([Int32(1), Int32(2), Int32(3)])",
-		"Ok([Int32(2), Int32(3), Int32(4)])",
-		"Ok([Int32(2), Int32(3)])",
-		"Ok([])",
-		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"2147483648 is out of range for Int32\\\" }\")",
-		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"340282366920938463463374607431768211455 is out of range for Int32\\\" }\")",
-		"Err(\"FunctionExecutionFailed { function: Internal { text: \\\"call\\\" }, reason: \\\"-170141183460469231731687303715884105728 is out of range for Int32\\\" }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 0, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Utf8 }\")",
-		"Err(\"FunctionInvalidArgumentType { function: Internal { text: \\\"call\\\" }, argument_index: 1, expected: [Int8, Int16, Int32, Int64, Int128, Uint8, Uint16, Uint32, Uint64, Uint128], actual: Float64 }\")",
-	]);
-	let cases = [
-		(Value::Int8(1), Value::Int8(3)),
-		(Value::Uint64(2), Value::Int128(4)),
-		(Value::Uint128(2), Value::Uint128(3)),
-		(Value::Int8(3), Value::Int8(1)),
-		(Value::Int64(i64::from(i32::MAX) + 1), Value::Int8(3)),
-		(Value::Int8(1), Value::Uint128(u128::MAX)),
-		(Value::Int8(1), Value::Int128(i128::MIN)),
-		(Value::utf8("a"), Value::Int8(3)),
-		(Value::Int8(1), Value::float64(3.0)),
-	];
-	let mut wrong = Vec::new();
-	for (start, end) in cases {
-		let value = generated(&Series::new(), start.clone(), end.clone());
-		let column = column_answer();
-		if format!("{value:?}") != column {
-			wrong.push(format!("{start:?}..{end:?}: per column {column}, per value {value:?}"));
-		}
-	}
-	assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 fn overlay_slot(index: usize) -> RowSlot {

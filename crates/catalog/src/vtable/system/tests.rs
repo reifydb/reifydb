@@ -27,6 +27,7 @@ use super::{
 	flow_units::SystemFlowUnits,
 	flows::SystemFlowFlows,
 	functions::{FunctionRow, SystemFunctions},
+	generators::{GeneratorRow, SystemGenerators},
 	granted_roles::SystemGrantedRoles,
 	handlers::SystemHandlers,
 	identities::SystemIdentities,
@@ -148,6 +149,13 @@ fn all_system_vtables() -> Vec<Box<dyn BaseVTable>> {
 			description: Some("sum alias".to_string()),
 			alias_of: Some("math::sum".to_string()),
 		}])),
+		Box::new(SystemGenerators::new(vec![GeneratorRow {
+			name: "series::generate".to_string(),
+			namespace: Some("series".to_string()),
+			args_min: ArgCount::new(2),
+			args_max: Some(ArgCount::new(2)),
+			description: None,
+		}])),
 	];
 
 	result
@@ -212,7 +220,7 @@ fn every_system_vtable_emits_the_columns_its_schema_declares() {
 
 	assert!(failures.is_empty(), "system vtable schema drift:\n  {}", failures.join("\n  "));
 
-	assert_eq!(checked, 60, "expected every system vtable handler to be exercised");
+	assert_eq!(checked, 61, "expected every system vtable handler to be exercised");
 }
 
 #[test]

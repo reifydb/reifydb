@@ -42,7 +42,6 @@ use reifydb_core::{
 	row::Ttl,
 	sort::SortKey,
 };
-use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_frontend::{ast::ast::create_view::AstViewStorageKind, bump::BumpBox};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
@@ -447,22 +446,19 @@ pub struct WindowNode<'bump> {
 
 pub(crate) struct Compiler<'bump> {
 	pub catalog: Catalog,
-	pub routines: Routines,
 	pub interner: FragmentInterner,
 	pub bump: &'bump Bump,
 }
 
-#[instrument(name = "rql::compile::physical", level = "trace", skip(bump, catalog, routines, rx, logical))]
+#[instrument(name = "rql::compile::physical", level = "trace", skip(bump, catalog, rx, logical))]
 pub fn compile_physical<'b>(
 	bump: &'b Bump,
 	catalog: &Catalog,
-	routines: &Routines,
 	rx: &mut Transaction<'_>,
 	logical: impl IntoIterator<Item = LogicalPlan<'b>>,
 ) -> Result<Option<PhysicalPlan<'b>>, ValueError> {
 	Compiler {
 		catalog: catalog.clone(),
-		routines: routines.clone(),
 		interner: FragmentInterner::new(),
 		bump,
 	}

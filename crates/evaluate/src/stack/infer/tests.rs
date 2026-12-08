@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_schema::{FieldRef, Schema, SchemaRef};
+use arrow_schema::{Schema, SchemaRef};
 use reifydb_core::internal_error;
 use reifydb_rql::{
 	instruction::{CompiledFunction, Instruction},
@@ -34,7 +34,7 @@ impl BodyTyper for NoTyper {
 		Err(internal_error!("no query expected"))
 	}
 
-	fn procedure(&mut self, _: &Fragment, _: &[FieldRef]) -> Result<Option<SchemaRef>, ValueError> {
+	fn procedure(&mut self, _: &Fragment) -> Result<Option<SchemaRef>, ValueError> {
 		Ok(None)
 	}
 
@@ -55,7 +55,7 @@ impl BodyTyper for Catalog {
 		self.query.clone().map_err(|message| internal_error!("{}", message))
 	}
 
-	fn procedure(&mut self, name: &Fragment, _: &[FieldRef]) -> Result<Option<SchemaRef>, ValueError> {
+	fn procedure(&mut self, name: &Fragment) -> Result<Option<SchemaRef>, ValueError> {
 		self.seen.push(name.text().to_string());
 		self.procedure.clone().map_err(|message| internal_error!("{}", message))
 	}

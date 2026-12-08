@@ -10,28 +10,25 @@ use reifydb_core::{
 	},
 	interface::resolved::object::ResolvedObject,
 };
-use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 use crate::plan::logical::{ExtendNode, FilterNode, MapNode, tree::QueryTree};
 
-pub(crate) fn optimize_tree<'bump>(bump: &'bump Bump, routines: &Routines, tree: QueryTree<'bump>) -> QueryTree<'bump> {
+pub(crate) fn optimize_tree<'bump>(bump: &'bump Bump, tree: QueryTree<'bump>) -> QueryTree<'bump> {
 	let rules = Rules {
 		bump,
-		routines,
 	};
 	rules.optimize(tree)
 }
 
-struct Rules<'a, 'bump> {
+struct Rules<'bump> {
 	bump: &'bump Bump,
-	routines: &'a Routines,
 }
 
 type Input<'bump> = BumpBox<'bump, QueryTree<'bump>>;
 
-impl<'a, 'bump> Rules<'a, 'bump> {
+impl<'bump> Rules<'bump> {
 	fn optimize(&self, tree: QueryTree<'bump>) -> QueryTree<'bump> {
 		match self.map_inputs(tree) {
 			QueryTree::Filter {
@@ -83,14 +80,10 @@ impl<'a, 'bump> Rules<'a, 'bump> {
 	}
 
 	fn blocks_moving(&self, filter: &FilterNode) -> bool {
-		let qualified = filter.condition.exists(|e| matches!(e, Expression::AccessSource(_)));
-		qualified || self.changes_row_count(&filter.condition)
+		filter.condition.exists(|e| matches!(e, Expression::AccessSource(_)))
 	}
 
 	fn passes_map(&self, filter: &FilterNode, map: &MapNode, input: &QueryTree<'bump>) -> bool {
-		if map.map.iter().any(|e| self.changes_row_count(e)) {
-			return false;
-		}
 		column_refs(&filter.condition).iter().all(|r| {
 			let name = r.name.text();
 			(is_system_column(name) && user_column_below(input, name) == Some(false))
@@ -99,20 +92,8 @@ impl<'a, 'bump> Rules<'a, 'bump> {
 	}
 
 	fn passes_extend(&self, filter: &FilterNode, extend: &ExtendNode) -> bool {
-		if extend.extend.iter().any(|e| self.changes_row_count(e)) {
-			return false;
-		}
 		let written: Vec<_> = extend.extend.iter().map(display_label).collect();
 		column_refs(&filter.condition).iter().all(|r| written.iter().all(|w| w.text() != r.name.text()))
-	}
-
-	fn changes_row_count(&self, expr: &Expression) -> bool {
-		expr.exists(|e| {
-			matches!(e, Expression::Call(call) if self
-				.routines
-				.get_scalar_function(call.func.0.text())
-				.is_some_and(|function| function.changes_row_count()))
-		})
 	}
 
 	fn boxed(&self, tree: QueryTree<'bump>) -> Input<'bump> {

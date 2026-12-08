@@ -1,24 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{str::FromStr, sync::Arc, vec::IntoIter};
+use std::{sync::Arc, vec::IntoIter};
 
 use arrow_array::{ArrayRef, new_empty_array};
 use arrow_schema::{FieldRef, Schema};
-use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
-	view::{Row, RowOverlayIndex, RowSlot},
-};
-use reifydb_core::{
-	expression::{Expression, name::display_label, reference::CallExpression},
-	internal_error,
-	value::column::{factory::any, nulls::split_nulls},
-};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::{expression::Expression, value::column::nulls::split_nulls};
 use reifydb_evaluate::{
 	expression::eval::evaluate,
-	tree::{Layout, field_of},
+	tree::{Layout, Tree},
 };
-use reifydb_routine_abi::{Function, Procedure, context::FunctionContext};
+use reifydb_routine_abi::{Generator, Procedure, context::GeneratorContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -27,10 +20,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		column_view::ColumnView,
-		value_type::{
-			ValueType,
-			field::{FieldType, from_field},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use tracing::instrument;
@@ -42,7 +32,6 @@ use crate::{
 		volcano::{
 			border::split_batch,
 			compile::Typing,
-			layout::overlay_row,
 			query::{QueryContext, QueryNode, eval_context_from_query},
 		},
 	},
@@ -62,10 +51,10 @@ impl GeneratorNode {
 		txn: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
 		let name = function_name.text();
-		if let Some(function) = context.services.routines.get_generator_function(name) {
-			function.arity().check(&function_name, expressions.len())?;
+		if let Some(generator) = context.services.routines.get_generator(name) {
+			generator.arity().check(&function_name, expressions.len())?;
 			let columns = eval_params(&expressions, context)?;
-			return generate_function(function, &function_name, columns, context);
+			return run_generator(generator, &function_name, columns, context);
 		}
 		if let Some(procedure) = context.services.routines.get_procedure(name) {
 			let columns = eval_params(&expressions, context)?;
@@ -76,84 +65,6 @@ impl GeneratorNode {
 			fragment: function_name.clone(),
 		}
 		.into())
-	}
-
-	#[instrument(level = "trace", skip_all, name = "volcano::generator::compile_call")]
-	pub fn from_call(expression: &Expression, context: &QueryContext) -> Result<Self, ValueError> {
-		let (call, alias) = row_changing_call(expression)
-			.ok_or_else(|| internal_error!("a generator source needs a whole-expression call"))?;
-		let function =
-			context.services.routines.get_scalar_function(call.func.0.text()).ok_or_else(|| {
-				internal_error!("row-changing routine {} vanished", call.func.0.text())
-			})?;
-		function.arity().check(&call.func.0, call.args.len())?;
-		let session = eval_context_from_query(context);
-		let eval_ctx = session.with_eval_empty();
-		let indexes = function.type_argument_indexes();
-		let mut columns = Vec::with_capacity(call.args.len());
-		for (index, argument) in call.args.iter().enumerate() {
-			columns.push(match argument {
-				Expression::Column(column) if indexes.contains(&index) => {
-					match ValueType::from_str(column.0.name.text()) {
-						Ok(ty) => any(column.0.name.text(), [Value::Type(ty)]),
-						Err(_) => evaluate(&eval_ctx, argument)?,
-					}
-				}
-				_ => evaluate(&eval_ctx, argument)?,
-			});
-		}
-		let types = columns
-			.iter()
-			.map(|column| {
-				Ok((
-					ColumnView::try_from(&split_nulls(column.clone())?.0)?.get_type(),
-					column.0.is_nullable(),
-				))
-			})
-			.collect::<Result<Vec<(ValueType, bool)>, ValueError>>()?;
-		let input_types: Vec<ValueType> = types
-			.iter()
-			.map(|(value_type, optional)| match optional {
-				true => ValueType::Option(Box::new(value_type.inner_type().clone())),
-				false => value_type.clone(),
-			})
-			.collect();
-		let output = function.generate_output(&call.func.0, &types);
-		let Some((_, first_type)) = output.first() else {
-			return Err(internal_error!("{} declared no output column", display_label(expression).text()));
-		};
-		let rows = match first_values(&columns)? {
-			None => Vec::new(),
-			Some(values)
-				if function.propagates_options()
-					&& values.iter().any(|value| matches!(value, Value::None { .. })) =>
-			{
-				vec![overlay_row(
-					output.iter()
-						.map(|(_, value_type)| Value::none_of(value_type.inner_type().clone())),
-				)]
-			}
-			Some(values) => {
-				let mut function_ctx = FunctionContext {
-					fragment: call.func.0.clone(),
-					identity: context.identity,
-					runtime_context: &context.services.runtime_context,
-					statement: &context.statement,
-					input_types: &input_types,
-				};
-				function.generate(&mut function_ctx, &values)
-					.map_err(|error| error.with_context(call.func.0.clone(), false))?
-			}
-		};
-		let name = alias.unwrap_or_else(|| display_label(&Expression::Call(call.clone())).text().to_string());
-		Ok(Self {
-			layout: RowLayout::new(vec![LayoutColumn {
-				name,
-				field_type: FieldType::from(first_type.clone()),
-				slot: RowSlot::Overlay(RowOverlayIndex::FIRST),
-			}]),
-			rows: rows.into_iter(),
-		})
 	}
 }
 
@@ -172,15 +83,15 @@ impl GeneratorNode {
 		typing: &Typing<'_>,
 	) -> Result<Self, ValueError> {
 		let name = function_name.text();
-		if let Some(function) = context.services.routines.get_generator_function(name) {
-			function.arity().check(&function_name, expressions.len())?;
+		if let Some(generator) = context.services.routines.get_generator(name) {
+			generator.arity().check(&function_name, expressions.len())?;
 			let session = eval_context_from_query(context);
 			let eval_ctx = session.with_eval_empty();
 			let empty = Layout::of(Arc::new(Schema::empty()));
 			let types = expressions
 				.iter()
 				.map(|expression| {
-					let field = field_of(expression, "generator", &empty, &eval_ctx)?;
+					let field = Tree::resolve(expression, &empty, &eval_ctx)?.field().clone();
 					let column = (field.clone(), new_empty_array(field.data_type()));
 					Ok((
 						ColumnView::try_from(&split_nulls(column)?.0)?.get_type(),
@@ -188,7 +99,7 @@ impl GeneratorNode {
 					))
 				})
 				.collect::<Result<Vec<_>, ValueError>>()?;
-			let output = function.generate_output(&function_name, &types);
+			let output = generator.output(&function_name, &types);
 			return Ok(Self::layout_only(RowLayout::overlay(
 				output.into_iter().map(|(name, value_type)| (name, FieldType::from(value_type))),
 			)?));
@@ -208,45 +119,6 @@ impl GeneratorNode {
 		}
 		.into())
 	}
-
-	pub(crate) fn typed_call(expression: &Expression, context: &QueryContext) -> Result<Self, ValueError> {
-		let session = eval_context_from_query(context);
-		let eval_ctx = session.with_eval_empty();
-		let field = field_of(expression, "generator", &Layout::of(Arc::new(Schema::empty())), &eval_ctx)?;
-		Ok(Self::layout_only(RowLayout::overlay([(field.name().clone(), from_field(&field)?)])?))
-	}
-}
-
-pub(crate) fn is_row_changing_call(expression: &Expression, context: &QueryContext) -> bool {
-	row_changing_call(expression).is_some_and(|(call, _)| {
-		context.services
-			.routines
-			.get_scalar_function(call.func.0.text())
-			.is_some_and(|function| function.changes_row_count())
-	})
-}
-
-fn row_changing_call(expression: &Expression) -> Option<(&CallExpression, Option<String>)> {
-	match expression {
-		Expression::Call(call) => Some((call, None)),
-		Expression::Alias(alias) => match alias.expression.as_ref() {
-			Expression::Call(call) => Some((call, Some(alias.alias.name().to_string()))),
-			_ => None,
-		},
-		_ => None,
-	}
-}
-
-fn first_values(columns: &[(FieldRef, ArrayRef)]) -> Result<Option<Vec<Value>>, ValueError> {
-	let mut values = Vec::with_capacity(columns.len());
-	for column in columns {
-		let view = ColumnView::try_from(column)?;
-		if view.len() == 0 {
-			return Ok(None);
-		}
-		values.push(view.get_value(0));
-	}
-	Ok(Some(values))
 }
 
 #[instrument(level = "trace", skip_all, name = "volcano::generator::eval_params")]
@@ -261,8 +133,8 @@ fn param_values(columns: &[(FieldRef, ArrayRef)]) -> Result<Vec<Value>, ValueErr
 }
 
 #[instrument(level = "trace", skip_all, name = "volcano::generator::invoke")]
-fn generate_function(
-	function: Arc<dyn Function>,
+fn run_generator(
+	generator: Arc<dyn Generator>,
 	function_name: &Fragment,
 	columns: Vec<(FieldRef, ArrayRef)>,
 	context: &QueryContext,
@@ -272,19 +144,19 @@ fn generate_function(
 		.iter()
 		.map(|column| Ok(ColumnView::try_from(column)?.get_type()))
 		.collect::<Result<_, ValueError>>()?;
-	let mut function_ctx = FunctionContext {
+	let mut generator_ctx = GeneratorContext {
 		fragment: function_name.clone(),
 		identity: context.identity,
 		runtime_context: &context.services.runtime_context,
 		statement: &context.statement,
 		input_types: &input_types,
 	};
-	let rows = function.generate(&mut function_ctx, &values)?;
+	let rows = generator.execute(&mut generator_ctx, &values)?;
 	let argument_types: Vec<(ValueType, bool)> = input_types
 		.iter()
 		.map(|value_type| (value_type.inner_type().clone(), value_type.is_option()))
 		.collect();
-	let output = function.generate_output(function_name, &argument_types);
+	let output = generator.output(function_name, &argument_types);
 	let layout =
 		RowLayout::overlay(output.into_iter().map(|(name, value_type)| (name, FieldType::from(value_type))))?;
 	Ok(GeneratorNode {

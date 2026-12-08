@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::view::Row;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_transaction::transaction::Transaction;
@@ -25,6 +26,20 @@ impl internal::Internal for FunctionContext<'_> {}
 impl Context for FunctionContext<'_> {
 	type Args = [Value];
 	type Output = Value;
+}
+
+pub struct GeneratorContext<'a> {
+	pub fragment: Fragment,
+	pub identity: IdentityId,
+	pub runtime_context: &'a RuntimeContext,
+	pub statement: &'a StatementContext,
+	pub input_types: &'a [ValueType],
+}
+
+impl internal::Internal for GeneratorContext<'_> {}
+impl Context for GeneratorContext<'_> {
+	type Args = [Value];
+	type Output = Vec<Row>;
 }
 
 pub struct ProcedureContext<'a, 'tx> {

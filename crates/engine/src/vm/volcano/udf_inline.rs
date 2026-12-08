@@ -696,9 +696,9 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 
 	fn is_scalar_function(&mut self, name: &str) -> Result<bool, ValueError> {
 		let routines = &self.context.services.routines;
-		if !routines.get_function(name).is_some_and(|function| !function.changes_row_count())
+		if routines.get_function(name).is_none()
 			|| routines.get_procedure(name).is_some()
-			|| routines.get_generator_function(name).is_some()
+			|| routines.get_generator(name).is_some()
 		{
 			return Ok(false);
 		}

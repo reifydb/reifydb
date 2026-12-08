@@ -18,6 +18,7 @@ pub mod flow_positions;
 pub mod flow_units;
 pub mod flows;
 pub mod functions;
+pub mod generators;
 pub mod granted_roles;
 pub mod handlers;
 pub mod identities;

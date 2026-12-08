@@ -5,7 +5,6 @@ mod batch;
 mod bind;
 mod cell;
 mod eval;
-mod field;
 pub mod typed;
 
 use std::{collections::HashSet, sync::Arc};
@@ -28,13 +27,7 @@ use reifydb_value::{
 
 use crate::{
 	expression::context::EvalContext,
-	tree::{
-		batch::{Direct, Spliced, nested},
-		bind::{Stop, bind},
-		cell::Shape,
-		eval::arith::Arith,
-		field::{direct_field, spliced_field},
-	},
+	tree::{bind::bind, cell::Shape, eval::arith::Arith},
 };
 
 pub struct Layout {
@@ -57,27 +50,6 @@ impl Layout {
 	}
 }
 
-pub fn field_of(
-	expression: &Expression,
-	operator: &'static str,
-	layout: &Layout,
-	ctx: &EvalContext,
-) -> Result<FieldRef, ValueError> {
-	match bind(expression, layout, ctx) {
-		Ok(tree) => Ok(tree.field().clone()),
-		Err(Stop::Error(error)) => Err(error),
-		Err(Stop::RowChanging {
-			..
-		}) => match expression {
-			Expression::Call(_) => direct_field(expression, operator, layout, ctx),
-			Expression::Alias(alias) if matches!(alias.expression.as_ref(), Expression::Call(_)) => {
-				direct_field(expression, operator, layout, ctx)
-			}
-			_ => spliced_field(expression, operator, layout, ctx),
-		},
-	}
-}
-
 pub struct Tree {
 	pub(crate) root: Node,
 	pub(crate) reads: Vec<usize>,
@@ -85,14 +57,7 @@ pub struct Tree {
 
 impl Tree {
 	pub fn resolve(expression: &Expression, layout: &Layout, ctx: &EvalContext) -> Result<Self, ValueError> {
-		match bind(expression, layout, ctx) {
-			Ok(tree) => Ok(tree),
-			Err(Stop::Error(error)) => Err(error),
-			Err(Stop::RowChanging {
-				name,
-				fragment,
-			}) => Err(nested(name, fragment)),
-		}
+		bind(expression, layout, ctx)
 	}
 
 	pub fn field(&self) -> &FieldRef {
@@ -241,7 +206,6 @@ pub(crate) enum Construct {
 
 pub struct ResolvedExpr {
 	expression: Expression,
-	operator: &'static str,
 	state: Mutex<Option<Arc<Ready>>>,
 }
 
@@ -252,16 +216,13 @@ pub(crate) struct Ready {
 
 pub(crate) enum Plan {
 	Tree(Tree),
-	Direct(Direct),
-	Spliced(Spliced),
 	Failed(Box<Diagnostic>),
 }
 
 impl ResolvedExpr {
-	pub fn new(expression: Expression, operator: &'static str) -> Self {
+	pub fn new(expression: Expression) -> Self {
 		Self {
 			expression,
-			operator,
 			state: Mutex::new(None),
 		}
 	}
@@ -281,7 +242,7 @@ impl ResolvedExpr {
 	pub fn output_field(&self, ctx: &EvalContext) -> Option<FieldRef> {
 		match &self.ready(ctx).plan {
 			Plan::Tree(tree) => Some(tree.field().clone()),
-			Plan::Direct(_) | Plan::Spliced(_) | Plan::Failed(_) => None,
+			Plan::Failed(_) => None,
 		}
 	}
 
@@ -306,26 +267,7 @@ impl ResolvedExpr {
 	fn plan(&self, ctx: &EvalContext, schema: &SchemaRef) -> Plan {
 		match bind(&self.expression, &Layout::of(schema.clone()), ctx) {
 			Ok(tree) => Plan::Tree(tree),
-			Err(Stop::Error(error)) => Plan::Failed(error.0),
-			Err(Stop::RowChanging {
-				..
-			}) => {
-				let planned = match &self.expression {
-					Expression::Call(_) => {
-						Direct::new(ctx, self.operator, &self.expression).map(Plan::Direct)
-					}
-					Expression::Alias(alias)
-						if matches!(alias.expression.as_ref(), Expression::Call(_)) =>
-					{
-						Direct::new(ctx, self.operator, &self.expression).map(Plan::Direct)
-					}
-					_ => Spliced::new(ctx, self.operator, &self.expression).map(Plan::Spliced),
-				};
-				match planned {
-					Ok(plan) => plan,
-					Err(error) => Plan::Failed(error.0),
-				}
-			}
+			Err(error) => Plan::Failed(error.0),
 		}
 	}
 }

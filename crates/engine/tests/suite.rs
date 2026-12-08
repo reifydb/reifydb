@@ -91,6 +91,8 @@ mod events;
 mod expression_row_order;
 #[path = "extend_duplicate_column_fragment.rs"]
 mod extend_duplicate_column_fragment;
+#[path = "generators_in_expressions.rs"]
+mod generators_in_expressions;
 #[path = "grouped_sum_overflow.rs"]
 mod grouped_sum_overflow;
 #[path = "handler_body_pipe.rs"]

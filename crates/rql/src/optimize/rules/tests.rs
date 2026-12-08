@@ -12,7 +12,6 @@ use reifydb_core::{
 	},
 	interface::identifier::{ColumnIdentifier, ColumnObject},
 };
-use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_frontend::bump::BumpBox;
 use reifydb_value::fragment::Fragment;
 
@@ -80,7 +79,6 @@ fn in_else(expr: Expression) -> Expression {
 
 fn filter_stays_above_the_map(condition: Expression) -> bool {
 	let bump = Bump::new();
-	let routines = Routines::empty();
 	let source = BumpBox::new_in(
 		QueryTree::Environment {
 			node: EnvironmentNode {},
@@ -101,7 +99,7 @@ fn filter_stays_above_the_map(condition: Expression) -> bool {
 		},
 		input: BumpBox::new_in(map, &bump),
 	};
-	matches!(optimize_tree(&bump, &routines, filter), QueryTree::Filter { .. })
+	matches!(optimize_tree(&bump, filter), QueryTree::Filter { .. })
 }
 
 #[test]

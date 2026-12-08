@@ -273,7 +273,7 @@ fn take_one_evaluates_the_first_row_only() {
 	let mut ctx = env.ctx(input.clone());
 	ctx.take = Some(1);
 
-	let taken = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
+	let taken = ResolvedExpr::new(expression.clone()).evaluate(&ctx).unwrap();
 
 	assert_eq!(strings(&taken), vec!["10"]);
 	assert_eq!(env.lowered(&expression, input).unwrap_err().code, "NUMBER_007");
@@ -311,8 +311,8 @@ fn the_first_error_follows_row_order_across_expressions() {
 	// Rows run outermost, so the error of an earlier row wins over an earlier expression's error in a later row.
 	let env = Env::new();
 	let input = batch(vec![factory::int32("a", [1, 0]), factory::utf8("s", ["x".to_string(), "2".to_string()])]);
-	let late = ResolvedExpr::new(arith("/", number("10"), column("a")), "test");
-	let early = ResolvedExpr::new(cast(column("s"), ValueType::Int32), "test");
+	let late = ResolvedExpr::new(arith("/", number("10"), column("a")));
+	let early = ResolvedExpr::new(cast(column("s"), ValueType::Int32));
 	let ctx = env.ctx(input);
 
 	let together = ResolvedExpr::evaluate_each(&ctx, &[&late, &early]).unwrap_err();
@@ -325,8 +325,8 @@ fn the_first_error_follows_row_order_across_expressions() {
 fn a_tree_keeps_the_variable_read_at_bind_and_a_failed_bind_is_tried_again() {
 	// The value must stay the one captured at bind, and a failed bind must not stick once the column appears.
 	let mut env = Env::with_symbols(symbols(vec![("x", Variable::scalar(Value::Int32(1)))]));
-	let captured = ResolvedExpr::new(variable("$x"), "test");
-	let missing = ResolvedExpr::new(column("late"), "test");
+	let captured = ResolvedExpr::new(variable("$x"));
+	let missing = ResolvedExpr::new(column("late"));
 
 	assert_eq!(strings(&captured.evaluate(&env.ctx(common::rows(2))).unwrap()), vec!["1", "1"]);
 	env.symbols.set("x".to_string(), Variable::scalar(Value::Int32(2)), false).unwrap();
@@ -350,7 +350,7 @@ fn a_cast_under_saturation_none_is_declared_optional_before_any_row() {
 		column_type: ValueType::Int8,
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	};
-	let resolved = ResolvedExpr::new(expression.clone(), "test");
+	let resolved = ResolvedExpr::new(expression.clone());
 	let mut in_range = env.ctx(batch(vec![factory::int32("a", [1, 2])]));
 	in_range.target = Some(target.clone());
 	let mut out_of_range = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
@@ -374,8 +374,8 @@ fn two_like_expressions_at_different_spans_each_report_their_own_span() {
 	// Sharing one bound tree between like expressions would report the other expression's error position.
 	let env = Env::new();
 	let ctx = env.ctx(batch(vec![factory::int32("a", [0])]));
-	let near = ResolvedExpr::new(parse_expression("10 / a").unwrap().remove(0), "test");
-	let far = ResolvedExpr::new(parse_expression("        10 / a").unwrap().remove(0), "test");
+	let near = ResolvedExpr::new(parse_expression("10 / a").unwrap().remove(0));
+	let far = ResolvedExpr::new(parse_expression("        10 / a").unwrap().remove(0));
 
 	let near_error = near.evaluate(&ctx).unwrap_err();
 	let far_error = far.evaluate(&ctx).unwrap_err();

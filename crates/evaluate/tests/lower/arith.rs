@@ -99,8 +99,8 @@ fn the_none_saturation_policy_of_the_target_gives_none_on_overflow() {
 	let mut ctx = env.ctx(input);
 	ctx.target = Some(target);
 
-	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
-	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
+	let lowered = ResolvedExpr::new(expression.clone()).evaluate(&ctx).unwrap();
+	let old = recorded.answer(ResolvedExpr::new(expression.clone()).evaluate(&ctx)).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["none"]);
 	assert_eq!(lowered, old);

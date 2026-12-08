@@ -34,8 +34,7 @@ use crate::{
 	expression::compile::type_column,
 	tree::{
 		Call, Construct, Kind, Node,
-		batch::splice_key,
-		bind::{Binder, Stop, bool_field, constant_of, empty_of, operator::is_enum, typed_field},
+		bind::{Binder, bool_field, constant_of, empty_of, operator::is_enum, typed_field},
 	},
 };
 
@@ -70,7 +69,7 @@ impl Binder<'_, '_> {
 		shape: Construct,
 		items: Vec<&Expression>,
 		fragment: &Fragment,
-	) -> Result<Node, Stop> {
+	) -> Result<Node, ValueError> {
 		if matches!(shape, Construct::Tuple) && items.len() == 1 {
 			return self.node(items[0]);
 		}
@@ -92,7 +91,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn projection(&mut self, expressions: &[Expression]) -> Result<Node, Stop> {
+	pub(super) fn projection(&mut self, expressions: &[Expression]) -> Result<Node, ValueError> {
 		if expressions.len() == 1 {
 			return self.node(&expressions[0]);
 		}
@@ -111,7 +110,7 @@ impl Binder<'_, '_> {
 		&mut self,
 		expression: &Expression,
 		access: &FieldAccessExpression,
-	) -> Result<Node, Stop> {
+	) -> Result<Node, ValueError> {
 		let object = self.node(&access.object)?;
 		let field = Arc::new(object.field.as_ref().clone().with_name(display_label(expression).text()));
 		Ok(Node::new(
@@ -151,7 +150,7 @@ impl Binder<'_, '_> {
 		constant_of(&factory::none_typed(name, ValueType::Bool, 1))
 	}
 
-	pub(super) fn call(&mut self, expression: &Expression, call: &CallExpression) -> Result<Node, Stop> {
+	pub(super) fn call(&mut self, expression: &Expression, call: &CallExpression) -> Result<Node, ValueError> {
 		let name = call.func.0.text();
 		assert!(
 			self.ctx.symbols.get_function(name).is_none(),
@@ -165,24 +164,6 @@ impl Binder<'_, '_> {
 			}
 			.into()
 		})?;
-		if function.changes_row_count() {
-			return match resolve_column(self.layout.batch(), &splice_key(call)) {
-				Some(index) => {
-					let field = Arc::new(
-						self.layout
-							.field(index)
-							.as_ref()
-							.clone()
-							.with_name(display_label(expression).text()),
-					);
-					Ok(Node::new(Kind::Slot(self.slot(index)?), field)?)
-				}
-				None => Err(Stop::RowChanging {
-					name: name.to_string(),
-					fragment: call.full_fragment_owned(),
-				}),
-			};
-		}
 		function.arity().check(&call.func.0, call.args.len()).map_err(ValueError::from)?;
 		let type_indexes = function.type_argument_indexes();
 		let mut args = Vec::with_capacity(call.args.len());

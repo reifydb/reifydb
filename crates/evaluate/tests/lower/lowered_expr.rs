@@ -59,7 +59,7 @@ fn a_field_on_a_non_variable_object_lowers_with_the_rest_of_its_expression() {
 fn a_new_schema_lowers_again_and_reads_the_right_column() {
 	// Keeping the first lowering would read column 0 by index after the columns moved.
 	let env = Env::new();
-	let expression = ResolvedExpr::new(column("a"), "test");
+	let expression = ResolvedExpr::new(column("a"));
 
 	let first = batch(vec![factory::int32("a", [1]), factory::int32("b", [2])]);
 	let moved = batch(vec![factory::int32("b", [20]), factory::int32("a", [10])]);
@@ -72,7 +72,7 @@ fn a_new_schema_lowers_again_and_reads_the_right_column() {
 fn the_same_schema_reuses_the_lowering_for_later_batches() {
 	// A second batch with the same columns must read its own rows, not the rows of the first batch.
 	let env = Env::new();
-	let expression = ResolvedExpr::new(column("a"), "test");
+	let expression = ResolvedExpr::new(column("a"));
 
 	let first = batch(vec![factory::int32("a", [1, 2])]);
 	let second = batch(vec![factory::int32("a", [3, 4, 5])]);
@@ -88,7 +88,7 @@ fn a_lowering_error_is_returned_on_every_evaluate() {
 		"OPERATOR_005 \"1andtrue\" Cannot apply AND operator to number [\"AND is a logical operator that combines boolean values\", \"To convert numbers to boolean, use comparison operators like: value != 0\", \"For bitwise operations on integers, use the bitwise AND (&) operator instead\"]",
 	]);
 	let env = Env::new();
-	let expression = ResolvedExpr::new(and(number("1"), bool("true")), "test");
+	let expression = ResolvedExpr::new(and(number("1"), bool("true")));
 
 	let first = expression.evaluate(&env.ctx(rows(2))).unwrap_err();
 	let second = expression.evaluate(&env.ctx(rows(2))).unwrap_err();
@@ -107,8 +107,8 @@ fn an_expression_on_a_batch_with_no_columns_answers_row_count_rows() {
 	let mut ctx = env.ctx(empty_batch());
 	ctx.row_count = 1;
 
-	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
-	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
+	let lowered = ResolvedExpr::new(expression.clone()).evaluate(&ctx).unwrap();
+	let old = recorded.answer(ResolvedExpr::new(expression.clone()).evaluate(&ctx)).unwrap();
 
 	assert_eq!(lowered, old);
 	assert_eq!(strings(&lowered), vec!["3"]);
@@ -130,8 +130,8 @@ fn a_field_that_holds_a_none_is_widened_to_an_option() {
 		properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
 	});
 
-	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
-	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
+	let lowered = ResolvedExpr::new(expression.clone()).evaluate(&ctx).unwrap();
+	let old = recorded.answer(ResolvedExpr::new(expression.clone()).evaluate(&ctx)).unwrap();
 
 	assert!(lowered.0.is_nullable());
 	assert_eq!(lowered, old);

@@ -26,7 +26,6 @@ use reifydb_core::{
 use reifydb_value::{
 	error,
 	error::{BinaryOp, ValueError},
-	fragment::Fragment,
 	value::{
 		Value,
 		column_view::ColumnView,
@@ -49,21 +48,7 @@ use crate::{
 	tree::{Construct, Kind, Layout, Logic, Node, Tree, cell::Shape},
 };
 
-pub(crate) enum Stop {
-	RowChanging {
-		name: String,
-		fragment: Fragment,
-	},
-	Error(ValueError),
-}
-
-impl From<ValueError> for Stop {
-	fn from(error: ValueError) -> Self {
-		Stop::Error(error)
-	}
-}
-
-pub(crate) fn bind(expression: &Expression, layout: &Layout, ctx: &EvalContext) -> Result<Tree, Stop> {
+pub(crate) fn bind(expression: &Expression, layout: &Layout, ctx: &EvalContext) -> Result<Tree, ValueError> {
 	let mut binder = Binder {
 		ctx,
 		layout,
@@ -167,7 +152,7 @@ impl Binder<'_, '_> {
 		Ok(RowSlot::Overlay(RowOverlayIndex::try_from(position)?))
 	}
 
-	pub(super) fn node(&mut self, expression: &Expression) -> Result<Node, Stop> {
+	pub(super) fn node(&mut self, expression: &Expression) -> Result<Node, ValueError> {
 		match expression {
 			Expression::Column(column) => Ok(self.column(column)?),
 			Expression::AccessSource(access) => Ok(self.access(access)?),

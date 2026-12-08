@@ -1,14 +1,14 @@
 # Copyright (c) reifydb.com 2026
 # This file is licensed under the Apache-2.0, see license.md file
 
-# Regression: `from gen::series(...)` used to panic (unreachable/unimplemented
+# Regression: `from series::generate(...)` used to panic (unreachable/unimplemented
 # in ExpressionCompiler::compile) instead of producing a diagnostic. The
 # generator-call syntax `name { args }` is not recognized with parens, so the
-# parser falls back to treating `gen::series` as a shape source and the
+# parser falls back to treating `series::generate` as a shape source and the
 # trailing `(1, 3)` as a call on top of it; compiling that as a scalar
 # expression must fail cleanly, not crash the process.
 
-!query 'from gen::series(1, 3)'
+!query 'from series::generate(1, 3)'
 ---
 > Error AST_009
 >   unsupported query syntax: From
@@ -17,7 +17,7 @@
 >   line 1, column 1
 >
 > RQL
->   1 │ from gen::series(1, 3)
+>   1 │ from series::generate(1, 3)
 >     │ ~~~~
 >     │
 >     │ not supported in this context

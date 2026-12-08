@@ -20,6 +20,7 @@ pub mod flow_positions;
 pub mod flow_units;
 pub mod flows;
 pub mod functions;
+pub mod generators;
 pub mod granted_roles;
 pub mod handlers;
 pub mod identities;
@@ -73,6 +74,7 @@ use flow_positions::flow_positions;
 use flow_units::flow_units;
 use flows::flows;
 use functions::functions;
+use generators::generators;
 use granted_roles::granted_roles;
 use handlers::handlers;
 use identities::identities;
@@ -281,6 +283,10 @@ impl SystemCatalog {
 
 	pub fn get_system_functions_table() -> Arc<VTable> {
 		functions()
+	}
+
+	pub fn get_system_generators_table() -> Arc<VTable> {
+		generators()
 	}
 
 	pub fn get_system_procedures_rql_table() -> Arc<VTable> {

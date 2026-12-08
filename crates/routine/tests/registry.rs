@@ -66,3 +66,17 @@ fn raw_registration_shadows_builtin() {
 	let resolved = r.get_procedure("clock::set").unwrap();
 	assert!(Arc::ptr_eq(&resolved, &user_proc));
 }
+
+#[test]
+fn series_generate_is_found_only_as_a_generator_and_never_as_a_function() {
+	// A generator back in the function map would be callable inside map or extend and change its row count.
+	let r = registry();
+	let direct = r.get_generator("series::generate").unwrap();
+	let canonical = r.get_generator("system::builtin::generators::series::generate").unwrap();
+	assert!(Arc::ptr_eq(&direct, &canonical));
+	assert!(r.get_function("series::generate").is_none());
+	assert!(r.get_scalar_function("series::generate").is_none());
+	assert!(r.get_generator("math::abs").is_none());
+	let listed: Vec<String> = r.list_generators().into_iter().map(|(name, _)| name).collect();
+	assert_eq!(listed, vec!["series::generate".to_string()]);
+}

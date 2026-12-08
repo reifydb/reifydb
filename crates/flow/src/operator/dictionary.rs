@@ -50,16 +50,14 @@ pub(crate) struct DictionaryBinding {
 pub(crate) struct BoundExpressions {
 	expressions: Vec<Expression>,
 	passing: bool,
-	label: &'static str,
 	bound: Option<(DictionaryBinding, Vec<ResolvedExpr>)>,
 }
 
 impl BoundExpressions {
-	pub(crate) fn new(expressions: Vec<Expression>, passing: bool, label: &'static str) -> Self {
+	pub(crate) fn new(expressions: Vec<Expression>, passing: bool) -> Self {
 		Self {
 			expressions,
 			passing,
-			label,
 			bound: None,
 		}
 	}
@@ -79,7 +77,7 @@ impl BoundExpressions {
 			let lowered = binding
 				.expressions()
 				.iter()
-				.map(|expression| ResolvedExpr::new(expression.clone(), self.label))
+				.map(|expression| ResolvedExpr::new(expression.clone()))
 				.collect();
 			self.bound = Some((binding, lowered));
 			*literals = None;

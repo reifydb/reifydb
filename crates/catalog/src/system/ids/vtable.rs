@@ -66,6 +66,7 @@ pub const WINDOWED_VIEW_GROUP_MEMBERS: VTableId = VTableId(68);
 pub const PROCEDURES: VTableId = VTableId(69);
 pub const BINDINGS: VTableId = VTableId(70);
 pub const FUNCTIONS: VTableId = VTableId(71);
+pub const GENERATORS: VTableId = VTableId(72);
 
 pub const METRICS_STORAGE_TABLE: VTableId = VTableId(1024);
 pub const METRICS_STORAGE_VIEW: VTableId = VTableId(1025);

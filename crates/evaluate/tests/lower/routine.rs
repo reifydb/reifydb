@@ -9,10 +9,7 @@ use std::sync::{
 use arrow_array::ArrayRef;
 use arrow_buffer::{BooleanBuffer, NullBuffer};
 use arrow_schema::FieldRef;
-use reifydb_core::value::{
-	batch::empty_batch,
-	column::{factory, nulls::with_nulls},
-};
+use reifydb_core::value::column::{factory, nulls::with_nulls};
 use reifydb_evaluate::tree::ResolvedExpr;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
@@ -26,8 +23,8 @@ use reifydb_value::value::{
 
 use crate::{
 	common::{
-		Env, Recorded, and, batch, between, call, cast, code_of, column, compare, none, number, registry, rows,
-		strings, text, values_of,
+		Env, Recorded, and, batch, between, call, cast, code_of, column, none, number, registry, rows, strings,
+		text, values_of,
 	},
 	compare::{nullable_column, samples},
 };
@@ -338,7 +335,7 @@ fn prepare_runs_once_per_statement_across_batches() {
 	// Preparing on every batch would redo the constant setup per batch, the waste this hook exists to remove.
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
-	let lowered = ResolvedExpr::new(call("test::counted", vec![number("5")]), "test");
+	let lowered = ResolvedExpr::new(call("test::counted", vec![number("5")]));
 	let input = rows(4);
 
 	let answers: Vec<Vec<String>> =
@@ -353,8 +350,8 @@ fn a_new_statement_prepares_again_with_its_own_constants() {
 	// A setup kept past its statement would answer the previous statement's constant.
 	let prepares = Arc::new(AtomicUsize::new(0));
 	let env = counted(&prepares);
-	let first = ResolvedExpr::new(call("test::counted", vec![number("5")]), "test");
-	let second = ResolvedExpr::new(call("test::counted", vec![number("9")]), "test");
+	let first = ResolvedExpr::new(call("test::counted", vec![number("5")]));
+	let second = ResolvedExpr::new(call("test::counted", vec![number("9")]));
 
 	let first_answer = strings(&first.evaluate(&env.ctx(rows(2))).unwrap());
 	let second_answer = strings(&second.evaluate(&env.ctx(rows(2))).unwrap());
@@ -362,23 +359,6 @@ fn a_new_statement_prepares_again_with_its_own_constants() {
 	assert_eq!(prepares.load(Ordering::SeqCst), 2);
 	assert_eq!(first_answer, vec!["5", "5"]);
 	assert_eq!(second_answer, vec!["9", "9"]);
-}
-
-#[test]
-fn a_row_changing_routine_falls_back_and_keeps_its_rows() {
-	// DataFusion refuses a routine that changes the row count, so it must run directly and keep its rows.
-	let mut recorded =
-		Recorded::inline(&["Field { name: \"gen::series(1, 3)\", data_type: Int32 } [\"1\", \"2\", \"3\"]"]);
-	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let expression = call("gen::series", vec![number("1"), number("3")]);
-	let mut ctx = env.ctx(empty_batch());
-	ctx.row_count = 1;
-
-	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx).unwrap();
-	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx)).unwrap();
-
-	assert_eq!(lowered, old);
-	assert_eq!(strings(&lowered), vec!["1", "2", "3"]);
 }
 
 #[test]
@@ -585,28 +565,6 @@ fn a_non_propagating_routine_reports_the_same_type_with_and_without_a_none_in_th
 
 	assert_eq!(without, with);
 	assert_ne!(values_of(&recorded.next()), without);
-}
-
-#[test]
-fn a_row_changing_routine_inside_a_compare_lines_up_with_a_batch_of_its_length() {
-	// An assert over a one-value series compares one row with one row, so the nested series must not be refused.
-	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let expression = compare("==", call("gen::series", vec![number("1"), number("1")]), number("1"));
-
-	let lowered = env.lowered(&expression, rows(1)).unwrap();
-
-	assert_eq!(strings(&lowered), vec!["true"]);
-}
-
-#[test]
-fn a_row_changing_routine_of_another_length_than_the_batch_errors_instead_of_misaligning() {
-	// A series of three rows beside a batch of one would pair the wrong rows, so it must fail with the length.
-	let env = Env::with_routines(registry(), RuntimeContext::testing(0, 0));
-	let expression = compare("==", call("gen::series", vec![number("1"), number("3")]), number("1"));
-
-	let err = env.lowered(&expression, rows(1)).unwrap_err();
-
-	assert_eq!(err.code, "RUNTIME_014", "{err:?}");
 }
 
 fn masked(column: (FieldRef, ArrayRef), bitvec: impl Into<BooleanBuffer>) -> (FieldRef, ArrayRef) {

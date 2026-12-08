@@ -27,7 +27,7 @@ use crate::{
 	expression::branch::BranchLayout,
 	tree::{
 		Kind, Node,
-		bind::{Binder, Stop, empty_of, typed_field},
+		bind::{Binder, empty_of, typed_field},
 	},
 };
 
@@ -115,7 +115,7 @@ impl Binder<'_, '_> {
 		typed_field(name, to.inner_type().clone(), input.is_nullable() || to.is_option() || drops_to_none)
 	}
 
-	pub(super) fn cast(&mut self, expression: &Expression, cast: &CastExpression) -> Result<Node, Stop> {
+	pub(super) fn cast(&mut self, expression: &Expression, cast: &CastExpression) -> Result<Node, ValueError> {
 		let inner = self.node(&cast.expression)?;
 		let label = display_label(expression);
 		let to = cast.to.ty.clone();
@@ -152,7 +152,7 @@ impl Binder<'_, '_> {
 		)
 	}
 
-	pub(super) fn conditional(&mut self, e: &IfExpression) -> Result<Node, Stop> {
+	pub(super) fn conditional(&mut self, e: &IfExpression) -> Result<Node, ValueError> {
 		let mut conditions = vec![self.node(&e.condition)?];
 		let mut branches = vec![self.node(&e.then_expr)?];
 		for else_if in &e.else_ifs {
@@ -234,7 +234,7 @@ impl Binder<'_, '_> {
 		&mut self,
 		expression: &Expression,
 		node: &Node,
-	) -> Result<Vec<(FieldRef, bool)>, Stop> {
+	) -> Result<Vec<(FieldRef, bool)>, ValueError> {
 		let parts = match expression {
 			Expression::Map(map) if map.expressions.len() != 1 => &map.expressions,
 			Expression::Extend(extend) if extend.expressions.len() != 1 => &extend.expressions,

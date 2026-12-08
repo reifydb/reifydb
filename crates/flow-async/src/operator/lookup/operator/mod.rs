@@ -224,11 +224,7 @@ impl Output {
 
 impl LookupOperator {
 	pub fn new(config: LookupConfig) -> Result<Self, ValueError> {
-		let lowered_left = config
-			.left
-			.iter()
-			.map(|expression| ResolvedExpr::new(expression.clone(), "lookup_key"))
-			.collect();
+		let lowered_left = config.left.iter().map(|expression| ResolvedExpr::new(expression.clone())).collect();
 		let forget = LookupForget::new(config.left_forget);
 		let columns = JoinedColumnsCache::new(config.alias.clone(), false, SequenceColumn::Forward);
 		let output_sumtypes = schema_sumtypes(

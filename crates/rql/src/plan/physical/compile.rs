@@ -47,7 +47,7 @@ impl<'bump> Compiler<'bump> {
 	) -> Result<Option<PhysicalPlan<'bump>>, ValueError> {
 		match fold(self.bump, logical)? {
 			Some(tree) => {
-				let tree = optimize_tree(self.bump, &self.routines, tree);
+				let tree = optimize_tree(self.bump, tree);
 				Ok(Some(self.compile_tree(rx, tree)?))
 			}
 			None => Ok(None),

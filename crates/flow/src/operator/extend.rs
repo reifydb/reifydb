@@ -61,7 +61,7 @@ impl ExtendOperator {
 			parent_schema,
 			decoded_schema: None,
 			operator,
-			expressions: BoundExpressions::new(expressions, true, "extend"),
+			expressions: BoundExpressions::new(expressions, true),
 			labels,
 			references,
 			routines,
@@ -83,9 +83,11 @@ impl ExtendOperator {
 			time: self.runtime_context.clock.now(),
 		};
 		let ctx = schema_context(Some(typing), &self.routines, &self.runtime_context, &self.ctx, &statement);
-		fields.extend(self.expressions.expressions().iter().map(|expr| {
-			schema_column(Some(parent), expr, &ResolvedExpr::new(expr.clone(), "extend"), &ctx)
-		}));
+		fields.extend(self
+			.expressions
+			.expressions()
+			.iter()
+			.map(|expr| schema_column(Some(parent), expr, &ResolvedExpr::new(expr.clone()), &ctx)));
 		Some(Arc::new(Schema::new(fields)))
 	}
 

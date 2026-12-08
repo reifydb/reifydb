@@ -2,9 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::Row;
-use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
-};
+use reifydb_routine_abi::{Arity, Generator, Routine, RoutineInfo, context::GeneratorContext, error::RoutineError};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, value_type::ValueType},
@@ -28,7 +26,7 @@ impl GenerateSeries {
 	}
 }
 
-impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
+impl<'a> Routine<GeneratorContext<'a>> for GenerateSeries {
 	fn info(&self) -> &RoutineInfo {
 		&self.info
 	}
@@ -37,43 +35,15 @@ impl<'a> Routine<FunctionContext<'a>> for GenerateSeries {
 		ValueType::Any
 	}
 
-	fn propagates_options(&self) -> bool {
-		false
-	}
+	fn execute(&self, ctx: &mut GeneratorContext<'a>, args: &[Value]) -> Result<Vec<Row>, RoutineError> {
+		let start_value = generate_bound(ctx, &args[0], "start")?;
+		let end_value = generate_bound(ctx, &args[1], "end")?;
 
-	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		let start_value = int32_bound(ctx, &args[0], "start")?;
-		let end_value = int32_bound(ctx, &args[1], "end")?;
-		single_row(ctx, start_value, end_value)
+		Ok(rows(start_value, end_value))
 	}
 }
 
-fn int32_bound(ctx: &FunctionContext, value: &Value, name: &str) -> Result<i32, RoutineError> {
-	let reason = match value {
-		Value::Int32(bound) => return Ok(*bound),
-		Value::None {
-			inner,
-		} if *inner == ValueType::Int32 => "must not be none",
-		_ => "must be an integer",
-	};
-	Err(RoutineError::FunctionExecutionFailed {
-		function: ctx.fragment.clone(),
-		reason: format!("{name} parameter {reason}"),
-	})
-}
-
-fn single_row(ctx: &FunctionContext, start: i32, end: i32) -> Result<Value, RoutineError> {
-	if start == end {
-		return Ok(Value::Int32(start));
-	}
-	let rows = (start..=end).count();
-	Err(RoutineError::FunctionExecutionFailed {
-		function: ctx.fragment.clone(),
-		reason: format!("the column form returned {rows} rows for 1 input row"),
-	})
-}
-
-fn generate_bound(ctx: &FunctionContext, value: &Value, name: &str) -> Result<i32, RoutineError> {
+fn generate_bound(ctx: &GeneratorContext, value: &Value, name: &str) -> Result<i32, RoutineError> {
 	let reason = match value {
 		Value::None {
 			inner,
@@ -128,105 +98,12 @@ fn rows(start: i32, end: i32) -> Vec<Row> {
 	(start..=end).map(|value| Row::new(Default::default(), [Value::Int32(value)].into_iter().collect())).collect()
 }
 
-impl Function for GenerateSeries {
-	fn kinds(&self) -> &[FunctionKind] {
-		&[FunctionKind::Generator]
-	}
-
+impl Generator for GenerateSeries {
 	fn arity(&self) -> Arity {
 		Arity::Exact(2)
 	}
 
-	fn generate(&self, ctx: &mut FunctionContext<'_>, args: &[Value]) -> Result<Vec<Row>, RoutineError> {
-		let start_value = generate_bound(ctx, &args[0], "start")?;
-		let end_value = generate_bound(ctx, &args[1], "end")?;
-
-		Ok(rows(start_value, end_value))
-	}
-
-	fn generate_output(&self, _call: &Fragment, _input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)> {
+	fn output(&self, _call: &Fragment, _input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)> {
 		vec![("value".to_string(), ValueType::Int32)]
-	}
-}
-
-pub struct Series {
-	info: RoutineInfo,
-}
-
-impl Default for Series {
-	fn default() -> Self {
-		Self::new()
-	}
-}
-
-impl Series {
-	pub fn new() -> Self {
-		Self {
-			info: RoutineInfo::new("gen::series"),
-		}
-	}
-}
-
-fn series_bound(ctx: &FunctionContext, value: &Value, argument_index: usize) -> Result<i32, RoutineError> {
-	match narrow(value) {
-		Some(Ok(bound)) => Ok(bound),
-		Some(Err(shown)) => Err(RoutineError::FunctionExecutionFailed {
-			function: ctx.fragment.clone(),
-			reason: format!("{shown} is out of range for {}", ValueType::Int32),
-		}),
-		None => Err(RoutineError::FunctionInvalidArgumentType {
-			function: ctx.fragment.clone(),
-			argument_index,
-			expected: vec![
-				ValueType::Int8,
-				ValueType::Int16,
-				ValueType::Int32,
-				ValueType::Int64,
-				ValueType::Int128,
-				ValueType::Uint8,
-				ValueType::Uint16,
-				ValueType::Uint32,
-				ValueType::Uint64,
-				ValueType::Uint128,
-			],
-			actual: value.get_type(),
-		}),
-	}
-}
-
-impl<'a> Routine<FunctionContext<'a>> for Series {
-	fn info(&self) -> &RoutineInfo {
-		&self.info
-	}
-
-	fn return_type(&self, _input_types: &[ValueType]) -> ValueType {
-		ValueType::Int32
-	}
-
-	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		let start_value = series_bound(ctx, &args[0], 0)?;
-		let end_value = series_bound(ctx, &args[1], 1)?;
-		single_row(ctx, start_value, end_value)
-	}
-}
-
-impl Function for Series {
-	fn kinds(&self) -> &[FunctionKind] {
-		&[FunctionKind::Scalar]
-	}
-
-	fn arity(&self) -> Arity {
-		Arity::Exact(2)
-	}
-
-	fn changes_row_count(&self) -> bool {
-		true
-	}
-
-	fn generate(&self, ctx: &mut FunctionContext<'_>, args: &[Value]) -> Result<Vec<Row>, RoutineError> {
-		let start_value = series_bound(ctx, &args[0], 0)?;
-		let end_value = series_bound(ctx, &args[1], 1)?;
-
-		Ok(rows(start_value, end_value))
 	}
 }

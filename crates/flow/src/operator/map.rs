@@ -65,7 +65,7 @@ impl MapOperator {
 			parent_schema,
 			decoded_schema: None,
 			operator,
-			expressions: BoundExpressions::new(expressions, true, "map"),
+			expressions: BoundExpressions::new(expressions, true),
 			labels,
 			references,
 			routines,
@@ -90,7 +90,7 @@ impl MapOperator {
 			self.expressions
 				.expressions()
 				.iter()
-				.map(|expr| schema_column(parent, expr, &ResolvedExpr::new(expr.clone(), "map"), &ctx))
+				.map(|expr| schema_column(parent, expr, &ResolvedExpr::new(expr.clone()), &ctx))
 				.collect::<Vec<FieldRef>>(),
 		)))
 	}

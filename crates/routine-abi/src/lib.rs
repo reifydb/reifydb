@@ -17,7 +17,6 @@ use std::{any::Any, sync::Arc};
 
 use error::RoutineError;
 use literal_arguments::LiteralArguments;
-use reifydb_codec::row::view::Row;
 use reifydb_core::value::column::view::group_by::GroupId;
 use reifydb_value::{
 	fragment::Fragment,
@@ -42,8 +41,6 @@ pub enum FunctionKind {
 	Scalar,
 
 	Aggregate,
-
-	Generator,
 }
 
 #[derive(Debug, Clone)]
@@ -152,14 +149,6 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 		self.execute(ctx, args)
 	}
 
-	fn generate(&self, ctx: &mut context::FunctionContext<'_>, args: &[Value]) -> Result<Vec<Row>, RoutineError> {
-		Ok(vec![Row::new(Default::default(), [self.execute(ctx, args)?].into_iter().collect())])
-	}
-
-	fn generate_output(&self, call: &Fragment, input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)> {
-		vec![(call.text().to_string(), self.return_type_of(input_types))]
-	}
-
 	fn arity(&self) -> Arity;
 
 	fn check_types(&self, _call: &Fragment, _input_types: &[ValueType]) -> Result<(), RoutineError> {
@@ -193,14 +182,16 @@ pub trait Function: for<'a> Routine<context::FunctionContext<'a>> {
 	fn type_argument_indexes(&self) -> &[usize] {
 		&[]
 	}
-
-	fn changes_row_count(&self) -> bool {
-		false
-	}
 }
 
 pub trait Procedure: for<'a, 'tx> Routine<context::ProcedureContext<'a, 'tx>> {
 	fn output(&self) -> Option<Vec<(String, ValueType)>>;
+}
+
+pub trait Generator: for<'a> Routine<context::GeneratorContext<'a>> {
+	fn arity(&self) -> Arity;
+
+	fn output(&self, call: &Fragment, input_types: &[(ValueType, bool)]) -> Vec<(String, ValueType)>;
 }
 
 pub trait Accumulator: Send + Sync {

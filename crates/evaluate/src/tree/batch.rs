@@ -1,28 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{str::FromStr, sync::Arc};
+use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch, RecordBatchOptions};
-use arrow_schema::{FieldRef, Schema};
+use arrow_array::ArrayRef;
+use arrow_schema::FieldRef;
 use reifydb_codec::row::view::Row;
-use reifydb_core::{
-	expression::{Expression, name::display_label, reference::CallExpression},
-	internal_error,
-	value::column::{arith::length_mismatch, factory::rename, nulls::split_nulls},
-};
-use reifydb_routine_abi::{Function, context::FunctionContext, value_call::rows_batch};
+use reifydb_core::internal_error;
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_value::{
-	error::ValueError,
-	fragment::Fragment,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
-};
+use reifydb_value::{error::ValueError, value::column_view::ColumnView};
 
 use crate::{
-	error::EvaluateError,
-	expression::{compile::type_column, context::EvalContext},
-	tree::{Kind, Layout, Plan, Ready, ResolvedExpr, Tree, cell::Sink, field_of},
+	expression::context::EvalContext,
+	tree::{Kind, Layout, Plan, Ready, ResolvedExpr, Tree, cell::Sink},
 };
 
 enum Output<'r> {
@@ -75,8 +65,6 @@ impl ResolvedExpr {
 		for (ready, (_, ctx)) in readies.iter().zip(pairs) {
 			outputs.push(match &ready.plan {
 				Plan::Failed(diagnostic) => return Err(ValueError(diagnostic.clone())),
-				Plan::Direct(direct) => Output::Done(direct.evaluate(ctx)?),
-				Plan::Spliced(spliced) => Output::Done(spliced.evaluate(ctx)?),
 				Plan::Tree(tree) => match (&tree.root.kind, tree.reads.as_slice()) {
 					(Kind::Slot(_), [index]) => {
 						let array = ctx.batch.column(*index);
@@ -149,263 +137,6 @@ impl ResolvedExpr {
 
 impl ResolvedExpr {
 	pub fn bind_field(&self, layout: &Layout, ctx: &EvalContext) -> Result<FieldRef, ValueError> {
-		field_of(&self.expression, self.operator, layout, ctx)
-	}
-}
-
-pub(crate) fn column_type(column: &(FieldRef, ArrayRef)) -> Result<(ValueType, bool), ValueError> {
-	Ok((ColumnView::try_from(&split_nulls(column.clone())?.0)?.get_type(), column.0.is_nullable()))
-}
-
-pub(crate) enum Argument {
-	Resolved(ResolvedExpr),
-	Type(ValueType, Fragment),
-}
-
-pub(crate) struct Direct {
-	pub(crate) call: CallExpression,
-	pub(crate) function: Arc<dyn Function>,
-	pub(crate) label: String,
-	pub(crate) alias: Option<String>,
-	pub(crate) arguments: Vec<Argument>,
-}
-
-impl Direct {
-	pub(crate) fn new(
-		ctx: &EvalContext,
-		operator: &'static str,
-		expression: &Expression,
-	) -> Result<Self, ValueError> {
-		let (call, alias) = match expression {
-			Expression::Call(call) => (call, None),
-			Expression::Alias(alias) => match alias.expression.as_ref() {
-				Expression::Call(call) => (call, Some(alias.alias.name().to_string())),
-				_ => return Err(internal_error!("{}: a direct routine call must be a call", operator)),
-			},
-			_ => return Err(internal_error!("{}: a direct routine call must be a call", operator)),
-		};
-		let function = ctx
-			.routines
-			.get_scalar_function(call.func.0.text())
-			.ok_or_else(|| internal_error!("{}: row-changing routine vanished", operator))?;
-		let indexes = function.type_argument_indexes();
-		let arguments = call
-			.args
-			.iter()
-			.enumerate()
-			.map(|(index, arg)| match arg {
-				Expression::Column(column) if indexes.contains(&index) => {
-					match ValueType::from_str(column.0.name.text()) {
-						Ok(ty) => Argument::Type(ty, column.0.name.clone()),
-						Err(_) => Argument::Resolved(ResolvedExpr::new(arg.clone(), operator)),
-					}
-				}
-				_ => Argument::Resolved(ResolvedExpr::new(arg.clone(), operator)),
-			})
-			.collect();
-		Ok(Self {
-			call: call.clone(),
-			function,
-			label: display_label(&Expression::Call(call.clone())).text().to_string(),
-			alias,
-			arguments,
-		})
-	}
-
-	pub(crate) fn evaluate(&self, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-		self.function.arity().check(&self.call.func.0, self.call.args.len())?;
-		let mut columns = Vec::with_capacity(self.arguments.len());
-		for argument in &self.arguments {
-			columns.push(match argument {
-				Argument::Resolved(resolved) => resolved.evaluate(ctx)?,
-				Argument::Type(ty, fragment) => {
-					type_column(ctx.take.unwrap_or(ctx.row_count), ty, fragment)
-				}
-			});
-		}
-		let types = columns.iter().map(column_type).collect::<Result<Vec<(ValueType, bool)>, ValueError>>()?;
-		let input_types: Vec<ValueType> = types
-			.iter()
-			.map(|(value_type, optional)| match optional {
-				true => ValueType::Option(Box::new(value_type.inner_type().clone())),
-				false => value_type.clone(),
-			})
-			.collect();
-		let output = self.function.generate_output(&self.call.func.0, &types);
-		let rows = match first_row(&columns)? {
-			None => Vec::new(),
-			Some(values)
-				if self.function.propagates_options()
-					&& values.iter().any(|value| matches!(value, Value::None { .. })) =>
-			{
-				vec![Row::new(
-					Default::default(),
-					output.iter()
-						.map(|(_, value_type)| Value::none_of(value_type.inner_type().clone()))
-						.collect(),
-				)]
-			}
-			Some(values) => {
-				let mut function_ctx = FunctionContext {
-					fragment: self.call.func.0.clone(),
-					identity: ctx.identity,
-					runtime_context: ctx.runtime_context,
-					statement: ctx.statement,
-					input_types: &input_types,
-				};
-				self.function
-					.generate(&mut function_ctx, &values)
-					.map_err(|error| error.with_context(self.call.func.0.clone(), false))?
-			}
-		};
-		let generated = rows_batch(&output, &rows)?;
-		let Some(array) = generated.columns().first() else {
-			return Err(internal_error!("{} declared no output column", self.label));
-		};
-		let result = rename((generated.schema_ref().fields()[0].clone(), array.clone()), &self.label);
-		Ok(match &self.alias {
-			Some(alias) => rename(result, alias),
-			None => result,
-		})
-	}
-}
-
-fn first_row(columns: &[(FieldRef, ArrayRef)]) -> Result<Option<Vec<Value>>, ValueError> {
-	let mut values = Vec::with_capacity(columns.len());
-	for column in columns {
-		let view = ColumnView::try_from(column)?;
-		if view.len() == 0 {
-			return Ok(None);
-		}
-		values.push(view.get_value(0));
-	}
-	Ok(Some(values))
-}
-
-pub(crate) fn nested(name: String, fragment: Fragment) -> ValueError {
-	EvaluateError::RowChangingInExpression {
-		name,
-		fragment,
-	}
-	.into()
-}
-
-pub(crate) fn splice_key(call: &CallExpression) -> String {
-	format!("__row_changing {call:?}")
-}
-
-pub(crate) struct Spliced {
-	calls: Vec<(String, Fragment, Direct)>,
-	inner: ResolvedExpr,
-}
-
-impl Spliced {
-	pub(crate) fn new(
-		ctx: &EvalContext,
-		operator: &'static str,
-		expression: &Expression,
-	) -> Result<Self, ValueError> {
-		let mut found = Vec::new();
-		collect(ctx, expression, &mut found);
-		let mut calls = Vec::with_capacity(found.len());
-		for call in found {
-			let direct = Direct::new(ctx, operator, &Expression::Call(call.clone()))?;
-			calls.push((splice_key(&call), call.func.0.clone(), direct));
-		}
-		Ok(Self {
-			calls,
-			inner: ResolvedExpr::new(expression.clone(), operator),
-		})
-	}
-
-	pub(crate) fn evaluate(&self, ctx: &EvalContext) -> Result<(FieldRef, ArrayRef), ValueError> {
-		let mut columns: Vec<(FieldRef, ArrayRef)> = ctx
-			.batch
-			.schema_ref()
-			.fields()
-			.iter()
-			.cloned()
-			.zip(ctx.batch.columns().iter().cloned())
-			.collect();
-		for (key, fragment, direct) in &self.calls {
-			let (field, array) = direct.evaluate(ctx)?;
-			if array.len() != ctx.row_count {
-				return Err(length_mismatch(array.len(), ctx.row_count, fragment));
-			}
-			columns.push(rename((field, array), key));
-		}
-		let (fields, arrays): (Vec<FieldRef>, Vec<ArrayRef>) = columns.into_iter().unzip();
-		let batch = RecordBatch::try_new_with_options(
-			Arc::new(Schema::new(fields)),
-			arrays,
-			&RecordBatchOptions::new().with_row_count(Some(ctx.row_count)),
-		)
-		.map_err(|err| internal_error!("splice: {}", err))?;
-		let mut spliced = ctx.with_eval(batch, ctx.row_count);
-		spliced.target = ctx.target.clone();
-		spliced.take = ctx.take;
-		self.inner.evaluate(&spliced)
-	}
-}
-
-pub(crate) fn collect(ctx: &EvalContext, expression: &Expression, found: &mut Vec<CallExpression>) {
-	if let Expression::Call(call) = expression
-		&& ctx.routines
-			.get_scalar_function(call.func.0.text())
-			.is_some_and(|function| function.changes_row_count())
-	{
-		found.push(call.clone());
-		return;
-	}
-	for child in children(expression) {
-		collect(ctx, child, found);
-	}
-}
-
-fn children(expression: &Expression) -> Vec<&Expression> {
-	match expression {
-		Expression::Alias(e) => vec![&e.expression],
-		Expression::Cast(e) => vec![&e.expression],
-		Expression::Prefix(e) => vec![&e.expression],
-		Expression::Add(e) => vec![&e.left, &e.right],
-		Expression::Sub(e) => vec![&e.left, &e.right],
-		Expression::Mul(e) => vec![&e.left, &e.right],
-		Expression::Div(e) => vec![&e.left, &e.right],
-		Expression::Rem(e) => vec![&e.left, &e.right],
-		Expression::Equal(e) => vec![&e.left, &e.right],
-		Expression::NotEqual(e) => vec![&e.left, &e.right],
-		Expression::LessThan(e) => vec![&e.left, &e.right],
-		Expression::LessThanEqual(e) => vec![&e.left, &e.right],
-		Expression::GreaterThan(e) => vec![&e.left, &e.right],
-		Expression::GreaterThanEqual(e) => vec![&e.left, &e.right],
-		Expression::And(e) => vec![&e.left, &e.right],
-		Expression::Or(e) => vec![&e.left, &e.right],
-		Expression::Xor(e) => vec![&e.left, &e.right],
-		Expression::Between(e) => vec![&e.value, &e.lower, &e.upper],
-		Expression::In(e) => vec![&e.value, &e.list],
-		Expression::Contains(e) => vec![&e.value, &e.list],
-		Expression::Call(e) => e.args.iter().collect(),
-		Expression::Tuple(e) => e.expressions.iter().collect(),
-		Expression::List(e) => e.expressions.iter().collect(),
-		Expression::Record(e) => e.fields.iter().map(|(_, expression)| expression).collect(),
-		Expression::Map(e) => e.expressions.iter().collect(),
-		Expression::Extend(e) => e.expressions.iter().collect(),
-		Expression::FieldAccess(e) => vec![&e.object],
-		Expression::If(e) => {
-			let mut all: Vec<&Expression> = vec![&e.condition, &e.then_expr];
-			for else_if in &e.else_ifs {
-				all.push(&else_if.condition);
-				all.push(&else_if.then_expr);
-			}
-			all.extend(e.else_expr.as_deref());
-			all
-		}
-		Expression::AccessSource(_)
-		| Expression::Column(_)
-		| Expression::Constant(_)
-		| Expression::Type(_)
-		| Expression::Parameter(_)
-		| Expression::Variable(_) => vec![],
-		Expression::IsVariant(e) => vec![&e.expression],
+		Ok(Tree::resolve(&self.expression, layout, ctx)?.field().clone())
 	}
 }

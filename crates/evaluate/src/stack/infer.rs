@@ -655,8 +655,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 				)
 				.map(Typed::Column);
 		}
-		let fields = arguments.iter().map(column_of).collect::<Result<Vec<_>, ValueError>>()?;
-		if let Some(schema) = self.typer.procedure(name, &fields)? {
+		if let Some(schema) = self.typer.procedure(name)? {
 			return Ok(Typed::Frame(schema));
 		}
 		let mut operands = Vec::with_capacity(arguments.len());
@@ -783,7 +782,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 	fn bound(&self, expression: Expression, operands: Vec<(&str, FieldRef)>) -> Result<FieldRef, ValueError> {
 		let fields: Vec<FieldRef> = operands.iter().map(|(name, field)| renamed(field, name)).collect();
 		let layout = Layout::of(Arc::new(Schema::new(fields)));
-		ResolvedExpr::new(expression, OPERATOR).bind_field(&layout, self.ctx)
+		ResolvedExpr::new(expression).bind_field(&layout, self.ctx)
 	}
 }
 

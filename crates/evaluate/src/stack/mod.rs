@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch, UInt8Array};
-use arrow_schema::{Field, FieldRef, SchemaRef};
+use arrow_schema::{Field, SchemaRef};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::internal;
 use reifydb_rql::{
@@ -53,7 +53,7 @@ pub struct ClosureValue {
 pub trait BodyTyper {
 	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<SchemaRef, ValueError>;
 
-	fn procedure(&mut self, name: &Fragment, arguments: &[FieldRef]) -> Result<Option<SchemaRef>, ValueError>;
+	fn procedure(&mut self, name: &Fragment) -> Result<Option<SchemaRef>, ValueError>;
 
 	fn statement(&mut self, instruction: &Instruction) -> ValueError;
 

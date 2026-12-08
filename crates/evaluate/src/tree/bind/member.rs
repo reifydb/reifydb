@@ -23,7 +23,7 @@ use crate::{
 	tree::{
 		Kind, Members, Node,
 		bind::{
-			Binder, Stop, bool_field, constant_of, none_bool,
+			Binder, bool_field, constant_of, none_bool,
 			operator::{enum_comparable, is_enum, not_applicable},
 		},
 		cell::target_value,
@@ -44,7 +44,7 @@ fn items(list: &Expression) -> &[Expression] {
 }
 
 impl Binder<'_, '_> {
-	pub(super) fn membership(&mut self, expression: &Expression, e: &InExpression) -> Result<Node, Stop> {
+	pub(super) fn membership(&mut self, expression: &Expression, e: &InExpression) -> Result<Node, ValueError> {
 		if let Some(values) = self.list_values(&e.list)? {
 			return self.membership_values(e, values);
 		}
@@ -99,7 +99,7 @@ impl Binder<'_, '_> {
 		})
 	}
 
-	pub(super) fn membership_values(&mut self, e: &InExpression, values: Vec<Value>) -> Result<Node, Stop> {
+	pub(super) fn membership_values(&mut self, e: &InExpression, values: Vec<Value>) -> Result<Node, ValueError> {
 		let name = e.fragment.text();
 		let value = self.node(&e.value)?;
 		if values.is_empty() {
@@ -208,7 +208,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn contains(&mut self, contains: &ContainsExpression) -> Result<Node, Stop> {
+	pub(super) fn contains(&mut self, contains: &ContainsExpression) -> Result<Node, ValueError> {
 		let name = contains.fragment.text();
 		let value = self.node(&contains.value)?;
 		let list = items(&contains.list);

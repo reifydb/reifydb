@@ -53,7 +53,7 @@ impl FilterOperator {
 		Ok(Self {
 			parent_schema,
 			operator,
-			conditions: BoundExpressions::new(conditions, false, "filter"),
+			conditions: BoundExpressions::new(conditions, false),
 			routines,
 			runtime_context,
 			ctx,

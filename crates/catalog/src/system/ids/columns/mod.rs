@@ -117,6 +117,8 @@ pub mod bindings;
 
 pub mod functions;
 
+pub mod generators;
+
 pub mod series;
 
 pub mod handlers {

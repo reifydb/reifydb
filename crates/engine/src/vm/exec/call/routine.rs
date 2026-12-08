@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use reifydb_evaluate::stack::Variable;
 use reifydb_routine_abi::{
-	Function as RoutineFunction, Procedure as RoutineProcedure,
+	Procedure as RoutineProcedure,
 	context::FunctionContext as RoutineFunctionContext,
-	value_call::{call_value, result_type, rows_batch},
+	value_call::{call_value, result_type},
 };
 use reifydb_value::{
 	error::ValueError,
@@ -65,35 +65,6 @@ impl<'a> Vm<'a> {
 		}
 
 		self.stack.push(batch_variable(&columns)?);
-		Ok(())
-	}
-
-	#[inline]
-	pub(crate) fn call_generator_function(
-		&mut self,
-		ctx: CallContext<'_, '_>,
-		generator: Arc<dyn RoutineFunction>,
-		args: Vec<Value>,
-		name: &Fragment,
-	) -> Result<(), ValueError> {
-		generator.arity().check(name, args.len())?;
-		let input_types: Vec<ValueType> = args.iter().map(Value::get_type).collect();
-		let output_types: Vec<(ValueType, bool)> = input_types
-			.iter()
-			.map(|value_type| (value_type.inner_type().clone(), value_type.is_option()))
-			.collect();
-		let identity = self.identity;
-		let statement = ctx.tx.context().statement;
-		let mut fn_ctx = RoutineFunctionContext {
-			fragment: name.clone(),
-			identity,
-			runtime_context: &ctx.services.runtime_context,
-			statement: &statement,
-			input_types: &input_types,
-		};
-		let rows = generator.generate(&mut fn_ctx, &args).map_err(|e| e.with_context(name.clone(), false))?;
-		let output = generator.generate_output(name, &output_types);
-		self.stack.push(batch_variable(&rows_batch(&output, &rows)?)?);
 		Ok(())
 	}
 

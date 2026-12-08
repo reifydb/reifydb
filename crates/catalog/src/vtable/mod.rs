@@ -152,6 +152,7 @@ impl VTableRegistry {
 			SystemCatalog::get_system_procedures_table(),
 			SystemCatalog::get_system_bindings_table(),
 			SystemCatalog::get_system_functions_table(),
+			SystemCatalog::get_system_generators_table(),
 			SystemCatalog::get_system_procedures_rql_table(),
 			SystemCatalog::get_system_procedures_test_table(),
 			SystemCatalog::get_system_procedures_in_process_table(),

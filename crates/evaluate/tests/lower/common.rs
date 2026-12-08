@@ -106,7 +106,7 @@ impl Env {
 	}
 
 	pub fn lowered(&self, expression: &Expression, batch: RecordBatch) -> Result<(FieldRef, ArrayRef), ValueError> {
-		ResolvedExpr::new(expression.clone(), "test").evaluate(&self.ctx(batch))
+		ResolvedExpr::new(expression.clone()).evaluate(&self.ctx(batch))
 	}
 }
 

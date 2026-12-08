@@ -18,7 +18,6 @@ use crate::vm::volcano::{
 	NoopNode,
 	extend::{ExtendNode, ExtendWithoutInputNode},
 	filter::FilterNode,
-	generator::{GeneratorNode, is_row_changing_call},
 	map::{MapNode, MapWithoutInputNode},
 	patch::PatchNode,
 	query::{QueryContext, QueryNode},
@@ -45,14 +44,6 @@ pub(crate) fn compile_map<'a>(
 		let source = extract_resolved_source(&input);
 		let input_node = compile_in(*input, rx, context.clone(), mode)?;
 		return Ok(Box::new(MapNode::new(input_node, node.map, source, context, rx)?));
-	}
-	if let [expression] = node.map.as_slice()
-		&& is_row_changing_call(expression, &context)
-	{
-		return Ok(Box::new(match mode {
-			Mode::Run => GeneratorNode::from_call(expression, &context)?,
-			Mode::Type(_) => GeneratorNode::typed_call(expression, &context)?,
-		}));
 	}
 	match mode {
 		Mode::Run => Ok(Box::new(MapWithoutInputNode::new(node.map, context, rx)?)),

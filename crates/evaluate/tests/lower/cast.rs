@@ -91,8 +91,8 @@ fn a_cast_under_a_saturating_target_matches_the_old_path() {
 	let mut ctx = env.ctx(batch(vec![factory::int32("a", [1, 300])]));
 	ctx.target = Some(target);
 
-	let lowered = ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx);
-	let old = recorded.answer(ResolvedExpr::new(expression.clone(), "test").evaluate(&ctx));
+	let lowered = ResolvedExpr::new(expression.clone()).evaluate(&ctx);
+	let old = recorded.answer(ResolvedExpr::new(expression.clone()).evaluate(&ctx));
 
 	assert_eq!(lowered, old);
 	assert_eq!(strings(&lowered.unwrap()), vec!["1", "none"]);

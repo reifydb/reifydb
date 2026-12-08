@@ -396,9 +396,6 @@ impl<'a> Vm<'a> {
 		if let Some(routine) = ctx.services.routines.get_procedure(func_name) {
 			return self.call_procedure_routine(ctx, routine, args, name, func_name);
 		}
-		if let Some(generator) = ctx.services.routines.get_generator_function(func_name) {
-			return self.call_generator_function(ctx, generator, args, name);
-		}
 		if is_procedure_call {
 			return Err(unknown_procedure_error(func_name, name));
 		}

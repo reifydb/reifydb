@@ -44,8 +44,7 @@ pub fn evaluate_operator_params(
 		if let Expression::Alias(alias_expr) = expr {
 			let key = alias_expr.alias.name().to_string();
 
-			let column = ResolvedExpr::new(alias_expr.expression.as_ref().clone(), "config")
-				.evaluate(&exec_ctx)?;
+			let column = ResolvedExpr::new(alias_expr.expression.as_ref().clone()).evaluate(&exec_ctx)?;
 			let view = ColumnView::try_from(&column)?;
 
 			let value = if !view.is_empty() {

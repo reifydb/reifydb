@@ -76,7 +76,7 @@ impl DistinctOperator {
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
 		let lowered_expressions: Vec<ResolvedExpr> =
-			expressions.iter().map(|e| ResolvedExpr::new(e.clone(), "distinct")).collect();
+			expressions.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
 
 		Ok(Self {
 			plan: DistinctPlan {

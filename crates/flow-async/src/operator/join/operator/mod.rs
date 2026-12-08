@@ -161,10 +161,10 @@ impl JoinOperator {
 				.schema(&left_schema, &right_schema),
 		)?;
 		let lowered_left_exprs: Vec<ResolvedExpr> =
-			left_exprs.iter().map(|e| ResolvedExpr::new(e.clone(), "join_key")).collect();
+			left_exprs.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
 
 		let lowered_right_exprs: Vec<ResolvedExpr> =
-			right_exprs.iter().map(|e| ResolvedExpr::new(e.clone(), "join_key")).collect();
+			right_exprs.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
 
 		Ok(Self {
 			operator,

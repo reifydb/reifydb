@@ -82,7 +82,7 @@ impl GateOperator {
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
 		let lowered_conditions: Vec<ResolvedExpr> =
-			conditions.into_iter().map(|condition| ResolvedExpr::new(condition, "gate")).collect();
+			conditions.into_iter().map(|condition| ResolvedExpr::new(condition)).collect();
 
 		Ok(Self {
 			parent_schema,

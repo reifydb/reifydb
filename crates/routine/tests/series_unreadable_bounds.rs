@@ -35,14 +35,14 @@ fn series_bounds_of_an_unread_type_give_the_asked_series_or_an_error_never_one_t
 	// Falling back to 1..10 when a bound is unreadable returns ten rows nobody asked for.
 	let t = TestEngine::new();
 	let cases = [
-		"gen::series(cast('2', uint64), cast('3', uint64))",
-		"gen::series(cast('2', int128), cast('3', int128))",
-		"gen::series(cast('2', uint128), cast('3', uint128))",
+		"series::generate { start: cast('2', uint64), end: cast('3', uint64) }",
+		"series::generate { start: cast('2', int128), end: cast('3', int128) }",
+		"series::generate { start: cast('2', uint128), end: cast('3', uint128) }",
 	];
 
 	let mut wrong = Vec::new();
 	for call in cases {
-		let result = outcome(&t, &format!("map {{ v: {call} }}"));
+		let result = outcome(&t, &format!("from {call} map {{ v: value }}"));
 		if !result.starts_with("error ") && result != r#"ok ["2", "3"]"# {
 			wrong.push((call, result));
 		}
@@ -56,7 +56,7 @@ fn series_bounds_that_are_not_numbers_are_an_error() {
 	// A text bound has no integer reading, so a default series in its place hides the bad argument.
 	let t = TestEngine::new();
 
-	let result = outcome(&t, "map { v: gen::series('a', 'b') }");
+	let result = outcome(&t, "from series::generate { start: 'a', end: 'b' } map { v: value }");
 
 	assert!(result.starts_with("error "), "text bounds must be an error, got {result}");
 }

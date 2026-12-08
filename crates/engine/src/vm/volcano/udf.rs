@@ -3,15 +3,13 @@
 
 use std::{cell::RefCell, collections::HashMap, mem::take, sync::Arc};
 
-use arrow_array::new_empty_array;
-use arrow_schema::{FieldRef, Schema, SchemaRef};
+use arrow_schema::{Schema, SchemaRef};
 use reifydb_catalog::catalog::procedure::ResolvedProcedure;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression},
 	interface::catalog::procedure::Procedure,
 	internal_error,
-	value::column::nulls::split_nulls,
 };
 use reifydb_evaluate::{
 	error::{EvaluateError, typing_cycle_of},
@@ -34,7 +32,6 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::TypeConstraint,
 		frame::frame::Frame,
 		value_type::{
@@ -641,7 +638,7 @@ impl BodyTyper for QueryTyper<'_, '_, '_> {
 		Ok(frame(layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone()))))
 	}
 
-	fn procedure(&mut self, name: &Fragment, arguments: &[FieldRef]) -> Result<Option<SchemaRef>, ValueError> {
+	fn procedure(&mut self, name: &Fragment) -> Result<Option<SchemaRef>, ValueError> {
 		let found = {
 			let mut tx = self.rx.reborrow();
 			self.context.services.catalog.find_procedure_by_qualified_name(&mut tx, name.text())?
@@ -661,34 +658,14 @@ impl BodyTyper for QueryTyper<'_, '_, '_> {
 			None if self.context.services.routines.get_procedure(name.text()).is_some() => {
 				self.routine_output(name.text()).map(Some)
 			}
-			None => match self.context.services.routines.get_generator_function(name.text()) {
-				Some(function) => {
-					let types = arguments
-						.iter()
-						.map(|field| {
-							let column =
-								(field.clone(), new_empty_array(field.data_type()));
-							Ok((
-								ColumnView::try_from(&split_nulls(column)?.0)?
-									.get_type(),
-								field.is_nullable(),
-							))
-						})
-						.collect::<Result<Vec<_>, ValueError>>()?;
-					let output = function.generate_output(name, &types);
-					Ok(Some(frame(output
-						.into_iter()
-						.map(|(name, value_type)| (name, FieldType::from(value_type))))))
+			None if self.context.services.routines.get_function(name.text()).is_none() => {
+				Err(EngineError::UnknownCallable {
+					name: name.text().to_string(),
+					fragment: name.clone(),
 				}
-				None if self.context.services.routines.get_function(name.text()).is_none() => {
-					Err(EngineError::UnknownCallable {
-						name: name.text().to_string(),
-						fragment: name.clone(),
-					}
-					.into())
-				}
-				None => Ok(None),
-			},
+				.into())
+			}
+			None => Ok(None),
 		}
 	}
 

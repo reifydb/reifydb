@@ -23,6 +23,7 @@ use reifydb_catalog::vtable::{
 		flow_units::SystemFlowUnits,
 		flows::SystemFlowFlows,
 		functions::{FunctionRow, SystemFunctions},
+		generators::{GeneratorRow, SystemGenerators},
 		granted_roles::SystemGrantedRoles,
 		handlers::SystemHandlers,
 		identities::SystemIdentities,
@@ -182,6 +183,7 @@ fn compile_system_vtable(name: &str, context: &QueryContext) -> Option<VTables> 
 		"procedures" => VTables::Procedures(SystemProcedures::new(context.services.catalog.clone())),
 		"bindings" => VTables::Bindings(SystemBindings::new()),
 		"functions" => VTables::Functions(SystemFunctions::new(function_rows(&context.services.routines))),
+		"generators" => VTables::Generators(SystemGenerators::new(generator_rows(&context.services.routines))),
 		"columns" => VTables::Columns(SystemColumnsTable::new()),
 		"primary_keys" => VTables::PrimaryKeys(SystemPrimaryKeys::new()),
 		"relationships" => VTables::Relationships(SystemRelationships::new()),
@@ -350,15 +352,19 @@ fn compile_windowed_view_group_vtable(name: &str) -> Option<VTables> {
 	})
 }
 
+fn arg_counts(arity: Arity) -> (ArgCount, Option<ArgCount>) {
+	match arity {
+		Arity::Exact(n) => (ArgCount::new(n), Some(ArgCount::new(n))),
+		Arity::Range(min, max) => (ArgCount::new(min), Some(ArgCount::new(max))),
+		Arity::AtLeast(n) => (ArgCount::new(n), None),
+		Arity::Any => (ArgCount::new(0), None),
+	}
+}
+
 fn function_rows(routines: &Routines) -> Vec<FunctionRow> {
 	let mut rows = Vec::new();
 	for entry in routines.list_functions() {
-		let (args_min, args_max) = match entry.function.arity() {
-			Arity::Exact(n) => (ArgCount::new(n), Some(ArgCount::new(n))),
-			Arity::Range(min, max) => (ArgCount::new(min), Some(ArgCount::new(max))),
-			Arity::AtLeast(n) => (ArgCount::new(n), None),
-			Arity::Any => (ArgCount::new(0), None),
-		};
+		let (args_min, args_max) = arg_counts(entry.function.arity());
 		let namespace = entry.name.rsplit_once("::").map(|(ns, _)| ns.to_string());
 		let description = entry.function.info().description.clone();
 		for kind in entry.function.kinds() {
@@ -368,7 +374,6 @@ fn function_rows(routines: &Routines) -> Vec<FunctionRow> {
 				kind: match kind {
 					FunctionKind::Scalar => "scalar",
 					FunctionKind::Aggregate => "aggregate",
-					FunctionKind::Generator => "generator",
 				},
 				args_min,
 				args_max,
@@ -378,6 +383,25 @@ fn function_rows(routines: &Routines) -> Vec<FunctionRow> {
 		}
 	}
 	rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.kind.cmp(b.kind)));
+	rows
+}
+
+fn generator_rows(routines: &Routines) -> Vec<GeneratorRow> {
+	let mut rows: Vec<GeneratorRow> = routines
+		.list_generators()
+		.into_iter()
+		.map(|(name, generator)| {
+			let (args_min, args_max) = arg_counts(generator.arity());
+			GeneratorRow {
+				namespace: name.rsplit_once("::").map(|(ns, _)| ns.to_string()),
+				description: generator.info().description.clone(),
+				name,
+				args_min,
+				args_max,
+			}
+		})
+		.collect();
+	rows.sort_by(|a, b| a.name.cmp(&b.name));
 	rows
 }
 

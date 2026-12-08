@@ -33,7 +33,7 @@ use crate::{
 	expression::{compare::field_compare_target, logic::execute_logical_op, prefix::prefix_apply},
 	tree::{
 		Compare, Kind, Logic, Node,
-		bind::{Binder, Stop, bool_field, empty_of, logic_probe, typed_field},
+		bind::{Binder, bool_field, empty_of, logic_probe, typed_field},
 		cell::Shape,
 		eval::{arith::Arith, arith_kernel},
 	},
@@ -68,7 +68,7 @@ impl Binder<'_, '_> {
 		(left, right): (&Expression, &Expression),
 		fragment: &Fragment,
 		op: Logic,
-	) -> Result<Node, Stop> {
+	) -> Result<Node, ValueError> {
 		let left = self.node(left)?;
 		let right = self.node(right)?;
 		let logical_op = match op {
@@ -87,7 +87,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn xor(&mut self, expression: &Expression, xor: &XorExpression) -> Result<Node, Stop> {
+	pub(super) fn xor(&mut self, expression: &Expression, xor: &XorExpression) -> Result<Node, ValueError> {
 		let left = self.node(&xor.left)?;
 		let right = self.node(&xor.right)?;
 		let fragment = xor.full_fragment_owned();
@@ -102,7 +102,7 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn not(&mut self, expression: &Expression, prefix: &PrefixExpression) -> Result<Node, Stop> {
+	pub(super) fn not(&mut self, expression: &Expression, prefix: &PrefixExpression) -> Result<Node, ValueError> {
 		let inner = self.node(&prefix.expression)?;
 		if !inner.is_untyped() {
 			let fragment = prefix.full_fragment_owned();
@@ -115,7 +115,11 @@ impl Binder<'_, '_> {
 		Ok(Node::new(Kind::Not(Box::new(inner)), bool_field(display_label(expression).text(), nullable))?)
 	}
 
-	pub(super) fn prefix(&mut self, expression: &Expression, prefix: &PrefixExpression) -> Result<Node, Stop> {
+	pub(super) fn prefix(
+		&mut self,
+		expression: &Expression,
+		prefix: &PrefixExpression,
+	) -> Result<Node, ValueError> {
 		let inner = self.node(&prefix.expression)?;
 		let label = display_label(expression);
 		if inner.is_untyped() {
@@ -144,7 +148,7 @@ impl Binder<'_, '_> {
 		(left, right): (&Expression, &Expression),
 		fragment: Fragment,
 		op: ArithOp,
-	) -> Result<Node, Stop> {
+	) -> Result<Node, ValueError> {
 		let left = self.node(left)?;
 		let right = self.node(right)?;
 		let arith = self.ctx.arith();
@@ -188,7 +192,7 @@ impl Binder<'_, '_> {
 		(left, right): (&Expression, &Expression),
 		fragment: Fragment,
 		op: BinaryOp,
-	) -> Result<Node, Stop> {
+	) -> Result<Node, ValueError> {
 		let left = self.node(left)?;
 		let right = self.node(right)?;
 		let name = display_label(expression);
@@ -231,7 +235,11 @@ impl Binder<'_, '_> {
 		)?)
 	}
 
-	pub(super) fn between(&mut self, expression: &Expression, between: &BetweenExpression) -> Result<Node, Stop> {
+	pub(super) fn between(
+		&mut self,
+		expression: &Expression,
+		between: &BetweenExpression,
+	) -> Result<Node, ValueError> {
 		let value = self.node(&between.value)?;
 		let lower = self.node(&between.lower)?;
 		let upper = self.node(&between.upper)?;
