@@ -99,9 +99,11 @@ pub(crate) fn unmarshal_column_data(
 		ValueKind::Duration => {
 			typed(name, ValueType::Duration, unmarshal_duration(data, row_count, offsets_bytes)?)
 		}
-		ValueKind::IdentityId => typed(name, ValueType::IdentityId, unmarshal_identity_id(data, row_count)?),
-		ValueKind::Uuid4 => typed(name, ValueType::Uuid4, unmarshal_uuid4(data, row_count)?),
-		ValueKind::Uuid7 => typed(name, ValueType::Uuid7, unmarshal_uuid7(data, row_count)?),
+		ValueKind::IdentityId => {
+			typed(name, ValueType::IdentityId, unmarshal_identity_id(data, row_count, bitvec)?)
+		}
+		ValueKind::Uuid4 => typed(name, ValueType::Uuid4, unmarshal_uuid4(data, row_count, bitvec)?),
+		ValueKind::Uuid7 => typed(name, ValueType::Uuid7, unmarshal_uuid7(data, row_count, bitvec)?),
 		ValueKind::Blob => typed(name, ValueType::Blob, unmarshal_blob(data, row_count, offsets_bytes)?),
 		ValueKind::Any => typed(name, ValueType::Any, unmarshal_any(data, row_count, offsets_bytes, bitvec)?),
 		ValueKind::DictionaryId => {
@@ -318,33 +320,50 @@ fn unmarshal_uuids<T>(
 	Ok(data[..needed].chunks_exact(16).map(|chunk| build(Uuid::from_bytes(chunk.try_into().unwrap()))).collect())
 }
 
-fn unmarshal_identity_id(data: &[u8], row_count: usize) -> Result<FixedSizeBinaryArray, SdkError> {
+fn unmarshal_identity_id(
+	data: &[u8],
+	row_count: usize,
+	defined: &BooleanBuffer,
+) -> Result<FixedSizeBinaryArray, SdkError> {
 	if data.is_empty() {
 		return Ok(identityid_array(vec![IdentityId::default(); row_count]));
 	}
-	let ids = unmarshal_uuids(data, row_count, "identity id", |uuid| uuid)?;
-	let ids = ids
-		.into_iter()
-		.map(|uuid| match uuid.get_version_num() {
-			7 => Ok(IdentityId(Uuid7(uuid))),
-			version => Err(malformed(format!("guest identity id is a uuid v{version}, not a uuid v7"))),
-		})
-		.collect::<Result<Vec<IdentityId>, SdkError>>()?;
-	Ok(identityid_array(ids))
+	let uuids = unmarshal_uuids(data, row_count, "identity id", |uuid| uuid)?;
+	Ok(identityid_array(versioned_uuids(uuids, defined, "identity id", 7, |uuid| IdentityId(Uuid7(uuid)))?))
 }
 
-fn unmarshal_uuid4(data: &[u8], row_count: usize) -> Result<FixedSizeBinaryArray, SdkError> {
+fn unmarshal_uuid4(data: &[u8], row_count: usize, defined: &BooleanBuffer) -> Result<FixedSizeBinaryArray, SdkError> {
 	if data.is_empty() {
 		return Ok(uuid4_array(vec![Uuid4::default(); row_count]));
 	}
-	Ok(uuid4_array(unmarshal_uuids(data, row_count, "uuid4", Uuid4)?))
+	let uuids = unmarshal_uuids(data, row_count, "uuid4", |uuid| uuid)?;
+	Ok(uuid4_array(versioned_uuids(uuids, defined, "uuid4", 4, Uuid4)?))
 }
 
-fn unmarshal_uuid7(data: &[u8], row_count: usize) -> Result<FixedSizeBinaryArray, SdkError> {
+fn unmarshal_uuid7(data: &[u8], row_count: usize, defined: &BooleanBuffer) -> Result<FixedSizeBinaryArray, SdkError> {
 	if data.is_empty() {
 		return Ok(uuid7_array(vec![Uuid7::default(); row_count]));
 	}
-	Ok(uuid7_array(unmarshal_uuids(data, row_count, "uuid7", Uuid7)?))
+	let uuids = unmarshal_uuids(data, row_count, "uuid7", |uuid| uuid)?;
+	Ok(uuid7_array(versioned_uuids(uuids, defined, "uuid7", 7, Uuid7)?))
+}
+
+fn versioned_uuids<T>(
+	uuids: Vec<Uuid>,
+	defined: &BooleanBuffer,
+	what: &str,
+	expected: usize,
+	build: impl Fn(Uuid) -> T,
+) -> Result<Vec<T>, SdkError> {
+	uuids.into_iter()
+		.enumerate()
+		.map(|(row, uuid)| match uuid.get_version_num() {
+			version if defined.value(row) && version != expected => Err(malformed(format!(
+				"guest {what} at row {row} is a uuid v{version}, not a uuid v{expected}"
+			))),
+			_ => Ok(build(uuid)),
+		})
+		.collect()
 }
 
 fn unmarshal_blob(data: &[u8], row_count: usize, offsets_bytes: &[u8]) -> Result<LargeBinaryArray, SdkError> {
