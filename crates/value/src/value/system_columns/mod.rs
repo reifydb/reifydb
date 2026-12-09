@@ -112,6 +112,3 @@ impl<'a> RowTimes<'a> {
 		self.defined
 	}
 }
-
-#[cfg(test)]
-mod tests;

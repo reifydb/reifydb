@@ -11,7 +11,7 @@ use common::{
 	Column, Env, Input, alias, and, arith, batch, between, bind, cast, col, column, compare, conditional, evaluate,
 	in_list, list, masked, none, not, number, or, run, strings, symbols, text, tuple, variable,
 };
-use reifydb_codec::row::view::Row;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{Expression, binary::InExpression},
 	interface::{
@@ -34,6 +34,7 @@ use reifydb_value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		enum_variant::EnumVariant,
 		ordered_f64::OrderedF64,
+		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -336,4 +337,21 @@ fn two_like_expressions_at_different_spans_each_report_their_own_span() {
 	assert_eq!(near_error.code, "NUMBER_007");
 	assert_eq!(far_error.code, "NUMBER_007");
 	assert_eq!(far_error.fragment.column().0, near_error.fragment.column().0 + 8);
+}
+
+#[test]
+fn a_bare_name_resolves_to_the_system_column_first() {
+	// A bare system name must pick the system column over a same-named user column, otherwise rownum reads user data.
+	let layout = RowLayout::overlay([
+		("rownum".to_string(), FieldType::from(ValueType::Int32)),
+		("x".to_string(), FieldType::from(ValueType::Int32)),
+		(SystemColumn::RowNumbers.name().to_string(), FieldType::from(SystemColumn::RowNumbers.ty())),
+	])
+	.unwrap();
+	let layout = Layout::of(&layout);
+	assert_eq!(layout.resolve("rownum"), Some(2));
+	assert_eq!(layout.resolve("#rownum"), Some(2));
+	assert_eq!(layout.resolve("x"), Some(1));
+	assert_eq!(layout.resolve("created_at"), None);
+	assert_eq!(layout.resolve("missing"), None);
 }
