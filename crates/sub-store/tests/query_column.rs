@@ -8,8 +8,8 @@ use reifydb::{
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_core::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_sub_store::subsystem::StorageConfig;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
@@ -55,16 +55,6 @@ fn column_names(frame: &Frame) -> Vec<String> {
 
 fn has_rownum(frame: &Frame) -> bool {
 	frame.layout.position(SystemColumn::RowNumbers.name()).is_some()
-}
-
-fn cells(frame: &Frame, name: &str) -> Vec<Value> {
-	let layout = rows_layout(&frame.layout, &frame.rows).unwrap();
-	let column = layout
-		.columns()
-		.iter()
-		.find(|column| column.name == name)
-		.unwrap_or_else(|| panic!("column {name} missing"));
-	frame.rows.iter().map(|row| row.value(column.slot)).collect()
 }
 
 #[test]
@@ -134,7 +124,7 @@ fn insert_partition_keys(db: &TestDb, target: &str, region: &str, keys: impl Int
 
 fn uint64_cells(frames: &[Frame], name: &str) -> Vec<u64> {
 	frames.iter()
-		.flat_map(|frame| cells(frame, name))
+		.flat_map(|frame| row_values(&frame.layout, &frame.rows, name))
 		.map(|value| match value {
 			Value::Uint64(k) => k,
 			other => panic!("column {name}: expected Uint64, got {other:?}"),
@@ -144,7 +134,7 @@ fn uint64_cells(frames: &[Frame], name: &str) -> Vec<u64> {
 
 fn utf8_cells(frames: &[Frame], name: &str) -> Vec<String> {
 	frames.iter()
-		.flat_map(|frame| cells(frame, name))
+		.flat_map(|frame| row_values(&frame.layout, &frame.rows, name))
 		.map(|value| match value {
 			Value::Utf8(s) => s,
 			other => panic!("column {name}: expected Utf8, got {other:?}"),

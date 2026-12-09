@@ -49,6 +49,7 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["testing", "column"] }
 reifydb-test-harness = { workspace = true, features = ["column"] }
+reifydb-testing-flow = { workspace = true }
 tempfile = { workspace = true }
 vortex-array = { workspace = true }
 
