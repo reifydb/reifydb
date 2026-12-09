@@ -15,10 +15,6 @@ doctest = false
 reifydb-macro-impl = { workspace = true }
 
 [dev-dependencies]
-reifydb-routine-abi = { workspace = true }
-arrow-array = { workspace = true }
-arrow-buffer = { workspace = true }
-arrow-schema = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
