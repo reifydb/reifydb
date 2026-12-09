@@ -8,8 +8,7 @@
 
 use std::sync::Arc;
 
-use arrow_schema::Schema;
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,
@@ -25,6 +24,7 @@ use reifydb_routine::{function::in_process_functions_default, procedure::in_proc
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_testing_flow::{generator, harness::Harness};
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{duration::Duration, row_number::RowNumber},
@@ -49,7 +49,7 @@ fn harness(kind: WindowKind, clock_ms: u64) -> Harness<WindowOperator> {
 	Harness::with_engine(move |engine, runtime| {
 		engine.mock_clock().set_millis(clock_ms);
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(Arc::new(Schema::empty())),
+			parent_schema: Some(input().user_schema()),
 			operator: SUBJECT,
 			kind,
 			group_by: parse_expression("g").expect("group_by parses"),
@@ -61,7 +61,12 @@ fn harness(kind: WindowKind, clock_ms: u64) -> Harness<WindowOperator> {
 			ctx: Arc::new(FlowContext::default()),
 		})
 		.expect("the window operator must build")
+		.with_input_layout(Some(input()))
 	})
+}
+
+fn input() -> RowLayout {
+	row_layout(&generator::shape()).expect("the generator shape has a layout")
 }
 
 /// What one run leaves behind: every state key, the value bytes of every data-keyspace row (the

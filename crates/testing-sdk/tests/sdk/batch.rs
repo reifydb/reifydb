@@ -19,10 +19,13 @@ use reifydb_sdk::{
 use reifydb_testing_sdk::{builders::TestChangeBuilder, in_process::harness::InProcessOperatorHarnessBuilder};
 use reifydb_value::{
 	config::ExtensionParams,
-	value::{Value, blob::Blob, diff_type::DiffType, row_number::RowNumber, value_type::ValueType},
+	value::{
+		Value, blob::Blob, constraint::TypeConstraint, diff_type::DiffType, row_number::RowNumber,
+		value_type::ValueType,
+	},
 };
 
-use crate::{read, read_value};
+use crate::{output_layout, read, read_value};
 
 const NO_WINDOW: WindowRequirements = WindowRequirements {
 	takes_window: false,
@@ -47,13 +50,46 @@ row!(Bar {
 	count: u32
 });
 
+const BAR_COLUMNS: &[OperatorColumn] = &[
+	OperatorColumn {
+		name: "mint",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		description: "mint",
+		dictionary_of: None,
+	},
+	OperatorColumn {
+		name: "timestamp",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+		description: "timestamp",
+		dictionary_of: None,
+	},
+	OperatorColumn {
+		name: "price",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+		description: "price",
+		dictionary_of: None,
+	},
+	OperatorColumn {
+		name: "is_open",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
+		description: "is_open",
+		dictionary_of: None,
+	},
+	OperatorColumn {
+		name: "count",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+		description: "count",
+		dictionary_of: None,
+	},
+];
+
 struct EmitOpInsert;
 impl OperatorMetadata for EmitOpInsert {
 	const NAME: &'static str = "batch_op_insert";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpInsert {
@@ -103,20 +139,21 @@ fn insert_batch_emits_typed_columns_in_one_diff() {
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Insert);
 	let post = diff.post().expect("post");
-	assert_eq!(post.num_rows(), 3);
-	let r0 = (post, 0);
+	let layout = output_layout(&h);
+	assert_eq!(post.len(), 3);
+	let r0 = (&layout, post, 0);
 	assert_eq!(read::<String>(r0, "mint").as_deref(), Some("SOL"));
 	assert_eq!(read::<u64>(r0, "timestamp"), Some(100));
 	assert_eq!(read::<f64>(r0, "price"), Some(1.5));
 	assert_eq!(read::<bool>(r0, "is_open"), Some(true));
 	assert_eq!(read::<u32>(r0, "count"), Some(10));
-	let r1 = (post, 1);
+	let r1 = (&layout, post, 1);
 	assert_eq!(read::<String>(r1, "mint").as_deref(), Some("BTC"));
 	assert_eq!(read::<u64>(r1, "timestamp"), Some(200));
 	assert_eq!(read::<f64>(r1, "price"), Some(50000.0));
 	assert_eq!(read::<bool>(r1, "is_open"), Some(false));
 	assert_eq!(read::<u32>(r1, "count"), Some(20));
-	let r2 = (post, 2);
+	let r2 = (&layout, post, 2);
 	assert_eq!(read::<String>(r2, "mint").as_deref(), Some("ETH"));
 	assert_eq!(read::<u64>(r2, "timestamp"), Some(300));
 	assert_eq!(read::<f64>(r2, "price"), Some(3000.0));
@@ -130,7 +167,7 @@ impl OperatorMetadata for EmitOpEmpty {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpEmpty {
@@ -159,7 +196,7 @@ impl OperatorMetadata for EmitOpUpdate {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpUpdate {
@@ -199,10 +236,11 @@ fn update_batch_roundtrips_all_fields() {
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Update);
+	let layout = output_layout(&h);
 	let pre = diff.pre().expect("pre");
 	let post = diff.post().expect("post");
-	let r_pre = (pre, 0);
-	let r_post = (post, 0);
+	let r_pre = (&layout, pre, 0);
+	let r_post = (&layout, post, 0);
 	assert_eq!(read::<String>(r_pre, "mint").as_deref(), Some("PRE"));
 	assert_eq!(read::<u64>(r_pre, "timestamp"), Some(10));
 	assert_eq!(read::<f64>(r_pre, "price"), Some(1.0));
@@ -221,7 +259,7 @@ impl OperatorMetadata for EmitOpRemove {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpRemove {
@@ -263,7 +301,7 @@ fn remove_batch_emits_one_diff_with_n_rows() {
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Remove);
-	assert_eq!(diff.pre().expect("pre").num_rows(), 2);
+	assert_eq!(diff.pre().expect("pre").len(), 2);
 }
 
 struct EmitOpBig;
@@ -272,7 +310,7 @@ impl OperatorMetadata for EmitOpBig {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpBig {
@@ -302,9 +340,10 @@ fn round_trip_100_rows_decodes_correctly() {
 	let mut h = InProcessOperatorHarnessBuilder::<EmitOpBig>::new().build().expect("harness");
 	let out = h.apply(TestChangeBuilder::new().build()).expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 100);
+	let layout = output_layout(&h);
+	assert_eq!(post.len(), 100);
 	for i in 0..100usize {
-		let r = (post, i);
+		let r = (&layout, post, i);
 		assert_eq!(read::<String>(r, "mint").as_deref(), Some(format!("MINT{i}").as_str()));
 		assert_eq!(read::<u64>(r, "timestamp"), Some((i as u64) * 10));
 		assert_eq!(read::<f64>(r, "price"), Some(i as f64 * 1.5));
@@ -324,7 +363,12 @@ impl OperatorMetadata for EmitOpOptU64 {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
+		name: "v",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+		description: "v",
+		dictionary_of: None,
+	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpOptU64 {
@@ -362,11 +406,12 @@ fn optional_scalar_some_and_none() {
 	let mut h = InProcessOperatorHarnessBuilder::<EmitOpOptU64>::new().build().expect("harness");
 	let out = h.apply(TestChangeBuilder::new().build()).expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 4);
-	let r0 = (post, 0);
-	let r1 = (post, 1);
-	let r2 = (post, 2);
-	let r3 = (post, 3);
+	let layout = output_layout(&h);
+	assert_eq!(post.len(), 4);
+	let r0 = (&layout, post, 0);
+	let r1 = (&layout, post, 1);
+	let r2 = (&layout, post, 2);
+	let r3 = (&layout, post, 3);
 	assert!(matches!(read_value(r0, "v"), Some(Value::None { .. })));
 	assert_eq!(read::<u64>(r0, "v"), None);
 	assert!(!matches!(read_value(r1, "v"), Some(Value::None { .. })));
@@ -388,7 +433,12 @@ impl OperatorMetadata for EmitOpOptStr {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
+		name: "s",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+		description: "s",
+		dictionary_of: None,
+	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpOptStr {
@@ -426,11 +476,12 @@ fn optional_string_some_and_none() {
 	let mut h = InProcessOperatorHarnessBuilder::<EmitOpOptStr>::new().build().expect("harness");
 	let out = h.apply(TestChangeBuilder::new().build()).expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 4);
-	let r0 = (post, 0);
-	let r1 = (post, 1);
-	let r2 = (post, 2);
-	let r3 = (post, 3);
+	let layout = output_layout(&h);
+	assert_eq!(post.len(), 4);
+	let r0 = (&layout, post, 0);
+	let r1 = (&layout, post, 1);
+	let r2 = (&layout, post, 2);
+	let r3 = (&layout, post, 3);
 	assert!(matches!(read_value(r0, "s"), Some(Value::None { .. })));
 	assert_eq!(read::<String>(r0, "s"), None);
 	assert!(!matches!(read_value(r1, "s"), Some(Value::None { .. })));
@@ -452,7 +503,12 @@ impl OperatorMetadata for EmitOpOptBlob {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
+		name: "b",
+		type_constraint: TypeConstraint::unconstrained(ValueType::Blob),
+		description: "b",
+		dictionary_of: None,
+	}];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 impl MountedOperator for EmitOpOptBlob {
@@ -487,10 +543,11 @@ fn optional_blob_some_and_none() {
 	let mut h = InProcessOperatorHarnessBuilder::<EmitOpOptBlob>::new().build().expect("harness");
 	let out = h.apply(TestChangeBuilder::new().build()).expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 3);
-	let r0 = (post, 0);
-	let r1 = (post, 1);
-	let r2 = (post, 2);
+	let layout = output_layout(&h);
+	assert_eq!(post.len(), 3);
+	let r0 = (&layout, post, 0);
+	let r1 = (&layout, post, 1);
+	let r2 = (&layout, post, 2);
 	assert!(matches!(read_value(r0, "b"), Some(Value::None { .. })));
 	assert_eq!(
 		read_value(r0, "b"),

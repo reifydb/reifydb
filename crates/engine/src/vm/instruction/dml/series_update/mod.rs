@@ -32,7 +32,6 @@ use reifydb_core::{
 	},
 	key::any::TaggedKey,
 	partition::PartitionError,
-	value::{batch::encoded::decode_cells, column::builder::ColumnBuilder},
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
@@ -56,11 +55,12 @@ use super::{
 	columns::{CastRows, ColumnPipeline, input_slots, intern_dictionary_columns, sumtype_variant_tags},
 	context::SeriesTarget,
 	event_time::reject_event_time_assignment,
-	input::{RowAddress, drain_rows, row_columns, unknown_column},
-	returning::{PreImage, evaluate_returning, image_rows, same_shape_images, with_series_stamps},
+	input::{RowAddress, drain_rows, unknown_column},
+	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 };
 use crate::{
 	error::EngineError,
+	lift::lifted_rows,
 	policy::PolicyEvaluator,
 	transaction::operation::{series::moved_series_partitions, storage::DmlTransaction},
 	vm::{
@@ -322,21 +322,7 @@ fn run_series_update(
 	if !posts.is_empty() {
 		txn.touch_flow_object(object);
 		if wants_diff {
-			let found_rows: Vec<&Row> = found.iter().map(|&row| &input[row]).collect();
-			let found_keys: Vec<u64> = found.iter().map(|&row| keys[row]).collect();
-			track_series_update_flow_change(
-				txn,
-				series,
-				shape,
-				layout,
-				SeriesUpdatedRows {
-					keys: found_keys,
-					row_numbers: found_numbers.clone(),
-					rows: found_rows,
-					pres: pres.clone(),
-					posts: posts.clone(),
-				},
-			)?;
+			track_series_update_flow_change(txn, series, shape, &found_numbers, &pres, &posts);
 		}
 	}
 	Ok(UpdatedSeriesRows {
@@ -389,36 +375,16 @@ fn build_update_series_query_context(
 	}
 }
 
-struct SeriesUpdatedRows<'r> {
-	keys: Vec<u64>,
-	row_numbers: Vec<RowNumber>,
-	rows: Vec<&'r Row>,
-	pres: Vec<EncodedBytes>,
-	posts: Vec<EncodedBytes>,
-}
-
 fn track_series_update_flow_change(
 	txn: &mut Transaction<'_>,
 	series: &Series,
 	shape: &RowShape,
-	layout: &RowLayout,
-	updated: SeriesUpdatedRows<'_>,
-) -> Result<(), ValueError> {
-	let mut pre_columns = Vec::with_capacity(1 + series.columns.len());
-	pre_columns.push(series.key_column_data(updated.keys.clone()));
-	let fields = shape.fields();
-	for (i, column) in series.data_columns().enumerate() {
-		let mut builder = ColumnBuilder::with_capacity(fields[i + 1].constraint.get_type(), updated.pres.len());
-		decode_cells(&mut builder, &column.name, shape, i + 1, &updated.pres)?;
-		pre_columns.push(builder.finish(&column.name));
-	}
-
-	let mut post_columns = Vec::with_capacity(1 + series.columns.len());
-	post_columns.push(series.key_column_data(updated.keys));
-	post_columns.extend(row_columns(layout, &updated.rows, |name| name == series.key.column() || name == "tag"));
-
-	let pre = with_series_stamps(pre_columns, &updated.row_numbers, &updated.pres)?;
-	let post = with_series_stamps(post_columns, &updated.row_numbers, &updated.posts)?;
+	row_numbers: &[RowNumber],
+	pres: &[EncodedBytes],
+	posts: &[EncodedBytes],
+) {
+	let pre = lifted_rows(shape, row_numbers, pres, CommitVersion(0), true);
+	let post = lifted_rows(shape, row_numbers, posts, CommitVersion(0), true);
 	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),
@@ -426,7 +392,6 @@ fn track_series_update_flow_change(
 		diffs: smallvec![Diff::update(pre, post)],
 		changed_at,
 	});
-	Ok(())
 }
 
 #[inline]

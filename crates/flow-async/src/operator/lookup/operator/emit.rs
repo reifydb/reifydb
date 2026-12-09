@@ -3,21 +3,22 @@
 
 use std::mem;
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::{interface::change::Diff, internal_err, value::batch::encoded::from_encoded_bytes};
-use reifydb_flow::operator::source::decode_dictionary_columns_except;
+use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
+use reifydb_core::{interface::change::Diff, internal_err};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
-	value::{partition::Partition, row_number::RowNumber, system_columns::require_row_numbers},
+	value::{partition::Partition, row_number::RowNumber},
 };
 
 use crate::operator::{
 	host::HostContext,
-	join::strategy::hash::decode::decode_runs,
+	join::{
+		rows::{SideRows, decode_side},
+		strategy::hash::decode::decode_runs,
+	},
 	lookup::{
-		operator::{LookupOperator, Output, Published, RE_EMIT_PAGE, Side},
+		operator::{LookupOperator, Output, Published, RE_EMIT_PAGE},
 		store::{ReadLedger, StoredRead},
 	},
 };
@@ -74,11 +75,11 @@ impl LookupOperator {
 	fn re_emit_run(
 		&mut self,
 		host: &mut dyn HostContext,
-		run: &RecordBatch,
+		run: &SideRows,
 		right: Option<&(RowNumber, EncodedBytes)>,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let numbers = require_row_numbers(run)?;
+		let numbers = run.row_numbers()?;
 		let mut ledger = ReadLedger::read(host, numbers.iter().copied())?;
 		let mut output = Output::default();
 		for (left_idx, row) in numbers.iter().enumerate() {
@@ -95,16 +96,15 @@ impl LookupOperator {
 			output.publish(self.visible(pre), self.visible(post));
 		}
 		ledger.commit(host)?;
-		let builder = self.builder(run.schema_ref());
-		self.finish(host, output, Some((run, &builder)), Some((run, &builder)), result)
+		self.finish(host, output, Some(run), Some(run), result)
 	}
 
 	pub(crate) fn finish(
 		&mut self,
 		host: &mut dyn HostContext,
 		mut output: Output,
-		pre: Side<'_>,
-		post: Side<'_>,
+		pre: Option<&SideRows>,
+		post: Option<&SideRows>,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let cleared = mem::take(&mut output.cleared);
@@ -112,15 +112,12 @@ impl LookupOperator {
 		self.forget.move_rows(host, &cleared, &armed)?;
 		let right = match output.right_rows.is_empty() {
 			true => None,
-			false => {
-				let mut right = from_encoded_bytes(
-					&self.config.shape,
-					&output.right_numbers,
-					&output.right_rows,
-				)?;
-				decode_dictionary_columns_except(&mut right, host, &self.config.right_kept)?;
-				Some(right)
-			}
+			false => Some(decode_side(
+				host,
+				&self.stored_right,
+				self.stored_right_rows(&output.right_numbers, &output.right_rows),
+				&self.config.right_kept,
+			)?),
 		};
 		let right = right.as_ref();
 		for rows in &output.removed {
@@ -147,10 +144,10 @@ impl LookupOperator {
 	fn joined(
 		&self,
 		rows: &[Published],
-		side: Side<'_>,
-		right: Option<&RecordBatch>,
-	) -> Result<RecordBatch, ValueError> {
-		let Some((left, builder)) = side else {
+		side: Option<&SideRows>,
+		right: Option<&SideRows>,
+	) -> Result<Vec<Row>, ValueError> {
+		let Some(left) = side else {
 			return internal_err!(
 				"lookup published {} rows from a side its change does not carry",
 				rows.len()
@@ -179,6 +176,11 @@ impl LookupOperator {
 				}
 			}
 		}
+		let builder = self.columns.builder(
+			|| self.joined_output(),
+			left.layout(),
+			Some(right.map_or(&self.stored_right, |right| right.layout())),
+		)?;
 		match (rows[0], right) {
 			(
 				Published::Matched {
@@ -197,7 +199,7 @@ impl LookupOperator {
 					..
 				},
 				_,
-			) => builder.unmatched_left(&output_ids, left, &left_indices, &self.config.right_schema),
+			) => builder.unmatched_left(&output_ids, left, &left_indices),
 		}
 	}
 }

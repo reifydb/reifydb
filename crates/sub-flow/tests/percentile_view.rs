@@ -8,6 +8,7 @@ use reifydb::{
 	Frame, SqliteConfig, WithSubsystem, embedded,
 	testing::db::{TempDbPath, TestDb, await_value},
 };
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	expression::Expression,
@@ -26,8 +27,9 @@ use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::{RuntimeConfig, context::clock::Clock, fatal::FatalConfig};
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_test_harness::{assert::rows, engine::TestEngine};
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
-	Value, column_view::ColumnView, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber,
+	Value, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber,
 	system_columns::user_columns, value_type::ValueType,
 };
 
@@ -184,9 +186,8 @@ fn outputs(core: &mut Aggregation, slot_values: Vec<Value>) -> Vec<Value> {
 	let diffs = core.emit_diffs(vec![row], Vec::new(), Vec::new(), DateTime::default()).unwrap();
 	assert_eq!(diffs.len(), 1, "one emitted row must publish exactly one insert");
 	let post = diffs[0].post().expect("an insert carries a post batch");
-	user_columns(post)
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())).unwrap().get_value(0))
-		.collect()
+	let output = RowLayout::from_schema(&core.output_schema).expect("the output schema forms a layout");
+	output.columns().iter().map(|column| post[0].value(column.slot)).collect()
 }
 
 fn float(value: &Value) -> f64 {
@@ -343,10 +344,10 @@ fn every_bad_percentile_call_is_refused_at_view_create_with_its_code_and_the_fun
 fn a_digest_input_error_at_runtime_names_the_percentile_function_the_user_wrote() {
 	// An error naming stats::digest sends a user who wrote stats::approx_percentile after a call that is not there.
 	for (operator, core) in cores(&[("p", "stats::approx_percentile(latency, 0.5)")]) {
-		let columns = single_row([("latency", Value::float64(1.5))]).expect("one row");
-		let error = core
-			.evaluate_slot_inputs(&columns)
-			.expect_err("a raw input without an accuracy must be refused");
+		let (row_layout, rows) = read_rows(&single_row([("latency", Value::float64(1.5))]).expect("one row"));
+		let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
+		let error =
+			core.slot_views(&input, &rows).err().expect("a raw input without an accuracy must be refused");
 		assert_eq!(error.0.code, "FLOW_055", "{operator}");
 		assert!(
 			error.0.message.contains("stats::approx_percentile"),
@@ -406,8 +407,10 @@ fn every_runtime_digest_input_error_names_the_function_written_for_the_slot_that
 	];
 	for (calls, x, code, function) in cases {
 		for (operator, core) in cores(&calls) {
-			let columns = single_row([("x", x.clone()), ("y", digest())]).expect("one row");
-			let error = core.evaluate_slot_inputs(&columns).expect_err("the x slot must refuse its input");
+			let (row_layout, rows) =
+				read_rows(&single_row([("x", x.clone()), ("y", digest())]).expect("one row"));
+			let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
+			let error = core.slot_views(&input, &rows).err().expect("the x slot must refuse its input");
 			let other = if function == DIGEST_FUNCTION {
 				PERCENTILE_FUNCTION
 			} else {
@@ -441,10 +444,13 @@ fn digest_accuracy_help_shows_the_syntax_of_the_function_the_user_wrote() {
 	];
 	for (call, help) in runtime {
 		for (operator, core) in cores(&[("p", call)]) {
-			let columns = single_row([("latency", Value::float64(1.5))]).expect("one row");
+			let (row_layout, rows) =
+				read_rows(&single_row([("latency", Value::float64(1.5))]).expect("one row"));
+			let input = core.bind_input(&row_layout).expect("the slot inputs bind to the row");
 			let error = core
-				.evaluate_slot_inputs(&columns)
-				.expect_err("a raw input without an accuracy must fail");
+				.slot_views(&input, &rows)
+				.err()
+				.expect("a raw input without an accuracy must fail");
 			assert_eq!(error.0.code, "FLOW_055", "{operator} {call}: {}", error.0.message);
 			assert_eq!(error.0.help.as_deref(), Some(help), "{operator} {call}");
 		}

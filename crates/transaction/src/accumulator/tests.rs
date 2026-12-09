@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::interface::catalog::id::object::{TableId, ViewId};
-use reifydb_testing_flow::rows::{batch_of, layout_of};
 
 use super::*;
 
-fn empty_batch() -> RecordBatch {
-	let layout = layout_of(&[]);
-	batch_of(&layout, &[])
+fn empty_batch() -> Vec<Row> {
+	Vec::new()
 }
 
 #[test]
@@ -102,7 +100,7 @@ fn test_take_changes_from_below_cursor_clamps_cursor_to_offset() {
 	}
 	accumulator.set_cursor(3);
 
-	accumulator.take_changes_from(1, CommitVersion(1), DateTime::default()).unwrap();
+	accumulator.take_changes_from(1, CommitVersion(1), DateTime::default(), &BTreeMap::new()).unwrap();
 	assert_eq!(accumulator.len(), 1);
 	assert_eq!(accumulator.cursor(), 1, "the cursor must never point past the remaining entries");
 }

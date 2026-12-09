@@ -71,17 +71,22 @@ impl FlowEngineInner {
 		conditions: Vec<Expression>,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_layout = self.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?;
+		let input = first_input(inputs)?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, input)?;
+		let input_layout = self.parent_layout(flow_id, input)?;
 		self.operators.insert(
 			(flow_id, operator_id),
-			Box::new(GateOperator::new(
-				parent_layout,
-				operator_id,
-				conditions,
-				self.routines.clone(),
-				self.runtime_context.clone(),
-				Arc::clone(ctx),
-			)?),
+			Box::new(
+				GateOperator::new(
+					parent_layout,
+					operator_id,
+					conditions,
+					self.routines.clone(),
+					self.runtime_context.clone(),
+					Arc::clone(ctx),
+				)?
+				.with_input_layout(input_layout),
+			),
 		);
 		Ok(())
 	}
@@ -115,6 +120,7 @@ impl FlowEngineInner {
 		let input = first_input(inputs)?;
 		let parent = self.parent_layout(flow_id, input)?;
 		let input_system = parent.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let input_layout = parent.clone();
 		let parent_schema = parent.map(|layout| layout.user_schema());
 		let decoded_schema =
 			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
@@ -133,7 +139,8 @@ impl FlowEngineInner {
 					Arc::clone(ctx),
 				)?
 				.with_decoded_schema(decoded_schema)
-				.with_input_system(input_system),
+				.with_input_system(input_system)
+				.with_input_layout(input_layout),
 			),
 		);
 		Ok(())
@@ -152,6 +159,7 @@ impl FlowEngineInner {
 		let input = first_input(inputs)?;
 		let parent = self.parent_layout(flow_id, input)?;
 		let input_system = parent.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let input_layout = parent.clone();
 		let parent_schema = parent.map(|layout| layout.user_schema());
 		let decoded_schema =
 			self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
@@ -170,7 +178,8 @@ impl FlowEngineInner {
 					Arc::clone(ctx),
 				)?
 				.with_decoded_schema(decoded_schema)
-				.with_input_system(input_system),
+				.with_input_system(input_system)
+				.with_input_layout(input_layout),
 			),
 		);
 		Ok(())
@@ -197,9 +206,13 @@ impl FlowEngineInner {
 		inputs: &[OperatorId],
 		limit: usize,
 	) -> Result<(), ValueError> {
-		let parent_layout = self.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?;
-		self.operators
-			.insert((flow_id, operator_id), Box::new(TakeOperator::new(parent_layout, operator_id, limit)));
+		let input = first_input(inputs)?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, input)?;
+		let input_layout = self.parent_layout(flow_id, input)?;
+		self.operators.insert(
+			(flow_id, operator_id),
+			Box::new(TakeOperator::new(parent_layout, operator_id, limit).with_input_layout(input_layout)),
+		);
 		Ok(())
 	}
 
@@ -214,21 +227,26 @@ impl FlowEngineInner {
 		_with: DistinctWith,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_layout = self.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?;
+		let input = first_input(inputs)?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, input)?;
+		let input_layout = self.parent_layout(flow_id, input)?;
 		let parent_schema = parent_layout.as_ref().map(RowLayout::user_schema);
 		let expressions = expand_enum_groups(parent_schema.as_ref(), expressions, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
 		self.operators.insert(
 			(flow_id, operator_id),
-			Box::new(DistinctOperator::new(
-				parent_layout,
-				operator_id,
-				expressions,
-				self.routines.clone(),
-				self.runtime_context.clone(),
-				Arc::clone(ctx),
-			)?),
+			Box::new(
+				DistinctOperator::new(
+					parent_layout,
+					operator_id,
+					expressions,
+					self.routines.clone(),
+					self.runtime_context.clone(),
+					Arc::clone(ctx),
+				)?
+				.with_input_layout(input_layout),
+			),
 		);
 		Ok(())
 	}
@@ -275,17 +293,22 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let values = evaluate_operator_params(params.as_slice(), &self.routines, &self.runtime_context)?;
 		let params = ExtensionParams::new(operator.as_str(), values);
-		let parent_schema =
-			self.parent_layout(flow_id, first_input(inputs)?)?.map(|layout| layout.user_schema());
+		let input_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
+		let parent_schema = input_layout.as_ref().map(RowLayout::user_schema);
 
 		let provider = self.operator_provider.clone();
 		let inner = provider.provide(operator_id, &params, &with)?;
-		let schema =
-			output_schema_of(parent_schema, inner.output_layout()?.map(|layout| layout.user_schema()))?;
+		let schema = output_schema_of(
+			parent_schema,
+			inner.output_layout()?.map(|layout| layout.user_schema()),
+			&inner.output_dictionaries(),
+		)?;
 
 		self.operators.insert(
 			(flow_id, operator_id),
-			Box::new(ApplyOperator::new(schema, operator_id, inner, &with)?),
+			Box::new(
+				ApplyOperator::new(schema, operator_id, inner, &with)?.with_input_layout(input_layout),
+			),
 		);
 		Ok(())
 	}
@@ -303,9 +326,9 @@ impl FlowEngineInner {
 		with: WindowWith,
 		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
-		let parent_schema = self
-			.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?
-			.map(|layout| layout.user_schema());
+		let input = first_input(inputs)?;
+		let input_layout = self.parent_layout(flow_id, input)?;
+		let parent_schema = self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
 		let group_by = expand_enum_groups(parent_schema.as_ref(), group_by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -320,7 +343,8 @@ impl FlowEngineInner {
 			drop: with.drop,
 			immutable: with.immutable,
 			ctx: Arc::clone(ctx),
-		})?;
+		})?
+		.with_input_layout(input_layout);
 		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())
 	}
@@ -336,9 +360,9 @@ impl FlowEngineInner {
 		map: Vec<Expression>,
 		_with: AggregateWith,
 	) -> Result<(), ValueError> {
-		let parent_schema = self
-			.decoded_parent_layout(txn, flow_id, first_input(inputs)?)?
-			.map(|layout| layout.user_schema());
+		let input = first_input(inputs)?;
+		let input_layout = self.parent_layout(flow_id, input)?;
+		let parent_schema = self.decoded_parent_layout(txn, flow_id, input)?.map(|layout| layout.user_schema());
 		let by = expand_enum_groups(parent_schema.as_ref(), by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -349,7 +373,8 @@ impl FlowEngineInner {
 			map,
 			self.routines.clone(),
 			self.runtime_context.clone(),
-		)?;
+		)?
+		.with_input_layout(input_layout);
 		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())
 	}

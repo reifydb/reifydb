@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -8,7 +9,6 @@ use reifydb_core::{
 		change::{Change, Diff, Diffs},
 	},
 };
-use reifydb_testing_flow::rows::{batch_of, layout_of};
 use reifydb_value::value::datetime::DateTime;
 
 use super::*;
@@ -22,15 +22,15 @@ fn change(diffs: Vec<Diff>) -> Change {
 }
 
 fn insert() -> Diff {
-	Diff::insert(batch_of(&layout_of(&[]), &[]))
+	Diff::insert(Vec::<Row>::new())
 }
 
 fn update() -> Diff {
-	Diff::update(batch_of(&layout_of(&[]), &[]), batch_of(&layout_of(&[]), &[]))
+	Diff::update(Vec::<Row>::new(), Vec::<Row>::new())
 }
 
 fn remove() -> Diff {
-	Diff::remove(batch_of(&layout_of(&[]), &[]))
+	Diff::remove(Vec::<Row>::new())
 }
 
 #[test]

@@ -5,8 +5,8 @@ mod common;
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -19,7 +19,7 @@ use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
@@ -31,9 +31,9 @@ use reifydb_value::value::{
 
 use crate::common::NoDictionaries;
 
-fn map(expressions: &[&str]) -> MapOperator {
+fn map(layout: &RowLayout, expressions: &[&str]) -> MapOperator {
 	MapOperator::new(
-		None,
+		Some(layout.user_schema()),
 		OperatorId(1),
 		expressions.iter().flat_map(|expression| parse_expression(expression).unwrap()).collect(),
 		Routines::empty(),
@@ -43,23 +43,27 @@ fn map(expressions: &[&str]) -> MapOperator {
 	.unwrap()
 }
 
-fn insert(batch: RecordBatch) -> Change {
+fn insert(rows: Vec<Row>) -> Change {
 	Change::from_flow(
 		OperatorId(0),
 		CommitVersion(1).into(),
-		vec![Diff::insert(batch)],
+		vec![Diff::insert(rows)],
 		DateTime::from_epoch_millis(0).unwrap(),
 	)
 }
 
-fn inserted(change: &Change, column: &str) -> Vec<String> {
+fn output(operator: &MapOperator) -> RowLayout {
+	operator.output_layout().unwrap().expect("a map always has an output layout")
+}
+
+fn inserted(layout: &RowLayout, change: &Change, column: &str) -> Vec<String> {
 	change.diffs
 		.iter()
 		.flat_map(|diff| match diff {
 			Diff::Insert {
 				post,
 				..
-			} => column_values(post, column).iter().map(Value::to_string).collect::<Vec<_>>(),
+			} => row_values(layout, post, column).iter().map(Value::to_string).collect::<Vec<_>>(),
 			_ => panic!("a map over inserts must emit only inserts"),
 		})
 		.collect()
@@ -69,36 +73,33 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 fn the_flow_map_names_each_column_by_its_label() {
 	// Each column must carry its label, and between must answer per row over a nullable column.
 	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
-	let rows = batch_of(
+	let rows = rows_of(
 		&layout,
-		&rows_of(
-			&layout,
-			vec![
-				vec![("a", Value::Int32(1))],
-				vec![(
-					"a",
-					Value::None {
-						inner: ValueType::Int32,
-					},
-				)],
-				vec![("a", Value::Int32(5))],
-			],
-		),
+		vec![
+			vec![("a", Value::Int32(1))],
+			vec![(
+				"a",
+				Value::None {
+					inner: ValueType::Int32,
+				},
+			)],
+			vec![("a", Value::Int32(5))],
+		],
 	);
 
-	let out = map(&["a", "b: a between 2 and 10"]).apply(&mut NoDictionaries, insert(rows)).unwrap();
+	let mut operator = map(&layout, &["a", "b: a between 2 and 10"]);
+	let out = operator.apply(&mut NoDictionaries, insert(rows)).unwrap();
 
-	assert_eq!(inserted(&out, "a"), vec!["1", "none", "5"]);
-	assert_eq!(inserted(&out, "b"), vec!["false", "none", "true"]);
+	assert_eq!(inserted(&output(&operator), &out, "a"), vec!["1", "none", "5"]);
+	assert_eq!(inserted(&output(&operator), &out, "b"), vec!["false", "none", "true"]);
 }
 
 #[test]
 fn a_type_mismatch_builds_the_map_and_fails_every_apply() {
 	// The error must come back on every apply, otherwise a later batch projects through a broken map.
-	let mut operator = map(&["b: a > 'x'"]);
 	let layout = layout_of(&[("a", ValueType::Int32)]);
-	let rows =
-		batch_of(&layout, &rows_of(&layout, vec![vec![("a", Value::Int32(1))], vec![("a", Value::Int32(2))]]));
+	let mut operator = map(&layout, &["b: a > 'x'"]);
+	let rows = rows_of(&layout, vec![vec![("a", Value::Int32(1))], vec![("a", Value::Int32(2))]]);
 
 	let first = operator.apply(&mut NoDictionaries, insert(rows.clone())).unwrap_err();
 	let second = operator.apply(&mut NoDictionaries, insert(rows)).unwrap_err();
@@ -109,21 +110,18 @@ fn a_type_mismatch_builds_the_map_and_fails_every_apply() {
 
 #[test]
 fn a_later_batch_with_moved_columns_reads_the_right_column() {
-	// Without lowering again the moved column is read by its old index and the wrong value comes out.
-	let mut operator = map(&["b: a + 1"]);
+	// A moved column must be read by name, never by position, otherwise the wrong value comes out.
 	let first_layout = layout_of(&[("a", ValueType::Int32), ("b", ValueType::Int32)]);
-	let first = batch_of(
-		&first_layout,
-		&rows_of(&first_layout, vec![vec![("a", Value::Int32(2)), ("b", Value::Int32(0))]]),
-	);
+	let mut operator = map(&first_layout, &["b: a + 1"]);
+	let first = rows_of(&first_layout, vec![vec![("a", Value::Int32(2)), ("b", Value::Int32(0))]]);
 	let moved_layout = layout_of(&[("b", ValueType::Int32), ("a", ValueType::Int32)]);
-	let moved = batch_of(
-		&moved_layout,
-		&rows_of(&moved_layout, vec![vec![("b", Value::Int32(0)), ("a", Value::Int32(5))]]),
-	);
+	let mut moved_operator = map(&moved_layout, &["b: a + 1"]);
+	let moved = rows_of(&moved_layout, vec![vec![("b", Value::Int32(0)), ("a", Value::Int32(5))]]);
 
-	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(first)).unwrap(), "b"), vec!["3"]);
-	assert_eq!(inserted(&operator.apply(&mut NoDictionaries, insert(moved)).unwrap(), "b"), vec!["6"]);
+	let out = operator.apply(&mut NoDictionaries, insert(first)).unwrap();
+	assert_eq!(inserted(&output(&operator), &out, "b"), vec!["3"]);
+	let out = moved_operator.apply(&mut NoDictionaries, insert(moved)).unwrap();
+	assert_eq!(inserted(&output(&moved_operator), &out, "b"), vec!["6"]);
 }
 
 fn parent() -> SchemaRef {

@@ -39,11 +39,11 @@ pub(crate) fn register_ephemeral_flow(
 			OperatorDef::SinkSubscription {
 				..
 			} => {
-				let parent_schema = engine
+				let parent_layout = engine
 					.operator(flow.id, operator.inputs[0])
 					.expect("Parent operator not found")
-					.output_layout()?
-					.map(|layout| layout.user_schema());
+					.output_layout()?;
+				let parent_schema = parent_layout.as_ref().map(|layout| layout.user_schema());
 				let names = enum_names(catalog, txn, parent_schema.as_deref())?;
 				let op = EphemeralSinkSubscriptionOperator::new(
 					*operator_id,
@@ -51,16 +51,20 @@ pub(crate) fn register_ephemeral_flow(
 					&ctx.named_system_columns,
 					names,
 					delivery.clone(),
-				);
+				)
+				.with_input_layout(parent_layout.clone());
 				engine.insert_operator(
 					flow.id,
 					*operator_id,
-					Box::new(ApplyOperator::new(
-						parent_schema,
-						*operator_id,
-						Box::new(op),
-						&ApplyWith::default(),
-					)?),
+					Box::new(
+						ApplyOperator::new(
+							parent_schema,
+							*operator_id,
+							Box::new(op),
+							&ApplyWith::default(),
+						)?
+						.with_input_layout(parent_layout),
+					),
 				);
 			}
 			_ => {

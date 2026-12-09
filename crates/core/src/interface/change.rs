@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::mem;
+use std::{mem, sync::Arc};
 
 use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, diff_type::DiffType},
@@ -15,11 +16,13 @@ use crate::{
 	common::ChangeVersion,
 	interface::{
 		catalog::{flow::OperatorId, object::ObjectId},
-		consolidate::coalesce_diffs,
+		consolidate::{RowKey, coalesce_diffs},
 	},
 };
 
 pub type Diffs = SmallVec<[Diff; 4]>;
+
+pub type BatchDiffs = SmallVec<[BatchDiff; 4]>;
 
 pub type StagedBatch = (DiffType, RecordBatch);
 
@@ -32,38 +35,44 @@ pub enum ChangeOrigin {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Diff {
 	Insert {
-		post: RecordBatch,
+		post: Arc<[Row]>,
 		origin: Option<ChangeOrigin>,
 	},
 	Update {
-		pre: RecordBatch,
-		post: RecordBatch,
+		pre: Arc<[Row]>,
+		post: Arc<[Row]>,
 		origin: Option<ChangeOrigin>,
 	},
 	Remove {
-		pre: RecordBatch,
+		pre: Arc<[Row]>,
 		origin: Option<ChangeOrigin>,
 	},
 }
 
 impl Diff {
-	pub fn insert(post: RecordBatch) -> Self {
+	pub fn insert(post: impl Into<Arc<[Row]>>) -> Self {
 		Diff::Insert {
-			post,
+			post: post.into(),
 			origin: None,
 		}
 	}
 
-	pub fn update(pre: RecordBatch, post: RecordBatch) -> Self {
+	pub fn update(pre: impl Into<Arc<[Row]>>, post: impl Into<Arc<[Row]>>) -> Self {
 		Self::update_with_origin(pre, post, None)
 	}
 
-	pub fn update_with_origin(pre: RecordBatch, post: RecordBatch, origin: Option<ChangeOrigin>) -> Self {
+	pub fn update_with_origin(
+		pre: impl Into<Arc<[Row]>>,
+		post: impl Into<Arc<[Row]>>,
+		origin: Option<ChangeOrigin>,
+	) -> Self {
+		let pre = pre.into();
+		let post = post.into();
 		assert!(
-			pre.num_rows() == post.num_rows(),
+			pre.len() == post.len(),
 			"an update change needs as many pre rows as post rows, got {} pre and {} post",
-			pre.num_rows(),
-			post.num_rows()
+			pre.len(),
+			post.len()
 		);
 		Diff::Update {
 			pre,
@@ -72,14 +81,14 @@ impl Diff {
 		}
 	}
 
-	pub fn remove(pre: RecordBatch) -> Self {
+	pub fn remove(pre: impl Into<Arc<[Row]>>) -> Self {
 		Diff::Remove {
-			pre,
+			pre: pre.into(),
 			origin: None,
 		}
 	}
 
-	pub fn pre(&self) -> Option<&RecordBatch> {
+	pub fn pre(&self) -> Option<&Arc<[Row]>> {
 		match self {
 			Diff::Insert {
 				..
@@ -95,7 +104,7 @@ impl Diff {
 		}
 	}
 
-	pub fn post(&self) -> Option<&RecordBatch> {
+	pub fn post(&self) -> Option<&Arc<[Row]>> {
 		match self {
 			Diff::Insert {
 				post,
@@ -109,25 +118,6 @@ impl Diff {
 				..
 			} => None,
 		}
-	}
-
-	pub fn batches_mut(&mut self) -> impl Iterator<Item = &mut RecordBatch> {
-		let pair: [Option<&mut RecordBatch>; 2] = match self {
-			Diff::Insert {
-				post,
-				..
-			} => [Some(post), None],
-			Diff::Update {
-				pre,
-				post,
-				..
-			} => [Some(pre), Some(post)],
-			Diff::Remove {
-				pre,
-				..
-			} => [Some(pre), None],
-		};
-		pair.into_iter().flatten()
 	}
 
 	pub fn kind(&self) -> DiffType {
@@ -149,15 +139,15 @@ impl Diff {
 			Diff::Insert {
 				post,
 				..
-			} => post.num_rows(),
+			} => post.len(),
 			Diff::Update {
 				post,
 				..
-			} => post.num_rows(),
+			} => post.len(),
 			Diff::Remove {
 				pre,
 				..
-			} => pre.num_rows(),
+			} => pre.len(),
 		}
 	}
 
@@ -192,6 +182,122 @@ impl Diff {
 				origin,
 				..
 			} => *origin = new_origin,
+		}
+	}
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum BatchDiff {
+	Insert {
+		post: RecordBatch,
+		origin: Option<ChangeOrigin>,
+	},
+	Update {
+		pre: RecordBatch,
+		post: RecordBatch,
+		origin: Option<ChangeOrigin>,
+	},
+	Remove {
+		pre: RecordBatch,
+		origin: Option<ChangeOrigin>,
+	},
+}
+
+impl BatchDiff {
+	pub fn insert(post: RecordBatch) -> Self {
+		BatchDiff::Insert {
+			post,
+			origin: None,
+		}
+	}
+
+	pub fn update(pre: RecordBatch, post: RecordBatch) -> Self {
+		Self::update_with_origin(pre, post, None)
+	}
+
+	pub fn update_with_origin(pre: RecordBatch, post: RecordBatch, origin: Option<ChangeOrigin>) -> Self {
+		assert!(
+			pre.num_rows() == post.num_rows(),
+			"an update change needs as many pre rows as post rows, got {} pre and {} post",
+			pre.num_rows(),
+			post.num_rows()
+		);
+		BatchDiff::Update {
+			pre,
+			post,
+			origin,
+		}
+	}
+
+	pub fn remove(pre: RecordBatch) -> Self {
+		BatchDiff::Remove {
+			pre,
+			origin: None,
+		}
+	}
+
+	pub fn pre(&self) -> Option<&RecordBatch> {
+		match self {
+			BatchDiff::Insert {
+				..
+			} => None,
+			BatchDiff::Update {
+				pre,
+				..
+			} => Some(pre),
+			BatchDiff::Remove {
+				pre,
+				..
+			} => Some(pre),
+		}
+	}
+
+	pub fn post(&self) -> Option<&RecordBatch> {
+		match self {
+			BatchDiff::Insert {
+				post,
+				..
+			} => Some(post),
+			BatchDiff::Update {
+				post,
+				..
+			} => Some(post),
+			BatchDiff::Remove {
+				..
+			} => None,
+		}
+	}
+
+	pub fn batches_mut(&mut self) -> impl Iterator<Item = &mut RecordBatch> {
+		let pair: [Option<&mut RecordBatch>; 2] = match self {
+			BatchDiff::Insert {
+				post,
+				..
+			} => [Some(post), None],
+			BatchDiff::Update {
+				pre,
+				post,
+				..
+			} => [Some(pre), Some(post)],
+			BatchDiff::Remove {
+				pre,
+				..
+			} => [Some(pre), None],
+		};
+		pair.into_iter().flatten()
+	}
+
+	pub fn kind(&self) -> DiffType {
+		match self {
+			BatchDiff::Insert {
+				..
+			} => DiffType::Insert,
+			BatchDiff::Update {
+				..
+			} => DiffType::Update,
+			BatchDiff::Remove {
+				..
+			} => DiffType::Remove,
 		}
 	}
 }
@@ -249,7 +355,7 @@ impl Change {
 		self.diffs.iter().map(Diff::row_count).sum()
 	}
 
-	pub fn merge(changes: Vec<Change>) -> Result<Change, ValueError> {
+	pub fn merge(changes: Vec<Change>, key: RowKey<'_>) -> Result<Change, ValueError> {
 		let mut iter = changes.into_iter();
 		let mut merged = iter.next().expect("Change::merge requires at least one Change");
 		for mut ch in iter {
@@ -271,16 +377,45 @@ impl Change {
 			}
 			merged.diffs.extend(ch.diffs);
 		}
-		merged.coalesce()?;
+		merged.coalesce(key)?;
 		Ok(merged)
 	}
 
-	pub fn coalesce(&mut self) -> Result<(), ValueError> {
+	pub fn coalesce(&mut self, key: RowKey<'_>) -> Result<(), ValueError> {
 		if self.diffs.len() <= 1 {
 			return Ok(());
 		}
 		let original = mem::take(&mut self.diffs);
-		self.diffs = SmallVec::from_vec(coalesce_diffs(original.into_vec())?);
+		let origin = self.origin.clone();
+		self.diffs =
+			SmallVec::from_vec(coalesce_diffs(original.into_vec(), &|diff| key(diff.or(Some(&origin))))?);
 		Ok(())
+	}
+}
+
+#[derive(Debug, Clone)]
+pub struct BatchChange {
+	pub origin: ChangeOrigin,
+
+	pub diffs: BatchDiffs,
+
+	pub version: ChangeVersion,
+
+	pub changed_at: DateTime,
+}
+
+impl BatchChange {
+	pub fn from_flow(
+		from: OperatorId,
+		version: ChangeVersion,
+		diffs: impl Into<BatchDiffs>,
+		changed_at: DateTime,
+	) -> Self {
+		Self {
+			origin: ChangeOrigin::Flow(from),
+			diffs: diffs.into(),
+			version,
+			changed_at,
+		}
 	}
 }

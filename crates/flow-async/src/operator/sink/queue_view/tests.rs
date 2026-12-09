@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::RowFamily;
+use reifydb_codec::row::{layout::RowLayout, shape::RowFamily, view::Row};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion, TimeSource},
@@ -28,7 +28,7 @@ use reifydb_runtime::context::{
 	spawner::Spawner,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType},
@@ -108,17 +108,22 @@ fn sink(options: Options) -> SinkQueueViewOperator {
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
 	.unwrap()
+	.with_input_layout(Some(input_layout()))
 }
 
-fn rows(cells: &[(i32, &str)]) -> RecordBatch {
-	let layout = layout_of(&[
+fn input_layout() -> RowLayout {
+	layout_of(&[
 		("id", ValueType::Int32),
 		("tenant", ValueType::Utf8),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
 		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
 		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
+	])
+}
+
+fn rows(cells: &[(i32, &str)]) -> Vec<Row> {
+	let layout = input_layout();
 	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
 	let rows = cells
 		.iter()
@@ -134,7 +139,7 @@ fn rows(cells: &[(i32, &str)]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	rows_of(&layout, rows)
 }
 
 fn change(diffs: Vec<Diff>) -> Change {

@@ -6,17 +6,15 @@ use std::{
 	slice::from_ref,
 };
 
-use arrow_array::RecordBatch;
 use reifydb_core::{
 	key::operator::{keyspace::join::JoinRowMappingKey, state::group::GroupId},
 	state::timer::TimerKind,
-	value::batch::select::filter,
 };
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	util::hash::Hash128,
-	value::{datetime::DateTime, row_number::RowNumber, system_columns::require_row_numbers},
+	value::{datetime::DateTime, row_number::RowNumber},
 };
 use tracing::instrument;
 
@@ -26,18 +24,15 @@ use crate::{
 		host::HostContext,
 		join::{
 			operator::{FORGET_PASS_BATCH, ForgetMoves, JoinOperator, QUEUE_SWEEP_EVERY},
+			rows::{SideRows, kept_rows},
 			state::{JoinSide, JoinState},
 			strategy::JoinStrategy,
 		},
-		row_times,
 		state::{
 			forget_pass::{StoreForgetter, drain, drain_group, enqueue, queue_key, queued},
-			seal::{
-				check::{first_admitted_once, kept_from},
-				ledger::FiredAt,
-				rule::SealRule,
-			},
+			seal::{check::first_admitted_once, ledger::FiredAt, rule::SealRule},
 		},
+		take::enum_columns,
 	},
 	transaction::join_forget::{DueStart, JoinDueEntry, join_forget_range},
 };
@@ -99,14 +94,14 @@ impl JoinOperator {
 		&mut self,
 		host: &mut dyn HostContext,
 		side: JoinSide,
-		columns: &RecordBatch,
+		columns: &SideRows,
 		keys: &[Option<Hash128>],
 	) -> Result<(), ValueError> {
 		if self.forget_of(side).is_none() {
 			return Ok(());
 		}
-		let times = row_times(columns)?;
-		let row_numbers = require_row_numbers(columns)?;
+		let times = columns.times();
+		let row_numbers = columns.row_numbers()?;
 		let mut armed = Vec::with_capacity(keys.len());
 		for (row_idx, key) in keys.iter().enumerate() {
 			let (Some(group), Some(at)) =
@@ -123,13 +118,13 @@ impl JoinOperator {
 		&mut self,
 		host: &mut dyn HostContext,
 		side: JoinSide,
-		columns: &RecordBatch,
+		columns: &SideRows,
 		keys: &[Option<Hash128>],
 	) -> Result<(), ValueError> {
 		if self.forget_of(side).is_none() {
 			return Ok(());
 		}
-		let row_numbers = require_row_numbers(columns)?;
+		let row_numbers = columns.row_numbers()?;
 		let mut cleared = Vec::with_capacity(keys.len());
 		for (row_idx, key) in keys.iter().enumerate() {
 			let Some(group) = self.forget_group_of(side, *key) else {
@@ -145,10 +140,10 @@ impl JoinOperator {
 		host: &mut dyn HostContext,
 		admitted: &mut (Option<DateTime>, Option<DateTime>),
 		side: JoinSide,
-		pre: Option<RecordBatch>,
-		post: RecordBatch,
+		pre: Option<SideRows>,
+		post: SideRows,
 		drops: &DropCounter,
-	) -> Result<(Option<RecordBatch>, RecordBatch), ValueError> {
+	) -> Result<(Option<SideRows>, SideRows), ValueError> {
 		let Some(drop_span) = self.drop_of(side) else {
 			return Ok((pre, post));
 		};
@@ -156,20 +151,20 @@ impl JoinOperator {
 			JoinSide::Left => &mut admitted.0,
 			JoinSide::Right => &mut admitted.1,
 		};
-		let kept = kept_from(first_admitted_once(admitted, host, drop_span)?, &post)?;
-		if kept.dropped == 0 {
+		let kept = kept_rows(first_admitted_once(admitted, host, drop_span)?, &post);
+		let dropped = post.num_rows() - kept.len();
+		if dropped == 0 {
 			return Ok((pre, post));
 		}
-		drops.note(kept.dropped);
-		let pre = pre.map(|pre| filter(&pre, kept.mask.values())).transpose()?;
-		Ok((pre, filter(&post, kept.mask.values())?))
+		drops.note(dropped as u64);
+		Ok((pre.map(|pre| pre.take(&kept)), post.take(&kept)))
 	}
 
 	#[allow(clippy::too_many_arguments)]
 	pub(crate) fn row_join_forget(
 		&self,
 		side: JoinSide,
-		(pre, post): (&RecordBatch, &RecordBatch),
+		(pre, post): (&SideRows, &SideRows),
 		post_times: &[Option<DateTime>],
 		row_idx: usize,
 		keys: (Option<Hash128>, Option<Hash128>),
@@ -179,12 +174,12 @@ impl JoinOperator {
 			return Ok(());
 		}
 		if let Some(group) = self.forget_group_of(side, keys.0) {
-			moves.0.push((group, require_row_numbers(pre)?[row_idx]));
+			moves.0.push((group, pre.row_numbers()?[row_idx]));
 		}
 		if let (Some(group), Some(at)) =
 			(self.forget_group_of(side, keys.1), post_times.get(row_idx).copied().flatten())
 		{
-			moves.1.push((group, require_row_numbers(post)?[row_idx], at));
+			moves.1.push((group, post.row_numbers()?[row_idx], at));
 		}
 		Ok(())
 	}
@@ -254,7 +249,10 @@ impl JoinOperator {
 			};
 		}
 
-		let state = JoinState::new();
+		let state = JoinState::new(
+			enum_columns(self.left_layout.as_ref()),
+			enum_columns(self.right_layout.as_ref()),
+		);
 		let mut emptied: Vec<GroupId> = Vec::new();
 		let mut seen: HashSet<GroupId> = HashSet::new();
 		let mut start = match self.forget.min(host)? {

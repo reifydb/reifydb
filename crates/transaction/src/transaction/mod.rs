@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::{
 	common::CommitVersion,
 	execution::ExecutionResult,
@@ -132,7 +132,10 @@ impl<'a> TestTransaction<'a> {
 		self.inner.accumulator.entries_from(self.baseline)
 	}
 
-	pub fn capture_testing_pre_commit(&mut self) -> Result<(), ValueError> {
+	pub fn capture_testing_pre_commit(
+		&mut self,
+		layouts: &BTreeMap<ObjectId, RowLayout>,
+	) -> Result<(), ValueError> {
 		let has_source_changes = self
 			.inner
 			.accumulator
@@ -147,7 +150,7 @@ impl<'a> TestTransaction<'a> {
 		let carried: Vec<Change> = self
 			.inner
 			.accumulator
-			.take_changes_from(self.baseline, CommitVersion(0), DateTime::default())?
+			.take_changes_from(self.baseline, CommitVersion(0), DateTime::default(), layouts)?
 			.into_iter()
 			.filter(|change| matches!(change.origin, ChangeOrigin::Object(ObjectId::View(_))))
 			.collect();

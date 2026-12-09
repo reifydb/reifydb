@@ -3,24 +3,23 @@
 
 use std::collections::HashSet;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout};
 use reifydb_core::{
 	common::{CommitVersion, JoinType, SourceVersion},
 	flow::operator::LookupObject,
-	value::{batch::empty_batch, column::factory::none},
+	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{partition::Partition, row_number::RowNumber, system_columns::resolve_column},
+	value::{Value, partition::Partition, row_number::RowNumber, value_type::field::FieldType},
 };
 
 use crate::{
 	operator::{
 		host::HostContext,
+		join::rows::{KeyRead, SideRows, access_column_name, resolve_column},
 		lookup::{
 			operator::{ChangeReads, LookupOperator, Resolved, key_partition},
 			partition::{PartitionLookup, RowKey},
@@ -30,18 +29,7 @@ use crate::{
 };
 
 impl LookupOperator {
-	pub(crate) fn key_values(
-		&self,
-		host: &mut dyn HostContext,
-		partitions: &PartitionLookup,
-		reads: &mut ChangeReads,
-		columns: &RecordBatch,
-		statement: &StatementContext,
-	) -> Result<Vec<RowKey>, ValueError> {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
-			return Ok(Vec::new());
-		}
+	fn bind_keys(&self, layout: &RowLayout, statement: &StatementContext) -> Result<Vec<KeyRead>, ValueError> {
 		let session = EvalContext {
 			params: &self.config.ctx.params,
 			symbols: &self.config.ctx.symbols,
@@ -54,25 +42,58 @@ impl LookupOperator {
 			target: None,
 			take: None,
 		};
-		let exec_ctx = session.with_eval(columns.clone(), row_count);
-
-		let computed: Vec<&ResolvedExpr> =
-			self.lowered_left.iter().filter(|lowered| lowered.access_column_name().is_none()).collect();
-		let mut computed = ResolvedExpr::evaluate_each(&exec_ctx, &computed)?.into_iter();
-
-		let mut key_columns: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(self.lowered_left.len());
-		for lowered in &self.lowered_left {
-			let column = match lowered.access_column_name() {
-				Some(name) => match resolve_column(columns, name) {
-					Some(index) => (
-						columns.schema_ref().fields()[index].clone(),
-						columns.column(index).clone(),
+		self.config
+			.left
+			.iter()
+			.map(|expression| {
+				Ok(match access_column_name(expression) {
+					Some(name) => KeyRead::Column(
+						name.to_string(),
+						resolve_column(layout, name)
+							.map(|column| (column.slot, column.field_type.clone())),
 					),
-					None => none(name, row_count),
-				},
-				None => computed.next().expect("every computed lookup key was evaluated above"),
-			};
-			key_columns.push(column);
+					None => KeyRead::Expr(RowExpr::bind(expression, layout, &session)?),
+				})
+			})
+			.collect()
+	}
+
+	pub(crate) fn key_values(
+		&self,
+		host: &mut dyn HostContext,
+		partitions: &PartitionLookup,
+		reads: &mut ChangeReads,
+		rows: &SideRows,
+		statement: &StatementContext,
+	) -> Result<Vec<RowKey>, ValueError> {
+		let row_count = rows.num_rows();
+		if row_count == 0 {
+			return Ok(Vec::new());
+		}
+		let index = match reads.bound.iter().position(|(known, _)| known == rows.layout()) {
+			Some(index) => index,
+			None => {
+				let bound = self.bind_keys(rows.layout(), statement)?;
+				reads.bound.push((rows.layout().clone(), bound));
+				reads.bound.len() - 1
+			}
+		};
+		let mut key_columns: Vec<(Option<FieldType>, Vec<Value>)> = Vec::with_capacity(self.config.left.len());
+		for read in &reads.bound[index].1 {
+			key_columns.push(match read {
+				KeyRead::Column(_, Some((slot, field_type))) => (
+					Some(field_type.clone()),
+					rows.rows().iter().map(|row| row.value(*slot)).collect(),
+				),
+				KeyRead::Column(_, None) => (None, vec![Value::none(); row_count]),
+				KeyRead::Expr(expr) => (
+					Some(expr.field_type()?),
+					rows.rows()
+						.iter()
+						.map(|row| expr.eval(row, statement))
+						.collect::<Result<Vec<_>, ValueError>>()?,
+				),
+			});
 		}
 		partitions.keys(host, &mut reads.dictionary, &key_columns, row_count)
 	}

@@ -15,6 +15,7 @@ use reifydb_codec::{
 		layout::RowLayout,
 		operator::state::{OperatorState, decode},
 		pod::EncodedPodRow,
+		view::Row,
 	},
 };
 use reifydb_core::{
@@ -27,10 +28,11 @@ use reifydb_core::{
 	internal_err,
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::heap::{DropCounts, OperatorSample},
+	value::batch::empty_batch,
 };
-use reifydb_evaluate::tree::ResolvedExpr;
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 use tracing::instrument;
@@ -39,7 +41,10 @@ use crate::{
 	error::FlowAsyncError,
 	operator::{
 		DERIVED_SYSTEM_COLUMNS, HostOperator,
-		distinct::state::{DistinctEntry, DistinctLayout, DistinctState, SerializedRow},
+		distinct::{
+			process::Side,
+			state::{DistinctEntry, DistinctLayout, DistinctState, SerializedRow},
+		},
 		drops::DropCounter,
 		host::HostContext,
 		state::sweep::sweep_all,
@@ -54,8 +59,9 @@ type DiffHashes = (Vec<Hash128>, Vec<Hash128>);
 
 pub struct DistinctPlan {
 	parent_layout: Option<RowLayout>,
+	input_layout: Option<RowLayout>,
 	pub(crate) operator: OperatorId,
-	pub(crate) lowered_expressions: Vec<ResolvedExpr>,
+	pub(crate) expressions: Vec<Expression>,
 	pub(crate) routines: Routines,
 	pub(crate) runtime_context: RuntimeContext,
 	pub(crate) ctx: Arc<FlowContext>,
@@ -75,20 +81,23 @@ impl DistinctOperator {
 		runtime_context: RuntimeContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let lowered_expressions: Vec<ResolvedExpr> =
-			expressions.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
-
 		Ok(Self {
 			plan: DistinctPlan {
+				input_layout: parent_layout.clone(),
 				parent_layout,
 				operator,
-				lowered_expressions,
+				expressions,
 				routines,
 				runtime_context,
 				ctx,
 				dropped: DropCounter::new(operator, DROP_REASON),
 			},
 		})
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.plan.input_layout = input_layout;
+		self
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
@@ -212,15 +221,52 @@ impl DistinctPlan {
 		host.remove_row_number_for_group(&withdrawn)
 	}
 
-	#[instrument(name = "flow::operator::distinct::batch_hashes", level = "trace", skip_all, fields(diffs = diffs.len()))]
+	fn bound<'a>(
+		&self,
+		cache: &'a mut Vec<(RowLayout, Vec<RowExpr>)>,
+		layout: &RowLayout,
+		statement: &StatementContext,
+	) -> Result<Option<&'a [RowExpr]>, ValueError> {
+		if self.expressions.is_empty() {
+			return Ok(None);
+		}
+		let index = match cache.iter().position(|(known, _)| known == layout) {
+			Some(index) => index,
+			None => {
+				let session = EvalContext {
+					params: &self.ctx.params,
+					symbols: &self.ctx.symbols,
+					routines: &self.routines,
+					runtime_context: &self.runtime_context,
+					statement,
+					identity: self.ctx.identity,
+					batch: empty_batch(),
+					row_count: 1,
+					target: None,
+					take: None,
+				};
+				let exprs = self
+					.expressions
+					.iter()
+					.map(|expression| RowExpr::bind(expression, layout, &session))
+					.collect::<Result<Vec<_>, ValueError>>()?;
+				cache.push((layout.clone(), exprs));
+				cache.len() - 1
+			}
+		};
+		Ok(Some(&cache[index].1))
+	}
+
+	#[instrument(name = "flow::operator::distinct::batch_hashes", level = "trace", skip_all, fields(diffs = sides.len()))]
 	fn batch_hashes(
 		&self,
-		diffs: &[Diff],
+		sides: &[(Option<Side>, Option<Side>)],
 		statement: &StatementContext,
 	) -> Result<(Vec<Hash128>, Vec<DiffHashes>), ValueError> {
 		let mut touched: Vec<Hash128> = Vec::new();
 		let mut seen: HashSet<Hash128> = HashSet::new();
-		let mut per_diff: Vec<DiffHashes> = Vec::with_capacity(diffs.len());
+		let mut per_diff: Vec<DiffHashes> = Vec::with_capacity(sides.len());
+		let mut cache: Vec<(RowLayout, Vec<RowExpr>)> = Vec::new();
 		let mut fold = |hashes: &[Hash128], touched: &mut Vec<Hash128>| {
 			for &hash in hashes {
 				if seen.insert(hash) {
@@ -228,28 +274,26 @@ impl DistinctPlan {
 				}
 			}
 		};
-		for diff in diffs {
-			let (pre_hashes, post_hashes) = match diff {
-				Diff::Insert {
-					post,
-					..
-				} => (Vec::new(), self.compute_hashes(post, statement)?),
-				Diff::Update {
-					pre,
-					post,
-					..
-				} => (self.compute_hashes(pre, statement)?, self.compute_hashes(post, statement)?),
-				Diff::Remove {
-					pre,
-					..
-				} => (self.compute_hashes(pre, statement)?, Vec::new()),
+		for (pre, post) in sides {
+			let mut hashes = |side: &Option<Side>| match side {
+				Some(side) => {
+					let bound = self.bound(&mut cache, side.layout(), statement)?;
+					self.compute_hashes(side, bound, statement)
+				}
+				None => Ok(Vec::new()),
 			};
+			let pre_hashes = hashes(pre)?;
+			let post_hashes = hashes(post)?;
 			fold(&pre_hashes, &mut touched);
 			fold(&post_hashes, &mut touched);
 			per_diff.push((pre_hashes, post_hashes));
 		}
 		Ok((touched, per_diff))
 	}
+}
+
+fn side_of<'a>(layout: &RowLayout, rows: &'a [Row]) -> Result<Side<'a>, ValueError> {
+	Side::new(rows_layout(layout, rows)?, rows)
 }
 
 impl HostOperator for DistinctOperator {
@@ -269,23 +313,35 @@ impl HostOperator for DistinctOperator {
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		let change = decode_change(host, change)?;
+		let (layout, change) = match &self.plan.input_layout {
+			Some(input) => decode_change(host, input, change)?,
+			None if change.diffs.is_empty() => (RowLayout::empty(), change),
+			None => return internal_err!("distinct {} has no input layout", self.plan.operator.0),
+		};
+		let output = self.output_layout()?;
+		let output_layout = output.clone().unwrap_or_default();
 		let plan = &self.plan;
 		let operator_id = plan.operator;
 		let statement = StatementContext {
 			time: change.changed_at,
 		};
-		let (ordered, diff_hashes) = plan.batch_hashes(&change.diffs, &statement)?;
+		let mut sides: Vec<(Option<Side>, Option<Side>)> = Vec::with_capacity(change.diffs.len());
+		for diff in change.diffs.iter() {
+			let pre = diff.pre().map(|rows| side_of(&layout, rows)).transpose()?;
+			let post = diff.post().map(|rows| side_of(&layout, rows)).transpose()?;
+			sides.push((pre, post));
+		}
+		let (ordered, diff_hashes) = plan.batch_hashes(&sides, &statement)?;
 
 		let groups: HashMap<Hash128, GroupId> =
 			ordered.iter().map(|hash| (*hash, GroupId::hashed(*hash))).collect();
 		let layout_key = DistinctPlan::layout_storage_key();
-		let layout = host.state_get(from_ref(&layout_key))?.pop().flatten();
-		host.state_classify(&layout_key, layout.as_ref().map(EncodedPodRow::byte_size));
+		let stored_layout = host.state_get(from_ref(&layout_key))?.pop().flatten();
+		host.state_classify(&layout_key, stored_layout.as_ref().map(EncodedPodRow::byte_size));
 
 		let mut state = DistinctState {
 			entries: IndexMap::new(),
-			layout: DistinctPlan::decode_layout(layout)?,
+			layout: DistinctPlan::decode_layout(stored_layout)?,
 			dirty: HashSet::new(),
 			loaded: HashSet::new(),
 			layout_changed: false,
@@ -293,45 +349,49 @@ impl HostOperator for DistinctOperator {
 		};
 		DistinctPlan::load_entries(host, &mut state, &groups, &ordered)?;
 
-		let mut result = Vec::new();
-		for (diff, (pre_hashes, post_hashes)) in change.diffs.into_iter().zip(diff_hashes) {
-			match diff {
-				Diff::Insert {
-					post,
-					..
-				} => {
-					let insert_result =
-						plan.process_insert(host, &mut state, &groups, &post, &post_hashes)?;
-					result.extend(insert_result);
-				}
-				Diff::Update {
+		let mut result: Vec<Diff> = Vec::new();
+		for ((diff, (pre, post)), (pre_hashes, post_hashes)) in change.diffs.iter().zip(&sides).zip(diff_hashes)
+		{
+			let emitted = match (diff, pre, post) {
+				(
+					Diff::Insert {
+						..
+					},
+					None,
+					Some(post),
+				) => plan.process_insert(host, &mut state, &groups, post, &post_hashes, &output_layout)?,
+				(
+					Diff::Update {
+						..
+					},
+					Some(pre),
+					Some(post),
+				) => plan.process_update(
+					host,
+					&mut state,
+					&groups,
 					pre,
 					post,
-					..
-				} => {
-					let update_result = plan.process_update(
-						host,
-						&mut state,
-						&groups,
-						&pre,
-						&post,
-						(&pre_hashes, &post_hashes),
-					)?;
-					result.extend(update_result);
-				}
-				Diff::Remove {
-					pre,
-					..
-				} => {
-					let remove_result =
-						plan.process_remove(host, &mut state, &groups, &pre, &pre_hashes)?;
-					result.extend(remove_result);
-				}
-			}
+					(&pre_hashes, &post_hashes),
+					&output_layout,
+				)?,
+				(
+					Diff::Remove {
+						..
+					},
+					Some(pre),
+					None,
+				) => plan.process_remove(host, &mut state, &groups, pre, &pre_hashes, &output_layout)?,
+				_ => return internal_err!("distinct {} got a diff with missing sides", operator_id.0),
+			};
+			result.extend(emitted);
 		}
 
 		plan.persist(host, &mut state, &groups)?;
 
+		if output.is_none() && !result.is_empty() {
+			return internal_err!("rows from distinct {} have no output layout", operator_id.0);
+		}
 		Ok(Change::from_flow(operator_id, change.version, result, change.changed_at))
 	}
 

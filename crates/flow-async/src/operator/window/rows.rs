@@ -3,22 +3,27 @@
 
 use std::collections::HashMap;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::change::{Change, Diff},
 	internal_err,
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
-	value::{Value, duration::Duration, row_number::RowNumber, system_columns::row_numbers},
+	value::{Value, duration::Duration, row_number::RowNumber},
 };
 
 use crate::{
 	operator::{
-		aggregation::{accumulator::WindowSlotKey, core::SlotRow, engine::slot_coord},
+		aggregation::{
+			accumulator::WindowSlotKey,
+			core::{SlotRow, slots::BoundInput},
+			engine::slot_coord,
+		},
 		state::seal::coord::Coord,
-		window::operator::{WindowOperator, required_row_numbers},
+		window::operator::WindowOperator,
 	},
 	window::{
 		coord::ByDateTime,
@@ -28,6 +33,7 @@ use crate::{
 
 pub struct BuiltinRows<'a> {
 	operator: &'a WindowOperator,
+	layout: &'a RowLayout,
 	change: &'a Change,
 	numbered: bool,
 	sessions: bool,
@@ -36,9 +42,10 @@ pub struct BuiltinRows<'a> {
 }
 
 impl<'a> BuiltinRows<'a> {
-	pub fn new(operator: &'a WindowOperator, change: &'a Change) -> Self {
+	pub fn new(operator: &'a WindowOperator, layout: &'a RowLayout, change: &'a Change) -> Self {
 		Self {
 			operator,
+			layout,
 			change,
 			numbered: true,
 			sessions: false,
@@ -47,19 +54,28 @@ impl<'a> BuiltinRows<'a> {
 		}
 	}
 
-	pub fn rolling(operator: &'a WindowOperator, change: &'a Change, pane: Option<Duration>) -> Self {
+	pub fn rolling(
+		operator: &'a WindowOperator,
+		layout: &'a RowLayout,
+		change: &'a Change,
+		pane: Option<Duration>,
+	) -> Self {
 		Self {
 			pane,
-			..Self::new(operator, change)
+			..Self::new(operator, layout, change)
 		}
 	}
 
-	pub fn sessions(operator: &'a WindowOperator, change: &'a Change) -> Self {
+	pub fn sessions(operator: &'a WindowOperator, layout: &'a RowLayout, change: &'a Change) -> Self {
 		Self {
 			numbered: false,
 			sessions: true,
-			..Self::new(operator, change)
+			..Self::new(operator, layout, change)
 		}
+	}
+
+	fn bind(&self, rows: &[Row]) -> Result<BoundInput, ValueError> {
+		self.operator.core.bind_input(&rows_layout(self.layout, rows)?)
 	}
 
 	pub fn into_group_values(self) -> HashMap<Hash128, Vec<Value>> {
@@ -68,17 +84,17 @@ impl<'a> BuiltinRows<'a> {
 
 	fn columns(
 		&mut self,
-		batch: &RecordBatch,
+		rows: &[Row],
 	) -> Result<WindowColumns<Hash128, ByDateTime, (WindowSlotKey, SlotRow)>, ValueError> {
-		let row_count = batch.num_rows();
+		let row_count = rows.len();
 		if row_count == 0 {
 			return WindowColumns::new(Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
 		}
-		let times = self.operator.row_times(batch, row_count)?;
-		let numbers = self.numbers(batch, row_count)?;
-		let groups = self.operator.core.compute_groups(batch)?;
-		let slot_cols = self.operator.core.evaluate_slot_inputs(batch)?;
-		let views = self.operator.core.slot_views(batch, &slot_cols)?;
+		let input = self.bind(rows)?;
+		let times = input.required_times(rows)?;
+		let numbers = self.numbers(&input, rows)?;
+		let groups = self.operator.core.compute_groups(&input, rows)?;
+		let views = self.operator.core.slot_views(&input, rows)?;
 		let contributions = times
 			.iter()
 			.zip(&numbers)
@@ -108,23 +124,20 @@ impl<'a> BuiltinRows<'a> {
 		)
 	}
 
-	fn numbers(&self, batch: &RecordBatch, row_count: usize) -> Result<Vec<Option<RowNumber>>, ValueError> {
+	fn numbers(&self, input: &BoundInput, rows: &[Row]) -> Result<Vec<Option<RowNumber>>, ValueError> {
 		match self.numbered {
-			true => Ok(required_row_numbers(batch)?.iter().copied().map(Some).collect()),
-			false => {
-				let numbers = row_numbers(batch)?;
-				Ok((0..row_count).map(|row| numbers.get(row).copied()).collect())
-			}
+			true => Ok(input.row_numbers(rows)?.into_iter().map(Some).collect()),
+			false => Ok(input.optional_row_numbers(rows)),
 		}
 	}
 
-	fn retracts(&mut self, batch: &RecordBatch) -> Result<RetractRows<Hash128>, ValueError> {
-		let row_count = batch.num_rows();
-		if row_count == 0 {
+	fn retracts(&mut self, rows: &[Row]) -> Result<RetractRows<Hash128>, ValueError> {
+		if rows.is_empty() {
 			return RetractRows::new(Vec::new(), Vec::new());
 		}
-		let numbers = self.numbers(batch, row_count)?;
-		let groups = self.operator.core.compute_groups(batch)?;
+		let input = self.bind(rows)?;
+		let numbers = self.numbers(&input, rows)?;
+		let groups = self.operator.core.compute_groups(&input, rows)?;
 		for (hash, values) in groups.values {
 			self.group_values.entry(hash).or_insert(values);
 		}

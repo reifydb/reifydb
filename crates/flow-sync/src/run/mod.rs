@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	flow::{dag::FlowDag, operator::OperatorDef},
@@ -37,7 +38,7 @@ pub fn run<T: Changes + FlowStorageTransaction + Emit + Lookup + Intern + ClockN
 	let flows = order_flows(txn.transactional_flows()?);
 	for flow in &flows {
 		let mut nodes = build(txn, flow, routines, runtime_context)?;
-		let pending = seed_entry_nodes(flow, txn.entries_from(at), txn.now())?;
+		let pending = seed_entry_nodes(flow, &nodes, txn.entries_from(at), txn.now())?;
 		if pending.is_empty() {
 			continue;
 		}
@@ -130,6 +131,7 @@ fn feeds(writer: &FlowDag, reader: &FlowDag) -> bool {
 
 fn seed_entry_nodes(
 	flow: &FlowDag,
+	nodes: &[(OperatorId, Node)],
 	entries: &[(ObjectId, Diff)],
 	changed_at: DateTime,
 ) -> Result<HashMap<OperatorId, Vec<Change>>, ValueError> {
@@ -144,12 +146,19 @@ fn seed_entry_nodes(
 		};
 		let diffs = match consolidated.entry(object) {
 			Entry::Occupied(cached) => cached.into_mut(),
-			Entry::Vacant(slot) => slot.insert(consolidate_diffs(
-				entries.iter()
-					.filter(|(entry, _)| *entry == object)
-					.map(|(_, diff)| diff.clone())
-					.collect(),
-			)?),
+			Entry::Vacant(slot) => {
+				let layout = match nodes.iter().find(|(id, _)| id == operator_id) {
+					Some((_, node)) => node.output_layout()?,
+					None => None,
+				};
+				slot.insert(consolidate_diffs(
+					entries.iter()
+						.filter(|(entry, _)| *entry == object)
+						.map(|(_, diff)| diff.clone())
+						.collect(),
+					&|_| layout.as_ref(),
+				)?)
+			}
 		};
 		if diffs.is_empty() {
 			continue;
@@ -173,6 +182,12 @@ fn run_topology<T: FlowStorageTransaction + Emit + Intern>(
 	nodes: &mut [(OperatorId, Node)],
 	mut pending: HashMap<OperatorId, Vec<Change>>,
 ) -> Result<(), ValueError> {
+	let mut keys: HashMap<OperatorId, RowLayout> = HashMap::new();
+	for (operator_id, node) in nodes.iter() {
+		if let Some(layout) = node.output_layout()? {
+			keys.insert(*operator_id, layout);
+		}
+	}
 	for (operator_id, node) in nodes.iter_mut() {
 		let inbox = match pending.remove(operator_id) {
 			Some(v) if !v.is_empty() => v,
@@ -183,7 +198,7 @@ fn run_topology<T: FlowStorageTransaction + Emit + Intern>(
 			panic!("transactional flow {:?} built operator {} it does not hold", flow.id, operator_id)
 		});
 
-		let combined_output = dispatch_node(txn, *operator_id, node, inbox)?;
+		let combined_output = dispatch_node(txn, *operator_id, node, inbox, &keys)?;
 		if combined_output.diffs.is_empty() {
 			continue;
 		}
@@ -200,8 +215,12 @@ fn dispatch_node<T: FlowStorageTransaction + Emit + Intern>(
 	operator_id: OperatorId,
 	node: &mut Node,
 	inbox: Vec<Change>,
+	keys: &HashMap<OperatorId, RowLayout>,
 ) -> Result<Change, ValueError> {
-	let merged = Change::merge(inbox)?;
+	let merged = Change::merge(inbox, &|origin| match origin {
+		Some(ChangeOrigin::Flow(parent)) => keys.get(parent),
+		_ => None,
+	})?;
 	let version = merged.version;
 	let changed_at = merged.changed_at;
 	let result = node.apply(txn, merged)?;

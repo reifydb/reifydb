@@ -3,16 +3,9 @@
 
 use std::iter::repeat_n;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::{interface::change::Diff, key::operator::state::group::GroupId};
-use reifydb_value::{
-	error::ValueError,
-	util::hash::Hash128,
-	value::{
-		row_number::RowNumber,
-		system_columns::{require_row_numbers, row_numbers},
-	},
-};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 use tracing::instrument;
 
 use super::{
@@ -33,6 +26,7 @@ use crate::operator::{
 		Identity,
 		operator::JoinOperator,
 		published::context::{PublishedJoinContext, publish_slot, stash_slot, withdraw_slot},
+		rows::SideRows,
 		state::JoinSide,
 	},
 };
@@ -42,11 +36,11 @@ pub(crate) struct LatestLeftHashJoin;
 fn publish_unkeyed(
 	host: &mut dyn HostContext,
 	operator: &JoinOperator,
-	left: &RecordBatch,
+	left: &SideRows,
 	row_idx: usize,
 	reuse: Option<RowNumber>,
-) -> Result<RecordBatch, ValueError> {
-	let left_number = require_row_numbers(left)?[row_idx];
+) -> Result<Vec<Row>, ValueError> {
+	let left_number = left.row_numbers()?[row_idx];
 	let ledger = operator.published_ledger();
 	let (id, _) = ledger.publish_unmatched_as(host, GroupId::UNKEYED, left_number, reuse)?;
 	ledger.flush(host)?;
@@ -56,9 +50,9 @@ fn publish_unkeyed(
 fn withdraw_unkeyed(
 	host: &mut dyn HostContext,
 	ctx: &JoinContext,
-	pre: &RecordBatch,
+	pre: &SideRows,
 	row_idx: usize,
-) -> Result<Option<(RecordBatch, RowNumber)>, ValueError> {
+) -> Result<Option<(Vec<Row>, RowNumber)>, ValueError> {
 	let ledger = ctx.operator.published_ledger();
 	let published_ctx = PublishedJoinContext {
 		ledger: &ledger,
@@ -72,7 +66,7 @@ impl LatestLeftHashJoin {
 	pub(crate) fn handle_insert_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -91,7 +85,7 @@ impl LatestLeftHashJoin {
 	pub(crate) fn handle_remove_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -114,8 +108,8 @@ impl LatestLeftHashJoin {
 	pub(crate) fn handle_update_both_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -135,7 +129,7 @@ impl LatestLeftHashJoin {
 	pub(crate) fn handle_insert(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -218,11 +212,11 @@ impl LatestLeftHashJoin {
 	pub(crate) fn handle_right_replaces(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		replaces: &[(Hash128, Vec<usize>, Vec<usize>)],
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
-		let pre_numbers = require_row_numbers(pre)?;
+		let pre_numbers = pre.row_numbers()?;
 		let operator = ctx.operator;
 		let mut lefts = Vec::new();
 		let mut olds = Vec::new();
@@ -277,7 +271,7 @@ impl LatestLeftHashJoin {
 	pub(crate) fn handle_remove(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -305,7 +299,7 @@ impl LatestLeftHashJoin {
 					}
 					return Ok(withdrawn);
 				}
-				let pre_numbers = require_row_numbers(pre)?;
+				let pre_numbers = pre.row_numbers()?;
 				let numbers: Vec<RowNumber> = indices.iter().map(|&idx| pre_numbers[idx]).collect();
 				let left_group = ctx.state.left.group_of(key_hash);
 				let removed = ctx.state.left.remove_rows(host, left_group, &numbers)?;
@@ -331,12 +325,12 @@ impl LatestLeftHashJoin {
 	fn handle_right_remove(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
-		let pre_numbers = require_row_numbers(pre)?;
+		let pre_numbers = pre.row_numbers()?;
 		let numbers: Vec<RowNumber> = indices.iter().map(|&idx| pre_numbers[idx]).collect();
 		if ctx.operator.ignores_right_changes() {
 			let ledger = ctx.operator.published_ledger();
@@ -358,7 +352,7 @@ impl LatestLeftHashJoin {
 			return Ok(result);
 		};
 		if let Some(new_slot) = &new
-			&& row_numbers(new_slot)? == row_numbers(&old_slot)?
+			&& new_slot.row_numbers()? == old_slot.row_numbers()?
 		{
 			return Ok(result);
 		}
@@ -380,8 +374,8 @@ impl LatestLeftHashJoin {
 	pub(crate) fn handle_update(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		indices: &[usize],
 		keys: UpdateKeys,
 		ctx: &mut JoinContext,
@@ -459,7 +453,7 @@ impl LatestLeftHashJoin {
 						host,
 						&ctx.state.left,
 						&prepared,
-						require_row_numbers(pre)?[idx],
+						pre.row_numbers()?[idx],
 						ctx.rows,
 						idx,
 					)? {

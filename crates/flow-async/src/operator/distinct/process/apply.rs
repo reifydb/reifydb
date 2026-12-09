@@ -3,18 +3,14 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{interface::change::Diff, key::operator::state::group::GroupId};
-use reifydb_value::{
-	error::ValueError,
-	util::hash::Hash128,
-	value::{row_number::RowNumber, system_columns::require_row_numbers},
-};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::operator::{
 	distinct::{
 		operator::DistinctPlan,
-		process::{Cell, Output},
+		process::{Cell, Output, Side},
 		state::{DistinctEntry, DistinctState, SerializedRow},
 	},
 	host::HostContext,
@@ -26,20 +22,21 @@ impl DistinctPlan {
 		host: &mut dyn HostContext,
 		state: &mut DistinctState,
 		groups: &HashMap<Hash128, GroupId>,
-		columns: &RecordBatch,
+		columns: &Side,
 		hashes: &[Hash128],
+		output_layout: &RowLayout,
 	) -> Result<Vec<Diff>, ValueError> {
-		let row_count = columns.num_rows();
+		let row_count = columns.len();
 		if row_count == 0 {
 			return Ok(Vec::new());
 		}
 
-		if state.layout.update_from_columns(columns)? {
+		if state.layout.update_from_columns(&columns.columns()) {
 			state.layout_changed = true;
 		}
-		let row_numbers = require_row_numbers(columns)?;
+		let row_numbers = columns.row_numbers()?;
 		let mut encoded: Vec<Option<SerializedRow>> =
-			state.layout.encode(columns)?.into_iter().map(Some).collect();
+			columns.encode(&state.layout, &row_numbers).into_iter().map(Some).collect();
 
 		let mut order: Vec<usize> = (0..row_count).collect();
 		order.sort_by(|&a, &b| row_numbers[b].cmp(&row_numbers[a]));
@@ -81,7 +78,7 @@ impl DistinctPlan {
 		new_entries.sort_by_key(|&(i, _)| row_numbers[i]);
 		swap_pairs.sort_by_key(|&(_, i, _)| row_numbers[i]);
 
-		let mut output = Output::new(columns, columns);
+		let mut output = Output::new(columns, columns, output_layout);
 		let mut republished: Vec<(usize, RowNumber)> = Vec::new();
 		if !new_entries.is_empty() {
 			let group_ids: Vec<GroupId> = new_entries.iter().map(|&(_, hash)| groups[&hash]).collect();
@@ -106,7 +103,7 @@ impl DistinctPlan {
 			}
 		}
 
-		output.finish(&state.layout)
+		Ok(output.finish(&state.layout))
 	}
 
 	pub(crate) fn process_update(
@@ -114,23 +111,24 @@ impl DistinctPlan {
 		host: &mut dyn HostContext,
 		state: &mut DistinctState,
 		groups: &HashMap<Hash128, GroupId>,
-		pre_columns: &RecordBatch,
-		post_columns: &RecordBatch,
+		pre_columns: &Side,
+		post_columns: &Side,
 		(pre_hashes, post_hashes): (&[Hash128], &[Hash128]),
+		output_layout: &RowLayout,
 	) -> Result<Vec<Diff>, ValueError> {
-		let row_count = post_columns.num_rows();
+		let row_count = post_columns.len();
 		if row_count == 0 {
 			return Ok(Vec::new());
 		}
 
-		if state.layout.update_from_columns(post_columns)? {
+		if state.layout.update_from_columns(&post_columns.columns()) {
 			state.layout_changed = true;
 		}
-		let post_row_numbers = require_row_numbers(post_columns)?;
+		let post_row_numbers = post_columns.row_numbers()?;
 		let mut encoded: Vec<Option<SerializedRow>> =
-			state.layout.encode(post_columns)?.into_iter().map(Some).collect();
+			post_columns.encode(&state.layout, &post_row_numbers).into_iter().map(Some).collect();
 
-		let mut output = Output::new(pre_columns, post_columns);
+		let mut output = Output::new(pre_columns, post_columns, output_layout);
 		let mut dropped = 0u64;
 
 		for row_idx in 0..row_count {
@@ -245,7 +243,7 @@ impl DistinctPlan {
 		}
 
 		self.dropped.note(dropped);
-		output.finish(&state.layout)
+		Ok(output.finish(&state.layout))
 	}
 
 	pub(crate) fn process_remove(
@@ -253,15 +251,16 @@ impl DistinctPlan {
 		host: &mut dyn HostContext,
 		state: &mut DistinctState,
 		groups: &HashMap<Hash128, GroupId>,
-		columns: &RecordBatch,
+		columns: &Side,
 		hashes: &[Hash128],
+		output_layout: &RowLayout,
 	) -> Result<Vec<Diff>, ValueError> {
-		let row_count = columns.num_rows();
+		let row_count = columns.len();
 		if row_count == 0 {
 			return Ok(Vec::new());
 		}
 
-		let row_numbers = require_row_numbers(columns)?;
+		let row_numbers = columns.row_numbers()?;
 
 		let mut mutations: Vec<(usize, Hash128, Option<Option<SerializedRow>>)> = Vec::new();
 		let mut empty_hashes: Vec<Hash128> = Vec::new();
@@ -307,7 +306,7 @@ impl DistinctPlan {
 				mutation.map(|new_visible_opt| (row_idx, hash, new_visible_opt))
 			})
 			.collect();
-		let mut output = Output::new(columns, columns);
+		let mut output = Output::new(columns, columns, output_layout);
 		if !active.is_empty() {
 			let group_ids: Vec<GroupId> = active.iter().map(|&(_, hash, _)| groups[&hash]).collect();
 			let stable_rns = Self::stable_row_numbers(host, state, &group_ids)?;
@@ -325,6 +324,6 @@ impl DistinctPlan {
 		}
 
 		self.dropped.note(dropped);
-		output.finish(&state.layout)
+		Ok(output.finish(&state.layout))
 	}
 }

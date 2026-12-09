@@ -62,6 +62,7 @@ fn columns_to_extern_c(columns: &'static [OperatorColumn]) -> ExternCOperatorCol
 					cap: type_constraint.len(),
 				},
 				description: str_to_buffer(c.description),
+				dictionary_of: c.dictionary_of.map_or(ExternCBuffer::empty(), str_to_buffer),
 			}
 		})
 		.collect();

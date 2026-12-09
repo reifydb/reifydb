@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use arrow_schema::Schema;
 use reifydb_core::{
-	common::TimeDomain,
+	common::{CommitVersion, TimeDomain},
 	flow::{
 		dag::{FlowBuilder, FlowDag},
 		operator::{FlowNode, OperatorDef},
@@ -17,9 +17,10 @@ use reifydb_core::{
 	operator_with::DistinctWith,
 	value::column::builder::ColumnBuilder,
 };
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{
-	Value, dictionary::DictionaryId, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
+	Value, datetime::DateTime, dictionary::DictionaryId, row_number::RowNumber, system_columns::SystemColumn,
+	value_type::ValueType,
 };
 
 use super::{lane::*, lanes::Lanes, *};
@@ -29,20 +30,33 @@ fn lanes(bits: u32, stamps: [Option<u64>; 2]) -> AppendLanes {
 }
 
 fn op(bits: u32, stamps: [Option<u64>; 2]) -> AppendOperator {
-	AppendOperator::new(OperatorId(1), None, vec![OperatorId(2), OperatorId(3)], lanes(bits, stamps))
+	AppendOperator::new(OperatorId(1), Some(layout()), vec![OperatorId(2), OperatorId(3)], lanes(bits, stamps))
 }
 
-fn rows(source_rows: &[u64]) -> RecordBatch {
-	let layout = layout_of(&[("v", ValueType::Uint64), (SystemColumn::RowNumbers.name(), ValueType::Uint64)]);
+fn layout() -> RowLayout {
+	layout_of(&[("v", ValueType::Uint64), (SystemColumn::RowNumbers.name(), ValueType::Uint64)])
+}
+
+fn rows(source_rows: &[u64]) -> Vec<Row> {
 	let rows = source_rows
 		.iter()
 		.map(|&n| vec![("v", Value::Uint64(n)), (SystemColumn::RowNumbers.name(), Value::Uint64(n))])
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	rows_of(&layout(), rows)
 }
 
-fn numbers(columns: &RecordBatch) -> Vec<u64> {
-	column_values(columns, SystemColumn::RowNumbers.name())
+fn translate(operator: &mut AppendOperator, input: usize, diff: Diff) -> Result<Option<Diff>, ValueError> {
+	// Each input is told apart by its change origin, so the diff is sent from that input's node.
+	let from = [OperatorId(2), OperatorId(3)][input];
+	let change = Change::from_flow(from, CommitVersion(1).into(), vec![diff], DateTime::default());
+	let mut diffs = operator.apply(change)?.diffs.into_iter();
+	let diff = diffs.next();
+	assert!(diffs.next().is_none(), "one input diff must translate to at most one output diff");
+	Ok(diff)
+}
+
+fn numbers(columns: &[Row]) -> Vec<u64> {
+	row_values(&layout(), columns, SystemColumn::RowNumbers.name())
 		.into_iter()
 		.map(|value| match value {
 			Value::Uint64(n) => n,
@@ -55,7 +69,7 @@ fn numbers(columns: &RecordBatch) -> Vec<u64> {
 fn a_source_row_translates_to_its_lane_stamped_output_row() {
 	let mut operator = op(1, [Some(0), Some(1)]);
 
-	let diff = operator.translate_append_insert(0, rows(&[42])).unwrap().expect("an insert must translate");
+	let diff = translate(&mut operator, 0, Diff::insert(rows(&[42]))).unwrap().expect("an insert must translate");
 
 	match diff {
 		Diff::Insert {
@@ -70,8 +84,9 @@ fn a_source_row_translates_to_its_lane_stamped_output_row() {
 fn the_same_source_row_always_translates_to_the_same_output_row() {
 	let mut operator = op(1, [Some(0), Some(1)]);
 
-	let inserted = operator.translate_append_insert(0, rows(&[42])).unwrap().expect("an insert must translate");
-	let removed = operator.translate_append_remove(0, rows(&[42])).unwrap().expect("a remove must translate");
+	let inserted =
+		translate(&mut operator, 0, Diff::insert(rows(&[42]))).unwrap().expect("an insert must translate");
+	let removed = translate(&mut operator, 0, Diff::remove(rows(&[42]))).unwrap().expect("a remove must translate");
 
 	let (
 		Diff::Insert {
@@ -93,8 +108,8 @@ fn the_same_source_row_always_translates_to_the_same_output_row() {
 fn each_input_numbers_its_own_source_rows_independently() {
 	let mut operator = op(1, [Some(0), Some(1)]);
 
-	let left = operator.translate_append_insert(0, rows(&[7])).unwrap().expect("an insert must translate");
-	let right = operator.translate_append_insert(1, rows(&[7])).unwrap().expect("an insert must translate");
+	let left = translate(&mut operator, 0, Diff::insert(rows(&[7]))).unwrap().expect("an insert must translate");
+	let right = translate(&mut operator, 1, Diff::insert(rows(&[7]))).unwrap().expect("an insert must translate");
 
 	let (
 		Diff::Insert {
@@ -118,7 +133,8 @@ fn each_input_numbers_its_own_source_rows_independently() {
 fn a_source_row_repeated_inside_one_batch_lands_on_one_output_row() {
 	let mut operator = op(1, [Some(0), Some(1)]);
 
-	let diff = operator.translate_append_insert(0, rows(&[5, 5, 5])).unwrap().expect("an insert must translate");
+	let diff =
+		translate(&mut operator, 0, Diff::insert(rows(&[5, 5, 5]))).unwrap().expect("an insert must translate");
 
 	let Diff::Insert {
 		post,
@@ -134,7 +150,8 @@ fn a_source_row_repeated_inside_one_batch_lands_on_one_output_row() {
 fn a_batch_keeps_every_slot_aligned_with_its_source_row() {
 	let mut operator = op(2, [Some(0), Some(2)]);
 
-	let diff = operator.translate_append_insert(1, rows(&[1, 9, 4])).unwrap().expect("an insert must translate");
+	let diff =
+		translate(&mut operator, 1, Diff::insert(rows(&[1, 9, 4]))).unwrap().expect("an insert must translate");
 
 	let Diff::Insert {
 		post,
@@ -150,8 +167,9 @@ fn a_batch_keeps_every_slot_aligned_with_its_source_row() {
 fn an_update_carries_the_same_output_row_on_both_sides() {
 	let mut operator = op(1, [Some(0), Some(1)]);
 
-	let diff =
-		operator.translate_append_update(0, rows(&[3]), rows(&[3])).unwrap().expect("an update must translate");
+	let diff = translate(&mut operator, 0, Diff::update(rows(&[3]), rows(&[3])))
+		.unwrap()
+		.expect("an update must translate");
 
 	let Diff::Update {
 		pre,
@@ -169,7 +187,7 @@ fn an_update_carries_the_same_output_row_on_both_sides() {
 fn a_retraction_translates_no_matter_how_long_it_waited() {
 	let mut operator = op(1, [Some(0), Some(1)]);
 
-	let diff = operator.translate_append_remove(0, rows(&[42])).unwrap().expect("a remove must translate");
+	let diff = translate(&mut operator, 0, Diff::remove(rows(&[42]))).unwrap().expect("a remove must translate");
 
 	let Diff::Remove {
 		pre,
@@ -185,8 +203,8 @@ fn a_retraction_translates_no_matter_how_long_it_waited() {
 fn an_empty_batch_translates_to_nothing() {
 	let mut operator = op(1, [Some(0), Some(1)]);
 
-	assert!(operator.translate_append_insert(0, rows(&[])).unwrap().is_none());
-	assert!(operator.translate_append_remove(0, rows(&[])).unwrap().is_none());
+	assert!(translate(&mut operator, 0, Diff::insert(rows(&[]))).unwrap().is_none());
+	assert!(translate(&mut operator, 0, Diff::remove(rows(&[]))).unwrap().is_none());
 }
 
 struct Dag {

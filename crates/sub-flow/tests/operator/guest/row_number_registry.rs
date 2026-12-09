@@ -14,10 +14,11 @@ use crate::common::RowNumberProbe;
 #[test]
 fn row_number_registry_persists_across_applies() {
 	let mut harness = Harness::<NostateMount<RowNumberProbe>>::builder().build().expect("harness build");
+	let layout = harness.output_layout();
 
 	harness.apply(trigger()).expect("apply 1");
 	harness.apply(trigger()).expect("apply 2");
 
-	assert_eq!(row_ints(&harness[0]), vec![1, 1], "first apply freshly allocates row 1");
-	assert_eq!(row_ints(&harness[1]), vec![1, 0], "second apply reuses row 1 (is_new=0)");
+	assert_eq!(row_ints(&layout, &harness[0]), vec![1, 1], "first apply freshly allocates row 1");
+	assert_eq!(row_ints(&layout, &harness[1]), vec![1, 0], "second apply reuses row 1 (is_new=0)");
 }

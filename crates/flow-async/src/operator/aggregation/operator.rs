@@ -3,9 +3,8 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
 	interface::{
@@ -21,7 +20,7 @@ use reifydb_flow::{
 	context::FlowContext,
 	operator::source::decode_change,
 };
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
@@ -31,7 +30,7 @@ use reifydb_value::{
 
 use super::{
 	accumulator::RowAccumulator,
-	core::{Aggregation, EmitRow},
+	core::{Aggregation, EmitRow, slots::BoundInput},
 	engine::{
 		EngineBuckets, Routed, Routing, WindowGroups, distinct_row_runs, group_of, intern_partition_groups,
 		route_into_buckets,
@@ -41,7 +40,6 @@ use crate::{
 	operator::{
 		DERIVED_SYSTEM_COLUMNS, HostOperator,
 		host::HostContext,
-		row_times,
 		state::{seal::coord::Coord, store},
 	},
 	window::{
@@ -53,6 +51,7 @@ use crate::{
 
 pub struct AggregateOperator {
 	core: Aggregation,
+	input_layout: Option<RowLayout>,
 }
 
 impl AggregateOperator {
@@ -64,7 +63,9 @@ impl AggregateOperator {
 		routines: Routines,
 		runtime_context: RuntimeContext,
 	) -> Result<Self, ValueError> {
+		let input_layout = parent_schema.as_deref().map(RowLayout::from_schema).transpose()?;
 		Ok(Self {
+			input_layout,
 			core: Aggregation::new(
 				operator,
 				parent_schema,
@@ -76,6 +77,11 @@ impl AggregateOperator {
 				Arc::new(FlowContext::default()),
 			)?,
 		})
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
@@ -94,8 +100,14 @@ impl HostOperator for AggregateOperator {
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		let change = decode_change(host, change)?;
-		apply_aggregate_engine(&mut self.core, host, change)
+		let empty = RowLayout::empty();
+		let input = match &self.input_layout {
+			Some(layout) => layout,
+			None if change.diffs.is_empty() => &empty,
+			None => return internal_err!("aggregate {} has no input layout", self.core.operator.0),
+		};
+		let (layout, change) = decode_change(host, input, change)?;
+		apply_aggregate_engine(&mut self.core, host, &layout, change)
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {
@@ -110,6 +122,7 @@ impl HostOperator for AggregateOperator {
 pub fn apply_aggregate_engine(
 	core: &mut Aggregation,
 	host: &mut dyn HostContext,
+	layout: &RowLayout,
 	change: Change,
 ) -> Result<Change, ValueError> {
 	core.statement = StatementContext {
@@ -124,19 +137,22 @@ pub fn apply_aggregate_engine(
 			Diff::Insert {
 				post,
 				..
-			} => route_grouped(core, post, true, &mut routing)?,
+			} => route_grouped(core, &bind(core, layout, post)?, post, true, &mut routing)?,
 			Diff::Remove {
 				pre,
 				..
-			} => route_grouped(core, pre, false, &mut routing)?,
+			} => route_grouped(core, &bind(core, layout, pre)?, pre, false, &mut routing)?,
 			Diff::Update {
 				pre,
 				post,
 				..
 			} => {
-				for (pre, post) in distinct_row_runs(pre, post)? {
-					route_grouped(core, &pre, false, &mut routing)?;
-					route_grouped(core, &post, true, &mut routing)?;
+				let pre_input = bind(core, layout, pre)?;
+				let post_input = bind(core, layout, post)?;
+				for (pre, post) in distinct_row_runs((&pre_input, &pre[..]), (&post_input, &post[..]))?
+				{
+					route_grouped(core, &pre_input, pre, false, &mut routing)?;
+					route_grouped(core, &post_input, post, true, &mut routing)?;
 				}
 			}
 		}
@@ -220,17 +236,23 @@ fn finish_aggregate_engine(
 	core.emit_diffs(inserts, updates, removes, changed_at)
 }
 
+fn bind(core: &Aggregation, layout: &RowLayout, rows: &[Row]) -> Result<BoundInput, ValueError> {
+	core.bind_input(&rows_layout(layout, rows)?)
+}
+
 fn route_grouped(
 	core: &Aggregation,
-	batch: &RecordBatch,
+	input: &BoundInput,
+	rows: &[Row],
 	is_add: bool,
 	routing: &mut Routing,
 ) -> Result<(), ValueError> {
-	let times = row_times(batch)?;
+	let times = input.times(rows);
 	let degenerate = WindowSpan::new(<ByDateTime as Coord>::from_order(0), <ByDateTime as Coord>::from_order(1));
 	route_into_buckets(
 		core,
-		batch,
+		input,
+		rows,
 		is_add,
 		|row_idx| (degenerate, ByDateTime(times.get(row_idx).copied().flatten().unwrap_or_default())),
 		routing,

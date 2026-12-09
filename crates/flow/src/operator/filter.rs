@@ -3,8 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::Expression,
 	interface::{
@@ -12,23 +11,20 @@ use reifydb_core::{
 		change::{Change, Diff},
 	},
 	internal_err,
-	value::batch::{empty_batch, select::take_rows},
+	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
-use reifydb_routine_abi::registry::Routines;
+use reifydb_evaluate::expression::context::EvalContext;
+use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 use tracing::instrument;
 
 use crate::{
 	context::FlowContext,
-	operator::{
-		dictionary::{BoundExpressions, BoundLiterals},
-		forward_system_columns,
-	},
+	operator::dictionary::{BoundExpressions, BoundLiterals},
 	txn::Find,
 };
 
@@ -60,20 +56,21 @@ impl FilterOperator {
 		})
 	}
 
-	#[instrument(name = "flow::operator::filter::evaluate", level = "trace", skip_all, fields(rows = columns.num_rows()))]
+	#[instrument(name = "flow::operator::filter::evaluate", level = "trace", skip_all, fields(rows = rows.len()))]
 	fn evaluate<T: Find + ?Sized>(
 		&mut self,
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
-		columns: &RecordBatch,
+		rows: &[Row],
 		statement: &StatementContext,
 	) -> Result<Vec<bool>, ValueError> {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
+		if rows.is_empty() {
 			return Ok(Vec::new());
 		}
-		let (columns, lowered_conditions) = self.conditions.bind(txn, literals, columns)?;
-
+		let Some(parent) = self.parent_layout.as_ref() else {
+			return internal_err!("filter {} has no input layout", self.operator.0);
+		};
+		let layout = rows_layout(parent, rows)?;
 		let session = EvalContext {
 			params: &self.ctx.params,
 			symbols: &self.ctx.symbols,
@@ -86,16 +83,15 @@ impl FilterOperator {
 			target: None,
 			take: None,
 		};
-		let exec_ctx = session.with_eval(columns, row_count);
+		self.conditions.bind(txn, literals, &layout, &session)?;
+		let bound =
+			self.conditions.rows(txn, literals.as_ref().expect("the literals were bound above"), rows)?;
 
-		let mut mask = vec![true; row_count];
-
-		for result in ResolvedExpr::evaluate_each(&exec_ctx, &lowered_conditions.iter().collect::<Vec<_>>())? {
-			let result_col = ColumnView::try_from(&result)?;
-
-			for (row_idx, mask_val) in mask.iter_mut().enumerate() {
+		let mut mask = vec![true; rows.len()];
+		for condition in self.conditions.exprs() {
+			for (row, mask_val) in bound.iter().zip(mask.iter_mut()) {
 				if *mask_val {
-					match result_col.get_value(row_idx) {
+					match condition.eval(row, statement)? {
 						Value::Bool(true) => {}
 						Value::Bool(false) => *mask_val = false,
 						Value::None {
@@ -113,18 +109,6 @@ impl FilterOperator {
 		}
 
 		Ok(mask)
-	}
-
-	#[instrument(name = "flow::operator::filter::passing", level = "trace", skip_all, fields(rows = columns.num_rows()))]
-	fn filter_passing(&self, columns: &RecordBatch, mask: &[bool]) -> Result<RecordBatch, ValueError> {
-		let passing_indices: Vec<usize> =
-			mask.iter().enumerate().filter(|&(_, pass)| *pass).map(|(idx, _)| idx).collect();
-
-		if passing_indices.is_empty() {
-			Ok(empty_batch())
-		} else {
-			extract(columns, &passing_indices)
-		}
 	}
 }
 
@@ -145,7 +129,13 @@ impl FilterOperator {
 				Diff::Insert {
 					post,
 					..
-				} => self.apply_filter_insert(txn, &mut literals, &post, &statement, &mut result)?,
+				} => {
+					let mask = self.evaluate(txn, &mut literals, &post, &statement)?;
+					let passing = extract(&post, &mask);
+					if !passing.is_empty() {
+						result.push(Diff::insert(passing));
+					}
+				}
 				Diff::Update {
 					pre,
 					post,
@@ -154,7 +144,13 @@ impl FilterOperator {
 				Diff::Remove {
 					pre,
 					..
-				} => self.apply_filter_remove(txn, &mut literals, &pre, &statement, &mut result)?,
+				} => {
+					let mask = self.evaluate(txn, &mut literals, &pre, &statement)?;
+					let passing = extract(&pre, &mask);
+					if !passing.is_empty() {
+						result.push(Diff::remove(passing));
+					}
+				}
 			}
 		}
 
@@ -168,82 +164,40 @@ impl FilterOperator {
 		Ok(self.parent_layout.clone())
 	}
 
-	#[instrument(name = "flow::operator::filter::insert", level = "trace", skip_all, fields(rows = post.num_rows()))]
-	fn apply_filter_insert<T: Find + ?Sized>(
-		&mut self,
-		txn: &mut T,
-		literals: &mut Option<BoundLiterals>,
-		post: &RecordBatch,
-		statement: &StatementContext,
-		result: &mut Vec<Diff>,
-	) -> Result<(), ValueError> {
-		let mask = self.evaluate(txn, literals, post, statement)?;
-		let passing = self.filter_passing(post, &mask)?;
-		if passing.num_columns() > 0 {
-			result.push(Diff::insert(passing));
-		}
-		Ok(())
-	}
-
 	#[inline]
-	#[instrument(name = "flow::operator::filter::remove", level = "trace", skip_all, fields(rows = pre.num_rows()))]
-	fn apply_filter_remove<T: Find + ?Sized>(
-		&mut self,
-		txn: &mut T,
-		literals: &mut Option<BoundLiterals>,
-		pre: &RecordBatch,
-		statement: &StatementContext,
-		result: &mut Vec<Diff>,
-	) -> Result<(), ValueError> {
-		let mask = self.evaluate(txn, literals, pre, statement)?;
-		let passing = self.filter_passing(pre, &mask)?;
-		if passing.num_columns() > 0 {
-			result.push(Diff::remove(passing));
-		}
-		Ok(())
-	}
-
-	#[inline]
-	#[instrument(name = "flow::operator::filter::update", level = "trace", skip_all, fields(rows = post.num_rows()))]
+	#[instrument(name = "flow::operator::filter::update", level = "trace", skip_all, fields(rows = post.len()))]
 	fn apply_filter_update<T: Find + ?Sized>(
 		&mut self,
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &[Row],
+		post: &[Row],
 		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let pre_mask = self.evaluate(txn, literals, pre, statement)?;
 		let post_mask = self.evaluate(txn, literals, post, statement)?;
 
-		let mut updated_idx = Vec::new();
-		let mut inserted_idx = Vec::new();
-		let mut removed_idx = Vec::new();
+		let both: Vec<bool> = pre_mask.iter().zip(&post_mask).map(|(pre, post)| *pre && *post).collect();
+		let inserted: Vec<bool> = pre_mask.iter().zip(&post_mask).map(|(pre, post)| !*pre && *post).collect();
+		let removed: Vec<bool> = pre_mask.iter().zip(&post_mask).map(|(pre, post)| *pre && !*post).collect();
 
-		let row_count = pre_mask.len().min(post_mask.len());
-		for i in 0..row_count {
-			match (pre_mask[i], post_mask[i]) {
-				(true, true) => updated_idx.push(i),
-				(false, true) => inserted_idx.push(i),
-				(true, false) => removed_idx.push(i),
-				(false, false) => {}
-			}
+		let updated_pre = extract(pre, &both);
+		if !updated_pre.is_empty() {
+			result.push(Diff::update(updated_pre, extract(post, &both)));
 		}
-
-		if !updated_idx.is_empty() {
-			result.push(Diff::update(extract(pre, &updated_idx)?, extract(post, &updated_idx)?));
+		let inserted = extract(post, &inserted);
+		if !inserted.is_empty() {
+			result.push(Diff::insert(inserted));
 		}
-		if !inserted_idx.is_empty() {
-			result.push(Diff::insert(extract(post, &inserted_idx)?));
-		}
-		if !removed_idx.is_empty() {
-			result.push(Diff::remove(extract(pre, &removed_idx)?));
+		let removed = extract(pre, &removed);
+		if !removed.is_empty() {
+			result.push(Diff::remove(removed));
 		}
 		Ok(())
 	}
 }
 
-fn extract(columns: &RecordBatch, indices: &[usize]) -> Result<RecordBatch, ValueError> {
-	forward_system_columns(&take_rows(columns, indices)?)
+fn extract(rows: &[Row], mask: &[bool]) -> Vec<Row> {
+	rows.iter().zip(mask).filter(|(_, pass)| **pass).map(|(row, _)| row.clone()).collect()
 }

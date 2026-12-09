@@ -40,10 +40,13 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, diff_type::DiffType, system_columns::row_numbers, value_type::ValueType},
+	value::{
+		Value, constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType,
+		system_columns::SystemColumn, value_type::ValueType,
+	},
 };
 
-use crate::read;
+use crate::{output_layout, read};
 
 // Rolling top-2 traders by summed volume. Each window cell is keyed and invertible so an
 // Update or Remove subtracts a trade's volume rather than dropping the whole window.
@@ -71,7 +74,32 @@ impl OperatorMetadata for TestTopVolume {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "rank",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			description: "rank",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "trader",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "trader",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "volume",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "volume",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -230,6 +258,7 @@ fn same_window_volume_accumulates_per_trader() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	// Two trades for the same trader in one window must sum, not overwrite each other.
 	let out = h
 		.apply(TestChangeBuilder::new()
@@ -239,9 +268,9 @@ fn same_window_volume_accumulates_per_trader() {
 			.build())
 		.expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.num_rows())
+	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.len())
 		.map(|i| {
-			let r = (post, i);
+			let r = (&layout, post, i);
 			(
 				read::<u32>(r, "rank").unwrap(),
 				(read::<u64>(r, "trader").unwrap(), read::<f64>(r, "volume").unwrap()),
@@ -258,6 +287,7 @@ fn update_subtracts_old_volume_no_double_count() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 100, 5.0))
@@ -273,9 +303,9 @@ fn update_subtracts_old_volume_no_double_count() {
 	let kinds: Vec<DiffType> = out.diffs.iter().map(|d| d.kind()).collect();
 	assert!(kinds.contains(&DiffType::Update), "ranks changed, expect Update");
 	let post = out.diffs.iter().find(|d| d.kind() == DiffType::Update).unwrap().post().expect("post");
-	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.num_rows())
+	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.len())
 		.map(|i| {
-			let r = (post, i);
+			let r = (&layout, post, i);
 			(
 				read::<u32>(r, "rank").unwrap(),
 				(read::<u64>(r, "trader").unwrap(), read::<f64>(r, "volume").unwrap()),
@@ -291,6 +321,7 @@ fn top_2_across_three_windows() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 100, 5.0))
@@ -299,10 +330,10 @@ fn top_2_across_three_windows() {
 			.build())
 		.expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 2);
-	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.num_rows())
+	assert_eq!(post.len(), 2);
+	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.len())
 		.map(|i| {
-			let r = (post, i);
+			let r = (&layout, post, i);
 			(
 				read::<u32>(r, "rank").unwrap(),
 				(read::<u64>(r, "trader").unwrap(), read::<f64>(r, "volume").unwrap()),
@@ -339,6 +370,7 @@ fn time_eviction_drops_oldest_window() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	// A fourth window pushes window 0 out of the 3 ms span, so window 0 and trader 100 with it must go.
 	// Trader 100 carries the largest volume of the four on purpose: it outranks everyone while
 	// window 0 is still buffered, so the assertions below can only hold once eviction has run.
@@ -353,9 +385,9 @@ fn time_eviction_drops_oldest_window() {
 			.build())
 		.expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.num_rows())
+	let by_rank: BTreeMap<u32, (u64, f64)> = (0..post.len())
 		.map(|i| {
-			let r = (post, i);
+			let r = (&layout, post, i);
 			(
 				read::<u32>(r, "rank").unwrap(),
 				(read::<u64>(r, "trader").unwrap(), read::<f64>(r, "volume").unwrap()),
@@ -385,7 +417,32 @@ impl OperatorMetadata for SealedTopVolume {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "rank",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			description: "rank",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "trader",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "trader",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "volume",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "volume",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -528,6 +585,7 @@ fn a_dead_top_k_group_removes_every_ranked_row_on_its_timer() {
 		.with(dead_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	h.apply(TestChangeBuilder::new()
 		.insert(input_row(1, "BTC", 100, 7, 10.0))
 		.insert(input_row(2, "BTC", 100, 8, 5.0))
@@ -545,9 +603,9 @@ fn a_dead_top_k_group_removes_every_ranked_row_on_its_timer() {
 	let kinds: Vec<DiffType> = out.diffs.iter().map(|d| d.kind()).collect();
 	assert_eq!(kinds, vec![DiffType::Remove]);
 	let pre = out.diffs[0].pre().expect("pre");
-	let by_rank: BTreeMap<u32, (u64, f64)> = (0..pre.num_rows())
+	let by_rank: BTreeMap<u32, (u64, f64)> = (0..pre.len())
 		.map(|i| {
-			let r = (pre, i);
+			let r = (&layout, pre, i);
 			(
 				read::<u32>(r, "rank").unwrap(),
 				(read::<u64>(r, "trader").unwrap(), read::<f64>(r, "volume").unwrap()),
@@ -589,6 +647,7 @@ fn a_top_k_trade_behind_the_window_is_dropped_and_a_trade_inside_it_revives_the_
 		.with(dead_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 100, 7, 1.0)).build()).expect("apply");
 	h.advance_flow_watermark(DateTime::from_millis(115)).expect("flow watermark");
 
@@ -599,11 +658,8 @@ fn a_top_k_trade_behind_the_window_is_dropped_and_a_trade_inside_it_revives_the_
 	let kinds: Vec<DiffType> = inside.diffs.iter().map(|d| d.kind()).collect();
 	assert_eq!(kinds, vec![DiffType::Insert]);
 	let post = inside.diffs[0].post().expect("post");
-	let r = (post, 0);
-	assert_eq!(
-		(post.num_rows(), read::<u64>(r, "trader").unwrap(), read::<f64>(r, "volume").unwrap()),
-		(1, 7, 4.0)
-	);
+	let r = (&layout, post, 0);
+	assert_eq!((post.len(), read::<u64>(r, "trader").unwrap(), read::<f64>(r, "volume").unwrap()), (1, 7, 4.0));
 }
 
 #[test]
@@ -613,19 +669,30 @@ fn a_withdrawn_ranking_frees_the_row_numbers_of_its_ranked_rows() {
 		.with(dead_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let first = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 100, 7, 10.0)).build()).expect("apply");
-	let first_number = row_numbers(first.diffs[0].post().expect("post")).unwrap()[0];
+	let first_number =
+		read::<u64>((&layout, first.diffs[0].post().expect("post"), 0), SystemColumn::RowNumbers.name())
+			.expect("row number");
 
 	let gone = h
 		.on_timer(DateTime::from_millis(103), TimerKind::Seal, b"rolling-decay")
 		.expect("timer")
 		.expect("the dead group must emit");
 	assert_eq!(gone.diffs.iter().map(|d| d.kind()).collect::<Vec<_>>(), vec![DiffType::Remove]);
-	assert_eq!(row_numbers(gone.diffs[0].pre().expect("pre")).unwrap()[0], first_number);
+	assert_eq!(
+		read::<u64>((&layout, gone.diffs[0].pre().expect("pre"), 0), SystemColumn::RowNumbers.name())
+			.expect("row number"),
+		first_number
+	);
 
 	let again = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 200, 7, 4.0)).build()).expect("apply");
 	assert_eq!(again.diffs.iter().map(|d| d.kind()).collect::<Vec<_>>(), vec![DiffType::Insert]);
-	assert_ne!(row_numbers(again.diffs[0].post().expect("post")).unwrap()[0], first_number);
+	assert_ne!(
+		read::<u64>((&layout, again.diffs[0].post().expect("post"), 0), SystemColumn::RowNumbers.name())
+			.expect("row number"),
+		first_number
+	);
 }
 
 #[test]
@@ -635,8 +702,11 @@ fn a_group_row_lost_while_its_row_mapping_survives_updates_the_same_ranked_row()
 		.with(dead_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let first = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 100, 7, 10.0)).build()).expect("apply");
-	let first_number = row_numbers(first.diffs[0].post().expect("post")).unwrap()[0];
+	let first_number =
+		read::<u64>((&layout, first.diffs[0].post().expect("post"), 0), SystemColumn::RowNumbers.name())
+			.expect("row number");
 
 	let kept = h
 		.snapshot_state()
@@ -650,8 +720,8 @@ fn a_group_row_lost_while_its_row_mapping_survives_updates_the_same_ranked_row()
 	let again = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 100, 7, 5.0)).build()).expect("apply");
 	assert_eq!(again.diffs.iter().map(|d| d.kind()).collect::<Vec<_>>(), vec![DiffType::Update]);
 	let post = again.diffs[0].post().expect("post");
-	assert_eq!(row_numbers(post).unwrap()[0], first_number);
-	assert_eq!(read::<f64>((post, 0), "volume").unwrap(), 15.0);
+	assert_eq!(read::<u64>((&layout, post, 0), SystemColumn::RowNumbers.name()).expect("row number"), first_number);
+	assert_eq!(read::<f64>((&layout, post, 0), "volume").unwrap(), 15.0);
 }
 
 #[test]
@@ -673,7 +743,7 @@ fn dead_top_k_groups_past_one_batch_at_one_instant_are_all_removed_by_the_decay_
 		let removed: usize = (applied..h.history_len())
 			.flat_map(|index| h[index].diffs.iter())
 			.filter(|diff| diff.kind() == DiffType::Remove)
-			.map(|diff| diff.pre().expect("pre").num_rows())
+			.map(|diff| diff.pre().expect("pre").len())
 			.sum();
 		let armed = h.armed_timers().iter().filter(|t| t.key == b"rolling-decay").count();
 		(removed, armed)
@@ -707,7 +777,7 @@ fn dead_top_k_groups_past_the_old_batch_size_are_all_removed_by_one_decay_fire()
 	let removed: usize = (applied..h.history_len())
 		.flat_map(|index| h[index].diffs.iter())
 		.filter(|diff| diff.kind() == DiffType::Remove)
-		.map(|diff| diff.pre().expect("pre").num_rows())
+		.map(|diff| diff.pre().expect("pre").len())
 		.sum();
 	assert_eq!((fired, removed), (1, 300), "300 dead rankings must be removed by a single fired timer");
 }

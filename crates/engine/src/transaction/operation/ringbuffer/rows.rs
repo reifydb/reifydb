@@ -17,7 +17,6 @@ use reifydb_core::{
 	partition::PartitionError,
 	ring::Evicted,
 	row::row_shape_from_columns,
-	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_flow::writer::ring::RingWriter;
 use reifydb_transaction::interceptor::ringbuffer_row::RingBufferRowInterceptor;
@@ -27,10 +26,13 @@ use reifydb_value::{
 };
 use smallvec::{SmallVec, smallvec};
 
-use crate::transaction::operation::{
-	ringbuffer::{moved_partitions, ringbuffer_key},
-	storage::DmlTransaction,
-	table::TableDml,
+use crate::{
+	lift::lifted_rows,
+	transaction::operation::{
+		ringbuffer::{moved_partitions, ringbuffer_key},
+		storage::DmlTransaction,
+		table::TableDml,
+	},
 };
 
 fn ringbuffer_change(ringbuffer: &RingBuffer, diffs: SmallVec<[Diff; 4]>, changed_at: DateTime) -> Change {
@@ -54,9 +56,9 @@ fn build_ringbuffer_write_change(
 	let (victim_ids, victim_rows): (Vec<RowNumber>, Vec<EncodedBytes>) =
 		evicted.iter().flatten().map(|victim| (victim.row, victim.bytes.clone())).unzip();
 	if !victim_ids.is_empty() {
-		diffs.push(Diff::remove(from_encoded_bytes(shape, &victim_ids, &victim_rows)?));
+		diffs.push(Diff::remove(lifted_rows(shape, &victim_ids, &victim_rows, CommitVersion(0), false)));
 	}
-	diffs.push(Diff::insert(from_encoded_bytes(shape, ids, rows)?));
+	diffs.push(Diff::insert(lifted_rows(shape, ids, rows, CommitVersion(0), false)));
 	Ok(ringbuffer_change(ringbuffer, diffs, changed_at))
 }
 
@@ -70,7 +72,10 @@ fn build_ringbuffer_update_change(
 ) -> Result<Change, ValueError> {
 	Ok(ringbuffer_change(
 		ringbuffer,
-		smallvec![Diff::update(from_encoded_bytes(shape, ids, pres)?, from_encoded_bytes(shape, ids, posts)?)],
+		smallvec![Diff::update(
+			lifted_rows(shape, ids, pres, CommitVersion(0), false),
+			lifted_rows(shape, ids, posts, CommitVersion(0), false)
+		)],
 		changed_at,
 	))
 }
@@ -82,7 +87,11 @@ fn build_ringbuffer_remove_change(
 	rows: &[EncodedBytes],
 	changed_at: DateTime,
 ) -> Result<Change, ValueError> {
-	Ok(ringbuffer_change(ringbuffer, smallvec![Diff::remove(from_encoded_bytes(shape, ids, rows)?)], changed_at))
+	Ok(ringbuffer_change(
+		ringbuffer,
+		smallvec![Diff::remove(lifted_rows(shape, ids, rows, CommitVersion(0), false))],
+		changed_at,
+	))
 }
 
 pub(crate) fn write_rows<T: TableDml>(

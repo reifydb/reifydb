@@ -73,35 +73,36 @@ impl Aggregation {
 			}
 		}
 		let slot_count = slots.len();
-		let (slot_kinds, slot_inputs, lowered_slot_args, lowered_outputs, bare_outputs) = if all_representable {
-			let mut kinds = Vec::with_capacity(slots.len());
-			let mut inputs = Vec::with_capacity(slots.len());
-			let mut lowered_args = Vec::new();
-			for (kind, arg) in slots {
-				kinds.push(kind);
-				inputs.push(match arg {
-					SlotArg::Star => SlotInput::Star,
-					SlotArg::Column(name) => SlotInput::Column(name),
-					SlotArg::Expr(expr) => {
-						let idx = lowered_args.len();
-						lowered_args.push(ResolvedExpr::new(expr));
-						SlotInput::Expr(idx)
-					}
-					SlotArg::EventTime => SlotInput::EventTime,
-				});
-			}
-			if context == AggregateContext::Grouped {
-				kinds.push(SlotKind::WindowLast);
-				inputs.push(SlotInput::EventTime);
-			}
-			let outputs: Vec<ResolvedExpr> =
-				rewritten_outputs.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
-			let bare: Option<Vec<usize>> =
-				rewritten_outputs.iter().map(|output| bare_slot(output, slot_count)).collect();
-			(Some(kinds), inputs, lowered_args, outputs, bare)
-		} else {
-			(None, Vec::new(), Vec::new(), Vec::new(), None)
-		};
+		let (slot_kinds, slot_inputs, lowered_slot_args, slot_args, outputs, bare_outputs) =
+			if all_representable {
+				let mut kinds = Vec::with_capacity(slots.len());
+				let mut inputs = Vec::with_capacity(slots.len());
+				let mut lowered_args = Vec::new();
+				let mut arg_expressions = Vec::new();
+				for (kind, arg) in slots {
+					kinds.push(kind);
+					inputs.push(match arg {
+						SlotArg::Star => SlotInput::Star,
+						SlotArg::Column(name) => SlotInput::Column(name),
+						SlotArg::Expr(expr) => {
+							let idx = lowered_args.len();
+							lowered_args.push(ResolvedExpr::new(expr.clone()));
+							arg_expressions.push(expr);
+							SlotInput::Expr(idx)
+						}
+						SlotArg::EventTime => SlotInput::EventTime,
+					});
+				}
+				if context == AggregateContext::Grouped {
+					kinds.push(SlotKind::WindowLast);
+					inputs.push(SlotInput::EventTime);
+				}
+				let bare: Option<Vec<usize>> =
+					rewritten_outputs.iter().map(|output| bare_slot(output, slot_count)).collect();
+				(Some(kinds), inputs, lowered_args, arg_expressions, rewritten_outputs, bare)
+			} else {
+				(None, Vec::new(), Vec::new(), Vec::new(), Vec::new(), None)
+			};
 		let statement = StatementContext {
 			time: runtime_context.clock.now(),
 		};
@@ -150,17 +151,16 @@ impl Aggregation {
 		Ok(Self {
 			operator,
 			output_schema,
-			lowered_group_by,
+			group_by,
 			group_names,
 			aggregate_output_names,
 			slot_kinds,
 			slot_inputs,
-			lowered_slot_args,
-			lowered_outputs,
+			slot_args,
+			outputs,
 			bare_outputs,
 			slot_types,
 			all_declared,
-			emit_schema: None,
 			routines,
 			runtime_context,
 			statement,

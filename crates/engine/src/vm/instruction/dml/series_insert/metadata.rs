@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::bytes::EncodedBytes;
+use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -24,19 +22,19 @@ use reifydb_value::{
 };
 use smallvec::smallvec;
 
-use crate::vm::instruction::{dml::returning::with_series_stamps, result::result_rows};
+use crate::{lift::lifted_rows, vm::instruction::result::result_rows};
 
 pub(crate) fn track_series_insert_flow_change(
 	txn: &mut Transaction<'_>,
 	series: &Series,
-	columns: Vec<(FieldRef, ArrayRef)>,
+	shape: &RowShape,
 	row_numbers: &[RowNumber],
 	rows: &[EncodedBytes],
-) -> Result<(), ValueError> {
+) {
 	if rows.is_empty() {
-		return Ok(());
+		return;
 	}
-	let post = with_series_stamps(columns, row_numbers, rows)?;
+	let post = lifted_rows(shape, row_numbers, rows, CommitVersion(0), true);
 	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),
@@ -44,7 +42,6 @@ pub(crate) fn track_series_insert_flow_change(
 		diffs: smallvec![Diff::insert(post)],
 		changed_at,
 	});
-	Ok(())
 }
 
 #[inline]

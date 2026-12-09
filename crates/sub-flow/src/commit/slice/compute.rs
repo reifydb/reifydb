@@ -136,7 +136,7 @@ impl SliceComputer {
 				}
 			}
 			for (_, same) in by_origin {
-				let mut merged = Change::merge(same)?;
+				let mut merged = Change::merge(same, &|_| None)?;
 				merged.version = version;
 				collapsed.push(merged);
 			}

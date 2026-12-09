@@ -14,7 +14,7 @@
 pub mod oracle;
 pub mod workload;
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use rand::RngExt;
 use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
@@ -164,30 +164,15 @@ fn ringbuffer() -> RingBuffer {
 
 pub fn build(kind: Kind) -> SourceOp {
 	match kind {
-		Kind::Series => SourceOp::Series(
-			SourceOperator::from_columns(SOURCE, &[], HashMap::new(), RowFamily::Series).unwrap(),
-		),
+		Kind::Series => SourceOp::Series(SourceOperator::from_columns(SOURCE, &[], RowFamily::Series).unwrap()),
 		Kind::Table => SourceOp::Table(
-			SourceOperator::from_columns(SOURCE, &table().columns, HashMap::new(), RowFamily::Table)
-				.unwrap(),
+			SourceOperator::from_columns(SOURCE, &table().columns, RowFamily::Table).unwrap(),
 		),
 		Kind::View => SourceOp::View(
-			SourceOperator::from_columns(
-				SOURCE,
-				series_view().columns(),
-				HashMap::new(),
-				RowFamily::Series,
-			)
-			.unwrap(),
+			SourceOperator::from_columns(SOURCE, series_view().columns(), RowFamily::Series).unwrap(),
 		),
 		Kind::RingBuffer => SourceOp::RingBuffer(
-			SourceOperator::from_columns(
-				SOURCE,
-				&ringbuffer().columns,
-				HashMap::new(),
-				RowFamily::RingBuffer,
-			)
-			.unwrap(),
+			SourceOperator::from_columns(SOURCE, &ringbuffer().columns, RowFamily::RingBuffer).unwrap(),
 		),
 	}
 }

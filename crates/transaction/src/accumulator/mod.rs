@@ -6,6 +6,7 @@ use std::{
 	mem,
 };
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -120,13 +121,14 @@ impl ChangeAccumulator {
 		offset: usize,
 		version: CommitVersion,
 		changed_at: DateTime,
+		layouts: &BTreeMap<ObjectId, RowLayout>,
 	) -> Result<Vec<Change>, ValueError> {
 		if offset >= self.entries.len() {
 			return Ok(Vec::new());
 		}
 		let tail = self.entries.split_off(offset);
 		self.cursor = self.cursor.min(self.entries.len());
-		build_changes(tail, version, changed_at)
+		build_changes(tail, version, changed_at, layouts)
 	}
 
 	pub fn entries_from(&self, offset: usize) -> &[(ObjectId, Diff)] {
@@ -147,6 +149,7 @@ fn build_changes(
 	entries: Vec<(ObjectId, Diff)>,
 	version: CommitVersion,
 	changed_at: DateTime,
+	layouts: &BTreeMap<ObjectId, RowLayout>,
 ) -> Result<Vec<Change>, ValueError> {
 	let mut grouped: BTreeMap<ObjectId, Vec<Diff>> = BTreeMap::new();
 	for (id, diff) in entries {
@@ -155,7 +158,7 @@ fn build_changes(
 
 	let mut result: Vec<Change> = Vec::with_capacity(grouped.len());
 	for (id, diffs) in grouped {
-		let coalesced = consolidate_diffs(diffs)?;
+		let coalesced = consolidate_diffs(diffs, &|_| layouts.get(&id))?;
 		if coalesced.is_empty() {
 			continue;
 		}

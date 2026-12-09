@@ -8,6 +8,7 @@ pub struct OperatorColumn {
 	pub name: &'static str,
 	pub type_constraint: TypeConstraint,
 	pub description: &'static str,
+	pub dictionary_of: Option<&'static str>,
 }
 
 pub(crate) fn reads_entry_ids(columns: &[OperatorColumn], name: &str) -> bool {

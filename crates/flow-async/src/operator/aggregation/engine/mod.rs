@@ -3,18 +3,18 @@
 
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::key::operator::state::group::GroupId;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
-	value::{Value, datetime::DateTime, system_columns::require_row_numbers},
+	value::{Value, datetime::DateTime},
 };
 use tracing::instrument;
 
 use super::{
 	accumulator::{SlotContributions, WindowSlotKey},
-	core::{Aggregation, SlotRow},
+	core::{Aggregation, SlotRow, slots::BoundInput},
 };
 use crate::window::{
 	accumulator::{AccumulatorEvents, AccumulatorOp},
@@ -111,32 +111,33 @@ pub(crate) fn slot_coord(event_coord: ByDateTime, row_number: u64) -> WindowSlot
 	WindowSlotKey::new(event_coord, row_number)
 }
 
-pub(crate) fn distinct_row_runs(
-	pre: &RecordBatch,
-	post: &RecordBatch,
-) -> Result<Vec<(RecordBatch, RecordBatch)>, ValueError> {
-	let pre_numbers = require_row_numbers(pre)?;
-	let post_numbers = require_row_numbers(post)?;
+pub(crate) fn distinct_row_runs<'r>(
+	pre: (&BoundInput, &'r [Row]),
+	post: (&BoundInput, &'r [Row]),
+) -> Result<Vec<(&'r [Row], &'r [Row])>, ValueError> {
+	let pre_numbers = pre.0.row_numbers(pre.1)?;
+	let post_numbers = post.0.row_numbers(post.1)?;
 	let mut runs = Vec::new();
 	let mut seen = HashSet::new();
 	let mut start = 0;
-	for (at, (before, after)) in pre_numbers.iter().zip(post_numbers).enumerate() {
+	for (at, (before, after)) in pre_numbers.iter().zip(&post_numbers).enumerate() {
 		if seen.contains(before) || seen.contains(after) {
-			runs.push((pre.slice(start, at - start), post.slice(start, at - start)));
+			runs.push((&pre.1[start..at], &post.1[start..at]));
 			seen.clear();
 			start = at;
 		}
 		seen.insert(*before);
 		seen.insert(*after);
 	}
-	runs.push((pre.slice(start, pre.num_rows() - start), post.slice(start, post.num_rows() - start)));
+	runs.push((&pre.1[start..], &post.1[start..]));
 	Ok(runs)
 }
 
-#[instrument(name = "flow::operator::aggregation::route", level = "trace", skip_all, fields(rows = columns.num_rows()))]
+#[instrument(name = "flow::operator::aggregation::route", level = "trace", skip_all, fields(rows = rows.len()))]
 pub(crate) fn route_into_buckets<F>(
 	core: &Aggregation,
-	columns: &RecordBatch,
+	input: &BoundInput,
+	rows: &[Row],
 	is_add: bool,
 	assign: F,
 	routing: &mut Routing,
@@ -144,14 +145,12 @@ pub(crate) fn route_into_buckets<F>(
 where
 	F: Fn(usize) -> (WindowSpan<ByDateTime>, ByDateTime),
 {
-	let row_count = columns.num_rows();
-	if row_count == 0 {
+	if rows.is_empty() {
 		return Ok(());
 	}
-	let groups = core.compute_groups(columns)?;
-	let slot_cols = core.evaluate_slot_inputs(columns)?;
-	let views = core.slot_views(columns, &slot_cols)?;
-	let row_numbers = require_row_numbers(columns)?;
+	let groups = core.compute_groups(input, rows)?;
+	let views = core.slot_views(input, rows)?;
+	let row_numbers = input.row_numbers(rows)?;
 	for (row_idx, (hash, gvals)) in groups.iter().enumerate() {
 		let (span, event_coord) = assign(row_idx);
 		let coord = slot_coord(event_coord, row_numbers[row_idx].0);

@@ -14,15 +14,16 @@
 
 pub mod oracle;
 
-use std::{collections::HashMap, slice};
+use std::collections::HashMap;
 
-use arrow_array::RecordBatch;
 use rand::RngExt;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
 		bytes::EncodedBytes,
+		layout::RowLayout,
 		shape::{RowFamily, RowShape},
+		view::{Row, RowBase},
 	},
 };
 use reifydb_core::{
@@ -47,7 +48,6 @@ use reifydb_core::{
 	},
 	key::any::TaggedKey,
 	row::row_shape_from_columns,
-	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_flow::operator::sink::table::TableSink;
 use reifydb_flow_async::{
@@ -66,10 +66,11 @@ use reifydb_testing_chaos::{
 		subject::Subject,
 	},
 };
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{constraint::TypeConstraint, row_number::RowNumber, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, row_number::RowNumber, value_type::ValueType},
 };
 
 use crate::{
@@ -207,7 +208,10 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				partition_by: partition_by.clone(),
 				sort: vec![],
 			});
-			SinkOp::Table(TableSink::new(SINK, def, runtime))
+			SinkOp::Table(
+				TableSink::new(SINK, def, runtime)
+					.with_input_layout(Some(input_layout(RowFamily::Table))),
+			)
 		}
 		Kind::Series => {
 			let key = SeriesKey::Integer {
@@ -225,7 +229,10 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				tag: None,
 				sort: vec![],
 			});
-			SinkOp::Series(SinkSeriesViewOperator::new(SINK, resolved(def), key, partition_by, runtime))
+			SinkOp::Series(
+				SinkSeriesViewOperator::new(SINK, resolved(def), key, partition_by, runtime)
+					.with_input_layout(Some(input_layout(RowFamily::Series))),
+			)
 		}
 		Kind::Ring {
 			capacity,
@@ -241,16 +248,23 @@ pub fn build(kind: Kind, layout: Layout, runtime: RuntimeContext) -> SinkOp {
 				capacity,
 				sort: vec![],
 			});
-			SinkOp::Ring(SinkRingBufferViewOperator::new(
-				SINK,
-				resolved(def),
-				capacity,
-				None,
-				partition_by,
-				runtime,
-			))
+			SinkOp::Ring(
+				SinkRingBufferViewOperator::new(
+					SINK,
+					resolved(def),
+					capacity,
+					None,
+					partition_by,
+					runtime,
+				)
+				.with_input_layout(Some(input_layout(RowFamily::RingBuffer))),
+			)
 		}
 	}
+}
+
+fn input_layout(family: RowFamily) -> RowLayout {
+	row_layout(&row_shape_from_columns(family, &columns())).expect("the sink columns have a layout")
 }
 
 /// Turns a step's view-row writes into the `Change` the framework expects.
@@ -278,8 +292,11 @@ impl SinkSubject {
 		}
 	}
 
-	fn decode(&self, number: RowNumber, bytes: &EncodedBytes) -> Result<RecordBatch, ValueError> {
-		from_encoded_bytes(&self.shape, &[number], slice::from_ref(bytes))
+	fn decode(&self, number: RowNumber, bytes: &EncodedBytes) -> Result<Vec<Row>, ValueError> {
+		Ok(vec![Row::new(
+			vec![RowBase::new(bytes.clone(), self.shape.clone(), number)].into(),
+			vec![Value::Uint64(number.0)].into(),
+		)])
 	}
 
 	fn diff_of(&mut self, key: EncodedKey, write: PendingWrite) -> Result<Option<Diff>, ValueError> {
@@ -338,6 +355,10 @@ impl Subject for SinkSubject {
 			}
 		}
 		Ok(Change::from_flow(SINK, version, diffs, changed_at))
+	}
+
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(Some(row_layout(&self.shape)?))
 	}
 
 	fn tick(&mut self, _at_ms: u64) -> Result<Option<Change>, ValueError> {

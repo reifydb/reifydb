@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_core::interface::change::Diff;
-use reifydb_value::{
-	error::ValueError,
-	util::hash::Hash128,
-	value::{row_number::RowNumber, system_columns::require_row_numbers},
-};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use super::{
 	JoinContext, UpdateKeys,
@@ -27,6 +22,7 @@ use crate::operator::{
 		published::context::{
 			PublishedJoinContext, publish_joined, resync_joined, stash_right, withdraw_joined,
 		},
+		rows::SideRows,
 		state::JoinSide,
 	},
 };
@@ -37,7 +33,7 @@ impl LeftHashJoin {
 	pub(crate) fn handle_insert_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -53,11 +49,11 @@ impl LeftHashJoin {
 	pub(crate) fn handle_remove_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
-		let row_number = require_row_numbers(pre)?[row_idx];
+		let row_number = pre.row_numbers()?[row_idx];
 
 		match ctx.side {
 			JoinSide::Left => {
@@ -73,8 +69,8 @@ impl LeftHashJoin {
 	pub(crate) fn handle_update_both_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -99,7 +95,7 @@ impl LeftHashJoin {
 	pub(crate) fn handle_insert(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -117,7 +113,7 @@ impl LeftHashJoin {
 	fn handle_insert_left(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -150,7 +146,7 @@ impl LeftHashJoin {
 	fn handle_insert_right(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -192,7 +188,7 @@ impl LeftHashJoin {
 	pub(crate) fn handle_remove(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -210,7 +206,7 @@ impl LeftHashJoin {
 	fn handle_remove_left(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -247,7 +243,7 @@ impl LeftHashJoin {
 			emitted
 		};
 
-		let pre_numbers = require_row_numbers(pre)?;
+		let pre_numbers = pre.row_numbers()?;
 		let numbers: Vec<RowNumber> = indices.iter().map(|&idx| pre_numbers[idx]).collect();
 		let left_group = ctx.state.left.group_of(key_hash);
 		for number in &numbers {
@@ -261,7 +257,7 @@ impl LeftHashJoin {
 	fn handle_remove_right(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -292,11 +288,11 @@ impl LeftHashJoin {
 				right_store: &ctx.state.right,
 			};
 			for &idx in indices {
-				stash_right(host, &published_ctx, key_hash, require_row_numbers(pre)?[idx])?;
+				stash_right(host, &published_ctx, key_hash, pre.row_numbers()?[idx])?;
 			}
 		}
 
-		let pre_numbers = require_row_numbers(pre)?;
+		let pre_numbers = pre.row_numbers()?;
 		let numbers: Vec<RowNumber> = indices.iter().map(|&idx| pre_numbers[idx]).collect();
 		let right_group = ctx.state.right.group_of(key_hash);
 		let any_removed = ctx.state.right.remove_rows(host, right_group, &numbers)?.contains(&true);
@@ -323,8 +319,8 @@ impl LeftHashJoin {
 	pub(crate) fn handle_update(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		indices: &[usize],
 		keys: UpdateKeys,
 		ctx: &mut JoinContext,
@@ -354,13 +350,13 @@ impl LeftHashJoin {
 	fn update_in_place_left(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		row_idx: usize,
 		keys: UpdateKeys,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
-		let pre_row_number = require_row_numbers(pre)?[row_idx];
+		let pre_row_number = pre.row_numbers()?[row_idx];
 
 		if ctx.operator.ignores_right_changes() {
 			if !update_single_row_in_entry(
@@ -411,13 +407,13 @@ impl LeftHashJoin {
 	fn update_in_place_right(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		row_idx: usize,
 		keys: UpdateKeys,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
-		let pre_row_number = require_row_numbers(pre)?[row_idx];
+		let pre_row_number = pre.row_numbers()?[row_idx];
 
 		if ctx.operator.ignores_right_changes() {
 			let ledger = ctx.operator.published_ledger();

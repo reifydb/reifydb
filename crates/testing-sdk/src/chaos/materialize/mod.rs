@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::interface::change::Change;
 use reifydb_testing_chaos::operator::{
 	event::{ChaosBatch, ChaosEvent, Row},
@@ -11,10 +12,14 @@ use reifydb_value::value::{
 	value_type::ValueType,
 };
 
-pub fn materialize_history(history: &[Change], output_key_columns: &[String]) -> MaterializedView {
+pub fn materialize_history(
+	history: &[Change],
+	layout: Option<&RowLayout>,
+	output_key_columns: &[String],
+) -> MaterializedView {
 	let mut table = MaterializedView::empty();
 	for change in history {
-		table.fold(change);
+		table.fold(change, layout);
 	}
 	table.rekey(&RowKey::columns(output_key_columns.to_vec()))
 }

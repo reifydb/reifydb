@@ -3,8 +3,12 @@
 
 use std::{collections::HashMap, slice, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::{FieldRef, SchemaRef};
+use arrow_array::RecordBatch;
+use arrow_schema::Schema;
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::{Row, RowOverlayIndex, RowSlot},
+};
 use reifydb_core::{
 	expression::{
 		AliasExpression, Expression,
@@ -17,12 +21,8 @@ use reifydb_core::{
 		catalog::dictionary::Dictionary,
 		identifier::{ColumnIdentifier, ColumnObject},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, dictionary::decode_dictionary_ids},
-	},
 };
-use reifydb_evaluate::tree::ResolvedExpr;
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -30,27 +30,37 @@ use reifydb_value::{
 		Value,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		system_columns::resolve_column,
-		value_type::{ValueType, field::from_field},
+		value_type::{
+			ValueType,
+			field::{FieldType, to_field},
+		},
 	},
 };
 
 use crate::{
 	error::FlowSinkError,
+	operator::source::{decode_ids, dictionary_column},
 	txn::{Find, Resolve},
 };
 
 pub(crate) struct DictionaryBinding {
-	schema: SchemaRef,
+	layout: RowLayout,
 	expressions: Vec<Expression>,
 	ids: Vec<usize>,
 	literals: Vec<(usize, Value)>,
 	decoded: Vec<usize>,
 }
 
+struct Bound {
+	binding: DictionaryBinding,
+	dictionaries: HashMap<usize, Dictionary>,
+	exprs: Vec<RowExpr>,
+}
+
 pub(crate) struct BoundExpressions {
 	expressions: Vec<Expression>,
 	passing: bool,
-	bound: Option<(DictionaryBinding, Vec<ResolvedExpr>)>,
+	bound: Option<Bound>,
 }
 
 impl BoundExpressions {
@@ -70,48 +80,67 @@ impl BoundExpressions {
 		&mut self,
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
-		columns: &RecordBatch,
-	) -> Result<(RecordBatch, &[ResolvedExpr]), ValueError> {
-		if !self.bound.as_ref().is_some_and(|(binding, _)| binding.matches(&columns.schema())) {
-			let binding = DictionaryBinding::new(columns, &self.expressions, self.passing)?;
-			let lowered = binding
-				.expressions()
+		layout: &RowLayout,
+		ctx: &EvalContext,
+	) -> Result<(), ValueError> {
+		if !self.bound.as_ref().is_some_and(|bound| bound.binding.layout == *layout) {
+			let binding = DictionaryBinding::new(layout, &self.expressions, self.passing)?;
+			let dictionaries = binding.dictionaries(txn)?;
+			let extended = binding.extended_layout(&dictionaries)?;
+			let exprs = binding
+				.expressions
 				.iter()
-				.map(|expression| ResolvedExpr::new(expression.clone()))
-				.collect();
-			self.bound = Some((binding, lowered));
+				.map(|expression| RowExpr::bind(expression, &extended, ctx))
+				.collect::<Result<Vec<_>, ValueError>>()?;
+			self.bound = Some(Bound {
+				binding,
+				dictionaries,
+				exprs,
+			});
 			*literals = None;
 		}
-		let (binding, lowered) = self.bound.as_ref().expect("the binding was set above");
+		let bound = self.bound.as_ref().expect("the binding was set above");
 		if literals.is_none() {
-			*literals = Some(binding.bind_literals(txn)?);
+			*literals = Some(bound.binding.bind_literals(txn, &bound.dictionaries)?);
 		}
-		let columns =
-			binding.columns(txn, literals.as_ref().expect("the literals were bound above"), columns)?;
-		Ok((columns, lowered))
+		Ok(())
+	}
+
+	pub(crate) fn exprs(&self) -> &[RowExpr] {
+		self.bound.as_ref().map(|bound| bound.exprs.as_slice()).unwrap_or_default()
+	}
+
+	pub(crate) fn rows<T: Resolve + ?Sized>(
+		&self,
+		txn: &mut T,
+		literals: &BoundLiterals,
+		rows: &[Row],
+	) -> Result<Vec<Row>, ValueError> {
+		let bound = self.bound.as_ref().expect("rows are extended after bind");
+		bound.binding.rows(txn, &bound.dictionaries, literals, rows)
 	}
 }
 
 pub(crate) struct BoundLiterals {
-	dictionaries: HashMap<usize, Dictionary>,
 	ids: Vec<DictionaryEntryId>,
 }
 
 impl DictionaryBinding {
-	pub(crate) fn new(
-		columns: &RecordBatch,
-		expressions: &[Expression],
-		passing: bool,
-	) -> Result<Self, ValueError> {
-		let schema = columns.schema();
+	pub(crate) fn new(layout: &RowLayout, expressions: &[Expression], passing: bool) -> Result<Self, ValueError> {
 		let mut dictionary_columns = HashMap::new();
-		for (index, field) in schema.fields().iter().enumerate() {
-			if let Some(dictionary) = dictionary_of(field)? {
+		for (index, column) in layout.columns().iter().enumerate() {
+			if let Some(dictionary) = dictionary_column(&column.field_type) {
 				dictionary_columns.insert(index, dictionary);
 			}
 		}
+		let columns = RecordBatch::new_empty(Arc::new(Schema::new(
+			layout.columns()
+				.iter()
+				.map(|column| to_field(&column.name, &column.field_type))
+				.collect::<Vec<_>>(),
+		)));
 		let mut binder = Binder {
-			columns,
+			columns: &columns,
 			dictionary_columns: &dictionary_columns,
 			ids: Vec::new(),
 			literals: Vec::new(),
@@ -123,13 +152,13 @@ impl DictionaryBinding {
 			.keys()
 			.copied()
 			.filter(|index| {
-				let name = schema.field(*index).name();
+				let name = &layout.columns()[*index].name;
 				expressions.iter().any(|expression| mentions(expression, name))
 			})
 			.collect();
 		decoded.sort_unstable();
 		Ok(Self {
-			schema,
+			layout: layout.clone(),
 			expressions,
 			ids,
 			literals,
@@ -137,15 +166,7 @@ impl DictionaryBinding {
 		})
 	}
 
-	pub(crate) fn matches(&self, schema: &SchemaRef) -> bool {
-		self.schema == *schema
-	}
-
-	pub(crate) fn expressions(&self) -> &[Expression] {
-		&self.expressions
-	}
-
-	pub(crate) fn bind_literals<T: Find + ?Sized>(&self, txn: &mut T) -> Result<BoundLiterals, ValueError> {
+	fn dictionaries<T: Resolve + ?Sized>(&self, txn: &mut T) -> Result<HashMap<usize, Dictionary>, ValueError> {
 		let mut dictionaries: HashMap<usize, Dictionary> = HashMap::new();
 		for index in self.decoded.iter().chain(self.literals.iter().map(|(p, _)| p)) {
 			if !dictionaries.contains_key(index) {
@@ -153,6 +174,65 @@ impl DictionaryBinding {
 				dictionaries.insert(*index, dictionary);
 			}
 		}
+		Ok(dictionaries)
+	}
+
+	fn first_free(&self) -> usize {
+		self.layout
+			.columns()
+			.iter()
+			.filter_map(|column| match column.slot {
+				RowSlot::Overlay(index) => Some(usize::from(index) + 1),
+				_ => None,
+			})
+			.max()
+			.unwrap_or(0)
+	}
+
+	fn extended_layout(&self, dictionaries: &HashMap<usize, Dictionary>) -> Result<RowLayout, ValueError> {
+		let free = self.first_free();
+		let mut columns = self.layout.columns().to_vec();
+		for (slot, index) in self.ids.iter().enumerate() {
+			let original = &self.layout.columns()[*index];
+			columns.push(LayoutColumn {
+				name: id_name(slot),
+				field_type: original.field_type.clone(),
+				slot: original.slot,
+			});
+		}
+		for (offset, index) in self.decoded.iter().enumerate() {
+			let column = &mut columns[*index];
+			let value_type = dictionaries[index].value_type.clone();
+			column.field_type = FieldType {
+				value_type: Some(
+					match column.field_type.value_type.as_ref().is_some_and(ValueType::is_option) {
+						true => ValueType::Option(Box::new(value_type)),
+						false => value_type,
+					},
+				),
+				..FieldType::default()
+			};
+			column.slot = RowSlot::Overlay(RowOverlayIndex::try_from(free + offset)?);
+		}
+		for (slot, (index, _)) in self.literals.iter().enumerate() {
+			columns.push(LayoutColumn {
+				name: literal_name(slot),
+				field_type: FieldType {
+					value_type: Some(ValueType::DictionaryId),
+					dictionary_id: Some(dictionaries[index].id),
+					..FieldType::default()
+				},
+				slot: RowSlot::Overlay(RowOverlayIndex::try_from(free + self.decoded.len() + slot)?),
+			});
+		}
+		Ok(RowLayout::new(columns))
+	}
+
+	fn bind_literals<T: Find + ?Sized>(
+		&self,
+		txn: &mut T,
+		dictionaries: &HashMap<usize, Dictionary>,
+	) -> Result<BoundLiterals, ValueError> {
 		let mut ids: Vec<Option<DictionaryEntryId>> = vec![None; self.literals.len()];
 		let mut by_dictionary: HashMap<DictionaryId, Vec<usize>> = HashMap::new();
 		for (slot, (index, _)) in self.literals.iter().enumerate() {
@@ -174,53 +254,47 @@ impl DictionaryBinding {
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(BoundLiterals {
-			dictionaries,
 			ids,
 		})
 	}
 
-	pub(crate) fn columns<T: Resolve + ?Sized>(
+	fn rows<T: Resolve + ?Sized>(
 		&self,
 		txn: &mut T,
+		dictionaries: &HashMap<usize, Dictionary>,
 		literals: &BoundLiterals,
-		columns: &RecordBatch,
-	) -> Result<RecordBatch, ValueError> {
-		if self.ids.is_empty() && self.literals.is_empty() && self.decoded.is_empty() {
-			return Ok(columns.clone());
+		rows: &[Row],
+	) -> Result<Vec<Row>, ValueError> {
+		if self.literals.is_empty() && self.decoded.is_empty() {
+			return Ok(rows.to_vec());
 		}
-		let mut fields: Vec<(FieldRef, ArrayRef)> =
-			columns.schema_ref().fields().iter().cloned().zip(columns.columns().iter().cloned()).collect();
-		let mut appended: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(self.ids.len() + self.literals.len());
-		for (slot, index) in self.ids.iter().enumerate() {
-			let (field, array) = &fields[*index];
-			appended.push((Arc::new(field.as_ref().clone().with_name(id_name(slot))), array.clone()));
-		}
-		for (slot, ((index, _), id)) in self.literals.iter().zip(&literals.ids).enumerate() {
-			let mut builder = ColumnBuilder::with_capacity(ValueType::DictionaryId, columns.num_rows());
-			builder.set_dictionary_id(literals.dictionaries[index].id);
-			for _ in 0..columns.num_rows() {
-				builder.push(*id);
-			}
-			appended.push(builder.finish(&literal_name(slot)));
-		}
+		let free = self.first_free();
+		let mut decoded: Vec<Vec<Value>> = Vec::with_capacity(self.decoded.len());
 		for index in &self.decoded {
-			let dictionary = &literals.dictionaries[index];
-			let (field, array) = &fields[*index];
-			fields[*index] = decode_dictionary_ids(field, array, dictionary.value_type.clone(), |ids| {
-				txn.resolve(dictionary, ids)
-			})?;
+			let slot = self.layout.columns()[*index].slot;
+			let ids: Vec<Value> = rows.iter().map(|row| row.value(slot)).collect();
+			decoded.push(decode_ids(txn, &dictionaries[index], &ids)?);
 		}
-		fields.extend(appended);
-		batch(fields)
+		Ok(rows.iter()
+			.enumerate()
+			.map(|(at, row)| {
+				let (bases, mut overlay) = row.clone().into_parts();
+				overlay.resize(free, Value::none());
+				overlay.extend(decoded.iter().map(|values| values[at].clone()));
+				overlay.extend(literals.ids.iter().map(|id| Value::DictionaryId(*id)));
+				Row::new(bases, overlay)
+			})
+			.collect())
 	}
 
 	fn dictionary<T: Resolve + ?Sized>(&self, txn: &mut T, index: usize) -> Result<Dictionary, ValueError> {
-		let field = self.schema.field(index);
-		let id = from_field(field)?.dictionary_id.expect("a bound dictionary column carries its dictionary");
+		let column = &self.layout.columns()[index];
+		let id = dictionary_column(&column.field_type)
+			.expect("a bound dictionary column carries its dictionary");
 		txn.dictionary(id)?.ok_or_else(|| {
 			ValueError::from(FlowSinkError::DictionaryNotFound {
 				dictionary_id: format!("{:?}", id),
-				column: field.name().clone(),
+				column: column.name.clone(),
 			})
 		})
 	}
@@ -376,19 +450,6 @@ impl Binder<'_> {
 		};
 		synthetic(literal_name(slot))
 	}
-}
-
-fn dictionary_of(field: &FieldRef) -> Result<Option<DictionaryId>, ValueError> {
-	let field_type = from_field(field)?;
-	let bare = match field_type.value_type {
-		Some(ValueType::Option(inner)) => *inner,
-		Some(bare) => bare,
-		None => return Ok(None),
-	};
-	Ok(match bare {
-		ValueType::DictionaryId => field_type.dictionary_id,
-		_ => None,
-	})
 }
 
 fn text_constant(expression: &Expression) -> Option<Value> {

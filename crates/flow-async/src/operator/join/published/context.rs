@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	interface::change::Diff, internal_err, key::operator::state::group::GroupId, state::join::ContentVersion,
 };
-use reifydb_value::{
-	error::ValueError,
-	reifydb_assertions,
-	util::hash::Hash128,
-	value::{row_number::RowNumber, system_columns::require_row_numbers},
-};
+use reifydb_value::{error::ValueError, reifydb_assertions, util::hash::Hash128, value::row_number::RowNumber};
 
 use crate::operator::{
 	host::HostContext,
@@ -18,6 +13,7 @@ use crate::operator::{
 		Identity,
 		operator::JoinOperator,
 		published::{PublishedLedger, PublishedRight},
+		rows::SideRows,
 		store::Store,
 		strategy::{
 			UpdateKeys,
@@ -40,7 +36,7 @@ pub(crate) fn publish_joined(
 	host: &mut dyn HostContext,
 	ctx: &PublishedJoinContext,
 	key_hash: &Hash128,
-	left: &RecordBatch,
+	left: &SideRows,
 	left_indices: &[usize],
 	outer: bool,
 ) -> Result<Vec<Diff>, ValueError> {
@@ -48,7 +44,7 @@ pub(crate) fn publish_joined(
 		return Ok(Vec::new());
 	}
 	let group = ctx.right_store.group_of(key_hash);
-	let row_numbers = require_row_numbers(left)?;
+	let row_numbers = left.row_numbers()?;
 	let left_numbers: Vec<RowNumber> = left_indices.iter().map(|&idx| row_numbers[idx]).collect();
 
 	let mut diffs =
@@ -110,11 +106,11 @@ pub(crate) fn withdraw_joined(
 	host: &mut dyn HostContext,
 	ctx: &PublishedJoinContext,
 	key_hash: &Hash128,
-	left: &RecordBatch,
+	left: &SideRows,
 	left_idx: usize,
 ) -> Result<Vec<Diff>, ValueError> {
 	let group = ctx.right_store.group_of(key_hash);
-	let left_number = require_row_numbers(left)?[left_idx];
+	let left_number = left.row_numbers()?[left_idx];
 	let mut withdrawals = Vec::new();
 	let mut block = Vec::new();
 	for entry in ctx.ledger.published(host, group, left_number)? {
@@ -183,8 +179,8 @@ pub(crate) fn resync_joined(
 	host: &mut dyn HostContext,
 	ctx: &PublishedJoinContext,
 	keys: UpdateKeys,
-	pre: &RecordBatch,
-	post: &RecordBatch,
+	pre: &SideRows,
+	post: &SideRows,
 	left_idx: usize,
 	outer: bool,
 ) -> Result<Vec<Diff>, ValueError> {
@@ -197,16 +193,16 @@ pub(crate) fn publish_slot(
 	host: &mut dyn HostContext,
 	ctx: &PublishedJoinContext,
 	key_hash: &Hash128,
-	left: &RecordBatch,
+	left: &SideRows,
 	left_indices: &[usize],
 	outer: bool,
 	reuse: Option<RowNumber>,
-) -> Result<Option<RecordBatch>, ValueError> {
+) -> Result<Option<Vec<Row>>, ValueError> {
 	if left_indices.is_empty() {
 		return Ok(None);
 	}
 	let group = ctx.right_store.group_of(key_hash);
-	let row_numbers = require_row_numbers(left)?;
+	let row_numbers = left.row_numbers()?;
 	let left_numbers: Vec<RowNumber> = left_indices.iter().map(|&idx| row_numbers[idx]).collect();
 
 	let Some((number, content, slot)) = winning_right_row(host, ctx.right_store, group)? else {
@@ -233,10 +229,10 @@ pub(crate) fn withdraw_slot(
 	host: &mut dyn HostContext,
 	ctx: &PublishedJoinContext,
 	group: GroupId,
-	left: &RecordBatch,
+	left: &SideRows,
 	left_idx: usize,
-) -> Result<Option<(RecordBatch, RowNumber)>, ValueError> {
-	let left_number = require_row_numbers(left)?[left_idx];
+) -> Result<Option<(Vec<Row>, RowNumber)>, ValueError> {
+	let left_number = left.row_numbers()?[left_idx];
 	for entry in ctx.ledger.published(host, group, left_number)? {
 		let right_number = match entry.right {
 			PublishedRight::Unmatched => {
@@ -278,7 +274,7 @@ pub(crate) fn current_published_slot(
 	ctx: &PublishedJoinContext,
 	group: GroupId,
 	left: RowNumber,
-) -> Result<Option<(RecordBatch, RowNumber)>, ValueError> {
+) -> Result<Option<(SideRows, RowNumber)>, ValueError> {
 	let Some((number, content, slot)) = winning_right_row(host, ctx.right_store, group)? else {
 		return Ok(None);
 	};

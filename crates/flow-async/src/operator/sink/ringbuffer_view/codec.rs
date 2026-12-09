@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
+	layout::RowLayout,
 	operator::state::{decode, encode},
 	pod::EncodedPodRow,
 	ringbuffer::EncodedRingBufferRow,
+	view::Row,
 };
-use reifydb_core::value::batch::select::take_rows;
+use reifydb_core::internal_error;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
-	value::system_columns::{require_row_numbers, sequences},
+	value::{Value, system_columns::SystemColumn},
 };
 
 use crate::error::FlowAsyncError;
@@ -52,17 +54,19 @@ pub(crate) fn decode_i64(row: &EncodedPodRow, state: &'static str) -> Result<i64
 	})
 }
 
-pub(crate) fn sequence_ordered_runs(batches: &[RecordBatch]) -> Result<Vec<RecordBatch>, ValueError> {
-	let mut by_sequence: Vec<Vec<u64>> = Vec::with_capacity(batches.len());
-	for batch in batches {
-		by_sequence.push(sequences(batch)?.to_vec());
+pub(crate) fn sequence_ordered_runs(layout: &RowLayout, batches: &[Vec<Row>]) -> Result<Vec<Vec<Row>>, ValueError> {
+	let mut by_sequence: Vec<Option<Vec<u64>>> = Vec::with_capacity(batches.len());
+	for rows in batches {
+		by_sequence.push(stamps_of(layout, rows, SystemColumn::Sequence)?);
 	}
-	let keyed = match by_sequence.iter().zip(batches).all(|(keys, batch)| keys.len() == batch.num_rows()) {
-		true => by_sequence,
+	let keyed: Vec<Vec<u64>> = match by_sequence.iter().all(Option::is_some) {
+		true => by_sequence.into_iter().flatten().collect(),
 		false => {
 			let mut by_row = Vec::with_capacity(batches.len());
-			for batch in batches {
-				by_row.push(require_row_numbers(batch)?.iter().map(|row| row.0).collect::<Vec<u64>>());
+			for rows in batches {
+				by_row.push(stamps_of(layout, rows, SystemColumn::RowNumbers)?.ok_or_else(|| {
+					internal_error!("system column {} is missing", SystemColumn::RowNumbers.name())
+				})?);
 			}
 			by_row
 		}
@@ -80,11 +84,27 @@ pub(crate) fn sequence_ordered_runs(batches: &[RecordBatch]) -> Result<Vec<Recor
 			.iter()
 			.position(|&(_, idx, _)| idx != batch_idx)
 			.map_or(rows.len(), |len| start + len);
-		let picks: Vec<usize> = rows[start..end].iter().map(|&(_, _, row_idx)| row_idx).collect();
-		runs.push(take_rows(&batches[batch_idx], &picks)?);
+		runs.push(rows[start..end]
+			.iter()
+			.map(|&(_, _, row_idx)| batches[batch_idx][row_idx].clone())
+			.collect());
 		start = end;
 	}
 	Ok(runs)
+}
+
+fn stamps_of(layout: &RowLayout, rows: &[Row], column: SystemColumn) -> Result<Option<Vec<u64>>, ValueError> {
+	let layout = rows_layout(layout, rows)?;
+	let Some(slot) = layout.columns().iter().find(|found| found.name == column.name()).map(|found| found.slot)
+	else {
+		return Ok(None);
+	};
+	Ok(rows.iter()
+		.map(|row| match row.value(slot) {
+			Value::Uint64(stamp) => Some(stamp),
+			_ => None,
+		})
+		.collect())
 }
 
 pub(crate) fn with_sequence(bytes: EncodedBytes, sequence: u64) -> EncodedBytes {

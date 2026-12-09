@@ -665,3 +665,35 @@ fn test_any_field_stores_wrapped_none_nested_option_duration() {
 		other => panic!("expected Value::Any, got {other:?}"),
 	}
 }
+
+#[test]
+fn test_negative_zero_float_reads_back_as_positive_zero() {
+	// A row must never hand out -0.0, otherwise equal values get different sort and hash keys.
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Float64]);
+	let mut row = shape.allocate_pod();
+
+	shape.set::<f32>(&mut row, 0, -0.0f32);
+	shape.set::<f64>(&mut row, 1, -0.0f64);
+
+	match shape.get_value(&row, 0) {
+		Value::Float32(v) => assert_eq!(v.value().to_bits(), 0.0f32.to_bits()),
+		other => panic!("expected Value::Float32, got {other:?}"),
+	}
+	match shape.get_value(&row, 1) {
+		Value::Float64(v) => assert_eq!(v.value().to_bits(), 0.0f64.to_bits()),
+		other => panic!("expected Value::Float64, got {other:?}"),
+	}
+}
+
+#[test]
+fn test_nan_float_reads_back_as_none() {
+	// A row must never hand out NaN, otherwise a value would not equal itself.
+	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Float32, ValueType::Float64]);
+	let mut row = shape.allocate_pod();
+
+	shape.set::<f32>(&mut row, 0, f32::NAN);
+	shape.set::<f64>(&mut row, 1, f64::NAN);
+
+	assert!(matches!(shape.get_value(&row, 0), Value::None { .. }), "f32 NaN must read as none");
+	assert!(matches!(shape.get_value(&row, 1), Value::None { .. }), "f64 NaN must read as none");
+}

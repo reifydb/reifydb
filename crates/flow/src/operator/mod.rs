@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::{FieldRef, SchemaRef};
-use reifydb_core::{
-	interface::catalog::flow::OperatorId,
-	value::batch::{batch, empty_batch},
+use arrow_array::RecordBatch;
+use arrow_schema::SchemaRef;
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{OVERLAY_INLINE_CAP, Row, RowSlot},
 };
-use reifydb_evaluate::expression::context::EvalContext;
-use reifydb_routine_abi::registry::Routines;
+use reifydb_core::{
+	interface::{
+		catalog::flow::OperatorId,
+		change::{BatchChange, Change},
+	},
+	internal_error,
+	value::batch::empty_batch,
+};
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
+use reifydb_routine_abi::{registry::Routines, value_call::from_batch_change};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
-	value::system_columns::{SystemColumn, is_system_field, keep_system_columns},
+	value::{Value, system_columns::SystemColumn},
 };
+use smallvec::SmallVec;
 
 use crate::{context::FlowContext, error::FlowGraphError};
 
@@ -56,28 +65,76 @@ pub fn schema_context<'a>(
 	}
 }
 
+pub fn rows_change(change: BatchChange, layout: Option<RowLayout>) -> Result<Change, ValueError> {
+	match layout {
+		Some(layout) => from_batch_change(change, &layout),
+		None if change.diffs.is_empty() => Ok(Change {
+			origin: change.origin,
+			diffs: Default::default(),
+			version: change.version,
+			changed_at: change.changed_at,
+		}),
+		None => Err(internal_error!("rows from {:?} have no output layout", change.origin)),
+	}
+}
+
+pub(crate) fn schema_input_layout(
+	parent: Option<&SchemaRef>,
+	system: &[SystemColumn],
+) -> Result<Option<RowLayout>, ValueError> {
+	match parent {
+		Some(schema) => Ok(Some(RowLayout::from_schema(schema)?.with_system_columns(system.iter().copied())?)),
+		None => Ok(None),
+	}
+}
+
 pub(crate) fn forwarded(system: &[SystemColumn]) -> Vec<SystemColumn> {
 	system.iter().copied().filter(|column| FORWARDED_SYSTEM_COLUMNS.contains(column)).collect()
 }
 
-pub(crate) fn forward_system_columns(batch: &RecordBatch) -> Result<RecordBatch, ValueError> {
-	keep_system_columns(batch, &FORWARDED_SYSTEM_COLUMNS)
-}
-
-pub fn with_system_columns_of(
-	mut columns: Vec<(FieldRef, ArrayRef)>,
-	from: &RecordBatch,
-) -> Result<RecordBatch, ValueError> {
-	columns.extend(from
-		.schema_ref()
-		.fields()
-		.iter()
-		.zip(from.columns())
-		.filter(|(field, _)| is_system_field(field))
-		.map(|(field, array)| (field.clone(), array.clone())));
-	batch(columns)
-}
-
 pub fn first_input(inputs: &[OperatorId]) -> Result<OperatorId, ValueError> {
 	inputs.first().copied().ok_or_else(|| ValueError::from(FlowGraphError::MissingInputEdge))
+}
+
+pub(crate) fn project_rows(
+	layout: &RowLayout,
+	rows: &[Row],
+	bound: &[Row],
+	exprs: &[RowExpr],
+	keep_user: bool,
+	system: &[SystemColumn],
+	statement: &StatementContext,
+) -> Result<Vec<Row>, ValueError> {
+	let user: Vec<RowSlot> = match keep_user {
+		true => layout.user_columns().map(|column| column.slot).collect(),
+		false => Vec::new(),
+	};
+	let stamps: Vec<(Option<RowSlot>, SystemColumn)> = system
+		.iter()
+		.map(|column| {
+			(
+				layout.columns()
+					.iter()
+					.find(|found| found.name == column.name())
+					.map(|found| found.slot),
+				*column,
+			)
+		})
+		.collect();
+	rows.iter()
+		.zip(bound)
+		.map(|(row, extended)| {
+			let mut values: SmallVec<[Value; OVERLAY_INLINE_CAP]> =
+				SmallVec::with_capacity(user.len() + exprs.len() + stamps.len());
+			values.extend(user.iter().map(|slot| row.value(*slot)));
+			for expr in exprs {
+				values.push(expr.eval(extended, statement)?);
+			}
+			values.extend(stamps.iter().map(|(slot, column)| match slot {
+				Some(slot) => row.value(*slot),
+				None => Value::none_of(column.ty()),
+			}));
+			Ok(Row::new(SmallVec::new(), values))
+		})
+		.collect()
 }

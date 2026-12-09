@@ -1,160 +1,254 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, mem::take, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	error::diagnostic::operation::aggregate_group_by_unkeyable, value::column::key::extend_value_bytes,
+use postcard::to_extend;
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
 };
-use reifydb_evaluate::tree::ResolvedExpr;
+use reifydb_core::{error::diagnostic::operation::aggregate_group_by_unkeyable, internal_err, internal_error};
+use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_flow::aggregate::SlotKind;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	util::hash::{Hash128, xxh3_128},
 	value::{
-		Value,
-		column_view::{ColumnView, ViewData},
-		system_columns::column_view,
-		value_type::ValueType,
+		Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 	},
 };
 
 use crate::{
 	operator::aggregation::core::{
 		Aggregation, BatchGroups, SlotColumn, SlotColumns, SlotInput, SlotViews, check_digest_input,
-		first_seen_values,
 	},
 	window::{coord::ByDateTime, span::WindowSpan},
 };
 
+pub struct BoundInput {
+	group_by: Vec<(RowExpr, Option<ValueType>)>,
+	slot_args: Vec<RowExpr>,
+	columns: Vec<Option<RowSlot>>,
+	row_numbers: Option<RowSlot>,
+	times: Option<RowSlot>,
+}
+
+fn stamp_slot(layout: &RowLayout, column: SystemColumn) -> Option<RowSlot> {
+	layout.columns().iter().find(|found| found.name == column.name()).map(|found| found.slot)
+}
+
+fn missing_stamp(column: SystemColumn) -> ValueError {
+	internal_error!("system column {} is missing", column.name())
+}
+
+impl BoundInput {
+	pub fn row_numbers(&self, rows: &[Row]) -> Result<Vec<RowNumber>, ValueError> {
+		if rows.is_empty() {
+			return Ok(Vec::new());
+		}
+		let slot = self.row_numbers.ok_or_else(|| missing_stamp(SystemColumn::RowNumbers))?;
+		rows.iter()
+			.map(|row| match row.value(slot) {
+				Value::Uint64(number) => Ok(RowNumber(number)),
+				other => internal_err!("system column #row_number holds {:?}", other),
+			})
+			.collect()
+	}
+
+	pub fn optional_row_numbers(&self, rows: &[Row]) -> Vec<Option<RowNumber>> {
+		rows.iter()
+			.map(|row| match self.row_numbers.map(|slot| row.value(slot)) {
+				Some(Value::Uint64(number)) => Some(RowNumber(number)),
+				_ => None,
+			})
+			.collect()
+	}
+
+	pub fn times(&self, rows: &[Row]) -> Vec<Option<DateTime>> {
+		rows.iter()
+			.map(|row| match self.times.map(|slot| row.value(slot)) {
+				Some(Value::DateTime(time)) => Some(time),
+				_ => None,
+			})
+			.collect()
+	}
+
+	pub fn required_times(&self, rows: &[Row]) -> Result<Vec<DateTime>, ValueError> {
+		if rows.is_empty() {
+			return Ok(Vec::new());
+		}
+		let slot = self.times.ok_or_else(|| missing_stamp(SystemColumn::Time))?;
+		rows.iter()
+			.map(|row| match row.value(slot) {
+				Value::DateTime(time) => Ok(time),
+				Value::None {
+					..
+				} => Ok(DateTime::default()),
+				other => internal_err!("system column #time holds {:?}", other),
+			})
+			.collect()
+	}
+}
+
+fn unkeyable(expr: &RowExpr, ty: ValueType) -> ValueError {
+	ValueError(Box::new(aggregate_group_by_unkeyable(Fragment::internal(expr.name()), ty)))
+}
+
 impl Aggregation {
-	pub fn compute_groups(&self, columns: &RecordBatch) -> Result<BatchGroups, ValueError> {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
+	pub fn bind_input(&self, layout: &RowLayout) -> Result<BoundInput, ValueError> {
+		let session = self.eval_session();
+		let group_by =
+			self.group_by
+				.iter()
+				.map(|expression| {
+					let expr = RowExpr::bind(expression, layout, &session)?;
+					let declared = expr.field_type()?.value_type.filter(|value_type| {
+						!matches!(value_type.inner_type(), ValueType::Any)
+					});
+					if let Some(declared) = &declared
+						&& !declared.is_scalar()
+					{
+						return Err(unkeyable(&expr, declared.clone()));
+					}
+					let base = declared.map(|declared| declared.inner_type().clone());
+					Ok((expr, base))
+				})
+				.collect::<Result<Vec<_>, ValueError>>()?;
+		let slot_args = self
+			.slot_args
+			.iter()
+			.map(|expression| RowExpr::bind(expression, layout, &session))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		let columns = self
+			.slot_inputs
+			.iter()
+			.map(|input| match input {
+				SlotInput::Column(name) => layout
+					.columns()
+					.iter()
+					.find(|found| &found.name == name)
+					.map(|found| found.slot),
+				_ => None,
+			})
+			.collect();
+		Ok(BoundInput {
+			group_by,
+			slot_args,
+			columns,
+			row_numbers: stamp_slot(layout, SystemColumn::RowNumbers),
+			times: stamp_slot(layout, SystemColumn::Time),
+		})
+	}
+
+	pub fn compute_groups(&self, input: &BoundInput, rows: &[Row]) -> Result<BatchGroups, ValueError> {
+		if rows.is_empty() {
 			return Ok(BatchGroups::default());
 		}
-		if self.lowered_group_by.is_empty() {
+		if input.group_by.is_empty() {
 			let hash = Hash128::from(0u128);
 			return Ok(BatchGroups {
-				hashes: vec![hash; row_count],
+				hashes: vec![hash; rows.len()],
 				values: HashMap::from([(hash, Vec::new())]),
 			});
 		}
-
-		let session = self.eval_session();
-		let exec_ctx = session.with_eval(columns.clone(), row_count);
-		let mut group_columns: Vec<(FieldRef, ArrayRef)> = Vec::new();
-		for column in ResolvedExpr::evaluate_each(&exec_ctx, &self.lowered_group_by.iter().collect::<Vec<_>>())?
-		{
-			let ty = ColumnView::try_from(&column)?.get_type();
-			if !ty.is_scalar() {
-				return Err(ValueError(Box::new(aggregate_group_by_unkeyable(
-					Fragment::internal(column.0.name()),
-					ty,
-				))));
+		let mut hashes = Vec::with_capacity(rows.len());
+		let mut values: HashMap<Hash128, Vec<Value>> = HashMap::new();
+		for row in rows {
+			let mut bytes = Vec::new();
+			let mut group = Vec::with_capacity(input.group_by.len());
+			for (expr, base) in &input.group_by {
+				let value = expr.eval(row, &self.statement)?;
+				let keyed = match (&value, base) {
+					(
+						Value::None {
+							..
+						},
+						Some(base),
+					) => Value::None {
+						inner: base.clone(),
+					},
+					(
+						Value::None {
+							..
+						},
+						None,
+					) => value.clone(),
+					(present, Some(_)) => present.clone(),
+					(present, None) => {
+						let ty = present.get_type();
+						if !ty.is_scalar() {
+							return Err(unkeyable(expr, ty));
+						}
+						present.clone()
+					}
+				};
+				bytes = to_extend(&keyed, take(&mut bytes)).expect("value postcard is total");
+				group.push(value);
 			}
-			group_columns.push(column);
+			let hash = xxh3_128(&bytes);
+			values.entry(hash).or_insert(group);
+			hashes.push(hash);
 		}
-		let group_views =
-			group_columns.iter().map(ColumnView::try_from).collect::<Result<Vec<_>, ValueError>>()?;
-
-		let mut rows = vec![Vec::new(); row_count];
-		for view in &group_views {
-			extend_value_bytes(view, &mut rows)?;
-		}
-		let hashes: Vec<Hash128> = rows.iter().map(|bytes| xxh3_128(bytes)).collect();
-		let values = first_seen_values(&group_views, &hashes);
 		Ok(BatchGroups {
 			hashes,
 			values,
 		})
 	}
 
-	pub fn evaluate_slot_inputs(&self, columns: &RecordBatch) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
-		let mut out = Vec::with_capacity(self.lowered_slot_args.len());
-		if !self.lowered_slot_args.is_empty() {
-			let row_count = columns.num_rows();
-			let session = self.eval_session();
-			let exec_ctx = session.with_eval(columns.clone(), row_count);
-			out = ResolvedExpr::evaluate_each(
-				&exec_ctx,
-				&self.lowered_slot_args.iter().collect::<Vec<_>>(),
-			)?;
+	pub fn slot_views(&self, input: &BoundInput, rows: &[Row]) -> Result<SlotViews, ValueError> {
+		if rows.is_empty() {
+			return Ok(SlotViews(Arc::new(SlotColumns(Vec::new()))));
 		}
-		self.check_digest_inputs(columns, &out)?;
-		Ok(out)
+		let mut args: Vec<Option<Vec<Value>>> = input
+			.slot_args
+			.iter()
+			.map(|expr| rows.iter().map(|row| expr.eval(row, &self.statement)).collect())
+			.collect::<Result<Vec<Vec<Value>>, ValueError>>()?
+			.into_iter()
+			.map(Some)
+			.collect();
+		let slots = self
+			.slot_inputs
+			.iter()
+			.zip(&input.columns)
+			.map(|(slot_input, column)| match slot_input {
+				SlotInput::Star => SlotColumn::Absent,
+				SlotInput::Column(_) => match column {
+					Some(slot) => {
+						SlotColumn::Values(rows.iter().map(|row| row.value(*slot)).collect())
+					}
+					None => SlotColumn::Absent,
+				},
+				SlotInput::Expr(index) => match args.get_mut(*index).and_then(Option::take) {
+					Some(values) => SlotColumn::Values(values),
+					None => SlotColumn::Absent,
+				},
+				SlotInput::EventTime => SlotColumn::EventTime,
+			})
+			.collect::<Vec<_>>();
+		self.check_digest_inputs(&slots)?;
+		Ok(SlotViews(Arc::new(SlotColumns(slots))))
 	}
 
-	fn check_digest_inputs(
-		&self,
-		columns: &RecordBatch,
-		slot_cols: &[(FieldRef, ArrayRef)],
-	) -> Result<(), ValueError> {
+	fn check_digest_inputs(&self, slots: &[SlotColumn]) -> Result<(), ValueError> {
 		let Some(kinds) = &self.slot_kinds else {
 			return Ok(());
 		};
-		for (slot, (kind, input)) in kinds.iter().zip(self.slot_inputs.iter()).enumerate() {
+		for (slot, (kind, column)) in kinds.iter().zip(slots).enumerate() {
 			let SlotKind::Digest {
 				accuracy,
 			} = kind
 			else {
 				continue;
 			};
-			let data = match input {
-				SlotInput::Column(name) => match column_view(columns, name)? {
-					Some(column) => column,
-					None => continue,
-				},
-				SlotInput::Expr(idx) => ColumnView::try_from(&slot_cols[*idx])?,
-				SlotInput::Star | SlotInput::EventTime => continue,
+			let SlotColumn::Values(values) = column else {
+				continue;
 			};
-			check_digest_input(self.digests.function_written(slot), *accuracy, &data)?;
+			check_digest_input(self.digests.function_written(slot), *accuracy, values)?;
 		}
 		Ok(())
-	}
-
-	pub fn slot_views(
-		&self,
-		columns: &RecordBatch,
-		slot_cols: &[(FieldRef, ArrayRef)],
-	) -> Result<SlotViews, ValueError> {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
-			return Ok(SlotViews(Arc::new(SlotColumns(Vec::new()))));
-		}
-		let array = |(field, array): (FieldRef, ArrayRef)| -> Result<SlotColumn, ValueError> {
-			let typed = match ColumnView::try_from((&array, field.as_ref()))?.data {
-				ViewData::Float64(a) => Some(SlotColumn::Float64(a.clone())),
-				ViewData::Int8(a) => Some(SlotColumn::Int8(a.clone())),
-				ViewData::Int16(a) => Some(SlotColumn::Int16(a.clone())),
-				ViewData::Int32(a) => Some(SlotColumn::Int32(a.clone())),
-				ViewData::Int64(a) => Some(SlotColumn::Int64(a.clone())),
-				ViewData::Int128(a) => Some(SlotColumn::Int128(a.clone())),
-				_ => None,
-			};
-			Ok(typed.unwrap_or(SlotColumn::Array(field, array)))
-		};
-		let slots = self
-			.slot_inputs
-			.iter()
-			.map(|input| -> Result<SlotColumn, ValueError> {
-				match input {
-					SlotInput::Star => Ok(SlotColumn::Absent),
-					SlotInput::Column(name) => match columns.schema_ref().fields().find(name) {
-						Some((index, field)) => {
-							array((field.clone(), columns.column(index).clone()))
-						}
-						None => Ok(SlotColumn::Absent),
-					},
-					SlotInput::Expr(idx) => array(slot_cols[*idx].clone()),
-					SlotInput::EventTime => Ok(SlotColumn::EventTime),
-				}
-			})
-			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok(SlotViews(Arc::new(SlotColumns(slots))))
 	}
 
 	pub(crate) fn span_slot_values(

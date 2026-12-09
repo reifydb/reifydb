@@ -3,7 +3,7 @@
 
 use std::{num::NonZeroU64, sync::Arc};
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{common::CommitVersion, interface::catalog::object::ObjectId};
 use reifydb_value::{error::ValueError, value::partition::ScanPartitions};
 
@@ -108,7 +108,7 @@ impl<S: Scan> Scan for TestingScan<S> {
 		Ok(())
 	}
 
-	fn next(&mut self) -> Result<Option<RecordBatch>, ValueError> {
+	fn next(&mut self) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError> {
 		self.call();
 		let Some(source) = self.opened else {
 			panic!("testing scan pulled before any source was opened");

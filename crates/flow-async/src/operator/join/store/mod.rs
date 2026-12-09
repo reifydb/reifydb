@@ -22,7 +22,7 @@ use reifydb_core::{
 use reifydb_value::{
 	error::ValueError,
 	util::{cowvec::CowVec, hash::Hash128},
-	value::row_number::RowNumber,
+	value::{row_number::RowNumber, value_type::ValueType},
 };
 use tracing::instrument;
 
@@ -35,13 +35,19 @@ pub(crate) fn body_bytes(row: &EncodedPodRow) -> EncodedBytes {
 
 pub(crate) struct Store {
 	side: JoinSide,
+	enums: Vec<(String, ValueType)>,
 }
 
 impl Store {
-	pub(crate) fn new(side: JoinSide) -> Self {
+	pub(crate) fn new(side: JoinSide, enums: Vec<(String, ValueType)>) -> Self {
 		Self {
 			side,
+			enums,
 		}
+	}
+
+	pub(crate) fn enum_type(&self, name: &str) -> Option<&ValueType> {
+		self.enums.iter().find(|(column, _)| column == name).map(|(_, value_type)| value_type)
 	}
 
 	pub(crate) fn side(&self) -> JoinSide {

@@ -10,9 +10,9 @@ use reifydb_value::{
 
 use crate::interface::{
 	change::{ChangeOrigin, Diff},
-	consolidate::{all_row_keyed, diff_is_row_keyed, key_rows, kind_bit, kind_rank},
+	consolidate::{RowKey, all_row_keyed, diff_is_row_keyed, key_rows, kind_bit, kind_rank},
 };
-pub(crate) fn has_foldable_overlap(diffs: &[Diff]) -> Result<bool, ValueError> {
+pub(crate) fn has_foldable_overlap(diffs: &[Diff], key: RowKey<'_>) -> Result<bool, ValueError> {
 	let mut first_kind: Option<DiffType> = None;
 	let mut mixed = false;
 	let mut updates = 0usize;
@@ -35,13 +35,13 @@ pub(crate) fn has_foldable_overlap(diffs: &[Diff]) -> Result<bool, ValueError> {
 			Some(_) => {}
 		}
 	}
-	if !mixed && updates < 2 && !any_update_repeats_a_row(diffs)? {
+	if !mixed && updates < 2 && !any_update_repeats_a_row(diffs, key)? {
 		return Ok(false);
 	}
-	if !all_row_keyed(diffs.iter().filter(|diff| diff.row_count() > 0))? {
+	if !all_row_keyed(diffs.iter().filter(|diff| diff.row_count() > 0), key)? {
 		return Ok(false);
 	}
-	if !foldable_ranges_meet(diffs)? {
+	if !foldable_ranges_meet(diffs, key)? {
 		return Ok(false);
 	}
 	let mut seen: HashMap<(Option<&ChangeOrigin>, RowNumber), u8> = HashMap::new();
@@ -51,7 +51,7 @@ pub(crate) fn has_foldable_overlap(diffs: &[Diff]) -> Result<bool, ValueError> {
 		}
 		let bit = kind_bit(diff.kind());
 		let origin = diff.origin();
-		for &row in key_rows(diff)? {
+		for row in key_rows(diff, key)? {
 			let mask = seen.entry((origin, row)).or_insert(0);
 			if *mask & !bit != 0 || (*mask & bit != 0 && diff.kind() == DiffType::Update) {
 				return Ok(true);
@@ -62,12 +62,12 @@ pub(crate) fn has_foldable_overlap(diffs: &[Diff]) -> Result<bool, ValueError> {
 	Ok(false)
 }
 
-fn any_update_repeats_a_row(diffs: &[Diff]) -> Result<bool, ValueError> {
+fn any_update_repeats_a_row(diffs: &[Diff], key: RowKey<'_>) -> Result<bool, ValueError> {
 	for diff in diffs {
 		if diff.kind() == DiffType::Update
 			&& diff.row_count() > 1
-			&& diff_is_row_keyed(diff)?
-			&& repeats_a_row(key_rows(diff)?)
+			&& diff_is_row_keyed(diff, key)?
+			&& repeats_a_row(&key_rows(diff, key)?)
 		{
 			return Ok(true);
 		}
@@ -82,7 +82,7 @@ fn repeats_a_row(rows: &[RowNumber]) -> bool {
 
 type KindRanges<'a> = (Option<&'a ChangeOrigin>, [Option<(RowNumber, RowNumber)>; 3]);
 
-fn foldable_ranges_meet(diffs: &[Diff]) -> Result<bool, ValueError> {
+fn foldable_ranges_meet(diffs: &[Diff], key: RowKey<'_>) -> Result<bool, ValueError> {
 	let mut first: Option<KindRanges> = None;
 	let mut rest: Vec<KindRanges> = Vec::new();
 	for diff in diffs {
@@ -90,8 +90,8 @@ fn foldable_ranges_meet(diffs: &[Diff]) -> Result<bool, ValueError> {
 			continue;
 		}
 		let origin = diff.origin();
-		let rows = key_rows(diff)?;
-		if diff.kind() == DiffType::Update && repeats_a_row(rows) {
+		let rows = key_rows(diff, key)?;
+		if diff.kind() == DiffType::Update && repeats_a_row(&rows) {
 			return Ok(true);
 		}
 		let (_, ranges) = if first.as_ref().is_none_or(|(head, _)| *head == origin) {

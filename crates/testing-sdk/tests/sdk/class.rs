@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{shape::RowShapeField, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, OperatorClass, WindowKind, WindowSize},
 	interface::{
@@ -22,12 +22,14 @@ use reifydb_sdk::{
 		view::ChangeView,
 	},
 };
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
-use reifydb_testing_sdk::in_process::harness::InProcessOperatorHarnessBuilder;
+use reifydb_testing_sdk::{
+	builders::{TestChangeBuilder, TestOperatorRowBuilder},
+	in_process::harness::InProcessOperatorHarnessBuilder,
+};
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::{at_millis, secs},
-	value::{Value, system_columns::SystemColumn, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 struct NostateProbe;
@@ -236,21 +238,13 @@ fn an_unmanaged_operator_accepts_a_drop_and_refuses_a_forget_next_to_it() {
 	assert!(err.to_string().contains("FLOW_080"), "expected FLOW_080, got: {err}");
 }
 
-fn timed_row(number: u64) -> RecordBatch {
-	let layout = layout_of(&[
-		("k", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
-	let rows = rows_of(
-		&layout,
-		vec![vec![
-			("k", Value::Int32(number as i32)),
-			(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
-			(SystemColumn::Time.name(), Value::DateTime(at_millis(1_000))),
-		]],
-	);
-	batch_of(&layout, &rows)
+fn timed_row(number: u64) -> Vec<Row> {
+	let row = TestOperatorRowBuilder::new(number)
+		.with_values(vec![Value::Int32(number as i32)])
+		.with_fields(vec![RowShapeField::unconstrained("k", ValueType::Int32)])
+		.with_time(at_millis(1_000))
+		.build();
+	TestChangeBuilder::new().insert(row).build().diffs[0].post().expect("post").to_vec()
 }
 
 #[test]

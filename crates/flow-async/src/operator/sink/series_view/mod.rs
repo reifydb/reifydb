@@ -3,17 +3,18 @@
 
 use std::collections::HashMap;
 
-use arrow_array::RecordBatch;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
 		bytes::EncodedBytes,
+		layout::RowLayout,
 		shape::{RowFamily, RowShape},
+		view::Row,
 	},
 };
 use reifydb_core::{
 	interface::{
-		catalog::{flow::OperatorId, series::SeriesKey, storage::StorageId, view::View},
+		catalog::{column::view_layout, flow::OperatorId, series::SeriesKey, storage::StorageId, view::View},
 		change::{Change, Diff},
 		flow::OperatorCapability,
 		resolved::view::ResolvedView,
@@ -23,17 +24,14 @@ use reifydb_core::{
 };
 use reifydb_flow::{
 	error::FlowSinkError,
-	operator::{
-		sink::{
-			RowWrite, RowWrites, SourceRowEncoder, coerce_columns,
-			partition::{partition_batch, resolve_partitions_flow},
-			shape_field_columns, stored_created_at,
-			table::{
-				dictionary_encode_view_columns, dictionary_lookup_partition_columns,
-				dictionary_lookup_view_columns,
-			},
+	operator::sink::{
+		RowWrite, RowWrites, SinkRows, encode_rows,
+		partition::{partition_rows, resolve_partitions_flow},
+		sink_rows, stored_created_at,
+		table::{
+			dictionary_encode_view_columns, dictionary_lookup_partition_columns,
+			dictionary_lookup_view_columns,
 		},
-		source::decode_change_keeping,
 	},
 	txn::Emit,
 	writer::series::{FlowSeriesWriter, SeriesRowAddress},
@@ -42,17 +40,11 @@ use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{
-		Value,
-		column_view::ColumnView,
-		partition::Partition,
-		system_columns::{SystemColumn, column_view, created_at, require_row_numbers},
-		value_type::ValueType,
-	},
+	value::{Value, datetime::DateTime, partition::Partition, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
-use super::{DurableSink, row_ttl::RowTtl};
+use super::{DurableSink, decoded_input, row_ttl::RowTtl};
 use crate::{operator::TimedOutput, timer::Timer, transaction::deferred::DeferredTransaction};
 
 pub struct SinkSeriesViewOperator {
@@ -65,6 +57,7 @@ pub struct SinkSeriesViewOperator {
 	verified_partitions: HashMap<Partition, Vec<Value>>,
 	row_ttl: Option<RowTtl>,
 	runtime_context: RuntimeContext,
+	input_layout: Option<RowLayout>,
 }
 
 impl SinkSeriesViewOperator {
@@ -88,7 +81,13 @@ impl SinkSeriesViewOperator {
 			verified_partitions: HashMap::new(),
 			row_ttl: None,
 			runtime_context,
+			input_layout: None,
 		}
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
 	}
 
 	pub fn with_row_ttl(mut self, row_ttl: RowTtl) -> Self {
@@ -112,32 +111,31 @@ impl SinkSeriesViewOperator {
 		}
 	}
 
-	fn series_key_view<'a>(&self, columns: &'a RecordBatch) -> Result<Option<ColumnView<'a>>, ValueError> {
+	fn series_keys(&self, view: &View, layout: &RowLayout, rows: &SinkRows) -> Vec<Option<u64>> {
 		let key_column = self.key.column();
 		if key_column.is_empty() {
-			return column_view(columns, SystemColumn::Time.name());
+			return (0..rows.len())
+				.map(|row_idx| match rows.stamp(row_idx, SystemColumn::Time) {
+					Some(Value::DateTime(at)) => self.key.key_to_u64(Value::DateTime(*at)),
+					_ => None,
+				})
+				.collect();
 		}
 		reifydb_assertions! {
 			assert!(
-				columns.schema_ref().fields().iter().any(|field| field.name() == key_column),
+				layout.columns().iter().any(|column| column.name == key_column),
 				"the series key column '{key_column}' must reach the sink for every row of \
 				 view '{}'; without it every row collapses onto a single key and overwrites \
 				 its predecessor",
-				self.view.def().name()
+				view.name()
 			);
 		}
-		column_view(columns, key_column)
-	}
-
-	fn series_keys(&self, columns: &RecordBatch) -> Result<Vec<Option<u64>>, ValueError> {
-		Ok(match self.series_key_view(columns)? {
-			None => vec![None; columns.num_rows()],
-			Some(time) if self.key.column().is_empty() => match time.base_type() {
-				ValueType::DateTime => self.key.keys_to_u64(&time),
-				_ => vec![None; time.len()],
-			},
-			Some(view) => self.key.keys_to_u64(&view),
-		})
+		match view.columns().iter().position(|column| column.name == key_column) {
+			Some(index) => {
+				rows.values.iter().map(|values| self.key.key_to_u64(values[index].clone())).collect()
+			}
+			None => vec![None; rows.len()],
+		}
 	}
 
 	#[inline]
@@ -163,14 +161,13 @@ impl SinkSeriesViewOperator {
 	fn resolved_partitions(
 		&mut self,
 		txn: &mut DeferredTransaction,
-		view: &View,
 		object_id: StorageId,
-		source: &RecordBatch,
+		source: &[Vec<Value>],
 	) -> Result<Option<Vec<Partition>>, ValueError> {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_batch(view, &self.partition_indices, source)?;
+		let partitions = partition_rows(&self.partition_indices, source);
 		resolve_partitions_flow(txn, object_id.into(), &partitions.distinct, &mut self.verified_partitions)?;
 		Ok(Some(partitions.rows))
 	}
@@ -186,7 +183,15 @@ impl DurableSink for SinkSeriesViewOperator {
 	}
 
 	fn apply(&mut self, txn: &mut DeferredTransaction, change: Change) -> Result<Change, ValueError> {
-		let change = decode_change_keeping(txn, change, self.view.def().columns())?;
+		let version = change.version;
+		let changed_at = change.changed_at;
+		let (layout, change) = decoded_input(
+			txn,
+			self.operator,
+			self.input_layout.as_ref(),
+			change,
+			self.view.def().columns(),
+		)?;
 		let resolved = self.view.clone();
 		let view = resolved.def();
 		let shape = self.shape.clone();
@@ -198,7 +203,15 @@ impl DurableSink for SinkSeriesViewOperator {
 				Diff::Insert {
 					post,
 					..
-				} => self.apply_series_view_insert(txn, view, &shape, object_id, post, &mut writes)?,
+				} => self.apply_series_view_insert(
+					txn,
+					view,
+					&shape,
+					object_id,
+					&layout,
+					post,
+					&mut writes,
+				)?,
 				Diff::Update {
 					pre,
 					post,
@@ -208,6 +221,7 @@ impl DurableSink for SinkSeriesViewOperator {
 					view,
 					&shape,
 					object_id,
+					&layout,
 					pre,
 					post,
 					&mut writes,
@@ -215,14 +229,14 @@ impl DurableSink for SinkSeriesViewOperator {
 				Diff::Remove {
 					pre,
 					..
-				} => self.apply_series_view_remove(txn, view, pre, &mut writes)?,
+				} => self.apply_series_view_remove(txn, view, &layout, pre, &mut writes)?,
 			}
 		}
 		if let Some(row_ttl) = &self.row_ttl {
 			row_ttl.track(txn, writes)?;
 		}
 
-		Ok(Change::from_flow(self.operator, change.version, Vec::new(), change.changed_at))
+		Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at))
 	}
 
 	fn on_timer(&mut self, txn: &mut DeferredTransaction, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
@@ -235,32 +249,31 @@ impl DurableSink for SinkSeriesViewOperator {
 
 impl SinkSeriesViewOperator {
 	#[inline]
-	#[instrument(name = "flow::operator::sink::series::insert", level = "trace", skip_all, fields(rows = post.num_rows()))]
+	#[instrument(name = "flow::operator::sink::series::insert", level = "trace", skip_all, fields(rows = post.len()))]
 	fn apply_series_view_insert(
 		&mut self,
 		txn: &mut DeferredTransaction,
 		view: &View,
 		shape: &RowShape,
 		object_id: StorageId,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		post: &[Row],
 		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
-		if post.num_rows() == 0 {
+		if post.is_empty() {
 			return Ok(());
 		}
-		let coerced = coerce_columns(post, view.columns(), &self.runtime_context)?;
-		let dict_encoded = dictionary_encode_view_columns(txn, view, &coerced)?;
-		let source = dict_encoded.as_ref().unwrap_or(&coerced);
-		let row_count = source.num_rows();
-		let field_columns = shape_field_columns(source, shape);
-		let encoder = SourceRowEncoder::new(source, shape, &field_columns)?;
+		let rows = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let dict_encoded = dictionary_encode_view_columns(txn, view.columns(), &rows.values)?;
+		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
+		let row_count = source.len();
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
 		let mut encoded_bytes_list: Vec<EncodedBytes> = Vec::with_capacity(row_count);
-		let row_numbers = require_row_numbers(source)?;
-		let series_keys = self.series_keys(&coerced)?;
-		let encoded = encoder.encode_all()?;
+		let row_numbers = rows.row_numbers()?;
+		let series_keys = self.series_keys(view, layout, &rows);
+		let encoded = encode_rows(shape, view.columns(), source, &rows, None)?;
 		let series_keys = self.checked_series_keys(&series_keys)?;
-		let partitions = self.resolved_partitions(txn, view, object_id, source)?;
+		let partitions = self.resolved_partitions(txn, object_id, source)?;
 		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {
 			let partition = partitions.as_ref().map(|rows| rows[row_idx]);
 			let key = self.row_address(partition, series_keys[row_idx], row_number.0).encoded();
@@ -271,47 +284,54 @@ impl SinkSeriesViewOperator {
 			encoded_bytes_list.push(encoded);
 		}
 		FlowSeriesWriter::new(txn).append(keys, encoded_bytes_list)?;
-		txn.emit(view.id(), Diff::insert(coerced))?;
+		let rows = rows.with_values(dict_encoded);
+		txn.emit(view.id(), Diff::insert(rows.emitted(view.columns(), &view_layout(view)?)))?;
 		Ok(())
 	}
 
 	#[inline]
-	#[instrument(name = "flow::operator::sink::series::update", level = "trace", skip_all, fields(rows = post.num_rows()))]
+	#[instrument(name = "flow::operator::sink::series::update", level = "trace", skip_all, fields(rows = post.len()))]
 	fn apply_series_view_update(
 		&mut self,
 		txn: &mut DeferredTransaction,
 		view: &View,
 		shape: &RowShape,
 		object_id: StorageId,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
+		post: &[Row],
 		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
-		if pre.num_rows() == 0 && post.num_rows() == 0 {
+		if pre.is_empty() && post.is_empty() {
 			return Ok(());
 		}
-		let coerced_pre = coerce_columns(pre, view.columns(), &self.runtime_context)?;
-		let coerced_post = coerce_columns(post, view.columns(), &self.runtime_context)?;
+		let rows_pre = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
+		let rows_post = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
 		let dict_pre = if self.is_partitioned() {
-			dictionary_lookup_partition_columns(txn, view, &self.partition_indices, &coerced_pre)?
+			dictionary_lookup_partition_columns(
+				txn,
+				view.columns(),
+				&self.partition_indices,
+				&rows_pre.values,
+			)?
 		} else {
 			None
 		};
-		let dict_post = dictionary_encode_view_columns(txn, view, &coerced_post)?;
-		let source_pre = dict_pre.as_ref().unwrap_or(&coerced_pre);
-		let source_post = dict_post.as_ref().unwrap_or(&coerced_post);
-		let row_count = source_post.num_rows();
+		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &rows_post.values)?;
+		let source_pre = dict_pre.as_deref().unwrap_or(&rows_pre.values);
+		let source_post = dict_post.as_deref().unwrap_or(&rows_post.values);
+		let row_count = source_post.len();
 		let mut pre_keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
 		let mut post_keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
-		let pre_row_numbers = require_row_numbers(source_pre)?;
-		let post_row_numbers = require_row_numbers(source_post)?;
-		let pre_series_keys = self.series_keys(&coerced_pre)?;
-		let post_series_keys = self.series_keys(&coerced_post)?;
+		let pre_row_numbers = rows_pre.row_numbers()?;
+		let post_row_numbers = rows_post.row_numbers()?;
+		let pre_series_keys = self.series_keys(view, layout, &rows_pre);
+		let post_series_keys = self.series_keys(view, layout, &rows_post);
 		let pre_series_keys = self.checked_series_keys(&pre_series_keys)?;
 		let post_series_keys = self.checked_series_keys(&post_series_keys)?;
 		let partitions = if self.is_partitioned() {
-			let pre = partition_batch(view, &self.partition_indices, source_pre)?;
-			let post = partition_batch(view, &self.partition_indices, source_post)?;
+			let pre = partition_rows(&self.partition_indices, source_pre);
+			let post = partition_rows(&self.partition_indices, source_post);
 			resolve_partitions_flow(txn, object_id.into(), &post.distinct, &mut self.verified_partitions)?;
 			Some((pre.rows, post.rows))
 		} else {
@@ -343,16 +363,15 @@ impl SinkSeriesViewOperator {
 			.zip(&post_keys)
 			.map(|(pre_key, post_key)| (post_key.clone(), (pre_key != post_key).then(|| pre_key.clone())))
 			.collect();
-		let mut created = created_at(source_post)?.to_vec();
-		for (slot, stored) in created.iter_mut().zip(stored_created_at(txn, &reads)?) {
-			if let Some(stamp) = stored {
-				*slot = stamp;
+		let stored = stored_created_at(txn, &reads)?;
+		let mut created: Vec<DateTime> = Vec::with_capacity(rows_post.len());
+		for (row_idx, stored) in stored.into_iter().enumerate() {
+			match stored.or_else(|| rows_post.datetime(row_idx, SystemColumn::CreatedAt)) {
+				Some(at) => created.push(at),
+				None => break,
 			}
 		}
-		let field_columns = shape_field_columns(source_post, shape);
-		let encoded = SourceRowEncoder::new(source_post, shape, &field_columns)?
-			.with_created_at(&created)
-			.encode_all()?;
+		let encoded = encode_rows(shape, view.columns(), source_post, &rows_post, Some(&created))?;
 		if self.row_ttl.is_some() {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, (post_key, row)) in post_keys.iter().zip(&encoded).enumerate() {
@@ -366,31 +385,39 @@ impl SinkSeriesViewOperator {
 			}
 		}
 		FlowSeriesWriter::new(txn).update(pre_keys, post_keys, encoded)?;
-		txn.emit(view.id(), Diff::update(coerced_pre, coerced_post))?;
+		let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &rows_pre.values)?;
+		let rows_pre = rows_pre.with_values(ids_pre);
+		let rows_post = rows_post.with_values(dict_post);
+		let emit = view_layout(view)?;
+		txn.emit(
+			view.id(),
+			Diff::update(rows_pre.emitted(view.columns(), &emit), rows_post.emitted(view.columns(), &emit)),
+		)?;
 		Ok(())
 	}
 
 	#[inline]
-	#[instrument(name = "flow::operator::sink::series::remove", level = "trace", skip_all, fields(rows = pre.num_rows()))]
+	#[instrument(name = "flow::operator::sink::series::remove", level = "trace", skip_all, fields(rows = pre.len()))]
 	fn apply_series_view_remove(
 		&self,
 		txn: &mut DeferredTransaction,
 		view: &View,
-		pre: &RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
 		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
-		if pre.num_rows() == 0 {
+		if pre.is_empty() {
 			return Ok(());
 		}
-		let coerced = coerce_columns(pre, view.columns(), &self.runtime_context)?;
-		let dict_encoded = dictionary_lookup_view_columns(txn, view, &coerced)?;
-		let source = dict_encoded.as_ref().unwrap_or(&coerced);
-		let row_count = coerced.num_rows();
+		let rows = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
+		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &rows.values)?;
+		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
+		let row_count = rows.len();
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
-		let row_numbers = require_row_numbers(&coerced)?;
-		let series_keys = self.series_keys(&coerced)?;
+		let row_numbers = rows.row_numbers()?;
+		let series_keys = self.series_keys(view, layout, &rows);
 		let partitions = if self.is_partitioned() {
-			Some(partition_batch(view, &self.partition_indices, source)?.rows)
+			Some(partition_rows(&self.partition_indices, source).rows)
 		} else {
 			None
 		};
@@ -404,7 +431,8 @@ impl SinkSeriesViewOperator {
 			keys.push(key);
 		}
 		FlowSeriesWriter::new(txn).delete(keys)?;
-		txn.emit(view.id(), Diff::remove(coerced))?;
+		let rows = rows.with_values(dict_encoded);
+		txn.emit(view.id(), Diff::remove(rows.emitted(view.columns(), &view_layout(view)?)))?;
 		Ok(())
 	}
 }

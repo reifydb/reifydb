@@ -13,7 +13,7 @@ use reifydb_core::{
 		object::ObjectId,
 	},
 };
-use reifydb_flow::operator::source::{SourceOperator, sumtype_tags};
+use reifydb_flow::operator::source::SourceOperator;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -29,12 +29,11 @@ impl FlowEngineInner {
 		table: TableId,
 	) -> Result<(), ValueError> {
 		let table = self.catalog.get_table(&mut txn.reborrow(), table)?;
-		let tags = sumtype_tags(&table.columns);
 
 		self.add_source(flow.id, operator_id, ObjectId::table(table.id));
 		self.operators.insert(
 			(flow.id, operator_id),
-			Box::new(SourceOperator::from_columns(operator_id, &table.columns, tags, RowFamily::Table)?),
+			Box::new(SourceOperator::from_columns(operator_id, &table.columns, RowFamily::Table)?),
 		);
 		Ok(())
 	}
@@ -48,11 +47,10 @@ impl FlowEngineInner {
 		ringbuffer: RingBufferId,
 	) -> Result<(), ValueError> {
 		let rb = self.catalog.get_ringbuffer(&mut txn.reborrow(), ringbuffer)?;
-		let tags = sumtype_tags(&rb.columns);
 		self.add_source(flow.id, operator_id, ObjectId::ringbuffer(rb.id));
 		self.operators.insert(
 			(flow.id, operator_id),
-			Box::new(SourceOperator::from_columns(operator_id, &rb.columns, tags, RowFamily::RingBuffer)?),
+			Box::new(SourceOperator::from_columns(operator_id, &rb.columns, RowFamily::RingBuffer)?),
 		);
 		Ok(())
 	}
@@ -80,14 +78,12 @@ impl FlowEngineInner {
 		view: ViewId,
 	) -> Result<(), ValueError> {
 		let view = self.catalog.get_view(&mut txn.reborrow(), view)?;
-		let tags = sumtype_tags(view.columns());
 		self.add_source(flow.id, operator_id, ObjectId::view(view.id()));
 		self.operators.insert(
 			(flow.id, operator_id),
 			Box::new(SourceOperator::from_columns(
 				operator_id,
 				view.columns(),
-				tags,
 				view.storage_kind().row_family(),
 			)?),
 		);

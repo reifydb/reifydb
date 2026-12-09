@@ -1,45 +1,45 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice};
+use std::{
+	collections::{HashMap, HashSet},
+	slice,
+};
 
-use arrow_array::RecordBatch;
 use reifydb_core::{
-	interface::catalog::{object::ObjectId, view::View},
+	interface::catalog::object::ObjectId,
 	key::partition::PartitionKey,
-	partition::{BatchPartitions, PartitionError, partitions_of_batch, registry_matches, registry_row},
+	partition::{BatchPartitions, PartitionError, registry_matches, registry_row},
 };
 use reifydb_value::{
 	error::ValueError,
-	reifydb_assertions,
-	value::{Value, column_view::ColumnView, partition::Partition},
+	value::{Value, partition::Partition},
 };
 
 use crate::txn::{FlowBatch, FlowGet};
 
 const VERIFIED_PARTITIONS_CAPACITY: usize = 65_536;
 
-#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-pub fn partition_batch(view: &View, indices: &[usize], columns: &RecordBatch) -> Result<BatchPartitions, ValueError> {
-	let keys = indices
-		.iter()
-		.map(|&i| ColumnView::try_from((columns.column(i), columns.schema_ref().field(i))))
-		.collect::<Result<Vec<_>, ValueError>>()?;
-	reifydb_assertions! {
-		for (&i, key) in indices.iter().zip(&keys) {
-			let column = &view.columns()[i];
-			assert!(
-				column.dictionary_id.is_none()
-					|| key.base_type() == reifydb_value::value::value_type::ValueType::DictionaryId
-					|| key.none_count() == key.len(),
-				"partition column '{}' is dictionary-encoded but was hashed from {:?}: stored rows hash the \
-				 entry id, so a plain value lands in a different partition",
-				column.name,
-				key.base_type()
-			);
+pub fn partition_rows(indices: &[usize], values: &[Vec<Value>]) -> BatchPartitions {
+	let mut seen: HashSet<Partition> = HashSet::new();
+	let mut partitions = BatchPartitions::default();
+	for row in values {
+		let keys: Vec<Value> = indices
+			.iter()
+			.map(|&index| match &row[index] {
+				Value::None {
+					..
+				} => Value::none(),
+				value => value.clone(),
+			})
+			.collect();
+		let partition = Partition::of(&keys);
+		if seen.insert(partition) {
+			partitions.distinct.push((partition, keys));
 		}
+		partitions.rows.push(partition);
 	}
-	Ok(partitions_of_batch(&keys))
+	partitions
 }
 
 pub fn resolve_partitions_flow<T: FlowGet + FlowBatch + ?Sized>(

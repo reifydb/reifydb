@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::slice;
-
-use arrow_array::RecordBatch;
-use reifydb_codec::row::shape::RowShapeField;
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::RowShapeField,
+	view::{Row as FlowRow, RowBase},
+};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::object::ObjectId,
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
-	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_value::value::{
 	Value, date::Date, datetime::DateTime, duration::Duration, row_number::RowNumber, time::Time,
@@ -19,7 +19,7 @@ use reifydb_value::value::{
 };
 
 use super::*;
-use crate::builders::TestOperatorRowBuilder;
+use crate::builders::{TestOperatorRowBuilder, row_layout};
 
 fn fields() -> Vec<RowShapeField> {
 	vec![
@@ -35,8 +35,19 @@ fn build_row(rn: u64, k: u64, v: f64) -> Row {
 		.build()
 }
 
-fn decoded(row: &Row) -> RecordBatch {
-	from_encoded_bytes(&row.shape, &[row.number], slice::from_ref(&row.encoded)).unwrap()
+fn decoded(row: &Row) -> Vec<FlowRow> {
+	vec![FlowRow::new(
+		vec![RowBase::new(row.encoded.clone(), row.shape.clone(), row.number)].into(),
+		vec![Value::Uint64(row.number.0)].into(),
+	)]
+}
+
+fn history_layout(history: &[Change]) -> Option<RowLayout> {
+	history.iter()
+		.flat_map(|change| change.diffs.iter())
+		.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
+		.flat_map(|rows| rows.iter())
+		.find_map(|row| row.bases().first().map(|base| row_layout(base.shape()).unwrap()))
 }
 
 fn change(diffs: Vec<Diff>) -> Change {
@@ -54,7 +65,7 @@ fn insert_then_update_yields_post_state() {
 		change(vec![Diff::insert(decoded(&build_row(1, 7, 1.0)))]),
 		change(vec![Diff::update(decoded(&build_row(1, 7, 1.0)), decoded(&build_row(1, 7, 2.5)))]),
 	];
-	let table = materialize_history(&history, &["k".to_string()]);
+	let table = materialize_history(&history, history_layout(&history).as_ref(), &["k".to_string()]);
 	assert_eq!(table.len(), 1);
 	let row = table.get(&OutputKey::new(vec![Value::uint64(7u64)])).unwrap();
 	assert_eq!(row.get("v"), Some(&Value::float64(2.5_f64)));
@@ -67,7 +78,7 @@ fn remove_drops_row_by_output_key() {
 		change(vec![Diff::insert(decoded(&build_row(2, 8, 9.0)))]),
 		change(vec![Diff::remove(decoded(&build_row(1, 7, 1.0)))]),
 	];
-	let table = materialize_history(&history, &["k".to_string()]);
+	let table = materialize_history(&history, history_layout(&history).as_ref(), &["k".to_string()]);
 	assert_eq!(table.len(), 1);
 	assert!(table.get(&OutputKey::new(vec![Value::uint64(7u64)])).is_none());
 	assert!(table.get(&OutputKey::new(vec![Value::uint64(8u64)])).is_some());
@@ -80,7 +91,7 @@ fn many_inserts_with_collisions_keep_latest() {
 		Diff::insert(decoded(&build_row(2, 5, 20.0))),
 		Diff::insert(decoded(&build_row(3, 5, 30.0))),
 	])];
-	let table = materialize_history(&history, &["k".to_string()]);
+	let table = materialize_history(&history, history_layout(&history).as_ref(), &["k".to_string()]);
 	assert_eq!(table.len(), 1);
 	let row = table.get(&OutputKey::new(vec![Value::uint64(5u64)])).unwrap();
 	assert_eq!(row.get("v"), Some(&Value::float64(30.0_f64)));
@@ -88,7 +99,7 @@ fn many_inserts_with_collisions_keep_latest() {
 
 #[test]
 fn empty_history_yields_empty_table() {
-	let table = materialize_history(&[], &["k".to_string()]);
+	let table = materialize_history(&[], None, &["k".to_string()]);
 	assert!(table.is_empty());
 }
 
@@ -110,7 +121,11 @@ fn multi_column_output_key() {
 		Diff::insert(decoded(&r(&s, 2, 1, 200, 2.0))),
 		Diff::insert(decoded(&r(&s, 3, 2, 100, 3.0))),
 	])];
-	let table = materialize_history(&history, &["base".to_string(), "quote".to_string()]);
+	let table = materialize_history(
+		&history,
+		history_layout(&history).as_ref(),
+		&["base".to_string(), "quote".to_string()],
+	);
 	assert_eq!(table.len(), 3);
 	assert!(table.get(&OutputKey::new(vec![Value::uint64(1u64), Value::uint64(100u64)])).is_some());
 	assert!(table.get(&OutputKey::new(vec![Value::uint64(1u64), Value::uint64(200u64)])).is_some());

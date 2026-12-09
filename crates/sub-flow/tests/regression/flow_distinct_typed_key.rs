@@ -5,6 +5,7 @@ use std::{fmt::Debug, sync::Arc};
 
 use arrow_array::{Array, ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, SchemaRef};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
 	expression::Expression,
@@ -27,7 +28,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, read_rows, row_values, rows_of};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -57,13 +58,13 @@ fn columns_numbered(named: Vec<(FieldRef, ArrayRef)>, numbers: &[u64]) -> Record
 	})
 }
 
-fn columns(named: Vec<(FieldRef, ArrayRef)>) -> RecordBatch {
+fn columns(named: Vec<(FieldRef, ArrayRef)>) -> (RowLayout, Vec<Row>) {
 	let row_count = named.first().map(|(_, array)| array.len()).unwrap_or(0) as u64;
 	let numbers: Vec<u64> = (1..=row_count).collect();
-	columns_numbered(named, &numbers)
+	read_rows(&columns_numbered(named, &numbers))
 }
 
-fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers: &[u64]) -> RecordBatch {
+fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers: &[u64]) -> (RowLayout, Vec<Row>) {
 	let at = DateTime::from_millis(1_000_000);
 	let mut spec: Vec<(&str, ValueType)> = user.to_vec();
 	spec.extend([
@@ -87,10 +88,11 @@ fn row_batch_numbered(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>, numbers
 		})
 		.collect();
 	let layout = layout_of(&spec);
-	batch_of(&layout, &rows_of(&layout, cells))
+	let rows = rows_of(&layout, cells);
+	(layout, rows)
 }
 
-fn row_batch(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> RecordBatch {
+fn row_batch(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> (RowLayout, Vec<Row>) {
 	let numbers: Vec<u64> = (1..=rows.len() as u64).collect();
 	row_batch_numbered(user, rows, &numbers)
 }
@@ -137,9 +139,9 @@ fn keys(names: &[&str]) -> Vec<Expression> {
 	names.iter().flat_map(|name| parse_expression(name).expect("distinct key parses")).collect()
 }
 
-fn distinct(engine: &TestEngine, expressions: Vec<Expression>) -> DistinctOperator {
+fn distinct(engine: &TestEngine, layout: &RowLayout, expressions: Vec<Expression>) -> DistinctOperator {
 	DistinctOperator::new(
-		None,
+		Some(layout.clone()),
 		DISTINCT_OPERATOR,
 		expressions,
 		engine.executor().routines.clone(),
@@ -178,10 +180,11 @@ fn join(engine: &TestEngine, schema: SchemaRef) -> JoinOperator {
 
 fn apply_distinct(
 	engine: &TestEngine,
+	layout: &RowLayout,
 	expressions: Vec<Expression>,
 	diffs: Vec<Vec<Diff>>,
 ) -> Result<Vec<Change>, ValueError> {
-	let mut operator = distinct(engine, expressions);
+	let mut operator = distinct(engine, layout, expressions);
 	let mut txn = engine.flow_txn().deferred();
 	let mut outputs = Vec::new();
 	for batch in diffs {
@@ -198,7 +201,7 @@ fn inserted_rows(output: &Change) -> usize {
 			Diff::Insert {
 				post,
 				..
-			} => post.num_rows(),
+			} => post.len(),
 			_ => 0,
 		})
 		.sum()
@@ -215,12 +218,13 @@ fn error_code<T: Debug>(result: Result<T, ValueError>) -> String {
 fn flow_distinct_on_named_columns_keeps_rows_whose_text_only_matches_when_concatenated() {
 	// The named-key path evaluates its own key columns, so it must keep the value boundary too.
 	let engine = TestEngine::new();
-	let input = row_batch(
+	let (layout, input) = row_batch(
 		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
 		vec![vec![utf8("ab"), utf8("c")], vec![utf8("a"), utf8("bc")]],
 	);
 
-	let outputs = apply_distinct(&engine, keys(&["x", "y"]), vec![vec![Diff::insert(input)]]).expect("applies");
+	let outputs =
+		apply_distinct(&engine, &layout, keys(&["x", "y"]), vec![vec![Diff::insert(input)]]).expect("applies");
 
 	assert_eq!(inserted_rows(&outputs[0]), 2, "two different rows must both survive: {:?}", outputs[0].diffs);
 }
@@ -229,12 +233,12 @@ fn flow_distinct_on_named_columns_keeps_rows_whose_text_only_matches_when_concat
 fn flow_distinct_keeps_int_rows_whose_digits_only_match_when_concatenated() {
 	// (1, 23) and (12, 3) render to the same digits once joined, but are different rows.
 	let engine = TestEngine::new();
-	let input = row_batch(
+	let (layout, input) = row_batch(
 		&[("a", ValueType::Int32), ("b", ValueType::Int32)],
 		vec![vec![Value::Int32(1), Value::Int32(23)], vec![Value::Int32(12), Value::Int32(3)]],
 	);
 
-	let outputs = apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(input)]]).expect("applies");
+	let outputs = apply_distinct(&engine, &layout, Vec::new(), vec![vec![Diff::insert(input)]]).expect("applies");
 
 	assert_eq!(inserted_rows(&outputs[0]), 2, "two different rows must both survive: {:?}", outputs[0].diffs);
 }
@@ -243,18 +247,23 @@ fn flow_distinct_keeps_int_rows_whose_digits_only_match_when_concatenated() {
 fn flow_distinct_retracting_one_of_two_text_colliding_rows_removes_exactly_that_row() {
 	// Sharing one entry turns the retraction into an update that swaps in the other row instead of a remove.
 	let engine = TestEngine::new();
-	let both = row_batch(
+	let (layout, both) = row_batch(
 		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
 		vec![vec![utf8("ab"), utf8("c")], vec![utf8("a"), utf8("bc")]],
 	);
-	let second = row_batch_numbered(
+	let (_, second) = row_batch_numbered(
 		&[("x", ValueType::Utf8), ("y", ValueType::Utf8)],
 		vec![vec![utf8("a"), utf8("bc")]],
 		&[2],
 	);
 
-	let outputs = apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(both)], vec![Diff::remove(second)]])
-		.expect("applies");
+	let outputs = apply_distinct(
+		&engine,
+		&layout,
+		Vec::new(),
+		vec![vec![Diff::insert(both)], vec![Diff::remove(second)]],
+	)
+	.expect("applies");
 
 	let retraction = &outputs[1].diffs;
 	assert_eq!(retraction.len(), 1, "exactly one diff for one retracted row: {retraction:?}");
@@ -265,16 +274,19 @@ fn flow_distinct_retracting_one_of_two_text_colliding_rows_removes_exactly_that_
 	else {
 		panic!("retracting the only row under its key must remove it: {retraction:?}");
 	};
-	assert_eq!(column_values(pre, "x")[0].clone(), Value::Utf8("a".to_string()), "wrong row removed");
+	let output_layout = HostOperator::output_layout(&distinct(&engine, &layout, Vec::new()))
+		.expect("the distinct builds its output layout")
+		.expect("the distinct declares an output layout");
+	assert_eq!(row_values(&output_layout, pre, "x")[0].clone(), Value::Utf8("a".to_string()), "wrong row removed");
 }
 
 #[test]
 fn flow_distinct_merges_two_nones_into_one_row_like_group_by() {
 	// Two missing values are the same key, as they are one group in `by`; splitting them duplicates the row.
 	let engine = TestEngine::new();
-	let input = columns(vec![factory::none_typed("x", ValueType::Utf8, 2)]);
+	let (layout, input) = columns(vec![factory::none_typed("x", ValueType::Utf8, 2)]);
 
-	let outputs = apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(input)]]).expect("applies");
+	let outputs = apply_distinct(&engine, &layout, Vec::new(), vec![vec![Diff::insert(input)]]).expect("applies");
 
 	assert_eq!(inserted_rows(&outputs[0]), 1, "two nones are one distinct row: {:?}", outputs[0].diffs);
 }
@@ -290,9 +302,9 @@ fn flow_distinct_on_a_tuple_column_is_an_error_not_a_panic() {
 			Value::Tuple(vec![Value::Utf8("a".to_string()), Value::Utf8("bc".to_string())]),
 		],
 	);
-	let input = columns(vec![tuples]);
+	let (layout, input) = columns(vec![tuples]);
 
-	let code = error_code(apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(input)]]));
+	let code = error_code(apply_distinct(&engine, &layout, Vec::new(), vec![vec![Diff::insert(input)]]));
 
 	assert_eq!(code, "DISTINCT_001");
 }
@@ -301,14 +313,14 @@ fn flow_distinct_on_a_tuple_column_is_an_error_not_a_panic() {
 fn flow_distinct_on_a_digest_column_reports_the_batch_code() {
 	// Flow must refuse a digest key with the same code as the batch distinct, on both key paths.
 	let engine = TestEngine::new();
-	let all_columns = row_batch(
+	let (layout, all_columns) = row_batch(
 		&[("d", digest_type())],
 		vec![vec![digest_value(&[1.0, 2.0])], vec![digest_value(&[3.0, 4.0])]],
 	);
 	let named = all_columns.clone();
 
-	let all_code = error_code(apply_distinct(&engine, Vec::new(), vec![vec![Diff::insert(all_columns)]]));
-	let named_code = error_code(apply_distinct(&engine, keys(&["d"]), vec![vec![Diff::insert(named)]]));
+	let all_code = error_code(apply_distinct(&engine, &layout, Vec::new(), vec![vec![Diff::insert(all_columns)]]));
+	let named_code = error_code(apply_distinct(&engine, &layout, keys(&["d"]), vec![vec![Diff::insert(named)]]));
 
 	assert_eq!(all_code, "DISTINCT_001");
 	assert_eq!(named_code, "DISTINCT_001");
@@ -323,7 +335,7 @@ fn flow_join_on_a_digest_key_reports_the_batch_code_on_either_side() {
 	for origin in [LEFT_OPERATOR, RIGHT_OPERATOR] {
 		let mut operator = join(&engine, schema.clone());
 		let mut txn = engine.flow_txn().deferred();
-		let rows = row_batch(&[("k", digest_type())], vec![vec![digest_value(&[1.0])]]);
+		let (_, rows) = row_batch(&[("k", digest_type())], vec![vec![digest_value(&[1.0])]]);
 
 		let result = operator.apply(
 			&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
@@ -349,7 +361,7 @@ fn flow_join_on_an_all_none_digest_key_is_an_error_like_the_batch_join() {
 
 	let result = operator.apply(
 		&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
-		change(LEFT_OPERATOR, vec![Diff::insert(columns(vec![factory::none_typed("k", ty, 1)]))]),
+		change(LEFT_OPERATOR, vec![Diff::insert(columns(vec![factory::none_typed("k", ty, 1)]).1)]),
 	);
 
 	assert_eq!(error_code(result.map(|c| c.diffs)), "JOIN_001");

@@ -4,46 +4,17 @@
 use std::{
 	collections::{BTreeMap, HashSet},
 	mem::size_of,
-	sync::Arc,
 };
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use indexmap::{IndexMap, IndexSet};
-use reifydb_codec::row::{
-	bytes::EncodedBytes,
-	pod::EncodedPodRowBuilder,
-	shape::{RowFamily, RowShape, RowShapeField},
-};
-use reifydb_core::{
-	key::operator::state::group::GroupId,
-	metrics::heap::HeapSize,
-	value::{
-		batch::{batch, encoded::decode_cells},
-		column::builder::ColumnBuilder,
-	},
-};
+use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
+use reifydb_core::{key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_macro::operator_state;
 use reifydb_value::{
-	error::ValueError,
-	util::{cowvec::CowVec, hash::Hash128},
-	value::{
-		column_view::ColumnView,
-		container::temporal_array::datetime_array,
-		datetime::DateTime,
-		row_number::RowNumber,
-		system_columns::{
-			SystemColumn, created_at, require_row_numbers, updated_at, user_columns, with_system_column,
-		},
-		value_type::ValueType,
-	},
+	util::hash::Hash128,
+	value::{Value, datetime::DateTime, row_number::RowNumber, value_type::ValueType},
 };
 use serde::{Deserialize, Serialize};
-
-use crate::operator::row_times;
-
-pub(crate) fn user_views(columns: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
-	user_columns(columns).map(|(field, array)| ColumnView::try_from((array, field.as_ref()))).collect()
-}
 
 #[operator_state]
 #[derive(Debug, Clone)]
@@ -94,84 +65,61 @@ impl DistinctLayout {
 		RowShape::new(RowFamily::Pod, fields)
 	}
 
-	pub(crate) fn encode(&self, columns: &RecordBatch) -> Result<Vec<SerializedRow>, ValueError> {
-		let views = user_views(columns)?;
-		let shape = self.shape(views.len());
-		let mut bodies: Vec<EncodedPodRowBuilder> =
-			(0..columns.num_rows()).map(|_| shape.allocate_pod()).collect();
-		shape.write_columns(&mut bodies, &views)?;
-		let numbers = require_row_numbers(columns)?;
-		let created = created_at(columns)?;
-		let updated = updated_at(columns)?;
-		let times = row_times(columns)?;
-		Ok(bodies
-			.into_iter()
+	pub(crate) fn encode(
+		&self,
+		number: RowNumber,
+		values: &[Value],
+		stamps: [Option<DateTime>; 3],
+	) -> SerializedRow {
+		let shape = self.shape(values.len());
+		let mut body = shape.allocate_pod();
+		shape.set_values(&mut body, values);
+		let [created_at, updated_at, time] = stamps.map(Option::unwrap_or_default);
+		SerializedRow {
+			number,
+			created_at,
+			updated_at,
+			time,
+			width: values.len() as u32,
+			body: body.freeze().as_slice().to_vec(),
+		}
+	}
+
+	pub(crate) fn decode(&self, row: &SerializedRow) -> Vec<Value> {
+		let width = row.width as usize;
+		let shape = self.shape(width);
+		self.types
+			.iter()
 			.enumerate()
-			.map(|(row, body)| SerializedRow {
-				number: numbers[row],
-				created_at: created.get(row).copied().unwrap_or_default(),
-				updated_at: updated.get(row).copied().unwrap_or_default(),
-				time: times.get(row).copied().flatten().unwrap_or_default(),
-				width: views.len() as u32,
-				body: body.freeze().as_slice().to_vec(),
+			.map(|(index, typ)| match index < width {
+				true => match shape.get_value(&row.body, index) {
+					Value::None {
+						..
+					} => Value::none_of(typ.inner_type().clone()),
+					value => value,
+				},
+				false => Value::none_of(typ.inner_type().clone()),
 			})
-			.collect())
+			.collect()
 	}
 
-	pub(crate) fn decode(&self, rows: &[SerializedRow]) -> Result<RecordBatch, ValueError> {
-		let mut runs: Vec<(RowShape, Vec<EncodedBytes>)> = Vec::new();
-		for row in rows {
-			let width = row.width as usize;
-			if runs.last().is_none_or(|(shape, _)| shape.field_count() != width) {
-				runs.push((self.shape(width), Vec::new()));
-			}
-			runs.last_mut().unwrap().1.push(EncodedBytes(CowVec::new(row.body.clone())));
-		}
-
-		let mut columns_vec = Vec::with_capacity(self.names.len());
-		for (index, (name, typ)) in self.names.iter().zip(&self.types).enumerate() {
-			let mut builder = ColumnBuilder::with_capacity(typ.clone(), rows.len());
-			for (shape, bodies) in &runs {
-				if index < shape.field_count() {
-					decode_cells(&mut builder, name, shape, index, bodies)?;
-				} else {
-					bodies.iter().for_each(|_| builder.push_none());
-				}
-			}
-			columns_vec.push(builder.finish(name));
-		}
-
-		let stamps: [(SystemColumn, ArrayRef); 4] = [
-			(
-				SystemColumn::RowNumbers,
-				Arc::new(UInt64Array::from_iter_values(rows.iter().map(|row| row.number.0))),
-			),
-			(SystemColumn::CreatedAt, Arc::new(datetime_array(rows.iter().map(|row| row.created_at)))),
-			(SystemColumn::UpdatedAt, Arc::new(datetime_array(rows.iter().map(|row| row.updated_at)))),
-			(SystemColumn::Time, Arc::new(datetime_array(rows.iter().map(|row| row.time)))),
-		];
-		stamps.into_iter().try_fold(batch(columns_vec)?, |columns, (column, array)| {
-			with_system_column(columns, column, array)
-		})
+	pub(crate) fn position(&self, name: &str) -> Option<usize> {
+		self.names.iter().position(|known| known == name)
 	}
 
-	pub(crate) fn update_from_columns(&mut self, columns: &RecordBatch) -> Result<bool, ValueError> {
-		let views = user_views(columns)?;
-		if views.is_empty() {
-			return Ok(false);
+	pub(crate) fn update_from_columns(&mut self, columns: &[(String, ValueType)]) -> bool {
+		if columns.is_empty() {
+			return false;
 		}
-
-		let names: Vec<String> = views.iter().map(|view| view.field.name().clone()).collect();
-		let types: Vec<ValueType> = views.iter().map(|view| view.get_type()).collect();
 
 		if self.names.is_empty() {
-			self.names = names;
-			self.types = types;
-			return Ok(true);
+			self.names = columns.iter().map(|(name, _)| name.clone()).collect();
+			self.types = columns.iter().map(|(_, typ)| typ.clone()).collect();
+			return true;
 		}
 
 		let mut changed = false;
-		for (i, new_type) in types.iter().enumerate() {
+		for (i, (name, new_type)) in columns.iter().enumerate() {
 			if i < self.types.len() {
 				if !self.types[i].is_option() && new_type.is_option() {
 					self.types[i] = new_type.clone();
@@ -179,13 +127,17 @@ impl DistinctLayout {
 				}
 			} else {
 				self.types.push(new_type.clone());
-				if i < names.len() {
-					self.names.push(names[i].clone());
-				}
+				self.names.push(name.clone());
 				changed = true;
 			}
 		}
-		Ok(changed)
+		changed
+	}
+}
+
+impl SerializedRow {
+	pub(crate) fn stamps(&self) -> [Value; 3] {
+		[Value::DateTime(self.created_at), Value::DateTime(self.updated_at), Value::DateTime(self.time)]
 	}
 }
 

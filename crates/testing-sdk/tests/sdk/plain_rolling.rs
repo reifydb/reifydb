@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::RowShapeField;
+use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
@@ -38,10 +38,10 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
 };
 
-use crate::read;
+use crate::{output_layout, read};
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, Default, PartialEq, HeapSize)]
@@ -105,7 +105,32 @@ macro_rules! sum_operator {
 			const VERSION: &'static str = "0.0.1";
 			const DESCRIPTION: &'static str = "test fixture";
 			const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-			const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+			const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+				OperatorColumn {
+					name: "group",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					description: "group",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "sum",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+					description: "sum",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "start",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					description: "start",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "end",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					description: "end",
+					dictionary_of: None,
+				},
+			];
 			const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 		}
 
@@ -232,15 +257,15 @@ fn tumbling(size: u64) -> ApplyWith {
 
 type Emitted = Vec<(DiffType, f64, u64, u64)>;
 
-pub(crate) fn render(out: &Change) -> Emitted {
+pub(crate) fn render(layout: &RowLayout, out: &Change) -> Emitted {
 	let mut rendered = Vec::new();
 	for diff in &out.diffs {
 		let rows = match diff.kind() {
 			DiffType::Remove => diff.pre().expect("pre"),
 			_ => diff.post().expect("post"),
 		};
-		for i in 0..rows.num_rows() {
-			let r = (rows, i);
+		for i in 0..rows.len() {
+			let r = (layout, rows, i);
 			rendered.push((
 				diff.kind(),
 				read::<f64>(r, "sum").expect("sum"),
@@ -268,7 +293,7 @@ fn sums_after(size: u64, pane: u64, feed: &[(u64, f64)]) -> Vec<f64> {
 		let out = h
 			.apply(TestChangeBuilder::new().insert(input_row(i as u64 + 1, "BTC", *ts, *value)).build())
 			.expect("apply");
-		sums.extend(render(&out).into_iter().map(|(_, sum, _, _)| sum));
+		sums.extend(render(&output_layout(&h), &out).into_iter().map(|(_, sum, _, _)| sum));
 	}
 	sums
 }
@@ -282,7 +307,7 @@ fn a_rolling_view_emits_the_merged_sum_of_its_panes_as_one_row_per_group() {
 		let out = h
 			.apply(TestChangeBuilder::new().insert(input_row(i as u64 + 1, "BTC", ts, value)).build())
 			.expect("apply");
-		trace.extend(render(&out).into_iter().map(|(kind, sum, _, _)| (kind, sum)));
+		trace.extend(render(&output_layout(&h), &out).into_iter().map(|(kind, sum, _, _)| (kind, sum)));
 	}
 
 	assert_eq!(trace, vec![(DiffType::Insert, 1.0), (DiffType::Update, 3.0), (DiffType::Update, 7.0)]);
@@ -317,7 +342,7 @@ fn the_rolling_span_ends_at_the_newest_pane_and_reaches_back_one_size() {
 
 	let start = DateTime::from_millis(980).to_order();
 	let end = DateTime::from_millis(1_010).to_order();
-	assert_eq!(render(&out), vec![(DiffType::Insert, 1.0, start, end)]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Insert, 1.0, start, end)]);
 }
 
 #[test]
@@ -328,7 +353,7 @@ fn an_emptied_rolling_window_withdraws_its_row() {
 
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 5.0)).build()).expect("apply");
 
-	let kinds: Vec<DiffType> = render(&out).into_iter().map(|(kind, ..)| kind).collect();
+	let kinds: Vec<DiffType> = render(&output_layout(&h), &out).into_iter().map(|(kind, ..)| kind).collect();
 	assert_eq!(kinds, vec![DiffType::Remove]);
 }
 
@@ -346,8 +371,8 @@ fn a_row_pushing_a_sealed_row_out_of_a_full_ring_reaches_its_live_pane() {
 			.build())
 		.expect("apply");
 
-	let last = render(&out).last().map(|(kind, sum, ..)| (*kind, *sum));
-	assert_eq!(last, Some((DiffType::Update, 7.0)), "emitted: {:?}", render(&out));
+	let last = render(&output_layout(&h), &out).last().map(|(kind, sum, ..)| (*kind, *sum));
+	assert_eq!(last, Some((DiffType::Update, 7.0)), "emitted: {:?}", render(&output_layout(&h), &out));
 }
 
 #[test]
@@ -362,7 +387,7 @@ fn groups_roll_independently() {
 			.build())
 		.expect("apply");
 
-	let mut sums: Vec<f64> = render(&out).into_iter().map(|(_, sum, _, _)| sum).collect();
+	let mut sums: Vec<f64> = render(&output_layout(&h), &out).into_iter().map(|(_, sum, _, _)| sum).collect();
 	sums.sort_by(f64::total_cmp);
 	assert_eq!(sums, vec![1.0, 100.0]);
 }
@@ -377,8 +402,8 @@ fn a_row_older_than_the_seal_line_is_dropped_and_a_recent_one_is_kept() {
 
 	let dropped = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 50, 4.0)).build()).expect("apply");
 
-	assert!(!render(&kept).is_empty(), "a row inside the drop window is still admitted");
-	assert!(render(&dropped).is_empty(), "a row below the seal line must be dropped");
+	assert!(!render(&output_layout(&h), &kept).is_empty(), "a row inside the drop window is still admitted");
+	assert!(render(&output_layout(&h), &dropped).is_empty(), "a row below the seal line must be dropped");
 }
 
 #[test]
@@ -390,7 +415,7 @@ fn the_same_operator_runs_tumbling_when_the_view_says_tumbling() {
 
 	let start = DateTime::from_millis(10).to_order();
 	let end = DateTime::from_millis(20).to_order();
-	assert_eq!(render(&out), vec![(DiffType::Insert, 1.0, start, end)]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Insert, 1.0, start, end)]);
 }
 
 #[test]
@@ -471,7 +496,7 @@ fn a_dead_rolling_group_is_removed_on_its_timer_with_its_last_value() {
 
 	let start = DateTime::from_millis(98).to_order();
 	let end = DateTime::from_millis(101).to_order();
-	assert_eq!(render(&out), vec![(DiffType::Remove, 5.0, start, end)]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Remove, 5.0, start, end)]);
 }
 
 #[test]
@@ -483,12 +508,16 @@ fn a_group_revived_inside_its_window_keeps_its_old_panes() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 102, 2.0)).build()).expect("apply");
 
-	let trace: Vec<(DiffType, f64)> = render(&out).into_iter().map(|(kind, sum, _, _)| (kind, sum)).collect();
+	let trace: Vec<(DiffType, f64)> =
+		render(&output_layout(&h), &out).into_iter().map(|(kind, sum, _, _)| (kind, sum)).collect();
 	assert_eq!(trace, vec![(DiffType::Update, 3.0)]);
 
 	h.advance_flow_watermark(DateTime::from_millis(110)).expect("flow watermark");
 	let late = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 104, 4.0)).build()).expect("apply");
-	assert!(render(&late).is_empty(), "a row into a pane at or below clock - size must be dropped");
+	assert!(
+		render(&output_layout(&h), &late).is_empty(),
+		"a row into a pane at or below clock - size must be dropped"
+	);
 }
 
 #[test]
@@ -521,12 +550,13 @@ fn a_quiet_stream_frees_every_dead_group() {
 	);
 
 	let freed: Vec<(DiffType, f64)> = (applied..h.history_len())
-		.flat_map(|index| render(&h[index]))
+		.flat_map(|index| render(&output_layout(&h), &h[index]))
 		.map(|(kind, sum, _, _)| (kind, sum))
 		.collect();
 	assert_eq!(freed, vec![(DiffType::Remove, 1.0), (DiffType::Remove, 2.0)]);
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(3, "C", 200, 7.0)).build()).expect("apply");
-	let trace: Vec<(DiffType, f64)> = render(&out).into_iter().map(|(kind, sum, _, _)| (kind, sum)).collect();
+	let trace: Vec<(DiffType, f64)> =
+		render(&output_layout(&h), &out).into_iter().map(|(kind, sum, _, _)| (kind, sum)).collect();
 	assert_eq!(trace, vec![(DiffType::Insert, 7.0)]);
 }
 
@@ -535,14 +565,16 @@ fn a_rolling_update_carries_the_last_emitted_value_as_its_pre() {
 	// A downstream sum subtracts pre and adds post, so a pre that is not the last emitted value leaves a stale
 	// total.
 	let mut h = harness!(SumAnyKind, rolling(3, Some(1), 3_600_000)).expect("harness");
+	let layout = output_layout(&h);
 	let mut updates = Vec::new();
 	for (i, (ts, value)) in [(0u64, 1.0), (1, 2.0), (2, 4.0)].into_iter().enumerate() {
 		let out = h
 			.apply(TestChangeBuilder::new().insert(input_row(i as u64 + 1, "BTC", ts, value)).build())
 			.expect("apply");
 		for diff in out.diffs.iter().filter(|diff| diff.kind() == DiffType::Update) {
-			let pre = read::<f64>((diff.pre().expect("update pre"), 0), "sum").expect("pre sum");
-			let post = read::<f64>((diff.post().expect("update post"), 0), "sum").expect("post sum");
+			let pre = read::<f64>((&layout, diff.pre().expect("update pre"), 0), "sum").expect("pre sum");
+			let post =
+				read::<f64>((&layout, diff.post().expect("update post"), 0), "sum").expect("post sum");
 			updates.push((pre, post));
 		}
 	}
@@ -567,7 +599,7 @@ fn dead_groups_past_one_batch_at_one_instant_are_all_freed_by_the_decay_timer_al
 		let applied = h.history_len();
 		h.advance_flow_watermark(DateTime::from_millis(1_000)).expect("flow watermark");
 		let removed = (applied..h.history_len())
-			.flat_map(|index| render(&h[index]))
+			.flat_map(|index| render(&output_layout(&h), &h[index]))
 			.filter(|(kind, _, _, _)| *kind == DiffType::Remove)
 			.count() as u64;
 		let armed = h.armed_timers().iter().filter(|t| t.key == b"rolling-decay").count();
@@ -594,7 +626,7 @@ fn dead_groups_past_the_old_batch_size_are_all_freed_by_one_decay_fire() {
 	let fired = h.advance_flow_watermark(DateTime::from_millis(1_000)).expect("flow watermark");
 
 	let removed = (applied..h.history_len())
-		.flat_map(|index| render(&h[index]))
+		.flat_map(|index| render(&output_layout(&h), &h[index]))
 		.filter(|(kind, _, _, _)| *kind == DiffType::Remove)
 		.count();
 	assert_eq!((fired, removed), (1, 300), "300 dead groups must be freed by a single fired timer");

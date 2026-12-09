@@ -8,6 +8,7 @@ use std::slice;
 use reifydb_codec::{
 	key::{encode_u64_asc, encoded::EncodedKey},
 	row::{
+		layout::RowLayout,
 		pod::EncodedPodRow,
 		shape::{RowFamily, RowShape},
 	},
@@ -79,6 +80,7 @@ pub struct SinkRingBufferViewOperator {
 	partition_indices: Vec<usize>,
 	verified_partitions: HashMap<Partition, Vec<Value>>,
 	runtime_context: RuntimeContext,
+	input_layout: Option<RowLayout>,
 }
 
 struct Placed {
@@ -118,7 +120,13 @@ impl SinkRingBufferViewOperator {
 			partition_indices,
 			verified_partitions: HashMap::new(),
 			runtime_context,
+			input_layout: None,
 		}
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
 	}
 
 	pub fn with_ttl_eviction(mut self, ttl_eviction: EvictionVisibility) -> Self {

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, OnEmpty, WindowKind, WindowSize},
 	interface::{
@@ -25,6 +26,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -63,7 +65,7 @@ fn all_none_key() -> (FieldRef, ArrayRef) {
 	factory::none_typed("d", ValueType::Option(Box::new(digest_type())), 2)
 }
 
-fn keyed_by(key: (FieldRef, ArrayRef)) -> Change {
+fn keyed_by(key: (FieldRef, ArrayRef)) -> (RowLayout, Change) {
 	let at = DateTime::from_millis(1_000_000);
 	let system = [
 		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
@@ -77,9 +79,10 @@ fn keyed_by(key: (FieldRef, ArrayRef)) -> Change {
 			with_system_column(columns, column, array).expect("a system column attaches")
 		},
 	);
-	let mut diff = Diff::insert(input);
+	let (layout, rows) = read_rows(&input);
+	let mut diff = Diff::insert(rows);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
-	Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at)
+	(layout, Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at))
 }
 
 fn apply(engine: &TestEngine, operator: &mut dyn HostOperator, change: Change) -> Result<Change, ValueError> {
@@ -155,6 +158,7 @@ fn window_kinds() -> Vec<(&'static str, WindowKind)> {
 fn a_flow_aggregate_by_an_all_none_digest_column_is_an_error_like_the_batch_group_by() {
 	// A digest key column holding only none still has a digest type, so it must be refused before any group forms.
 	let engine = TestEngine::new();
+	let (layout, change) = keyed_by(all_none_key());
 	let mut operator = AggregateOperator::new(
 		None,
 		SUBJECT,
@@ -163,9 +167,10 @@ fn a_flow_aggregate_by_an_all_none_digest_column_is_an_error_like_the_batch_grou
 		engine.executor().routines.clone(),
 		engine.executor().runtime_context.clone(),
 	)
-	.expect("the aggregate operator must build");
+	.expect("the aggregate operator must build")
+	.with_input_layout(Some(layout));
 
-	let result = apply(&engine, &mut operator, keyed_by(all_none_key()));
+	let result = apply(&engine, &mut operator, change);
 
 	assert_eq!(refusal(result), None);
 }
@@ -177,8 +182,9 @@ fn a_flow_window_by_a_digest_column_is_an_error_like_the_batch_group_by_in_every
 	for (name, kind) in window_kinds() {
 		for (key_name, key) in [("a digest", filled_key()), ("an all-none Option(digest)", all_none_key())] {
 			let engine = TestEngine::new();
-			let mut operator = window(&engine, kind.clone());
-			if let Some(failure) = refusal(apply(&engine, &mut operator, keyed_by(key))) {
+			let (layout, change) = keyed_by(key);
+			let mut operator = window(&engine, kind.clone()).with_input_layout(Some(layout));
+			if let Some(failure) = refusal(apply(&engine, &mut operator, change)) {
 				failures.push(format!("{name} window by {key_name} key {failure}"));
 			}
 		}

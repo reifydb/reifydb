@@ -3,6 +3,7 @@
 
 use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -14,6 +15,7 @@ use reifydb_core::{
 use reifydb_flow_async::operator::{HostOperator, aggregation::operator::AggregateOperator, host::TxnHostContext};
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,
@@ -23,7 +25,7 @@ use reifydb_value::value::{
 const SOURCE_OPERATOR: OperatorId = OperatorId(61);
 const AGGREGATE_OPERATOR: OperatorId = OperatorId(62);
 
-fn keyed_by(key: (FieldRef, ArrayRef)) -> Change {
+fn keyed_by(key: (FieldRef, ArrayRef)) -> (RowLayout, Change) {
 	let at = DateTime::from_millis(1_000_000);
 	let system = [
 		(SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1),
@@ -37,9 +39,10 @@ fn keyed_by(key: (FieldRef, ArrayRef)) -> Change {
 			with_system_column(columns, column, array).expect("a system column attaches")
 		},
 	);
-	let mut diff = Diff::insert(input);
+	let (layout, rows) = read_rows(&input);
+	let mut diff = Diff::insert(rows);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
-	Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at)
+	(layout, Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at))
 }
 
 fn unkeyable_keys() -> Vec<(&'static str, (FieldRef, ArrayRef))> {
@@ -84,6 +87,7 @@ fn flow_aggregate_by_an_any_list_record_or_tuple_column_is_an_error_like_the_bat
 	let mut failures = Vec::new();
 	for (kind, key) in unkeyable_keys() {
 		let engine = TestEngine::new();
+		let (layout, change) = keyed_by(key);
 		let mut operator = AggregateOperator::new(
 			None,
 			AGGREGATE_OPERATOR,
@@ -92,10 +96,11 @@ fn flow_aggregate_by_an_any_list_record_or_tuple_column_is_an_error_like_the_bat
 			engine.executor().routines.clone(),
 			engine.executor().runtime_context.clone(),
 		)
-		.expect("the aggregate operator must build");
+		.expect("the aggregate operator must build")
+		.with_input_layout(Some(layout));
 		let mut txn = engine.flow_txn().deferred();
 
-		let result = operator.apply(&mut TxnHostContext::new(&mut txn, AGGREGATE_OPERATOR), keyed_by(key));
+		let result = operator.apply(&mut TxnHostContext::new(&mut txn, AGGREGATE_OPERATOR), change);
 
 		match result {
 			Ok(output) => failures.push(format!("{kind} key built groups: {:?}", output.diffs)),

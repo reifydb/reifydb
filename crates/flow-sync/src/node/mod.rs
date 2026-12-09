@@ -2,7 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_core::interface::{catalog::flow::OperatorId, change::Change};
+use reifydb_core::{
+	interface::{catalog::flow::OperatorId, change::Change},
+	internal_error,
+};
 use reifydb_flow::{
 	operator::{
 		append::AppendOperator,
@@ -65,10 +68,14 @@ impl Node {
 			Node::Append(append) => append.apply(change),
 			Node::Sort(sort) => Ok(sort.apply(change)),
 			Node::Sink(sink) => {
-				let change = decode_change(txn, change)?;
 				let version = change.version;
 				let changed_at = change.changed_at;
-				sink.apply(txn, change)?;
+				let layout = sink
+					.input_layout()
+					.cloned()
+					.ok_or_else(|| internal_error!("sink {} has no input layout", sink.id().0))?;
+				let (layout, change) = decode_change(txn, &layout, change)?;
+				sink.apply(txn, &layout, change)?;
 				Ok(Change::from_flow(sink.id(), version, Vec::new(), changed_at))
 			}
 		}

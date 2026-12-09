@@ -177,14 +177,14 @@ impl TakePlan {
 		state: &mut TakeState,
 		rows: &mut TakeRows,
 		fresh: Vec<(RowNumber, usize, usize)>,
-		created: &[DateTime],
+		created: &[Option<DateTime>],
 		encoded: &[EncodedBytes],
 		output: &mut Output,
 	) -> Result<(), ValueError> {
 		let mut fresh: Vec<(RowAge, usize, usize)> = fresh
 			.into_iter()
 			.map(|(row_number, row_idx, count)| {
-				(RowAge::of(created.get(row_idx).copied(), row_number), row_idx, count)
+				(RowAge::of(created.get(row_idx).copied().flatten(), row_number), row_idx, count)
 			})
 			.collect();
 		fresh.sort_unstable_by(|a, b| b.0.cmp(&a.0));

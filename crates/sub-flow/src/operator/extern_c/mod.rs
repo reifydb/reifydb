@@ -14,9 +14,10 @@ use reifydb_core::{
 	common::OperatorClass,
 	interface::{
 		catalog::flow::OperatorId,
-		change::{Change, Diff, Diffs},
+		change::{BatchChange, BatchDiff, BatchDiffs, Change},
 		flow::{OperatorCapability, from_bitmask},
 	},
+	internal_err,
 	metrics::heap::{DropCounts, OperatorSample, StateMemory},
 	value::batch::{empty_batch, group::reattach_dictionary_ids},
 };
@@ -31,7 +32,7 @@ use reifydb_extension::{
 	},
 };
 use reifydb_flow_async::{
-	operator::{HostOperator, TimedOutput, apply::declared_schema, host::HostContext},
+	operator::{BatchTimedOutput, HostOperator, apply::declared_schema, host::HostContext},
 	timer::Timer,
 };
 use reifydb_sdk::{
@@ -70,6 +71,7 @@ pub struct ExternCOperatorHandle {
 
 	builder_registry: BuilderRegistry,
 	schema: Option<SchemaRef>,
+	dictionaries: Vec<(String, String)>,
 }
 
 impl ExternCOperatorHandle {
@@ -85,10 +87,15 @@ impl ExternCOperatorHandle {
 		// loaded.
 		let outputs = unsafe { extract_column_defs(&descriptor.output_columns) };
 		let schema = declared_schema(outputs.iter().map(|column| (column.name.as_str(), &column.field_type)));
+		let dictionaries = outputs
+			.iter()
+			.filter_map(|column| column.dictionary_of.clone().map(|input| (column.name.clone(), input)))
+			.collect();
 
 		Self {
 			capabilities,
 			schema,
+			dictionaries,
 			class,
 			vtable,
 			instance,
@@ -111,7 +118,7 @@ impl Drop for ExternCOperatorHandle {
 
 #[inline]
 #[instrument(name = "flow::extern_c::marshal", level = "trace", skip_all)]
-fn marshal_input(arena: &mut Arena, change: &Change) -> Result<ExternCChange, ValueError> {
+fn marshal_input(arena: &mut Arena, change: &BatchChange) -> Result<ExternCChange, ValueError> {
 	arena.marshal_change(change)
 }
 
@@ -160,12 +167,28 @@ impl HostOperator for ExternCOperatorHandle {
 		self.schema.as_deref().map(RowLayout::from_schema).transpose()
 	}
 
+	fn output_dictionaries(&self) -> Vec<(String, String)> {
+		self.dictionaries.clone()
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, _change: Change) -> Result<Change, ValueError> {
+		internal_err!("extern-C operator {} takes batches through its apply operator", self.operator_id.0)
+	}
+
+	fn takes_batches(&self) -> bool {
+		true
+	}
+
 	#[instrument(name = "flow::extern_c::apply", level = "trace", skip_all, fields(
 		operator_id = self.operator_id.0,
 		input_diff_count = change.diffs.len(),
 		output_diff_count = field::Empty
 	))]
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn apply_batches(
+		&mut self,
+		host: &mut dyn HostContext,
+		change: BatchChange,
+	) -> Result<BatchChange, ValueError> {
 		// SAFETY: the arena is thread-local and the previous apply's guest call has returned, so
 		// no pointer into it is still live when it is cleared and re-borrowed.
 		EXTERN_C_MARSHAL_ARENA.with(|cell| unsafe { (*cell.get()).clear() });
@@ -199,13 +222,13 @@ impl HostOperator for ExternCOperatorHandle {
 			.into());
 		}
 
-		let mut output_change = Change::from_flow(
+		let mut output_change = BatchChange::from_flow(
 			self.operator_id,
 			version,
 			drain_emitted_diffs(&self.builder_registry),
 			changed_at,
 		);
-		for columns in output_change.diffs.iter_mut().flat_map(Diff::batches_mut) {
+		for columns in output_change.diffs.iter_mut().flat_map(BatchDiff::batches_mut) {
 			for source in change.diffs.iter().flat_map(|diff| [diff.pre(), diff.post()]).flatten() {
 				*columns = reattach_dictionary_ids(columns.clone(), source)?;
 			}
@@ -220,7 +243,11 @@ impl HostOperator for ExternCOperatorHandle {
 		operator_id = self.operator_id.0,
 		output_diff_count = field::Empty
 	))]
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer_batches(
+		&mut self,
+		host: &mut dyn HostContext,
+		timer: Timer,
+	) -> Result<Option<BatchTimedOutput>, ValueError> {
 		let key = timer.key.as_ref();
 
 		let mut host_ctx = ExternCHostContext::new(host, self.class);
@@ -262,7 +289,7 @@ impl HostOperator for ExternCOperatorHandle {
 		if diffs.is_empty() {
 			return Ok(None);
 		}
-		Ok(Some(TimedOutput::new(diffs, timer.due)))
+		Ok(Some(BatchTimedOutput::new(diffs, timer.due)))
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {
@@ -342,15 +369,15 @@ impl ExternCOperatorHandle {
 	}
 }
 
-fn drain_emitted_diffs(registry: &BuilderRegistry) -> Diffs {
+fn drain_emitted_diffs(registry: &BuilderRegistry) -> BatchDiffs {
 	registry.drain()
 		.into_iter()
 		.map(|d| match d.kind {
-			EmitDiffKind::Insert => Diff::insert(d.post.unwrap_or_else(empty_batch)),
+			EmitDiffKind::Insert => BatchDiff::insert(d.post.unwrap_or_else(empty_batch)),
 			EmitDiffKind::Update => {
-				Diff::update(d.pre.unwrap_or_else(empty_batch), d.post.unwrap_or_else(empty_batch))
+				BatchDiff::update(d.pre.unwrap_or_else(empty_batch), d.post.unwrap_or_else(empty_batch))
 			}
-			EmitDiffKind::Remove => Diff::remove(d.pre.unwrap_or_else(empty_batch)),
+			EmitDiffKind::Remove => BatchDiff::remove(d.pre.unwrap_or_else(empty_batch)),
 		})
 		.collect()
 }

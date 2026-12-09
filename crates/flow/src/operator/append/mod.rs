@@ -1,38 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow_schema::SchemaRef;
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	flow::dag::FlowDag,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 	},
+	internal_error,
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
+		Value,
 		dictionary::DictionaryId,
-		system_columns::{SystemColumn, require_row_numbers, restamp_row_numbers},
+		row_number::RowNumber,
+		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
 			field::{FieldType, from_field},
 		},
 	},
 };
-use tracing::instrument;
+use smallvec::SmallVec;
 
 use crate::{
 	error::FlowGraphError,
-	operator::{
-		FORWARDED_SYSTEM_COLUMNS,
-		append::lane::{AppendLanes, assign_lanes},
-	},
+	operator::append::lane::{AppendLanes, assign_lanes},
 };
 
 pub mod lane;
@@ -42,6 +43,8 @@ pub struct AppendOperator {
 	operator: OperatorId,
 
 	parent_layout: Option<RowLayout>,
+
+	input_layouts: Vec<Option<RowLayout>>,
 
 	input_nodes: Vec<OperatorId>,
 
@@ -97,6 +100,7 @@ impl AppendOperator {
 
 		Self {
 			operator,
+			input_layouts: vec![parent_layout.clone(); input_nodes.len()],
 			parent_layout,
 			input_nodes,
 			lanes,
@@ -119,6 +123,7 @@ impl AppendOperator {
 		if let [Some(first), Some(second)] = parent_layouts.as_slice() {
 			check_lanes(&first.user_schema(), &second.user_schema())?;
 		}
+		let input_layouts = parent_layouts.clone();
 		let second_system = parent_layouts[1].as_ref().map(RowLayout::system_columns).unwrap_or_default();
 		let parent_layout = parent_layouts
 			.swap_remove(0)
@@ -131,7 +136,9 @@ impl AppendOperator {
 			})
 			.transpose()?;
 		let lanes = assign_lanes(flow, operator)?;
-		Ok(Self::new(operator, parent_layout, inputs.to_vec(), lanes))
+		let mut append = Self::new(operator, parent_layout, inputs.to_vec(), lanes);
+		append.input_layouts = input_layouts;
+		Ok(append)
 	}
 
 	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
@@ -145,12 +152,64 @@ impl AppendOperator {
 		}
 	}
 
-	fn output_row_numbers(&self, parent_index: usize, source: &RecordBatch) -> Result<ArrayRef, ValueError> {
-		Ok(Arc::new(UInt64Array::from_iter_values(
-			require_row_numbers(source)?
-				.iter()
-				.map(|source_row| self.lanes.stamp(parent_index, *source_row).0),
-		)))
+	fn restamped(&self, parent_index: usize, rows: &[Row], numbering: &[Row]) -> Result<Vec<Row>, ValueError> {
+		let Some(input) = self.input_layouts[parent_index].as_ref() else {
+			return Err(internal_error!("append input {} has no layout", parent_index));
+		};
+		let Some(output) = self.parent_layout.as_ref() else {
+			return Err(internal_error!("append {} has no output layout", self.operator.0));
+		};
+		let input = rows_layout(input, rows)?;
+		let row_numbers = input
+			.columns()
+			.iter()
+			.find(|column| column.name == SystemColumn::RowNumbers.name())
+			.map(|column| column.slot)
+			.ok_or_else(|| internal_error!("append input {} rows carry no row numbers", parent_index))?;
+		let sources: Vec<Option<RowSlot>> = output
+			.columns()
+			.iter()
+			.map(|column| match column.name == SystemColumn::RowNumbers.name() {
+				true => None,
+				false => input
+					.columns()
+					.iter()
+					.find(|found| found.name == column.name)
+					.map(|found| found.slot),
+			})
+			.collect();
+		rows.iter()
+			.zip(numbering)
+			.map(|(row, numbered)| {
+				let Value::Uint64(source_row) = numbered.value(row_numbers) else {
+					return Err(internal_error!(
+						"append input {} row number is not a uint64",
+						parent_index
+					));
+				};
+				let stamped = self.lanes.stamp(parent_index, RowNumber(source_row));
+				let values = sources
+					.iter()
+					.zip(output.columns())
+					.map(|(source, column)| {
+						match (source, column.name == SystemColumn::RowNumbers.name()) {
+							(_, true) => Value::Uint64(stamped.0),
+							(Some(slot), false) => row.value(*slot),
+							(None, false) => Value::none_of(
+								column.field_type
+									.value_type
+									.as_ref()
+									.map(|value_type| {
+										value_type.inner_type().clone()
+									})
+									.unwrap_or(ValueType::Any),
+							),
+						}
+					})
+					.collect();
+				Ok(Row::new(SmallVec::new(), values))
+			})
+			.collect()
 	}
 }
 
@@ -171,88 +230,31 @@ impl AppendOperator {
 					origin: Some(format!("{:?}", diff_origin)),
 				})
 			})?;
-			match diff {
+			if diff.row_count() == 0 {
+				continue;
+			}
+			result_diffs.push(match diff {
 				Diff::Insert {
 					post,
 					..
-				} => {
-					if let Some(d) = self.translate_append_insert(parent_index, post)? {
-						result_diffs.push(d);
-					}
-				}
+				} => Diff::insert(self.restamped(parent_index, &post, &post)?),
 				Diff::Update {
 					pre,
 					post,
 					..
-				} => {
-					if let Some(d) = self.translate_append_update(parent_index, pre, post)? {
-						result_diffs.push(d);
-					}
-				}
+				} => Diff::update(
+					self.restamped(parent_index, &pre, &pre)?,
+					self.restamped(parent_index, &post, &pre)?,
+				),
 				Diff::Remove {
 					pre,
 					..
-				} => {
-					if let Some(d) = self.translate_append_remove(parent_index, pre)? {
-						result_diffs.push(d);
-					}
-				}
-			}
+				} => Diff::remove(self.restamped(parent_index, &pre, &pre)?),
+			});
 		}
 
 		Ok(Change::from_flow(self.operator, change.version, result_diffs, change.changed_at))
 	}
-}
-
-impl AppendOperator {
-	#[inline]
-	#[instrument(name = "flow::operator::append::insert", level = "trace", skip_all, fields(rows = post.num_rows()))]
-	fn translate_append_insert(
-		&mut self,
-		parent_index: usize,
-		post: RecordBatch,
-	) -> Result<Option<Diff>, ValueError> {
-		if post.num_rows() == 0 {
-			return Ok(None);
-		}
-		let output_row_numbers = self.output_row_numbers(parent_index, &post)?;
-		Ok(Some(Diff::insert(restamped(post, output_row_numbers)?)))
-	}
-
-	#[inline]
-	#[instrument(name = "flow::operator::append::update", level = "trace", skip_all, fields(rows = post.num_rows()))]
-	fn translate_append_update(
-		&mut self,
-		parent_index: usize,
-		pre: RecordBatch,
-		post: RecordBatch,
-	) -> Result<Option<Diff>, ValueError> {
-		if post.num_rows() == 0 {
-			return Ok(None);
-		}
-		let output_row_numbers = self.output_row_numbers(parent_index, &pre)?;
-		let pre_output = restamped(pre, output_row_numbers.clone())?;
-		let post_output = restamped(post, output_row_numbers)?;
-		Ok(Some(Diff::update(pre_output, post_output)))
-	}
-
-	#[inline]
-	#[instrument(name = "flow::operator::append::remove", level = "trace", skip_all, fields(rows = pre.num_rows()))]
-	fn translate_append_remove(
-		&mut self,
-		parent_index: usize,
-		pre: RecordBatch,
-	) -> Result<Option<Diff>, ValueError> {
-		if pre.num_rows() == 0 {
-			return Ok(None);
-		}
-		let output_row_numbers = self.output_row_numbers(parent_index, &pre)?;
-		Ok(Some(Diff::remove(restamped(pre, output_row_numbers)?)))
-	}
-}
-
-fn restamped(batch: RecordBatch, row_numbers: ArrayRef) -> Result<RecordBatch, ValueError> {
-	restamp_row_numbers(&batch, &FORWARDED_SYSTEM_COLUMNS, row_numbers)
 }
 
 #[cfg(test)]

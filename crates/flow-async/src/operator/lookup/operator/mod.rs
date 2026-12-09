@@ -3,9 +3,13 @@
 
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
-use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
+use reifydb_codec::row::{
+	bytes::EncodedBytes,
+	layout::{LayoutColumn, RowLayout},
+	shape::RowShape,
+	view::{Row, RowBase, RowSlot},
+};
 use reifydb_core::{
 	commit::tracker::TrackerLease,
 	common::JoinType,
@@ -13,25 +17,23 @@ use reifydb_core::{
 	flow::operator::LookupObject,
 	interface::{
 		catalog::{column::Column, flow::OperatorId, storage::StorageId},
-		change::{Change, ChangeOrigin, Diff},
+		change::ChangeOrigin,
 		flow::OperatorCapability,
 	},
-	value::batch::select::filter,
+	internal_err,
 };
-use reifydb_evaluate::tree::ResolvedExpr;
-use reifydb_flow::{
-	context::FlowContext,
-	operator::source::{decode_dictionary_columns_except, schema_sumtypes},
-};
+use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		datetime::DateTime, dictionary::DictionaryId, duration::Duration, partition::Partition,
-		row_number::RowNumber, sumtype::SumTypeId, system_columns::SystemColumn,
+		constraint::Constraint, datetime::DateTime, dictionary::DictionaryId, duration::Duration,
+		partition::Partition, row_number::RowNumber, system_columns::SystemColumn,
+		value_type::field::FieldType,
 	},
 };
+use smallvec::SmallVec;
 
 use super::{
 	cache::LookupCache,
@@ -43,12 +45,14 @@ use crate::{
 		drops::DropCounter,
 		host::HostContext,
 		join::{
-			column::{JoinedColumnsBuilder, JoinedColumnsCache, SequenceColumn},
+			column::JoinedRowsCache,
 			kept::dictionary_columns,
+			rows::{KeyRead, SideRows, kept_rows},
 			state::JoinSide,
 			store::Store,
 		},
-		state::seal::check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted_once, kept_from},
+		state::seal::check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted_once},
+		take::enum_columns,
 	},
 	transaction::LookupAt,
 };
@@ -105,13 +109,14 @@ pub struct LookupConfig {
 pub struct LookupOperator {
 	config: LookupConfig,
 	cache: RefCell<LookupCache>,
-	lowered_left: Vec<ResolvedExpr>,
 	forget: LookupForget,
-	columns: JoinedColumnsCache,
-	output_sumtypes: HashMap<String, SumTypeId>,
+	columns: JoinedRowsCache,
+	stored_right: RowLayout,
 	left_kept: Vec<(String, DictionaryId)>,
 	left_store: Store,
 	left_system: Vec<SystemColumn>,
+	left_layout: Option<RowLayout>,
+	right_layout: Option<RowLayout>,
 	waiting: HashMap<Partition, DateTime>,
 	sealed_inserts: DropCounter,
 	sealed_updates: DropCounter,
@@ -123,6 +128,7 @@ pub(crate) struct ChangeReads {
 	version: Option<LookupAt>,
 	dictionary: DictionaryMemo,
 	rows: HashMap<(Partition, LookupAt), Option<(RowNumber, EncodedBytes)>>,
+	bound: Vec<(RowLayout, Vec<KeyRead>)>,
 }
 
 pub(crate) struct Resolved {
@@ -155,8 +161,6 @@ impl Published {
 		}
 	}
 }
-
-type Side<'a> = Option<(&'a RecordBatch, &'a JoinedColumnsBuilder)>;
 
 #[derive(Default)]
 pub(crate) struct Output {
@@ -225,31 +229,45 @@ impl Output {
 
 impl LookupOperator {
 	pub fn new(config: LookupConfig) -> Result<Self, ValueError> {
-		let lowered_left = config.left.iter().map(|expression| ResolvedExpr::new(expression.clone())).collect();
 		let forget = LookupForget::new(config.left_forget);
-		let columns = JoinedColumnsCache::new(config.alias.clone(), false, SequenceColumn::Forward);
-		let output_sumtypes = schema_sumtypes(
-			&columns.builder(&config.left_schema, &config.right_schema)
-				.schema(&config.left_schema, &config.right_schema),
-		)?;
+		let columns = JoinedRowsCache::new(config.alias.clone(), false);
 		let left_kept = dictionary_columns(&config.left_schema)?.into_iter().collect();
 		let cache = RefCell::new(LookupCache::new(config.cache_entries));
 		let operator = config.operator;
+		let left_layout = Some(RowLayout::from_schema(&config.left_schema)?);
+		let right_layout = Some(RowLayout::from_schema(&config.right_schema)?);
+		let stored_right = stored_layout(&config.shape)?;
 		Ok(Self {
 			config,
 			cache,
-			lowered_left,
 			forget,
 			columns,
-			output_sumtypes,
+			stored_right,
 			left_kept,
-			left_store: Store::new(JoinSide::Left),
+			left_store: Store::new(JoinSide::Left, enum_columns(left_layout.as_ref())),
 			left_system: Vec::new(),
+			left_layout,
+			right_layout,
 			waiting: HashMap::new(),
 			sealed_inserts: DropCounter::new(operator, SEALED_INSERTS),
 			sealed_updates: DropCounter::new(operator, SEALED_UPDATES),
 			sealed_removes: DropCounter::new(operator, SEALED_REMOVES),
 		})
+	}
+
+	pub fn with_input_layouts(mut self, left: Option<RowLayout>, right: Option<RowLayout>) -> Self {
+		self.left_store = Store::new(JoinSide::Left, enum_columns(left.as_ref()));
+		self.left_layout = left;
+		self.right_layout = right;
+		self
+	}
+
+	pub(crate) fn input_layout(&self, origin: &ChangeOrigin) -> Option<&RowLayout> {
+		if self.is_right(origin) {
+			self.right_layout.as_ref()
+		} else {
+			self.left_layout.as_ref()
+		}
 	}
 
 	pub fn with_left_system(mut self, left_system: Vec<SystemColumn>) -> Self {
@@ -261,23 +279,23 @@ impl LookupOperator {
 		&self,
 		host: &mut dyn HostContext,
 		admitted: &mut Option<DateTime>,
-		paired: Option<RecordBatch>,
-		timed: RecordBatch,
+		paired: Option<SideRows>,
+		timed: SideRows,
 		drops: &DropCounter,
-	) -> Result<Option<(Option<RecordBatch>, RecordBatch)>, ValueError> {
+	) -> Result<Option<(Option<SideRows>, SideRows)>, ValueError> {
 		let Some(drop_span) = self.config.left_drop else {
 			return Ok(Some((paired, timed)));
 		};
-		let kept = kept_from(first_admitted_once(admitted, host, drop_span)?, &timed)?;
-		if kept.dropped == 0 {
+		let kept = kept_rows(first_admitted_once(admitted, host, drop_span)?, &timed);
+		let dropped = timed.num_rows() - kept.len();
+		if dropped == 0 {
 			return Ok(Some((paired, timed)));
 		}
-		drops.note(kept.dropped);
-		if kept.dropped as usize == timed.num_rows() {
+		drops.note(dropped as u64);
+		if kept.is_empty() {
 			return Ok(None);
 		}
-		let paired = paired.map(|paired| filter(&paired, kept.mask.values())).transpose()?;
-		Ok(Some((paired, filter(&timed, kept.mask.values())?)))
+		Ok(Some((paired.map(|paired| paired.take(&kept)), timed.take(&kept))))
 	}
 
 	fn re_emits(&self) -> bool {
@@ -304,37 +322,52 @@ impl LookupOperator {
 		PartitionLookup::new(&self.config.columns, &self.config.partition_by, self.re_emits())
 	}
 
-	fn decode_left(&self, host: &mut dyn HostContext, mut change: Change) -> Result<Change, ValueError> {
-		let parent = change.origin.clone();
-		for diff in change.diffs.iter_mut() {
-			if self.is_right(diff.origin().unwrap_or(&parent)) {
-				continue;
-			}
-			match diff {
-				Diff::Insert {
-					post,
-					..
-				} => decode_dictionary_columns_except(post, host, &self.left_kept)?,
-				Diff::Update {
-					pre,
-					post,
-					..
-				} => {
-					decode_dictionary_columns_except(pre, host, &self.left_kept)?;
-					decode_dictionary_columns_except(post, host, &self.left_kept)?;
-				}
-				Diff::Remove {
-					pre,
-					..
-				} => decode_dictionary_columns_except(pre, host, &self.left_kept)?,
-			}
-		}
-		Ok(change)
+	fn stored_right_rows(&self, numbers: &[RowNumber], rows: &[EncodedBytes]) -> Arc<[Row]> {
+		numbers.iter()
+			.zip(rows)
+			.map(|(number, bytes)| {
+				Row::new(
+					SmallVec::from_iter([RowBase::new(
+						bytes.clone(),
+						self.config.shape.clone(),
+						*number,
+					)]),
+					SmallVec::new(),
+				)
+			})
+			.collect()
 	}
+}
 
-	fn builder(&self, left: &SchemaRef) -> Arc<JoinedColumnsBuilder> {
-		self.columns.builder(left, &self.config.right_schema)
-	}
+fn stored_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
+	let columns = shape
+		.fields()
+		.iter()
+		.enumerate()
+		.map(|(index, field)| {
+			Ok(LayoutColumn {
+				name: field.name.clone(),
+				field_type: FieldType {
+					value_type: Some(field.constraint.get_type()),
+					dictionary_id: match field.constraint.constraint() {
+						Some(Constraint::Dictionary(id, _)) => Some(*id),
+						_ => None,
+					},
+					..FieldType::default()
+				},
+				slot: RowSlot::Base {
+					base: 0,
+					index: u16::try_from(index).or_else(|_| {
+						internal_err!(
+							"lookup right column {} is past what a row slot can name",
+							index
+						)
+					})?,
+				},
+			})
+		})
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	Ok(RowLayout::new(columns))
 }
 
 #[cfg(test)]

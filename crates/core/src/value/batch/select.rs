@@ -16,7 +16,7 @@ use reifydb_value::{
 };
 
 use crate::value::{
-	batch::{assemble, combine::concat, empty_batch, frame_error},
+	batch::{assemble, frame_error},
 	column::nulls::none_filler,
 };
 pub fn head(batch: &RecordBatch, n: usize) -> RecordBatch {
@@ -54,47 +54,6 @@ pub fn take_rows(batch: &RecordBatch, indices: &[usize]) -> Result<RecordBatch, 
 		&RecordBatchOptions::new().with_row_count(Some(indices.len())),
 	)
 	.map_err(frame_error)
-}
-
-pub(crate) fn gather(sources: &[&RecordBatch], picks: &[(usize, usize)]) -> Result<RecordBatch, ValueError> {
-	let Some(lead) = sources.first() else {
-		return Ok(empty_batch());
-	};
-	let schema = lead.schema_ref();
-	if sources.iter().all(|source| source.schema_ref() == schema) {
-		let columns = (0..lead.num_columns())
-			.map(|index| {
-				let arrays: Vec<&dyn Array> =
-					sources.iter().map(|source| source.column(index).as_ref()).collect();
-				kernel::picked(&arrays, picks)
-			})
-			.collect();
-		return RecordBatch::try_new_with_options(
-			schema.clone(),
-			columns,
-			&RecordBatchOptions::new().with_row_count(Some(picks.len())),
-		)
-		.map_err(frame_error);
-	}
-	let mut rows_of: Vec<Vec<usize>> = vec![Vec::new(); sources.len()];
-	let mut slot_of: Vec<(usize, usize)> = Vec::with_capacity(picks.len());
-	for &(source, row) in picks {
-		slot_of.push((source, rows_of[source].len()));
-		rows_of[source].push(row);
-	}
-	let mut offsets: Vec<usize> = Vec::with_capacity(sources.len());
-	let mut parts: Vec<RecordBatch> = Vec::with_capacity(sources.len());
-	let mut next = 0;
-	for (source, rows) in sources.iter().zip(&rows_of) {
-		offsets.push(next);
-		next += rows.len();
-		if !rows.is_empty() {
-			parts.push(take_rows(source, rows)?);
-		}
-	}
-	let glued = concat(&parts)?;
-	let order: Vec<usize> = slot_of.iter().map(|&(source, at)| offsets[source] + at).collect();
-	take_rows(&glued, &order)
 }
 
 pub fn take_rows_or_none(batch: &RecordBatch, picks: &[Option<usize>]) -> Result<RecordBatch, ValueError> {

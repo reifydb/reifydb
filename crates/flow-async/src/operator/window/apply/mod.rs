@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	interface::change::{Change, Diff},
 	state::timer::TimerKind,
@@ -22,11 +23,12 @@ use crate::{
 pub fn apply_tumbling_engine(
 	operator: &mut WindowOperator,
 	host: &mut dyn HostContext,
+	layout: &RowLayout,
 	change: Change,
 ) -> Result<Change, ValueError> {
 	let kinds = operator.core.slot_kinds.clone().expect("engine mode requires slot kinds");
 	let mut runner = operator.runner.take().expect("a tumbling or sliding window owns a window runner");
-	let mut rows = BuiltinRows::new(operator, &change);
+	let mut rows = BuiltinRows::new(operator, layout, &change);
 	let routed = runner.route(&mut rows);
 	let group_values = rows.into_group_values();
 	let engine_config = operator.engine_config();
@@ -46,11 +48,12 @@ pub fn apply_tumbling_engine(
 pub fn apply_session_engine(
 	operator: &mut WindowOperator,
 	host: &mut dyn HostContext,
+	layout: &RowLayout,
 	change: Change,
 ) -> Result<Change, ValueError> {
 	let kinds = operator.core.slot_kinds.clone().expect("engine mode requires slot kinds");
 	let mut runner = operator.runner.take().expect("a session window owns a window runner");
-	let mut rows = BuiltinRows::sessions(operator, &change);
+	let mut rows = BuiltinRows::sessions(operator, layout, &change);
 	let routed = route_session(&mut rows);
 	let group_values = rows.into_group_values();
 	let engine_config = operator.engine_config();

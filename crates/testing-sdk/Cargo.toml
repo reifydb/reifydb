@@ -22,6 +22,7 @@ reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-flow = { workspace = true }
 reifydb-flow-async = { workspace = true }
 reifydb-macro = { workspace = true }
+reifydb-routine-abi = { workspace = true }
 reifydb-runtime.workspace = true
 reifydb-sdk = { workspace = true, features = ["mount"] }
 reifydb-store-operator = { workspace = true }

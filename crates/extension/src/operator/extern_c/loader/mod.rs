@@ -250,6 +250,7 @@ pub struct ColumnInfo {
 	pub name: String,
 	pub field_type: TypeConstraint,
 	pub description: String,
+	pub dictionary_of: Option<String>,
 }
 
 /// # Safety
@@ -278,6 +279,9 @@ pub unsafe fn extract_column_defs(column_defs: &ExternCOperatorColumns) -> Vec<C
 			name: unsafe { buffer_to_string(&col.name) },
 			field_type,
 			description: unsafe { buffer_to_string(&col.description) },
+			// SAFETY: the buffer belongs to `col`, whose validity the caller guarantees.
+			dictionary_of: (!col.dictionary_of.ptr.is_null())
+				.then(|| unsafe { buffer_to_string(&col.dictionary_of) }),
 		});
 	}
 

@@ -42,10 +42,9 @@ fn empty_input_yields_empty_partitions() {
 
 use std::{ops::Bound, slice::from_ref, sync::Arc};
 
-use arrow_array::{RecordBatch, UInt64Array};
-use arrow_schema::{FieldRef, Schema};
+use arrow_array::UInt64Array;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::{bytes::EncodedBytes, operator::state::decode, shape::RowShape};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, shape::RowShape, view::Row};
 use reifydb_core::{
 	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion},
@@ -68,19 +67,19 @@ use reifydb_core::{
 	value::{batch::batch, column::factory::int32},
 };
 use reifydb_flow::txn::{Find, FlowBatch, FlowGet, Intern, Resolve};
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, read_rows, row_values, rows_batch, rows_of};
 use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
 		Value,
-		column_view::ColumnView,
 		container::temporal_array::datetime_array,
 		dictionary::DictionaryEntryId,
-		system_columns::{SystemColumn, user_columns, with_system_column},
+		system_columns::{SystemColumn, with_system_column},
 		value_type::ValueType,
 	},
 };
@@ -89,7 +88,7 @@ use crate::{
 	operator::{
 		HostOperator, TimedOutput,
 		host::TxnHostContext,
-		join::{Identity, state::JoinState, strategy::hash::decode::merge_runs},
+		join::{Identity, rows::SideRows, state::JoinState, strategy::hash::decode::merge_runs},
 		sink::DurableSink,
 		state::tests::{scan_operator, whole_keyspace},
 	},
@@ -121,12 +120,12 @@ fn join_with(
 		JoinSideConfig {
 			operator: OperatorId(operator + 1_000),
 			exprs: parse_expression("k").expect("the left key parses"),
-			schema: Arc::new(Schema::empty()),
+			schema: key_layout().user_schema(),
 		},
 		JoinSideConfig {
 			operator: OperatorId(operator + 2_000),
 			exprs: parse_expression("k").expect("the right key parses"),
-			schema: Arc::new(Schema::empty()),
+			schema: key_layout().user_schema(),
 		},
 		OperatorId(operator),
 		JoinType::Left,
@@ -141,6 +140,7 @@ fn join_with(
 		Arc::new(FlowContext::default()),
 	)
 	.expect("the join operator must build")
+	.with_input_layouts(Some(key_layout()), Some(key_layout()))
 }
 
 fn seconds(value: i64) -> Duration {
@@ -153,12 +153,24 @@ fn txn_at(engine: &TestEngine, step: u64) -> DeferredTransaction {
 	txn
 }
 
-fn rows(keys: &[i32], numbers: &[u64], at: DateTime) -> RecordBatch {
-	let layout = layout_of(&[
+fn key_layout() -> RowLayout {
+	layout_of(&[
 		("k", ValueType::Int32),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
+	])
+}
+
+fn side_rows_of(layout: &RowLayout, rows: Vec<Row>) -> SideRows {
+	SideRows::new(layout, rows.into()).unwrap()
+}
+
+fn output(op: &JoinOperator) -> RowLayout {
+	op.output_layout().unwrap().expect("a join declares its output layout")
+}
+
+fn rows(keys: &[i32], numbers: &[u64], at: DateTime) -> SideRows {
+	let layout = key_layout();
 	let rows = keys
 		.iter()
 		.zip(numbers)
@@ -170,26 +182,19 @@ fn rows(keys: &[i32], numbers: &[u64], at: DateTime) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	side_rows_of(&layout, rows_of(&layout, rows))
 }
 
-fn exprs(op: &JoinOperator, side: JoinSide) -> &[ResolvedExpr] {
-	match side {
-		JoinSide::Left => &op.lowered_left_exprs,
-		JoinSide::Right => &op.lowered_right_exprs,
-	}
-}
-
-fn insert(op: &mut JoinOperator, txn: &mut DeferredTransaction, side: JoinSide, post: &RecordBatch) -> Vec<Diff> {
-	let mut state = JoinState::new();
+fn insert(op: &mut JoinOperator, txn: &mut DeferredTransaction, side: JoinSide, post: &SideRows) -> Vec<Diff> {
+	let mut state = JoinState::new(Vec::new(), Vec::new());
 	let mut result = Vec::new();
 	let operator = op.operator;
 	op.apply_join_insert(&mut TxnHostContext::new(txn, operator), post, side, &mut state, &mut result).unwrap();
 	result
 }
 
-fn remove(op: &mut JoinOperator, txn: &mut DeferredTransaction, side: JoinSide, pre: &RecordBatch) -> Vec<Diff> {
-	let mut state = JoinState::new();
+fn remove(op: &mut JoinOperator, txn: &mut DeferredTransaction, side: JoinSide, pre: &SideRows) -> Vec<Diff> {
+	let mut state = JoinState::new(Vec::new(), Vec::new());
 	let mut result = Vec::new();
 	let operator = op.operator;
 	op.apply_join_remove(&mut TxnHostContext::new(txn, operator), pre, side, &mut state, &mut result).unwrap();
@@ -200,10 +205,10 @@ fn update(
 	op: &mut JoinOperator,
 	txn: &mut DeferredTransaction,
 	side: JoinSide,
-	pre: &RecordBatch,
-	post: &RecordBatch,
+	pre: &SideRows,
+	post: &SideRows,
 ) -> Vec<Diff> {
-	let mut state = JoinState::new();
+	let mut state = JoinState::new(Vec::new(), Vec::new());
 	let mut result = Vec::new();
 	let operator = op.operator;
 	op.apply_join_update(&mut TxnHostContext::new(txn, operator), pre, post, side, &mut state, &mut result)
@@ -211,8 +216,8 @@ fn update(
 	result
 }
 
-fn hash_of(op: &JoinOperator, side: JoinSide, columns: &RecordBatch, row_idx: usize) -> Hash128 {
-	op.compute_join_keys(columns, exprs(op, side)).unwrap()[row_idx].expect("the join key is defined")
+fn hash_of(op: &JoinOperator, side: JoinSide, columns: &SideRows, row_idx: usize) -> Hash128 {
+	op.compute_join_keys(columns, side).unwrap()[row_idx].expect("the join key is defined")
 }
 
 fn group_of(hash: &Hash128) -> GroupId {
@@ -249,7 +254,7 @@ fn armed_timers(op: &JoinOperator, txn: &mut DeferredTransaction) -> usize {
 }
 
 fn slot_row(op: &JoinOperator, txn: &mut DeferredTransaction, group: GroupId) -> Option<(RowNumber, Vec<u8>)> {
-	let state = JoinState::new();
+	let state = JoinState::new(Vec::new(), Vec::new());
 	state.right
 		.rows_for_group(&mut TxnHostContext::new(txn, op.operator), group, None, 2)
 		.unwrap()
@@ -921,7 +926,7 @@ fn an_update_to_a_forgotten_snapshot_latest_left_row_never_lands_on_its_immutabl
 	let immutable: Vec<Value> = published
 		.iter()
 		.filter_map(|diff| diff.post())
-		.flat_map(|post| column_values(post, SystemColumn::RowNumbers.name()))
+		.flat_map(|post| row_values(&output(&op), post, SystemColumn::RowNumbers.name()))
 		.collect();
 	assert_eq!(immutable.len(), 1, "precondition: the left row published once, got {published:?}");
 
@@ -937,7 +942,7 @@ fn an_update_to_a_forgotten_snapshot_latest_left_row_never_lands_on_its_immutabl
 	let landed: Vec<Value> = out
 		.iter()
 		.filter_map(|diff| diff.post())
-		.flat_map(|post| column_values(post, SystemColumn::RowNumbers.name()))
+		.flat_map(|post| row_values(&output(&op), post, SystemColumn::RowNumbers.name()))
 		.collect();
 	assert_eq!(landed.len(), 1, "the post of the forgotten row is published once, got {out:?}");
 	assert_ne!(landed, immutable, "the post must take a fresh id beside the immutable row, never its id");
@@ -1010,7 +1015,7 @@ fn forgotten_right_rows_enumerate_their_groups_left_side_once_not_once_each() {
 	assert_eq!(four, one, "four forgotten rights must not cost four enumerations of the same left side");
 }
 
-fn sequenced(keys: &[i32], numbers: &[u64], sequences: &[u64], at: DateTime) -> RecordBatch {
+fn sequenced(keys: &[i32], numbers: &[u64], sequences: &[u64], at: DateTime) -> SideRows {
 	let layout = layout_of(&[
 		("k", ValueType::Int32),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
@@ -1030,18 +1035,20 @@ fn sequenced(keys: &[i32], numbers: &[u64], sequences: &[u64], at: DateTime) -> 
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	side_rows_of(&layout, rows_of(&layout, rows))
 }
 
-fn column_names(diffs: &[Diff]) -> Vec<Vec<String>> {
+fn column_names(layout: &RowLayout, diffs: &[Diff]) -> Vec<Vec<String>> {
 	diffs.iter()
 		.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
-		.map(|batch| batch.schema_ref().fields().iter().map(|field| field.name().clone()).collect())
+		.map(|rows| {
+			rows_batch(layout, rows).schema().fields().iter().map(|field| field.name().clone()).collect()
+		})
 		.collect()
 }
 
-fn carries_sequence(diffs: &[Diff]) -> bool {
-	column_names(diffs).iter().any(|names| names.iter().any(|name| name == SystemColumn::Sequence.name()))
+fn carries_sequence(layout: &RowLayout, diffs: &[Diff]) -> bool {
+	column_names(layout, diffs).iter().any(|names| names.iter().any(|name| name == SystemColumn::Sequence.name()))
 }
 
 #[test]
@@ -1061,7 +1068,12 @@ fn a_right_driven_update_emits_no_sequence() {
 	);
 
 	assert!(!out.is_empty(), "the right update must reach the joined row or this test proves nothing");
-	assert!(!carries_sequence(&out), "a joined row must never carry a sequence, got {:?}", column_names(&out));
+	let layout = output(&op);
+	assert!(
+		!carries_sequence(&layout, &out),
+		"a joined row must never carry a sequence, got {:?}",
+		column_names(&layout, &out)
+	);
 }
 
 #[test]
@@ -1081,7 +1093,12 @@ fn a_left_driven_update_emits_no_sequence() {
 	);
 
 	assert!(!out.is_empty(), "the left update must reach the joined row or this test proves nothing");
-	assert!(!carries_sequence(&out), "a joined row must never carry a sequence, got {:?}", column_names(&out));
+	let layout = output(&op);
+	assert!(
+		!carries_sequence(&layout, &out),
+		"a joined row must never carry a sequence, got {:?}",
+		column_names(&layout, &out)
+	);
 }
 
 #[test]
@@ -1107,8 +1124,9 @@ fn left_and_right_driven_updates_emit_one_column_set() {
 		&rows(&[7], &[100], at_millis(7_000)),
 	);
 
-	let mut sets = column_names(&left);
-	sets.extend(column_names(&right));
+	let layout = output(&op);
+	let mut sets = column_names(&layout, &left);
+	sets.extend(column_names(&layout, &right));
 	sets.dedup();
 	assert_eq!(sets.len(), 1, "left and right driven output must share one column set, got {sets:?}");
 }
@@ -1123,16 +1141,22 @@ fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 			Arc::new(UInt64Array::from(numbers.to_vec())),
 		)
 		.unwrap();
-		with_system_column(columns, SystemColumn::Time, Arc::new(datetime_array(vec![at; keys.len()]))).unwrap()
+		let (layout, rows) = read_rows(
+			&with_system_column(
+				columns,
+				SystemColumn::Time,
+				Arc::new(datetime_array(vec![at; keys.len()])),
+			)
+			.unwrap(),
+		);
+		side_rows_of(&layout, rows)
 	};
-	let cells = |columns: &RecordBatch, rows: &[usize]| -> Vec<(String, Vec<Value>)> {
-		columns.schema_ref()
-			.fields()
+	let cells = |layout: &RowLayout, emitted: &[Row], rows: &[usize]| -> Vec<(String, Vec<Value>)> {
+		let layout = rows_layout(layout, emitted).unwrap();
+		layout.columns()
 			.iter()
-			.zip(columns.columns())
-			.map(|(field, array)| {
-				let view = ColumnView::try_from((array, field.as_ref())).unwrap();
-				(field.name().clone(), rows.iter().map(|&row| view.get_value(row)).collect())
+			.map(|column| {
+				(column.name.clone(), rows.iter().map(|&row| emitted[row].value(column.slot)).collect())
 			})
 			.collect()
 	};
@@ -1141,18 +1165,17 @@ fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 	let left_c = rows(&[3], &[13], at_millis(4_000));
 	let slot_a = priced(&[1], &[100], &[50], at_millis(7_000));
 	let slot_c = priced(&[3], &[300], &[51], at_millis(2_000));
-	let with_right = |slot: &RecordBatch| {
-		let fields: Vec<FieldRef> = user_columns(slot).map(|(field, _)| field.clone()).collect();
+	let with_right = |slot: &SideRows| {
 		JoinOperator::new(
 			JoinSideConfig {
 				operator: OperatorId(1_019),
 				exprs: parse_expression("k").expect("the left key parses"),
-				schema: Arc::new(Schema::empty()),
+				schema: key_layout().user_schema(),
 			},
 			JoinSideConfig {
 				operator: OperatorId(2_019),
 				exprs: parse_expression("k").expect("the right key parses"),
-				schema: Arc::new(Schema::new(fields)),
+				schema: slot.layout().user_schema(),
 			},
 			OperatorId(19),
 			JoinType::Left,
@@ -1194,12 +1217,13 @@ fn a_batched_slot_republish_emits_the_cells_the_per_key_path_emits() {
 		)
 		.unwrap();
 
-	assert_eq!(batched.fresh.num_rows(), 4, "every left row is new to both paths, so all four must be fresh");
+	let layout = output(&op);
+	assert_eq!(batched.fresh.len(), 4, "every left row is new to both paths, so all four must be fresh");
 	for (part, rows, name) in [(&a.fresh, vec![0, 1], "a"), (&b.fresh, vec![2], "b"), (&c.fresh, vec![3], "c")] {
-		let own: Vec<usize> = (0..part.num_rows()).collect();
+		let own: Vec<usize> = (0..part.len()).collect();
 		assert_eq!(
-			cells(&batched.fresh, &rows),
-			cells(part, &own),
+			cells(&layout, &batched.fresh, &rows),
+			cells(&layout, part, &own),
 			"key {name} must emit the same cells batched and per key"
 		);
 	}
@@ -1224,7 +1248,7 @@ fn a_left_insert_past_the_seal_never_reaches_the_join() {
 	txn.set_flow_watermark(at_millis(30_000));
 	let late = rows(&[7], &[42], at_millis(5_000));
 
-	let out = apply_left(&mut op, &mut txn, Diff::insert(late.clone()));
+	let out = apply_left(&mut op, &mut txn, Diff::insert(late.rows()));
 
 	assert!(out.is_empty(), "a sealed left insert must emit nothing, got {out:?}");
 	let group = group_of(&hash_of(&op, JoinSide::Left, &late, 0));
@@ -1237,7 +1261,7 @@ fn a_flow_watermark_falling_back_after_a_forget_pass_still_drops_the_forgotten_r
 	let mut op = join(1, Some(seconds(10)), None);
 	let mut txn = txn_at(&engine, 100);
 	let row = rows(&[7], &[42], at_millis(1_000));
-	apply_left(&mut op, &mut txn, Diff::insert(row.clone()));
+	apply_left(&mut op, &mut txn, Diff::insert(row.rows()));
 	fire(&mut op, &mut txn, at_millis(12_000));
 	let group = group_of(&hash_of(&op, JoinSide::Left, &row, 0));
 	assert_eq!(
@@ -1247,7 +1271,7 @@ fn a_flow_watermark_falling_back_after_a_forget_pass_still_drops_the_forgotten_r
 	);
 
 	txn.set_flow_watermark(at_millis(3_000));
-	let out = apply_left(&mut op, &mut txn, Diff::update(row.clone(), row));
+	let out = apply_left(&mut op, &mut txn, Diff::update(row.rows(), row.rows()));
 
 	assert!(out.is_empty(), "an update of a forgotten row past the forget pass must be dropped, got {out:?}");
 }
@@ -1260,9 +1284,12 @@ fn a_row_exactly_at_the_first_admitted_instant_is_kept_and_one_nanosecond_earlie
 	txn.set_flow_watermark(at_millis(30_000));
 	let first_admitted = DateTime::from_nanos(19_999_000_001);
 
-	let kept = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[1], first_admitted)));
-	let dropped =
-		apply_left(&mut op, &mut txn, Diff::insert(rows(&[8], &[2], DateTime::from_nanos(19_999_000_000))));
+	let kept = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[1], first_admitted).rows()));
+	let dropped = apply_left(
+		&mut op,
+		&mut txn,
+		Diff::insert(rows(&[8], &[2], DateTime::from_nanos(19_999_000_000)).rows()),
+	);
 
 	assert_eq!(kept.len(), 1, "a row at the first admitted instant must reach the output");
 	assert!(dropped.is_empty(), "a row one nanosecond before it must be dropped, got {dropped:?}");
@@ -1279,28 +1306,25 @@ fn a_row_without_a_time_is_never_dropped_as_sealed() {
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 		(SystemColumn::Time.name(), ValueType::Option(Box::new(ValueType::DateTime))),
 	]);
-	let mixed = batch_of(
+	let mixed = rows_of(
 		&layout,
-		&rows_of(
-			&layout,
+		vec![
 			vec![
-				vec![
-					("k", Value::Int32(7)),
-					(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
-					(
-						SystemColumn::Time.name(),
-						Value::None {
-							inner: ValueType::DateTime,
-						},
-					),
-				],
-				vec![
-					("k", Value::Int32(8)),
-					(SystemColumn::RowNumbers.name(), Value::Uint64(2)),
-					(SystemColumn::Time.name(), Value::DateTime(at_millis(5_000))),
-				],
+				("k", Value::Int32(7)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+				(
+					SystemColumn::Time.name(),
+					Value::None {
+						inner: ValueType::DateTime,
+					},
+				),
 			],
-		),
+			vec![
+				("k", Value::Int32(8)),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(2)),
+				(SystemColumn::Time.name(), Value::DateTime(at_millis(5_000))),
+			],
+		],
 	);
 
 	let out = apply_left(&mut op, &mut txn, Diff::insert(mixed));
@@ -1315,7 +1339,7 @@ fn a_row_without_a_time_is_never_dropped_as_sealed() {
 		panic!("exactly one insert must reach the output, got {out:?}");
 	};
 	assert_eq!(
-		column_values(post, "k"),
+		row_values(&output(&op), post, "k"),
 		vec![Value::Int32(7)],
 		"only the untimed row survives beside a sealed one"
 	);
@@ -1328,7 +1352,7 @@ fn a_join_without_a_drop_never_drops_an_old_row() {
 	let mut txn = txn_at(&engine, 100);
 	txn.set_flow_watermark(at_millis(300_000));
 
-	let out = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[1], at_millis(1_000))));
+	let out = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[1], at_millis(1_000)).rows()));
 
 	assert_eq!(out.len(), 1, "a join with no drop must keep every row, got {out:?}");
 }
@@ -1339,14 +1363,10 @@ fn a_left_remove_past_the_seal_is_dropped_even_before_its_forget_runs() {
 	let mut op = join(1, Some(seconds(10)), None);
 	let mut txn = txn_at(&engine, 100);
 	let row = rows(&[7], &[42], at_millis(5_000));
-	assert_eq!(
-		apply_left(&mut op, &mut txn, Diff::insert(row.clone())).len(),
-		1,
-		"precondition: the row publishes"
-	);
+	assert_eq!(apply_left(&mut op, &mut txn, Diff::insert(row.rows())).len(), 1, "precondition: the row publishes");
 	txn.set_flow_watermark(at_millis(30_000));
 
-	let out = apply_left(&mut op, &mut txn, Diff::remove(row));
+	let out = apply_left(&mut op, &mut txn, Diff::remove(row.rows()));
 
 	assert!(out.is_empty(), "a remove past the seal must be dropped, got {out:?}");
 }
@@ -1357,12 +1377,12 @@ fn each_join_seal_reason_counts_only_its_own_kind() {
 	let mut op = join(1, Some(seconds(10)), None);
 	let mut txn = txn_at(&engine, 100);
 	let live = rows(&[7], &[42], at_millis(5_000));
-	apply_left(&mut op, &mut txn, Diff::insert(live.clone()));
+	apply_left(&mut op, &mut txn, Diff::insert(live.rows()));
 	txn.set_flow_watermark(at_millis(30_000));
 
-	apply_left(&mut op, &mut txn, Diff::insert(rows(&[8, 9], &[43, 44], at_millis(1_000))));
-	apply_left(&mut op, &mut txn, Diff::update(live.clone(), live.clone()));
-	apply_left(&mut op, &mut txn, Diff::remove(live));
+	apply_left(&mut op, &mut txn, Diff::insert(rows(&[8, 9], &[43, 44], at_millis(1_000)).rows()));
+	apply_left(&mut op, &mut txn, Diff::update(live.rows(), live.rows()));
+	apply_left(&mut op, &mut txn, Diff::remove(live.rows()));
 
 	assert_eq!(op.sealed_inserts.total(), 2, "two sealed inserts in one batch");
 	assert_eq!(op.sealed_updates.total(), 1, "one sealed update");
@@ -1383,12 +1403,12 @@ fn the_join_sample_reports_its_seal_drops_by_reason() {
 	let mut txn = txn_at(&engine, 100);
 	let live = rows(&[7], &[42], at_millis(5_000));
 	let all = rows(&[7, 5, 6], &[42, 40, 41], at_millis(5_000));
-	apply_left(&mut op, &mut txn, Diff::insert(all.clone()));
+	apply_left(&mut op, &mut txn, Diff::insert(all.rows()));
 	txn.set_flow_watermark(at_millis(30_000));
 
-	apply_left(&mut op, &mut txn, Diff::insert(rows(&[8, 9], &[43, 44], at_millis(1_000))));
-	apply_left(&mut op, &mut txn, Diff::update(live.clone(), live));
-	apply_left(&mut op, &mut txn, Diff::remove(all));
+	apply_left(&mut op, &mut txn, Diff::insert(rows(&[8, 9], &[43, 44], at_millis(1_000)).rows()));
+	apply_left(&mut op, &mut txn, Diff::update(live.rows(), live.rows()));
+	apply_left(&mut op, &mut txn, Diff::remove(all.rows()));
 
 	assert_eq!(
 		op.sample().expect("the operator reports a sample").drops,
@@ -1408,11 +1428,11 @@ fn a_side_with_a_drop_shorter_than_its_forget_refuses_late_rows_and_keeps_stored
 	let mut op = join(30, Some(seconds(3_600)), None).with_drop(Some(seconds(20)), None);
 	let mut txn = txn_at(&engine, 100);
 	let stored = rows(&[7], &[42], at_millis(1_000_000));
-	apply_left(&mut op, &mut txn, Diff::insert(stored.clone()));
+	apply_left(&mut op, &mut txn, Diff::insert(stored.rows()));
 	let group = group_of(&hash_of(&op, JoinSide::Left, &stored, 0));
 	txn.set_flow_watermark(at_millis(2_800_000));
 
-	let late = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[43], at_millis(2_770_000))));
+	let late = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[43], at_millis(2_770_000)).rows()));
 	fire(&mut op, &mut txn, at_millis(2_800_000));
 	let paired = insert(&mut op, &mut txn, JoinSide::Right, &rows(&[7], &[99], at_millis(2_800_000)));
 
@@ -1438,11 +1458,11 @@ fn a_side_with_only_a_drop_refuses_late_rows_and_never_arms_a_stored_row() {
 	let mut op = join(31, None, None).with_drop(Some(seconds(20)), None);
 	let mut txn = txn_at(&engine, 100);
 	let stored = rows(&[7], &[42], at_millis(5_000));
-	apply_left(&mut op, &mut txn, Diff::insert(stored.clone()));
+	apply_left(&mut op, &mut txn, Diff::insert(stored.rows()));
 	let group = group_of(&hash_of(&op, JoinSide::Left, &stored, 0));
 	txn.set_flow_watermark(at_millis(30_000));
 
-	let late = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[43], at_millis(5_000))));
+	let late = apply_left(&mut op, &mut txn, Diff::insert(rows(&[7], &[43], at_millis(5_000)).rows()));
 
 	assert!(late.is_empty(), "a row 25s behind the watermark is past the 20s drop, got {late:?}");
 	assert_eq!(op.sealed_inserts.total(), 1, "the refused row must be counted");

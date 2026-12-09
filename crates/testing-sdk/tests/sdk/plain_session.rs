@@ -13,7 +13,10 @@ use reifydb_value::{
 	value::{datetime::DateTime, diff_type::DiffType},
 };
 
-use crate::plain_rolling::{SumTumblingOnly, harness, input_row, render};
+use crate::{
+	output_layout,
+	plain_rolling::{SumTumblingOnly, harness, input_row, render},
+};
 
 fn session(gap: u64, drop_span: Option<u64>) -> ApplyWith {
 	ApplyWith {
@@ -38,7 +41,7 @@ fn a_row_within_the_gap_after_the_last_extends_the_session_forward() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 105, 2.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Update, 3.0, at(100), at(115))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Update, 3.0, at(100), at(115))]);
 }
 
 #[test]
@@ -49,7 +52,7 @@ fn a_row_within_the_gap_before_the_start_extends_the_session_backwards() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 95, 2.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Update, 3.0, at(95), at(110))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Update, 3.0, at(95), at(110))]);
 }
 
 #[test]
@@ -60,7 +63,7 @@ fn a_row_more_than_one_gap_after_the_last_opens_a_new_session() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 111, 2.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Insert, 2.0, at(111), at(121))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Insert, 2.0, at(111), at(121))]);
 }
 
 #[test]
@@ -71,7 +74,7 @@ fn a_row_exactly_one_gap_from_the_last_starts_a_new_session() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 110, 2.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Insert, 2.0, at(110), at(120))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Insert, 2.0, at(110), at(120))]);
 }
 
 #[test]
@@ -83,8 +86,8 @@ fn a_row_more_than_one_gap_before_the_start_opens_its_own_session() {
 	let refused = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 89, 2.0)).build()).expect("apply");
 	let after = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 105, 4.0)).build()).expect("apply");
 
-	assert_eq!(render(&refused), vec![(DiffType::Insert, 2.0, at(89), at(99))]);
-	assert_eq!(render(&after), vec![(DiffType::Update, 5.0, at(100), at(115))]);
+	assert_eq!(render(&output_layout(&h), &refused), vec![(DiffType::Insert, 2.0, at(89), at(99))]);
+	assert_eq!(render(&output_layout(&h), &after), vec![(DiffType::Update, 5.0, at(100), at(115))]);
 }
 
 #[test]
@@ -97,7 +100,7 @@ fn a_remove_after_a_backward_move_and_a_rotation_hits_the_first_session() {
 
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(2, "BTC", 95, 2.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Update, 1.0, at(100), at(110))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Update, 1.0, at(100), at(110))]);
 }
 
 #[test]
@@ -114,7 +117,7 @@ fn an_update_after_a_rotation_changes_the_first_session_not_the_current_one() {
 			.build())
 		.expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Update, 6.0, at(95), at(110))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Update, 6.0, at(95), at(110))]);
 }
 
 #[test]
@@ -153,8 +156,8 @@ fn a_session_is_open_at_last_plus_gap_and_sealed_one_millisecond_later() {
 	let dropped =
 		sealed.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 108, 4.0)).build()).expect("apply");
 
-	assert_eq!(render(&landed), vec![(DiffType::Update, 7.0, at(100), at(118))]);
-	assert_eq!(render(&dropped), vec![]);
+	assert_eq!(render(&output_layout(&open), &landed), vec![(DiffType::Update, 7.0, at(100), at(118))]);
+	assert_eq!(render(&output_layout(&sealed), &dropped), vec![]);
 }
 
 #[test]
@@ -167,7 +170,7 @@ fn a_session_seals_by_its_last_row_not_its_start() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 110, 4.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Update, 7.0, at(100), at(120))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Update, 7.0, at(100), at(120))]);
 }
 
 #[test]
@@ -185,7 +188,7 @@ fn an_update_that_moves_a_row_leaves_its_old_session_and_joins_by_its_new_time()
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Update, 1.0, at(100), at(110)), (DiffType::Update, 6.0, at(200), at(213))]
 	);
 }
@@ -205,7 +208,7 @@ fn an_update_to_a_time_a_gap_from_every_live_row_leaves_its_session_and_opens_a_
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Insert, 5.0, at(150), at(160)), (DiffType::Update, 1.0, at(100), at(110))]
 	);
 }
@@ -221,8 +224,8 @@ fn a_remove_of_a_row_in_a_sealed_session_is_dropped() {
 	let removed = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 100, 1.0)).build()).expect("apply");
 	let after = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 205, 4.0)).build()).expect("apply");
 
-	assert_eq!(render(&removed), vec![]);
-	assert_eq!(render(&after), vec![(DiffType::Update, 6.0, at(200), at(215))]);
+	assert_eq!(render(&output_layout(&h), &removed), vec![]);
+	assert_eq!(render(&output_layout(&h), &after), vec![(DiffType::Update, 6.0, at(200), at(215))]);
 }
 
 #[test]
@@ -263,7 +266,7 @@ fn an_update_of_a_row_no_session_holds_files_its_new_value_as_an_insert() {
 			.build())
 		.expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Update, 4.0, at(100), at(114))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Update, 4.0, at(100), at(114))]);
 }
 
 #[test]
@@ -280,7 +283,7 @@ fn an_update_that_changes_the_group_moves_the_row_between_groups() {
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Update, 3.0, at(100), at(110)), (DiffType::Remove, 1.0, at(100), at(110))]
 	);
 }
@@ -294,11 +297,12 @@ fn a_refilled_session_publishes_an_insert() {
 		.expect("harness");
 	h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 100, 1.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 100, 1.0)).build()).expect("apply");
-	assert_eq!(render(&out), vec![(DiffType::Remove, 1.0, at(100), at(110))], "precondition");
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Remove, 1.0, at(100), at(110))], "precondition");
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 105, 2.0)).build()).expect("apply");
 
-	let kinds: Vec<(DiffType, f64)> = render(&out).into_iter().map(|(kind, sum, _, _)| (kind, sum)).collect();
+	let kinds: Vec<(DiffType, f64)> =
+		render(&output_layout(&h), &out).into_iter().map(|(kind, sum, _, _)| (kind, sum)).collect();
 	assert_eq!(kinds, vec![(DiffType::Insert, 2.0)]);
 }
 
@@ -308,13 +312,13 @@ fn an_emptied_session_publishes_nothing_on_seal() {
 	let mut h = harness!(SumTumblingOnly, session(10, None)).expect("harness");
 	h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 100, 1.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 100, 1.0)).build()).expect("apply");
-	assert_eq!(render(&out), vec![(DiffType::Remove, 1.0, at(100), at(110))], "precondition");
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Remove, 1.0, at(100), at(110))], "precondition");
 	h.advance_flow_watermark(DateTime::from_millis(10_000)).expect("watermark");
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "ETH", 10_000, 4.0)).build()).expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Insert, 4.0, at(10_000), at(10_010))],
 		"only the new session publishes"
 	);

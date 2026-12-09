@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
 use rand::{RngExt, rngs::StdRng};
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -18,7 +18,7 @@ use reifydb_core::{
 };
 use reifydb_flow_async::operator::InputOrder;
 use reifydb_testing_chaos::operator::workload::{Lanes, Op, Workload};
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 };
@@ -90,7 +90,7 @@ pub fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 	))
 }
 
-fn columns_of(rows: &[&JoinRow]) -> RecordBatch {
+fn columns_of(rows: &[&JoinRow]) -> Vec<Row> {
 	let spec = rows[0].side.spec();
 	// Row numbers alone leave every system time empty, so the times must be written alongside the numbers.
 	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
@@ -121,7 +121,7 @@ fn columns_of(rows: &[&JoinRow]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, values))
+	rows_of(&layout, values)
 }
 
 fn tagged(mut diff: Diff, side: Side) -> Diff {

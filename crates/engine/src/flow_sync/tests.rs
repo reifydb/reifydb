@@ -8,7 +8,7 @@ use reifydb_core::interface::{
 use reifydb_flow::txn::Emit;
 use reifydb_flow_sync::txn::{Changes, Lookup};
 use reifydb_test_harness::engine::create_test_admin_transaction;
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	params::Params,
@@ -42,7 +42,7 @@ fn an_emitted_view_diff_lands_after_the_cursor_and_moving_the_cursor_skips_it() 
 	};
 	let at = sync.cursor();
 	let layout = layout_of(&[("id", ValueType::Int32)]);
-	let diff = Diff::insert(batch_of(&layout, &rows_of(&layout, vec![vec![("id", Value::Int32(1))]])));
+	let diff = Diff::insert(rows_of(&layout, vec![vec![("id", Value::Int32(1))]]));
 	sync.emit(ViewId(7), diff.clone()).unwrap();
 	assert_eq!(sync.entries_from(at), vec![(ObjectId::view(ViewId(7)), diff)]);
 	sync.set_cursor(at + 1);

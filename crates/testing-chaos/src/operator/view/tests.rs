@@ -5,13 +5,16 @@ use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::catalog::flow::OperatorId,
 };
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{datetime::DateTime, value_type::ValueType};
 
 use super::*;
 
-fn columns(numbers: &[u64]) -> RecordBatch {
-	let layout = layout_of(&[("v", ValueType::Int64), (SystemColumn::RowNumbers.name(), ValueType::Uint64)]);
+fn layout() -> RowLayout {
+	layout_of(&[("v", ValueType::Int64), (SystemColumn::RowNumbers.name(), ValueType::Uint64)])
+}
+
+fn columns(numbers: &[u64]) -> Vec<Row> {
 	let rows = numbers
 		.iter()
 		.map(|&number| {
@@ -21,7 +24,7 @@ fn columns(numbers: &[u64]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	rows_of(&layout(), rows)
 }
 
 fn change(diffs: Vec<Diff>) -> Change {
@@ -31,10 +34,10 @@ fn change(diffs: Vec<Diff>) -> Change {
 #[test]
 fn an_update_whose_post_lands_on_an_unrelated_live_row_is_incoherent() {
 	let mut view = MaterializedView::empty();
-	view.fold(&change(vec![Diff::insert(columns(&[1, 2]))]));
+	view.fold(&change(vec![Diff::insert(columns(&[1, 2]))]), Some(&layout()));
 	assert!(view.incoherent.is_empty(), "precondition: two distinct rows fold cleanly");
 
-	view.fold(&change(vec![Diff::update(columns(&[1]), columns(&[2]))]));
+	view.fold(&change(vec![Diff::update(columns(&[1]), columns(&[2]))]), Some(&layout()));
 
 	assert_eq!(view.rows.len(), 1);
 	assert_eq!(view.incoherent.len(), 1, "overwriting a live row must be reported, not absorbed");
@@ -43,9 +46,9 @@ fn an_update_whose_post_lands_on_an_unrelated_live_row_is_incoherent() {
 #[test]
 fn an_update_that_keeps_its_own_key_is_not_a_collision() {
 	let mut view = MaterializedView::empty();
-	view.fold(&change(vec![Diff::insert(columns(&[1, 2]))]));
+	view.fold(&change(vec![Diff::insert(columns(&[1, 2]))]), Some(&layout()));
 
-	view.fold(&change(vec![Diff::update(columns(&[1]), columns(&[1]))]));
+	view.fold(&change(vec![Diff::update(columns(&[1]), columns(&[1]))]), Some(&layout()));
 
 	assert_eq!(view.rows.len(), 2);
 	assert!(view.incoherent.is_empty());
@@ -54,9 +57,9 @@ fn an_update_that_keeps_its_own_key_is_not_a_collision() {
 #[test]
 fn a_batched_update_that_permutes_its_own_keys_is_not_a_collision() {
 	let mut view = MaterializedView::empty();
-	view.fold(&change(vec![Diff::insert(columns(&[1, 2]))]));
+	view.fold(&change(vec![Diff::insert(columns(&[1, 2]))]), Some(&layout()));
 
-	view.fold(&change(vec![Diff::update(columns(&[1, 2]), columns(&[2, 1]))]));
+	view.fold(&change(vec![Diff::update(columns(&[1, 2]), columns(&[2, 1]))]), Some(&layout()));
 
 	assert_eq!(view.rows.len(), 2);
 	assert!(view.incoherent.is_empty(), "a permutation within one diff collides with nothing");

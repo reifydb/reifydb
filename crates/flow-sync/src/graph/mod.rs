@@ -19,7 +19,7 @@ use reifydb_flow::{
 		map::MapOperator,
 		sink::table::TableSink,
 		sort::SortOperator,
-		source::{SourceOperator, expand_enum_groups, sumtype_tags},
+		source::{SourceOperator, expand_enum_groups},
 	},
 };
 use reifydb_routine_abi::registry::Routines;
@@ -47,23 +47,15 @@ pub fn build<T: Lookup>(
 				..
 			} => {
 				let columns = txn.table(table)?.columns;
-				let tags = sumtype_tags(&columns);
-				Node::Source(SourceOperator::from_columns(
-					*operator_id,
-					&columns,
-					tags,
-					RowFamily::Table,
-				)?)
+				Node::Source(SourceOperator::from_columns(*operator_id, &columns, RowFamily::Table)?)
 			}
 			OperatorDef::SourceView {
 				view,
 			} => {
 				let view = txn.view(view)?;
-				let tags = sumtype_tags(view.columns());
 				Node::Source(SourceOperator::from_columns(
 					*operator_id,
 					view.columns(),
-					tags,
 					view.storage_kind().row_family(),
 				)?)
 			}
@@ -89,7 +81,7 @@ pub fn build<T: Lookup>(
 				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
 				let input_system =
 					parent_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
-				let parent = parent_layout.map(|layout| layout.user_schema());
+				let parent = parent_layout.as_ref().map(RowLayout::user_schema);
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
 				Node::Map(
@@ -101,7 +93,8 @@ pub fn build<T: Lookup>(
 						runtime_context.clone(),
 						Arc::clone(&ctx),
 					)?
-					.with_input_system(input_system),
+					.with_input_system(input_system)
+					.with_input_layout(parent_layout),
 				)
 			}
 			OperatorDef::Extend {
@@ -110,7 +103,7 @@ pub fn build<T: Lookup>(
 				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
 				let input_system =
 					parent_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
-				let parent = parent_layout.map(|layout| layout.user_schema());
+				let parent = parent_layout.as_ref().map(RowLayout::user_schema);
 				let expressions =
 					expand_enum_groups(parent.as_ref(), expressions, |id| txn.sumtype(id))?;
 				Node::Extend(
@@ -122,7 +115,8 @@ pub fn build<T: Lookup>(
 						runtime_context.clone(),
 						Arc::clone(&ctx),
 					)?
-					.with_input_system(input_system),
+					.with_input_system(input_system)
+					.with_input_layout(parent_layout),
 				)
 			}
 			OperatorDef::Append {} => {
@@ -138,8 +132,11 @@ pub fn build<T: Lookup>(
 			OperatorDef::SinkTableView {
 				view,
 			} => {
-				require_parent(&nodes, first_input(inputs)?)?;
-				Node::Sink(TableSink::new(*operator_id, txn.view(view)?, runtime_context.clone()))
+				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
+				Node::Sink(
+					TableSink::new(*operator_id, txn.view(view)?, runtime_context.clone())
+						.with_input_layout(parent_layout),
+				)
 			}
 			OperatorDef::SourceInlineData {
 				..

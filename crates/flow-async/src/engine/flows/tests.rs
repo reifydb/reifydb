@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use reifydb_codec::row::{operator::state::OperatorState, pod::EncodedPodRow, shape::RowFamily};
 use reifydb_core::{
@@ -93,7 +93,7 @@ fn removing_a_flow_drops_its_operators_state() {
 	inner.insert_operator(
 		FlowId(1),
 		operator,
-		Box::new(SourceOperator::from_columns(operator, &[], HashMap::new(), RowFamily::Table).unwrap()),
+		Box::new(SourceOperator::from_columns(operator, &[], RowFamily::Table).unwrap()),
 	);
 
 	let store = inner.substrate.operators.clone().expect("the test substrate carries an operator store");
@@ -149,7 +149,7 @@ fn removing_a_flow_drops_both_keyspaces_its_join_forget_entries_occupy() {
 	inner.insert_operator(
 		FlowId(1),
 		operator,
-		Box::new(SourceOperator::from_columns(operator, &[], HashMap::new(), RowFamily::Table).unwrap()),
+		Box::new(SourceOperator::from_columns(operator, &[], RowFamily::Table).unwrap()),
 	);
 
 	let store = inner.substrate.operators.clone().expect("the test substrate carries an operator store");
@@ -228,9 +228,7 @@ fn removing_one_flow_spares_another_flows_operator_of_the_same_id() {
 		inner.insert_operator(
 			flow_id,
 			operator,
-			Box::new(
-				SourceOperator::from_columns(operator, &[], HashMap::new(), RowFamily::Table).unwrap(),
-			),
+			Box::new(SourceOperator::from_columns(operator, &[], RowFamily::Table).unwrap()),
 		);
 	}
 
@@ -285,7 +283,7 @@ fn removing_an_ephemeral_flow_leaves_the_shared_operator_state_untouched() {
 	inner.insert_operator(
 		FlowId(1),
 		operator,
-		Box::new(SourceOperator::from_columns(operator, &[], HashMap::new(), RowFamily::Table).unwrap()),
+		Box::new(SourceOperator::from_columns(operator, &[], RowFamily::Table).unwrap()),
 	);
 
 	inner.remove_flow(FlowId(1));

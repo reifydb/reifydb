@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -8,7 +9,7 @@ use reifydb_core::{
 		change::{Diff, Diffs},
 	},
 };
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{Value, value_type::ValueType},
@@ -16,14 +17,18 @@ use reifydb_value::{
 
 use super::*;
 
-fn columns(times: &[DateTime]) -> RecordBatch {
-	let layout = layout_of(&[
+fn layout() -> RowLayout {
+	layout_of(&[
 		("v", ValueType::Int32),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
 		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
 		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
+	])
+}
+
+fn columns(times: &[DateTime]) -> Vec<Row> {
+	let layout = layout();
 	let rows = times
 		.iter()
 		.enumerate()
@@ -37,7 +42,7 @@ fn columns(times: &[DateTime]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	rows_of(&layout, rows)
 }
 
 fn change(diffs: Diffs) -> Change {
@@ -49,7 +54,8 @@ fn the_substrate_stamps_output_with_the_max_input_time() {
 	let mut diffs = Diffs::new();
 	diffs.push(Diff::insert(columns(&[at_millis(1_000), at_millis(9_000), at_millis(5_000)])));
 
-	assert_eq!(latest_row_time(&[change(diffs)]).unwrap(), Some(at_millis(9_000)));
+	let layout = layout();
+	assert_eq!(latest_row_time(&[change(diffs)], &|_| Some(&layout)).unwrap(), Some(at_millis(9_000)));
 }
 
 #[test]
@@ -59,5 +65,6 @@ fn the_max_spans_every_diff_in_the_batch() {
 	diffs.push(Diff::insert(columns(&[at_millis(12_000)])));
 	diffs.push(Diff::insert(columns(&[at_millis(3_000)])));
 
-	assert_eq!(latest_row_time(&[change(diffs)]).unwrap(), Some(at_millis(12_000)));
+	let layout = layout();
+	assert_eq!(latest_row_time(&[change(diffs)], &|_| Some(&layout)).unwrap(), Some(at_millis(12_000)));
 }

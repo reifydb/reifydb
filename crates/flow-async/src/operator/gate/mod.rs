@@ -3,8 +3,10 @@
 
 use std::{slice::from_ref, sync::Arc};
 
-use arrow_array::RecordBatch;
-use reifydb_codec::{key::encode_u64_asc, row::layout::RowLayout};
+use reifydb_codec::{
+	key::encode_u64_asc,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{
 	expression::Expression,
 	interface::{
@@ -12,20 +14,21 @@ use reifydb_core::{
 		change::{Change, Diff},
 		flow::OperatorCapability,
 	},
+	internal_err,
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, group_key::IntoGroupStateKey,
 	},
 	metrics::heap::{HeapSize, OperatorSample},
-	value::batch::{empty_batch, select::take_rows},
+	value::batch::empty_batch,
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_macro::operator_state;
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, column_view::ColumnView, row_number::RowNumber, system_columns::row_numbers},
+	value::{Value, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
@@ -64,8 +67,9 @@ impl IntoGroupStateKey for &VisibilityKey {
 
 pub struct GateOperator {
 	parent_layout: Option<RowLayout>,
+	input_layout: Option<RowLayout>,
 	operator: OperatorId,
-	lowered_conditions: Vec<ResolvedExpr>,
+	conditions: Vec<Expression>,
 	routines: Routines,
 	runtime_context: RuntimeContext,
 	ctx: Arc<FlowContext>,
@@ -80,29 +84,36 @@ impl GateOperator {
 		runtime_context: RuntimeContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let lowered_conditions: Vec<ResolvedExpr> =
-			conditions.into_iter().map(|condition| ResolvedExpr::new(condition)).collect();
-
 		Ok(Self {
+			input_layout: parent_layout.clone(),
 			parent_layout,
 			operator,
-			lowered_conditions,
+			conditions,
 			routines,
 			runtime_context,
 			ctx,
 		})
 	}
 
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
+	}
+
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		Ok(self.parent_layout.clone())
 	}
 
-	fn evaluate(&self, columns: &RecordBatch, statement: &StatementContext) -> Result<Vec<bool>, ValueError> {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
+	fn evaluate(
+		&self,
+		layout: &RowLayout,
+		rows: &[Row],
+		statement: &StatementContext,
+	) -> Result<Vec<bool>, ValueError> {
+		if rows.is_empty() {
 			return Ok(Vec::new());
 		}
-
+		let layout = rows_layout(layout, rows)?;
 		let session = EvalContext {
 			params: &self.ctx.params,
 			symbols: &self.ctx.symbols,
@@ -115,26 +126,15 @@ impl GateOperator {
 			target: None,
 			take: None,
 		};
-		let exec_ctx = session.with_eval(columns.clone(), row_count);
-
-		let mut mask = vec![true; row_count];
-
-		for result in
-			ResolvedExpr::evaluate_each(&exec_ctx, &self.lowered_conditions.iter().collect::<Vec<_>>())?
-		{
-			let result_col = ColumnView::try_from(&result)?;
-
-			for (row_idx, mask_val) in mask.iter_mut().enumerate() {
-				if *mask_val {
-					match result_col.get_value(row_idx) {
-						Value::Bool(true) => {}
-						Value::Bool(false) => *mask_val = false,
-						_ => *mask_val = false,
-					}
+		let mut mask = vec![true; rows.len()];
+		for condition in &self.conditions {
+			let condition = RowExpr::bind(condition, &layout, &session)?;
+			for (row, mask_val) in rows.iter().zip(mask.iter_mut()) {
+				if *mask_val && !matches!(condition.eval(row, statement)?, Value::Bool(true)) {
+					*mask_val = false;
 				}
 			}
 		}
-
 		Ok(mask)
 	}
 
@@ -173,30 +173,31 @@ impl HostOperator for GateOperator {
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		let change = decode_change(host, change)?;
+		let Some(input) = self.input_layout.clone() else {
+			return internal_err!("gate {} has no input layout", self.operator.0);
+		};
+		let (layout, change) = decode_change(host, &input, change)?;
 		let mut result = Vec::new();
 		let statement = StatementContext {
 			time: change.changed_at,
 		};
-
 		for diff in change.diffs {
 			match diff {
 				Diff::Insert {
 					post,
 					..
-				} => self.apply_gate_insert(host, &post, &statement, &mut result)?,
+				} => self.apply_gate_insert(host, &layout, &post, &statement, &mut result)?,
 				Diff::Update {
 					pre,
 					post,
 					..
-				} => self.apply_gate_update(host, pre, post, &statement, &mut result)?,
+				} => self.apply_gate_update(host, &layout, &pre, &post, &statement, &mut result)?,
 				Diff::Remove {
 					pre,
 					..
-				} => self.apply_gate_remove(host, pre, &mut result)?,
+				} => self.apply_gate_remove(host, &layout, &pre, &mut result)?,
 			}
 		}
-
 		Ok(Change::from_flow(self.operator, change.version, result, change.changed_at))
 	}
 
@@ -205,28 +206,51 @@ impl HostOperator for GateOperator {
 	}
 }
 
+fn row_numbers(layout: &RowLayout, rows: &[Row]) -> Result<Vec<RowNumber>, ValueError> {
+	let layout = rows_layout(layout, rows)?;
+	let Some(slot) = layout
+		.columns()
+		.iter()
+		.find(|column| column.name == SystemColumn::RowNumbers.name())
+		.map(|column| column.slot)
+	else {
+		return Ok(Vec::new());
+	};
+	rows.iter()
+		.map(|row| match row.value(slot) {
+			Value::Uint64(row) => Ok(RowNumber(row)),
+			other => internal_err!("gate row number holds {}", other.get_type()),
+		})
+		.collect()
+}
+
+fn picked(rows: &[Row], picks: &[usize]) -> Vec<Row> {
+	picks.iter().map(|&row| rows[row].clone()).collect()
+}
+
 impl GateOperator {
 	#[inline]
-	#[instrument(name = "flow::operator::gate::insert", level = "trace", skip_all, fields(rows = post.num_rows()))]
+	#[instrument(name = "flow::operator::gate::insert", level = "trace", skip_all, fields(rows = post.len()))]
 	fn apply_gate_insert(
 		&mut self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		post: &[Row],
 		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let post_row_numbers = row_numbers(post)?;
+		let post_row_numbers = row_numbers(layout, post)?;
 		if post_row_numbers.is_empty() {
-			let mask = self.evaluate(post, statement)?;
+			let mask = self.evaluate(layout, post, statement)?;
 			let passing_indices: Vec<usize> =
 				mask.iter().enumerate().filter(|&(_, pass)| *pass).map(|(idx, _)| idx).collect();
 			if !passing_indices.is_empty() {
-				result.push(Diff::insert(take_rows(post, &passing_indices)?));
+				result.push(Diff::insert(picked(post, &passing_indices)));
 			}
 			return Ok(());
 		}
 
-		let mask = self.evaluate(post, statement)?;
+		let mask = self.evaluate(layout, post, statement)?;
 		let mut passing_indices = Vec::new();
 		for (i, &pass) in mask.iter().enumerate() {
 			let rn = post_row_numbers[i];
@@ -236,31 +260,33 @@ impl GateOperator {
 			}
 		}
 		if !passing_indices.is_empty() {
-			result.push(Diff::insert(take_rows(post, &passing_indices)?));
+			result.push(Diff::insert(picked(post, &passing_indices)));
 		}
 		Ok(())
 	}
 
 	#[inline]
-	#[instrument(name = "flow::operator::gate::update", level = "trace", skip_all, fields(rows = post.num_rows()))]
+	#[instrument(name = "flow::operator::gate::update", level = "trace", skip_all, fields(rows = post.len()))]
 	fn apply_gate_update(
 		&mut self,
 		host: &mut dyn HostContext,
-		pre: RecordBatch,
-		post: RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
+		post: &[Row],
 		statement: &StatementContext,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		if row_numbers(&post)?.is_empty() {
-			result.push(Diff::update(pre, post));
+		let post_row_numbers = row_numbers(layout, post)?;
+		if post_row_numbers.is_empty() {
+			result.push(Diff::update(pre.to_vec(), post.to_vec()));
 			return Ok(());
 		}
 
-		let mask = self.evaluate(&post, statement)?;
+		let mask = self.evaluate(layout, post, statement)?;
 		let mut update_indices = Vec::new();
 		let mut insert_indices = Vec::new();
 
-		for (i, (&rn, &mask_val)) in row_numbers(&post)?.iter().zip(mask.iter()).enumerate() {
+		for (i, (&rn, &mask_val)) in post_row_numbers.iter().zip(mask.iter()).enumerate() {
 			if self.is_visible(host, rn)? {
 				update_indices.push(i);
 			} else if mask_val {
@@ -270,31 +296,26 @@ impl GateOperator {
 		}
 
 		if !update_indices.is_empty() {
-			result.push(Diff::update(
-				take_rows(&pre, &update_indices)?,
-				take_rows(&post, &update_indices)?,
-			));
+			result.push(Diff::update(picked(pre, &update_indices), picked(post, &update_indices)));
 		}
 		if !insert_indices.is_empty() {
-			result.push(Diff::insert(take_rows(&post, &insert_indices)?));
+			result.push(Diff::insert(picked(post, &insert_indices)));
 		}
 		Ok(())
 	}
 
 	#[inline]
-	#[instrument(name = "flow::operator::gate::remove", level = "trace", skip_all, fields(rows = pre.num_rows()))]
+	#[instrument(name = "flow::operator::gate::remove", level = "trace", skip_all, fields(rows = pre.len()))]
 	fn apply_gate_remove(
 		&mut self,
 		host: &mut dyn HostContext,
-		pre: RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let pre_row_numbers = row_numbers(&pre)?;
+		let pre_row_numbers = row_numbers(layout, pre)?;
 		if pre_row_numbers.is_empty() {
-			result.push(Diff::Remove {
-				pre,
-				origin: None,
-			});
+			result.push(Diff::remove(pre.to_vec()));
 			return Ok(());
 		}
 
@@ -307,7 +328,7 @@ impl GateOperator {
 		}
 
 		if !remove_indices.is_empty() {
-			result.push(Diff::remove(take_rows(&pre, &remove_indices)?));
+			result.push(Diff::remove(picked(pre, &remove_indices)));
 		}
 		Ok(())
 	}

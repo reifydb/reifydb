@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::OnEmpty,
 	interface::change::{Change, Diff},
@@ -136,12 +137,13 @@ fn on_empty_of(operator: &WindowOperator) -> OnEmpty {
 pub fn apply_rolling_engine(
 	operator: &mut WindowOperator,
 	host: &mut dyn HostContext,
+	layout: &RowLayout,
 	change: Change,
 ) -> Result<Change, ValueError> {
 	let kinds = operator.core.slot_kinds.clone().expect("engine mode requires slot kinds");
 	let pane = operator.rolling_pane();
 	let (routed, group_values) = {
-		let mut rows = BuiltinRows::rolling(operator, &change, pane);
+		let mut rows = BuiltinRows::rolling(operator, layout, &change, pane);
 		let routed = route_rolling(&mut rows, pane, &|hash: &Hash128| GroupId::window(*hash, 0))?;
 		(routed, rows.into_group_values())
 	};

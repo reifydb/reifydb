@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
-use reifydb_codec::row::bytes::EncodedBytes;
+use arrow_array::{ArrayRef, UInt64Array};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
 	commit::tracker::WriteTracker,
@@ -24,7 +24,7 @@ use reifydb_core::{
 	},
 	value::{batch::batch, column::builder::ColumnBuilder},
 };
-use reifydb_flow::operator::{sink::table::TableSink, source::decode_dictionary_columns};
+use reifydb_flow::operator::{sink::table::TableSink, source::decode_change};
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},
@@ -32,7 +32,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::read_rows;
+use reifydb_testing_flow::rows::{read_rows, row_values};
 use reifydb_transaction::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
@@ -79,15 +79,15 @@ fn flow_txn(engine: &TestEngine, registry: &DictionaryAllocatorRegistry) -> Defe
 	})
 }
 
-fn dictionary_column(dictionary: &Dictionary, entry_id: DictionaryEntryId) -> RecordBatch {
+fn dictionary_column(dictionary: &Dictionary, entry_id: DictionaryEntryId) -> (RowLayout, Vec<Row>) {
 	dictionary_column_with_id(dictionary.id, entry_id)
 }
 
-fn dictionary_column_with_id(dictionary: DictionaryId, entry_id: DictionaryEntryId) -> RecordBatch {
+fn dictionary_column_with_id(dictionary: DictionaryId, entry_id: DictionaryEntryId) -> (RowLayout, Vec<Row>) {
 	dictionary_columns(&[("m", dictionary, entry_id)])
 }
 
-fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> RecordBatch {
+fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> (RowLayout, Vec<Row>) {
 	let user = batch(columns
 		.iter()
 		.map(|&(name, dictionary, entry_id)| {
@@ -105,12 +105,14 @@ fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> Re
 		(SystemColumn::UpdatedAt, stamp()),
 		(SystemColumn::Time, stamp()),
 	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	read_rows(
+		&system.into_iter()
+			.fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap()),
+	)
 }
 
-fn first_value(columns: &RecordBatch) -> Value {
-	let (layout, rows) = read_rows(columns);
-	rows[0].value(layout.columns()[0].slot)
+fn first_value(layout: &RowLayout, change: &Change) -> Value {
+	row_values(layout, change.diffs[0].post().unwrap(), "m").remove(0)
 }
 
 #[test]
@@ -136,28 +138,32 @@ fn dictionary_decode_is_served_from_the_cache_across_transactions() {
 	let decode_registry = DictionaryAllocatorRegistry::new(decode_store.clone());
 	{
 		let mut txn = flow_txn(&engine, &decode_registry);
-		let mut columns = dictionary_column(&dictionary, entry_id);
+		let (layout, rows) = dictionary_column(&dictionary, entry_id);
 		let before = decode_store.read_count();
-		decode_dictionary_columns(&mut columns, &mut TxnHostContext::new(&mut txn, OperatorId(1))).unwrap();
+		let (decoded, change) =
+			decode_change(&mut TxnHostContext::new(&mut txn, OperatorId(1)), &layout, insert(rows))
+				.unwrap();
 		assert_eq!(
 			decode_store.read_count() - before,
 			1,
 			"a cold decode resolves through exactly one committed-store read"
 		);
-		assert_eq!(first_value(&columns), Value::Utf8("sol".to_string()));
+		assert_eq!(first_value(&decoded, &change), Value::Utf8("sol".to_string()));
 	}
 
 	{
 		let mut txn = flow_txn(&engine, &decode_registry);
-		let mut columns = dictionary_column(&dictionary, entry_id);
+		let (layout, rows) = dictionary_column(&dictionary, entry_id);
 		let before = decode_store.read_count();
-		decode_dictionary_columns(&mut columns, &mut TxnHostContext::new(&mut txn, OperatorId(1))).unwrap();
+		let (decoded, change) =
+			decode_change(&mut TxnHostContext::new(&mut txn, OperatorId(1)), &layout, insert(rows))
+				.unwrap();
 		assert_eq!(
 			decode_store.read_count() - before,
 			0,
 			"a repeat decode in a later transaction must be served from the registry cache"
 		);
-		assert_eq!(first_value(&columns), Value::Utf8("sol".to_string()));
+		assert_eq!(first_value(&decoded, &change), Value::Utf8("sol".to_string()));
 	}
 }
 
@@ -168,24 +174,20 @@ fn a_dictionary_column_whose_dictionary_is_gone_fails_the_decode() {
 	let registry = DictionaryAllocatorRegistry::new(Arc::new(SingleDictionaryStore::new(system_ctx(), single)));
 	let mut txn = flow_txn(&engine, &registry);
 
-	let mut columns = dictionary_column_with_id(DictionaryId(9999), DictionaryEntryId::U2(1));
-	let err = decode_dictionary_columns(&mut columns, &mut TxnHostContext::new(&mut txn, OperatorId(1)))
+	let (layout, rows) = dictionary_column_with_id(DictionaryId(9999), DictionaryEntryId::U2(1));
+	let change = insert(rows);
+	let err = decode_change(&mut TxnHostContext::new(&mut txn, OperatorId(1)), &layout, change)
 		.expect_err("a dictionary missing from the catalog must fail the decode");
 
 	assert_eq!(err.code, "FLOW_037", "expected FLOW_037, got {:?}: {}", err.code, err.message);
 	assert!(err.message.contains("9999"), "the error must name the missing dictionary: {}", err.message);
-	assert_eq!(
-		first_value(&columns),
-		DictionaryEntryId::U2(1).to_value(),
-		"the column must be left as-is rather than partly rewritten"
-	);
 }
 
-fn dictionary_sink(dictionary: &Dictionary) -> TableSink {
-	dictionary_sink_of(&[("m", dictionary)])
+fn dictionary_sink(dictionary: &Dictionary, input: &RowLayout) -> TableSink {
+	dictionary_sink_of(&[("m", dictionary)], input)
 }
 
-fn dictionary_sink_of(columns: &[(&str, &Dictionary)]) -> TableSink {
+fn dictionary_sink_of(columns: &[(&str, &Dictionary)], input: &RowLayout) -> TableSink {
 	let view = View::Table(TableView {
 		id: ViewId(1),
 		namespace: NamespaceId(1),
@@ -216,13 +218,14 @@ fn dictionary_sink_of(columns: &[(&str, &Dictionary)]) -> TableSink {
 		view,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
+	.with_input_layout(Some(input.clone()))
 }
 
-fn insert(columns: RecordBatch) -> Change {
+fn insert(rows: Vec<Row>) -> Change {
 	Change::from_flow(
 		OperatorId(1),
 		ChangeVersion::from(CommitVersion(1)),
-		vec![Diff::insert(columns)],
+		vec![Diff::insert(rows)],
 		DateTime::from_nanos(0),
 	)
 }
@@ -263,9 +266,9 @@ fn a_view_sink_stores_entry_ids_of_its_own_dictionary_without_a_dictionary_read(
 	let single = engine.begin_admin(IdentityId::system()).unwrap().single.clone();
 	let store = Arc::new(SingleDictionaryStore::new(system_ctx(), single));
 	let mut txn = flow_txn(&engine, &DictionaryAllocatorRegistry::new(store.clone()));
+	let (layout, rows) = dictionary_column(&dictionary, sol);
 	let before = store.read_count();
-	DurableSink::apply(&mut dictionary_sink(&dictionary), &mut txn, insert(dictionary_column(&dictionary, sol)))
-		.unwrap();
+	DurableSink::apply(&mut dictionary_sink(&dictionary, &layout), &mut txn, insert(rows)).unwrap();
 
 	assert_eq!(store.read_count() - before, 0, "an id of the column's own dictionary is stored as it came");
 	assert_eq!(stored(&txn).len(), 1, "the row is stored");
@@ -286,15 +289,12 @@ fn a_view_sink_stores_an_entry_id_of_another_dictionary_as_its_own_id_for_the_sa
 		engine.begin_admin(IdentityId::system()).unwrap().single.clone(),
 	)));
 	let mut from_foreign = flow_txn(&engine, &registry);
-	DurableSink::apply(
-		&mut dictionary_sink(&target),
-		&mut from_foreign,
-		insert(dictionary_column(&source, foreign)),
-	)
-	.unwrap();
-	let mut from_own = flow_txn(&engine, &registry);
-	DurableSink::apply(&mut dictionary_sink(&target), &mut from_own, insert(dictionary_column(&target, own)))
+	let (foreign_layout, foreign_rows) = dictionary_column(&source, foreign);
+	DurableSink::apply(&mut dictionary_sink(&target, &foreign_layout), &mut from_foreign, insert(foreign_rows))
 		.unwrap();
+	let mut from_own = flow_txn(&engine, &registry);
+	let (own_layout, own_rows) = dictionary_column(&target, own);
+	DurableSink::apply(&mut dictionary_sink(&target, &own_layout), &mut from_own, insert(own_rows)).unwrap();
 
 	assert_eq!(stored(&from_foreign), stored(&from_own), "sol is stored under the target's id either way");
 }
@@ -315,11 +315,12 @@ fn a_view_sink_keeps_ids_only_for_the_column_of_the_same_name_and_dictionary() {
 		engine.begin_admin(IdentityId::system()).unwrap().single.clone(),
 	)));
 	let mut from_foreign = flow_txn(&engine, &registry);
-	let foreign_m = dictionary_columns(&[("m", source.id, foreign), ("n", source.id, foreign)]);
-	DurableSink::apply(&mut dictionary_sink_of(&view), &mut from_foreign, insert(foreign_m)).unwrap();
+	let (foreign_layout, foreign_m) = dictionary_columns(&[("m", source.id, foreign), ("n", source.id, foreign)]);
+	DurableSink::apply(&mut dictionary_sink_of(&view, &foreign_layout), &mut from_foreign, insert(foreign_m))
+		.unwrap();
 	let mut from_own = flow_txn(&engine, &registry);
-	let own_m = dictionary_columns(&[("m", target.id, own), ("n", source.id, foreign)]);
-	DurableSink::apply(&mut dictionary_sink_of(&view), &mut from_own, insert(own_m)).unwrap();
+	let (own_layout, own_m) = dictionary_columns(&[("m", target.id, own), ("n", source.id, foreign)]);
+	DurableSink::apply(&mut dictionary_sink_of(&view, &own_layout), &mut from_own, insert(own_m)).unwrap();
 
 	assert_eq!(stored(&from_foreign), stored(&from_own), "m stores sol under the target's id either way");
 }

@@ -5,6 +5,7 @@ use std::ops::Deref;
 
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
+	shape::RowFamily,
 	view::{RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_value::{
@@ -19,7 +20,7 @@ use reifydb_value::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-	interface::catalog::{id::column::ColumnId, property::ColumnProperty},
+	interface::catalog::{id::column::ColumnId, property::ColumnProperty, view::View},
 	internal_error,
 };
 
@@ -58,9 +59,42 @@ impl From<ColumnIndex> for u8 {
 	}
 }
 
-pub fn source_layout(columns: &[Column], system: &[SystemColumn]) -> Result<RowLayout, ValueError> {
-	let mut layout = Vec::with_capacity(columns.len() + system.len());
+pub fn columns_layout(columns: &[Column], family: RowFamily) -> Result<RowLayout, ValueError> {
+	source_layout(None, columns, &source_system_columns(family))
+}
+
+pub fn view_layout(view: &View) -> Result<RowLayout, ValueError> {
+	columns_layout(view.columns(), view.storage_kind().row_family())
+}
+
+pub fn source_system_columns(family: RowFamily) -> Vec<SystemColumn> {
+	SystemColumn::ALL
+		.into_iter()
+		.filter(|column| {
+			matches!(column, SystemColumn::RowNumbers | SystemColumn::CommitVersion)
+				|| family.system_columns().contains(column)
+		})
+		.collect()
+}
+
+pub fn source_layout(
+	key: Option<(String, FieldType)>,
+	columns: &[Column],
+	system: &[SystemColumn],
+) -> Result<RowLayout, ValueError> {
+	let mut layout = Vec::with_capacity(columns.len() + system.len() + 1);
+	let first_field = usize::from(key.is_some());
+	let mut stamp = 0;
+	if let Some((name, field_type)) = key {
+		layout.push(LayoutColumn {
+			name,
+			field_type,
+			slot: RowSlot::Overlay(RowOverlayIndex::try_from(stamp)?),
+		});
+		stamp += 1;
+	}
 	for (position, column) in columns.iter().enumerate() {
+		let position = position + first_field;
 		let index = u16::try_from(position)
 			.map_err(|_| internal_error!("column {} is past what a row slot can name", position))?;
 		let declared = column.constraint.get_type();
@@ -91,7 +125,6 @@ pub fn source_layout(columns: &[Column], system: &[SystemColumn]) -> Result<RowL
 			},
 		});
 	}
-	let mut stamp = 0;
 	for column in system {
 		let slot = match column {
 			SystemColumn::RowNumbers | SystemColumn::Partitions | SystemColumn::CommitVersion => {

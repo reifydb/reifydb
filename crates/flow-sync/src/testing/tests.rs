@@ -7,8 +7,10 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::RecordBatch;
-use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, view::Row},
+};
 use reifydb_core::{
 	common::TimeSource,
 	flow::dag::FlowBuilder,
@@ -25,7 +27,7 @@ use reifydb_core::{
 };
 use reifydb_flow::txn::{Emit, FlowBatch, FlowGet, Intern, Resolve};
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	util::cowvec::CowVec,
@@ -54,9 +56,8 @@ fn row(byte: u8) -> EncodedBytes {
 	EncodedBytes(CowVec::new(vec![byte]))
 }
 
-fn empty_batch() -> RecordBatch {
-	let layout = layout_of(&[]);
-	batch_of(&layout, &[])
+fn no_rows() -> Vec<Row> {
+	Vec::new()
 }
 
 fn utf8(text: &str) -> Value {
@@ -191,7 +192,7 @@ fn a_refused_write_returns_the_injected_error_and_leaves_the_rows_untouched() {
 fn a_refused_emit_returns_the_injected_error_and_records_no_entry_or_emission() {
 	let mut txn = TestingTxn::over(TestingTx::default(), Arc::new(RefuseEmits));
 
-	assert_eq!(txn.emit(VIEW, Diff::insert(empty_batch())), Err(refused()));
+	assert_eq!(txn.emit(VIEW, Diff::insert(no_rows())), Err(refused()));
 
 	assert!(txn.txn().entries.is_empty());
 	assert!(txn.txn().emitted.is_empty());
@@ -247,7 +248,7 @@ fn only_set_remove_emit_and_intern_count_as_calls() {
 	txn.get(&[key(1)]).unwrap();
 	txn.set(vec![key(1)], vec![row(1)]).unwrap();
 	txn.remove(vec![key(1)]).unwrap();
-	txn.emit(VIEW, Diff::insert(empty_batch())).unwrap();
+	txn.emit(VIEW, Diff::insert(no_rows())).unwrap();
 	let sol = txn.intern(&symbols(), &[utf8("sol")]).unwrap()[0];
 	txn.resolve(&symbols(), &[sol]).unwrap();
 	txn.transactional_flows().unwrap();
@@ -286,7 +287,7 @@ fn no_faults_over_a_memory_transaction_behaves_exactly_like_the_bare_memory_tran
 	let mut bare = catalog();
 	let mut txn = TestingTxn::over(catalog(), Arc::new(NoFaults));
 	let layout = layout_of(&[("qty", ValueType::Int64)]);
-	let diff = Diff::insert(batch_of(&layout, &rows_of(&layout, vec![vec![("qty", Value::Int64(10))]])));
+	let diff = Diff::insert(rows_of(&layout, vec![vec![("qty", Value::Int64(10))]]));
 
 	assert_eq!(txn.get(&[key(1)]), bare.get(&[key(1)]));
 	assert_eq!(txn.set(vec![key(1)], vec![row(1)]), bare.set(vec![key(1)], vec![row(1)]));

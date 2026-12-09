@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
 	expression::{Expression, constant::AccessObjectExpression},
@@ -24,7 +24,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType},
@@ -50,8 +50,7 @@ fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 	))
 }
 
-fn row(spec: &[(&str, ValueType)], number: u64, values: Vec<Value>) -> RecordBatch {
-	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
+fn side_layout(spec: &[(&str, ValueType)]) -> RowLayout {
 	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
 	columns.extend([
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
@@ -59,6 +58,11 @@ fn row(spec: &[(&str, ValueType)], number: u64, values: Vec<Value>) -> RecordBat
 		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
 		(SystemColumn::Time.name(), ValueType::DateTime),
 	]);
+	layout_of(&columns)
+}
+
+fn row(spec: &[(&str, ValueType)], number: u64, values: Vec<Value>) -> Vec<Row> {
+	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
 	let mut cells: Vec<(&str, Value)> = spec.iter().map(|(name, _)| *name).zip(values).collect();
 	cells.extend([
 		(SystemColumn::RowNumbers.name(), Value::Uint64(number)),
@@ -66,11 +70,10 @@ fn row(spec: &[(&str, ValueType)], number: u64, values: Vec<Value>) -> RecordBat
 		(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
 		(SystemColumn::Time.name(), Value::DateTime(at)),
 	]);
-	let layout = layout_of(&columns);
-	batch_of(&layout, &rows_of(&layout, vec![cells]))
+	rows_of(&side_layout(spec), vec![cells])
 }
 
-fn insert(columns: RecordBatch, origin: OperatorId) -> Change {
+fn insert(columns: Vec<Row>, origin: OperatorId) -> Change {
 	let mut diff = Diff::insert(columns);
 	diff.set_origin(Some(ChangeOrigin::Flow(origin)));
 	Change::from_flow(LEFT_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], DateTime::default())
@@ -101,6 +104,7 @@ fn join(engine: &TestEngine, left_key: Vec<Expression>, right_key: Vec<Expressio
 		Arc::new(FlowContext::default()),
 	)
 	.expect("the join operator must build")
+	.with_input_layouts(Some(side_layout(&left_columns())), Some(side_layout(&right_columns())))
 }
 
 fn joined_rows(engine: &TestEngine, operator: &mut JoinOperator) -> usize {
@@ -122,7 +126,7 @@ fn joined_rows(engine: &TestEngine, operator: &mut JoinOperator) -> usize {
 			Diff::Insert {
 				post,
 				..
-			} => post.num_rows(),
+			} => post.len(),
 			other => panic!("an inner join over inserts must emit only inserts, got {other:?}"),
 		})
 		.sum()

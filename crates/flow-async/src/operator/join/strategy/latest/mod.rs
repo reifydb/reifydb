@@ -3,7 +3,6 @@
 
 use std::{cmp::Ordering, slice::from_ref};
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow};
 use reifydb_core::{
 	error::diagnostic::operation::join_pick_column_not_found, interface::change::Diff,
@@ -15,13 +14,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	reifydb_assertions,
 	util::hash::Hash128,
-	value::{
-		Value,
-		column_view::ColumnView,
-		datetime::TIME_COLUMN_NAME,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, column_view, created_at, require_row_numbers, sequences, user_columns},
-	},
+	value::{Value, datetime::TIME_COLUMN_NAME, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
@@ -31,41 +24,49 @@ use super::hash::{
 };
 use crate::operator::{
 	host::HostContext,
-	join::{Identity, operator::JoinOperator, store::Store},
-	row_times,
+	join::{Identity, operator::JoinOperator, rows::SideRows, store::Store},
+	take::system_slot,
 };
 
-fn instant_values(columns: &RecordBatch) -> Result<Option<Vec<Value>>, ValueError> {
-	let time = row_times(columns)?;
-	let created = created_at(columns)?;
-	Ok((0..columns.num_rows())
-		.map(|idx| time.get(idx).copied().flatten().or_else(|| created.get(idx).copied()).map(Value::DateTime))
-		.collect())
+fn system_values(columns: &SideRows, column: SystemColumn) -> Option<Vec<Value>> {
+	let slot = system_slot(columns.layout(), column)?;
+	Some(columns.rows().iter().map(|row| row.value(slot)).collect())
 }
 
-fn full_system_column<'a>(columns: &'a RecordBatch, name: &str) -> Result<Option<ColumnView<'a>>, ValueError> {
+fn instant_values(columns: &SideRows) -> Option<Vec<Value>> {
+	let time = columns.times();
+	let created: Vec<Value> = system_values(columns, SystemColumn::CreatedAt).unwrap_or_default();
+	(0..columns.num_rows())
+		.map(|idx| match time.get(idx).copied().flatten() {
+			Some(at) => Some(Value::DateTime(at)),
+			None => match created.get(idx) {
+				Some(Value::DateTime(at)) => Some(Value::DateTime(*at)),
+				Some(_) => Some(Value::DateTime(Default::default())),
+				None => None,
+			},
+		})
+		.collect()
+}
+
+fn full_system_column(columns: &SideRows, name: &str) -> Option<Vec<Value>> {
 	let bare = name.strip_prefix('#').unwrap_or(name);
-	let Some(column) = SystemColumn::ALL.into_iter().find(|column| &column.name()[1..] == bare) else {
-		return Ok(None);
-	};
-	Ok(column_view(columns, column.name())?.filter(|view| view.none_count() == 0))
+	let column = SystemColumn::ALL.into_iter().find(|column| &column.name()[1..] == bare)?;
+	system_values(columns, column).filter(|values| !values.iter().any(|value| matches!(value, Value::None { .. })))
 }
 
-fn ordering_values(columns: &RecordBatch, pick_column: &Fragment) -> Result<Vec<Value>, ValueError> {
+fn ordering_values(columns: &SideRows, pick_column: &Fragment) -> Result<Vec<Value>, ValueError> {
 	let name = pick_column.text();
-	let rows = columns.num_rows();
-	if let Some((field, array)) = user_columns(columns).find(|(field, _)| field.name() == name) {
-		let view = ColumnView::try_from((array, field.as_ref()))?;
-		return Ok((0..rows).map(|idx| view.get_value(idx)).collect());
+	if let Some(column) = columns.layout().user_columns().find(|column| column.name == name) {
+		return Ok(columns.rows().iter().map(|row| row.value(column.slot)).collect());
 	}
-	if let Some(view) = full_system_column(columns, name)? {
-		return Ok((0..rows).map(|idx| view.get_value(idx)).collect());
+	if let Some(values) = full_system_column(columns, name) {
+		return Ok(values);
 	}
 	if name == TIME_COLUMN_NAME {
-		if let Some(values) = instant_values(columns)? {
+		if let Some(values) = instant_values(columns) {
 			return Ok(values);
 		}
-		return Ok(require_row_numbers(columns)?.iter().map(|number| Value::Uint64(number.value())).collect());
+		return Ok(columns.row_numbers()?.iter().map(|number| Value::Uint64(number.value())).collect());
 	}
 	Err(error!(join_pick_column_not_found(pick_column.clone(), "the right side")))
 }
@@ -77,7 +78,7 @@ fn prefers(ord: Ordering, direction: &SortDirection) -> bool {
 	}
 }
 
-pub(crate) fn winner_index(columns: &RecordBatch, pick: &JoinPick) -> Result<Option<usize>, ValueError> {
+pub(crate) fn winner_index(columns: &SideRows, pick: &JoinPick) -> Result<Option<usize>, ValueError> {
 	let rows = columns.num_rows();
 	if rows == 0 {
 		return Ok(None);
@@ -88,9 +89,17 @@ pub(crate) fn winner_index(columns: &RecordBatch, pick: &JoinPick) -> Result<Opt
 		.map(|key| Ok((ordering_values(columns, &key.column)?, key.direction.clone())))
 		.collect::<Result<_, ValueError>>()?;
 	let tail = ordering.last().map(|(_, direction)| direction.clone()).unwrap_or(SortDirection::Desc);
-	let numbers: Vec<u64> = match sequences(columns)? {
-		sequences if sequences.len() == rows => sequences.to_vec(),
-		_ => require_row_numbers(columns)?.iter().map(|number| number.value()).collect(),
+	let sequences: Vec<u64> = system_values(columns, SystemColumn::Sequence)
+		.unwrap_or_default()
+		.into_iter()
+		.map(|value| match value {
+			Value::Uint64(sequence) => sequence,
+			_ => 0,
+		})
+		.collect();
+	let numbers: Vec<u64> = match sequences.len() == rows {
+		true => sequences,
+		false => columns.row_numbers()?.iter().map(|number| number.value()).collect(),
 	};
 	let mut winner: Option<usize> = None;
 	for idx in 0..rows {
@@ -141,7 +150,7 @@ pub(crate) fn winning_right_row(
 	host: &mut dyn HostContext,
 	right: &Store,
 	group: GroupId,
-) -> Result<Option<(RowNumber, EncodedBytes, RecordBatch)>, ValueError> {
+) -> Result<Option<(RowNumber, EncodedBytes, SideRows)>, ValueError> {
 	let Some((number, content)) = read_slot(host, right, group)? else {
 		return Ok(None);
 	};
@@ -154,12 +163,12 @@ pub(crate) fn read_right_slot(
 	host: &mut dyn HostContext,
 	right: &Store,
 	key_hash: &Hash128,
-) -> Result<Option<RecordBatch>, ValueError> {
+) -> Result<Option<SideRows>, ValueError> {
 	Ok(winning_right_row(host, right, right.group_of(key_hash))?.map(|(_, _, columns)| columns))
 }
 
 pub(crate) struct SlotChange {
-	old: Option<RecordBatch>,
+	old: Option<SideRows>,
 	written: Option<(RowNumber, EncodedBytes)>,
 }
 
@@ -190,7 +199,7 @@ fn pick_and_write(
 	right: &Store,
 	group: GroupId,
 	held: Option<(RowNumber, EncodedBytes)>,
-	old: Option<RecordBatch>,
+	old: Option<SideRows>,
 	rows: &mut JoinRows,
 	indices: &[usize],
 	pick: &JoinPick,
@@ -236,7 +245,7 @@ pub(crate) fn overwrite_right_slot(
 	rows: &mut JoinRows,
 	indices: &[usize],
 	pick: &JoinPick,
-) -> Result<(Option<RecordBatch>, Option<RecordBatch>), ValueError> {
+) -> Result<(Option<SideRows>, Option<SideRows>), ValueError> {
 	if indices.is_empty() {
 		return Ok((read_right_slot(host, right, key_hash)?, None));
 	}
@@ -257,7 +266,7 @@ pub(crate) fn replace_right_slot(
 	rows: &mut JoinRows,
 	indices: &[usize],
 	pick: &JoinPick,
-) -> Result<(Option<RecordBatch>, Option<RecordBatch>), ValueError> {
+) -> Result<(Option<SideRows>, Option<SideRows>), ValueError> {
 	let group = right.group_of(key_hash);
 	let held = read_slot(host, right, group)?;
 	let old = held.clone().map(|held| columns_from_block(host, right, vec![held])).transpose()?;
@@ -299,17 +308,17 @@ pub(crate) fn remove_right_rows(
 pub(crate) fn republish(
 	host: &mut dyn HostContext,
 	operator: &JoinOperator,
-	pre: (&RecordBatch, Option<&RecordBatch>),
-	post: (&RecordBatch, Option<&RecordBatch>),
+	pre: (&SideRows, Option<&SideRows>),
+	post: (&SideRows, Option<&SideRows>),
 	indices: &[usize],
 ) -> Result<Vec<Diff>, ValueError> {
 	let withdrawn = operator.latest_columns(host, pre.0, indices, pre.1, Identity::Existing)?;
 	let published = operator.latest_columns(host, post.0, indices, post.1, Identity::Mint)?;
 	let mut out = Vec::new();
-	if withdrawn.existing.num_rows() > 0 && published.existing.num_rows() > 0 {
+	if !withdrawn.existing.is_empty() && !published.existing.is_empty() {
 		out.push(Diff::update(withdrawn.existing, published.existing));
 	}
-	if published.fresh.num_rows() > 0 {
+	if !published.fresh.is_empty() {
 		out.push(Diff::insert(published.fresh));
 	}
 	Ok(out)
@@ -318,18 +327,18 @@ pub(crate) fn republish(
 pub(crate) fn republish_slots(
 	host: &mut dyn HostContext,
 	operator: &JoinOperator,
-	left: &RecordBatch,
+	left: &SideRows,
 	indices: &[usize],
-	pre: (&RecordBatch, &[Option<usize>]),
-	post: (&RecordBatch, &[Option<usize>]),
+	pre: (&SideRows, &[Option<usize>]),
+	post: (&SideRows, &[Option<usize>]),
 ) -> Result<Vec<Diff>, ValueError> {
 	let withdrawn = operator.latest_columns_slots(host, left, indices, pre.0, pre.1, Identity::Existing)?;
 	let published = operator.latest_columns_slots(host, left, indices, post.0, post.1, Identity::Mint)?;
 	let mut out = Vec::new();
-	if withdrawn.existing.num_rows() > 0 && published.existing.num_rows() > 0 {
+	if !withdrawn.existing.is_empty() && !published.existing.is_empty() {
 		out.push(Diff::update(withdrawn.existing, published.existing));
 	}
-	if published.fresh.num_rows() > 0 {
+	if !published.fresh.is_empty() {
 		out.push(Diff::insert(published.fresh));
 	}
 	Ok(out)

@@ -12,11 +12,16 @@ use std::{
 use arrow_array::RecordBatch;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
-	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
+	interface::{
+		catalog::flow::OperatorId,
+		change::{BatchChange, Change},
+		flow::OperatorCapability,
+	},
+	internal_err,
 	metrics::heap::OperatorSample,
 };
 use reifydb_flow_async::{
-	operator::{BoxedHostOperator, HostOperator, TimedOutput, apply::declared_schema, host::HostContext},
+	operator::{BatchTimedOutput, BoxedHostOperator, HostOperator, apply::declared_schema, host::HostContext},
 	timer::Timer,
 };
 use reifydb_runtime::fatal::{
@@ -141,7 +146,28 @@ impl<C: MountedOperator + 'static> HostOperator for GuestAdapter<C> {
 			.transpose()
 	}
 
-	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+	fn output_dictionaries(&self) -> Vec<(String, String)> {
+		self.output_columns
+			.iter()
+			.filter_map(|column| {
+				column.dictionary_of.map(|input| (column.name.to_string(), input.to_string()))
+			})
+			.collect()
+	}
+
+	fn apply(&mut self, _host: &mut dyn HostContext, _change: Change) -> Result<Change, ValueError> {
+		internal_err!("mounted operator {} takes batches through its apply operator", self.operator.0)
+	}
+
+	fn takes_batches(&self) -> bool {
+		true
+	}
+
+	fn apply_batches(
+		&mut self,
+		host: &mut dyn HostContext,
+		change: BatchChange,
+	) -> Result<BatchChange, ValueError> {
 		for batch in change.diffs.iter().flat_map(|diff| [diff.pre(), diff.post()]).flatten() {
 			row_numbers(batch)?;
 			row_times(batch)?;
@@ -165,10 +191,14 @@ impl<C: MountedOperator + 'static> HostOperator for GuestAdapter<C> {
 			run_or_abort(self.operator, "apply", || logic.apply(&mut ctx, view));
 		}
 		let diffs = ctx.take_diffs();
-		Ok(Change::from_flow(self.operator, version, diffs, changed_at))
+		Ok(BatchChange::from_flow(self.operator, version, diffs, changed_at))
 	}
 
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+	fn on_timer_batches(
+		&mut self,
+		host: &mut dyn HostContext,
+		timer: Timer,
+	) -> Result<Option<BatchTimedOutput>, ValueError> {
 		let due = timer.due;
 		let mut ctx = InProcessContext::new(host, self.operator);
 		{
@@ -188,7 +218,7 @@ impl<C: MountedOperator + 'static> HostOperator for GuestAdapter<C> {
 		if diffs.is_empty() {
 			return Ok(None);
 		}
-		Ok(Some(TimedOutput::new(diffs, due)))
+		Ok(Some(BatchTimedOutput::new(diffs, due)))
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {

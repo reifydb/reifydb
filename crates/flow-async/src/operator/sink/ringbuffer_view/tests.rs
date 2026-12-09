@@ -3,15 +3,17 @@
 
 use std::ops::Bound;
 
-use arrow_array::RecordBatch;
-use reifydb_codec::key::encode_u128_asc;
+use reifydb_codec::{
+	key::encode_u128_asc,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
 	delta::RemoveVisibility,
 	interface::{
 		catalog::{
-			column::{Column as CatalogColumn, ColumnIndex},
+			column::{Column as CatalogColumn, ColumnIndex, view_layout},
 			id::{
 				column::ColumnId,
 				object::{NamespaceId, ViewId},
@@ -35,7 +37,7 @@ use reifydb_runtime::context::{
 	spawner::Spawner,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of as row_values};
+use reifydb_testing_flow::rows::{layout_of, row_values as values_of, rows_of as row_values};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	fragment::Fragment,
@@ -127,6 +129,7 @@ fn build_op(partitioned: bool, ttl: Option<Duration>) -> SinkRingBufferViewOpera
 		partition_by,
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
+	.with_input_layout(Some(input_layout(partitioned)))
 }
 
 fn deferred_txn(engine: &TestEngine) -> DeferredTransaction {
@@ -155,14 +158,18 @@ fn commit_flow_pending(engine: &TestEngine, txn: &mut DeferredTransaction) {
 	persist(&engine.inner().operator_state(), &pending);
 }
 
-fn columns_at(partitioned: bool, rows: &[(&str, i32)], first_source_rn: u64, time: i64) -> RecordBatch {
-	let at = DateTime::from_nanos(time);
+fn input_layout(partitioned: bool) -> RowLayout {
 	let mut columns = Vec::new();
 	if partitioned {
 		columns.push(("base", ValueType::Utf8));
 	}
 	columns.extend(stamped_columns());
-	let layout = layout_of(&columns);
+	layout_of(&columns)
+}
+
+fn columns_at(partitioned: bool, rows: &[(&str, i32)], first_source_rn: u64, time: i64) -> Vec<Row> {
+	let at = DateTime::from_nanos(time);
+	let layout = input_layout(partitioned);
 	let values = rows
 		.iter()
 		.enumerate()
@@ -175,7 +182,7 @@ fn columns_at(partitioned: bool, rows: &[(&str, i32)], first_source_rn: u64, tim
 			row
 		})
 		.collect();
-	batch_of(&layout, &row_values(&layout, values))
+	row_values(&layout, values)
 }
 
 fn stamped_columns() -> Vec<(&'static str, ValueType)> {
@@ -688,11 +695,11 @@ fn an_apply_that_leaves_the_metadata_unchanged_writes_no_metadata() {
 	assert!(txn.emitted, "the update itself still reaches the view");
 }
 
-fn single_rows(rows: &[(i32, u64)]) -> RecordBatch {
-	let layout = layout_of(&stamped_columns());
+fn single_rows(rows: &[(i32, u64)]) -> Vec<Row> {
+	let layout = input_layout(false);
 	let at = DateTime::from_nanos(T0);
 	let values = rows.iter().map(|(n, rn)| stamped_values(*n, *rn, at)).collect();
-	batch_of(&layout, &row_values(&layout, values))
+	row_values(&layout, values)
 }
 
 #[test]
@@ -797,6 +804,7 @@ fn build_capped_op(capacity: u64) -> SinkRingBufferViewOperator {
 		Vec::new(),
 		RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build(),
 	)
+	.with_input_layout(Some(input_layout(false)))
 }
 
 fn row_writes(txn: &DeferredTransaction) -> Vec<(TaggedKey, PendingWrite)> {
@@ -890,8 +898,8 @@ fn a_capacity_push_out_announces_a_remove_of_the_oldest_row_and_an_insert() {
 	assert_eq!(cell(post, "n"), Value::Int32(9));
 }
 
-fn cell(columns: &RecordBatch, name: &str) -> Value {
-	column_values(columns, name).remove(0)
+fn cell(rows: &[Row], name: &str) -> Value {
+	values_of(&view_layout(&view_def(false)).unwrap(), rows, name).remove(0)
 }
 
 #[test]

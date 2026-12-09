@@ -3,11 +3,10 @@
 
 use std::{collections::HashMap, mem::take};
 
-use arrow_array::RecordBatch;
 use indexmap::IndexSet;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{pod::EncodedPodRow, ringbuffer::EncodedRingBufferRow},
+	row::{layout::RowLayout, pod::EncodedPodRow, ringbuffer::EncodedRingBufferRow, view::Row},
 };
 use reifydb_core::{
 	interface::catalog::{ringbuffer::EvictionVisibility, view::View},
@@ -16,13 +15,13 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_flow::{
-	operator::sink::partition::{partition_batch, resolve_partitions_flow},
+	operator::sink::partition::{partition_rows, resolve_partitions_flow},
 	txn::FlowBatch,
 	writer::ring::RingAdapter,
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
+	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber},
 };
 
 use crate::{
@@ -169,13 +168,12 @@ impl SinkRingBufferViewOperator {
 	pub(crate) fn partition_groups(
 		&mut self,
 		txn: &mut DeferredTransaction,
-		view: &View,
-		source: &RecordBatch,
+		source: &[Vec<Value>],
 	) -> Result<Vec<(Option<Partition>, Vec<usize>)>, ValueError> {
 		if !self.is_partitioned() {
-			return Ok(vec![(None, (0..source.num_rows()).collect())]);
+			return Ok(vec![(None, (0..source.len()).collect())]);
 		}
-		let parts = partition_batch(view, &self.partition_indices, source)?;
+		let parts = partition_rows(&self.partition_indices, source);
 		resolve_partitions_flow(txn, self.storage.into(), &parts.distinct, &mut self.verified_partitions)?;
 		let mut groups: Vec<(Option<Partition>, Vec<usize>)> =
 			parts.distinct.iter().map(|(partition, _)| (Some(*partition), Vec::new())).collect();
@@ -192,11 +190,12 @@ impl SinkRingBufferViewOperator {
 		txn: &mut DeferredTransaction,
 		view: &View,
 		ring: &mut Ring,
-		inserts: &mut Vec<RecordBatch>,
+		layout: &RowLayout,
+		inserts: &mut Vec<Vec<Row>>,
 		touched: &mut IndexSet<Option<Partition>>,
 	) -> Result<(), ValueError> {
-		for run in sequence_ordered_runs(&take(inserts))? {
-			self.apply_ringbuffer_insert(txn, view, ring, &run, touched)?;
+		for run in sequence_ordered_runs(layout, &take(inserts))? {
+			self.apply_ringbuffer_insert(txn, view, ring, layout, &run, touched)?;
 		}
 		Ok(())
 	}

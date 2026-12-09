@@ -552,13 +552,13 @@ fn dictionaries(schema: Option<SchemaRef>) -> Vec<(String, Option<DictionaryId>)
 
 #[test]
 fn an_apply_that_declares_nothing_keeps_its_parent_schema() {
-	assert_eq!(output_schema_of(parent(&[MINTS]), None).unwrap(), parent(&[MINTS]));
+	assert_eq!(output_schema_of(parent(&[MINTS]), None, &[]).unwrap(), parent(&[MINTS]));
 	assert_eq!(declared_schema(empty()), None);
 }
 
 #[test]
 fn a_declared_id_takes_the_one_dictionary_its_input_ids_share() {
-	let out = output_schema_of(parent(&[MINTS, MINTS]), declared()).unwrap();
+	let out = output_schema_of(parent(&[MINTS, MINTS]), declared(), &[]).unwrap();
 	assert_eq!(
 		dictionaries(out.clone()),
 		vec![("base".into(), Some(MINTS)), ("quote".into(), Some(MINTS)), ("n".into(), None)]
@@ -578,9 +578,9 @@ fn a_declared_id_takes_the_one_dictionary_its_input_ids_share() {
 #[test]
 fn a_declared_id_stays_untagged_when_its_input_has_no_single_dictionary() {
 	let untagged = vec![("base".into(), None), ("quote".into(), None), ("n".into(), None)];
-	assert_eq!(dictionaries(output_schema_of(parent(&[MINTS, OTHER]), declared()).unwrap()), untagged);
-	assert_eq!(dictionaries(output_schema_of(parent(&[]), declared()).unwrap()), untagged);
-	assert_eq!(dictionaries(output_schema_of(None, declared()).unwrap()), untagged);
+	assert_eq!(dictionaries(output_schema_of(parent(&[MINTS, OTHER]), declared(), &[]).unwrap()), untagged);
+	assert_eq!(dictionaries(output_schema_of(parent(&[]), declared(), &[]).unwrap()), untagged);
+	assert_eq!(dictionaries(output_schema_of(None, declared(), &[]).unwrap()), untagged);
 }
 
 #[test]
@@ -589,16 +589,36 @@ fn a_declared_id_that_already_names_a_dictionary_keeps_it() {
 	builder.set_dictionary_id(OTHER);
 	let declared = Some(Arc::new(Schema::new(vec![builder.finish("base").0])));
 	assert_eq!(
-		dictionaries(output_schema_of(parent(&[MINTS]), declared).unwrap()),
+		dictionaries(output_schema_of(parent(&[MINTS]), declared, &[]).unwrap()),
 		vec![("base".into(), Some(OTHER))]
 	);
 }
 
+#[test]
+fn a_declared_id_that_names_its_input_takes_that_inputs_dictionary_among_several() {
+	// Without the named input, a parent with two dictionaries leaves the mint columns untagged.
+	let sources = [("base".to_string(), "in1".to_string()), ("quote".to_string(), "in0".to_string())];
+	assert_eq!(
+		dictionaries(output_schema_of(parent(&[MINTS, OTHER]), declared(), &sources).unwrap()),
+		vec![("base".into(), Some(OTHER)), ("quote".into(), Some(MINTS)), ("n".into(), None)]
+	);
+}
+
+#[test]
+fn a_declared_id_that_names_a_missing_or_untagged_input_is_an_error() {
+	// A misnamed input must fail registration, never fall back to an untagged or guessed dictionary.
+	let missing = [("base".to_string(), "nope".to_string())];
+	assert!(output_schema_of(parent(&[MINTS]), declared(), &missing).is_err());
+	let untagged = [("base".to_string(), "amount".to_string())];
+	assert!(output_schema_of(parent(&[MINTS]), declared(), &untagged).is_err());
+	assert!(output_schema_of(None, declared(), &missing).is_err());
+}
+
 use std::sync::Mutex;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{common::ChangeVersion, interface::change::Diff, metrics::heap::DropCounts};
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{Value, system_columns::SystemColumn},
@@ -636,7 +656,12 @@ fn recorder(with: ApplyWith) -> (ApplyOperator, Arc<Mutex<Seen>>) {
 	let inner = Recorder {
 		seen: Arc::clone(&seen),
 	};
-	(ApplyOperator::new(None, OP, Box::new(inner), &with).unwrap(), seen)
+	(
+		ApplyOperator::new(None, OP, Box::new(inner), &with)
+			.unwrap()
+			.with_input_layout(Some(rows_layout_of(ValueType::DateTime))),
+		seen,
+	)
 }
 
 struct Reporter {
@@ -671,6 +696,7 @@ fn reporter(with: ApplyWith, drops: DropCounts) -> ApplyOperator {
 		&with,
 	)
 	.unwrap()
+	.with_input_layout(Some(rows_layout_of(ValueType::DateTime)))
 }
 
 fn drop_span(seconds: u64) -> ApplyWith {
@@ -686,16 +712,20 @@ fn seal_txn(engine: &TestEngine, watermark_millis: i64) -> DeferredTransaction {
 	txn
 }
 
-fn rows(keys: &[i32], times: &[Option<i64>]) -> RecordBatch {
+fn rows_layout_of(time: ValueType) -> RowLayout {
+	layout_of(&[
+		("k", ValueType::Int32),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), time),
+	])
+}
+
+fn rows(keys: &[i32], times: &[Option<i64>]) -> Vec<Row> {
 	let time = match times.iter().any(Option::is_none) {
 		true => ValueType::Option(Box::new(ValueType::DateTime)),
 		false => ValueType::DateTime,
 	};
-	let layout = layout_of(&[
-		("k", ValueType::Int32),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::Time.name(), time),
-	]);
+	let layout = rows_layout_of(time);
 	let rows = keys
 		.iter()
 		.zip(times)
@@ -715,7 +745,7 @@ fn rows(keys: &[i32], times: &[Option<i64>]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	rows_of(&layout, rows)
 }
 
 fn apply(op: &mut ApplyOperator, txn: &mut DeferredTransaction, diffs: Vec<Diff>) {
@@ -726,6 +756,7 @@ fn apply(op: &mut ApplyOperator, txn: &mut DeferredTransaction, diffs: Vec<Diff>
 
 fn keys_seen(seen: &Arc<Mutex<Seen>>) -> Vec<i32> {
 	let seen = seen.lock().unwrap();
+	let layout = rows_layout_of(ValueType::DateTime);
 	let mut keys = Vec::new();
 	for diff in &seen.diffs {
 		let batch = match diff {
@@ -742,7 +773,7 @@ fn keys_seen(seen: &Arc<Mutex<Seen>>) -> Vec<i32> {
 				..
 			} => pre,
 		};
-		keys.extend(column_values(batch, "k").into_iter().map(|value| match value {
+		keys.extend(row_values(&layout, batch, "k").into_iter().map(|value| match value {
 			Value::Int32(k) => k,
 			other => panic!("a key must be an int32, got {other:?}"),
 		}));

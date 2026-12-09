@@ -6,36 +6,28 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::SchemaRef;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	envelope::{Envelope, EnvelopeBuilder},
-	layout::RowLayout,
-	pod::{EncodedPodRow, EncodedPodRowBuilder},
+	layout::{LayoutColumn, RowLayout},
+	pod::EncodedPodRow,
 	shape::{RowFamily, RowShape, RowShapeField},
+	view::{Row, RowSlot},
 };
 use reifydb_core::{
 	interface::{catalog::flow::OperatorId, change::Diff},
 	internal_err,
 	metrics::heap::HeapSize,
-	value::batch::{encoded::from_encoded_bytes, select::take_rows},
 };
 use reifydb_macro::operator_state;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	util::cowvec::CowVec,
 	value::{
-		column_view::ColumnView,
-		container::temporal_array::datetime_array,
-		datetime::DateTime,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, created_at, stamp_system_columns, updated_at, user_columns},
+		Value, datetime::DateTime, enum_variant::EnumVariant, row_number::RowNumber,
+		system_columns::SystemColumn, value_type::ValueType,
 	},
 };
-
-use crate::operator::row_times;
 
 mod apply;
 mod host;
@@ -96,88 +88,239 @@ impl TakeRows {
 
 pub struct TakePlan {
 	parent_layout: Option<RowLayout>,
+	input_layout: Option<RowLayout>,
 	operator: OperatorId,
 	limit: usize,
 }
 
 pub struct TakeOperator {
 	plan: TakePlan,
-	shape: Option<(SchemaRef, RowShape)>,
+	shape: Option<(Vec<(String, ValueType)>, RowShape)>,
 }
 
-fn user_views(columns: &RecordBatch) -> Result<Vec<ColumnView<'_>>, ValueError> {
-	user_columns(columns).map(|(field, array)| ColumnView::try_from((array, field.as_ref()))).collect()
-}
-
-fn row_shape_from_columns(cols: &RecordBatch) -> Result<RowShape, ValueError> {
-	let fields: Vec<RowShapeField> = user_views(cols)?
-		.iter()
-		.map(|view| RowShapeField::unconstrained(view.field.name().clone(), view.get_type()))
-		.collect();
-	Ok(RowShape::new(RowFamily::Pod, fields))
-}
-
-fn row_shape_for(cache: &mut Option<(SchemaRef, RowShape)>, cols: &RecordBatch) -> Result<RowShape, ValueError> {
-	if let Some((schema, shape)) = cache.as_ref()
-		&& schema == cols.schema_ref()
-	{
-		return Ok(shape.clone());
+pub(crate) fn stored_type(column: &LayoutColumn, rows: &[Row]) -> Result<ValueType, ValueError> {
+	let declared = match &column.field_type.value_type {
+		None => ValueType::Any,
+		Some(ValueType::Enum(_)) => ValueType::Utf8,
+		Some(ValueType::Option(inner)) if matches!(inner.as_ref(), ValueType::Enum(_)) => {
+			ValueType::Option(Box::new(ValueType::Utf8))
+		}
+		Some(value_type) => value_type.clone(),
+	};
+	if *declared.inner_type() != ValueType::Any {
+		return Ok(declared);
 	}
-	let shape = row_shape_from_columns(cols)?;
-	*cache = Some((cols.schema(), shape.clone()));
-	Ok(shape)
+	let mut found: Option<ValueType> = None;
+	let mut optional = false;
+	for row in rows {
+		match stored_value(row.value(column.slot)) {
+			Value::None {
+				..
+			} => optional = true,
+			value => {
+				let value_type = value.get_type();
+				match &found {
+					None => found = Some(value_type),
+					Some(known) if *known == value_type => {}
+					Some(known) => {
+						return internal_err!(
+							"column {} declared any holds {} and {} values",
+							column.name,
+							known,
+							value_type
+						);
+					}
+				}
+			}
+		}
+	}
+	Ok(match (found, optional) {
+		(None, _) => declared,
+		(Some(found), true) => ValueType::Option(Box::new(found)),
+		(Some(found), false) => found,
+	})
 }
 
-fn encode_take_rows(shape: &RowShape, columns: &RecordBatch) -> Result<Vec<EncodedBytes>, ValueError> {
-	let views = user_views(columns)?;
-	let mut bodies: Vec<EncodedPodRowBuilder> = (0..columns.num_rows()).map(|_| shape.allocate_pod()).collect();
-	shape.write_columns(&mut bodies, &views)?;
-	let created = created_at(columns)?;
-	let updated = updated_at(columns)?;
-	let times = row_times(columns)?;
-	Ok(bodies
-		.into_iter()
-		.enumerate()
-		.map(|(row, body)| {
+pub(crate) fn stored_value(value: Value) -> Value {
+	match value {
+		Value::Enum(variant) => Value::Utf8(variant.variant),
+		other => other,
+	}
+}
+
+pub(crate) fn enum_value(value: Value, value_type: Option<&ValueType>) -> Value {
+	match (value, value_type.map(ValueType::inner_type)) {
+		(Value::Utf8(variant), Some(ValueType::Enum(name))) => {
+			Value::Enum(EnumVariant::new(name.clone(), variant))
+		}
+		(
+			Value::None {
+				..
+			},
+			Some(inner @ ValueType::Enum(_)),
+		) => Value::none_of(inner.clone()),
+		(value, _) => value,
+	}
+}
+
+pub(crate) fn enum_columns(layout: Option<&RowLayout>) -> Vec<(String, ValueType)> {
+	let Some(layout) = layout else {
+		return Vec::new();
+	};
+	layout.user_columns()
+		.filter_map(|column| match &column.field_type.value_type {
+			Some(value_type) if matches!(value_type.inner_type(), ValueType::Enum(_)) => {
+				Some((column.name.clone(), value_type.clone()))
+			}
+			_ => None,
+		})
+		.collect()
+}
+
+pub(crate) fn system_slot(layout: &RowLayout, column: SystemColumn) -> Option<RowSlot> {
+	layout.columns().iter().find(|found| found.name == column.name()).map(|found| found.slot)
+}
+
+pub(crate) fn none_of(column: &LayoutColumn) -> Value {
+	Value::none_of(
+		column.field_type
+			.value_type
+			.as_ref()
+			.map(|value_type| value_type.inner_type().clone())
+			.unwrap_or(ValueType::Any),
+	)
+}
+
+pub(crate) fn row_numbers_of(layout: &RowLayout, rows: &[Row]) -> Result<Vec<RowNumber>, ValueError> {
+	let Some(slot) = system_slot(layout, SystemColumn::RowNumbers) else {
+		return internal_err!("rows carry no {}", SystemColumn::RowNumbers.name());
+	};
+	rows.iter()
+		.map(|row| match row.value(slot) {
+			Value::Uint64(number) => Ok(RowNumber(number)),
+			other => internal_err!("a row number holds {}", other.get_type()),
+		})
+		.collect()
+}
+
+fn datetime_at(row: &Row, slot: Option<RowSlot>) -> Option<DateTime> {
+	match slot.map(|slot| row.value(slot)) {
+		Some(Value::DateTime(at)) => Some(at),
+		_ => None,
+	}
+}
+
+pub(crate) struct TakeInput {
+	layout: RowLayout,
+	rows: Arc<[Row]>,
+	columns: Vec<(String, ValueType, RowSlot)>,
+}
+
+impl TakeInput {
+	pub(crate) fn new(layout: RowLayout, rows: Arc<[Row]>) -> Result<Self, ValueError> {
+		let columns = layout
+			.user_columns()
+			.map(|column| Ok((column.name.clone(), stored_type(column, &rows)?, column.slot)))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Self {
+			layout,
+			rows,
+			columns,
+		})
+	}
+
+	fn len(&self) -> usize {
+		self.rows.len()
+	}
+
+	fn row_numbers(&self) -> Result<Vec<RowNumber>, ValueError> {
+		row_numbers_of(&self.layout, &self.rows)
+	}
+
+	fn created(&self) -> Vec<Option<DateTime>> {
+		let slot = system_slot(&self.layout, SystemColumn::CreatedAt);
+		self.rows.iter().map(|row| datetime_at(row, slot)).collect()
+	}
+}
+
+fn row_shape_for(cache: &mut Option<(Vec<(String, ValueType)>, RowShape)>, input: &TakeInput) -> RowShape {
+	let key: Vec<(String, ValueType)> =
+		input.columns.iter().map(|(name, typ, _)| (name.clone(), typ.clone())).collect();
+	if let Some((known, shape)) = cache.as_ref()
+		&& *known == key
+	{
+		return shape.clone();
+	}
+	let fields: Vec<RowShapeField> =
+		key.iter().map(|(name, typ)| RowShapeField::unconstrained(name.clone(), typ.clone())).collect();
+	let shape = RowShape::new(RowFamily::Pod, fields);
+	*cache = Some((key, shape.clone()));
+	shape
+}
+
+fn encode_take_rows(shape: &RowShape, input: &TakeInput) -> Vec<EncodedBytes> {
+	let created = system_slot(&input.layout, SystemColumn::CreatedAt);
+	let updated = system_slot(&input.layout, SystemColumn::UpdatedAt);
+	let time = system_slot(&input.layout, SystemColumn::Time);
+	input.rows
+		.iter()
+		.map(|row| {
+			let values: Vec<Value> =
+				input.columns.iter().map(|(_, _, slot)| stored_value(row.value(*slot))).collect();
+			let mut body = shape.allocate_pod();
+			shape.set_values(&mut body, &values);
 			let mut envelope = EnvelopeBuilder::new()
-				.created_at(created.get(row).copied().unwrap_or_default())
-				.updated_at(updated.get(row).copied().unwrap_or_default());
-			if let Some(time) = times.get(row).copied().flatten() {
+				.created_at(datetime_at(row, created).unwrap_or_default())
+				.updated_at(datetime_at(row, updated).unwrap_or_default());
+			if let Some(time) = datetime_at(row, time) {
 				envelope = envelope.time(time);
 			}
 			envelope.build(body.freeze().as_slice()).into_bytes()
 		})
-		.collect())
+		.collect()
 }
 
-fn decode_take_rows(shape: &RowShape, rows: &[(RowNumber, EncodedBytes)]) -> Result<RecordBatch, ValueError> {
-	let mut envelopes: Vec<&Envelope> = Vec::with_capacity(rows.len());
-	for (_, encoded) in rows {
-		envelopes.push(Envelope::try_view(EncodedPodRow::view(encoded))?);
-	}
-	let bodies: Vec<EncodedBytes> =
-		envelopes.iter().map(|envelope| EncodedBytes(CowVec::new(envelope.body().to_vec()))).collect();
-	let numbers: Vec<RowNumber> = rows.iter().map(|&(row_number, _)| row_number).collect();
-
-	let decoded = from_encoded_bytes(shape, &numbers, &bodies)?;
-	let mut stamps: Vec<(SystemColumn, ArrayRef)> = vec![
-		(
-			SystemColumn::CreatedAt,
-			Arc::new(datetime_array(
-				envelopes.iter().map(|envelope| envelope.created_at().unwrap_or_default()),
-			)),
-		),
-		(
-			SystemColumn::UpdatedAt,
-			Arc::new(datetime_array(
-				envelopes.iter().map(|envelope| envelope.updated_at().unwrap_or_default()),
-			)),
-		),
-	];
-	if let Some(times) = envelopes.iter().map(|envelope| envelope.time()).collect::<Option<Vec<DateTime>>>() {
-		stamps.push((SystemColumn::Time, Arc::new(datetime_array(times))));
-	}
-	stamp_system_columns(decoded, stamps)
+fn decode_take_row(
+	shape: &RowShape,
+	output: &RowLayout,
+	row_number: RowNumber,
+	encoded: &EncodedBytes,
+) -> Result<Row, ValueError> {
+	let envelope = Envelope::try_view(EncodedPodRow::view(encoded))?;
+	let body = envelope.body();
+	let values = output
+		.columns()
+		.iter()
+		.map(|column| match SystemColumn::from_name(&column.name) {
+			Some(SystemColumn::RowNumbers) => Value::Uint64(row_number.0),
+			Some(SystemColumn::CreatedAt) => Value::DateTime(envelope.created_at().unwrap_or_default()),
+			Some(SystemColumn::UpdatedAt) => Value::DateTime(envelope.updated_at().unwrap_or_default()),
+			Some(SystemColumn::Time) => match envelope.time() {
+				Some(time) => Value::DateTime(time),
+				None => none_of(column),
+			},
+			Some(_) => none_of(column),
+			None => match shape.fields().iter().position(|field| field.name == column.name) {
+				Some(index) => enum_value(
+					match shape.get_value(body, index) {
+						Value::None {
+							..
+						} => Value::none_of(
+							shape.fields()[index]
+								.constraint
+								.get_type()
+								.inner_type()
+								.clone(),
+						),
+						value => value,
+					},
+					column.field_type.value_type.as_ref(),
+				),
+				None => none_of(column),
+			},
+		})
+		.collect();
+	Ok(Row::new(Default::default(), values))
 }
 
 fn is_timed(encoded: &EncodedBytes) -> Result<bool, ValueError> {
@@ -208,14 +351,14 @@ struct Group {
 
 pub(crate) struct Output {
 	shape: RowShape,
-	pre: RecordBatch,
-	post: RecordBatch,
+	pre: Arc<[Row]>,
+	post: Arc<[Row]>,
 	epochs: Vec<Vec<Group>>,
 	seen: HashSet<RowNumber>,
 }
 
 impl Output {
-	fn new(shape: RowShape, pre: RecordBatch, post: RecordBatch) -> Self {
+	fn new(shape: RowShape, pre: Arc<[Row]>, post: Arc<[Row]>) -> Self {
 		Self {
 			shape,
 			pre,
@@ -269,21 +412,25 @@ impl Output {
 	fn finish(
 		self,
 		loaded: &HashMap<RowNumber, EncodedBytes>,
+		output_layout: &RowLayout,
 		output_diffs: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
+		let pick = |rows: &[Row], indices: &[usize]| -> Vec<Row> {
+			indices.iter().map(|&at| rows[at].clone()).collect()
+		};
 		for group in self.epochs.into_iter().flatten() {
 			match (group.kind, group.source) {
 				(Kind::Insert, Source::Input) => {
 					let mut indices = group.indices;
 					indices.sort_unstable();
-					output_diffs.push(Diff::insert(take_rows(&self.post, &indices)?))
+					output_diffs.push(Diff::insert(pick(&self.post, &indices)))
 				}
 				(Kind::Remove, Source::Input) => {
-					output_diffs.push(Diff::remove(take_rows(&self.pre, &group.indices)?))
+					output_diffs.push(Diff::remove(pick(&self.pre, &group.indices)))
 				}
 				(Kind::Update, _) => output_diffs.push(Diff::update(
-					take_rows(&self.pre, &group.indices)?,
-					take_rows(&self.post, &group.indices)?,
+					pick(&self.pre, &group.indices),
+					pick(&self.post, &group.indices),
 				)),
 				(
 					kind,
@@ -304,13 +451,17 @@ impl Output {
 								}
 							},
 						};
-						stored.push((row, encoded));
+						stored.push(decode_take_row(
+							&self.shape,
+							output_layout,
+							row,
+							&encoded,
+						)?);
 					}
-					let cols = decode_take_rows(&self.shape, &stored)?;
-					if user_columns(&cols).next().is_some() {
+					if self.shape.field_count() > 0 {
 						output_diffs.push(match kind {
-							Kind::Insert => Diff::insert(cols),
-							_ => Diff::remove(cols),
+							Kind::Insert => Diff::insert(stored),
+							_ => Diff::remove(stored),
 						});
 					}
 				}
@@ -324,12 +475,18 @@ impl TakeOperator {
 	pub fn new(parent_layout: Option<RowLayout>, operator: OperatorId, limit: usize) -> Self {
 		Self {
 			plan: TakePlan {
+				input_layout: parent_layout.clone(),
 				parent_layout,
 				operator,
 				limit,
 			},
 			shape: None,
 		}
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.plan.input_layout = input_layout;
+		self
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {

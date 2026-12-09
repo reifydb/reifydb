@@ -5,7 +5,7 @@ use std::{any::TypeId, cmp::Ordering, collections::BTreeMap};
 
 use reifydb_codec::{
 	key::encoded::{EncodedKey, IntoEncodedKey},
-	row::shape::RowShapeField,
+	row::{layout::RowLayout, shape::RowShapeField},
 };
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
@@ -45,10 +45,10 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
 };
 
-use crate::read;
+use crate::{output_layout, read};
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, Default, PartialEq, HeapSize)]
@@ -142,7 +142,44 @@ macro_rules! volume_operator {
 			const VERSION: &'static str = "0.0.1";
 			const DESCRIPTION: &'static str = "test fixture";
 			const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-			const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+			const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+				OperatorColumn {
+					name: "group",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+					description: "group",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "rank",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+					description: "rank",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "trader",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					description: "trader",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "volume",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+					description: "volume",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "start",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					description: "start",
+					dictionary_of: None,
+				},
+				OperatorColumn {
+					name: "end",
+					type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+					description: "end",
+					dictionary_of: None,
+				},
+			];
 			const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 		}
 
@@ -267,15 +304,15 @@ fn rolling(size: u64, pane: Option<u64>, drop_span: u64) -> ApplyWith {
 
 type Emitted = Vec<(DiffType, u32, u64, f64)>;
 
-fn render(out: &Change) -> Emitted {
+fn render(layout: &RowLayout, out: &Change) -> Emitted {
 	let mut rendered = Vec::new();
 	for diff in &out.diffs {
 		let rows = match diff.kind() {
 			DiffType::Remove => diff.pre().expect("pre"),
 			_ => diff.post().expect("post"),
 		};
-		for i in 0..rows.num_rows() {
-			let r = (rows, i);
+		for i in 0..rows.len() {
+			let r = (layout, rows, i);
 			rendered.push((
 				diff.kind(),
 				read::<u32>(r, "rank").expect("rank"),
@@ -320,7 +357,7 @@ fn a_trader_summed_across_panes_outranks_a_leader_of_any_single_pane() {
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Insert, 2, 200, 9.0), (DiffType::Update, 1, 100, 12.0)],
 		"trader 100 holds 6 + 6 over two panes, ahead of trader 200's 9"
 	);
@@ -340,7 +377,7 @@ fn a_first_batch_inserts_one_row_per_rank() {
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Insert, 1, 200, 9.0), (DiffType::Insert, 2, 100, 5.0)],
 		"only the top two ranks are emitted"
 	);
@@ -358,7 +395,10 @@ fn groups_rank_independently() {
 			.build())
 		.expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Insert, 1, 100, 5.0), (DiffType::Insert, 1, 200, 9.0)]);
+	assert_eq!(
+		render(&output_layout(&h), &out),
+		vec![(DiffType::Insert, 1, 100, 5.0), (DiffType::Insert, 1, 200, 9.0)]
+	);
 }
 
 #[test]
@@ -378,7 +418,7 @@ fn an_update_subtracts_the_old_volume_and_adds_the_new() {
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Update, 1, 100, 20.0), (DiffType::Update, 2, 200, 9.0)],
 		"trader 100 now leads on 20"
 	);
@@ -397,7 +437,7 @@ fn a_rank_left_without_a_trader_is_removed() {
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(2, "BTC", 1, 200, 9.0)).build()).expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Update, 1, 100, 5.0), (DiffType::Remove, 2, 100, 5.0)],
 		"rank 1 changes hands and rank 2 is vacated"
 	);
@@ -418,7 +458,7 @@ fn panes_beyond_the_capacity_are_evicted_from_the_ranking() {
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Insert, 1, 200, 8.0), (DiffType::Insert, 2, 400, 5.0)],
 		"a fourth pane over capacity 3 evicts pane 0 and trader 100 with it"
 	);
@@ -436,7 +476,10 @@ fn a_group_whose_output_turns_none_has_its_rows_withdrawn() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 1, 300, 500.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Remove, 1, 200, 9.0), (DiffType::Remove, 2, 100, 5.0)]);
+	assert_eq!(
+		render(&output_layout(&h), &out),
+		vec![(DiffType::Remove, 1, 200, 9.0), (DiffType::Remove, 2, 100, 5.0)]
+	);
 }
 
 #[test]
@@ -512,8 +555,8 @@ fn a_row_older_than_the_seal_line_is_dropped_and_a_recent_one_is_kept() {
 
 	let dropped = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 50, 9, 4.0)).build()).expect("apply");
 
-	assert!(!render(&kept).is_empty(), "a row inside the drop window is still admitted");
-	assert!(render(&dropped).is_empty(), "a row below the seal line must be dropped");
+	assert!(!render(&output_layout(&h), &kept).is_empty(), "a row inside the drop window is still admitted");
+	assert!(render(&output_layout(&h), &dropped).is_empty(), "a row below the seal line must be dropped");
 }
 
 #[test]
@@ -530,18 +573,22 @@ fn rows_inside_one_pane_share_it_and_do_not_count_toward_capacity() {
 			.build())
 		.expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Insert, 1, 100, 9.0), (DiffType::Insert, 2, 300, 3.0)]);
+	assert_eq!(
+		render(&output_layout(&h), &out),
+		vec![(DiffType::Insert, 1, 100, 9.0), (DiffType::Insert, 2, 300, 3.0)]
+	);
 }
 
 #[test]
 fn the_span_ends_at_the_newest_pane_and_reaches_back_one_size() {
 	// The guest is handed a span; it must end where the newest pane ends, not at the row time.
 	let mut h = harness!(TopVolume, rolling(30, Some(10), 3_600_000)).expect("harness");
+	let layout = output_layout(&h);
 
 	let out =
 		h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 1_003, 100, 5.0)).build()).expect("apply");
 
-	let row = (out.diffs[0].post().expect("post"), 0);
+	let row = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(
 		(read::<u64>(row, "start").expect("start"), read::<u64>(row, "end").expect("end")),
 		(DateTime::from_millis(980).to_order(), DateTime::from_millis(1_010).to_order())
@@ -572,11 +619,15 @@ fn a_refilled_rank_publishes_an_insert() {
 	let mut h = harness!(TopVolume, rolling(3, Some(1), 3_600_000)).expect("harness");
 	h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 100, 5.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 100, 5.0)).build()).expect("apply");
-	assert_eq!(render(&out), vec![(DiffType::Remove, 1, 100, 5.0)], "precondition: the emptied group withdraws");
+	assert_eq!(
+		render(&output_layout(&h), &out),
+		vec![(DiffType::Remove, 1, 100, 5.0)],
+		"precondition: the emptied group withdraws"
+	);
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 0, 200, 9.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Insert, 1, 200, 9.0)]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Insert, 1, 200, 9.0)]);
 }
 
 #[test]
@@ -585,11 +636,19 @@ fn an_emptied_group_publishes_nothing_on_seal() {
 	let mut h = harness!(TopVolume, rolling(3, Some(1), 117)).expect("harness");
 	h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 100, 5.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 100, 5.0)).build()).expect("apply");
-	assert_eq!(render(&out), vec![(DiffType::Remove, 1, 100, 5.0)], "precondition: the emptied group withdraws");
+	assert_eq!(
+		render(&output_layout(&h), &out),
+		vec![(DiffType::Remove, 1, 100, 5.0)],
+		"precondition: the emptied group withdraws"
+	);
 	h.advance_flow_watermark(DateTime::from_millis(10_000)).expect("advance flow watermark");
 
 	let out =
 		h.apply(TestChangeBuilder::new().insert(input_row(2, "ETH", 10_000, 200, 9.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Insert, 1, 200, 9.0)], "only the new group publishes");
+	assert_eq!(
+		render(&output_layout(&h), &out),
+		vec![(DiffType::Insert, 1, 200, 9.0)],
+		"only the new group publishes"
+	);
 }

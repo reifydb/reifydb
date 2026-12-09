@@ -6,20 +6,22 @@ mod tick;
 
 use std::{collections::BTreeSet, iter::once, sync::Arc};
 
-use arrow_array::{Array, RecordBatch, UInt64Array};
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion},
 	interface::{
-		catalog::{flow::FlowId, id::object::ViewId, object::ObjectId, view::View},
+		catalog::{column::view_layout, flow::FlowId, id::object::ViewId, object::ObjectId, view::View},
 		change::{Change, ChangeOrigin, Diff},
 		commit::CommitEntry,
 		consolidate::consolidate_diffs,
 		operator::FlowCheckpoint,
 	},
-	internal_err,
-	value::batch::batch,
+	internal_err, internal_error,
 };
 use reifydb_engine::{
 	engine::StandardEngine,
@@ -33,20 +35,15 @@ use reifydb_flow_async::{
 		output_watermark::PublishedWatermark,
 	},
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		datetime::DateTime,
-		identity::IdentityId,
-		value_type::{
-			ValueType,
-			field::{from_field, to_field},
-		},
-	},
+	value::{Value, datetime::DateTime, identity::IdentityId},
 };
 use reifydb_wal::lsn::Lsn;
+use smallvec::SmallVec;
 
 use crate::{commit::committer::FlowSlice, marker::MarkerMap, progress::tracker::FoldShape};
 
@@ -238,71 +235,91 @@ fn feed_member(
 	version: ChangeVersion,
 	changed_at: DateTime,
 ) -> Result<(), ValueError> {
-	let diffs = consolidate_diffs(txn.take_emits(parent_view))?;
-	if diffs.iter().all(|diff| diff.row_count() == 0) {
-		return Ok(());
-	}
 	let Some(view) = txn.catalog.cache().find_view(parent_view) else {
 		return internal_err!("fused parent view {parent_view:?} is not in the catalog");
 	};
+	let layout = view_layout(&view)?;
+	let diffs = consolidate_diffs(txn.take_emits(parent_view), &|_| Some(&layout))?;
+	if diffs.iter().all(|diff| diff.row_count() == 0) {
+		return Ok(());
+	}
 	let diffs = diffs
 		.into_iter()
-		.map(|diff| as_dictionary_ids(txn, &view, diff))
+		.map(|diff| as_dictionary_ids(txn, &view, &layout, diff))
 		.collect::<Result<Vec<_>, ValueError>>()?;
 	let change = Change::from_object(ObjectId::View(parent_view), version, diffs, changed_at);
 	flow_engine.process(txn, vec![change], member)
 }
 
-fn as_dictionary_ids(txn: &mut DeferredTransaction, view: &View, diff: Diff) -> Result<Diff, ValueError> {
-	let mut encode = |batch: RecordBatch| -> Result<RecordBatch, ValueError> {
-		let batch = dictionary_lookup_view_columns(txn, view, &batch)?.unwrap_or(batch);
-		tag_dictionaries(view, &batch)
+fn as_dictionary_ids(
+	txn: &mut DeferredTransaction,
+	view: &View,
+	layout: &RowLayout,
+	diff: Diff,
+) -> Result<Diff, ValueError> {
+	let mut encode = |rows: &[Row]| -> Result<Vec<Row>, ValueError> {
+		let border = rows_layout(layout, rows)?;
+		let slots = view
+			.columns()
+			.iter()
+			.map(|column| {
+				border.columns()
+					.iter()
+					.find(|found| found.name == column.name)
+					.map(|found| found.slot)
+					.ok_or_else(|| {
+						internal_error!("view column {} is not in its layout", column.name)
+					})
+			})
+			.collect::<Result<Vec<RowSlot>, ValueError>>()?;
+		let values: Vec<Vec<Value>> =
+			rows.iter().map(|row| slots.iter().map(|slot| row.value(*slot)).collect()).collect();
+		let Some(encoded) = dictionary_lookup_view_columns(txn, view.columns(), &values)? else {
+			return Ok(rows.to_vec());
+		};
+		let picks: Vec<Option<usize>> = border
+			.columns()
+			.iter()
+			.map(|column| view.columns().iter().position(|found| found.name == column.name))
+			.collect();
+		Ok(rows.iter()
+			.zip(encoded)
+			.map(|(row, encoded)| {
+				Row::new(
+					SmallVec::new(),
+					border.columns()
+						.iter()
+						.zip(&picks)
+						.map(|(column, pick)| match pick {
+							Some(index) => encoded[*index].clone(),
+							None => row.value(column.slot),
+						})
+						.collect(),
+				)
+			})
+			.collect())
 	};
 	Ok(match diff {
 		Diff::Insert {
 			post,
 			origin,
 		} => Diff::Insert {
-			post: encode(post)?,
+			post: encode(&post)?.into(),
 			origin,
 		},
 		Diff::Update {
 			pre,
 			post,
 			origin,
-		} => Diff::Update {
-			pre: encode(pre)?,
-			post: encode(post)?,
-			origin,
-		},
+		} => Diff::update_with_origin(encode(&pre)?, encode(&post)?, origin),
 		Diff::Remove {
 			pre,
 			origin,
 		} => Diff::Remove {
-			pre: encode(pre)?,
+			pre: encode(&pre)?.into(),
 			origin,
 		},
 	})
-}
-
-fn tag_dictionaries(view: &View, columns: &RecordBatch) -> Result<RecordBatch, ValueError> {
-	let mut tagged = Vec::with_capacity(columns.num_columns());
-	for (field, array) in columns.schema_ref().fields().iter().zip(columns.columns()) {
-		let dictionary =
-			view.columns().iter().find(|column| column.name == *field.name()).and_then(|c| c.dictionary_id);
-		let mut field_type = from_field(field)?;
-		let untagged_id = field_type.dictionary_id.is_none()
-			&& field_type.value_type.as_ref().is_some_and(|t| *t.inner_type() == ValueType::DictionaryId);
-		let field = match dictionary {
-			Some(dictionary) if untagged_id => {
-				field_type.dictionary_id = Some(dictionary);
-				Arc::new(to_field(field.name(), &field_type))
-			}
-			_ => field.clone(),
-		};
-		tagged.push((field, array.clone()));
-	}
-	batch(tagged)
 }
 
 fn checkpoint_due(advance_to: CommitVersion, durable_cursor: CommitVersion, config: &SliceConfig) -> bool {
@@ -359,14 +376,22 @@ fn completeness_wakes(change: &Change, completeness_objects: Option<&BTreeSet<u6
 	let Some(admitted) = completeness_objects else {
 		return true;
 	};
-	change.diffs.iter().filter_map(|diff| diff.post()).any(|columns| {
-		let Some(objects) = columns
-			.column_by_name("object_id")
-			.and_then(|array| array.as_any().downcast_ref::<UInt64Array>())
+	change.diffs.iter().filter_map(|diff| diff.post()).flat_map(|rows| rows.iter()).any(|row| {
+		let Some(base) = row.bases().first() else {
+			return false;
+		};
+		let Some(index) =
+			base.shape().find_field_index("object_id").and_then(|index| u16::try_from(index).ok())
 		else {
 			return false;
 		};
-		(0..columns.num_rows()).any(|row| objects.is_valid(row) && admitted.contains(&objects.value(row)))
+		match row.value(RowSlot::Base {
+			base: 0,
+			index,
+		}) {
+			Value::Uint64(object) => admitted.contains(&object),
+			_ => false,
+		}
 	})
 }
 

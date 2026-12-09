@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_core::interface::change::Diff;
-use reifydb_value::{
-	error::ValueError,
-	util::hash::Hash128,
-	value::{row_number::RowNumber, system_columns::require_row_numbers},
-};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 
 use super::{
 	JoinContext, UpdateKeys,
@@ -26,6 +21,7 @@ use crate::operator::{
 		published::context::{
 			PublishedJoinContext, publish_joined, resync_joined, stash_right, withdraw_joined,
 		},
+		rows::SideRows,
 		state::JoinSide,
 	},
 };
@@ -36,7 +32,7 @@ impl InnerHashJoin {
 	pub(crate) fn handle_insert_undefined(
 		&self,
 		_host: &mut dyn HostContext,
-		_post: &RecordBatch,
+		_post: &SideRows,
 		_row_idx: usize,
 		_ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -46,7 +42,7 @@ impl InnerHashJoin {
 	pub(crate) fn handle_remove_undefined(
 		&self,
 		_host: &mut dyn HostContext,
-		_pre: &RecordBatch,
+		_pre: &SideRows,
 		_row_idx: usize,
 		_ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -56,8 +52,8 @@ impl InnerHashJoin {
 	pub(crate) fn handle_update_both_undefined(
 		&self,
 		_host: &mut dyn HostContext,
-		_pre: &RecordBatch,
-		_post: &RecordBatch,
+		_pre: &SideRows,
+		_post: &SideRows,
 		_row_idx: usize,
 		_ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -67,7 +63,7 @@ impl InnerHashJoin {
 	pub(crate) fn handle_insert(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -119,7 +115,7 @@ impl InnerHashJoin {
 	pub(crate) fn handle_remove(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -151,12 +147,7 @@ impl InnerHashJoin {
 				}
 				JoinSide::Right => {
 					for &idx in indices {
-						stash_right(
-							host,
-							&published_ctx,
-							key_hash,
-							require_row_numbers(pre)?[idx],
-						)?;
+						stash_right(host, &published_ctx, key_hash, pre.row_numbers()?[idx])?;
 					}
 				}
 			}
@@ -181,7 +172,7 @@ impl InnerHashJoin {
 			JoinSide::Left => ctx.state.left.group_of(key_hash),
 			JoinSide::Right => ctx.state.right.group_of(key_hash),
 		};
-		let pre_numbers = require_row_numbers(pre)?;
+		let pre_numbers = pre.row_numbers()?;
 		let numbers: Vec<RowNumber> = indices.iter().map(|&idx| pre_numbers[idx]).collect();
 		match ctx.side {
 			JoinSide::Left => {
@@ -201,8 +192,8 @@ impl InnerHashJoin {
 	pub(crate) fn handle_update(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		indices: &[usize],
 		keys: UpdateKeys,
 		ctx: &mut JoinContext,
@@ -228,13 +219,13 @@ impl InnerHashJoin {
 	fn update_in_place_one_row(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		row_idx: usize,
 		keys: UpdateKeys,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
-		let pre_row_number = require_row_numbers(pre)?[row_idx];
+		let pre_row_number = pre.row_numbers()?[row_idx];
 
 		if ctx.operator.ignores_right_changes() {
 			let ledger = ctx.operator.published_ledger();

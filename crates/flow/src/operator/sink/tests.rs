@@ -1,21 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::UInt64Array;
 use reifydb_codec::row::{shape::RowShapeField, table::EncodedTableRow};
-use reifydb_core::{
-	interface::catalog::{column::ColumnIndex, id::column::ColumnId},
-	value::{batch::batch, column::builder::ColumnBuilder},
-};
+use reifydb_core::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
-	Value,
-	constraint::TypeConstraint,
-	container::temporal_array::datetime_array,
-	datetime::DateTime,
-	system_columns::{SystemColumn, keep_system_columns, with_system_column},
-	value_type::ValueType,
+	Value, constraint::TypeConstraint, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType,
 };
 
 use super::*;
@@ -24,29 +14,42 @@ fn single_field_shape() -> RowShape {
 	RowShape::new(RowFamily::Table, vec![RowShapeField::unconstrained("n".to_string(), ValueType::Int32)])
 }
 
-fn columns_with_stamps(created_at: i64, updated_at: i64, time: i64) -> RecordBatch {
-	let mut builder = ColumnBuilder::with_capacity(ValueType::Int32, 1);
-	builder.push_value(Value::Int32(7));
-	let columns = batch(vec![builder.finish("n")]).unwrap();
-	let stamps = [
-		(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![1u64])) as ArrayRef),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array([DateTime::from_nanos(created_at)]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array([DateTime::from_nanos(updated_at)]))),
-		(SystemColumn::Time, Arc::new(datetime_array([DateTime::from_nanos(time)]))),
+fn rows_with_stamps(stamps: &[SystemColumn], created_at: i64, updated_at: i64, time: i64) -> (RowLayout, Vec<Row>) {
+	let mut columns = vec![("n", ValueType::Int32)];
+	columns.extend(stamps.iter().map(|stamp| (stamp.name(), stamp.ty())));
+	let layout = layout_of(&columns);
+	let values = [
+		(SystemColumn::RowNumbers, Value::Uint64(1)),
+		(SystemColumn::CreatedAt, Value::DateTime(DateTime::from_nanos(created_at))),
+		(SystemColumn::UpdatedAt, Value::DateTime(DateTime::from_nanos(updated_at))),
+		(SystemColumn::Time, Value::DateTime(DateTime::from_nanos(time))),
 	];
-	stamps.into_iter().fold(columns, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let mut row = vec![("n", Value::Int32(7))];
+	row.extend(values
+		.into_iter()
+		.filter(|(stamp, _)| stamps.contains(stamp))
+		.map(|(stamp, value)| (stamp.name(), value)));
+	let rows = rows_of(&layout, vec![row]);
+	(layout, rows)
+}
+
+fn encoded(shape: &RowShape, layout: &RowLayout, rows: &[Row]) -> Vec<EncodedBytes> {
+	let columns = [target("n", ValueType::Int32)];
+	let sink = sink_rows(layout, rows, &columns, &RuntimeContext::testing(0, 0)).unwrap();
+	encode_rows(shape, &columns, &sink.values, &sink, None).unwrap()
 }
 
 #[test]
 fn a_sink_row_carries_the_time_of_the_row_it_was_built_from() {
 	let shape = single_field_shape();
-	let columns = columns_with_stamps(100, 200, 300);
-	let field_columns = shape_field_columns(&columns, &shape);
+	let (layout, rows) = rows_with_stamps(
+		&[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time],
+		100,
+		200,
+		300,
+	);
 
-	let [encoded] = <[_; 1]>::try_from(
-		SourceRowEncoder::new(&columns, &shape, &field_columns).unwrap().encode_all().unwrap(),
-	)
-	.unwrap();
+	let [encoded] = <[_; 1]>::try_from(encoded(&shape, &layout, &rows)).unwrap();
 	let encoded = EncodedTableRow::view(&encoded);
 
 	assert_eq!(
@@ -61,17 +64,14 @@ fn a_sink_row_carries_the_time_of_the_row_it_was_built_from() {
 #[test]
 fn a_sink_row_without_a_time_sidecar_is_written_without_one() {
 	let shape = single_field_shape();
-	let columns = keep_system_columns(
-		&columns_with_stamps(100, 200, 300),
+	let (layout, rows) = rows_with_stamps(
 		&[SystemColumn::RowNumbers, SystemColumn::CreatedAt, SystemColumn::UpdatedAt],
-	)
-	.unwrap();
-	let field_columns = shape_field_columns(&columns, &shape);
+		100,
+		200,
+		300,
+	);
 
-	let [encoded] = <[_; 1]>::try_from(
-		SourceRowEncoder::new(&columns, &shape, &field_columns).unwrap().encode_all().unwrap(),
-	)
-	.unwrap();
+	let [encoded] = <[_; 1]>::try_from(encoded(&shape, &layout, &rows)).unwrap();
 	let encoded = EncodedTableRow::view(&encoded);
 
 	assert_eq!(encoded.time(), None, "the sink row must carry no #time");
@@ -91,45 +91,29 @@ fn target(name: &str, ty: ValueType) -> CatalogColumn {
 	}
 }
 
-fn n_with_an_extra_pool_column() -> RecordBatch {
-	let mut n = ColumnBuilder::with_capacity(ValueType::Int32, 2);
-	n.push_value(Value::Int32(7));
-	n.push_value(Value::Int32(8));
-	let mut pool = ColumnBuilder::with_capacity(ValueType::Utf8, 2);
-	pool.push_value(Value::Utf8("a".to_string()));
-	pool.push_value(Value::Utf8("b".to_string()));
-	batch(vec![pool.finish("pool"), n.finish("n")]).unwrap()
-}
-
-fn names(columns: &RecordBatch) -> Vec<String> {
-	user_columns(columns).map(|(field, _)| field.name().clone()).collect()
-}
-
-#[test]
-fn a_matching_column_is_reused_not_rebuilt() {
-	let columns = n_with_an_extra_pool_column();
-	let coerced =
-		coerce_columns(&columns, &[target("n", ValueType::Int32)], &RuntimeContext::testing(0, 0)).unwrap();
-
-	assert_eq!(names(&coerced), vec!["n".to_string()], "only the target column survives, the extra is dropped");
-	let n = coerced.schema_ref().index_of("n").unwrap();
-	let source = columns.schema_ref().index_of("n").unwrap();
-	assert!(
-		Arc::ptr_eq(coerced.column(n), columns.column(source)),
-		"a column already of the target type must be reused, not rebuilt"
+fn n_rows_with_an_extra_pool_column() -> (RowLayout, Vec<Row>) {
+	let layout = layout_of(&[("pool", ValueType::Utf8), ("n", ValueType::Int32)]);
+	let rows = rows_of(
+		&layout,
+		vec![
+			vec![("pool", Value::Utf8("a".to_string())), ("n", Value::Int32(7))],
+			vec![("pool", Value::Utf8("b".to_string())), ("n", Value::Int32(8))],
+		],
 	);
-	assert_eq!(coerced.num_rows(), 2);
+	(layout, rows)
 }
 
 #[test]
 fn a_column_of_another_type_is_still_cast_to_the_target() {
-	let columns = n_with_an_extra_pool_column();
+	let (layout, rows) = n_rows_with_an_extra_pool_column();
 	let coerced =
-		coerce_columns(&columns, &[target("n", ValueType::Int64)], &RuntimeContext::testing(0, 0)).unwrap();
+		sink_rows(&layout, &rows, &[target("n", ValueType::Int64)], &RuntimeContext::testing(0, 0)).unwrap();
 
-	let n = coerced.schema_ref().index_of("n").unwrap();
-	let view = ColumnView::try_from((coerced.column(n), coerced.schema_ref().field(n))).unwrap();
-	assert_eq!(view.get_type(), ValueType::Int64, "the source must be cast to the target type");
-	assert_eq!(view.get_value(0), Value::Int64(7));
-	assert_eq!(view.get_value(1), Value::Int64(8));
+	let n: Vec<Value> = coerced.values.iter().map(|values| values[0].clone()).collect();
+	assert!(
+		n.iter().all(|value| value.get_type() == ValueType::Int64),
+		"the source must be cast to the target type"
+	);
+	assert_eq!(n[0], Value::Int64(7));
+	assert_eq!(n[1], Value::Int64(8));
 }

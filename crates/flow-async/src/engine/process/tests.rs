@@ -4,6 +4,11 @@
 use std::sync::{Arc, Mutex};
 
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::{
+	bytes::RowBuilder,
+	shape::{RowFamily, RowShape, RowShapeField},
+	view::{Row, RowBase},
+};
 use reifydb_core::{
 	actors::pending::Pending,
 	commit::tracker::WriteTracker,
@@ -29,13 +34,13 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	factory::time::at_millis,
-	value::{identity::IdentityId, value_type::ValueType},
+	value::{identity::IdentityId, row_number::RowNumber, value_type::ValueType},
 };
-use smallvec::smallvec;
+use smallvec::{SmallVec, smallvec};
 
 use super::*;
 use crate::{
@@ -48,22 +53,30 @@ use crate::{
 
 const SOURCE: OperatorId = OperatorId(1);
 
-fn completeness_change(rows: &[(u64, DateTime)]) -> Change {
-	let layout = layout_of(&[("object_id", ValueType::Uint64), ("complete_through", ValueType::DateTime)]);
-	let post = batch_of(
-		&layout,
-		&rows_of(
-			&layout,
-			rows.iter()
-				.map(|(o, at)| {
-					vec![
-						("object_id", Value::Uint64(*o)),
-						("complete_through", Value::DateTime(*at)),
-					]
-				})
-				.collect(),
-		),
+fn completeness_rows(rows: &[(u64, DateTime)]) -> Vec<Row> {
+	// Must be stored rows: the reader finds columns by base field name, so bare rows would assert nothing.
+	let shape = RowShape::new(
+		RowFamily::Table,
+		vec![
+			RowShapeField::unconstrained("object_id", ValueType::Uint64),
+			RowShapeField::unconstrained("complete_through", ValueType::DateTime),
+		],
 	);
+	rows.iter()
+		.enumerate()
+		.map(|(i, (o, at))| {
+			let mut builder = shape.allocate_table();
+			shape.set_values(&mut builder, &[Value::Uint64(*o), Value::DateTime(*at)]);
+			Row::new(
+				smallvec![RowBase::new(builder.freeze_bytes(), shape.clone(), RowNumber(i as u64 + 1))],
+				SmallVec::new(),
+			)
+		})
+		.collect()
+}
+
+fn completeness_change(rows: &[(u64, DateTime)]) -> Change {
+	let post = completeness_rows(rows);
 	Change {
 		origin: ChangeOrigin::Object(COMPLETENESS_OBJECT),
 		version: ChangeVersion::from(CommitVersion(1)),
@@ -105,17 +118,7 @@ fn an_assertion_is_read_from_the_post_image() {
 
 #[test]
 fn a_deleted_completeness_row_asserts_nothing() {
-	let layout = layout_of(&[("object_id", ValueType::Uint64), ("complete_through", ValueType::DateTime)]);
-	let pre = batch_of(
-		&layout,
-		&rows_of(
-			&layout,
-			vec![vec![
-				("object_id", Value::Uint64(7)),
-				("complete_through", Value::DateTime(at_millis(9_000))),
-			]],
-		),
-	);
+	let pre = completeness_rows(&[(7, at_millis(9_000))]);
 	let change = Change {
 		origin: ChangeOrigin::Object(COMPLETENESS_OBJECT),
 		version: ChangeVersion::from(CommitVersion(1)),
@@ -612,7 +615,7 @@ fn recorder(id: OperatorId, order: InputOrder) -> (Box<Recorder>, Arc<Mutex<Vec<
 
 fn one_row_change(origin: ObjectId) -> Change {
 	let layout = layout_of(&[("k", ValueType::Uint64)]);
-	let post = batch_of(&layout, &rows_of(&layout, vec![vec![("k", Value::Uint64(1))]]));
+	let post = rows_of(&layout, vec![vec![("k", Value::Uint64(1))]]);
 	Change {
 		origin: ChangeOrigin::Object(origin),
 		version: ChangeVersion::from(CommitVersion(5)),

@@ -29,7 +29,11 @@ use reifydb_sdk::{
 	row,
 };
 use reifydb_testing_sdk::in_process::harness::InProcessOperatorHarnessBuilder;
-use reifydb_value::{config::ExtensionParams, factory::time::millis};
+use reifydb_value::{
+	config::ExtensionParams,
+	factory::time::millis,
+	value::{constraint::TypeConstraint, value_type::ValueType},
+};
 
 #[reifydb_macro::operator_state]
 #[derive(Clone, Debug, PartialEq, HeapSize)]
@@ -85,7 +89,26 @@ impl OperatorMetadata for EntryMapPlain {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "key",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "key",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "price",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "price",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -141,7 +164,26 @@ impl OperatorMetadata for EntryMapTopK {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "key",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "key",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "price",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "price",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 

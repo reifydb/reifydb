@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{shape::RowFamily, table::EncodedTableRow},
+	row::{layout::RowLayout, shape::RowFamily, table::EncodedTableRow, view::Row},
 };
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::{Column, ColumnIndex, view_layout},
 			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
@@ -22,15 +21,15 @@ use reifydb_core::{
 		},
 		change::{Change, Diff},
 	},
-	key::partition::PartitionKey,
+	key::{partition::PartitionKey, sort_run::SortRun},
 	partition::partition_of,
 	row::row_shape_from_columns,
 	sort::SortDirection,
 };
 use reifydb_flow::{
 	operator::sink::{
-		table::TableSink,
-		view::{partitioned_key, row_key, sort_runs, sorted_view_key},
+		table::{TableSink, dictionary::value_sort_runs},
+		view::{partitioned_key, row_key, sorted_view_key},
 	},
 	txn::Intern,
 };
@@ -39,8 +38,9 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{
+	error::ValueError,
 	factory::time::at_millis,
 	value::{
 		Value,
@@ -112,14 +112,17 @@ fn sink(view: &View) -> TableSink {
 	TableSink::new(OperatorId(1), view.clone(), runtime_context())
 }
 
-fn positions(rows: &[(u64, &str, i64)], created: DateTime, updated: DateTime) -> RecordBatch {
-	let layout = layout_of(&[
+fn positions_layout() -> RowLayout {
+	layout_of(&[
 		("sym", ValueType::Utf8),
 		("qty", ValueType::Int64),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
 		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-	]);
+	])
+}
+
+fn positions(rows: &[(u64, &str, i64)], created: DateTime, updated: DateTime) -> Vec<Row> {
 	let rows = rows
 		.iter()
 		.map(|(row, sym, qty)| {
@@ -132,10 +135,10 @@ fn positions(rows: &[(u64, &str, i64)], created: DateTime, updated: DateTime) ->
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	rows_of(&positions_layout(), rows)
 }
 
-fn inserted(rows: &[(u64, &str, i64)]) -> RecordBatch {
+fn inserted(rows: &[(u64, &str, i64)]) -> Vec<Row> {
 	positions(rows, at_millis(10), at_millis(20))
 }
 
@@ -149,8 +152,21 @@ fn stored(txn: &TestingTx, view: &View, key: &EncodedKey) -> Vec<Value> {
 	(0..view.columns().len()).map(|index| shape.get_value(row, index)).collect()
 }
 
-fn row_numbers(columns: &RecordBatch) -> Vec<RowNumber> {
-	column_values(columns, SystemColumn::RowNumbers.name())
+fn emitted(view: &View, rows: &[Row], column: &str) -> Vec<Value> {
+	row_values(&view_layout(view).unwrap(), rows, column)
+}
+
+fn sort_runs(txn: &mut TestingTx, view: &View, sort: &[ViewSortKey], rows: &[Row]) -> Result<Vec<SortRun>, ValueError> {
+	// The expected key must come from the sink's own sort encoding, otherwise a key mismatch goes unseen.
+	let columns: Vec<Vec<Value>> =
+		view.columns().iter().map(|column| row_values(&positions_layout(), rows, &column.name)).collect();
+	let values: Vec<Vec<Value>> =
+		(0..rows.len()).map(|row| columns.iter().map(|column| column[row].clone()).collect()).collect();
+	value_sort_runs(txn, sort, view.columns(), &values)
+}
+
+fn row_numbers(view: &View, rows: &[Row]) -> Vec<RowNumber> {
+	emitted(view, rows, SystemColumn::RowNumbers.name())
 		.into_iter()
 		.map(|value| match value {
 			Value::Uint64(n) => RowNumber(n),
@@ -169,7 +185,13 @@ fn an_insert_stores_each_source_row_under_its_row_key_and_emits_the_insert_once(
 	let view = view(plain_symbol(), Vec::new(), &[]);
 	let storage = view.storage_id();
 
-	sink(&view).apply(&mut txn, change(vec![Diff::insert(inserted(&[(1, "sol", 10), (2, "eth", 20)]))])).unwrap();
+	sink(&view)
+		.apply(
+			&mut txn,
+			&positions_layout(),
+			change(vec![Diff::insert(inserted(&[(1, "sol", 10), (2, "eth", 20)]))]),
+		)
+		.unwrap();
 
 	assert_eq!(txn.rows.len(), 2);
 	assert_eq!(stored(&txn, &view, &row_key(storage, RowNumber(1))), vec![utf8("sol"), Value::Int64(10)]);
@@ -186,8 +208,8 @@ fn an_insert_stores_each_source_row_under_its_row_key_and_emits_the_insert_once(
 		panic!("an insert must be emitted as an insert: {:?}", txn.emitted[0]);
 	};
 	assert_eq!(*emitted_view, VIEW);
-	assert_eq!(row_numbers(post), &[RowNumber(1), RowNumber(2)]);
-	assert_eq!(column_values(post, "qty"), vec![Value::Int64(10), Value::Int64(20)]);
+	assert_eq!(row_numbers(&view, post), &[RowNumber(1), RowNumber(2)]);
+	assert_eq!(emitted(&view, post, "qty"), vec![Value::Int64(10), Value::Int64(20)]);
 }
 
 #[test]
@@ -201,11 +223,19 @@ fn an_update_moves_the_row_to_its_new_key_keeps_the_prior_created_at_and_takes_u
 	let mut sink = sink(&view);
 	let pre = inserted(&[(1, "sol", 10)]);
 	let post = positions(&[(1, "sol", 30)], at_millis(77), at_millis(88));
-	let pre_key = sorted_view_key(storage, sort_runs(&by_qty(), &pre).unwrap().into_iter().next(), RowNumber(1));
-	let post_key = sorted_view_key(storage, sort_runs(&by_qty(), &post).unwrap().into_iter().next(), RowNumber(1));
-	sink.apply(&mut txn, change(vec![Diff::insert(pre.clone())])).unwrap();
+	let pre_key = sorted_view_key(
+		storage,
+		sort_runs(&mut txn, &view, &by_qty(), &pre).unwrap().into_iter().next(),
+		RowNumber(1),
+	);
+	let post_key = sorted_view_key(
+		storage,
+		sort_runs(&mut txn, &view, &by_qty(), &post).unwrap().into_iter().next(),
+		RowNumber(1),
+	);
+	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::insert(pre.clone())])).unwrap();
 
-	sink.apply(&mut txn, change(vec![Diff::update(pre, post)])).unwrap();
+	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::update(pre, post)])).unwrap();
 
 	assert_ne!(pre_key.as_slice(), post_key.as_slice());
 	assert!(!txn.rows.contains_key(&pre_key), "the row must leave its pre key");
@@ -227,8 +257,8 @@ fn an_update_moves_the_row_to_its_new_key_keeps_the_prior_created_at_and_takes_u
 		panic!("an update must be emitted as an update: {:?}", txn.emitted[1]);
 	};
 	assert_eq!(*emitted_view, VIEW);
-	assert_eq!(column_values(pre, "qty"), vec![Value::Int64(10)]);
-	assert_eq!(column_values(post, "qty"), vec![Value::Int64(30)]);
+	assert_eq!(emitted(&view, pre, "qty"), vec![Value::Int64(10)]);
+	assert_eq!(emitted(&view, post, "qty"), vec![Value::Int64(30)]);
 }
 
 #[test]
@@ -237,9 +267,14 @@ fn a_remove_deletes_only_the_removed_view_row_and_emits_the_remove() {
 	let view = view(plain_symbol(), Vec::new(), &[]);
 	let storage = view.storage_id();
 	let mut sink = sink(&view);
-	sink.apply(&mut txn, change(vec![Diff::insert(inserted(&[(1, "sol", 10), (2, "eth", 20)]))])).unwrap();
+	sink.apply(
+		&mut txn,
+		&positions_layout(),
+		change(vec![Diff::insert(inserted(&[(1, "sol", 10), (2, "eth", 20)]))]),
+	)
+	.unwrap();
 
-	sink.apply(&mut txn, change(vec![Diff::remove(inserted(&[(1, "sol", 10)]))])).unwrap();
+	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::remove(inserted(&[(1, "sol", 10)]))])).unwrap();
 
 	assert_eq!(txn.rows.len(), 1);
 	assert!(!txn.rows.contains_key(&row_key(storage, RowNumber(1))));
@@ -256,7 +291,7 @@ fn a_remove_deletes_only_the_removed_view_row_and_emits_the_remove() {
 		panic!("a remove must be emitted as a remove: {:?}", txn.emitted[1]);
 	};
 	assert_eq!(*emitted_view, VIEW);
-	assert_eq!(row_numbers(pre), &[RowNumber(1)]);
+	assert_eq!(row_numbers(&view, pre), &[RowNumber(1)]);
 }
 
 #[test]
@@ -266,13 +301,13 @@ fn a_sorted_view_stores_rows_under_sort_keys_so_key_order_follows_the_sort_colum
 	let storage = view.storage_id();
 	let rows = inserted(&[(1, "sol", 30), (2, "eth", 10), (3, "btc", 20)]);
 
-	sink(&view).apply(&mut txn, change(vec![Diff::insert(rows.clone())])).unwrap();
+	sink(&view).apply(&mut txn, &positions_layout(), change(vec![Diff::insert(rows.clone())])).unwrap();
 
 	assert_eq!(txn.rows.len(), 3);
 	for (row_idx, row_number) in [RowNumber(1), RowNumber(2), RowNumber(3)].into_iter().enumerate() {
 		let key = sorted_view_key(
 			storage,
-			sort_runs(&by_qty(), &rows).unwrap().into_iter().nth(row_idx),
+			sort_runs(&mut txn, &view, &by_qty(), &rows).unwrap().into_iter().nth(row_idx),
 			row_number,
 		);
 		assert!(txn.rows.contains_key(&key), "row {} must be stored under its sort key", row_number.0);
@@ -293,7 +328,7 @@ fn a_partitioned_view_stores_rows_under_their_partition_key_and_registers_the_pa
 	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]);
 	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]);
 
-	sink(&view).apply(&mut txn, change(vec![Diff::insert(rows.clone())])).unwrap();
+	sink(&view).apply(&mut txn, &positions_layout(), change(vec![Diff::insert(rows.clone())])).unwrap();
 
 	let sol_key = partitioned_key(storage, None, sol, RowNumber(1));
 	let eth_key = partitioned_key(storage, None, eth, RowNumber(2));
@@ -313,10 +348,14 @@ fn an_update_that_changes_a_rows_partition_moves_the_row_to_the_new_partition() 
 	let sol = partition_of(view.columns(), &["sym".to_string()], &[utf8("sol")]);
 	let eth = partition_of(view.columns(), &["sym".to_string()], &[utf8("eth")]);
 	let mut sink = sink(&view);
-	sink.apply(&mut txn, change(vec![Diff::insert(inserted(&[(1, "sol", 10)]))])).unwrap();
+	sink.apply(&mut txn, &positions_layout(), change(vec![Diff::insert(inserted(&[(1, "sol", 10)]))])).unwrap();
 
-	sink.apply(&mut txn, change(vec![Diff::update(inserted(&[(1, "sol", 10)]), inserted(&[(1, "eth", 10)]))]))
-		.unwrap();
+	sink.apply(
+		&mut txn,
+		&positions_layout(),
+		change(vec![Diff::update(inserted(&[(1, "sol", 10)]), inserted(&[(1, "eth", 10)]))]),
+	)
+	.unwrap();
 
 	assert!(!txn.rows.contains_key(&partitioned_key(storage, None, sol, RowNumber(1))));
 	assert_eq!(
@@ -327,7 +366,7 @@ fn an_update_that_changes_a_rows_partition_moves_the_row_to_the_new_partition() 
 }
 
 #[test]
-fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_value() {
+fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_entry_id() {
 	let mut txn = TestingTx::default();
 	txn.dictionaries.insert(SYMBOLS, symbols());
 	txn.intern(&symbols(), &[utf8("eth")]).unwrap();
@@ -340,7 +379,13 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_value() {
 	let view = view(symbol, Vec::new(), &[]);
 	let storage = view.storage_id();
 
-	sink(&view).apply(&mut txn, change(vec![Diff::insert(inserted(&[(1, "sol", 10), (2, "eth", 20)]))])).unwrap();
+	sink(&view)
+		.apply(
+			&mut txn,
+			&positions_layout(),
+			change(vec![Diff::insert(inserted(&[(1, "sol", 10), (2, "eth", 20)]))]),
+		)
+		.unwrap();
 
 	let sol = txn.intern(&symbols(), &[utf8("sol")]).unwrap()[0];
 	let eth = txn.intern(&symbols(), &[utf8("eth")]).unwrap()[0];
@@ -358,5 +403,5 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_value() {
 	else {
 		panic!("an insert must be emitted as an insert: {:?}", txn.emitted[0]);
 	};
-	assert_eq!(column_values(post, "sym"), vec![utf8("sol"), utf8("eth")]);
+	assert_eq!(emitted(&view, post, "sym"), vec![sol.to_value(), eth.to_value()]);
 }

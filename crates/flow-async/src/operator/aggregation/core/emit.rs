@@ -1,31 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{iter::repeat_n, sync::Arc};
-
-use arrow_array::{Array, ArrayRef, RecordBatch, UInt64Array};
-use arrow_schema::FieldRef;
-use reifydb_core::{
-	interface::change::Diff,
-	value::batch::{batch, batch_with, empty_batch, mark_field},
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_core::{interface::change::Diff, value::batch::empty_batch};
+use reifydb_evaluate::{
+	expression::context::EvalContext,
+	tree::row::{RowExpr, overlay_row},
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::aggregate::synthetic_aggregate_column_name;
 use reifydb_runtime::context::statement::StatementContext;
-#[cfg(reifydb_assertions)]
-use reifydb_value::value::column_view::ColumnView;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
-		container::temporal_array::datetime_array,
+		Value,
 		datetime::DateTime,
-		system_columns::{SystemColumn, system_field},
-		value_type::{ValueType, field::from_field},
+		value_type::{
+			ValueType,
+			field::{FieldType, from_field},
+		},
 	},
 };
 
-use crate::operator::aggregation::core::{Aggregation, EmitRow, optional_named, row_types, type_groups, typed_column};
+use crate::operator::aggregation::core::{Aggregation, EmitRow, column_type, row_types, type_groups};
 
 impl Aggregation {
 	pub fn emit_diffs(
@@ -45,7 +42,7 @@ impl Aggregation {
 		let mut diffs = Vec::new();
 		for members in self.row_groups(inserts.len(), || inserts.iter().map(row_types).collect()) {
 			let rows: Vec<&EmitRow> = members.iter().map(|&index| &inserts[index]).collect();
-			diffs.push(Diff::insert(self.emit_batch(&rows, ts)?));
+			diffs.push(Diff::insert(self.emit_rows(&rows, ts)?));
 		}
 		let signatures = || {
 			updates.iter()
@@ -55,11 +52,11 @@ impl Aggregation {
 		for members in self.row_groups(updates.len(), signatures) {
 			let pres: Vec<&EmitRow> = members.iter().map(|&index| &updates[index].0).collect();
 			let posts: Vec<&EmitRow> = members.iter().map(|&index| &updates[index].1).collect();
-			diffs.push(Diff::update(self.emit_batch(&pres, ts)?, self.emit_batch(&posts, ts)?));
+			diffs.push(Diff::update(self.emit_rows(&pres, ts)?, self.emit_rows(&posts, ts)?));
 		}
 		for members in self.row_groups(removes.len(), || removes.iter().map(row_types).collect()) {
 			let rows: Vec<&EmitRow> = members.iter().map(|&index| &removes[index]).collect();
-			diffs.push(Diff::remove(self.emit_batch(&rows, ts)?));
+			diffs.push(Diff::remove(self.emit_rows(&rows, ts)?));
 		}
 		Ok(diffs)
 	}
@@ -85,99 +82,93 @@ impl Aggregation {
 		row
 	}
 
-	fn emit_batch(&mut self, rows: &[&EmitRow], ts: DateTime) -> Result<RecordBatch, ValueError> {
-		let count = rows.len();
+	fn emit_rows(&self, rows: &[&EmitRow], ts: DateTime) -> Result<Vec<Row>, ValueError> {
 		let slot_count = rows.first().map_or(0, |row| row.slot_values.len());
-		let slot_columns = (0..slot_count)
+		let slot_types = (0..slot_count)
 			.map(|slot| {
-				typed_column(
+				column_type(
 					&synthetic_aggregate_column_name(slot),
 					self.slot_types.get(slot).cloned().flatten(),
 					rows.iter().map(|row| &row.slot_values[slot]),
 				)
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
-		let outputs = self.output_columns(slot_columns, count)?;
-		let mut columns: Vec<(FieldRef, ArrayRef)> =
-			Vec::with_capacity(self.group_names.len() + outputs.len() + 4);
 		for (index, name) in self.group_names.iter().enumerate() {
-			let field_type = from_field(self.output_schema.field(index))?;
-			let declared = field_type
+			let declared = from_field(self.output_schema.field(index))?
 				.value_type
 				.filter(|value_type| !matches!(value_type.inner_type(), ValueType::Any));
-			let (field, array) =
-				typed_column(name, declared, rows.iter().map(|row| &row.group_values[index]))?;
-			let field = match field_type.sumtype {
-				Some(id) => mark_field(&field, id)?,
-				None => field,
-			};
-			columns.push((field, array));
+			column_type(name, declared, rows.iter().map(|row| &row.group_values[index]))?;
 		}
-		for ((field, array), name) in outputs.into_iter().zip(&self.aggregate_output_names) {
-			columns.push(optional_named(name, &field, array)?);
-		}
-		let system = |column: SystemColumn, array: ArrayRef| {
-			(system_field(column, array.logical_null_count() > 0), array)
-		};
-		let stamps: ArrayRef = Arc::new(datetime_array(repeat_n(ts, count)));
-		columns.push(system(
-			SystemColumn::RowNumbers,
-			Arc::new(UInt64Array::from_iter_values(rows.iter().map(|row| row.row_number.0))),
-		));
-		columns.push(system(SystemColumn::CreatedAt, stamps.clone()));
-		columns.push(system(SystemColumn::UpdatedAt, stamps));
-		columns.push(system(
-			SystemColumn::Time,
-			Arc::new(datetime_array(
-				rows.iter().map(|row| {
-					row.time.unwrap_or_else(|| row.span.map_or(ts, |span| span.start.0))
-				}),
-			)),
-		));
-		let out = match &self.emit_schema {
-			Some(schema) => batch_with(schema, columns, count)?,
-			None => batch(columns)?,
-		};
-		self.emit_schema = Some(out.schema());
-		Ok(out)
+		let outputs = self.output_values(rows, &slot_types)?;
+		rows.iter()
+			.zip(outputs)
+			.map(|(row, outputs)| {
+				let time = row.time.unwrap_or_else(|| row.span.map_or(ts, |span| span.start.0));
+				Ok(overlay_row(row.group_values.iter().cloned().chain(outputs).chain([
+					Value::Uint64(row.row_number.0),
+					Value::DateTime(ts),
+					Value::DateTime(ts),
+					Value::DateTime(time),
+				])))
+			})
+			.collect()
 	}
 
-	fn output_columns(
-		&self,
-		slot_columns: Vec<(FieldRef, ArrayRef)>,
-		count: usize,
-	) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
-		if self.lowered_outputs.is_empty() {
-			return Ok(slot_columns);
+	fn output_values(&self, rows: &[&EmitRow], slot_types: &[ValueType]) -> Result<Vec<Vec<Value>>, ValueError> {
+		if self.outputs.is_empty() {
+			return Ok(rows.iter().map(|row| row.slot_values.clone()).collect());
 		}
 		let Some(bare) = &self.bare_outputs else {
-			return self.evaluated_columns(&slot_columns, count);
+			return self.evaluated_values(rows, slot_types);
 		};
-		let out: Vec<(FieldRef, ArrayRef)> = bare.iter().map(|&slot| slot_columns[slot].clone()).collect();
+		let out: Vec<Vec<Value>> = rows
+			.iter()
+			.map(|row| {
+				bare.iter()
+					.map(|&slot| match &row.slot_values[slot] {
+						Value::None {
+							..
+						} => Value::none_of(slot_types[slot].inner_type().clone()),
+						value => value.clone(),
+					})
+					.collect()
+			})
+			.collect();
 		reifydb_assertions! {
-			let evaluated = self.evaluated_columns(&slot_columns, count)?;
-			for (index, ((bare_field, bare_array), (field, array))) in out.iter().zip(&evaluated).enumerate() {
-				let bare_view = ColumnView::try_from((bare_array, bare_field.as_ref()))?;
-				let view = ColumnView::try_from((array, field.as_ref()))?;
+			let evaluated = self.evaluated_values(rows, slot_types)?;
+			for (row, (bare_values, values)) in out.iter().zip(&evaluated).enumerate() {
 				assert!(
-					bare_view.get_type() == view.get_type()
-						&& (0..count).all(|row| bare_view.get_value(row) == view.get_value(row)),
-					"a bare aggregate output must publish exactly what evaluating it on the slot batch returns; \
-					 output {index} differs"
+					bare_values == values,
+					"a bare aggregate output must publish exactly what evaluating it on the slot row returns; \
+					 row {row} differs"
 				);
 			}
 		}
 		Ok(out)
 	}
 
-	fn evaluated_columns(
-		&self,
-		slot_columns: &[(FieldRef, ArrayRef)],
-		count: usize,
-	) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
+	fn evaluated_values(&self, rows: &[&EmitRow], slot_types: &[ValueType]) -> Result<Vec<Vec<Value>>, ValueError> {
+		let layout = RowLayout::overlay(slot_types.iter().enumerate().map(|(slot, value_type)| {
+			let optional = !value_type.is_option()
+				&& rows.iter().any(|row| matches!(row.slot_values[slot], Value::None { .. }));
+			let value_type = match optional {
+				true => ValueType::Option(Box::new(value_type.clone())),
+				false => value_type.clone(),
+			};
+			(synthetic_aggregate_column_name(slot), FieldType::from(value_type))
+		}))?;
 		let session = self.eval_session();
-		let exec_ctx = session.with_eval(batch(slot_columns.to_vec())?, count);
-		ResolvedExpr::evaluate_each(&exec_ctx, &self.lowered_outputs.iter().collect::<Vec<_>>())
+		let exprs = self
+			.outputs
+			.iter()
+			.map(|expression| RowExpr::bind(expression, &layout, &session))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		rows.iter()
+			.map(|row| {
+				let slots = overlay_row(row.slot_values.iter().cloned());
+				exprs.iter().map(|expr| expr.eval(&slots, &self.statement)).collect()
+			})
+			.collect()
 	}
 
 	pub(crate) fn eval_session(&self) -> EvalContext<'_> {

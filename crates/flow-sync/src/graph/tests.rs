@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{shape::RowFamily, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, TimeDomain, TimeSource},
 	expression::Expression,
@@ -11,7 +11,7 @@ use reifydb_core::{
 	},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::{Column, ColumnIndex, columns_layout},
 			flow::{FlowEdge, FlowId, OperatorId},
 			id::{
 				column::ColumnId,
@@ -24,14 +24,14 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 };
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::border_layout};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
@@ -134,14 +134,9 @@ fn sink() -> OperatorDef {
 	}
 }
 
-fn rows(rows: &[(u64, i64)]) -> RecordBatch {
-	let layout = layout_of(&[
-		("v", ValueType::Int64),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
+fn rows(rows: &[(u64, i64)]) -> Vec<Row> {
+	// Lifted rows follow the source layout, otherwise the source has no commit version slot to stamp.
+	let layout = border_layout(&columns_layout(&columns(), RowFamily::Table).unwrap()).unwrap();
 	let rows = rows
 		.iter()
 		.map(|(row, v)| {
@@ -154,7 +149,7 @@ fn rows(rows: &[(u64, i64)]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	sparse_rows_of(&layout, rows)
 }
 
 fn row_number(value: Value) -> RowNumber {
@@ -239,12 +234,20 @@ fn a_source_filter_map_chain_drops_the_rows_the_filter_refuses_and_keeps_row_num
 	else {
 		panic!("an insert must reach the end of the chain as an insert: {:?}", change.diffs[0]);
 	};
+	let (_, map) = nodes.iter().find(|(id, _)| *id == OperatorId(3)).expect("the map node is built");
+	let output = map.output_layout().unwrap().expect("the map has an output layout");
 	assert_eq!(
-		column_values(post, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect::<Vec<_>>(),
+		row_values(&output, post, SystemColumn::RowNumbers.name())
+			.into_iter()
+			.map(row_number)
+			.collect::<Vec<_>>(),
 		&[RowNumber(2), RowNumber(3)]
 	);
-	assert_eq!(post.schema_ref().field(1).name(), "doubled");
-	assert_eq!(column_values(post, "doubled").iter().map(Value::to_string).collect::<Vec<_>>(), vec!["120", "140"]);
+	assert_eq!(output.user_schema().field(1).name(), "doubled");
+	assert_eq!(
+		row_values(&output, post, "doubled").iter().map(Value::to_string).collect::<Vec<_>>(),
+		vec!["120", "140"]
+	);
 }
 
 #[test]

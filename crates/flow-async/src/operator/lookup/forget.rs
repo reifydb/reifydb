@@ -81,7 +81,7 @@ impl LookupForget {
 				break page.next;
 			}
 			let mut ledger = ReadLedger::read(host, page.due.iter().map(|entry| entry.row_number))?;
-			let left = Store::new(JoinSide::Left);
+			let left = Store::new(JoinSide::Left, Vec::new());
 			for entry in &page.due {
 				if let Some(StoredRead {
 					key: Some(key),

@@ -5,43 +5,40 @@ pub mod partition;
 pub mod table;
 pub mod view;
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
 		bytes::{EncodedBytes, SHAPE_HEADER_SIZE, SourceRowBuilder, read_created_at, read_storage_time},
+		layout::RowLayout,
 		shape::{RowFamily, RowShape},
+		view::{Row, RowSlot},
 	},
 };
 use reifydb_core::{
 	interface::{catalog::column::Column as CatalogColumn, evaluate::TargetColumn},
+	internal_error,
 	value::{
 		batch::empty_batch,
-		column::{cast::cast_column_data, factory::none_typed, write::check_digest_write},
+		column::{cast::cast_column_data, factory::from_one, write::check_digest_write},
 	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
 	value::{
-		column_view::{ColumnView, ViewData},
-		datetime::DateTime,
-		identity::IdentityId,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{created_at, time, updated_at, user_columns},
-		value_type::field::{from_field, to_field},
+		Value, column_view::ColumnView, datetime::DateTime, identity::IdentityId, partition::Partition,
+		row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 	},
 };
+use smallvec::SmallVec;
 
-use crate::{error::FlowSinkError, operator::with_system_columns_of, txn::FlowGet};
+use crate::{error::FlowSinkError, txn::FlowGet};
 
 static EMPTY_PARAMS: Params = Params::None;
 
@@ -78,39 +75,130 @@ impl RowWrites {
 static EMPTY_SYMBOL_TABLE: LazyLock<SymbolTable> = LazyLock::new(SymbolTable::new);
 static EMPTY_ROUTINES: LazyLock<Routines> = LazyLock::new(Routines::empty);
 
-pub fn coerce_columns(
-	columns: &RecordBatch,
-	target_columns: &[CatalogColumn],
+#[derive(Debug, Clone)]
+pub struct SinkRows {
+	pub values: Vec<Vec<Value>>,
+	stamps: Vec<Vec<Value>>,
+}
+
+impl SinkRows {
+	pub fn len(&self) -> usize {
+		self.values.len()
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.values.is_empty()
+	}
+
+	pub fn stamp(&self, row: usize, column: SystemColumn) -> Option<&Value> {
+		let value = &self.stamps[row][stamp_index(column)];
+		match value {
+			Value::None {
+				..
+			} => None,
+			value => Some(value),
+		}
+	}
+
+	pub fn datetime(&self, row: usize, column: SystemColumn) -> Option<DateTime> {
+		match self.stamp(row, column) {
+			Some(Value::DateTime(at)) => Some(*at),
+			_ => None,
+		}
+	}
+
+	pub fn row_numbers(&self) -> Result<Vec<RowNumber>, ValueError> {
+		(0..self.len())
+			.map(|row_idx| match self.stamp(row_idx, SystemColumn::RowNumbers) {
+				Some(Value::Uint64(row)) => Ok(RowNumber(*row)),
+				_ => Err(ValueError::from(FlowSinkError::MissingSystemColumn {
+					column: "row_number",
+					row_idx,
+				})),
+			})
+			.collect()
+	}
+
+	pub fn set_created_at(&mut self, created: &[DateTime]) {
+		let index = stamp_index(SystemColumn::CreatedAt);
+		for (stamps, at) in self.stamps.iter_mut().zip(created) {
+			stamps[index] = Value::DateTime(*at);
+		}
+	}
+
+	pub fn with_values(self, values: Option<Vec<Vec<Value>>>) -> SinkRows {
+		match values {
+			Some(values) => SinkRows {
+				values,
+				stamps: self.stamps,
+			},
+			None => self,
+		}
+	}
+
+	pub fn retain(&self, picks: &[usize]) -> SinkRows {
+		SinkRows {
+			values: picks.iter().map(|&row| self.values[row].clone()).collect(),
+			stamps: picks.iter().map(|&row| self.stamps[row].clone()).collect(),
+		}
+	}
+
+	pub fn emitted(&self, columns: &[CatalogColumn], layout: &RowLayout) -> Vec<Row> {
+		let picks: Vec<(Option<usize>, Option<usize>, ValueType)> = layout
+			.columns()
+			.iter()
+			.map(|column| match SystemColumn::from_name(&column.name) {
+				Some(system) => (None, Some(stamp_index(system)), system.ty()),
+				None => (
+					columns.iter().position(|found| found.name == column.name),
+					None,
+					column.field_type
+						.value_type
+						.as_ref()
+						.map(|value_type| value_type.inner_type().clone())
+						.unwrap_or(ValueType::Any),
+				),
+			})
+			.collect();
+		self.values
+			.iter()
+			.zip(&self.stamps)
+			.map(|(values, stamps)| {
+				let overlay = picks
+					.iter()
+					.map(|(user, stamp, value_type)| match (user, stamp) {
+						(Some(index), _) => values[*index].clone(),
+						(None, Some(index)) => stamps[*index].clone(),
+						(None, None) => Value::none_of(value_type.clone()),
+					})
+					.collect();
+				Row::new(SmallVec::new(), overlay)
+			})
+			.collect()
+	}
+}
+
+fn stamp_index(column: SystemColumn) -> usize {
+	SystemColumn::ALL.iter().position(|found| *found == column).unwrap_or(0)
+}
+
+pub fn sink_rows(
+	layout: &RowLayout,
+	rows: &[Row],
+	columns: &[CatalogColumn],
 	runtime_context: &RuntimeContext,
-) -> Result<RecordBatch, ValueError> {
-	let row_count = columns.num_rows();
-	if row_count == 0 {
-		return Ok(empty_batch());
-	}
-
-	if target_columns.is_empty() {
-		return Ok(columns.clone());
-	}
-
-	let user: Vec<(&FieldRef, &ArrayRef)> = user_columns(columns).collect();
-	if user.len() == target_columns.len() {
-		let mut unchanged = true;
-		for ((field, array), target_col) in user.iter().zip(target_columns) {
-			if field.name() != target_col.name.as_str()
-				|| ColumnView::try_from((*array, field.as_ref()))?.get_type()
-					!= target_col.constraint.get_type()
-			{
-				unchanged = false;
-				break;
-			}
-		}
-		if unchanged {
-			return Ok(columns.clone());
-		}
-	}
-
-	let mut result_columns = Vec::with_capacity(target_columns.len());
-
+) -> Result<SinkRows, ValueError> {
+	let layout = rows_layout(layout, rows)?;
+	let sources: Vec<Option<RowSlot>> = columns
+		.iter()
+		.map(|column| {
+			layout.user_columns().filter(|input| input.name == column.name).last().map(|input| input.slot)
+		})
+		.collect();
+	let stamps: Vec<Option<RowSlot>> = SystemColumn::ALL
+		.iter()
+		.map(|system| layout.columns().iter().find(|found| found.name == system.name()).map(|found| found.slot))
+		.collect();
 	let statement = StatementContext {
 		time: runtime_context.clock.now(),
 	};
@@ -126,64 +214,130 @@ pub fn coerce_columns(
 		target: None,
 		take: None,
 	};
-	let mut ctx = session.with_eval(columns.clone(), row_count);
-
-	for target_col in target_columns {
-		let target_type = target_col.constraint.get_type();
-
-		ctx.target = Some(TargetColumn::of_column(None, target_col));
-
-		if let Some(index) =
-			columns.schema_ref().fields().iter().position(|field| field.name() == &target_col.name)
-		{
-			let source_col =
-				ColumnView::try_from((columns.column(index), columns.schema_ref().field(index)))?;
-			if source_col.get_type() == target_type {
-				result_columns.push((
-					columns.schema_ref().fields()[index].clone(),
-					columns.column(index).clone(),
-				));
-				continue;
-			}
-			check_digest_write(&source_col, &target_type, Fragment::internal(&target_col.name))?;
-			if let (
-				Some(dictionary_id),
-				ViewData::DictionaryId {
-					..
-				},
-			) = (target_col.dictionary_id, &source_col.data)
-			{
-				let mut field_type = from_field(&source_col.field)?;
-				field_type.dictionary_id = Some(dictionary_id);
-				let field: FieldRef = Arc::new(to_field(&target_col.name, &field_type));
-				result_columns.push((field, source_col.array().slice(0, source_col.len())));
-				continue;
-			}
-			let casted = cast_column_data(
-				&ctx,
-				&source_col,
-				target_type.clone(),
-				Fragment::internal(&target_col.name),
-			)?;
-			result_columns.push(casted);
-		} else {
-			result_columns.push(none_typed(&target_col.name, target_type, row_count))
-		}
+	let mut ctx = session.with_eval_empty();
+	let mut values = Vec::with_capacity(rows.len());
+	let mut stamped = Vec::with_capacity(rows.len());
+	for row in rows {
+		values.push(columns
+			.iter()
+			.zip(&sources)
+			.map(|(column, slot)| match slot {
+				Some(slot) => coerce_value(&mut ctx, row.value(*slot), column),
+				None => Ok(Value::none_of(column.constraint.get_type().inner_type().clone())),
+			})
+			.collect::<Result<Vec<_>, ValueError>>()?);
+		stamped.push(SystemColumn::ALL
+			.iter()
+			.zip(&stamps)
+			.map(|(system, slot)| match slot {
+				Some(slot) => row.value(*slot),
+				None => Value::none_of(system.ty()),
+			})
+			.collect());
 	}
-
-	with_system_columns_of(result_columns, columns)
+	Ok(SinkRows {
+		values,
+		stamps: stamped,
+	})
 }
 
-pub fn shape_field_columns(columns: &RecordBatch, shape: &RowShape) -> Vec<usize> {
-	shape.field_names()
-		.map(|field_name| {
-			columns.schema_ref()
-				.fields()
-				.iter()
-				.position(|field| field.name() == field_name)
-				.unwrap_or_else(|| panic!("Column '{}' not found in the batch", field_name))
+fn coerce_value(ctx: &mut EvalContext<'_>, value: Value, column: &CatalogColumn) -> Result<Value, ValueError> {
+	let target = column.constraint.get_type();
+	let actual = value.get_type();
+	if actual == target || &actual == target.inner_type() {
+		return Ok(value);
+	}
+	match value {
+		Value::None {
+			..
+		} => return Ok(Value::none_of(target.inner_type().clone())),
+		Value::DictionaryId(_) if column.dictionary_id.is_some() => return Ok(value),
+		_ => {}
+	}
+	let (field, array) = from_one(&column.name, value);
+	let source = ColumnView::try_from((&array, field.as_ref()))?;
+	check_digest_write(&source, &target, Fragment::internal(&column.name))?;
+	ctx.target = Some(TargetColumn::of_column(None, column));
+	let (field, array) = cast_column_data(&*ctx, &source, target, Fragment::internal(&column.name))?;
+	Ok(ColumnView::try_from((&array, field.as_ref()))?.get_value(0))
+}
+
+pub fn encode_rows(
+	shape: &RowShape,
+	columns: &[CatalogColumn],
+	stored: &[Vec<Value>],
+	rows: &SinkRows,
+	created: Option<&[DateTime]>,
+) -> Result<Vec<EncodedBytes>, ValueError> {
+	let picks = shape
+		.field_names()
+		.map(|name| {
+			columns.iter()
+				.position(|column| column.name == name)
+				.ok_or_else(|| internal_error!("shape field {} is not a sink column", name))
 		})
-		.collect()
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	let encode = Encode {
+		shape,
+		picks: &picks,
+		stored,
+		rows,
+		created,
+	};
+	match shape.family() {
+		RowFamily::Table => encode.all(|| shape.allocate_table()),
+		RowFamily::Series => encode.all(|| shape.allocate_series()),
+		RowFamily::RingBuffer => encode.all(|| shape.allocate_ringbuffer()),
+		RowFamily::Queue => encode.all(|| shape.allocate_queue()),
+		other => Err(ValueError::from(FlowSinkError::NotASourceFamily {
+			family: format!("{:?}", other),
+		})),
+	}
+}
+
+struct Encode<'a> {
+	shape: &'a RowShape,
+	picks: &'a [usize],
+	stored: &'a [Vec<Value>],
+	rows: &'a SinkRows,
+	created: Option<&'a [DateTime]>,
+}
+
+impl Encode<'_> {
+	fn all<B: SourceRowBuilder>(&self, allocate: impl Fn() -> B) -> Result<Vec<EncodedBytes>, ValueError> {
+		self.stored
+			.iter()
+			.enumerate()
+			.map(|(row_idx, values)| {
+				let mut encoded = allocate();
+				for (index, &pick) in self.picks.iter().enumerate() {
+					self.shape.set_value(&mut encoded, index, &values[pick]);
+				}
+				let created_at = match self.created {
+					Some(created) => created.get(row_idx).copied(),
+					None => self.rows.datetime(row_idx, SystemColumn::CreatedAt),
+				}
+				.ok_or_else(|| {
+					ValueError::from(FlowSinkError::MissingSystemColumn {
+						column: "created_at",
+						row_idx,
+					})
+				})?;
+				let updated_at =
+					self.rows.datetime(row_idx, SystemColumn::UpdatedAt).ok_or_else(|| {
+						ValueError::from(FlowSinkError::MissingSystemColumn {
+							column: "updated_at",
+							row_idx,
+						})
+					})?;
+				encoded.set_timestamps(created_at, updated_at);
+				if let Some(time) = self.rows.datetime(row_idx, SystemColumn::Time) {
+					encoded.set_time(time);
+				}
+				Ok(encoded.freeze_bytes())
+			})
+			.collect()
+	}
 }
 
 pub fn stored_created_at<T: FlowGet + ?Sized>(
@@ -212,87 +366,6 @@ pub fn stored_created_at<T: FlowGet + ?Sized>(
 			post.or(pre)
 		})
 		.collect())
-}
-
-pub struct SourceRowEncoder<'a> {
-	shape: &'a RowShape,
-	views: Vec<ColumnView<'a>>,
-	row_count: usize,
-	created_at: &'a [DateTime],
-	updated_at: &'a [DateTime],
-	time: &'a [DateTime],
-}
-
-impl<'a> SourceRowEncoder<'a> {
-	pub fn new(columns: &'a RecordBatch, shape: &'a RowShape, field_columns: &[usize]) -> Result<Self, ValueError> {
-		let views = field_columns
-			.iter()
-			.map(|&index| ColumnView::try_from((columns.column(index), columns.schema_ref().field(index))))
-			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok(Self {
-			shape,
-			views,
-			row_count: columns.num_rows(),
-			created_at: created_at(columns)?,
-			updated_at: updated_at(columns)?,
-			time: time(columns)?,
-		})
-	}
-
-	pub fn with_created_at(self, created_at: &'a [DateTime]) -> Self {
-		Self {
-			created_at,
-			..self
-		}
-	}
-
-	pub fn encode_all(&self) -> Result<Vec<EncodedBytes>, ValueError> {
-		match self.shape.family() {
-			RowFamily::Table => {
-				self.stamp_rows((0..self.row_count).map(|_| self.shape.allocate_table()).collect())
-			}
-			RowFamily::Series => {
-				self.stamp_rows((0..self.row_count).map(|_| self.shape.allocate_series()).collect())
-			}
-			RowFamily::RingBuffer => {
-				self.stamp_rows((0..self.row_count).map(|_| self.shape.allocate_ringbuffer()).collect())
-			}
-			RowFamily::Queue => {
-				self.stamp_rows((0..self.row_count).map(|_| self.shape.allocate_queue()).collect())
-			}
-			other => Err(ValueError::from(FlowSinkError::NotASourceFamily {
-				family: format!("{:?}", other),
-			})),
-		}
-	}
-
-	fn stamp_rows<B: SourceRowBuilder>(&self, mut rows: Vec<B>) -> Result<Vec<EncodedBytes>, ValueError> {
-		self.shape.write_columns(&mut rows, &self.views)?;
-
-		rows.into_iter()
-			.enumerate()
-			.map(|(row_idx, mut encoded)| {
-				let created_at = self.created_at.get(row_idx).copied().ok_or_else(|| {
-					ValueError::from(FlowSinkError::MissingSystemColumn {
-						column: "created_at",
-						row_idx,
-					})
-				})?;
-				let updated_at = self.updated_at.get(row_idx).copied().ok_or_else(|| {
-					ValueError::from(FlowSinkError::MissingSystemColumn {
-						column: "updated_at",
-						row_idx,
-					})
-				})?;
-				encoded.set_timestamps(created_at, updated_at);
-				if let Some(time) = self.time.get(row_idx).copied() {
-					encoded.set_time(time);
-				}
-
-				Ok(encoded.freeze_bytes())
-			})
-			.collect()
-	}
 }
 
 #[cfg(test)]

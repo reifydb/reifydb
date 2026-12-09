@@ -3,30 +3,22 @@
 
 use std::mem;
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
 use reifydb_core::{common::SourceVersion, interface::change::Diff, internal_err};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
-	value::{
-		datetime::DateTime,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{require_row_numbers, resolve_column, row_numbers},
-	},
+	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber, value_type::field::FieldType},
 };
 
 use crate::operator::{
 	host::HostContext,
-	join::{state::JoinSide, strategy::hash::JoinRows},
+	join::{rows::SideRows, state::JoinSide, strategy::hash::JoinRows},
 	lookup::{
 		operator::{ChangeReads, LookupOperator, Output, Published, Resolved, key_partition},
 		partition::{PartitionLookup, RowKey},
 		store::{ReadLedger, StoredRead},
 	},
-	row_times,
 };
 
 impl LookupOperator {
@@ -55,11 +47,11 @@ impl LookupOperator {
 		&self,
 		host: &mut dyn HostContext,
 		ledger: &mut ReadLedger,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		left_idx: usize,
 		output: &mut Output,
 	) -> Result<Option<Published>, ValueError> {
-		let row_number = require_row_numbers(pre)?[left_idx];
+		let row_number = pre.row_numbers()?[left_idx];
 		let Some(read) = ledger.take(row_number)? else {
 			return Ok(None);
 		};
@@ -77,7 +69,7 @@ impl LookupOperator {
 	pub(crate) fn apply_insert(
 		&mut self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		source: SourceVersion,
 		reads: &mut ChangeReads,
 		statement: &StatementContext,
@@ -95,8 +87,8 @@ impl LookupOperator {
 		}
 		let mut output = Output::default();
 		if !resolved.is_empty() {
-			let times = row_times(post)?;
-			let row_numbers = require_row_numbers(post)?;
+			let times = post.times();
+			let row_numbers = post.row_numbers()?;
 			let mut ledger =
 				ReadLedger::read(host, resolved.iter().map(|(left_idx, _)| row_numbers[*left_idx]))?;
 			for (left_idx, read) in resolved {
@@ -115,18 +107,16 @@ impl LookupOperator {
 			ledger.commit(host)?;
 			self.hold_left(host, post, &mut output)?;
 		}
-		let builder = self.builder(post.schema_ref());
-		self.finish(host, output, None, Some((post, &builder)), result)
+		self.finish(host, output, None, Some(post), result)
 	}
 
 	pub(crate) fn apply_remove(
 		&mut self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let builder = self.builder(pre.schema_ref());
-		let mut ledger = ReadLedger::read(host, row_numbers(pre)?.iter().copied())?;
+		let mut ledger = ReadLedger::read(host, pre.row_numbers()?.iter().copied())?;
 		let mut output = Output::default();
 		for left_idx in 0..pre.num_rows() {
 			if let Some(published) = self.undo(host, &mut ledger, pre, left_idx, &mut output)?
@@ -136,14 +126,14 @@ impl LookupOperator {
 			}
 		}
 		ledger.commit(host)?;
-		self.finish(host, output, Some((pre, &builder)), None, result)
+		self.finish(host, output, Some(pre), None, result)
 	}
 
 	pub(crate) fn apply_update(
 		&mut self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		source: SourceVersion,
 		reads: &mut ChangeReads,
 		statement: &StatementContext,
@@ -151,10 +141,8 @@ impl LookupOperator {
 	) -> Result<(), ValueError> {
 		let partitions = self.partitions();
 		let post_keys = self.key_values(host, &partitions, reads, post, statement)?;
-		let pre_builder = self.builder(pre.schema_ref());
-		let post_builder = self.builder(post.schema_ref());
-		let times = row_times(post)?;
-		let mut ledger = ReadLedger::read(host, row_numbers(pre)?.iter().chain(row_numbers(post)?).copied())?;
+		let times = post.times();
+		let mut ledger = ReadLedger::read(host, pre.row_numbers()?.iter().chain(post.row_numbers()?).copied())?;
 		let wanted = self.wanted(host, reads, &post_keys, source);
 		self.prefetch(host, reads, wanted)?;
 		let mut output = Output::default();
@@ -168,7 +156,7 @@ impl LookupOperator {
 				source,
 			)? {
 				Some(read) => {
-					let row_number = require_row_numbers(post)?[left_idx];
+					let row_number = post.row_numbers()?[left_idx];
 					Some(self.publish(
 						&mut ledger,
 						left_idx,
@@ -186,13 +174,13 @@ impl LookupOperator {
 		}
 		ledger.commit(host)?;
 		self.hold_left(host, post, &mut output)?;
-		self.finish(host, output, Some((pre, &pre_builder)), Some((post, &post_builder)), result)
+		self.finish(host, output, Some(pre), Some(post), result)
 	}
 
 	fn hold_left(
 		&self,
 		host: &mut dyn HostContext,
-		rows: &RecordBatch,
+		rows: &SideRows,
 		output: &mut Output,
 	) -> Result<(), ValueError> {
 		let held = mem::take(&mut output.held);
@@ -219,15 +207,19 @@ impl LookupOperator {
 		host: &mut dyn HostContext,
 		partitions: &PartitionLookup,
 		reads: &mut ChangeReads,
-		rows: &RecordBatch,
+		rows: &SideRows,
 		changed: &mut Vec<Partition>,
 	) -> Result<(), ValueError> {
-		let mut columns: Vec<(FieldRef, ArrayRef)> = Vec::with_capacity(self.config.partition_by.len());
+		let mut columns: Vec<(Option<FieldType>, Vec<Value>)> =
+			Vec::with_capacity(self.config.partition_by.len());
 		for name in &self.config.partition_by {
-			let Some(index) = resolve_column(rows, name) else {
+			let Some(column) = rows.layout().columns().iter().find(|column| column.name == *name) else {
 				return internal_err!("lookup right change carries no partition column {}", name);
 			};
-			columns.push((rows.schema_ref().fields()[index].clone(), rows.column(index).clone()));
+			columns.push((
+				Some(column.field_type.clone()),
+				rows.rows().iter().map(|row| row.value(column.slot)).collect(),
+			));
 		}
 		for key in partitions.keys(host, &mut reads.dictionary, &columns, rows.num_rows())? {
 			if let Some(partition) = key_partition(host, partitions, reads, &key)?
@@ -242,7 +234,8 @@ impl LookupOperator {
 	pub(crate) fn apply_right(
 		&mut self,
 		host: &mut dyn HostContext,
-		diff: &Diff,
+		pre: Option<&SideRows>,
+		post: Option<&SideRows>,
 		source: SourceVersion,
 		reads: &mut ChangeReads,
 		result: &mut Vec<Diff>,
@@ -250,23 +243,8 @@ impl LookupOperator {
 		let mut changed = Vec::new();
 		{
 			let partitions = self.partitions();
-			match diff {
-				Diff::Insert {
-					post,
-					..
-				} => self.changed_keys(host, &partitions, reads, post, &mut changed)?,
-				Diff::Update {
-					pre,
-					post,
-					..
-				} => {
-					self.changed_keys(host, &partitions, reads, pre, &mut changed)?;
-					self.changed_keys(host, &partitions, reads, post, &mut changed)?;
-				}
-				Diff::Remove {
-					pre,
-					..
-				} => self.changed_keys(host, &partitions, reads, pre, &mut changed)?,
+			for rows in pre.into_iter().chain(post) {
+				self.changed_keys(host, &partitions, reads, rows, &mut changed)?;
 			}
 		}
 		if let Some(delay) = self.config.emit_after {

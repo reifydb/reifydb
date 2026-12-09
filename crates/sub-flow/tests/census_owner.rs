@@ -40,6 +40,7 @@ const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
 	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "group key",
+	dictionary_of: None,
 }];
 
 fn groups(change: &impl ChangeView) -> Vec<GroupId> {

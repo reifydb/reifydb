@@ -3,8 +3,7 @@
 
 use std::{borrow::Cow, collections::HashMap, mem::size_of, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, FixedSizeBinaryArray, Float64Array, Int8Array, Int16Array, Int32Array, Int64Array};
-use arrow_schema::{Field, FieldRef, SchemaRef};
+use arrow_schema::{Field, SchemaRef};
 use reifydb_core::{
 	error::diagnostic::flow::aggregate::{
 		flow_digest_accuracy_given_for_digest, flow_digest_accuracy_required, flow_digest_input_rejected,
@@ -13,7 +12,6 @@ use reifydb_core::{
 	interface::catalog::flow::OperatorId,
 	internal_err,
 	metrics::heap::HeapSize,
-	value::column::builder::ColumnBuilder,
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
 use reifydb_flow::{
@@ -27,16 +25,11 @@ use reifydb_value::{
 	util::hash::Hash128,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
 		constraint::{precision::Precision, scale::Scale},
-		container::{primitive, wide_int_array},
 		datetime::DateTime,
 		digest::{Digest, DigestError},
 		row_number::RowNumber,
-		value_type::{
-			ValueType,
-			field::{from_field, named},
-		},
+		value_type::{ValueType, field::from_field},
 	},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -51,7 +44,7 @@ use crate::{
 
 mod build;
 mod emit;
-mod slots;
+pub(crate) mod slots;
 
 #[derive(Default)]
 pub struct BatchGroups {
@@ -70,14 +63,6 @@ impl BatchGroups {
 	}
 }
 
-fn first_seen_values(views: &[ColumnView], hashes: &[Hash128]) -> HashMap<Hash128, Vec<Value>> {
-	let mut values = HashMap::new();
-	for (row, hash) in hashes.iter().enumerate() {
-		values.entry(*hash).or_insert_with(|| views.iter().map(|view| view.get_value(row)).collect());
-	}
-	values
-}
-
 #[derive(Clone, Debug)]
 pub enum SlotInput {
 	Star,
@@ -86,14 +71,10 @@ pub enum SlotInput {
 	EventTime,
 }
 
-fn check_digest_input(function: &str, accuracy: Option<u32>, data: &ColumnView<'_>) -> Result<(), ValueError> {
-	if accuracy.is_none() && matches!(data.data, ViewData::Digest { .. }) {
-		return Ok(());
-	}
+fn check_digest_input(function: &str, accuracy: Option<u32>, values: &[Value]) -> Result<(), ValueError> {
 	let mut probe: Option<Digest> = None;
-	for row in 0..data.len() {
-		let value = data.get_value(row);
-		match (accuracy, &value) {
+	for value in values {
+		match (accuracy, value) {
 			(
 				_,
 				Value::None {
@@ -144,25 +125,9 @@ fn bare_slot(output: &Expression, slot_count: usize) -> Option<usize> {
 #[derive(Debug)]
 pub enum SlotColumn {
 	Absent,
-	Float64(Float64Array),
-	Int8(Int8Array),
-	Int16(Int16Array),
-	Int32(Int32Array),
-	Int64(Int64Array),
-	Int128(FixedSizeBinaryArray),
-	Array(FieldRef, ArrayRef),
+	Values(Vec<Value>),
 	EventTime,
 	Owned(Value),
-}
-
-fn present_or_none(array: &dyn Array, row: usize, inner: ValueType, read: impl FnOnce() -> Value) -> Value {
-	if array.is_null(row) {
-		Value::None {
-			inner,
-		}
-	} else {
-		read()
-	}
 }
 
 #[derive(Debug)]
@@ -191,41 +156,7 @@ impl SlotRow {
 	pub fn cell(&self, slot: usize) -> Option<Cow<'_, Value>> {
 		match &self.columns.0[slot] {
 			SlotColumn::Absent => None,
-			SlotColumn::Float64(a) => {
-				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Float64, || {
-					primitive::get_value(a, self.row)
-				})))
-			}
-			SlotColumn::Int8(a) => Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int8, || {
-				primitive::get_value(a, self.row)
-			}))),
-			SlotColumn::Int16(a) => {
-				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int16, || {
-					primitive::get_value(a, self.row)
-				})))
-			}
-			SlotColumn::Int32(a) => {
-				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int32, || {
-					primitive::get_value(a, self.row)
-				})))
-			}
-			SlotColumn::Int64(a) => {
-				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int64, || {
-					primitive::get_value(a, self.row)
-				})))
-			}
-			SlotColumn::Int128(a) => {
-				Some(Cow::Owned(present_or_none(a, self.row, ValueType::Int128, || {
-					wide_int_array::get_value::<i128>(a, self.row)
-				})))
-			}
-			SlotColumn::Array(field, array) => Some(Cow::Owned(
-				ColumnView::try_from((array, field.as_ref()))
-					.unwrap_or_else(|err| {
-						panic!("slot {slot} column was checked when its batch was read: {err}")
-					})
-					.get_value(self.row),
-			)),
+			SlotColumn::Values(values) => Some(Cow::Borrowed(&values[self.row])),
 			SlotColumn::EventTime => Some(Cow::Owned(Value::DateTime(self.event_time))),
 			SlotColumn::Owned(value) => Some(Cow::Borrowed(value)),
 		}
@@ -375,13 +306,13 @@ fn type_groups(signatures: Vec<Vec<Option<ValueType>>>) -> Vec<Vec<usize>> {
 	groups.into_iter().map(|(_, members)| members).collect()
 }
 
-fn typed_column<'v>(
+fn column_type<'v>(
 	name: &str,
 	declared: Option<ValueType>,
 	values: impl Iterator<Item = &'v Value>,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
+) -> Result<ValueType, ValueError> {
 	let values: Vec<&Value> = values.collect();
-	let column_type = match declared {
+	match declared {
 		Some(declared) => {
 			let family = type_family(declared.inner_type());
 			if let Some(value) =
@@ -394,28 +325,14 @@ fn typed_column<'v>(
 					value.get_type()
 				);
 			}
-			declared
+			Ok(declared)
 		}
-		None => values
+		None => Ok(values
 			.iter()
 			.find(|value| !matches!(value, Value::None { .. }))
 			.or(values.first())
-			.map_or(ValueType::Any, |value| value.get_type()),
-	};
-	let mut builder = ColumnBuilder::with_capacity(column_type, values.len());
-	for value in values {
-		builder.push_value(value.clone());
+			.map_or(ValueType::Any, |value| value.get_type())),
 	}
-	Ok(builder.finish(name))
-}
-
-fn optional_named(name: &str, field: &FieldRef, array: ArrayRef) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let mut field_type = from_field(field)?;
-	field_type.value_type = field_type.value_type.map(|value_type| match value_type {
-		ValueType::Option(_) => value_type,
-		other => ValueType::Option(Box::new(other)),
-	});
-	Ok(named(name, field_type, array))
 }
 
 #[derive(Clone, Debug)]
@@ -434,7 +351,7 @@ fn row_types(row: &EmitRow) -> Vec<Option<ValueType>> {
 pub struct Aggregation {
 	pub operator: OperatorId,
 	pub output_schema: SchemaRef,
-	pub lowered_group_by: Vec<ResolvedExpr>,
+	pub group_by: Vec<Expression>,
 	pub group_names: Vec<String>,
 	pub aggregate_output_names: Vec<String>,
 
@@ -442,17 +359,15 @@ pub struct Aggregation {
 
 	pub slot_inputs: Vec<SlotInput>,
 
-	pub lowered_slot_args: Vec<ResolvedExpr>,
+	pub slot_args: Vec<Expression>,
 
-	pub lowered_outputs: Vec<ResolvedExpr>,
+	pub outputs: Vec<Expression>,
 
 	bare_outputs: Option<Vec<usize>>,
 
 	slot_types: Vec<Option<ValueType>>,
 
 	all_declared: bool,
-
-	emit_schema: Option<SchemaRef>,
 
 	pub routines: Routines,
 	pub runtime_context: RuntimeContext,

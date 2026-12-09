@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_core::{common::JoinType, interface::change::Diff};
 use reifydb_value::util::hash::Hash128;
 
@@ -9,6 +8,7 @@ use crate::operator::{
 	host::HostContext,
 	join::{
 		operator::JoinOperator,
+		rows::SideRows,
 		state::{JoinSide, JoinState},
 		strategy::hash::JoinRows,
 	},
@@ -61,7 +61,7 @@ impl JoinStrategy {
 	pub(crate) fn handle_insert_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -76,7 +76,7 @@ impl JoinStrategy {
 	pub(crate) fn handle_remove_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -91,8 +91,8 @@ impl JoinStrategy {
 	pub(crate) fn handle_update_both_undefined(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		row_idx: usize,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -107,7 +107,7 @@ impl JoinStrategy {
 	pub(crate) fn handle_insert(
 		&self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -123,7 +123,7 @@ impl JoinStrategy {
 	pub(crate) fn handle_remove(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		indices: &[usize],
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
@@ -143,7 +143,7 @@ impl JoinStrategy {
 	pub(crate) fn handle_right_replaces(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		replaces: &[(Hash128, Vec<usize>, Vec<usize>)],
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
@@ -169,8 +169,8 @@ impl JoinStrategy {
 	pub(crate) fn handle_update(
 		&self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		indices: &[usize],
 		keys: UpdateKeys,
 		ctx: &mut JoinContext,

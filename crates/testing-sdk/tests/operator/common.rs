@@ -53,7 +53,7 @@ use reifydb_testing_sdk::chaos::strategy::{ColumnSampler, samplers};
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::{at_millis, millis},
-	value::{Value, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, value_type::ValueType},
 };
 
 pub const WINDOW: u64 = 60;
@@ -178,7 +178,26 @@ impl OperatorMetadata for VolumeTumbling {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: invertible volume sum";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "volume",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "volume",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -294,7 +313,26 @@ impl OperatorMetadata for MinTumbling {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: removal-safe min over a multiset";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "min",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "min",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -449,7 +487,44 @@ impl OperatorMetadata for OhlcvImmutableTumbling {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: immutable OHLCV with bounded drop";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "open",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "open",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "high",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "high",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "low",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "low",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "close",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "close",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -594,7 +669,26 @@ impl OperatorMetadata for RollingSum {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: rolling sum over last N windows";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "rolling_sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "rolling_sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "windows",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			description: "windows",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -691,7 +785,32 @@ impl OperatorMetadata for TopVolumeRollingTopK {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: rolling top-2 volume by trader";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "rank",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			description: "rank",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "trader",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "trader",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "volume",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "volume",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -804,7 +923,38 @@ impl OperatorMetadata for TwapCarry {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: tumbling carry-forward";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "carry_in",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "carry_in",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "has_carry",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			description: "has_carry",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 

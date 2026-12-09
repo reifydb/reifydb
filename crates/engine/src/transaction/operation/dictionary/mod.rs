@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -10,7 +11,6 @@ use reifydb_core::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	internal_error,
-	value::batch::single_row,
 };
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
@@ -112,7 +112,7 @@ fn dictionary_insert_change(dictionary: &Dictionary, value: Value, changed_at: D
 	Ok(Change {
 		origin: ChangeOrigin::Object(ObjectId::dictionary(dictionary.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
-		diffs: smallvec![Diff::insert(single_row([("value", value)])?)],
+		diffs: smallvec![Diff::insert(vec![Row::new(smallvec![], smallvec![value])])],
 		changed_at,
 	})
 }

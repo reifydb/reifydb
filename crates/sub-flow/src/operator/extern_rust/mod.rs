@@ -31,6 +31,7 @@ pub struct ExternRustOperatorColumn {
 	pub name: String,
 	pub field_type: TypeConstraint,
 	pub description: String,
+	pub dictionary_of: Option<String>,
 }
 
 pub struct ExternRustOperatorDescriptor {

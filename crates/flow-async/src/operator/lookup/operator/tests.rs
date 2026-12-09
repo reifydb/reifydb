@@ -10,20 +10,23 @@ use std::{
 	},
 };
 
-use arrow_array::UInt64Array;
-use reifydb_codec::row::{bytes::read_fingerprint, shape::RowFamily};
+use arrow_array::{RecordBatch, UInt64Array};
+use reifydb_codec::row::{bytes::read_fingerprint, layout::RowLayout, shape::RowFamily, view::Row};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	commit::tracker::WriteTracker,
 	common::{ChangeVersion, CommitVersion, SourceVersion},
 	default::flow::LOOKUP_CACHE_ENTRIES_TESTING,
-	interface::catalog::{
-		column::ColumnIndex,
-		dictionary::Dictionary,
-		id::{column::ColumnId, object::ViewId},
-		ringbuffer::RingBuffer,
-		table::Table,
-		view::{TableView, View, ViewKind},
+	interface::{
+		catalog::{
+			column::ColumnIndex,
+			dictionary::Dictionary,
+			id::{column::ColumnId, object::ViewId},
+			ringbuffer::RingBuffer,
+			table::Table,
+			view::{TableView, View, ViewKind},
+		},
+		change::{Change, Diff},
 	},
 	key::{any::TaggedKey, row::partitioned::StoragePartitionedRowKey},
 	metrics::heap::DropCounts,
@@ -39,7 +42,7 @@ use reifydb_flow::operator::{sink::table::TableSink, source::catalog_schema};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, read_rows, row_values, rows_of};
 use reifydb_transaction::multi::RangeScope;
 use reifydb_value::{
 	factory::time::{at_millis, secs},
@@ -120,6 +123,28 @@ fn left_schema() -> SchemaRef {
 	batch(vec![utf8("lk", Vec::<String>::new())]).unwrap().schema()
 }
 
+fn left_layout() -> RowLayout {
+	layout_of(&[
+		("lk", ValueType::Utf8),
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	])
+}
+
+fn with_left(op: LookupOperator, left: RowLayout) -> LookupOperator {
+	let right = op.right_layout.clone();
+	op.with_input_layouts(Some(left), right)
+}
+
+fn with_right(op: LookupOperator, right: RowLayout) -> LookupOperator {
+	let left = op.left_layout.clone();
+	op.with_input_layouts(left, Some(right))
+}
+
+fn output(op: &LookupOperator) -> RowLayout {
+	op.output_layout().unwrap().expect("a lookup declares its output layout")
+}
+
 fn lookup(table: &Table, join_type: JoinType, forget: Option<Duration>) -> LookupOperator {
 	lookup_with(table, join_type, forget, forget)
 }
@@ -130,7 +155,7 @@ fn lookup_with(
 	drop_span: Option<Duration>,
 	forget: Option<Duration>,
 ) -> LookupOperator {
-	LookupOperator::new(LookupConfig {
+	let op = LookupOperator::new(LookupConfig {
 		operator: OperatorId(OP),
 		left_node: OperatorId(LEFT),
 		right_node: None,
@@ -156,11 +181,12 @@ fn lookup_with(
 		writes: WriteTracker::detached().register(StorageId::from(table.id)),
 		cache_entries: LOOKUP_CACHE_ENTRIES_TESTING as usize,
 	})
-	.expect("the lookup operator must build")
+	.expect("the lookup operator must build");
+	with_left(op, left_layout())
 }
 
 fn ringbuffer_lookup(ringbuffer: &RingBuffer) -> LookupOperator {
-	LookupOperator::new(LookupConfig {
+	let op = LookupOperator::new(LookupConfig {
 		operator: OperatorId(OP),
 		left_node: OperatorId(LEFT),
 		right_node: None,
@@ -186,14 +212,15 @@ fn ringbuffer_lookup(ringbuffer: &RingBuffer) -> LookupOperator {
 		writes: WriteTracker::detached().register(StorageId::RingBuffer(ringbuffer.id)),
 		cache_entries: LOOKUP_CACHE_ENTRIES_TESTING as usize,
 	})
-	.expect("the lookup operator must build")
+	.expect("the lookup operator must build");
+	with_left(op, left_layout())
 }
 
 fn txn_at(engine: &TestEngine, version: CommitVersion) -> DeferredTransaction {
 	engine.flow_txn().at(version).catalog(engine.inner().catalog()).deferred()
 }
 
-fn rows(keys: &[Option<&str>], numbers: &[u64], at: DateTime) -> RecordBatch {
+fn rows(keys: &[Option<&str>], numbers: &[u64], at: DateTime) -> Vec<Row> {
 	let lk = match keys.iter().any(Option::is_none) {
 		true => ValueType::Option(Box::new(ValueType::Utf8)),
 		false => ValueType::Utf8,
@@ -222,7 +249,7 @@ fn rows(keys: &[Option<&str>], numbers: &[u64], at: DateTime) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	rows_of(&layout, rows)
 }
 
 fn run(op: &mut LookupOperator, txn: &mut DeferredTransaction, source: CommitVersion, diff: Diff) -> Vec<Diff> {
@@ -248,11 +275,11 @@ fn stores_a_right_row(txn: &mut DeferredTransaction, row: u64) -> bool {
 	stored_read(txn, row).is_some_and(|read| read.right.is_some())
 }
 
-fn cell(columns: &RecordBatch, name: &str, row: usize) -> Value {
-	column_values(columns, name)[row].clone()
+fn cell(op: &LookupOperator, rows: &[Row], name: &str, row: usize) -> Value {
+	row_values(&output(op), rows, name)[row].clone()
 }
 
-fn only_insert(diffs: &[Diff]) -> RecordBatch {
+fn only_insert(diffs: &[Diff]) -> Arc<[Row]> {
 	assert_eq!(diffs.len(), 1, "exactly one diff expected, got {diffs:?}");
 	match &diffs[0] {
 		Diff::Insert {
@@ -263,7 +290,7 @@ fn only_insert(diffs: &[Diff]) -> RecordBatch {
 	}
 }
 
-fn only_remove(diffs: &[Diff]) -> RecordBatch {
+fn only_remove(diffs: &[Diff]) -> Arc<[Row]> {
 	assert_eq!(diffs.len(), 1, "exactly one diff expected, got {diffs:?}");
 	match &diffs[0] {
 		Diff::Remove {
@@ -363,7 +390,6 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		sort: vec![],
 	});
 	let storage = view.storage_id();
-	let mut sink = TableSink::new(OperatorId(OP + 1), view, RuntimeContext::testing(0, 1));
 	let input_layout = layout_of(&[
 		("k", ValueType::Utf8),
 		("v", ValueType::Int32),
@@ -372,20 +398,19 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
 		(SystemColumn::Time.name(), ValueType::DateTime),
 	]);
+	let mut sink = TableSink::new(OperatorId(OP + 1), view, RuntimeContext::testing(0, 1))
+		.with_input_layout(Some(input_layout.clone()));
 	let stamp = Value::DateTime(DateTime::from_nanos(1_000));
-	let input = batch_of(
+	let input = rows_of(
 		&input_layout,
-		&rows_of(
-			&input_layout,
-			vec![vec![
-				("k", Value::Utf8("a".to_string())),
-				("v", Value::Int32(5)),
-				(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
-				(SystemColumn::CreatedAt.name(), stamp.clone()),
-				(SystemColumn::UpdatedAt.name(), stamp.clone()),
-				(SystemColumn::Time.name(), stamp),
-			]],
-		),
+		vec![vec![
+			("k", Value::Utf8("a".to_string())),
+			("v", Value::Int32(5)),
+			(SystemColumn::RowNumbers.name(), Value::Uint64(1)),
+			(SystemColumn::CreatedAt.name(), stamp.clone()),
+			(SystemColumn::UpdatedAt.name(), stamp.clone()),
+			(SystemColumn::Time.name(), stamp),
+		]],
 	);
 	let mut sink_txn = txn_at(&engine, version);
 	DurableSink::apply(
@@ -426,7 +451,7 @@ fn paired_value_for_a_row_from_an_older_source(exact: bool) -> Value {
 	op.config.exact = exact;
 	let mut txn = txn_at(&engine, step);
 	let out = only_insert(&run(&mut op, &mut txn, source, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
-	cell(&out, "r_v", 0)
+	cell(&op, &out, "r_v", 0)
 }
 
 #[test]
@@ -448,7 +473,7 @@ fn a_re_emitting_lookup_pairs_a_new_row_at_its_step_end() {
 	let mut op = re_emitting(&table, JoinType::Inner, None);
 	let mut txn = txn_at(&engine, step);
 	let out = only_insert(&run(&mut op, &mut txn, source, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
-	assert_eq!(cell(&out, "r_v", 0), Value::Int32(20));
+	assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(20));
 }
 
 #[test]
@@ -462,12 +487,12 @@ fn an_inner_lookup_returns_the_right_row_of_its_partition() {
 
 	let out = only_insert(&run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
 
-	assert_eq!(out.num_rows(), 1);
-	assert_eq!(cell(&out, "lk", 0), Value::Utf8("a".to_string()));
-	assert_eq!(cell(&out, "r_k", 0), Value::Utf8("a".to_string()));
-	assert_eq!(cell(&out, "r_v", 0), Value::Int32(10), "the row of partition a, not of b");
+	assert_eq!(out.len(), 1);
+	assert_eq!(cell(&op, &out, "lk", 0), Value::Utf8("a".to_string()));
+	assert_eq!(cell(&op, &out, "r_k", 0), Value::Utf8("a".to_string()));
+	assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(10), "the row of partition a, not of b");
 	assert_eq!(
-		column_values(&out, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), &out, SystemColumn::RowNumbers.name()),
 		vec![Value::Uint64(7)],
 		"the output id is the left row's own number, so it never depends on the order rows arrive in"
 	);
@@ -504,10 +529,10 @@ fn a_left_lookup_with_no_match_keeps_the_row_with_none_right_columns() {
 		Diff::insert(rows(&[Some("zz"), None], &[7, 8], at_millis(5))),
 	));
 
-	assert_eq!(published.num_rows(), 2, "both rows are kept");
-	assert_eq!(cell(&published, "lk", 0), Value::Utf8("zz".to_string()));
-	assert!(matches!(cell(&published, "r_v", 0), Value::None { .. }), "right columns are none");
-	assert!(matches!(cell(&published, "r_k", 1), Value::None { .. }));
+	assert_eq!(published.len(), 2, "both rows are kept");
+	assert_eq!(cell(&op, &published, "lk", 0), Value::Utf8("zz".to_string()));
+	assert!(matches!(cell(&op, &published, "r_v", 0), Value::None { .. }), "right columns are none");
+	assert!(matches!(cell(&op, &published, "r_k", 1), Value::None { .. }));
 	assert!(stored_read(&mut txn, 7).is_some_and(|read| read.right.is_none()), "no right row to keep for 7");
 	assert!(stored_read(&mut txn, 8).is_some_and(|read| read.right.is_none()), "no right row to keep for 8");
 
@@ -531,12 +556,12 @@ fn a_retraction_after_the_right_row_changed_returns_the_published_row() {
 	let published =
 		only_insert(&run(&mut op, &mut txn, first, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
 	commit(&engine, &mut txn);
-	assert_eq!(cell(&published, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, &published, "r_v", 0), Value::Int32(10));
 
 	let second = put_right(&engine, "a", 11);
 	let mut txn = txn_at(&engine, second);
 	let fresh = only_insert(&run(&mut op, &mut txn, second, Diff::insert(rows(&[Some("a")], &[8], at_millis(6)))));
-	assert_eq!(cell(&fresh, "r_v", 0), Value::Int32(11), "a new left row sees the newest right row");
+	assert_eq!(cell(&op, &fresh, "r_v", 0), Value::Int32(11), "a new left row sees the newest right row");
 
 	let retracted =
 		only_remove(&run(&mut op, &mut txn, second, Diff::remove(rows(&[Some("a")], &[7], at_millis(5)))));
@@ -572,8 +597,8 @@ fn an_update_retracts_the_old_pairing_and_publishes_the_new_one() {
 	else {
 		panic!("expected an update, got {:?}", out[0]);
 	};
-	assert_eq!(cell(pre, "r_v", 0), Value::Int32(10));
-	assert_eq!(cell(post, "r_v", 0), Value::Int32(30));
+	assert_eq!(cell(&op, pre, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, post, "r_v", 0), Value::Int32(30));
 
 	let out = run(
 		&mut op,
@@ -582,7 +607,7 @@ fn an_update_retracts_the_old_pairing_and_publishes_the_new_one() {
 		Diff::update(rows(&[Some("b")], &[7], at_millis(6)), rows(&[Some("zz")], &[7], at_millis(7))),
 	);
 	let removed = only_remove(&out);
-	assert_eq!(cell(&removed, "r_v", 0), Value::Int32(30), "an inner update to no match is a remove");
+	assert_eq!(cell(&op, &removed, "r_v", 0), Value::Int32(30), "an inner update to no match is a remove");
 	assert_eq!(stored_read(&mut txn, 7), None);
 }
 
@@ -596,7 +621,7 @@ fn an_in_place_update_keeps_the_left_row_number_as_output_id() {
 	let mut txn = txn_at(&engine, version);
 	let published =
 		only_insert(&run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
-	let minted = column_values(&published, SystemColumn::RowNumbers.name())[0].clone();
+	let minted = row_values(&output(&op), &published, SystemColumn::RowNumbers.name())[0].clone();
 
 	let out = run(
 		&mut op,
@@ -614,12 +639,12 @@ fn an_in_place_update_keeps_the_left_row_number_as_output_id() {
 		panic!("expected an update, got {out:?}");
 	};
 	assert_eq!(
-		column_values(pre, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), pre, SystemColumn::RowNumbers.name()),
 		vec![minted.clone()],
 		"the pre is the published row"
 	);
 	assert_eq!(
-		column_values(post, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), post, SystemColumn::RowNumbers.name()),
 		vec![minted],
 		"the post reuses the pre's id, no fresh mint"
 	);
@@ -636,7 +661,7 @@ fn a_dictionary_miss_is_no_match_and_the_dictionary_does_not_grow() {
 
 	let matched =
 		only_insert(&run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[6], at_millis(5)))));
-	assert_eq!(cell(&matched, "r_k", 0), Value::Utf8("a".to_string()), "dictionary ids decode back");
+	assert_eq!(cell(&op, &matched, "r_k", 0), Value::Utf8("a".to_string()), "dictionary ids decode back");
 
 	let out = run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("nope")], &[7], at_millis(5))));
 	assert!(out.is_empty(), "a value missing from the dictionary matches nothing");
@@ -675,11 +700,17 @@ fn a_left_key_in_the_right_dictionary_stays_an_id_and_still_finds_its_row() {
 	let mut op = lookup(&table, JoinType::Inner, None);
 	op.left_kept = vec![("lk".to_string(), dictionary.id)];
 	op.config.left_schema = left.schema();
+	let (layout, left) = read_rows(&left);
+	let mut op = with_left(op, layout);
 
 	let out = only_insert(&run(&mut op, &mut txn, version, Diff::insert(left)));
 
-	assert_eq!(cell(&out, "lk", 0), id.to_value(), "the left key must reach the output as its id");
-	assert_eq!(cell(&out, "r_v", 0), Value::Int32(10), "the id must hash to the partition the row was stored in");
+	assert_eq!(cell(&op, &out, "lk", 0), id.to_value(), "the left key must reach the output as its id");
+	assert_eq!(
+		cell(&op, &out, "r_v", 0),
+		Value::Int32(10),
+		"the id must hash to the partition the row was stored in"
+	);
 }
 
 #[test]
@@ -706,7 +737,8 @@ fn a_left_key_in_another_dictionary_is_decoded_and_hashed_by_its_text() {
 	let left = id_rows(other.id, id, 6, at_millis(5));
 	let partitions = PartitionLookup::new(&table.columns, &table.partition_by, false);
 	let mut host = TxnHostContext::new(&mut txn, OperatorId(OP));
-	let column = (left.schema_ref().fields()[0].clone(), left.column(0).clone());
+	let (layout, left) = read_rows(&left);
+	let column = (Some(layout.columns()[0].field_type.clone()), vec![left[0].value(layout.columns()[0].slot)]);
 	let mut memo = DictionaryMemo::default();
 
 	let keys = partitions.keys(&mut host, &mut memo, &[column], 1).unwrap();
@@ -769,7 +801,11 @@ fn an_undo_below_the_held_lease_retracts_the_stored_row() {
 	});
 	let retracted =
 		only_remove(&run(&mut op, &mut txn, second, Diff::remove(rows(&[Some("a")], &[7], at_millis(5)))));
-	assert_eq!(cell(&retracted, "r_v", 0), Value::Int32(10), "the retraction is the published row, not the newest");
+	assert_eq!(
+		cell(&op, &retracted, "r_v", 0),
+		Value::Int32(10),
+		"the retraction is the published row, not the newest"
+	);
 }
 
 #[test]
@@ -801,12 +837,15 @@ fn re_emitting(table: &Table, join_type: JoinType, forget: Option<Duration>) -> 
 	let mut op = lookup(table, join_type, forget);
 	op.config.right_node = Some(OperatorId(RIGHT));
 	op.config.exact = false;
-	op
+	with_right(op, right_rows_layout())
 }
 
-fn right_rows(key: &str) -> RecordBatch {
-	let layout = layout_of(&[("k", ValueType::Utf8)]);
-	batch_of(&layout, &rows_of(&layout, vec![vec![("k", Value::Utf8(key.to_string()))]]))
+fn right_rows_layout() -> RowLayout {
+	layout_of(&[("k", ValueType::Utf8)])
+}
+
+fn right_rows(key: &str) -> Vec<Row> {
+	rows_of(&right_rows_layout(), vec![vec![("k", Value::Utf8(key.to_string()))]])
 }
 
 fn run_right(op: &mut LookupOperator, txn: &mut DeferredTransaction, source: CommitVersion, diff: Diff) -> Vec<Diff> {
@@ -829,8 +868,8 @@ fn a_late_right_row_publishes_the_waiting_left_row_once() {
 	let arrived = put_right(&engine, "a", 10);
 	let mut txn = txn_at(&engine, arrived);
 	let published = only_insert(&run_right(&mut op, &mut txn, arrived, Diff::insert(right_rows("a"))));
-	assert_eq!(cell(&published, "lk", 0), Value::Utf8("a".to_string()));
-	assert_eq!(cell(&published, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, &published, "lk", 0), Value::Utf8("a".to_string()));
+	assert_eq!(cell(&op, &published, "r_v", 0), Value::Int32(10));
 
 	let again = run_right(&mut op, &mut txn, arrived, Diff::insert(right_rows("a")));
 	assert!(again.is_empty(), "the read did not change, so nothing may be emitted");
@@ -860,17 +899,17 @@ fn a_right_change_updates_the_held_row_and_a_later_retract_returns_the_new_value
 	else {
 		panic!("a changed right row must update the held row, got {out:?}");
 	};
-	assert_eq!(cell(pre, "r_v", 0), Value::Int32(10));
-	assert_eq!(cell(post, "r_v", 0), Value::Int32(11));
+	assert_eq!(cell(&op, pre, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, post, "r_v", 0), Value::Int32(11));
 	assert_eq!(
-		column_values(post, SystemColumn::RowNumbers.name()),
-		column_values(&published, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), post, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), &published, SystemColumn::RowNumbers.name()),
 		"the output row number must survive a re-emit"
 	);
 
 	let retracted =
 		only_remove(&run(&mut op, &mut txn, second, Diff::remove(rows(&[Some("a")], &[7], at_millis(5)))));
-	assert_eq!(cell(&retracted, "r_v", 0), Value::Int32(11));
+	assert_eq!(cell(&op, &retracted, "r_v", 0), Value::Int32(11));
 	commit(&engine, &mut txn);
 
 	let third = put_right(&engine, "a", 12);
@@ -938,8 +977,8 @@ fn a_forgotten_left_row_leaves_the_index_and_is_never_re_emitted() {
 	else {
 		panic!("only the live row may re-emit, got {out:?}");
 	};
-	assert_eq!(post.num_rows(), 1);
-	assert_eq!(cell(post, "r_v", 0), Value::Int32(11));
+	assert_eq!(post.len(), 1);
+	assert_eq!(cell(&op, post, "r_v", 0), Value::Int32(11));
 }
 
 #[test]
@@ -1001,8 +1040,8 @@ fn a_delayed_right_change_sends_nothing_until_its_time_and_then_the_newest_value
 	else {
 		panic!("one update for the held row, got {out:?}");
 	};
-	assert_eq!(cell(pre, "r_v", 0), Value::Int32(10));
-	assert_eq!(cell(post, "r_v", 0), Value::Int32(12), "the newest value, not the first change");
+	assert_eq!(cell(&op, pre, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, post, "r_v", 0), Value::Int32(12), "the newest value, not the first change");
 	assert!(op.waiting.is_empty());
 	assert!(tick(&mut op, &mut txn).is_empty(), "a due key emits exactly once");
 }
@@ -1078,7 +1117,7 @@ fn make_due(op: &mut LookupOperator) {
 	op.waiting.insert(due, at_millis(1));
 }
 
-fn only_update(diffs: &[Diff]) -> (RecordBatch, RecordBatch) {
+fn only_update(diffs: &[Diff]) -> (Arc<[Row]>, Arc<[Row]>) {
 	let [
 		Diff::Update {
 			pre,
@@ -1107,7 +1146,11 @@ fn a_left_update_on_a_waiting_key_sends_the_newest_right_once() {
 	);
 
 	let (_, post) = only_update(&out);
-	assert_eq!(cell(&post, "r_v", 0), Value::Int32(11), "a waiting key must read the newest right, not its source");
+	assert_eq!(
+		cell(&op, &post, "r_v", 0),
+		Value::Int32(11),
+		"a waiting key must read the newest right, not its source"
+	);
 }
 
 #[test]
@@ -1141,8 +1184,8 @@ fn a_ring_push_out_on_a_waiting_key_inserts_the_newest_right_and_the_flush_sends
 	let inserted =
 		only_insert(&run(&mut op, &mut txn, first, Diff::insert(rows(&[Some("a")], &[8], at_millis(6)))));
 
-	assert_eq!(cell(&removed, "r_v", 0), Value::Int32(10), "the remove must retract what was published");
-	assert_eq!(cell(&inserted, "r_v", 0), Value::Int32(11), "the pushed-in row must carry the newest right");
+	assert_eq!(cell(&op, &removed, "r_v", 0), Value::Int32(10), "the remove must retract what was published");
+	assert_eq!(cell(&op, &inserted, "r_v", 0), Value::Int32(11), "the pushed-in row must carry the newest right");
 	make_due(&mut op);
 	let out = tick(&mut op, &mut txn);
 	assert!(out.is_empty(), "neither the removed nor the merged row may re-emit: {out:?}");
@@ -1165,9 +1208,9 @@ fn a_merged_left_update_leaves_other_rows_of_the_key_to_the_flush() {
 	make_due(&mut op);
 	let (pre, post) = only_update(&tick(&mut op, &mut txn));
 
-	assert_eq!(post.num_rows(), 1, "exactly the untouched row re-emits");
-	assert_eq!(cell(&pre, "r_v", 0), Value::Int32(10));
-	assert_eq!(cell(&post, "r_v", 0), Value::Int32(11));
+	assert_eq!(post.len(), 1, "exactly the untouched row re-emits");
+	assert_eq!(cell(&op, &pre, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, &post, "r_v", 0), Value::Int32(11));
 }
 
 #[test]
@@ -1191,15 +1234,15 @@ fn a_merged_left_update_retracts_exactly_the_row_last_published() {
 		Diff::update(rows(&[Some("a")], &[7], at_millis(5)), rows(&[Some("a")], &[7], at_millis(6))),
 	));
 
-	assert_eq!(cell(&pre, "r_v", 0), cell(&published, "r_v", 0), "the pre must be the published right");
+	assert_eq!(cell(&op, &pre, "r_v", 0), cell(&op, &published, "r_v", 0), "the pre must be the published right");
 	assert_eq!(
-		column_values(&pre, SystemColumn::RowNumbers.name()),
-		column_values(&published, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), &pre, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), &published, SystemColumn::RowNumbers.name()),
 		"the pre must be the published row"
 	);
 	assert_eq!(
-		column_values(&post, SystemColumn::RowNumbers.name()),
-		column_values(&published, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), &post, SystemColumn::RowNumbers.name()),
+		row_values(&output(&op), &published, SystemColumn::RowNumbers.name()),
 		"a merge keeps the output id"
 	);
 }
@@ -1216,7 +1259,7 @@ fn a_delayed_lookup_with_nothing_waiting_reads_at_its_step_end() {
 	let out = only_insert(&run(&mut op, &mut txn, first, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
 
 	assert!(op.waiting.is_empty());
-	assert_eq!(cell(&out, "r_v", 0), Value::Int32(11), "with nothing waiting the step-end right is read");
+	assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(11), "with nothing waiting the step-end right is read");
 }
 
 #[test]
@@ -1234,7 +1277,7 @@ fn a_text_left_key_missing_from_the_right_dictionary_still_waits_for_its_row() {
 	let mut txn = txn_at(&engine, arrived);
 	let published = only_insert(&run_right(&mut op, &mut txn, arrived, Diff::insert(right_rows("a"))));
 
-	assert_eq!(cell(&published, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, &published, "r_v", 0), Value::Int32(10));
 }
 
 #[test]
@@ -1265,7 +1308,7 @@ fn a_table_lookup_reads_at_the_left_rows_source_not_at_the_step_version() {
 
 	let out = only_insert(&run(&mut op, &mut txn, first, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
 
-	assert_eq!(cell(&out, "r_v", 0), Value::Int32(10), "reading at the step version would give 11");
+	assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(10), "reading at the step version would give 11");
 	assert!(stores_a_right_row(&mut txn, 7), "the source version's right row is kept for the undo");
 }
 
@@ -1284,7 +1327,7 @@ fn a_table_lookup_below_the_lookup_floor_reads_at_the_lookup_floor() {
 
 	let out = only_insert(&run(&mut op, &mut txn, first, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
 
-	assert_eq!(cell(&out, "r_v", 0), Value::Int32(11));
+	assert_eq!(cell(&op, &out, "r_v", 0), Value::Int32(11));
 	assert!(stores_a_right_row(&mut txn, 7));
 }
 
@@ -1423,12 +1466,12 @@ fn a_layered_read_of_a_partition_its_commit_never_wrote_never_reaches_storage() 
 		CommitVersion(commit.0 - 1),
 		Diff::insert(rows(&[Some("a")], &[7], at_millis(5))),
 	));
-	assert_eq!(cell(&plain, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, &plain, "r_v", 0), Value::Int32(10));
 	assert_eq!(producer.layers_asked.load(Ordering::SeqCst), 0);
 
 	let layered =
 		only_insert(&run(&mut op, &mut txn, commit, Diff::insert(rows(&[Some("a")], &[8], at_millis(5)))));
-	assert_eq!(cell(&layered, "r_v", 0), Value::Int32(10));
+	assert_eq!(cell(&op, &layered, "r_v", 0), Value::Int32(10));
 	assert_eq!(producer.layers_asked.load(Ordering::SeqCst), 0, "the layered read went to storage");
 }
 
@@ -1464,15 +1507,15 @@ fn a_ringbuffer_lookup_reads_the_newest_row_of_its_partition_at_the_source_versi
 	let mut txn = txn_at(&engine, second);
 
 	let early = only_insert(&run(&mut op, &mut txn, first, Diff::insert(rows(&[Some("a")], &[7], at_millis(5)))));
-	assert_eq!(cell(&early, "r_k", 0), Value::Utf8("a".to_string()), "the dictionary key decodes to its text");
-	assert_eq!(cell(&early, "r_v", 0), Value::Int32(1), "a source before the overwrite reads the evicted row");
+	assert_eq!(cell(&op, &early, "r_k", 0), Value::Utf8("a".to_string()), "the dictionary key decodes to its text");
+	assert_eq!(cell(&op, &early, "r_v", 0), Value::Int32(1), "a source before the overwrite reads the evicted row");
 
 	let late = only_insert(&run(&mut op, &mut txn, second, Diff::insert(rows(&[Some("a")], &[8], at_millis(6)))));
-	assert_eq!(cell(&late, "r_v", 0), Value::Int32(2), "a source after the overwrite reads the newest row");
+	assert_eq!(cell(&op, &late, "r_v", 0), Value::Int32(2), "a source after the overwrite reads the newest row");
 
 	let missing =
 		only_insert(&run(&mut op, &mut txn, second, Diff::insert(rows(&[Some("zz")], &[9], at_millis(6)))));
-	assert!(matches!(cell(&missing, "r_v", 0), Value::None { .. }), "a missing partition gives none columns");
+	assert!(matches!(cell(&op, &missing, "r_v", 0), Value::None { .. }), "a missing partition gives none columns");
 
 	engine.admin("CREATE RINGBUFFER t::wide { k: utf8, v: int32 } WITH { capacity: 2, partition: { by: { k } } }");
 	let wide = catalog.cache().find_ringbuffer_by_name(namespace.id(), "wide").expect("ring buffer t::wide");
@@ -1488,7 +1531,7 @@ fn a_ringbuffer_lookup_reads_the_newest_row_of_its_partition_at_the_source_versi
 	let mut txn = txn_at(&engine, both);
 	let newest = only_insert(&run(&mut op, &mut txn, both, Diff::insert(rows(&[Some("a")], &[10], at_millis(7)))));
 	assert_eq!(
-		cell(&newest, "r_v", 0),
+		cell(&op, &newest, "r_v", 0),
 		Value::Int32(20),
 		"a partition holding two rows answers with the newer one"
 	);
@@ -1566,16 +1609,14 @@ fn a_right_change_is_never_dropped_by_the_left_seal() {
 	let mut txn = txn_at(&engine, second);
 	txn.set_flow_watermark(at_millis(30_000));
 	let old_right_layout = layout_of(&[("k", ValueType::Utf8), (SystemColumn::Time.name(), ValueType::DateTime)]);
-	let old_right = batch_of(
+	let old_right = rows_of(
 		&old_right_layout,
-		&rows_of(
-			&old_right_layout,
-			vec![vec![
-				("k", Value::Utf8("a".to_string())),
-				(SystemColumn::Time.name(), Value::DateTime(at_millis(1_000))),
-			]],
-		),
+		vec![vec![
+			("k", Value::Utf8("a".to_string())),
+			(SystemColumn::Time.name(), Value::DateTime(at_millis(1_000))),
+		]],
 	);
+	let mut op = with_right(op, old_right_layout);
 	let out = run_right(&mut op, &mut txn, second, Diff::insert(old_right));
 
 	let [
@@ -1587,7 +1628,7 @@ fn a_right_change_is_never_dropped_by_the_left_seal() {
 	else {
 		panic!("a right change must re-emit the held left row, got {out:?}");
 	};
-	assert_eq!(cell(post, "r_v", 0), Value::Int32(11));
+	assert_eq!(cell(&op, post, "r_v", 0), Value::Int32(11));
 }
 
 #[test]

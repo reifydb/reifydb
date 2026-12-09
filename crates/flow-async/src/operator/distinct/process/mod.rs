@@ -1,39 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashSet, mem::take, sync::Arc};
+use std::{collections::HashSet, mem::take};
 
-use arrow_array::{RecordBatch, UInt64Array};
-use reifydb_codec::key::serializer::KeySerializer;
-use reifydb_core::{
-	error::diagnostic::operation::distinct_key_unkeyable,
-	interface::change::Diff,
-	key::operator::state::group::GroupId,
-	value::{
-		batch::{empty_batch, select::take_rows},
-		column::key::extend_keys,
+use reifydb_codec::{
+	key::serializer::KeySerializer,
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
 	},
 };
-use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
+use reifydb_core::{
+	error::diagnostic::operation::distinct_key_unkeyable, interface::change::Diff,
+	key::operator::state::group::GroupId, value::column::key::extend_key,
+};
+use reifydb_evaluate::tree::row::RowExpr;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error,
 	error::ValueError,
 	fragment::Fragment,
 	util::hash::{Hash128, xxh3_128},
-	value::{
-		column_view::ColumnView,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, restamp_row_numbers},
-	},
+	value::{Value, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},
 };
 
 use crate::operator::{
 	distinct::{
 		operator::DistinctPlan,
-		state::{DistinctLayout, DistinctState, SerializedRow, user_views},
+		state::{DistinctLayout, DistinctState, SerializedRow},
 	},
 	host::HostContext,
+	take::{enum_value, none_of, row_numbers_of, stored_type, stored_value, system_slot},
 };
 
 mod apply;
@@ -41,27 +38,133 @@ mod apply;
 const CARRIED_SYSTEM_COLUMNS: [SystemColumn; 3] =
 	[SystemColumn::CreatedAt, SystemColumn::UpdatedAt, SystemColumn::Time];
 
-fn ensure_distinct_keyable(view: &ColumnView) -> Result<(), ValueError> {
-	let ty = view.get_type();
+fn ensure_distinct_keyable(name: &str, ty: &ValueType) -> Result<(), ValueError> {
 	if !ty.is_scalar() {
-		return Err(error!(distinct_key_unkeyable(Fragment::internal(view.field.name()), ty)));
+		return Err(error!(distinct_key_unkeyable(Fragment::internal(name), ty.clone())));
 	}
 	Ok(())
 }
 
-fn row_hashes(key_columns: &[ColumnView], row_count: usize) -> Result<Vec<Hash128>, ValueError> {
-	for view in key_columns {
-		ensure_distinct_keyable(view)?;
+fn ensure_values_keyable(name: &str, declared: &ValueType, values: &[Value]) -> Result<(), ValueError> {
+	if *declared.inner_type() != ValueType::Any {
+		return ensure_distinct_keyable(name, declared);
+	}
+	for value in values {
+		if !matches!(value, Value::None { .. }) {
+			ensure_distinct_keyable(name, &value.get_type())?;
+		}
+	}
+	Ok(())
+}
+
+fn row_hashes(keys: &[(String, ValueType, Vec<Value>)], row_count: usize) -> Result<Vec<Hash128>, ValueError> {
+	for (name, ty, values) in keys {
+		ensure_values_keyable(name, ty, values)?;
 	}
 	let mut rows: Vec<KeySerializer> = (0..row_count).map(|_| KeySerializer::new()).collect();
-	for view in key_columns {
-		extend_keys(view, &mut rows)?;
+	for (_, ty, values) in keys {
+		let key_type = ty.inner_type().clone();
+		for (row, value) in rows.iter_mut().zip(values) {
+			extend_key(row, value, &key_type)?;
+		}
 	}
 	Ok(rows.into_iter().map(|row| xxh3_128(row.to_encoded_key().as_bytes())).collect())
 }
 
-fn restamped(columns: &RecordBatch, row_numbers: Vec<u64>) -> Result<RecordBatch, ValueError> {
-	restamp_row_numbers(columns, &CARRIED_SYSTEM_COLUMNS, Arc::new(UInt64Array::from(row_numbers)))
+pub(crate) struct Side<'a> {
+	rows: &'a [Row],
+	layout: RowLayout,
+	stored: Vec<(String, ValueType, RowSlot)>,
+}
+
+impl<'a> Side<'a> {
+	pub(crate) fn new(layout: RowLayout, rows: &'a [Row]) -> Result<Self, ValueError> {
+		let stored = layout
+			.user_columns()
+			.map(|column| Ok((column.name.clone(), stored_type(column, rows)?, column.slot)))
+			.collect::<Result<Vec<_>, ValueError>>()?;
+		Ok(Self {
+			rows,
+			layout,
+			stored,
+		})
+	}
+
+	pub(crate) fn layout(&self) -> &RowLayout {
+		&self.layout
+	}
+
+	pub(crate) fn len(&self) -> usize {
+		self.rows.len()
+	}
+
+	pub(crate) fn columns(&self) -> Vec<(String, ValueType)> {
+		self.stored.iter().map(|(name, typ, _)| (name.clone(), typ.clone())).collect()
+	}
+
+	pub(crate) fn row_numbers(&self) -> Result<Vec<RowNumber>, ValueError> {
+		row_numbers_of(&self.layout, self.rows)
+	}
+
+	pub(crate) fn encode(&self, layout: &DistinctLayout, numbers: &[RowNumber]) -> Vec<SerializedRow> {
+		let stamps: Vec<Option<RowSlot>> =
+			CARRIED_SYSTEM_COLUMNS.iter().map(|column| system_slot(&self.layout, *column)).collect();
+		self.rows
+			.iter()
+			.zip(numbers)
+			.map(|(row, number)| {
+				let values: Vec<Value> =
+					self.stored.iter().map(|(_, _, slot)| stored_value(row.value(*slot))).collect();
+				let times = [0, 1, 2].map(|at| match stamps[at].map(|slot| row.value(slot)) {
+					Some(Value::DateTime(at)) => Some(at),
+					_ => None,
+				});
+				layout.encode(*number, &values, times)
+			})
+			.collect()
+	}
+
+	fn emit(&self, output: &RowLayout, index: usize, number: RowNumber) -> Row {
+		let row = &self.rows[index];
+		Row::new(
+			Default::default(),
+			output.columns()
+				.iter()
+				.map(|column| match SystemColumn::from_name(&column.name) {
+					Some(SystemColumn::RowNumbers) => Value::Uint64(number.0),
+					_ => match self.layout.columns().iter().find(|found| found.name == column.name)
+					{
+						Some(found) => row.value(found.slot),
+						None => none_of(column),
+					},
+				})
+				.collect(),
+		)
+	}
+}
+
+fn emit_stored(layout: &DistinctLayout, output: &RowLayout, row: &SerializedRow, number: RowNumber) -> Row {
+	let values = layout.decode(row);
+	let [created_at, updated_at, time] = row.stamps();
+	Row::new(
+		Default::default(),
+		output.columns()
+			.iter()
+			.map(|column| match SystemColumn::from_name(&column.name) {
+				Some(SystemColumn::RowNumbers) => Value::Uint64(number.0),
+				Some(SystemColumn::CreatedAt) => created_at.clone(),
+				Some(SystemColumn::UpdatedAt) => updated_at.clone(),
+				Some(SystemColumn::Time) => time.clone(),
+				Some(_) => none_of(column),
+				None => match layout.position(&column.name) {
+					Some(index) => {
+						enum_value(values[index].clone(), column.field_type.value_type.as_ref())
+					}
+					None => none_of(column),
+				},
+			})
+			.collect(),
+	)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -107,17 +210,19 @@ struct Group {
 }
 
 struct Output<'a> {
-	pre: &'a RecordBatch,
-	post: &'a RecordBatch,
+	pre: &'a Side<'a>,
+	post: &'a Side<'a>,
+	output: &'a RowLayout,
 	epochs: Vec<Vec<Group>>,
 	seen: HashSet<RowNumber>,
 }
 
 impl<'a> Output<'a> {
-	fn new(pre: &'a RecordBatch, post: &'a RecordBatch) -> Self {
+	fn new(pre: &'a Side<'a>, post: &'a Side<'a>, output: &'a RowLayout) -> Self {
 		Self {
 			pre,
 			post,
+			output,
 			epochs: vec![Vec::new()],
 			seen: HashSet::new(),
 		}
@@ -165,41 +270,31 @@ impl<'a> Output<'a> {
 		group.numbers.push(stable_rn.0);
 	}
 
-	fn side(&self, layout: &DistinctLayout, cells: Vec<Cell>, numbers: &[u64]) -> Result<RecordBatch, ValueError> {
-		let mut indices = Vec::with_capacity(cells.len());
-		let mut stored = Vec::new();
-		let mut batch = self.post;
-		for cell in cells {
-			match cell {
-				Cell::Pre(row) => {
-					batch = self.pre;
-					indices.push(row);
-				}
-				Cell::Post(row) => indices.push(row),
-				Cell::Stored(row) => stored.push(row),
-			}
-		}
-		let source = match stored.is_empty() {
-			true => take_rows(batch, &indices)?,
-			false => layout.decode(&stored)?,
-		};
-		restamped(&source, numbers.to_vec())
+	fn side(&self, layout: &DistinctLayout, cells: Vec<Cell>, numbers: &[u64]) -> Vec<Row> {
+		cells.into_iter()
+			.zip(numbers)
+			.map(|(cell, number)| match cell {
+				Cell::Pre(row) => self.pre.emit(self.output, row, RowNumber(*number)),
+				Cell::Post(row) => self.post.emit(self.output, row, RowNumber(*number)),
+				Cell::Stored(row) => emit_stored(layout, self.output, &row, RowNumber(*number)),
+			})
+			.collect()
 	}
 
-	fn finish(mut self, layout: &DistinctLayout) -> Result<Vec<Diff>, ValueError> {
+	fn finish(mut self, layout: &DistinctLayout) -> Vec<Diff> {
 		let mut diffs = Vec::new();
 		for group in take(&mut self.epochs).into_iter().flatten() {
 			let diff = match group.kind {
-				Kind::Insert => Diff::insert(self.side(layout, group.post, &group.numbers)?),
+				Kind::Insert => Diff::insert(self.side(layout, group.post, &group.numbers)),
 				Kind::Update => Diff::update(
-					self.side(layout, group.pre, &group.numbers)?,
-					self.side(layout, group.post, &group.numbers)?,
+					self.side(layout, group.pre, &group.numbers),
+					self.side(layout, group.post, &group.numbers),
 				),
-				Kind::Remove => Diff::remove(self.side(layout, group.pre, &group.numbers)?),
+				Kind::Remove => Diff::remove(self.side(layout, group.pre, &group.numbers)),
 			};
 			diffs.push(diff);
 		}
-		Ok(diffs)
+		diffs
 	}
 }
 
@@ -218,39 +313,40 @@ impl DistinctPlan {
 
 	pub(crate) fn compute_hashes(
 		&self,
-		columns: &RecordBatch,
+		side: &Side,
+		bound: Option<&[RowExpr]>,
 		statement: &StatementContext,
 	) -> Result<Vec<Hash128>, ValueError> {
-		let row_count = columns.num_rows();
+		let row_count = side.len();
 		if row_count == 0 {
 			return Ok(Vec::new());
 		}
 
-		if self.lowered_expressions.is_empty() {
-			row_hashes(&user_views(columns)?, row_count)
-		} else {
-			let session = EvalContext {
-				params: &self.ctx.params,
-				symbols: &self.ctx.symbols,
-				routines: &self.routines,
-				runtime_context: &self.runtime_context,
-				statement,
-				identity: self.ctx.identity,
-				batch: empty_batch(),
-				row_count: 1,
-				target: None,
-				take: None,
-			};
-			let exec_ctx = session.with_eval(columns.clone(), row_count);
-			let expr_columns = ResolvedExpr::evaluate_each(
-				&exec_ctx,
-				&self.lowered_expressions.iter().collect::<Vec<_>>(),
-			)?;
-			let key_columns: Vec<ColumnView> = expr_columns
+		let keys: Vec<(String, ValueType, Vec<Value>)> = match bound {
+			None => side
+				.stored
 				.iter()
-				.map(ColumnView::try_from)
-				.collect::<Result<Vec<_>, ValueError>>()?;
-			row_hashes(&key_columns, row_count)
-		}
+				.map(|(name, typ, slot)| {
+					(
+						name.clone(),
+						typ.clone(),
+						side.rows.iter().map(|row| row.value(*slot)).collect(),
+					)
+				})
+				.collect(),
+			Some(exprs) => exprs
+				.iter()
+				.map(|expr| {
+					let values = side
+						.rows
+						.iter()
+						.map(|row| expr.eval(row, statement))
+						.collect::<Result<Vec<_>, ValueError>>()?;
+					let typ = expr.field_type()?.value_type.unwrap_or(ValueType::Any);
+					Ok((expr.name().to_string(), typ, values))
+				})
+				.collect::<Result<_, ValueError>>()?,
+		};
+		row_hashes(&keys, row_count)
 	}
 }

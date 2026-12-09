@@ -3,8 +3,8 @@
 
 //! The append family's corpus: N inputs numbering their own rows, and a change carrying all of them.
 
-use arrow_array::RecordBatch;
 use rand::{RngExt, rngs::StdRng};
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -16,7 +16,7 @@ use reifydb_testing_chaos::operator::{
 	view::OutputKey,
 	workload::{Lanes, Op, Workload},
 };
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 };
@@ -41,7 +41,7 @@ pub struct AppendRow {
 	pub value: i64,
 }
 
-fn columns_of(rows: &[&AppendRow]) -> RecordBatch {
+fn columns_of(rows: &[&AppendRow]) -> Vec<Row> {
 	let mut columns: Vec<(&str, ValueType)> = COLUMNS.to_vec();
 	columns.push((SystemColumn::RowNumbers.name(), ValueType::Uint64));
 	let layout = layout_of(&columns);
@@ -56,7 +56,7 @@ fn columns_of(rows: &[&AppendRow]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, values))
+	rows_of(&layout, values)
 }
 
 fn tagged(mut diff: Diff, idx: usize) -> Diff {

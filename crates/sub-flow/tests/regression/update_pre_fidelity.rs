@@ -15,9 +15,8 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
-use arrow_schema::{Schema, SchemaRef};
-use reifydb_codec::row::layout::RowLayout;
+use arrow_schema::SchemaRef;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::{
@@ -30,6 +29,7 @@ use reifydb_flow::{
 	operator::{extend::ExtendOperator, filter::FilterOperator, map::MapOperator},
 };
 use reifydb_flow_async::operator::{
+	HostOperator,
 	aggregation::operator::AggregateOperator,
 	distinct::operator::DistinctOperator,
 	gate::GateOperator,
@@ -39,7 +39,8 @@ use reifydb_flow_async::operator::{
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
-use reifydb_testing_flow::{generator, harness::Harness, rows::read_rows};
+use reifydb_testing_flow::{generator, harness::Harness, rows::row_values};
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::value::{Value, datetime::DateTime, duration::Duration, row_number::RowNumber};
 
 const SUBJECT: OperatorId = OperatorId(1);
@@ -56,8 +57,12 @@ fn routines() -> Routines {
 	b.configure()
 }
 
+fn input() -> RowLayout {
+	row_layout(&generator::shape()).expect("the generator shape has a layout")
+}
+
 fn source() -> Option<SchemaRef> {
-	Some(Arc::new(Schema::empty()))
+	Some(input().user_schema())
 }
 
 fn row(number: u64, group: i32, value: i64) -> reifydb_testing_chaos::operator::event::Row {
@@ -66,19 +71,25 @@ fn row(number: u64, group: i32, value: i64) -> reifydb_testing_chaos::operator::
 	generator::row(RowNumber(number), group, value, at)
 }
 
-fn values(columns: &RecordBatch) -> Vec<Value> {
-	let (layout, rows) = read_rows(columns);
+fn output_layout<O: HostOperator>(harness: &Harness<O>) -> RowLayout {
+	harness.operator()
+		.output_layout()
+		.expect("the operator builds its output layout")
+		.expect("the operator declares an output layout")
+}
+
+fn values(layout: &RowLayout, rows: &[Row]) -> Vec<Value> {
 	layout.columns()
 		.iter()
 		.filter(|column| !column.name.starts_with('#'))
-		.map(|column| rows[0].value(column.slot))
+		.map(|column| row_values(layout, rows, &column.name)[0].clone())
 		.collect()
 }
 
 // Exactly one: several updates in answer to a single-row update is a shape this makes no claim
 // about, and reading the first would hide it.
 #[track_caller]
-fn sole_update(out: &Change, who: &str) -> (Vec<Value>, Vec<Value>) {
+fn sole_update(layout: &RowLayout, out: &Change, who: &str) -> (Vec<Value>, Vec<Value>) {
 	let mut found = None;
 	for diff in out.diffs.iter() {
 		if let Diff::Update {
@@ -88,19 +99,25 @@ fn sole_update(out: &Change, who: &str) -> (Vec<Value>, Vec<Value>) {
 		} = diff
 		{
 			assert!(found.is_none(), "{who} published more than one update: {:?}", out.diffs);
-			found = Some((values(pre), values(post)));
+			found = Some((values(layout, pre), values(layout, post)));
 		}
 	}
 	found.unwrap_or_else(|| panic!("{who} published no update at all: {:?}", out.diffs))
 }
 
 #[track_caller]
-fn retracts_the_previous_row(who: &str, out: &Change, expected_pre: &[Value], expected_post: &[Value]) {
+fn retracts_the_previous_row(
+	who: &str,
+	layout: &RowLayout,
+	out: &Change,
+	expected_pre: &[Value],
+	expected_post: &[Value],
+) {
 	// Guards the fixture, not the operator: a pre equal to post would satisfy the real assertion
 	// without exercising anything.
 	assert_ne!(expected_pre, expected_post, "{who}: the fixture must change something");
 
-	let (pre, post) = sole_update(out, who);
+	let (pre, post) = sole_update(layout, out, who);
 	assert_eq!(pre, expected_pre, "{who}: the update must retract the row as previously published");
 	assert_eq!(post, expected_post, "{who}: and publish the row as it now stands");
 }
@@ -119,6 +136,7 @@ fn an_aggregate_update_retracts_the_total_it_previously_published() {
 			runtime,
 		)
 		.expect("the aggregate operator must build")
+		.with_input_layout(Some(input()))
 	});
 
 	harness.apply(generator::insert(vec![row(1, 1, 10), row(2, 1, 5)])).expect("seed applies");
@@ -126,6 +144,7 @@ fn an_aggregate_update_retracts_the_total_it_previously_published() {
 
 	retracts_the_previous_row(
 		"aggregate",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int128(15)],
 		&[Value::Int32(1), Value::Int128(45)],
@@ -137,7 +156,7 @@ fn a_distinct_update_retracts_the_row_it_previously_published() {
 	// Row 2 outranks row 1 on the key, so `pre` must be row 2's old content and not row 1's.
 	let mut harness = Harness::new(|runtime| {
 		DistinctOperator::new(
-			Some(RowLayout::empty()),
+			Some(input()),
 			SUBJECT,
 			parse_expression("g").expect("the distinct key parses"),
 			routines(),
@@ -152,6 +171,7 @@ fn a_distinct_update_retracts_the_row_it_previously_published() {
 
 	retracts_the_previous_row(
 		"distinct",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int64(20)],
 		&[Value::Int32(1), Value::Int64(30)],
@@ -161,13 +181,14 @@ fn a_distinct_update_retracts_the_row_it_previously_published() {
 #[test]
 fn a_take_update_retracts_the_row_it_previously_published() {
 	// Limit above the corpus, so nothing is evicted and `pre` is isolated from the eviction machinery.
-	let mut harness = Harness::new(|_| TakeOperator::new(Some(RowLayout::empty()), SUBJECT, 8));
+	let mut harness = Harness::new(|_| TakeOperator::new(Some(input()), SUBJECT, 8));
 
 	harness.apply(generator::insert(vec![row(1, 1, 10)])).expect("seed applies");
 	let out = harness.apply(generator::update(vec![(row(1, 1, 10), row(1, 1, 70))])).expect("update applies");
 
 	retracts_the_previous_row(
 		"take",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int64(10)],
 		&[Value::Int32(1), Value::Int64(70)],
@@ -179,7 +200,7 @@ fn a_gate_update_retracts_the_row_it_previously_published() {
 	// Both values clear the threshold, so this is an in-result update rather than a crossing.
 	let mut harness = Harness::new(|runtime| {
 		GateOperator::new(
-			Some(RowLayout::empty()),
+			Some(input()),
 			SUBJECT,
 			parse_expression("v > 50").expect("the gate condition parses"),
 			routines(),
@@ -194,6 +215,7 @@ fn a_gate_update_retracts_the_row_it_previously_published() {
 
 	retracts_the_previous_row(
 		"gate",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int64(60)],
 		&[Value::Int32(1), Value::Int64(80)],
@@ -206,7 +228,7 @@ fn a_filter_update_retracts_the_row_it_previously_published() {
 	// they cannot see.
 	let mut harness = Harness::new(|runtime| {
 		FilterOperator::new(
-			Some(RowLayout::empty()),
+			Some(input()),
 			SUBJECT,
 			parse_expression("v > 50").expect("the predicate parses"),
 			routines(),
@@ -221,6 +243,7 @@ fn a_filter_update_retracts_the_row_it_previously_published() {
 
 	retracts_the_previous_row(
 		"filter",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int64(60)],
 		&[Value::Int32(1), Value::Int64(80)],
@@ -236,6 +259,7 @@ fn a_map_update_retracts_the_projection_it_previously_published() {
 		exprs.extend(parse_expression("doubled: v * 2").expect("parses"));
 		MapOperator::new(source(), SUBJECT, exprs, routines(), runtime, Arc::new(FlowContext::default()))
 			.expect("the map operator must build")
+			.with_input_layout(Some(input()))
 	});
 
 	harness.apply(generator::insert(vec![row(1, 1, 60)])).expect("seed applies");
@@ -243,6 +267,7 @@ fn a_map_update_retracts_the_projection_it_previously_published() {
 
 	retracts_the_previous_row(
 		"map",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int128(120)],
 		&[Value::Int32(1), Value::Int128(160)],
@@ -263,6 +288,7 @@ fn an_extend_update_retracts_the_row_it_previously_published() {
 			Arc::new(FlowContext::default()),
 		)
 		.expect("the extend operator must build")
+		.with_input_layout(Some(input()))
 	});
 
 	harness.apply(generator::insert(vec![row(1, 1, 60)])).expect("seed applies");
@@ -270,6 +296,7 @@ fn an_extend_update_retracts_the_row_it_previously_published() {
 
 	retracts_the_previous_row(
 		"extend",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int64(60), Value::Int128(120)],
 		&[Value::Int32(1), Value::Int64(80), Value::Int128(160)],
@@ -295,6 +322,7 @@ fn a_window_update_retracts_the_total_it_previously_published() {
 			ctx: Arc::new(FlowContext::default()),
 		})
 		.expect("the window operator must build")
+		.with_input_layout(Some(input()))
 	});
 
 	harness.apply(generator::insert(vec![row(1, 1, 10), row(2, 1, 5)])).expect("seed applies");
@@ -302,6 +330,7 @@ fn a_window_update_retracts_the_total_it_previously_published() {
 
 	retracts_the_previous_row(
 		"window",
+		&output_layout(&harness),
 		&out,
 		&[Value::Int32(1), Value::Int128(15)],
 		&[Value::Int32(1), Value::Int128(45)],
@@ -313,8 +342,8 @@ fn a_window_update_retracts_the_total_it_previously_published() {
 mod join {
 	use std::sync::Arc;
 
-	use arrow_array::RecordBatch;
 	use arrow_schema::{Schema, SchemaRef};
+	use reifydb_codec::row::{layout::RowLayout, view::Row};
 	use reifydb_core::{
 		common::{ChangeVersion, CommitVersion, JoinType},
 		interface::{
@@ -331,11 +360,11 @@ mod join {
 	use reifydb_test_harness::engine::TestEngine;
 	use reifydb_testing_flow::{
 		harness::Harness,
-		rows::{batch_of, layout_of, rows_of},
+		rows::{layout_of, rows_of},
 	};
 	use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
-	use super::values;
+	use super::{output_layout, values};
 
 	const LEFT: OperatorId = OperatorId(1);
 	const RIGHT: OperatorId = OperatorId(2);
@@ -362,6 +391,17 @@ mod join {
 		(true, true, true),
 	];
 
+	fn side_layout(spec: &[(&str, ValueType)]) -> RowLayout {
+		let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+		columns.extend([
+			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+			(SystemColumn::Time.name(), ValueType::DateTime),
+		]);
+		layout_of(&columns)
+	}
+
 	fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 		Arc::new(Schema::new(
 			spec.iter()
@@ -370,17 +410,10 @@ mod join {
 		))
 	}
 
-	fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> RecordBatch {
+	fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> Vec<Row> {
 		let at = DateTime::from_millis(
 			1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"),
 		);
-		let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
-		columns.extend([
-			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-			(SystemColumn::Time.name(), ValueType::DateTime),
-		]);
 		let cells = vec![
 			(spec[0].0, Value::Int64(number as i64)),
 			(spec[1].0, Value::Int32(key)),
@@ -390,8 +423,8 @@ mod join {
 			(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
 			(SystemColumn::Time.name(), Value::DateTime(at)),
 		];
-		let layout = layout_of(&columns);
-		batch_of(&layout, &rows_of(&layout, vec![cells]))
+		let layout = side_layout(spec);
+		rows_of(&layout, vec![cells])
 	}
 
 	fn tagged(mut diff: Diff, origin: OperatorId) -> Diff {
@@ -448,40 +481,44 @@ mod join {
 			Arc::new(FlowContext::default()),
 		)
 		.expect("the join operator must build")
+		.with_input_layouts(Some(side_layout(&LEFT_COLUMNS)), Some(side_layout(&RIGHT_COLUMNS)))
 	}
 
 	// Seeds a right slot, joins a left row, then updates the left row. Returns what the join first
 	// published and the change the update produced.
-	fn drive(outer: bool, latest: bool, snapshot: bool) -> (Vec<Value>, Change) {
+	fn drive(outer: bool, latest: bool, snapshot: bool) -> (RowLayout, Vec<Value>, Change) {
 		let mut harness = Harness::with_engine(|engine, _| build(engine, outer, latest, snapshot));
+		let layout = output_layout(&harness);
 		harness.apply(change(vec![tagged(Diff::insert(row(&RIGHT_COLUMNS, 100, 1, 10)), RIGHT)]))
 			.expect("the right side seeds");
 		let inserted = harness
 			.apply(change(vec![tagged(Diff::insert(row(&LEFT_COLUMNS, 1, 1, 7)), LEFT)]))
 			.expect("the left row joins");
-		let published =
-			values(inserted.diffs.iter().filter_map(|diff| diff.post()).next().expect("a matched insert"));
+		let published = values(
+			&layout,
+			inserted.diffs.iter().filter_map(|diff| diff.post()).next().expect("a matched insert"),
+		);
 		let updated = harness
 			.apply(change(vec![tagged(
 				Diff::update(row(&LEFT_COLUMNS, 1, 1, 7), row(&LEFT_COLUMNS, 1, 1, 8)),
 				LEFT,
 			)]))
 			.expect("the left row updates");
-		(published, updated)
+		(layout, published, updated)
 	}
 
 	// A left update reaches the output as an Update in some strategies and as Remove-then-Insert in
 	// others. Both encode the same change, so the property is stated over whichever the strategy
 	// chose.
-	fn retraction_and_publication(out: &Change, who: &str) -> (Vec<Value>, Vec<Value>) {
+	fn retraction_and_publication(layout: &RowLayout, out: &Change, who: &str) -> (Vec<Value>, Vec<Value>) {
 		let mut retracted = None;
 		let mut published = None;
 		for diff in out.diffs.iter() {
-			if let Some(pre) = diff.pre().map(values) {
+			if let Some(pre) = diff.pre().map(|rows| values(layout, rows)) {
 				assert!(retracted.is_none(), "{who} retracted twice: {:?}", out.diffs);
 				retracted = Some(pre);
 			}
-			if let Some(post) = diff.post().map(values) {
+			if let Some(post) = diff.post().map(|rows| values(layout, rows)) {
 				assert!(published.is_none(), "{who} published twice: {:?}", out.diffs);
 				published = Some(post);
 			}
@@ -499,7 +536,7 @@ mod join {
 		// snapshot_join_retraction.rs.
 		for (outer, latest, snapshot) in MATRIX {
 			let who = label(outer, latest, snapshot);
-			let (published, updated) = drive(outer, latest, snapshot);
+			let (layout, published, updated) = drive(outer, latest, snapshot);
 			assert_eq!(
 				published[LV],
 				Value::Int64(7),
@@ -509,7 +546,7 @@ mod join {
 			let mut expected = published.clone();
 			expected[LV] = Value::Int64(8);
 
-			let (retracted, republished) = retraction_and_publication(&updated, &who);
+			let (retracted, republished) = retraction_and_publication(&layout, &updated, &who);
 			assert_eq!(
 				retracted, published,
 				"{who}: the retraction must carry the row previously published"
@@ -548,8 +585,8 @@ mod join {
 
 			for (stage, out) in [("insert", &inserted), ("update", &updated)] {
 				for diff in out.diffs.iter() {
-					let rows = diff.pre().map(|c| c.num_rows()).unwrap_or(0)
-						+ diff.post().map(|c| c.num_rows()).unwrap_or(0);
+					let rows = diff.pre().map(|c| c.len()).unwrap_or(0)
+						+ diff.post().map(|c| c.len()).unwrap_or(0);
 					assert!(rows > 0, "{who}: the {stage} published a row-less diff: {diff:?}");
 				}
 			}
@@ -561,10 +598,7 @@ mod join {
 // view keys an update's `pre` by row number and never reads its values. Measured, not assumed -
 // decoding `post` but not `pre` passes all 160 iterations of the source sweeps.
 mod source {
-	use std::collections::HashMap;
-
-	use arrow_array::RecordBatch;
-	use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
+	use reifydb_codec::row::{layout::RowLayout, shape::RowFamily, view::Row};
 	use reifydb_core::{
 		common::{ChangeVersion, CommitVersion, TimeSource},
 		interface::{
@@ -589,7 +623,7 @@ mod source {
 	use reifydb_flow::operator::source::SourceOperator;
 	use reifydb_flow_async::operator::{HostOperator, host::HostContext};
 	use reifydb_test_harness::engine::TestEngine;
-	use reifydb_testing_flow::harness::Harness;
+	use reifydb_testing_flow::{harness::Harness, rows::read_rows};
 	use reifydb_value::{
 		error::ValueError,
 		value::{
@@ -657,7 +691,7 @@ mod source {
 		engine.admin("CREATE DICTIONARY chaos::syms FOR utf8 AS uint16");
 	}
 
-	fn encoded(dictionary_id: DictionaryId, entry: &DictionaryEntryId) -> RecordBatch {
+	fn encoded(dictionary_id: DictionaryId, entry: &DictionaryEntryId) -> (RowLayout, Vec<Row>) {
 		let mut symbols = ColumnBuilder::with_capacity(ValueType::DictionaryId, 1);
 		symbols.push_value(entry.to_value());
 		symbols.set_dictionary_id(dictionary_id);
@@ -669,12 +703,12 @@ mod source {
 			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", [at]).1),
 			(SystemColumn::Time, factory::datetime("#time", [at]).1),
 		];
-		system.into_iter().fold(
+		read_rows(&system.into_iter().fold(
 			batch(vec![symbols]).expect("the row forms a batch"),
 			|columns, (column, array)| {
 				with_system_column(columns, column, array).expect("a system column attaches")
 			},
-		)
+		))
 	}
 
 	#[test]
@@ -684,19 +718,12 @@ mod source {
 				declare(engine);
 				match kind {
 					"series" => Op::Series(
-						SourceOperator::from_columns(
-							SOURCE,
-							&[],
-							HashMap::new(),
-							RowFamily::Series,
-						)
-						.unwrap(),
+						SourceOperator::from_columns(SOURCE, &[], RowFamily::Series).unwrap(),
 					),
 					"table" => Op::Table(
 						SourceOperator::from_columns(
 							SOURCE,
 							&table().columns,
-							HashMap::new(),
 							RowFamily::Table,
 						)
 						.unwrap(),
@@ -705,7 +732,6 @@ mod source {
 						SourceOperator::from_columns(
 							SOURCE,
 							series_view().columns(),
-							HashMap::new(),
 							RowFamily::Series,
 						)
 						.unwrap(),
@@ -714,7 +740,6 @@ mod source {
 						SourceOperator::from_columns(
 							SOURCE,
 							&ringbuffer().columns,
-							HashMap::new(),
 							RowFamily::RingBuffer,
 						)
 						.unwrap(),
@@ -737,19 +762,18 @@ mod source {
 
 			let before = intern(BEFORE);
 			let after = intern(AFTER);
+			let (layout, pre_rows) = encoded(dictionary.id, &before);
+			let (_, post_rows) = encoded(dictionary.id, &after);
 			let out = harness
 				.apply(Change::from_flow(
 					SOURCE,
 					ChangeVersion::from(CommitVersion(1)),
-					vec![Diff::update(
-						encoded(dictionary.id, &before),
-						encoded(dictionary.id, &after),
-					)],
+					vec![Diff::update(pre_rows, post_rows)],
 					DateTime::default(),
 				))
 				.expect("the update applies");
 
-			let (pre, post) = super::sole_update(&out, kind);
+			let (pre, post) = super::sole_update(&layout, &out, kind);
 			assert_eq!(
 				pre,
 				vec![Value::DictionaryId(before)],
@@ -766,19 +790,12 @@ mod source {
 				declare(engine);
 				match kind {
 					"series" => Op::Series(
-						SourceOperator::from_columns(
-							SOURCE,
-							&[],
-							HashMap::new(),
-							RowFamily::Series,
-						)
-						.unwrap(),
+						SourceOperator::from_columns(SOURCE, &[], RowFamily::Series).unwrap(),
 					),
 					"table" => Op::Table(
 						SourceOperator::from_columns(
 							SOURCE,
 							&table().columns,
-							HashMap::new(),
 							RowFamily::Table,
 						)
 						.unwrap(),
@@ -787,7 +804,6 @@ mod source {
 						SourceOperator::from_columns(
 							SOURCE,
 							series_view().columns(),
-							HashMap::new(),
 							RowFamily::Series,
 						)
 						.unwrap(),
@@ -796,7 +812,6 @@ mod source {
 						SourceOperator::from_columns(
 							SOURCE,
 							&ringbuffer().columns,
-							HashMap::new(),
 							RowFamily::RingBuffer,
 						)
 						.unwrap(),
@@ -816,18 +831,19 @@ mod source {
 				.remove(0)
 				.id;
 
+			let (layout, rows) = encoded(dictionary.id, &entry);
 			let out = harness
 				.apply(Change::from_flow(
 					SOURCE,
 					ChangeVersion::from(CommitVersion(1)),
-					vec![Diff::remove(encoded(dictionary.id, &entry))],
+					vec![Diff::remove(rows)],
 					DateTime::default(),
 				))
 				.expect("the remove applies");
 
 			let removed = out.diffs.iter().find_map(|diff| diff.pre()).expect("a remove carries a pre");
 			assert_eq!(
-				values(removed),
+				values(&layout, removed),
 				vec![Value::DictionaryId(entry)],
 				"{kind}: a removal must name the row it was given, since a consumer retracts from it verbatim"
 			);

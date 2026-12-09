@@ -3,22 +3,18 @@
 
 use std::collections::HashSet;
 
-use arrow_array::RecordBatch;
 use reifydb_core::{interface::change::Diff, key::operator::state::group::GroupId};
-use reifydb_value::{
-	error::ValueError,
-	value::{row_number::RowNumber, system_columns::require_row_numbers},
-};
+use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 use tracing::instrument;
 
 use crate::operator::{
 	host::HostContext,
 	join::{
 		operator::{ForgetMoves, JoinOperator, group_by_key},
+		rows::SideRows,
 		state::{JoinSide, JoinState},
 		strategy::{JoinContext, UpdateKeys, hash::JoinRows},
 	},
-	row_times,
 };
 
 impl JoinOperator {
@@ -28,12 +24,12 @@ impl JoinOperator {
 	pub(crate) fn apply_join_insert(
 		&mut self,
 		host: &mut dyn HostContext,
-		post: &RecordBatch,
+		post: &SideRows,
 		side: JoinSide,
 		state: &mut JoinState,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let keys = self.compute_join_keys(post, self.lowered_exprs_of(side))?;
+		let keys = self.compute_join_keys(post, side)?;
 
 		let (order, groups, undefined) = group_by_key(&keys);
 		let mut rows = JoinRows::new(post, side, host.batch_time());
@@ -66,14 +62,14 @@ impl JoinOperator {
 	pub(crate) fn apply_join_replace(
 		&mut self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		state: &mut JoinState,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let side = JoinSide::Right;
-		let pre_keys = self.compute_join_keys(pre, self.lowered_exprs_of(side))?;
-		let post_keys = self.compute_join_keys(post, self.lowered_exprs_of(side))?;
+		let pre_keys = self.compute_join_keys(pre, side)?;
+		let post_keys = self.compute_join_keys(post, side)?;
 		let (pre_order, pre_groups, pre_undefined) = group_by_key(&pre_keys);
 		let (post_order, post_groups, post_undefined) = group_by_key(&post_keys);
 		let mut pre_rows = JoinRows::new(pre, side, host.batch_time());
@@ -154,12 +150,12 @@ impl JoinOperator {
 	pub(crate) fn apply_join_remove(
 		&mut self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
+		pre: &SideRows,
 		side: JoinSide,
 		state: &mut JoinState,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let keys = self.compute_join_keys(pre, self.lowered_exprs_of(side))?;
+		let keys = self.compute_join_keys(pre, side)?;
 
 		let (order, groups, undefined) = group_by_key(&keys);
 		let mut rows = JoinRows::new(pre, side, host.batch_time());
@@ -194,22 +190,22 @@ impl JoinOperator {
 	pub(crate) fn apply_join_update(
 		&mut self,
 		host: &mut dyn HostContext,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		pre: &SideRows,
+		post: &SideRows,
 		side: JoinSide,
 		state: &mut JoinState,
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
-		let pre_keys = self.compute_join_keys(pre, self.lowered_exprs_of(side))?;
-		let post_keys = self.compute_join_keys(post, self.lowered_exprs_of(side))?;
+		let pre_keys = self.compute_join_keys(pre, side)?;
+		let post_keys = self.compute_join_keys(post, side)?;
 		let row_count = post.num_rows();
 		let post_times = match self.forget_of(side) {
-			Some(_) => row_times(post)?,
+			Some(_) => post.times(),
 			None => Vec::new(),
 		};
 		let mut rows = JoinRows::new(post, side, host.batch_time());
-		let pre_numbers = require_row_numbers(pre)?;
-		let post_numbers = require_row_numbers(post)?;
+		let pre_numbers = pre.row_numbers()?;
+		let post_numbers = post.row_numbers()?;
 		let mut seen = HashSet::with_capacity(row_count * 2);
 		let distinct = (0..row_count).all(|idx| {
 			seen.insert(pre_numbers[idx])

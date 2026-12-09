@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	series::EncodedSeriesRowBuilder,
 	shape::RowShape,
+	view::Row,
 };
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
@@ -121,7 +121,7 @@ pub(crate) fn moved_series_partitions(
 	Ok(partitions_of_rows(shape, &series_partition_indices(series), rows)? != partitions)
 }
 
-pub(crate) fn emit_series_remove_change(txn: &mut Transaction<'_>, series: &Series, pre: RecordBatch) {
+pub(crate) fn emit_series_remove_change(txn: &mut Transaction<'_>, series: &Series, pre: Vec<Row>) {
 	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),

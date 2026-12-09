@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	mem,
+	mem, slice,
 	sync::{
 		Arc,
 		atomic::{AtomicU64, Ordering},
@@ -12,7 +12,10 @@ use std::{
 use reifydb_catalog::catalog::Catalog;
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_codec::row::{operator::state::decode, pod::EncodedPodRow};
-use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{bytes::EncodedBytes, layout::RowLayout},
+};
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
 	commit::tracker::WriteTracker,
@@ -35,7 +38,7 @@ use reifydb_core::{internal_err, key::operator::keyspace::timer::TimerWheelKey, 
 #[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 use reifydb_flow_async::operator::apply::ApplyOperator;
 use reifydb_flow_async::{
-	operator::{HostOperator, host::TxnHostContext, sink::DurableSink},
+	operator::{HostOperator, host::TxnHostContext, latest_row_time, sink::DurableSink},
 	timer::{Timer, timer_runs, wheel::TimerWheel},
 	transaction::{
 		DeferredParams, FlowTransaction,
@@ -65,7 +68,7 @@ use reifydb_transaction::{
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
-	value::{datetime::DateTime, identity::IdentityId, system_columns::time},
+	value::{datetime::DateTime, identity::IdentityId},
 };
 use reifydb_wal::lsn::Lsn;
 
@@ -82,6 +85,7 @@ pub struct Harness<O> {
 	substrate: FlowSubstrate,
 	catalog: Catalog,
 	flow_watermark: Option<DateTime>,
+	input_layout: Option<RowLayout>,
 }
 
 impl<O> Harness<O> {
@@ -112,7 +116,13 @@ impl<O> Harness<O> {
 			substrate,
 			catalog: Catalog::testing(),
 			flow_watermark: None,
+			input_layout: None,
 		}
+	}
+
+	pub fn with_input_layout(mut self, layout: RowLayout) -> Self {
+		self.input_layout = Some(layout);
+		self
 	}
 
 	pub fn set_flow_watermark(&mut self, at: DateTime) {
@@ -185,7 +195,7 @@ pub struct SinkStep {
 
 impl<O: DurableSink> Harness<O> {
 	pub fn apply_sink(&mut self, change: Change) -> Result<SinkStep, ValueError> {
-		let at = batch_time_of(&change)?;
+		let at = batch_time_of(self.input_layout.as_ref(), &change)?;
 		let before = self.pending.clone();
 		let mut txn = self.begin(at);
 		self.operator.apply(&mut txn, change)?;
@@ -226,10 +236,7 @@ impl Harness<ApplyOperator> {
 		operator: OperatorId,
 		capabilities: &'static [OperatorCapability],
 	) -> Self {
-		Self::new(|_| {
-			ApplyOperator::new(None, operator, mount(logic, operator, capabilities), &ApplyWith::default())
-				.expect("apply operator build")
-		})
+		Self::guest_with(logic, operator, capabilities, &ApplyWith::default())
 	}
 
 	pub fn guest_with<C: MountedOperator + OperatorMetadata + 'static>(
@@ -239,9 +246,19 @@ impl Harness<ApplyOperator> {
 		with: &ApplyWith,
 	) -> Self {
 		Self::new(|_| {
-			ApplyOperator::new(None, operator, mount(logic, operator, capabilities), with)
-				.expect("apply operator build")
+			let mounted = mount(logic, operator, capabilities);
+			let schema = mounted
+				.output_layout()
+				.expect("mounted operator output layout")
+				.map(|layout| layout.user_schema());
+			ApplyOperator::new(schema, operator, mounted, with).expect("apply operator build")
 		})
+	}
+
+	pub fn with_guest_input(mut self, layout: RowLayout) -> Self {
+		self.operator = self.operator.with_input_layout(Some(layout.clone()));
+		self.input_layout = Some(layout);
+		self
 	}
 }
 
@@ -346,7 +363,7 @@ impl<O: HostOperator> Harness<O> {
 	}
 
 	pub fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
-		let at = batch_time_of(&change)?;
+		let at = batch_time_of(self.input_layout.as_ref(), &change)?;
 		let operator = self.operator.id();
 		let mut txn = self.begin(at);
 		let out = {
@@ -362,10 +379,10 @@ impl<O: HostOperator> Harness<O> {
 			return Ok(Vec::new());
 		};
 		let operator = self.operator.id();
-		let mut txn = self.begin(batch_time_of(first)?);
+		let mut txn = self.begin(batch_time_of(self.input_layout.as_ref(), first)?);
 		let mut outs = Vec::with_capacity(changes.len());
 		for change in changes {
-			txn.set_batch_time(Some(batch_time_of(&change)?));
+			txn.set_batch_time(Some(batch_time_of(self.input_layout.as_ref(), &change)?));
 			let mut host = TxnHostContext::new(&mut txn, operator);
 			outs.push(self.operator.apply(&mut host, change)?);
 		}
@@ -440,12 +457,8 @@ impl<O: HostOperator> Harness<O> {
 	}
 }
 
-fn batch_time_of(change: &Change) -> Result<DateTime, ValueError> {
-	let mut latest = None;
-	for columns in change.diffs.iter().filter_map(|diff| diff.post().or_else(|| diff.pre())) {
-		latest = latest.max(time(columns)?.iter().copied().max());
-	}
-	Ok(latest.unwrap_or(change.changed_at))
+fn batch_time_of(layout: Option<&RowLayout>, change: &Change) -> Result<DateTime, ValueError> {
+	Ok(latest_row_time(slice::from_ref(change), &|_| layout)?.unwrap_or(change.changed_at))
 }
 
 impl<O: HostOperator> Subject for Harness<O> {
@@ -455,6 +468,10 @@ impl<O: HostOperator> Subject for Harness<O> {
 
 	fn footprint(&mut self) -> Result<Option<StateFootprint>, ValueError> {
 		Harness::footprint(self).map(Some)
+	}
+
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.operator.output_layout()
 	}
 
 	fn tick(&mut self, at_ms: u64) -> Result<Option<Change>, ValueError> {

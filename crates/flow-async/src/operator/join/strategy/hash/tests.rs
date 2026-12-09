@@ -1,14 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::UInt64Array;
+use std::sync::Arc;
+
+use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow_schema::FieldRef;
 use reifydb_codec::row::{bytes::EncodedBytes, envelope::Envelope};
-use reifydb_core::{interface::catalog::flow::OperatorId, value::column::factory::int32};
+use reifydb_core::{
+	interface::catalog::flow::OperatorId,
+	value::{batch::batch, column::factory::int32},
+};
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_test_harness::engine::TestEngine;
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
 	Value,
-	system_columns::{created_at, system_column, updated_at, with_system_column},
+	container::temporal_array::datetime_array,
+	datetime::DateTime,
+	system_columns::{SystemColumn, with_system_column},
 };
 
 use super::*;
@@ -28,7 +37,22 @@ fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'
 	TxnHostContext::new(txn, operator)
 }
 
-fn columns_with_fields(fields: &[(&str, i32)], row_number: u64) -> RecordBatch {
+fn side(batch: &RecordBatch) -> SideRows {
+	let (layout, rows) = read_rows(batch);
+	SideRows::new(&layout, rows.into()).unwrap()
+}
+
+fn column_of(rows: &SideRows, name: &str) -> Option<Vec<Value>> {
+	let layout = rows_layout(rows.layout(), rows.rows()).unwrap();
+	let column = layout.columns().iter().find(|column| column.name == name)?;
+	Some(rows.rows().iter().map(|row| row.value(column.slot)).collect())
+}
+
+fn stamps(at: &[DateTime]) -> Option<Vec<Value>> {
+	Some(at.iter().map(|at| Value::DateTime(*at)).collect())
+}
+
+fn batch_with_fields(fields: &[(&str, i32)], row_number: u64) -> RecordBatch {
 	let cols: Vec<(FieldRef, ArrayRef)> = fields.iter().map(|(name, value)| int32(name, [*value])).collect();
 	with_system_column(
 		batch(cols).unwrap(),
@@ -38,14 +62,18 @@ fn columns_with_fields(fields: &[(&str, i32)], row_number: u64) -> RecordBatch {
 	.unwrap()
 }
 
-fn columns_with_time(fields: &[(&str, i32)], row_number: u64, time: Option<DateTime>) -> RecordBatch {
-	let columns = columns_with_fields(fields, row_number);
-	match time {
+fn columns_with_fields(fields: &[(&str, i32)], row_number: u64) -> SideRows {
+	side(&batch_with_fields(fields, row_number))
+}
+
+fn columns_with_time(fields: &[(&str, i32)], row_number: u64, time: Option<DateTime>) -> SideRows {
+	let columns = batch_with_fields(fields, row_number);
+	side(&match time {
 		Some(time) => {
 			with_system_column(columns, SystemColumn::Time, Arc::new(datetime_array([time]))).unwrap()
 		}
 		None => columns,
-	}
+	})
 }
 
 #[test]
@@ -53,7 +81,7 @@ fn a_timeless_join_row_pays_for_one_instant_and_decodes_it_into_both_stamps() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(72);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	let batch_time = DateTime::from_nanos(1_700_000_000_000_000_000);
 	let columns = columns_with_time(&[("mint", 7)], 1, None);
@@ -79,17 +107,17 @@ fn a_timeless_join_row_pays_for_one_instant_and_decodes_it_into_both_stamps() {
 		&[row.into_bytes()],
 	)
 	.unwrap();
-	assert_eq!(created_at(&decoded).unwrap(), &[batch_time][..]);
+	assert_eq!(column_of(&decoded, SystemColumn::CreatedAt.name()), stamps(&[batch_time]));
 	assert_eq!(
-		updated_at(&decoded).unwrap(),
-		&[batch_time][..],
+		column_of(&decoded, SystemColumn::UpdatedAt.name()),
+		stamps(&[batch_time]),
 		"both stamps are synthesized from the one stored instant"
 	);
 	assert!(
-		system_column(&decoded, SystemColumn::Time).is_none(),
+		column_of(&decoded, SystemColumn::Time.name()).is_none(),
 		"a row that carried no #time must not gain one on the way back"
 	);
-	assert_eq!(column_view(&decoded, "mint").unwrap().unwrap().get_value(0), Value::Int32(7));
+	assert_eq!(column_of(&decoded, "mint").unwrap()[0], Value::Int32(7));
 }
 
 #[test]
@@ -97,7 +125,7 @@ fn a_timed_join_row_stores_its_time_in_the_single_instant_slot_and_still_pays_se
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(73);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	let batch_time = DateTime::from_nanos(1_700_000_000_000_000_000);
 	let event = DateTime::from_nanos(1_600_000_000_000_000_000);
@@ -124,9 +152,9 @@ fn a_timed_join_row_stores_its_time_in_the_single_instant_slot_and_still_pays_se
 		&[row.into_bytes()],
 	)
 	.unwrap();
-	assert_eq!(created_at(&decoded).unwrap(), &[event][..]);
-	assert_eq!(updated_at(&decoded).unwrap(), &[event][..]);
-	assert_eq!(row_times(&decoded).unwrap(), vec![Some(event)]);
+	assert_eq!(column_of(&decoded, SystemColumn::CreatedAt.name()), stamps(&[event]));
+	assert_eq!(column_of(&decoded, SystemColumn::UpdatedAt.name()), stamps(&[event]));
+	assert_eq!(decoded.times(), vec![Some(event)]);
 }
 
 #[test]
@@ -134,7 +162,7 @@ fn a_run_mixing_timed_and_timeless_rows_gives_every_row_its_own_time_slot() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(74);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	let batch_time = DateTime::from_nanos(1_700_000_000_000_000_000);
 	let event = DateTime::from_nanos(1_600_000_000_000_000_000);
@@ -164,13 +192,9 @@ fn a_run_mixing_timed_and_timeless_rows_gives_every_row_its_own_time_slot() {
 		&rows,
 	)
 	.unwrap();
-	assert_eq!(created_at(&decoded).unwrap(), &[batch_time, event, batch_time][..]);
-	assert_eq!(updated_at(&decoded).unwrap(), &[batch_time, event, batch_time][..]);
-	assert_eq!(
-		row_times(&decoded).unwrap(),
-		vec![None, Some(event), None],
-		"only the row that carried a #time may appear here"
-	);
+	assert_eq!(column_of(&decoded, SystemColumn::CreatedAt.name()), stamps(&[batch_time, event, batch_time]));
+	assert_eq!(column_of(&decoded, SystemColumn::UpdatedAt.name()), stamps(&[batch_time, event, batch_time]));
+	assert_eq!(decoded.times(), vec![None, Some(event), None], "only the row that carried a #time may appear here");
 }
 
 #[test]
@@ -178,7 +202,7 @@ fn columns_from_block_reads_a_second_key_whose_shape_differs_from_the_first() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(70);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 	let batch_time = txn.batch_time();
 
 	let key_a = h(0xA);
@@ -208,7 +232,11 @@ fn columns_from_block_reads_a_second_key_whose_shape_differs_from_the_first() {
 	let read_back = columns_from_block(&mut host(&mut txn, operator), &store, block_b)
 		.expect("row shape for key B must be found");
 	assert_eq!(read_back.num_rows(), 1);
-	assert_eq!(user_columns(&read_back).count(), 3, "key B's own 3-field shape must be the one used to decode it");
+	assert_eq!(
+		read_back.layout().user_columns().count(),
+		3,
+		"key B's own 3-field shape must be the one used to decode it"
+	);
 }
 
 #[test]
@@ -216,7 +244,7 @@ fn columns_from_block_decodes_each_row_with_its_own_shape_when_one_key_spans_two
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(71);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 	let key = h(0xC);
 	let batch_time = txn.batch_time();
 
@@ -244,17 +272,13 @@ fn columns_from_block_decodes_each_row_with_its_own_shape_when_one_key_spans_two
 	assert_eq!(block.len(), 2);
 	let read_back = columns_from_block(&mut host(&mut txn, operator), &store, block).unwrap();
 
-	let mint = column_view(&read_back, "mint").unwrap().unwrap();
-	let flag = column_view(&read_back, "flag").unwrap().unwrap();
-	assert_eq!(mint.get_value(0), Value::Int32(111));
-	assert_eq!(flag.get_value(0), Value::Int32(1));
+	let mint = column_of(&read_back, "mint").unwrap();
+	let flag = column_of(&read_back, "flag").unwrap();
+	assert_eq!(mint[0], Value::Int32(111));
+	assert_eq!(flag[0], Value::Int32(1));
+	assert_eq!(mint[1], Value::Int32(222), "row 2's real mint value must be reported under the mint column");
 	assert_eq!(
-		mint.get_value(1),
-		Value::Int32(222),
-		"row 2's real mint value must be reported under the mint column"
-	);
-	assert_eq!(
-		flag.get_value(1),
+		flag[1],
 		Value::Int32(999),
 		"row 2's real flag value must be reported under the flag column, not swapped with mint"
 	);

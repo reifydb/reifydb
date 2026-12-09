@@ -31,10 +31,11 @@ impl FlowEngineInner {
 		inputs: &[OperatorId],
 		view: ViewId,
 	) -> Result<(), ValueError> {
-		self.require_parent(flow.id, first_input(inputs)?)?;
+		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
-		let sink = TableSink::new(operator_id, resolved.def().clone(), self.runtime_context.clone());
+		let sink = TableSink::new(operator_id, resolved.def().clone(), self.runtime_context.clone())
+			.with_input_layout(input_layout);
 		let partitioned = !resolved.def().partition_by().is_empty();
 		let boxed: BoxedDurableSink = match self.row_ttl(txn, view, operator_id, partitioned)? {
 			Some(row_ttl) => Box::new(SinkTableViewOperator::new(sink, row_ttl)),
@@ -73,7 +74,7 @@ impl FlowEngineInner {
 		view: ViewId,
 		capacity: u64,
 	) -> Result<(), ValueError> {
-		self.require_parent(flow.id, first_input(inputs)?)?;
+		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
 		let partition_by = resolved.def().partition_by().to_vec();
@@ -94,7 +95,8 @@ impl FlowEngineInner {
 					partition_by,
 					self.runtime_context.clone(),
 				)
-				.with_ttl_eviction(ttl_eviction),
+				.with_ttl_eviction(ttl_eviction)
+				.with_input_layout(input_layout),
 			),
 		);
 		Ok(())
@@ -109,7 +111,7 @@ impl FlowEngineInner {
 		inputs: &[OperatorId],
 		view: ViewId,
 	) -> Result<(), ValueError> {
-		self.require_parent(flow.id, first_input(inputs)?)?;
+		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
 		let View::Queue(queue_view) = resolved.def() else {
@@ -119,13 +121,16 @@ impl FlowEngineInner {
 		let shape = self.catalog.get_or_create_queue_shape(&mut txn.reborrow(), &queue)?;
 		self.durable_sinks.insert(
 			(flow.id, operator_id),
-			Box::new(SinkQueueViewOperator::new(
-				operator_id,
-				resolved,
-				queue,
-				shape,
-				self.runtime_context.clone(),
-			)?),
+			Box::new(
+				SinkQueueViewOperator::new(
+					operator_id,
+					resolved,
+					queue,
+					shape,
+					self.runtime_context.clone(),
+				)?
+				.with_input_layout(input_layout),
+			),
 		);
 		Ok(())
 	}
@@ -141,7 +146,7 @@ impl FlowEngineInner {
 		view: ViewId,
 		key: SeriesKey,
 	) -> Result<(), ValueError> {
-		self.require_parent(flow.id, first_input(inputs)?)?;
+		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
 		let resolved = self.catalog.resolve_view(&mut txn.reborrow(), view)?;
 		let partition_by = resolved.def().partition_by().to_vec();
@@ -152,7 +157,8 @@ impl FlowEngineInner {
 			key.clone(),
 			partition_by,
 			self.runtime_context.clone(),
-		);
+		)
+		.with_input_layout(input_layout);
 		let boxed: BoxedDurableSink = match row_ttl {
 			Some(row_ttl) => Box::new(sink.with_row_ttl(row_ttl)),
 			None => Box::new(sink),

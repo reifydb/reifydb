@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
-use reifydb_value::value::{Value, column_view::FromColumnView, system_columns::column_view};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_testing_chaos::operator::subject::Subject;
+use reifydb_testing_flow::rows::row_values;
+use reifydb_value::value::{Value, try_from::TryFromValue};
 
 mod row_time;
 
@@ -34,10 +36,22 @@ mod plain_session;
 
 mod windowed_read_error;
 
-fn read<T: FromColumnView>((batch, row): (&RecordBatch, usize), name: &str) -> Option<T> {
-	column_view(batch, name).unwrap().and_then(|column| column.get_as::<T>(row).unwrap())
+fn output_layout(subject: &impl Subject) -> RowLayout {
+	subject.output_layout().expect("output layout").expect("the operator declares its output columns")
 }
 
-fn read_value((batch, row): (&RecordBatch, usize), name: &str) -> Option<Value> {
-	column_view(batch, name).unwrap().map(|column| column.get_value(row))
+fn read<T: TryFromValue>(
+	(layout, rows, row): (&RowLayout, &(impl AsRef<[Row]> + ?Sized), usize),
+	name: &str,
+) -> Option<T> {
+	match read_value((layout, rows, row), name)? {
+		Value::None {
+			..
+		} => None,
+		value => Some(T::try_from_value(&value).unwrap()),
+	}
+}
+
+fn read_value<R: AsRef<[Row]> + ?Sized>((layout, rows, row): (&RowLayout, &R, usize), name: &str) -> Option<Value> {
+	row_values(layout, rows.as_ref(), name).into_iter().nth(row)
 }

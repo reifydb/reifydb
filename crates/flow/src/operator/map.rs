@@ -3,22 +3,19 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use arrow_schema::{FieldRef, Schema, SchemaRef};
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	expression::{Expression, name::display_label},
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
-	value::{
-		batch::empty_batch,
-		column::factory::{column_reference, rename_keeping_tag, tag_label},
-	},
+	internal_err,
+	value::{batch::empty_batch, column::factory::tag_label},
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
@@ -36,7 +33,7 @@ use crate::{
 	context::FlowContext,
 	operator::{
 		dictionary::{BoundExpressions, BoundLiterals},
-		forward_system_columns, forwarded, schema_context, with_system_columns_of,
+		forwarded, project_rows, schema_context, schema_input_layout,
 	},
 	txn::Find,
 };
@@ -45,10 +42,9 @@ pub struct MapOperator {
 	parent_schema: Option<SchemaRef>,
 	decoded_schema: Option<SchemaRef>,
 	input_system: Vec<SystemColumn>,
+	input_layout: Option<RowLayout>,
 	operator: OperatorId,
 	expressions: BoundExpressions,
-	labels: Vec<String>,
-	references: Vec<Option<String>>,
 	routines: Routines,
 	runtime_context: RuntimeContext,
 	ctx: Arc<FlowContext>,
@@ -63,17 +59,13 @@ impl MapOperator {
 		runtime_context: RuntimeContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let labels = expressions.iter().map(|expr| display_label(expr).text().to_string()).collect();
-		let references = expressions.iter().map(column_reference).collect();
-
 		Ok(Self {
 			parent_schema,
 			decoded_schema: None,
 			input_system: Vec::new(),
+			input_layout: None,
 			operator,
 			expressions: BoundExpressions::new(expressions, true),
-			labels,
-			references,
 			routines,
 			runtime_context,
 			ctx,
@@ -82,6 +74,11 @@ impl MapOperator {
 
 	pub fn with_decoded_schema(mut self, decoded_schema: Option<SchemaRef>) -> Self {
 		self.decoded_schema = decoded_schema;
+		self
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
 		self
 	}
 
@@ -107,19 +104,22 @@ impl MapOperator {
 		Ok(Some(RowLayout::from_schema(&schema)?.with_system_columns(forwarded(&self.input_system))?))
 	}
 
-	#[instrument(name = "flow::operator::map::project", level = "trace", skip_all, fields(rows = columns.num_rows()))]
+	#[instrument(name = "flow::operator::map::project", level = "trace", skip_all, fields(rows = rows.len()))]
 	fn project<T: Find + ?Sized>(
 		&mut self,
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
-		columns: &RecordBatch,
+		input: Option<&RowLayout>,
+		rows: &[Row],
 		statement: &StatementContext,
-	) -> Result<RecordBatch, ValueError> {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
-			return Ok(empty_batch());
+	) -> Result<Vec<Row>, ValueError> {
+		if rows.is_empty() {
+			return Ok(Vec::new());
 		}
-
+		let Some(input) = input else {
+			return internal_err!("map {} has no input layout", self.operator.0);
+		};
+		let layout = rows_layout(input, rows)?;
 		let session = EvalContext {
 			params: &self.ctx.params,
 			symbols: &self.ctx.symbols,
@@ -132,25 +132,18 @@ impl MapOperator {
 			target: None,
 			take: None,
 		};
-		let (bound, lowered_expressions) = self.expressions.bind(txn, literals, columns)?;
-		let exec_ctx = session.with_eval(bound, row_count);
-
-		let mut result_columns = Vec::with_capacity(self.labels.len());
-
-		let evaluated =
-			ResolvedExpr::evaluate_each(&exec_ctx, &lowered_expressions.iter().collect::<Vec<_>>())?;
-		for ((evaluated_col, label), reference) in evaluated.into_iter().zip(&self.labels).zip(&self.references)
-		{
-			result_columns.push(rename_keeping_tag(
-				evaluated_col,
-				label,
-				reference
-					.as_deref()
-					.is_some_and(|name| columns.schema_ref().field_with_name(name).is_err()),
-			));
-		}
-
-		forward_system_columns(&with_system_columns_of(result_columns, columns)?)
+		self.expressions.bind(txn, literals, &layout, &session)?;
+		let bound =
+			self.expressions.rows(txn, literals.as_ref().expect("the literals were bound above"), rows)?;
+		project_rows(
+			&layout,
+			rows,
+			&bound,
+			self.expressions.exprs(),
+			false,
+			&forwarded(&self.input_system),
+			statement,
+		)
 	}
 }
 
@@ -198,6 +191,10 @@ impl MapOperator {
 	}
 
 	pub fn apply<T: Find + ?Sized>(&mut self, txn: &mut T, change: Change) -> Result<Change, ValueError> {
+		let input = match &self.input_layout {
+			Some(layout) => Some(layout.clone()),
+			None => schema_input_layout(self.parent_schema.as_ref(), &self.input_system)?,
+		};
 		let mut result = Vec::new();
 		let mut literals = None;
 		let statement = StatementContext {
@@ -210,9 +207,9 @@ impl MapOperator {
 					post,
 					..
 				} => {
-					let projected = self.project(txn, &mut literals, &post, &statement)?;
-
-					if projected.num_columns() > 0 {
+					let projected =
+						self.project(txn, &mut literals, input.as_ref(), &post, &statement)?;
+					if !projected.is_empty() {
 						result.push(Diff::insert(projected));
 					}
 				}
@@ -221,10 +218,11 @@ impl MapOperator {
 					post,
 					..
 				} => {
-					let projected_post = self.project(txn, &mut literals, &post, &statement)?;
-					let projected_pre = self.project(txn, &mut literals, &pre, &statement)?;
-
-					if projected_post.num_columns() > 0 {
+					let projected_post =
+						self.project(txn, &mut literals, input.as_ref(), &post, &statement)?;
+					let projected_pre =
+						self.project(txn, &mut literals, input.as_ref(), &pre, &statement)?;
+					if !projected_post.is_empty() {
 						result.push(Diff::update(projected_pre, projected_post));
 					}
 				}
@@ -232,8 +230,9 @@ impl MapOperator {
 					pre,
 					..
 				} => {
-					let projected_pre = self.project(txn, &mut literals, &pre, &statement)?;
-					if projected_pre.num_columns() > 0 {
+					let projected_pre =
+						self.project(txn, &mut literals, input.as_ref(), &pre, &statement)?;
+					if !projected_pre.is_empty() {
 						result.push(Diff::remove(projected_pre));
 					}
 				}

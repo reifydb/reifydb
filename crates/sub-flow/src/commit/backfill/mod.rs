@@ -8,8 +8,13 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::{Array, RecordBatch, TimestampNanosecondArray};
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{
+		layout::RowLayout,
+		view::{Row, RowSlot},
+	},
+};
 use reifydb_core::{
 	actors::pending::Pending,
 	common::{ChangeVersion, CommitVersion, SourceVersion},
@@ -28,7 +33,7 @@ use reifydb_core::{
 		operator::FlowCheckpoint,
 		store::WalkStep,
 	},
-	internal_err,
+	internal_err, internal_error,
 	key::{
 		ringbuffer::RingBufferMetadataKey,
 		row::{
@@ -46,6 +51,7 @@ use reifydb_flow_async::{
 	operator::InputOrder,
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction},
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_transaction::{
 	multi::{RangeScope, lease::VersionLeaseGuard},
@@ -53,10 +59,7 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		identity::IdentityId,
-		system_columns::{SystemColumn, require_updated_at, system_column},
-	},
+	value::{Value, datetime::DateTime, identity::IdentityId, system_columns::SystemColumn},
 };
 use reifydb_wal::lsn::Lsn;
 use rustc_hash::FxHashSet;
@@ -263,9 +266,9 @@ pub(crate) fn compute_unit_backfill(
 				Transaction::Query(&mut query),
 				&BTreeSet::from([*source]),
 				batch_size,
-				|_, mut change| {
+				|_, mut change, layout| {
 					change.version = ChangeVersion::from(version);
-					for piece in time_runs(change)? {
+					for piece in time_runs(change, layout)? {
 						process_unit(flow_engine, &mut txn, flow.id, &fed, vec![piece])?;
 					}
 					Ok(())
@@ -308,7 +311,7 @@ pub(crate) fn compute_unit_backfill(
 	Ok((slice, holds))
 }
 
-fn time_runs(change: Change) -> Result<Vec<Change>, ValueError> {
+fn time_runs(change: Change, layout: &RowLayout) -> Result<Vec<Change>, ValueError> {
 	let mut pieces = Vec::new();
 	for diff in change.diffs {
 		let Diff::Insert {
@@ -321,8 +324,28 @@ fn time_runs(change: Change) -> Result<Vec<Change>, ValueError> {
 				change.origin
 			);
 		};
-		for rows in equal_time_rows(&post)? {
-			let Some(changed_at) = require_updated_at(&rows)?.iter().copied().max() else {
+		if post.is_empty() {
+			continue;
+		}
+		let layout = rows_layout(layout, &post)?;
+		let updated_at = stamp_slot(&layout, SystemColumn::UpdatedAt).ok_or_else(|| {
+			internal_error!("system column {} is missing", SystemColumn::UpdatedAt.name())
+		})?;
+		for (start, end) in equal_time_rows(&layout, &post) {
+			let rows = post[start..end].to_vec();
+			let Some(changed_at) = rows
+				.iter()
+				.map(|row| match row.value(updated_at) {
+					Value::DateTime(at) => Ok(at),
+					Value::None {
+						..
+					} => Ok(DateTime::default()),
+					other => internal_err!("system column #updated_at holds {:?}", other),
+				})
+				.collect::<Result<Vec<_>, ValueError>>()?
+				.into_iter()
+				.max()
+			else {
 				return internal_err!(
 					"a snapshot run from {:?} has no updated_at stamps",
 					change.origin
@@ -331,7 +354,7 @@ fn time_runs(change: Change) -> Result<Vec<Change>, ValueError> {
 			pieces.push(Change {
 				origin: change.origin.clone(),
 				diffs: smallvec![Diff::Insert {
-					post: rows,
+					post: rows.into(),
 					origin: origin.clone(),
 				}],
 				version: change.version,
@@ -342,27 +365,24 @@ fn time_runs(change: Change) -> Result<Vec<Change>, ValueError> {
 	Ok(pieces)
 }
 
-fn equal_time_rows(post: &RecordBatch) -> Result<Vec<RecordBatch>, ValueError> {
-	let Some(column) = system_column(post, SystemColumn::Time) else {
-		return Ok(vec![post.clone()]);
+fn stamp_slot(layout: &RowLayout, column: SystemColumn) -> Option<RowSlot> {
+	layout.columns().iter().find(|found| found.name == column.name()).map(|found| found.slot)
+}
+
+fn equal_time_rows(layout: &RowLayout, post: &[Row]) -> Vec<(usize, usize)> {
+	let Some(time) = stamp_slot(layout, SystemColumn::Time) else {
+		return vec![(0, post.len())];
 	};
-	let Some(times) = column.as_any().downcast_ref::<TimestampNanosecondArray>() else {
-		return internal_err!(
-			"system column {} holds arrow type {}",
-			SystemColumn::Time.name(),
-			column.data_type()
-		);
-	};
-	let at = |row: usize| times.is_valid(row).then(|| times.value(row));
+	let at = |row: usize| post[row].value(time);
 	let mut runs = Vec::new();
 	let mut start = 0;
-	for row in 1..=post.num_rows() {
-		if row == post.num_rows() || at(row) != at(start) {
-			runs.push(post.slice(start, row - start));
+	for row in 1..=post.len() {
+		if row == post.len() || at(row) != at(start) {
+			runs.push((start, row));
 			start = row;
 		}
 	}
-	Ok(runs)
+	runs
 }
 
 fn clear_views(

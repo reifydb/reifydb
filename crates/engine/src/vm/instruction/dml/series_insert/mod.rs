@@ -7,8 +7,6 @@ pub(crate) mod variant_tag;
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_codec::row::{bytes::EncodedBytes, series::EncodedSeriesRowBuilder, shape::RowShape};
 use reifydb_core::{
 	error::diagnostic::{
@@ -26,7 +24,7 @@ use reifydb_core::{
 		resolved::buffer::ResolvedSeries,
 	},
 	key::any::TaggedKey,
-	value::column::{builder::ColumnBuilder, write::check_digest_write_type},
+	value::column::write::check_digest_write_type,
 };
 use reifydb_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql::nodes::mutate::InsertSeriesNode;
@@ -169,10 +167,7 @@ pub(crate) fn insert_series(
 			});
 		}
 	}
-	let emitted = match wants_diff && !cast.is_empty() {
-		true => Some(emitted_columns(&series, &cast, key_index)?),
-		false => None,
-	};
+	let emitted = wants_diff && !cast.is_empty();
 	intern_dictionary_columns(&services.catalog, txn, pipeline.columns, pipeline.series_key, &mut cast)?;
 
 	let mut metadata: HashMap<Partition, SeriesPartitionMetadata> = HashMap::new();
@@ -181,7 +176,7 @@ pub(crate) fn insert_series(
 	let mut storage_keys: Vec<TaggedKey> = Vec::new();
 	let mut partitions: Vec<Partition> = Vec::new();
 	let mut row_numbers: Vec<RowNumber> = Vec::new();
-	let mut changed: Option<Vec<(FieldRef, ArrayRef)>> = None;
+	let mut changed = false;
 	if !cast.is_empty() {
 		let mut keys: Vec<Option<u64>> = (0..cast.len())
 			.map(|row| match key_index {
@@ -227,12 +222,7 @@ pub(crate) fn insert_series(
 			}
 			builders.push(builder);
 		}
-		if let Some(emitted) = emitted {
-			let mut columns = Vec::with_capacity(1 + emitted.len());
-			columns.push(series.key_column_data(assigned.keys));
-			columns.extend(emitted);
-			changed = Some(columns);
-		}
+		changed = emitted;
 		storage_keys = assigned.storage;
 		row_numbers = assigned.row_numbers;
 		partitions = batch.rows;
@@ -251,8 +241,8 @@ pub(crate) fn insert_series(
 	if !written.is_empty() {
 		txn.touch_flow_object(object);
 	}
-	if let Some(changed) = changed {
-		track_series_insert_flow_change(txn, &series, changed, &row_numbers, &written)?;
+	if changed {
+		track_series_insert_flow_change(txn, &series, &shape, &row_numbers, &written);
 	}
 	let returned_rows: Vec<(RowNumber, EncodedBytes)> = match has_returning {
 		true => row_numbers.iter().copied().zip(written.iter().cloned()).collect(),
@@ -281,25 +271,6 @@ pub(crate) fn insert_series(
 		returned_rows,
 		caller,
 	)
-}
-
-fn emitted_columns(
-	series: &Series,
-	cast: &CastRows,
-	key_index: Option<usize>,
-) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
-	let mut emitted = Vec::with_capacity(series.columns.len());
-	for (index, column) in series.columns.iter().enumerate() {
-		if Some(index) == key_index {
-			continue;
-		}
-		let mut builder = ColumnBuilder::with_capacity(column.constraint.get_type(), cast.len());
-		for row in 0..cast.len() {
-			builder.push_value(cast.value(row, index).clone());
-		}
-		emitted.push(builder.finish(&column.name));
-	}
-	Ok(emitted)
 }
 
 #[inline]

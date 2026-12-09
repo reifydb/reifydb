@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use arrow_schema::SchemaRef;
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::{
 	common::JoinType,
 	expression::Expression,
@@ -14,8 +14,7 @@ use reifydb_core::{
 	operator_with::Emit,
 	row::JoinPick,
 };
-use reifydb_evaluate::tree::ResolvedExpr;
-use reifydb_flow::{context::FlowContext, operator::source::schema_sumtypes};
+use reifydb_flow::context::FlowContext;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
@@ -23,15 +22,12 @@ use reifydb_value::{
 	util::hash::Hash128,
 	value::{
 		datetime::DateTime, dictionary::DictionaryId, duration::Duration, row_number::RowNumber,
-		sumtype::SumTypeId, system_columns::SystemColumn,
+		system_columns::SystemColumn,
 	},
 };
 
 use super::{
-	column::{JoinedColumnsBuilder, JoinedColumnsCache, SequenceColumn},
-	kept::dictionary_columns,
-	state::JoinSide,
-	strategy::JoinStrategy,
+	column::JoinedRowsCache, kept::dictionary_columns, rows::KeyRead, state::JoinSide, strategy::JoinStrategy,
 };
 use crate::{
 	error::FlowAsyncError,
@@ -98,13 +94,15 @@ pub struct JoinOperator {
 	strategy: JoinStrategy,
 	left_node: OperatorId,
 	right_node: OperatorId,
-	lowered_left_exprs: Vec<ResolvedExpr>,
-	lowered_right_exprs: Vec<ResolvedExpr>,
+	left_exprs: Vec<Expression>,
+	right_exprs: Vec<Expression>,
+	bound: RefCell<Vec<(JoinSide, RowLayout, Arc<Vec<KeyRead>>)>>,
 	alias: Option<String>,
 	left_schema: SchemaRef,
 	right_schema: SchemaRef,
 	left_system: Vec<SystemColumn>,
-	output_sumtypes: HashMap<String, SumTypeId>,
+	left_layout: Option<RowLayout>,
+	right_layout: Option<RowLayout>,
 	left_kept: Vec<(String, DictionaryId)>,
 	right_kept: Vec<(String, DictionaryId)>,
 	routines: Routines,
@@ -112,6 +110,7 @@ pub struct JoinOperator {
 	statement: StatementContext,
 	pub(crate) emit: Emit,
 	natural: bool,
+	join_type: JoinType,
 	pub(crate) pick: Option<JoinPick>,
 	left_drop: Option<Duration>,
 	right_drop: Option<Duration>,
@@ -120,7 +119,7 @@ pub struct JoinOperator {
 	ctx: Arc<FlowContext>,
 	forget_pass_fires: Counter,
 	forget: JoinForgetIndex,
-	columns: JoinedColumnsCache,
+	columns: JoinedRowsCache,
 	sealed_inserts: DropCounter,
 	sealed_updates: DropCounter,
 	sealed_removes: DropCounter,
@@ -157,28 +156,23 @@ impl JoinOperator {
 		let left_kept = dictionary_columns(&left_schema)?.into_iter().collect();
 		let right_kept = dictionary_columns(&right_schema)?.into_iter().collect();
 
-		let output_sumtypes = schema_sumtypes(
-			&JoinedColumnsBuilder::new(&left_schema, &right_schema, &alias, natural, SequenceColumn::Drop)
-				.schema(&left_schema, &right_schema),
-		)?;
-		let lowered_left_exprs: Vec<ResolvedExpr> =
-			left_exprs.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
-
-		let lowered_right_exprs: Vec<ResolvedExpr> =
-			right_exprs.iter().map(|e| ResolvedExpr::new(e.clone())).collect();
-
+		let left_layout = Some(RowLayout::from_schema(&left_schema)?);
+		let right_layout = Some(RowLayout::from_schema(&right_schema)?);
 		Ok(Self {
 			operator,
 			strategy,
 			left_node,
 			right_node,
-			lowered_left_exprs,
-			lowered_right_exprs,
-			columns: JoinedColumnsCache::new(alias.clone(), natural, SequenceColumn::Drop),
+			left_exprs,
+			right_exprs,
+			bound: RefCell::new(Vec::new()),
+			columns: JoinedRowsCache::new(alias.clone(), natural),
 			alias,
 			left_schema,
 			right_schema,
 			left_system: Vec::new(),
+			left_layout,
+			right_layout,
 			left_kept,
 			right_kept,
 			routines,
@@ -188,6 +182,7 @@ impl JoinOperator {
 			runtime_context,
 			emit,
 			natural,
+			join_type,
 			pick,
 			left_drop: left_forget,
 			right_drop: right_forget,
@@ -199,7 +194,6 @@ impl JoinOperator {
 				"Join forget pass timer fires",
 			),
 			forget: JoinForgetIndex::default(),
-			output_sumtypes,
 			sealed_inserts: DropCounter::new(operator, SEALED_INSERTS),
 			sealed_updates: DropCounter::new(operator, SEALED_UPDATES),
 			sealed_removes: DropCounter::new(operator, SEALED_REMOVES),
@@ -208,6 +202,12 @@ impl JoinOperator {
 
 	pub fn with_left_system(mut self, left_system: Vec<SystemColumn>) -> Self {
 		self.left_system = left_system;
+		self
+	}
+
+	pub fn with_input_layouts(mut self, left: Option<RowLayout>, right: Option<RowLayout>) -> Self {
+		self.left_layout = left;
+		self.right_layout = right;
 		self
 	}
 
@@ -231,10 +231,10 @@ impl JoinOperator {
 		}
 	}
 
-	fn lowered_exprs_of(&self, side: JoinSide) -> &[ResolvedExpr] {
+	fn exprs_of(&self, side: JoinSide) -> &[Expression] {
 		match side {
-			JoinSide::Left => &self.lowered_left_exprs,
-			JoinSide::Right => &self.lowered_right_exprs,
+			JoinSide::Left => &self.left_exprs,
+			JoinSide::Right => &self.right_exprs,
 		}
 	}
 

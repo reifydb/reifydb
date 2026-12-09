@@ -8,27 +8,33 @@ use std::{
 };
 
 use arrow_array::{Array, LargeStringArray, RecordBatch, UInt8Array};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
+};
 use reifydb_core::{
 	interface::{
 		catalog::{flow::OperatorId, id::subscription::SubscriptionId},
 		change::{Change, Diff},
 		flow::OperatorCapability,
 	},
-	internal_error,
+	internal_err, internal_error,
 	metrics::heap::HeapSize,
-	value::batch::{batch_with, select::take_rows},
+	value::batch::batch_with,
 };
 use reifydb_flow::operator::source::decode_change;
 use reifydb_flow_async::operator::{HostOperator, host::HostContext};
 use reifydb_macro::operator_state;
+use reifydb_routine_abi::value_call::{collect_batch, rows_layout};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
 	value::{
+		Value,
 		diff_type::DiffType,
 		row_number::RowNumber,
 		sumtype::SumTypeId,
-		system_columns::{SystemColumn, keep_system_columns, require_row_numbers},
+		system_columns::{SystemColumn, system_column},
 		value_type::{
 			ValueType,
 			field::{FieldType, from_field, to_field},
@@ -107,6 +113,7 @@ pub struct EphemeralSinkPlan {
 pub struct EphemeralSinkSubscriptionOperator {
 	plan: Arc<EphemeralSinkPlan>,
 	state: DeliveredState,
+	input_layout: Option<RowLayout>,
 }
 
 impl EphemeralSinkSubscriptionOperator {
@@ -128,16 +135,32 @@ impl EphemeralSinkSubscriptionOperator {
 				delivery,
 			}),
 			state: DeliveredState::default(),
+			input_layout: None,
 		}
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
 	}
 }
 
 impl EphemeralSinkPlan {
-	fn stage(&self, batch: &RecordBatch, op: DiffType) -> Result<(), ValueError> {
-		let batch = self.names.apply(keep_system_columns(batch, &self.keep)?)?;
+	fn stage(&self, layout: &RowLayout, rows: &[Row], op: DiffType) -> Result<(), ValueError> {
+		let kept = RowLayout::new(
+			layout.columns()
+				.iter()
+				.filter(|column| {
+					SystemColumn::from_name(&column.name)
+						.is_none_or(|system| self.keep.contains(&system))
+				})
+				.cloned()
+				.collect(),
+		);
+		let batch = self.names.apply(collect_batch(&kept, rows)?)?;
 		reifydb_assertions! {
 			assert!(
-				batch.num_rows() == 0 || reifydb_value::value::system_columns::system_column(&batch, SystemColumn::RowNumbers).is_some(),
+				batch.num_rows() == 0 || system_column(&batch, SystemColumn::RowNumbers).is_some(),
 				"a staged change batch carries no row numbers for {} rows, so a subscriber could not \
 				 identify which entity changed and would leak or drop rows",
 				batch.num_rows()
@@ -148,11 +171,26 @@ impl EphemeralSinkPlan {
 	}
 }
 
-fn staged_row_numbers(batch: &RecordBatch) -> Result<&[RowNumber], ValueError> {
-	if batch.num_rows() == 0 {
-		return Ok(&[]);
+fn staged_row_numbers(layout: &RowLayout, rows: &[Row]) -> Result<Vec<RowNumber>, ValueError> {
+	if rows.is_empty() {
+		return Ok(Vec::new());
 	}
-	require_row_numbers(batch)
+	let slot: RowSlot = layout
+		.columns()
+		.iter()
+		.find(|column| column.name == SystemColumn::RowNumbers.name())
+		.map(|column| column.slot)
+		.ok_or_else(|| internal_error!("system column {} is missing", SystemColumn::RowNumbers.name()))?;
+	rows.iter()
+		.map(|row| match row.value(slot) {
+			Value::Uint64(number) => Ok(RowNumber(number)),
+			other => Err(internal_error!("system column #row_number holds {:?}", other)),
+		})
+		.collect()
+}
+
+fn pick(rows: &[Row], indices: &[usize]) -> Vec<Row> {
+	indices.iter().map(|&index| rows[index].clone()).collect()
 }
 
 impl HostOperator for EphemeralSinkSubscriptionOperator {
@@ -165,7 +203,13 @@ impl HostOperator for EphemeralSinkSubscriptionOperator {
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		let change = decode_change(host, change)?;
+		let empty = RowLayout::empty();
+		let input = match &self.input_layout {
+			Some(layout) => layout,
+			None if change.diffs.is_empty() => &empty,
+			None => return internal_err!("subscription sink {} has no input layout", self.plan.operator.0),
+		};
+		let (layout, change) = decode_change(host, input, change)?;
 		let plan = self.plan.clone();
 		let state = &mut self.state;
 
@@ -174,16 +218,20 @@ impl HostOperator for EphemeralSinkSubscriptionOperator {
 				Diff::Insert {
 					post,
 					..
-				} => plan.apply_insert(state, post)?,
+				} => plan.apply_insert(state, &rows_layout(&layout, post)?, post)?,
 				Diff::Update {
 					pre,
 					post,
 					..
-				} => plan.apply_update(state, pre, post)?,
+				} => plan.apply_update(
+					state,
+					(&rows_layout(&layout, pre)?, pre),
+					(&rows_layout(&layout, post)?, post),
+				)?,
 				Diff::Remove {
 					pre,
 					..
-				} => plan.apply_remove(state, pre)?,
+				} => plan.apply_remove(state, &rows_layout(&layout, pre)?, pre)?,
 			}
 		}
 
@@ -192,9 +240,9 @@ impl HostOperator for EphemeralSinkSubscriptionOperator {
 }
 
 impl EphemeralSinkPlan {
-	fn apply_insert(&self, state: &mut DeliveredState, post: &RecordBatch) -> Result<(), ValueError> {
-		let row_count = post.num_rows();
-		let post_row_numbers = staged_row_numbers(post)?;
+	fn apply_insert(&self, state: &mut DeliveredState, layout: &RowLayout, post: &[Row]) -> Result<(), ValueError> {
+		let row_count = post.len();
+		let post_row_numbers = staged_row_numbers(layout, post)?;
 		let mut new_indices: Vec<usize> = Vec::with_capacity(row_count);
 		for (row_idx, &row_number) in post_row_numbers.iter().enumerate().take(row_count) {
 			if state.rows.insert(row_number) {
@@ -210,10 +258,9 @@ impl EphemeralSinkPlan {
 			);
 		}
 		if new_indices.len() == row_count {
-			self.stage(post, DiffType::Insert)?;
+			self.stage(layout, post, DiffType::Insert)?;
 		} else if !new_indices.is_empty() {
-			let sub_post = take_rows(post, &new_indices)?;
-			self.stage(&sub_post, DiffType::Insert)?;
+			self.stage(layout, &pick(post, &new_indices), DiffType::Insert)?;
 		}
 		Ok(())
 	}
@@ -221,12 +268,12 @@ impl EphemeralSinkPlan {
 	fn apply_update(
 		&self,
 		state: &mut DeliveredState,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		(pre_layout, pre): (&RowLayout, &[Row]),
+		(layout, post): (&RowLayout, &[Row]),
 	) -> Result<(), ValueError> {
-		let row_count = post.num_rows();
-		let pre_row_numbers = staged_row_numbers(pre)?;
-		let post_row_numbers = staged_row_numbers(post)?;
+		let row_count = post.len();
+		let pre_row_numbers = staged_row_numbers(pre_layout, pre)?;
+		let post_row_numbers = staged_row_numbers(layout, post)?;
 		let mut update_indices: Vec<usize> = Vec::new();
 		let mut insert_indices: Vec<usize> = Vec::new();
 		for row_idx in 0..row_count {
@@ -260,19 +307,17 @@ impl EphemeralSinkPlan {
 			);
 		}
 		if !update_indices.is_empty() {
-			let sub_post = take_rows(post, &update_indices)?;
-			self.stage(&sub_post, DiffType::Update)?;
+			self.stage(layout, &pick(post, &update_indices), DiffType::Update)?;
 		}
 		if !insert_indices.is_empty() {
-			let sub_post = take_rows(post, &insert_indices)?;
-			self.stage(&sub_post, DiffType::Insert)?;
+			self.stage(layout, &pick(post, &insert_indices), DiffType::Insert)?;
 		}
 		Ok(())
 	}
 
-	fn apply_remove(&self, state: &mut DeliveredState, pre: &RecordBatch) -> Result<(), ValueError> {
-		let row_count = pre.num_rows();
-		let pre_row_numbers = staged_row_numbers(pre)?;
+	fn apply_remove(&self, state: &mut DeliveredState, layout: &RowLayout, pre: &[Row]) -> Result<(), ValueError> {
+		let row_count = pre.len();
+		let pre_row_numbers = staged_row_numbers(layout, pre)?;
 		let mut remove_indices: Vec<usize> = Vec::new();
 		for (row_idx, pre_rn) in pre_row_numbers.iter().enumerate().take(row_count) {
 			if state.rows.remove(pre_rn) {
@@ -280,8 +325,7 @@ impl EphemeralSinkPlan {
 			}
 		}
 		if !remove_indices.is_empty() {
-			let sub_pre = take_rows(pre, &remove_indices)?;
-			self.stage(&sub_pre, DiffType::Remove)?;
+			self.stage(layout, &pick(pre, &remove_indices), DiffType::Remove)?;
 		}
 		Ok(())
 	}

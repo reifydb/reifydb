@@ -3,18 +3,12 @@
 
 use std::{cell::RefCell, iter::repeat_n, sync::Arc};
 
-use arrow_array::{Array, ArrayRef, RecordBatch, UInt64Array, new_null_array};
-use arrow_schema::{Field, FieldRef, Schema, SchemaRef};
-use reifydb_core::value::{
-	batch::{
-		batch,
-		select::{take_rows, take_rows_or_none},
-	},
-	column::{
-		builder::ColumnBuilder,
-		factory::{none, rename},
-	},
+use arrow_schema::Schema;
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowSlot},
 };
+use reifydb_core::common::JoinType;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
@@ -22,191 +16,234 @@ use reifydb_value::{
 		Value,
 		datetime::DateTime,
 		row_number::RowNumber,
-		system_columns::{SystemColumn, is_system_field, system_column, system_field, user_columns},
-		value_type::field::from_field,
+		system_columns::{SystemColumn, is_system_field},
+		value_type::{
+			ValueType,
+			field::{FieldType, from_field},
+		},
 	},
 };
+use smallvec::SmallVec;
 
-use crate::operator::{row_times, time_column};
+use crate::operator::{
+	join::rows::SideRows,
+	take::{none_of, system_slot},
+};
+
+fn right_names(left: &[&str], right: &[&str], alias: &Option<String>, natural: bool) -> Vec<(usize, String)> {
+	let alias = alias.as_deref().unwrap_or("other");
+	let mut all_names: Vec<String> = left.iter().map(|name| name.to_string()).collect();
+	let mut named = Vec::with_capacity(right.len());
+	for (idx, name) in right.iter().enumerate() {
+		if natural && left.contains(name) {
+			continue;
+		}
+		let prefixed = format!("{}_{}", alias, name);
+		let mut final_name = prefixed.clone();
+		if all_names.contains(&final_name) {
+			let mut counter = 2;
+			loop {
+				let candidate = format!("{}_{}", prefixed, counter);
+				if !all_names.contains(&candidate) {
+					final_name = candidate;
+					break;
+				}
+				counter += 1;
+			}
+		}
+		all_names.push(final_name.clone());
+		named.push((idx, final_name));
+	}
+	named
+}
+
+pub(crate) fn joined_layout(
+	left: &Schema,
+	right: &Schema,
+	alias: &Option<String>,
+	natural: bool,
+	join_type: JoinType,
+	system: impl IntoIterator<Item = SystemColumn>,
+) -> Result<RowLayout, ValueError> {
+	let left_fields: Vec<_> = left.fields().iter().filter(|field| !is_system_field(field)).collect();
+	let right_fields: Vec<_> = right.fields().iter().filter(|field| !is_system_field(field)).collect();
+	let left_names: Vec<&str> = left_fields.iter().map(|field| field.name().as_str()).collect();
+	let right_names_of: Vec<&str> = right_fields.iter().map(|field| field.name().as_str()).collect();
+	let mut columns = Vec::with_capacity(left_fields.len() + right_fields.len());
+	for field in &left_fields {
+		columns.push((field.name().clone(), from_field(field)?));
+	}
+	for (idx, name) in right_names(&left_names, &right_names_of, alias, natural) {
+		let field_type = from_field(right_fields[idx])?;
+		columns.push((
+			name,
+			match join_type {
+				JoinType::Left => optional(field_type),
+				JoinType::Inner => field_type,
+			},
+		));
+	}
+	RowLayout::overlay(columns)?.with_system_columns(system)
+}
+
+fn optional(field_type: FieldType) -> FieldType {
+	FieldType {
+		value_type: field_type.value_type.clone().map(|value_type| match value_type {
+			ValueType::Option(_) => value_type,
+			bare => ValueType::Option(Box::new(bare)),
+		}),
+		..field_type
+	}
+}
+
+#[derive(Clone, Copy)]
+enum Pick {
+	Left(RowSlot),
+	Right(RowSlot),
+	Number,
+	Time(RowSlot),
+	None,
+}
 
 struct CachedBuilder {
-	left: SchemaRef,
-	right: SchemaRef,
-	builder: Arc<JoinedColumnsBuilder>,
+	left: RowLayout,
+	right: Option<RowLayout>,
+	builder: Arc<JoinedRowsBuilder>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SequenceColumn {
-	Forward,
-	Drop,
-}
-
-pub(crate) struct JoinedColumnsCache {
+pub(crate) struct JoinedRowsCache {
 	alias: Option<String>,
 	natural: bool,
-	sequence: SequenceColumn,
 	builders: RefCell<Vec<CachedBuilder>>,
 }
 
-impl JoinedColumnsCache {
-	pub(crate) fn new(alias: Option<String>, natural: bool, sequence: SequenceColumn) -> Self {
+impl JoinedRowsCache {
+	pub(crate) fn new(alias: Option<String>, natural: bool) -> Self {
 		Self {
 			alias,
 			natural,
-			sequence,
 			builders: RefCell::new(Vec::new()),
 		}
 	}
 
-	pub(crate) fn builder(&self, left: &SchemaRef, right: &SchemaRef) -> Arc<JoinedColumnsBuilder> {
+	pub(crate) fn builder(
+		&self,
+		output: impl FnOnce() -> Result<RowLayout, ValueError>,
+		left: &RowLayout,
+		right: Option<&RowLayout>,
+	) -> Result<Arc<JoinedRowsBuilder>, ValueError> {
 		let mut builders = self.builders.borrow_mut();
-		if let Some(cached) = builders
-			.iter()
-			.find(|cached| same_schema(&cached.left, left) && same_schema(&cached.right, right))
+		if let Some(cached) =
+			builders.iter().find(|cached| cached.left == *left && cached.right.as_ref() == right)
 		{
-			return cached.builder.clone();
+			return Ok(cached.builder.clone());
 		}
-		let builder =
-			Arc::new(JoinedColumnsBuilder::new(left, right, &self.alias, self.natural, self.sequence));
+		let builder = Arc::new(JoinedRowsBuilder::new(&output()?, left, right, &self.alias, self.natural));
 		builders.push(CachedBuilder {
 			left: left.clone(),
-			right: right.clone(),
+			right: right.cloned(),
 			builder: builder.clone(),
 		});
-		builder
+		Ok(builder)
 	}
 }
 
-fn same_schema(cached: &SchemaRef, schema: &SchemaRef) -> bool {
-	Arc::ptr_eq(cached, schema) || cached == schema
+pub(crate) struct JoinedRowsBuilder {
+	output: RowLayout,
+	picks: Vec<Pick>,
 }
 
-pub(crate) struct JoinedColumnsBuilder {
-	right_column_names: Vec<String>,
-
-	included_right_cols: Vec<usize>,
-
-	sequence: SequenceColumn,
-}
-
-impl JoinedColumnsBuilder {
-	pub(crate) fn new(
-		left: &Schema,
-		right: &Schema,
+impl JoinedRowsBuilder {
+	fn new(
+		output: &RowLayout,
+		left: &RowLayout,
+		right: Option<&RowLayout>,
 		alias: &Option<String>,
 		natural: bool,
-		sequence: SequenceColumn,
 	) -> Self {
-		let left_names: Vec<String> = left
-			.fields()
+		let left_names: Vec<&str> = left.user_columns().map(|column| column.name.as_str()).collect();
+		let right_columns: Vec<_> = right.map(|right| right.user_columns().collect()).unwrap_or_default();
+		let right_names_of: Vec<&str> = right_columns.iter().map(|column| column.name.as_str()).collect();
+		let named = right_names(&left_names, &right_names_of, alias, natural);
+		let picks = output
+			.columns()
 			.iter()
-			.filter(|field| !is_system_field(field))
-			.map(|field| field.name().clone())
+			.map(|column| match SystemColumn::from_name(&column.name) {
+				Some(SystemColumn::RowNumbers) => Pick::Number,
+				Some(SystemColumn::Time) => match system_slot(left, SystemColumn::Time) {
+					Some(slot) => Pick::Time(slot),
+					None => Pick::None,
+				},
+				Some(other) => match system_slot(left, other) {
+					Some(slot) => Pick::Left(slot),
+					None => Pick::None,
+				},
+				None => match left.user_columns().find(|found| found.name == column.name) {
+					Some(found) => Pick::Left(found.slot),
+					None => match named.iter().find(|(_, name)| *name == column.name) {
+						Some((idx, _)) => Pick::Right(right_columns[*idx].slot),
+						None => Pick::None,
+					},
+				},
+			})
 			.collect();
-
-		let alias_str = alias.as_deref().unwrap_or("other");
-		let mut right_column_names = Vec::with_capacity(right.fields().len());
-		let mut included_right_cols = Vec::with_capacity(right.fields().len());
-		let mut all_names = left_names.clone();
-
-		for (idx, field) in right.fields().iter().enumerate() {
-			if is_system_field(field) {
-				continue;
-			}
-			let col_name = field.name().as_str();
-
-			if natural && left_names.iter().any(|ln| ln.as_str() == col_name) {
-				continue;
-			}
-
-			let prefixed_name = format!("{}_{}", alias_str, col_name);
-
-			let mut final_name = prefixed_name.clone();
-			if all_names.contains(&final_name) {
-				let mut counter = 2;
-				loop {
-					let candidate = format!("{}_{}", prefixed_name, counter);
-					if !all_names.contains(&candidate) {
-						final_name = candidate;
-						break;
-					}
-					counter += 1;
-				}
-			}
-
-			all_names.push(final_name.clone());
-			right_column_names.push(final_name);
-			included_right_cols.push(idx);
-		}
-
 		Self {
-			right_column_names,
-			included_right_cols,
-			sequence,
+			output: output.clone(),
+			picks,
 		}
-	}
-
-	pub(crate) fn schema(&self, left: &Schema, right: &Schema) -> SchemaRef {
-		let mut fields: Vec<FieldRef> =
-			left.fields().iter().filter(|field| !is_system_field(field)).cloned().collect();
-		fields.extend(self
-			.included_right_cols
-			.iter()
-			.zip(self.right_column_names.iter())
-			.map(|(&idx, name)| Arc::new(right.field(idx).clone().with_name(name))));
-		Arc::new(Schema::new(fields))
 	}
 
 	pub(crate) fn join_one_to_many(
 		&self,
 		row_numbers: &[RowNumber],
-		left: &RecordBatch,
+		left: &SideRows,
 		left_idx: usize,
-		right: &RecordBatch,
-	) -> Result<RecordBatch, ValueError> {
+		right: &SideRows,
+	) -> Result<Vec<Row>, ValueError> {
 		let right_count = right.num_rows();
 		reifydb_assertions! {
 			assert_eq!(row_numbers.len(), right_count, "row_numbers must match right row count");
 		}
-
 		let left_rows = vec![left_idx; right_count];
-		self.assemble(row_numbers, left, &left_rows, self.right_columns(right), row_times(right)?)
+		let right_rows: Vec<Option<usize>> = (0..right_count).map(Some).collect();
+		Ok(self.assemble(row_numbers, left, &left_rows, Some((right, &right_rows)), &right.times()))
 	}
 
 	pub(crate) fn join_many_to_one(
 		&self,
 		row_numbers: &[RowNumber],
-		left: &RecordBatch,
-		right: &RecordBatch,
+		left: &SideRows,
+		right: &SideRows,
 		right_idx: usize,
-	) -> Result<RecordBatch, ValueError> {
+	) -> Result<Vec<Row>, ValueError> {
 		let left_count = left.num_rows();
 		reifydb_assertions! {
 			assert_eq!(row_numbers.len(), left_count, "row_numbers must match left row count");
 		}
-
 		let left_rows: Vec<usize> = (0..left_count).collect();
-		let right_rows = vec![right_idx; left_count];
-		let right_time = row_times(right)?.get(right_idx).copied().flatten();
-		let right_columns = self.right_columns(&take_rows(right, &right_rows)?);
-		self.assemble(row_numbers, left, &left_rows, right_columns, vec![right_time; left_count])
+		let right_rows = vec![Some(right_idx); left_count];
+		let right_time = right.times().get(right_idx).copied().flatten();
+		Ok(self.assemble(
+			row_numbers,
+			left,
+			&left_rows,
+			Some((right, &right_rows)),
+			&vec![right_time; left_count],
+		))
 	}
 
-	pub(crate) fn retain_rows(columns: &RecordBatch, keep: &[usize]) -> Result<RecordBatch, ValueError> {
-		if keep.len() == columns.num_rows() {
-			return Ok(columns.clone());
-		}
-		take_rows(columns, keep)
+	pub(crate) fn retain_rows(rows: &[Row], keep: &[usize]) -> Vec<Row> {
+		keep.iter().map(|&index| rows[index].clone()).collect()
 	}
 
 	pub(crate) fn join_cartesian(
 		&self,
 		row_numbers: &[RowNumber],
-		left: &RecordBatch,
+		left: &SideRows,
 		left_indices: &[usize],
-		right: &RecordBatch,
+		right: &SideRows,
 		right_indices: &[usize],
-	) -> Result<RecordBatch, ValueError> {
+	) -> Result<Vec<Row>, ValueError> {
 		let right_count = right_indices.len();
 		reifydb_assertions! {
 			assert_eq!(
@@ -215,162 +252,113 @@ impl JoinedColumnsBuilder {
 				"row_numbers must match cartesian product size"
 			);
 		}
-
-		let right_times = row_times(right)?;
-		if let [right_idx] = right_indices {
-			let left_count = left_indices.len();
-			let time = right_times.get(*right_idx).copied().flatten();
-			let right_columns = self.right_columns(&gather(right, &vec![*right_idx; left_count])?);
-			return self.assemble(row_numbers, left, left_indices, right_columns, vec![time; left_count]);
-		}
+		let right_times = right.times();
 		let left_rows: Vec<usize> =
 			left_indices.iter().flat_map(|&left_idx| repeat_n(left_idx, right_count)).collect();
-		let right_rows: Vec<usize> = left_indices.iter().flat_map(|_| right_indices.iter().copied()).collect();
-		let times = right_rows.iter().map(|&right_idx| right_times.get(right_idx).copied().flatten()).collect();
-		let right_columns = self.right_columns(&gather(right, &right_rows)?);
-		self.assemble(row_numbers, left, &left_rows, right_columns, times)
+		let right_rows: Vec<Option<usize>> =
+			left_indices.iter().flat_map(|_| right_indices.iter().map(|&idx| Some(idx))).collect();
+		let times: Vec<Option<DateTime>> = right_rows
+			.iter()
+			.map(|row| row.and_then(|row| right_times.get(row).copied().flatten()))
+			.collect();
+		Ok(self.assemble(row_numbers, left, &left_rows, Some((right, &right_rows)), &times))
 	}
 
 	pub(crate) fn join_pairs(
 		&self,
 		row_numbers: &[RowNumber],
-		left: &RecordBatch,
+		left: &SideRows,
 		left_indices: &[usize],
-		right: &RecordBatch,
+		right: &SideRows,
 		right_indices: &[usize],
-	) -> Result<RecordBatch, ValueError> {
+	) -> Result<Vec<Row>, ValueError> {
 		reifydb_assertions! {
 			assert_eq!(left_indices.len(), right_indices.len(), "every left row pairs with exactly one right row");
 			assert_eq!(row_numbers.len(), left_indices.len(), "row_numbers must match pair count");
 		}
-
-		let right_columns = self.right_columns(&gather(right, right_indices)?);
-		self.assemble(row_numbers, left, left_indices, right_columns, vec![None; left_indices.len()])
+		let right_rows: Vec<Option<usize>> = right_indices.iter().map(|&idx| Some(idx)).collect();
+		Ok(self.assemble(row_numbers, left, left_indices, Some((right, &right_rows)), &[]))
 	}
 
 	pub(crate) fn join_slots(
 		&self,
 		row_numbers: &[RowNumber],
-		left: &RecordBatch,
+		left: &SideRows,
 		left_indices: &[usize],
-		right: &RecordBatch,
+		right: &SideRows,
 		right_rows: &[Option<usize>],
-	) -> Result<RecordBatch, ValueError> {
+	) -> Result<Vec<Row>, ValueError> {
 		reifydb_assertions! {
 			assert_eq!(left_indices.len(), right_rows.len(), "every left row names its slot row or none");
 			assert_eq!(row_numbers.len(), left_indices.len(), "row_numbers must match left row count");
 		}
-
-		let right_times = row_times(right)?;
-		let times = right_rows
+		let right_times = right.times();
+		let times: Vec<Option<DateTime>> = right_rows
 			.iter()
 			.map(|row| row.and_then(|row| right_times.get(row).copied().flatten()))
 			.collect();
-		let right_columns = self.right_columns(&take_rows_or_none(right, right_rows)?);
-		self.assemble(row_numbers, left, left_indices, right_columns, times)
+		Ok(self.assemble(row_numbers, left, left_indices, Some((right, right_rows)), &times))
 	}
 
 	pub(crate) fn unmatched_left(
 		&self,
 		row_numbers: &[RowNumber],
-		left: &RecordBatch,
+		left: &SideRows,
 		left_indices: &[usize],
-		right_shape: &Schema,
-	) -> Result<RecordBatch, ValueError> {
-		let count = left_indices.len();
+	) -> Result<Vec<Row>, ValueError> {
 		reifydb_assertions! {
-			assert_eq!(row_numbers.len(), count, "row_numbers must match indices count");
+			assert_eq!(row_numbers.len(), left_indices.len(), "row_numbers must match indices count");
 		}
-
-		let right_columns = self.unmatched_right(right_shape, count)?;
-		self.assemble(row_numbers, left, left_indices, right_columns, Vec::new())
-	}
-
-	fn right_columns(&self, right: &RecordBatch) -> Vec<(FieldRef, ArrayRef)> {
-		self.included_right_cols
-			.iter()
-			.zip(self.right_column_names.iter())
-			.map(|(&idx, name)| {
-				rename((right.schema_ref().fields()[idx].clone(), right.column(idx).clone()), name)
-			})
-			.collect()
-	}
-
-	fn unmatched_right(&self, right_shape: &Schema, count: usize) -> Result<Vec<(FieldRef, ArrayRef)>, ValueError> {
-		self.included_right_cols
-			.iter()
-			.zip(self.right_column_names.iter())
-			.map(|(&idx, name)| none_column(right_shape.field(idx), name, count))
-			.collect()
+		Ok(self.assemble(row_numbers, left, left_indices, None, &[]))
 	}
 
 	fn assemble(
 		&self,
 		row_numbers: &[RowNumber],
-		left: &RecordBatch,
+		left: &SideRows,
 		left_rows: &[usize],
-		right_columns: Vec<(FieldRef, ArrayRef)>,
-		right_times: Vec<Option<DateTime>>,
-	) -> Result<RecordBatch, ValueError> {
-		let gathered = gather(left, left_rows)?;
-		let mut columns: Vec<(FieldRef, ArrayRef)> =
-			user_columns(&gathered).map(|(field, array)| (field.clone(), array.clone())).collect();
-		columns.extend(right_columns);
-		for column in SystemColumn::ALL {
-			if column == SystemColumn::Sequence && self.sequence == SequenceColumn::Drop {
-				continue;
-			}
-			let array = match column {
-				SystemColumn::RowNumbers => Some(Arc::new(UInt64Array::from_iter_values(
-					row_numbers.iter().map(|number| number.value()),
-				)) as ArrayRef),
-				SystemColumn::Time => Self::joined_time(&gathered, &right_times)?,
-				other => system_column(&gathered, other).cloned(),
-			};
-			if let Some(array) = array {
-				columns.push((system_field(column, array.logical_null_count() > 0), array));
-			}
-		}
-		batch(columns)
-	}
-
-	fn joined_time(left: &RecordBatch, right_times: &[Option<DateTime>]) -> Result<Option<ArrayRef>, ValueError> {
-		let left_times = row_times(left)?;
-		if left_times.is_empty() {
-			return Ok(None);
-		}
-		Ok(Some(time_column(left_times.into_iter().enumerate().map(|(row, own)| {
-			match (own, right_times.get(row).copied().flatten()) {
-				(Some(own), Some(right)) => Some(own.max(right)),
-				(own, right) => own.or(right),
-			}
-		}))))
-	}
-}
-
-fn none_column(field: &Field, name: &str, count: usize) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let field_type = from_field(field)?;
-	let Some(value_type) = field_type.value_type else {
-		return Ok(none(name, count));
-	};
-	let mut builder = ColumnBuilder::with_capacity(value_type, count.min(1));
-	if let Some(dictionary) = field_type.dictionary_id {
-		builder.set_dictionary_id(dictionary);
-	}
-	if count > 0 {
-		builder.push_value(Value::none());
-	}
-	let (field, array) = builder.finish(name);
-	match count > 1 {
-		true => Ok((field, new_null_array(array.data_type(), count))),
-		false => Ok((field, array)),
-	}
-}
-
-fn gather(columns: &RecordBatch, rows: &[usize]) -> Result<RecordBatch, ValueError> {
-	let identity = rows.len() == columns.num_rows() && rows.iter().enumerate().all(|(index, &row)| index == row);
-	match identity {
-		true => Ok(columns.clone()),
-		false => take_rows(columns, rows),
+		right: Option<(&SideRows, &[Option<usize>])>,
+		right_times: &[Option<DateTime>],
+	) -> Vec<Row> {
+		left_rows
+			.iter()
+			.enumerate()
+			.map(|(at, &left_idx)| {
+				let left_row = &left.rows()[left_idx];
+				let right_row = right
+					.and_then(|(right, rows)| rows[at].map(|right_idx| &right.rows()[right_idx]));
+				let values = self
+					.output
+					.columns()
+					.iter()
+					.zip(&self.picks)
+					.map(|(column, pick)| match pick {
+						Pick::Left(slot) => left_row.value(*slot),
+						Pick::Right(slot) => match right_row {
+							Some(row) => row.value(*slot),
+							None => none_of(column),
+						},
+						Pick::Number => Value::Uint64(row_numbers[at].value()),
+						Pick::Time(slot) => {
+							let own = match left_row.value(*slot) {
+								Value::DateTime(own) => Some(own),
+								_ => None,
+							};
+							match (own, right_times.get(at).copied().flatten()) {
+								(Some(own), Some(right)) => {
+									Value::DateTime(own.max(right))
+								}
+								(Some(own), None) | (None, Some(own)) => {
+									Value::DateTime(own)
+								}
+								(None, None) => none_of(column),
+							}
+						}
+						Pick::None => none_of(column),
+					})
+					.collect();
+				Row::new(SmallVec::new(), values)
+			})
+			.collect()
 	}
 }

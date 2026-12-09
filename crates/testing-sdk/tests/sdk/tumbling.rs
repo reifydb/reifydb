@@ -47,10 +47,10 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
 };
 
-use crate::read;
+use crate::{output_layout, read};
 
 #[test]
 fn a_declared_capability_reaches_the_host_through_the_descriptor() {
@@ -133,7 +133,26 @@ impl OperatorMetadata for TestVolume {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "volume",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "volume",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -212,7 +231,26 @@ impl OperatorMetadata for SealedVolume {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "volume",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "volume",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -317,7 +355,26 @@ impl OperatorMetadata for TestMin {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "min",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "min",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -439,11 +496,12 @@ fn single_insert_emits_insert() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Insert);
-	let r = (diff.post().expect("post"), 0);
+	let r = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<String>(r, "group").as_deref(), Some("BTC"));
 	assert_eq!(read::<u64>(r, "window_start"), Some(window_order(0)));
 	assert_eq!(read::<f64>(r, "volume"), Some(10.0));
@@ -456,6 +514,7 @@ fn update_applies_post_minus_pre_no_double_count() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h
 		.apply(TestChangeBuilder::new()
@@ -465,7 +524,7 @@ fn update_applies_post_minus_pre_no_double_count() {
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Update);
-	let r = (diff.post().expect("post"), 0);
+	let r = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "volume"), Some(25.0));
 }
 
@@ -477,6 +536,7 @@ fn two_contributions_then_remove_subtracts_pre() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 10.0))
@@ -487,7 +547,7 @@ fn two_contributions_then_remove_subtracts_pre() {
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Update);
-	let r = (diff.post().expect("post"), 0);
+	let r = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "volume"), Some(10.0));
 }
 
@@ -499,11 +559,12 @@ fn remove_clears_window_emits_remove() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	assert_eq!(out.diffs[0].kind(), DiffType::Remove);
-	let r = (out.diffs[0].pre().expect("remove pre"), 0);
+	let r = (&layout, out.diffs[0].pre().expect("remove pre"), 0);
 	assert_eq!(read::<f64>(r, "volume"), Some(10.0));
 }
 
@@ -514,14 +575,15 @@ fn an_update_carries_the_published_row_as_its_pre() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 30, 5.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Update);
-	let pre = (diff.pre().expect("pre"), 0);
+	let pre = (&layout, diff.pre().expect("pre"), 0);
 	assert_eq!(read::<f64>(pre, "volume"), Some(10.0));
-	let post = (diff.post().expect("post"), 0);
+	let post = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<f64>(post, "volume"), Some(15.0));
 }
 
@@ -532,15 +594,16 @@ fn a_second_update_carries_the_row_of_the_first_update_as_its_pre() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 30, 5.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 40, 1.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Update);
-	let pre = (diff.pre().expect("pre"), 0);
+	let pre = (&layout, diff.pre().expect("pre"), 0);
 	assert_eq!(read::<f64>(pre, "volume"), Some(15.0));
-	let post = (diff.post().expect("post"), 0);
+	let post = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<f64>(post, "volume"), Some(16.0));
 }
 
@@ -550,6 +613,7 @@ fn boundary_slot_belongs_to_next_window() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 59, 1.0))
@@ -558,9 +622,9 @@ fn boundary_slot_belongs_to_next_window() {
 		.expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 2);
-	assert_eq!(read::<u64>((post, 0), "window_start"), Some(window_order(0)));
-	assert_eq!(read::<u64>((post, 1), "window_start"), Some(window_order(60)));
+	assert_eq!(post.len(), 2);
+	assert_eq!(read::<u64>((&layout, post, 0), "window_start"), Some(window_order(0)));
+	assert_eq!(read::<u64>((&layout, post, 1), "window_start"), Some(window_order(60)));
 }
 
 #[test]
@@ -610,12 +674,13 @@ fn late_event_within_seal_is_accepted() {
 		.with(sealed_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 120, 5.0)).build()).expect("apply");
 	h.advance_flow_watermark(DateTime::from_millis(120)).expect("advance flow watermark");
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 0, 99.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1, "window 0 is still within its drop at flow watermark 120");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(read::<f64>((post, 0), "volume"), Some(99.0));
+	assert_eq!(read::<f64>((&layout, post, 0), "volume"), Some(99.0));
 }
 
 #[test]
@@ -627,12 +692,13 @@ fn a_gated_driver_admits_a_late_event_while_the_flow_watermark_has_not_moved() {
 		.with(sealed_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 180, 5.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 0, 99.0)).build()).expect("apply");
 
 	assert_eq!(out.diffs.len(), 1, "with no flow watermark reported, an arbitrarily old window is still open");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(read::<u64>((post, 0), "window_start"), Some(window_order(0)));
+	assert_eq!(read::<u64>((&layout, post, 0), "window_start"), Some(window_order(0)));
 }
 
 #[test]
@@ -656,6 +722,7 @@ fn remove_within_seal_is_applied_and_sealed_remove_is_dropped() {
 		.with(sealed_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 10.0))
@@ -667,7 +734,7 @@ fn remove_within_seal_is_applied_and_sealed_remove_is_dropped() {
 	assert_eq!(out.diffs.len(), 1, "retraction within the drop must be honored");
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Update);
-	let r = (diff.post().expect("post"), 0);
+	let r = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "volume"), Some(10.0));
 
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(4, "BTC", 240, 2.0)).build()).expect("apply");
@@ -682,6 +749,7 @@ fn multiple_groups_isolate_state() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 10.0))
@@ -690,11 +758,11 @@ fn multiple_groups_isolate_state() {
 		.expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 2);
-	assert_eq!(read::<String>((post, 0), "group").as_deref(), Some("BTC"));
-	assert_eq!(read::<f64>((post, 0), "volume"), Some(10.0));
-	assert_eq!(read::<String>((post, 1), "group").as_deref(), Some("ETH"));
-	assert_eq!(read::<f64>((post, 1), "volume"), Some(50.0));
+	assert_eq!(post.len(), 2);
+	assert_eq!(read::<String>((&layout, post, 0), "group").as_deref(), Some("BTC"));
+	assert_eq!(read::<f64>((&layout, post, 0), "volume"), Some(10.0));
+	assert_eq!(read::<String>((&layout, post, 1), "group").as_deref(), Some("ETH"));
+	assert_eq!(read::<f64>((&layout, post, 1), "volume"), Some(50.0));
 }
 
 #[test]
@@ -705,6 +773,7 @@ fn minimum_update_replacing_minimum_raises_window_min() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 5.0))
@@ -720,7 +789,7 @@ fn minimum_update_replacing_minimum_raises_window_min() {
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Update);
-	let r = (diff.post().expect("post"), 0);
+	let r = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "min"), Some(6.0));
 }
 
@@ -762,6 +831,7 @@ fn minimum_remove_duplicate_keeps_value_until_last_removed() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 5.0))
@@ -770,7 +840,7 @@ fn minimum_remove_duplicate_keeps_value_until_last_removed() {
 			.build())
 		.expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 5.0)).build()).expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "min"), Some(5.0), "one occurrence of 5 remains, min stays 5");
 }
 

@@ -3,23 +3,17 @@
 
 use std::collections::{HashMap, HashSet};
 
-use arrow_array::ArrayRef;
-use arrow_schema::FieldRef;
 use reifydb_core::{
-	interface::catalog::column::Column,
-	internal_err,
-	partition::partition_of,
-	value::column::cast::{cast_column_data, cast_value, convert::TargetConvert},
+	interface::catalog::column::Column, internal_err, partition::partition_of, value::column::cast::cast_value,
 };
+use reifydb_flow::operator::source::dictionary_column;
 use reifydb_value::{
 	error::ValueError,
-	fragment::Fragment,
 	value::{
 		Value,
-		column_view::{ColumnView, ViewData},
 		dictionary::{DictionaryEntryId, DictionaryId},
 		partition::Partition,
-		value_type::ValueType,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -155,17 +149,17 @@ impl<'a> PartitionLookup<'a> {
 		&self,
 		host: &mut dyn HostContext,
 		memo: &mut DictionaryMemo,
-		columns: &[(FieldRef, ArrayRef)],
+		columns: &[(Option<FieldType>, Vec<Value>)],
 		rows: usize,
 	) -> Result<Vec<RowKey>, ValueError> {
-		let views: Vec<ColumnView> =
-			columns.iter().map(ColumnView::try_from).collect::<Result<_, ValueError>>()?;
-		let full: Vec<usize> = (0..rows).filter(|&row| views.iter().all(|view| view.is_defined(row))).collect();
+		let full: Vec<usize> = (0..rows)
+			.filter(|&row| columns.iter().all(|(_, values)| !matches!(values[row], Value::None { .. })))
+			.collect();
 		let mut keys = vec![RowKey::Missing; rows];
 		if full.is_empty() {
 			return Ok(keys);
 		}
-		match self.found(host, memo, &views, &full)? {
+		match self.found(host, memo, columns, &full)? {
 			Some(found) => {
 				for (&row, key) in full.iter().zip(found) {
 					keys[row] = key;
@@ -173,8 +167,9 @@ impl<'a> PartitionLookup<'a> {
 			}
 			None => {
 				for &row in &full {
-					keys[row] =
-						RowKey::Values(views.iter().map(|view| view.get_value(row)).collect());
+					keys[row] = RowKey::Values(
+						columns.iter().map(|(_, values)| values[row].clone()).collect(),
+					);
 				}
 			}
 		}
@@ -185,41 +180,36 @@ impl<'a> PartitionLookup<'a> {
 		&self,
 		host: &mut dyn HostContext,
 		memo: &mut DictionaryMemo,
-		views: &[ColumnView],
+		columns: &[(Option<FieldType>, Vec<Value>)],
 		full: &[usize],
 	) -> Result<Option<Vec<RowKey>>, ValueError> {
-		if self.partition_by.len() != views.len() {
+		if self.partition_by.len() != columns.len() {
 			return Ok(None);
 		}
-		let mut hashed: Vec<Vec<Value>> = full.iter().map(|_| Vec::with_capacity(views.len())).collect();
+		let mut hashed: Vec<Vec<Value>> = full.iter().map(|_| Vec::with_capacity(columns.len())).collect();
 		let mut matched = vec![true; full.len()];
-		for ((name, slot), view) in self.partition_by.iter().zip(&self.slots).zip(views) {
+		for (slot, (field_type, values)) in self.slots.iter().zip(columns) {
 			let Some(slot) = slot else {
 				return Ok(None);
 			};
-			if let ViewData::DictionaryId {
-				dictionary_id: Some(id),
-				..
-			} = view.data && slot.dictionary == Some(id)
+			if let Some(id) = field_type.as_ref().and_then(dictionary_column)
+				&& slot.dictionary == Some(id)
 			{
 				for (key, &row) in hashed.iter_mut().zip(full) {
-					key.push(view.get_value(row));
+					key.push(values[row].clone());
 				}
 				continue;
 			}
-			let convert = TargetConvert {
-				target: None,
-			};
-			let Ok(cast) =
-				cast_column_data(convert, view, slot.target.clone(), || Fragment::internal(name))
-			else {
-				return Ok(None);
-			};
-			let cast = ColumnView::try_from(&cast)?;
-			let values: Vec<Value> = full.iter().map(|&row| cast.get_value(row)).collect();
+			let mut cast = Vec::with_capacity(full.len());
+			for &row in full {
+				match cast_value(values[row].clone(), &slot.target) {
+					Ok(value) => cast.push(value),
+					Err(_) => return Ok(None),
+				}
+			}
 			match slot.dictionary {
 				Some(dictionary) => {
-					let ids = memo.find(host, dictionary, &values, self.intern)?;
+					let ids = memo.find(host, dictionary, &cast, self.intern)?;
 					for ((key, hit), id) in hashed.iter_mut().zip(matched.iter_mut()).zip(ids) {
 						match id {
 							Some(id) => key.push(id.to_value()),
@@ -228,7 +218,7 @@ impl<'a> PartitionLookup<'a> {
 					}
 				}
 				None => {
-					for (key, value) in hashed.iter_mut().zip(values) {
+					for (key, value) in hashed.iter_mut().zip(cast) {
 						key.push(value);
 					}
 				}

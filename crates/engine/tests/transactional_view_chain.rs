@@ -115,7 +115,7 @@ fn view_inserted_rows(t: &TestEngine, entry: &CommitEntry) -> Vec<usize> {
 						Diff::Insert {
 							post,
 							..
-						} => post.num_rows(),
+						} => post.len(),
 						other => {
 							panic!(
 								"an insert-only commit lifted a non-insert view diff: {other:?}"

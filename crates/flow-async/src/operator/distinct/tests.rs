@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, slice::from_ref, sync::Arc};
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -20,7 +20,7 @@ use reifydb_core::{
 use reifydb_flow::context::FlowContext;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
 use crate::{
@@ -38,23 +38,34 @@ use crate::{
 fn make_op(operator_id: u64, engine: &TestEngine) -> DistinctOperator {
 	let routines = engine.executor().routines.clone();
 	let rc = RuntimeContext::builder(Spawner::inline()).clock(engine.clock().clone()).build();
-	DistinctOperator::new(None, OperatorId(operator_id), Vec::new(), routines, rc, Arc::new(FlowContext::default()))
-		.expect("the distinct operator must build")
+	DistinctOperator::new(
+		Some(keyed_layout()),
+		OperatorId(operator_id),
+		Vec::new(),
+		routines,
+		rc,
+		Arc::new(FlowContext::default()),
+	)
+	.expect("the distinct operator must build")
 }
 
 fn host(txn: &mut DeferredTransaction, operator: OperatorId) -> TxnHostContext<'_, DeferredTransaction> {
 	TxnHostContext::new(txn, operator)
 }
 
-fn keyed_row(value: i64, row_num: u64, changed_at: DateTime) -> RecordBatch {
-	let layout = layout_of(&[
+fn keyed_layout() -> RowLayout {
+	layout_of(&[
 		("k", ValueType::Int64),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
 		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
 		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
-	let rows = rows_of(
+	])
+}
+
+fn keyed_row(value: i64, row_num: u64, changed_at: DateTime) -> Vec<Row> {
+	let layout = keyed_layout();
+	rows_of(
 		&layout,
 		vec![vec![
 			("k", Value::Int64(value)),
@@ -63,8 +74,7 @@ fn keyed_row(value: i64, row_num: u64, changed_at: DateTime) -> RecordBatch {
 			(SystemColumn::UpdatedAt.name(), Value::DateTime(changed_at)),
 			(SystemColumn::Time.name(), Value::DateTime(changed_at)),
 		]],
-	);
-	batch_of(&layout, &rows)
+	)
 }
 
 fn build_insert(value: i64, row_num: u64) -> Change {
@@ -178,7 +188,8 @@ fn a_value_whose_entry_was_forgotten_republishes_over_the_row_the_sink_still_hol
 	else {
 		panic!("the first sighting of a value must be an insert");
 	};
-	let published = column_values(post, SystemColumn::RowNumbers.name())[0].clone();
+	let output = op.output_layout().unwrap().unwrap();
+	let published = row_values(&output, post, SystemColumn::RowNumbers.name())[0].clone();
 	let groups = entry_groups(&op, &mut txn);
 	assert_eq!(groups.len(), 1, "precondition: exactly one distinct entry is persisted");
 	let erased = erase_group_data(&op, &mut txn, groups[0]);
@@ -207,7 +218,7 @@ fn a_value_whose_entry_was_forgotten_republishes_over_the_row_the_sink_still_hol
 		panic!("republishing over a row the sink still holds must be an update, got {diff:?}");
 	};
 	assert_eq!(
-		column_values(post, SystemColumn::RowNumbers.name())[0],
+		row_values(&output, post, SystemColumn::RowNumbers.name())[0],
 		published,
 		"and it must reuse the row number the sink already knows, or the value now occupies two rows"
 	);

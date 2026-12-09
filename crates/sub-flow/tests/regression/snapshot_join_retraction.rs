@@ -10,8 +10,8 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType},
 	interface::{
@@ -30,7 +30,7 @@ use reifydb_flow_async::operator::{
 };
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, read_rows, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
 const LEFT_OPERATOR: OperatorId = OperatorId(1);
@@ -42,6 +42,17 @@ const LEFT_COLUMNS: [(&str, ValueType); 3] =
 const RIGHT_COLUMNS: [(&str, ValueType); 3] =
 	[("rid", ValueType::Int64), ("k", ValueType::Int32), ("rv", ValueType::Int64)];
 
+fn side_layout(spec: &[(&str, ValueType)]) -> RowLayout {
+	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+	columns.extend([
+		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+		(SystemColumn::Time.name(), ValueType::DateTime),
+	]);
+	layout_of(&columns)
+}
+
 fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 	Arc::new(Schema::new(
 		spec.iter()
@@ -50,15 +61,8 @@ fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 	))
 }
 
-fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> RecordBatch {
+fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> Vec<Row> {
 	let at = DateTime::from_millis(1_000_000 + i64::try_from(number).expect("row number fits in i64 millis"));
-	let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
-	columns.extend([
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
 	let cells = vec![
 		(spec[0].0, Value::Int64(number as i64)),
 		(spec[1].0, Value::Int32(key)),
@@ -68,8 +72,8 @@ fn row(spec: &[(&str, ValueType); 3], number: u64, key: i32, value: i64) -> Reco
 		(SystemColumn::UpdatedAt.name(), Value::DateTime(at)),
 		(SystemColumn::Time.name(), Value::DateTime(at)),
 	];
-	let layout = layout_of(&columns);
-	batch_of(&layout, &rows_of(&layout, vec![cells]))
+	let layout = side_layout(spec);
+	rows_of(&layout, vec![cells])
 }
 
 fn tagged(mut diff: Diff, origin: OperatorId) -> Diff {
@@ -108,12 +112,12 @@ fn join(engine: &TestEngine) -> JoinOperator {
 		Arc::new(FlowContext::default()),
 	)
 	.expect("the join operator must build")
+	.with_input_layouts(Some(side_layout(&LEFT_COLUMNS)), Some(side_layout(&RIGHT_COLUMNS)))
 }
 
 /// The right-side value carried by a single-row batch, looked up by name so a change in column
 /// order cannot make the assertion read a different column and still pass.
-fn right_value(columns: &RecordBatch) -> i64 {
-	let (layout, _) = read_rows(columns);
+fn right_value(layout: &RowLayout, rows: &[Row]) -> i64 {
 	let names: Vec<String> = layout
 		.columns()
 		.iter()
@@ -124,7 +128,7 @@ fn right_value(columns: &RecordBatch) -> i64 {
 		.iter()
 		.position(|name| name.ends_with("rv"))
 		.unwrap_or_else(|| panic!("the joined row must carry the right side's rv column; got {names:?}"));
-	match column_values(columns, &names[idx])[0].clone() {
+	match row_values(layout, rows, &names[idx])[0].clone() {
 		Value::Int64(v) => v,
 		other => panic!("rv must be an int64, got {other:?}"),
 	}
@@ -138,6 +142,10 @@ fn a_left_update_retracts_against_the_right_value_it_was_emitted_with() {
 	// pre_data verbatim) subtracts exactly this. A `pre` of 20 subtracts something never added.
 	let engine = TestEngine::new();
 	let mut operator = join(&engine);
+	let layout = operator
+		.output_layout()
+		.expect("the join builds its output layout")
+		.expect("the join declares an output layout");
 	let mut txn = engine.flow_txn().deferred();
 
 	operator.apply(
@@ -161,7 +169,7 @@ fn a_left_update_retracts_against_the_right_value_it_was_emitted_with() {
 	else {
 		panic!("a matched left insert must emit exactly one insert, got {:?}", inserted.diffs);
 	};
-	assert_eq!(right_value(post), 10, "the left row must be emitted against the slot it found");
+	assert_eq!(right_value(&layout, post), 10, "the left row must be emitted against the slot it found");
 
 	operator.apply(
 		&mut TxnHostContext::new(&mut txn, JOIN_OPERATOR),
@@ -193,12 +201,12 @@ fn a_left_update_retracts_against_the_right_value_it_was_emitted_with() {
 		panic!("a left update under an unchanged key must emit one update, got {:?}", updated.diffs);
 	};
 	assert_eq!(
-		right_value(pre),
+		right_value(&layout, pre),
 		10,
 		"the retraction must carry the right value the previous emission used; reading the live slot \
 		 here would retract a row that was never emitted"
 	);
-	assert_eq!(right_value(post), 20, "and the new emission must carry the slot as it now stands");
+	assert_eq!(right_value(&layout, post), 20, "and the new emission must carry the slot as it now stands");
 }
 
 #[test]
@@ -240,6 +248,10 @@ fn a_left_update_against_an_unchanged_slot_still_reports_both_sides() {
 	// must still emit the same pair, with the right value on both halves.
 	let engine = TestEngine::new();
 	let mut operator = join(&engine);
+	let layout = operator
+		.output_layout()
+		.expect("the join builds its output layout")
+		.expect("the join declares an output layout");
 	let mut txn = engine.flow_txn().deferred();
 
 	operator.apply(
@@ -273,6 +285,6 @@ fn a_left_update_against_an_unchanged_slot_still_reports_both_sides() {
 	else {
 		panic!("a left update must emit one update, got {:?}", updated.diffs);
 	};
-	assert_eq!(right_value(pre), 10);
-	assert_eq!(right_value(post), 10, "an unmoved slot must appear on both halves");
+	assert_eq!(right_value(&layout, pre), 10);
+	assert_eq!(right_value(&layout, post), 10, "an unmoved slot must appear on both halves");
 }

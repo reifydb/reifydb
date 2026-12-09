@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use reifydb_codec::row::view::{RowBase, RowSlot};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, SourceVersion},
 	flow::dag::FlowDag,
@@ -13,12 +14,13 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin},
 	},
+	internal_error,
 };
 use reifydb_flow::txn::Intern;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
-	value::{Value, datetime::DateTime, system_columns::column_view},
+	value::{Value, datetime::DateTime},
 };
 use tracing::{Span, field, info, instrument};
 
@@ -162,7 +164,12 @@ impl FlowEngineInner {
 		let mut arrivals: SourceArrivals = pending
 			.iter()
 			.map(|(operator_id, changes)| {
-				Ok(latest_row_time(changes)?.map(|at| SourceArrival {
+				let layouts = self.inbox_layouts(flow_id, changes)?;
+				Ok(latest_row_time(changes, &|origin| match origin {
+					ChangeOrigin::Flow(id) => layouts.get(id),
+					_ => None,
+				})?
+				.map(|at| SourceArrival {
 					source: *operator_id,
 					at,
 				}))
@@ -214,7 +221,11 @@ impl FlowEngineInner {
 				None => continue,
 			};
 
-			let at = latest_row_time(&inbox)?;
+			let layouts = self.inbox_layouts(flow.id, &inbox)?;
+			let at = latest_row_time(&inbox, &|origin| match origin {
+				ChangeOrigin::Flow(id) => layouts.get(id),
+				_ => None,
+			})?;
 			txn.set_batch_time(at);
 
 			let combined_output = self.dispatch_node(txn, flow.id, &operator, inbox)?;
@@ -319,17 +330,19 @@ fn warn_unpublished(flow_id: FlowId, silent: &[ObjectId]) {
 
 fn collect_completeness(change: &Change, asserted: &mut BTreeMap<u64, DateTime>) -> Result<(), ValueError> {
 	for diff in change.diffs.iter() {
-		let Some(columns) = diff.post() else {
+		let Some(rows) = diff.post() else {
 			continue;
 		};
-		let (Some(objects), Some(instants)) =
-			(column_view(columns, "object_id")?, column_view(columns, "complete_through")?)
-		else {
-			continue;
-		};
-		for row in 0..columns.num_rows() {
-			let (Value::Uint64(object), Value::DateTime(at)) =
-				(objects.get_value(row), instants.get_value(row))
+		for row in rows.iter() {
+			let Some(base) = row.bases().first() else {
+				continue;
+			};
+			let (Some(objects), Some(instants)) =
+				(base_slot(base, "object_id")?, base_slot(base, "complete_through")?)
+			else {
+				continue;
+			};
+			let (Value::Uint64(object), Value::DateTime(at)) = (row.value(objects), row.value(instants))
 			else {
 				continue;
 			};
@@ -347,6 +360,19 @@ fn collect_completeness(change: &Change, asserted: &mut BTreeMap<u64, DateTime>)
 		}
 	}
 	Ok(())
+}
+
+fn base_slot(base: &RowBase, name: &str) -> Result<Option<RowSlot>, ValueError> {
+	base.shape()
+		.find_field_index(name)
+		.map(|index| {
+			Ok(RowSlot::Base {
+				base: 0,
+				index: u16::try_from(index)
+					.map_err(|_| internal_error!("row field {} is out of range", index))?,
+			})
+		})
+		.transpose()
 }
 
 fn advance_source_watermarks<T: FlowTransaction>(txn: &mut T, arrivals: &[SourceArrival]) -> Result<(), ValueError> {

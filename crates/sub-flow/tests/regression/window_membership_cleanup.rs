@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use arrow_schema::Schema;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,
@@ -25,6 +25,7 @@ use reifydb_routine::{function::in_process_functions_default, procedure::in_proc
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_testing_flow::{generator, harness::Harness};
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{datetime::DateTime, duration::Duration, row_number::RowNumber},
@@ -50,7 +51,7 @@ fn routines() -> Routines {
 fn harness(kind: WindowKind) -> Harness<WindowOperator> {
 	Harness::new(move |runtime| {
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(Arc::new(Schema::empty())),
+			parent_schema: Some(input().user_schema()),
 			operator: SUBJECT,
 			kind: kind.clone(),
 			group_by: parse_expression("g").expect("group_by parses"),
@@ -62,7 +63,12 @@ fn harness(kind: WindowKind) -> Harness<WindowOperator> {
 			ctx: Arc::new(FlowContext::default()),
 		})
 		.expect("the window operator must build")
+		.with_input_layout(Some(input()))
 	})
+}
+
+fn input() -> RowLayout {
+	row_layout(&generator::shape()).expect("the generator shape has a layout")
 }
 
 fn row(number: u64) -> reifydb_testing_chaos::operator::event::Row {

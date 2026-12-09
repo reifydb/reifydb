@@ -5,7 +5,7 @@ use std::{collections::HashMap, marker::PhantomData, ops::Index};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, pod::EncodedPodRow},
+	row::{bytes::EncodedBytes, layout::RowLayout, pod::EncodedPodRow},
 };
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
@@ -23,7 +23,11 @@ use reifydb_core::{
 	state::{timer::TimerKind, typed::SuffixBytes},
 };
 use reifydb_flow_async::{
-	operator::{BoxedHostOperator, apply::ApplyOperator, host::TxnHostContext},
+	operator::{
+		HostOperator,
+		apply::{ApplyOperator, output_schema_of},
+		host::TxnHostContext,
+	},
 	timer::{Timer, timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::FlowTransaction,
 };
@@ -37,63 +41,19 @@ use reifydb_value::{
 	config::ExtensionParams,
 	count::Count,
 	error::ValueError,
-	value::{
-		Value,
-		datetime::DateTime,
-		system_columns::user_columns,
-		value_type::{ValueType, field::from_field},
-	},
+	value::{Value, datetime::DateTime},
 };
 
 use crate::{
-	builders::TestChangeBuilder,
+	builders::{TestChangeBuilder, row_layout},
 	in_process::{
 		counting::{Call, CountingHost},
+		harness::checked::Checked,
 		transaction::TestFlowTransaction,
 	},
 };
 
 const ROUNDS_MAX: usize = 8192;
-
-fn bare(value_type: ValueType) -> ValueType {
-	match value_type {
-		ValueType::Option(inner) => *inner,
-		other => other,
-	}
-}
-
-fn check_output<C: OperatorMetadata>(change: &Change) -> Result<(), SdkError> {
-	for batch in change.diffs.iter().flat_map(|diff| [diff.pre(), diff.post()]).flatten() {
-		let emitted: Vec<_> = user_columns(batch).map(|(field, _)| field).collect();
-		let declared = <C as OperatorMetadata>::OUTPUT_COLUMNS;
-		if declared.is_empty() {
-			return Ok(());
-		}
-		if emitted.len() != declared.len() {
-			return Err(SdkError::OperatorError(format!(
-				"{} emits {} columns but declares {} output columns",
-				C::NAME,
-				emitted.len(),
-				declared.len()
-			)));
-		}
-		for (field, column) in emitted.into_iter().zip(declared) {
-			let emitted_type = from_field(field)?.value_type.map(bare);
-			let declared_type = bare(column.type_constraint.get_type());
-			if field.name() != column.name || emitted_type.as_ref() != Some(&declared_type) {
-				return Err(SdkError::OperatorError(format!(
-					"{} emits {} of {:?} but declares {} of {:?}",
-					C::NAME,
-					field.name(),
-					emitted_type,
-					column.name,
-					declared_type
-				)));
-			}
-		}
-	}
-	Ok(())
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ForgottenGroups {
@@ -109,7 +69,8 @@ pub struct ArmedTimer {
 }
 
 pub struct InProcessOperatorHarness<C: MountedOperator + OperatorMetadata + 'static> {
-	operator: BoxedHostOperator,
+	operator: ApplyOperator,
+	input_known: bool,
 	txn: TestFlowTransaction,
 	params: HashMap<String, Value>,
 	with: ApplyWith,
@@ -128,20 +89,40 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		operator_id: OperatorId,
 		params: &HashMap<String, Value>,
 		with: &ApplyWith,
-	) -> Result<BoxedHostOperator, SdkError> {
+		input: Option<&RowLayout>,
+	) -> Result<ApplyOperator, SdkError> {
 		let logic = C::create(operator_id, &ExtensionParams::new("operator", params.clone()), with)?;
 		let mounted = mount(logic, operator_id, <C as OperatorMetadata>::CAPABILITIES);
-		Ok(Box::new(ApplyOperator::new(None, operator_id, mounted, with)?))
+		let declared = mounted.output_layout()?.map(|layout| layout.user_schema());
+		let sources = match input {
+			Some(_) => mounted.output_dictionaries(),
+			None => Vec::new(),
+		};
+		let schema = output_schema_of(input.map(RowLayout::user_schema), declared, &sources)?;
+		Ok(ApplyOperator::new(schema, operator_id, Box::new(Checked::<C>::new(mounted)), with)?)
 	}
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, SdkError> {
+		let shape = input
+			.diffs
+			.iter()
+			.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
+			.flat_map(|rows| rows.iter())
+			.find_map(|row| row.bases().first().map(|base| base.shape().clone()));
+		let input_layout = shape.as_ref().map(row_layout).transpose()?;
+		if !self.input_known
+			&& let Some(layout) = &input_layout
+		{
+			self.operator = Self::mount_operator(self.operator_id, &self.params, &self.with, Some(layout))?;
+			self.input_known = true;
+		}
+		self.operator.set_input_layout(input_layout);
 		let forget = self.operator.forget();
 		let host = TxnHostContext::with_forget(&mut self.txn, self.operator_id, forget);
 		let output = match self.calls.as_mut() {
 			Some(calls) => self.operator.apply(&mut CountingHost::new(host, calls), input)?,
 			None => self.operator.apply(&mut { host }, input)?,
 		};
-		check_output::<C>(&output)?;
 		self.history.push(output.clone());
 		Ok(output)
 	}
@@ -166,7 +147,6 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		let output =
 			output.map(|output| output.into_change(self.operator_id, ChangeVersion::from(self.version())));
 		if let Some(change) = &output {
-			check_output::<C>(change)?;
 			self.history.push(change.clone());
 		}
 		Ok(output)
@@ -353,7 +333,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 		self.history.clear();
 		self.clear_calls();
 
-		self.operator = Self::mount_operator(self.operator_id, &self.params, &self.with)?;
+		self.operator = Self::mount_operator(self.operator_id, &self.params, &self.with, None)?;
+		self.input_known = false;
 		Ok(())
 	}
 
@@ -369,6 +350,10 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 impl<C: MountedOperator + OperatorMetadata + 'static> Subject for InProcessOperatorHarness<C> {
 	fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
 		InProcessOperatorHarness::apply(self, change).map_err(Into::into)
+	}
+
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		self.operator.output_layout()
 	}
 
 	fn tick(&mut self, at_ms: u64) -> Result<Option<Change>, ValueError> {
@@ -476,11 +461,16 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 			txn.dictionary_allocators().intern_batch(dictionary, values)?;
 		}
 
-		let operator =
-			InProcessOperatorHarness::<C>::mount_operator(self.operator_id, &self.params, &self.with)?;
+		let operator = InProcessOperatorHarness::<C>::mount_operator(
+			self.operator_id,
+			&self.params,
+			&self.with,
+			None,
+		)?;
 
 		Ok(InProcessOperatorHarness {
 			operator,
+			input_known: false,
 			txn,
 			params: self.params,
 			with: self.with,
@@ -491,6 +481,8 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarnessBu
 		})
 	}
 }
+
+mod checked;
 
 #[cfg(test)]
 mod tests;

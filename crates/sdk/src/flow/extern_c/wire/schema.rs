@@ -13,6 +13,8 @@ pub struct ExternCOperatorColumn {
 	pub type_constraint: ExternCBuffer,
 
 	pub description: ExternCBuffer,
+
+	pub dictionary_of: ExternCBuffer,
 }
 
 #[repr(C)]

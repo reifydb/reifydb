@@ -3,67 +3,57 @@
 
 use std::{collections::HashMap, slice::from_ref, sync::Arc};
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use reifydb_codec::row::{
 	envelope::EnvelopeBuilder,
-	pod::{EncodedPodRow, EncodedPodRowBuilder},
+	layout::RowLayout,
+	pod::EncodedPodRow,
 	shape::{RowFamily, RowShape, RowShapeField},
+	view::{Row, RowSlot},
 };
-use reifydb_core::{
-	key::operator::state::group::GroupId,
-	value::batch::{batch, select::take_rows},
-};
-use reifydb_flow::error::FlowSinkError;
+use reifydb_core::{internal_err, key::operator::state::group::GroupId};
+use reifydb_flow::{error::FlowSinkError, operator::source::dictionary_column};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,
 	value::{
-		column_view::{ColumnView, ViewData},
-		constraint::TypeConstraint,
-		container::temporal_array::datetime_array,
-		datetime::DateTime,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{SystemColumn, column_view, require_row_numbers, stamp_system_columns, user_columns},
+		Value, constraint::TypeConstraint, datetime::DateTime, partition::Partition, row_number::RowNumber,
+		system_columns::SystemColumn, value_type::field::FieldType,
 	},
 };
+use smallvec::SmallVec;
 use tracing::instrument;
 
 use crate::operator::{
 	host::HostContext,
-	join::{state::JoinSide, store::Store, strategy::hash::decode::refuse_partial_stamps},
-	row_times,
+	join::{rows::SideRows, state::JoinSide, store::Store, strategy::hash::decode::refuse_partial_stamps},
+	take::{stored_type, stored_value, system_slot},
 };
 
 pub(crate) mod decode;
 pub(crate) mod emit;
 
-pub(crate) fn build_shape(host: &mut dyn HostContext, columns: &RecordBatch) -> Result<RowShape, ValueError> {
-	let mut fields: Vec<RowShapeField> = Vec::with_capacity(columns.num_columns());
-	for (field, array) in user_columns(columns) {
-		let view = ColumnView::try_from((array, field.as_ref()))?;
-		let constraint = match &view.data {
-			ViewData::DictionaryId {
-				dictionary_id: Some(id),
-				..
-			} => {
-				let dictionary = host.dictionary(*id)?.ok_or_else(|| {
+pub(crate) fn build_shape(host: &mut dyn HostContext, rows: &SideRows) -> Result<RowShape, ValueError> {
+	let mut fields: Vec<RowShapeField> = Vec::new();
+	for column in rows.layout().user_columns() {
+		let constraint = match dictionary_column(&column.field_type) {
+			Some(id) => {
+				let dictionary = host.dictionary(id)?.ok_or_else(|| {
 					ValueError::from(FlowSinkError::DictionaryNotFound {
 						dictionary_id: format!("{:?}", id),
-						column: field.name().clone(),
+						column: column.name.clone(),
 					})
 				})?;
-				TypeConstraint::dictionary(*id, dictionary.id_type)
+				TypeConstraint::dictionary(id, dictionary.id_type)
 			}
-			_ => TypeConstraint::unconstrained(view.get_type()),
+			None => TypeConstraint::unconstrained(stored_type(column, rows.rows())?),
 		};
-		fields.push(RowShapeField::new(field.name().clone(), constraint));
+		fields.push(RowShapeField::new(column.name.clone(), constraint));
 	}
 	Ok(RowShape::new(RowFamily::Pod, fields))
 }
 
 pub(crate) struct JoinRows {
-	columns: RecordBatch,
+	rows: SideRows,
 	side: JoinSide,
 	batch_time: DateTime,
 	encoded: Option<EncodedRows>,
@@ -71,9 +61,9 @@ pub(crate) struct JoinRows {
 }
 
 impl JoinRows {
-	pub(crate) fn new(columns: &RecordBatch, side: JoinSide, batch_time: DateTime) -> Self {
+	pub(crate) fn new(rows: &SideRows, side: JoinSide, batch_time: DateTime) -> Self {
 		Self {
-			columns: columns.clone(),
+			rows: rows.clone(),
 			side,
 			batch_time,
 			encoded: None,
@@ -93,10 +83,10 @@ impl JoinRows {
 		let encoded = match self.encoded.take() {
 			Some(encoded) => encoded,
 			None => {
-				let shape = build_shape(host, &self.columns)?;
+				let shape = build_shape(host, &self.rows)?;
 				store.set_row_shape(host, &shape)?;
-				let numbers = require_row_numbers(&self.columns)?.to_vec();
-				let rows = encode_rows(&shape, &self.columns, self.side, self.batch_time)?;
+				let numbers = self.rows.row_numbers()?.to_vec();
+				let rows = encode_rows(&shape, &self.rows, self.side, self.batch_time)?;
 				EncodedRows {
 					numbers,
 					rows,
@@ -106,26 +96,44 @@ impl JoinRows {
 		Ok(self.encoded.insert(encoded))
 	}
 
-	pub(crate) fn stored_right_columns(&self, indices: &[usize]) -> Result<RecordBatch, ValueError> {
-		let taken = take_rows(&self.columns, indices)?;
-		let times = row_times(&taken)?;
-		let times: Vec<Option<DateTime>> =
-			(0..indices.len()).map(|row| times.get(row).copied().flatten()).collect();
-		let instants: ArrayRef = Arc::new(datetime_array(
-			times.iter().map(|time| time.unwrap_or(self.batch_time)).collect::<Vec<_>>(),
-		));
-		let numbers: ArrayRef = Arc::new(UInt64Array::from_iter_values(
-			require_row_numbers(&taken)?.iter().map(|number| number.value()),
-		));
-		let user = user_columns(&taken).map(|(field, array)| (field.clone(), array.clone())).collect();
-		stamp_system_columns(
-			batch(user)?,
-			vec![
-				(SystemColumn::RowNumbers, numbers),
-				(SystemColumn::CreatedAt, instants.clone()),
-				(SystemColumn::UpdatedAt, instants),
-			],
-		)
+	pub(crate) fn stored_right_columns(&self, indices: &[usize]) -> Result<SideRows, ValueError> {
+		let taken = self.rows.take(indices);
+		let times = taken.times();
+		let numbers = taken.row_numbers()?;
+		let user: Vec<_> = taken.layout().user_columns().cloned().collect();
+		let instant = FieldType {
+			value_type: Some(SystemColumn::CreatedAt.ty()),
+			..FieldType::default()
+		};
+		let layout = RowLayout::overlay(
+			user.iter().map(|column| (column.name.clone(), column.field_type.clone())).chain([
+				(
+					SystemColumn::RowNumbers.name().to_string(),
+					FieldType {
+						value_type: Some(SystemColumn::RowNumbers.ty()),
+						..FieldType::default()
+					},
+				),
+				(SystemColumn::CreatedAt.name().to_string(), instant.clone()),
+				(SystemColumn::UpdatedAt.name().to_string(), instant),
+			]),
+		)?;
+		let rows: Arc<[Row]> = taken
+			.rows()
+			.iter()
+			.enumerate()
+			.map(|(at, row)| {
+				let at_time =
+					Value::DateTime(times.get(at).copied().flatten().unwrap_or(self.batch_time));
+				let values: SmallVec<_> = user
+					.iter()
+					.map(|column| row.value(column.slot))
+					.chain([Value::Uint64(numbers[at].value()), at_time.clone(), at_time])
+					.collect();
+				Row::new(SmallVec::new(), values)
+			})
+			.collect();
+		SideRows::new(&layout, rows)
 	}
 }
 
@@ -146,38 +154,40 @@ impl EncodedRows {
 
 fn encode_rows(
 	shape: &RowShape,
-	columns: &RecordBatch,
+	rows: &SideRows,
 	side: JoinSide,
 	batch_time: DateTime,
 ) -> Result<Vec<EncodedPodRow>, ValueError> {
-	let views: Vec<ColumnView> = user_columns(columns)
-		.map(|(field, array)| ColumnView::try_from((array, field.as_ref())))
-		.collect::<Result<_, ValueError>>()?;
-	let mut bodies: Vec<EncodedPodRowBuilder> = (0..columns.num_rows()).map(|_| shape.allocate_pod()).collect();
-	shape.write_columns(&mut bodies, &views)?;
-	let stamps = Stamps::of(columns, side)?;
+	let slots: Vec<_> = rows.layout().user_columns().map(|column| column.slot).collect();
+	let stamps = Stamps::of(rows, side)?;
 	let base = EnvelopeBuilder::new().fingerprint(shape.fingerprint());
-	bodies.into_iter()
-		.enumerate()
-		.map(|(row, body)| Ok(stamps.stamp(base, row, batch_time)?.build(body.freeze().as_slice())))
+	rows.rows()
+		.iter()
+		.map(|row| {
+			let values: Vec<Value> = slots.iter().map(|slot| stored_value(row.value(*slot))).collect();
+			let mut body = shape.allocate_pod();
+			shape.set_values(&mut body, &values);
+			Ok(stamps.stamp(base, row, batch_time)?.build(body.freeze().as_slice()))
+		})
 		.collect()
 }
 
-enum Stamps<'a> {
+enum Stamps {
 	Left {
-		created_at: Option<ColumnView<'a>>,
-		updated_at: Option<ColumnView<'a>>,
-		time: Option<ColumnView<'a>>,
-		commit_version: Option<ColumnView<'a>>,
-		partition: Option<ColumnView<'a>>,
+		created_at: Option<RowSlot>,
+		updated_at: Option<RowSlot>,
+		time: Option<RowSlot>,
+		commit_version: Option<RowSlot>,
+		partition: Option<RowSlot>,
 	},
 	Right {
-		time: Option<ColumnView<'a>>,
+		time: Option<RowSlot>,
 	},
 }
 
-impl<'a> Stamps<'a> {
-	fn of(columns: &'a RecordBatch, side: JoinSide) -> Result<Self, ValueError> {
+impl Stamps {
+	fn of(rows: &SideRows, side: JoinSide) -> Result<Self, ValueError> {
+		let layout = rows.layout();
 		Ok(match side {
 			JoinSide::Left => {
 				for column in [
@@ -187,18 +197,18 @@ impl<'a> Stamps<'a> {
 					SystemColumn::CommitVersion,
 					SystemColumn::Partitions,
 				] {
-					refuse_partial_stamps(columns, column)?;
+					refuse_partial_stamps(rows, column)?;
 				}
 				Stamps::Left {
-					created_at: column_view(columns, SystemColumn::CreatedAt.name())?,
-					updated_at: column_view(columns, SystemColumn::UpdatedAt.name())?,
-					time: column_view(columns, SystemColumn::Time.name())?,
-					commit_version: column_view(columns, SystemColumn::CommitVersion.name())?,
-					partition: column_view(columns, SystemColumn::Partitions.name())?,
+					created_at: system_slot(layout, SystemColumn::CreatedAt),
+					updated_at: system_slot(layout, SystemColumn::UpdatedAt),
+					time: system_slot(layout, SystemColumn::Time),
+					commit_version: system_slot(layout, SystemColumn::CommitVersion),
+					partition: system_slot(layout, SystemColumn::Partitions),
 				}
 			}
 			JoinSide::Right => Stamps::Right {
-				time: column_view(columns, SystemColumn::Time.name())?,
+				time: system_slot(layout, SystemColumn::Time),
 			},
 		})
 	}
@@ -206,7 +216,7 @@ impl<'a> Stamps<'a> {
 	fn stamp(
 		&self,
 		mut envelope: EnvelopeBuilder,
-		row: usize,
+		row: &Row,
 		batch_time: DateTime,
 	) -> Result<EnvelopeBuilder, ValueError> {
 		match self {
@@ -217,49 +227,69 @@ impl<'a> Stamps<'a> {
 				commit_version,
 				partition,
 			} => {
-				if let Some(view) = created_at
-					&& let Some(created_at) = view.get_as::<DateTime>(row)?
-				{
+				if let Some(created_at) = datetime_at(row, *created_at)? {
 					envelope = envelope.created_at(created_at);
 				}
-				if let Some(view) = updated_at
-					&& let Some(updated_at) = view.get_as::<DateTime>(row)?
-				{
+				if let Some(updated_at) = datetime_at(row, *updated_at)? {
 					envelope = envelope.updated_at(updated_at);
 				}
-				if let Some(view) = time
-					&& let Some(time) = view.get_as::<DateTime>(row)?
-				{
+				if let Some(time) = datetime_at(row, *time)? {
 					envelope = envelope.time(time);
 				}
-				if let Some(view) = commit_version
-					&& let Some(commit_version) = view.get_as::<u64>(row)?
-				{
-					envelope = envelope.commit_version(commit_version);
+				if let Some(slot) = commit_version {
+					match row.value(*slot) {
+						Value::Uint64(commit_version) => {
+							envelope = envelope.commit_version(commit_version)
+						}
+						Value::None {
+							..
+						} => {}
+						other => {
+							return internal_err!(
+								"a commit version stamp holds {}",
+								other.get_type()
+							);
+						}
+					}
 				}
-				if let Some(view) = partition
-					&& let Some(partition) = view.get_as::<u128>(row)?
-				{
-					envelope = envelope.partition(Partition(partition));
+				if let Some(slot) = partition {
+					match row.value(*slot) {
+						Value::Uint128(partition) => {
+							envelope = envelope.partition(Partition(partition))
+						}
+						Value::None {
+							..
+						} => {}
+						other => {
+							return internal_err!(
+								"a partition stamp holds {}",
+								other.get_type()
+							);
+						}
+					}
 				}
 				Ok(envelope)
 			}
 			Stamps::Right {
 				time,
-			} => {
-				let time = match time {
-					Some(view) => view.get_as::<DateTime>(row)?,
-					None => None,
-				};
-				Ok(match time {
-					Some(time) => envelope.time(time),
-					None => envelope.created_at(batch_time),
-				})
-			}
+			} => Ok(match datetime_at(row, *time)? {
+				Some(time) => envelope.time(time),
+				None => envelope.created_at(batch_time),
+			}),
 		}
 	}
 }
 
+fn datetime_at(row: &Row, slot: Option<RowSlot>) -> Result<Option<DateTime>, ValueError> {
+	match slot.map(|slot| row.value(slot)) {
+		None
+		| Some(Value::None {
+			..
+		}) => Ok(None),
+		Some(Value::DateTime(at)) => Ok(Some(at)),
+		Some(other) => internal_err!("a time stamp holds {}", other.get_type()),
+	}
+}
 #[instrument(name = "flow::operator::join::add_state_entry", level = "trace", skip_all)]
 pub(crate) fn add_to_state_entry_batch(
 	host: &mut dyn HostContext,

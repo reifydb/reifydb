@@ -3,24 +3,32 @@
 
 use std::collections::HashSet;
 
-use arrow_array::RecordBatch;
 use indexmap::IndexSet;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, pod::EncodedPodRow, ringbuffer::EncodedRingBufferRow},
+	row::{
+		bytes::EncodedBytes,
+		layout::RowLayout,
+		pod::EncodedPodRow,
+		ringbuffer::EncodedRingBufferRow,
+		shape::RowShape,
+		view::{Row, RowBase, RowSlot},
+	},
 };
 use reifydb_core::{
-	interface::{catalog::view::View, change::Diff},
+	interface::{
+		catalog::{column::view_layout, view::View},
+		change::Diff,
+	},
 	internal_err,
 	key::operator::state::GroupStateKey,
 	ring::Ring,
-	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_flow::{
 	operator::sink::{
-		SourceRowEncoder, coerce_columns,
-		partition::{partition_batch, resolve_partitions_flow},
-		shape_field_columns,
+		encode_rows,
+		partition::{partition_rows, resolve_partitions_flow},
+		sink_rows,
 		table::{
 			dictionary_encode_view_columns, dictionary_lookup_partition_columns,
 			dictionary_lookup_view_columns,
@@ -32,22 +40,55 @@ use reifydb_flow::{
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{created_at, require_row_numbers},
+		Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 	},
 };
+use smallvec::{SmallVec, smallvec};
 
 use crate::{
-	operator::{
-		join::column::JoinedColumnsBuilder,
-		sink::ringbuffer_view::{
-			Placed, SinkRingBufferViewOperator,
-			codec::{encode_u64, with_sequence},
-		},
+	operator::sink::ringbuffer_view::{
+		Placed, SinkRingBufferViewOperator,
+		codec::{encode_u64, with_sequence},
 	},
 	transaction::deferred::DeferredTransaction,
 };
+
+fn stored_rows(layout: &RowLayout, shape: &RowShape, row_numbers: &[RowNumber], bytes: &[EncodedBytes]) -> Vec<Row> {
+	let mut overlay: Vec<(usize, Option<ValueType>)> = layout
+		.columns()
+		.iter()
+		.filter_map(|column| match column.slot {
+			RowSlot::Overlay(index) => Some((
+				usize::from(index),
+				match column.name == SystemColumn::RowNumbers.name() {
+					true => None,
+					false => Some(column
+						.field_type
+						.value_type
+						.as_ref()
+						.map(|value_type| value_type.inner_type().clone())
+						.unwrap_or(ValueType::Any)),
+				},
+			)),
+			_ => None,
+		})
+		.collect();
+	overlay.sort_by_key(|(index, _)| *index);
+	row_numbers
+		.iter()
+		.zip(bytes)
+		.map(|(row_number, bytes)| {
+			let values: SmallVec<[Value; 4]> = overlay
+				.iter()
+				.map(|(_, value_type)| match value_type {
+					None => Value::Uint64(row_number.0),
+					Some(value_type) => Value::none_of(value_type.clone()),
+				})
+				.collect();
+			Row::new(smallvec![RowBase::new(bytes.clone(), shape.clone(), *row_number)], values)
+		})
+		.collect()
+}
 
 impl SinkRingBufferViewOperator {
 	#[inline]
@@ -56,23 +97,22 @@ impl SinkRingBufferViewOperator {
 		txn: &mut DeferredTransaction,
 		view: &View,
 		ring: &mut Ring,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		post: &[Row],
 		touched: &mut IndexSet<Option<Partition>>,
 	) -> Result<(), ValueError> {
-		if post.num_rows() == 0 {
+		if post.is_empty() {
 			return Ok(());
 		}
-		let coerced = coerce_columns(post, view.columns(), &self.runtime_context)?;
-		let dict_encoded = dictionary_encode_view_columns(txn, view, &coerced)?;
-		let source = dict_encoded.as_ref().unwrap_or(&coerced);
-		let field_columns = shape_field_columns(source, &self.shape);
-		let encoder = SourceRowEncoder::new(source, &self.shape, &field_columns)?;
-		let row_numbers = require_row_numbers(source)?;
-		let encoded = encoder.encode_all()?;
+		let coerced = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let dict_encoded = dictionary_encode_view_columns(txn, view.columns(), &coerced.values)?;
+		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
+		let row_numbers = coerced.row_numbers()?;
+		let encoded = encode_rows(&self.shape, view.columns(), source, &coerced, None)?;
 
-		let first = RingMetadata::new(&mut *txn, self.storage).reserve(&*self, source.num_rows())?;
-		let mut placed: Vec<Placed> = Vec::with_capacity(source.num_rows());
-		let groups = self.partition_groups(txn, view, source)?;
+		let first = RingMetadata::new(&mut *txn, self.storage).reserve(&*self, source.len())?;
+		let mut placed: Vec<Placed> = Vec::with_capacity(source.len());
+		let groups = self.partition_groups(txn, source)?;
 		let kept: Vec<(Option<Partition>, &[usize])> = groups
 			.iter()
 			.map(|(partition, rows)| {
@@ -138,15 +178,17 @@ impl SinkRingBufferViewOperator {
 		self.state_set(txn, sets)?;
 		FlowRingWriter::new(&mut *txn).insert(row_keys, values)?;
 
+		let coerced = coerced.with_values(dict_encoded);
+		let emit = view_layout(view)?;
 		if !fresh.is_empty() {
-			txn.emit(view.id(), Diff::insert(JoinedColumnsBuilder::retain_rows(&coerced, &fresh)?))?;
+			txn.emit(view.id(), Diff::insert(coerced.retain(&fresh).emitted(view.columns(), &emit)))?;
 		}
 		if !evicting.is_empty() {
 			txn.emit(
 				view.id(),
-				Diff::remove(from_encoded_bytes(&self.shape, &victim_rows, &evicted_rows)?),
+				Diff::remove(stored_rows(&emit, &self.shape, &victim_rows, &evicted_rows)),
 			)?;
-			txn.emit(view.id(), Diff::insert(JoinedColumnsBuilder::retain_rows(&coerced, &evicting)?))?;
+			txn.emit(view.id(), Diff::insert(coerced.retain(&evicting).emitted(view.columns(), &emit)))?;
 		}
 		Ok(())
 	}
@@ -156,33 +198,36 @@ impl SinkRingBufferViewOperator {
 		&mut self,
 		txn: &mut DeferredTransaction,
 		view: &View,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
+		post: &[Row],
 		touched: &mut IndexSet<Option<Partition>>,
 	) -> Result<(), ValueError> {
-		if pre.num_rows() != post.num_rows() {
+		if pre.len() != post.len() {
 			return internal_err!(
 				"ringbuffer update has {} pre rows but {} post rows",
-				pre.num_rows(),
-				post.num_rows()
+				pre.len(),
+				post.len()
 			);
 		}
-		if post.num_rows() == 0 {
+		if post.is_empty() {
 			return Ok(());
 		}
-		let coerced_pre = coerce_columns(pre, view.columns(), &self.runtime_context)?;
-		let coerced_post = coerce_columns(post, view.columns(), &self.runtime_context)?;
-		let dict_pre = if self.is_partitioned() {
-			dictionary_lookup_partition_columns(txn, view, &self.partition_indices, &coerced_pre)?
-		} else {
-			None
-		};
-		let dict_post = dictionary_encode_view_columns(txn, view, &coerced_post)?;
-		let source_pre = dict_pre.as_ref().unwrap_or(&coerced_pre);
-		let source_post = dict_post.as_ref().unwrap_or(&coerced_post);
-		let pre_row_numbers = require_row_numbers(source_pre)?;
+		let coerced_pre = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
+		let coerced_post = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		if self.is_partitioned() {
+			dictionary_lookup_partition_columns(
+				txn,
+				view.columns(),
+				&self.partition_indices,
+				&coerced_pre.values,
+			)?;
+		}
+		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
+		let source_post = dict_post.as_deref().unwrap_or(&coerced_post.values);
+		let pre_row_numbers = coerced_pre.row_numbers()?;
 		let post_partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			let post_parts = partition_batch(view, &self.partition_indices, source_post)?;
+			let post_parts = partition_rows(&self.partition_indices, source_post);
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -194,9 +239,9 @@ impl SinkRingBufferViewOperator {
 			None
 		};
 
-		let mut applied: Vec<usize> = Vec::with_capacity(post.num_rows());
-		let mut keys: Vec<EncodedKey> = Vec::with_capacity(post.num_rows());
-		for (row_idx, forward) in self.forwards(txn, pre_row_numbers)?.into_iter().enumerate() {
+		let mut applied: Vec<usize> = Vec::with_capacity(post.len());
+		let mut keys: Vec<EncodedKey> = Vec::with_capacity(post.len());
+		for (row_idx, forward) in self.forwards(txn, &pre_row_numbers)?.into_iter().enumerate() {
 			let partition = post_partitions.as_ref().map(|partitions| partitions[row_idx]);
 			touched.insert(partition);
 			let Some(storage_rn) = forward else {
@@ -206,7 +251,9 @@ impl SinkRingBufferViewOperator {
 			applied.push(row_idx);
 		}
 		let stored = txn.get(&keys)?;
-		let mut created = created_at(source_post)?.to_vec();
+		let mut created: Vec<_> = (0..coerced_post.len())
+			.map_while(|row_idx| coerced_post.datetime(row_idx, SystemColumn::CreatedAt))
+			.collect();
 		let mut sequences: Vec<u64> = Vec::with_capacity(applied.len());
 		for (&row_idx, row) in applied.iter().zip(&stored) {
 			let row = row.as_ref().map(EncodedRingBufferRow::view);
@@ -217,10 +264,7 @@ impl SinkRingBufferViewOperator {
 			}
 			sequences.push(row.map_or(0, |row| row.sequence()));
 		}
-		let field_columns = shape_field_columns(source_post, &self.shape);
-		let encoded = SourceRowEncoder::new(source_post, &self.shape, &field_columns)?
-			.with_created_at(&created)
-			.encode_all()?;
+		let encoded = encode_rows(&self.shape, view.columns(), source_post, &coerced_post, Some(&created))?;
 		let rows: Vec<EncodedBytes> = applied
 			.iter()
 			.zip(sequences)
@@ -230,11 +274,15 @@ impl SinkRingBufferViewOperator {
 			FlowRingWriter::new(&mut *txn).update(keys, rows)?;
 		}
 		if !applied.is_empty() {
+			let ids_pre = dictionary_lookup_view_columns(txn, view.columns(), &coerced_pre.values)?;
+			let coerced_pre = coerced_pre.with_values(ids_pre);
+			let coerced_post = coerced_post.with_values(dict_post);
+			let emit = view_layout(view)?;
 			txn.emit(
 				view.id(),
 				Diff::update(
-					JoinedColumnsBuilder::retain_rows(&coerced_pre, &applied)?,
-					JoinedColumnsBuilder::retain_rows(&coerced_post, &applied)?,
+					coerced_pre.retain(&applied).emitted(view.columns(), &emit),
+					coerced_post.retain(&applied).emitted(view.columns(), &emit),
 				),
 			)?;
 		}
@@ -245,20 +293,26 @@ impl SinkRingBufferViewOperator {
 		&self,
 		txn: &mut DeferredTransaction,
 		view: &View,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
+		post: &[Row],
 	) -> Result<Vec<usize>, ValueError> {
-		if !self.is_partitioned() || post.num_rows() == 0 {
+		if !self.is_partitioned() || post.is_empty() {
 			return Ok(Vec::new());
 		}
-		let coerced_pre = coerce_columns(pre, view.columns(), &self.runtime_context)?;
-		let coerced_post = coerce_columns(post, view.columns(), &self.runtime_context)?;
-		let dict_pre = dictionary_lookup_partition_columns(txn, view, &self.partition_indices, &coerced_pre)?;
-		let dict_post = dictionary_encode_view_columns(txn, view, &coerced_post)?;
+		let coerced_pre = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
+		let coerced_post = sink_rows(layout, post, view.columns(), &self.runtime_context)?;
+		let dict_pre = dictionary_lookup_partition_columns(
+			txn,
+			view.columns(),
+			&self.partition_indices,
+			&coerced_pre.values,
+		)?;
+		let dict_post = dictionary_encode_view_columns(txn, view.columns(), &coerced_post.values)?;
 		let pre_parts =
-			partition_batch(view, &self.partition_indices, dict_pre.as_ref().unwrap_or(&coerced_pre))?;
+			partition_rows(&self.partition_indices, dict_pre.as_deref().unwrap_or(&coerced_pre.values));
 		let post_parts =
-			partition_batch(view, &self.partition_indices, dict_post.as_ref().unwrap_or(&coerced_post))?;
+			partition_rows(&self.partition_indices, dict_post.as_deref().unwrap_or(&coerced_post.values));
 		Ok(pre_parts
 			.rows
 			.iter()
@@ -275,22 +329,23 @@ impl SinkRingBufferViewOperator {
 		txn: &mut DeferredTransaction,
 		view: &View,
 		ring: &mut Ring,
-		pre: &RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
 		touched: &mut IndexSet<Option<Partition>>,
 	) -> Result<(), ValueError> {
-		if pre.num_rows() == 0 {
+		if pre.is_empty() {
 			return Ok(());
 		}
-		let coerced = coerce_columns(pre, view.columns(), &self.runtime_context)?;
-		let dict_encoded = dictionary_lookup_view_columns(txn, view, &coerced)?;
-		let source = dict_encoded.as_ref().unwrap_or(&coerced);
-		let row_numbers = require_row_numbers(&coerced)?;
+		let coerced = sink_rows(layout, pre, view.columns(), &self.runtime_context)?;
+		let dict_encoded = dictionary_lookup_view_columns(txn, view.columns(), &coerced.values)?;
+		let source = dict_encoded.as_deref().unwrap_or(&coerced.values);
+		let row_numbers = coerced.row_numbers()?;
 		let partitions: Option<Vec<Partition>> = if self.is_partitioned() {
-			Some(partition_batch(view, &self.partition_indices, source)?.rows)
+			Some(partition_rows(&self.partition_indices, source).rows)
 		} else {
 			None
 		};
-		let forwards = self.forwards(txn, row_numbers)?;
+		let forwards = self.forwards(txn, &row_numbers)?;
 		let mut seen: HashSet<RowNumber> = HashSet::with_capacity(row_numbers.len());
 		let mut found: Vec<(usize, RowNumber, Option<Partition>)> = Vec::with_capacity(row_numbers.len());
 		let mut removes: Vec<GroupStateKey> = Vec::with_capacity(row_numbers.len() * 2);
@@ -337,7 +392,11 @@ impl SinkRingBufferViewOperator {
 		applied.sort_unstable();
 		self.state_remove(txn, &removes)?;
 		if !applied.is_empty() {
-			txn.emit(view.id(), Diff::remove(JoinedColumnsBuilder::retain_rows(&coerced, &applied)?))?;
+			let coerced = coerced.with_values(dict_encoded);
+			txn.emit(
+				view.id(),
+				Diff::remove(coerced.retain(&applied).emitted(view.columns(), &view_layout(view)?)),
+			)?;
 		}
 		Ok(())
 	}

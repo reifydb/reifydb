@@ -3,7 +3,10 @@
 
 use std::ops::Range;
 
-use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
+use reifydb_codec::row::{
+	layout::RowLayout,
+	shape::{RowFamily, RowShape, RowShapeField},
+};
 use reifydb_testing_chaos::operator::{
 	drive::drive,
 	scenario::{BatchSize, Scenario, SupportedOps},
@@ -11,7 +14,7 @@ use reifydb_testing_chaos::operator::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, diff_type::DiffType, system_columns::row_numbers, value_type::ValueType},
+	value::{Value, diff_type::DiffType, value_type::ValueType},
 };
 
 use super::*;
@@ -45,6 +48,10 @@ impl Subject for NullSubject {
 	fn apply(&mut self, change: Change) -> Result<Change, ValueError> {
 		self.applied.push(change);
 		Ok(TestChangeBuilder::new().build())
+	}
+
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(None)
 	}
 
 	fn tick(&mut self, _at_ms: u64) -> Result<Option<Change>, ValueError> {
@@ -483,7 +490,7 @@ fn the_recorded_log_matches_what_the_subject_was_asked_to_apply() {
 					DiffType::Remove => Kind::Remove,
 				};
 				let columns = diff.post().or(diff.pre()).expect("a diff carries a row");
-				(kind, row_numbers(columns).unwrap()[0].0)
+				(kind, columns[0].row_number(0).0)
 			})
 		})
 		.collect();

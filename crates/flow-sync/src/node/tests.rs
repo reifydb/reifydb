@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
-use reifydb_codec::row::shape::RowFamily;
+use reifydb_codec::row::{layout::RowLayout, shape::RowFamily, view::Row};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, TimeSource},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::{Column, ColumnIndex, columns_layout},
 			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
@@ -21,26 +18,21 @@ use reifydb_core::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	value::{
-		batch::batch,
-		column::{builder::ColumnBuilder, factory::int64},
-	},
 };
 use reifydb_flow::{
 	operator::{sort::SortOperator, source::SourceOperator},
 	txn::Intern,
 };
-use reifydb_testing_flow::rows::column_values;
+use reifydb_routine_abi::value_call::border_layout;
+use reifydb_testing_flow::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
 		Value,
-		column_view::ColumnView,
 		constraint::TypeConstraint,
-		container::temporal_array::datetime_array,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		row_number::RowNumber,
-		system_columns::{SystemColumn, with_system_column},
+		system_columns::SystemColumn,
 		value_type::{ValueType, field::from_field},
 	},
 };
@@ -87,29 +79,27 @@ fn trades_table() -> Table {
 	}
 }
 
-fn trades(rows: &[(u64, i64, DictionaryEntryId)]) -> RecordBatch {
-	let n = rows.len();
-	let mut symbol = ColumnBuilder::with_capacity(ValueType::DictionaryId, n);
-	for (_, _, entry) in rows {
-		symbol.push_value(entry.to_value());
-	}
-	symbol.set_dictionary_id(SYMBOLS);
-	let user = batch(vec![int64("qty", rows.iter().map(|(_, qty, _)| *qty)), symbol.finish("symbol")]).unwrap();
-	let system: [(SystemColumn, ArrayRef); 4] = [
-		(
-			SystemColumn::RowNumbers,
-			Arc::new(UInt64Array::from_iter_values(rows.iter().map(|(row, _, _)| *row))),
-		),
-		(SystemColumn::CreatedAt, Arc::new(datetime_array(vec![at_millis(10); n]))),
-		(SystemColumn::UpdatedAt, Arc::new(datetime_array(vec![at_millis(20); n]))),
-		(SystemColumn::Time, Arc::new(datetime_array(vec![at_millis(30); n]))),
-	];
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+fn trades(rows: &[(u64, i64, DictionaryEntryId)]) -> Vec<Row> {
+	// Lifted rows follow the source layout, otherwise the source has no commit version slot to stamp.
+	let layout = border_layout(&columns_layout(&trades_table().columns, RowFamily::Table).unwrap()).unwrap();
+	let rows = rows
+		.iter()
+		.map(|(row, qty, entry)| {
+			vec![
+				("qty", Value::Int64(*qty)),
+				("symbol", entry.to_value()),
+				(SystemColumn::RowNumbers.name(), Value::Uint64(*row)),
+				(SystemColumn::CreatedAt.name(), Value::DateTime(at_millis(10))),
+				(SystemColumn::UpdatedAt.name(), Value::DateTime(at_millis(20))),
+				(SystemColumn::Time.name(), Value::DateTime(at_millis(30))),
+			]
+		})
+		.collect();
+	sparse_rows_of(&layout, rows)
 }
 
-fn values(columns: &RecordBatch, index: usize) -> Vec<Value> {
-	let column = ColumnView::try_from((columns.column(index), columns.schema_ref().field(index))).unwrap();
-	(0..columns.num_rows()).map(|row| column.get_value(row)).collect()
+fn values(layout: &RowLayout, rows: &[Row], index: usize) -> Vec<Value> {
+	row_values(layout, rows, &layout.columns()[index].name)
 }
 
 fn utf8(text: &str) -> Value {
@@ -127,9 +117,9 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	let sol = txn.intern(&symbols(), &[utf8("sol")]).unwrap()[0];
 	let eth = txn.intern(&symbols(), &[utf8("eth")]).unwrap()[0];
 	let mut source = Node::Source(
-		SourceOperator::from_columns(OperatorId(1), &trades_table().columns, HashMap::new(), RowFamily::Table)
-			.unwrap(),
+		SourceOperator::from_columns(OperatorId(1), &trades_table().columns, RowFamily::Table).unwrap(),
 	);
+	let output = source.output_layout().unwrap().expect("a source declares its layout");
 
 	let out = source
 		.apply(
@@ -156,10 +146,10 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	else {
 		panic!("the insert must stay an insert: {:?}", out.diffs[0]);
 	};
-	assert_eq!(values(post, 1), vec![Value::DictionaryId(sol), Value::DictionaryId(eth)]);
-	assert_eq!(column_values(post, "qty"), vec![Value::Int64(10), Value::Int64(20)]);
+	assert_eq!(values(&output, post, 1), vec![Value::DictionaryId(sol), Value::DictionaryId(eth)]);
+	assert_eq!(row_values(&output, post, "qty"), vec![Value::Int64(10), Value::Int64(20)]);
 	assert_eq!(
-		column_values(post, SystemColumn::RowNumbers.name())
+		row_values(&output, post, SystemColumn::RowNumbers.name())
 			.into_iter()
 			.map(|value| match value {
 				Value::Uint64(n) => RowNumber(n),
@@ -176,8 +166,8 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	else {
 		panic!("the update must stay an update: {:?}", out.diffs[1]);
 	};
-	assert_eq!(values(pre, 1), vec![Value::DictionaryId(sol)]);
-	assert_eq!(values(post, 1), vec![Value::DictionaryId(eth)]);
+	assert_eq!(values(&output, pre, 1), vec![Value::DictionaryId(sol)]);
+	assert_eq!(values(&output, post, 1), vec![Value::DictionaryId(eth)]);
 	let Diff::Remove {
 		pre,
 		..
@@ -185,7 +175,7 @@ fn a_table_source_hands_downstream_the_entry_ids_it_was_given() {
 	else {
 		panic!("the remove must stay a remove: {:?}", out.diffs[2]);
 	};
-	assert_eq!(values(pre, 1), vec![Value::DictionaryId(eth)]);
+	assert_eq!(values(&output, pre, 1), vec![Value::DictionaryId(eth)]);
 	let schema = source
 		.output_layout()
 		.unwrap()

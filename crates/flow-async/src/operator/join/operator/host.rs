@@ -13,7 +13,7 @@ use reifydb_core::{
 	metrics::heap::OperatorSample,
 	state::timer::TimerKind,
 };
-use reifydb_flow::{error::FlowGraphError, operator::source::mark_diffs};
+use reifydb_flow::error::FlowGraphError;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error,
@@ -28,11 +28,12 @@ use crate::{
 		drops::seal_drops,
 		host::HostContext,
 		join::{
-			column::{JoinedColumnsBuilder, SequenceColumn},
+			column::joined_layout,
 			operator::{CAPABILITIES, JoinOperator},
 			state::{JoinSide, JoinState},
 		},
 		state::seal::ledger::{FiredAt, SealLedger},
+		take::enum_columns,
 	},
 	timer::Timer,
 };
@@ -60,29 +61,46 @@ impl HostOperator for JoinOperator {
 	}
 
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		let builder = JoinedColumnsBuilder::new(
-			&self.left_schema,
-			&self.right_schema,
-			&self.alias,
-			self.natural,
-			SequenceColumn::Drop,
-		);
 		let system = SystemColumn::ALL.into_iter().filter(|column| {
 			*column == SystemColumn::RowNumbers
 				|| (*column != SystemColumn::Sequence && self.left_system.contains(column))
 		});
-		Ok(Some(RowLayout::from_schema(&builder.schema(&self.left_schema, &self.right_schema))?
-			.with_system_columns(system)?))
+		Ok(Some(joined_layout(
+			&self.left_schema,
+			&self.right_schema,
+			&self.alias,
+			self.natural,
+			self.join_type,
+			system,
+		)?))
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
+		self.apply_rows(host, change)
+	}
+
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+		if timer.kind == TimerKind::ForgetPass {
+			SealLedger::advance(host, FiredAt::of(&timer))?;
+			self.free_due_join_rows(host, FiredAt::of(&timer))?;
+		}
+		Ok(None)
+	}
+
+	fn seal_span(&self) -> Option<Duration> {
+		self.widest_drop()
+	}
+}
+
+impl JoinOperator {
+	fn apply_rows(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
 		if let ChangeOrigin::Flow(from_node) = &change.origin
 			&& *from_node == self.operator
 		{
 			return Ok(Change::from_flow(self.operator, change.version, Vec::new(), DateTime::default()));
 		}
 
-		if self.natural && self.lowered_left_exprs.is_empty() {
+		if self.natural && self.left_exprs.is_empty() {
 			return Err(error!(natural_join_no_shared_column(
 				Fragment::None,
 				"the left input",
@@ -93,7 +111,11 @@ impl HostOperator for JoinOperator {
 		self.statement = StatementContext {
 			time: change.changed_at,
 		};
-		let mut state = JoinState::new();
+		self.bound.borrow_mut().clear();
+		let mut state = JoinState::new(
+			enum_columns(self.left_layout.as_ref()),
+			enum_columns(self.right_layout.as_ref()),
+		);
 		let mut result = Vec::with_capacity(change.diffs.len() * 2);
 
 		let version = change.version;
@@ -205,19 +227,6 @@ impl HostOperator for JoinOperator {
 			}
 		}
 
-		mark_diffs(&mut result, &self.output_sumtypes)?;
 		Ok(Change::from_flow(self.operator, version, result, change.changed_at))
-	}
-
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
-		if timer.kind == TimerKind::ForgetPass {
-			SealLedger::advance(host, FiredAt::of(&timer))?;
-			self.free_due_join_rows(host, FiredAt::of(&timer))?;
-		}
-		Ok(None)
-	}
-
-	fn seal_span(&self) -> Option<Duration> {
-		self.widest_drop()
 	}
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{str::FromStr, sync::Arc};
+use std::{borrow::Cow, str::FromStr, sync::Arc};
 
-use arrow_array::{RecordBatch, cast::AsArray};
+use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
 use reifydb::{WithSubsystem, embedded, testing::db::TestDb};
 use reifydb_core::{
@@ -14,9 +14,11 @@ use reifydb_flow::{aggregate::AggregateContext, context::FlowContext};
 use reifydb_flow_async::operator::aggregation::core::Aggregation;
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{assert::column_values, engine::TestEngine};
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
+	datetime::DateTime,
 	decimal::Decimal,
 	duration::Duration,
 	value_type::{
@@ -71,18 +73,20 @@ fn rows() -> RecordBatch {
 }
 
 fn hashes(by: &str) -> Vec<u128> {
-	let groups = grouped(&TestEngine::new(), by, "n: math::count(a)")
-		.compute_groups(&rows())
-		.expect("the by keys every row");
+	let core = grouped(&TestEngine::new(), by, "n: math::count(a)");
+	let (layout, rows) = read_rows(&rows());
+	let input = core.bind_input(&layout).expect("the by binds to the rows");
+	let groups = core.compute_groups(&input, &rows).expect("the by keys every row");
 	groups.hashes.into_iter().map(u128::from).collect()
 }
 
 #[test]
 fn a_computed_by_takes_the_lowered_path() {
 	// A computed by must group between over a nullable column per row, or a none row fails the view.
-	let groups = grouped(&TestEngine::new(), "a between 2 and 10", "n: math::count(a)")
-		.compute_groups(&rows())
-		.expect("the by keys every row");
+	let core = grouped(&TestEngine::new(), "a between 2 and 10", "n: math::count(a)");
+	let (layout, rows) = read_rows(&rows());
+	let input = core.bind_input(&layout).expect("the by binds to the rows");
+	let groups = core.compute_groups(&input, &rows).expect("the by keys every row");
 
 	assert_eq!(groups.values.len(), 3);
 }
@@ -129,10 +133,14 @@ fn a_computed_flow_slot_arg_takes_the_lowered_path() {
 	// A computed slot input must answer between per row over a nullable column, or a none row fails the view.
 	let core = grouped(&TestEngine::new(), "a", "n: math::count(a between 2 and 10)");
 
-	let inputs = core.evaluate_slot_inputs(&rows()).expect("the slot input evaluates every row");
+	let (layout, rows) = read_rows(&rows());
+	let input = core.bind_input(&layout).expect("the slot input binds to the rows");
+	let views = core.slot_views(&input, &rows).expect("the slot input evaluates every row");
+	let cell = |row: usize| views.contribution(row, DateTime::default()).cell(0).map(Cow::into_owned);
 
-	assert_eq!(inputs.len(), 1);
-	assert_eq!(inputs[0].1.as_boolean().iter().collect::<Vec<_>>(), [Some(true), None, Some(false)]);
+	assert_eq!(cell(0), Some(Value::Bool(true)));
+	assert!(matches!(cell(1), Some(Value::None { .. })));
+	assert_eq!(cell(2), Some(Value::Bool(false)));
 }
 
 #[test]

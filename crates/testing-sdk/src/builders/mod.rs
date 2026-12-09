@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
 use reifydb_codec::row::{
 	bytes::RowBuilder,
+	layout::{LayoutColumn, RowLayout},
 	shape::{RowFamily, RowShape, RowShapeField},
+	view::{Row as FlowRow, RowBase, RowHeader, RowOverlayIndex, RowSlot},
 };
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
@@ -14,20 +13,19 @@ use reifydb_core::{
 		catalog::{id::object::TableId, object::ObjectId},
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
-	value::{
-		batch::{batch, combine::concat},
-		column::builder::ColumnBuilder,
-	},
 };
 use reifydb_testing_chaos::operator::event::Row;
-use reifydb_value::value::{
-	Value,
-	constraint::Constraint,
-	container::temporal_array::datetime_array,
-	datetime::DateTime,
-	diff_type::DiffType,
-	row_number::RowNumber,
-	system_columns::{SystemColumn, stamp_system_columns},
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		constraint::Constraint,
+		datetime::DateTime,
+		diff_type::DiffType,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 pub struct TestRowBuilder {
@@ -155,12 +153,24 @@ impl TestOperatorRowBuilder {
 	}
 }
 
+type RunKey = (Vec<(String, ValueType)>, bool);
+
+fn run_key(row: &Row) -> RunKey {
+	let fields = row
+		.shape
+		.fields()
+		.iter()
+		.map(|field| (field.name.clone(), field.constraint.get_type().inner_type().clone()))
+		.collect();
+	(fields, row.shape.time(&row.encoded).is_some())
+}
+
 pub struct TestChangeBuilder {
 	origin: ChangeOrigin,
 	diffs: Diffs,
 	version: CommitVersion,
 	changed_at: DateTime,
-	run: Option<(DiffType, Vec<RecordBatch>, Vec<RecordBatch>)>,
+	run: Option<(DiffType, RunKey, Vec<FlowRow>, Vec<FlowRow>)>,
 }
 
 impl Default for TestChangeBuilder {
@@ -186,7 +196,7 @@ impl TestChangeBuilder {
 	}
 
 	pub fn insert(mut self, row: Row) -> Self {
-		self.extend_run(DiffType::Insert, None, Some(row_batch(&row)));
+		self.extend_run(DiffType::Insert, run_key(&row), None, Some(flow_row(&row)));
 		self
 	}
 
@@ -196,7 +206,7 @@ impl TestChangeBuilder {
 	}
 
 	pub fn update(mut self, pre: Row, post: Row) -> Self {
-		self.extend_run(DiffType::Update, Some(row_batch(&pre)), Some(row_batch(&post)));
+		self.extend_run(DiffType::Update, run_key(&post), Some(flow_row(&pre)), Some(flow_row(&post)));
 		self
 	}
 
@@ -213,7 +223,7 @@ impl TestChangeBuilder {
 	}
 
 	pub fn remove(mut self, row: Row) -> Self {
-		self.extend_run(DiffType::Remove, Some(row_batch(&row)), None);
+		self.extend_run(DiffType::Remove, run_key(&row), Some(flow_row(&row)), None);
 		self
 	}
 
@@ -234,86 +244,94 @@ impl TestChangeBuilder {
 }
 
 impl TestChangeBuilder {
-	fn extend_run(&mut self, kind: DiffType, pre: Option<RecordBatch>, post: Option<RecordBatch>) {
-		let same_schema = |next: &Option<RecordBatch>, run: &[RecordBatch]| match (next, run.last()) {
-			(Some(next), Some(last)) => {
-				let widened = |batch: &RecordBatch| {
-					batch.schema_ref()
-						.fields()
-						.iter()
-						.map(|field| field.as_ref().clone().with_nullable(true))
-						.collect::<Vec<_>>()
-				};
-				widened(next) == widened(last)
-			}
-			(None, None) => true,
-			_ => false,
-		};
-		let joins = matches!(&self.run, Some((run_kind, pres, posts))
-			if *run_kind == kind && same_schema(&pre, pres) && same_schema(&post, posts));
+	fn extend_run(&mut self, kind: DiffType, shape: RunKey, pre: Option<FlowRow>, post: Option<FlowRow>) {
+		let joins = matches!(&self.run, Some((run_kind, run_shape, ..)) if *run_kind == kind && *run_shape == shape);
 		if !joins {
 			self.close_run();
-			self.run = Some((kind, Vec::new(), Vec::new()));
+			self.run = Some((kind, shape, Vec::new(), Vec::new()));
 		}
-		let (_, pres, posts) = self.run.as_mut().expect("a run is open after the check above");
+		let (_, _, pres, posts) = self.run.as_mut().expect("a run is open after the check above");
 		pres.extend(pre);
 		posts.extend(post);
 	}
 
 	fn close_run(&mut self) {
-		let Some((kind, pres, posts)) = self.run.take() else {
+		let Some((kind, _, pres, posts)) = self.run.take() else {
 			return;
 		};
 		self.diffs.push(match kind {
-			DiffType::Insert => Diff::insert(glued(&posts)),
-			DiffType::Update => Diff::update(glued(&pres), glued(&posts)),
-			DiffType::Remove => Diff::remove(glued(&pres)),
+			DiffType::Insert => Diff::insert(posts),
+			DiffType::Update => Diff::update(pres, posts),
+			DiffType::Remove => Diff::remove(pres),
 		});
 	}
 }
 
-fn row_batch(row: &Row) -> RecordBatch {
-	let shape = &row.shape;
-	let mut columns = Vec::with_capacity(shape.fields().len());
-	for (index, field) in shape.fields().iter().enumerate() {
-		let value = shape.get_value(&row.encoded, index);
-		let column_type = match value {
-			Value::None {
-				..
-			} => field.constraint.get_type(),
-			Value::Decimal(_) => field.constraint.get_type().inner_type().clone(),
-			_ => value.get_type(),
-		};
-		let mut builder = ColumnBuilder::with_capacity(column_type, 1);
-		builder.push_value(value);
-		if let Some(Constraint::Dictionary(dictionary, _)) = field.constraint.constraint() {
-			builder.set_dictionary_id(*dictionary);
-		}
-		columns.push(builder.finish(&field.name));
-	}
-	let carried = shape.family().system_columns();
-	let mut stamps: Vec<(SystemColumn, ArrayRef)> =
-		vec![(SystemColumn::RowNumbers, Arc::new(UInt64Array::from(vec![row.number.0])))];
-	if carried.contains(&SystemColumn::CreatedAt) {
-		stamps.push((SystemColumn::CreatedAt, Arc::new(datetime_array([shape.created_at(&row.encoded)]))));
-	}
-	if carried.contains(&SystemColumn::UpdatedAt) {
-		stamps.push((SystemColumn::UpdatedAt, Arc::new(datetime_array([shape.updated_at(&row.encoded)]))));
-	}
-	if let Some(time) = shape.time(&row.encoded) {
-		stamps.push((SystemColumn::Time, Arc::new(datetime_array([time]))));
-	}
-	match batch(columns).and_then(|columns| stamp_system_columns(columns, stamps)) {
-		Ok(batch) => batch,
-		Err(e) => panic!("test change row {} does not build a batch: {e}", row.number.0),
-	}
+fn flow_row(row: &Row) -> FlowRow {
+	FlowRow::new(
+		vec![RowBase::new(row.encoded.clone(), row.shape.clone(), row.number)].into(),
+		vec![Value::Uint64(row.number.0)].into(),
+	)
 }
 
-fn glued(batches: &[RecordBatch]) -> RecordBatch {
-	match concat(batches) {
-		Ok(batch) => batch,
-		Err(e) => panic!("test change rows of one shape do not glue into one batch: {e}"),
+pub fn row_layout(shape: &RowShape) -> Result<RowLayout, ValueError> {
+	let mut columns = Vec::with_capacity(shape.fields().len() + 4);
+	for (index, field) in shape.fields().iter().enumerate() {
+		let declared = field.constraint.get_type();
+		let field_type = match field.constraint.constraint() {
+			Some(Constraint::Dictionary(dictionary, _)) => FieldType {
+				value_type: Some(match declared {
+					ValueType::Option(_) => ValueType::Option(Box::new(ValueType::DictionaryId)),
+					_ => ValueType::DictionaryId,
+				}),
+				dictionary_id: Some(*dictionary),
+				..FieldType::default()
+			},
+			_ => FieldType {
+				value_type: Some(declared),
+				..FieldType::default()
+			},
+		};
+		columns.push(LayoutColumn {
+			name: field.name.clone(),
+			field_type,
+			slot: RowSlot::Base {
+				base: 0,
+				index: u16::try_from(index).expect("a test row shape has at most u16 fields"),
+			},
+		});
 	}
+	let stamp = |column: SystemColumn, slot: RowSlot| LayoutColumn {
+		name: column.name().to_string(),
+		field_type: FieldType {
+			value_type: Some(column.ty()),
+			..FieldType::default()
+		},
+		slot,
+	};
+	columns.push(stamp(SystemColumn::RowNumbers, RowSlot::Overlay(RowOverlayIndex::try_from(0usize)?)));
+	let carried = shape.family().system_columns();
+	for (column, header) in
+		[(SystemColumn::CreatedAt, RowHeader::CreatedAt), (SystemColumn::UpdatedAt, RowHeader::UpdatedAt)]
+	{
+		if carried.contains(&column) {
+			columns.push(stamp(
+				column,
+				RowSlot::Header {
+					base: 0,
+					value: header,
+				},
+			));
+		}
+	}
+	columns.push(stamp(
+		SystemColumn::Time,
+		RowSlot::Header {
+			base: 0,
+			value: RowHeader::Time,
+		},
+	));
+	Ok(RowLayout::new(columns))
 }
 
 pub mod helpers {

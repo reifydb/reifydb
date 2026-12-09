@@ -9,7 +9,7 @@ use std::{
 };
 
 use arrow_array::RecordBatch;
-use reifydb_core::interface::change::{Change, Diff};
+use reifydb_core::interface::change::{BatchChange, BatchDiff};
 use reifydb_value::{
 	error::ColumnReadReason,
 	value::{
@@ -425,12 +425,12 @@ impl<'a> ColumnsView for InProcessColumnsView<'a> {
 }
 
 pub struct InProcessDiffView<'a> {
-	diff: &'a Diff,
+	diff: &'a BatchDiff,
 	dictionary: Option<&'a [DictionaryValues; 2]>,
 }
 
 impl<'a> InProcessDiffView<'a> {
-	pub fn new(diff: &'a Diff) -> Self {
+	pub fn new(diff: &'a BatchDiff) -> Self {
 		Self {
 			diff,
 			dictionary: None,
@@ -457,12 +457,12 @@ impl<'a> DiffView for InProcessDiffView<'a> {
 }
 
 pub struct InProcessChangeView<'a> {
-	change: &'a Change,
+	change: &'a BatchChange,
 	dictionary: &'a [[DictionaryValues; 2]],
 }
 
 impl<'a> InProcessChangeView<'a> {
-	pub fn new(change: &'a Change, dictionary: &'a [[DictionaryValues; 2]]) -> Self {
+	pub fn new(change: &'a BatchChange, dictionary: &'a [[DictionaryValues; 2]]) -> Self {
 		Self {
 			change,
 			dictionary,

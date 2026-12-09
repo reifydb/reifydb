@@ -9,8 +9,8 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use arrow_array::RecordBatch;
 use rand::{RngExt, rngs::StdRng};
+use reifydb_codec::row::view::Row;
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -24,6 +24,7 @@ use reifydb_core::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing_chaos::operator::workload::{Lanes, Workload};
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
 use reifydb_value::value::{
 	Value,
@@ -79,7 +80,7 @@ impl SourceWorkload {
 		})
 	}
 
-	fn columns(&self, rows: &[SourceRow]) -> RecordBatch {
+	fn columns(&self, rows: &[SourceRow]) -> Vec<Row> {
 		let mut symbols = ColumnBuilder::with_capacity(ValueType::DictionaryId, rows.len());
 		let mut values = ColumnBuilder::with_capacity(ValueType::Int64, rows.len());
 		for row in rows {
@@ -97,12 +98,13 @@ impl SourceWorkload {
 			(SystemColumn::UpdatedAt, factory::datetime("#updated_at", stamps.clone()).1),
 			(SystemColumn::Time, factory::datetime("#time", stamps).1),
 		];
-		system.into_iter().fold(
+		read_rows(&system.into_iter().fold(
 			batch(vec![symbols, values]).expect("the source columns form a batch"),
 			|columns, (column, array)| {
 				with_system_column(columns, column, array).expect("a system column attaches")
 			},
-		)
+		))
+		.1
 	}
 
 	fn change(&self, diff: Diff) -> Change {

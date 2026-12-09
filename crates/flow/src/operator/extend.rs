@@ -3,36 +3,30 @@
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, RecordBatch};
 use arrow_schema::{FieldRef, Schema, SchemaRef};
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
-	expression::{Expression, name::display_label},
+	expression::Expression,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 	},
-	value::{
-		batch::empty_batch,
-		column::factory::{column_reference, rename_keeping_tag},
-	},
+	internal_err,
+	value::batch::empty_batch,
 };
 use reifydb_evaluate::{expression::context::EvalContext, tree::ResolvedExpr};
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
-use reifydb_value::{
-	error::ValueError,
-	value::system_columns::{SystemColumn, user_columns},
-};
+use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
 use tracing::instrument;
 
 use crate::{
 	context::FlowContext,
 	operator::{
 		dictionary::{BoundExpressions, BoundLiterals},
-		forward_system_columns, forwarded,
+		forwarded,
 		map::schema_column,
-		schema_context, with_system_columns_of,
+		project_rows, schema_context, schema_input_layout,
 	},
 	txn::Find,
 };
@@ -41,10 +35,9 @@ pub struct ExtendOperator {
 	parent_schema: Option<SchemaRef>,
 	decoded_schema: Option<SchemaRef>,
 	input_system: Vec<SystemColumn>,
+	input_layout: Option<RowLayout>,
 	operator: OperatorId,
 	expressions: BoundExpressions,
-	labels: Vec<String>,
-	references: Vec<Option<String>>,
 	routines: Routines,
 	runtime_context: RuntimeContext,
 	ctx: Arc<FlowContext>,
@@ -59,17 +52,13 @@ impl ExtendOperator {
 		runtime_context: RuntimeContext,
 		ctx: Arc<FlowContext>,
 	) -> Result<Self, ValueError> {
-		let labels = expressions.iter().map(|expr| display_label(expr).text().to_string()).collect();
-		let references = expressions.iter().map(column_reference).collect();
-
 		Ok(Self {
 			parent_schema,
 			decoded_schema: None,
 			input_system: Vec::new(),
+			input_layout: None,
 			operator,
 			expressions: BoundExpressions::new(expressions, true),
-			labels,
-			references,
 			routines,
 			runtime_context,
 			ctx,
@@ -78,6 +67,11 @@ impl ExtendOperator {
 
 	pub fn with_decoded_schema(mut self, decoded_schema: Option<SchemaRef>) -> Self {
 		self.decoded_schema = decoded_schema;
+		self
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
 		self
 	}
 
@@ -105,19 +99,22 @@ impl ExtendOperator {
 			.with_system_columns(forwarded(&self.input_system))?))
 	}
 
-	#[instrument(name = "flow::operator::extend::extend", level = "trace", skip_all, fields(rows = columns.num_rows()))]
+	#[instrument(name = "flow::operator::extend::extend", level = "trace", skip_all, fields(rows = rows.len()))]
 	fn extend<T: Find + ?Sized>(
 		&mut self,
 		txn: &mut T,
 		literals: &mut Option<BoundLiterals>,
-		columns: &RecordBatch,
+		input: Option<&RowLayout>,
+		rows: &[Row],
 		statement: &StatementContext,
-	) -> Result<RecordBatch, ValueError> {
-		let row_count = columns.num_rows();
-		if row_count == 0 {
-			return Ok(empty_batch());
+	) -> Result<Vec<Row>, ValueError> {
+		if rows.is_empty() {
+			return Ok(Vec::new());
 		}
-
+		let Some(input) = input else {
+			return internal_err!("extend {} has no input layout", self.operator.0);
+		};
+		let layout = rows_layout(input, rows)?;
 		let session = EvalContext {
 			params: &self.ctx.params,
 			symbols: &self.ctx.symbols,
@@ -130,26 +127,18 @@ impl ExtendOperator {
 			target: None,
 			take: None,
 		};
-		let (bound, lowered_expressions) = self.expressions.bind(txn, literals, columns)?;
-		let exec_ctx = session.with_eval(bound, row_count);
-
-		let mut result_columns: Vec<(FieldRef, ArrayRef)> =
-			user_columns(columns).map(|(field, array)| (field.clone(), array.clone())).collect();
-
-		let evaluated =
-			ResolvedExpr::evaluate_each(&exec_ctx, &lowered_expressions.iter().collect::<Vec<_>>())?;
-		for ((evaluated_col, label), reference) in evaluated.into_iter().zip(&self.labels).zip(&self.references)
-		{
-			result_columns.push(rename_keeping_tag(
-				evaluated_col,
-				label,
-				reference
-					.as_deref()
-					.is_some_and(|name| columns.schema_ref().field_with_name(name).is_err()),
-			));
-		}
-
-		forward_system_columns(&with_system_columns_of(result_columns, columns)?)
+		self.expressions.bind(txn, literals, &layout, &session)?;
+		let bound =
+			self.expressions.rows(txn, literals.as_ref().expect("the literals were bound above"), rows)?;
+		project_rows(
+			&layout,
+			rows,
+			&bound,
+			self.expressions.exprs(),
+			true,
+			&forwarded(&self.input_system),
+			statement,
+		)
 	}
 }
 
@@ -159,6 +148,10 @@ impl ExtendOperator {
 	}
 
 	pub fn apply<T: Find + ?Sized>(&mut self, txn: &mut T, change: Change) -> Result<Change, ValueError> {
+		let input = match &self.input_layout {
+			Some(layout) => Some(layout.clone()),
+			None => schema_input_layout(self.parent_schema.as_ref(), &self.input_system)?,
+		};
 		let mut result = Vec::new();
 		let mut literals = None;
 		let statement = StatementContext {
@@ -171,9 +164,9 @@ impl ExtendOperator {
 					post,
 					..
 				} => {
-					let extended = self.extend(txn, &mut literals, &post, &statement)?;
-
-					if extended.num_columns() > 0 {
+					let extended =
+						self.extend(txn, &mut literals, input.as_ref(), &post, &statement)?;
+					if !extended.is_empty() {
 						result.push(Diff::insert(extended));
 					}
 				}
@@ -182,10 +175,11 @@ impl ExtendOperator {
 					post,
 					..
 				} => {
-					let extended_post = self.extend(txn, &mut literals, &post, &statement)?;
-					let extended_pre = self.extend(txn, &mut literals, &pre, &statement)?;
-
-					if extended_post.num_columns() > 0 {
+					let extended_post =
+						self.extend(txn, &mut literals, input.as_ref(), &post, &statement)?;
+					let extended_pre =
+						self.extend(txn, &mut literals, input.as_ref(), &pre, &statement)?;
+					if !extended_post.is_empty() {
 						result.push(Diff::update(extended_pre, extended_post));
 					}
 				}
@@ -193,8 +187,9 @@ impl ExtendOperator {
 					pre,
 					..
 				} => {
-					let extended_pre = self.extend(txn, &mut literals, &pre, &statement)?;
-					if extended_pre.num_columns() > 0 {
+					let extended_pre =
+						self.extend(txn, &mut literals, input.as_ref(), &pre, &statement)?;
+					if !extended_pre.is_empty() {
 						result.push(Diff::remove(extended_pre));
 					}
 				}

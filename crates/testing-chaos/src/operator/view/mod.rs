@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::interface::change::{Change, Diff};
+use reifydb_routine_abi::value_call::{collect_batch, rows_layout};
 use reifydb_value::value::{
 	Value,
 	column_view::ColumnView,
@@ -110,14 +111,14 @@ impl MaterializedView {
 		}
 	}
 
-	pub fn fold(&mut self, change: &Change) {
+	pub fn fold(&mut self, change: &Change, layout: Option<&RowLayout>) {
 		for diff in change.diffs.iter() {
 			match diff {
 				Diff::Insert {
 					post,
 					..
 				} => {
-					for (key, row) in self.rows_of(post) {
+					for (key, row) in self.rows_of(layout, post) {
 						if self.rows.insert(key.clone(), row).is_some() {
 							self.incoherent.push(format!(
 								"insert of row {key:?} that already existed"
@@ -130,14 +131,14 @@ impl MaterializedView {
 					post,
 					..
 				} => {
-					for (key, _) in self.rows_of(pre) {
+					for (key, _) in self.rows_of(layout, pre) {
 						if self.rows.remove(&key).is_none() {
 							self.incoherent.push(format!(
 								"update whose pre row {key:?} is absent"
 							));
 						}
 					}
-					for (key, row) in self.rows_of(post) {
+					for (key, row) in self.rows_of(layout, post) {
 						if self.rows.insert(key.clone(), row).is_some() {
 							self.incoherent.push(format!(
 								"update whose post row {key:?} overwrote a live row"
@@ -149,7 +150,7 @@ impl MaterializedView {
 					pre,
 					..
 				} => {
-					for (key, _) in self.rows_of(pre) {
+					for (key, _) in self.rows_of(layout, pre) {
 						if self.rows.remove(&key).is_none() {
 							self.incoherent.push(format!("remove of absent row {key:?}"));
 						}
@@ -159,7 +160,12 @@ impl MaterializedView {
 		}
 	}
 
-	fn rows_of(&mut self, batch: &RecordBatch) -> Vec<(OutputKey, MaterializedRow)> {
+	fn rows_of(&mut self, layout: Option<&RowLayout>, rows: &[Row]) -> Vec<(OutputKey, MaterializedRow)> {
+		let layout = layout.unwrap_or_else(|| panic!("a folded change needs the output layout of its subject"));
+		let batch = rows_layout(layout, rows)
+			.and_then(|layout| collect_batch(&layout, rows))
+			.unwrap_or_else(|error| panic!("the rows of a change do not collect into a batch: {error}"));
+		let batch = &batch;
 		let schema = batch.schema_ref();
 		let user: Vec<usize> = (0..batch.num_columns())
 			.filter(|&i| SystemColumn::from_name(schema.field(i).name()).is_none())

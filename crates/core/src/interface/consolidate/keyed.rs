@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{HashMap, HashSet};
-
-use arrow_array::RecordBatch;
-use reifydb_value::{
-	error::ValueError,
-	value::{diff_type::DiffType, row_number::RowNumber, system_columns::row_numbers},
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
 };
 
-use crate::{
-	interface::{
-		change::{ChangeOrigin, Diff},
-		consolidate::{key_rows, kind_bit, same_columns},
-	},
-	value::batch::select::gather,
+use reifydb_codec::row::view::Row;
+use reifydb_value::{
+	error::ValueError,
+	reifydb_assertions,
+	value::{diff_type::DiffType, row_number::RowNumber},
+};
+
+use crate::interface::{
+	change::{ChangeOrigin, Diff},
+	consolidate::{RowKey, RowsShape, key_rows, kind_bit, number_iter, rows_shape, same_shape},
 };
 #[derive(Clone, Copy)]
 enum RowState {
@@ -32,7 +33,7 @@ enum RowState {
 
 type StateKey = (usize, RowNumber);
 
-pub(crate) fn is_canonical(diffs: &[Diff]) -> Result<bool, ValueError> {
+pub(crate) fn is_canonical(diffs: &[Diff], key: RowKey<'_>) -> Result<bool, ValueError> {
 	let mut keys: Option<HashSet<(Option<&ChangeOrigin>, RowNumber)>> = None;
 	let mut closed: Vec<Option<&ChangeOrigin>> = Vec::new();
 	let mut run_start = 0;
@@ -48,22 +49,19 @@ pub(crate) fn is_canonical(diffs: &[Diff]) -> Result<bool, ValueError> {
 			} else if kind_bit(diff.kind()) < kind_bit(last.kind()) {
 				return Ok(false);
 			}
-			let shares_columns = diffs[run_start..index].iter().any(|earlier| {
-				earlier.kind() == diff.kind()
-					&& earlier.pre().zip(diff.pre()).is_none_or(|(a, b)| same_columns(a, b))
-					&& earlier.post().zip(diff.post()).is_none_or(|(a, b)| same_columns(a, b))
-			});
-			if shares_columns {
+			let shares_shape = diffs[run_start..index]
+				.iter()
+				.any(|earlier| earlier.kind() == diff.kind() && same_shape(earlier, diff, key));
+			if shares_shape {
 				return Ok(false);
 			}
 		}
-		let rows = key_rows(diff)?;
-		if keys.is_none() && !keys_apart(&diffs[run_start..index], rows)? {
-			keys = Some(seen_keys(&diffs[..index])?);
+		if keys.is_none() && !keys_apart(&diffs[run_start..index], diff, key)? {
+			keys = Some(seen_keys(&diffs[..index], key)?);
 		}
 		if let Some(keys) = keys.as_mut() {
-			for &row in rows {
-				if !keys.insert((diff.origin(), row)) {
+			for row in key_numbers(diff, key)? {
+				if !keys.insert((diff.origin(), row?)) {
 					return Ok(false);
 				}
 			}
@@ -72,16 +70,16 @@ pub(crate) fn is_canonical(diffs: &[Diff]) -> Result<bool, ValueError> {
 	Ok(true)
 }
 
-fn keys_apart(run: &[Diff], rows: &[RowNumber]) -> Result<bool, ValueError> {
-	if !rows.is_sorted_by(|a, b| a < b) {
+fn keys_apart(run: &[Diff], diff: &Diff, key: RowKey<'_>) -> Result<bool, ValueError> {
+	let (span, ascending) = bounds(diff, key)?;
+	if !ascending {
 		return Ok(false);
 	}
-	let (Some(&low), Some(&high)) = (rows.first(), rows.last()) else {
+	let Some((low, high)) = span else {
 		return Ok(true);
 	};
 	for earlier in run {
-		let known = unchecked_key_rows(earlier)?;
-		if let (Some(&known_low), Some(&known_high)) = (known.first(), known.last())
+		if let (Some((known_low, known_high)), _) = bounds(earlier, key)?
 			&& known_low <= high && low <= known_high
 		{
 			return Ok(false);
@@ -90,34 +88,74 @@ fn keys_apart(run: &[Diff], rows: &[RowNumber]) -> Result<bool, ValueError> {
 	Ok(true)
 }
 
-fn seen_keys(diffs: &[Diff]) -> Result<HashSet<(Option<&ChangeOrigin>, RowNumber)>, ValueError> {
+fn bounds(diff: &Diff, key: RowKey<'_>) -> Result<(Option<(RowNumber, RowNumber)>, bool), ValueError> {
+	let mut first: Option<RowNumber> = None;
+	let mut last: Option<RowNumber> = None;
+	let mut ascending = true;
+	for number in key_numbers(diff, key)? {
+		let number = number?;
+		if last.is_some_and(|previous| previous >= number) {
+			ascending = false;
+		}
+		first.get_or_insert(number);
+		last = Some(number);
+	}
+	Ok((first.zip(last), ascending))
+}
+
+fn seen_keys<'d>(
+	diffs: &'d [Diff],
+	key: RowKey<'_>,
+) -> Result<HashSet<(Option<&'d ChangeOrigin>, RowNumber)>, ValueError> {
 	let mut keys = HashSet::new();
 	for diff in diffs {
-		for &row in unchecked_key_rows(diff)? {
-			keys.insert((diff.origin(), row));
+		for row in key_numbers(diff, key)? {
+			keys.insert((diff.origin(), row?));
 		}
 	}
 	Ok(keys)
 }
 
-fn unchecked_key_rows(diff: &Diff) -> Result<&[RowNumber], ValueError> {
+fn key_numbers<'a>(
+	diff: &'a Diff,
+	key: RowKey<'_>,
+) -> Result<impl Iterator<Item = Result<RowNumber, ValueError>> + use<'a>, ValueError> {
+	let layout = key(diff.origin());
 	match diff {
 		Diff::Insert {
 			post,
 			..
-		}
-		| Diff::Update {
+		} => number_iter(post, layout),
+		Diff::Update {
+			pre,
 			post,
 			..
-		} => row_numbers(post),
+		} => {
+			reifydb_assertions! {
+				assert!(
+					match (number_iter(pre, layout), number_iter(post, layout)) {
+						(Ok(pre), Ok(post)) => pre.map(Result::ok).eq(post.map(Result::ok)),
+						(Err(_), Err(_)) => true,
+						_ => false,
+					},
+					"diff consolidation keys an update row by its post row number and pairs \
+					 the pre row by index; a pre row carrying a different row number \
+					 would retract a different row than the one this update claims to \
+					 replace (pre={:?}, post={:?})",
+					number_iter(pre, layout).map(|numbers| numbers.flatten().collect::<Vec<_>>()).ok(),
+					number_iter(post, layout).map(|numbers| numbers.flatten().collect::<Vec<_>>()).ok()
+				);
+			}
+			number_iter(post, layout)
+		}
 		Diff::Remove {
 			pre,
 			..
-		} => row_numbers(pre),
+		} => number_iter(pre, layout),
 	}
 }
 
-pub(crate) fn consolidate_keyed(diffs: Vec<Diff>) -> Result<Vec<Diff>, ValueError> {
+pub(crate) fn consolidate_keyed(diffs: Vec<Diff>, key: RowKey<'_>) -> Result<Vec<Diff>, ValueError> {
 	let diffs: Vec<Diff> = diffs.into_iter().filter(|diff| diff.row_count() > 0).collect();
 	let mut origins: Vec<Option<&ChangeOrigin>> = Vec::new();
 	let mut origin_of: Vec<usize> = Vec::with_capacity(diffs.len());
@@ -132,7 +170,7 @@ pub(crate) fn consolidate_keyed(diffs: Vec<Diff>) -> Result<Vec<Diff>, ValueErro
 			}
 		};
 		origin_of.push(origin);
-		for (row, &number) in key_rows(diff)?.iter().enumerate() {
+		for (row, &number) in key_rows(diff, key)?.iter().enumerate() {
 			let key = (origin, number);
 			match diff.kind() {
 				DiffType::Insert => apply_insert(&mut slots, &mut index, key, (source, row)),
@@ -142,20 +180,19 @@ pub(crate) fn consolidate_keyed(diffs: Vec<Diff>) -> Result<Vec<Diff>, ValueErro
 		}
 	}
 
-	let set_of = |side: fn(&Diff) -> Option<&RecordBatch>| -> Vec<Option<usize>> {
-		let mut known: HashMap<Vec<&str>, usize> = HashMap::new();
+	let set_of = |side: fn(&Diff) -> Option<&Arc<[Row]>>| -> Vec<Option<usize>> {
+		let mut known: Vec<RowsShape<'_>> = Vec::new();
 		diffs.iter()
 			.map(|diff| {
-				side(diff).map(|batch| {
-					let names = batch
-						.schema_ref()
-						.fields()
-						.iter()
-						.map(|field| field.name().as_str())
-						.collect();
-					let next = known.len();
-					*known.entry(names).or_insert(next)
-				})
+				side(diff).and_then(|rows| rows_shape(rows, key(diff.origin()))).map(
+					|shape| match known.iter().position(|seen| *seen == shape) {
+						Some(at) => at,
+						None => {
+							known.push(shape);
+							known.len() - 1
+						}
+					},
+				)
 			})
 			.collect()
 	};
@@ -185,14 +222,14 @@ pub(crate) fn consolidate_keyed(diffs: Vec<Diff>) -> Result<Vec<Diff>, ValueErro
 		if !origin_order.contains(&origin) {
 			origin_order.push(origin);
 		}
-		let key = (
+		let group = (
 			origin,
 			kind_bit(kind),
 			pre.and_then(|(source, _)| pre_set[source]),
 			post.and_then(|(source, _)| post_set[source]),
 		);
-		let at = *group_at.entry(key).or_insert_with(|| {
-			group_keys.push(key);
+		let at = *group_at.entry(group).or_insert_with(|| {
+			group_keys.push(group);
 			group_pre.push(Vec::new());
 			group_post.push(Vec::new());
 			group_keys.len() - 1
@@ -201,25 +238,12 @@ pub(crate) fn consolidate_keyed(diffs: Vec<Diff>) -> Result<Vec<Diff>, ValueErro
 		group_post[at].extend(post);
 	}
 
-	let gathered = |side: fn(&Diff) -> Option<&RecordBatch>,
-	                picks: &[(usize, usize)]|
-	 -> Result<RecordBatch, ValueError> {
-		let mut local_of: Vec<Option<usize>> = vec![None; diffs.len()];
-		let mut sources: Vec<&RecordBatch> = Vec::new();
-		let mut local_picks: Vec<(usize, usize)> = Vec::with_capacity(picks.len());
-		for &(source, row) in picks {
-			let local = match local_of[source] {
-				Some(local) => local,
-				None => {
-					sources.push(side(&diffs[source])
-						.expect("a pick only names a diff that has this side"));
-					local_of[source] = Some(sources.len() - 1);
-					sources.len() - 1
-				}
-			};
-			local_picks.push((local, row));
-		}
-		gather(&sources, &local_picks)
+	let gathered = |side: fn(&Diff) -> Option<&Arc<[Row]>>, picks: &[(usize, usize)]| -> Vec<Row> {
+		picks.iter()
+			.map(|&(source, row)| {
+				side(&diffs[source]).expect("a pick only names a diff that has this side")[row].clone()
+			})
+			.collect()
 	};
 
 	let mut result: Vec<Diff> = Vec::with_capacity(group_keys.len());
@@ -232,16 +256,16 @@ pub(crate) fn consolidate_keyed(diffs: Vec<Diff>) -> Result<Vec<Diff>, ValueErro
 				let origin = origins[origin].cloned();
 				result.push(match kind {
 					DiffType::Insert => Diff::Insert {
-						post: gathered(Diff::post, &group_post[at])?,
+						post: gathered(Diff::post, &group_post[at]).into(),
 						origin,
 					},
 					DiffType::Update => Diff::update_with_origin(
-						gathered(Diff::pre, &group_pre[at])?,
-						gathered(Diff::post, &group_post[at])?,
+						gathered(Diff::pre, &group_pre[at]),
+						gathered(Diff::post, &group_post[at]),
 						origin,
 					),
 					DiffType::Remove => Diff::Remove {
-						pre: gathered(Diff::pre, &group_pre[at])?,
+						pre: gathered(Diff::pre, &group_pre[at]).into(),
 						origin,
 					},
 				});

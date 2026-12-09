@@ -1,29 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use arrow_array::{RecordBatch, UInt64Array};
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
 		flow::OperatorCapability,
 	},
-	internal_err,
+	internal_err, internal_error,
 	operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo},
-	value::batch::select::take_rows,
 };
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		column_view::ColumnView,
-		container::temporal_array::datetime_array,
-		datetime::DateTime,
-		system_columns::{SystemColumn, column_view, with_system_column},
-	},
+	value::{Value, datetime::DateTime, system_columns::SystemColumn},
 };
+use smallvec::SmallVec;
 
 use crate::operator::{HostOperator, host::HostContext, state_access::RowNumberReserve};
 
@@ -44,55 +37,80 @@ impl ChangesOperator {
 		}
 	}
 
+	fn layout(&self) -> Result<&RowLayout, ValueError> {
+		self.parent_layout
+			.as_ref()
+			.ok_or_else(|| internal_error!("changes {} has no input layout", self.operator.0))
+	}
+
 	fn numbered(
 		&self,
 		host: &mut dyn HostContext,
 		reserve: &mut RowNumberReserve,
-		rows: RecordBatch,
-	) -> Result<RecordBatch, ValueError> {
+		rows: &[Row],
+	) -> Result<Vec<Row>, ValueError> {
 		let apart = match self.with.update {
 			UpdateTo::Update => APART_FROM_SOURCE_NUMBERS,
 			UpdateTo::Insert | UpdateTo::Drop => 0,
 		};
-		let mut numbers = Vec::with_capacity(rows.num_rows());
-		for _ in 0..rows.num_rows() {
-			numbers.push(reserve.take(host)?.0 | apart);
+		let mut numbers = Vec::with_capacity(rows.len());
+		for _ in 0..rows.len() {
+			numbers.push(Value::Uint64(reserve.take(host)?.0 | apart));
 		}
-		with_system_column(rows, SystemColumn::RowNumbers, Arc::new(UInt64Array::from(numbers)))
+		restamped(self.layout()?, rows, SystemColumn::RowNumbers, numbers)
 	}
 
-	fn moved(&self, pre: &RecordBatch, post: &RecordBatch) -> Result<Vec<usize>, ValueError> {
-		let mut views = Vec::with_capacity(self.with.update_on.len());
+	fn moved(&self, pre: &[Row], post: &[Row]) -> Result<Vec<usize>, ValueError> {
+		let layout = self.layout()?;
+		let (before_layout, after_layout) = (rows_layout(layout, pre)?, rows_layout(layout, post)?);
+		let mut slots = Vec::with_capacity(self.with.update_on.len());
 		for name in &self.with.update_on {
-			let (Some(before), Some(after)) = (column_view(pre, name)?, column_view(post, name)?) else {
+			let slot = |layout: &RowLayout| {
+				layout.columns().iter().find(|column| &column.name == name).map(|column| column.slot)
+			};
+			let (Some(before), Some(after)) = (slot(&before_layout), slot(&after_layout)) else {
 				return internal_err!("changes has no column {} to compare", name);
 			};
-			views.push((before, after));
+			slots.push((before, after));
 		}
-		Ok((0..post.num_rows())
-			.filter(|&row| views.iter().any(|(before, after)| differs(before, after, row)))
+		Ok((0..post.len())
+			.filter(|&row| {
+				slots.iter().any(|(before, after)| pre[row].value(*before) != post[row].value(*after))
+			})
 			.collect())
 	}
 
-	fn update_rows(&self, pre: &RecordBatch, post: RecordBatch) -> Result<RecordBatch, ValueError> {
+	fn update_rows(&self, pre: &[Row], post: &[Row]) -> Result<Vec<Row>, ValueError> {
 		if self.with.update_on.is_empty() {
-			return Ok(post);
+			return Ok(post.to_vec());
 		}
-		let rows = self.moved(pre, &post)?;
-		if rows.len() == post.num_rows() {
-			return Ok(post);
-		}
-		take_rows(&post, &rows)
+		let rows = self.moved(pre, post)?;
+		Ok(rows.into_iter().map(|row| post[row].clone()).collect())
 	}
 }
 
-fn differs(before: &ColumnView<'_>, after: &ColumnView<'_>, row: usize) -> bool {
-	before.get_value(row) != after.get_value(row)
+fn restamped(
+	layout: &RowLayout,
+	rows: &[Row],
+	column: SystemColumn,
+	stamps: Vec<Value>,
+) -> Result<Vec<Row>, ValueError> {
+	let layout = rows_layout(layout, rows)?;
+	let Some(index) = layout.position(column.name()) else {
+		return Ok(rows.to_vec());
+	};
+	Ok(rows.iter()
+		.zip(stamps)
+		.map(|(row, stamp)| {
+			let mut values = layout.values(row);
+			values[index] = stamp;
+			Row::new(SmallVec::new(), values)
+		})
+		.collect())
 }
 
-fn timed(rows: RecordBatch, at: DateTime) -> Result<RecordBatch, ValueError> {
-	let times = datetime_array(vec![at; rows.num_rows()]);
-	with_system_column(rows, SystemColumn::Time, Arc::new(times))
+fn timed(layout: &RowLayout, rows: &[Row], at: DateTime) -> Result<Vec<Row>, ValueError> {
+	restamped(layout, rows, SystemColumn::Time, vec![Value::DateTime(at); rows.len()])
 }
 
 impl HostOperator for ChangesOperator {
@@ -114,8 +132,8 @@ impl HostOperator for ChangesOperator {
 					..
 				} if self.with.insert == InsertTo::Insert => {
 					let rows = match self.with.renumbers_inserts() {
-						true => self.numbered(host, &mut reserve, post)?,
-						false => post,
+						true => self.numbered(host, &mut reserve, &post)?,
+						false => post.to_vec(),
 					};
 					diffs.push(Diff::insert(rows));
 				}
@@ -130,9 +148,9 @@ impl HostOperator for ChangesOperator {
 					post,
 					..
 				} if self.with.update == UpdateTo::Insert => {
-					let rows = self.update_rows(&pre, post)?;
-					if rows.num_rows() > 0 {
-						diffs.push(Diff::insert(self.numbered(host, &mut reserve, rows)?));
+					let rows = self.update_rows(&pre, &post)?;
+					if !rows.is_empty() {
+						diffs.push(Diff::insert(self.numbered(host, &mut reserve, &rows)?));
 					}
 				}
 				Diff::Update {
@@ -145,8 +163,8 @@ impl HostOperator for ChangesOperator {
 					pre,
 					..
 				} if self.with.delete == DeleteTo::Insert => {
-					let rows = timed(pre, change.changed_at)?;
-					diffs.push(Diff::insert(self.numbered(host, &mut reserve, rows)?));
+					let rows = timed(self.layout()?, &pre, change.changed_at)?;
+					diffs.push(Diff::insert(self.numbered(host, &mut reserve, &rows)?));
 				}
 				Diff::Remove {
 					..

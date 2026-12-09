@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::{collections::HashMap, iter};
 
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	flow::{dag::FlowDag, operator::FlowNode},
 	interface::{
@@ -11,7 +12,7 @@ use reifydb_core::{
 	},
 };
 use reifydb_flow::txn::Intern;
-use reifydb_value::{error::ValueError, reifydb_assertions};
+use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};
 
 use crate::{
@@ -81,6 +82,32 @@ impl FlowEngineInner {
 		}
 	}
 
+	pub(crate) fn inbox_layouts(
+		&self,
+		flow_id: FlowId,
+		inbox: &[Change],
+	) -> Result<HashMap<OperatorId, RowLayout>, ValueError> {
+		let mut layouts = HashMap::new();
+		let origins = inbox.iter().flat_map(|change| {
+			iter::once(&change.origin).chain(change.diffs.iter().filter_map(|diff| diff.origin()))
+		});
+		for origin in origins {
+			let ChangeOrigin::Flow(parent) = origin else {
+				continue;
+			};
+			if layouts.contains_key(parent) {
+				continue;
+			}
+			let Some(operator) = self.operators.get(&(flow_id, *parent)) else {
+				continue;
+			};
+			if let Some(layout) = operator.output_layout()? {
+				layouts.insert(*parent, layout);
+			}
+		}
+		Ok(layouts)
+	}
+
 	pub(crate) fn dispatch_node<T: FlowTransaction + Intern>(
 		&mut self,
 		txn: &mut T,
@@ -94,7 +121,11 @@ impl FlowEngineInner {
 			.map(|operator| operator.input_order())
 			.unwrap_or(InputOrder::Declared);
 		let inbox = order_inbox(operator, order, inbox);
-		let merged = Change::merge(inbox)?;
+		let keys = self.inbox_layouts(flow_id, &inbox)?;
+		let merged = Change::merge(inbox, &|origin| match origin {
+			Some(ChangeOrigin::Flow(parent)) if *parent != operator.id => keys.get(parent),
+			_ => None,
+		})?;
 		let version = merged.version;
 		let changed_at = merged.changed_at;
 		let result = self.apply(txn, flow_id, operator, merged)?;
@@ -149,19 +180,9 @@ impl FlowEngineInner {
 				txn.run_durable_sink(&mut **sink, change)?
 			}
 		};
-		reifydb_assertions! {
-			for diff in &result.diffs {
-				for batch in diff.pre().into_iter().chain(diff.post()) {
-					reifydb_value::value::canonical::assert_canonical_floats(batch, "flow apply");
-				}
-			}
-		}
 		Span::current().record("apply_time_us", apply_start.elapsed().as_micros() as u64);
 		Span::current().record("output_diffs", result.diffs.len());
 		Span::current().record("output_rows", result.row_count());
 		Ok(result)
 	}
 }
-
-#[cfg(all(test, reifydb_assertions))]
-mod tests;

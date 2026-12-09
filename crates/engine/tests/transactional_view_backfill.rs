@@ -252,7 +252,7 @@ fn inserted_rows_per_object(t: &TestEngine, entry: &CommitEntry) -> BTreeMap<Obj
 				Diff::Insert {
 					post,
 					..
-				} => *counts.entry(object).or_insert(0) += post.num_rows(),
+				} => *counts.entry(object).or_insert(0) += post.len(),
 				other => {
 					panic!("the create commit carried a non-insert diff for {object:?}: {other:?}")
 				}

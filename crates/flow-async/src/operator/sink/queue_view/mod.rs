@@ -3,14 +3,12 @@
 
 use std::{collections::HashMap, slice};
 
-use arrow_array::{ArrayRef, RecordBatch};
-use arrow_schema::FieldRef;
-use reifydb_codec::row::{bytes::EncodedBytes, queue::EncodedQueueRow, shape::RowShape};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, queue::EncodedQueueRow, shape::RowShape, view::Row};
 use reifydb_core::{
 	actors::pending::PendingQueueItem,
 	interface::{
 		catalog::{
-			column::Column,
+			column::{Column, view_layout},
 			flow::OperatorId,
 			queue::Queue,
 			storage::StorageId,
@@ -26,18 +24,13 @@ use reifydb_core::{
 	},
 	partition::{ordered_by_index, partition_by_indices, placement_of},
 	state::typed::typed_key,
-	value::column::factory,
 };
 use reifydb_flow::{
-	operator::{
-		sink::{
-			SourceRowEncoder, coerce_columns,
-			partition::{partition_batch, resolve_partitions_flow},
-			shape_field_columns,
-			table::dictionary_encode_view_columns,
-		},
-		source::decode_change_keeping,
-		with_system_columns_of,
+	operator::sink::{
+		encode_rows,
+		partition::{partition_rows, resolve_partitions_flow},
+		sink_rows,
+		table::dictionary_encode_view_columns,
 	},
 	txn::Emit,
 	writer::queue::QueueWriter,
@@ -45,12 +38,12 @@ use reifydb_flow::{
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, partition::Partition, row_number::RowNumber, system_columns::user_columns},
+	value::{Value, partition::Partition, row_number::RowNumber},
 };
 use tracing::instrument;
 
 use super::{
-	DurableSink,
+	DurableSink, decoded_input,
 	ringbuffer_view::codec::{decode_u64, encode_u64},
 };
 use crate::transaction::{deferred::DeferredTransaction, state::StateExtension};
@@ -64,10 +57,12 @@ pub struct SinkQueueViewOperator {
 	shape: RowShape,
 	storage: StorageId,
 	user_columns: Vec<Column>,
+	columns: Vec<Column>,
 	partition_indices: Vec<usize>,
 	ordered_by: Option<usize>,
 	verified_partitions: HashMap<Partition, Vec<Value>>,
 	runtime_context: RuntimeContext,
+	input_layout: Option<RowLayout>,
 }
 
 impl SinkQueueViewOperator {
@@ -78,8 +73,13 @@ impl SinkQueueViewOperator {
 		shape: RowShape,
 		runtime_context: RuntimeContext,
 	) -> Result<Self, ValueError> {
-		let user_columns =
+		let user_columns: Vec<Column> =
 			view.def().columns().iter().filter(|c| c.name != QueueView::CHANGE_COLUMN).cloned().collect();
+		let columns = user_columns
+			.iter()
+			.cloned()
+			.chain(view.def().columns().iter().find(|c| c.name == QueueView::CHANGE_COLUMN).cloned())
+			.collect();
 		Ok(Self {
 			operator,
 			storage: view.def().storage_id(),
@@ -89,9 +89,16 @@ impl SinkQueueViewOperator {
 			queue,
 			shape,
 			user_columns,
+			columns,
 			verified_partitions: HashMap::new(),
 			runtime_context,
+			input_layout: None,
 		})
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
 	}
 
 	fn next_row_key(&self) -> GroupStateKey {
@@ -108,32 +115,27 @@ impl SinkQueueViewOperator {
 		Ok(base)
 	}
 
-	fn with_change(&self, columns: &RecordBatch, change: &str) -> Result<RecordBatch, ValueError> {
-		let mut user: Vec<(FieldRef, ArrayRef)> =
-			user_columns(columns).map(|(field, array)| (field.clone(), array.clone())).collect();
-		user.push(factory::utf8_repeated(QueueView::CHANGE_COLUMN, change, columns.num_rows()));
-		with_system_columns_of(user, columns)
-	}
-
-	#[instrument(name = "flow::operator::sink::queue::enqueue", level = "trace", skip_all, fields(rows = rows.num_rows()))]
+	#[instrument(name = "flow::operator::sink::queue::enqueue", level = "trace", skip_all, fields(rows = rows.len()))]
 	fn enqueue(
 		&mut self,
 		txn: &mut DeferredTransaction,
 		view: &View,
-		rows: &RecordBatch,
+		layout: &RowLayout,
+		rows: &[Row],
 		change: &str,
 	) -> Result<(), ValueError> {
-		if rows.num_rows() == 0 {
+		if rows.is_empty() {
 			return Ok(());
 		}
-		let coerced = coerce_columns(rows, &self.user_columns, &self.runtime_context)?;
-		let items = self.with_change(&coerced, change)?;
-		let dict_encoded = dictionary_encode_view_columns(txn, view, &items)?;
-		let source = dict_encoded.as_ref().unwrap_or(&items);
-		let field_columns = shape_field_columns(source, &self.shape);
-		let encoded = SourceRowEncoder::new(source, &self.shape, &field_columns)?.encode_all()?;
+		let mut items = sink_rows(layout, rows, &self.user_columns, &self.runtime_context)?;
+		for values in items.values.iter_mut() {
+			values.push(Value::Utf8(change.to_string()));
+		}
+		let dict_encoded = dictionary_encode_view_columns(txn, &self.columns, &items.values)?;
+		let source = dict_encoded.as_deref().unwrap_or(&items.values);
+		let encoded = encode_rows(&self.shape, &self.columns, source, &items, None)?;
 		if !self.partition_indices.is_empty() {
-			let partitions = partition_batch(view, &self.partition_indices, source)?;
+			let partitions = partition_rows(&self.partition_indices, source);
 			resolve_partitions_flow(
 				txn,
 				self.storage.into(),
@@ -167,7 +169,8 @@ impl SinkQueueViewOperator {
 			.collect();
 		QueueWriter::new(txn, self.storage).insert(numbered)?;
 		txn.pending.admit_queue_items(admitted);
-		txn.emit(view.id(), Diff::insert(items))
+		let items = items.with_values(dict_encoded);
+		txn.emit(view.id(), Diff::insert(items.emitted(&self.columns, &view_layout(view)?)))
 	}
 }
 
@@ -181,7 +184,10 @@ impl DurableSink for SinkQueueViewOperator {
 	}
 
 	fn apply(&mut self, txn: &mut DeferredTransaction, change: Change) -> Result<Change, ValueError> {
-		let change = decode_change_keeping(txn, change, &self.user_columns)?;
+		let version = change.version;
+		let changed_at = change.changed_at;
+		let (layout, change) =
+			decoded_input(txn, self.operator, self.input_layout.as_ref(), change, &self.user_columns)?;
 		let resolved = self.view.clone();
 		let view = resolved.def();
 		for diff in change.diffs.iter() {
@@ -189,18 +195,18 @@ impl DurableSink for SinkQueueViewOperator {
 				Diff::Insert {
 					post,
 					..
-				} => self.enqueue(txn, view, post, QueueView::CHANGE_INSERT)?,
+				} => self.enqueue(txn, view, &layout, post, QueueView::CHANGE_INSERT)?,
 				Diff::Update {
 					post,
 					..
-				} => self.enqueue(txn, view, post, QueueView::CHANGE_UPDATE)?,
+				} => self.enqueue(txn, view, &layout, post, QueueView::CHANGE_UPDATE)?,
 				Diff::Remove {
 					pre,
 					..
-				} => self.enqueue(txn, view, pre, QueueView::CHANGE_REMOVE)?,
+				} => self.enqueue(txn, view, &layout, pre, QueueView::CHANGE_REMOVE)?,
 			}
 		}
-		Ok(Change::from_flow(self.operator, change.version, Vec::new(), change.changed_at))
+		Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at))
 	}
 }
 

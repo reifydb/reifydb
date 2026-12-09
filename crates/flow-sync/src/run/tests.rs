@@ -3,8 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::shape::RowFamily;
+use reifydb_codec::row::{shape::RowFamily, view::Row};
 use reifydb_core::{
 	common::{TimeDomain, TimeSource},
 	expression::Expression,
@@ -14,7 +13,7 @@ use reifydb_core::{
 	},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::{Column, ColumnIndex, columns_layout, view_layout},
 			flow::{FlowEdge, FlowId},
 			id::{
 				column::ColumnId,
@@ -29,14 +28,14 @@ use reifydb_core::{
 	row::row_shape_from_columns,
 };
 use reifydb_flow::operator::sink::view::row_key;
-use reifydb_routine_abi::registry::Routines;
+use reifydb_routine_abi::{registry::Routines, value_call::border_layout};
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
@@ -156,13 +155,9 @@ fn runtime_context() -> RuntimeContext {
 	RuntimeContext::builder(Spawner::inline()).clock(Clock::Mock(MockClock::from_millis(0))).build()
 }
 
-fn rows(rows: &[(u64, i64)]) -> RecordBatch {
-	let layout = layout_of(&[
-		("v", ValueType::Int64),
-		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-	]);
+fn rows(rows: &[(u64, i64)]) -> Vec<Row> {
+	// Lifted rows follow the source layout, otherwise the source has no commit version slot to stamp.
+	let layout = border_layout(&columns_layout(&columns(), RowFamily::Table).unwrap()).unwrap();
 	let rows = rows
 		.iter()
 		.map(|(row, v)| {
@@ -174,7 +169,7 @@ fn rows(rows: &[(u64, i64)]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+	sparse_rows_of(&layout, rows)
 }
 
 fn table_entry(diff: Diff) -> (ObjectId, Diff) {
@@ -192,13 +187,19 @@ fn stored(txn: &TestingTx, view: ViewId, row: u64) -> Option<Value> {
 }
 
 fn row_numbers(diff: &Diff) -> Vec<RowNumber> {
-	column_values(diff.post().or(diff.pre()).expect("every diff carries columns"), SystemColumn::RowNumbers.name())
-		.into_iter()
-		.map(|value| match value {
-			Value::Uint64(n) => RowNumber(n),
-			other => panic!("a row number must be a uint64, got {other:?}"),
-		})
-		.collect()
+	// Every view here has the same columns, so one view layout reads what any of them emitted.
+	let layout = view_layout(&transactional_view(VIEW)).unwrap();
+	row_values(
+		&layout,
+		diff.post().or(diff.pre()).expect("every diff carries columns"),
+		SystemColumn::RowNumbers.name(),
+	)
+	.into_iter()
+	.map(|value| match value {
+		Value::Uint64(n) => RowNumber(n),
+		other => panic!("a row number must be a uint64, got {other:?}"),
+	})
+	.collect()
 }
 
 fn emitted_to(txn: &TestingTx, view: ViewId) -> Vec<&Diff> {

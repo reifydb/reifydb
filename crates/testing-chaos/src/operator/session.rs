@@ -21,7 +21,8 @@ impl<'a, S: Subject> Session<'a, S> {
 
 	pub fn apply(&mut self, change: Change) -> Result<(), ValueError> {
 		let out = self.subject.apply(change)?;
-		self.view.fold(&out);
+		let layout = self.subject.output_layout()?;
+		self.view.fold(&out, layout.as_ref());
 		Ok(())
 	}
 
@@ -32,7 +33,8 @@ impl<'a, S: Subject> Session<'a, S> {
 	pub fn tick(&mut self, at_ms: u64) -> Result<bool, ValueError> {
 		match self.subject.tick(at_ms)? {
 			Some(change) => {
-				self.view.fold(&change);
+				let layout = self.subject.output_layout()?;
+				self.view.fold(&change, layout.as_ref());
 				Ok(true)
 			}
 			None => Ok(false),

@@ -14,6 +14,7 @@ use reifydb_value::{
 };
 
 use crate::{
+	output_layout,
 	plain_rolling::{SumTumblingOnly, harness, input_row, render},
 	read,
 };
@@ -42,7 +43,7 @@ fn a_row_lands_in_every_window_it_overlaps() {
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 107, 1.0)).build()).expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Insert, 1.0, at(100), at(110)), (DiffType::Insert, 1.0, at(105), at(115))]
 	);
 }
@@ -57,7 +58,7 @@ fn a_remove_retracts_the_row_from_every_window_it_joined() {
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 107, 1.0)).build()).expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![(DiffType::Update, 2.0, at(105), at(115)), (DiffType::Remove, 1.0, at(100), at(110))]
 	);
 }
@@ -70,13 +71,14 @@ fn an_update_carries_each_window_s_published_row_as_its_pre() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 108, 2.0)).build()).expect("apply");
 
+	let layout = output_layout(&h);
 	let mut pre_post = Vec::new();
 	for diff in &out.diffs {
 		assert_eq!(diff.kind(), DiffType::Update);
 		let (pres, posts) = (diff.pre().expect("pre"), diff.post().expect("post"));
-		for i in 0..posts.num_rows() {
-			let pre = (pres, i);
-			let post = (posts, i);
+		for i in 0..posts.len() {
+			let pre = (&layout, pres, i);
+			let post = (&layout, posts, i);
 			pre_post.push((
 				read::<f64>(pre, "sum").expect("sum"),
 				read::<f64>(post, "sum").expect("sum"),
@@ -101,7 +103,7 @@ fn an_update_that_moves_the_coord_moves_the_row_between_windows() {
 		.expect("apply");
 
 	assert_eq!(
-		render(&out),
+		render(&output_layout(&h), &out),
 		vec![
 			(DiffType::Insert, 1.0, at(110), at(120)),
 			(DiffType::Insert, 1.0, at(115), at(125)),
@@ -120,7 +122,7 @@ fn a_late_row_is_dropped_only_from_its_sealed_windows() {
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 97, 2.0)).build()).expect("apply");
 
-	assert_eq!(render(&out), vec![(DiffType::Update, 3.0, at(95), at(105))]);
+	assert_eq!(render(&output_layout(&h), &out), vec![(DiffType::Update, 3.0, at(95), at(105))]);
 }
 
 #[test]

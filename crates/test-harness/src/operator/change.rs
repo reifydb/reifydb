@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::RowShapeField;
+use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
 use reifydb_core::interface::change::Change;
+use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing_chaos::operator::event::Row;
 use reifydb_testing_sdk::builders::{TestChangeBuilder, TestOperatorRowBuilder};
-use reifydb_value::value::{
-	Value, column_view::ColumnView, diff_type::DiffType, row_number::RowNumber, system_columns::user_columns,
-	value_type::ValueType,
-};
+use reifydb_value::value::{Value, diff_type::DiffType, row_number::RowNumber, value_type::ValueType};
 
 pub fn ts_row(row_number: u64, timestamp: i64) -> Row {
 	TestOperatorRowBuilder::new(RowNumber(row_number))
@@ -25,13 +23,12 @@ pub fn trigger() -> Change {
 	TestChangeBuilder::new().insert_row(1u64, vec![Value::Int64(0)]).build()
 }
 
-pub fn row_ints(change: &Change) -> Vec<i64> {
-	let cols = change.diffs[0].post().expect("emitted diff has post columns");
-	assert_eq!(cols.num_rows(), 1, "expected exactly one emitted row");
-	user_columns(cols)
-		.map(|(field, array)| {
-			ColumnView::try_from((array, field.as_ref())).expect("an emitted column reads").get_value(0)
-		})
+pub fn row_ints(layout: &RowLayout, change: &Change) -> Vec<i64> {
+	let rows = change.diffs[0].post().expect("emitted diff has post rows");
+	assert_eq!(rows.len(), 1, "expected exactly one emitted row");
+	let layout = rows_layout(layout, rows).expect("the emitted rows read through the output layout");
+	layout.user_columns()
+		.map(|column| rows[0].value(column.slot))
 		.map(|v| match v {
 			Value::Int64(n) => n,
 			other => panic!("expected Int64 emitted value, got {other:?}"),

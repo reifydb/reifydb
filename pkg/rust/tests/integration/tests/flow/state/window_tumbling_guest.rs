@@ -126,11 +126,13 @@ impl OperatorMetadata for GuestTumbling {
 			name: "g",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
+			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "v",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Summed value",
+			dictionary_of: None,
 		},
 	];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
@@ -138,11 +140,13 @@ impl OperatorMetadata for GuestTumbling {
 			name: "g",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 			description: "Group key",
+			dictionary_of: None,
 		},
 		OperatorColumn {
 			name: "total",
 			type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 			description: "Window sum",
+			dictionary_of: None,
 		},
 	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

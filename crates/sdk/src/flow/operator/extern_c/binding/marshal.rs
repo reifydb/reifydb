@@ -5,7 +5,7 @@ use std::ptr;
 
 use reifydb_core::interface::{
 	catalog::object::ObjectId,
-	change::{Change, ChangeOrigin, Diff},
+	change::{BatchChange, BatchDiff, ChangeOrigin},
 };
 use reifydb_value::{error::ValueError, value::diff_type::DiffType};
 use tracing::instrument;
@@ -20,14 +20,14 @@ use crate::{
 
 impl Arena {
 	#[instrument(name = "flow::marshal::change", level = "trace", skip_all, fields(diff_count = change.diffs.len()))]
-	pub fn marshal_change(&mut self, change: &Change) -> Result<ExternCChange, ValueError> {
+	pub fn marshal_change(&mut self, change: &BatchChange) -> Result<ExternCChange, ValueError> {
 		for diff in change.diffs.iter() {
 			match diff {
-				Diff::Insert {
+				BatchDiff::Insert {
 					post,
 					..
 				} => ensure_marshallable(post)?,
-				Diff::Update {
+				BatchDiff::Update {
 					pre,
 					post,
 					..
@@ -35,7 +35,7 @@ impl Arena {
 					ensure_marshallable(pre)?;
 					ensure_marshallable(post)?;
 				}
-				Diff::Remove {
+				BatchDiff::Remove {
 					pre,
 					..
 				} => ensure_marshallable(pre)?,
@@ -111,9 +111,9 @@ impl Arena {
 	}
 
 	#[instrument(name = "flow::marshal::diff", level = "trace", skip_all, fields(diff_type = ?diff.kind()))]
-	fn marshal_diff(&mut self, diff: &Diff) -> Result<ExternCDiff, ValueError> {
+	fn marshal_diff(&mut self, diff: &BatchDiff) -> Result<ExternCDiff, ValueError> {
 		Ok(match diff {
-			Diff::Insert {
+			BatchDiff::Insert {
 				post,
 				..
 			} => ExternCDiff {
@@ -121,7 +121,7 @@ impl Arena {
 				pre: ExternCColumns::empty(),
 				post: self.marshal_columns(post)?,
 			},
-			Diff::Update {
+			BatchDiff::Update {
 				pre,
 				post,
 				..
@@ -130,7 +130,7 @@ impl Arena {
 				pre: self.marshal_columns(pre)?,
 				post: self.marshal_columns(post)?,
 			},
-			Diff::Remove {
+			BatchDiff::Remove {
 				pre,
 				..
 			} => ExternCDiff {

@@ -10,9 +10,10 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, read_fingerprint},
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	view::{Row, RowBase, RowSlot},
 };
 use reifydb_core::{
-	common::{ChangeVersion, SourceVersion},
+	common::{ChangeVersion, CommitVersion, SourceVersion},
 	delta::{Delta, RemoveAnnounce, SetPre},
 	interface::{
 		catalog::object::ObjectId,
@@ -21,13 +22,13 @@ use reifydb_core::{
 	},
 	internal_error,
 	key::any::TaggedKey,
-	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, row_number::RowNumber},
+	value::{Value, datetime::DateTime, row_number::RowNumber},
 };
+use smallvec::smallvec;
 
 #[derive(Clone, Copy)]
 pub struct RowTarget {
@@ -174,26 +175,14 @@ pub fn lift_entry_changes(
 }
 
 fn change_bytes(change: &Change) -> u64 {
-	let batches: usize = change
+	let rows: usize = change
 		.diffs
 		.iter()
-		.map(|diff| match diff {
-			Diff::Insert {
-				post,
-				..
-			} => post.get_array_memory_size(),
-			Diff::Update {
-				pre,
-				post,
-				..
-			} => pre.get_array_memory_size() + post.get_array_memory_size(),
-			Diff::Remove {
-				pre,
-				..
-			} => pre.get_array_memory_size(),
-		})
+		.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
+		.flat_map(|rows| rows.iter())
+		.map(Row::overlay_size)
 		.sum();
-	(size_of::<Change>() + batches) as u64
+	(size_of::<Change>() + rows) as u64
 }
 
 fn lift_entry_object(
@@ -309,24 +298,26 @@ fn lift_rows(
 		return Ok(None);
 	}
 
+	let keyed = matches!(object, ObjectId::Series(_));
+	let commit = version.commit;
 	let mut diffs: Diffs = Diffs::new();
 	for (key, bucket) in buckets {
 		let diff = match key.kind {
 			LiftedKind::Insert => {
 				let shape = load_shape(catalog, txn, key.post_shape)?;
-				Diff::insert(from_encoded_bytes(&shape, &bucket.ids, &bucket.post)?)
+				Diff::insert(lifted_rows(&shape, &bucket.ids, &bucket.post, commit, keyed))
 			}
 			LiftedKind::Update => {
 				let pre_shape = load_shape(catalog, txn, key.pre_shape)?;
 				let post_shape = load_shape(catalog, txn, key.post_shape)?;
 				Diff::update(
-					from_encoded_bytes(&pre_shape, &bucket.ids, &bucket.pre)?,
-					from_encoded_bytes(&post_shape, &bucket.ids, &bucket.post)?,
+					lifted_rows(&pre_shape, &bucket.ids, &bucket.pre, commit, keyed),
+					lifted_rows(&post_shape, &bucket.ids, &bucket.post, commit, keyed),
 				)
 			}
 			LiftedKind::Remove => {
 				let shape = load_shape(catalog, txn, key.pre_shape)?;
-				Diff::remove(from_encoded_bytes(&shape, &bucket.ids, &bucket.pre)?)
+				Diff::remove(lifted_rows(&shape, &bucket.ids, &bucket.pre, commit, keyed))
 			}
 		};
 		diffs.push(diff);
@@ -337,6 +328,39 @@ fn lift_rows(
 		version,
 		changed_at,
 	}))
+}
+
+pub(crate) fn lifted_rows(
+	shape: &RowShape,
+	ids: &[RowNumber],
+	rows: &[EncodedBytes],
+	commit: CommitVersion,
+	keyed: bool,
+) -> Vec<Row> {
+	ids.iter().zip(rows).map(|(id, bytes)| lifted_row(shape.clone(), *id, bytes.clone(), commit, keyed)).collect()
+}
+
+pub(crate) fn lifted_row(
+	shape: RowShape,
+	id: RowNumber,
+	bytes: EncodedBytes,
+	commit: CommitVersion,
+	keyed: bool,
+) -> Row {
+	let row = Row::new(
+		smallvec![RowBase::new(bytes, shape, id)],
+		smallvec![Value::Uint64(id.0), Value::Uint64(commit.0)],
+	);
+	if !keyed {
+		return row;
+	}
+	let key = row.value(RowSlot::Base {
+		base: 0,
+		index: 0,
+	});
+	let (bases, mut overlay) = row.into_parts();
+	overlay.insert(0, key);
+	Row::new(bases, overlay)
 }
 
 fn pair_moved_rows(rows: &mut Vec<LiftedRow>) {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::interface::{catalog::config::ConfigKey, change::Diff};
 use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
@@ -10,7 +9,7 @@ use tracing::{Span, instrument};
 use crate::operator::{
 	host::HostContext,
 	join::{
-		Identity, operator::JoinOperator, state::JoinSide, store::Store,
+		Identity, operator::JoinOperator, rows::SideRows, state::JoinSide, store::Store,
 		strategy::hash::decode::columns_from_block,
 	},
 };
@@ -22,7 +21,7 @@ fn stream_join_blocks<F>(
 	join_block: F,
 ) -> Result<Vec<Diff>, ValueError>
 where
-	F: FnMut(&mut dyn HostContext, &RecordBatch) -> Result<Vec<Diff>, ValueError>,
+	F: FnMut(&mut dyn HostContext, &SideRows) -> Result<Vec<Diff>, ValueError>,
 {
 	let mut join_block = join_block;
 	stream_join_blocks_encoded(host, store, key_hash, false, |host, opposite, _| join_block(host, opposite))
@@ -37,7 +36,7 @@ pub(crate) fn stream_join_blocks_encoded<F>(
 	mut join_block: F,
 ) -> Result<Vec<Diff>, ValueError>
 where
-	F: FnMut(&mut dyn HostContext, &RecordBatch, &[(RowNumber, EncodedBytes)]) -> Result<Vec<Diff>, ValueError>,
+	F: FnMut(&mut dyn HostContext, &SideRows, &[(RowNumber, EncodedBytes)]) -> Result<Vec<Diff>, ValueError>,
 {
 	let limit = host.config_uint64(ConfigKey::FlowJoinProbeBlockSize) as usize;
 	let mut out = Vec::new();
@@ -79,8 +78,8 @@ pub(crate) struct JoinEmitContext<'a> {
 #[instrument(name = "flow::operator::join::emit_update_joined", level = "trace", skip_all)]
 pub(crate) fn emit_update_joined_columns(
 	host: &mut dyn HostContext,
-	pre: &RecordBatch,
-	post: &RecordBatch,
+	pre: &SideRows,
+	post: &SideRows,
 	row_idx: usize,
 	primary_side: JoinSide,
 	ctx: &JoinEmitContext<'_>,
@@ -132,7 +131,7 @@ pub(crate) fn emit_update_joined_columns(
 #[instrument(name = "flow::operator::join::emit_joined", level = "trace", skip_all)]
 pub(crate) fn emit_joined_columns_batch(
 	host: &mut dyn HostContext,
-	primary: &RecordBatch,
+	primary: &SideRows,
 	primary_indices: &[usize],
 	primary_side: JoinSide,
 	ctx: &JoinEmitContext<'_>,
@@ -169,7 +168,7 @@ pub(crate) fn emit_joined_columns_batch(
 #[instrument(name = "flow::operator::join::emit_remove_joined", level = "trace", skip_all)]
 pub(crate) fn emit_remove_joined_columns_batch(
 	host: &mut dyn HostContext,
-	primary: &RecordBatch,
+	primary: &SideRows,
 	primary_indices: &[usize],
 	primary_side: JoinSide,
 	ctx: &JoinEmitContext<'_>,
@@ -211,7 +210,7 @@ pub(crate) fn for_each_left_block<F>(
 	mut on_block: F,
 ) -> Result<(), ValueError>
 where
-	F: FnMut(&mut dyn HostContext, &RecordBatch) -> Result<(), ValueError>,
+	F: FnMut(&mut dyn HostContext, &SideRows) -> Result<(), ValueError>,
 {
 	let limit = host.config_uint64(ConfigKey::FlowJoinProbeBlockSize) as usize;
 	let mut after: Option<RowNumber> = None;

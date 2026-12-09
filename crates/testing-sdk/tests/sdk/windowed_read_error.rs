@@ -41,7 +41,7 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, value_type::ValueType},
 };
 
 const CHILD_ENV: &str = "REIFYDB_WINDOWED_READ_ERROR_CHILD";
@@ -93,7 +93,20 @@ impl OperatorMetadata for ReadsSizeAsInt {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "total",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "total",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 

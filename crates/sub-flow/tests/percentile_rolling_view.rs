@@ -3,28 +3,31 @@
 
 use std::{collections::BTreeMap, ops::Range, sync::Arc};
 
-use arrow_schema::Schema;
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::{
 	Frame, WithSubsystem, embedded,
 	testing::db::{TestDb, await_value},
 };
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	common::{OnEmpty, WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change},
 };
 use reifydb_flow::context::FlowContext;
-use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperator};
+use reifydb_flow_async::operator::{
+	HostOperator,
+	window::operator::{WindowConfig, WindowOperator},
+};
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
 use reifydb_runtime::{RuntimeConfig, fatal::FatalConfig};
 use reifydb_test_harness::assert::rows;
 use reifydb_testing_chaos::operator::event::Row;
-use reifydb_testing_flow::{generator, harness::Harness};
+use reifydb_testing_flow::{generator, harness::Harness, rows::row_values};
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::value::{
-	Value, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber,
-	system_columns::column_view, value_type::ValueType,
+	Value, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber, value_type::ValueType,
 };
 
 const PPM: u32 = 10_000;
@@ -69,7 +72,7 @@ fn rolling_window(
 ) -> Harness<WindowOperator> {
 	Harness::new(move |runtime| {
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(Arc::new(Schema::empty())),
+			parent_schema: Some(input().user_schema()),
 			operator: OperatorId(1),
 			kind: WindowKind::Rolling {
 				size: WindowSize::Duration(Duration::from_milliseconds(SIZE_MS).unwrap()),
@@ -89,7 +92,12 @@ fn rolling_window(
 			ctx: Arc::new(FlowContext::default()),
 		})
 		.expect("the window operator must build")
+		.with_input_layout(Some(input()))
 	})
+}
+
+fn input() -> RowLayout {
+	row_layout(&generator::shape()).expect("the generator shape has a layout")
 }
 
 fn row(number: u64, slot_ms: i64, value: i64) -> Row {
@@ -120,31 +128,42 @@ fn median_of_slot_medians(frame: &BTreeMap<u64, (i64, i64)>) -> Value {
 	outer.percentile_value(0.5).unwrap()
 }
 
-fn published(changes: &[Change], name: &str) -> Value {
+fn published(layout: &RowLayout, changes: &[Change], name: &str) -> Value {
 	let post = changes
 		.iter()
 		.flat_map(|change| change.diffs.iter())
 		.filter_map(|diff| diff.post())
 		.next_back()
 		.unwrap_or_else(|| panic!("the window published no row carrying {name}"));
-	column_view(post, name)
-		.expect("the published row reads")
-		.unwrap_or_else(|| panic!("the published row has no column {name}"))
-		.get_value(0)
+	row_values(layout, post, name)[0].clone()
 }
 
-fn assert_reads_the_frame(changes: &[Change], frame: &BTreeMap<u64, (i64, i64)>, with_min: bool, step: &str) {
+fn assert_reads_the_frame(
+	layout: &RowLayout,
+	changes: &[Change],
+	frame: &BTreeMap<u64, (i64, i64)>,
+	with_min: bool,
+	step: &str,
+) {
 	let answer = frame_percentile(frame, 0.5);
 	assert_ne!(
 		median_of_slot_medians(frame),
 		answer,
 		"{step}: the fixture must make a percentile of per-slot percentiles differ from the frame's"
 	);
-	assert_eq!(published(changes, "p50"), answer, "{step}: p50 must be read from one digest over the whole frame");
-	assert_eq!(published(changes, "p99"), frame_percentile(frame, 0.99), "{step}: p99 over the whole frame");
+	assert_eq!(
+		published(layout, changes, "p50"),
+		answer,
+		"{step}: p50 must be read from one digest over the whole frame"
+	);
+	assert_eq!(
+		published(layout, changes, "p99"),
+		frame_percentile(frame, 0.99),
+		"{step}: p99 over the whole frame"
+	);
 	if with_min {
 		let min = frame.values().map(|(_, value)| *value).min().expect("the frame holds rows");
-		assert_eq!(published(changes, "lo"), Value::Int64(min), "{step}: min over the whole frame");
+		assert_eq!(published(layout, changes, "lo"), Value::Int64(min), "{step}: min over the whole frame");
 	}
 }
 
@@ -180,6 +199,11 @@ fn a_rolling_percentile_is_read_from_one_frame_digest_never_from_per_slot_percen
 		};
 		let mut harness =
 			rolling_window(Some(Duration::from_milliseconds(SIZE_MS).unwrap()), immutable, aggregations);
+		let layout = harness
+			.operator()
+			.output_layout()
+			.expect("the window builds its output layout")
+			.expect("the window declares an output layout");
 		let mut frame: BTreeMap<u64, (i64, i64)> = BTreeMap::new();
 
 		let first = [
@@ -194,29 +218,59 @@ fn a_rolling_percentile_is_read_from_one_frame_digest_never_from_per_slot_percen
 			(9, 2_000, 90),
 		];
 		let out = insert_rows(&mut harness, &mut frame, &first);
-		assert_reads_the_frame(&[out], &frame, with_min, &format!("{path}: three slots of three rows"));
+		assert_reads_the_frame(
+			&layout,
+			&[out],
+			&frame,
+			with_min,
+			&format!("{path}: three slots of three rows"),
+		);
 
 		let out = harness.apply(generator::remove(vec![row(2, 0, 2)])).expect("the window applies a remove");
 		frame.remove(&2);
-		assert_reads_the_frame(&[out], &frame, with_min, &format!("{path}: a retraction inside the frame"));
+		assert_reads_the_frame(
+			&layout,
+			&[out],
+			&frame,
+			with_min,
+			&format!("{path}: a retraction inside the frame"),
+		);
 
 		let out = harness
 			.apply(generator::update(vec![(row(6, 1_000, 60), row(6, 1_000, 65))]))
 			.expect("the window applies an update");
 		frame.insert(6, (1_000, 65));
-		assert_reads_the_frame(&[out], &frame, with_min, &format!("{path}: an update inside the frame"));
+		assert_reads_the_frame(
+			&layout,
+			&[out],
+			&frame,
+			with_min,
+			&format!("{path}: an update inside the frame"),
+		);
 
 		let out = insert_rows(&mut harness, &mut frame, &[(10, 3_000, 5), (11, 3_000, 6), (12, 3_000, 8)]);
-		assert_reads_the_frame(&[out], &frame, with_min, &format!("{path}: a fourth slot"));
+		assert_reads_the_frame(&layout, &[out], &frame, with_min, &format!("{path}: a fourth slot"));
 
 		let aged_out = harness.settle_timers(BASE_MS + SIZE_MS).expect("the seal timers fire");
 		frame.retain(|_, (slot, _)| *slot > 0);
-		assert_reads_the_frame(&aged_out, &frame, with_min, &format!("{path}: the oldest slot evicted"));
+		assert_reads_the_frame(
+			&layout,
+			&aged_out,
+			&frame,
+			with_min,
+			&format!("{path}: the oldest slot evicted"),
+		);
 
 		let out =
 			harness.apply(generator::remove(vec![row(11, 3_000, 6)])).expect("the window applies a remove");
 		frame.remove(&11);
-		assert_reads_the_frame(&[out], &frame, with_min, &format!("{path}: a retraction after an eviction"));
+		assert_reads_the_frame(
+			&layout,
+			&[out],
+			&frame,
+			with_min,
+			&format!("{path}: a retraction after an eviction"),
+		);
 	}
 }
 

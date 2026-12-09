@@ -42,6 +42,7 @@ reifydb-value = { workspace = true }
 
 postcard = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
+smallvec = { workspace = true }
 
 tracing = { workspace = true }
 thiserror = { workspace = true }

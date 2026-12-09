@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::layout::RowLayout;
+use std::sync::Arc;
+
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, ChangeOrigin, Diff},
 		flow::OperatorCapability,
 	},
+	internal_err,
 	metrics::heap::OperatorSample,
 	state::timer::TimerKind,
 };
-use reifydb_flow::{error::FlowGraphError, operator::source::mark_diffs};
+use reifydb_flow::error::FlowGraphError;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_value::{
 	error::ValueError,
@@ -23,6 +26,10 @@ use crate::{
 		HostOperator, InputOrder, TimedOutput,
 		drops::seal_drops,
 		host::HostContext,
+		join::{
+			column::joined_layout,
+			rows::{SideRows, decode_side},
+		},
 		lookup::operator::{CAPABILITIES, ChangeReads, LookupOperator},
 		state::seal::ledger::{FiredAt, SealLedger},
 	},
@@ -48,7 +55,76 @@ impl HostOperator for LookupOperator {
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		let change = self.decode_left(host, change)?;
+		self.apply_rows(host, change)
+	}
+
+	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
+		if timer.kind == TimerKind::ForgetPass {
+			SealLedger::advance(host, FiredAt::of(&timer))?;
+			self.forget.free_due(host, FiredAt::of(&timer))?;
+		}
+		Ok(None)
+	}
+
+	fn on_tick(&mut self, host: &mut dyn HostContext) -> Result<Option<TimedOutput>, ValueError> {
+		let mut result = Vec::new();
+		self.flush_due(host, &mut result)?;
+		if result.is_empty() {
+			return Ok(None);
+		}
+		Ok(Some(TimedOutput::new(result, host.now())))
+	}
+
+	fn input_order(&self) -> InputOrder {
+		InputOrder::Reversed
+	}
+
+	fn seal_span(&self) -> Option<Duration> {
+		self.config.left_drop
+	}
+
+	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
+		Ok(Some(joined_layout(
+			&self.config.left_schema,
+			&self.config.right_schema,
+			&self.config.alias,
+			false,
+			self.config.join_type,
+			SystemColumn::ALL.into_iter().filter(|column| {
+				*column == SystemColumn::RowNumbers || self.left_system.contains(column)
+			}),
+		)?))
+	}
+}
+
+impl LookupOperator {
+	pub(crate) fn joined_output(&self) -> Result<RowLayout, ValueError> {
+		match self.output_layout()? {
+			Some(layout) => Ok(layout),
+			None => internal_err!("lookup {} has no output layout", self.config.operator.0),
+		}
+	}
+
+	fn side(
+		&self,
+		host: &mut dyn HostContext,
+		origin: &ChangeOrigin,
+		rows: Arc<[Row]>,
+	) -> Result<SideRows, ValueError> {
+		let Some(layout) = self.input_layout(origin) else {
+			return internal_err!(
+				"lookup {} has no input layout for rows from {:?}",
+				self.config.operator.0,
+				origin
+			);
+		};
+		match self.is_right(origin) {
+			true => SideRows::new(layout, rows),
+			false => decode_side(host, layout, rows, &self.left_kept),
+		}
+	}
+
+	fn apply_rows(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
 		if let ChangeOrigin::Flow(from_node) = &change.origin
 			&& *from_node == self.config.operator
 		{
@@ -72,7 +148,25 @@ impl HostOperator for LookupOperator {
 		for diff in change.diffs {
 			let origin = diff.origin().cloned().unwrap_or_else(|| parent_origin.clone());
 			if self.is_right(&origin) {
-				self.apply_right(host, &diff, source, &mut reads, &mut result)?;
+				let (pre, post) = match diff {
+					Diff::Insert {
+						post,
+						..
+					} => (None, Some(self.side(host, &origin, post)?)),
+					Diff::Update {
+						pre,
+						post,
+						..
+					} => (
+						Some(self.side(host, &origin, pre)?),
+						Some(self.side(host, &origin, post)?),
+					),
+					Diff::Remove {
+						pre,
+						..
+					} => (Some(self.side(host, &origin, pre)?), None),
+				};
+				self.apply_right(host, pre.as_ref(), post.as_ref(), source, &mut reads, &mut result)?;
 				continue;
 			}
 			if !matches!(origin, ChangeOrigin::Flow(from_node) if from_node == self.config.left_node) {
@@ -86,6 +180,7 @@ impl HostOperator for LookupOperator {
 					post,
 					..
 				} => {
+					let post = self.side(host, &origin, post)?;
 					if let Some((_, post)) =
 						self.drop_sealed(host, &mut admitted, None, post, &self.sealed_inserts)?
 					{
@@ -103,6 +198,7 @@ impl HostOperator for LookupOperator {
 					pre,
 					..
 				} => {
+					let pre = self.side(host, &origin, pre)?;
 					if let Some((_, pre)) =
 						self.drop_sealed(host, &mut admitted, None, pre, &self.sealed_removes)?
 					{
@@ -114,6 +210,8 @@ impl HostOperator for LookupOperator {
 					post,
 					..
 				} => {
+					let pre = self.side(host, &origin, pre)?;
+					let post = self.side(host, &origin, post)?;
 					if let Some((Some(pre), post)) = self.drop_sealed(
 						host,
 						&mut admitted,
@@ -136,45 +234,6 @@ impl HostOperator for LookupOperator {
 		}
 
 		self.flush_due(host, &mut result)?;
-		mark_diffs(&mut result, &self.output_sumtypes)?;
 		Ok(Change::from_flow(self.config.operator, version, result, change.changed_at))
-	}
-
-	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
-		if timer.kind == TimerKind::ForgetPass {
-			SealLedger::advance(host, FiredAt::of(&timer))?;
-			self.forget.free_due(host, FiredAt::of(&timer))?;
-		}
-		Ok(None)
-	}
-
-	fn on_tick(&mut self, host: &mut dyn HostContext) -> Result<Option<TimedOutput>, ValueError> {
-		let mut result = Vec::new();
-		self.flush_due(host, &mut result)?;
-		if result.is_empty() {
-			return Ok(None);
-		}
-		mark_diffs(&mut result, &self.output_sumtypes)?;
-		Ok(Some(TimedOutput::new(result, host.now())))
-	}
-
-	fn input_order(&self) -> InputOrder {
-		InputOrder::Reversed
-	}
-
-	fn seal_span(&self) -> Option<Duration> {
-		self.config.left_drop
-	}
-
-	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
-		Ok(Some(RowLayout::from_schema(
-			&self.builder(&self.config.left_schema)
-				.schema(&self.config.left_schema, &self.config.right_schema),
-		)?
-		.with_system_columns(
-			SystemColumn::ALL.into_iter().filter(|column| {
-				*column == SystemColumn::RowNumbers || self.left_system.contains(column)
-			}),
-		)?))
 	}
 }

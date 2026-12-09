@@ -4,6 +4,7 @@
 use std::{collections::HashMap, marker::PhantomData, mem, ops::Index, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
 	actors::pending::{Pending, PendingWrite},
 	commit::tracker::WriteTracker,
@@ -16,7 +17,11 @@ use reifydb_core::{
 	operator_with::ApplyWith,
 };
 use reifydb_flow_async::{
-	operator::{BoxedHostOperator, apply::engine_forget, host::TxnHostContext},
+	operator::{
+		HostOperator,
+		apply::{ApplyOperator, engine_forget},
+		host::TxnHostContext,
+	},
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction, substrate::FlowSubstrate},
 };
 use reifydb_runtime::context::{
@@ -26,7 +31,7 @@ use reifydb_runtime::context::{
 use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata, mount::mount};
 use reifydb_test_harness::engine::TestEngine;
 use reifydb_testing_chaos::operator::event::Row;
-use reifydb_testing_sdk::builders::TestChangeBuilder;
+use reifydb_testing_sdk::builders::{TestChangeBuilder, row_layout};
 use reifydb_transaction::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	config::ExtensionParams,
@@ -38,7 +43,7 @@ use crate::harness::persist;
 
 pub struct GuestOperatorHarness<C: MountedOperator + OperatorMetadata + 'static> {
 	engine: TestEngine,
-	operator: BoxedHostOperator,
+	operator: ApplyOperator,
 	operator_id: OperatorId,
 	forget: Option<Duration>,
 	version: u64,
@@ -108,6 +113,13 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarness<C> {
 	}
 
 	pub fn apply(&mut self, input: Change) -> Result<Change, ValueError> {
+		let shape = input
+			.diffs
+			.iter()
+			.flat_map(|diff| diff.pre().into_iter().chain(diff.post()))
+			.flat_map(|rows| rows.iter())
+			.find_map(|row| row.bases().first().map(|base| base.shape().clone()));
+		self.operator.set_input_layout(shape.as_ref().map(row_layout).transpose()?);
 		let operator = self.operator_id;
 		let mut txn = self.begin_txn();
 		let output = {
@@ -147,6 +159,12 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarness<C> {
 
 	pub fn operator_id(&self) -> OperatorId {
 		self.operator_id
+	}
+
+	pub fn output_layout(&self) -> RowLayout {
+		HostOperator::output_layout(&self.operator)
+			.expect("the apply operator builds its output layout")
+			.expect("the operator declares its output columns")
 	}
 }
 
@@ -227,7 +245,9 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 			&self.with,
 		)?;
 		let capabilities = <C as OperatorMetadata>::CAPABILITIES;
-		let operator = mount(core, self.operator_id, capabilities);
+		let mounted = mount(core, self.operator_id, capabilities);
+		let schema = mounted.output_layout()?.map(|layout| layout.user_schema());
+		let operator = ApplyOperator::new(schema, self.operator_id, mounted, &self.with)?;
 
 		let allocators = engine.inner().dictionary_allocators();
 		let catalog = Catalog::testing();

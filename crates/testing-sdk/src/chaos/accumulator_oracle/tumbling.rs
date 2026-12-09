@@ -19,6 +19,7 @@ use reifydb_flow_async::window::{
 	settings::WindowSettings,
 	span::WindowSpan,
 };
+use reifydb_routine_abi::value_call::split_batch;
 use reifydb_sdk::flow::operator::{
 	column::{row::Row, sink::in_process::InProcessRowSink},
 	view::in_process::InProcessColumnsView,
@@ -118,11 +119,8 @@ pub(crate) fn materialize_outputs<O: Row>(
 	}
 	let times = vec![now; row_numbers.len()];
 	let columns = sink.finish(row_numbers, &times).expect("finish sink");
-	let change = Change::from_flow(
-		OperatorId(0),
-		ChangeVersion::from(CommitVersion(0)),
-		vec![Diff::insert(columns)],
-		now,
-	);
-	materialize_history(&[change], output_key_columns)
+	let (layout, rows) = split_batch(&columns).expect("split sink batch");
+	let change =
+		Change::from_flow(OperatorId(0), ChangeVersion::from(CommitVersion(0)), vec![Diff::insert(rows)], now);
+	materialize_history(&[change], Some(&layout), output_key_columns)
 }

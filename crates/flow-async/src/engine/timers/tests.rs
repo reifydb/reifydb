@@ -3,8 +3,6 @@
 
 use std::sync::{Arc, Mutex};
 
-#[cfg(reifydb_assertions)]
-use arrow_array::{ArrayRef, Float64Array, RecordBatch};
 use reifydb_codec::key::encoded::EncodedKey;
 #[cfg(reifydb_assertions)]
 use reifydb_core::common::SourceVersion;
@@ -83,30 +81,6 @@ impl HostOperator for TimerProbe {
 			})));
 		}
 		Ok(None)
-	}
-}
-
-#[cfg(reifydb_assertions)]
-struct NegativeZeroTimer(fn(RecordBatch) -> Diff);
-
-#[cfg(reifydb_assertions)]
-impl HostOperator for NegativeZeroTimer {
-	fn id(&self) -> OperatorId {
-		OPERATOR
-	}
-
-	fn capabilities(&self) -> &[OperatorCapability] {
-		OperatorCapability::STANDARD
-	}
-
-	fn apply(&mut self, _host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		Ok(change)
-	}
-
-	fn on_timer(&mut self, _host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {
-		let column: ArrayRef = Arc::new(Float64Array::from(vec![-0.0f64]));
-		let batch = RecordBatch::try_from_iter([("c", column)]).unwrap();
-		Ok(Some(TimedOutput::new(vec![(self.0)(batch)], timer.due)))
 	}
 }
 
@@ -450,66 +424,6 @@ fn a_dispatch_that_fails_after_taking_a_timer_leaves_it_discoverable() {
 		.unwrap();
 
 	assert_eq!(fired, 1, "the timer the failed dispatch never committed must still be due");
-}
-
-#[test]
-#[cfg(reifydb_assertions)]
-#[should_panic(expected = "is not canonical")]
-fn a_timer_output_holding_negative_zero_panics() {
-	let engine = TestEngine::new();
-	let mut inner = engine_inner(&engine);
-	let flow = dag();
-	inner.register_flow_dag(flow.clone());
-
-	let mut seed = engine.flow_txn().deferred();
-	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
-	TimerWheel::arm(OPERATOR, &mut seed, &due_timer()).unwrap();
-	let seeded = seed.take_pending();
-	let store = engine.inner().operator_state();
-	persist(&store, &seeded);
-
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	inner.timers.rebuild(FLOW, armed);
-	inner.insert_operator(FLOW, OPERATOR, Box::new(NegativeZeroTimer(Diff::insert)));
-
-	let mut txn = engine.flow_txn().deferred();
-	let _ = inner.dispatch_due_timers(
-		&mut txn,
-		&flow,
-		ChangeVersion::from(CommitVersion(1)),
-		flow.topological_order(),
-	);
-}
-
-#[test]
-#[cfg(reifydb_assertions)]
-#[should_panic(expected = "is not canonical")]
-fn a_timer_removal_holding_negative_zero_panics() {
-	let engine = TestEngine::new();
-	let mut inner = engine_inner(&engine);
-	let flow = dag();
-	inner.register_flow_dag(flow.clone());
-
-	let mut seed = engine.flow_txn().deferred();
-	SourceWatermarks::advance(OPERATOR, &mut seed, at_millis(FLOW_WATERMARK_MS)).unwrap();
-	TimerWheel::arm(OPERATOR, &mut seed, &due_timer()).unwrap();
-	let seeded = seed.take_pending();
-	let store = engine.inner().operator_state();
-	persist(&store, &seeded);
-
-	let armed: Vec<TimerDue> =
-		flow.get_operator_ids().filter_map(|id| TimerWheel::next_due_stored(id, &store).unwrap()).collect();
-	inner.timers.rebuild(FLOW, armed);
-	inner.insert_operator(FLOW, OPERATOR, Box::new(NegativeZeroTimer(Diff::remove)));
-
-	let mut txn = engine.flow_txn().deferred();
-	let _ = inner.dispatch_due_timers(
-		&mut txn,
-		&flow,
-		ChangeVersion::from(CommitVersion(1)),
-		flow.topological_order(),
-	);
 }
 
 #[test]

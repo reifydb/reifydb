@@ -18,7 +18,7 @@ use reifydb_core::{
 	state::timer::TimerKind,
 };
 use reifydb_flow::txn::Intern;
-use reifydb_value::{error::ValueError, reifydb_assertions};
+use reifydb_value::error::ValueError;
 use timer_rounds::TimerRounds;
 use timers_per_dispatch::TimersPerDispatch;
 
@@ -215,13 +215,6 @@ impl FlowEngineInner {
 						}
 					};
 					for result in outputs.into_iter().flatten() {
-						reifydb_assertions! {
-							for diff in &result.diffs {
-								for batch in diff.pre().into_iter().chain(diff.post()) {
-									reifydb_value::value::canonical::assert_canonical_floats(batch, "flow timer");
-								}
-							}
-						}
 						if result.diffs.is_empty() {
 							continue;
 						}

@@ -3,17 +3,19 @@
 
 use std::collections::HashMap;
 
-use arrow_array::RecordBatch;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
 		bytes::{EncodedBytes, read_created_at},
+		layout::RowLayout,
 		shape::{RowFamily, RowShape},
+		view::Row,
 	},
 };
 use reifydb_core::{
 	interface::{
 		catalog::{
+			column::{Column, view_layout},
 			flow::OperatorId,
 			object::ObjectId,
 			storage::StorageId,
@@ -24,37 +26,23 @@ use reifydb_core::{
 	internal_err,
 	partition::partition_col_indices,
 	row::row_shape_from_columns,
-	value::{
-		batch::batch,
-		column::{
-			dictionary::{gather_dictionary_values, scatter_dictionary_ids},
-			factory::dictionary_id,
-		},
-	},
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		column_view::ColumnView,
-		datetime::DateTime,
-		partition::Partition,
-		row_number::RowNumber,
-		system_columns::{created_at, require_row_numbers},
-	},
+	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
 use crate::{
 	error::FlowSinkError,
 	operator::sink::{
-		RowWrite, RowWrites, SourceRowEncoder, coerce_columns,
-		partition::{partition_batch, resolve_partitions_flow},
-		shape_field_columns, stored_created_at,
+		RowWrite, RowWrites, encode_rows,
+		partition::{partition_rows, resolve_partitions_flow},
+		sink_rows, stored_created_at,
 		table::{
-			created_at::{cached_created_at, remember_created_at, with_stored_created_at},
-			dictionary::{entry_ids, lookup_dictionary_columns, pairs, value_sort_runs, view_dictionaries},
+			created_at::{cached_created_at, remember_created_at},
+			dictionary::{column_dictionaries, encode_dictionary_columns, value_sort_runs},
 		},
 	},
 	txn::{Emit, FlowBatch, FlowGet, FlowStorageTransaction, Intern},
@@ -62,7 +50,7 @@ use crate::{
 };
 
 mod created_at;
-mod dictionary;
+pub mod dictionary;
 
 const CREATED_AT_CACHE_CAPACITY: usize = 16_384;
 
@@ -77,6 +65,7 @@ pub struct TableSink {
 	created_at: HashMap<RowNumber, DateTime>,
 	tracks_rows: bool,
 	runtime_context: RuntimeContext,
+	input_layout: Option<RowLayout>,
 }
 
 impl TableSink {
@@ -96,7 +85,17 @@ impl TableSink {
 			created_at: HashMap::new(),
 			tracks_rows: false,
 			runtime_context,
+			input_layout: None,
 		}
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
+	}
+
+	pub fn input_layout(&self) -> Option<&RowLayout> {
+		self.input_layout.as_ref()
 	}
 
 	pub fn tracking_rows(mut self) -> Self {
@@ -115,6 +114,7 @@ impl TableSink {
 	pub fn apply<T: FlowStorageTransaction + Emit + Intern>(
 		&mut self,
 		txn: &mut T,
+		layout: &RowLayout,
 		change: Change,
 	) -> Result<RowWrites, ValueError> {
 		let mut writes = RowWrites::default();
@@ -123,16 +123,16 @@ impl TableSink {
 				Diff::Insert {
 					post,
 					..
-				} => self.apply_insert(txn, post, &mut writes)?,
+				} => self.apply_insert(txn, layout, post, &mut writes)?,
 				Diff::Update {
 					pre,
 					post,
 					..
-				} => self.apply_update(txn, pre, post, &mut writes)?,
+				} => self.apply_update(txn, layout, pre, post, &mut writes)?,
 				Diff::Remove {
 					pre,
 					..
-				} => self.apply_remove(txn, pre, &mut writes)?,
+				} => self.apply_remove(txn, layout, pre, &mut writes)?,
 			}
 		}
 		Ok(writes)
@@ -155,12 +155,12 @@ impl TableSink {
 	fn resolved_partitions<T: FlowGet + FlowBatch>(
 		&mut self,
 		txn: &mut T,
-		source: &RecordBatch,
+		source: &[Vec<Value>],
 	) -> Result<Option<Vec<Partition>>, ValueError> {
 		if !self.is_partitioned() {
 			return Ok(None);
 		}
-		let partitions = partition_batch(&self.view, &self.partition_indices, source)?;
+		let partitions = partition_rows(&self.partition_indices, source);
 		resolve_partitions_flow(
 			txn,
 			ObjectId::from(self.storage),
@@ -171,27 +171,26 @@ impl TableSink {
 	}
 
 	#[inline]
-	#[instrument(name = "flow::operator::sink::view::insert", level = "trace", skip_all, fields(rows = post.num_rows()))]
+	#[instrument(name = "flow::operator::sink::view::insert", level = "trace", skip_all, fields(rows = post.len()))]
 	fn apply_insert<T: FlowStorageTransaction + Emit + Intern>(
 		&mut self,
 		txn: &mut T,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		post: &[Row],
 		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
-		if post.num_rows() == 0 {
+		if post.is_empty() {
 			return Ok(());
 		}
-		let coerced = coerce_columns(post, self.view.columns(), &self.runtime_context)?;
-		let dict_encoded = dictionary_encode_view_columns(txn, &self.view, &coerced)?;
-		let source = dict_encoded.as_ref().unwrap_or(&coerced);
-		let row_count = source.num_rows();
-		let field_columns = shape_field_columns(source, &self.shape);
-		let encoder = SourceRowEncoder::new(source, &self.shape, &field_columns)?;
+		let rows = sink_rows(layout, post, self.view.columns(), &self.runtime_context)?;
+		let dict_encoded = dictionary_encode_view_columns(txn, self.view.columns(), &rows.values)?;
+		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
+		let row_count = source.len();
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
 		let mut encoded_bytes_list: Vec<EncodedBytes> = Vec::with_capacity(row_count);
-		let row_numbers = require_row_numbers(source)?;
-		let mut runs = value_sort_runs(txn, &self.sort, &coerced)?.into_iter();
-		let encoded = encoder.encode_all()?;
+		let row_numbers = rows.row_numbers()?;
+		let mut runs = value_sort_runs(txn, &self.sort, self.view.columns(), &rows.values)?.into_iter();
+		let encoded = encode_rows(&self.shape, self.view.columns(), source, &rows, None)?;
 		let partitions = self.resolved_partitions(txn, source)?;
 
 		for ((row_idx, &row_number), encoded) in row_numbers.iter().enumerate().take(row_count).zip(encoded) {
@@ -207,39 +206,46 @@ impl TableSink {
 
 		FlowTableWriter::new(txn).insert(keys, encoded_bytes_list)?;
 
-		txn.emit(self.view.id(), Diff::insert(coerced))
+		let rows = rows.with_values(dict_encoded);
+		txn.emit(self.view.id(), Diff::insert(rows.emitted(self.view.columns(), &view_layout(&self.view)?)))
 	}
 
 	#[inline]
-	#[instrument(name = "flow::operator::sink::view::update", level = "trace", skip_all, fields(rows = post.num_rows()))]
+	#[instrument(name = "flow::operator::sink::view::update", level = "trace", skip_all, fields(rows = post.len()))]
 	fn apply_update<T: FlowStorageTransaction + Emit + Intern>(
 		&mut self,
 		txn: &mut T,
-		pre: &RecordBatch,
-		post: &RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
+		post: &[Row],
 		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
-		if pre.num_rows() == 0 && post.num_rows() == 0 {
+		if pre.is_empty() && post.is_empty() {
 			return Ok(());
 		}
-		let coerced_pre = coerce_columns(pre, self.view.columns(), &self.runtime_context)?;
-		let coerced_post = coerce_columns(post, self.view.columns(), &self.runtime_context)?;
+		let rows_pre = sink_rows(layout, pre, self.view.columns(), &self.runtime_context)?;
+		let rows_post = sink_rows(layout, post, self.view.columns(), &self.runtime_context)?;
 		let dict_pre = if self.is_partitioned() {
-			dictionary_lookup_partition_columns(txn, &self.view, &self.partition_indices, &coerced_pre)?
+			dictionary_lookup_partition_columns(
+				txn,
+				self.view.columns(),
+				&self.partition_indices,
+				&rows_pre.values,
+			)?
 		} else {
 			None
 		};
-		let dict_post = dictionary_encode_view_columns(txn, &self.view, &coerced_post)?;
-		let source_pre = dict_pre.as_ref().unwrap_or(&coerced_pre);
-		let source_post = dict_post.as_ref().unwrap_or(&coerced_post);
-		let row_count = source_post.num_rows();
-		let (pre_row_numbers, post_row_numbers) =
-			(require_row_numbers(source_pre)?, require_row_numbers(source_post)?);
-		let mut pre_runs = value_sort_runs(txn, &self.sort, &coerced_pre)?.into_iter();
-		let mut post_runs = value_sort_runs(txn, &self.sort, &coerced_post)?.into_iter();
+		let dict_post = dictionary_encode_view_columns(txn, self.view.columns(), &rows_post.values)?;
+		let source_pre = dict_pre.as_deref().unwrap_or(&rows_pre.values);
+		let source_post = dict_post.as_deref().unwrap_or(&rows_post.values);
+		let row_count = source_post.len();
+		let (pre_row_numbers, post_row_numbers) = (rows_pre.row_numbers()?, rows_post.row_numbers()?);
+		let mut pre_runs = value_sort_runs(txn, &self.sort, self.view.columns(), &rows_pre.values)?.into_iter();
+		let mut post_runs =
+			value_sort_runs(txn, &self.sort, self.view.columns(), &rows_post.values)?.into_iter();
 		let partitions = if self.is_partitioned() {
-			let pre = partition_batch(&self.view, &self.partition_indices, source_pre)?;
-			let post = partition_batch(&self.view, &self.partition_indices, source_post)?;
+			let pre = partition_rows(&self.partition_indices, source_pre);
+			let post = partition_rows(&self.partition_indices, source_post);
 			resolve_partitions_flow(
 				txn,
 				ObjectId::from(self.storage),
@@ -280,7 +286,6 @@ impl TableSink {
 		}
 		let stored = stored_created_at(txn, &reads)?;
 
-		let incoming = created_at(source_post)?;
 		let mut created: Vec<DateTime> = Vec::with_capacity(row_count);
 		for row_idx in 0..row_count {
 			let post_row_number = post_row_numbers[row_idx];
@@ -296,7 +301,7 @@ impl TableSink {
 					stored[slot]
 				}
 			};
-			let Some(stamp) = prior.or_else(|| incoming.get(row_idx).copied()) else {
+			let Some(stamp) = prior.or_else(|| rows_post.datetime(row_idx, SystemColumn::CreatedAt)) else {
 				return Err(ValueError::from(FlowSinkError::MissingSystemColumn {
 					column: "created_at",
 					row_idx,
@@ -306,10 +311,7 @@ impl TableSink {
 			created.push(stamp);
 		}
 
-		let field_columns = shape_field_columns(source_post, &self.shape);
-		let encoded = SourceRowEncoder::new(source_post, &self.shape, &field_columns)?
-			.with_created_at(&created)
-			.encode_all()?;
+		let encoded = encode_rows(&self.shape, self.view.columns(), source_post, &rows_post, Some(&created))?;
 		if self.tracks_rows {
 			let post_partitions = partitions.as_ref().map(|(_, post)| post);
 			for (row_idx, ((_, post_key), row)) in keys.iter().zip(&encoded).enumerate() {
@@ -328,31 +330,42 @@ impl TableSink {
 			.map(|((pre, post), row)| (pre, post, row))
 			.collect())?;
 
-		let emitted_pre = with_stored_created_at(coerced_pre, &created)?;
-		let emitted_post = with_stored_created_at(coerced_post, &created)?;
-		txn.emit(self.view.id(), Diff::update(emitted_pre, emitted_post))
+		let ids_pre = dictionary_lookup_view_columns(txn, self.view.columns(), &rows_pre.values)?;
+		let mut rows_pre = rows_pre.with_values(ids_pre);
+		let mut rows_post = rows_post.with_values(dict_post);
+		rows_pre.set_created_at(&created);
+		rows_post.set_created_at(&created);
+		let emit = view_layout(&self.view)?;
+		txn.emit(
+			self.view.id(),
+			Diff::update(
+				rows_pre.emitted(self.view.columns(), &emit),
+				rows_post.emitted(self.view.columns(), &emit),
+			),
+		)
 	}
 
 	#[inline]
-	#[instrument(name = "flow::operator::sink::view::remove", level = "trace", skip_all, fields(rows = pre.num_rows()))]
+	#[instrument(name = "flow::operator::sink::view::remove", level = "trace", skip_all, fields(rows = pre.len()))]
 	fn apply_remove<T: FlowStorageTransaction + Emit + Intern>(
 		&mut self,
 		txn: &mut T,
-		pre: &RecordBatch,
+		layout: &RowLayout,
+		pre: &[Row],
 		writes: &mut RowWrites,
 	) -> Result<(), ValueError> {
-		if pre.num_rows() == 0 {
+		if pre.is_empty() {
 			return Ok(());
 		}
-		let coerced = coerce_columns(pre, self.view.columns(), &self.runtime_context)?;
-		let dict_encoded = dictionary_lookup_view_columns(txn, &self.view, &coerced)?;
-		let source = dict_encoded.as_ref().unwrap_or(&coerced);
-		let row_count = source.num_rows();
+		let rows = sink_rows(layout, pre, self.view.columns(), &self.runtime_context)?;
+		let dict_encoded = dictionary_lookup_view_columns(txn, self.view.columns(), &rows.values)?;
+		let source = dict_encoded.as_deref().unwrap_or(&rows.values);
+		let row_count = source.len();
 		let mut keys: Vec<EncodedKey> = Vec::with_capacity(row_count);
-		let row_numbers = require_row_numbers(source)?;
-		let mut runs = value_sort_runs(txn, &self.sort, &coerced)?.into_iter();
+		let row_numbers = rows.row_numbers()?;
+		let mut runs = value_sort_runs(txn, &self.sort, self.view.columns(), &rows.values)?.into_iter();
 		let partitions = if self.is_partitioned() {
-			Some(partition_batch(&self.view, &self.partition_indices, source)?.rows)
+			Some(partition_rows(&self.partition_indices, source).rows)
 		} else {
 			None
 		};
@@ -374,14 +387,13 @@ impl TableSink {
 		}
 		let mut stored = stored_created_at(txn, &reads)?.into_iter();
 
-		let incoming = created_at(source)?;
 		let mut created: Vec<DateTime> = Vec::with_capacity(row_count);
 		for (row_idx, hit) in cached.into_iter().enumerate() {
 			let prior = match hit {
 				Some(hit) => Some(hit),
 				None => stored.next().flatten(),
 			};
-			let Some(stamp) = prior.or_else(|| incoming.get(row_idx).copied()) else {
+			let Some(stamp) = prior.or_else(|| rows.datetime(row_idx, SystemColumn::CreatedAt)) else {
 				return Err(ValueError::from(FlowSinkError::MissingSystemColumn {
 					column: "created_at",
 					row_idx,
@@ -392,54 +404,37 @@ impl TableSink {
 
 		FlowTableWriter::new(txn).delete(keys)?;
 
-		txn.emit(self.view.id(), Diff::remove(with_stored_created_at(coerced, &created)?))
+		let mut rows = rows.with_values(dict_encoded);
+		rows.set_created_at(&created);
+		txn.emit(self.view.id(), Diff::remove(rows.emitted(self.view.columns(), &view_layout(&self.view)?)))
 	}
 }
 
 pub fn dictionary_encode_view_columns<T: Intern + ?Sized>(
 	txn: &mut T,
-	view: &View,
-	columns: &RecordBatch,
-) -> Result<Option<RecordBatch>, ValueError> {
-	let dict_columns = view_dictionaries(txn, view)?;
-	if dict_columns.is_empty() {
-		return Ok(None);
-	}
-
-	let mut encoded = pairs(columns);
-	for (col_pos, dictionary) in &dict_columns {
-		let (field, array) = &encoded[*col_pos];
-		let views = [ColumnView::try_from((array, field.as_ref()))?];
-		if let Some(ids) = entry_ids(&views[0], dictionary)? {
-			encoded[*col_pos] = dictionary_id(field.name(), ids);
-			continue;
-		}
-		let mut values = Vec::new();
-		gather_dictionary_values(&views, &mut values);
-		let ids = txn.intern(dictionary, &values)?;
-		let ids = scatter_dictionary_ids(&views, dictionary.id_type.none(), &mut ids.into_iter()).remove(0);
-		encoded[*col_pos] = dictionary_id(field.name(), ids);
-	}
-
-	Ok(Some(batch(encoded)?))
+	columns: &[Column],
+	values: &[Vec<Value>],
+) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	let dict_columns = column_dictionaries(txn, columns)?;
+	encode_dictionary_columns(txn, columns, values, dict_columns, true)
 }
 
 pub fn dictionary_lookup_view_columns<T: Intern + ?Sized>(
 	txn: &mut T,
-	view: &View,
-	columns: &RecordBatch,
-) -> Result<Option<RecordBatch>, ValueError> {
-	let dict_columns = view_dictionaries(txn, view)?;
-	lookup_dictionary_columns(txn, view, columns, dict_columns)
+	columns: &[Column],
+	values: &[Vec<Value>],
+) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	let dict_columns = column_dictionaries(txn, columns)?;
+	encode_dictionary_columns(txn, columns, values, dict_columns, false)
 }
 
 pub fn dictionary_lookup_partition_columns<T: Intern + ?Sized>(
 	txn: &mut T,
-	view: &View,
+	columns: &[Column],
 	partition_indices: &[usize],
-	columns: &RecordBatch,
-) -> Result<Option<RecordBatch>, ValueError> {
-	let mut dict_columns = view_dictionaries(txn, view)?;
+	values: &[Vec<Value>],
+) -> Result<Option<Vec<Vec<Value>>>, ValueError> {
+	let mut dict_columns = column_dictionaries(txn, columns)?;
 	dict_columns.retain(|(pos, _)| partition_indices.contains(pos));
-	lookup_dictionary_columns(txn, view, columns, dict_columns)
+	encode_dictionary_columns(txn, columns, values, dict_columns, false)
 }

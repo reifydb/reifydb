@@ -3,19 +3,14 @@
 
 pub(crate) mod rows;
 
-use arrow_array::RecordBatch;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
 	table::{EncodedTableRow, EncodedTableRowBuilder},
+	view::Row,
 };
-use reifydb_core::{
-	interface::catalog::table::Table,
-	internal_error,
-	key::any::TaggedKey,
-	value::batch::encoded::{append_rows_fitted, from_encoded_bytes},
-};
+use reifydb_core::{common::CommitVersion, interface::catalog::table::Table, internal_error, key::any::TaggedKey};
 use reifydb_transaction::{
 	interceptor::WithInterceptors,
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction, read::Read, write::Write},
@@ -25,35 +20,32 @@ use reifydb_value::{
 	value::{partition::Partition, row_number::RowNumber},
 };
 
-use crate::transaction::operation::table::rows::{insert_rows, remove_rows, update_rows};
+use crate::{
+	lift::lifted_row,
+	transaction::operation::table::rows::{insert_rows, remove_rows, update_rows},
+};
 
 pub(crate) fn decode_table_rows(
 	shape: &RowShape,
 	ids: &[RowNumber],
 	bytes_slice: &[EncodedBytes],
 	mut stored_shape: impl FnMut(RowShapeFingerprint) -> Result<RowShape, ValueError>,
-) -> Result<RecordBatch, ValueError> {
+) -> Result<Vec<Row>, ValueError> {
 	let current = shape.fingerprint();
-	if bytes_slice.iter().all(|row| EncodedTableRow::view(row).fingerprint() == current) {
-		return from_encoded_bytes(shape, ids, bytes_slice);
-	}
-	let mut decoded = from_encoded_bytes(shape, &[], &[])?;
-	let mut start = 0;
-	while start < bytes_slice.len() {
-		let fingerprint = EncodedTableRow::view(&bytes_slice[start]).fingerprint();
-		let end = bytes_slice[start..]
-			.iter()
-			.position(|row| EncodedTableRow::view(row).fingerprint() != fingerprint)
-			.map_or(bytes_slice.len(), |offset| start + offset);
-		decoded = append_rows_fitted(
-			decoded,
-			&stored_shape(fingerprint)?,
-			bytes_slice[start..end].iter().cloned(),
-			ids[start..end].to_vec(),
-		)?;
-		start = end;
-	}
-	Ok(decoded)
+	let mut last = shape.clone();
+	ids.iter()
+		.zip(bytes_slice)
+		.map(|(id, bytes)| {
+			let fingerprint = EncodedTableRow::view(bytes).fingerprint();
+			if last.fingerprint() != fingerprint {
+				last = match fingerprint == current {
+					true => shape.clone(),
+					false => stored_shape(fingerprint)?,
+				};
+			}
+			Ok(lifted_row(last.clone(), *id, bytes.clone(), CommitVersion(0), false))
+		})
+		.collect()
 }
 
 pub(crate) fn load_stored_shape(

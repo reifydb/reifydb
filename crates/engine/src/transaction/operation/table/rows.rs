@@ -17,7 +17,6 @@ use reifydb_core::{
 	key::any::TaggedKey,
 	partition::{PartitionError, partition_col_indices, partitions_of_rows},
 	row::row_shape_from_columns,
-	value::batch::encoded::from_encoded_bytes,
 };
 use reifydb_flow::writer::table::TableWriter;
 use reifydb_transaction::{
@@ -33,6 +32,7 @@ use reifydb_value::{
 use smallvec::smallvec;
 
 use crate::{
+	lift::lifted_rows,
 	partition::row_key_from_partition,
 	transaction::operation::{
 		storage::DmlTransaction,
@@ -50,7 +50,7 @@ fn build_table_insert_change(
 	Ok(Change {
 		origin: ChangeOrigin::Object(ObjectId::Table(table.id)),
 		version: ChangeVersion::from(CommitVersion(0)),
-		diffs: smallvec![Diff::insert(from_encoded_bytes(shape, ids, bytes_slice)?)],
+		diffs: smallvec![Diff::insert(lifted_rows(shape, ids, bytes_slice, CommitVersion(0), false))],
 		changed_at,
 	})
 }
@@ -69,7 +69,7 @@ fn build_table_update_change(
 		version: ChangeVersion::from(CommitVersion(0)),
 		diffs: smallvec![Diff::update(
 			decode_table_rows(shape, ids, pres, stored_shape)?,
-			from_encoded_bytes(shape, ids, posts)?,
+			lifted_rows(shape, ids, posts, CommitVersion(0), false),
 		)],
 		changed_at,
 	})

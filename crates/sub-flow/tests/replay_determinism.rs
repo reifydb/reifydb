@@ -17,11 +17,13 @@
 //! Both comparators live in `reifydb_testing_flow::state` so the catch-up suites hold flows to
 //! the same contract this one does.
 
-use std::{slice, sync::Arc};
+use std::sync::Arc;
 
-use arrow_array::RecordBatch;
 use arrow_schema::{Schema, SchemaRef};
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::{
+	layout::RowLayout,
+	view::{Row, RowBase},
+};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion, JoinType, WindowKind, WindowSize},
 	interface::{
@@ -31,7 +33,7 @@ use reifydb_core::{
 	},
 	key::operator::state::KeyspaceId,
 	operator_with::Emit,
-	value::{batch, column::builder::ColumnBuilder},
+	value::column::builder::ColumnBuilder,
 };
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -43,12 +45,14 @@ use reifydb_flow_async::operator::{
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql::expression::parse_expression;
+use reifydb_testing_chaos::operator::event::Row as EventRow;
 use reifydb_testing_flow::{
 	generator,
 	harness::Harness,
-	rows::{batch_of, layout_of, rows_of},
+	rows::{layout_of, rows_of},
 	state::{State, assert_batch_equivalent, assert_identical_bytes, keyspace_of},
 };
+use reifydb_testing_sdk::builders::row_layout;
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{
@@ -76,8 +80,15 @@ fn count_keyspace(state: &State, keyspace: KeyspaceId) -> usize {
 	state.iter().filter(|(key, _)| keyspace_of(key) == Some(keyspace)).count()
 }
 
-fn render(diffs: Vec<Diff>) -> Vec<String> {
-	consolidate_diffs(diffs).expect("emitted diffs consolidate").iter().map(|diff| format!("{diff:?}")).collect()
+fn render<O: HostOperator>(h: &Harness<O>, diffs: Vec<Diff>) -> Vec<String> {
+	let layout = HostOperator::output_layout(h.operator())
+		.expect("the operator builds its output layout")
+		.expect("the operator declares an output layout");
+	consolidate_diffs(diffs, &|_| Some(&layout))
+		.expect("emitted diffs consolidate")
+		.iter()
+		.map(|diff| format!("{diff:?}"))
+		.collect()
 }
 
 struct Run {
@@ -104,40 +115,20 @@ enum Event {
 	Update(reifydb_testing_chaos::operator::event::Row, reifydb_testing_chaos::operator::event::Row),
 }
 
+fn based(row: &EventRow) -> Vec<Row> {
+	vec![Row::new(
+		vec![RowBase::new(row.encoded.clone(), row.shape.clone(), row.number)].into(),
+		vec![Value::Uint64(row.number.0)].into(),
+	)]
+}
+
 fn change_of(events: &[Event]) -> Change {
 	let mut diffs = Vec::with_capacity(events.len());
 	for event in events {
 		diffs.push(match event {
-			Event::Insert(row) => Diff::insert(
-				batch::encoded::from_encoded_bytes(
-					&row.shape,
-					&[row.number],
-					slice::from_ref(&row.encoded),
-				)
-				.expect("a row converts"),
-			),
-			Event::Remove(row) => Diff::remove(
-				batch::encoded::from_encoded_bytes(
-					&row.shape,
-					&[row.number],
-					slice::from_ref(&row.encoded),
-				)
-				.expect("a row converts"),
-			),
-			Event::Update(pre, post) => Diff::update(
-				batch::encoded::from_encoded_bytes(
-					&pre.shape,
-					&[pre.number],
-					slice::from_ref(&pre.encoded),
-				)
-				.expect("a row converts"),
-				batch::encoded::from_encoded_bytes(
-					&post.shape,
-					&[post.number],
-					slice::from_ref(&post.encoded),
-				)
-				.expect("a row converts"),
-			),
+			Event::Insert(row) => Diff::insert(based(row)),
+			Event::Remove(row) => Diff::remove(based(row)),
+			Event::Update(pre, post) => Diff::update(based(pre), based(post)),
 		});
 	}
 	Change::from_flow(SOURCE, ChangeVersion::from(CommitVersion(1)), diffs, DateTime::default())
@@ -189,7 +180,7 @@ mod distinct {
 		let mut h = Harness::with_engine(move |engine, runtime| {
 			engine.mock_clock().set_millis(clock_ms);
 			DistinctOperator::new(
-				Some(RowLayout::empty()),
+				Some(input()),
 				SUBJECT,
 				parse_expression("v").expect("the distinct key parses"),
 				routines(),
@@ -201,7 +192,7 @@ mod distinct {
 		let events = events();
 		let emitted = feed(&mut h, &events, slices);
 		Run {
-			emitted: render(emitted),
+			emitted: render(&h, emitted),
 			state: h.state_items().expect("the state range reads"),
 			pre_settle: None,
 		}
@@ -308,7 +299,7 @@ mod time_window {
 			emitted.extend(change.diffs);
 		}
 		Run {
-			emitted: render(emitted),
+			emitted: render(&h, emitted),
 			state: h.state_items().expect("the state range reads"),
 			pre_settle: Some(pre_settle),
 		}
@@ -407,6 +398,17 @@ mod join {
 		Remove(Spec),
 	}
 
+	fn side_layout(spec: &[(&str, ValueType)]) -> RowLayout {
+		let mut columns: Vec<(&str, ValueType)> = spec.to_vec();
+		columns.extend([
+			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
+			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
+			(SystemColumn::Time.name(), ValueType::DateTime),
+		]);
+		layout_of(&columns)
+	}
+
 	fn schema(spec: &[(&str, ValueType)]) -> SchemaRef {
 		Arc::new(Schema::new(
 			spec.iter()
@@ -415,17 +417,10 @@ mod join {
 		))
 	}
 
-	fn columns_of(spec: Spec) -> RecordBatch {
+	fn columns_of(spec: Spec) -> Vec<Row> {
 		let shape = spec.side.spec();
 		let values = [Value::Int64(spec.rn as i64), Value::Int32(spec.k), Value::Int64(spec.v)];
 		let time = at_millis(spec.ms);
-		let mut columns: Vec<(&str, ValueType)> = shape.to_vec();
-		columns.extend([
-			(SystemColumn::RowNumbers.name(), ValueType::Uint64),
-			(SystemColumn::CreatedAt.name(), ValueType::DateTime),
-			(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
-			(SystemColumn::Time.name(), ValueType::DateTime),
-		]);
 		let mut row: Vec<(&str, Value)> = shape.iter().map(|(name, _)| *name).zip(values).collect();
 		row.extend([
 			(SystemColumn::RowNumbers.name(), Value::Uint64(spec.rn)),
@@ -433,8 +428,8 @@ mod join {
 			(SystemColumn::UpdatedAt.name(), Value::DateTime(time)),
 			(SystemColumn::Time.name(), Value::DateTime(time)),
 		]);
-		let layout = layout_of(&columns);
-		batch_of(&layout, &rows_of(&layout, vec![row]))
+		let layout = side_layout(shape);
+		rows_of(&layout, vec![row])
 	}
 
 	fn change_of(events: &[JoinEvent]) -> Change {
@@ -512,6 +507,7 @@ mod join {
 				Arc::new(FlowContext::default()),
 			)
 			.expect("the join operator must build")
+			.with_input_layouts(Some(side_layout(&LEFT_COLUMNS)), Some(side_layout(&RIGHT_COLUMNS)))
 		});
 		let events = events();
 		let mut emitted = Vec::new();
@@ -520,7 +516,7 @@ mod join {
 			emitted.extend(out.diffs);
 		}
 		Run {
-			emitted: render(emitted),
+			emitted: render(&h, emitted),
 			state: h.state_items().expect("the state range reads"),
 			pre_settle: None,
 		}
@@ -558,7 +554,7 @@ fn window_harness(kind: WindowKind, drop_span: Option<Duration>, clock_ms: u64) 
 	Harness::with_engine(move |engine, runtime| {
 		engine.mock_clock().set_millis(clock_ms);
 		WindowOperator::new(WindowConfig {
-			parent_schema: Some(Arc::new(Schema::empty())),
+			parent_schema: Some(input().user_schema()),
 			operator: SUBJECT,
 			kind,
 			group_by: parse_expression("g").expect("group_by parses"),
@@ -570,5 +566,10 @@ fn window_harness(kind: WindowKind, drop_span: Option<Duration>, clock_ms: u64) 
 			ctx: Arc::new(FlowContext::default()),
 		})
 		.expect("the window operator must build")
+		.with_input_layout(Some(input()))
 	})
+}
+
+fn input() -> RowLayout {
+	row_layout(&generator::shape()).expect("the generator shape has a layout")
 }

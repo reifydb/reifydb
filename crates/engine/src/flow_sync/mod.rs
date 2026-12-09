@@ -80,9 +80,13 @@ pub(crate) fn backfill_transactional_view(
 ) -> Result<(), ValueError> {
 	let flow = view_flow(&services.catalog, &mut tx, view)?;
 	let mut nodes = build_flow(services, tx.reborrow(), &flow)?;
-	backfill::run(services, tx.reborrow(), &flow_sources(&flow), query_batch_size(services)?, |scan, change| {
-		feed_flow(services, scan.transaction().reborrow(), &flow, &mut nodes, change)
-	})?;
+	backfill::run(
+		services,
+		tx.reborrow(),
+		&flow_sources(&flow),
+		query_batch_size(services)?,
+		|scan, change, _| feed_flow(services, scan.transaction().reborrow(), &flow, &mut nodes, change),
+	)?;
 	let end = tx.flow_entries_from(0).len();
 	tx.set_flow_cursor(end);
 	Ok(())

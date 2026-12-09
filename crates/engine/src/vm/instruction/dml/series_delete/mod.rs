@@ -3,9 +3,15 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
+use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::{
+	bytes::{EncodedBytes, read_fingerprint},
+	layout::RowLayout,
+	shape::{RowShape, fingerprint::RowShapeFingerprint},
+	view::Row,
+};
 use reifydb_core::{
+	common::CommitVersion,
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
 	interface::{
 		catalog::{
@@ -37,12 +43,13 @@ use tracing::instrument;
 
 use super::{
 	context::{SeriesTarget, WriteExecCtx},
-	input::{RowAddress, drain_rows, row_columns},
-	returning::{PreImage, evaluate_returning, image_rows, same_shape_images, with_series_stamps},
+	input::{RowAddress, drain_rows},
+	returning::{PreImage, evaluate_returning, image_rows, same_shape_images},
 	series_update::keys::series_tag_slot,
 };
 use crate::{
 	error::EngineError,
+	lift::lifted_row,
 	policy::PolicyEvaluator,
 	transaction::operation::series::{emit_series_remove_change, remove_series_rows},
 	vm::{
@@ -256,24 +263,23 @@ fn drive_series_delete_input(
 			sequence: u64::from(row_number),
 		}
 		.tagged();
-		candidates.push((row_idx, key, partition, key_value, row_number));
+		candidates.push((key, partition, key_value, row_number));
 	}
-	let candidate_keys: Vec<TaggedKey> = candidates.iter().map(|(_, key, ..)| key.clone()).collect();
+	let candidate_keys: Vec<TaggedKey> = candidates.iter().map(|(key, ..)| key.clone()).collect();
 	let found: Vec<_> = candidates
 		.into_iter()
 		.zip(txn.get(&candidate_keys)?)
-		.filter_map(|((row_idx, key, partition, key_value, row_number), pre_entry)| {
-			pre_entry.map(|pre_entry| (row_idx, key, pre_entry.bytes, partition, key_value, row_number))
+		.filter_map(|((key, partition, key_value, row_number), pre_entry)| {
+			pre_entry.map(|pre_entry| (key, pre_entry.bytes, partition, key_value, row_number))
 		})
 		.collect();
 	let committed_rows = if found.is_empty() {
 		Vec::new()
 	} else {
-		let found_keys: Vec<TaggedKey> = found.iter().map(|(_, key, ..)| key.clone()).collect();
+		let found_keys: Vec<TaggedKey> = found.iter().map(|(key, ..)| key.clone()).collect();
 		txn.get_committed(&found_keys)?
 	};
-	for ((row_idx, key, encoded_bytes, partition, key_value, row_number), committed) in
-		found.into_iter().zip(committed_rows)
+	for ((key, encoded_bytes, partition, key_value, row_number), committed) in found.into_iter().zip(committed_rows)
 	{
 		let pre_for_commit_log = committed.map_or_else(|| encoded_bytes.clone(), |v| v.bytes);
 		if has_returning {
@@ -282,9 +288,7 @@ fn drive_series_delete_input(
 		deleted_by_partition.entry(partition).or_default().record(key_value);
 		removed.row_numbers.push(row_number);
 		if wants_diff {
-			removed.key_values.push(key_value);
 			removed.pres.push(pre_for_commit_log.clone());
-			removed.rows.push(&input[row_idx]);
 		}
 		removals.push((key, pre_for_commit_log));
 	}
@@ -294,7 +298,7 @@ fn drive_series_delete_input(
 	}
 	txn.touch_flow_object(object);
 	if wants_diff {
-		let pre = build_series_delete_pre_columns_from_input(series, layout, removed)?;
+		let pre = removed_rows(&exec.services.catalog, txn, removed)?;
 		emit_series_remove_change(txn, series, pre);
 	}
 	Ok((deleted_by_partition, returned_rows))
@@ -322,22 +326,39 @@ fn series_delete_keys(series: &Series, layout: &RowLayout, rows: &[Row]) -> Resu
 }
 
 #[derive(Default)]
-struct SeriesRemovedRows<'r> {
-	key_values: Vec<u64>,
+struct SeriesRemovedRows {
 	row_numbers: Vec<RowNumber>,
 	pres: Vec<EncodedBytes>,
-	rows: Vec<&'r Row>,
 }
 
-fn build_series_delete_pre_columns_from_input(
-	series: &Series,
-	layout: &RowLayout,
-	removed: SeriesRemovedRows<'_>,
-) -> Result<RecordBatch, ValueError> {
-	let mut pre_col_vec = Vec::with_capacity(1 + series.columns.len());
-	pre_col_vec.push(series.key_column_data(removed.key_values));
-	pre_col_vec.extend(row_columns(layout, &removed.rows, |name| name == series.key.column() || name == "tag"));
-	with_series_stamps(pre_col_vec, &removed.row_numbers, &removed.pres)
+fn removed_rows(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	removed: SeriesRemovedRows,
+) -> Result<Vec<Row>, ValueError> {
+	let mut shapes: HashMap<RowShapeFingerprint, RowShape> = HashMap::new();
+	removed.row_numbers
+		.iter()
+		.zip(removed.pres)
+		.map(|(row_number, bytes)| {
+			let fingerprint = read_fingerprint(&bytes);
+			let shape = match shapes.get(&fingerprint) {
+				Some(shape) => shape.clone(),
+				None => {
+					let shape =
+						catalog.get_or_load_row_shape(fingerprint, txn)?.ok_or_else(|| {
+							internal_error!(
+								"row shape {:?} of a removed series row is not found",
+								fingerprint
+							)
+						})?;
+					shapes.insert(fingerprint, shape.clone());
+					shape
+				}
+			};
+			Ok(lifted_row(shape, *row_number, bytes, CommitVersion(0), true))
+		})
+		.collect()
 }
 
 #[inline]

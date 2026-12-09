@@ -3,15 +3,15 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::view::Row;
 use reifydb_core::interface::{
-	catalog::object::ObjectId,
+	catalog::{column::view_layout, object::ObjectId},
 	change::{ChangeOrigin, Diff},
 	commit::CommitEntry,
 };
 use reifydb_engine::lift::lift_entry_changes;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::column_values;
+use reifydb_testing_flow::rows::row_values;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
@@ -260,8 +260,13 @@ fn a_sort_value_change_reaches_the_view_as_one_update_of_its_row() {
 		.iter()
 		.find(|change| matches!(change.origin, ChangeOrigin::Object(ObjectId::View(_))))
 		.expect("the update must change the view");
-	let v = |batch: &RecordBatch| -> Vec<i32> {
-		column_values(batch, "v")
+	let ChangeOrigin::Object(ObjectId::View(id)) = &view.origin else {
+		panic!("the view change must come from the view, got {:?}", view.origin);
+	};
+	let def = t.catalog().find_view(&mut Transaction::Query(&mut query), *id).unwrap().unwrap();
+	let layout = view_layout(&def).unwrap();
+	let v = |rows: &[Row]| -> Vec<i32> {
+		row_values(&layout, rows, "v")
 			.into_iter()
 			.map(|value| match value {
 				Value::Int32(v) => v,

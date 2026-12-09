@@ -40,10 +40,10 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType, value_type::ValueType},
 };
 
-use crate::read;
+use crate::{output_layout, read};
 
 // A TWAP-shaped fixture that isolates the carry rotation. `carry_in` echoes the prior
 // window's closing observation, so assertions here are about the rotation and not the
@@ -74,7 +74,38 @@ impl OperatorMetadata for TestCarry {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "carry_in",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "carry_in",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "has_carry",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			description: "has_carry",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -207,13 +238,14 @@ fn first_window_has_no_carry() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 10.0))
 			.insert(input_row(2, "BTC", 30, 20.0))
 			.build())
 		.expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<u64>(r, "window_start"), Some(window_order(0)));
 	assert_eq!(read::<f64>(r, "sum"), Some(30.0));
 	assert_eq!(read::<bool>(r, "has_carry"), Some(false), "first window has no prior close to carry in");
@@ -228,11 +260,12 @@ fn remove_empties_window_emits_remove() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	assert_eq!(out.diffs[0].kind(), DiffType::Remove);
-	let r = (out.diffs[0].pre().expect("remove pre"), 0);
+	let r = (&layout, out.diffs[0].pre().expect("remove pre"), 0);
 	assert_eq!(read::<u64>(r, "window_start"), Some(window_order(0)));
 	assert_eq!(read::<f64>(r, "sum"), Some(10.0));
 }
@@ -243,6 +276,7 @@ fn second_window_carries_in_prior_window_close() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	// The window closes on the largest ts, so 20 is what the next window must carry.
 	let _ = h
 		.apply(TestChangeBuilder::new()
@@ -251,7 +285,7 @@ fn second_window_carries_in_prior_window_close() {
 			.build())
 		.expect("apply");
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(3, "BTC", 70, 5.0)).build()).expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<u64>(r, "window_start"), Some(window_order(60)));
 	assert_eq!(read::<f64>(r, "sum"), Some(5.0));
 	assert_eq!(read::<bool>(r, "has_carry"), Some(true));
@@ -265,6 +299,7 @@ fn carry_rotates_across_three_windows_in_one_batch() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 10.0))
@@ -273,14 +308,14 @@ fn carry_rotates_across_three_windows_in_one_batch() {
 			.build())
 		.expect("apply");
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 3);
-	let w0 = (post, 0);
+	assert_eq!(post.len(), 3);
+	let w0 = (&layout, post, 0);
 	assert_eq!(read::<u64>(w0, "window_start"), Some(window_order(0)));
 	assert_eq!(read::<bool>(w0, "has_carry"), Some(false));
-	let w60 = (post, 1);
+	let w60 = (&layout, post, 1);
 	assert_eq!(read::<u64>(w60, "window_start"), Some(window_order(60)));
 	assert_eq!(read::<f64>(w60, "carry_in"), Some(10.0));
-	let w120 = (post, 2);
+	let w120 = (&layout, post, 2);
 	assert_eq!(read::<u64>(w120, "window_start"), Some(window_order(120)));
 	assert_eq!(read::<f64>(w120, "carry_in"), Some(20.0));
 }
@@ -293,6 +328,7 @@ fn update_in_current_window_recomputes_carry() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let _ = h
 		.apply(TestChangeBuilder::new()
@@ -300,7 +336,7 @@ fn update_in_current_window_recomputes_carry() {
 			.build())
 		.expect("apply");
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 60, 1.0)).build()).expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<u64>(r, "window_start"), Some(window_order(60)));
 	assert_eq!(read::<f64>(r, "carry_in"), Some(50.0), "carry reflects the post-update close");
 }
@@ -324,7 +360,38 @@ impl OperatorMetadata for SealedCarry {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "carry_in",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "carry_in",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "has_carry",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			description: "has_carry",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -547,6 +614,7 @@ fn a_refilled_carry_window_publishes_an_insert() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1, "precondition: the emptied window publishes its removal");
@@ -554,7 +622,7 @@ fn a_refilled_carry_window_publishes_an_insert() {
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 30, 5.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1, "a refilled window publishes once");
 	assert_eq!(out.diffs[0].kind(), DiffType::Insert);
-	assert_eq!(read::<f64>((out.diffs[0].post().expect("post"), 0), "sum"), Some(5.0));
+	assert_eq!(read::<f64>((&layout, out.diffs[0].post().expect("post"), 0), "sum"), Some(5.0));
 }
 
 #[test]
@@ -570,7 +638,7 @@ fn an_emptied_carry_window_publishes_nothing_when_folded() {
 	h.advance_flow_watermark(DateTime::from_millis(10_000)).expect("advance flow watermark");
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "ETH", 10_000, 1.0)).build()).expect("apply");
 	assert!(out.diffs.iter().all(|d| d.kind() == DiffType::Insert), "only the new window publishes");
-	assert_eq!(out.diffs.iter().map(|d| d.post().expect("post").num_rows()).sum::<usize>(), 1);
+	assert_eq!(out.diffs.iter().map(|d| d.post().expect("post").len()).sum::<usize>(), 1);
 }
 
 #[test]
@@ -580,13 +648,14 @@ fn an_emptied_carry_window_carries_nothing_into_the_next_window() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(out.diffs[0].kind(), DiffType::Remove, "precondition: the emptied window publishes its removal");
 
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 70, 5.0)).build()).expect("apply");
 
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<u64>(r, "window_start"), Some(window_order(60)));
 	assert_eq!(read::<bool>(r, "has_carry"), Some(false), "the only prior window was withdrawn");
 	assert_eq!(read::<f64>(r, "carry_in"), Some(0.0));

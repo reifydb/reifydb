@@ -29,17 +29,20 @@ const PROBE_INPUT: &[OperatorColumn] = &[OperatorColumn {
 	name: "id",
 	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "the source row's id",
+	dictionary_of: None,
 }];
 const PROBE_OUTPUT: &[OperatorColumn] = &[
 	OperatorColumn {
 		name: "id",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		description: "the source row's id",
+		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "seen",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "the #rownum the operator was handed, or -1 when it was handed none",
+		dictionary_of: None,
 	},
 ];
 

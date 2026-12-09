@@ -11,7 +11,7 @@ use reifydb_core::{
 use reifydb_flow_async::operator::{HostOperator, aggregation::operator::AggregateOperator, host::TxnHostContext};
 use reifydb_rql::expression::parse_expression;
 use reifydb_test_harness::{engine::TestEngine, operator::transaction::FlowTxn};
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::ValueType,
 };
@@ -69,8 +69,8 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 			})
 			.collect(),
 	);
-	let input = batch_of(&layout, &rows);
-	let mut diff = Diff::insert(input);
+	operator = operator.with_input_layout(Some(layout.clone()));
+	let mut diff = Diff::insert(rows);
 	diff.set_origin(Some(ChangeOrigin::Flow(SOURCE_OPERATOR)));
 	let change = Change::from_flow(SOURCE_OPERATOR, ChangeVersion::from(CommitVersion(1)), vec![diff], at);
 	let mut txn = engine.flow_txn().deferred();

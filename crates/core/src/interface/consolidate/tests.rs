@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of as build_rows};
+use std::sync::LazyLock;
+
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of as build_rows};
 use reifydb_value::value::{Value, datetime::DateTime, system_columns::SystemColumn, value_type::ValueType};
 
 use super::*;
@@ -13,18 +16,26 @@ use crate::{
 	},
 };
 
-fn cols(rows: &[(u64, i32)]) -> RecordBatch {
-	let layout = layout_of(&[("v", ValueType::Int32), (SystemColumn::RowNumbers.name(), ValueType::Uint64)]);
+fn narrow_layout() -> RowLayout {
+	layout_of(&[("v", ValueType::Int32), (SystemColumn::RowNumbers.name(), ValueType::Uint64)])
+}
+
+fn row_number_layout() -> &'static RowLayout {
+	static LAYOUT: LazyLock<RowLayout> = LazyLock::new(narrow_layout);
+	&LAYOUT
+}
+
+fn cols(rows: &[(u64, i32)]) -> Vec<Row> {
+	let layout = narrow_layout();
 	let rows = rows
 		.iter()
 		.map(|&(rn, v)| vec![("v", Value::Int32(v)), (SystemColumn::RowNumbers.name(), Value::Uint64(rn))])
 		.collect();
-	batch_of(&layout, &build_rows(&layout, rows))
+	build_rows(&layout, rows)
 }
 
-fn empty_batch() -> RecordBatch {
-	let layout = layout_of(&[]);
-	batch_of(&layout, &[])
+fn empty_batch() -> Vec<Row> {
+	Vec::new()
 }
 
 fn insert(rows: &[(u64, i32)]) -> Diff {
@@ -39,12 +50,13 @@ fn remove(rows: &[(u64, i32)]) -> Diff {
 	Diff::remove(cols(rows))
 }
 
-fn rows_of(columns: &RecordBatch) -> Vec<(u64, i32)> {
-	let rns = column_values(columns, SystemColumn::RowNumbers.name()).into_iter().map(|value| match value {
+fn rows_of(rows: &[Row]) -> Vec<(u64, i32)> {
+	let layout = narrow_layout();
+	let rns = row_values(&layout, rows, SystemColumn::RowNumbers.name()).into_iter().map(|value| match value {
 		Value::Uint64(rn) => rn,
 		other => panic!("expected Uint64, got {:?}", other),
 	});
-	let vals = column_values(columns, "v").into_iter().map(|value| match value {
+	let vals = row_values(&layout, rows, "v").into_iter().map(|value| match value {
 		Value::Int32(v) => v,
 		other => panic!("expected Int32, got {:?}", other),
 	});
@@ -53,13 +65,15 @@ fn rows_of(columns: &RecordBatch) -> Vec<(u64, i32)> {
 
 #[test]
 fn insert_then_remove_annihilates() {
-	let out = consolidate_diffs(vec![insert(&[(1, 10)]), remove(&[(1, 10)])]).unwrap();
+	let out = consolidate_diffs(vec![insert(&[(1, 10)]), remove(&[(1, 10)])], &|_| Some(row_number_layout()))
+		.unwrap();
 	assert!(out.is_empty(), "insert+remove of the same row must annihilate, got {:?}", out.len());
 }
 
 #[test]
 fn remove_then_insert_stays_two_rows() {
-	let out = consolidate_diffs(vec![remove(&[(1, 10)]), insert(&[(1, 20)])]).unwrap();
+	let out = consolidate_diffs(vec![remove(&[(1, 10)]), insert(&[(1, 20)])], &|_| Some(row_number_layout()))
+		.unwrap();
 	assert_eq!(out.len(), 2, "a remove then an insert of one row number must stay two diffs");
 	assert_eq!(out[0].kind(), DiffType::Remove);
 	assert_eq!(rows_of(out[0].pre().unwrap()), vec![(1, 10)]);
@@ -69,7 +83,10 @@ fn remove_then_insert_stays_two_rows() {
 
 #[test]
 fn insert_then_update_collapses_to_insert() {
-	let out = consolidate_diffs(vec![insert(&[(1, 10)]), update(&[(1, 10)], &[(1, 20)])]).unwrap();
+	let out = consolidate_diffs(vec![insert(&[(1, 10)]), update(&[(1, 10)], &[(1, 20)])], &|_| {
+		Some(row_number_layout())
+	})
+	.unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Insert {
@@ -82,7 +99,10 @@ fn insert_then_update_collapses_to_insert() {
 
 #[test]
 fn update_then_update_keeps_first_pre_and_last_post() {
-	let out = consolidate_diffs(vec![update(&[(1, 10)], &[(1, 20)]), update(&[(1, 20)], &[(1, 30)])]).unwrap();
+	let out = consolidate_diffs(vec![update(&[(1, 10)], &[(1, 20)]), update(&[(1, 20)], &[(1, 30)])], &|_| {
+		Some(row_number_layout())
+	})
+	.unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Update {
@@ -99,7 +119,10 @@ fn update_then_update_keeps_first_pre_and_last_post() {
 
 #[test]
 fn update_then_remove_keeps_first_pre() {
-	let out = consolidate_diffs(vec![update(&[(1, 10)], &[(1, 20)]), remove(&[(1, 20)])]).unwrap();
+	let out = consolidate_diffs(vec![update(&[(1, 10)], &[(1, 20)]), remove(&[(1, 20)])], &|_| {
+		Some(row_number_layout())
+	})
+	.unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Remove {
@@ -112,7 +135,8 @@ fn update_then_remove_keeps_first_pre() {
 
 #[test]
 fn later_insert_supersedes_earlier() {
-	let out = consolidate_diffs(vec![insert(&[(1, 10)]), insert(&[(1, 20)])]).unwrap();
+	let out = consolidate_diffs(vec![insert(&[(1, 10)]), insert(&[(1, 20)])], &|_| Some(row_number_layout()))
+		.unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Insert {
@@ -132,7 +156,7 @@ fn same_row_number_different_origin_does_not_interact() {
 	let mut inserted = insert(&[(1, 20)]);
 	inserted.set_origin(origin_b.clone());
 
-	let out = consolidate_diffs(vec![removed, inserted]).unwrap();
+	let out = consolidate_diffs(vec![removed, inserted], &|_| Some(row_number_layout())).unwrap();
 
 	assert_eq!(out.len(), 2, "cross-origin diffs must not fuse into an update");
 	assert_eq!(out[0].kind(), DiffType::Remove);
@@ -143,7 +167,10 @@ fn same_row_number_different_origin_does_not_interact() {
 
 #[test]
 fn multi_row_batch_splits_and_keeps_survivor_order() {
-	let out = consolidate_diffs(vec![insert(&[(3, 30), (1, 10), (2, 20)]), remove(&[(1, 10)])]).unwrap();
+	let out = consolidate_diffs(vec![insert(&[(3, 30), (1, 10), (2, 20)]), remove(&[(1, 10)])], &|_| {
+		Some(row_number_layout())
+	})
+	.unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Insert {
@@ -157,7 +184,10 @@ fn multi_row_batch_splits_and_keeps_survivor_order() {
 #[test]
 fn update_batch_split_keeps_pre_post_alignment() {
 	let out =
-		consolidate_diffs(vec![update(&[(1, 10), (2, 20)], &[(1, 11), (2, 21)]), remove(&[(1, 11)])]).unwrap();
+		consolidate_diffs(vec![update(&[(1, 10), (2, 20)], &[(1, 11), (2, 21)]), remove(&[(1, 11)])], &|_| {
+			Some(row_number_layout())
+		})
+		.unwrap();
 	assert_eq!(out.len(), 2);
 	match &out[0] {
 		Diff::Remove {
@@ -181,17 +211,19 @@ fn update_batch_split_keeps_pre_post_alignment() {
 
 #[test]
 fn zero_row_diff_does_not_block_consolidation() {
-	let out = consolidate_diffs(vec![insert(&[(1, 10)]), Diff::insert(empty_batch()), remove(&[(1, 10)])]).unwrap();
+	let out = consolidate_diffs(vec![insert(&[(1, 10)]), Diff::insert(empty_batch()), remove(&[(1, 10)])], &|_| {
+		Some(row_number_layout())
+	})
+	.unwrap();
 	assert!(out.is_empty(), "an empty diff must not disable row consolidation");
 }
 
 #[test]
 fn coalesce_drops_zero_row_diffs_on_the_fast_path() {
-	let out = coalesce_diffs(vec![
-		insert(&[(1, 10)]),
-		Diff::update(empty_batch(), empty_batch()),
-		remove(&[(2, 20)]),
-	])
+	let out = coalesce_diffs(
+		vec![insert(&[(1, 10)]), Diff::update(empty_batch(), empty_batch()), remove(&[(2, 20)])],
+		&|_| Some(row_number_layout()),
+	)
 	.unwrap();
 	assert_eq!(out.len(), 2);
 	assert_eq!(out[0].kind(), DiffType::Insert);
@@ -200,7 +232,7 @@ fn coalesce_drops_zero_row_diffs_on_the_fast_path() {
 
 #[test]
 fn fast_path_without_overlap_preserves_diff_order_and_shape() {
-	let out = coalesce_diffs(vec![remove(&[(2, 20)]), insert(&[(1, 10)])]).unwrap();
+	let out = coalesce_diffs(vec![remove(&[(2, 20)]), insert(&[(1, 10)])], &|_| Some(row_number_layout())).unwrap();
 	assert_eq!(out.len(), 2);
 	assert_eq!(out[0].kind(), DiffType::Remove);
 	assert_eq!(out[1].kind(), DiffType::Insert);
@@ -210,7 +242,7 @@ fn fast_path_without_overlap_preserves_diff_order_and_shape() {
 
 #[test]
 fn insert_only_batches_take_the_fast_path_untouched() {
-	let out = coalesce_diffs(vec![insert(&[(1, 10)]), insert(&[(1, 20)])]).unwrap();
+	let out = coalesce_diffs(vec![insert(&[(1, 10)]), insert(&[(1, 20)])], &|_| Some(row_number_layout())).unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Insert {
@@ -223,7 +255,8 @@ fn insert_only_batches_take_the_fast_path_untouched() {
 
 #[test]
 fn cross_kind_overlap_triggers_consolidation() {
-	let out = coalesce_diffs(vec![insert(&[(1, 10), (2, 20)]), remove(&[(1, 10)])]).unwrap();
+	let out = coalesce_diffs(vec![insert(&[(1, 10), (2, 20)]), remove(&[(1, 10)])], &|_| Some(row_number_layout()))
+		.unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Insert {
@@ -236,7 +269,12 @@ fn cross_kind_overlap_triggers_consolidation() {
 
 #[test]
 fn insert_update_overlap_triggers_consolidation() {
-	let out = coalesce_diffs(vec![insert(&[(1, 10)]), update(&[(1, 10)], &[(1, 20)])]).unwrap();
+	let out =
+		coalesce_diffs(
+			vec![insert(&[(1, 10)]), update(&[(1, 10)], &[(1, 20)])],
+			&|_| Some(row_number_layout()),
+		)
+		.unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Insert {
@@ -251,21 +289,23 @@ fn insert_update_overlap_triggers_consolidation() {
 #[cfg(reifydb_assertions)]
 #[should_panic(expected = "diff consolidation keys an update row by its post row number")]
 fn a_mismatched_update_beside_a_disjoint_kind_still_trips_the_row_number_check() {
-	let _ = coalesce_diffs(vec![insert(&[(10, 100)]), update(&[(1, 10)], &[(2, 20)])]);
+	let _ = coalesce_diffs(vec![insert(&[(10, 100)]), update(&[(1, 10)], &[(2, 20)])], &|_| {
+		Some(row_number_layout())
+	});
 }
 
 #[test]
 #[cfg(reifydb_assertions)]
 #[should_panic(expected = "diff consolidation keys an update row by its post row number")]
 fn a_mismatched_update_in_canonical_input_still_trips_the_row_number_check() {
-	let _ = consolidate_diffs(vec![update(&[(1, 10)], &[(2, 20)])]);
+	let _ = consolidate_diffs(vec![update(&[(1, 10)], &[(2, 20)])], &|_| Some(row_number_layout()));
 }
 
-fn wide(rows: &[(u64, i32)]) -> RecordBatch {
+fn wide(rows: &[(u64, i32)]) -> Vec<Row> {
 	let layout = layout_of(&[
 		("v", ValueType::Int32),
-		("w", ValueType::Int32),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
+		("w", ValueType::Int32),
 	]);
 	let rows = rows
 		.iter()
@@ -277,12 +317,15 @@ fn wide(rows: &[(u64, i32)]) -> RecordBatch {
 			]
 		})
 		.collect();
-	batch_of(&layout, &build_rows(&layout, rows))
+	build_rows(&layout, rows)
 }
 
 #[test]
 fn update_update_overlap_folds() {
-	let out = coalesce_diffs(vec![update(&[(1, 10)], &[(1, 20)]), update(&[(1, 20)], &[(1, 30)])]).unwrap();
+	let out = coalesce_diffs(vec![update(&[(1, 10)], &[(1, 20)]), update(&[(1, 20)], &[(1, 30)])], &|_| {
+		Some(row_number_layout())
+	})
+	.unwrap();
 	assert_eq!(out.len(), 1, "same-row updates must fold, got {} diffs", out.len());
 	match &out[0] {
 		Diff::Update {
@@ -299,9 +342,11 @@ fn update_update_overlap_folds() {
 
 #[test]
 fn update_update_overlap_across_column_sets_folds() {
-	let out =
-		coalesce_diffs(vec![update(&[(1, 10)], &[(1, 20)]), Diff::update(wide(&[(1, 20)]), wide(&[(1, 30)]))])
-			.unwrap();
+	let out = coalesce_diffs(
+		vec![update(&[(1, 10)], &[(1, 20)]), Diff::update(wide(&[(1, 20)]), wide(&[(1, 30)]))],
+		&|_| Some(row_number_layout()),
+	)
+	.unwrap();
 	assert_eq!(out.len(), 1, "same-row updates must fold across column sets, got {} diffs", out.len());
 	match &out[0] {
 		Diff::Update {
@@ -318,11 +363,14 @@ fn update_update_overlap_across_column_sets_folds() {
 
 #[test]
 fn disjoint_updates_keep_the_fast_path() {
-	let out = coalesce_diffs(vec![
-		update(&[(1, 10)], &[(1, 11)]),
-		Diff::update(wide(&[(2, 20)]), wide(&[(2, 21)])),
-		update(&[(3, 30)], &[(3, 31)]),
-	])
+	let out = coalesce_diffs(
+		vec![
+			update(&[(1, 10)], &[(1, 11)]),
+			Diff::update(wide(&[(2, 20)]), wide(&[(2, 21)])),
+			update(&[(3, 30)], &[(3, 31)]),
+		],
+		&|_| Some(row_number_layout()),
+	)
 	.unwrap();
 	assert_eq!(out.len(), 3, "disjoint updates must keep their order and boundaries, got {} diffs", out.len());
 	let firsts: Vec<(u64, i32)> = out.iter().flat_map(|diff| rows_of(diff.post().unwrap())).collect();
@@ -331,7 +379,7 @@ fn disjoint_updates_keep_the_fast_path() {
 
 #[test]
 fn remove_remove_overlap_stays_unfolded() {
-	let out = coalesce_diffs(vec![remove(&[(1, 10)]), remove(&[(1, 10)])]).unwrap();
+	let out = coalesce_diffs(vec![remove(&[(1, 10)]), remove(&[(1, 10)])], &|_| Some(row_number_layout())).unwrap();
 	assert_eq!(out.len(), 1);
 	match &out[0] {
 		Diff::Remove {
@@ -351,7 +399,7 @@ fn merge_folds_a_join_shaped_inbox_to_one_update_per_row() {
 	let inbox =
 		Change::from_flow(OperatorId(389), ChangeVersion::from(CommitVersion(1)), diffs, DateTime::default());
 
-	let merged = Change::merge(vec![inbox]).unwrap();
+	let merged = Change::merge(vec![inbox], &|_| Some(row_number_layout())).unwrap();
 
 	assert_eq!(merged.row_count(), rows.len(), "every joined row must reach the operator once");
 	let mut seen: Vec<(u64, i32, i32)> = Vec::new();
@@ -389,11 +437,14 @@ fn table_change(table: u64, at: u64, diffs: Vec<Diff>) -> Change {
 
 #[test]
 fn merge_folds_a_chain_of_updates_across_sources_to_first_pre_and_last_post() {
-	let merged = Change::merge(vec![
-		table_change(1, 1, vec![update(&[(1, 10)], &[(1, 11)])]),
-		table_change(1, 5, vec![update(&[(1, 11)], &[(1, 12)]), update(&[(2, 20)], &[(2, 21)])]),
-		table_change(1, 9, vec![update(&[(1, 12)], &[(1, 13)])]),
-	])
+	let merged = Change::merge(
+		vec![
+			table_change(1, 1, vec![update(&[(1, 10)], &[(1, 11)])]),
+			table_change(1, 5, vec![update(&[(1, 11)], &[(1, 12)]), update(&[(2, 20)], &[(2, 21)])]),
+			table_change(1, 9, vec![update(&[(1, 12)], &[(1, 13)])]),
+		],
+		&|_| Some(row_number_layout()),
+	)
 	.unwrap();
 
 	assert_eq!(merged.version.commit, CommitVersion(19), "the merged change must carry the newest commit");
@@ -417,10 +468,13 @@ fn merge_folds_a_chain_of_updates_across_sources_to_first_pre_and_last_post() {
 
 #[test]
 fn merge_drops_a_row_inserted_and_removed_inside_the_fold() {
-	let merged = Change::merge(vec![
-		table_change(1, 1, vec![insert(&[(3, 30)]), insert(&[(4, 40)])]),
-		table_change(1, 5, vec![remove(&[(3, 30)])]),
-	])
+	let merged = Change::merge(
+		vec![
+			table_change(1, 1, vec![insert(&[(3, 30)]), insert(&[(4, 40)])]),
+			table_change(1, 5, vec![remove(&[(3, 30)])]),
+		],
+		&|_| Some(row_number_layout()),
+	)
 	.unwrap();
 
 	let rows: Vec<(DiffType, Vec<(u64, i32)>)> =
@@ -430,10 +484,10 @@ fn merge_drops_a_row_inserted_and_removed_inside_the_fold() {
 
 #[test]
 fn merge_keeps_a_remove_before_an_insert_of_one_row_number_across_sources() {
-	let merged = Change::merge(vec![
-		table_change(1, 1, vec![remove(&[(1, 10)])]),
-		table_change(1, 5, vec![insert(&[(1, 20)])]),
-	])
+	let merged = Change::merge(
+		vec![table_change(1, 1, vec![remove(&[(1, 10)])]), table_change(1, 5, vec![insert(&[(1, 20)])])],
+		&|_| Some(row_number_layout()),
+	)
 	.unwrap();
 
 	assert_eq!(merged.version.source, SourceVersion(5));
@@ -445,10 +499,13 @@ fn merge_keeps_a_remove_before_an_insert_of_one_row_number_across_sources() {
 
 #[test]
 fn merge_keeps_one_row_number_from_two_origins_apart() {
-	let merged = Change::merge(vec![
-		table_change(1, 1, vec![update(&[(1, 10)], &[(1, 11)])]),
-		table_change(2, 5, vec![update(&[(1, 20)], &[(1, 21)])]),
-	])
+	let merged = Change::merge(
+		vec![
+			table_change(1, 1, vec![update(&[(1, 10)], &[(1, 11)])]),
+			table_change(2, 5, vec![update(&[(1, 20)], &[(1, 21)])]),
+		],
+		&|_| Some(row_number_layout()),
+	)
 	.unwrap();
 
 	let mut posts: Vec<(u64, i32)> = merged.diffs.iter().flat_map(|diff| rows_of(diff.post().unwrap())).collect();

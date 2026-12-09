@@ -87,6 +87,7 @@ const G_COLUMNS: &[OperatorColumn] = &[OperatorColumn {
 	name: "g",
 	type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 	description: "group key",
+	dictionary_of: None,
 }];
 const FOUR_GROUPS: [&str; 2] = [
 	r#"INSERT bf::timed [{ id: 1, g: 1, ts: "2026-01-01T00:00:00Z" }, { id: 2, g: 2, ts: "2026-01-01T00:00:00Z" }, { id: 3, g: 3, ts: "2026-01-01T00:00:00Z" }]"#,

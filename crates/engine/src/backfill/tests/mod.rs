@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeSet, num::NonZeroU64, sync::Arc};
+use std::{collections::BTreeSet, num::NonZeroU64, ops::Deref, sync::Arc};
 
 use arrow_array::RecordBatch;
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
-use reifydb_codec::row::shape::RowFamily;
+use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_core::{
 	common::{ChangeVersion, CommitVersion},
 	event::EventBus,
 	interface::{
 		catalog::{id::object::TableId, object::ObjectId, view::View},
-		change::{Change, ChangeOrigin, Diff, Diffs},
+		change::{Change, ChangeOrigin, Diff},
 	},
 	key::row::RowKey,
 	row::row_shape_from_columns,
@@ -21,13 +21,13 @@ use reifydb_core::{
 use reifydb_flow::backfill::testing::{InstalledScanHooks, ScanHooks};
 use reifydb_flow::{
 	backfill::Scan,
-	operator::sink::{SourceRowEncoder, shape_field_columns},
+	operator::sink::{encode_rows, sink_rows},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 #[cfg(feature = "testing")]
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_test_harness::engine::create_test_admin_transaction;
-use reifydb_testing_flow::rows::{column_values, read_rows};
+use reifydb_testing_flow::rows::{column_values, read_rows, rows_batch};
 use reifydb_transaction::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
@@ -212,8 +212,10 @@ impl Db {
 		let stale = self.from(&mut Transaction::Admin(&mut txn), &format!("ns::{view}"));
 		let mut kept = BTreeSet::new();
 		for batch in &current {
-			let fields = shape_field_columns(batch, &shape);
-			let encoded = SourceRowEncoder::new(batch, &shape, &fields).unwrap().encode_all().unwrap();
+			let (layout, rows) = read_rows(batch);
+			let sink = sink_rows(&layout, &rows, def.columns(), &self.executor.services().runtime_context)
+				.unwrap();
+			let encoded = encode_rows(&shape, def.columns(), &sink.values, &sink, None).unwrap();
 			for (&number, bytes) in require_row_numbers(batch).unwrap().iter().zip(encoded) {
 				txn.set(vec![(RowKey::new(storage, number).into(), bytes)]).unwrap();
 				kept.insert(number);
@@ -234,16 +236,16 @@ impl Db {
 		tx: Transaction<'_>,
 		sources: &[ObjectId],
 		batch_size: u64,
-	) -> (Result<(), ValueError>, Vec<Change>) {
+	) -> (Result<(), ValueError>, Vec<Chunk>) {
 		let mut changes = Vec::new();
-		let result = run(self.executor.services(), tx, &set(sources), size(batch_size), |_, change| {
-			changes.push(change);
+		let result = run(self.executor.services(), tx, &set(sources), size(batch_size), |_, change, layout| {
+			changes.push(chunk(change, layout));
 			Ok(())
 		});
 		(result, changes)
 	}
 
-	fn snapshot(&self, tx: Transaction<'_>, sources: &[ObjectId], batch_size: u64) -> (CommitVersion, Vec<Change>) {
+	fn snapshot(&self, tx: Transaction<'_>, sources: &[ObjectId], batch_size: u64) -> (CommitVersion, Vec<Chunk>) {
 		let version = tx.version();
 		let (result, changes) = self.backfill(tx, sources, batch_size);
 		result.unwrap();
@@ -349,28 +351,55 @@ fn row_numbers(batch: &RecordBatch) -> Vec<RowNumber> {
 	column_values(batch, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect()
 }
 
-fn post(change: &Change) -> &RecordBatch {
+#[derive(Debug, Clone)]
+struct Chunk {
+	change: Change,
+	post: RecordBatch,
+}
+
+impl Deref for Chunk {
+	type Target = Change;
+
+	fn deref(&self) -> &Change {
+		&self.change
+	}
+}
+
+fn chunk(change: Change, layout: &RowLayout) -> Chunk {
+	let post = match change.diffs.first() {
+		Some(Diff::Insert {
+			post,
+			..
+		}) => rows_batch(layout, post),
+		_ => rows_batch(layout, &[]),
+	};
+	Chunk {
+		change,
+		post,
+	}
+}
+
+fn post(change: &Chunk) -> &RecordBatch {
 	assert_eq!(change.diffs.len(), 1, "a snapshot chunk must be exactly one diff");
 	match &change.diffs[0] {
 		Diff::Insert {
-			post,
 			..
-		} => post,
+		} => &change.post,
 		other => panic!("a snapshot chunk must be an insert, got {other:?}"),
 	}
 }
 
-fn chunk_sizes(changes: &[Change]) -> Vec<usize> {
+fn chunk_sizes(changes: &[Chunk]) -> Vec<usize> {
 	changes.iter().map(|change| post(change).num_rows()).collect()
 }
 
-fn snapshot_rows(changes: &[Change]) -> Vec<Row> {
+fn snapshot_rows(changes: &[Chunk]) -> Vec<Row> {
 	let mut rows: Vec<Row> = changes.iter().flat_map(|change| rows_of(post(change))).collect();
 	rows.sort();
 	rows
 }
 
-fn user_values(changes: &[Change]) -> Vec<Vec<Value>> {
+fn user_values(changes: &[Chunk]) -> Vec<Vec<Value>> {
 	let mut values: Vec<Vec<Value>> = snapshot_rows(changes).into_iter().map(|row| row.values).collect();
 	values.sort();
 	values
@@ -392,7 +421,7 @@ fn from_user_values(from: &[RecordBatch]) -> Vec<Vec<Value>> {
 }
 
 fn assert_matches_from(
-	changes: &[Change],
+	changes: &[Chunk],
 	source: ObjectId,
 	version: CommitVersion,
 	from: &[RecordBatch],
@@ -502,7 +531,7 @@ fn a_table_with_a_time_source_carries_time_from_the_stored_row() {
 	let e = db.id(&mut Transaction::Query(&mut q), Kind::Table, "e");
 	let p = db.id(&mut Transaction::Query(&mut q), Kind::Table, "p");
 	let (v, changes) = db.snapshot(Transaction::Query(&mut q), &[e, p], 2);
-	let of = |source: ObjectId| -> Vec<Change> {
+	let of = |source: ObjectId| -> Vec<Chunk> {
 		changes.iter().filter(|change| change.origin == ChangeOrigin::Object(source)).cloned().collect()
 	};
 	let from_e = db.from(&mut Transaction::Query(&mut q), "ns::e");
@@ -734,7 +763,7 @@ fn several_sources_are_scanned_one_after_another_in_object_id_order_at_one_versi
 	distinct.dedup();
 	assert_eq!(distinct, vec![t, view, rb, s], "every non-empty source must be scanned exactly once");
 	for (source, name) in [(t, "ns::t"), (view, "ns::v"), (rb, "ns::rb"), (s, "ns::s")] {
-		let own: Vec<Change> = changes
+		let own: Vec<Chunk> = changes
 			.iter()
 			.filter(|change| change.origin == ChangeOrigin::Object(source))
 			.cloned()
@@ -831,7 +860,7 @@ fn an_admin_txn_backfill_sees_a_table_and_view_it_created_and_filled_itself() {
 	let t = db.id(&mut Transaction::Admin(&mut txn), Kind::Table, "t");
 	let view = db.id(&mut Transaction::Admin(&mut txn), Kind::View, "v");
 	let (v, changes) = db.snapshot(Transaction::Admin(&mut txn), &[t, view], 1);
-	let of = |source: ObjectId| -> Vec<Change> {
+	let of = |source: ObjectId| -> Vec<Chunk> {
 		changes.iter().filter(|change| change.origin == ChangeOrigin::Object(source)).cloned().collect()
 	};
 	assert_eq!(user_values(&of(t)), pairs(&[(1, 10), (3, 30), (4, 40)]));
@@ -987,7 +1016,7 @@ fn chunks_over_a_table_with_deleted_rows_have_no_gap_or_duplicate() {
 	}
 }
 
-fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Change]) -> Vec<Change> {
+fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Chunk]) -> Vec<Chunk> {
 	changes.iter()
 		.map(|change| {
 			let post = post(change);
@@ -1009,17 +1038,15 @@ fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Change]) -> Vec<Change>
 				})
 				.unwrap());
 			}
-			let mut diffs = Diffs::new();
-			diffs.push(Diff::insert(batch(columns).unwrap()));
-			Change {
-				diffs,
-				..change.clone()
+			Chunk {
+				change: change.change.clone(),
+				post: batch(columns).unwrap(),
 			}
 		})
 		.collect()
 }
 
-fn dictionary_of(changes: &[Change], column: &str) -> Vec<Option<DictionaryId>> {
+fn dictionary_of(changes: &[Chunk], column: &str) -> Vec<Option<DictionaryId>> {
 	changes.iter()
 		.map(|change| {
 			let post = post(change);
@@ -1073,7 +1100,7 @@ fn dictionary_columns_hand_over_ids_that_decode_to_what_from_shows() {
 		(rb, "ns::rb", Value::Int32 as fn(i32) -> Value),
 		(s, "ns::s", (|id| Value::Int64(id as i64)) as fn(i32) -> Value),
 	] {
-		let own: Vec<Change> = changes
+		let own: Vec<Chunk> = changes
 			.iter()
 			.filter(|change| change.origin == ChangeOrigin::Object(source))
 			.cloned()
@@ -1173,7 +1200,7 @@ fn an_error_from_consume_propagates_unchanged_and_stops_the_run() {
 	let mut q = db.query();
 	let t = db.id(&mut Transaction::Query(&mut q), Kind::Table, "t");
 	let mut calls = 0;
-	let result = run(db.executor.services(), Transaction::Query(&mut q), &set(&[t]), size(2), |_, _| {
+	let result = run(db.executor.services(), Transaction::Query(&mut q), &set(&[t]), size(2), |_, _, _| {
 		calls += 1;
 		Err(error("TEST_CONSUME"))
 	});
@@ -1244,7 +1271,7 @@ fn a_raw_scan_of_an_empty_source_ends_after_at_most_one_empty_chunk() {
 			match scan.next().unwrap() {
 				None => break,
 				Some(chunk) => {
-					assert_eq!(chunk.num_rows(), 0, "{source:?} is empty but gave rows");
+					assert_eq!(chunk.1.len(), 0, "{source:?} is empty but gave rows");
 					empties += 1;
 					assert!(empties <= 1, "{source:?} kept giving empty chunks instead of ending");
 				}
@@ -1285,11 +1312,11 @@ fn a_refused_open_keeps_pulling_the_source_already_open() {
 	scan.open(t, size(1)).unwrap();
 	let mut seen = Vec::new();
 	let first = scan.next().unwrap().expect("a table with rows must give a first chunk");
-	seen.extend(row_numbers(&first));
+	seen.extend(row_numbers(&rows_batch(&first.0, &first.1)));
 	assert!(scan.open(queue, size(1)).is_err());
 	while let Some(chunk) = scan.next().unwrap() {
-		if chunk.num_rows() > 0 {
-			seen.extend(row_numbers(&chunk));
+		if !chunk.1.is_empty() {
+			seen.extend(row_numbers(&rows_batch(&chunk.0, &chunk.1)));
 		}
 	}
 	assert_eq!(seen.len(), 3, "every row of the open table must still arrive exactly once, got {seen:?}");
@@ -1310,9 +1337,9 @@ fn consume_can_write_through_the_scan_transaction_into_the_same_commit() {
 	let t = db.id(&mut Transaction::Admin(&mut txn), Kind::Table, "t");
 	let executor = db.executor.clone();
 	let mut chunks = 0;
-	run(db.executor.services(), Transaction::Admin(&mut txn), &set(&[t]), size(1), |scan, change| {
+	run(db.executor.services(), Transaction::Admin(&mut txn), &set(&[t]), size(1), |scan, change, layout| {
 		chunks += 1;
-		for row in rows_of(post(&change)) {
+		for row in rows_of(post(&chunk(change, layout))) {
 			let Value::Int32(id) = row.values[0] else {
 				panic!("id must be int32, got {:?}", row.values[0]);
 			};

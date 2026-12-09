@@ -124,6 +124,10 @@ impl RowBase {
 		}
 	}
 
+	pub fn shape(&self) -> &RowShape {
+		&self.shape
+	}
+
 	fn is_field_defined(&self, index: u16) -> bool {
 		let index = usize::from(index);
 		index < self.shape.field_count() && self.shape.is_defined(&self.bytes, index)
@@ -244,6 +248,14 @@ impl Row {
 			false => 0,
 		};
 		base_bytes + spilled + self.overlay.iter().map(value_heap_size).sum::<usize>()
+	}
+
+	pub fn overlay_size(&self) -> usize {
+		let spilled = match self.overlay.spilled() {
+			true => self.overlay.capacity() * size_of::<Value>(),
+			false => 0,
+		};
+		size_of::<Row>() + spilled + self.overlay.iter().map(value_heap_size).sum::<usize>()
 	}
 
 	pub fn row_number(&self, base: u8) -> RowNumber {
@@ -451,6 +463,37 @@ impl Row {
 				None => panic!("{slot:?} is past the {} bases of the row", self.bases.len()),
 			},
 		}
+	}
+}
+
+impl PartialEq for Row {
+	fn eq(&self, other: &Self) -> bool {
+		let mine: Vec<Value> = self.compared_values().collect();
+		let theirs: Vec<Value> = other.compared_values().collect();
+		mine.len() == theirs.len() && mine.iter().zip(&theirs).all(|(a, b)| same_value(a, b))
+	}
+}
+
+impl Row {
+	fn compared_values(&self) -> impl Iterator<Item = Value> + '_ {
+		self.bases
+			.iter()
+			.flat_map(|base| (0..base.shape.field_count()).map(move |index| base.value(index as u16)))
+			.chain(self.overlay.iter().cloned())
+	}
+}
+
+fn same_value(a: &Value, b: &Value) -> bool {
+	match (a, b) {
+		(
+			Value::None {
+				..
+			},
+			Value::None {
+				..
+			},
+		) => true,
+		_ => a == b,
 	}
 }
 

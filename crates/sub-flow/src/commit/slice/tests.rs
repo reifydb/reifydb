@@ -3,6 +3,10 @@
 
 use std::collections::BTreeMap;
 
+use reifydb_codec::row::{
+	shape::{RowFamily, RowShape, RowShapeField},
+	view::Row,
+};
 use reifydb_core::{
 	common::ChangeVersion,
 	interface::{
@@ -13,7 +17,8 @@ use reifydb_core::{
 		change::Diff,
 	},
 };
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
+use reifydb_testing_sdk::builders::{TestChangeBuilder, TestRowBuilder};
 use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 use smallvec::smallvec;
 
@@ -28,7 +33,7 @@ fn change(origin: ChangeOrigin, version: u64) -> Change {
 		origin,
 		version: ChangeVersion::from(CommitVersion(version)),
 		diffs: smallvec![Diff::Insert {
-			post: batch_of(&layout_of(&[]), &[]),
+			post: rows_of(&layout_of(&[]), Vec::new()).into(),
 			origin: None,
 		}],
 		changed_at: DateTime::default(),
@@ -109,18 +114,25 @@ fn changes_gathered_across_multiple_commit_log_entries_in_order() {
 	assert_eq!(out[1].version, ChangeVersion::from(CommitVersion(7)));
 }
 
-fn completeness_batch(objects: &[u64]) -> RecordBatch {
-	let layout = layout_of(&[("object_id", ValueType::Uint64), ("complete_through", ValueType::DateTime)]);
-	let rows = objects
+fn completeness_batch(objects: &[u64]) -> Arc<[Row]> {
+	let shape = RowShape::new(
+		RowFamily::Table,
+		vec![
+			RowShapeField::unconstrained("object_id", ValueType::Uint64),
+			RowShapeField::unconstrained("complete_through", ValueType::DateTime),
+		],
+	);
+	let change = objects
 		.iter()
-		.map(|o| {
-			vec![
-				("object_id", Value::Uint64(*o)),
-				("complete_through", Value::DateTime(DateTime::default())),
-			]
+		.enumerate()
+		.fold(TestChangeBuilder::new(), |builder, (index, o)| {
+			builder.insert(TestRowBuilder::new(index as u64 + 1)
+				.with_shape(shape.clone())
+				.with_values(vec![Value::Uint64(*o), Value::DateTime(DateTime::default())])
+				.build())
 		})
-		.collect();
-	batch_of(&layout, &rows_of(&layout, rows))
+		.build();
+	change.diffs[0].post().expect("the builder emits one insert").clone()
 }
 
 fn completeness_change(objects: &[u64]) -> Change {
@@ -1264,13 +1276,13 @@ fn two_flows_reading_one_backlog_entry_share_its_decoded_columns() {
 				Diff::Insert {
 					post,
 					..
-				} => post.columns().to_vec(),
+				} => vec![post.clone()],
 				other => panic!("only inserts were committed, got {other:?}"),
 			})
 			.collect::<Vec<_>>()
 	};
 	let (a, b) = (columns_of(&first), columns_of(&second));
-	assert!(!a.is_empty(), "precondition: t's change carries columns");
+	assert!(!a.is_empty(), "precondition: t's change carries rows");
 	assert_eq!(a.len(), b.len());
 	assert!(a.iter().zip(b.iter()).all(|(a, b)| Arc::ptr_eq(a, b)), "the second flow decoded t again");
 }
@@ -1384,7 +1396,7 @@ fn owed_seal_after_skip() -> (OwedSeal, OutputWatermarkHolds) {
 	let input = Change::from_object(
 		PRODUCER,
 		ChangeVersion::from(CommitVersion(5)),
-		vec![Diff::insert(batch_of(&layout_of(&[]), &[]))],
+		vec![Diff::insert(rows_of(&layout_of(&[]), Vec::new()))],
 		at_millis(0),
 	);
 	flow_engine.process(&mut arming, vec![input], flow).unwrap();
@@ -1496,7 +1508,7 @@ fn a_tick_fires_the_timer_a_skip_step_left_due() {
 	let input = Change::from_object(
 		PRODUCER,
 		ChangeVersion::from(CommitVersion(5)),
-		vec![Diff::insert(batch_of(&layout_of(&[]), &[]))],
+		vec![Diff::insert(rows_of(&layout_of(&[]), Vec::new()))],
 		at_millis(0),
 	);
 	flow_engine.process(&mut arming, vec![input], flow).unwrap();

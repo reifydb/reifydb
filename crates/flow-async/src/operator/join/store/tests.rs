@@ -50,7 +50,7 @@ fn put_row_then_rows_for_key_returns_inserted() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(1);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(2), row(0x20))]).unwrap();
@@ -71,8 +71,8 @@ fn both_sides_of_one_join_key_share_a_group_without_sharing_rows() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(50);
-	let left = Store::new(JoinSide::Left);
-	let right = Store::new(JoinSide::Right);
+	let left = Store::new(JoinSide::Left, Vec::new());
+	let right = Store::new(JoinSide::Right, Vec::new());
 
 	left.write_rows(&mut b(&mut txn, operator), vec![(left.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	right.write_rows(&mut b(&mut txn, operator), vec![(right.group_of(&h(0xAAA)), rn(1), row(0x20))]).unwrap();
@@ -94,7 +94,7 @@ fn a_read_probe_writes_nothing() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(51);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	let before = scan_operator(&mut txn, operator);
@@ -116,7 +116,7 @@ fn get_row_point_reads_exact_row_number_for_hash_at_the_highest_row_number() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(5);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), RowNumber::MAX, row(0x20))])
@@ -140,7 +140,7 @@ fn write_row_overwrites_the_row_already_held() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(2);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x99))]).unwrap();
@@ -155,7 +155,7 @@ fn held_rows_answers_per_row_and_only_for_its_own_group() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(3);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	let held = store
@@ -176,7 +176,7 @@ fn remove_rows_returns_existence_and_contains_key_reports_empty() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(4);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(2), row(0x20))]).unwrap();
@@ -197,7 +197,7 @@ fn removing_an_absent_row_is_invisible_to_every_reader() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(46);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(3), row(0x30))]).unwrap();
 	let group = store.group_of(&h(0xAAA));
@@ -228,7 +228,7 @@ fn get_row_shape_round_trips_written_shape() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(20);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 
 	let shape = RowShape::testing(RowFamily::Pod, &[ValueType::Int32, ValueType::Utf8]);
 	store.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
@@ -244,10 +244,10 @@ fn get_row_shape_loads_from_state_when_cache_is_cold() {
 	let operator = OperatorId(21);
 	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
 
-	let writer = Store::new(JoinSide::Left);
+	let writer = Store::new(JoinSide::Left, Vec::new());
 	writer.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
 
-	let reader = Store::new(JoinSide::Left);
+	let reader = Store::new(JoinSide::Left, Vec::new());
 	let got = reader.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap();
 	assert_eq!(got, Some(shape), "a cold in-memory cache must fall back to the persisted shape");
 }
@@ -257,13 +257,13 @@ fn each_side_keeps_its_own_shape_under_one_root_group_keyspace() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(52);
-	let left = Store::new(JoinSide::Left);
-	let right = Store::new(JoinSide::Right);
+	let left = Store::new(JoinSide::Left, Vec::new());
+	let right = Store::new(JoinSide::Right, Vec::new());
 
 	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
 	left.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
 
-	let cold_right = Store::new(JoinSide::Right);
+	let cold_right = Store::new(JoinSide::Right, Vec::new());
 	assert_eq!(
 		cold_right.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap(),
 		None,
@@ -271,7 +271,7 @@ fn each_side_keeps_its_own_shape_under_one_root_group_keyspace() {
 	);
 
 	right.set_row_shape(&mut b(&mut txn, operator), &shape).unwrap();
-	let cold_right = Store::new(JoinSide::Right);
+	let cold_right = Store::new(JoinSide::Right, Vec::new());
 	assert_eq!(cold_right.get_row_shape(&mut b(&mut txn, operator), shape.fingerprint()).unwrap(), Some(shape));
 }
 
@@ -281,7 +281,7 @@ fn one_operator_writing_a_shape_does_not_stand_in_for_another_operators_write() 
 	let mut txn = engine.flow_txn().deferred();
 	let first = OperatorId(60);
 	let second = OperatorId(61);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 
 	let shape = RowShape::new(RowFamily::Pod, vec![RowShapeField::unconstrained("f0", ValueType::Int32)]);
 	store.set_row_shape(&mut b(&mut txn, first), &shape).unwrap();
@@ -302,7 +302,7 @@ fn rows_for_key_pages_with_resume_cursor() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(30);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 
 	for i in 1..=4u64 {
 		store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(i), row(i as u8))])
@@ -328,7 +328,7 @@ fn rows_for_key_stitches_full_and_partial_blocks_without_loss() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(31);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	let block_size = txn.catalog().get_config_uint64(ConfigKey::FlowJoinProbeBlockSize);
 	let total = block_size + 3;
@@ -358,7 +358,7 @@ fn get_row_shape_returns_none_when_shape_absent() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(22);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	let fp = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]).fingerprint();
 	assert_eq!(store.get_row_shape(&mut b(&mut txn, operator), fp).unwrap(), None);
@@ -369,7 +369,7 @@ fn set_row_shape_persists_a_second_distinct_shape_on_the_same_instance() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(23);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 
 	let narrow = RowShape::testing(RowFamily::Pod, &[ValueType::Int32]);
 	let wide = RowShape::testing(RowFamily::Pod, &[ValueType::Int32, ValueType::Utf8]);
@@ -403,11 +403,11 @@ fn set_row_shape_second_distinct_shape_survives_a_cold_instance() {
 		],
 	);
 
-	let writer = Store::new(JoinSide::Right);
+	let writer = Store::new(JoinSide::Right, Vec::new());
 	writer.set_row_shape(&mut b(&mut txn, operator), &narrow).unwrap();
 	writer.set_row_shape(&mut b(&mut txn, operator), &wide).unwrap();
 
-	let reader = Store::new(JoinSide::Right);
+	let reader = Store::new(JoinSide::Right, Vec::new());
 	assert_eq!(
 		reader.get_row_shape(&mut b(&mut txn, operator), wide.fingerprint()).unwrap(),
 		Some(wide),
@@ -420,7 +420,7 @@ fn an_absent_key_reports_absent_on_every_read_path() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(40);
-	let store = Store::new(JoinSide::Right);
+	let store = Store::new(JoinSide::Right, Vec::new());
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 
 	assert!(!store.contains_key(&mut b(&mut txn, operator), &h(0xBBB)).unwrap());
@@ -441,7 +441,7 @@ fn a_key_stays_present_until_its_last_row_is_removed() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(41);
-	let store = Store::new(JoinSide::Left);
+	let store = Store::new(JoinSide::Left, Vec::new());
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 	store.write_rows(&mut b(&mut txn, operator), vec![(store.group_of(&h(0xAAA)), rn(2), row(0x20))]).unwrap();
 
@@ -458,10 +458,10 @@ fn a_cold_store_reports_presence_from_persisted_state() {
 	let engine = TestEngine::new();
 	let mut txn = engine.flow_txn().deferred();
 	let operator = OperatorId(45);
-	let writer = Store::new(JoinSide::Right);
+	let writer = Store::new(JoinSide::Right, Vec::new());
 	writer.write_rows(&mut b(&mut txn, operator), vec![(writer.group_of(&h(0xAAA)), rn(1), row(0x10))]).unwrap();
 
-	let restarted = Store::new(JoinSide::Right);
+	let restarted = Store::new(JoinSide::Right, Vec::new());
 	assert!(
 		restarted.contains_key(&mut b(&mut txn, operator), &h(0xAAA)).unwrap(),
 		"a persisted key must survive a cold store as present"

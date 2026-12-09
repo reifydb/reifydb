@@ -22,7 +22,7 @@ use reifydb_testing_chaos::operator::{event::ChaosBatch, view::MaterializedView}
 use reifydb_testing_sdk::chaos::{context::ChaosContext, materialize::materialize_batches};
 use reifydb_value::{
 	config::ExtensionParams,
-	value::{diff_type::DiffType, row_number::RowNumber, value_type::ValueType},
+	value::{constraint::TypeConstraint, diff_type::DiffType, row_number::RowNumber, value_type::ValueType},
 };
 
 pub struct KvRow {
@@ -42,7 +42,20 @@ impl OperatorMetadata for PassthroughOperator {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "echoes every row of every input diff back";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "k",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "k",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "v",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "v",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -74,7 +87,20 @@ impl OperatorMetadata for DoubleInsertOperator {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "echoes every Insert twice under the same row numbers";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "k",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "k",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "v",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "v",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -108,7 +134,20 @@ impl OperatorMetadata for SwallowsRemoveOperator {
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "passthrough except Remove is silently dropped";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "k",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "k",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "v",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "v",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 

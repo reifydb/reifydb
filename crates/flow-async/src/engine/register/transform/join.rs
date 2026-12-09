@@ -86,11 +86,12 @@ impl FlowEngineInner {
 			})?
 			.output_layout()?;
 		let left_system = left_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let left_input = left_layout.clone();
 		let left_schema =
 			left_layout.map(|layout| layout.user_schema()).unwrap_or_else(|| Arc::new(Schema::empty()));
 		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
 
-		let right_schema = self
+		let right_input = self
 			.operators
 			.get(&(flow_id, right_node))
 			.ok_or_else(|| {
@@ -98,8 +99,10 @@ impl FlowEngineInner {
 					input: "right parent".to_string(),
 				})
 			})?
-			.output_layout()?
-			.map(|layout| layout.user_schema())
+			.output_layout()?;
+		let right_schema = right_input
+			.as_ref()
+			.map(RowLayout::user_schema)
 			.expect("right side of join must have a statically known schema");
 		let right_decoded = decoded_schema(&right_schema, |id| self.catalog.find_dictionary(txn, id))?;
 
@@ -151,7 +154,8 @@ impl FlowEngineInner {
 					Arc::clone(ctx),
 				)?
 				.with_drop(drop_left, drop_right)
-				.with_left_system(left_system),
+				.with_left_system(left_system)
+				.with_input_layouts(left_input, right_input),
 			),
 		);
 		Ok(())
@@ -199,9 +203,23 @@ impl FlowEngineInner {
 			})?
 			.output_layout()?;
 		let left_system = left_layout.as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let left_input = left_layout.clone();
 		let left_schema =
 			left_layout.map(|layout| layout.user_schema()).unwrap_or_else(|| Arc::new(Schema::empty()));
 		let left_decoded = decoded_schema(&left_schema, |id| self.catalog.find_dictionary(txn, id))?;
+
+		let right_input = match right_node {
+			Some(node) => self
+				.operators
+				.get(&(flow_id, node))
+				.ok_or_else(|| {
+					ValueError::from(FlowGraphError::ParentOperatorNotFound {
+						input: "right parent".to_string(),
+					})
+				})?
+				.output_layout()?,
+			None => None,
+		};
 
 		let (storage, family, deferred, columns, partition_by) = match right {
 			LookupObject::Table(table) => {
@@ -276,7 +294,8 @@ impl FlowEngineInner {
 			writes: self.substrate.writes.register(storage),
 			cache_entries: self.catalog.get_config_uint64(ConfigKey::FlowLookupCacheEntries) as usize,
 		})?
-		.with_left_system(left_system);
+		.with_left_system(left_system)
+		.with_input_layouts(left_input, right_input);
 		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		if let (LookupObject::View(view), true) = (right, deferred) {
 			self.add_lookup_source(flow_id, operator_id, ObjectId::view(view));

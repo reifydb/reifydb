@@ -5,13 +5,14 @@ use std::sync::Arc;
 
 use arrow_array::{ArrayRef, UInt64Array};
 use reifydb_core::value::{batch::batch, column::factory::int64};
+use reifydb_testing_flow::rows::read_rows;
 use reifydb_value::value::{
 	container::temporal_array::datetime_array, datetime::DateTime, system_columns::with_system_column,
 };
 
 use super::*;
 
-fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> RecordBatch {
+fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> SideRows {
 	let changed_at = DateTime::from_nanos(1_000);
 	let user = batch(vec![int64("v", [10, 20])]).unwrap();
 	let mut system: Vec<(SystemColumn, ArrayRef)> = vec![
@@ -23,7 +24,11 @@ fn right_rows(row_numbers: [u64; 2], sequences: Option<[u64; 2]>) -> RecordBatch
 	if let Some(sequences) = sequences {
 		system.push((SystemColumn::Sequence, Arc::new(UInt64Array::from(sequences.to_vec()))));
 	}
-	system.into_iter().fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap())
+	let (layout, rows) = read_rows(
+		&system.into_iter()
+			.fold(user, |columns, (column, array)| with_system_column(columns, column, array).unwrap()),
+	);
+	SideRows::new(&layout, rows.into()).unwrap()
 }
 
 #[test]

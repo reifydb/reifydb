@@ -3,8 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use arrow_array::RecordBatch;
-use reifydb_codec::row::shape::RowShapeField;
+use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField, view::Row};
 use reifydb_core::{
 	common::{WindowKind, WindowSize},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
@@ -34,6 +33,7 @@ use reifydb_sdk::{
 	},
 	row,
 };
+use reifydb_testing_chaos::operator::subject::Subject;
 use reifydb_testing_sdk::{
 	builders::{TestChangeBuilder, TestOperatorRowBuilder},
 	in_process::harness::{InProcessOperatorHarness, InProcessOperatorHarnessBuilder},
@@ -41,10 +41,7 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{
-		Value, column_view::FromColumnView, datetime::DateTime, system_columns::column_view,
-		value_type::ValueType,
-	},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, value_type::ValueType},
 };
 
 const WINDOW: u64 = 60_000;
@@ -70,7 +67,26 @@ impl OperatorMetadata for LateCarry {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "carry_in",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "carry_in",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -188,21 +204,29 @@ fn insert_group(rn: u64, group: &str, ts: u64, price: f64) -> Change {
 	TestChangeBuilder::new().insert(row).build()
 }
 
-fn read<T: FromColumnView>(batch: &RecordBatch, row: usize, name: &str) -> Option<T> {
-	column_view(batch, name).unwrap().and_then(|column| column.get_as::<T>(row).unwrap())
+fn read(layout: &RowLayout, row: &Row, name: &str) -> Value {
+	let column = layout.columns().iter().find(|column| column.name == name).unwrap_or_else(|| panic!("{name}"));
+	row.value(column.slot)
 }
 
-fn published(out: &Change) -> BTreeMap<u64, (f64, f64)> {
+fn published(h: &InProcessOperatorHarness<CarryDriver<LateCarry>>, out: &Change) -> BTreeMap<u64, (f64, f64)> {
+	let layout = Subject::output_layout(h).unwrap().expect("carry declares its output columns");
 	let mut rows = BTreeMap::new();
 	for diff in out.diffs.iter() {
 		let Some(post) = diff.post() else {
 			continue;
 		};
-		for row in 0..post.num_rows() {
-			let start = read::<u64>(post, row, "window_start").expect("window_start");
-			let sum = read::<f64>(post, row, "sum").expect("sum");
-			let carry_in = read::<f64>(post, row, "carry_in").expect("carry_in");
-			rows.insert(start, (sum, carry_in));
+		for row in post.iter() {
+			let Value::Uint64(start) = read(&layout, row, "window_start") else {
+				panic!("window_start")
+			};
+			let Value::Float64(sum) = read(&layout, row, "sum") else {
+				panic!("sum")
+			};
+			let Value::Float64(carry_in) = read(&layout, row, "carry_in") else {
+				panic!("carry_in")
+			};
+			rows.insert(start, (f64::from(sum), f64::from(carry_in)));
 		}
 	}
 	rows
@@ -225,7 +249,7 @@ fn a_late_row_inside_drop_lands_in_a_window_older_than_immutable() {
 
 	let out = h.apply(insert(3, 50_000, 99.0)).expect("apply");
 
-	let rows = published(&out);
+	let rows = published(&h, &out);
 	assert_eq!(
 		rows.get(&window_order(0)).map(|(sum, _)| *sum),
 		Some(109.0),
@@ -279,8 +303,8 @@ fn a_time_carry_builds_with_a_forget() {
 		.expect("a time carry must accept a forget");
 }
 
-fn carry_in_of(out: &Change, window: u64) -> Option<f64> {
-	published(out).get(&window_order(window)).map(|(_, carry_in)| *carry_in)
+fn carry_in_of(h: &InProcessOperatorHarness<CarryDriver<LateCarry>>, out: &Change, window: u64) -> Option<f64> {
+	published(h, out).get(&window_order(window)).map(|(_, carry_in)| *carry_in)
 }
 
 #[test]
@@ -293,7 +317,7 @@ fn a_group_idle_past_window_and_drop_carries_its_close_into_its_next_window() {
 	let out = h.apply(insert(2, 660_000, 5.0)).expect("apply");
 
 	assert_eq!(
-		carry_in_of(&out, 660_000),
+		carry_in_of(&h, &out, 660_000),
 		Some(10.0),
 		"the window after the gap must carry in the close before it"
 	);
@@ -313,12 +337,12 @@ fn a_forget_frees_an_idle_group_only_once_it_is_idle_past_the_first_admitted_ins
 	let dropped = past.apply(insert(2, 660_000, 5.0)).expect("apply");
 
 	assert_eq!(
-		carry_in_of(&kept, 420_000),
+		carry_in_of(&within, &kept, 420_000),
 		Some(10.0),
 		"idle by less than the forget past the first admitted instant keeps the carry"
 	);
 	assert_eq!(
-		carry_in_of(&dropped, 660_000),
+		carry_in_of(&past, &dropped, 660_000),
 		Some(0.0),
 		"idle by more than the forget past the first admitted instant frees it"
 	);

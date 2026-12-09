@@ -39,7 +39,7 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, value_type::ValueType},
+	value::{Value, constraint::TypeConstraint, datetime::DateTime, value_type::ValueType},
 };
 
 #[reifydb_macro::operator_state]
@@ -92,7 +92,38 @@ impl OperatorMetadata for Probe {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "window_start",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint64),
+			description: "window_start",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "carry_in",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "carry_in",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "has_carry",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Bool),
+			description: "has_carry",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 

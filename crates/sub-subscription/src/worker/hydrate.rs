@@ -99,7 +99,7 @@ impl SubscriptionWorkerActor {
 				Transaction::Query(&mut scan),
 				&partitioned,
 				batch_size,
-				|_, change| {
+				|_, change, _| {
 					self.apply_chunk(flow_engine, flow_state, &base_query, change, flow_id)?;
 					snapshot.fold(self.delivery.take_staged(sub_id))?;
 					if snapshot.len() > rows_max.rows() {

@@ -6,13 +6,10 @@ use std::{
 	sync::Arc,
 };
 
-use arrow_array::{ArrayRef, RecordBatch, UInt64Array};
-use arrow_schema::FieldRef;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	layout::{LayoutColumn, RowLayout},
-	series::EncodedSeriesRow,
 	shape::{RowShape, fingerprint::RowShapeFingerprint},
 	table::EncodedTableRow,
 	view::{OVERLAY_INLINE_CAP, Row, RowBase, RowHeader, RowOverlayIndex, RowSlot},
@@ -21,10 +18,7 @@ use reifydb_core::{
 	expression::Expression,
 	interface::catalog::{column::Column, dictionary::Dictionary, table::Table},
 	internal_err, internal_error,
-	value::{
-		batch::{batch, empty_batch},
-		column::factory,
-	},
+	value::batch::empty_batch,
 };
 use reifydb_evaluate::{
 	expression::context::EvalContext,
@@ -38,11 +32,10 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		datetime::DateTime,
 		dictionary::DictionaryEntryId,
 		identity::IdentityId,
 		row_number::RowNumber,
-		system_columns::{SystemColumn, stamp_system_columns},
+		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType},
 	},
 };
@@ -481,40 +474,4 @@ fn column_passthrough(exprs: &[Expression], layout: &RowLayout) -> Option<Vec<La
 		columns.push(layout.user_columns().find(|input| input.name == name)?.clone());
 	}
 	Some(columns)
-}
-
-pub(crate) fn with_series_stamps(
-	columns: Vec<(FieldRef, ArrayRef)>,
-	row_numbers: &[RowNumber],
-	encoded: &[EncodedBytes],
-) -> Result<RecordBatch, ValueError> {
-	let rows: Vec<&EncodedSeriesRow> = encoded.iter().map(EncodedSeriesRow::view).collect();
-	let rn: ArrayRef = Arc::new(UInt64Array::from_iter_values(row_numbers.iter().map(|row_number| row_number.0)));
-	let mut stamps: Vec<(SystemColumn, ArrayRef)> = vec![
-		(SystemColumn::RowNumbers, rn),
-		(
-			SystemColumn::CreatedAt,
-			factory::datetime(SystemColumn::CreatedAt.name(), rows.iter().map(|row| row.created_at())).1,
-		),
-		(
-			SystemColumn::UpdatedAt,
-			factory::datetime(SystemColumn::UpdatedAt.name(), rows.iter().map(|row| row.updated_at())).1,
-		),
-	];
-	let times: Vec<DateTime> = rows.iter().filter_map(|row| row.time()).collect();
-	match times.len() {
-		0 => {}
-		stamped if stamped == rows.len() => {
-			stamps.push((SystemColumn::Time, factory::datetime(SystemColumn::Time.name(), times).1));
-		}
-		stamped => {
-			return internal_err!(
-				"{} of {} series rows carry a {} stamp",
-				stamped,
-				rows.len(),
-				SystemColumn::Time
-			);
-		}
-	}
-	stamp_system_columns(batch(columns)?, stamps)
 }

@@ -1,37 +1,43 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{
-	Value,
-	container::{
-		any_array::push_any,
-		dictionary_array,
-		digest_array::push_digest,
-		temporal_array::{date_to_native, datetime_to_native, duration_to_native, time_to_native},
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		Value,
+		container::{
+			any_array::push_any,
+			dictionary_array,
+			digest_array::push_digest,
+			temporal_array::{date_to_native, datetime_to_native, duration_to_native, time_to_native},
+		},
 	},
 };
 
-use crate::value::column::builder::{ColumnBuilder, TypedBuilder, array::append_fixed};
+use crate::{
+	internal_error,
+	value::column::builder::{ColumnBuilder, TypedBuilder, array::append_fixed},
+};
 
 macro_rules! push_or_promote {
 	(native $self:expr, $val:expr, $col_variant:ident) => {
 		match &mut $self.inner {
-			TypedBuilder::$col_variant(builder) => builder.append_value($val),
-			_ => unimplemented!(),
+			TypedBuilder::$col_variant(builder) => Ok(builder.append_value($val)),
+			_ => Err(mismatch(stringify!($col_variant))),
 		}
 	};
 
 	(temporal $self:expr, $val:expr, $col_variant:ident, $to_native:ident) => {
 		match &mut $self.inner {
-			TypedBuilder::$col_variant(builder) => builder.append_value($to_native($val)),
-			_ => unimplemented!(),
+			TypedBuilder::$col_variant(builder) => Ok(builder.append_value($to_native($val))),
+			_ => Err(mismatch(stringify!($col_variant))),
 		}
 	};
 
 	(fixed $self:expr, $val:expr, $col_variant:ident) => {
 		match &mut $self.inner {
-			TypedBuilder::$col_variant(builder) => append_fixed(builder, $val.as_bytes()),
-			_ => unimplemented!(),
+			TypedBuilder::$col_variant(builder) => Ok(append_fixed(builder, $val.as_bytes())),
+			_ => Err(mismatch(stringify!($col_variant))),
 		}
 	};
 
@@ -40,21 +46,31 @@ macro_rules! push_or_promote {
 			TypedBuilder::$col_variant {
 				builder,
 				..
-			} => builder.append_value($val),
-			_ => unimplemented!(),
+			} => Ok(builder.append_value($val)),
+			_ => Err(mismatch(stringify!($col_variant))),
 		}
 	};
 
 	(decimal $self:expr, $val:expr, $col_variant:ident) => {
 		match &mut $self.inner {
-			TypedBuilder::$col_variant(builder) => builder.push(&$val),
-			_ => unimplemented!(),
+			TypedBuilder::$col_variant(builder) => Ok(builder.push(&$val)),
+			_ => Err(mismatch(stringify!($col_variant))),
 		}
 	};
 }
 
+fn mismatch(value: &str) -> ValueError {
+	internal_error!("a {} value does not fit the column it is pushed into", value)
+}
+
 impl ColumnBuilder {
 	pub fn push_value(&mut self, value: Value) {
+		if let Err(err) = self.try_push_value(value) {
+			panic!("{err}");
+		}
+	}
+
+	pub fn try_push_value(&mut self, value: Value) -> Result<(), ValueError> {
 		if matches!(self.inner, TypedBuilder::None(_)) && !matches!(value, Value::None { .. }) {
 			panic!("the untyped none column can not take a value of type {:?}", value.get_type());
 		}
@@ -63,8 +79,8 @@ impl ColumnBuilder {
 				unreachable!("enum columns are only made at the result edge or from one value")
 			}
 			Value::Bool(v) => match &mut self.inner {
-				TypedBuilder::Bool(builder) => builder.append_value(v),
-				_ => unimplemented!(),
+				TypedBuilder::Bool(builder) => Ok(builder.append_value(v)),
+				_ => Err(mismatch("Bool")),
 			},
 			Value::Float32(v) => push_or_promote!(native self, v.value(), Float32),
 			Value::Float64(v) => push_or_promote!(native self, v.value(), Float64),
@@ -90,23 +106,23 @@ impl ColumnBuilder {
 				TypedBuilder::DictionaryId {
 					builder,
 					..
-				} => append_fixed(builder, &dictionary_array::encode(v)),
-				_ => unimplemented!(),
+				} => Ok(append_fixed(builder, &dictionary_array::encode(v))),
+				_ => Err(mismatch("DictionaryId")),
 			},
 			Value::Blob(v) => push_or_promote!(varlen self, v.as_bytes(), Blob),
 			Value::Decimal(v) => push_or_promote!(decimal self, v, Decimal),
 			Value::None {
 				..
-			} => self.push_none(),
-			Value::Type(t) => self.push_value(Value::Any(Box::new(Value::Type(t)))),
-			Value::List(v) => self.push_value(Value::Any(Box::new(Value::List(v)))),
-			Value::Record(v) => self.push_value(Value::Any(Box::new(Value::Record(v)))),
-			Value::Tuple(v) => self.push_value(Value::Any(Box::new(Value::Tuple(v)))),
+			} => Ok(self.push_none()),
+			Value::Type(t) => self.try_push_value(Value::Any(Box::new(Value::Type(t)))),
+			Value::List(v) => self.try_push_value(Value::Any(Box::new(Value::List(v)))),
+			Value::Record(v) => self.try_push_value(Value::Any(Box::new(Value::Record(v)))),
+			Value::Tuple(v) => self.try_push_value(Value::Any(Box::new(Value::Tuple(v)))),
 			Value::Any(v) => match &mut self.inner {
 				TypedBuilder::Any {
 					builder,
 					..
-				} => push_any(builder, &v),
+				} => Ok(push_any(builder, &v)),
 				_ => unreachable!("Cannot push Any value to non-Any column"),
 			},
 			Value::Digest(digest) => match &mut self.inner {
@@ -123,8 +139,9 @@ impl ColumnBuilder {
 						);
 					}
 					push_digest(builder, &digest);
+					Ok(())
 				}
-				_ => unimplemented!(),
+				_ => Err(mismatch("Digest")),
 			},
 		}
 	}

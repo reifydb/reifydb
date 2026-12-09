@@ -3,7 +3,6 @@
 
 use std::{slice, sync::Arc};
 
-use arrow_array::RecordBatch;
 use arrow_schema::SchemaRef;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::{
@@ -17,15 +16,7 @@ use reifydb_core::{
 use reifydb_flow::{aggregate::AggregateContext, context::FlowContext, operator::source::decode_change};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
-use reifydb_value::{
-	error::ValueError,
-	value::{
-		datetime::DateTime,
-		duration::Duration,
-		row_number::RowNumber,
-		system_columns::{require_row_numbers, require_time},
-	},
-};
+use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use super::{
 	apply::{
@@ -71,10 +62,12 @@ pub struct WindowOperator {
 	pub immutable: Option<Duration>,
 	rolling: Option<Box<BuiltinRolling>>,
 	pub(crate) runner: Option<WindowRunner<ByDateTime>>,
+	input_layout: Option<RowLayout>,
 }
 
 impl WindowOperator {
 	pub fn new(config: WindowConfig) -> Result<Self, ValueError> {
+		let input_layout = config.parent_schema.as_deref().map(RowLayout::from_schema).transpose()?;
 		let core = Aggregation::new(
 			config.operator,
 			config.parent_schema,
@@ -143,7 +136,39 @@ impl WindowOperator {
 			immutable: config.immutable,
 			rolling: None,
 			runner,
+			input_layout,
 		})
+	}
+
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
+	}
+
+	fn apply_rows(
+		&mut self,
+		host: &mut dyn HostContext,
+		layout: &RowLayout,
+		change: Change,
+	) -> Result<Change, ValueError> {
+		self.core.statement = StatementContext {
+			time: change.changed_at,
+		};
+		let out = match self.kind {
+			WindowKind::Tumbling {
+				..
+			} => apply_tumbling_engine(self, host, layout, change),
+			WindowKind::Sliding {
+				..
+			} => apply_tumbling_engine(self, host, layout, change),
+			WindowKind::Rolling {
+				..
+			} => apply_rolling_engine(self, host, layout, change),
+			WindowKind::Session {
+				..
+			} => apply_session_engine(self, host, layout, change),
+		}?;
+		Ok(out)
 	}
 
 	pub(crate) fn rolling_slot(&mut self) -> &mut Option<Box<BuiltinRolling>> {
@@ -196,20 +221,6 @@ impl WindowOperator {
 			_ => Duration::default(),
 		}
 	}
-
-	pub fn row_times(&self, columns: &RecordBatch, row_count: usize) -> Result<Vec<DateTime>, ValueError> {
-		if row_count == 0 {
-			return Ok(Vec::new());
-		}
-		Ok(require_time(columns)?.to_vec())
-	}
-}
-
-pub(crate) fn required_row_numbers(columns: &RecordBatch) -> Result<&[RowNumber], ValueError> {
-	if columns.num_rows() == 0 {
-		return Ok(&[]);
-	}
-	require_row_numbers(columns)
 }
 
 impl HostOperator for WindowOperator {
@@ -233,25 +244,14 @@ impl HostOperator for WindowOperator {
 	}
 
 	fn apply(&mut self, host: &mut dyn HostContext, change: Change) -> Result<Change, ValueError> {
-		let change = decode_change(host, change)?;
-		self.core.statement = StatementContext {
-			time: change.changed_at,
+		let empty = RowLayout::empty();
+		let input = match &self.input_layout {
+			Some(layout) => layout,
+			None if change.diffs.is_empty() => &empty,
+			None => return internal_err!("window {} has no input layout", self.core.operator.0),
 		};
-		let out = match self.kind {
-			WindowKind::Tumbling {
-				..
-			} => apply_tumbling_engine(self, host, change),
-			WindowKind::Sliding {
-				..
-			} => apply_tumbling_engine(self, host, change),
-			WindowKind::Rolling {
-				..
-			} => apply_rolling_engine(self, host, change),
-			WindowKind::Session {
-				..
-			} => apply_session_engine(self, host, change),
-		}?;
-		Ok(out)
+		let (layout, change) = decode_change(host, input, change)?;
+		self.apply_rows(host, &layout, change)
 	}
 
 	fn on_timer(&mut self, host: &mut dyn HostContext, timer: Timer) -> Result<Option<TimedOutput>, ValueError> {

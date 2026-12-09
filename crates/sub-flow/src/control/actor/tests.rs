@@ -56,7 +56,7 @@ use reifydb_runtime::{
 };
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	byte_size::ByteSize,
@@ -1403,7 +1403,7 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 		panic!("the eviction must lift as a remove first, got {lifted:?}");
 	};
 	assert_eq!(
-		column_values(pre, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect::<Vec<_>>(),
+		pre.iter().map(|row| row.row_number(0)).collect::<Vec<_>>(),
 		vec![victims[0]],
 		"the lifted remove names the evicted row"
 	);
@@ -1414,18 +1414,10 @@ fn only_the_capacity_eviction_of_the_three_changes_survives_the_lift_as_a_remove
 	else {
 		panic!("the eviction must lift as an insert second, got {lifted:?}");
 	};
-	let inserted =
-		column_values(post, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect::<Vec<_>>();
+	let inserted = post.iter().map(|row| row.row_number(0)).collect::<Vec<_>>();
 	assert_eq!(inserted.len(), 1, "the lifted insert names one row");
 	assert!(inserted[0] > victims[0], "the lifted insert names a fresh row number above the evicted one");
 	drop(actor);
-}
-
-fn row_number(value: Value) -> RowNumber {
-	match value {
-		Value::Uint64(n) => RowNumber(n),
-		other => panic!("a row number must be a uint64, got {other:?}"),
-	}
 }
 
 #[test]
@@ -1779,9 +1771,8 @@ impl HostOperator for Ring {
 				(SystemColumn::Time.name(), Value::DateTime(timer.due)),
 			]],
 		);
-		let row = batch_of(&layout, &rows);
 		let mut diffs = Diffs::new();
-		diffs.push(Diff::insert(row));
+		diffs.push(Diff::insert(rows));
 		Ok(Some(TimedOutput::new(diffs, timer.due)))
 	}
 }

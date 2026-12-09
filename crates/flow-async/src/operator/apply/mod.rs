@@ -1,34 +1,47 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::{
+	collections::{BTreeSet, HashMap},
+	mem::take,
+	sync::Arc,
+};
 
 use arrow_schema::{FieldRef, Schema, SchemaRef};
-use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
+use reifydb_codec::{
+	key::encoded::EncodedKey,
+	row::{layout::RowLayout, view::Row},
+};
 use reifydb_core::{
 	interface::{
 		catalog::flow::OperatorId,
-		change::{Change, Diff},
+		change::{Change, Diff, Diffs},
 		flow::OperatorCapability,
 	},
+	internal_err, internal_error,
 	key::operator::keyspace::due::CustomManagedDue,
 	metrics::heap::OperatorSample,
 	operator_with::{ApplyWith, WithSpan},
 	state::timer::TimerKind,
-	value::{batch::select::filter, column::builder::ColumnBuilder},
+	value::column::builder::ColumnBuilder,
 };
+use reifydb_flow::operator::{rows_change, source::map_sides};
+use reifydb_routine_abi::value_call::{rows_layout, to_batch_change};
 use reifydb_value::{
 	error::ValueError,
 	value::{
+		Value,
 		constraint::TypeConstraint,
 		datetime::DateTime,
 		duration::Duration,
+		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
 			field::{from_field, to_field},
 		},
 	},
 };
+use smallvec::SmallVec;
 
 use crate::{
 	operator::{
@@ -36,12 +49,11 @@ use crate::{
 		drops::{DropCounter, merge_drops, seal_drops},
 		host::HostContext,
 		join::kept::dictionary_columns,
-		stamp_output_created,
 		state::{
 			due::{due_drop, due_entries, due_next_above, managed_due_group, managed_latest_key},
 			forget_pass::{StoreForgetter, drain, drain_group, enqueue},
 			seal::{
-				check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted, kept_from},
+				check::{SEALED_INSERTS, SEALED_REMOVES, SEALED_UPDATES, first_admitted},
 				ledger::{FiredAt, SealLedger},
 				rule::{SEAL_GATE_STEP, SealRule},
 			},
@@ -54,6 +66,7 @@ const FORGET_PASS_BATCH: usize = 256;
 
 pub struct ApplyOperator {
 	schema: Option<SchemaRef>,
+	input_layout: Option<RowLayout>,
 	operator: OperatorId,
 	inner: BoxedHostOperator,
 	seal_span: Option<Duration>,
@@ -73,6 +86,7 @@ impl ApplyOperator {
 	) -> Result<Self, ValueError> {
 		Ok(Self {
 			schema,
+			input_layout: None,
 			operator,
 			inner,
 			seal_span: engine_seal_span(with)?,
@@ -84,6 +98,15 @@ impl ApplyOperator {
 		})
 	}
 
+	pub fn with_input_layout(mut self, input_layout: Option<RowLayout>) -> Self {
+		self.input_layout = input_layout;
+		self
+	}
+
+	pub fn set_input_layout(&mut self, input_layout: Option<RowLayout>) {
+		self.input_layout = input_layout;
+	}
+
 	fn drop_sealed(&self, host: &mut dyn HostContext, mut change: Change) -> Result<Option<Change>, ValueError> {
 		let Some(seal) = self.input_seal else {
 			return Ok(Some(change));
@@ -91,10 +114,13 @@ impl ApplyOperator {
 		if change.diffs.is_empty() {
 			return Ok(Some(change));
 		}
+		let Some(layout) = self.input_layout.as_ref() else {
+			return internal_err!("operator {} drops sealed rows without an input layout", self.operator.0);
+		};
 		let first_admitted = first_admitted(host, seal)?;
 		let mut kept = Vec::with_capacity(change.diffs.len());
 		for diff in change.diffs.drain(..) {
-			if let Some(diff) = self.drop_sealed_diff(first_admitted, diff)? {
+			if let Some(diff) = self.drop_sealed_diff(layout, first_admitted, diff)? {
 				kept.push(diff);
 			}
 		}
@@ -105,7 +131,12 @@ impl ApplyOperator {
 		Ok(Some(change))
 	}
 
-	fn drop_sealed_diff(&self, first_admitted: DateTime, diff: Diff) -> Result<Option<Diff>, ValueError> {
+	fn drop_sealed_diff(
+		&self,
+		layout: &RowLayout,
+		first_admitted: DateTime,
+		diff: Diff,
+	) -> Result<Option<Diff>, ValueError> {
 		let (timed, drops) = match &diff {
 			Diff::Insert {
 				post,
@@ -120,40 +151,44 @@ impl ApplyOperator {
 				..
 			} => (pre, &self.sealed_removes),
 		};
-		let kept = kept_from(first_admitted, timed)?;
-		if kept.dropped == 0 {
+		let kept = kept_rows(layout, timed, first_admitted)?;
+		let dropped = timed.len() - kept.len();
+		if dropped == 0 {
 			return Ok(Some(diff));
 		}
-		drops.note(kept.dropped);
-		if kept.dropped as usize == timed.num_rows() {
+		drops.note(dropped as u64);
+		if kept.is_empty() {
 			return Ok(None);
 		}
-		let mask = kept.mask.values();
+		let pick = |rows: &[Row]| -> Vec<Row> { kept.iter().map(|&row| rows[row].clone()).collect() };
 		Ok(Some(match diff {
 			Diff::Insert {
 				post,
 				origin,
 			} => Diff::Insert {
-				post: filter(&post, mask)?,
+				post: pick(&post).into(),
 				origin,
 			},
 			Diff::Update {
 				pre,
 				post,
 				origin,
-			} => Diff::Update {
-				pre: filter(&pre, mask)?,
-				post: filter(&post, mask)?,
-				origin,
-			},
+			} => Diff::update_with_origin(pick(&pre), pick(&post), origin),
 			Diff::Remove {
 				pre,
 				origin,
 			} => Diff::Remove {
-				pre: filter(&pre, mask)?,
+				pre: pick(&pre).into(),
 				origin,
 			},
 		}))
+	}
+
+	fn stamped(&self, diffs: Diffs, at: DateTime) -> Result<Diffs, ValueError> {
+		let Some(layout) = self.output_layout()? else {
+			return Ok(diffs);
+		};
+		diffs.into_iter().map(|diff| map_sides(diff, |rows| stamp_created(&layout, rows, at))).collect()
 	}
 
 	pub(crate) fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
@@ -187,8 +222,15 @@ impl HostOperator for ApplyOperator {
 		let Some(change) = self.drop_sealed(host, change)? else {
 			return Ok(Change::from_flow(self.operator, version, Vec::new(), changed_at));
 		};
-		let mut out = self.inner.apply(host, change)?;
-		stamp_output_created(&mut out.diffs, changed_at)?;
+		let mut out = match self.inner.takes_batches() {
+			true => {
+				let input = self.input_layout.as_ref();
+				let change = to_batch_change(&change, &|_| input)?;
+				rows_change(self.inner.apply_batches(host, change)?, self.output_layout()?)?
+			}
+			false => self.inner.apply(host, change)?,
+		};
+		out.diffs = self.stamped(take(&mut out.diffs), changed_at)?;
 		Ok(out)
 	}
 
@@ -199,11 +241,21 @@ impl HostOperator for ApplyOperator {
 			return Ok(None);
 		}
 		let due = timer.due;
-		let mut out = self.inner.on_timer(host, timer)?;
-		if let Some(output) = out.as_mut() {
-			stamp_output_created(&mut output.diffs, due)?;
-		}
-		Ok(out)
+		let out = match self.inner.takes_batches() {
+			true => {
+				let layout = self.output_layout()?;
+				self.inner
+					.on_timer_batches(host, timer)?
+					.map(|output| output.into_rows(layout.as_ref()))
+					.transpose()?
+			}
+			false => self.inner.on_timer(host, timer)?,
+		};
+		out.map(|mut output| {
+			output.diffs = self.stamped(take(&mut output.diffs), due)?;
+			Ok(output)
+		})
+		.transpose()
 	}
 
 	fn sample(&self) -> Option<OperatorSample> {
@@ -222,6 +274,46 @@ impl HostOperator for ApplyOperator {
 	}
 }
 
+fn kept_rows(layout: &RowLayout, rows: &[Row], first_admitted: DateTime) -> Result<Vec<usize>, ValueError> {
+	let layout = rows_layout(layout, rows)?;
+	let Some(slot) = layout
+		.columns()
+		.iter()
+		.find(|column| column.name == SystemColumn::Time.name())
+		.map(|column| column.slot)
+	else {
+		return Ok((0..rows.len()).collect());
+	};
+	Ok(rows.iter()
+		.enumerate()
+		.filter(|(_, row)| match row.value(slot) {
+			Value::DateTime(at) => at >= first_admitted,
+			_ => true,
+		})
+		.map(|(index, _)| index)
+		.collect())
+}
+
+fn stamp_created(layout: &RowLayout, rows: &[Row], at: DateTime) -> Result<Vec<Row>, ValueError> {
+	let layout = rows_layout(layout, rows)?;
+	let stamps: Vec<usize> = [SystemColumn::CreatedAt, SystemColumn::UpdatedAt]
+		.iter()
+		.filter_map(|stamp| layout.position(stamp.name()))
+		.collect();
+	if stamps.is_empty() {
+		return Ok(rows.to_vec());
+	}
+	Ok(rows.iter()
+		.map(|row| {
+			let mut values = layout.values(row);
+			for &index in &stamps {
+				values[index] = Value::DateTime(at);
+			}
+			Row::new(SmallVec::new(), values)
+		})
+		.collect())
+}
+
 pub fn declared_schema<'a>(columns: impl IntoIterator<Item = (&'a str, &'a TypeConstraint)>) -> Option<SchemaRef> {
 	let fields: Vec<FieldRef> = columns
 		.into_iter()
@@ -233,17 +325,20 @@ pub fn declared_schema<'a>(columns: impl IntoIterator<Item = (&'a str, &'a TypeC
 pub fn output_schema_of(
 	parent: Option<SchemaRef>,
 	declared: Option<SchemaRef>,
+	sources: &[(String, String)],
 ) -> Result<Option<SchemaRef>, ValueError> {
 	let Some(declared) = declared else {
 		return Ok(parent);
 	};
-	let dictionaries: BTreeSet<_> = match &parent {
-		Some(parent) => dictionary_columns(parent)?.into_values().collect(),
-		None => BTreeSet::new(),
+	let parent_dictionaries = match &parent {
+		Some(parent) => dictionary_columns(parent)?,
+		None => HashMap::new(),
 	};
-	let mut dictionaries = dictionaries.into_iter();
-	let (Some(dictionary), None) = (dictionaries.next(), dictionaries.next()) else {
-		return Ok(Some(declared));
+	let distinct: BTreeSet<_> = parent_dictionaries.values().copied().collect();
+	let mut distinct = distinct.into_iter();
+	let single = match (distinct.next(), distinct.next()) {
+		(Some(dictionary), None) => Some(dictionary),
+		_ => None,
 	};
 	let fields = declared
 		.fields()
@@ -255,9 +350,29 @@ pub fn output_schema_of(
 					.value_type
 					.as_ref()
 					.is_some_and(|t| *t.inner_type() == ValueType::DictionaryId);
-			if !untagged_id {
+			let dictionary = match sources.iter().find(|(output, _)| output == field.name()) {
+				Some((output, input)) if untagged_id => {
+					Some(*parent_dictionaries.get(input).ok_or_else(|| {
+						internal_error!(
+							"output column {} keeps the dictionary of input column {}, which is missing or carries no dictionary",
+							output,
+							input
+						)
+					})?)
+				}
+				Some((output, input)) => {
+					return internal_err!(
+						"output column {} keeps the dictionary of input column {} but is not an untagged dictionary id column",
+						output,
+						input
+					);
+				}
+				None if untagged_id => single,
+				None => None,
+			};
+			let Some(dictionary) = dictionary else {
 				return Ok(field.clone());
-			}
+			};
 			field_type.dictionary_id = Some(dictionary);
 			Ok(Arc::new(to_field(field.name(), &field_type)))
 		})

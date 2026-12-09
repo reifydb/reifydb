@@ -7,7 +7,16 @@ pub mod row_ttl;
 pub mod series_view;
 pub mod view;
 
-use reifydb_core::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_core::{
+	interface::{
+		catalog::{column::Column, flow::OperatorId},
+		change::Change,
+		flow::OperatorCapability,
+	},
+	internal_error,
+};
+use reifydb_flow::operator::source::decode_change_keeping;
 use reifydb_value::error::ValueError;
 
 use crate::{operator::TimedOutput, timer::Timer, transaction::deferred::DeferredTransaction};
@@ -29,6 +38,17 @@ pub trait DurableSink: Send {
 }
 
 pub type BoxedDurableSink = Box<dyn DurableSink>;
+
+pub(crate) fn decoded_input(
+	txn: &mut DeferredTransaction,
+	operator: OperatorId,
+	layout: Option<&RowLayout>,
+	change: Change,
+	kept: &[Column],
+) -> Result<(RowLayout, Change), ValueError> {
+	let layout = layout.ok_or_else(|| internal_error!("sink {} has no input layout", operator.0))?;
+	decode_change_keeping(txn, layout, change, kept)
+}
 
 #[cfg(test)]
 mod tests;

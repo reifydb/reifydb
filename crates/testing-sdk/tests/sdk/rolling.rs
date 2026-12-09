@@ -36,10 +36,13 @@ use reifydb_testing_sdk::{
 use reifydb_value::{
 	config::ExtensionParams,
 	factory::time::millis,
-	value::{Value, datetime::DateTime, diff_type::DiffType, system_columns::row_numbers, value_type::ValueType},
+	value::{
+		Value, constraint::TypeConstraint, datetime::DateTime, diff_type::DiffType,
+		system_columns::SystemColumn, value_type::ValueType,
+	},
 };
 
-use crate::read;
+use crate::{output_layout, read};
 
 // Rolling sum where each window is itself an invertible accumulator, so rows can share a
 // window coordinate and a single event can be removed without dropping the whole window.
@@ -111,7 +114,26 @@ impl OperatorMetadata for TestRollingSum {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "rolling_sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "rolling_sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "windows",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			description: "windows",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -233,11 +255,12 @@ fn single_insert_emits_insert() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	let diff = &out.diffs[0];
 	assert_eq!(diff.kind(), DiffType::Insert);
-	let r = (diff.post().expect("post"), 0);
+	let r = (&layout, diff.post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "rolling_sum"), Some(10.0));
 	assert_eq!(read::<u32>(r, "windows"), Some(1));
 }
@@ -249,13 +272,14 @@ fn multiple_events_accumulate_within_one_window() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 3.0))
 			.insert(input_row(2, "BTC", 0, 4.0))
 			.build())
 		.expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "rolling_sum"), Some(7.0));
 	assert_eq!(read::<u32>(r, "windows"), Some(1), "both rows landed in the same window");
 }
@@ -267,6 +291,7 @@ fn partial_remove_within_window_keeps_window_alive() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 3.0))
@@ -274,7 +299,7 @@ fn partial_remove_within_window_keeps_window_alive() {
 			.build())
 		.expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 3.0)).build()).expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "rolling_sum"), Some(4.0));
 	assert_eq!(read::<u32>(r, "windows"), Some(1), "window survives partial removal");
 }
@@ -285,13 +310,14 @@ fn update_within_window_applies_post_minus_pre() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.update(input_row(1, "BTC", 0, 10.0), input_row(1, "BTC", 0, 25.0))
 			.build())
 		.expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "rolling_sum"), Some(25.0), "25, not 10 + 25");
 }
 
@@ -301,6 +327,7 @@ fn buffer_fills_then_evicts_oldest_window() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 1.0))
@@ -309,7 +336,7 @@ fn buffer_fills_then_evicts_oldest_window() {
 			.insert(input_row(4, "BTC", 3, 4.0))
 			.build())
 		.expect("apply");
-	let r = (out.diffs[0].post().expect("post"), 0);
+	let r = (&layout, out.diffs[0].post().expect("post"), 0);
 	assert_eq!(read::<f64>(r, "rolling_sum"), Some(9.0), "window 0 evicted: 2+3+4");
 	assert_eq!(read::<u32>(r, "windows"), Some(3));
 }
@@ -334,11 +361,12 @@ fn remove_clears_buffer_emits_remove() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let _ = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	let out = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	assert_eq!(out.diffs[0].kind(), DiffType::Remove);
-	let r = (out.diffs[0].pre().expect("remove pre"), 0);
+	let r = (&layout, out.diffs[0].pre().expect("remove pre"), 0);
 	assert_eq!(read::<f64>(r, "rolling_sum"), Some(10.0));
 }
 
@@ -348,6 +376,7 @@ fn multiple_groups_isolate_buffers() {
 		.with(window_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let out = h
 		.apply(TestChangeBuilder::new()
 			.insert(input_row(1, "BTC", 0, 10.0))
@@ -356,11 +385,11 @@ fn multiple_groups_isolate_buffers() {
 		.expect("apply");
 	assert_eq!(out.diffs.len(), 1);
 	let post = out.diffs[0].post().expect("post");
-	assert_eq!(post.num_rows(), 2);
-	assert_eq!(read::<String>((post, 0), "group").as_deref(), Some("BTC"));
-	assert_eq!(read::<f64>((post, 0), "rolling_sum"), Some(10.0));
-	assert_eq!(read::<String>((post, 1), "group").as_deref(), Some("ETH"));
-	assert_eq!(read::<f64>((post, 1), "rolling_sum"), Some(50.0));
+	assert_eq!(post.len(), 2);
+	assert_eq!(read::<String>((&layout, post, 0), "group").as_deref(), Some("BTC"));
+	assert_eq!(read::<f64>((&layout, post, 0), "rolling_sum"), Some(10.0));
+	assert_eq!(read::<String>((&layout, post, 1), "group").as_deref(), Some("ETH"));
+	assert_eq!(read::<f64>((&layout, post, 1), "rolling_sum"), Some(50.0));
 }
 
 struct SealedRollingSum;
@@ -370,7 +399,26 @@ impl OperatorMetadata for SealedRollingSum {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "rolling_sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "rolling_sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "windows",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			description: "windows",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -493,7 +541,26 @@ impl OperatorMetadata for CarriedRollingSum {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
-	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
+		OperatorColumn {
+			name: "group",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Utf8),
+			description: "group",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "rolling_sum",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Float64),
+			description: "rolling_sum",
+			dictionary_of: None,
+		},
+		OperatorColumn {
+			name: "windows",
+			type_constraint: TypeConstraint::unconstrained(ValueType::Uint32),
+			description: "windows",
+			dictionary_of: None,
+		},
+	];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
 }
 
@@ -563,22 +630,36 @@ fn an_emptied_carried_window_updates_to_the_carried_row_and_the_next_event_updat
 		.with(carried_with())
 		.build()
 		.expect("harness");
+	let layout = output_layout(&h);
 	let first = h.apply(TestChangeBuilder::new().insert(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
-	let number = row_numbers(first.diffs[0].post().expect("post")).unwrap()[0];
+	let number = read::<u64>((&layout, first.diffs[0].post().expect("post"), 0), SystemColumn::RowNumbers.name())
+		.expect("row number");
 
 	let emptied = h.apply(TestChangeBuilder::new().remove(input_row(1, "BTC", 0, 10.0)).build()).expect("apply");
 	assert_eq!(emptied.diffs.len(), 1);
 	assert_eq!(emptied.diffs[0].kind(), DiffType::Update, "an emptied carried window must update, never remove");
 	let carried = emptied.diffs[0].post().expect("post");
-	assert_eq!(row_numbers(carried).unwrap()[0], number, "the carried row must keep its row number");
-	assert_eq!(read::<u32>((carried, 0), "windows"), Some(0));
-	assert_eq!(read::<f64>((carried, 0), "rolling_sum"), Some(10.0), "the carried row keeps the last level");
+	assert_eq!(
+		read::<u64>((&layout, carried, 0), SystemColumn::RowNumbers.name()).expect("row number"),
+		number,
+		"the carried row must keep its row number"
+	);
+	assert_eq!(read::<u32>((&layout, carried, 0), "windows"), Some(0));
+	assert_eq!(
+		read::<f64>((&layout, carried, 0), "rolling_sum"),
+		Some(10.0),
+		"the carried row keeps the last level"
+	);
 
 	let next = h.apply(TestChangeBuilder::new().insert(input_row(2, "BTC", 1, 4.0)).build()).expect("apply");
 	assert_eq!(next.diffs.len(), 1);
 	assert_eq!(next.diffs[0].kind(), DiffType::Update, "the next event must update the carried row, never insert");
-	assert_eq!(row_numbers(next.diffs[0].post().expect("post")).unwrap()[0], number);
-	assert_eq!(read::<f64>((next.diffs[0].post().expect("post"), 0), "rolling_sum"), Some(4.0));
+	assert_eq!(
+		read::<u64>((&layout, next.diffs[0].post().expect("post"), 0), SystemColumn::RowNumbers.name())
+			.expect("row number"),
+		number
+	);
+	assert_eq!(read::<f64>((&layout, next.diffs[0].post().expect("post"), 0), "rolling_sum"), Some(4.0));
 }
 
 #[test]

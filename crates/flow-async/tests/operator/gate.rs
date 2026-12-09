@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use arrow_array::RecordBatch;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::CommitVersion,
 	interface::{
@@ -20,7 +20,7 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_testing_flow::rows::{batch_of, column_values, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, row_values, rows_of};
 use reifydb_testing_sdk::in_process::transaction::TestFlowTransaction;
 use reifydb_value::{
 	error::ValueError,
@@ -29,9 +29,9 @@ use reifydb_value::{
 
 const GATE: OperatorId = OperatorId(1);
 
-fn gate(condition: &str) -> GateOperator {
+fn gate(layout: &RowLayout, condition: &str) -> GateOperator {
 	GateOperator::new(
-		None,
+		Some(layout.clone()),
 		GATE,
 		parse_expression(condition).unwrap(),
 		Routines::empty(),
@@ -41,11 +41,11 @@ fn gate(condition: &str) -> GateOperator {
 	.unwrap()
 }
 
-fn insert(batch: RecordBatch) -> Change {
+fn insert(rows: Vec<Row>) -> Change {
 	Change::from_flow(
 		OperatorId(0),
 		CommitVersion(1).into(),
-		vec![Diff::insert(batch)],
+		vec![Diff::insert(rows)],
 		DateTime::from_epoch_millis(0).unwrap(),
 	)
 }
@@ -56,14 +56,14 @@ fn apply(gate: &mut GateOperator, change: Change) -> Result<Change, ValueError> 
 	gate.apply(&mut host, change)
 }
 
-fn inserted(change: &Change, column: &str) -> Vec<String> {
+fn inserted(layout: &RowLayout, change: &Change, column: &str) -> Vec<String> {
 	change.diffs
 		.iter()
 		.flat_map(|diff| match diff {
 			Diff::Insert {
 				post,
 				..
-			} => column_values(post, column).iter().map(|value| value.to_string()).collect::<Vec<_>>(),
+			} => row_values(layout, post, column).iter().map(|value| value.to_string()).collect::<Vec<_>>(),
 			_ => panic!("a gate over inserts must emit only inserts"),
 		})
 		.collect()
@@ -73,35 +73,32 @@ fn inserted(change: &Change, column: &str) -> Vec<String> {
 fn the_gate_drops_none_false_and_non_boolean_rows() {
 	// Only true may open the gate, and between must answer per row over a nullable column.
 	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
-	let rows = batch_of(
+	let rows = rows_of(
 		&layout,
-		&rows_of(
-			&layout,
-			vec![
-				vec![("a", Value::Int32(1))],
-				vec![(
-					"a",
-					Value::None {
-						inner: ValueType::Int32,
-					},
-				)],
-				vec![("a", Value::Int32(5))],
-			],
-		),
+		vec![
+			vec![("a", Value::Int32(1))],
+			vec![(
+				"a",
+				Value::None {
+					inner: ValueType::Int32,
+				},
+			)],
+			vec![("a", Value::Int32(5))],
+		],
 	);
 
-	let out = apply(&mut gate("a between 2 and 10"), insert(rows.clone())).unwrap();
-	assert_eq!(inserted(&out, "a"), vec!["5"]);
+	let out = apply(&mut gate(&layout, "a between 2 and 10"), insert(rows.clone())).unwrap();
+	assert_eq!(inserted(&layout, &out, "a"), vec!["5"]);
 
-	let out = apply(&mut gate("a"), insert(rows)).unwrap();
+	let out = apply(&mut gate(&layout, "a"), insert(rows)).unwrap();
 	assert!(out.diffs.is_empty());
 }
 
 #[test]
 fn a_type_mismatch_builds_the_gate_and_fails_every_apply_even_on_all_none() {
 	// The error must come back on every apply, otherwise a later batch opens a broken gate.
-	let mut operator = gate("a > 'x'");
 	let layout = layout_of(&[("a", ValueType::Option(Box::new(ValueType::Int32)))]);
+	let mut operator = gate(&layout, "a > 'x'");
 	let none = || {
 		vec![(
 			"a",
@@ -110,7 +107,7 @@ fn a_type_mismatch_builds_the_gate_and_fails_every_apply_even_on_all_none() {
 			},
 		)]
 	};
-	let rows = batch_of(&layout, &rows_of(&layout, vec![none(), none()]));
+	let rows = rows_of(&layout, vec![none(), none()]);
 
 	let first = apply(&mut operator, insert(rows.clone())).unwrap_err();
 	let second = apply(&mut operator, insert(rows)).unwrap_err();

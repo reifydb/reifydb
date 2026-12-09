@@ -10,7 +10,7 @@ use reifydb_codec::{
 use reifydb_core::{
 	common::OperatorClass,
 	error::CoreError,
-	interface::{catalog::flow::OperatorId, change::Diff},
+	interface::{catalog::flow::OperatorId, change::BatchDiff},
 	key::operator::state::{
 		GroupStateKey, KeyspaceId, group::GroupId, group_key::GroupStateRange, mask::KeyspaceMask,
 	},
@@ -79,7 +79,7 @@ pub struct InProcessContext<'a> {
 	host: *mut (dyn HostContext + 'a),
 	operator: OperatorId,
 	batch_time: DateTime,
-	diffs: Vec<Diff>,
+	diffs: Vec<BatchDiff>,
 	_marker: PhantomData<&'a mut (dyn HostContext + 'a)>,
 }
 
@@ -95,14 +95,14 @@ impl<'a> InProcessContext<'a> {
 		}
 	}
 
-	pub fn take_diffs(&mut self) -> Vec<Diff> {
+	pub fn take_diffs(&mut self) -> Vec<BatchDiff> {
 		mem::take(&mut self.diffs)
 	}
 }
 
 pub struct InProcessInsertEmit<'a> {
 	sink: InProcessRowSink,
-	diffs: &'a mut Vec<Diff>,
+	diffs: &'a mut Vec<BatchDiff>,
 }
 
 impl GuestEmit for InProcessInsertEmit<'_> {
@@ -112,14 +112,14 @@ impl GuestEmit for InProcessInsertEmit<'_> {
 	}
 	fn finish(self, row_numbers: &[RowNumber], times: &[DateTime]) -> Result<(), SdkError> {
 		let columns = self.sink.finish(row_numbers.to_vec(), times)?;
-		self.diffs.push(Diff::insert(columns));
+		self.diffs.push(BatchDiff::insert(columns));
 		Ok(())
 	}
 }
 
 pub struct InProcessRemoveEmit<'a> {
 	sink: InProcessRowSink,
-	diffs: &'a mut Vec<Diff>,
+	diffs: &'a mut Vec<BatchDiff>,
 }
 
 impl GuestEmit for InProcessRemoveEmit<'_> {
@@ -129,7 +129,7 @@ impl GuestEmit for InProcessRemoveEmit<'_> {
 	}
 	fn finish(self, row_numbers: &[RowNumber], times: &[DateTime]) -> Result<(), SdkError> {
 		let columns = self.sink.finish(row_numbers.to_vec(), times)?;
-		self.diffs.push(Diff::remove(columns));
+		self.diffs.push(BatchDiff::remove(columns));
 		Ok(())
 	}
 }
@@ -137,7 +137,7 @@ impl GuestEmit for InProcessRemoveEmit<'_> {
 pub struct InProcessUpdateEmit<'a> {
 	pre: InProcessRowSink,
 	post: InProcessRowSink,
-	diffs: &'a mut Vec<Diff>,
+	diffs: &'a mut Vec<BatchDiff>,
 }
 
 impl GuestUpdateEmit for InProcessUpdateEmit<'_> {
@@ -156,7 +156,7 @@ impl GuestUpdateEmit for InProcessUpdateEmit<'_> {
 	) -> Result<(), SdkError> {
 		let pre_columns = self.pre.finish(row_numbers.to_vec(), pre_times)?;
 		let post_columns = self.post.finish(row_numbers.to_vec(), post_times)?;
-		self.diffs.push(Diff::update(pre_columns, post_columns));
+		self.diffs.push(BatchDiff::update(pre_columns, post_columns));
 		Ok(())
 	}
 }

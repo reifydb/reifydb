@@ -46,11 +46,13 @@ const ALARM_COLUMNS: &[OperatorColumn] = &[
 		name: "g",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Int32),
 		description: "group key carried through the timer key",
+		dictionary_of: None,
 	},
 	OperatorColumn {
 		name: "fired_at",
 		type_constraint: TypeConstraint::unconstrained(ValueType::Int64),
 		description: "the instant the timer was armed for, as handed back on the callback",
+		dictionary_of: None,
 	},
 ];
 

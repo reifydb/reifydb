@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_array::RecordBatch;
+use std::collections::{BTreeMap, BTreeSet};
+
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::{
-	interface::{catalog::object::ObjectId, change::Diff},
+	interface::{
+		catalog::{
+			column::{Column, source_layout, view_layout},
+			id::object::ViewId,
+			object::ObjectId,
+		},
+		change::Diff,
+	},
 	internal_error,
-	value::batch::empty_batch,
 };
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
+	value_call::rows_layout,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -17,8 +26,10 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		system_columns::{column_view, user_columns},
-		value_type::ValueType,
+		value_type::{
+			ValueType,
+			field::{FieldType, from_field},
+		},
 	},
 };
 
@@ -68,7 +79,23 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingChanged {
 		let filter_arg = extract_optional_string_param(ctx.params);
 
 		if self.object_type == "views" {
-			t.capture_testing_pre_commit()?;
+			let views: BTreeSet<ViewId> = t
+				.accumulator_entries_from()
+				.iter()
+				.filter_map(|(id, _)| match id {
+					ObjectId::View(view) => Some(*view),
+					_ => None,
+				})
+				.collect();
+			let mut layouts: BTreeMap<ObjectId, RowLayout> = BTreeMap::new();
+			for view in views {
+				let found =
+					ctx.catalog.find_view(&mut Transaction::Test(Box::new(t.reborrow())), view)?;
+				if let Some(found) = found {
+					layouts.insert(ObjectId::View(view), view_layout(&found)?);
+				}
+			}
+			t.capture_testing_pre_commit(&layouts)?;
 		}
 
 		let entries: Vec<_> =
@@ -88,7 +115,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingChanged {
 			}
 
 			let catalog: &Catalog = ctx.catalog;
-			let name = match resolve_object_name(
+			let (name, layout) = match resolve_object(
 				catalog,
 				&mut Transaction::Test(Box::new(t.reborrow())),
 				object_id,
@@ -105,6 +132,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for TestingChanged {
 
 			mutations.push(MutationEntry {
 				target: name,
+				layout,
 				diff: diff.clone(),
 			});
 		}
@@ -126,10 +154,15 @@ fn extract_optional_string_param(params: &Params) -> Option<String> {
 
 struct MutationEntry {
 	target: String,
+	layout: RowLayout,
 	diff: Diff,
 }
 
-fn resolve_object_name(catalog: &Catalog, txn: &mut Transaction<'_>, id: &ObjectId) -> Result<String, ValueError> {
+fn resolve_object(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	id: &ObjectId,
+) -> Result<(String, RowLayout), ValueError> {
 	match id {
 		ObjectId::Table(table_id) => {
 			let table = catalog
@@ -138,7 +171,7 @@ fn resolve_object_name(catalog: &Catalog, txn: &mut Transaction<'_>, id: &Object
 			let ns = catalog
 				.find_namespace(txn, table.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok(format!("{}::{}", ns.name(), table.name))
+			Ok((format!("{}::{}", ns.name(), table.name), source_layout(None, &table.columns, &[])?))
 		}
 		ObjectId::View(view_id) => {
 			let view = catalog
@@ -147,7 +180,7 @@ fn resolve_object_name(catalog: &Catalog, txn: &mut Transaction<'_>, id: &Object
 			let ns = catalog
 				.find_namespace(txn, view.namespace())?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok(format!("{}::{}", ns.name(), view.name()))
+			Ok((format!("{}::{}", ns.name(), view.name()), source_layout(None, view.columns(), &[])?))
 		}
 		ObjectId::RingBuffer(rb_id) => {
 			let rb = catalog
@@ -156,7 +189,7 @@ fn resolve_object_name(catalog: &Catalog, txn: &mut Transaction<'_>, id: &Object
 			let ns = catalog
 				.find_namespace(txn, rb.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok(format!("{}::{}", ns.name(), rb.name))
+			Ok((format!("{}::{}", ns.name(), rb.name), source_layout(None, &rb.columns, &[])?))
 		}
 		ObjectId::Series(series_id) => {
 			let series = catalog
@@ -165,7 +198,10 @@ fn resolve_object_name(catalog: &Catalog, txn: &mut Transaction<'_>, id: &Object
 			let ns = catalog
 				.find_namespace(txn, series.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok(format!("{}::{}", ns.name(), series.name))
+			let (key, _) = series.key_column_data(vec![]);
+			let data: Vec<Column> = series.data_columns().cloned().collect();
+			let layout = source_layout(Some((key.name().clone(), from_field(&key)?)), &data, &[])?;
+			Ok((format!("{}::{}", ns.name(), series.name), layout))
 		}
 		ObjectId::Dictionary(dict_id) => {
 			let dict = catalog
@@ -174,7 +210,14 @@ fn resolve_object_name(catalog: &Catalog, txn: &mut Transaction<'_>, id: &Object
 			let ns = catalog
 				.find_namespace(txn, dict.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok(format!("{}::{}", ns.name(), dict.name))
+			let layout = RowLayout::overlay([(
+				"value".to_string(),
+				FieldType {
+					value_type: Some(dict.value_type.clone()),
+					..FieldType::default()
+				},
+			)])?;
+			Ok((format!("{}::{}", ns.name(), dict.name), layout))
 		}
 		_ => Err(internal_error!("unsupported primitive type {:?}", id)),
 	}
@@ -194,39 +237,9 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, Va
 
 	let mut field_names: Vec<String> = Vec::new();
 	for entry in entries {
-		match &entry.diff {
-			Diff::Insert {
-				post,
-				..
-			}
-			| Diff::Remove {
-				pre: post,
-				..
-			} => {
-				for (field, _) in user_columns(post) {
-					let name = field.name().to_string();
-					if !field_names.contains(&name) {
-						field_names.push(name);
-					}
-				}
-			}
-			Diff::Update {
-				pre,
-				post,
-				..
-			} => {
-				for (field, _) in user_columns(pre) {
-					let name = field.name().to_string();
-					if !field_names.contains(&name) {
-						field_names.push(name);
-					}
-				}
-				for (field, _) in user_columns(post) {
-					let name = field.name().to_string();
-					if !field_names.contains(&name) {
-						field_names.push(name);
-					}
-				}
+		for column in entry.layout.user_columns() {
+			if !field_names.contains(&column.name) {
+				field_names.push(column.name.clone());
 			}
 		}
 	}
@@ -235,12 +248,12 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, Va
 	let mut new_columns: Vec<Vec<Value>> = vec![Vec::with_capacity(entries.len()); field_names.len()];
 
 	for entry in entries {
-		let empty = empty_batch();
-		let (op, old_cols, new_cols): (&str, &RecordBatch, &RecordBatch) = match &entry.diff {
+		let none: &[Row] = &[];
+		let (op, old_rows, new_rows): (&str, &[Row], &[Row]) = match &entry.diff {
 			Diff::Insert {
 				post,
 				..
-			} => ("insert", &empty, post),
+			} => ("insert", none, post),
 			Diff::Update {
 				pre,
 				post,
@@ -249,38 +262,19 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, Va
 			Diff::Remove {
 				pre,
 				..
-			} => ("delete", pre, &empty),
+			} => ("delete", pre, none),
 		};
-
-		let row_count = match &entry.diff {
-			Diff::Insert {
-				post,
-				..
-			} => post.num_rows(),
-			Diff::Update {
-				post,
-				..
-			} => post.num_rows(),
-			Diff::Remove {
-				pre,
-				..
-			} => pre.num_rows(),
-		};
+		let old_layout = rows_layout(&entry.layout, old_rows)?;
+		let new_layout = rows_layout(&entry.layout, new_rows)?;
+		let row_count = old_rows.len().max(new_rows.len());
 
 		for row_idx in 0..row_count {
 			ops.push(op);
 			targets.push(entry.target.as_str());
 
 			for (i, field_name) in field_names.iter().enumerate() {
-				let old_val = column_view(old_cols, field_name)?
-					.map(|col| col.get_value(row_idx))
-					.unwrap_or(Value::none());
-				old_columns[i].push(old_val);
-
-				let new_val = column_view(new_cols, field_name)?
-					.map(|col| col.get_value(row_idx))
-					.unwrap_or(Value::none());
-				new_columns[i].push(new_val);
+				old_columns[i].push(row_value(&old_layout, old_rows, row_idx, field_name));
+				new_columns[i].push(row_value(&new_layout, new_rows, row_idx, field_name));
 			}
 		}
 	}
@@ -309,4 +303,11 @@ fn build_output_columns(entries: &[MutationEntry]) -> Result<ProcedureOutput, Va
 		columns,
 		rows,
 	})
+}
+
+fn row_value(layout: &RowLayout, rows: &[Row], index: usize, name: &str) -> Value {
+	match (rows.get(index), layout.columns().iter().find(|column| column.name == name)) {
+		(Some(row), Some(column)) => row.value(column.slot),
+		_ => Value::none(),
+	}
 }

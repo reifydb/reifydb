@@ -3,9 +3,8 @@
 
 use std::{slice, sync::Arc};
 
-use arrow_array::RecordBatch;
 use postcard::from_bytes;
-use reifydb_codec::row::table::EncodedTableRow;
+use reifydb_codec::row::{layout::RowLayout, table::EncodedTableRow, view::Row};
 use reifydb_core::{
 	actors::pending::PendingWrite,
 	common::{ChangeVersion, CommitVersion},
@@ -32,7 +31,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_test_harness::engine::TestEngine;
-use reifydb_testing_flow::rows::{batch_of, layout_of, rows_of};
+use reifydb_testing_flow::rows::{layout_of, rows_of};
 use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 use reifydb_value::value::{
 	Value, constraint::TypeConstraint, datetime::DateTime, identity::IdentityId, row_number::RowNumber,
@@ -78,16 +77,20 @@ fn test_sink() -> TableSink {
 	)
 }
 
-fn one_row(v: f64, ts_nanos: i64) -> RecordBatch {
-	let layout = layout_of(&[
+fn input_layout() -> RowLayout {
+	layout_of(&[
 		("v", ValueType::Float64),
 		(SystemColumn::RowNumbers.name(), ValueType::Uint64),
 		(SystemColumn::CreatedAt.name(), ValueType::DateTime),
 		(SystemColumn::UpdatedAt.name(), ValueType::DateTime),
 		(SystemColumn::Time.name(), ValueType::DateTime),
-	]);
+	])
+}
+
+fn one_row(v: f64, ts_nanos: i64) -> Vec<Row> {
+	let layout = input_layout();
 	let stamp = Value::DateTime(DateTime::from_nanos(ts_nanos));
-	let rows = rows_of(
+	rows_of(
 		&layout,
 		vec![vec![
 			("v", Value::float64(v)),
@@ -96,8 +99,7 @@ fn one_row(v: f64, ts_nanos: i64) -> RecordBatch {
 			(SystemColumn::UpdatedAt.name(), stamp.clone()),
 			(SystemColumn::Time.name(), stamp),
 		]],
-	);
-	batch_of(&layout, &rows)
+	)
 }
 
 fn commit_flow_pending(engine: &TestEngine, txn: &mut DeferredTransaction) {
@@ -147,7 +149,7 @@ fn a_view_insert_and_a_cached_update_and_remove_make_no_store_read() {
 		Diff::remove(one_row(2.0, 5_000)),
 	] {
 		let mut txn = engine.flow_txn().clock_millis(0).deferred();
-		sink.apply(&mut txn, change(diff)).unwrap();
+		sink.apply(&mut txn, &input_layout(), change(diff)).unwrap();
 		assert_eq!(txn.storage_counts, StorageCounts::default());
 		commit_flow_pending(&engine, &mut txn);
 	}
@@ -161,6 +163,7 @@ fn update_preserves_created_at_from_the_operator_cache_and_falls_back_after_rebu
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	sink.apply(
 		&mut txn,
+		&input_layout(),
 		Change::from_flow(
 			OperatorId(1),
 			ChangeVersion::from(CommitVersion(1)),
@@ -175,6 +178,7 @@ fn update_preserves_created_at_from_the_operator_cache_and_falls_back_after_rebu
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	sink.apply(
 		&mut txn,
+		&input_layout(),
 		Change::from_flow(
 			OperatorId(1),
 			ChangeVersion::from(CommitVersion(2)),
@@ -192,6 +196,7 @@ fn update_preserves_created_at_from_the_operator_cache_and_falls_back_after_rebu
 	let mut txn = engine.flow_txn().clock_millis(0).deferred();
 	rebuilt.apply(
 		&mut txn,
+		&input_layout(),
 		Change::from_flow(
 			OperatorId(1),
 			ChangeVersion::from(CommitVersion(3)),

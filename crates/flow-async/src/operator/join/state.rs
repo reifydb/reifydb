@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::value_type::ValueType;
+
 use crate::operator::join::store::Store;
 
 pub(crate) struct JoinState {
@@ -9,10 +11,10 @@ pub(crate) struct JoinState {
 }
 
 impl JoinState {
-	pub(crate) fn new() -> Self {
+	pub(crate) fn new(left: Vec<(String, ValueType)>, right: Vec<(String, ValueType)>) -> Self {
 		Self {
-			left: Store::new(JoinSide::Left),
-			right: Store::new(JoinSide::Right),
+			left: Store::new(JoinSide::Left, left),
+			right: Store::new(JoinSide::Right, right),
 		}
 	}
 }
