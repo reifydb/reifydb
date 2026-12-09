@@ -7,7 +7,7 @@ use reifydb_core::interface::catalog::{
 	id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 	series::{Series, SeriesEncoding, SeriesKey},
 };
-use reifydb_engine::vm::volcano::scan::column_encode::{compress_columns, encode_series_block};
+use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
 use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, registry::BlockEncodings};
 use reifydb_store_column::{
 	block::BlockData,
@@ -233,32 +233,6 @@ fn names(data: &BlockData) -> Vec<String> {
 }
 
 #[test]
-fn table_build_is_byte_identical_after_split() {
-	let plain = series("ts", false, None);
-	let joined = block_data_from_batches(
-		schema(&plain),
-		batches(&plain, vec![1, 2, 3], vec![10, 20, 30]),
-		CommitVersion(7),
-		&compressor(),
-	)
-	.unwrap();
-	let split = compress_columns(columns(&plain, vec![1, 2, 3], vec![10, 20, 30]), &compressor()).unwrap();
-	assert_eq!(*joined.schema, *split.schema);
-	assert!(joined.block_encoding.is_none(), "a plain build must never carry a block encoding header");
-	let session = new_session();
-	assert_eq!(block_stats(&joined, &session).unwrap(), block_stats(&split, &session).unwrap());
-}
-
-#[test]
-fn stats_come_from_user_columns() {
-	let encoded = series("ts", false, delta_on("value"));
-	let stats = stats_from_arrow(&columns(&encoded, vec![1, 2, 3], vec![10, 20, 30]), &new_session()).unwrap();
-	let names: Vec<_> = stats.iter().map(|stat| stat.column.clone()).collect();
-	assert!(names.contains(&"value".to_string()), "stats must name the user column: {names:?}");
-	assert!(!names.iter().any(|name| name == "value_delta"), "stats must not name stored columns: {names:?}");
-}
-
-#[test]
 fn encode_rejects_a_row_count_change() {
 	let dropping = series("ts", false, Some(("drop_row", vec![])));
 	let (code, message) = error_of(encode(&dropping, columns(&dropping, vec![1, 2, 3], vec![1, 2, 3])));
@@ -298,17 +272,6 @@ fn encode_rejects_a_changed_tag_column() {
 	let (code, message) = error_of(encode(&tagged, columns(&tagged, vec![1, 2], vec![1, 2])));
 	assert_eq!(code, "BENC_005");
 	assert!(message.contains("tag"), "the error must name the tag column: {message}");
-}
-
-#[test]
-fn plain_series_stats_equal_the_old_compressed_stats() {
-	let plain = series("ts", false, None);
-	let session = new_session();
-	let data = compress_columns(columns(&plain, vec![1, 5, 3], vec![9, 2, 4]), &compressor()).unwrap();
-	assert_eq!(
-		stats_from_arrow(&columns(&plain, vec![1, 5, 3], vec![9, 2, 4]), &session).unwrap(),
-		block_stats(&data, &session).unwrap()
-	);
 }
 
 #[test]

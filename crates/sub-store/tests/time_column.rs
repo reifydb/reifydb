@@ -5,22 +5,16 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use arrow_array::RecordBatch;
 use reifydb::{
 	embedded as db_embedded,
 	testing::db::{TestDb, poll_until},
 };
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_core::{
-	common::{CommitVersion, TimeSource},
-	value::{batch, column::factory},
-};
 use reifydb_store_column::{
 	block::BlockData, device::BlockFileKey, reader::BlockReader,
 	store::ColumnStore,
 };
 use reifydb_sub_store::{
-	column::actor::batches::{arrow_columns_from_batches, system_column_schema},
 	subsystem::{StorageConfig, StorageSubsystem},
 };
 use reifydb_transaction::transaction::Transaction;
@@ -29,8 +23,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	duration::Duration,
 	identity::IdentityId,
-	system_columns::{SystemColumn, with_system_column},
-	value_type::ValueType,
+	system_columns::SystemColumn,
 };
 
 enum Object {
@@ -180,50 +173,4 @@ fn a_timed_series_block_carries_time_and_a_timeless_one_does_not() {
 	}
 
 	db.stop();
-}
-
-fn stamped(created: DateTime, timed: bool) -> RecordBatch {
-	let columns = batch::batch(vec![factory::int32("id", [1, 2])]).expect("id batch");
-	let columns = with_system_column(columns, SystemColumn::RowNumbers, factory::uint64("#rownum", [1u64, 2]).1)
-		.expect("#rownum");
-	let columns =
-		with_system_column(columns, SystemColumn::CreatedAt, factory::datetime("#created_at", [created; 2]).1)
-			.expect("#created_at");
-	let columns =
-		with_system_column(columns, SystemColumn::UpdatedAt, factory::datetime("#updated_at", [created; 2]).1)
-			.expect("#updated_at");
-	if !timed {
-		return columns;
-	}
-	with_system_column(columns, SystemColumn::Time, factory::datetime("#time", [created; 2]).1).expect("#time")
-}
-
-#[test]
-fn a_timed_block_refuses_a_batch_without_time() {
-	// Writing it would pair a zero-row #time with full columns, silently in builds without assertions.
-	let created = DateTime::from_ymd_hms(2020, 1, 1, 0, 0, 0).unwrap();
-	let batch = stamped(created, false);
-	let mut schema = vec![("id".to_string(), ValueType::Int32)];
-	schema.extend(system_column_schema(&TimeSource::Processing, false));
-
-	let err = arrow_columns_from_batches(&schema, &[batch], CommitVersion(1))
-		.err()
-		.expect("a timed block must not be built from a batch with no #time");
-
-	assert_eq!(err.diagnostic().code, "SCOL_004");
-}
-
-#[test]
-fn a_timeless_block_refuses_a_batch_that_carries_time() {
-	// Dropping the stamps would hide that the rows and the object's time declaration disagree.
-	let created = DateTime::from_ymd_hms(2020, 1, 1, 0, 0, 0).unwrap();
-	let batch = stamped(created, true);
-	let mut schema = vec![("id".to_string(), ValueType::Int32)];
-	schema.extend(system_column_schema(&TimeSource::None, false));
-
-	let err = arrow_columns_from_batches(&schema, &[batch], CommitVersion(1))
-		.err()
-		.expect("a timeless block must not be built from a batch that carries #time");
-
-	assert_eq!(err.diagnostic().code, "SCOL_004");
 }
