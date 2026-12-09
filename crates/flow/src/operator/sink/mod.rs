@@ -21,7 +21,7 @@ use reifydb_core::{
 	internal_error,
 	value::{
 		batch::empty_batch,
-		column::{cast::cast_column_data, factory::from_one, write::check_digest_write},
+		column::{cast::cast_scalar, write::check_digest_write_type},
 	},
 };
 use reifydb_evaluate::{expression::context::EvalContext, stack::SymbolTable};
@@ -32,7 +32,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
 	value::{
-		Value, column_view::ColumnView, datetime::DateTime, identity::IdentityId, partition::Partition,
+		Value, datetime::DateTime, identity::IdentityId, partition::Partition,
 		row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType,
 	},
 };
@@ -254,12 +254,10 @@ fn coerce_value(ctx: &mut EvalContext<'_>, value: Value, column: &CatalogColumn)
 		Value::DictionaryId(_) if column.dictionary_id.is_some() => return Ok(value),
 		_ => {}
 	}
-	let (field, array) = from_one(&column.name, value);
-	let source = ColumnView::try_from((&array, field.as_ref()))?;
-	check_digest_write(&source, &target, Fragment::internal(&column.name))?;
+	let fragment = Fragment::internal(&column.name);
+	check_digest_write_type(&value.get_type(), &target, &fragment)?;
 	ctx.target = Some(TargetColumn::of_column(None, column));
-	let (field, array) = cast_column_data(&*ctx, &source, target, Fragment::internal(&column.name))?;
-	Ok(ColumnView::try_from((&array, field.as_ref()))?.get_value(0))
+	cast_scalar(&*ctx, value, target, &fragment)
 }
 
 pub fn encode_rows(

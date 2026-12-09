@@ -10,14 +10,14 @@ use reifydb_core::{
 		evaluate::TargetColumn,
 		resolved::column::ResolvedColumn,
 	},
-	value::column::{cast::cast_column_data, factory::from_one, write::check_digest_write},
+	value::column::{cast::cast_scalar, write::check_digest_write_type},
 };
 use reifydb_evaluate::expression::eval::loses_scale;
 use reifydb_rql::query::QueryPlan;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 use crate::{
@@ -97,17 +97,13 @@ pub(crate) fn coerce_value_to_column_type(
 		};
 	}
 
-	let temp_column = from_one("value", value.clone());
-	let temp_column_data = ColumnView::try_from(&temp_column)?;
 	let value_str = value.to_string();
 
 	let base = eval_context_from_query(ctx);
 	let mut eval_ctx = base.with_eval_empty();
 	eval_ctx.target = Some(TargetColumn::Resolved(column));
-	check_digest_write(&temp_column_data, &target, || Fragment::internal(&value_str))?;
-	let coerced_column = cast_column_data(&eval_ctx, &temp_column_data, target, || Fragment::internal(&value_str))?;
-
-	Ok(ColumnView::try_from(&coerced_column)?.get_value(0))
+	check_digest_write_type(&value.get_type(), &target, || Fragment::internal(&value_str))?;
+	cast_scalar(&eval_ctx, value, target, &|| Fragment::internal(&value_str))
 }
 
 pub(crate) fn series_key(series: &Series, value: &Value) -> Result<Option<u64>, ValueError> {
