@@ -123,10 +123,6 @@ impl Tree {
 		bind(expression, layout, ctx)
 	}
 
-	pub(crate) fn field(&self) -> &FieldRef {
-		&self.root.field
-	}
-
 	pub fn name(&self) -> &str {
 		self.root.field.name()
 	}
