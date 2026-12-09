@@ -193,13 +193,13 @@ describe('per-tick subscription opening', () => {
         // Subscribing first would hold both the old and the new server subscription during a params change.
         const {client, store} = perTick();
         const order: string[] = [];
-        const subscribe = client.subscribe.bind(client);
-        const unsubscribe = client.unsubscribe.bind(client);
-        client.subscribe = subscriptions => {
+        const subscribe = client.ephemeralSubscribe.bind(client);
+        const unsubscribe = client.ephemeralUnsubscribe.bind(client);
+        client.ephemeralSubscribe = subscriptions => {
             order.push('subscribe');
             return subscribe(subscriptions);
         };
-        client.unsubscribe = ephemeralSubscriptionIds => {
+        client.ephemeralUnsubscribe = ephemeralSubscriptionIds => {
             order.push('unsubscribe');
             return unsubscribe(ephemeralSubscriptionIds);
         };

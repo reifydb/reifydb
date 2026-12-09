@@ -57,7 +57,7 @@ fn ephemeral_subscribed_lists_each_index_with_its_own_id() {
 }
 
 #[test]
-fn a_ephemeral_subscription_closed_push_names_only_its_subscription() {
+fn an_ephemeral_subscription_closed_push_names_only_its_subscription() {
 	assert_eq!(
 		parsed(&ServerPush::ephemeral_subscription_closed("7", None).to_json()),
 		json!({"type": "EphemeralSubscriptionClosed", "payload": {"ephemeral_subscription_id": "7"}})
@@ -65,7 +65,7 @@ fn a_ephemeral_subscription_closed_push_names_only_its_subscription() {
 }
 
 #[test]
-fn a_ephemeral_subscription_closed_push_carries_its_reason() {
+fn an_ephemeral_subscription_closed_push_carries_its_reason() {
 	let reason = Diagnostic {
 		code: "ESUBS_005".to_string(),
 		rql: None,

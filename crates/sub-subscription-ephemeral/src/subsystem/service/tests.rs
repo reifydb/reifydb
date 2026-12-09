@@ -288,7 +288,7 @@ impl Actor for RecordingWorker {
 }
 
 #[test]
-fn a_ephemeral_subscribe_racing_an_overtaken_terminate_ends_live_or_terminated_never_dead() {
+fn an_ephemeral_subscribe_racing_an_overtaken_terminate_ends_live_or_terminated_never_dead() {
 	let t = TestEngine::new();
 	let spawner = t.inner().spawner();
 	let flows: Arc<Mutex<BTreeSet<FlowId>>> = Arc::new(Mutex::new(BTreeSet::new()));

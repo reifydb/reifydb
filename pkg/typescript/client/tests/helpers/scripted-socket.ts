@@ -48,7 +48,7 @@ export class ScriptedSocket {
 
     ackEphemeralSubscribeEntries(subscriptions: {index: number; ephemeral_subscription_id: string}[]): void {
         const request = this.requests('EphemeralSubscriptionSubscribe').pop();
-        this.receive({id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: {ephemeral_subscriptions}});
+        this.receive({id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: {ephemeral_subscriptions: subscriptions}});
     }
 
     ackEphemeralUnsubscribe(): void {

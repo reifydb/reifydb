@@ -190,7 +190,7 @@ describe('edit status page flow', () => {
     const id = await createStatusPage(db, identity, 'acme', 'Acme', [alpha])
     const refused: StoreClient = {
       ...client,
-      subscribe: async (subscriptions) => {
+      ephemeralSubscribe: async (subscriptions) => {
         if (subscriptions.some((subscription) => subscription.rql === monitors.rql)) {
           throw new Error('monitors subscription refused')
         }

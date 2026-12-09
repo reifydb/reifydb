@@ -6,8 +6,8 @@ use reifydb_value::error::ValueError;
 use serde_json::{Value, from_str};
 
 use crate::{
-	ChangePayload, ErrResponse, FrameChange, Response, ResponseMeta, ResponsePayload, WireEphemeralSubscribeItem,
-	WireChangePayload, changes::frames_to_changes, ephemeral_subscription::EphemeralSubscribeItem,
+	ChangePayload, ErrResponse, FrameChange, Response, ResponseMeta, ResponsePayload, WireChangePayload,
+	WireEphemeralSubscribeItem, changes::frames_to_changes, ephemeral_subscription::EphemeralSubscribeItem,
 	ephemeral_subscription_options_to_wire, error::ClientError, ws::client::ClientResponse,
 };
 

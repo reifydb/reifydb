@@ -25,7 +25,7 @@ fn ephemeral_subscription_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSub
 }
 
 #[test]
-fn dropping_a_ephemeral_subscription_leaves_a_views_operator_state_intact() {
+fn dropping_an_ephemeral_subscription_leaves_a_views_operator_state_intact() {
 	// A view's operators and a subscription's both number from 1, so an unsubscribe that drops state by operator id
 	// alone resets the view's limit.
 	let timeout = Duration::from_seconds_const(10);

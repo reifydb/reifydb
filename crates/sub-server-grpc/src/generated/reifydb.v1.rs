@@ -123,7 +123,7 @@ pub mod ephemeral_subscription_event {
     #[derive(Clone, PartialEq, ::prost::Oneof)]
     pub enum Event {
         #[prost(message, tag = "1")]
-        Subscribed(super::SubscribedEvent),
+        EphemeralSubscribed(super::EphemeralSubscribedEvent),
         #[prost(message, tag = "2")]
         Change(super::ChangeEvent),
         #[prost(message, tag = "3")]
@@ -131,12 +131,12 @@ pub mod ephemeral_subscription_event {
     }
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
-pub struct SubscribedEvent {
+pub struct EphemeralSubscribedEvent {
     #[prost(message, repeated, tag = "1")]
-    pub ephemeral_subscriptions: ::prost::alloc::vec::Vec<SubscribedItem>,
+    pub ephemeral_subscriptions: ::prost::alloc::vec::Vec<EphemeralSubscribedItem>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct SubscribedItem {
+pub struct EphemeralSubscribedItem {
     #[prost(uint32, tag = "1")]
     pub index: u32,
     #[prost(string, tag = "2")]

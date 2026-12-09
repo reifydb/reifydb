@@ -59,7 +59,7 @@ describe('WebSocket enums', () => {
         expect(frames[frames.length - 1][0]).toEqual({ got: 'doing', same: true, other: false });
     }, 10000);
 
-    it('a_ephemeral_subscription_delivers_enum_names_for_inserts_and_updates', async () => {
+    it('an_ephemeral_subscription_delivers_enum_names_for_inserts_and_updates', async () => {
         // A live client reads the same status column a query gives; a tag column would leave it empty.
         const ns = await enumTable('enum_sub');
         const shape = Shape.object({ id: Shape.float64(), status: Shape.utf8() });

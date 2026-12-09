@@ -55,8 +55,8 @@ function socketAnswering(code: string, message: string) {
     query: vi.fn(reply),
     command: vi.fn(reply),
     admin: vi.fn(reply),
-    subscribe: vi.fn(reply),
-    unsubscribe: vi.fn(reply),
+    ephemeralSubscribe: vi.fn(reply),
+    ephemeralUnsubscribe: vi.fn(reply),
     disconnect: vi.fn(async () => undefined),
   }
 }
@@ -101,7 +101,7 @@ describe('a websocket auth error', () => {
     const socket = socketAnswering('AUTH_REQUIRED', 'Authentication required')
     socket.query.mockResolvedValue([[{ id: 'user-1', name: 'user@example.com', kind: 'user' }]])
     let refuse: (err: Error) => void = () => undefined
-    socket.subscribe.mockImplementation(
+    socket.ephemeralSubscribe.mockImplementation(
       () =>
         new Promise<unknown>((_, reject) => {
           refuse = reject
@@ -119,7 +119,7 @@ describe('a websocket auth error', () => {
       expect.any(String),
       expect.objectContaining({ token: 'rejected-token' }),
     )
-    expect(socket.subscribe).toHaveBeenCalled()
+    expect(socket.ephemeralSubscribe).toHaveBeenCalled()
     expect(await screen.findByTitle('Signed in')).toBeInTheDocument()
     expect(screen.queryByTitle('user@example.com')).not.toBeInTheDocument()
   })
@@ -132,7 +132,7 @@ describe('a websocket auth error', () => {
     renderLayout()
 
     expect(await screen.findByText('monitors error')).toBeInTheDocument()
-    expect(socket.subscribe).toHaveBeenCalled()
+    expect(socket.ephemeralSubscribe).toHaveBeenCalled()
     expect(signOut).not.toHaveBeenCalled()
     expect(socket.disconnect).not.toHaveBeenCalled()
   })
@@ -175,7 +175,7 @@ function refusedAfterMe(me: { id: string; name: string; kind: string }) {
   const socket = socketAnswering('AUTH_REQUIRED', 'Authentication required')
   socket.query.mockResolvedValue([[me]])
   let refuse: (err: Error) => void = () => undefined
-  socket.subscribe.mockImplementation(
+  socket.ephemeralSubscribe.mockImplementation(
     () =>
       new Promise<unknown>((_, reject) => {
         refuse = reject
@@ -187,7 +187,7 @@ function refusedAfterMe(me: { id: string; name: string; kind: string }) {
 function pendingSocket(me: { id: string; name: string; kind: string }) {
   const socket = socketAnswering('AUTH_REQUIRED', 'Authentication required')
   socket.query.mockResolvedValue([[me]])
-  socket.subscribe.mockImplementation(() => new Promise<unknown>(() => undefined))
+  socket.ephemeralSubscribe.mockImplementation(() => new Promise<unknown>(() => undefined))
   return socket
 }
 
@@ -483,7 +483,7 @@ class ScriptedSocket {
       index,
       ephemeral_subscription_id: `server-${index}`,
     }))
-    this.receive({ id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: { ephemeral_subscriptions } })
+    this.receive({ id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: { ephemeral_subscriptions: subscriptions } })
   }
 
   refuseBatch(code: string) {

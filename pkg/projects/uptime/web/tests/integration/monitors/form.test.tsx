@@ -116,8 +116,8 @@ describe('a create error the command runner did not record', () => {
       query: pending,
       command,
       admin: pending,
-      unsubscribe: async () => undefined,
-      subscribe: async (subscriptions) => {
+      ephemeralUnsubscribe: async () => undefined,
+      ephemeralSubscribe: async (subscriptions) => {
         const item = subscriptions.find((subscription) => subscription.rql === regions.rql)
         if (!item) return pending()
         ;(item.callbacks as EphemeralSubscriptionCallbacks<{ id: string; label: string }>).onInsert?.([

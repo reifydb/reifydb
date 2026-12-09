@@ -442,7 +442,7 @@ impl WsEphemeralSubscription {
 		&self.ephemeral_subscription_id
 	}
 
-	pub async fn recv(&mut self) -> Option<ChangePayload> {
+	pub async fn ephemeral_recv(&mut self) -> Option<ChangePayload> {
 		self.change_rx.recv().await
 	}
 }

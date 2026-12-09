@@ -240,7 +240,7 @@ fn another_stream_cannot_ephemeral_unsubscribe_a_call_it_does_not_own() {
 		});
 		request.metadata_mut().insert("authorization", "Bearer mysecrettoken".parse().unwrap());
 		let mut stream = owner.ephemeral_subscription_subscribe(request).await.unwrap().into_inner();
-		let Some(ephemeral_subscription_event::Event::Subscribed(subscribed)) =
+		let Some(ephemeral_subscription_event::Event::EphemeralSubscribed(subscribed)) =
 			stream.message().await.unwrap().and_then(|event| event.event)
 		else {
 			panic!("the owner's subscribe must be acknowledged first");

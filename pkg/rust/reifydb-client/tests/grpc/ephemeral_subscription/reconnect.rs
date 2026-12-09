@@ -289,7 +289,7 @@ fn backoff_is_exponential_then_attempts_are_exhausted() {
 		proxy.kill();
 
 		// recv() drives the reconnect attempts; all fail while paused, so the stream ends.
-		let ended = sub.recv().await;
+		let ended = sub.ephemeral_recv().await;
 		let elapsed = start.elapsed();
 		assert!(ended.is_none(), "recv() ends once reconnection is abandoned");
 		assert!(fired_within(&mut discon_rx, 1000).await, "on_disconnect fires when the stream drops");

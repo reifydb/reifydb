@@ -47,7 +47,7 @@ function build(): Db {
         'create deferred view app::v { id: int32, val: int32 } as { from app::t map { id, val } }',
         // Root subscribes without one, but any other identity is denied by SESSION_001 until a
         // session policy grants it, which is what the identity test below depends on.
-        'create session policy allow_ephemeral_subscribe { subscription: { filter { true } } }',
+        'create session policy allow_ephemeral_subscribe { ephemeral_subscription: { filter { true } } }',
         'create table policy app_t_all on app::t { from: { filter { true } }, insert: { filter { true } } }',
         'create view policy app_v_all on app::v { from: { filter { true } } }',
       ],

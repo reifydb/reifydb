@@ -54,7 +54,7 @@ impl StreamReader {
 						Some(ephemeral_subscription_event::Event::EphemeralSubscriptionClosed(closed)) => {
 							self.routes.lock().await.remove(&closed.ephemeral_subscription_id);
 						}
-						Some(ephemeral_subscription_event::Event::Subscribed(_)) | None => {}
+						Some(ephemeral_subscription_event::Event::EphemeralSubscribed(_)) | None => {}
 					},
 					Ok(None) => break None,
 					Err(status) => break Some(status_to_error(status)),

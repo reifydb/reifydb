@@ -470,7 +470,7 @@ async fn test_single_ephemeral_subscription_honors_linger() {
 }
 
 #[tokio::test]
-async fn a_ephemeral_subscription_honors_throttle() {
+async fn an_ephemeral_subscription_honors_throttle() {
 	let (mock, registry, connection_id, sink, mut push_rx) = registry_with_sink();
 
 	let sub = EphemeralSubscriptionId(22);

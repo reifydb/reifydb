@@ -153,7 +153,7 @@ fn an_ephemeral_unsubscribe_that_cannot_unregister_its_subscriptions_fails() {
 }
 
 #[test]
-fn a_ephemeral_subscribe_whose_stream_closed_fails_when_it_cannot_unregister() {
+fn an_ephemeral_subscribe_whose_stream_closed_fails_when_it_cannot_unregister() {
 	// A rollback the engine could not apply must never hide behind the stream-closed client error.
 	let engine = TestEngine::new();
 	let host = TestHost::new(&engine);

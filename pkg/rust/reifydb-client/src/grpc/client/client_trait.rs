@@ -17,8 +17,8 @@ impl ClientEphemeralSubscription for GrpcEphemeralSubscriptionAdapter {
 		self.inner.ephemeral_subscription_id()
 	}
 
-	async fn recv(&mut self) -> Option<ChangePayload> {
-		let change = self.inner.recv().await?;
+	async fn ephemeral_recv(&mut self) -> Option<ChangePayload> {
+		let change = self.inner.ephemeral_recv().await?;
 		Some(ChangePayload {
 			ephemeral_subscription_id: self.inner.ephemeral_subscription_id().to_string(),
 			content_type: "application/vnd.reifydb.grpc".to_string(),

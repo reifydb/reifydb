@@ -12,7 +12,7 @@ use crate::{
 #[async_trait]
 pub trait EphemeralSubscription: Send {
 	fn ephemeral_subscription_id(&self) -> &str;
-	async fn recv(&mut self) -> Option<ChangePayload>;
+	async fn ephemeral_recv(&mut self) -> Option<ChangePayload>;
 }
 
 #[async_trait]

@@ -13,8 +13,8 @@ use tonic::Status;
 use tracing::warn;
 
 use crate::generated::{
-	ChangeEntry, ChangeEvent, EphemeralSubscriptionClosedEvent, EphemeralSubscriptionEvent, SubscribedEvent,
-	SubscribedItem, ephemeral_subscription_event,
+	ChangeEntry, ChangeEvent, EphemeralSubscribedEvent, EphemeralSubscribedItem, EphemeralSubscriptionClosedEvent,
+	EphemeralSubscriptionEvent, ephemeral_subscription_event,
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -57,10 +57,10 @@ impl WireSink for GrpcWireSink {
 	}
 
 	fn send_ephemeral_subscribed(&self, ephemeral_subscriptions: &[EphemeralSubscribedEntry]) -> DeliveryResult {
-		self.send(ephemeral_subscription_event::Event::Subscribed(SubscribedEvent {
+		self.send(ephemeral_subscription_event::Event::EphemeralSubscribed(EphemeralSubscribedEvent {
 			ephemeral_subscriptions: ephemeral_subscriptions
 				.iter()
-				.map(|entry| SubscribedItem {
+				.map(|entry| EphemeralSubscribedItem {
 					index: entry.index as u32,
 					ephemeral_subscription_id: entry.ephemeral_subscription_id.to_string(),
 				})

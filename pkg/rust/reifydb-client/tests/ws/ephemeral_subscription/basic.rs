@@ -174,7 +174,7 @@ fn test_try_recv_empty() {
 			.unwrap()
 			.remove(0);
 
-		let result = timeout(Duration::from_milliseconds(50).unwrap().to_std(), sub.recv()).await;
+		let result = timeout(Duration::from_milliseconds(50).unwrap().to_std(), sub.ephemeral_recv()).await;
 		assert!(result.is_err(), "a fresh handle must have nothing to receive");
 
 		client.ephemeral_unsubscribe(&[sub.ephemeral_subscription_id()]).await.unwrap();

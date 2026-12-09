@@ -30,7 +30,7 @@ function fakeDb(calls: Call[], overrides: Partial<Db> = {}): Db {
     adminAs: unused,
     authenticate: unused,
     ephemeralSubscribeAs: unused,
-    unsubscribe: () => Promise.resolve(),
+    ephemeralUnsubscribe: () => Promise.resolve(),
     rootIdentity: () => 'root',
     tick: () => ({ envelopes: [], closed: [] }),
     caughtUp: () => Promise.resolve({ envelopes: [], closed: [] }),
@@ -80,7 +80,7 @@ describe('storeClient', () => {
     // A per-id loop would cost one native round trip per subscription instead of one per release.
     const unsubscribed: string[][] = []
     const db = fakeDb([], {
-      unsubscribe: (ephemeralSubscriptionIds) => {
+      ephemeralUnsubscribe: (ephemeralSubscriptionIds) => {
         unsubscribed.push(ephemeralSubscriptionIds)
         return Promise.resolve()
       },

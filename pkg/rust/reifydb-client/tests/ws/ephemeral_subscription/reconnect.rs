@@ -242,7 +242,7 @@ fn backoff_is_exponential_then_attempts_are_exhausted() {
 		assert!(fired_within(&mut discon_rx, 5000).await, "on_disconnect fires when the socket drops");
 
 		// Once attempts are exhausted the connection task ends and recv() reports end-of-stream.
-		let ended = sub.recv().await;
+		let ended = sub.ephemeral_recv().await;
 		let elapsed = start.elapsed();
 		assert!(ended.is_none(), "recv() ends after reconnection is abandoned");
 
@@ -283,7 +283,7 @@ fn explicit_disconnect_disables_reconnect() {
 
 		client.disconnect().await;
 
-		let ended = sub.recv().await;
+		let ended = sub.ephemeral_recv().await;
 		assert!(ended.is_none(), "recv() ends after an explicit disconnect");
 		assert!(
 			!fired_within(&mut recon_rx, 200).await,

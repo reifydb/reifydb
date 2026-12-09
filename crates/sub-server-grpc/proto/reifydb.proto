@@ -51,13 +51,13 @@ message EphemeralSubscriptionUnsubscribeRequest { repeated string ephemeral_subs
 message EphemeralSubscriptionUnsubscribeResponse { repeated string ephemeral_subscription_ids = 1; }
 message EphemeralSubscriptionEvent {
   oneof event {
-    SubscribedEvent subscribed = 1;
+    EphemeralSubscribedEvent ephemeral_subscribed = 1;
     ChangeEvent change = 2;
     EphemeralSubscriptionClosedEvent ephemeral_subscription_closed = 3;
   }
 }
-message SubscribedEvent { repeated SubscribedItem ephemeral_subscriptions = 1; }
-message SubscribedItem { uint32 index = 1; string ephemeral_subscription_id = 2; }
+message EphemeralSubscribedEvent { repeated EphemeralSubscribedItem ephemeral_subscriptions = 1; }
+message EphemeralSubscribedItem { uint32 index = 1; string ephemeral_subscription_id = 2; }
 message ChangeEvent { repeated ChangeEntry entries = 1; }
 message ChangeEntry { string ephemeral_subscription_id = 1; bytes rbcf = 2; }
 message EphemeralSubscriptionClosedEvent { string ephemeral_subscription_id = 1; }

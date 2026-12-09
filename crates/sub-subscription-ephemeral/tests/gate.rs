@@ -92,7 +92,7 @@ fn wait_for_consumer_caught_up(db: &TestDb) {
 }
 
 #[test]
-fn a_ephemeral_subscription_without_hydration_delivers_only_rows_after_registration() {
+fn an_ephemeral_subscription_without_hydration_delivers_only_rows_after_registration() {
 	// A gate below the seeding version lets the pre-existing row reach the store once the consumer catches up.
 	let db = make_db();
 	db.command("INSERT app::t [{id: 1}]");
@@ -109,7 +109,7 @@ fn a_ephemeral_subscription_without_hydration_delivers_only_rows_after_registrat
 }
 
 #[test]
-fn a_ephemeral_subscription_with_hydration_delivers_every_row_once_across_the_hand_off() {
+fn an_ephemeral_subscription_with_hydration_delivers_every_row_once_across_the_hand_off() {
 	// A row at or below the snapshot must arrive only in it and a later row only live, or one is lost or doubled.
 	let db = make_db();
 	db.command("INSERT app::t [{id: 1}]");

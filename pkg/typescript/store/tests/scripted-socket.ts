@@ -44,7 +44,7 @@ export class ScriptedSocket {
         const subscriptions = ephemeralSubscriptionIds
             .map((ephemeral_subscription_id, index) => ({index, ephemeral_subscription_id}))
             .filter(subscription => subscription.ephemeral_subscription_id !== null);
-        this.receive({id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: {ephemeral_subscriptions}});
+        this.receive({id: request.id, type: 'EphemeralSubscriptionSubscribed', payload: {ephemeral_subscriptions: subscriptions}});
     }
 
     ackEphemeralUnsubscribe(ephemeralSubscriptionIds: string[]): void {

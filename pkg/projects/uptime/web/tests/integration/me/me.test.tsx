@@ -74,7 +74,7 @@ function refusal(code: string, message: string): ReifyError {
 
 function scriptedStore(query: StoreClient['query']): Store {
   const pending = () => new Promise<never>(() => undefined)
-  return new Store({ query, command: pending, admin: pending, subscribe: pending, unsubscribe: async () => undefined })
+  return new Store({ query, command: pending, admin: pending, ephemeralSubscribe: pending, ephemeralUnsubscribe: async () => undefined })
 }
 
 async function settle(ms: number) {

@@ -484,7 +484,7 @@ fn one_ephemeral_unsubscribe_frame_ends_every_listed_subscription_and_no_other()
 }
 
 #[test]
-fn a_ephemeral_subscribe_with_one_bad_query_opens_none() {
+fn an_ephemeral_subscribe_with_one_bad_query_opens_none() {
 	// Catches partial success, where the valid item stays open after the call as a whole was refused.
 	let runtime = Arc::new(Runtime::new().unwrap());
 	let _guard = runtime.enter();

@@ -46,7 +46,10 @@ pub async fn create_test_table(
 }
 
 pub async fn recv_with_timeout(sub: &mut GrpcEphemeralSubscription, timeout_ms: u64) -> Option<GrpcChange> {
-	timeout(Duration::from_milliseconds(timeout_ms as i64).unwrap().to_std(), sub.recv()).await.ok().flatten()
+	timeout(Duration::from_milliseconds(timeout_ms as i64).unwrap().to_std(), sub.ephemeral_recv())
+		.await
+		.ok()
+		.flatten()
 }
 
 pub fn find_column<'a>(frame: &'a Frame, name: &str) -> Option<ColumnView<'a>> {

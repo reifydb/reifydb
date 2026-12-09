@@ -16,8 +16,8 @@ impl ClientEphemeralSubscription for WsEphemeralSubscription {
 		WsEphemeralSubscription::ephemeral_subscription_id(self)
 	}
 
-	async fn recv(&mut self) -> Option<ChangePayload> {
-		WsEphemeralSubscription::recv(self).await
+	async fn ephemeral_recv(&mut self) -> Option<ChangePayload> {
+		WsEphemeralSubscription::ephemeral_recv(self).await
 	}
 }
 

@@ -33,7 +33,7 @@ export async function bridgeStore(
   const [row] = await queryRoot(db, identityByName, { name: user })
   const client = storeClient(db, { identity: row.id })
   vi.spyOn(client, 'command')
-  vi.spyOn(client, 'subscribe')
+  vi.spyOn(client, 'ephemeralSubscribe')
   return { store: new Store(client, { ...STORE_OPTIONS, ...overrides }), client, identity: row.id }
 }
 
@@ -53,7 +53,7 @@ export function refusingStore<P extends object | null>(
   const store = new Store(
     {
       ...client,
-      subscribe: async (subscriptions) => {
+      ephemeralSubscribe: async (subscriptions) => {
         const index = subscriptions.findIndex(
           (subscription) =>
             subscription.shape !== undefined &&
@@ -68,7 +68,7 @@ export function refusingStore<P extends object | null>(
         }, 0)
         return [...ephemeralSubscriptionIds.slice(0, index), placeholder, ...ephemeralSubscriptionIds.slice(index)]
       },
-      unsubscribe: (ephemeralSubscriptionIds) => {
+      ephemeralUnsubscribe: (ephemeralSubscriptionIds) => {
         const held = ephemeralSubscriptionIds.filter((ephemeralSubscriptionId) => ephemeralSubscriptionId !== placeholder)
         return held.length > 0 ? client.ephemeralUnsubscribe(held) : Promise.resolve()
       },

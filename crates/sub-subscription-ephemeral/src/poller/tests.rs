@@ -136,7 +136,7 @@ fn poll_all_terminates_an_overrun_ephemeral_subscription_and_stops_tracking_it()
 }
 
 #[test]
-fn poll_all_unregisters_a_ephemeral_subscription_whose_sink_disconnected() {
+fn poll_all_unregisters_an_ephemeral_subscription_whose_sink_disconnected() {
 	let (store, id, poller) = fixture(16, 100);
 	let delivery = RecordingDelivery::with_active(&[id]);
 	delivery.disconnected.store(true, Ordering::SeqCst);

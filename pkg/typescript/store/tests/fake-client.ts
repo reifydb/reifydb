@@ -63,13 +63,13 @@ export class FakeClient implements StoreClient {
         return promise.then(frames => asFrameResults<S>(frames));
     }
 
-    subscribe(subscriptions: EphemeralSubscribeItem[]): Promise<string[]> {
+    ephemeralSubscribe(subscriptions: EphemeralSubscribeItem[]): Promise<string[]> {
         const {promise, ...call} = deferred<string[]>();
         this.subscribes.push({subscriptions, ...call});
         return promise;
     }
 
-    unsubscribe(ephemeralSubscriptionIds: string[]): Promise<void> {
+    ephemeralUnsubscribe(ephemeralSubscriptionIds: string[]): Promise<void> {
         const {promise, ...call} = deferred<void>();
         this.unsubscribes.push({ephemeralSubscriptionIds, ...call});
         return promise;

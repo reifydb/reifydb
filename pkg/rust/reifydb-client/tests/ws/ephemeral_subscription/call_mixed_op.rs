@@ -6,7 +6,7 @@ use reifydb_client::{ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionCo
 use super::{EphemeralSubscriptionTestHarness, recv_with_timeout};
 
 #[test]
-fn a_ephemeral_subscription_entry_reports_per_frame_changes() {
+fn an_ephemeral_subscription_entry_reports_per_frame_changes() {
 	// Without the op riding the frame, a user column named `_op` would be read as the op.
 	EphemeralSubscriptionTestHarness::run(|ctx| async move {
 		let table = ctx.create_table("batch", "id: int32, name: utf8").await?;

@@ -96,7 +96,7 @@ fn a_lagged_ephemeral_subscription_accepts_no_further_batches() {
 }
 
 #[test]
-fn a_ephemeral_subscription_under_capacity_is_never_lagged() {
+fn an_ephemeral_subscription_under_capacity_is_never_lagged() {
 	let store = EphemeralSubscriptionStore::new(StoreCapacity::new(16));
 	let id = store.next_id();
 	store.register(id);

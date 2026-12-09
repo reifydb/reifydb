@@ -427,10 +427,11 @@ pub(crate) async fn consume_ephemeral_subscribed(
 	let first = stream.message().await.map_err(status_to_error)?.ok_or_else(|| {
 		ClientError::UnexpectedResponse("Stream closed before receiving subscription IDs".to_string())
 	})?;
-	let Some(ephemeral_subscription_event::Event::Subscribed(subscribed)) = first.event else {
-		return Err(
-			ClientError::UnexpectedResponse("Expected SubscribedEvent as first message".to_string()).into()
-		);
+	let Some(ephemeral_subscription_event::Event::EphemeralSubscribed(subscribed)) = first.event else {
+		return Err(ClientError::UnexpectedResponse(
+			"Expected EphemeralSubscribedEvent as first message".to_string(),
+		)
+		.into());
 	};
 	let mut acked = subscribed.ephemeral_subscriptions;
 	if acked.len() != expected {
@@ -456,7 +457,7 @@ impl GrpcEphemeralSubscription {
 		&self.ephemeral_subscription_id
 	}
 
-	pub async fn recv(&mut self) -> Option<GrpcChange> {
+	pub async fn ephemeral_recv(&mut self) -> Option<GrpcChange> {
 		match self.rx.recv().await? {
 			Ok(RawChangePayload::Rbcf(bytes)) => Some(change_from_rbcf(&bytes)),
 			Ok(RawChangePayload::Empty) => Some(to_grpc_change(Vec::new())),
@@ -464,7 +465,7 @@ impl GrpcEphemeralSubscription {
 		}
 	}
 
-	pub async fn recv_raw(&mut self) -> Result<Option<RawChangePayload>, ValueError> {
+	pub async fn ephemeral_recv_raw(&mut self) -> Result<Option<RawChangePayload>, ValueError> {
 		self.rx.recv().await.transpose()
 	}
 }

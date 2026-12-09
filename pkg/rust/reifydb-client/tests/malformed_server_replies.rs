@@ -157,7 +157,7 @@ async fn a_ws_change_cut_short_inside_an_entry_reaches_the_subscriber_as_a_decod
 	let item = EphemeralSubscribeItem::new("from test::t", EphemeralSubscriptionConfig::default());
 	let mut handles = client.ephemeral_subscribe(&[item]).await.unwrap();
 
-	let event = timeout(WAIT.to_std(), handles[0].recv()).await;
+	let event = timeout(WAIT.to_std(), handles[0].ephemeral_recv()).await;
 
 	assert!(
 		matches!(&event, Ok(Some(change)) if change.decode_error.is_some()),
@@ -185,15 +185,15 @@ async fn a_closed_ephemeral_subscription_ends_only_its_own_handle() {
 	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
 	let mut handles = client.ephemeral_subscribe(&items()).await.unwrap();
 
-	let first = timeout(WAIT.to_std(), handles[0].recv()).await;
-	let second = timeout(WAIT.to_std(), handles[1].recv()).await;
+	let first = timeout(WAIT.to_std(), handles[0].ephemeral_recv()).await;
+	let second = timeout(WAIT.to_std(), handles[1].ephemeral_recv()).await;
 
 	assert!(matches!(first, Ok(None)), "the closed handle must end, got {first:?}");
 	assert!(matches!(second, Ok(Some(_))), "its sibling must keep receiving, got {second:?}");
 }
 
 #[tokio::test]
-async fn a_ephemeral_subscribed_ack_missing_an_item_fails_the_call() {
+async fn an_ephemeral_subscribed_ack_missing_an_item_fails_the_call() {
 	// Accepting a short ack hands the caller a handle no server subscription stands behind.
 	let url = ws_server_sending(|id| vec![ephemeral_subscribed(id, &["s1"])]).await;
 	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();

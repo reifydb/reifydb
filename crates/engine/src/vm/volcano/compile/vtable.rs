@@ -180,9 +180,7 @@ fn compile_system_vtable(name: &str, context: &QueryContext) -> Option<VTables> 
 		"policies" => VTables::Policies(SystemPolicies::new()),
 		"migrations" => VTables::Migrations(SystemMigrations::new()),
 		"configs" => VTables::Configs(SystemConfigs::new(context.services.ioc.clone())),
-		"subscriptions" => {
-			VTables::Subscriptions(SystemSubscriptions::new(context.services.ioc.clone()))
-		}
+		"subscriptions" => VTables::Subscriptions(SystemSubscriptions::new(context.services.ioc.clone())),
 		_ => return None,
 	})
 }
@@ -293,9 +291,9 @@ fn compile_policy_vtable(name: &str) -> Option<VTables> {
 
 fn compile_ephemeral_subscription_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
 	Some(match name {
-		"ephemeral_positions" => VTables::EphemeralSubscriptionPositions(SystemEphemeralSubscriptionPositions::new(
-			context.services.ioc.clone(),
-		)),
+		"ephemeral_positions" => VTables::EphemeralSubscriptionPositions(
+			SystemEphemeralSubscriptionPositions::new(context.services.ioc.clone()),
+		),
 		_ => return None,
 	})
 }

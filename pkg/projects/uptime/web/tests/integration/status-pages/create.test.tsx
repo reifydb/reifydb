@@ -137,7 +137,7 @@ describe('create status page flow', () => {
     // A refused monitors subscription would otherwise leave the page spinning with nothing saying why.
     const refused: StoreClient = {
       ...client,
-      subscribe: async (subscriptions) => {
+      ephemeralSubscribe: async (subscriptions) => {
         if (subscriptions.some((subscription) => subscription.rql === monitors.rql)) {
           throw new Error('monitors subscription refused')
         }

@@ -103,7 +103,7 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
       identity ? db.commandAs(identity, rql, params, shapes) : db.commandRoot(rql, params, shapes),
     admin: (rql, params, shapes) =>
       identity ? db.adminAs(identity, rql, params, shapes) : db.adminRoot(rql, params, shapes),
-    subscribe: (subscriptions) =>
+    ephemeralSubscribe: (subscriptions) =>
       alone(async () => {
         if (subscriptions.length === 0) throw new Error('subscribe requires at least one subscription')
         const ephemeralSubscriptionIds = await db.ephemeralSubscribeAs(
@@ -123,7 +123,7 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
         await reachCaughtUp()
         return ephemeralSubscriptionIds
       }),
-    unsubscribe: async (ephemeralSubscriptionIds) => {
+    ephemeralUnsubscribe: async (ephemeralSubscriptionIds) => {
       for (const ephemeralSubscriptionId of ephemeralSubscriptionIds) targets.delete(ephemeralSubscriptionId)
       await db.ephemeralUnsubscribe(ephemeralSubscriptionIds)
     },

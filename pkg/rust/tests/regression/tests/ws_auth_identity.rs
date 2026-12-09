@@ -54,7 +54,7 @@ fn failed_auth_must_not_ephemeral_subscribe_as_root() {
 			return 0;
 		};
 
-		match timeout(Duration::from_seconds_const(3).to_std(), subs[0].recv()).await {
+		match timeout(Duration::from_seconds_const(3).to_std(), subs[0].ephemeral_recv()).await {
 			Ok(Some(payload)) => payload.changes.iter().map(|c| c.frame.rows().count()).sum::<usize>(),
 			Ok(None) => 0,
 			Err(_) => 0,

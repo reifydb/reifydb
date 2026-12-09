@@ -90,7 +90,7 @@ where
 {
 	loop {
 		select! {
-			payload = remote_sub.inner.recv_raw() => {
+			payload = remote_sub.inner.ephemeral_recv_raw() => {
 				match payload? {
 					Some(payload) => {
 						if !sink(payload) {

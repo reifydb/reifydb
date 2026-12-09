@@ -49,7 +49,10 @@ pub async fn create_test_table(client: &WsClient, name: &str, columns: &[(&str, 
 }
 
 pub async fn recv_with_timeout(sub: &mut WsEphemeralSubscription, timeout_ms: u64) -> Option<ChangePayload> {
-	timeout(Duration::from_milliseconds(timeout_ms as i64).unwrap().to_std(), sub.recv()).await.ok().flatten()
+	timeout(Duration::from_milliseconds(timeout_ms as i64).unwrap().to_std(), sub.ephemeral_recv())
+		.await
+		.ok()
+		.flatten()
 }
 
 pub async fn recv_multiple_with_timeout(
@@ -66,7 +69,7 @@ pub async fn recv_multiple_with_timeout(
 			break;
 		}
 
-		match timeout(remaining, sub.recv()).await {
+		match timeout(remaining, sub.ephemeral_recv()).await {
 			Ok(Some(change)) => results.push(change),
 			Ok(None) => break,
 			Err(_) => break,
