@@ -11,11 +11,10 @@ use arrow_buffer::NullBuffer;
 use ethnum::I256;
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
-	container::decimal_array::{
-		self, DECIMAL128_MAX_PRECISION, DecimalArray, DecimalView, decimal_at, unscaled_to_arrow,
-	},
+	container::decimal_array::{self, DecimalArray, DecimalView, decimal_at, unscaled_to_arrow},
 	decimal::{
 		Decimal,
+		unscaled::DECIMAL128_MAX_PRECISION,
 		widen::{integer_digits, widened_decimal},
 	},
 };

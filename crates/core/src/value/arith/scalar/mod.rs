@@ -19,7 +19,7 @@ use reifydb_value::{
 
 use crate::{
 	interface::catalog::property::ColumnSaturationStrategy,
-	value::column::arith::context::{ArithContext, Overflow},
+	value::arith::context::{ArithContext, Overflow},
 };
 
 enum Mode {

@@ -11,31 +11,26 @@ use reifydb_core::{
 		name::display_label,
 	},
 	interface::catalog::property::ColumnSaturationStrategy,
-	internal_error,
-	value::column::{
-		arith::{ArithOp, arith_target},
-		factory::typed_default,
-	},
+	value::arith::ArithOp,
 };
 use reifydb_value::{
-	error::{BinaryOp, LogicalOp, TypeError, ValueError},
+	error::{BinaryOp, LogicalOp, OperandCategory, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
 		value_type::{
 			ValueType,
-			field::{FieldType, from_field, to_field},
+			field::{FieldType, to_field},
 		},
 	},
 };
 
 use crate::{
-	expression::{compare::field_compare_target, logic::execute_logical_op, prefix::prefix_apply},
+	expression::compare::field_compare_target,
 	tree::{
 		Compare, Kind, Logic, Node,
-		bind::{Binder, bool_field, empty_of, logic_probe, typed_field},
-		cell::Shape,
-		eval::{arith::Arith, arith_kernel},
+		bind::{Binder, bool_field, typed_field},
+		eval::arith::{Arith, arith_type, prefix_type},
 	},
 };
 
@@ -61,6 +56,34 @@ pub(super) fn not_applicable(operator: BinaryOp, left: ValueType, right: ValueTy
 	.into()
 }
 
+fn logic_type(left: &Node, right: &Node, fragment: &Fragment, logical_op: LogicalOp) -> Result<(), ValueError> {
+	let operand = |node: &Node| match node.is_untyped() {
+		true => Ok(ValueType::Bool),
+		false => node.inner_type(),
+	};
+	let (left, right) = (operand(left)?, operand(right)?);
+	if left == ValueType::Bool && right == ValueType::Bool {
+		return Ok(());
+	}
+	let operand_category = if left.is_number() || right.is_number() {
+		OperandCategory::Number
+	} else if left == ValueType::Utf8 || right == ValueType::Utf8 {
+		OperandCategory::Text
+	} else if left.is_temporal() || right.is_temporal() {
+		OperandCategory::Temporal
+	} else if left.is_uuid() || right.is_uuid() {
+		OperandCategory::Uuid
+	} else {
+		unimplemented!("{} {:?} {}", left, logical_op, right);
+	};
+	Err(TypeError::LogicalOperatorNotApplicable {
+		operator: logical_op,
+		operand_category,
+		fragment: fragment.clone(),
+	}
+	.into())
+}
+
 impl Binder<'_, '_> {
 	pub(super) fn logical(
 		&mut self,
@@ -75,7 +98,7 @@ impl Binder<'_, '_> {
 			Logic::And => LogicalOp::And,
 			Logic::Or => LogicalOp::Or,
 		};
-		execute_logical_op(&logic_probe(&left), &logic_probe(&right), fragment, logical_op)?;
+		logic_type(&left, &right, fragment, logical_op)?;
 		let nullable = left.is_nullable() || right.is_nullable();
 		Ok(Node::new(
 			Kind::Logic {
@@ -91,7 +114,7 @@ impl Binder<'_, '_> {
 		let left = self.node(&xor.left)?;
 		let right = self.node(&xor.right)?;
 		let fragment = xor.full_fragment_owned();
-		execute_logical_op(&logic_probe(&left), &logic_probe(&right), &fragment, LogicalOp::Xor)?;
+		logic_type(&left, &right, &fragment, LogicalOp::Xor)?;
 		let nullable = left.is_nullable() || right.is_nullable();
 		Ok(Node::new(
 			Kind::Xor {
@@ -105,11 +128,7 @@ impl Binder<'_, '_> {
 	pub(super) fn not(&mut self, expression: &Expression, prefix: &PrefixExpression) -> Result<Node, ValueError> {
 		let inner = self.node(&prefix.expression)?;
 		if !inner.is_untyped() {
-			let fragment = prefix.full_fragment_owned();
-			prefix_apply(&empty_of(&inner.field), &prefix.operator, &fragment)?;
-			if let Some(value_type) = from_field(&inner.field)?.value_type {
-				prefix_apply(&typed_default("probe", value_type, 1), &prefix.operator, &fragment)?;
-			}
+			prefix_type(&prefix.operator, &inner.inner_type()?, &prefix.full_fragment_owned())?;
 		}
 		let nullable = inner.is_nullable();
 		Ok(Node::new(Kind::Not(Box::new(inner)), bool_field(display_label(expression).text(), nullable))?)
@@ -126,12 +145,11 @@ impl Binder<'_, '_> {
 			return Ok(inner.renamed(label.text())?);
 		}
 		let fragment = prefix.full_fragment_owned();
-		let (probe, _) = prefix_apply(&empty_of(&inner.field), &prefix.operator, &fragment)?;
-		let probe_type = match from_field(&probe)?.value_type {
-			Some(value_type) => value_type.inner_type().clone(),
-			None => return Err(internal_error!("operand {} has no value type", probe.name()).into()),
-		};
-		let field = typed_field(label.text(), probe_type, inner.is_nullable());
+		let field = typed_field(
+			label.text(),
+			prefix_type(&prefix.operator, &inner.inner_type()?, &fragment)?,
+			inner.is_nullable(),
+		);
 		Ok(Node::new(
 			Kind::Prefix {
 				operator: prefix.operator.clone(),
@@ -160,7 +178,7 @@ impl Binder<'_, '_> {
 			(false, true) => typed_field(name, left.inner_type()?, true),
 			(false, false) => typed_field(
 				name,
-				arith_target(op, left.inner_type()?, right.inner_type()?),
+				arith_type(op, left.inner_type()?, right.inner_type()?, &fragment)?,
 				left.is_nullable()
 					|| right.is_nullable() || matches!(
 					arith.saturation_policy(),
@@ -168,11 +186,7 @@ impl Binder<'_, '_> {
 				),
 			),
 		};
-		arith_kernel(op, &arith, &empty_of(&left.field), &empty_of(&right.field), &fragment)?;
-		let how = match Shape::of(&field)? {
-			Shape::Typed(declared) => Arith::bind(op, &left.shape, &right.shape, &declared),
-			_ => Arith::Kernel,
-		};
+		let how = Arith::bind(op, &left.shape, &right.shape)?;
 		Ok(Node::new(
 			Kind::Arith {
 				op,

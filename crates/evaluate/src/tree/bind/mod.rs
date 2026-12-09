@@ -8,7 +8,7 @@ mod operator;
 
 use std::sync::Arc;
 
-use arrow_array::{ArrayRef, new_empty_array};
+use arrow_array::ArrayRef;
 use arrow_schema::FieldRef;
 use reifydb_codec::row::view::{RowOverlayIndex, RowSlot};
 use reifydb_core::{
@@ -21,7 +21,7 @@ use reifydb_core::{
 		reference::{ColumnExpression, ParameterExpression, VariableExpression},
 	},
 	internal_error,
-	value::column::arith::ArithOp,
+	value::arith::ArithOp,
 };
 use reifydb_value::{
 	error,
@@ -98,10 +98,6 @@ impl Node {
 	}
 }
 
-fn empty_of(field: &FieldRef) -> (FieldRef, ArrayRef) {
-	(field.clone(), new_empty_array(field.data_type()))
-}
-
 fn base_type(field: &FieldRef) -> Result<ValueType, ValueError> {
 	Ok(match from_field(field)?.value_type {
 		Some(ValueType::Option(inner)) => *inner,
@@ -146,13 +142,6 @@ fn none_bool(name: &str) -> Result<Node, ValueError> {
 		}),
 		bool_field(name, true),
 	)
-}
-
-fn logic_probe(node: &Node) -> (FieldRef, ArrayRef) {
-	if node.is_untyped() {
-		return empty_of(&bool_field("none", true));
-	}
-	empty_of(&Arc::new(node.field.as_ref().clone().with_nullable(false)))
 }
 
 impl Binder<'_, '_> {

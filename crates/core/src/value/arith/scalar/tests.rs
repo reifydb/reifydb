@@ -3,7 +3,7 @@
 
 use reifydb_value::fragment::Fragment;
 
-use crate::value::column::arith::context::ArithContext;
+use crate::value::arith::context::ArithContext;
 
 #[test]
 fn test_add() {

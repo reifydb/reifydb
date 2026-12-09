@@ -62,6 +62,34 @@ impl Shape {
 	}
 }
 
+pub(crate) fn conforms(shape: &Shape, value: &Value) -> Result<(), ValueError> {
+	match (shape, value) {
+		(
+			_,
+			Value::None {
+				..
+			},
+		)
+		| (Shape::Any(_), _)
+		| (Shape::Enum(_), Value::Enum(_) | Value::Utf8(_)) => Ok(()),
+		(Shape::Untyped, value) => Err(internal_error!(
+			"an untyped none expression answered a value of type {}",
+			value.get_type()
+		)),
+		(Shape::Enum(_), value) => {
+			Err(internal_error!("an enum expression answered a value of type {}", value.get_type()))
+		}
+		(Shape::Typed(inner), value) => match discriminant(&value.get_type()) == discriminant(inner) {
+			true => Ok(()),
+			false => Err(internal_error!(
+				"an expression of type {} answered a value of type {}",
+				inner,
+				value.get_type()
+			)),
+		},
+	}
+}
+
 pub(crate) enum Sink {
 	Untyped(usize),
 	Enum(Vec<Option<String>>),

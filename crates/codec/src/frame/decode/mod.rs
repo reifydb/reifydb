@@ -7,6 +7,7 @@ mod varlen;
 
 use std::{str, sync::Arc};
 
+use postcard::{from_bytes, to_allocvec};
 use reifydb_value::{
 	encoding::LeBytes,
 	error::ValueError,
@@ -331,7 +332,7 @@ pub(crate) fn decoded_column(
 	};
 	let present = |value: Value| match (value, &value_type) {
 		(Value::Utf8(variant), ValueType::Enum(r#enum)) => Value::Enum(EnumVariant::new(r#enum.clone(), variant)),
-		(value, _) if any_cells => Value::from_any_cell(value, declared_type.as_ref()),
+		(value, _) if any_cells => Value::from_any_cell(reloaded_any_cell(&value), declared_type.as_ref()),
 		(value, _) => value,
 	};
 	let values = cells
@@ -350,6 +351,11 @@ pub(crate) fn decoded_column(
 		..FieldType::default()
 	};
 	Ok((name.to_string(), field_type, values))
+}
+
+fn reloaded_any_cell(value: &Value) -> Value {
+	let stored = to_allocvec(value).expect("postcard serialization of a Value is total");
+	from_bytes(&stored).unwrap_or_else(|error| panic!("corrupt Any row {stored:02x?}: {error}"))
 }
 
 fn decode_enum_name(extra: &[u8]) -> Result<(String, &[u8]), DecodeError> {

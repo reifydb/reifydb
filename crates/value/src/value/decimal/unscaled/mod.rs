@@ -21,6 +21,8 @@ const POWERS: [I256; DIGITS + 1] = {
 	table
 };
 
+pub const DECIMAL128_MAX_PRECISION: u8 = 38;
+
 pub const BEYOND_MAX: I256 = POWERS[DIGITS];
 
 pub const MAX: I256 = minus_one(BEYOND_MAX);

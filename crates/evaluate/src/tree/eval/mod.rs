@@ -11,10 +11,6 @@ use reifydb_core::{
 	internal_error,
 	value::{
 		cast::{cast_scalar, convert::TargetConvert},
-		column::arith::{
-			ArithOp, add::add_columns, context::ArithContext, div::div_columns, mul::mul_columns,
-			rem::rem_columns, sub::sub_columns,
-		},
 	},
 };
 use reifydb_routine_abi::{context::FunctionContext, value_call::call_value};
@@ -34,11 +30,10 @@ use crate::{
 			wrap_cast_error,
 		},
 		logic::execute_logical_op,
-		prefix::prefix_apply,
 	},
 	tree::{
 		Call, Compare, Kind, Logic, Members, Node, Tree,
-		cell::{Shape, cell, target_value, value_at},
+		cell::{Shape, cell, conforms, target_value, value_at},
 		eval::{
 			arith::{compare_whole, prefix_value},
 			compare::{compare_error, compare_kernel, compare_texts, compare_values, member_of},
@@ -49,33 +44,6 @@ use crate::{
 impl Tree {
 	pub fn eval(&self, row: &Row, statement: &StatementContext) -> Result<Value, ValueError> {
 		self.root.eval(row, statement)
-	}
-}
-
-pub(crate) fn arith_kernel(
-	op: ArithOp,
-	arith: &ArithContext,
-	left: &(FieldRef, ArrayRef),
-	right: &(FieldRef, ArrayRef),
-	fragment: &Fragment,
-) -> Result<(FieldRef, ArrayRef), ValueError> {
-	let fragment = || fragment.clone();
-	match op {
-		ArithOp::Add => add_columns(arith, left, right, fragment),
-		ArithOp::Sub => sub_columns(arith, left, right, fragment),
-		ArithOp::Mul => mul_columns(arith, left, right, fragment),
-		ArithOp::Div => div_columns(arith, left, right, fragment),
-		ArithOp::Rem => rem_columns(arith, left, right, fragment),
-	}
-}
-
-#[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
-pub(crate) fn assert_declared(what: &str, fragment: &Fragment, answered: &FieldRef, declared: &FieldRef) {
-	reifydb_assertions! {
-		let answered = reifydb_value::value::value_type::field::from_field(answered)
-			.expect("an expression field always carries a parsable type")
-			.value_type;
-		assert_declared_type(what, fragment, answered.as_ref(), declared);
 	}
 }
 
@@ -183,25 +151,7 @@ impl Node {
 			} => {
 				let left_value = left.eval(row, statement)?;
 				let right_value = right.eval(row, statement)?;
-				let direct = how.eval(
-					arith,
-					*op,
-					(&left_value, &left.shape),
-					(&right_value, &right.shape),
-					fragment,
-				)?;
-				if let Some(value) = direct {
-					return Ok(value);
-				}
-				let column = arith_kernel(
-					*op,
-					arith,
-					&cell(&left.shape, &left.field, left_value)?,
-					&cell(&right.shape, &right.field, right_value)?,
-					fragment,
-				)?;
-				assert_declared("arithmetic", fragment, &column.0, &self.field);
-				value_at(&column)
+				how.eval(arith, *op, (&left_value, &left.shape), (&right_value, &right.shape), fragment)
 			}
 			Kind::Prefix {
 				operator,
@@ -209,13 +159,9 @@ impl Node {
 				fragment,
 			} => {
 				let value = inner.eval(row, statement)?;
-				if let Some(value) = prefix_value(operator, &value, &inner.shape, fragment)? {
-					return Ok(value);
-				}
-				let column =
-					prefix_apply(&cell(&inner.shape, &inner.field, value)?, operator, fragment)?;
-				assert_declared("prefix", fragment, &column.0, &self.field);
-				value_at(&column)
+				conforms(&inner.shape, &value)?;
+				prefix_value(operator, &value, &inner.shape, fragment)?
+					.ok_or_else(|| internal_error!("a prefix operator has no runtime form for {}", value.get_type()))
 			}
 			Kind::Not(inner) => Ok(match truth(&inner.eval(row, statement)?)? {
 				Some(value) => Value::Bool(!value),

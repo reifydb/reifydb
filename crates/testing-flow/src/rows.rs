@@ -9,7 +9,7 @@ use reifydb_core::value::rows::typed_column;
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::value::{
 	Value,
-	container::decimal_array::DECIMAL128_MAX_PRECISION,
+	decimal::unscaled::DECIMAL128_MAX_PRECISION,
 	enum_variant::EnumVariant,
 	value_type::{ValueType, field::FieldType},
 };

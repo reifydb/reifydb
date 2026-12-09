@@ -16,10 +16,13 @@ use ethnum::I256;
 use reifydb_core::{
 	error::CoreError,
 	internal_error,
-	value::column::{
-		arith::{family_digits, is_family, length_mismatch, option::is_all_none},
-		factory::none_typed,
-		nulls::split_nulls,
+	value::{
+		arith::{family_digits, is_family},
+		column::{
+			arith::{length_mismatch, option::is_all_none},
+			factory::none_typed,
+			nulls::split_nulls,
+		},
 	},
 };
 use reifydb_value::{
@@ -31,11 +34,14 @@ use reifydb_value::{
 		column_view::{ColumnView, ViewData},
 		constraint::{precision::Precision, scale::Scale},
 		container::{
-			decimal_array::{self, DECIMAL128_MAX_PRECISION, DecimalView, unscaled_from_arrow, unscaled_to_arrow},
+			decimal_array::{self, DecimalView, unscaled_from_arrow, unscaled_to_arrow},
 			fixed_array,
 			wide_int_array::{WideInt, wide_array, wides},
 		},
-		decimal::{Decimal, unscaled},
+		decimal::{
+			Decimal,
+			unscaled::{self, DECIMAL128_MAX_PRECISION},
+		},
 		into::IntoValue,
 		ordered_f64::OrderedF64,
 		value_type::{ValueType, field::from_field},

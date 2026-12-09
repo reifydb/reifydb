@@ -16,7 +16,7 @@ use reifydb_core::{
 	error::diagnostic::query::column_not_found,
 	expression::{Expression, compound::PrefixOperator, constant::AccessObjectExpression},
 	interface::{evaluate::TargetColumn, identifier::ColumnObject},
-	value::column::arith::{ArithOp, context::ArithContext},
+	value::arith::{ArithOp, context::ArithContext},
 };
 use reifydb_routine_abi::{Function, Prepared};
 use reifydb_runtime::context::RuntimeContext;

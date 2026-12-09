@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_schema::FieldRef;
 use reifydb_codec::row::view::{Row, RowSlot};
 use reifydb_core::{
 	expression::compound::PrefixOperator,
 	internal_error,
-	value::column::arith::{ArithOp, context::ArithContext},
+	value::arith::{ArithOp, context::ArithContext},
 };
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	value::{
-		Value,
 		decimal::Decimal,
 		is::IsNumber,
 		number::{
@@ -30,18 +28,13 @@ use reifydb_value::{
 
 use crate::tree::{
 	Node,
-	cell::{Shape, cell, value_at},
-	eval::{
-		arith::{Scalar, out_of_range},
-		arith_kernel, assert_declared,
-	},
+	eval::arith::{Scalar, out_of_range},
 	typed::{Eval, Typed, lower, native::Native},
 };
 
 enum Step<P> {
 	None,
 	Wide(P),
-	Answered(Value),
 }
 
 type Steps<P> = Box<dyn Fn(&Row) -> Result<Step<P>, ValueError> + Send + Sync>;
@@ -92,7 +85,7 @@ impl Operand for Decimal {
 			ValueType::Decimal {
 				precision,
 				scale,
-			} => typed.fits(precision.value(), scale.value()),
+			} => Some(typed.fits(precision.value(), scale.value()).unwrap_or_else(|| typed.clone())),
 			_ => None,
 		}
 	}
@@ -107,16 +100,6 @@ where
 	Box::new(move |row: &Row| match steps(row)? {
 		Step::None => Ok(None),
 		Step::Wide(wide) => convert(wide),
-		Step::Answered(Value::None {
-			..
-		}) => Ok(None),
-		Step::Answered(value) => match T::of(&value) {
-			Some(answered) => Ok(Some(answered)),
-			None => Err(internal_error!(
-				"an arithmetic kernel answered a value of type {}",
-				value.get_type()
-			)),
-		},
 	})
 }
 
@@ -205,42 +188,6 @@ impl Wide for Decimal {
 	}
 }
 
-struct Side {
-	shape: Shape,
-	field: FieldRef,
-	none: Value,
-}
-
-impl Side {
-	fn of(node: &Node) -> Self {
-		Self {
-			shape: node.shape.clone(),
-			field: node.field.clone(),
-			none: node.none.clone(),
-		}
-	}
-}
-
-struct Kernel {
-	op: ArithOp,
-	context: ArithContext,
-	fragment: Fragment,
-	left: Side,
-	right: Side,
-	field: FieldRef,
-}
-
-impl Kernel {
-	fn run(&self, left: Option<Value>, right: Option<Value>) -> Result<Value, ValueError> {
-		let left = cell(&self.left.shape, &self.left.field, left.unwrap_or_else(|| self.left.none.clone()))?;
-		let right =
-			cell(&self.right.shape, &self.right.field, right.unwrap_or_else(|| self.right.none.clone()))?;
-		let column = arith_kernel(self.op, &self.context, &left, &right, &self.fragment)?;
-		assert_declared("arithmetic", &self.fragment, &column.0, &self.field);
-		value_at(&column)
-	}
-}
-
 fn operand<O: Operand>(typed: &Option<O::Typed>, declared: &ValueType) -> Option<Option<O>> {
 	match typed {
 		None => Some(None),
@@ -249,7 +196,6 @@ fn operand<O: Operand>(typed: &Option<O::Typed>, declared: &ValueType) -> Option
 }
 
 fn pair<L, R>(
-	node: &Node,
 	op: ArithOp,
 	scalar: &Scalar,
 	(left, right): (&Node, &Node),
@@ -264,14 +210,7 @@ where
 {
 	let left_eval = L::Typed::unwrap(lower(left, slots)?)?;
 	let right_eval = R::Typed::unwrap(lower(right, slots)?)?;
-	let kernel = Kernel {
-		op,
-		context: context.clone(),
-		fragment: fragment.clone(),
-		left: Side::of(left),
-		right: Side::of(right),
-		field: node.field.clone(),
-	};
+	let (arith, lazy_fragment) = (context.clone(), fragment.clone());
 	let (left_declared, right_declared) = (scalar.left.clone(), scalar.right.clone());
 	let steps: Steps<<L as Promote<R>>::Output> = Box::new(move |row: &Row| {
 		let left = left_eval(row)?;
@@ -279,20 +218,18 @@ where
 		let (Some(left_operand), Some(right_operand)) =
 			(operand::<L>(&left, &left_declared), operand::<R>(&right, &right_declared))
 		else {
-			return Ok(Step::Answered(
-				kernel.run(left.map(Native::into_value), right.map(Native::into_value))?,
-			));
+			return Err(internal_error!("an arithmetic operand does not match its declared type"));
 		};
 		let (Some(left_operand), Some(right_operand)) = (left_operand, right_operand) else {
 			return Ok(Step::None);
 		};
-		let lazy = || kernel.fragment.clone();
+		let lazy = || lazy_fragment.clone();
 		let computed = match op {
-			ArithOp::Add => kernel.context.add(&left_operand, &right_operand, lazy)?,
-			ArithOp::Sub => kernel.context.sub(&left_operand, &right_operand, lazy)?,
-			ArithOp::Mul => kernel.context.mul(&left_operand, &right_operand, lazy)?,
-			ArithOp::Div => kernel.context.div(&left_operand, &right_operand, lazy)?,
-			ArithOp::Rem => kernel.context.remainder(&left_operand, &right_operand, lazy)?,
+			ArithOp::Add => arith.add(&left_operand, &right_operand, lazy)?,
+			ArithOp::Sub => arith.sub(&left_operand, &right_operand, lazy)?,
+			ArithOp::Mul => arith.mul(&left_operand, &right_operand, lazy)?,
+			ArithOp::Div => arith.div(&left_operand, &right_operand, lazy)?,
+			ArithOp::Rem => arith.remainder(&left_operand, &right_operand, lazy)?,
 		};
 		Ok(match computed {
 			Some(wide) => Step::Wide(wide),
@@ -318,7 +255,6 @@ macro_rules! pick_pair {
 }
 
 pub(super) fn arith(
-	node: &Node,
 	op: ArithOp,
 	scalar: &Scalar,
 	operands: (&Node, &Node),
@@ -329,7 +265,7 @@ pub(super) fn arith(
 	pick_pair!(
 		&scalar.left,
 		&scalar.right,
-		(node, op, scalar, operands, context, fragment, slots),
+		(op, scalar, operands, context, fragment, slots),
 		[
 			ValueType::Float32 => f32,
 			ValueType::Float64 => f64,

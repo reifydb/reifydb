@@ -11,10 +11,11 @@ use ethnum::I256;
 use crate::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
-	decimal::{Decimal, unscaled},
+	decimal::{
+		Decimal,
+		unscaled::{self, DECIMAL128_MAX_PRECISION},
+	},
 };
-
-pub const DECIMAL128_MAX_PRECISION: u8 = 38;
 
 #[derive(Clone, Debug)]
 pub enum DecimalArray {

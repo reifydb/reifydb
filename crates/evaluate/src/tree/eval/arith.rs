@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cmp::Ordering, mem::discriminant};
+use std::cmp::Ordering;
 
 use reifydb_core::{
+	error::CoreError,
 	expression::compound::PrefixOperator,
 	internal_error,
-	value::column::arith::{ArithOp, arith_target, context::ArithContext},
+	value::arith::{ArithOp, arith_target, context::ArithContext},
 };
 use reifydb_value::{
-	error::{BinaryOp, TypeError, ValueError},
+	error::{BinaryOp, LogicalOp, OperandCategory, TypeError, ValueError},
 	fragment::Fragment,
+	util::float_format::{format_f32, format_f64},
 	value::{
 		Value,
 		decimal::Decimal,
@@ -27,7 +29,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::tree::cell::Shape;
+use crate::tree::cell::{Shape, conforms};
 
 type Run = fn(
 	&ArithContext,
@@ -46,9 +48,13 @@ pub(crate) struct Scalar {
 }
 
 pub(crate) enum Arith {
-	Kernel,
 	Untyped,
 	Scalar(Scalar),
+	Duration,
+	Concat {
+		left: ValueType,
+		right: ValueType,
+	},
 }
 
 trait Operand: Sized {
@@ -110,7 +116,7 @@ impl Operand for Decimal {
 					precision,
 					scale,
 				},
-			) => value.fits(precision.value(), scale.value()),
+			) => Some(value.fits(precision.value(), scale.value()).unwrap_or_else(|| value.clone())),
 			_ => None,
 		}
 	}
@@ -284,36 +290,118 @@ fn run_of(left: &ValueType, right: &ValueType) -> Option<Run> {
 	])
 }
 
-fn passes(shape: &Shape, value: &Value) -> bool {
-	match (shape, value) {
-		(
-			_,
-			Value::None {
-				..
-			},
-		) => true,
-		(Shape::Typed(inner), value) => discriminant(&value.get_type()) == discriminant(inner),
-		_ => false,
+fn is_numeric(value_type: &ValueType) -> bool {
+	matches!(
+		value_type,
+		ValueType::Float32
+			| ValueType::Float64
+			| ValueType::Int8 | ValueType::Int16
+			| ValueType::Int32 | ValueType::Int64
+			| ValueType::Int128 | ValueType::Uint8
+			| ValueType::Uint16 | ValueType::Uint32
+			| ValueType::Uint64 | ValueType::Uint128
+			| ValueType::Decimal { .. }
+	)
+}
+
+fn promotes_to_text(value_type: &ValueType) -> bool {
+	matches!(
+		value_type,
+		ValueType::Bool
+			| ValueType::Float32
+			| ValueType::Float64
+			| ValueType::Int8 | ValueType::Int16
+			| ValueType::Int32 | ValueType::Int64
+			| ValueType::Int128 | ValueType::Uint8
+			| ValueType::Uint16 | ValueType::Uint32
+			| ValueType::Uint64 | ValueType::Uint128
+			| ValueType::Date | ValueType::DateTime
+			| ValueType::Time | ValueType::Duration
+			| ValueType::Uuid4 | ValueType::Uuid7
+			| ValueType::Blob
+			| ValueType::Decimal { .. }
+	)
+}
+
+fn binary_op(op: ArithOp) -> BinaryOp {
+	match op {
+		ArithOp::Add => BinaryOp::Add,
+		ArithOp::Sub => BinaryOp::Sub,
+		ArithOp::Mul => BinaryOp::Mul,
+		ArithOp::Div => BinaryOp::Div,
+		ArithOp::Rem => BinaryOp::Rem,
 	}
 }
 
+pub(crate) fn arith_type(
+	op: ArithOp,
+	left: ValueType,
+	right: ValueType,
+	fragment: &Fragment,
+) -> Result<ValueType, ValueError> {
+	let applies = match (op, &left, &right) {
+		_ if is_numeric(&left) && is_numeric(&right) => true,
+		(ArithOp::Add | ArithOp::Sub, ValueType::Duration, ValueType::Duration) => true,
+		(ArithOp::Add, ValueType::Utf8, ValueType::Utf8) => true,
+		(ArithOp::Add, ValueType::Utf8, other) | (ArithOp::Add, other, ValueType::Utf8) => {
+			promotes_to_text(other)
+		}
+		_ => false,
+	};
+	match applies {
+		true => Ok(arith_target(op, left, right)),
+		false => Err(TypeError::BinaryOperatorNotApplicable {
+			operator: binary_op(op),
+			left,
+			right,
+			fragment: fragment.clone(),
+		}
+		.into()),
+	}
+}
+
+fn text_of(value: &Value, declared: &ValueType) -> String {
+	match (value, declared) {
+		(Value::Float32(value), _) => format_f32(value.value()),
+		(Value::Float64(value), _) => format_f64(value.value()),
+		(
+			Value::Decimal(value),
+			ValueType::Decimal {
+				precision,
+				scale,
+			},
+		) => value.fits(precision.value(), scale.value()).unwrap_or_else(|| value.clone()).to_string(),
+		(value, _) => value.to_string(),
+	}
+}
+
+fn is_none(value: &Value) -> bool {
+	matches!(value, Value::None { .. })
+}
+
 impl Arith {
-	pub(crate) fn bind(op: ArithOp, left: &Shape, right: &Shape, declared: &ValueType) -> Self {
-		match (left, right) {
-			(Shape::Untyped, Shape::Typed(_)) | (Shape::Typed(_), Shape::Untyped) => Arith::Untyped,
-			(Shape::Typed(left), Shape::Typed(right)) => {
-				let target = arith_target(op, left.clone(), right.clone());
-				match run_of(left, right) {
-					Some(run) if &target == declared => Arith::Scalar(Scalar {
-						run,
-						left: left.clone(),
-						right: right.clone(),
-						target,
-					}),
-					_ => Arith::Kernel,
-				}
-			}
-			_ => Arith::Kernel,
+	pub(crate) fn bind(op: ArithOp, left: &Shape, right: &Shape) -> Result<Self, ValueError> {
+		let (Shape::Typed(left), Shape::Typed(right)) = (left, right) else {
+			return match matches!(left, Shape::Untyped) || matches!(right, Shape::Untyped) {
+				true => Ok(Arith::Untyped),
+				false => Err(internal_error!("arithmetic bound an operand that is not typed")),
+			};
+		};
+		if let Some(run) = run_of(left, right) {
+			return Ok(Arith::Scalar(Scalar {
+				run,
+				left: left.clone(),
+				right: right.clone(),
+				target: arith_target(op, left.clone(), right.clone()),
+			}));
+		}
+		match (op, left, right) {
+			(ArithOp::Add | ArithOp::Sub, ValueType::Duration, ValueType::Duration) => Ok(Arith::Duration),
+			(ArithOp::Add, ValueType::Utf8, _) | (ArithOp::Add, _, ValueType::Utf8) => Ok(Arith::Concat {
+				left: left.clone(),
+				right: right.clone(),
+			}),
+			_ => Err(internal_error!("arithmetic on {} and {} has no runtime form", left, right)),
 		}
 	}
 
@@ -324,20 +412,43 @@ impl Arith {
 		(left, left_shape): (&Value, &Shape),
 		(right, right_shape): (&Value, &Shape),
 		fragment: &Fragment,
-	) -> Result<Option<Value>, ValueError> {
+	) -> Result<Value, ValueError> {
+		conforms(left_shape, left)?;
+		conforms(right_shape, right)?;
+		if is_none(left) || is_none(right) {
+			return Ok(Value::none());
+		}
 		match self {
-			Arith::Kernel => Ok(None),
-			Arith::Untyped => {
-				Ok((passes(left_shape, left) && passes(right_shape, right)).then(Value::none))
-			}
-			Arith::Scalar(scalar) => (scalar.run)(
+			Arith::Untyped => Ok(Value::none()),
+			Arith::Scalar(scalar) => match (scalar.run)(
 				arith,
 				op,
 				(left, &scalar.left),
 				(right, &scalar.right),
 				&scalar.target,
 				fragment,
-			),
+			)? {
+				Some(value) => Ok(value),
+				None => Err(internal_error!(
+					"arithmetic on {} and {} answered no {}",
+					scalar.left,
+					scalar.right,
+					scalar.target
+				)),
+			},
+			Arith::Duration => match (op, left, right) {
+				(ArithOp::Add, Value::Duration(left), Value::Duration(right)) => {
+					left.try_add(*right).map(Value::Duration).map_err(|error| (*error).into())
+				}
+				(ArithOp::Sub, Value::Duration(left), Value::Duration(right)) => {
+					left.try_sub(*right).map(Value::Duration).map_err(|error| (*error).into())
+				}
+				_ => Err(internal_error!("a duration arithmetic read a value that is not a duration")),
+			},
+			Arith::Concat {
+				left: left_type,
+				right: right_type,
+			} => Ok(Value::Utf8(format!("{}{}", text_of(left, left_type), text_of(right, right_type)))),
 		}
 	}
 }
@@ -367,6 +478,81 @@ macro_rules! negate_unsigned {
 			false => Value::$variant((*$value as $signed).wrapping_neg()),
 		}
 	};
+}
+
+pub(crate) fn prefix_type(
+	operator: &PrefixOperator,
+	value_type: &ValueType,
+	fragment: &Fragment,
+) -> Result<ValueType, ValueError> {
+	let not = matches!(operator, PrefixOperator::Not(_));
+	let logical = |operand_category: OperandCategory| -> ValueError {
+		TypeError::LogicalOperatorNotApplicable {
+			operator: LogicalOp::Not,
+			operand_category,
+			fragment: fragment.clone(),
+		}
+		.into()
+	};
+	let frame = |message: String| -> ValueError {
+		CoreError::FrameError {
+			message,
+		}
+		.into()
+	};
+	let refuse = |category: Option<OperandCategory>, what: &str| -> ValueError {
+		match (not, category) {
+			(true, Some(category)) => logical(category),
+			(true, None) => frame(format!("Cannot apply NOT operator to {what}")),
+			(false, _) => frame(format!("Cannot apply arithmetic prefix operator to {what}")),
+		}
+	};
+	let signed = |signed: ValueType| match operator {
+		PrefixOperator::Minus(_) => Ok(signed),
+		PrefixOperator::Plus(_) => Ok(value_type.clone()),
+		PrefixOperator::Not(_) => Err(logical(OperandCategory::Number)),
+	};
+	match value_type {
+		ValueType::Option(inner) => prefix_type(operator, inner, fragment),
+		ValueType::Bool => match not {
+			true => Ok(ValueType::Bool),
+			false => Err(frame("Cannot apply arithmetic prefix operator to bool".to_string())),
+		},
+		ValueType::Float32
+		| ValueType::Float64
+		| ValueType::Int8
+		| ValueType::Int16
+		| ValueType::Int32
+		| ValueType::Int64
+		| ValueType::Int128
+		| ValueType::Decimal {
+			..
+		} => match not {
+			true => Err(logical(OperandCategory::Number)),
+			false => Ok(value_type.clone()),
+		},
+		ValueType::Uint8 => signed(ValueType::Int8),
+		ValueType::Uint16 => signed(ValueType::Int16),
+		ValueType::Uint32 => signed(ValueType::Int32),
+		ValueType::Uint64 => signed(ValueType::Int64),
+		ValueType::Uint128 => signed(ValueType::Int128),
+		ValueType::Utf8 | ValueType::Enum(_) => Err(refuse(Some(OperandCategory::Text), "text")),
+		ValueType::Date => Err(refuse(Some(OperandCategory::Temporal), "date")),
+		ValueType::DateTime => Err(refuse(Some(OperandCategory::Temporal), "datetime")),
+		ValueType::Time => Err(refuse(Some(OperandCategory::Temporal), "time")),
+		ValueType::Duration => Err(refuse(Some(OperandCategory::Temporal), "duration")),
+		ValueType::IdentityId => Err(refuse(Some(OperandCategory::Uuid), "identity id")),
+		ValueType::Uuid4 => Err(refuse(Some(OperandCategory::Uuid), "uuid4")),
+		ValueType::Uuid7 => Err(refuse(Some(OperandCategory::Uuid), "uuid7")),
+		ValueType::Blob => Err(refuse(None, "BLOB")),
+		ValueType::DictionaryId => Err(refuse(None, "DictionaryId type")),
+		ValueType::Digest {
+			..
+		} => Err(refuse(None, "Digest type")),
+		ValueType::Any | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_) => {
+			Err(refuse(None, "Any type"))
+		}
+	}
 }
 
 pub(crate) fn prefix_value(

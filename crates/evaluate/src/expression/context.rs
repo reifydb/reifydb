@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 use reifydb_core::{
 	interface::evaluate::TargetColumn,
-	value::column::arith::context::{ArithContext, Overflow},
+	value::arith::context::{ArithContext, Overflow},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

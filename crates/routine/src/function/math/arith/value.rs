@@ -3,7 +3,7 @@
 
 use reifydb_core::{
 	internal_error,
-	value::column::arith::{
+	value::arith::{
 		ArithOp, arith_target,
 		context::{ArithContext, Overflow},
 	},

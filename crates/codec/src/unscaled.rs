@@ -4,8 +4,10 @@
 use ethnum::I256;
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
-	container::decimal_array::DECIMAL128_MAX_PRECISION,
-	decimal::{Decimal, unscaled::digits},
+	decimal::{
+		Decimal,
+		unscaled::{DECIMAL128_MAX_PRECISION, digits},
+	},
 	value_type::ValueType,
 };
 

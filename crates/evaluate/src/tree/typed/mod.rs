@@ -134,7 +134,7 @@ fn lower(node: &Node, slots: &[RowSlot]) -> Option<Typed> {
 			right,
 			arith: context,
 			fragment,
-		} => arith(node, *op, scalar, (left, right), context, fragment, slots),
+		} => arith(*op, scalar, (left, right), context, fragment, slots),
 		Kind::Prefix {
 			operator: operator @ (PrefixOperator::Minus(_) | PrefixOperator::Plus(_)),
 			inner,
