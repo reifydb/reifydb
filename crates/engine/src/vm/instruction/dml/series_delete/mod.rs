@@ -269,10 +269,15 @@ fn drive_series_delete_input(
 	let found: Vec<_> = candidates
 		.into_iter()
 		.zip(txn.get(&candidate_keys)?)
-		.filter_map(|((key, partition, key_value, row_number), pre_entry)| {
-			pre_entry.map(|pre_entry| (key, pre_entry.bytes, partition, key_value, row_number))
+		.map(|((key, partition, key_value, row_number), pre_entry)| match pre_entry {
+			Some(pre_entry) => Ok((key, pre_entry.bytes, partition, key_value, row_number)),
+			None => Err(ValueError::from(EngineError::SeriesRowSealed {
+				series: series.name.clone(),
+				column: series.key.column().to_string(),
+				key: series.key_from_u64(key_value).to_string(),
+			})),
 		})
-		.collect();
+		.collect::<Result<_, _>>()?;
 	let committed_rows = if found.is_empty() {
 		Vec::new()
 	} else {

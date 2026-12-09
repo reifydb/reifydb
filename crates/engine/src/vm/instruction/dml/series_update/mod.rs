@@ -279,7 +279,12 @@ fn run_series_update(
 	let mut pres = Vec::with_capacity(input.len());
 	for (row, (mut builder, pre)) in builders.into_iter().zip(old_rows).enumerate() {
 		let Some(pre) = pre else {
-			continue;
+			return Err(EngineError::SeriesRowSealed {
+				series: series.name.clone(),
+				column: series.key.column().to_string(),
+				key: series.key_from_u64(keys[row]).to_string(),
+			}
+			.into());
 		};
 		let pre = pre.bytes;
 		let old_created_at = EncodedSeriesRow::view(&pre).created_at();

@@ -122,6 +122,13 @@ pub enum EngineError {
 		fragment: Fragment,
 	},
 
+	#[error("row `{column}` = {key} of series `{series}` is sealed")]
+	SeriesRowSealed {
+		series: String,
+		column: String,
+		key: String,
+	},
+
 	#[error(
 		"function `{name}` needs a declared return type: its body uses {reason}, which cannot be typed at compile"
 	)]
@@ -494,6 +501,25 @@ impl IntoDiagnostic for EngineError {
 					"an integer key is generated as the next key of its partition, and the partition of `{}` is made of the key itself; give `{}` on every row",
 					series, column
 				)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
+
+			EngineError::SeriesRowSealed {
+				series,
+				column,
+				key,
+			} => Diagnostic {
+				code: "SERIES_004".to_string(),
+				rql: None,
+				message: format!("row `{}` = {} of series `{}` is sealed", column, key, series),
+				column: None,
+				fragment: Fragment::None,
+				label: Some("sealed row".to_string()),
+				help: Some(
+					"sealed rows are read-only; narrow the filter to rows newer than the seal".to_string(),
+				),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,
