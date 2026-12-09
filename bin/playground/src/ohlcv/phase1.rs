@@ -4,23 +4,19 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb::{
-	Clock, ValueError,
-	arrow_array::{
-		ArrayRef,
-		cast::AsArray,
-		types::{Int64Type, UInt64Type},
-	},
+	Clock,
+	ValueError,
 	column::{
 		block::BlockData,
 		compress::{CompressionProfile, Compressor},
-		convert::{to_arrow, to_vortex},
 		device::BlockFileKey,
+		native::{ColumnWriter, column_values},
 		persist::serialize_block,
 		session::new_session,
 		store::ColumnStore,
 	},
 	core::value::column::factory,
-	value::value::value_type::field::from_field,
+	value::value::{Value, column_view::ColumnView, value_type::field::from_field},
 };
 
 use crate::{
@@ -99,19 +95,39 @@ pub fn solana_layouts(ds: &Dataset, cfg: &SolanaConfig) -> Vec<Layout> {
 	]
 }
 
-fn i64s(array: &ArrayRef) -> Vec<i64> {
-	array.as_primitive::<Int64Type>().values().to_vec()
+fn i64s(values: &[Value]) -> Vec<i64> {
+	values.iter()
+		.map(|value| match value {
+			Value::Int64(v) => *v,
+			other => panic!("expected an int64 cell, got {other:?}"),
+		})
+		.collect()
 }
 
-fn u64s(array: &ArrayRef) -> Vec<u64> {
-	array.as_primitive::<UInt64Type>().values().to_vec()
+fn u64s(values: &[Value]) -> Vec<u64> {
+	values.iter()
+		.map(|value| match value {
+			Value::Uint64(v) => *v,
+			other => panic!("expected a uint64 cell, got {other:?}"),
+		})
+		.collect()
 }
 
-fn by_name<'a>(names: &[String], arrays: &'a [ArrayRef], name: &str) -> &'a ArrayRef {
-	&arrays[names.iter().position(|n| n == name).expect("column present")]
+fn by_name<'a>(names: &[String], columns: &'a [Vec<Value>], name: &str) -> &'a [Value] {
+	&columns[names.iter().position(|n| n == name).expect("column present")]
 }
 
-fn verify_transform(ds: &Dataset, layout: &Layout, restored: &[Vec<ArrayRef>], names: &[String]) -> Result<(), String> {
+fn input_values(column: &Column) -> Vec<Value> {
+	let view = ColumnView::try_from(column).expect("factory columns have a view");
+	(0..view.len()).map(|row| view.get_value(row)).collect()
+}
+
+fn verify_transform(
+	ds: &Dataset,
+	layout: &Layout,
+	restored: &[Vec<Vec<Value>>],
+	names: &[String],
+) -> Result<(), String> {
 	let mut derived: Vec<Derived> = ds
 		.series
 		.iter()
@@ -174,7 +190,11 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 		for col in &cols {
 			let ty = value_type(col);
 			let field_type = from_field(&col.0).map_err(err)?;
-			let chunk = compressor.compress(ty.clone(), field_type, to_vortex(&session, col).map_err(err)?).map_err(err)?;
+			let mut writer = ColumnWriter::new(&field_type);
+			for value in input_values(col) {
+				writer.append_value(value).map_err(err)?;
+			}
+			let chunk = compressor.compress(ty.clone(), field_type, writer.finish()).map_err(err)?;
 			let single = BlockData::new(
 				Arc::new(vec![(col.0.name().to_string(), ty.clone(), false)]),
 				vec![chunk.clone()],
@@ -208,7 +228,7 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 		})
 		.collect::<Result<Vec<_>, String>>()?;
 
-	let mut restored: Vec<Vec<ArrayRef>> = Vec::with_capacity(handles.len());
+	let mut restored: Vec<Vec<Vec<Value>>> = Vec::with_capacity(handles.len());
 	let mut verified: Result<(), String> = Ok(());
 	for (b, handle) in handles.iter().enumerate() {
 		let data = handle.read(None).map_err(err)?;
@@ -217,12 +237,10 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 			if column.chunks.len() != 1 {
 				verified = Err(format!("block {b} column {name} has {} chunks", column.chunks.len()));
 			}
-			let (_, array) =
-				to_arrow(&session, name, &column.field_type, column.chunks[0].clone()).map_err(err)?;
-			arrays.push(array);
+			arrays.push(column_values(&column.chunks[0], &column.field_type, &session).map_err(err)?);
 		}
-		for (input, array) in inputs[b].iter().zip(&arrays) {
-			if verified.is_ok() && input.1.as_ref() != array.as_ref() {
+		for (input, values) in inputs[b].iter().zip(&arrays) {
+			if verified.is_ok() && input_values(input) != *values {
 				verified = Err(format!("block {b} column {} differs after read-back", input.0.name()));
 			}
 		}
@@ -240,9 +258,9 @@ pub fn measure(ds: &Dataset, layout: &Layout, variant: Variant, profile: Compres
 		let start = clock.instant();
 		for handle in &handles {
 			let data = handle.read(None).map_err(err)?;
-			for ((name, _, _), column) in data.schema.iter().zip(&data.columns) {
+			for column in &data.columns {
 				for chunk in &column.chunks {
-					to_arrow(&session, name, &column.field_type, chunk.clone()).map_err(err)?;
+					column_values(chunk, &column.field_type, &session).map_err(err)?;
 				}
 			}
 		}

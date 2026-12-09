@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::value::column::factory;
-use reifydb_value::value::{Value, column_view::ColumnView};
+use reifydb_value::value::Value;
 
 use super::*;
 use crate::{
-	convert::{to_arrow, to_vortex},
+	native::{ColumnWriter, column_values},
 	session::new_session,
 };
 
+fn int32_array(values: &[i32]) -> ArrayRef {
+	let mut writer = ColumnWriter::new(&FieldType::from(ValueType::Int32));
+	for value in values {
+		writer.append_value(Value::Int32(*value)).unwrap();
+	}
+	writer.finish()
+}
+
 fn chunked_int32(parts: &[&[i32]]) -> ColumnChunks {
-	let session = new_session();
-	let chunks = parts.iter().map(|p| to_vortex(&session, &factory::int32("c", p.to_vec())).unwrap()).collect();
+	let chunks = parts.iter().map(|p| int32_array(p)).collect();
 	ColumnChunks::new(ValueType::Int32, false, FieldType::from(ValueType::Int32), chunks)
 }
 
@@ -85,8 +91,7 @@ impl ColumnChunks {
 	fn chunks_value_at(&self, mut idx: usize) -> Value {
 		for chunk in &self.chunks {
 			if idx < chunk.len() {
-				let column = to_arrow(&new_session(), "c", &self.field_type, chunk.clone()).unwrap();
-				return ColumnView::try_from(&column).unwrap().get_value(idx);
+				return column_values(chunk, &self.field_type, &new_session()).unwrap().swap_remove(idx);
 			}
 			idx -= chunk.len();
 		}

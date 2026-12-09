@@ -4,17 +4,11 @@
 use std::ops::Range;
 
 use reifydb::{
-	arrow_array::ArrayRef,
-	arrow_schema::FieldRef,
 	core::value::column::factory,
-	value::value::{
-		column_view::ColumnView,
-		constraint::{precision::Precision, scale::Scale},
-		datetime::DateTime,
-		decimal::Decimal,
-		value_type::ValueType,
-	},
+	value::value::{column_view::ColumnView, constraint::{precision::Precision, scale::Scale}, datetime::DateTime, decimal::Decimal, value_type::ValueType,},
 };
+use arrow_array::ArrayRef;
+use arrow_schema::FieldRef;
 
 use crate::{
 	equity,

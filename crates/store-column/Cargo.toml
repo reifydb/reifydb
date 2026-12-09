@@ -24,9 +24,6 @@ reifydb-core = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
 
-arrow-array = { workspace = true }
-arrow-buffer = { workspace = true }
-arrow-schema = { workspace = true }
 postcard = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
@@ -34,7 +31,6 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 vortex-alp = { workspace = true }
 vortex-array = { workspace = true }
-vortex-arrow = { workspace = true }
 vortex-btrblocks = { workspace = true }
 vortex-buffer = { workspace = true }
 vortex-datetime-parts = { workspace = true }
@@ -52,6 +48,9 @@ vortex-sparse = { workspace = true }
 vortex-zigzag = { workspace = true }
 
 [dev-dependencies]
+arrow-array = { workspace = true }
+arrow-buffer = { workspace = true }
+arrow-schema = { workspace = true }
 reifydb-core = { workspace = true, features = ["testing"] }
 reifydb-runtime = { workspace = true, features = ["testing"] }
 

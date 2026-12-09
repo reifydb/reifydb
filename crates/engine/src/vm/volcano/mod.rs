@@ -23,7 +23,6 @@ pub mod aggregate;
 pub mod append;
 pub mod apply;
 pub mod assert;
-pub mod border;
 pub mod changes;
 pub mod compile;
 pub mod distinct;

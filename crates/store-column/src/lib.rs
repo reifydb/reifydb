@@ -11,7 +11,6 @@ use reifydb_core::interface::version::{ComponentType, HasVersion, SystemVersion}
 pub mod block;
 pub mod bucket;
 pub mod compress;
-pub mod convert;
 pub mod device;
 pub mod error;
 pub mod native;

@@ -11,27 +11,21 @@ use std::{
 };
 
 use reifydb::{
-	Clock, Database, IdentityId, SqliteConfig, ValueError,
-	arrow_array::{
-		Array, ArrayRef,
-		cast::AsArray,
-		types::{Int64Type, TimestampNanosecondType, UInt32Type, UInt64Type},
-	},
-	arrow_schema::{DataType, TimeUnit},
-	column::{
-		block::BlockData, compress::CompressionProfile, convert::to_arrow, device::BlockFileKey,
-		persist::serialize_block, store::ColumnStore,
-	},
-	core::{
-		interface::catalog::column_block::{ColumnBlock, ColumnBlockSource},
-		value::batch::batch,
-	},
+	Clock,
+	Database,
+	IdentityId,
+	SqliteConfig,
+	ValueError,
+	column::{block::BlockData, compress::CompressionProfile, device::BlockFileKey, native::column_values, persist::serialize_block, store::ColumnStore,},
+	core::{interface::catalog::column_block::{ColumnBlock, ColumnBlockSource}, value::batch::batch,},
 	routine::abi::value_call::collect_batch,
 	embedded,
 	sub_store::subsystem::StorageConfig,
 	transaction::transaction::Transaction,
-	value::{params::Params, value::duration::Duration},
+	value::{params::Params, value::{Value, duration::Duration}},
 };
+use arrow_array::{Array, ArrayRef, cast::AsArray, types::{Int64Type, TimestampNanosecondType, UInt32Type, UInt64Type},};
+use arrow_schema::{DataType, TimeUnit};
 
 use crate::{
 	data::{Column, Dataset, RowRef, Variant, columns},
@@ -86,6 +80,18 @@ fn as_i128(array: &ArrayRef) -> Result<Vec<i128>, String> {
 		}
 		other => return Err(format!("unexpected column type {other}")),
 	})
+}
+
+fn values_as_i128(values: &[Value]) -> Result<Vec<i128>, String> {
+	values.iter()
+		.map(|value| match value {
+			Value::Int64(v) => Ok(*v as i128),
+			Value::Uint64(v) => Ok(*v as i128),
+			Value::Uint32(v) => Ok(*v as i128),
+			Value::DateTime(v) => Ok(v.to_nanos() as i128),
+			other => Err(format!("unexpected column value {other:?}")),
+		})
+		.collect()
 }
 
 fn to_rows(columns: &[Vec<i128>]) -> Vec<Box<[i128]>> {
@@ -318,9 +324,8 @@ pub fn measure(ds: &Dataset, run: &Run, profile: CompressionProfile) -> Result<R
 				&& let Some(c) = names.iter().position(|n| n == name)
 			{
 				for chunk in &column.chunks {
-					let (_, array) = to_arrow(&session, name, &column.field_type, chunk.clone())
-						.map_err(err)?;
-					stored[c].extend(as_i128(&array)?);
+					let values = column_values(chunk, &column.field_type, &session).map_err(err)?;
+					stored[c].extend(values_as_i128(&values)?);
 				}
 			}
 		}

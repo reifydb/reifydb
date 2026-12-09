@@ -356,7 +356,6 @@ arrow-string = { version = "=59.3.0" }
 arrow-ord = { version = "=59.3.0" }
 vortex-alp = { version = "=0.86.1" }
 vortex-array = { version = "=0.86.1" }
-vortex-arrow = { version = "=0.86.1" }
 vortex-btrblocks = { version = "=0.86.1" }
 vortex-buffer = { version = "=0.86.1" }
 vortex-datetime-parts = { version = "=0.86.1" }
@@ -365,7 +364,6 @@ vortex-error = { version = "=0.86.1" }
 vortex-fastlanes = { version = "=0.86.1" }
 vortex-flatbuffers = { version = "=0.86.1" }
 vortex-fsst = { version = "=0.86.1" }
-vortex-mask = { version = "=0.86.1" }
 vortex-onpair = { version = "=0.86.1" }
 vortex-pco = { version = "=0.86.1" }
 vortex-runend = { version = "=0.86.1" }
