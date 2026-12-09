@@ -6,7 +6,6 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Query execution and processing engine for ReifyDB"
-autotests = false
 
 [lib]
 doctest = false
@@ -65,7 +64,3 @@ tokio = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }
-
-[[test]]
-name = "suite"
-path = "tests/suite.rs"

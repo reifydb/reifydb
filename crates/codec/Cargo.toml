@@ -39,31 +39,3 @@ reifydb-workspace-hack = { workspace = true }
 [dev-dependencies]
 reifydb-runtime = { workspace = true }
 serde_bytes = { workspace = true }
-
-[[test]]
-name = "primitive"
-path = "tests/primitive/mod.rs"
-
-[[test]]
-name = "frame"
-path = "tests/frame/mod.rs"
-
-[[test]]
-name = "key"
-path = "tests/key/mod.rs"
-
-[[test]]
-name = "row"
-path = "tests/row/mod.rs"
-
-[[test]]
-name = "value"
-path = "tests/value/mod.rs"
-
-[[test]]
-name = "json"
-path = "tests/json/mod.rs"
-
-[[test]]
-name = "tag"
-path = "tests/tag/mod.rs"

@@ -48,9 +48,5 @@ required-features = ["chaos"]
 name = "operator"
 path = "tests/operator/main.rs"
 
-[[test]]
-name = "sdk"
-path = "tests/sdk/main.rs"
-
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

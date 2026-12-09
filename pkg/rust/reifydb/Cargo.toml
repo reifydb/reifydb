@@ -130,20 +130,5 @@ sub_console = ["dep:reifydb-sub-console", "sub_server_ws"]
 server = ["sub_server_admin", "sub_server_grpc", "sub_server_http", "sub_server_otel", "sub_server_ws", "sub_tracing"]
 testing = ["reifydb-core/testing", "reifydb-engine/testing", "reifydb-transaction/testing", "sub_flow", "dep:reifydb-testing", "dep:reifydb-testing-chaos", "dep:reifydb-testing-flow", "dep:reifydb-testing-sdk", "dep:reifydb-test-harness"]
 
-[[test]]
-name = "testing_surface"
-path = "tests/testing_surface.rs"
-required-features = ["flow_testing"]
-
-[[test]]
-name = "ws_stream_acceptor"
-path = "tests/ws_stream_acceptor.rs"
-required-features = ["sub_server_ws", "sub_flow"]
-
-[[test]]
-name = "console"
-path = "tests/console.rs"
-required-features = ["sub_console"]
-
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

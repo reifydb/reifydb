@@ -50,20 +50,5 @@ thiserror = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-test-harness = { workspace = true, features = ["operator"] }
 
-[[test]]
-name = "extend"
-path = "tests/extend.rs"
-required-features = ["runtime"]
-
-[[test]]
-name = "filter"
-path = "tests/filter.rs"
-required-features = ["runtime"]
-
-[[test]]
-name = "map"
-path = "tests/map.rs"
-required-features = ["runtime"]
-
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

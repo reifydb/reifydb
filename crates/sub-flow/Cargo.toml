@@ -6,7 +6,6 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Flow subsystem for stream processing and data flows"
-autotests = false
 
 [lib]
 doctest = false
@@ -71,10 +70,6 @@ rand = { workspace = true }
 tracing-subscriber = { workspace = true }
 
 [[test]]
-name = "suite"
-path = "tests/suite.rs"
-
-[[test]]
 name = "chaos"
 path = "tests/chaos/main.rs"
 
@@ -85,7 +80,3 @@ path = "tests/chaos_regression.rs"
 [[test]]
 name = "operator"
 path = "tests/operator/main.rs"
-
-[[test]]
-name = "fd_cycle"
-path = "tests/fd_cycle.rs"
