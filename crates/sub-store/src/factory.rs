@@ -6,8 +6,6 @@ use std::path::PathBuf;
 #[cfg(feature = "column")]
 use std::sync::Arc;
 
-#[cfg(feature = "column")]
-use reifydb_core::event::{EventBus, transaction::PostCommitEvent};
 use reifydb_core::util::ioc::IocContainer;
 #[cfg(feature = "column")]
 use reifydb_engine::engine::StandardEngine;
@@ -21,12 +19,7 @@ use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_value::error::ValueError;
 
 #[cfg(feature = "column")]
-use crate::column::actor::{
-	series::SeriesMaterializationActor,
-	table::{TableChanges, TableMaterializationActor},
-};
-#[cfg(feature = "column")]
-use crate::subsystem::MaterializationActors;
+use crate::column::actor::series::SeriesMaterializationActor;
 use crate::subsystem::{StorageConfig, StorageSubsystem};
 
 pub struct StorageSubsystemFactory {
@@ -73,7 +66,6 @@ impl SubsystemFactory for StorageSubsystemFactory {
 	fn create(self: Box<Self>, ioc: &IocContainer) -> Result<Box<dyn Subsystem>, ValueError> {
 		let spawner = ioc.resolve::<ActorSpawner>()?;
 		let engine = ioc.resolve::<StandardEngine>()?;
-		let event_bus = ioc.resolve::<EventBus>()?;
 		let block_encodings = ioc.resolve::<BlockEncodings>()?;
 
 		let block_store = match self.column_store.clone() {
@@ -95,18 +87,6 @@ impl SubsystemFactory for StorageSubsystemFactory {
 
 		let compressor = || Compressor::with_profile(block_store.session().clone(), self.config.compression);
 
-		let table_changes = TableChanges::new();
-		event_bus.register::<PostCommitEvent, _>(table_changes.clone());
-
-		let table_actor = TableMaterializationActor::new(
-			engine.clone(),
-			block_store.clone(),
-			compressor(),
-			self.config.table_tick_interval,
-			table_changes,
-		);
-		let table = spawner.spawn_coordination("storage-materialize-table", table_actor);
-
 		let series_actor = SeriesMaterializationActor::new(
 			engine,
 			block_store.clone(),
@@ -120,13 +100,7 @@ impl SubsystemFactory for StorageSubsystemFactory {
 		);
 		let series = spawner.spawn_coordination("storage-materialize-series", series_actor);
 
-		Ok(Box::new(StorageSubsystem::new(
-			block_store,
-			Some(MaterializationActors {
-				table,
-				series,
-			}),
-		)))
+		Ok(Box::new(StorageSubsystem::new(block_store, Some(series))))
 	}
 
 	#[cfg(not(feature = "column"))]

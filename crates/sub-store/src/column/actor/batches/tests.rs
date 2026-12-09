@@ -9,9 +9,9 @@ use reifydb_core::interface::catalog::{
 	id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 	series::{Series, SeriesEncoding, SeriesKey},
 };
-use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
+use reifydb_engine::vm::volcano::scan::column_encode::{compress_columns, encode_series_block};
 use reifydb_extension::block_encoding::{BlockEncoding, BoundBlockEncoding, registry::BlockEncodings};
-use reifydb_store_column::session::new_session;
+use reifydb_store_column::{compress::Compressor, session::new_session};
 use reifydb_test_harness::block_encoding::{DELTA, DeltaEncoding};
 use reifydb_value::{
 	error::ValueError,

@@ -53,7 +53,6 @@ fn table_block_data(db: &TestDb, store: &ColumnStore, name: &str) -> Vec<Arc<Blo
 fn an_unchanged_table_is_not_rematerialized_again_on_every_tick() {
 	// The actor's own block commit moves the version, so without a per-table check blocks grow without bound.
 	let config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		materialize: true,
 		..StorageConfig::default()
@@ -92,7 +91,6 @@ fn table_blocks(db: &TestDb, name: &str) -> Vec<ColumnBlock> {
 fn a_new_table_block_drops_the_previous_row_and_its_file() {
 	// Otherwise every table change leaves a stale catalog row and block file behind forever.
 	let config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_merge_file_delay: Duration::from_milliseconds(100).unwrap(),
 		materialize: true,

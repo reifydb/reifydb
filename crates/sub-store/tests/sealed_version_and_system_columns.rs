@@ -70,7 +70,6 @@ fn series_block_records_sealed_at_commit_version() {
 	// Only checks that a bucket materializes and that the engine's version does not go backwards;
 	// `sealed_at_commit_version` itself is never read here.
 	let fast_config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_bucket_width: 5,
 		series_seal_delay: Duration::from_milliseconds(0).unwrap(),
@@ -127,7 +126,6 @@ fn series_block_system_columns_match_row_metadata() {
 	// System columns must come from the row header, so the two synthetic shapes a reader can fall back
 	// to - a sequential RowNumber and a default DateTime - are both rejected below.
 	let fast_config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_bucket_width: 5,
 		series_seal_delay: Duration::from_milliseconds(0).unwrap(),
@@ -185,7 +183,6 @@ fn series_block_system_columns_match_row_metadata() {
 fn table_block_system_columns_match_row_metadata() {
 	// The same header-metadata requirement as the series case, on the table materialization path.
 	let fast_config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		materialize: true,
 		..StorageConfig::default()

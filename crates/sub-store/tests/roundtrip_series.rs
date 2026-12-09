@@ -19,7 +19,6 @@ fn series_materialization_populates_block_store() {
 	// An integer-keyed bucket closes once newest_key reaches its end, so writing past a boundary is
 	// what makes prior buckets materialize on the next tick.
 	let fast_config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		// Width 5 over keys 0..=11 gives [0,5), [5,10), [10,15); newest_key 11 closes the first two.
 		series_bucket_width: 5,

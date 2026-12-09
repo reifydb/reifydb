@@ -10,10 +10,8 @@ use reifydb_core::{
 	interface::catalog::column_block::ColumnStats,
 	value::{batch::combine::concat_columns, column::factory},
 };
-use reifydb_engine::vm::volcano::scan::column_encode::compress_columns;
 use reifydb_store_column::{
 	block::{BlockData, ColumnChunks},
-	compress::Compressor,
 	convert::to_vortex,
 	stats::block_stats,
 };
@@ -102,15 +100,6 @@ pub fn arrow_columns_from_batches(
 		columns.push((name.clone(), ty.clone(), combined));
 	}
 	Ok(columns)
-}
-
-pub fn block_data_from_batches(
-	schema: Vec<(String, ValueType)>,
-	batches: Vec<RecordBatch>,
-	version: CommitVersion,
-	compressor: &Compressor,
-) -> Result<BlockData, ValueError> {
-	compress_columns(arrow_columns_from_batches(&schema, &batches, version)?, compressor)
 }
 
 pub fn stats_from_arrow(

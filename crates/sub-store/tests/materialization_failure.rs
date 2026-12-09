@@ -37,10 +37,9 @@ fn run_child(test_name: &str) -> Output {
 		.expect("the child test process must start")
 }
 
-fn db_whose_column_store_cannot_persist(table_tick: Duration, series_tick: Duration) -> TestDb {
+fn db_whose_column_store_cannot_persist(series_tick: Duration) -> TestDb {
 	// Every block write must fail with out of space, as it would on a full disk.
 	let config = StorageConfig {
-		table_tick_interval: table_tick,
 		series_tick_interval: series_tick,
 		series_bucket_width: 5,
 		series_seal_delay: Duration::from_milliseconds(0).unwrap(),
@@ -62,10 +61,7 @@ fn stay_alive_then_stop(mut db: TestDb) {
 fn a_failed_table_materialization_stops_the_process_and_names_the_table() {
 	// Without the abort a warn-and-retry keeps the process up while no table block is ever persisted again.
 	if is_child() {
-		let db = db_whose_column_store_cannot_persist(
-			Duration::from_milliseconds(50).unwrap(),
-			Duration::from_seconds(3600).unwrap(),
-		);
+		let db = db_whose_column_store_cannot_persist(Duration::from_seconds(3600).unwrap());
 		db.admin("CREATE NAMESPACE test");
 		db.admin("CREATE TABLE test::t { id: int32 }");
 		db.command("INSERT test::t [{id: 1}]");
@@ -95,10 +91,7 @@ fn a_failed_table_materialization_stops_the_process_and_names_the_table() {
 fn a_failed_series_materialization_stops_the_process_and_names_the_series() {
 	// Without its own pin the series path can swallow the failure while the table case stays green.
 	if is_child() {
-		let db = db_whose_column_store_cannot_persist(
-			Duration::from_seconds(3600).unwrap(),
-			Duration::from_milliseconds(50).unwrap(),
-		);
+		let db = db_whose_column_store_cannot_persist(Duration::from_milliseconds(50).unwrap());
 		db.admin("CREATE NAMESPACE test");
 		db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
 		let rows: Vec<String> = (0u64..=11).map(|k| format!("{{k: {k}, value: {k}.0}}")).collect();

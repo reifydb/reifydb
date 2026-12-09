@@ -15,11 +15,11 @@ use reifydb_core::{
 	value::{batch, column::factory},
 };
 use reifydb_store_column::{
-	block::BlockData, compress::Compressor, device::BlockFileKey, reader::BlockReader, session::new_session,
+	block::BlockData, device::BlockFileKey, reader::BlockReader,
 	store::ColumnStore,
 };
 use reifydb_sub_store::{
-	column::actor::batches::{block_data_from_batches, system_column_schema},
+	column::actor::batches::{arrow_columns_from_batches, system_column_schema},
 	subsystem::{StorageConfig, StorageSubsystem},
 };
 use reifydb_transaction::transaction::Transaction;
@@ -39,7 +39,6 @@ enum Object {
 
 fn db() -> TestDb {
 	let config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_bucket_width: 5,
 		series_seal_delay: Duration::from_milliseconds(0).unwrap(),
@@ -282,7 +281,7 @@ fn a_timed_block_refuses_a_batch_without_time() {
 	let mut schema = vec![("id".to_string(), ValueType::Int32)];
 	schema.extend(system_column_schema(&TimeSource::Processing, false));
 
-	let err = block_data_from_batches(schema, vec![batch], CommitVersion(1), &Compressor::new(new_session()))
+	let err = arrow_columns_from_batches(&schema, &[batch], CommitVersion(1))
 		.err()
 		.expect("a timed block must not be built from a batch with no #time");
 
@@ -297,7 +296,7 @@ fn a_timeless_block_refuses_a_batch_that_carries_time() {
 	let mut schema = vec![("id".to_string(), ValueType::Int32)];
 	schema.extend(system_column_schema(&TimeSource::None, false));
 
-	let err = block_data_from_batches(schema, vec![batch], CommitVersion(1), &Compressor::new(new_session()))
+	let err = arrow_columns_from_batches(&schema, &[batch], CommitVersion(1))
 		.err()
 		.expect("a timeless block must not be built from a batch that carries #time");
 

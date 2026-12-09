@@ -45,7 +45,6 @@ fn materialized_columns_persist_to_disk_and_reload_after_restart() {
 
 	let block = {
 		let storage_config = StorageConfig {
-			table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 			series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 			materialize: true,
 			..StorageConfig::default()

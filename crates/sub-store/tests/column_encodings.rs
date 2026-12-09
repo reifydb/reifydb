@@ -72,7 +72,6 @@ fn constant_and_all_none_columns_keep_their_encoding_across_a_restart() {
 
 	let (block, compressed) = {
 		let storage_config = StorageConfig {
-			table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 			series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 			materialize: true,
 			..StorageConfig::default()

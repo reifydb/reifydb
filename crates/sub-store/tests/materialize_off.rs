@@ -14,7 +14,6 @@ use reifydb_value::value::{duration::Duration, identity::IdentityId};
 fn materialize_off_keeps_series_rows_and_writes_no_block() {
 	// Same setup that seals [0,5) and [5,10) when on, so a block here means the actors still spawned.
 	let config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_bucket_width: 5,
 		series_seal_delay: Duration::from_milliseconds(0).unwrap(),

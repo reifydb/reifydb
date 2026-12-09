@@ -32,7 +32,6 @@ const MOCK_EPOCH_NANOS: u64 = 1_700_000_000_000_000_000;
 
 fn materializing_db() -> TestDb {
 	let fast_config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		materialize: true,
 		..StorageConfig::default()
@@ -268,7 +267,6 @@ fn series_db() -> TestDb {
 	// deterministic. A sealing test opts into the seal delay path by advancing it explicitly; a real
 	// clock would make that path fire whenever the machine was slow and pass for the wrong reason.
 	let config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_bucket_width: SERIES_BUCKET_WIDTH,
 		series_seal_delay: Duration::from_milliseconds(SERIES_SEAL_DELAY_MS).unwrap(),

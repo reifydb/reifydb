@@ -22,11 +22,10 @@ use tracing::debug;
 use tracing::info;
 
 #[cfg(feature = "column")]
-use crate::column::actor::{SeriesMessage, TableMessage};
+use crate::column::actor::SeriesMessage;
 
 #[derive(Clone, Debug)]
 pub struct StorageConfig {
-	pub table_tick_interval: Duration,
 	pub series_tick_interval: Duration,
 
 	pub series_bucket_width: u64,
@@ -46,7 +45,6 @@ pub struct StorageConfig {
 impl Default for StorageConfig {
 	fn default() -> Self {
 		Self {
-			table_tick_interval: Duration::from_seconds(1).unwrap(),
 			series_tick_interval: Duration::from_seconds(1).unwrap(),
 
 			series_bucket_width: 3_600 * 1_000_000_000,
@@ -62,27 +60,21 @@ impl Default for StorageConfig {
 	}
 }
 
-#[cfg(feature = "column")]
-pub struct MaterializationActors {
-	pub table: ActorHandle<TableMessage>,
-	pub series: ActorHandle<SeriesMessage>,
-}
-
 pub struct StorageSubsystem {
 	#[cfg(feature = "column")]
 	block_store: ColumnStore,
 	#[cfg(feature = "column")]
-	actors: Mutex<Option<MaterializationActors>>,
+	series: Mutex<Option<ActorHandle<SeriesMessage>>>,
 	running: Arc<AtomicBool>,
 }
 
 impl StorageSubsystem {
 	#[cfg(feature = "column")]
-	pub fn new(block_store: ColumnStore, actors: Option<MaterializationActors>) -> Self {
+	pub fn new(block_store: ColumnStore, series: Option<ActorHandle<SeriesMessage>>) -> Self {
 		info!("Storage (columnar materialization) subsystem started");
 		Self {
 			block_store,
-			actors: Mutex::new(actors),
+			series: Mutex::new(series),
 			running: Arc::new(AtomicBool::new(true)),
 		}
 	}
@@ -125,14 +117,10 @@ impl Shutdown for StorageSubsystem {
 		}
 
 		#[cfg(feature = "column")]
-		if let Some(actors) = self.actors.lock().take() {
-			let _ = actors.table.actor_ref().send_blocking(TableMessage::Shutdown);
-			let _ = actors.series.actor_ref().send_blocking(SeriesMessage::Shutdown);
+		if let Some(series) = self.series.lock().take() {
+			let _ = series.actor_ref().send_blocking(SeriesMessage::Shutdown);
 			let mut errors = ShutdownErrors::new("storage");
-			if let Err(err) = actors.table.join() {
-				errors.fail("table", err);
-			}
-			if let Err(err) = actors.series.join() {
+			if let Err(err) = series.join() {
 				errors.fail("series", err);
 			}
 			errors.finish()?;

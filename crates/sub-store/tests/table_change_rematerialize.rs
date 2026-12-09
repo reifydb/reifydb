@@ -16,7 +16,6 @@ use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, syst
 
 fn db() -> TestDb {
 	let config = StorageConfig {
-		table_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		series_tick_interval: Duration::from_milliseconds(50).unwrap(),
 		materialize: true,
 		..StorageConfig::default()
