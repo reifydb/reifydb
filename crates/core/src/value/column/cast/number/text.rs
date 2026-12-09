@@ -8,7 +8,8 @@ use reifydb_value::{
 	fragment::{Fragment, LazyFragment},
 	value::{
 		column_view::{ColumnView, ViewData},
-		decimal::parse::parse_decimal,
+		decimal::{Decimal, parse::parse_decimal},
+		is::{IsFloat, IsInt, IsUint},
 		number::parse::{parse_float, parse_primitive_int, parse_primitive_uint},
 		value_type::ValueType,
 	},
@@ -16,31 +17,57 @@ use reifydb_value::{
 
 use crate::value::column::{
 	builder::ColumnBuilder,
-	cast::{convert::Convert, error::CastError, number::fit::push_fitted},
+	cast::{convert::Convert, error::CastError, number::fit::fit_one},
 };
-macro_rules! parse_and_push {
-	(parse_int, $ty:ty, $target_type:expr, $out:expr, $temp_fragment:expr, $base_fragment:expr) => {{
-		let result = parse_primitive_int::<$ty>($temp_fragment.clone()).map_err(|mut e| {
-			e.0.with_fragment($base_fragment.clone());
-			ValueError::from(CastError::InvalidNumber {
-				fragment: $base_fragment.clone(),
-				target: $target_type,
-				cause: e.diagnostic(),
-			})
-		})?;
-		$out.push::<$ty>(result);
-	}};
-	(parse_uint, $ty:ty, $target_type:expr, $out:expr, $temp_fragment:expr, $base_fragment:expr) => {{
-		let result = parse_primitive_uint::<$ty>($temp_fragment.clone()).map_err(|mut e| {
-			e.0.with_fragment($base_fragment.clone());
-			ValueError::from(CastError::InvalidNumber {
-				fragment: $base_fragment.clone(),
-				target: $target_type,
-				cause: e.diagnostic(),
-			})
-		})?;
-		$out.push::<$ty>(result);
-	}};
+
+fn invalid_number(mut e: ValueError, target: ValueType, lazy_fragment: &impl LazyFragment) -> ValueError {
+	let base_fragment = lazy_fragment.fragment();
+	e.0.with_fragment(base_fragment.clone());
+	ValueError::from(CastError::InvalidNumber {
+		fragment: base_fragment,
+		target,
+		cause: e.diagnostic(),
+	})
+}
+
+pub(crate) fn int_of_text<T>(text: &str, target: ValueType, lazy_fragment: &impl LazyFragment) -> Result<T, ValueError>
+where
+	T: IsInt + 'static,
+{
+	parse_primitive_int::<T>(Fragment::internal(text)).map_err(|e| invalid_number(e, target, lazy_fragment))
+}
+
+pub(crate) fn uint_of_text<T>(
+	text: &str,
+	target: ValueType,
+	lazy_fragment: &impl LazyFragment,
+) -> Result<T, ValueError>
+where
+	T: IsUint + 'static,
+{
+	parse_primitive_uint::<T>(Fragment::internal(text)).map_err(|e| invalid_number(e, target, lazy_fragment))
+}
+
+pub(crate) fn float_of_text<T>(
+	text: &str,
+	target: ValueType,
+	lazy_fragment: &impl LazyFragment,
+) -> Result<T, ValueError>
+where
+	T: IsFloat + 'static,
+{
+	parse_float::<T>(Fragment::internal(text)).map_err(|e| invalid_number(e, target, lazy_fragment))
+}
+
+pub(crate) fn decimal_of_text(
+	ctx: &impl Convert,
+	text: &str,
+	target: &ValueType,
+	lazy_fragment: &impl LazyFragment,
+) -> Result<Option<Decimal>, ValueError> {
+	let parsed = parse_decimal(Fragment::internal(text))
+		.map_err(|e| invalid_number(e, target.clone(), lazy_fragment))?;
+	fit_one(ctx, parsed, target, lazy_fragment)
 }
 
 pub(crate) fn text_to_integer(
@@ -53,120 +80,58 @@ pub(crate) fn text_to_integer(
 			container,
 			..
 		} => {
-			let base_fragment = lazy_fragment.fragment();
+			let lazy_fragment = &lazy_fragment;
 			let mut out = ColumnBuilder::with_capacity(target.clone(), container.len());
 			for idx in 0..container.len() {
 				if container.is_valid(idx) {
 					let val = container.value(idx);
-					let temp_fragment = Fragment::internal(val);
-
 					match target.clone() {
 						ValueType::Int8 => {
-							parse_and_push!(
-								parse_int,
-								i8,
-								ValueType::Int8,
-								out,
-								temp_fragment,
-								base_fragment
-							)
+							out.push::<i8>(int_of_text(val, ValueType::Int8, lazy_fragment)?)
 						}
 						ValueType::Int16 => {
-							parse_and_push!(
-								parse_int,
-								i16,
-								ValueType::Int16,
-								out,
-								temp_fragment,
-								base_fragment
-							)
+							out.push::<i16>(int_of_text(val, ValueType::Int16, lazy_fragment)?)
 						}
 						ValueType::Int32 => {
-							parse_and_push!(
-								parse_int,
-								i32,
-								ValueType::Int32,
-								out,
-								temp_fragment,
-								base_fragment
-							)
+							out.push::<i32>(int_of_text(val, ValueType::Int32, lazy_fragment)?)
 						}
 						ValueType::Int64 => {
-							parse_and_push!(
-								parse_int,
-								i64,
-								ValueType::Int64,
-								out,
-								temp_fragment,
-								base_fragment
-							)
+							out.push::<i64>(int_of_text(val, ValueType::Int64, lazy_fragment)?)
 						}
-						ValueType::Int128 => {
-							parse_and_push!(
-								parse_int,
-								i128,
-								ValueType::Int128,
-								out,
-								temp_fragment,
-								base_fragment
-							)
-						}
+						ValueType::Int128 => out.push::<i128>(int_of_text(
+							val,
+							ValueType::Int128,
+							lazy_fragment,
+						)?),
 						ValueType::Uint8 => {
-							parse_and_push!(
-								parse_uint,
-								u8,
-								ValueType::Uint8,
-								out,
-								temp_fragment,
-								base_fragment
-							)
+							out.push::<u8>(uint_of_text(val, ValueType::Uint8, lazy_fragment)?)
 						}
-						ValueType::Uint16 => {
-							parse_and_push!(
-								parse_uint,
-								u16,
-								ValueType::Uint16,
-								out,
-								temp_fragment,
-								base_fragment
-							)
-						}
-						ValueType::Uint32 => {
-							parse_and_push!(
-								parse_uint,
-								u32,
-								ValueType::Uint32,
-								out,
-								temp_fragment,
-								base_fragment
-							)
-						}
-						ValueType::Uint64 => {
-							parse_and_push!(
-								parse_uint,
-								u64,
-								ValueType::Uint64,
-								out,
-								temp_fragment,
-								base_fragment
-							)
-						}
-						ValueType::Uint128 => {
-							parse_and_push!(
-								parse_uint,
-								u128,
-								ValueType::Uint128,
-								out,
-								temp_fragment,
-								base_fragment
-							)
-						}
+						ValueType::Uint16 => out.push::<u16>(uint_of_text(
+							val,
+							ValueType::Uint16,
+							lazy_fragment,
+						)?),
+						ValueType::Uint32 => out.push::<u32>(uint_of_text(
+							val,
+							ValueType::Uint32,
+							lazy_fragment,
+						)?),
+						ValueType::Uint64 => out.push::<u64>(uint_of_text(
+							val,
+							ValueType::Uint64,
+							lazy_fragment,
+						)?),
+						ValueType::Uint128 => out.push::<u128>(uint_of_text(
+							val,
+							ValueType::Uint128,
+							lazy_fragment,
+						)?),
 						_ => {
 							let from = data.get_type();
 							return Err(TypeError::UnsupportedCast {
 								from,
 								to: target,
-								fragment: base_fragment.clone(),
+								fragment: lazy_fragment.fragment(),
 							}
 							.into());
 						}
@@ -199,42 +164,24 @@ pub(crate) fn text_to_float(
 		..
 	} = &column_data.data
 	{
-		let base_fragment = lazy_fragment.fragment();
+		let lazy_fragment = &lazy_fragment;
 		let mut out = ColumnBuilder::with_capacity(target.clone(), container.len());
 		for idx in 0..container.len() {
 			if container.is_valid(idx) {
 				let val = container.value(idx);
-
-				let temp_fragment = Fragment::internal(val);
-
 				match target.clone() {
-					ValueType::Float32 => out.push::<f32>(
-						parse_float::<f32>(temp_fragment.clone()).map_err(|mut e| {
-							e.0.with_fragment(base_fragment.clone());
-							ValueError::from(CastError::InvalidNumber {
-								fragment: base_fragment.clone(),
-								target: ValueType::Float32,
-								cause: e.diagnostic(),
-							})
-						})?,
-					),
-
-					ValueType::Float64 => out.push::<f64>(
-						parse_float::<f64>(temp_fragment).map_err(|mut e| {
-							e.0.with_fragment(base_fragment.clone());
-							ValueError::from(CastError::InvalidNumber {
-								fragment: base_fragment.clone(),
-								target: ValueType::Float64,
-								cause: e.diagnostic(),
-							})
-						})?,
-					),
+					ValueType::Float32 => {
+						out.push::<f32>(float_of_text(val, ValueType::Float32, lazy_fragment)?)
+					}
+					ValueType::Float64 => {
+						out.push::<f64>(float_of_text(val, ValueType::Float64, lazy_fragment)?)
+					}
 					_ => {
 						let from = column_data.get_type();
 						return Err(TypeError::UnsupportedCast {
 							from,
 							to: target,
-							fragment: base_fragment.clone(),
+							fragment: lazy_fragment.fragment(),
 						}
 						.into());
 					}
@@ -266,22 +213,13 @@ pub(crate) fn text_to_decimal(
 		..
 	} = &column_data.data
 	{
-		let base_fragment = lazy_fragment.fragment();
 		let mut out = ColumnBuilder::with_capacity(target.clone(), container.len());
 		for idx in 0..container.len() {
 			if container.is_valid(idx) {
-				let val = container.value(idx);
-				let temp_fragment = Fragment::internal(val);
-
-				let result = parse_decimal(temp_fragment.clone()).map_err(|mut e| {
-					e.0.with_fragment(base_fragment.clone());
-					ValueError::from(CastError::InvalidNumber {
-						fragment: base_fragment.clone(),
-						target: target.clone(),
-						cause: e.diagnostic(),
-					})
-				})?;
-				push_fitted(&ctx, &mut out, result, &target, base_fragment.clone())?;
+				match decimal_of_text(&ctx, container.value(idx), &target, &lazy_fragment)? {
+					Some(value) => out.push::<Decimal>(value),
+					None => out.push_none(),
+				}
 			} else {
 				out.push_none();
 			}

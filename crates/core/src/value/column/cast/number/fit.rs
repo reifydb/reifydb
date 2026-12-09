@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::fmt::Debug;
-
 use arrow_array::ArrayRef;
 use arrow_buffer::i256;
 use arrow_schema::FieldRef;
 use reifydb_value::{
 	error::ValueError,
-	fragment::{Fragment, LazyFragment},
+	fragment::LazyFragment,
 	value::{
 		decimal::{Decimal, unscaled},
 		number::safe::convert::SafeConvert,
@@ -16,7 +14,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::value::column::{builder::ColumnBuilder, cast::convert::Convert, push::Push};
+use crate::value::column::{builder::ColumnBuilder, cast::convert::Convert};
 
 pub(crate) struct Fit<T> {
 	value: T,
@@ -72,23 +70,34 @@ impl SafeConvert<Decimal> for Fit<Decimal> {
 	}
 }
 
-pub(crate) fn push_fitted<T>(
+pub(crate) fn fit_one<T>(
 	ctx: &impl Convert,
-	out: &mut ColumnBuilder,
 	value: T,
 	target: &ValueType,
-	fragment: Fragment,
-) -> Result<(), ValueError>
+	lazy_fragment: &impl LazyFragment,
+) -> Result<Option<T>, ValueError>
 where
-	T: GetType + Debug,
+	T: GetType,
 	Fit<T>: SafeConvert<T>,
-	ColumnBuilder: Push<T>,
 {
-	match ctx.convert::<Fit<T>, T>(Fit::new(value, target), &fragment)? {
-		Some(value) => out.push::<T>(value),
-		None => out.push_none(),
+	ctx.convert::<Fit<T>, T>(Fit::new(value, target), || lazy_fragment.fragment())
+}
+
+pub(crate) fn convert_fitted<From, To>(
+	ctx: &impl Convert,
+	value: From,
+	target: &ValueType,
+	lazy_fragment: &impl LazyFragment,
+) -> Result<Option<To>, ValueError>
+where
+	From: SafeConvert<To> + GetType,
+	To: GetType,
+	Fit<To>: SafeConvert<To>,
+{
+	match ctx.convert::<From, To>(value, || lazy_fragment.fragment())? {
+		Some(value) => fit_one(ctx, value, target, lazy_fragment),
+		None => Ok(None),
 	}
-	Ok(())
 }
 
 pub(crate) fn convert_family<From, To>(
@@ -106,13 +115,7 @@ where
 {
 	let mut out = ColumnBuilder::with_capacity(target.clone(), values.len());
 	for value in values {
-		let converted = match ctx.convert::<From, To>(value.clone(), || lazy_fragment.fragment())? {
-			Some(value) => {
-				ctx.convert::<Fit<To>, To>(Fit::new(value, &target), || lazy_fragment.fragment())?
-			}
-			None => None,
-		};
-		match converted {
+		match convert_fitted::<From, To>(&ctx, value.clone(), &target, &lazy_fragment)? {
 			Some(value) => push(&mut out, value),
 			None => out.push_none(),
 		}

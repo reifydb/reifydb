@@ -9,10 +9,10 @@ use reifydb_value::{
 	error::{TypeError, ValueError},
 	fragment::{Fragment, LazyFragment},
 	value::{
+		Value,
 		boolean::parse::parse_bool,
 		column_view::{ColumnView, ViewData},
 		container::wide_int_array::wides,
-		is::IsNumber,
 		value_type::ValueType,
 	},
 };
@@ -21,19 +21,24 @@ use crate::value::column::builder::ColumnBuilder;
 
 pub fn to_boolean(data: &ColumnView, lazy_fragment: impl LazyFragment) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let name = data.field.name();
+	let lazy_fragment = &lazy_fragment;
 	match &data.data {
-		ViewData::Int8(container) => from_int8(container.values(), name, lazy_fragment),
-		ViewData::Int16(container) => from_int16(container.values(), name, lazy_fragment),
-		ViewData::Int32(container) => from_int32(container.values(), name, lazy_fragment),
-		ViewData::Int64(container) => from_int64(container.values(), name, lazy_fragment),
-		ViewData::Int128(container) => from_int128(&wides::<i128>(container), name, lazy_fragment),
-		ViewData::Uint8(container) => from_uint8(container.values(), name, lazy_fragment),
-		ViewData::Uint16(container) => from_uint16(container.values(), name, lazy_fragment),
-		ViewData::Uint32(container) => from_uint32(container.values(), name, lazy_fragment),
-		ViewData::Uint64(container) => from_uint64(container.values(), name, lazy_fragment),
-		ViewData::Uint128(container) => from_uint128(&wides::<u128>(container), name, lazy_fragment),
-		ViewData::Float32(container) => from_float32(container.values(), name, lazy_fragment),
-		ViewData::Float64(container) => from_float64(container.values(), name, lazy_fragment),
+		ViewData::Int8(container) => to_bool(container.values(), name, |v| int8_to_bool(v, lazy_fragment)),
+		ViewData::Int16(container) => to_bool(container.values(), name, |v| int16_to_bool(v, lazy_fragment)),
+		ViewData::Int32(container) => to_bool(container.values(), name, |v| int32_to_bool(v, lazy_fragment)),
+		ViewData::Int64(container) => to_bool(container.values(), name, |v| int64_to_bool(v, lazy_fragment)),
+		ViewData::Int128(container) => {
+			to_bool(&wides::<i128>(container), name, |v| int128_to_bool(v, lazy_fragment))
+		}
+		ViewData::Uint8(container) => to_bool(container.values(), name, |v| uint8_to_bool(v, lazy_fragment)),
+		ViewData::Uint16(container) => to_bool(container.values(), name, |v| uint16_to_bool(v, lazy_fragment)),
+		ViewData::Uint32(container) => to_bool(container.values(), name, |v| uint32_to_bool(v, lazy_fragment)),
+		ViewData::Uint64(container) => to_bool(container.values(), name, |v| uint64_to_bool(v, lazy_fragment)),
+		ViewData::Uint128(container) => {
+			to_bool(&wides::<u128>(container), name, |v| uint128_to_bool(v, lazy_fragment))
+		}
+		ViewData::Float32(container) => to_bool(container.values(), name, |v| float32_to_bool(v, lazy_fragment)),
+		ViewData::Float64(container) => to_bool(container.values(), name, |v| float64_to_bool(v, lazy_fragment)),
 		ViewData::Utf8 {
 			container,
 			..
@@ -50,103 +55,111 @@ pub fn to_boolean(data: &ColumnView, lazy_fragment: impl LazyFragment) -> Result
 	}
 }
 
-fn to_bool<T>(
+pub(crate) fn value_to_bool(value: &Value, lazy_fragment: &impl LazyFragment) -> Result<Value, ValueError> {
+	let cast = match value {
+		Value::Int8(v) => int8_to_bool(*v, lazy_fragment),
+		Value::Int16(v) => int16_to_bool(*v, lazy_fragment),
+		Value::Int32(v) => int32_to_bool(*v, lazy_fragment),
+		Value::Int64(v) => int64_to_bool(*v, lazy_fragment),
+		Value::Int128(v) => int128_to_bool(*v, lazy_fragment),
+		Value::Uint8(v) => uint8_to_bool(*v, lazy_fragment),
+		Value::Uint16(v) => uint16_to_bool(*v, lazy_fragment),
+		Value::Uint32(v) => uint32_to_bool(*v, lazy_fragment),
+		Value::Uint64(v) => uint64_to_bool(*v, lazy_fragment),
+		Value::Uint128(v) => uint128_to_bool(*v, lazy_fragment),
+		Value::Float32(v) => float32_to_bool(v.value(), lazy_fragment),
+		Value::Float64(v) => float64_to_bool(v.value(), lazy_fragment),
+		Value::Utf8(text) => text_to_bool(text, lazy_fragment),
+		_ => Err(TypeError::UnsupportedCast {
+			from: value.get_type(),
+			to: ValueType::Bool,
+			fragment: lazy_fragment.fragment(),
+		}
+		.into()),
+	};
+	cast.map(Value::Bool)
+}
+
+fn to_bool<T: Copy>(
 	container: &[T],
 	name: &str,
-	lazy_fragment: impl LazyFragment,
-	validate: impl Fn(T) -> Option<bool>,
-) -> Result<(FieldRef, ArrayRef), ValueError>
-where
-	T: Copy + Display + IsNumber + Default,
-{
+	rule: impl Fn(T) -> Result<bool, ValueError>,
+) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let mut out = ColumnBuilder::with_capacity(ValueType::Bool, container.len());
 	for &value in container {
-		match validate(value) {
-			Some(b) => out.push::<bool>(b),
-			None => {
-				let base_fragment = lazy_fragment.fragment();
-				let error_fragment = Fragment::Statement {
-					text: Arc::from(value.to_string()),
-					line: base_fragment.line(),
-					column: base_fragment.column(),
-				};
-				return Err(TypeError::InvalidNumberBoolean {
-					fragment: error_fragment,
-				}
-				.into());
-			}
-		}
+		out.push::<bool>(rule(value)?);
 	}
 	Ok(out.finish(name))
 }
 
+fn invalid_number_boolean(value: impl Display, lazy_fragment: &impl LazyFragment) -> ValueError {
+	let base_fragment = lazy_fragment.fragment();
+	let error_fragment = Fragment::Statement {
+		text: Arc::from(value.to_string()),
+		line: base_fragment.line(),
+		column: base_fragment.column(),
+	};
+	TypeError::InvalidNumberBoolean {
+		fragment: error_fragment,
+	}
+	.into()
+}
+
 macro_rules! impl_integer_to_bool {
 	($fn_name:ident, $type:ty) => {
-		#[inline]
-		fn $fn_name(
-			container: &[$type],
-			name: &str,
-			lazy_fragment: impl LazyFragment,
-		) -> Result<(FieldRef, ArrayRef), ValueError> {
-			to_bool(container, name, lazy_fragment, |val| match val {
-				0 => Some(false),
-				1 => Some(true),
-				_ => None,
-			})
+		pub(crate) fn $fn_name(value: $type, lazy_fragment: &impl LazyFragment) -> Result<bool, ValueError> {
+			match value {
+				0 => Ok(false),
+				1 => Ok(true),
+				_ => Err(invalid_number_boolean(value, lazy_fragment)),
+			}
 		}
 	};
 }
 
 macro_rules! impl_float_to_bool {
 	($fn_name:ident, $type:ty) => {
-		#[inline]
-		fn $fn_name(
-			container: &[$type],
-			name: &str,
-			lazy_fragment: impl LazyFragment,
-		) -> Result<(FieldRef, ArrayRef), ValueError> {
-			to_bool(container, name, lazy_fragment, |val| {
-				if val == 0.0 {
-					Some(false)
-				} else if val == 1.0 {
-					Some(true)
-				} else {
-					None
-				}
-			})
+		pub(crate) fn $fn_name(value: $type, lazy_fragment: &impl LazyFragment) -> Result<bool, ValueError> {
+			if value == 0.0 {
+				Ok(false)
+			} else if value == 1.0 {
+				Ok(true)
+			} else {
+				Err(invalid_number_boolean(value, lazy_fragment))
+			}
 		}
 	};
 }
 
-impl_integer_to_bool!(from_int8, i8);
-impl_integer_to_bool!(from_int16, i16);
-impl_integer_to_bool!(from_int32, i32);
-impl_integer_to_bool!(from_int64, i64);
-impl_integer_to_bool!(from_int128, i128);
-impl_integer_to_bool!(from_uint8, u8);
-impl_integer_to_bool!(from_uint16, u16);
-impl_integer_to_bool!(from_uint32, u32);
-impl_integer_to_bool!(from_uint64, u64);
-impl_integer_to_bool!(from_uint128, u128);
-impl_float_to_bool!(from_float32, f32);
-impl_float_to_bool!(from_float64, f64);
+impl_integer_to_bool!(int8_to_bool, i8);
+impl_integer_to_bool!(int16_to_bool, i16);
+impl_integer_to_bool!(int32_to_bool, i32);
+impl_integer_to_bool!(int64_to_bool, i64);
+impl_integer_to_bool!(int128_to_bool, i128);
+impl_integer_to_bool!(uint8_to_bool, u8);
+impl_integer_to_bool!(uint16_to_bool, u16);
+impl_integer_to_bool!(uint32_to_bool, u32);
+impl_integer_to_bool!(uint64_to_bool, u64);
+impl_integer_to_bool!(uint128_to_bool, u128);
+impl_float_to_bool!(float32_to_bool, f32);
+impl_float_to_bool!(float64_to_bool, f64);
+
+pub(crate) fn text_to_bool(text: &str, lazy_fragment: &impl LazyFragment) -> Result<bool, ValueError> {
+	parse_bool(Fragment::internal(text)).map_err(|mut e| {
+		e.0.with_fragment(lazy_fragment.fragment());
+		e
+	})
+}
 
 fn from_utf8(
 	container: &LargeStringArray,
 	name: &str,
-	lazy_fragment: impl LazyFragment,
+	lazy_fragment: &impl LazyFragment,
 ) -> Result<(FieldRef, ArrayRef), ValueError> {
 	let mut out = ColumnBuilder::with_capacity(ValueType::Bool, container.len());
 	for idx in 0..container.len() {
 		if container.is_valid(idx) {
-			let temp_fragment = Fragment::internal(container.value(idx));
-			match parse_bool(temp_fragment) {
-				Ok(b) => out.push(b),
-				Err(mut e) => {
-					e.0.with_fragment(lazy_fragment.fragment());
-					return Err(e);
-				}
-			}
+			out.push(text_to_bool(container.value(idx), lazy_fragment)?);
 		} else {
 			out.push_none();
 		}
