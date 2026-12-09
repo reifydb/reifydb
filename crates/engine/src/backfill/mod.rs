@@ -46,7 +46,10 @@ use crate::vm::{
 	services::Services,
 	volcano::{
 		query::{QueryContext, QueryNode, query_budget},
-		scan::{ringbuffer::RingBufferScan, series::SeriesScanNode, table::TableScanNode, view::ViewScanNode},
+		scan::{
+			ringbuffer::RingBufferScan, series::SeriesScanNode, series_tiered::TieredSeriesScanNode,
+			table::TableScanNode, view::ViewScanNode,
+		},
 	},
 };
 
@@ -178,9 +181,11 @@ impl<'a> TransactionScan<'a> {
 				let tagged = series.tag.is_some();
 				let series =
 					ResolvedSeries::new(Fragment::internal(series.name.clone()), namespace, series);
-				let node = SeriesScanNode::new(series, None, None, None, None, Arc::clone(context))?
-					.oldest_first()
-					.keep_dictionary_ids();
+				let node = TieredSeriesScanNode::new(
+					SeriesScanNode::new(series, None, None, None, None, Arc::clone(context))?
+						.oldest_first()
+						.keep_dictionary_ids(),
+				);
 				Ok((Box::new(node), tagged, layout))
 			}
 			ObjectId::TableVirtual(_) | ObjectId::Dictionary(_) | ObjectId::Queue(_) => {

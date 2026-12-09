@@ -3,10 +3,7 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use reifydb_codec::{
-	key::encoded::EncodedKey,
-	row::{bytes::EncodedBytes, layout::RowLayout, view::Row},
-};
+use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
 use reifydb_core::{
 	common::TimeSource,
 	interface::{
@@ -76,11 +73,11 @@ pub struct SeriesScanNode {
 	pub(crate) partition: Option<Partition>,
 	pub(crate) context: Arc<QueryContext>,
 	stored: StoredRows,
-	ready: VecDeque<(EncodedKey, Row)>,
+	ready: VecDeque<(TaggedKey, Row)>,
 	last_key: Option<TaggedKey>,
 	pub(crate) exhausted: bool,
 	system_columns: Vec<SystemColumn>,
-	oldest_first: bool,
+	pub(crate) oldest_first: bool,
 	merge: Option<PartitionMerge>,
 }
 
@@ -153,7 +150,7 @@ impl SeriesScanNode {
 		stream: &mut dyn Iterator<Item = Result<MultiVersionRow<TaggedKey>, ValueError>>,
 		batch_size: u64,
 		partitioned: bool,
-	) -> Result<(Vec<Fetched>, Vec<EncodedKey>, Option<TaggedKey>), ValueError> {
+	) -> Result<(Vec<Fetched>, Vec<TaggedKey>, Option<TaggedKey>), ValueError> {
 		let mut fetched = Vec::new();
 		let mut keys = Vec::new();
 		let mut last_key = None;
@@ -177,7 +174,7 @@ impl SeriesScanNode {
 
 			if let Some((key_val, sequence, variant_tag, partition)) = decoded {
 				fetched.push(self.fetched(entry.bytes, key_val, sequence, variant_tag, partition)?);
-				keys.push(entry.key.encode());
+				keys.push(entry.key.clone());
 
 				last_key = Some(entry.key.clone());
 				if fetched.len() >= batch_size as usize {
@@ -233,7 +230,7 @@ impl QueryNode for SeriesScanNode {
 }
 
 impl SeriesScanNode {
-	pub(crate) fn next_keyed<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<Option<(EncodedKey, Row)>, ValueError> {
+	pub(crate) fn next_keyed<'a>(&mut self, rx: &mut Transaction<'a>) -> Result<Option<(TaggedKey, Row)>, ValueError> {
 		loop {
 			if let Some(keyed) = self.ready.pop_front() {
 				return Ok(Some(keyed));

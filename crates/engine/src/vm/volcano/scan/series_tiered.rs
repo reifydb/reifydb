@@ -11,22 +11,21 @@ use reifydb_codec::{
 };
 #[cfg(feature = "column")]
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape, view::RowSlot};
+use reifydb_core::{internal_err, key::any::TaggedKey};
 #[cfg(feature = "column")]
 use reifydb_core::{
 	common::TimeSource,
 	error::diagnostic::internal::internal,
 	interface::catalog::{column_block::ColumnBlock, storage::StorageId},
-	key::{
-		any::TaggedKey,
-		series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
-	},
+	key::series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 };
 #[cfg(feature = "column")]
 use reifydb_store_column::{reader::BlockReader, store::ColumnStore};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
+use reifydb_value::value::partition::Partition;
 #[cfg(feature = "column")]
-use reifydb_value::value::{datetime::DateTime, partition::Partition, system_columns::SystemColumn};
+use reifydb_value::value::{datetime::DateTime, system_columns::SystemColumn};
 use tracing::instrument;
 
 #[cfg(feature = "column")]
@@ -37,15 +36,21 @@ use super::{
 use super::series::SeriesScanNode;
 use crate::vm::volcano::query::{QueryContext, QueryNode};
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum MergeKey {
+	Newest(EncodedKey),
+	Oldest(Option<u8>, u64, u64, Option<Partition>),
+}
+
 pub struct TieredSeriesScanNode {
 	rows: SeriesScanNode,
 	#[cfg(feature = "column")]
 	blocks: Vec<BlockHead>,
 	opened: bool,
-	heads: BinaryHeap<Reverse<(EncodedKey, usize)>>,
+	heads: BinaryHeap<Reverse<(MergeKey, usize)>>,
 	pending: Vec<Option<Row>>,
 	#[cfg(reifydb_assertions)]
-	last: Option<EncodedKey>,
+	last: Option<MergeKey>,
 }
 
 impl TieredSeriesScanNode {
@@ -92,10 +97,24 @@ impl TieredSeriesScanNode {
 			_ => None,
 		};
 		if let Some((key, row)) = next {
+			let key = self.merge_key(key)?;
 			self.pending[source] = Some(row);
 			self.heads.push(Reverse((key, source)));
 		}
 		Ok(())
+	}
+
+	fn merge_key(&self, key: TaggedKey) -> Result<MergeKey, ValueError> {
+		if !self.rows.oldest_first {
+			return Ok(MergeKey::Newest(key.encode()));
+		}
+		match key {
+			TaggedKey::SeriesRow(key) => Ok(MergeKey::Oldest(key.variant_tag, key.key, key.sequence, None)),
+			TaggedKey::PartitionedSeriesRow(key) => {
+				Ok(MergeKey::Oldest(key.variant_tag, key.key, key.sequence, Some(key.partition)))
+			}
+			key => internal_err!("an oldest-first series scan yielded a foreign key {:?}", key),
+		}
 	}
 
 	#[cfg(feature = "column")]
@@ -140,7 +159,8 @@ struct BlockHead {
 	updated_at: RowSlot,
 	time: Option<RowSlot>,
 	partition: Option<RowSlot>,
-	ready: VecDeque<(EncodedKey, Row)>,
+	ready: VecDeque<(TaggedKey, Row)>,
+	done: bool,
 }
 
 #[cfg(feature = "column")]
@@ -194,6 +214,7 @@ impl BlockHead {
 			time,
 			partition,
 			ready: VecDeque::new(),
+			done: false,
 		})
 	}
 
@@ -201,35 +222,49 @@ impl BlockHead {
 		&mut self,
 		rx: &mut Transaction<'a>,
 		rows: &mut SeriesScanNode,
-	) -> Result<Option<(EncodedKey, Row)>, ValueError> {
+	) -> Result<Option<(TaggedKey, Row)>, ValueError> {
+		if rows.oldest_first {
+			while self.fill(rx, rows)? {}
+			return Ok(self.ready.pop_back());
+		}
 		loop {
 			if let Some(keyed) = self.ready.pop_front() {
 				return Ok(Some(keyed));
 			}
-			let Some(batch) = self.reader.next() else {
+			if !self.fill(rx, rows)? {
 				return Ok(None);
-			};
-			let mut keys = Vec::new();
-			let mut fetched = Vec::new();
-			for row in batch? {
-				let Some((key, fetch)) = self.encode(rows, &row)? else {
-					continue;
-				};
-				keys.push(key);
-				fetched.push(fetch);
 			}
-			if fetched.is_empty() {
-				continue;
-			}
-			self.ready = keys.into_iter().zip(rows.rows_of(rx, fetched)?).collect();
 		}
+	}
+
+	fn fill<'a>(&mut self, rx: &mut Transaction<'a>, rows: &mut SeriesScanNode) -> Result<bool, ValueError> {
+		if self.done {
+			return Ok(false);
+		}
+		let Some(batch) = self.reader.next() else {
+			self.done = true;
+			return Ok(false);
+		};
+		let mut keys = Vec::new();
+		let mut fetched = Vec::new();
+		for row in batch? {
+			let Some((key, fetch)) = self.encode(rows, &row)? else {
+				continue;
+			};
+			keys.push(key);
+			fetched.push(fetch);
+		}
+		if !fetched.is_empty() {
+			self.ready.extend(keys.into_iter().zip(rows.rows_of(rx, fetched)?));
+		}
+		Ok(true)
 	}
 
 	fn encode(
 		&self,
 		rows: &SeriesScanNode,
 		row: &Row,
-	) -> Result<Option<(EncodedKey, Fetched)>, ValueError> {
+	) -> Result<Option<(TaggedKey, Fetched)>, ValueError> {
 		let def = rows.series.def();
 		let tag = match self.tag {
 			Some(slot) => Some(row.u8(slot).ok_or_else(|| corrupt(def.name.as_str(), "tag"))?),
@@ -283,7 +318,7 @@ impl BlockHead {
 			}),
 		};
 		let fetched = rows.fetched(EncodedBytes::from(builder.freeze()), key, sequence, tag, partition)?;
-		Ok(Some((tagged.encode(), fetched)))
+		Ok(Some((tagged, fetched)))
 	}
 
 }
@@ -316,7 +351,7 @@ impl QueryNode for TieredSeriesScanNode {
 		reifydb_assertions! {
 			assert!(
 				self.last.as_ref().is_none_or(|last| *last < key),
-				"a series scan yielded a storage key that is not strictly after the previous one, so a row \
+				"a series scan yielded a merge key that is not strictly after the previous one, so a row \
 				 would come out twice or out of order across tiers (key={key:?}, previous={:?})",
 				self.last
 			);
