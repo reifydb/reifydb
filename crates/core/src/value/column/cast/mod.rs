@@ -67,10 +67,7 @@ pub fn cast_scalar(
 		..
 	} = value
 	{
-		return Ok(Value::none_of(match target {
-			ValueType::Option(inner) => *inner,
-			other => other,
-		}));
+		return Ok(Value::none_of(none_type(target)));
 	}
 	if let ValueType::Option(inner) = target {
 		return cast_scalar(ctx, value, *inner, lazy_fragment);
@@ -187,6 +184,14 @@ fn cast_column_data_inner(
 			fragment: lazy_fragment.fragment(),
 		}
 		.into()),
+	}
+}
+
+fn none_type(target: ValueType) -> ValueType {
+	match target {
+		ValueType::Option(inner) => none_type(*inner),
+		ValueType::Tuple(_) => ValueType::Any,
+		other => other,
 	}
 }
 

@@ -443,8 +443,8 @@ pub(crate) fn is_truthy(value: &Value) -> bool {
 	}
 }
 
-pub(crate) fn enforce_cast_constraint(
-	column: &(FieldRef, ArrayRef),
+pub(crate) fn enforce_value_constraint(
+	value: &Value,
 	target: &ValueType,
 	constraint: &Option<Constraint>,
 	fragment: &Fragment,
@@ -452,15 +452,14 @@ pub(crate) fn enforce_cast_constraint(
 	let Some(constraint) = constraint else {
 		return Ok(());
 	};
-	let checked = TypeConstraint::with_constraint(target.clone(), constraint.clone());
-	let view = ColumnView::try_from(column)?;
-	for row in (0..view.len()).filter(|&row| !view.none_at(row)) {
-		if let Err(mut error) = checked.coerce(&mut view.get_value(row)) {
-			error.0.fragment = fragment.clone();
-			return Err(error);
-		}
+	if matches!(value, Value::None { .. }) {
+		return Ok(());
 	}
-	Ok(())
+	let checked = TypeConstraint::with_constraint(target.clone(), constraint.clone());
+	checked.coerce(&mut value.clone()).map_err(|mut error| {
+		error.0.fragment = fragment.clone();
+		error
+	})
 }
 
 pub(crate) fn wrap_cast_error(err: ValueError, fragment: Fragment, target: &ValueType) -> ValueError {

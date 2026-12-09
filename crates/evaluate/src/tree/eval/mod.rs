@@ -14,7 +14,7 @@ use reifydb_core::{
 			ArithOp, add::add_columns, context::ArithContext, div::div_columns, mul::mul_columns,
 			rem::rem_columns, sub::sub_columns,
 		},
-		cast::{cast_column_data, convert::TargetConvert},
+		cast::{cast_scalar, convert::TargetConvert},
 	},
 };
 use reifydb_routine_abi::{context::FunctionContext, value_call::call_value};
@@ -23,14 +23,14 @@ use reifydb_value::{
 	error::{BinaryOp, LogicalOp, RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	reifydb_assertions,
-	value::{Value, column_view::ColumnView, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
 use crate::{
 	expression::{
 		compare::{GreaterThanEqual, LessThanEqual, cast_to, compare_columns},
 		compile::{
-			combine_bool_columns, enforce_cast_constraint, is_truthy, list_contains_element,
+			combine_bool_columns, enforce_value_constraint, is_truthy, list_contains_element,
 			wrap_cast_error,
 		},
 		logic::execute_logical_op,
@@ -72,15 +72,28 @@ pub(crate) fn arith_kernel(
 #[cfg_attr(not(reifydb_assertions), allow(unused_variables))]
 pub(crate) fn assert_declared(what: &str, fragment: &Fragment, answered: &FieldRef, declared: &FieldRef) {
 	reifydb_assertions! {
-		let inner = |field: &FieldRef| {
-			reifydb_value::value::value_type::field::from_field(field)
-				.expect("an expression field always carries a parsable type")
-				.value_type
-				.map(|value_type| value_type.inner_type().clone())
-		};
+		let answered = reifydb_value::value::value_type::field::from_field(answered)
+			.expect("an expression field always carries a parsable type")
+			.value_type;
+		assert_declared_type(what, fragment, answered.as_ref(), declared);
+	}
+}
+
+pub(crate) fn assert_declared_type(
+	what: &str,
+	fragment: &Fragment,
+	answered: Option<&ValueType>,
+	declared: &FieldRef,
+) {
+	reifydb_assertions! {
+		let answered = answered.map(|value_type| value_type.inner_type().clone());
+		let declared_type = reifydb_value::value::value_type::field::from_field(declared)
+			.expect("an expression field always carries a parsable type")
+			.value_type
+			.map(|value_type| value_type.inner_type().clone());
 		assert_eq!(
-			inner(answered),
-			inner(declared),
+			answered,
+			declared_type,
 			"{what} at {:?}: the kernel answered {answered:?}, the plan declared {declared:?}",
 			fragment.text()
 		);
@@ -308,16 +321,20 @@ impl Node {
 				target,
 				fragment,
 			} => {
-				let column = inner.column(row, statement)?;
-				let view = ColumnView::try_from(&column)?;
-				let convert = TargetConvert {
-					target: target.as_ref(),
+				let value = inner.eval(row, statement)?;
+				let casted = match !is_none(&value) && inner.shape.value_type() == Some(to.inner_type()) {
+					true => value,
+					false => {
+						let convert = TargetConvert {
+							target: target.as_ref(),
+						};
+						cast_scalar(convert, value, to.clone(), fragment)
+							.map_err(|error| wrap_cast_error(error, fragment.clone(), to))?
+					}
 				};
-				let casted = cast_column_data(convert, &view, to.clone(), &|| fragment.clone())
-					.map_err(|error| wrap_cast_error(error, fragment.clone(), to))?;
-				enforce_cast_constraint(&casted, to, constraint, fragment)?;
-				assert_declared("cast", fragment, &casted.0, &self.field);
-				value_at(&casted)
+				enforce_value_constraint(&casted, to, constraint, fragment)?;
+				assert_declared_type("cast", fragment, Some(to), &self.field);
+				Ok(casted)
 			}
 			Kind::Widen {
 				inner,

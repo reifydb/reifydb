@@ -45,6 +45,13 @@ impl Shape {
 		})
 	}
 
+	pub(crate) fn value_type(&self) -> Option<&ValueType> {
+		match self {
+			Shape::Untyped => None,
+			Shape::Enum(inner) | Shape::Any(inner) | Shape::Typed(inner) => Some(inner),
+		}
+	}
+
 	pub(crate) fn none(&self) -> Value {
 		match self {
 			Shape::Untyped => Value::none(),
