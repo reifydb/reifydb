@@ -10,27 +10,23 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 #[cfg(feature = "column")]
-use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape, view::RowSlot};
+use reifydb_codec::row::shape::RowShape;
 use reifydb_core::{internal_err, key::any::TaggedKey};
 #[cfg(feature = "column")]
-use reifydb_core::{
-	common::TimeSource,
-	error::diagnostic::internal::internal,
-	interface::catalog::{column_block::ColumnBlock, storage::StorageId},
-	key::series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
-};
+use reifydb_core::interface::catalog::column_block::ColumnBlock;
 #[cfg(feature = "column")]
 use reifydb_store_column::{reader::BlockReader, store::ColumnStore};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use reifydb_value::value::partition::Partition;
-#[cfg(feature = "column")]
-use reifydb_value::value::{datetime::DateTime, system_columns::SystemColumn};
 use tracing::instrument;
 
 #[cfg(feature = "column")]
 use super::{
-	column_block_sequence::load_block, column_decode::BlockDecoder, column_prune::prune_series_blocks,
+	column_block_sequence::load_block,
+	column_decode::BlockDecoder,
+	column_prune::prune_series_blocks,
+	column_sealed::{SealedSeriesRows, column_store},
 	stored::Fetched,
 };
 use super::series::SeriesScanNode;
@@ -131,12 +127,7 @@ impl TieredSeriesScanNode {
 		if blocks.is_empty() {
 			return Ok(Vec::new());
 		}
-		let store = services.ioc.try_resolve::<Arc<ColumnStore>>().ok_or_else(|| {
-			ValueError(Box::new(internal(format!(
-				"column store is not registered, cannot read the sealed blocks of series {}",
-				def.name
-			))))
-		})?;
+		let store = column_store(services, def)?;
 		let decoder = BlockDecoder::new(services.block_encodings.clone());
 		let shape = services.catalog.get_or_create_series_shape(rx, def)?;
 		let mut heads = Vec::with_capacity(blocks.len());
@@ -150,15 +141,7 @@ impl TieredSeriesScanNode {
 #[cfg(feature = "column")]
 struct BlockHead {
 	reader: BlockReader,
-	shape: RowShape,
-	key: RowSlot,
-	tag: Option<RowSlot>,
-	data: Vec<RowSlot>,
-	row_number: RowSlot,
-	created_at: RowSlot,
-	updated_at: RowSlot,
-	time: Option<RowSlot>,
-	partition: Option<RowSlot>,
+	sealed: SealedSeriesRows,
 	ready: VecDeque<(TaggedKey, Row)>,
 	done: bool,
 }
@@ -172,47 +155,11 @@ impl BlockHead {
 		block: &ColumnBlock,
 		shape: RowShape,
 	) -> Result<Self, ValueError> {
-		let def = rows.series.def();
 		let data = load_block(store, decoder, block)?;
-		let layout = data.layout()?;
-		let slot = |name: &str| -> Result<RowSlot, ValueError> {
-			let position = layout.position(name).ok_or_else(|| {
-				ValueError(Box::new(internal(format!(
-					"column block {} of series {} has no column {}",
-					block.id, def.name, name
-				))))
-			})?;
-			Ok(layout.columns()[position].slot)
-		};
-		let key = slot(def.key.column())?;
-		let tag = match def.tag {
-			Some(_) => Some(slot("tag")?),
-			None => None,
-		};
-		let data_slots = def.data_columns().map(|column| slot(&column.name)).collect::<Result<Vec<_>, _>>()?;
-		let row_number = slot(SystemColumn::RowNumbers.name())?;
-		let created_at = slot(SystemColumn::CreatedAt.name())?;
-		let updated_at = slot(SystemColumn::UpdatedAt.name())?;
-		let time = match def.time {
-			TimeSource::None => None,
-			_ => Some(slot(SystemColumn::Time.name())?),
-		};
-		let partition = if def.partition_by.is_empty() {
-			None
-		} else {
-			Some(slot(SystemColumn::Partitions.name())?)
-		};
+		let sealed = SealedSeriesRows::new(rows.series.def(), block, &data.layout()?, shape)?;
 		Ok(Self {
 			reader: BlockReader::new(Arc::new(data), rows.context.batch_size as usize, store.session().clone()),
-			shape,
-			key,
-			tag,
-			data: data_slots,
-			row_number,
-			created_at,
-			updated_at,
-			time,
-			partition,
+			sealed,
 			ready: VecDeque::new(),
 			done: false,
 		})
@@ -260,77 +207,22 @@ impl BlockHead {
 		Ok(true)
 	}
 
-	fn encode(
-		&self,
-		rows: &SeriesScanNode,
-		row: &Row,
-	) -> Result<Option<(TaggedKey, Fetched)>, ValueError> {
+	fn encode(&self, rows: &SeriesScanNode, row: &Row) -> Result<Option<(TaggedKey, Fetched)>, ValueError> {
 		let def = rows.series.def();
-		let tag = match self.tag {
-			Some(slot) => Some(row.u8(slot).ok_or_else(|| corrupt(def.name.as_str(), "tag"))?),
-			None => None,
-		};
+		let tag = self.sealed.tag(def, row)?;
 		if rows.variant_tag.is_some() && rows.variant_tag != tag {
 			return Ok(None);
 		}
-		let key_value = row.value(self.key);
-		let key = def.key_to_u64(key_value.clone()).ok_or_else(|| corrupt(def.name.as_str(), "key"))?;
+		let key = self.sealed.key(def, row)?;
 		if rows.key_range_start.is_some_and(|start| key < start)
 			|| rows.key_range_end.is_some_and(|end| key >= end)
 		{
 			return Ok(None);
 		}
-		let sequence = row.u64(self.row_number).ok_or_else(|| corrupt(def.name.as_str(), "row number"))?;
-		let partition = match self.partition {
-			Some(slot) => {
-				Some(Partition(row.u128(slot).ok_or_else(|| corrupt(def.name.as_str(), "partition"))?))
-			}
-			None => None,
-		};
-
-		let mut values = Vec::with_capacity(1 + self.data.len());
-		values.push(key_value);
-		values.extend(self.data.iter().map(|slot| row.value(*slot)));
-		let mut builder = self.shape.allocate_series();
-		self.shape.set_values(&mut builder, &values);
-		builder.set_timestamps(
-			datetime(row, self.created_at, def.name.as_str())?,
-			datetime(row, self.updated_at, def.name.as_str())?,
-		);
-		if let Some(slot) = self.time {
-			builder.set_time(datetime(row, slot, def.name.as_str())?);
-		}
-
-		let storage = StorageId::series(def.id);
-		let tagged = match partition {
-			Some(partition) => TaggedKey::PartitionedSeriesRow(PartitionedSeriesRowKey {
-				storage,
-				partition,
-				variant_tag: tag,
-				key,
-				sequence,
-			}),
-			None => TaggedKey::SeriesRow(SeriesRowKey {
-				storage,
-				variant_tag: tag,
-				key,
-				sequence,
-			}),
-		};
-		let fetched = rows.fetched(EncodedBytes::from(builder.freeze()), key, sequence, tag, partition)?;
-		Ok(Some((tagged, fetched)))
+		let sealed = self.sealed.row(def, row)?;
+		let fetched = rows.fetched(sealed.bytes, sealed.key_value, sealed.sequence, sealed.tag, sealed.partition)?;
+		Ok(Some((sealed.key, fetched)))
 	}
-
-}
-
-#[cfg(feature = "column")]
-fn datetime(row: &Row, slot: RowSlot, series: &str) -> Result<DateTime, ValueError> {
-	row.datetime(slot).ok_or_else(|| corrupt(series, "timestamp"))
-}
-
-#[cfg(feature = "column")]
-fn corrupt(series: &str, what: &str) -> ValueError {
-	ValueError(Box::new(internal(format!("a column block row of series {series} has no {what}"))))
 }
 
 impl QueryNode for TieredSeriesScanNode {

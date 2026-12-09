@@ -9,7 +9,7 @@ use reifydb_core::{
 		column_block::{ColumnBlock, ColumnBlockSource},
 		id::buffer::SeriesId,
 		ringbuffer::EvictionVisibility,
-		series::SeriesPartitionMetadata,
+		series::{Series, SeriesPartitionMetadata},
 		storage::StorageId,
 	},
 	key::{
@@ -18,8 +18,12 @@ use reifydb_core::{
 	},
 	lifecycle::class::InstantFloor,
 };
+#[cfg(not(feature = "column"))]
+use reifydb_core::internal_err;
+#[cfg(feature = "column")]
+use reifydb_engine::vm::volcano::scan::column_sealed::sealed_series_block;
 use reifydb_flow::writer::series::{SeriesDeleteTally, apply_series_metadata_after_delete};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{identity::IdentityId, partition::Partition},
@@ -57,10 +61,10 @@ impl Evictor {
 				break;
 			}
 		}
-		if *budget == 0 || matches!(eviction, EvictionVisibility::Visible) {
+		if *budget == 0 {
 			return Ok(());
 		}
-		let rows = self.evict_series_blocks(id, expiry_floor)?;
+		let rows = self.evict_series_blocks(id, eviction, expiry_floor)?;
 		stats.rows_expired += rows;
 		if rows > 0 {
 			*budget -= 1;
@@ -69,12 +73,17 @@ impl Evictor {
 	}
 
 	#[instrument(name = "lifecycle::expire::evict::series_blocks", level = "trace", skip_all)]
-	fn evict_series_blocks(&self, id: SeriesId, expiry_floor: InstantFloor) -> Result<u64, ValueError> {
+	fn evict_series_blocks(
+		&self,
+		id: SeriesId,
+		eviction: EvictionVisibility,
+		expiry_floor: InstantFloor,
+	) -> Result<u64, ValueError> {
 		let catalog = self.engine.catalog();
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
-		if catalog.find_series(&mut Transaction::Admin(&mut admin), id)?.is_none() {
+		let Some(series) = catalog.find_series(&mut Transaction::Admin(&mut admin), id)? else {
 			return Ok(0);
-		}
+		};
 		let expired: Vec<ColumnBlock> = catalog
 			.list_column_blocks_for_series(&mut Transaction::Admin(&mut admin), id)?
 			.into_iter()
@@ -86,6 +95,9 @@ impl Evictor {
 
 		let mut dropped_by_partition: HashMap<Partition, u64> = HashMap::new();
 		for block in &expired {
+			if matches!(eviction, EvictionVisibility::Visible) {
+				self.retract_sealed_rows(&mut admin, &series, block)?;
+			}
 			catalog.drop_column_block(&mut admin, block.id)?;
 			let ColumnBlockSource::Series {
 				partition,
@@ -113,6 +125,32 @@ impl Evictor {
 		catalog.update_series_metadata_rebased_txn(&mut Transaction::Admin(&mut admin), id, updates)?;
 		admin.commit()?;
 		Ok(dropped)
+	}
+
+	#[cfg(feature = "column")]
+	fn retract_sealed_rows(
+		&self,
+		admin: &mut AdminTransaction,
+		series: &Series,
+		block: &ColumnBlock,
+	) -> Result<(), ValueError> {
+		let services = self.engine.services();
+		let rows = sealed_series_block(&services, &mut Transaction::Admin(&mut *admin), series, block)?;
+		admin.remove(rows.into_iter().map(|(key, bytes)| (key, Some(bytes))).collect())
+	}
+
+	#[cfg(not(feature = "column"))]
+	fn retract_sealed_rows(
+		&self,
+		_admin: &mut AdminTransaction,
+		series: &Series,
+		block: &ColumnBlock,
+	) -> Result<(), ValueError> {
+		internal_err!(
+			"series {} has sealed column block {} to retract, but the column feature is off",
+			series.name,
+			block.id
+		)
 	}
 
 	#[instrument(name = "lifecycle::expire::evict::series_batch", level = "trace", skip_all)]

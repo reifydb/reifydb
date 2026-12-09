@@ -30,6 +30,7 @@ tracing = { workspace = true }
 [features]
 default = ["sqlite"]
 sqlite = ["reifydb-store-multi/sqlite"]
+column = ["reifydb-engine/column"]
 
 [dev-dependencies]
 reifydb-core = { workspace = true, features = ["testing"] }

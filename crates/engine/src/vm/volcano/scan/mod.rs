@@ -33,6 +33,8 @@ pub mod column_decode;
 pub mod column_encode;
 #[cfg(feature = "column")]
 pub mod column_prune;
+#[cfg(feature = "column")]
+pub mod column_sealed;
 pub mod dictionary;
 pub mod index;
 mod merge;
