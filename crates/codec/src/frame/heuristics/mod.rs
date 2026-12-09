@@ -5,7 +5,7 @@ pub mod rows;
 
 use std::collections::HashSet;
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use rows::Rows;
 
 use crate::frame::{
@@ -201,7 +201,7 @@ fn try_numeric_heuristic_u128(slice: &[u128]) -> Encoding {
 	Encoding::Plain
 }
 
-fn try_numeric_heuristic_i256(slice: &[i256]) -> Encoding {
+fn try_numeric_heuristic_i256(slice: &[I256]) -> Encoding {
 	if slice.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
@@ -256,7 +256,7 @@ fn has_constant_stride_u128(slice: &[u128]) -> bool {
 	slice.windows(2).all(|w| w[1].wrapping_sub(w[0]) == stride)
 }
 
-fn has_constant_stride_i256(slice: &[i256]) -> bool {
+fn has_constant_stride_i256(slice: &[I256]) -> bool {
 	if slice.len() < 3 {
 		return true;
 	}

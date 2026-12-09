@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::{
 	error::{TypeError, ValueError},
 	fragment::LazyFragment,
@@ -122,8 +122,8 @@ impl FitFamily for Decimal {
 	}
 }
 
-fn family_bound(precision: Precision, negative: bool) -> i256 {
-	let max = unscaled::pow10(precision.value()).expect("a precision is at most 76 digits").wrapping_sub(i256::ONE);
+fn family_bound(precision: Precision, negative: bool) -> I256 {
+	let max = unscaled::pow10(precision.value()).expect("a precision is at most 76 digits").wrapping_sub(I256::ONE);
 	if negative {
 		max.wrapping_neg()
 	} else {

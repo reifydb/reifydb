@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::{
 	error::ValueError,
 	fragment::LazyFragment,
@@ -36,8 +36,8 @@ impl<T> Fit<T> {
 		}
 	}
 
-	fn bound(&self) -> i256 {
-		unscaled::pow10(self.precision).expect("a precision is at most 76 digits").wrapping_sub(i256::ONE)
+	fn bound(&self) -> I256 {
+		unscaled::pow10(self.precision).expect("a precision is at most 76 digits").wrapping_sub(I256::ONE)
 	}
 }
 

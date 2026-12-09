@@ -6,6 +6,7 @@ use std::{borrow::Borrow, sync::Arc};
 use arrow_array::{Array, ArrayRef, Decimal128Array, Decimal256Array, PrimitiveArray};
 use arrow_buffer::{ScalarBuffer, i256};
 use arrow_schema::DataType;
+use ethnum::I256;
 
 use crate::value::{
 	Value,
@@ -22,7 +23,7 @@ pub enum DecimalArray {
 }
 
 impl DecimalArray {
-	pub fn from_unscaled(precision: Precision, scale: Scale, values: impl IntoIterator<Item = i256>) -> Self {
+	pub fn from_unscaled(precision: Precision, scale: Scale, values: impl IntoIterator<Item = I256>) -> Self {
 		let values = values.into_iter().inspect(|&value| {
 			assert!(
 				unscaled::digits(value) <= precision.value(),
@@ -31,14 +32,14 @@ impl DecimalArray {
 		});
 		if precision.value() <= DECIMAL128_MAX_PRECISION {
 			let natives: Vec<i128> = values
-				.map(|value| value.to_i128().expect("a value within precision 38 fits i128"))
+				.map(|value| i128::try_from(value).expect("a value within precision 38 fits i128"))
 				.collect();
 			DecimalArray::Decimal128(
 				PrimitiveArray::new(ScalarBuffer::from(natives), None)
 					.with_data_type(data_type(precision, scale)),
 			)
 		} else {
-			let natives: Vec<i256> = values.collect();
+			let natives: Vec<i256> = values.map(unscaled_to_arrow).collect();
 			DecimalArray::Decimal256(
 				PrimitiveArray::new(ScalarBuffer::from(natives), None)
 					.with_data_type(data_type(precision, scale)),
@@ -77,11 +78,11 @@ impl DecimalArray {
 		self.view().data_type()
 	}
 
-	pub fn unscaled_at(&self, index: usize) -> Option<i256> {
+	pub fn unscaled_at(&self, index: usize) -> Option<I256> {
 		self.view().unscaled_at(index)
 	}
 
-	pub fn unscaled_values(&self) -> Vec<i256> {
+	pub fn unscaled_values(&self) -> Vec<I256> {
 		self.view().unscaled_values()
 	}
 }
@@ -151,21 +152,17 @@ impl<'a> DecimalView<'a> {
 		self.array().data_type()
 	}
 
-	pub fn unscaled_at(&self, index: usize) -> Option<i256> {
+	pub fn unscaled_at(&self, index: usize) -> Option<I256> {
 		match *self {
-			DecimalView::Decimal128(array) => {
-				array.values().get(index).map(|&value| i256::from_i128(value))
-			}
-			DecimalView::Decimal256(array) => array.values().get(index).copied(),
+			DecimalView::Decimal128(array) => array.values().get(index).map(|&value| I256::new(value)),
+			DecimalView::Decimal256(array) => array.values().get(index).map(|&value| unscaled_from_arrow(value)),
 		}
 	}
 
-	pub fn unscaled_values(&self) -> Vec<i256> {
+	pub fn unscaled_values(&self) -> Vec<I256> {
 		match *self {
-			DecimalView::Decimal128(array) => {
-				array.values().iter().map(|&value| i256::from_i128(value)).collect()
-			}
-			DecimalView::Decimal256(array) => array.values().to_vec(),
+			DecimalView::Decimal128(array) => array.values().iter().map(|&value| I256::new(value)).collect(),
+			DecimalView::Decimal256(array) => array.values().iter().map(|&value| unscaled_from_arrow(value)).collect(),
 		}
 	}
 }
@@ -175,6 +172,14 @@ impl PartialEq for DecimalArray {
 		self.len() == other.len()
 			&& (0..self.len()).all(|index| decimal_at(self, index) == decimal_at(other, index))
 	}
+}
+
+pub fn unscaled_to_arrow(value: I256) -> i256 {
+	i256::from_le_bytes(value.to_le_bytes())
+}
+
+pub fn unscaled_from_arrow(value: i256) -> I256 {
+	I256::from_le_bytes(value.to_le_bytes())
 }
 
 pub fn data_type(precision: Precision, scale: Scale) -> DataType {

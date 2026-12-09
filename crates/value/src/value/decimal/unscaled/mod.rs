@@ -1,40 +1,71 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 
 use crate::value::constraint::{precision::Precision, scale::Scale};
 
-const TEN: i256 = i256::from_i128(10);
+const TEN: I256 = I256::new(10);
 
-const POWERS: [i256; Precision::MAX.value() as usize + 1] = {
-	let mut table = [i256::ONE; Precision::MAX.value() as usize + 1];
+const DIGITS: usize = Precision::MAX.value() as usize;
+
+const LOW_HALF: u128 = u64::MAX as u128;
+
+const POWERS: [I256; DIGITS + 1] = {
+	let mut table = [I256::ONE; DIGITS + 1];
 	let mut index = 1;
-	while index <= Precision::MAX.value() as usize {
-		table[index] = table[index - 1].wrapping_mul(TEN);
+	while index <= DIGITS {
+		table[index] = times_ten(table[index - 1]);
 		index += 1;
 	}
 	table
 };
 
-pub const MAX: i256 = POWERS[Precision::MAX.value() as usize].wrapping_sub(i256::ONE);
+pub const BEYOND_MAX: I256 = POWERS[DIGITS];
 
-pub const MIN: i256 = MAX.wrapping_neg();
+pub const MAX: I256 = minus_one(BEYOND_MAX);
 
-pub fn pow10(exponent: u8) -> Option<i256> {
+pub const MIN: I256 = negated(MAX);
+
+const fn times_ten(value: I256) -> I256 {
+	let (high, low) = value.into_words();
+	let low = low as u128;
+	let low_low = (low & LOW_HALF) * 10;
+	let low_high = (low >> 64) * 10 + (low_low >> 64);
+	let next_low = (low_low & LOW_HALF) | (low_high << 64);
+	let next_high = (high as u128).wrapping_mul(10).wrapping_add(low_high >> 64);
+	I256::from_words(next_high as i128, next_low as i128)
+}
+
+const fn minus_one(value: I256) -> I256 {
+	let (high, low) = value.into_words();
+	match low == 0 {
+		true => I256::from_words(high.wrapping_sub(1), -1),
+		false => I256::from_words(high, low.wrapping_sub(1)),
+	}
+}
+
+const fn negated(value: I256) -> I256 {
+	let (high, low) = value.into_words();
+	let next_low = (!low as u128).wrapping_add(1);
+	let carry = (next_low == 0) as i128;
+	I256::from_words((!high).wrapping_add(carry), next_low as i128)
+}
+
+pub fn pow10(exponent: u8) -> Option<I256> {
 	POWERS.get(exponent as usize).copied()
 }
 
-pub fn in_range(value: i256) -> bool {
+pub fn in_range(value: I256) -> bool {
 	value >= MIN && value <= MAX
 }
 
-pub fn checked(value: i256) -> Option<i256> {
+pub fn checked(value: I256) -> Option<I256> {
 	in_range(value).then_some(value)
 }
 
-pub fn digits(value: i256) -> u8 {
-	if value == i256::MIN {
+pub fn digits(value: I256) -> u8 {
+	if value == I256::MIN {
 		return Precision::MAX.value() + 1;
 	}
 	let magnitude = value.wrapping_abs();
@@ -42,19 +73,19 @@ pub fn digits(value: i256) -> u8 {
 	count.max(1) as u8
 }
 
-pub fn upscale(value: i256, by: u8) -> Option<i256> {
+pub fn upscale(value: I256, by: u8) -> Option<I256> {
 	value.checked_mul(pow10(by)?)
 }
 
-pub fn round_half_up(value: i256, drop: u8) -> i256 {
+pub fn round_half_up(value: I256, drop: u8) -> I256 {
 	let Some(divisor) = pow10(drop) else {
-		return i256::ZERO;
+		return I256::ZERO;
 	};
 	let magnitude = value.wrapping_abs();
 	let mut quotient = magnitude.wrapping_div(divisor);
 	let remainder = magnitude.wrapping_rem(divisor);
-	if remainder.wrapping_mul(i256::from_i128(2)) >= divisor {
-		quotient = quotient.wrapping_add(i256::ONE);
+	if remainder.wrapping_mul(I256::new(2)) >= divisor {
+		quotient = quotient.wrapping_add(I256::ONE);
 	}
 	if value.is_negative() {
 		quotient.wrapping_neg()
@@ -63,19 +94,19 @@ pub fn round_half_up(value: i256, drop: u8) -> i256 {
 	}
 }
 
-pub fn next_digit(remainder: i256, divisor: i256) -> (i256, i256) {
-	let five = remainder.wrapping_mul(i256::from_i128(5));
+pub fn next_digit(remainder: I256, divisor: I256) -> (I256, I256) {
+	let five = remainder.wrapping_mul(I256::new(5));
 	let first = five.wrapping_div(divisor);
-	let rest = five.wrapping_sub(first.wrapping_mul(divisor)).wrapping_mul(i256::from_i128(2));
+	let rest = five.wrapping_sub(first.wrapping_mul(divisor)).wrapping_mul(I256::new(2));
 	let (second, rest) = if rest >= divisor {
-		(i256::ONE, rest.wrapping_sub(divisor))
+		(I256::ONE, rest.wrapping_sub(divisor))
 	} else {
-		(i256::ZERO, rest)
+		(I256::ZERO, rest)
 	};
-	(first.wrapping_mul(i256::from_i128(2)).wrapping_add(second), rest)
+	(first.wrapping_mul(I256::new(2)).wrapping_add(second), rest)
 }
 
-pub fn divide_half_up(dividend: i256, divisor: i256, extra_digits: u32) -> Option<i256> {
+pub fn divide_half_up(dividend: I256, divisor: I256, extra_digits: u32) -> Option<I256> {
 	let mut quotient = dividend.checked_div(divisor)?;
 	let mut remainder = dividend.wrapping_rem(divisor);
 	for _ in 0..extra_digits {
@@ -83,13 +114,13 @@ pub fn divide_half_up(dividend: i256, divisor: i256, extra_digits: u32) -> Optio
 		quotient = checked(quotient.checked_mul(TEN)?.checked_add(digit)?)?;
 		remainder = rest;
 	}
-	if next_digit(remainder, divisor).0 >= i256::from_i128(5) {
-		quotient = quotient.checked_add(i256::ONE)?;
+	if next_digit(remainder, divisor).0 >= I256::new(5) {
+		quotient = quotient.checked_add(I256::ONE)?;
 	}
 	checked(quotient)
 }
 
-pub fn shifted_remainder(remainder: i256, divisor: i256, shift: u8) -> i256 {
+pub fn shifted_remainder(remainder: I256, divisor: I256, shift: u8) -> I256 {
 	let mut remainder = remainder;
 	for _ in 0..shift {
 		remainder = next_digit(remainder, divisor).1;
@@ -151,7 +182,7 @@ impl Parsed {
 		})
 	}
 
-	pub fn to_decimal(&self) -> Result<(i256, u8), ParseError> {
+	pub fn to_decimal(&self) -> Result<(I256, u8), ParseError> {
 		let mut digits = self.digits.as_slice();
 		if self.exponent >= 0 {
 			let zeros = if digits.is_empty() {
@@ -178,23 +209,23 @@ impl Parsed {
 		Ok((self.unscaled(digits)?, scale))
 	}
 
-	pub fn to_rounded_decimal(&self) -> Result<(i256, u8), ParseError> {
+	pub fn to_rounded_decimal(&self) -> Result<(I256, u8), ParseError> {
 		if self.exponent >= -(Scale::MAX.value() as i64) {
 			return self.to_decimal();
 		}
 		let drop = usize::try_from(-(Scale::MAX.value() as i64) - self.exponent)
 			.map_err(|_| ParseError::OutOfRange)?;
 		if drop > self.digits.len() {
-			return Ok((i256::ZERO, Scale::MAX.value()));
+			return Ok((I256::ZERO, Scale::MAX.value()));
 		}
 		let kept = &self.digits[..self.digits.len() - drop];
 		let round_up = self.digits.get(self.digits.len() - drop).is_some_and(|&digit| digit >= 5);
 		let unscaled = self.unscaled(kept)?;
 		let unscaled = if round_up {
 			let step = if self.negative {
-				i256::MINUS_ONE
+				I256::MINUS_ONE
 			} else {
-				i256::ONE
+				I256::ONE
 			};
 			checked(unscaled.wrapping_add(step)).ok_or(ParseError::OutOfRange)?
 		} else {
@@ -203,12 +234,12 @@ impl Parsed {
 		Ok((unscaled, Scale::MAX.value()))
 	}
 
-	fn unscaled(&self, digits: &[u8]) -> Result<i256, ParseError> {
+	fn unscaled(&self, digits: &[u8]) -> Result<I256, ParseError> {
 		if digits.len() > Precision::MAX.value() as usize {
 			return Err(ParseError::OutOfRange);
 		}
-		let magnitude = digits.iter().fold(i256::ZERO, |acc, &digit| {
-			acc.wrapping_mul(TEN).wrapping_add(i256::from_i128(digit as i128))
+		let magnitude = digits.iter().fold(I256::ZERO, |acc, &digit| {
+			acc.wrapping_mul(TEN).wrapping_add(I256::new(digit as i128))
 		});
 		Ok(if self.negative {
 			magnitude.wrapping_neg()

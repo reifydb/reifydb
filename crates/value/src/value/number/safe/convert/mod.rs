@@ -232,15 +232,15 @@ macro_rules! impl_safe_convert_float_to_unsigned {
     };
 }
 
-use arrow_buffer::i256;
+use ethnum::I256;
 
 use crate::value::decimal::Decimal;
 
-fn narrow_i256<T: TryFrom<i128> + TryFrom<u128>>(value: i256) -> Option<T> {
-	match value.to_i128() {
+fn narrow_i256<T: TryFrom<i128> + TryFrom<u128>>(value: I256) -> Option<T> {
+	match i128::try_from(value).ok() {
 		Some(value) => T::try_from(value).ok(),
-		None => match value.to_parts() {
-			(low, 0) => T::try_from(low).ok(),
+		None => match value.into_words() {
+			(0, low) => T::try_from(low as u128).ok(),
 			_ => None,
 		},
 	}

@@ -3,7 +3,7 @@
 
 use std::iter;
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::{
 	encoding::LeBytes,
 	value::{dictionary::DictionaryEntryId, value_type::ValueType},
@@ -81,7 +81,7 @@ pub(crate) fn encode_plain(scratch: &Scratch) -> Result<PlainEncoded, EncodeErro
 		Cells::Decimal256 {
 			values,
 			..
-		} => encode_unscaled(values.iter().flat_map(|v: &i256| v.to_le_bytes()).collect()),
+		} => encode_unscaled(values.iter().flat_map(|v: &I256| v.to_le_bytes()).collect()),
 		Cells::Any(cells) => {
 			let mut data = Vec::new();
 			for val in cells {

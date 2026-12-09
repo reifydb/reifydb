@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::{
 	encoding::LeBytes,
 	value::{
@@ -51,7 +51,7 @@ pub(crate) enum Cells {
 	Decimal256 {
 		precision: Precision,
 		scale: Scale,
-		values: Vec<i256>,
+		values: Vec<I256>,
 	},
 	Any(Vec<Value>),
 	DictionaryId(Vec<Option<DictionaryEntryId>>),
@@ -194,7 +194,7 @@ impl Scratch {
 				Value::Decimal(value),
 			) => {
 				let unscaled = decimal_unscaled(&value, *precision, *scale)
-					.and_then(|unscaled| unscaled.to_i128())
+					.and_then(|unscaled| i128::try_from(unscaled).ok())
 					.ok_or_else(|| {
 						EncodeError::UnsupportedType(format!(
 							"decimal {value} does not fit precision {precision} scale {scale}"
@@ -265,7 +265,7 @@ impl Scratch {
 			Cells::Decimal256 {
 				values,
 				..
-			} => values.push(i256::ZERO),
+			} => values.push(I256::ZERO),
 			Cells::Any(cells) => cells.push(Value::none()),
 			Cells::DictionaryId(cells) => cells.push(None),
 			Cells::Digest(cells) => cells.push(Vec::new()),

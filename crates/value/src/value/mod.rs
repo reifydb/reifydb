@@ -42,7 +42,7 @@ mod any_cell;
 mod display;
 mod ordering;
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use blob::Blob;
 use constraint::{precision::Precision, scale::Scale};
 use date::Date;
@@ -152,7 +152,7 @@ impl Value {
 			ValueType::Decimal {
 				scale,
 				..
-			} => Value::Decimal(Decimal::from_parts(i256::ZERO, scale.value())?),
+			} => Value::Decimal(Decimal::from_parts(I256::ZERO, scale.value())?),
 			_ => return None,
 		})
 	}
@@ -315,7 +315,7 @@ impl Value {
 					None
 				}
 			}
-			Value::Decimal(v) => v.trunc().to_i128().and_then(|n| usize::try_from(n).ok()),
+			Value::Decimal(v) => i128::try_from(v.trunc()).ok().and_then(|n| usize::try_from(n).ok()),
 			Value::Utf8(s) => {
 				let s = s.trim();
 				if let Ok(n) = s.parse::<u64>() {

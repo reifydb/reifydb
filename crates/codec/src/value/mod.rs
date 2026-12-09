@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, str::from_utf8};
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::{
 	encoding::LeBytes,
 	params::Params,
@@ -228,10 +228,10 @@ pub fn decode_value_from(r: &mut Reader) -> Result<Value, DecodeError> {
 	}
 }
 
-fn decode_i256(r: &mut Reader) -> Result<i256, DecodeError> {
+fn decode_i256(r: &mut Reader) -> Result<I256, DecodeError> {
 	let mut bytes = [0u8; 32];
 	bytes.copy_from_slice(r.take(32)?);
-	Ok(i256::from_le_bytes(bytes))
+	Ok(I256::from_le_bytes(bytes))
 }
 
 fn decode_value_sequence(r: &mut Reader) -> Result<Vec<Value>, DecodeError> {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -174,16 +174,16 @@ fn rounds_to_zero(base: &Decimal, exponent: i128, scale: u8) -> bool {
 	magnitude < 0.5f64.log10() - f64::from(scale) - 1.0
 }
 
-fn exact_decimal_power(base: &Decimal, exponent: i256, scale: u8) -> Option<Decimal> {
-	let exponent = exponent.to_i128()?;
+fn exact_decimal_power(base: &Decimal, exponent: I256, scale: u8) -> Option<Decimal> {
+	let exponent = i128::try_from(exponent).ok()?;
 	let Some(magnitude) = base.checked_pow(u32::try_from(exponent.unsigned_abs()).ok()?) else {
-		return rounds_to_zero(base, exponent, scale).then(|| Decimal::from_parts(i256::ZERO, scale)).flatten();
+		return rounds_to_zero(base, exponent, scale).then(|| Decimal::from_parts(I256::ZERO, scale)).flatten();
 	};
 	if exponent >= 0 {
 		return magnitude.round_to_scale(scale);
 	}
 	let digits = u32::from(magnitude.scale()) + u32::from(scale);
-	let reciprocal = unscaled::divide_half_up(i256::ONE, magnitude.unscaled().wrapping_abs(), digits)?;
+	let reciprocal = unscaled::divide_half_up(I256::ONE, magnitude.unscaled().wrapping_abs(), digits)?;
 	let signed = if magnitude.is_negative() {
 		reciprocal.wrapping_neg()
 	} else {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
 	container::decimal_array::DECIMAL128_MAX_PRECISION,
@@ -22,31 +22,31 @@ pub(crate) fn width(precision: Precision) -> usize {
 	}
 }
 
-pub(crate) fn decimal_unscaled(value: &Decimal, precision: Precision, scale: Scale) -> Option<i256> {
+pub(crate) fn decimal_unscaled(value: &Decimal, precision: Precision, scale: Scale) -> Option<I256> {
 	value.fits(precision.value(), scale.value()).map(|fitted| fitted.unscaled())
 }
 
-pub(crate) fn write_le(value: i256, slot: &mut [u8]) {
+pub(crate) fn write_le(value: I256, slot: &mut [u8]) {
 	match slot.len() {
 		NARROW => slot.copy_from_slice(
-			&value.to_i128().expect("a value within precision 38 fits a 16 byte slot").to_le_bytes(),
+			&i128::try_from(value).expect("a value within precision 38 fits a 16 byte slot").to_le_bytes(),
 		),
 		WIDE => slot.copy_from_slice(&value.to_le_bytes()),
 		other => unreachable!("an unscaled slot is 16 or 32 bytes, not {other}"),
 	}
 }
 
-pub(crate) fn read_le(slot: &[u8]) -> i256 {
+pub(crate) fn read_le(slot: &[u8]) -> I256 {
 	match slot.len() {
 		NARROW => {
 			let mut bytes = [0u8; NARROW];
 			bytes.copy_from_slice(slot);
-			i256::from_i128(i128::from_le_bytes(bytes))
+			I256::new(i128::from_le_bytes(bytes))
 		}
 		WIDE => {
 			let mut bytes = [0u8; WIDE];
 			bytes.copy_from_slice(slot);
-			i256::from_le_bytes(bytes)
+			I256::from_le_bytes(bytes)
 		}
 		other => unreachable!("an unscaled slot is 16 or 32 bytes, not {other}"),
 	}
@@ -71,7 +71,7 @@ pub(crate) fn family_type(kind: ValueKind, precision: Precision, scale: Scale) -
 	}
 }
 
-pub(crate) fn check_unscaled(kind: ValueKind, value: i256, precision: Precision) -> Result<i256, DecodeError> {
+pub(crate) fn check_unscaled(kind: ValueKind, value: I256, precision: Precision) -> Result<I256, DecodeError> {
 	if digits(value) > precision.value() {
 		return Err(DecodeError::InvalidData(format!(
 			"{kind:?} value {value} has more digits than precision {}",

@@ -10,9 +10,9 @@ use arrow_array::{
 		UInt64Type,
 	},
 };
-use arrow_buffer::i256;
 use arrow_ord::cmp;
 use arrow_schema::{Field, FieldRef};
+use ethnum::I256;
 use reifydb_core::{
 	error::CoreError,
 	internal_error,
@@ -31,7 +31,7 @@ use reifydb_value::{
 		column_view::{ColumnView, ViewData},
 		constraint::{precision::Precision, scale::Scale},
 		container::{
-			decimal_array::{self, DECIMAL128_MAX_PRECISION, DecimalView},
+			decimal_array::{self, DECIMAL128_MAX_PRECISION, DecimalView, unscaled_from_arrow, unscaled_to_arrow},
 			fixed_array,
 			wide_int_array::{WideInt, wide_array, wides},
 		},
@@ -43,8 +43,6 @@ use reifydb_value::{
 };
 
 use super::logic::bool_column;
-
-const BEYOND_FAMILY: i256 = unscaled::MAX.wrapping_add(i256::ONE);
 
 pub trait CompareOp {
 	const EQUALITY: bool = false;
@@ -295,8 +293,8 @@ pub(crate) fn cast_to(column: &(FieldRef, ArrayRef), target: &ValueType) -> Resu
 fn family_to_float(array: &DecimalView) -> ArrayRef {
 	let divisor = 10f64.powi(i32::from(array.scale().value()));
 	match array {
-		DecimalView::Decimal128(a) => widen!(a, Float64Type, |v| unscaled_to_f64(i256::from_i128(v), divisor)),
-		DecimalView::Decimal256(a) => widen!(a, Float64Type, |v| unscaled_to_f64(v, divisor)),
+		DecimalView::Decimal128(a) => widen!(a, Float64Type, |v| unscaled_to_f64(I256::new(v), divisor)),
+		DecimalView::Decimal256(a) => widen!(a, Float64Type, |v| unscaled_to_f64(unscaled_from_arrow(v), divisor)),
 	}
 }
 
@@ -366,22 +364,22 @@ pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, Val
 
 fn widen_decimal(value: &Value, precision: Precision, scale: Scale) -> Result<Value, ValueError> {
 	let (unscaled, from_scale) = match value {
-		Value::Int8(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Int16(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Int32(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Int64(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Int128(v) => (i256::from_i128(*v), 0),
-		Value::Uint8(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Uint16(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Uint32(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Uint64(v) => (i256::from_i128(i128::from(*v)), 0),
-		Value::Uint128(v) => (i256::from_parts(*v, 0), 0),
+		Value::Int8(v) => (I256::new(i128::from(*v)), 0),
+		Value::Int16(v) => (I256::new(i128::from(*v)), 0),
+		Value::Int32(v) => (I256::new(i128::from(*v)), 0),
+		Value::Int64(v) => (I256::new(i128::from(*v)), 0),
+		Value::Int128(v) => (I256::new(*v), 0),
+		Value::Uint8(v) => (I256::new(i128::from(*v)), 0),
+		Value::Uint16(v) => (I256::new(i128::from(*v)), 0),
+		Value::Uint32(v) => (I256::new(i128::from(*v)), 0),
+		Value::Uint64(v) => (I256::new(i128::from(*v)), 0),
+		Value::Uint128(v) => (I256::from_words(0, *v as i128), 0),
 		Value::Decimal(v) => (v.unscaled(), v.scale()),
 		_ => return Err(internal_error!("widen has no decimal rule from {}", value.get_type())),
 	};
 	let by = scale.value() - from_scale;
-	let widened = match (precision.value() <= DECIMAL128_MAX_PRECISION, unscaled.to_i128()) {
-		(true, Some(narrow)) => i256::from_i128(rescale128(narrow, 10i128.pow(u32::from(by)))),
+	let widened = match (precision.value() <= DECIMAL128_MAX_PRECISION, i128::try_from(unscaled).ok()) {
+		(true, Some(narrow)) => I256::new(rescale128(narrow, 10i128.pow(u32::from(by)))),
 		_ => upscale_or_beyond(unscaled, by),
 	};
 	Decimal::from_parts(widened, scale.value()).map(Value::Decimal).ok_or_else(|| {
@@ -393,7 +391,7 @@ fn float32_to_f64(value: f32) -> f64 {
 	OrderedF64::canonical(value as f64)
 }
 
-fn unscaled_to_f64(unscaled: i256, divisor: f64) -> f64 {
+fn unscaled_to_f64(unscaled: I256, divisor: f64) -> f64 {
 	i256_to_f64(unscaled) / divisor
 }
 
@@ -401,21 +399,21 @@ fn rescale128(unscaled: i128, factor: i128) -> i128 {
 	unscaled.wrapping_mul(factor)
 }
 
-fn i256_to_f64(value: i256) -> f64 {
-	match value.to_i128() {
+fn i256_to_f64(value: I256) -> f64 {
+	match i128::try_from(value).ok() {
 		Some(narrow) => narrow as f64,
 		None => {
-			let (low, high) = value.to_parts();
-			high as f64 * 2f64.powi(128) + low as f64
+			let (high, low) = value.into_words();
+			high as f64 * 2f64.powi(128) + low as u128 as f64
 		}
 	}
 }
 
-fn upscale_or_beyond(value: i256, by: u8) -> i256 {
+fn upscale_or_beyond(value: I256, by: u8) -> I256 {
 	unscaled::upscale(value, by).unwrap_or(if value.is_negative() {
-		BEYOND_FAMILY.wrapping_neg()
+		unscaled::BEYOND_MAX.wrapping_neg()
 	} else {
-		BEYOND_FAMILY
+		unscaled::BEYOND_MAX
 	})
 }
 
@@ -434,7 +432,7 @@ macro_rules! rescale128 {
 
 macro_rules! rescale256 {
 	($array:expr, $by:expr, |$v:ident| $wide:expr) => {
-		$array.unary::<_, Decimal256Type>(|$v| upscale_or_beyond($wide, $by))
+		$array.unary::<_, Decimal256Type>(|$v| unscaled_to_arrow(upscale_or_beyond($wide, $by)))
 	};
 }
 
@@ -463,24 +461,26 @@ fn family_array(column: &ArrayRef, view: &ColumnView, precision: Precision, scal
 		Arc::new(array.with_data_type(data_type))
 	} else {
 		let array = match &view.data {
-			ViewData::Int8(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Int16(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Int32(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Int64(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
+			ViewData::Int8(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
+			ViewData::Int16(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
+			ViewData::Int32(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
+			ViewData::Int64(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
 			ViewData::Int128(a) => {
-				wide_unary::<i128, Decimal256Type>(a, |v| upscale_or_beyond(i256::from_i128(v), by))
+				wide_unary::<i128, Decimal256Type>(a, |v| unscaled_to_arrow(upscale_or_beyond(I256::new(v), by)))
 			}
-			ViewData::Uint8(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Uint16(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Uint32(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
-			ViewData::Uint64(a) => rescale256!(a, by, |v| i256::from_i128(i128::from(v))),
+			ViewData::Uint8(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
+			ViewData::Uint16(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
+			ViewData::Uint32(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
+			ViewData::Uint64(a) => rescale256!(a, by, |v| I256::new(i128::from(v))),
 			ViewData::Uint128(a) => {
-				wide_unary::<u128, Decimal256Type>(a, |v| upscale_or_beyond(i256::from_parts(v, 0), by))
+				wide_unary::<u128, Decimal256Type>(a, |v| {
+					unscaled_to_arrow(upscale_or_beyond(I256::from_words(0, v as i128), by))
+				})
 			}
 			ViewData::Decimal(DecimalView::Decimal128(a)) => {
-				rescale256!(a, by, |v| i256::from_i128(v))
+				rescale256!(a, by, |v| I256::new(v))
 			}
-			ViewData::Decimal(DecimalView::Decimal256(a)) => rescale256!(a, by, |v| v),
+			ViewData::Decimal(DecimalView::Decimal256(a)) => rescale256!(a, by, |v| unscaled_from_arrow(v)),
 			_ => unreachable!(),
 		};
 		Arc::new(array.with_data_type(data_type))

@@ -13,7 +13,7 @@ use reifydb_value::{
 		blob::Blob,
 		constraint::{precision::Precision, scale::Scale},
 		container::{
-			decimal_array::DECIMAL128_MAX_PRECISION,
+			decimal_array::{DECIMAL128_MAX_PRECISION, unscaled_from_arrow, unscaled_to_arrow},
 			dictionary_array::{self, DICTIONARY_ENTRY_WIDTH},
 			wide_int_array::WideInt,
 		},
@@ -576,7 +576,7 @@ pub fn column_values(
 			})
 			.ok_or_else(|| corrupt("a decimal does not widen to 256 bits".to_string()))?;
 			cells.collect(|index| {
-				Decimal::from_parts(unscaled[index].into(), scale.value())
+				Decimal::from_parts(unscaled_from_arrow(unscaled[index].into()), scale.value())
 					.map(Value::Decimal)
 					.ok_or_else(|| corrupt(format!("{} is not a decimal of scale {}", unscaled[index], scale.value())))
 			})
@@ -673,7 +673,7 @@ fn unscaled(decimal: &Decimal, scale: u8) -> Result<i256, ValueError> {
 	let rescaled = decimal
 		.rescale(scale)
 		.ok_or_else(|| internal_error!("decimal {} does not rescale exactly to scale {}", decimal, scale))?;
-	Ok(rescaled.unscaled().into())
+	Ok(unscaled_to_arrow(rescaled.unscaled()).into())
 }
 
 fn encode_any(value: &Value) -> Result<Vec<u8>, ValueError> {

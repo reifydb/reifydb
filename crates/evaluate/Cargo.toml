@@ -18,6 +18,7 @@ testing = ["reifydb-runtime/testing"]
 arrow-arith = { workspace = true }
 arrow-array = { workspace = true }
 arrow-buffer = { workspace = true }
+ethnum = { workspace = true }
 arrow-ord = { workspace = true }
 arrow-schema = { workspace = true }
 reifydb-codec = { workspace = true }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::{
 	error::{TypeError, ValueError},
 	value::{
@@ -242,9 +242,9 @@ impl KeySerializer {
 		Ok(self.extend_unscaled(unscaled, precision))
 	}
 
-	fn extend_unscaled(&mut self, unscaled: i256, precision: Precision) -> &mut Self {
+	fn extend_unscaled(&mut self, unscaled: I256, precision: Precision) -> &mut Self {
 		if width(precision) == NARROW {
-			let narrow = unscaled.to_i128().expect("a value within precision 38 fits i128");
+			let narrow = i128::try_from(unscaled).expect("a value within precision 38 fits i128");
 			self.buffer.extend_from_slice(&encode_i128(narrow));
 		} else {
 			self.buffer.extend_from_slice(&encode_i256(unscaled));

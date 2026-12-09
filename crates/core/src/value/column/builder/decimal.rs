@@ -7,10 +7,13 @@ use arrow_array::{
 	builder::{ArrayBuilder, PrimitiveBuilder},
 	types::{Decimal128Type, Decimal256Type},
 };
-use arrow_buffer::{NullBuffer, i256};
+use arrow_buffer::NullBuffer;
+use ethnum::I256;
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
-	container::decimal_array::{self, DECIMAL128_MAX_PRECISION, DecimalArray, DecimalView, decimal_at},
+	container::decimal_array::{
+		self, DECIMAL128_MAX_PRECISION, DecimalArray, DecimalView, decimal_at, unscaled_to_arrow,
+	},
 	decimal::{
 		Decimal,
 		widen::{integer_digits, widened_decimal},
@@ -175,16 +178,16 @@ impl DecimalBuilder {
 		}
 	}
 
-	fn append_fitting(&mut self, unscaled: i256) {
+	fn append_fitting(&mut self, unscaled: I256) {
 		match self {
 			DecimalBuilder::Decimal128 {
 				builder,
 				..
-			} => builder.append_value(unscaled.to_i128().expect("a value within precision 38 fits i128")),
+			} => builder.append_value(i128::try_from(unscaled).expect("a value within precision 38 fits i128")),
 			DecimalBuilder::Decimal256 {
 				builder,
 				..
-			} => builder.append_value(unscaled),
+			} => builder.append_value(unscaled_to_arrow(unscaled)),
 		}
 	}
 

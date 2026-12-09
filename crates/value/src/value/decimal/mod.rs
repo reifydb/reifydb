@@ -9,7 +9,7 @@ use std::{
 	str::FromStr,
 };
 
-use arrow_buffer::i256;
+use ethnum::I256;
 
 use crate::{
 	error::{TypeError, ValueError},
@@ -28,12 +28,12 @@ use unscaled::{ParseError, Parsed};
 
 #[derive(Clone, Debug, Default)]
 pub struct Decimal {
-	unscaled: i256,
+	unscaled: I256,
 	scale: u8,
 }
 
 impl Decimal {
-	pub fn from_parts(unscaled: i256, scale: u8) -> Option<Self> {
+	pub fn from_parts(unscaled: I256, scale: u8) -> Option<Self> {
 		(scale <= Scale::MAX.value() && unscaled::in_range(unscaled)).then_some(Self {
 			unscaled,
 			scale,
@@ -57,15 +57,15 @@ impl Decimal {
 	}
 
 	pub fn from_i64(value: i64) -> Self {
-		Self::integer(i256::from_i128(value as i128))
+		Self::integer(I256::new(value as i128))
 	}
 
 	pub fn from_i128(value: i128) -> Self {
-		Self::integer(i256::from_i128(value))
+		Self::integer(I256::new(value))
 	}
 
 	pub fn from_u128(value: u128) -> Self {
-		Self::integer(i256::from_parts(value, 0))
+		Self::integer(I256::from_words(0, value as i128))
 	}
 
 	pub fn from_f64(value: f64) -> Option<Self> {
@@ -93,7 +93,7 @@ impl Decimal {
 		}
 	}
 
-	pub fn unscaled(&self) -> i256 {
+	pub fn unscaled(&self) -> I256 {
 		self.unscaled
 	}
 
@@ -106,7 +106,7 @@ impl Decimal {
 	}
 
 	pub fn is_zero(&self) -> bool {
-		self.unscaled == i256::ZERO
+		self.unscaled == I256::ZERO
 	}
 
 	pub fn is_negative(&self) -> bool {
@@ -127,26 +127,26 @@ impl Decimal {
 		}
 	}
 
-	pub fn trunc(&self) -> i256 {
+	pub fn trunc(&self) -> I256 {
 		match unscaled::pow10(self.scale) {
 			Some(divisor) => self.unscaled.wrapping_div(divisor),
-			None => i256::ZERO,
+			None => I256::ZERO,
 		}
 	}
 
-	pub fn ceil(&self) -> i256 {
+	pub fn ceil(&self) -> I256 {
 		match unscaled::pow10(self.scale) {
-			Some(divisor) if self.unscaled.wrapping_rem(divisor) > i256::ZERO => {
-				self.trunc().wrapping_add(i256::ONE)
+			Some(divisor) if self.unscaled.wrapping_rem(divisor) > I256::ZERO => {
+				self.trunc().wrapping_add(I256::ONE)
 			}
 			_ => self.trunc(),
 		}
 	}
 
-	pub fn floor(&self) -> i256 {
+	pub fn floor(&self) -> I256 {
 		match unscaled::pow10(self.scale) {
-			Some(divisor) if self.unscaled.wrapping_rem(divisor) < i256::ZERO => {
-				self.trunc().wrapping_sub(i256::ONE)
+			Some(divisor) if self.unscaled.wrapping_rem(divisor) < I256::ZERO => {
+				self.trunc().wrapping_sub(I256::ONE)
 			}
 			_ => self.trunc(),
 		}
@@ -166,7 +166,7 @@ impl Decimal {
 			return Self::from_parts(unscaled, scale);
 		}
 		let divisor = unscaled::pow10(self.scale - scale)?;
-		if self.unscaled.wrapping_rem(divisor) != i256::ZERO {
+		if self.unscaled.wrapping_rem(divisor) != I256::ZERO {
 			return None;
 		}
 		Self::from_parts(self.unscaled.wrapping_div(divisor), scale)
@@ -281,7 +281,7 @@ impl Decimal {
 		let scale = self.scale.max(other.scale).max(6);
 		if other.is_zero() {
 			return Self {
-				unscaled: i256::ZERO,
+				unscaled: I256::ZERO,
 				scale,
 			};
 		}
@@ -297,7 +297,7 @@ impl Decimal {
 			.unwrap_or_else(|| Self::saturated(self.is_negative(), self.scale.max(other.scale)))
 	}
 
-	fn integer(unscaled: i256) -> Self {
+	fn integer(unscaled: I256) -> Self {
 		Self {
 			unscaled,
 			scale: 0,
@@ -313,11 +313,11 @@ impl Decimal {
 		format!("{}e-{}", self.unscaled, self.scale)
 	}
 
-	fn normalized(&self) -> (i256, u8) {
-		let ten = i256::from_i128(10);
+	fn normalized(&self) -> (I256, u8) {
+		let ten = I256::new(10);
 		let mut unscaled = self.unscaled;
 		let mut scale = self.scale;
-		while scale > 0 && unscaled.wrapping_rem(ten) == i256::ZERO {
+		while scale > 0 && unscaled.wrapping_rem(ten) == I256::ZERO {
 			unscaled = unscaled.wrapping_div(ten);
 			scale -= 1;
 		}

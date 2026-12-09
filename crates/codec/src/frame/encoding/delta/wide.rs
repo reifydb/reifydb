@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 
 use crate::{
 	error::DecodeError,
@@ -111,11 +111,11 @@ macro_rules! impl_delta_int128 {
 impl_delta_int128!(i128, try_delta_i128, try_delta_rle_i128, decode_delta_i128, decode_delta_rle_i128, 16);
 impl_delta_int128!(u128, try_delta_u128, try_delta_rle_u128, decode_delta_u128, decode_delta_rle_u128, 16);
 
-fn deltas_i256(slice: &[i256]) -> Option<Vec<i128>> {
-	slice.windows(2).map(|w| w[1].checked_sub(w[0])?.to_i128()).collect()
+fn deltas_i256(slice: &[I256]) -> Option<Vec<i128>> {
+	slice.windows(2).map(|w| i128::try_from(w[1].checked_sub(w[0])?).ok()).collect()
 }
 
-pub fn try_delta_i256(slice: &[i256]) -> Option<Vec<u8>> {
+pub fn try_delta_i256(slice: &[I256]) -> Option<Vec<u8>> {
 	if slice.len() < 2 {
 		return None;
 	}
@@ -132,7 +132,7 @@ pub fn try_delta_i256(slice: &[i256]) -> Option<Vec<u8>> {
 	Some(buf)
 }
 
-pub fn try_delta_rle_i256(slice: &[i256]) -> Option<Vec<u8>> {
+pub fn try_delta_rle_i256(slice: &[I256]) -> Option<Vec<u8>> {
 	if slice.len() < 2 {
 		return None;
 	}
@@ -150,7 +150,7 @@ pub fn try_delta_rle_i256(slice: &[i256]) -> Option<Vec<u8>> {
 	Some(buf)
 }
 
-fn i256_delta_header(data: &[u8]) -> Result<(usize, i256), DecodeError> {
+fn i256_delta_header(data: &[u8]) -> Result<(usize, I256), DecodeError> {
 	if data.len() < 1 + I256_WIDTH {
 		return Err(DecodeError::InvalidData("delta data too short".into()));
 	}
@@ -160,10 +160,10 @@ fn i256_delta_header(data: &[u8]) -> Result<(usize, i256), DecodeError> {
 	}
 	let mut baseline = [0u8; I256_WIDTH];
 	baseline.copy_from_slice(&data[1..1 + I256_WIDTH]);
-	Ok((width, i256::from_le_bytes(baseline)))
+	Ok((width, I256::from_le_bytes(baseline)))
 }
 
-pub fn decode_delta_i256(data: &[u8], row_count: usize) -> Result<Vec<i256>, DecodeError> {
+pub fn decode_delta_i256(data: &[u8], row_count: usize) -> Result<Vec<I256>, DecodeError> {
 	if row_count == 0 {
 		return Ok(vec![]);
 	}
@@ -182,12 +182,12 @@ pub fn decode_delta_i256(data: &[u8], row_count: usize) -> Result<Vec<i256>, Dec
 		let delta = read_signed_delta_i128(&data[pos..], width);
 		pos += width;
 		let prev = *values.last().expect("the baseline is pushed first");
-		values.push(prev.wrapping_add(i256::from_i128(delta)));
+		values.push(prev.wrapping_add(I256::new(delta)));
 	}
 	Ok(values)
 }
 
-pub fn decode_delta_rle_i256(data: &[u8], row_count: usize) -> Result<Vec<i256>, DecodeError> {
+pub fn decode_delta_rle_i256(data: &[u8], row_count: usize) -> Result<Vec<I256>, DecodeError> {
 	if row_count == 0 {
 		return Ok(vec![]);
 	}
@@ -196,7 +196,7 @@ pub fn decode_delta_rle_i256(data: &[u8], row_count: usize) -> Result<Vec<i256>,
 	values.push(baseline);
 	let mut pos = 1 + I256_WIDTH;
 	while values.len() < row_count && pos + width + 4 <= data.len() {
-		let delta = i256::from_i128(read_signed_delta_i128(&data[pos..], width));
+		let delta = I256::new(read_signed_delta_i128(&data[pos..], width));
 		pos += width;
 		let mut count_arr = [0u8; 4];
 		count_arr.copy_from_slice(&data[pos..pos + 4]);

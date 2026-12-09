@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
@@ -46,8 +46,8 @@ fn round_decimal(value: &Decimal, digits: i32, precision: Precision, scale: Scal
 	}
 	let drop = drop.min(Scale::MAX.value() as i32 + 1) as u8;
 	let rounded = unscaled::round_half_up(value.unscaled(), drop);
-	let unscaled = if rounded == i256::ZERO {
-		i256::ZERO
+	let unscaled = if rounded == I256::ZERO {
+		I256::ZERO
 	} else {
 		unscaled::upscale(rounded, drop)?
 	};

@@ -10,7 +10,8 @@ use arrow_array::{
 	Array, ArrayRef, BooleanArray, Float32Array, Float64Array, Int8Array, Int16Array, Int32Array, Int64Array,
 	UInt8Array, UInt16Array, UInt32Array, UInt64Array,
 };
-use arrow_buffer::{BooleanBuffer, bit_util::get_bit, i256};
+use arrow_buffer::{BooleanBuffer, bit_util::get_bit};
+use ethnum::I256;
 use reifydb_value::{
 	encoding::LeBytes,
 	value::{
@@ -140,18 +141,18 @@ pub(crate) fn decode_unscaled_column(
 	let (precision, scale) = decode_params(precision, scale)?;
 	let value_type = family_type(kind, precision, scale)?;
 	let narrow = width(precision) == NARROW;
-	let values: Vec<i256> = match encoding {
+	let values: Vec<I256> = match encoding {
 		Encoding::Plain => (0..row_count)
 			.map(|i| fixed_slot(data, i, width(precision)).map(read_le))
 			.collect::<Result<_, _>>()?,
 		Encoding::Rle if narrow => decode_rle(data, row_count, NARROW, |b| read_le(&b[..NARROW]))?,
 		Encoding::Rle => decode_rle(data, row_count, WIDE, |b| read_le(&b[..WIDE]))?,
 		Encoding::Delta if narrow => {
-			decode_delta_i128(data, row_count)?.into_iter().map(i256::from_i128).collect()
+			decode_delta_i128(data, row_count)?.into_iter().map(I256::new).collect()
 		}
 		Encoding::Delta => decode_delta_i256(data, row_count)?,
 		Encoding::DeltaRle if narrow => {
-			decode_delta_rle_i128(data, row_count)?.into_iter().map(i256::from_i128).collect()
+			decode_delta_rle_i128(data, row_count)?.into_iter().map(I256::new).collect()
 		}
 		Encoding::DeltaRle => decode_delta_rle_i256(data, row_count)?,
 		Encoding::Dict | Encoding::BitPack => {

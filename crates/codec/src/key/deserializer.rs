@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use arrow_buffer::i256;
+use ethnum::I256;
 use reifydb_value::{
 	error::{TypeError, ValueError},
 	value::{
@@ -303,16 +303,16 @@ impl<'a> KeyDeserializer<'a> {
 		Ok(Decimal::from_parts(unscaled, scale).expect("a checked unscaled value is within 76 digits"))
 	}
 
-	fn read_unscaled(&mut self, kind: ValueKind, precision: u8, scale: u8) -> Result<i256, ValueError> {
+	fn read_unscaled(&mut self, kind: ValueKind, precision: u8, scale: u8) -> Result<I256, ValueError> {
 		let offset = self.offset;
 		let (precision, _) = decode_params(precision, scale).map_err(|error| unscaled_error(offset, error))?;
 		let unscaled = self.read_payload(precision)?;
 		check_unscaled(kind, unscaled, precision).map_err(|error| unscaled_error(offset, error))
 	}
 
-	fn read_payload(&mut self, precision: Precision) -> Result<i256, ValueError> {
+	fn read_payload(&mut self, precision: Precision) -> Result<I256, ValueError> {
 		if width(precision) == NARROW {
-			Ok(i256::from_i128(self.read_i128()?))
+			Ok(I256::new(self.read_i128()?))
 		} else {
 			let bytes = self.read_exact(32)?;
 			Ok(decode_i256(bytes.try_into()?))

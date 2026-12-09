@@ -19,6 +19,7 @@ default = []
 [dependencies]
 arrow-array = { workspace = true }
 arrow-buffer = { workspace = true }
+ethnum = { workspace = true }
 arrow-schema = { workspace = true }
 bumpalo = { workspace = true }
 reifydb-catalog = { workspace = true }
