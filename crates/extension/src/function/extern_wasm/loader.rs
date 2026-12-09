@@ -34,9 +34,9 @@ pub fn register_extern_wasm_scalar_functions_from_dir(
 		let wasm_bytes = fs::read(&path)
 			.map_err(|e| SdkError::Other(format!("Failed to read WASM file {}: {}", path.display(), e)))?;
 
-		ExternWasmModule::load(&wasm_bytes, format!("WASM scalar function '{}'", name))?
-			.check_abi_tag("function", WASM_FUNCTION_ABI_TAG)?;
-		builder = builder.register_function(Arc::new(ExternWasmScalarFunction::new(name, wasm_bytes)));
+		let mut module = ExternWasmModule::load(&wasm_bytes, format!("WASM scalar function '{}'", name))?;
+		module.check_abi_tag("function", WASM_FUNCTION_ABI_TAG)?;
+		builder = builder.register_function(Arc::new(ExternWasmScalarFunction::new(name, module)));
 	}
 
 	Ok(builder)

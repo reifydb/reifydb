@@ -3,34 +3,40 @@
 
 pub mod loader;
 
-use arrow_array::{Array, ArrayRef};
-use arrow_schema::FieldRef;
-use reifydb_core::value::column::{
-	builder::ColumnBuilder,
-	factory::{none, rename},
+use std::sync::Arc;
+
+use postcard::from_bytes;
+use reifydb_codec::row::{
+	shape::{RowFamily, RowShape, RowShapeField},
+	wire::{encode_shape, encode_values_row},
 };
 use reifydb_routine_abi::{
-	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
+	Arity, Function, FunctionKind, Prepared, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_sdk::common::extern_wasm::marshal::{marshal_columns_to_bytes, unmarshal_columns_from_bytes};
+use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, column_view::ColumnView, system_columns::user_columns, value_type::ValueType},
+	value::{Value, value_type::ValueType},
 };
 
-use crate::loader::extern_wasm::invoke_extern_wasm_module;
+use crate::loader::extern_wasm::{ExternWasmInstance, ExternWasmModule};
 
 pub struct ExternWasmScalarFunction {
 	info: RoutineInfo,
-	wasm_bytes: Vec<u8>,
+	module: ExternWasmModule,
+}
+
+struct BoundInstance {
+	shape: RowShape,
+	instance: ExternWasmInstance,
 }
 
 impl ExternWasmScalarFunction {
-	pub fn new(name: impl Into<String>, wasm_bytes: Vec<u8>) -> Self {
+	pub fn new(name: impl Into<String>, module: ExternWasmModule) -> Self {
 		let name = name.into();
 		Self {
 			info: RoutineInfo::new(&name),
-			wasm_bytes,
+			module,
 		}
 	}
 
@@ -44,18 +50,44 @@ impl ExternWasmScalarFunction {
 			reason: reason.into(),
 		}
 	}
-}
 
-fn one_row_column(index: usize, value: &Value) -> (FieldRef, ArrayRef) {
-	if *value == Value::none() {
-		return none(&format!("arg{index}"), 1);
+	fn bound_instance(&self, input_types: &[ValueType]) -> Result<BoundInstance, RoutineError> {
+		let shape = args_shape(input_types).map_err(|reason| self.err(reason))?;
+		let descriptor = encode_shape(&shape).map_err(|e| self.err(e.to_string()))?;
+		let mut instance = self.module.instance().map_err(|e| self.err(e.to_string()))?;
+		instance.call("bind", &descriptor).map_err(|e| self.err(e.to_string()))?;
+		Ok(BoundInstance {
+			shape,
+			instance,
+		})
 	}
-	let mut builder = ColumnBuilder::with_capacity(value.get_type(), 1);
-	builder.push_value(value.clone());
-	builder.finish(&format!("arg{index}"))
+
+	fn call(&self, bound: &mut BoundInstance, args: &[Value]) -> Result<Value, RoutineError> {
+		let row = encode_values_row(&bound.shape, args).map_err(|e| self.err(e.to_string()))?;
+		let output = bound.instance.call("scalar", &row).map_err(|e| self.err(e.to_string()))?;
+		from_bytes(&output).map_err(|e| self.err(format!("the guest result is not one value: {e}")))
+	}
 }
 
-// SAFETY: holds only a name and module bytes; each call instantiates the module fresh, sharing nothing.
+fn args_shape(input_types: &[ValueType]) -> Result<RowShape, String> {
+	let fields = input_types
+		.iter()
+		.enumerate()
+		.map(|(index, value_type)| match value_type.inner_type() {
+			ValueType::List(_)
+			| ValueType::Record(_)
+			| ValueType::Tuple(_)
+			| ValueType::Enum(_)
+			| ValueType::Digest {
+				..
+			} => Err(format!("argument {index} of type {value_type:?} cannot be passed to a WASM function")),
+			_ => Ok(RowShapeField::unconstrained(format!("arg{index}"), value_type.clone())),
+		})
+		.collect::<Result<Vec<_>, String>>()?;
+	Ok(RowShape::new(RowFamily::Pod, fields))
+}
+
+// SAFETY: holds a name and a compiled module; each instance gets its own store and is only used under a Mutex.
 unsafe impl Send for ExternWasmScalarFunction {}
 unsafe impl Sync for ExternWasmScalarFunction {}
 
@@ -69,34 +101,34 @@ impl<'a> Routine<FunctionContext<'a>> for ExternWasmScalarFunction {
 	}
 
 	fn execute(&self, ctx: &mut FunctionContext<'a>, args: &[Value]) -> Result<Value, RoutineError> {
-		let columns: Vec<(FieldRef, ArrayRef)> =
-			args.iter().enumerate().map(|(index, value)| one_row_column(index, value)).collect();
-		let input_bytes = marshal_columns_to_bytes(&columns, 1, &[])?;
-		let label = format!("WASM scalar function '{}'", self.info.name);
-
-		let output_bytes = invoke_extern_wasm_module(&self.wasm_bytes, "scalar", &input_bytes, &label)
-			.map_err(|e| self.err(e.to_string()))?;
-
-		let output_columns =
-			unmarshal_columns_from_bytes(&output_bytes).map_err(|e| self.err(e.to_string()))?;
-
-		let column = match user_columns(&output_columns).next() {
-			Some((field, array)) => rename((field.clone(), array.clone()), ctx.fragment.text()),
-			None => none(ctx.fragment.text(), 1),
-		};
-		if column.1.len() != 1 {
-			return Err(RoutineError::FunctionExecutionFailed {
-				function: ctx.fragment.clone(),
-				reason: format!("the column form returned {} rows for 1 input row", column.1.len()),
-			});
-		}
-		Ok(ColumnView::try_from(&column)?.get_value(0))
+		let mut bound = self.bound_instance(ctx.input_types)?;
+		self.call(&mut bound, args)
 	}
 }
 
 impl Function for ExternWasmScalarFunction {
 	fn kinds(&self) -> &[FunctionKind] {
 		&[FunctionKind::Scalar]
+	}
+
+	fn prepare(
+		&self,
+		ctx: &mut FunctionContext<'_>,
+		_constants: &[Option<&Value>],
+	) -> Result<Option<Prepared>, RoutineError> {
+		Ok(Some(Arc::new(Mutex::new(self.bound_instance(ctx.input_types)?))))
+	}
+
+	fn execute_prepared(
+		&self,
+		ctx: &mut FunctionContext<'_>,
+		args: &[Value],
+		prepared: Option<&Prepared>,
+	) -> Result<Value, RoutineError> {
+		match prepared.and_then(|prepared| prepared.downcast_ref::<Mutex<BoundInstance>>()) {
+			Some(bound) => self.call(&mut bound.lock(), args),
+			None => self.execute(ctx, args),
+		}
 	}
 
 	fn arity(&self) -> Arity {

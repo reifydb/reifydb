@@ -112,6 +112,7 @@ pub struct EmbeddedBuilder {
 	#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 	procedure_dir: Option<PathBuf>,
 	wasm_procedure_dir: Option<PathBuf>,
+	wasm_function_dir: Option<PathBuf>,
 	#[cfg(feature = "sub_tracing")]
 	tracing_configurator: Option<Box<dyn FnOnce(TracingConfigurator) -> TracingConfigurator + Send + 'static>>,
 	#[cfg(feature = "sub_flow")]
@@ -139,6 +140,7 @@ impl EmbeddedBuilder {
 			#[cfg(all(reifydb_target = "host", not(reifydb_dst)))]
 			procedure_dir: None,
 			wasm_procedure_dir: None,
+			wasm_function_dir: None,
 			#[cfg(feature = "sub_tracing")]
 			tracing_configurator: None,
 			#[cfg(feature = "sub_flow")]
@@ -225,6 +227,11 @@ impl EmbeddedBuilder {
 
 	pub fn with_wasm_procedure_dir(mut self, dir: impl Into<PathBuf>) -> Self {
 		self.wasm_procedure_dir = Some(dir.into());
+		self
+	}
+
+	pub fn with_wasm_function_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+		self.wasm_function_dir = Some(dir.into());
 		self
 	}
 
@@ -383,6 +390,10 @@ impl EmbeddedBuilder {
 
 		if let Some(dir) = self.wasm_procedure_dir {
 			builder = builder.with_wasm_procedure_dir(dir);
+		}
+
+		if let Some(dir) = self.wasm_function_dir {
+			builder = builder.with_wasm_function_dir(dir);
 		}
 
 		#[cfg(feature = "sub_tracing")]

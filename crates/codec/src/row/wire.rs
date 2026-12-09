@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::mem::discriminant;
+
 use postcard::{from_bytes, to_allocvec};
 use reifydb_value::value::{Value, value_type::ValueType};
 use smallvec::{SmallVec, smallvec};
@@ -26,6 +28,35 @@ pub fn decode_rows(bytes: &[u8]) -> Result<(RowShape, Vec<Row>), DecodeError> {
 	let shape = RowShape::from_parts(inner.family, inner.fingerprint, inner.fields);
 	let rows = encoded.iter().map(|row| decode_row(&shape, row)).collect::<Result<Vec<Row>, DecodeError>>()?;
 	Ok((shape, rows))
+}
+
+pub fn encode_shape(shape: &RowShape) -> Result<Vec<u8>, EncodeError> {
+	let inner: &Inner = shape;
+	to_allocvec(inner).map_err(|error| EncodeError::Serialization(error.to_string()))
+}
+
+pub fn encode_values_row(shape: &RowShape, values: &[Value]) -> Result<Vec<u8>, EncodeError> {
+	let mut builder = EncodedRowBuilder::zeroed(shape.total_static_size());
+	for (index, (field, value)) in shape.fields().iter().zip(values).enumerate() {
+		let field_type = field.constraint.get_type().inner_type().clone();
+		match value {
+			Value::None {
+				..
+			} => shape.set_none(&mut builder, index),
+			value if discriminant(&value.get_type()) == discriminant(&field_type) => {
+				shape.set_value(&mut builder, index, value)
+			}
+			value => {
+				return Err(EncodeError::UnsupportedType(format!(
+					"field '{}' is {:?}, value is {:?}",
+					field.name,
+					field_type,
+					value.get_type()
+				)));
+			}
+		}
+	}
+	Ok(builder.take_buffer())
 }
 
 fn encode_row(shape: &RowShape, row: &Row) -> Result<Vec<u8>, EncodeError> {

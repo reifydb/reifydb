@@ -116,12 +116,3 @@ impl ExternWasmInstance {
 		Ok(output)
 	}
 }
-
-pub fn invoke_extern_wasm_module(
-	wasm_bytes: &[u8],
-	function_name: &str,
-	input_bytes: &[u8],
-	label: &str,
-) -> Result<Vec<u8>, ExtensionError> {
-	ExternWasmModule::load(wasm_bytes, label)?.instance()?.call(function_name, input_bytes)
-}
