@@ -2,15 +2,16 @@
 // Copyright (c) 2026 ReifyDB
 
 mod fixed;
+pub(crate) mod scratch;
 mod varlen;
 
-use arrow_buffer::BooleanBuffer;
 use reifydb_value::value::{
 	column_view::{ColumnView, ViewData},
 	diff_type::DiffType,
 	frame::frame::Frame,
 	value_type::field::enum_name,
 };
+use scratch::Scratch;
 use tracing::{Span, instrument};
 
 use crate::{
@@ -121,35 +122,29 @@ fn encode_column(
 	buf: &mut Vec<u8>,
 	options: &EncodeOptions,
 ) -> Result<(), EncodeError> {
-	let desired = options.force_encoding.unwrap_or_else(|| choose_encoding(view, options.compression));
-	let enc = try_encode_with(view, desired)?;
+	let scratch = Scratch::from_view(view)?;
+	let desired = options.force_encoding.unwrap_or_else(|| choose_encoding(&scratch, options.compression));
+	let enc = try_encode_with(view, &scratch, desired)?;
 	write_column(name, &enc, buf);
 	Ok(())
 }
 
-fn try_encode_with(view: &ColumnView<'_>, desired: Encoding) -> Result<EncodedColumn, EncodeError> {
-	let row_count = view.len();
+fn try_encode_with(view: &ColumnView<'_>, scratch: &Scratch, desired: Encoding) -> Result<EncodedColumn, EncodeError> {
 	let has_nones = view.is_nullable() || view.is_none();
-	let nones = match (has_nones, view.logical_nulls()) {
-		(false, _) => Vec::new(),
-		(true, Some(nulls)) => encode_bitvec(nulls.inner()),
-		(true, None) => encode_bitvec(&BooleanBuffer::new_set(row_count)),
-	};
-
-	let row_count = row_count as u32;
+	let row_count = scratch.len() as u32;
 
 	let result = match desired {
-		Encoding::Dict => varlen::try_dict_varlen(view),
-		Encoding::Rle => fixed::try_rle_fixed(view),
-		Encoding::Delta => fixed::delta::try_delta_fixed(view),
-		Encoding::DeltaRle => fixed::delta_rle::try_delta_rle_fixed(view),
+		Encoding::Dict => varlen::try_dict_varlen(scratch),
+		Encoding::Rle => fixed::try_rle_fixed(scratch),
+		Encoding::Delta => fixed::delta::try_delta_fixed(scratch),
+		Encoding::DeltaRle => fixed::delta_rle::try_delta_rle_fixed(scratch),
 		_ => None,
 	};
 
 	let mut enc = match result {
 		Some(enc) => enc,
 		None => {
-			let plain = encode_plain(view)?;
+			let plain = encode_plain(scratch)?;
 			let mut extra = Vec::new();
 			if let ViewData::Digest {
 				inner: digest_inner,
@@ -178,7 +173,7 @@ fn try_encode_with(view: &ColumnView<'_>, desired: Encoding) -> Result<EncodedCo
 
 	if has_nones {
 		enc.type_code = TypeTag::of_type(&view.get_type())?.byte();
-		enc.nones = nones;
+		enc.nones = encode_bitvec(&scratch.defined);
 		enc.flags |= COL_FLAG_HAS_NONES;
 	}
 	if let Some(name) = enum_name(view.field).map_err(|error| EncodeError::UnsupportedType(error.to_string()))? {

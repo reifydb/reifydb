@@ -1,25 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{
-	column_view::{ColumnView, ViewData},
-	container::{
-		decimal_array::DecimalView,
-		temporal_array::{dates, datetimes, times},
-		wide_int_array::wides,
-	},
-};
-
 use crate::{
 	frame::{
 		encode::{
 			EncodedColumn,
-			fixed::{family, family_column},
+			fixed::fixed_column,
+			scratch::{Cells, Scratch},
 		},
 		encoding::delta::{
 			narrow::{
-				try_delta_rle_f32, try_delta_rle_f64, try_delta_rle_i8, try_delta_rle_i16,
-				try_delta_rle_u8, try_delta_rle_u16, try_delta_rle_u32,
+				try_delta_rle_f32, try_delta_rle_f64, try_delta_rle_i8, try_delta_rle_i16, try_delta_rle_u8, try_delta_rle_u16,
+				try_delta_rle_u32,
 			},
 			try_delta_rle_i32, try_delta_rle_i64, try_delta_rle_u64,
 			wide::{try_delta_rle_i128, try_delta_rle_i256, try_delta_rle_u128},
@@ -29,213 +21,32 @@ use crate::{
 	tag::ValueKind,
 };
 
-pub(crate) fn try_delta_rle_fixed(view: &ColumnView<'_>) -> Option<EncodedColumn> {
-	if let Some((kind, array)) = family(view) {
-		let data = match array {
-			DecimalView::Decimal128(a) => try_delta_rle_i128(a.values())?,
-			DecimalView::Decimal256(a) => try_delta_rle_i256(a.values())?,
-		};
-		return Some(family_column(kind, Encoding::DeltaRle, data));
-	}
-	match &view.data {
-		ViewData::Int8(c) => {
-			let encoded = try_delta_rle_i8(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Int8.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Int16(c) => {
-			let encoded = try_delta_rle_i16(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Int16.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Int32(c) => {
-			let encoded = try_delta_rle_i32(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Int32.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Int64(c) => {
-			let encoded = try_delta_rle_i64(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Int64.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Uint8(c) => {
-			let encoded = try_delta_rle_u8(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Uint8.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Uint16(c) => {
-			let encoded = try_delta_rle_u16(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Uint16.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Uint32(c) => {
-			let encoded = try_delta_rle_u32(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Uint32.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Uint64(c) => {
-			let encoded = try_delta_rle_u64(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Uint64.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Int128(c) => {
-			let encoded = try_delta_rle_i128(&wides::<i128>(c))?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Int128.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Uint128(c) => {
-			let encoded = try_delta_rle_u128(&wides::<u128>(c))?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Uint128.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Float32(c) => {
-			let encoded = try_delta_rle_f32(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Float32.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Float64(c) => {
-			let encoded = try_delta_rle_f64(c.values())?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Float64.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::DateTime(c) => {
-			let raw: Vec<i64> = datetimes(c).iter().map(|d| d.to_nanos()).collect();
-			let encoded = try_delta_rle_i64(&raw)?;
-			Some(EncodedColumn {
-				type_code: ValueKind::DateTime.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Date(c) => {
-			let raw: Vec<i32> = dates(c).iter().map(|d| d.to_days_since_epoch()).collect();
-			let encoded = try_delta_rle_i32(&raw)?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Date.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		ViewData::Time(c) => {
-			let raw: Vec<u64> = times(c).iter().map(|t| t.to_nanos_since_midnight()).collect();
-			let encoded = try_delta_rle_u64(&raw)?;
-			Some(EncodedColumn {
-				type_code: ValueKind::Time.byte(),
-				encoding: Encoding::DeltaRle,
-				flags: 0,
-				nones: vec![],
-				data: encoded,
-				offsets: vec![],
-				extra: vec![],
-				row_count: 0,
-			})
-		}
-		_ => None,
-	}
+pub(crate) fn try_delta_rle_fixed(scratch: &Scratch) -> Option<EncodedColumn> {
+	let (kind, data) = match &scratch.cells {
+		Cells::Decimal128 {
+			values,
+			..
+		} => (ValueKind::Decimal, try_delta_rle_i128(values)?),
+		Cells::Decimal256 {
+			values,
+			..
+		} => (ValueKind::Decimal, try_delta_rle_i256(values)?),
+		Cells::Int8(cells) => (ValueKind::Int8, try_delta_rle_i8(cells)?),
+		Cells::Int16(cells) => (ValueKind::Int16, try_delta_rle_i16(cells)?),
+		Cells::Int32(cells) => (ValueKind::Int32, try_delta_rle_i32(cells)?),
+		Cells::Int64(cells) => (ValueKind::Int64, try_delta_rle_i64(cells)?),
+		Cells::Uint8(cells) => (ValueKind::Uint8, try_delta_rle_u8(cells)?),
+		Cells::Uint16(cells) => (ValueKind::Uint16, try_delta_rle_u16(cells)?),
+		Cells::Uint32(cells) => (ValueKind::Uint32, try_delta_rle_u32(cells)?),
+		Cells::Uint64(cells) => (ValueKind::Uint64, try_delta_rle_u64(cells)?),
+		Cells::Int128(cells) => (ValueKind::Int128, try_delta_rle_i128(cells)?),
+		Cells::Uint128(cells) => (ValueKind::Uint128, try_delta_rle_u128(cells)?),
+		Cells::Float32(cells) => (ValueKind::Float32, try_delta_rle_f32(cells)?),
+		Cells::Float64(cells) => (ValueKind::Float64, try_delta_rle_f64(cells)?),
+		Cells::Date(cells) => (ValueKind::Date, try_delta_rle_i32(cells)?),
+		Cells::DateTime(cells) => (ValueKind::DateTime, try_delta_rle_i64(cells)?),
+		Cells::Time(cells) => (ValueKind::Time, try_delta_rle_u64(cells)?),
+		_ => return None,
+	};
+	Some(fixed_column(kind, Encoding::DeltaRle, data))
 }

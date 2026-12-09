@@ -3,7 +3,6 @@
 
 use std::{collections::HashMap, str};
 
-use arrow_array::{Array, LargeBinaryArray, LargeStringArray};
 use reifydb_value::value::blob::Blob;
 
 use crate::{
@@ -22,8 +21,8 @@ pub struct DictEncoded {
 	pub flags_bits: u8,
 }
 
-pub fn try_dict_encode_utf8(container: &LargeStringArray, ratio_min: DictRatio) -> Option<DictEncoded> {
-	let row_count = container.len();
+pub fn try_dict_encode_utf8(cells: &[String], ratio_min: DictRatio) -> Option<DictEncoded> {
+	let row_count = cells.len();
 	if row_count == 0 {
 		return None;
 	}
@@ -31,7 +30,7 @@ pub fn try_dict_encode_utf8(container: &LargeStringArray, ratio_min: DictRatio) 
 	let mut dict_map: HashMap<&str, u32> = HashMap::new();
 	let mut dict_entries: Vec<&str> = Vec::new();
 
-	for s in (0..row_count).map(|i| container.value(i)) {
+	for s in cells.iter().map(String::as_str) {
 		if !dict_map.contains_key(s) {
 			let idx = dict_entries.len() as u32;
 			dict_map.insert(s, idx);
@@ -54,7 +53,7 @@ pub fn try_dict_encode_utf8(container: &LargeStringArray, ratio_min: DictRatio) 
 	};
 
 	let mut data = Vec::with_capacity(row_count * index_width);
-	for s in (0..row_count).map(|i| container.value(i)) {
+	for s in cells.iter().map(String::as_str) {
 		let idx = dict_map[s];
 		match index_width {
 			1 => data.push(idx as u8),
@@ -86,8 +85,8 @@ pub fn try_dict_encode_utf8(container: &LargeStringArray, ratio_min: DictRatio) 
 	})
 }
 
-pub fn try_dict_encode_blob(container: &LargeBinaryArray, ratio_min: DictRatio) -> Option<DictEncoded> {
-	let row_count = container.len();
+pub fn try_dict_encode_blob(cells: &[Vec<u8>], ratio_min: DictRatio) -> Option<DictEncoded> {
+	let row_count = cells.len();
 	if row_count == 0 {
 		return None;
 	}
@@ -95,7 +94,7 @@ pub fn try_dict_encode_blob(container: &LargeBinaryArray, ratio_min: DictRatio) 
 	let mut dict_map: HashMap<&[u8], u32> = HashMap::new();
 	let mut dict_entries: Vec<&[u8]> = Vec::new();
 
-	for bytes in (0..row_count).map(|i| container.value(i)) {
+	for bytes in cells.iter().map(Vec::as_slice) {
 		if !dict_map.contains_key(bytes) {
 			let idx = dict_entries.len() as u32;
 			dict_map.insert(bytes, idx);
@@ -118,7 +117,7 @@ pub fn try_dict_encode_blob(container: &LargeBinaryArray, ratio_min: DictRatio) 
 	};
 
 	let mut data = Vec::with_capacity(row_count * index_width);
-	for bytes in (0..row_count).map(|i| container.value(i)) {
+	for bytes in cells.iter().map(Vec::as_slice) {
 		let idx = dict_map[bytes];
 		match index_width {
 			1 => data.push(idx as u8),

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use arrow_array::{ArrayRef, BooleanArray, Int32Array, LargeStringArray};
 use arrow_schema::FieldRef;
 use reifydb_value::value::{
+	column_view::ColumnView,
 	constraint::{precision::Precision, scale::Scale},
 	container::{
 		decimal_array::decimal_array,
@@ -27,8 +28,8 @@ fn column(value_type: ValueType, array: ArrayRef) -> (FieldRef, ArrayRef) {
 	named("c", FieldType::from(value_type), array)
 }
 
-fn view(column: &(FieldRef, ArrayRef)) -> ColumnView<'_> {
-	ColumnView::try_from(column).unwrap()
+fn view(column: &(FieldRef, ArrayRef)) -> Scratch {
+	Scratch::from_view(&ColumnView::try_from(column).unwrap()).unwrap()
 }
 
 fn utf8(values: Vec<String>) -> (FieldRef, ArrayRef) {

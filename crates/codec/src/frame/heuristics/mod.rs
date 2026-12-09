@@ -6,89 +6,69 @@ pub mod rows;
 use std::collections::HashSet;
 
 use arrow_buffer::i256;
-use reifydb_value::value::{
-	column_view::{ColumnView, ViewData},
-	container::{decimal_array::DecimalView, temporal_array::times, wide_int_array::wides},
-};
 use rows::Rows;
 
-use crate::frame::{format::Encoding, options::CompressionLevel};
+use crate::frame::{
+	encode::scratch::{Cells, Scratch},
+	format::Encoding,
+	options::CompressionLevel,
+};
 
-pub fn choose_encoding(data: &ColumnView<'_>, compression: CompressionLevel) -> Encoding {
+pub(crate) fn choose_encoding(scratch: &Scratch, compression: CompressionLevel) -> Encoding {
 	if compression == CompressionLevel::None {
 		return Encoding::Plain;
 	}
 
-	if data.len() < Rows::MIN.rows() {
+	if scratch.len() < Rows::MIN.rows() {
 		return Encoding::Plain;
 	}
 
-	match &data.data {
-		ViewData::Utf8 {
+	match &scratch.cells {
+		Cells::Utf8(_) | Cells::Blob(_) => try_dict_heuristic(scratch),
+
+		Cells::Decimal128 {
+			values,
 			..
-		}
-		| ViewData::Blob {
+		} => try_numeric_heuristic_i128(values),
+		Cells::Decimal256 {
+			values,
 			..
-		} => try_dict_heuristic(data),
+		} => try_numeric_heuristic_i256(values),
 
-		ViewData::Decimal(c) => match c {
-			DecimalView::Decimal128(array) => try_numeric_heuristic_i128(array.values()),
-			DecimalView::Decimal256(array) => try_numeric_heuristic_i256(array.values()),
-		},
-
-		ViewData::Int8(c) => {
-			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
+		Cells::Int8(c) => try_numeric_heuristic_i64(&c.iter().map(|&v| v as i64).collect::<Vec<_>>()),
+		Cells::Int16(c) => try_numeric_heuristic_i64(&c.iter().map(|&v| v as i64).collect::<Vec<_>>()),
+		Cells::Int32(c) => try_numeric_heuristic_i32(c),
+		Cells::Int64(c) => try_numeric_heuristic_i64(c),
+		Cells::Int128(c) => try_numeric_heuristic_i128(c),
+		Cells::Uint8(c) => try_numeric_heuristic_i64(&c.iter().map(|&v| v as i64).collect::<Vec<_>>()),
+		Cells::Uint16(c) => try_numeric_heuristic_i64(&c.iter().map(|&v| v as i64).collect::<Vec<_>>()),
+		Cells::Uint32(c) => try_numeric_heuristic_i64(&c.iter().map(|&v| v as i64).collect::<Vec<_>>()),
+		Cells::Uint64(c) => try_numeric_heuristic_u64(c),
+		Cells::Uint128(c) => try_numeric_heuristic_u128(c),
+		Cells::Float32(c) => {
+			try_numeric_heuristic_i64(&c.iter().map(|v| v.to_bits() as i64).collect::<Vec<_>>())
 		}
-		ViewData::Int16(c) => {
-			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
-		}
-		ViewData::Int32(c) => try_numeric_heuristic_i32(c.values()),
-		ViewData::Int64(c) => try_numeric_heuristic_i64(c.values()),
-		ViewData::Int128(c) => try_numeric_heuristic_i128(&wides::<i128>(c)),
-		ViewData::Uint8(c) => {
-			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
-		}
-		ViewData::Uint16(c) => {
-			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
-		}
-		ViewData::Uint32(c) => {
-			try_numeric_heuristic_i64(&c.values().iter().map(|&v| v as i64).collect::<Vec<_>>())
-		}
-		ViewData::Uint64(c) => try_numeric_heuristic_u64(c.values()),
-		ViewData::Uint128(c) => try_numeric_heuristic_u128(&wides::<u128>(c)),
-		ViewData::Float32(c) => {
-			try_numeric_heuristic_i64(&c.values().iter().map(|v| v.to_bits() as i64).collect::<Vec<_>>())
-		}
-		ViewData::Float64(c) => {
-			try_numeric_heuristic_i64(&c.values().iter().map(|v| v.to_bits() as i64).collect::<Vec<_>>())
+		Cells::Float64(c) => {
+			try_numeric_heuristic_i64(&c.iter().map(|v| v.to_bits() as i64).collect::<Vec<_>>())
 		}
 
-		ViewData::Date(c) => try_numeric_heuristic_i32(c.values()),
-		ViewData::DateTime(c) => try_numeric_heuristic_i64(c.values()),
-		ViewData::Time(c) => {
-			let raw: Vec<u64> = times(c).iter().map(|t| t.to_nanos_since_midnight()).collect();
-			try_numeric_heuristic_u64(&raw)
-		}
+		Cells::Date(c) => try_numeric_heuristic_i32(c),
+		Cells::DateTime(c) => try_numeric_heuristic_i64(c),
+		Cells::Time(c) => try_numeric_heuristic_u64(c),
 
 		_ => Encoding::Plain,
 	}
 }
 
-fn try_dict_heuristic(data: &ColumnView<'_>) -> Encoding {
-	let len = data.len();
+fn try_dict_heuristic(scratch: &Scratch) -> Encoding {
+	let len = scratch.len();
 	if len == 0 {
 		return Encoding::Plain;
 	}
 
-	let rows: Vec<&[u8]> = match &data.data {
-		ViewData::Utf8 {
-			container,
-			..
-		} => (0..len).map(|i| container.value(i).as_bytes()).collect(),
-		ViewData::Blob {
-			container,
-			..
-		} => (0..len).map(|i| container.value(i)).collect(),
+	let rows: Vec<&[u8]> = match &scratch.cells {
+		Cells::Utf8(cells) => cells.iter().map(String::as_bytes).collect(),
+		Cells::Blob(cells) => cells.iter().map(Vec::as_slice).collect(),
 		_ => return Encoding::Plain,
 	};
 

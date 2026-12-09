@@ -1,51 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::column_view::{ColumnView, ViewData};
-
-use super::EncodedColumn;
+use super::{
+	EncodedColumn,
+	scratch::{Cells, Scratch},
+};
 use crate::frame::{
 	encoding::{
-		dict::{try_dict_encode_blob, try_dict_encode_utf8},
+		dict::{DictEncoded, try_dict_encode_blob, try_dict_encode_utf8},
 		dict_ratio::DictRatio,
 	},
 	format::Encoding,
 };
 
-pub(crate) fn try_dict_varlen(view: &ColumnView<'_>) -> Option<EncodedColumn> {
-	match &view.data {
-		ViewData::Utf8 {
-			container: c,
-			..
-		} => {
-			let dict = try_dict_encode_utf8(c, DictRatio::new(0.5))?;
-			Some(EncodedColumn {
-				type_code: dict.type_code,
-				encoding: Encoding::Dict,
-				flags: dict.flags_bits,
-				nones: vec![],
-				data: dict.data,
-				offsets: vec![],
-				extra: dict.extra,
-				row_count: 0,
-			})
-		}
-		ViewData::Blob {
-			container: c,
-			..
-		} => {
-			let dict = try_dict_encode_blob(c, DictRatio::new(0.5))?;
-			Some(EncodedColumn {
-				type_code: dict.type_code,
-				encoding: Encoding::Dict,
-				flags: dict.flags_bits,
-				nones: vec![],
-				data: dict.data,
-				offsets: vec![],
-				extra: dict.extra,
-				row_count: 0,
-			})
-		}
-		_ => None,
+pub(crate) fn try_dict_varlen(scratch: &Scratch) -> Option<EncodedColumn> {
+	let dict = match &scratch.cells {
+		Cells::Utf8(cells) => try_dict_encode_utf8(cells, DictRatio::new(0.5))?,
+		Cells::Blob(cells) => try_dict_encode_blob(cells, DictRatio::new(0.5))?,
+		_ => return None,
+	};
+	Some(dict_column(dict))
+}
+
+fn dict_column(dict: DictEncoded) -> EncodedColumn {
+	EncodedColumn {
+		type_code: dict.type_code,
+		encoding: Encoding::Dict,
+		flags: dict.flags_bits,
+		nones: vec![],
+		data: dict.data,
+		offsets: vec![],
+		extra: dict.extra,
+		row_count: 0,
 	}
 }
